@@ -1,0 +1,1531 @@
+{
+ "source": "Wikipedia, 'YEAR NCAA Division I FBS football season', Coaching changes > End of season, cycles 2010-2025 (read 2026-12-09)",
+ "summary": {
+  "hires": 131,
+  "other_state": 108,
+  "share_other_state": 0.824,
+  "by_previous_post": {
+   "NFL": {
+    "hires": 7,
+    "other_state": 6,
+    "share": 0.857
+   },
+   "assistant": {
+    "hires": 48,
+    "other_state": 43,
+    "share": 0.896
+   },
+   "head coach": {
+    "hires": 64,
+    "other_state": 59,
+    "share": 0.922
+   },
+   "same school": {
+    "hires": 12,
+    "other_state": 0,
+    "share": 0.0
+   }
+  }
+ },
+ "hires": [
+  {
+   "cycle": 2021,
+   "school": "Georgia Southern",
+   "state": "GA",
+   "coach": "Clay Helton",
+   "previous": "USC head coach (2015-2021)",
+   "from": "USC",
+   "from_state": "CA",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2021,
+   "school": "Texas Tech",
+   "state": "TX",
+   "coach": "Joey McGuire",
+   "previous": "Baylor assistant head coach/outside linebackers coach (2020-2021)",
+   "from": "Baylor",
+   "from_state": "TX",
+   "kind": "assistant",
+   "other_state": false
+  },
+  {
+   "cycle": 2021,
+   "school": "FIU",
+   "state": "FL",
+   "coach": "Mike MacIntyre",
+   "previous": "Memphis defensive coordinator (2020-2021)",
+   "from": "Memphis",
+   "from_state": "TN",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2021,
+   "school": "UConn",
+   "state": "CT",
+   "coach": "Jim Mora",
+   "previous": "UConn offensive assistant (2020-2021)",
+   "from": "UConn",
+   "from_state": "CT",
+   "kind": "same school",
+   "other_state": false
+  },
+  {
+   "cycle": 2021,
+   "school": "UMass",
+   "state": "MA",
+   "coach": "Don Brown",
+   "previous": "Arizona defensive coordinator (2021)",
+   "from": "Arizona",
+   "from_state": "AZ",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2021,
+   "school": "Louisiana Tech",
+   "state": "LA",
+   "coach": "Sonny Cumbie",
+   "previous": "Texas Tech interim head coach, offensive coordinator and quarterbacks coach (2021)",
+   "from": "Texas Tech",
+   "from_state": "TX",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2021,
+   "school": "TCU",
+   "state": "TX",
+   "coach": "Sonny Dykes",
+   "previous": "SMU head coach (2018-2021)",
+   "from": "SMU",
+   "from_state": "TX",
+   "kind": "head coach",
+   "other_state": false
+  },
+  {
+   "cycle": 2021,
+   "school": "New Mexico State",
+   "state": "NM",
+   "coach": "Jerry Kill",
+   "previous": "TCU interim head coach and assistant to head coach (2020-2021)",
+   "from": "TCU",
+   "from_state": "TX",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2021,
+   "school": "Duke",
+   "state": "NC",
+   "coach": "Mike Elko",
+   "previous": "Texas A&M defensive coordinator (2018-2021)",
+   "from": "Texas A&M",
+   "from_state": "TX",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2021,
+   "school": "Florida",
+   "state": "FL",
+   "coach": "Billy Napier",
+   "previous": "Louisiana head coach (2018-2021)",
+   "from": "Louisiana",
+   "from_state": "LA",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2021,
+   "school": "USC",
+   "state": "CA",
+   "coach": "Lincoln Riley",
+   "previous": "Oklahoma head coach (2017-2021)",
+   "from": "Oklahoma",
+   "from_state": "OK",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2021,
+   "school": "SMU",
+   "state": "TX",
+   "coach": "Rhett Lashlee",
+   "previous": "Miami (FL) offensive coordinator and quarterbacks coach (2020-2021)",
+   "from": "Miami (FL)",
+   "from_state": "FL",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2021,
+   "school": "Temple",
+   "state": "PA",
+   "coach": "Stan Drayton",
+   "previous": "Texas assistant head coach, running backs coach and run game coordinator (2017-2021)",
+   "from": "Texas",
+   "from_state": "TX",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2021,
+   "school": "LSU",
+   "state": "LA",
+   "coach": "Brian Kelly",
+   "previous": "Notre Dame head coach (2010-2021)",
+   "from": "Notre Dame",
+   "from_state": "IN",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2021,
+   "school": "Washington",
+   "state": "WA",
+   "coach": "Kalen DeBoer",
+   "previous": "Fresno State head coach (2020-2021)",
+   "from": "Fresno State",
+   "from_state": "CA",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2021,
+   "school": "Virginia Tech",
+   "state": "VA",
+   "coach": "Brent Pry",
+   "previous": "Penn State defensive coordinator (2016-2021)",
+   "from": "Penn State",
+   "from_state": "PA",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2021,
+   "school": "Colorado State",
+   "state": "CO",
+   "coach": "Jay Norvell",
+   "previous": "Nevada head coach (2017-2021)",
+   "from": "Nevada",
+   "from_state": "NV",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2021,
+   "school": "Virginia",
+   "state": "VA",
+   "coach": "Tony Elliott",
+   "previous": "Clemson assistant head coach and offensive coordinator (2020-2021)",
+   "from": "Clemson",
+   "from_state": "SC",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2021,
+   "school": "Troy",
+   "state": "AL",
+   "coach": "Jon Sumrall",
+   "previous": "Kentucky co-defensive coordinator and linebackers coach (2020-2021)",
+   "from": "Kentucky",
+   "from_state": "KY",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2021,
+   "school": "Akron",
+   "state": "OH",
+   "coach": "Joe Moorhead",
+   "previous": "Oregon offensive coordinator (2020-2021)",
+   "from": "Oregon",
+   "from_state": "OR",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2021,
+   "school": "Oklahoma",
+   "state": "OK",
+   "coach": "Brent Venables",
+   "previous": "Clemson assistant head coach and defensive coordinator (2012-2021)",
+   "from": "Clemson",
+   "from_state": "SC",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2021,
+   "school": "Miami (FL)",
+   "state": "FL",
+   "coach": "Mario Cristobal",
+   "previous": "Oregon head coach (2018-2021)",
+   "from": "Oregon",
+   "from_state": "OR",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2021,
+   "school": "Fresno State",
+   "state": "CA",
+   "coach": "Jeff Tedford",
+   "previous": "Fresno State head coach (2017-2019)",
+   "from": "Fresno State",
+   "from_state": "CA",
+   "kind": "same school",
+   "other_state": false
+  },
+  {
+   "cycle": 2021,
+   "school": "Nevada",
+   "state": "NV",
+   "coach": "Ken Wilson",
+   "previous": "Oregon co-defensive coordinator and linebackers coach (2020-2021)",
+   "from": "Oregon",
+   "from_state": "OR",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2021,
+   "school": "Oregon",
+   "state": "OR",
+   "coach": "Dan Lanning",
+   "previous": "Georgia defensive coordinator (2019-2021)",
+   "from": "Georgia",
+   "from_state": "GA",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2021,
+   "school": "Hawaii",
+   "state": "HI",
+   "coach": "Timmy Chang",
+   "previous": "Nevada wide receivers coach (2021)",
+   "from": "Nevada",
+   "from_state": "NV",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2022,
+   "school": "Charlotte",
+   "state": "NC",
+   "coach": "",
+   "previous": "Michigan associate head coach (2020\u201322)",
+   "from": "Michigan",
+   "from_state": "MI",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2022,
+   "school": "Nebraska",
+   "state": "NE",
+   "coach": "",
+   "previous": "Carolina Panthers head coach (2020\u201322)",
+   "from": "Carolina Panthers",
+   "from_state": "NC",
+   "kind": "NFL",
+   "other_state": true
+  },
+  {
+   "cycle": 2022,
+   "school": "Arizona State",
+   "state": "AZ",
+   "coach": "",
+   "previous": "Oregon offensive coordinator and quarterbacks coach (2022)",
+   "from": "Oregon",
+   "from_state": "OR",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2022,
+   "school": "Florida Atlantic",
+   "state": "FL",
+   "coach": "",
+   "previous": "Texas head coach (2017\u201320)",
+   "from": "Texas",
+   "from_state": "TX",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2022,
+   "school": "Stanford",
+   "state": "CA",
+   "coach": "Troy Taylor",
+   "previous": "Sacramento State head coach (2019\u201322)",
+   "from": "Sacramento State",
+   "from_state": "CA",
+   "kind": "head coach",
+   "other_state": false
+  },
+  {
+   "cycle": 2022,
+   "school": "Wisconsin",
+   "state": "WI",
+   "coach": "",
+   "previous": "Cincinnati head coach (2017\u201322)",
+   "from": "Cincinnati",
+   "from_state": "OH",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2022,
+   "school": "Tulsa",
+   "state": "OK",
+   "coach": "",
+   "previous": "Ohio State offensive coordinator (2017\u201322)",
+   "from": "Ohio State",
+   "from_state": "OH",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2022,
+   "school": "Texas State",
+   "state": "TX",
+   "coach": "",
+   "previous": "Incarnate Word head coach (2022)",
+   "from": "Incarnate Word",
+   "from_state": "TX",
+   "kind": "head coach",
+   "other_state": false
+  },
+  {
+   "cycle": 2022,
+   "school": "Western Michigan",
+   "state": "MI",
+   "coach": "",
+   "previous": "Louisville offensive coordinator (2022)",
+   "from": "Louisville",
+   "from_state": "KY",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2022,
+   "school": "UNLV",
+   "state": "NV",
+   "coach": "",
+   "previous": "Arkansas defensive coordinator (2020\u20132022)",
+   "from": "Arkansas",
+   "from_state": "AR",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2022,
+   "school": "Auburn",
+   "state": "AL",
+   "coach": "",
+   "previous": "Liberty head coach (2019\u201322)",
+   "from": "Liberty",
+   "from_state": "VA",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2022,
+   "school": "Colorado",
+   "state": "CO",
+   "coach": "",
+   "previous": "Jackson State head coach (2020\u201322)",
+   "from": "Jackson State",
+   "from_state": "MS",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2022,
+   "school": "South Florida",
+   "state": "FL",
+   "coach": "",
+   "previous": "Tennessee offensive coordinator (2021\u201322)",
+   "from": "Tennessee",
+   "from_state": "TN",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2022,
+   "school": "Liberty",
+   "state": "VA",
+   "coach": "",
+   "previous": "Coastal Carolina head coach (2019\u201322)",
+   "from": "Coastal Carolina",
+   "from_state": "SC",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2022,
+   "school": "Coastal Carolina",
+   "state": "SC",
+   "coach": "",
+   "previous": "NC State offensive coordinator (2020\u201322)",
+   "from": "NC State",
+   "from_state": "NC",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2022,
+   "school": "Cincinnati",
+   "state": "OH",
+   "coach": "",
+   "previous": "Louisville head coach (2019\u201322)",
+   "from": "Louisville",
+   "from_state": "KY",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2022,
+   "school": "Kent State",
+   "state": "OH",
+   "coach": "",
+   "previous": "Minnesota RB coach and associate head coach (2017\u20132022)",
+   "from": "Minnesota",
+   "from_state": "MN",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2022,
+   "school": "Louisville",
+   "state": "KY",
+   "coach": "",
+   "previous": "Purdue head coach (2017\u201322)",
+   "from": "Purdue",
+   "from_state": "IN",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2022,
+   "school": "Navy",
+   "state": "MD",
+   "coach": "",
+   "previous": "Navy defensive coordinator (2019\u201322)",
+   "from": "Navy",
+   "from_state": "MD",
+   "kind": "same school",
+   "other_state": false
+  },
+  {
+   "cycle": 2022,
+   "school": "Purdue",
+   "state": "IN",
+   "coach": "",
+   "previous": "Illinois defensive coordinator (2021\u201322)",
+   "from": "Illinois",
+   "from_state": "IL",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2022,
+   "school": "North Texas",
+   "state": "TX",
+   "coach": "",
+   "previous": "Washington State offensive coordinator (2022)",
+   "from": "Washington State",
+   "from_state": "WA",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2023,
+   "school": "San Diego State",
+   "state": "CA",
+   "coach": "Sean Lewis",
+   "previous": "Colorado offensive coordinator and quarterbacks coach",
+   "from": "Colorado",
+   "from_state": "CO",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2023,
+   "school": "Michigan State",
+   "state": "MI",
+   "coach": "Jonathan Smith",
+   "previous": "Oregon State head coach",
+   "from": "Oregon State",
+   "from_state": "OR",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2023,
+   "school": "Indiana",
+   "state": "IN",
+   "coach": "Curt Cignetti",
+   "previous": "James Madison head coach",
+   "from": "James Madison",
+   "from_state": "VA",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2023,
+   "school": "Houston",
+   "state": "TX",
+   "coach": "Willie Fritz",
+   "previous": "Tulane head coach",
+   "from": "Tulane",
+   "from_state": "LA",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2023,
+   "school": "UTEP",
+   "state": "TX",
+   "coach": "Scotty Walden",
+   "previous": "Austin Peay head coach",
+   "from": "Austin Peay",
+   "from_state": "TN",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2023,
+   "school": "ULM",
+   "state": "LA",
+   "coach": "Bryant Vincent",
+   "previous": "New Mexico offensive coordinator",
+   "from": "New Mexico",
+   "from_state": "NM",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2023,
+   "school": "Mississippi State",
+   "state": "MS",
+   "coach": "Jeff Lebby",
+   "previous": "Oklahoma offensive coordinator and quarterbacks coach",
+   "from": "Oklahoma",
+   "from_state": "OK",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2023,
+   "school": "Texas A&M",
+   "state": "TX",
+   "coach": "Mike Elko",
+   "previous": "Duke head coach",
+   "from": "Duke",
+   "from_state": "NC",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2023,
+   "school": "Middle Tennessee",
+   "state": "TN",
+   "coach": "Derek Mason",
+   "previous": "Oklahoma State defensive coordinator",
+   "from": "Oklahoma State",
+   "from_state": "OK",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2023,
+   "school": "Syracuse",
+   "state": "NY",
+   "coach": "Fran Brown",
+   "previous": "Georgia defensive backs coach",
+   "from": "Georgia",
+   "from_state": "GA",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2023,
+   "school": "Oregon State",
+   "state": "OR",
+   "coach": "Trent Bray",
+   "previous": "Oregon State defensive coordinator and linebackers coach",
+   "from": "Oregon State",
+   "from_state": "OR",
+   "kind": "same school",
+   "other_state": false
+  },
+  {
+   "cycle": 2023,
+   "school": "Nevada",
+   "state": "NV",
+   "coach": "Jeff Choate",
+   "previous": "Texas co-defensive coordinator and inside linebackers coach",
+   "from": "Texas",
+   "from_state": "TX",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2023,
+   "school": "Wyoming",
+   "state": "WY",
+   "coach": "Jay Sawvel",
+   "previous": "Wyoming defensive coordinator and safeties coach",
+   "from": "Wyoming",
+   "from_state": "WY",
+   "kind": "same school",
+   "other_state": false
+  },
+  {
+   "cycle": 2023,
+   "school": "James Madison",
+   "state": "VA",
+   "coach": "Bob Chesney",
+   "previous": "Holy Cross head coach",
+   "from": "Holy Cross",
+   "from_state": "MA",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2023,
+   "school": "Duke",
+   "state": "NC",
+   "coach": "Manny Diaz",
+   "previous": "Penn State defensive coordinator",
+   "from": "Penn State",
+   "from_state": "PA",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2023,
+   "school": "Tulane",
+   "state": "LA",
+   "coach": "Jon Sumrall",
+   "previous": "Troy head coach",
+   "from": "Troy",
+   "from_state": "AL",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2023,
+   "school": "Troy",
+   "state": "AL",
+   "coach": "Gerad Parker",
+   "previous": "Notre Dame offensive coordinator and tight ends coach",
+   "from": "Notre Dame",
+   "from_state": "IN",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2023,
+   "school": "New Mexico State",
+   "state": "NM",
+   "coach": "Tony Sanchez",
+   "previous": "New Mexico State wide receivers coach",
+   "from": "New Mexico State",
+   "from_state": "NM",
+   "kind": "same school",
+   "other_state": false
+  },
+  {
+   "cycle": 2023,
+   "school": "Alabama",
+   "state": "AL",
+   "coach": "Kalen DeBoer",
+   "previous": "Washington head coach",
+   "from": "Washington",
+   "from_state": "WA",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2023,
+   "school": "Washington",
+   "state": "WA",
+   "coach": "Jedd Fisch",
+   "previous": "Arizona head coach",
+   "from": "Arizona",
+   "from_state": "AZ",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2023,
+   "school": "Arizona",
+   "state": "AZ",
+   "coach": "Brent Brennan",
+   "previous": "San Jose State head coach",
+   "from": "San Jose State",
+   "from_state": "CA",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2023,
+   "school": "South Alabama",
+   "state": "AL",
+   "coach": "Major Applewhite",
+   "previous": "South Alabama offensive coordinator and quarterbacks coach",
+   "from": "South Alabama",
+   "from_state": "AL",
+   "kind": "same school",
+   "other_state": false
+  },
+  {
+   "cycle": 2023,
+   "school": "San Jose State",
+   "state": "CA",
+   "coach": "Ken Niumatalolo",
+   "previous": "UCLA tight ends coach",
+   "from": "UCLA",
+   "from_state": "CA",
+   "kind": "assistant",
+   "other_state": false
+  },
+  {
+   "cycle": 2023,
+   "school": "Buffalo",
+   "state": "NY",
+   "coach": "Pete Lembo",
+   "previous": "South Carolina associate head coach and special teams coordinator",
+   "from": "South Carolina",
+   "from_state": "SC",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2023,
+   "school": "Michigan",
+   "state": "MI",
+   "coach": "Sherrone Moore",
+   "previous": "Michigan offensive coordinator and offensive line coach",
+   "from": "Michigan",
+   "from_state": "MI",
+   "kind": "same school",
+   "other_state": false
+  },
+  {
+   "cycle": 2023,
+   "school": "Boston College",
+   "state": "MA",
+   "coach": "Bill O'Brien",
+   "previous": "New England Patriots offensive coordinator and quarterbacks coach",
+   "from": "New England Patriots",
+   "from_state": "MA",
+   "kind": "NFL",
+   "other_state": false
+  },
+  {
+   "cycle": 2023,
+   "school": "UCLA",
+   "state": "CA",
+   "coach": "DeShaun Foster",
+   "previous": "UCLA running backs coach",
+   "from": "UCLA",
+   "from_state": "CA",
+   "kind": "same school",
+   "other_state": false
+  },
+  {
+   "cycle": 2023,
+   "school": "Georgia State",
+   "state": "GA",
+   "coach": "Dell McGee",
+   "previous": "Georgia running backs coach",
+   "from": "Georgia",
+   "from_state": "GA",
+   "kind": "assistant",
+   "other_state": false
+  },
+  {
+   "cycle": 2024,
+   "school": "Central Michigan",
+   "state": "MI",
+   "coach": "Matt Drinkall",
+   "previous": "Army offensive line coach",
+   "from": "Army",
+   "from_state": "NY",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2024,
+   "school": "Rice",
+   "state": "TX",
+   "coach": "Scott Abell",
+   "previous": "Davidson head coach",
+   "from": "Davidson",
+   "from_state": "NC",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2024,
+   "school": "UCF",
+   "state": "FL",
+   "coach": "Scott Frost",
+   "previous": "Los Angeles Rams senior analyst",
+   "from": "Los Angeles Rams",
+   "from_state": "CA",
+   "kind": "NFL",
+   "other_state": true
+  },
+  {
+   "cycle": 2024,
+   "school": "Purdue",
+   "state": "IN",
+   "coach": "Barry Odom",
+   "previous": "UNLV head coach",
+   "from": "UNLV",
+   "from_state": "NV",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2024,
+   "school": "FIU",
+   "state": "FL",
+   "coach": "Willie Simmons",
+   "previous": "Duke running backs coach",
+   "from": "Duke",
+   "from_state": "NC",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2024,
+   "school": "Kennesaw State",
+   "state": "GA",
+   "coach": "Jerry Mack",
+   "previous": "Jacksonville Jaguars running backs coach",
+   "from": "Jacksonville Jaguars",
+   "from_state": "FL",
+   "kind": "NFL",
+   "other_state": true
+  },
+  {
+   "cycle": 2024,
+   "school": "Temple",
+   "state": "PA",
+   "coach": "K. C. Keeler",
+   "previous": "Sam Houston head coach",
+   "from": "Sam Houston",
+   "from_state": "TX",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2024,
+   "school": "Appalachian State",
+   "state": "NC",
+   "coach": "Dowell Loggains",
+   "previous": "South Carolina offensive coordinator and quarterbacks coach",
+   "from": "South Carolina",
+   "from_state": "SC",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2024,
+   "school": "Florida Atlantic",
+   "state": "FL",
+   "coach": "Zach Kittley",
+   "previous": "Texas Tech offensive coordinator and quarterbacks coach",
+   "from": "Texas Tech",
+   "from_state": "TX",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2024,
+   "school": "Ball State",
+   "state": "IN",
+   "coach": "Mike Uremovich",
+   "previous": "Butler head coach",
+   "from": "Butler",
+   "from_state": "IN",
+   "kind": "head coach",
+   "other_state": false
+  },
+  {
+   "cycle": 2024,
+   "school": "UMass",
+   "state": "MA",
+   "coach": "Joe Harasymiak",
+   "previous": "Rutgers defensive coordinator",
+   "from": "Rutgers",
+   "from_state": "NJ",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2024,
+   "school": "Fresno State",
+   "state": "CA",
+   "coach": "Matt Entz",
+   "previous": "USC associate head coach and linebackers coach",
+   "from": "USC",
+   "from_state": "CA",
+   "kind": "head coach",
+   "other_state": false
+  },
+  {
+   "cycle": 2024,
+   "school": "Utah State",
+   "state": "UT",
+   "coach": "Bronco Mendenhall",
+   "previous": "New Mexico head coach",
+   "from": "New Mexico",
+   "from_state": "NM",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2024,
+   "school": "New Mexico",
+   "state": "NM",
+   "coach": "Jason Eck",
+   "previous": "Idaho head coach",
+   "from": "Idaho",
+   "from_state": "ID",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2024,
+   "school": "Charlotte",
+   "state": "NC",
+   "coach": "Tim Albin",
+   "previous": "Ohio head coach",
+   "from": "Ohio",
+   "from_state": "OH",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2024,
+   "school": "Southern Miss",
+   "state": "MS",
+   "coach": "Charles Huff",
+   "previous": "Marshall head coach",
+   "from": "Marshall",
+   "from_state": "WV",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2024,
+   "school": "Marshall",
+   "state": "WV",
+   "coach": "Tony Gibson",
+   "previous": "NC State defensive coordinator and linebackers coach",
+   "from": "NC State",
+   "from_state": "NC",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2024,
+   "school": "Tulsa",
+   "state": "OK",
+   "coach": "Tre Lamb",
+   "previous": "East Tennessee State head coach",
+   "from": "East Tennessee State",
+   "from_state": "TN",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2024,
+   "school": "North Carolina",
+   "state": "NC",
+   "coach": "Bill Belichick",
+   "previous": "New England Patriots head coach and de facto general manager",
+   "from": "New England Patriots",
+   "from_state": "MA",
+   "kind": "NFL",
+   "other_state": true
+  },
+  {
+   "cycle": 2024,
+   "school": "West Virginia",
+   "state": "WV",
+   "coach": "Rich Rodriguez",
+   "previous": "Jacksonville State head coach",
+   "from": "Jacksonville State",
+   "from_state": "AL",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2024,
+   "school": "UNLV",
+   "state": "NV",
+   "coach": "Dan Mullen",
+   "previous": "Florida head coach",
+   "from": "Florida",
+   "from_state": "FL",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2024,
+   "school": "Wake Forest",
+   "state": "NC",
+   "coach": "Jake Dickert",
+   "previous": "Washington State head coach",
+   "from": "Washington State",
+   "from_state": "WA",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2024,
+   "school": "Sam Houston",
+   "state": "TX",
+   "coach": "Phil Longo",
+   "previous": "Wisconsin offensive coordinator and quarterbacks coach",
+   "from": "Wisconsin",
+   "from_state": "WI",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2024,
+   "school": "Jacksonville State",
+   "state": "AL",
+   "coach": "Charles Kelly",
+   "previous": "Auburn co-defensive coordinator and safeties coach",
+   "from": "Auburn",
+   "from_state": "AL",
+   "kind": "assistant",
+   "other_state": false
+  },
+  {
+   "cycle": 2024,
+   "school": "Washington State",
+   "state": "WA",
+   "coach": "Jimmy Rogers",
+   "previous": "South Dakota State head coach",
+   "from": "South Dakota State",
+   "from_state": "SD",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2024,
+   "school": "Bowling Green",
+   "state": "OH",
+   "coach": "Eddie George",
+   "previous": "Tennessee State head coach",
+   "from": "Tennessee State",
+   "from_state": "TN",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2024,
+   "school": "Stanford",
+   "state": "CA",
+   "coach": "Frank Reich",
+   "previous": "Carolina Panthers head coach",
+   "from": "Carolina Panthers",
+   "from_state": "NC",
+   "kind": "NFL",
+   "other_state": true
+  },
+  {
+   "cycle": 2024,
+   "school": "Kent State",
+   "state": "OH",
+   "coach": "Mark Carney",
+   "previous": "Kent State offensive coordinator",
+   "from": "Kent State",
+   "from_state": "OH",
+   "kind": "same school",
+   "other_state": false
+  },
+  {
+   "cycle": 2025,
+   "school": "Virginia Tech",
+   "state": "VA",
+   "coach": "James Franklin",
+   "previous": "Penn State head coach",
+   "from": "Penn State",
+   "from_state": "PA",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2025,
+   "school": "Oklahoma State",
+   "state": "OK",
+   "coach": "Eric Morris",
+   "previous": "North Texas head coach",
+   "from": "North Texas",
+   "from_state": "TX",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2025,
+   "school": "North Texas",
+   "state": "TX",
+   "coach": "Neal Brown",
+   "previous": "Texas special assistant",
+   "from": "Texas",
+   "from_state": "TX",
+   "kind": "assistant",
+   "other_state": false
+  },
+  {
+   "cycle": 2025,
+   "school": "Colorado State",
+   "state": "CO",
+   "coach": "Jim L. Mora",
+   "previous": "UConn head coach",
+   "from": "UConn",
+   "from_state": "CT",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2025,
+   "school": "Oregon State",
+   "state": "OR",
+   "coach": "JaMarcus Shephard",
+   "previous": "Alabama co-offensive coordinator",
+   "from": "Alabama",
+   "from_state": "AL",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2025,
+   "school": "Stanford",
+   "state": "CA",
+   "coach": "Tavita Pritchard",
+   "previous": "Washington Commanders quarterbacks coach",
+   "from": "Washington Commanders",
+   "from_state": "MD",
+   "kind": "NFL",
+   "other_state": true
+  },
+  {
+   "cycle": 2025,
+   "school": "Auburn",
+   "state": "AL",
+   "coach": "Alex Golesh",
+   "previous": "South Florida head coach",
+   "from": "South Florida",
+   "from_state": "FL",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2025,
+   "school": "Arkansas",
+   "state": "AR",
+   "coach": "Ryan Silverfield",
+   "previous": "Memphis head coach",
+   "from": "Memphis",
+   "from_state": "TN",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2025,
+   "school": "Florida",
+   "state": "FL",
+   "coach": "Jon Sumrall",
+   "previous": "Tulane head coach",
+   "from": "Tulane",
+   "from_state": "LA",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2025,
+   "school": "Tulane",
+   "state": "LA",
+   "coach": "Will Hall",
+   "previous": "Tulane passing game coordinator",
+   "from": "Tulane",
+   "from_state": "LA",
+   "kind": "same school",
+   "other_state": false
+  },
+  {
+   "cycle": 2025,
+   "school": "Michigan State",
+   "state": "MI",
+   "coach": "Pat Fitzgerald",
+   "previous": "Northwestern head coach (2022)",
+   "from": "Northwestern",
+   "from_state": "IL",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2025,
+   "school": "LSU",
+   "state": "LA",
+   "coach": "Lane Kiffin",
+   "previous": "Ole Miss head coach",
+   "from": "Ole Miss",
+   "from_state": "MS",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2025,
+   "school": "Kentucky",
+   "state": "KY",
+   "coach": "Will Stein",
+   "previous": "Oregon offensive coordinator/quarterbacks coach",
+   "from": "Oregon",
+   "from_state": "OR",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2025,
+   "school": "South Florida",
+   "state": "FL",
+   "coach": "Brian Hartline",
+   "previous": "Ohio State offensive coordinator/wide receivers coach",
+   "from": "Ohio State",
+   "from_state": "OH",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2025,
+   "school": "Kansas State",
+   "state": "KS",
+   "coach": "Collin Klein",
+   "previous": "Texas A&M offensive coordinator/quarterbacks coach",
+   "from": "Texas A&M",
+   "from_state": "TX",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2025,
+   "school": "California",
+   "state": "CA",
+   "coach": "Tosh Lupoi",
+   "previous": "Oregon defensive coordinator/linebackers coach",
+   "from": "Oregon",
+   "from_state": "OR",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2025,
+   "school": "Penn State",
+   "state": "PA",
+   "coach": "Matt Campbell",
+   "previous": "Iowa State head coach",
+   "from": "Iowa State",
+   "from_state": "IA",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2025,
+   "school": "Iowa State",
+   "state": "IA",
+   "coach": "Jimmy Rogers",
+   "previous": "Washington State head coach",
+   "from": "Washington State",
+   "from_state": "WA",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2025,
+   "school": "UConn",
+   "state": "CT",
+   "coach": "Jason Candle",
+   "previous": "Toledo head coach",
+   "from": "Toledo",
+   "from_state": "OH",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2025,
+   "school": "UCLA",
+   "state": "CA",
+   "coach": "Bob Chesney",
+   "previous": "James Madison head coach",
+   "from": "James Madison",
+   "from_state": "VA",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2025,
+   "school": "James Madison",
+   "state": "VA",
+   "coach": "Billy Napier",
+   "previous": "Florida head coach",
+   "from": "Florida",
+   "from_state": "FL",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2025,
+   "school": "Memphis",
+   "state": "TN",
+   "coach": "Charles Huff",
+   "previous": "Southern Miss head coach",
+   "from": "Southern Miss",
+   "from_state": "MS",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2025,
+   "school": "Toledo",
+   "state": "OH",
+   "coach": "Mike Jacobs",
+   "previous": "Mercer head coach",
+   "from": "Mercer",
+   "from_state": "GA",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2025,
+   "school": "Coastal Carolina",
+   "state": "SC",
+   "coach": "Ryan Beard",
+   "previous": "Missouri State head coach",
+   "from": "Missouri State",
+   "from_state": "MO",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2025,
+   "school": "Washington State",
+   "state": "WA",
+   "coach": "Kirby Moore",
+   "previous": "Missouri offensive coordinator",
+   "from": "Missouri",
+   "from_state": "MO",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2025,
+   "school": "Missouri State",
+   "state": "MO",
+   "coach": "Casey Woods",
+   "previous": "SMU offensive coordinator/tight ends coach",
+   "from": "SMU",
+   "from_state": "TX",
+   "kind": "assistant",
+   "other_state": true
+  },
+  {
+   "cycle": 2025,
+   "school": "Michigan",
+   "state": "MI",
+   "coach": "Kyle Whittingham",
+   "previous": "Utah head coach",
+   "from": "Utah",
+   "from_state": "UT",
+   "kind": "head coach",
+   "other_state": true
+  },
+  {
+   "cycle": 2025,
+   "school": "Northern Illinois",
+   "state": "IL",
+   "coach": "Rob Harley",
+   "previous": "Northern Illinois defensive coordinator",
+   "from": "Northern Illinois",
+   "from_state": "IL",
+   "kind": "same school",
+   "other_state": false
+  }
+ ],
+ "left_out": [
+  {
+   "cycle": 2010,
+   "why": "no end-of-season table with previous positions"
+  },
+  {
+   "cycle": 2011,
+   "why": "no end-of-season table with previous positions"
+  },
+  {
+   "cycle": 2012,
+   "why": "no end-of-season table with previous positions"
+  },
+  {
+   "cycle": 2013,
+   "why": "no end-of-season table with previous positions"
+  },
+  {
+   "cycle": 2014,
+   "why": "no end-of-season table with previous positions"
+  },
+  {
+   "cycle": 2015,
+   "why": "no end-of-season table with previous positions"
+  },
+  {
+   "cycle": 2016,
+   "why": "no end-of-season table with previous positions"
+  },
+  {
+   "cycle": 2017,
+   "why": "no end-of-season table with previous positions"
+  },
+  {
+   "cycle": 2018,
+   "why": "no end-of-season table with previous positions"
+  },
+  {
+   "cycle": 2019,
+   "why": "no end-of-season table with previous positions"
+  },
+  {
+   "cycle": 2020,
+   "why": "no end-of-season table with previous positions"
+  },
+  {
+   "cycle": 2022,
+   "school": "UAB",
+   "prev": "Lipscomb Academy head coach (2019\u201322)",
+   "why": "previous post names no school or club"
+  },
+  {
+   "cycle": 2023,
+   "school": "New Mexico",
+   "prev": "Bronco Mendenhall",
+   "why": "previous post names no school or club"
+  }
+ ]
+}
