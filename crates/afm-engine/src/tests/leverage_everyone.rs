@@ -419,8 +419,9 @@ fn a_scout_and_a_school_hiring_you_hold_what_you_want() {
     ));
     assert!(has(&l, "he has a job, so he doesn't need yours"), "{:?}", l.factors);
 
-    // A reporter is the press's lane; another school's trainer has no read.
-    assert!(leverage::read(&w, None, cast_of(&w, team, CastRole::Reporter)).is_none());
+    // A reporter on your beat is the press's read (lane LV8), not this
+    // lane's; another school's trainer has no read.
+    assert!(leverage::read(&w, None, cast_of(&w, team, CastRole::Reporter)).is_some_and(|l| leverage::press::is(&l)));
     assert!(leverage::read(&w, None, cast_of(&w, Team::College(other), CastRole::Trainer)).is_none());
 }
 
