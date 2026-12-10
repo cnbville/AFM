@@ -354,7 +354,13 @@ pub struct SnapResult {
     pub returner: Option<u32>,
     pub defender: Option<u32>,
     pub pbu: Option<u32>,
+    /// Yards past the line to where the targeted man stood when the ball
+    /// came down, caught or not (nflverse's air yards); the ball's own
+    /// landing spot is `ball_air`.
     pub air_yards: f64,
+    /// Yards past the line to where the ball came down (for a ball batted
+    /// at the line, where it was going): whether a pass crossed the line.
+    pub ball_air: f64,
     /// The route the target ran (empty when nobody was targeted).
     #[serde(deserialize_with = "crate::save::leaked")]
     pub route: crate::save::Text,
@@ -368,8 +374,9 @@ pub struct SnapResult {
     pub before_hit: f64,
     pub time_to_throw: f64,
     pub separation: f64,
-    /// Across the field: where the ball was snapped and where the throw
-    /// arrived (0 to 53.3, the offense's left high), for the pass chart.
+    /// Across the field: where the ball was snapped and where the throw's
+    /// target stood as it came down (0 to 53.3, the offense's left high),
+    /// for the pass chart.
     #[serde(default)]
     pub throw_y: Option<(f32, f32)>,
     pub throw_away: bool,
@@ -751,6 +758,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         defender: None,
         pbu: None,
         air_yards: 0.0,
+        ball_air: 0.0,
         route: "",
         yac: 0.0,
         before_contact: 0.0,
@@ -2530,10 +2538,21 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 .filter(|&(_, d)| d < 4.0)
                 .min_by(|a, b| a.1.total_cmp(&b.1))
                 .map(|(k, _)| sim.agents[k].id);
+            // Two spots. The ball's: where it came down, or for a ball batted
+            // at the line where it was going. The target's: where the man it
+            // was meant for stood as it came down, caught or not, which is
+            // where the scorers and nflverse put a throw's air yards and its
+            // side of the field (`throw_y`). A miss
+            // along the line moves the first and not the second, so a deep
+            // ball sailed out the back of the end zone landed past the field
+            // while its man was inside it. A ball thrown away or batted has
+            // no man at the ball, so its air yards are the ball's.
             let meant = batted.map_or(to, |b| b.1);
-            catch_x = meant.x;
-            res.air_yards = meant.x - los;
-            res.throw_y = Some((sim.mood.snap_y as f32, meant.y as f32));
+            let caught_at = if target.is_some() && batted.is_none() { sim.agents[tgt].pos } else { meant };
+            catch_x = caught_at.x;
+            res.air_yards = caught_at.x - los;
+            res.ball_air = meant.x - los;
+            res.throw_y = Some((sim.mood.snap_y as f32, caught_at.y as f32));
             if let Job::Route { name, .. } = sim.agents[tgt].job {
                 res.route = name;
             }

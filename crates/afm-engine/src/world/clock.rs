@@ -1127,6 +1127,9 @@ fn college_changes(w: &mut World) {
         w.log.rule_changes.push(text.clone());
         w.calendar.post(Event::new(w.today, Level::College, Kind::RuleChange, Loudness::Big, text));
     }
+    // The pending changes 14 and 15 (infractions lane IF2), on keyed draws
+    // so the roll above is untouched.
+    super::infractions::acts::votes(w);
     if season >= 2027 {
         let odds = crate::calendar::rules::CHANGE_ODDS;
         for s in 0..w.states.len() {

@@ -104,18 +104,45 @@ async fn install_update(app: tauri::AppHandle) -> Result<String, String> {
     Ok(update.version.clone())
 }
 
-/// Downloads a signed update in pieces over eight connections (the game's
+/// Downloads a signed update and installs it. When the update's manifest
+/// offers this copy a patch (afm-patch: only what changed since this build,
+/// for this Mac's chip, about 4 MB where the whole app is 122), it downloads
+/// that and rebuilds the update from this copy's own program; a patch that
+/// can't be had or doesn't rebuild the signed update falls back to the whole
+/// download. Both come down in pieces over eight connections (the game's
 /// `jobs::fetch_update`, the way worlds come down), not the updater's own
 /// download, which is one connection and runs at about 1 MB a second from
-/// GitHub on a fast home line. The updater's `install` checks the signature
-/// against the key built into this app before it touches anything, as its
-/// own download does.
+/// GitHub on a fast home line. The updater checks the signature against the
+/// key built into this app before it touches anything, as its own download
+/// does, so a rebuilt update that isn't the build's to the byte never
+/// installs. Each update leaves a line in `logs/updates.log`.
 async fn fetch_install(
     app: &tauri::AppHandle,
     update: &tauri_plugin_updater::Update,
     event: &'static str,
 ) -> Result<(), String> {
     use tauri::Emitter;
+    let started = Instant::now();
+    let way = format!("{} to {}", update.current_version, update.version);
+    if let Some(chip) = afm_patch::Chip::running()
+        && let Some(offer) = afm_patch::offer(&update.raw_json, chip, &update.current_version)
+    {
+        let size = offer.size;
+        match patched(app, update, chip, offer, event).await {
+            Ok(Ok(())) => {
+                update_log(&format!("{way}: only the changes, {:.1} MB, {:.0} s", mb(size), secs(started)));
+                return Ok(());
+            }
+            // The update itself was right but would not install (a copy run
+            // from the dmg, a password prompt turned down): the whole app
+            // would fail the same way.
+            Ok(Err(e)) => {
+                update_log(&format!("{way}: only the changes, but it did not install ({e})"));
+                return Err(e);
+            }
+            Err(e) => update_log(&format!("{way}: the patch did not work, so the whole app ({e})")),
+        }
+    }
     let (url, tell) = (update.download_url.to_string(), app.clone());
     let bytes = tauri::async_runtime::spawn_blocking(move || {
         afm_game::jobs::fetch_update(&url, &mut |got, total| {
@@ -124,7 +151,64 @@ async fn fetch_install(
     })
     .await
     .map_err(|e| e.to_string())??;
-    update.install(bytes).map_err(|e| e.to_string())
+    let size = bytes.len() as u64;
+    update.install(bytes).map_err(|e| e.to_string())?;
+    update_log(&format!("{way}: the whole app, {:.1} MB, {:.0} s", mb(size), secs(started)));
+    Ok(())
+}
+
+/// The update rebuilt from the patch `offer` names and this copy's own
+/// program (the file this program runs from, read in place), installed under
+/// the rebuilt update's own signature, which the manifest gives beside the
+/// patch. The outer error is the patch's (the whole download then), the inner
+/// one the install's.
+async fn patched(
+    app: &tauri::AppHandle,
+    update: &tauri_plugin_updater::Update,
+    chip: afm_patch::Chip,
+    offer: afm_patch::Offer,
+    event: &'static str,
+) -> Result<Result<(), String>, String> {
+    use tauri::Emitter;
+    let mut rebuilt = update.clone();
+    rebuilt.signature = offer.signature.clone();
+    let tell = app.clone();
+    let archive = tauri::async_runtime::spawn_blocking(move || {
+        let patch = afm_game::jobs::fetch_update(&offer.url, &mut |got, total| {
+            let _ = tell.emit(event, json!({ "got": got, "total": total, "patch": true }));
+        })?;
+        let program = std::env::current_exe().map_err(|e| format!("This copy's program can't be found: {e}"))?;
+        afm_patch::rebuild(&program, chip, &offer, &patch)
+    })
+    .await
+    .map_err(|e| e.to_string())??;
+    rebuilt.verify(&archive).map_err(|e| format!("the rebuilt update isn't the signed one: {e}"))?;
+    Ok(rebuilt.install(archive).map_err(|e| e.to_string()))
+}
+
+fn mb(bytes: u64) -> f64 {
+    bytes as f64 / 1e6
+}
+
+fn secs(since: Instant) -> f64 {
+    since.elapsed().as_secs_f64()
+}
+
+/// One line for each update in `logs/updates.log` in the game folder: which
+/// way it came (only the changes or the whole app), how big and how long, and
+/// why a patch fell back, so an update on a player's Mac can be read
+/// afterwards. Kept small: past 64 KB the old lines move to updates.old.log.
+fn update_log(line: &str) {
+    let dir = afm_game::default_home().join("logs");
+    let path = dir.join("updates.log");
+    if std::fs::metadata(&path).is_ok_and(|m| m.len() > 64 * 1024) {
+        let _ = std::fs::rename(&path, dir.join("updates.old.log"));
+    }
+    let at = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    let _ = std::fs::create_dir_all(&dir);
+    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(&path) {
+        let _ = writeln!(f, "{at} {line}");
+    }
 }
 
 /// The live talks key follows the Keychain (live talks lane 1): a key pasted
