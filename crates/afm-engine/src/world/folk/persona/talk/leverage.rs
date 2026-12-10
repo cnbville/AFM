@@ -17,20 +17,22 @@
 //! you're the head coach (lane LV1), your players (lane LV2, `player`), a
 //! reporter on your beat (lane LV8, `press`), a booster or a booster club's
 //! president talking with you as his team's head coach (lane LV7,
-//! `booster`), on a negotiation call a pro's agent (or a pro who handles his
-//! own deal) and another club's GM (lane LV6, `negotiate::leverage`, read
-//! from the desk's own deal math), and everyone else (lane LV9,
-//! `everyone`): your graduate assistants, analysts and quality-control
-//! coaches, your support staff, a coach on the same staff when you're an
-//! assistant, a candidate in an interview, coaches at other programs, high
-//! school coaches, a recruit's circle, other clubs' scouts, draft
-//! prospects, officials, compliance and another school's people hiring
-//! you. Recruits and transfers keep their offers line (`stakes::leverage`)
-//! until their lane folds it in here.
+//! `booster`), and everyone else (lane LV9, `everyone`): your graduate
+//! assistants, analysts and quality-control coaches, your support staff, a
+//! coach on the same staff when you're an assistant, a candidate in an
+//! interview, coaches at other programs, high school coaches, a recruit's
+//! circle, other clubs' scouts, draft prospects, officials, compliance and
+//! another school's people hiring you. Recruits and transfers keep their
+//! offers line (`stakes::leverage`) until their lane folds it in here.
 //!
 //! The words are his own, in the second person, with only numbers he'd
 //! know (no hidden value, no dollar figure). Every size is Claude's
 //! (proposed, not confirmed).
+//!
+//! A negotiation call is read from the deal itself (lane LV6,
+//! `negotiate::leverage`): the agent across the desk, or a pro who handles
+//! his own deal, and another club's GM, from the desk's own deal math, each
+//! with a frame of its own (`Frame::Deal`, `Frame::Trade`).
 
 use super::super::Them;
 use super::super::ear::{Hit, How, Item};
@@ -709,11 +711,11 @@ impl Leverage {
         if !record.is_empty() {
             // A booster's case is his standing with you, not a record (lane
             // LV7). A man on your staff stands on his record here; everyone
-            // else on his record wherever it is, or on what he holds; across
-            // the desk, his client's case or his club's (lane LV6).
+            // else on his record wherever it is, or on what he holds.
             let head = super::booster::case_head(self).unwrap_or(match self.frame {
                 Frame::Job => "Your record here, as it stands",
                 Frame::Holds => "What you hold, as it stands",
+                // Across the desk, his client's case or his club's (lane LV6).
                 Frame::Deal if matches!(self.him, Them::Agent(_)) => "Your client's case, as it stands",
                 Frame::Deal => "Your case, as it stands",
                 Frame::Trade => "Where your club stands",
@@ -744,16 +746,16 @@ impl Leverage {
     pub fn stance(&self, m: &Makeup) -> String {
         // A stake that isn't his job or standing with you has its own
         // stance by what it is to him (lane LV9): a draft prospect is after
-        // his spot, not playing for you. On a negotiation call the agent
-        // and the GM carry themselves by the deal (lane LV6), a pro on his
-        // own deal too.
+        // his spot, not playing for you.
         match self.frame {
             Frame::Job => {}
+            // On a negotiation call the agent and the GM carry themselves by
+            // the deal (lane LV6), a pro on his own deal too.
+            Frame::Deal | Frame::Trade => return super::super::negotiate::leverage::stance(self, m),
             Frame::After => return self.after(m),
             Frame::Holds => return holds(self.hand).to_string(),
             Frame::Peer => return peer(self.hand).to_string(),
             Frame::Rules => return RULES.to_string(),
-            Frame::Deal | Frame::Trade => return super::super::negotiate::leverage::stance(self, m),
         }
         // A player carries himself as a player: his play and his choices,
         // never a coach's deal (lane LV2).
@@ -911,42 +913,34 @@ const RULES: &str = "This is the rules' call, not his and not yours alone: you e
 /// while his case is weak and his job is on the line; his job named as on
 /// the line while it truly is. A player's work is also his role and his
 /// draft, and his role is his job (lane LV2). A booster's work is what he
-/// wants for his money, and his stake his pass (`booster::stake_want`). On
-/// a negotiation call (lane LV6) his work is the deal: an agent's is his
-/// client and his client's money and guarantees, a GM's his club and its
-/// winning, and a threat to walk away is fair while the deal's numbers
-/// back it. A challenge his numbers don't back (a man with no record here
-/// has nothing to back it), and any insult, stays as the ear heard it.
+/// wants for his money, and his stake his pass (`booster::stake_want`). A
+/// challenge his numbers don't back (a man with no record here has nothing
+/// to back it), and any insult, stays as the ear heard it.
 pub fn judge(lev: Option<&Leverage>, wants: &[Want], h: &Hit) -> Hit {
     let Some(l) = lev.filter(|l| l.him == h.on && l.case != Hand::Strong) else { return h.clone() };
     let backed = l.case == Hand::Weak || l.factors.iter().any(|x| x.part == Part::Case && x.by < 0.0);
     let want = |k: u8| wants.get(k as usize).map(|x| x.kind);
-    // A pro on his own deal is read as his own agent: the deal's arms come
-    // first.
+    // On a negotiation call his work is the deal, as the desk reads it (lane
+    // LV6).
+    if matches!(l.frame, Frame::Deal | Frame::Trade) {
+        return super::super::negotiate::leverage::judge(l, backed, wants, h);
+    }
     let player = matches!(l.him, Them::Player(_));
-    let work = match (l.frame, &h.item) {
-        (_, Item::Pride) => true,
-        (Frame::Deal, Item::Friend(_)) => matches!(l.him, Them::Agent(_)),
-        (Frame::Deal, Item::Want(k)) => matches!(want(*k), Some(WantKind::Money | WantKind::Security)),
-        (Frame::Trade, Item::Want(k)) => matches!(want(*k), Some(WantKind::Club | WantKind::Winning)),
-        (_, Item::Want(k)) => {
-            matches!(want(*k), Some(WantKind::Security | WantKind::Career | WantKind::Scheme | WantKind::Booster(_)))
-                || player && matches!(want(*k), Some(WantKind::Role | WantKind::Draft))
+    let work = match h.item {
+        Item::Pride => true,
+        Item::Want(k) => {
+            matches!(want(k), Some(WantKind::Security | WantKind::Career | WantKind::Scheme | WantKind::Booster(_)))
+                || player && matches!(want(k), Some(WantKind::Role | WantKind::Draft))
         }
         _ => false,
     };
-    let deal = matches!(l.frame, Frame::Deal | Frame::Trade);
-    let job = !deal
-        && matches!(h.item, Item::Want(k)
-            if want(k) == Some(WantKind::Security)
-                || player && want(k) == Some(WantKind::Role)
-                || want(k).is_some_and(|x| super::booster::stake_want(l, x)));
+    let job = matches!(h.item, Item::Want(k)
+        if want(k) == Some(WantKind::Security)
+            || player && want(k) == Some(WantKind::Role)
+            || want(k).is_some_and(|x| super::booster::stake_want(l, x)));
     let fair = match h.how {
-        // Whether an agent's or a GM's claim is a bluff is the desk's call
-        // (his lies store), not his hand's.
-        How::Doubted if h.item == Item::HisWord => !deal && l.case == Hand::Weak && l.on_the_line,
+        How::Doubted if h.item == Item::HisWord => l.case == Hand::Weak && l.on_the_line,
         How::Doubted | How::Stung => work && backed,
-        How::Threatened if deal => work && backed && l.on_the_line,
         How::Threatened => job && l.on_the_line,
         _ => false,
     };

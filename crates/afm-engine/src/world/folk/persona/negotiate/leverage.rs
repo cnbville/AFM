@@ -27,8 +27,10 @@
 //! confirmed).
 
 use super::super::Them;
+use super::super::ear::{Hit, How, Item};
 use super::super::makeup::Makeup;
 use super::super::talk::leverage::{CASE_BAR, Decides, Factor, Frame, HAND_BAR, Hand, Leverage, Part, push, sum};
+use super::super::wants::WantKind;
 use super::trade::{self, Move};
 use super::{Facet, facet, gm_club, knows};
 use crate::calendar::text::date_words;
@@ -707,6 +709,32 @@ fn their_words(m: Move, name: &str, club: &str) -> String {
 
 // ---------------------------------------------------------------------------
 // How he carries himself.
+
+/// A fair challenge on a negotiation call (`talk::leverage::judge`, lane
+/// LV6): his work is the deal. An agent's is his client (the client the
+/// call's card names) and his client's money and guarantees, a GM's his
+/// club and its winning. A doubt or a sting on them hits home while his own
+/// numbers are against him (`backed`), and so does a threat to walk away
+/// while the deal is on the line. Whether a claim of his is a bluff is the
+/// desk's call (his lies store), never his hand's, so a doubt on his word
+/// stays as the ear heard it.
+pub fn judge(l: &Leverage, backed: bool, wants: &[super::super::wants::Want], h: &Hit) -> Hit {
+    let want = |k: u8| wants.get(k as usize).map(|x| x.kind);
+    let work = match (l.frame, &h.item) {
+        (_, Item::Pride) => true,
+        (Frame::Deal, Item::Friend(_)) => matches!(l.him, Them::Agent(_)),
+        (Frame::Deal, Item::Want(k)) => matches!(want(*k), Some(WantKind::Money | WantKind::Security)),
+        (Frame::Trade, Item::Want(k)) => matches!(want(*k), Some(WantKind::Club | WantKind::Winning)),
+        _ => false,
+    };
+    let fair = match h.how {
+        How::Doubted if h.item == Item::HisWord => false,
+        How::Doubted | How::Stung => work && backed,
+        How::Threatened => work && backed && l.on_the_line,
+        _ => false,
+    };
+    if fair { Hit { how: How::Pressed, ..h.clone() } } else { h.clone() }
+}
 
 /// An agent's or a GM's stance on the card, by his hand, coloured by his
 /// makeup (never what his hand is). Whether a claim of his is a bluff is
