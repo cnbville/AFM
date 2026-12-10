@@ -26,6 +26,9 @@ use afm_engine::world::pro::market::VESTED_SEASONS;
 
 use super::{K, Lv};
 
+/// The line on the day the season's class years move up.
+pub(super) const CLASS_YEARS: &str = "Class years move up";
+
 /// One note on one day.
 pub(super) struct Hit {
     pub date: Date,
@@ -157,7 +160,7 @@ fn college(y: &YearDates, rules: &RuleBook, out: &mut Vec<Hit>) {
             "Recruits who sign now count against your roster limit but join the roster only when they enroll.",
         ));
     }
-    out.push(Hit::own(eligibility_day(y.season), "Class years move up", K::World, eligibility_text(rules, y.season)));
+    out.push(Hit::own(eligibility_day(y.season), CLASS_YEARS, K::World, eligibility_text(rules, y.season)));
     out.push(Hit::under(
         y.portal_open,
         "Players you cut since the last window enter the portal today. Others enter on their own days until it closes.",
