@@ -2442,8 +2442,15 @@ fn main() {
     // Where kickoffs came down (the staff's kickoff call): FBS v FBS 2025,
     // cfbfastR's play text in both feeds, 7,975 kickoffs that name their
     // length (onside kicks out); no count for the other books.
+    // The NFL under its kickoff with the touchback at the 35 (2025):
+    // nflverse's regular season, 2,706 kickoffs from the 35 (onside kicks
+    // out), by where the play text has them fielded; past the 25 is the
+    // kick short of the landing zone, at the 40.
+    let nfl25 = level == Level::NFL && ko_book.nfl_kickoff && ko_book.kickoff_touchback >= 35.0;
     let land_real: [Option<f64>; 5] = if level == Level::FBS && ko_book.fair_catch_touchback && !ko_book.nfl_kickoff {
         [Some(0.569), Some(0.182), Some(0.151), Some(0.062), Some(0.035)]
+    } else if nfl25 {
+        [Some(0.212), Some(0.272), Some(0.432), Some(0.056), Some(0.025)]
     } else {
         [None; 5]
     };
@@ -2461,8 +2468,14 @@ fn main() {
     }
     // Their returns' yards by where they came down (FBS 2025, the newer
     // feed: 23.8, 22.3, 14.4 and 5.5).
-    let ret_real: [Option<f64>; 4] =
-        if land_real[0].is_some() { [Some(23.8), Some(22.3), Some(14.4), Some(5.5)] } else { [None; 4] };
+    // (The NFL 2025: 27.9, 25.4 and 21.2 from where he caught it.)
+    let ret_real: [Option<f64>; 4] = if nfl25 {
+        [Some(27.9), Some(25.4), Some(21.2), None]
+    } else if land_real[0].is_some() {
+        [Some(23.8), Some(22.3), Some(14.4), Some(5.5)]
+    } else {
+        [None; 4]
+    };
     for (i, (k, name)) in [
         ("ko_ret_0", "  return from end zone to the 2"),
         ("ko_ret_3", "  return from the 3 to the 9"),

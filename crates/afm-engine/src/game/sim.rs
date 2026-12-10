@@ -3765,6 +3765,16 @@ impl<'a> Sim<'a> {
                 && let leave = match self.agents[d].label {
                     "CB" | "NB" | "FS" | "SS" => SPACE_BLOCK_LEAVE,
                     "LB" => LB_LEAVE,
+                    // A cover man on a kick unit is in space wherever he
+                    // plays: a linebacker works off a block as he does at
+                    // scrimmage and every other man as a back does. His
+                    // unit's label used to hide it, so the coverage stayed
+                    // in its blocks to the whistle while the returner ran
+                    // past (kickoff field position lane, 2026-12-10).
+                    "ST" => match self.player(d).position {
+                        crate::positions::Position::LB => LB_LEAVE,
+                        _ => SPACE_BLOCK_LEAVE,
+                    },
                     _ => 0.0,
                 }
                 && leave > 0.0

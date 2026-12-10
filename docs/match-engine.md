@@ -4880,9 +4880,42 @@ Ruled out on the test league (before the merge with main b745c35, when the two s
 
 Two parts, both the engine's: kickers land too few kicks deep, and returns from the goal line come out 3.5 to 7.5 yards too far. Punts lean the same way a little (returns of 20 yards or more 0.045 a team game, real 0.080).
 
-**Not built here.** The fix reaches every level's kick units and returns (`kicking.rs`: the aim under the landing zone in `kickoff`, the wall and the coverage from a stand in `run_return`; the kick units' men in `Side::cover_best`, whose kickoff team carries 2.4 linemen a kick, real 0.4), so it is its own lane (`GAPS.md`, "NFL drives after a kickoff start too far up"). After it, read the records' spread again: the world's in-season strength spread is under real (4.84), so more luck a game could leave the records too close.
+**Not built here** (built since in "NFL kickoff field position" below). The fix reaches every level's kick units and returns (`kicking.rs`: the aim under the landing zone in `kickoff`, the wall and the coverage from a stand in `run_return`; the kick units' men in `Side::cover_best`, whose kickoff team carries 2.4 linemen a kick, real 0.4), so it is its own lane (`GAPS.md`, "NFL drives after a kickoff start too far up"). After it, read the records' spread again: the world's in-season strength spread is under real (4.84), so more luck a game could leave the records too close.
 
 **How to read it.** `match_check nfl` prints the clubs' strength, a game's luck, the favourite's wins by spread, the two sides' points and luck correlations, each quarter's, and where drives start after a kickoff and after a punt, against nflverse (`nfl_history.json`, `parity`). `AFM_SCORES=<file>` writes each game's scores, drives, plays, turnovers and yards, and `AFM_PLAYLOG=<file>` each play, for a closer read.
+
+## NFL kickoff field position (realism audit item 11's fix lane, 2026-12-10)
+
+The ask: under the NFL's kickoff since 2024 a drive after a score started 12.6 yards better than one after a punt (real 2025 7.4), which tied the two sides' luck in a game together and left a game too little luck, so favourites won too often ("How lucky an NFL game is" above). Real targets are nflverse's 2025 regular season, 2,706 kickoffs from the 35 with onside kicks out, by where the play text has them fielded.
+
+**Why.** Five causes, all in `game/kicking.rs` and `game/sim.rs`:
+
+- **The aim.** Under the landing zone the kicker aimed at the 2 to the 10, drawn evenly. Real kicks are fielded around the 3: 27.2% from the end zone to the 2 and 43.2% at the 3 to the 9. Now the staff's target is the goal line to the 5 (`KO_ZONE_AIM`).
+- **The placed kick lost its leg's swing.** A full kick carries his leg's own swing (`max` against `full`, sd 3 yards), but a kick he placed short of his full leg landed where he aimed give or take his technique alone (2.5 yards at the typical NFL kicker's). Now a placed kick swings with his leg in proportion to the yards he kicks it, so some carry into the end zone by mistake, as real ones do.
+- **Kick-away against every returner.** The staff kicked into the end zone 20% of the time plus 0.012 a point of the returner's danger, at least 8%, against any returner. Real clubs' touchback shares spread about as chance alone would (sd 0.052 across the 32 kicking teams, 0.044 by chance), so few kick away on purpose. Now only a returner more dangerous than the league's typical one is kicked away from, 0.012 a point (`KO_AWAY`).
+- **Cover men stayed in their blocks.** A defender in a block in space works off it once the runner is past the line and three yards to his side (`SPACE_BLOCK_LEAVE`, `LB_LEAVE`), but only when his label is a back's or a linebacker's. Every man on a kick unit is labelled `ST`, so a cover man never worked off a block: under the NFL's setup zone, where the two lines stand five to ten yards apart, the coverage was blocked to the whistle and the returner ran through to the two safeties and the kicker about the 35. Now a cover man on a kick unit leaves a block as his own position does at scrimmage, a linebacker as a linebacker and every other man as a back, since all of them are in space. This reaches every return at every level.
+- **A return run out of bounds was a kick out of bounds.** The return wrote its own out of bounds into the kick's flag (`KickResult::out_of_bounds`), so the flow booked the kicking team's foul and wrote the play as a kick out of bounds whenever a returner was pushed out, and the UFL's punt rule moved such a return inside the 35 to it. The kick's chance to go out of bounds had been sized on that count (0.0042 × (1.4 - Kickoff Technique / 100)); with the count fixed it read 0.010 a team game, so it is 0.029 now (`KO_OUT`).
+
+**Result** (`match_check nfl 2976 1`, the same games before and after; sizes proposed, not confirmed):
+
+| NFL, 2025 rules | before | after | real 2025 |
+|---|---|---|---|
+| touchbacks | 18.1% | 25.5% | 21.2% |
+| fielded from the end zone to the 2 | 10.3%, returned 35.2 | 25.1%, 28.7 | 27.2%, 27.9 |
+| fielded at the 3 to the 9 | 58.6%, 29.0 | 45.0%, 25.7 | 43.2%, 25.4 |
+| fielded at the 10 to the 24 | 12.1%, 21.1 | 3.6%, 18.7 | 5.6%, 21.2 |
+| return touchdowns a team game | 0.031 | 0.010 | 0.011 |
+| kicks out of bounds a team game | 0.124 (with run-out returns) | 0.077 | 0.070 |
+| drive start after a kickoff (yards to goal) | 65.8 | 68.2 | 69.1 |
+| its sd | 7.5 | 6.6 | 9.3 |
+| drive start after a punt | 78.4 | 78.5 | 76.5 |
+| the two sides' luck, correlation | +0.288 | +0.180 | +0.041 |
+| quarters 1 to 4 | -0.03, +0.01, 0.00, +0.20 | -0.07, -0.06, -0.05, +0.13 | -0.15, -0.16, -0.10, +0.05 |
+| a game's own luck (sd) | 11.16 | 11.71 | 12.59 |
+
+Under the 2019 kickoff (`AFM_YEAR=2019`) the two sides' luck now reads +0.105 (+0.16 before), each quarter's within 0.03 of real, and a game's luck 12.00. The rest of the link under today's kickoff isn't traced here (the lane's brief); a drive after a kickoff still starts 10.3 yards better than one after a punt (real 7.4): punts come back too little (below) and kickoffs a little too far by the touchbacks' 35.
+
+**What it moved elsewhere.** The cover men's leave reaches punts and every level's returns: NFL punt returns 8.97 to 8.40 yards (real 9.5) and those of 20 or more 0.046 to 0.038 of punts (0.080); FBS kickoff returns 20.6 to 19.3 (from the 3 to the 9 20.5 to 19.2, real 22.3; from the end zone to the 2 24.9 to 22.8, real 23.8) and punt returns 9.84 to 9.21 (9.5); high school kickoff returns 13.9 to 13.4 (MaxPreps 16.8) and punt returns 10.4 to 9.9. These were short of real in their long returns before ("Return breakaways still short" in `GAPS.md`); the leave takes the coverage's blocked men back into the play, so what is left is the long run itself. The NFL's 2018-23 kickoff: from the goal line 27.1 to 25.1 yards (real 2022 25.1), from the 3 to the 9 20.1 to 19.1 (22.2).
 
 ## Blocked kicks read about each league's men and college's own two-point habit (realism audit item 19, 2026-12-09)
 
