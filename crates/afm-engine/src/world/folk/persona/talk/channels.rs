@@ -200,7 +200,7 @@ pub fn name(w: &World, who: Them) -> String {
 /// Who a member of his family is to him, the way the family is made up
 /// (the parent's call's own words, `talks::parent_word`): the kid said "my
 /// parent's the one who keeps me on track" (the talks audit, 2026-11-16).
-fn kin_word(w: &World, i: usize, k: u8) -> &'static str {
+pub fn kin_word(w: &World, i: usize, k: u8) -> &'static str {
     use crate::world::background::{Decider, FamilyStructure as F};
     match (k, w.people[i].family.decider, w.people[i].family.structure) {
         (0, Decider::Parent, F::TwoParents) => "parents",
@@ -211,6 +211,48 @@ fn kin_word(w: &World, i: usize, k: u8) -> &'static str {
         (0, Decider::Handler, _) => "handler",
         _ => "family",
     }
+}
+
+/// Who he is to a member of his family, in their words (talk arguments
+/// lane WA2): "your son", "your grandson", the young man a handler trains
+/// or a guardian took in.
+pub fn son_word(w: &World, i: usize, k: u8) -> &'static str {
+    use crate::world::background::{Decider, FamilyStructure as F};
+    match (k, w.people[i].family.decider, w.people[i].family.structure) {
+        (0, Decider::Handler, _) => "the young man you train",
+        (0, Decider::Grandparent, _) | (_, _, F::Grandparents) => "your grandson",
+        (0, Decider::Parent, F::Foster) => "the young man in your care",
+        _ => "your son",
+    }
+}
+
+/// Whom a speaker answers for, in the speaker's own words (talk arguments
+/// item 6, lane WA2): "Andreas Jones, your son, whom the coach is
+/// recruiting" on his mother's card, "your client" on his agent's. None
+/// when the speaker is the man himself, or speaks for nobody.
+pub fn speaks_for(w: &World, speaker: Them, him: Them) -> Option<String> {
+    use super::super::makeup;
+    use super::super::wants::Kind;
+    if speaker == him {
+        return None;
+    }
+    let Them::Player(id) = him else { return None };
+    let i = folk::person(w, id)?;
+    let to = match speaker {
+        Them::Kin(of, k) if of == id => son_word(w, i, k),
+        Them::Agent(_) => "your client",
+        // His high school coach in the room (5.6).
+        Them::Coach(_) => "your player",
+        _ => return None,
+    };
+    let what = match makeup::kind(w, him) {
+        Kind::Recruit => ", whom the coach is recruiting",
+        Kind::Transfer => ", whom the coach is recruiting out of the transfer portal",
+        Kind::Player => ", who plays for the coach",
+        Kind::Prospect => ", a prospect the coach's team is weighing for the draft",
+        _ => "",
+    };
+    Some(format!("{}, {to}{what}", w.people[i].name))
 }
 
 /// A person as the object of a line ("it didn't move him"): his mother or

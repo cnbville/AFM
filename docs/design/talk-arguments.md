@@ -309,3 +309,21 @@ How it works now: `docs/reference/how-it-works/live-talks.md`, "Talks that weigh
 11. **Who is on a family's call.** A kid who decides for himself made the call, so he is alone on the line. When his family decides, the caller is on the line with him as before; their own cards are WA2.
 12. **A promise, weighed.** A high school recruit's take comes from the promise layer's parts (`pitch::promise_parts`): he believes it at `pledge::BELIEVES` (0.6) or more, and when he doesn't, the weakest part is named (his trust, your record, how likely it is, your past with promises like it). A transfer's comes from his trust, as before.
 13. **The voice's words.** At most two open wants (`OPEN_WANTS`); "you trust him" from 0.7, "you half trust him" from 0.45 (`TRUSTS`).
+
+## 12. Lane WA2, as built (2026-12-10)
+
+How it works now: `docs/reference/how-it-works/live-talks.md`, "Everyone who speaks as themselves, and real standing on the cards". The choices the build made, each proposed, not confirmed:
+
+1. **The man across keeps the case.** When someone else answers a line, his case, his wants, the hits on them and the landing stay his (v3, 3.3). What moves to whoever answers is what is told and how (their knowledge, trust, professionalism and loyalty), the weighing's trust, and the voice's card.
+2. **Whose temper runs the talk.** On his family's call the one who called runs it: her patience, her heat, her walking out. Everywhere else the man across, as before.
+3. **Their own trust.** Whoever answers keeps their own trust from the line (a family's trust in you), beside his.
+4. **Their wants for him** are the family's own order (`wanting::raw` on them, from their own key) in a family's words ("having him close to home"). Asked what they want, they tell his top three as they know them, then their own top three.
+5. **Who they are** comes from the family's stored record (who raised him, who decides, the household's money as a band, how they show up at his games, football in the family). No new store. A grandmother who decides while his parents raise him has her own line.
+6. **An agent beside a player** speaks for "your client", with his agency, its size and his clients. His hand stays his client's (LV6 reads agents' own on negotiation calls).
+7. **A high school coach in the room** speaks for "your player". No scene seats one yet (`GAPS.md`).
+8. **Offers named**: the five best by prestige, the rest counted. Early offers count.
+9. **Level words**: Power 4 by the year's power conferences (`Program::power_conference`); FBS independents apart; Group of 5 the other FBS conferences; FCS with its conference; Division II, NAIA, Division III and junior college alone.
+10. **How hard a school pushes** is what it has done that he can see: an official visit taken or set, its head coach in his home, an unofficial visit, its staff at his school. Not his race's hidden pull: his lean is his own to tell.
+11. **Best offer and by how much** is the landing read's yardstick (`pitch::reach`: a clear step above, level, below), against his best other offer by prestige.
+12. **His ranking** is his stars and his place in the services' latest order of his class, nationally and at his position, counted as the claim check counts it.
+13. **A player's market as he can see it**: the schools after him in the portal (a transfer), and his place on the public boards' consensus top 50 (a man near the draft), beside the scouts' word. His agent's own read of the draft isn't built (`GAPS.md`).

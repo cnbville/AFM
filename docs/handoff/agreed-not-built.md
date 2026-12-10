@@ -31,12 +31,11 @@ Agreed 2026-12-06 (decisions section 41, `docs/design/custom-promises.md`). PW1 
 
 ## 2. Talks that weigh what you say (WA1-WA5)
 
-Agreed 2026-12-06 (decisions section 40, `docs/design/talk-arguments.md`). WA1 (the weighing for a recruit's talks) merged 2026-12-10 and left the table.
+Agreed 2026-12-06 (decisions section 40, `docs/design/talk-arguments.md`). WA1 (the weighing for a recruit's talks) merged 2026-12-10 and left the table; so did WA2 (people as themselves, real standing on the cards).
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| WA2 | Parents, guardians, the caller on the line and agents speak as themselves. Every card shows real standing (offers, ranking, market) | Not started | Nothing (WA1 merged) |
-| WA3 | Honesty that costs you builds a recruit's trust | Not started | WA2 |
+| WA3 | Honesty that costs you builds a recruit's trust | Not started | Nothing (WA2 merged) |
 | WA4 | The weighing in your players' one-on-ones and team rooms | Not started | Nothing (WA1 merged) |
 | WA5 | The weighing for staff, bosses, boosters, agents, GMs and the press. Negotiation's true points move into it with the same results | Not started | Nothing (WA1 merged) |
 

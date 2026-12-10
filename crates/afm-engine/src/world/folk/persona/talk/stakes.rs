@@ -119,6 +119,23 @@ pub fn you_want_as(k: WantKind, staff: bool, boss: bool) -> String {
     }
 }
 
+/// A family's want, for their son (talk arguments item 6, lane WA2): his
+/// playing time, his degree, him close to home.
+pub fn family_wants_as(k: WantKind) -> String {
+    match k {
+        WantKind::Role => "playing time for him, a real role".into(),
+        WantKind::Security => "a place for him that lasts".into(),
+        WantKind::Place => "having him close to home".into(),
+        WantKind::Development => "coaching that gets him to the next level".into(),
+        WantKind::Academics => "school and his degree".into(),
+        WantKind::Name => "the name: the brand, him being seen".into(),
+        WantKind::Friends => "his friends and teammates".into(),
+        WantKind::Draft => "the NFL draft for him: going as high as he can".into(),
+        WantKind::Family => "what's best for your family".into(),
+        k => you_want_as(k, false, false),
+    }
+}
+
 /// The most wants the card names. Proposed, not confirmed.
 pub const MAX_WANTS: usize = 3;
 
@@ -178,6 +195,8 @@ pub fn stakes(w: &World, s: &Scene, him: Them, wants: &[Want]) -> Vec<String> {
                         _ => "keeping your job".to_string(),
                     }
                 }
+                // A family wants things for their son (lane WA2).
+                _ if kind == Kind::Family => family_wants_as(x.kind),
                 _ => you_want_as(x.kind, staff, kind == Kind::Boss),
             };
             if x.met { format!("{w} (he's given you that already)") } else { w }
@@ -263,13 +282,24 @@ fn to_you(w: &World, him: Them, kind: Kind) -> Option<String> {
         // himself, are his leverage block's (lane LV3, `leverage::recruit`).
         Kind::Transfer => "You're in the transfer portal, and he's recruiting you to his school".into(),
         Kind::Prospect => "His team may draft or sign you: he's sizing you up, and your future rides on it".into(),
+        // Who the coach is to their son, in their words (lane WA2).
         Kind::Family => {
             let son = match him {
-                Them::Kin(id, _) => folk::person(w, id).map(|i| w.people[i].name.clone()),
+                Them::Kin(id, k) => folk::person(w, id).map(|i| (i, Them::Player(id), k)),
                 _ => None,
             };
             match son {
-                Some(n) => format!("He coaches or recruits {n}, your family: you want what's best for him"),
+                Some((i, kid, k)) => {
+                    let n = &w.people[i].name;
+                    let to = super::channels::son_word(w, i, k);
+                    let what = match makeup::kind(w, kid) {
+                        Kind::Recruit => "is recruiting",
+                        Kind::Transfer => "is recruiting out of the transfer portal",
+                        Kind::Player => "coaches",
+                        _ => "coaches or recruits",
+                    };
+                    format!("He {what} {n}, {to}: you want what's best for him")
+                }
                 None => "He coaches or recruits your boy: you want what's best for him".into(),
             }
         }

@@ -899,3 +899,7 @@ mod leverage_player_tests;
 #[cfg(test)]
 #[path = "leverage_recruit_tests.rs"]
 mod leverage_recruit_tests;
+
+#[cfg(test)]
+#[path = "speaker_tests.rs"]
+mod speaker_tests;

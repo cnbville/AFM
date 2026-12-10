@@ -350,6 +350,10 @@ pub struct VoiceCard {
     pub coach: String,
     /// Him: name, role, class year.
     pub them: String,
+    /// Whom he answers for when he isn't the man across (talk arguments
+    /// item 6, lane WA2): "Andreas Jones, your son, whom the coach is
+    /// recruiting" on his mother's card. Empty when he speaks for himself.
+    pub speaks_for: String,
     /// His age, schooling and where he's from, his family's money.
     pub background: String,
     /// His personality as behaviour, in bands ("proud, needs to hear he

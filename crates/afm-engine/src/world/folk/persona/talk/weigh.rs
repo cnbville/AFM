@@ -112,22 +112,30 @@ pub fn settle(w: &World, s: &Scene, wants: &[Want], t: &mut Turn) {
 }
 
 /// A want of his in his own terms ("your role", "being close to home").
-fn want_words(wants: &[Want], k: u8) -> String {
+/// A want of his in the hearer's words: "your playing time" to him, "his
+/// playing time" to his family (lane WA2).
+fn want_words(wants: &[Want], k: u8, son: bool) -> String {
     wants
         .get(k as usize)
-        .map(|x| super::items::want_words(x.kind).split(':').next().unwrap_or("").replace("his ", "your "))
+        .map(|x| {
+            let w = super::items::want_words(x.kind).split(':').next().unwrap_or("").to_string();
+            if son { w } else { w.replace("his ", "your ") }
+        })
         .unwrap_or_default()
 }
 
-fn group_words(g: Group) -> String {
-    match g {
-        Group::PlayingTime => "playing time".into(),
-        Group::Home => "staying close to home".into(),
-        Group::League => "getting to the league".into(),
-        Group::Winning => "winning and the school's name".into(),
-        Group::People => "the people you'd play for".into(),
-        Group::School => "school and your degree".into(),
-        Group::Money => "money".into(),
+fn group_words(g: Group, son: bool) -> String {
+    match (g, son) {
+        (Group::PlayingTime, _) => "playing time".into(),
+        (Group::Home, false) => "staying close to home".into(),
+        (Group::Home, true) => "him staying close to home".into(),
+        (Group::League, _) => "getting to the league".into(),
+        (Group::Winning, _) => "winning and the school's name".into(),
+        (Group::People, false) => "the people you'd play for".into(),
+        (Group::People, true) => "the people he'd play for".into(),
+        (Group::School, false) => "school and your degree".into(),
+        (Group::School, true) => "school and his degree".into(),
+        (Group::Money, _) => "money".into(),
     }
 }
 
@@ -160,7 +168,7 @@ fn trust_words(trust: f32) -> &'static str {
 }
 
 /// A jab and what it was on, in his terms ("the dig at your family").
-fn jab_words(w: &World, h: &Sized, wants: &[Want]) -> Option<String> {
+fn jab_words(w: &World, h: &Sized, wants: &[Want], son: bool) -> Option<String> {
     let what = match h.hit.how {
         How::Stung => "dig",
         How::Insulted => "insult",
@@ -170,8 +178,9 @@ fn jab_words(w: &World, h: &Sized, wants: &[Want]) -> Option<String> {
     };
     let at = match &h.hit.item {
         Item::Family => "at your family".to_string(),
+        Item::Pride if son => "at him".to_string(),
         Item::Pride => "at you".to_string(),
-        Item::Want(k) => format!("on {}", want_words(wants, *k)),
+        Item::Want(k) => format!("on {}", want_words(wants, *k, son)),
         Item::Friend(id) => format!("at {}", folk::plain(&super::channels::name(w, Them::Player(*id)))),
         _ => return None,
     };
@@ -181,8 +190,9 @@ fn jab_words(w: &World, h: &Sized, wants: &[Want]) -> Option<String> {
 /// What the line argued and how he weighs it, in his terms, for the voice
 /// (item 5): each argument's verdict and how far it moved him, else the
 /// point the line made, the jab beside it, and what is still open for him,
-/// most pressing first.
-pub fn words(w: &World, s: &Scene, wants: &[Want], trust: f32, pitched: bool, t: &Turn) -> Vec<String> {
+/// most pressing first. `son`: his family hears it for him, so his wants
+/// are "his" and what is open is open for their son (lane WA2).
+pub fn words(w: &World, s: &Scene, wants: &[Want], trust: f32, pitched: bool, son: bool, t: &Turn) -> Vec<String> {
     let Some(x) = recruit::with(w, s) else { return Vec::new() };
     let mut out = Vec::new();
     let landed = |h: Option<usize>| h.map(|k| &t.hits[k]).filter(|h| h.mood > 0.0);
@@ -190,7 +200,7 @@ pub fn words(w: &World, s: &Scene, wants: &[Want], trust: f32, pitched: bool, t:
         |h: &Sized| recruit::target(w, s, &h.hit.item, wants).and_then(|p| pitch::typed_reaction(w, s, &p, h.mood));
     for a in &t.argued {
         let fact = folk::plain(&a.fact.value);
-        let on = want_words(wants, a.want);
+        let on = want_words(wants, a.want, son);
         let head = format!("The coach argued \"{fact}\", for {on}");
         out.push(match a.verdict {
             Verdict::Caught => format!("{head}. That isn't so, and you know it: it does him no good with you"),
@@ -228,7 +238,7 @@ pub fn words(w: &World, s: &Scene, wants: &[Want], trust: f32, pitched: bool, t:
         } else {
             "it moves you some"
         };
-        out.push(format!("The coach made his case on {}: {m}{}", group_words(p.group), reaction(ev(h))));
+        out.push(format!("The coach made his case on {}: {m}{}", group_words(p.group, son), reaction(ev(h))));
     }
     // The jab beside it: his trust, never a point.
     let took = t.argued.iter().any(|a| landed(a.hit).is_some()) || kept.is_some_and(|(_, h)| h.mood > 0.0);
@@ -237,7 +247,7 @@ pub fn words(w: &World, s: &Scene, wants: &[Want], trust: f32, pitched: bool, t:
         .iter()
         .filter(|h| recruit::on_case(&x, h.hit.on) && h.trust < 0.0)
         .min_by(|a, b| a.trust.total_cmp(&b.trust))
-        .and_then(|h| jab_words(w, h, wants))
+        .and_then(|h| jab_words(w, h, wants, son))
     {
         out.push(if took {
             format!("You take the point, but {j} stings, and it costs him some of your trust")
@@ -253,9 +263,10 @@ pub fn words(w: &World, s: &Scene, wants: &[Want], trust: f32, pitched: bool, t:
         let mut open: Vec<Group> =
             Group::ALL.into_iter().filter(|g| case.is_none_or(|c| c.groups[*g as usize] <= 0.0)).collect();
         open.sort_by(|a, b| cares[*b as usize].total_cmp(&cares[*a as usize]));
-        let named: Vec<String> = open.into_iter().take(OPEN_WANTS).map(group_words).collect();
+        let named: Vec<String> = open.into_iter().take(OPEN_WANTS).map(|g| group_words(g, son)).collect();
         if !named.is_empty() {
-            out.push(format!("Still open for you, most pressing first: {}", named.join("; ")));
+            let who = if son { "him" } else { "you" };
+            out.push(format!("Still open for {who}, most pressing first: {}", named.join("; ")));
         }
     }
     out

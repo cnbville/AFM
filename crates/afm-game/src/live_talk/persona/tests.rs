@@ -220,8 +220,9 @@ fn his_line_never_reads_his_card_out() {
         voice::unparrot("He'll need your offer before he can commit. Thanks, Coach.", will).as_deref(),
         Some("Thanks, Coach.")
     );
-    // His parents answering talk about their son as "he", as they should.
-    let theirs = format!("- This line is answered by Andrew's parents (his parents), not by you.\n{will}");
+    // His parents answering talk about their son as "he", as they should:
+    // on their own card, which says whom they speak for (lane WA2).
+    let theirs = format!("<card>\nYou are: Andrew's parents.\nYou speak for: Andrew Hill, your son.\n{will}");
     assert_eq!(voice::unparrot("He'll do it, Coach.", &theirs).as_deref(), Some("He'll do it, Coach."));
 }
 

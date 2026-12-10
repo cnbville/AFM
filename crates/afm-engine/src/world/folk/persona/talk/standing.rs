@@ -14,6 +14,15 @@
 //! Only what he'd know himself, in words: no hidden value, rating or
 //! potential leaves the engine. The scouts' word is the round they say, as
 //! the draft outlook shows it, and only once December's reads are out.
+//!
+//! Real standing (talk arguments item 7, lane WA2): a recruit's card says
+//! his ranking (his stars, his place in the services' national and
+//! position order, or unranked), each offer with its school, its level and
+//! what that school has done to land him, and where the coach's school
+//! stands against the best of them; a transfer's, the schools after him in
+//! the portal; a man near the draft, the public boards beside the scouts.
+//! Written to whoever speaks: "your son's offers" on a parent's card,
+//! "your client" on an agent's.
 
 use super::super::Them;
 use super::super::makeup;
@@ -140,36 +149,65 @@ pub fn scouts_word(w: &World, i: usize) -> Option<&'static str> {
     })
 }
 
-/// Who the words are about: the man himself, or a parent's son.
+/// Who the words are about: the man himself, a family's son ("your son",
+/// "your grandson", "the young man you train", `channels::son_word`), or
+/// an agent's client (lane WA2).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Voice {
     You,
-    Son,
+    Son(&'static str),
+    Client,
 }
 
 impl Voice {
-    fn are(self) -> &'static str {
+    fn are(self) -> String {
         match self {
-            Voice::You => "You're",
-            Voice::Son => "Your son is",
+            Voice::You => "You're".into(),
+            Voice::Son(x) => format!("{} is", upper_first(x)),
+            Voice::Client => "Your client is".into(),
         }
     }
     fn have(self) -> &'static str {
         match self {
             Voice::You => "You have",
-            Voice::Son => "He has",
+            _ => "He has",
         }
     }
     fn your(self) -> &'static str {
         match self {
             Voice::You => "your",
-            Voice::Son => "his",
+            _ => "his",
         }
     }
     fn subj(self) -> &'static str {
         match self {
             Voice::You => "you",
-            Voice::Son => "he",
+            _ => "he",
+        }
+    }
+    /// The man as the object: "you", "your son", "your client".
+    fn obj(self) -> &'static str {
+        match self {
+            Voice::You => "you",
+            Voice::Son(x) => x,
+            Voice::Client => "your client",
+        }
+    }
+    /// Whose offers: "Your", "Your son's", "Your client's" ("His" for the
+    /// young man a trainer or a guardian speaks for).
+    fn whose(self) -> String {
+        match self {
+            Voice::You => "Your".into(),
+            Voice::Son(x) if x.starts_with("your ") => format!("{}'s", upper_first(x)),
+            Voice::Son(_) => "His".into(),
+            Voice::Client => "Your client's".into(),
+        }
+    }
+    /// The family's home: his own, or the parent's too.
+    fn home(self) -> &'static str {
+        match self {
+            Voice::Client => "his home",
+            _ => "your home",
         }
     }
 }
@@ -199,27 +237,19 @@ fn player(w: &World, i: usize, v: Voice) -> Vec<String> {
             });
             if let Some(s) = &p.cal.signed {
                 out.push(format!("{} signed with {}", v.subj_cap(), w.program_name(s.program)));
-            } else if let Some((c, _, walk_on)) = p.cal.commit {
-                out.push(format!(
-                    "{} committed to {}{}",
-                    v.subj_cap(),
-                    w.program_name(c),
-                    if walk_on { " as a walk-on" } else { "" }
-                ));
-            } else if !p.cal.offers.is_empty() {
-                let n = p.cal.offers.len();
-                out.push(format!(
-                    "{} {} college offer{} and {} committed anywhere yet",
-                    v.have(),
-                    n,
-                    if n == 1 { "" } else { "s" },
-                    if v == Voice::You { "haven't" } else { "hasn't" }
-                ));
             } else {
-                // No offers is a fact of his recruitment too: without it the
-                // voice played a quarterback nobody had offered as one with
-                // his pick of schools (Cain 2026-11-22).
-                out.push(format!("{} no college offers yet", v.have()));
+                if let Some((c, _, walk_on)) = p.cal.commit {
+                    out.push(format!(
+                        "{} committed to {}{}",
+                        v.subj_cap(),
+                        w.program_name(c),
+                        if walk_on { " as a walk-on" } else { "" }
+                    ));
+                }
+                // His real standing (talk arguments item 7): his ranking,
+                // each offer by school and level, and the coach's school
+                // against the best of them.
+                out.extend(recruitment(w, i, v));
             }
         }
         Road::College | Road::Deciding | Road::Returning | Road::LastSeason | Road::DraftBound => {
@@ -274,8 +304,16 @@ fn player(w: &World, i: usize, v: Voice) -> Vec<String> {
                     if v == Voice::You { "hear" } else { "hears" }
                 ));
             }
+            // The public boards, which anyone can read (item 7).
+            if road.draft_near()
+                && let Some(x) = boards(w, i, v)
+            {
+                out.push(x);
+            }
             if p.cal.portal.is_some() && !road.college_ends() {
                 out.push(format!("{} in the transfer portal", v.are()));
+                // Who would take him, and at what level (item 7).
+                out.extend(portal_market(w, i, v));
             }
             // The transfer window around it (`year::portal`).
             out.extend(super::year::portal(
@@ -356,6 +394,234 @@ fn player(w: &World, i: usize, v: Voice) -> Vec<String> {
     out
 }
 
+// ---------------------------------------------------------------------------
+// Real standing (talk arguments item 7, lane WA2). Sizes proposed, not
+// confirmed.
+
+/// The most offers named one by one; the rest are counted.
+pub const OFFERS_NAMED: usize = 5;
+
+/// The coach's own school when he coaches college (head coach or
+/// assistant): the school whose offer the card weighs against the rest.
+fn college_seat(w: &World) -> Option<usize> {
+    w.seat
+        .filter(|s| s.level == crate::calendar::Level::College)
+        .and_then(|s| s.program)
+        .filter(|&j| j < w.programs.len())
+}
+
+/// A school's level as a recruit's family says it: Power 4 and its
+/// conference, Group of 5 and its conference, FCS, Division II, the NAIA,
+/// Division III or junior college.
+pub fn level_words(w: &World, k: usize) -> String {
+    use crate::world::data::Division;
+    let pr = &w.programs[k];
+    let conf = w.conference_name(&pr.conference);
+    match pr.division {
+        Division::FBS if pr.power_conference(w.year) && pr.conference == "Independent" => "Power 4, independent".into(),
+        Division::FBS if pr.power_conference(w.year) => format!("Power 4, {conf}"),
+        Division::FBS if pr.conference == "Independent" => "FBS, independent".into(),
+        Division::FBS => format!("Group of 5, {conf}"),
+        Division::FCS => format!("FCS, {conf}"),
+        Division::D2 => "Division II".into(),
+        Division::NAIA => "NAIA".into(),
+        Division::D3 => "Division III".into(),
+        Division::JUCO => "junior college".into(),
+    }
+}
+
+/// What a school has done to land him, as he sees it: the most a school
+/// does first (an official visit, its head coach in his home, an
+/// unofficial visit, its staff at his school). None when the offer is all.
+fn push_words(w: &World, i: usize, k: usize, v: Voice) -> Option<String> {
+    use crate::world::Visit;
+    let visits = &w.people[i].cal.visits;
+    let had = |kind: Visit, past: bool| visits.iter().any(|x| x.0 == k && x.2 == kind && (x.1 <= w.today) == past);
+    Some(if had(Visit::Official, true) {
+        "an official visit taken".into()
+    } else if had(Visit::Official, false) {
+        "an official visit set".into()
+    } else if had(Visit::Home, true) {
+        format!("its head coach came to {}", v.home())
+    } else if had(Visit::Unofficial, true) {
+        "an unofficial visit".into()
+    } else if had(Visit::DropIn, true) {
+        format!("its staff came to watch {} at school", if v == Voice::You { "you" } else { "him" })
+    } else {
+        return None;
+    })
+}
+
+/// A list of schools with their levels and what each has done, the best
+/// name first, the rest counted.
+fn schools_list(w: &World, i: usize, mut schools: Vec<usize>, v: Voice) -> String {
+    schools.sort_by(|&a, &b| w.programs[b].prestige.total_cmp(&w.programs[a].prestige).then(a.cmp(&b)));
+    let named: Vec<String> = schools
+        .iter()
+        .take(OFFERS_NAMED)
+        .map(|&k| {
+            let push = push_words(w, i, k, v).map(|x| format!("; {x}")).unwrap_or_default();
+            format!("{} ({}{push})", w.program_name(k), level_words(w, k))
+        })
+        .collect();
+    let rest = schools.len().saturating_sub(OFFERS_NAMED);
+    let list = match named.len() {
+        0 => String::new(),
+        1 => named[0].clone(),
+        n => format!("{} and {}", named[..n - 1].join(", "), named[n - 1]),
+    };
+    if rest > 0 { format!("{list}, and {rest} more") } else { list }
+}
+
+/// His ranking as the services publish it: his stars, his place in the
+/// class nationally and at his spot, or unranked.
+fn ranking(w: &World, i: usize, v: Voice) -> String {
+    use crate::world::folk::claims::words::spot;
+    let p = &w.people[i];
+    let at = spot(p.player.position);
+    if p.stars == 0 {
+        return format!(
+            "The recruiting services haven't ranked {}: {} unranked",
+            v.obj(),
+            match v {
+                Voice::You => "you're",
+                _ => "he's",
+            }
+        );
+    }
+    let word = ["", "one", "two", "three", "four", "five"][p.stars.min(5) as usize];
+    let mut out = format!("{} a {word}-star {at}", v.are());
+    if let Some(r) = crate::world::scouting::services::class_ranks(w, p.class_of) {
+        let (mut nat, mut pos) = (0usize, 0usize);
+        // Counted as the claim check counts (`claims::check::recruit`,
+        // `ranking`): a kid who has left the world holds no place.
+        for &x in &r.ids {
+            let Some(k) = folk::person(w, x) else { continue };
+            nat += 1;
+            if w.people[k].player.position == p.player.position {
+                pos += 1;
+            }
+            if x == p.player.id {
+                out.push_str(&format!(": No. {nat} in the class nationally and No. {pos} at {at}"));
+                break;
+            }
+        }
+    }
+    out
+}
+
+/// His recruitment as he knows it (item 7): his ranking, his offers by
+/// school and level, and where the coach's school stands against the best
+/// of them, by `pitch::reach`. Before this the card said "3 college
+/// offers", and a parent with an unranked son and one offer could talk
+/// like a five-star's.
+fn recruitment(w: &World, i: usize, v: Voice) -> Vec<String> {
+    use crate::world::folk::pitch::{Reach, reach};
+    let p = &w.people[i];
+    let mut out = vec![ranking(w, i, v)];
+    let j = college_seat(w);
+    let mut offers: Vec<usize> = p
+        .cal
+        .offers
+        .iter()
+        .copied()
+        .chain(p.cal.early_offers.iter().map(|o| o.0))
+        .filter(|&k| k < w.programs.len())
+        .collect();
+    offers.sort_unstable();
+    offers.dedup();
+    let yours =
+        j.is_some_and(|j| offers.contains(&j) || crate::world::front_office::college::offered_here(w, p.player.id));
+    let others: Vec<usize> = offers.into_iter().filter(|&k| Some(k) != j).collect();
+    let committed = p.cal.commit.is_some();
+    if others.is_empty() && !yours {
+        // No offers is a fact of his recruitment too: without it the voice
+        // played a quarterback nobody had offered as one with his pick of
+        // schools (Cain 2026-11-22).
+        out.push(format!("{} no college offers yet", v.have()));
+    } else if !others.is_empty() {
+        let n = others.len();
+        let other = if yours { " other" } else { "" };
+        let open = if committed {
+            String::new()
+        } else {
+            format!(", and {} committed anywhere yet", if v == Voice::You { "you haven't" } else { "he hasn't" })
+        };
+        let count = if n == 1 { "one".to_string() } else { n.to_string() };
+        out.push(format!(
+            "{} {count}{other} college offer{} {}{open}",
+            v.whose(),
+            if n == 1 { " is from" } else { "s are from" },
+            schools_list(w, i, others.clone(), v)
+        ));
+    }
+    let Some(j) = j else { return out };
+    let school = w.program_name(j);
+    let best = others.iter().copied().max_by(|&a, &b| w.programs[a].prestige.total_cmp(&w.programs[b].prestige));
+    let your = v.your();
+    out.push(match (yours, reach(w, i, j, false), best) {
+        (true, _, None) => {
+            format!("{school}'s offer is the only one {} {}", v.subj(), if v == Voice::You { "have" } else { "has" })
+        }
+        (true, Reach::Step, _) => format!("{school}'s offer is {your} best, a clear step above the rest"),
+        (true, Reach::Level, _) => format!("{school}'s offer stands with {your} best ones"),
+        (true, Reach::Below, Some(b)) => {
+            format!("{school}'s offer isn't {your} best: {} is a clear step above it", w.program_name(b))
+        }
+        (false, _, None) => format!("{school} hasn't offered {}: its offer would be {your} first", v.obj()),
+        (false, Reach::Step, _) => format!(
+            "{school} hasn't offered {}: its offer would be a clear step above every one {} {}",
+            v.obj(),
+            v.subj(),
+            if v == Voice::You { "hold" } else { "holds" }
+        ),
+        (false, Reach::Level, _) => {
+            format!("{school} hasn't offered {}: it stands about level with {your} best offers", v.obj())
+        }
+        (false, Reach::Below, Some(b)) => format!(
+            "{school} hasn't offered {}, and {your} best offers are a clear step above it ({} among them)",
+            v.obj(),
+            w.program_name(b)
+        ),
+    });
+    out
+}
+
+/// A transfer's market as he can see it (item 7): the schools after him
+/// in the portal, by school and level, or none yet.
+fn portal_market(w: &World, i: usize, v: Voice) -> Vec<String> {
+    let j = college_seat(w);
+    let after: Vec<usize> = crate::world::front_office::portal::race(w, i)
+        .into_iter()
+        .map(|r| r.0)
+        .filter(|&k| k < w.programs.len() && Some(k) != j)
+        .collect();
+    if after.is_empty() {
+        return vec![format!("No other school has come after {} in the portal yet", v.obj())];
+    }
+    let n = after.len();
+    vec![format!(
+        "{} after {} in the portal: {}",
+        if n == 1 { "One school is".to_string() } else { format!("{n} schools are") },
+        v.obj(),
+        schools_list(w, i, after, v)
+    )]
+}
+
+/// The public boards' read of him for the coming draft (item 7): his place
+/// in the consensus top 50 the desks publish, or outside it. None before
+/// the boards are out or when he isn't on the public's list.
+fn boards(w: &World, i: usize, v: Voice) -> Option<String> {
+    let id = w.people[i].player.id;
+    let top = public::consensus(w)?;
+    let on = public::is_prospect(w, i);
+    Some(match top.iter().position(|&x| x == id) {
+        Some(k) => format!("The public draft boards have {} No. {} in their consensus top 50", v.obj(), k + 1),
+        None if on => format!("The public draft boards don't have {} in their consensus top 50", v.obj()),
+        None => return None,
+    })
+}
+
 /// What he did last season, when nothing this season shows him his place
 /// yet: the last thing he saw.
 fn last_role(w: &World, i: usize, v: Voice) -> Option<String> {
@@ -384,7 +650,7 @@ impl Voice {
     fn subj_cap(self) -> &'static str {
         match self {
             Voice::You => "You've",
-            Voice::Son => "He's",
+            _ => "He's",
         }
     }
 }
@@ -420,13 +686,27 @@ fn boss(w: &World) -> Vec<String> {
     out
 }
 
+/// Where the man across stands, as whoever speaks for him knows it (talk
+/// arguments item 6, lane WA2): his own words when he speaks, his family's
+/// ("your son"), his agent's ("your client").
+pub fn spoken(w: &World, speaker: Them, him: Them) -> Vec<String> {
+    match (speaker, him) {
+        (Them::Agent(_), Them::Player(id)) => {
+            folk::person(w, id).map(|i| player(w, i, Voice::Client)).unwrap_or_default()
+        }
+        _ => words(w, speaker),
+    }
+}
+
 /// Where the man across stands, in the second person, for the voice's card
 /// ("Where you stand"). Empty for a man whose situation the card already
 /// carries (a coach of yours makes his case from `stakes::case_facts`).
 pub fn words(w: &World, him: Them) -> Vec<String> {
     match him {
         Them::Player(id) => folk::person(w, id).map(|i| player(w, i, Voice::You)).unwrap_or_default(),
-        Them::Kin(id, _) => folk::person(w, id).map(|i| player(w, i, Voice::Son)).unwrap_or_default(),
+        Them::Kin(id, k) => folk::person(w, id)
+            .map(|i| player(w, i, Voice::Son(super::channels::son_word(w, i, k))))
+            .unwrap_or_default(),
         _ if makeup::kind(w, him) == Kind::Boss => boss(w),
         _ => Vec::new(),
     }

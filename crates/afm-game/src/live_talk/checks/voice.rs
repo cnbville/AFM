@@ -96,6 +96,7 @@ impl SetVoice {
             year: String::new(),
             coach: self.coach.clone(),
             them: self.them.clone(),
+            speaks_for: String::new(),
             background: self.background.clone(),
             personality: self.personality.clone(),
             mood: self.mood.clone(),

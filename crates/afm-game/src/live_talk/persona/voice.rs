@@ -149,7 +149,8 @@ pub fn unparrot(line: &str, card_text: &str) -> Option<String> {
     };
     // When his parents answer the line, "He'll be there" is them talking
     // about their son, as they should: only a read-out ask is a copy then.
-    let theirs = card_text.contains("This line is answered by ");
+    // Their own card says whom they speak for (lane WA2).
+    let theirs = card_text.contains("This line is answered by ") || card_text.contains("\nYou speak for: ");
     let his: Vec<Vec<String>> = card_text
         .lines()
         .filter_map(|l| l.strip_prefix("- "))

@@ -544,7 +544,7 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 - **Fixed along the way, no question:** every family call says why, "Heard as" shows a recruit's promise, "unranked" is read as his ranking, one name for one speaker.
 - **Elsewhere:** a conditional promise ("if you play well in camp, you'll get a chance") is the custom promises design's.
 - **Proposed, not confirmed:** every size and lanes WA1-WA5.
-- **Built:** WA1 (items 1 to 5 and the four fixes, for a recruit's talks) on 2026-12-09; the choices the build made are in the spec's section 11, proposed, not confirmed. WA2 to WA5 not built.
+- **Built:** WA1 (items 1 to 5 and the four fixes, for a recruit's talks) on 2026-12-09; the choices the build made are in the spec's section 11, proposed, not confirmed. WA2 (items 6 and 7: parents, guardians, the caller on the line and agents speak as themselves; real standing on every card) on 2026-12-10; its choices in the spec's section 12, proposed, not confirmed. WA3 to WA5 not built.
 
 ## 41. Promises in your own words (thread "Design free-form custom promises", 2026-12-05/06)
 

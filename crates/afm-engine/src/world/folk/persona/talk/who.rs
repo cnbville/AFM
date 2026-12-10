@@ -1,7 +1,9 @@
 //! Who he is, in words for the voice (section 3.7): his age, where he's
 //! from and how he grew up, his personality as behaviour in bands, his
 //! mood, his football in words, and his whole history with you
-//! (`between`). Words only, in
+//! (`between`). A parent, a guardian or an agent is played as themselves
+//! too (talk arguments item 6, lane WA2): who they are to him, their home
+//! and their own makeup, their football. Words only, in
 //! bands: no number, rating or hidden trait value leaves the engine. The
 //! voice never sees race: his speech comes from his age, schooling,
 //! personality and football, never from his background's ethnicity.
@@ -39,6 +41,8 @@ pub fn who(w: &World, him: Them, room: &Room) -> Who {
         Them::Player(id) => id,
         Them::Coach(c) if w.coaches.get(c).is_some() => return coach(w, c, him, room),
         Them::Drawn(super::super::wants::Kind::Partner, _) => return partner(w, him, room),
+        Them::Kin(id, k) => return kin(w, id, k, him, room),
+        Them::Agent(a) if a < w.market.agents.len() => return agent(w, a, him, room),
         _ => return other(w, him, room),
     };
     let Some(i) = folk::person(w, id) else { return Who::default() };
@@ -243,6 +247,116 @@ fn partner(w: &World, him: Them, room: &Room) -> Who {
         personality,
         mood,
         football,
+        own_game: Vec::new(),
+        known_you: known(w, him),
+        swears: swears_with(w, him, room, &m),
+    }
+}
+
+/// A member of his family on their own card (talk arguments item 6, lane
+/// WA2): who they are to him, the home they keep, how they show up around
+/// his football, their makeup (drawn from their own key, `makeup::kin`)
+/// and their history with you. Before this a parent's line was played
+/// from the kid's own card with "speak as his family" on top. The money is
+/// a band of the household's, never a figure.
+fn kin(w: &World, id: u32, k: u8, him: Them, room: &Room) -> Who {
+    use crate::world::background::{Bloodline, Decider, FamilyStructure as F, ParentStyle};
+    let Some(i) = folk::person(w, id) else { return other(w, him, room) };
+    let p = &w.people[i];
+    let fam = &p.family;
+    let kid = p.name.split_whitespace().next().unwrap_or("him");
+    let m = makeup::makeup(w, him);
+    let handler = k == 0 && fam.decider == Decider::Handler;
+    let mut parts: Vec<String> = Vec::new();
+    parts.push(if handler {
+        format!("a trainer close to {kid}'s family, not his parent: you've worked with him for years")
+    } else if k == 0 && fam.decider == Decider::Grandparent && fam.structure != F::Grandparents {
+        // His grandmother decides though his parents raise him.
+        format!("his parents raised {kid}, and the family leans on you as his grandmother")
+    } else {
+        match fam.structure {
+            F::TwoParents => format!("you raised {kid} together, the two of you"),
+            F::SingleParent => format!("you raised {kid} on your own"),
+            F::Grandparents => format!("you've raised {kid} since he was small"),
+            F::Foster => format!("you took {kid} in when he was in foster care"),
+        }
+    });
+    if let Some(h) = w.high_schools.get(p.hs) {
+        let state = w.states.get(h.state).map_or("", |s| facts::state_name(&s.code));
+        parts.push(format!("from {}, {state}", h.town));
+    }
+    if !handler {
+        parts.push(
+            match p.bg.money {
+                x if x < 0.25 => "money is tight at home",
+                x if x < 0.6 => "a working family",
+                _ => "comfortable at home",
+            }
+            .into(),
+        );
+    }
+    let style = match fam.parent_style {
+        ParentStyle::CalmPrivate => "calm and private about his football",
+        ParentStyle::LoudAtGames => "loud in the stands at his games",
+        ParentStyle::SocialMedia => "you follow his recruitment online and post about it",
+        ParentStyle::Absent => "not often around his football",
+    };
+    if !handler {
+        parts.push(style.into());
+    }
+    let say = match (k, fam.decider) {
+        (0, Decider::Himself) | (1.., _) => format!("{kid} makes his own football decisions: you have your say"),
+        (0, _) => format!("you have the last word on {kid}'s football decisions"),
+    };
+    parts.push(say);
+    // Football runs in the family: a parent who played talks the game.
+    let played = match fam.bloodline {
+        Bloodline::NflPlayer => Some("his father played in the NFL"),
+        Bloodline::CollegePlayer => Some("his father played college football"),
+        Bloodline::None => None,
+    };
+    if let Some(x) = played {
+        parts.push(format!("football runs in the family: {x}"));
+    }
+    let football = if handler {
+        "you train him: you know his technique and his body, and you talk football like a trainer"
+    } else if played.is_some() {
+        "you know the game from the inside and talk it plainly, though you leave the scheme to the coaches"
+    } else {
+        "a parent's eye: you know his games, his offers and the schools better than the scheme"
+    }
+    .to_string();
+    Who {
+        background: parts.join("; "),
+        personality: makeup_words(&m),
+        mood: String::new(),
+        football,
+        own_game: Vec::new(),
+        known_you: known(w, him),
+        swears: swears_with(w, him, room, &m),
+    }
+}
+
+/// An agent on his own card (lane WA2): his agency and its size, his
+/// clients, his makeup and his history with you.
+fn agent(w: &World, a: usize, him: Them, room: &Room) -> Who {
+    let ag = &w.market.agents[a];
+    let m = makeup::makeup(w, him);
+    let size = match ag.size {
+        3.. => "one of the big agencies",
+        2 => "a mid-size agency",
+        _ => "your own small shop",
+    };
+    let clients = match ag.clients {
+        0 => "no other clients right now".to_string(),
+        1 => "one client".to_string(),
+        n => format!("{n} clients"),
+    };
+    Who {
+        background: format!("an agent with {} ({size}); you represent {clients}", ag.agency),
+        personality: makeup_words(&m),
+        mood: String::new(),
+        football: "you know the market and the business better than the X's and O's".into(),
         own_game: Vec::new(),
         known_you: known(w, him),
         swears: swears_with(w, him, room, &m),
