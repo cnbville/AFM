@@ -366,7 +366,7 @@ Impact is for the player's seat: high (he sees it every season), medium (he sees
 - World: 6 back-to-back champions in 28 seasons with two three-peats (real 3 and none). Win share carried to the next season 0.39 (real 0.329).
 - Likely cause: not traced. Clubs keep too few of their own free agents and good veterans go unsigned (both in `GAPS.md`), so the same strong rosters stay strong by other means; the draft and the cap don't pull them back.
 - Touches: the NFL seat, the cap, free agency, the draft order's worth.
-- Status: new as a pattern.
+- Status: traced 2026-12-10 (logic lane L1; `docs/match-engine.md`, "How lucky an NFL game is"). Strength doesn't last too long: the records spread as real ones do (win share sd 0.192, real 0.191) and win share two seasons on reads 0.23 (real 0.27), so the cap, the draft and free agency aren't the cause. A game's luck is too small (11.2 points about the clubs' strength, real 12.6), so the stronger club wins too often (the world's playoff favourites 69%, real 63%). Each side's own luck is at real, but the two sides' luck in one game moves together (+0.29, real +0.04): under today's NFL kickoff a drive after a kickoff starts 12.6 yards better than one after a punt (real 7.4), so each score feeds the other side's next one. Under the 2019 kickoff the first three quarters read about as real and the correlation falls to +0.16; the rest isn't traced. The fix (the kicker's aim, the return's wall and coverage, the kick units' men) is its own engine lane (`GAPS.md`, "NFL drives after a kickoff start too far up").
 
 **12. General managers are almost never replaced.**
 - World: the average GM has held his job 13.9 years (real 4 to 6, from memory).
