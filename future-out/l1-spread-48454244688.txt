@@ -1,0 +1,243 @@
+=== flat: none
+points                          28.056    22.510   +24.6%
+points sd                       10.855     9.900    +9.6%
+points per drive                 2.772     2.000   +38.6%
+NFL clubs (nflverse 99-24)      engine      real
+clubs' strength sd (points)      5.529     5.240    +5.5%
+a game's own luck (sd)          11.208    12.590   -11.0%
+strength over luck               0.493
+home edge (fitted)               1.280     2.250   -43.1%
+  clubs' strength: best +10.6, 2nd +8.3, 4th +7.2, median -0.4, worst -19.2
+favourite wins, 0_2.5            0.558     0.532    +4.9%
+favourite wins, 3_3.5            0.611     0.601    +1.7%
+favourite wins, 4_6.5            0.686     0.679    +1.0%
+favourite wins, 7_9.5            0.758     0.759    -0.1%
+favourite wins, 10_13.5          0.845     0.829    +2.0%
+favourite wins, 14_plus          0.943     0.914    +3.2%
+=== flat: ALL
+points                          28.606    22.510   +27.1%
+points sd                        9.765     9.900    -1.4%
+points per drive                 2.838     2.000   +41.9%
+NFL clubs (nflverse 99-24)      engine      real
+clubs' strength sd (points)      1.694     5.240   -67.7%
+a game's own luck (sd)          11.378    12.590    -9.6%
+strength over luck               0.149
+home edge (fitted)               1.090     2.250   -51.5%
+  clubs' strength: best +3.4, 2nd +3.2, 4th +2.8, median -0.2, worst -4.5
+favourite wins, 0_2.5            0.532     0.532    -0.0%
+favourite wins, 3_3.5            0.621     0.601    +3.4%
+favourite wins, 4_6.5            0.662     0.679    -2.5%
+favourite wins, 7_9.5            0.763     0.759    +0.5%
+=== flat: QB
+points                          27.579    22.510   +22.5%
+points sd                       10.487     9.900    +5.9%
+points per drive                 2.709     2.000   +35.4%
+NFL clubs (nflverse 99-24)      engine      real
+clubs' strength sd (points)      4.391     5.240   -16.2%
+a game's own luck (sd)          11.429    12.590    -9.2%
+strength over luck               0.384
+home edge (fitted)               1.464     2.250   -34.9%
+  clubs' strength: best +11.4, 2nd +6.7, 4th +5.3, median -0.2, worst -12.2
+favourite wins, 0_2.5            0.541     0.532    +1.7%
+favourite wins, 3_3.5            0.641     0.601    +6.8%
+favourite wins, 4_6.5            0.710     0.679    +4.5%
+favourite wins, 7_9.5            0.809     0.759    +6.6%
+favourite wins, 10_13.5          0.838     0.829    +1.1%
+favourite wins, 14_plus          0.915     0.914    +0.1%
+=== flat: OT,IOL
+points                          28.388    22.510   +26.1%
+points sd                       10.647     9.900    +7.5%
+points per drive                 2.813     2.000   +40.7%
+NFL clubs (nflverse 99-24)      engine      real
+clubs' strength sd (points)      4.975     5.240    -5.1%
+a game's own luck (sd)          11.475    12.590    -8.9%
+strength over luck               0.434
+home edge (fitted)               1.823     2.250   -19.0%
+  clubs' strength: best +7.8, 2nd +7.8, 4th +7.0, median -0.5, worst -15.8
+favourite wins, 0_2.5            0.547     0.532    +2.8%
+favourite wins, 3_3.5            0.575     0.601    -4.3%
+favourite wins, 4_6.5            0.691     0.679    +1.7%
+favourite wins, 7_9.5            0.768     0.759    +1.2%
+favourite wins, 10_13.5          0.882     0.829    +6.4%
+favourite wins, 14_plus          0.952     0.914    +4.1%
+=== flat: WR,TE
+points                          27.899    22.510   +23.9%
+points sd                       10.955     9.900   +10.7%
+points per drive                 2.743     2.000   +37.2%
+NFL clubs (nflverse 99-24)      engine      real
+clubs' strength sd (points)      4.933     5.240    -5.9%
+a game's own luck (sd)          11.341    12.590    -9.9%
+strength over luck               0.435
+home edge (fitted)               1.555     2.250   -30.9%
+  clubs' strength: best +10.2, 2nd +6.7, 4th +6.5, median +0.6, worst -16.9
+favourite wins, 0_2.5            0.555     0.532    +4.3%
+favourite wins, 3_3.5            0.614     0.601    +2.2%
+favourite wins, 4_6.5            0.660     0.679    -2.8%
+favourite wins, 7_9.5            0.760     0.759    +0.1%
+favourite wins, 10_13.5          0.843     0.829    +1.7%
+favourite wins, 14_plus          0.949     0.914    +3.9%
+=== flat: RB
+points                          28.110    22.510   +24.9%
+points sd                       10.608     9.900    +7.2%
+points per drive                 2.784     2.000   +39.2%
+NFL clubs (nflverse 99-24)      engine      real
+clubs' strength sd (points)      5.269     5.240    +0.6%
+a game's own luck (sd)          11.425    12.590    -9.3%
+strength over luck               0.461
+home edge (fitted)               1.212     2.250   -46.1%
+  clubs' strength: best +8.2, 2nd +7.4, 4th +6.3, median -0.0, worst -20.3
+favourite wins, 0_2.5            0.554     0.532    +4.0%
+favourite wins, 3_3.5            0.605     0.601    +0.7%
+favourite wins, 4_6.5            0.686     0.679    +1.1%
+favourite wins, 7_9.5            0.814     0.759    +7.3%
+favourite wins, 10_13.5          0.805     0.829    -2.9%
+favourite wins, 14_plus          0.966     0.914    +5.7%
+=== flat: EDGE,DT
+points                          28.244    22.510   +25.5%
+points sd                       10.586     9.900    +6.9%
+points per drive                 2.798     2.000   +39.9%
+NFL clubs (nflverse 99-24)      engine      real
+clubs' strength sd (points)      4.655     5.240   -11.2%
+a game's own luck (sd)          11.378    12.590    -9.6%
+strength over luck               0.409
+home edge (fitted)               1.545     2.250   -31.3%
+  clubs' strength: best +7.4, 2nd +7.3, 4th +5.3, median -0.6, worst -15.0
+favourite wins, 0_2.5            0.550     0.532    +3.4%
+favourite wins, 3_3.5            0.596     0.601    -0.7%
+favourite wins, 4_6.5            0.700     0.679    +3.1%
+favourite wins, 7_9.5            0.782     0.759    +2.9%
+favourite wins, 10_13.5          0.831     0.829    +0.2%
+favourite wins, 14_plus          0.945     0.914    +3.5%
+=== flat: LB
+points                          27.975    22.510   +24.3%
+points sd                       10.799     9.900    +9.1%
+points per drive                 2.770     2.000   +38.5%
+NFL clubs (nflverse 99-24)      engine      real
+clubs' strength sd (points)      4.962     5.240    -5.3%
+a game's own luck (sd)          11.537    12.590    -8.4%
+strength over luck               0.430
+home edge (fitted)               1.251     2.250   -44.4%
+  clubs' strength: best +7.5, 2nd +7.4, 4th +7.3, median +0.0, worst -16.8
+favourite wins, 0_2.5            0.556     0.532    +4.5%
+favourite wins, 3_3.5            0.625     0.601    +4.0%
+favourite wins, 4_6.5            0.677     0.679    -0.3%
+favourite wins, 7_9.5            0.772     0.759    +1.7%
+favourite wins, 10_13.5          0.808     0.829    -2.5%
+favourite wins, 14_plus          0.944     0.914    +3.3%
+=== flat: CB,S
+points                          28.145    22.510   +25.0%
+points sd                       10.552     9.900    +6.6%
+points per drive                 2.781     2.000   +39.1%
+NFL clubs (nflverse 99-24)      engine      real
+clubs' strength sd (points)      4.701     5.240   -10.3%
+a game's own luck (sd)          11.332    12.590   -10.0%
+strength over luck               0.415
+home edge (fitted)               1.699     2.250   -24.5%
+  clubs' strength: best +9.7, 2nd +7.1, 4th +5.5, median -0.1, worst -14.9
+favourite wins, 0_2.5            0.573     0.532    +7.7%
+favourite wins, 3_3.5            0.612     0.601    +1.9%
+favourite wins, 4_6.5            0.717     0.679    +5.5%
+favourite wins, 7_9.5            0.772     0.759    +1.7%
+favourite wins, 10_13.5          0.855     0.829    +3.2%
+favourite wins, 14_plus          0.944     0.914    +3.2%
+=== flat: STAFF
+points                          29.586    22.510   +31.4%
+points sd                       10.808     9.900    +9.2%
+points per drive                 2.679     2.000   +34.0%
+NFL clubs (nflverse 99-24)      engine      real
+clubs' strength sd (points)      5.188     5.240    -1.0%
+a game's own luck (sd)          11.314    12.590   -10.1%
+strength over luck               0.459
+home edge (fitted)               1.630     2.250   -27.5%
+  clubs' strength: best +10.3, 2nd +8.6, 4th +5.4, median +0.8, worst -16.7
+favourite wins, 0_2.5            0.550     0.532    +3.4%
+favourite wins, 3_3.5            0.597     0.601    -0.6%
+favourite wins, 4_6.5            0.683     0.679    +0.6%
+favourite wins, 7_9.5            0.758     0.759    -0.2%
+favourite wins, 10_13.5          0.848     0.829    +2.3%
+favourite wins, 14_plus          0.953     0.914    +4.3%
+=== flat: CHEM
+points                          27.828    22.510   +23.6%
+points sd                       10.697     9.900    +8.0%
+points per drive                 2.744     2.000   +37.2%
+NFL clubs (nflverse 99-24)      engine      real
+clubs' strength sd (points)      5.092     5.240    -2.8%
+a game's own luck (sd)          11.325    12.590   -10.0%
+strength over luck               0.450
+home edge (fitted)               1.490     2.250   -33.8%
+  clubs' strength: best +7.7, 2nd +7.4, 4th +6.9, median +0.2, worst -17.3
+favourite wins, 0_2.5            0.524     0.532    -1.5%
+favourite wins, 3_3.5            0.624     0.601    +3.8%
+favourite wins, 4_6.5            0.671     0.679    -1.1%
+favourite wins, 7_9.5            0.763     0.759    +0.5%
+favourite wins, 10_13.5          0.863     0.829    +4.2%
+favourite wins, 14_plus          0.917     0.914    +0.3%
+=== flat: ALL;STAFF;CHEM
+points                          30.114    22.510   +33.8%
+points sd                        9.935     9.900    +0.4%
+points per drive                 2.723     2.000   +36.1%
+NFL clubs (nflverse 99-24)      engine      real
+clubs' strength sd (points)      1.618     5.240   -69.1%
+a game's own luck (sd)          11.612    12.590    -7.8%
+strength over luck               0.139
+home edge (fitted)               1.671     2.250   -25.7%
+  clubs' strength: best +4.5, 2nd +3.1, 4th +1.9, median -0.2, worst -3.5
+favourite wins, 0_2.5            0.538     0.532    +1.1%
+favourite wins, 3_3.5            0.608     0.601    +1.2%
+favourite wins, 4_6.5            0.646     0.679    -4.8%
+favourite wins, 7_9.5            0.827     0.759    +8.9%
+=== starters against the typical starter
+starters QB n 32 overall 83.6 (85.0) weight 233 (230) | Speed 45.3 (-21.4) | Acceleration 48.2 (-19.4) | Agility 82.2 (+13.4) | Strength 85.9 (+30.3) | Balance 87.9 (+22.3) | Flexibility 80.4 (+16.6) | Jumping 77.5 (+22.6) | Stamina 92.1 (+18.8) | DeepAccuracy 88.3 (+3.9) | ThrowOnMove 85.7 (+5.2) | QuickRelease 87.0 (+3.4) | BallSecurity 76.7 (+11.4) | BallCarrierVision 68.8 (+4.5) | Elusiveness 72.4 (+10.9) | LegDrive 60.4 (+14.9) | Catching 59.8 (+18.2) | ContestedCatch 59.7 (+18.9) | BallTracking 61.8 (+20.7) | BodyControl 60.0 (+19.0) | RouteRunning 68.3 (+27.0) | Release 65.8 (+24.2) | PassBlocking 63.1 (+21.9) | RunBlocking 62.4 (+21.4) | BlockingInSpace 59.0 (+17.7) | HandUse 61.4 (+19.5) | Anchor 59.7 (+19.3) | PowerRush 25.8 (-15.0) | FinesseRush 21.4 (-19.4) | BlockShedding 23.0 (-18.4) | ManCoverage 64.8 (+24.5) | ZoneCoverage 70.7 (+29.7) | Press 66.3 (+24.8) | Disguise 67.9 (+26.7) | Tackling 67.5 (+26.7) | Pursuit 72.5 (+30.9) | Blitzing 67.9 (+27.4) | Traffic 65.6 (+24.4) | KickoffTechnique 38.0 (-4.0) | PuntPlacement 37.1 (-4.2) | GetOff 45.8 (+5.3) | LongSnapping 38.1 (-3.4) | FootballIq 80.0 (-7.7) | PlayRecognition 80.7 (-5.2) | Anticipation 81.0 (-5.3) | Decisions 83.8 (-3.8) | Composure 83.1 (-3.7) | Toughness 56.1 (-19.0) | Competitiveness 50.2 (-27.4) | Physicality 56.0 (+10.6) | LowerBody 85.4 (+29.8)
+starters RB n 32 overall 77.6 (80.8) weight 223 (223) | Strength 79.9 (+6.0) | Jumping 83.6 (+12.0) | Stamina 84.9 (+8.7) | ArmStrength 28.8 (-12.0) | ShortAccuracy 26.8 (-13.3) | MediumAccuracy 25.2 (-15.0) | DeepAccuracy 21.7 (-18.1) | Touch 26.5 (-14.2) | ThrowOnMove 28.2 (-11.8) | QuickRelease 27.6 (-12.1) | Footwork 22.3 (-17.6) | PocketPresence 18.9 (-20.8) | BallHandling 23.9 (-16.1) | EyeManipulation 19.8 (-20.9) | BallSecurity 74.1 (-8.5) | BallCarrierVision 77.9 (-5.9) | Elusiveness 73.7 (-10.2) | LegDrive 75.9 (-5.0) | Catching 68.4 (-3.2) | BallTracking 71.4 (+6.6) | BodyControl 54.8 (-12.5) | RouteRunning 69.8 (+5.1) | PassBlocking 73.5 (+9.1) | RunBlocking 22.6 (-17.3) | BlockingInSpace 60.8 (+6.9) | HandUse 54.9 (+5.3) | Anchor 59.4 (+5.7) | PowerRush 27.3 (-12.8) | FinesseRush 25.4 (-14.4) | BlockShedding 64.6 (+24.1) | ManCoverage 50.8 (+10.8) | ZoneCoverage 50.7 (+11.2) | Press 54.6 (+14.6) | Disguise 51.6 (+10.7) | Tackling 59.7 (+19.4) | Pursuit 56.3 (+15.8) | Blitzing 61.4 (+20.8) | Traffic 53.9 (+12.9) | ShortKickAccuracy 33.7 (-6.5) | LongKickAccuracy 33.7 (-5.8) | KickTrajectory 34.3 (-5.7) | KickoffTechnique 34.1 (-5.5) | PuntPlacement 34.5 (-5.1) | GetOff 33.6 (-6.9) | LongSnapping 34.9 (-5.3) | FootballIq 69.0 (-6.3) | Anticipation 56.9 (-5.2) | Composure 57.1 (-10.4) | Discipline 68.8 (+6.4) | Communication 59.2 (+14.1) | Toughness 66.9 (-13.6) | Motor 63.1 (-10.8) | Competitiveness 59.7 (-19.1) | Physicality 51.2 (-17.7) | LowerBody 81.9 (+7.8)
+starters WR n 96 overall 78.9 (80.9) weight 208 (209) | Speed 79.7 (-4.7) | Agility 85.8 (+3.3) | Strength 76.1 (+21.5) | Balance 86.0 (+10.8) | Jumping 83.0 (+3.4) | Stamina 87.9 (+12.6) | ArmStrength 29.4 (-10.5) | ShortAccuracy 28.3 (-11.0) | MediumAccuracy 25.6 (-13.9) | DeepAccuracy 23.0 (-16.4) | Touch 26.7 (-12.8) | ThrowOnMove 30.0 (-10.0) | QuickRelease 27.9 (-11.9) | Footwork 21.1 (-18.5) | PocketPresence 19.1 (-20.6) | BallHandling 29.7 (-10.0) | EyeManipulation 17.6 (-22.1) | Elusiveness 72.4 (-5.3) | LegDrive 42.2 (-15.5) | Catching 80.4 (-3.1) | BallTracking 79.6 (-3.4) | BodyControl 73.6 (-8.4) | Release 78.8 (-3.1) | PassBlocking 48.2 (+8.2) | RunBlocking 61.3 (+21.6) | BlockingInSpace 73.5 (+11.9) | HandUse 61.4 (+21.7) | Anchor 60.8 (+21.3) | PowerRush 24.7 (-15.3) | FinesseRush 24.4 (-15.1) | BlockShedding 22.8 (-16.7) | ManCoverage 63.9 (+23.7) | ZoneCoverage 59.5 (+19.6) | Press 60.6 (+21.3) | Disguise 59.9 (+20.2) | Tackling 60.2 (+20.5) | Pursuit 59.0 (+19.2) | Blitzing 62.6 (+22.3) | Traffic 62.4 (+23.0) | KickPower 43.7 (+3.9) | PuntPower 43.4 (+3.4) | LongSnapping 36.2 (-3.3) | ShotgunSnap 49.9 (+10.5) | FootballIq 74.2 (-3.7) | PlayRecognition 58.3 (-5.3) | Anticipation 59.9 (-5.3) | Decisions 47.7 (-14.0) | Composure 62.9 (-7.7) | Concentration 74.2 (-5.2) | Discipline 72.3 (+8.8) | Communication 60.7 (+21.3) | Toughness 65.8 (-5.0) | Motor 63.6 (-5.5) | Competitiveness 61.2 (-16.7) | LowerBody 76.1 (+21.7)
+starters TE n 32 overall 78.9 (81.3) weight 255 (258) | Speed 69.7 (-9.0) | Acceleration 73.8 (-4.7) | Agility 79.7 (+3.5) | Strength 89.1 (+8.1) | Balance 84.9 (+3.4) | Flexibility 79.0 (+10.7) | Jumping 70.8 (-5.9) | Stamina 86.9 (+6.6) | ArmStrength 29.7 (-13.0) | ShortAccuracy 28.4 (-14.3) | MediumAccuracy 26.7 (-15.1) | DeepAccuracy 22.3 (-19.3) | Touch 28.9 (-13.0) | ThrowOnMove 30.2 (-12.5) | QuickRelease 26.1 (-16.4) | Footwork 20.1 (-22.2) | PocketPresence 20.9 (-21.6) | BallHandling 30.2 (-11.9) | EyeManipulation 18.6 (-24.3) | BallSecurity 22.1 (-51.9) | BallCarrierVision 21.2 (-46.2) | Elusiveness 66.7 (+5.1) | LegDrive 76.2 (-3.2) | ContestedCatch 80.9 (-3.2) | BodyControl 72.0 (-7.5) | HandUse 75.0 (-4.8) | PowerRush 66.6 (+24.1) | FinesseRush 65.6 (+23.7) | BlockShedding 61.0 (+19.5) | ManCoverage 68.1 (+25.6) | ZoneCoverage 61.3 (+19.1) | Press 25.1 (-17.7) | Disguise 65.7 (+22.6) | Tackling 65.6 (+23.1) | Pursuit 61.3 (+19.1) | Blitzing 61.2 (+19.2) | Traffic 58.9 (+16.1) | LongKickAccuracy 38.6 (-4.3) | PuntPlacement 36.6 (-5.6) | GetOff 36.5 (-5.8) | LongSnapping 36.4 (-6.0) | ShotgunSnap 52.4 (+10.5) | FootballIq 76.8 (-8.5) | PlayRecognition 57.1 (-9.3) | Anticipation 54.8 (-12.8) | Decisions 55.6 (-10.2) | Composure 21.2 (-51.6) | Concentration 76.5 (-4.3) | Communication 29.6 (-11.9) | Toughness 71.2 (-12.2) | Motor 65.7 (-12.4) | Competitiveness 63.0 (-18.4) | Physicality 68.5 (-11.6) | LowerBody 87.5 (+6.4)
+starters OT n 64 overall 82.5 (82.6) weight 323 (326) | Speed 47.8 (-4.9) | Acceleration 60.8 (-5.3) | Agility 84.2 (+14.9) | Strength 99.7 (+13.7) | Balance 91.6 (+7.5) | Flexibility 83.9 (+9.4) | Jumping 56.7 (+15.6) | Stamina 91.3 (+13.7) | ArmStrength 33.0 (-8.5) | ShortAccuracy 29.0 (-12.8) | MediumAccuracy 27.5 (-13.2) | DeepAccuracy 24.4 (-16.4) | Touch 27.9 (-13.4) | ThrowOnMove 31.0 (-9.8) | QuickRelease 32.8 (-8.4) | Footwork 25.0 (-15.6) | PocketPresence 21.0 (-19.9) | BallHandling 28.0 (-12.8) | EyeManipulation 17.9 (-23.3) | BallSecurity 29.9 (-11.4) | BallCarrierVision 30.5 (-11.0) | Elusiveness 70.2 (+29.0) | LegDrive 63.1 (+22.3) | Catching 61.2 (+20.3) | ContestedCatch 67.4 (+26.1) | BallTracking 62.1 (+21.1) | BodyControl 70.0 (+28.6) | RouteRunning 64.6 (+23.7) | Release 68.4 (+27.2) | PassBlocking 82.0 (-6.3) | HandUse 81.1 (-4.9) | Anchor 79.0 (-6.5) | PowerRush 67.7 (+26.4) | FinesseRush 69.2 (+27.9) | BlockShedding 66.8 (+25.9) | ManCoverage 27.5 (-13.5) | ZoneCoverage 27.6 (-13.6) | Press 28.7 (-12.6) | Disguise 20.5 (-21.3) | Tackling 67.7 (+26.4) | Pursuit 71.7 (+29.8) | Blitzing 28.5 (-12.6) | Traffic 71.3 (+30.7) | KickPower 44.6 (+3.2) | ShortKickAccuracy 45.3 (+4.0) | KickTrajectory 46.2 (+4.9) | KickoffTechnique 44.7 (+3.2) | PuntPower 46.6 (+6.0) | GetOff 45.4 (+4.1) | FootballIq 79.9 (-4.7) | Anticipation 68.8 (-4.2) | Decisions 19.9 (-21.2) | Composure 23.2 (-49.8) | Discipline 80.8 (+3.5) | Communication 22.5 (-41.2) | Motor 71.0 (-4.5) | Competitiveness 68.5 (-9.7) | Physicality 72.3 (-8.5) | LowerBody 100.0 (+14.2)
+starters IOL n 96 overall 80.1 (80.6) weight 317 (319) | Speed 43.1 (-5.7) | Agility 78.4 (+17.7) | Strength 96.7 (+11.3) | Balance 88.4 (+6.8) | Flexibility 77.6 (+11.6) | Jumping 53.7 (+13.7) | Stamina 87.2 (+11.6) | ArmStrength 29.6 (-10.2) | ShortAccuracy 27.3 (-12.1) | MediumAccuracy 25.1 (-15.0) | DeepAccuracy 22.7 (-17.5) | Touch 26.2 (-13.8) | ThrowOnMove 28.6 (-11.1) | QuickRelease 29.0 (-11.3) | Footwork 21.7 (-18.6) | PocketPresence 19.4 (-20.5) | BallHandling 27.1 (-12.7) | EyeManipulation 17.7 (-22.2) | BallSecurity 30.0 (-9.6) | BallCarrierVision 29.1 (-11.1) | Elusiveness 65.1 (+25.2) | LegDrive 32.9 (-7.3) | Catching 33.1 (-6.7) | ContestedCatch 30.7 (-9.5) | BallTracking 31.0 (-9.4) | BodyControl 35.9 (-3.7) | RouteRunning 26.5 (-13.6) | Release 28.0 (-11.8) | BlockingInSpace 78.5 (+5.7) | HandUse 76.8 (-5.8) | Anchor 77.3 (-6.6) | PowerRush 64.2 (+24.5) | FinesseRush 63.6 (+23.5) | BlockShedding 64.8 (+25.0) | ManCoverage 26.2 (-13.9) | ZoneCoverage 22.8 (-17.3) | Press 26.5 (-13.6) | Disguise 18.9 (-20.9) | Tackling 66.0 (+25.8) | Pursuit 62.9 (+22.7) | Blitzing 21.1 (-19.3) | Traffic 61.8 (+21.7) | PuntPlacement 36.6 (-3.0) | LongSnapping 37.3 (-6.3) | ShotgunSnap 45.3 (-17.7) | FootballIq 76.0 (-5.4) | PlayRecognition 61.4 (-7.3) | Anticipation 62.3 (-8.6) | Decisions 19.3 (-21.1) | Composure 20.9 (-49.5) | Concentration 73.2 (-4.7) | Toughness 70.9 (-7.3) | Motor 64.6 (-9.6) | Competitiveness 64.1 (-12.1) | Physicality 66.4 (-14.7) | LowerBody 96.3 (+10.9)
+starters EDGE n 64 overall 79.6 (82.2) weight 271 (273) | Speed 73.6 (-5.2) | Acceleration 80.4 (-4.9) | Agility 82.3 (+6.8) | Strength 89.5 (+9.0) | Balance 86.2 (+7.1) | Flexibility 79.5 (-5.0) | Jumping 67.8 (+26.0) | Stamina 88.2 (+13.3) | ArmStrength 31.7 (-9.3) | ShortAccuracy 27.7 (-13.3) | MediumAccuracy 26.4 (-15.2) | DeepAccuracy 22.8 (-19.1) | Touch 25.9 (-15.0) | ThrowOnMove 30.4 (-10.9) | QuickRelease 30.5 (-10.5) | Footwork 22.8 (-17.7) | PocketPresence 20.4 (-20.7) | BallHandling 27.7 (-13.4) | EyeManipulation 18.5 (-23.1) | BallSecurity 27.4 (-13.9) | BallCarrierVision 31.4 (-10.2) | Elusiveness 66.8 (+25.6) | LegDrive 66.6 (+25.8) | Catching 56.0 (+15.1) | ContestedCatch 58.7 (+16.6) | BallTracking 56.4 (+15.3) | BodyControl 66.8 (+25.2) | RouteRunning 60.4 (+19.3) | Release 69.5 (+28.5) | PassBlocking 55.3 (+14.1) | RunBlocking 62.8 (+22.4) | BlockingInSpace 59.2 (+17.6) | HandUse 80.2 (-4.5) | BlockShedding 80.2 (-4.3) | ManCoverage 60.4 (+18.8) | ZoneCoverage 70.7 (+16.0) | Press 28.2 (-13.1) | Disguise 56.9 (+15.6) | Blitzing 73.1 (+18.1) | Traffic 76.3 (+7.9) | LongSnapping 37.7 (-3.3) | PlayRecognition 75.2 (-5.7) | Anticipation 75.8 (-6.8) | Decisions 55.6 (+14.2) | Composure 23.2 (-45.3) | Concentration 51.4 (-21.6) | Communication 62.5 (+21.2) | Toughness 71.2 (-8.2) | Motor 69.2 (-15.3) | Competitiveness 65.7 (-16.8) | Physicality 69.6 (-11.0) | LowerBody 89.7 (+9.3)
+starters DT n 64 overall 80.8 (80.4) weight 310 (313) | Speed 55.1 (-4.2) | Acceleration 68.6 (-3.3) | Agility 79.7 (+21.2) | Strength 99.6 (+12.7) | Balance 90.4 (+10.4) | Flexibility 80.1 (+17.2) | Jumping 53.2 (+12.5) | Stamina 88.7 (+18.8) | ArmStrength 32.4 (-8.1) | ShortAccuracy 30.5 (-9.4) | MediumAccuracy 28.1 (-12.2) | DeepAccuracy 25.8 (-14.6) | Touch 29.7 (-10.8) | ThrowOnMove 30.6 (-9.5) | QuickRelease 32.4 (-7.7) | Footwork 23.9 (-16.0) | PocketPresence 21.5 (-19.8) | BallHandling 29.5 (-10.2) | EyeManipulation 20.4 (-19.5) | BallSecurity 30.8 (-9.1) | BallCarrierVision 28.6 (-11.8) | Elusiveness 63.9 (+23.6) | LegDrive 36.4 (-4.1) | Catching 32.2 (-7.6) | ContestedCatch 31.3 (-8.9) | BallTracking 29.0 (-11.4) | BodyControl 36.2 (-4.6) | RouteRunning 28.9 (-10.9) | Release 29.9 (-9.8) | PassBlocking 55.9 (+15.3) | RunBlocking 62.3 (+22.0) | BlockingInSpace 55.1 (+14.6) | HandUse 76.2 (-7.5) | Anchor 77.7 (-8.0) | FinesseRush 80.7 (+3.1) | ManCoverage 29.2 (-10.0) | ZoneCoverage 24.8 (-14.9) | Press 28.5 (-10.8) | Disguise 24.2 (-15.7) | Pursuit 80.5 (+12.7) | Blitzing 29.2 (-11.5) | Traffic 82.1 (+4.5) | KickPower 44.1 (+3.3) | KickTrajectory 43.5 (+3.7) | PuntPower 43.6 (+3.8) | PuntPlacement 46.3 (+6.5) | ShotgunSnap 48.5 (+8.3) | FootballIq 78.6 (+3.8) | Decisions 23.2 (-16.7) | Composure 22.5 (-44.9) | Concentration 59.5 (-12.1) | Discipline 75.0 (+5.4) | Communication 66.0 (+26.1) | Toughness 71.9 (-6.7) | Motor 67.7 (-12.9) | Competitiveness 65.8 (-12.9) | Physicality 71.4 (-10.5) | LowerBody 100.1 (+13.2)
+starters LB n 64 overall 78.5 (80.8) weight 242 (236) | Speed 72.8 (-7.5) | Acceleration 74.7 (-5.0) | Agility 82.4 (+5.7) | Strength 79.3 (+5.1) | Balance 84.7 (+7.6) | Flexibility 79.8 (+11.0) | Jumping 75.5 (+5.3) | Stamina 86.6 (+6.9) | ArmStrength 29.7 (-11.4) | ShortAccuracy 25.9 (-14.7) | MediumAccuracy 24.5 (-16.6) | DeepAccuracy 22.1 (-19.1) | Touch 26.9 (-13.3) | ThrowOnMove 26.8 (-13.5) | QuickRelease 29.7 (-11.2) | Footwork 23.6 (-17.4) | PocketPresence 20.2 (-21.3) | BallHandling 27.4 (-13.9) | EyeManipulation 20.2 (-20.6) | BallSecurity 64.8 (+23.9) | BallCarrierVision 61.0 (+19.9) | Elusiveness 63.4 (+23.0) | LegDrive 64.4 (+23.5) | Catching 29.4 (-29.1) | ContestedCatch 75.4 (+11.7) | BallTracking 75.6 (+10.1) | BodyControl 62.1 (+20.7) | RouteRunning 58.5 (+18.0) | Release 62.1 (+21.4) | PassBlocking 57.1 (+16.2) | RunBlocking 63.4 (+22.9) | BlockingInSpace 57.3 (+16.3) | PowerRush 51.7 (-11.8) | FinesseRush 49.2 (-12.6) | ManCoverage 79.6 (+10.5) | ZoneCoverage 84.4 (+6.3) | Press 12.9 (-28.3) | Disguise 76.7 (+6.1) | Tackling 79.6 (-6.7) | Traffic 80.9 (-3.2) | KickPower 45.9 (+5.2) | PuntPower 45.6 (+4.8) | ShotgunSnap 45.8 (+5.4) | FootballIq 79.3 (-5.7) | PlayRecognition 80.8 (-4.9) | Anticipation 80.2 (-3.2) | Composure 9.1 (-63.8) | Communication 78.2 (-3.3) | Toughness 71.6 (-10.4) | Motor 67.1 (-16.7) | Competitiveness 63.6 (-18.6) | Physicality 71.2 (-12.1) | LowerBody 77.8 (+3.9)
+starters CB n 64 overall 79.1 (81.6) weight 200 (197) | Speed 78.7 (-7.3) | Acceleration 75.6 (-9.1) | Strength 74.8 (+20.8) | Balance 87.2 (+10.3) | Flexibility 82.0 (-3.3) | Jumping 83.9 (+3.2) | Stamina 88.4 (+9.3) | ArmStrength 30.3 (-9.6) | ShortAccuracy 25.8 (-14.6) | MediumAccuracy 23.3 (-17.2) | DeepAccuracy 21.2 (-19.1) | Touch 25.4 (-14.8) | ThrowOnMove 28.2 (-12.5) | QuickRelease 30.2 (-9.8) | Footwork 23.1 (-17.3) | PocketPresence 20.9 (-19.3) | BallHandling 26.9 (-13.3) | EyeManipulation 19.5 (-20.6) | LegDrive 30.3 (-9.5) | Catching 73.3 (+3.5) | ContestedCatch 77.1 (-3.8) | BallTracking 76.6 (-5.5) | BodyControl 64.5 (+24.0) | RouteRunning 58.1 (+18.2) | Release 61.7 (+21.6) | PassBlocking 18.8 (-22.2) | RunBlocking 21.5 (-19.2) | BlockingInSpace 61.5 (+21.5) | HandUse 19.3 (-21.0) | Anchor 23.1 (-17.3) | PowerRush 26.5 (-13.7) | FinesseRush 22.9 (-17.0) | BlockShedding 20.6 (-19.5) | ManCoverage 82.9 (-3.1) | Tackling 75.0 (+6.6) | Blitzing 76.0 (+11.5) | Traffic 44.5 (-9.3) | ShortKickAccuracy 36.2 (-4.2) | LongKickAccuracy 34.7 (-5.3) | KickTrajectory 35.5 (-5.2) | KickoffTechnique 34.3 (-5.8) | PuntPower 43.8 (+4.3) | GetOff 37.1 (-3.4) | LongSnapping 32.6 (-7.4) | PlayRecognition 76.8 (-3.2) | Anticipation 78.0 (-4.2) | Decisions 46.1 (-25.2) | Composure 75.8 (-4.7) | Communication 45.9 (+5.1) | Motor 66.9 (-4.5) | Competitiveness 62.9 (-17.7) | Physicality 67.8 (+3.5) | LowerBody 74.6 (+20.9)
+starters S n 64 overall 78.7 (80.9) weight 213 (211) | Speed 73.7 (-8.8) | Acceleration 74.2 (-8.3) | Agility 82.8 (+4.7) | Strength 75.4 (+12.6) | Balance 84.4 (+7.2) | Jumping 81.8 (+5.0) | Stamina 87.5 (+8.9) | ArmStrength 30.9 (-9.5) | ShortAccuracy 28.0 (-12.3) | MediumAccuracy 24.6 (-16.1) | DeepAccuracy 23.6 (-16.7) | Touch 25.9 (-14.4) | ThrowOnMove 28.2 (-12.1) | QuickRelease 29.7 (-10.5) | Footwork 23.1 (-16.5) | PocketPresence 19.9 (-19.6) | BallHandling 26.0 (-14.6) | EyeManipulation 21.1 (-19.0) | BallSecurity 61.9 (+21.5) | BallCarrierVision 63.4 (+22.9) | Elusiveness 58.7 (+18.1) | LegDrive 29.4 (-11.3) | Catching 16.2 (-48.6) | ContestedCatch 74.0 (-4.4) | BallTracking 75.8 (-6.5) | BodyControl 59.7 (+19.7) | RouteRunning 61.3 (+20.4) | Release 60.0 (+20.0) | PassBlocking 20.2 (-20.0) | RunBlocking 23.9 (-16.6) | BlockingInSpace 58.5 (+18.3) | HandUse 44.8 (+4.4) | Anchor 43.0 (+3.3) | PowerRush 22.7 (-17.6) | FinesseRush 21.9 (-18.3) | BlockShedding 47.9 (+7.2) | ManCoverage 79.9 (+3.3) | Press 63.8 (-6.4) | Disguise 79.7 (-3.4) | Blitzing 79.2 (+5.7) | Traffic 77.0 (+5.4) | KickPower 46.1 (+6.1) | PuntPower 46.2 (+5.9) | LongSnapping 35.5 (-4.4) | FootballIq 78.2 (-4.1) | Composure 18.6 (-57.0) | Concentration 73.6 (-3.3) | Toughness 71.1 (-6.0) | Motor 66.1 (-13.2) | Competitiveness 64.1 (-14.8) | Physicality 68.9 (-10.2) | LowerBody 75.3 (+12.6)
+starters K n 32 overall 83.9 (82.2) weight 200 (213) | Speed 37.0 (-11.3) | Acceleration 36.5 (-3.4) | Agility 79.2 (+40.6) | Strength 70.6 (+31.7) | Balance 80.3 (+41.8) | Flexibility 74.9 (+35.9) | Jumping 73.2 (+33.3) | Stamina 83.0 (+43.4) | ArmStrength 28.4 (-11.2) | ShortAccuracy 27.0 (-11.9) | MediumAccuracy 24.6 (-14.8) | DeepAccuracy 21.1 (-17.6) | Touch 27.8 (-11.8) | ThrowOnMove 24.9 (-13.9) | QuickRelease 29.6 (-9.1) | Footwork 21.3 (-18.2) | PocketPresence 23.2 (-15.9) | BallHandling 24.7 (-14.3) | EyeManipulation 16.9 (-22.6) | BallSecurity 25.9 (-13.0) | BallCarrierVision 27.1 (-11.8) | Elusiveness 55.3 (+15.3) | LegDrive 25.6 (-13.7) | Catching 57.4 (+17.7) | ContestedCatch 22.6 (-16.7) | BallTracking 23.9 (-15.7) | BodyControl 28.0 (-11.6) | RouteRunning 21.5 (-18.4) | Release 22.0 (-17.2) | PassBlocking 18.8 (-20.6) | RunBlocking 21.3 (-18.6) | BlockingInSpace 21.0 (-18.2) | HandUse 19.0 (-19.9) | Anchor 22.5 (-16.9) | PowerRush 22.0 (-17.9) | FinesseRush 19.8 (-19.3) | BlockShedding 19.8 (-19.1) | ManCoverage 22.0 (-17.5) | ZoneCoverage 22.2 (-16.1) | Press 21.9 (-16.8) | Disguise 15.3 (-24.7) | Tackling 26.7 (-3.5) | Pursuit 25.8 (-13.3) | Blitzing 19.7 (-19.1) | Traffic 23.3 (-15.8) | LongKickAccuracy 86.6 (+3.2) | KickTrajectory 86.5 (+6.8) | KickoffTechnique 85.1 (+4.7) | PuntPower 74.2 (+21.7) | PuntPlacement 59.1 (+14.8) | LongSnapping 32.5 (-6.8) | FootballIq 17.9 (-34.4) | PlayRecognition 16.8 (-22.9) | Anticipation 17.7 (-21.4) | Decisions 19.9 (-19.0) | Discipline 19.4 (-41.0) | Communication 17.0 (-23.2) | Toughness 29.4 (-14.0) | Motor 31.2 (-4.2) | Competitiveness 35.7 (-25.9) | LowerBody 69.7 (+31.2)
+starters P n 32 overall 82.7 (77.8) weight 214 (226) | Speed 42.0 (-4.0) | Acceleration 42.5 (+5.3) | Agility 81.3 (+43.3) | Strength 71.6 (+34.4) | Balance 81.0 (+42.7) | Flexibility 76.4 (+38.8) | Jumping 76.6 (+38.8) | Stamina 84.9 (+47.9) | ArmStrength 28.7 (-8.7) | ShortAccuracy 26.2 (-10.4) | MediumAccuracy 24.1 (-13.3) | DeepAccuracy 20.9 (-15.8) | Touch 25.4 (-12.7) | ThrowOnMove 26.1 (-10.9) | QuickRelease 29.5 (-8.2) | Footwork 23.3 (-14.2) | PocketPresence 20.4 (-17.6) | BallHandling 27.5 (-10.2) | EyeManipulation 16.6 (-21.7) | BallSecurity 28.3 (-9.3) | BallCarrierVision 27.1 (-11.1) | Elusiveness 53.2 (+15.5) | LegDrive 25.6 (-11.3) | Catching 73.7 (+6.6) | ContestedCatch 25.2 (-13.3) | BallTracking 24.5 (-13.1) | BodyControl 28.9 (-8.1) | RouteRunning 25.2 (-11.1) | Release 22.2 (-15.2) | PassBlocking 22.8 (-14.8) | RunBlocking 23.1 (-13.8) | BlockingInSpace 23.8 (-14.1) | HandUse 21.6 (-15.0) | Anchor 24.0 (-14.1) | PowerRush 24.4 (-13.7) | FinesseRush 21.4 (-16.0) | BlockShedding 21.4 (-16.1) | ManCoverage 22.9 (-14.1) | ZoneCoverage 23.6 (-13.9) | Press 20.1 (-18.3) | Disguise 17.2 (-20.6) | Tackling 23.2 (-6.5) | Pursuit 23.3 (-14.4) | Blitzing 20.3 (-17.2) | Traffic 21.8 (-15.2) | KickPower 72.9 (+14.0) | ShortKickAccuracy 61.2 (+15.6) | LongKickAccuracy 68.0 (+26.3) | KickTrajectory 69.0 (+27.2) | KickoffTechnique 67.6 (+13.8) | PuntPower 86.4 (+6.2) | PuntPlacement 87.0 (+8.4) | GetOff 72.2 (-4.3) | ShotgunSnap 44.7 (+6.5) | FootballIq 19.7 (-30.2) | PlayRecognition 18.3 (-19.7) | Anticipation 17.5 (-20.5) | Decisions 21.3 (-16.4) | Composure 80.2 (+4.3) | Discipline 25.2 (-33.5) | Communication 17.3 (-20.2) | Toughness 27.4 (-14.5) | Motor 29.2 (-3.9) | Competitiveness 32.7 (-25.0) | Physicality 29.2 (+4.9) | LowerBody 71.4 (+34.3)
+starters LS n 32 overall 83.3 (77.5) weight 239 (242) | Speed 49.2 (-28.8) | Acceleration 53.8 (-23.5) | Agility 63.3 (-14.3) | Balance 71.6 (-6.0) | Flexibility 61.7 (-14.9) | Jumping 57.4 (-20.9) | ArmStrength 30.0 (-47.1) | ShortAccuracy 22.2 (-54.9) | MediumAccuracy 20.1 (-57.2) | DeepAccuracy 18.1 (-58.9) | Touch 20.8 (-56.5) | ThrowOnMove 20.6 (-56.9) | QuickRelease 23.8 (-53.7) | Footwork 18.8 (-58.3) | PocketPresence 17.0 (-60.7) | BallHandling 21.6 (-55.7) | EyeManipulation 12.6 (-64.9) | BallSecurity 23.4 (-54.0) | BallCarrierVision 21.3 (-55.9) | Elusiveness 50.7 (-27.4) | LegDrive 48.3 (-29.0) | Catching 43.9 (-34.4) | ContestedCatch 59.1 (-17.5) | BallTracking 57.5 (-19.6) | BodyControl 56.3 (-21.6) | RouteRunning 59.4 (-18.2) | Release 61.2 (-16.7) | PassBlocking 61.3 (-15.3) | RunBlocking 58.5 (-18.7) | BlockingInSpace 51.4 (-25.6) | HandUse 58.4 (-18.9) | Anchor 55.5 (-21.4) | PowerRush 25.0 (-52.3) | FinesseRush 23.8 (-53.3) | BlockShedding 61.7 (-15.9) | ManCoverage 61.2 (-15.9) | ZoneCoverage 61.8 (-15.9) | Press 21.1 (-56.5) | Disguise 58.1 (-19.4) | Tackling 64.7 (-13.0) | Pursuit 63.0 (-14.7) | Blitzing 58.9 (-19.2) | Traffic 62.4 (-14.4) | KickPower 37.9 (-39.1) | ShortKickAccuracy 34.8 (-42.9) | LongKickAccuracy 33.5 (-44.4) | KickTrajectory 33.9 (-43.0) | KickoffTechnique 34.1 (-43.4) | PuntPower 36.1 (-41.6) | PuntPlacement 32.7 (-45.4) | GetOff 31.2 (-46.3) | LongSnapping 93.0 (+15.5) | ShotgunSnap 55.2 (-22.6) | FootballIq 66.2 (-11.4) | PlayRecognition 58.6 (-18.4) | Anticipation 60.5 (-16.9) | Decisions 51.4 (-26.0) | Composure 51.3 (-26.2) | Concentration 61.4 (-16.6) | Discipline 63.5 (-13.4) | Communication 51.4 (-26.5) | Toughness 59.7 (-18.5) | Motor 53.2 (-24.7) | Competitiveness 50.0 (-26.9) | Physicality 59.2 (-18.0) | LowerBody 73.4 (-3.9)
+kickoff sheet: 3.31 ms to draft on one core (23.0 offense boxes a sheet, 22.6 plays a box; 15.0 defense boxes, 11.2 calls a box)
+992 games at NFL in 14.8s (14.9 ms/game)
+per team game                   engine       NFL
+points                          27.976    22.510   +24.3%
+points sd                       10.695     9.900    +8.0%
+games decided by <= 8            0.537     0.535    +0.4%
+home margin                      1.961     2.100  (se 0.42, home wins 0.561)
+home side, sheet college and NFL teams: offense points 28.96, pass yards 247.2, rush yards 129.4, run share 0.453, EPA a snap 0.128, sacks taken 1.94, interceptions 0.510
+home side, sheet college and NFL teams: defense points allowed 27.00, man share 0.339, blitz share 0.231, pressure rate 0.240, sacks 2.48, interceptions 0.553, EPA a snap allowed 0.094
+box calls: offense own / second thought / closest 0.922 / 0.072 / 0.006, defense 0.770 / 0.151 / 0.079
+fake punts with the look: 46, converted 0.630, yards 7.96
+plays                           61.018    61.912    -1.4%
+snap to snap, running normal    38.014    36.900    +3.0%
+snap to snap, running late      26.821    29.200    -8.1%
+snap to snap, running two_minute    16.973    18.100    -6.2%
+snap to snap, stopped normal    13.849    15.200    -8.9%
+snap to snap, stopped late       7.042     8.400   -16.2%
+snap to snap, stopped two_minute     5.313     5.400    -1.6%
+  stopped normal, incomplete     4.914     5.000    -1.7%
+  share of stopped normal, incomplete     0.441
+  stopped late, incomplete       4.989     5.000    -0.2%
+  share of stopped late, incomplete     0.427
+  stopped two_minute, incomplete     4.972     4.800    +3.6%
+  share of stopped two_minute, incomplete     0.425
+  stopped normal, out of bounds    33.772    33.800    -0.1%
+  share of stopped normal, out of bounds     0.228
+  stopped late, out of bounds    10.449    15.900   -34.3%
+  share of stopped late, out of bounds     0.283
+  stopped two_minute, out of bounds     5.793     6.300    -8.1%
+  share of stopped two_minute, out of bounds     0.314
+  stopped normal, penalty       18.148    21.500   -15.6%
+  share of stopped normal, penalty     0.170
+  stopped late, penalty          7.805    12.600   -38.1%
+  share of stopped late, penalty     0.152
+  stopped two_minute, penalty     5.302     8.300   -36.1%
+  share of stopped two_minute, penalty     0.130
+  stopped normal, touchdown      5.634     5.900    -4.5%
+  share of stopped normal, touchdown     0.161
+  stopped late, touchdown        5.568     5.850    -4.8%
+  share of stopped late, touchdown     0.137
