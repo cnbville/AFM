@@ -490,6 +490,7 @@ pub fn read(w: &World, s: &Scene, v: &Value, keys: &Keys, words: &str) -> Option
             to: None,
             claim: None,
             usage: read_usage(w, s, p),
+            fact: None,
         })
     });
     // A usage promise the game can't hold you to stays a talking point

@@ -50,9 +50,21 @@ Agreed 2026-12-09, 23:58 UTC ("1. agreed", "make the leverage read exhaustive"; 
 | LV4 | Parents: their son's leverage seen from the family, and the family's own needs | Not started | Nothing (WA1 merged) |
 | LV6 | Agents and GMs: the client against his market, other teams' interest and cap, the deadlines | Not started | Nothing |
 
-## 2c. Talks with a person (TD1-TD6)
+## 2c. Group meetings that feel alive (GM1-GM5)
 
-Agreed 2026-12-10, 23:20 UTC ("agreed"; decisions section 46, `docs/design/talk-direction.md`). One fresh thread each, in this order.
+Agreed 2026-12-10, 21:47 UTC ("agree on all"; decisions section 46, `docs/design/group-meetings.md`). One fresh thread each, in this order.
+
+| Lane | What it does | Status | After |
+|---|---|---|---|
+| GM1 | The fixes and the screen: one read with directions, the second man hears the first, the list as the room, the room's sounds, no repeats, ideas by moment, the summary | Not started | Nothing |
+| GM2 | Questions from what's at stake, the answer counted for everyone who shares it, open questions that stay open | Not started | GM1; never beside WA4 |
+| GM3 | Body language, the spokesman's own story | Not started | GM1 |
+| GM4 | A typed meeting moves the portal lean, everyone who held back comes, the word gets out, the men who weren't there | Not started | GM2 |
+| GM5 | Your position coach speaks, your staff in the room | Not started | GM1 |
+
+## 2d. Talks with a person (TD1-TD6)
+
+Agreed 2026-12-10, 23:20 UTC ("agreed"; decisions section 47, `docs/design/talk-direction.md`). One fresh thread each, in this order.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
