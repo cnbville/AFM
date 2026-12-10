@@ -50,6 +50,9 @@ pub enum How {
     List,
     /// His coach or trainer called you with news (rule 2).
     Called,
+    /// His junior college or prep school coach called you about him: a kid
+    /// moving up (national recruiting lane NR4, `movers.rs`).
+    Moving,
     /// He told you when your staff called around.
     Told,
     /// A tip with his tape (a trainer, a 7v7 man, an alum, a coach).
@@ -79,6 +82,7 @@ impl How {
         match self {
             How::List => "list",
             How::Called => "called",
+            How::Moving => "moving",
             How::Told => "told",
             How::Tip => "tip",
             How::Reached => "reached",
@@ -95,6 +99,7 @@ impl How {
         match self {
             How::List => "on his coach's list",
             How::Called => "a call with news",
+            How::Moving => "a call from his junior college or prep coach",
             How::Told => "told when your staff called",
             How::Tip => "a tip with his tape",
             How::Reached => "he reached out to you",
@@ -550,7 +555,10 @@ pub(crate) fn claim(w: &mut World, prog: usize, who: Who, i: usize, salt: u64) -
     let played = crate::world::recruiting::hs_played(w);
     let (value, ceiling, class_of, id) = {
         let p = &w.people[i];
-        (crate::world::recruiting::film_raw(p, &played), projection::ceiling(p, &played), p.class_of, p.player.id)
+        // A mover is read against the senior class he signs beside (lane
+        // NR4).
+        let class_of = super::movers::rank_class(w, p);
+        (crate::world::recruiting::film_raw(p, &played), projection::ceiling(p, &played), class_of, p.player.id)
     };
     let sd = projection::miss(eye);
     let read = value + sd * crate::world::season::key_normal(salt, id as u64);
@@ -604,8 +612,16 @@ fn truth(w: &World, i: usize) -> Vec<String> {
         F::Grandparents => "His grandmother raised him. Win her over.".to_string(),
         F::Foster => "He's been through foster homes. We're his family as much as anyone.".to_string(),
     });
-    let missed =
-        p.player.history.iter().rev().find(|r| r.level == crate::player::Level::HS).map_or(0, |r| r.games_missed);
+    // Last fall: his high school's, or a mover's junior college or prep
+    // season (lane NR4).
+    let mover = super::movers::year_words(w, p).is_some();
+    let missed = p
+        .player
+        .history
+        .iter()
+        .rev()
+        .find(|r| mover || r.level == crate::player::Level::HS)
+        .map_or(0, |r| r.games_missed);
     v.push(if missed >= 2 {
         format!("He missed {missed} games hurt last fall and played through worse than that.")
     } else {
@@ -639,7 +655,7 @@ pub(crate) fn list_words(
     let mut s = format!(
         "\"{}, a {} {pos}: {}, {weight}{fast}. {why}{}.",
         p.name,
-        class_word(w, p.class_of),
+        super::movers::year_words(w, p).unwrap_or_else(|| class_word(w, p.class_of)),
         height_text((h as f64 * 2.0).round() / 2.0),
         crate::world::folk::tips::CLAIMS[said.claim as usize]
     );
@@ -667,16 +683,6 @@ pub(super) fn man_for(w: &World, prog: usize, i: usize) -> Option<u32> {
 /// day; Trusted the truth about each kid and his tape before you ask.
 pub(crate) fn coach_list(w: &mut World, prog: usize, man: Option<u32>, hs: usize, d: Date) {
     let Some(coach) = people::head_coach_of(w, hs) else { return };
-    if let Ok(k) = w.ground.lists.binary_search_by(|x| x.0.cmp(&coach)) {
-        if w.ground.lists[k].1.days_to(d) < LIST_EVERY {
-            return;
-        }
-        w.ground.lists[k].1 = d;
-    } else {
-        let k = w.ground.lists.binary_search_by(|x| x.0.cmp(&coach)).unwrap_err();
-        w.ground.lists.insert(k, (coach, d));
-    }
-    let lv = standing::level(w, prog, coach);
     let season = w.dates.season;
     let kids: Vec<usize> = classes(w)
         .kids
@@ -687,6 +693,36 @@ pub(crate) fn coach_list(w: &mut World, prog: usize, man: Option<u32>, hs: usize
         .filter(|&i| w.people.get(i).is_some_and(|q| q.hs == hs && news::recruit(q, season)))
         .collect();
     let salt = super::key(&[0x115A, d.0 as u64, hs as u64]);
+    list_of(w, prog, man, coach, kids, true, How::List, salt, d);
+}
+
+/// A coach's list of his kids (`kids`, people indexes) when your man visits
+/// or calls: once a month a coach (`LIST_EVERY`), as `coach_list` says. A
+/// raw kid (his film alone wouldn't list him) only when `raw_ok`: a junior
+/// college or prep coach keeps his raw movers for the staffs he trusts
+/// with them (lane NR4).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn list_of(
+    w: &mut World,
+    prog: usize,
+    man: Option<u32>,
+    coach: Who,
+    kids: Vec<usize>,
+    raw_ok: bool,
+    how: How,
+    salt: u64,
+    d: Date,
+) {
+    if let Ok(k) = w.ground.lists.binary_search_by(|x| x.0.cmp(&coach)) {
+        if w.ground.lists[k].1.days_to(d) < LIST_EVERY {
+            return;
+        }
+        w.ground.lists[k].1 = d;
+    } else {
+        let k = w.ground.lists.binary_search_by(|x| x.0.cmp(&coach)).unwrap_err();
+        w.ground.lists.insert(k, (coach, d));
+    }
+    let lv = standing::level(w, prog, coach);
     let mut picked: Vec<(usize, Said)> = Vec::new();
     if lv == Level::Stranger {
         // The names everyone has: three stars or an offer.
@@ -698,7 +734,9 @@ pub(crate) fn coach_list(w: &mut World, prog: usize, man: Option<u32>, hs: usize
         }
     } else {
         for &i in &kids {
-            if let Some(s) = claim(w, prog, coach, i, salt) {
+            if let Some(s) = claim(w, prog, coach, i, salt)
+                && (raw_ok || !s.raw)
+            {
                 picked.push((i, s));
             }
         }
@@ -725,7 +763,7 @@ pub(crate) fn coach_list(w: &mut World, prog: usize, man: Option<u32>, hs: usize
             Lead {
                 kid: id,
                 since,
-                how: How::List,
+                how,
                 from: Some(coach),
                 tipper: None,
                 man,
@@ -764,13 +802,28 @@ pub(crate) fn coach_list(w: &mut World, prog: usize, man: Option<u32>, hs: usize
 pub(crate) fn on_look(w: &mut World, id: u32, code: u32, kind: Kind, d: Date) {
     let Some(prog) = seat(w) else { return };
     let Some(i) = crate::world::scouting::place(w, id) else { return };
+    let man = (code >= readers::COACH).then(|| code - readers::COACH).filter(|&c| (c as usize) < w.coaches.len());
+    // A kid moving up: the man who takes the visit or the call is his
+    // junior college or prep school coach, and his list is his movers
+    // (lane NR4).
+    if super::movers::mover(w, &w.people[i]) {
+        if matches!(kind, Kind::Practice | Kind::Game | Kind::Call)
+            && let Some(coach) = super::movers::coach_of(w, i)
+        {
+            super::movers::list(w, prog, man, coach, d);
+        }
+        if w.people[i].stage != Stage::PrepSchool {
+            return;
+        }
+    }
     if !matches!(w.people[i].stage, Stage::HighSchool | Stage::PrepSchool) {
         return;
     }
-    let man = (code >= readers::COACH).then(|| code - readers::COACH).filter(|&c| (c as usize) < w.coaches.len());
     let hs = w.people[i].hs;
     match kind {
-        Kind::Practice | Kind::Game | Kind::Call => coach_list(w, prog, man, hs, d),
+        Kind::Practice | Kind::Game | Kind::Call if w.people[i].stage == Stage::HighSchool => {
+            coach_list(w, prog, man, hs, d)
+        }
         Kind::Camp | Kind::Showcase => {
             let p = &w.people[i];
             let yours = p.cal.offers.contains(&prog);
@@ -1167,7 +1220,10 @@ pub(crate) fn end_of(w: &World, prog: usize, p: &crate::world::Person, d: Date) 
     if let Some(s) = &p.cal.signed {
         return close(End::Signed, s.date, Some(s.program));
     }
-    if !matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) || p.class_of <= w.dates.season {
+    // A kid moving up from a junior college or a prep year is still a
+    // recruit (lane NR4).
+    let hs = p.stage == Stage::HighSchool && p.class_of > w.dates.season;
+    if !hs && !super::movers::mover(w, p) {
         return close(End::Left, d, p.college);
     }
     if let Some((j, on, _)) = p.cal.commit {
