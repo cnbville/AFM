@@ -60,12 +60,12 @@ pub enum How {
     Tape,
     /// The paper: everyone read it the same day.
     Paper,
-    /// You picked him out yourself, in person (a school's weight room, your
-    /// camp's stations: lane G5's scenes).
-    Seen,
     /// One of your players from away named him: a kid from his old school,
     /// his old 7v7 team or his family (national recruiting lane NR5).
     Player,
+    /// You picked him out yourself, in person (a school's weight room, your
+    /// camp's stations: lane G5's scenes).
+    Seen,
 }
 
 impl How {
@@ -78,8 +78,8 @@ impl How {
             How::Camp => "camp",
             How::Tape => "tape",
             How::Paper => "paper",
-            How::Seen => "seen",
             How::Player => "player",
+            How::Seen => "seen",
         }
     }
 
@@ -92,8 +92,8 @@ impl How {
             How::Camp => "walked up at your camp",
             How::Tape => "popped off another kid's tape",
             How::Paper => "the paper",
-            How::Seen => "you saw him yourself",
             How::Player => "one of your players, from back home",
+            How::Seen => "you saw him yourself",
         }
     }
 }
@@ -498,7 +498,7 @@ fn lean(w: &World, prog: usize, who: Who) -> f64 {
 
 /// What he says a kid measures and runs: the truth, shaded his way, and
 /// blurred by his eye.
-pub(super) fn numbers(w: &World, prog: usize, who: Who, i: usize, salt: u64) -> (f32, f32) {
+pub(crate) fn numbers(w: &World, prog: usize, who: Who, i: usize, salt: u64) -> (f32, f32) {
     let p = &w.people[i];
     let id = p.player.id as u64;
     let (eye, _, _) = teller(w, who);
@@ -532,7 +532,7 @@ impl Said {
 /// eye's miss, the better one's claim, a level up when he leans. A
 /// projection needs a true reason to give; None below the floor (he
 /// doesn't call).
-pub(super) fn claim(w: &mut World, prog: usize, who: Who, i: usize, salt: u64) -> Option<Said> {
+pub(crate) fn claim(w: &mut World, prog: usize, who: Who, i: usize, salt: u64) -> Option<Said> {
     use crate::world::folk::tips;
     let level = tips::rank(w.programs[prog].division);
     let (eye, _, _) = teller(w, who);
@@ -1150,7 +1150,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
 
 /// What ended a kid's lead today, if anything did: he signed, left high
 /// school, committed, has a fourth star, or you offered him.
-pub(super) fn end_of(w: &World, prog: usize, p: &crate::world::Person, d: Date) -> Option<Closed> {
+pub(crate) fn end_of(w: &World, prog: usize, p: &crate::world::Person, d: Date) -> Option<Closed> {
     let close = |why, on, to: Option<usize>| {
         Some(Closed { why, on, at: d, to: to.map(|t| t as u32), by: None, said: String::new() })
     };

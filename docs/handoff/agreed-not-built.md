@@ -71,12 +71,13 @@ Agreed 2026-12-06 (decisions section 42, `docs/design/developer-loop.md`). Wave 
 
 ## 4. National recruiting (NR)
 
-Agreed 2026-12-06 (decisions section 42, `docs/design/national-recruiting.md`). NR5 (2026-12-10), NR13 and NR14 are built.
+Agreed 2026-12-06 (decisions section 42, `docs/design/national-recruiting.md`). NR13 and NR14 are built.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
 | NR1 | Your staff's map reads where the talent is, not only your footprint | Not started | Nothing (DL1 built) |
 | NR3 | Your coaching tree brings names from across the country | Not started | Nothing (DL1 built) |
+| NR5 | Your players from away bring names from home | Not started | Nothing (DL1 built) |
 | NR7 | Kids who reach out to you | Not started | Nothing (DL1 built) |
 | NR2 | The national power schools | Not started | NR wave 2 |
 | NR4 | Junior college and prep school coaches | Not started | NR wave 2 |

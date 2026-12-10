@@ -432,11 +432,11 @@ fn asked() -> Vec<String> {
     // Your record with kids rated like him (pitch.rs, lane DL9).
     v.push("recruit.pitch.developed".into());
     v.push("recruit.pitch.developed.alone".into());
+    // Your players from away name a kid from home (lane NR5, ground.txt).
+    v.extend(crate::world::ground::from_away::PARTS.iter().map(|k| k.to_string()));
     // A teller names the projection (lane DL1, ground.txt): the openers and
     // every reason.
     v.extend(crate::world::ground::projection::PARTS.iter().map(|k| k.to_string()));
-    // Your players from away name a kid from home (lane NR5, ground.txt).
-    v.extend(crate::world::ground::from_away::PARTS.iter().map(|k| k.to_string()));
     v
 }
 
