@@ -18,9 +18,10 @@
 //!   grade sits well below the class it is signing (Cain's yes, 2026-12-10:
 //!   a staff never loses a better kid to keep a worse one). The grade is
 //!   the head coach's eye on what the kid is now and what he will be,
-//!   weighed as the staff's board weighed him when it took his word (film
-//!   0.6, projection 0.4), never his stars: below the FBS most commitments
-//!   are unrated, and an unrated kid is not the weakest by default;
+//!   weighed as the January room weighs a recruit against a transfer
+//!   (`recruiting::jan_worth`: what he gives the staff a season while he is
+//!   there), never his stars: below the FBS most commitments are unrated,
+//!   and an unrated kid is not the weakest by default;
 //! - its head coach's makeup: temper, ambition and a hot seat push, loyalty
 //!   holds;
 //! - the tie the kid has with it (how long he has been committed, his
@@ -65,11 +66,6 @@ const GRADE_STEP: f64 = 3.0;
 /// place, by the same eye).
 const GAP_MIN: f64 = 0.5;
 
-/// How the staff's grade weighs what a recruit is now against what it
-/// projects him to be, as its board did (`recruiting::run_signing_stage`:
-/// 0.6 film, 0.4 projection).
-const NOW_WEIGHT: f64 = 0.6;
-
 /// A ceiling is harder to read than film: the eye errs this much more on it.
 const CEILING_READ: f64 = 1.5;
 
@@ -91,15 +87,16 @@ struct Commit {
 }
 
 /// Program `j`'s grade of recruit `p`: its head coach's eye (`eye`, his
-/// evaluating) on what he is now and on his ceiling, weighed as its board
-/// weighs a recruit. The same program and kid always get the same grade.
+/// evaluating) on what he is now and on his ceiling, weighed as the January
+/// room weighs a recruit against a transfer (`recruiting::jan_worth`). The
+/// same program and kid always get the same grade.
 fn grade(w: &World, j: usize, p: &super::Person, eye: f64) -> f64 {
     let sd = (READ_SD * (1.0 - 0.05 * (eye - 10.0))).clamp(0.8, 4.0);
     let seed = w.options.seed as u64 ^ ((j as u64) << 24);
     let id = p.player.id as u64;
     let now = p.player.overall() + sd * key_normal(seed ^ 0xC0_44_17, id);
     let ceiling = p.player.potential() + CEILING_READ * sd * key_normal(seed ^ 0xCE_11_96, id);
-    NOW_WEIGHT * now + (1.0 - NOW_WEIGHT) * ceiling.max(now)
+    super::recruiting::jan_worth(now, ceiling)
 }
 
 /// Every program's commitments holding a place next fall, and its class's

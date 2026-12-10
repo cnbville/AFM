@@ -515,7 +515,7 @@ fn tmp_grade_by_stars() {
         if p.stage != Stage::HighSchool || p.class_of != season {
             continue;
         }
-        let g = 0.6 * p.player.overall() + 0.4 * p.player.potential().max(p.player.overall());
+        let g = recruiting::jan_worth(p.player.overall(), p.player.potential());
         by[recruiting::recruiting_stars(p) as usize].push(g);
         if let Some(c) = p.cal.commit {
             cls.entry(c.0).or_default().push((g, recruiting::recruiting_stars(p)));
