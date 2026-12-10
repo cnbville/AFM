@@ -30,6 +30,7 @@ pub mod beats;
 pub mod carousel;
 pub mod desk;
 pub mod men;
+pub mod pull;
 
 use crate::calendar::{Date, Weekday};
 use crate::world::World;
@@ -178,6 +179,10 @@ pub struct StaffGround {
     pub coords: (Option<u32>, Option<u32>),
     /// The last day the store looked at signees (credits and misses).
     pub looked: Option<Date>,
+    /// Each area your men worked on the road and the last day they did
+    /// (national recruiting NR1: the news you keep follows it for a year,
+    /// and a metro trip goes where nobody has been lately).
+    pub worked: Vec<(u16, Date)>,
     /// The assistant seat.
     pub desk: desk::Desk,
 }
@@ -246,6 +251,25 @@ pub fn ready(w: &mut World) {
     fresh(w, prog);
     let d = w.today;
     beats::ensure(w, prog, d);
+}
+
+/// A man of yours worked an area today (national recruiting NR1).
+pub(crate) fn note_worked(w: &mut World, area: u16, d: Date) {
+    let s = &mut w.ground.staff;
+    match s.worked.iter_mut().find(|x| x.0 == area) {
+        Some(x) => x.1 = x.1.max(d),
+        None => s.worked.push((area, d)),
+    }
+    let cut = d.add(-WORKED_DAYS);
+    s.worked.retain(|x| x.1 >= cut);
+}
+
+/// How long an area your men worked stays yours to follow (a year).
+pub const WORKED_DAYS: i32 = 365;
+
+/// The last day a man of yours worked an area, within the year.
+pub fn worked_last(w: &World, area: u16) -> Option<Date> {
+    w.ground.staff.worked.iter().find(|x| x.0 == area).map(|x| x.1)
 }
 
 /// A man's mood moves how he weighs another job (`staff::weigh_offer`):

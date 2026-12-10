@@ -157,6 +157,24 @@ impl<T: Clone> Lists<T> {
         *self = out;
     }
 
+    /// Keeps only the rows `keep` says yes to (packed first); a person left
+    /// with no rows loses his list.
+    pub fn retain_rows(&mut self, mut keep: impl FnMut(u32, &T) -> bool) {
+        self.pack();
+        let mut out = Lists::default();
+        let mut list: Vec<T> = Vec::new();
+        for k in 0..self.ids.len() {
+            let id = self.ids[k];
+            list.clear();
+            list.extend(self.span(k).iter().filter(|x| keep(id, x)).cloned());
+            if !list.is_empty() {
+                out.push_packed(id, &list);
+            }
+        }
+        out.shrink();
+        *self = out;
+    }
+
     /// The packed part with `new` (sorted, unique ids) standing in for its
     /// ids' lists.
     fn rebuild(&mut self, new: Vec<(u32, Vec<T>)>) {

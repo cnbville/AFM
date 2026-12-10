@@ -3139,17 +3139,113 @@ fn main() {
                 }
             }
         }
-        // FTN's classes: his first read, a later one, after his reads ran
-        // out in the pocket (the late open man, the checkdown, the forced
-        // ball), and the scramble drill.
-        let rows = |k: std::ops::Range<usize>| k.map(|r| rt[r * 5..r * 5 + 5].iter().sum::<f64>()).sum::<f64>() / all;
-        println!(
-            "  read thrown as FTN charts it: first read {:.3}, a later read {:.3}, after his reads (checkdown) {:.3}, scramble drill {:.3} (FTN 2022-24 with designed throws out: 0.592, 0.136, 0.164, 0.109)",
-            rows(0..1),
-            rows(1..4),
-            rows(4..7),
-            rows(7..14)
-        );
+        // FTN's classes (the checkdown lane, `scrimmage::read_thrown`): his
+        // first read (the hot throw under the gun too), a later read, the
+        // checkdown (a throw he made as his checkdown, to a man on his
+        // check-release, or short after his reads ran out) and the scramble
+        // drill; each with its time to throw, aim, outcome and groups, then
+        // the checkdown's share by down, coverage, rushers and time, against
+        // FTN 2022-24 with designed throws and throwaways out
+        // (`data/real-world/checkdowns.json`). The read-order lane's line
+        // read every throw after his reads ran out as the checkdown, hot
+        // throws against the blitz among them, against FTN's shares with
+        // the throwaways in (0.592, 0.136, 0.164, 0.109).
+        {
+            use std::sync::atomic::Ordering::Relaxed;
+            let real: Value =
+                serde_json::from_str(include_str!("../../../../data/real-world/checkdowns.json")).unwrap();
+            let f = |v: &Value| v.as_f64().unwrap_or(0.0);
+            let load =
+                |a: &[std::sync::atomic::AtomicU64]| a.iter().map(|x| x.load(Relaxed) as f64).collect::<Vec<f64>>();
+            let fr = load(&afm_engine::game::scrimmage::FTN_READ);
+            let fs: Vec<f64> = afm_engine::game::scrimmage::FTN_SUMS.iter().map(|x| x.load(Relaxed) as f64).collect();
+            let sp = load(&afm_engine::game::scrimmage::FTN_SPLIT);
+            let tot = (0..4).map(|c| fs[c * 6]).sum::<f64>().max(1.0);
+            let keys = ["first_read", "later_read", "checkdown", "scramble_drill"];
+            println!(
+                "  read thrown as FTN charts it   share  real   ttt  real    aim  real  catch  real  yds/tgt real    int   real |  WR   real   TE   real  back  real"
+            );
+            for (c, n) in ["first read", "a later read", "checkdown", "scramble drill"].iter().enumerate() {
+                let k = fs[c * 6].max(1.0);
+                let g = (0..4).map(|g| fr[c * 4 + g]).sum::<f64>().max(1.0);
+                let r = &real["classes"][keys[c]];
+                println!(
+                    "    {n:<27} {:.3} {:.3}  {:.2} {:.2}  {:5.1} {:5.1}  {:.3} {:.3}  {:5.2} {:5.2}  {:.4} {:.4} | {:.3} {:.3} {:.3} {:.3} {:.3} {:.3}",
+                    fs[c * 6] / tot,
+                    f(&r["share"]),
+                    fs[c * 6 + 1] / 1000.0 / k,
+                    f(&r["time_to_throw"]),
+                    fs[c * 6 + 2] / 1000.0 / k,
+                    f(&r["air_yards"]),
+                    fs[c * 6 + 3] / k,
+                    f(&r["catch"]),
+                    fs[c * 6 + 4] / 1000.0 / k,
+                    f(&r["yards_a_target"]),
+                    fs[c * 6 + 5] / k,
+                    f(&r["int"]),
+                    fr[c * 4] / g,
+                    f(&r["groups"]["WR"]),
+                    fr[c * 4 + 1] / g,
+                    f(&r["groups"]["TE"]),
+                    fr[c * 4 + 2] / g,
+                    f(&r["groups"]["back"])
+                );
+            }
+            let backs: f64 = (0..4).map(|c| fr[c * 4 + 2]).sum::<f64>().max(1.0);
+            let by: Vec<String> = (0..4).map(|c| format!("{:.3}", fr[c * 4 + 2] / backs)).collect();
+            let rb: Vec<String> =
+                keys.iter().map(|k| format!("{:.3}", f(&real["backs"]["by_class_designed_out"][*k]))).collect();
+            println!("    backs' targets by class      {} (FTN {})", by.join(" "), rb.join(" "));
+            let ck = |a: usize, n: usize| -> String {
+                (0..n)
+                    .map(|k| {
+                        let all = sp[a + 2 * k] + sp[a + 2 * k + 1];
+                        if all > 0.0 { format!("{:.3}", sp[a + 2 * k + 1] / all) } else { "  -  ".to_string() }
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            };
+            let rk =
+                |v: &Value, ks: &[&str]| ks.iter().map(|k| format!("{:.3}", f(&v[*k]))).collect::<Vec<_>>().join(" ");
+            println!(
+                "    checkdown share by down 1-4  {} (FTN {})",
+                ck(0, 4),
+                rk(&real["checkdown_by_down"], &["1", "2", "3", "4"])
+            );
+            println!(
+                "      third down, 1-3 4-6 7-10 11+ to go {} (FTN {})",
+                ck(8, 4),
+                rk(&real["checkdown_third_down_by_distance"], &["1-3", "4-6", "7-10", "11+"])
+            );
+            println!(
+                "      against man, zone          {} (FTN {})",
+                ck(16, 2),
+                rk(&real["checkdown_by_coverage"], &["man", "zone"])
+            );
+            println!(
+                "      rushers 3, 4, 5, 6, 7+     {} (FTN {})",
+                ck(20, 5),
+                rk(&real["checkdown_by_rushers"], &["3", "4", "5", "6", "7"])
+            );
+            let pocket = sp[30..54].iter().sum::<f64>().max(1.0);
+            println!("    from the pocket by time to throw: first read, later, checkdown, share of throws (FTN)");
+            for (b, n) in
+                ["under 2.0 s", "2.0-2.5 s", "2.5-3.0 s", "3.0-3.5 s", "3.5-4.0 s", "4.0 s or more"].iter().enumerate()
+            {
+                let row = &sp[30 + b * 4..34 + b * 4];
+                let all = row.iter().sum::<f64>().max(1.0);
+                let key = ["<2.0", "2.0-2.5", "2.5-3.0", "3.0-3.5", "3.5-4.0", "4.0+"][b];
+                let r = &real["in_pocket_by_time_to_throw"][key];
+                println!(
+                    "      {n:<13} {:.3} {:.3} {:.3} {:.3} ({})",
+                    row[0] / all,
+                    row[1] / all,
+                    row[2] / all,
+                    all / pocket,
+                    rk(r, &["first_read", "later_read", "checkdown", "share_of_throws"])
+                );
+            }
+        }
         let sd: Vec<u64> = afm_engine::game::scrimmage::THROW_SD
             .iter()
             .map(|x| x.load(std::sync::atomic::Ordering::Relaxed))

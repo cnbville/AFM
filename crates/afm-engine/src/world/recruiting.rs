@@ -259,7 +259,7 @@ fn boarding_intake(
                 pull *= clamp(1.0 - p.family.decider_wants.close_to_home * miles / BOARDING_MILES, 0.3, 1.0);
                 if let Some(c) = cur.coach {
                     let coach = &w.coaches[c];
-                    if coach.ability().relationships >= 13.0 && coach.reputation >= 11.0 {
+                    if coach.ability().relationships >= 13.0 && super::staff::hs_standing(w, c) >= 11.0 {
                         pull *= 0.35;
                     }
                 }
@@ -1509,6 +1509,13 @@ pub struct DraftRun {
     /// that night).
     #[serde(default)]
     pub committed: u32,
+    /// The jobs each club's coaches want filled, as its front office heard
+    /// them when the draft opened (logic lane L4, `pro::coaches_needs`): each
+    /// club's starters first at each position. A pick at the position
+    /// answers one (`called_need`). A save made mid-draft before this
+    /// carries on with none.
+    #[serde(default)]
+    pub called: Vec<super::pro::Called>,
 }
 
 impl DraftRun {
@@ -1597,7 +1604,27 @@ pub(crate) fn draft_begin(w: &mut World) -> DraftRun {
         .into_iter()
         .filter_map(|(t, id)| places.get(&id).map(|&i| (t, i)))
         .collect();
-    DraftRun { year: draft_year, board, pool, boards, public_rank, next: 1, hunts, ..Default::default() }
+    // The needs meeting before the draft: every club's coaches make their
+    // calls against the league's marks as they stand when the draft opens,
+    // read once for every club (`LevelMarks::nfl`), as at the cutdown.
+    let marks = super::folk::roster_call::LevelMarks::nfl(w);
+    let mut clubs: Vec<usize> = board.iter().map(|s| s.0).collect();
+    clubs.sort_unstable();
+    clubs.dedup();
+    let called = clubs.into_iter().flat_map(|t| super::pro::coaches_needs(w, t, Some(&marks))).collect();
+    DraftRun { year: draft_year, board, pool, boards, public_rank, next: 1, hunts, called, ..Default::default() }
+}
+
+/// The coaches' part of a club's need at a position at its pick: their
+/// next open call there (`DraftRun::called`, a starter's job before a
+/// place behind him), each man the club has drafted at the position so
+/// far answering one, whatever his round: the club has drafted its man
+/// over him (logic lane L4; proposed, not confirmed).
+pub(crate) fn called_need<'a>(w: &World, run: &'a DraftRun, t: usize, pos: Position) -> Option<&'a super::pro::Called> {
+    let mut open = run.called.iter().filter(|c| c.club == t && c.pos == pos).peekable();
+    open.peek()?;
+    let made = run.picked.iter().filter(|x| x.2 == t && w.people[x.0].player.position == pos).count();
+    open.nth(made)
 }
 
 /// The men a club weighs at its pick, by their places in the pool: the
@@ -1650,10 +1677,13 @@ pub(crate) fn draft_value(w: &World, run: &DraftRun, t: usize, i: usize, pick: u
     }
     let g = *b.grade.get(&i)?;
     let pos = w.people[i].player.position;
+    // The club's need there: its front office's own read of the depth
+    // chart (`career::need`) and the job its coaches want filled
+    // (`called_need`, logic lane L4).
+    let need_here = crate::career::need(&w.nfl[t], pos) + called_need(w, run, t, pos).map_or(0.0, |c| c.need);
     // Kickers, punters and long snappers: a team drafts one only when its
     // own is below par or aging, and even then most are found after the
     // draft (fix list 1.11; proposed, not confirmed).
-    let need_here = crate::career::need(&w.nfl[t], pos);
     if pos.is_specialist() && need_here <= 0.0 {
         return None;
     }
@@ -1815,11 +1845,21 @@ pub(crate) fn draft_step(w: &mut World, run: &mut DraftRun, seat: Option<usize>,
     } else if run.traded_up.contains(&pick) {
         format!("they traded up to pick {pick} to take him")
     } else if need >= 1.0 {
-        let weakest = team.weakest_starter(pos).map_or(0.0, |x| x.0);
-        format!(
-            "they needed {} (their weakest starter there was rated {weakest:.0})",
-            crate::text::with_article(pos.name())
-        )
+        // The coaches' call, where it carried the need (this pick is not
+        // on the list yet, so it is the call he answers).
+        match called_need(w, run, t, pos) {
+            Some(c) if c.need >= crate::career::need(team, pos) => {
+                let whose = if c.starter { "starter" } else { "backup" };
+                format!("their coaches wanted a man over {}, their {whose} at {}", w.people[c.i].name, pos.name())
+            }
+            _ => {
+                let weakest = team.weakest_starter(pos).map_or(0.0, |x| x.0);
+                format!(
+                    "they needed {} (their weakest starter there was rated {weakest:.0})",
+                    crate::text::with_article(pos.name())
+                )
+            }
+        }
     } else if pv >= 2.0 {
         let save = (market_value(veteran_top5(pos), g) - rookie_cap_share(pick)) * 279.2;
         format!(
@@ -3443,7 +3483,27 @@ pub(crate) fn home_weight(programs: &[Program], p: &Person, year: i32) -> f64 {
     }
     let away =
         seen.iter().filter(|&&j| programs[j].state != p.home_state && programs[j].power_conference(year)).count();
-    HOME_FADE_FLOOR + (1.0 - HOME_FADE_FLOOR) * (-(away as f64) / HOME_FADE_OFFERS).exp()
+    home_fade(away as f64)
+}
+
+/// How much home pulls a recruit who holds this many offers from power
+/// programs outside his home state ([`home_weight`]'s curve; national
+/// recruiting NR1 reads a typical kid's by his stars).
+pub(crate) fn home_fade(away: f64) -> f64 {
+    HOME_FADE_FLOOR + (1.0 - HOME_FADE_FLOOR) * (-away / HOME_FADE_OFFERS).exp()
+}
+
+/// What a program's level and name are worth to a recruit with these
+/// prestige and development wants: the level and name parts of
+/// [`utility_fit`], with a 5-star's pull to the very top for a 5-star.
+/// National recruiting NR1 reads your pull in an area with it.
+pub(crate) fn level_name_pull(prog: &Program, year: i32, prestige: f64, development: f64, five_star: bool) -> f64 {
+    let lv = recruit_level(prog, year);
+    let mut u = 1.6 * lv * (0.5 + prestige + development) + (0.25 + prestige) * name_read(prog, lv);
+    if five_star {
+        u += FIVE_STAR_PULL * brand_of(prog).powi(3) * lv;
+    }
+    u
 }
 
 /// How much a recruit weighs a program's brand exposure (GR45): once for a
@@ -10284,9 +10344,14 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
         // His old head coach's new school (minor bug 86), asked until he decides.
         let followed = w.coach_follows.iter().find(|f| f.0 == id).map(|f| f.1);
         // Whom he followed: the new school's head coach if they have a bond,
-        // else an assistant who moved there (coach and player bonds).
-        let followed_head = followed
-            .is_some_and(|j| w.programs[j].head_coach.is_some_and(|c| super::folk::bonds::bond(w, id, c).is_some()));
+        // or he was his head coach (the summer lets go of a Just met bond
+        // once they part), else an assistant who moved there (coach and
+        // player bonds).
+        let followed_head = followed.is_some_and(|j| {
+            w.programs[j].head_coach.is_some_and(|c| {
+                super::folk::bonds::bond(w, id, c).is_some() || w.people[i].college_staff.iter().any(|s| s.2 == Some(c))
+            })
+        });
         // His move is made: last season's reasons to leave are spent, so a
         // later window this offseason (spring, or a coaching change where he
         // landed) doesn't draw him again.
@@ -11850,7 +11915,7 @@ pub(crate) fn nil_payouts(w: &mut World) {
         if jealousy > 0.0
             && let Some(hc) = w.programs[j].head_coach
         {
-            w.coaches[hc].reputation = clamp(w.coaches[hc].reputation - 0.3 * jealousy, 1.0, 20.0);
+            super::staff::nudge_standing(w, hc, -0.3 * jealousy);
         }
     }
     if two {

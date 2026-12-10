@@ -1417,14 +1417,10 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
         hour::MARKET => {
             // The market: every day from the tampering window to two weeks into
             // the league year, then twice a week until camp.
-            let opened = y.tampering_open.map_or(y.league_year.date, |m| m.date);
-            if d >= opened && d < y.veterans_report {
-                let days = y.league_year.date.days_to(d);
-                if days <= 14 || matches!(d.weekday(), crate::calendar::Weekday::Tue | crate::calendar::Weekday::Fri) {
-                    super::clock::timed("pro market", || market::market_day(w, d));
-                    super::clock::timed("pro sheets", || market::offer_sheets(w, d));
-                    changed = true;
-                }
+            if market::opens_on(&y, d) {
+                super::clock::timed("pro market", || market::market_day(w, d));
+                super::clock::timed("pro sheets", || market::offer_sheets(w, d));
+                changed = true;
             }
         }
         hour::SHOW => {
@@ -2343,6 +2339,88 @@ pub(crate) fn coaches_word(w: &World, t: usize, marks: Option<&LevelMarks>) -> s
         .filter(|c| c.mv == super::folk::roster_call::Move::MoveOn)
         .map(|c| (c.i, -COACHES_RELEASE * say))
         .collect()
+}
+
+/// Rating points the coaches read a man short of their bar by his last
+/// season for each point of need his job adds, the desk's own step
+/// (`career::need`: a point for every 2.5 under its line).
+pub const COACHES_STEP: f64 = 2.5;
+/// The most a starter's job the coaches want filled adds (proposed, not
+/// confirmed): two thirds of the desk's own top read (3), as much as it
+/// where the head coach has the final say (`COACH_SAY`).
+pub const COACHES_NEED: f64 = 2.0;
+/// A place in the two-deep behind the starters counts this share of a
+/// starter's job, as a backup plays a share of a starter's snaps (proposed,
+/// not confirmed).
+pub const COACHES_DEPTH: f64 = 0.5;
+
+/// One job a club's coaches want filled before the draft, as its front
+/// office heard them when the draft opened (logic lane L4; `coaches_needs`).
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Called {
+    pub club: usize,
+    pub pos: Position,
+    /// The man they want a man over (his place in the people list).
+    pub i: usize,
+    /// A starter's job, or a place in the two-deep behind the starters.
+    pub starter: bool,
+    /// The points of need the job adds at the club's picks, the final say
+    /// read in.
+    pub need: f64,
+}
+
+/// The jobs a club's coaches want filled before the draft (staff urgency
+/// spec 4: the staff speaks "at the NFL before free agency, before the
+/// draft and before the cutdown"; spec 5: the front office reads its
+/// coaches' moves as input). Real clubs build the draft's needs from the
+/// coaches' end-of-season grades on every man: a starter they would sign
+/// or draft a man over (`Move::Over`: "Sign or draft a man over him and
+/// keep him as depth") or release (`Move::MoveOn`) leaves his job open in
+/// their plans, so the position is a need whatever the depth chart's
+/// ratings say, and the same for a man behind the starters in the
+/// two-deep. Men further down are camp bodies: no club's needs read them.
+/// "Keep him" is the desk's own read (`career::need`), so it adds nothing,
+/// as at the cutdown (`coaches_word`).
+///
+/// A job adds as much as the coaches read its man short of their bar by
+/// his last season, on the desk's own step (`COACHES_STEP`), up to
+/// `COACHES_NEED`; a two-deep place `COACHES_DEPTH` of that, and
+/// `COACH_SAY` times as much where the head coach has the final say. In
+/// order: each position's starters before its two-deep, the job wanted
+/// filled most first, so the club's first pick there is the man over him.
+/// Under the world measure's before arm (`AFM_URGENCY=off`) an AI club
+/// hears nothing.
+///
+/// `marks` are the league's marks as the draft read them for every club
+/// (`LevelMarks::nfl`; None reads them now).
+pub(crate) fn coaches_needs(w: &World, t: usize, marks: Option<&LevelMarks>) -> Vec<Called> {
+    use super::folk::{Team, roster_call};
+    if t >= w.clubs.len() || (!roster_call::ai_on() && Team::seat(w) != Some(Team::Nfl(t))) {
+        return Vec::new();
+    }
+    let say = if w.clubs[t].office.power == office::Power::Coach { COACH_SAY } else { 1.0 };
+    let mut out: Vec<(Called, f64)> = roster_call::club_calls_at(w, t, marks)
+        .into_iter()
+        .filter(|c| c.mv != roster_call::Move::Keep)
+        .filter_map(|c| {
+            let starters = crate::game::roster::starters(c.spot).max(1);
+            let starter = c.job == roster_call::Job::Starter;
+            (starter || c.place.0 <= 2 * starters).then(|| {
+                let short = ((c.bar - c.last) / COACHES_STEP).clamp(0.0, COACHES_NEED);
+                let need = say * short * if starter { 1.0 } else { COACHES_DEPTH };
+                (Called { club: t, pos: c.spot, i: c.i, starter, need }, c.now)
+            })
+        })
+        .collect();
+    out.sort_by(|a, b| {
+        a.0.pos
+            .index()
+            .cmp(&b.0.pos.index())
+            .then(b.0.starter.cmp(&a.0.starter))
+            .then(b.0.need.total_cmp(&a.0.need))
+            .then(a.1.total_cmp(&b.1))
+    });
+    out.into_iter().map(|x| x.0).collect()
 }
 
 /// The front office's own ranking for the cut, before its coaches' calls:

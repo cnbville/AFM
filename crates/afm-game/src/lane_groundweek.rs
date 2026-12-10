@@ -147,6 +147,7 @@ pub fn who_arg(v: Option<&Value>) -> Option<Who> {
         "7v7" => Who::SevenOnSeven(id),
         "family" => Who::Family(id),
         "prep" => Who::Prep(u16::try_from(id).ok()?),
+        "player" => Who::Player(id),
         _ => return None,
     })
 }
@@ -159,6 +160,7 @@ pub fn who_key(who: Who) -> String {
         Who::SevenOnSeven(f) => format!("7v7:{f}"),
         Who::Family(p) => format!("family:{p}"),
         Who::Prep(p) => format!("prep:{p}"),
+        Who::Player(p) => format!("player:{p}"),
     }
 }
 
