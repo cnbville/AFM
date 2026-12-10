@@ -143,6 +143,14 @@ pub fn raw(w: &World, him: Them) -> Vec<(WantKind, f32)> {
                     x.1 *= k;
                 }
             }
+            // A recruit or a transfer you haven't offered: the same, by his
+            // hand (lane LV3).
+            if matches!(kind, Kind::Recruit | Kind::Transfer) {
+                let k = super::talk::leverage::money_share(w, him);
+                for x in out.iter_mut().filter(|x| x.0 == WantKind::Money) {
+                    x.1 *= k;
+                }
+            }
         }
         Them::Kin(_, slot) => {
             let Some(i) = makeup::index(w, him) else { return out };
@@ -151,6 +159,11 @@ pub fn raw(w: &World, him: Them) -> Vec<(WantKind, f32)> {
             // same, and their son's good above all.
             from_wants(&f.decider_wants, if slot == 0 { 1.0 } else { 0.7 }, &mut out);
             out.push((WantKind::Family, if slot == 0 { 0.12 } else { 0.3 }));
+            // Their son's hand while what rides on it is in play (lane LV4).
+            let k = super::talk::leverage::money_share(w, him);
+            for x in out.iter_mut().filter(|x| x.0 == WantKind::Money) {
+                x.1 *= k;
+            }
         }
         // A man interviewing for your staff wants what a candidate wants,
         // whatever his job now (talk replies item 7: a high school coach in
