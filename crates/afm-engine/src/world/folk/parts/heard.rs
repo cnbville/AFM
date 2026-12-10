@@ -177,7 +177,10 @@ pub fn draft(w: &World, c: &Ctx, r: &FactRead, words: &str, public: bool) -> Res
     let e = catalogue::entry(fact);
     let team = Team::seat(w).ok_or("you have no team")?;
     if !catalogue::fits(w, c, team, fact) {
-        return Err(format!("{} isn't something you can promise him at your seat today", e.name.to_lowercase()));
+        return Err(format!(
+            "{} isn't something you can promise him at your seat today",
+            crate::text::lower_first(e.name)
+        ));
     }
     let i = match c.to {
         PromiseTo::Player(id) => crate::world::folk::person(w, id),
