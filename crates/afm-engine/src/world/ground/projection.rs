@@ -207,7 +207,10 @@ fn seasons_on_field(p: &Person) -> (u8, u8) {
 /// his bloodline is the family's own word.
 pub(crate) fn why(w: &World, i: usize, eye: f64, key: u64) -> Vec<Why> {
     let p = &w.people[i];
-    if !matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) || p.player.position.kicks() {
+    // A kid in high school, or one moving up from a junior college or a
+    // prep year (lane NR4): the late grower's second chance.
+    let kid = matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) || super::movers::mover(w, p);
+    if !kid || p.player.position.kicks() {
         return Vec::new();
     }
     let id = p.player.id as u64;

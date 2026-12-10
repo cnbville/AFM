@@ -415,6 +415,45 @@ Football runs in the family: his dad played in college.
 His dad played in college, so he's been coached at home since he was little.
 His father played college ball, so he's heard it all at the dinner table.
 
+# Junior college and prep school coaches call (national recruiting lane NR4,
+# `world/ground/movers.rs`): a coach with kids moving up calls you about
+# them, from wherever he coaches. His first words, said once before the
+# kids he names. ground.moving.juco: a junior college head coach.
+# ground.moving.prep: a prep school's head coach. ground.moving.first:
+# either one, to a staff he trusts with his kids, who hears before the rest.
+#
+# Facts: you (your last name).
+
+@key ground.moving.juco
+Coach {you}, I've got kids who need homes, and you need players. Let's talk.
+Coach, it's list time out here. A couple of mine can help you.
+Coach {you}, my sophomores are ready to move on. Hear me out on these.
+Coach, they come to me from all over. Here's who's ready to go.
+Coach, these kids took the long way. They're grown men now, and they can play.
+Coach {you}, nobody saw these kids out of high school. See them now.
+Coach, you know how this works. I need homes, you need bodies who can play right away.
+Coach, a few of mine are qualified and ready. You'll want to get on them before the rest do.
+
+@key ground.moving.prep
+Coach {you}, my post-grads are ready, and their grades are where they need to be.
+Coach, it's a year later and a lot bigger. Take a look at these.
+Coach {you}, they came here to fix their grades. They fixed them.
+Coach, every year somebody misses one of mine and regrets it. Don't be that staff.
+Coach, I've got kids who needed one more year. They got it.
+Coach {you}, these boys did the work up here. They're ready for you.
+Coach, nobody in their home states has caught up with these kids yet.
+Coach, my kids are a year older and a year better than what you saw on their high school film.
+
+@key ground.moving.first
+Coach {you}, you're the first staff I'm calling. You take care of my kids.
+Coach, you've done right by my kids, so you hear it first.
+Coach {you}, before my list goes out to everybody, here's who I've got.
+Coach, nobody's seen this yet. I want my kids with somebody who'll develop them.
+Coach {you}, I know you'll be patient with this one. That's why you're first.
+Coach, I've got a couple who aren't finished yet. I'd rather they finish with you.
+Coach {you}, you play my kids. So I call you first.
+Coach, I'm calling you before anybody. Here's what I've got.
+
 # Your coaching tree calls (national recruiting lane NR3,
 # `world/ground/tree.rs`): a man from your tree who coaches high school now
 # calls you about his kids, from wherever he coaches. His first words, said

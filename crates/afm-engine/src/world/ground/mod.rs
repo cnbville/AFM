@@ -52,6 +52,7 @@ pub mod from_away;
 pub mod jobs;
 pub mod leads;
 pub mod memory;
+pub mod movers;
 pub mod news;
 pub mod people;
 pub mod projection;
@@ -260,6 +261,8 @@ pub(crate) fn day(w: &mut crate::world::World, d: crate::calendar::Date) {
     circuit::day(w, d);
     staff::day(w, d);
     favors::day(w, d);
+    // The junior college and prep coaches' calls (lane NR4).
+    movers::day(w, d);
     stores::sync(w);
     campaign::day(w, d);
     race::day(w, d);

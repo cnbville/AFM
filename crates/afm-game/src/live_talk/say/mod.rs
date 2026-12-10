@@ -468,6 +468,7 @@ pub fn read(w: &World, s: &Scene, v: &Value, keys: &Keys, words: &str) -> Option
         .filter_map(|c| {
             let kind = c.get("kind").and_then(Value::as_str)?;
             claims::truth::CLAIM_KINDS.contains(&kind).then(|| Stated {
+                want: None,
                 kind: kind.to_string(),
                 about: person(c.get("person").and_then(Value::as_str)),
                 value: c.get("value").and_then(Value::as_str).unwrap_or("").chars().take(120).collect(),
