@@ -560,8 +560,12 @@ impl RecruitPoint {
     }
 }
 
-/// The words that make a point about his film, and about his place.
-const FILM_WORDS: &[&str] = &["film", "tape", "star", "rating", "ranking", "ranked"];
+/// The words that make a point about his film, and about his place. His
+/// stars and his ranking are a claim about his ranking, checked as one
+/// (`claims::check::recruit`): "unranked" read as film was checked against
+/// his star group's film, so a true "you're unranked" could be ruled a lie
+/// (talk arguments, fixed along the way 3).
+const FILM_WORDS: &[&str] = &["film", "tape", "highlight"];
 const DEPTH_WORDS: &[&str] = &["behind", "ahead of", "depth", "in front of", "wait your turn", "redshirt"];
 
 /// A recruit's point read (item 7): which it is and whether it's true.

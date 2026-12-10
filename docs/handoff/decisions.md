@@ -543,7 +543,8 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 - **Builds on:** a claim is checked against the world (v3, 5.1), your words land on his real things inside today's caps (section 22), the landing read (2026-11-17), no line beats the best chip (lane 9) and true points take a man to his market (`docs/design/negotiation-arguments.md`).
 - **Fixed along the way, no question:** every family call says why, "Heard as" shows a recruit's promise, "unranked" is read as his ranking, one name for one speaker.
 - **Elsewhere:** a conditional promise ("if you play well in camp, you'll get a chance") is the custom promises design's.
-- **Proposed, not confirmed:** every size and lanes WA1-WA5. Not built.
+- **Proposed, not confirmed:** every size and lanes WA1-WA5.
+- **Built:** WA1 (items 1 to 5 and the four fixes, for a recruit's talks) on 2026-12-09; the choices the build made are in the spec's section 11, proposed, not confirmed. WA2 to WA5 not built.
 
 ## 41. Promises in your own words (thread "Design free-form custom promises", 2026-12-05/06)
 
@@ -600,7 +601,7 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 - **Changes:** a coach on trial no longer gets his record as "what you can point to" or the order to fight with reasons; a fair challenge on a man's work is no longer sized like a jab; the voice no longer argues every point put to it; live talks' "every person's own goals" (2026-11-15) keeps its stakes, with the case moved into the leverage read.
 - **Not asked (real life settles it):** what each kind of person holds (the spec's "Factors by kind"), that a weak hand owns its record and would take less to stay, that a fair question isn't an insult, that respect wears only when the relationship has.
 - **Proposed, not confirmed:** every size (the spec's "Sizes"), the respect bands by level and the trust for "nasty" (0.2), lanes LV2-LV9.
-- **Built** 2026-12-10: LV1 (the shared read, a coach on your staff, respect for every kind).
+- **Built** 2026-12-10: LV1 (the shared read, a coach on your staff, respect for every kind); LV2 (your players, under Cain's proxy: who decides what, the factors and a player's stance in the spec's "Your players", sizes proposed, not confirmed; PR 976).
 
 ## Superseded decisions
 

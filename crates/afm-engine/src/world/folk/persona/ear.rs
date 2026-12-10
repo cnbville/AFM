@@ -414,6 +414,52 @@ pub struct Say {
     /// react to (a decision on him, what he showed him): never words the
     /// voice says as its own.
     pub heard: Vec<String>,
+    /// How he weighs what the line argued and promised, in his terms (talk
+    /// arguments item 5): each argument's verdict, how far it moved him and
+    /// why, the jab beside it, his take on a promise and what is still open
+    /// for him. The voice says it in its own words, never as stock lines.
+    pub weighed: Vec<String>,
+}
+
+/// What the game made of an argument (talk arguments, items 1 to 5, lane
+/// WA1): a fact said for one of his wants, checked against the world and
+/// against what he knows, and weighed on that want.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Argued {
+    /// The fact as said.
+    pub fact: Stated,
+    /// The want it speaks to, by its place in his list.
+    pub want: u8,
+    pub verdict: Verdict,
+    /// How far it moved him, after the line's caps.
+    pub moved: Moved,
+    /// Its point among the turn's hits, when it can make one.
+    pub hit: Option<usize>,
+}
+
+/// An argument's verdict, as he can see it (talk arguments item 2). A false
+/// fact he can't check yet reads `Trust`: he can't tell it from a true one,
+/// and it is judged on the day he can see it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Verdict {
+    /// True, and he knows it: it counts in full.
+    Known,
+    /// He can't check it yet: it counts by his trust in you.
+    Trust,
+    /// True, but your case already holds that point: nothing new.
+    Made,
+    /// False, and he knows it: a lie he caught, and it counts nothing.
+    Caught,
+}
+
+/// How far an argument moved him (talk arguments item 5), on the landing
+/// read's yardstick (`recruit::LANDED_SHARE` of your best point now).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Moved {
+    #[default]
+    Nothing,
+    Some,
+    ALot,
 }
 
 /// How a line went over with the man across, as "Heard as" says it (the
@@ -568,6 +614,13 @@ pub struct Turn {
     /// What this line settled, for the talk's settled list (talk replies
     /// item 11): "agreed: ...", "promised: ...", "refused: ...", "open: ...".
     pub settled: Vec<String>,
+    /// Each argument the line made and what the game made of it (talk
+    /// arguments, lane WA1; a recruit's talks).
+    pub argued: Vec<Argued>,
+    /// A promise to a recruit this line makes, in words: the recruiting
+    /// desk makes it in `apply`, after "Heard as" is read (talk arguments,
+    /// fixed along the way 2).
+    pub pledged: Vec<String>,
 }
 
 /// The game's side of a line (lane N4).

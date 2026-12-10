@@ -8,6 +8,37 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.896 (10 Dec, shipped): leverage and respect in talks: a coach on your staff reads where he stands (lane LV1) (PR #957), zone defenders draw holds and illegal contact too (engine gaps item 23) (PR #910), hold new staff hires for the new head coach (PR #950), and 2 more
+**TLDR:** 5 changes ship together. The coaches on your staff now know where they stand when you sit down with them. A coordinator coming off a bad season owns his numbers instead of arguing, and everyone talks to you with the respect a head coach gets. Zone defenders now grab, shove and get flagged like real ones, so the flags you see on pass plays come from every coverage, not just man. Plus 3 more below.
+- Leverage and respect in talks: a coach on your staff reads where he stands (lane LV1) (PR #957): The coaches on your staff now know where they stand when you sit down with them. A coordinator coming off a bad season owns his numbers instead of arguing, and everyone talks to you with the respect a head coach gets.
+- A coach on your staff weighs his own hand before a talk: his record against what this level expects, whether his deal is ending, whether anyone else wants him and who decides his future. (PR #957)
+- Press him on his numbers when they're bad and it hits home: he owns it, and asking costs you no trust. (PR #957)
+- A coach with a weak hand asks for nothing and will take a smaller deal to keep his job. One with a strong record still pushes back. (PR #957)
+- Respect for you as head coach runs through every talk, in each person's own way, and wears thin only when the relationship has turned nasty. (PR #957)
+- Zone defenders draw holds and illegal contact too (engine gaps item 23) (PR #910): Zone defenders now grab, shove and get flagged like real ones, so the flags you see on pass plays come from every coverage, not just man.
+- A hook or flat defender can be flagged for holding a crosser or for illegal contact past 5 yards. (PR #910)
+- Man coverage draws about half as many flags as before, at the real rate. (PR #910)
+- Defensive holding on passes now sits near the NFL's real count whatever coverages a team likes. (PR #910)
+- Hold new staff hires for the new head coach (PR #950): Take over a program and its staff jobs wait for you: the school no longer hires coordinators for you in the weeks before you arrive.
+- A school that changes head coach leaves its open staff jobs to the new head coach, as real schools do. (PR #950)
+- When you start, anyone the school brought in after its last game is gone, and those jobs are yours to fill. (PR #950)
+- The coaches who worked last season stay until you decide on them in your first meetings. (PR #950)
+- Your first day's note lists the open jobs on your staff. (PR #950)
+- Credit that lands: the developer record and the finder's first call (developer's loop DL9) (PR #958): Finding kids nobody else wanted now builds your name. Coaches call you first about their raw kids, and recruits who were overlooked see who turns players like them into draft picks.
+- When one of your finds blooms, his high school coach tells the coaches around him that you believed first. (PR #958)
+- Coaches who know you call you first about their overlooked kids once you have a name for finding them. (PR #958)
+- Your pitch on your draft picks at a recruit's position now says how many came in with three stars or fewer, and how many had no other offer. (PR #958)
+- Schools with a record of drafting low-rated kids at a position pull harder on recruits like them. (PR #958)
+- The press writes up the program that keeps finding overlooked kids the day after the draft. (PR #958)
+- Promises in your own words (custom promises PW1) (PR #954): You can now give your word in your own terms: pick what you promise from what the game really tracks, see how it will be judged, and live with what happens when it breaks.
+- In any meeting with a player or one of your coaches, "Give your word" builds a promise on his place, his snaps, his scholarship, your staff, your system, your signings and more, with your own words beside it. (PR #954)
+- A card shows how each promise is judged, whether he can see it, how your staff thinks he takes it and what breaking it would cost. (PR #954)
+- Vague words count now: "we'll take care of him" breaks if you cut him, trade him, cut his pay or take his scholarship. (PR #954)
+- A broken promise is weighed by the reasons each person sees: his family can accept a cut after his trouble even when he doesn't, and you can tell them why first. (PR #954)
+- Cuts, trades, signings, firings and new jobs now warn you on their confirm when they would break your word. (PR #954)
+- Look at: meet a holdover coordinator after a losing season and ask him to justify his numbers. (PR #957) the penalties on a zone-heavy defense's pass plays in a box score. (PR #910) a new career's first morning, then the staff screen. (PR #950)
+- Docs and tooling merged too, no game change: L4 spring releases leave the agreed-not-built queue (PR #962).
+
 ## 0.2.891 (10 Dec, shipped): NFL front offices hear their coaches before free agency (logic lane L4) (PR #949)
 **TLDR:** NFL clubs now listen to their coaches before free agency. Veterans the staff won't keep are released in the spring, so more real names reach the market when the league year opens.
 - Clubs release the men their coaches have moved on from before free agency, when letting him go frees real cap room. (PR #949)
