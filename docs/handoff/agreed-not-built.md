@@ -46,11 +46,10 @@ Agreed 2026-12-06 (decisions section 40, `docs/design/talk-arguments.md`). None 
 
 ## 3. The developer's loop (DL)
 
-Agreed 2026-12-06 (decisions section 42, `docs/design/developer-loop.md`). Wave 1 is built (DL2, DL5, DL7, DL8, DL10, DL11).
+Agreed 2026-12-06 (decisions section 42, `docs/design/developer-loop.md`). Wave 1 is built (DL2, DL5, DL7, DL8, DL10, DL11), and DL1 (2026-12-10).
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| DL1 | People name the projection: a coach calls about his raw junior who grew two inches | Not started | Nothing |
 | DL9 | Credit that lands: your record with overlooked kids reaches the coaches who send you players | Not started | Nothing |
 | DL12 | Show the unlock: the play log shows what a man's skill opened for others | Not started | Nothing (adds save fields) |
 | DL6 | Rival staffs project raw kids too, and beat you to them | Not started. The "before" world read on today's code ran tonight | With NR15 (one shared world measure) |
@@ -63,10 +62,10 @@ Agreed 2026-12-06 (decisions section 42, `docs/design/national-recruiting.md`). 
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| NR1 | Your staff's map reads where the talent is, not only your footprint | Not started | DL1 |
-| NR3 | Your coaching tree brings names from across the country | Not started | DL1 |
-| NR5 | Your players from away bring names from home | Not started | DL1 |
-| NR7 | Kids who reach out to you | Not started | DL1 |
+| NR1 | Your staff's map reads where the talent is, not only your footprint | Not started | Nothing (DL1 built) |
+| NR3 | Your coaching tree brings names from across the country | Not started | Nothing (DL1 built) |
+| NR5 | Your players from away bring names from home | Not started | Nothing (DL1 built) |
+| NR7 | Kids who reach out to you | Not started | Nothing (DL1 built) |
 | NR2 | The national power schools | Not started | NR wave 2 |
 | NR4 | Junior college and prep school coaches | Not started | NR wave 2 |
 | NR6 | 7-on-7 directors and trainers on the national circuit | Not started | NR wave 2 |
