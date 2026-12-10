@@ -203,7 +203,7 @@ Each coordinator is judged on his own side of the ball:
 
 Position coaches are judged on their own room (the room's growth against its age group and the room's play) and sized on their own.
 
-This lane runs after "the offer bar" lane (`docs/handoff/agreed-not-built.md`, 10b), which frees the voluntary moves the old firings stood in for.
+It needed "the offer bar" lane first (`docs/handoff/agreed-not-built.md`, 10b), which frees the voluntary moves the old firings stood in for; that lane merged 2026-12-10 (`docs/trials/offer-bar.md`).
 
 ## Lanes (proposed, not confirmed)
 
@@ -216,7 +216,7 @@ Each in its own fresh thread, in this order:
 | PB2 | Goodwill, heat and the firing read at every level, the roster read both ways and progress in years 1-3; replaces the core of `college_review`, `nfl_firing` and `hs_review` |
 | PB3 | What you see and what it pays: the boss's preseason goals with their reason, the press and stories, donors and recruits reading the heat, rewards on the bar |
 | PB4 | In season: the hot seat reads the pace against the bar and the bank |
-| PB5 | Coordinators and position coaches judged on their own side, after the offer bar lane |
+| PB5 | Coordinators and position coaches judged on their own side (the offer bar lane it waited on merged 2026-12-10) |
 
 Each lane measures with `bar_check` on a small world and runs the world measure only with Cain's yes on its cost.
 
@@ -225,7 +225,7 @@ Each lane measures with `bar_check` on a small world and runs the world measure 
 1. **Milestones are worth how rare they are.** Each level and era's share of teams reaching it, so the 24-team playoff and the end of the power title games re-price the ladder by themselves. My pick: yes.
 2. **Heat and firing are two reads.** Heat comes from the bar and the bank, the same for everyone; legacy, the buyout, tenure and the boss's patience act only on whether he is fired. My pick: yes.
 3. **The big games.** A coach's record against ranked teams and the rival adds to the heat beside the milestones (Franklin's losing record against top-10 teams was the reason most cited when Penn State fired him). My pick: yes, sized from real firings.
-4. **Order.** PB0-PB4 first, then PB5 (coordinators) after the offer bar lane. My pick: yes.
+4. **Order.** PB0-PB4 in order; PB5 (coordinators) after PB2, since both rewrite the reviews in `world/staff.rs` (the offer bar lane it waited on merged 2026-12-10). My pick: yes.
 
 ## Real sources
 

@@ -66,7 +66,7 @@ fn promises(w: &mut World, j: usize, v: &[usize]) -> (usize, usize) {
         w.folk.ai_promises.pending.clear();
         if let Some(k) = ai_promise::recruit(w, i, j, Ear::Decider, 0xA1 ^ n as u64) {
             any += 1;
-            starts += usize::from(k == pledge::Kind::Start);
+            starts += usize::from(k.pledge() == Some(pledge::Kind::Start));
         }
     }
     (any, starts)
@@ -106,7 +106,10 @@ fn a_recruits_promise_pulls_on_its_case_and_goes_in_the_book_when_he_enrolls() {
     let j = ai_fbs(&w);
     let c = coach(&mut w, j, 20.0, 1.0);
     let v = recruits(&mut w, 40, 5);
-    let i = *v.iter().find(|&&i| ai_promise::recruit(&mut w, i, j, Ear::Decider, 7).is_some()).unwrap();
+    let i = *v
+        .iter()
+        .find(|&&i| ai_promise::recruit(&mut w, i, j, Ear::Decider, 7).is_some_and(|k| k.pledge().is_some()))
+        .unwrap();
     let x = *case::of(&w.people[i], j).unwrap();
     assert!(x.promise != 0 && x.pledge > 0.0 && x.belief > 0.0);
     assert!(case::pull(&w.people[i], j) >= x.pledge as f64);
@@ -292,4 +295,131 @@ fn the_stay_meeting_promises_a_man_the_coach_reads_as_a_starter() {
     // A man who holds one is skipped.
     assert!(ai_promise::stay(&mut w, v[0], j, &[0.0]).is_some() || ai_promise::stay(&mut w, v[1], j, &[0.0]).is_some());
     assert!(!ai_promise::open_ids(&w).is_empty());
+}
+
+// ---------------------------------------------------------------------------
+// On the catalogue (custom promises lane PW4): a head coach sells what the
+// kid wants most, and a coach-stays promise is read every day.
+
+/// Program `j`'s linebackers' position coach (its defensive coordinator
+/// when it has none), with the world's odds of a man in his job staying a
+/// year set to `odds`.
+fn lb_coach(w: &mut World, j: usize, odds: f32) -> usize {
+    use crate::world::coach::Group;
+    let g = Group::LB as usize;
+    if w.programs[j].position_coaches[g].is_none() {
+        w.programs[j].position_coaches[g] = w.programs[j].dc;
+    }
+    let k = w.programs[j].position_coaches[g].unwrap();
+    let code = crate::world::folk::parts::catalogue::role_code(w.coaches[k].job.unwrap().role);
+    w.folk.ai_promises.odds.base.insert(code, odds);
+    w.folk.ai_promises.odds.heats.clear();
+    k
+}
+
+/// Recruits who weigh their development (`dev`) against their snaps.
+fn weighing(w: &mut World, v: &[usize], dev: f64, snaps: f64) {
+    for &i in v {
+        let f = &mut w.people[i].family;
+        f.decider = crate::world::background::Decider::Himself;
+        f.own_wants.development = dev;
+        f.own_wants.playing_time = snaps;
+    }
+}
+
+/// What the head coach at `j` sold each recruit.
+fn sold(w: &mut World, j: usize, v: &[usize]) -> Vec<(usize, ai_promise::Sold)> {
+    v.iter().filter_map(|&i| ai_promise::recruit(w, i, j, Ear::Himself, 0x77 ^ i as u64).map(|s| (i, s))).collect()
+}
+
+fn coach_word(w: &World, i: usize) -> AiPromise {
+    let id = w.people[i].player.id;
+    let code = crate::world::folk::parts::Fact::CoachJob.code();
+    *w.folk.ai_promises.promises.iter().find(|x| x.to == id && x.fact == code).unwrap()
+}
+
+#[test]
+fn a_kid_who_weighs_his_development_hears_his_position_coach_stays_and_it_breaks_the_day_he_leaves() {
+    let mut w = seat("college");
+    let j = ai_fbs(&w);
+    let c = coach(&mut w, j, 20.0, 10.0);
+    let k = lb_coach(&mut w, j, 0.97);
+    // A kid who wants his snaps most hears a playing-time promise, never
+    // this one.
+    let v = recruits(&mut w, 40, 4);
+    weighing(&mut w, &v, 0.05, 1.0);
+    assert!(sold(&mut w, j, &v).iter().all(|x| x.1.pledge().is_some()));
+    // One who weighs his development hears his position coach stays.
+    let v = recruits(&mut w, 40, 4);
+    weighing(&mut w, &v, 1.0, 0.05);
+    let s = sold(&mut w, j, &v);
+    let told: Vec<usize> = s.iter().filter(|x| x.1 == ai_promise::Sold::CoachStays(k)).map(|x| x.0).collect();
+    assert!(told.len() * 2 > s.len(), "coach stays {} of {}", told.len(), s.len());
+    let i = told[0];
+    let x = *case::of(&w.people[i], j).unwrap();
+    assert!(x.promise == ai_promise::CASE_COACH && x.pledge > 0.0 && x.logged);
+    let b = coach_word(&w, i);
+    assert_eq!((b.about as usize, b.coach as usize, b.from), (k, c, From::Recruit));
+    assert!(b.until > w.today && b.kept.is_none() && !b.lapsed);
+    assert_eq!(ai_promise::fact(&b), crate::world::folk::parts::Fact::CoachJob);
+    // Nothing breaks while he's in his job.
+    let today = w.today;
+    ai_promise::watch(&mut w, today);
+    assert!(coach_word(&w, i).kept.is_none());
+    // The day he leaves, it breaks: the school's case turns against it, the
+    // kid is burned, the head coach's trail name drops and the day's read
+    // sees a broken word.
+    w.coaches[k].job = None;
+    ai_promise::watch(&mut w, today);
+    assert_eq!(coach_word(&w, i).kept, Some(false));
+    assert!(case::of(&w.people[i], j).unwrap().pledge < 0.0);
+    let id = w.people[i].player.id;
+    assert!(ai_promise::burned(&w, id));
+    assert!(ai_promise::trail(&w, c) < 0.0);
+    assert!(ai_promise::index(&w).get(&id).is_some_and(|x| x.1));
+}
+
+#[test]
+fn a_coach_stays_promise_is_kept_through_its_window_and_lapses_with_a_new_head_coach() {
+    let mut w = seat("college");
+    let j = ai_fbs(&w);
+    let c = coach(&mut w, j, 20.0, 10.0);
+    lb_coach(&mut w, j, 0.97);
+    let v = recruits(&mut w, 40, 4);
+    weighing(&mut w, &v, 1.0, 0.05);
+    let told: Vec<usize> = sold(&mut w, j, &v).into_iter().filter(|x| x.1.pledge().is_none()).map(|x| x.0).collect();
+    assert!(told.len() >= 2);
+    // A new head coach isn't bound by the old one's word.
+    let other = w.programs.iter().filter_map(|p| p.head_coach).find(|&h| h != c).unwrap();
+    w.programs[j].head_coach = Some(other);
+    let today = w.today;
+    ai_promise::watch(&mut w, today);
+    assert!(coach_word(&w, told[0]).lapsed);
+    // Through its window with the coach still there, it's kept.
+    let mut w2 = seat("college");
+    let j2 = ai_fbs(&w2);
+    coach(&mut w2, j2, 20.0, 10.0);
+    lb_coach(&mut w2, j2, 0.97);
+    let v = recruits(&mut w2, 40, 4);
+    weighing(&mut w2, &v, 1.0, 0.05);
+    let i = sold(&mut w2, j2, &v).into_iter().find(|x| x.1.pledge().is_none()).unwrap().0;
+    let until = coach_word(&w2, i).until;
+    ai_promise::watch(&mut w2, until);
+    assert_eq!(coach_word(&w2, i).kept, Some(true));
+}
+
+#[test]
+fn the_odds_a_coach_stays_are_read_once_a_season() {
+    let mut w = seat("college");
+    ai_promise::read_odds(&mut w);
+    let o = &w.folk.ai_promises.odds;
+    assert_eq!(o.season, w.dates.season);
+    assert!(o.base.values().all(|&x| (0.0..=1.0).contains(&x)));
+    assert!(o.heats.values().all(|v| v.len() == 21 && v.windows(2).all(|x| x[0] <= x[1])));
+    // A coordinator's odds sit between the floor and the ceiling.
+    let j = ai_fbs(&w);
+    if let Some(k) = w.programs[j].dc {
+        let r = ai_promise::coach_year(&w, k);
+        assert!((0.05..=0.98).contains(&r), "{r}");
+    }
 }

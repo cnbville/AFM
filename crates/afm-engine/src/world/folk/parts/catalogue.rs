@@ -906,7 +906,7 @@ pub fn signings(w: &World, team: Team, pos: u16, from: Date, to: Date) -> usize 
 
 /// Men committed to your college at a position who haven't signed: a
 /// signing to come, already public.
-fn commits(w: &World, team: Team, pos: u16) -> usize {
+pub(crate) fn commits(w: &World, team: Team, pos: u16) -> usize {
     let Team::College(prog) = team else { return 0 };
     w.people
         .iter()
