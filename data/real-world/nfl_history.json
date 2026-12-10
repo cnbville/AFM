@@ -3244,7 +3244,38 @@
   "pythagorean_rmse_win_pct": 0.0798,
   "division_winners_from_losing_record_share": 0.2609,
   "playoff_teams_new_each_year_share": 0.4792,
-  "years": "1999-2025 for team records; 1996-2025 for champions; standings from 2002"
+  "years": "1999-2025 for team records; 1996-2025 for champions; standings from 2002",
+  "true_strength_sd": 5.24,
+  "srs_sd_per_season": 6.07,
+  "game_sd_about_srs": 12.59,
+  "home_edge_fitted": 2.25,
+  "srs_year_to_year_corr": {
+   "1999-2024": 0.44
+  },
+  "win_pct_corr_by_lag": {
+   "1": 0.332,
+   "2": 0.271,
+   "3": 0.172,
+   "4": 0.145,
+   "5": 0.13,
+   "6": 0.101,
+   "8": 0.142,
+   "10": 0.11
+  },
+  "champion": {
+   "srs_rank_mean": 4.7,
+   "best_srs_share": 0.23,
+   "top3_srs_share": 0.46,
+   "next_season_win_pct": 0.669,
+   "srs": 7.73,
+   "next_season_srs": 5.22
+  },
+  "best_srs_next_season": {
+   "srs": 11.7,
+   "next": 5.8
+  },
+  "playoff_favourite_by_srs_win": 0.628,
+  "note_strength": "1999-2024 regular seasons, nflverse games.csv: each season's simple rating (least squares on margins with one home edge, ratings averaging 0); game_sd_about_srs is the margin's sd about the two ratings and home (dof-corrected); true_strength_sd takes each rating's own noise (game sd / sqrt(16.2 games)) out of srs_sd_per_season. Lags are the mean of per-season correlations of win share. Champion facts: the Super Bowl winner's rank by that season's rating, its rating and the next season's."
  },
  "betting_lines": {
   "years": "1999-2025, closing lines (positive spread_line = home favored)",

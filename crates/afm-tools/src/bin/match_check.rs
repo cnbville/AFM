@@ -2812,6 +2812,63 @@ fn main() {
             );
         }
     }
+    // The NFL's clubs, how far apart and how lucky (logic lane L1, champions
+    // who repeat): each club's strength in points a game from the margins
+    // (`team_ratings`), the games' own luck about it, and how often the
+    // stronger club wins by the fitted spread, against nflverse 1999-2024
+    // (`nfl_history.json` parity and closing lines). Real luck is about each
+    // season's ratings, so it also holds the season's injuries and form.
+    if level == Level::NFL {
+        let h: Value = serde_json::from_str(include_str!("../../../../data/real-world/nfl_history.json")).unwrap();
+        let p = &h["parity"];
+        let margins: Vec<(usize, usize, f64)> = results
+            .iter()
+            .enumerate()
+            .map(|(g, r)| {
+                let (h, a) = pair(g);
+                (h, a, (r.stats.score[0] - r.stats.score[1]) as f64)
+            })
+            .collect();
+        let (r, home, luck) = team_ratings(&margins, teams.len());
+        let mut v: Vec<f64> = r.clone();
+        v.sort_by(|a, b| b.total_cmp(a));
+        let rsd = (v.iter().map(|x| x * x).sum::<f64>() / v.len().max(1) as f64).sqrt();
+        // The fitted ratings carry each club's own games' noise.
+        let per_team = 2.0 * margins.len() as f64 / teams.len().max(1) as f64;
+        let true_sd = (rsd * rsd - luck * luck / per_team.max(1.0)).max(0.0).sqrt();
+        println!("{:<28} {:>9} {:>9}", "NFL clubs (nflverse 99-24)", "engine", "real");
+        row("clubs' strength sd (points)", true_sd, p["true_strength_sd"].as_f64());
+        row("a game's own luck (sd)", luck, p["game_sd_about_srs"].as_f64());
+        row("strength over luck", true_sd / luck.max(1e-9), None);
+        row("home edge (fitted)", home, p["home_edge_fitted"].as_f64());
+        if v.len() > 3 {
+            println!(
+                "  clubs' strength: best {:+.1}, 2nd {:+.1}, 4th {:+.1}, median {:+.1}, worst {:+.1}",
+                v[0],
+                v[1],
+                v[3],
+                v[v.len() / 2],
+                v[v.len() - 1]
+            );
+        }
+        // The favourite by the fitted spread against the closing line's.
+        let fav = &h["betting_lines"]["favorite_win_rate_by_spread"];
+        let bins = [("0_2.5", 0.0, 2.75), ("3_3.5", 2.75, 3.75), ("4_6.5", 3.75, 6.75), ("7_9.5", 6.75, 9.75)];
+        let bins = bins.into_iter().chain([("10_13.5", 9.75, 13.75), ("14_plus", 13.75, f64::MAX)]);
+        for (key, lo, hi) in bins {
+            let (mut n, mut won) = (0.0f64, 0.0f64);
+            for &(hh, a, m) in &margins {
+                let e = r[hh] - r[a] + home;
+                if e.abs() >= lo && e.abs() < hi && m != 0.0 {
+                    n += 1.0;
+                    won += f64::from(u8::from((m > 0.0) == (e > 0.0)));
+                }
+            }
+            if n > 0.0 {
+                row(&format!("favourite wins, {key}"), won / n, fav[key]["fav_win"].as_f64());
+            }
+        }
+    }
     if level == Level::HS {
         hs_lines(&results);
         hs_kicks(&results);
