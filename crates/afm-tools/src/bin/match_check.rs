@@ -1183,6 +1183,10 @@ fn main() {
         let pairs: Vec<(usize, usize)> = (0..results.len()).map(&pair).collect();
         blitz_read(&results, &teams, &pairs);
     }
+    // AFM_RUSH=1: the four-man rush by the clock (lane D1).
+    if std::env::var("AFM_RUSH").is_ok() {
+        rush_clock_read(&results);
+    }
     // AFM_DOUBLES=1: double teams on the pass rush and the plan's star.
     if std::env::var("AFM_DOUBLES").is_ok() {
         let pairs: Vec<(usize, usize)> = (0..results.len()).map(&pair).collect();
@@ -3075,16 +3079,22 @@ fn main() {
             std::fs::write(&f, out).unwrap();
         }
         // AFM_PLAYLOG=<file>: every play's quarter, clock, side, spot, kind
-        // and the score before it, for the drives and quarters read.
+        // and the score before it, for the drives and quarters read; then its
+        // distance, first down, completion, pick, lost fumble, air yards,
+        // yards after the catch, throwaway, nullified, kick good, touchback,
+        // kick distance and return. `to` also marks a missed or blocked field
+        // goal and a kick turned over: count turnovers on `int` and `fum`.
         if let Ok(f) = std::env::var("AFM_PLAYLOG") {
             use std::fmt::Write as _;
-            let mut out = String::from("game,home,away,q,clock,off,down,yl,kind,yards,td,to,sf,sh,sa\n");
+            let mut out = String::from(
+                "game,home,away,q,clock,off,down,yl,kind,yards,td,to,sf,sh,sa,togo,fd,cmp,int,fum,air,yac,thrown_away,nullified,kick_good,touchback,dist,ret\n",
+            );
             for (g, r) in results.iter().enumerate() {
                 let (h, a) = pair(g);
                 for pl in &r.stats.plays {
                     let _ = writeln!(
                         out,
-                        "{g},{h},{a},{},{:.0},{},{},{:.0},{:?},{:.0},{},{},{},{},{}",
+                        "{g},{h},{a},{},{:.0},{},{},{:.0},{:?},{:.0},{},{},{},{},{},{:.1},{},{},{},{},{:.1},{:.1},{},{},{},{},{:.1},{:.1}",
                         pl.quarter,
                         pl.clock,
                         pl.offense,
@@ -3096,7 +3106,20 @@ fn main() {
                         pl.turnover as u8,
                         pl.safety as u8,
                         pl.score[0],
-                        pl.score[1]
+                        pl.score[1],
+                        pl.togo,
+                        pl.first_down as u8,
+                        pl.complete as u8,
+                        pl.interception as u8,
+                        pl.fumble_lost as u8,
+                        pl.air_yards,
+                        pl.yac,
+                        pl.throw_away as u8,
+                        pl.nullified as u8,
+                        pl.kick_good as u8,
+                        pl.touchback as u8,
+                        pl.kick_distance,
+                        pl.return_yards
                     );
                 }
             }
@@ -8390,6 +8413,154 @@ fn clock_gap_counts(results: &[afm_engine::game::GameResult], level: Level) {
     for (k, name) in names.iter().enumerate() {
         println!("  {name}: {:.3}{}", t[k] / tg, if nfl { format!(" ({:.3})", real[k]) } else { String::new() });
     }
+}
+
+/// AFM_RUSH=1, lane D1 (the four-man rush wins late): four-man rushes by the
+/// clock beside real NFL regular seasons 2023-25 (nflverse play-by-play,
+/// Next Gen Stats participation for the rushers, time to throw and pressure,
+/// FTN charting for out of the pocket; win probability 10-90%, quarters 1-4;
+/// `afm/four-man-rush/rush_time.py` in the project folder). Real pressure is
+/// Next Gen Stats' flag, wider than the engine's (PFR's), so its column
+/// compares in shape only; a hit is the official one, so it compares
+/// straight. Real times are on throws only (Next Gen Stats keeps none on
+/// sacks).
+fn rush_clock_read(results: &[afm_engine::game::GameResult]) {
+    use afm_engine::game::stats::PlayType as PT;
+    const BINS: [f64; 9] = [0.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0, 99.0];
+    // Real throws by when they came out: share, pressured, hit, thrown away,
+    // completed; in the pocket and out of it.
+    const IN: [[f64; 5]; 8] = [
+        [0.087, 0.022, 0.005, 0.002, 0.881],
+        [0.191, 0.064, 0.020, 0.003, 0.764],
+        [0.265, 0.131, 0.060, 0.008, 0.690],
+        [0.225, 0.198, 0.098, 0.018, 0.651],
+        [0.142, 0.217, 0.106, 0.019, 0.628],
+        [0.059, 0.275, 0.131, 0.035, 0.592],
+        [0.024, 0.390, 0.192, 0.105, 0.542],
+        [0.007, 0.593, 0.226, 0.186, 0.373],
+    ];
+    const OUT: [[f64; 5]; 8] = [
+        [0.000, 0.000, 0.000, 0.000, 0.000],
+        [0.015, 0.211, 0.018, 0.035, 0.807],
+        [0.057, 0.289, 0.046, 0.050, 0.766],
+        [0.109, 0.289, 0.053, 0.062, 0.782],
+        [0.131, 0.450, 0.115, 0.075, 0.623],
+        [0.147, 0.481, 0.172, 0.138, 0.513],
+        [0.250, 0.633, 0.192, 0.198, 0.432],
+        [0.290, 0.743, 0.213, 0.287, 0.353],
+    ];
+    let (mut n, mut press, mut sack, mut scr, mut hit, mut nosack, mut out, mut all) =
+        (0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64);
+    let mut ttt: Vec<f64> = Vec::new();
+    let mut sacks: Vec<f64> = Vec::new();
+    let mut prs: Vec<f64> = Vec::new();
+    // [pocket][bin]: throws, pressured, hit, thrown away, completed.
+    let mut cell = [[[0.0f64; 5]; 8]; 2];
+    // In the pocket, without and with a hit on him: throws, completed,
+    // intercepted.
+    let mut hit_cmp = [[0.0f64; 3]; 2];
+    for r in results {
+        for p in &r.stats.plays {
+            if p.nullified || !matches!(p.kind, PT::Pass | PT::Sack | PT::Scramble) {
+                continue;
+            }
+            all += 1.0;
+            if p.rushed.count_ones() != 4 {
+                continue;
+            }
+            n += 1.0;
+            press += p.pressured as u8 as f64;
+            sack += (p.kind == PT::Sack) as u8 as f64;
+            scr += (p.kind == PT::Scramble) as u8 as f64;
+            out += p.out_of_pocket as u8 as f64;
+            if p.kind != PT::Sack {
+                nosack += 1.0;
+                hit += !p.hits.is_empty() as u8 as f64;
+            }
+            if p.pressured {
+                prs.push(p.pressure_at as f64);
+            }
+            match p.kind {
+                PT::Sack => sacks.push(p.time_to_throw),
+                PT::Pass => {
+                    ttt.push(p.time_to_throw);
+                    let b = BINS.iter().rposition(|&x| p.time_to_throw >= x).unwrap_or(0).min(7);
+                    let c = &mut cell[p.out_of_pocket as usize][b];
+                    c[0] += 1.0;
+                    c[1] += p.pressured as u8 as f64;
+                    c[2] += !p.hits.is_empty() as u8 as f64;
+                    c[3] += p.throw_away as u8 as f64;
+                    c[4] += p.complete as u8 as f64;
+                    if !p.out_of_pocket {
+                        let h = &mut hit_cmp[!p.hits.is_empty() as usize];
+                        h[0] += 1.0;
+                        h[1] += p.complete as u8 as f64;
+                        h[2] += p.interception as u8 as f64;
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    let q = |v: &mut Vec<f64>, x: f64| {
+        v.sort_by(f64::total_cmp);
+        v.get(((v.len().max(1) - 1) as f64 * x) as usize).copied().unwrap_or(0.0)
+    };
+    let mean = |v: &Vec<f64>| v.iter().sum::<f64>() / v.len().max(1) as f64;
+    let nn = n.max(1.0);
+    println!("\n=== The four-man rush by the clock (AFM_RUSH, lane D1), engine (real NFL 2023-25) ===");
+    println!(
+        "  share of dropbacks {:.3} (0.668); pressured {:.3} (Next Gen Stats 0.268, shape only); sacked {:.3} (0.059); scrambles {:.3} (0.057); hit on the dropbacks that weren't sacks {:.3} (0.078); out of the pocket {:.3} (0.189)",
+        n / all.max(1.0),
+        press / nn,
+        sack / nn,
+        scr / nn,
+        hit / nosack.max(1.0),
+        out / nn
+    );
+    let late = ttt.iter().filter(|&&x| x > 3.94).count() as f64 / ttt.len().max(1) as f64;
+    let (m, p10, p50, p90) = (mean(&ttt), q(&mut ttt, 0.1), q(&mut ttt, 0.5), q(&mut ttt, 0.9));
+    println!(
+        "  time to throw {m:.2} (2.69), p10 {p10:.2} (1.60), p50 {p50:.2} (2.50), p90 {p90:.2} (4.00), after 3.94 s {late:.3} (0.101)"
+    );
+    let (m, p50, p90) = (mean(&sacks), q(&mut sacks, 0.5), q(&mut sacks, 0.9));
+    println!(
+        "  sacks at {m:.2} s, p50 {p50:.2}, p90 {p90:.2} (Next Gen Stats keeps no time on sacks; its leaders' seasons average 3.8 to 4.8 s)"
+    );
+    let early = prs.iter().filter(|&&x| x <= 2.5).count() as f64 / prs.len().max(1) as f64;
+    println!("  pressure at {:.2} s (all dropbacks: Next Gen Stats 2.9), inside 2.5 s {early:.3}", mean(&prs));
+    for (k, (name, real)) in [("in the pocket", &IN), ("out of the pocket", &OUT)].iter().enumerate() {
+        let tot: f64 = cell[k].iter().map(|c| c[0]).sum::<f64>().max(1.0);
+        println!("  throws {name}: thrown at | share | pressured | hit | thrown away | completed");
+        for b in 0..8 {
+            let c = &cell[k][b];
+            let cn = c[0].max(1.0);
+            println!(
+                "    {:>3.1}-{:<4.1} {:.3} ({:.3}) | {:.3} ({:.3}) | {:.3} ({:.3}) | {:.3} ({:.3}) | {:.3} ({:.3})",
+                BINS[b],
+                BINS[b + 1].min(9.9),
+                c[0] / tot,
+                real[b][0],
+                c[1] / cn,
+                real[b][1],
+                c[2] / cn,
+                real[b][2],
+                c[3] / cn,
+                real[b][3],
+                c[4] / cn,
+                real[b][4]
+            );
+        }
+    }
+    let (no, yes) = (&hit_cmp[0], &hit_cmp[1]);
+    println!(
+        "  in the pocket, not hit / hit as he throws: completed {:.3} / {:.3} (0.708 / 0.466), intercepted {:.4} / {:.4} (0.0203 / 0.0435), of throws hit {:.3} (0.071)",
+        no[1] / no[0].max(1.0),
+        yes[1] / yes[0].max(1.0),
+        no[2] / no[0].max(1.0),
+        yes[2] / yes[0].max(1.0),
+        yes[0] / (no[0] + yes[0]).max(1.0)
+    );
 }
 
 /// AFM_GAPS=1, lane EG7 (the quarterback off script): dropbacks in and out

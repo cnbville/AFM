@@ -2225,6 +2225,24 @@ const HIP_EASE: f64 = 0.25;
 /// confirmed.
 const POCKET_GIVE: f64 = 0.35;
 
+/// The race up the arc (four-man rush lane D1, audit item 11): an edge on a
+/// speed or finesse rep and the man blocking him run the arc together, at
+/// this share of the rusher's top speed, toward a landmark at the
+/// passer's depth: behind his shoulder (`ARC_BEND`, yards deeper than him
+/// and outside him) when the rusher is winning the rep, carried past him
+/// (`ARC_PAST`) when the blocker has it won, and between the two by the
+/// rep. Past the landmark's depth the pair goes at the passer as every pass
+/// rep does (`POCKET_GIVE`). The pair used to go straight at the passer at
+/// the pocket's give from where the tackle met the end, 2.1 yards behind
+/// the line: at the throw at 3 s the end stood 3.2 yards behind the line
+/// and 4.5 from the passer, 6.6 deep, so a late win came from too far to
+/// land, and only 3.7% of the throws at 3 to 3.5 s were hit (real 10.6%,
+/// nflverse 2023-25 four-man rushes from the pocket). Sizes proposed, not
+/// confirmed.
+const ARC_PACE: f64 = 0.15;
+const ARC_BEND: (f64, f64) = (0.5, 0.8);
+const ARC_PAST: (f64, f64) = (3.0, 2.0);
+
 /// A defensive tackle's first step on a pass rush, over the 0.64
 /// Acceleration points a pound his 10-yard split shows: the heavy man plays
 /// two gaps and reads the run before he rushes, so he gets off later. His
@@ -3929,8 +3947,34 @@ impl<'a> Sim<'a> {
             } else {
                 carrier.map(|c| self.agents[c].pos).unwrap_or(dp + v2(-self.goal, 0.0))
             };
-            let dir = (target - dp).norm();
-            let drive = if e.pass {
+            let mut dir = (target - dp).norm();
+            // The race up the arc (`ARC_PACE`): an edge on a speed or
+            // finesse rep runs it with his blocker to his landmark at the
+            // passer's depth, behind the passer's shoulder as he wins the
+            // rep and carried past him as he loses it. A double team or a
+            // bull rush stays in front of him, and a fooled rusher holds.
+            let mut arc = None;
+            if e.pass
+                && !fooled
+                && e.mv != Move::Power
+                && e.helper.is_none()
+                && matches!(self.agents[d].job, Job::Rush { contain, .. } if contain != 0.0)
+                && let Some(q) = qb
+            {
+                let qp = self.agents[q].pos;
+                let lose = clamp(-w, 0.0, 1.0);
+                let deep = ARC_BEND.0 + (ARC_PAST.0 - ARC_BEND.0) * lose;
+                let wide = ARC_BEND.1 + (ARC_PAST.1 - ARC_BEND.1) * lose;
+                let side = if dp.y >= qp.y { 1.0 } else { -1.0 };
+                let land = v2(qp.x - self.goal * deep, qp.y + side * wide);
+                if (dp.x - land.x) * self.goal > 0.3 {
+                    dir = (land - dp).norm();
+                    arc = Some(ARC_PACE * self.agents[d].vmax);
+                }
+            }
+            let drive = if let Some(pace) = arc {
+                pace
+            } else if e.pass {
                 // Bull rushes collapse the pocket; speed rushes bend the edge.
                 // The set gives ground the same whatever the move (item 22).
                 let power = if e.mv == Move::Power { 1.4 } else { 0.7 };

@@ -7947,6 +7947,31 @@ fn throw(
     // few points from the NFL to college and high school, where receivers
     // and coverage are just as far behind (proposed, not confirmed).
     let down = ((target.x - q.x) * sim.goal).max(0.0);
+    // A rusher closing on him as the ball comes out can't pull up: a hit on
+    // the quarterback, and roughing the passer when it lands well after
+    // the release or high (real NFL: roughing about 0.15 a team game;
+    // proposed, not confirmed). It used to take a man within 1.6 yards, and
+    // the throw is never let go with one that close, so it never came. A
+    // rusher still on his block hits him too when he is winning it and
+    // within `HIT_REACH` of him, with a long-armed edge's stab (four-man
+    // rush lane D1): only free men could, so a pocket closed by men on
+    // their blocks never touched him.
+    let late = (0..sim.agents.len())
+        .filter(|&d| {
+            let a = &sim.agents[d];
+            a.side == 1 && a.up(t) && a.engaged.is_none_or(|e| sim.eng[e].pass && sim.eng[e].w > 0.0)
+        })
+        .filter_map(|d| {
+            let a = &sim.agents[d];
+            let rel = q - a.pos;
+            if a.engaged.is_some() {
+                return (rel.len() < HIT_REACH + edge_arm_reach(sim, d)).then_some((d, 0.0));
+            }
+            let closing = a.vel.dot(rel.norm());
+            let contact = (rel.len() - 0.8) / closing.max(0.1);
+            (rel.len() < 4.5 && closing > 2.0 && contact < 0.7).then_some((d, contact))
+        })
+        .min_by(|a, b| a.1.total_cmp(&b.1));
     let mut sd = aim_sd(acc, typical_accuracy(sim.level, air), air, dist);
     // Pressure in his face throws him off: completions under pressure ran
     // 53% in the NFL against 49% real, so the effect is about two thirds
@@ -7956,6 +7981,16 @@ fn throw(
         // pressure grows as if his poise were the flaw lower.
         let back = sim.craft_at(qb, crate::craft::Craft::BackFoot);
         sd *= 1.0 + 0.9 * pressure.min(1.5) * (1.35 - (poise + back) / 100.0);
+    }
+    // Hit as he throws (four-man rush lane D1): he can't step into it or
+    // finish it, and the miss grows by `HIT_MISS`, less for a passer with
+    // more poise than his level's typical starter. It was untouched: a
+    // throw he was hit on was completed 73% of the time against 67% for
+    // the rest (real four-man rushes from the pocket 47% against 71%,
+    // nflverse 2023-25).
+    if late.is_some() {
+        let typ = super::synthetic::typical_starter(sim.level, Position::QB, Attr::Composure);
+        sd *= 1.0 + HIT_MISS * (HIT_POISE - (poise - typ) / 100.0).max(0.1);
     }
     if moving {
         sd *= 1.25 - 0.002 * sim.agents[qb].a(Attr::ThrowOnMove);
@@ -8117,21 +8152,6 @@ fn throw(
     let skill = 0.5 * aw + 0.5 * sim.agents[r].a(Attr::Catching);
     let read = (flight - 0.6).max(0.0) * clamp(0.55 - 0.002 * (skill - 60.0), 0.4, 0.7);
     sim.agents[r].ball_react = t + (if facing_qb { 0.1 } else { 0.25 } + 0.003 * (100.0 - aw)).max(read);
-    // A rusher closing on him as the ball comes out can't pull up: a hit on
-    // the quarterback, and roughing the passer when it lands well after
-    // the release or high (real NFL: roughing about 0.15 a team game;
-    // proposed, not confirmed). It used to take a man within 1.6 yards, and
-    // the throw is never let go with one that close, so it never came.
-    let late = (0..sim.agents.len())
-        .filter(|&d| sim.agents[d].side == 1 && sim.agents[d].engaged.is_none() && sim.agents[d].up(t))
-        .filter_map(|d| {
-            let a = &sim.agents[d];
-            let rel = q - a.pos;
-            let closing = a.vel.dot(rel.norm());
-            let contact = (rel.len() - 0.8) / closing.max(0.1);
-            (rel.len() < 4.5 && closing > 2.0 && contact < 0.7).then_some((d, contact))
-        })
-        .min_by(|a, b| a.1.total_cmp(&b.1));
     if let Some((d, contact)) = late {
         ps.hit = true;
         let id = sim.agents[d].id;
@@ -8541,6 +8561,29 @@ fn hot_men(sim: &mut Sim, s: &Snap, off_n: usize, qb: usize, slots: &[Option<DSl
     m
 }
 
+/// A long-armed edge's stab from his block (`ARM_REACH`): yards past the
+/// base reach his arms give him on the passer, longer than his level's
+/// typical edge's and read by his weight.
+fn edge_arm_reach(sim: &Sim, d: usize) -> f64 {
+    let g = sim.player(d);
+    if g.position != Position::EDGE {
+        return 0.0;
+    }
+    let (_, tw, ta) = super::synthetic::typical_body(sim.level, g.position);
+    ARM_REACH * (g.arm - ta).max(0.0) * clamp(1.0 + (g.weight - tw) / 13.0, 0.0, 3.0)
+}
+
+/// A rusher still on his block hits the passer as he throws within this
+/// many yards of him, his arm's stab added, once he is winning the rep (w
+/// above 0, working round the blocker's shoulder). Any hit as he throws
+/// spoils the throw: its miss grows `HIT_MISS` times `HIT_POISE` for his
+/// level's typical starter, less for a passer with more poise (Composure)
+/// than him. On the NFL test league a hit throw is completed 48% of the
+/// time (real 47%). Four-man rush lane D1; sizes proposed, not confirmed.
+const HIT_REACH: f64 = 1.6;
+const HIT_MISS: f64 = 2.5;
+const HIT_POISE: f64 = 0.6;
+
 fn sack_check(sim: &mut Sim, qb: usize, ps: &mut Pass, los: f64) {
     let t = sim.t;
     let me = sim.agents[qb].pos;
@@ -8574,14 +8617,7 @@ fn sack_check(sim: &mut Sim, qb: usize, ps: &mut Pass, los: f64) {
         let typ = super::synthetic::typical(sim.level, sim.player(d).position, Attr::Flexibility);
         clamp(BEND_REACH * (a.a(Attr::Flexibility) - typ) / 10.0, -0.3, 0.6)
     };
-    let arm_reach = |d: usize| {
-        let g = sim.player(d);
-        if g.position != Position::EDGE {
-            return 0.0;
-        }
-        let (_, tw, ta) = super::synthetic::typical_body(sim.level, g.position);
-        ARM_REACH * (g.arm - ta).max(0.0) * clamp(1.0 + (g.weight - tw) / 13.0, 0.0, 3.0)
-    };
+    let arm_reach = |d: usize| edge_arm_reach(sim, d);
     let weight_reach = |d: usize| {
         let g = sim.player(d);
         if g.position != Position::EDGE {
