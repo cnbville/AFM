@@ -3071,14 +3071,22 @@ pub(crate) const SERVICE_SPECIALIST_MAX: u8 = 3;
 /// players) goes to that many players at the regular positions, and a
 /// specialist ranked among them gets the tier's stars up to
 /// `SERVICE_SPECIALIST_MAX` without using a place.
-/// The stars with S5's speed floors: a floored kid is raised to his floor,
-/// and each tier's lowest-ranked kids without a floor there step down a
-/// tier until it holds its quota again (a tier that is all floors keeps
-/// them, a few over).
+/// The stars with S5's speed floors: a kid the services already rate whose
+/// timed speed earns a floor is raised to it ("a 2-star whose timed mix is
+/// the fastest 1 in 100 at his position becomes a 3 or 4-star", Cain
+/// 2026-10-26), and each tier's lowest-ranked kids without a floor there
+/// step down a tier until it holds its quota again (a tier that is all
+/// floors keeps them, a few over). A fast kid they don't rate stays
+/// unrated: his speed reaches the services through the offers it brings
+/// (S7's burners, the offer sheet), as a real list follows offers. Lifting
+/// every timed kid in the fastest 1 in 100 filled most of the 3- and
+/// 4-star tiers with fast kids the staffs didn't want and pushed the
+/// prospects they did want down to 2 stars (trace "FBS classes lean on
+/// 2-stars", 2026-12-10).
 fn service_stars_floored(specialist: &[bool], floors: &[u8], quotas: &[(u8, usize)]) -> Vec<u8> {
     let mut out = service_stars(specialist, quotas);
     for (k, &f) in floors.iter().enumerate() {
-        if f > out[k] && !specialist[k] {
+        if f > out[k] && out[k] > 0 && !specialist[k] {
             out[k] = f;
         }
     }
@@ -13341,6 +13349,19 @@ mod tests {
         let quotas = [(5, 1), (4, 2), (3, 1)];
         assert_eq!(service_stars(&specialist, &quotas), vec![5, 3, 4, 3, 4, 3, 0]);
         assert_eq!(service_stars(&[true, false], &[(5, 1)]), vec![3, 5]);
+    }
+
+    /// S5's speed floors lift a kid the services already rate ("a 2-star
+    /// whose timed mix is the fastest 1 in 100 at his position becomes a 3
+    /// or 4-star"), and the tier's lowest-ranked kid without a floor steps
+    /// down to make room; a fast kid they don't rate stays unrated.
+    #[test]
+    fn speed_floors_lift_only_rated_kids() {
+        let specialist = [false; 8];
+        let quotas = [(4, 1), (3, 2), (2, 2)];
+        assert_eq!(service_stars(&specialist, &quotas), vec![4, 3, 3, 2, 2, 0, 0, 0]);
+        let floors = [0, 0, 0, 0, 3, 0, 3, 0];
+        assert_eq!(service_stars_floored(&specialist, &floors, &quotas), vec![4, 3, 2, 2, 3, 0, 0, 0]);
     }
 
     /// F17: a recruit whose commitment fell through on signing day can walk
