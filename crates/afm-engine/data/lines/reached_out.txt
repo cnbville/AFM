@@ -1,0 +1,79 @@
+# The kids who reach out to you (national recruiting NR7,
+# `world/scouting/reach.rs`): the Monday letter from the personnel staffer
+# who flagged the most of the week's film. First the week (came: how many
+# kids reached out; read: "all of them" or "150 of them"; n: how many he
+# flagged, in words; many: yes when more than one), then each kid's line:
+# how his film came, the projection's words when it is on what he'll be
+# (ground.project.*), and the claim (claim: look, play or sure; projected:
+# yes or no). Last the close (many; leads: yes when the kids are on your
+# leads).
+
+@key scouting.reach.open
+{came} kids reached out to us this week, Coach. We got through {read}, and {n} of them are worth your time. ~ many=yes
+{came} kids sent us their film this week. We went through {read} and pulled {n} for you. ~ many=yes
+The inbox had {came} kids in it this week. We read {read}. {n} are worth a closer look, Coach. ~ many=yes
+{came} kids reached out this week. We watched {read}, and {n} stood out. ~ many=yes
+We had {came} kids send us film this week, Coach. We got through {read}. Here are the {n} worth your time. ~ many=yes
+{came} kids reached out to us this week, Coach. We got through {read}, and one is worth your time. ~ many=no
+{came} kids sent us their film this week. We went through {read} and pulled one for you. ~ many=no
+The inbox had {came} kids in it this week. We read {read}. One is worth a closer look, Coach. ~ many=no
+{came} kids reached out this week. We watched {read}, and one stood out. ~ many=no
+We had {came} kids send us film this week, Coach. We got through {read}. Here's the one worth your time. ~ many=no
+
+@key scouting.reach.sent.mail
+He mailed us a tape.
+His tape came in the mail.
+He sent his tape in the mail.
+His tape came in the mail with a letter.
+He mailed us his tape with a note from his coach.
+His tape came in the mail this week.
+
+@key scouting.reach.sent.email
+He emailed us his film.
+He sent us a link to his film.
+His film came in by email.
+He emailed us his highlights.
+He sent his highlights with a short note.
+He emailed us his film and his schedule.
+
+@key scouting.reach.sent.message
+He messaged us his film.
+He sent his film in a message.
+He tagged us in his highlights.
+He sent us a message with his highlights.
+His film came in a message on social.
+He sent us his film on social.
+
+@key scouting.reach.claim
+There's enough on his film to look again. ~ claim=look projected=no
+He's on our edge, but his film is worth your time. ~ claim=look projected=no
+I'd want a second look at him. ~ claim=look projected=no
+His film is worth a closer look. ~ claim=look projected=no
+He's worth a look for what he'll be. ~ claim=look projected=yes
+Give him time and he's on our edge. He's worth a look. ~ claim=look projected=yes
+I'd keep an eye on where he's headed. ~ claim=look projected=yes
+His film holds up. He can play for us. ~ claim=play projected=no
+He can play at our level. The film says so. ~ claim=play projected=no
+He's good enough on film to play for us. ~ claim=play projected=no
+He looks like one of ours on film. ~ claim=play projected=no
+Give him a year or two and he plays for us. ~ claim=play projected=yes
+He'll be good enough for us. ~ claim=play projected=yes
+He's going to be able to play for us. ~ claim=play projected=yes
+His film jumps. I'd take him today. ~ claim=sure projected=no
+He's as good as anything we have coming in. ~ claim=sure projected=no
+His film is as good as it gets for us. I'd want him. ~ claim=sure projected=no
+He's going to be a player. I'd want him. ~ claim=sure projected=yes
+He'll be better than anything on his film. I'd want him. ~ claim=sure projected=yes
+When he's done growing into it, he's a sure thing for us. ~ claim=sure projected=yes
+
+@key scouting.reach.close
+Their full tape is in their files now, and they're on your leads. ~ many=yes leads=yes
+We watched their full tape. It's in their files, and they're on your leads. ~ many=yes leads=yes
+Their full film is in their files, and I put them on your leads. ~ many=yes leads=yes
+Their full tape is in their files now. ~ many=yes leads=no
+We watched their full tape. It's in their files. ~ many=yes leads=no
+His full tape is in his file now, and he's on your leads. ~ many=no leads=yes
+We watched his full tape. It's in his file, and he's on your leads. ~ many=no leads=yes
+His full film is in his file, and I put him on your leads. ~ many=no leads=yes
+His full tape is in his file now. ~ many=no leads=no
+We watched his full tape. It's in his file. ~ many=no leads=no
