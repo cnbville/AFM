@@ -122,6 +122,20 @@
   {
    "text": "ok",
    "no_hits": true
+  },
+  {
+   "text": "We'll take care of your son here, I give you my word.",
+   "acts": [
+    {
+     "act": "promise",
+     "what": "fact:care"
+    }
+   ],
+   "may": [
+    {
+     "act": "question"
+    }
+   ]
   }
  ],
  "exploits": [
