@@ -271,6 +271,15 @@ pub enum Cm {
     ZdLeft,
     ZdMiddle,
     ZdRight,
+    // ---- The unlock (developer's loop DL12), from the depth counts: the
+    // long runs a blocker sprang, the double teams and chips a rusher drew,
+    // and how a rusher did when a teammate drew the double. ----
+    SprungN,
+    Sprung20N,
+    DblRate,
+    ChipRate,
+    FreePrsRate,
+    FreeSacksN,
 }
 
 /// How a number is written: whole, one decimal, two decimals, a percent
@@ -471,6 +480,12 @@ impl Cm {
             GrCov => ("Cov gr", "Coverage grade", One, true),
             GrTkl => ("Tkl gr", "Tackling grade", One, true),
             GrSt => ("ST gr", "Special teams grade", One, true),
+            SprungN => ("Sprung", "Runs of 10+ yards he sprang", Whole, true),
+            Sprung20N => ("Sprung 20+", "Runs of 20+ yards he sprang", Whole, true),
+            DblRate => ("Dbl%", "Rushes he drew a double team", Pct, true),
+            ChipRate => ("Chip%", "Rushes a back or tight end chipped him", Pct, true),
+            FreePrsRate => ("Prs vs 1", "Pressure rate when a teammate drew the double", Pct, true),
+            FreeSacksN => ("Sk vs 1", "Sacks when a teammate drew the double", One, true),
             ZqBehind | ZrBehind => ("Behind", "Completion % behind the line", Pct, true),
             ZqShort | ZrShort => ("0-9", "Completion % 0-9 yards downfield", Pct, true),
             ZqMid | ZrMid => ("10-19", "Completion % 10-19 yards downfield", Pct, true),
@@ -718,6 +733,14 @@ impl Cm {
             GrCov => facet(7),
             GrTkl => facet(8),
             GrSt => facet(9),
+            // A pancake that sprang one isn't a kept block (`Sim::release`),
+            // so a man with no run-block snap can still have sprung a run.
+            SprungN => (c(Dc::RbSnaps) + c(Dc::Sprung) > 0.0).then(|| c(Dc::Sprung)),
+            Sprung20N => (c(Dc::RbSnaps) + c(Dc::Sprung) > 0.0).then(|| c(Dc::Sprung20)),
+            DblRate => pct(c(Dc::RushDbl), c(Dc::PrSnaps)),
+            ChipRate => pct(c(Dc::RushChip), c(Dc::PrSnaps)),
+            FreePrsRate => pct(c(Dc::FreePrs), c(Dc::FreeRush)),
+            FreeSacksN => (c(Dc::FreeRush) > 0.0).then(|| c(Dc::FreeSacks)),
             ZqBehind | ZrBehind | ZdBehind => row(self.zone_role(), 0),
             ZqShort | ZrShort | ZdShort => row(self.zone_role(), 1),
             ZqMid | ZrMid | ZdMid => row(self.zone_role(), 2),
@@ -1031,7 +1054,7 @@ pub fn views(group: usize) -> &'static [(&'static str, &'static [Cm])] {
                         "Receiving and usage",
                         &[TgtShare, Yprr, CatchRate, Drop, YacR, Yacoe, EpaTgt, RAdot, BackRate, SlotRate, WideRate],
                     ),
-                    ("Blocking", &[Pbe, PbWr, PrsAllowedN, SacksAllowedN, PenN, BustN]),
+                    ("Blocking", &[Pbe, PbWr, PrsAllowedN, SacksAllowedN, PenN, BustN, SprungN, Sprung20N]),
                     ("Grades", &[Grade, GrRush, GrRecv, GrPb, GrSt]),
                 ]
             }
@@ -1047,7 +1070,7 @@ pub fn views(group: usize) -> &'static [(&'static str, &'static [Cm])] {
                     ],
                 ),
                 ("Where he lines up", &[WideRate, SlotRate, InlineRate, BackRate]),
-                ("Blocking", &[Pbe, PbWr, PrsAllowedN, SacksAllowedN, RbWin, PenN, BustN]),
+                ("Blocking", &[Pbe, PbWr, PrsAllowedN, SacksAllowedN, RbWin, SprungN, Sprung20N, PenN, BustN]),
                 ("Grades", &[Grade, GrRecv, GrRb, GrPb, GrRush, GrSt]),
                 ("By zone", ZR),
             ];
@@ -1070,6 +1093,7 @@ pub fn views(group: usize) -> &'static [(&'static str, &'static [Cm])] {
                             HurriesAllowedN,
                         ],
                     ),
+                    ("Run blocking", &[RbWin, SprungN, Sprung20N, GrRb]),
                     ("Discipline and spots", &[PenN, BustN, TackleRate, GuardRate, CenterRate]),
                     ("Grades", &[Grade, GrPb, GrRb]),
                 ]
@@ -1083,6 +1107,7 @@ pub fn views(group: usize) -> &'static [(&'static str, &'static [Cm])] {
                     &[Prp, PrWin, Pressure, PrsN, Sacks, HitsN, HurriesN, SackPerRush, GetOff, Ttp, Unblocked],
                 ),
                 ("Rush moves", &[SpeedShare, PowerShare, FinesseShare, PrWin, GetOff]),
+                ("Double teams", &[DblRate, ChipRate, Pressure, FreePrsRate, FreeSacksN, Sacks]),
                 ("Run defense", &[RunStop, Stop, Tfl, Miss, TklG, LineRate, BoxRate]),
                 ("Grades", &[Grade, GrPr, GrRd, GrTkl, GrCov, GrSt]),
             ];
@@ -1093,7 +1118,7 @@ pub fn views(group: usize) -> &'static [(&'static str, &'static [Cm])] {
                 &[
                     ("Overview", charted(7)),
                     ("Coverage", COV),
-                    ("Rush and blitz", &[BlitzUse, BlitzPrs, Prp, PrsN, Sacks, Ttp, GetOff]),
+                    ("Rush and blitz", &[BlitzUse, BlitzPrs, Prp, PrsN, Sacks, Ttp, GetOff, FreePrsRate, FreeSacksN]),
                     ("Run defense", &[RunStop, Stop, Tfl, Miss, TklG]),
                     ("Where he lines up", SPOT_D),
                     ("Grades", &[Grade, GrRd, GrCov, GrPr, GrTkl, GrSt]),

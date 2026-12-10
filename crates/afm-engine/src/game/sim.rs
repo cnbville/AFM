@@ -1396,6 +1396,12 @@ pub struct Notes {
     /// tapes): the tape shows his Play Recognition from it.
     #[serde(skip)]
     pub eyes_on_blitz: Vec<u32>,
+    /// Every man a defender had in man coverage at the snap
+    /// (`scrimmage::man_job` reads his route running against him), on plays
+    /// that keep frames only (film tapes): the tape shows a blocker's route
+    /// running from it.
+    #[serde(skip)]
+    pub manned: Vec<u32>,
     /// Every pass blocker with each rush move his block was weighed
     /// against (`block_base`), on plays that keep frames only (film tapes):
     /// every move for the man a rusher picked his move against
@@ -1451,6 +1457,31 @@ pub struct Notes {
     /// snap when the game keeps one.
     #[serde(default)]
     pub chart: Option<Box<super::chart::LineChart>>,
+    /// The block that sprang the run (developer's loop DL12,
+    /// `Sim::spring_watch`): the blocker's id, how far past the line of
+    /// scrimmage the carrier was when he went by the man and how far from
+    /// him the man was. Every designed run keeps one when a block was in
+    /// the lane; the play log writes it on runs of 10 yards or more.
+    #[serde(skip)]
+    pub spring: Option<(u32, f64, f64)>,
+    /// The carrier `spring_watch` weighs for, and the defenders he has gone
+    /// by, each weighed once (agent indices).
+    #[serde(skip)]
+    pub spring_by: Option<usize>,
+    #[serde(skip)]
+    pub passed: Vec<usize>,
+    /// Defenders a run block put on the ground this snap, with the blocker
+    /// (agent indices): while he is down, the block still holds him.
+    #[serde(skip)]
+    pub floored: Vec<(usize, usize)>,
+    /// Rushers who drew a double team on a dropback (DL12): two blockers on
+    /// him for 0.4 s or more in one pass block, as ESPN counts one
+    /// (`chart::Rep::DOUBLE_TEAM`). Ids.
+    #[serde(skip)]
+    pub rush_doubles: Vec<u32>,
+    /// Rushers a back or tight end chipped on his way out (DL12). Ids.
+    #[serde(skip)]
+    pub chips: Vec<u32>,
 }
 
 /// How the ball came out on a fumble (engine gaps items 4-7, for the play
@@ -1886,6 +1917,16 @@ pub const DRIVE_ZONE_LEGS: f64 = 0.05;
 /// 2023-24), and takes a team's tackles from 58.1 to 61.7 a game (real
 /// 62.0); 2.0 gave 63.4 (proposed, not confirmed).
 pub const HELPER_REACH: f64 = 1.6;
+
+/// How near the carrier a blocked defender has to be as the carrier goes
+/// by for his block to be one that sprang the run (developer's loop DL12,
+/// `Sim::spring_watch`), in yards. A free man that near the lane closes on
+/// a runner at full speed in under half a second, inside the time a
+/// runner's cut takes; one farther off was out of the play whatever the
+/// block did. No public charting counts the block that springs a run, so
+/// nothing real sizes it (Claude's pick, proposed, not confirmed). It only
+/// names the block in the play log; nothing in a play reads it.
+pub const SPRING_REACH: f64 = 3.0;
 
 /// How a block reads a rating gap (realism audit item 3, defenders' freak
 /// seasons): the edge bent on a log curve, sign × `BLOCK_BEND` × ln(1 +
@@ -3859,6 +3900,8 @@ impl<'a> Sim<'a> {
                     // drive and his fall.
                     let force = 0.5 * (self.agents[b].mass * self.agents[b].vel_len() + self.agents[d].mass * 2.0);
                     self.injury_check(d, force, PANCAKE_SHARE, Cause::Block);
+                    // While he is down the block still holds him (DL12).
+                    self.notes.floored.push((d, b));
                     self.release(k);
                     self.notes.blocks.push((self.agents[b].id, self.agents[d].id, false, true, t - e.start, false));
                     continue;
@@ -5203,6 +5246,62 @@ impl<'a> Sim<'a> {
                 4 + far + if rel.x * self.goal > 0.5 { 0 } else { 4 }
             };
             FRONT_AT_CONTACT[q][db][by][state].fetch_add(1, Relaxed);
+        }
+    }
+
+    /// The block that sprang the run (developer's loop DL12), each tick of
+    /// a designed run once the men have moved. Every defender the carrier
+    /// goes by is weighed once, at the tick the carrier draws level with
+    /// him: if a blocker still had him then (a block going on, or a man he
+    /// put on the ground who is still down) and he was within
+    /// `SPRING_REACH` of the carrier, that block kept a man in the lane off
+    /// him. The run's springer is the last such block he needed, the one
+    /// farthest downfield (the nearer man when two are passed together): a
+    /// tackle's reach block at the hole on a 12-yard run, a receiver's on
+    /// the corner who stood in the lane on a 40-yard one. The man nearest
+    /// the lane at any time would name the hole's block on nearly every
+    /// run, since the line's men are always near the runner as he goes
+    /// through. A run he made on his own (a cutback away from every block,
+    /// tackles broken) names nobody. A new carrier (a pitch, a lateral)
+    /// starts over. Pure reads: nothing moves and nothing is drawn, so
+    /// every snap ends where it did.
+    pub fn spring_watch(&mut self) {
+        if !self.designed_run || self.carrier_side != 0 {
+            return;
+        }
+        let Some(c) = self.carrier() else { return };
+        if self.agents[c].side != 0 {
+            return;
+        }
+        if self.notes.spring_by != Some(c) {
+            self.notes.spring_by = Some(c);
+            self.notes.passed.clear();
+            self.notes.spring = None;
+        }
+        let t = self.t;
+        let cp = self.agents[c].pos;
+        let past = (cp.x - self.los) * self.goal;
+        for d in 0..self.agents.len() {
+            if self.agents[d].side == 0 || self.notes.passed.contains(&d) {
+                continue;
+            }
+            if (self.agents[d].pos.x - cp.x) * self.goal > 0.0 {
+                continue;
+            }
+            self.notes.passed.push(d);
+            let held = match self.agents[d].engaged.map(|k| &self.eng[k]) {
+                Some(e) if e.defender == d && !e.over => Some(e.blocker),
+                _ if !self.agents[d].up(t) => self.notes.floored.iter().rev().find(|f| f.0 == d).map(|f| f.1),
+                _ => None,
+            };
+            let Some(b) = held else { continue };
+            let gap = self.agents[d].pos.dist(cp);
+            if gap > SPRING_REACH {
+                continue;
+            }
+            if self.notes.spring.is_none_or(|s| past > s.1 || (past == s.1 && gap < s.2)) {
+                self.notes.spring = Some((self.agents[b].id, past, gap));
+            }
         }
     }
 
