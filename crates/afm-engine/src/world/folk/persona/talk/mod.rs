@@ -24,7 +24,9 @@
 //! - `today`: the stand-in parts.
 
 pub mod between;
+pub mod booster;
 pub mod channels;
+pub mod everyone;
 pub mod feel;
 pub mod hits;
 pub mod items;

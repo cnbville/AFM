@@ -885,6 +885,10 @@ mod date_tests;
 mod check_in_tests;
 
 #[cfg(test)]
+#[path = "booster_tests.rs"]
+mod booster_tests;
+
+#[cfg(test)]
 #[path = "leverage_tests.rs"]
 mod leverage_tests;
 
