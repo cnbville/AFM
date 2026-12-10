@@ -8,6 +8,11 @@ name: World relay
 # scripts are the source run's commit (`code`), so the world is the one an
 # unbroken build gives (`tests::split_build`). Needs the WORLDS_TOKEN secret.
 on:
+  # The push only registers the workflow (a workflow on a branch can't be
+  # dispatched until GitHub has seen it run); every job skips on it.
+  push:
+    branches: [claude/project-thread-hn4iil]
+    paths: ['.github/workflows/world-relay.yml']
   workflow_dispatch:
     inputs:
       source_run:
@@ -33,6 +38,7 @@ permissions:
   actions: read
 jobs:
   leg1:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 360
     outputs:
