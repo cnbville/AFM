@@ -218,6 +218,7 @@ mod views;
 mod waivers;
 mod wet_sheet;
 mod win_chance;
+mod word_asks;
 mod world;
 mod world_log;
 mod you_life;
