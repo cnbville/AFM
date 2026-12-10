@@ -68,6 +68,7 @@ mod ground_leads;
 mod ground_movers;
 mod ground_national;
 mod ground_people;
+mod ground_power;
 mod ground_projection;
 mod ground_race;
 mod ground_scenes;

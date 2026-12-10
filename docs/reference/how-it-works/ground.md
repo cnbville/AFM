@@ -16,6 +16,8 @@ The file a new job takes over no longer plays as contacts (minor bug 425, `scout
 
 National recruiting lane NR3 (your coaching tree calls from anywhere, grows and holds at Known) checked over main af4d799 on 2026-12-10, before it merged.
 
+National recruiting lane NR2 (the national power schools: the crowd, the spring stop, word to its kids' homes) checked over main 3d16f8c on 2026-12-10, before it merged.
+
 Paths are relative to `crates/afm-engine/src/` unless they start with `crates/`, `app/`, `data/` or `tools/`. Ground's spec is `docs/design/ground.md`; each lane adds its section here.
 
 ## Quick answers
@@ -856,6 +858,20 @@ Every size here is the build's pick unless it names a real source, proposed, not
 - **The areas your men worked:** every road day that counts marks its area with the day (`staff::note_worked`, `StaffGround.worked`, kept a year, `WORKED_DAYS`).
 - **Whose news you keep** (`news::region`, `follows`): besides the states you recruit, a three-star or better at a school in an area your men worked in the last year, or in an area where you have a find from the last four (`FIND_YEARS`), is your news with the public's.
 - **Not yet:** the AI's staffs keep their footprint-gated map (`ai.rs`, `REACH_FLOOR`) until NR15; the trip plays as road days and night calls, not a scene of its own.
+
+## National recruiting NR2: the national power schools
+
+Every size here is the build's pick, proposed, not confirmed (`docs/design/national-recruiting.md`, NR2). Code: `world/ground/power.rs`; the crowd on `Ground.ai` (`ai.rs`, `Ai::crowd`, counted on the first of each month in `ai::day`); the node in `staff/pull.rs` (`Read::powers`) and `staff/beats.rs` (`propose`, `Proposal::powers`); the stop in `week/plan.rs` and `week/road.rs` (`Road::power`); the word in `word.rs`.
+
+- **Which schools:** the world's national powers, `HighSchool::national`: the real IMG Academy, Mater Dei, St. John Bosco, Bishop Gorman, St. Frances Academy, Duncanville, Buford and St. Thomas Aquinas where the world has them (`high_school::NATIONAL_POWERHOUSES`). Their kids come from many states through high school transfers (`hs_transfer.rs`, `Why::National`; IMG's boarders).
+- **The crowd** (`power::count`): on the first of each month, the college staffs that stand Known or better with each national school's head coach, read from the world's own standing (day one and the AI's worked ties, `standing::base`), your seat's program left out so the world plays the same with your ground on or off.
+- **His attention is split** (`power::split`, `crowded`): with a national school's head coach or coordinators, a contact counts in full up to Known (25 points); past it, it counts 12 over the staffs Known with him when more than 12 are (`CROWD_REF`), never under a quarter (`CROWD_MIN`). Your staff's visits and calls (`standing::contact`) and the AI's (`ai::contact`) alike; a loss is never split. So Known comes as easily there as anywhere, and Trusted and Home take far longer.
+- **Your why says it** (`power::why_words`): "he knows 31 programs, yours since April 2027", or "he knows 31 programs" before you're one of them.
+- **A node on your map** (`pull::Read::powers`): the read gives each national school its own worth, as an area's: the talent it sent out in the last four classes at your class's needs times your pull on its kids, a flight's airport time taken off, and its signees at your level last year.
+- **The spring stop** (`power::stops`, at the February meeting): a national school a flight away, in an area the map left off (the week's flights or the map's size), worth alone at least the last area the map kept (its board need there three times over, as an area's) goes in the proposal's stops (a save from before NR2 reads its stops when it loads, `ground::after_load`), with a line in the coordinator's letter: "In the spring we stop at the national powers whose kids sign everywhere: IMG Academy (9 of last year's FBS signees came from there) and Mater Dei (4)."
+- **The day there** (`week/plan.rs`): in the spring road window, a stop whose area your men haven't worked in six weeks (`STOP_GAP`, the metro trip's) takes a free man, the one whose map holds its state first, else the one the board needs least, ahead of the map's own days. It is one day, by air if the week's money flies it, the whole day at that one school (`road::day`, `Road::power`), where he sees its prospects at your level: the kids of the classes still to sign whose stars count a full kid or more at your level (`ai::talent_weight`), the most stars first; the board's kids there come first, a dozen in all (`STOP_KIDS`), each a look in your file. The Monday letter says "Hudson: IMG Academy, a day in April. Coach Smith knows 31 programs, not us yet."
+- **Word travels to its kids' homes** (`word::spread_words`, `power::home_areas`): word from anyone at a national school (a kid of his who started, your word, a find's bloom) reaches its own area and, three days later (`word::HOME_LAG`), the three home areas with the most of its kids from away (`HOME_AREAS`): each kid's old school is the last school on his high school lines that isn't this one, and a boarder who came at 14 from another state with no line elsewhere counts at his home state's richest area (the world keeps no hometown for him). The same rules as its own area: a big moment reaches every head coach there, the most talent first, a small one only the people there who know you.
+- **Not yet:** the AI's staffs work national schools only where their footprint or the national tier takes them (`ai::plan`) until NR15; the stop is a road day, not a scene; the school's own junior day or college day isn't an event yet.
 
 ## Lane G9: the race and the AI on Ground (GR65, GR64 for the AI)
 

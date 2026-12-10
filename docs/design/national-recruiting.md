@@ -63,6 +63,7 @@ Each stage of the loop has its own national channels:
 - **In the game:** the world's national schools (already in the hunt, `world/hunt/ai.rs`, `schools`) are a node on everyone's map. Standing there is crowded: many staffs are Known, and the head coach's attention is split.
 - **What it pays:** word from there travels to the home areas of its kids, not only its own area. So a find there opens doors in three states.
 - **Example:** "Bosco's coach is Known with 31 programs. You're one of them since the junior day."
+- **Built 2026-12-10** (thread "Build national recruiting lane NR2"; `world/ground/power.rs`; how it works: `docs/reference/how-it-works/ground.md`, "National recruiting NR2: the national power schools"). The national schools are the world's eight real ones (`high_school::NATIONAL_POWERHOUSES`). The crowd is counted on the first of each month: the college staffs Known or better with its head coach from the world's own standing (your seat left out, so the world plays the same with your ground on or off). Up to Known a contact counts in full; past it, his attention's share, 12 staffs over the crowd when more than 12 know him, never under a quarter, for your staff and the AI's alike. Your why reads "he knows 31 programs, yours since April 2027". On your map each national school is its own node (its talent at your needs times your pull); one a flight away whose area the map left off, worth alone the map's last area, is a spring stop: one man, one day at that one school when your men haven't worked its area in six weeks, seeing up to a dozen of its prospects at your level, with a line in the Monday letter. Word from a national school reaches its own area and, three days later, the three home areas with the most of its kids from away (each kid's old school from his high school lines). The AI's map reaches the national schools through its footprint and national tier until NR15. Sizes proposed, not confirmed.
 
 ### NR3: your tree, nationally
 
@@ -178,3 +179,4 @@ One lane a fresh thread; lanes with no arrow between them run at once. The waves
 - NR13 built 2026-12-06 (above).
 - NR1 built 2026-12-10 (above).
 - NR7 built 2026-12-10 (above), under the night proxy: sizes proposed, not confirmed.
+- NR2 built 2026-12-10 (above), under the coordinator's proxy: sizes proposed, not confirmed.

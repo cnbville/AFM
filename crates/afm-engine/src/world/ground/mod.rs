@@ -55,6 +55,7 @@ pub mod memory;
 pub mod movers;
 pub mod news;
 pub mod people;
+pub mod power;
 pub mod projection;
 pub mod race;
 pub mod scenes;
@@ -309,4 +310,16 @@ pub(crate) fn close(w: &mut crate::world::World) {
 /// college staff moves into the memory.
 pub(crate) fn after_load(w: &mut crate::world::World) {
     stores::after_load(w);
+    // A proposal saved before the national power schools (NR2) reads its
+    // spring stops now, not next February.
+    let s = &w.ground.staff;
+    if let (Some(p), Some(d)) = (s.program, s.proposal.date)
+        && !s.proposal.powers_read
+        && (p as usize) < w.programs.len()
+    {
+        let powers = staff::beats::propose(w, p as usize, d).powers;
+        let s = &mut w.ground.staff.proposal;
+        s.powers = powers;
+        s.powers_read = true;
+    }
 }
