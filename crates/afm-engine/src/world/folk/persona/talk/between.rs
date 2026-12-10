@@ -618,6 +618,7 @@ fn promise_words(p: &Promise, v: Voice) -> String {
         PromiseKind::Start => "a starting job".into(),
         PromiseKind::Snaps => "more snaps".into(),
         PromiseKind::Touches => "more touches".into(),
+        PromiseKind::Contract if p.shape.is_some() => "more money from the school next season".into(),
         PromiseKind::Contract => "a contract talk".into(),
         PromiseKind::Stay => "that he'd stay, and not leave for another job".into(),
         PromiseKind::Booster(x) => x.short().into(),

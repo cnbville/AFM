@@ -334,28 +334,18 @@ pub(crate) fn payment_form(w: &mut World, a: u32, i: usize) {
 // --- The year -------------------------------------------------------------
 
 /// Level III mistakes a program makes a year, by division, with an office
-/// and a head coach of ordinary care (proposed, not confirmed: Division I
-/// processed 2,233 Level III violations in 2025 and all divisions 3,284;
-/// football about one in seven, so about 1.3 found a Division I program a
-/// year and 0.4 below; an office catches about seven in ten).
+/// of ordinary strength (a Group of 5 office in 2026) and a head coach of
+/// ordinary care (proposed, not confirmed: Division I processed 2,233 Level
+/// III violations in 2025 and all divisions 3,284; football about one in
+/// seven, so about 1.3 found a Division I program a year and 0.4 below; an
+/// office catches about seven in ten). Each program's own office teaches
+/// its staff (lane IF4, `office::teach`): a typical Power 4 office about
+/// 0.86 of these, FCS 1.12, Division II 1.2, Division III 1.42, so
+/// Division II and III are set to hold the totals lane IF2 had.
 const L3_FBS: f64 = 1.9;
 const L3_FCS: f64 = 1.5;
-const L3_D2: f64 = 0.6;
-const L3_D3: f64 = 0.45;
-
-/// The office's stand-in until lane IF4 builds it as a department: a
-/// bigger, richer office stops more slips before they happen (proposed,
-/// not confirmed: a Power 4 office 0.85, the rest of the FBS 1, the FCS
-/// 1.1, Division II and III 1.15).
-fn office(w: &World, j: usize) -> f64 {
-    let prog = &w.programs[j];
-    match prog.division {
-        Division::FBS if prog.power_conference(w.year) => 0.85,
-        Division::FBS => 1.0,
-        Division::FCS => 1.1,
-        _ => 1.15,
-    }
-}
+const L3_D2: f64 = 0.56;
+const L3_D3: f64 = 0.36;
 
 /// The Level III mix in football, by the NCAA's categories (proposed, not
 /// confirmed: recruiting contacts and calls most, then small benefits,
@@ -475,8 +465,9 @@ fn college_year(w: &World, v: &mut Vec<Act>) {
         let hc_you = hc.is_some() && hc == you;
         let staff = assistants(w, j);
         // Level III mistakes: the office and the head coach's care.
+        let teach = super::office::teach(w, crate::world::people::Who::Prog(j));
         let care = hc.map_or(1.0, |c| careless(&makeup::makeup(w, Them::Coach(c))));
-        let n = poisson(base * office(w, j) * care, key_uniform(s ^ 0x10, key));
+        let n = poisson(base * teach * care, key_uniform(s ^ 0x10, key));
         for k in 0..n {
             let kk = key << 8 ^ k as u64;
             let mut x = key_uniform(s ^ 0x11, kk);
@@ -706,8 +697,13 @@ fn nfl_year(w: &World, v: &mut Vec<Act>) {
                     v.push(a);
                 }
             }
-            if today >= cap_from && key_uniform(s ^ 0x14, key) < NFL_CAP {
-                let mistake = key_uniform(s ^ 0x15, key) < NFL_CAP_MISTAKE;
+            // The cap office's mistakes by what football administration
+            // teaches it (lane IF4).
+            let slips = NFL_CAP * NFL_CAP_MISTAKE * super::office::teach(w, crate::world::people::Who::Club(t));
+            let meant = NFL_CAP * (1.0 - NFL_CAP_MISTAKE);
+            let u = key_uniform(s ^ 0x14, key);
+            if today >= cap_from && u < slips + meant {
+                let mistake = u < slips;
                 let by = if mistake { Party::Aide(org, Aide::CapOffice) } else { Party::Gm(t) };
                 let mut a = new_act(w, RuleId::CapAndContracts, org, by, past_year(w, s ^ 0x16, key));
                 a.willful = !mistake;

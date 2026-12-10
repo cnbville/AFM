@@ -43,13 +43,12 @@ Agreed 2026-12-06 (decisions section 40, `docs/design/talk-arguments.md`). None 
 | WA4 | The weighing in your players' one-on-ones and team rooms | Not started | WA1 |
 | WA5 | The weighing for staff, bosses, boosters, agents, GMs and the press. Negotiation's true points move into it with the same results | Not started | WA1 |
 
-## 2b. Leverage in every talk (LV2-LV9)
+## 2b. Leverage in every talk (LV3-LV9)
 
-Agreed 2026-12-09, 23:58 UTC ("1. agreed", "make the leverage read exhaustive"; decisions section 45, `docs/design/leverage.md`). LV1, the shared read with a coach on your staff and respect for every kind, merged 2026-12-10, and LV8, the press, the same day. Each lane fills its kind's factors in `talk::leverage::read` (the spec's "Factors by kind"), so the stance, the fair challenge, asks, gives and wants reach it with no new code of their own. One fresh thread each.
+Agreed 2026-12-09, 23:58 UTC ("1. agreed", "make the leverage read exhaustive"; decisions section 45, `docs/design/leverage.md`). LV1, the shared read with a coach on your staff and respect for every kind, merged 2026-12-10, and LV8, the press, and LV2, your players, the same day. Each lane fills its kind's factors in `talk::leverage::read` (the spec's "Factors by kind"), so the stance, the fair challenge, asks, gives and wants reach it with no new code of their own. One fresh thread each.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| LV2 | Your players: his role and snaps against the typical starter, the portal, his draft read, the depth behind him | Not started | Nothing |
 | LV3 | Recruits and transfers: offers by school and level, his ranking, your other targets at his spot; folds `stakes::leverage` in | Not started | WA1 |
 | LV4 | Parents: their son's leverage seen from the family, and the family's own needs | Not started | WA1 |
 | LV5 | Your boss: your record against his goals, your market and buyout, the hot names he could hire | Not started | Nothing |
@@ -69,20 +68,18 @@ Agreed 2026-12-06 (decisions section 42, `docs/design/developer-loop.md`). Wave 
 
 ## 4. National recruiting (NR)
 
-Agreed 2026-12-06 (decisions section 42, `docs/design/national-recruiting.md`). NR5 and NR7 (2026-12-10), NR13 and NR14 are built.
+Agreed 2026-12-06 (decisions section 42, `docs/design/national-recruiting.md`). NR1, NR3, NR5 and NR7 (2026-12-10), NR13 and NR14 are built.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| NR1 | Your staff's map reads where the talent is, not only your footprint | Not started | Nothing (DL1 built) |
-| NR3 | Your coaching tree brings names from across the country | Not started | Nothing (DL1 built) |
-| NR2 | The national power schools | Not started | NR wave 2 |
-| NR4 | Junior college and prep school coaches | Not started | NR wave 2 |
-| NR6 | 7-on-7 directors and trainers on the national circuit | Not started | NR wave 2 |
-| NR8 | The national convention and clinics | Not started | NR wave 2 |
-| NR9 | Your camp draws by your name | Not started | NR wave 2 |
-| NR10 | Satellite camps | Not started | NR wave 2 |
-| NR11 | The open combine circuit | Not started | NR wave 2 |
-| NR12 | Track meets and basketball circuits | Not started | NR wave 2 |
+| NR2 | The national power schools | Not started | Nothing (NR wave 2 built) |
+| NR4 | Junior college and prep school coaches | Not started | Nothing (NR wave 2 built) |
+| NR6 | 7-on-7 directors and trainers on the national circuit | Not started | Nothing (NR wave 2 built) |
+| NR8 | The national convention and clinics | Not started | Nothing (NR wave 2 built) |
+| NR9 | Your camp draws by your name | Not started | Nothing (NR wave 2 built) |
+| NR10 | Satellite camps | Not started | Nothing (NR wave 2 built) |
+| NR11 | The open combine circuit | Not started | Nothing (NR wave 2 built) |
+| NR12 | Track meets and basketball circuits | Not started | Nothing (NR wave 2 built) |
 | NR15 | Every AI staff on the same channels, with one world measure | Not started | NR1-NR12, with DL6 |
 
 ## 5. Coordinator-grade game planning (GP)
@@ -121,7 +118,7 @@ Agreed 2026-12-08 ("don't ask what real life answers"), one entry per thread; re
 |---|---|---|
 | L1 NFL structure | Too few undrafted players (27.9%, real 40.8%); games missed at a quarter of real; few players re-sign before free agency; good veterans left unsigned at the cutdown | GM tenure and drafts #920, owners #933; champions repeating traced 2026-12-10 (item 11 below) |
 | L2 College structure | Group of 5 schools all spend about the same; FBS champions concentrate over a decade; the Heisman and MVP go to quarterbacks half as often as real; quarterbacks as first picks | Prestige drift PR 935 |
-| L4 Roster calls | NFL clubs' draft doesn't read the coaches' calls; a roster call doesn't read a position move, health or money; NFL staffs don't install by their roster's fit; a coach hired after last season reads as "one season" | #930, #917, spring releases #949 |
+| L4 Roster calls | A roster call doesn't read a position move, health or money; NFL staffs don't install by their roster's fit; a coach hired after last season reads as "one season" | #930, #917, spring releases #949, draft #979 |
 | L5 Talks | "I'll show you the film" fails on a call; "he gives you nothing" under a warm reply; no voicemail; a recruit's leverage reaches only his tone; a guarded recruit tells wants in a typed talk; booster lines name people who don't exist; the position coach in his room doesn't speak; the high school holdover room is empty; the old interview never names a candidate's scheme; a candidate takes less than his own number; a man who said he'll enter the portal reads at the base rate | Every question answered #925 |
 | L6 Screens | "Asking for you" shows nothing; columns can't be sorted; the 400-row cap; Ground's counts show late; Go to chips ignore your seat; agent desk names are plain; no one number helper; class clashes; team abbreviations | #916, #931, plans that land later #959 |
 | L7 Memory and size | The autosave reads the whole world; resident memory 0.4 GB over the heap; retired careers kept whole | Bonds store #932; updates PR 940 |
@@ -252,7 +249,7 @@ Each was agreed with its design and is written only as a "Not built" note.
 - World measures: the January portal fix (thread), DL6 and NR15 "before" read (thread).
 - Realism audit 8 (PR 936), 10 (PR 935, also L2) and 16 (PR 927). Engine gaps 23 zone holds (PR 910) and 26 air yards (PR 922). Throws past the end line (trace thread).
 - L7 updates (PR 940).
-- New lanes of 2026-12-09: Just-met bonds dropped (PR 938). New minor bugs (thread).
+- New lanes of 2026-12-09: New minor bugs (thread).
 
 ## 16. Checked and built (where `CLAUDE.md` reads otherwise)
 

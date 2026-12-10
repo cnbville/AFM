@@ -287,7 +287,9 @@ fn a_promise_costs_by_his_belief_and_the_public() {
     for public in [false, true] {
         let mut w = seat("college");
         let (i, id) = backup(&mut w);
-        talks::promise(&mut w, PromiseTo::Player(id), PromiseKind::Contract, 0);
+        // Your word on a skill project you never started (a college man's
+        // money promise is next season's pay since lane PW3).
+        talks::promise(&mut w, PromiseTo::Player(id), PromiseKind::Work(0), 0);
         let k = w.folk.promises.len() - 1;
         w.folk.promises[k].public = public;
         w.folk.promises[k].belief = 0.5;
