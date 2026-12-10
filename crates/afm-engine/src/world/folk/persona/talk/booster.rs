@@ -28,7 +28,8 @@ use super::super::Them;
 use super::super::makeup::{self, Makeup};
 use super::super::wants::WantKind;
 use super::leverage::{
-    CASE_BAR, Decides, Factor, HAND_BAR, Hand, Leverage, NEEDS_BY, Part, RECORD_BOTTOM, RECORD_TOP, SEAT_HOT, push, sum,
+    CASE_BAR, Decides, Factor, Frame, HAND_BAR, Hand, Leverage, NEEDS_BY, Part, RECORD_BOTTOM, RECORD_TOP, SEAT_HOT,
+    push, sum,
 };
 use super::stakes;
 use crate::world::World;
@@ -174,6 +175,9 @@ pub fn read(w: &World, s: Option<&Scene>, r: CastRef, term: u16) -> Option<Lever
         case: case_hand,
         hand: all,
         factors: f,
+        // His standing with you and the program: the booster's own stance
+        // and case heading (`stance`, `case_head`) take the card's words.
+        frame: Frame::Job,
     })
 }
 
