@@ -130,13 +130,13 @@ Didn't waste our time. I appreciate that. ~ !ego
 # An assistant from the old staff asks to stay. Facts: BASE, name, role, years.
 @key takeover.holdover.pitch
 I'd like to stay on as {role}. I know this room, and I know this town.
-I'll keep it short, Coach. I want to stay, and I think I can help you more this spring than anybody you'd bring in.
+I'll keep it short, Coach. I want to stay, and I think I can help you more this spring than anybody you'd bring in. ~ !form=poor !winning=no
 I'm not going to sit here and defend every call the last staff made. I'm telling you my guys play hard, and you can see it on tape.
 This place is home for me. My kids are in school here. I'd like to keep coaching these young men. ~ loyal !nfl
 I was loyal to Coach {old_last}, and I'll be loyal to you. That's just who I am. ~ loyal
-I've had a couple of calls. I'd rather stay and see what you're building, if there's a place for me. ~ climber
+I've had a couple of calls. I'd rather stay and see what you're building, if there's a place for me. ~ climber market=wanted
 I want to run a program someday. I can't think of a better way to learn how than watching somebody build one from day one. ~ climber
-Give me two years and people will be calling you about me. That's good for both of us. ~ climber young
+Give me two years and people will be calling you about me. That's good for both of us. ~ climber young !form=poor
 Look, I know how this goes. New head coach brings his own people. All I'm asking is that you watch my tape before you decide. ~ hot
 I've been doing this a long time. I've outlasted a few head coaches, and I've never had a group that didn't play hard. ~ old
 I know I'm young. But I've been in every meeting, I know every kid's file, and nobody you hire will outwork me. ~ young !nfl
@@ -144,11 +144,11 @@ My guys are the most disciplined unit in the building. Pull the penalty numbers.
 These kids trust me. Losing the head coach is a lot. Losing everybody at once is worse. I can be a bridge for you. ~ warm !nfl
 I played this game a long time. The guys listen to me because I've been where they want to go. ~ expro
 I know every guy in that room, who's banged up, who's fighting the scheme, who's playing for his next contract. You can't get that off film. ~ nfl
-I'm not going to beg. I think the work speaks for itself, and I'd be glad to keep doing it here. ~ calm
+I'm not going to beg. I think the work speaks for itself, and I'd be glad to keep doing it here. ~ calm !form=poor !winning=no
 There's a continuity piece here that matters. Not for me. For the players.
 Whatever you decide, I'll be professional about it. But I want this job. I want to coach for you.
 Before you make any calls, give me ten minutes and the cut-ups from my room. That's all I'm asking.
-You're going to hear things about the last staff. Some of it's true. None of it's about my room. ~ !warm
+You're going to hear things about the last staff. Some of it's true. None of it's about my room. ~ !warm !form=poor
 I'll be straight with you, Coach. I want to stay, and I think you need somebody who knows where the bodies are buried around here.
 
 @key takeover.holdover.detail
