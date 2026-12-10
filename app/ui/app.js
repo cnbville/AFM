@@ -446,6 +446,9 @@ function go(screen, args = {}, opt = true) {
 function enterCareer() {
   S.back = [];
   S.fwd = [];
+  // Another career's stop card is not this one's (screens/daystop.js).
+  S.stopCard = null;
+  S.lastStop = null;
   go("home", {}, { push: false, root: true });
   // This world's logos from an installed pack; the screen is drawn again
   // with them once they are known.
@@ -584,7 +587,7 @@ function frame(content, crumb) {
         <nav class="crumb" aria-label="Where you are">${crumb || ""}</nav>
         <div class="search"><span class="sicon">${icon("search")}</span><input id="q" placeholder="Search anything" autocomplete="off" spellcheck="false"><kbd>⌘K</kbd></div>
         <button class="st-icon-btn nb-toggle" data-act="notebook" title="Notebook: your own notes, in categories, beside any screen" aria-label="Notebook" aria-pressed="${typeof NOTEBOOK !== "undefined" && NOTEBOOK.open}">${icon("notebook")}</button>
-        <div class="datebox"><b>${esc(st.clock || st.today || "")}</b><small>${next ? esc(`${next.text.slice(0, 60)}${next.text.length > 60 ? "…" : ""} · ${next.in === 0 ? "today" : next.in === 1 ? "tomorrow" : "in " + next.in + " d"}`) : ""}</small></div>
+        <div class="datebox" data-act="stopcard" title="This stop's card"><b>${esc(st.clock || st.today || "")}</b><small>${next ? esc(`${next.text.slice(0, 60)}${next.text.length > 60 ? "…" : ""} · ${next.in === 0 ? "today" : next.in === 1 ? "tomorrow" : "in " + next.in + " d"}`) : ""}</small></div>
         <button class="st-btn primary continue ${S.busy ? "busy" : ""}" data-act="continue" title="Continue to the next stop (space)">${S.busy ? "Playing…" : "Continue"}</button>
         <button class="st-btn glass for-you ${S.busy ? "busy" : ""}" data-act="foryou" title="${esc(forYouTitle(st))}" aria-label="Next for you">${icon("ffwd")}<span>Next for you</span></button>
         ${S.busy ? '<div class="progress"><i></i></div>' : ""}
