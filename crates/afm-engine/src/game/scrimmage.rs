@@ -6489,6 +6489,26 @@ fn motion_len(qa: &Agent, long: f64) -> f64 {
 const ZONE_TURN: f64 = 0.1;
 const TURN_NEAR: f64 = 6.0;
 
+/// Route running against zone before the throw: seconds later a zone
+/// defender reads receiver `r`'s route, a point of the receiver's Route
+/// Running and route craft about his level's typical starter at his
+/// position. The underneath man walls the route a beat late
+/// (`ZONE_LAG`), the deep man reads it less far ahead (`CONCEPT_LEAD`),
+/// so a sharp stem and break win room against zone as they do against man
+/// (`MAN_LAG_RR`). It used to read only the defender's own Zone Coverage,
+/// Play Recognition and Football IQ, so a route runner's stem never moved
+/// a zone defender before the throw. Sized as an even duel with the
+/// defender's own read (`ZONE_LAG`, a point of his zone read against a
+/// point of route running). Proposed, not confirmed.
+const ZONE_RR: f64 = 0.012;
+
+/// The seconds a zone defender `d` reads receiver `r`'s route late
+/// (`ZONE_RR`).
+fn zone_stem(sim: &Sim, d: usize, r: usize) -> f64 {
+    let ts = super::synthetic::typical_starter(sim.level, sim.player(r).position, Attr::RouteRunning);
+    ZONE_RR * (sim.agents[r].a(Attr::RouteRunning) + route_craft(sim, d, r).0 - ts)
+}
+
 /// The seconds `ZONE_TURN` adds to a zone defender's break on a throw to
 /// `r`.
 fn zone_turn(sim: &Sim, d: usize, r: usize) -> f64 {
@@ -9463,6 +9483,7 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
             // sits under it, by where he sees it (`seen`, by agent).
             let lead = if deep { concept_lead(sim, i) } else { 0.0 };
             let mut seen = [V2::default(); super::sim::MAX_AGENTS];
+            let mut seen_v = [V2::default(); super::sim::MAX_AGENTS];
             for r in 0..sim.agents.len() {
                 let a = &sim.agents[r];
                 // The offense comes first in `agents` (`run_snap` puts its
@@ -9475,8 +9496,21 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
                 if !matches!(a.job, Job::Route { .. }) {
                     continue;
                 }
-                let ap = if lead != 0.0 { route_read(sim, trail, r, lead) } else { a.pos };
+                // A better route runner's stem hides where he is going
+                // (`zone_stem`): the deep man reads his route that much less
+                // far ahead, or a beat behind him, where the man was and the
+                // way he was going then, not his break since.
+                let lead_r = if deep { lead - zone_stem(sim, i, r) } else { 0.0 };
+                let (ap, av) = if lead_r < 0.0 && trail.ticks > 0 {
+                    let k = ((-lead_r / DT).round() as usize).min(trail.ticks - 1);
+                    trail.at(trail.ticks - 1 - k, r)
+                } else if lead_r != 0.0 {
+                    (route_read(sim, trail, r, lead_r), a.vel)
+                } else {
+                    (a.pos, a.vel)
+                };
                 seen[r] = ap;
+                seen_v[r] = av;
                 let in_zone = (ap.y - spot.y).abs() < width / 2.0 + 2.0
                     && if deep {
                         ap.x > s.los + 6.0 || ap.x > s.los + 1.5 && a.vel.x > 4.0
@@ -9515,7 +9549,7 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
             if deep {
                 if let Some(&r) = threats.iter().max_by(|&&a, &&b| seen[a].x.total_cmp(&seen[b].x)) {
                     let rp = seen[r];
-                    let rv = sim.agents[r].vel;
+                    let rv = seen_v[r];
                     let cushion = 1.5 + 0.4 * rv.x.max(0.0);
                     // Two verticals in his area: he splits them, leaning to the deeper.
                     // The two deepest past 8 yards, deepest first and an
@@ -9575,7 +9609,10 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
                 let pos_i = sim.player(i).position;
                 let ts = |a: Attr| super::synthetic::typical_starter(sim.level, pos_i, a);
                 let pr_s = 0.6 * ts(Attr::ZoneCoverage) + 0.4 * ts(Attr::PlayRecognition);
-                let lag = clamp(0.3 - 0.004 * (pr_s - 60.0) - ZONE_LAG * (pr - pr_s), 0.05, 0.6) + lb_hips(sim, i);
+                // The route runner's stem and break against his read
+                // (`zone_stem`): a better one hides the break longer.
+                let lag = clamp(0.3 - 0.004 * (pr_s - 60.0) - ZONE_LAG * (pr - pr_s) + zone_stem(sim, i, r), 0.05, 0.6)
+                    + lb_hips(sim, i);
                 let n = trail.ticks;
                 let k = ((lag / DT).round() as usize).min(n.saturating_sub(1));
                 let (rp, rv) = if n > 0 { trail.at(n - 1 - k, r) } else { (sim.agents[r].pos, sim.agents[r].vel) };
