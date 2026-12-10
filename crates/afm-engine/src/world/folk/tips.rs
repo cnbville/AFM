@@ -11,6 +11,11 @@
 //! height, how the kid took coaching, his real top three, and whether
 //! anyone's on him yet.
 //!
+//! A recruit's teller reads him two ways (the developer's loop, lane DL1,
+//! `ground/projection.rs`): his film today and what he'll be. He sends the
+//! kid he can claim most for; a claim on what he'll be says why, from what
+//! is true of the kid.
+//!
 //! The AI's staffs find kids through their own coaches' networks (the
 //! network term of a recruit's visibility, `recruiting.rs`), which stands in
 //! for the tips their contacts send. Sizes are Claude's picks (proposed, not
@@ -21,6 +26,7 @@ use super::{Team, coach_link, player_link};
 use crate::body::{Drills, body_now, height_text};
 use crate::calendar::Date;
 use crate::world::former::Life;
+use crate::world::ground::projection::{self, Why};
 use crate::world::scouting::Kind as LookKind;
 use crate::world::season::key_normal;
 use crate::world::{Division, Stage, World};
@@ -124,6 +130,37 @@ pub(crate) fn bar(nfl: bool, level: u8) -> f64 {
 pub(crate) fn floor(nfl: bool, level: u8) -> f64 {
     let b = bar(nfl, level);
     b - 0.5 * (1.0 - b)
+}
+
+/// A claim from where a read ranks (SK69): None under the floor (nobody
+/// calls), else 0 worth a look, 1 can play for you (at the bar), 2 a sure
+/// thing (the top 35% of the level's share).
+pub(crate) fn claim_at(pct: f64, nfl: bool, level: u8) -> Option<u8> {
+    if pct < floor(nfl, level) {
+        return None;
+    }
+    let b = bar(nfl, level);
+    Some(if pct >= 1.0 - 0.35 * (1.0 - b) {
+        2
+    } else if pct >= b {
+        1
+    } else {
+        0
+    })
+}
+
+/// The better of a teller's two reads of a recruit (the developer's loop,
+/// lane DL1): what he is (his film's place in his class) and what he'll be
+/// (his ceiling's place among his class's ceilings), each with its claim.
+/// The claim, and whether it is the projection's: only when that claims
+/// more than the film. None when neither clears the floor.
+pub(crate) fn two_way(film: f64, will: f64, nfl: bool, level: u8) -> Option<(u8, bool)> {
+    match (claim_at(film, nfl, level), claim_at(will, nfl, level)) {
+        (None, None) => None,
+        (Some(f), Some(p)) if p > f => Some((p, true)),
+        (None, Some(p)) => Some((p, true)),
+        (Some(f), _) => Some((f, false)),
+    }
 }
 
 /// The public grade of him that a caller says missed him: three stars or
@@ -242,15 +279,68 @@ pub(crate) fn why_missed(w: &World, i: usize) -> Option<String> {
     })
 }
 
-/// A kid worth the call (SK69, SK70): his claim, and why the public missed
-/// him when it did. A kid the public missed with no true reason in his
-/// record isn't one: the caller's read is just high.
-fn worth(w: &World, f: &From, i: usize, read: f64, nfl: bool, level: u8, key: u64) -> Option<(u8, Option<String>)> {
-    let c = claim(w, f, i, read, nfl, level, key)?;
-    if !public_missed(w, i, nfl, level) {
-        return Some((c, None));
+/// His word on a kid (SK69, SK70, lane DL1).
+#[derive(Clone, Debug)]
+struct Word {
+    /// 0 worth a look, 1 can play for you, 2 a sure thing.
+    claim: u8,
+    /// Why the public missed him (SK70), for a claim on his film.
+    missed: Option<String>,
+    /// A projection's true reasons (lane DL1); empty for a claim on film.
+    ahead: Vec<Why>,
+    /// His film alone wouldn't have made the call.
+    raw: bool,
+}
+
+/// A kid worth the call (SK69, SK70, lane DL1): his claim, and why. A claim
+/// on what he'll be says its true reasons; a claim on his film says why the
+/// public missed him when it did. A kid the public missed with no true
+/// reason in his record isn't one: the caller's read is just high.
+fn worth(w: &World, f: &From, c: &Cand, nfl: bool, level: u8) -> Option<Word> {
+    let mut word = claim(w, f, c, nfl, level)?;
+    if word.ahead.is_empty() && public_missed(w, c.i, nfl, level) {
+        word.missed = Some(why_missed(w, c.i)?);
     }
-    Some((c, Some(why_missed(w, i)?)))
+    Some(word)
+}
+
+/// The kid he'd call about (lane DL1): of the kids worth a call, the one he
+/// can claim most for, his best film read first among equals; then the
+/// lean that oversells him.
+fn best_kid(w: &World, f: &From, nfl: bool, level: u8, key: u64) -> Option<(usize, Word)> {
+    let mut best: Option<(usize, Word)> = None;
+    for c in pool(w, f, nfl, key) {
+        if let Some(word) = worth(w, f, &c, nfl, level)
+            && best.as_ref().is_none_or(|b| word.claim > b.1.claim)
+        {
+            best = Some((c.i, word));
+        }
+    }
+    let (i, mut word) = best?;
+    if super::roll(w, key ^ 0x0E5E, w.people[i].player.id as u64) < lean(f) {
+        word.claim = (word.claim + 1).min(2);
+    }
+    Some((i, word))
+}
+
+/// Who he is on your ground (`ground::leads::tip_teller`) and his own key
+/// (lane DL1): his reads of a kid hold from one tip to the next.
+fn teller(w: &World, f: &From) -> (Option<crate::world::ground::people::Who>, u64) {
+    let x = &w.folk.network.contacts[f.k];
+    let who = crate::world::ground::leads::tip_teller(w, (x.coach, x.other)).and_then(|t| t.0);
+    let tipper = match x.other {
+        Some(Other::Former(id)) => (1 << 40) | id as u64,
+        _ => x.coach as u64,
+    };
+    (who, projection::teller_key(who, tipper))
+}
+
+/// What he says of what the kid will be, in his voice (lane DL1).
+fn ahead_words(w: &mut World, f: &From, i: usize, word: &Word, key: u64) -> String {
+    let (who, tkey) = teller(w, f);
+    let sp = projection::speaker(w, who, tkey);
+    let seed = key ^ ((w.people[i].player.id as u64) << 24);
+    projection::words(w, i, &word.ahead, word.raw, &sp, matches!(f.src, Src::Hs(_)), seed)
 }
 
 /// Your seat for tips: (NFL, the college's rank, your coach). None at a
@@ -344,13 +434,31 @@ fn draft_pool(p: &crate::world::Person) -> bool {
     p.stage == Stage::College && p.college_seasons >= 2
 }
 
-/// The kids he could send you, by his read (best first).
-fn pool(w: &World, f: &From, nfl: bool, key: u64) -> Vec<(f64, usize)> {
+/// A kid he could send you, with his reads: his film today and, for a
+/// recruit, what he'll be (lane DL1: his ceiling, the same miss by his eye,
+/// pushed by his agenda).
+#[derive(Clone, Copy, Debug)]
+struct Cand {
+    i: usize,
+    read: f64,
+    ahead: Option<f64>,
+}
+
+/// How far his word leans his way: his agenda, how little he holds back,
+/// and how cool he is with you.
+fn lean(f: &From) -> f64 {
+    (f.agenda * (1.0 - f.straight / 20.0) * (1.2 - f.warmth as f64)).clamp(0.0, 1.0)
+}
+
+/// The kids he could send you: the three he reads best on film, then for a
+/// recruit the three he reads best on what they'll be (lane DL1), each once.
+fn pool(w: &World, f: &From, nfl: bool, key: u64) -> Vec<Cand> {
     use crate::positions::Position as P;
     let season = w.dates.season;
-    let sd = 1.5 + 0.45 * (20.0 - f.eye).max(0.0);
+    let sd = projection::miss(f.eye);
+    let push = projection::PUSH * lean(f);
     let sent: Vec<u32> = w.folk.tips.list.iter().filter(|t| same(t, w, f.k)).map(|t| t.player).collect();
-    let mut v: Vec<(f64, usize)> = Vec::new();
+    let mut v: Vec<Cand> = Vec::new();
     let played = crate::world::recruiting::hs_played(w);
     for (i, p) in w.people.iter().enumerate() {
         let ok = if nfl {
@@ -376,12 +484,36 @@ fn pool(w: &World, f: &From, nfl: bool, key: u64) -> Vec<(f64, usize)> {
                 }
         };
         if ok && !sent.contains(&p.player.id) {
-            v.push((value(p, &played) + sd * key_normal(key, p.player.id as u64), i));
+            let id = p.player.id as u64;
+            let read = value(p, &played) + sd * key_normal(key, id);
+            let ahead =
+                (!nfl).then(|| projection::ceiling(p, &played) + sd * key_normal(key ^ projection::SALT, id) + push);
+            v.push(Cand { i, read, ahead });
         }
     }
-    v.sort_by(|a, b| b.0.total_cmp(&a.0));
-    v.truncate(3);
-    v
+    let mut out = v.clone();
+    out.sort_by(|a, b| b.read.total_cmp(&a.read));
+    out.truncate(3);
+    if !nfl {
+        v.sort_by(|a, b| b.ahead.unwrap_or(0.0).total_cmp(&a.ahead.unwrap_or(0.0)));
+        let film = out.len();
+        for c in v {
+            if out.len() >= film + 3 {
+                break;
+            }
+            if !out.iter().any(|x| x.i == c.i) {
+                out.push(c);
+            }
+        }
+    }
+    out
+}
+
+/// Where his read of what a recruit will be ranks among his class's
+/// ceilings (lane DL1): Ground's table for the day (`leads::classes`), which
+/// the callers bring up to date.
+fn ahead_pct(w: &World, i: usize, ahead: f64) -> f64 {
+    crate::world::ground::leads::percentile(&w.ground.classes.ceil, w.people[i].class_of, ahead)
 }
 
 /// Where his read of a kid ranks in the kid's class (or among college
@@ -412,29 +544,26 @@ fn same(t: &Tip, w: &World, k: usize) -> bool {
     t.coach == x.coach && t.other == x.other
 }
 
-/// His word on a kid: the claim from his read against your level's bar,
-/// a level up when his agenda and a cool tie push him to oversell.
-fn claim(w: &World, f: &From, i: usize, read: f64, nfl: bool, level: u8, key: u64) -> Option<u8> {
-    let b = bar(nfl, level);
-    let pct = percentile(w, i, read);
+/// His word on a kid before his lean (`best_kid` adds it): the claim from
+/// the better of his two reads against your level's bar (lane DL1). A
+/// claim on what he'll be needs a true reason to give; with none, only his
+/// film counts.
+fn claim(w: &World, f: &From, c: &Cand, nfl: bool, level: u8) -> Option<Word> {
+    let film = percentile(w, c.i, c.read);
+    let will = c.ahead.map_or(0.0, |a| ahead_pct(w, c.i, a));
     // SK69: he calls only about a kid his own eye says can play at your
     // level: one a program like yours would offer, or one he thinks gets
     // drafted or signed right after the draft.
-    if pct < floor(nfl, level) {
-        return None;
+    let (mut cl, projected) = two_way(film, will, nfl, level)?;
+    let mut ahead = Vec::new();
+    if projected {
+        ahead = projection::why(w, c.i, f.eye, teller(w, f).1);
+        if ahead.is_empty() {
+            cl = claim_at(film, nfl, level)?;
+        }
     }
-    let mut c = if pct >= 1.0 - 0.35 * (1.0 - b) {
-        2
-    } else if pct >= b {
-        1
-    } else {
-        0
-    };
-    let lean = (f.agenda * (1.0 - f.straight / 20.0) * (1.2 - f.warmth as f64)).clamp(0.0, 1.0);
-    if super::roll(w, key ^ 0x0E5E, w.people[i].player.id as u64) < lean {
-        c = (c + 1).min(2);
-    }
-    Some(c)
+    let raw = !ahead.is_empty() && claim_at(film, nfl, level).is_none();
+    Some(Word { claim: cl, missed: None, ahead, raw })
 }
 
 /// What only his camp saw (C14): laser times and a real height, shaded a
@@ -444,7 +573,7 @@ fn claim(w: &World, f: &From, i: usize, read: f64, nfl: bool, level: u8, key: u6
 fn camp_said(w: &World, f: &From, i: usize, key: u64) -> (Vec<String>, f64, f64) {
     let p = &w.people[i];
     let id = p.player.id as u64;
-    let lean = (f.agenda * (1.0 - f.straight / 20.0) * (1.2 - f.warmth as f64)).clamp(0.0, 1.0);
+    let lean = lean(f);
     let forty = Drills::of(&p.player).expected().forty + 0.03 * key_normal(key ^ 1, id) - 0.06 * lean;
     let height = body_now(&p.player).height + 0.6 * lean;
     let mut out =
@@ -477,17 +606,10 @@ fn camp_said(w: &World, f: &From, i: usize, key: u64) -> (Vec<String>, f64, f64)
 /// your staff watch it within the week, a film look in his file; film
 /// uses no evaluation days).
 #[allow(clippy::too_many_arguments)]
-fn send(
-    w: &mut World,
-    f: &From,
-    i: usize,
-    claim: u8,
-    why: Option<String>,
-    (nfl, level): (bool, u8),
-    camp: bool,
-    key: u64,
-) -> String {
+fn send(w: &mut World, f: &From, i: usize, word: &Word, (nfl, level): (bool, u8), camp: bool, key: u64) -> String {
     let d = w.today;
+    let (claim, why) = (word.claim, word.missed.clone());
+    let ahead = if word.ahead.is_empty() { String::new() } else { format!("{} ", ahead_words(w, f, i, word, key)) };
     let (lines, nums) = if camp {
         let (l, forty, height) = camp_said(w, f, i, key);
         (l, Some((forty, height)))
@@ -528,7 +650,7 @@ fn send(
         _ => format!(", {}", w.school_name(p.hs)),
     };
     let mut text = format!(
-        "{} sent tape on {}, {}{at}: \"{}.{}\"",
+        "{} sent tape on {}, {}{at}: \"{ahead}{}.{}\"",
         f.link,
         player_link(w, i),
         p.player.position.name(),
@@ -543,7 +665,7 @@ fn send(
     super::note(w, "tips", f.link.clone(), text.clone(), None);
     // A lead on your ground (Ground lane G4).
     if !nfl {
-        crate::world::ground::leads::from_tip(w, (coach, other), id, claim, &text, nums);
+        crate::world::ground::leads::from_tip(w, (coach, other), id, claim, !word.ahead.is_empty(), &text, nums);
     }
     text
 }
@@ -578,39 +700,50 @@ pub(crate) fn week(w: &mut World, d: Date) {
     let Some((_, f)) = best else { return };
     let k = f.k;
     let key = w.folk.base as u64 ^ 0x7196 ^ ((d.0 as u64) << 20) ^ k as u64;
-    let Some((i, (c, why))) =
-        pool(w, &f, nfl, key).into_iter().find_map(|(read, i)| Some((i, worth(w, &f, i, read, nfl, level, key)?)))
-    else {
-        return;
-    };
-    send(w, &f, i, c, why, (nfl, level), f.src == Src::Camp, key);
+    if !nfl {
+        // The day's class tables a projection is placed in (lane DL1).
+        crate::world::ground::leads::classes(w);
+    }
+    let Some((i, word)) = best_kid(w, &f, nfl, level, key) else { return };
+    send(w, &f, i, &word, (nfl, level), f.src == Src::Camp, key);
 }
 
 /// A coach's favour call, "I've got a kid I think can play for you" (C14,
 /// SK69-SK70, `asks_week`): the kid he'd call about, before he calls. Only
-/// a kid worth the call: one his own eye says can play at your level, and
-/// when the public missed him, a true reason why. None means no call.
-pub(crate) fn ask_kid(w: &World, c: usize) -> Option<(u32, u8, Option<String>)> {
+/// a kid worth the call: one his own eye says can play at your level, or
+/// will (lane DL1), and when the public missed him, a true reason why.
+/// The kid, the claim, how it's a projection (0 on film, 1 on what he'll
+/// be, 2 the same and raw today) and his words why. None means no call.
+pub(crate) fn ask_kid(w: &mut World, c: usize) -> Option<(u32, u8, u8, Option<String>)> {
     let (nfl, level, _, team) = seat(w)?;
     let k = w.folk.network.contacts.iter().position(|x| x.coach_id() == Some(c))?;
     let f = source(w, k, nfl, team)?;
     let key = w.folk.base as u64 ^ 0x7197 ^ ((w.today.0 as u64) << 20) ^ c as u64;
-    pool(w, &f, nfl, key).into_iter().find_map(|(read, i)| {
-        let (cl, why) = worth(w, &f, i, read, nfl, level, key)?;
-        // He asked because he believes in him: never less than "can play".
-        Some((w.people[i].player.id, cl.max(1), why))
-    })
+    if !nfl {
+        crate::world::ground::leads::classes(w);
+    }
+    let (i, word) = best_kid(w, &f, nfl, level, key)?;
+    let (how, said) = if word.ahead.is_empty() {
+        (0, word.missed.clone())
+    } else {
+        (1 + word.raw as u8, Some(ahead_words(w, &f, i, &word, key)))
+    };
+    // He asked because he believes in him: never less than "can play".
+    Some((w.people[i].player.id, word.claim.max(1), how, said))
 }
 
-/// You said yes to his call: his tape comes to your staff.
-pub(crate) fn from_ask(w: &mut World, c: usize, id: u32, cl: u8) -> Option<String> {
+/// You said yes to his call: his tape comes to your staff. `how` as
+/// `ask_kid` gave it.
+pub(crate) fn from_ask(w: &mut World, c: usize, id: u32, cl: u8, how: u8) -> Option<String> {
     let (nfl, level, _, team) = seat(w)?;
     let k = w.folk.network.contacts.iter().position(|x| x.coach_id() == Some(c))?;
     let f = source(w, k, nfl, team)?;
     let i = crate::world::scouting::place(w, id)?;
-    let why = if public_missed(w, i, nfl, level) { why_missed(w, i) } else { None };
+    let ahead = if how > 0 && !nfl { projection::why(w, i, f.eye, teller(w, &f).1) } else { Vec::new() };
+    let missed = if ahead.is_empty() && public_missed(w, i, nfl, level) { why_missed(w, i) } else { None };
+    let raw = how == 2 && !ahead.is_empty();
     let key = w.folk.base as u64 ^ 0x7197 ^ ((w.today.0 as u64) << 20) ^ c as u64;
-    Some(send(w, &f, i, cl, why, (nfl, level), false, key))
+    Some(send(w, &f, i, &Word { claim: cl, missed, ahead, raw }, (nfl, level), false, key))
 }
 
 /// September 1: tips whose kids' roads show are settled (proposed, not
@@ -647,9 +780,11 @@ pub(crate) fn settle(w: &mut World, d: Date) {
             }
         } else {
             let lvl = p.college.map_or(0, |c| rank(w.programs[c].division));
+            // A man away on a mission or a military term hasn't shown his
+            // road yet.
             let shown = pro
                 || p.college_seasons >= 2
-                || !matches!(p.stage, Stage::HighSchool | Stage::PrepSchool | Stage::College);
+                || !matches!(p.stage, Stage::HighSchool | Stage::PrepSchool | Stage::College | Stage::Away);
             if !shown && !old {
                 None
             } else {
