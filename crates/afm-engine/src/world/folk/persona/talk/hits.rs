@@ -294,7 +294,9 @@ pub const DAY: f32 = 0.02;
 /// fade: a line of repeats moves him little either way. Before this the
 /// draw went on every hit, so a line that touched three things carried his
 /// day three times over (the landing read, agreed by Cain 2026-11-17).
-/// Runs after `settle`, past the hits it emptied.
+/// A fair challenge (`How::Pressed`) costs no trust whatever his day: his
+/// day shows in his mood only (leverage lane LV2, the first lane where a
+/// player can be pressed). Runs after `settle`, past the hits it emptied.
 pub fn day(w: &World, open: &Open, line: u8, hits: &mut [Sized]) {
     let mut players: Vec<Them> = Vec::new();
     for h in hits.iter() {
@@ -316,7 +318,9 @@ pub fn day(w: &World, open: &Open, line: u8, hits: &mut [Sized]) {
         }
         let Some((j, f)) = fresh else { continue };
         let draw = folk::roll_n(w, open.scene as u64 ^ (u64::from(line) << 20), u64::from(id)) as f32 * DAY * f;
-        hits[j].trust += draw;
+        if hits[j].hit.how != How::Pressed {
+            hits[j].trust += draw;
+        }
         hits[j].mood += draw;
     }
 }

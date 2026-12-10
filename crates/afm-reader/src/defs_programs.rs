@@ -2842,7 +2842,7 @@ pub const PANELS: &[Panel] = &[
         area: "S5",
         title: r#"Reputation against true value by seasons as head coach (debug)"#,
         kind: "bars",
-        note: r#"College head coaches now: the mean gap between reputation and head coach value (absolute) by seasons as a head coach. Reputation chases value, so the gap should shrink."#,
+        note: r#"FBS head coaches now: the mean gap between reputation and head coach value (absolute) by seasons as a college head coach. Reputation chases value, so the gap should shrink. Below FBS it chases the trade's view of the level instead (`coach::Seen`), so only FBS is read."#,
         sql: r#"WITH st AS MATERIALIZED (SELECT h._parent AS c, h._i AS i, CASE WHEN h.role = 'HeadCoach' THEN 'Head coach' WHEN h.role = 'OffensiveCoordinator' THEN 'Offensive coordinator'
          WHEN h.role = 'DefensiveCoordinator' THEN 'Defensive coordinator' WHEN h.role__PositionCoach IS NOT NULL THEN 'Position coach' END AS role, h."from" AS a, h."to" AS z, h.wins AS w, h.losses AS l, h.titles AS titles, h.ended AS ended,
          CASE WHEN h.employer__College IS NOT NULL THEN COALESCE((SELECT x._2 FROM programs__history x WHERE x._parent = h.employer__College AND h."to" BETWEEN x._0 AND x._1), p.division)
@@ -2857,7 +2857,7 @@ pub const PANELS: &[Panel] = &[
          SELECT CASE WHEN t.seasons <= 2 THEN '1-2 seasons' WHEN t.seasons <= 5 THEN '3-5' WHEN t.seasons <= 10 THEN '6-10' ELSE '11+' END AS label,
          ROUND(AVG(ABS(co.reputation - ((0.3 * (SELECT AVG(value) FROM json_each(co.ability__teaching)) + 0.2 * co.ability__scheme + 0.15 * co.ability__game_management
          + 0.15 * co.ability__motivation + 0.1 * co.ability__discipline + 0.1 * co.ability__relationships)))), 2) AS world, COUNT(*) AS n
-         FROM t JOIN coaches co ON co._row = t.c WHERE co.job__role = 'HeadCoach' AND co.job__employer__College IS NOT NULL GROUP BY 1 ORDER BY MIN(t.seasons)"#,
+         FROM t JOIN coaches co ON co._row = t.c JOIN programs cp ON cp._row = co.job__employer__College WHERE co.job__role = 'HeadCoach' AND cp.division = 'FBS' GROUP BY 1 ORDER BY MIN(t.seasons)"#,
         says: None,
         needs: W,
         open: "",

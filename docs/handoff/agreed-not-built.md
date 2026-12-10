@@ -69,11 +69,10 @@ Agreed 2026-12-06 (decisions section 42, `docs/design/developer-loop.md`). Wave 
 
 ## 4. National recruiting (NR)
 
-Agreed 2026-12-06 (decisions section 42, `docs/design/national-recruiting.md`). NR5 and NR7 (2026-12-10), NR13 and NR14 are built.
+Agreed 2026-12-06 (decisions section 42, `docs/design/national-recruiting.md`). NR1, NR5 and NR7 (2026-12-10), NR13 and NR14 are built.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| NR1 | Your staff's map reads where the talent is, not only your footprint | Not started | Nothing (DL1 built) |
 | NR3 | Your coaching tree brings names from across the country | Not started | Nothing (DL1 built) |
 | NR2 | The national power schools | Not started | NR wave 2 |
 | NR4 | Junior college and prep school coaches | Not started | NR wave 2 |
@@ -123,7 +122,7 @@ Agreed 2026-12-08 ("don't ask what real life answers"), one entry per thread; re
 | L2 College structure | Group of 5 schools all spend about the same; FBS champions concentrate over a decade; the Heisman and MVP go to quarterbacks half as often as real; quarterbacks as first picks | Prestige drift PR 935 |
 | L4 Roster calls | NFL clubs' draft doesn't read the coaches' calls; a roster call doesn't read a position move, health or money; NFL staffs don't install by their roster's fit; a coach hired after last season reads as "one season" | #930, #917, spring releases #949 |
 | L5 Talks | "I'll show you the film" fails on a call; "he gives you nothing" under a warm reply; no voicemail; a recruit's leverage reaches only his tone; a guarded recruit tells wants in a typed talk; booster lines name people who don't exist; the position coach in his room doesn't speak; the high school holdover room is empty; the old interview never names a candidate's scheme; a candidate takes less than his own number; a man who said he'll enter the portal reads at the base rate | Every question answered #925 |
-| L6 Screens | Plans that land later never say when; "Asking for you" shows nothing; columns can't be sorted; the 400-row cap; Ground's counts show late; Go to chips ignore your seat; agent desk names are plain; no one number helper; class clashes; team abbreviations | #916, #931 |
+| L6 Screens | "Asking for you" shows nothing; columns can't be sorted; the 400-row cap; Ground's counts show late; Go to chips ignore your seat; agent desk names are plain; no one number helper; class clashes; team abbreviations | #916, #931, plans that land later #959 |
 | L7 Memory and size | The autosave reads the whole world; resident memory 0.4 GB over the heap; retired careers kept whole | Bonds store #932; updates PR 940 |
 | L8 Money | A season's tape barely moves a college price; no revenue step when a media deal starts; an expansion club adds no revenue; House designations | NIL medians #924 |
 
@@ -178,9 +177,8 @@ Found but never asked: the skills that pay too much (a back's speed two to four 
 | C7 | Measure Capital on a world | 2026-11-17 | Not started | Waiting on Cain's cost yes |
 | G12 | The favors trial (six 30-year worlds); favors stay off until it passes | 2026-11-15 | Not run | Waiting on Cain's cost yes |
 | M3 | Memory diet item 13: 8-byte numbers stored in 4 | 2026-11-17 | Not started | Every engine lane merged; never beside a world build |
-| Checkdown | The passer checks down a third as often as real | 2026-12-09 | Started (thread) | Zone holds (PR 910, merged) |
 | Height in contested catches | A tall receiver's frame counts at the catch point on chest-high balls too, as the defender's does | 2026-12-09 | Traced and tried 2026-12-10, stopped after two tries; next size proposed in `GAPS.md` | Nothing |
-| Route running against zone | The zone defender's read of a route reads the route runner's Route Running, not only his own | 2026-12-09 | Traced 2026-12-10 (`GAPS.md`) | The checkdown lane |
+| Route running against zone | The zone defender's read of a route reads the route runner's Route Running, not only his own | 2026-12-09 | Traced 2026-12-10 (`GAPS.md`) | Nothing (the checkdown lane built 2026-12-10) |
 | Fast receivers' deep targets | The fastest receiver lines up where the call's deepest route runs | 2026-12-09 | Traced 2026-12-10 (`GAPS.md`) | Nothing |
 
 ## 10b. The coaching carousel (from the CL7 world measure)
@@ -253,7 +251,7 @@ Each was agreed with its design and is written only as a "Not built" note.
 - World measures: the January portal fix (thread), DL6 and NR15 "before" read (thread).
 - Realism audit 8 (PR 936), 10 (PR 935, also L2) and 16 (PR 927). Engine gaps 23 zone holds (PR 910) and 26 air yards (PR 922). Throws past the end line (trace thread).
 - L7 updates (PR 940).
-- New lanes of 2026-12-09: Just-met bonds dropped (PR 938), the schedule in a program's name (PR 943). New minor bugs (thread).
+- New lanes of 2026-12-09: New minor bugs (thread).
 
 ## 16. Checked and built (where `CLAUDE.md` reads otherwise)
 
