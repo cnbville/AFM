@@ -359,7 +359,9 @@ pub(crate) fn day(w: &mut World, prog: usize, d: Date) -> bool {
         // A flight's first day loses half the schools to the airport.
         let first = (0..k).all(|j| r.days & (1 << j) == 0);
         let mut n = areas::schools_a_day(r.area) as usize;
-        if win == Window::Fall && d.weekday() == Weekday::Fri {
+        if win == Window::Fall && d.weekday() == Weekday::Fri || r.power {
+            // A Friday night is one game; a national school (NR2) is the
+            // whole day at that one school.
             n = 1;
         } else if r.flight && first {
             n = n.div_ceil(2).max(1);
@@ -398,6 +400,11 @@ pub(crate) fn day(w: &mut World, prog: usize, d: Date) -> bool {
                 {
                     kids.push(i);
                 }
+            }
+            // A day at a national school (NR2): the board's kids there
+            // first, a dozen in all.
+            if r.power {
+                kids.truncate(crate::world::ground::power::STOP_KIDS);
             }
             lines.push(visit(w, prog, man, h, &kids, d));
         }

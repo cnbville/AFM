@@ -20,6 +20,7 @@
 pub mod asks;
 pub mod built;
 pub mod catalogue;
+pub mod heard;
 pub mod judge;
 pub mod reasons;
 pub mod warn;

@@ -548,6 +548,10 @@ pub struct Turn {
     pub weighed: Vec<(Offer, Weighed)>,
     /// Promises logged this turn (P1's indexes).
     pub promised: Vec<u32>,
+    /// Promises the game can't hold you to, each with why in words for
+    /// "Heard as" (custom promises lane PW2: "the game doesn't keep his
+    /// jersey number"). Each stays a talking point.
+    pub unheld: Vec<String>,
     /// Each request and his answer, and what ran.
     pub asked: Vec<(Request, Willing, Option<Ran>)>,
     /// Each ask put to someone else in the room, and that man's answer
