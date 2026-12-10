@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.896", date: "10 Dec", title: "Promises in your own words (custom promises PW1) and 4 more",
+    notes: [
+      "The coaches on your staff now know where they stand when you sit down with them. A coordinator coming off a bad season owns his numbers instead of arguing, and everyone talks to you with the respect a head coach gets.",
+      "A coach on your staff weighs his own hand before a talk: his record against what this level expects, whether his deal is ending, whether anyone else wants him and who decides his future.",
+      "Press him on his numbers when they're bad and it hits home: he owns it, and asking costs you no trust.",
+      "A coach with a weak hand asks for nothing and will take a smaller deal to keep his job. One with a strong record still pushes back.",
+      "Respect for you as head coach runs through every talk, in each person's own way, and wears thin only when the relationship has turned nasty.",
+      "Zone defenders now grab, shove and get flagged like real ones, so the flags you see on pass plays come from every coverage, not just man.",
+    ],
+  },
+  {
     v: "0.2.891", date: "10 Dec", title: "NFL front offices hear their coaches before free agency (logic lane L4)",
     notes: [
       "NFL clubs now listen to their coaches before free agency. Veterans the staff won't keep are released in the spring, so more real names reach the market when the league year opens.",

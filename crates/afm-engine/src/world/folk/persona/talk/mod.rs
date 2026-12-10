@@ -25,6 +25,7 @@
 
 pub mod between;
 pub mod channels;
+pub mod everyone;
 pub mod feel;
 pub mod hits;
 pub mod items;

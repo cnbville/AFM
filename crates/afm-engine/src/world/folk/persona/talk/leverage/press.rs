@@ -20,7 +20,7 @@
 //! own, in the second person; the reasons under his question are yours.
 //! Every size is Claude's (proposed, not confirmed).
 
-use super::{CASE_BAR, Decides, Factor, HAND_BAR, Hand, Leverage, Part, RECORD_BOTTOM, RECORD_TOP, sum};
+use super::{CASE_BAR, Decides, Factor, Frame, HAND_BAR, Hand, Leverage, Part, RECORD_BOTTOM, RECORD_TOP, sum};
 use crate::world::World;
 use crate::world::folk::cast::{self, Cast, CastRef, Role as CastRole};
 use crate::world::folk::persona::Them;
@@ -214,6 +214,7 @@ fn finish(r: CastRef, term: u16, heat: f32, b: Built) -> (Leverage, Vec<String>)
         case,
         hand,
         factors: b.f,
+        frame: Frame::Job,
     };
     (l, b.yours)
 }

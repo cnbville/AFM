@@ -28,7 +28,7 @@
 //! home), never a rating or a dollar figure. Every size is Claude's
 //! (proposed, not confirmed).
 
-use super::{CASE_BAR, Decides, Factor, HAND_BAR, Hand, Leverage, Part, push, sum};
+use super::{CASE_BAR, Decides, Factor, Frame, HAND_BAR, Hand, Leverage, Part, push, sum};
 use crate::calendar::Date;
 use crate::calendar::text::date_words;
 use crate::world::background::Decider;
@@ -157,7 +157,17 @@ pub(super) fn read(w: &World, id: u32) -> Option<Leverage> {
     let (stake, decides, on_the_line, f) = build(w, i, &v)?;
     let case = Hand::of(sum(&f, Some(Part::Case)), CASE_BAR);
     let hand = Hand::of(sum(&f, None), HAND_BAR);
-    Some(Leverage { him: Them::Player(id), stake: stake.into(), decides, on_the_line, case, hand, factors: f })
+    // A recruit's stance is his own (`stance`), past the shared frame.
+    Some(Leverage {
+        him: Them::Player(id),
+        stake: stake.into(),
+        decides,
+        frame: Frame::Job,
+        on_the_line,
+        case,
+        hand,
+        factors: f,
+    })
 }
 
 /// Who he is to you, what rides on it and his factors, in `v`'s words.
@@ -695,6 +705,7 @@ pub(super) fn family(w: &World, s: Option<&Scene>, id: u32, slot: u8) -> Option<
         him: Them::Kin(id, slot),
         stake: format!("{stake}{who}"),
         decides,
+        frame: Frame::Job,
         on_the_line,
         case,
         hand,
