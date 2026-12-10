@@ -212,8 +212,8 @@ fn programs(w: &World) -> String {
         for x in g {
             let _ = write!(s, ",{x:.2}");
         }
-        for k in 0..8 {
-            let _ = write!(s, ",{:.2}", rec(p.position_coaches[k]));
+        for &c in &p.position_coaches {
+            let _ = write!(s, ",{:.2}", rec(c));
         }
         s.push('\n');
     }
