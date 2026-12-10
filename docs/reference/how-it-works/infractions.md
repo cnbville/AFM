@@ -1,6 +1,6 @@
 # Infractions: how it works today
 
-Checked against main at d8be953 on 2026-12-09, with lane IF0 (the rule book, the real targets and the measure) before it merged. Lane IF1 (one store) checked over main ab2c1eb on 2026-12-09, before it merged. C15's paid exits in the store checked over main df71c5a on 2026-12-09, before it merged. Lane IF3 (the knowers) checked over main 39d709d on 2026-12-10, before it merged.
+Checked against main at d8be953 on 2026-12-09, with lane IF0 (the rule book, the real targets and the measure) before it merged. Lane IF1 (one store) checked over main ab2c1eb on 2026-12-09, before it merged. C15's paid exits in the store checked over main df71c5a on 2026-12-09, before it merged. Lane IF3 (the knowers) checked over main 9de934c on 2026-12-10, before it merged.
 
 Paths are relative to `crates/afm-engine/src/` unless they start with `crates/`, `data/` or `docs/`.
 

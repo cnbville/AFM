@@ -756,6 +756,10 @@ fn live(a: &Act, today: Date) -> bool {
         && pursued(a.rule, today)
 }
 
+/// An act that came out this month: its place in the store, where, and who
+/// told with his part (none when the eyes found it).
+type Found = (u32, Channel, Option<(Party, Part)>);
+
 /// The first of each month: the paper trail, the press, the law and a
 /// rival find some acts; each knower of the rest keeps it or tells. What
 /// comes out is a lead.
@@ -765,7 +769,7 @@ pub(crate) fn month(w: &mut World) {
     let tick = (y as u64) * 12 + m as u64;
     let s = seed(w, 0x20);
     let you = makeup::your_coach(w);
-    let found: Vec<(u32, Channel, Option<(Party, Part)>)> = {
+    let found: Vec<Found> = {
         let w: &World = w;
         let under = investigated(w, today);
         let glass = tampered(w, today);
