@@ -1,0 +1,162 @@
+{
+ "source": "FTN charting (nflverse ftn_charting) joined to nflverse play-by-play, participation (NGS time to throw) and players, NFL regular seasons 2022-2024",
+ "seasons": [
+  2022,
+  2023,
+  2024
+ ],
+ "targets": 50843,
+ "targets_designed_out": 45355,
+ "classes": {
+  "first_read": {
+   "share": 0.618,
+   "time_to_throw": 2.374,
+   "time_to_throw_median": 2.3,
+   "air_yards": 10.68,
+   "catch": 0.648,
+   "yards_a_target": 8.238,
+   "int": 0.0273,
+   "groups": {
+    "WR": 0.778,
+    "TE": 0.162,
+    "back": 0.047
+   }
+  },
+  "later_read": {
+   "share": 0.141,
+   "time_to_throw": 2.984,
+   "time_to_throw_median": 2.9,
+   "air_yards": 10.957,
+   "catch": 0.597,
+   "yards_a_target": 7.744,
+   "int": 0.0333,
+   "groups": {
+    "WR": 0.715,
+    "TE": 0.19,
+    "back": 0.08
+   }
+  },
+  "checkdown": {
+   "share": 0.172,
+   "time_to_throw": 2.888,
+   "time_to_throw_median": 2.803,
+   "air_yards": 0.742,
+   "catch": 0.821,
+   "yards_a_target": 5.628,
+   "int": 0.0071,
+   "groups": {
+    "WR": 0.174,
+    "TE": 0.175,
+    "back": 0.64
+   }
+  },
+  "scramble_drill": {
+   "share": 0.07,
+   "time_to_throw": 4.812,
+   "time_to_throw_median": 4.7,
+   "air_yards": 12.477,
+   "catch": 0.531,
+   "yards_a_target": 8.058,
+   "int": 0.0359,
+   "groups": {
+    "WR": 0.659,
+    "TE": 0.185,
+    "back": 0.138
+   }
+  }
+ },
+ "backs": {
+  "share_of_targets": 0.183,
+  "share_of_targets_designed_out": 0.16,
+  "by_class_designed_out": {
+   "first_read": 0.18,
+   "later_read": 0.071,
+   "checkdown": 0.689,
+   "scramble_drill": 0.061
+  },
+  "designed_share_of_theirs": 0.223
+ },
+ "checkdown_by_down": {
+  "1": 0.197,
+  "2": 0.181,
+  "3": 0.138,
+  "4": 0.061
+ },
+ "checkdown_third_down_by_distance": {
+  "1-3": 0.088,
+  "4-6": 0.096,
+  "7-10": 0.133,
+  "11+": 0.269
+ },
+ "checkdown_by_coverage": {
+  "man": 0.087,
+  "zone": 0.227
+ },
+ "classes_by_coverage": {
+  "man": {
+   "first_read": 0.714,
+   "later_read": 0.131,
+   "checkdown": 0.087,
+   "scramble_drill": 0.069,
+   "share_of_throws": 0.394
+  },
+  "zone": {
+   "first_read": 0.555,
+   "later_read": 0.147,
+   "checkdown": 0.227,
+   "scramble_drill": 0.071,
+   "share_of_throws": 0.605
+  }
+ },
+ "checkdown_by_rushers": {
+  "3": 0.167,
+  "4": 0.194,
+  "5": 0.118,
+  "6": 0.072,
+  "7": 0.058
+ },
+ "in_pocket_by_time_to_throw": {
+  "<2.0": {
+   "first_read": 0.882,
+   "later_read": 0.039,
+   "checkdown": 0.079,
+   "scramble_drill": 0.0,
+   "share_of_throws": 0.257
+  },
+  "2.0-2.5": {
+   "first_read": 0.735,
+   "later_read": 0.114,
+   "checkdown": 0.149,
+   "scramble_drill": 0.003,
+   "share_of_throws": 0.279
+  },
+  "2.5-3.0": {
+   "first_read": 0.573,
+   "later_read": 0.191,
+   "checkdown": 0.23,
+   "scramble_drill": 0.006,
+   "share_of_throws": 0.239
+  },
+  "3.0-3.5": {
+   "first_read": 0.46,
+   "later_read": 0.239,
+   "checkdown": 0.276,
+   "scramble_drill": 0.025,
+   "share_of_throws": 0.141
+  },
+  "3.5-4.0": {
+   "first_read": 0.36,
+   "later_read": 0.269,
+   "checkdown": 0.296,
+   "scramble_drill": 0.075,
+   "share_of_throws": 0.056
+  },
+  "4.0+": {
+   "first_read": 0.165,
+   "later_read": 0.258,
+   "checkdown": 0.276,
+   "scramble_drill": 0.301,
+   "share_of_throws": 0.028
+  }
+ }
+}
