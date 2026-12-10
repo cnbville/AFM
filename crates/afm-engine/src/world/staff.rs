@@ -3415,7 +3415,8 @@ fn his_old_program(w: &World, e: Employer) -> Option<usize> {
 const NAMES_STEP: f64 = 0.05;
 
 /// The names a search for head coach `c`'s job would call who are hotter
-/// than him (`hotness`) and would take it: your boss's way out in a talk
+/// than him (`hotness`, every name read as that search reads it, his job's
+/// level's eyes) and would take it: your boss's way out in a talk
 /// (leverage lane LV5), from the searches' own lists (`candidate_pool`).
 /// At a college: head coaches at his level or a level down whose own job
 /// is no bigger, his level's coordinators, an FBS job also the NFL's
@@ -3483,9 +3484,12 @@ pub(crate) fn hotter_names(w: &World, c: usize) -> Option<(usize, Vec<usize>)> {
     list.retain(|&k| k != c);
     list.sort_unstable();
     list.dedup();
-    let mine = hotness(w, c);
-    let hotter: Vec<usize> = list.into_iter().filter(|&k| hotness(w, k) > mine).collect();
-    Some((hotter.len(), hottest(w, &hotter, 2)))
+    // Every name as the search for his job would see it (`employer_seen`),
+    // his own too.
+    let reader = employer_seen(w, job.employer);
+    let mine = hotness(w, c, reader);
+    let hotter: Vec<usize> = list.into_iter().filter(|&k| hotness(w, k, reader) > mine).collect();
+    Some((hotter.len(), hottest(w, &hotter, 2, reader)))
 }
 
 fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, buzz: &[usize]) -> Vec<usize> {
