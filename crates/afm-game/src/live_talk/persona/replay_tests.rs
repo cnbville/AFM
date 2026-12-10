@@ -736,7 +736,7 @@ fn replay_talks_on_the_real_model() {
         // How a room's meeting went, however it ended (GM1): wrapped up
         // here when the script didn't end it.
         let room = g.world.as_ref().and_then(|w| w.folk.scenes.iter().find(|s| s.id == id).cloned());
-        if let Some(s) = room.filter(|s| afm_engine::world::folk::persona::gameday::group::is_group(s)) {
+        if let Some(s) = room.filter(afm_engine::world::folk::persona::gameday::group::is_group) {
             if !s.done {
                 let _ = g.call("talk_wrap", &json!({ "id": id }));
             }

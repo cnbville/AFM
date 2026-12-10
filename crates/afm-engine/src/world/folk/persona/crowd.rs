@@ -1318,7 +1318,7 @@ pub const HELD_DAYS: i32 = 1;
 /// at most one a line, never one already on your calendar. Returns him,
 /// for the meeting's summary (GM1).
 pub fn held(w: &mut World, held: &[Them]) -> Option<Them> {
-    let Some(team) = Team::seat(w) else { return None };
+    let team = Team::seat(w)?;
     let d = w.today.add(HELD_DAYS);
     for x in held {
         let Them::Player(id) = *x else { continue };
