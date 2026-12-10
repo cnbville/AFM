@@ -251,11 +251,11 @@ Each was agreed with its design and is written only as a "Not built" note.
 
 ## 15. Started, not merged (so nobody starts them twice)
 
-- World measures: HS5 (thread), the January portal fix (thread), DL6 and NR15 "before" read (thread).
+- World measures: the January portal fix (thread), DL6 and NR15 "before" read (thread).
 - Realism audit 8 (PR 936), 10 (PR 935, also L2) and 16 (PR 927). Engine gaps 23 zone holds (PR 910) and 26 air yards (PR 922). Throws past the end line (trace thread).
 - L7 updates (PR 940).
 - New lanes of 2026-12-09: Just-met bonds dropped (PR 938), the schedule in a program's name (PR 943). New minor bugs (thread).
 
 ## 16. Checked and built (where `CLAUDE.md` reads otherwise)
 
-Talk negotiation NG1-NG6 (#546, #567). Progression, both designs (#456 to #518). Live talks N0-N7. Every Ground lane (G1a-G11b, S1-S8). Hands-on J1-J24. Coach life CL1-CL7 and CS1. Value model VM0-VM3. High school HS1-HS4. The 2026-12-08 engine gaps list, except the open pull requests above.
+Talk negotiation NG1-NG6 (#546, #567). Progression, both designs (#456 to #518). Live talks N0-N7. Every Ground lane (G1a-G11b, S1-S8). Hands-on J1-J24. Coach life CL1-CL7 and CS1. Value model VM0-VM3. High school HS1-HS4, and HS5 measured on a world (#972). The 2026-12-08 engine gaps list, except the open pull requests above.
