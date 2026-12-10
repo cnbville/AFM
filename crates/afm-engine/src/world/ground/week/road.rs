@@ -378,6 +378,9 @@ pub(crate) fn day(w: &mut World, prog: usize, d: Date) -> bool {
         if let Some(l) = left.as_mut() {
             *l -= 1;
         }
+        // The area is one your men worked this year (national recruiting
+        // NR1: the news you keep follows it, a metro trip waits on it).
+        crate::world::ground::staff::note_worked(w, r.area, d);
         // One man out one day is one day, however many schools (NCAA).
         match win {
             Window::Spring => w.scouting.dept.eval_days.2 += 1,
