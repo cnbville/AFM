@@ -113,5 +113,5 @@ A coach on your staff (`leverage.rs`):
 
 ## Lanes
 
-- **LV1** (this lane): the shared read, the stance, the fair challenge, asks, gives, wants and line facts; respect for every kind; a coach on your staff filled in; replayed on Cain's McNeil talk (replay facet `mcneil`).
+- **LV1** (this lane): the shared read, the stance, the fair challenge, asks, gives, wants and line facts; respect for every kind; a coach on your staff filled in; Cain's McNeil talk held by tests on the game's side; the replay on the real model (facet `mcneil`) waits for a valid key (the API rejected it on 2026-12-10).
 - **LV2** your players, **LV3** recruits and transfers (after WA1), **LV4** parents (after WA1), **LV5** your boss, **LV6** agents and GMs, **LV7** boosters, **LV8** the press, **LV9** everyone else. One fresh thread each, after LV1 merges. Each fills its kind's factors in `leverage::read`, so the shared parts reach it with no new code of their own.
