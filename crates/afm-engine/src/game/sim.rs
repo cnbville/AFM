@@ -1396,6 +1396,12 @@ pub struct Notes {
     /// tapes): the tape shows his Play Recognition from it.
     #[serde(skip)]
     pub eyes_on_blitz: Vec<u32>,
+    /// Every man a defender had in man coverage at the snap
+    /// (`scrimmage::man_job` reads his route running against him), on plays
+    /// that keep frames only (film tapes): the tape shows a blocker's route
+    /// running from it.
+    #[serde(skip)]
+    pub manned: Vec<u32>,
     /// Every pass blocker with each rush move his block was weighed
     /// against (`block_base`), on plays that keep frames only (film tapes):
     /// every move for the man a rusher picked his move against

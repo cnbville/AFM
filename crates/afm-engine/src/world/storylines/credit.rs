@@ -467,8 +467,7 @@ fn tally(w: &mut World, season: i32, good: bool) {
 /// Your reputation moves: on your coach record, the one place it lives.
 pub(crate) fn reputation(w: &mut World, by: f64) {
     let Some(c) = super::super::stories::seat_coach(w) else { return };
-    let co = &mut w.coaches[c];
-    co.reputation = (co.reputation + by).clamp(1.0, 20.0);
+    crate::world::staff::nudge_standing(w, c, by);
 }
 
 /// Your boss's trust moves on the stories he cares about.

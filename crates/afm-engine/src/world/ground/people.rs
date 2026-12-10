@@ -6,7 +6,10 @@
 //!   `Life::Trainer` and `Life::Camp`), each with his clients or his team;
 //! - each school's counselor (a person per school and tenure);
 //! - a recruit's family, which keeps one memory for every brother;
-//! - prep school coaches (the real postgraduate programs).
+//! - prep school coaches (the real postgraduate programs);
+//! - your own players from away, who tell you about the kids back home
+//!   (national recruiting lane NR5, `from_away.rs`): never on the ladder,
+//!   since his standing with your staff is his bond with your coaches.
 //!
 //! People are made when they matter, from what the world already has (a
 //! coach's loyalty and recruiting eye, a former player's eye and how
@@ -41,6 +44,9 @@ pub enum Who {
     Family(u32),
     /// A prep school's head coach, by the school's place in `PREPS`.
     Prep(u16),
+    /// One of your players, by player id: a teller for the kids back home
+    /// (national recruiting lane NR5, `from_away.rs`).
+    Player(u32),
 }
 
 /// Who holds a memory (GR29): a program (its ties stay when its men go)
@@ -67,6 +73,8 @@ pub enum Kind {
     Counselor,
     Family,
     Prep,
+    /// One of your players (lane NR5).
+    Player,
 }
 
 impl Kind {
@@ -82,6 +90,7 @@ impl Kind {
             Kind::Counselor => "counselor",
             Kind::Family => "family",
             Kind::Prep => "prep school coach",
+            Kind::Player => "your player",
         }
     }
 }
@@ -103,6 +112,9 @@ pub enum Agenda {
     MovingUp,
     /// Another college staff: places for its leavers and its no's.
     Leavers,
+    /// Your player: his old teammates and his family back home seen
+    /// (lane NR5).
+    Teammates,
 }
 
 impl Agenda {
@@ -115,6 +127,7 @@ impl Agenda {
             Agenda::Family => "wants what the family wants",
             Agenda::MovingUp => "needs homes for his kids moving up",
             Agenda::Leavers => "needs homes for his leavers and his no's",
+            Agenda::Teammates => "wants his old teammates and his family back home seen",
         }
     }
 }
@@ -145,6 +158,7 @@ fn salt(who: Who) -> [u64; 2] {
         Who::Counselor(h) => [4, h as u64],
         Who::Family(k) => [5, k as u64],
         Who::Prep(k) => [6, k as u64],
+        Who::Player(id) => [7, id as u64],
     }
 }
 
@@ -165,6 +179,9 @@ pub fn makeup(w: &World, who: Who) -> Makeup {
             let t = w.people[i].player.personality.traits.get(Trait::Loyalty);
             (0.5 * (t - 1.0) / 19.0 + 0.5 * u(1)) as f32
         }),
+        // Your player's is his own.
+        Who::Player(id) => folk::person(w, id)
+            .map_or(u(1) as f32, |i| ((w.people[i].player.personality.traits.get(Trait::Loyalty) - 1.0) / 19.0) as f32),
         _ => u(1) as f32,
     };
     // Warmth leans on loyalty: a loyal man warms to the staff that shows up.
@@ -180,6 +197,8 @@ pub fn makeup(w: &World, who: Who) -> Makeup {
         },
         Who::Counselor(_) => 10 * 60 + (u(4) * 60.0) as u16,
         Who::Prep(_) => 15 * 60 + (u(4) * 60.0) as u16,
+        // Your player stops by his position coach's office after practice.
+        Who::Player(_) => 17 * 60 + (u(4) * 60.0) as u16,
         Who::Trainer(_) | Who::SevenOnSeven(_) | Who::Family(_) => 19 * 60 + (u(4) * 90.0) as u16,
     };
     // His eye and how straight he talks: a coach's recruiting rating and
@@ -197,6 +216,12 @@ pub fn makeup(w: &World, who: Who) -> Makeup {
         Who::Counselor(_) => (8.0 + 3.0 * u(5) as f32, 14.0 + 5.0 * u(6) as f32),
         Who::Family(_) => (4.0 + 6.0 * u(5) as f32, 6.0 + 10.0 * u(6) as f32),
         Who::Prep(_) => (9.0 + 6.0 * u(5) as f32, 6.0 + 10.0 * u(6) as f32),
+        // Your player's are the ones he keeps when his playing days end
+        // (`former::eye_straight`): his football IQ and his makeup.
+        Who::Player(id) => folk::person(w, id).map_or((10.0, 10.0), |i| {
+            let (e, s) = crate::world::former::eye_straight(w.options.seed, &w.people[i]);
+            (e as f32, s as f32)
+        }),
     };
     let agenda = match kind(w, who) {
         Kind::HsHead | Kind::HsCoordinator | Kind::HsCoach => Agenda::HisKids,
@@ -206,6 +231,7 @@ pub fn makeup(w: &World, who: Who) -> Makeup {
         Kind::SevenOnSeven => Agenda::Exposure,
         Kind::Counselor => Agenda::Graduates,
         Kind::Family => Agenda::Family,
+        Kind::Player => Agenda::Teammates,
     };
     Makeup { warmth, loyal, grudge, hour, eye: eye.clamp(1.0, 20.0), straight: straight.clamp(1.0, 20.0), agenda }
 }
@@ -246,14 +272,16 @@ pub fn kind(w: &World, who: Who) -> Kind {
         Who::Counselor(_) => Kind::Counselor,
         Who::Family(_) => Kind::Family,
         Who::Prep(_) => Kind::Prep,
+        Who::Player(_) => Kind::Player,
     }
 }
 
 /// Whether he is on Ground's ladder as a person you work (a coach at a
 /// four-year college is a colleague first: his standing is your network's
-/// tie to him, `standing::derived`).
+/// tie to him, `standing::derived`; your own player's is his bond with
+/// your coaches, lane NR5).
 pub fn on_ground(w: &World, who: Who) -> bool {
-    kind(w, who) != Kind::College
+    !matches!(kind(w, who), Kind::College | Kind::Player)
 }
 
 /// The school a person works at now.
@@ -262,13 +290,15 @@ pub fn school(w: &World, who: Who) -> Option<usize> {
         Who::Coach(c) => coach_school(w, c as usize).map(|s| s.0),
         Who::Counselor(h) => Some(h as usize),
         Who::Family(k) => folk::person(w, k).map(|i| w.people[i].hs),
-        Who::Trainer(_) | Who::SevenOnSeven(_) | Who::Prep(_) => None,
+        Who::Trainer(_) | Who::SevenOnSeven(_) | Who::Prep(_) | Who::Player(_) => None,
     }
 }
 
-/// The state he works in.
+/// The state he works in (your player: the state he played high school
+/// football in).
 pub fn state(w: &World, who: Who) -> Option<usize> {
     match who {
+        Who::Player(id) => folk::person(w, id).and_then(|i| w.high_schools.get(w.people[i].hs)).map(|s| s.state),
         Who::Trainer(f) | Who::SevenOnSeven(f) => w.formers.get(f).map(|x| x.area as usize),
         Who::Prep(k) => PREPS.get(k as usize).and_then(|p| state_index(p.2)),
         Who::Coach(c) => match employer(w, c as usize)? {
@@ -472,8 +502,18 @@ pub fn seven_of(w: &World, person: usize) -> Option<Who> {
 }
 
 fn pick_former(w: &World, state: usize, life: Life, kid: u32) -> Option<u32> {
-    let pool: Vec<u32> =
-        w.formers.list.iter().filter(|f| f.life == life && f.area as usize == state).map(|f| f.id).collect();
+    pick_in(w, &former_pool(w, state, life), life, kid)
+}
+
+/// The trainers or 7v7 men in a state, in the formers' order: the pool a
+/// kid's man is picked from (`pick_in`). A pass over many kids of one
+/// state gathers it once.
+pub(crate) fn former_pool(w: &World, state: usize, life: Life) -> Vec<u32> {
+    w.formers.list.iter().filter(|f| f.life == life && f.area as usize == state).map(|f| f.id).collect()
+}
+
+/// A kid's man from his state's pool, the same one every time.
+pub(crate) fn pick_in(w: &World, pool: &[u32], life: Life, kid: u32) -> Option<u32> {
     if pool.is_empty() {
         return None;
     }
@@ -522,6 +562,7 @@ pub fn name(w: &World, who: Who) -> String {
             .0
             .replacen("Ms. ", "Coach ", 1)
             .replacen("Mr. ", "Coach ", 1),
+        Who::Player(id) => folk::person(w, id).map_or_else(|| "A player".into(), |i| w.people[i].name.clone()),
     }
 }
 
@@ -533,6 +574,7 @@ pub fn heritage(w: &World, who: Who) -> Ethnicity {
         Who::Counselor(h) => made_name(w, counselor(w, h, w.year).1, 0.75).1,
         Who::Family(k) => folk::person(w, k).map_or(Ethnicity::White, |i| w.people[i].ethnicity),
         Who::Prep(k) => made_name(w, super::key(&[0x93EB, k as u64, (w.year / 6) as u64]), 0.05).1,
+        Who::Player(id) => folk::person(w, id).map_or(Ethnicity::White, |i| w.people[i].ethnicity),
     }
 }
 
@@ -543,6 +585,7 @@ pub fn looks(w: &World, who: Who) -> crate::world::looks::Looks {
     match who {
         Who::Coach(c) => Looks::coach(w.options.seed, c as usize),
         Who::Trainer(f) | Who::SevenOnSeven(f) => Looks::new(w.options.seed, f),
+        Who::Player(id) => folk::person(w, id).map_or(Looks(1), |i| w.people[i].looks),
         _ => Looks((super::key(&[0x10C5, salt(who)[0], salt(who)[1]]) as u32).max(1)),
     }
 }
@@ -563,6 +606,25 @@ pub fn role(w: &World, who: Who) -> String {
         Who::Counselor(h) => format!("counselor at {}", w.school_name(h as usize)),
         Who::Family(_) => format!("{} decides", family_voice(w, who)),
         Who::Prep(k) => format!("head coach at {}", PREPS.get(k as usize).map_or("a prep school", |p| p.0)),
+        Who::Player(id) => player_role(w, id),
+    }
+}
+
+/// Your player in words: "your sophomore cornerback, from Union in
+/// Oklahoma"; a man who left you, where he played.
+fn player_role(w: &World, id: u32) -> String {
+    let Some(i) = folk::person(w, id) else { return "a player".into() };
+    let p = &w.people[i];
+    let from = w.high_schools.get(p.hs).map_or_else(String::new, |s| {
+        let state = crate::world::folk::facts::state_name(w.states.get(s.state).map_or("", |x| x.code.as_str()));
+        format!(", from {} in {state}", w.school_name(p.hs))
+    });
+    let spot = crate::world::folk::claims::words::spot(p.player.position);
+    let yours = super::leads::seat(w).is_some_and(|prog| p.stage == Stage::College && p.college == Some(prog));
+    if yours {
+        format!("your {} {spot}{from}", crate::world::folk::facts::class_words(w, i))
+    } else {
+        format!("{spot}, once yours{from}")
     }
 }
 
@@ -597,6 +659,13 @@ pub fn ties(w: &World, who: Who) -> Vec<Who> {
         (Who::Trainer(_) | Who::SevenOnSeven(_), _) => {
             for i in clients(w, who, 4) {
                 v.extend(head_coach_of(w, w.people[i].hs));
+            }
+        }
+        // Your player: his old head coach and the 7v7 man he ran with.
+        (Who::Player(id), _) => {
+            if let Some(i) = folk::person(w, id) {
+                v.extend(head_coach_of(w, w.people[i].hs));
+                v.extend(super::from_away::seven_man(w, i).map(Who::SevenOnSeven));
             }
         }
         _ => {}
@@ -642,6 +711,7 @@ pub fn wants(w: &World, who: Who) -> Vec<&'static str> {
         Kind::SevenOnSeven => vec!["his team seen", "offers for his players"],
         Kind::Counselor => vec!["a kid placed where he'll graduate"],
         Kind::Family => family_wants(w, who),
+        Kind::Player => vec!["his old teammates seen", "his family's kids looked after", "to be taken seriously"],
     }
 }
 
@@ -712,6 +782,15 @@ pub fn life(w: &World, who: Who) -> Vec<String> {
         Who::Prep(k) => {
             if let Some(p) = PREPS.get(k as usize) {
                 v.push(format!("{}, {}", p.1, p.2));
+            }
+        }
+        Who::Player(id) => {
+            if let Some(i) = folk::person(w, id) {
+                let p = &w.people[i];
+                if let Some(r) = p.last_role {
+                    v.push(format!("{} last season", r.name()));
+                }
+                v.push(super::from_away::doing_words(w, i).to_string());
             }
         }
     }

@@ -117,7 +117,10 @@ pub(crate) fn refresh(w: &mut World) {
     for c in 0..w.coaches.len() {
         let Some(job) = w.coaches[c].job else { continue };
         let Some(g) = group(w, job.employer, job.role) else { continue };
-        men.entry(g).or_default().push((c, hotness(w, c)));
+        // Ranked as his own level's market sees him (coach standing reads
+        // the résumé).
+        let reader = super::employer_seen(w, job.employer);
+        men.entry(g).or_default().push((c, hotness(w, c, reader)));
     }
     let mut read: Vec<(u32, f32)> = Vec::new();
     for (g, mut list) in men {
@@ -143,11 +146,13 @@ pub(crate) fn refresh(w: &mut World) {
 /// hotter than his (`hotness`, read live: the order the market read pairs
 /// to the pay lines). What a coach of yours knows of his own way out
 /// (leverage lane LV1). None for a man with no rung (a high school or
-/// another league's job) or alone on it.
+/// another league's job) or alone on it. Each man is read as his own
+/// level's market reads him, as `refresh` ranks them (coach standing reads
+/// the résumé).
 pub(crate) fn heat_place(w: &World, c: usize) -> Option<f64> {
     let job = w.coaches.get(c)?.job?;
     let g = group(w, job.employer, job.role)?;
-    let mine = super::hotness(w, c);
+    let mine = hotness(w, c, super::employer_seen(w, job.employer));
     let (mut n, mut hotter) = (0usize, 0usize);
     for (k, co) in w.coaches.iter().enumerate() {
         if k == c {
@@ -158,7 +163,7 @@ pub(crate) fn heat_place(w: &World, c: usize) -> Option<f64> {
             continue;
         }
         n += 1;
-        if super::hotness(w, k) > mine {
+        if hotness(w, k, super::employer_seen(w, j.employer)) > mine {
             hotter += 1;
         }
     }
@@ -248,8 +253,8 @@ pub(crate) fn auction(w: &World, c: usize, offer: f64, e: Employer, role: Role) 
         return None;
     }
     // It wants him back: his results at or over what was expected, or a
-    // name above the middle of the profession.
-    let good = co.recent.last().is_some_and(|&r| r >= 0.0) || co.reputation >= 11.0;
+    // name above the middle of the profession as his school sees him.
+    let good = co.recent.last().is_some_and(|&r| r >= 0.0) || super::standing_at(w, c, job.employer) >= 11.0;
     if !good || crate::world::folk::roll(w, 0xB1D5, (c as u64) << 20 ^ w.today.0 as u64) >= COUNTER_CHANCE {
         return None;
     }

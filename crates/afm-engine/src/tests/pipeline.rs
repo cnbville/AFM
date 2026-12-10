@@ -29,7 +29,7 @@ fn an_analysts_standing_moves_with_his_staffs_seasons() {
     c.reputation = 3.0;
     let shown = c.ability().head_coach_value();
     for _ in 0..8 {
-        c.junior_reputation(0.0);
+        c.junior_reputation(0.0, crate::world::coach::Seen::TOP);
     }
     assert!(c.reputation > 3.0 + 0.5 * (shown - 3.0), "{} toward {shown}", c.reputation);
     assert!(c.reputation <= shown + 1e-9);

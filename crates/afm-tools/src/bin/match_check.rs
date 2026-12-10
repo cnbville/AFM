@@ -11,7 +11,10 @@
 //! its teams are (realism audit item 6). On any teams: AFM_STARTERS=<points> prints the starters against
 //! the level's typical starter, AFM_TYPICAL=<spec> moves groups to him, and
 //! AFM_SEASONS=<games> reads the games as seasons (thousand-yard backs and
-//! receivers, the leaders, the Heisman voters' read). AFM_DOUBLES=1 counts
+//! receivers, the leaders, the Heisman voters' read). With a world's
+//! schedule, 0 games plays its every game once, a season (lane HS5; at `hs`
+//! each team's season margin spread as MaxPreps' read counts it, and
+//! AFM_HS_SCHED=world the world's own regular season). AFM_DOUBLES=1 counts
 //! double teams on the pass rush as ESPN does, with the plan's star and his
 //! line mates.
 
@@ -451,6 +454,9 @@ fn main() {
         _ => (synthetic_league(level, 32, seed), Vec::new()),
     };
     let pair = |g: usize| if sched.is_empty() { pair_of(g) } else { sched[g % sched.len()] };
+    // 0 games on a world's schedule: every game on it once, a season
+    // (lane HS5: each team's season margin needs all its games).
+    let games = if games == 0 && !sched.is_empty() { sched.len() } else { games };
     // AFM_DUMP=path writes the teams as a rosters file (the AFM_ROSTERS
     // format) and stops: with tools/rosters/export_rosters.py output it lets
     // a check swap one position group between test and world rosters.
@@ -557,6 +563,27 @@ fn main() {
             })
             .collect();
         println!("teams' starters overall by the size of the team dressed: {}", parts.join(" | "));
+        // Against its own schedule (lane HS5): each team's starters about
+        // its opponents' in the games played, the gaps its games are
+        // decided on.
+        if !sched.is_empty() {
+            let mut opp = vec![(0.0f64, 0.0f64); teams.len()];
+            for g in 0..games {
+                let (h, a) = pair(g);
+                opp[h].0 += q[a];
+                opp[h].1 += 1.0;
+                opp[a].0 += q[h];
+                opp[a].1 += 1.0;
+            }
+            let d: Vec<f64> =
+                (0..teams.len()).filter(|&t| opp[t].1 > 0.0).map(|t| q[t] - opp[t].0 / opp[t].1).collect();
+            let dm = d.iter().sum::<f64>() / d.len().max(1) as f64;
+            let dsd = (d.iter().map(|x| (x - dm).powi(2)).sum::<f64>() / d.len().max(1) as f64).sqrt();
+            println!(
+                "teams' starters overall against their opponents' in the games played: sd {dsd:.2} ({} teams)",
+                d.len()
+            );
+        }
         q.sort_by(|a, b| a.total_cmp(b));
         let m = q.iter().sum::<f64>() / q.len().max(1) as f64;
         let sd = (q.iter().map(|x| (x - m).powi(2)).sum::<f64>() / q.len().max(1) as f64).sqrt();
@@ -3077,6 +3104,7 @@ fn main() {
         }
     }
     if level == Level::HS {
+        hs_season_spread(&results, &pair, teams.len());
         hs_lines(&results);
         hs_kicks(&results);
     }
@@ -3124,17 +3152,113 @@ fn main() {
                 }
             }
         }
-        // FTN's classes: his first read, a later one, after his reads ran
-        // out in the pocket (the late open man, the checkdown, the forced
-        // ball), and the scramble drill.
-        let rows = |k: std::ops::Range<usize>| k.map(|r| rt[r * 5..r * 5 + 5].iter().sum::<f64>()).sum::<f64>() / all;
-        println!(
-            "  read thrown as FTN charts it: first read {:.3}, a later read {:.3}, after his reads (checkdown) {:.3}, scramble drill {:.3} (FTN 2022-24 with designed throws out: 0.592, 0.136, 0.164, 0.109)",
-            rows(0..1),
-            rows(1..4),
-            rows(4..7),
-            rows(7..14)
-        );
+        // FTN's classes (the checkdown lane, `scrimmage::read_thrown`): his
+        // first read (the hot throw under the gun too), a later read, the
+        // checkdown (a throw he made as his checkdown, to a man on his
+        // check-release, or short after his reads ran out) and the scramble
+        // drill; each with its time to throw, aim, outcome and groups, then
+        // the checkdown's share by down, coverage, rushers and time, against
+        // FTN 2022-24 with designed throws and throwaways out
+        // (`data/real-world/checkdowns.json`). The read-order lane's line
+        // read every throw after his reads ran out as the checkdown, hot
+        // throws against the blitz among them, against FTN's shares with
+        // the throwaways in (0.592, 0.136, 0.164, 0.109).
+        {
+            use std::sync::atomic::Ordering::Relaxed;
+            let real: Value =
+                serde_json::from_str(include_str!("../../../../data/real-world/checkdowns.json")).unwrap();
+            let f = |v: &Value| v.as_f64().unwrap_or(0.0);
+            let load =
+                |a: &[std::sync::atomic::AtomicU64]| a.iter().map(|x| x.load(Relaxed) as f64).collect::<Vec<f64>>();
+            let fr = load(&afm_engine::game::scrimmage::FTN_READ);
+            let fs: Vec<f64> = afm_engine::game::scrimmage::FTN_SUMS.iter().map(|x| x.load(Relaxed) as f64).collect();
+            let sp = load(&afm_engine::game::scrimmage::FTN_SPLIT);
+            let tot = (0..4).map(|c| fs[c * 6]).sum::<f64>().max(1.0);
+            let keys = ["first_read", "later_read", "checkdown", "scramble_drill"];
+            println!(
+                "  read thrown as FTN charts it   share  real   ttt  real    aim  real  catch  real  yds/tgt real    int   real |  WR   real   TE   real  back  real"
+            );
+            for (c, n) in ["first read", "a later read", "checkdown", "scramble drill"].iter().enumerate() {
+                let k = fs[c * 6].max(1.0);
+                let g = (0..4).map(|g| fr[c * 4 + g]).sum::<f64>().max(1.0);
+                let r = &real["classes"][keys[c]];
+                println!(
+                    "    {n:<27} {:.3} {:.3}  {:.2} {:.2}  {:5.1} {:5.1}  {:.3} {:.3}  {:5.2} {:5.2}  {:.4} {:.4} | {:.3} {:.3} {:.3} {:.3} {:.3} {:.3}",
+                    fs[c * 6] / tot,
+                    f(&r["share"]),
+                    fs[c * 6 + 1] / 1000.0 / k,
+                    f(&r["time_to_throw"]),
+                    fs[c * 6 + 2] / 1000.0 / k,
+                    f(&r["air_yards"]),
+                    fs[c * 6 + 3] / k,
+                    f(&r["catch"]),
+                    fs[c * 6 + 4] / 1000.0 / k,
+                    f(&r["yards_a_target"]),
+                    fs[c * 6 + 5] / k,
+                    f(&r["int"]),
+                    fr[c * 4] / g,
+                    f(&r["groups"]["WR"]),
+                    fr[c * 4 + 1] / g,
+                    f(&r["groups"]["TE"]),
+                    fr[c * 4 + 2] / g,
+                    f(&r["groups"]["back"])
+                );
+            }
+            let backs: f64 = (0..4).map(|c| fr[c * 4 + 2]).sum::<f64>().max(1.0);
+            let by: Vec<String> = (0..4).map(|c| format!("{:.3}", fr[c * 4 + 2] / backs)).collect();
+            let rb: Vec<String> =
+                keys.iter().map(|k| format!("{:.3}", f(&real["backs"]["by_class_designed_out"][*k]))).collect();
+            println!("    backs' targets by class      {} (FTN {})", by.join(" "), rb.join(" "));
+            let ck = |a: usize, n: usize| -> String {
+                (0..n)
+                    .map(|k| {
+                        let all = sp[a + 2 * k] + sp[a + 2 * k + 1];
+                        if all > 0.0 { format!("{:.3}", sp[a + 2 * k + 1] / all) } else { "  -  ".to_string() }
+                    })
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            };
+            let rk =
+                |v: &Value, ks: &[&str]| ks.iter().map(|k| format!("{:.3}", f(&v[*k]))).collect::<Vec<_>>().join(" ");
+            println!(
+                "    checkdown share by down 1-4  {} (FTN {})",
+                ck(0, 4),
+                rk(&real["checkdown_by_down"], &["1", "2", "3", "4"])
+            );
+            println!(
+                "      third down, 1-3 4-6 7-10 11+ to go {} (FTN {})",
+                ck(8, 4),
+                rk(&real["checkdown_third_down_by_distance"], &["1-3", "4-6", "7-10", "11+"])
+            );
+            println!(
+                "      against man, zone          {} (FTN {})",
+                ck(16, 2),
+                rk(&real["checkdown_by_coverage"], &["man", "zone"])
+            );
+            println!(
+                "      rushers 3, 4, 5, 6, 7+     {} (FTN {})",
+                ck(20, 5),
+                rk(&real["checkdown_by_rushers"], &["3", "4", "5", "6", "7"])
+            );
+            let pocket = sp[30..54].iter().sum::<f64>().max(1.0);
+            println!("    from the pocket by time to throw: first read, later, checkdown, share of throws (FTN)");
+            for (b, n) in
+                ["under 2.0 s", "2.0-2.5 s", "2.5-3.0 s", "3.0-3.5 s", "3.5-4.0 s", "4.0 s or more"].iter().enumerate()
+            {
+                let row = &sp[30 + b * 4..34 + b * 4];
+                let all = row.iter().sum::<f64>().max(1.0);
+                let key = ["<2.0", "2.0-2.5", "2.5-3.0", "3.0-3.5", "3.5-4.0", "4.0+"][b];
+                let r = &real["in_pocket_by_time_to_throw"][key];
+                println!(
+                    "      {n:<13} {:.3} {:.3} {:.3} {:.3} ({})",
+                    row[0] / all,
+                    row[1] / all,
+                    row[2] / all,
+                    all / pocket,
+                    rk(r, &["first_read", "later_read", "checkdown", "share_of_throws"])
+                );
+            }
+        }
         let sd: Vec<u64> = afm_engine::game::scrimmage::THROW_SD
             .iter()
             .map(|x| x.load(std::sync::atomic::Ordering::Relaxed))
@@ -3643,6 +3767,58 @@ fn hs_real_sums(v: &Value) -> [f64; HS_LINE] {
 /// close games (8 or less, both teams) and every game (both teams). The
 /// drive ends are the ones MaxPreps can count (touchdowns, field goal
 /// tries, punts and giveaways); it keeps no drives.
+/// Each team's season as the read counts it (lane HS5, `hs_games.json`,
+/// `season_spread_11_man`: 56 random 11-player teams of MaxPreps' 2026
+/// season): the mean margin of its games, how far apart those stand from
+/// team to team, and that spread with a game's luck taken out (each team's
+/// games' variance over their number, averaged). Teams with 5 or more
+/// games, as the read keeps them.
+fn hs_season_spread(results: &[afm_engine::game::GameResult], pair: &dyn Fn(usize) -> (usize, usize), teams: usize) {
+    let mut by: Vec<Vec<f64>> = vec![Vec::new(); teams];
+    for (g, r) in results.iter().enumerate() {
+        let (h, a) = pair(g);
+        let m = (r.stats.score[0] - r.stats.score[1]) as f64;
+        by[h].push(m);
+        by[a].push(-m);
+    }
+    let season: Vec<(f64, f64)> = by
+        .iter()
+        .filter(|v| v.len() >= 5)
+        .map(|v| {
+            let n = v.len() as f64;
+            let mu = v.iter().sum::<f64>() / n;
+            (mu, v.iter().map(|x| (x - mu).powi(2)).sum::<f64>() / n / n)
+        })
+        .collect();
+    if season.len() < 3 {
+        return;
+    }
+    let n = season.len() as f64;
+    let mu = season.iter().map(|s| s.0).sum::<f64>() / n;
+    let seen = (season.iter().map(|s| (s.0 - mu).powi(2)).sum::<f64>() / n).sqrt();
+    let luck = season.iter().map(|s| s.1).sum::<f64>() / n;
+    let real: Value = serde_json::from_str(include_str!("../../../../data/real-world/hs_games.json")).unwrap();
+    let rs = &real["season_spread_11_man"];
+    let games = by.iter().filter(|v| v.len() >= 5).map(|v| v.len()).sum::<usize>() as f64 / n;
+    println!(
+        "{:<28} {:>9.1} {:>9}",
+        "season margin sd (a team's)",
+        seen,
+        rs["season_margin_sd"].as_f64().map_or(String::new(), |x| format!("{x:.1}"))
+    );
+    println!(
+        "{:<28} {:>9.1} {:>9}",
+        "  with a game's luck out",
+        (seen * seen - luck).max(0.0).sqrt(),
+        rs["season_margin_sd_without_game_luck"].as_f64().map_or(String::new(), |x| format!("{x:.1}"))
+    );
+    println!(
+        "  ({} teams with 5 or more games, {games:.1} games each; a game's luck {:.1} a season)",
+        season.len(),
+        luck.sqrt()
+    );
+}
+
 fn hs_lines(results: &[afm_engine::game::GameResult]) {
     // Winners, losers, by 8 or less, 9 to 27, 28 or more, every game.
     let mut acc = [[0.0f64; HS_LINE]; 6];
