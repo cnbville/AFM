@@ -1355,6 +1355,9 @@ impl World {
         self.seat_book.clear();
         self.seat_minutes.clear();
         self.prune_tapes();
+        // A career that starts before the season's eligibility day reads
+        // next season's classes from its first morning (minor bug 426).
+        super::college::settle_for_new_career(self);
         // Your first two weeks: the meetings of a new job (takeover).
         super::folk::takeover::begin(self);
         // The program's recruiting file stays with it (minor bug 248).
@@ -1864,6 +1867,8 @@ impl World {
             g.teams.iter().all(|&t| t < n)
         });
         super::scouting::after_load(self);
+        // A file from before lane DL9 reads each program's developer record.
+        super::developer::after_load(self);
         // The chain reaction (Ground GR21): each school's start.
         super::high_school::chain_after_load(self);
         self.fill_final_build_fields();

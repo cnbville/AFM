@@ -3508,7 +3508,9 @@ fn utility_fit(
     let path_w = 0.35 * drive.max(0.0) * wants.money;
     let playing = g(GradeCat::PlayingTime) * (0.6 + 0.4 * eval_rank);
     let academics = g(GradeCat::Academics) * (0.5 + 0.5 * clamp((p.bg.gpa - 2.5) / 1.5, 0.0, 1.0));
-    let development = (g(GradeCat::ProPipeline) + g(GradeCat::CoachPrestige)) / 2.0;
+    // The pro pipeline and the head coach, and its record with kids rated
+    // like him at his position (developer's loop lane DL9).
+    let development = (g(GradeCat::ProPipeline) + g(GradeCat::CoachPrestige)) / 2.0 + super::developer::pull(p, prog);
     // Every recruit wants the biggest name he can get at a level; how much
     // more depends on what he (or his decider) wants. A name reads at its
     // level's size, and its standing in its level at full size
@@ -7472,7 +7474,6 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             }
         }
     }
-    let schools = &w.high_schools;
     let month = today.month() as usize - 1;
     // Each program's multi-year money for the coming money years (item
     // 12), read when the first term is signed.
@@ -7537,11 +7538,11 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 let p = &w.people[i];
                 let steered = p.family.decider != Decider::Himself && {
                     let own = p.family.own_wants;
-                    let mine = utility(&norms, schools, p, &own, &w.programs[j], year, 1e5, 0.5, home_w[k]);
+                    let mine = utility(&norms, &w.high_schools, p, &own, &w.programs[j], year, 1e5, 0.5, home_w[k]);
                     // His own favorite among the programs that wanted him.
                     offers[k].iter().any(|&jj| {
                         jj != j
-                            && utility(&norms, schools, p, &own, &w.programs[jj], year, 1e5, 0.5, home_w[k])
+                            && utility(&norms, &w.high_schools, p, &own, &w.programs[jj], year, 1e5, 0.5, home_w[k])
                                 > mine + 0.06
                     })
                 };
@@ -7631,6 +7632,13 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                     let r = super::nil_bid::review(today, coll, top, room, go_free == Some(j));
                     super::nil_bid::count_in(&mut w.log, coll, &r);
                     w.programs[j].collective.moved += r.moved;
+                    // A refused part paid anyway (infractions lane IF2).
+                    super::infractions::acts::refused_paid(w, i, j, coll, &r, super::infractions::Gain::Signed);
+                }
+                // What his deal and his family did (infractions lane IF2):
+                // an NIL inducement in 2021-25, a family's ask for money.
+                if Some(j) != mj {
+                    super::infractions::acts::signed(w, i, j, held_gross[k]);
                 }
                 // What he weighed was his money times its term (item 12);
                 // what he is paid a year is the money. Later budgets are
@@ -10503,7 +10511,12 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
             let r = super::nil_bid::review(today, coll, top, room, nil_go_free(w) == Some(j));
             super::nil_bid::count(w, coll, &r);
             w.programs[j].collective.moved += r.moved;
+            // A refused part paid anyway (infractions lane IF2).
+            super::infractions::acts::refused_paid(w, i, j, coll, &r, super::infractions::Gain::Moved);
         }
+        // Who reached him before he entered, and the collective's deal that
+        // landed him in 2021-25 (infractions lane IF2).
+        super::infractions::acts::landed(w, i, c, j, bid, label);
         let p = &mut w.people[i];
         p.pending_dip = Some(World::adjustment(p, step));
         p.college = Some(j);
@@ -12442,7 +12455,7 @@ fn six_parts(
     // `appeal` and the portal read him at 0.6 of the way down a board.
     let playing = g(GradeCat::PlayingTime) * (0.6 + 0.4 * 0.6);
     let academics = g(GradeCat::Academics) * (0.5 + 0.5 * clamp((p.bg.gpa - 2.5) / 1.5, 0.0, 1.0));
-    let development = (g(GradeCat::ProPipeline) + g(GradeCat::CoachPrestige)) / 2.0;
+    let development = (g(GradeCat::ProPipeline) + g(GradeCat::CoachPrestige)) / 2.0 + super::developer::pull(p, prog);
     let brand = brand_of(prog);
     let lv = recruit_level(prog, w.year);
     let mut name = 1.6 * lv * (0.5 + wants.prestige + wants.development)
@@ -12457,7 +12470,7 @@ fn six_parts(
         (home * close_w * close, close),
         ((wants.playing_time + path_w) * playing, playing),
         (money_w * money * 1.5, money.min(1.0)),
-        ((wants.development + path_w) * development, development),
+        ((wants.development + path_w) * development, development.clamp(0.0, 1.0)),
         (name, (prestige + brand) / 2.0),
         (wants.academics * academics, g(GradeCat::Academics)),
     ]

@@ -32,6 +32,7 @@ fn season(year: i32, wins: u32, losses: u32, title: bool) -> ProgramSeason {
         conference: None,
         division: Some(Division::FBS),
         points: [0, 0],
+        share: None,
     }
 }
 
