@@ -40,6 +40,7 @@
 
 pub mod acts;
 pub mod knowers;
+pub mod office;
 
 use crate::calendar::Date;
 use crate::calendar::infractions::{Body, Pending, RuleId};
@@ -199,6 +200,29 @@ pub struct Lead {
     pub teller: Option<Party>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub part: Option<Part>,
+    /// What the school did with a lead its compliance office heard (lane
+    /// IF4, `office::hear`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub office: Option<Verdict>,
+}
+
+/// What a school did with a lead its compliance office heard (lane IF4).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum Verdict {
+    /// Reported to the body: a Level III slip right away, a bigger break
+    /// once the head coach said so.
+    Reported,
+    /// The head coach sat on it.
+    Kept,
+    /// At your place: it waits for you (lane IF6).
+    Yours,
+}
+
+impl Lead {
+    /// Whether it reached a body (`office::to_body`).
+    pub fn to_body(&self) -> bool {
+        office::to_body(self)
+    }
 }
 
 /// Who judges a case: one of the rule book's bodies, or a court (C15: from
@@ -257,6 +281,10 @@ pub struct Act {
     /// (`knowers::knowers`) are read from it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub knew: Vec<Knower>,
+    /// The act a cover-up hides: a head coach who sat on what his office
+    /// brought him (lane IF4).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub covers: Option<u32>,
 }
 
 impl Act {
@@ -282,6 +310,7 @@ impl Act {
             goes_on: false,
             through: None,
             knew: Vec::new(),
+            covers: None,
         }
     }
 }
@@ -564,6 +593,7 @@ pub(crate) fn ensure(w: &mut World) {
                             goes_on: false,
                             through: None,
                             knew: Vec::new(),
+                            covers: None,
                         },
                     )
                 })
