@@ -86,7 +86,7 @@ Real: rosters read from cfbfastR-data and ESPN's count of programs with 20 or mo
 
 ## Proposals for Cain (proposed, not confirmed)
 
-1. **The class plan holds places for the January window.** Each staff plans the transfers it will take, by its program and its coach's lean, as real staffs do before December, and signs high schoolers into the rest. Real 2026: classes of 23 (median) and about 22 transfers a program; the world: 29 and 10. This is item 4 of the research's proposals (2026-12-01), re-read with this measure. Yes / no. My pick: yes, measured on a full-size world after the build.
+1. **The class plan holds places for the January window.** Cain 2026-12-10: yes, "as long as its not forcing them to skip on players good enough to then later on sign worse/equal players". Built the same day (`class_plan`, `ClassPlan::jan`, `place_open`; `docs/reference/how-it-works/recruiting.md`, "The January room"); not measured yet. Each staff plans the transfers it will take, by its program and its coach's lean, as real staffs do before December, and signs high schoolers into the rest. Real 2026: classes of 23 (median) and about 22 transfers a program; the world: 29 and 10. This is item 4 of the research's proposals (2026-12-01), re-read with this measure. Yes / no. My pick: yes, measured on a full-size world after the build.
 2. **The push weighs the staff's own read of the kid, not his stars.** A commitment is pushed when the staff rates him below the transfer's spot and his class, so an unrated FCS kid is not the weakest by default. Yes / no. My pick: yes.
 
 ## Gaps noticed
