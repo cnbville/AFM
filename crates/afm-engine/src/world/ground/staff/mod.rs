@@ -65,6 +65,10 @@ pub struct Proposal {
     /// NR2, `power`): high school ids, the best first.
     #[serde(default)]
     pub powers: Vec<u32>,
+    /// The stops were read (a proposal saved before NR2 reads them on load,
+    /// `ground::after_load`).
+    #[serde(default)]
+    pub powers_read: bool,
 }
 
 /// A young coach riding along with a veteran (GR68).

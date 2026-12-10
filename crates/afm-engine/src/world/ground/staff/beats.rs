@@ -227,7 +227,7 @@ pub fn propose(w: &World, prog: usize, d: Date) -> Proposal {
     if !powers.is_empty() {
         letter.push(power_line(w, prog, &read, &powers));
     }
-    Proposal { date: Some(d), rows, letter, empty, powers }
+    Proposal { date: Some(d), rows, letter, empty, powers, powers_read: true }
 }
 
 /// "In the spring we stop at IMG Academy (9 of last year's FBS signees

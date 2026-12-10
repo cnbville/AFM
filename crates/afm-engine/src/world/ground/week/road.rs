@@ -401,6 +401,11 @@ pub(crate) fn day(w: &mut World, prog: usize, d: Date) -> bool {
                     kids.push(i);
                 }
             }
+            // A day at a national school (NR2): the board's kids there
+            // first, a dozen in all.
+            if r.power {
+                kids.truncate(crate::world::ground::power::STOP_KIDS);
+            }
             lines.push(visit(w, prog, man, h, &kids, d));
         }
         if w.programs[prog].head_coach == Some(man) {
