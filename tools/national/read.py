@@ -119,6 +119,17 @@ for df in progs.values():
                 y, v = kv.split(":")
                 prest[(r.id, int(y))] = float(v)
 fbs_ids = list(P.index[P.division == "FBS"])
+# Each class read at its own year's divisions (a program can move up): the program rows of that
+# year, else the nearest year's.
+DIV = {y: dict(zip(df.id, df.division)) for y, df in progs.items()}
+
+
+def div_in(year):
+    return DIV[min(DIV, key=lambda y: (abs(y - year), -y))]
+
+
+def fbs_in(year):
+    return [j for j, d in div_in(year).items() if d == "FBS"]
 NOW = dict(zip(last.id, last.prestige))
 _tiers = {}
 
@@ -126,7 +137,7 @@ _tiers = {}
 def tiers_for(year):
     """FBS programs by prestige at the end of `year`'s season: top 10, 11-25, 26-65, 66+."""
     if year not in _tiers:
-        ranked = sorted(fbs_ids, key=lambda j: (-prest.get((j, year), NOW[j]), j))
+        ranked = sorted(fbs_in(year + 1), key=lambda j: (-prest.get((j, year), NOW[j]), j))
         _tiers[year] = {j: TIERS[0] if i < 10 else TIERS[1] if i < 25 else TIERS[2] if i < 65 else TIERS[3]
                         for i, j in enumerate(ranked)}
     return _tiers[year]
@@ -148,7 +159,7 @@ for y, df in cl.items():
 if extra:
     sg = pd.concat([sg] + extra, ignore_index=True, sort=False)
 sg = sg[sg["first"].isin(P.index)].copy()
-sg["division"] = sg["first"].map(P.division)
+sg["division"] = [div_in(int(c)).get(j) for c, j in zip(sg["class"], sg["first"])]
 sch = sg[(sg.division == "FBS") & (sg.walk_on == 0)].copy()
 sch["name"] = sch["first"].map(P["name"])
 sch["state"] = sch["first"].map(P.state)
@@ -162,9 +173,9 @@ sch["grp"] = sch.name.map(group_of)
 sch["band"] = sch.stars.map(lambda s: str(int(s)) if s >= 3 else "2 or less")
 # A class's players who left the world (the draft, out of football) are alumni, not people, so the
 # older classes in signees.csv are only the men still in it: read the classes still whole.
-size = sch.groupby("class").size()
-whole = [int(c) for c, n in size.items() if n >= 0.9 * size.max()]
-part = [int(c) for c in size.index if c not in whole]
+# The classes signed in the last two years before the read and the ones signed after it are whole.
+whole = [int(c) for c in sorted(set(sch["class"])) if c >= min(class_years) - 1]
+part = [int(c) for c in sorted(set(sch["class"])) if c not in whole]
 sch = sch[sch["class"].isin(whole)]
 
 
@@ -205,9 +216,9 @@ print(f"World FBS scholarship signees, classes {classes[0]}-{classes[-1]} ({len(
       f"{max(REAL['match_rate'].values()):.0%} a class)")
 print(f"  classes left out because their players who left are no longer people (alumni): {part or 'none'}")
 mix = sch.band.value_counts(normalize=True)
-rn = {b: REAL["by_stars"][b]["n"] for b in ["5", "4", "3", "2"]}
+rn = {b: REAL["by_stars"][b]["n"] for b in ["5", "4", "3", "2 or less"]}
 print("  stars of the FBS signees, world / real: " + ", ".join(
-    f"{b}: {pct(mix.get(b, 0.0))} / {pct(rn['2' if b == '2 or less' else b] / REAL['all_fbs']['n'])}" for b in ["5", "4", "3", "2 or less"]))
+    f"{b}: {pct(mix.get(b, 0.0))} / {pct(rn[b] / REAL['all_fbs']['n'])}" for b in ["5", "4", "3", "2 or less"]))
 print(f"  out of state by his family's home instead of his high school: {pct(sch.out_home.mean())} "
       f"(by his high school {pct(sch.out.mean())}); first went to junior college: {pct(sch.juco.mean())}\n")
 
@@ -224,9 +235,8 @@ print("4. By group (2026 conferences)")
 table(HEAD, reach_rows([(g, stats(sch[sch.grp == g]), REAL["by_group"][g])
                         for g in ["SEC", "Big Ten", "ACC", "Big 12", "Notre Dame", "Group of 5"]]))
 
-print("5. By stars at signing (real: 2 stars; world: 2 stars or less)")
-table(HEAD, reach_rows([(b, stats(sch[sch.band == b]), REAL["by_stars"]["2" if b == "2 or less" else b])
-                        for b in ["5", "4", "3", "2 or less"]]))
+print("5. By stars at signing (2 or less: 2 stars, 1 star and unrated)")
+table(HEAD, reach_rows([(b, stats(sch[sch.band == b]), REAL["by_stars"][b]) for b in ["5", "4", "3", "2 or less"]]))
 
 print("6. Each class (world)")
 rows = []
@@ -253,11 +263,23 @@ if both:
         print(f"  {label}:")
         table(["program", "state", "real tier", "real in state", "world in state", "real median miles", "world median miles"],
               [[b[0], st.get(b[0], "?"), b[5], pct(b[1]), pct(b[2]), num(b[3]), num(b[4])] for b in order])
-    # by home state's talent: states with the most FBS-level kids keep more at home
+    # State by state: the share of a state's FBS programs' signees from that state.
     by_state = sch.groupby("state").agg(n=("out", "size"), ins=("out", lambda x: 1 - x.mean()))
-    print("  world in-state share by the campus's state (FBS signees, states with 40+):")
-    table(["state", "signees", "in state"], [[s, int(r.n), pct(r.ins)] for s, r in by_state[by_state.n >= 40]
-                                             .sort_values("ins", ascending=False).iterrows()])
+    rs = {}
+    for n, r in REAL["programs"].items():
+        k = st.get(n)
+        a = rs.setdefault(k, [0, 0.0])
+        a[0] += r["n"]
+        a[1] += r["n"] * r["in_state"]
+    rows = []
+    for k, r in by_state[by_state.n >= 40].sort_values("ins", ascending=False).iterrows():
+        rv = rs.get(k)
+        rows.append([k, int(r.n), pct(r.ins), rv[0] if rv else "-", pct(rv[1] / rv[0]) if rv else "-"])
+    print("  in-state share by the campus's state (FBS signees; states with 40+ world signees):")
+    table(["state", "world signees", "world in state", "real signees", "real in state"], rows)
+    rows = [(k, r.ins, rs[k][1] / rs[k][0]) for k, r in by_state[by_state.n >= 40].iterrows() if k in rs]
+    if rows:
+        print(f"  {len(rows)} states; correlation {np.corrcoef([r[1] for r in rows], [r[2] for r in rows])[0, 1]:.2f}\n")
 
 # ---- Draft picks by stars ----------------------------------------------------------------------------
 al = rd("alumni.csv")
@@ -317,7 +339,8 @@ eye_rows = []
 first_eye = []
 for y, df in cl.items():
     df = df.copy()
-    fbs_sig = df[df.signed.isin(fbs_ids) & (df.walk_on == 0)]
+    fbs_y = fbs_in(y)
+    fbs_sig = df[df.signed.isin(fbs_y) & (df.walk_on == 0)]
     mid = float(fbs_sig.potential.median())
     df["raw"] = (df.stars <= 2) & (~df.pos.isin(["K", "P", "LS"])) & (df.potential >= mid)
     raw = df[df.raw]
@@ -340,12 +363,12 @@ for y, df in cl.items():
     fc = fc[fc.notna()]
     bc = blue.contacts.map(first_of)
     bc = bc[bc.notna()]
-    raw_out = raw[raw.signed.isin(fbs_ids)]
+    raw_out = raw[raw.signed.isin(fbs_y)]
     rs = raw_out.signed.map(STATE)
     rows.append([y, len(raw), f"{mid:.1f}", pct((lv == "Power 4").mean()), pct((lv == "Group of 5").mean()),
                  pct((lv == "FCS").mean()), pct((lv == "lower").mean()), pct((lv == "none").mean()),
                  pct((raw_out.hs_state != rs).mean() if len(raw_out) else None),
-                 pct((raw.offers.map(lambda s: len([x for x in s.split(";") if x and int(x) in set(fbs_ids)])) > 0).mean()),
+                 pct((raw.offers.map(lambda s: len([x for x in s.split(";") if x and int(x) in set(fbs_y)])) > 0).mean()),
                  num(np.median([len([x for x in s.split(";") if x]) for s in raw.offers]) if len(raw) else None, 1)])
     for what, f, b in (("first early offer", fo, bo), ("first contact", fc, bc)):
         if not len(f):
@@ -358,7 +381,7 @@ for y, df in cl.items():
                            pct(np.mean([t in ("FCS", "lower", "other") for t in ft])), pct(np.mean(fin)),
                            num(np.median([d for _, d in f]) - np.median([d for _, d in b]) if len(b) else None)])
     # The staff's eye at his group against the ceiling over what the services saw.
-    s = df[df.signed.isin(fbs_ids) & (df.walk_on == 0)].copy()
+    s = df[df.signed.isin(fbs_y) & (df.walk_on == 0)].copy()
     pr = progs.get(y)
     if pr is not None and len(s) > 50:
         e = {(r["id"], k): r["eye_" + g] for r in pr.to_dict("records") for k, g in enumerate(GROUPS)}

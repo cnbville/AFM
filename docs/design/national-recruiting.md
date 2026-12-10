@@ -31,7 +31,7 @@ Ground's mechanics are national. Any man can work any of the 208 areas, and a fl
 
 The people kinds a national staff leans on already exist (junior college and prep coaches, trainers, 7v7 directors, families; `ground/people.rs`, `Kind`). But you meet them only in the areas your men work.
 
-**The AI side (logged, cause not proven):** the top 10 programs sign 45% of their class out of state (real about 55%) (`docs/reference/how-it-works/ground.md`, the class-strength line). Lane NR15 measures whether the same cause is behind it.
+**The AI side (measured 2026-12-09, `docs/trials/national-reach-seed411.md`):** at full size the AI's reach is at real overall (FBS signees 64% from out of state from a median 260 miles; real 66% from 295) and the top 10 sign 61% from out of state (real 66%). The earlier line here, "45% (real about 55%)", was the G9 check's tenth-size worlds against main's own world, not real. What is off is the mix: too few kids from 500-1,000 miles (15%, real 22%), the top 10 reaching far and skipping the middle (23% from 1,000 miles or more, real 14%), the Group of 5 too local (60% out of state, real 67%), and the raw kids found below FBS and near home (the first contact from below FBS 87% of the time, in his own state 57%).
 
 ## How real staffs recruit away from home
 
@@ -144,6 +144,7 @@ Each stage of the loop has its own national channels:
 
 - **The AI:** every staff gets NR1-NR14 by its own makeup: a national brand works the metro trips and power schools, a developer staff sorts its inbox for projection, a regional staff stays near home.
 - **The measure:** how far kids go (the share of each tier's class from out of state, against the real share) and who finds the raw kids. On a world before it merges (cost on the brief, Cain's yes first). It goes with DL6, which also changes the world's recruiting.
+- **Before (2026-12-09, seed 411 at full size on main df71c5a; `docs/trials/national-reach-seed411.md`):** the tool is `national_check` (`national-check.yml`), the real side `data/real-world/national_reach.json`, the reading `tools/national/read.py`. Out of state by tier: top 10 61%, 11-25 67%, 26-65 69%, 66 on 61% (real 65-67% at every tier). Distance: 15% from 500-1,000 miles (real 22%), the top 10 23% from 1,000 or more (real 14%). Group of 5 60% out of state from a median 226 miles (real 67%, 286). Programs' in-state shares at a correlation of 0.80 with real, 10 points apart on average. The raw kids' first contact below FBS 87% of the time, in his state 57%; the drafted 2-stars and unrated started 43% out of state (real 63%). The marks the lane should reach are in the report (proposed, not confirmed).
 
 ## The race, the clock and credit away from home
 

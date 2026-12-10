@@ -356,6 +356,32 @@
    "in_state_median": 0.0,
    "in_state_p10": 0.0,
    "in_state_p90": 0.0
+  },
+  "unrated": {
+   "n": 1508,
+   "out_of_state": 0.692,
+   "median_miles": 335,
+   "within_250": 0.425,
+   "from_250_to_500": 0.172,
+   "from_500_to_1000": 0.249,
+   "over_1000": 0.153,
+   "programs": 11,
+   "in_state_median": 0.333,
+   "in_state_p10": 0.034,
+   "in_state_p90": 0.583
+  },
+  "2 or less": {
+   "n": 1990,
+   "out_of_state": 0.686,
+   "median_miles": 335,
+   "within_250": 0.428,
+   "from_250_to_500": 0.165,
+   "from_500_to_1000": 0.248,
+   "over_1000": 0.16,
+   "programs": 29,
+   "in_state_median": 0.323,
+   "in_state_p10": 0.033,
+   "in_state_p90": 0.674
   }
  },
  "by_stars_tier": {

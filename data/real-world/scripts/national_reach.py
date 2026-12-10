@@ -204,7 +204,8 @@ out = dict(
     all_fbs=stats(sg),
     by_tier={t: stats(sg[sg.tier == t]) for t, _, _ in TIERS},
     by_group={g: stats(sg[sg.group == g]) for g in ["SEC", "Big Ten", "ACC", "Big 12", "Notre Dame", "Group of 5"]},
-    by_stars={str(s): stats(sg[sg.stars == s]) for s in [5, 4, 3, 2]},
+    by_stars={**{str(s): stats(sg[sg.stars == s]) for s in [5, 4, 3, 2]},
+              "unrated": stats(sg[sg.stars == 0]), "2 or less": stats(sg[sg.stars <= 2])},
     by_stars_tier={t: {str(s): stats(sg[(sg.tier == t) & (sg.stars == s)]) for s in [5, 4, 3, 2]} for t, _, _ in TIERS},
 )
 pr = sg.groupby("name").agg(n=("out", "size"), out=("out", "mean"), miles=("miles", "median"))
