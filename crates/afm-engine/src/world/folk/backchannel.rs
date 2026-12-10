@@ -472,13 +472,12 @@ fn c15_open(w: &mut World, s: &mut Scene) {
         "Tampering: it can leak, and from 2025 his school can sue.",
     );
     if season_of(s) >= 2018 && can_pay {
-        s.pick(
-            153,
-            "\"Skip the portal. Send him straight to us.\"",
-            "Ghost transfer",
-            "bold",
-            "He's yours if it holds; if it's found out, a suspension and a fine from 2026.",
-        );
+        let hint = if on_record(w, season_of(s)) {
+            "He's yours, but it's on the portal's record: you sit half of next season and your program pays a fifth of its football budget."
+        } else {
+            "He's yours if it holds; if it's found out, an NCAA case."
+        };
+        s.pick(153, "\"Skip the portal. Send him straight to us.\"", "Ghost transfer", "bold", hint);
     }
     s.pick(154, "\"Not this time. Thank you for thinking of me.\"", "Pass", "calm", "He'll call someone else.");
 }
@@ -612,17 +611,25 @@ fn c15_answer(w: &mut World, s: &mut Scene, code: u32) {
     s.end();
 }
 
-/// A ghost transfer found out (proposed, not confirmed: one in three):
-/// for transfers from February 25, 2026, the head coach sits half the next
-/// season and the program pays 20% of its football budget; before that, an
-/// NCAA case that costs you standing.
+/// Whether a transfer in a season's winter window is on the portal's
+/// record as a ghost transfer: from February 25, 2026.
+fn on_record(w: &World, label: i32) -> bool {
+    winter_open(w, label).is_some_and(|d| d >= Date::ymd(2026, 2, 25))
+}
+
+/// A ghost transfer found out: for transfers from February 25, 2026 the
+/// portal's record shows it, so it always comes out (infractions lane IF3):
+/// the head coach sits half the next season and the program pays 20% of its
+/// football budget. Before that, one in three (proposed, not confirmed;
+/// lane IF6 moves it onto the knowers), an NCAA case that costs you
+/// standing.
 fn ghost_risk(w: &mut World, s: &mut Scene, j: usize, label: i32, act: u32) {
-    if roll(w, 0x153, s.a ^ (label as u64) << 32) >= 1.0 / 3.0 {
+    let recorded = on_record(w, label);
+    if !recorded && roll(w, 0x153, s.a ^ (label as u64) << 32) >= 1.0 / 3.0 {
         return;
     }
     let mine = w.program_name(j).to_string();
-    let rule_from = Date::ymd(2026, 2, 25);
-    if winter_open(w, label).is_some_and(|d| d >= rule_from) {
+    if recorded {
         let fine = football_budget(w, j) * 0.2;
         if let Some(d) = w.finance.college.get_mut(j) {
             d.now.l[crate::world::finance::college::OTHER_COSTS] += fine as f32;

@@ -150,7 +150,7 @@ const CASH_AFTER_HOUSE: f64 = 0.5;
 const STAFF_CASH_FLOOR: f64 = 0.3;
 
 /// How far legal betting reached, 0-1: none before May 2018, all by 2024.
-fn legal_bets(d: Date) -> f64 {
+pub(super) fn legal_bets(d: Date) -> f64 {
     let (a, b) = (day(BETS_LEGAL_FROM), day(BETS_WIDE_FROM));
     if d <= a {
         0.0

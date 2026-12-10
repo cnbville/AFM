@@ -22,13 +22,12 @@ Keep this file as the queue (proposed, not confirmed): a lane leaves it when it 
 
 ## 1. Custom promises (PW1-PW5)
 
-Agreed 2026-12-06 (decisions section 41, `docs/design/custom-promises.md`). None started.
+Agreed 2026-12-06 (decisions section 41, `docs/design/custom-promises.md`). PW1 merged 2026-12-10 (the spec's section 17); the rest not started.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| PW1 | A promise in your own words gets a shape (what, the fact, the mark, when it's judged, his side). One catalogue of facts the world keeps, the judge, the ledger, a builder and confirm card, warnings on screen actions, the broken promise's reasons | Not started | Nothing |
-| PW2 | The talk's ear reads any typed promise into that shape. An honest "no fact" answer and a missing-facts list | Not started | PW1 and WA1 |
-| PW3 | Today's built promise kinds move onto the catalogue (same-results test). The college money promise can be kept | Not started | PW1 |
+| PW2 | The talk's ear reads any typed promise into that shape. An honest "no fact" answer and a missing-facts list | Not started | WA1 |
+| PW3 | Today's built promise kinds move onto the catalogue (same-results test). The college money promise can be kept | Not started | Nothing |
 | PW4 | AI staffs and people ask for and make promises on the catalogue. `promise_check` measures it | Not started | PW3 |
 | PW5 | Lines from the bank for play without a key | Not started | PW2 |
 
@@ -61,11 +60,10 @@ Agreed 2026-12-09, 23:58 UTC ("1. agreed", "make the leverage read exhaustive"; 
 
 ## 3. The developer's loop (DL)
 
-Agreed 2026-12-06 (decisions section 42, `docs/design/developer-loop.md`). Wave 1 is built (DL2, DL5, DL7, DL8, DL10, DL11), and DL1 and DL9 (2026-12-10).
+Agreed 2026-12-06 (decisions section 42, `docs/design/developer-loop.md`). Wave 1 is built (DL2, DL5, DL7, DL8, DL10, DL11), and DL1, DL9 and DL12 (2026-12-10).
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| DL12 | Show the unlock: the play log shows what a man's skill opened for others | Not started | Nothing (adds save fields) |
 | DL6 | Rival staffs project raw kids too, and beat you to them | Not started. The "before" world read on today's code ran tonight | With NR15 (one shared world measure) |
 | DL3 | The high school coach says what he sees, and colleges that trust him listen | Not started | DL6 |
 | DL4 | Friday nights in the fall: Ground's scenes run September to November | Not started | Last wave (the biggest lane) |
