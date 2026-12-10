@@ -64,14 +64,13 @@ Agreed 2026-12-06 (decisions section 42, `docs/design/developer-loop.md`). Wave 
 
 ## 4. National recruiting (NR)
 
-Agreed 2026-12-06 (decisions section 42, `docs/design/national-recruiting.md`). NR1, NR3, NR5 and NR7 (2026-12-10), NR13 and NR14 are built.
+Agreed 2026-12-06 (decisions section 42, `docs/design/national-recruiting.md`). NR1, NR3, NR5, NR7 and NR8 (2026-12-10), NR13 and NR14 are built.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
 | NR2 | The national power schools | Not started | Nothing (NR wave 2 built) |
 | NR4 | Junior college and prep school coaches | Not started | Nothing (NR wave 2 built) |
 | NR6 | 7-on-7 directors and trainers on the national circuit | Not started | Nothing (NR wave 2 built) |
-| NR8 | The national convention and clinics | Not started | Nothing (NR wave 2 built) |
 | NR9 | Your camp draws by your name | Not started | Nothing (NR wave 2 built) |
 | NR10 | Satellite camps | Not started | Nothing (NR wave 2 built) |
 | NR11 | The open combine circuit | Not started | Nothing (NR wave 2 built) |
@@ -94,12 +93,11 @@ Topics agreed 2026-11-27 (decisions section 35, `docs/design/game-planning.md`).
 
 ## 6. Infractions (IF, IS)
 
-Agreed 2026-12-09, one lane at a time (decisions section 44, `docs/design/infractions.md`). IF0 (#909), IF1 (#923), IF2 (#941) and IF3 (#961) are built.
+Agreed 2026-12-09, one lane at a time (decisions section 44, `docs/design/infractions.md`). IF0 (#909), IF1 (#923), IF2 (#941), IF3 (#961) and IF4 (#985) are built.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| IF4 | Your compliance office as a department | Not started | IF3 |
-| IF5 | The college case and its penalties, with the Commission's desk | Not started | IF4 |
+| IF5 | The college case and its penalties, with the Commission's desk | Not started | IF4 (built) |
 | IF6 | Your part: warnings, interviews as live talks, your choices, your job | Not started | IF5 |
 | IF7 | High school associations | Not started | IF6 |
 | IF8 | The NFL league office | Not started | IF7 |
@@ -127,7 +125,7 @@ Agreed 2026-11-24: yes to items 1-22, 24 and 25 (`docs/trials/realism-audit-seed
 | Item | What it is | Status |
 |---|---|---|
 | 5 | The Heisman and the MVP go to quarterbacks half as often as real | Not started (also L2) |
-| 11 | NFL champions repeat too often | Traced 2026-12-10 (L1): a game's luck is too small because a drive after a kickoff starts too far up under today's NFL kickoff. Not started: the fix, its own engine lane, the kick game to real 2025 field position (`GAPS.md`, "NFL drives after a kickoff start too far up") |
+| 11 | NFL champions repeat too often | Traced 2026-12-10 (L1); the kick game's half built 2026-12-10 (the kickoff field position lane: NFL kickoffs at real 2025 field position, the two sides' luck +0.29 to +0.18, real +0.04). Not started: the rest of the link, untraced (`GAPS.md`, "The two sides' luck in an NFL game still moves together") |
 | 13 | Too few undrafted players in the NFL | Not started (also L1) |
 | 15 | NFL games missed read at a quarter of real | Not started (also L1) |
 | 17 | Stars against the draft: unrated recruits are 5.5% of picks (real 25.2%), five-stars spread over too many programs | Not started |
@@ -192,6 +190,8 @@ Agreed 2026-12-10 (Cain: "agreed" to the five questions of `docs/trials/cl7-fami
 | Draft values speed | NFL boards value speed like real teams (real: 94% of combine 4.30s are drafted) | 2026-11-17 | Not started | Nothing (it waited on the scheme-fit lanes, all built) |
 | Production on boards | Draft boards read what a man produced on tape at every school, not only against weak schedules | 2026-11-15 | Not started | Nothing (it waited on the engine lane, built) |
 | Exploding offers | "Commit by this date for a bigger promise" in recruiting | 2026-12-05 (asked as its own update) | Not started | Sizes go to Cain first |
+| January room | Each AI class plan keeps places open for the January window, held only when the staff expects a transfer better than the best high schooler it could sign for that place now (`docs/trials/january-portal-commitments.md`, proposal 1) | 2026-12-10 | Not started (fresh thread asked) | Nothing |
+| Push by read | An AI staff pushes off the commitment it reads lowest at the transfer's spot, only when his read sits well below his class, not the one with the fewest stars (same doc, proposal 2) | 2026-12-10 | Not started (fresh thread asked) | Nothing |
 
 ## 12. Game day and practice, designed and agreed, never built
 
@@ -241,7 +241,7 @@ Each was agreed with its design and is written only as a "Not built" note.
 
 ## 15. Started, not merged (so nobody starts them twice)
 
-- World measures: the January portal fix (thread), DL6 and NR15 "before" read (thread).
+- World measures: DL6 and NR15 "before" read (thread).
 - Realism audit 8 (PR 936), 10 (PR 935, also L2) and 16 (PR 927). Engine gaps 23 zone holds (PR 910) and 26 air yards (PR 922). Throws past the end line (trace thread).
 - L7 updates (PR 940).
 - New lanes of 2026-12-09: New minor bugs (thread).
