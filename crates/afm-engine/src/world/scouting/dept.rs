@@ -214,16 +214,30 @@ pub fn service_academy(prog: &crate::world::program::Program) -> bool {
 /// Adds a look for your seat (deduplicated by day, kind and person): false
 /// when it was there already.
 pub fn add(w: &mut World, id: u32, who: u32, kind: Kind, date: Date) -> bool {
-    let v = w.scouting.dept.looks.entry(id).or_default();
-    if v.iter().any(|l| l.who == who && l.kind == kind && l.date == date) {
+    if !file(w, id, who, kind, date) {
         return false;
     }
-    v.push(SeatLook { who, kind, date });
     // A look with a recruit is a contact with the people around him (Ground).
     crate::world::ground::standing::on_look(w, id, who, kind, date);
     // And it can bring leads: his coach's list, a camp walk-up, a kid off
     // another kid's tape (Ground lane G4).
     crate::world::ground::leads::on_look(w, id, who, kind, date);
+    true
+}
+
+/// Files a look in your seat's file and nothing more (deduplicated as
+/// `add`). A look the program's staff made before your first day
+/// (`inherit`) is written work, not a contact your staff makes today: the
+/// old staff's ground with the people around him is already the
+/// program's (day one reads it, with the AI's worked ties, `standing::base`),
+/// so living it again counted it twice and filed every level it lifted as
+/// a letter dated the old day (minor bug 425).
+fn file(w: &mut World, id: u32, who: u32, kind: Kind, date: Date) -> bool {
+    let v = w.scouting.dept.looks.entry(id).or_default();
+    if v.iter().any(|l| l.who == who && l.kind == kind && l.date == date) {
+        return false;
+    }
+    v.push(SeatLook { who, kind, date });
     true
 }
 
@@ -788,7 +802,7 @@ fn college_day(w: &mut World, prog: usize, d: Date) {
             // The tapes you sent from Find recruits first (NR14), out of
             // the free staffers' shares of the board.
             let used = sent_film(w, prog, d, &board, staff.len(), hudl, &away);
-            film_slice(w, prog, d, &board, staff.len(), hudl, &away, &used);
+            film_slice(w, prog, d, &board, staff.len(), hudl, &away, &used, true);
             assigned_film(w, prog, d, &board, staff.len(), hudl);
         }
         if wd == Weekday::Tue && matches!(period, Period::Contact | Period::Evaluation | Period::Quiet) {
@@ -991,7 +1005,7 @@ fn sent_film(w: &mut World, prog: usize, d: Date, board: &[usize], n: usize, hud
             break;
         };
         turn += 1;
-        film_look(w, prog, d, i, PERSONNEL + k as u32, hudl);
+        film_look(w, prog, d, i, PERSONNEL + k as u32, hudl, true);
         used[k] += 1;
         done.push(id);
     }
@@ -1001,7 +1015,7 @@ fn sent_film(w: &mut World, prog: usize, d: Date, board: &[usize], n: usize, hud
 
 /// One Monday's film study by the personnel staff: a quarter of the board
 /// each week, shared out among the `n` staffers, less what each did from
-/// your film list (`used`).
+/// your film list (`used`); `live` false for the weeks you take over.
 #[allow(clippy::too_many_arguments)]
 fn film_slice(
     w: &mut World,
@@ -1012,6 +1026,7 @@ fn film_slice(
     hudl: bool,
     away: &[u32],
     used: &[usize],
+    live: bool,
 ) {
     let slice = (board.len() / 4).max(1);
     let k = (d.0 / 7) as usize % 4;
@@ -1026,20 +1041,25 @@ fn film_slice(
             continue;
         }
         left[j % n] -= 1;
-        film_look(w, prog, d, i, who, hudl);
+        film_look(w, prog, d, i, who, hudl, live);
     }
 }
 
 /// One film look by a staffer. Before Hudl a small school's tape was what
-/// a coach mailed: it gets through 35% of the time.
-fn film_look(w: &mut World, prog: usize, d: Date, i: usize, who: u32, hudl: bool) {
+/// a coach mailed: it gets through 35% of the time. Not `live`: the old
+/// staff's film you take over, only filed (`file`).
+fn film_look(w: &mut World, prog: usize, d: Date, i: usize, who: u32, hudl: bool, live: bool) {
     let id = w.people[i].player.id;
     let small = w.high_schools.get(w.people[i].hs).is_some_and(|h| h.classification <= 2);
     if !hudl && small && !readers::chance(Staff::Program(prog), 0x7A9E ^ d.0 as u64, id, 0.35) {
         return;
     }
     let kind = if w.people[i].stage == Stage::College { Kind::CollegeFilm } else { Kind::HsFilm };
-    add(w, id, who, kind, d);
+    if live {
+        add(w, id, who, kind, d);
+    } else {
+        file(w, id, who, kind, d);
+    }
 }
 
 /// Your personnel staffers on assignments (minor bug 265): on Mondays each
@@ -1069,7 +1089,7 @@ fn assigned_film(w: &mut World, prog: usize, d: Date, board: &[usize], n: usize,
         let take = if matches!(a.target, Target::Player(_)) { 1 } else { share.min(list.len()) };
         for j in 0..take {
             let i = if rotate { list[(week * take + j) % list.len()] } else { list[j] };
-            film_look(w, prog, d, i, a.who, hudl);
+            film_look(w, prog, d, i, a.who, hudl, true);
         }
     }
 }
@@ -1174,8 +1194,10 @@ pub fn job_start(w: &World) -> Option<Date> {
 /// coach of the day; for a committed or signed recruit the fall evaluation
 /// in person by his position coach and, as a senior, his transcript and
 /// social media. Looks are dated before your first day, so reports are
-/// written; your own read still starts with your own looks. Once per job
-/// (a save from before takes it over at load).
+/// written; your own read still starts with your own looks. They are filed,
+/// not lived again as contacts and leads (minor bug 425: an old visit
+/// wrote a coach's letter dated its own day into your first inbox). Once
+/// per job (a save from before takes it over at load).
 pub(crate) fn inherit(w: &mut World) {
     let Some(Staff::Program(prog)) = readers::seat_staff(w) else { return };
     let Some(since) = job_start(w) else { return };
@@ -1200,7 +1222,7 @@ pub(crate) fn inherit(w: &mut World) {
     if n > 0 {
         let mut d = since.add(-1).on_or_before(Weekday::Mon);
         for _ in 0..8 {
-            film_slice(w, prog, d, &board, n, d.year() >= 2008, &[], &[]);
+            film_slice(w, prog, d, &board, n, d.year() >= 2008, &[], &[], false);
             d = d.add(-7);
         }
     }
@@ -1297,8 +1319,10 @@ pub(crate) fn inherit(w: &mut World) {
             }
         }
     }
+    // Filed, not lived again: Ground's day one already reads the program's
+    // ground (minor bug 425).
     for (id, who, kind, d) in adds {
-        add(w, id, who, kind, d);
+        file(w, id, who, kind, d);
     }
 }
 
