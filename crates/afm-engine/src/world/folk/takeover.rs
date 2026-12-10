@@ -1695,6 +1695,11 @@ fn holdover_open(w: &mut World, s: &mut Scene, team: Team) {
         }
         u.fill(&mut f);
     }
+    // Whether other jobs are calling him (leverage lane LV1): "I've had a
+    // couple of calls" only when they are.
+    if let Some(m) = super::persona::talk::leverage::market(w, c) {
+        f.set("market", m);
+    }
     holdover_facts(w, team, c, years, &mut f);
     let mut pen = scene::pen(w, s, 1);
     let pitch =
@@ -1751,8 +1756,14 @@ fn holdover_open(w: &mut World, s: &mut Scene, team: Team) {
 
 fn holdover_tell(w: &World, c: usize) -> String {
     let co = &w.coaches[c];
-    if co.personality.ambition >= 14.0 {
+    // Calls about other jobs only when the market truly wants him
+    // (leverage lane LV1); an ambitious man nobody calls talks about his
+    // career instead.
+    let wanted = super::persona::talk::leverage::market(w, c) == Some("wanted");
+    if co.personality.ambition >= 14.0 && wanted {
         "He mentions twice that he's had calls about other jobs.".into()
+    } else if co.personality.ambition >= 14.0 {
+        "He talks about where his career is going more than about his players.".into()
     } else if co.personality.loyalty >= 14.0 {
         "He talks about the players by their first names, and about the town like it's home.".into()
     } else if co.personality.temper >= 14.0 {

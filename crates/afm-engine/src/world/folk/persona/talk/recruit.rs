@@ -253,7 +253,7 @@ pub fn size(w: &World, s: &Scene, h: &super::super::ear::Hit, wants: &[Want], op
         How::Reassured | How::Respected | How::Staked => (0.0, pt.map_or(0.0, |p| p.lean)),
         How::Flattered => (0.0, pt.map_or(0.0, |p| FLATTER * p.lean)),
         // A straight answer: no pull (applied as the chip's "be straight").
-        How::Doubted => (0.0, 0.0),
+        How::Doubted | How::Pressed => (0.0, 0.0),
         How::Stung => (-0.02 * ear * eager(w, &x), if grouped { 0.5 * floor } else { 0.0 }),
         How::Insulted => (-(0.07 + 0.04 * ego) * ear, if grouped { floor } else { 0.0 }),
         How::Threatened => (-(0.05 + 0.03 * temper) * ear, if grouped { floor } else { 0.0 }),

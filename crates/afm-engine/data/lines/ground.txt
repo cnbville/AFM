@@ -199,3 +199,171 @@ The {what} doesn't come naturally to {name}. Everything is mechanical.
 The {what} isn't there for {name} yet. It may never come easy.
 {name} has the body for it. The {what} just doesn't click.
 {name} thinks his way through the {what}, a beat behind every time.
+
+# A teller names the projection (the developer's loop, lane DL1,
+# `world/ground/projection.rs`): a kid's coach on his list, or the coach,
+# trainer, 7v7 man or tipper who sends his tape, says why the kid will be
+# more than his film. First how he plays today (`raw`: his film alone would
+# not have put him on the list; `more`: good now, with more to come), then
+# up to two true reasons, the strongest first. Each is said inside the
+# teller's quote, about the kid, between his size and his claim.
+#
+# Facts: pos (his spot: receiver, safety...), where ("for us" from his own
+# coach, else "at" his school), grew (this year's growth: "two inches"),
+# now and then (his weight and what his frame carries, lb), from (the spot
+# he moved from this year), spot (the spot the teller would play him at).
+
+@key ground.project.raw
+He's raw right now.
+He's raw. I won't pretend he isn't.
+The tape won't knock you over yet.
+Don't judge him off this year's film.
+He doesn't look like much on film yet, I know.
+Right now he's all tools and no polish.
+His film is the least of him.
+He's a long way from finished, and it shows on tape.
+He hasn't put it together {where} yet. ~ coach
+He's not a finished {pos}, not even close. ~ coach
+In my gym he's a different kid than he is on Friday nights. ~ trainer
+I know his film isn't there yet. ~ parent
+
+@key ground.project.more
+He's good now, and he's not close to done.
+He can play already, and he's nowhere near his best.
+He's a player today, and the best of him is still coming.
+What you see on film is the floor.
+He's good on tape, and he's going to be a lot better.
+Today's film undersells him.
+He's already good, and he's still climbing.
+He's a good {pos} for us now, and he's still getting better. ~ coach
+He's improved every month I've had him. ~ trainer
+
+@key ground.project.grew
+He grew {grew} this year.
+He shot up {grew} since last spring.
+He's {grew} taller than he was a year ago.
+He grew {grew} since last season, and his feet haven't caught up yet.
+His body changed this year: he grew {grew}.
+He's grown {grew} in twelve months. The tape is a smaller kid.
+He grew {grew} on us this year. ~ coach
+He grew {grew} this year. We can't keep him in shoes. ~ parent
+
+@key ground.project.growing
+He's still growing.
+He isn't done growing.
+He's got growing left to do.
+Look at his hands and feet. He's not done.
+He hasn't stopped growing.
+He's still got height coming.
+He's still growing. He's out of his pants every few months. ~ parent
+
+@key ground.project.frame
+He's {now} now, and his frame will carry {then}.
+He's {now} pounds on a frame built for {then}.
+Put him in a college weight room and he's {then} in two years.
+He's a skinny {now}. That frame holds {then} easy.
+He's got the frame for {then}. He's {now} today.
+Broad shoulders, long bones. He'll carry {then} without losing a step.
+I've got him at {now}. Get him on a real table and he's {then}. ~ trainer
+He plays at {now} for us. That frame is built for {then}. ~ coach
+
+@key ground.project.late_none
+He's barely been on the field.
+He hasn't really played yet.
+He's hardly played any real football.
+He's been on the sideline more than the field so far.
+He hasn't had his chance yet. The snaps are coming.
+There's next to no tape on him because he hasn't played.
+We haven't had him on the field much. That changes this fall. ~ coach
+
+@key ground.project.late_one
+He's only had one season on the field.
+One year of real snaps. That's all he's had.
+He's played one season. One.
+He's only been playing real snaps for a year.
+He's new to this. One season of tape.
+He's had one year of real football. The rest is ahead of him.
+He's only been on the field for us for a year. ~ coach
+
+@key ground.project.new_spot
+He only moved over from {from} this year.
+He was a {from} until this year.
+He's played {pos} for one season. He was a {from} before that.
+He's new to {pos}. He came over from {from}.
+He's still learning {pos}. A year ago he was a {from}.
+He's a converted {from}. Give him a year at {pos}.
+We moved him from {from} to {pos} this year. He's still learning it. ~ coach
+
+@key ground.project.sport_track
+He runs track, and the meet times are real.
+He's a track kid. The speed is real, the football is new.
+He runs on the track team in the spring.
+He spends his springs on the track, not in the weight room.
+Track in the spring. Wait till he's doing football full time.
+He's a sprinter first right now.
+
+@key ground.project.sport_basketball
+He plays basketball, and you can see it in his feet.
+He's a basketball kid. Long, and moves like it.
+He's on the basketball team all winter.
+He plays hoops. Watch how he goes up for the ball.
+Basketball all winter. He hasn't been a football player full time yet.
+He's split his time with basketball.
+
+@key ground.project.sport_wrestling
+He wrestles. He knows leverage better than anybody on the field.
+He's a wrestler in the winter. Hands, hips, balance.
+He wrestles, so he's tough and he knows how to use his hands.
+He's on the wrestling team. You can't teach what that gives him.
+He wrestles all winter. That's where his hands come from.
+Wrestler. He'll never lose a leverage fight.
+
+@key ground.project.sport_baseball
+He plays baseball too. Good hands, good hips.
+He's a baseball kid in the spring.
+He splits his year with baseball.
+He's on the baseball team. Soft hands.
+Baseball in the spring. He hasn't been a football player full time yet.
+He plays baseball, so he's never had a real offseason in the weight room.
+
+@key ground.project.spot
+He's a {spot} if you ask me.
+He's a {spot} in college.
+I'd play him at {spot}.
+He's playing the wrong spot. He's a {spot}.
+Put him at {spot} and watch.
+His body says {spot}.
+We need him where he is, but he's a {spot} at the next level. ~ coach
+
+@key ground.project.young
+He's young for his class.
+He's one of the youngest kids in his class.
+He's younger than most of the kids he plays against.
+He'll be young as a freshman, too.
+He's still young. Give him a year.
+He's a young {pos} for his class, and he plays like it.
+
+@key ground.project.learns
+He learns fast.
+Tell him once and it's fixed.
+He picks things up faster than anybody I've had.
+He's a sponge.
+Show him something on Monday and he's doing it on Friday.
+He learns quick. Whatever you teach him sticks.
+He's smart. He gets it the first time.
+
+@key ground.project.blood_nfl
+His dad played in the league.
+His father played in the NFL.
+His old man played on Sundays.
+It's in the family: his dad played in the league.
+His dad was an NFL player. He knows what it takes.
+His father made it to the league. The genes are there.
+
+@key ground.project.blood_college
+His dad played in college.
+His father played college football.
+His dad played college ball. He's been around it his whole life.
+Football runs in the family: his dad played in college.
+His dad played in college, so he's been coached at home since he was little.
+His father played college ball, so he's heard it all at the dinner table.
