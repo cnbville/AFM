@@ -143,6 +143,17 @@ Agreed 2026-11-24: yes to items 1-22, 24 and 25 (`docs/trials/realism-audit-seed
 
 Items 7, 8, 10 and 16 are in flight (end of file).
 
+### 8b. Too many NFL drives score (audit item 11, third trace)
+
+Agreed 2026-12-10 (Cain: "agree" to all five): one engine lane at a time, in this order, each in a fresh thread, each read again on the share of drives scoring with the trace's drive replay (`docs/match-engine.md`, "Why too many NFL drives score, traced"; tools in the project folder at `afm/nfl-luck-trace/drives/`). Offensive fouls and fourth and long in the own half are read again after, not tuned now. Check each against GP5 (pressure and protection) before it starts, so nothing is built twice.
+
+| Lane | What it does | Status | After |
+|---|---|---|---|
+| D1 | The four-man rush wins late as real ones do (pressured 13%, real 27%; sacked 2.7%, real 6.0%) | Not started | Nothing |
+| D2 | The long dropback: out of the pocket, the drill at its real length, throwaways and scrambles at real | Not started | D1 |
+| D3 | Third down a passing down for the defense: more blitzes and hits, a passer who waits for routes past the sticks | Not started | D2 |
+| D4 | Underneath zones sink to the sticks on third and long and rally short of them | Not started | D3 |
+
 ## 9. Value model: engine fixes for skills that pay nothing
 
 Agreed 2026-12-06, topic 6: "fix the engine", each skill real football pays and the engine doesn't in its own lane (`docs/design/value-model.md`). VM2 found them 2026-12-07. Only the skills that cost points are fixed (#898).
