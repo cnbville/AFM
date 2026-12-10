@@ -172,7 +172,9 @@ function bigAsk(e) {
 }
 function bigSure(c) {
   const line = (t) => (t ? `<small class="sub">${esc(t)}</small>` : "");
-  const { f, answer } = dialog(`<b>${esc(c.title)}</b>${line(c.what)}${line(c.cost)}${line(c.back)}`, c.ok || "Go on", () => true);
+  // The promises it would break, each by name (custom promises PW1).
+  const word = (c.word || []).map((t) => `<small class="sub word">${esc(t)}</small>`).join("");
+  const { f, answer } = dialog(`<b>${esc(c.title)}</b>${line(c.what)}${line(c.cost)}${word}${line(c.back)}`, c.ok || "Go on", () => true);
   f.querySelector("[type=submit]").focus();
   return answer.then((v) => v === true);
 }

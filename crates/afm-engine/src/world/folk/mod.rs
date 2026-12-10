@@ -54,6 +54,7 @@ pub mod life_events;
 pub mod lists;
 pub mod network;
 pub mod persona;
+pub mod parts;
 pub mod pitch;
 pub mod pledge;
 pub mod press;

@@ -210,7 +210,64 @@ pub fn confirmed(args: &Value) -> bool {
 /// makes no move (or there is no world, where it fails on its own).
 pub fn consequence(w: &World, cmd: &str, args: &Value) -> Option<(&'static Big, Said)> {
     let b = of(cmd)?;
-    (b.said)(w, args).map(|s| (b, s))
+    (b.said)(w, args).map(|mut s| {
+        s.word = word(w, cmd, args);
+        (b, s)
+    })
+}
+
+/// The promises a big command would break (custom promises PW1, section
+/// 5): the move it makes read as a cut, a trade, a signing at a man's
+/// position, a coach let go or a job taken, and every open promise at
+/// your seat it goes against, built kinds and promises of parts alike.
+pub fn word(w: &World, cmd: &str, args: &Value) -> Vec<String> {
+    use afm_engine::world::folk::parts::warn::{self, Act};
+    use afm_engine::world::folk::scene::Kind as Meet;
+    let num = |k: &str| args.get(k).and_then(|v| v.as_u64().or_else(|| v.as_str().and_then(|s| s.parse().ok())));
+    let id = num("id").map(|x| x as u32);
+    let acts: Vec<Act> = match cmd {
+        "college_cut" | "fo_release" => id.map(Act::Cut).into_iter().collect(),
+        "tf_dump" | "tf_night" => id.map(Act::Trade).into_iter().collect(),
+        "fo_trade_propose" => args
+            .get("give_players")
+            .and_then(Value::as_array)
+            .map_or(Vec::new(), |v| v.iter().filter_map(Value::as_u64).map(|x| Act::Trade(x as u32)).collect()),
+        "fo_call" => num("k")
+            .and_then(|k| w.front_office.trades.calls.get(k as usize))
+            .map(|c| Act::Trade(c.player))
+            .into_iter()
+            .collect(),
+        "tf_accept" | "tf_revised" => w.front_office.trades.shop.as_ref().map(|s| Act::Trade(s.player)).into_iter().collect(),
+        "recruit_offer" | "camp_offer" | "portal_offer" | "fo_offer" | "fo_sign_squad" | "draft_pick" | "cfl_pick"
+        | "l7_outside_sign" => id.map(Act::Sign).into_iter().collect(),
+        "chain_sign" => id
+            .filter(|i| w.front_office.chain.recs.iter().any(|r| r.id == *i && !r.pull))
+            .map(Act::Sign)
+            .into_iter()
+            .collect(),
+        "market_accept" => vec![Act::Leave],
+        "people_answer" => {
+            let (sid, code) = (num("id").unwrap_or(0) as u32, num("code").unwrap_or(0) as u32);
+            w.folk
+                .scenes
+                .iter()
+                .find(|s| s.id == sid && !s.done)
+                .filter(|s| matches!((s.kind, code), (Meet::Firing, 70..=72) | (Meet::Holdover, 22)))
+                .map(|s| Act::Fire(s.a as usize))
+                .into_iter()
+                .collect()
+        }
+        _ => Vec::new(),
+    };
+    let mut out: Vec<String> = Vec::new();
+    for a in acts {
+        for line in warn::breaks(w, a) {
+            if !out.contains(&line) {
+                out.push(line);
+            }
+        }
+    }
+    out
 }
 
 /// The gate before every command: a big command without `confirmed` is
@@ -248,6 +305,7 @@ fn asked(cmd: &str, kind: &str, s: &Said) -> String {
         "cost": s.cost,
         "back": s.back,
         "ok": s.ok,
+        "word": s.word,
     } })
     .to_string()
 }
