@@ -287,7 +287,28 @@ pub struct PlayRecord {
     /// games whose book has the form (`rules::helper_form`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub helped: bool,
+    /// The blocker who sprang a designed run of `SPRUNG_RUN` yards or more
+    /// (developer's loop DL12, `Sim::spring_watch`): his block held the
+    /// last defender the carrier went by within `sim::SPRING_REACH` of
+    /// him. None on shorter runs, on a run no block sprang (the back did it
+    /// himself), on other plays and on plays kept before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sprung: Option<u32>,
+    /// Who drew a double team on a dropback (DL12): two blockers on him for
+    /// 0.4 s or more in one pass block, as ESPN counts one
+    /// (`chart::Rep::DOUBLE_TEAM`), on the same order as `rushed`. 0 on
+    /// runs, kicks and plays kept before.
+    #[serde(default, skip_serializing_if = "is_zero_u16")]
+    pub doubles: u16,
+    /// Who a back or tight end chipped on his way out on a dropback (DL12),
+    /// on the same order as `rushed`.
+    #[serde(default, skip_serializing_if = "is_zero_u16")]
+    pub chips: u16,
 }
+
+/// A designed run this long or longer keeps the block that sprang it
+/// (`PlayRecord::sprung`): the box score's explosive run.
+pub const SPRUNG_RUN: f64 = 10.0;
 
 impl PlayRecord {
     pub fn new(n: u32, quarter: u8, clock: f64, offense: usize, kind: PlayType) -> PlayRecord {
@@ -407,6 +428,9 @@ impl PlayRecord {
             fumble: None,
             recovered: None,
             helped: false,
+            sprung: None,
+            doubles: 0,
+            chips: 0,
         }
     }
 
@@ -462,6 +486,29 @@ impl PlayRecord {
             };
             Some((id, c, won))
         })
+    }
+
+    /// Every man who rushed the passer on a dropback, in id order: the
+    /// `rushed` bits, with every man blocked on a pass, who pressured, hit
+    /// or sacked for plays kept before them. Reading only the last three
+    /// missed a blitzer nobody blocked who didn't get there, and read a
+    /// blitz's pressures high (realism audit item 3, the pass rush). The
+    /// Data section's pass-rush snaps and the locker room's rooms read it.
+    pub fn rushers(&self) -> Vec<u32> {
+        let mut v: Vec<u32> = self.defenders_in(self.rushed).collect();
+        v.extend(self.blocks.iter().filter(|b| b.2).map(|b| b.1));
+        v.extend(self.pressures.iter().copied());
+        v.extend(self.hits.iter().copied());
+        v.extend(self.sackers.iter().copied());
+        v.sort_unstable();
+        v.dedup();
+        v
+    }
+
+    /// The defense's men whose bit is set in `bits` (`rushed`, `doubles`,
+    /// `chips`), in `on_field[1]` order.
+    pub fn defenders_in(&self, bits: u16) -> impl Iterator<Item = u32> + '_ {
+        self.on_field[1].iter().take(16).enumerate().filter(move |&(k, _)| (bits >> k) & 1 == 1).map(|(_, &id)| id)
     }
 
     /// The team (0 home, 1 away) a player on the field plays for, or None
@@ -552,6 +599,10 @@ pub struct StatLine {
     pub sacks_allowed: f64,
     pub rb_snaps: u32,
     pub rb_wins: u32,
+    /// Designed runs of `SPRUNG_RUN` yards or more he sprang as a blocker
+    /// (developer's loop DL12, `PlayRecord::sprung`).
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub sprung: u32,
     // pass rush
     pub rush_snaps: u32,
     pub rush_wins: u32,
@@ -563,6 +614,12 @@ pub struct StatLine {
     pub power_wins: u32,
     pub finesse_wins: u32,
     pub ttp_sum: f64,
+    /// Dropbacks he drew a double team on and dropbacks a back or tight end
+    /// chipped him (DL12, `PlayRecord::doubles`, `chips`).
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub doubles: u32,
+    #[serde(default, skip_serializing_if = "is_zero_u32")]
+    pub chips: u32,
     // run defense and tackling
     pub tackles: u32,
     pub assists: u32,
@@ -716,6 +773,7 @@ impl StatLine {
             sacks_allowed,
             rb_snaps,
             rb_wins,
+            sprung,
             rush_snaps,
             rush_wins,
             sacks,
@@ -726,6 +784,8 @@ impl StatLine {
             power_wins,
             finesse_wins,
             ttp_sum,
+            doubles,
+            chips,
             tackles,
             assists,
             tfl,
@@ -1361,6 +1421,11 @@ impl GameStats {
                         + 0.25 * r.missed_tackles.iter().filter(|m| m.1 == c).count() as f64;
                     grade(l, RUSH, g);
                 }
+                // The block that sprang it (developer's loop DL12): a count
+                // only, no grade.
+                if let Some(b) = r.sprung {
+                    self.line(side(b, o), b).sprung += 1;
+                }
                 let ts = &mut self.team[o];
                 ts.rush_yards += r.yards;
                 ts.carries += 1;
@@ -1473,6 +1538,13 @@ impl GameStats {
         }
         for id in rush_men {
             self.line(side(id, d), id).rush_snaps += 1;
+        }
+        // Double teams and chips drawn on the rush (DL12): counts only.
+        for id in r.defenders_in(r.doubles) {
+            self.line(side(id, d), id).doubles += 1;
+        }
+        for id in r.defenders_in(r.chips) {
+            self.line(side(id, d), id).chips += 1;
         }
         for &(id, mv, _) in &r.rush_wins {
             let l = self.line(d, id);
@@ -1709,6 +1781,10 @@ pub fn as_reported(line: &StatLine, reports: bool, pads: f64) -> Option<StatLine
 }
 
 fn is_zero_u16(v: &u16) -> bool {
+    *v == 0
+}
+
+fn is_zero_u32(v: &u32) -> bool {
     *v == 0
 }
 

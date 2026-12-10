@@ -14,9 +14,9 @@
 //! `read`; the shared parts (his stance on the card, a fair challenge, his
 //! asks, what he gives up, his wants, the line bank's facts, respect) work
 //! for any kind with a read. Filled so far: a coach on your staff when
-//! you're the head coach (lane LV1) and your players (lane LV2,
-//! `player`). Recruits and transfers keep their offers line
-//! (`stakes::leverage`) until their lane folds it in here.
+//! you're the head coach (lane LV1), your players (lane LV2, `player`) and
+//! a reporter on your beat (lane LV8, `press`). Recruits and transfers keep
+//! their offers line (`stakes::leverage`) until their lane folds it in here.
 //!
 //! The words are his own, in the second person, with only numbers he'd
 //! know (no hidden value, no dollar figure). Every size is Claude's
@@ -30,12 +30,14 @@ use super::stakes::{self, Holdover};
 use crate::world::World;
 use crate::world::coach::{Group, Role};
 use crate::world::folk::bonds::{self, Step};
+use crate::world::folk::cast::Role as CastRole;
 use crate::world::folk::claims::rooms::{self, Form};
 use crate::world::folk::persona::{coaching, review};
 use crate::world::folk::scene::{Kind as SceneKind, Scene};
 use crate::world::folk::{Team, facts};
 
 mod player;
+pub mod press;
 
 /// How strong a hand is: his case alone (`Leverage::case`) or everything
 /// together (`Leverage::hand`).
@@ -214,6 +216,7 @@ pub fn read(w: &World, s: Option<&Scene>, him: Them) -> Option<Leverage> {
     match (him, makeup::kind(w, him)) {
         (Them::Coach(c), Kind::Staff) => staff(w, s, c),
         (Them::Player(id), Kind::Player) => player::read(w, s, id),
+        (Them::Cast(r, term), Kind::Outside) if r.role == CastRole::Reporter => press::read(w, s, r, term),
         _ => None,
     }
 }
@@ -644,6 +647,9 @@ impl Leverage {
         // never a coach's deal (lane LV2).
         if matches!(self.him, Them::Player(_)) {
             return player::stance(self, m);
+        }
+        if press::is(self) {
+            return press::stance(self, m);
         }
         let base = match (self.on_the_line, self.hand) {
             (true, Hand::Weak) => {

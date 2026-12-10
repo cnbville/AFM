@@ -572,6 +572,11 @@ fn office(w: &mut World, d: Date, y: &YearDates) {
     timed("money", || super::finance::day(w, d));
     // Capital's donors (lane C1): their store only.
     super::capital::day(w, d);
+    // The first of each month: the men who know of a rule broken keep it or
+    // tell (infractions lane IF3).
+    if d.parts().2 == 1 {
+        timed("knowers", || super::infractions::knowers::month(w));
+    }
     // Your front office's day: reminders, answers, calls (lane 10).
     super::front_office::day(w, d);
     // The spring portal window (2023-2025).

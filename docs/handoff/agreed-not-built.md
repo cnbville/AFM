@@ -59,11 +59,10 @@ Agreed 2026-12-09, 23:58 UTC ("1. agreed", "make the leverage read exhaustive"; 
 
 ## 3. The developer's loop (DL)
 
-Agreed 2026-12-06 (decisions section 42, `docs/design/developer-loop.md`). Wave 1 is built (DL2, DL5, DL7, DL8, DL10, DL11), and DL1 and DL9 (2026-12-10).
+Agreed 2026-12-06 (decisions section 42, `docs/design/developer-loop.md`). Wave 1 is built (DL2, DL5, DL7, DL8, DL10, DL11), and DL1, DL9 and DL12 (2026-12-10).
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| DL12 | Show the unlock: the play log shows what a man's skill opened for others | Not started | Nothing (adds save fields) |
 | DL6 | Rival staffs project raw kids too, and beat you to them | Not started. The "before" world read on today's code ran tonight | With NR15 (one shared world measure) |
 | DL3 | The high school coach says what he sees, and colleges that trust him listen | Not started | DL6 |
 | DL4 | Friday nights in the fall: Ground's scenes run September to November | Not started | Last wave (the biggest lane) |
@@ -123,7 +122,7 @@ Agreed 2026-12-08 ("don't ask what real life answers"), one entry per thread; re
 
 | Lane | Entries not started | Built or in flight |
 |---|---|---|
-| L1 NFL structure | NFL champions repeat too often; too few undrafted players (27.9%, real 40.8%); games missed at a quarter of real; few players re-sign before free agency; good veterans left unsigned at the cutdown | GM tenure and drafts #920, owners #933 |
+| L1 NFL structure | Too few undrafted players (27.9%, real 40.8%); games missed at a quarter of real; few players re-sign before free agency; good veterans left unsigned at the cutdown | GM tenure and drafts #920, owners #933; champions repeating traced 2026-12-10 (item 11 below) |
 | L2 College structure | Group of 5 schools all spend about the same; FBS champions concentrate over a decade; the Heisman and MVP go to quarterbacks half as often as real; quarterbacks as first picks | Prestige drift PR 935 |
 | L4 Roster calls | NFL clubs' draft doesn't read the coaches' calls; a roster call doesn't read a position move, health or money; NFL staffs don't install by their roster's fit; a coach hired after last season reads as "one season" | #930, #917, spring releases #949 |
 | L5 Talks | "I'll show you the film" fails on a call; "he gives you nothing" under a warm reply; no voicemail; a recruit's leverage reaches only his tone; a guarded recruit tells wants in a typed talk; booster lines name people who don't exist; the position coach in his room doesn't speak; the high school holdover room is empty; the old interview never names a candidate's scheme; a candidate takes less than his own number; a man who said he'll enter the portal reads at the base rate | Every question answered #925 |
@@ -138,7 +137,7 @@ Agreed 2026-11-24: yes to items 1-22, 24 and 25 (`docs/trials/realism-audit-seed
 | Item | What it is | Status |
 |---|---|---|
 | 5 | The Heisman and the MVP go to quarterbacks half as often as real | Not started (also L2) |
-| 11 | NFL champions repeat too often | Not started (also L1) |
+| 11 | NFL champions repeat too often | Traced 2026-12-10 (L1): a game's luck is too small because a drive after a kickoff starts too far up under today's NFL kickoff. Not started: the fix, its own engine lane, the kick game to real 2025 field position (`GAPS.md`, "NFL drives after a kickoff start too far up") |
 | 13 | Too few undrafted players in the NFL | Not started (also L1) |
 | 15 | NFL games missed read at a quarter of real | Not started (also L1) |
 | 17 | Stars against the draft: unrated recruits are 5.5% of picks (real 25.2%), five-stars spread over too many programs | Not started |
