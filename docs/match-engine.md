@@ -5062,6 +5062,12 @@ The ask: the trace above left "how the two sides share possessions and the clock
 
 **Not found.** One cause. The excess is spread over the field's trade (its drive mix and the score-to-kickoff gap), the drive count's weight while every drive is worth more, and a little more carry from one side's early luck to the other's third quarter (+0.047 a point, real +0.029 and -0.010). The next reads are the drive mix (scores and turnovers a drive) at real NFL scoring, then the link again.
 
+**Cain's answers (2026-12-10, "agree" to all four).**
+1. Item 11's quarter-by-quarter reads are compared against real 2024-25 games (the kickoff rules the engine plays); the game's target stays about +0.05.
+2. The link is measured again once NFL scoring on the test league is at real (expected total 53.3, real 45.8), after item 3's trace.
+3. A fresh trace: why 47.8% of NFL drives score (real 41.7%) and turnovers a play run about 20% over real.
+4. A small lane for the field after punts and kickoffs, so a score hands the other side 7.3 yards more than a punt as real ones do (the kickoff lane's leftover 4 plus the kickoff's 1.1 yards).
+
 ## Blocked kicks read about each league's men and college's own two-point habit (realism audit item 19, 2026-12-09)
 
 The FBS home edge and finals by 3 and 7 were short (home teams 54.9%, real 58.5%; finals by 3 6.7%, real 9.9%; by 7 6.2%, real 8.6%; `docs/trials/realism-audit-seed321.md`, item 19). Two of the three causes were in the engine; the third, the schedule, is in `docs/world-model.md` ("Non-conference contracts").
