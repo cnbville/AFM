@@ -15,14 +15,16 @@
 //! asks, what he gives up, his wants, the line bank's facts, respect) work
 //! for any kind with a read. Filled so far: a coach on your staff when
 //! you're the head coach (lane LV1), your players (lane LV2, `player`), a
-//! reporter on your beat (lane LV8, `press`), and everyone else (lane LV9,
-//! `everyone`): your graduate assistants, analysts and quality-control
-//! coaches, your support staff, a coach on the same staff when you're an
-//! assistant, a candidate in an interview, coaches at other programs, high
-//! school coaches, a recruit's circle, other clubs' scouts, draft
-//! prospects, officials, compliance and another school's people hiring
-//! you. Recruits and transfers keep their offers line (`stakes::leverage`)
-//! until their lane folds it in here.
+//! reporter on your beat (lane LV8, `press`), your boss (lane LV5,
+//! `boss`), a booster or a booster club's president talking with you as
+//! his team's head coach (lane LV7, `booster`), and everyone else (lane
+//! LV9, `everyone`): your graduate
+//! assistants, analysts and quality-control coaches, your support staff, a
+//! coach on the same staff when you're an assistant, a candidate in an
+//! interview, coaches at other programs, high school coaches, a recruit's
+//! circle, other clubs' scouts, draft prospects, officials, compliance and
+//! another school's people hiring you. Recruits and transfers keep their
+//! offers line (`stakes::leverage`) until their lane folds it in here.
 //!
 //! The words are his own, in the second person, with only numbers he'd
 //! know (no hidden value, no dollar figure). Every size is Claude's
@@ -42,6 +44,7 @@ use crate::world::folk::persona::{coaching, review};
 use crate::world::folk::scene::{Kind as SceneKind, Scene};
 use crate::world::folk::{Team, facts};
 
+pub mod boss;
 mod player;
 pub mod press;
 
@@ -84,6 +87,10 @@ pub enum Part {
     WayOut,
     /// What you can do without him, as far as he can see it.
     YourWayOut,
+    /// Your record as he reads it, when he judges your work (your boss,
+    /// lane LV5): plus counts against you. Never his own case, so a
+    /// challenge to him is never fair on it (`judge`).
+    YourCase,
     /// What a break costs either side.
     Cost,
     /// Deals ending, windows, the time of year.
@@ -128,9 +135,10 @@ pub enum Decides {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Frame {
     /// His job or his standing, yours (or your boss's) to decide: a coach,
-    /// a junior or a support head on your staff. Your players and the
-    /// press keep this card's words too; their stances are their own
-    /// (`player::stance`, `press::stance`).
+    /// a junior or a support head on your staff. Your players, the press
+    /// and your boss (your job, his to decide) keep this card's words too;
+    /// their stances are their own (`player::stance`, `press::stance`,
+    /// `boss::stance`).
     Job,
     /// Something he's after that you decide, or that takes you both: a job
     /// on your staff, a place on your club's board, your word on a kid.
@@ -253,8 +261,10 @@ pub fn read(w: &World, s: Option<&Scene>, him: Them) -> Option<Leverage> {
         // A junior post, or a coach on the same staff when you're an
         // assistant, is everyone else's (lane LV9).
         (Them::Coach(c), Kind::Staff) => staff(w, s, c).or_else(|| super::everyone::read(w, s, him, Kind::Staff)),
+        (Them::Cast(..), Kind::Boss) => boss::read(w, him),
         (Them::Player(id), Kind::Player) => player::read(w, s, id),
         (Them::Cast(r, term), Kind::Outside) if r.role == CastRole::Reporter => press::read(w, s, r, term),
+        (Them::Cast(r, term), Kind::Booster) => super::booster::read(w, s, r, term),
         // Lane LV9: everyone else. A reporter is the press's (LV8).
         (Them::Cast(r, _), k @ (Kind::Staff | Kind::Circle | Kind::OtherScout | Kind::Outside))
             if r.role != CastRole::Reporter =>
@@ -674,35 +684,51 @@ fn needs(w: &World, c: usize, team: Team, f: &mut Vec<Factor>) {
 // What the read drives.
 
 impl Leverage {
+    /// He judges your work (your boss): your record is on his card as he
+    /// reads it, and what rides on the talk is yours.
+    pub fn judges(&self) -> bool {
+        self.factors.iter().any(|x| x.part == Part::YourCase)
+    }
+
     /// The card's "Your leverage": what rides on it and who decides, his
-    /// record as it stands, the reasons that count most each way, and how
-    /// he carries himself.
+    /// record as it stands (or yours, as he reads it), the reasons that
+    /// count most each way, and how he carries himself.
     pub fn card(&self, m: &Makeup) -> Vec<String> {
         let mut out = Vec::new();
+        let judges = self.judges();
         let who = match self.decides {
             Decides::You => "he decides it",
             Decides::Him => "you decide it",
             Decides::Both => "it takes both of you",
+            Decides::Above if judges => "it's decided above you, and your word counts in it",
             Decides::Above => "it's decided above him",
             Decides::Rules => "the rules decide it, not him",
             Decides::Others(x) => x,
         };
-        out.push(format!("What rides on this for you: {}, and {who}", self.stake));
-        let record: Vec<&str> =
-            self.factors.iter().filter(|x| x.part == Part::Case).map(|x| x.words.as_str()).collect();
-        if !record.is_empty() {
-            // A man on your staff stands on his record here; everyone else
-            // on his record wherever it is, or on what he holds.
-            let head = match self.frame {
+        let rides = if judges { "What rides on this" } else { "What rides on this for you" };
+        out.push(format!("{rides}: {}, and {who}", self.stake));
+        let record = |part: Part| -> Vec<&str> {
+            self.factors.iter().filter(|x| x.part == part).map(|x| x.words.as_str()).collect()
+        };
+        let (yours, his) = (record(Part::Case), record(Part::YourCase));
+        if !yours.is_empty() {
+            // A booster's case is his standing with you, not a record (lane
+            // LV7). A man on your staff stands on his record here; everyone
+            // else on his record wherever it is, or on what he holds.
+            let head = super::booster::case_head(self).unwrap_or(match self.frame {
                 Frame::Job => "Your record here, as it stands",
                 Frame::Holds => "What you hold, as it stands",
                 _ => "Your record, as it stands",
-            };
-            out.push(format!("{head}: {}", record.join("; ")));
+            });
+            out.push(format!("{head}: {}", yours.join("; ")));
         }
-        let mut good: Vec<&Factor> = self.factors.iter().filter(|x| x.part != Part::Case && x.by > 0.0).collect();
+        if !his.is_empty() {
+            out.push(format!("His record here, as you read it: {}", his.join("; ")));
+        }
+        let reason = |x: &&Factor| x.part != Part::Case && x.part != Part::YourCase;
+        let mut good: Vec<&Factor> = self.factors.iter().filter(reason).filter(|x| x.by > 0.0).collect();
         good.sort_by(|a, b| b.by.total_cmp(&a.by));
-        let mut bad: Vec<&Factor> = self.factors.iter().filter(|x| x.part != Part::Case && x.by < 0.0).collect();
+        let mut bad: Vec<&Factor> = self.factors.iter().filter(reason).filter(|x| x.by < 0.0).collect();
         bad.sort_by(|a, b| a.by.total_cmp(&b.by));
         let words = |v: &[&Factor]| v.iter().take(REASONS).map(|x| x.words.as_str()).collect::<Vec<_>>().join("; ");
         if !good.is_empty() {
@@ -731,6 +757,11 @@ impl Leverage {
             Frame::Peer => return peer(self.hand).to_string(),
             Frame::Rules => return RULES.to_string(),
         }
+        // Your boss judges your work and carries himself as the one who
+        // does (lane LV5).
+        if self.judges() {
+            return boss::stance(self, m);
+        }
         // A player carries himself as a player: his play and his choices,
         // never a coach's deal (lane LV2).
         if matches!(self.him, Them::Player(_)) {
@@ -738,6 +769,9 @@ impl Leverage {
         }
         if press::is(self) {
             return press::stance(self, m);
+        }
+        if let Some(x) = super::booster::stance(self, m) {
+            return x;
         }
         let base = match (self.on_the_line, self.hand) {
             (true, Hand::Weak) => {
@@ -833,8 +867,12 @@ impl Leverage {
     }
 
     /// How much his career, money and scheme weigh while his job is on the
-    /// line: less the weaker his hand.
+    /// line: less the weaker his hand. A boss's wants are his own whatever
+    /// rides on your job.
     pub fn wants_share(&self) -> f32 {
+        if self.judges() {
+            return 1.0;
+        }
         match (self.on_the_line, self.hand) {
             (true, Hand::Weak) => WANTS_WEAK,
             (true, Hand::Even) => WANTS_EVEN,
@@ -883,24 +921,29 @@ const RULES: &str = "This is the rules' call, not his and not yours alone: you e
 /// even with something in it against him; a doubt on what he just told you
 /// while his case is weak and his job is on the line; his job named as on
 /// the line while it truly is. A player's work is also his role and his
-/// draft, and his role is his job (lane LV2). A challenge his numbers
-/// don't back (a man with no record here has nothing to back it), and any
-/// insult, stays as the ear heard it.
+/// draft, and his role is his job (lane LV2). A booster's work is what he
+/// wants for his money, and his stake his pass (`booster::stake_want`). A
+/// challenge his numbers don't back (a man with no record here has nothing
+/// to back it), and any insult, stays as the ear heard it, and so does any
+/// challenge to a man who judges your work (your boss): his own case
+/// doesn't ride on the talk.
 pub fn judge(lev: Option<&Leverage>, wants: &[Want], h: &Hit) -> Hit {
-    let Some(l) = lev.filter(|l| l.him == h.on && l.case != Hand::Strong) else { return h.clone() };
+    let Some(l) = lev.filter(|l| l.him == h.on && l.case != Hand::Strong && !l.judges()) else { return h.clone() };
     let backed = l.case == Hand::Weak || l.factors.iter().any(|x| x.part == Part::Case && x.by < 0.0);
     let want = |k: u8| wants.get(k as usize).map(|x| x.kind);
     let player = matches!(l.him, Them::Player(_));
     let work = match h.item {
         Item::Pride => true,
         Item::Want(k) => {
-            matches!(want(k), Some(WantKind::Security | WantKind::Career | WantKind::Scheme))
+            matches!(want(k), Some(WantKind::Security | WantKind::Career | WantKind::Scheme | WantKind::Booster(_)))
                 || player && matches!(want(k), Some(WantKind::Role | WantKind::Draft))
         }
         _ => false,
     };
     let job = matches!(h.item, Item::Want(k)
-        if want(k) == Some(WantKind::Security) || player && want(k) == Some(WantKind::Role));
+        if want(k) == Some(WantKind::Security)
+            || player && want(k) == Some(WantKind::Role)
+            || want(k).is_some_and(|x| super::booster::stake_want(l, x)));
     let fair = match h.how {
         How::Doubted if h.item == Item::HisWord => l.case == Hand::Weak && l.on_the_line,
         How::Doubted | How::Stung => work && backed,
@@ -942,11 +985,20 @@ pub fn respect(w: &World, him: Them) -> Respect {
         return Respect::Boss;
     }
     let amateur = matches!(Team::seat(w), Some(Team::College(_) | Team::High(_)));
-    // A man interviewing for your staff talks to the head coach he'd work
-    // for (lane LV9).
+    // A booster is the college and high school game's own (lane LV7): he
+    // respects the head coach the way it does, however much he gives. A man
+    // interviewing for your staff talks to the head coach he'd work for
+    // (lane LV9).
     let inside = matches!(
         kind,
-        Kind::Staff | Kind::Player | Kind::Recruit | Kind::Transfer | Kind::Family | Kind::HsCoach | Kind::Circle
+        Kind::Staff
+            | Kind::Player
+            | Kind::Recruit
+            | Kind::Transfer
+            | Kind::Family
+            | Kind::HsCoach
+            | Kind::Circle
+            | Kind::Booster
     ) || matches!(him, Them::Coach(c) if coaching::interviewing(w, c));
     // A college coach after a high school coach's players talks to him with
     // the deference the recruiting trail runs on: the high school coach
@@ -972,10 +1024,7 @@ pub fn respect_words(w: &World, him: Them) -> String {
         Respect::Professional => format!(
             "You treat him with a professional's respect: blunt when it's needed, never belittling, never mocking him or cursing at him. {natural}"
         ),
-        Respect::Boss => {
-            "You respect him as the coach you hired: you're direct about the goals and the money, and never belittling"
-                .into()
-        }
+        Respect::Boss => boss::respect_words(w, him, natural),
         Respect::Worn => {
             let broke =
                 him.promise_to().is_some_and(|to| w.folk.promises.iter().any(|p| p.to == to && p.kept == Some(false)));
