@@ -13,6 +13,8 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 afm-game = { path = "../../crates/afm-game" }
+# Updates that bring only what changed (`fetch_install`): the patcher only.
+afm-patch = { path = "../../crates/afm-patch", default-features = false }
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 # 2.14 or later: `Update::install` checks the signature itself (main.rs,

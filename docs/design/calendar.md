@@ -250,7 +250,7 @@ Decisions:
    11. More states allow high school NIL
    12. States change their transfer rules
 
-   **College, added 2026-12-09** (Cain: "agree"; the infractions layer, `docs/design/infractions.md`; not built)
+   **College, added 2026-12-09** (Cain: "agree"; the infractions layer, `docs/design/infractions.md`; 14 and 15 built in lane IF2 as a yearly vote from 2027, `world/infractions/acts.rs`, `votes`, chances proposed, not confirmed; 13 not built)
    13. The College Sports Commission's participation agreement takes effect (its rulings bind schools; postseason bans for the worst NIL breaches)
    14. An engagement period before each transfer portal window (talks with contactable players become legal in a set window)
    15. The reasonable-person standard in tampering cases (enforcement charges tampering when a reasonable person would infer it)
