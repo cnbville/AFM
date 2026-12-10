@@ -155,6 +155,7 @@ mod private_talk;
 mod pro_role;
 mod program_family;
 mod progression;
+mod promise_parts;
 mod promises;
 mod protection;
 mod public_bar;

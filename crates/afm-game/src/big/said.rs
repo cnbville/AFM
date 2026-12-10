@@ -25,10 +25,13 @@ pub struct Said {
     pub back: String,
     /// The button's words.
     pub ok: String,
+    /// The promises it would break, each in words (custom promises PW1,
+    /// `folk::parts::warn`): "It breaks your word to Marcus Hill: ...".
+    pub word: Vec<String>,
 }
 
 fn said(title: String, what: impl Into<String>, cost: impl Into<String>, back: &str, ok: &str) -> Option<Said> {
-    Some(Said { title, what: what.into(), cost: cost.into(), back: back.into(), ok: ok.into() })
+    Some(Said { title, what: what.into(), cost: cost.into(), back: back.into(), ok: ok.into(), word: Vec::new() })
 }
 
 const FINAL: &str = "It can't be taken back.";
