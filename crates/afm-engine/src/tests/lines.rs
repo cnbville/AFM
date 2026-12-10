@@ -93,6 +93,16 @@ const FACTS: &str = concat!(
     // season before you, a family's complaint and what it sees, the day
     "game next_when next_place next_rival season_was ahead_when last_year why_left complaint with group snaps ",
     "starts seen penalty stakes playoff seniors hurt ",
+    // your record with kids rated like him after your picks at his position
+    // (pitch.rs `developed_words`, lane DL9)
+    "low_words stars_line alone_words ",
+    // a teller names the projection (ground/projection.rs, lane DL1): where
+    // the kid plays, this year's growth, his weight now and what his frame
+    // carries
+    "where grew now then ",
+    // leverage (lane LV1): a record he can stand on, and whether other jobs
+    // are calling (claims/rooms.rs `Unit::fill`, takeover.rs)
+    "winning market ",
 );
 
 /// The parts the code asks for (talks, press, boss, rules, staffing,
@@ -419,6 +429,12 @@ fn asked() -> Vec<String> {
     }
     v.push("ground.eye.learns_low".into());
     v.push("ground.eye.knack_low".into());
+    // Your record with kids rated like him (pitch.rs, lane DL9).
+    v.push("recruit.pitch.developed".into());
+    v.push("recruit.pitch.developed.alone".into());
+    // A teller names the projection (lane DL1, ground.txt): the openers and
+    // every reason.
+    v.extend(crate::world::ground::projection::PARTS.iter().map(|k| k.to_string()));
     v
 }
 
@@ -961,6 +977,44 @@ fn held_lines_come_back_when_a_fact_backs_them() {
         }
     }
     assert!(back >= 300, "setting the facts brings back the held lines ({back})");
+}
+
+#[test]
+fn a_losing_record_is_never_a_line_he_stands_on() {
+    // A holdover's pitch and record (leverage lane LV1): on a 9-16 run with
+    // his unit poor and no other job calling, never "I'll stand on that",
+    // "the work speaks for itself" or calls nobody made (Cain 2026-12-09);
+    // on a winning record, never "I know what that says".
+    let who = Speaker { key: 3, tags: vec!["coach", "college", "climber", "calm", "young", "loyal"] };
+    let all = |key: &str, f: &Facts| -> HashSet<String> {
+        let mut p = Pen::on(1, Date::ymd(2026, 12, 10), Vec::new());
+        (0..bank().versions(key).len() * 40).filter_map(|_| p.part(key, &who, f)).collect()
+    };
+    let base = || Facts::new().with("role", "defensive coordinator").with("old_last", "Hayes");
+    let losing = base().with("record", "9-16").with("winning", "no").with("form", "poor");
+    let record = all("takeover.holdover.record", &losing);
+    assert!(record.len() >= 4, "{record:?}");
+    for x in &record {
+        assert!(!x.contains("stand on that") && !x.contains("Judge me on") && !x.contains("Look at the record"), "{x}");
+        assert!(!x.contains("see it through"), "{x}");
+    }
+    let pitch = all("takeover.holdover.pitch", &losing);
+    for x in &pitch {
+        assert!(!x.contains("couple of calls") && !x.contains("speaks for itself"), "{x}");
+        assert!(!x.contains("more this spring than anybody"), "{x}");
+    }
+    // Calls only when the market truly wants him.
+    let wanted = base().with("record", "9-16").with("winning", "no").with("market", "wanted");
+    assert!(all("takeover.holdover.pitch", &wanted).iter().any(|x| x.contains("couple of calls")));
+    let winning = base().with("record", "19-7").with("winning", "yes").with("form", "good");
+    let record = all("takeover.holdover.record", &winning);
+    assert!(record.iter().any(|x| x.contains("stand on that") || x.contains("Judge me on")), "{record:?}");
+    for x in &record {
+        assert!(
+            !x.contains("I know what that says") && !x.contains("dress that up") && !x.contains("I own that"),
+            "{x}"
+        );
+    }
 }
 
 fn player(key: u64, tags: &[&'static str]) -> Speaker {

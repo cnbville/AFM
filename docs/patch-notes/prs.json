@@ -6006,6 +6006,21 @@
   "title": "High school differences: record the overnight go on HS1-HS5",
   "tldr": ""
  },
+ "896": {
+  "auto": false,
+  "bullets": [
+   "A punt protector who gets beaten can hold, and a rusher who comes late can run into or rough the punter or kicker.",
+   "The man over the long snapper can be flagged for roughing him.",
+   "Gunners get held at the line on every punt, not only on returns, and the flag comes off where the kick ended.",
+   "Offside at a kick's snap is a live-ball foul: the kicking team can take the play or the yards.",
+   "Blocked punts are back down to a real rate."
+  ],
+  "h": "dfb31f8a3f25",
+  "look": "the play-by-play of your punts, and the replays of a punt or field goal wiped out by a flag.",
+  "players": true,
+  "title": "Fouls on kick plays: drawn from the blocks, with real enforcement (engine gaps item 21)",
+  "tldr": "Punts, field goals and extra points now draw the flags real kicks do, straight from the battles on the play, and the officials enforce them the way each level's rule book says."
+ },
  "897": {
   "auto": false,
   "bullets": [
@@ -6080,5 +6095,577 @@
   "players": true,
   "title": "Families choose a high school for football at 14 (HS2)",
   "tldr": "The best young players now bunch at the strong programs, as real ones do: families pick a high school for football at 14."
+ },
+ "903": {
+  "auto": false,
+  "bullets": [
+   "A family that moves takes its son to the high school at its new home, sometimes in another state.",
+   "A player stuck behind a starter may leave for a nearby school where he would start, most often as a senior.",
+   "Strong programs pull good players by how good they are, not only the very best.",
+   "A starter may follow his old coach to a new school, and a suspended player may start over somewhere new.",
+   "Each state's transfer rule still decides who sits out."
+  ],
+  "h": "38d2f05c1ee2",
+  "look": "your high school roster after June 15, and the notes on a transfer's player page.",
+  "players": true,
+  "title": "Every high school boy can transfer for real reasons (high school differences lane HS3)",
+  "tldr": "High school players now change schools the way real ones do, so rosters shift every year and you can win or lose a kid in the summer."
+ },
+ "904": {
+  "auto": false,
+  "bullets": [
+   "High school kickoffs come down where real ones do, and fewer go into the end zone.",
+   "A high school kick into the end zone is a touchback, as in the real rule book.",
+   "Returners field short kicks on the run, and their blockers meet the coverage in front of them.",
+   "Older NFL seasons' kick coverage starts from a standing start, as their rules required.",
+   "College returns from the end zone count from the goal line, as official stats do."
+  ],
+  "h": "49a3d9b606db",
+  "look": "a high school game's kickoffs and where the drives after them start.",
+  "players": true,
+  "title": "Kickoff legs and short returns: the leg by level, the hang, the NFHS touchback, the NFL's standing start, the wall and the returner on the move",
+  "tldr": "Kickoffs now play out like real ones at every level. High school kickers can't boom it like college kickers, and a short kick gets a real return instead of being smothered."
+ },
+ "905": {
+  "auto": false,
+  "bullets": [],
+  "h": "14c2af39996a",
+  "look": "",
+  "players": false,
+  "title": "Infractions: record Cain's yes (three pending changes join the fixed list)",
+  "tldr": ""
+ },
+ "906": {
+  "auto": false,
+  "bullets": [
+   "Once a quarterback decides on a throw, his eyes stay on that receiver until the ball is out.",
+   "Zone defenders who read his eyes now drift toward the real target, not the next man in his progression.",
+   "Slightly fewer yards a pass and a few more interceptions, closer to real football."
+  ],
+  "h": "71caa5a6714b",
+  "look": "a game's passing line and interceptions.",
+  "players": true,
+  "title": "The passer's eyes stay on the man he decided on (engine gaps item 15)",
+  "tldr": "Defenders now read a quarterback's eyes on the man he is actually throwing to, so passing plays come out more honest."
+ },
+ "907": {
+  "auto": false,
+  "bullets": [
+   "A school's staff grows with its size, money and standing.",
+   "Many schools now have a strength and conditioning coach, and their boys get stronger and faster a little sooner.",
+   "Your staff page shows your school's strength coach beside the athletic trainer.",
+   "School weight rooms, film rooms and locker rooms now have a history before your career starts, and the district renovates them when they fall behind."
+  ],
+  "h": "77357e806b3a",
+  "look": "a big school's staff page next to a small rural school's.",
+  "players": true,
+  "title": "High school staffs and strength programs differ (high school differences lane HS4)",
+  "tldr": "High schools now differ in who coaches the boys: big programs have a coach in every room and often a strength coach, while small schools stretch three or four teachers across the field."
+ },
+ "908": {
+  "auto": false,
+  "bullets": [
+   "On a play fake, a lineman with nobody to block steps up as if it were the run.",
+   "On a bootleg the line shows the run away from the roll before it helps.",
+   "Ineligible man downfield now comes on boots and play action, not just RPOs and screens.",
+   "A smart lineman stays behind the limit more often."
+  ],
+  "h": "b14dab72c867",
+  "look": "a bootleg's line in the 2D view.",
+  "players": true,
+  "title": "Ineligible downfield on play action: a line that shows the run (engine gaps item 24)",
+  "tldr": "Play action now looks like a run up front, so the boot's linemen climb to the second level and sometimes drift too far downfield for a flag."
+ },
+ "909": {
+  "auto": false,
+  "bullets": [],
+  "h": "5066095cbf33",
+  "look": "",
+  "players": false,
+  "title": "Infractions lane IF0: the rule book by level and era, the real targets and infractions_check",
+  "tldr": ""
+ },
+ "911": {
+  "auto": false,
+  "bullets": [
+   "Defenders break on a thrown ball at full speed and arrive with it instead of pulling up short.",
+   "More throws are contested, close to what real NFL charting shows.",
+   "A receiver fights for a ball when a defender jumps in front of him, so clean picks on tight coverage are rarer.",
+   "Short throws get broken up more often.",
+   "Good route runners get open more often than before."
+  ],
+  "h": "251e792f722e",
+  "look": "a game's contested catches and pass breakups, and your best route runner's targets.",
+  "players": true,
+  "title": "Receiver separation: defenders drive to the catch point, the receiver fights for the ball (engine gaps item 14)",
+  "tldr": "Defenders now close on the ball the way real ones do, so tight windows stay tight and receivers have to win at the catch point."
+ },
+ "912": {
+  "auto": false,
+  "bullets": [
+   "Receivers stop at the back line of the end zone instead of running out of it.",
+   "A catch made out of bounds no longer counts, and defenders can still break it up or pick it off.",
+   "Corner routes near the goal line break toward the pylon at the right depth.",
+   "End zone throws are contested about as often as in the NFL."
+  ],
+  "h": "991902dc0da6",
+  "look": "your red zone play calls. Fades and corners inside the 10 now complete about as often as real ones.",
+  "players": true,
+  "title": "Goal-line passing: receivers stop at the end line, no catches out of bounds (engine gaps item 13)",
+  "tldr": "Throws into the end zone now play like real ones. Fades and corners near the goal line are fair contests at the back pylon."
+ },
+ "913": {
+  "auto": true,
+  "bullets": [],
+  "h": "d6d628abd00e",
+  "look": "",
+  "players": true,
+  "title": "Gaps: the stay read's kept context is shared across parallel tests",
+  "tldr": "One GAPS.md entry: stay_seen::kept_ctx keeps its read context in a process-wide static keyed by facts that two tests/stay_seen.rs tests share, so parallel tests can read each other's context."
+ },
+ "914": {
+  "auto": false,
+  "bullets": [],
+  "h": "37d19c9647c5",
+  "look": "",
+  "players": false,
+  "title": "Gaps: three rush entries go to game planning lane GP5",
+  "tldr": ""
+ },
+ "915": {
+  "auto": true,
+  "bullets": [
+   "Fix (agreed): no hand-set weight in the overall; step 2's placement reads worth from the value tables, where the hands are already a watched input.",
+   "It waits on the engine lane \"A defensive back's hands pay almost nothing\": today the tables pay a safety's Catching 0.005 to 0.024 points a game for 10 points, within noise of zero."
+  ],
+  "h": "e72757f94089",
+  "look": "",
+  "players": true,
+  "title": "Value model: carry safeties' hands to step 2",
+  "tldr": "Engine gaps list item 16 (agreed 2026-12-09): safeties' and linebackers' Catching joins the value model's step 2."
+ },
+ "916": {
+  "auto": false,
+  "bullets": [
+   "A panel, tab or card that fails to load shows \"This didn't load\", the reason, and Try again. The rest of the page stays as it is.",
+   "Screens that aren't for your job (Campus, Donors, Your desk and others) say why calmly, as before, and are never mistaken for an error.",
+   "The locker room on a day without a game says the room opens on game day, with a link to Game day.",
+   "Hover tips that fail to load try again the next time you hover."
+  ],
+  "h": "8da190f99414",
+  "look": "a coach's Ratings tab, the morning after, and the Capital pages from a job they aren't for.",
+  "players": true,
+  "title": "Show a failed load as an error, never as an empty place (UI lane L6)",
+  "tldr": "When part of a screen can't load, it now says so plainly and gives you a Try again button, instead of looking like there is simply nothing there."
+ },
+ "917": {
+  "auto": false,
+  "bullets": [
+   "Your head coach's players no longer get a transfer window because you were hired.",
+   "They keep their trust in their head coach, and their portal thoughts don't move because of you.",
+   "You no longer get the head coach's welcome meetings, press conference or signee calls."
+  ],
+  "h": "96e6e36e1d00",
+  "look": "start a new career as a college coordinator and check your first two weeks.",
+  "players": true,
+  "title": "An assistant's career start runs no head coach's arrival",
+  "tldr": "Starting your career as a coordinator or position coach now feels like joining a staff, not taking over the program."
+ },
+ "918": {
+  "auto": false,
+  "bullets": [],
+  "h": "34728117cbaf",
+  "look": "",
+  "players": false,
+  "title": "Program fortunes: read strength 10 years on like for like",
+  "tldr": ""
+ },
+ "919": {
+  "auto": false,
+  "bullets": [],
+  "h": "3614958dbe5e",
+  "look": "",
+  "players": false,
+  "title": "Mentoring day lane CD1: your day as a building",
+  "tldr": ""
+ },
+ "920": {
+  "auto": false,
+  "bullets": [
+   "Three years after each draft, owners read how their GM's class turned out.",
+   "A great class buys a GM time; a bust class puts him on the hot seat.",
+   "Black Monday news says when a GM was fired over his drafts.",
+   "A new GM no longer treats the last regime's final draft as his own picks."
+  ],
+  "h": "21805be18156",
+  "look": "the Black Monday news and the three-year draft re-grades.",
+  "players": true,
+  "title": "NFL GMs judged on their drafts (logic lane L1)",
+  "tldr": "NFL owners now judge their general managers on their drafts. A GM whose picks flop loses his owner's trust, and some lose their jobs over it."
+ },
+ "921": {
+  "auto": false,
+  "bullets": [
+   "College athletic directors and high school principals now put a head coach on the hot seat in public before they can fire him during the season, as NFL owners do.",
+   "A coach kept after a close call starts the next season on the hot seat; one his boss backs is safe.",
+   "The press, players, recruits, the news and the stories only talk about a seat that is really hot.",
+   "An owner's patience is one trait: the same owner judges his coach and his general manager the same way."
+  ],
+  "h": "70f3ca96c76e",
+  "look": "your inbox and the press room after a bad start to a season.",
+  "players": true,
+  "title": "One stored hot seat for every head coach at every level",
+  "tldr": "A coach's hot seat is now one thing the whole world agrees on, at every level. When your boss puts you on it you hear it first, and the press, your players and recruits all ask about the same seat."
+ },
+ "922": {
+  "auto": false,
+  "bullets": [],
+  "h": "f325245d2122",
+  "look": "",
+  "players": false,
+  "title": "Air yards are where the target stood, not where the ball came down (engine gaps item 26)",
+  "tldr": ""
+ },
+ "923": {
+  "auto": false,
+  "bullets": [],
+  "h": "bc19d02771e5",
+  "look": "",
+  "players": false,
+  "title": "Infractions lane IF1: one store for every rule broken and every case",
+  "tldr": ""
+ },
+ "924": {
+  "auto": false,
+  "bullets": [
+   "A player who didn't start is paid by how well he played, how much he played and the year he is growing into.",
+   "Rotation players earn half of what a starter playing at their level would, backups two fifths.",
+   "Power 4 medians by position now sit near the real College Sports Commission figures."
+  ],
+  "h": "c8dd5a0ab9c3",
+  "look": "your NIL desk's roster split on July 1.",
+  "players": true,
+  "title": "NIL medians on true roles: a non-starter's revenue share reads the starters' curve",
+  "tldr": "College backups and rotation players are now paid like real Power 4 programs pay them, so your revenue share spreads across the roster the way it does in real life."
+ },
+ "925": {
+  "auto": false,
+  "bullets": [
+   "Reporters ask about the whole range again: the play calling, the depth behind a hurt player, the staff, the young players, the officials and more.",
+   "Each answer on offer speaks to that question, and still keeps its usual effect.",
+   "Injury, trouble and midseason answers still state the real facts first, then answer the question.",
+   "The boss's season review and goals meeting answer his actual question too."
+  ],
+  "h": "9ccde9f76131",
+  "look": "your next weekly press conference after a game.",
+  "players": true,
+  "title": "Talks: every press, boss and parents' question gets its own answers (logic lane L5)",
+  "tldr": "Press conferences, the boss's meetings and the parents' night now answer the question you were actually asked, across thousands more questions."
+ },
+ "926": {
+  "auto": false,
+  "bullets": [],
+  "h": "c4bd73ae828c",
+  "look": "",
+  "players": false,
+  "title": "Engine gaps item 25: where the teams' spread comes from; one round robin for every check tool",
+  "tldr": ""
+ },
+ "928": {
+  "auto": false,
+  "bullets": [
+   "Defensive back rooms at the top level have the mix real rosters have.",
+   "Quarterback rooms no longer lean the wrong way.",
+   "Only new worlds change; your saves stay as they are."
+  ],
+  "h": "7560a6ce8a6d",
+  "look": "a top program's roster page, sorted by position.",
+  "players": true,
+  "title": "Refit the race odds for FBS quarterbacks and defensive backs (engine gaps item 28)",
+  "tldr": "New worlds' college quarterback rooms and defensive backfields now look more like real rosters."
+ },
+ "929": {
+  "auto": false,
+  "bullets": [
+   "A rival's claim, a portal reason or a story's question that starts with a school or a person keeps its capital.",
+   "Words like QB, FBS, ACL, AP and Super Bowl stay as they should inside sentences.",
+   "Building names, scene titles and staff lines keep their proper names."
+  ],
+  "h": "ea96e2b9ee69",
+  "look": "the portal's reasons and the claims you hear on Ground.",
+  "players": true,
+  "title": "One helper for capitals: names never lose theirs (sanity fix O5)",
+  "tldr": "Names keep their capitals everywhere. Teams, conferences, bowls and people read right in the middle of a line."
+ },
+ "930": {
+  "auto": false,
+  "bullets": [
+   "Every club's coaches give their calls before the cutdown, and a man they'd release is more likely to go.",
+   "Where the head coach has the final say, his staff's word counts for more.",
+   "Your staff's suggested cut now matches the calls your coaches gave you in the cutdown meeting."
+  ],
+  "h": "ae1fe0d20a26",
+  "look": "the roster meeting before the cutdown, then your staff's suggested cut.",
+  "players": true,
+  "title": "NFL front offices read their coaches' calls at the cutdown (logic lane L4)",
+  "tldr": "NFL front offices now listen to their coaches at the cutdown, so who makes the 53 reflects what the position coaches see, not only the GM's desk."
+ },
+ "931": {
+  "auto": false,
+  "bullets": [
+   "After a quarter second, a pressed button dims a little and a soft line moves along its foot until the game answers.",
+   "Pressing it again while it works does nothing, so an offer, a cut or a signing goes in once.",
+   "A question the action asks you first takes the sign down while it waits for your answer.",
+   "Quick actions never blink."
+  ],
+  "h": "93bda76e9d45",
+  "look": "make an offer or a game plan change on a slow day and watch the button.",
+  "players": true,
+  "title": "A pressed button shows the game is working on it (UI lane L6)",
+  "tldr": "A button you press now shows that the game is working on it, so a slow action never looks dead and can't be sent twice."
+ },
+ "932": {
+  "auto": false,
+  "bullets": [],
+  "h": "e3ef66941ebc",
+  "look": "",
+  "players": false,
+  "title": "Bonds store packed: same results, 28-44% smaller (lane L7)",
+  "tldr": ""
+ },
+ "933": {
+  "auto": false,
+  "bullets": [
+   "Every owner has an age and a family, and the boss you talk to is the owner on the club's books.",
+   "When an owner dies, his son, daughter or wife takes over, or his estate sells the club.",
+   "Owners sell their clubs, and the Packers' board elects a new president when the old one retires.",
+   "A new owner gives the coach and general manager he inherited less time."
+  ],
+  "h": "38fc2530537b",
+  "look": "the news for owner deaths and club sales, and your owner on the money page.",
+  "players": true,
+  "title": "NFL owners as people: deaths, heirs, estates and sales (logic lane L1)",
+  "tldr": "NFL clubs now change hands like real ones. Owners grow old and die, families take over, estates sell, and a new owner often brings in his own general manager and head coach."
+ },
+ "934": {
+  "auto": false,
+  "bullets": [
+   "Stopping for a moment at a stop opens a short talk on the spot, up to four lines, at no talk hour.",
+   "A check-in counts toward his bond, and showing up when something hard happened to him counts as being there.",
+   "A word about class can lift a struggling student's grades a little each term.",
+   "Players close to you drop by your office just to talk, and a player you keep walking past while you stop for his teammates slowly loses trust."
+  ],
+  "h": "3affc8c353db",
+  "look": "the moments on your stop card once the check-in button arrives with the next update.",
+  "players": true,
+  "title": "Mentoring day lane CD2: the check-in",
+  "tldr": "The people in your building are now people you can stop for: a quick word with a player where you are costs none of your week's talk hours and slowly builds the bond."
+ },
+ "935": {
+  "auto": false,
+  "bullets": [
+   "A school's facilities in past seasons are judged against the buildings of their own day.",
+   "Program prestige no longer rises across the whole country over the history.",
+   "The present day's facilities and prestige are unchanged."
+  ],
+  "h": "aa0b1a6b1130",
+  "look": "a program's prestige history on its page.",
+  "players": true,
+  "title": "Prestige drift: past facilities read at 2025's level (logic lane L2)",
+  "tldr": "College programs' standing now holds steady through the world's history instead of creeping up, so the names you inherit in 2026 grew the way real ones did."
+ },
+ "936": {
+  "auto": false,
+  "bullets": [
+   "The quarterback looks to his best receiver first as often as real offenses do.",
+   "Each receiver, tight end and back is judged against the men in his own league, so a tight end is no longer the go-to target more often than in real football.",
+   "Top receivers' yards and catches now lead their team by real margins."
+  ],
+  "h": "053716ea1e70",
+  "look": "your top receiver's targets and yards on the team stats page after a few games.",
+  "players": true,
+  "title": "Feed the best receiver at the real share (realism audit item 8)",
+  "tldr": "Star receivers now get the ball like real ones. A team's best target draws his real share of the throws, so true number one receivers put up the seasons they should."
+ },
+ "937": {
+  "auto": false,
+  "bullets": [
+   "Power conference teams now play a real non-conference slate: about one FCS visitor, one or two power opponents and a bought home game against a smaller school.",
+   "Home teams win non-conference games about as often as real.",
+   "Field goals and extra points are blocked about as rarely as in real football.",
+   "College coaches go for two about as often as real college coaches."
+  ],
+  "h": "e81b01324b12",
+  "look": "your team's schedule page a few seasons ahead.",
+  "players": true,
+  "title": "Realism audit item 19: the FBS home edge and finals by 3 and 7",
+  "tldr": "College seasons look more like real ones: big programs buy home games from smaller schools instead of filling up on power matchups, and close games land on 3 and 7 more often."
+ },
+ "939": {
+  "auto": false,
+  "bullets": [
+   "When a friend at a smaller school offers you his star for a premium on the kid's NIL deal, the deal now says it breaks the rules and who knows about it.",
+   "The game now records those deals, yours and other schools', so later investigations can find them.",
+   "A buyout, a first call or a release from his school stays a clean deal, as it is in real life."
+  ],
+  "h": "41e6afc1d1b3",
+  "look": "the next call from a smaller school before the winter portal window.",
+  "players": true,
+  "title": "Record C15's paid exits as infractions (IF1 follow-up)",
+  "tldr": "A smaller school's offer of its star now tells you when the deal crosses the NIL rules."
+ },
+ "940": {
+  "auto": false,
+  "bullets": [
+   "An update brings only the changes since your version, made for your Mac's chip.",
+   "The update bar says \"only the changes\" while it comes down.",
+   "If your version is more than about a day and a half old, or anything goes wrong, the whole app comes down as before.",
+   "Every update is still checked against the game's own signature before anything is installed."
+  ],
+  "h": "94e801ba5261",
+  "look": "the update bar the next time AFM updates itself.",
+  "players": true,
+  "title": "Updates bring only what changed: a 4 MB patch, not the whole 122 MB app (lane L7)",
+  "tldr": "From the next update on, AFM downloads only what changed, about 4 MB instead of the whole 122 MB app, so a new version is in place in seconds."
+ },
+ "941": {
+  "auto": false,
+  "bullets": [
+   "A school's own donors can start paying recruits under the table, and they come and go with their honesty, a hot seat and rivals who pay.",
+   "NIL-era deals, tampering with transfers, agents' early money and early free agent talks now happen across the world too, hidden for now.",
+   "Staffs also make honest mistakes, more often under a careless head coach.",
+   "Players can take extra benefits or bet on games, more once sports betting went legal.",
+   "From 2027 the NCAA may vote in an engagement period and a tougher tampering standard."
+  ],
+  "h": "da4a75d9c263",
+  "look": "nothing shows yet; the next updates decide who finds out.",
+  "players": true,
+  "title": "Infractions lane IF2: acts come from people",
+  "tldr": "The football world now bends the rules the way real people do: boosters, coaches, players, families, agents and front offices cross the line by their own character, the pressure on them and what their era allows."
+ },
+ "943": {
+  "auto": false,
+  "bullets": [
+   "Each season is judged against the schedule a team played, the way real rankings weigh it.",
+   "Group of 5 programs no longer build a Power 4 name from winning records alone.",
+   "Power 4 programs that win against strong schedules keep their standing with recruits and fans.",
+   "The gap between the conferences now looks like real college football's."
+  ],
+  "h": "0951543ef2d9",
+  "look": "a Group of 5 program's tradition and prestige after a few strong seasons, beside a Power 4 program with the same record.",
+  "players": true,
+  "title": "A program's name weighs who it played: each season read against its schedule",
+  "tldr": "A college program's name now grows from who it beat, not only how often it won. An unbeaten season in a weak conference still builds a name, just less than a great season in the SEC or Big Ten."
+ },
+ "944": {
+  "auto": false,
+  "bullets": [
+   "A back's yards after first contact now depend on his own leg drive, balance, strength and elusiveness as much as on the tackler's skill.",
+   "Backs who break tackles keep breaking them from game to game, as real ones do.",
+   "Receivers and returners fight the same way after the catch, so a strong, balanced receiver gains more after it."
+  ],
+  "h": "4606c9438e55",
+  "look": "your backs' yards after contact and broken tackles in the season stats, against a back of the same overall without his leg drive.",
+  "players": true,
+  "title": "Backs' yards after contact: the back's own skill counts in the tackle fight",
+  "tldr": "Running backs now win their fights after contact on their own legs, balance and power. A tough back breaks tackles week after week, whoever blocks for him."
+ },
+ "945": {
+  "auto": false,
+  "bullets": [
+   "The stop card names the place you are, who is around and up to three things people noticed about your players, each with who told you.",
+   "Check in on any of them right there: a short talk that costs no talk hour.",
+   "Next for you stops for a death in the family, a sick parent or a long injury of a man who trusts you, until you have been there for him.",
+   "Closed the card too soon? Click the date in the top bar to open it again."
+  ],
+  "h": "4d923c8483d2",
+  "look": "Continue through a weekday and read the card's \"Where you are\".",
+  "players": true,
+  "title": "The coach's day on screen: where you are, check-ins, and Next for you for a close man's hard moment (mentoring day lane CD3)",
+  "tldr": "Every stop of your day now shows where you are and who is around you, with what people noticed about your players and a Check in on each. Next for you now stops when a player close to you is going through something hard."
+ },
+ "946": {
+  "auto": false,
+  "bullets": [],
+  "h": "047cdcf75127",
+  "look": "",
+  "players": false,
+  "title": "Handoff: every agreed item that hasn't started (audit)",
+  "tldr": ""
+ },
+ "947": {
+  "auto": false,
+  "bullets": [
+   "Your first inbox no longer fills with old letters from high school coaches and families dated back to the fall.",
+   "Your Ground leads start with what you find yourself, not the old staff's fall trips.",
+   "No \"slipping\" warnings about high schools on your very first morning.",
+   "Class years, seasons left and who is out of eligibility are right from your first morning instead of 2 January."
+  ],
+  "h": "e9c2c2652df3",
+  "look": "the Inbox, Ground leads and the Squad on the first morning of a new college career.",
+  "players": true,
+  "title": "Minor bugs 425 and 426: a new career's first morning",
+  "tldr": "A new career starts clean: your first inbox holds only what is new, and your squad already shows next season's class years on your first morning."
+ },
+ "948": {
+  "auto": false,
+  "bullets": [
+   "He counts the young men on your roster on the eve of the first game.",
+   "Each one is compared with players his age at your level who started the year near him.",
+   "Half of them or more growing faster meets the goal; young men you let go count against you.",
+   "The scoreboard shows how many are growing and keeps the count he judged after the review."
+  ],
+  "h": "b72b5c93fcd0",
+  "look": "Your legacy's scoreboard in a rebuild season.",
+  "players": true,
+  "title": "Judge the develop goal on the young men who grew (logic lane L3)",
+  "tldr": "When your boss asks you to develop the young players, he now really checks: the young men you start the season with must grow faster than young players like them elsewhere."
+ },
+ "949": {
+  "auto": false,
+  "bullets": [
+   "Clubs release the men their coaches have moved on from before free agency, when letting him go frees real cap room.",
+   "Cheap depth players stay through camp and face the August cut, as on real clubs.",
+   "Clubs no longer restructure a deal to find room for a man they plan to release.",
+   "Cap cuts count room the way the offseason books do, so clubs clear what they need.",
+   "Every club makes its spring and cutdown calls on the same morning, against the same league."
+  ],
+  "h": "e0a03bd80b25",
+  "look": "the free agents on the day the league year opens.",
+  "players": true,
+  "title": "NFL front offices hear their coaches before free agency (logic lane L4)",
+  "tldr": "NFL clubs now listen to their coaches before free agency. Veterans the staff won't keep are released in the spring, so more real names reach the market when the league year opens."
+ },
+ "951": {
+  "auto": true,
+  "bullets": [],
+  "h": "96ded7422af3",
+  "look": "",
+  "players": true,
+  "title": "Mentoring day CD3 leaves the agreed-not-built queue",
+  "tldr": "Mentoring day lane CD3 merged in #945, so it leaves section 15 (\"Started, not merged\") of docs/handoff/agreed-not-built.md, as the file's own rule says (a lane leaves it when it merges)."
+ },
+ "955": {
+  "auto": false,
+  "bullets": [
+   "A high school coach, trainer or 7v7 man can put a raw kid on his list for what he'll become, and says why: he grew two inches, his frame will carry more, he barely played, he's new to the spot, he runs track.",
+   "Their word on these kids settles years later, and your staff tells you who was right.",
+   "The kids you notice in a weight room or at your camp's stations now include the ones still growing into themselves.",
+   "NFL area scouts now flag the senior who'll be a better player at 24 than he is today."
+  ],
+  "h": "ad3170adbb00",
+  "look": "a coach's list on a school visit, and the \"A projection\" tag on a lead card.",
+  "players": true,
+  "title": "People name the projection (developer's loop lane DL1)",
+  "tldr": "The people on your ground now tell you about the kid who will be good, not only the kid who is good today, and they tell you why."
+ },
+ "960": {
+  "auto": false,
+  "bullets": [],
+  "h": "932e2b96520b",
+  "look": "",
+  "players": false,
+  "title": "Backs' yards after contact leaves the agreed-not-built queue",
+  "tldr": "_Generated by Claude Code_"
  }
 }

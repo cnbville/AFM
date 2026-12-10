@@ -62,6 +62,7 @@ fn lead(kid: u32, d: Date) -> Lead {
         height: None,
         forty: None,
         claim: None,
+        projected: false,
         news: Vec::new(),
         word: None,
         dropped: false,

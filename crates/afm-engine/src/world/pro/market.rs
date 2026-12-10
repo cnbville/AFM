@@ -13,6 +13,7 @@ use crate::calendar::{Date, Event, Kind, Level as CalLevel, Loudness};
 use crate::league::depth_slots;
 use crate::positions::{POSITION_COUNT, Position};
 use crate::rng::{Rng, clamp};
+use crate::world::folk::roster_call::LevelMarks;
 use crate::world::front_office::{self as fo, Duty};
 use crate::world::news::count;
 use crate::world::season::{key_normal, key_uniform};
@@ -507,7 +508,16 @@ fn prime_end(pos: Position) -> u32 {
 /// lane 8, `case_cut`): the read says how he plays, and the depth chart and
 /// the squad's cuts and signings run on it.
 pub(crate) fn worth(w: &World, t: usize, i: usize) -> (f64, f64) {
-    let (view, apy, rel) = worth_clean(w, t, i);
+    worth_heard(w, t, i, 0.0)
+}
+
+/// `worth` as the front office weighs him after hearing its coaches:
+/// `word` is what their call puts on its read (`super::coaches_word`, minus
+/// `COACHES_RELEASE` for a man they would release, more where the head
+/// coach has the final say; 0 for everyone else). The club's spring moves
+/// read it (`clear_room`).
+pub(crate) fn worth_heard(w: &World, t: usize, i: usize, word: f64) -> (f64, f64) {
+    let (view, apy, rel) = worth_clean(w, t, i, word);
     let cut = case_cut(w, t, i, rel);
     if cut <= 0.0 {
         return (view, apy);
@@ -581,7 +591,7 @@ pub fn case_prices(w: &World) -> (usize, f64, f64) {
             continue;
         }
         n += 1;
-        clean += worth_clean(w, t, i).1;
+        clean += worth_clean(w, t, i, 0.0).1;
         priced += worth(w, t, i).1;
     }
     let d = n.max(1) as f64;
@@ -589,8 +599,9 @@ pub fn case_prices(w: &World) -> (usize, f64, f64) {
 }
 
 /// The club's read, its price a year before any off-field case, and his
-/// place on the market's grade scale in the club's eyes.
-fn worth_clean(w: &World, t: usize, i: usize) -> (f64, f64, f64) {
+/// place on the market's grade scale in the club's eyes, with its coaches'
+/// word on him (`worth_heard`).
+fn worth_clean(w: &World, t: usize, i: usize, word: f64) -> (f64, f64, f64) {
     let year = w.year;
     let p = &w.people[i];
     let pos = p.player.position;
@@ -623,6 +634,9 @@ fn worth_clean(w: &World, t: usize, i: usize) -> (f64, f64, f64) {
             view += 2.0 * gm.sunk_cost;
         }
     }
+    // The coaches' word, where the front office has heard it (staff
+    // urgency spec 5): one input beside the GM's own leans.
+    view += word;
     // 3.8 risk appetite: upside in the young, a floor in the proven.
     let age = p.player.age;
     if age <= 25 {
@@ -1659,6 +1673,9 @@ pub(crate) fn tags_and_tenders(w: &mut World, d: Date) {
     let mut list = expiring(w);
     list.sort_by_cached_key(|&(_, i)| std::cmp::Reverse((consensus(w, i) * 100.0) as i64));
     let mut used: std::collections::HashMap<usize, [bool; 2]> = std::collections::HashMap::new();
+    // The league's marks for the coaches' calls, read once the first time
+    // a club must clear room for a tag (`LevelMarks::nfl`).
+    let mut marks: Option<LevelMarks> = None;
     // A tag you gave yourself while your staff runs the tags uses your
     // club's tag (SC6).
     if let Some(me) = fo::club(w) {
@@ -1714,7 +1731,8 @@ pub(crate) fn tags_and_tenders(w: &mut World, d: Date) {
             // tagged).
             let first = if want_f { franchise } else { transition };
             if space(w, t, year) <= first {
-                clear_room(w, t, d, true, first, true);
+                let m = marks.get_or_insert_with(|| LevelMarks::nfl(w));
+                clear_room(w, t, d, true, first, true, Some(m));
             }
             let room = space(w, t, year);
             let (kind, price) = if want_f && room > franchise {
@@ -2462,6 +2480,7 @@ pub(crate) fn check_promises(w: &mut World) {
 // --- The cap -----------------------------------------------------------------------------------------------
 
 /// Getting under the cap before the league year (topic 7 styles): first the
+/// men the club's coaches would release (`plan_cuts`), then the
 /// restructures (a GM with the Saints' habit does them every year, with
 /// void years from 2016), then the cap casualties: players whose cap saving
 /// is worth more than what they bring, cut before their roster bonus is
@@ -2475,6 +2494,10 @@ pub(crate) fn cap_moves(w: &mut World, d: Date, before_league_year: bool) {
     if !money::cap_books(year) {
         return;
     }
+    // Every club plans its spring against the league as it stood that
+    // morning (`LevelMarks::nfl`): read club by club, the marks would sink
+    // with each club's releases.
+    let marks = LevelMarks::nfl(w);
     for t in 0..w.clubs.len() {
         // Your cap is yours until opening day, when the league makes every
         // club get under (lane 10: your cap manager then does what it takes).
@@ -2483,7 +2506,7 @@ pub(crate) fn cap_moves(w: &mut World, d: Date, before_league_year: bool) {
             && !(before_league_year && fo::yours(w, t, Duty::Cap))
             && !fo::cap_lifted(w, t)
         {
-            clear_room(w, t, d, before_league_year, 0.0, true);
+            clear_room(w, t, d, before_league_year, 0.0, true, Some(&marks));
         }
     }
 }
@@ -2505,8 +2528,26 @@ fn next_year_charge(k: &money::Contract, y: i32) -> f64 {
 /// One team's cap moves (see `cap_moves`), clearing `extra` on top of its
 /// usual target: the price of a tag it means to place (trial 7 finding 6)
 /// or of a player it must sign. Without `cuts` it only restructures.
-/// Returns the room still missing.
-pub(crate) fn clear_room(w: &mut World, t: usize, d: Date, before_league_year: bool, extra: f64, cuts: bool) -> f64 {
+/// Returns the room still missing. `marks` are the league's marks as a
+/// pass over every club read them when it began (None reads them now).
+///
+/// The front office hears its coaches' calls first (logic lane L4, staff
+/// urgency spec 5), as real ones start the spring from their end-of-season
+/// evaluations: before the league year an AI club lets go of the men its
+/// coaches would release when the release pays (`plan_cuts`), room or no
+/// room; it pushes none of their money into later years; and whenever it
+/// cuts for room, it weighs each man as it hears them (`worth_heard`).
+/// At your club the calls are yours (the roster meeting before free
+/// agency): your cap manager only hears them when he must find room.
+pub(crate) fn clear_room(
+    w: &mut World,
+    t: usize,
+    d: Date,
+    before_league_year: bool,
+    extra: f64,
+    cuts: bool,
+    marks: Option<&LevelMarks>,
+) -> f64 {
     let year = w.year;
     let cap = money::price_cap(year);
     let o = &w.clubs[t].office;
@@ -2521,10 +2562,28 @@ pub(crate) fn clear_room(w: &mut World, t: usize, d: Date, before_league_year: b
     // bonus: a GM with the habit uses them, and any GM who must get
     // under on opening day.
     let voids = if year >= 2016 && (habit > 0.5 || !before_league_year) { 2 } else { 0 };
-    // Restructures, biggest base salaries of the core first.
     // Your club's moves, told to you (lane 10): what was done for you.
     let mine = fo::club(w) == Some(t);
     let mut told: Vec<(usize, String)> = Vec::new();
+    // The coaches' calls, heard when the club plans its spring or must
+    // find room (a man they would release reads `COACHES_RELEASE` lower,
+    // more where the head coach has the final say).
+    let word =
+        if before_league_year || (cuts && short > 0.0) { super::coaches_word(w, t, marks) } else { Default::default() };
+    // From June 1 a release splits its dead money by itself (real).
+    let split = super::after_june1(w, d);
+    let mut june1 = 0;
+    // The men not in the plans go first, room or no room: an AI club
+    // doesn't carry a man its coaches would release on money it can spend
+    // in free agency.
+    if before_league_year && cuts && !mine {
+        for (i, save) in plan_cuts(w, t, d, &word, split) {
+            short -= let_go(w, t, i, d, save, split, &mut june1, Cut::Plans, mine, &mut told);
+        }
+    }
+    // Restructures, biggest base salaries of the core first. Before the
+    // league year nobody the coaches would release: a club doesn't push
+    // money into later years for a man it means to let go.
     let mut core: Vec<(usize, f64)> = w.clubs[t]
         .roster
         .iter()
@@ -2532,7 +2591,10 @@ pub(crate) fn clear_room(w: &mut World, t: usize, d: Date, before_league_year: b
             let k = w.people[i].pro.as_ref()?.contract.as_ref()?;
             let y = k.year(year)?;
             // On opening day any deal will do.
-            let core = before_league_year && y.base > money::minimum(year, 4) * 3.0 && grade(w, t, i) >= 74.0;
+            let core = before_league_year
+                && y.base > money::minimum(year, 4) * 3.0
+                && grade(w, t, i) >= 74.0
+                && !word.contains_key(&i);
             let any = !before_league_year && y.base > money::minimum(year, 4) * 2.0;
             let spreads = k.last_year() > year || voids > 0;
             (k.team == t && spreads && (core || any)).then_some((i, y.base))
@@ -2608,14 +2670,14 @@ pub(crate) fn clear_room(w: &mut World, t: usize, d: Date, before_league_year: b
         tell_cap_moves(w, d, before_league_year, &told);
         return short;
     }
-    // Cap casualties: the most cap saved for the least lost. A team over
-    // the cap itself must get under by the new league year (real), so
-    // then any player can go.
+    // Cap casualties: the most cap saved for the least lost, each man
+    // weighed as the club hears its coaches. A team over the cap itself
+    // must get under by the new league year (real), so then any player
+    // can go.
     // A player just restructured stays: the team kept him on purpose.
-    // From June 1 a release splits its dead money by itself (real).
     let over = space(w, t, year) < 0.0;
-    let split = super::after_june1(w, d);
-    let mut cuts: Vec<(usize, f64, f64, bool)> = w.clubs[t]
+    let next = super::next_in(w, t, year);
+    let mut cuts: Vec<(usize, f64, f64, f64, bool)> = w.clubs[t]
         .roster
         .iter()
         .filter_map(|&i| {
@@ -2631,21 +2693,24 @@ pub(crate) fn clear_room(w: &mut World, t: usize, d: Date, before_league_year: b
                 return None;
             }
             let save = k.cut_savings(year, d, split);
-            let (_, walk) = worth(w, t, i);
+            // In the offseason only the 51 biggest hits count, so a release
+            // makes the room it saves less the hit that comes in for him
+            // (`room_made`); on opening day every contract counts.
+            let room = room_made(save, k.cap_hit(year), next);
+            let (_, walk) = worth_heard(w, t, i, word.get(&i).copied().unwrap_or(0.0));
             let surplus = walk - k.cap_hit(year);
             // Before the league year only players worth little more than
             // their hit go (real: about 100-150 cap casualties a year);
             // on opening day a team must get under whatever it costs.
-            let thin = surplus < 0.2 * k.cap_hit(year);
+            let thin = thin(surplus, k.cap_hit(year));
             // On opening day any saving counts: the hard cap is absolute.
             let worth_it =
-                if before_league_year { save > money::minimum(year, 4) && (thin || over) } else { save > 0.0 };
-            worth_it.then_some((i, save, surplus, thin))
+                if before_league_year { room > money::minimum(year, 4) && (thin || over) } else { room > 0.0 };
+            worth_it.then_some((i, save, room, surplus, thin))
         })
         .collect();
-    cuts.sort_by(|a, b| (a.2 - a.1).total_cmp(&(b.2 - b.1)));
-    let mut june1 = 0;
-    for (i, save, _, thin) in cuts {
+    cuts.sort_by(|a, b| (a.3 - a.2).total_cmp(&(b.3 - b.2)));
+    for (i, save, _, _, thin) in cuts {
         if short <= 0.0 {
             break;
         }
@@ -2653,55 +2718,155 @@ pub(crate) fn clear_room(w: &mut World, t: usize, d: Date, before_league_year: b
         if before_league_year && !thin && short <= target {
             continue;
         }
-        let k = w.people[i].pro.as_ref().unwrap().contract.as_ref().unwrap();
-        let (now, _) = k.dead_if_cut(year, d, false);
-        let designate = !split && year >= 2006 && june1 < 2 && now > save * 0.5;
-        let saved = if designate { k.cut_savings(year, d, true) } else { save };
-        if mine {
-            let (dead, next) = k.dead_if_cut(year, d, designate);
-            let name = &w.people[i].name;
-            let mut line = format!("released {name}, a cap casualty (${:.1}M saved", saved / 1e6);
-            if dead >= 0.05e6 {
-                line += &format!(", ${:.1}M dead", dead / 1e6);
-            }
-            if next >= 0.05e6 {
-                line += &format!(" and ${:.1}M next year after 1 June", next / 1e6);
-            }
-            line.push(')');
-            told.push((i, line));
-        }
-        {
-            let nm = w.people[i].name.clone();
-            let why = format!("a cap casualty: {}, and the room is worth more", fo::report::read_words(w, i));
-            fo::report::club(
-                w,
-                t,
-                Duty::Cap,
-                Some(i),
-                format!("Released {nm}"),
-                why,
-                fo::report::Door::to("fo_cap", "Take cap moves back"),
-            );
-        }
-        super::club_lets_go(w, i);
-        release_with(
-            w,
-            i,
-            d,
-            if designate { "a cap casualty, designated post-June 1" } else { "a cap casualty" },
-            designate,
-            true,
-            DeadWhy::CapCut,
-        );
-        short -= saved;
-        if designate {
-            june1 += 1;
-            w.market.year_mut(year).june1 += 1;
-        }
-        w.market.year_mut(year).cap_cuts += 1;
+        short -= let_go(w, t, i, d, save, split, &mut june1, Cut::Cap, mine, &mut told);
     }
     tell_cap_moves(w, d, before_league_year, &told);
     short
+}
+
+/// A man worth little more than his hit to the club (his walk-away price
+/// under 1.2 times it): before the league year only such a man is cut for
+/// room unless the club is over the cap, or let go for the plans.
+fn thin(surplus: f64, hit: f64) -> bool {
+    surplus < 0.2 * hit
+}
+
+/// Why the club's cap moves let a man go.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Cut {
+    /// To clear room: a cap casualty.
+    Cap,
+    /// Not in his coaches' plans (`plan_cuts`).
+    Plans,
+}
+
+/// The men an AI club lets go before the league year because they aren't
+/// in its coaches' plans (logic lane L4, staff urgency spec 5), with what
+/// each release saves, the most saved for the least lost first. Real
+/// front offices decide their spring releases from the end-of-season
+/// evaluations: a veteran the coaches won't keep goes before his roster
+/// bonus and next year's guarantees come due and before free agency, when
+/// the release saves money, whether or not the club needs the room, while
+/// a cheap one stays to compete in camp. So a man goes when his coaches
+/// would release him (he won't reach the NFL mark for his job before his
+/// deal is up, `roster_call`), the front office that hears them still
+/// finds him worth little more than his hit (`thin` on `worth_heard`: the
+/// GM's own leans, his sunk cost and loyalty, can keep him), and the
+/// release makes more than a veteran's minimum of room on the club's
+/// offseason books (`room_made`: only the 51 biggest hits count then, so a
+/// cheap depth man frees nothing and stays for camp, where the cutdown
+/// hears the same calls).
+/// The owner's pet and a deal signed this league year stay, as they do
+/// for room.
+pub(crate) fn plan_cuts(
+    w: &World,
+    t: usize,
+    d: Date,
+    word: &std::collections::HashMap<usize, f64>,
+    split: bool,
+) -> Vec<(usize, f64)> {
+    let year = w.year;
+    let next = super::next_in(w, t, year);
+    let mut out: Vec<(usize, f64, f64, f64)> = word
+        .iter()
+        .filter_map(|(&i, &said)| {
+            let c = w.people[i].pro.as_ref()?;
+            let k = c.contract.as_ref()?;
+            if k.team != t || c.team != Some(t) || w.clubs[t].office.owner.pet == Some(i) || k.signed >= year {
+                return None;
+            }
+            let save = k.cut_savings(year, d, split);
+            let hit = k.cap_hit(year);
+            let room = room_made(save, hit, next);
+            let (_, walk) = worth_heard(w, t, i, said);
+            let surplus = walk - hit;
+            (room > money::minimum(year, 4) && thin(surplus, hit)).then_some((i, save, room, surplus))
+        })
+        .collect();
+    // The calls come as a map: the order is the cap casualties' own, with
+    // the man's place in the world breaking ties, so a seed plays the same.
+    out.sort_by(|a, b| (a.3 - a.2).total_cmp(&(b.3 - b.2)).then(a.0.cmp(&b.0)));
+    out.into_iter().map(|x| (x.0, x.1)).collect()
+}
+
+/// The room a release makes on the club's books today: what it saves on
+/// his deal (`save`, his hit less his dead money) less the hit that takes
+/// his place, which in the offseason is the 52nd biggest for a man among
+/// the 51 that count and all of his own for a man outside them
+/// (`pro::next_in`). A cheap man near the bottom of a 90-man roster frees
+/// nothing in March, so a club keeps him for camp, as real ones do.
+pub(crate) fn room_made(save: f64, hit: f64, next: f64) -> f64 {
+    save - hit.min(next)
+}
+
+/// One release in the club's cap moves: the June 1 designation when it
+/// splits a big charge (A2, up to two a pass), the line to you when it is
+/// your club, the act in your staff's report, the release and the
+/// market's count. Returns the room it made on the club's books (the
+/// offseason's 51 that count, its dead money and the split read as they
+/// stand after it).
+#[allow(clippy::too_many_arguments)]
+fn let_go(
+    w: &mut World,
+    t: usize,
+    i: usize,
+    d: Date,
+    save: f64,
+    split: bool,
+    june1: &mut u32,
+    why: Cut,
+    mine: bool,
+    told: &mut Vec<(usize, String)>,
+) -> f64 {
+    let year = w.year;
+    let before = space(w, t, year);
+    let k = w.people[i].pro.as_ref().unwrap().contract.as_ref().unwrap();
+    let (now, _) = k.dead_if_cut(year, d, false);
+    let designate = !split && year >= 2006 && *june1 < 2 && now > save * 0.5;
+    let saved = if designate { k.cut_savings(year, d, true) } else { save };
+    let (kind, report) = match why {
+        Cut::Cap => ("a cap casualty", "a cap casualty: {read}, and the room is worth more"),
+        Cut::Plans => ("not in his coaches' plans", "not in the coaches' plans: {read}, and his release saves room"),
+    };
+    if mine {
+        let (dead, next) = k.dead_if_cut(year, d, designate);
+        let name = &w.people[i].name;
+        let mut line = format!("released {name}, {kind} (${:.1}M saved", saved / 1e6);
+        if dead >= 0.05e6 {
+            line += &format!(", ${:.1}M dead", dead / 1e6);
+        }
+        if next >= 0.05e6 {
+            line += &format!(" and ${:.1}M next year after 1 June", next / 1e6);
+        }
+        line.push(')');
+        told.push((i, line));
+    }
+    {
+        let nm = w.people[i].name.clone();
+        let why = report.replace("{read}", &fo::report::read_words(w, i));
+        fo::report::club(
+            w,
+            t,
+            Duty::Cap,
+            Some(i),
+            format!("Released {nm}"),
+            why,
+            fo::report::Door::to("fo_cap", "Take cap moves back"),
+        );
+    }
+    super::club_lets_go(w, i);
+    let reason = if designate { format!("{kind}, designated post-June 1") } else { kind.to_string() };
+    let cause = if why == Cut::Cap { DeadWhy::CapCut } else { DeadWhy::Released };
+    release_with(w, i, d, &reason, designate, true, cause);
+    if designate {
+        *june1 += 1;
+        w.market.year_mut(year).june1 += 1;
+    }
+    match why {
+        Cut::Cap => w.market.year_mut(year).cap_cuts += 1,
+        Cut::Plans => w.market.year_mut(year).plan_cuts += 1,
+    }
+    space(w, t, year) - before
 }
 
 /// One line to your inbox for the moves your cap manager made on your club
@@ -3165,6 +3330,11 @@ pub struct MarketYear {
     /// Offers topped by another club in a bidding war (`bid_up`).
     #[serde(default)]
     pub bids: u32,
+    /// Men AI clubs let go before the league year because their coaches
+    /// would release them (`plan_cuts`; logic lane L4), beside the cap
+    /// casualties cut for room.
+    #[serde(default)]
+    pub plan_cuts: u32,
 }
 
 /// The league's market state.
