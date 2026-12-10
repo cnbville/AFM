@@ -51,6 +51,9 @@ pub enum How {
     Told,
     /// A tip with his tape (a trainer, a 7v7 man, an alum, a coach).
     Tip,
+    /// He reached out to you with his film, and your staff flagged it
+    /// (national recruiting NR7, `scouting::reach`).
+    Reached,
     /// He walked up at your camp.
     Camp,
     /// He popped off another kid's tape.
@@ -60,9 +63,6 @@ pub enum How {
     /// You picked him out yourself, in person (a school's weight room, your
     /// camp's stations: lane G5's scenes).
     Seen,
-    /// He reached out to you with his film, and your staff flagged it
-    /// (national recruiting NR7, `scouting::reach`).
-    Reached,
 }
 
 impl How {
@@ -72,11 +72,11 @@ impl How {
             How::Called => "called",
             How::Told => "told",
             How::Tip => "tip",
+            How::Reached => "reached",
             How::Camp => "camp",
             How::Tape => "tape",
             How::Paper => "paper",
             How::Seen => "seen",
-            How::Reached => "reached",
         }
     }
 
@@ -86,11 +86,11 @@ impl How {
             How::Called => "a call with news",
             How::Told => "told when your staff called",
             How::Tip => "a tip with his tape",
+            How::Reached => "he reached out to you",
             How::Camp => "walked up at your camp",
             How::Tape => "popped off another kid's tape",
             How::Paper => "the paper",
             How::Seen => "you saw him yourself",
-            How::Reached => "he reached out to you",
         }
     }
 }
@@ -639,7 +639,7 @@ fn list_words(
 
 /// The man of yours who works a kid: the area man for his state, else his
 /// position coach.
-pub(crate) fn man_for(w: &World, prog: usize, i: usize) -> Option<u32> {
+fn man_for(w: &World, prog: usize, i: usize) -> Option<u32> {
     crate::world::scouting::dept::recruiter_for(w, prog, i)
         .or_else(|| crate::world::scouting::dept::evaluator_for(w, prog, i))
         .map(|c| c as u32)
