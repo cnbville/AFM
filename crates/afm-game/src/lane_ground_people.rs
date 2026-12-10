@@ -54,6 +54,7 @@ pub fn who(args: &Value) -> Result<Who, String> {
         "counselor" => Who::Counselor(id),
         "family" => Who::Family(id),
         "prep" => Who::Prep(id as u16),
+        "player" => Who::Player(id),
         k => return Err(format!("No such kind of person: {k}.")),
     })
 }
@@ -67,6 +68,7 @@ pub fn key(who: Who) -> Value {
         Who::Counselor(h) => ("counselor", h),
         Who::Family(p) => ("family", p),
         Who::Prep(k) => ("prep", k as u32),
+        Who::Player(p) => ("player", p),
     };
     json!({ "kind": k, "id": id })
 }
@@ -157,6 +159,7 @@ fn age_of(w: &World, who: Who) -> Option<i32> {
         Who::Coach(c) => w.coaches.get(c as usize).map(|c| c.age as i32),
         Who::Trainer(f) | Who::SevenOnSeven(f) => w.formers.get(f).map(|x| w.year - x.born.year()),
         Who::Prep(_) => Some(48),
+        Who::Player(p) => afm_engine::world::folk::person(w, p).map(|i| w.people[i].player.age as i32),
         _ => None,
     }
 }
@@ -170,6 +173,11 @@ fn colors_of(w: &World, who: Who) -> [String; 2] {
             _ => ["#3a3f4b".into(), "#9aa3b2".into()],
         },
         Who::Counselor(h) => team_colors(w, TeamRef::HighSchool(h as usize)),
+        // Your player wears your colors.
+        Who::Player(p) => match afm_engine::world::folk::person(w, p).and_then(|i| w.people[i].college) {
+            Some(c) => team_colors(w, TeamRef::College(c)),
+            None => ["#3a3f4b".into(), "#9aa3b2".into()],
+        },
         _ => ["#3a3f4b".into(), "#9aa3b2".into()],
     }
 }
@@ -180,8 +188,10 @@ fn colors_of(w: &World, who: Who) -> [String; 2] {
 fn face_ident(who: Who) -> (u64, String) {
     let k = key(who);
     let (kind, id) = (k["kind"].as_str().unwrap_or(""), k["id"].as_u64().unwrap_or(0));
-    let slot = ["coach", "trainer", "seven", "counselor", "family", "prep"].iter().position(|x| *x == kind).unwrap_or(0)
-        as u64;
+    let slot = ["coach", "trainer", "seven", "counselor", "family", "prep", "player"]
+        .iter()
+        .position(|x| *x == kind)
+        .unwrap_or(0) as u64;
     (0x8000_0000u64 + slot * 0x0100_0000 + (id & 0x00FF_FFFF), "gd".to_string())
 }
 
@@ -315,6 +325,11 @@ fn gets(kind: Kind, level: Level) -> &'static str {
         (Family, Level::Known) => "What the kid says he wants.",
         (Family, Level::Trusted) => "What the family really wants, and what they will not say in front of him.",
         (Family, Level::Home) => "They tell you where else the kid is looking.",
+        (Player, Level::Known) => "A name from home now and then, the kids he's sure of.",
+        (Player, Level::Trusted) => "The kids back home he believes in, before anybody's on them.",
+        (Player, Level::Home) => {
+            "Every name from home first, his brothers' and cousins' too, and how much he'd put on them."
+        }
     }
 }
 

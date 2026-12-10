@@ -440,6 +440,8 @@ fn asked() -> Vec<String> {
     // The kids who reach out to you (NR7, reached_out.txt): the Monday
     // letter's parts.
     v.extend(crate::world::scouting::reach::PARTS.iter().map(|k| k.to_string()));
+    // Your players from away name a kid from home (lane NR5, ground.txt).
+    v.extend(crate::world::ground::from_away::PARTS.iter().map(|k| k.to_string()));
     // A teller names the projection (lane DL1, ground.txt): the openers and
     // every reason.
     v.extend(crate::world::ground::projection::PARTS.iter().map(|k| k.to_string()));
