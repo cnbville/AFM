@@ -1510,6 +1510,16 @@ const KO_AWAY: f64 = 0.012;
 /// not confirmed.
 const KO_OUT: f64 = 0.029;
 const KO_HIT_ROOM: f64 = 8.0;
+/// Where a punt's hold-up man is when the ball comes down: from this far in
+/// front of the cover man he ran down the field with (between him and the
+/// ball) to this far behind him, drawn evenly. With it NFL punt returns go
+/// 10.3 yards with 9.3% of 20 or more (real 2025 10.2 and 9.4%, nflverse,
+/// 827 returns; 8.1 and 3.8% when the return team stood in a band in front
+/// of the catch). Proposed, not confirmed.
+const HOLD_UP_SPOT: (f64, f64) = (0.5, 2.0);
+/// Yards farther behind his man a hold-up man is a point of Speed the cover
+/// man has over him (proposed, not confirmed).
+const HOLD_UP_SPEED: f64 = 0.05;
 
 /// A punt from the kicking team's `los`. Everything in the receiving team's
 /// frame on the way out. `pressure` (0-1) is the moment's weight on the
@@ -2110,6 +2120,21 @@ fn run_return(
             // yards against the real 9.5 (minor bug 139).
             let g = agents[n].pos;
             v2(g.x + rng.range(-1.5, 1.0), (g.y + rng.range(-0.7, 0.7)).clamp(0.5, width() - 0.5))
+        } else if gap.is_some() && n < k.kick_on.len() {
+            // A punt: every other man of the return team held up the cover
+            // man across from him at the line and ran down the field with
+            // him, so he is at his hip when the ball comes down: from half a
+            // yard in front of him to two behind, farther behind the more
+            // the cover man outruns him (`HOLD_UP_SPOT`, `HOLD_UP_SPEED`).
+            // They used to stand in a band 8 to 16 yards in front of the
+            // catch with nobody to block, so the coverage ran past them
+            // free and NFL punt returns bunched at 5 to 9 yards (field
+            // position lane, 2026-12-10).
+            let g = agents[n].pos;
+            let lag = rng.range(-HOLD_UP_SPOT.0, HOLD_UP_SPOT.1)
+                + HOLD_UP_SPEED * (k.kick[k.kick_on[n]].a(Attr::Speed) - p.a(Attr::Speed));
+            let inside = 0.5 * (catch.y - g.y).signum();
+            v2(g.x + lag, (g.y + inside + rng.range(-0.7, 0.7)).clamp(0.5, width() - 0.5))
         } else {
             // The wall forms between him and the coverage.
             let lane = 6.0 + ((n - 1) as f64) * (width() - 12.0) / (rules.code.players as f64 - 2.0);
@@ -2140,6 +2165,10 @@ fn run_return(
         };
         let mut a = Agent::new(0, i, p, if n == 0 { "KR" } else { "ST" }, pos, k.energy[1][i], 0.0);
         a.job = if n == 0 { Job::Carrier } else { Job::Escort };
+        // A hold-up man on a punt is running with his man.
+        if gap.is_some() && n >= 3 && n < k.kick_on.len() {
+            a.vel = agents[n].vel;
+        }
         // A kickoff returner lines up at his goal line and comes up to a
         // kick that comes down short of it, so he fields it on the move:
         // the pace he builds over the yards he comes up, at most
@@ -2228,10 +2257,12 @@ fn run_return(
             man[b] = cover.get(j * nc / nb.max(1)).copied();
         }
     } else if gap.is_some() {
-        // On a punt the two jammers stay on the gunners (the return team
-        // comes first, then the kicker and his two gunners).
+        // On a punt the two jammers stay on the gunners and every hold-up
+        // man on the cover man he ran down the field with (the return team
+        // comes first, then the kicker, his two gunners and the rest in
+        // the same order).
         let r = k.ret_on.len();
-        for j in 1..=2 {
+        for j in 1..r {
             if j < r && r + j < sim.agents.len() {
                 man[j] = Some(r + j);
             }
