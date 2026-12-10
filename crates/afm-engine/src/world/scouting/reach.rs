@@ -694,9 +694,7 @@ fn letter(w: &mut World, prog: usize, d: Date, staff: &[Personnel], week: &Week,
                 tipper: Some(staff[(f.who - PERSONNEL) as usize].name.clone()),
                 // The man who works him: the area man for his state, else
                 // his position coach (as Ground's own leads, `leads::man_for`).
-                man: dept::recruiter_for(w, prog, *i)
-                    .or_else(|| dept::evaluator_for(w, prog, *i))
-                    .map(|c| c as u32),
+                man: dept::recruiter_for(w, prog, *i).or_else(|| dept::evaluator_for(w, prog, *i)).map(|c| c as u32),
                 level: 0,
                 said: said.clone(),
                 height: Some(h as f32),
