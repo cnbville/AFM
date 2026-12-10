@@ -27,22 +27,21 @@ Agreed 2026-12-06 (decisions section 41, `docs/design/custom-promises.md`). None
 | Lane | What it does | Status | After |
 |---|---|---|---|
 | PW1 | A promise in your own words gets a shape (what, the fact, the mark, when it's judged, his side). One catalogue of facts the world keeps, the judge, the ledger, a builder and confirm card, warnings on screen actions, the broken promise's reasons | Not started | Nothing |
-| PW2 | The talk's ear reads any typed promise into that shape. An honest "no fact" answer and a missing-facts list | Not started | PW1 and WA1 |
+| PW2 | The talk's ear reads any typed promise into that shape. An honest "no fact" answer and a missing-facts list | Not started | PW1 (WA1 merged) |
 | PW3 | Today's built promise kinds move onto the catalogue (same-results test). The college money promise can be kept | Not started | PW1 |
 | PW4 | AI staffs and people ask for and make promises on the catalogue. `promise_check` measures it | Not started | PW3 |
 | PW5 | Lines from the bank for play without a key | Not started | PW2 |
 
 ## 2. Talks that weigh what you say (WA1-WA5)
 
-Agreed 2026-12-06 (decisions section 40, `docs/design/talk-arguments.md`). None started.
+Agreed 2026-12-06 (decisions section 40, `docs/design/talk-arguments.md`). WA1 (the weighing for a recruit's talks) merged 2026-12-10 and left the table.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| WA1 | Every line's argument is weighed: the fact, the want it speaks to, checked against the world and what he knows. Recruit talks first: calls, messages, home visits, the family's call, the official visit, transfers | Not started | Nothing |
-| WA2 | Parents, guardians, the caller on the line and agents speak as themselves. Every card shows real standing (offers, ranking, market) | Not started | WA1 |
+| WA2 | Parents, guardians, the caller on the line and agents speak as themselves. Every card shows real standing (offers, ranking, market) | Not started | Nothing (WA1 merged) |
 | WA3 | Honesty that costs you builds a recruit's trust | Not started | WA2 |
-| WA4 | The weighing in your players' one-on-ones and team rooms | Not started | WA1 |
-| WA5 | The weighing for staff, bosses, boosters, agents, GMs and the press. Negotiation's true points move into it with the same results | Not started | WA1 |
+| WA4 | The weighing in your players' one-on-ones and team rooms | Not started | Nothing (WA1 merged) |
+| WA5 | The weighing for staff, bosses, boosters, agents, GMs and the press. Negotiation's true points move into it with the same results | Not started | Nothing (WA1 merged) |
 
 ## 3. The developer's loop (DL)
 
