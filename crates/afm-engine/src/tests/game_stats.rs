@@ -47,7 +47,11 @@ fn player_lines_stay_on_their_own_team() {
 /// 8 leagues (2026-11-16) it ran 2.0 to 3.5 points with the 99 wall and
 /// -0.3 to 4.1 without it (mean 2.1), once elite men's ratings came out as
 /// uneven as anyone's. One league tests its own quarterback and receivers
-/// more than chemistry.
+/// more than chemistry. Read on 8 leagues: on 40 (2026-12-09, over engine
+/// gaps item 23) the gap ran 0.07 to 3.9 points a league, mean 2.1 and
+/// spread 1.0, so 4 leagues put the 1-point floor only two of their spreads
+/// under the mean, and a change that only moves the random stream read 0.95
+/// on seeds 31-34 (8 read 1.5).
 #[test]
 fn chemistry_moves_completions_a_little() {
     use crate::positions::Position;
@@ -72,10 +76,10 @@ fn chemistry_moves_completions_a_little() {
     };
     let recv = [Position::WR, Position::TE, Position::RB];
     let (mut warm, mut cold) = (0.0, 0.0);
-    for seed in 31..35 {
+    for seed in 31..39 {
         let teams = synthetic_league(level, 2, seed);
-        warm += rate(&with(0.95, &recv, &teams[0]), &teams[1]) / 4.0;
-        cold += rate(&with(0.05, &recv, &teams[0]), &teams[1]) / 4.0;
+        warm += rate(&with(0.95, &recv, &teams[0]), &teams[1]) / 8.0;
+        cold += rate(&with(0.05, &recv, &teams[0]), &teams[1]) / 8.0;
     }
     let gap = warm - cold;
     assert!(gap > 0.01 && gap < 0.08, "warm {warm:.3} cold {cold:.3}");

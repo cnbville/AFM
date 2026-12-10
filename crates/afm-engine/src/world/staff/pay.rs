@@ -138,6 +138,33 @@ pub(crate) fn refresh(w: &mut World) {
     ensure_nfl_contracts(w);
 }
 
+/// Where his name places him on his rung's market today, 0 (the hottest)
+/// to 1 (the coldest): the share of the men on his rung whose name is
+/// hotter than his (`hotness`, read live: the order the market read pairs
+/// to the pay lines). What a coach of yours knows of his own way out
+/// (leverage lane LV1). None for a man with no rung (a high school or
+/// another league's job) or alone on it.
+pub(crate) fn heat_place(w: &World, c: usize) -> Option<f64> {
+    let job = w.coaches.get(c)?.job?;
+    let g = group(w, job.employer, job.role)?;
+    let mine = super::hotness(w, c);
+    let (mut n, mut hotter) = (0usize, 0usize);
+    for (k, co) in w.coaches.iter().enumerate() {
+        if k == c {
+            continue;
+        }
+        let Some(j) = co.job else { continue };
+        if group(w, j.employer, j.role) != Some(g) {
+            continue;
+        }
+        n += 1;
+        if super::hotness(w, k) > mine {
+            hotter += 1;
+        }
+    }
+    (n > 0).then(|| hotter as f64 / n as f64)
+}
+
 /// His market read on his rung, if he has one.
 pub(crate) fn read(w: &World, c: usize) -> Option<f64> {
     let m = &w.folk.staff.market;
