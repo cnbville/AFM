@@ -4774,6 +4774,33 @@ Where the rest of the NFL's extra points come from (traced, not built):
 
 These numbers were read on the check tools' old league schedule (each team met the same two opponents; engine gaps item 25 found it and moved them to one round robin the same day). The lane's own change is a like-for-like A/B on the same games, so its size holds; the levels against real move a little on the new schedule.
 
+## Air yards are where the target stood (engine gaps item 26, 2026-12-09)
+
+The blind test and the coach review saw 1.4% of NFL test-league throws with more air yards than the field holds. Two causes, both traced on 2,000 NFL games (seed 1):
+
+- **The book read the ball, not the man.** `PlayRecord::air_yards` was where the ball came down (the aim plus the throw's miss), where nflverse and the scorers chart where the targeted man stood when the ball got there, caught or not. A deep ball that sailed out the back of the end zone counted past the field while its man was inside it.
+- **The receiver ran out the back himself.** On main a man near the end line carried on past it, so 1.9% of throws found their man out the back of the end zone. That is the goal-line passing lane's root cause (engine gaps item 13, PR 912: routes fit inside the end line and a receiver stops on it).
+
+What changed (`game/scrimmage.rs`, where the ball comes down; `game/stats.rs`, `PlayRecord`):
+- Air yards are yards past the line to where the targeted man stood as the ball came down, and its side of the field (`throw_y`) is his too. Yards after the catch run from his spot, so the two add up to the gain.
+- The ball's own landing spot is kept beside them (`ball_air`). Whether a pass crossed the line, for the fouls, reads the ball's, so pass interference and ineligible downfield are judged as before.
+- A ball thrown away or batted at the line has no man at it, so its air yards are the ball's (a batted ball's where it was going).
+- The coaches' memory of deep throws (15+ air yards) and the replay's spots read the target's now, so games change a little: on the same 2,000 NFL games 28.52 to 28.32 points a team game, completion 67.1% to 67.0%, picks 0.757 both (one standard error is about 0.2 points).
+- The expected-completion model behind CPOE (`XCOMP`) and the after-the-catch model behind YACOE (`XYAC`) are refitted on the new count (`xcomp_fit 600`, `xyards_fit 600`): the old weights read CPOE -0.9 to +0.7 and missed 40+ yard throws by 8 to 13 points; YAC 0.14 a catch short at high school to 0.06 over at FBS.
+
+Throws with more air yards than the field holds (`match_check`'s new rows, 2,000 games, seed 1; real none):
+
+| | the ball's spot | the target's spot |
+|---|---|---|
+| NFL, this lane over main | 1.8% | 1.9% |
+| NFL, with the goal-line lane (PR 912) too | 1.6% | 0.4% |
+| FBS, this lane over main | 1.7% | 1.4% |
+| High school, this lane over main | 1.5% | 1.0% |
+
+So the book's count needs both lanes. What is left with both (0.4%) are men a yard or less over the end line on digs, slants and corners near the goal, all incomplete (`GAPS.md`).
+
+NFL completion by 10 yards of air, the target's spot and the ball's, with the goal-line lane (real nflverse with FTN 2022-24): 0-9 71.8% and 71.4% (74.2%), 10-19 53.6% and 53.4% (58.1%), 20-29 42.8% and 46.4% (41.0%), 30+ 32.1% and 30.2% (30.4%). On the ball's count an overthrow meant for 15 yards sat with the 20+ throws, so 20-29 yard throws looked 3.6 points easier than they are.
+
 ## The best receiver's share of the ball (realism audit item 8, 2026-12-09)
 
 The audit's world gave 17 thousand-yard FBS receivers a year (real 28 to 33), and the best regular receivers 10% to 13% short at the top. Two causes, both in the feed of the best receiver (`game/scrimmage.rs`, `feed_chance`, `receiving_read`), the only place a better receiver earns more of the ball: with the feed off, the world's FBS receivers ranked by how good a receiver each is draw the same targets a route (0.206, 0.210, 0.203, 0.196, 0.188, best to fifth).

@@ -207,14 +207,17 @@ fn kickoffs_follow_each_levels_book() {
                 }
                 kicks += 1;
                 length[n] += p.kick_distance;
-                let land = 100.0 - from - p.kick_distance;
-                if land >= -0.5 {
-                    continue;
+                // Where it landed by the usual spot, only to count the deep
+                // ones: a foul on a score is marked off on the kickoff (the
+                // 25 after a celebration penalty), and the record doesn't
+                // carry the spot, so the rule reads the kick's own landing:
+                // a returner's call on a kick into the end zone
+                // (`deep_kick`) is one a high school returner never gets.
+                if 100.0 - from - p.kick_distance < -0.5 {
+                    deep += 1;
                 }
-                deep += 1;
-                let returned = p.returner.is_some() && !p.touchback && !p.fair_catch;
                 if level == Level::HS {
-                    assert!(p.touchback && !returned, "a high school kick into the end zone came out: {}", p.why);
+                    assert!(p.tend.deep_kick.is_none(), "a high school kick into the end zone came out: {}", p.why);
                 }
             }
         }

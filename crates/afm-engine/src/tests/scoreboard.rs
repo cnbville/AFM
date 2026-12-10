@@ -39,6 +39,7 @@ fn season_row(w: &mut World, p: usize, year: i32, wins: u32, losses: u32) {
         conference: None,
         division: None,
         points: [0, 0],
+        share: None,
     });
 }
 
