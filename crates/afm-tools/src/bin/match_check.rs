@@ -3044,6 +3044,39 @@ fn main() {
         row("drive start after a kickoff", mean(&after_ko), p["start_after_kickoff_2025"].as_f64());
         row("  its sd", sd(&after_ko), p["start_after_kickoff_sd_2025"].as_f64());
         row("drive start after a punt", mean(&after_punt), p["start_after_punt_2025"].as_f64());
+        // How returns spread (field position lane, 2026-12-10): the
+        // returned kickoffs from the book's line and the returned punts,
+        // their sd and quantiles, against nflverse's 2025 regular season
+        // (2,056 kickoff returns from the 35, 827 punt returns).
+        let (mut kr, mut pr) = (Vec::new(), Vec::new());
+        for r in &results {
+            for x in &r.stats.plays {
+                let ret = x.returner.is_some() && !x.touchback && !x.fair_catch && !x.blocked;
+                if ret && x.kind == PlayType::Kickoff && x.call == "kickoff" {
+                    kr.push(x.return_yards);
+                } else if ret && x.kind == PlayType::Punt {
+                    pr.push(x.return_yards);
+                }
+            }
+        }
+        let quant = |v: &mut Vec<f64>, real: &str| {
+            v.sort_by(f64::total_cmp);
+            let q = |f: f64| v.get(((v.len() as f64 - 1.0) * f).round() as usize).copied().unwrap_or(0.0);
+            format!(
+                "sd {:.1}, 5/10/25/50/75/90/95/99%: {:.0}/{:.0}/{:.0}/{:.0}/{:.0}/{:.0}/{:.0}/{:.0} (real 2025 {real})",
+                sd(v),
+                q(0.05),
+                q(0.10),
+                q(0.25),
+                q(0.50),
+                q(0.75),
+                q(0.90),
+                q(0.95),
+                q(0.99)
+            )
+        };
+        println!("kickoff returns ({}): {}", kr.len(), quant(&mut kr, "sd 8.7, 16/18/22/25/29/33/38/57"));
+        println!("punt returns ({}): {}", pr.len(), quant(&mut pr, "sd 12.7, 0/0/3/8/13/19/27/74"));
         // AFM_SCORES=<file>: every game's two scores by half and through
         // three quarters, drives, plays, turnovers and yards, for a closer
         // read beside nflverse's games.
@@ -3075,16 +3108,22 @@ fn main() {
             std::fs::write(&f, out).unwrap();
         }
         // AFM_PLAYLOG=<file>: every play's quarter, clock, side, spot, kind
-        // and the score before it, for the drives and quarters read.
+        // and the score before it, for the drives and quarters read; then its
+        // distance, first down, completion, pick, lost fumble, air yards,
+        // yards after the catch, throwaway, nullified, kick good, touchback,
+        // kick distance and return. `to` also marks a missed or blocked field
+        // goal and a kick turned over: count turnovers on `int` and `fum`.
         if let Ok(f) = std::env::var("AFM_PLAYLOG") {
             use std::fmt::Write as _;
-            let mut out = String::from("game,home,away,q,clock,off,down,yl,kind,yards,td,to,sf,sh,sa\n");
+            let mut out = String::from(
+                "game,home,away,q,clock,off,down,yl,kind,yards,td,to,sf,sh,sa,togo,fd,cmp,int,fum,air,yac,thrown_away,nullified,kick_good,touchback,dist,ret\n",
+            );
             for (g, r) in results.iter().enumerate() {
                 let (h, a) = pair(g);
                 for pl in &r.stats.plays {
                     let _ = writeln!(
                         out,
-                        "{g},{h},{a},{},{:.0},{},{},{:.0},{:?},{:.0},{},{},{},{},{}",
+                        "{g},{h},{a},{},{:.0},{},{},{:.0},{:?},{:.0},{},{},{},{},{},{:.1},{},{},{},{},{:.1},{:.1},{},{},{},{},{:.1},{:.1}",
                         pl.quarter,
                         pl.clock,
                         pl.offense,
@@ -3096,7 +3135,20 @@ fn main() {
                         pl.turnover as u8,
                         pl.safety as u8,
                         pl.score[0],
-                        pl.score[1]
+                        pl.score[1],
+                        pl.togo,
+                        pl.first_down as u8,
+                        pl.complete as u8,
+                        pl.interception as u8,
+                        pl.fumble_lost as u8,
+                        pl.air_yards,
+                        pl.yac,
+                        pl.throw_away as u8,
+                        pl.nullified as u8,
+                        pl.kick_good as u8,
+                        pl.touchback as u8,
+                        pl.kick_distance,
+                        pl.return_yards
                     );
                 }
             }

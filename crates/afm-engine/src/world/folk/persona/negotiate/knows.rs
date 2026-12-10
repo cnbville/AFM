@@ -32,6 +32,18 @@ fn known(topic: Topic, about: Option<Them>, eye: f64, words: String) -> Known {
     }
 }
 
+/// A club needs help at a spot at this need (`career::need`) or more.
+pub const HOLE: f64 = 1.2;
+/// A club's cap room, as a share of the cap, is plenty over this, some over
+/// `ROOM_SOME`, tight under it.
+pub const ROOM_PLENTY: f64 = 0.1;
+pub const ROOM_SOME: f64 = 0.03;
+
+/// A club's cap room this year as a share of the cap, when there's a cap.
+pub fn room_share(w: &World, club: usize) -> Option<f64> {
+    money::capped(w.year).then(|| pro::cap_room(w, club, w.year) / money::price_cap(w.year))
+}
+
 /// His club as he knows it: where it stands this year, its holes, its
 /// cap room.
 pub fn club_facts(w: &World, club: usize, eye: f64) -> Vec<Known> {
@@ -46,18 +58,17 @@ pub fn club_facts(w: &World, club: usize, eye: f64) -> Vec<Known> {
         .iter()
         .filter(|p| !p.is_specialist())
         .map(|&p| (p, crate::career::need(&w.nfl[club], p)))
-        .filter(|x| x.1 >= 1.2)
+        .filter(|x| x.1 >= HOLE)
         .collect();
     holes.sort_by(|a, b| b.1.total_cmp(&a.1));
     if !holes.is_empty() {
         let spots: Vec<&str> = holes.iter().take(2).map(|x| spot(x.0)).collect();
         v.push(known(Topic::Club, None, eye, format!("They need help at {}.", spots.join(" and "))));
     }
-    if money::capped(w.year) {
-        let room = pro::cap_room(w, club, w.year) / money::price_cap(w.year);
-        let words = if room > 0.1 {
+    if let Some(room) = room_share(w, club) {
+        let words = if room > ROOM_PLENTY {
             "They have plenty of cap room."
-        } else if room > 0.03 {
+        } else if room > ROOM_SOME {
             "They have some cap room."
         } else {
             "They're tight against the cap."
