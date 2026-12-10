@@ -45,6 +45,7 @@ pub mod ai;
 pub mod areas;
 pub mod campaign;
 pub mod card;
+pub mod circuit;
 pub mod favors;
 pub mod finds;
 pub mod from_away;
@@ -246,7 +247,8 @@ pub(crate) fn unit(seed: u32, parts: &[u64]) -> f64 {
 }
 
 /// Your seat's ground each day: standing (lane G1b), then word on its way,
-/// moves on the coaching carousel, your tree's calls (lane NR3), and the
+/// moves on the coaching carousel, your tree's calls (lane NR3), the 7v7
+/// directors' and trainers' sheets (lane NR6), and the
 /// older stores folded in.
 pub(crate) fn day(w: &mut crate::world::World, d: crate::calendar::Date) {
     standing::day(w, d);
@@ -256,6 +258,7 @@ pub(crate) fn day(w: &mut crate::world::World, d: crate::calendar::Date) {
     word::day(w, d);
     jobs::day(w, d);
     tree::day(w, d);
+    circuit::day(w, d);
     staff::day(w, d);
     favors::day(w, d);
     // The junior college and prep coaches' calls (lane NR4).

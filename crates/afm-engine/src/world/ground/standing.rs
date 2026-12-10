@@ -1442,6 +1442,20 @@ pub(crate) fn post_tree_call(
         [(_, name)] => format!("About {name}"),
         _ => format!("About {} kids", kids.len()),
     };
+    post_names(w, who, d, subject, body, why, kids);
+}
+
+/// A person's email naming kids (his call about them, his sheet: lanes NR3
+/// and NR6), with who he is to you, the kids linked.
+pub(crate) fn post_names(
+    w: &mut World,
+    who: Who,
+    d: Date,
+    subject: String,
+    body: Vec<String>,
+    why: Vec<String>,
+    kids: &[(u32, String)],
+) {
     let Some(mut m) = letter(w, who, d, Head::Email, subject, body, 1) else { return };
     m.why = why;
     m.ids = kids.iter().map(|k| k.0).collect();
