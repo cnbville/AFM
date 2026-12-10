@@ -5028,6 +5028,20 @@ Under the 2019 kickoff (`AFM_YEAR=2019`) the two sides' luck now reads +0.105 (+
 
 **What it moved elsewhere.** The cover men's leave reaches punts and every level's returns: NFL punt returns 8.97 to 8.40 yards (real 9.5) and those of 20 or more 0.046 to 0.038 of punts (0.080); FBS kickoff returns 20.6 to 19.3 (from the 3 to the 9 20.5 to 19.2, real 22.3; from the end zone to the 2 24.9 to 22.8, real 23.8) and punt returns 9.84 to 9.21 (9.5); high school kickoff returns 13.9 to 13.4 (MaxPreps 16.8) and punt returns 10.4 to 9.9. These were short of real in their long returns before ("Return breakaways still short" in `GAPS.md`); the leave takes the coverage's blocked men back into the play, so what is left is the long run itself. The NFL's 2018-23 kickoff: from the goal line 27.1 to 25.1 yards (real 2022 25.1), from the 3 to the 9 20.1 to 19.1 (22.2).
 
+## The rest of the two sides' link, traced (realism audit item 11, 2026-12-10)
+
+The ask: after the kickoff lane the two sides' luck in an NFL game still moves together, so a game holds too little luck. Trace only, no fix; two attempts. Over main b2cdf22, `match_check nfl 2976 1` reads +0.205 (a game's luck 11.47, one side's 9.09). The real one, read the same way on nflverse's 2018-2025 regular seasons with each season's offense and defense, is +0.054. It is +0.051 in 2024-2025 alone (544 games), so the 2024 kickoff didn't lift the real link: the drive start after a kickoff that is still 2.9 yards too good against a punt's (10.2 yards better, real 7.4) can only be a small part.
+
+**Where the link sits.** Each quarter's luck on one side against each quarter's on the other, added up: inside the same quarter the engine sums -0.008 (real -0.097), across quarters +0.212 (+0.150). So about 60% of the excess is inside a quarter and 40% across. The first quarter is already short (-0.083, real -0.169), before the score means much.
+
+**Ruled out.**
+- The pace. An extra drive in a game lifts each side's luck 0.58 points in the engine (real 0.26), but with each game's drives taken out the link still reads +0.174 (real +0.045).
+- A shared day. The two sides' yards a play move together as real ones do (+0.086, real +0.107), so nothing in a game (weather, crew, field) lifts both offenses.
+- The score's pull on the call (attempt 2). The two sides' pass rates pull apart less than real (-0.134, real -0.377): in the fourth quarter's first half a team down 9 or more throws 57% to 62% on first and second down (real 66% to 74%), and a team up 9 or more with 8 to 2 minutes left 27% to 28% (real 18% and 12%), since the table's "normal" clock row runs to 7:00 and garbage time pulls the leader up to `RUN_OUT_PASS` (0.22) where the table's late row is 0.06 to 0.09. A throwaway knob brought those near real (down 9 or more 70% to 73%, up 9 or more late 21% to 24%), and the link read +0.206 to +0.216 and a game's luck 11.36 to 11.45. So the pass rates follow the points; they don't make the link.
+- Turnovers handed over. The engine's turnovers give the other side a drive 3 yards worse (58.4 yards to the goal, real 55.4) and are returned for a touchdown 0.072 a team game (real 0.105); sized on the points a turnover gives the other side, that is about 0.01 of the link.
+
+**What is left, not traced.** The two sides' turnovers don't pull apart (-0.002, real -0.111): late, a trailing side turns it over on 2.0% of first and second downs (real 3.0%) and a leading one on 1.2% to 1.5% (0.7% to 1.0%). With each side's turnovers and pass rate taken out, the engine and real read alike (+0.33 and +0.36), but pass rates proved a symptom, so the turnovers may be one too. The short first quarter says the rest is in how two sides share possessions and the clock inside a quarter, not in the score. Tools and tables are in the project folder at `afm/nfl-luck-trace/`.
+
 ## Blocked kicks read about each league's men and college's own two-point habit (realism audit item 19, 2026-12-09)
 
 The FBS home edge and finals by 3 and 7 were short (home teams 54.9%, real 58.5%; finals by 3 6.7%, real 9.9%; by 7 6.2%, real 8.6%; `docs/trials/realism-audit-seed321.md`, item 19). Two of the three causes were in the engine; the third, the schedule, is in `docs/world-model.md` ("Non-conference contracts").
@@ -5075,6 +5089,30 @@ The test leagues (2,000 games, seed 3), whose carriers are mostly starters, abov
 **What is left: the link to the line.** A back's after contact still rises with his yards before contact (+0.30 between the lasting parts, real -0.21), so now that his own part is the right size the backs' blocks spread wider than real in all (0.508 a carry, real 0.402; 0.463 before). With every back made alike the link stays (+0.024 of covariance): it is the team's. Made alike, the lines take a back's after contact against his teammates' yards before contact from +0.31 to +0.05 (real -0.09), the receivers and tight ends to +0.17. Without the runner's speed in the hit's momentum, or without the open field's edge in the miss, it goes to +0.19; neither is wrong on its own. Weight doesn't explain it: real heavier backs gain 0.128 a carry less before contact per 10 lb and 0.051 more after, so weight carries half the real link (-0.13 with weight held); the world's backs gain 0.06 less and 0.07 more, and with weight held their link is +0.50. So the engine's yards after contact still read the run's context (contact deeper and at speed, the help later) more than real ones do (`GAPS.md`).
 
 How to read it: `AFM_RUNDIAG=1` now prints the backs' lasting link between before and after contact and with broken tackles, the body (weight's slopes and the link with weight held), teammates, the slopes within one back game by game, after contact by where contact came, and the clubs' after contact on offense and defense, each with its real number.
+
+## Route running against zone (agreed engine lane, 2026-12-10)
+
+The ask (agreed 2026-12-09, traced 2026-12-10 in `GAPS.md`): a receiver's route running bought him room against man but next to none against zone. Before the throw a zone defender read only his own skill. The underneath man walls the deepest route in his area and plays where it was a beat ago, a lag read from his own Zone Coverage and Play Recognition (`ZONE_LAG`). The deep man reads each route ahead by his own Football IQ (`CONCEPT_LEAD`), and his cushion and carry read how fast the man is going now. So a sharp stem and break never moved a zone defender before the turn at the throw (`ZONE_TURN`, within 6 yards).
+
+**What changed** (`game/scrimmage.rs`, `zone_stem`, `ZONE_RR`; the size proposed, not confirmed):
+
+- **The underneath man's lag reads the route runner too.** The beat he plays behind the route he walls grows 0.012 s a point of that man's Route Running and route craft about his level's typical starter at his position, the same size as a point of the defender's own zone read. So the typical receiver against the typical defender is where he was, and a better route runner hides his break longer.
+- **The deep man reads a better route runner less far ahead.** His read of each route is his Football IQ's lead less the same 0.012 s a point. Past zero he reads the route a beat behind, and now with the way the man was going then, not only where he was: his cushion and his carry read the stem he saw, not the break that came since (before, a deep man read a beat behind used the man's speed now).
+
+**Result** (`fit_check run nfl 9600 161`, Route Running +15 against the typical arm of its context, main a1fd997 then the lane; * past the noise on every cell but those marked):
+
+| arm | sep vs zone | yds/route vs zone | catch% vs zone | aDOT | pts/g |
+|---|---|---|---|---|---|
+| X, West Coast | -0.39 > -0.18 | +1.06 > +1.35 | -3.7 > -2.6 | +1.83 > +2.22 | +0.65 > +0.82 |
+| X, Air Raid | -0.37 > -0.16 | +1.04 > +1.36 | -5.9 > -5.0 | +2.41 > +2.83 | +0.37 > +0.98 |
+| Z, West Coast | -0.13 > -0.07 | +0.71 > +0.91 | -1.6 > -1.3 | +1.02 > +1.30 | +0.63 > +0.81 |
+| slot, West Coast | +0.23 > +0.37 | +1.09 > +1.25 | -0.3 > +0.1 (both inside) | -0.12 > +0.10 | +0.86 > +0.81 |
+| slot, Air Raid | +0.12 > +0.24 | +0.96 > +1.14 | -0.4 > -0.1 (both inside) | +0.08 > +0.36 | +0.43 > +0.70 |
+| first tight end, 12 personnel | +0.22 > +0.33 | +0.62 > +0.85 | +1.0 > +0.3 (after inside) | +0.33 > +0.63 | -0.06 (inside) > +0.32 |
+
+Why: a better route runner now gets more room against zone at every spot, and his yards a route against zone rise 0.16 to 0.32 more than before. Against man he gains what he did (+0.23 to +0.61 yards). The X and Z still read a little under the typical man's separation against zone, because the passer now sends their targets deeper still, and separation falls with depth (3.9 yards at 0-9 air yards, 2.7 at 10-19, below). At double the size (0.024) their separation against zone moved only 0.02 to 0.09 more, so the even duel stays (`GAPS.md`, "Outside receivers' route running wins room against zone but their targets go deeper").
+
+The leagues (`match_check`, 8,000 games on seed 1, main then the lane): NFL points 26.99 to 27.22 a team game (real 22.51), yards an attempt 7.58 to 7.65, completions 67.6% to 67.8%, picks 0.718 to 0.711; FBS points 27.09 to 27.15, yards an attempt 8.06 to 8.08; high school 23.59 to 23.64 and 7.61 to 7.65. Separation by depth holds (NFL 0-9 air yards 3.91 to 3.93, 10-19 2.67 to 2.70, 20+ 2.73 to 2.80). The read is even for the typical pair, so the league moves only through the spread between men. Most of the NFL's +0.22 is the route runner's read (+0.15 with the deep man's old speed read kept; the speed read alone moved -0.02). Likely why it lifts the league rather than cancels: the feed and the passer's reads go to the open man, so a better route runner's gain is thrown to more than a poorer one's loss (not traced). NFL points already run 20% over real on the test league; that is the scoring lane's, not this one's.
 
 ## Debug tools
 - `cargo run --release --bin tendency_check -- nfl|fbs|fcs|small|hs [games per arm] [seed] [spread|ends|fit|orders|levels|all|drift|centers] [keys]`: the tendency proofs; `drift` shows which tendency moves the league average (a comma list of keys runs one arm with those at the spread).
