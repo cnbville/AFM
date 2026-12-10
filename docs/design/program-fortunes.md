@@ -235,6 +235,33 @@ The last unmet mark, roster strength 10 years on under 0.60, was traced before a
 - **Built:** the program check reads talent the same way on both sides (`program_check.rs`, `blue_chips`, `drafted`), with the real line in `program_persistence.json`'s `talent` block. The mark "roster strength 10 years on under 0.60" is replaced by two: blue-chip talent and drafted talent 10 years on within 0.08 of real (0.75 to 0.91 and 0.65 to 0.81; `TALENT_BAND`, proposed, not confirmed). No world was built; the world's own blue-chip and drafted lines are read on the next world's book.
 - **What is still open:** results on the engine. The stand-in's win share 10 years on (0.19 to 0.22) is at real (0.21), but the stand-in falls off faster than the engine at 1 year (0.42 against the seed 321 engine world's 0.60, real 0.54). Whether results last too long on the engine, with talent now at real, waits for an engine world of 20+ years on current code (the win marks above). If it does, the cause is on the field (a game too sure and teams too far apart, audit items 6 and 19), not in the program's fortunes.
 
+## The schedule in the name (2026-12-09, Cain "do it")
+
+From the prestige drift lane (logic lane L2): a Group of 5 program built the same name from a winning season as a Power 4 program.
+
+- **Cause:** a season's score read its plain win share (`program::season_score`), so a 10-2 in the Sun Belt marked the name like a 10-2 in the SEC. The score moves recent, the all-time part through recent, and the lived half of tradition. On seed 503 (30 years, scale 0.02, stand-in games, `prestige_check`) the Group of 5's tradition rose from 0.23 in 1995 to 0.40 in 2025, while the Power 4's held (0.65 to 0.65).
+- **Fix:** each season's record is read against who the program played (`world/schedule_share.rs`). At February's book every played college game of the season goes into one fit, every division with its bowls and playoffs: each team gets a rating, a game is won with the logistic chance of the rating gap plus one home edge, a team's rating is drawn toward its conference's level and a conference's toward its division's, and an independent is a conference of its own. The share is the chance its rating beats each other program of its division on a neutral field, averaged (each division's mean is 0.5). It takes the plain win share's place in the season score; the season's record keeps it (`ProgramSeason.share`), and a season from an older file reads its plain win share.
+- **Sized on real seasons** (`data/real-world/scripts/schedule_share.py`, CFBD's games through sportsdataverse, 2005-2025 without 2020; `data/real-world/schedule_share.json`): how far teams sit from their conference's level and conferences from their division's, read by empirical Bayes, the median season. FBS 1.006 and 0.948 (in logits), FCS 1.037 and 0.888, Division II 1.316 and 0.452 (2021-25), Division III 1.615 and 0.955 (2022-25). NAIA and junior college take Division II's (proposed, not confirmed). The fitted home edge is 0.28.
+- **What the read gives on real seasons:** power programs average a share of 0.628 (plain win share 0.564), the Group of 5 0.360 (0.468). A Group of 5 team that won 90% or more of its games reads 0.74 on average, a power team 0.88. UCF's 13-0 in 2017 reads 0.84, Boise State's 13-0 in 2006 0.79 and Liberty's 13-1 in 2023 0.66, against Georgia's 14-1 in 2021 at 0.89 and Michigan's 15-0 in 2023 at 0.92.
+- **On the world** (the same seed 503 world, with and without the read, the same build):
+
+| FBS means | 1995 | 2025 without | 2025 with the read |
+|---|---|---|---|
+| Group of 5 tradition | 0.234 | 0.401 | 0.355 |
+| Power 4 tradition | 0.652 | 0.651 | 0.696 |
+| Group of 5 recent | 0.541 | 0.571 | 0.478 |
+| Power 4 recent | 0.630 | 0.642 | 0.734 |
+| Group of 5 prestige | 0.499 | 0.524 | 0.479 |
+| Power 4 prestige | 0.697 | 0.712 | 0.759 |
+| FBS prestige (spread) | 0.621 (0.125) | 0.618 (0.127) | 0.619 (0.158) |
+| Group of 5 fans | 0.615 | 0.506 | 0.466 |
+| Power 4 fans | 0.782 | 0.745 | 0.783 |
+
+Over 13 of the recorded seasons (2004-2025) the world's Group of 5 seasons read a share of 0.339 (plain win share 0.468; real 0.360 and 0.468) and the Power 4's 0.647 (0.538; real 0.628 and 0.564). A Group of 5 season's score averages 0.48 (0.59 before), a Power 4 season's 0.73 (0.64).
+
+- **What it does:** the Group of 5's tradition rises 0.12 over the history instead of 0.17, and the Power 4's name and recent form now sit above the Group of 5's by about what their schedules say. The FBS means of tradition, recent and prestige are unchanged; prestige's spread widens from 0.127 to 0.158. The fit costs nothing measurable: the world with it took 2,593 s, the one without 2,608 s.
+- **What is left** (`GAPS.md`): (1) the name's start sits on a lower scale than a season's score: a Group of 5 program without a title starts its all-time part at 0.25 and its seasons now average 0.48, a Power 4 program starts at 0.65 and averages 0.73, so both tiers' tradition climbs once recorded history starts (FBS 0.49 to 0.53, with or without the read), and recent starts from the plain 1979-83 record; (2) the Power 4 NIL pot's fit (`nil_lift`, `POT_MID`, fitted on seed 41) reads fans and recent, which the read moves up for the Power 4 (about 20% more on the 2025 means) and down for the Group of 5; (3) a conference title adds the same 0.15 in every conference.
+
 ## Questions
 
 **1. Should the name a recruit reads come from the results he has lived through?** Tradition becomes half a slow all-time part (the titles and history it holds today) and half the program's results over about the last 20 seasons, recent ones weighing more (a season's weight halves in about seven years). Today tradition keeps 99.5% of itself a year and only titles add to it. This keeps the confirmed rule that tradition is a steady grade.

@@ -633,6 +633,16 @@ pub(crate) fn apply(w: &mut World, moves: Vec<Move>) {
             ),
             _ => format!("At {age} he transferred from {from_name} to {kind}{to_name}{s}."),
         };
+        // A coach who talked him into it, a family "in the district" on
+        // paper only (infractions lane IF2).
+        let why = match m.why {
+            Why::Up => crate::world::infractions::acts::HsWhy::Up,
+            Why::National => crate::world::infractions::acts::HsWhy::National,
+            Why::Hunted => crate::world::infractions::acts::HsWhy::Hunted,
+            Why::Follow => crate::world::infractions::acts::HsWhy::Follow,
+            _ => crate::world::infractions::acts::HsWhy::Other,
+        };
+        crate::world::infractions::acts::hs_moved(w, i, from, m.to, why, m.family, m.out_of_state);
         enroll(w, i, m.to, sit, line);
         if m.family {
             w.people[i].home_state = st;

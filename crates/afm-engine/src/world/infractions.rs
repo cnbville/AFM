@@ -10,6 +10,9 @@
 //!   one act, and the case when it is found out;
 //! - C15 (`folk::backchannel`): going around a school to its star is a
 //!   tampering act, a ghost transfer its own act, each with what came of it;
+//!   a paid exit is an act where its era's rules make it one (a
+//!   collective's premium on his NIL deal before the portal), yours and the
+//!   AI's alike (`exit_rule`);
 //! - C18: a transfer steered to your high school is an undue influence act,
 //!   and the association's ruling a case;
 //! - C19: talking terms before the window is a tampering act, and the
@@ -21,11 +24,18 @@
 //! books, the draft). Later lanes replace each flat roll (IF2 acts, IF3
 //! knowers, IF5 the college case, IF7 the associations, IF8 the league).
 //!
+//! Lane IF2 gives everyone else their acts (`acts`): donors who pay in
+//! place of the rogue booster roll, staffs, players, families, agents,
+//! NFL front offices and coaches and high school coaches, each by his
+//! makeup, the pressure on him and the chance his era gives him.
+//!
 //! Nothing is ever removed, so an act's or a case's number is its place in
 //! its list.
 
+pub mod acts;
+
 use crate::calendar::Date;
-use crate::calendar::infractions::{Body, RuleId};
+use crate::calendar::infractions::{Body, Pending, RuleId};
 use crate::training::rules::Block;
 use crate::world::World;
 use crate::world::folk::network::Other;
@@ -55,6 +65,69 @@ pub enum Party {
     Contact(Other),
     /// A club's general manager (`World::nfl`).
     Gm(usize),
+    /// A program's collective (`Program::collective`): the booster money
+    /// that paid.
+    Collective(usize),
+    /// A donor who pays (Capital's `donors`, by his id; lane IF2).
+    Donor(u32),
+    /// A player's family (his parents or whoever decides for him), by the
+    /// player's id.
+    Family(u32),
+    /// An agent (`World::market.agents`).
+    Agent(usize),
+    /// Someone on a staff the world doesn't keep by name.
+    Aide(Org, Aide),
+}
+
+/// A staff job the world doesn't keep by name (lane IF2): the people a
+/// case names by what they did.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum Aide {
+    /// The recruiting staff (directors and their assistants).
+    Recruiting,
+    /// An analyst or a quality-control man.
+    Analyst,
+    /// The compliance office: the certification and the paperwork.
+    Compliance,
+    /// The equipment room and football operations.
+    Equipment,
+    /// The strength staff.
+    Strength,
+    /// A club's cap office (football administration).
+    CapOffice,
+}
+
+/// What an act gained (lane IF2); its dollars are the act's own.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum Gain {
+    #[default]
+    Nothing,
+    /// A recruit who signed (or a free agent who agreed).
+    Signed,
+    /// A transfer who moved.
+    Moved,
+    /// An agent's client.
+    Client,
+    /// Practice past the rules.
+    Hours,
+    /// An edge on the field: signals, a hidden injury.
+    Edge,
+    /// Money for himself.
+    Paid,
+}
+
+impl Gain {
+    pub fn is_nothing(&self) -> bool {
+        *self == Gain::Nothing
+    }
+}
+
+fn yes() -> bool {
+    true
+}
+
+fn is_true(b: &bool) -> bool {
+    *b
 }
 
 /// How an act came out.
@@ -111,6 +184,23 @@ pub struct Act {
     pub out: Option<Channel>,
     /// The case it is in, once there is one.
     pub case: Option<u32>,
+    /// What it gained (lane IF2).
+    #[serde(default, skip_serializing_if = "Gain::is_nothing")]
+    pub gained: Gain,
+    /// Meant, or a mistake (most Level III acts are mistakes). An older
+    /// file's acts were all meant.
+    #[serde(default = "yes", skip_serializing_if = "is_true")]
+    pub willful: bool,
+    /// The school or club it was done against: a rival whose player was
+    /// contacted, the high school a boy was talked out of.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub against: Option<Org>,
+    /// An act that goes on (a scheme): whether it still does, and the last
+    /// day it went on.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub goes_on: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub through: Option<Date>,
 }
 
 impl Act {
@@ -130,6 +220,11 @@ impl Act {
             what: Vec::new(),
             out: None,
             case: None,
+            gained: Gain::Nothing,
+            willful: true,
+            against: None,
+            goes_on: false,
+            through: None,
         }
     }
 }
@@ -254,6 +349,14 @@ impl Case {
 pub struct Infractions {
     pub acts: Vec<Act>,
     pub cases: Vec<Case>,
+    /// The pending real changes adopted (calendar topic 11's items 14 and
+    /// 15, lane IF2; 13 comes with IF5), each with the day it holds from.
+    pub passed: Vec<(Pending, Date)>,
+}
+
+/// Whether a pending change was adopted and holds on a day.
+pub fn passed(w: &World, p: Pending, d: Date) -> bool {
+    w.infractions.passed.iter().any(|&(x, from)| x == p && from <= d)
 }
 
 /// Keeps an act; its number.
@@ -392,6 +495,11 @@ pub(crate) fn ensure(w: &mut World) {
                             what: Vec::new(),
                             out: None,
                             case: None,
+                            gained: Gain::Signed,
+                            willful: true,
+                            against: None,
+                            goes_on: false,
+                            through: None,
                         },
                     )
                 })
@@ -413,7 +521,23 @@ pub(crate) fn ensure(w: &mut World) {
             open(w, case, &acts);
         }
         for p in paid {
-            ncaa::keep_payment(w, j, p.year, None, p.player, p.amount, p.head_coach, p.position_coach);
+            ncaa::keep_payment(
+                w,
+                j,
+                Party::Booster(j),
+                p.year,
+                None,
+                p.player,
+                p.amount,
+                p.head_coach,
+                p.position_coach,
+            );
+        }
+    }
+    // A booster's payment kept before lane IF2 gained a signee.
+    for a in &mut w.infractions.acts {
+        if a.rule == RuleId::RecruitInducement && matches!(a.by, Party::Booster(_)) && a.gained == Gain::Nothing {
+            a.gained = Gain::Signed;
         }
     }
     // Your practice cases.

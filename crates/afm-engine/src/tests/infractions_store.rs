@@ -9,7 +9,10 @@
 //! repeat practice case). When the lane was built the same drives were
 //! printed on main and on the branch, 1,677 lines on two seeds and the
 //! three seats, and matched line for line. A file from before the store
-//! loads into it and plays on the same way.
+//! loads into it and plays on the same way. Lane IF2 changes who pays (a
+//! donor by his makeup in place of the yearly roll) and keeps the year's
+//! other acts beside the payments; the cases and their penalties are as
+//! before.
 
 use crate::calendar::Date;
 use crate::calendar::infractions::{Body, RuleId};
@@ -77,7 +80,7 @@ fn booster_years(seed: u32) -> World {
             let big = if j % 3 == 0 { 8.0 } else { 0.1 };
             let targets =
                 kids.iter().enumerate().map(|(k, &i)| (i, big * 150_000.0 * (1 + (j + k) % 7) as f64)).collect();
-            w.programs[j].era.rogue = Some(RogueBooster { since: year - 2, pot: 1e6, targets });
+            w.programs[j].era.rogue = Some(RogueBooster { since: year - 2, pot: 1e6, targets, donor: None });
         }
         ncaa::after_signing(&mut w);
         let before = w.infractions.cases.len();
@@ -103,7 +106,13 @@ fn booster_years(seed: u32) -> World {
                 assert!(x.rule == RuleId::RecruitInducement && x.at == c.at && year - x.year < 4);
                 assert_eq!(x.out, Some(Channel::Enforcement));
             }
-            assert!(inf::hidden(&w, c.at, RuleId::RecruitInducement).all(|(_, x)| year - x.year >= 4));
+            // (Lane IF2's own payments, a staff's or a family's ask, wait for
+            // the knowers: only a booster's are the NCAA's to find here.)
+            assert!(
+                inf::hidden(&w, c.at, RuleId::RecruitInducement)
+                    .filter(|(_, x)| matches!(x.by, Party::Booster(_) | Party::Donor(_)))
+                    .all(|(_, x)| year - x.year >= 4)
+            );
         }
         w.year += 1;
     }
@@ -117,10 +126,13 @@ fn a_booster_s_payments_are_acts_and_his_case_lands_as_before() {
         let cases = w.infractions.cases.len();
         assert!(cases > 20, "seed {seed}: the big payers are found ({cases} cases)");
         // Every payment to a kid who signed is an act, found or not; the
-        // small ones mostly stay hidden.
+        // small ones mostly stay hidden. (Lane IF2 keeps the year's other
+        // acts beside them; every case holds a booster's payments alone.)
         let acts = &w.infractions.acts;
-        assert!(acts.iter().all(|a| a.rule == RuleId::RecruitInducement && matches!(a.by, Party::Booster(_))));
-        assert!(acts.iter().any(|a| a.case.is_none()), "some payments are never found");
+        let paid: Vec<&inf::Act> = acts.iter().filter(|a| matches!(a.by, Party::Booster(_))).collect();
+        assert!(paid.iter().all(|a| a.rule == RuleId::RecruitInducement && a.gained == inf::Gain::Signed));
+        assert!(paid.iter().any(|a| a.case.is_none()), "some payments are never found");
+        assert!(acts.iter().filter(|a| a.case.is_some()).all(|a| matches!(a.by, Party::Booster(_))));
         // A program found twice in three years: the second case holds only
         // what was paid after the first.
         let twice = (0..w.programs.len()).find(|&j| inf::booster_cases(&w, j).count() > 1);
@@ -146,6 +158,8 @@ fn c15_tampering_and_ghost_transfers_are_acts_with_what_came_of_them() {
         }
     }
     let rep0 = w.your_coach().unwrap().reputation;
+    // The world's own acts from its history stay beside yours (lane IF2).
+    let before = w.infractions.acts.len();
     for (k, &(p, i)) in kids.iter().enumerate() {
         let code = if k < 20 { 152 } else { 153 };
         let mut s = scene(&w, 15, w.people[i].player.id, p as i64, [0.0, 3.0, 0.0, 0.0]);
@@ -155,7 +169,7 @@ fn c15_tampering_and_ghost_transfers_are_acts_with_what_came_of_them() {
         }
         backchannel::answer(&mut w, &mut s, code, &Pick::default());
     }
-    let acts = &w.infractions.acts;
+    let acts = &w.infractions.acts[before..];
     let tamper = acts.iter().filter(|a| a.rule == RuleId::Tampering).count();
     let ghosts = acts.iter().filter(|a| a.rule == RuleId::GhostTransfer).count();
     assert_eq!((tamper, ghosts), (20, 20));
@@ -177,6 +191,88 @@ fn c15_tampering_and_ghost_transfers_are_acts_with_what_came_of_them() {
     let rep = w.your_coach().unwrap().reputation;
     assert_eq!(rep, (rep0 - open as f64).max(1.0), "a point for each case opened before the rule");
     assert_eq!(inf::suspensions(&w, 2027).len(), suspended);
+}
+
+/// C15's paid exits: only the premium a collective puts on his NIL deal
+/// before the portal breaks a rule, NIL used to land a transfer until July
+/// 2025 and a deal NIL Go never cleared after; a buyout paid to his school,
+/// a first call and a release before 2018 break none. Yours and the AI's
+/// alike, kept hidden. When the lane was built the same drive (every kind
+/// and answer on four days, then the AI's sales in four winters) was
+/// printed on main and on the branch, the store's acts left out, and
+/// matched line for line.
+#[test]
+fn c15_a_paid_exit_is_an_act_where_its_era_s_rules_make_it_one() {
+    let mut w = seat("college");
+    let Some(Team::College(j)) = Team::seat(&w) else { panic!("a college seat") };
+    w.programs[j].collective.budget = 60_000_000.0;
+    w.programs[j].collective.school = 30_000_000.0;
+    let small: Vec<usize> = (0..w.programs.len())
+        .filter(|&p| p != j && !matches!(w.programs[p].division, Division::FBS | Division::JUCO))
+        .take(24)
+        .collect();
+    let mut kids: Vec<(usize, usize)> = Vec::new();
+    for p in small {
+        for i in college_kids(&mut w, p, 2) {
+            kids.push((p, i));
+        }
+    }
+    // Your deals: each kind on a day of its era, the premium on each side
+    // of July 1, 2025.
+    let deals = [
+        (3u8, Date::ymd(2016, 12, 5)),
+        (2, Date::ymd(2019, 12, 2)),
+        (1, Date::ymd(2022, 11, 28)),
+        (1, Date::ymd(2025, 12, 1)),
+        (0, Date::ymd(2025, 12, 1)),
+    ];
+    // Only what the picks make counts: a world's history can hold acts,
+    // cases and sales of its own.
+    let (acts0, cases0, sold0) = (w.infractions.acts.len(), w.infractions.cases.len(), w.folk.backchannel.sold.len());
+    let budget0 = w.programs[j].collective.budget;
+    for (k, &(kind, d)) in deals.iter().enumerate() {
+        let (p, i) = kids[k];
+        w.today = d;
+        let cost = if kind <= 1 { 120_000.0 } else { 0.0 };
+        let mut s = scene(&w, 15, w.people[i].player.id, p as i64, [cost, kind as f32, 0.0, 0.0]);
+        backchannel::answer(&mut w, &mut s, 151, &Pick::default());
+    }
+    let acts = &w.infractions.acts[acts0..];
+    assert_eq!(acts.iter().map(|a| a.rule).collect::<Vec<_>>(), [RuleId::NilInducement, RuleId::UnclearedDeal]);
+    for (a, k) in acts.iter().zip([2, 3]) {
+        let id = w.people[kids[k].1].player.id;
+        assert_eq!((a.at, a.by, a.other), (Org::Program(j), Party::You, Some(Party::Player(id))));
+        assert_eq!((a.dollars, a.out, a.case, a.head), (120_000.0, None, None, w.programs[j].head_coach));
+        assert_eq!(a.there.first(), Some(&Party::Collective(j)));
+    }
+    // Every deal still bought its head start and paid its price; nothing
+    // came out.
+    assert_eq!(w.folk.backchannel.sold.len(), sold0 + deals.len());
+    assert_eq!(w.programs[j].collective.budget, budget0 - 3.0 * 120_000.0);
+    assert_eq!(w.infractions.cases.len(), cases0);
+    // The AI's sales in four winters: only the premium years keep acts, by
+    // the buyer's head coach (its collective with the job open).
+    let movers: Vec<usize> = kids[deals.len()..].iter().map(|x| x.1).collect();
+    for label in [2017, 2019, 2023] {
+        let before = (w.infractions.acts.len(), w.folk.backchannel.sold.len());
+        w.today = Date::ymd(label, 12, 4);
+        backchannel::ai_head_starts(&mut w, &movers, label);
+        let sold = &w.folk.backchannel.sold[before.1..];
+        let acts = &w.infractions.acts[before.0..];
+        if label < 2021 {
+            assert!(acts.is_empty(), "a favor or a release breaks no rule ({label})");
+            continue;
+        }
+        assert!(!sold.is_empty() && acts.len() == sold.len(), "every premium sale is an act");
+        for (a, s) in acts.iter().zip(sold) {
+            let by = w.programs[s.to].head_coach.map_or(Party::Collective(s.to), Party::Coach);
+            assert_eq!((a.rule, a.at, a.by), (RuleId::NilInducement, Org::Program(s.to), by));
+            assert_eq!((a.other, a.out), (Some(Party::Player(s.player)), None));
+            assert!(a.dollars >= 40_000.0);
+            assert!(a.by == Party::Collective(s.to) || a.there.contains(&Party::Collective(s.to)));
+        }
+    }
+    assert_eq!(w.infractions.cases.len(), cases0);
 }
 
 #[test]
