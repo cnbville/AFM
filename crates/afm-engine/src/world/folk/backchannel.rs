@@ -167,15 +167,10 @@ pub(crate) fn bonds(w: &World) -> HashMap<(u32, usize), f64> {
 }
 
 /// Whether a program's head coach sits out today's games (a ghost
-/// transfer's suspension).
+/// transfer's half season, an NCAA case's games: `infractions::back_on`).
 pub fn suspended(w: &World, prog: usize) -> bool {
     let season = w.dates.season;
-    infractions::suspensions(w, season).iter().any(|s| s.2 == prog && w.today < half(season))
-}
-
-/// Half the season: the first six Saturdays (proposed, not confirmed).
-fn half(season: i32) -> Date {
-    Date::ymd(season, 10, 12)
+    infractions::suspensions(w, season).iter().any(|s| s.2 == prog && w.today < infractions::back_on(season, s.4))
 }
 
 /// An agent's first word on a player for a club this league year (C19).
@@ -635,7 +630,7 @@ fn ghost_risk(w: &mut World, s: &mut Scene, j: usize, label: i32, act: u32) {
             d.now.l[crate::world::finance::college::OTHER_COSTS] += fine as f32;
         }
         let penalties = vec![
-            Penalty::Suspension { program: j, season: label + 1, interim: None },
+            Penalty::Suspension { program: j, season: label + 1, interim: None, games: 6 },
             Penalty::Fine { dollars: fine, who: None },
         ];
         let mut case =
@@ -673,7 +668,7 @@ fn ghost_risk(w: &mut World, s: &mut Scene, j: usize, label: i32, act: u32) {
 
 /// Football's yearly spending from the books (the university's support is
 /// money in, not football's spending: logic lane L2).
-fn football_budget(w: &World, j: usize) -> f64 {
+pub(crate) fn football_budget(w: &World, j: usize) -> f64 {
     use crate::world::finance::college as fc;
     w.finance.college.get(j).map_or(0.0, |d| {
         [fc::COACHES, fc::STAFF, fc::RECRUITING, fc::SCHOLARSHIPS, fc::REV_SHARE, fc::TRAVEL]
@@ -1538,7 +1533,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
     }
     // A suspended head coach's games go to his interim.
     if m == 9 && dd == 1 {
-        for (k, n, p, _) in infractions::suspensions(w, season) {
+        for (k, n, p, _, _) in infractions::suspensions(w, season) {
             if w.programs[p].sideline.is_none() {
                 let i = crate::world::staff::interim(w, p);
                 w.programs[p].sideline = i;
@@ -1548,11 +1543,13 @@ pub(crate) fn day(w: &mut World, d: Date) {
             }
         }
     }
-    if d == half(season) {
-        for (_, _, p, i) in infractions::suspensions(w, season) {
-            if i.is_some() && w.programs[p].sideline == i {
-                w.programs[p].sideline = None;
-            }
+    // Each suspension ends on its own day; the interim stays while another
+    // still runs.
+    let all = if (9..=11).contains(&m) { infractions::suspensions(w, season) } else { Vec::new() };
+    for &(_, _, p, i, g) in &all {
+        let still = all.iter().any(|x| x.2 == p && infractions::back_on(season, x.4) > d);
+        if d == infractions::back_on(season, g) && !still && i.is_some() && w.programs[p].sideline == i {
+            w.programs[p].sideline = None;
         }
     }
     if m == 8 && dd == 1 {

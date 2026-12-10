@@ -577,6 +577,9 @@ fn office(w: &mut World, d: Date, y: &YearDates) {
     if d.parts().2 == 1 {
         timed("knowers", || super::infractions::knowers::month(w));
     }
+    // The college desks read what reached them and move each case on
+    // (infractions lane IF5).
+    super::infractions::case::day(w);
     // Your front office's day: reminders, answers, calls (lane 10).
     super::front_office::day(w, d);
     // The spring portal window (2023-2025).

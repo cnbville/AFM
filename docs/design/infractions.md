@@ -196,6 +196,7 @@ Before 2013 cases were major or secondary. A repeat major case within five years
 - Most leads die, most cases end in a negotiated resolution, and Level III ends in a letter within weeks.
 - The factors come from what happened. Aggravating: a pattern, a cover-up, the head coach involved, a repeat case inside probation. Mitigating: a self-report, quick action (the man let go), exemplary cooperation, a working compliance office.
 - The four-year limit holds, except for a pattern or a willful act.
+- **Built in IF5 (2026-12-10):** `world/infractions/case.rs`; how it works in `docs/reference/how-it-works/infractions.md`, "The college case (lane IF5)". Every college lead that reaches the NCAA or the Commission and is taken up opens a case, or joins the open investigation at its place. A case of Level III slips gets a letter in 8 to 36 days (a fine, a game's suspension 3% of the time). Anything else is investigated 4 to 20 months (about 6 at the middle); each act is proven by its leads' strength, one more knower to interview and, once item 15 passes, the reasonable-person standard for tampering; nothing proven closes it. Then the notice, the path (from 2019 negotiated 92%; a working coach facing Level I contests a third of the time), the level (a willful break moved up by its rule's factors), head coach responsibility, failure to monitor and lack of control, the class from the factors that happened (IN5), and the penalties from the ranges by level and class (IN7). The Commission's desk holds the player out, warns or refers until item 13 binds (a yearly vote from 2027, 20%), then fines and bans. Your program's case runs as the AI's would, without your choices (IF6). The two era fixes below are in. Picks taken under the night proxy (proposed, not confirmed): the guidelines' Figure 19-1 table couldn't be read from the cloud, so the ranges are anchored on real decisions (Michigan 2025, Ohio State 2022, Iowa 2026, the annual reports' show-cause and probation averages); a show-cause in season takes effect at December's sweep, so no AI staff loses a coach mid-season; your own official visits aren't cut until IF6 shows you the limit; the Commission's fine ($50,000 plus the deal) and its ban ($500,000 evaded or a repeat inside two years). Every size proposed, not confirmed; not run on a world (IF9).
 
 ### IN6. Your part
 - **Before:** the warning on every pick that breaks a rule.
@@ -225,7 +226,7 @@ Before 2013 cases were major or secondary. A repeat major case within five years
 - Recruits and families weigh probation, the head coach's future and what rivals say about it.
 - Staff leave before a decision; a show-caused man's college job ends.
 - Donors split: some close their wallets, some rally against the NCAA; a booster cut off stops giving.
-- Bosses and the press react through people and the case's story (`storylines`, `ncaa_case`).
+- Bosses and the press react through people and the case's story (`storylines`, the `ncaa_case` story; since IF5 the notice and the decision are news, `case.rs`, `notice_news`, `decision_news`).
 - A coach's name carries his cases (`coach.reputation`), and hiring reads it.
 
 ### IN9. The Commission (from July 2025)
@@ -273,7 +274,7 @@ Each built piece moves onto the one store first, with a test that the world play
 
 - **C15's paid exits (2026-12-09, Cain's yes to recording them):** only the premium a collective puts on his NIL deal before the portal breaks a rule, NIL used to land a transfer until 1 July 2025 and a deal NIL Go never cleared after (`backchannel::exit_rule`); yours and the AI's sales are acts at the buyer, hidden until IF3's knowers. The buyout (the school he goes to pays it under its cap), the first call once he is in the portal and the release before October 2018 break none. No result changed. How it works: the same page.
 
-Two era fixes come with IF5: a case decided after July 2025 turns a scholarship cut into a fine of the scholarships' cost (today `ncaa_case` still cuts scholarships), and a postseason ban follows each era's rule.
+Two era fixes come with IF5: a case decided after July 2025 turns a scholarship cut into a fine of the scholarships' cost, and a postseason ban follows each era's rule. Both built in IF5 (`case.rs`, `penalties`); the old booster roll (`ncaa_case`) is gone.
 
 ## The measure (IF0)
 

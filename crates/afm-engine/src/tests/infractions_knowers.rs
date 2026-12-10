@@ -397,7 +397,8 @@ fn the_ncaa_s_booster_case_opens_on_a_lead_that_holds_up() {
         .expect("a head coach who reports it");
     // Your own office's lead waits for you (lanes IF4 and IF6).
     assert_eq!(held(&mut w, pm[0], Channel::Office).office, Some(inf::Verdict::Yours));
-    ncaa::enforcement(&mut w);
+    // The college desk takes them up the day they reach it (lane IF5).
+    crate::world::infractions::case::day(&mut w);
     assert_eq!(inf::booster_cases(&w, b).count(), 0, "a rival's complaint that didn't hold");
     assert_eq!(inf::booster_cases(&w, mine).count(), 0, "your office waits for you");
     let case = inf::booster_cases(&w, a).next().expect("the booster told the NCAA");
@@ -409,8 +410,6 @@ fn the_ncaa_s_booster_case_opens_on_a_lead_that_holds_up() {
     let case = inf::booster_cases(&w, c).next().expect("the school reported it");
     assert_eq!(case.channel, Channel::Office);
     assert!(case.how.ends_with("told the compliance office and the school reported it"), "{}", case.how);
-    let news = w.news.iter().filter(|n| n.kind == crate::world::news::NewsKind::NcaaPenalty).collect::<Vec<_>>();
-    assert!(news.len() == 2 && news.iter().all(|n| n.text.contains(" It came out when ")));
 }
 
 #[test]

@@ -39,6 +39,7 @@
 //! its list.
 
 pub mod acts;
+pub mod case;
 pub mod knowers;
 pub mod office;
 
@@ -326,9 +327,16 @@ pub enum Penalty {
     /// A show-cause order (`Coach::show_cause`): college jobs shut through
     /// `until`; `head` when he was the head coach.
     ShowCause { coach: usize, years: u32, until: i32, head: bool },
-    /// A head coach out for half a season, his interim on the sideline
-    /// (filled in on September 1 of that season).
-    Suspension { program: usize, season: i32, interim: Option<usize> },
+    /// A head coach out for the first `games` of a season, his interim on
+    /// the sideline (filled in on September 1 of that season; `back_on`).
+    /// An older file's are half a season.
+    Suspension {
+        program: usize,
+        season: i32,
+        interim: Option<usize>,
+        #[serde(default = "half_season")]
+        games: u8,
+    },
     /// A fine: the school or club pays, or the man named.
     Fine { dollars: f64, who: Option<Party> },
     /// A pick forfeited in a draft.
@@ -346,6 +354,32 @@ pub enum Penalty {
     Settlement { dollars: f64 },
     /// The program cuts its booster off.
     Disassociation,
+    /// Probation through a day (lane IF5): a new case inside it is a
+    /// repeat case.
+    Probation { until: Date },
+    /// Official visits cut: at most `cap` official visitors from `from` to
+    /// `until`, the last year's less the cut (`case::visits_left`).
+    Visits { cut: f32, cap: u32, from: Date, until: Date },
+    /// No recruiting calls from `from` to `until` (`case::no_calls`).
+    Calls { from: Date, until: Date },
+    /// Wins vacated from a season (`ProgramSeason::vacated`).
+    Vacated { season: i32, wins: u32 },
+    /// A college player ruled ineligible for games (through a day).
+    Ineligible { player: u32, games: u8, through: Date },
+    /// The College Sports Commission's warning letter.
+    Warning,
+    /// The College Sports Commission referred it to NCAA enforcement.
+    Referral,
+}
+
+fn half_season() -> u8 {
+    6
+}
+
+/// The day a head coach suspended for a season's first `games` is back:
+/// September 1 plus that many weeks (six games: October 12).
+pub fn back_on(season: i32, games: u8) -> Date {
+    Date::ymd(season, 9, 1).add(7 * games as i32 - 1)
 }
 
 /// One case, at any level: the acts in it, how they came out, who judges
@@ -370,6 +404,11 @@ pub struct Case {
     pub penalties: Vec<Penalty>,
     /// Against your team, in your seat.
     pub yours: bool,
+    /// Its steps at the college desks (lane IF5): the stage, the path, the
+    /// level and class, the factors and probation. None for the built
+    /// pieces' own cases.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub steps: Option<Box<case::Steps>>,
 }
 
 impl Case {
@@ -388,6 +427,7 @@ impl Case {
             ruling: String::new(),
             penalties: Vec::new(),
             yours: false,
+            steps: None,
         }
     }
 
@@ -436,12 +476,19 @@ pub struct Infractions {
     pub acts: Vec<Act>,
     pub cases: Vec<Case>,
     /// The pending real changes adopted (calendar topic 11's items 14 and
-    /// 15, lane IF2; 13 comes with IF5), each with the day it holds from.
+    /// 15, lane IF2; 13, lane IF5), each with the day it holds from.
     pub passed: Vec<(Pending, Date)>,
     /// Every act that came out through a knower, the paper trail, the press
     /// or the law, in the order it did (lane IF3).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub leads: Vec<Lead>,
+    /// The leads the college desks have read (lane IF5); none in an older
+    /// file, whose leads they leave as they were.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub read: Option<u32>,
+    /// The cases still on their way (lane IF5).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub open: Vec<u32>,
 }
 
 /// Whether a pending change was adopted and holds on a day.
@@ -528,16 +575,16 @@ pub fn your_org(w: &World) -> Option<Org> {
     }
 }
 
-/// The ghost transfer suspensions for a season, each with the case and
-/// the penalty's place in it.
-pub fn suspensions(w: &World, season: i32) -> Vec<(usize, usize, usize, Option<usize>)> {
+/// The head coach suspensions for a season, each with the case, the
+/// penalty's place in it, the program, the interim and the games.
+pub fn suspensions(w: &World, season: i32) -> Vec<(usize, usize, usize, Option<usize>, u8)> {
     let mut v = Vec::new();
     for (k, c) in w.infractions.cases.iter().enumerate() {
         for (n, p) in c.penalties.iter().enumerate() {
-            if let Penalty::Suspension { program, season: s, interim } = *p
+            if let Penalty::Suspension { program, season: s, interim, games } = *p
                 && s == season
             {
-                v.push((k, n, program, interim));
+                v.push((k, n, program, interim, games));
             }
         }
     }
@@ -549,6 +596,11 @@ pub fn suspensions(w: &World, season: i32) -> Vec<(usize, usize, usize, Option<u
 /// as it would have.
 pub(crate) fn ensure(w: &mut World) {
     use crate::world::ncaa;
+    // A file from before the college desks (lane IF5): its leads were read
+    // by the pieces of their day, so the desks start after them.
+    if w.infractions.read.is_none() {
+        w.infractions.read = Some(w.infractions.leads.len() as u32);
+    }
     // The rogue boosters' payments not yet found, and their cases.
     for j in 0..w.programs.len() {
         let paid = std::mem::take(&mut w.programs[j].era.old_paid);
@@ -611,6 +663,7 @@ pub(crate) fn ensure(w: &mut World) {
                 ruling: String::new(),
                 penalties,
                 yours: false,
+                steps: None,
             };
             open(w, case, &acts);
         }
@@ -680,7 +733,7 @@ pub(crate) fn ensure(w: &mut World) {
         case.opened = None;
         case.ruled = true;
         case.yours = true;
-        case.penalties = vec![Penalty::Suspension { program: j, season, interim }];
+        case.penalties = vec![Penalty::Suspension { program: j, season, interim, games: half_season() }];
         open(w, case, &[id]);
     }
 }

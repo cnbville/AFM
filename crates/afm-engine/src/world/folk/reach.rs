@@ -374,6 +374,8 @@ pub(crate) fn ai_calls(w: &mut World, d: Date) {
     }
     let mine = fc::visits_program(w);
     let sign_year = crate::world::recruiting::next_class(w);
+    // An NCAA case's weeks without recruiting calls (infractions lane IF5).
+    let banned = crate::world::infractions::case::no_calls(w, d);
     let world: &World = w;
     // Every school's paid line read once for the pass (`recruiting::PaidScope`).
     let paid = crate::world::recruiting::PaidScope::open(world);
@@ -397,7 +399,7 @@ pub(crate) fn ai_calls(w: &mut World, d: Date) {
                 schools.dedup();
                 schools
                     .into_iter()
-                    .filter(|&j| Some(j) != mine && j < world.programs.len())
+                    .filter(|&j| Some(j) != mine && j < world.programs.len() && !banned[j])
                     .filter(|&j| {
                         key_uniform(world.options.seed as u64 ^ (d.0 as u64) << 20 ^ (j as u64) << 40 ^ 0xCA11, id)
                             < AI_CALL_WEEK

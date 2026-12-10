@@ -4832,6 +4832,14 @@ pub(crate) fn recruiting_day(w: &mut World, d: Date) {
     // Your staff's visits (the morning report): the officials it hosted and
     // the homes it made, as (recruit, visit).
     let mine_prog = fo::program(w);
+    // An NCAA case's cut on official visitors (infractions lane IF5): what
+    // each program may still host. Yours waits for your own plan (IF6).
+    let mut case_left = if official_day { super::infractions::case::visits_left(w, d) } else { Vec::new() };
+    if let Some(m) = mine_prog
+        && let Some(x) = case_left.get_mut(m)
+    {
+        *x = None;
+    }
     let mut told: Vec<(usize, Visit)> = Vec::new();
     let mut dinners: Vec<usize> = Vec::new();
     // Each recruit's day planned on all cores (world speed lane): his own
@@ -4868,10 +4876,10 @@ pub(crate) fn recruiting_day(w: &mut World, d: Date) {
     drop(paid);
     for (i, (official, rest)) in plans {
         let mut new: Vec<(usize, Visit)> = Vec::new();
-        if let Some(&j) = official
-            .iter()
-            .find(|&&j| !school_cap.is_some_and(|(cap, _)| capped[j] && hosted.as_ref().is_some_and(|h| h[j] >= cap)))
-        {
+        if let Some(&j) = official.iter().find(|&&j| {
+            !school_cap.is_some_and(|(cap, _)| capped[j] && hosted.as_ref().is_some_and(|h| h[j] >= cap))
+                && case_left.get(j).copied().flatten().is_none_or(|x| x > 0)
+        }) {
             new.push((j, Visit::Official));
         }
         new.extend(rest);
@@ -4898,6 +4906,9 @@ pub(crate) fn recruiting_day(w: &mut World, d: Date) {
                     }
                     if let Some(h) = hosted.as_mut() {
                         h[j] += 1;
+                    }
+                    if let Some(Some(x)) = case_left.get_mut(j) {
+                        *x = x.saturating_sub(1);
                     }
                     if stars >= 4 {
                         posts.push((

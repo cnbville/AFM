@@ -53,19 +53,12 @@ fn scene(w: &World, b: u64, a: u32, c: i64, f: [f32; 4]) -> Scene {
     s
 }
 
-/// The NCAA's booster case before the store, from the money it found:
-/// scholarships over three seasons, postseason years and the show-cause's
-/// years.
-fn rule_before(money: f64) -> (u32, u32, u32) {
-    let scholarships = (money / 15_000.0).round().clamp(3.0, 30.0) as u32;
-    let ban = if money >= 300_000.0 {
-        2
-    } else if money >= 100_000.0 {
-        1
-    } else {
-        0
-    };
-    (scholarships, ban, (1.0 + (money / 100_000.0).round()).clamp(1.0, 8.0) as u32)
+/// The college desks run `days` days on (lane IF5).
+fn desks(w: &mut World, days: i32) {
+    for _ in 0..days {
+        w.today = w.today.add(1);
+        inf::case::day(w);
+    }
 }
 
 /// A lead on a payment, told by the booster who paid, that the NCAA's look
@@ -108,35 +101,36 @@ fn booster_years(seed: u32) -> World {
         }
         let before = w.infractions.cases.len();
         ncaa::enforcement(&mut w);
-        // Each new case holds every payment still findable at its program,
-        // and lands as the rule before the store had it.
+        assert_eq!(w.infractions.cases.len(), before, "the December step opens no case (lane IF5)");
+        // The college desk takes the leads up and runs each case to its end
+        // (lane IF5: at most 20 months of investigation, 8 to the path, 13
+        // on it).
+        desks(&mut w, 1_300);
         for c in &w.infractions.cases[before..] {
             let Org::Program(j) = c.at else { panic!("a booster case away from a program") };
             assert_eq!(c.forum, Forum::Rules(Body::Ncaa));
-            assert!(c.ruled && c.decided == Some(w.today) && c.year == year);
             assert_eq!((c.channel, c.how.as_str()), (Channel::Knower, "the booster who paid told the NCAA"));
-            let money = c.dollars(&w);
-            let (sch, ban, years) = rule_before(money);
-            assert_eq!((c.scholarships(), c.postseason_years()), (sch, ban), "the penalties by the money found");
-            let era = &w.programs[j].era;
-            assert_eq!((era.cut, era.cut_until), (sch.div_ceil(3), year + 3));
-            assert!(era.ban_until >= year + ban as i32 && era.rogue.is_none());
-            if let Some((coach, y, _)) = c.show_cause() {
-                assert_eq!(y, years);
-                assert_eq!(w.coaches[coach].show_cause, Some(year + years as i32));
+            let s = c.steps.as_ref().expect("a desk's case");
+            if s.stage == inf::case::Stage::Closed {
+                assert!(!c.ruled && c.acts.is_empty(), "closed with nothing proven");
+                continue;
             }
+            assert_eq!(s.stage, inf::case::Stage::Decided);
+            assert!(c.ruled && c.decided.is_some() && s.probation.is_some());
+            assert!(c.penalties.contains(&Penalty::Disassociation));
             for &a in &c.acts {
                 let x = &w.infractions.acts[a as usize];
-                assert!(x.rule == RuleId::RecruitInducement && x.at == c.at && year - x.year < 4);
+                assert!(x.rule == RuleId::RecruitInducement && x.at == c.at && x.case.is_some());
                 assert!(x.out.is_some());
             }
-            // (Lane IF2's own payments, a staff's or a family's ask, wait for
-            // the knowers: only a booster's are the NCAA's to find here.)
-            assert!(
-                inf::hidden(&w, c.at, RuleId::RecruitInducement)
-                    .filter(|(_, x)| matches!(x.by, Party::Booster(_) | Party::Donor(_)))
-                    .all(|(_, x)| year - x.year >= 4)
-            );
+            if let Some((coach, y, _)) = c.show_cause() {
+                assert!(w.coaches[coach].show_cause.is_some_and(|u| u >= c.year + y as i32 - 1));
+            }
+            // A scholarship cut before July 2025, a fine of their cost after.
+            if c.scholarships() > 0 {
+                assert!(c.decided.unwrap() < Date::ymd(2025, 7, 1) && w.programs[j].era.cut_until >= c.year);
+            }
+            assert!(w.programs[j].era.rogue.is_none());
         }
         w.year += 1;
     }
@@ -149,6 +143,8 @@ fn a_booster_s_payments_are_acts_and_his_case_lands_as_before() {
         let w = booster_years(seed);
         let cases = w.infractions.cases.len();
         assert!(cases > 20, "seed {seed}: the big payers are found ({cases} cases)");
+        let decided = w.infractions.cases.iter().filter(|c| c.ruled).count();
+        assert!(decided * 2 > cases, "seed {seed}: most are proven ({decided} of {cases})");
         // Every payment to a kid who signed is an act, found or not; those
         // nobody told of stay hidden. (Lane IF2 keeps the year's other
         // acts beside them; every case holds a booster's payments alone.)
@@ -157,8 +153,8 @@ fn a_booster_s_payments_are_acts_and_his_case_lands_as_before() {
         assert!(paid.iter().all(|a| a.rule == RuleId::RecruitInducement && a.gained == inf::Gain::Signed));
         assert!(paid.iter().any(|a| a.case.is_none()), "some payments are never found");
         assert!(acts.iter().filter(|a| a.case.is_some()).all(|a| matches!(a.by, Party::Booster(_))));
-        // A program found twice in three years: the second case holds only
-        // what was paid after the first.
+        // A program found twice: the second case holds only what was paid
+        // after the first was opened.
         let twice = (0..w.programs.len()).find(|&j| inf::booster_cases(&w, j).count() > 1);
         if let Some(j) = twice {
             let years: Vec<i32> = inf::booster_cases(&w, j).map(|c| c.year).collect();
@@ -167,7 +163,7 @@ fn a_booster_s_payments_are_acts_and_his_case_lands_as_before() {
         }
         // The news and each kid's note say what the case found.
         let news = w.news.iter().filter(|n| n.kind == crate::world::news::NewsKind::NcaaPenalty).count();
-        assert_eq!(news, cases);
+        assert_eq!(news, decided);
     }
 }
 
@@ -422,8 +418,8 @@ fn an_older_file_moves_into_the_store() {
     // An older file's undated payment comes out like any other (lane IF3).
     let big = inf::hidden(&w, Org::Program(j), RuleId::RecruitInducement).map(|(k, _)| k).nth(1).unwrap();
     held(&mut w, big);
-    ncaa::enforcement(&mut w);
-    let case = inf::booster_cases(&w, j).nth(1).expect("the NCAA finds $1B");
+    inf::case::day(&mut w);
+    let case = inf::booster_cases(&w, j).nth(1).expect("the NCAA takes it up");
     assert_eq!(case.dollars(&w), 1.0e9);
     // The leak waits for June 1 and is ruled then.
     backchannel::day(&mut w, Date::ymd(year, 6, 1));

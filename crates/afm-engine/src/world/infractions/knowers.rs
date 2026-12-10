@@ -714,7 +714,13 @@ fn investigated(w: &World, today: Date) -> HashSet<Org> {
     let mut s: HashSet<Org> =
         start.into_iter().filter(|(_, d)| d.days_to(today) <= INQUIRY_DAYS).map(|(o, _)| o).collect();
     for c in &w.infractions.cases {
-        if !c.ruled && c.opened.is_some_and(|d| d.days_to(today) <= 730) {
+        let on = c.steps.as_ref().map_or(!c.ruled, |x| {
+            matches!(
+                x.stage,
+                super::case::Stage::Investigation | super::case::Stage::Allegations | super::case::Stage::Resolution
+            )
+        });
+        if on && c.opened.is_some_and(|d| d.days_to(today) <= 730) {
             s.insert(c.at);
         }
     }

@@ -93,4 +93,8 @@ fn a_world_s_built_cases_are_counted() {
     // Lane IF4: the school reported its office's slip right away.
     assert_eq!((m.office_told, m.reported, m.kept, m.self_reported, m.to_body), (1, 1, 0, 1, 1));
     assert!(text.contains("## The compliance offices (lane IF4)") && text.contains("reported 1, sat on 0"), "{text}");
+    // Lane IF5: a case written before the desks has no steps, so the desks'
+    // rows count none of it.
+    assert_eq!(m.stages.iter().sum::<usize>(), 0);
+    assert!(text.contains("## The college case (lane IF5)"), "{text}");
 }
