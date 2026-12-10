@@ -465,11 +465,14 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
     let mut stakes = talk::stakes::stakes(w, s, him, &wants);
     // His hand (leverage lane LV1). In front of the room he answers for the
     // group, so no hand of his own.
+    // When his family answers this line (a recruit's parents at home or
+    // on the call), the hand on the card is theirs (lane LV4).
+    let holder = t.speaker.filter(|(x, _)| matches!(x, Them::Kin(..)) && !crowd::plays(room)).map_or(him, |(x, _)| x);
     let leverage = if group {
         Vec::new()
     } else {
-        talk::leverage::read(w, Some(s), him)
-            .map(|l| l.card(&afm_engine::world::folk::persona::makeup::makeup(w, him)))
+        talk::leverage::read(w, Some(s), holder)
+            .map(|l| l.card(&afm_engine::world::folk::persona::makeup::makeup(w, holder)))
             .unwrap_or_default()
     };
     if group {
@@ -571,7 +574,7 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
         standing: if group { Vec::new() } else { talk::standing::words(w, him) },
         stakes,
         leverage,
-        respect: talk::leverage::respect_words(w, him),
+        respect: talk::leverage::respect_words(w, holder),
         room: room_words,
         swears,
         care,
@@ -921,6 +924,11 @@ pub fn heard(w: &World, room: &Room, t: &Turn) -> String {
     // read (talk arguments, fixed along the way 2).
     if !t.promised.is_empty() || !t.pledged.is_empty() {
         parts.push("a promise".into());
+    }
+    // A promise the game can't hold you to, with why (custom promises lane
+    // PW2): it stays a talking point.
+    for why in &t.unheld {
+        parts.push(format!("a promise the game can't hold you to ({why})"));
     }
     // Each argument by its verdict (talk arguments item 5); a fact said for
     // no want of his is a claim.
