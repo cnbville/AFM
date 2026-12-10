@@ -72,6 +72,10 @@ pub enum How {
     /// A man from your coaching tree called you about him, wherever he
     /// coaches (lane NR3, `tree.rs`).
     Tree,
+    /// On a 7v7 director's or trainer's sheet: he pushed him, or your
+    /// staff flagged him off the sheet's tape (national recruiting lane
+    /// NR6, `circuit.rs`).
+    Sheet,
 }
 
 impl How {
@@ -88,6 +92,7 @@ impl How {
             How::Player => "player",
             How::Seen => "seen",
             How::Tree => "tree",
+            How::Sheet => "sheet",
         }
     }
 
@@ -104,6 +109,7 @@ impl How {
             How::Player => "one of your players, from back home",
             How::Seen => "you saw him yourself",
             How::Tree => "a call from your coaching tree",
+            How::Sheet => "a 7v7 or trainer's sheet",
         }
     }
 }

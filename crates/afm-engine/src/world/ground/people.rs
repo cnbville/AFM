@@ -489,16 +489,62 @@ pub fn trainer_of(w: &World, person: usize) -> Option<Who> {
 
 /// The 7v7 team a skill player runs with in the spring and summer.
 pub fn seven_of(w: &World, person: usize) -> Option<Who> {
-    use crate::positions::Position as P;
     let p = w.people.get(person)?;
     if p.stars < 2 || !matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) {
         return None;
     }
-    if !matches!(p.player.position, P::QB | P::RB | P::WR | P::TE | P::LB | P::CB | P::S) {
+    if !seven_spot(p.player.position) {
         return None;
     }
     let st = w.high_schools.get(p.hs)?.state;
     pick_former(w, st, Life::Camp, p.player.id).map(Who::SevenOnSeven)
+}
+
+/// The spots a 7v7 team carries: no linemen and no kickers.
+pub(crate) fn seven_spot(pos: crate::positions::Position) -> bool {
+    use crate::positions::Position as P;
+    matches!(pos, P::QB | P::RB | P::WR | P::TE | P::LB | P::CB | P::S)
+}
+
+/// Many trainers' and 7v7 men's kids at once (national recruiting lane
+/// NR6), by the same rule as `trainer_of` and `seven_of` (two stars or
+/// more, in high school or prep school, a 7v7 team for a skill player, the
+/// man drawn from his state's pool): one pass over the world's people, each
+/// state's pool gathered once. Each man's kids in the world's order.
+pub(crate) fn kids_of(w: &World, men: &[Who]) -> std::collections::HashMap<Who, Vec<usize>> {
+    use std::collections::{HashMap, HashSet};
+    let mut pools: HashMap<(usize, u8), Vec<u32>> = HashMap::new();
+    for &m in men {
+        let life = match m {
+            Who::Trainer(_) => Life::Trainer,
+            Who::SevenOnSeven(_) => Life::Camp,
+            _ => continue,
+        };
+        if let Some(st) = state(w, m) {
+            pools.entry((st, life as u8)).or_insert_with(|| former_pool(w, st, life));
+        }
+    }
+    let want: HashSet<Who> = men.iter().copied().collect();
+    let mut out: HashMap<Who, Vec<usize>> = HashMap::new();
+    for (i, p) in w.people.iter().enumerate() {
+        if p.stars < 2 || !matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) {
+            continue;
+        }
+        let Some(st) = w.high_schools.get(p.hs).map(|h| h.state) else { continue };
+        for life in [Life::Trainer, Life::Camp] {
+            if life == Life::Camp && !seven_spot(p.player.position) {
+                continue;
+            }
+            let Some(f) = pools.get(&(st, life as u8)).and_then(|pool| pick_in(w, pool, life, p.player.id)) else {
+                continue;
+            };
+            let who = if life == Life::Trainer { Who::Trainer(f) } else { Who::SevenOnSeven(f) };
+            if want.contains(&who) {
+                out.entry(who).or_default().push(i);
+            }
+        }
+    }
+    out
 }
 
 fn pick_former(w: &World, state: usize, life: Life, kid: u32) -> Option<u32> {

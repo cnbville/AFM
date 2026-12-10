@@ -443,3 +443,31 @@ Coach, you know I don't call unless it's real. This is real.
 Coach {you}, I've been doing this long enough to know. Listen.
 Coach, I know what you look for. This belongs on your board.
 Coach {you}, it's been a while. I didn't want you hearing this from somebody else.
+
+# The 7v7 directors' and trainers' sheets (national recruiting lane NR6,
+# `world/ground/circuit.rs`): a director sends his roster and a trainer his
+# clients, with tape on each kid, to the staffs he knows. His first words,
+# said once before the kids he pushes.
+# ground.sheet.seven: a 7v7 director. ground.sheet.trainer: a trainer.
+#
+# Facts: you (your last name), n (the kids on his sheet).
+
+@key ground.sheet.seven
+Coach {you}, here's my roster for the circuit. {n} kids, tape on every one.
+Coach, our sheet's out. {n} names, film on all of them. A few you need to see.
+Coach {you}, you can't come watch us, so I'm sending it to you. {n} kids, all on tape.
+Coach, roster and film for this run. {n} kids. Let me tell you who I'd start with.
+Coach {you}, my guys are ready to be seen. {n} names, tape attached.
+Coach, I don't send this to everybody. {n} kids on the sheet, film on each.
+Coach {you}, here's who we're taking on the road. {n} kids. Start at the top.
+Coach, {n} kids on my team this year, tape on all of them. These are the ones.
+
+@key ground.sheet.trainer
+Coach {you}, here's who I've got in the building right now. {n} kids, film on each.
+Coach, my client list. {n} kids, and I've got tape on every one of them.
+Coach {you}, these are my guys this year. {n} of them. A couple you'll want.
+Coach, I train {n} kids you should know about. Tape's attached.
+Coach {you}, I see these kids five days a week. {n} of them. Here's who's real.
+Coach, sending you my list. {n} kids, all on film. I'll tell you who works.
+Coach {you}, here's who's training with me. {n} kids. I don't oversell my guys.
+Coach, {n} kids on my list this year, film on all of them. Start with these.
