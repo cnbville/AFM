@@ -130,7 +130,7 @@ Agreed 2026-11-24: yes to items 1-22, 24 and 25 (`docs/trials/realism-audit-seed
 | 21 | Draft picks come from 118 colleges a year (real 97) | Not started |
 | 24 | Reader housekeeping: odd-28 still shows open; the champions count, quarterbacks' peak age and roster size read the wrong thing | Not started |
 | 2 | Program fortunes: talent read like for like (#918) | Results on an engine world wait on Cain's cost yes |
-| 18 | Kickers last 14 years at the median (real 6) | Built 2026-12-10: every club and the market read a kicker's kicks (`world/pro/kicks.rs`). The world measure waits on Cain's cost yes |
+| 18 | Kickers last 14 years at the median (real 6) | Built 2026-12-10: every club and the market read a kicker's kicks (`world/pro/kicks.rs`). Measured on the next full world built on main (Cain 2026-12-10; queries in the project folder at `afm/kicker-careers/`) |
 | 3 | Defenders' impossible seasons: its lanes built 2026-11-25 to 2026-12-07 | The college side and two men at the catch were traced, not built (college long runs went to GP1) |
 | 4 | Quarterbacks go first overall too rarely | Built once (#662), still short of real |
 | 6 | The lower divisions score too much | The name read built (#871); two causes traced, not built |

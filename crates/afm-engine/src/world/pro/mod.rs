@@ -1113,7 +1113,8 @@ fn fill_holes(w: &mut World, d: Date, full: bool) {
 /// The best unsigned player at a position, or, when the street has nobody,
 /// one from another league (see `fill_holes`).
 fn street_or_new(w: &mut World, pos: Position) -> usize {
-    // The best by rating, the later one on a tie, on all cores.
+    // The best by the league's read of him (a kicker's kicks count), the
+    // later one on a tie, on all cores.
     use rayon::prelude::*;
     let street = (0..w.people.len())
         .into_par_iter()
@@ -1690,8 +1691,8 @@ fn set_carryover(w: &mut World) {
 }
 
 /// What a free agent asks for a year and for how long: his market price
-/// by grade and age (the league's consensus grade, his overall), at least
-/// the minimum for his seasons.
+/// by grade and age (the league's consensus grade, his overall, a kicker's
+/// with his kicks), at least the minimum for his seasons.
 /// The ask comes down the longer nobody calls: about 4% a week from the
 /// opening of the league year, and in season for each week unsigned
 /// (proposed, not confirmed until topic 5's market replaces it).
