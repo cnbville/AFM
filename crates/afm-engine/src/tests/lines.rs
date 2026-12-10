@@ -93,6 +93,10 @@ const FACTS: &str = concat!(
     // season before you, a family's complaint and what it sees, the day
     "game next_when next_place next_rival season_was ahead_when last_year why_left complaint with group snaps ",
     "starts seen penalty stakes playoff seniors hurt ",
+    // a teller names the projection (ground/projection.rs, lane DL1): where
+    // the kid plays, this year's growth, his weight now and what his frame
+    // carries
+    "where grew now then ",
     // leverage (lane LV1): a record he can stand on, and whether other jobs
     // are calling (claims/rooms.rs `Unit::fill`, takeover.rs)
     "winning market ",
@@ -422,6 +426,9 @@ fn asked() -> Vec<String> {
     }
     v.push("ground.eye.learns_low".into());
     v.push("ground.eye.knack_low".into());
+    // A teller names the projection (lane DL1, ground.txt): the openers and
+    // every reason.
+    v.extend(crate::world::ground::projection::PARTS.iter().map(|k| k.to_string()));
     v
 }
 

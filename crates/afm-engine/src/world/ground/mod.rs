@@ -28,6 +28,9 @@
 //! fades) and its board reads what its people know; your seat sees the
 //! race in signs (sheets, polos, what coaches tell you), rival recruiters
 //! as people, wavering commits, claims that settle, rumors.
+//! Lane DL1 (the developer's loop): people name the projection
+//! (`projection`): every teller reads a kid two ways, what he is and what
+//! he'll be, and says why when he claims the second.
 //!
 //! The store is sparse: only your seat's holders (your program, you and
 //! your staff's men) keep memories, and only with people someone has dealt
@@ -46,6 +49,7 @@ pub mod leads;
 pub mod memory;
 pub mod news;
 pub mod people;
+pub mod projection;
 pub mod race;
 pub mod scenes;
 pub mod staff;
