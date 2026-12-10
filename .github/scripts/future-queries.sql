@@ -1,6 +1,5 @@
--- L1 round 2: alumni columns
-select 'alumni__pro__seasons', count(*) from alumni__pro__seasons
-select 'alumni__player__history', group_concat(name, ', ') from pragma_table_info('alumni__player__history')
-select 'alumni', substr(group_concat(name, ', '),1,600) from pragma_table_info('alumni')
--- L1 club seasons: starters (8+ starts) and their overall, every club and season 1990-2034
-with st as (select s.year, s.team, s.starts, h.overall, h.position, h.age from people__pro__seasons s join people p on p._row = s._parent join people__player__history h on h._parent = s._parent and h.age = s.year - p.class_of + 18 and h.level = 'NFL' where s.starts >= 8 and s.team is not null union all select s.year, s.team, s.starts, h.overall, h.position, h.age from alumni__pro__seasons s join alumni a on a._row = s._parent join alumni__player__history h on h._parent = s._parent and h.age = s.year - a.class_of + 18 and h.level = 'NFL' where s.starts >= 8 and s.team is not null) select st.year, st.team, count(*) n, round(avg(st.overall), 2) ovr, round(max(case when st.position = 'QB' then st.overall end), 1) qb, round(avg(st.age), 1) age, (select n.wins from nfl_seasons n where n.year = st.year and n.team = st.team) w, (select n.round from nfl_seasons n where n.year = st.year and n.team = st.team) rd from st where st.year between 1990 and 2034 group by st.year, st.team order by st.year, st.team
+-- L1 round 3: every playoff club by season with its record and how far it went
+select year, team, wins, losses, ties, round from nfl_seasons where round > 0 order by year, round desc, wins desc
+-- L1 round 3: playoff games kept in the book's game log (last seasons)
+select name from sqlite_master where type = 'table' and name like 'log_games%'
+select count(*), min(_0), max(_0) from log_games
