@@ -16,7 +16,9 @@
 //! for any kind with a read. Filled so far: a coach on your staff when
 //! you're the head coach (lane LV1), your players (lane LV2, `player`), a
 //! reporter on your beat (lane LV8, `press`), your boss (lane LV5,
-//! `boss`), and everyone else (lane LV9, `everyone`): your graduate
+//! `boss`), a booster or a booster club's president talking with you as
+//! his team's head coach (lane LV7, `booster`), and everyone else (lane
+//! LV9, `everyone`): your graduate
 //! assistants, analysts and quality-control coaches, your support staff, a
 //! coach on the same staff when you're an assistant, a candidate in an
 //! interview, coaches at other programs, high school coaches, a recruit's
@@ -262,6 +264,7 @@ pub fn read(w: &World, s: Option<&Scene>, him: Them) -> Option<Leverage> {
         (Them::Cast(..), Kind::Boss) => boss::read(w, him),
         (Them::Player(id), Kind::Player) => player::read(w, s, id),
         (Them::Cast(r, term), Kind::Outside) if r.role == CastRole::Reporter => press::read(w, s, r, term),
+        (Them::Cast(r, term), Kind::Booster) => super::booster::read(w, s, r, term),
         // Lane LV9: everyone else. A reporter is the press's (LV8).
         (Them::Cast(r, _), k @ (Kind::Staff | Kind::Circle | Kind::OtherScout | Kind::Outside))
             if r.role != CastRole::Reporter =>
@@ -709,13 +712,14 @@ impl Leverage {
         };
         let (yours, his) = (record(Part::Case), record(Part::YourCase));
         if !yours.is_empty() {
-            // A man on your staff stands on his record here; everyone else
-            // on his record wherever it is, or on what he holds.
-            let head = match self.frame {
+            // A booster's case is his standing with you, not a record (lane
+            // LV7). A man on your staff stands on his record here; everyone
+            // else on his record wherever it is, or on what he holds.
+            let head = super::booster::case_head(self).unwrap_or(match self.frame {
                 Frame::Job => "Your record here, as it stands",
                 Frame::Holds => "What you hold, as it stands",
                 _ => "Your record, as it stands",
-            };
+            });
             out.push(format!("{head}: {}", yours.join("; ")));
         }
         if !his.is_empty() {
@@ -765,6 +769,9 @@ impl Leverage {
         }
         if press::is(self) {
             return press::stance(self, m);
+        }
+        if let Some(x) = super::booster::stance(self, m) {
+            return x;
         }
         let base = match (self.on_the_line, self.hand) {
             (true, Hand::Weak) => {
@@ -914,10 +921,12 @@ const RULES: &str = "This is the rules' call, not his and not yours alone: you e
 /// even with something in it against him; a doubt on what he just told you
 /// while his case is weak and his job is on the line; his job named as on
 /// the line while it truly is. A player's work is also his role and his
-/// draft, and his role is his job (lane LV2). A challenge his numbers
-/// don't back (a man with no record here has nothing to back it), and any
-/// insult, stays as the ear heard it, and so does any challenge to a man
-/// who judges your work (your boss): his own case doesn't ride on the talk.
+/// draft, and his role is his job (lane LV2). A booster's work is what he
+/// wants for his money, and his stake his pass (`booster::stake_want`). A
+/// challenge his numbers don't back (a man with no record here has nothing
+/// to back it), and any insult, stays as the ear heard it, and so does any
+/// challenge to a man who judges your work (your boss): his own case
+/// doesn't ride on the talk.
 pub fn judge(lev: Option<&Leverage>, wants: &[Want], h: &Hit) -> Hit {
     let Some(l) = lev.filter(|l| l.him == h.on && l.case != Hand::Strong && !l.judges()) else { return h.clone() };
     let backed = l.case == Hand::Weak || l.factors.iter().any(|x| x.part == Part::Case && x.by < 0.0);
@@ -926,13 +935,15 @@ pub fn judge(lev: Option<&Leverage>, wants: &[Want], h: &Hit) -> Hit {
     let work = match h.item {
         Item::Pride => true,
         Item::Want(k) => {
-            matches!(want(k), Some(WantKind::Security | WantKind::Career | WantKind::Scheme))
+            matches!(want(k), Some(WantKind::Security | WantKind::Career | WantKind::Scheme | WantKind::Booster(_)))
                 || player && matches!(want(k), Some(WantKind::Role | WantKind::Draft))
         }
         _ => false,
     };
     let job = matches!(h.item, Item::Want(k)
-        if want(k) == Some(WantKind::Security) || player && want(k) == Some(WantKind::Role));
+        if want(k) == Some(WantKind::Security)
+            || player && want(k) == Some(WantKind::Role)
+            || want(k).is_some_and(|x| super::booster::stake_want(l, x)));
     let fair = match h.how {
         How::Doubted if h.item == Item::HisWord => l.case == Hand::Weak && l.on_the_line,
         How::Doubted | How::Stung => work && backed,
@@ -974,11 +985,20 @@ pub fn respect(w: &World, him: Them) -> Respect {
         return Respect::Boss;
     }
     let amateur = matches!(Team::seat(w), Some(Team::College(_) | Team::High(_)));
-    // A man interviewing for your staff talks to the head coach he'd work
-    // for (lane LV9).
+    // A booster is the college and high school game's own (lane LV7): he
+    // respects the head coach the way it does, however much he gives. A man
+    // interviewing for your staff talks to the head coach he'd work for
+    // (lane LV9).
     let inside = matches!(
         kind,
-        Kind::Staff | Kind::Player | Kind::Recruit | Kind::Transfer | Kind::Family | Kind::HsCoach | Kind::Circle
+        Kind::Staff
+            | Kind::Player
+            | Kind::Recruit
+            | Kind::Transfer
+            | Kind::Family
+            | Kind::HsCoach
+            | Kind::Circle
+            | Kind::Booster
     ) || matches!(him, Them::Coach(c) if coaching::interviewing(w, c));
     // A college coach after a high school coach's players talks to him with
     // the deference the recruiting trail runs on: the high school coach
