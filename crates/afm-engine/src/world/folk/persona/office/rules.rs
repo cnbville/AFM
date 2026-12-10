@@ -1,5 +1,6 @@
 //! The compliance office (section 6.13): your school's director of
-//! compliance, drawn (the world keeps no such job), answers "what's
+//! compliance, the head of its office (infractions lane IF4,
+//! `infractions::office`), answers "what's
 //! allowed?" in plain words from the era's rule book: today's recruiting
 //! period, NIL, revenue sharing and the roster limits (`calendar`,
 //! `world/ncaa.rs`). Your athletic director knows the same rules.
@@ -27,11 +28,19 @@ pub fn key(team: Team) -> u64 {
     0xC0_4D11 ^ team.key() << 8
 }
 
-/// His name and title, drawn the way the screens draw a staff job
-/// (`staffing::draw_person`).
+/// His name: the office's director the world keeps (lane IF4), or for a
+/// school whose office isn't staffed yet, drawn the way the screens draw a
+/// staff job (`staffing::draw_person`).
 pub fn name(w: &World, who: Them) -> Option<String> {
     let Them::Drawn(WhoKind::Compliance, k) = who else { return None };
-    Some(crate::world::folk::staffing::draw_person(w, k, "Director of compliance", 0.0, None).name)
+    let kept = (0..w.programs.len())
+        .find(|&j| key(Team::College(j)) == k)
+        .map(|j| &crate::world::infractions::office::of(w, crate::world::people::Who::Prog(j)).director)
+        .filter(|d| d.rating > 0);
+    Some(match kept {
+        Some(d) => d.name.clone(),
+        None => crate::world::folk::staffing::draw_person(w, k, "Director of compliance", 0.0, None).name,
+    })
 }
 
 /// Whether he is the compliance director or your athletic director: the
