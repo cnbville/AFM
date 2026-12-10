@@ -45,7 +45,7 @@ Agreed 2026-12-06 (decisions section 40, `docs/design/talk-arguments.md`). None 
 
 ## 2b. Leverage in every talk (LV2-LV9)
 
-Agreed 2026-12-09, 23:58 UTC ("1. agreed", "make the leverage read exhaustive"; decisions section 45, `docs/design/leverage.md`). LV1, the shared read with a coach on your staff and respect for every kind, merged 2026-12-10. Each lane fills its kind's factors in `talk::leverage::read` (the spec's "Factors by kind"), so the stance, the fair challenge, asks, gives and wants reach it with no new code of their own. One fresh thread each.
+Agreed 2026-12-09, 23:58 UTC ("1. agreed", "make the leverage read exhaustive"; decisions section 45, `docs/design/leverage.md`). LV1, the shared read with a coach on your staff and respect for every kind, merged 2026-12-10, and LV8, the press, and LV7, boosters, the same day. Each lane fills its kind's factors in `talk::leverage::read` (the spec's "Factors by kind"), so the stance, the fair challenge, asks, gives and wants reach it with no new code of their own. One fresh thread each.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
@@ -54,7 +54,6 @@ Agreed 2026-12-09, 23:58 UTC ("1. agreed", "make the leverage read exhaustive"; 
 | LV4 | Parents: their son's leverage seen from the family, and the family's own needs | Not started | WA1 |
 | LV5 | Your boss: your record against his goals, your market and buyout, the hot names he could hire | Not started | Nothing |
 | LV6 | Agents and GMs: the client against his market, other teams' interest and cap, the deadlines | Not started | Nothing |
-| LV8 | The press: the story and your access, other sources and outlets | Not started | Nothing |
 | LV9 | Everyone else: staff candidates, juniors, other coaches, high school coaches, officials and compliance | Not started | Nothing |
 
 ## 3. The developer's loop (DL)
@@ -76,7 +75,6 @@ Agreed 2026-12-06 (decisions section 42, `docs/design/national-recruiting.md`). 
 | NR1 | Your staff's map reads where the talent is, not only your footprint | Not started | Nothing (DL1 built) |
 | NR3 | Your coaching tree brings names from across the country | Not started | Nothing (DL1 built) |
 | NR5 | Your players from away bring names from home | Not started | Nothing (DL1 built) |
-| NR7 | Kids who reach out to you | Not started | Nothing (DL1 built) |
 | NR2 | The national power schools | Not started | NR wave 2 |
 | NR4 | Junior college and prep school coaches | Not started | NR wave 2 |
 | NR6 | 7-on-7 directors and trainers on the national circuit | Not started | NR wave 2 |
@@ -180,7 +178,10 @@ Found but never asked: the skills that pay too much (a back's speed two to four 
 | C7 | Measure Capital on a world | 2026-11-17 | Not started | Waiting on Cain's cost yes |
 | G12 | The favors trial (six 30-year worlds); favors stay off until it passes | 2026-11-15 | Not run | Waiting on Cain's cost yes |
 | M3 | Memory diet item 13: 8-byte numbers stored in 4 | 2026-11-17 | Not started | Every engine lane merged; never beside a world build |
-| Checkdown and separation | The passer checks down a third as often as real; separation's leftovers | 2026-12-09 | Not started | Zone holds (PR 910) |
+| Checkdown | The passer checks down a third as often as real | 2026-12-09 | Started (thread) | Zone holds (PR 910, merged) |
+| Height in contested catches | A tall receiver's frame counts at the catch point on chest-high balls too, as the defender's does | 2026-12-09 | Traced and tried 2026-12-10, stopped after two tries; next size proposed in `GAPS.md` | Nothing |
+| Route running against zone | The zone defender's read of a route reads the route runner's Route Running, not only his own | 2026-12-09 | Traced 2026-12-10 (`GAPS.md`) | The checkdown lane |
+| Fast receivers' deep targets | The fastest receiver lines up where the call's deepest route runs | 2026-12-09 | Traced 2026-12-10 (`GAPS.md`) | Nothing |
 
 ## 11. Draft and recruiting items
 
