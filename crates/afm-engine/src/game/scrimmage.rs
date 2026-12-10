@@ -8578,7 +8578,7 @@ fn edge_arm_reach(sim: &Sim, d: usize) -> f64 {
 /// above 0, working round the blocker's shoulder). Any hit as he throws
 /// spoils the throw: its miss grows `HIT_MISS` times `HIT_POISE` for his
 /// level's typical starter, less for a passer with more poise (Composure)
-/// than him. On the NFL test league a hit throw is completed 48% of the
+/// than him. On the NFL test league a hit throw is completed 46% of the
 /// time (real 47%). Four-man rush lane D1; sizes proposed, not confirmed.
 const HIT_REACH: f64 = 1.6;
 const HIT_MISS: f64 = 2.1;

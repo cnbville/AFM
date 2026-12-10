@@ -5145,6 +5145,58 @@ Real defenses rush about as many men on third down (4.34 against 4.26) but blitz
 
 **How to read it.** `AFM_PLAYLOG` now also writes each play's distance, first down, completion, interception, lost fumble, air yards, yards after the catch, throwaway, a nullified play, a kick good, a touchback, the kick's distance and its return. Its `to` flag marks missed field goals and kicks turned over too, so count turnovers on `int` and `fum`. The replay (`drive_sim.py`) and the drive, series and down tables (`analyze.py`, `stages.py`, `eng_down.py`, `real_down.py`, `pen_drift.py`) are in the project folder.
 
+## The four-man rush wins late (realism audit item 11, lane D1, 2026-12-10)
+
+The ask: the drive-scoring trace (above) put the four-man rush first among the causes. On the NFL test league it was pressured 13% of the time and sacked 2.7% (real 27% and 6.0%). Make it win late as real rushes do, through the rusher and blocker battles. Game planning lane GP5's parts (stunts, slides, simulated pressure, the rush call mix, the inside rusher, six or more rushers) are untouched, and the long dropback, third down and the zones at the sticks are lanes D2 to D4. Measured on `match_check nfl 2976 1` (main 810addf's engine) with `AFM_RUSH=1`, `AFM_BLITZ=1` and the trace's drive replay, against nflverse's 2023-25 regular seasons with Next Gen Stats' time to throw and FTN's charting (win probability 10-90%; the scripts in the project folder at `afm/four-man-rush/`).
+
+**What was wrong.** The battle wasn't the problem: late in the down a rusher still won reps, but he won them too far from the passer to land. The tackle met the end 2.1 yards behind the line (`set_spot`), and from there the pair went straight at the passer at the pocket's give, 0.35 to 0.6 yards a second. At a throw at 3 to 3.5 s the end stood 3.2 yards behind the line and 4.5 from a passer 6.6 deep. Real ends run the arc to the passer's depth and carry the tackle past him or turn the corner on him. Two more things were missing: a rusher still on his block could never hit the passer as he threw (only free men could), and a hit didn't touch the throw. Real throws from the pocket on four-man rushes are completed 70.8% of the time, 46.6% when the passer is hit.
+
+**Attempt 1 (dropped).** More late wins in the rep itself (a floor on how far a rep sinks, repeated counter moves, the rep drifting to the rusher over time) raised the late shed rate but left the late hits and sacks where they were (sacks 1.38 to 1.45 a team game): the wins came 4.5 yards away.
+
+**What changed (attempt 2).**
+- The race up the arc (`game/sim.rs`, `update_blocks`, `ARC_PACE` 0.15, `ARC_BEND` (0.5, 0.8), `ARC_PAST` (3.0, 2.0)): on a speed or finesse rep by a man with an outside contain lane, not doubled and not fooled, the pair runs the arc together at 0.15 of the rusher's top speed toward a landmark at the passer's depth. When the rusher is winning the rep it is 0.5 yards deeper than the passer and 0.8 outside him, at his shoulder; when the blocker has it won, 3 yards deeper and 2 outside, carried past him; in between by the rep. Past the landmark's depth the pair goes at the passer as every pass rep does. So who is winning the rep decides whether the end turns the corner or runs by.
+- The hit as he throws (`game/scrimmage.rs`, `throw`, `HIT_REACH` 1.6): a rusher still on his block who is winning it (w above 0) within 1.6 yards of the passer at the throw, a long-armed edge's stab added (`edge_arm_reach`, as in the sack), hits him as he throws. Free men hit him as before.
+- The hit spoils the throw (`HIT_MISS` 2.1, `HIT_POISE` 0.6): the throw's miss grows by 1 + 2.1 × max(0.6 - (Composure - his level's typical starter's) / 100, 0.1), so a calm passer loses less. Worked out before the placement; the roughing and injury checks on the hit are as before.
+
+**Results on the NFL test league** (main, then the lane; real in brackets):
+
+| | main | lane D1 | real |
+|---|---|---|---|
+| four-man rush: pressured (the book's flag) | 12.5% | 21.6% | NGS 27.2% |
+| sacked | 2.7% | 5.1% | 6.0% |
+| hit, of dropbacks that weren't sacks | 5.6% | 8.1% | 7.8% |
+| hit at the throw from the pocket, thrown at 2.5-3.0 s | 3.5% | 7.9% | 9.8% |
+| 3.0-3.5 s | 3.7% | 11.4% | 10.6% |
+| 3.5-4.0 s | 2.9% | 13.0% | 13.1% |
+| 4.0-5.0 s | 5.8% | 16.1% | 19.2% |
+| from the pocket, completed: not hit, hit | 67.3%, 73.1% | 68.1%, 46.3% | 70.8%, 46.6% |
+| sacks a team game | 1.38 | 2.20 | 2.41 |
+| the book's pressure, of dropbacks; a pressure a sack | 16.4%; 0.228 | 24.7%; 0.244 | PFR 22.2%; 0.283 |
+| edges' sacks a team game; tackles' | 0.68; 0.39 | 1.50; 0.36 | 1.27; 0.52 |
+| completion; yards an attempt | 67.8%; 7.65 | 65.9%; 7.41 | 64.5%; 7.05 |
+| third downs converted | 44.9% | 42.0% | 39.8% |
+| points a team game | 26.47 | 24.57 | 22.51 |
+| offensive holding a team game | 0.73 | 0.69 | 0.89 |
+
+**Drives.** On the same games, drives that don't end the half score 44.3% of the time (main 48.2%, real 42.0%): about 60% of the excess. A dropback gains 6.20 yards (main 6.73, real 6.22) and is a sack 6.1% of the time (3.8%, 6.5%); a set of downs converts 70.4% (72.9%, 67.4%); a team game has 2.83 touchdowns (3.14, 2.43) and 3.29 punts (2.86, 3.65). The trace's replay (`drive_sim.py x`), drives played from the engine's starts and fourth-down calls with each play drawn from its down, distance and spot:
+
+| replayed drives scoring | main | lane D1 |
+|---|---|---|
+| the engine's plays | 46.8% | 43.1% |
+| real 2024-25 plays | 44.1% | 44.1% |
+| the engine's plays, real penalties between plays | 45.5% | 41.4% |
+| real plays, real penalties | 43.0% | 42.9% |
+
+So the engine's plays no longer score more than real ones from the same spots (a point less now); what is left of the drive excess sits around the plays: penalties between plays (offensive fouls a fifth short, holding lower still, likely because a beaten tackle now gives up the sack before his grab), the fourth-down calls and the replay's roughness. Third down still converts 2 to 5 points over real at each distance, with sacks there half of real, and the passer still throws early (from the pocket 63% of throws by 2.5 s, real 54%; past 3.94 s 1.3% of four-man rushes' throws, real 10.1%): those are lanes D2 to D4.
+
+**Other levels** (`match_check fbs 3000 1`, `hs 3000 1`): the FBS test league goes from 1.64 sacks a team game to 2.14 (cfbfastR 2.00), completion 64.5% to 60.9% (60.6%), yards an attempt 8.08 to 7.71 (7.29), third downs 43.4% to 41.3% (40.3%) and points 26.75 to 25.34 (26.97, short since its slow backs run short). The high school one from 1.53 sacks to 1.91 (MaxPreps 1.08, perhaps short), completion 61.0% to 56.8% (56.3%), yards a pass 7.62 to 7.18 (7.85) and points 23.51 to 22.36 (26.39). Hit throws are completed less at the lower levels (FBS 36%, high school 31%; no real count), where more throws are hit (10.6% and 13.2%), and both levels' completion is now at real.
+
+**The expected-completion model refitted** (`game/stats.rs`, `XCOMP`, `xcomp_fit 600 1`): the old weights read CPOE -4.4 to -2.6 at the five levels, with pressured throws 10 to 11 points over what they now complete.
+
+**What else it touches.** The same code runs at every level and in every league (the other leagues' books included), in every game the world plays, so passers' lines, the sack ladders and the hits' roughing and injury checks move with it. The value tables are measured again by the nightly check; the roster lean's weights, the fit scores, the call table and the analysts' models are not rebuilt (`GAPS.md`, "Tables measured before the even run block"). World seed 321's NFL clubs weren't read: their passers are slower than the test league's and took more sacks on main (1.92 a team game against 1.40), so read them at the next world measure.
+
+Sizes proposed, not confirmed. `match_check`'s `AFM_RUSH=1` prints the four-man rush by the clock against real, the hit throws and every throw's CPOE.
+
 ## Backs' yards after contact: the back's own skill in the tackle fight (engine gaps item 25's follow-on, 2026-12-09)
 
 The ask (Cain's yes, 2026-12-09): a back's yards after contact followed his line's blocking instead of his own skill. On world seed 321's NFL clubs (2,976 games on the round robin, `AFM_RUNDIAG=1`) backs' 204-carry blocks spread 0.162 a carry after contact (real 0.263), the clubs' backs 0.139 on offense and 0.156 on defense (real 0.23 and 0.17: in real football the runner's side spreads more than the tacklers'), and a back's after contact rose with his yards before contact.

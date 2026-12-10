@@ -8561,6 +8561,24 @@ fn rush_clock_read(results: &[afm_engine::game::GameResult]) {
         yes[2] / yes[0].max(1.0),
         yes[0] / (no[0] + yes[0]).max(1.0)
     );
+    // Every throw's completions over the level's expected ones
+    // (`stats::XCOMP`, fitted on its own throws, so near 0 until a lane
+    // changes how throws land).
+    let (mut att, mut cmp, mut xc) = (0.0f64, 0.0f64, 0.0f64);
+    for r in results {
+        for side in 0..2 {
+            for l in r.stats.players[side].values() {
+                att += l.att as f64;
+                cmp += l.cmp as f64;
+                xc += l.x_cmp;
+            }
+        }
+    }
+    println!(
+        "  every throw: completion {:.3}, CPOE {:.2} points",
+        cmp / att.max(1.0),
+        100.0 * (cmp - xc) / att.max(1.0)
+    );
 }
 
 /// AFM_GAPS=1, lane EG7 (the quarterback off script): dropbacks in and out
