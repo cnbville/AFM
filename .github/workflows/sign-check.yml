@@ -3,8 +3,9 @@ name: Sign check
 # the measure of PRs 848 and 852 in docs/trials/january-portal-commitments.md):
 # one world on the stand-in, played on from the morning after the Super Bowl
 # to the day after the next signing day, with `sign_check`'s read-outs. A
-# full-size world (scale 1.0, 3 years of history) takes about 3 hours on one
-# machine; a thread's container restarts too often to hold it. By hand only
+# full-size world (scale 1.0, 3 years of history) takes 2 to 3 hours on one
+# machine (a 25-30 minute compile, then 1 h 45 min to 2 h 20 min for the
+# world); a thread's container restarts too often to hold it. By hand only
 # (Actions, Sign check, Run workflow): it is a world run, so it needs Cain's
 # cost yes. The output is in the run's summary and its artifact.
 on:
