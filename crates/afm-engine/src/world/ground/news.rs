@@ -12,6 +12,11 @@
 //!   biggest program; he makes a few calls a day;
 //! - a small-school coach answers everyone he knows at once and pushes
 //!   his kids (GR20);
+//! - on a raw kid of his (one the world still rates low at your level) a
+//!   high school or prep coach weighs calling you first within your level
+//!   by your name as a finder (developer's loop lane DL9,
+//!   `finds::calls_first`): it never lifts you past a staff he stands
+//!   closer to by level;
 //! - a coach who holds a broken word against you stops calling you;
 //! - the public hears last: the services, then social media, faster from
 //!   the 2010s; the paper (box scores, track results, all-state lists)
@@ -120,6 +125,9 @@ pub enum Why {
     /// A favor lifted you one level, behind those already there (GR60,
     /// lane G11b; only with the favors switch on).
     Favor,
+    /// On a raw kid of his, your name as a finder made you his first call
+    /// within your level (developer's loop lane DL9).
+    Finder,
 }
 
 impl Why {
@@ -134,6 +142,7 @@ impl Why {
             Why::Public => "public",
             Why::Paper => "paper",
             Why::Favor => "favor",
+            Why::Finder => "finder",
         }
     }
 }
@@ -315,11 +324,13 @@ pub fn order(
     salt: u64,
     host: Option<usize>,
 ) -> Order {
-    lifted_order(w, &mut Standings::default(), what, source, school, date, salt, host, None)
+    lifted_order(w, &mut Standings::default(), what, source, school, date, salt, host, None, false)
 }
 
 /// The order with your program lifted to `lift` (a favor, GR60): you go
-/// behind the staffs already at that level. With no lift it is `order`.
+/// behind the staffs already at that level. `first`: your name as a finder
+/// makes you his first call within your level (lane DL9). With neither it
+/// is `order`.
 #[allow(clippy::too_many_arguments)]
 fn lifted_order(
     w: &World,
@@ -331,6 +342,7 @@ fn lifted_order(
     salt: u64,
     host: Option<usize>,
     lift: Option<Level>,
+    first: bool,
 ) -> Order {
     let you = readers::seat_staff(w)
         .and_then(|s| if let readers::Staff::Program(p) = s { Some(p) } else { None })
@@ -347,7 +359,7 @@ fn lifted_order(
     let mut stopped_you = false;
     if let Some(who) = source {
         let loyal = people::makeup(w, who).loyal >= 0.5;
-        let mut list: Vec<(usize, f32, Level, bool)> = Vec::new();
+        let mut list: Vec<(usize, f32, Level, bool, bool)> = Vec::new();
         for &(p, pts, stopped) in st.of(w, who, you) {
             if Some(p) == host {
                 continue;
@@ -368,13 +380,15 @@ fn lifted_order(
                 up = true;
             }
             if lv >= Level::Known {
-                list.push((p, pts, lv, up));
+                list.push((p, pts, lv, up, first && p == you && !up));
             }
         }
-        // By level, a lifted you behind the rest of it, then by his nature
+        // By level, your name as a finder first within it on a raw kid
+        // (lane DL9), a lifted you behind the rest of it, then by his nature
         // within it (GR64), then by id.
         list.sort_by(|a, b| {
             b.2.cmp(&a.2)
+                .then(b.4.cmp(&a.4))
                 .then(a.3.cmp(&b.3))
                 .then_with(|| {
                     if loyal {
@@ -388,7 +402,7 @@ fn lifted_order(
         let mut last = date;
         let mut k_in = 0usize;
         let mut lv_now: Option<Level> = None;
-        for (k, &(p, _, lv, up)) in list.iter().enumerate() {
+        for (k, &(p, _, lv, up, lead)) in list.iter().enumerate() {
             if lv_now != Some(lv) {
                 lv_now = Some(lv);
                 k_in = 0;
@@ -406,7 +420,13 @@ fn lifted_order(
                 break;
             }
             last = day;
-            let why = if up { Why::Favor } else { why };
+            let why = if up {
+                Why::Favor
+            } else if lead {
+                Why::Finder
+            } else {
+                why
+            };
             heard.push(Heard { prog: p as u32, day, level: lv as u8, why });
         }
     }
@@ -469,6 +489,15 @@ pub fn why_words(w: &World, n: &News) -> String {
         Why::Public => format!("You're a {lv} to {who}, so you heard it with the public."),
         Why::Pushes => format!("{who} calls everyone he knows when a kid of his does something."),
         Why::Favor => format!("{who} owed you one: he called you as a {lv}, behind the staffs already there."),
+        Why::Finder => match n.place.saturating_sub(1) {
+            0 => format!(
+                "You're {lv} with {who}, and nobody rates his kid yet: your name for finding kids made you his first call."
+            ),
+            ahead => format!(
+                "You're {lv} with {who}, and nobody rates his kid yet: your name for finding kids put you first among the staffs he knows as well as you. {} closer to him heard first.",
+                crate::text::upper_first(&crate::world::folk::claims::words::counted(ahead as u32, "staff"))
+            ),
+        },
         Why::Standing | Why::Closest | Why::Biggest => {
             let ahead = n.place.saturating_sub(1);
             let first = n.order.first().map(|h| w.program_name(h.prog as usize)).unwrap_or("nobody");
@@ -542,7 +571,13 @@ fn make_in(
         (Some(s), Some(you)) => super::favors::lifted(w, you, s, kid),
         _ => None,
     };
-    let o = lifted_order(w, st, what, source, school, date, k, host, lift);
+    // A raw kid: a coach weighs calling you first by your name as a finder
+    // (lane DL9); a favor's lift answers on its own rule.
+    let first = match (source, crate::world::ground::standing::seat_program(w)) {
+        (Some(s), Some(you)) if lift.is_none() => super::finds::calls_first(w, you, s, kid, k),
+        _ => false,
+    };
+    let o = lifted_order(w, st, what, source, school, date, k, host, lift, first);
     let before = o.heard.len() as u16;
     let mut kept: Vec<Heard> = o.heard.iter().take(ORDER_KEPT).copied().collect();
     if o.place as usize > ORDER_KEPT {
