@@ -14,8 +14,9 @@
 //! `read`; the shared parts (his stance on the card, a fair challenge, his
 //! asks, what he gives up, his wants, the line bank's facts, respect) work
 //! for any kind with a read. Filled so far: a coach on your staff when
-//! you're the head coach. Recruits and transfers keep their offers line
-//! (`stakes::leverage`) until their lane folds it in here.
+//! you're the head coach (LV1), and your boss (LV5, `boss`). Recruits and
+//! transfers keep their offers line (`stakes::leverage`) until their lane
+//! folds it in here.
 //!
 //! The words are his own, in the second person, with only numbers he'd
 //! know (no hidden value, no dollar figure). Every size is Claude's
@@ -33,6 +34,8 @@ use crate::world::folk::claims::rooms::{self, Form};
 use crate::world::folk::persona::{coaching, review};
 use crate::world::folk::scene::{Kind as SceneKind, Scene};
 use crate::world::folk::{Team, facts};
+
+pub mod boss;
 
 /// How strong a hand is: his case alone (`Leverage::case`) or everything
 /// together (`Leverage::hand`).
@@ -73,6 +76,10 @@ pub enum Part {
     WayOut,
     /// What you can do without him, as far as he can see it.
     YourWayOut,
+    /// Your record as he reads it, when he judges your work (your boss,
+    /// lane LV5): plus counts against you. Never his own case, so a
+    /// challenge to him is never fair on it (`judge`).
+    YourCase,
     /// What a break costs either side.
     Cost,
     /// Deals ending, windows, the time of year.
@@ -210,6 +217,7 @@ pub const REASONS: usize = 3;
 pub fn read(w: &World, s: Option<&Scene>, him: Them) -> Option<Leverage> {
     match (him, makeup::kind(w, him)) {
         (Them::Coach(c), Kind::Staff) => staff(w, s, c),
+        (Them::Cast(..), Kind::Boss) => boss::read(w, him),
         _ => None,
     }
 }
@@ -591,26 +599,41 @@ fn needs(w: &World, c: usize, team: Team, f: &mut Vec<Factor>) {
 // What the read drives.
 
 impl Leverage {
+    /// He judges your work (your boss): your record is on his card as he
+    /// reads it, and what rides on the talk is yours.
+    pub fn judges(&self) -> bool {
+        self.factors.iter().any(|x| x.part == Part::YourCase)
+    }
+
     /// The card's "Your leverage": what rides on it and who decides, his
-    /// record as it stands, the reasons that count most each way, and how
-    /// he carries himself.
+    /// record as it stands (or yours, as he reads it), the reasons that
+    /// count most each way, and how he carries himself.
     pub fn card(&self, m: &Makeup) -> Vec<String> {
         let mut out = Vec::new();
+        let judges = self.judges();
         let who = match self.decides {
             Decides::You => "he decides it",
             Decides::Him => "you decide it",
             Decides::Both => "it takes both of you",
+            Decides::Above if judges => "it's decided above you, and your word counts in it",
             Decides::Above => "it's decided above him",
         };
-        out.push(format!("What rides on this for you: {}, and {who}", self.stake));
-        let record: Vec<&str> =
-            self.factors.iter().filter(|x| x.part == Part::Case).map(|x| x.words.as_str()).collect();
-        if !record.is_empty() {
-            out.push(format!("Your record here, as it stands: {}", record.join("; ")));
+        let rides = if judges { "What rides on this" } else { "What rides on this for you" };
+        out.push(format!("{rides}: {}, and {who}", self.stake));
+        let record = |part: Part| -> Vec<&str> {
+            self.factors.iter().filter(|x| x.part == part).map(|x| x.words.as_str()).collect()
+        };
+        let (yours, his) = (record(Part::Case), record(Part::YourCase));
+        if !yours.is_empty() {
+            out.push(format!("Your record here, as it stands: {}", yours.join("; ")));
         }
-        let mut good: Vec<&Factor> = self.factors.iter().filter(|x| x.part != Part::Case && x.by > 0.0).collect();
+        if !his.is_empty() {
+            out.push(format!("His record here, as you read it: {}", his.join("; ")));
+        }
+        let reason = |x: &&Factor| x.part != Part::Case && x.part != Part::YourCase;
+        let mut good: Vec<&Factor> = self.factors.iter().filter(reason).filter(|x| x.by > 0.0).collect();
         good.sort_by(|a, b| b.by.total_cmp(&a.by));
-        let mut bad: Vec<&Factor> = self.factors.iter().filter(|x| x.part != Part::Case && x.by < 0.0).collect();
+        let mut bad: Vec<&Factor> = self.factors.iter().filter(reason).filter(|x| x.by < 0.0).collect();
         bad.sort_by(|a, b| a.by.total_cmp(&b.by));
         let words = |v: &[&Factor]| v.iter().take(REASONS).map(|x| x.words.as_str()).collect::<Vec<_>>().join("; ");
         if !good.is_empty() {
@@ -629,6 +652,9 @@ impl Leverage {
     /// How he carries himself, by his hand and whether the stake is on the
     /// line now, coloured by his makeup (never what his hand is).
     pub fn stance(&self, m: &Makeup) -> String {
+        if self.judges() {
+            return boss::stance(self, m);
+        }
         let base = match (self.on_the_line, self.hand) {
             (true, Hand::Weak) => {
                 "Your hand is weak, and you know it. So you own your numbers first, plainly and specifically, with no excuses and without blaming the players, the last staff or the schedule. Then you show him exactly what you'd change: in your scheme, your staff, how you teach, what the film showed you. You ask what he needs from you, and you'd take less to stay: less pay or a short deal. You never lecture him, test him or tell him what he should do: he's the one deciding"
@@ -683,8 +709,12 @@ impl Leverage {
     }
 
     /// How much his career, money and scheme weigh while his job is on the
-    /// line: less the weaker his hand.
+    /// line: less the weaker his hand. A boss's wants are his own whatever
+    /// rides on your job.
     pub fn wants_share(&self) -> f32 {
+        if self.judges() {
+            return 1.0;
+        }
         match (self.on_the_line, self.hand) {
             (true, Hand::Weak) => WANTS_WEAK,
             (true, Hand::Even) => WANTS_EVEN,
@@ -700,9 +730,10 @@ impl Leverage {
 /// while his case is weak and his job is on the line; his job named as on
 /// the line while it truly is. A challenge his numbers don't back (a man
 /// with no record here has nothing to back it), and any insult, stays as
-/// the ear heard it.
+/// the ear heard it, and so does any challenge to a man who judges your
+/// work (your boss): his own case doesn't ride on the talk.
 pub fn judge(lev: Option<&Leverage>, wants: &[Want], h: &Hit) -> Hit {
-    let Some(l) = lev.filter(|l| l.him == h.on && l.case != Hand::Strong) else { return h.clone() };
+    let Some(l) = lev.filter(|l| l.him == h.on && l.case != Hand::Strong && !l.judges()) else { return h.clone() };
     let backed = l.case == Hand::Weak || l.factors.iter().any(|x| x.part == Part::Case && x.by < 0.0);
     let want = |k: u8| wants.get(k as usize).map(|x| x.kind);
     let work = match h.item {
@@ -773,10 +804,7 @@ pub fn respect_words(w: &World, him: Them) -> String {
         Respect::Professional => format!(
             "You treat him with a professional's respect: blunt when it's needed, never belittling, never mocking him or cursing at him. {natural}"
         ),
-        Respect::Boss => {
-            "You respect him as the coach you hired: you're direct about the goals and the money, and never belittling"
-                .into()
-        }
+        Respect::Boss => boss::respect_words(w, him, natural),
         Respect::Worn => {
             let broke =
                 him.promise_to().is_some_and(|to| w.folk.promises.iter().any(|p| p.to == to && p.kept == Some(false)));

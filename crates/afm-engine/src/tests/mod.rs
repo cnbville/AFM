@@ -94,6 +94,7 @@ mod leave_it;
 mod leaver;
 pub(crate) mod legacy;
 mod level_rating;
+mod leverage_boss;
 mod life_events;
 mod line_order;
 mod line_seasons;
