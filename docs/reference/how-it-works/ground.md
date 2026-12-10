@@ -4,6 +4,8 @@ Checked against branch commit 28f13b8 on 2026-11-16 (lane G1a, areas and map dat
 
 The kids who reach out as leads (national recruiting NR7: `How::Reached`, `scouting/reach.rs`) added over main ff1a896 on 2026-12-10, before it merged.
 
+National recruiting lane NR5 (your players from away: a teller for his old school, his old 7v7 team and his family, his standing his bond) checked over main af4d799 on 2026-12-10, before it merged.
+
 The file a new job takes over no longer plays as contacts (minor bug 425, `scouting/dept.rs`, `file`) over main 010bc3c on 2026-12-09, before it merged.
 
 Paths are relative to `crates/afm-engine/src/` unless they start with `crates/`, `app/`, `data/` or `tools/`. Ground's spec is `docs/design/ground.md`; each lane adds its section here.
@@ -44,6 +46,7 @@ Paths are relative to `crates/afm-engine/src/` unless they start with `crates/`,
 - Do my roots count? Your own high school's coach starts Trusted, your hometown's coaches and the high schools you coached at Known, and a kid from your hometown knows your name (`seed`, `roots`, `knows_your_name`).
 - What does an area's level read? Each school's head coach's standing, weighted by the talent the school sent out over the last four classes (`area_points`, `talents`).
 - Are favors on? No. The favor economy (lane G11b) ships switched off in every world (`WorldOptions.favors`, false); with it off nothing in `world/ground/favors.rs` runs and placing a kid works as before (`folk/backchannel.rs`, `place_player`). Lane G12's trial turns it on. See "Lane G11b" below.
+- Do my players from out of state bring me names? Yes (lane NR5): back on campus from the holiday break (12 January) and for summer workouts (the first Monday of June), a player whose high school is in another state names one kid from home (his family, his old school, his old 7v7 team), by his bond with your staff and his mood; his standing is that bond (`world/ground/from_away.rs`).
 
 - Who hears news first (G4)? The people closest to the kid (his coach, his trainer, the camp that timed him) tell programs by standing: Home the day it happens, Trusted a day later, Known on day 3; within a level a busy coach (school prestige 0.5 or more) calls by his nature, a loyal one the staff he's closest to, a self-serving one the biggest program, three calls a day; a small-school coach calls everyone he knows at once, eight a day (`world/ground/news.rs`, `order`).
 - When does the public hear? By the news: an offer the same day from 2018, a big game the next day, a college camp's laser time two days on, a move 3 days, a test score 30, a growth spurt 45 (more before the 2010s, 3 more at a small school); track results, all-state and a new coach are the paper, everyone at once (`public_lag`, `What::paper`).
@@ -410,6 +413,7 @@ Every size here is the build's pick, proposed, not confirmed, to be tuned in GR6
 - `world/high_school.rs`: `CLIMB_SWING` (0.12), `CLIMB_CAP` (2.5), `FORM_UP` (0.3), `FORM_DOWN` (0.15), `CLIMB_MIN_SCHOOLS` (8), `alumni_value` (the old players' worth; all proposed, not confirmed).
 - `world/recruiting.rs`: `SIT_WEIGHT` (0.6), `move_in_chance` (0.1 + 0.5 × money, at most 0.6; proposed, not confirmed).
 - `world/ground/projection.rs` (lane DL1): `PUSH` 2, `REASONS` 2, `GREW` 1.5, `ROOM` 1, `FRAME_LB` 15, `LEARNS` 1, the reasons' strengths in `why`, the young line 17¼; `world/pro/scouts.rs`: `AT24_RATE` 0.15 (all proposed, not confirmed).
+- `world/ground/from_away.rs` (lane NR5): `SPEAKS` [0.10, 0.30, 0.60, 0.80, 0.90] by his bond's step, times 1 + his mood; `SEVEN_CLASSES` 2; the two days (`day`); his standing inside each level by closeness (`points`); `leads.rs`: his push 0.7 (`Agenda::Teammates`).
 
 ## Lane G3: your week and road days
 
@@ -511,6 +515,21 @@ Every size here is the build's pick unless the spec gave it, proposed, not confi
 - `scenes/visit.rs`: `MINUTES` 240, the stops' minutes (60, 30, 30, 60), two exchanges, `LOOK_AT` 6.
 - `scenes/campus.rs`: three families a day.
 - `scenes/coaches.rs`: `CLINIC` (80, 300), `CLINIC_MILES` 400, `SIDELINE` (8, 30), `SIDELINE_MILES` 150, `SIDELINE_SCALE` 0.5, `CONVENTION_COMES` 0.55, `SESSION` (0.25, 0.75), `RECRUITING_FIT` 1.15, `HALLWAY` 5, `BROUGHT` 0.25.
+
+## Lane NR5: your players from away
+
+National recruiting's lane NR5 (`docs/design/national-recruiting.md`). Code: `crates/afm-engine/src/world/ground/from_away.rs` (`day`, `points`, `best_bond`, `why_words`, `seven_man`); your player as a person in `people.rs` (`Who::Player`, `Kind::Player`, `Agenda::Teammates`), his standing in `standing.rs` (`derived`), the lead in `leads.rs` (`How::Player`, from `leads::day`); his eye in `world/former.rs` (`eye_straight`); the lines `data/lines/ground.txt` (`ground.player.*`). Every size is the build's pick, proposed, not confirmed.
+
+- **When:** the days your players are back on campus from home: the spring semester's first day (12 January, back from the holiday break) and summer workouts' first day (the first Monday of June, back from the May break).
+- **Who:** each player on your roster whose high school is in another state than your campus, not in the portal. He speaks up by his best bond with your staff's men (head coach, coordinators, position coaches): 10% just met, 30% knows you, 60% trusts you (coach-bonds.md, section 7: at "Trusts you" he tells you things), 80% in his corner, 90% at the top (`SPEAKS`), times his mood (1 + mood, from 0 to 1): a man as unhappy as he gets brings nobody, a content one his full chance. A keyed roll a player a day, so a world replays the same.
+- **Whom:** one kid a time. His candidates: his family (a family tie the world keeps, his brother at his old school or his cousin at another; a recruit at his old school whose older brother plays for you, `Family::older_brother_at`, has him as that brother, the one with his surname first), every recruit at his old school (the three classes Ground tracks, `Classes.kids`), and the kids from the 7v7 team he ran with if he was a skill player with two stars or more (`seven_man`: the same director `people::seven_of` keys to a kid in his state), one or two classes behind him (`SEVEN_CLASSES`) at another school. Only a kid a lead would stay open on (no commitment, signing, fourth star or offer from you, `leads::end_of`) and not on your live leads. He reads each as every teller does (`leads::claim`, lane DL1: his film and his ceiling, each with his eye's miss) and names the one he believes in most: family first, then the higher claim, then his old school before his 7v7 team. A kid below the floor both ways isn't named, his brother included.
+- **His makeup:** his eye and how straight he talks are the ones he keeps as a former player (`former::eye_straight`: 10 + 0.08 × (football IQ − 55), his professionalism up and his ego down, with a keyed spread); his loyalty his own; his agenda (`Agenda::Teammates`) pushes his people at 0.7 (a family 0.9, a trainer 0.8, a coach 0.6), less the closer he is to your staff (`leads::lean`).
+- **His standing is his bond** (`standing::derived`, `from_away::points`): no Ground memory, never on the ladder (`people::on_ground` false). Just met is a Stranger, knows you Known, trusts you Trusted, in his corner and the top Home, placed inside the level by his closeness. The lead's level, the lead card's "You're Trusted with him" and its why ("he trusts Coach Lee, starting for you": his bond with the man he's closest to and how he's doing, his mood first, else his role) all read it.
+- **His words:** an opener in his own voice by where the kid comes from (`ground.player.school`, `seven`, `brother`, `cousin`), then the kid's name, class, spot, size and speed as he gives them, why he'll be more in his voice when it's a projection (the DL1 parts, with lines only a player says: "He's been stuck on JV, so nobody's seen him."), and his claim ("He's worth a look", "He can play here", "He's a sure thing"): "There's a kid at Union you need to see. Marcus Hill, a sophomore corner: 6-1, 175, runs about a 4.55. He's raw right now. He's still growing. He's worth a look."
+- **The lead:** `How::Player` ("one of your players, from back home"), from him, heard by the man on your staff he's closest to (else, when that's you, the area man for the kid's state). One memo from your recruiting office that day lists every name with who said it, linked.
+- **His record** settles on 1 September like every teller's (`projection::settle`), and a find from his word that blooms brings his "Told you about Hill before anybody, Coach." His bond doesn't move with it (`GAPS.md`).
+- **Not here:** your in-state players (their schools are your ground already), the AI staffs (lane NR15), a count of the names on a world.
+- **Test:** `tests/ground_from_away.rs` (a raw kid named from his old school with his reasons, his standing as his bond, an unhappy or in-state player brings nobody, his brother first, a 7v7 teammate and his record) and the bank's checks (`tests/lines.rs`).
 
 ## Lane DL1: people name the projection
 

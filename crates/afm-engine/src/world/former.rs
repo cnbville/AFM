@@ -296,6 +296,26 @@ fn life_base(life: Life, nfl: bool) -> f64 {
     }
 }
 
+/// A man's eye for a player and how straight he talks, 1-20 (hidden): his
+/// football IQ and his makeup, with a keyed spread of his own. A player
+/// keeps them when his playing days end, so the word your player gives you
+/// about the kids back home (national recruiting lane NR5) is the word he
+/// gives as a trainer or a 7v7 man later.
+pub(crate) fn eye_straight(world_seed: u32, p: &crate::world::Person) -> (u8, u8) {
+    let seed = world_seed as u64 ^ 0xF0_3E3;
+    let id = p.player.id;
+    let t = &p.player.personality.traits;
+    let iq = p.player.attributes.get(crate::attributes::Attr::FootballIq);
+    let eye = (10.0 + 0.08 * (iq - 55.0) + 3.0 * crate::world::season::key_normal(seed ^ 0xE7E, id as u64))
+        .clamp(1.0, 20.0)
+        .round() as u8;
+    let straight = (10.0 + 0.3 * (t.professionalism as f64 - 10.0) - 0.2 * (t.ego as f64 - 10.0)
+        + 3.0 * crate::world::season::key_normal(seed ^ 0x57A1, id as u64))
+    .clamp(1.0, 20.0)
+    .round() as u8;
+    (eye, straight)
+}
+
 /// Everyone leaving football this year who played in college: the ones
 /// whose lives stay in football are kept (run by the year-end book before
 /// the people list drops them).
@@ -379,13 +399,7 @@ pub(crate) fn intake(w: &mut World) {
             }
             _ => p.home_state as u8,
         };
-        let eye = (10.0 + 0.08 * (iq - 55.0) + 3.0 * crate::world::season::key_normal(seed ^ 0xE7E, id as u64))
-            .clamp(1.0, 20.0)
-            .round() as u8;
-        let straight = (10.0 + 0.3 * (t.professionalism as f64 - 10.0) - 0.2 * (t.ego as f64 - 10.0)
-            + 3.0 * crate::world::season::key_normal(seed ^ 0x57A1, id as u64))
-        .clamp(1.0, 20.0)
-        .round() as u8;
+        let (eye, straight) = eye_straight(w.options.seed, p);
         add.push(Former {
             id,
             name: p.name.clone(),
