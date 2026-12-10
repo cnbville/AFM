@@ -93,6 +93,10 @@ pub fn card(w: &World, prog: usize, who: Who) -> Card {
         Who::Trainer(_) | Who::SevenOnSeven(_) => people::clients(w, who, 6),
         Who::Family(k) => crate::world::folk::person(w, k).into_iter().collect(),
         Who::Prep(_) => Vec::new(),
+        // Your player: the kids at his old school.
+        Who::Player(id) => {
+            crate::world::folk::person(w, id).map(|i| people::kids_at(w, w.people[i].hs, 6)).unwrap_or_default()
+        }
     }
     .into_iter()
     .map(|i| w.people[i].player.id)
