@@ -1358,6 +1358,44 @@ pub const TERMS: &[Term] = &[
         "",
         -1,
     ),
+    // ---- The unlock (developer's loop DL12): who sprang the long runs and
+    // who drew the double teams ----
+    t(
+        "Sprung",
+        "Runs sprung",
+        "Runs of 10 yards or more his block sprang: the last defender the runner went past close by was held by his block or on the ground from it.",
+        "The last tackler the runner passed within 3 yards while that man was still blocked by him or down from his block, on a run that went 10 yards or more.",
+        1,
+    ),
+    t("Sprung20", "Runs of 20+ sprung", "Runs of 20 yards or more his block sprang.", "", 1),
+    t(
+        "DblRate",
+        "Double-team rate",
+        "The share of his pass rushes where two blockers were on him at once.",
+        "ESPN's count: two blockers on him together for 0.4 seconds or more.",
+        1,
+    ),
+    t(
+        "ChipRate",
+        "Chip rate",
+        "The share of his pass rushes where a back or a tight end hit him on the way out before running his route.",
+        "",
+        0,
+    ),
+    t(
+        "FreePrs",
+        "Pressure rate with a teammate doubled",
+        "How often he got to the quarterback on the pass rushes where a teammate drew the double team and he did not.",
+        "Pressures ÷ pass-rush snaps on those dropbacks.",
+        1,
+    ),
+    t(
+        "FreeSacks",
+        "Sacks with a teammate doubled",
+        "Sacks he made on the dropbacks where a teammate drew the double team and he did not. A shared sack is half to each man.",
+        "",
+        1,
+    ),
     t(
         "EraIndex",
         "Era index (+)",
@@ -2366,6 +2404,12 @@ pub fn cm_key(cm: Cm) -> &'static str {
         ZdLeft => "ZoneLeftA",
         ZdMiddle => "ZoneMiddleA",
         ZdRight => "ZoneRightA",
+        SprungN => "Sprung",
+        Sprung20N => "Sprung20",
+        DblRate => "DblRate",
+        ChipRate => "ChipRate",
+        FreePrsRate => "FreePrs",
+        FreeSacksN => "FreeSacks",
         Returns => "Returns",
         RetTd => "ReturnTd",
     }

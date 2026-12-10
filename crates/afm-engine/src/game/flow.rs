@@ -7118,6 +7118,19 @@ impl<'a> Game<'a> {
             .take(16)
             .enumerate()
             .fold(0, |m, (k, &(_, i))| if res.in_man.contains(&i) { m | 1 << k } else { m });
+        // Who drew a double team on the rush and who a back or tight end
+        // chipped, on a dropback (developer's loop DL12), on the same order.
+        if r.rushed != 0 {
+            let bits = |ids: &[u32]| {
+                r.on_field[1]
+                    .iter()
+                    .take(16)
+                    .enumerate()
+                    .fold(0u16, |m, (k, id)| if ids.contains(id) { m | 1 << k } else { m })
+            };
+            r.doubles = bits(&res.notes.rush_doubles);
+            r.chips = bits(&res.notes.chips);
+        }
         r.box_count = res.box_count;
         r.play_action = res.play_action;
         // Fatigue (topic 6).
@@ -7886,6 +7899,12 @@ impl<'a> Game<'a> {
         if r.interception && !accepted_pen {
             r.yards = 0.0;
         }
+        // The block that sprang a long designed run (developer's loop DL12).
+        r.sprung = res
+            .notes
+            .spring
+            .filter(|_| r.kind == PlayType::Run && !r.nullified && r.yards >= super::stats::SPRUNG_RUN)
+            .map(|s| s.0);
         // Momentum and coordinator memory. The plays fire carried are read
         // on the snap's own fire, before it fades (coach fire, item 8).
         self.hot_tags(&mut r, o, d);

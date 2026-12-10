@@ -228,3 +228,63 @@ fn a_sack_or_a_hit_is_a_pressure_on_his_line() {
     assert!(late >= 30, "only {late} hits or sacks by a man not first near the passer in 12 games");
     assert!(free >= 30, "only {free} rushes nobody blocked in 12 games");
 }
+
+/// The unlock (developer's loop DL12): the block that sprang a long
+/// designed run is an offensive man's on a run of 10 yards or more, double
+/// teams and chips are drawn only on dropbacks, and each man's line adds up
+/// to the play log.
+#[test]
+fn the_unlock_is_on_the_play_log_and_the_lines() {
+    use crate::game::stats::{PlayType, SPRUNG_RUN};
+    use crate::positions::Position;
+    use std::collections::HashMap;
+    let teams = synthetic_league(Level::NFL, 32, 7);
+    let (mut sprung, mut long, mut doubles, mut chips) = (0, 0, 0, 0);
+    let mut by_pos: HashMap<Position, u32> = HashMap::new();
+    for g in 0..12 {
+        let h = (g * 7) % 32;
+        let a = (g * 13 + 5) % 32;
+        let a = if a == h { (a + 1) % 32 } else { a };
+        let res = quick_game(&teams[h], &teams[a], Level::NFL, 7_700_003 + g as u64);
+        let pos: HashMap<u32, Position> =
+            teams[h].players.iter().chain(&teams[a].players).map(|p| (p.id, p.position)).collect();
+        let s = &res.stats;
+        let mut want: HashMap<u32, [u32; 3]> = HashMap::new();
+        for r in &s.plays {
+            let run = r.kind == PlayType::Run && !r.nullified && r.yards >= SPRUNG_RUN;
+            long += run as u32;
+            if let Some(b) = r.sprung {
+                assert!(run, "game {g} play {}: sprung on a {:?} of {:.1} yards", r.n, r.kind, r.yards);
+                assert!(
+                    r.on_field[0].contains(&b) && r.carrier != Some(b),
+                    "game {g} play {}: {b} isn't a blocker",
+                    r.n
+                );
+                want.entry(b).or_default()[0] += 1;
+                *by_pos.entry(pos[&b]).or_default() += 1;
+                sprung += 1;
+            }
+            assert!(r.rushed != 0 || r.doubles | r.chips == 0, "game {g} play {}: a double or chip with no rush", r.n);
+            if r.nullified || r.kind == PlayType::TwoPoint {
+                continue;
+            }
+            for id in r.defenders_in(r.doubles) {
+                want.entry(id).or_default()[1] += 1;
+                doubles += 1;
+            }
+            for id in r.defenders_in(r.chips) {
+                want.entry(id).or_default()[2] += 1;
+                chips += 1;
+            }
+        }
+        for (id, l) in s.players.iter().flat_map(|side| side.iter()) {
+            let w = want.get(id).copied().unwrap_or_default();
+            assert_eq!([l.sprung, l.doubles, l.chips], w, "game {g}: sprung, doubles and chips of {id}");
+        }
+    }
+    eprintln!("{sprung} of {long} runs of 10+ sprung, by {by_pos:?}; {doubles} doubles, {chips} chips");
+    // The cases have to come up, and some long runs are the back's own.
+    assert!(sprung >= 10 && sprung < long, "{sprung} of {long} runs of 10+ sprung in 12 games");
+    assert!(doubles >= 30, "only {doubles} double teams in 12 games");
+    assert!(chips > 0, "no chips in 12 games");
+}

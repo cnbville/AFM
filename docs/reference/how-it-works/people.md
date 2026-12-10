@@ -1,6 +1,6 @@
 # People: how it works today
 
-The check-in (mentoring day lane CD2: `world/folk/check_in.rs`; a short talk on a moment at no talk hour, half a week of contact, your word on class, drop-bys, walked past) added over main df71c5a on 2026-12-09, before it merged.
+The check-in (mentoring day lane CD2: `world/folk/check_in.rs`; a short talk on a moment at no talk hour, half a week of contact, your word on class, drop-bys, walked past) added over main df71c5a on 2026-12-09, before it merged. The locker room's unlock (developer's loop DL12: `crates/afm-game/src/lane_boards/locker.rs`, `unlocks`) added over main 010bc3c on 2026-12-10, before it merged.
 
 Your day as a building (mentoring day lane CD1: `world/folk/building.rs`; where you are at each stop, moments from what's true, who notices) added over main ab2c1eb on 2026-12-09, before it merged.
 
@@ -791,6 +791,13 @@ Cain agreed 2026-12-06 (`docs/design/developer-loop.md`, DL8; decisions section 
 - **How it ends** (`weekly.rs`, `season_ending`, through `held`): a breakout is for real when he ends within twice his opening band, a freshman a star within his band. Stories opened on a stat before this lane keep the old ranks (30 and 40).
 - **Lines**: `{spot_rank}` ("the No. 4 guard in the country") and `{passed}` for a late-round gem (`storylines/tell.rs`, `numbers`; `data/lines/stories/storylines.txt`).
 - Tests: `tests/storylines.rs`, `a_late_round_guard_rises_on_his_grade_and_his_story_names_where_he_came_from`, `every_spot_is_read_against_its_own_best`. Proposed, not confirmed: every band above, the four-game start, the half-the-games starter rule and the line's words.
+
+## The locker room's unlock (developer loop DL12)
+
+- The locker room board's Groups tab gives each position room one line on what its men opened up for others this season, from your team's kept games at your level (`crates/afm-game/src/lane_boards/locker.rs`, `unlocks`). Only what happened on the field: nothing here changes a game, a grade or a man's growth.
+- A blocking room (tackles, interior linemen, tight ends, receivers, and backs when one sprang any): how many of the team's runs of 20 yards or more its men sprang (`PlayRecord::sprung`; [match-engine.md](match-engine.md), "The unlock"), and who sprang most ("Our receivers sprang 9 of Gibbs's 14 runs of 20 yards or more; St. Brown sprang 4."). Runs of 20+ once the team has 4 of them, else runs of 10+ once it has 4 (`UNLOCK_RUNS`, proposed, not confirmed). The runs are the lead back's when he had at least half of them and at least 4, else the team's.
+- A rushing room (edge rushers, defensive tackles, linebackers): its man with the highest double-team rate among men with 30 rushes or more (`UNLOCK_RUSHES`, proposed, not confirmed), his chip rate, and the teammate with the most pressures without a double on him on the dropbacks he was doubled, with his sacks ("Hutchinson drew a double team on 31% of his rushes and a chip on 9%. On those snaps McNeil had 14 pressures and 7 sacks without a double on him."). The counts are the Data section's own (`PlayRecord::rushers`, `doubles`, `chips`; a shared sack half to each man), so the room and his position card agree.
+- This season only: before your first game, and in the offseason after the season turns, the rooms have no line (last season's numbers stay on the Data section's cards).
 
 ## Team rules (your team)
 
