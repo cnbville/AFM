@@ -14,6 +14,9 @@
 //!   share, who a search can call now, where let-go FBS assistants went
 //!   next, and where the NFL's head coaches and coordinators of 2003-18 came
 //!   from, with the head coaches' tenure by color.
+//! - Standing (PR 953) and its words by place (`staff::place`): standing by
+//!   level and job, the words as the trade and each man's own level read
+//!   him, and the trade's best by name.
 //!
 //! Usage: carousel_check [history_years] [seed] [scale] [future]
 //! (`AFM_ENGINE_FROM=2100` keeps the history on the stand-in, for speed).
@@ -60,6 +63,7 @@ fn main() {
     overlaps(&w);
     champions(&w);
     standing(&w);
+    places(&w);
 }
 
 /// A program's division in a season (its real past where it differs).
@@ -1182,5 +1186,111 @@ fn standing(w: &World) {
             buzz[n / 2],
             pct(buzz.iter().filter(|&&x| x >= 16.0).count(), n)
         );
+    }
+}
+
+/// Standing words by place (`staff::place`, Cain 2026-12-10): every man in
+/// a job as the trade reads him (no seat, or an FBS or NFL seat) and as his
+/// own level reads him (a seat at his level), by level and job; who the
+/// trade's best are by name with their résumés; and who reads "One of the
+/// best" in his state's high school football.
+fn places(w: &World) {
+    use afm_engine::world::staff::place::{Field, Places, Word};
+    let job = |r: Role| match r {
+        Role::HeadCoach => "head coach",
+        Role::OffensiveCoordinator => "off. coordinator",
+        Role::DefensiveCoordinator => "def. coordinator",
+        Role::PositionCoach(_) => "position coach",
+    };
+    let mut trade = Places::new(w, Field::Trade);
+    // A reader at the lowest level places every man in his own field.
+    let mut own = Places::new(w, Field::HighSchool(0));
+    type Counts = ([usize; 6], [usize; 6]);
+    let mut by: BTreeMap<(u8, &str, &str), Counts> = BTreeMap::new();
+    let mut best: Vec<(usize, usize)> = Vec::new();
+    let mut hs_best: Vec<usize> = Vec::new();
+    for c in &w.coaches {
+        let Some(j) = c.job else { continue };
+        if c.retired {
+            continue;
+        }
+        let l = level_of(w, j.employer);
+        let (t, o) = (trade.of(c.id), own.of(c.id));
+        let e = by.entry((rank_of(l), l, job(j.role))).or_default();
+        e.0[t.word as usize] += 1;
+        e.1[o.word as usize] += 1;
+        if t.word == Word::Best {
+            best.push((c.id, t.ahead));
+        }
+        if matches!(j.employer, Employer::HighSchool(_)) && j.role == Role::HeadCoach && o.word == Word::Best {
+            hs_best.push(c.id);
+        }
+    }
+    let short = ["best", "highly", "well", "resp.", "little", "unproven"];
+    println!(
+        "\nstanding words by place (staff::place; sizes proposed, not confirmed): n, then each word's share as the trade reads him | as his own level reads him"
+    );
+    println!("  {:<14} {:<16} {:>6}  {}", "level", "job", "n", short.map(|s| format!("{s:>8}")).join(""));
+    for ((_, l, r), (t, o)) in &by {
+        let n: usize = t.iter().sum();
+        let row = |v: &[usize; 6]| v.iter().map(|&k| format!("{:>7.1}%", pct(k, n))).collect::<String>();
+        println!("  {l:<14} {r:<16} {n:>6}  {} |{}", row(t), row(o));
+    }
+    // The trade's best by name: his place, standing, titles and the highest
+    // level he has coached at, with his jobs.
+    best.sort_by_key(|&(c, ahead)| (rank_job(w.coaches[c].job.map(|j| j.role)), ahead));
+    println!(
+        "  'One of the best in the game' ({} men; the top 5 head coaches, 10 coordinators a side, 5 a room):",
+        best.len()
+    );
+    for &(c, ahead) in &best {
+        let co = &w.coaches[c];
+        let Some(j) = co.job else { continue };
+        if matches!(j.role, Role::PositionCoach(_)) {
+            continue;
+        }
+        let s = stints(w, co);
+        let hi = s.iter().map(|x| level_of(w, x.0)).min_by_key(|l| rank_of(l)).unwrap_or("high school");
+        let past: Vec<String> =
+            s.iter().map(|x| format!("{} {} {}-{}", level_of(w, x.0), job(x.1), x.2, x.3)).collect();
+        println!(
+            "    #{} {} ({}), {} at {}: standing {:.1}, {} titles, highest level {hi}; {}",
+            ahead + 1,
+            co.name,
+            co.age,
+            job(j.role),
+            afm_engine::world::front_office::market::employer_name(w, j.employer),
+            co.reputation,
+            co.career_titles,
+            past.join("; ")
+        );
+    }
+    let never = best
+        .iter()
+        .filter(|&&(c, _)| stints(w, &w.coaches[c]).iter().all(|x| matches!(x.0, Employer::HighSchool(_))))
+        .count();
+    println!("  of them never above a high school: {never}");
+    // High school head coaches who read the best in their state's high
+    // school football, and how the trade reads the same men.
+    let mut as_trade = [0usize; 6];
+    for &c in &hs_best {
+        as_trade[trade.of(c).word as usize] += 1;
+    }
+    let hs_heads = w.high_schools.iter().filter(|s| s.coach.is_some()).count();
+    println!(
+        "  high school head coaches 'One of the best in <state> high school football': {} of {hs_heads} ({:.1}%); the trade reads them: {}",
+        hs_best.len(),
+        pct(hs_best.len(), hs_heads),
+        short.iter().zip(as_trade).map(|(s, k)| format!("{s} {k}")).collect::<Vec<_>>().join(", ")
+    );
+}
+
+/// Head coaches first, then coordinators, then the rooms.
+fn rank_job(r: Option<Role>) -> u8 {
+    match r {
+        Some(Role::HeadCoach) => 0,
+        Some(Role::OffensiveCoordinator) => 1,
+        Some(Role::DefensiveCoordinator) => 2,
+        _ => 3,
     }
 }

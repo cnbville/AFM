@@ -792,9 +792,12 @@ pub fn jobs(w: &World, level: &str) -> Value {
 /// ratings step's side panel): college and NFL head coaches and
 /// coordinators who played in the NFL if you did, who came up coaching the
 /// group you teach best, nearest your starting reputation. Public facts
-/// only; a high school coach's road shows high school head coaches.
+/// only; a high school coach's road shows high school head coaches. With
+/// them, how the world reads your road's standing (`standing`, and whose
+/// view, `standing_among`).
 pub fn similar(w: &World, args: &Value) -> Value {
     use afm_engine::world::coach::{Employer, Group, Role};
+    use afm_engine::world::staff::place::{Field, Places, Rung};
     let bg_key = args.get("background").and_then(Value::as_str).unwrap_or("college_assistant");
     let Some(b) = BACKGROUNDS.iter().find(|b| b.key == bg_key) else { return json!({ "coaches": [] }) };
     let r: Vec<f64> = args
@@ -805,6 +808,19 @@ pub fn similar(w: &World, args: &Value) -> Value {
         .unwrap_or_else(|| starting_ratings(b));
     let top = (0..GROUP_COUNT).max_by(|&x, &y| r[x].total_cmp(&r[y]).then(y.cmp(&x))).unwrap_or(0);
     let hs = b.key == "hs_coach";
+    // How the world reads your road's standing, by your place (words by
+    // place, `staff::place`): a high school road among the head coaches of
+    // your home state's high schools, every other road among the trade's
+    // coaches of the room you teach best, the job a coach starts at.
+    let state = args
+        .get("state")
+        .and_then(Value::as_str)
+        .and_then(|code| w.states.iter().position(|s| s.code == code))
+        .unwrap_or(0);
+    let (field, rung) =
+        if hs { (Field::HighSchool(state), Rung::Head) } else { (Field::Trade, Rung::Room(Group::ALL[top])) };
+    let mut places = Places::new(w, field);
+    let road = places.of_new(b.standing, field, rung);
     let mut v: Vec<(f64, usize)> = w
         .coaches
         .iter()
@@ -834,11 +850,11 @@ pub fn similar(w: &World, args: &Value) -> Value {
                 "id": c, "name": co.name, "age": co.age_on(w.today),
                 "job": format!("{}, {at}", afm_engine::text::upper_first(role)),
                 "came_up": format!("came up coaching {}", Group::ALL[co.came_up as usize].name()),
-                "reputation": crate::views::reputation_words(co.reputation),
+                "reputation": places.line(c),
             })
         })
         .collect();
-    json!({ "coaches": coaches })
+    json!({ "coaches": coaches, "standing": road.words(w), "standing_among": road.among(w) })
 }
 
 fn f(args: &Value, k: &str, d: f64) -> f64 {

@@ -2004,6 +2004,8 @@ fn holdover_room(w: &mut World, s: &mut Scene, team: Team) {
             juniors.len()
         )
     });
+    // Each man's standing words by his place, as your seat reads him.
+    let mut places = crate::world::staff::place::Places::yours(w);
     for (c, role) in &position {
         let co = &w.coaches[*c];
         let since = co.job.map_or(w.year, |j| j.first_season());
@@ -2011,14 +2013,7 @@ fn holdover_room(w: &mut World, s: &mut Scene, team: Team) {
         let word = staff_word(w, *c);
         doc.rows.push(DocRow {
             pid: None,
-            cells: vec![
-                coach_link(w, *c),
-                role.name().into(),
-                since.to_string(),
-                super::rep_words(co.reputation).into(),
-                tree.into(),
-                word,
-            ],
+            cells: vec![coach_link(w, *c), role.name().into(), since.to_string(), places.line(*c), tree.into(), word],
         });
     }
     for &c in &juniors {
@@ -2031,7 +2026,7 @@ fn holdover_room(w: &mut World, s: &mut Scene, team: Team) {
                 coach_link(w, c),
                 format!("{}, {}", j.post.name(), j.group.name()),
                 j.since.to_string(),
-                super::rep_words(co.reputation).into(),
+                places.line(c),
                 tree.into(),
                 staff_word(w, c),
             ],

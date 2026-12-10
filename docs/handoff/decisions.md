@@ -604,6 +604,13 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 - **Proposed, not confirmed:** every size (the spec's "Sizes"), the respect bands by level and the trust for "nasty" (0.2), lanes LV2-LV9.
 - **Built** 2026-12-10: LV1 (the shared read, a coach on your staff, respect for every kind); LV2 (your players, under Cain's proxy: who decides what, the factors and a player's stance in the spec's "Your players", sizes proposed, not confirmed; PR 976); LV9 (everyone else, under Cain's proxy: who decides each kind's talk, the frame that words his stance by what the stake is to him and each kind's factors in the spec's "Everyone else", sizes proposed, not confirmed; PR 973); LV7 (boosters and a high school's booster club president, under Cain's proxy: his money his to decide and his pass in the locker room test yours, the factors and a booster's stance in the spec's "A booster", a college or high school booster's respect as the college game's, sizes proposed, not confirmed; PR 970).
 
+## 46. Coach standing reads the résumé, and its words by place (threads "Make coach standing read real résumés" and "Rank coach standing words by place", 2026-12-09/10)
+
+- **Asked (Cain, 2026-12-09):** a 57-year-old high school coach who never coached a college game was hired as an SEC offensive coordinator, "best in the game", at $1.5M. Built as PR 953 (standing as the trade's one scale, each reader's own view; `docs/reference/how-it-works/staff-and-coaches.md`, "Standing reads the résumé"), its gaps in PR 998.
+- **Agreed (Cain, 2026-12-10, 21:01 UTC, "agree"):** PR 953's first gap: standing crowds the top at FBS and the NFL, so the words read a man's place among the men at his job, "One of the best in the game" only for the top handful across FBS and the NFL, one word scale on every screen, and PR 953's per-level view kept. 21:09 UTC: yes to its world measure on GitHub after the merge (seed 557, scale 0.1, 30 years, about 3.5 hours), which also gives PR 953's after numbers.
+- **Not asked (real life settles it):** that the trade's best is a handful of men, that a state's best high school coach is one of the best in his state's high school football and not in the game, and that a word says whose view it is.
+- **Proposed, not confirmed:** the handful (5 head coaches, 10 coordinators a side and 5 coaches a room at the trade; a smaller field the same share of its men, at least one), the bands below it by the share of the men at his job above him (20%, 45%, 75%, 95%), the field a reader places a man in (the higher of his own and the man's), the ratings page's market read on the words. Built 2026-12-10 (`world/staff/place.rs`).
+
 ## Superseded decisions
 
 | Old | Replaced by | When |

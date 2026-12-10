@@ -836,15 +836,3 @@ pub fn noun(n: impl TryInto<i64>, one: &str) -> String {
 pub fn record(w: u32, l: u32) -> String {
     format!("{w}-{l}")
 }
-
-/// A coach's reputation in words (1-20, public).
-pub fn rep_words(r: f64) -> &'static str {
-    match r {
-        x if x >= 17.0 => "one of the best in the game",
-        x if x >= 14.0 => "highly regarded",
-        x if x >= 11.0 => "well regarded",
-        x if x >= 8.0 => "solid",
-        x if x >= 5.0 => "little known",
-        _ => "unproven",
-    }
-}

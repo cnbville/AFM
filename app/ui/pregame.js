@@ -661,7 +661,6 @@ const ROADS = {
   scout: { road: "Years on the road grading players, then into the front office.", like: "John Schneider (most GMs start here)", knows: "Scouts, GMs, agents and the college staffs you visited.", greet: "Unproven as a coach. Agents and personnel people take your calls.", coached: "Area scout, then director of college scouting." },
   analytics: { road: "From the numbers side: game-day decisions, roster value, the data room.", like: "Paul DePodesta (Browns, 2016)", knows: "Front-office people around the league.", greet: "Unproven, and old-school boosters and media won't trust it.", coached: "Director of football analytics." },
 };
-const repWord = (r) => (r >= 16 ? "One of the best in the game" : r >= 13 ? "Highly regarded" : r >= 10 ? "Respected" : r >= 7 ? "Little known" : "Unproven");
 // Your last stops before this job (lane 10): the staffs you were on and,
 // on a playing road, the NFL clubs you played for. The coaches who were
 // there with you know you; a coaching stop goes on your record.
@@ -921,8 +920,8 @@ async function stepRatings(st) {
     : at("evaluation") >= 15 ? "Personnel people trust your eye for a player."
     : at("motivation") >= 15 ? "Players say they'd run through a wall for you."
     : "A coach few fans have heard of. Results will write your name.";
-  const key = `${bg.key}|${st.ratings.slice(0, 8).join(",")}`;
-  const like = (PG.similar[key] ??= await api("similar", { background: bg.key, ratings: st.ratings }).catch(() => ({ coaches: [] })));
+  const key = `${bg.key}|${st.state}|${st.ratings.slice(0, 8).join(",")}`;
+  const like = (PG.similar[key] ??= await api("similar", { background: bg.key, ratings: st.ratings, state: st.state }).catch(() => ({ coaches: [] })));
   const pageBody = `<div class="pg-body"><div class="pg-col"><div class="pg-panel">
       <div class="pg-ph"><span>${esc(bg.name)} <small>· locked strengths, and the pool where the road starts it</small></span><button class="pg-btn s" data-pg="rate-reset">Reset to the road's starts</button></div>
       ${stTable('class="pg-tbl pg-ratings"', "<tr><th>Rating</th><th>Value</th><th></th><th>What it drives</th><th>Grows by</th></tr>", body, { text: true, find: false })}</div></div>
@@ -932,10 +931,10 @@ async function stepRatings(st) {
         <div class="pg-meter"><i style="width:${Math.min(100, Math.round((spent / bg.pool) * 100))}%"></i></div>
         <p class="pg-note">A locked strength can't go below your road's value; points from the pool can still raise it to 20. Every rating is 1-20 on the same scale as every coach in the world. Once you're in the job they grow by doing it, and each point costs more the higher it gets; at the start every point costs the same.</p></div></div>
       <div class="pg-panel"><div class="pg-ph"><span>How the world reads you</span></div><div class="pg-pad" style="gap:6px">
-        <span style="font-size:16px;font-weight:700">${esc(repWord(bg.reputation))}</span><span style="color:var(--pg-fg2);font-size:13px;line-height:1.5">${esc(read)}</span>
+        <span style="font-size:16px;font-weight:700">${esc(like.standing || "")}</span>${like.standing_among ? `<span class="pg-note">${esc(like.standing_among)}</span>` : ""}<span style="color:var(--pg-fg2);font-size:13px;line-height:1.5">${esc(read)}</span>
         <span class="pg-note">Nobody sees these numbers but you: the world reads your reputation and what you do.</span></div></div>
       <div class="pg-panel"><div class="pg-ph"><span>Coaches in the world on your road</span></div><div class="pg-like">
-        ${like.coaches.length ? like.coaches.map((c) => `<div><span><b>${esc(c.name)}</b>, ${c.age}</span><small>${esc(c.job)} · ${esc(c.came_up)} · ${esc(c.reputation.toLowerCase())}</small></div>`).join("") : '<div><small>Nobody in this world came up quite your way.</small></div>'}</div></div>
+        ${like.coaches.length ? like.coaches.map((c) => `<div><span><b>${esc(c.name)}</b>, ${c.age}</span><small>${esc(c.job)} · ${esc(c.came_up)} · ${esc(c.reputation)}</small></div>`).join("") : '<div><small>Nobody in this world came up quite your way.</small></div>'}</div></div>
     </aside></div>`;
   return setupPage(st, {
     title: "Your ratings",

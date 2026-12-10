@@ -1,0 +1,44 @@
+name: Carousel check
+# The coaching carousel and coach standing measured on a world
+# (`carousel_check`: the carousel against real, minor bugs 124-148 and the
+# pipeline; standing by level and job, PR 953; its words by place,
+# `staff::place`): one world built with its history on the engine, then the
+# read-outs. A scale 0.1 world with 30 years of history took about 3 hours
+# on 4 cores in a thread (seed 557, 2026-12-10), plus a 25-30 minute compile
+# here. By hand only (Actions, Carousel check, Run workflow): it is a world
+# run, so it needs Cain's cost yes. The output is in the run's summary and
+# its artifact.
+on:
+  workflow_dispatch:
+    inputs:
+      years:
+        description: "Years of history"
+        default: "30"
+      seed:
+        description: "Seed (a new one, or 557 for the standing measure: see the seeds taken in project memory)"
+        default: "557"
+      scale:
+        description: "World scale"
+        default: "0.1"
+jobs:
+  world:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make room
+        run: .github/scripts/make-room.sh
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Compile
+        run: cargo build --release --bin carousel_check
+      - name: The world
+        run: |
+          ./target/release/carousel_check "${{ inputs.years }}" "${{ inputs.seed }}" "${{ inputs.scale }}" 2>&1 | tee carousel-check.txt
+          { echo '```'; grep -v "^season .* done" carousel-check.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: carousel-check
+          path: carousel-check.txt
+          retention-days: 14

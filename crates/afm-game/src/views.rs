@@ -8,6 +8,7 @@ use afm_engine::player::{Level, PlayingTime};
 use afm_engine::positions::Position;
 use afm_engine::text::upper_first;
 use afm_engine::world::coach::{Employer, Group, Role};
+use afm_engine::world::staff::place::Places;
 use afm_engine::world::{Person, Stage, World};
 use serde_json::{Value, json};
 
@@ -2391,21 +2392,11 @@ pub fn standings(w: &World, args: &Value) -> Value {
     })
 }
 
-/// A coach's standing words as your seat's level sees him (coach standing
-/// reads the résumé): the trade's own at FBS and the NFL, a lower level's
-/// own view of its men below them.
-pub(crate) fn coach_standing_words(w: &World, c: usize) -> &'static str {
-    reputation_words(afm_engine::world::staff::seen_by_you(w, c))
-}
-
-pub(crate) fn reputation_words(r: f64) -> &'static str {
-    match r {
-        x if x >= 16.0 => "One of the best in the game",
-        x if x >= 13.0 => "Highly regarded",
-        x if x >= 10.0 => "Respected",
-        x if x >= 7.0 => "Little known",
-        _ => "Unproven",
-    }
+/// A coach's standing in words as your seat reads him, by his place among
+/// the men at his job (words by place, `staff::place`): the trade's field
+/// at FBS and the NFL, a lower level's own field below them.
+pub(crate) fn coach_standing_words(w: &World, c: usize) -> String {
+    afm_engine::world::staff::place::words_for_you(w, c)
 }
 
 /// A coach's name (C10): what fans, boosters, recruits and small schools
@@ -2443,14 +2434,14 @@ pub(crate) fn job_record(w: &World, c: usize) -> String {
     if j.first_season() < kept_from { format!("{wn}-{l} (since {kept_from})") } else { format!("{wn}-{l}") }
 }
 
-pub(crate) fn coach_row(w: &World, c: usize, role: &str) -> Value {
+pub(crate) fn coach_row(w: &World, places: &mut Places, c: usize, role: &str) -> Value {
     let co = &w.coaches[c];
     json!({
         "id": c,
         "name": co.name,
         "role": role,
         "age": co.age_on(w.today),
-        "reputation": coach_standing_words(w, c),
+        "reputation": places.words(c),
         "renown": name_words(co.name_value()),
         "played": played_words(w, c),
         "came_up": came_up(w, c),
@@ -2463,6 +2454,7 @@ pub(crate) fn coach_row(w: &World, c: usize, role: &str) -> Value {
 
 pub fn staff(w: &World, t: TeamRef) -> Value {
     let mut rows = Vec::new();
+    let places = &mut Places::yours(w);
     match t {
         TeamRef::College(i) => {
             let p = &w.programs[i];
@@ -2470,15 +2462,15 @@ pub fn staff(w: &World, t: TeamRef) -> Value {
                 [(p.head_coach, "Head coach"), (p.oc, "Offensive coordinator"), (p.dc, "Defensive coordinator")]
             {
                 if let Some(c) = c {
-                    rows.push(coach_row(w, c, role));
+                    rows.push(coach_row(w, places, c, role));
                 }
             }
             for g in Group::ALL {
                 if let Some(c) = p.position_coaches[g as usize] {
-                    rows.push(coach_row(w, c, g.coach_title()));
+                    rows.push(coach_row(w, places, c, g.coach_title()));
                 }
             }
-            juniors(w, Employer::College(i), &mut rows);
+            juniors(w, places, Employer::College(i), &mut rows);
         }
         TeamRef::Nfl(i) => {
             let tm = &w.nfl[i];
@@ -2486,10 +2478,10 @@ pub fn staff(w: &World, t: TeamRef) -> Value {
                 [(tm.head_coach, "Head coach"), (tm.oc, "Offensive coordinator"), (tm.dc, "Defensive coordinator")]
             {
                 if let Some(c) = c {
-                    rows.push(coach_row(w, c, role));
+                    rows.push(coach_row(w, places, c, role));
                 }
             }
-            juniors(w, Employer::Nfl(i), &mut rows);
+            juniors(w, places, Employer::Nfl(i), &mut rows);
         }
         TeamRef::HighSchool(i) => {
             let s = &w.high_schools[i];
@@ -2497,7 +2489,7 @@ pub fn staff(w: &World, t: TeamRef) -> Value {
             for (c, role) in [(s.coach, "Head coach"), (s.oc, "Offensive coordinator"), (s.dc, "Defensive coordinator")]
             {
                 if let Some(c) = c {
-                    rows.push(coach_row(w, c, role));
+                    rows.push(coach_row(w, places, c, role));
                 }
             }
             // Your own assistants: teachers who coach for a stipend.
@@ -2526,7 +2518,7 @@ pub fn staff(w: &World, t: TeamRef) -> Value {
                     [(tm.head_coach, "Head coach"), (tm.oc, "Offensive coordinator"), (tm.dc, "Defensive coordinator")]
                 {
                     if let Some(c) = c {
-                        rows.push(coach_row(w, c, role));
+                        rows.push(coach_row(w, places, c, role));
                     }
                 }
             }
@@ -2537,12 +2529,12 @@ pub fn staff(w: &World, t: TeamRef) -> Value {
 
 /// A team's graduate assistants, analysts and quality-control coaches
 /// (lane 18, C36): real coaches you can read and hire.
-fn juniors(w: &World, e: Employer, rows: &mut Vec<Value>) {
+fn juniors(w: &World, places: &mut Places, e: Employer, rows: &mut Vec<Value>) {
     for c in afm_engine::world::staff::juniors_of(w, e) {
         if let Some(j) = w.coaches[c].junior_now() {
             let post = j.post.name();
             let title = format!("{} ({})", upper_first(post), j.group.name());
-            rows.push(coach_row(w, c, &title));
+            rows.push(coach_row(w, places, c, &title));
         }
     }
 }
@@ -2586,8 +2578,11 @@ pub fn coach(w: &World, c: usize) -> Result<Value, String> {
         })
         .collect();
     let mentor = co.mentor.and_then(|m| w.coaches.get(m)).map(|m| json!({ "id": m.id, "name": m.name }));
+    // His standing by his place among the men at his job, and whose view.
+    let place = afm_engine::world::staff::place::yours(w, c);
     Ok(json!({
-        "id": c, "name": co.name, "age": co.age_on(w.today), "reputation": coach_standing_words(w, c),
+        "id": c, "name": co.name, "age": co.age_on(w.today), "reputation": place.words(w),
+        "standing_among": place.among(w),
         "renown": name_words(co.name_value()), "played": played_words(w, c),
         "came_up": came_up(w, c), "ex_pro": co.ex_pro, "job": job, "history": history,
         "mentor": mentor, "titles": co.career_titles,
@@ -3425,8 +3420,9 @@ pub fn you(w: &World) -> Value {
     if !y.profile.photo.as_deref().is_some_and(crate::setup::photo_ok) {
         profile["photo"] = Value::Null;
     }
+    let place = afm_engine::world::staff::place::yours(w, c.coach);
     json!({
-        "name": y.name, "age": co.age_on(w.today), "reputation": coach_standing_words(w, c.coach),
+        "name": y.name, "age": co.age_on(w.today), "reputation": place.words(w), "standing_among": place.among(w),
         "record": format!("{wn}-{l}"), "titles": co.career_titles,
         "started": date_text(c.started), "road": y.road,
         "teaching": Group::ALL.iter().map(|g| json!({ "group": g.coach_title(), "value": (ab.teaching[*g as usize] * 10.0).round() / 10.0 })).collect::<Vec<_>>(),

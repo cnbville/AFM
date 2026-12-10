@@ -5,6 +5,7 @@
 //! record), his coaching tree up and down, his unit records and buzz.
 
 use afm_engine::text::upper_first;
+use afm_engine::world::staff::place::{Rung, Word};
 use std::collections::HashMap;
 
 use serde_json::{Map, Value, json};
@@ -169,7 +170,7 @@ fn words(b: &Book, row: &Map<String, Value>, js: &[Job], f: &Filters) -> Vec<Val
             "link": col.map(|c| format!("e/programs/{c}")) }));
     }
     if let Some(rep) = n(row.get("reputation")) {
-        items.push(json!({ "text": format!("Reputation {rep:.1} of 20: {}.", rep_words(rep)) }));
+        items.push(json!({ "text": standing(b, row, js, rep) }));
     }
     match js.last().filter(|j| j.ended == "current") {
         Some(j) => {
@@ -208,16 +209,36 @@ fn words(b: &Book, row: &Map<String, Value>, js: &[Job], f: &Filters) -> Vec<Val
     items
 }
 
-/// Reputation in words, as the game shows it (`folk::rep_words`).
-fn rep_words(r: f64) -> &'static str {
-    match r {
-        x if x >= 17.0 => "one of the best in the game",
-        x if x >= 14.0 => "highly regarded",
-        x if x >= 11.0 => "well regarded",
-        x if x >= 8.0 => "solid",
-        x if x >= 5.0 => "little known",
-        _ => "unproven",
+/// His standing in words as the game shows it with no seat: his place
+/// among the FBS and NFL men at his latest job, as the trade's standing
+/// ranks them (`staff::place`, the book's `standing_rank`).
+fn standing(b: &Book, row: &Map<String, Value>, js: &[Job], rep: f64) -> String {
+    let plain = format!("Standing {rep:.1} of 20 on the trade's scale.");
+    let Some(j) = js.last() else { return plain };
+    let Some(rung) = Rung::named(&j.role) else { return plain };
+    let id = row.get("_row").cloned().unwrap_or(Value::Null);
+    let titles = i(row.get("career_titles")).unwrap_or(0);
+    let got = rows(
+        b,
+        "WITH t AS (SELECT c._row AS id, c.reputation AS rep, COALESCE(c.career_titles, 0) AS titles FROM coaches c
+         LEFT JOIN programs p ON p._row = c.job__employer__College
+         WHERE (c.job__employer__Nfl IS NOT NULL OR p.division = 'FBS') AND COALESCE(c.job__role, 'PositionCoach:' || c.job__role__PositionCoach) = ?1)
+         SELECT SUM(rep > ?2 OR (rep = ?2 AND (titles > ?3 OR (titles = ?3 AND id < ?4)))) AS ahead, SUM(id <> ?4) AS of, SUM(id = ?4) AS me FROM t",
+        &[j.role.clone().into(), rep.into(), titles.into(), json_sql(&id)],
+    );
+    let Some(m) = got.first() else { return plain };
+    let (ahead, of) = (i(m.get("ahead")).unwrap_or(0).max(0), i(m.get("of")).unwrap_or(0).max(0));
+    if of == 0 {
+        return plain;
     }
+    let word = Word::by_place(ahead as usize, of as usize, rung.handful());
+    let other = if i(m.get("me")).unwrap_or(0) > 0 { " other" } else { "" };
+    format!(
+        "Standing {rep:.1} of 20: {} as the trade reads him; {ahead} of the {of}{other} {} {} stand above him.",
+        afm_engine::text::lower_first(word.trade_words()),
+        rung.trade_field(),
+        rung.men()
+    )
 }
 
 /// His hidden ratings as meters with his level's median as a ghost.
