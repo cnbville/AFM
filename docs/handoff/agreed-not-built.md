@@ -245,7 +245,7 @@ Each was agreed with its design and is written only as a "Not built" note.
 
 ## 15. Started, not merged (so nobody starts them twice)
 
-- Mentoring day CD3 (thread). Infractions IF2 (PR 941), C15 paid exits (PR 939).
+- Infractions IF2 (PR 941), C15 paid exits (PR 939).
 - World measures: HS5 (thread), CL7 (PR 942), the January portal fix (thread), DL6 and NR15 "before" read (thread).
 - Realism audit 8 (PR 936), 10 (PR 935, also L2) and 16 (PR 927). Engine gaps 23 zone holds (PR 910) and 26 air yards (PR 922). Throws past the end line (trace thread).
 - L3 hot seat (PR 921), L4 spring releases (thread), L7 updates (PR 940).

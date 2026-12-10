@@ -23,6 +23,11 @@
 //!   nothing here reads your coach's ratings (Cain designs those himself).
 //!   You see a sign, not the cause: "missed the 6 AM lift". The cause comes
 //!   out by talking (lane CD2, on personal talk's layers).
+//! - **On the screens** (lane CD3): the stop card draws the place, who is
+//!   around and the moments, each with its check-in; Next for you skips
+//!   them all but one that is yours (`Moment::yours`): a hard moment of a
+//!   man who trusts you or is closer, until you have been there for it
+//!   (`for_you::here`).
 //!
 //! Only a read: nothing here changes the world, and a stop's moments are
 //! drawn from keyed rolls on the day, the stop and the man, so the same
@@ -309,6 +314,11 @@ pub struct Moment {
     pub trusts_you: bool,
     /// You stopped for him at this stop (lane CD2, `check_in`).
     pub checked: bool,
+    /// Yours: Next for you stops for it (lane CD3, `for_you::here`). A hard
+    /// moment of a man who trusts you or is closer that you haven't been
+    /// there for yet: no check-in or one-on-one with you since it began
+    /// (`bonds::Bonds::talked`), and you haven't stopped for him here.
+    pub yours: bool,
 }
 
 impl Moment {
@@ -316,6 +326,31 @@ impl Moment {
     /// academic adviser or a teacher saw.
     pub fn school(&self) -> bool {
         self.cause.sort() == Sort::School || matches!(self.eye, Eye::Adviser | Eye::Teacher)
+    }
+
+    /// Who told you, in words ("strength coach Mike Barnes", "position
+    /// coach [[c:5|Name]]", "his family"): none when you saw it yourself or
+    /// he came to you himself.
+    pub fn source(&self) -> Option<String> {
+        let title = match self.eye {
+            Eye::You | Eye::Himself => return None,
+            Eye::Captain => "captain",
+            Eye::Friend => "his friend",
+            e => e.word(),
+        };
+        Some(match &self.by {
+            Some(name) => format!("{title} {name}"),
+            None => self.eye.word().to_string(),
+        })
+    }
+
+    /// The moment in one line (Next for you's reason, lane CD3): the sign,
+    /// and who told you.
+    pub fn told(&self) -> String {
+        match self.source() {
+            Some(s) => format!("{} ({s}).", self.sign.trim_end_matches('.')),
+            None => self.sign.clone(),
+        }
     }
 }
 
@@ -841,6 +876,9 @@ pub fn at(w: &World, s: usize) -> Option<Here> {
         let trusts_you = me.is_some_and(|c| bonds::step_with(w, id, Some(c)) >= bonds::Step::TrustsYou);
         let close = bonds::close(w, id, me) as f64;
         let checked = w.folk.checks.last.get(&id) == Some(&(today, s as u8));
+        // His last one-on-one or check-in with you (lane CD3: you were
+        // there for what began before it).
+        let talked = w.folk.bonds.talked.get(&id).copied();
         let mut fs = facts(w, i, today, &mine);
         if drop_by(w, i, today, close) {
             fs.push((Cause::DropBy, today));
@@ -880,6 +918,7 @@ pub fn at(w: &World, s: usize) -> Option<Here> {
                     hard: false,
                     trusts_you,
                     checked,
+                    yours: false,
                 };
                 moments.push((1.0 + roll(w, 0xB01D_0005, k) * 0.01, m));
                 continue;
@@ -915,6 +954,7 @@ pub fn at(w: &World, s: usize) -> Option<Here> {
                 hard: hard(c),
                 trusts_you,
                 checked,
+                yours: hard(c) && trusts_you && !checked && talked.is_none_or(|t| t < since),
             };
             // Hard first, then the freshest.
             let weight =

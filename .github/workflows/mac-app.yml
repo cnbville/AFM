@@ -23,7 +23,9 @@ name: Mac app
 # back, so a lane that finishes late can never put an older build on top
 # (.github/scripts/mac-publish.sh). The one exception is a hold: a build
 # number in .github/app-hold keeps both on that build (app-hold.yml applies a
-# change to it at once).
+# change to it at once). Once a run ends, "Mac patches" (mac-patches.yml)
+# adds its build's patches, outside the lanes, so an installed copy downloads
+# only what changed.
 on:
   push:
     branches: [main]
