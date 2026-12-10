@@ -208,3 +208,79 @@ fn a_coach_who_reads_people_sees_more() {
     let (hi, lo) = (count(20.0), count(1.0));
     assert!(hi >= lo + 2, "relationships 20: {hi}, 1: {lo}");
 }
+
+/// The clock at your stop `s` of day `d`.
+fn at_stop(w: &mut World, d: Date, s: usize) {
+    w.today = d;
+    w.played = w.seat_zone().stops(d)[s] + 1;
+    assert_eq!(w.section(), s, "the clock at stop {s}");
+}
+
+/// Lane CD3: Next for you skips the building's moments except a hard one
+/// of a man who trusts you or is closer, until you have been there for it.
+#[test]
+fn next_for_you_stops_for_a_close_mans_hard_moment() {
+    use crate::world::folk::bonds;
+    use crate::world::for_you::{Start, here};
+    let mut w = seat("college");
+    let men = fill(&mut w, 30);
+    let d = camp_day(&w);
+    bonds::week(&mut w, d.on_or_before(Weekday::Mon));
+    let you = w.career.as_ref().unwrap().coach as u32;
+    // A close man and one who just met you both lose someone at home; a
+    // second close man has good news.
+    let [close, far, glad] = [men[3], men[4], men[5]].map(|i| w.people[i].player.id);
+    for (id, c, t) in [(close, 0.6, 0.9), (far, 0.05, 0.3), (glad, 0.6, 0.9)] {
+        let b = w.folk.bonds.by.get_mut(&id).and_then(|v| v.iter_mut().find(|b| b.coach == you));
+        let b = b.expect("a bond with you");
+        b.close = c;
+        b.trust = t;
+    }
+    for (id, event) in [(close, Event::Death), (far, Event::Death), (glad, Event::Birth)] {
+        w.folk.life.events.push(Happening { id, event, date: d, told: false });
+    }
+    // Walks the stops of `days` days from `from`: each stop's moments with
+    // the gear's reasons there, reached from the stop before and again from
+    // the same stop (a live moment later in its section).
+    let walk = |w: &mut World, from: Date, days: i32| {
+        let mut v = Vec::new();
+        for k in 0..days {
+            for s in 0..6 {
+                at_stop(w, from.add(k), s);
+                let h = building::now(w).unwrap();
+                let start = Start::new(w);
+                let why = here(w, &start, w.now().add_minutes(-180));
+                let again = here(w, &start, w.now());
+                v.push((h.moments, why, again));
+            }
+        }
+        v
+    };
+    let mut stopped = 0;
+    for (moments, why, again) in walk(&mut w, d, 45) {
+        for m in &moments {
+            let gear = why.contains(&m.told());
+            assert_eq!(m.yours, m.hard && m.trusts_you && !m.checked, "{m:?}");
+            assert!(!(m.yours && [far, glad].contains(&m.id)), "{m:?}");
+            assert_eq!(gear, m.yours, "the gear stops only for a close man's hard moment: {m:?} {why:?}");
+            assert!(!again.contains(&m.told()), "the same stop twice: {m:?}");
+            if m.yours && m.id == close {
+                assert!(m.told().starts_with(&format!("[[p:{close}|")), "{}", m.told());
+                stopped += 1;
+            }
+        }
+    }
+    assert!(stopped > 0, "his loss never stopped the gear in 45 days");
+    // A check-in or a one-on-one since it began: you were there, and the
+    // gear stops for it no more. The card still shows it where you are.
+    w.folk.bonds.talked.insert(close, d.add(1));
+    let mut shown = 0;
+    for (moments, why, _) in walk(&mut w, d.add(2), 40) {
+        for m in moments.iter().filter(|m| m.id == close && m.hard) {
+            shown += 1;
+            assert!(!m.yours, "{m:?}");
+            assert!(!why.contains(&m.told()), "{why:?}");
+        }
+    }
+    assert!(shown > 0, "nobody noticed him after you talked");
+}
