@@ -1,6 +1,8 @@
 # Big actions: how it works today
 
-Checked against main at c648c3c on 2026-12-01 (lane A1 of the seed 402 sanity check, confirm every big action first). "Finish the day" asking first (lane T5, `big::TIME_ASKS`) checked over main 9b1f810 on 2026-12-02, before it merged. The promises a move would break (custom promises lane PW1, `big::word`) added over main 501f201 on 2026-12-10, before it merged. Plans that land later asking when you file them (UI lane L6) checked over main af4d799 on 2026-12-10, before it merged.
+Checked against main at c648c3c on 2026-12-01 (lane A1 of the seed 402 sanity check, confirm every big action first). "Finish the day" asking first (lane T5, `big::TIME_ASKS`) checked over main 9b1f810 on 2026-12-02, before it merged. The promises a move would break (custom promises lane PW1, `big::word`) added over main 501f201 on 2026-12-10, before it merged.
+
+Plans that land later asking when you file them (UI lane L6) checked over main af4d799 on 2026-12-10, before it merged.
 
 ## Quick answers
 
