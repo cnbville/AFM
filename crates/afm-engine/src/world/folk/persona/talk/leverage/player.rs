@@ -820,7 +820,9 @@ pub(super) fn stance(l: &Leverage, m: &Makeup) -> String {
                 "You're in the portal, and it hasn't come for you the way you hoped: you'd like to come back, and you ask humbly"
             }
         },
-        Decides::You | Decides::Above => match (l.on_the_line, l.hand) {
+        // A player's read is never decided by the rules or others alone
+        // (those are everyone else's, lane LV9): it reads as decided over him.
+        Decides::You | Decides::Above | Decides::Rules | Decides::Others(_) => match (l.on_the_line, l.hand) {
             (true, Hand::Weak) if rules => {
                 "Your hand is weak, and you know it. So you own what you did first, plainly, with no excuses and without blaming anyone else. You ask what it takes to earn his trust back, and you mean it. You don't make demands or threaten to leave: he's the one deciding"
             }
