@@ -188,6 +188,7 @@ mod scouting;
 mod split_build;
 mod staff_report;
 mod stale_games;
+mod standing;
 mod stay_read;
 mod stay_seen;
 mod stories;

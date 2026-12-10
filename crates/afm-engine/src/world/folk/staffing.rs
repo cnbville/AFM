@@ -254,7 +254,8 @@ pub(crate) fn sign(w: &mut World, c: usize) {
         return;
     }
     let base = pay(w, job.employer, job.role);
-    let salary = (base * (0.8 + 0.4 * w.coaches[c].reputation / 20.0)).round();
+    let rep = crate::world::staff::standing_at(w, c, job.employer);
+    let salary = (base * (0.8 + 0.4 * rep / 20.0)).round();
     let (years, buyout) = deal_terms(w, c, job.employer, job.role);
     w.folk.staff.deals.push(Deal { coach: c, salary, through: w.year + years - 1, buyout });
 }
@@ -274,7 +275,7 @@ pub fn ensure(w: &mut World) {
             continue;
         }
         let base = pay(w, job.employer, job.role);
-        let rep = w.coaches[c].reputation;
+        let rep = crate::world::staff::standing_at(w, c, job.employer);
         let salary = (base * (0.8 + 0.4 * rep / 20.0)).round();
         let (years, buyout) = deal_terms(w, c, job.employer, job.role);
         // A coach who has stayed past his first deal signed again on the
@@ -322,7 +323,7 @@ fn reprice(w: &mut World) {
         if base <= 0.0 || (0.5..=2.0).contains(&(have / base)) {
             continue;
         }
-        let rep = w.coaches[c].reputation;
+        let rep = crate::world::staff::standing_at(w, c, job.employer);
         let (years, buyout) = deal_terms(w, c, job.employer, job.role);
         let cycles = (year - job.since).max(0) / years + 1;
         let d = &mut w.folk.staff.deals[k];
