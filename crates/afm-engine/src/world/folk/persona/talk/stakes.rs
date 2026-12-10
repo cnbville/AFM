@@ -255,7 +255,8 @@ fn to_you(w: &World, him: Them, kind: Kind) -> Option<String> {
             "{you}, the man talking with you, is your boss, the {yours}: you work for him, and he decides whether you stay. You talk to him as {} on his staff, not as a player",
             if matches!(him, Them::Coach(_)) { "a coach" } else { "a member of the support staff" }
         ),
-        Kind::Boss => "You're his boss: you hired him, you judge his work and you decide his future".into(),
+        // Only the boss who hired him says so (leverage lane LV5).
+        Kind::Boss => super::leverage::boss::to_you(w, him),
         Kind::Player => player_to_you(w, him),
         Kind::Recruit => recruit_to_you(w, him),
         Kind::Transfer => match leverage(w, him, true) {

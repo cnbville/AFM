@@ -1,6 +1,6 @@
 # Promises in your own words
 
-Design thread "Design free-form custom promises", 2026-12-05/06. Agreed by Cain on 2026-12-06. Lane PW1 built 2026-12-10 (section 17; how it works in `docs/reference/how-it-works/people.md`, "Promises in your own words"); PW2-PW5 not built. Every size and pick that Cain didn't answer by name is marked proposed, not confirmed. The working proposal is in the project folder at `afm/custom-promises/proposal.md`.
+Design thread "Design free-form custom promises", 2026-12-05/06. Agreed by Cain on 2026-12-06. Lane PW1 built 2026-12-10 (section 17; how it works in `docs/reference/how-it-works/people.md`, "Promises in your own words"); PW3 built 2026-12-10 (section 18); PW4 built 2026-12-10 (section 20; the same page, "AI staffs and people asking, on the catalogue"); PW2 and PW5 not built. Every size and pick that Cain didn't answer by name is marked proposed, not confirmed. The working proposal is in the project folder at `afm/custom-promises/proposal.md`.
 
 ## 1. Cain's words
 
@@ -234,6 +234,19 @@ Built under Cain's proxy (his go 2026-12-09, "start with PW1-PW5"). Code in `cra
 4. **Two readers made one**: the draft fact reads the built draft rule for every promise (void if another club took him before your first chance by that round, or he went back to school; Cain 2026-11-15), and his position holds only while he's on your team, as the built kind always read it.
 5. **The college money promise**: what the school pays him in the money year that starts next July, judged the day after it starts, kept at 1.1 times what he had when you said it or more (`MONEY_RAISE`), or any pay at all if he had none. A save from before carries no mark, so its old money promises read any pay as kept. A pro's contract talk is unchanged.
 6. **A man done playing holds you to nothing** and counts as kept, as P1 always judged it (not changed here).
+
+## 20. PW4, built (2026-12-10)
+
+Built under Cain's proxy (his go 2026-12-09, "start with PW1-PW5"). Code in `crates/afm-engine/src/world/folk/ai_promise.rs` and `parts/asks.rs`; how it works in `docs/reference/how-it-works/people.md`, "AI staffs and people asking, on the catalogue"; tests in `tests/ai_promises.rs` and `tests/word_asks.rs`; the measure is `promise_check`. The picks below are Claude's, proposed, not confirmed:
+
+1. **Every AI promise names its catalogue fact**: a recruit's pledge, a transfer's role when he came, a stay meeting's starts, each judged by its own reader on the season's record as before (no result changes for them), and a coach-stays promise on `CoachJob`.
+2. **What a recruit wants most** is read from his wants and his family's (`wanting::raw`). A recruit's wants hold no scheme, so the one new sell is his development: that his position coach stays. A kid who weighs his development over his snaps hears it first when the coach's read of it is sure (0.7) or a stretch he takes; else the playing-time kinds, with the same rolls as before.
+3. **The window** runs from the sit-down to the end of the kid's first college season. Real pitches say "all four years"; a year and a half keeps the read close to the world's own rate.
+4. **The odds** are `catalogue::stay`'s rule read once a season at fall camp (the share of college men in the role who were in their job before the season; heats at every 5th percentile of the role), so a sit-down never walks every coach; x0.8 when the head coach is on the hot seat.
+5. **Its pull** on the case: 0.035 (a real role's) x his development want against his top want x 0.5 (most position coaches stay a year anyway) x his belief.
+6. **Broken**: read every day, it breaks the day the coach leaves his job; costs P1's sizes x 0.6 (shared: a coach can leave on his own). Before the kid signs, the school's case pull turns negative. A new head coach isn't bound (it lapses), as for every AI promise.
+7. **Your players ask** once a year at a college seat, only in a one-on-one with no point's question and no job question: his position coach staying (he weighs development at least as much as snaps, or is close to the man at 0.4; the odds as he reads them under 0.8), or nobody else at his spot (a starter who wants his snaps most, a man at his spot committed). Your promise runs through next season.
+8. **Not in this lane**: AI staffs selling a system, no other signing (their recruiting would have to keep it), graduation or money; coach-stays to transfers or at the stay meeting; high school and the NFL; asks with a key; the bank's lines for the asks (PW5).
 
 ## 16. Sources
 

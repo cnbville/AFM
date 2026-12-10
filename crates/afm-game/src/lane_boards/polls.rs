@@ -224,7 +224,7 @@ fn college(w: &World, j: usize, tab: Option<&str>) -> Reply {
 
     // The committee's first ranking, in its era.
     let note = match w.rules.cfb_postseason {
-        CfbPostseason::FourTeam | CfbPostseason::TwelveTeam => {
+        CfbPostseason::FourTeam | CfbPostseason::TwelveTeam | CfbPostseason::TwentyFourTeam => {
             let d = w.dates.first_cfp_ranking;
             Some(json!({ "t": "Playoff committee's first ranking", "d": day_text(d), "done": w.today >= d }))
         }

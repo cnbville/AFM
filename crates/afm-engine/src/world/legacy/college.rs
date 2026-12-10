@@ -844,18 +844,33 @@ pub(crate) fn season(w: &mut World) {
         (true, Some((og, since))) if since < year => super::story_end(w, K::PositionU, og as u64, "claimed"),
         _ => {}
     }
-    // The résumé: a playoff place pays, more for a seed with a bye.
+    // The résumé: a playoff place pays by its seed's band, most for a bye,
+    // more for a home first-round game than a road one (the bands' sizes
+    // proposed, not confirmed). The seed is the bracket's, else the final
+    // rank stands in for it.
     let s = w.legacy.seasons.iter().rev().find(|s| s.year == year && s.team == TeamKey::College(p as u32)).cloned();
     if let Some(s) = s
         && s.playoff > 0
     {
-        let bye = s.rank.is_some_and(|r| r <= 4);
+        use crate::world::college::Band;
+        let seed = w
+            .college
+            .as_ref()
+            .filter(|cs| cs.year == year)
+            .and_then(|cs| crate::world::college::cfp_seed(cs, p))
+            .or(s.rank.map(|r| r as usize));
+        let byes = w.changes.rules(year).cfb_postseason.byes();
+        let (what, worth) = match seed.map(|x| Band::of(x, byes)) {
+            Some(Band::Bye) => ("A playoff seed with a bye", 0.75),
+            Some(Band::Home) => ("A playoff seed with a home game", 0.6),
+            _ => ("A playoff place", 0.5),
+        };
         pay(
             w,
             key("L10", p as u64, year as u64),
             "L10",
-            if bye { "A playoff seed with a bye".into() } else { "A playoff place".to_string() },
-            if bye { 0.75 } else { 0.5 },
+            what.to_string(),
+            worth,
             Bank::Rating(Rating::GameManagement),
             1.0,
         );
