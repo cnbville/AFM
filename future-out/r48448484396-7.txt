@@ -1,0 +1,15 @@
+######## ROUND 7 02:17
+
+=== L1 round 7: NFL injuries a player-season: reserve weeks and games missed (rows on a club's roster, regular season)
+
+>>> with s as (select s.year, s.games, s.starts, s.ir_weeks, s.ps_weeks, s.full_pay_weeks, h.games_missed, h.position from people__pro__seasons s join people p on p._row = s._parent join people__player__history h on h._parent = s._parent and h.age = s.year - p.class_of + 18 and h.level = 'NFL' where s.team is not null and s.year between 2027 and 2034 union all select s.year, s.games, s.starts, s.ir_weeks, s.ps_weeks, s.full_pay_weeks, h.games_missed, h.position from alumni__pro__seasons s join alumni a on a._row = s._parent join alumni__player__history h on h._parent = s._parent and h.age = s.year - a.class_of + 18 and h.level = 'NFL' where s.team is not null and s.year between 2027 and 2034) select year, count(*) n, round(avg(games), 2) games, round(avg(ir_weeks), 3) ir_weeks, round(avg(coalesce(games_missed, 0)), 3) missed, round(avg(ir_weeks > 0), 3) on_ir, round(avg(case when starts >= 8 then ir_weeks end), 3) starter_ir, round(avg(case when starts >= 8 then coalesce(games_missed, 0) end), 3) starter_missed, round(avg(case when position = 'QB' and starts >= 8 then ir_weeks + coalesce(games_missed, 0) end), 3) qb_out from s where full_pay_weeks > 0 or games > 0 group by year order by year
+year | n | games | ir_weeks | missed | on_ir | starter_ir | starter_missed | qb_out
+2027 | 2328 | 10.5 | 1.197 | 0.345 | 0.153 | 1.157 | 0.519 | 1.571
+2028 | 2360 | 10.59 | 1.038 | 0.344 | 0.152 | 1.106 | 0.509 | 2.135
+2029 | 2400 | 10.51 | 1.177 | 0.329 | 0.154 | 1.118 | 0.498 | 1.206
+2030 | 2488 | 10.28 | 1.221 | 0.329 | 0.166 | 1.328 | 0.5 | 1.861
+2031 | 2493 | 10.38 | 1.156 | 0.335 | 0.145 | 0.956 | 0.501 | 0.882
+2032 | 2543 | 10.35 | 1.188 | 0.346 | 0.157 | 1.14 | 0.559 | 1.632
+2033 | 2616 | 10.22 | 1.351 | 0.329 | 0.17 | 1.368 | 0.475 | 1.844
+2034 | 2632 | 10.05 | 1.138 | 0.339 | 0.156 | 1.114 | 0.559 | 1.829
+######## END ROUND 7
