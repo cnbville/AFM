@@ -390,6 +390,8 @@ pub(crate) fn head_holder(w: &World, prog: usize) -> Option<Holder> {
 pub fn contact(w: &mut World, prog: usize, man: Option<usize>, who: Who, kind: Contact, scale: f32, d: Date) {
     let before = level(w, prog, who);
     let mk = people::makeup(w, who);
+    // A national school's head coach splits his attention (NR2).
+    let split = super::power::split(w, who);
     let prestige = w.programs.get(prog).map_or(0.5, |p| p.prestige) as f32;
     let pull = 0.9 + 0.2 * prestige;
     let hc = man.is_some() && w.programs.get(prog).and_then(|p| p.head_coach) == man;
@@ -450,6 +452,7 @@ pub fn contact(w: &mut World, prog: usize, man: Option<usize>, who: Who, kind: C
             Contact::Event(_) => {}
         }
         m.warned = 0;
+        let by = super::power::crowded(m.points, by, split);
         gain(m, by, d);
     }
     announce(w, prog, who, before, d);
@@ -1442,6 +1445,20 @@ pub(crate) fn post_tree_call(
         [(_, name)] => format!("About {name}"),
         _ => format!("About {} kids", kids.len()),
     };
+    post_names(w, who, d, subject, body, why, kids);
+}
+
+/// A person's email naming kids (his call about them, his sheet: lanes NR3
+/// and NR6), with who he is to you, the kids linked.
+pub(crate) fn post_names(
+    w: &mut World,
+    who: Who,
+    d: Date,
+    subject: String,
+    body: Vec<String>,
+    why: Vec<String>,
+    kids: &[(u32, String)],
+) {
     let Some(mut m) = letter(w, who, d, Head::Email, subject, body, 1) else { return };
     m.why = why;
     m.ids = kids.iter().map(|k| k.0).collect();
@@ -1628,6 +1645,10 @@ pub fn why(w: &World, prog: usize, who: Who) -> String {
         if m.contacts > 0 && m.last.days_to(d) > FADE_AFTER {
             parts.push(format!("no visit since {}", crate::calendar::month_name(m.last.month())));
         }
+    }
+    // A national school's head coach knows dozens of programs (NR2).
+    if let Some(x) = super::power::why_words(w, prog, who) {
+        parts.push(x);
     }
     let from_day_one = w.ground.get(who, holder).is_none_or(|m| m.roots.program || m.roots.tie);
     if from_day_one && pts >= 1.0 && w.ground.get(who, holder).is_none() && !matches!(who, Who::Coach(_)) {

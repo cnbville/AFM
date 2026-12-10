@@ -67,7 +67,6 @@ Agreed 2026-12-06 (decisions section 42, `docs/design/national-recruiting.md`). 
 | Lane | What it does | Status | After |
 |---|---|---|---|
 | NR2 | The national power schools | Not started | Nothing (NR wave 2 built) |
-| NR4 | Junior college and prep school coaches | Not started | Nothing (NR wave 2 built) |
 | NR6 | 7-on-7 directors and trainers on the national circuit | Not started | Nothing (NR wave 2 built) |
 | NR9 | Your camp draws by your name | Not started | Nothing (NR wave 2 built) |
 | NR10 | Satellite camps | Not started | Nothing (NR wave 2 built) |
