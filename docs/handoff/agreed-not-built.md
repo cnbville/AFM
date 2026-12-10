@@ -128,7 +128,7 @@ Agreed 2026-11-24: yes to items 1-22, 24 and 25 (`docs/trials/realism-audit-seed
 | Item | What it is | Status |
 |---|---|---|
 | 5 | The Heisman and the MVP go to quarterbacks half as often as real | Not started (also L2) |
-| 11 | NFL champions repeat too often | Traced 2026-12-10 (L1): a game's luck is too small because a drive after a kickoff starts too far up under today's NFL kickoff. Not started: the fix, its own engine lane, the kick game to real 2025 field position (`GAPS.md`, "NFL drives after a kickoff start too far up") |
+| 11 | NFL champions repeat too often | Traced 2026-12-10 (L1); the kick game's half built 2026-12-10 (the kickoff field position lane: NFL kickoffs at real 2025 field position, the two sides' luck +0.29 to +0.18, real +0.04). Not started: the rest of the link, untraced (`GAPS.md`, "The two sides' luck in an NFL game still moves together") |
 | 13 | Too few undrafted players in the NFL | Not started (also L1) |
 | 15 | NFL games missed read at a quarter of real | Not started (also L1) |
 | 17 | Stars against the draft: unrated recruits are 5.5% of picks (real 25.2%), five-stars spread over too many programs | Not started |
