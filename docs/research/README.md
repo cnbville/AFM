@@ -12,6 +12,7 @@ Research done on the old Claude account in its last week (from 2026-10-14), so t
 | 6. Media, social media and fans (NFL, college, high school) | [media-and-social.md](media-and-social.md) | Section 6 topic "media, social media and fans" | Done 2026-10-18 (gaps listed) |
 | 7. The real NIL and revenue-share split (by sport, position, star level, the House settlement) | [nil-split-by-sport.md](nil-split-by-sport.md) | Realism audit item 14 (NIL spread), `world/ncaa.rs`, `world/recruiting.rs` | Done 2026-11-24 (Opendorse PDFs not opened; proposals not confirmed); proposal 4 built 2026-11-25, sizes not confirmed |
 | 8. Scheme sequencing | [sequencing.md](sequencing.md) | Section 12: direction set-ups, play action and the run game, predictability, upsets by spread, coverages, Big Data Bowl terms, the series library | Done 2026-11-24 |
+| 9. The 24-team College Football Playoff (2027 on) | [cfp-24-team.md](cfp-24-team.md) | Calendar, college postseason, conference title games, schedules, money | Done 2026-12-10 (proposals not confirmed) |
 
 Each figure is labelled **[published]** (someone else's study or official source, linked), **[computed]** (Claude's arithmetic on raw real data, dataset named, script in `data/real-world/scripts/`) or **[estimated]** (Claude's judgment or model, such as an upper limit). Engine targets and proposals are Claude's reading, not data.
 
