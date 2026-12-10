@@ -1344,7 +1344,8 @@ impl Resolving for Conversation<'_> {
                 let now = super::makeup::trust(w, h.hit.on) as f32;
                 w.folk.mine.set_trust(super::makeup::key(h.hit.on), (now + h.trust).clamp(0.0, 1.0));
             }
-            // In a group talk every man's mood lands at once (lane N5d).
+            // In a group talk every man's mood lands at once (lane N5d), in
+            // one dated reason for the meeting (`room_reason`).
             if h.hit.on == him && !matches!(room.channel, super::room::Channel::Group(_)) {
                 if let Some(sc) = w.folk.scenes.iter_mut().find(|x| x.id == id) {
                     sc.f[0] += h.trust;
@@ -1354,7 +1355,7 @@ impl Resolving for Conversation<'_> {
                     }
                 }
             } else {
-                talks::mood_event(w, pid, talks::Reason::Talk, h.mood);
+                talks::room_mood(w, pid, room_reason(&s, &room), h.mood);
             }
         }
         // Open promises this line went back on (talk replies item 6): broken
@@ -1568,6 +1569,21 @@ impl Resolving for Conversation<'_> {
         if t.ends.is_some() {
             end(w, id);
         }
+    }
+}
+
+/// The dated reason a room's lines leave on each man in it
+/// (`talks::room_mood`), named for the meeting: your first team meeting,
+/// your team talk, a position room, the leaders. A man in someone else's
+/// one-on-one keeps "a talk with you".
+fn room_reason(s: &Scene, room: &Room) -> talks::Reason {
+    use super::room::{Channel, Group};
+    match room.channel {
+        Channel::Group(Group::Team) if s.kind == SceneKind::TeamMeeting => talks::Reason::FirstMeeting,
+        Channel::Group(Group::Team) => talks::Reason::TeamTalk,
+        Channel::Group(Group::Position(_)) => talks::Reason::PositionRoom,
+        Channel::Group(Group::Council) => talks::Reason::Leaders,
+        _ => talks::Reason::Talk,
     }
 }
 

@@ -601,3 +601,76 @@ fn a_case_settled_while_he_is_held_comes_back_as_the_court_day() {
     scene::answer(&mut w, court.id, 530).unwrap();
     assert!(arrests::held_since(&w, who).is_none() && !rules::sitting(&w, who, w.today), "reinstated");
 }
+
+/// Only an incident rolled on your roster is last night's arrest: one from
+/// before your job, or at the team a man came from, was that staff's (Cain
+/// 2026-12-10: a DUI from August opened on the day you arrived, with his
+/// anger dated that day and a ruling waiting the next morning).
+#[test]
+fn an_incident_from_before_your_job_is_no_new_arrest() {
+    let (mut w, _, v) = room(3);
+    for &i in &v[..2] {
+        let age = w.people[i].player.age;
+        w.people[i].note(format!("Off-field trouble at {age}: a DUI."));
+        w.people[i].cal.trouble = true;
+        w.people[i].incident = true;
+    }
+    // His was rolled before your job; the second man's on your watch.
+    let (old, new) = (id(&w, v[0]), id(&w, v[1]));
+    w.folk.courts.fresh.push(new);
+    let scenes = w.folk.scenes.len();
+    courts::opens(&mut w);
+    assert!(!w.folk.courts.open.iter().any(|c| c.id == old), "the old staff's incident opens no case");
+    assert!(!w.folk.moods.iter().any(|x| x.0 == old), "nor an arrest's mood today");
+    assert!(
+        !w.folk.scenes[scenes..].iter().any(|s| s.a == u64::from(old)),
+        "nor a ruling in the morning"
+    );
+    assert!(w.folk.courts.open.iter().any(|c| c.id == new), "one on your watch does");
+    assert!(w.folk.courts.fresh.is_empty(), "each opens once");
+    let n = w.folk.courts.open.len();
+    courts::opens(&mut w);
+    assert_eq!(w.folk.courts.open.len(), n, "and nothing the next night");
+}
+
+/// The season's step queues the incidents it rolls on your roster for the
+/// night, and none at another school.
+#[test]
+fn the_season_step_queues_only_your_mens_incidents() {
+    let (mut w, p, v) = room(16);
+    // Sixteen men at another school, as likely to get in trouble as yours.
+    let other = (0..w.programs.len()).find(|&q| q != p).unwrap();
+    let year = w.year;
+    let theirs: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::HighSchool).take(16).collect();
+    assert_eq!(theirs.len(), 16);
+    for &i in &theirs {
+        let q = &mut w.people[i];
+        q.stage = Stage::College;
+        q.college = Some(other);
+        q.class_of = year - 1;
+        q.college_seasons = 1;
+        q.last_role = Some(PlayingTime::Backup);
+        w.programs[other].roster.push(i);
+    }
+    let roles: Vec<(usize, PlayingTime)> = v.iter().chain(&theirs).map(|&i| (i, PlayingTime::Backup)).collect();
+    for &(i, _) in &roles {
+        let t = &mut w.people[i].player.personality;
+        (t.work_ethic, t.coachability) = (1.0, 1.0);
+        t.traits.set(Trait::Professionalism, 1.0);
+        t.traits.set(Trait::Temper, 20.0);
+    }
+    let mut seen = (false, false);
+    for _ in 0..12 {
+        w.folk.courts.fresh.clear();
+        crate::world::season::develop(&mut w, &roles);
+        let mut mine: Vec<u32> = v.iter().filter(|&&i| w.people[i].incident).map(|&i| id(&w, i)).collect();
+        mine.sort_unstable();
+        assert_eq!(w.folk.courts.fresh, mine, "your men's incidents, by id");
+        seen.0 |= !mine.is_empty();
+        seen.1 |= theirs.iter().any(|&i| w.people[i].incident);
+        if seen.0 && seen.1 {
+            break;
+        }
+    }
+    assert!(seen.0 && seen.1, "both rolled some: {seen:?}");
+}

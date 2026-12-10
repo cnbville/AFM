@@ -1240,6 +1240,7 @@ pub enum Reason {
     LifeEvent,
     Praise,
     Benched,
+    /// Your team talk to the whole room, picked or typed (`room_mood`).
     TeamTalk,
     Room,
     /// The way the staff run the week (update 2, lane 4: a third morning of
@@ -1257,6 +1258,17 @@ pub enum Reason {
     StaffWord,
     /// A seat at his coach's table for Thanksgiving (coach life CL6).
     Table = 18,
+    /// Your first team meeting, picked or typed: one reason for the meeting
+    /// however many lines it ran (`room_mood`; before this every typed line
+    /// was a talk with you of its own).
+    FirstMeeting = 19,
+    /// Your meeting with his position group (a position room).
+    PositionRoom = 20,
+    /// Your meeting with the team's leaders: the council, or the captains.
+    Leaders = 21,
+    /// You let his coach go (`staffing::fire`): the room's read of your
+    /// call, beside the loss itself (`CoachLeft`) for a man close to him.
+    CoachLetGo = 22,
     // Live talks (the core declares them; the lanes that use them fill the
     // sizes). Their codes sit apart from the list above, so a reason a chips
     // lane adds there never takes one of their numbers in a save.
@@ -1290,12 +1302,45 @@ impl Reason {
             16 => Reason::CoachLeft,
             17 => Reason::StaffWord,
             18 => Reason::Table,
+            19 => Reason::FirstMeeting,
+            20 => Reason::PositionRoom,
+            21 => Reason::Leaders,
+            22 => Reason::CoachLetGo,
             40 => Reason::LieSeen,
             41 => Reason::HardballHeard,
             42 => Reason::RecruitLie,
             _ => Reason::Talk,
         }
     }
+    /// Every reason, each read back from its code by `from_u8`
+    /// (`tests::talks_matter`: a code left out reads as a talk with you).
+    pub const ALL: [Reason; 25] = [
+        Reason::Talk,
+        Reason::PromiseKept,
+        Reason::PromiseBroken,
+        Reason::FriendLeft,
+        Reason::FriendsHere,
+        Reason::Noise,
+        Reason::Discipline,
+        Reason::LifeEvent,
+        Reason::Praise,
+        Reason::Benched,
+        Reason::TeamTalk,
+        Reason::Room,
+        Reason::Practice,
+        Reason::ArrestShame,
+        Reason::ArrestAnger,
+        Reason::CoachLeft,
+        Reason::StaffWord,
+        Reason::Table,
+        Reason::FirstMeeting,
+        Reason::PositionRoom,
+        Reason::Leaders,
+        Reason::CoachLetGo,
+        Reason::LieSeen,
+        Reason::HardballHeard,
+        Reason::RecruitLie,
+    ];
     pub fn words(self, up: bool) -> &'static str {
         match (self, up) {
             (Reason::Talk, true) => "a talk with you went well",
@@ -1324,6 +1369,14 @@ impl Reason {
             (Reason::StaffWord, true) => "a word from his coach",
             (Reason::StaffWord, false) => "wanted to hear it from you, not his coach",
             (Reason::Table, _) => "a seat at the table for Thanksgiving",
+            (Reason::FirstMeeting, true) => "your first team meeting",
+            (Reason::FirstMeeting, false) => "didn't buy your first team meeting",
+            (Reason::PositionRoom, true) => "your meeting with his position group",
+            (Reason::PositionRoom, false) => "didn't buy your meeting with his position group",
+            (Reason::Leaders, true) => "your meeting with the team's leaders",
+            (Reason::Leaders, false) => "didn't like your meeting with the team's leaders",
+            (Reason::CoachLetGo, true) => "you let a coach he didn't rate go",
+            (Reason::CoachLetGo, false) => "you let his coach go",
             (Reason::LieSeen, _) => "found out something you told him wasn't true",
             (Reason::HardballHeard, _) => "heard what you said about him in his contract talks",
             (Reason::RecruitLie, _) => "what you told him when you recruited him wasn't true",
@@ -1348,6 +1401,37 @@ pub fn mood_event(w: &mut World, id: u32, why: Reason, delta: f32) {
         }
         None => w.folk.moods.push((id, vec![(today, why as u8, v)])),
     }
+    if let Some(i) = super::person(w, id) {
+        let p = &mut w.people[i];
+        p.mood = (p.mood + delta).clamp(-1.0, 1.0);
+    }
+}
+
+/// A meeting's mood on one man in the room (a team meeting or talk, a
+/// position room, the leaders, the others in a one-on-one): each line moves
+/// his mood at once, as `mood_event` does, but the meeting is one dated
+/// reason for him, named for what it was. A line lands in today's reason of
+/// the same kind when he has one. Before this a typed first team meeting
+/// left a player a dated "talk with you" for every line, some up and some
+/// down, all on the day you arrived (Cain 2026-12-10), and a long one
+/// pushed his real reasons out of the twelve kept.
+pub fn room_mood(w: &mut World, id: u32, why: Reason, delta: f32) {
+    if delta.abs() < 0.005 {
+        return;
+    }
+    let today = w.today;
+    let v = (delta * 100.0).round().clamp(-120.0, 120.0) as i16;
+    let kept = w
+        .folk
+        .moods
+        .iter_mut()
+        .find(|x| x.0 == id)
+        .and_then(|x| x.1.iter_mut().rev().find(|e| e.0 == today && e.1 == why as u8));
+    let Some(note) = kept else {
+        mood_event(w, id, why, delta);
+        return;
+    };
+    note.2 = (i16::from(note.2) + v).clamp(-120, 120) as i8;
     if let Some(i) = super::person(w, id) {
         let p = &mut w.people[i];
         p.mood = (p.mood + delta).clamp(-1.0, 1.0);
@@ -4741,7 +4825,7 @@ fn team_talk_answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
     // How it really moved the room (lane L9): each man's trust before and
     // after, so the reaction names who took it best and who worst.
     let before: Vec<(usize, f32)> = team.roster(w).into_iter().map(|i| (i, w.people[i].trust)).collect();
-    let (up, down, _) = super::takeover::team_effect(w, team, msg, tone, weight);
+    let (up, down, _) = super::takeover::team_effect(w, team, msg, tone, weight, Some(Reason::TeamTalk));
     let (best, worst) = movers(w, &before);
     let lands = worn < 2 && up > down * 2;
     s.narrate(if worn >= 2 {
