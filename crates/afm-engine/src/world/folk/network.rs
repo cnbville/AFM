@@ -752,7 +752,9 @@ impl Trip {
 fn trips_day(w: &mut World, d: Date) {
     let Some(team) = Team::seat(w) else { return };
     let level = team.level();
-    let afca = Date::nth_weekday(w.dates.title_game.year(), 1, Weekday::Sun, 2).max(w.dates.title_game.add(-3));
+    // The AFCA convention: January through 2026, mid-February from 2027
+    // (NR8, `ground::scenes::afca_day`).
+    let afca = crate::world::ground::scenes::afca_day(d.add(7).year());
     let mut offer: Vec<(Trip, Date)> = Vec::new();
     if level != Level::Nfl {
         offer.push((Trip::Afca, afca));
@@ -771,14 +773,40 @@ fn trips_day(w: &mut World, d: Date) {
             s.stops = false;
             s.team = Some(team);
             s.place = match t {
-                Trip::Afca => "The convention hotel lobby".into(),
+                Trip::Afca => {
+                    format!("The convention hotel lobby in {}", crate::world::ground::scenes::afca_host(when.year()).0)
+                }
                 Trip::SeniorBowl => "Ladd-Peebles Stadium and the Senior Bowl hotel".into(),
                 Trip::Combine => "Lucas Oil Stadium and the downtown hotels".into(),
                 Trip::Clinic => "A high school auditorium, a projector and three hundred coaches".into(),
             };
+            // NR8: at a college seat, the spring clinics in the states your
+            // coordinator's map reads best, kept as state + 1 in `f`.
+            if t == Trip::Clinic
+                && let Some(prog) = crate::world::ground::standing::seat_program(w)
+            {
+                let states = crate::world::ground::scenes::away_states(w, prog);
+                for (k, st) in states.iter().take(4).enumerate() {
+                    s.f[k] = (*st + 1) as f32;
+                }
+                if let Some(&st) = states.first() {
+                    s.title = format!("A coaching clinic in {}", crate::world::ground::scenes::state_words(st));
+                    s.place = "A hotel ballroom: the clinic's sessions, a projector and the state's coaches".into();
+                }
+            }
             scene::add(w, s);
         }
     }
+}
+
+/// The talk picks at the spring clinic: the first state, the second, the
+/// third (NR8).
+const CLINIC_TALKS: [u32; 3] = [91, 93, 94];
+
+/// The states a clinic trip offers (NR8), best first; none at a seat
+/// without Ground.
+fn clinic_states(s: &Scene) -> Vec<usize> {
+    s.f.iter().take(CLINIC_TALKS.len()).take_while(|&&x| x >= 1.0).map(|&x| x as usize - 1).collect()
 }
 
 fn trip_open(_w: &mut World, s: &mut Scene) {
@@ -797,7 +825,20 @@ fn trip_open(_w: &mut World, s: &mut Scene) {
         "New contacts and old ones warmed; the week's people time goes with it.",
     );
     if t == Trip::Clinic {
-        s.pick(91, "Go, and give the talk", "Go", "fiery", "More hours; every coach in the room learns your name.");
+        let states = clinic_states(s);
+        if states.is_empty() {
+            s.pick(91, "Go, and give the talk", "Go", "fiery", "More hours; every coach in the room learns your name.");
+        }
+        // NR8: speak in the state you pick and meet its coaches.
+        for (k, st) in states.into_iter().enumerate() {
+            s.pick(
+                CLINIC_TALKS[k],
+                format!("Speak at the clinic in {}", crate::world::ground::scenes::state_words(st)),
+                "Go",
+                "fiery",
+                "More hours; that state's coaches in your session learn your name, and the ones who know you give you their lists.",
+            );
+        }
     }
     s.pick(92, "Skip it this year", "Skip", "calm", "Your week stays yours.");
 }
@@ -809,12 +850,19 @@ fn trip_answer(w: &mut World, s: &mut Scene, code: u32) {
         s.end();
         return;
     }
-    talks::charge(w, t.hours() + if code == 91 { 3.0 } else { 0.0 });
+    let talk = CLINIC_TALKS.contains(&code);
+    // NR8: which clinic (the first state when you only go).
+    let states = clinic_states(s);
+    let state = match CLINIC_TALKS.iter().position(|&c| c == code) {
+        Some(k) => states.get(k).copied(),
+        None => states.first().copied(),
+    };
+    talks::charge(w, t.hours() + if talk { 3.0 } else { 0.0 });
     w.folk.network.trips.push((w.year, t as u8));
     // Who you meet: coaches at the event's levels, more for a bigger name.
     // A bigger name meets more people (C10).
     let rep = super::facts::your_name(w);
-    let n = (3.0 + rep / 4.0 + if code == 91 { 4.0 } else { 0.0 }) as usize;
+    let n = (3.0 + rep / 4.0 + if talk { 4.0 } else { 0.0 }) as usize;
     let you = w.career.as_ref().map(|c| c.coach);
     let mut pool: Vec<usize> = w
         .coaches
@@ -826,7 +874,13 @@ fn trip_answer(w: &mut World, s: &mut Scene, code: u32) {
                 && co.job.is_some_and(|j| match t {
                     Trip::Afca => !matches!(j.employer, Employer::Nfl(_)),
                     Trip::SeniorBowl | Trip::Combine => !matches!(j.employer, Employer::HighSchool(_)),
-                    Trip::Clinic => matches!(j.employer, Employer::HighSchool(_)),
+                    // A clinic in another state: that state's coaches.
+                    Trip::Clinic => match j.employer {
+                        Employer::HighSchool(h) => {
+                            state.is_none_or(|st| w.high_schools.get(h).is_some_and(|x| x.state == st))
+                        }
+                        _ => false,
+                    },
                 })
                 && warmth(w, *c) < 0.3
         })
@@ -844,7 +898,7 @@ fn trip_answer(w: &mut World, s: &mut Scene, code: u32) {
     for x in w.folk.network.contacts.iter_mut().filter(|x| x.warmth >= 0.3).take(6) {
         x.warmth = (x.warmth + 0.03).min(1.0);
     }
-    if code == 91 {
+    if talk {
         w.folk.network.clinics += 1;
         if let Some(c) = you {
             crate::world::staff::nudge_standing(w, c, 0.08);
@@ -857,8 +911,22 @@ fn trip_answer(w: &mut World, s: &mut Scene, code: u32) {
         met.len(),
         super::noun(met.len(), "coach"),
         if names.is_empty() { String::new() } else { format!(", among them {}", names.join(", ")) },
-        if code == 91 { ", and gave a talk the room is still talking about" } else { "" }
+        if talk { ", and gave a talk the room is still talking about" } else { "" }
     ));
+    // NR8: the high school coaches there, on your program's ground (a
+    // college seat): the convention's hallway, or the clinic's session and
+    // hallway in the state you picked.
+    if let Some(prog) = crate::world::ground::standing::seat_program(w) {
+        let at = match (t, state) {
+            (Trip::Afca, _) => Some(crate::world::ground::scenes::Away::National),
+            (Trip::Clinic, Some(st)) => Some(crate::world::ground::scenes::Away::Clinic(st)),
+            _ => None,
+        };
+        if let Some(at) = at {
+            let lines = crate::world::ground::scenes::away(w, prog, s, at, talk);
+            s.outcome.extend(lines);
+        }
+    }
     s.end();
 }
 
