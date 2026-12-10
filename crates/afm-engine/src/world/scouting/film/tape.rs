@@ -2146,10 +2146,13 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
         // A handoff: the exchange and the fake, his feet at the mesh.
         Role::Away if pos == Position::QB && r.kind == PlayType::Run => vec![BallHandling, Agility, Acceleration],
         // A receiver away from a run takes the man on him with him: his
-        // feet, and against man his route running (`man_lag`).
+        // feet, and against man his route running (`man_lag`). On an RPO
+        // handed off he ran the throw's route, so his route running moved
+        // his path against any coverage (`route_step`; the RPO's call name
+        // carries its throw, "inside zone with RPO glance").
         Role::Away if offense && !kick_play && matches!(pos, Position::WR | Position::TE | Position::RB) => {
             let mut v = vec![Acceleration, Agility];
-            if r.coverage_man {
+            if r.coverage_man || r.call.contains("RPO") {
                 v.push(RouteRunning);
             }
             v
