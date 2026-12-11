@@ -153,6 +153,15 @@ pub fn ear(w: &World, s: &Scene, room: &Room, parts: &Parts, line: &str) -> (Ear
         });
         keys.items.push((item, Item::Pride));
     }
+    // The room's question on the table (group meetings GM2): the one a man
+    // stood up to ask on the last line, for the men who share it, so the
+    // ear can tell an answer from a dodge.
+    if let Some(q) = afm_engine::world::folk::persona::talk::store::open(w, s.id)
+        .and_then(afm_engine::world::folk::persona::floor::on_table)
+    {
+        let asked = afm_engine::world::folk::persona::floor::question(&q.words);
+        c.on_table.push(format!("{} asked, for the room: {}", person(w, q.who), folk::plain(asked)));
+    }
     // A staff room: each coach's recruits, so whoever answers can name
     // them (Cain 2026-11-17).
     for p in &room.present {

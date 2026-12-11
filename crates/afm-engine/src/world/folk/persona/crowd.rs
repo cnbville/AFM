@@ -532,7 +532,7 @@ pub fn bold(w: &World, who: Them) -> f32 {
 
 /// Each man's take on a line before the room's own moves (his hits sized
 /// on his makeup): signed.
-fn takes(w: &World, room: &Room, reading: &Reading, open: &Open) -> Vec<(Them, f32)> {
+pub(crate) fn takes(w: &World, room: &Room, reading: &Reading, open: &Open) -> Vec<(Them, f32)> {
     let mut out: Vec<(Them, f32)> = listeners(room).map(|x| (x, 0.0)).collect();
     for h in &reading.hits {
         let Some(x) = out.iter_mut().find(|x| x.0 == h.on) else { continue };
@@ -1422,6 +1422,12 @@ pub struct Turned {
     pub second: Option<Them>,
     /// The men with something to say who kept it to themselves.
     pub held: Vec<Them>,
+    /// The room's question a man stood up to ask on this line, for the
+    /// men who share it (group meetings GM2, item 1).
+    pub asked: Option<super::floor::Asked>,
+    /// The room's question this line answered, and the men who share it
+    /// (GM2, item 2): a promise in the answer is to each of them.
+    pub answered: Option<super::floor::Answered>,
     /// The men who walked out on this line.
     pub walked: Vec<Them>,
     /// Each man's body language after this line (GM3): his row in the room
@@ -2362,6 +2368,18 @@ pub struct Raised {
     pub line: u8,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub answered: bool,
+    /// What it's about, when it's the room's own question from the floor
+    /// (group meetings GM2): none for a man's own ask.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on: Option<super::floor::On>,
+    /// The men who share it (GM2): your answer reaches each of them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub men: Vec<Them>,
+    /// Answered for the whole staff at once (GM2): a line that said when
+    /// you'll decide on every coach answers each room's question about its
+    /// own coach, so nobody asks his after it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub whole: bool,
 }
 
 /// In a meeting kept before GM3 (no signs), you'd guess a man is looking

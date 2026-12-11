@@ -1024,6 +1024,9 @@ fn moods(w: &World, id: u32, out: &mut Vec<String>) {
             (Reason::Leaders, false) => "you didn't like the coach's meeting with the team's leaders",
             (Reason::CoachLetGo, true) => "the coach let go a coach you didn't rate",
             (Reason::CoachLetGo, false) => "the coach let your coach go",
+            (Reason::OpenQuestion, false) => {
+                "you're still waiting on the coach's answer to a question your room asked him"
+            }
             (Reason::Practice, true) => "you like the way the coach's staff run the week",
             (Reason::Practice, false) => "the grind of the coach's practice weeks wears on you",
             (Reason::LieSeen, _) => "you found out something the coach told you wasn't true",

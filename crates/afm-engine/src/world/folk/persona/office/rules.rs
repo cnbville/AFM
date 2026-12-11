@@ -5,10 +5,11 @@
 //! period, NIL, revenue sharing and the roster limits (`calendar`,
 //! `world/ncaa.rs`). Your athletic director knows the same rules.
 //!
-//! Self-reporting a violation, a waiver and an appeal need stores the
-//! world doesn't keep yet (your own violations known to you, waivers,
-//! appeals): they are weighed as requests and say so (proposed, not
-//! confirmed).
+//! A break your director brings you, the NCAA's investigator and the case
+//! play as their own meeting since lane IF6 (`infractions::yours`): the
+//! investigator is a drawn person keyed by the case, named and known here.
+//! A waiver and an appeal need stores the world doesn't keep yet: they are
+//! weighed as requests and say so (proposed, not confirmed).
 
 use super::super::Them;
 use super::super::knows::{Known, Source, Topic};
@@ -32,6 +33,9 @@ pub fn key(team: Team) -> u64 {
 /// school whose office isn't staffed yet, drawn the way the screens draw a
 /// staff job (`staffing::draw_person`).
 pub fn name(w: &World, who: Them) -> Option<String> {
+    if let Some(n) = crate::world::infractions::yours::investigator_name(w, who) {
+        return Some(n);
+    }
     let Them::Drawn(WhoKind::Compliance, k) = who else { return None };
     let kept = (0..w.programs.len())
         .find(|&j| key(Team::College(j)) == k)
@@ -46,6 +50,9 @@ pub fn name(w: &World, who: Them) -> Option<String> {
 /// Whether the compliance director is a woman: the office's director the
 /// world keeps (lane IF4), else the drawn one (a man, as `staffing` draws).
 pub fn director_she(w: &World, who: Them) -> bool {
+    if let Some(she) = crate::world::infractions::yours::investigator_she(w, who) {
+        return she;
+    }
     let Them::Drawn(WhoKind::Compliance, k) = who else { return false };
     (0..w.programs.len())
         .find(|&j| key(Team::College(j)) == k)
@@ -54,9 +61,10 @@ pub fn director_she(w: &World, who: Them) -> bool {
 }
 
 /// Whether he is the compliance director or your athletic director: the
-/// people who know the rules.
+/// people who know the rules (an NCAA investigator speaks to the case, not
+/// your school's limits).
 fn knows_rules(w: &World, him: Them) -> bool {
-    matches!(him, Them::Drawn(WhoKind::Compliance, _))
+    (matches!(him, Them::Drawn(WhoKind::Compliance, _)) && !crate::world::infractions::yours::is_investigator(him))
         || matches!(him, Them::Cast(r, _) if r.role == crate::world::folk::cast::Role::AthleticDirector
             && Some(r.team) == Team::seat(w))
 }
@@ -92,6 +100,9 @@ pub fn words(w: &World) -> Vec<String> {
 
 /// What he knows when you ask about the rules.
 pub fn knows(w: &World, him: Them, topic: Topic) -> Vec<Known> {
+    if topic == Topic::Case {
+        return crate::world::infractions::yours::knows(w, him, topic);
+    }
     if topic != Topic::Rules || !knows_rules(w, him) {
         return Vec::new();
     }

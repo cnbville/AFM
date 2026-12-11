@@ -35,6 +35,12 @@
 //! beside them. What comes out is a lead (`Lead`), kept here with its day,
 //! its channel and who told.
 //!
+//! Lane IF6 gives you your part (`yours`): your own college acts on the
+//! knowers like anyone's, your office's word when it finds a break (report
+//! it, handle it inside or sit on it), the investigators' interviews, the
+//! path you pick, who coaches your games while you sit, and your job after
+//! a finding.
+//!
 //! Nothing is ever removed, so an act's or a case's number is its place in
 //! its list.
 
@@ -42,6 +48,7 @@ pub mod acts;
 pub mod case;
 pub mod knowers;
 pub mod office;
+pub mod yours;
 
 use crate::calendar::Date;
 use crate::calendar::infractions::{Body, Pending, RuleId};
@@ -104,6 +111,16 @@ pub enum Aide {
     Strength,
     /// A club's cap office (football administration).
     CapOffice,
+}
+
+/// The coach a party is, when it is one: a coach, or you as your coach
+/// record (lane IF6: your acts are your coach's in a case).
+pub fn coach_of(w: &World, p: Party) -> Option<usize> {
+    match p {
+        Party::Coach(c) => Some(c),
+        Party::You => crate::world::folk::persona::makeup::your_coach(w),
+        _ => None,
+    }
 }
 
 /// What an act gained (lane IF2); its dollars are the act's own.

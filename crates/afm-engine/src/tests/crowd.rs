@@ -145,6 +145,13 @@ fn a_line_to_the_defense_is_answered_by_a_defensive_leader() {
 #[test]
 fn a_full_room_you_ask_stays_quiet_and_a_man_who_held_back_comes_later() {
     let (mut w, ids) = team(8);
+    // Quiet men all: what the room shares (the coaches you took over, you)
+    // clears no one's bar in front of the team (group meetings GM2).
+    let p = w.seat.and_then(|s| s.program).unwrap();
+    for i in w.programs[p].roster.clone() {
+        let t = &mut w.people[i].player.personality.traits;
+        (t.ego, t.temper, t.leadership, t.professionalism) = (1, 1, 1, 20);
+    }
     let quiet = person(&w, ids[6]).unwrap();
     w.people[quiet].mood = -0.5;
     {
@@ -411,8 +418,12 @@ fn in_front_of_the_team_a_bold_backup_still_keeps_it_for_later() {
     let conv = said(sid, "Any questions?", r);
     let t = conv.turn(&w, &room, &conv.said.reading);
     let c = t.crowd.clone().expect("a room's turn");
-    assert!(c.silent, "only a leader stands up in front of the team: {c:?}");
-    assert!(c.held.contains(&Them::Player(ids[5])), "{c:?}");
+    // Only a leader stands up in front of the team, with a question the
+    // room shares (group meetings GM2), never the backup.
+    let loud = Them::Player(ids[5]);
+    assert!(t.speaker.is_none_or(|x| x.0 != loud), "only a leader stands up in front of the team: {c:?}");
+    assert!(c.asked.as_ref().is_none_or(|a| a.who != loud), "{c:?}");
+    assert!(c.held.contains(&loud), "{c:?}");
 }
 
 #[test]
@@ -935,6 +946,9 @@ fn a_meeting_ends_with_who_warmed_who_cooled_and_what_is_left_open() {
         words: words.into(),
         line: 1,
         answered,
+        on: None,
+        men: Vec::new(),
+        whole: false,
     };
     if let Some(o) = w.folk.live.persona.open.iter_mut().find(|o| o.scene == sid) {
         o.lines = 3;
