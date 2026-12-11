@@ -358,11 +358,24 @@ fn room_block(
     let mut people: Vec<Value> =
         vec![json!({ "lead": true, "name": s.title.clone(), "ini": "", "tag": tag, "tagKind": kind, "line": "" })];
     people.extend(rows.into_iter().map(|r| r.6));
-    // Your staff at the front of a position room.
+    // Your staff at the front of a position room, and along the wall at a
+    // full team meeting (GM5): each with his job, and the men who came up
+    // under the man you replaced marked as his.
+    let old_name = crowd::old_coach(w).and_then(|o| w.coaches.get(o)).map(|c| c.name.clone());
     for p in room.present.iter().filter(|p| p.seat == Seat::YourStaff) {
         let name = channels::name(w, p.who);
         let ini: String = name.split_whitespace().filter_map(|c| c.chars().next()).take(2).collect();
-        people.push(json!({ "name": name, "link": super::super::links::them(w, p.who), "ini": ini, "tag": "Your staff", "line": "" }));
+        let mut line: Vec<String> = Vec::new();
+        if let Them::Coach(c) = p.who {
+            line.push(upper_first(&afm_engine::world::folk::facts::coach_role(w, c)));
+            if crowd::tied_to_old(w, c)
+                && let Some(o) = &old_name
+            {
+                line.push(format!("Came up under {o}"));
+            }
+        }
+        let seat = if seated { "Along the wall" } else { "" };
+        people.push(json!({ "name": name, "link": super::super::links::them(w, p.who), "ini": ini, "tag": "Your staff", "line": line.join(" · "), "seat": seat }));
     }
     t["room"] = json!(people);
     t["roomN"] = json!(men.len());

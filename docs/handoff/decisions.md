@@ -544,7 +544,7 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 - **Fixed along the way, no question:** every family call says why, "Heard as" shows a recruit's promise, "unranked" is read as his ranking, one name for one speaker.
 - **Elsewhere:** a conditional promise ("if you play well in camp, you'll get a chance") is the custom promises design's.
 - **Proposed, not confirmed:** every size and lanes WA1-WA5.
-- **Built:** WA1 (items 1 to 5 and the four fixes, for a recruit's talks) on 2026-12-09; the choices the build made are in the spec's section 11, proposed, not confirmed. WA2 to WA5 not built.
+- **Built:** WA1 (items 1 to 5 and the four fixes, for a recruit's talks) on 2026-12-09; the choices the build made are in the spec's section 11, proposed, not confirmed. WA2 (items 6 and 7: parents, guardians, the caller on the line and agents speak as themselves; real standing on every card) on 2026-12-10; its choices in the spec's section 13, proposed, not confirmed. WA4 (items 1 to 5 for your players, one on one and in a room of them) on 2026-12-10; its choices in the spec's section 12, proposed, not confirmed. WA3 and WA5 not built.
 
 ## 41. Promises in your own words (thread "Design free-form custom promises", 2026-12-05/06)
 
@@ -611,6 +611,7 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 - **Changes:** section 30's item 7 ("a big room stays quiet"; "a man who held back may come to your office") becomes "a big room asks little, and its seniors ask" and every man who held back; the talks audit's spokesman card (2026-11-16) gets his own standing and history back, keeping its guard against asking for his own role.
 - **Not asked (real life settles it):** that players ask what the change means for them and keep their own business for the office, that a room answers together, that a pro hides what he feels, that the word gets out the same day.
 - **Proposed, not confirmed:** every size (the spec's "Sizes"), Claude's screen picks.
+- **Proxy picks, GM5 (2026-12-11, Cain asleep, Cain to confirm):** the spec's "Proxy picks, GM5": the position coach speaks on a line to the room that moved it, first, with one man after him; a holdover who came up under the old coach stays silent while his trust in you is under 0.5; against you only when it's nasty; his backing (bond x 0.2) on the lines he speaks; never his own job in front of his players; a question to "Coach" is his; the coordinators and position coaches along the wall at a full team meeting; their faces; a line about them counts as in your office.
 
 ## 47. Coach standing reads the résumé, and its words by place (threads "Make coach standing read real résumés" and "Rank coach standing words by place", 2026-12-09/10)
 
@@ -639,6 +640,14 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 
 - **Asked:** the trace "FBS classes lean on 2-stars" (`docs/trials/fbs-two-stars-trace.md`, PR 1064) asked Cain: "Should the fastest 1 in 1,000 at a position be owed 3 stars instead of 4? My pick: yes." S5 as Cain worded it (2026-10-26): "a 2-star whose timed mix is the fastest 1 in 100 at his position becomes a 3 or 4-star, and the fastest 1 in 1,000 becomes a 4-star".
 - **Proxy pick (2026-12-11, Cain asleep; his night rule, the most realistic option; Cain to confirm):** yes. The fastest 1 in 100 timed at a position are owed 3 stars, the fastest 1 in 1,000 the same (`times::SPEED_FLOOR`); a fourth star comes from the services' own score, where a timed gift counts. Why: owed 4, about 235 kids a class against a 4-star tier of 257 to 372, so speed alone picked 143 of the class of 2027's 257 4-stars (56%) on the seed 411 world, and as many of the services' own 4-stars stepped down; real 4-star lists are led by film and offers. Read on the same rows, labels alone: 0 4-stars by a floor, the FBS mix unchanged (32.0% 2-stars or fewer). It would replace S5's "the fastest 1 in 1,000 becomes a 4-star"; it goes in the superseded table once Cain confirms.
+
+## 51. One talk with a man at a time (Cain's ask, 2026-12-10)
+
+- **Asked (Cain, 2026-12-10, 20:55 UTC):** "if i start a second convo with the same person, the first should be wrapped up, it breaks the immersion of the players/me being somewhere specific".
+- **Changes:** when a talk begins, every other talk under way with someone in its room wraps up the way a goodbye ends it, with what it came to kept (a recruit's talk by its own rule from before: your case stands as you left it). A check-in no longer reopens the one-on-one in your office, and a talk from his page no longer reopens a check-in held at a stop.
+- **Not asked (real life settles it):** a man is in one conversation at a time; a talk you spoke in counts when it ends, one you never spoke in lands nothing; Talk again on the office talk under way is that same talk; a talk set for later hasn't begun and stays.
+- **Proposed, not confirmed:** a room of people (the team, a position room, the council, your staff, the parents, a camp's coaches) is no one man's talk, so it neither wraps up nor is wrapped up by a talk with one of them.
+- **Built** 2026-12-10, merged 2026-12-11 (PR 1033; `persona::talk::wrap::for_new`, `wrap::up`; how it works: `docs/reference/how-it-works/live-talks.md`, "One talk with a man at a time").
 
 ## Superseded decisions
 

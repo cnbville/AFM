@@ -26,24 +26,22 @@ Agreed 2026-12-06 (decisions section 41, `docs/design/custom-promises.md`). PW1 
 
 ## 2. Talks that weigh what you say (WA1-WA5)
 
-Agreed 2026-12-06 (decisions section 40, `docs/design/talk-arguments.md`). WA1 (the weighing for a recruit's talks) merged 2026-12-10 and left the table.
+Agreed 2026-12-06 (decisions section 40, `docs/design/talk-arguments.md`). WA1 (the weighing for a recruit's talks) merged 2026-12-10 and left the table; so did WA2 (people as themselves, real standing on the cards) on 2026-12-11.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| WA2 | Parents, guardians, the caller on the line and agents speak as themselves. Every card shows real standing (offers, ranking, market) | Not started | Nothing (WA1 merged) |
-| WA3 | Honesty that costs you builds a recruit's trust | Not started | WA2 |
+| WA3 | Honesty that costs you builds a recruit's trust | Not started | Nothing (WA2 merged) |
 | WA5 | The weighing for staff, bosses, boosters, agents, GMs and the press. Negotiation's true points move into it with the same results | Not started | Nothing (WA1 merged) |
 
 ## 2c. Group meetings that feel alive (GM1-GM5)
 
-Agreed 2026-12-10, 21:47 UTC ("agree on all"; decisions section 46, `docs/design/group-meetings.md`). One fresh thread each, in this order. GM1 (the fixes and the screen) merged 2026-12-11 (PR 1040) and left the table.
+Agreed 2026-12-10, 21:47 UTC ("agree on all"; decisions section 46, `docs/design/group-meetings.md`). One fresh thread each, in this order. GM1 (the fixes and the screen) merged 2026-12-11 (PR 1040) and left the table. GM5 (your position coach speaks in his room, your staff along the wall) merged 2026-12-11 (PR 1078) and left the table; its proxy picks are in the spec, Cain to confirm.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
 | GM2 | Questions from what's at stake, the answer counted for everyone who shares it, open questions that stay open | Not started | Nothing (GM1 and WA4 merged); WA4's ear changes for it are in `docs/design/talk-arguments.md` section 12 |
 | GM3 | Body language, the spokesman's own story | Not started | Nothing (GM1 merged) |
 | GM4 | A typed meeting moves the portal lean, everyone who held back comes, the word gets out, the men who weren't there | Not started | GM2 |
-| GM5 | Your position coach speaks, your staff in the room | Not started | Nothing (GM1 merged) |
 
 ## 2d. Talks with a person (TD1-TD6)
 
@@ -150,8 +148,7 @@ Agreed 2026-12-10 (Cain: "agree" to all five): one engine lane at a time, in thi
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| D1 | The four-man rush wins late as real ones do (pressured 13%, real 27%; sacked 2.7%, real 6.0%) | Not started | Nothing |
-| D2 | The long dropback: out of the pocket, the drill at its real length, throwaways and scrambles at real | Not started | D1 |
+| D2 | The long dropback: out of the pocket, the drill at its real length, throwaways and scrambles at real | Not started | Nothing (D1 built 2026-12-10: `docs/match-engine.md`, "The four-man rush wins late") |
 | D3 | Third down a passing down for the defense: more blitzes and hits, a passer who waits for routes past the sticks | Not started | D2 |
 | D4 | Underneath zones sink to the sticks on third and long and rally short of them | Not started | D3 |
 
