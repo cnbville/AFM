@@ -389,7 +389,7 @@ fn a_line_to_the_team_reaches_every_man_in_the_room() {
     let w = g.world.as_ref().unwrap();
     let s = scene_of(&g, sid);
     let room = super::room_of(w, &s);
-    let (c, k) = super::super::group::ear(w, &s, &room, "");
+    let (c, k) = super::super::group::ear(w, &s, &room, &super::parts(), "");
     assert_eq!(c.people[0].tag, "p0");
     assert_eq!(k.items[0].1, afm_engine::world::folk::persona::ear::Item::Room);
 }
@@ -485,7 +485,7 @@ fn the_second_man_hears_what_the_first_man_said() {
         let w = g.world.as_ref().unwrap();
         let s = scene_of(&g, sid);
         let room = super::room_of(w, &s);
-        let (c, k) = super::super::group::ear(w, &s, &room, "");
+        let (c, k) = super::super::group::ear(w, &s, &room, &super::parts(), "");
         let tag = |id: u32| {
             k.people.iter().find(|(_, x)| *x == Them::Player(id)).map(|x| x.0.clone()).expect("named on the card")
         };
@@ -836,7 +836,7 @@ fn your_staff_stand_along_the_wall_at_the_team_meeting() {
     let w = g.world.as_ref().unwrap();
     let s = scene_of(&g, sid);
     let room = super::room_of(w, &s);
-    let (card, keys) = super::super::group::ear(w, &s, &room, "");
+    let (card, keys) = super::super::group::ear(w, &s, &room, &super::parts(), "");
     assert!(keys.people.iter().any(|(_, x)| *x == Them::Coach(c)), "{card:?}");
     assert!(keys.people.iter().any(|(_, x)| *x == Them::Coach(old)), "{card:?}");
 }

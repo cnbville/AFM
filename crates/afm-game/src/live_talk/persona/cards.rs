@@ -649,7 +649,9 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
         },
         coach_life: if group { Vec::new() } else { afm_engine::world::folk::persona::home::your_life(w) },
         landed: if group { String::new() } else { landed(w, him, t, &wants_all) },
-        weighed: if group { Vec::new() } else { say.weighed.clone() },
+        // In a room of your players the room's verdict (talk arguments
+        // lane WA4), whoever answers for it; any other room's stays off.
+        weighed: if group && !claims::check::roster::room_of_yours(s) { Vec::new() } else { say.weighed.clone() },
         habits: afm_engine::world::folk::persona::speech::habits(w, him, &folk::scene::your_name(w)),
         openers: openers(s),
         settled: settled(w, s),
@@ -994,14 +996,19 @@ pub fn heard(w: &World, room: &Room, t: &Turn) -> String {
         parts.push(format!("a promise the game can't hold you to ({why})"));
     }
     // Each argument by its verdict (talk arguments item 5); a fact said for
-    // no want of his is a claim.
+    // no want of his is a claim. A room of your players weighs it as one
+    // (lane WA4).
+    let yours = matches!(room.channel, Channel::Group(Group::Team | Group::Position(_) | Group::Council));
     for a in &t.argued {
         use afm_engine::world::folk::persona::ear::Verdict;
-        parts.push(pro.say(match a.verdict {
-            Verdict::Known => "a true argument he knows",
-            Verdict::Trust => "an argument resting on your word",
-            Verdict::Made => "an argument he's heard from you already",
-            Verdict::Caught => "a claim he knows is false",
+        parts.push(pro.say(match (a.verdict, yours) {
+            (Verdict::Known, false) => "a true argument he knows",
+            (Verdict::Known, true) => "a true argument the room knows",
+            (Verdict::Trust, _) => "an argument resting on your word",
+            (Verdict::Made, false) => "an argument he's heard from you already",
+            (Verdict::Made, true) => "an argument the room has heard from you already",
+            (Verdict::Caught, false) => "a claim he knows is false",
+            (Verdict::Caught, true) => "a claim the room knows is false",
         }));
     }
     // A fact said for no want: a lie he caught as you said it reads as one
@@ -1012,7 +1019,7 @@ pub fn heard(w: &World, room: &Room, t: &Turn) -> String {
         t.argued.iter().filter(|a| a.verdict == afm_engine::world::folk::persona::ear::Verdict::Caught).count();
     let caught = t.caught.len().saturating_sub(argued_caught).min(loose);
     if caught > 0 {
-        parts.push("a claim he knows is false".into());
+        parts.push(pro.say(if yours { "a claim the room knows is false" } else { "a claim he knows is false" }));
     }
     if loose > caught {
         parts.push("a claim".into());
