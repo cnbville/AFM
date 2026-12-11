@@ -266,6 +266,11 @@ pub struct Memory {
     /// rounds he has given.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub haggles: Vec<Haggle>,
+    /// Honesty that costs you (talk arguments item 8): who has had which
+    /// kind from you this football year, so each lifts once a year
+    /// (`talk::honest`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub honest: Vec<super::talk::honest::Mark>,
 }
 
 /// A round of haggling kept (talk replies item 15).

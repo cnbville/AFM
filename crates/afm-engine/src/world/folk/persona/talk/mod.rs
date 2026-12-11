@@ -30,6 +30,7 @@ pub mod direction;
 pub mod everyone;
 pub mod feel;
 pub mod hits;
+pub mod honest;
 pub mod items;
 pub mod job;
 pub mod lead;
@@ -50,7 +51,7 @@ pub mod recruit;
 pub mod weigh;
 
 use super::Them;
-use super::ear::{Act, ActKind, Confirm, Ends, HisAsk, Item, Reading, Reply, Resolving, Say, Sized, Turn};
+use super::ear::{Act, ActKind, Confirm, Ends, HisAsk, Item, Landing, Reading, Reply, Resolving, Say, Sized, Turn};
 use super::knowing;
 use super::knows::{Answer, Known, Knows, TellParts, Tells, Topic};
 use super::memory::{HisLie, Line, Secret, Treated};
@@ -980,6 +981,9 @@ impl Resolving for Conversation<'_> {
                     });
                 }
                 Act::Greet => {}
+                // A promise you won't make: a recruit's talk reads it with
+                // the line's honesty (`honest::read`, lane WA3).
+                Act::Decline(_) => {}
                 Act::End => t.ends = Some(Ends::You),
                 // Your word on his future (playtest bug 15): the picks'
                 // outcome and odds, decided now, made real in `apply`.
@@ -1104,6 +1108,15 @@ impl Resolving for Conversation<'_> {
         let hearer = voice;
         if let (Facet::Recruit, Some(s)) = (facet, s) {
             weigh::arguments(w, s, &reading.acts, &wants, &open, trust_of(w, hearer), &mut t);
+            // Honesty that costs you (lane WA3): a hard truth the world
+            // backs is the chip's "be straight", and with a refusal of a
+            // promise you can't back it lifts his trust once a kind a year.
+            // The kinds the line promises: none of them is refused.
+            let later: Vec<Stated> =
+                t.claims.iter().filter(|(_, tr)| *tr == Truth::Later).map(|(f, _)| f.clone()).collect();
+            let mut promised: Vec<String> = self.said.promises.iter().map(|p| p.kind.clone()).collect();
+            promised.extend(recruit::with(w, s).and_then(|x| recruit::standing_promise(&x, &later)).map(|p| p.kind));
+            honest::read(w, s, room, &reading.acts, &wants, &promised, &mut t);
         }
         // You remembered something he told you about his life (personal
         // talk, item 7): a talk where it lands counts for the bond.
@@ -1230,9 +1243,11 @@ impl Resolving for Conversation<'_> {
                 weigh::settle(w, s, &wants, &mut t);
                 // A claim about where he'll stand is a promise (lane 10's
                 // rule): "Heard as" and the voice hear it as one.
+                let later: Vec<Stated> =
+                    t.claims.iter().filter(|(_, tr)| *tr == Truth::Later).map(|(f, _)| f.clone()).collect();
                 if self.said.promises.is_empty()
                     && let Some(x) = recruit::with(w, s)
-                    && let Some(p) = recruit::standing_promise(&x, &facts)
+                    && let Some(p) = recruit::standing_promise(&x, &later)
                     && recruit::promise_counts(w, s, &p)
                 {
                     let words = recruit::promise_weighed(w, s, &p, for_son);
@@ -1250,6 +1265,7 @@ impl Resolving for Conversation<'_> {
                 t.say.released.extend(recruit::released(w, s, &t.hits));
                 let words = weigh::words(w, s, &wants, trust_of(w, hearer), pitched, for_son, &t);
                 t.say.weighed.extend(words);
+                t.say.weighed.extend(honest::words(&t, hearer, for_son));
             }
             (Facet::HsCall, Some(_)) => {}
             (_, Some(s)) => {
@@ -1578,7 +1594,15 @@ impl Resolving for Conversation<'_> {
         // recruit's on your case, a high school call's at its end, anyone
         // else's on his own bars.
         t.landing = match (facet, s) {
-            (Facet::Recruit, Some(s)) => recruit::landing(w, s, room, reading, &t.hits, &wants),
+            (Facet::Recruit, Some(s)) => {
+                // Honesty that lifted his trust helped a little (lane WA3).
+                match recruit::landing(w, s, room, reading, &t.hits, &wants) {
+                    Landing::Untouched | Landing::Nothing if t.honest.iter().any(|x| !x.lifts.is_empty()) => {
+                        Landing::Little
+                    }
+                    l => l,
+                }
+            }
             (Facet::HsCall, Some(_)) => hs_call::landing(him, &t.hits),
             _ => {
                 let committed: Vec<f32> = t.committed.iter().map(|(_, k)| k.trust()).collect();

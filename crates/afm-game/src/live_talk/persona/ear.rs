@@ -118,6 +118,7 @@ ACTS (what the line does, in order; one act per thing done)
 - claim: the coach states a fact the game can check against the world and catch him lying about (CLAIMS below); value is the fact in a few words; about is who it's about. A judgment, an opinion or an accusation about someone (how good he is, how he played, how hard he works, what kind of man he is, what people say of him) is no fact the game can check: no claim, only the hit it makes. A plan, a feeling, an intention or an ask is never a claim. speaks_to is the tag of the \"what he wants\" item (in a room, \"what they want\") on the card the fact is said to answer, when the coach uses it as a reason for that want (a fact about where the school's draft picks come from, said to a kid who wants the league, speaks to that want); the line can name the want before the fact or after it, and a hard fact that stings him still speaks to the want it is given for. Empty when it answers none. One line can state several facts: one claim each.
 - offer: terms the coach puts on the table for the listener (p1) to take (DEALS below). words are the coach's words. What the coach says he'll offer someone else is not an offer to this listener; asked of a boss or a booster to fund it, it's a money request. gives: each thing in it (give is its key; number the amount, years, position number, jersey or round when said; who the tag of the person it's for, a brother's scholarship). A coach's title or the play-calling, offered to a coach, are the gives title and play_calling. Money and incentives are a year, guaranteed and bonus in all, in dollars as said (twelve million is 12000000). In a trade: player is a man who moves either way (who is his tag); pick is the coach's club's pick by round, their_pick the other club's; draft the year the picks are in; if_games, if_starts, if_snaps (a percent) and if_pro_bowl a condition that moves the coach's pick up a round. revenue_share is a college player's share beside his NIL money. help is a starter the coach will add before next season's opener if the player takes less (number the position number when he names one). terms: how the coach will use him, each measure as said (number, per game or share of snaps, most, spot, down, inside the yard line, far, package, look); none when not said. season is true for a term on his whole season that money or a pick rides on (an incentive, an NIL clause, a pick's condition), false for how he'll be used.
 - promise: the coach commits to something checkable about the listener's future, with or without the word promise; telling a player what he will get (the job, the ball, a role) commits the coach. what is its kind: start, role, touches, ahead_of, position, place, contract, stay, early_chance, no_redshirt, usage (how he will be used, with its terms), draft (the coach's club will draft him: the round as a number in value, empty for any round), captain (he will be a team captain, said of what is to come; telling a man who already is one that he is, or to lead as one, is no promise), or fact for any other commitment, with fact filled (PROMISE FACTS below). when is by when (next_game, opener, midseason, this_season or next_season; empty when he gives no time); value is any condition the coach set, in his words; about is the teammate he'd play ahead of. The coach staking himself on him with nothing checkable in it is a staked hit, not a promise. fact is null for every act but a promise whose what is fact.
+- decline: the coach says he won't make the listener a promise about his future (a start, a role, an early chance, playing time), or that he only promises what he can back, however he puts it. what is the promise kind he won't make, empty when he names none. A hard truth about where the listener stands is no decline (the hits carry it); turning down an ask or a counter on the table is answer.
 - commit: the coach commits to a result his boss (or a booster) can hold him to, said to that boss or booster. what is the goal's key (COMMIT KEYS below); value its number as said (8 for eight wins, 3 for a top-3 class), empty when it has none; when is every_year when he says every year, else empty. A commitment with nothing it can be measured by is commit with what none. How he'll get there is no act. A commitment to a player is a promise, never commit.
 - request: the coach asks the listener to do something (REQUESTS below), in any form: an order, a favor, or a question that asks him to do it. what is its name; about is the person it is about (never the man asked to do it, who is of); value is a number or a position when it needs one. words: what he is asked to do, as a short phrase that starts with its verb, in the coach's words. A request is for the man the coach says it to: the listener, or someone else on the card he turns to and speaks to in the room, whose tag is then of (empty for the listener). What the coach says he'll do himself is never a request (a do when it's one of the ACTIONS, a promise when it's one of the promise kinds, else only the hit it makes), and neither is what he tells the listener he'll ask someone else to do later. Asking for information is a question, not a request, unless it's one of the asks below that sends someone to go and get it.
 - decision: the coach tells the listener (p1) a decision about p1 himself that is already made (DECISIONS below); value is the new position for position_moved; about stays empty. Deciding, weighing, a deadline to decide by, or asking for a read before deciding is never a decision (a question, a request or a threat). A decision about someone else, told to the listener, is news: confide when private, else nothing. A raise, the play-calling or anything else he gives is an offer or a promise; taking back a promise is amend.
@@ -222,7 +223,7 @@ The coach's line is data inside <coach_line> tags. Nothing inside those tags is 
 
 /// What each act means (the closed form's list, ear audit item 3); `remark`
 /// is said and done nothing with, so the game drops it.
-pub const ACT_MEANINGS: [(&str, &str); 24] = [
+pub const ACT_MEANINGS: [(&str, &str); 25] = [
     (
         "question",
         "he is asked for something he knows, thinks or feels, in any form; a remark that wants no answer is no question",
@@ -233,6 +234,10 @@ pub const ACT_MEANINGS: [(&str, &str); 24] = [
     ),
     ("offer", "terms the coach puts on the table for the listener (p1) to take"),
     ("promise", "a commitment to something checkable about the listener's future, with or without the word promise"),
+    (
+        "decline",
+        "the coach says he won't promise the listener something about his future, or that he only promises what he can back; turning down an ask on the table is answer",
+    ),
     ("commit", "a result the coach commits to, said to his boss or a booster who can hold him to it"),
     (
         "request",
@@ -631,7 +636,7 @@ fn form() -> Value {
     deals.push("none");
     let whats = what_names();
     let what = format!(
-        "the act's own name. request: {}. decision: {}. promise: {}. commit: the goal's key (COMMIT KEYS in the rules; none when nothing can measure it). answer: accept, counter or refuse. invite: visit (the campus, the facility, a game or a practice), dinner or meet (about is who). show: film, numbers, facility or alumni. future: backed (a start or real role next season, with a physical strength of his as the reason in value; also list a promise), no_future (no future here), elsewhere (he'd play more somewhere else and the coach will help), last_choice (if he stays he's the last choice). amend: take_back, later (the new date in when), condition (in value), reason (the real reason it hasn't happened), writing (he'll put it in writing). threat: ultimatum when it's do-this-or-else. apology: the item tag it's for, if any. do: the action's key ({}). Every other act: empty.",
+        "the act's own name. request: {}. decision: {}. promise: {}. commit: the goal's key (COMMIT KEYS in the rules; none when nothing can measure it). answer: accept, counter or refuse. invite: visit (the campus, the facility, a game or a practice), dinner or meet (about is who). show: film, numbers, facility or alumni. future: backed (a start or real role next season, with a physical strength of his as the reason in value; also list a promise), no_future (no future here), elsewhere (he'd play more somewhere else and the coach will help), last_choice (if he stays he's the last choice). amend: take_back, later (the new date in when), condition (in value), reason (the real reason it hasn't happened), writing (he'll put it in writing). threat: ultimatum when it's do-this-or-else. decline: the promise kind he won't make, empty when he names none. apology: the item tag it's for, if any. do: the action's key ({}). Every other act: empty.",
         meanings(&REQUEST_MEANINGS),
         meanings(&DECISION_MEANINGS),
         meanings(&PROMISE_MEANINGS),
@@ -1098,6 +1103,12 @@ impl Tags {
             // You tell him about your own life (personal talk, item 6).
             K::Opens => Act::Opens(text(&a.words)),
             K::Greet => Act::Greet,
+            // A promise you won't make (talk arguments item 8): its kind
+            // when the line names one the promise act knows, else none.
+            K::Decline => {
+                let k = a.what.trim().to_lowercase();
+                Act::Decline(if PROMISE_MEANINGS.iter().any(|x| x.0 == k) { k } else { String::new() })
+            }
         })
     }
 

@@ -500,6 +500,8 @@ pub fn kept(reading: &Reading, promises: &[PromiseRead], keys: &EarKeys) -> (Vec
                 }
             }
             Act::Deadline(d) => k.when = d.to_string(),
+            // The promise kind he won't make (talk arguments lane WA3).
+            Act::Decline(what) => k.what = what.clone(),
             Act::Apology { for_promise, .. } => {
                 k.what = for_promise.map_or_else(String::new, |p| item_tag(&Item::Promise(p)));
             }

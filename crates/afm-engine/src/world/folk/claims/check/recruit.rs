@@ -91,8 +91,21 @@ pub fn check(w: &World, s: &Scene, stated: &Stated) -> Truth {
 pub fn read(w: &World, s: &Scene, f: &Stated) -> Found {
     let Some((i, id, j, transfer)) = who(w, s) else { return Found::UNKNOWN };
     let v = f.value.to_lowercase();
-    // Where he will stand is a promise about what he'll see.
     if STANDING.contains(&f.kind.as_str()) && (f.about.is_none() || f.about == Some(id)) {
+        // Who comes back at his spot: the public roster, whether the ear
+        // tags it as about the room or about him (what it means for him).
+        // It was read as where he'd stand, a promise of a role (lane WA3).
+        if let Some(t) = room(w, i, j, &v) {
+            return Found::now(t);
+        }
+        // Words that shut him out of the place ("you won't start as a
+        // freshman", "behind two juniors") are a hard truth about his role,
+        // checked on the room at his spot as he can see it: never a promise
+        // of a start (talk arguments item 8).
+        if shut_out(&v) {
+            return Found::now(truth(crate::world::folk::pitch::place_shut(w, s)));
+        }
+        // Where he will stand is a promise about what he'll see.
         return Found::now(Truth::Later);
     }
     let his = f.about.is_none() || f.about == Some(id);
@@ -100,10 +113,6 @@ pub fn read(w: &World, s: &Scene, f: &Stated) -> Found {
         "record" => record(w, i, j, &v).map_or(Found::UNKNOWN, Found::now),
         "nil_amount" | "money" if his => money(w, i, j, transfer, &v),
         "status" => f.about.and_then(|a| status(w, i, j, a, &v)).map_or(Found::UNKNOWN, Found::now),
-        // Who comes back at his spot, said as a number: the public roster.
-        "depth_rank" | "role" | "snaps_share" if f.about.is_none() => {
-            room(w, i, j, &v).map_or(Found::UNKNOWN, Found::now)
-        }
         // His own standing, which he knows as well as anyone (talk
         // arguments item 2): his offers, his ranking, his own season. Who
         // is after him is the same record (the schools that offered him
@@ -118,6 +127,17 @@ pub fn read(w: &World, s: &Scene, f: &Stated) -> Found {
         "young_players" => young(w, i, j, &v).map_or(Found::UNKNOWN, Found::now),
         _ => Found::UNKNOWN,
     }
+}
+
+/// Words that shut a recruit out of the place a standing claim names: a
+/// "not" ("won't start"), a man ahead of him, a redshirt, a backup's job,
+/// or a drop down the room (`truth::DEMOTION`). Proposed, not confirmed.
+pub fn shut_out(v: &str) -> bool {
+    let t = tokens(&v.to_lowercase());
+    let no = t.iter().any(|x| {
+        matches!(x.as_str(), "not" | "never" | "cannot" | "behind" | "redshirt" | "backup") || x.ends_with("n't")
+    });
+    no || crate::world::folk::claims::truth::demotion(v)
 }
 
 /// The words of a fact, lower case, letters and digits only.
@@ -586,12 +606,22 @@ fn status(w: &World, i: usize, j: usize, about: u32, v: &str) -> Option<Truth> {
 /// back at corner"): the fact sheet's room. Fewer than really stay is
 /// false; that many or more is true.
 fn room(w: &World, i: usize, j: usize, v: &str) -> Option<Truth> {
-    if !["back", "return", "staying", "stay"].iter().any(|x| v.contains(x)) {
+    let t = tokens(v);
+    let back = ["back", "return", "returns", "returning", "returner", "returners", "staying", "stay", "stays"];
+    if !t.iter().any(|x| back.contains(&x.as_str())) {
         return None;
     }
-    let n = number(v)?;
     let sheet = claims::recruit(w, i, j, Ear::Himself);
-    let staying: f64 = sheet.get(Kind::Room)?.get("staying")?.parse().ok()?;
+    let p = sheet.get(Kind::Room)?;
+    let staying: f64 = p.get("staying")?.parse().ok()?;
+    // "Both", or the starters with no number ("our starting corners come
+    // back"): a fact about the room all the same (lane WA3's replays read
+    // "both of our starting corners come back" as a promise of a start).
+    let n = match number(v).or_else(|| t.iter().any(|x| x == "both").then_some(2.0)) {
+        Some(n) => n,
+        None if v.contains("start") => p.get("starters")?.parse().ok()?,
+        None => return None,
+    };
     Some(if n < staying { Truth::False } else { Truth::True })
 }
 

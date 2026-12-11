@@ -58,6 +58,8 @@ pub enum ActKind {
     /// A hello, "nice to meet you", "how you doing", welcome: the small
     /// talk people open with (personal talk, first meetings).
     Greet,
+    /// You won't make him a promise you can't keep (talk arguments item 8).
+    Decline,
     /// One of the game's own actions, said in the talk (talk replies item
     /// 13): a project, a focus, a depth chart spot, a move a screen makes.
     /// The game's side reads and runs it (`afm-game`, `persona::actions`);
@@ -166,6 +168,11 @@ pub enum Act {
     /// A hello or a little small talk before anything else: never a dodge
     /// of his question (personal talk, first meetings).
     Greet,
+    /// You won't make him a promise you can't keep (talk arguments item 8):
+    /// the kind you won't promise in the promise act's words (`start`,
+    /// `role`, `early_chance`...), empty when you named none. The game
+    /// judges whether you could have backed it (`talk::honest`).
+    Decline(String),
 }
 
 /// How a line changes a promise you made him.
@@ -228,6 +235,7 @@ impl Act {
             Act::Amend(_) => ActKind::Amend,
             Act::Opens(_) => ActKind::Opens,
             Act::Greet => ActKind::Greet,
+            Act::Decline(_) => ActKind::Decline,
         }
     }
 }
@@ -287,6 +295,11 @@ pub enum How {
     /// `talk::leverage::judge`). Set by the game, never by the ear: it costs
     /// no trust, and it hits home.
     Pressed,
+    /// Straight with him: a hard truth about your own program or his place
+    /// in it, on a want of his, that the world backs (talk arguments item
+    /// 8, `talk::honest`). Set by the game, never by the ear: it is the
+    /// chip's "be straight", no pull and no trust lost.
+    Straight,
 }
 
 /// One hit: which real item, how, and on whom in the room.
@@ -651,6 +664,10 @@ pub struct Turn {
     /// desk makes it in `apply`, after "Heard as" is read (talk arguments,
     /// fixed along the way 2).
     pub pledged: Vec<String>,
+    /// Honesty that costs you (talk arguments item 8, `talk::honest`): each
+    /// kind the line was straight in, and who it lifts (each once a kind a
+    /// year), made real in `apply`.
+    pub honest: Vec<super::talk::honest::Straight>,
     /// How the one who answers feels about what you just said (talk
     /// direction item 8, lane TD4): this line's feeling, or one an earlier
     /// line left that is still the stronger (`talk::feel::felt`).
