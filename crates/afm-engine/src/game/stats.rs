@@ -272,9 +272,10 @@ pub struct PlayRecord {
     /// from results reads it for his throw-on-the-move rating.
     #[serde(default)]
     pub moving: bool,
-    /// The passer was out of the pocket when the dropback ended (FTN's
-    /// charting flag, lane EG7): outside the tackle box at the throw or the
-    /// sack, on the scramble drill, or scrambling.
+    /// The passer left the pocket on the dropback (FTN's charting flag,
+    /// lane EG7): he got outside the tackle box with the ball, or
+    /// scrambled. Until lane D2 a break-out counted from the moment he
+    /// decided to go, still inside the box.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub out_of_pocket: bool,
     /// What fire did on the play (coach fire): the big hit, the spark, the

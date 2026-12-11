@@ -949,6 +949,10 @@ mod replay_tests;
 mod landing_tests;
 
 #[cfg(test)]
+#[path = "felt_tests.rs"]
+mod felt_tests;
+
+#[cfg(test)]
 #[path = "personal_tests.rs"]
 mod personal_tests;
 
@@ -995,3 +999,7 @@ mod speaker_tests;
 #[cfg(test)]
 #[path = "pronoun_tests.rs"]
 mod pronoun_tests;
+
+#[cfg(test)]
+#[path = "lead_tests.rs"]
+mod lead_tests;

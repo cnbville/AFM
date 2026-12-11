@@ -407,8 +407,18 @@ fn landed(w: &World, me: Them, him: Them, t: &Turn, wants: &[afm_engine::world::
     if t.dodged {
         parts.push(format!("{} didn't answer what you asked", c.he()));
     }
+    // Sized by what it means to him (talk direction item 8, lane TD4): big
+    // news his way, or a blow, reads bigger than small talk that landed.
+    // Before, one scale held small talk and life-changing news alike.
+    let big = t.felt.as_ref().filter(|f| f.who == me && f.age() == 0 && f.now >= talk::feel::FELT_BIG);
+    let big_good = big.is_some_and(|f| f.feeling.good());
+    let big_bad = big.is_some_and(|f| !f.feeling.good());
     let sat = match t.landing {
         Landing::Untouched => "",
+        Landing::Landed if big_good => "it means a lot to you",
+        Landing::Little if big_good => "it eases you",
+        Landing::Cost if big_bad => "it doesn't sit well with you",
+        Landing::Missed if big_bad => "it hits you hard",
         Landing::Landed => "it eases you",
         Landing::Little => "it helps a little",
         Landing::Nothing => "it doesn't move you",
@@ -423,6 +433,153 @@ fn landed(w: &World, me: Them, him: Them, t: &Turn, wants: &[afm_engine::world::
         parts.push(c.say(sat));
     }
     parts.join("; ")
+}
+
+/// How he feels about what the coach said (talk direction item 8, lane
+/// TD4), in his own terms: "That caught you off guard, and you're really
+/// glad: it's about the offensive coordinator job. You let it show". On
+/// the next line it's "still" there, then a little of it; gone after three
+/// lines. Empty in small talk, in a room, and for anyone but the one who
+/// feels it. `me` answers for `him` when they differ (a parent).
+fn felt(w: &World, me: Them, him: Them, t: &Turn) -> String {
+    use afm_engine::world::folk::persona::ear::Item;
+    use afm_engine::world::folk::persona::talk::feel::{self, About};
+    use afm_engine::world::folk::persona::wants::WantKind as K;
+    let Some(f) = t.felt.as_ref().filter(|f| f.who == me && f.now > 0.0) else { return String::new() };
+    let c = pronoun::you(w);
+    let son = me != him;
+    let his = pronoun::of(w, him);
+    // His own things are "your"; on a parent's card the son's are his.
+    let own = |x: String| if son { x.replace("your ", &format!("{} ", his.his())) } else { x };
+    let about = match &f.about {
+        // An interview's job (talk direction TD2): "the offensive
+        // coordinator job".
+        About::Want(K::Career) if talk::job::of_them(w, him).is_some() => {
+            talk::job::of_them(w, him).map(|j| j.words()).unwrap_or_default()
+        }
+        About::Want(k) => own(match k {
+            K::Role => "your role".into(),
+            K::Money => "your pay".into(),
+            K::Security => "your place: a spot or a job that lasts".into(),
+            K::Winning => "winning".into(),
+            K::Place => "being close to home".into(),
+            K::Development => "getting better".into(),
+            K::Academics => "your classes and your degree".into(),
+            K::Name => "the program's name".into(),
+            K::Loyalty => "your loyalty to this team".into(),
+            K::Family => "your family".into(),
+            K::Friends => "your friends on the team".into(),
+            K::Fee => "your fee".into(),
+            K::Career => "your own next step".into(),
+            K::Scheme => "your say in the scheme".into(),
+            K::Club => "your club's plans".into(),
+            K::Goals => format!("your goals for {}", c.him()),
+            K::Booster(_) => "what your money buys".into(),
+            K::Kids => "your kids' futures".into(),
+            K::Draft => "the draft".into(),
+            K::Players => "your players coming with you".into(),
+            K::Time => format!("time with {}", c.him()),
+        }),
+        About::Item(Item::Pride) if son => format!("how {} sees {}", c.he(), his.him()),
+        About::Item(Item::Pride) => format!("how {} sees you", c.he()),
+        About::Item(Item::Family) => "your family".into(),
+        About::Item(Item::Life) => own("your life away from football".into()),
+        // What he told you, or a question of his you left unanswered.
+        About::Item(Item::HisWord) => "being heard".into(),
+        About::Item(Item::Promise(_)) if son => format!("{} promise to your family", c.his()),
+        About::Item(Item::Promise(_)) => format!("{} promise to you", c.his()),
+        About::Item(x) => items::short(w, him, x),
+    };
+    let age = f.age();
+    let band = if f.now >= feel::FELT_BIG {
+        2
+    } else if f.now >= feel::FELT_CLEAR {
+        1
+    } else {
+        0
+    };
+    let first: String = if age > 0 {
+        if f.now >= feel::FELT_CLEAR { felt_still(f.feeling) } else { felt_trace(f.feeling) }.to_string()
+    } else {
+        let phrase = felt_phrase(f.feeling, band);
+        if f.surprise >= 0.6 && band > 0 {
+            format!("That caught you off guard, and {phrase}")
+        } else if f.surprise >= 0.3 && band > 0 {
+            format!("You didn't quite see that coming, and {phrase}")
+        } else {
+            phrase.to_string()
+        }
+    };
+    let shows = if f.shows >= 0.75 {
+        "You let it show"
+    } else if f.shows >= 0.5 {
+        "It shows, your way"
+    } else {
+        "You keep most of it to yourself: only a little shows"
+    };
+    let why = if about.is_empty() { String::new() } else { format!(": it's about {about}") };
+    afm_engine::text::upper_first(&format!("{first}{why}. {shows}"))
+}
+
+/// A feeling as it comes, by its size: 2 big, 1 clear, 0 slight.
+fn felt_phrase(f: talk::feel::Emotion, band: u8) -> &'static str {
+    use talk::feel::Emotion::*;
+    match (f, band) {
+        (Glad, 2) => "you're really glad",
+        (Glad, 1) => "you're glad",
+        (Glad, _) => "it pleases you a little",
+        (Proud, 2) => "it makes you proud",
+        (Proud, 1) => "it makes you feel good about yourself",
+        (Proud, _) => "it pleases you a little",
+        (Touched, 2) => "it moves you",
+        (Touched, 1) => "it touches you",
+        (Touched, _) => "it's nice to hear",
+        (Relieved, 2) => "it's a weight off you",
+        (Relieved, 1) => "you're relieved",
+        (Relieved, _) => "it eases your mind a little",
+        (Hurt, 2) => "it really hurts",
+        (Hurt, 1) => "it hurts",
+        (Hurt, _) => "it smarts a little",
+        (Angry, 2) => "it makes you angry",
+        (Angry, 1) => "it gets your back up",
+        (Angry, _) => "it rubs you the wrong way",
+        (LetDown, 2) => "it's a real blow",
+        (LetDown, 1) => "you're disappointed",
+        (LetDown, _) => "you're a little let down",
+        (Shaken, 2) => "it shakes you",
+        (Shaken, 1) => "it unsettles you",
+        (Shaken, _) => "it gives you pause",
+    }
+}
+
+/// A feeling a line later, still clear.
+fn felt_still(f: talk::feel::Emotion) -> &'static str {
+    use talk::feel::Emotion::*;
+    match f {
+        Glad => "you're still glad",
+        Proud => "you still feel good about it",
+        Touched => "it's still with you",
+        Relieved => "you're still relieved",
+        Hurt => "it still hurts",
+        Angry => "you're still angry",
+        LetDown => "you're still disappointed",
+        Shaken => "you're still shaken",
+    }
+}
+
+/// What's left of a feeling as it fades.
+fn felt_trace(f: talk::feel::Emotion) -> &'static str {
+    use talk::feel::Emotion::*;
+    match f {
+        Glad => "a little of the gladness is still with you",
+        Proud => "a little of the pride is still with you",
+        Touched => "a little of it is still with you",
+        Relieved => "a little of the relief is still with you",
+        Hurt => "it still smarts a little",
+        Angry => "a little of the anger is still with you",
+        LetDown => "a little of the disappointment is still with you",
+        Shaken => "it still unsettles you a little",
+    }
 }
 
 /// A released line in the words of the one who answers: one that starts
@@ -454,6 +611,22 @@ fn openers(s: &Scene) -> Vec<String> {
     }
     let from = out.len().saturating_sub(OPENERS);
     out.split_off(from)
+}
+
+/// His way of talking (talk replies item 8), and what he calls you on
+/// this line: nothing when one of his last two lines called you something
+/// (talk direction item 5: at most one line in three, never two running).
+fn habits(w: &World, s: &Scene, me: Them) -> Vec<String> {
+    use afm_engine::world::folk::persona::speech;
+    let you = folk::scene::your_name(w);
+    let mut out = speech::habits(w, me, &you);
+    let name = channels::name(w, me);
+    let last: Vec<&str> =
+        s.lines.iter().rev().filter(|l| l.by > 1 && l.name == name).take(2).map(|l| l.text.as_str()).collect();
+    if speech::addressed(&last, &you) {
+        speech::rest(&mut out);
+    }
+    out
 }
 
 /// The voice's card from the game's turn.
@@ -533,6 +706,15 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
     } else {
         talk::leverage::read(w, Some(s), holder)
             .map(|l| l.card(&afm_engine::world::folk::persona::makeup::makeup(w, holder)))
+            .unwrap_or_default()
+    };
+    // Who leads and the power between you (talk direction lane TD1): the
+    // one who answers, in the coach's own pronouns.
+    let lead = if group {
+        Vec::new()
+    } else {
+        talk::lead::read(w, s, room, holder)
+            .map(|l| l.card().iter().map(|x| pronoun::you(w).say(x)).collect())
             .unwrap_or_default()
     };
     if group {
@@ -693,6 +875,7 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
         },
         stakes,
         leverage,
+        lead,
         respect: talk::leverage::respect_words(w, holder),
         room: room_words,
         swears,
@@ -734,10 +917,13 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
         },
         coach_life: if group { Vec::new() } else { afm_engine::world::folk::persona::home::your_life(w) },
         landed: if group { String::new() } else { landed(w, me, him, t, &wants_all) },
+        // How he feels about what you said, while it lasts (talk direction
+        // lane TD4). In front of the room he answers for the group.
+        felt: if group { String::new() } else { felt(w, me, him, t) },
         // In a room of your players the room's verdict (talk arguments
         // lane WA4), whoever answers for it; any other room's stays off.
         weighed: if group && !claims::check::roster::room_of_yours(s) { Vec::new() } else { say.weighed.clone() },
-        habits: afm_engine::world::folk::persona::speech::habits(w, me, &folk::scene::your_name(w)),
+        habits: habits(w, s, me),
         openers: openers(s),
         settled: settled(w, s),
         so_far: so_far(s),
@@ -916,6 +1102,12 @@ impl VoiceCard {
                 out.push_str(&format!("~ {}.\n", x.trim().trim_end_matches('.')));
             }
         }
+        if !self.lead.is_empty() {
+            out.push_str("Who leads this talk (how you carry yourself in it):\n");
+            for x in &self.lead {
+                out.push_str(&format!("~ {}.\n", x.trim().trim_end_matches('.')));
+            }
+        }
         let mut put = |k: &str, v: &str| {
             let v = v.trim().trim_end_matches('.');
             if !v.is_empty() {
@@ -950,6 +1142,7 @@ impl VoiceCard {
         }
         put("Say this, not the truth", &self.lie);
         put("How the coach's line landed with you (let your answer show it, never say it)", &self.landed);
+        put("How you feel right now (let it come through your way, as much as it shows, never name it)", &self.felt);
         if !self.weighed.is_empty() {
             // Talk arguments item 5: the verdict and its reason, never a
             // stock line ("Words are cheap, Coach. I've heard promises
@@ -1190,6 +1383,11 @@ pub fn heard(w: &World, room: &Room, t: &Turn) -> String {
     // asked for something he can measure).
     for (_, took) in &t.committed {
         parts.push(pro.say(took.heard()));
+    }
+    // Your own business before he was done with his, in a talk he leads
+    // holding more of the power (talk direction lane TD1).
+    if t.past_lead {
+        parts.push(format!("you pushed past {} lead", pro.his()));
     }
     if t.dodged {
         parts.push(format!("you didn't answer {} question", pro.his()));

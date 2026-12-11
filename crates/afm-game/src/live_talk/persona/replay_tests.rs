@@ -190,6 +190,11 @@ fn script(facet: &str) -> &'static str {
         "oc" => {
             "I've watched the tape from last season. The offense wasn't good enough.|So convince me to let you stay OC.|Why did the run game fall apart late in the year?|What would you change with this group?|I'm letting you go. I appreciate what you did here."
         }
+        // A player called into your office about a rule break (talk
+        // direction TD1: in Cain's discipline meeting Pinkney spoke first).
+        "pinkney" => {
+            "Sit down. You know why you're here?|Walk me through Friday night.|That's not good enough. You're running at 6 every morning this week, and you sit the first quarter Saturday.|Anything else you want to tell me?"
+        }
         // Cain's holdover defensive coordinator (2026-12-09, leverage lane
         // LV1), word for word: two seasons, 9-16, 38 points a game given up,
         // his deal ending. "Any coach in this position should offer their
@@ -509,6 +514,16 @@ fn open(facet: &str) -> Option<(Game, u32)> {
             ok(&mut g, "people_scene", json!({ "id": sid }));
             Some((g, sid))
         }
+        "pinkney" => {
+            let (mut g, _, him) = game("replay-pinkney", true);
+            let id = super::lead_tests::rule_break(&mut g, him);
+            if let Some(s) = g.world.as_ref().unwrap().folk.scenes.iter().find(|s| s.id == id) {
+                for l in &s.held {
+                    println!("  [held for his first answer] {}", l.text);
+                }
+            }
+            Some((g, id))
+        }
         "mcneil" => {
             let (mut g, _, _) = game("replay-mcneil", true);
             let (_, sid) = super::leverage_tests::mcneil(&mut g, (4, 8), 456)?;
@@ -720,6 +735,7 @@ const FACETS: &[&str] = &[
     "senior",
     "oc",
     "mcneil",
+    "pinkney",
     "team",
     "first_meeting",
     "position_room",

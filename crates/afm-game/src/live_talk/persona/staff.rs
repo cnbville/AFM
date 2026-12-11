@@ -135,5 +135,6 @@ pub fn speaking(
     vc.lie.clear();
     vc.holding_back = false;
     vc.landed.clear();
+    vc.felt.clear();
     (vc, t2, crowd::staff_words(w, c, b))
 }

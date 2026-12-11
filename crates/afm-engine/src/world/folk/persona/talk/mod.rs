@@ -31,6 +31,7 @@ pub mod feel;
 pub mod hits;
 pub mod items;
 pub mod job;
+pub mod lead;
 pub mod leverage;
 pub mod own_game;
 pub mod stakes;
@@ -315,6 +316,9 @@ impl Resolving for Conversation<'_> {
         if reading.not_talk {
             t.patience = self.parts.feel.patience(w, lead, &open, &t, feel::Progress::Nowhere);
             t.say.released.push("He doesn't follow what you mean.".into());
+            // How he felt about your last line is still with him (talk
+            // direction lane TD4).
+            t.felt = if crowd { None } else { feel::carry(&open, voice) };
             return t;
         }
         let wants = self.parts.wanting.wants(w, him);
@@ -1420,6 +1424,41 @@ impl Resolving for Conversation<'_> {
             turned.answered = f.answered();
         }
         settle_words(w, him, &mut t);
+        // Your own business pushed past the lead of a man who leads the
+        // talk and holds more of the power (talk direction lane TD1, item
+        // 4: the boss in his goals meeting, a booster at his table): a
+        // little trust, once a talk, never once he gave you the floor.
+        if !crowd
+            && !open.past_lead
+            && lead::pushes(reading)
+            && let Some(sc) = s
+            && !lead::gave_room(sc)
+            && lead::read(w, sc, room, him).is_some_and(|l| l.over_you())
+        {
+            t.past_lead = true;
+            t.hits.push(Sized {
+                hit: super::ear::Hit { on: him, item: Item::Manner, how: super::ear::How::Stung },
+                trust: lead::PAST_LEAD,
+                mood: 0.0,
+                faded: false,
+            });
+            t.say.heard.push("He pushed his own business before you were done with yours".into());
+        }
+        // His first words, held while you led the talk in (talk direction
+        // lane TD1, item 3): he says them now, after he answers you, with
+        // the tell your read caught as he sat down.
+        if !crowd
+            && let Some(sc) = s
+            && !sc.held.is_empty()
+        {
+            t.say.released.extend(lead::held_words(&sc.held));
+            if t.say.tell.is_empty()
+                && let Some(x) = sc.held.iter().find_map(|l| l.tell.clone())
+            {
+                t.say.tell = x;
+            }
+            t.held = true;
+        }
         t.speaker = channels::speaker(room, reading);
         // A room: who answered, who answers after, who held back; no one
         // man's tell stands for the room (group talks, items 5, 7 and 8).
@@ -1501,6 +1540,14 @@ impl Resolving for Conversation<'_> {
         if t.say.tell.is_empty() && !crowd {
             t.say.tell = hits::tell(w, him, t.landing);
         }
+        // How he feels about what you just said (talk direction item 8,
+        // lane TD4): the strongest thing the line did to the one who
+        // answers, by what it means to him and how much it surprised him,
+        // or how an earlier line still sits with him. Rooms read their men
+        // their own way (group meetings).
+        if !crowd {
+            t.felt = feel::felt(w, him, voice, &open, &t, &wants, &reading.acts);
+        }
         let _ = facts;
         t
     }
@@ -1531,6 +1578,10 @@ impl Resolving for Conversation<'_> {
             sc.you(&you, self.said.words.clone());
             if let Some(l) = sc.lines.last_mut() {
                 l.typed = Some(self.said.words.clone());
+            }
+            // His held first words go into his answer to this line.
+            if t.held {
+                sc.held.clear();
             }
         }
         // Every sized hit: trust now, mood on the scene's running total for
@@ -2249,7 +2300,10 @@ fn home_turn(
     let mut recent = store::told_since(w, him, super::home::AGAIN_DAYS);
     told.extend(t.shared.iter().map(|x| x.0));
     recent.extend(t.shared.iter().map(|x| x.0));
-    let q = super::home::Asked { told: &told, recent: &recent, asked, same, closed: open.closed || t.closed };
+    // A feeling an earlier line left opens or closes him (talk direction
+    // lane TD4): glad or touched he tells a little more, hurt or angry less.
+    let lift = open.felt.as_ref().filter(|f| f.who == him).map_or(0.0, |f| f.lift(open.lines));
+    let q = super::home::Asked { told: &told, recent: &recent, asked, same, closed: open.closed || t.closed, lift };
     let a = super::home::answer(w, him, words, q);
     t.say.released.extend(a.released);
     if a.again {

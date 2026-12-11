@@ -890,7 +890,12 @@ pub(crate) fn speak_first(w: &mut World, s: &mut Scene, i: usize) {
     };
     let tell = tp::stance_tell(&pt, st, talks::sharpness(w));
     let name = w.people[i].name.clone();
+    let from = s.lines.len();
     s.them(&name, line, tell);
+    // You called him in, so you speak first (talk direction lane TD1, Cain's
+    // discipline meeting): in a talk you can type in, this is what he came
+    // in ready to say, on his first answer.
+    scene::hold_first(w, s, from);
 }
 
 /// His words when the bank has none his voice can say: nothing in them
