@@ -496,6 +496,7 @@ Items 23 and 24 in `talk/reach.rs`, `wanting::raw`, `everyone::support` and `ite
 
 - **What changes:** the leaders come by your office one at a time, as the scene says. Each has his own talk and card, and each hears only what you say to him.
 - **In the code:** `folk/takeover.rs`, `leaders` (one `Who::Group`) and its step "Your office, one at a time".
+- **Built (lane TD15, 2026-12-11):** one meeting a captain on the takeover's agenda, him alone in your office (a club's captains on the phone), each with his own talk, card and picks; the high school's seniors who lead stay together in the weight room, as the place says. How it works: `docs/reference/how-it-works/live-talks.md`, "Captains one at a time". Claude's picks, proposed, not confirmed: (1) in the winter rush they come by 15 to 30 minutes apart between 9:30 and 11:00; (2) each meeting's two picks keep the old room's sizes for one man (carry the message +0.04 trust; take your time with him +0.07 and an hour); (3) a man filled in before any vote is titled "a leader in the room", not "a captain"; (4) a man gone from the roster before his meeting takes it off your calendar; (5) the ideas: how he took the change, what he hears in the locker room, what he needs from you, help leading the room.
 
 ### Lanes (proposed, not confirmed)
 

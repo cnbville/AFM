@@ -278,6 +278,14 @@ fn meeting_ideas(w: &World, s: &Scene, him: Them, read: &after::After) -> Option
             add(&mut out, "Thank you for what you gave this program.".into());
             add(&mut out, "What can I do to help you land somewhere?".into());
         }
+        // A captain alone in your office, or on the phone (talk direction
+        // TD15): what he hears, what he needs and the room he leads.
+        (SceneKind::Leaders, Them::Player(_)) => {
+            add(&mut out, "How did you take the change?".into());
+            add(&mut out, "What are you hearing in the locker room?".into());
+            add(&mut out, "What do you need from me?".into());
+            add(&mut out, "I need you to help me lead this room.".into());
+        }
         (SceneKind::Reference, _) => {
             let c = w.coaches.get(s.a as usize)?;
             let name = c.name.split_whitespace().next().unwrap_or("him").to_string();
