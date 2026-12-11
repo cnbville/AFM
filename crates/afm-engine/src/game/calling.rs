@@ -453,6 +453,13 @@ pub struct Situation {
     pub concede: bool,
     pub def_ease: f64,
     pub def_concede: bool,
+    /// The typical coach's read at the same score and time (`garbage::Read`):
+    /// the real calls already hold it, so the offense's own read counts
+    /// only as far as it parts from it.
+    #[serde(default)]
+    pub typical_ease: f64,
+    #[serde(default)]
+    pub typical_concede: bool,
     /// Below the NFL: calls start from the real college habits.
     pub college: bool,
     /// The league's lean toward passing (the other leagues' books, X7).
@@ -516,13 +523,20 @@ impl Situation {
         }
     }
     /// The offense needs to stop the clock. A team that has decided the game
-    /// is won, or lost, doesn't.
+    /// is won, or lost, doesn't. Behind late, the clock is short for the
+    /// scores it still needs (late-game calling, realism audit item 11): one
+    /// score needs only the last two minutes' drill, and each more score
+    /// needs another drive and the ball back (`HURRY_SCORE`). Real NFL sides
+    /// down one score throw 50-61% of first and second downs from 7:00 to
+    /// 3:00 and go no-huddle about one snap in ten, and down two scores
+    /// 82-90% and 40% from 5:00 (nflverse 2021-25).
     pub fn hurry(&self) -> bool {
         if self.ease >= 0.5 || self.concede {
             return false;
         }
+        let scores = (-self.score_diff + 7).div_euclid(8);
         (self.half_left <= 120.0 && self.score_diff <= 0 && self.quarter >= 4)
-            || (self.quarter >= 4 && self.half_left <= 300.0 && self.score_diff < 0)
+            || (self.quarter >= 4 && self.score_diff < 0 && self.half_left <= 120.0 + HURRY_SCORE * (scores - 1) as f64)
             || (self.quarter == 2 && self.half_left <= 120.0 && self.half_go)
     }
     /// The pressure a caller feels (topic 6.5): behind in the second half.
@@ -751,7 +765,7 @@ pub fn call_offense_memo(
     let mut p_pass = if sit.trying {
         TRY_PASS
     } else {
-        tables::real_pass_rate(sit.down, sit.togo, sit.score_diff, sit.clock(), sit.college)
+        tables::real_pass_rate(sit.down, sit.togo, sit.score_diff, sit.quarter, sit.half_left, sit.college)
     };
     // The short field (lane EG6): inside the 20 real offenses run more than
     // the table's down, distance, score and clock say, most on first down.
@@ -769,8 +783,14 @@ pub fn call_offense_memo(
     }
     // Pressure changes coaches (topic 6.5): behind late a gambler throws
     // more, a tight one sticks to the run.
+    // Every lean of his below moves the odds of the call, not a fixed share
+    // of snaps: sized as shares at even odds (a lean of 0.09 there is 0.09),
+    // it moves a snap the situation has nearly decided far less (late-game
+    // calling, realism audit item 11: added as shares, the leans took NFL
+    // sides up 9 or more with 8:00 to 2:00 left from the table's 17% to 21%;
+    // an air raid coach protecting a lead late still runs it out).
     let agg = c.aggressiveness + 4.0 * c.nerve * sit.pressure();
-    p_pass += scheme.pass_lean() + 0.006 * (agg - 10.0) + sit.lean;
+    let mut lean = scheme.pass_lean() + 0.006 * (agg - 10.0) + sit.lean;
     // In-game learning (topic 3.2): lean toward what has worked, faster
     // and more accurately for a sharp coordinator.
     if mem.runs + mem.passes >= 8.0 {
@@ -779,41 +799,41 @@ pub fn call_offense_memo(
         let diff = mem.pass_epa / mem.passes.max(1.0) - mem.run_epa / mem.runs.max(1.0) - 0.12;
         let sharp = c.adaptation / 20.0;
         let noise = rng.normal(0.0, 0.25 * (1.0 - sharp));
-        p_pass += clamp((diff + noise) * 0.22 * sharp, -0.12, 0.12);
+        lean += clamp((diff + noise) * 0.22 * sharp, -0.12, 0.12);
     }
     // The head coach's run share (update 2, G2): the caller leans toward it
     // by its firmness on every down; the clock and the score still rule.
     if let Some((run, k)) = staff.guide.run.pull() {
         // His habit as he calls it here: the league's book leans too.
         let own = super::guide::habit_pass(sit.college, scheme, c.aggressiveness) + sit.lean;
-        p_pass += k * ((1.0 - run) - own);
+        lean += k * ((1.0 - run) - own);
     }
     // A line in your plan (G20): run it more.
-    p_pass -= mem.plan.run_more;
+    lean -= mem.plan.run_more;
     // Your word to the quarterback (the promises on usage): throw more.
-    p_pass += ctx.lean.pass;
+    lean += ctx.lean.pass;
     // Bad weather: more runs, the same throws (`Game::weather_lean`).
-    p_pass -= sit.weather;
-    if sit.hurry() {
+    lean -= sit.weather;
+    p_pass = lean_odds(clamp(p_pass, 0.01, 0.99), EVEN_ODDS * lean);
+    // The hurry-up before the half when going for points. In the fourth
+    // quarter the table's late and two-minute rows already hold how real
+    // sides that must hurry call it (late-game calling, realism audit item
+    // 11: a floor of 0.85 there took NFL sides down one score with 5:00 to
+    // 2:00 left to 77% on first and second down, real 58-64%).
+    if sit.hurry() && sit.quarter == 2 {
         p_pass = p_pass.max(0.85);
     }
-    // Garbage time: the leader runs to end it, but still throws about one
-    // play in four (real: 28% of 4th-quarter plays when up 28+, FBS and NFL);
-    // a beaten team stops forcing it (real: 51% down 28+ in FBS against 62%
-    // in close games).
-    if sit.ease > 0.0 {
-        let target = RUN_OUT_PASS
-            * if sit.down >= 3 && sit.togo >= 7.0 {
-                2.0
-            } else if sit.togo <= 2.0 {
-                0.5
-            } else {
-                1.0
-            };
-        p_pass += (target - p_pass) * sit.ease;
-    }
-    if sit.concede {
-        p_pass += (CONCEDED_PASS - p_pass) * 0.7;
+    // Garbage time (late-game calling, realism audit item 11): the table
+    // already holds how the typical coach calls a decided game at this
+    // score and time, the leader running it out and a beaten side that stops
+    // forcing it. His own read moves the call only as far as it parts from
+    // the typical coach's (`garbage::Read::typical_ease`): a bad sport who
+    // reads a rout as still alive keeps throwing, a good one who sees it won
+    // sooner runs, a coach who gives up sooner than most stops forcing it.
+    let off_typical = EASE_RUN * (sit.ease - sit.typical_ease)
+        + CONCEDE_RUN * (sit.concede as u8 as f64 - sit.typical_concede as u8 as f64);
+    if off_typical != 0.0 {
+        p_pass = lean_odds(clamp(p_pass, 0.01, 0.99), -off_typical);
     }
     if sit.togo <= 1.0 && sit.down >= 3 {
         p_pass = p_pass.min(0.45);
@@ -863,13 +883,19 @@ pub fn call_offense_memo(
         pick_set(scheme, personnel, drop, short, year, if drop { 1.0 / (1.0 - p_fake).max(0.1) } else { 1.0 }, rng);
     let mut formation = Formation { personnel, backfield, set, strength, motion: Motion::None };
     // Self-scouting (topic 7.6): a creative caller who sees he has become
-    // predictable from a look breaks it on purpose.
+    // predictable from a look breaks it on purpose, where the snap leaves
+    // him the choice: as often as either call fits it (4 p (1 - p), all of
+    // it at even odds). When the clock and the score have made the call,
+    // protecting a lead late or chasing one, he doesn't trade it to break a
+    // tendency (late-game calling, realism audit item 11: before, a leader's
+    // run-heavy looks flipped about one run in nine to a pass late, so NFL
+    // sides up 9 or more with 8:00 to 2:00 left threw 25%, real 12-18%).
     let [r0, p0] = mem.own_look[formation.look()];
     let n0 = r0 + p0;
     let mut why = "";
     if n0 >= 4.0 && !hurry && !short {
         let p_run = r0 / n0;
-        let flip = 0.45 * c.creativity / 20.0;
+        let flip = 0.45 * c.creativity / 20.0 * 4.0 * p_pass * (1.0 - p_pass);
         if !pass && p_run >= 0.75 && rng.chance(flip) {
             pass = true;
             fake = formation.set != Set::Empty && rng.chance(p_fake);
@@ -1401,10 +1427,24 @@ fn pick_motion(scheme: OffScheme, f: &Formation, pass: bool, year: i32, ctx: &Of
     )
 }
 
-/// Pass rates a team drifts toward when it plays out a decided game
-/// (proposed, not confirmed; calibrated on `match_check garbage`).
-const RUN_OUT_PASS: f64 = 0.22;
-const CONCEDED_PASS: f64 = 0.45;
+/// How far a coach's own read of a decided game moves his call off the
+/// typical coach's, on its log odds, for a whole step of difference: one
+/// fully playing to end it where the typical coach isn't yet (or the other
+/// way), and one who has given up where the typical coach hasn't. Sized on
+/// what the old pulls did to the real table's middle rows (playing it out
+/// took first and ten to third and long about 1.2 off, giving up about
+/// 0.9; proposed, not confirmed).
+const EASE_RUN: f64 = 1.2;
+const CONCEDE_RUN: f64 = 0.9;
+/// A lean is a share of snaps at even odds; on the log odds it is 4 times
+/// that (the log odds' slope at a half), so a lean of 0.09 moves a 50% call
+/// to 59% and a 17% call to 19.6%, not to 26% (`call_offense_memo`).
+const EVEN_ODDS: f64 = 4.0;
+/// Behind late, the time each score past the first needs (`Situation::hurry`):
+/// a drive and the ball back, 3:00 (sized on nflverse 2021-25: down two
+/// scores real sides hurry from about 5:00, down three from about 8:00;
+/// proposed, not confirmed).
+const HURRY_SCORE: f64 = 180.0;
 
 #[allow(clippy::too_many_arguments)]
 fn pick_run(
@@ -1657,8 +1697,13 @@ fn rpo_chance(
     short: bool,
 ) -> Option<f64> {
     let fielded = formation.personnel.for_players(ctx.players);
+    // Running out a lead (the four-minute offense or a decided game) the
+    // read's throw is off: the ball stays on the ground and the clock runs
+    // (late-game calling, realism audit item 11).
     if short
         || sit.hurry()
+        || super::sheet::four_minute(sit)
+        || sit.ease > 0.0
         || !matches!(
             rc,
             RunConcept::InsideZone | RunConcept::ZoneRead | RunConcept::Duo | RunConcept::Power | RunConcept::Counter

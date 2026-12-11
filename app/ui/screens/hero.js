@@ -221,7 +221,7 @@ function slideA(s, W) {
       <div class="hr-lt">${heroCrest(h, c)}<div class="hr-ltn">${linkTo("team", s.go.args, esc(T.name), "")}<small>${esc([T.stadium, T.place].filter(Boolean).join(" · "))}</small></div><span class="hr-rec"><b>${esc(T.record)}</b><small>${esc(T.rec_label)}</small></span></div>
       <div class="hr-cells">
         <div><b>${T.seats ? hfmt(T.seats) : "-"}</b><small>seats</small></div>
-        <div><b>${avg}</b><small>${esc(T.avg_label || "no home crowd yet")}</small><i class="hr-bar"><i style="width:${Math.min(100, T.fill || 0)}%;background:${(T.fill || 0) < 80 ? "#e0a73a" : "#f4f5f7"}"></i></i></div>
+        <div><b>${avg}</b><small>${esc(T.avg_label || "no home crowd yet")}</small><i class="hr-crowd"><i style="width:${Math.min(100, T.fill || 0)}%;background:${(T.fill || 0) < 80 ? "#e0a73a" : "#f4f5f7"}"></i></i></div>
         <div><span>${esc(T.last_home || T.line2)}</span><small>${esc(T.last_home ? T.line2 : T.line3)}</small></div>
       </div>
     </div>
