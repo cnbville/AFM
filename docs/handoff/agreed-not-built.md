@@ -36,7 +36,6 @@ Agreed 2026-12-06 (decisions section 40, `docs/design/talk-arguments.md`). WA1 (
 |---|---|---|---|
 | WA2 | Parents, guardians, the caller on the line and agents speak as themselves. Every card shows real standing (offers, ranking, market) | Not started | Nothing (WA1 merged) |
 | WA3 | Honesty that costs you builds a recruit's trust | Not started | WA2 |
-| WA4 | The weighing in your players' one-on-ones and team rooms | Not started | Nothing (WA1 merged) |
 | WA5 | The weighing for staff, bosses, boosters, agents, GMs and the press. Negotiation's true points move into it with the same results | Not started | Nothing (WA1 merged) |
 
 ## 2c. Group meetings that feel alive (GM1-GM5)
@@ -45,7 +44,7 @@ Agreed 2026-12-10, 21:47 UTC ("agree on all"; decisions section 46, `docs/design
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| GM2 | Questions from what's at stake, the answer counted for everyone who shares it, open questions that stay open | Not started | Nothing (GM1 merged); never beside WA4 |
+| GM2 | Questions from what's at stake, the answer counted for everyone who shares it, open questions that stay open | Not started | Nothing (GM1 and WA4 merged); WA4's ear changes for it are in `docs/design/talk-arguments.md` section 12 |
 | GM4 | A typed meeting moves the portal lean, everyone who held back comes, the word gets out, the men who weren't there | Not started | GM2 |
 | GM5 | Your position coach speaks, your staff in the room | Not started | Nothing (GM1 merged) |
 
@@ -168,7 +167,6 @@ Agreed 2026-12-06, topic 6: "fix the engine", each skill real football pays and 
 | QB under pressure | A passer's play under pressure pays nothing (real: 1.85 points a game between average and good) | Not started | Nothing |
 | DB hands | A defensive back's hands pay almost nothing. Also needed before safeties and linebackers are placed by their hands (agreed 2026-12-09) | Not started | Nothing |
 | Weight | Weight only slows a man; it never holds the point or stops a run | Not started | Nothing |
-| The jam | A corner's Press and a receiver's Release pay nothing | Not started | Nothing |
 | Power Rush | An edge's Power Rush pays a quarter of his Finesse Rush | Not started | Nothing |
 | Anchor and Strength | A lineman's Anchor and Strength pay little | Not started | Nothing |
 | LB Play Recognition | A linebacker's Play Recognition pays little | Not started | Nothing |
@@ -188,7 +186,6 @@ Found but never asked: the skills that pay too much (a back's speed two to four 
 | G12 | The favors trial (six 30-year worlds); favors stay off until it passes | 2026-11-15 | Not run | Waiting on Cain's cost yes |
 | M3 | Memory diet item 13: 8-byte numbers stored in 4 | 2026-11-17 | Not started | Every engine lane merged; never beside a world build |
 | Height in contested catches | A tall receiver's frame counts at the catch point on chest-high balls too, as the defender's does | 2026-12-09 | Traced and tried 2026-12-10, stopped after two tries; next size proposed in `GAPS.md` | Nothing |
-| Fast receivers' deep targets | The fastest receiver lines up where the call's deepest route runs | 2026-12-09 | Traced 2026-12-10 (`GAPS.md`) | Nothing |
 
 ## 10b. The coaching carousel (from the CL7 world measure)
 
@@ -197,7 +194,6 @@ Agreed 2026-12-10 (Cain: "agreed" to the five questions of `docs/trials/cl7-fami
 | Lane | What it does | Status | After |
 |---|---|---|---|
 | Coordinator turnover | Trace why FBS coordinators change jobs in 56% of seasons (real about 40%; 27% of seasons end with him let go by his head coach), on the seed 321 world's book first | Traced 2026-12-10 (`docs/trials/coordinator-turnover.md`, PR 988); the fix is PB5 (10c) | Done |
-| Searches that read interest | Every college and NFL search reads each man's likely interest before it calls him and skips a clear step down unless his seat is hot or he is out of work; a head job's short list draws from the men it is a step up for. Agreed 2026-12-10 (`docs/trials/sitting-head-coaches.md`). Measured with `family_check` on seed 529 against real (49% of new FBS head coaches were head coaches) | Not started | Nothing (in-state searches and the offer bar merged 2026-12-10, `docs/trials/in-state-searches.md`, `docs/trials/offer-bar.md`) |
 
 ## 10c. The program's bar and the hot seat (PB)
 

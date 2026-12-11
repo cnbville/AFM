@@ -2699,15 +2699,10 @@ fn academic(w: &mut World, s: &mut Scene, team: Team) {
     for &i in &roster {
         let p = &w.people[i];
         let mut what: Vec<String> = Vec::new();
-        if p.cal.academic_sit || p.cal.fall_ineligible || p.cal.spring_ineligible {
-            what.push("academically ineligible".into());
-        } else if p.stage == Stage::College
-            && super::roll(w, 0xAC4D, p.player.id as u64)
-                < 0.08 + 0.02 * (10.0 - p.player.personality.traits.get(Trait::Professionalism)).max(0.0)
-        {
-            what.push("below a 2.0 last term: on the watch list".into());
-        } else if p.stage == Stage::HighSchool && p.gpa_trend < -0.15 {
-            what.push("failing a class: no pass, no play if it holds".into());
+        // His grades as they stand: out and why, or at risk, from his term
+        // grades and the line he needs by next fall.
+        if let Some(line) = crate::world::grades::report_line(w, p) {
+            what.push(line);
         }
         if p.cal.trouble {
             what.push("suspended".into());

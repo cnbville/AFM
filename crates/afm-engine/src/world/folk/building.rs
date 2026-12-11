@@ -41,6 +41,7 @@ use super::talks::Reason;
 use super::{Team, bonds, roll};
 use crate::calendar::{Date, Level, Zone};
 use crate::player::Trait;
+use crate::world::grades::TermKind;
 use crate::world::people::{Staffer, Who as Dept};
 use crate::world::{Stage, World};
 use std::collections::{BTreeMap, BTreeSet};
@@ -687,15 +688,21 @@ fn facts(w: &World, i: usize, today: Date, mine: &Mine) -> Vec<(Cause, Date)> {
     // School: behind in class, the term checks, the dean's list after a
     // term's grades (college and high school; the NFL has none).
     if matches!(p.stage, Stage::College | Stage::HighSchool) {
-        let gpa = p.bg.gpa;
+        let gpa = crate::world::grades::gpa(p);
         let out = p.cal.academic_sit || p.cal.fall_ineligible || p.cal.spring_ineligible;
         let term = school_term(w, today);
         if (gpa < BEHIND && term) || out {
             v.push((Cause::Grades, today.add(-7)));
         }
+        // The dean's list reads the term just ended: a full load passed at
+        // `DEANS` or better (`grades`).
         let y = &w.dates;
-        for end in [y.finals_week.1, y.spring_term_end] {
-            if gpa >= DEANS && (1..=14).contains(&age(end)) && p.stage == Stage::College {
+        for (end, kind) in [(y.finals_week.1, TermKind::Fall), (y.spring_term_end, TermKind::Spring)] {
+            let listed = p
+                .cal
+                .term
+                .is_some_and(|t| t.kind == kind && t.gpa as f64 >= DEANS && t.passed == t.took && t.took >= 12);
+            if listed && (1..=14).contains(&age(end)) && p.stage == Stage::College {
                 v.push((Cause::DeansList, end));
             }
         }

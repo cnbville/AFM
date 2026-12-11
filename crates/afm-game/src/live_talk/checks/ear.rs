@@ -265,7 +265,7 @@ impl EarSet {
             .map(|(k, i)| {
                 let item = if i.text.starts_with("your promise") {
                     Item::Promise(k as u32)
-                } else if i.text.starts_with("what he wants") || i.text.starts_with("what she wants") {
+                } else if ["what he wants", "what she wants", "what they want"].iter().any(|x| i.text.starts_with(x)) {
                     Item::Want(k as u8)
                 } else {
                     Item::Point(i.tag.clone())
