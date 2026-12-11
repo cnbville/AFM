@@ -204,19 +204,34 @@ pub(crate) fn page(w: &World, c: usize) -> Value {
     let amb = coach_look::read_in(w, &x, c, coach_look::AMBITION);
     let (pot, sure) = coach_look::potential_in(w, &x, c);
     let look = coach_look::invested(w, c);
+    // What each person told you, newest first: a person's same words once
+    // (a reference call keeps its answer under each side it read; saves
+    // from before one read a person kept the same man twice).
     let asked: Vec<Value> = look
         .map(|l| {
+            let mut seen: Vec<(&str, &str)> = Vec::new();
             l.asked
                 .iter()
                 .rev()
+                .filter(|a| {
+                    let k = (a.giver(), a.words.as_str());
+                    let new = !seen.contains(&k);
+                    seen.push(k);
+                    new
+                })
                 .take(6)
                 .map(|a| json!({ "who": a.who, "date": date_text(a.date), "words": a.words, "straight": straight_words(a.straight) }))
                 .collect()
         })
         .unwrap_or_default();
+    // Who could give you an honest read, and the day one already did: he
+    // has nothing new until a year on (`coach_look::REASK_DAYS`).
     let sources: Vec<Value> = coach_look::sources(w, c)
         .into_iter()
-        .map(|(label, src, warm)| json!({ "label": label, "code": src.code(), "warm": (warm * 100.0).round() }))
+        .map(|(label, src, warm)| {
+            let asked = coach_look::asked_on(w, c, src, &label).map(date_text);
+            json!({ "label": label, "code": src.code(), "warm": (warm * 100.0).round(), "asked": asked })
+        })
         .collect();
     // His units (C27): a coordinator's sides by season; a position coach's rooms.
     let units: Vec<Value> = units::coordinator_record(w, c)
@@ -300,7 +315,7 @@ pub(crate) fn page(w: &World, c: usize) -> Value {
         "now": staffing::now_words(w, c),
         "level": level,
         "cameUp": upper_first(co.came_up.name()),
-        "rep": folk::rep_words(afm_engine::world::staff::seen_by_you(w, c)),
+        "rep": afm_engine::world::staff::place::yours(w, c).line(w),
         "yours": yours,
         "facets": facets,
         "ambition": range(amb),

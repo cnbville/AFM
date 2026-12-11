@@ -62,6 +62,9 @@ const FACTS: &str = concat!(
     "reason ",
     // where the season stands against the boss's bar (boss.rs, `meeting_open`)
     "pace ",
+    // a reference's honest read of a coach (refs.rs, `honest_words`): the
+    // side of the man he names
+    "what ",
     // the recruit and portal conversation (pitch.rs): a point's own facts and
     // the rival school that told him the same
     "school spot when rival_school score ",
@@ -454,6 +457,8 @@ fn asked() -> Vec<String> {
     // The 7v7 directors' and trainers' sheets (lane NR6, ground.txt).
     v.push("ground.sheet.seven".into());
     v.push("ground.sheet.trainer".into());
+    // A reference's honest read of a coach (C43, references.txt).
+    v.extend(crate::world::folk::persona::office::refs::PARTS.iter().map(|k| k.to_string()));
     v
 }
 

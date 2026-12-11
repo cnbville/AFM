@@ -1420,6 +1420,20 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
             w.log.college_trouble += p.cal.trouble as u32;
         }
     }
+    // Your men's incidents this step rolled: tonight's arrests, each a case
+    // in the courts (`courts::opens`). One rolled before your job, or at the
+    // team a man came from, was that staff's.
+    let mut fresh: Vec<u32> = seat_mine
+        .iter()
+        .filter(|&&i| role_of[i].is_some() && w.people[i].incident)
+        .map(|&i| w.people[i].player.id)
+        .collect();
+    if !fresh.is_empty() {
+        let courts = &mut w.folk.courts.fresh;
+        courts.append(&mut fresh);
+        courts.sort_unstable();
+        courts.dedup();
+    }
 }
 
 /// A team's strength from its starters as they play this season (form,
