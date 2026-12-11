@@ -34,7 +34,7 @@ use afm_engine::world::folk::persona::{asks, coaching, crowd, deals, meetings, o
 use afm_engine::world::folk::scene::{Kind, Scene};
 use serde_json::{Value, json};
 
-use super::{Resolve, VoiceCard, cards, ear, voice};
+use super::{Resolve, VoiceCard, cards, ear, staff, voice};
 use crate::live_talk::tickets::{self, Next, Step};
 use crate::{Game, Reply};
 
@@ -363,6 +363,22 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
         if let Some(r) = &read {
             vc.room = room_words(r);
         }
+        // One of your coaches asked by name answers for himself, never with
+        // his own job or wants in front of his players (GM5).
+        if let Some(c) = staff::answering(&room, &t) {
+            staff::trim(w, &room, c, &mut vc);
+        }
+        // Your coach in his room (GM5): backing you, or against you when
+        // what's between you is nasty, he speaks right after you and before
+        // the room's man, whose card hears his words once they are in. A
+        // holdover who stays cool says nothing: his face is on the screen.
+        let coach = t.crowd.as_ref().and_then(|c| c.staff).filter(|x| x.1 != crowd::Backing::Cool).map(|(c, b)| {
+            let (mut vc_c, t_c, plain) = staff::speaking(w, &s, &room, &conv.parts, &t, &words, &keys, c, b);
+            if let Some(r) = &read {
+                vc_c.room = room_words(r);
+            }
+            (c, vc_c, t_c, plain)
+        });
         // The second man speaks after the first, and his card gets the first
         // man's own words once they are said (group meetings GM1).
         let second = t.crowd.as_ref().and_then(|c| c.second).map(|x| {
@@ -385,7 +401,7 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
                 vc2.room = room_words(r);
             }
             let plain = crowd::second_words(w, &t.hits, x);
-            Second { vc: vc2, t: t2, plain, first }
+            Queued { vc: vc2, t: t2, plain: Some(plain), hears: Some(first), notes: Vec::new() }
         });
         conv.apply(w, &t);
         negotiate::applied(w, played.facet, id, &t, &conv.said.promises);
@@ -402,6 +418,8 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
                 lines.push(r.line(&past));
             }
             if let Some(c) = &t.crowd {
+                // Your staff's faces are part of the read (GM5).
+                lines.extend(c.faces.iter().cloned());
                 lines.extend(c.sounds.iter().cloned());
                 lines.extend(c.walked.iter().map(|x| crowd::walked_words(w, *x)));
                 if c.drift {
@@ -440,60 +458,66 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
             staff_notes(g, id, &notes);
             return Step::Done(done(g, id, Outcome { words, heard, marks, confirm, wrap_ask }));
         }
+        let out = Outcome { words, heard, marks, confirm, wrap_ask };
         if g.ai.usable() {
+            // The voices in order: your coach first when he speaks, then the
+            // room's man hearing him; else the room's man, then the second.
+            let mut rest: Vec<Queued> = Vec::new();
+            let (vc, t, card_text, plain, notes) = match coach {
+                Some((c, vc_c, t_c, plain)) => {
+                    rest.push(Queued { vc, t, plain: None, hears: Some(Them::Coach(c)), notes });
+                    let text = vc_c.text();
+                    (vc_c, t_c, text, Some(plain), Vec::new())
+                }
+                None => {
+                    rest.extend(second);
+                    (vc, t, card_text, None, notes)
+                }
+            };
             let req = voice::request(&card_text);
-            if let Some(f) = g.ai.browser_fake() {
-                let line = vc.released.first().cloned().unwrap_or_else(|| "I hear you, Coach.".into());
-                f.push(
-                    voice::VOICE,
-                    Ok(afm_ai::fake::body(&json!({ "line": line, "colour": "" }).to_string(), 600, 40)),
-                );
-            }
-            return Step::Call(
-                req,
-                voice_step(
-                    id,
-                    Outcome { words, heard, marks, confirm, wrap_ask },
-                    vc,
-                    card_text,
-                    t,
-                    notes,
-                    second.map_or(After::Done, |x| After::Second(Box::new(x))),
-                ),
-            );
+            fake_line(g, &vc, "I hear you, Coach.");
+            return Step::Call(req, voice_step(id, out, vc, card_text, t, notes, plain, rest));
         }
-        his_line(g, id, &vc, &t, None, &card_text);
-        if let Some(x) = second
+        if let Some((_, _, _, plain)) = coach
             && let Some(sc) = g.world.as_mut().and_then(|w| w.folk.scenes.iter_mut().find(|s| s.id == id))
         {
-            sc.narrate(x.plain);
+            sc.narrate(plain);
+        }
+        his_line(g, id, &vc, &t, None, &card_text);
+        if let Some(plain) = second.and_then(|x| x.plain)
+            && let Some(sc) = g.world.as_mut().and_then(|w| w.folk.scenes.iter_mut().find(|s| s.id == id))
+        {
+            sc.narrate(plain);
         }
         staff_notes(g, id, &notes);
-        Step::Done(done(g, id, Outcome { words, heard, marks, confirm, wrap_ask }))
+        Step::Done(done(g, id, out))
     })
 }
 
-/// The man who answers a room's line after the first (group talks, item
-/// 5): his own card, his turn, and his answer said plainly with no voice;
-/// the first man and his lean, for the card once the first man has spoken
-/// (group meetings GM1).
-struct Second {
+/// A voice that follows another on the same line (group talks, item 5;
+/// GM1, GM5): his own card and turn, his answer said plainly when his voice
+/// fails (none: the game's own fallback line), the man whose words his card
+/// hears once they are in, and your staff's notes under his line.
+struct Queued {
     vc: VoiceCard,
     t: Turn,
-    plain: String,
-    first: Them,
+    plain: Option<String>,
+    hears: Option<Them>,
+    notes: Vec<String>,
 }
 
-/// What follows a voice call: the second man's call, or (for the second
-/// man himself) the plain words if his line fails.
-enum After {
-    Done,
-    Second(Box<Second>),
-    Plain(String),
+/// The browser build's stand-in voice: the card's first released line.
+fn fake_line(g: &mut Game, vc: &VoiceCard, or: &str) {
+    if let Some(f) = g.ai.browser_fake() {
+        let line = vc.released.first().cloned().unwrap_or_else(|| or.into());
+        f.push(voice::VOICE, Ok(afm_ai::fake::body(&json!({ "line": line, "colour": "" }).to_string(), 600, 40)));
+    }
 }
 
-/// The voice's step: his words, or the fallback; then the second man's
-/// call, when a room has one.
+/// The voice's step: his words, or the fallback (`plain`, said as it is,
+/// never as the card's own words); then the next voice on the line, its
+/// card made once this line is in (GM1).
+#[allow(clippy::too_many_arguments)]
 fn voice_step(
     id: u32,
     out: Outcome,
@@ -501,17 +525,11 @@ fn voice_step(
     card_text: String,
     t: Turn,
     notes: Vec<String>,
-    after: After,
+    plain: Option<String>,
+    mut rest: Vec<Queued>,
 ) -> Next {
     Box::new(move |g, r| {
         let said = r.ok().and_then(|x| x.json);
-        // The second man's line that didn't come back or pass the filter is
-        // said plainly, never as the card's own words.
-        let (second, plain) = match after {
-            After::Done => (None, None),
-            After::Second(x) => (Some(*x), None),
-            After::Plain(p) => (None, Some(p)),
-        };
         match plain {
             Some(p) if said.as_ref().and_then(|v| voice::read(v, &card_text)).is_none() => {
                 if let Some(sc) = g.world.as_mut().and_then(|w| w.folk.scenes.iter_mut().find(|s| s.id == id)) {
@@ -521,21 +539,15 @@ fn voice_step(
             _ => his_line(g, id, &vc, &t, said.as_ref(), &card_text),
         }
         staff_notes(g, id, &notes);
-        if let Some(mut x) = second {
-            // His card is made after the first man's line is in (GM1).
-            if let Some(w) = g.world.as_ref() {
-                cards::hears_first(w, id, &mut x.vc, x.first);
+        if !rest.is_empty() {
+            let mut x = rest.remove(0);
+            if let (Some(w), Some(h)) = (g.world.as_ref(), x.hears) {
+                cards::hears_first(w, id, &mut x.vc, h);
             }
             let text = x.vc.text();
             let req = voice::request(&text);
-            if let Some(f) = g.ai.browser_fake() {
-                let line = x.vc.released.first().cloned().unwrap_or_else(|| "I'm with him, Coach.".into());
-                f.push(
-                    voice::VOICE,
-                    Ok(afm_ai::fake::body(&json!({ "line": line, "colour": "" }).to_string(), 600, 40)),
-                );
-            }
-            return Step::Call(req, voice_step(id, out, x.vc, text, x.t, Vec::new(), After::Plain(x.plain)));
+            fake_line(g, &x.vc, "I'm with him, Coach.");
+            return Step::Call(req, voice_step(id, out, x.vc, text, x.t, x.notes, x.plain, rest));
         }
         Step::Done(done(g, id, out))
     })
