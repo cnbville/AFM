@@ -411,16 +411,19 @@ fn an_older_file_moves_into_the_store() {
     assert_eq!((old.scholarships(), old.postseason_years(), old.dollars(&w)), (13, 1, 200_000.0));
     assert_eq!(inf::your_practice_cases(&w).count(), 1);
     assert_eq!(inf::suspensions(&w, w.dates.season).len(), 1);
-    // The payment past the four-year limit is never found; the other is.
+    // Both old payments move into the store, hidden.
     let hidden: Vec<f64> =
         inf::hidden(&w, Org::Program(j), RuleId::RecruitInducement).map(|(_, a)| a.dollars).collect();
     assert_eq!(hidden, vec![9.0e6, 1.0e9]);
     // An older file's undated payment comes out like any other (lane IF3).
+    // The case pulls on the thread (lane IF5): the same booster's payment
+    // past the four-year limit comes in too, a willful pattern that runs
+    // into the limit's window.
     let big = inf::hidden(&w, Org::Program(j), RuleId::RecruitInducement).map(|(k, _)| k).nth(1).unwrap();
     held(&mut w, big);
     inf::case::day(&mut w);
     let case = inf::booster_cases(&w, j).nth(1).expect("the NCAA takes it up");
-    assert_eq!(case.dollars(&w), 1.0e9);
+    assert_eq!(case.dollars(&w), 1.0e9 + 9.0e6);
     // The leak waits for June 1 and is ruled then.
     backchannel::day(&mut w, Date::ymd(year, 6, 1));
     assert!(w.market.picks.forfeited.iter().any(|f| f.0 == year + 1 && f.1 == 5));
