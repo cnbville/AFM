@@ -43,7 +43,7 @@ use super::wants::{Boil, Heat, Kind as PKind, Patience};
 use crate::player::Trait;
 use crate::world::coach::Group as Pos;
 use crate::world::folk::scene::{Kind, Scene, Who};
-use crate::world::folk::{self as folk, Team, seen, talks, ties};
+use crate::world::folk::{self as folk, Team, claims, seen, takeover, talks, ties};
 use crate::world::{Stage, World};
 
 /// A man moves this share of the way toward the leader he's closest to, at
@@ -532,7 +532,7 @@ pub fn bold(w: &World, who: Them) -> f32 {
 
 /// Each man's take on a line before the room's own moves (his hits sized
 /// on his makeup): signed.
-fn takes(w: &World, room: &Room, reading: &Reading, open: &Open) -> Vec<(Them, f32)> {
+pub(crate) fn takes(w: &World, room: &Room, reading: &Reading, open: &Open) -> Vec<(Them, f32)> {
     let mut out: Vec<(Them, f32)> = listeners(room).map(|x| (x, 0.0)).collect();
     for h in &reading.hits {
         let Some(x) = out.iter_mut().find(|x| x.0 == h.on) else { continue };
@@ -766,9 +766,17 @@ pub fn walks(w: &World, room: &Room, feel: &dyn Feeling, open: &Open, t: &Turn) 
     listeners(room)
         // Only a line that hit him hard himself (called out, or his group
         // taken apart): a hard word to the whole room sends no one out (the
-        // replay: a man stormed out on "every job is open").
+        // replay: a man stormed out on "every job is open"). The room's own
+        // share, a friend's and how you said it don't count, however many
+        // hard words the line had for everyone (GM3's replay: five men
+        // walked out on "Some of you quit in the fourth quarter. If you
+        // don't want to be here, the door's right there.").
         .filter(|x| {
-            let (tr, m, _) = take(&t.hits, *x);
+            let (tr, m) = t
+                .hits
+                .iter()
+                .filter(|h| h.hit.on == *x && !matches!(h.hit.item, Item::Room | Item::Friend(_) | Item::Manner))
+                .fold((0.0f32, 0.0f32), |a, h| (a.0 + h.trust, a.1 + h.mood));
             tr + m <= -WALK_HURT
         })
         .filter(|x| feel.boil(w, *x, &calm, feel.heat(w, *x, &calm, t, 0)) == Some(Boil::WalksOut))
@@ -951,19 +959,18 @@ pub struct Named {
 }
 
 /// How a line went over in the room (item 8; GM1, one read): the room's
-/// own read first, then the groups that stand out either way, then a man
-/// by name. The scene's line and "Heard as" are both made from it, so they
-/// never say different things (Cain's first meeting: "the quarterbacks
-/// stung; the room is split" in Heard as, "The quarterbacks nod along" in
-/// the scene).
+/// own read first, then the groups that stand out either way. The scene's
+/// line and "Heard as" are both made from it, so they never say different
+/// things (Cain's first meeting: "the quarterbacks stung; the room is
+/// split" in Heard as, "The quarterbacks nod along" in the scene). A man
+/// by name comes from what he shows (`standouts`, GM3): before it the read
+/// named a man by his hidden take ("Jones folds his arms") whatever his
+/// face showed.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Read {
     /// The room as a whole; none when the line went to groups alone.
     pub overall: Option<Overall>,
     pub groups: Vec<Named>,
-    /// A man who stands out, by name (a link), and whether the line warmed
-    /// him.
-    pub man: Option<(String, bool)>,
     /// The short read for "Heard as".
     pub heard: String,
 }
@@ -1028,31 +1035,12 @@ impl Read {
     pub fn line(&self, past: &[String]) -> String {
         let overall: &[&str] = self.overall.map_or(&[], |o| o.lines());
         let groups = self.group_lines();
-        let man: Vec<String> = match &self.man {
-            Some((name, true)) => vec![
-                format!("{name} is nodding hard."),
-                format!("{name} leans forward."),
-                format!("{name} nods along, hard."),
-                format!("{name} sits up."),
-            ],
-            Some((name, false)) => vec![
-                format!("{name} stares at the floor."),
-                format!("{name} shakes his head."),
-                format!("{name} folds his arms."),
-                format!("{name} looks away."),
-            ],
-            None => Vec::new(),
-        };
-        let (a, b) = (overall.len().max(1), man.len().max(1));
-        for k in 0..a * b {
+        for k in 0..overall.len().max(1) {
             let mut parts: Vec<String> = Vec::new();
             if !overall.is_empty() {
-                parts.push(overall[k % a].to_string());
+                parts.push(overall[k].to_string());
             }
             parts.extend(groups.iter().cloned());
-            if !man.is_empty() {
-                parts.push(man[(k / a) % b].clone());
-            }
             let line = parts.join(" ");
             if !line.is_empty() && !past.contains(&line) {
                 return line;
@@ -1084,7 +1072,7 @@ impl Read {
 
     /// Whether it says nothing beyond a room that took it in quietly.
     pub fn quiet(&self) -> bool {
-        self.groups.is_empty() && self.man.is_none() && matches!(self.overall, None | Some(Overall::Quiet))
+        self.groups.is_empty() && matches!(self.overall, None | Some(Overall::Quiet))
     }
 }
 
@@ -1102,9 +1090,9 @@ fn read_blocs(room: &Room) -> Vec<Bloc> {
 
 /// Item 8, GM1: how the line went over, the room's own read first, then
 /// the groups that stand out from it either way (the groups it went to
-/// first), with a man by name only where he stands out. Never who answers:
-/// the reply says that.
-pub fn read(w: &World, room: &Room, hits: &[Sized], speaker: Option<Them>) -> Read {
+/// first). A man by name comes from what he shows (`standouts`, GM3);
+/// never who answers: the reply says that.
+pub fn read(w: &World, room: &Room, hits: &[Sized]) -> Read {
     let lvl = level(w);
     let men: Vec<(usize, Them, f32, Option<How>)> = players(w, room)
         .into_iter()
@@ -1192,14 +1180,6 @@ pub fn read(w: &World, room: &Room, hits: &[Sized], speaker: Option<Them>) -> Re
         }
     }
     let overall = (whole || groups.is_empty()).then(|| Overall::of(&all));
-    // A man who stands out from the room, by name: never the one who is
-    // about to answer.
-    let man = men
-        .iter()
-        .filter(|m| Some(m.1) != speaker)
-        .filter(|m| m.2.abs() >= 0.04 && (m.2 - mean).abs() >= 0.03)
-        .max_by(|a, b| (a.2 - mean).abs().total_cmp(&(b.2 - mean).abs()))
-        .map(|m| (folk::player_link(w, m.0), m.2 > 0.0));
     let mut heard: Vec<String> = overall.iter().map(|o| o.heard().to_string()).collect();
     let mut by: Vec<(&'static str, Vec<String>)> = Vec::new();
     for g in &groups {
@@ -1210,7 +1190,7 @@ pub fn read(w: &World, room: &Room, hits: &[Sized], speaker: Option<Them>) -> Re
         }
     }
     heard.extend(by.into_iter().map(|(h, ws)| h.replace("{}", &crate::world::legacy::and_list(&ws))));
-    Read { overall, groups, man, heard: heard.join("; ") }
+    Read { overall, groups, heard: heard.join("; ") }
 }
 
 // ---------- GM1: the meeting so far, and each man's badge ----------
@@ -1442,8 +1422,19 @@ pub struct Turned {
     pub second: Option<Them>,
     /// The men with something to say who kept it to themselves.
     pub held: Vec<Them>,
+    /// The room's question a man stood up to ask on this line, for the
+    /// men who share it (group meetings GM2, item 1).
+    pub asked: Option<super::floor::Asked>,
+    /// The room's question this line answered, and the men who share it
+    /// (GM2, item 2): a promise in the answer is to each of them.
+    pub answered: Option<super::floor::Answered>,
     /// The men who walked out on this line.
     pub walked: Vec<Them>,
+    /// Each man's body language after this line (GM3): his row in the room
+    /// list, and his own card when he speaks.
+    pub signs: Vec<Shown>,
+    /// The men who stand out after this line, in the scene's words (GM3).
+    pub standouts: Option<String>,
     /// The room started to drift on this line.
     pub drift: bool,
     /// The first man's lean (GM1): his own take when he spoke for himself,
@@ -1855,6 +1846,515 @@ pub fn sounds(
     Sounds { lines: fresh(past, &opts).into_iter().collect(), together: false }
 }
 
+// ---------- GM3: body language ----------
+
+/// Each standard deviation of professionalism hides this share of what a
+/// man feels; temper and ego show more (group meetings GM3, item 4).
+/// Proposed, not confirmed.
+pub const HIDE_PRO: f32 = 0.3;
+pub const SHOW_TEMPER: f32 = 0.2;
+pub const SHOW_EGO: f32 = 0.1;
+/// A roll per man per meeting: the sign's noise, about this share of the
+/// signal. Proposed, not confirmed.
+pub const SIGN_NOISE: f32 = 0.3;
+/// A man's warmth, read as the room's sounds read it (`WITH`): the
+/// meeting so far times `SIGN_SO_FAR`, the last line again times
+/// `SIGN_LAST`, his trust over the middle, his mood times `SIGN_MOOD`,
+/// less his ties to the man you replaced times `SIGN_TIE`. Proposed, not
+/// confirmed.
+pub const SIGN_SO_FAR: f32 = 4.0;
+pub const SIGN_LAST: f32 = 2.0;
+pub const SIGN_MOOD: f32 = 0.5;
+pub const SIGN_TIE: f32 = 0.15;
+/// What shows past these: a nod, then leaning in; under minus `SIGN_NOD`
+/// folded arms or eyes on the floor; under minus `SIGN_HOOD` the hood, on
+/// a guarded man (not a hurt one) more than `HOOD_PRO` standard
+/// deviations under the middle in professionalism. Proposed, not
+/// confirmed.
+pub const SIGN_NOD: f32 = 0.06;
+pub const SIGN_LEAN: f32 = 0.15;
+pub const SIGN_HOOD: f32 = 0.3;
+pub const HOOD_PRO: f32 = 1.0;
+/// His mind elsewhere: his lean toward the portal times `SIGN_PORTAL` and
+/// the life point most on his mind (his fact sheet) times `SIGN_LIFE`,
+/// shown by his makeup; past `SIGN_PHONE` his phone is out. Half of what
+/// the meeting warms him puts it away. Proposed, not confirmed.
+pub const SIGN_PORTAL: f32 = 0.4;
+pub const SIGN_LIFE: f32 = 0.3;
+pub const SIGN_PHONE: f32 = 0.15;
+/// A man who shows this share of what he feels or less, with something to
+/// show, gives you nothing. Proposed, not confirmed.
+pub const POKER: f32 = 0.55;
+/// Two close teammates (one position room, or a tie of 40) the line moved
+/// the same way past `LOOK_TAKE`, as it shows on them, trade a look, at
+/// `LOOK_CHANCE` a line;
+/// `MAX_LOOKS` looks a line at most in a full room, one in a small one.
+/// Proposed, not confirmed.
+pub const LOOK_TAKE: f32 = 0.02;
+pub const LOOK_CHANCE: f32 = 0.35;
+pub const MAX_LOOKS: usize = 3;
+/// A newcomer who shows nothing of his own watches the captain to see
+/// which way he goes, one in this many (a roll per meeting). Proposed, not
+/// confirmed.
+pub const CAPTAIN_CHANCE: f32 = 0.5;
+/// The most men the scene names after a line, and the least a sign must
+/// stand out by to be said. Proposed, not confirmed.
+pub const MAX_STANDOUTS: usize = 2;
+pub const STANDS_OUT: f32 = 0.04;
+
+/// A man's body language in a room (GM3, item 4).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Sign {
+    LeaningIn,
+    Nodding,
+    Still,
+    ArmsFolded,
+    EyesDown,
+    HoodUp,
+    PhoneOut,
+    /// Watching the captain (`Shown.with`) to see which way he goes.
+    Captain,
+    /// He hides it well: he gives you nothing, which is a read too.
+    Nothing,
+}
+
+/// Why a man shows what he shows (GM3). Never on the screen: the same sign
+/// can have different causes (a phone out over the portal, or over a sick
+/// parent), and the room sees only the sign. His own card carries it, so
+/// he can say why when you call him on it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Cause {
+    /// What you've said in this meeting.
+    Meeting,
+    /// How he came in: his trust in you and his mood.
+    Came,
+    /// His ties to the man you replaced.
+    OldCoach,
+    /// The portal.
+    Portal,
+    /// His life away from football: the life point most on his mind (his
+    /// fact sheet).
+    Life(claims::Kind),
+    /// A newcomer who doesn't know yet which way to go.
+    Unsure,
+    /// His makeup: he keeps it off his face.
+    Hides,
+}
+
+/// What a man shows in the room after a line (GM3), the same for everyone
+/// who looks: no rating of yours reads it.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Shown {
+    pub who: Them,
+    pub sign: Sign,
+    /// The captain he watches.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub with: Option<Them>,
+    /// A teammate he traded a look with on this line.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub look: Option<Them>,
+    pub why: Cause,
+    /// The line it started on (0: the meeting's opening).
+    #[serde(default)]
+    pub since: u8,
+    /// How strongly it shows: the scene names the men who show the most.
+    #[serde(default)]
+    pub size: f32,
+    /// The coach has spoken to him by name in this meeting: with the head
+    /// coach's eyes on him his phone stays away and his hood down for the
+    /// rest of it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub named: bool,
+}
+
+/// A draw for a man in a meeting, 0-1, the same each time the meeting is
+/// replayed; `salt` keeps one draw apart from another.
+fn draw(scene: u32, salt: u64, x: Them) -> f32 {
+    let k = super::talk::store::word_key(x);
+    let mut h = (u64::from(scene) << 24 | salt) ^ k.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0x5349_474E_0000_0000;
+    h ^= h >> 33;
+    h = h.wrapping_mul(0xFF51_AFD7_ED55_8CCD);
+    h ^= h >> 33;
+    h = h.wrapping_mul(0xC4CE_B9FE_1A85_EC53);
+    h ^= h >> 33;
+    (h % 10_000) as f32 / 10_000.0
+}
+
+/// Each man's body language after a line (GM3, item 4), or at the
+/// meeting's opening (`line` 0, with no stands and no hits): from his take
+/// on the last line and on the meeting so far, his mood, his trust, his
+/// lean toward the portal, the life point most on his mind and his ties to
+/// the man you replaced, shown as his makeup lets it (`HIDE_PRO`,
+/// `SHOW_TEMPER`, `SHOW_EGO`) with a roll of noise for the meeting
+/// (`SIGN_NOISE`). A man the coach has spoken to by name in the meeting
+/// keeps his phone away and his hood down (`Shown.named`). `before` holds
+/// the signs after the line before, for how long each has held. Players
+/// only.
+#[allow(clippy::too_many_arguments)]
+pub fn signs(
+    w: &World,
+    room: &Room,
+    scene: u32,
+    line: u8,
+    stands: &[Stand],
+    hits: &[Sized],
+    before: &[Shown],
+    leads: &[Them],
+) -> Vec<Shown> {
+    let men = players(w, room);
+    if men.is_empty() {
+        return Vec::new();
+    }
+    let team = Team::seat(w);
+    let old = w.folk.takeover.as_ref().filter(|t| t.team.is_some() && t.team == team).and_then(|t| t.old_coach);
+    // The life point most on each man's mind, from his fact sheet.
+    let sheets: Vec<claims::Sheet> = team.map(|t| claims::roster(w, t)).unwrap_or_default();
+    let life = |id: u32| -> Option<(claims::Kind, f32)> {
+        let s = sheets.iter().find(|s| s.about == Some(id))?;
+        s.points.iter().find(|p| p.kind.is_life()).map(|p| (p.kind, p.mind))
+    };
+    let here: Vec<Them> = listeners(room).collect();
+    let captain = leads.iter().copied().find(|x| matches!(x, Them::Player(_)) && here.contains(x));
+    let hurts = |h: Option<How>| matches!(h, Some(How::Stung | How::Threatened));
+    let mut out: Vec<Shown> = Vec::with_capacity(men.len());
+    let mut lasts: Vec<f32> = Vec::with_capacity(men.len());
+    for &i in &men {
+        let p = &w.people[i];
+        let x = Them::Player(p.player.id);
+        let stand = stands.iter().find(|s| s.who == x);
+        let (last, how) = way_of(hits, x);
+        // A line to him by his own things (not the room's, his group's or a
+        // friend's), on this line or before in the meeting.
+        let named = before.iter().any(|b| b.who == x && b.named)
+            || hits.iter().any(|h| {
+                h.hit.on == x && !matches!(h.hit.item, Item::Room | Item::Group(_) | Item::Friend(_) | Item::Manner)
+            });
+        let trust = talk::trust_of(w, x);
+        let tie = takeover::tie_to_old(w, i, old);
+        // What goes into it, each its own cause.
+        let meeting = SIGN_SO_FAR * stand.map_or(0.0, |s| s.v) + SIGN_LAST * last;
+        let came = (trust - 0.5) + SIGN_MOOD * p.mood;
+        let ties = -SIGN_TIE * tie;
+        let warm = meeting + came + ties;
+        // How much of it shows, by his makeup in standard deviations (a
+        // trait is drawn around 10 with a spread of 3.5).
+        let sd = |t: Trait| ((p.player.personality.traits.get(t) - 10.0) / 3.5) as f32;
+        let pro = sd(Trait::Professionalism);
+        let show = (1.0 - HIDE_PRO * pro + SHOW_TEMPER * sd(Trait::Temper) + SHOW_EGO * sd(Trait::Ego)).clamp(0.1, 2.0);
+        let roll = 2.0 * (draw(scene, 1, x) + draw(scene, 2, x) + draw(scene, 3, x) - 1.5);
+        let noise = (1.0 + SIGN_NOISE * roll).max(0.1);
+        let shows = warm * show * noise;
+        // His mind elsewhere: the portal (a college player who could still
+        // leave) and his life away from football.
+        let lean = if p.stage == Stage::College && could_leave(w, x) { p.cal.lean.max(0.0) as f32 } else { 0.0 };
+        let (life_kind, mind) = life(p.player.id).map_or((None, 0.0), |(k, m)| (Some(k), m));
+        let away = (SIGN_PORTAL * lean + SIGN_LIFE * mind) * show * noise - 0.5 * shows.max(0.0);
+        let causes = [(Cause::Meeting, meeting), (Cause::Came, came), (Cause::OldCoach, ties)];
+        let worst = causes.iter().min_by(|a, b| a.1.total_cmp(&b.1)).map_or(Cause::Meeting, |c| c.0);
+        let best = causes.iter().max_by(|a, b| a.1.total_cmp(&b.1)).map_or(Cause::Meeting, |c| c.0);
+        // Hurt, he drops his eyes; guarded, he folds his arms.
+        let way = if last < 0.0 { how } else { stand.and_then(Stand::how) };
+        let cooled = (-meeting).max(0.0);
+        let hurt = (-SIGN_MOOD * p.mood).max(0.0) + if hurts(way) { cooled } else { 0.0 };
+        let guard = SIGN_TIE * tie + (0.5 - trust).max(0.0) + if hurts(way) { 0.0 } else { cooled };
+        let (sign, why, size) = if away >= SIGN_PHONE && !named {
+            let why = match life_kind {
+                Some(k) if SIGN_LIFE * mind >= SIGN_PORTAL * lean => Cause::Life(k),
+                _ => Cause::Portal,
+            };
+            (Sign::PhoneOut, why, away)
+        } else if shows <= -SIGN_HOOD && pro < -HOOD_PRO && guard >= hurt && !named {
+            // Shutting you out is a guarded man's, not a hurt one's: after
+            // a line that stung him he looks at the floor.
+            (Sign::HoodUp, worst, -shows)
+        } else if shows <= -SIGN_NOD {
+            (if hurt > guard { Sign::EyesDown } else { Sign::ArmsFolded }, worst, -shows)
+        } else if shows >= SIGN_LEAN {
+            (Sign::LeaningIn, best, shows)
+        } else if shows >= SIGN_NOD && meeting > 0.0 {
+            // A nod is to something said: before your first word a warm
+            // man sits still, or leans in.
+            (Sign::Nodding, best, shows)
+        } else if show <= POKER && warm.abs() >= SIGN_NOD {
+            (Sign::Nothing, Cause::Hides, warm.abs() * (1.0 - show))
+        } else if captain.is_some_and(|c| c != x)
+            && !leads.contains(&x)
+            && Bloc::Newcomers.has(w, i)
+            && draw(scene, 4, x) < CAPTAIN_CHANCE
+        {
+            (Sign::Captain, Cause::Unsure, 0.0)
+        } else {
+            (Sign::Still, Cause::Meeting, 0.0)
+        };
+        let with = if sign == Sign::Captain { captain } else { None };
+        let since = before.iter().find(|b| b.who == x && b.sign == sign && b.with == with).map_or(line, |b| b.since);
+        out.push(Shown { who: x, sign, with, look: None, why, since, size, named });
+        // The line's take as it shows on him.
+        lasts.push(last * show * noise);
+    }
+    // Two close teammates the line moved the same way trade a look: never
+    // a man on his phone, under his hood or giving nothing away.
+    let mut moved: Vec<usize> = (0..out.len())
+        .filter(|&k| {
+            lasts[k].abs() >= LOOK_TAKE && !matches!(out[k].sign, Sign::PhoneOut | Sign::HoodUp | Sign::Nothing)
+        })
+        .collect();
+    moved.sort_by(|a, b| lasts[*b].abs().total_cmp(&lasts[*a].abs()));
+    let most = if big(room) { MAX_LOOKS } else { 1 };
+    let mut looks = 0;
+    for (n, &a) in moved.iter().enumerate() {
+        if looks >= most {
+            break;
+        }
+        if out[a].look.is_some() || draw(scene, 0x100 | u64::from(line), out[a].who) >= LOOK_CHANCE {
+            continue;
+        }
+        let b = moved[n + 1..].iter().copied().find(|&b| {
+            out[b].look.is_none() && (lasts[b] > 0.0) == (lasts[a] > 0.0) && closeness(w, men[a], men[b]) >= 0.4
+        });
+        if let Some(b) = b {
+            out[a].look = Some(out[b].who);
+            out[b].look = Some(out[a].who);
+            looks += 1;
+        }
+    }
+    out
+}
+
+/// Who a man is, the first time a full room's scene names him: "a backup
+/// safety", "a freshman receiver", "a starting guard".
+fn who_he_is(w: &World, i: usize) -> String {
+    let p = &w.people[i];
+    let pos = crate::world::storylines::tell::pos_word(p.player.position.name());
+    if Bloc::Newcomers.has(w, i) {
+        let new = if level(w) == crate::calendar::Level::Nfl { "rookie" } else { "freshman" };
+        format!("a {new} {pos}")
+    } else if seen::starter(w, i) {
+        format!("a starting {pos}")
+    } else {
+        format!("a backup {pos}")
+    }
+}
+
+/// The men who stand out after a line (GM3, item 4), in the scene's words:
+/// a sign that just showed or just went, one held a while, a look two
+/// teammates trade, the newcomers watching the captain; a leader before
+/// the rest, a phone or a hood before a nod. At most `MAX_STANDOUTS`,
+/// never the men who answer the line (the reply says that), never a
+/// sentence this meeting has heard. In a full room a man the meeting
+/// hasn't named yet comes with who he is ("Marcus Cole, a backup safety,
+/// keeps checking his phone.").
+pub fn standouts(
+    w: &World,
+    room: &Room,
+    before: &[Shown],
+    now: &[Shown],
+    leads: &[Them],
+    skip: &[Them],
+    past: &[String],
+) -> Option<String> {
+    let full = big(room);
+    let said = |s: &str| past.iter().any(|p| p.contains(s));
+    let name = |x: Them| -> String {
+        let link = link_name(w, x);
+        let i = match x {
+            Them::Player(id) => folk::person(w, id),
+            _ => None,
+        };
+        match i {
+            Some(i) if full && !leads.contains(&x) && !said(&link) => format!("{link}, {},", who_he_is(w, i)),
+            _ => link,
+        }
+    };
+    // (how much it stands out, its ways of saying it, the men in it, the
+    // name its ways start with)
+    let mut cands: Vec<(f32, Vec<String>, Vec<Them>, String)> = Vec::new();
+    for s in now.iter().filter(|s| !skip.contains(&s.who)) {
+        let lead = if leads.contains(&s.who) { 1.5 } else { 1.0 };
+        // A look on this line, said once for the pair.
+        if let Some(o) = s.look
+            && !skip.contains(&o)
+            && super::talk::store::word_key(s.who) < super::talk::store::word_key(o)
+        {
+            let (a, b) = (link_name(w, s.who), link_name(w, o));
+            cands.push((
+                0.1 * lead,
+                vec![
+                    format!("{a} and {b} trade a look."),
+                    format!("{a} glances over at {b}."),
+                    format!("{a} and {b} exchange a look."),
+                ],
+                vec![s.who, o],
+                a,
+            ));
+        }
+        let was = before.iter().find(|b| b.who == s.who);
+        let n = name(s.who);
+        // A sign he dropped: arms unfolded, the hood back, the phone away.
+        let gone: Option<(f32, Vec<String>)> = was.filter(|b| b.sign != s.sign).and_then(|b| {
+            let ways = match b.sign {
+                Sign::ArmsFolded if !matches!(s.sign, Sign::HoodUp | Sign::EyesDown) => {
+                    vec![format!("{n} unfolds his arms."), format!("{n} finally unfolds his arms.")]
+                }
+                Sign::HoodUp => vec![format!("{n} pushes his hood back."), format!("{n} takes his hood down.")],
+                Sign::PhoneOut => {
+                    vec![format!("{n} puts his phone away."), format!("{n} slides his phone into his pocket.")]
+                }
+                Sign::EyesDown if !matches!(s.sign, Sign::ArmsFolded | Sign::HoodUp) => {
+                    vec![format!("{n} looks up."), format!("{n} finally looks up at you.")]
+                }
+                _ => return None,
+            };
+            Some((b.size * 1.2 * lead, ways))
+        });
+        if let Some((score, ways)) = gone {
+            cands.push((score, ways, vec![s.who], n));
+            continue;
+        }
+        let new = was.is_none_or(|b| b.sign != s.sign);
+        let tails: &[&str] = match (s.sign, new) {
+            (Sign::PhoneOut, true) => &["has his phone out under the table.", "is looking at his phone."],
+            (Sign::PhoneOut, false) => &["keeps checking his phone.", "is still on his phone."],
+            (Sign::HoodUp, true) => &["pulls his hood up.", "sinks into his hoodie."],
+            (Sign::HoodUp, false) => &["still has his hood up.", "hasn't taken his hood down."],
+            (Sign::ArmsFolded, true) => &["folds his arms.", "sits back and folds his arms."],
+            (Sign::ArmsFolded, false) => &["hasn't unfolded his arms.", "still has his arms folded."],
+            (Sign::EyesDown, true) => &["stares at the floor.", "drops his eyes."],
+            (Sign::EyesDown, false) => &["still hasn't looked up.", "is still looking at the floor."],
+            (Sign::LeaningIn, true) => &["leans forward.", "sits up and leans in."],
+            (Sign::LeaningIn, false) => &["is still leaning in.", "hasn't taken his eyes off you."],
+            (Sign::Nodding, true) => &["nods along.", "is nodding."],
+            (Sign::Nodding, false) => &["keeps nodding."],
+            (Sign::Nothing, _) => &["gives you nothing.", "keeps his face still."],
+            (Sign::Captain | Sign::Still, _) => &[],
+        };
+        // A sign he holds is said once: the scene doesn't tell you on every
+        // line that he still hasn't looked up (the third replay named one
+        // man's eyes on the floor three lines running).
+        let link = link_name(w, s.who);
+        let told = (!new || s.sign == Sign::Nothing)
+            && past.iter().any(|p| p.contains(&link) && tails.iter().any(|t| p.contains(t)));
+        let ways: Vec<String> = if told { Vec::new() } else { tails.iter().map(|t| format!("{n} {t}")).collect() };
+        let kind = match s.sign {
+            Sign::PhoneOut | Sign::HoodUp => 1.3,
+            Sign::ArmsFolded | Sign::EyesDown => 1.0,
+            Sign::LeaningIn => 0.8,
+            Sign::Nothing => 0.6,
+            Sign::Nodding => 0.4,
+            Sign::Captain | Sign::Still => 0.0,
+        };
+        if !ways.is_empty() {
+            cands.push((s.size * kind * if new { 1.6 } else { 0.7 } * lead, ways, vec![s.who], n));
+        }
+    }
+    // The newcomers who watch the captain, said together.
+    let watch: Vec<&Shown> = now.iter().filter(|s| s.sign == Sign::Captain && !skip.contains(&s.who)).collect();
+    if let Some(c) = watch.first().and_then(|s| s.with) {
+        let cn = link_name(w, c);
+        let newly = watch.iter().any(|s| before.iter().find(|b| b.who == s.who).is_none_or(|b| b.sign != s.sign));
+        let them = Bloc::Newcomers.words(level(w));
+        let ways = match watch.len() {
+            1 => vec![format!("{} looks over at {cn} before he reacts.", name(watch[0].who))],
+            2 => vec![format!("Two of {them} keep glancing at {cn}.")],
+            _ => vec![
+                format!("A few of {them} keep glancing at {cn}."),
+                format!("{} watch {cn} to see which way he goes.", crate::text::upper_first(&them)),
+            ],
+        };
+        cands.push((if newly { 0.07 } else { 0.03 } * 1.5, ways, watch.iter().map(|s| s.who).collect(), String::new()));
+    }
+    cands.retain(|c| c.0 >= STANDS_OUT);
+    cands.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let mut out: Vec<String> = Vec::new();
+    let mut named: Vec<Them> = Vec::new();
+    // What each sentence said past the man's name: two men who lean in on
+    // one line lean in two ways ("leans forward", "sits up and leans in").
+    let mut done: Vec<String> = Vec::new();
+    for (_, ways, who, lead) in cands {
+        if out.len() >= MAX_STANDOUTS {
+            break;
+        }
+        if who.iter().any(|x| named.contains(x)) {
+            continue;
+        }
+        let tail = |s: &String| s.strip_prefix(lead.as_str()).unwrap_or(s).to_string();
+        let fresh_way = ways.iter().find(|s| !said(s) && !done.contains(&tail(s)));
+        let Some(way) = fresh_way.or_else(|| ways.iter().find(|s| !said(s))).cloned() else { continue };
+        done.push(tail(&way));
+        named.extend(who);
+        out.push(way);
+    }
+    (!out.is_empty()).then(|| out.join(" "))
+}
+
+/// A man's sign for his row in the room list (GM3), in plain words; none
+/// while he sits still (the row's badge says he's listening).
+pub fn sign_words(w: &World, s: &Shown) -> Option<String> {
+    let first = |x: Them| folk::plain(&link_name(w, x)).split_whitespace().next().unwrap_or_default().to_string();
+    if let Some(o) = s.look {
+        return Some(format!("Traded a look with {}", first(o)));
+    }
+    Some(match s.sign {
+        Sign::LeaningIn => "Leaning in".into(),
+        Sign::Nodding => "Nodding along".into(),
+        Sign::ArmsFolded => "Arms folded".into(),
+        Sign::EyesDown => "Eyes on the floor".into(),
+        Sign::HoodUp => "Hood up".into(),
+        Sign::PhoneOut => "On his phone".into(),
+        Sign::Captain => format!("Watching {}", s.with.map(first).unwrap_or_else(|| "the captain".into())),
+        Sign::Nothing => "Gives you nothing".into(),
+        Sign::Still => return None,
+    })
+}
+
+/// A man's own sign and its cause, for his card when he speaks in the room
+/// (GM3): the room sees the sign, and he knows why. Never said as
+/// narration; his words fit it, and he can say why when the coach calls
+/// him on it.
+pub fn sign_card(w: &World, s: &Shown) -> Option<String> {
+    let old =
+        || w.folk.takeover.as_ref().and_then(|t| t.old_coach).and_then(|o| w.coaches.get(o)).map(|c| c.name.clone());
+    // The head coach is he or she as you set your coach (`pronoun::you`).
+    let he = crate::world::pronoun::you(w).he();
+    let why = match s.why {
+        Cause::Meeting => "it's what the coach has said so far".to_string(),
+        Cause::Came => format!("it's how you came in today, before {he} said a word"),
+        Cause::OldCoach => match old() {
+            Some(o) => format!("you were close to {o}, the man {he} replaced"),
+            None => format!("you were close to the man {he} replaced"),
+        },
+        Cause::Portal => "you've been looking at the transfer portal".to_string(),
+        Cause::Life(k) => match k {
+            claims::Kind::SickParent => "you're texting home about your parent, who is seriously ill".into(),
+            claims::Kind::Death => "you're texting family: you just lost someone close to you".into(),
+            claims::Kind::Divorce => "you're texting about your divorce".into(),
+            claims::Kind::MoneyLost => "you're dealing with the money you lost to a bad adviser".into(),
+            claims::Kind::Homesick => "you're texting home: you miss it".into(),
+            claims::Kind::Birth => "you're checking on your newborn".into(),
+            claims::Kind::Wedding => "you're texting your wife".into(),
+            _ => "something away from football is on your mind".into(),
+        },
+        Cause::Unsure => "you're new and want to see which way the captain goes before you do".to_string(),
+        Cause::Hides => "you keep what you feel off your face".to_string(),
+    };
+    let what = match s.sign {
+        Sign::LeaningIn => "you're leaning in".to_string(),
+        Sign::Nodding => "you've been nodding along".to_string(),
+        Sign::ArmsFolded => "your arms are folded".to_string(),
+        Sign::EyesDown => "you're looking at the floor".to_string(),
+        Sign::HoodUp => "your hood is up".to_string(),
+        Sign::PhoneOut => "you've had your phone out".to_string(),
+        Sign::Captain => {
+            format!("you've been watching {}", s.with.map(|c| folk::plain(&link_name(w, c))).unwrap_or_default())
+        }
+        Sign::Nothing => "you give the room nothing".to_string(),
+        Sign::Still => return None,
+    };
+    Some(format!(
+        "What the room sees of you right now: {what} ({why}). Your words fit it; never describe it, and say why only if the coach calls you on it"
+    ))
+}
+
 // ---------- GM1: the summary when a meeting ends ----------
 
 /// A question a man raised in front of the room (GM1's summary): who, in
@@ -1868,11 +2368,24 @@ pub struct Raised {
     pub line: u8,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub answered: bool,
+    /// What it's about, when it's the room's own question from the floor
+    /// (group meetings GM2): none for a man's own ask.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub on: Option<super::floor::On>,
+    /// The men who share it (GM2): your answer reaches each of them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub men: Vec<Them>,
+    /// Answered for the whole staff at once (GM2): a line that said when
+    /// you'll decide on every coach answers each room's question about its
+    /// own coach, so nobody asks his after it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub whole: bool,
 }
 
-/// You'd guess a man is looking at the portal (or, in high school, at
-/// another school) when the meeting cooled him past this. Proposed, not
-/// confirmed.
+/// In a meeting kept before GM3 (no signs), you'd guess a man is looking
+/// at the portal (or, in high school, at another school) when the meeting
+/// cooled him past this; since GM3 the guess reads what you saw. Proposed,
+/// not confirmed.
 pub const LOOKING: f32 = 0.03;
 
 /// Whether a man could still leave: a college player with a season left
@@ -1939,8 +2452,32 @@ pub fn summary(w: &World, o: &Open) -> Vec<String> {
             format!("{} of {n} cooled on you, most of all {}.", cooled.len(), most(&cooled))
         });
     }
-    let leaving: Vec<Them> =
-        cooled.iter().filter(|s| s.v <= -LOOKING).map(|s| s.who).filter(|x| could_leave(w, *x)).take(3).collect();
+    // Who you'd guess is looking around, from what you saw (GM3): a man
+    // who walked out, a phone out or a hood up at the end, arms folded
+    // past twice a nod's size. Eyes on the floor is a man who took it
+    // hard, not one on his way out. A man who kept his face still gives
+    // you no guess, and the guess can be wrong (the phone is a sick
+    // parent). A meeting kept before GM3 has no signs, and its guess
+    // reads the meeting's takes (`LOOKING`).
+    let here: Vec<Them> = listeners(&o.room).collect();
+    let mut seen_leaving: Vec<(Them, f32)> =
+        o.stands.iter().filter(|s| !here.contains(&s.who)).map(|s| (s.who, f32::MAX)).collect();
+    seen_leaving.extend(
+        o.signs
+            .iter()
+            .filter(|s| match s.sign {
+                Sign::PhoneOut | Sign::HoodUp => true,
+                Sign::ArmsFolded => s.size >= 2.0 * SIGN_NOD,
+                _ => false,
+            })
+            .map(|s| (s.who, s.size)),
+    );
+    seen_leaving.sort_by(|a, b| b.1.total_cmp(&a.1));
+    let leaving: Vec<Them> = if o.signs.is_empty() {
+        cooled.iter().filter(|s| s.v <= -LOOKING).map(|s| s.who).filter(|x| could_leave(w, *x)).take(3).collect()
+    } else {
+        seen_leaving.into_iter().map(|x| x.0).filter(|x| could_leave(w, *x)).take(3).collect()
+    };
     if !leaving.is_empty() {
         match level(w) {
             crate::calendar::Level::College => {

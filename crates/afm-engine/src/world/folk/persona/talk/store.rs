@@ -95,6 +95,11 @@ pub struct Open {
     /// In a room, the men who asked to see you after it (GM1's summary).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub coming: Vec<Them>,
+    /// In a room, each man's body language after the last line (group
+    /// meetings GM3): his row in the room list, the scene's standouts, the
+    /// summary's guess at who's looking around.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub signs: Vec<super::super::crowd::Shown>,
     /// The first line only said hello (`Turn::greeting`): his opening's
     /// question is on the table for the line after it too.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -159,6 +164,7 @@ impl Open {
             room_asks: Vec::new(),
             held_back: Vec::new(),
             coming: Vec::new(),
+            signs: Vec::new(),
             greeted: false,
             promised: Vec::new(),
             counter: None,
@@ -292,11 +298,38 @@ pub fn advance(w: &mut World, scene: u32, room: &Room, t: &Turn, said: &Said, po
     if let Some(c) = &t.crowd {
         super::super::crowd::add_stands(&mut o.stands, room, &t.hits);
         if !t.dodged && !t.greeting {
+            // The room's own question (group meetings GM2) is answered only
+            // by a line that took it up (`floor::answer`); a man's own ask by
+            // any line that wasn't a dodge.
             for a in o.room_asks.iter_mut().filter(|a| a.line + 1 == o.lines) {
-                a.answered = true;
+                if a.on.is_none() || c.answered.is_some() {
+                    a.answered = true;
+                }
+            }
+            // An answer about the whole staff answers every room's question
+            // about the coach it took over, asked on any line before.
+            if c.answered.as_ref().is_some_and(|x| x.whole) {
+                for a in o.room_asks.iter_mut() {
+                    if a.on.as_ref().is_some_and(super::super::floor::On::staff) {
+                        a.answered = true;
+                        a.whole = true;
+                    }
+                }
             }
         }
-        if let Some((by, _)) = t.speaker {
+        // The room's question a man stood up to ask (GM2), for the men who
+        // share it; else a man's own asks.
+        if let Some(a) = &c.asked {
+            o.room_asks.push(super::super::crowd::Raised {
+                who: a.who,
+                words: a.words.clone(),
+                line: o.lines,
+                answered: false,
+                on: Some(a.on.clone()),
+                men: a.men.clone(),
+                whole: false,
+            });
+        } else if let Some((by, _)) = t.speaker {
             for a in &t.his_asks {
                 for words in &a.asks {
                     o.room_asks.push(super::super::crowd::Raised {
@@ -304,6 +337,9 @@ pub fn advance(w: &mut World, scene: u32, room: &Room, t: &Turn, said: &Said, po
                         words: words.clone(),
                         line: o.lines,
                         answered: false,
+                        on: None,
+                        men: Vec::new(),
+                        whole: false,
                     });
                 }
             }
@@ -313,6 +349,32 @@ pub fn advance(w: &mut World, scene: u32, room: &Room, t: &Turn, said: &Said, po
                 o.held_back.push(*x);
             }
         }
+        // What each man shows after this line (GM3). A man who answered it
+        // looked up to speak, so whatever he shows next starts new: never
+        // "still hasn't looked up" the line after he answered you (the
+        // replay with GM5 in: a linebacker asked by name to lead the d-line
+        // answered, and the next line said he still hadn't looked up).
+        let spoke: Vec<Them> = t.speaker.map(|x| x.0).into_iter().chain(c.second).collect();
+        o.signs = c
+            .signs
+            .iter()
+            .map(|x| {
+                if spoke.contains(&x.who) {
+                    use super::super::crowd::{Cause, Shown, Sign};
+                    Shown {
+                        sign: Sign::Still,
+                        why: Cause::Meeting,
+                        since: o.lines,
+                        size: 0.0,
+                        with: None,
+                        look: None,
+                        ..*x
+                    }
+                } else {
+                    *x
+                }
+            })
+            .collect();
     }
     for act in &said.reading.acts {
         if let Act::Question { topic, about, .. } = act {

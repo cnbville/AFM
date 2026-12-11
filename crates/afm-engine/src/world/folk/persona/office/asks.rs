@@ -640,7 +640,9 @@ pub fn willing(w: &World, him: Them, ask: &Request) -> Option<Willing> {
     {
         return None;
     }
-    if matches!(him, Them::Drawn(WhoKind::Compliance, _)) {
+    // Your director of compliance answers a rules question; the NCAA's
+    // investigator on your case is there to ask, not to advise (lane IF6).
+    if matches!(him, Them::Drawn(WhoKind::Compliance, _)) && !crate::world::infractions::yours::is_investigator(him) {
         return match ask {
             Request::RulesQuestion => Some(Willing::Yes),
             _ => None,
@@ -737,7 +739,7 @@ pub fn run(w: &mut World, him: Them, ask: &Request) -> Option<Ran> {
         ran.done.push(format!("{name} puts more money into the collective."));
         return Some(ran);
     }
-    if matches!(him, Them::Drawn(WhoKind::Compliance, _)) {
+    if matches!(him, Them::Drawn(WhoKind::Compliance, _)) && !crate::world::infractions::yours::is_investigator(him) {
         let Request::RulesQuestion = ask else { return None };
         ran.report.extend(super::rules::words(w));
         ran.done.push("Compliance walked you through what's allowed today.".into());

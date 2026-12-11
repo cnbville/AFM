@@ -6716,11 +6716,14 @@ const ESCAPE_MIN: f64 = 0.3;
 const ESCAPE_PACE: f64 = 0.95;
 const ESCAPE_TIME: f64 = 0.6;
 /// His eyes on the move (Composure): the chance a move under the rush
-/// leaves them downfield for his level's typical starter, and how much more
-/// a 10 points of Composure over his (a starter one spread under the typical
-/// one keeps them on 56% of his moves, one over on 94%).
+/// leaves them downfield for his level's typical starter, and the log-odds
+/// more a 10 points of Composure over his (the QB under pressure lane: a
+/// starter one spread under the typical one keeps them on 52% of his moves,
+/// one over on 89%, and no rating takes them to always or never; it was 3 in
+/// 100 more a point, capped at 99 in 100 eight points over him, so a passer
+/// past that kept no more of them).
 const EYES_KEEP: f64 = 0.75;
-const EYES_POISE: f64 = 0.3;
+const EYES_POISE: f64 = 1.6;
 /// At the sack: moving away from the man who gets to him he gets only an
 /// arm on him (`ANGLE_ESC` on the escape's logit at `ANGLE_SPEED` yards a
 /// second and more), moving into him he is wrapped up.
@@ -6877,7 +6880,8 @@ fn pocket_move(
 /// until he is set again or clear of it.
 fn eyes_roll(sim: &mut Sim, ps: &mut Pass, qb: usize) {
     let ts = super::synthetic::typical_starter(sim.level, Position::QB, Attr::Composure);
-    let keep = clamp(EYES_KEEP + EYES_POISE * (sim.agents[qb].a(Attr::Composure) - ts) / 10.0, 0.05, 0.99);
+    let odds = (EYES_KEEP / (1.0 - EYES_KEEP)).ln() + EYES_POISE * (sim.agents[qb].a(Attr::Composure) - ts) / 10.0;
+    let keep = 1.0 / (1.0 + (-odds).exp());
     if !sim.rng.chance(keep) {
         ps.eyes_down = true;
         pocket_count(6);
@@ -6947,16 +6951,17 @@ fn quarterback(
         }
         if free && dist < 7.0 {
             // A free man outside his eyes he feels at `FEEL_UNSEEN` a tenth
-            // of a second for his level's typical starter, `FEEL_SLOPE` of it
-            // more a 10 points of Pocket Presence over his (lane EG7). It was
-            // 0.15 + 0.005 of a point, about 0.5 a tenth for the NFL's
-            // typical starter: he felt nearly every blind-side rusher within
-            // two tenths and got rid of it, and NFL sacks ran a third short.
+            // of a second for his level's typical starter, growing by
+            // `FEEL_SLOPE` on a log scale a 10 points of Pocket Presence over
+            // his (lane EG7; the QB under pressure lane). It was 0.15 + 0.005
+            // of a point, about 0.5 a tenth for the NFL's typical starter: he
+            // felt nearly every blind-side rusher within two tenths and got
+            // rid of it, and NFL sacks ran a third short.
             // His hot (`hot_men`) he knows of from the snap.
             let known = d < 32 && (ps.hot_men >> d) & 1 == 1;
             let seen = sim.sees(qb, a.pos)
                 || known
-                || sim.rng.chance(FEEL_UNSEEN * (1.0 + FEEL_SLOPE * (feel - ts_feel) / 10.0));
+                || sim.rng.chance(FEEL_UNSEEN * (FEEL_SLOPE * (feel - ts_feel) / 10.0).exp());
             if seen && dist < 4.5 {
                 pressure += (4.5 - dist) / 4.5;
             }
@@ -8139,12 +8144,17 @@ fn throw(
     // throw he was hit on was completed 73% of the time against 67% for
     // the rest (real four-man rushes from the pocket 47% against 71%,
     // nflverse 2023-25).
+    let typ_poise = super::synthetic::typical_starter(sim.level, Position::QB, Attr::Composure);
+    let hit_poise = (HIT_POISE - (poise - typ_poise) / 100.0).max(0.1);
     if late.is_some() {
-        let typ = super::synthetic::typical_starter(sim.level, Position::QB, Attr::Composure);
-        sd *= 1.0 + HIT_MISS * (HIT_POISE - (poise - typ) / 100.0).max(0.1);
+        sd *= 1.0 + HIT_MISS * hit_poise;
     }
+    // On the move his Throw on the Move against his level's typical starter
+    // (`MOVE_MISS`, `MOVE_SLOPE`).
     if moving {
-        sd *= 1.25 - 0.002 * sim.agents[qb].a(Attr::ThrowOnMove);
+        let typ = super::synthetic::typical_starter(sim.level, Position::QB, Attr::ThrowOnMove);
+        let d = (sim.agents[qb].a(Attr::ThrowOnMove) - typ) / 10.0;
+        sd *= 1.0 + (MOVE_MISS - MOVE_MISS_POINT * typ).max(0.0) * (-MOVE_SLOPE * d).exp();
     }
     // Wind, a little more on the long ones (minor bug 144), growing with
     // the square of its speed (engine gaps item 30): a passer allows for a
@@ -8197,6 +8207,16 @@ fn throw(
     let e2 = sd * gauss(sim.rng);
     let mut to = target + along.scale(e1) + across.scale(e2);
     let mut arrive = t + flight;
+    // The hit takes speed off the ball (`HIT_SHORT`, `HIT_HANG`, `HIT_ARM`):
+    // it dies short of where he put it and hangs, harder hits and less
+    // poise more.
+    if let Some((d, _)) = late {
+        let force = sim.hit_force(d, qb, 1.0) / (STRIP_SACK_FORCE * super::sim::hit_scale(sim.level, false));
+        let force = if sim.agents[d].engaged.is_some() { force.max(HIT_ARM) } else { force };
+        let short = (HIT_SHORT * force.min(2.0) * hit_poise / HIT_POISE).min(0.6);
+        to = q + (to - q).scale(1.0 - short);
+        arrive += HIT_HANG * short * flight;
+    }
     // Batted at the line: the ball pops up off his hands and comes down a
     // yard or two past him. A screen is lofted over the rush.
     if !matches!(ps.concept.drop, Drop::Screen | Drop::Bubble)
@@ -8511,10 +8531,13 @@ const PLASTER_READ: f64 = 0.4;
 /// out, that a passer of the middle lean breaks out to extend the play.
 const BAIL: f64 = 0.8;
 /// His feel for a free rusher outside his eyes, a tenth of a second, for his
-/// level's typical starter, and the share more a 10 points of Pocket
-/// Presence over his.
+/// level's typical starter, and how it grows a 10 points of Pocket Presence
+/// over his, on a log scale (the QB under pressure lane: twice as often a
+/// 10 points over him, half as often a 10 under; it was a tenth more or
+/// less, so the passer who felt the blind side was worth little more than
+/// the one who didn't).
 const FEEL_UNSEEN: f64 = 0.18;
-const FEEL_SLOPE: f64 = 0.1;
+const FEEL_SLOPE: f64 = 0.7;
 /// His read of his hot (`hot_men`): the chance he knows a man the
 /// protection leaves free for his level's typical starter, and its slopes a
 /// 10 points of his read and of the blitzer's Blitzing, the sizes of the
@@ -8744,11 +8767,35 @@ fn edge_arm_reach(sim: &Sim, d: usize) -> f64 {
 /// above 0, working round the blocker's shoulder). Any hit as he throws
 /// spoils the throw: its miss grows `HIT_MISS` times `HIT_POISE` for his
 /// level's typical starter, less for a passer with more poise (Composure)
-/// than him. On the NFL test league a hit throw is completed 46% of the
-/// time (real 47%). Four-man rush lane D1; sizes proposed, not confirmed.
+/// than him (four-man rush lane D1). And the hit takes speed off the ball
+/// (the QB under pressure lane): it dies short of his spot by `HIT_SHORT` of
+/// the throw for a hit of the force his level's strip reads (`STRIP_SACK_FORCE`
+/// at the level's scale), more for a harder one up to twice that, and hangs
+/// `HIT_HANG` times as long again as it fell short; a man still on his block
+/// gets an arm on him, `HIT_ARM` of that force at least. A passer with more
+/// poise takes less off it, as with the miss. The miss alone threw the ball
+/// wide of everyone, so a hit throw was picked no more often than another
+/// (2.3% against 2.2%; real 4.9% against 2.3%, nflverse 2023-25, the pocket's
+/// throws not thrown away): the duck that dies in front of a trailing or an
+/// underneath man is the hit throw's pick. On the NFL test league a hit
+/// throw is now completed 47% of the time and picked 4.3% (real 47% and
+/// 4.35% as lane D1 counts them). Sizes proposed, not confirmed.
 const HIT_REACH: f64 = 1.6;
-const HIT_MISS: f64 = 2.1;
+const HIT_MISS: f64 = 1.6;
 const HIT_POISE: f64 = 0.6;
+const HIT_SHORT: f64 = 0.35;
+const HIT_HANG: f64 = 1.5;
+const HIT_ARM: f64 = 0.5;
+/// Throwing on the move (Throw on the Move): his miss grows by `MOVE_MISS`
+/// less `MOVE_MISS_POINT` a point of his level's typical starter's rating,
+/// the level's own size as before, and for him by `MOVE_SLOPE` on a log
+/// scale a 10 points under or over that starter (the QB under pressure
+/// lane). It read his own rating on one line, 0.2% of the miss a point, so
+/// a passer 15 points under the typical one missed 3% wider on the move:
+/// the rating was worth next to nothing.
+const MOVE_MISS: f64 = 0.25;
+const MOVE_MISS_POINT: f64 = 0.002;
+const MOVE_SLOPE: f64 = 0.8;
 
 fn sack_check(sim: &mut Sim, qb: usize, ps: &mut Pass, los: f64) {
     let t = sim.t;

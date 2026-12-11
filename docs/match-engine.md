@@ -4453,7 +4453,7 @@ The ratings (`ab_check qb_pocket` and `qb_composure` on the NFL's typical team, 
 
 - **Pocket Presence** now moves sacks under pressure by 0.13 of the real starters' spread (17.2% to 42.4% a pressure, p5 to p95; main's swing was under a tenth of it). At 0.1 s a 10 points it moved them no more than main, and at 0.3 s no more either (-1.66): what pays is the late side, a passer 15 under the typical starter moving only once the rush is on him. A passer 15 over saves almost nothing over the typical one (24.7% against 25.0%): seeing the rush sooner gives him time he has no use for while the throwaway is missing (below). He scrambles more, since he breaks out while there is room.
 - **Composure** keeps his eyes on his reads on the move, so a rattled passer goes down or runs: 3.56 points more sacks a pressured dropback and 1.17 more scrambles a dropback at 15 under against 15 over. His completion under pressure, which paid on main through the throw (`throw`'s pressure term, not touched here), shows no clear effect now; the likely reason is selection, since a rattled passer loses his hardest pressured dropbacks to sacks and scrambles before he throws, and the throws he makes are the easier ones. Not traced.
-- What they are worth in points the value tables measure again on their next nightly run (lane VM3), since every dropback under pressure changed. Real play under pressure is worth as much as the clean pocket (`GAPS.md`, "A quarterback's play under pressure pays nothing"); the sack side now pays, the throwaway and the throw on the move are still missing.
+- What they are worth in points the value tables measure again on their next nightly run (lane VM3), since every dropback under pressure changed. Real play under pressure is worth as much as the clean pocket (read again 2026-12-11 without 2022's unflagged sacks: about half of it, "The passer under pressure" below); the sack side now pays, the throwaway and the throw on the move are still missing (the throw on the move built in that lane; what is left in `GAPS.md`, "A passer's good side under pressure pays a third of his poor side").
 
 Read again, as the brief asked (world 321's NFL clubs):
 
@@ -5528,6 +5528,62 @@ Press is also rare: only the outside corners in Cover 0, 1 and 2-man press (1.2 
 **The tape.** The jam reads a pressed corner's strength on every rep, so `tests::tape_cues` found it on 22% of an FBS corner's snaps in man and shown on none: the tape now shows his strength beside his Press. The new reps also tipped one thin row, the high school safety's pursuit in kick coverage (it changed 24% of his snaps and showed on 40%): the tape guessed the chase from the frames (the returner past him), but the engine reads his angle every time he chases the returner (`Sim::pursue_cap`). The record now keeps who chased on an angle (`PlayRecord::chased`, filmed plays only, never written, so every game plays the same), and the tape shows his pursuit there, where he broke down on the returner and on his tackle.
 
 Real numbers from public articles only: pff.com and nfl.com are blocked from the thread's network.
+
+## The passer under pressure (value model engine fix, 2026-12-11)
+
+The target: the agreed queue row "QB under pressure" (value model topic 6, fix the engine): a passer's play under pressure paid nothing in the value tables (Pocket Presence, Composure and Throw on the Move together 0.00 a step on the 12-07 tables, 0.19 on the 12-10 ones) where real play paid 1.85 points a game a step; and lane D1's leftover, a throw he is hit on picked 2.3% of the time against a real 4.35%. Built over main a416c75 beside lane D2 (the long dropback), which keeps the throwaway, the scramble and the break-out; this lane keeps the throw's miss under pressure and under a hit, the eyes, the feel and the escape. Every size is proposed, not confirmed.
+
+How it was measured: `match_check` with `AFM_QBPRESS=1` (new: passers under pressure against nflverse 2023-25 with the participation data's pressure, below) and `AFM_RUSH=1` on the NFL test league (2,976 games, seed 1) and the FBS and high school ones (3,000); `ab_check` on the NFL's typical team (4,000 games an arm, a passer 15 under his level's typical starter against one 15 over, now with expected points a dropback, a pressured dropback and a clean one, `qb_press_epa`, `qb_clean_epa`); one build with temporary knobs for the sizes.
+
+**The real number was wrong first.** The 1.85 came from `scripts/value_real.py` on 2022-24, and nflverse's 2022 participation data flags no sack as pressured (2023-25 flag 99.9% of them): in 2022 every pressured dropback was a throw or a scramble, so the passers' pressured seasons were spread by which year they played. Read on 2023-25 with every sack counted as pressured (`data/real-world/qb_pressure.json`, `data/real-world/scripts/qb_pressure.py`; 107 passer seasons of 250 or more charted dropbacks): a pressure is 30.0% of dropbacks, 22.1% of them sacks and 7.6% scrambles, worth -0.36 expected points against +0.19 for a clean one. A step under pressure is 1.02 points a game (true spread 0.096 a dropback over 10.5 a game; a bootstrap puts it between 0.6 and 1.3), not 1.85, and a step in a clean pocket 1.89 (1.75). The two go together: with the luck taken out a passer's clean and pressured play agree at 0.69 (0.42 to 1.05), and his throws under pressure agree with his clean ones at 0.98, so throwing under pressure is mostly the same skill as throwing clean. What is his own under pressure is about 0.73 a step, and most of it is the sack: a pressure becomes a sack 4.1 points more or less often a step (0.60 points a game; it was 0.91 on PFR's spread), and only a third of that goes with his clean play (-0.34). Hit as he throws from the pocket (not thrown away, not a screen) he completes 47.0% and is picked 4.85% (67.8% and 2.27% when not hit), twice as often at every depth past the line. `value_real.json` and `docs/value-vs-real.md` carry the corrected numbers.
+
+**What was wrong in the engine:**
+
+- **A hit throw went wide of everyone.** Lane D1 made the hit widen the throw's miss (2.1 times its poise term), so a hit throw was completed at the real rate, but a ball that misses that wide lands where nobody can play it: picked 2.5% of the time, no more than a clean throw, where a real hit throw flutters or dies short and the man trailing the route or under it takes it. At FBS and in high school, where the throw's miss is wider to start with, the same widening left hit throws completed 37% and 30%.
+- **The good side of each rating was capped or nearly flat.** His eyes on the move (Composure) kept 3 in 100 more a point to a cap of 99 in 100, reached 8 points over his level's typical starter, so a passer past that kept no more; his feel for a free man outside his eyes (Pocket Presence) grew a tenth a 10 points; and Throw on the Move read his own rating on one line, 0.2% of the miss a point, so a passer 15 under the typical one missed 3% wider on the move.
+
+**What's built** (`game/scrimmage.rs`; how it works in `docs/reference/how-it-works/match-engine.md`, "The quarterback: reads, decisions, the throw"):
+
+- **The hit takes speed off the ball** (`throw`, `HIT_SHORT` 0.35, `HIT_HANG` 1.5, `HIT_ARM` 0.5, `HIT_MISS` 2.1 to 1.6): after the miss is drawn, the ball comes down short of its spot by 0.35 of the throw for a hit of the force his level's strip reads (`STRIP_SACK_FORCE` at the level's scale), more for a harder hit up to twice that, at most 0.6, and hangs 1.5 times that share of its flight longer; a man still on his block gets an arm on him, half that force at least; a passer with more poise than his level's typical starter takes less off it, as with the miss. The miss itself is smaller, since the short ball now carries part of it.
+- **His feel for the blind side on a log scale** (`quarterback`, `FEEL_SLOPE` 0.1 to 0.7): twice as often for a passer 10 points of Pocket Presence over his level's typical starter, half as often 10 under, the same for him.
+- **His eyes on the move on log-odds** (`eyes_roll`, `EYES_POISE` 0.3 a point on a line to 1.6 a 10 points on log-odds): the same 75% for the typical starter and the same slope at him, 52% and 89% a spread under and over him at the NFL, and no rating makes it always or never.
+- **Throw on the Move against his level's typical starter** (`throw`, `MOVE_MISS` 0.25, `MOVE_MISS_POINT` 0.002, `MOVE_SLOPE` 0.8): the typical starter's miss on the move is what it was at each level, so the levels keep their gap, and his own grows or shrinks e^(0.8) a 10 points under or over him: 30% wider 15 under, 3% wider 15 over (9% for him).
+
+The league (main, then built; real NFL 2023-25 in brackets, the hit read as lane D1 counts it, `AFM_RUSH`):
+
+| | NFL | FBS | high school |
+|---|---|---|---|
+| points a team game | 25.30, 25.11 (22.51) | 25.75, 25.68 | 23.30, 23.08 |
+| sacks a team game | 2.26, 2.28 (2.41) | 2.19, 2.16 | 1.93, 1.92 |
+| interceptions a team game | 0.687, 0.741 (0.756) | 0.600, 0.660 | 0.338, 0.383 |
+| a hit throw completed | 46.1%, 47.0% (46.6%) | 37.0%, 43.8% | 29.6%, 41.0% |
+| a hit throw intercepted | 2.50%, 4.27% (4.35%) | 2.10%, 3.87% | 2.01%, 3.59% |
+| CPOE, points | 0.02, 0.11 | -0.67, 0.07 | -0.56, 1.42 |
+
+A hit throw is now picked at the real rate and completed as before at the NFL, and FBS and high school hit throws are completed about as much less than the NFL's as their other throws are. The picks add 0.05 to 0.06 interceptions a team game at every level, toward real at the NFL. Sacks barely move. High school CPOE sits at +1.4 since its expected-completion model (`XCOMP`) was fitted when hit throws were completed 30%; `xcomp_fit` again with the next lane that moves completions there.
+
+The ratings (`ab_check`, the NFL's typical team; a passer 15 under his level's typical starter, typical, 15 over; main, then built):
+
+| | main | built |
+|---|---|---|
+| Pocket Presence: sacks a pressured dropback | 29.2%, 25.5%, 24.5% | 29.7%, 25.8%, 23.8% |
+| Pocket Presence: expected points a dropback | 0.062, 0.085, 0.093 | 0.039, 0.064, 0.073 |
+| Composure: sacks a pressured dropback | 28.9%, 25.5%, 24.0% | 29.1%, 25.8%, 24.3% |
+| Composure: completion under pressure | 56.2%, 57.2%, 58.8% | 57.6%, 58.7%, 59.5% |
+| Composure: expected points a dropback | 0.056, 0.085, 0.100 | 0.031, 0.064, 0.076 |
+| Throw on the Move: completion on the move | 59.1%, 59.4%, 60.5% | 54.8%, 58.6%, 60.3% |
+| Throw on the Move: expected points a dropback | 0.083, 0.085, 0.088 | 0.059, 0.064, 0.066 |
+
+(The typical team's expected points a dropback fall 0.021 with the hit throw's picks. "Completion on the move" read scrambles before, which carry no throw, so it was always empty; it reads the throws on the move now.)
+
+- **What they are worth**: a step (the starters' spread, 5.6, 6.3 and 6.0 points) times the average slope over the 30 points, at 35.6 dropbacks a team game: Pocket Presence 0.21 points a game on main and 0.23 built, Composure 0.33 and 0.34, Throw on the Move 0.04 and 0.05, so 0.58 on main and 0.61 built, against 0.73 real for what is a passer's own under pressure (1.02 with what goes with his clean play). The 12-10 value tables read 0.19: they were measured before lane D1 made the four-man rush win late and doubled the test league's sacks, and most of these ratings' worth is in the sacks. The nightly value tables (lane VM3) measure them again on this code.
+- **The sacks**: a step of the two ratings moves a pressure's sack 2.1 points (real 4.1 a step between passers, from every skill): Pocket Presence's swing grows a quarter (-5.93 points against -4.68), and its good side now counts (-2.0 points against -1.0). The passers' sacks a pressure in all spread like real ones on the test league (true spread 0.051, real 0.041), from all their ratings together.
+- **The good side still pays less than the poor side**: 15 over the typical starter gains about a third of what 15 under loses, on every rating. A little of that is real: real starters' sacks a pressure run from 17% at the 5th percentile to 42% at the 95th around PFR's 28%, a little further on the poor side. More of it is that a good passer who sees the rush has little to do with his time: the throwaway, lane D2's, is still at a sixth of real. The +15 arm also reaches the 99 cap for most NFL starters (86.9 on average), so it is nearer +12.
+
+What it doesn't fix (in `GAPS.md`, each proposed, not confirmed):
+
+- **The throwaway** (lane D2): the way out a good passer uses most once he has seen the rush.
+- **The test league's passers are spread twice as wide as real ones** and their skills move together: clean expected points a dropback 0.181 a passer with the luck out (real 0.077), and clean with pressured play at 0.99 (0.69), so `AFM_QBPRESS`'s "step under pressure" reads 1.82 points a game there (real 1.02). The world's own passers weren't read.
 
 ## Debug tools
 - `cargo run --release --bin tendency_check -- nfl|fbs|fcs|small|hs [games per arm] [seed] [spread|ends|fit|orders|levels|all|drift|centers] [keys]`: the tendency proofs; `drift` shows which tendency moves the league average (a comma list of keys runs one arm with those at the spread).

@@ -8,7 +8,7 @@ use afm_engine::world::folk::persona::negotiate;
 use afm_engine::world::folk::persona::room::{Channel, Group, Place, Room, Seat};
 use afm_engine::world::folk::persona::talk::{self, Parts, channels, items, store, who};
 use afm_engine::world::folk::persona::wants::Boil;
-use afm_engine::world::folk::persona::{Them, crowd, office};
+use afm_engine::world::folk::persona::{Them, crowd, floor, office};
 use afm_engine::world::folk::scene::{Scene, Who};
 use afm_engine::world::folk::{self as folk, Team, claims, ties};
 use afm_engine::world::pronoun::{self, Pro};
@@ -515,10 +515,13 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
     let own = t.crowd.as_ref().is_some_and(|c| c.own);
     let group = matches!(room.channel, Channel::Group(_)) && !own;
     let wants = if group { Vec::new() } else { parts.wanting.wants(w, me) };
-    // The same for his history with you: in front of the room he answers
-    // for the team, so the card carries the team's history with you, not
-    // his own promises and talks.
-    let known_you = if group { talk::between::room(w).join(". ") } else { known_you };
+    // His history with you stays on his card in front of the room (group
+    // meetings GM3, item 5): a leader answering for the room keeps his own
+    // story beside the room's (`between::words` holds the team's history
+    // with you, `between::room`, and his own: his years here, the staffs
+    // he played for, the man you replaced). Before it the card carried the
+    // room's history alone, and every spokesman spoke as nobody in
+    // particular ("We've heard promises from this building before").
     let mut stakes = talk::stakes::stakes(w, s, me, &wants);
     // His hand (leverage lane LV1). In front of the room he answers for the
     // group, so no hand of his own.
@@ -537,11 +540,23 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
             "You're answering in front of the room, for the group: what the room feels and will do, never your own role, snaps, money or contract"
                 .into(),
         );
+        stakes.push(
+            "Your own story (your years here, the coaches you've played for, what's between you and the coach) colors how you speak for them: you speak as yourself, a man the room knows, never as nobody in particular"
+                .into(),
+        );
     } else if own {
         stakes.push(
             "You're speaking for yourself in front of the room: your teammates hear every word, so you say it the way you'd say it with them listening"
                 .into(),
         );
+    }
+    // The man who stands up to ask the room's question (group meetings GM2,
+    // item 1): he asks it for the men who share it, his own way.
+    if group && let Some(a) = t.crowd.as_ref().and_then(|c| c.asked.as_ref()).filter(|a| a.who == him) {
+        stakes.push(format!(
+            "You stand up to ask the coach the question below for {}: ask it once, as a question, in your own words ({}); it's theirs as much as yours",
+            a.for_whom, a.tone
+        ));
     }
     // On a card of someone who speaks for him, he is "the one you speak
     // for" (lane WA2).
@@ -562,25 +577,79 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
     // a coordinator asked where he stood on four lines of five).
     let open = store::open(w, s.id);
     let on_table = open.and_then(|o| o.asking());
+    // In a room the question on the table is the room's (group meetings
+    // GM2): the man who stood up to ask it on the last line, for the men
+    // who share it.
+    // Only a player hears it as the room's: the staff along the wall
+    // doesn't ask the floor's questions.
+    let room_q =
+        open.and_then(floor::on_table).filter(|_| crowd::plays(room) && crowd::listeners(room).any(|x| x == him));
     // Taken up by the coach (the ear heard no dodge), the ask on the table
     // is answered, and asked again it's the same question (the talks
     // audit, 2026-11-16: "You're already my first pick at DT", then "do I
-    // have a real role on this D-line or not?").
-    let pressing = on_table.is_some() && t.dodged;
-    let asked_before: Vec<String> = open
-        .map(|o| {
-            o.raised
-                .iter()
-                .filter(|k| !pressing || Some(**k) != on_table)
-                .map(|k| said.say(&talk::ask_words_of(w, him, *k)))
-                .collect()
-        })
-        .unwrap_or_default();
+    // have a real role on this D-line or not?"). Dodged, only the man who
+    // asked it may press it.
+    let pressing = on_table.is_some() && t.dodged && room_q.is_none_or(|q| q.who == him);
+    let asked_before: Vec<String> = match open.filter(|_| crowd::plays(room)) {
+        // In a room the questions asked so far are the room's, each its own
+        // man's (GM2): before this every ask in the meeting came back as the
+        // answering man's own ("he asks about his development").
+        Some(o) => o
+            .room_asks
+            .iter()
+            .filter(|a| !(pressing && room_q.is_some_and(|q| q.who == a.who && q.line == a.line)))
+            .map(|a| {
+                if a.who == him {
+                    said.say(&a.words)
+                } else {
+                    format!("{} asked {}", channels::name(w, a.who), floor::question(&a.words))
+                }
+            })
+            .collect(),
+        None => open
+            .map(|o| {
+                o.raised
+                    .iter()
+                    .filter(|k| !pressing || Some(**k) != on_table)
+                    .map(|k| said.say(&talk::ask_words_of(w, him, *k)))
+                    .collect()
+            })
+            .unwrap_or_default(),
+    };
     let mut heard: Vec<String> = say.heard.iter().map(|x| coach_pro.say(x)).collect();
-    if on_table.is_some() && !pressing {
-        heard.push(pronoun::you(w).say(
-            "He answered the question you asked him on your last line: take his answer, doubt it, or ask about what he just said, and don't ask your question again",
-        ));
+    let answered_room = t.crowd.as_ref().and_then(|c| c.answered.as_ref());
+    match room_q {
+        // The coach's line answered the room's question: the man who asked
+        // it takes the answer; any other man answers it as one who wanted to
+        // know, or as one it wasn't for.
+        Some(q) if answered_room.is_some() => {
+            let asker = channels::name(w, q.who);
+            let reached = answered_room.is_some_and(|a| a.men.contains(&him));
+            let note = if q.who == him {
+                "He answered the question you asked for your teammates on your last line: take his answer, doubt it, or ask about what he just said, and don't ask it again".to_string()
+            } else if reached && answered_room.is_some_and(|a| a.whole) && !q.men.contains(&him) {
+                format!(
+                    "Answering {asker}, he spoke for the whole staff, your own coach too: react to it as a man who wanted to know about his coach, and don't ask about him again"
+                )
+            } else if reached {
+                format!(
+                    "He answered the question {asker} asked, one you share: react to his answer as one of the men who wanted to know, and don't ask it again"
+                )
+            } else {
+                format!(
+                    "He answered the question {asker} asked for the room; it wasn't yours, and you don't ask it again"
+                )
+            };
+            heard.push(coach_pro.say(&note));
+        }
+        Some(_) => {}
+        None => {
+            if on_table.is_some() && !pressing {
+                heard.push(coach_pro.say(
+                    "He answered the question you asked him on your last line: take his answer, doubt it, or ask about what he just said, and don't ask your question again",
+                ));
+            }
+        }
     }
     let mut released: Vec<String> = say.released.iter().map(|x| about_them(said, x)).collect();
     // Said for the room, the room's answer is "we": "They'll do it" on the
@@ -609,9 +678,19 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
         // game.
         own_game: if group { Vec::new() } else { own_game },
         known_you,
-        // In front of the room he answers for the group, never his own
-        // situation: no "Where you stand" of the man who speaks.
-        standing: if group { Vec::new() } else { talk::standing::spoken(w, me, him) },
+        // His own standing stays in front of the room (GM3, item 5): it
+        // colors how he speaks for the group, and the guard keeps his own
+        // asks off it.
+        standing: {
+            let mut v = talk::standing::spoken(w, me, him);
+            if group && !v.is_empty() {
+                v.push(
+                    "In front of the room this only colors how you speak for them: you never raise your own role, snaps, money, contract or future"
+                        .into(),
+                );
+            }
+            v
+        },
         stakes,
         leverage,
         respect: talk::leverage::respect_words(w, holder),
@@ -1118,7 +1197,7 @@ pub fn heard(w: &World, room: &Room, t: &Turn) -> String {
     // A room is read by its groups, once (group talks, item 8): never "on
     // the team" for each way it hit.
     if crowd::plays(room) {
-        parts.push(crowd::read(w, room, &t.hits, t.speaker.map(|x| x.0)).heard);
+        parts.push(crowd::read(w, room, &t.hits).heard);
         return parts.join("; ");
     }
     // The dodge's own hit is said above, not as a doubt on his word.

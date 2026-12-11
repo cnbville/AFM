@@ -197,24 +197,25 @@ fn c15_tampering_and_ghost_transfers_are_acts_with_what_came_of_them() {
     let ghosts = acts.iter().filter(|a| a.rule == RuleId::GhostTransfer).count();
     assert_eq!((tamper, ghosts), (20, 20));
     assert!(acts.iter().all(|a| a.at == Org::Program(j) && a.by == Party::You));
-    // Each leak came out in the press; from 2025 his school sues.
+    // Who hears of it is the knowers' since lane IF6 (`backchannel::came_out`
+    // when one tells his school): nothing leaks the day you call, so nobody
+    // sues yet.
     let leaks = acts.iter().filter(|a| a.rule == RuleId::Tampering && a.out.is_some()).count();
-    let suits = w.infractions.cases.iter().filter(|c| c.forum == Forum::Court).count();
-    assert!(leaks >= 1 && suits <= leaks);
-    // A ghost transfer found out: before the rule an open NCAA case that
-    // costs you a point of standing; after it the portal's record shows
-    // it, so always, half a season and a fine.
+    let suits = w.infractions.cases.iter().filter(|c| c.forum == Forum::Court && c.yours).count();
+    assert_eq!((leaks, suits), (0, 0));
+    // A ghost transfer on the portal's record comes out at once: half a
+    // season and a fine. One before the rule waits on its knowers.
     let found: Vec<&inf::Case> =
         w.infractions.cases.iter().filter(|c| c.rule(&w) == Some(RuleId::GhostTransfer)).collect();
-    let open = found.iter().filter(|c| !c.ruled).count();
     let suspended =
         found.iter().filter(|c| c.penalties.iter().any(|p| matches!(p, Penalty::Suspension { .. }))).count();
-    assert!(open >= 1, "a ghost transfer before the rule comes out one time in three ({open})");
     assert_eq!(suspended, 10, "every ghost transfer on the portal's record comes out (lane IF3)");
-    assert_eq!(open + suspended, found.len());
+    assert_eq!(found.len(), suspended, "a ghost transfer before the rule waits on its knowers (lane IF6)");
+    let hidden = acts.iter().filter(|a| a.rule == RuleId::GhostTransfer && a.case.is_none() && a.out.is_none());
+    assert_eq!(hidden.count(), 10);
     assert!(found.iter().all(|c| c.yours && c.forum == Forum::Rules(Body::Ncaa)));
-    let rep = w.your_coach().unwrap().reputation;
-    assert_eq!(rep, (rep0 - open as f64).max(1.0), "a point for each case opened before the rule");
+    // No flat cost to your standing: a case costs what it finds.
+    assert_eq!(w.your_coach().unwrap().reputation, rep0);
     assert_eq!(inf::suspensions(&w, 2027).len(), suspended);
 }
 

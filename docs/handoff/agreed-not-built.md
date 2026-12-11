@@ -35,17 +35,15 @@ Agreed 2026-12-06 (decisions section 40, `docs/design/talk-arguments.md`). WA1 (
 
 ## 2c. Group meetings that feel alive (GM1-GM5)
 
-Agreed 2026-12-10, 21:47 UTC ("agree on all"; decisions section 46, `docs/design/group-meetings.md`). One fresh thread each, in this order. GM1 (the fixes and the screen) merged 2026-12-11 (PR 1040) and left the table. GM5 (your position coach speaks in his room, your staff along the wall) merged 2026-12-11 (PR 1078) and left the table; its proxy picks are in the spec, Cain to confirm.
+Agreed 2026-12-10, 21:47 UTC ("agree on all"; decisions section 46, `docs/design/group-meetings.md`). One fresh thread each, in this order. GM1 (the fixes and the screen) merged 2026-12-11 (PR 1040) and left the table. GM2 (questions from what's at stake) merged 2026-12-11 (PR 1088) and left the table. GM5 (your position coach speaks in his room, your staff along the wall) merged 2026-12-11 (PR 1078) and left the table; its proxy picks are in the spec, Cain to confirm. GM3 (body language, the spokesman's own story) merged 2026-12-11 (PR 1084) and left the table; its proxy picks are in the spec, Cain to confirm.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| GM2 | Questions from what's at stake, the answer counted for everyone who shares it, open questions that stay open | Not started | Nothing (GM1 and WA4 merged); WA4's ear changes for it are in `docs/design/talk-arguments.md` section 12 |
-| GM3 | Body language, the spokesman's own story | Not started | Nothing (GM1 merged) |
-| GM4 | A typed meeting moves the portal lean, everyone who held back comes, the word gets out, the men who weren't there | Not started | GM2 |
+| GM4 | A typed meeting moves the portal lean, everyone who held back comes, the word gets out, the men who weren't there | Not started | Nothing (GM2 merged) |
 
-## 2d. Talks with a person (TD1-TD6)
+## 2d. Talks with a person (TD1-TD15)
 
-Agreed 2026-12-10, 23:20 UTC ("agreed"; decisions section 48, `docs/design/talk-direction.md`). One fresh thread each, in this order.
+Agreed 2026-12-10, 23:20 UTC ("agreed"; decisions section 48, `docs/design/talk-direction.md`). TD7-TD15 agreed 2026-12-11, 11:16 UTC ("it's fine", the night's proxy picks; the spec's section 12). One fresh thread each, in this order.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
@@ -54,6 +52,15 @@ Agreed 2026-12-10, 23:20 UTC ("agreed"; decisions section 48, `docs/design/talk-
 | TD4 | He feels what you just said (item 8) | Not started | TD3 |
 | TD5 | He chooses what to say and asks you back (items 9, 10) | Not started | TD4 |
 | TD6 | A coach knows his own coaching (item 14) | Not started | Nothing (TD2 merged) |
+| TD7 | What he'll do: whether a man does what you ask is weighed from his makeup, the power between you and what's in it for him; your own people say yes to the head coach (items 16, 17) | Not started | TD1 |
+| TD8 | Deals and his recruits: an offer that asks something back, weighed as one deal; ask a coach you're hiring to bring his recruits (items 18, 20) | Not started | TD7 and TD9 |
+| TD9 | Recruits follow their recruiter when any coach changes schools (item 19) | Not started | Nothing |
+| TD10 | Football's voice: "yes sir" and "Coach" as often as real ones say them; his fire on his card and in the voice's rules (items 21, 22) | Not started | TD1; never beside TD4 or TD5 |
+| TD11 | Threats and reach: a job on the card when it's at stake; your sway past the org chart (items 23, 24) | Not started | TD1 |
+| TD12 | Plans and short answers: the ear tells a plan from a promise; a short answer read against his last line (items 15, 25) | Not started | Nothing; never beside TD3 (both change the ear's rules) |
+| TD13 | Grades can cost practice: the team rule and academic support's say (item 26) | Not started | Nothing |
+| TD14 | The time of year comes from the team's calendar, not your own games (item 27) | Not started | Nothing |
+| TD15 | Captains one at a time: the leaders' meeting as one-on-ones (item 28) | Not started | Nothing (GM1 merged) |
 
 ## 3. The developer's loop (DL)
 
@@ -157,7 +164,6 @@ Agreed 2026-12-06, topic 6: "fix the engine", each skill real football pays and 
 
 | Lane | What it fixes | Status | After |
 |---|---|---|---|
-| QB under pressure | A passer's play under pressure pays nothing (real: 1.85 points a game between average and good) | Not started | Nothing |
 | DB hands | A defensive back's hands pay almost nothing. Also needed before safeties and linebackers are placed by their hands (agreed 2026-12-09) | Not started | Nothing |
 | Weight | Weight only slows a man; it never holds the point or stops a run | Not started | Nothing |
 | Power Rush | An edge's Power Rush pays a quarter of his Finesse Rush | Not started | Nothing |

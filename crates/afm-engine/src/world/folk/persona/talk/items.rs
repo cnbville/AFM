@@ -92,6 +92,9 @@ pub fn items(w: &World, him: Them, wants: &[Want]) -> Vec<(Item, String)> {
             break;
         }
     }
+    // A question his room asked you and you left open (group meetings GM2,
+    // item 3): your line can take it up with him alone.
+    out.extend(super::super::floor::left_items(w, id).into_iter().map(|(k, x)| (Item::Point(k), x)));
     out.push((Item::Pride, "his pride".into()));
     let to = him.promise_to();
     for (k, p) in w.folk.promises.iter().enumerate().filter(|(_, p)| Some(p.to) == to) {
@@ -157,6 +160,7 @@ pub fn known(w: &World, him: Them, item: &Item) -> bool {
     match item {
         // Your own school's point to a recruit: yours to know (lane N5a).
         Item::Point(key) if pitch_point(key).is_some() => true,
+        Item::Point(key) if super::super::floor::is_key(key) => true,
         Item::Point(key) => {
             let (Them::Player(id), Some(k)) = (him, claims::Kind::from_key(key)) else { return false };
             folk::person(w, id).and_then(|i| claims::player(w, i).get(k).map(|p| p.known)).unwrap_or(false)
@@ -172,6 +176,7 @@ pub fn short(w: &World, him: Them, item: &Item) -> String {
         Item::Point(key) if pitch_point(key).is_some() => {
             pitch_point(key).and_then(|k| k.group()).map_or(String::new(), |g| crate::text::lower(g.name()))
         }
+        Item::Point(key) if super::super::floor::is_key(key) => "the question his room asked you".into(),
         Item::Point(key) => {
             let (Them::Player(id), Some(k)) = (him, claims::Kind::from_key(key)) else { return String::new() };
             folk::person(w, id)
