@@ -401,11 +401,11 @@ fn ask_next(w: &mut World, s: &mut Scene, team: Team, k: u8) {
         s.who.insert(0, Who::Cast(tok));
     }
     let tell = r.as_ref().and_then(|c| c.reporter.as_ref().map(|info| (c.she, info))).map(|(she, info)| {
-        let (he, his) = if she { ("She", "she") } else { ("He", "he") };
+        let p = crate::world::pronoun::Pro::of_she(she);
         if info.lean < -0.3 {
-            format!("{he}'s been hard on you in print.")
+            format!("{}'s been hard on you in print.", p.he_cap())
         } else if info.leaks {
-            format!("{he} knows more than {his}'s asking.")
+            format!("{} knows more than {}'s asking.", p.he_cap(), p.he())
         } else {
             "A fair question.".to_string()
         }
@@ -419,7 +419,7 @@ fn ask_next(w: &mut World, s: &mut Scene, team: Team, k: u8) {
     match q {
         Q::Story | Q::Story2 => {
             if let Some(id) = story {
-                let he = if r.as_ref().is_some_and(|c| c.she) { "She" } else { "He" };
+                let he = crate::world::pronoun::Pro::of_she(r.as_ref().is_some_and(|c| c.she)).he_cap();
                 for (j, o) in crate::world::storylines::moves::press_menu(w, id).into_iter().enumerate() {
                     let hint = if anyway && o.mv == crate::world::storylines::moves::Move::Quiet {
                         format!("{} {he} has it with or without you: a no-comment won't cool it.", o.hint)
@@ -441,7 +441,7 @@ fn ask_next(w: &mut World, s: &mut Scene, team: Team, k: u8) {
             s.pick(
                 base + 1,
                 said("1", "\"It's a process. We'll build it the right way.\""),
-                "Tell him straight",
+                "Tell it straight",
                 "calm",
                 "Lowers what people expect of your first year.",
             );
@@ -540,7 +540,7 @@ fn ask_next(w: &mut World, s: &mut Scene, team: Team, k: u8) {
             s.pick(
                 base,
                 then("0", &injury_straight(injury, weeks), ""),
-                "Tell him straight",
+                "Tell it straight",
                 "calm",
                 "Honest: the opponent knows too.",
             );
@@ -639,7 +639,7 @@ fn ask_next(w: &mut World, s: &mut Scene, team: Team, k: u8) {
             s.pick(
                 base + 1,
                 said("1", "\"We'll recruit everywhere. Best players we can find.\""),
-                "Tell him straight",
+                "Tell it straight",
                 "calm",
                 "Neutral.",
             );
@@ -1216,7 +1216,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
                     "press",
                     r.link(),
                     format!("Reported frustration in the room; your staff thinks one source is close to {who}."),
-                    Some("He prints what his sources give him.".into()),
+                    Some(crate::world::pronoun::Pro::of_she(r.she).say("He prints what his sources give him.")),
                 );
                 let b = super::boss::boss(w, team);
                 w.folk.mine.nudge(b.key(), -0.03);

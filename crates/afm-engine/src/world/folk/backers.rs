@@ -29,6 +29,7 @@ use super::{Team, player_link};
 use crate::calendar::date_text;
 use crate::calendar::{Date, Level, Loudness};
 use crate::player::PlayingTime;
+use crate::world::pronoun::Pro;
 use crate::world::{Stage, World};
 
 /// Your boss's trust when a big giver tells him you broke your word to
@@ -281,13 +282,16 @@ pub(crate) fn meet(w: &mut World, s: &mut Scene, c: usize) {
     if proud {
         w.folk.mine.nudge(super::coach_key(c), -0.02);
     }
+    // The booster may be a woman; the candidate is the coach.
+    let p = Pro::of_she(b.she);
     s.narrate(format!(
-        "{} takes {name} to lunch at his club. {}",
+        "{} takes {name} to lunch at {} club. {}",
         b.link(),
+        p.his(),
         if proud {
-            "He goes, and makes it clear he's interviewing for you, not for him."
+            format!("He goes, and makes it clear he's interviewing for you, not for {}.", p.him())
         } else {
-            "He comes back saying the man knows his football."
+            format!("{} comes back saying the man knows his football.", p.he_cap())
         }
     ));
 }
@@ -301,7 +305,7 @@ pub(crate) fn hired(w: &mut World, c: usize, coordinator: bool) {
     let Some((k, r, term)) = open_promise(w, Want::SayInHires) else { return };
     let met = w.folk.backers.met.contains(&c);
     let name = w.coaches[c].name.clone();
-    let who = backer(w, r, term).map_or_else(|| "him".to_string(), |b| b.name);
+    let who = backer(w, r, term).map_or_else(|| "the booster".to_string(), |b| b.name);
     if met {
         settle(w, k, true, &format!("{who} met {name} before you hired him."));
     } else {
@@ -352,6 +356,8 @@ pub(crate) fn day(w: &mut World, d: Date) {
 
 pub(crate) fn pass_open(w: &mut World, s: &mut Scene, team: Team, b: &Cast) {
     s.who.push(Who::Cast(b.r.token()));
+    // Every he, his and him below is the booster's.
+    let from = s.lines.len();
     let caps = super::takeover::captains_of(w, team);
     let who = caps.first().map_or_else(|| "One of your captains".into(), |&i| player_link(w, i));
     s.narrate(format!(
@@ -362,16 +368,16 @@ pub(crate) fn pass_open(w: &mut World, s: &mut Scene, team: Team, b: &Cast) {
     s.pick(
         140,
         "Pull his pass. The locker room is for the team",
-        "Tell him straight",
+        "Tell it straight",
         "firm",
         "The room sees where the line is. Your promise to him is broken, and he'll tell your boss.",
     );
     s.pick(
         141,
         format!("Call {}: the sideline stays, the locker room is off limits", b.first()),
-        "Tell him straight",
+        "Tell it straight",
         "calm",
-        "You keep your word and draw the line; a proud man takes it badly.",
+        &format!("You keep your word and draw the line; a proud {} takes it badly.", Pro::of_she(b.she).man()),
     );
     s.pick(
         142,
@@ -380,6 +386,7 @@ pub(crate) fn pass_open(w: &mut World, s: &mut Scene, team: Team, b: &Cast) {
         "warm",
         "Your word holds. The players saw him in their room, and saw you let it go.",
     );
+    s.in_words_of(Pro::of_she(b.she), from);
 }
 
 pub(crate) fn pass_answer(w: &mut World, s: &mut Scene, team: Team, b: &Cast, code: u32) {
@@ -394,7 +401,12 @@ pub(crate) fn pass_answer(w: &mut World, s: &mut Scene, team: Team, b: &Cast, co
         140 => {
             room(w, ROOM_PULLED);
             if let Some(k) = k {
-                settle(w, k, false, "you pulled his sideline pass after he went into the locker room.");
+                settle(
+                    w,
+                    k,
+                    false,
+                    &Pro::of_she(b.she).say("you pulled his sideline pass after he went into the locker room."),
+                );
             }
             s.outcome.push(format!("You pulled {}'s pass. The room noticed.", b.name));
         }
@@ -406,7 +418,8 @@ pub(crate) fn pass_answer(w: &mut World, s: &mut Scene, team: Team, b: &Cast, co
         }
         _ => {
             room(w, ROOM_LET_GO);
-            s.outcome.push(format!("You let it go. {} keeps his pass, and his habits.", b.name));
+            let his = Pro::of_she(b.she).his();
+            s.outcome.push(format!("You let it go. {} keeps {his} pass, and {his} habits.", b.name));
         }
     }
     s.end();
@@ -420,22 +433,25 @@ pub(crate) fn pass_answer(w: &mut World, s: &mut Scene, team: Team, b: &Cast, co
 pub(crate) fn naming_picks(w: &World, s: &mut Scene) -> bool {
     let Some((_, r, term)) = open_promise(w, Want::Building) else { return false };
     let Some(b) = backer(w, r, term) else { return false };
+    // Your boss asks: a woman reads she and her.
+    let p = s.team.map_or(Pro::HE, |t| Pro::of_she(super::boss::boss(w, t).she));
     s.narrate(format!(
-        "\"The naming rights go with the gift,\" he says. \"I hear you've talked to {}. Where are you on it?\"",
+        "\"The naming rights go with the gift,\" {} says. \"I hear you've talked to {}. Where are you on it?\"",
+        p.he(),
         b.link()
     ));
     s.picks.clear();
     s.pick(
         NAMING,
-        format!("Tell him it should carry {}'s name", b.name),
+        format!("Tell {} it should carry {}'s name", p.him(), b.name),
         "Promise",
         "firm",
-        "You keep your word to the booster; the naming is your boss's to sell, and he notes it.",
+        &format!("You keep your word to the booster; the naming is your boss's to sell, and {} notes it.", p.he()),
     );
     s.pick(
         NAMING + 1,
-        "Leave the name to him and the donors",
-        "Tell him straight",
+        format!("Leave the name to {} and the donors", p.him()),
+        "Tell it straight",
         "calm",
         "Your boss likes it. Your promise to the booster is broken.",
     );

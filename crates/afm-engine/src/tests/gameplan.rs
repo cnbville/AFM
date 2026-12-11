@@ -22,6 +22,8 @@ fn sit(down: u8, togo: f64, yl: f64) -> Situation {
         concede: false,
         def_ease: 0.0,
         def_concede: false,
+        typical_ease: 0.0,
+        typical_concede: false,
         college: false,
         lean: 0.0,
         weather: 0.0,

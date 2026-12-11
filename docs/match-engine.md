@@ -4918,6 +4918,33 @@ Measured over main ab2c1eb; over 6b0fd59 (engine gaps item 13, goal-line passing
 
 What is left (in `GAPS.md`): the world's own season counts (thousand-yard receivers, the 90th and 99th percentiles) need a world run; FBS tight ends draw 22% of the targets (real 15.7%) and are the most targeted man on 28% of teams, from the concepts and personnel that read them, not the feed; the fifth man (mostly a back) draws short, with the checkdown (since "Checkdowns in rhythm" below, 10.1% at FBS and 11.3% at the NFL).
 
+## The fastest receiver on the deep route (separation leftovers, 2026-12-11)
+
+The ask (agreed 2026-12-09 with engine gaps item 14's leftovers, traced 2026-12-10 in `GAPS.md`): fast receivers drew too few deep targets. In the real NFL a 0.1 s slower forty takes 2.85 points off the share of a wide receiver's targets that go 20 yards or more downfield (95% band 1.86 to 3.85; nflverse 2018-25 with combine forties, 596 receiver seasons of 40 or more targets; `data/real-world/ab_real.json`, `wr_forty__deep_tgt_share`). The NFL test league read 1.86.
+
+The cause: a concept hands out its routes by spot (X, Z, slot), and the depth chart fills the spots in order. So the deep route went to whoever stood there. A receiver's speed reached the deep ball only through the caller's lean to deep concepts, jet motion, the passer's trust in a fast man deep and the defense's respect. Real staffs move their fastest man to the go route.
+
+**What changed** (`game/flow.rs`, `deep_man`; `game/playbook.rs`, `Route::reach`; sizes proposed, not confirmed):
+
+- **The staff lines its fastest receiver up on the deep route.** On a dropback whose receivers' deepest route can take a man 20 yards downfield or more (a go, seam, fade, wheel, post or corner; `DEEP_REACH`), with more than 20 yards to the goal (`DEEP_ROOM`: nearer, the end line takes the deep ball away), the fastest wide receiver on the field by his forty swaps places with the man there. The chance is his edge in the forty over that man, in seconds, over 0.45, at most 1, times the play caller's creativity over 20 (`DEEP_MAN_FULL`): a staff that fits its calls to its men also fits its men to the call. A typical NFL caller (creativity about 14) moves a man a tenth faster 16% of the time and one three tenths faster 47%. The draw is keyed, so the game's own stream is untouched. Screens, Hail Marys and laterals keep their spots, and a man already on a route as deep stays.
+- **A promised deep man and the burner run it every time.** The man your word promised shots (the promises on usage) lines up there first. The burner who comes in on a deep shot (speed update S10) now runs the call's deepest route; before, he ran the Z's own route, whatever it was.
+- What it doesn't read: the rest of a real staff's reasons for its spots (the X who beats press, the routes a man knows, the field and the boundary). The creativity chance stands in for them.
+
+**Result** (`match_check nfl 4000` with `AFM_RECDIAG=1`, seeds 11 to 15, main 810addf then the lane; wide receivers with 40 or more targets):
+
+| a 0.1 s slower forty | real | main | lane |
+|---|---|---|---|
+| share of targets 20+ yards out | -2.85 (-3.85 to -1.86) | -1.86 | -2.83 |
+| air yards a target | -0.79 (-1.21 to -0.37) | -1.08 | -1.31 |
+
+Seed by seed the deep share's slope went -2.22 to -3.25, -2.08 to -3.07, -0.75 to -1.85, -2.22 to -2.81 and -2.01 to -3.19. The league holds: points 26.86 to 26.83 a team game (real 22.51), yards an attempt 7.84 to 7.85, completions 67.7% both, throws 20+ yards out 11.4% to 11.5% and their completions 40.7% to 40.9%. The call still picks the deep route; the lane only picks who runs it. Tight ends aren't moved (their deep share's slope -1.45 to -1.37, air yards -0.79 to -0.77; real -0.31, band -0.79 to 0.17).
+
+The size: the move on every chance the fastest man was faster read -5.77 (air yards -1.91), and a full move at a tenth's edge without the caller's creativity -5.53. Read by creativity, an edge of 0.40 s for a full move read -2.94, 0.45 s -2.83 and 0.50 s -2.61.
+
+The other levels (4,000 games on seeds 11 and 12, main then the lane): FBS points 26.90 to 26.94 and 28.00 to 28.00, the deep share's slope -3.00 to -3.93 and -2.48 to -3.31, air yards -1.62 to -1.86 and -1.67 to -1.87 (no real FBS figure in the repo); high school points 24.20 to 24.10 and 22.80 to 22.74, the deep share's slope -1.70 to -2.06 and -1.53 to -1.77. The band test (`afm-tools --test match_engine`, 160 games on seed 3, before the merge with main) read NFL points 26.75 to 28.20 (band 20 to 31) and FBS 27.85 to 27.36, every number inside its band.
+
+What is left (`GAPS.md`, "A slower receiver's air yards fall too fast with his forty"): air yards a target now fall faster than real with the forty. By a rough split, a deep target lands about 22 yards past a short one, so the deep share gives about -0.64 of the slope on the lane and in real life alike. The rest is about -0.66 yards on main and the lane against about -0.15 real, so main sat inside the band only because its deep share was too flat. Not traced.
+
 ## Where the teams' spread comes from (engine gaps item 25, 2026-12-09)
 
 The ask: backs' yards a carry spread 0.69 between 204-carry blocks (real 0.57), the NFL clubs' run games 0.62 by team season (real 0.448) and the FBS teams 17.2 points of strength (real 13.3), with the luck at real in each. Is the lasting part the schemes or the rosters? Measured on world seed 321's own teams with a new switch, `AFM_FLAT`, that makes the teams alike in one part at a time and reads what spread is left.
@@ -5264,6 +5291,40 @@ The ask: make the block in space on kick units a real battle, so kickoff returns
 - Touchbacks stayed 24.6% to 25.5% in every run (real 21.2%), so the return blocks don't set them.
 
 **Next (proposed, not confirmed).** The contact in space as its own lane: `lands_block`'s set and across reads for a blocker who mirrors his man. Scrimmage's blocks in space (the climb to a linebacker, screens, the wall after a catch) share them, so the run game and screens need measuring with it. Then the battle above on top of it, and the punt hold-up spot sized again.
+
+## Late-game calling: the score against the clock (realism audit item 11, 2026-12-10)
+
+PR 1020's trace found NFL sides up 9 or more with 8:00 to 2:00 left throwing 27-28% of first and second downs (real 18% and 13%) and sides down 9 or more early in the fourth throwing 57-62% (real 66-75%). Measured with `match_check <level> <games> 1` and `AFM_LATE=1`, a new read-out: first and second downs by the offense's margin in nine bins and five windows (each of the first three quarters, the fourth to 8:00, 8:00 to 2:00), pass rate (sacks and scrambles as passes), turnovers a play and picks a pass against `data/real-world/late_calls.json` (nflverse 2021-25; cfbfastR FBS 2023-24 for every level below; `data/real-world/scripts/late_calls.py`).
+
+**Causes (six, all in `game/calling.rs` and `game/tables.rs`):**
+1. The real pass table pooled every snap before the fourth quarter's last 7:00 into one row, so down 10 in the first quarter (real 50%) and down 10 with 12 minutes left (66%) read the same rate. The table now has a row for each quarter (q2 to its last 2:00, q4 to its last 7:00), and a lead or deficit of 22 or more (three scores) has its own rows in each quarter and the late clock, since the widest bucket pooled up 15 with up 35 (`real_pass_rate`; the old rows unchanged).
+2. Garbage time pulled a leader toward a flat 22% by his ease and a conceded side 70% of the way to 45%, on top of a real table that already holds how the typical coach calls a decided game. So a leader whose real row is 6% (first and ten, up 15, last 7:00) was pulled up. Now his own read moves the call only by how far it parts from the typical coach's read at the same score and time, on the log odds (`garbage::Read::typical_ease`, `typical_concede`; `EASE_RUN` 1.2, `CONCEDE_RUN` 0.9).
+3. The hurry-up floor (85% passes) came on for any deficit from 5:00, so sides down one score threw 77% (real 58-64%). Now a side hurries when the time left is under 2:00 plus 3:00 for each score needed past the first (`HURRY_SCORE`), and the floor stays only in the second quarter: in the fourth the late and two-minute rows already hold how real sides that must hurry call it.
+4. The leans (scheme, aggressiveness, the in-game pass and run results, the plan, the weather) were added to the share, so a 0.09 lean moved a 17% call to 26%. Now they go on the log odds (a 0.09 lean takes 50% to 59% and 17% to 19.6%; `EVEN_ODDS`).
+5. The self-scout flip turned 0.45 × creativity / 20 of a run-heavy look's runs into passes whatever the snap, so a leader's run-out look flipped about one run in nine. Now it scales by 4p(1-p) of the snap's odds.
+6. An RPO's throw added passes on top of the real rate in the four-minute offense and while easing. A side running out the clock no longer calls the RPO there (`rpo_chance`).
+
+**Results** (first and second downs, engine / real; before in brackets):
+
+| NFL, 2,976 games | Q4 15:00-8:00 | Q4 8:00-2:00 |
+|---|---|---|
+| down 17+ | 0.714 / 0.745 (0.621) | 0.729 / 0.759 (0.746) |
+| down 9-16 | 0.658 / 0.662 (0.569) | 0.794 / 0.846 (0.839) |
+| down 4-8 | 0.571 / 0.531 (0.530) | 0.637 / 0.636 (0.774) |
+| down 1-3 | 0.534 / 0.503 (0.529) | 0.592 / 0.582 (0.773) |
+| up 9-16 | 0.399 / 0.383 (0.424) | 0.230 / 0.179 (0.272) |
+| up 17+ | 0.331 / 0.308 (0.300) | 0.179 / 0.126 (0.283) |
+
+| FBS, 2,000 games | Q4 15:00-8:00 | Q4 8:00-2:00 |
+|---|---|---|
+| down 17+ | 0.551 / 0.588 (0.517) | 0.559 / 0.620 (0.582) |
+| down 9-16 | 0.583 / 0.580 (0.517) | 0.713 / 0.765 (0.776) |
+| down 4-8 | 0.515 / 0.463 (0.493) | 0.566 / 0.555 (0.768) |
+| down 1-3 | 0.514 / 0.432 (0.484) | 0.533 / 0.503 (0.740) |
+| up 9-16 | 0.327 / 0.318 (0.392) | 0.191 / 0.120 (0.250) |
+| up 17+ | 0.358 / 0.296 (0.300) | 0.218 / 0.150 (0.252) |
+
+High school (2,000 games, the FBS line as a stand-in): late leaders 0.138 up 9-16 and 0.145 up 17+, trailing late 0.54 and 0.64; the level runs more everywhere (0.445 of all snaps). Turnovers late: NFL trailing sides 1.9% to 2.4% a play (real 2.8% to 3.0%), leaders 0.9% to 1.0% (0.5% to 0.8%). NFL points 26.66 to 26.52, the pass rate 0.583 to 0.586, first-down neutral 0.508 to 0.512. "Q4 pass rate, up 28+ after Q3" 0.281 to 0.320 at the NFL (real 0.275) and 0.312 to 0.331 at FBS (0.277): the flat 22% pull happened to hold blowouts at real; what is left is in `GAPS.md`. Sizes proposed, not confirmed.
 
 ## Debug tools
 - `cargo run --release --bin tendency_check -- nfl|fbs|fcs|small|hs [games per arm] [seed] [spread|ends|fit|orders|levels|all|drift|centers] [keys]`: the tendency proofs; `drift` shows which tendency moves the league average (a comma list of keys runs one arm with those at the spread).

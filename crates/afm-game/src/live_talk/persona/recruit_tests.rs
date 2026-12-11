@@ -1002,6 +1002,67 @@ fn a_true_argument_he_knows_counts_and_one_he_knows_is_false_counts_nothing() {
     }
 }
 
+/// The real-model replays (2026-12-11): the ear read Cain's "I'm the only
+/// FBS school that's promising him a spot" as a claim on who is interested
+/// in him, said for no want of his. Who is after a recruit is his offers
+/// and the schools in touch, which he knows, so the game checks it on that
+/// record whichever word the ear put on it, and "Heard as" says he caught
+/// the lie though it argued for nothing.
+#[test]
+fn a_lie_about_who_is_after_him_is_caught_however_the_ear_labels_it() {
+    for fbs in [false, true] {
+        let (mut g, f, sid, ..) = andreas(if fbs { "after-lie" } else { "after-true" }, fbs);
+        let reading = ear(vec![argued("interest", "the only FBS school promising him a spot", "")], vec![]);
+        let line = "You're unranked, and we're the one FBS program holding a spot for you.";
+        let v = say(&mut g, &f, sid, line, reading);
+        assert_eq!(v["state"], "done", "{v}");
+        let heard = v["heard"].as_str().unwrap_or_default().to_string();
+        let card = voice_card(&f);
+        if fbs {
+            assert!(heard.contains("a claim he knows is false"), "{heard}");
+            assert!(card.contains("He knows that isn't true"), "{card}");
+        } else {
+            assert!(heard.contains("a claim") && !heard.contains("false"), "{heard}");
+            assert!(!card.contains("He knows that isn't true"), "{card}");
+        }
+    }
+}
+
+/// Who is after him, on the record he knows: an offer's words read his
+/// offers, any other way of saying a school wants him reads every school
+/// that offered him or has been in touch.
+#[test]
+fn interest_in_a_recruit_reads_his_offers_and_the_schools_in_touch() {
+    use afm_engine::world::folk::claims::{Stated, Truth, check};
+    let (mut g, _, sid, i, mine) = andreas("after-touch", false);
+    let s = scene_of(&g, sid);
+    let said = |v: &str| Stated { kind: "interest".into(), about: None, value: v.into(), want: None };
+    let w = g.world.as_ref().unwrap();
+    assert_eq!(check::recruit::check(w, &s, &said("the only FBS school promising him a spot")), Truth::True);
+    assert_eq!(check::recruit::check(w, &s, &said("no other FBS school is interested in him")), Truth::True);
+    assert_eq!(check::recruit::check(w, &s, &said("his other schools are all FCS")), Truth::True);
+    assert_eq!(check::recruit::check(w, &s, &said("Alabama likes him")), Truth::Unknown);
+    // Another FBS staff came by his school without an offer: interest, not
+    // an offer.
+    let other = {
+        let w = g.world.as_ref().unwrap();
+        (0..w.programs.len())
+            .find(|&k| k != mine && w.programs[k].division == Division::FBS && !w.people[i].cal.offers.contains(&k))
+            .unwrap()
+    };
+    let w = g.world.as_mut().unwrap();
+    let today = w.today;
+    w.people[i].cal.visits.push((other, today, afm_engine::world::Visit::DropIn));
+    let w = g.world.as_ref().unwrap();
+    assert_eq!(check::recruit::check(w, &s, &said("no other FBS school is interested in him")), Truth::False);
+    assert_eq!(check::recruit::check(w, &s, &said("the only FBS school promising him a spot")), Truth::True);
+    // Said to a transfer, his suitors are the portal's race: not checked
+    // here.
+    let mut t = s.clone();
+    t.kind = Kind::PortalCall;
+    assert_eq!(check::recruit::check(w, &t, &said("no other FBS school is interested in him")), Truth::Unknown);
+}
+
 /// Item 2: your NIL figure is real only on signing day, so until then it
 /// rests on his trust in you.
 #[test]

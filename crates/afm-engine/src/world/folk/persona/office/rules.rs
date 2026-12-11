@@ -43,6 +43,16 @@ pub fn name(w: &World, who: Them) -> Option<String> {
     })
 }
 
+/// Whether the compliance director is a woman: the office's director the
+/// world keeps (lane IF4), else the drawn one (a man, as `staffing` draws).
+pub fn director_she(w: &World, who: Them) -> bool {
+    let Them::Drawn(WhoKind::Compliance, k) = who else { return false };
+    (0..w.programs.len())
+        .find(|&j| key(Team::College(j)) == k)
+        .map(|j| &crate::world::infractions::office::of(w, crate::world::people::Who::Prog(j)).director)
+        .is_some_and(|d| d.rating > 0 && d.she)
+}
+
 /// Whether he is the compliance director or your athletic director: the
 /// people who know the rules.
 fn knows_rules(w: &World, him: Them) -> bool {
