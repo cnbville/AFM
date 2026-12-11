@@ -1067,19 +1067,45 @@ pub fn respect(w: &World, him: Them) -> Respect {
     if (amateur && (inside || recruiter)) || kind == Kind::Prospect { Respect::Deep } else { Respect::Professional }
 }
 
+/// A man who answers to you takes your ask and owns it, and a
+/// disagreement goes up to you once, then it's done your way (talk
+/// direction item 21, lane TD10): your own players and the men on your
+/// staff, when you're the head coach. Empty for anyone else. Whether he
+/// does it, and on what terms, stays the game's (`asks`): this is how he
+/// carries it.
+fn owns_words(w: &World, him: Them, head: bool) -> String {
+    let yours = match (makeup::kind(w, him), him) {
+        (Kind::Staff, _) => true,
+        (Kind::Player, Them::Player(id)) => crate::world::folk::person(w, id)
+            .is_some_and(|i| makeup::team_of(w, i).is_some_and(|t| Some(t) == Team::seat(w))),
+        _ => false,
+    };
+    if !head || !yours {
+        return String::new();
+    }
+    " He's your head coach: when he asks or tells you to do something and you're doing it, you take it and own it in your own words (\"I'm on it\"), with no condition the card doesn't give you; when you disagree you tell him once, plainly, and once he's heard you and still wants it, it's done his way".into()
+}
+
 /// The card's "Respect", in his terms. Empty for someone in the coach's
 /// own life.
 pub fn respect_words(w: &World, him: Them) -> String {
-    let natural = "It shows naturally, in what you say and how, never by stock courtesy (\"yes sir\", \"with all due respect\") or by calling him Coach every line";
+    // Football's own forms (talk direction item 21, lane TD10, agreed by
+    // Cain 2026-12-11): it shows in what you say and how, and in "Coach"
+    // and "yes sir" where your way of talking puts them, never piled on.
+    // Before this the line banned "yes sir" outright (Claude's reading of
+    // Cain's "organic and natural", 2026-12-10).
+    let natural = "It shows naturally, the way it does in football: in what you say and how, and in \"Coach\" or \"yes sir\" only where your way of talking puts them, never piled on, never an empty \"with all due respect\"";
     let game = if matches!(Team::seat(w), Some(Team::High(_))) { "high school" } else { "college" };
-    let coach = if stakes::your_role(w) == "head coach" { "a head coach" } else { "a coach" };
+    let head = stakes::your_role(w) == "head coach";
+    let coach = if head { "a head coach" } else { "a coach" };
+    let owns = owns_words(w, him, head);
     match respect(w, him) {
         Respect::None => String::new(),
         Respect::Deep => format!(
-            "You respect him and his job the way people in the {game} game respect {coach}: you can disagree and say so plainly, but you never talk down to him, mock him, lecture him or curse at him. {natural}"
+            "You respect him and his job the way people in the {game} game respect {coach}: you can disagree and say so plainly, but you never talk down to him, mock him, lecture him or curse at him.{owns} {natural}"
         ),
         Respect::Professional => format!(
-            "You treat him with a professional's respect: blunt when it's needed, never belittling, never mocking him or cursing at him. {natural}"
+            "You treat him with a professional's respect: blunt when it's needed, never belittling, never mocking him or cursing at him.{owns} {natural}"
         ),
         Respect::Boss => boss::respect_words(w, him, natural),
         Respect::Worn => {
