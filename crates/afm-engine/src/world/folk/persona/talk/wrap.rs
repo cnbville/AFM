@@ -177,8 +177,9 @@ pub fn for_new(w: &mut World, new: &Scene) -> Vec<u32> {
 /// what it came to kept: a meeting as `close` ends it (a decision it holds
 /// moves to its own screen); a one-on-one or a check-in lands his mood and
 /// the points made, or, with nothing said yet, he goes back to his day; a
-/// recruit's talk or a caller's ends as their goodbye does; a draft talk
-/// files itself.
+/// recruit's talk ends as its own rule ends one another talk with him
+/// ended (`pitch::left`: your case stands as you left it); a caller's ends
+/// as its goodbye does; a draft talk files itself.
 pub fn up(w: &mut World, id: u32) {
     let Some(s) = w.folk.scenes.iter().find(|s| s.id == id) else { return };
     if s.done {
@@ -192,6 +193,11 @@ pub fn up(w: &mut World, id: u32) {
             .map(|him| crate::world::folk::plain(&super::channels::name(w, him)));
         let personal = super::store::open(w, id).is_some_and(|o| o.personal);
         scene::leave(w, id, |w, s| {
+            // A recruit's talk has its own end for this: what you said
+            // stands and nobody adds to it, in its own words.
+            if super::recruit::is_recruit(s.kind) {
+                return crate::world::folk::pitch::left(w, s);
+            }
             let spoke = s.lines.iter().any(|l| l.by == 1);
             if s.kind == Kind::OneOnOne {
                 let pid = s.a as u32;
@@ -205,14 +211,10 @@ pub fn up(w: &mut World, id: u32) {
                     crate::world::folk::bonds::personal(w, pid);
                 }
                 crate::world::folk::talks::finish_talk(w, s, pid);
+            } else if super::hs_call::is_call(s.kind) {
+                super::hs_call::end(w, s);
             } else {
-                match super::Facet::of(s) {
-                    super::Facet::Recruit => super::recruit::end(w, s),
-                    super::Facet::HsCall => super::hs_call::end(w, s),
-                    super::Facet::Other => {
-                        super::super::draft::end(w, s);
-                    }
-                }
+                super::super::draft::end(w, s);
             }
             s.outcome.insert(
                 0,

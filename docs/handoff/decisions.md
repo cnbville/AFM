@@ -630,7 +630,7 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 ## 49. One talk with a man at a time (Cain's ask, 2026-12-10)
 
 - **Asked (Cain, 2026-12-10, 20:55 UTC):** "if i start a second convo with the same person, the first should be wrapped up, it breaks the immersion of the players/me being somewhere specific".
-- **Changes:** when a talk begins, every other talk under way with someone in its room wraps up the way a goodbye ends it, with what it came to kept. A check-in no longer reopens the one-on-one in your office, and a talk from his page no longer reopens a check-in held at a stop.
+- **Changes:** when a talk begins, every other talk under way with someone in its room wraps up the way a goodbye ends it, with what it came to kept (a recruit's talk by its own rule from before: your case stands as you left it). A check-in no longer reopens the one-on-one in your office, and a talk from his page no longer reopens a check-in held at a stop.
 - **Not asked (real life settles it):** a man is in one conversation at a time; a talk you spoke in counts when it ends, one you never spoke in lands nothing; Talk again on the office talk under way is that same talk; a talk set for later hasn't begun and stays.
 - **Proposed, not confirmed:** a room of people (the team, a position room, the council, your staff, the parents, a camp's coaches) is no one man's talk, so it neither wraps up nor is wrapped up by a talk with one of them.
 - **Built** 2026-12-10 (`persona::talk::wrap::for_new`, `wrap::up`; how it works: `docs/reference/how-it-works/live-talks.md`, "One talk with a man at a time").

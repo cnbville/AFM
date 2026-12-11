@@ -255,7 +255,10 @@ fn a_message_to_a_recruit_wraps_up_your_call_with_him() {
     let text = reach::message(&mut w, id).unwrap();
     assert!(under_way(&w, call));
     scene::open(&mut w, text).unwrap();
-    assert!(wrapped(&w, call), "{:?}", scene_of(&w, call).outcome);
+    // A recruit's talk ends by its own rule: nothing said, nothing added.
+    let was = scene_of(&w, call);
+    assert!(was.done && was.handed.as_deref() == Some("nobody"), "{:?}", was.outcome);
+    assert!(was.outcome.iter().any(|o| o == "You listened and left it there."), "{:?}", was.outcome);
     assert!(under_way(&w, text));
 }
 
