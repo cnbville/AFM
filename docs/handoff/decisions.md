@@ -635,6 +635,11 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 - **Asked in the spec (waiting on Cain):** 1 milestones worth how rare they are by level and era; 2 heat and firing as two reads (legacy, buyout, tenure and the boss only on firing); 3 the record against ranked teams and the rival in the heat; 4 lane order (PB0-PB4 in order, PB5 after PB2; the offer bar merged 2026-12-10).
 - **Proposed, not confirmed:** every size (the 40/20 moves, the bank keeping two thirds a year, the 10% drift toward the program's means, progress at full, two thirds and a third in years 1-3), lanes PB0-PB5.
 
+## 50. The fastest 1 in 1,000 owed 3 stars, not 4 (thread "Lower the speed-only star floor to 3", 2026-12-11)
+
+- **Asked:** the trace "FBS classes lean on 2-stars" (`docs/trials/fbs-two-stars-trace.md`, PR 1064) asked Cain: "Should the fastest 1 in 1,000 at a position be owed 3 stars instead of 4? My pick: yes." S5 as Cain worded it (2026-10-26): "a 2-star whose timed mix is the fastest 1 in 100 at his position becomes a 3 or 4-star, and the fastest 1 in 1,000 becomes a 4-star".
+- **Proxy pick (2026-12-11, Cain asleep; his night rule, the most realistic option; Cain to confirm):** yes. The fastest 1 in 100 timed at a position are owed 3 stars, the fastest 1 in 1,000 the same (`times::SPEED_FLOOR`); a fourth star comes from the services' own score, where a timed gift counts. Why: owed 4, about 235 kids a class against a 4-star tier of 257 to 372, so speed alone picked 143 of the class of 2027's 257 4-stars (56%) on the seed 411 world, and as many of the services' own 4-stars stepped down; real 4-star lists are led by film and offers. Read on the same rows, labels alone: 0 4-stars by a floor, the FBS mix unchanged (32.0% 2-stars or fewer). It would replace S5's "the fastest 1 in 1,000 becomes a 4-star"; it goes in the superseded table once Cain confirms.
+
 ## Superseded decisions
 
 | Old | Replaced by | When |
