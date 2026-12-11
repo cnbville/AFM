@@ -153,6 +153,8 @@ One thread each. Every lane replays the team facet on the real model before it m
 | GM4 | Items 6-9: the lean, everyone who held back, the word gets out, the men who weren't there | `takeover::team_effect`'s rule on typed meetings, `crowd::held`, `persona::coming`, `folk/press.rs`, families, recruits' tellers, `group::in_room` | GM2 (the held questions) |
 | GM5 | Item 10: your position coach speaks, your staff in the room | `crowd::voices`, `group::room`, `bonds.rs` | GM1 |
 
+**GM1 built 2026-12-11** (PR 1040, thread "Build group meetings lane GM1"; how it works in `docs/reference/how-it-works/live-talks.md`, "Group meetings GM1"). Replayed twice on the real model with Cain's first meeting as its own facet (`first_meeting`) and the team facet. The first run found the second man's card told him the captain "pushed back on the coach" (the room's read) when the captain said "Nobody in here is arguing that, Coach", so the build changed one pick: the second man hears the first man's own words, and the game puts no label of its own on which way he leaned; the first man's lean only picks who speaks second (proposed, not confirmed). An open floor still gets one "Nobody says a word" a meeting until GM2.
+
 ## Sizes (proposed, not confirmed)
 
 | What | Size |
