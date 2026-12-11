@@ -1,6 +1,6 @@
 # Talks with a person, not a checklist
 
-Design, 2026-12-10 (thread "Make talks human, not checklists"). Cain agreed to the problem at 22:43 UTC ("it does") and to all fourteen items at 23:20 UTC ("agreed"). Every size and the lanes are proposed, not confirmed. Not built.
+Design, 2026-12-10 (thread "Make talks human, not checklists"). Cain agreed to the problem at 22:43 UTC ("it does") and to all fourteen items at 23:20 UTC ("agreed"). Every size and the lanes are proposed, not confirmed. Not built. Items 15 to 28 (section 12) are proxy picks from 2026-12-11, Cain to confirm.
 
 ## 1. Cain's words
 
@@ -243,3 +243,160 @@ One fresh thread each.
 - **A feeling:** lasts three of your lines, half as strong each line; an open man shows it in full, a savvy one about a third.
 - **What he could share:** at most six things on the card at once.
 - **A coach's own read:** his two best and two worst coaching ratings against the typical coach at his job and level; a proud man names the smaller flaw.
+
+## 12. Proxy picks, 2026-12-11 (Cain to confirm)
+
+Cain sent three more screenshots after the fourteen, and fifteen questions came out of them. He was asleep when they were due, so his standing night rule applies: take the most realistic option. Every item in this section is a proxy pick, Cain to confirm. He can overturn any of them, and none goes on the queue (`docs/handoff/agreed-not-built.md`) before he has seen it. In the thread's list the questions were numbered 1 to 15. Here they are items 15 to 28, and question 3 ("A line to one man is his") went to the group meetings spec, where its lane is.
+
+### What he saw
+
+**The captains' room** (2026-12-11, about 00:00 UTC; "addition to already proposed fix for talks, see if it matches"). A coach who had just taken over heard "Fall camp is on" in January. The meeting with the team's leaders said they come by one at a time but sat them together, so every one of them heard every line. A line to one captain landed on every man in his group. Telling a player the plan for him was heard as a promise.
+
+**The respect that feels fake** (00:06 UTC): "I'm noticing a unusal respect that feels fake, when i prompt a position coach with high ambitions to flip a recruit from his current school to mine in return for a 1.5 million OC job he doesn't even bother to try. Now when i prompt a linebacker to make sure his unit lives in the weightroom it says "only if they want to" ... I can't even express how pissed of that makes me and it's totally immersion breaking for a sport where high testestorone and ruthlessnes is expectedx". The linebacker, in a room:
+
+| Who | Line | Heard as |
+|---|---|---|
+| Cain | TreVaughn we'll be blitzing a lot more this year, we're gonna work on your upper body strength so that they'll shit their pants if they see you coming. I also want you to lead the linebacker room into working out together, i need you guys to be a unit of monsters. Can you lead that ? | a request; hard to tell how the room took it |
+| TreVaughn | Blitzing's where I do my best work, and I can get after it. Upper body, that's the part I'll take. Leading the room, yeah, I can do that, but I want the guys in it to be on board, not just told. | |
+
+**Sarah Robinson's academic and conduct report** (00:15 UTC), with the director of academic support in the academic center:
+
+| Who | Line | Heard as |
+|---|---|---|
+| Cain | With all due respect, how are 20 out of 117 players below acceptable grades ? how did you let it get so bad | a question; a claim; stung on his pride; it cost you a little |
+| Sarah | Twenty of 117 is a number I didn't like either, and I'm not going to dress it up. ... What I need from you is a say on who's pulled from practice when the grades are behind, because right now I'm the one chasing it. | |
+| Cain | everyone | respected on his pride; it landed |
+| Sarah | Everybody's in study hall this week, and I've got the freshmen on a check-in every Monday. Your guys aren't going to sit on that if it's tied to practice time, so that's the part I need from you. | |
+| Cain | DO YOUR FUCKING JOB | insulted on his pride; it didn't land |
+| Sarah | I'm doing it. Sit down with me on the freshmen and then tell me what I'm short on. | |
+| Cain | We don't pay you this much money for my input on stuff that's your department, fix it our you're out | you didn't answer his question; insulted on his pride; it didn't land |
+| Sarah | You want it fixed, fine, but don't tell me I'm out when you won't even hear what I need. You've put it to me, so it's your call on whether the freshmen get pulled from practice when they're behind. Until you make that call, I'm not going to keep carrying this by myself. | |
+
+### Why (traced in the code)
+
+- **What a man will do is a flat rule.** Any ask of a coach who isn't on your staff is a no, every time (`persona/asks.rs`, `willing`; `office/asks.rs` falls back to it). A coach on your staff says yes to almost anything. A player's yes starts from his trust in you: the base is 0.5 + 0.5 x (trust - 0.5), so at a stranger's trust (0.4) any ask lands under the 0.5 yes bar, and one on one he wants something back for it. Only a fixed list of asks reads his makeup. An ask outside it ("lead the room") reads trust alone and runs nothing (`Request::Other`). In a room the game turns a conditional yes into a yes (`talk/mod.rs`, `room_ask`), so TreVaughn's "not just told" came from the voice, not the game.
+- **Nothing you put up counts toward an ask.** The OC job and the flip are weighed apart: the job only inside an interview's hiring talks (`office/deals.rs`, `role_for`), the ask by `willing`. Only a role for a player who wanted one is read with it (`gives_role`). An exchange in one line ("get me X and I'll do Y") exists only as a money request to a boss or a booster (the ear's rules, `live_talk/persona/ear.rs`).
+- **Recruits never follow a coach who moves, except your own men's.** When a college coach changes schools, the players close to him can follow (`recruiting.rs`, `follow`, from `staff.rs`), but his recruits stay put. Only your own men's commits waver and follow them (`ground/staff/carousel.rs`, `BOND`, `FOLLOW`). There is no ask for "bring the kid with you": `steer` is a high school coach's.
+- **The voice plays every man as a polite professional.** `VOICE_RULES` tell him to push back "the way a real professional in your position does", say "you can still disagree plainly" and "speak of hard things with care". The respect line bans "yes sir" as stock courtesy (`talk/leverage.rs`, `respect_words`; `docs/design/leverage.md`, "Respect"). Cain's words were "organic and natural"; the ban was Claude's reading. His makeup reaches the card as a few mild tags ("driven, wants more", "hates to lose", "a grinder"; `talk/who.rs`). With nothing about football's culture on the card, the model's own polite default fills the gap.
+- **Her job wasn't on her card.** Academic support "answers to the athletic department, not to him", its talk decided by the rules, its job never on the line (`talk/everyone.rs`, `support`). A support head has no job security want, and LV1 counts a threat fair only on one (`leverage::judge`). So the ear could only file "fix it or you're out" as an insult to her pride. That is the org chart, not real power: a head coach who wants his academic director gone can usually get it done through the AD, and she knows it.
+- **"everyone" answered her ask, and her ask is nothing the game can grant.** The team rules have going to class and study hall (`folk/rules.rs`), nothing that ties grades to practice. Her ask came from the voice, not the game, so the ear's `answer` act (an ask on the table) had nothing to take, and it guessed praise.
+- **The time of year reads your own games.** `talk/between.rs`, `moment`, asks whether a game was played since fall camp from `w.seat_games`, your own games with the team, which are empty for a coach who just took over. The world keeps the finished season's dates until the day after the Super Bowl (`clock.rs`), so January reads as fall camp.
+- **The leaders' meeting is one seat.** `folk/takeover.rs`, `leaders`, says "The captains and the voices of the room come by one at a time." over one `Who::Group("The team's leaders")`.
+- **A plan is a promise to the ear.** Its promise rule: "telling a player what he will get (the job, the ball, a role) commits the coach".
+
+Covered already by the fourteen: Sarah pushing her own ask every line ("Power sets how he speaks", "His concerns wait for their moment", "His card follows the talk"); the man lighting up at the OC job ("He feels what you just said"); the job read as the step he wants ("His wants are read against the job"). None of them changes what a man will do for you, or gives him football's voice.
+
+### Item 15. A plan isn't a promise (question 4)
+
+- **What changes:** the ear tells a plan from a promise. What you plan for the team or for his work ("we'll be blitzing a lot more", "we'll build your upper body", "I want you leading the room") is a plan: he keeps it as what you told him and expects it, but it isn't judged as a promise. A promise is a commitment about what he will get, said as certain ("you're my starter", "you'll get 20 carries a game"), or said with promise words. Real players hold a coach to the second, not the first.
+- **Example:** "We'll be blitzing a lot more this year" puts nothing on TreVaughn's promise ledger.
+- **In the code:** the ear's promise rule (`ear.rs`); a plan kept on the talk as what you said (`Open`), never in `Folk.promises`.
+
+### Item 16. What he'll do comes from the man (question 5)
+
+- **What changes:** whether a man does what you ask is weighed from who he is and what's in it: his makeup (ambition, loyalty, honesty, leadership, work ethic, competitiveness), the power between you (the leverage read), what it costs or gains him, and what you put up for it. Everyone gets the weighing, coaches at other schools too. The flat no for anyone outside your staff goes.
+- **Example:** offered your OC job for the kid he recruited, a driven coach with little loyalty to his school: "Make it official and he's coming with me." A loyal one: "I'll take the job. I won't work that kid while I'm still on their payroll."
+- **In the code:** `persona/asks.rs`, `willing` and `score`; `office/asks.rs`, `willing`; the turn's request branch (`talk/mod.rs`, `Act::Request`).
+- **Replaces:** lane N3's flat rule for people outside your staff (a build pick, never agreed).
+
+### Item 17. Your word is a yes from your own people (question 6)
+
+- **What changes:** your players and staff say yes to the head coach, as real ones do. A no is rare and has a reason he can say: he's on his way out (the portal lean, a decision to transfer), the bond is broken (trust at the nasty bar), or the ask is against his own interest (a starter asked to change positions, a pay cut), weighed as today. How well he does it is where his makeup, his trust in you and his standing in the room show: a wary man says yes and goes through the motions; a leader the room follows makes it happen.
+- **Example:** TreVaughn, asked to lead the linebackers in the weight room: "Yes sir. I'll have them in there at six." Whether the room follows is his leadership and their regard for him.
+- **In the code:** `asks.rs`, `score` (the trust base), and what a yes runs (`run`), which reads trust and makeup for how well.
+- **Replaces:** trust as the base of a player's yes (lane N3, a build size).
+
+### Item 18. A deal can ask something back (question 7)
+
+- **What changes:** an offer can carry what he does in return ("the OC job is yours if the kid comes with you"). The ear hears it as one deal, and the game weighs it as one: what it gives him against what it asks of him, for anyone. It stays an unwritten condition, as in real life, never a clause in his contract. What he agreed to is kept as his word and checked on its fact (the kid signs with you), and whether he delivered colours your next talk with him.
+- **Example:** the position coach takes the OC job on the condition; the kid's choice decides whether he delivered.
+- **In the code:** the ear's DEALS and its "get-me-X-and-I'll-do-Y" rule, today a boss's or a booster's only (`ear.rs`); `terms::Offer` gains what he gives back; `office/deals.rs`; `persona/deals.rs`; his word on a fact through the custom promises catalogue (`folk/parts/`).
+
+### Item 19. Recruits follow their recruiter (question 8)
+
+- **What changes:** when any coach changes schools, the kids he recruited weigh following him, by the rule your own men's commits already use. A kid who has signed is held by the world's signing rules.
+- **Example:** you hire Kentucky's receivers coach as your offensive coordinator in December. Two of his Kentucky commits reopen, and one follows him to you.
+- **In the code:** `ground/staff/carousel.rs` (`BOND`, `FOLLOW`, today for your men only); `recruiting.rs`, `follow` (players only), called from `staff.rs` when any opening is filled.
+
+### Item 20. Ask him to bring them (question 9)
+
+- **What changes:** a new ask for a coach you're hiring: bring the kids he recruited. He answers by item 16. Once he's on your staff, his push adds to each kid's pull toward following him. A man low on loyalty and high on ambition may start before he leaves, and his school can find out and let him go.
+- **Example:** "Hire me and Hammond's coming with me. I've had that kid since he was a sophomore."
+- **In the code:** a new request in the ear's REQUESTS (`ear.rs`); its run adds to item 19's pull.
+
+### Item 21. Football's respect (question 10)
+
+- **What changes:** respect for the head coach shows in football's own forms. Players and young coaches say "yes sir" and "Coach" as often as real ones do: more in the South, more from younger men, by his makeup, never every line. He takes your ask and owns it. A disagreement goes up to you once, then it's done your way. Cain's "organic and natural" (2026-12-10) stays.
+- **Example:** "Yes sir. Upper body, I'm on it."
+- **In the code:** `talk/leverage.rs`, `respect_words`; `docs/design/leverage.md`, "Respect"; `persona/speech.rs`, `habits`, beside item 5's address.
+- **Replaces:** the leverage spec's "never by stock courtesy ("yes sir", "with all due respect")" (2026-12-10, Claude's reading of Cain's words).
+
+### Item 22. His fire comes through (question 11)
+
+- **What changes:** his competitiveness, ambition, temper, ego and work ethic reach the voice the way football men show them: the edge, the hunger, the chip on his shoulder, going after a chance when he sees one. The card says what each means in football, not a mild tag. The voice plays "a football man in his position", not "a real professional". The guards stay: no caricature, never race, and no cursing at you unless the bond has turned nasty.
+- **Example:** the driven coach offered coordinator: "That's the job I've chased for ten years. Tell me what you need."
+- **In the code:** `talk/who.rs` (the makeup words); `VOICE_RULES` (`voice.rs`).
+
+### Item 23. A threat to her job is heard as one (question 12)
+
+- **What changes:** when you put someone's job at stake ("fix it or you're out"), the job is on their card, and the ear files the line as a threat to it, not an insult to pride. A curse with it still costs trust as an insult. A threat the record backs (20 of 117 players below the grades line) is a fair challenge: it hits home without costing trust, as LV1 judges a coach's.
+- **Example:** Sarah, told "fix it or you're out" after that term, takes it seriously: "Understood. You'll have a plan on your desk Monday."
+- **In the code:** staff wants (`persona/wanting.rs`, no job security want for support staff); `leverage::judge` (a threat fair only on `WantKind::Security`); `talk/everyone.rs`, `support` (academic support's job never on the line); the ear's threatened.
+
+### Item 24. The head coach's reach (question 13)
+
+- **What changes:** a person's read of their own exposure counts your real sway, not only whom they report to. Academic support answers to the athletic department on paper, but a head coach who wants his academic director gone can usually get it done through the AD, by how strong your hand is with your boss (LV5's read of your record and your seat). The rules' own calls stay out of your reach: an eligibility ruling, a medical hold, and the trainer's job under the NCAA's independent medical care rule.
+- **Example:** where you've won, Sarah knows the AD backs you; on a hot seat, less so.
+- **In the code:** `talk/everyone.rs`, `support` (`CastRole::Academic`: `Decides::Rules`, `on_the_line` false); `talk/leverage/boss.rs` (your hand with your boss).
+
+### Item 25. A short answer is an answer (question 14)
+
+- **What changes:** a reply of a few words is read against his last line: an answer to his question, a yes or no, or a grant of his ask, on the table or not. It is never a hit on pride unless it says something about him.
+- **Example:** Sarah asks for "a say on who's pulled from practice"; "everyone" is heard as the answer (everyone who's behind sits), not "respected on his pride".
+- **In the code:** the ear (`ear.rs`): its `answer` act takes only an ask on the table, and it reads his last line for `dodged` ("Any answer, even short ... is an answer") but not for its hits.
+
+### Item 26. Grades can cost practice (question 15)
+
+- **What changes:** a team rule beside going to class and study hall: a player behind in class sits practice, and games if you set it so, until academic support clears him at the next grade check. You set who decides: you, or academic support on its flags. Real programs do both, and "academic reasons" suspensions are common. The time goes to class and tutoring, so his grades come up sooner.
+- **Example:** Sarah's ask, "a say on who's pulled from practice when the grades are behind", is this rule's setting; "everyone" sets it for everyone who's behind.
+- **In the code:** `folk/rules.rs` (`RuleKind::Class`, `StudyHall`); academic support's report; a missed game through the depth chart; a missed practice's cost from the practice model where it's built (`docs/design/training.md`, not built).
+
+### Item 27. The time of year comes from the calendar (question 1)
+
+- **What changes:** the talk's time of year reads the team's own season, not your own games with it. After the team's last game it reads next year's spring dates. A coach who took over in January hears "It's the winter offseason: spring practice opens in early March", not "Fall camp is on".
+- **In the code:** `talk/between.rs`, `moment` (`played` reads `w.seat_games`).
+
+### Item 28. Captains one at a time (question 2)
+
+- **What changes:** the leaders come by your office one at a time, as the scene says. Each has his own talk and card, and each hears only what you say to him.
+- **In the code:** `folk/takeover.rs`, `leaders` (one `Who::Group`) and its step "Your office, one at a time".
+
+### Lanes (proxy picks, Cain to confirm)
+
+One fresh thread each.
+
+| Lane | Items | What it does | After |
+|---|---|---|---|
+| TD7 What he'll do | 16, 17 | The will weighed from the man, the power and what's in it; your own people's yes | TD1 (it reads the power between you) |
+| TD8 Deals and his recruits | 18, 20 | A deal that asks back; ask a coach to bring his recruits | TD7 and TD9 |
+| TD9 Recruits follow their recruiter | 19 | The world's rule for every coach's move | Any time; alone in `recruiting::follow` and the carousel |
+| TD10 Football's voice | 21, 22 | Football's forms of respect; his fire on the card and in the rules | TD1 (same respect line and voice rules); never beside TD4 or TD5 |
+| TD11 Threats and reach | 23, 24 | A job on the card when it's at stake; your sway past the org chart | TD1 |
+| TD12 Plans and short answers | 15, 25 | The ear's line between a plan and a promise; a short answer read against his last line | Any time; never beside TD3 (both change the ear's rules) |
+| TD13 Grades and practice | 26 | The grades rule and academic support's say | Any time |
+| TD14 Time of year | 27 | A small fix | Any time |
+| TD15 Captains one at a time | 28 | The leaders' meeting as one-on-ones | GM1 (rooms) |
+
+"A line to one man is his" (question 3) is GM2's, in `docs/design/group-meetings.md`.
+
+### Sizes (proxy picks, proposed, not confirmed)
+
+- **A yes (16):** the 0.5 yes bar and the 0.35 bar for "he'd do it for something" stay. Each trait that bears on an ask moves it up to 0.15 at its ends. The power read moves it 0.1 toward the side that decides. What you put up counts by its worth to him against the ask's cost, through the deal weighing.
+- **Your own people (17):** they start at 0.75. On his way out, or trust at the nasty bar (0.2), takes 0.4 off. Asks against his own interest weigh as today.
+- **His recruits (19, 20):** the carousel's sizes for every move (`BOND` 0.35, `FOLLOW` 0.45 to a school near the old one's level). His push adds up to 0.1 to a kid's lean, by his recruiting and their bond.
+- **"Yes sir" (21):** a player answering his head coach's ask or order says it in about half of those answers in the South and a third elsewhere; a young coach half as often; a veteran pro rarely; never two lines running.
+- **Fire (22):** one line on the card for each trait in its top band (the bands `who.rs` uses today).
+- **A job at stake (23):** a job security want at weight 0.5 on any staff card when the talk can touch the job: a report on the work, a firing scene, a line that names it.
+- **Your reach (24):** your say on a support head's job is 0.75 with a strong hand with your boss, 0.5 even, 0.25 weak. Never on the rules' own calls.
+- **A short answer (25):** four words or fewer, read against his last line when it asked a question or asked for something.
+- **Grades (26):** who decides (you or academic support) and whether it covers games are the rule's settings; he sits until the next weekly grade check clears him.
