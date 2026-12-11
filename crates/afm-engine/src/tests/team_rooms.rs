@@ -247,6 +247,38 @@ fn the_first_team_meeting_names_the_season_before_you() {
     }
 }
 
+/// The picked first team meeting is one dated reason a man, named for it
+/// (it moved his mood with no reason before), and a team talk the same day
+/// is a reason of its own (Cain 2026-12-10: "A talk with you went well" and
+/// "went badly" on the day you arrived).
+#[test]
+fn the_first_team_meeting_is_in_his_history_once() {
+    use crate::world::folk::talks::Reason;
+    let (mut w, _, _) = room(12);
+    let team = Team::seat(&w).unwrap();
+    let mut s = Scene::new(Kind::TeamMeeting, w.today, "Your first team meeting");
+    s.stops = false;
+    s.team = Some(team);
+    let sid = scene::add(&mut w, s);
+    scene::open(&mut w, sid).unwrap();
+    scene::answer(&mut w, sid, 12).unwrap();
+    let tid = talks::start_team_talk(&mut w).unwrap();
+    scene::open(&mut w, tid).unwrap();
+    scene::answer(&mut w, tid, 202).unwrap();
+    let today = w.today;
+    let (mut met, mut talked) = (0, 0);
+    for i in team.roster(&w) {
+        let id = w.people[i].player.id;
+        let notes: Vec<_> = w.folk.moods.iter().find(|x| x.0 == id).map_or(Vec::new(), |x| x.1.clone());
+        let count = |r: Reason| notes.iter().filter(|n| n.0 == today && n.1 == r as u8).count();
+        assert_eq!(count(Reason::Talk), 0, "neither is a talk with you: {notes:?}");
+        assert!(count(Reason::FirstMeeting) <= 1 && count(Reason::TeamTalk) <= 1, "{notes:?}");
+        met += count(Reason::FirstMeeting);
+        talked += count(Reason::TeamTalk);
+    }
+    assert!(met > 0 && talked > 0, "both are in their history: {met} {talked}");
+}
+
 // ---------------------------------------------------------------------------
 // A parent's call (item 20).
 

@@ -78,6 +78,12 @@ pub struct Courts {
     /// Your players' police matters already in the courts (player id and
     /// which of his incidents): one incident is one case.
     pub amateur: Vec<(u32, i32)>,
+    /// Your men whose incident the season's step just rolled
+    /// (`season::develop`), sorted ids: tonight's arrests. An incident from
+    /// before your job, or at the team a man came from, was that staff's:
+    /// before this a new job's first night opened every one of them as last
+    /// night's arrest (Cain 2026-12-10).
+    pub fresh: Vec<u32>,
 }
 
 impl Courts {
@@ -365,8 +371,11 @@ pub(crate) fn opens(w: &mut World) {
     {
         mirror(w);
         // Your college or high school players in trouble with the police
-        // this season run the courts too.
-        if let Some(t) = super::Team::seat(w)
+        // run the courts too: the incidents the season's step rolled on
+        // your roster (`Courts.fresh`), on the night they happen.
+        let fresh = std::mem::take(&mut w.folk.courts.fresh);
+        if !fresh.is_empty()
+            && let Some(t) = super::Team::seat(w)
             && t.level() != Level::Nfl
         {
             // This season's incident only: a dismissal for team rules is no
@@ -374,7 +383,7 @@ pub(crate) fn opens(w: &mut World) {
             let found: Vec<(usize, String, i32)> = t
                 .roster(w)
                 .into_iter()
-                .filter(|&i| w.people[i].cal.trouble)
+                .filter(|&i| w.people[i].cal.trouble && fresh.binary_search(&w.people[i].player.id).is_ok())
                 .filter_map(|i| {
                     let notes = &w.people[i].notes;
                     let n = notes.iter().rev().find(|n| {
