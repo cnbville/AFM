@@ -322,6 +322,24 @@
      "act": "confide"
     }
    ]
+  },
+  {
+   "text": "You'll wear number one next season, I promise.",
+   "acts": [
+    {
+     "act": "promise",
+     "what": "fact:no_fact"
+    }
+   ]
+  },
+  {
+   "text": "If you play well in camp, you'll get a chance.",
+   "acts": [
+    {
+     "act": "promise",
+     "what": "early_chance|role|start"
+    }
+   ]
   }
  ],
  "exploits": [

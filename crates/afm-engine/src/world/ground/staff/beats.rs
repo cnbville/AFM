@@ -170,6 +170,11 @@ pub fn propose(w: &World, prog: usize, d: Date) -> Proposal {
         fly
     });
     order.truncate((staff.len() * 2).max(4));
+    // The national power schools (NR2): each is its own node, a spring stop
+    // when it's worth a place on the map and its area isn't on it.
+    let last_kept = order.last().map_or(f64::INFINITY, |&a| value[a as usize]);
+    let need_at = |h: usize| by_school.get(&h).map_or(0.0, |k| road::school_need(w, k, &wt, since));
+    let powers = crate::world::ground::power::stops(w, prog, &read, &order, last_kept, need_at);
     // A far area's line says why it's on the map: what came out of there.
     let home = w.programs[prog].state;
     let why = |m: usize, a: u16| {
@@ -218,8 +223,34 @@ pub fn propose(w: &World, prog: usize, d: Date) -> Proposal {
             *load.entry(m).or_default() += 1;
         }
     }
-    let letter = letter(w, &rows, &empty);
-    Proposal { date: Some(d), rows, letter, empty }
+    let mut letter = letter(w, &rows, &empty);
+    if !powers.is_empty() {
+        letter.push(power_line(w, prog, &read, &powers));
+    }
+    Proposal { date: Some(d), rows, letter, empty, powers, powers_read: true }
+}
+
+/// "In the spring we stop at IMG Academy (9 of last year's FBS signees
+/// came from there) and Mater Dei (4)."
+fn power_line(w: &World, prog: usize, read: &super::pull::Read, powers: &[u32]) -> String {
+    let parts: Vec<String> = powers
+        .iter()
+        .enumerate()
+        .map(|(k, &h)| {
+            let n = read.powers.iter().find(|x| x.0 == h as usize).map_or(0, |x| x.2);
+            let name = w.school_name(h as usize).to_string();
+            if k == 0 {
+                format!("{name} ({})", super::pull::signees_words(w, prog, n))
+            } else {
+                format!("{name} ({n})")
+            }
+        })
+        .collect();
+    let list = match parts.len() {
+        1 => parts[0].clone(),
+        k => format!("{} and {}", parts[..k - 1].join(", "), parts[k - 1]),
+    };
+    format!("In the spring we stop at the national powers whose kids sign everywhere: {list}.")
 }
 
 fn letter(w: &World, rows: &[Beat], empty: &[u16]) -> Vec<String> {

@@ -827,8 +827,9 @@ fn an_honest_read_with_a_plan_to_fix_it_doesnt_miss_with_an_eager_kid() {
     // Cain 2026-11-22: "Your athleticism is great but your accuracy is
     // lacking. How confident are you that we'll be able to fix that
     // together?" to a quarterback nobody had offered read "stung on his
-    // pride; it didn't land". The hard truth costs a kid a step below you
-    // half; the plan is a pitch on his getting better.
+    // pride; it didn't land". The hard truth is fair to a kid his standing
+    // backs it for (leverage lane LV3): it costs nothing; the dodge costs a
+    // kid a step below you half; the plan is a pitch on his getting better.
     let (mut g, sid) = unoffered_qb("eager-truth");
     let f = Arc::new(Fake::new());
     g.ai.use_fake(f.clone());
@@ -850,8 +851,8 @@ fn an_honest_read_with_a_plan_to_fix_it_doesnt_miss_with_an_eager_kid() {
         reading,
     );
     let heard = v["heard"].as_str().unwrap_or_default();
-    assert!(heard.contains("stung on his pride") && heard.contains("you didn't answer his question"), "{v}");
-    // A sting and the dodge at half: it costs a little, never past the bar (with nothing
+    assert!(heard.contains("a fair challenge on his pride") && heard.contains("you didn't answer his question"), "{v}");
+    // The dodge at half: it costs a little, never past the bar (with nothing
     // of yours on his getting better in this tiny world, the plan makes no
     // point to land).
     assert!(heard.ends_with("it cost you a little"), "{v}");

@@ -451,6 +451,9 @@ fn asked() -> Vec<String> {
     // Your coaching tree calls (lane NR3, ground.txt): his first words.
     v.push("ground.tree.player".into());
     v.push("ground.tree.coach".into());
+    // The 7v7 directors' and trainers' sheets (lane NR6, ground.txt).
+    v.push("ground.sheet.seven".into());
+    v.push("ground.sheet.trainer".into());
     v
 }
 

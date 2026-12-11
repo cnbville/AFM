@@ -269,7 +269,9 @@ pub fn size(w: &World, s: &Scene, h: &super::super::ear::Hit, wants: &[Want], op
         How::Insulted => (-(0.07 + 0.04 * ego) * ear, if grouped { floor } else { 0.0 }),
         How::Threatened => (-(0.05 + 0.03 * temper) * ear, if grouped { floor } else { 0.0 }),
     };
-    if trust == 0.0 && lean == 0.0 && h.how != How::Doubted {
+    // A fair hard truth (`leverage::judge`) costs nothing and is kept, so
+    // "Heard as" says it hit home (leverage lane LV3).
+    if trust == 0.0 && lean == 0.0 && !matches!(h.how, How::Doubted | How::Pressed) {
         return None;
     }
     Some(Sized { hit: h.clone(), trust: trust * fade, mood: lean * fade, faded: fade < 1.0 })
@@ -419,6 +421,11 @@ pub fn landing(w: &World, s: &Scene, room: &Room, reading: &Reading, hits: &[Siz
     }
     if trust < -small {
         return Landing::Cost;
+    }
+    // A hard truth his own standing backs: he can't argue it (leverage
+    // lane LV3).
+    if mine.iter().any(|h| h.hit.how == How::Pressed) {
+        return Landing::Home;
     }
     if straight(w, s, hits, wants).is_some() {
         return Landing::Little;

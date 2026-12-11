@@ -291,8 +291,23 @@ impl Resolving for Conversation<'_> {
         // his own numbers back is fair, not a jab (`leverage::judge`). The
         // ear's reading is kept as the ear heard it.
         let lev = leverage::read(w, s, him);
-        let judged: Vec<super::ear::Hit> =
-            reading.hits.iter().map(|h| leverage::judge(lev.as_ref(), &wants, h)).collect();
+        // A hit on his family in the room is judged on the family's own
+        // read (lane LV4): their son's case, in their words.
+        let mut kin: Vec<(Them, Option<leverage::Leverage>)> = Vec::new();
+        let judged: Vec<super::ear::Hit> = reading
+            .hits
+            .iter()
+            .map(|h| {
+                if h.on == him || !matches!(h.on, Them::Kin(..)) {
+                    return leverage::judge(lev.as_ref(), &wants, h);
+                }
+                if !kin.iter().any(|k| k.0 == h.on) {
+                    kin.push((h.on, leverage::read(w, s, h.on)));
+                }
+                let l = kin.iter().find(|k| k.0 == h.on).and_then(|k| k.1.as_ref());
+                leverage::judge(l, &wants, h)
+            })
+            .collect();
         let mut promise_k = 0usize;
         let mut facts: Vec<Stated> = Vec::new();
         // A recruit's lies he can only check on a later day.
@@ -626,6 +641,37 @@ impl Resolving for Conversation<'_> {
                         Weighed::No => {}
                     }
                     t.weighed.push((o.clone(), wd));
+                }
+                // A promise in your own words on one fact (custom promises
+                // lane PW2): what it's checked on, or why the game can't hold
+                // you to it ("Heard as" says so, and it stays a talking
+                // point). To a recruit too: the recruiting desk's pledges
+                // are the built kinds.
+                Act::Promise { .. } if self.said.promises.get(promise_k).is_some_and(|p| p.fact.is_some()) => {
+                    if let Some(p) = self.said.promises.get(promise_k) {
+                        match fact_draft(w, him, self.said.scene, p, &self.said.words, crowd) {
+                            Ok((c, d)) => {
+                                t.promised.push((w.folk.promises.len() + t.promised.len()) as u32);
+                                if let Ok(shape) = folk::parts::build(w, &c, &d) {
+                                    let what = shape.plain.trim_start_matches("that ").to_string();
+                                    if crowd {
+                                        t.settled.push(format!("the coach promised the room {what}"));
+                                    } else {
+                                        let b = match c.to {
+                                            talks::PromiseTo::Player(_) => {
+                                                folk::parts::belief(w, c.to, folk::Team::seat(w), &shape, d.written)
+                                            }
+                                            _ => f64::from(trust_of(w, him)),
+                                        };
+                                        t.say.released.extend(promise_take(w, him, &what, b));
+                                        t.settled.push(format!("the coach promised you {what}"));
+                                    }
+                                }
+                            }
+                            Err(why) => t.unheld.push(why),
+                        }
+                    }
+                    promise_k += 1;
                 }
                 Act::Promise { .. } if facet == Facet::Recruit => {
                     // A recruit's promise is the recruiting desk's (`pledge`),
@@ -1293,6 +1339,20 @@ impl Resolving for Conversation<'_> {
         // Every sized hit: trust now, mood on the scene's running total for
         // the man across (it lands when the talk ends, as a chip's does)
         // and at once for the others in the room.
+        // Promises in your own words (custom promises lane PW2): one on a
+        // fact the world doesn't keep goes on the missing facts list; to a
+        // recruit, one on a fact is made here (the desk's pledges are the
+        // built kinds, and it reads none of these).
+        for p in &self.said.promises {
+            if let Some(f) = p.fact.as_ref().filter(|f| f.key == folk::parts::heard::NO_FACT) {
+                folk::parts::heard::note_missing(w, &f.missing);
+            }
+        }
+        if facet == Facet::Recruit {
+            for p in self.said.promises.iter().filter(|p| p.fact.is_some()) {
+                make_fact(w, id, him, p, &self.said.words, false);
+            }
+        }
         match facet {
             Facet::Recruit => recruit::apply(w, id, t, &self.said.promises, &wants),
             Facet::HsCall => hs_call::apply(w, id, &self.said.reading, t),
@@ -1365,6 +1425,10 @@ impl Resolving for Conversation<'_> {
                     p.against = None;
                 }
                 for x in super::crowd::covers(w, &room, p.to, &p.kind, him) {
+                    if p.fact.is_some() {
+                        make_fact(w, id, x, &p, &self.said.words, true);
+                        continue;
+                    }
                     match promise_home(w, x, &p) {
                         Some(Home::Player(pid)) => talks::typed_promise(w, id, pid, &p),
                         Some(Home::To(to, kind)) => talks::promise(w, to, kind, 0),
@@ -1374,6 +1438,10 @@ impl Resolving for Conversation<'_> {
             }
         } else if facet == Facet::Other {
             for p in self.said.promises.iter().chain(standing.iter()) {
+                if p.fact.is_some() {
+                    make_fact(w, id, him, p, &self.said.words, false);
+                    continue;
+                }
                 match promise_home(w, him, p) {
                     Some(Home::Player(pid)) => talks::typed_promise(w, id, pid, p),
                     Some(Home::To(to, kind)) => talks::promise(w, to, kind, 0),
@@ -2228,6 +2296,55 @@ pub fn promise_home(w: &World, him: Them, p: &PromiseRead) -> Option<Home> {
             Some(Home::To(talks::PromiseTo::Cast(r, n), talks::PromiseKind::Stay))
         }
         _ => None,
+    }
+}
+
+/// Who hears a promise in your own words said to `x` in a talk (custom
+/// promises lane PW2): a player (his family too when they're in the room or
+/// on the call), a parent about the son, or a coach.
+fn fact_ctx(w: &World, x: Them, scene: u32) -> Option<folk::parts::Ctx> {
+    use folk::parts::Ctx;
+    use talks::PromiseTo;
+    match x {
+        Them::Player(pid) => Some(
+            Ctx::of_scene(w, scene)
+                .filter(|c| c.to == PromiseTo::Player(pid))
+                .unwrap_or(Ctx { to: PromiseTo::Player(pid), family: false }),
+        ),
+        Them::Kin(pid, _) => Some(Ctx { to: PromiseTo::Player(pid), family: true }),
+        Them::Coach(c) => Some(Ctx { to: PromiseTo::Coach(c), family: false }),
+        _ => None,
+    }
+}
+
+/// A promise in your own words heard in a talk, as the builder's draft, or
+/// why the game can't hold you to it, in words for "Heard as"
+/// (`parts::heard::draft`). Said in a room, it's said in public.
+pub fn fact_draft(
+    w: &World,
+    x: Them,
+    scene: u32,
+    p: &PromiseRead,
+    words: &str,
+    public: bool,
+) -> Result<(folk::parts::Ctx, folk::parts::Draft), String> {
+    let f = p.fact.as_ref().ok_or("no fact")?;
+    if f.key == folk::parts::heard::NO_FACT {
+        return Err(folk::parts::heard::missing_words(&folk::parts::heard::label(&f.missing)));
+    }
+    let c = fact_ctx(w, x, scene)
+        .ok_or_else(|| "a promise in your own words is made to a player, his family or your staff".to_string())?;
+    folk::parts::heard::draft(w, &c, f, words, public).map(|d| (c, d))
+}
+
+/// Makes a promise in your own words heard in a talk (`parts::make`), with
+/// its line on the scene's outcome.
+fn make_fact(w: &mut World, scene: u32, x: Them, p: &PromiseRead, words: &str, public: bool) {
+    let Ok((c, d)) = fact_draft(w, x, scene, p, words, public) else { return };
+    let Ok(k) = folk::parts::make(w, &c, &d) else { return };
+    let plain = w.folk.promises[k].shape.as_deref().map(|s| s.plain.clone()).unwrap_or_default();
+    if let Some(sc) = w.folk.scenes.iter_mut().find(|s| s.id == scene) {
+        sc.outcome.push(format!("You gave your word {plain}. It's on your promises ledger."));
     }
 }
 
