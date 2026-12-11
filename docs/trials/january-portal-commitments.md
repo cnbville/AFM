@@ -86,8 +86,69 @@ Real: rosters read from cfbfastR-data and ESPN's count of programs with 20 or mo
 
 ## Proposals for Cain (both agreed 2026-12-10)
 
-1. **The class plan holds places for the January window.** Each staff plans the transfers it will take, by its program and its coach's lean, as real staffs do before December, and signs high schoolers into the rest. Real 2026: classes of 23 (median) and about 22 transfers a program; the world: 29 and 10. This is item 4 of the research's proposals (2026-12-01), re-read with this measure. Agreed by Cain 2026-12-10 with his condition: "as long as its not forcing them to skip on players good enough to then later on sign worse/equal players fine". So a place is held only when the staff expects a transfer there who is better than the best high schooler it could sign for that place now, and a high schooler as good or better gets the place. A staff can still end up worse off when January comes up short, as real staffs do, but never by plan. Built the same day (`class_plan`, `ClassPlan::jan`, `place_open`, `jan_worth`; `docs/reference/how-it-works/recruiting.md`, "The January room"); not measured yet, measured on a full-size world after the build (Sign check, needs Cain's cost yes).
+1. **The class plan holds places for the January window.** Each staff plans the transfers it will take, by its program and its coach's lean, as real staffs do before December, and signs high schoolers into the rest. Real 2026: classes of 23 (median) and about 22 transfers a program; the world: 29 and 10. This is item 4 of the research's proposals (2026-12-01), re-read with this measure. Agreed by Cain 2026-12-10 with his condition: "as long as its not forcing them to skip on players good enough to then later on sign worse/equal players fine". So a place is held only when the staff expects a transfer there who is better than the best high schooler it could sign for that place now, and a high schooler as good or better gets the place. A staff can still end up worse off when January comes up short, as real staffs do, but never by plan. Built the same day (`class_plan`, `ClassPlan::jan`, `place_open`, `jan_worth`; `docs/reference/how-it-works/recruiting.md`, "The January room"); measured 2026-12-11 ("The January room, measured" below).
 2. **The push picks the kid by the staff's own read, not his stars.** Today the staff takes the commitment with the fewest stars at the transfer's spot, and only if he sits half a star or more below his class's mean; its own read of each kid (`Held::of`, his level through the head coach's eye) only breaks ties. After: the commitment the staff reads lowest at that spot, and only when his read sits well below the rest of the class (size proposed, not confirmed), so an unrated FCS kid is not the weakest by default. Agreed by Cain 2026-12-10 ("yes agreed"), after an example in the thread.
+
+## The January room, measured (2026-12-11)
+
+Cain's cost yes 2026-12-10. The same tool and seed, `sign_check 1.0 3 521`, on main `7756b77` (2026-12-10), with the January room (PR 986) on. One arm only, set beside the "after" arm above (main `010bc3c`). About 50 merges lie between the two builds, so the worlds part in the spin-up and only totals compare. [Run 48654024115](https://github.com/cnbville/AFM/actions/runs/48654024115), job 149536815056: the world took 1 h 38 min after the compile, 5.96 GB at peak.
+
+### The class shrinks, still above real
+
+| FBS, class of 2027 | Before PR 848 | PR 848 | January room | Real (class of 2026) |
+|---|---|---|---|---|
+| Signees after signing day | 3,704 | 3,983 | 3,664 | 3,491 |
+| Median a program | 28 | 29 | 27 | 23 |
+| Smallest to largest | 8 to 46 | 18 to 41 | 12 to 38 | |
+| Places left on the boards, early signing day's morning | | 386 | 1,084 | |
+| Signed in February | 82 | 447 | 366 | |
+
+- **Why it fell.** On the early signing day's morning the boards kept 1,084 places open, against 386 with PR 848 alone. Those are the places held for the January window. 3,499 commitments were on the boards that morning (3,958 before), and 2,992 signed with their school (3,377).
+- **Still over real.** The class is 5% over the latest real class (it was 14%), and a typical program signs 4 more than real (it was 6).
+
+### More transfers land
+
+FBS landings from any origin, the cycle labelled by the season just played:
+
+| Cycle (label) | PR 848 | January room | Real |
+|---|---|---|---|
+| 2024 (two windows): all origins | 1,830 | 1,857 | 2,801 |
+| 2025 (one January window): all origins | 1,393 | 2,017 | 3,066 |
+| 2025: from FBS | 794 | 1,184 | 2,366 |
+| 2025: a program | 10.1 | 14.6 | 22.2 |
+| 2025: programs landing 20 or more | 26 | 31 | 39 |
+| 2025: of FBS entrants, found a school anywhere | 55% | 75% | |
+| 2026: the January window, to 4 February | 636 | 933 | not yet |
+
+- **Why.** The places held for January go to transfers. Label 2025's window (January 2026) was played on this code in the world's history, so it shows the room on a full cycle: January's FBS landings 1,741 against 1,194. The played-on window (January 2027) lands 933, between PR 848's 636 and the 1,176 before it.
+- **Two windows barely move** (label 2024), because the April window came after the class had signed.
+- **Entrants are the same:** 3,710 FBS entrants in label 2025 (3,600).
+- **FCS gains too:** landings 1,406 in label 2025 (622) and 822 in the played-on cycle (610).
+- **Still short of real.** Landings are two thirds of real (they were 45%), and landings from other FBS programs half of real.
+
+### Signing day keeps more commitments
+
+- February's morning: 391 commitments unsigned (500), 58 classes over their places by 81 (79 by 151), 8 places left (12).
+- 343 signed with their school; 48 were lost (12%; 18% with PR 848 alone), 36 of them told there was no place (71).
+- **Why.** Fewer high schoolers wait for February, and a held place is free again once the window opens, so fewer classes end over.
+
+### The pushes fall
+
+- 127 in the played-on cycle (182): 88 at FCS schools (133), 17 at Power 4 schools (33), 20 in the Group of 5 (16), 2 in Division II. The most at one: Western Carolina 9 (Mercer 14 before).
+- Still unrated (102) and two-star kids (24), plus one three-star. Proposal 2 (the push by the staff's read) is not built yet.
+- **Why fewer.** A program that held places for January has room for its transfers, so it pushes less.
+
+### Cain's condition
+
+- His condition: never skip a high schooler good enough and then sign a worse or equal player.
+- **What the build does.** A held place opens to a recruit the staff reads at least as good as the least transfer it would take there, so no staff skips one by plan.
+- **What this run can't show.** `sign_check` doesn't keep the high schooler a held place passed over, so it can't set him against whoever took the place later. Two signs point the right way: February signs fewer (366 against 447), and 8 places are left on the boards on signing day's morning.
+- **To show it directly** needs a read-out in `sign_check`: each skip, with the staff's read of the kid, and the read of whoever took the place. It is a small tool change and needs no new design; it would need another run (Cain's cost yes).
+
+### What it means
+
+- The January room moves both numbers toward real: classes from 14% over real to 5%, and landings from 45% of real to 66%.
+- Classes are still too big, and too few transfers land. Places are held only for the men the staff expects to lose. Real staffs also plan transfers to replace men who stay but are not good enough. That cause is not traced; it is the next question (proposed, not confirmed).
 
 ## Gaps noticed
 
@@ -99,4 +160,4 @@ Logic:
 
 ## Raw output
 
-Both arms' full output is in the run's job logs (the artifacts do not download into a thread container; `gh api repos/cnbville/AFM/actions/jobs/<id>/logs` does): after, job 148767365178; before, job 148767365681.
+Both arms' full output is in the run's job logs (the January room's: job 149536815056) (the artifacts do not download into a thread container; `gh api repos/cnbville/AFM/actions/jobs/<id>/logs` does): after, job 148767365178; before, job 148767365681.
