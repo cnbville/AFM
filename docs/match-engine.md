@@ -5253,6 +5253,51 @@ So the engine's plays no longer score more than real ones from the same spots (a
 
 Sizes proposed, not confirmed. `match_check`'s `AFM_RUSH=1` prints the four-man rush by the clock against real, the hit throws and every throw's CPOE.
 
+## The long dropback (realism audit item 11, lane D2, 2026-12-11)
+
+The ask: the drive-scoring trace (above) named the long dropback as a cause: a passer out of the pocket, the scramble drill at its real length, throwaways and scrambles at real (Cain's "agree" of 2026-12-10). Lane D1 left the early throws from out of the pocket hit about half the time (real 2% to 5%). Game planning lane GP5's parts (stunts, slides, simulated pressure, the rush call mix) are untouched; third down and the zones at the sticks are lanes D3 and D4. Measured on `match_check nfl 2976 1` (main a416c75's engine) with `AFM_GAPS=1`, `AFM_RUSH=1`, `AFM_QBRUN=1` and the trace's drive tables, against nflverse's 2023-25 regular seasons with FTN's charting and Next Gen Stats' time to throw (the real columns `match_check` prints).
+
+**What was wrong.**
+- The flag. FTN charts a passer out of the pocket once he has left it. The engine flagged him from the moment he decided to break out, still inside the tackle box. Most of the hit "early throws from out of the pocket" were pocket throws under the rush: he broke out in the middle of a throw he had started, or threw as he set off. Counted as FTN counts, main has 3.5% of its dropbacks out of the pocket, not 8.7% (real 18.8%), and its out-of-pocket throws by 3 s on four-man rushes were hit 10.8% of the time, not 51.4% (real 4.8%).
+- The burst. Broken out under the rush, he ran flat out for 0.6 s (`ESCAPE_TIME`) but read on and threw during it, with the man he fled about three yards behind him.
+- The drill. Every receiver turned for open grass the moment the passer decided to go, with his back to him. And 1.2 s after the break-out the passer tucked it and ran three times as readily whatever was in front of him (`EXTEND_RUN`), or threw it away from 1.0 s (`DRILL_AWAY`). The drill ended before it could work.
+- Throwaways. A rushed passer's bar falls with the rush, so he threw to any man over it, covered men he would never throw to from a clean pocket. Only the forced ball on his clock read his sense to give up. The test league threw it away on 0.7% of its dropbacks (real 4.1%).
+
+**What changed** (`game/scrimmage.rs`; sizes proposed, not confirmed):
+- The flag as FTN charts it: out once he has been outside the tackle box with the ball (4 yards either side of the ball's spot, the grounding rule's box), or scrambled (`Pass::out`, `PlayRecord::out_of_pocket`). No game logic reads it; the play log keeps it.
+- Getting away: during the burst he starts no throw, reads no man and takes no checkdown (`bursting`); once his throw is under way he finishes it where he is and doesn't break out (`pocket_move`).
+- Receivers work the drill once they have seen him go (`drill_seen`, `Sim::drill_seen`): 0.3 s after the break-out with the passer in his eyes (`DRILL_SEE`), 0.9 s after it on a look back otherwise (`DRILL_LOOK`), each 0.1 s sooner a 10 points of Football IQ over his position's typical starter (`DRILL_IQ`). Until then each runs his route.
+- The run out of the pocket waits for the drill's clock (`DRILL_CLOCK`, 1.5 s from the break-out, or his own clock if later) unless he has open grass or the rush is on him. Open grass (`run_on`, `GRASS_AHEAD` 5 yards, `GRASS_SHED` 0.5 s): at his top speed he gets 5 yards downfield before any defender, at his own top speed, gets within a yard of that spot, a man on a block half a second later. With open grass, the drill's clock out or the pass given up he runs three times as readily (`RUN_READY`). The throwaway 1.0 s after the break-out is gone; the drill's "play long dead", 0.5 s past its clock, stays.
+- A throw that isn't worth it (`give_up_chance`): with pressure over 0.3, urgent or out of the pocket, when his best man's window is under the clean pocket's bar (`READ_NEED` 0.3) and he can get a flick away now, he gives up on the pass with the forced ball's chance (`GIVE_UP`, moved by his Decisions and Football IQ about his level's typical starter), then throws it away or runs.
+
+**Results on the NFL test league** (main counted as FTN counts, then the lane; real in brackets):
+
+| | main | lane D2 | real |
+|---|---|---|---|
+| out of the pocket, of dropbacks | 3.5% (old flag 8.7%) | 4.4% | 18.8% |
+| four-man rush, out-of-pocket throws by 3 s hit | 10.8% (old flag 51.4%) | 6.9% | 4.8% |
+| out of the pocket: sacked, scrambled, thrown | 1.3%, 57.0%, 41.7% | 1.9%, 58.5%, 39.7% | 8.7%, 25.6%, 65.8% |
+| out of the pocket, time to throw: median, 90th | 3.5, 4.5 s | 3.4, 4.8 s | 4.0, 6.1 s |
+| scrambles a team game; yards a carry | 0.71; 6.65 | 0.90; 7.48 | 1.95; 7.85 |
+| scrambles, of dropbacks | 2.0% | 2.5% | 5.2% |
+| throwaways, of dropbacks | 0.7% | 1.2% | 4.1% |
+| throwaways a team game: in the pocket, out of it | 0.15, 0.08 | 0.31, 0.10 | 0.55, 0.83 |
+| pressured in the pocket, thrown away | 0.9% | 1.7% | 6.2% |
+| intentional grounding a team game | 0.013 | 0.024 | 0.08 |
+| in the pocket: throws hit; completed hit, not hit | 8.3%; 45.6%, 68.0% | 7.6%; 45.2%, 68.0% | 7.1%; 46.6%, 70.8% |
+| sacks a team game; of dropbacks | 2.26; 6.3% | 2.40; 6.8% | 2.41; 6.6% |
+| expected points a dropback | 0.086 | 0.082 | 0.035 |
+| CPOE | +0.02 | +0.35 | 0 |
+| points a team game | 25.30 | 25.38 | 22.51 |
+
+**Drives.** On the same games (`analyze.py`), drives that don't end the half score 45.3% of the time (main a416c75 45.4%, real 42.0%; lane D1 measured 44.3% on its branch, before main's late calls, deep receiver, jam and blocks-in-space lanes joined it). A set of downs converts 70.9% (70.9%, 67.4%), a team game has 2.93 touchdowns (2.92, 2.43) and third downs convert 42.6% (42.4%, 39.8%). The lane moves no drive's end: its scrambles and throwaways come off throws to covered men and runs into traffic that gained about as much. What is left of the excess is third down and the sticks (lanes D3 and D4), the penalties and the fourth-down calls the trace found.
+
+**Why the volume is still short.** Real passers are out of the pocket on 18.8% of dropbacks, the test league's on 4.4%. The drill now works once he is out, but few get there: under the rush he gets out on 14% of pressured dropbacks (real 36% of Next Gen Stats' wider count), and a clean pocket's passer throws sooner than real (median 2.2 s, real 2.5; 1.2% of dropbacks past 3.94 s, real 9.6%), likely because a man comes open sooner, so he seldom has to leave. Breaking out sooner on its own (`ESCAPE_MIN` 0.1 and 0.0) added only 0.6 points of out-of-pocket share. And out of the pocket the drill is too kind: sacked 1.9% (real 8.7%), throws completed 66.6% at 9.7 yards an attempt (61.0%, 6.26) and 0.30 expected points a dropback (0.02), since a passer on the move is seldom run down and his men are open. These are in `GAPS.md`.
+
+**Other levels** (`match_check fbs 3000 1`, `hs 2000 1`, main then the lane): the FBS test league's scrambles go from 0.74 a team game at 4.94 yards a carry to 0.90 at 5.65, throwaways from 1.0% to 1.5% of dropbacks, out of the pocket from 3.8% to 4.5%, sacks 2.19 to 2.23 (cfbfastR 2.00) and points 25.75 to 25.59 (26.97). The high school one's scrambles from 0.49 at 4.77 to 0.59 at 6.12, throwaways from 1.5% to 2.0%, out of the pocket from 4.3% to 5.1%, sacks 1.92 to 1.97 (MaxPreps 1.08) and points 23.21 to 23.13 (26.39). CPOE stays inside a point at every level (NFL +0.35, FBS -0.31, high school -0.48), so the expected-completion model isn't refitted.
+
+**What else it touches.** The same code runs at every level and in every league, in every game the world plays, so passers' scrambles, throwaways and grounding move with it. The value tables are measured again by the nightly check; the roster lean's weights, the fit scores, the call table and the analysts' models are not rebuilt (`GAPS.md`, "Tables measured before the even run block").
+
 ## Backs' yards after contact: the back's own skill in the tackle fight (engine gaps item 25's follow-on, 2026-12-09)
 
 The ask (Cain's yes, 2026-12-09): a back's yards after contact followed his line's blocking instead of his own skill. On world seed 321's NFL clubs (2,976 games on the round robin, `AFM_RUNDIAG=1`) backs' 204-carry blocks spread 0.162 a carry after contact (real 0.263), the clubs' backs 0.139 on offense and 0.156 on defense (real 0.23 and 0.17: in real football the runner's side spreads more than the tacklers'), and a back's after contact rose with his yards before contact.

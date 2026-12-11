@@ -1840,6 +1840,9 @@ pub struct Sim<'a> {
     pub read_key: Option<usize>,
     pub read_sit: bool,
     pub read_at: f64,
+    /// The receivers who have seen the passer break out of the pocket and
+    /// work the scramble drill (lane D2), a bit an agent.
+    pub drill_seen: u32,
     /// The level being played: trait-like ratings are read against it.
     pub level: Level,
     /// What the game does to habits this snap (tendencies).
