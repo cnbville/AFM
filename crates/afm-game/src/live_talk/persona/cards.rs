@@ -644,14 +644,20 @@ fn openers(s: &Scene) -> Vec<String> {
 /// His way of talking (talk replies item 8), and what he calls you on
 /// this line: nothing when one of his last two lines called you something
 /// (talk direction item 5: at most one line in three, never two running).
-fn habits(w: &World, s: &Scene, me: Them) -> Vec<String> {
+/// On a line that answers your ask or order, football's "yes sir" at his
+/// own rate, never two lines running (talk direction item 21, lane TD10):
+/// it takes the place of the rest the line two back would have given.
+fn habits(w: &World, s: &Scene, me: Them, t: &Turn) -> Vec<String> {
     use afm_engine::world::folk::persona::speech;
     let you = folk::scene::your_name(w);
     let mut out = speech::habits(w, me, &you);
     let name = channels::name(w, me);
     let last: Vec<&str> =
         s.lines.iter().rev().filter(|l| l.by > 1 && l.name == name).take(2).map(|l| l.text.as_str()).collect();
-    if speech::addressed(&last, &you) {
+    let ordered = !t.asked.is_empty() || t.confirm.iter().any(|c| matches!(c, Confirm::Decision(_)));
+    if ordered && speech::yes_sir(w, me, s.id, s.lines.len(), speech::addressed(&last[..last.len().min(1)], &you)) {
+        speech::say_yes_sir(&mut out, pronoun::you(w).she);
+    } else if speech::addressed(&last, &you) {
         speech::rest(&mut out);
     }
     out
@@ -974,7 +980,7 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
         // In a room of your players the room's verdict (talk arguments
         // lane WA4), whoever answers for it; any other room's stays off.
         weighed: if group && !claims::check::roster::room_of_yours(s) { Vec::new() } else { say.weighed.clone() },
-        habits: habits(w, s, me),
+        habits: habits(w, s, me, t),
         openers: openers(s),
         settled: settled(w, s),
         so_far: so_far(s),
