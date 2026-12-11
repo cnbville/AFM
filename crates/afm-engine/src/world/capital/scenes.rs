@@ -154,6 +154,34 @@ fn who_of(w: &World, prog: usize, id: u32) -> SWho {
     }
 }
 
+/// A donor's own words (`pronoun`).
+pub(super) fn donor_pro(w: &World, donor: u32) -> crate::world::pronoun::Pro {
+    crate::world::pronoun::Pro::of_she(w.capital.donor(donor).is_some_and(|d| d.she))
+}
+
+/// What a step added to a donor's scene, in the donor's own words: every
+/// "he" the scene says is the donor (the coach is "you"), so a woman's
+/// dinner reads "she" (Cain 2026-12-11: screens used masculine words for
+/// women). The scene's lines are written once and read here, through the
+/// shared read, in one place.
+fn in_donor_words(w: &World, s: &mut Scene, from: usize) {
+    let Some(donor) = state(s).donor else { return };
+    let pro = donor_pro(w, donor);
+    if !pro.she {
+        return;
+    }
+    for l in s.lines.iter_mut().skip(from) {
+        l.text = pro.say(&l.text);
+    }
+    for p in s.picks.iter_mut() {
+        p.label = pro.say(&p.label);
+        p.hint = pro.say(&p.hint);
+    }
+    for o in s.outcome.iter_mut() {
+        *o = pro.say(o);
+    }
+}
+
 /// Moves his warmth toward you `x` of the way to full.
 pub(crate) fn warm(w: &mut World, donor: u32, coach: u32, x: f32) {
     if let Some(d) = w.capital.donor_mut(donor) {
@@ -200,9 +228,10 @@ fn setup_donor(w: &mut World, prog: usize, s: &mut Scene, donor: u32) -> bool {
     s.a = donor as u64;
     s.who = vec![who_of(w, prog, donor)];
     let m = meal(s.minute.unwrap_or(week::DINNER));
+    let his = donor_pro(w, donor).his();
     s.place = match d.money {
-        donors::Money::Old => format!("{m} at his club"),
-        donors::Money::New => format!("{m} near his office"),
+        donors::Money::Old => format!("{m} at {his} club"),
+        donors::Money::New => format!("{m} near {his} office"),
     };
     let st = State { donor: Some(donor), allowed: MEAL, warmth: d.warmth_to(me), ..State::default() };
     put_state(s, &st);
@@ -270,7 +299,9 @@ pub(crate) fn open(w: &mut World, s: &mut Scene) {
     };
     match kind_of(s) {
         Some(Kind::Donor) => {
+            let from = s.lines.len();
             open_donor(w, prog, s);
+            in_donor_words(w, s, from);
         }
         Some(Kind::Room) => open_room(w, prog, s),
         Some(Kind::Name) => super::names::open(w, prog, s),
@@ -284,7 +315,11 @@ pub(crate) fn answer(w: &mut World, s: &mut Scene, code: u32) {
         return;
     };
     match kind_of(s) {
-        Some(Kind::Donor) => answer_donor(w, prog, s, code),
+        Some(Kind::Donor) => {
+            let from = s.lines.len();
+            answer_donor(w, prog, s, code);
+            in_donor_words(w, s, from);
+        }
         Some(Kind::Room) => answer_room(w, prog, s, code),
         Some(Kind::Name) => super::names::answer(w, prog, s, code),
         None => s.end(),
@@ -303,8 +338,9 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
             s.outcome = vec![if st.used > 0 {
                 format!("{}: you left before dessert; he noticed.", s.title)
             } else {
-                format!("{}: the development office's man had it with {name}, who had hoped for you.", s.title)
+                format!("{}: the development office had it with {name}, who had hoped for you.", s.title)
             }];
+            in_donor_words(w, s, s.lines.len());
         }
         Some(Kind::Room) => {
             s.outcome = vec![format!("{}: the athletic director hosted.", s.title)];
@@ -613,7 +649,7 @@ fn open_room(w: &mut World, prog: usize, s: &mut Scene) {
                 None,
                 vec![
                     d.name.clone(),
-                    d.business.clone(),
+                    crate::world::pronoun::Pro::of_she(d.she).say(&d.business),
                     super::screen::read(w, prog, d, met).words,
                     warmth_words(d.warmth_to(me)).to_string(),
                 ],

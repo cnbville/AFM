@@ -10939,6 +10939,15 @@ fn rec_diag(results: &[afm_engine::game::GameResult], teams: &[afm_engine::game:
                 fr[0],
                 10.0 * slope(&deep).0,
             );
+            let k = fast.len().max(2) as f64;
+            let mean = |v: &[(f64, f64)], f: fn(&(f64, f64)) -> f64| v.iter().map(f).sum::<f64>() / k;
+            let m40 = mean(&adot, |x| x.0);
+            let sd40 = (adot.iter().map(|x| (x.0 - m40).powi(2)).sum::<f64>() / (k - 1.0)).sqrt();
+            println!(
+                "      the same men: forty {m40:.2} s (sd {sd40:.3}), aDOT {:.2} yd, targets 20+ yards {:.1}%",
+                mean(&adot, |x| x.1),
+                100.0 * mean(&deep, |x| x.1),
+            );
         }
     }
 }

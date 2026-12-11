@@ -658,10 +658,12 @@ fn talk(w: &World, id: u32) -> Reply {
     let agent = c.agent.map(|a| {
         let ag = &w.market.agents[a];
         let rel = ag.rel.get(t).copied().unwrap_or(0.0);
+        // In the agent's own words: a woman runs a one-woman shop.
+        let pro = afm_engine::world::pronoun::Pro::of_she(ag.she);
         json!({
-            "name": ag.name, "agency": ag.agency, "clients": ag.clients,
-            "size": match ag.size { 0 => "a one-man shop", 1 => "a small agency", 2 => "a mid-sized agency", _ => "one of the giants" },
-            "history": if rel > 0.3 { "Your club and he have done good business." } else if rel < -0.3 { "He has burned your club before." } else { "No real history with your club." },
+            "name": ag.name, "agency": ag.agency, "clients": ag.clients, "she": ag.she,
+            "size": match ag.size { 0 | 1 => format!("a one-{} shop", pro.man()), 2 => "a mid-sized agency".into(), _ => "one of the giants".into() },
+            "history": if rel > 0.3 { pro.say("Your club and he have done good business.") } else if rel < -0.3 { pro.say("He has burned your club before.") } else { "No real history with your club.".into() },
         })
     });
     let contract = c.contract.as_ref().map(|k| json!({

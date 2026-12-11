@@ -1420,5 +1420,6 @@ pub fn owner_words(w: &World, t: usize) -> String {
     } else if c.votes_lost > 0 {
         s.push("He talks about the stadium every time you see him.");
     }
-    s.join(" ")
+    // A woman owner reads she and her (the quote stays as said).
+    crate::world::pronoun::Pro::of_she(c.owner_she).say(&s.join(" "))
 }

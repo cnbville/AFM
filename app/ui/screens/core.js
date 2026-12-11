@@ -2374,7 +2374,7 @@ screens.coach = async (a) => {
   // Your read of him: your staff's season by season (update 2, board 18);
   // anyone else's from what you've put in (lane 18, C24).
   // Your own coach is he or she as you set it up; every other coach is he.
-  const [he, him] = c.she ? ["she", "her"] : ["he", "him"];
+  const { he, him } = pronoun(c);
   const developed = `Players ${he} developed`;
   const names = ["Profile", ...(c.you ? [] : ["Ratings"]), ...(c.record ? ["Recruiting record"] : []), "Jobs", "Coaching tree", developed, "Notes"];
   const tab = tabOf("ctab", names, a);

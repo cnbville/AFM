@@ -425,7 +425,7 @@ fn meeting_open(w: &mut World, s: &mut Scene) {
                     "Straight talk; he likes being told.",
                 ),
             };
-            s.pick(30, label, "Tell him straight", "calm", hint);
+            s.pick(30, label, "Tell it straight", "calm", hint);
             if pace == Some(Pace::Behind) || l > wn {
                 s.pick(
                     31,
@@ -563,7 +563,7 @@ fn meeting_open(w: &mut World, s: &mut Scene) {
             s.pick(
                 22,
                 ask_time,
-                "Tell him straight",
+                "Tell it straight",
                 "calm",
                 "A lower bar now; a patient boss agrees, an impatient one remembers you asked.",
             );
@@ -585,6 +585,11 @@ fn boss_tell(b: &Cast, t: f32) -> String {
 }
 
 pub(crate) fn why_goal(w: &World, team: Team, g: GoalKind) -> String {
+    // In your boss's own words: "she counts it".
+    crate::world::pronoun::cast(w, boss(w, team).r).say(&why_goal_words(w, team, g))
+}
+
+fn why_goal_words(w: &World, team: Team, g: GoalKind) -> String {
     let last = facts::seasons(w, team, 1);
     match g {
         GoalKind::Wins(_) => {
@@ -693,7 +698,7 @@ fn review_open(w: &mut World, s: &mut Scene, team: Team, b: &Cast, pen: &mut sup
                     "\"We hit the goal to {h}. {}\"",
                     mine[1].as_deref().unwrap_or("That part of the plan worked.")
                 ),
-                "Tell him straight",
+                "Tell it straight",
                 "calm",
                 "Fair, if the rest isn't dressed up behind it.",
             );
@@ -1035,7 +1040,9 @@ pub fn request_meeting(w: &mut World) -> Result<u32, String> {
     let team = Team::seat(w).ok_or("You have no job.")?;
     let today = w.today;
     if w.folk.scenes.iter().any(|s| s.kind == Kind::BossMeeting && s.c == 3 && s.date.days_to(today) < 30) {
-        return Err("You saw him less than a month ago. Asking again this soon reads as needy.".into());
+        let pro =
+            Team::seat(w).map_or(crate::world::pronoun::Pro::HE, |t| crate::world::pronoun::cast(w, boss(w, t).r));
+        return Err(pro.say("You saw him less than a month ago. Asking again this soon reads as needy."));
     }
     if !super::talks::spend(w, 1.0) {
         return Err("No hours left this week.".into());
@@ -1275,12 +1282,24 @@ fn ask(w: &mut World, s: &mut Scene, team: Team, k: AskKind) {
     s.outcome.push(format!("You asked for {}: {}.", k.words(), if yes { "granted" } else { "no" }));
 }
 
+/// Your boss's own words (`pronoun`): every "he" a boss meeting says of
+/// someone is the boss (you are "you").
+fn boss_words(w: &World, s: &mut Scene, from: usize) {
+    if let Some(team) = s.team.or(Team::seat(w)) {
+        s.in_words_of(crate::world::pronoun::cast(w, boss(w, team).r), from);
+    }
+}
+
 pub(crate) fn open(w: &mut World, s: &mut Scene) {
+    let from = s.lines.len();
     meeting_open(w, s);
+    boss_words(w, s, from);
 }
 
 pub(crate) fn answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
+    let from = s.lines.len();
     meeting_answer(w, s, code, picked);
+    boss_words(w, s, from);
 }
 
 pub(crate) fn hand(w: &mut World, s: &mut Scene) {

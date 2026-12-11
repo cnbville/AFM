@@ -1023,7 +1023,7 @@ fn interest_week(w: &mut World, d: Date) {
     s.pick(
         98,
         "\"I'm happy where I am.\"",
-        "Tell him straight",
+        "Tell it straight",
         "firm",
         "They cross you off. Your boss would like to hear you said it.",
     );
@@ -1195,7 +1195,7 @@ fn ask_open(w: &mut World, s: &mut Scene) {
     let line = if s.f[3] > 0.0 { format!("You owe me one, Coach. {line}") } else { line };
     s.them(&name, line, None);
     s.pick(85, "\"Of course. Send it over.\"", "Promise", "warm", "Costs some of your week; he owes you one.");
-    s.pick(86, "\"I can't right now. I'm sorry.\"", "Tell him straight", "calm", "He understands, mostly.");
+    s.pick(86, "\"I can't right now. I'm sorry.\"", "Tell it straight", "calm", "He understands, mostly.");
 }
 
 fn ask_answer(w: &mut World, s: &mut Scene, code: u32) {

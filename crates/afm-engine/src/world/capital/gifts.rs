@@ -280,7 +280,8 @@ pub(crate) fn catches(w: &mut World, d: Date) {
         if called.is_none() && w.seat_program(p) {
             w.capital.catches[k].called = Some(d);
             let name = w.capital.donor(donor).map_or_else(String::new, |x| x.name.clone());
-            let text = format!("{name} calls about his gift: he'd like {}.", kind.words());
+            let pro = crate::world::pronoun::Pro::of_she(w.capital.donor(donor).is_some_and(|x| x.she));
+            let text = pro.say(&format!("{name} calls about his gift: he'd like {}.", kind.words()));
             let e = crate::world::finance::story(w, Level::College, Loudness::Medium, text).program(p);
             crate::world::finance::post(w, e);
             continue;
@@ -312,6 +313,8 @@ fn answer(w: &mut World, k: usize, yes: bool) -> String {
     };
     let coach = w.programs[p].head_coach.map(|c| c as u32);
     let collects = w.capital.donor(donor).map_or(0.0, |d| d.collects as f64);
+    // The donor's own words: a woman's catch reads "her nephew".
+    let pro = crate::world::pronoun::Pro::of_she(w.capital.donor(donor).is_some_and(|d| d.she));
     if let (Some(c), Some(d)) = (coach, w.capital.donor_mut(donor)) {
         let b = d.bond_mut(c);
         b.warmth = (b.warmth + if yes { CATCH_KEPT } else { CATCH_REFUSED }).clamp(0.0, 1.0);
@@ -322,16 +325,16 @@ fn answer(w: &mut World, k: usize, yes: bool) -> String {
             let b = crate::world::folk::boss::boss(w, Team::College(p));
             w.folk.mine.nudge(b.key(), -0.02);
         }
-        return format!("Granted: {}.", kind.words());
+        return pro.say(&format!("Granted: {}.", kind.words()));
     }
     if super::draw(w, 24, id as u64) < collects {
         let today = w.today;
         if let Some(x) = w.capital.pledges.iter_mut().find(|x| x.id == pledge && x.open()) {
             x.pulled = Some(today);
-            return "Refused. He pulls the rest of his pledge.".into();
+            return pro.say("Refused. He pulls the rest of his pledge.");
         }
     }
-    "Refused. He's cooler toward the staff now.".into()
+    pro.say("Refused. He's cooler toward the staff now.")
 }
 
 /// The side of an ask (CP9).
@@ -365,8 +368,10 @@ pub fn ask(w: &mut World, p: usize, donor: u32, side: Side, push: bool) -> Resul
         return Err("Only the head coach closes the big gifts.".into());
     }
     let Some(d) = w.capital.donor(donor).cloned().filter(|d| d.alive()) else { return Err("No such donor.".into()) };
+    // The donor's own words (`pronoun`).
+    let pro = crate::world::pronoun::Pro::of_she(d.she);
     if pull(&d, p) <= 0.0 {
-        return Err("He gives to another school.".into());
+        return Err(pro.say("He gives to another school."));
     }
     let open = super::drive::open_drive(&w.capital, p);
     let (drive, stage, rooms) = match open {
@@ -384,13 +389,13 @@ pub fn ask(w: &mut World, p: usize, donor: u32, side: Side, push: bool) -> Resul
     if side == Side::Building {
         let x = w.capital.drives.iter().find(|x| x.id == drive);
         if x.is_some_and(|x| x.asked.contains(&(donor, super::drive::GAVE))) {
-            return Err("He has given to this drive already.".into());
+            return Err(pro.say("He has given to this drive already."));
         }
         if x.is_some_and(|x| x.asked.contains(&(donor, mark))) {
-            return Err("You've asked him in this stage of the drive already.".into());
+            return Err(pro.say("You've asked him in this stage of the drive already."));
         }
     } else if w.capital.nil_asks.contains(&(donor, w.year)) {
-        return Err("You've asked him for NIL money this year already.".into());
+        return Err(pro.say("You've asked him for NIL money this year already."));
     }
     let today = w.today;
     super::donors::met(w, donor, you, today);
@@ -415,7 +420,7 @@ pub fn ask(w: &mut World, p: usize, donor: u32, side: Side, push: bool) -> Resul
         let other = if side == Side::Building { Side::Nil } else { Side::Building };
         let words = match other {
             Side::Nil => format!("{} would rather pay your players than pour concrete.", d.name),
-            Side::Building => format!("{} would rather his money went into a building.", d.name),
+            Side::Building => format!("{} would rather {} money went into a building.", d.name, pro.his()),
         };
         return Ok((Answer::Rather(other), words));
     }
