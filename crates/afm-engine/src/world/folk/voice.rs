@@ -126,6 +126,9 @@ const BANKS: &[&str] = &[
     // Your record with kids rated like him, after your picks at his
     // position (developer's loop lane DL9).
     include_str!("../../../data/lines/developer.txt"),
+    // A reference's honest read of a coach, from his own read of the man
+    // (C43; `persona/office/refs.rs`, `honest_words`).
+    include_str!("../../../data/lines/references.txt"),
 ];
 
 /// The facts that gate a line which denies (`blameless`) or admits
