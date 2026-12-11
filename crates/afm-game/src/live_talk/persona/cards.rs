@@ -531,19 +531,19 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
             "You're answering in front of the room, for the group: what the room feels and will do, never your own role, snaps, money or contract"
                 .into(),
         );
-        // The man who stands up to ask the room's question (group meetings
-        // GM2, item 1): he asks it for the men who share it, his own way.
-        if let Some(a) = t.crowd.as_ref().and_then(|c| c.asked.as_ref()).filter(|a| a.who == him) {
-            stakes.push(format!(
-                "You stand up to ask the coach the question below for {}: ask it once, as a question, in your own words ({}); it's theirs as much as yours",
-                a.for_whom, a.tone
-            ));
-        }
     } else if own {
         stakes.push(
             "You're speaking for yourself in front of the room: your teammates hear every word, so you say it the way you'd say it with them listening"
                 .into(),
         );
+    }
+    // The man who stands up to ask the room's question (group meetings GM2,
+    // item 1): he asks it for the men who share it, his own way.
+    if group && let Some(a) = t.crowd.as_ref().and_then(|c| c.asked.as_ref()).filter(|a| a.who == him) {
+        stakes.push(format!(
+            "You stand up to ask the coach the question below for {}: ask it once, as a question, in your own words ({}); it's theirs as much as yours",
+            a.for_whom, a.tone
+        ));
     }
     // On a card of someone who speaks for him, he is "the one you speak
     // for" (lane WA2).
