@@ -6,7 +6,7 @@ Ineligible downfield on play action (engine gaps item 24 of 2026-12-08) checked 
 
 Route running against zone (the zone defender's read of a route reads the route runner's Route Running against his own, underneath and deep) checked over main a1fd997 on 2026-12-10, before it merged.
 
-The four-man rush wins late (lane D1: the race up the arc, a rusher on his block hitting the passer as he throws, the hit spoiling the throw) checked over main 2e65343 on 2026-12-11, before it merged.
+The four-man rush wins late (lane D1: the race up the arc, a rusher on his block hitting the passer as he throws, the hit spoiling the throw) checked over main bc14a96 on 2026-12-11 (with the jam at the line, blocks in space and the fastest receiver deep), before it merged.
 
 The unlock on the play log (developer's loop DL12: the block that sprang a long run, double teams and chips on the rush; counts only, every game plays the same) checked over main 010bc3c on 2026-12-10, before it merged.
 
