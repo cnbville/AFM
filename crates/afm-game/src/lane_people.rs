@@ -1134,9 +1134,37 @@ fn rules(w: &World) -> Value {
             })
         })
         .collect();
+    // The grades rule (talk direction TD13): who academic support flagged
+    // and who sits, each with how his classes stand.
+    let grade_row = |id: u32, since: Option<afm_engine::calendar::Date>| {
+        folk::person(w, id).map(|i| {
+            let p = &w.people[i];
+            let held = since.is_some();
+            let how = folk::grades_rule::standing(w, p, held).map(|(g, failing)| {
+                let mut s = if p.stage == afm_engine::world::Stage::College {
+                    format!("a {g:.2} term so far")
+                } else {
+                    format!("a {g:.2} grading period so far")
+                };
+                if failing > 0 {
+                    s.push_str(&format!(", failing {failing} class{}", if failing == 1 { "" } else { "es" }));
+                }
+                s
+            });
+            json!({ "id": id, "link": folk::player_link(w, i), "how": how, "since": since.map(date_text) })
+        })
+    };
+    let grades = json!({
+        "you": book.grades_you,
+        "setting": folk::grades_rule::setting(w),
+        "flagged": book.flagged.iter().filter_map(|&id| grade_row(id, None)).collect::<Vec<_>>(),
+        "held": book.held.iter().filter_map(|&(id, d)| grade_row(id, Some(d))).collect::<Vec<_>>(),
+        "inTerm": folk::grades_rule::school_on(level, w.today).is_some(),
+    });
     json!({
         "level": level_key(level),
         "kinds": kinds,
+        "grades": grades,
         "load": book.load(),
         "rituals": book.rituals,
         "ritualsOn": level != Level::HighSchool,
@@ -1154,7 +1182,22 @@ fn rules_set(w: &mut World, args: &Value) -> Reply {
     if let Some(k) = args.get("key").and_then(Value::as_str) {
         let kind = RuleKind::from_key(k).ok_or("No such rule.")?;
         let strict = args.get("strict").and_then(Value::as_u64).unwrap_or(0).min(3) as u8;
-        w.folk.rules.set_rule(kind, strict);
+        if kind == RuleKind::Grades {
+            // Its own settings (TD13): off, practice, practice and games.
+            let you = w.folk.rules.grades_you;
+            folk::grades_rule::set(w, strict.min(2), you);
+            folk::grades_rule::check(w, w.today, false);
+        } else {
+            w.folk.rules.set_rule(kind, strict);
+        }
+    }
+    if let Some(you) = args.get("gradesYou").and_then(Value::as_bool) {
+        let games = folk::grades_rule::setting(w);
+        folk::grades_rule::set(w, games, you);
+    }
+    if let Some(id) = args.get("pull").and_then(Value::as_u64) {
+        let sit = args.get("sit").and_then(Value::as_bool).unwrap_or(true);
+        folk::grades_rule::decide(w, id as u32, sit)?;
     }
     Ok(rules(w))
 }

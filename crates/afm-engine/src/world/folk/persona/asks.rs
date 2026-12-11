@@ -273,6 +273,7 @@ pub fn costs_you(r: &Request) -> bool {
         Request::Position(_)
             | Request::SpecialTeams
             | Request::PlayHurt
+            | Request::GradesHold(_)
             | Request::PayCut
             | Request::Plan(_)
             | Request::Target(_)
@@ -388,6 +389,14 @@ pub fn request_words(r: &Request) -> String {
         Request::Time => "give you more time".into(),
         Request::Backing => "back you with the big booster".into(),
         Request::Fund => "put more into the collective".into(),
+        Request::GradesHold(s) => {
+            let (games, you) = crate::world::folk::grades_rule::from_words(s);
+            format!(
+                "hold the players behind in class out of {} until they're caught up, {}",
+                if games >= 2 { "practice and games" } else { "practice" },
+                if you { "with the coach deciding who sits" } else { "with academic support deciding who sits" }
+            )
+        }
         Request::Other(s) => s.clone(),
         other => format!("{other:?}").to_lowercase(),
     }

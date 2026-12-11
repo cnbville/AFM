@@ -380,6 +380,10 @@ pub enum Request {
     RulesQuestion,
     Waiver(u32),
     Appeal(u32),
+    /// Academic support: pull the players behind in class from practice
+    /// until she clears them (talk direction TD13), as your words set it
+    /// (`grades_rule::from_words`).
+    GradesHold(String),
     /// A captain: calm a teammate.
     Calm(u32),
     /// Something else, in your words: a talking point only.

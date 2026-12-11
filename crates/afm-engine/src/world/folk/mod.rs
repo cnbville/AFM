@@ -42,6 +42,7 @@ pub mod fans;
 pub mod finals;
 pub mod future;
 pub mod gametalk;
+pub mod grades_rule;
 pub mod handoff;
 pub mod hiring;
 pub mod install_meet;
