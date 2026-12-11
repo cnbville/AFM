@@ -2899,14 +2899,21 @@ pub const PANELS: &[Panel] = &[
         id: "S5.words",
         page: "coaches",
         area: "S5",
-        title: r#"Reputation words by level"#,
+        title: r#"Standing words by level"#,
         kind: "matrix",
-        note: r#"The words the game shows for each coach in a job now (17+ 'one of the best in the game', 14-17 'highly regarded', 10-14 'respected', 5-10 'unproven' bands, under 5 'unproven'; `rep_words`), as shares of each level."#,
-        sql: r#"WITH cj AS MATERIALIZED (SELECT c.*, CASE WHEN c.job__employer__College IS NOT NULL THEN p.division WHEN c.job__employer__HighSchool IS NOT NULL THEN 'HS'
-         WHEN c.job__employer__Nfl IS NOT NULL THEN 'NFL' ELSE 'Other' END AS level, CASE WHEN c.job__role = 'HeadCoach' THEN 'Head coach' WHEN c.job__role = 'OffensiveCoordinator' THEN 'Offensive coordinator'
-         WHEN c.job__role = 'DefensiveCoordinator' THEN 'Defensive coordinator' WHEN c.job__role__PositionCoach IS NOT NULL THEN 'Position coach' END AS role, p.prestige AS prestige
-         FROM coaches c LEFT JOIN programs p ON p._row = c.job__employer__College WHERE c.job__role IS NOT NULL OR c.job__role__PositionCoach IS NOT NULL) SELECT level AS row, CASE WHEN reputation >= 17 THEN '17+' WHEN reputation >= 14 THEN '14-17' WHEN reputation >= 10 THEN '10-14' WHEN reputation >= 5 THEN '5-10' ELSE 'under 5' END AS col,
-         ROUND(100.0 * COUNT(*) / SUM(COUNT(*)) OVER (PARTITION BY level), 1) AS value FROM cj GROUP BY 1, 2 ORDER BY CASE level WHEN 'NFL' THEN 0 WHEN 'FBS' THEN 1 WHEN 'FCS' THEN 2 WHEN 'D2' THEN 3 WHEN 'D3' THEN 4 WHEN 'NAIA' THEN 5 WHEN 'JUCO' THEN 6 WHEN 'HS' THEN 7 ELSE 8 END, 2"#,
+        note: r#"The words the game shows with no seat for each coach in a job now, as shares of each level: his place among the FBS and NFL men at his job as the trade's standing ranks them (`staff::place`, words by place, sizes proposed, not confirmed: the top 5 head coaches, 10 coordinators a side and 5 coaches a room 'one of the best in the game', then by the share of those men above him, under 20% highly regarded, 45% well regarded, 75% respected, 95% little known, the rest unproven). A seat below FBS places its own level's men among their own field's."#,
+        sql: r#"WITH cj AS MATERIALIZED (SELECT c._row AS id, c.reputation AS rep, COALESCE(c.career_titles, 0) AS titles,
+         CASE WHEN c.job__employer__College IS NOT NULL THEN p.division WHEN c.job__employer__HighSchool IS NOT NULL THEN 'HS' WHEN c.job__employer__Nfl IS NOT NULL THEN 'NFL' ELSE 'Other' END AS level,
+         COALESCE(c.job__role, 'PositionCoach:' || c.job__role__PositionCoach) AS rung
+         FROM coaches c LEFT JOIN programs p ON p._row = c.job__employer__College WHERE c.job__role IS NOT NULL OR c.job__role__PositionCoach IS NOT NULL),
+         r AS MATERIALIZED (SELECT level, rung, level IN ('FBS', 'NFL') AS t,
+         COALESCE(SUM(level IN ('FBS', 'NFL')) OVER (PARTITION BY rung ORDER BY rep DESC, titles DESC, id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS ahead,
+         SUM(level IN ('FBS', 'NFL')) OVER (PARTITION BY rung) AS n FROM cj),
+         agg AS MATERIALIZED (SELECT level, standing_rank(ahead, n - t, rung) AS k, COUNT(*) AS n FROM r GROUP BY 1, 2),
+         tot AS (SELECT level, SUM(n) AS n FROM agg GROUP BY 1), ws(k) AS (VALUES (0), (1), (2), (3), (4), (5))
+         SELECT tot.level AS row, standing_word(ws.k) AS col, ROUND(100.0 * COALESCE(agg.n, 0) / tot.n, 1) AS value
+         FROM tot CROSS JOIN ws LEFT JOIN agg ON agg.level = tot.level AND agg.k = ws.k
+         ORDER BY CASE tot.level WHEN 'NFL' THEN 0 WHEN 'FBS' THEN 1 WHEN 'FCS' THEN 2 WHEN 'D2' THEN 3 WHEN 'D3' THEN 4 WHEN 'NAIA' THEN 5 WHEN 'JUCO' THEN 6 WHEN 'HS' THEN 7 ELSE 8 END, ws.k"#,
         says: None,
         needs: W,
         open: "",

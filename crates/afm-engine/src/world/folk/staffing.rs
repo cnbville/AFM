@@ -598,6 +598,8 @@ pub struct Candidate {
     pub now: String,
     /// His level now: "nfl", a division ("fbs"), "hs", "other" or "none".
     pub level: &'static str,
+    /// His standing in words inside a line, by his place among the men at
+    /// his job as your seat reads him (`staff::place`).
     pub rep: String,
     pub came_up: String,
     /// Known through your network: warm, or a stranger.
@@ -779,6 +781,8 @@ pub fn candidates(w: &World, role: Role, f: &Filter) -> Search {
     keyed.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
     let pages = total.div_ceil(PAGE);
     let page = f.page.min(pages.saturating_sub(1));
+    // Each man's standing words by his place, as your seat reads him.
+    let mut places = crate::world::staff::place::Places::yours(w);
     let list = keyed
         .into_iter()
         .skip(page * PAGE)
@@ -818,7 +822,7 @@ pub fn candidates(w: &World, role: Role, f: &Filter) -> Search {
                 age: co.age_on(w.today),
                 now: now_words(w, c),
                 level: level_of(w, c),
-                rep: super::rep_words(co.reputation).to_string(),
+                rep: places.line(c),
                 came_up: co.came_up.name().to_string(),
                 known,
                 read: super::coach_look::read_job_in(w, &x, c, role),
