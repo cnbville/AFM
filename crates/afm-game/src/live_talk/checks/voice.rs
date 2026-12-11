@@ -135,6 +135,7 @@ impl SetVoice {
             coach_told: Vec::new(),
             coach_life: Vec::new(),
             landed: String::new(),
+            felt: String::new(),
             habits: Vec::new(),
             openers: Vec::new(),
             settled: Vec::new(),

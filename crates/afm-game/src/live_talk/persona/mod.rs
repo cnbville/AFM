@@ -474,6 +474,10 @@ pub struct VoiceCard {
     pub coach_life: Vec<String>,
     /// How the line landed with him, in his terms (talk replies item 1).
     pub landed: String,
+    /// How he feels about what the coach said, while it lasts (talk
+    /// direction item 8, lane TD4): the feeling, what it's about, how much
+    /// it surprised him and how much of it shows.
+    pub felt: String,
     /// How he weighs what the line argued and promised (talk arguments
     /// item 5): each verdict with its reason, the jab beside it and what is
     /// still open for him, for the voice to say in its own words.

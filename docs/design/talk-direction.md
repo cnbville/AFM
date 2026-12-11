@@ -148,6 +148,18 @@ Items 1 to 10 are every one-on-one talk. Items 11 to 13 are interviews. Item 14 
 - **Example:** told "I'm thinking of you as our next OC", Finley is caught off guard and glad, since it's the job he wants, and it shows his way before he says anything else. Nothing about the receivers binder.
 - **In the code:** a felt read beside heat and patience (`talk/feel.rs`), from the landing (`ear::Landing`) and the weighing (`talk/weigh.rs`) against his stake; one line on the card ("That surprised you, and you're glad: it's the job you want"); the landing's words (`cards::landed`) sized by what it means to him.
 
+**TD4 built (2026-12-11).** In `talk/feel.rs` (`felt`, `Felt`, `Emotion`), the turn's end, the open talk (`store::Open.felt`), `home::Asked::lift` and the voice card (`cards::felt`, `cards::landed`, a rule in `VOICE_RULES`); how it works in `docs/reference/how-it-works/live-talks.md`, "He feels what you just said". Claude's picks, proposed, not confirmed:
+
+1. What a line does to him, as a feeling: good news on a want glad, praise proud, a kind word on his family or his life touched, a worry taken off relieved; a sting on a want or a no let down; a sting on his family, his life, his word or a promise hurt; an insult hurt, angry for a temper of 13 or more; a threat, a decision against him or "no future here" shaken. How you said it, a fair challenge he owns and a stake he doesn't buy are no feeling. The strongest thing in the line wins.
+2. What it means to him: his weight on what it touched (`hits::weight`: a want against his top want, his pride by his ego, his family, his life) times how hard the line hit it (a believed stake, an insult or a threat 1; good news 0.8; a sting 0.6 to 0.7; a doubt 0.4 to 0.5; flattery 0.3), over 1.6, his top want hit as hard as a line hits.
+3. Surprise: good news on a want he hasn't got and bad news on one he has 1, good news on one you've given him 0.3, bad news on one he was only after 0.5; praise 0.3; a slight 0.5 plus half his trust in you; a kind word on his family 0.5, 0.8 once you remember what he told you; a promise broken 1; a repeat 0.
+4. Strength: what it means, at half for a thing he saw coming. Under 0.12 it's small talk; 0.3 clear; 0.6 big.
+5. A new feeling takes over only when it is at least as strong as what is left of the last.
+6. How much shows by his openness (`home::openness`): a third at 0.6, all of it at 1.4, even steps between.
+7. The landing's words by what it means: a big feeling the line's way reads "it means a lot to you" (landed) or "it eases you" (helped a little), "it hits you hard" or "it doesn't sit well with you" the other way.
+8. How open he is: while a feeling lasts, his openness for what he tells you of his life is times 1 plus or minus 0.2 of its strength. Never his trust, his heat or a deal's numbers.
+9. Not in rooms: the group meetings lanes read their men their own way.
+
 ### Item 9. He chooses what to say
 
 - **What changes:** the card gives him everything he could say (his life, what he knows, his wants), and he picks what fits the moment, the way a man does. The game records only what he said, so what he left out stays his to tell another day. The game's decisions stay the game's: a yes or a no, a number, a lie, a refusal to tell. Those he says.

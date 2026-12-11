@@ -315,6 +315,9 @@ impl Resolving for Conversation<'_> {
         if reading.not_talk {
             t.patience = self.parts.feel.patience(w, lead, &open, &t, feel::Progress::Nowhere);
             t.say.released.push("He doesn't follow what you mean.".into());
+            // How he felt about your last line is still with him (talk
+            // direction lane TD4).
+            t.felt = if crowd { None } else { feel::carry(&open, voice) };
             return t;
         }
         let wants = self.parts.wanting.wants(w, him);
@@ -1485,6 +1488,14 @@ impl Resolving for Conversation<'_> {
         if t.say.tell.is_empty() && !crowd {
             t.say.tell = hits::tell(w, him, t.landing);
         }
+        // How he feels about what you just said (talk direction item 8,
+        // lane TD4): the strongest thing the line did to the one who
+        // answers, by what it means to him and how much it surprised him,
+        // or how an earlier line still sits with him. Rooms read their men
+        // their own way (group meetings).
+        if !crowd {
+            t.felt = feel::felt(w, him, voice, &open, &t, &wants, &reading.acts);
+        }
         let _ = facts;
         t
     }
@@ -2237,7 +2248,10 @@ fn home_turn(
     let mut recent = store::told_since(w, him, super::home::AGAIN_DAYS);
     told.extend(t.shared.iter().map(|x| x.0));
     recent.extend(t.shared.iter().map(|x| x.0));
-    let q = super::home::Asked { told: &told, recent: &recent, asked, same, closed: open.closed || t.closed };
+    // A feeling an earlier line left opens or closes him (talk direction
+    // lane TD4): glad or touched he tells a little more, hurt or angry less.
+    let lift = open.felt.as_ref().filter(|f| f.who == him).map_or(0.0, |f| f.lift(open.lines));
+    let q = super::home::Asked { told: &told, recent: &recent, asked, same, closed: open.closed || t.closed, lift };
     let a = super::home::answer(w, him, words, q);
     t.say.released.extend(a.released);
     if a.again {
