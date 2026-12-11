@@ -1311,6 +1311,17 @@ pub fn roles(w: &World, st: &SeatTeam) -> HashMap<usize, Role> {
 
 /// A player's own week: his plan's extra work added, rest days and an
 /// injury taken off.
+/// A man held out of practice for grades (talk direction TD13): his week
+/// without the field and the mats, as a hurt man's, and no rehab: that time
+/// is class and tutoring.
+pub fn pulled_week(base: &Week, plan: &Plan) -> Week {
+    let mut wk = own_week(base, plan, true, false);
+    for d in wk.days.iter_mut() {
+        d.periods.retain(|p| p.kind != Kind::Recovery);
+    }
+    wk
+}
+
 pub fn own_week(base: &Week, plan: &Plan, hurt: bool, does_extra: bool) -> Week {
     let mut wk = base.clone();
     if hurt {
@@ -1570,8 +1581,11 @@ pub fn prep_detail(
     let hurt = injury.is_some() || out;
     let key = super::prep::key(w.options.seed as u64, d);
     let practice = pw.week.days.iter().any(|x| x.periods.iter().any(|q| q.kind.on_field()));
+    let pulled = crate::world::folk::grades_rule::sits_practice(w, id);
     let status = if hurt {
         if injury.is_some_and(|h| h.until <= d.add(3)) { Status::Limited } else { Status::Out }
+    } else if pulled && practice {
+        Status::Pulled
     } else if pw.books.iter().any(|b| b.voluntary) && !super::week::attends(&p.player, key) {
         Status::Absent
     } else if st.tier == Tier::High && super::offseason::sport_ratio(&p.player, pw.block, d).is_some() {
@@ -1587,7 +1601,11 @@ pub fn prep_detail(
         return (Prep::none(status), Parts::default(), Parts::default());
     }
     let camp = pw.block == Block::Camp;
-    let mine = own_week(&pw.week, &plan, status == Status::Out, does_extra(p, seat_seed(w, d)));
+    let mine = if status == Status::Pulled {
+        pulled_week(&pw.week, &plan)
+    } else {
+        own_week(&pw.week, &plan, status == Status::Out, does_extra(p, seat_seed(w, d)))
+    };
     let x = parts(&mine, role, camp);
     let n = parts(&pw.neutral, role, camp);
     let r = against(&x, &n, &parts(&pw.neutral, Role::Starter, camp));
@@ -1712,11 +1730,14 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
         // The week's prep (TR36): read before anything moves him.
         let pr = player_prep(w, &st, &pw, i, role);
         let absent = pr.status == super::prep::Status::Absent;
+        // Held out of practice for grades (TD13): no field work, and none
+        // of practice's knocks.
+        let pulled = pr.status == super::prep::Status::Pulled;
         let p = &w.people[i];
         let absorb = absorb_factor(&p.player);
         // Extra work he says he'll do: whether he really does it.
         let does = does_extra(p, seed);
-        let mine = own_week(&pw.week, &plan, hurt, does);
+        let mine = if pulled { pulled_week(&pw.week, &plan) } else { own_week(&pw.week, &plan, hurt, does) };
         // The minutes his focus gets this week (individual practice, topic 5b).
         // His week's individual minutes, on the field and in the film room:
         // his points of emphasis work on them (flaws and tools as well).
@@ -1738,6 +1759,9 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
             i,
             if absent || own_time {
                 (0.0, 0.0)
+            } else if pulled {
+                // Off the field for grades: the film room's time only.
+                (0.0, staff_minutes(&pw.neutral, true, mins.1))
             } else {
                 (staff_minutes(&pw.neutral, false, mins.0), staff_minutes(&pw.neutral, true, mins.1))
             },
@@ -1791,7 +1815,7 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
         // Not at a voluntary week, he doesn't take the team week's load
         // (update 3, F10): his own work's, as on his own time.
         let load = if absent { 150.0 } else { week_load(&mine, role, camp).0 };
-        if absent {
+        if absent || pulled {
             absent_ids.push(id);
         }
         let p = &mut w.people[i];

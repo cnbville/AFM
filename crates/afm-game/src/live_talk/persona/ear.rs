@@ -48,7 +48,7 @@ pub fn request(body: &str) -> Call {
 }
 
 /// Every request the ear may name, in the schema's words.
-pub const REQUESTS: [&str; 45] = [
+pub const REQUESTS: [&str; 46] = [
     "mentor",
     "talk_to",
     "recruit",
@@ -91,6 +91,7 @@ pub const REQUESTS: [&str; 45] = [
     "rules_question",
     "waiver",
     "appeal",
+    "grades_hold",
     "calm",
     "other",
     "none",
@@ -186,6 +187,7 @@ REQUESTS (a request's name, by who is asked):
 - a doctor: clear (clear a hurt player sooner than the timeline, in any form of pressure: about the player), second_opinion (an outside specialist's look; about the player).
 - the coach's boss: money, time, hire (money for a hire), backing (backing with the big booster). A booster: fund, back_off.
 - compliance or the league: self_report, rules_question, waiver, appeal.
+- academic support: grades_hold (pull the players who are behind in class from practice until academic support clears them; value says games when they sit games too, and me when the coach keeps the call on who sits). When she has asked for a say on who sits practice for grades, the coach's answer giving it to her, even one word naming who, is this request.
 - anyone: tell_me (tell the coach when something happens), heads_up, other (anything else: words says what).
 An ask said by name to one of the coach's own staff, or to an agent, in front of the listener is still a request when it is one of theirs above. Asking for the budget or what something would cost is a question on Money, not a request. For money, value is what the money is for (the staff, recruiting, NIL or the collective, a facility, practice-squad spots) and anything the coach puts up for it in return, in his words; when he puts up a result the commit keys name, end value with goal: and its key and number (\"NIL money, the state's number one signs, goal:state_one\"; \"staff money for nine wins, goal:wins 9\"); a result put up in return for an ask belongs to the ask, with no commit act; to a boss or a booster, get-me-X-and-I'll-do-Y is a money request, never an offer. For plan, value is the setting (pressure, man, zone, run or pass), more or less, how much as said (a little, a lot, or a share such as 40%), and order when he makes it his call rather than asking (\"more pressure, a lot, order\"); asking a player for more of something from his own play is other, never plan.
 
@@ -435,7 +437,7 @@ fn fact_schema() -> Value {
 }
 
 /// What each request means, with who it is for (`REQUESTS`).
-pub const REQUEST_MEANINGS: [(&str, &str); 44] = [
+pub const REQUEST_MEANINGS: [(&str, &str); 45] = [
     ("mentor", "a player: take a younger player under his wing (about him)"),
     ("talk_to", "a player: talk to a teammate for the coach (about him)"),
     ("recruit", "a player: bring in a recruit (about him)"),
@@ -484,6 +486,10 @@ pub const REQUEST_MEANINGS: [(&str, &str); 44] = [
     ("rules_question", "compliance: a rules question"),
     ("waiver", "the league: a waiver (about him)"),
     ("appeal", "the league: an appeal (about him)"),
+    (
+        "grades_hold",
+        "academic support: pull players behind in class from practice until cleared (value: games if games too, me if the coach decides who)",
+    ),
     ("tell_me", "anyone: tell the coach when something happens"),
     ("other", "anything else: words says what"),
 ];
@@ -949,6 +955,7 @@ impl Tags {
             "rules_question" => Request::RulesQuestion,
             "waiver" => Request::Waiver(p()?),
             "appeal" => Request::Appeal(p()?),
+            "grades_hold" => Request::GradesHold(text(&format!("{} {}", a.value, a.words))),
             "calm" => Request::Calm(p()?),
             "other" => Request::Other(ask_phrase(&a.words)),
             _ => return None,
