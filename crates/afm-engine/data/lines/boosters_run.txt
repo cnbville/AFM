@@ -48,7 +48,7 @@ My company shirt is on every kid out there, so I'd like a chance to watch them i
 You'll hardly notice me. I stand by the water cooler and keep my thoughts to myself. ~ hs
 Open the locker room for me after we win. I'll shake hands and go home. ~ hs
 If I knew the quarterback's name before Friday, I'd feel better about the whole season. ~ hs
-Every school needs a man like me, and every man like me needs a place on the field. ~ hs ego
+Every school needs a man like me, and every man like me needs a place on the field. ~ hs ego !she
 Senior day is the one game I never miss. Give me a spot on the field for the walk-out. ~ college old
 A spot on the sideline for the bowl game, and I'll never ask for another thing. ~ college patient
 The NFL's full of owners who stay upstairs. Mine goes down to the field. I'd like his family to keep doing that. ~ kin nfl
@@ -239,7 +239,7 @@ Everyone in {town} knows somebody on this roster. When one of them messes up, th
 Make sure every kid gets home safe after an away game. That's the one call I never want to get. ~ hs
 Recruiters will be circling your best seniors. Keep an eye on who's whispering in their ears. ~ hs
 Dress code on the bus, respect for the other school's fans, handshakes after the game. That's what {town} stands for. ~ hs
-I played for this school, and nobody in my class ever got in trouble over football. Keep that going. ~ hs old
+I played for this school, and nobody in my class ever got in trouble over football. Keep that going. ~ hs old !she
 Sooner or later someone will offer a player an apartment, a truck or some cash. You tell me the minute you hear it. ~ hs
 I'm not asking for perfect kids. I'm asking for none in the police blotter. ~ hs
 One ineligible player and we forfeit the whole season. Keep every file current. ~ hs
@@ -604,7 +604,7 @@ You're coaching a program that can't survive without the state's best. Start at 
 Don't judge {old_school} by its record. Judge it by the kids it sends up. ~ hs
 I give to the school, but I want something back, and that's {old_school} players. ~ hs blunt tight
 Show me one {old_school} kid with a real offer from us and I'll be satisfied. ~ hs
-I played on that field at {old_school}, and I'd love to see those kids wearing our colors. ~ hs warm
+I played on that field at {old_school}, and I'd love to see those kids wearing our colors. ~ hs warm !she
 The {old_school} kids need a reason to stay in-state. Be that reason. ~ hs
 The {old_school} kids will run through a wall for you if you give them a chance. ~ hs warm
 Look at {old_school}'s receivers. They're sleeping on those boys. ~ hs
@@ -728,8 +728,8 @@ Get the tight end more targets. I've seen the red zone numbers, and I don't need
 Whoever's calling the plays, he's running the wrong guy at the goal line. It should be number thirty-three. ~ nfl kin meddler
 You bring the young receiver along slowly, I understand. My family has a slower patience than yours, though. ~ nfl kin
 I'd like the scouting department's favorite to see the field this year. They spent a lot of nights on him. ~ nfl kin
-If one of our young guys makes your final cut and ends up elsewhere, the owner will remember it. Don't make me remind him. ~ nfl kin hot
-The man in the owner's suite wants the rookie corner to start. I've told him it's your call. Don't make me a liar. ~ nfl kin smooth
+If one of our young guys makes your final cut and ends up elsewhere, the owner will remember it. Don't make me bring it up. ~ nfl kin hot
+The owner's suite wants the rookie corner to start. I've said it's your call. Don't make me a liar. ~ nfl kin smooth
 I'm only telling you what I'd do. Start the second-year quarterback and see what we've got. ~ nfl kin meddler
 Put the free agent we signed on the field at least twice a series. The family wants a return on that deal. ~ nfl kin tight
 Everybody in our box sees the same thing, Coach. The third-string guy is better than the second. ~ nfl kin blunt

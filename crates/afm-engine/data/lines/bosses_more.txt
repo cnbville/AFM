@@ -60,7 +60,7 @@ I've had a lot of coaches sit in that chair. The ones who lasted listened in thi
 I didn't hire you to be average. Let's talk about how we get past average. ~ ego
 My name's on this hire. I want it to look good. ~ ego
 The university has priorities. Football's a big one, but not the only one. ~ ad college
-The president asked me to have this conversation with you. He's watching too. ~ ad college
+The president asked me to have this conversation with you. That office is watching too. ~ ad college
 Our donors expect a lot. I'll tell you what they expect, so you're not surprised. ~ ad college
 I want to talk about academics first. Then wins. ~ ad college patient
 The conference race matters. So does the bowl game. So does the APR. ~ ad college
@@ -1061,7 +1061,7 @@ Let's think about how we finish strong from {record}. ~ smooth
 Short version. Where are we at {record}? ~ cold
 I've seen a lot of seasons turn at this point. Which way is ours going? ~ old
 {record}. People around town are talking to me about it. ~ old
-I've got the president asking about {record}. What do I tell him? ~ ad college
+I've got the president asking about {record}. What do I say? ~ ad college
 The donors are asking about the second half. I'd like an answer. ~ ad college
 Are we still in the conference race? ~ ad college
 {record}. The partners are asking. What's the plan? ~ owner
@@ -1343,7 +1343,7 @@ And you stayed on budget. I'm thrilled. ~ tight
 You did it without breaking the bank. That's rare. ~ tight
 I've seen a lot of seasons. That's one of the good ones. ~ old
 You made me look smart for hiring you. Thank you. ~ ego
-The president called me himself. He's thrilled. ~ ad college
+The president called me personally. Thrilled. ~ ad college
 The donors are energized. That doesn't happen without a year like this. ~ ad college
 Academics were strong too. That's a complete season. ~ ad college
 Recruiting is going to take off after this year. ~ ad college
@@ -1356,7 +1356,7 @@ I want to win it all now. You've got me believing. ~ owner ego
 The whole town's proud of these boys. ~ principal
 The kids did well in school and on the field. That's my favorite kind of year. ~ principal
 The teachers have noticed the difference in your players. ~ principal warm
-The superintendent called to say how proud he is. ~ principal
+The superintendent called to say how proud the district is. ~ principal
 The boosters are thrilled. My phone's been quiet in the good way. ~ principal
 Y'all did good this year. Real good. ~ south
 Good year, Coach. Real good year. ~ midwest
@@ -1695,7 +1695,7 @@ We spent a lot for a year like that. ~ tight
 I need more out of every dollar next year. ~ tight
 I've seen coaches turn years like this into something. I've seen others not. ~ old
 I staked my name on you. I need you to back that up. ~ ego
-The president wants to see progress. I told him we'll get it. ~ ad college
+The president wants to see progress. I said we'll get it. ~ ad college
 The donors are split. Some are patient. Some aren't. ~ ad college
 The academics were good. The football has to catch up. ~ ad college
 We need a better recruiting class to fix the holes. ~ ad college

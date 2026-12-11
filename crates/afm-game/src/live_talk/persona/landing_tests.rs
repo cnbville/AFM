@@ -37,6 +37,15 @@ fn items(g: &Game, s: &Scene, one_on_one: bool) -> Vec<(String, String)> {
     c.items.iter().map(|i| (i.tag.clone(), i.text.clone())).collect()
 }
 
+/// The words for the one across the talk (`pronoun::of`): he, she or
+/// they.
+fn across_pro(g: &Game, sid: u32) -> afm_engine::world::pronoun::Pro {
+    let w = g.world.as_ref().unwrap();
+    let room = super::room_of(w, &rt::scene_of(g, sid));
+    afm_engine::world::folk::persona::talk::across(&room)
+        .map_or(afm_engine::world::pronoun::Pro::HE, |t| afm_engine::world::pronoun::of(w, t))
+}
+
 /// The first item whose words start so.
 fn tag(items: &[(String, String)], starts: &str) -> String {
     items.iter().find(|x| x.1.starts_with(starts)).map(|x| x.0.clone()).unwrap_or_else(|| panic!("{items:?}"))
@@ -211,14 +220,14 @@ fn every_room_reads_a_warm_line_a_harsh_one_and_a_task() {
         let warm: Vec<Value> = if room == "player" {
             card.iter().map(|x| hit(&x.0, "reassured")).collect()
         } else {
-            vec![hit(&tag(&card, "what he wants"), "reassured")]
+            vec![hit(&tag(&card, &format!("what {} want", across_pro(&g, sid).he())), "reassured")]
         };
         let v = line(&mut g, &f, sid, "You matter here, and we'll get you what you need.", vec![], warm, Value::Null);
         assert!(heard(&v).ends_with("it landed"), "{room}, a warm line lands: {v}");
         // Harsh: an insult to his pride.
         let (mut g, f, sid) = open(&format!("landing-harsh-{room}"));
         let s = rt::scene_of(&g, sid);
-        let pride = tag(&items(&g, &s, room == "player"), "his pride");
+        let pride = tag(&items(&g, &s, room == "player"), &format!("{} pride", across_pro(&g, sid).his()));
         let v = line(
             &mut g,
             &f,
