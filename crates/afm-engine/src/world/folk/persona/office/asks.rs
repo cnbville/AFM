@@ -640,6 +640,14 @@ pub fn willing(w: &World, him: Them, ask: &Request) -> Option<Willing> {
     {
         return None;
     }
+    // Your academic support head wants a say on who sits practice for
+    // grades (talk direction TD13): she takes it.
+    if academic_head(w, him) {
+        return match ask {
+            Request::GradesHold(_) => Some(Willing::Yes),
+            _ => None,
+        };
+    }
     // Your director of compliance answers a rules question; the NCAA's
     // investigator on your case is there to ask, not to advise (lane IF6).
     if matches!(him, Them::Drawn(WhoKind::Compliance, _)) && !crate::world::infractions::yours::is_investigator(him) {
@@ -649,6 +657,11 @@ pub fn willing(w: &World, him: Them, ask: &Request) -> Option<Willing> {
         };
     }
     None
+}
+
+/// The head of academic support at your seat (a high school's counselor).
+fn academic_head(w: &World, him: Them) -> bool {
+    matches!((him, Team::seat(w)), (Them::Cast(r, _), Some(t)) if r.role == CastRole::Academic && r.team == t)
 }
 
 /// What his backing does: the big booster's trust in you, and what it
@@ -737,6 +750,47 @@ pub fn run(w: &mut World, him: Them, ask: &Request) -> Option<Ran> {
             words: format!("{name}{}", asked::GIFT),
         });
         ran.done.push(format!("{name} puts more money into the collective."));
+        return Some(ran);
+    }
+    if academic_head(w, him) {
+        let Request::GradesHold(words) = ask else { return None };
+        let (games, you) = crate::world::folk::grades_rule::from_words(words);
+        // Your words set the rule as you said them; an earlier "and games"
+        // stays unless you say otherwise.
+        let games = games.max(crate::world::folk::grades_rule::setting(w));
+        crate::world::folk::grades_rule::set(w, games, you);
+        crate::world::folk::grades_rule::check(w, w.today, false);
+        let held = w.folk.rules.held.len();
+        let flagged = w.folk.rules.flagged.clone();
+        let what = if games >= 2 { "practice and games" } else { "practice" };
+        ran.done.push(format!(
+            "Grades and practice is a team rule: a player behind in class sits {what} until academic support clears him at the weekly grade check, {}.",
+            if you { "and you decide who sits from academic support's flags" } else { "and academic support decides who sits" }
+        ));
+        let school = crate::world::folk::grades_rule::school_on(team.level(), w.today);
+        let n = flagged.len();
+        let plural = |n: usize, one: &str, many: &str| if n == 1 { one.to_string() } else { many.to_string() };
+        ran.done.push(if school.is_none() {
+            "School is out: the first grade check is when classes start.".to_string()
+        } else if you && n > 0 {
+            format!(
+                "{n} {} behind in class: who sits is your call, on People's Rules tab.",
+                plural(n, "player is", "players are")
+            )
+        } else if held > 0 {
+            format!(
+                "{held} {} behind in class {} from today.",
+                plural(held, "player", "players"),
+                plural(held, "sits", "sit")
+            )
+        } else {
+            "Nobody is behind in class this week.".to_string()
+        });
+        ran.report.push(if you {
+            "I'll send you who's behind every Monday.".into()
+        } else {
+            "I'll pull them and let you know every Monday.".into()
+        });
         return Some(ran);
     }
     if matches!(him, Them::Drawn(WhoKind::Compliance, _)) && !crate::world::infractions::yours::is_investigator(him) {

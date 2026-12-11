@@ -471,6 +471,20 @@ Items 23 and 24 in `talk/reach.rs`, `wanting::raw`, `everyone::support` and `ite
 - **Example:** Sarah's ask, "a say on who's pulled from practice when the grades are behind", is this rule's setting; "everyone" sets it for everyone who's behind.
 - **In the code:** `folk/rules.rs` (`RuleKind::Class`, `StudyHall`); academic support's report; a missed game through the depth chart; a missed practice's cost from the practice model where it's built (`docs/design/training.md`, not built).
 
+**TD13 built (2026-12-11; Claude's picks, proposed, not confirmed).** How it works: `docs/reference/how-it-works/people.md`, "Grades and practice". The picks:
+
+1. Behind is under a 2.0 this term or failing a class.
+2. The weekly grade check reads the college term in progress on its own draws, as the professors' reports would; a high school's on his level plus a six-week grading period's swing (sd 0.25).
+3. The checks run only in term; between terms every hold ends and the eligibility rules take over.
+4. Academic support decides by default; you can keep the call and sit men from her flags, or send a held man back.
+5. Each week held adds 0.03 to his academic level (0.5 to 1.5 times by work ethic and coachability), at most 0.2 a term, as your word on class does (CD2).
+6. Held, he is walked to class: half as likely to stop going that term.
+7. A held man's practice week: no field work, half the meetings, his individual time only in the film room, no practice knocks.
+8. Being pulled costs -0.03 of mood once.
+9. Typed, your words set it: games only when you name them, the call yours only when you say so ("I decide", "my call", "run it by me"); "everyone" gives her the say for everyone behind.
+10. Setting it in a talk asks for your confirm first, since it sits players.
+11. AI staffs don't run it yet (`GAPS.md`).
+
 ### Item 27. The time of year comes from the calendar (question 1)
 
 - **What changes:** the talk's time of year reads the team's own season, not your own games with it. After the team's last game it reads next year's spring dates. A coach who took over in January hears "It's the winter offseason: spring practice opens in early March", not "Fall camp is on".

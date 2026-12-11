@@ -35,10 +35,15 @@ pub enum RuleKind {
     Social,
     DrugTests,
     Conduct,
+    /// Grades and practice (talk direction TD13): a player behind in class
+    /// sits practice, and games if you set it so, until academic support
+    /// clears him at the weekly grade check (`grades_rule`). A policy, not
+    /// a rule a player breaks.
+    Grades,
 }
 
 impl RuleKind {
-    pub const ALL: [RuleKind; 10] = [
+    pub const ALL: [RuleKind; 11] = [
         RuleKind::Curfew,
         RuleKind::OnTime,
         RuleKind::Class,
@@ -49,6 +54,7 @@ impl RuleKind {
         RuleKind::Social,
         RuleKind::DrugTests,
         RuleKind::Conduct,
+        RuleKind::Grades,
     ];
     pub fn name(self) -> &'static str {
         match self {
@@ -62,6 +68,7 @@ impl RuleKind {
             RuleKind::Social => "Social media",
             RuleKind::DrugTests => "Team drug testing",
             RuleKind::Conduct => "Conduct away from the facility",
+            RuleKind::Grades => "Grades and practice",
         }
     }
     pub fn about(self) -> &'static str {
@@ -76,6 +83,9 @@ impl RuleKind {
             RuleKind::Social => "What players can post. A ban costs players NIL money from 2021.",
             RuleKind::DrugTests => "The program's own testing, beyond the NCAA's.",
             RuleKind::Conduct => "Bars, parties, the people they run with. The rule behind every other rule.",
+            RuleKind::Grades => {
+                "Behind in class, he sits practice until academic support clears him at the weekly grade check. The time goes to class and tutoring."
+            }
         }
     }
     pub fn key(self) -> &'static str {
@@ -90,6 +100,7 @@ impl RuleKind {
             RuleKind::Social => "social",
             RuleKind::DrugTests => "drugs",
             RuleKind::Conduct => "conduct",
+            RuleKind::Grades => "grades",
         }
     }
     pub fn from_key(k: &str) -> Option<RuleKind> {
@@ -99,10 +110,15 @@ impl RuleKind {
     /// program's own drug testing in college.
     pub fn at(self, level: Level) -> bool {
         match self {
-            RuleKind::Class | RuleKind::StudyHall => level != Level::Nfl,
+            RuleKind::Class | RuleKind::StudyHall | RuleKind::Grades => level != Level::Nfl,
             RuleKind::DrugTests => level == Level::College,
             _ => true,
         }
+    }
+    /// Whether a player can break it: the grades rule is a policy the
+    /// grade check runs, never a break (TD13).
+    pub fn broken(self) -> bool {
+        self != RuleKind::Grades
     }
     /// How serious a break of it is, 1 (small) to 3.
     fn weight(self) -> u8 {
@@ -126,6 +142,7 @@ impl RuleKind {
             RuleKind::Social => "posted something about the depth chart",
             RuleKind::DrugTests => "failed the team's drug test",
             RuleKind::Conduct => "was at a party the police broke up",
+            RuleKind::Grades => "is behind in class",
         }
     }
 
@@ -145,6 +162,7 @@ impl RuleKind {
             RuleKind::Social => "You posted something about the depth chart",
             RuleKind::DrugTests => "You failed the team's drug test",
             RuleKind::Conduct => "You were at a party the police broke up",
+            RuleKind::Grades => "You're behind in class",
         }
     }
 }
@@ -249,6 +267,18 @@ pub struct Rulebook {
     /// Your rulings on your players' arrests and on their court days (talk
     /// facts lane L8, `arrests.rs`).
     pub arrests: Vec<super::arrests::ArrestRuling>,
+    /// The grades rule (TD13): you decide who sits from academic support's
+    /// flags (true), or academic support pulls everyone she flags (false,
+    /// the default).
+    pub grades_you: bool,
+    /// The men behind in class at the last grade check and not yet pulled
+    /// (you decide who sits).
+    pub flagged: Vec<u32>,
+    /// The men sitting under the grades rule, and since when.
+    pub held: Vec<(u32, Date)>,
+    /// What tutoring has added to each held man's grades this term (the
+    /// term's key and the lift), so it stops at `grades_rule::TERM_TOP`.
+    pub tutored: Vec<(u32, (i32, u8), f64)>,
 }
 
 impl Rulebook {
@@ -268,9 +298,10 @@ impl Rulebook {
     pub fn strict(&self, k: RuleKind) -> u8 {
         self.rules.iter().find(|x| x.0 == k).map_or(0, |x| x.1)
     }
-    /// The whole book's weight: number of rules times strictness.
+    /// The whole book's weight: number of rules times strictness (the
+    /// rules a player can break).
     pub fn load(&self) -> f32 {
-        self.rules.iter().map(|x| x.1 as f32).sum()
+        self.rules.iter().filter(|x| x.0.broken()).map(|x| x.1 as f32).sum()
     }
 }
 
@@ -336,9 +367,12 @@ pub fn nfl_fine(year: i32, kind: RuleKind) -> f64 {
     (base * k).max(1200.0).round()
 }
 
-/// Players sitting by your discipline: (player id, through date, why).
+/// Players sitting by your discipline: (player id, through date, why),
+/// and a man held for grades when your grades rule covers games (TD13).
 pub fn sitting(w: &World, id: u32, d: Date) -> bool {
-    w.folk.out.iter().any(|x| x.0 == id && x.1 >= d) || w.folk.ai_out.get(&id).is_some_and(|&x| x >= d)
+    w.folk.out.iter().any(|x| x.0 == id && x.1 >= d)
+        || w.folk.ai_out.get(&id).is_some_and(|&x| x >= d)
+        || super::grades_rule::sits_games(w, id)
 }
 
 /// A sit your team gives (a suspension, a rest, an ineligibility at your
@@ -512,7 +546,7 @@ fn team_week(w: &World, t: Team, d: Date, seat: Option<Team>, year: i32) -> Vec<
     let level = t.level();
     let coach = t.head_coach(w).filter(|&c| c < w.coaches.len());
     let book = coach.map_or_else(|| standard(level), |c| ai_book(w, c, level));
-    let kinds: Vec<(RuleKind, u8)> = book.rules.iter().copied().filter(|x| x.0.at(level)).collect();
+    let kinds: Vec<(RuleKind, u8)> = book.rules.iter().copied().filter(|x| x.0.at(level) && x.0.broken()).collect();
     if kinds.is_empty() {
         return acts;
     }
@@ -637,7 +671,7 @@ fn your_week(w: &mut World, d: Date) {
             continue;
         }
         // Which rule: weighted by the book (strict rules catch more).
-        let kinds: Vec<(RuleKind, u8)> = book.rules.iter().copied().filter(|x| x.0.at(level)).collect();
+        let kinds: Vec<(RuleKind, u8)> = book.rules.iter().copied().filter(|x| x.0.at(level) && x.0.broken()).collect();
         if kinds.is_empty() {
             continue;
         }
@@ -2017,6 +2051,8 @@ pub(crate) fn day(w: &mut World, d: Date) {
         // Live talks v3's stores: old rows go, lies due are checked.
         super::persona::stores::week(w);
         your_week(w, d);
+        // The weekly grade check (TD13).
+        super::grades_rule::week(w, d);
     }
     // Rookie rituals at camp (P8).
     if let Some(team) = Team::seat(w) {
