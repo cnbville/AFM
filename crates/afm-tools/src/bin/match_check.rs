@@ -3044,6 +3044,39 @@ fn main() {
         row("drive start after a kickoff", mean(&after_ko), p["start_after_kickoff_2025"].as_f64());
         row("  its sd", sd(&after_ko), p["start_after_kickoff_sd_2025"].as_f64());
         row("drive start after a punt", mean(&after_punt), p["start_after_punt_2025"].as_f64());
+        // How returns spread (field position lane, 2026-12-10): the
+        // returned kickoffs from the book's line and the returned punts,
+        // their sd and quantiles, against nflverse's 2025 regular season
+        // (2,056 kickoff returns from the 35, 827 punt returns).
+        let (mut kr, mut pr) = (Vec::new(), Vec::new());
+        for r in &results {
+            for x in &r.stats.plays {
+                let ret = x.returner.is_some() && !x.touchback && !x.fair_catch && !x.blocked;
+                if ret && x.kind == PlayType::Kickoff && x.call == "kickoff" {
+                    kr.push(x.return_yards);
+                } else if ret && x.kind == PlayType::Punt {
+                    pr.push(x.return_yards);
+                }
+            }
+        }
+        let quant = |v: &mut Vec<f64>, real: &str| {
+            v.sort_by(f64::total_cmp);
+            let q = |f: f64| v.get(((v.len() as f64 - 1.0) * f).round() as usize).copied().unwrap_or(0.0);
+            format!(
+                "sd {:.1}, 5/10/25/50/75/90/95/99%: {:.0}/{:.0}/{:.0}/{:.0}/{:.0}/{:.0}/{:.0}/{:.0} (real 2025 {real})",
+                sd(v),
+                q(0.05),
+                q(0.10),
+                q(0.25),
+                q(0.50),
+                q(0.75),
+                q(0.90),
+                q(0.95),
+                q(0.99)
+            )
+        };
+        println!("kickoff returns ({}): {}", kr.len(), quant(&mut kr, "sd 8.7, 16/18/22/25/29/33/38/57"));
+        println!("punt returns ({}): {}", pr.len(), quant(&mut pr, "sd 12.7, 0/0/3/8/13/19/27/74"));
         // AFM_SCORES=<file>: every game's two scores by half and through
         // three quarters, drives, plays, turnovers and yards, for a closer
         // read beside nflverse's games.

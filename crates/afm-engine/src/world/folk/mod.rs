@@ -415,6 +415,11 @@ pub struct Folk {
     /// Your people log: everything the meetings, talks and reports told you.
     pub log: Vec<Entry>,
     pub promises: Vec<talks::Promise>,
+    /// Promises the world couldn't hold you to, by what was promised
+    /// (custom promises lane PW2, `parts::heard`): kept with your save so
+    /// the facts people promise most can be added later.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub missing_facts: Vec<parts::heard::Missing>,
     /// Clauses on a season term (lane N2): NIL clauses and staff goals,
     /// settled after the season (`terms::day`).
     pub clauses: Vec<terms::Clause>,
@@ -839,16 +844,4 @@ pub fn noun(n: impl TryInto<i64>, one: &str) -> String {
 /// A record in words: "9-4".
 pub fn record(w: u32, l: u32) -> String {
     format!("{w}-{l}")
-}
-
-/// A coach's reputation in words (1-20, public).
-pub fn rep_words(r: f64) -> &'static str {
-    match r {
-        x if x >= 17.0 => "one of the best in the game",
-        x if x >= 14.0 => "highly regarded",
-        x if x >= 11.0 => "well regarded",
-        x if x >= 8.0 => "solid",
-        x if x >= 5.0 => "little known",
-        _ => "unproven",
-    }
 }

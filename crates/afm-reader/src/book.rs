@@ -2,12 +2,15 @@
 //!
 //! Every book connection has the SQL function `more(table, _more)`: a
 //! packed row's whole record as JSON text, so a query can reach anything
-//! in it with `json_extract(more('log_players', _more), '$.person.mood')`.
+//! in it with `json_extract(more('log_players', _more), '$.person.mood')`,
+//! and `standing_rank(ahead, of, role)` with `standing_word(rank)`, the
+//! game's standing words by place (`staff::place`).
 
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
+use afm_engine::world::staff::place::{Rung, Word};
 use rusqlite::functions::FunctionFlags;
 use rusqlite::types::{Value as S, ValueRef};
 use rusqlite::{Connection, OpenFlags};
@@ -72,6 +75,32 @@ impl Book {
                 move |ctx| Ok(ctx.get::<Option<f64>>(0)?.map(f).filter(|x| x.is_finite())),
             )?;
         }
+        // The game's one scale of standing words (`staff::place`): the
+        // word of a man with `ahead` of the `of` other men at his job (the
+        // role as the records name it) above him, best 0, and its words.
+        conn.create_scalar_function(
+            "standing_rank",
+            3,
+            FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
+            |ctx| {
+                let count =
+                    |i| Ok::<_, rusqlite::Error>(ctx.get::<Option<i64>>(i)?.and_then(|x| usize::try_from(x).ok()));
+                let rung = ctx.get::<Option<String>>(2)?.as_deref().and_then(Rung::named);
+                Ok(match (count(0)?, count(1)?, rung) {
+                    (Some(ahead), Some(of), Some(r)) => Some(Word::by_place(ahead, of, r.handful()) as i64),
+                    _ => None,
+                })
+            },
+        )?;
+        conn.create_scalar_function(
+            "standing_word",
+            1,
+            FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC,
+            |ctx| {
+                let k = ctx.get::<Option<i64>>(0)?.and_then(|k| usize::try_from(k).ok());
+                Ok(k.and_then(|k| Word::ALL.get(k)).map(|w| w.trade_words()))
+            },
+        )?;
         Ok(Book { conn, dicts })
     }
 
@@ -225,4 +254,54 @@ pub fn unpack(blob: &[u8], dict: Option<&[u8]>) -> Option<rmpv::Value> {
         None => zstd::bulk::decompress(blob, 64 << 20).ok()?,
     };
     rmpv::decode::read_value(&mut &raw[..]).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Book;
+
+    /// The standing words panel ranks each man among the FBS and NFL men at
+    /// his job on the game's one scale (`staff::place`): of seven head
+    /// coaches the top five read the best in the game, titles part a tie,
+    /// a quarterbacks coach is read among the rooms, and a high school
+    /// head coach below every one of them reads unproven to the trade.
+    #[test]
+    fn standing_words_go_by_place() {
+        let b = Book::with(rusqlite::Connection::open_in_memory().unwrap()).unwrap();
+        b.conn
+            .execute_batch(
+                "CREATE TABLE programs(_row INTEGER, division TEXT, prestige REAL);
+                 CREATE TABLE coaches(_row INTEGER, reputation REAL, career_titles INTEGER, job__employer__College INTEGER,
+                   job__employer__HighSchool INTEGER, job__employer__Nfl INTEGER, job__role TEXT, job__role__PositionCoach TEXT);
+                 INSERT INTO programs VALUES (0, 'FBS', 50), (1, 'FBS', 50), (2, 'FBS', 50), (3, 'FBS', 50);
+                 INSERT INTO coaches VALUES (0, 19.0, 3, 0, NULL, NULL, 'HeadCoach', NULL),
+                   (1, 18.0, 0, 1, NULL, NULL, 'HeadCoach', NULL), (2, 18.0, 2, 2, NULL, NULL, 'HeadCoach', NULL),
+                   (3, 17.0, 0, 3, NULL, NULL, 'HeadCoach', NULL), (4, 16.5, 0, NULL, NULL, 0, 'HeadCoach', NULL),
+                   (5, 16.0, 0, NULL, NULL, 1, 'HeadCoach', NULL), (6, 15.0, 0, NULL, NULL, 2, 'HeadCoach', NULL),
+                   (7, 12.0, 5, NULL, 0, NULL, 'HeadCoach', NULL), (8, 14.0, 0, 0, NULL, NULL, NULL, 'QB');",
+            )
+            .unwrap();
+        let p = crate::defs_programs::PANELS.iter().find(|p| p.id == "S5.words").unwrap();
+        let (_, rows, _, _, status) = crate::panels::run(&b, p);
+        assert_eq!(status, "ok");
+        let share = |level: &str, word: &str| {
+            rows.iter()
+                .find(|r| r[0] == level && r[1] == word)
+                .and_then(|r| r[2].as_f64())
+                .unwrap_or_else(|| panic!("{level} {word}: {rows:?}"))
+        };
+        // FBS: four head coaches all among the top five, and its
+        // quarterbacks coach alone in his room.
+        assert_eq!(share("FBS", "One of the best in the game"), 100.0);
+        // NFL: 16.5 is fifth, 16.0 sixth (five of the six others above
+        // him: little known) and 15.0 last (six of six: unproven).
+        assert!((share("NFL", "One of the best in the game") - 33.3).abs() < 0.1);
+        assert!((share("NFL", "Little known") - 33.3).abs() < 0.1);
+        assert!((share("NFL", "Unproven") - 33.3).abs() < 0.1);
+        assert_eq!(share("HS", "Unproven"), 100.0);
+        // Every level lists every word, best first.
+        let words: Vec<&str> = rows.iter().filter(|r| r[0] == "NFL").filter_map(|r| r[1].as_str()).collect();
+        assert_eq!(words.first(), Some(&"One of the best in the game"));
+        assert_eq!(words.len(), 6);
+    }
 }

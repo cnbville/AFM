@@ -388,7 +388,7 @@ pub fn skims(s: &Personnel) -> usize {
 }
 
 /// Whether your file has tape of him already.
-fn filmed(w: &World, id: u32) -> bool {
+pub(crate) fn filmed(w: &World, id: u32) -> bool {
     w.scouting.dept.looks.get(&id).is_some_and(|v| {
         v.iter().any(|l| {
             matches!(l.kind, Kind::HsFilm | Kind::Film | Kind::SideFilm | Kind::CollegeFilm | Kind::PortalFilm)
@@ -398,24 +398,24 @@ fn filmed(w: &World, id: u32) -> bool {
 
 /// A staffer's read of a kid's reel.
 #[derive(Clone, Debug)]
-struct Read {
+pub(crate) struct Read {
     /// 0 worth a look, 1 can play for you, 2 a sure thing.
-    claim: u8,
+    pub claim: u8,
     /// On what he'll be, not what he is.
-    projected: bool,
+    pub projected: bool,
     /// On what he'll be, and his film alone didn't clear the floor.
-    raw: bool,
+    pub raw: bool,
     /// Where the claim's read places him in his class (the order).
-    at: f64,
+    pub at: f64,
     /// On what he'll be: the true reasons (lane DL1).
-    why: Vec<projection::Why>,
+    pub why: Vec<projection::Why>,
 }
 
 /// A staffer's read of a kid's reel against your level, by your
 /// instruction: on the best now his film alone; on projection the better
 /// of his film and what he'll be (lane DL1's two reads), a projection only
 /// with a true reason to give. None when it doesn't clear the floor.
-fn sort_one(w: &World, s: &Personnel, i: usize, look: Look, level: u8, played: &[f64]) -> Option<Read> {
+pub(crate) fn sort_one(w: &World, s: &Personnel, i: usize, look: Look, level: u8, played: &[f64]) -> Option<Read> {
     let q = &w.people[i];
     let id = q.player.id as u64;
     let key = s.key ^ SALT;
@@ -551,7 +551,7 @@ pub(crate) fn sort(w: &mut World, prog: usize, d: Date, senders: &[Sender]) {
 
 /// What he says he runs: his newest laser forty at a camp or a showcase,
 /// else his newest forty by hand.
-fn forty(w: &World, id: u32) -> Option<(f32, bool)> {
+pub(crate) fn forty(w: &World, id: u32) -> Option<(f32, bool)> {
     use crate::world::times::{Event, Timed};
     let t = w.times.of(id);
     let laser = t.iter().rev().find(|x| x.event == Event::Forty && x.timed == Timed::Laser);
