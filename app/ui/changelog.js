@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.939", date: "11 Dec", title: "Rank coach standing words by place",
+    notes: [
+      "Coaches' standing now reads like the real trade: only a handful of men are called one of the best in the game, and everyone else is placed by where he ranks among the men at his job.",
+      "Only the top 5 head coaches and 10 coordinators a side across FBS and the NFL, and the top 5 coaches of each position room, are called \"One of the best in the game\".",
+      "Everyone else reads by where he ranks: highly regarded, well regarded, respected, little known or unproven.",
+      "At a high school, your state's best coaches read \"One of the best in Texas high school football\" (in your state's name), and men from above are read as the trade reads them.",
+      "A coach's page and your profile say whose view it is, such as \"among FBS and NFL head coaches\".",
+      "Every screen and talk uses the same words, from your staff to hiring and \"How the world reads you\" at setup.",
+    ],
+  },
+  {
     v: "0.2.938", date: "11 Dec", title: "Push a commitment by the staff's grade, not his stars and 10 more",
     notes: [
       "Your athletic director, owner or principal now talks to you from where he really stands: after two poor seasons on a hot seat he holds the cards, and after a title with other schools calling, you do.",

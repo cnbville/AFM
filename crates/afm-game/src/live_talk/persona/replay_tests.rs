@@ -135,6 +135,12 @@ fn script(facet: &str) -> &'static str {
         "first_meeting" => {
             "Good to see everyone, welcome back. How is everyone feeling?|Our record the last few years is fucking disgusting. I believe we're gonna turn that the fuck around.|Any questions for me?"
         }
+        // A position room with its coach at the board (group meetings GM5):
+        // lines to the room, a question to the coach, then the floor. In
+        // `position_won` the same coach has come round to you.
+        "position_room" | "position_won" => {
+            "Alright, D-line. I've watched your tape from last year, and you got pushed around in the run game.|That changes this spring. We're going to be the most physical front in this conference.|Coach, what did you see from this group last year?|Any questions for me?|Alright. Let's go to work."
+        }
         "staff" => {
             "Got a minute? How do you feel about your guys right now?|What's the biggest thing holding the unit back?|I want you to spend more time with the young corners this week.|How's your family settling in?|Thanks, good work this week."
         }
@@ -294,6 +300,33 @@ fn open(facet: &str) -> Option<(Game, u32)> {
             let (mut g, _, _) = game("replay-team", true);
             fill_room(g.world.as_mut().unwrap(), 44);
             let sid = ok(&mut g, "people_team_talk", json!({}))["scene"].as_u64().unwrap() as u32;
+            ok(&mut g, "people_scene", json!({ "id": sid }));
+            Some((g, sid))
+        }
+        // The defensive line's room with its coach at the board (GM5).
+        "position_room" => {
+            let (mut g, _, _) = game("replay-position", true);
+            fill_room(g.world.as_mut().unwrap(), 44);
+            let g4 = afm_engine::world::coach::Group::DL as u64;
+            let sid = ok(&mut g, "people_position_meet", json!({ "group": g4 }))["scene"].as_u64().unwrap() as u32;
+            ok(&mut g, "people_scene", json!({ "id": sid }));
+            Some((g, sid))
+        }
+        // The same room once its coach, a holdover who came up under the man
+        // you replaced, has come round to you (GM5): he backs your lines in
+        // front of his players.
+        "position_won" => {
+            use afm_engine::world::coach::Group as Pos;
+            let (mut g, _, _) = game("replay-position-won", true);
+            fill_room(g.world.as_mut().unwrap(), 44);
+            let w = g.world.as_mut().unwrap();
+            if let Some(team) = Team::seat(w)
+                && let Some(c) = afm_engine::world::folk::persona::crowd::position_coach(w, team, Pos::DL)
+            {
+                w.folk.mine.set_trust(afm_engine::world::folk::coach_key(c), 0.6);
+            }
+            let sid = ok(&mut g, "people_position_meet", json!({ "group": Pos::DL as u64 }))["scene"].as_u64().unwrap()
+                as u32;
             ok(&mut g, "people_scene", json!({ "id": sid }));
             Some((g, sid))
         }
@@ -670,6 +703,8 @@ const FACETS: &[&str] = &[
     "pinkney",
     "team",
     "first_meeting",
+    "position_room",
+    "position_won",
     "staff",
     "doctor",
     "recruit_home",

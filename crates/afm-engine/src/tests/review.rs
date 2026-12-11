@@ -101,6 +101,7 @@ fn season(w: &mut World, allowed: i32) {
         division: None,
         points: [240, 12 * allowed.max(0) as u32],
         share: None,
+        vacated: 0,
     });
 }
 
