@@ -203,7 +203,7 @@ Agreed 2026-12-10 (Cain: "agreed" to the five questions of `docs/trials/cl7-fami
 
 ## 10c. The program's bar and the hot seat (PB)
 
-Agreed 2026-12-10 (Cain: "agreed" to items A-C; decisions section 47). Spec `docs/design/program-bar.md`, four questions open there. One fresh thread each, in this order. PB5 replaces the "Coordinator turnover" fix in 10b (the trace is done, PR 988).
+Agreed 2026-12-10 (Cain: "agreed" to items A-C; decisions section 48). Spec `docs/design/program-bar.md`, four questions open there. One fresh thread each, in this order. PB5 replaces the "Coordinator turnover" fix in 10b (the trace is done, PR 988).
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
