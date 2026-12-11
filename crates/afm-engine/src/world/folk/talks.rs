@@ -4849,15 +4849,14 @@ pub fn parent_voice(w: &World, i: usize) -> (&'static str, &'static str) {
 }
 
 pub fn parent_word(w: &World, i: usize) -> &'static str {
-    use crate::world::background::FamilyStructure as F;
-    match w.people[i].family.structure {
-        F::TwoParents => "His father",
-        // The same parent his family's card and his life story name
-        // (`pronoun::family`).
-        F::SingleParent if super::persona::home::single_dad(w, i) => "His father",
-        F::SingleParent => "His mother",
-        F::Grandparents => "His grandmother",
-        F::Foster => "His guardian",
+    // The parent who speaks up for him (`pronoun::one_parent`), the same one
+    // the line bank speaks as (`Speaker::parent`) and his family's card and
+    // life story name: in a two-parent home his mother or his father.
+    match crate::world::pronoun::one_parent(w, i).0 {
+        "mother" => "His mother",
+        "grandmother" => "His grandmother",
+        "guardian" => "His guardian",
+        _ => "His father",
     }
 }
 
