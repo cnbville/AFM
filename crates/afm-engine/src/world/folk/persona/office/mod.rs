@@ -267,6 +267,9 @@ impl super::wants::Acting for Office {
     fn willing(&self, w: &World, him: Them, ask: &super::terms::Request) -> Willing {
         asks::willing(w, him, ask).unwrap_or_else(|| super::asks::Asks.willing(w, him, ask))
     }
+    fn willing_given(&self, w: &World, him: Them, ask: &super::terms::Request, put_up: f64) -> Willing {
+        asks::willing(w, him, ask).unwrap_or_else(|| super::asks::Asks.willing_given(w, him, ask, put_up))
+    }
     fn run(&self, w: &mut World, him: Them, ask: &super::terms::Request) -> Ran {
         match asks::run(w, him, ask) {
             Some(r) => r,

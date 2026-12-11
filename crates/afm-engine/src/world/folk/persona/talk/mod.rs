@@ -399,6 +399,23 @@ impl Resolving for Conversation<'_> {
             self.said.promises.iter().any(|p| role(&p.kind))
                 || s.and_then(|s| self.standing(w, s, &claimed)).is_some_and(|p| role(&p.kind))
         };
+        // What you put up in this line, for an ask in it (talk direction
+        // item 16): each offer by how he weighs it as a deal, the best one;
+        // and what it gives, so a price already on the table isn't asked
+        // for again.
+        let (put_up, put_gives) = {
+            let mut best = 0.0f64;
+            let mut gives: Vec<super::terms::Give> = Vec::new();
+            for a in &reading.acts {
+                if let Act::Offer(o) = a
+                    && !super::office::deals::not_a_deal(w, him, o)
+                {
+                    best = best.max(super::asks::put_up(&self.parts.valuing.weigh(w, him, o)));
+                    gives.extend(o.gives.iter().cloned());
+                }
+            }
+            (best, gives)
+        };
         // The stat points made in a money talk with your college player
         // (negotiation item 3a): each read against his season, his side's
         // answer said, and their pull counted for an offer in this line.
@@ -814,7 +831,7 @@ impl Resolving for Conversation<'_> {
                         t.say.released.push(words.clone());
                     }
                     let desk = own.is_some();
-                    let wl = own.map_or_else(|| self.parts.acting.willing(w, him, r), |x| x.0);
+                    let wl = own.map_or_else(|| self.parts.acting.willing_given(w, him, r, put_up), |x| x.0);
                     // Asked of the whole room, an ask that names nobody is
                     // the team's to take: the man who answers for them names
                     // no price of his own (the talks audit, 2026-11-16: "Do
@@ -825,6 +842,13 @@ impl Resolving for Conversation<'_> {
                     let room_ask = in_group && !super::asks::names_a_man(r);
                     let wl = match wl {
                         Willing::If(_) if room_ask => Willing::Yes,
+                        // What he'd want for it is already in the line, and
+                        // it still isn't enough: a no.
+                        Willing::If(c)
+                            if !c.gives.is_empty() && c.gives.iter().all(|g| super::asks::covered(g, &put_gives)) =>
+                        {
+                            Willing::No
+                        }
                         // The role he'd want for it is in the same line.
                         Willing::If(c)
                             if gives_role
@@ -855,8 +879,15 @@ impl Resolving for Conversation<'_> {
                             // Asked of the room, the room answers ("Yes
                             // sir, we'll do it. He'll do it.", the talks
                             // audit of 2026-11-16).
+                            // One man's yes says what kind of yes it is (talk
+                            // direction item 17): he makes it happen, or goes
+                            // through the motions.
                             if plain {
-                                t.say.released.push(if room_ask { "They'll do it." } else { "He'll do it." }.into());
+                                t.say.released.push(if room_ask {
+                                    "They'll do it.".into()
+                                } else {
+                                    super::asks::yes_words(w, him, r)
+                                });
                             }
                             // Asked for his read on a man, he gives it now.
                             if let super::terms::Request::Evaluate(pid) = r {
