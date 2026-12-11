@@ -207,6 +207,21 @@ Claude's picks, proposed, not confirmed:
 10. The top of your read is asked as a question about that want ("How do you see your role here?"), never "Talk to me about the money. What would that look like for you?".
 11. Support heads are asked about their department, a coordinator about his side of the ball, and a coach at another program who isn't interviewing about the league.
 
+### TD6 built (2026-12-11)
+
+Item 14, in `talk/own_coaching.rs` (his read of his own coaching), `knowing::knows` (his answer when asked about himself), `coaching::read_note` (your staff's read under it) and the voice's card (`cards.rs`, "Your own coaching, as you see it"); how it works in `docs/reference/how-it-works/live-talks.md`, "A coach knows his own coaching". The cause: a player's card carried his own game in words (`own_game`), a coach's carried nothing of his coaching, and the game's answer to "what's your weakest point?" (the ear reads it as a question on his character) was "He doesn't know", so the voice made a weak spot up or had none.
+
+Claude's picks, proposed, not confirmed:
+
+1. He measures himself against the typical man in the job at its level in the world today: in an interview the job he's up for, at your level; else the job he holds (a junior's post by its room, a man out of work by his last job). His room's teaching is read against that room's coaches. When fewer than 5 men hold the job at the level, every level's men.
+2. The parts of the job he reads: a position coach's room; a coordinator's scheme, play calling and the room he'd coach on his side (his room now, else the one he came up in); a head coach's scheme and game management (a high school head coach's room too); every coach's motivation, discipline and relationships; recruiting and his network at a college, his network at a high school; picking up something new. A room he wouldn't coach isn't read.
+3. Sizes on the page's 1-20 scale: 1.5 points over the typical man is "better than most at the job", 3.5 "a real strength"; the same under "behind most at the job" and "a real weak spot"; anything closer "about as good as most at the job". His two best and his two worst (section 11), fewer when the job reads fewer than four parts.
+4. A man whose pride (ego) runs 2 points or more past his honesty names the smaller of his two weak spots, and his pride keeps the real one out of his answers unless you name it yourself, though he knows it and the card says so; anyone else names the real one. On the real model a proud man led with the smaller flaw on five first asks of six, and pressed for more he gave the bigger one (two of two), as a proud man pressed often does. With ego and honesty each drawn 10 ± 3.5, that is about one coach in three.
+5. What the job asks that he has never done is his to own, and he owns up to it asked his weak spot: a coordinator's chair, calling plays (when he'd call them), college (never coached or recruited there) and the NFL, from TD2's job read.
+6. No new ear topic: a plain question on his coaching reads as his character, and his character, asked of a coach about himself, answers from his coaching. He gives his strengths first, so a man holding back gives the safe half; a coach of yours or one you're interviewing answers straight (his pride picks the flaw, not whether he answers). The real ear read Cain's own line as his football in two of seven replays, so a man you're interviewing asked about his football with no one named answers the same: in an interview his football is his coaching.
+7. Your staff's read goes under his answer for only what he named (`coaching::read_words`): a weak spot he kept stays unread there. The same note isn't said twice in a talk.
+8. The card's section is on for every coach in a one-on-one; a group talk, your position coach in his room and a reference call (he talks about the other man) drop it.
+
 ## 7. Rules this replaces
 
 | Rule | From | Now |

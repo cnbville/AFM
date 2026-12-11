@@ -278,9 +278,12 @@ pub fn tell(w: &World, him: Them, known: &[Known], parts: &TellParts) -> Told {
     // opponent. It's his job to tell his head coach, and a candidate came
     // to show you: neither holds it back (Cain 2026-11-17: a coordinator
     // wouldn't hand over his scheme "on a napkin", then threatened to walk
-    // when pressed).
+    // when pressed). His own coaching too (talk direction lane TD6): asked
+    // his weak spot by the head coach he works for or wants to, he answers;
+    // his pride shapes which one he names (`talk::own_coaching`), not
+    // whether he answers.
     let answer = if works_for_you(w, him)
-        && matches!(topic, Topic::Football | Topic::Scheme | Topic::Recruiting | Topic::Opponent)
+        && matches!(topic, Topic::Football | Topic::Scheme | Topic::Recruiting | Topic::Opponent | Topic::Character)
         && !about_other
     {
         Answer::Straight

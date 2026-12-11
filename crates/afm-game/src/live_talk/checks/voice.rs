@@ -105,6 +105,7 @@ impl SetVoice {
             mood: self.mood.clone(),
             football: self.football.clone(),
             own_game: Vec::new(),
+            own_coaching: Vec::new(),
             known_you: self.known_you.clone(),
             standing: Vec::new(),
             stakes: self.stakes.clone(),
