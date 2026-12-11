@@ -197,13 +197,17 @@ fn subject_words(s: Subject, one: bool) -> &'static str {
     }
 }
 
+/// A position coach, his room, and the men of his who held back, each with
+/// what he came about.
+type CoachMen = (usize, Pos, Vec<(usize, Subject)>);
+
 /// The men who held back and didn't come to you go to their position
 /// coach (item 7): each coach's note, one for his men, is in your inbox
 /// the next morning ("Three of my guys came to me after the meeting about
 /// where they stand").
 fn coaches(w: &mut World, scene: u32, rest: &[Them]) {
     let Some(team) = Team::seat(w) else { return };
-    let mut by: Vec<(usize, Pos, Vec<(usize, Subject)>)> = Vec::new();
+    let mut by: Vec<CoachMen> = Vec::new();
     for x in rest {
         let Them::Player(id) = *x else { continue };
         let Some(i) = folk::person(w, id) else { continue };
