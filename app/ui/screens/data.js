@@ -459,7 +459,7 @@ screens.teamdata = async (a) => {
     ? "Box scores only for your seat at this level: the charted numbers don't show."
     : `${x.charting[0].toUpperCase() + x.charting.slice(1)} at this level.${x.depth < 2 ? " Film charting adds pressure, coverage, the calls and the grades." : ""}`;
   const goto = gotoLine([["Team page", "team", ta], ["Stats by season", "teamseasons", ta], ["Team leaderboards", "teamlead", { level: x.level }]]);
-  return `<div class="pad sl dt td">${pageHead({ kicker: `Data · ${x.mine ? "self-scout" : esc(x.group)}`, title: `${mark(x.team, 30)} ${esc(x.team.name)}`, sub: `The ${x.year} season`, goto })}${bar}${tabs("tdtab", TD_TABS, tab)}<div class="td-body">${body}</div>${dtSource(src)}</div>`;
+  return `<div class="pad sl dt td-page">${pageHead({ kicker: `Data · ${x.mine ? "self-scout" : esc(x.group)}`, title: `${mark(x.team, 30)} ${esc(x.team.name)}`, sub: `The ${x.year} season`, goto })}${bar}${tabs("tdtab", TD_TABS, tab)}<div class="td-body">${body}</div>${dtSource(src)}</div>`;
 };
 GOTO.teamdata = (a) => [["Team page", "team", tdArgs(a)], ["Stats by season", "teamseasons", tdArgs(a)], ["Team leaderboards", "teamlead"]];
 
@@ -577,7 +577,7 @@ screens.teamseasons = async (a) => {
   const rows = x.rows.map((r) => ({ ...r, cls: now && r.coordinator && r.coordinator.id === now.id ? "td-hl" : "" }));
   const bar = `<div class="tbar">${dtSeg("tsunit", x.units.map((u, i) => [i, u]), x.unit)}${dtSeg("tsper", [["game", "Per game"], ["total", "Totals"]], K.per)}<span class="tspace"></span>${now ? `<span class="muted small">Highlighted: ${esc(now.name)}'s seasons</span>` : ""}</div>`;
   const goto = gotoLine([["Team data", "teamdata", ta], ["Team page", "team", ta], ["Team leaderboards", "teamlead", { level: x.level }]]);
-  return `<div class="pad sl dt td">${pageHead({ kicker: "Data", title: `${mark(x.team, 30)} ${esc(x.team.name)} › Stats by season`, sub: "Each number with its rank at the level that season. A year opens that season's team data.", goto })}${bar}${x.rows.length ? table("teamseasons", cols, rows, { sort: null }) : stEmpty("", "No seasons counted yet.")}</div>`;
+  return `<div class="pad sl dt td-page">${pageHead({ kicker: "Data", title: `${mark(x.team, 30)} ${esc(x.team.name)} › Stats by season`, sub: "Each number with its rank at the level that season. A year opens that season's team data.", goto })}${bar}${x.rows.length ? table("teamseasons", cols, rows, { sort: null }) : stEmpty("", "No seasons counted yet.")}</div>`;
 };
 GOTO.teamseasons = (a) => [["Team data", "teamdata", tdArgs(a)], ["Team page", "team", tdArgs(a)], ["Team leaderboards", "teamlead"]];
 
@@ -611,7 +611,7 @@ screens.teamlead = async (a) => {
     body = tlPower(x);
   }
   const bar = `<div class="tbar">${dtSeg("tllevel", DT_LEVELS, x.level)}${where}${years}${tools}<span class="tspace"></span><span class="muted small">${x.n} teams</span></div>`;
-  return `<div class="pad sl dt td">${pageHead({ kicker: "Data", title: "Team leaderboards", sub: "Every team at a level, any season. A team opens its page; Team data on its page has the rest.", goto: gotoLine([["Leaderboards", "leaders"], ["Player analytics", "analytics"], ["Team data", "teamdata"]]) })}${bar}${tabs("tltab", TL_TABS, tab)}<div class="td-body">${body}</div></div>`;
+  return `<div class="pad sl dt td-page">${pageHead({ kicker: "Data", title: "Team leaderboards", sub: "Every team at a level, any season. A team opens its page; Team data on its page has the rest.", goto: gotoLine([["Leaderboards", "leaders"], ["Player analytics", "analytics"], ["Team data", "teamdata"]]) })}${bar}${tabs("tltab", TL_TABS, tab)}<div class="td-body">${body}</div></div>`;
 };
 GOTO.teamlead = () => [["Leaderboards", "leaders"], ["Player analytics", "analytics"], ["Team data", "teamdata"]];
 

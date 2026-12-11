@@ -112,7 +112,7 @@ function aiAskAfter(b) {
   const line = a.line ? `<p class="ai-line2">${esc(a.line)}</p>` : "";
   // The page took the search into its own filters: one note says so.
   if (b.o && b.o.query) return `<div class="ai-note"><span class="small">${esc(w.done || "")}</span></div>${line}`;
-  const chips = (a.query || []).length ? `<div class="ai-fgroup"><div class="ai-top"><span class="ai-lb ai-gd">Set from your question</span><span class="small">Your analyst only reads the search. The page runs it.</span></div><div class="ai-frow">${a.query.map((q, i) => `<span class="ai-chip set"><span>${aiQueryLabel(q)}</span>${b.e && b.e.rerun ? `<u role="button" tabindex="0" title="Take it away" data-act="aichipx" data-ai="${esc(b.key)}" data-i="${i}">×</u>` : ""}</span>`).join("")}</div></div>` : "";
+  const chips = (a.query || []).length ? `<div class="ai-fgroup"><div class="ai-top"><span class="ai-lb ai-gd">Set from your question</span><span class="small">Your analyst only reads the search. The page runs it.</span></div><div class="ai-frow">${a.query.map((q, i) => `<span class="ai-chip ai-set"><span>${aiQueryLabel(q)}</span>${b.e && b.e.rerun ? `<u role="button" tabindex="0" title="Take it away" data-act="aichipx" data-ai="${esc(b.key)}" data-i="${i}">×</u>` : ""}</span>`).join("")}</div></div>` : "";
   return `${chips}${line}${aiTableHtml(a.table)}`;
 }
 // One entry of a query as a chip: "Down 3", "Distance at least 7".
@@ -237,8 +237,8 @@ function aiMarkSet() {
   const K = S.keep.statfind;
   if (S.route.screen !== "statfind" || !K || !K.ai) return;
   for (const f of K.ai.set) {
-    if (f === "cond") document.querySelectorAll(".sf-cond").forEach((c) => c.classList.add("set"));
-    else document.querySelectorAll(`[data-act="sfset"][data-k="${f}"]`).forEach((c) => c.classList.add("set"));
+    if (f === "cond") document.querySelectorAll(".sf-cond").forEach((c) => c.classList.add("ai-set"));
+    else document.querySelectorAll(`[data-act="sfset"][data-k="${f}"]`).forEach((c) => c.classList.add("ai-set"));
   }
 }
 {

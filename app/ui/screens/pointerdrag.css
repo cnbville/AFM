@@ -1,4 +1,5 @@
 /* Picking a man up with the mouse (playtest bug 14, pointerdrag.js). */
+/* every screen: anything a screen marks data-drag picks up. */
 [data-drag] { cursor: grab; -webkit-user-select: none; user-select: none; -webkit-user-drag: none; touch-action: none; }
 [data-drag] a, [data-drag] img { -webkit-user-drag: none; }
 body.pd-active, body.pd-active * { cursor: grabbing !important; -webkit-user-select: none !important; user-select: none !important; }
