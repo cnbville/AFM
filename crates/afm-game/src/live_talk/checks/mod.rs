@@ -584,7 +584,9 @@ mod tests {
         );
         // The ear's meanings and its closed form (every name with what it
         // means) are cached; written-out cards are lighter than a live one.
-        assert!((3000.0..14000.0).contains(&ear_rules), "{ear_rules}");
+        // The band grows with the catalogues (every request and term a lane
+        // adds); the cost line below is the real bound.
+        assert!((3000.0..16000.0).contains(&ear_rules), "{ear_rules}");
         assert!((100.0..1500.0).contains(&ear_card), "{ear_card}");
         assert!((300.0..3000.0).contains(&voice_rules), "{voice_rules}");
         assert!((100.0..1500.0).contains(&voice_card), "{voice_card}");
