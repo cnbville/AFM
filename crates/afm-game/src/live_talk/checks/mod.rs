@@ -584,8 +584,9 @@ mod tests {
         );
         // The ear's meanings and its closed form (every name with what it
         // means) are cached; written-out cards are lighter than a live one.
-        // The band grows with the catalogues (every request and term a lane
-        // adds); the cost line below is the real bound.
+        // 15,000 since talk direction TD12 (the plan act and short replies),
+        // 16,000 since TD8 (bring and the offer's back): the band grows with
+        // the catalogues; the cost line below is the real bound.
         assert!((3000.0..16000.0).contains(&ear_rules), "{ear_rules}");
         assert!((100.0..1500.0).contains(&ear_card), "{ear_card}");
         // The voice's rules grew past 3,000 with TD3's direction and TD5's

@@ -188,6 +188,18 @@ pub(crate) fn so_far(s: &Scene) -> Vec<Spoken> {
         .collect()
 }
 
+/// The most words a line can have and be read first as your reply to his
+/// last line (talk direction item 25). Proposed, not confirmed.
+pub const SHORT_REPLY_WORDS: usize = 4;
+
+/// Whether your line is a few words said right after his: read first as
+/// your reply to it (talk direction item 25).
+pub(crate) fn short_reply(so_far: &[Spoken], line: &str) -> bool {
+    let last = so_far.iter().rev().find(|l| l.who != "Scene");
+    let words = line.split_whitespace().filter(|x| x.chars().any(char::is_alphanumeric)).count();
+    last.is_some_and(|l| l.who != "Coach") && (1..=SHORT_REPLY_WORDS).contains(&words)
+}
+
 /// The ear's card and its keys, for one line in a scene's talk.
 pub fn ear(w: &World, s: &Scene, room: &Room, parts: &Parts, line: &str) -> (EarCard, EarKeys) {
     let mut keys = EarKeys::default();
@@ -1074,6 +1086,11 @@ impl EarCard {
                 out.push_str(&format!("- {x}\n"));
             }
         }
+        // A few words right after his line are a reply to it (talk
+        // direction item 25): "everyone" answered her ask, never praise.
+        if short_reply(&self.so_far, &self.line) {
+            out.push_str("The coach's line is short and comes right after the listener's: read it first as the coach's reply to that line (SHORT REPLIES).\n");
+        }
         out.push_str("</card>\n<talk_so_far>\n");
         for l in &self.so_far {
             out.push_str(&format!("{}: {}\n", l.who, quoted(&l.text)));
@@ -1449,8 +1466,17 @@ pub fn heard(w: &World, room: &Room, t: &Turn) -> String {
     if !t.weighed.is_empty() {
         parts.push("an offer".into());
     }
+    // A plan is what you told him, never a promise (talk direction item 15).
+    if !t.planned.is_empty() {
+        parts.push("a plan, not a promise".into());
+    }
     if !t.asked.is_empty() {
         parts.push("a request".into());
+    }
+    // Your yes or no to what he asked on his last line (talk direction
+    // item 25: "everyone" to her ask on who sits practice).
+    if let Some(yes) = t.replied {
+        parts.push(format!("your {} to {} ask", if yes { "yes" } else { "no" }, pro.his()));
     }
     // An ask put to someone else in the room, by his name (ear audit item
     // 4): "a request to Gil Foster".

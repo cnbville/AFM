@@ -12,6 +12,8 @@ A call that runs about half a sit-down and ends on his goodbye (the real-model r
 
 Your lead (talk direction lane TD3) over main d6b6c65 on 2026-12-11, before it merged.
 
+Plans and short answers (talk direction lane TD12) over main 9ae80a4 on 2026-12-11, before it merged.
+
 Who leads a talk (talk direction lane TD1, `docs/design/talk-direction.md`, items 3 to 5) over main 3da2421 (after TD2) on 2026-12-11, before it merged.
 
 He chooses what to say and asks you back (talk direction lane TD5, items 9 and 10) over main 5349435 on 2026-12-11, before it merged.
@@ -1699,6 +1701,19 @@ Items 1, 2, 6 and 7 of `docs/design/talk-direction.md` (Cain agreed 2026-12-10).
 - **The ideas under the box** skip what you put off or closed: in an interview its football, his players and the top of your read on that subject; elsewhere the idea from his top want (`view::meeting_ideas`, `ideas_for`, `put_off`).
 - Tests: `crates/afm-game/src/live_talk/persona/direction_tests.rs` (your direction kept and his business waiting for the floor; moving on yourself opens what you put off; a closed subject stays closed on the floor; with no direction he answers your question before his own business; what he came in with waits for a pause in a one-on-one you called).
 - Replay (real model, 2026-12-11; project folder `afm/td3-replays-2026-12-11/`): facets `finley` (Cain's four lines) and `mom` (new, "No football today. How's your mom doing?"). The first rounds showed the ear setting `now` on plain questions and never filling `later` or `closed`, so the form says a plain question sets nothing and gives each list its own examples. On the merged code Finley is heard as "him now, football later" and talks about his family and church with no turn to football; the player is heard as "him now, no football" and, given the floor, asks about school rather than his snaps.
+
+## Plans and short answers (talk direction lane TD12, 2026-12-11)
+
+Items 15 and 25 of `docs/design/talk-direction.md` (Cain confirmed 2026-12-11). Telling TreVaughn "we'll be blitzing a lot more this year, we're gonna work on your upper body strength" was heard as a promise, and "everyone", Cain's answer to Sarah Robinson's ask for "a say on who's pulled from practice", as "respected on his pride". The root: the ear's promise rule said telling a player what he will get commits the coach, with no act for a plan, and its `answer` act took only an ask the game had put on the table while its hits never read his last line. Every size and pick here is Claude's, proposed, not confirmed (the spec's "TD12 built").
+
+- **A plan is its own act** (`plan`, `ActKind::Plan`, `Act::Plan`; `EAR_RULES`, `ACT_MEANINGS` in `live_talk/persona/ear.rs`): what you mean to do with the team or with his work (the scheme, his training, a job you want him to take on), as your intention, not as what he'll get. A promise is said as certain ("you're my starter") or with promise words; a plan is never also one. A plan that is one of the game's actions stays a `do`, and an ask inside it is a request beside it.
+- **He keeps it as what you told him** (`talk/mod.rs`, the turn's `Act::Plan`): the plan goes on the talk's settled list, "the coach told you his plan: ... (you'll expect it, but it's a plan, not a promise)" (in a room, "the coach told the room his plan"), so both cards carry it for the rest of the talk. It never reaches `Folk.promises`. "Heard as" says "a plan, not a promise" (`Turn::planned`, `cards::heard`).
+- **A plan that stings stings** (the hits rule): a line that says what you'll do for him reassures only when it is good news for him; a plan that rests on his game falling short ("your numbers are sub-par, we need your arm better right away") is a demand, so it stings his pride and reassures nothing. Before, it read as reassurance on getting better, and since TD4 he felt glad.
+- **A short answer is an answer** (SHORT REPLIES in `EAR_RULES`; `cards::short_reply`, `SHORT_REPLY_WORDS` 4): a line of four words or fewer said right after his line is read first as your reply to it. The ear's card says so ("The coach's line is short and comes right after the listener's"). An answer to his question, a yes or no, or a grant of his ask, on the table or not: a yes or no is the `answer` act. Its hits touch only what he asked about, and his pride only when its words say something about him.
+- **Your yes or no to an ask only in his words** (`answers` in `talk/mod.rs`): with no counter, room question or want of his on the table, a yes goes on the settled list as "the coach said yes to what you asked for on your last line: his line is his answer" (a no the same), and "Heard as" says "your yes to his ask" or "your no to his ask" (`Turn::replied`). A yes to a want of his on the table is as before.
+- **The ear's sets** let a plan through on any line, as an extra question (`checks/ear.rs`, `LETS_THROUGH`), and carry new lines: a plan for a player and for a coordinator, a plan with a sting, and short replies after an ask and after a question (`checks/ear/player.json`, `staff.json`).
+- Measured on the real ear, old rules twice against new twice: the spec's "TD12 built".
+- Tests: `crates/afm-game/src/live_talk/persona/plan_tests.rs` (a plan is what you told him and never a promise; a few words after his ask are your answer; a short reply is one right after his line; the ear's rules know both).
 
 ## Honesty that costs you (talk arguments lane WA3, 2026-12-11)
 
