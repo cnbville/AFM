@@ -5847,14 +5847,16 @@ impl<'a> Game<'a> {
     /// Players on the field for a call.
     #[allow(clippy::type_complexity)]
     /// The burner's snaps (speed update S10): on a jet sweep he is the man
-    /// in motion, and on a deep shot he comes in at Z (else X), more often
-    /// the more the team leans on his speed. A keyed draw, so the game's
-    /// own stream is untouched.
-    fn speed_package(&self, call: &OffCall, off: &mut [(ORole, usize)]) {
+    /// in motion, and on a deep shot he comes in for the Z (else the X),
+    /// more often the more the team leans on his speed, and runs the
+    /// call's deepest route (`deep_man`): the shot is what he came in for,
+    /// so he is returned when he comes in on a throw. A keyed draw, so the
+    /// game's own stream is untouched.
+    fn speed_package(&self, call: &OffCall, off: &mut [(ORole, usize)]) -> Option<usize> {
         let side = &self.sides[self.poss];
-        let Some(b) = side.depth.burner else { return };
+        let b = side.depth.burner?;
         if side.out[b] || side.benched[b] || side.held(b) || off.iter().any(|x| x.1 == b) {
-            return;
+            return None;
         }
         let lean = side.depth.burner_lean;
         let (role, p) = match call.kind {
@@ -5863,14 +5865,81 @@ impl<'a> Game<'a> {
                 let r = [ORole::Z, ORole::X].into_iter().find(|r| off.iter().any(|x| x.0 == *r));
                 (r, 0.25 + 0.5 * lean)
             }
-            _ => return,
+            _ => return None,
         };
-        let Some(role) = role else { return };
+        let role = role?;
         if crate::world::season::key_uniform(self.s.seed ^ 0x5BEE_D000, self.n as u64) >= p {
+            return None;
+        }
+        let x = off.iter_mut().find(|x| x.0 == role)?;
+        x.1 = b;
+        call.kind.is_pass().then_some(b)
+    }
+
+    /// The fastest receiver on the deep route (fast receivers' deep
+    /// targets, 2026-12-11): on a dropback whose receivers' deepest route
+    /// can take a ball 20 yards downfield or more (`DEEP_REACH`), with room
+    /// past the line for it (`DEEP_ROOM`), the staff lines up its fastest
+    /// receiver on the field where that route runs, as real staffs move
+    /// their burner to the go route. The concepts hand out their routes by
+    /// spot (X, Z, slot) and the depth chart fills the spots in order, so
+    /// the deep route went to whoever stood there and a receiver's speed
+    /// reached the deep ball only through the caller's lean, jet motion,
+    /// the passer's trust and the defense's respect. The man your word
+    /// promised shots takes it first (the promises on usage), then the
+    /// burner the shot brought in (`speed_package`); otherwise the fastest
+    /// man by the forty moves there, the likelier the bigger his edge over
+    /// the man there and the more creative the play caller
+    /// (`DEEP_MAN_FULL`). A tie in depth goes to the route read first; a man
+    /// already on a route as deep stays. A keyed draw, so the game's own
+    /// stream is untouched.
+    fn deep_man(&self, call: &OffCall, off: &mut [(ORole, usize)], burner: Option<usize>) {
+        let PlayKind::Pass(ci) = call.kind else { return };
+        let c = pass_concept(ci);
+        if call.hail || call.laterals || c.depth == PassDepth::Screen || goal() - self.x <= DEEP_ROOM {
             return;
         }
-        if let Some(x) = off.iter_mut().find(|x| x.0 == role) {
-            x.1 = b;
+        let wide = |r: ORole| matches!(r, ORole::X | ORole::Z | ORole::Slot | ORole::Slot2 | ORole::Slot3);
+        let reads = reads_in(c, &call.formation);
+        let read = |r: ORole| reads.iter().position(|x| *x == r).unwrap_or(usize::MAX);
+        let reach = |r: ORole| route_in(c, &call.formation, r).reach();
+        let mut deep: Option<(usize, f64)> = None;
+        for (k, x) in off.iter().enumerate().filter(|(_, x)| wide(x.0)) {
+            let d = reach(x.0);
+            if deep.is_none_or(|(j, dj)| d > dj || d == dj && read(x.0) < read(off[j].0)) {
+                deep = Some((k, d));
+            }
+        }
+        let Some((at, depth)) = deep.filter(|d| d.1 >= DEEP_REACH) else { return };
+        let side = &self.sides[self.poss];
+        let ps = &side.team.players;
+        let shots = &side.team.prep.keep.shots;
+        let first = off
+            .iter()
+            .position(|&(r, i)| wide(r) && shots.contains(&ps[i].id))
+            .or_else(|| off.iter().position(|&(r, i)| wide(r) && Some(i) == burner));
+        let who = match first {
+            Some(k) => k,
+            None => {
+                let Some(k) = (0..off.len())
+                    .filter(|&k| wide(off[k].0))
+                    .min_by(|&a, &b| ps[off[a].1].forty().total_cmp(&ps[off[b].1].forty()))
+                else {
+                    return;
+                };
+                let gap = ps[off[at].1].forty() - ps[off[k].1].forty();
+                let p =
+                    clamp(side.team.staff.offense.creativity / 20.0, 0.0, 1.0) * clamp(gap / DEEP_MAN_FULL, 0.0, 1.0);
+                if crate::world::season::key_uniform(self.s.seed ^ 0xDEE9_0A1E, self.n as u64) >= p {
+                    return;
+                }
+                k
+            }
+        };
+        if who != at && reach(off[who].0) < depth {
+            let r = off[who].0;
+            off[who].0 = off[at].0;
+            off[at].0 = r;
         }
     }
 
@@ -6742,7 +6811,8 @@ impl<'a> Game<'a> {
             Some((off, def, _)) => (off.clone(), def.clone()),
             None => {
                 let (mut off, mut def) = self.lineup(&call, &dcall);
-                self.speed_package(&call, &mut off);
+                let burner = self.speed_package(&call, &mut off);
+                self.deep_man(&call, &mut off, burner);
                 self.keep_lineup(&call, &dcall, &mut off, &mut def);
                 (off, def)
             }
@@ -10009,6 +10079,29 @@ pub fn seating(team: &GameTeam, level: Level) -> Seating {
         jobs: (0..team.players.len()).filter_map(|i| side.job[i].map(|s| (s, team.players[i].id))).collect(),
     }
 }
+
+/// A route that can take a ball this far downfield or more is a deep
+/// route for the staff that lines its fastest receiver up on it
+/// (`Game::deep_man`): a go, seam, fade, wheel, post or corner (`Route::reach`).
+/// The charting counts a deep target from 20 yards in the air.
+const DEEP_REACH: f64 = 20.0;
+/// Yards to the goal the deep route needs to be one: inside the 20 the end
+/// line takes the deep ball away (`END_LINE_*`), and staffs line up for the
+/// fade and the back of the end zone instead.
+const DEEP_ROOM: f64 = 20.0;
+/// How readily the staff lines its fastest receiver up on the deep route:
+/// the chance is his edge in the forty over the man there, in seconds, over
+/// this, times the play caller's creativity over 20 (calls that fit his
+/// players). So a typical NFL caller (creativity about 14) moves a man a
+/// tenth faster 16% of the time and one three tenths faster 47%. Sized on
+/// the real slope of deep targets on the forty: a 0.1 s slower forty takes
+/// 2.85 points off the share of a receiver's targets that go 20 yards or
+/// more downfield (nflverse 2018-25 with combine forties, receivers with 40
+/// or more targets, `data/real-world/ab_real.json`). The NFL test league
+/// (`match_check` with `AFM_RECDIAG`, five seeds) read -1.86 before, -5.77
+/// with the move on every chance and -2.83 at this size. Proposed, not
+/// confirmed.
+const DEEP_MAN_FULL: f64 = 0.45;
 
 /// The depth-chart spot an offensive role asks for.
 fn orole_spot(r: ORole) -> Spot {

@@ -1,0 +1,5970 @@
+{
+ "source": "Wikipedia 'YEAR NCAA Division I FBS football season' coaching changes (read 2026-12-10) and sportsdataverse cfb_schedules 2005-2025 (CFBD); scripts/coach_firings.py",
+ "note": "forced = fired, mutual parting, not renewed, reassigned; offseason (Feb-mid Aug) firings left out of the season tables; bar = the program's win share over the five seasons before (at least 3 of them FBS); seasons with 6+ games",
+ "counts": {
+  "seasons": 1992,
+  "forced": 188,
+  "forced_in_season": 85,
+  "resigned": 32,
+  "retired": 17,
+  "left_for_another_job": 126,
+  "offseason_firings_left_out": 9,
+  "kept_after_under_0.34_in_3rd_season_or_later": 171
+ },
+ "goodwill": {
+  "two_seasons_before_0.2+_over_the_bar_in_sum": {
+   "seasons": 90,
+   "forced": 14,
+   "rate": 0.156
+  },
+  "two_seasons_before_near_the_bar": {
+   "seasons": 197,
+   "forced": 40,
+   "rate": 0.203
+  },
+  "two_seasons_before_0.2+_under_the_bar_in_sum": {
+   "seasons": 99,
+   "forced": 36,
+   "rate": 0.364
+  }
+ },
+ "progress": {
+  "losing_record_0.15+_better_than_last_season": {
+   "seasons": 69,
+   "forced": 10,
+   "rate": 0.145
+  },
+  "losing_record_about_the_same": {
+   "seasons": 302,
+   "forced": 75,
+   "rate": 0.248
+  },
+  "losing_record_0.15+_worse_than_last_season": {
+   "seasons": 295,
+   "forced": 64,
+   "rate": 0.217
+  },
+  "under_bar_but_0.15+_better_than_last_season": {
+   "seasons": 7,
+   "forced": 1,
+   "rate": 0.143
+  },
+  "under_bar_and_no_better_than_last_season": {
+   "seasons": 359,
+   "forced": 79,
+   "rate": 0.22
+  }
+ },
+ "by_tier_and_record": {
+  "power": {
+   "0.00-0.25": {
+    "seasons": 54,
+    "forced": 14,
+    "rate": 0.259
+   },
+   "0.25-0.40": {
+    "seasons": 158,
+    "forced": 32,
+    "rate": 0.203
+   },
+   "0.40-0.50": {
+    "seasons": 175,
+    "forced": 28,
+    "rate": 0.16
+   },
+   "0.50-0.60": {
+    "seasons": 153,
+    "forced": 18,
+    "rate": 0.118
+   },
+   "0.60-0.70": {
+    "seasons": 231,
+    "forced": 8,
+    "rate": 0.035
+   },
+   "0.70-0.80": {
+    "seasons": 130,
+    "forced": 3,
+    "rate": 0.023
+   },
+   "0.80-1.01": {
+    "seasons": 137,
+    "forced": 0,
+    "rate": 0.0
+   },
+   "all": {
+    "seasons": 1038,
+    "forced": 103,
+    "rate": 0.099
+   }
+  },
+  "group_of_5": {
+   "0.00-0.25": {
+    "seasons": 123,
+    "forced": 24,
+    "rate": 0.195
+   },
+   "0.25-0.40": {
+    "seasons": 224,
+    "forced": 41,
+    "rate": 0.183
+   },
+   "0.40-0.50": {
+    "seasons": 130,
+    "forced": 13,
+    "rate": 0.1
+   },
+   "0.50-0.60": {
+    "seasons": 157,
+    "forced": 2,
+    "rate": 0.013
+   },
+   "0.60-0.70": {
+    "seasons": 170,
+    "forced": 4,
+    "rate": 0.024
+   },
+   "0.70-0.80": {
+    "seasons": 89,
+    "forced": 1,
+    "rate": 0.011
+   },
+   "0.80-1.01": {
+    "seasons": 61,
+    "forced": 0,
+    "rate": 0.0
+   },
+   "all": {
+    "seasons": 954,
+    "forced": 85,
+    "rate": 0.089
+   }
+  }
+ },
+ "by_tier_and_gap": {
+  "power": {
+   "-1.00--0.30": {
+    "seasons": 80,
+    "forced": 19,
+    "rate": 0.237
+   },
+   "-0.30--0.20": {
+    "seasons": 83,
+    "forced": 15,
+    "rate": 0.181
+   },
+   "-0.20--0.10": {
+    "seasons": 163,
+    "forced": 27,
+    "rate": 0.166
+   },
+   "-0.10-0.00": {
+    "seasons": 185,
+    "forced": 21,
+    "rate": 0.114
+   },
+   "0.00-0.10": {
+    "seasons": 226,
+    "forced": 14,
+    "rate": 0.062
+   },
+   "0.10-0.20": {
+    "seasons": 159,
+    "forced": 5,
+    "rate": 0.031
+   },
+   "0.20-1.00": {
+    "seasons": 142,
+    "forced": 2,
+    "rate": 0.014
+   }
+  },
+  "group_of_5": {
+   "-1.00--0.30": {
+    "seasons": 84,
+    "forced": 16,
+    "rate": 0.19
+   },
+   "-0.30--0.20": {
+    "seasons": 83,
+    "forced": 15,
+    "rate": 0.181
+   },
+   "-0.20--0.10": {
+    "seasons": 143,
+    "forced": 22,
+    "rate": 0.154
+   },
+   "-0.10-0.00": {
+    "seasons": 176,
+    "forced": 17,
+    "rate": 0.097
+   },
+   "0.00-0.10": {
+    "seasons": 153,
+    "forced": 10,
+    "rate": 0.065
+   },
+   "0.10-0.20": {
+    "seasons": 120,
+    "forced": 3,
+    "rate": 0.025
+   },
+   "0.20-1.00": {
+    "seasons": 195,
+    "forced": 2,
+    "rate": 0.01
+   }
+  }
+ },
+ "by_bar_and_record": {
+  "bar 0.00-0.40": {
+   "0.00-0.25": {
+    "seasons": 91,
+    "forced": 16,
+    "rate": 0.176
+   },
+   "0.25-0.40": {
+    "seasons": 133,
+    "forced": 27,
+    "rate": 0.203
+   },
+   "0.40-0.50": {
+    "seasons": 84,
+    "forced": 10,
+    "rate": 0.119
+   },
+   "0.50-0.60": {
+    "seasons": 71,
+    "forced": 0,
+    "rate": 0.0
+   },
+   "0.60-0.70": {
+    "seasons": 55,
+    "forced": 0,
+    "rate": 0.0
+   },
+   "0.70-0.80": {
+    "seasons": 19,
+    "forced": 0,
+    "rate": 0.0
+   },
+   "0.80-1.01": {
+    "seasons": 7,
+    "forced": 0,
+    "rate": 0.0
+   }
+  },
+  "bar 0.40-0.55": {
+   "0.00-0.25": {
+    "seasons": 65,
+    "forced": 15,
+    "rate": 0.231
+   },
+   "0.25-0.40": {
+    "seasons": 146,
+    "forced": 25,
+    "rate": 0.171
+   },
+   "0.40-0.50": {
+    "seasons": 93,
+    "forced": 13,
+    "rate": 0.14
+   },
+   "0.50-0.60": {
+    "seasons": 103,
+    "forced": 7,
+    "rate": 0.068
+   },
+   "0.60-0.70": {
+    "seasons": 122,
+    "forced": 3,
+    "rate": 0.025
+   },
+   "0.70-0.80": {
+    "seasons": 61,
+    "forced": 1,
+    "rate": 0.016
+   },
+   "0.80-1.01": {
+    "seasons": 37,
+    "forced": 0,
+    "rate": 0.0
+   }
+  },
+  "bar 0.55-0.70": {
+   "0.00-0.25": {
+    "seasons": 18,
+    "forced": 6,
+    "rate": 0.333
+   },
+   "0.25-0.40": {
+    "seasons": 91,
+    "forced": 20,
+    "rate": 0.22
+   },
+   "0.40-0.50": {
+    "seasons": 104,
+    "forced": 15,
+    "rate": 0.144
+   },
+   "0.50-0.60": {
+    "seasons": 101,
+    "forced": 10,
+    "rate": 0.099
+   },
+   "0.60-0.70": {
+    "seasons": 170,
+    "forced": 5,
+    "rate": 0.029
+   },
+   "0.70-0.80": {
+    "seasons": 90,
+    "forced": 2,
+    "rate": 0.022
+   },
+   "0.80-1.01": {
+    "seasons": 65,
+    "forced": 0,
+    "rate": 0.0
+   }
+  },
+  "bar 0.70-1.01": {
+   "0.00-0.25": {
+    "seasons": 3,
+    "forced": 1,
+    "rate": 0.333
+   },
+   "0.25-0.40": {
+    "seasons": 12,
+    "forced": 1,
+    "rate": 0.083
+   },
+   "0.40-0.50": {
+    "seasons": 24,
+    "forced": 3,
+    "rate": 0.125
+   },
+   "0.50-0.60": {
+    "seasons": 35,
+    "forced": 3,
+    "rate": 0.086
+   },
+   "0.60-0.70": {
+    "seasons": 54,
+    "forced": 4,
+    "rate": 0.074
+   },
+   "0.70-0.80": {
+    "seasons": 49,
+    "forced": 1,
+    "rate": 0.02
+   },
+   "0.80-1.01": {
+    "seasons": 89,
+    "forced": 0,
+    "rate": 0.0
+   }
+  }
+ },
+ "by_tenure": {
+  "1": {
+   "all": {
+    "seasons": 265,
+    "forced": 2,
+    "rate": 0.008
+   },
+   "under_bar_0.1+": {
+    "seasons": 114,
+    "forced": 1,
+    "rate": 0.009
+   },
+   "record_under_0.40": {
+    "seasons": 107,
+    "forced": 0,
+    "rate": 0.0
+   }
+  },
+  "2": {
+   "all": {
+    "seasons": 269,
+    "forced": 19,
+    "rate": 0.071
+   },
+   "under_bar_0.1+": {
+    "seasons": 86,
+    "forced": 17,
+    "rate": 0.198
+   },
+   "record_under_0.40": {
+    "seasons": 94,
+    "forced": 12,
+    "rate": 0.128
+   }
+  },
+  "3": {
+   "all": {
+    "seasons": 235,
+    "forced": 33,
+    "rate": 0.14
+   },
+   "under_bar_0.1+": {
+    "seasons": 60,
+    "forced": 19,
+    "rate": 0.317
+   },
+   "record_under_0.40": {
+    "seasons": 62,
+    "forced": 22,
+    "rate": 0.355
+   }
+  },
+  "4-5": {
+   "all": {
+    "seasons": 302,
+    "forced": 42,
+    "rate": 0.139
+   },
+   "under_bar_0.1+": {
+    "seasons": 75,
+    "forced": 25,
+    "rate": 0.333
+   },
+   "record_under_0.40": {
+    "seasons": 78,
+    "forced": 31,
+    "rate": 0.397
+   }
+  },
+  "6+": {
+   "all": {
+    "seasons": 213,
+    "forced": 33,
+    "rate": 0.155
+   },
+   "under_bar_0.1+": {
+    "seasons": 72,
+    "forced": 20,
+    "rate": 0.278
+   },
+   "record_under_0.40": {
+    "seasons": 42,
+    "forced": 12,
+    "rate": 0.286
+   }
+  }
+ },
+ "bowl_vs_bar": {
+  "power": {
+   "bowl_most_years_missed_bowl": {
+    "seasons": 133,
+    "forced": 23,
+    "rate": 0.173
+   },
+   "bowl_most_years_made_bowl": {
+    "seasons": 418,
+    "forced": 22,
+    "rate": 0.053
+   },
+   "bowl_rare_made_bowl": {
+    "seasons": 134,
+    "forced": 6,
+    "rate": 0.045
+   },
+   "bowl_rare_missed_bowl": {
+    "seasons": 134,
+    "forced": 22,
+    "rate": 0.164
+   }
+  },
+  "group_of_5": {
+   "bowl_most_years_missed_bowl": {
+    "seasons": 86,
+    "forced": 11,
+    "rate": 0.128
+   },
+   "bowl_most_years_made_bowl": {
+    "seasons": 173,
+    "forced": 4,
+    "rate": 0.023
+   },
+   "bowl_rare_made_bowl": {
+    "seasons": 198,
+    "forced": 2,
+    "rate": 0.01
+   },
+   "bowl_rare_missed_bowl": {
+    "seasons": 304,
+    "forced": 54,
+    "rate": 0.178
+   }
+  }
+ },
+ "fired_with_winning_record": [
+  {
+   "season": 2010,
+   "team": "Maryland",
+   "w": 9,
+   "l": 4,
+   "bar": 0.484,
+   "tenure": null,
+   "in_season": false
+  },
+  {
+   "season": 2010,
+   "team": "Miami",
+   "w": 7,
+   "l": 6,
+   "bar": 0.587,
+   "tenure": null,
+   "in_season": false
+  },
+  {
+   "season": 2010,
+   "team": "Michigan",
+   "w": 7,
+   "l": 6,
+   "bar": 0.565,
+   "tenure": null,
+   "in_season": false
+  },
+  {
+   "season": 2010,
+   "team": "Pittsburgh",
+   "w": 8,
+   "l": 5,
+   "bar": 0.574,
+   "tenure": null,
+   "in_season": false
+  },
+  {
+   "season": 2011,
+   "team": "Illinois",
+   "w": 7,
+   "l": 6,
+   "bar": 0.419,
+   "tenure": null,
+   "in_season": false
+  },
+  {
+   "season": 2011,
+   "team": "Penn State",
+   "w": 9,
+   "l": 4,
+   "bar": 0.723,
+   "tenure": null,
+   "in_season": true
+  },
+  {
+   "season": 2011,
+   "team": "Texas A&M",
+   "w": 7,
+   "l": 6,
+   "bar": 0.547,
+   "tenure": null,
+   "in_season": false
+  },
+  {
+   "season": 2012,
+   "team": "NC State",
+   "w": 7,
+   "l": 6,
+   "bar": 0.524,
+   "tenure": null,
+   "in_season": false
+  },
+  {
+   "season": 2013,
+   "team": "USC",
+   "w": 10,
+   "l": 4,
+   "bar": 0.719,
+   "tenure": null,
+   "in_season": true
+  },
+  {
+   "season": 2014,
+   "team": "Houston",
+   "w": 8,
+   "l": 5,
+   "bar": 0.631,
+   "tenure": 3,
+   "in_season": false
+  },
+  {
+   "season": 2014,
+   "team": "Nebraska",
+   "w": 9,
+   "l": 4,
+   "bar": 0.706,
+   "tenure": null,
+   "in_season": false
+  },
+  {
+   "season": 2015,
+   "team": "Georgia",
+   "w": 10,
+   "l": 3,
+   "bar": 0.687,
+   "tenure": null,
+   "in_season": false
+  },
+  {
+   "season": 2015,
+   "team": "Miami",
+   "w": 8,
+   "l": 5,
+   "bar": 0.556,
+   "tenure": 5,
+   "in_season": true
+  },
+  {
+   "season": 2015,
+   "team": "USC",
+   "w": 8,
+   "l": 6,
+   "bar": 0.677,
+   "tenure": null,
+   "in_season": true
+  },
+  {
+   "season": 2016,
+   "team": "LSU",
+   "w": 8,
+   "l": 4,
+   "bar": 0.769,
+   "tenure": null,
+   "in_season": true
+  },
+  {
+   "season": 2016,
+   "team": "Minnesota",
+   "w": 9,
+   "l": 4,
+   "bar": 0.484,
+   "tenure": 1,
+   "in_season": false
+  },
+  {
+   "season": 2017,
+   "team": "Arizona",
+   "w": 7,
+   "l": 6,
+   "bar": 0.554,
+   "tenure": 6,
+   "in_season": false
+  },
+  {
+   "season": 2017,
+   "team": "Texas A&M",
+   "w": 7,
+   "l": 6,
+   "bar": 0.677,
+   "tenure": 6,
+   "in_season": false
+  },
+  {
+   "season": 2018,
+   "team": "Houston",
+   "w": 8,
+   "l": 5,
+   "bar": 0.692,
+   "tenure": 2,
+   "in_season": false
+  },
+  {
+   "season": 2019,
+   "team": "Missouri",
+   "w": 6,
+   "l": 6,
+   "bar": 0.547,
+   "tenure": 4,
+   "in_season": false
+  },
+  {
+   "season": 2020,
+   "team": "Auburn",
+   "w": 6,
+   "l": 5,
+   "bar": 0.636,
+   "tenure": 8,
+   "in_season": false
+  },
+  {
+   "season": 2020,
+   "team": "Marshall",
+   "w": 7,
+   "l": 3,
+   "bar": 0.594,
+   "tenure": null,
+   "in_season": false
+  },
+  {
+   "season": 2020,
+   "team": "Texas",
+   "w": 7,
+   "l": 3,
+   "bar": 0.547,
+   "tenure": 4,
+   "in_season": false
+  },
+  {
+   "season": 2021,
+   "team": "Miami",
+   "w": 7,
+   "l": 5,
+   "bar": 0.635,
+   "tenure": 3,
+   "in_season": false
+  },
+  {
+   "season": 2021,
+   "team": "Texas Tech",
+   "w": 7,
+   "l": 6,
+   "bar": 0.407,
+   "tenure": 3,
+   "in_season": true
+  },
+  {
+   "season": 2021,
+   "team": "Washington State",
+   "w": 7,
+   "l": 6,
+   "bar": 0.654,
+   "tenure": 2,
+   "in_season": true
+  },
+  {
+   "season": 2022,
+   "team": "North Texas",
+   "w": 7,
+   "l": 7,
+   "bar": 0.516,
+   "tenure": 7,
+   "in_season": false
+  },
+  {
+   "season": 2022,
+   "team": "Wisconsin",
+   "w": 7,
+   "l": 6,
+   "bar": 0.721,
+   "tenure": 8,
+   "in_season": true
+  },
+  {
+   "season": 2023,
+   "team": "Boise State",
+   "w": 8,
+   "l": 6,
+   "bar": 0.733,
+   "tenure": 3,
+   "in_season": true
+  },
+  {
+   "season": 2023,
+   "team": "Texas A&M",
+   "w": 7,
+   "l": 6,
+   "bar": 0.65,
+   "tenure": 6,
+   "in_season": true
+  },
+  {
+   "season": 2024,
+   "team": "East Carolina",
+   "w": 8,
+   "l": 5,
+   "bar": 0.414,
+   "tenure": 6,
+   "in_season": true
+  },
+  {
+   "season": 2025,
+   "team": "California",
+   "w": 7,
+   "l": 6,
+   "bar": 0.42,
+   "tenure": 9,
+   "in_season": false
+  },
+  {
+   "season": 2025,
+   "team": "LSU",
+   "w": 7,
+   "l": 6,
+   "bar": 0.635,
+   "tenure": 4,
+   "in_season": true
+  },
+  {
+   "season": 2025,
+   "team": "Michigan",
+   "w": 9,
+   "l": 4,
+   "bar": 0.806,
+   "tenure": 2,
+   "in_season": false
+  },
+  {
+   "season": 2025,
+   "team": "Ohio",
+   "w": 9,
+   "l": 4,
+   "bar": 0.642,
+   "tenure": 5,
+   "in_season": false
+  },
+  {
+   "season": 2025,
+   "team": "Penn State",
+   "w": 7,
+   "l": 6,
+   "bar": 0.703,
+   "tenure": 12,
+   "in_season": true
+  }
+ ],
+ "program_paths": {
+  "Clemson": [
+   {
+    "season": 2010,
+    "w": 6,
+    "l": 7,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2011,
+    "w": 10,
+    "l": 4,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2012,
+    "w": 11,
+    "l": 2,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2013,
+    "w": 11,
+    "l": 2,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2014,
+    "w": 10,
+    "l": 3,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2015,
+    "w": 14,
+    "l": 1,
+    "bowl": true,
+    "cfp": true
+   },
+   {
+    "season": 2016,
+    "w": 14,
+    "l": 1,
+    "bowl": true,
+    "cfp": true
+   },
+   {
+    "season": 2017,
+    "w": 12,
+    "l": 2,
+    "bowl": true,
+    "cfp": true
+   },
+   {
+    "season": 2018,
+    "w": 15,
+    "l": 0,
+    "bowl": true,
+    "cfp": true
+   },
+   {
+    "season": 2019,
+    "w": 14,
+    "l": 1,
+    "bowl": true,
+    "cfp": true
+   },
+   {
+    "season": 2020,
+    "w": 10,
+    "l": 2,
+    "bowl": true,
+    "cfp": true
+   },
+   {
+    "season": 2021,
+    "w": 10,
+    "l": 3,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2022,
+    "w": 11,
+    "l": 3,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2023,
+    "w": 9,
+    "l": 4,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2024,
+    "w": 10,
+    "l": 4,
+    "bowl": true,
+    "cfp": true
+   },
+   {
+    "season": 2025,
+    "w": 7,
+    "l": 6,
+    "bowl": true,
+    "cfp": false
+   }
+  ],
+  "Boise State": [
+   {
+    "season": 2010,
+    "w": 12,
+    "l": 1,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2011,
+    "w": 12,
+    "l": 1,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2012,
+    "w": 11,
+    "l": 2,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2013,
+    "w": 8,
+    "l": 5,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2014,
+    "w": 12,
+    "l": 2,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2015,
+    "w": 9,
+    "l": 4,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2016,
+    "w": 10,
+    "l": 3,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2017,
+    "w": 11,
+    "l": 3,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2018,
+    "w": 10,
+    "l": 3,
+    "bowl": false,
+    "cfp": false
+   },
+   {
+    "season": 2019,
+    "w": 12,
+    "l": 2,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2020,
+    "w": 5,
+    "l": 2,
+    "bowl": false,
+    "cfp": false
+   },
+   {
+    "season": 2021,
+    "w": 7,
+    "l": 5,
+    "bowl": false,
+    "cfp": false
+   },
+   {
+    "season": 2022,
+    "w": 10,
+    "l": 4,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2023,
+    "w": 8,
+    "l": 6,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2024,
+    "w": 12,
+    "l": 2,
+    "bowl": true,
+    "cfp": true
+   },
+   {
+    "season": 2025,
+    "w": 9,
+    "l": 5,
+    "bowl": true,
+    "cfp": false
+   }
+  ],
+  "James Madison": [
+   {
+    "season": 2022,
+    "w": 8,
+    "l": 3,
+    "bowl": false,
+    "cfp": false
+   },
+   {
+    "season": 2023,
+    "w": 11,
+    "l": 2,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2024,
+    "w": 9,
+    "l": 4,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2025,
+    "w": 12,
+    "l": 2,
+    "bowl": true,
+    "cfp": true
+   }
+  ],
+  "Vanderbilt": [
+   {
+    "season": 2010,
+    "w": 2,
+    "l": 10,
+    "bowl": false,
+    "cfp": false
+   },
+   {
+    "season": 2011,
+    "w": 6,
+    "l": 7,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2012,
+    "w": 9,
+    "l": 4,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2013,
+    "w": 9,
+    "l": 4,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2014,
+    "w": 3,
+    "l": 9,
+    "bowl": false,
+    "cfp": false
+   },
+   {
+    "season": 2015,
+    "w": 4,
+    "l": 8,
+    "bowl": false,
+    "cfp": false
+   },
+   {
+    "season": 2016,
+    "w": 6,
+    "l": 7,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2017,
+    "w": 5,
+    "l": 7,
+    "bowl": false,
+    "cfp": false
+   },
+   {
+    "season": 2018,
+    "w": 6,
+    "l": 7,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2019,
+    "w": 3,
+    "l": 9,
+    "bowl": false,
+    "cfp": false
+   },
+   {
+    "season": 2020,
+    "w": 0,
+    "l": 9,
+    "bowl": false,
+    "cfp": false
+   },
+   {
+    "season": 2021,
+    "w": 2,
+    "l": 10,
+    "bowl": false,
+    "cfp": false
+   },
+   {
+    "season": 2022,
+    "w": 5,
+    "l": 7,
+    "bowl": false,
+    "cfp": false
+   },
+   {
+    "season": 2023,
+    "w": 2,
+    "l": 10,
+    "bowl": false,
+    "cfp": false
+   },
+   {
+    "season": 2024,
+    "w": 7,
+    "l": 6,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2025,
+    "w": 10,
+    "l": 3,
+    "bowl": true,
+    "cfp": false
+   }
+  ],
+  "Penn State": [
+   {
+    "season": 2010,
+    "w": 7,
+    "l": 6,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2011,
+    "w": 9,
+    "l": 4,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2012,
+    "w": 8,
+    "l": 4,
+    "bowl": false,
+    "cfp": false
+   },
+   {
+    "season": 2013,
+    "w": 7,
+    "l": 5,
+    "bowl": false,
+    "cfp": false
+   },
+   {
+    "season": 2014,
+    "w": 7,
+    "l": 6,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2015,
+    "w": 7,
+    "l": 6,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2016,
+    "w": 11,
+    "l": 3,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2017,
+    "w": 11,
+    "l": 2,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2018,
+    "w": 9,
+    "l": 4,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2019,
+    "w": 11,
+    "l": 2,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2020,
+    "w": 4,
+    "l": 5,
+    "bowl": false,
+    "cfp": false
+   },
+   {
+    "season": 2021,
+    "w": 7,
+    "l": 6,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2022,
+    "w": 11,
+    "l": 2,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2023,
+    "w": 10,
+    "l": 3,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2024,
+    "w": 13,
+    "l": 3,
+    "bowl": true,
+    "cfp": true
+   },
+   {
+    "season": 2025,
+    "w": 7,
+    "l": 6,
+    "bowl": true,
+    "cfp": false
+   }
+  ],
+  "LSU": [
+   {
+    "season": 2010,
+    "w": 11,
+    "l": 2,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2011,
+    "w": 13,
+    "l": 1,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2012,
+    "w": 10,
+    "l": 3,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2013,
+    "w": 10,
+    "l": 3,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2014,
+    "w": 8,
+    "l": 5,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2015,
+    "w": 9,
+    "l": 3,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2016,
+    "w": 8,
+    "l": 4,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2017,
+    "w": 9,
+    "l": 4,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2018,
+    "w": 10,
+    "l": 3,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2019,
+    "w": 15,
+    "l": 0,
+    "bowl": true,
+    "cfp": true
+   },
+   {
+    "season": 2020,
+    "w": 5,
+    "l": 5,
+    "bowl": false,
+    "cfp": false
+   },
+   {
+    "season": 2021,
+    "w": 6,
+    "l": 7,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2022,
+    "w": 10,
+    "l": 4,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2023,
+    "w": 10,
+    "l": 3,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2024,
+    "w": 9,
+    "l": 4,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2025,
+    "w": 7,
+    "l": 6,
+    "bowl": true,
+    "cfp": false
+   }
+  ],
+  "Texas A&M": [
+   {
+    "season": 2010,
+    "w": 9,
+    "l": 4,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2011,
+    "w": 7,
+    "l": 6,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2012,
+    "w": 11,
+    "l": 2,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2013,
+    "w": 9,
+    "l": 4,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2014,
+    "w": 8,
+    "l": 5,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2015,
+    "w": 8,
+    "l": 5,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2016,
+    "w": 8,
+    "l": 5,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2017,
+    "w": 7,
+    "l": 6,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2018,
+    "w": 9,
+    "l": 4,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2019,
+    "w": 8,
+    "l": 5,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2020,
+    "w": 9,
+    "l": 1,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2021,
+    "w": 8,
+    "l": 4,
+    "bowl": false,
+    "cfp": false
+   },
+   {
+    "season": 2022,
+    "w": 5,
+    "l": 7,
+    "bowl": false,
+    "cfp": false
+   },
+   {
+    "season": 2023,
+    "w": 7,
+    "l": 6,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2024,
+    "w": 8,
+    "l": 5,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2025,
+    "w": 11,
+    "l": 2,
+    "bowl": true,
+    "cfp": true
+   }
+  ],
+  "Florida": [
+   {
+    "season": 2010,
+    "w": 8,
+    "l": 5,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2011,
+    "w": 7,
+    "l": 6,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2012,
+    "w": 11,
+    "l": 2,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2013,
+    "w": 4,
+    "l": 8,
+    "bowl": false,
+    "cfp": false
+   },
+   {
+    "season": 2014,
+    "w": 7,
+    "l": 5,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2015,
+    "w": 10,
+    "l": 4,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2016,
+    "w": 9,
+    "l": 4,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2017,
+    "w": 4,
+    "l": 7,
+    "bowl": false,
+    "cfp": false
+   },
+   {
+    "season": 2018,
+    "w": 10,
+    "l": 3,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2019,
+    "w": 11,
+    "l": 2,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2020,
+    "w": 8,
+    "l": 4,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2021,
+    "w": 6,
+    "l": 7,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2022,
+    "w": 6,
+    "l": 7,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2023,
+    "w": 5,
+    "l": 7,
+    "bowl": false,
+    "cfp": false
+   },
+   {
+    "season": 2024,
+    "w": 8,
+    "l": 5,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2025,
+    "w": 4,
+    "l": 8,
+    "bowl": false,
+    "cfp": false
+   }
+  ],
+  "Georgia": [
+   {
+    "season": 2010,
+    "w": 6,
+    "l": 7,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2011,
+    "w": 10,
+    "l": 4,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2012,
+    "w": 12,
+    "l": 2,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2013,
+    "w": 8,
+    "l": 5,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2014,
+    "w": 10,
+    "l": 3,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2015,
+    "w": 10,
+    "l": 3,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2016,
+    "w": 8,
+    "l": 5,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2017,
+    "w": 13,
+    "l": 2,
+    "bowl": true,
+    "cfp": true
+   },
+   {
+    "season": 2018,
+    "w": 11,
+    "l": 3,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2019,
+    "w": 12,
+    "l": 2,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2020,
+    "w": 8,
+    "l": 2,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2021,
+    "w": 14,
+    "l": 1,
+    "bowl": true,
+    "cfp": true
+   },
+   {
+    "season": 2022,
+    "w": 15,
+    "l": 0,
+    "bowl": true,
+    "cfp": true
+   },
+   {
+    "season": 2023,
+    "w": 13,
+    "l": 1,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2024,
+    "w": 11,
+    "l": 3,
+    "bowl": true,
+    "cfp": true
+   },
+   {
+    "season": 2025,
+    "w": 12,
+    "l": 2,
+    "bowl": true,
+    "cfp": true
+   }
+  ],
+  "Auburn": [
+   {
+    "season": 2010,
+    "w": 14,
+    "l": 0,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2011,
+    "w": 8,
+    "l": 5,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2012,
+    "w": 3,
+    "l": 9,
+    "bowl": false,
+    "cfp": false
+   },
+   {
+    "season": 2013,
+    "w": 12,
+    "l": 2,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2014,
+    "w": 8,
+    "l": 5,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2015,
+    "w": 7,
+    "l": 6,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2016,
+    "w": 8,
+    "l": 5,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2017,
+    "w": 10,
+    "l": 4,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2018,
+    "w": 8,
+    "l": 5,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2019,
+    "w": 9,
+    "l": 4,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2020,
+    "w": 6,
+    "l": 5,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2021,
+    "w": 6,
+    "l": 7,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2022,
+    "w": 5,
+    "l": 7,
+    "bowl": false,
+    "cfp": false
+   },
+   {
+    "season": 2023,
+    "w": 6,
+    "l": 7,
+    "bowl": true,
+    "cfp": false
+   },
+   {
+    "season": 2024,
+    "w": 5,
+    "l": 7,
+    "bowl": false,
+    "cfp": false
+   },
+   {
+    "season": 2025,
+    "w": 5,
+    "l": 7,
+    "bowl": false,
+    "cfp": false
+   }
+  ]
+ },
+ "events": [
+  {
+   "school": "vanderbilt",
+   "coach": "Bobby Johnson",
+   "date": "2010-07-14",
+   "season": 2009,
+   "kind": "retired",
+   "offseason": true,
+   "in_season": false,
+   "reason": "Retired"
+  },
+  {
+   "school": "minnesota",
+   "coach": "Tim Brewster",
+   "date": "2010-10-17",
+   "season": 2010,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired after 1\u20136 start"
+  },
+  {
+   "school": "north texas",
+   "coach": "Todd Dodge",
+   "date": "2010-10-20",
+   "season": 2010,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired after 1\u20136 start"
+  },
+  {
+   "school": "colorado",
+   "coach": "Dan Hawkins",
+   "date": "2010-11-09",
+   "season": 2010,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired after 3\u20136 start"
+  },
+  {
+   "school": "kent state",
+   "coach": "Doug Martin",
+   "date": "2010-11-21",
+   "season": 2010,
+   "kind": "resigned",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Resigned"
+  },
+  {
+   "school": "ball state",
+   "coach": "Stan Parrish",
+   "date": "2010-11-22",
+   "season": 2010,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "vanderbilt",
+   "coach": "Robbie Caldwell",
+   "date": "2010-11-27",
+   "season": 2010,
+   "kind": "resigned",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Resigned"
+  },
+  {
+   "school": "miami",
+   "coach": "Randy Shannon",
+   "date": "2010-11-27",
+   "season": 2010,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "indiana",
+   "coach": "Bill Lynch",
+   "date": "2010-11-28",
+   "season": 2010,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "arkansas state",
+   "coach": "Steve Roberts",
+   "date": "2010-11-29",
+   "season": 2010,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Resigned/fired"
+  },
+  {
+   "school": "louisiana",
+   "coach": "Rickey Bustle",
+   "date": "2010-11-29",
+   "season": 2010,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "northern illinois",
+   "coach": "rowspan=2 | Jerry Kill",
+   "date": "2010-12-02",
+   "season": 2010,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "rowspan=2 | Hired by Minnesota"
+  },
+  {
+   "school": "florida",
+   "coach": "Urban Meyer",
+   "date": "2011-01-08",
+   "season": 2010,
+   "kind": "resigned",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Resigned"
+  },
+  {
+   "school": "pittsburgh",
+   "coach": "Dave Wannstedt",
+   "date": "2010-12-07",
+   "season": 2010,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Resigned/fired"
+  },
+  {
+   "school": "temple",
+   "coach": "Al Golden",
+   "date": "2010-12-12",
+   "season": 2010,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Miami (FL)"
+  },
+  {
+   "school": "miami oh",
+   "coach": "rowspan=2 | Mike Haywood",
+   "date": "2010-12-02",
+   "season": 2010,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "rowspan=2 | Hired by Pittsburgh"
+  },
+  {
+   "school": "maryland",
+   "coach": "Ralph Friedgen",
+   "date": "2010-12-20",
+   "season": 2010,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "pittsburgh",
+   "coach": "rowspan=2 | Mike Haywood",
+   "date": "2011-01-02",
+   "season": 2010,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "rowspan=2 | Fired"
+  },
+  {
+   "school": "uconn",
+   "coach": "Randy Edsall",
+   "date": "2011-01-02",
+   "season": 2010,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Maryland"
+  },
+  {
+   "school": "michigan",
+   "coach": "Rich Rodriguez",
+   "date": "2011-01-05",
+   "season": 2010,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "stanford",
+   "coach": "Jim Harbaugh",
+   "date": "2011-01-07",
+   "season": 2010,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by San Francisco 49ers"
+  },
+  {
+   "school": "tulsa",
+   "coach": "Todd Graham",
+   "date": "2011-01-10",
+   "season": 2010,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Pittsburgh"
+  },
+  {
+   "school": "san diego state",
+   "coach": "Brady Hoke",
+   "date": "2011-01-11",
+   "season": 2010,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Michigan"
+  },
+  {
+   "school": "ohio state",
+   "coach": "Jim Tressel",
+   "date": "2011-05-30",
+   "season": 2010,
+   "kind": "resigned",
+   "offseason": true,
+   "in_season": false,
+   "reason": "Resigned"
+  },
+  {
+   "school": "west virginia",
+   "coach": "Bill Stewart",
+   "date": "2011-06-10",
+   "season": 2010,
+   "kind": "resigned",
+   "offseason": true,
+   "in_season": false,
+   "reason": "Resigned"
+  },
+  {
+   "school": "north carolina",
+   "coach": "Butch Davis",
+   "date": "2011-07-27",
+   "season": 2010,
+   "kind": "forced",
+   "offseason": true,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "new mexico",
+   "coach": "Mike Locksley",
+   "date": "2011-09-25",
+   "season": 2011,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "arizona",
+   "coach": "Mike Stoops",
+   "date": "2011-10-10",
+   "season": 2011,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "tulane",
+   "coach": "Bob Toledo",
+   "date": "2011-10-18",
+   "season": 2011,
+   "kind": "resigned",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Resigned"
+  },
+  {
+   "school": "penn state",
+   "coach": "Joe Paterno",
+   "date": "2011-11-09",
+   "season": 2011,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "florida atlantic",
+   "coach": "Howard Schnellenberger",
+   "date": "2011-08-11",
+   "season": 2011,
+   "kind": "retired",
+   "offseason": true,
+   "in_season": false,
+   "reason": "Retired"
+  },
+  {
+   "school": "ole miss",
+   "coach": "Houston Nutt",
+   "date": "2011-11-07",
+   "season": 2011,
+   "kind": "resigned",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Resigned"
+  },
+  {
+   "school": "akron",
+   "coach": "Rob Ianello",
+   "date": "2011-11-26",
+   "season": 2011,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "memphis",
+   "coach": "Larry Porter",
+   "date": "2011-11-27",
+   "season": 2011,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "illinois",
+   "coach": "Ron Zook",
+   "date": "2011-11-27",
+   "season": 2011,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "uab",
+   "coach": "Neil Callaway",
+   "date": "2011-11-27",
+   "season": 2011,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "kansas",
+   "coach": "Turner Gill",
+   "date": "2011-11-27",
+   "season": 2011,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "arizona state",
+   "coach": "Dennis Erickson",
+   "date": "2011-11-27",
+   "season": 2011,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "ucla",
+   "coach": "Rick Neuheisel",
+   "date": "2011-11-28",
+   "season": 2011,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "washington state",
+   "coach": "Paul Wulff",
+   "date": "2011-11-29",
+   "season": 2011,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "texas a m",
+   "coach": "Mike Sherman",
+   "date": "2011-12-01",
+   "season": 2011,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "colorado state",
+   "coach": "Steve Fairchild",
+   "date": "2011-12-04",
+   "season": 2011,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "fresno state",
+   "coach": "Pat Hill",
+   "date": "2011-12-04",
+   "season": 2011,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "arkansas state",
+   "coach": "Hugh Freeze",
+   "date": "2011-12-05",
+   "season": 2011,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Ole Miss"
+  },
+  {
+   "school": "hawaii",
+   "coach": "Greg McMackin",
+   "date": "2011-12-05",
+   "season": 2011,
+   "kind": "retired",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Retired<ref>{{cite magazine|url=http://sportsillustrated.cnn.com/2011/football/n"
+  },
+  {
+   "school": "southern miss",
+   "coach": "Larry Fedora",
+   "date": "2011-12-07",
+   "season": 2011,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by North Carolina"
+  },
+  {
+   "school": "toledo",
+   "coach": "Tim Beckman",
+   "date": "2011-12-09",
+   "season": 2011,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Illinois"
+  },
+  {
+   "school": "houston",
+   "coach": "Kevin Sumlin",
+   "date": "2011-12-10",
+   "season": 2011,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Texas A&M"
+  },
+  {
+   "school": "pittsburgh",
+   "coach": "Todd Graham",
+   "date": "2011-12-14",
+   "season": 2011,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Arizona State"
+  },
+  {
+   "school": "rutgers",
+   "coach": "Greg Schiano",
+   "date": "2012-01-26",
+   "season": 2011,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Tampa Bay Buccaneers"
+  },
+  {
+   "school": "arkansas",
+   "coach": "Bobby Petrino",
+   "date": "2012-04-10",
+   "season": 2011,
+   "kind": "forced",
+   "offseason": true,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "idaho",
+   "coach": "Robb Akey",
+   "date": "2012-10-21",
+   "season": 2012,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "tennessee",
+   "coach": "Derek Dooley",
+   "date": "2012-11-18",
+   "season": 2012,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "kentucky",
+   "coach": "Joker Phillips",
+   "date": "2012-11-04",
+   "season": 2012,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "western michigan",
+   "coach": "Bill Cubit",
+   "date": "2012-11-17",
+   "season": 2012,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "utep",
+   "coach": "Mike Price",
+   "date": "2012-11-19",
+   "season": 2012,
+   "kind": "retired",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Retired"
+  },
+  {
+   "school": "california",
+   "coach": "Jeff Tedford",
+   "date": "2012-11-20",
+   "season": 2012,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "arkansas",
+   "coach": "John L. Smith",
+   "date": "2012-11-24",
+   "season": 2012,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "auburn",
+   "coach": "Gene Chizik",
+   "date": "2012-11-25",
+   "season": 2012,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "boston college",
+   "coach": "Frank Spaziani",
+   "date": "2012-11-25",
+   "season": 2012,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "colorado",
+   "coach": "Jon Embree",
+   "date": "2012-11-25",
+   "season": 2012,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "nc state",
+   "coach": "Tom O'Brien",
+   "date": "2012-11-25",
+   "season": 2012,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "purdue",
+   "coach": "Danny Hope",
+   "date": "2012-11-25",
+   "season": 2012,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "southern miss",
+   "coach": "Ellis Johnson",
+   "date": "2012-11-27",
+   "season": 2012,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "northern illinois",
+   "coach": "Dave Doeren",
+   "date": "2012-12-01",
+   "season": 2012,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by NC State"
+  },
+  {
+   "school": "south florida",
+   "coach": "Skip Holtz",
+   "date": "2012-12-02",
+   "season": 2012,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "idaho",
+   "coach": "Jason Gesser",
+   "date": "2012-12-03",
+   "season": 2012,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Permanent replacement"
+  },
+  {
+   "school": "wisconsin",
+   "coach": "Bret Bielema",
+   "date": "2012-12-04",
+   "season": 2012,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Arkansas"
+  },
+  {
+   "school": "arkansas state",
+   "coach": "Gus Malzahn",
+   "date": "2012-12-04",
+   "season": 2012,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Auburn"
+  },
+  {
+   "school": "temple",
+   "coach": "Steve Addazio",
+   "date": "2012-12-04",
+   "season": 2012,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Boston College"
+  },
+  {
+   "school": "kent state",
+   "coach": "Darrell Hazell",
+   "date": "2012-12-04",
+   "season": 2012,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Purdue"
+  },
+  {
+   "school": "fiu",
+   "coach": "Mario Cristobal",
+   "date": "2012-12-05",
+   "season": 2012,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "louisiana tech",
+   "coach": "Sonny Dykes",
+   "date": "2012-12-05",
+   "season": 2012,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by California"
+  },
+  {
+   "school": "tennessee",
+   "coach": "Jim Chaney",
+   "date": "2012-12-07",
+   "season": 2012,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Permanent replacement"
+  },
+  {
+   "school": "cincinnati",
+   "coach": "Butch Jones",
+   "date": "2012-12-07",
+   "season": 2012,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Tennessee"
+  },
+  {
+   "school": "western kentucky",
+   "coach": "Willie Taggart",
+   "date": "2012-12-07",
+   "season": 2012,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by South Florida"
+  },
+  {
+   "school": "texas tech",
+   "coach": "Tommy Tuberville",
+   "date": "2012-12-08",
+   "season": 2012,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Cincinnati"
+  },
+  {
+   "school": "san jose state",
+   "coach": "Mike MacIntyre",
+   "date": "2012-12-10",
+   "season": 2012,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Colorado"
+  },
+  {
+   "school": "wisconsin",
+   "coach": "Barry Alvarez",
+   "date": "2012-12-19",
+   "season": 2012,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Permanent replacement"
+  },
+  {
+   "school": "utah state",
+   "coach": "Gary Andersen",
+   "date": "2012-12-19",
+   "season": 2012,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Wisconsin"
+  },
+  {
+   "school": "nevada",
+   "coach": "Chris Ault",
+   "date": "2012-12-28",
+   "season": 2012,
+   "kind": "retired",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Retired"
+  },
+  {
+   "school": "syracuse",
+   "coach": "Doug Marrone",
+   "date": "2013-01-06",
+   "season": 2012,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Buffalo Bills"
+  },
+  {
+   "school": "oregon",
+   "coach": "Chip Kelly",
+   "date": "2013-01-16",
+   "season": 2012,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Philadelphia Eagles"
+  },
+  {
+   "school": "new mexico state",
+   "coach": "DeWayne Walker",
+   "date": "2013-01-24",
+   "season": 2012,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Jacksonville Jaguars (assistant)"
+  },
+  {
+   "school": "usc",
+   "coach": "Lane Kiffin",
+   "date": "2013-09-29",
+   "season": 2013,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "uconn",
+   "coach": "Paul Pasqualoni",
+   "date": "2013-09-30",
+   "season": 2013,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "miami oh",
+   "coach": "Don Treadwell",
+   "date": "2013-10-06",
+   "season": 2013,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "florida atlantic",
+   "coach": "Carl Pelini",
+   "date": "2013-10-30",
+   "season": 2013,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "eastern michigan",
+   "coach": "Ron English",
+   "date": "2013-11-08",
+   "season": 2013,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "wyoming",
+   "coach": "Dave Christensen",
+   "date": "2013-12-01",
+   "season": 2013,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "wake forest",
+   "coach": "Jim Grobe",
+   "date": "2013-12-04",
+   "season": 2013,
+   "kind": "resigned",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Resigned"
+  },
+  {
+   "school": "miami oh",
+   "coach": "Mike Bath",
+   "date": "2013-12-03",
+   "season": 2013,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Permanent replacement"
+  },
+  {
+   "school": "washington",
+   "coach": "Marques Tuiasosopo",
+   "date": "2013-12-02",
+   "season": 2013,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Permanent replacement"
+  },
+  {
+   "school": "bowling green",
+   "coach": "Dave Clawson",
+   "date": "2013-12-10",
+   "season": 2013,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Wake Forest"
+  },
+  {
+   "school": "boise state",
+   "coach": "Bob Gregory",
+   "date": "2013-12-03",
+   "season": 2013,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Permanent replacement"
+  },
+  {
+   "school": "uconn",
+   "coach": "T. J. Weist",
+   "date": "2013-12-12",
+   "season": 2013,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Permanent replacement"
+  },
+  {
+   "school": "texas",
+   "coach": "Mack Brown",
+   "date": "2013-12-14",
+   "season": 2013,
+   "kind": "resigned",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Resigned"
+  },
+  {
+   "school": "army",
+   "coach": "Rich Ellerson",
+   "date": "2013-12-15",
+   "season": 2013,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "florida atlantic",
+   "coach": "Brian Wright",
+   "date": "2013-12-17",
+   "season": 2013,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Permanent replacement"
+  },
+  {
+   "school": "bowling green",
+   "coach": "Adam Scheier",
+   "date": "2013-12-18",
+   "season": 2013,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Permanent replacement"
+  },
+  {
+   "school": "arkansas state",
+   "coach": "John Thompson",
+   "date": "2013-12-19",
+   "season": 2013,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Permanent replacement"
+  },
+  {
+   "school": "umass",
+   "coach": "Charley Molnar",
+   "date": "2013-12-26",
+   "season": 2013,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "penn state",
+   "coach": "Bill O'Brien",
+   "date": "2014-01-02",
+   "season": 2013,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by the Houston Texans"
+  },
+  {
+   "school": "louisville",
+   "coach": "Charlie Strong",
+   "date": "2014-01-05",
+   "season": 2013,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Texas"
+  },
+  {
+   "school": "western kentucky",
+   "coach": "Bobby Petrino",
+   "date": "2014-01-03",
+   "season": 2013,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Louisville"
+  },
+  {
+   "school": "buffalo",
+   "coach": "Jeff Quinn",
+   "date": "2014-10-12",
+   "season": 2014,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "central michigan",
+   "coach": "Dan Enos",
+   "date": "2015-01-22",
+   "season": 2014,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired as offensive coordinator by Arkansas"
+  },
+  {
+   "school": "colorado state",
+   "coach": "Jim McElwain",
+   "date": "2014-12-04",
+   "season": 2014,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Florida"
+  },
+  {
+   "school": "florida",
+   "coach": "Will Muschamp",
+   "date": "2014-11-16",
+   "season": 2014,
+   "kind": "resigned",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Resigned"
+  },
+  {
+   "school": "houston",
+   "coach": "Tony Levine",
+   "date": "2014-12-08",
+   "season": 2014,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "kansas",
+   "coach": "Charlie Weis",
+   "date": "2014-09-28",
+   "season": 2014,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "michigan",
+   "coach": "Brady Hoke",
+   "date": "2014-12-02",
+   "season": 2014,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "nebraska",
+   "coach": "Bo Pelini",
+   "date": "2014-11-30",
+   "season": 2014,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "pittsburgh",
+   "coach": "Paul Chryst",
+   "date": "2014-12-17",
+   "season": 2014,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Wisconsin"
+  },
+  {
+   "school": "oregon state",
+   "coach": "Mike Riley",
+   "date": "2014-12-04",
+   "season": 2014,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Nebraska"
+  },
+  {
+   "school": "smu",
+   "coach": "June Jones",
+   "date": "2014-09-08",
+   "season": 2014,
+   "kind": "resigned",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Resigned"
+  },
+  {
+   "school": "troy",
+   "coach": "Larry Blakeney",
+   "date": "2014-10-05",
+   "season": 2014,
+   "kind": "retired",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Retired"
+  },
+  {
+   "school": "tulsa",
+   "coach": "Bill Blankenship",
+   "date": "2014-12-01",
+   "season": 2014,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "uab",
+   "coach": "Bill Clark",
+   "date": "2014-12-02",
+   "season": 2014,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "School dropped football"
+  },
+  {
+   "school": "unlv",
+   "coach": "Bobby Hauck",
+   "date": "2014-11-28",
+   "season": 2014,
+   "kind": "resigned",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Resigned"
+  },
+  {
+   "school": "wisconsin",
+   "coach": "Gary Andersen",
+   "date": "2014-12-10",
+   "season": 2014,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Oregon State"
+  },
+  {
+   "school": "ball state",
+   "coach": "Pete Lembo",
+   "date": "2015-12-22",
+   "season": 2015,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Took job as special teams coordinator at Maryland"
+  },
+  {
+   "school": "bowling green",
+   "coach": "Dino Babers",
+   "date": "2015-12-05",
+   "season": 2015,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Left for Syracuse"
+  },
+  {
+   "school": "byu",
+   "coach": "Bronco Mendenhall",
+   "date": "2015-12-04",
+   "season": 2015,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Left for Virginia"
+  },
+  {
+   "school": "east carolina",
+   "coach": "Ruffin McNeill",
+   "date": "2015-12-04",
+   "season": 2015,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "georgia",
+   "coach": "Mark Richt",
+   "date": "2015-11-29",
+   "season": 2015,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "georgia southern",
+   "coach": "Willie Fritz",
+   "date": "2015-12-11",
+   "season": 2015,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Left for Tulane"
+  },
+  {
+   "school": "hawaii",
+   "coach": "Norm Chow",
+   "date": "2015-11-01",
+   "season": 2015,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "hawaii",
+   "coach": "Chris Naeole",
+   "date": "2015-11-27",
+   "season": 2015,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Permanent replacement"
+  },
+  {
+   "school": "illinois",
+   "coach": "Tim Beckman",
+   "date": "2015-08-28",
+   "season": 2015,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "illinois",
+   "coach": "Bill Cubit",
+   "date": "2016-03-05",
+   "season": 2015,
+   "kind": "forced",
+   "offseason": true,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "iowa state",
+   "coach": "Paul Rhoads",
+   "date": "2015-11-22",
+   "season": 2015,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired after the season"
+  },
+  {
+   "school": "ul monroe",
+   "coach": "Todd Berry",
+   "date": "2015-11-14",
+   "season": 2015,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "maryland",
+   "coach": "Randy Edsall",
+   "date": "2015-10-11",
+   "season": 2015,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "memphis",
+   "coach": "Justin Fuente",
+   "date": "2015-11-28",
+   "season": 2015,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Left for Virginia Tech"
+  },
+  {
+   "school": "miami",
+   "coach": "Al Golden",
+   "date": "2015-10-25",
+   "season": 2015,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "minnesota",
+   "coach": "Jerry Kill",
+   "date": "2015-10-28",
+   "season": 2015,
+   "kind": "retired",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Retired (health)"
+  },
+  {
+   "school": "missouri",
+   "coach": "Gary Pinkel",
+   "date": "2015-11-13",
+   "season": 2015,
+   "kind": "resigned",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Resigned after the season (health)"
+  },
+  {
+   "school": "north texas",
+   "coach": "Dan McCarney",
+   "date": "2015-10-10",
+   "season": 2015,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "rutgers",
+   "coach": "Kyle Flood",
+   "date": "2015-11-29",
+   "season": 2015,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "southern miss",
+   "coach": "Todd Monken",
+   "date": "2016-01-24",
+   "season": 2015,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Left for the Tampa Bay Buccaneers as offensive coordinator"
+  },
+  {
+   "school": "south carolina",
+   "coach": "Steve Spurrier",
+   "date": "2015-10-12",
+   "season": 2015,
+   "kind": "retired",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Retired"
+  },
+  {
+   "school": "syracuse",
+   "coach": "Scott Shafer",
+   "date": "2015-11-23",
+   "season": 2015,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired after the season"
+  },
+  {
+   "school": "texas state",
+   "coach": "Dennis Franchione",
+   "date": "2015-12-22",
+   "season": 2015,
+   "kind": "retired",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Retired"
+  },
+  {
+   "school": "toledo",
+   "coach": "Matt Campbell",
+   "date": "2015-11-29",
+   "season": 2015,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Left for Iowa State"
+  },
+  {
+   "school": "tulane",
+   "coach": "Curtis Johnson",
+   "date": "2015-11-28",
+   "season": 2015,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "ucf",
+   "coach": "George O'Leary",
+   "date": "2015-10-25",
+   "season": 2015,
+   "kind": "resigned",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Resigned/retired"
+  },
+  {
+   "school": "usc",
+   "coach": "Steve Sarkisian",
+   "date": "2015-10-12",
+   "season": 2015,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "utsa",
+   "coach": "Larry Coker",
+   "date": "2016-01-05",
+   "season": 2015,
+   "kind": "resigned",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Resigned"
+  },
+  {
+   "school": "virginia",
+   "coach": "Mike London",
+   "date": "2015-11-29",
+   "season": 2015,
+   "kind": "resigned",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Resigned"
+  },
+  {
+   "school": "virginia tech",
+   "coach": "Frank Beamer",
+   "date": "2015-11-01",
+   "season": 2015,
+   "kind": "retired",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Retired after the season"
+  },
+  {
+   "school": "baylor",
+   "coach": "Art Briles",
+   "date": "2016-05-26",
+   "season": 2015,
+   "kind": "forced",
+   "offseason": true,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "fiu",
+   "coach": "Ron Turner",
+   "date": "2016-09-25",
+   "season": 2016,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "fresno state",
+   "coach": "Tim DeRuyter",
+   "date": "2016-10-23",
+   "season": 2016,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "georgia state",
+   "coach": "Trent Miles",
+   "date": "2016-11-13",
+   "season": 2016,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "houston",
+   "coach": "Tom Herman",
+   "date": "2016-11-26",
+   "season": 2016,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Texas"
+  },
+  {
+   "school": "lsu",
+   "coach": "Les Miles",
+   "date": "2016-09-25",
+   "season": 2016,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "purdue",
+   "coach": "Darrell Hazell",
+   "date": "2016-10-16",
+   "season": 2016,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "south florida",
+   "coach": "Willie Taggart",
+   "date": "2016-12-11",
+   "season": 2016,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Oregon"
+  },
+  {
+   "school": "temple",
+   "coach": "Matt Rhule",
+   "date": "2016-12-06",
+   "season": 2016,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Baylor"
+  },
+  {
+   "school": "western kentucky",
+   "coach": "Jeff Brohm",
+   "date": "2016-12-05",
+   "season": 2016,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Purdue"
+  },
+  {
+   "school": "california",
+   "coach": "Sonny Dykes",
+   "date": "2017-01-08",
+   "season": 2016,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "cincinnati",
+   "coach": "Tommy Tuberville",
+   "date": "2016-12-04",
+   "season": 2016,
+   "kind": "resigned",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Resigned"
+  },
+  {
+   "school": "florida atlantic",
+   "coach": "Charlie Partridge",
+   "date": "2016-11-27",
+   "season": 2016,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "indiana",
+   "coach": "Kevin Wilson",
+   "date": "2016-12-01",
+   "season": 2016,
+   "kind": "resigned",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Resigned"
+  },
+  {
+   "school": "minnesota",
+   "coach": "Tracy Claeys",
+   "date": "2017-01-03",
+   "season": 2016,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "nevada",
+   "coach": "Brian Polian",
+   "date": "2016-11-27",
+   "season": 2016,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Agreed to part ways"
+  },
+  {
+   "school": "oregon",
+   "coach": "Mark Helfrich",
+   "date": "2016-11-29",
+   "season": 2016,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Agreed to part ways"
+  },
+  {
+   "school": "san jose state",
+   "coach": "Ron Caragher",
+   "date": "2016-11-27",
+   "season": 2016,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "texas",
+   "coach": "Charlie Strong",
+   "date": "2016-11-26",
+   "season": 2016,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "uconn",
+   "coach": "Bob Diaco",
+   "date": "2016-12-26",
+   "season": 2016,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "western michigan",
+   "coach": "P. J. Fleck",
+   "date": "2017-01-06",
+   "season": 2016,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Minnesota"
+  },
+  {
+   "school": "oklahoma",
+   "coach": "{{sortname|Bob|Stoops}}",
+   "date": "2017-06-07",
+   "season": 2016,
+   "kind": "retired",
+   "offseason": true,
+   "in_season": false,
+   "reason": "Retired"
+  },
+  {
+   "school": "ole miss",
+   "coach": "{{sortname|Hugh|Freeze}}",
+   "date": "2017-07-20",
+   "season": 2016,
+   "kind": "resigned",
+   "offseason": true,
+   "in_season": false,
+   "reason": "Resigned"
+  },
+  {
+   "school": "coastal carolina",
+   "coach": "{{sortname|Joe|Moglia}}",
+   "date": "2017-07-28",
+   "season": 2016,
+   "kind": "left",
+   "offseason": true,
+   "in_season": false,
+   "reason": "Medical leave"
+  },
+  {
+   "school": "utep",
+   "coach": "{{sortname|Sean|Kugler}}",
+   "date": "2017-10-01",
+   "season": 2017,
+   "kind": "resigned",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Resigned"
+  },
+  {
+   "school": "oregon state",
+   "coach": "{{sortname|Gary|Andersen}}",
+   "date": "2017-10-09",
+   "season": 2017,
+   "kind": "resigned",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Resigned"
+  },
+  {
+   "school": "georgia southern",
+   "coach": "{{sortname|Tyson|Summers}}",
+   "date": "2017-10-22",
+   "season": 2017,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "florida",
+   "coach": "{{sortname|Jim|McElwain}}",
+   "date": "2017-10-29",
+   "season": 2017,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "tennessee",
+   "coach": "{{sortname|Butch|Jones}}",
+   "date": "2017-11-12",
+   "season": 2017,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "ucla",
+   "coach": "{{sortname|Jim|Mora|Jim L. Mora}}",
+   "date": "2017-11-19",
+   "season": 2017,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "south alabama",
+   "coach": "{{sortname|Joey|Jones|dab=American football}}",
+   "date": "2017-11-20",
+   "season": 2017,
+   "kind": "resigned",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Resigned"
+  },
+  {
+   "school": "kent state",
+   "coach": "{{sortname|Paul|Haynes|dab=American football}}",
+   "date": "2017-11-22",
+   "season": 2017,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "arkansas",
+   "coach": "{{sortname|Bret|Bielema}}",
+   "date": "2017-11-24",
+   "season": 2017,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "nebraska",
+   "coach": "{{sortname|Mike|Riley|dab=American football}}",
+   "date": "2017-11-25",
+   "season": 2017,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "arizona state",
+   "coach": "{{sortname|Todd|Graham}}",
+   "date": "2017-11-26",
+   "season": 2017,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Agreed to part ways"
+  },
+  {
+   "school": "mississippi state",
+   "coach": "{{sortname|Dan|Mullen}}",
+   "date": "2017-11-26",
+   "season": 2017,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Florida"
+  },
+  {
+   "school": "rice",
+   "coach": "{{sortname|David|Bailiff}}",
+   "date": "2017-11-27",
+   "season": 2017,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "texas a m",
+   "coach": "{{sortname|Kevin|Sumlin}}",
+   "date": "2017-11-27",
+   "season": 2017,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "ucf",
+   "coach": "{{sortname|Scott|Frost}}",
+   "date": "2017-12-02",
+   "season": 2017,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Nebraska"
+  },
+  {
+   "school": "louisiana",
+   "coach": "{{sortname|Mark|Hudspeth}}",
+   "date": "2017-12-02",
+   "season": 2017,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "oregon",
+   "coach": "{{sortname|Willie|Taggart}}",
+   "date": "2017-12-05",
+   "season": 2017,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Florida State"
+  },
+  {
+   "school": "utep",
+   "coach": "{{sortname|Mike|Price}}",
+   "date": "2017-12-06",
+   "season": 2017,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Permanent replacement"
+  },
+  {
+   "school": "arizona",
+   "coach": "{{sortname|Rich|Rodriguez}}",
+   "date": "2018-01-02",
+   "season": 2017,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "bowling green",
+   "coach": "Mike Jinks",
+   "date": "2018-10-14",
+   "season": 2018,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "maryland",
+   "coach": "D. J. Durkin",
+   "date": "2018-10-31",
+   "season": 2018,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "louisville",
+   "coach": "Bobby Petrino",
+   "date": "2018-11-11",
+   "season": 2018,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "colorado",
+   "coach": "Mike MacIntyre",
+   "date": "2018-11-18",
+   "season": 2018,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "texas state",
+   "coach": "Everett Withers",
+   "date": "2018-11-18",
+   "season": 2018,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "east carolina",
+   "coach": "Scottie Montgomery",
+   "date": "2018-11-29",
+   "season": 2018,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "utah state",
+   "coach": "Matt Wells",
+   "date": "2018-11-29",
+   "season": 2018,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired as head coach by Texas Tech"
+  },
+  {
+   "school": "app state",
+   "coach": "Scott Satterfield",
+   "date": "2018-12-04",
+   "season": 2018,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired as head coach by Louisville"
+  },
+  {
+   "school": "temple",
+   "coach": "Geoff Collins",
+   "date": "2018-12-07",
+   "season": 2018,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired as head coach by Georgia Tech"
+  },
+  {
+   "school": "kansas",
+   "coach": "David Beaty",
+   "date": "2018-11-04",
+   "season": 2018,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired (effective at end of season)"
+  },
+  {
+   "school": "charlotte",
+   "coach": "Brad Lambert",
+   "date": "2018-11-18",
+   "season": 2018,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired (effective at end of season)"
+  },
+  {
+   "school": "umass",
+   "coach": "Mark Whipple",
+   "date": "2018-11-20",
+   "season": 2018,
+   "kind": "left",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Agreed to part ways"
+  },
+  {
+   "school": "central michigan",
+   "coach": "John Bonamego",
+   "date": "2018-11-23",
+   "season": 2018,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "north carolina",
+   "coach": "Larry Fedora",
+   "date": "2018-11-25",
+   "season": 2018,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "texas tech",
+   "coach": "Kliff Kingsbury",
+   "date": "2018-11-25",
+   "season": 2018,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "western kentucky",
+   "coach": "Mike Sanford",
+   "date": "2018-11-25",
+   "season": 2018,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "georgia tech",
+   "coach": "Paul Johnson",
+   "date": "2018-11-28",
+   "season": 2018,
+   "kind": "retired",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Retired (effective after Georgia Tech's bowl game)"
+  },
+  {
+   "school": "kansas state",
+   "coach": "Bill Snyder",
+   "date": "2018-12-02",
+   "season": 2018,
+   "kind": "retired",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Retired"
+  },
+  {
+   "school": "akron",
+   "coach": "Terry Bowden",
+   "date": "2018-12-02",
+   "season": 2018,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "liberty",
+   "coach": "Turner Gill",
+   "date": "2018-12-03",
+   "season": 2018,
+   "kind": "retired",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Retired"
+  },
+  {
+   "school": "ohio state",
+   "coach": "Urban Meyer",
+   "date": "2018-12-04",
+   "season": 2018,
+   "kind": "retired",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Retired (effective at end of season)"
+  },
+  {
+   "school": "houston",
+   "coach": "Major Applewhite",
+   "date": "2018-12-30",
+   "season": 2018,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "miami",
+   "coach": "Mark Richt",
+   "date": "2018-12-30",
+   "season": 2018,
+   "kind": "retired",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Retired"
+  },
+  {
+   "school": "west virginia",
+   "coach": "Dana Holgorsen",
+   "date": "2019-01-01",
+   "season": 2018,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired as head coach by Houston"
+  },
+  {
+   "school": "troy",
+   "coach": "Neal Brown",
+   "date": "2019-01-04",
+   "season": 2018,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired as head coach by West Virginia"
+  },
+  {
+   "school": "northern illinois",
+   "coach": "Rod Carey",
+   "date": "2019-01-10",
+   "season": 2018,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired as head coach by Temple"
+  },
+  {
+   "school": "coastal carolina",
+   "coach": "Joe Moglia",
+   "date": "2019-01-18",
+   "season": 2018,
+   "kind": "resigned",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Resigned"
+  },
+  {
+   "school": "rutgers",
+   "coach": "{{sortname|Chris|Ash}}",
+   "date": "2019-09-29",
+   "season": 2019,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "florida state",
+   "coach": "{{sortname|Willie|Taggart}}",
+   "date": "2019-11-03",
+   "season": 2019,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "arkansas",
+   "coach": "{{sortname|Chad|Morris}}",
+   "date": "2019-11-10",
+   "season": 2019,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "boston college",
+   "coach": "{{sortname|Steve|Addazio}}",
+   "date": "2019-12-01",
+   "season": 2019,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "washington",
+   "coach": "Chris Petersen",
+   "date": "2019-12-02",
+   "season": 2019,
+   "kind": "resigned",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Resigned (effective after Washington's bowl game)"
+  },
+  {
+   "school": "florida atlantic",
+   "coach": "{{sortname|Lane|Kiffin}}",
+   "date": "2019-12-07",
+   "season": 2019,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Ole Miss"
+  },
+  {
+   "school": "memphis",
+   "coach": "{{sortname|Mike|Norvell}}",
+   "date": "2019-12-07",
+   "season": 2019,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Florida State"
+  },
+  {
+   "school": "new mexico",
+   "coach": "Bob Davie",
+   "date": "2019-11-25",
+   "season": 2019,
+   "kind": "resigned",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Resigned"
+  },
+  {
+   "school": "unlv",
+   "coach": "Tony Sanchez",
+   "date": "2019-11-25",
+   "season": 2019,
+   "kind": "resigned",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Resigned"
+  },
+  {
+   "school": "missouri",
+   "coach": "Barry Odom",
+   "date": "2019-11-30",
+   "season": 2019,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "utsa",
+   "coach": "Frank Wilson",
+   "date": "2019-12-01",
+   "season": 2019,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "south florida",
+   "coach": "Charlie Strong",
+   "date": "2019-12-01",
+   "season": 2019,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "ole miss",
+   "coach": "Matt Luke",
+   "date": "2019-12-01",
+   "season": 2019,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "old dominion",
+   "coach": "Bobby Wilder",
+   "date": "2019-12-02",
+   "season": 2019,
+   "kind": "resigned",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Resigned"
+  },
+  {
+   "school": "colorado state",
+   "coach": "Mike Bobo",
+   "date": "2019-12-04",
+   "season": 2019,
+   "kind": "resigned",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Resigned"
+  },
+  {
+   "school": "fresno state",
+   "coach": "Jeff Tedford",
+   "date": "2019-12-05",
+   "season": 2019,
+   "kind": "resigned",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Resigned"
+  },
+  {
+   "school": "app state",
+   "coach": "Eliah Drinkwitz",
+   "date": "2019-12-08",
+   "season": 2019,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Missouri"
+  },
+  {
+   "school": "mississippi state",
+   "coach": "Joe Moorhead",
+   "date": "2020-01-03",
+   "season": 2019,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "baylor",
+   "coach": "Matt Rhule",
+   "date": "2020-01-07",
+   "season": 2019,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Carolina Panthers"
+  },
+  {
+   "school": "san diego state",
+   "coach": "Rocky Long",
+   "date": "2020-01-08",
+   "season": 2019,
+   "kind": "resigned",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Resigned"
+  },
+  {
+   "school": "washington state",
+   "coach": "Mike Leach",
+   "date": "2020-01-09",
+   "season": 2019,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Mississippi State"
+  },
+  {
+   "school": "hawaii",
+   "coach": "Nick Rolovich",
+   "date": "2020-01-14",
+   "season": 2019,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Washington State"
+  },
+  {
+   "school": "michigan state",
+   "coach": "Mark Dantonio",
+   "date": "2020-02-04",
+   "season": 2019,
+   "kind": "resigned",
+   "offseason": true,
+   "in_season": false,
+   "reason": "Resigned"
+  },
+  {
+   "school": "colorado",
+   "coach": "Mel Tucker",
+   "date": "2020-02-12",
+   "season": 2019,
+   "kind": "left",
+   "offseason": true,
+   "in_season": false,
+   "reason": "Hired by Michigan State"
+  },
+  {
+   "school": "southern miss",
+   "coach": "{{sortname|Jay|Hopson}}",
+   "date": "2020-09-07",
+   "season": 2020,
+   "kind": "resigned",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Resigned"
+  },
+  {
+   "school": "utah state",
+   "coach": "{{sortname|Gary|Andersen}}",
+   "date": "2020-11-07",
+   "season": 2020,
+   "kind": "resigned",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Resigned"
+  },
+  {
+   "school": "south carolina",
+   "coach": "{{sortname|Will|Muschamp}}",
+   "date": "2020-11-15",
+   "season": 2020,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "vanderbilt",
+   "coach": "{{sortname|Derek|Mason}}",
+   "date": "2020-11-29",
+   "season": 2020,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "illinois",
+   "coach": "{{sortname|Lovie|Smith}}",
+   "date": "2020-12-13",
+   "season": 2020,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "auburn",
+   "coach": "{{sortname|Gus|Malzahn}}",
+   "date": "2020-12-13",
+   "season": 2020,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "south alabama",
+   "coach": "{{sortname|Steve|Campbell|Steve Campbell (American football)}}",
+   "date": "2020-12-06",
+   "season": 2020,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "ul monroe",
+   "coach": "{{sortname|Matt|Viator}}",
+   "date": "2020-12-07",
+   "season": 2020,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "arkansas state",
+   "coach": "{{sortname|Blake|Anderson|dab=American football}}",
+   "date": "2020-12-10",
+   "season": 2020,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Utah State"
+  },
+  {
+   "school": "arizona",
+   "coach": "{{sortname|Kevin|Sumlin}}",
+   "date": "2020-12-12",
+   "season": 2020,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "boise state",
+   "coach": "{{sortname|Bryan|Harsin}}",
+   "date": "2020-12-22",
+   "season": 2020,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Auburn"
+  },
+  {
+   "school": "texas",
+   "coach": "{{sortname|Tom|Herman}}",
+   "date": "2021-01-02",
+   "season": 2020,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "marshall",
+   "coach": "{{sortname|Doc|Holliday|dab=American football}}",
+   "date": "2021-01-04",
+   "season": 2020,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Contract not renewed"
+  },
+  {
+   "school": "tennessee",
+   "coach": "{{sortname|Jeremy|Pruitt}}",
+   "date": "2021-01-18",
+   "season": 2020,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "ucf",
+   "coach": "{{sortname|Josh|Heupel}}",
+   "date": "2021-01-27",
+   "season": 2020,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Tennessee"
+  },
+  {
+   "school": "kansas",
+   "coach": "{{sortname|Les|Miles}}",
+   "date": "2021-03-08",
+   "season": 2020,
+   "kind": "forced",
+   "offseason": true,
+   "in_season": false,
+   "reason": "Mutually agreed to part ways"
+  },
+  {
+   "school": "buffalo",
+   "coach": "{{sortname|Lance|Leipold}}",
+   "date": "2021-04-30",
+   "season": 2020,
+   "kind": "left",
+   "offseason": true,
+   "in_season": false,
+   "reason": "Hired by Kansas"
+  },
+  {
+   "school": "ohio",
+   "coach": "Frank Solich",
+   "date": "2021-07-14",
+   "season": 2020,
+   "kind": "retired",
+   "offseason": true,
+   "in_season": false,
+   "reason": "Retired"
+  },
+  {
+   "school": "uconn",
+   "coach": "Randy Edsall",
+   "date": "2021-09-06",
+   "season": 2021,
+   "kind": "resigned",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Resigned"
+  },
+  {
+   "school": "usc",
+   "coach": "Clay Helton",
+   "date": "2021-09-13",
+   "season": 2021,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "georgia southern",
+   "coach": "Chad Lunsford",
+   "date": "2021-09-26",
+   "season": 2021,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "washington state",
+   "coach": "Nick Rolovich",
+   "date": "2021-10-18",
+   "season": 2021,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "texas tech",
+   "coach": "Matt Wells",
+   "date": "2021-10-25",
+   "season": 2021,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "tcu",
+   "coach": "Gary Patterson",
+   "date": "2021-10-31",
+   "season": 2021,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Parted ways"
+  },
+  {
+   "school": "akron",
+   "coach": "Tom Arth",
+   "date": "2021-11-04",
+   "season": 2021,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "umass",
+   "coach": "Walt Bell",
+   "date": "2021-11-07",
+   "season": 2021,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "washington",
+   "coach": "Jimmy Lake",
+   "date": "2021-11-14",
+   "season": 2021,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "virginia tech",
+   "coach": "Justin Fuente",
+   "date": "2021-11-16",
+   "season": 2021,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Parted ways"
+  },
+  {
+   "school": "florida",
+   "coach": "Dan Mullen",
+   "date": "2021-11-21",
+   "season": 2021,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "troy",
+   "coach": "Chip Lindsey",
+   "date": "2021-11-21",
+   "season": 2021,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "smu",
+   "coach": "Sonny Dykes",
+   "date": "2021-11-26",
+   "season": 2021,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by TCU"
+  },
+  {
+   "school": "oklahoma",
+   "coach": "Lincoln Riley",
+   "date": "2021-11-28",
+   "season": 2021,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by USC"
+  },
+  {
+   "school": "lsu",
+   "coach": "Ed Orgeron",
+   "date": "2021-11-28",
+   "season": 2021,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Parted ways"
+  },
+  {
+   "school": "notre dame",
+   "coach": "Brian Kelly",
+   "date": "2021-11-29",
+   "season": 2021,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by LSU"
+  },
+  {
+   "school": "fresno state",
+   "coach": "Kalen DeBoer",
+   "date": "2021-11-29",
+   "season": 2021,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Washington"
+  },
+  {
+   "school": "louisiana",
+   "coach": "Billy Napier",
+   "date": "2021-12-05",
+   "season": 2021,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Florida"
+  },
+  {
+   "school": "nevada",
+   "coach": "Jay Norvell",
+   "date": "2021-12-06",
+   "season": 2021,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Colorado State"
+  },
+  {
+   "school": "oregon",
+   "coach": "Mario Cristobal",
+   "date": "2021-12-06",
+   "season": 2021,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Miami (FL)"
+  },
+  {
+   "school": "miami",
+   "coach": "Manny Diaz",
+   "date": "2021-12-06",
+   "season": 2021,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "fiu",
+   "coach": "Butch Davis",
+   "date": "2021-11-10",
+   "season": 2021,
+   "kind": "left",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Will not return after the 2021 season"
+  },
+  {
+   "school": "louisiana tech",
+   "coach": "Skip Holtz",
+   "date": "2021-11-26",
+   "season": 2021,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "new mexico state",
+   "coach": "Doug Martin",
+   "date": "2021-11-27",
+   "season": 2021,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "duke",
+   "coach": "David Cutcliffe",
+   "date": "2021-11-28",
+   "season": 2021,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Parted ways"
+  },
+  {
+   "school": "temple",
+   "coach": "Rod Carey",
+   "date": "2021-11-29",
+   "season": 2021,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "colorado state",
+   "coach": "Steve Addazio",
+   "date": "2021-12-02",
+   "season": 2021,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "virginia",
+   "coach": "Bronco Mendenhall",
+   "date": "2021-12-02",
+   "season": 2021,
+   "kind": "resigned",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Resigned"
+  },
+  {
+   "school": "hawaii",
+   "coach": "Todd Graham",
+   "date": "2022-01-14",
+   "season": 2021,
+   "kind": "resigned",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Resigned"
+  },
+  {
+   "school": "uab",
+   "coach": "{{sortname|Bill|Clark|dab=American football}}",
+   "date": "2022-06-24",
+   "season": 2021,
+   "kind": "retired",
+   "offseason": true,
+   "in_season": false,
+   "reason": "Retired (effective August 1)"
+  },
+  {
+   "school": "nebraska",
+   "coach": "{{sortname|Scott|Frost}}",
+   "date": "2022-09-11",
+   "season": 2022,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "arizona state",
+   "coach": "{{sortname|Herm|Edwards}}",
+   "date": "2022-09-18",
+   "season": 2022,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "georgia tech",
+   "coach": "{{sortname|Geoff|Collins|dab=American football}}",
+   "date": "2022-09-25",
+   "season": 2022,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "colorado",
+   "coach": "{{sortname|Karl|Dorrell}}",
+   "date": "2022-10-02",
+   "season": 2022,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "wisconsin",
+   "coach": "{{sortname|Paul|Chryst}}",
+   "date": "2022-10-02",
+   "season": 2022,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "charlotte",
+   "coach": "{{sortname|Will|Healy}}",
+   "date": "2022-10-23",
+   "season": 2022,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "auburn",
+   "coach": "{{sortname|Bryan|Harsin}}",
+   "date": "2022-10-31",
+   "season": 2022,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "south florida",
+   "coach": "{{sortname|Jeff|Scott}}",
+   "date": "2022-11-06",
+   "season": 2022,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "cincinnati",
+   "coach": "{{sortname|Luke|Fickell}}",
+   "date": "2022-11-27",
+   "season": 2022,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired as head coach by Wisconsin"
+  },
+  {
+   "school": "liberty",
+   "coach": "{{sortname|Hugh|Freeze}}",
+   "date": "2022-11-28",
+   "season": 2022,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired as head coach by Auburn"
+  },
+  {
+   "school": "coastal carolina",
+   "coach": "{{sortname|Jamey|Chadwell}}",
+   "date": "2022-12-04",
+   "season": 2022,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired as head coach by Liberty"
+  },
+  {
+   "school": "north texas",
+   "coach": "{{sortname|Seth|Littrell}}",
+   "date": "2022-12-04",
+   "season": 2022,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "louisville",
+   "coach": "{{sortname|Scott|Satterfield}}",
+   "date": "2022-12-05",
+   "season": 2022,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired as head coach by Cincinnati"
+  },
+  {
+   "school": "purdue",
+   "coach": "{{sortname|Jeff|Brohm}}",
+   "date": "2022-12-07",
+   "season": 2022,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired as head coach by Louisville"
+  },
+  {
+   "school": "mississippi state",
+   "coach": "{{sortname|Mike|Leach|dab=American football coach}}",
+   "date": "2022-12-12",
+   "season": 2022,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Died"
+  },
+  {
+   "school": "florida atlantic",
+   "coach": "{{sortname|Willie|Taggart}}",
+   "date": "2022-11-26",
+   "season": 2022,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "stanford",
+   "coach": "{{sortname|David|Shaw|dab=American football}}",
+   "date": "2022-11-27",
+   "season": 2022,
+   "kind": "resigned",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Resigned"
+  },
+  {
+   "school": "tulsa",
+   "coach": "{{sortname|Philip|Montgomery}}",
+   "date": "2022-11-27",
+   "season": 2022,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "texas state",
+   "coach": "{{sortname|Jake|Spavital}}",
+   "date": "2022-11-27",
+   "season": 2022,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "western michigan",
+   "coach": "{{sortname|Tim|Lester|dab=American football coach}}",
+   "date": "2022-11-28",
+   "season": 2022,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "unlv",
+   "coach": "{{sortname|Marcus|Arroyo}}",
+   "date": "2022-11-28",
+   "season": 2022,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "kent state",
+   "coach": "{{sortname|Sean|Lewis|dab=American football}}",
+   "date": "2022-12-05",
+   "season": 2022,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired as offensive coordinator by Colorado"
+  },
+  {
+   "school": "navy",
+   "coach": "{{sortname|Ken|Niumatalolo}}",
+   "date": "2022-12-11",
+   "season": 2022,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "northwestern",
+   "coach": "Pat Fitzgerald",
+   "date": "2023-07-10",
+   "season": 2022,
+   "kind": "forced",
+   "offseason": true,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "michigan state",
+   "coach": "Mel Tucker",
+   "date": "2023-09-27",
+   "season": 2023,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "texas a m",
+   "coach": "Jimbo Fisher",
+   "date": "2023-11-12",
+   "season": 2023,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "boise state",
+   "coach": "Andy Avalos",
+   "date": "2023-11-12",
+   "season": 2023,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired<ref>{{cite web|first=Tom|last=Fornelli|url=https://www.cbssports.com/colle"
+  },
+  {
+   "school": "mississippi state",
+   "coach": "Zach Arnett",
+   "date": "2023-11-13",
+   "season": 2023,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired<ref>{{cite web|first=Chris|last=Low|url=https://www.espn.com/college-footb"
+  },
+  {
+   "school": "syracuse",
+   "coach": "Dino Babers",
+   "date": "2023-11-19",
+   "season": 2023,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "oregon state",
+   "coach": "Jonathan Smith",
+   "date": "2023-11-25",
+   "season": 2023,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Michigan State"
+  },
+  {
+   "school": "duke",
+   "coach": "| Mike Elko",
+   "date": "2023-11-27",
+   "season": 2023,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "|Hired by Texas A&M"
+  },
+  {
+   "school": "james madison",
+   "coach": "Curt Cignetti",
+   "date": "2023-11-30",
+   "season": 2023,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Indiana"
+  },
+  {
+   "school": "tulane",
+   "coach": "Willie Fritz",
+   "date": "2023-12-03",
+   "season": 2023,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Houston"
+  },
+  {
+   "school": "troy",
+   "coach": "Jon Sumrall",
+   "date": "2023-12-08",
+   "season": 2023,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Tulane"
+  },
+  {
+   "school": "san diego state",
+   "coach": "Brady Hoke",
+   "date": "2023-11-13",
+   "season": 2023,
+   "kind": "retired",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Retired (effective at end of season)"
+  },
+  {
+   "school": "new mexico",
+   "coach": "Danny Gonzales",
+   "date": "2023-11-25",
+   "season": 2023,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired<ref>{{cite web|url=https://www.espn.com/college-football/story/_/id/389804"
+  },
+  {
+   "school": "indiana",
+   "coach": "Tom Allen",
+   "date": "2023-11-26",
+   "season": 2023,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired As Defensive Coordinator/Linebackers Coach by Penn State"
+  },
+  {
+   "school": "houston",
+   "coach": "Dana Holgorsen",
+   "date": "2023-11-26",
+   "season": 2023,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "utep",
+   "coach": "Dana Dimel",
+   "date": "2023-11-26",
+   "season": 2023,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "ul monroe",
+   "coach": "Terry Bowden",
+   "date": "2023-11-26",
+   "season": 2023,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "middle tennessee",
+   "coach": "Rick Stockstill",
+   "date": "2023-11-27",
+   "season": 2023,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "nevada",
+   "coach": "Ken Wilson",
+   "date": "2023-12-01",
+   "season": 2023,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "wyoming",
+   "coach": "Craig Bohl",
+   "date": "2023-12-06",
+   "season": 2023,
+   "kind": "retired",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Retired (effective at end of season)"
+  },
+  {
+   "school": "new mexico state",
+   "coach": "Jerry Kill",
+   "date": "2023-12-23",
+   "season": 2023,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired as Consultant by Vanderbilt"
+  },
+  {
+   "school": "alabama",
+   "coach": "Nick Saban",
+   "date": "2024-01-10",
+   "season": 2023,
+   "kind": "retired",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Retired"
+  },
+  {
+   "school": "washington",
+   "coach": "Kalen DeBoer",
+   "date": "2024-01-12",
+   "season": 2023,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Alabama"
+  },
+  {
+   "school": "arizona",
+   "coach": "Jedd Fisch",
+   "date": "2024-01-14",
+   "season": 2023,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Washington"
+  },
+  {
+   "school": "south alabama",
+   "coach": "Kane Wommack",
+   "date": "2024-01-15",
+   "season": 2023,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired as co-defensive coordinator by Alabama"
+  },
+  {
+   "school": "san jose state",
+   "coach": "Brent Brennan",
+   "date": "2024-01-16",
+   "season": 2023,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Arizona"
+  },
+  {
+   "school": "buffalo",
+   "coach": "Maurice Linguist",
+   "date": "2024-01-16",
+   "season": 2023,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired as co-defensive coordinator by Alabama"
+  },
+  {
+   "school": "michigan",
+   "coach": "Jim Harbaugh",
+   "date": "2024-01-24",
+   "season": 2023,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Los Angeles Chargers"
+  },
+  {
+   "school": "boston college",
+   "coach": "Jeff Hafley",
+   "date": "2024-01-31",
+   "season": 2023,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired as defensive coordinator by Green Bay Packers"
+  },
+  {
+   "school": "ucla",
+   "coach": "Chip Kelly",
+   "date": "2024-02-09",
+   "season": 2023,
+   "kind": "left",
+   "offseason": true,
+   "in_season": false,
+   "reason": "Hired as offensive coordinator by Ohio State"
+  },
+  {
+   "school": "georgia state",
+   "coach": "Shawn Elliott",
+   "date": "2024-02-15",
+   "season": 2023,
+   "kind": "left",
+   "offseason": true,
+   "in_season": false,
+   "reason": "Hired as tight ends coach by South Carolina"
+  },
+  {
+   "school": "utah state",
+   "coach": "Blake Anderson",
+   "date": "2024-07-18",
+   "season": 2023,
+   "kind": "forced",
+   "offseason": true,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "east carolina",
+   "coach": "Mike Houston",
+   "date": "2024-10-20",
+   "season": 2024,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "southern miss",
+   "coach": "Will Hall",
+   "date": "2024-10-20",
+   "season": 2024,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "rice",
+   "coach": "Mike Bloomgren",
+   "date": "2024-10-27",
+   "season": 2024,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "kennesaw state",
+   "coach": "Brian Bohannon",
+   "date": "2024-11-10",
+   "season": 2024,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "ball state",
+   "coach": "Mike Neu",
+   "date": "2024-11-16",
+   "season": 2024,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "temple",
+   "coach": "Stan Drayton",
+   "date": "2024-11-17",
+   "season": 2024,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "umass",
+   "coach": "Don Brown",
+   "date": "2024-11-18",
+   "season": 2024,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "florida atlantic",
+   "coach": "Tom Herman",
+   "date": "2024-11-18",
+   "season": 2024,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "charlotte",
+   "coach": "Biff Poggi",
+   "date": "2024-11-18",
+   "season": 2024,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "tulsa",
+   "coach": "Kevin Wilson",
+   "date": "2024-11-24",
+   "season": 2024,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "north carolina",
+   "coach": "Mack Brown",
+   "date": "2024-11-26",
+   "season": 2024,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "west virginia",
+   "coach": "Neal Brown",
+   "date": "2024-12-01",
+   "season": 2024,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "sam houston",
+   "coach": "K. C. Keeler",
+   "date": "2024-12-01",
+   "season": 2024,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Temple"
+  },
+  {
+   "school": "ohio",
+   "coach": "Tim Albin",
+   "date": "2024-12-07",
+   "season": 2024,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Charlotte"
+  },
+  {
+   "school": "marshall",
+   "coach": "Charles Huff",
+   "date": "2024-12-08",
+   "season": 2024,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Southern Miss"
+  },
+  {
+   "school": "unlv",
+   "coach": "Barry Odom",
+   "date": "2024-12-08",
+   "season": 2024,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Purdue"
+  },
+  {
+   "school": "jacksonville state",
+   "coach": "Rich Rodriguez",
+   "date": "2024-12-12",
+   "season": 2024,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by West Virginia"
+  },
+  {
+   "school": "washington state",
+   "coach": "Jake Dickert",
+   "date": "2024-12-18",
+   "season": 2024,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Wake Forest"
+  },
+  {
+   "school": "central michigan",
+   "coach": "Jim McElwain",
+   "date": "2024-11-20",
+   "season": 2024,
+   "kind": "retired",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Retired"
+  },
+  {
+   "school": "ucf",
+   "coach": "Gus Malzahn",
+   "date": "2024-11-30",
+   "season": 2024,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired as offensive coordinator by Florida State"
+  },
+  {
+   "school": "purdue",
+   "coach": "Ryan Walters",
+   "date": "2024-12-01",
+   "season": 2024,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "fiu",
+   "coach": "Mike MacIntyre",
+   "date": "2024-12-01",
+   "season": 2024,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "app state",
+   "coach": "Shawn Clark",
+   "date": "2024-12-02",
+   "season": 2024,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "new mexico",
+   "coach": "Bronco Mendenhall",
+   "date": "2024-12-06",
+   "season": 2024,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Utah State"
+  },
+  {
+   "school": "wake forest",
+   "coach": "Dave Clawson",
+   "date": "2024-12-16",
+   "season": 2024,
+   "kind": "resigned",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Resigned"
+  },
+  {
+   "school": "bowling green",
+   "coach": "Scot Loeffler",
+   "date": "2025-02-28",
+   "season": 2024,
+   "kind": "left",
+   "offseason": true,
+   "in_season": false,
+   "reason": "Hired as QB coach by Philadelphia Eagles"
+  },
+  {
+   "school": "stanford",
+   "coach": "Troy Taylor",
+   "date": "2025-03-25",
+   "season": 2024,
+   "kind": "forced",
+   "offseason": true,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "kent state",
+   "coach": "Kenni Burns",
+   "date": "2025-04-11",
+   "season": 2024,
+   "kind": "forced",
+   "offseason": true,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "virginia tech",
+   "coach": "Brent Pry",
+   "date": "2025-09-14",
+   "season": 2025,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "ucla",
+   "coach": "DeShaun Foster",
+   "date": "2025-09-14",
+   "season": 2025,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "oklahoma state",
+   "coach": "Mike Gundy",
+   "date": "2025-09-23",
+   "season": 2025,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "arkansas",
+   "coach": "Sam Pittman",
+   "date": "2025-09-28",
+   "season": 2025,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "oregon state",
+   "coach": "Trent Bray",
+   "date": "2025-10-12",
+   "season": 2025,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "penn state",
+   "coach": "James Franklin",
+   "date": "2025-10-12",
+   "season": 2025,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "uab",
+   "coach": "Trent Dilfer",
+   "date": "2025-10-12",
+   "season": 2025,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "florida",
+   "coach": "Billy Napier",
+   "date": "2025-10-19",
+   "season": 2025,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "colorado state",
+   "coach": "Jay Norvell",
+   "date": "2025-10-19",
+   "season": 2025,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "lsu",
+   "coach": "Brian Kelly",
+   "date": "2025-10-26",
+   "season": 2025,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "auburn",
+   "coach": "Hugh Freeze",
+   "date": "2025-11-02",
+   "season": 2025,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": true,
+   "reason": "Fired"
+  },
+  {
+   "school": "california",
+   "coach": "Justin Wilcox",
+   "date": "2025-11-23",
+   "season": 2025,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "north texas",
+   "coach": "Eric Morris",
+   "date": "2025-11-25",
+   "season": 2025,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Oklahoma State"
+  },
+  {
+   "school": "uconn",
+   "coach": "Jim L. Mora",
+   "date": "2025-11-26",
+   "season": 2025,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Colorado State"
+  },
+  {
+   "school": "south florida",
+   "coach": "Alex Golesh",
+   "date": "2025-11-30",
+   "season": 2025,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Auburn"
+  },
+  {
+   "school": "memphis",
+   "coach": "Ryan Silverfield",
+   "date": "2025-11-30",
+   "season": 2025,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Arkansas"
+  },
+  {
+   "school": "coastal carolina",
+   "coach": "Tim Beck",
+   "date": "2025-11-30",
+   "season": 2025,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "ole miss",
+   "coach": "Lane Kiffin",
+   "date": "2025-11-30",
+   "season": 2025,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by LSU"
+  },
+  {
+   "school": "washington state",
+   "coach": "Jimmy Rogers",
+   "date": "2025-12-05",
+   "season": 2025,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Iowa State"
+  },
+  {
+   "school": "southern miss",
+   "coach": "Charles Huff",
+   "date": "2025-12-06",
+   "season": 2025,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Memphis"
+  },
+  {
+   "school": "toledo",
+   "coach": "Jason Candle",
+   "date": "2025-12-06",
+   "season": 2025,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by UConn"
+  },
+  {
+   "school": "michigan",
+   "coach": "Sherrone Moore",
+   "date": "2025-12-10",
+   "season": 2025,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "missouri state",
+   "coach": "Ryan Beard",
+   "date": "2025-12-11",
+   "season": 2025,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Coastal Carolina"
+  },
+  {
+   "school": "utah",
+   "coach": "Kyle Whittingham",
+   "date": "2025-12-12",
+   "season": 2025,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Stepped down"
+  },
+  {
+   "school": "ohio",
+   "coach": "Brian Smith",
+   "date": "2025-12-17",
+   "season": 2025,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "tulane",
+   "coach": "Jon Sumrall",
+   "date": "2025-11-30",
+   "season": 2025,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Florida"
+  },
+  {
+   "school": "michigan state",
+   "coach": "Jonathan Smith",
+   "date": "2025-11-30",
+   "season": 2025,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "kentucky",
+   "coach": "Mark Stoops",
+   "date": "2025-11-30",
+   "season": 2025,
+   "kind": "forced",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Fired"
+  },
+  {
+   "school": "kansas state",
+   "coach": "Chris Klieman",
+   "date": "2025-12-03",
+   "season": 2025,
+   "kind": "retired",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Retired"
+  },
+  {
+   "school": "iowa state",
+   "coach": "Matt Campbell",
+   "date": "2025-12-05",
+   "season": 2025,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by Penn State"
+  },
+  {
+   "school": "james madison",
+   "coach": "Bob Chesney",
+   "date": "2025-12-06",
+   "season": 2025,
+   "kind": "left",
+   "offseason": false,
+   "in_season": false,
+   "reason": "Hired by UCLA"
+  },
+  {
+   "school": "northern illinois",
+   "coach": "Thomas Hammock",
+   "date": "2026-02-18",
+   "season": 2025,
+   "kind": "left",
+   "offseason": true,
+   "in_season": false,
+   "reason": "Hired as RB coach by Seattle Seahawks"
+  }
+ ],
+ "unmatched": []
+}
