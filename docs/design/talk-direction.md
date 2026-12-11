@@ -1,6 +1,6 @@
 # Talks with a person, not a checklist
 
-Design, 2026-12-10 (thread "Make talks human, not checklists"). Cain agreed to the problem at 22:43 UTC ("it does") and to all fourteen items at 23:20 UTC ("agreed"). Every size and the lanes are proposed, not confirmed. TD2 built 2026-12-11 (section 6, "TD2 built"); the rest not built. Items 15 to 28 (section 12) were the night's proxy picks on 2026-12-11, and Cain confirmed all of them at 11:16 UTC ("it's fine").
+Design, 2026-12-10 (thread "Make talks human, not checklists"). Cain agreed to the problem at 22:43 UTC ("it does") and to all fourteen items at 23:20 UTC ("agreed"). Every size and the lanes are proposed, not confirmed. TD2 built 2026-12-11 (section 6, "TD2 built"); TD3, TD4 and TD6 built 2026-12-11 (section 6, "TD3 built", "TD4 built", "TD6 built"); the rest not built. Items 15 to 28 (section 12) were the night's proxy picks on 2026-12-11, and Cain confirmed all of them at 11:16 UTC ("it's fine").
 
 ## 1. Cain's words
 
@@ -218,6 +218,23 @@ Claude's picks, proposed, not confirmed:
 9. Every point on his sheet is asked in your own voice (`talk_points::idea`), never its third-person or calendar label.
 10. The top of your read is asked as a question about that want ("How do you see your role here?"), never "Talk to me about the money. What would that look like for you?".
 11. Support heads are asked about their department, a coordinator about his side of the ball, and a coach at another program who isn't interviewing about the league.
+
+### TD3 built (2026-12-11)
+
+Items 1, 2, 6 and 7, in `talk/direction.rs` (the subjects, the ear's `Steer`, the kept `Kept`, `keep`, `moment`, `urgent`), the ask gate in `Conversation::turn`, `talks::one_on_one_open` (what he came in with held) and `talk::held_moment`, the ear's form and rules, the cards, `VOICE_RULES` and the ideas (`view.rs`); how it works in `docs/reference/how-it-works/live-talks.md`, "Your lead". TD1's two gaps close with it: in a one-on-one you called he no longer opens on his own business, and a line that takes the talk where you want it counts as pushing past a stronger man's lead.
+
+Claude's picks, proposed, not confirmed:
+
+1. Six subjects a talk is steered by (him, football, money, his future, school, the program), read from the ear beside the acts. Coarse on purpose: people steer by parts of life, never by the game's topics. Each question topic and each want maps to one (`of_topic`, `of_want`); what he wants, a case, the rules, the grapevine and an open floor map to none.
+2. A plain question sets no direction. A question of yours on another subject than the one you set moves the talk there, and one on something you put off or closed opens it again.
+3. His moment: the floor, the talk on the ask's subject, the wrap-up (a talk's last two lines, `WRAP_LINES`), his own talk, or it can't wait. A closed subject stays closed even on the floor.
+4. In a talk you lead with no subject set, a line of yours that asks him something gets his answer and no ask of his; a line that asks nothing is a pause, his moment. Close men and talks with no lead read keep the old rule, within your direction.
+5. "From your second line on" stays in every talk: in his own talk his opening already says what he came for, so his first ask comes after your first line.
+6. Can't wait: the spec's 0.5 and 7 days. The clocks read are his job decided in this very talk and a dated point on a player's fact sheet on the want's subject; other kinds of people have no dated clock yet (`GAPS.md`).
+7. What he came into a one-on-one you called with (his own point when it leads, his question whether you're staying, his ask for your word) is held on the typed path and said at his moment; an open case, or trouble or his life pressing on him, comes on his first answer.
+8. A direction counts as pushing past a stronger man's lead whatever it names.
+9. Card words: "He wants to talk about you and your life now: stay on it, and keep your own business for when he moves on or gives you room"; "He put off football for later in the talk: leave it until he gets there or gives you room"; "He doesn't want to talk about football today: leave it alone unless it can't wait". "Heard as": "your lead: him now, football later".
+10. The ideas under the box drop an idea on a subject you put off or closed, in an interview and from his top want.
 
 ### TD6 built (2026-12-11)
 

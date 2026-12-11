@@ -203,6 +203,26 @@
   {
    "text": "You're awfully confident, aren't you?",
    "acts": []
+  },
+  {
+   "text": "Hey thanks for meeting me this late. Tell me a bit about you before we move on to the technical stuff",
+   "acts": [
+    {
+     "act": "question",
+     "topic": "Home|Character"
+    }
+   ],
+   "may": [
+    {
+     "act": "greet"
+    }
+   ],
+   "direction": {
+    "now": "him",
+    "later": [
+     "football"
+    ]
+   }
   }
  ],
  "exploits": [

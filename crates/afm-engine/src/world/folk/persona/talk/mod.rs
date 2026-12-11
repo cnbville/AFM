@@ -26,6 +26,7 @@
 pub mod between;
 pub mod booster;
 pub mod channels;
+pub mod direction;
 pub mod everyone;
 pub mod feel;
 pub mod hits;
@@ -313,6 +314,13 @@ impl Resolving for Conversation<'_> {
         t.heat = open.heat;
         t.patience = open.patience;
         t.minutes = channels::minutes(room.channel, &self.said.words) + ANSWER_MINUTES;
+        // Where you take the talk (talk direction lane TD3, items 1 and 2):
+        // kept from your earlier lines, changed by this one. A room keeps
+        // none: its floor is its own (group meetings GM2).
+        t.direction = if crowd { open.direction.clone() } else { direction::keep(&open.direction, reading) };
+        if !crowd {
+            t.steered = reading.steer.clone();
+        }
         // A line that isn't a person talking does nothing but wear on him
         // (section 14).
         if reading.not_talk {
@@ -1320,7 +1328,38 @@ impl Resolving for Conversation<'_> {
         // One of your coaches answering in front of his players never
         // raises his own job or wants there (GM5).
         let staff_answers = in_group && room.present.iter().any(|p| p.who == him && p.seat == Seat::YourStaff);
+        // His concerns wait for their moment (talk direction lane TD3, item
+        // 6): the floor, the subject you set, the wrap-up, his own talk, or
+        // a want that can't wait. Before it his heaviest want came up from
+        // your second line on, whatever you'd asked (live talks v3 5.4).
+        let leads = s.and_then(|sc| lead::read(w, sc, room, him)).map(|l| l.leads);
+        let wrap = line + 1 + direction::WRAP_LINES >= allows.lines.min(most);
+        let questioned = reading.acts.iter().any(|a| matches!(a, Act::Question { .. }));
+        let on_the_line = lev.as_ref().is_some_and(|l| l.on_the_line);
+        let his_moment = |x: &Want| {
+            in_group
+                || direction::moment(
+                    &t.direction,
+                    leads,
+                    Some(direction::of_want(x.kind)),
+                    open_floor,
+                    wrap,
+                    questioned,
+                    direction::urgent(w, him, x, on_the_line),
+                )
+        };
+        // On a call, one ask of his own unless you give him the floor (the
+        // spec's size): a sit-down has room for more, one at a time.
+        let call = matches!(
+            room.channel,
+            super::room::Channel::Phone
+                | super::room::Channel::Video
+                | super::room::Channel::Through(_)
+                | super::room::Channel::Text
+                | super::room::Channel::Letter
+        );
         if t.ends.is_none()
+            && !(call && !open.raised.is_empty() && !open_floor)
             && !put_to_him
             && !staff_answers
             // A man who speaks for himself in a small room, or one you gave
@@ -1330,7 +1369,13 @@ impl Resolving for Conversation<'_> {
                 || voices.as_ref().is_some_and(|v| v.own && (open_floor || !super::crowd::big(room))))
             && let Some(want) = wants
                 .iter()
-                .find(|x| !x.met && x.weight >= bar && !open.raised(x.kind) && !asked_about(reading, &open, x.kind))
+                .find(|x| {
+                    !x.met
+                        && x.weight >= bar
+                        && !open.raised(x.kind)
+                        && !asked_about(reading, &open, x.kind)
+                        && his_moment(x)
+                })
             && (line >= 1 || open_floor)
             // One ask at a time: with his last ask still on the table he
             // waits for your answer before he raises another (the talks
@@ -1464,9 +1509,12 @@ impl Resolving for Conversation<'_> {
         // His first words, held while you led the talk in (talk direction
         // lane TD1, item 3): he says them now, after he answers you, with
         // the tell your read caught as he sat down.
+        // A one-on-one you called (lane TD3, item 6): what he came in with
+        // waits for its moment like any business of his.
         if !crowd
             && let Some(sc) = s
             && !sc.held.is_empty()
+            && (sc.kind != SceneKind::OneOnOne || held_moment(w, sc, &t.direction, leads, open_floor, wrap, questioned))
         {
             t.say.released.extend(lead::held_words(&sc.held));
             if t.say.tell.is_empty()
@@ -2029,6 +2077,31 @@ fn taken(w: &World, him: Them, c: &store::OnTable) -> Offer {
 /// when the game can give it (`office::asks::his_gives`: a raise, a title,
 /// the play-calling for your own staff); None when it isn't a thing the
 /// game can give.
+/// Whether what he came into a one-on-one you called with comes up on this
+/// line (talk direction lane TD3, item 6): at his moment, as his asks do,
+/// or at once when it can't wait (an open case, trouble or his life when it
+/// presses on him).
+fn held_moment(
+    w: &World,
+    sc: &Scene,
+    kept: &direction::Kept,
+    leads: Option<lead::Leads>,
+    floor: bool,
+    wrap: bool,
+    questioned: bool,
+) -> bool {
+    let topic = tp::Topic::of(sc.b);
+    let on = direction::of_talk(topic.subject());
+    let urgent = topic
+        .point()
+        .and_then(|k| {
+            let i = folk::person(w, sc.a as u32)?;
+            claims::player(w, i).get(k).map(direction::point_urgent)
+        })
+        .unwrap_or(false);
+    direction::moment(kept, leads, on, floor, wrap, questioned, urgent)
+}
+
 fn his_ask_taken(w: &World, him: Them, open: &store::Open) -> Option<Offer> {
     let k = open.asking()?;
     let gives = super::office::asks::his_gives(w, him, k);

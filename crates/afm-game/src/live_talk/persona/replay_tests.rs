@@ -124,6 +124,11 @@ fn script(facet: &str) -> &'static str {
         "player" => {
             "How are you doing, really?|I know you want more snaps. Tell me what you think you need to work on.|You'll get your shot, but you have to earn it in practice.|Anything going on at home I should know about?|Good talk. My door's always open."
         }
+        // Your lead (talk direction TD3): no football today, and his own
+        // business waits for the floor.
+        "mom" => {
+            "No football today. How's your mom doing?|That's good to hear. How's school going?|Anything you want to ask me?"
+        }
         "family" => {
             "How's your family doing?|How's your mom?|Where are you from originally?|I grew up in a small town too. My dad worked at the mill.|Do you have any brothers or sisters?|What do you do on your off days?|Do you have any brothers or sisters?|Good talk, see you at practice."
         }
@@ -293,6 +298,12 @@ fn open(facet: &str) -> Option<(Game, u32)> {
         "player" => {
             let (mut g, _, him) = game("replay-player", true);
             let id = talk(&mut g, him, "role");
+            Some((g, id))
+        }
+        // A backup who wants more snaps, called in: no football today.
+        "mom" => {
+            let (mut g, _, him) = game("replay-mom", true);
+            let id = talk(&mut g, him, "life");
             Some((g, id))
         }
         // Personal talk (2026-11-17): a check-in about his life.
@@ -759,6 +770,7 @@ const FACETS: &[&str] = &[
     "donte_yes",
     "merez",
     "finley",
+    "mom",
     "lampkins_work",
     "donte_haggle",
     "word",

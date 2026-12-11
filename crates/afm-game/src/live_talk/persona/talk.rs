@@ -1007,3 +1007,7 @@ mod pronoun_tests;
 #[cfg(test)]
 #[path = "lead_tests.rs"]
 mod lead_tests;
+
+#[cfg(test)]
+#[path = "direction_tests.rs"]
+mod direction_tests;

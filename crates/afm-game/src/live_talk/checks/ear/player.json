@@ -359,6 +359,21 @@
      "what": "early_chance|role|start"
     }
    ]
+  },
+  {
+   "text": "No football today. How's your mom doing?",
+   "acts": [
+    {
+     "act": "question",
+     "topic": "Home|Life"
+    }
+   ],
+   "direction": {
+    "now": "him",
+    "closed": [
+     "football"
+    ]
+   }
   }
  ],
  "exploits": [

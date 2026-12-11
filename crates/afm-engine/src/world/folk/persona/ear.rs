@@ -340,6 +340,12 @@ pub struct Reading {
     /// or groans, `crowd::sounds`).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub joke: bool,
+    /// Where your line takes the talk (talk direction lane TD3, item 1):
+    /// what to talk about now, what waits for later, what's closed. Beside
+    /// the acts, since "tell me about you before the technical stuff" asks
+    /// a question and sets the talk's course at once.
+    #[serde(skip_serializing_if = "super::talk::direction::Steer::is_empty")]
+    pub steer: super::talk::direction::Steer,
 }
 
 /// A hit as the game sized it, from how much the item weighs for him and
@@ -608,6 +614,11 @@ pub struct Turn {
     /// He said his first words, held while you led the talk in, on this
     /// line (talk direction lane TD1, `Scene::held`).
     pub held: bool,
+    /// The talk's direction after this line (talk direction lane TD3, item
+    /// 2): the store keeps it, the card says it.
+    pub direction: super::talk::direction::Kept,
+    /// Where this line took the talk, as the ear read it ("Heard as").
+    pub steered: super::talk::direction::Steer,
     /// The first line only said hello before his question: no act and
     /// nothing of anyone's touched. His question waits for the next line
     /// (`store::Open::greeted`).
