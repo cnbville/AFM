@@ -299,7 +299,7 @@ pub fn start(w: &mut World, p: usize, name: u32, donor: u32, what: &str, severit
     let id = w.capital.id();
     let dname = w.capital.donor(donor).map_or_else(String::new, |x| x.name.clone());
     let named = w.capital.names.iter().find(|n| n.id == name).map_or_else(String::new, |n| n.words(w));
-    let text = format!("{dname} {what}. His name is on {named}.");
+    let text = scenes::donor_pro(w, donor).say(&format!("{dname} {what}. His name is on {named}."));
     let e = crate::world::finance::story(w, Level::College, Loudness::Big, text).program(p);
     crate::world::finance::post(w, e);
     let mut s = Scene::new(SceneKind::Capital, d, format!("The name on {named}"));
@@ -346,17 +346,19 @@ pub(crate) fn open(w: &mut World, _prog: usize, s: &mut Scene) {
     } else {
         "The president's office would rather ride it out."
     };
-    s.narrate(format!("{dname} {}. His name is on {named}. {lean}", x.what));
+    // The donor's own words: a woman's name scandal says "her name".
+    let pro = scenes::donor_pro(w, x.donor);
+    s.narrate(pro.say(&format!("{dname} {}. His name is on {named}. {lean}", x.what)));
     if open > 0.0 {
-        s.narrate("He still owes on his pledge. Take his name down and that money may go with him.");
+        s.narrate(pro.say("He still owes on his pledge. Take his name down and that money may go with him."));
     }
     let circle = w.capital.donor(x.donor).and_then(|d| d.in_circle()).and_then(|c| w.capital.circle(c));
     if let Some(c) = circle {
-        s.narrate(format!("His friends from {} are watching what you do.", c.name));
+        s.narrate(pro.say(&format!("His friends from {} are watching what you do.", c.name)));
     }
     s.picks.clear();
-    scenes::final_pick(s, NAME_DOWN, "Take his name down", "His circle cools; the press approves");
-    scenes::final_pick(s, NAME_KEEP, "Keep his name up", "He remembers; the questions keep coming");
+    scenes::final_pick(s, NAME_DOWN, &pro.say("Take his name down"), &pro.say("His circle cools; the press approves"));
+    scenes::final_pick(s, NAME_KEEP, &pro.say("Keep his name up"), &pro.say("He remembers; the questions keep coming"));
     s.pick(NAME_LEAVE, "Leave it to the university", "Defer", "", "The president's office decides");
 }
 
@@ -440,7 +442,11 @@ pub fn decide(w: &mut World, id: u32, down: bool, yours: bool) -> String {
             }
         }
         w.folk.mine.nudge(ad, DOWN_TRUST);
-        let more = if pulled { " He pulls what was left of his pledge." } else { "" };
+        let more = if pulled {
+            scenes::donor_pro(w, x.donor).say(" He pulls what was left of his pledge.")
+        } else {
+            String::new()
+        };
         format!("{who} takes {dname}'s name off {named}. The press approves.{more}")
     } else {
         if let Some(c) = me {

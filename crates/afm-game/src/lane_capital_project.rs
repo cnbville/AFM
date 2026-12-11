@@ -206,6 +206,7 @@ fn view(w: &World) -> Reply {
                 "words": n.words(w), "room": n.room.and_then(Room::from_index).map(|r| r.words()),
                 "since": n.since, "down": n.down.map(iso),
                 "donor": w.capital.donor(n.donor).map(|d| d.name.clone()),
+                "she": w.capital.donor(n.donor).is_some_and(|d| d.she),
             })
         })
         .collect();
@@ -219,19 +220,21 @@ fn view(w: &World) -> Reply {
             let met = d.bond(you).map_or(0, |b| b.met);
             let read = screen::catch_read(w, prog, d, met);
             let catch = w.capital.catches.iter().find(|c| c.pledge == q.id && c.called.is_some());
+            // The donor's ask in the donor's own words ("her nephew's walk-on spot").
+            let pro = afm_engine::world::pronoun::Pro::of_she(d.she);
             let (state, call) = match (q.pulled.is_some(), catch) {
                 (true, _) => ("pulled", Value::Null),
                 (_, Some(c)) if c.answer.is_none() => (
                     "call",
                     json!({
-                        "id": c.id, "ask": c.kind.words(),
+                        "id": c.id, "ask": pro.say(c.kind.words()),
                         "by": c.called.map(|x| iso(x.add(gifts::CATCH_DAYS))),
                         "adWinces": c.kind == CatchKind::SayInHire,
                         "mayPull": read == "Likes to collect.",
                     }),
                 ),
-                (_, Some(c)) if c.answer == Some(true) => ("granted", json!({ "ask": c.kind.words() })),
-                (_, Some(c)) => ("refused", json!({ "ask": c.kind.words() })),
+                (_, Some(c)) if c.answer == Some(true) => ("granted", json!({ "ask": pro.say(c.kind.words()) })),
+                (_, Some(c)) => ("refused", json!({ "ask": pro.say(c.kind.words()) })),
                 _ => ("quiet", Value::Null),
             };
             let waiting = state == "call";
@@ -239,7 +242,7 @@ fn view(w: &World) -> Reply {
                 q.total,
                 waiting,
                 json!({
-                    "donor": d.id, "name": d.name, "business": d.business, "state": state, "call": call,
+                    "donor": d.id, "name": d.name, "she": d.she, "business": pro.say(&d.business), "state": state, "call": call,
                     "read": read,
                     "tied": q.tied == Some(you),
                     "share": pct(q.total / x.goal.max(1.0)),

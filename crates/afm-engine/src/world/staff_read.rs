@@ -134,6 +134,9 @@ pub struct Member {
     pub job: Job,
     pub dept: Dept,
     pub name: String,
+    /// A woman (a support department's people can be): the screens' she
+    /// and her (`pronoun::Pro::of_she`).
+    pub she: bool,
     pub title: String,
     /// A coach the world keeps: his page.
     pub coach: Option<usize>,
@@ -572,6 +575,7 @@ pub fn support_people(w: &World, team: Team) -> Vec<(Job, staffing::Drawn, Optio
                     key: who,
                     who,
                     name: a.name.clone(),
+                    she: a.she,
                     title: a.job.title().to_string(),
                     age: (w.year - a.born).max(18) as u32,
                     since: a.since,
@@ -710,6 +714,7 @@ pub fn members(w: &World) -> Vec<Member> {
             job: Job::Coach(role),
             dept: Dept::Coaches,
             name: co.name.clone(),
+            she: false,
             title,
             coach: Some(c),
             hs: None,
@@ -741,6 +746,7 @@ pub fn members(w: &World) -> Vec<Member> {
                     job: Job::HsCoach,
                     dept: Dept::Coaches,
                     name: a.name.clone(),
+                    she: false,
                     title,
                     coach: None,
                     hs: Some(i),
@@ -800,6 +806,7 @@ pub fn members(w: &World) -> Vec<Member> {
                     job,
                     dept,
                     name: d.name,
+                    she: d.she,
                     title: d.title,
                     coach: None,
                     hs: None,
@@ -839,6 +846,7 @@ pub fn members(w: &World) -> Vec<Member> {
                         job,
                         dept,
                         name: st.name.clone(),
+                        she: st.she,
                         title: title.to_string(),
                         coach: None,
                         hs: None,
@@ -875,6 +883,7 @@ fn support_members(w: &World, team: Team, v: &mut Vec<Member>) {
             job,
             dept,
             name: d.name,
+            she: d.she,
             title: d.title,
             coach: None,
             hs: None,
@@ -1419,7 +1428,8 @@ pub fn rests_on(w: &World, m: &Member, f: usize) -> String {
         "motivation" | "relationships" if !players.is_empty() => {
             let happy = players.iter().filter(|&&i| w.people[i].mood > 0.15).count();
             let sour = players.iter().filter(|&&i| w.people[i].mood < -0.15).count();
-            format!("His players: {happy} of {} happy, {sour} unhappy", players.len())
+            let his = crate::world::pronoun::Pro::of_she(m.she).his_cap();
+            format!("{his} players: {happy} of {} happy, {sour} unhappy", players.len())
         }
         "discipline" | "life" if !players.is_empty() => {
             let trouble = players.iter().filter(|&&i| w.people[i].incident).count();

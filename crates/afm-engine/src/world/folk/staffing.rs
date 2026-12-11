@@ -208,6 +208,9 @@ pub struct Drawn {
     /// is a new person).
     pub who: u64,
     pub name: String,
+    /// A woman: only the departments' stored people can be one; the drawn
+    /// rows are men, as the names they are drawn with.
+    pub she: bool,
     pub title: String,
     pub age: u32,
     pub since: i32,
@@ -367,6 +370,7 @@ pub(crate) fn draw_person(w: &World, key: u64, title: &str, pay: f64, subject: O
         key,
         who: k,
         name,
+        she: false,
         title: title.to_string(),
         age,
         since,
@@ -385,6 +389,7 @@ fn real_person(w: &World, c: usize, title: String, pay: f64) -> Drawn {
         key,
         who: key,
         name: co.name.clone(),
+        she: false,
         title,
         age: co.age_on(w.today),
         since,
@@ -1006,7 +1011,7 @@ fn meet_pick(w: &World, s: &mut Scene, c: usize, role: Role) {
     if let Some((code, label)) = super::backers::meet_pick(w, c, coordinator)
         && s.picks.iter().all(|p| p.code != code)
     {
-        s.pick(code, label, "Hand him something", "calm", "Keeps your word to the booster. A proud candidate notices.");
+        s.pick(code, label, "Give something", "calm", "Keeps your word to the booster. A proud candidate notices.");
     }
 }
 
@@ -1247,7 +1252,7 @@ fn firing_open(w: &mut World, s: &mut Scene) {
         } else {
             "Tell him straight: it's the results"
         },
-        "Tell him straight",
+        "Tell it straight",
         "calm",
         "He doesn't like it, but he respects it.",
     );
@@ -1407,7 +1412,7 @@ fn proposal_open(w: &mut World, s: &mut Scene) {
             s.pick(
                 75,
                 format!("Do it: start {}", w.people[yi].name),
-                "Hand him something",
+                "Give something",
                 "firm",
                 "Your depth chart changes. The young player lifts; the veteran stews.",
             );
@@ -1421,7 +1426,7 @@ fn proposal_open(w: &mut World, s: &mut Scene) {
             s.pick(
                 77,
                 "No. The veteran earned it.",
-                "Tell him straight",
+                "Tell it straight",
                 "calm",
                 "Your coach is overruled; the veteran never knows.",
             );
@@ -1446,7 +1451,7 @@ fn proposal_open(w: &mut World, s: &mut Scene) {
             };
             s.them("Head trainer", format!("{why} A week off now saves us a month later."), None);
             s.pick(78, "Rest him", "Listen", "calm", "He sits a week. Lower risk of a soft-tissue injury.");
-            s.pick(79, "He plays", "Tell him straight", "firm", "He plays; the risk is yours.");
+            s.pick(79, "He plays", "Tell it straight", "firm", "He plays; the risk is yours.");
         }
         _ => s.end(),
     }
