@@ -664,7 +664,16 @@ fn a_mans_sign_is_kept_line_to_line_and_the_guess_reads_what_you_saw() {
     assert_eq!(c.signs.len(), crowd::players(&w, &room).len());
     conv.apply(&mut w, &t);
     let o = store::open(&w, sid).unwrap();
-    assert_eq!(o.signs, c.signs);
+    // The men who answered looked up to speak (`a_man_who_answers_looked_up`).
+    let spoke: Vec<Them> = t.speaker.map(|x| x.0).into_iter().chain(c.second).collect();
+    assert_eq!(o.signs.len(), c.signs.len());
+    for (kept, shown) in o.signs.iter().zip(&c.signs) {
+        if spoke.contains(&shown.who) {
+            assert_eq!(kept.sign, Sign::Still, "{kept:?}");
+        } else {
+            assert_eq!(kept, shown);
+        }
+    }
     assert!(o.signs.iter().all(|s| s.since <= 1), "{:?}", o.signs);
     // The summary guesses from what you saw: a phone out, never a man who
     // kept his face still however the meeting cooled him.
@@ -688,6 +697,36 @@ fn a_mans_sign_is_kept_line_to_line_and_the_guess_reads_what_you_saw() {
     let name = |id: u32| w.people[person(&w, id).unwrap()].name.clone();
     assert!(guess.contains(&name(ids[6])), "{all}");
     assert!(!guess.contains(&name(ids[4])), "{all}");
+}
+
+#[test]
+fn a_man_who_answers_looked_up_so_his_next_sign_is_new() {
+    use crate::world::folk::persona::room::Seat;
+    use crowd::Sign;
+    let (mut w, ids) = team(8);
+    let (sid, room) = meeting(&mut w);
+    calm_room(&mut w, &room);
+    let him = Them::Player(ids[2]);
+    let other = Them::Player(ids[5]);
+    // He has been looking at the floor since the opening, and answers this
+    // line by name; another man keeps his eyes down and says nothing.
+    let conv = said(sid, "Marcus, what do you need from us?", Reading::default());
+    let mut t = conv.turn(&w, &room, &conv.said.reading);
+    t.speaker = Some((him, Seat::Listener));
+    if let Some(c) = t.crowd.as_mut() {
+        c.second = None;
+        for s in c.signs.iter_mut().filter(|s| s.who == him || s.who == other) {
+            (s.sign, s.since, s.size) = (Sign::EyesDown, 0, 0.2);
+        }
+    }
+    conv.apply(&mut w, &t);
+    let o = store::open(&w, sid).unwrap();
+    // He looked up to speak: what he shows next is new, so the scene never
+    // says he "still hasn't looked up"; the man who said nothing still has.
+    let kept = shown(&o.signs, him);
+    assert_eq!((kept.sign, kept.since), (Sign::Still, o.lines), "{kept:?}");
+    let quiet = shown(&o.signs, other);
+    assert_eq!((quiet.sign, quiet.since), (Sign::EyesDown, 0), "{quiet:?}");
 }
 
 // ---------- group meetings GM1 ----------

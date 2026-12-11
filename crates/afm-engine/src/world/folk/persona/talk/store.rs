@@ -319,8 +319,32 @@ pub fn advance(w: &mut World, scene: u32, room: &Room, t: &Turn, said: &Said, po
                 o.held_back.push(*x);
             }
         }
-        // What each man shows after this line (GM3).
-        o.signs = c.signs.clone();
+        // What each man shows after this line (GM3). A man who answered it
+        // looked up to speak, so whatever he shows next starts new: never
+        // "still hasn't looked up" the line after he answered you (the
+        // replay with GM5 in: a linebacker asked by name to lead the d-line
+        // answered, and the next line said he still hadn't looked up).
+        let spoke: Vec<Them> = t.speaker.map(|x| x.0).into_iter().chain(c.second).collect();
+        o.signs = c
+            .signs
+            .iter()
+            .map(|x| {
+                if spoke.contains(&x.who) {
+                    use super::super::crowd::{Cause, Shown, Sign};
+                    Shown {
+                        sign: Sign::Still,
+                        why: Cause::Meeting,
+                        since: o.lines,
+                        size: 0.0,
+                        with: None,
+                        look: None,
+                        ..*x
+                    }
+                } else {
+                    *x
+                }
+            })
+            .collect();
     }
     for act in &said.reading.acts {
         if let Act::Question { topic, about, .. } = act {
