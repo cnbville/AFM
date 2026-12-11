@@ -107,7 +107,9 @@ pub fn items(w: &World, him: Them, wants: &[Want]) -> Vec<(Item, String)> {
         if p.kept == Some(true) && p.made.days_to(w.today) > 365 {
             continue;
         }
-        out.push((Item::Promise(k as u32), format!("your promise to him ({state}): {}", p.kind.words())));
+        // The promise's own words (a promise in your own words read "your
+        // word" here before custom promises lane PW5).
+        out.push((Item::Promise(k as u32), format!("your promise to him ({state}): {}", p.words())));
     }
     for f in ties::friends(w, id).into_iter().take(MAX_FRIENDS) {
         if let Some(j) = folk::person(w, f) {
@@ -183,7 +185,10 @@ pub fn short(w: &World, him: Them, item: &Item) -> String {
                 .unwrap_or_default()
         }
         Item::Pride => format!("{} pride", pro(w, him).his()),
-        Item::Promise(k) => w.folk.promises.get(*k as usize).map_or("your promise".into(), |p| p.kind.words()),
+        Item::Promise(k) => w.folk.promises.get(*k as usize).map_or("your promise".into(), |p| {
+            let x = p.words();
+            if x.starts_with("that ") { format!("your promise {x}") } else { x }
+        }),
         Item::Friend(f) => {
             folk::person(w, *f).map_or(format!("{} friend", pro(w, him).his()), |j| w.people[j].name.clone())
         }

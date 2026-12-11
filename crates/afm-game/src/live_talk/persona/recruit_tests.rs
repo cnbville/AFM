@@ -349,7 +349,7 @@ fn his_parents_answer_under_their_own_name_with_no_label_in_the_words() {
     assert_eq!((his.by, his.name.as_str()), (3, parent.as_str()), "{:?}", s.lines);
     assert_eq!(his.text, "Getting him to the next level matters most to us, Coach.");
     let card = f.asked().into_iter().rev().find(|r| r.label == VOICE).map(|r| r.user).unwrap_or_default();
-    assert!(card.contains(&format!("This line is answered by {parent}")), "{card}");
+    assert!(card.contains(&format!("You are: {parent}.")), "{card}");
 }
 
 #[test]

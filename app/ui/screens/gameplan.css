@@ -167,8 +167,8 @@
 .dp-nud:disabled { opacity: .4; cursor: default; }
 .dp-trk { position: relative; flex: 1 1 0; height: 28px; min-width: 80px; }
 .dp-trk .ln { position: absolute; left: 0; right: 0; top: 13px; height: 2px; border-radius: 1px; background: var(--dp-track); }
-.dp-trk .bd { position: absolute; top: 12px; height: 4px; border-radius: 2px; background: var(--dp-gold-bar); }
-.dp-trk .sx { position: absolute; top: 6px; width: 2px; height: 16px; margin-left: -1px; background: var(--dp-mark); }
+.dp-trk .dp-bd { position: absolute; top: 12px; height: 4px; border-radius: 2px; background: var(--dp-gold-bar); }
+.dp-trk .dp-sx { position: absolute; top: 6px; width: 2px; height: 16px; margin-left: -1px; background: var(--dp-mark); }
 .dp-trk .cx { position: absolute; top: 7px; width: 14px; height: 14px; margin-left: -7px; border-radius: 7px; box-shadow: inset 0 0 0 2px var(--dp-ring); box-sizing: border-box; }
 .dp-trk .tx { position: absolute; top: 7px; width: 14px; height: 14px; margin-left: -7px; transform: rotate(45deg) scale(.82); background: var(--dp-gold); }
 .dp-trk .lo, .dp-trk .hi { position: absolute; top: -7px; font-size: 10px; color: var(--dp-off); }
@@ -446,14 +446,14 @@ st-menu.dp-wsel { height: 24px; padding: 0 6px 0 8px; border-radius: 7px; backgr
 .dp-cmp > b { text-align: right; font-stretch: 75%; font-size: 14px; font-weight: 600; color: var(--dp-dim); }
 .dp-cmp > b:last-child { font-size: 15px; font-weight: 700; color: var(--dp-text); }
 .dp-cmp > b.big { color: var(--dp-gold); }
-.dp-cmp .tk { position: relative; height: 10px; }
-.dp-cmp .tk > u { position: absolute; left: 0; right: 0; top: 4px; height: 2px; background: var(--dp-track); }
-.dp-cmp .tk > s { position: absolute; top: 4px; height: 2px; background: var(--dp-mark); text-decoration: none; }
-.dp-cmp .tk > s.big { background: var(--dp-gold-ring); }
-.dp-cmp .tk > i { position: absolute; top: 0; width: 10px; height: 10px; margin-left: -5px; border-radius: 5px; box-sizing: border-box; }
-.dp-cmp .tk > i.a { box-shadow: inset 0 0 0 2px var(--dp-dim); }
-.dp-cmp .tk > i.b { background: var(--dp-text2); }
-.dp-cmp .tk > i.b.big { background: var(--dp-gold); }
+.dp-cmp .dp-tk { position: relative; height: 10px; }
+.dp-cmp .dp-tk > u { position: absolute; left: 0; right: 0; top: 4px; height: 2px; background: var(--dp-track); }
+.dp-cmp .dp-tk > s { position: absolute; top: 4px; height: 2px; background: var(--dp-mark); text-decoration: none; }
+.dp-cmp .dp-tk > s.big { background: var(--dp-gold-ring); }
+.dp-cmp .dp-tk > i { position: absolute; top: 0; width: 10px; height: 10px; margin-left: -5px; border-radius: 5px; box-sizing: border-box; }
+.dp-cmp .dp-tk > i.a { box-shadow: inset 0 0 0 2px var(--dp-dim); }
+.dp-cmp .dp-tk > i.b { background: var(--dp-text2); }
+.dp-cmp .dp-tk > i.b.big { background: var(--dp-gold); }
 .dp-gtbl { display: grid; grid-template-columns: minmax(0, 1fr) repeat(4, 86px); column-gap: 10px; align-items: center; min-height: 32px; box-shadow: inset 0 -1px 0 var(--dp-row); font-size: 12.5px; }
 .dp-gtbl.th { min-height: 24px; font-size: 9.5px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--dp-faint); }
 .dp-gtbl > span { text-align: right; font-stretch: 75%; font-size: 13.5px; color: var(--dp-text3); white-space: nowrap; }
@@ -506,8 +506,4 @@ st-menu.dp-wsel { height: 24px; padding: 0 6px 0 8px; border-radius: 7px; backgr
 .dp a.link[data-act] { cursor: pointer; }
 .dp-book { margin-top: 2px; }
 
-/* Game day's matchups inside the week's plan: label over control. */
-.dp .gd-form { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-.dp .gd-form > .st-switch { justify-self: stretch; margin-bottom: 8px; }
-.dp .gd-form > st-menu { justify-self: start; margin-bottom: 8px; }
 .dp-rulesnote .dp-chipbtn { font-size: 11.5px; }

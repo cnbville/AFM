@@ -23,6 +23,7 @@ pub mod catalogue;
 pub mod heard;
 pub mod judge;
 pub mod reasons;
+pub mod speak;
 pub mod warn;
 
 pub use catalogue::Fact;
@@ -523,6 +524,23 @@ pub fn hear(w: &mut World, k: usize) -> f64 {
 /// can't keep, before it breaks: each weighs it when it does (section 9,
 /// rule 4; P1's "the real reason", made general).
 pub fn tell(w: &mut World, k: usize, family: bool) -> Result<String, String> {
+    let mut text = told(w, k, family)?;
+    // What he (or his family) makes of it, in their words (lane PW5).
+    if let PromiseTo::Player(id) = w.folk.promises[k].to
+        && let Some(i) = super::person(w, id)
+    {
+        let p = w.folk.promises[k].clone();
+        let m = speak::told_now(w, &p, i, family);
+        if let Some(said) = speak::note_line(w, k, m, family) {
+            text.push_str(&format!(" {said}"));
+        }
+    }
+    Ok(text)
+}
+
+/// `tell` without their answer: records who was told and gives what you
+/// told them (a talk that answers in its own line, `talks::rework`).
+pub fn told(w: &mut World, k: usize, family: bool) -> Result<String, String> {
     let p = w.folk.promises.get(k).ok_or("No such promise.")?;
     if p.kept.is_some() {
         return Err("That promise is closed.".into());
@@ -552,9 +570,10 @@ pub fn tell(w: &mut World, k: usize, family: bool) -> Result<String, String> {
 
 /// Your word given in an open meeting (section 6): your line (your own
 /// words, or "You have my word"), the promise in plain words as the
-/// scene tells it, and his answer by how far he believes you (the bank's
-/// `talk.reply.promise` parts, his family's `parents.reply.promise` in
-/// front of them; plain lines while a part has no version).
+/// scene tells it, and his answer by how far he believes you: his own
+/// words on what it is about (`speak`, lane PW5), else the bank's
+/// `talk.reply.promise` parts (his family's `parents.reply.promise` in
+/// front of them), else plain lines.
 pub fn in_scene(w: &mut World, scene: u32, k: usize) {
     let Some(mut s) = w.folk.scenes.iter().find(|s| s.id == scene && !s.done).cloned() else { return };
     let Some(p) = w.folk.promises.get(k) else { return };
@@ -602,9 +621,15 @@ pub fn in_scene(w: &mut World, scene: u32, k: usize) {
                     },
                 )
             };
+            // His own words on what he heard, by what it is about (lane
+            // PW5), else the stock answer by how far he believes it.
             let f = super::talks::player_facts(w, i);
-            let line = super::scene::bank_line(w, &s, 0xC0F + k as u64, &key, &speaker, &f, fallback);
-            s.them(&who, line, None);
+            let p = w.folk.promises[k].clone();
+            let mut pen = super::scene::pen(w, &s, 0xC0F + k as u64);
+            let own = speak::line(w, &mut pen, i, &p, speak::Moment::Heard(band), family);
+            let line = if own.is_empty() { pen.line(&[&key], &speaker, &f) } else { own };
+            pen.put(w);
+            s.them(&who, if line.is_empty() { fallback.to_string() } else { line }, None);
         }
         (PromiseTo::Coach(_), _) => s.them(&name, "Good to hear. I'll take you at your word.", None),
         _ => {}
