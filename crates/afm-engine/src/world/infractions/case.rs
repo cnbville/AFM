@@ -476,6 +476,22 @@ fn intake(w: &mut World, n: usize) {
     {
         acts.push(x);
     }
+    // Investigators pull on the thread: the same man's other breaks at the
+    // program that the body can still charge come in with it (a booster's
+    // every payment inside the limit, as the old booster case took them).
+    let (by, today) = (a.by, w.today);
+    for (k, x) in w.infractions.acts.iter().enumerate() {
+        let k = k as u32;
+        if x.by == by
+            && x.at == Org::Program(j)
+            && x.case.is_none()
+            && !acts.contains(&k)
+            && matches!(book::rule(x.rule).body, Body::Ncaa | Body::Commission)
+            && in_time(x, today)
+        {
+            acts.push(k);
+        }
+    }
     let body = body_of(a, w.today);
     // The booster stops paying the day investigators come asking.
     if acts.iter().any(|&k| matches!(w.infractions.acts[k as usize].by, Party::Booster(_) | Party::Donor(_))) {
