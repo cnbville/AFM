@@ -971,11 +971,12 @@ impl Resolving for Conversation<'_> {
         // of yours breaks it now; he's told, and he raises it.
         if let Some(i) = yours_across(w, him, s) {
             for k in contradicted(w, i, &acts, &facts) {
-                let what = w.folk.promises[k as usize].kind.words();
+                let what = w.folk.promises[k as usize].words();
                 t.say.released.push(format!(
                     "He reminds you that you promised him {what}: what you just said goes back on it, and he says so."
                 ));
-                t.settled.push(format!("the coach went back on his promise of {what}"));
+                t.settled
+                    .push(format!("the coach went back on {} promise: {what}", crate::world::pronoun::you(w).his()));
                 t.broken.push(k);
             }
         }
@@ -2022,7 +2023,7 @@ fn rework_and_future(w: &mut World, i: usize, t: &Turn) -> Vec<String> {
         if !w.folk.promises.get(k).is_some_and(|p| p.to == to && p.kept.is_none()) {
             continue;
         }
-        let words = w.folk.promises[k].kind.words();
+        let words = w.folk.promises[k].words();
         let r = talks::rework(w, i, k, a, bar);
         out.extend(r.outcome);
         if r.gone && a == talks::PAct::TakeBack {

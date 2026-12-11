@@ -186,6 +186,11 @@ fn script(facet: &str) -> &'static str {
         "mcneil" => {
             "How do you justify your 9-16 record ? or the fact that you gave up fucking 38 points a game.|that's too vague, i think you're underestimating how bad 38 points per game is|I'm not judging the room, i'm judging you, the DC"
         }
+        // A promise in your own words that is slipping (custom promises
+        // lane PW5): his card carries what you said, not "your word".
+        "word" => {
+            "How are you feeling about where you're at right now?|What's on your mind?|I know what I told you. Where do you think things stand?|I still mean it, but you have to win the job in practice this week."
+        }
         // Cain's five talks (2026-11-19, talk replies lane A): what each
         // should now get right.
         // A promise that his place wouldn't change, then "you'll be the
@@ -494,6 +499,29 @@ fn open(facet: &str) -> Option<(Game, u32)> {
             let id = talk(&mut g, him, "role");
             Some((g, id))
         }
+        "word" => {
+            // A backup you told "You'll start this season" two months ago,
+            // due in ten days.
+            let (mut g, _, him) = game("replay-word", true);
+            {
+                use afm_engine::world::folk::parts::{self, Ctx, Draft, catalogue::Fact};
+                use afm_engine::world::folk::talks::PromiseTo;
+                let w = g.world.as_mut().unwrap();
+                let i = afm_engine::world::folk::person(w, him).unwrap();
+                w.people[i].last_role = Some(afm_engine::player::PlayingTime::Backup);
+                let c = Ctx { to: PromiseTo::Player(him), family: false };
+                let d =
+                    Draft { fact: Fact::Starts.code(), words: "You'll start this season.".into(), ..Draft::default() };
+                let k = parts::make(w, &c, &d).ok()?;
+                let today = w.today;
+                w.folk.promises[k].made = today.add(-60);
+                w.folk.promises[k].due = today.add(10);
+                w.folk.promises[k].belief = 0.6;
+                println!("  [setup] your word: {}", w.folk.promises[k].words());
+            }
+            let id = talk(&mut g, him, "role");
+            Some((g, id))
+        }
         "donte" | "donte_yes" | "donte_haggle" | "merez" => {
             // A coordinator at another school, or a high school head coach
             // (with players of his when the world has one).
@@ -611,6 +639,7 @@ const FACETS: &[&str] = &[
     "merez",
     "lampkins_work",
     "donte_haggle",
+    "word",
 ];
 
 #[test]
