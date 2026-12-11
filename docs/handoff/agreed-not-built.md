@@ -22,12 +22,11 @@ Keep this file as the queue (proposed, not confirmed): a lane leaves it when it 
 
 ## 1. Custom promises (PW1-PW5)
 
-Agreed 2026-12-06 (decisions section 41, `docs/design/custom-promises.md`). PW1 merged 2026-12-10 (the spec's section 17), PW3 merged 2026-12-10 (section 18), PW4 merged 2026-12-10 (section 20); the rest not started.
+Agreed 2026-12-06 (decisions section 41, `docs/design/custom-promises.md`). PW1 merged 2026-12-10 (the spec's section 17), PW3 merged 2026-12-10 (section 18), PW4 merged 2026-12-10 (section 20), PW2 merged 2026-12-10 (PR 1014, section 19); PW5 not started.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| PW2 | The talk's ear reads any typed promise into that shape. An honest "no fact" answer and a missing-facts list | Not started | Nothing (WA1 merged) |
-| PW5 | Lines from the bank for play without a key | Not started | PW2 |
+| PW5 | Lines from the bank for play without a key | Not started | Nothing (PW2 merged) |
 
 ## 2. Talks that weigh what you say (WA1-WA5)
 
@@ -59,6 +58,19 @@ Agreed 2026-12-10, 21:47 UTC ("agree on all"; decisions section 46, `docs/design
 | GM3 | Body language, the spokesman's own story | Not started | GM1 |
 | GM4 | A typed meeting moves the portal lean, everyone who held back comes, the word gets out, the men who weren't there | Not started | GM2 |
 | GM5 | Your position coach speaks, your staff in the room | Not started | GM1 |
+
+## 2d. Talks with a person (TD1-TD6)
+
+Agreed 2026-12-10, 23:20 UTC ("agreed"; decisions section 48, `docs/design/talk-direction.md`). One fresh thread each, in this order.
+
+| Lane | What it does | Status | After |
+|---|---|---|---|
+| TD1 | Power: who leads a talk, how he speaks by power, what he calls you; an interview opens with you (items 3-5) | Not started | Nothing; not beside a lane mid-build in `stakes.rs`, `speech.rs` or `voice.rs` |
+| TD2 | The interview: the job on his card and in the scene, his wants read against it, you as the head coach hiring him, What he's after and the ideas (items 11-13) | Not started | Beside TD1 |
+| TD3 | Your lead: the ear hears your direction, the talk keeps it, his asks wait for their moment, his card follows the talk (items 1, 2, 6, 7) | Not started | TD1 and GM1 |
+| TD4 | He feels what you just said (item 8) | Not started | TD3 |
+| TD5 | He chooses what to say and asks you back (items 9, 10) | Not started | TD4 |
+| TD6 | A coach knows his own coaching (item 14) | Not started | TD2 |
 
 ## 3. The developer's loop (DL)
 
@@ -200,7 +212,7 @@ Agreed 2026-12-10 (Cain: "agreed" to the five questions of `docs/trials/cl7-fami
 
 ## 10c. The program's bar and the hot seat (PB)
 
-Agreed 2026-12-10 (Cain: "agreed" to items A-C; decisions section 48). Spec `docs/design/program-bar.md`, four questions open there. One fresh thread each, in this order. PB5 replaces the "Coordinator turnover" fix in 10b (the trace is done, PR 988).
+Agreed 2026-12-10 (Cain: "agreed" to items A-C; decisions section 49). Spec `docs/design/program-bar.md`, four questions open there. One fresh thread each, in this order. PB5 replaces the "Coordinator turnover" fix in 10b (the trace is done, PR 988).
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
