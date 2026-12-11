@@ -335,6 +335,16 @@ pub fn ear(w: &World, s: &Scene, room: &Room, parts: &Parts, line: &str) -> (Ear
 fn on_table(w: &World, s: &Scene, him: Them) -> Vec<String> {
     let Some(o) = store::open(w, s.id) else { return Vec::new() };
     let mut out: Vec<String> = o.asking().map(|k| talk::ask_words_of(w, him, k)).into_iter().collect();
+    // His question back, his own choice (talk direction lane TD5, item
+    // 10): the coach's line is heard as its answer.
+    if let Some(b) = o.back() {
+        out.push(format!(
+            "{} asked the coach back, about {}: \"{}\"",
+            channels::name(w, b.who),
+            b.about.coach_words(),
+            b.words
+        ));
+    }
     // His counter, until you answer it (talk replies item 3): a yes to it
     // is an answer that accepts.
     if let Some(c) = o.counter.as_ref().filter(|c| !c.asks.is_empty()) {
@@ -849,6 +859,14 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
         }
         Some(_) => {}
         None => {
+            // His question back (talk direction lane TD5, item 10): the
+            // coach's line was heard as its answer.
+            if let Some(b) = open.and_then(|o| o.back()).filter(|b| b.who == me && !t.dodged && on_table.is_none()) {
+                heard.push(coach_pro.say(&format!(
+                    "He answered what you asked him back, about {}: take it in the way this man would, and don't ask it again",
+                    b.about.coach_words()
+                )));
+            }
             if on_table.is_some() && !pressing {
                 heard.push(coach_pro.say(
                     "He answered the question you asked him on your last line: take his answer, doubt it, or ask about what he just said, and don't ask your question again",
@@ -916,6 +934,14 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
             .chain(Team::seat(w).map(|t| Tagged { tag: "team".into(), text: t.name(w) }))
             .collect(),
         released,
+        // His life, his to pick from (talk direction lane TD5): never in
+        // front of the room, and only the one who answers tells his own.
+        could: if group {
+            Vec::new()
+        } else {
+            say.could.iter().filter(|x| x.who == me).map(|x| about_them(said, &x.words)).collect()
+        },
+        could_most: say.most,
         ending: ending(room, t).into(),
         heard,
         stance: say.stance.map(|x| x.key().replace('_', " ")).unwrap_or_default(),
@@ -1241,6 +1267,18 @@ impl VoiceCard {
         for r in &self.released {
             out.push_str(&format!("- {r}\n"));
         }
+        if !self.could.is_empty() {
+            // His to pick from (talk direction lane TD5, item 9): "say all
+            // of it" put three children's names and ages in one breath.
+            let n = usize::from(self.could_most.max(1)).min(self.could.len());
+            let about = if n == 1 { "one of them".to_string() } else { format!("about {n} of them") };
+            out.push_str(&format!(
+                "What you could share about your own life (yours to pick from, not a list to get through; {he}): tell what fits the moment and what the coach asked, {about} at most for a man like you, even when he asks broadly; what you leave out stays yours to tell another day. Put the numbers of the ones you tell in shared:\n"
+            ));
+            for (k, c) in self.could.iter().enumerate() {
+                out.push_str(&format!("{}. {c}\n", k + 1));
+            }
+        }
         if !self.asks.is_empty() && !for_him.is_empty() {
             // Speaking for him, they ask for him in their own words (lane
             // WA2).
@@ -1280,7 +1318,17 @@ impl VoiceCard {
                 out.push_str(&format!("- {a}\n"));
             }
         }
-        if !self.life.is_empty() {
+        // What he could share this turn is his pick from the list above
+        // (talk direction lane TD5): the same facts again under "share it
+        // when it comes up" had him tell all four on the real model when the
+        // list said one.
+        let life: Vec<&String> = self.life.iter().filter(|l| !self.could.contains(l)).collect();
+        if !life.is_empty() && !self.could.is_empty() {
+            out.push_str(&format!("The rest of your life away from football (true, and yours, so you know it: a line that starts with \"{}\" or \"{}\" is about you; you don't tell it this turn, and never invent a name, a job or a family member):\n", p.he_cap(), p.his_cap()));
+            for l in life {
+                out.push_str(&format!("- {l}\n"));
+            }
+        } else if !self.life.is_empty() && self.could.is_empty() {
             out.push_str(&format!("Your life away from football (true, and yours: a line that starts with \"{}\" or \"{}\" is about you; share it when it comes up, never anything deeper than what this turn's list gives, and never invent a name, a job or a family member):\n", p.he_cap(), p.his_cap()));
             for l in &self.life {
                 out.push_str(&format!("- {l}\n"));

@@ -1268,6 +1268,9 @@ impl Resolving for Conversation<'_> {
         if crowd {
             super::crowd::adjust(w, s, room, &mut t.hits);
         }
+        // His own question back (talk direction lane TD5, item 10): your
+        // line is heard as its answer, and ignoring it costs a little.
+        let back = (!t.greeting && !crowd).then(|| open.back()).flatten();
         if reading.dodged && on_table {
             t.dodged = true;
             // The room's question: a little with each man who shares it
@@ -1276,6 +1279,14 @@ impl Resolving for Conversation<'_> {
                 Some(q) => t.hits.extend(super::floor::dodged(w, room, q)),
                 None => t.hits.push(hits::dodged(w, him)),
             }
+        } else if reading.dodged
+            && let Some(b) = back
+        {
+            t.dodged = true;
+            let mut d = hits::dodged(w, b.who);
+            d.trust *= store::BACK_DODGED;
+            d.mood *= store::BACK_DODGED;
+            t.hits.push(d);
         }
         if facet == Facet::Other {
             hits::settle(&mut t.hits);
@@ -1903,12 +1914,9 @@ impl Resolving for Conversation<'_> {
         let today = w.today;
         let m = &mut w.folk.live.persona;
         m.his_lies.extend(t.lies.iter().cloned());
-        // What he told you about his life, and what you told him about
-        // yours (personal talk, item 7).
-        // Told by whoever answered: his mother's life is hers (lane WA2).
-        for (k, words) in &t.shared {
-            store::share(m, voice, today, false, *k, words.clone());
-        }
+        // What you told him about yours (personal talk, item 7). What he
+        // tells you of his is kept once he has said it (talk direction lane
+        // TD5, `store::tell`).
         for act in &self.said.reading.acts {
             if let Act::Opens(words) = act
                 && !words.trim().is_empty()
@@ -2460,8 +2468,9 @@ fn home_turn(
 ) -> bool {
     let mut told = store::told_keys(w, him);
     let mut recent = store::told_since(w, him, super::home::AGAIN_DAYS);
-    told.extend(t.shared.iter().map(|x| x.0));
-    recent.extend(t.shared.iter().map(|x| x.0));
+    let mine = t.say.could.iter().filter(|x| x.who == him).map(|x| x.key);
+    told.extend(mine.clone());
+    recent.extend(mine);
     // A feeling an earlier line left opens or closes him (talk direction
     // lane TD4): glad or touched he tells a little more, hurt or angry less.
     let lift = open.felt.as_ref().filter(|f| f.who == him).map_or(0.0, |f| f.lift(open.lines));
@@ -2487,7 +2496,10 @@ fn home_turn(
         if !ear_has && let Some(sz) = hits::size(w, &hit, wants, open) {
             t.hits.push(sz);
         }
-        t.shared.extend(a.new);
+        // His to pick from: kept as told once he says them (talk
+        // direction lane TD5, `store::tell`).
+        t.say.most = t.say.most.saturating_add(a.most.min(255) as u8);
+        t.say.could.extend(a.new.into_iter().map(|(key, words)| super::ear::Could { who: him, key, words }));
     }
     true
 }

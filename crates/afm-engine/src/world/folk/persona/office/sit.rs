@@ -297,6 +297,9 @@ pub fn answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
     let t = conv.turn(w, &room, &conv.said.reading);
     conv.apply(w, &t);
     let mut lines: Vec<String> = t.say.released.iter().map(|x| folk::plain(x)).collect();
+    // On the chips he tells as much of his life as he'd tell at once (talk
+    // direction lane TD5, `store::tell`).
+    lines.extend(store::tell(w, &t.say.could, None, t.say.most).iter().map(|x| folk::plain(x)));
     lines.extend(super::after(w, id, &room, &conv.said.reading, &t));
     for c in &t.confirm {
         match super::confirm(w, id, him, c) {

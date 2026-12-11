@@ -612,11 +612,28 @@ fn his_line(g: &mut Game, id: u32, vc: &VoiceCard, t: &Turn, said: Option<&Value
         x => x,
     };
     match read {
-        Some((line, colour)) => talk::reply(w, id, &line, by, tell, colour),
+        Some((line, colour)) => {
+            // What he chose to tell of his life is kept as told, and his
+            // question back as his question (talk direction lane TD5).
+            let (shared, back) = said.map(|v| voice::picks(v, &line)).unwrap_or_default();
+            store::tell(w, &t.say.could, shared.as_deref(), t.say.most);
+            let room = store::room(w, id);
+            if let Some((about, words)) = back
+                && t.ends.is_none()
+                && let Some(who) =
+                    room.as_ref().filter(|r| !crowd::plays(r)).and_then(|r| by.or_else(|| talk::across(r)))
+            {
+                store::asked_back(w, id, who, about, words);
+            }
+            talk::reply(w, id, &line, by, tell, colour);
+        }
         None => {
             talk::reply(w, id, &voice::fallback(vc, t), by, tell, None);
+            // The game says plainly what he tells: what it decided, then
+            // as much of his life as he'd tell at once.
+            let told = store::tell(w, &t.say.could, None, t.say.most);
             if let Some(s) = w.folk.scenes.iter_mut().find(|s| s.id == id) {
-                for r in &t.say.released {
+                for r in t.say.released.iter().chain(&told) {
                     s.narrate(folk::plain(&cards::about_them(vc.pro, r)));
                 }
             }
@@ -955,6 +972,10 @@ mod felt_tests;
 #[cfg(test)]
 #[path = "personal_tests.rs"]
 mod personal_tests;
+
+#[cfg(test)]
+#[path = "choose_tests.rs"]
+mod choose_tests;
 
 #[cfg(test)]
 #[path = "replies_tests.rs"]
