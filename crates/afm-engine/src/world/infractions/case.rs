@@ -201,6 +201,10 @@ pub struct Steps {
     /// Probation's last day.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub probation: Option<Date>,
+    /// Your part in a case at your program (lane IF6): your word to the
+    /// staff, your interview, the path you picked, your men's interviews.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub yours: Option<Box<super::yours::Yours>>,
 }
 
 impl Steps {
@@ -215,6 +219,7 @@ impl Steps {
             factors: Vec::new(),
             charges: Vec::new(),
             probation: None,
+            yours: None,
         }
     }
 }
@@ -463,7 +468,6 @@ fn intake(w: &mut World, n: usize) {
     if !matches!(book::rule(a.rule).body, Body::Ncaa | Body::Commission)
         || !l.to_body()
         || a.case.is_some()
-        || a.by == Party::You
         || !in_time(a, w.today)
         || !super::knowers::taken_up(w, n, &l)
     {
@@ -523,6 +527,14 @@ fn intake(w: &mut World, n: usize) {
     case.steps = Some(Box::new(steps));
     let id = super::open(w, case, &acts);
     w.infractions.open.push(id);
+    // An investigation at your program: your part in it (lane IF6).
+    super::yours::opened(w, id);
+}
+
+/// A lead the school reported after the desks had read it (your own
+/// report, lane IF6): the desks read it now.
+pub(crate) fn take_up(w: &mut World, n: usize) {
+    intake(w, n);
 }
 
 /// The open case at a place before its notice, at a body.
@@ -561,6 +573,14 @@ fn close_out(w: &mut World, c: u32) {
 /// more knower to ask, and the reasonable-person standard for tampering
 /// once it passed. Keyed to the act.
 fn proven(w: &World, k: u32) -> bool {
+    key_uniform(seed(w, 0x2), k as u64) < sure(w, k)
+}
+
+/// How sure investigators are of an act, 0-1: its leads' strength, the
+/// interviews (at your program each man's own answer and yours, lane IF6;
+/// elsewhere one more knower to ask), and the reasonable-person standard
+/// for tampering once it passed.
+pub(crate) fn sure(w: &World, k: u32) -> f64 {
     let a = &w.infractions.acts[k as usize];
     let mut e: f64 = w
         .infractions
@@ -573,13 +593,15 @@ fn proven(w: &World, k: u32) -> bool {
         // Referred or found with no lead of its own: the case's channel.
         e = 0.85;
     }
-    if super::knowers::knowers(a).len() >= 2 {
-        e += (1.0 - e) * INTERVIEWS;
+    match a.case.and_then(|c| super::yours::heard(w, c)) {
+        Some(y) => e = super::yours::sure(w, y, k, e),
+        None if super::knowers::knowers(a).len() >= 2 => e += (1.0 - e) * INTERVIEWS,
+        None => {}
     }
     if matches!(a.rule, R::Tampering) && super::passed(w, Pending::ReasonablePerson, w.today) {
         e += (1.0 - e) * REASONABLE;
     }
-    key_uniform(seed(w, 0x2), k as u64) < e
+    e
 }
 
 /// Drops the acts that can't be proven from a case: they stay out, in no
@@ -608,7 +630,12 @@ fn closed(w: &mut World, c: u32) {
 /// The investigation ends: what can be proven goes into a notice of
 /// allegations; a case of slips alone is handled on paper.
 fn investigated(w: &mut World, c: u32) {
-    let acts = keep_proven(w, c);
+    // At your program the interviews are each man's own (lane IF6).
+    let mine = super::yours::interviews(w, c);
+    let mut acts = keep_proven(w, c);
+    if mine {
+        acts = super::yours::after_proof(w, c, acts);
+    }
     if acts.is_empty() {
         closed(w, c);
         return;
@@ -626,6 +653,9 @@ fn investigated(w: &mut World, c: u32) {
     s.notice = Some(today);
     s.next = months(today, allegation_months(u));
     notice_news(w, c);
+    if mine {
+        super::yours::noticed(w, c);
+    }
 }
 
 /// The parties settle on a path.
@@ -644,6 +674,10 @@ fn path(w: &mut World, c: u32) {
 /// negotiated (2025: 39 of 44), and a coach still working who faces a Level
 /// I finding contests it a third of the time (Michigan 2025).
 fn choose_path(w: &World, c: u32) -> Path {
+    // At your program the path is yours to pick (lane IF6).
+    if let Some(p) = super::yours::path(w, c) {
+        return p;
+    }
     let u = key_uniform(seed(w, 0x4), c as u64);
     let case = &w.infractions.cases[c as usize];
     if !book::process(w.today).negotiated {
@@ -704,7 +738,7 @@ fn factors_on(w: &World, a: &Act, k: u32, case: &[u32]) -> Vec<book::Factor> {
     if a.goes_on || a.through.is_some() || same >= 3 {
         v.push(F::Pattern);
     }
-    if head_part(a) {
+    if head_part(w, a) {
         v.push(F::HeadCoach);
     }
     if case.iter().any(|&x| acts[x as usize].covers == Some(k)) {
@@ -716,10 +750,12 @@ fn factors_on(w: &World, a: &Act, k: u32, case: &[u32]) -> Vec<book::Factor> {
     v
 }
 
-/// Whether the head coach did it or knew.
-fn head_part(a: &Act) -> bool {
+/// Whether the head coach did it or knew: you, in your seat, as your coach
+/// (lane IF6).
+pub(crate) fn head_part(w: &World, a: &Act) -> bool {
     let Some(h) = a.head else { return false };
-    a.by == Party::Coach(h) || a.knew.iter().any(|x| x.who == Party::Coach(h))
+    let him = |p: Party| super::coach_of(w, p) == Some(h);
+    him(a.by) || a.knew.iter().any(|x| him(x.who))
 }
 
 /// The men who broke the rules in a case.
@@ -777,6 +813,12 @@ fn on_staff(w: &World, c: usize, j: usize) -> bool {
 fn decide(w: &mut World, c: u32) {
     let today = w.today;
     let Org::Program(j) = w.infractions.cases[c as usize].at else { return };
+    // A case you contested: the committee weighs the proof again (lane IF6).
+    if !super::yours::reweigh(w, c) {
+        closed(w, c);
+        super::yours::cleared(w, c);
+        return;
+    }
     let acts = w.infractions.cases[c as usize].acts.clone();
     let process = book::process(today);
     let levels: Vec<(u32, Weight)> = acts.iter().map(|&k| (k, level(w, k, &acts))).collect();
@@ -793,15 +835,14 @@ fn decide(w: &mut World, c: u32) {
         .iter()
         .filter(|(k, wt)| {
             let a = &w.infractions.acts[*k as usize];
-            let staff = match a.by {
-                Party::Coach(x) => Some(x) != a.head,
-                Party::Aide(..) => true,
-                _ => false,
+            let staff = match super::coach_of(w, a.by) {
+                Some(x) => Some(x) != a.head,
+                None => matches!(a.by, Party::Aide(..)),
             };
             *wt != Weight::Minor && a.willful && staff
         })
         .collect();
-    let knew = acts.iter().any(|&k| head_part(&w.infractions.acts[k as usize]));
+    let knew = acts.iter().any(|&k| head_part(w, &w.infractions.acts[k as usize]));
     let mut hc_charged = false;
     if process.levels && hc.is_some() && (!staff_broke.is_empty() || knew) {
         let rebut = (0.3 + 0.25 * office).clamp(0.05, 0.8);
@@ -821,7 +862,7 @@ fn decide(w: &mut World, c: u32) {
     let span = years.iter().max().unwrap_or(&0) - years.iter().min().unwrap_or(&0);
     let hc_cover = acts.iter().any(|&k| {
         let a = &w.infractions.acts[k as usize];
-        a.covers.is_some() && a.head.is_some_and(|h| a.by == Party::Coach(h))
+        a.covers.is_some() && a.head.is_some_and(|h| super::coach_of(w, a.by) == Some(h))
     });
     if (serious + middle >= 3 && doers(w, &acts).len() >= 3 && span >= 2) || hc_cover {
         charges.push(R::InstitutionalControl);
@@ -860,7 +901,7 @@ fn decide(w: &mut World, c: u32) {
     }
     if levels
         .iter()
-        .any(|(k, wt)| *wt != Weight::Minor && matches!(w.infractions.acts[*k as usize].by, Party::Coach(_)))
+        .any(|(k, wt)| *wt != Weight::Minor && super::coach_of(w, w.infractions.acts[*k as usize].by).is_some())
     {
         f.push(Factor::Authority);
     }
@@ -874,7 +915,7 @@ fn decide(w: &mut World, c: u32) {
     }
     let coaches_gone =
         levels.iter().filter(|x| x.1 != Weight::Minor).all(|(k, _)| match w.infractions.acts[*k as usize].by {
-            Party::Coach(x) => !on_staff(w, x, j),
+            p @ (Party::Coach(_) | Party::You) => super::coach_of(w, p).is_none_or(|x| !on_staff(w, x, j)),
             Party::Booster(_) | Party::Donor(_) | Party::Collective(_) => true,
             _ => false,
         });
@@ -930,6 +971,8 @@ fn decide(w: &mut World, c: u32) {
     w.infractions.cases[c as usize].ruling = words;
     close_out(w, c);
     decision_news(w, c, j);
+    // Your job, your boss, the donors, the sideline (lane IF6).
+    super::yours::decided(w, c);
 }
 
 /// The men who played while ineligible: a player who took money or
@@ -1092,8 +1135,8 @@ fn penalties(
     let mut named: Vec<(usize, f64)> = Vec::new();
     for &(k, wt) in levels {
         let a = &w.infractions.acts[k as usize];
-        let man = match a.by {
-            Party::Coach(x) if a.willful && wt != Weight::Minor => x,
+        let man = match super::coach_of(w, a.by) {
+            Some(x) if a.willful && wt != Weight::Minor => x,
             _ => continue,
         };
         let own = if wt == Weight::Serious { range(true, Class::Aggravated).show_cause } else { r.show_cause };
@@ -1176,7 +1219,7 @@ use crate::world::finance::college as fin;
 /// confirmed): a bet on college games 30% of a season; money or benefits
 /// by the sum (to $700 10%, to $2,000 20%, to $5,000 30%, more 50%; a
 /// recruit's family paid $20,000 or more a whole season).
-fn player_sits(w: &World, k: u32) -> Option<(u32, u8)> {
+pub(crate) fn player_sits(w: &World, k: u32) -> Option<(u32, u8)> {
     let a = &w.infractions.acts[k as usize];
     let (id, share) = match (a.rule, a.by, a.other) {
         (R::Betting, Party::Player(id), _) => (id, 0.3),
@@ -1209,7 +1252,7 @@ fn player_sits(w: &World, k: u32) -> Option<(u32, u8)> {
 
 /// The day a man's games out end: in season, the week of his last game
 /// out; before it, the same weeks from the season's start.
-fn sit_through(w: &World, games: u8) -> Date {
+pub(crate) fn sit_through(w: &World, games: u8) -> Date {
     let s = w.dates.season;
     let start = Date::ymd(s, 9, 1);
     if w.today >= start && w.today < Date::ymd(s, 12, 1) {
@@ -1275,6 +1318,9 @@ pub(crate) fn sweep(w: &mut World) {
             crate::world::staff::leave(w, c, WHY);
         }
     }
+    // Your athletic director's firing for cause that waited for the
+    // season's end (lane IF6).
+    super::yours::sweep(w);
 }
 
 // --- Level III ---------------------------------------------------------------------------
@@ -1418,6 +1464,8 @@ fn commission_finds(w: &mut World, c: u32) {
         n.steps = Some(Box::new(s));
         let id = super::open(w, n, &acts);
         w.infractions.open.push(id);
+        // At your program the path is yours to pick (lane IF6).
+        super::yours::noticed(w, id);
     }
 }
 

@@ -1,6 +1,6 @@
 # Talks with a person, not a checklist
 
-Design, 2026-12-10 (thread "Make talks human, not checklists"). Cain agreed to the problem at 22:43 UTC ("it does") and to all fourteen items at 23:20 UTC ("agreed"). Every size and the lanes are proposed, not confirmed. Not built. Items 15 to 28 (section 12) are proxy picks from 2026-12-11, Cain to confirm.
+Design, 2026-12-10 (thread "Make talks human, not checklists"). Cain agreed to the problem at 22:43 UTC ("it does") and to all fourteen items at 23:20 UTC ("agreed"). Every size and the lanes are proposed, not confirmed. TD2 built 2026-12-11 (section 6, "TD2 built"); the rest not built. Items 15 to 28 (section 12) were the night's proxy picks on 2026-12-11, and Cain confirmed all of them at 11:16 UTC ("it's fine").
 
 ## 1. Cain's words
 
@@ -274,9 +274,9 @@ One fresh thread each.
 - **What he could share:** at most six things on the card at once.
 - **A coach's own read:** his two best and two worst coaching ratings against the typical coach at his job and level; a proud man names the smaller flaw.
 
-## 12. Proxy picks, 2026-12-11 (Cain to confirm)
+## 12. Fifteen more questions, 2026-12-11 (night proxy picks, agreed)
 
-Cain sent three more screenshots after the fourteen, and fifteen questions came out of them. He was asleep when they were due, so his standing night rule applies: take the most realistic option. Every item in this section is a proxy pick, Cain to confirm. He can overturn any of them, and none goes on the queue (`docs/handoff/agreed-not-built.md`) before he has seen it. In the thread's list the questions were numbered 1 to 15. Here they are items 15 to 28, and question 3 ("A line to one man is his") went to the group meetings spec, where its lane is.
+Cain sent three more screenshots after the fourteen, and fifteen questions came out of them. He was asleep when they were due, so his standing night rule applied: take the most realistic option. Every item in this section was taken that way, as a proxy pick, and Cain confirmed all fifteen at 11:16 UTC: "it's fine". Their lanes are on the queue (`docs/handoff/agreed-not-built.md`, section 2d). In the thread's list the questions were numbered 1 to 15. Here they are items 15 to 28, and question 3 ("A line to one man is his") went to the group meetings spec, where its lane is.
 
 ### What he saw
 
@@ -401,7 +401,7 @@ Covered already by the fourteen: Sarah pushing her own ask every line ("Power se
 - **What changes:** the leaders come by your office one at a time, as the scene says. Each has his own talk and card, and each hears only what you say to him.
 - **In the code:** `folk/takeover.rs`, `leaders` (one `Who::Group`) and its step "Your office, one at a time".
 
-### Lanes (proxy picks, Cain to confirm)
+### Lanes (proposed, not confirmed)
 
 One fresh thread each.
 
@@ -419,7 +419,7 @@ One fresh thread each.
 
 "A line to one man is his" (question 3) is GM2's, in `docs/design/group-meetings.md`.
 
-### Sizes (proxy picks, proposed, not confirmed)
+### Sizes (proposed, not confirmed)
 
 - **A yes (16):** the 0.5 yes bar and the 0.35 bar for "he'd do it for something" stay. Each trait that bears on an ask moves it up to 0.15 at its ends. The power read moves it 0.1 toward the side that decides. What you put up counts by its worth to him against the ask's cost, through the deal weighing.
 - **Your own people (17):** they start at 0.75. On his way out, or trust at the nasty bar (0.2), takes 0.4 off. Asks against his own interest weigh as today.
