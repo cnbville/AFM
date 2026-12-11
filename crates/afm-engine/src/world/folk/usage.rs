@@ -1651,7 +1651,7 @@ pub fn kept_by(u: &Usage) -> &'static str {
         What::Stunts => "Free him up on the game plan: stunts with him in them.",
         What::Blitzes => "Send him on the game plan: more blitzes, with him the man sent.",
         What::Targets if u.far >= 15 => {
-            "Take shots to him on the game plan: more deep calls, his deep routes read first."
+            "Take shots to him on the game plan: more deep calls, he lines up on the deep route and is read first."
         }
         What::Targets | What::Touches => "Feature him on the game plan: the quarterback looks to him first more often.",
         What::Screens => "Screens to him on the game plan: more screens, and he's read first.",

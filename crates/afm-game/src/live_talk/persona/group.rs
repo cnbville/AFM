@@ -47,7 +47,7 @@ pub fn ear(w: &World, s: &Scene, room: &Room, line: &str) -> (EarCard, EarKeys) 
              its own way (\"every job is open\": the starters doubted, the backups reassured), with no hit on p0. A \
              promise made to the room or a group: about is the tag of who it's made to (p0 for everyone); to one man, \
              his tag; for ahead_of, the teammate he'd play ahead of. A question to one man by name: about is his tag",
-            cards::channel_words(room.channel)
+            cards::channel_words(room.channel, afm_engine::world::pronoun::Pro::THEY)
         ),
         so_far: cards::so_far(s),
         line: quoted(line),

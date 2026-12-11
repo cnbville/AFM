@@ -310,6 +310,7 @@ fn pro(w: &World, t: usize, mut seat: Value) -> Value {
         "asked": seat["asked"].take(),
         "build": seat["build"].take(),
         "owner": seat["owner"].take(),
+        "owner_she": seat["owner_she"].take(),
     })
 }
 

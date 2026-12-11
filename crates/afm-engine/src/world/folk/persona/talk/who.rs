@@ -224,11 +224,8 @@ fn coach(w: &World, c: usize, him: Them, room: &Room) -> Who {
 fn partner(w: &World, him: Them, room: &Room) -> Who {
     let Some(x) = crate::world::folk::dating::her_of(w, him) else { return other(w, him, room) };
     let m = x.her.makeup;
-    let she = x.her.she;
-    let personality = makeup_words(&m)
-        .into_iter()
-        .map(|p| if she { p.replace("he matters", "she matters").replace("his people", "her people") } else { p })
-        .collect();
+    let pro = crate::world::pronoun::of(w, him);
+    let personality = makeup_words(&m).iter().map(|p| pro.say(p)).collect();
     let mood = match x.feel {
         f if f >= 0.7 => "happy with how this is going, and it shows",
         f if f >= 0.55 => "glad to be here",
@@ -326,9 +323,12 @@ fn kin(w: &World, id: u32, k: u8, him: Them, room: &Room) -> Who {
         "a parent's eye: you know his games, his offers and the schools better than the scheme"
     }
     .to_string();
+    // Their makeup in their own words: "proud, needs to hear she matters"
+    // of his mother (`pronoun::of`).
+    let pro = crate::world::pronoun::of(w, him);
     Who {
         background: parts.join("; "),
-        personality: makeup_words(&m),
+        personality: makeup_words(&m).iter().map(|p| pro.say(p)).collect(),
         mood: String::new(),
         football,
         own_game: Vec::new(),
@@ -352,9 +352,10 @@ fn agent(w: &World, a: usize, him: Them, room: &Room) -> Who {
         1 => "one client".to_string(),
         n => format!("{n} clients"),
     };
+    let pro = crate::world::pronoun::of(w, him);
     Who {
         background: format!("an agent with {} ({size}); you represent {clients}", ag.agency),
-        personality: makeup_words(&m),
+        personality: makeup_words(&m).iter().map(|p| pro.say(p)).collect(),
         mood: String::new(),
         football: "you know the market and the business better than the X's and O's".into(),
         own_game: Vec::new(),
@@ -367,8 +368,11 @@ fn agent(w: &World, a: usize, him: Them, room: &Room) -> Who {
 /// rest).
 fn other(w: &World, him: Them, room: &Room) -> Who {
     let m = makeup::makeup(w, him);
+    // In their own words: "proud, needs to hear she matters" (Cain
+    // 2026-12-11).
+    let pro = crate::world::pronoun::of(w, him);
     Who {
-        personality: makeup_words(&m),
+        personality: makeup_words(&m).iter().map(|p| pro.say(p)).collect(),
         known_you: known(w, him),
         swears: swears_with(w, him, room, &m),
         ..Who::default()

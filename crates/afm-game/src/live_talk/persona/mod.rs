@@ -383,6 +383,12 @@ pub struct VoiceCard {
     /// item 6, lane WA2): "Andreas Jones, your son, whom the coach is
     /// recruiting" on his mother's card. Empty when he speaks for himself.
     pub speaks_for: String,
+    /// The one who answers in their own words (`pronoun::of`): the card's
+    /// lines about them say "she" of a woman, so its rules do too.
+    pub pro: afm_engine::world::pronoun::Pro,
+    /// Your coach's words (`pronoun::you`): the card's lines about the
+    /// coach.
+    pub coach_pro: afm_engine::world::pronoun::Pro,
     /// His age, schooling and where he's from, his family's money.
     pub background: String,
     /// His personality as behaviour, in bands ("proud, needs to hear he

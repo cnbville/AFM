@@ -520,9 +520,9 @@ impl Resolving for Conversation<'_> {
                     // family?" is never "I'd rather not guess").
                     if known.is_empty()
                         && about.is_none_or(|a| a == voice)
-                        && let Some(x) = own_nothing(*topic)
+                        && let Some(x) = own_nothing(*topic, voice != him)
                     {
-                        told.released = vec![x.into()];
+                        told.released = vec![crate::world::pronoun::of(w, voice).say(x)];
                     }
                     // A coach you're hiring, asked for his number (talk
                     // replies item 4): his ask, or a floor or a range when
@@ -845,7 +845,7 @@ impl Resolving for Conversation<'_> {
                 Act::Threat { ultimatum, .. } => {
                     // To a room, no one man holds the call.
                     if *ultimatum && !crowd {
-                        t.say.released.push("You've put it to him: his call.".into());
+                        t.say.released.push(crate::world::pronoun::of(w, him).say("You've put it to him: his call."));
                     }
                 }
                 Act::Deadline(d) => {
@@ -877,7 +877,9 @@ impl Resolving for Conversation<'_> {
                 Act::AskToLeave(_) => {}
                 Act::Show(sh) => {
                     if !channels::can_show(room.channel, *sh) {
-                        t.say.released.push("You can't show him that from here.".into());
+                        t.say
+                            .released
+                            .push(crate::world::pronoun::of(w, him).say("You can't show him that from here."));
                     } else {
                         t.say.heard.push(format!("He shows you {}", channels::show_words(*sh)));
                     }
@@ -946,7 +948,9 @@ impl Resolving for Conversation<'_> {
                                 t.say.released.push(amend_words(pa).into());
                                 t.reworked.push((k as u32, pa, bar));
                             }
-                            None => t.say.released.push("You have no promise to him for that to change.".into()),
+                            None => t.say.released.push(
+                                crate::world::pronoun::of(w, him).say("You have no promise to him for that to change."),
+                            ),
                         }
                     }
                 }
@@ -2095,12 +2099,18 @@ fn home_turn(
 }
 
 /// His answer about his own life when nothing's stored on it: no news.
-pub fn own_nothing(topic: Topic) -> Option<&'static str> {
-    Some(match topic {
-        Topic::Life => "Nothing new at home to tell: his family is doing fine",
-        Topic::Mood => "He's doing all right; nothing in particular on his mind",
-        Topic::Injury => "He feels fine; nothing's bothering him",
-        Topic::Wants | Topic::Portal | Topic::Grades | Topic::Effort => "Nothing new there to tell",
+/// `yours`: said to one who answers for someone else, whose card reads
+/// "he" as the one they speak for (a parent on their son's call, lane
+/// WA2), so it is told to them.
+pub fn own_nothing(topic: Topic, yours: bool) -> Option<&'static str> {
+    Some(match (topic, yours) {
+        (Topic::Life, false) => "Nothing new at home to tell: his family is doing fine",
+        (Topic::Life, true) => "Nothing new at home to tell: your family is doing fine",
+        (Topic::Mood, false) => "He's doing all right; nothing in particular on his mind",
+        (Topic::Mood, true) => "You're doing all right; nothing in particular on your mind",
+        (Topic::Injury, false) => "He feels fine; nothing's bothering him",
+        (Topic::Injury, true) => "You feel fine; nothing's bothering you",
+        (Topic::Wants | Topic::Portal | Topic::Grades | Topic::Effort, _) => "Nothing new there to tell",
         _ => return None,
     })
 }

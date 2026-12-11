@@ -124,6 +124,7 @@ fn an_agent_speaks_for_his_client() {
             clients: 14,
             rel: Vec::new(),
             fired: 0,
+            she: false,
         });
     }
     let w = g.world.as_ref().unwrap();
