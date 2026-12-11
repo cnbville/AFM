@@ -970,16 +970,16 @@ fn interview_facets(code: u32, role: Role) -> Vec<usize> {
     }
 }
 
+/// The interview opens with you (talk direction lane TD1, item 3: "a head
+/// coach interviewing a candidate leads"): the scene sets the room, and he
+/// says nothing before your first question. Before this he opened with a
+/// line from the bank (`staff.interview.open`, "I've studied your film.
+/// Here's how I'd run the linebackers.").
 fn interview_open(w: &mut World, s: &mut Scene) {
     let c = s.a as usize;
     let role = role_from(s.b);
     s.who.push(Who::Coach(c));
     let co = &w.coaches[c];
-    let spk = super::voice::Speaker::coach(w, c);
-    let mut f = super::voice::Facts::new();
-    f.set("role", role.name());
-    f.set("team", s.team.map_or(String::new(), |t| t.name(w)));
-    f.set("came_up", co.came_up.name());
     s.narrate(format!(
         "{} sits across from you with a binder he made for this job. {}",
         coach_link(w, c),
@@ -988,15 +988,6 @@ fn interview_open(w: &mut World, s: &mut Scene) {
             None => "He's been out of work since the last carousel.".into(),
         }
     ));
-    let name = co.name.clone();
-    let mut pen = scene::pen(w, s, 1);
-    let line = pen.line(&["staff.interview.open"], &spk, &f);
-    pen.put(w);
-    s.them(
-        &name,
-        if line.is_empty() { format!("I've studied your film. Here's how I'd run the {}.", role.name()) } else { line },
-        None,
-    );
     s.pick(60, "Ask about his scheme and how he'd use your players", "Ask", "calm", "The most telling question.");
     s.pick(61, "Ask how he'd handle your most difficult player", "Ask", "firm", "How he handles people.");
     s.pick(62, "Ask where he recruits and who he'd bring", "Ask", "calm", "His ties and his tree.");

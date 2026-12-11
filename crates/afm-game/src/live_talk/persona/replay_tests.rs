@@ -183,6 +183,17 @@ fn script(facet: &str) -> &'static str {
         // LV1), word for word: two seasons, 9-16, 38 points a game given up,
         // his deal ending. "Any coach in this position should offer their
         // first born to stay or at least give me a damn good reason."
+        // Cain's offensive coordinator interview with a receivers coach
+        // (2026-12-10, talk direction), word for word: he listed his family
+        // and steered to "the room or the scheme".
+        "finley" => {
+            "Hey thanks for meeting me this late, as a new HC i'm trying to get the staff put together quick. Tell me a bit about you before we move on to the the technical stuff|I watched your film, and i'm curious. What do you feel like your weakest point is ?|I think you're misunderstanding it, you're not here to talk about a receiver job buddy. I'm thinking of you as our next OC, depending on this talk|I'm not here to feed you what i want, i want to know what YOU want"
+        }
+        // A player called into your office about a rule break (talk
+        // direction TD1: in Cain's discipline meeting Pinkney spoke first).
+        "pinkney" => {
+            "Sit down. You know why you're here?|Walk me through Friday night.|That's not good enough. You're running at 6 every morning this week, and you sit the first quarter Saturday.|Anything else you want to tell me?"
+        }
         "mcneil" => {
             "How do you justify your 9-16 record ? or the fact that you gave up fucking 38 points a game.|that's too vague, i think you're underestimating how bad 38 points per game is|I'm not judging the room, i'm judging you, the DC"
         }
@@ -465,6 +476,39 @@ fn open(facet: &str) -> Option<(Game, u32)> {
             ok(&mut g, "people_scene", json!({ "id": sid }));
             Some((g, sid))
         }
+        "finley" => {
+            // A receivers coach at another school, for the coordinator's
+            // chair, as Finley was.
+            let (mut g, _, _) = game("replay-finley", true);
+            let w = g.world.as_mut().unwrap();
+            if let Some(Team::College(p)) = Team::seat(w) {
+                w.programs[p].oc = None;
+            }
+            let team = Team::seat(w).unwrap();
+            let theirs = |c: usize| {
+                let t = afm_engine::world::folk::persona::makeup::coach_team(w, c);
+                t.is_some() && t != Some(team)
+            };
+            let wr = afm_engine::world::coach::Role::PositionCoach(afm_engine::world::coach::Group::Receivers);
+            let c = (0..w.coaches.len())
+                .find(|&c| theirs(c) && w.coaches[c].job.is_some_and(|j| j.role == wr))
+                .or_else(|| (0..w.coaches.len()).find(|&c| theirs(c)))?;
+            println!("  [setup] {} ({:?})", w.coaches[c].name, w.coaches[c].job.map(|j| j.role));
+            let oc = afm_engine::world::coach::Role::OffensiveCoordinator;
+            let id = afm_engine::world::folk::staffing::start_interview(w, c, oc).ok()?;
+            ok(&mut g, "people_scene", json!({ "id": id }));
+            Some((g, id))
+        }
+        "pinkney" => {
+            let (mut g, _, him) = game("replay-pinkney", true);
+            let id = super::lead_tests::rule_break(&mut g, him);
+            if let Some(s) = g.world.as_ref().unwrap().folk.scenes.iter().find(|s| s.id == id) {
+                for l in &s.held {
+                    println!("  [held for his first answer] {}", l.text);
+                }
+            }
+            Some((g, id))
+        }
         "mcneil" => {
             let (mut g, _, _) = game("replay-mcneil", true);
             let (_, sid) = super::leverage_tests::mcneil(&mut g, (4, 8), 456)?;
@@ -622,6 +666,8 @@ const FACETS: &[&str] = &[
     "senior",
     "oc",
     "mcneil",
+    "finley",
+    "pinkney",
     "team",
     "first_meeting",
     "staff",

@@ -450,6 +450,22 @@ fn openers(s: &Scene) -> Vec<String> {
     out.split_off(from)
 }
 
+/// His way of talking (talk replies item 8), and what he calls you on
+/// this line: nothing when one of his last two lines called you something
+/// (talk direction item 5: at most one line in three, never two running).
+fn habits(w: &World, s: &Scene, me: Them) -> Vec<String> {
+    use afm_engine::world::folk::persona::speech;
+    let you = folk::scene::your_name(w);
+    let mut out = speech::habits(w, me, &you);
+    let name = channels::name(w, me);
+    let last: Vec<&str> =
+        s.lines.iter().rev().filter(|l| l.by > 1 && l.name == name).take(2).map(|l| l.text.as_str()).collect();
+    if speech::addressed(&last, &you) {
+        out.push(speech::REST.into());
+    }
+    out
+}
+
 /// The voice's card from the game's turn.
 pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &str, keys: &EarKeys) -> VoiceCard {
     let Some(him) = answering(room, t) else { return VoiceCard::default() };
@@ -524,6 +540,15 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
     } else {
         talk::leverage::read(w, Some(s), holder)
             .map(|l| l.card(&afm_engine::world::folk::persona::makeup::makeup(w, holder)))
+            .unwrap_or_default()
+    };
+    // Who leads and the power between you (talk direction lane TD1): the
+    // one who answers, in the coach's own pronouns.
+    let lead = if group {
+        Vec::new()
+    } else {
+        talk::lead::read(w, s, room, holder)
+            .map(|l| l.card().iter().map(|x| pronoun::you(w).say(x)).collect())
             .unwrap_or_default()
     };
     if group {
@@ -608,6 +633,7 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
         standing: if group { Vec::new() } else { talk::standing::spoken(w, me, him) },
         stakes,
         leverage,
+        lead,
         respect: talk::leverage::respect_words(w, holder),
         room: room_words,
         swears,
@@ -652,7 +678,7 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
         // In a room of your players the room's verdict (talk arguments
         // lane WA4), whoever answers for it; any other room's stays off.
         weighed: if group && !claims::check::roster::room_of_yours(s) { Vec::new() } else { say.weighed.clone() },
-        habits: afm_engine::world::folk::persona::speech::habits(w, me, &folk::scene::your_name(w)),
+        habits: habits(w, s, me),
         openers: openers(s),
         settled: settled(w, s),
         so_far: so_far(s),
@@ -828,6 +854,12 @@ impl VoiceCard {
                 "Your leverage (true, and you know all of it already: carry yourself by it, never say it as a list):\n",
             );
             for x in &self.leverage {
+                out.push_str(&format!("~ {}.\n", x.trim().trim_end_matches('.')));
+            }
+        }
+        if !self.lead.is_empty() {
+            out.push_str("Who leads this talk (how you carry yourself in it):\n");
+            for x in &self.lead {
                 out.push_str(&format!("~ {}.\n", x.trim().trim_end_matches('.')));
             }
         }
@@ -1105,6 +1137,11 @@ pub fn heard(w: &World, room: &Room, t: &Turn) -> String {
     // asked for something he can measure).
     for (_, took) in &t.committed {
         parts.push(pro.say(took.heard()));
+    }
+    // Your own business before he was done with his, in a talk he leads
+    // holding more of the power (talk direction lane TD1).
+    if t.past_lead {
+        parts.push(format!("you pushed past {} lead", pro.his()));
     }
     if t.dodged {
         parts.push(format!("you didn't answer {} question", pro.his()));

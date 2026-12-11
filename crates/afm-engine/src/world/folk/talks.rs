@@ -5708,7 +5708,7 @@ pub(crate) fn portal_ask(w: &mut World, i: usize, d: Date, hour: Option<u16>) {
 }
 
 /// Whether he asked for this talk because he means to enter the portal.
-fn asked_to_leave(w: &World, id: u32) -> bool {
+pub(crate) fn asked_to_leave(w: &World, id: u32) -> bool {
     w.portal_intents.iter().any(|t| t.is(id))
 }
 

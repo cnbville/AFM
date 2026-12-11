@@ -99,6 +99,10 @@ pub struct Open {
     /// question is on the table for the line after it too.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub greeted: bool,
+    /// You pushed your own business past his lead once this talk (talk
+    /// direction lane TD1): it costs once.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub past_lead: bool,
     /// The promises made in this talk (P1's indexes): his card shows them
     /// as "earlier in this talk", never in his history with you (talk
     /// replies item 5).
@@ -160,6 +164,7 @@ impl Open {
             held_back: Vec::new(),
             coming: Vec::new(),
             greeted: false,
+            past_lead: false,
             promised: Vec::new(),
             counter: None,
             settled: Vec::new(),
@@ -276,6 +281,7 @@ pub fn advance(w: &mut World, scene: u32, room: &Room, t: &Turn, said: &Said, po
     o.heat = t.heat;
     o.patience = t.patience;
     o.greeted |= t.greeting;
+    o.past_lead |= t.past_lead;
     o.lines = o.lines.saturating_add(1);
     if boiled.is_some() {
         o.boiled = boiled;

@@ -6,6 +6,16 @@
 //! of 17 replies opened "Coach,", four said "I appreciate" and four echoed
 //! your words back as a question: nothing gave a person his own voice.
 //!
+//! What he calls you comes from who you are to him (talk direction item 5,
+//! agreed by Cain 2026-12-10, lane TD1): a candidate, a player, a recruit
+//! or a family says "Coach" or "Coach" and your last name; your own staff
+//! "Coach", or your first name once he's close; a boss, a booster, an
+//! agent, a GM or another head coach your first name; a reporter "Coach".
+//! He calls you anything at most one line in three, never two running
+//! (`addressed`, `REST`). Before this a candidate's drawn "no title" and the rule
+//! against opening on "Coach," left the voice with your first name: "Fair
+//! enough, Cain."
+//!
 //! These are habits for the voice to play, never lines to paste. Every
 //! size and pool here is Claude's, proposed, not confirmed.
 
@@ -14,6 +24,9 @@ use super::makeup::{self, Makeup};
 use super::wants::Kind;
 use crate::calendar::born;
 use crate::world::World;
+use crate::world::coach::Role;
+use crate::world::folk::cast::Role as CastRole;
+use crate::world::pronoun;
 
 /// His habits in words for the voice's card, in the second person.
 pub fn habits(w: &World, him: Them, coach: &str) -> Vec<String> {
@@ -24,7 +37,8 @@ pub fn habits(w: &World, him: Them, coach: &str) -> Vec<String> {
     let roll = |salt: u64| crate::world::folk::roll(w, key ^ 0x5EEC_4000, salt);
     let z = Makeup::z;
     let mut out = Vec::new();
-    out.push(address(kind, &m, age, coach, roll(1)));
+    let to_you = call(w, him, kind);
+    out.push(pronoun::you(w).say(&address(to_you, kind, &m, age, coach, pronoun::you(w).she, roll(1))));
     out.push(length(&m, roll(2)).into());
     // One or two ways of putting things, by his makeup, each drawn.
     let mut ways: Vec<(&str, f64)> = vec![
@@ -64,41 +78,121 @@ fn age(w: &World, him: Them) -> u32 {
     }
 }
 
-/// How he addresses you: Coach, Coach and your name, sir, or nothing at all
-/// (most of the time he just talks).
-fn address(kind: Kind, m: &Makeup, age: u32, coach: &str, r: f64) -> String {
+/// Who you are to him, for what he calls you (talk direction item 5).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Call {
+    /// "Coach", "Coach" and your last name, sometimes "sir", never your
+    /// first name: a player, a recruit, a family, a candidate, a coach
+    /// below you or elsewhere, a reporter, an official.
+    Title,
+    /// "Coach" or your first name: a man on your staff who's close to you.
+    Close,
+    /// "Coach" or your first name, more the name: a colleague on the staff
+    /// you're an assistant on.
+    Colleague,
+    /// Your first name, never "Coach": a boss, a booster, an agent, a GM,
+    /// another head coach, someone hiring you, your partner.
+    First,
+}
+
+/// Who you are to him, by what he is and where he stands.
+pub fn call(w: &World, him: Them, kind: Kind) -> Call {
+    let head = makeup::your_coach(w)
+        .and_then(|c| w.coaches.get(c))
+        .and_then(|c| c.job)
+        .is_none_or(|j| j.role == Role::HeadCoach);
+    match kind {
+        Kind::Player | Kind::Recruit | Kind::Transfer | Kind::Prospect | Kind::Family => Call::Title,
+        Kind::Staff if !head => Call::Colleague,
+        Kind::Staff if super::talk::lead::close(w, him) => Call::Close,
+        Kind::Staff => Call::Title,
+        // Another head coach, unless he's up for a job on your staff.
+        Kind::OtherCoach => match him {
+            Them::Coach(c)
+                if !super::coaching::interviewing(w, c)
+                    && w.coaches.get(c).and_then(|x| x.job).is_some_and(|j| j.role == Role::HeadCoach) =>
+            {
+                Call::First
+            }
+            _ => Call::Title,
+        },
+        Kind::Boss | Kind::Gm | Kind::Agent | Kind::Booster | Kind::Partner => Call::First,
+        // Someone at another school or club: a reporter says "Coach", the
+        // people who'd hire you your name.
+        Kind::Outside => match him {
+            Them::Cast(r, _) if r.role != CastRole::Reporter => Call::First,
+            _ => Call::Title,
+        },
+        _ => Call::Title,
+    }
+}
+
+/// How he addresses you, by who you are to him (`call`): Coach, Coach and
+/// your last name, sir (ma'am to a woman), your first name, or nothing at
+/// all (most of the time he just talks).
+fn address(to_you: Call, kind: Kind, m: &Makeup, age: u32, coach: &str, she: bool, r: f64) -> String {
     let z = Makeup::z;
+    let mut words = coach.split_whitespace();
+    let first = words.next().unwrap_or(coach);
     let surname = coach.split_whitespace().last().unwrap_or(coach);
     // "Coach Coach" for a coach whose last name is Coach (the test coach).
     let surname = if surname.eq_ignore_ascii_case("coach") { "" } else { surname };
-    // Shares of each way, by who he is: (Coach, Coach + name, sir, nothing).
-    let (a, b, c, d) = match kind {
-        Kind::Player | Kind::Recruit | Kind::Transfer | Kind::Prospect => {
-            let formal = 0.15 + 0.25 * z(m.professionalism).max(0.0);
-            (0.45, 0.1, formal, 0.3)
-        }
-        Kind::Family => (0.4, 0.3, 0.05, 0.25),
-        Kind::Staff | Kind::OtherCoach | Kind::HsCoach => {
-            if age >= 50 {
-                (0.25, 0.1, 0.0, 0.65)
-            } else {
-                (0.35, 0.15, 0.05, 0.45)
+    let first = if first.eq_ignore_ascii_case("coach") || first == surname { "" } else { first };
+    let sir = if she { "ma'am" } else { "sir" };
+    // Shares of each way, by who you are to him: (Coach, Coach + name, sir,
+    // first name, nothing).
+    let (a, b, c, d, e) = match to_you {
+        Call::Title => match kind {
+            Kind::Player | Kind::Recruit | Kind::Transfer | Kind::Prospect => {
+                let formal = 0.15 + 0.25 * z(m.professionalism).max(0.0);
+                (0.45, 0.1, formal, 0.0, 0.3)
             }
-        }
-        Kind::Boss | Kind::Gm | Kind::Agent | Kind::Booster => (0.15, 0.1, 0.0, 0.75),
-        _ => (0.3, 0.15, 0.05, 0.5),
+            Kind::Family => (0.4, 0.3, 0.05, 0.0, 0.25),
+            Kind::Staff | Kind::OtherCoach | Kind::HsCoach if age >= 50 => (0.35, 0.1, 0.0, 0.0, 0.55),
+            Kind::Staff | Kind::OtherCoach | Kind::HsCoach => (0.4, 0.15, 0.05, 0.0, 0.4),
+            _ => (0.45, 0.15, 0.0, 0.0, 0.4),
+        },
+        Call::Close => (0.35, 0.0, 0.0, 0.3, 0.35),
+        Call::Colleague => (0.25, 0.0, 0.0, 0.35, 0.4),
+        Call::First => (0.0, 0.0, 0.0, 0.4, 0.6),
     };
-    let t = r * (a + b + c + d);
+    let t = r * (a + b + c + d + e);
+    let never_first = if to_you == Call::Title { ", and never by his first name" } else { "" };
     let way = if t < a || (t < a + b && surname.is_empty()) {
         "\"Coach\"".to_string()
     } else if t < a + b {
         format!("\"Coach {surname}\"")
     } else if t < a + b + c {
-        "\"sir\"".to_string()
+        format!("\"{sir}\"")
+    } else if t < a + b + c + d && !first.is_empty() {
+        format!("by his first name, \"{first}\"")
+    } else if to_you == Call::First {
+        return "you address the coach by no title at all, never \"Coach\": you just talk to him".into();
     } else {
-        return "you address the coach by no title at all: you just talk to him".into();
+        return format!("you address the coach by no title at all: you just talk to him{never_first}");
     };
-    format!("you call the coach {way}, but only now and then, never at the start of every line")
+    format!("you call the coach {way}, but only now and then, never at the start of every line{never_first}")
+}
+
+/// What he says this line about calling you anything: nothing, when one
+/// of his last two lines called you something (at most one line in three,
+/// never two running; talk direction item 5).
+pub const REST: &str =
+    "this line, you don't call the coach anything (no title, no name): you did on one of your last two";
+
+/// Whether any of these lines of his calls you something: "Coach", "sir",
+/// "ma'am" or your first name.
+pub fn addressed(lines: &[&str], coach: &str) -> bool {
+    let first = coach.split_whitespace().next().unwrap_or("");
+    let first = if first.eq_ignore_ascii_case("coach") { "" } else { first };
+    lines.iter().any(|l| {
+        l.split(|c: char| !(c.is_alphanumeric() || c == '\'')).any(|x| {
+            x == "Coach"
+                || x.eq_ignore_ascii_case("sir")
+                || x.eq_ignore_ascii_case("ma'am")
+                || (!first.is_empty() && x == first)
+        })
+    })
 }
 
 /// How long he talks.

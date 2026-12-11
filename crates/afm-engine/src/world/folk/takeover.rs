@@ -1752,6 +1752,7 @@ fn holdover_open(w: &mut World, s: &mut Scene, team: Team) {
     let pitch =
         pen.line(&["takeover.holdover.pitch", "?takeover.holdover.detail", "takeover.holdover.record"], &spk, &f);
     pen.put(w);
+    let from = s.lines.len();
     s.them(
         &name,
         if pitch.is_empty() {
@@ -1778,6 +1779,10 @@ fn holdover_open(w: &mut World, s: &mut Scene, team: Team) {
             Some("He wants to keep his job: he sells his own players.".into()),
         );
     }
+    // You called him in, so you speak first (talk direction lane TD1): in
+    // a talk you can type in, his case and his sell wait for his first
+    // answer.
+    scene::hold_first(w, s, from);
     s.pick(
         20,
         "Keep him. Tell him he's coaching for his job this spring.",

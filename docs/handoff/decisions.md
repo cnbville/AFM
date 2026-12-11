@@ -627,6 +627,7 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 - **Not asked (real life settles it):** a head coach leads an interview and opens it; a candidate calls the head coach "Coach"; a man asks back when it's natural; a coach knows what he's good and bad at.
 - **Proxy picks (2026-12-11, Cain asleep; his night rule, the most realistic option; Cain to confirm):** fifteen questions from three more screenshots (the captains' room, the respect that feels fake, Sarah Robinson's academic report), each taken as asked: items 15 to 28 in the spec's section 12 and "A line to one man is his" in `docs/design/group-meetings.md` (GM2); lanes TD7-TD15. Item 21 would replace the leverage spec's "never by stock courtesy ("yes sir")"; it goes in the superseded table once Cain confirms.
 - **Proposed, not confirmed:** the screen picks (What he's after and the ideas follow the job), every size (the spec's section 11), lanes TD1-TD6.
+- **Built:** TD1 (items 3 to 5: who leads, how he speaks by power, what he calls you; an interview opens with you) 2026-12-11, its picks in the spec's section 13 (proposed, not confirmed).
 
 ## 49. The program's bar and the hot seat (thread "Trace coordinator job turnover", then "Design the program's bar and hot seat", 2026-12-10)
 
