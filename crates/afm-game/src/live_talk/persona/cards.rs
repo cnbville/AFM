@@ -461,7 +461,7 @@ fn habits(w: &World, s: &Scene, me: Them) -> Vec<String> {
     let last: Vec<&str> =
         s.lines.iter().rev().filter(|l| l.by > 1 && l.name == name).take(2).map(|l| l.text.as_str()).collect();
     if speech::addressed(&last, &you) {
-        out.push(speech::REST.into());
+        speech::rest(&mut out);
     }
     out
 }

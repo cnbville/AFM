@@ -176,9 +176,18 @@ fn address(to_you: Call, kind: Kind, m: &Makeup, age: u32, coach: &str, she: boo
 
 /// What he says this line about calling you anything: nothing, when one
 /// of his last two lines called you something (at most one line in three,
-/// never two running; talk direction item 5).
-pub const REST: &str =
-    "this line, you don't call the coach anything (no title, no name): you did on one of your last two";
+/// never two running; talk direction item 5). It takes the place of the
+/// habit that says what he calls you (`rest`).
+pub const REST: &str = "on this line you don't call the coach anything at all: no \"Coach\", no \"sir\" or \"ma'am\", no name (you did on one of your last two lines)";
+
+/// His habits for a line right after he called you something: the one
+/// that says what he calls you gives way to `REST`.
+pub fn rest(habits: &mut Vec<String>) {
+    match habits.iter().position(|h| h.starts_with("you call the coach") || h.starts_with("you address the coach")) {
+        Some(k) => habits[k] = REST.into(),
+        None => habits.push(REST.into()),
+    }
+}
 
 /// Whether any of these lines of his calls you something: "Coach", "sir",
 /// "ma'am" or your first name.

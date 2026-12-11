@@ -27,7 +27,8 @@
 //!
 //! The read only words his card (`card`) and sizes one small cost: your
 //! own business pushed past the lead of a man who leads and holds more of
-//! the power (the boss in his goals meeting, a booster at his table) costs
+//! the power or is your boss (the boss in his goals meeting, a booster at
+//! his table) costs
 //! a little trust once a talk (`PAST_LEAD`). It decides nothing else the
 //! game decides. Rooms of people are the group meetings' (GM1-GM5).
 //!
@@ -85,6 +86,9 @@ pub struct Lead {
     pub his_part: Vec<String>,
     pub power: Power,
     pub close: bool,
+    /// He's your boss: above you whatever his hand, so his meeting is his
+    /// to run even when he needs you more than you need him.
+    pub above: bool,
     /// How the talk came about, from his side, when you asked for it ("He
     /// called this meeting"), and when he did ("You made this call").
     pub came: &'static str,
@@ -96,7 +100,7 @@ pub struct Lead {
 pub const CLOSE_TRUST: f32 = 0.75;
 
 /// Your own business pushed past the lead of a man who leads and holds
-/// more of the power: a quarter of a jab's trust (a doubt's 0.04,
+/// more of the power, or is your boss: a quarter of a jab's trust (a doubt's 0.04,
 /// `hits::base`), once a talk. Proposed, not confirmed.
 pub const PAST_LEAD: f32 = -0.01;
 
@@ -210,6 +214,7 @@ pub fn read(w: &World, s: &Scene, room: &Room, him: Them) -> Option<Lead> {
     let power = power(w, him, lev.as_ref());
     let came = match room.channel {
         _ if crate::world::folk::talks::is_check_in(s) => "He stopped to talk with you where you are",
+        _ if matches!(s.kind, SceneKind::Interview | SceneKind::CombineTalk) => "He's interviewing you",
         Channel::InPerson(Place::Home) => "He came to see you at home",
         Channel::InPerson(Place::Office) => "He called this meeting",
         Channel::InPerson(_) => "He came to talk with you",
@@ -218,11 +223,13 @@ pub fn read(w: &World, s: &Scene, room: &Room, him: Them) -> Option<Lead> {
         _ => "He reached out to you",
     };
     let yours = match room.channel {
+        _ if s.kind == SceneKind::JobInterview => "You're interviewing him",
         Channel::Phone | Channel::Video => "You made this call",
         Channel::InPerson(_) => "You asked for this meeting",
         _ => "You reached out to him",
     };
-    Some(Lead { asked, leads, his_part, power, close, came, yours })
+    let above = makeup::kind(w, him) == Kind::Boss;
+    Some(Lead { asked, leads, his_part, power, close, above, came, yours })
 }
 
 /// A stake he decides, alone or with you, holding the stronger hand.
@@ -282,10 +289,11 @@ pub fn power(w: &World, him: Them, lev: Option<&Leverage>) -> Power {
 }
 
 impl Lead {
-    /// He leads and holds more of the power: your own business before he's
-    /// done with his pushes past his lead.
+    /// He leads and is the stronger man, by the power between you or as
+    /// your boss: your own business before he's done with his pushes past
+    /// his lead.
     pub fn over_you(&self) -> bool {
-        self.leads == Leads::Him && self.power == Power::More
+        self.leads == Leads::Him && (self.power == Power::More || self.above)
     }
 
     /// The lead in words for his card, in the second person; the coach is

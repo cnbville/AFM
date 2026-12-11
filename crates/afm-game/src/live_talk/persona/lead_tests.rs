@@ -110,7 +110,7 @@ fn an_interview_opens_with_you_and_his_card_says_so() {
     assert!(scene_of(&g, id).lines.iter().all(|l| l.by == 0), "the interview opens with you");
     line(&mut g, &f, id, question(), "Sure. I grew up in Ohio.", "Tell me a bit about you first.");
     let card = last_voice(&f);
-    assert!(card.contains("He called this meeting, so this talk is his to lead"), "{card}");
+    assert!(card.contains("He's interviewing you, so this talk is his to lead"), "{card}");
     assert!(card.contains("bring up your own business when he gives you room"), "{card}");
     // What he calls you: "Coach" or your last name, never your first name.
     let w = g.world.as_ref().unwrap();
@@ -143,14 +143,14 @@ fn pushing_past_your_boss_in_his_meeting_costs_a_little_once() {
     let boss = {
         let w = g.world.as_mut().unwrap();
         let s = w.folk.scenes.iter().find(|s| s.id == id).unwrap().clone();
-        let room = channels::room_for(w, &s);
+        let room = channels::room_of(w, &s).expect("his office");
         let boss = afm_engine::world::folk::persona::talk::across(&room).expect("the athletic director");
         let name = channels::name(w, boss);
         let sc = w.folk.scenes.iter_mut().find(|s| s.id == id).unwrap();
         sc.them(&name, "Here's where I need this program to be by the end of the year.", None);
         let s = sc.clone();
         let l = lead::read(w, &s, &room, boss).expect("a read");
-        assert!(l.over_you(), "the boss leads his meeting and holds more of the power: {l:?}");
+        assert!(l.over_you(), "the boss leads his meeting, and he is your boss: {l:?}");
         boss
     };
     let before = afm_engine::world::folk::persona::talk::trust_of(g.world.as_ref().unwrap(), boss);
@@ -178,6 +178,7 @@ fn he_rests_what_he_calls_you_for_two_lines() {
     line(&mut g, &f, id, question(), "Fair enough, Coach.", "How are you doing?");
     line(&mut g, &f, id, question(), "I'm good.", "How's school going?");
     assert!(last_voice(&f).contains(speech::REST), "one of his last two lines called you Coach");
+    assert!(!last_voice(&f).contains("you call the coach"), "the rest takes the place of what he calls you");
     line(&mut g, &f, id, question(), "Classes are fine.", "And your family?");
     line(&mut g, &f, id, question(), "They're good.", "Glad to hear it.");
     assert!(!last_voice(&f).contains(speech::REST), "two lines on, he may again");

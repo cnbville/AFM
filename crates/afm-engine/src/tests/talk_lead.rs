@@ -84,7 +84,7 @@ fn an_interview_opens_with_you() {
     assert_eq!((l.asked, l.leads), (Asked::You, Leads::You));
     assert_ne!(l.power, Power::More, "a candidate never holds more of the power than the head coach hiring");
     let card = l.card().join(" | ");
-    assert!(card.contains("He called this meeting, so this talk is his to lead"), "{card}");
+    assert!(card.contains("He's interviewing you, so this talk is his to lead"), "{card}");
 }
 
 #[test]
@@ -129,6 +129,7 @@ fn the_boss_leads_his_own_meeting() {
     let l = lead::read(&w, &s, &across(boss, Place::Office), boss).expect("a read");
     assert_eq!((l.asked, l.leads), (Asked::Him, Leads::Him));
     assert_ne!(l.power, Power::Less, "your boss never has less of the power than you");
+    assert!(l.over_you(), "his meeting is his to run, whatever his hand: {l:?}");
     let card = l.card().join(" | ");
     assert!(card.contains("You asked for this meeting"), "{card}");
 }
@@ -186,4 +187,10 @@ fn he_rests_the_title_for_two_lines_after_he_uses_it() {
     assert!(speech::addressed(&["I'll be there.", "Ma'am, that's fair."], you));
     assert!(!speech::addressed(&["Fair enough.", "My coaching is the best part of me."], you));
     assert!(!speech::addressed(&[], you));
+    // The rest takes the place of what he calls you, so the card never
+    // says both.
+    let mut habits =
+        vec!["you call the coach \"Coach\", but only now and then".to_string(), "you say less".to_string()];
+    speech::rest(&mut habits);
+    assert_eq!(habits, vec![speech::REST.to_string(), "you say less".to_string()]);
 }
