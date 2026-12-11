@@ -387,6 +387,7 @@ pub fn request_name(r: &Request) -> &'static str {
         R::RulesQuestion => "rules_question",
         R::Waiver(_) => "waiver",
         R::Appeal(_) => "appeal",
+        R::GradesHold(_) => "grades_hold",
         R::Calm(_) => "calm",
         R::Bring(_) => "bring",
         R::Other(_) => "other",

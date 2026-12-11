@@ -445,6 +445,17 @@ Items 18 and 20, built in `world/folk/persona/his_word.rs` and the turn (`talk::
 - **Example:** where you've won, Sarah knows the AD backs you; on a hot seat, less so.
 - **In the code:** `talk/everyone.rs`, `support` (`CastRole::Academic`: `Decides::Rules`, `on_the_line` false); `talk/leverage/boss.rs` (your hand with your boss).
 
+### TD11 built (2026-12-11; Claude's picks, proposed, not confirmed)
+
+Items 23 and 24 in `talk/reach.rs`, `wanting::raw`, `everyone::support` and `items::items`; how it works in `docs/reference/how-it-works/live-talks.md`, "Threats and reach".
+
+- **Whose call each job is.** Yours outright: the strength coach, operations, the chief of staff, a college's personnel director. Through your boss (0.75 strong, 0.5 even, 0.25 weak, the sizes above): college academic support, communications, an NFL club's cap manager and scouting director, and an NFL club's head trainer (he works for the club; the medical calls stay his and the doctors'). Out of reach: a college or high school trainer (the NCAA's rule, a school's own medical staff) and a high school counselor (the school's, not the program's). None of it when you're an assistant.
+- **Her job want.** Your say times 0.5 when the talk touches the job and times 0.1 in any other talk, so a first line that names the job has a want to land on. A coach on your staff keeps his own job want (`stakes::job_weight`); only its words on the ear's card change ("keeping his job, on a deal that lasts").
+- **What touches the job.** Her report (the academic report, the trainer's report or a second opinion, a staff report that names her), a firing scene, or an earlier line in the talk that threatened her job or pressed it. From then on it's on the line, so a second threat is judged as LV1 judges a coach's.
+- **Her reach factor.** "You answer to the athletic department, not to him" now reads your reach: a strong reach counts 0.25 against her hand ("his record carries weight upstairs: if he wants you gone, he can usually get it done"), a weak one 0.25 for it, an even one nothing.
+- **Her record.** Academic support's case counts the players the academic report names against the mean of her division's programs: 5 points of share either way counts 0.75, about the usual counts nothing. A threat is fair unless her case is strong.
+- **Not changed.** LV1's judge is unchanged: a threat to a coach of yours is fair only while his job is on the line (a holdover, a man called in). A first threat to her job in a talk that isn't about it costs trust as a threat.
+
 ### Item 25. A short answer is an answer (question 14)
 
 - **What changes:** a reply of a few words is read against his last line: an answer to his question, a yes or no, or a grant of his ask, on the table or not. It is never a hit on pride unless it says something about him.
@@ -456,6 +467,20 @@ Items 18 and 20, built in `world/folk/persona/his_word.rs` and the turn (`talk::
 - **What changes:** a team rule beside going to class and study hall: a player behind in class sits practice, and games if you set it so, until academic support clears him at the next grade check. You set who decides: you, or academic support on its flags. Real programs do both, and "academic reasons" suspensions are common. The time goes to class and tutoring, so his grades come up sooner.
 - **Example:** Sarah's ask, "a say on who's pulled from practice when the grades are behind", is this rule's setting; "everyone" sets it for everyone who's behind.
 - **In the code:** `folk/rules.rs` (`RuleKind::Class`, `StudyHall`); academic support's report; a missed game through the depth chart; a missed practice's cost from the practice model where it's built (`docs/design/training.md`, not built).
+
+**TD13 built (2026-12-11; Claude's picks, proposed, not confirmed).** How it works: `docs/reference/how-it-works/people.md`, "Grades and practice". The picks:
+
+1. Behind is under a 2.0 this term or failing a class.
+2. The weekly grade check reads the college term in progress on its own draws, as the professors' reports would; a high school's on his level plus a six-week grading period's swing (sd 0.25).
+3. The checks run only in term; between terms every hold ends and the eligibility rules take over.
+4. Academic support decides by default; you can keep the call and sit men from her flags, or send a held man back.
+5. Each week held adds 0.03 to his academic level (0.5 to 1.5 times by work ethic and coachability), at most 0.2 a term, as your word on class does (CD2).
+6. Held, he is walked to class: half as likely to stop going that term.
+7. A held man's practice week: no field work, half the meetings, his individual time only in the film room, no practice knocks.
+8. Being pulled costs -0.03 of mood once.
+9. Typed, your words set it: games only when you name them, the call yours only when you say so ("I decide", "my call", "run it by me"); "everyone" gives her the say for everyone behind.
+10. Setting it in a talk asks for your confirm first, since it sits players.
+11. AI staffs don't run it yet (`GAPS.md`).
 
 ### Item 27. The time of year comes from the calendar (question 1)
 
