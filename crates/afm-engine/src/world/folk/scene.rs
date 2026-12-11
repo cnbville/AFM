@@ -103,6 +103,12 @@ pub enum Kind {
     Sitdown,
     /// A reference call about a coach you might hire (question 10).
     Reference,
+    /// Your part in a rules matter (infractions lane IF6,
+    /// `infractions::yours`): your compliance director brings you a break,
+    /// the enforcement staff's inquiry and interview, the allegations and
+    /// the athletic director after the decision; the moment is `Scene.b`,
+    /// the act or case `Scene.a`.
+    Compliance,
     /// One of Ground's week scenes (lane G5): the school visit, the calls,
     /// your campus and the coaches' side; its kind is `Scene.b`
     /// (`ground::scenes::Kind`).
@@ -223,6 +229,7 @@ impl Kind {
             Kind::DraftTalk => "The draft side",
             Kind::Sitdown => "A sit-down",
             Kind::Reference => "A reference call",
+            Kind::Compliance => "A compliance matter",
             Kind::Ground => "Ground",
             Kind::Date => "A date",
             Kind::Capital => "Donors",
@@ -1265,6 +1272,7 @@ fn dispatch_open(w: &mut World, s: &mut Scene) {
         | Kind::OfficialTalk => super::dialogue::open(w, s),
         Kind::DraftTalk => super::persona::draft::scene::open(w, s),
         Kind::Sitdown | Kind::Reference => super::persona::office::open(w, s),
+        Kind::Compliance => crate::world::infractions::yours::open(w, s),
         Kind::Ground => crate::world::ground::scenes::open(w, s),
         Kind::Date => super::dating::open(w, s),
         Kind::Capital => crate::world::capital::scenes::open(w, s),
@@ -1305,6 +1313,7 @@ fn dispatch_answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
         | Kind::OfficialTalk => super::dialogue::answer(w, s, code, picked),
         Kind::DraftTalk => super::persona::draft::scene::answer(w, s, code),
         Kind::Sitdown | Kind::Reference => super::persona::office::answer(w, s, code, picked),
+        Kind::Compliance => crate::world::infractions::yours::answer(w, s, code),
         Kind::Ground => crate::world::ground::scenes::answer(w, s, code),
         Kind::Date => super::dating::answer(w, s, code),
         Kind::Capital => crate::world::capital::scenes::answer(w, s, code),
@@ -1340,6 +1349,7 @@ fn dispatch_hand(w: &mut World, s: &mut Scene) {
         | Kind::OfficialTalk => super::dialogue::hand(w, s),
         Kind::DraftTalk => super::persona::draft::scene::hand(w, s),
         Kind::Sitdown | Kind::Reference => super::persona::office::hand(w, s),
+        Kind::Compliance => crate::world::infractions::yours::hand(w, s),
         Kind::Ground => crate::world::ground::scenes::hand(w, s),
         Kind::Date => super::dating::hand(w, s),
         Kind::Capital => crate::world::capital::scenes::hand(w, s),

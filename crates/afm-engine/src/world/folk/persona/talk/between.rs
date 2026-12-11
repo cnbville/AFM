@@ -368,15 +368,14 @@ fn player(w: &World, i: usize, v: Voice, out: &mut Vec<String>) {
     let you = makeup::your_coach(w);
     // The man you replaced, when the takeover names him, else the last
     // head coach whose stint here ended.
-    let old = w
+    let old_id = w
         .folk
         .takeover
         .as_ref()
         .filter(|t| t.team == Some(team))
         .and_then(|t| t.old_coach)
-        .or_else(|| you.and_then(|y| facts::predecessor(w, team, y)).map(|x| x.0))
-        .and_then(|c| w.coaches.get(c))
-        .map(|c| c.name.clone());
+        .or_else(|| you.and_then(|y| facts::predecessor(w, team, y)).map(|x| x.0));
+    let old = old_id.and_then(|c| w.coaches.get(c)).map(|c| c.name.clone());
     let came = match team {
         Team::College(prog) if p.path.len() >= 2 && p.path.last() == Some(&prog) => {
             let from = w.program_name(p.path[p.path.len() - 2]).to_string();
@@ -418,6 +417,7 @@ fn player(w: &World, i: usize, v: Voice, out: &mut Vec<String>) {
         },
     };
     out.extend(came);
+    here(w, i, team, old_id, v, out);
     // What he has seen of his place under you: practice weeks and games.
     let weeks: Vec<(Date, u8)> = seen::weeks(w, id).into_iter().filter(|x| x.0 >= since).collect();
     let games = seen::games(w, id, since, w.today, None);
@@ -466,6 +466,106 @@ fn player(w: &World, i: usize, v: Voice, out: &mut Vec<String>) {
             });
         }
     }
+}
+
+/// His years here, the staffs he has played for and his ties to the man
+/// the coach replaced (group meetings GM3, item 5: a fifth-year senior the
+/// old coach recruited says "I've been here five years, Coach. Three
+/// coordinators."): his seasons here from his college coaches' rows, the
+/// coordinators of his side of the ball from the coaches' stints here in
+/// those seasons, and his bond with the old head coach.
+fn here(w: &World, i: usize, team: Team, old: Option<usize>, v: Voice, out: &mut Vec<String>) {
+    let p = &w.people[i];
+    if let Team::College(prog) = team {
+        let rows: Vec<&(i32, usize, Option<usize>, Option<usize>)> =
+            p.college_staff.iter().filter(|x| x.1 == prog).collect();
+        if let (Some(from), Some(to)) = (rows.iter().map(|r| r.0).min(), rows.iter().map(|r| r.0).max()) {
+            let mut heads: Vec<usize> = Vec::new();
+            let mut coaches: Vec<usize> = Vec::new();
+            for r in &rows {
+                if let Some(h) = r.2
+                    && !heads.contains(&h)
+                {
+                    heads.push(h);
+                }
+                if let Some(c) = r.3
+                    && !coaches.contains(&c)
+                {
+                    coaches.push(c);
+                }
+            }
+            // You, the coach, by "the coach" as everywhere on his card.
+            let you = w.career.as_ref().map(|k| k.coach);
+            let names: Vec<String> = heads
+                .iter()
+                .filter_map(|&h| {
+                    if Some(h) == you {
+                        Some("the coach".to_string())
+                    } else {
+                        w.coaches.get(h).map(|c| c.name.clone())
+                    }
+                })
+                .collect();
+            let n = rows.len();
+            let seasons = if n == 1 { "one season".to_string() } else { format!("{n} seasons") };
+            let under = match names.len() {
+                0 => String::new(),
+                1 if n == 1 => format!(", under {}", names[0]),
+                1 => format!(", all of them under {}", names[0]),
+                k => format!(", under {k} head coaches: {}", crate::world::legacy::and_list(&names)),
+            };
+            out.push(format!("{} played {seasons} here{under}", upper_first(v.have())));
+            let count =
+                |k: usize, one: &str, many: &str| if k == 1 { format!("one {one}") } else { format!("{k} {many}") };
+            let g = crate::world::coach::Group::of(p.player.position);
+            let side = (g != crate::world::coach::Group::Specialists).then(|| g.offense());
+            let mut had: Vec<String> = Vec::new();
+            if let Some(off) = side {
+                let role = if off {
+                    crate::world::coach::Role::OffensiveCoordinator
+                } else {
+                    crate::world::coach::Role::DefensiveCoordinator
+                };
+                let emp = team.employer();
+                let k = w
+                    .coaches
+                    .iter()
+                    .filter(|c| {
+                        c.history.iter().any(|s| s.employer == emp && s.role == role && s.from <= to && s.to >= from)
+                            || c.job.is_some_and(|j| j.employer == emp && j.role == role && j.first_season() <= to)
+                    })
+                    .count();
+                let side = if off { "offensive" } else { "defensive" };
+                if k > 0 {
+                    had.push(count(k, &format!("{side} coordinator"), &format!("{side} coordinators")));
+                }
+            }
+            if !coaches.is_empty() {
+                had.push(count(coaches.len(), "position coach", "position coaches"));
+            }
+            if !had.is_empty() {
+                out.push(format!("In that time {} had {}", v.have(), crate::world::legacy::and_list(&had)));
+            }
+        }
+    }
+    // His ties to the man the coach replaced: one of his guys, and their
+    // bond.
+    let Some(o) = old else { return };
+    let Some(name) = w.coaches.get(o).map(|c| c.name.clone()) else { return };
+    if folk::takeover::tie_to_old(w, i, Some(o)) > folk::takeover::CLOSE_TO_OLD {
+        out.push(format!("{} {} one of {name}'s guys", v.him_cap(), if v == Voice::You { "were" } else { "was" }));
+    }
+    let id = p.player.id;
+    let kind = folk::bonds::kind(w, i, o);
+    let bond = match (folk::bonds::step_with(w, id, Some(o)), v) {
+        (folk::bonds::Step::JustMet, _) => None,
+        (folk::bonds::Step::KnowsYou, _) => Some(format!("{} knew {name} a little", v.him_cap())),
+        (folk::bonds::Step::TrustsYou, _) => Some(format!("{} went to {name} with {} problems", v.him_cap(), v.his())),
+        (folk::bonds::Step::InHisCorner, Voice::You) => Some(format!("{name} was in your corner, and you were in his")),
+        (folk::bonds::Step::InHisCorner, Voice::Son) => Some(format!("{name} was in your son's corner")),
+        (folk::bonds::Step::Family, _) => Some(format!("{name} was {} to {}", crate::text::lower(kind.top()), v.him())),
+    };
+    out.extend(bond);
 }
 
 /// How a player who came to your college out of high school got here,
