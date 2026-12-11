@@ -66,6 +66,10 @@ pub struct Road {
     /// far, dense metro worked for two or three days.
     #[serde(default)]
     pub trip: bool,
+    /// A day at a national power school (national recruiting NR2): the
+    /// whole day at that one school, its prospects at your level.
+    #[serde(default)]
+    pub power: bool,
 }
 
 /// A call on your list this week (GR53).

@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.918", date: "11 Dec", title: "In-state searches: college searches call and weigh coaches who know their state and 17 more",
+    notes: [
+      "Rule-breaking in the world now comes out the way it really does: through the people who know. A booster who feels cheated, a former assistant with a grudge or a reporter can bring a program down.",
+      "Everyone who knows about a broken rule keeps it or tells, by their character and where they stand now.",
+      "Former staff with a grudge, players who transferred out and boosters who were cut off talk the most.",
+      "Reporters break stories about serious violations at big programs and NFL clubs in the news.",
+      "NCAA penalty stories now say how the case came out.",
+      "A ghost transfer from 2026 on is always found, because it's on the portal's record.",
+    ],
+  },
+  {
     v: "0.2.896", date: "10 Dec", title: "Promises in your own words (custom promises PW1) and 4 more",
     notes: [
       "The coaches on your staff now know where they stand when you sit down with them. A coordinator coming off a bad season owns his numbers instead of arguing, and everyone talks to you with the respect a head coach gets.",

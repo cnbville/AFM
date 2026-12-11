@@ -21,8 +21,26 @@ pub enum CfbPostseason {
     Bcs,
     /// The 4-team College Football Playoff (2014-2023).
     FourTeam,
-    /// The 12-team playoff (2024 on).
+    /// The 12-team playoff (2024-2026).
     TwelveTeam,
+    /// The 24-team playoff (2027 on; the CFP Management Committee's
+    /// unanimous vote of November 9, 2026): the four Power 4 champions,
+    /// the best-ranked Group of 6 champion and 19 at-large teams, seeded
+    /// straight by the committee's ranking, byes for seeds 1-8, rounds 1
+    /// and 2 on campus. The Power 4 title games end after 2026.
+    TwentyFourTeam,
+}
+
+impl CfbPostseason {
+    /// Seeds with a first-round bye: four in the 12-team playoff, eight in
+    /// the 24-team one, none before.
+    pub fn byes(self) -> usize {
+        match self {
+            CfbPostseason::TwelveTeam => 4,
+            CfbPostseason::TwentyFourTeam => 8,
+            _ => 0,
+        }
+    }
 }
 
 /// Every anchor date of one football year.
@@ -118,7 +136,13 @@ pub struct YearDates {
     pub finals_week: (Date, Date),
     pub december_graduation: Date,
     pub bowl_season: (Date, Date),
+    /// The first round's first and last day (the 12-team playoff's Friday
+    /// and Saturday; the 24-team playoff's Thursday to Saturday).
     pub cfp_first_round: (Date, Date),
+    /// The 24-team playoff's second round, Thursday to Saturday (the first
+    /// round's days in other eras, never read).
+    #[serde(default)]
+    pub cfp_second_round: (Date, Date),
     pub cfp_quarterfinals: (Date, Date),
     pub cfp_semifinals: (Date, Date),
     pub title_game: Date,
@@ -427,7 +451,8 @@ pub fn cfb_postseason(season: i32) -> CfbPostseason {
         ..=1997 => CfbPostseason::PollsOnly,
         1998..=2013 => CfbPostseason::Bcs,
         2014..=2023 => CfbPostseason::FourTeam,
-        _ => CfbPostseason::TwelveTeam,
+        2024..=2026 => CfbPostseason::TwelveTeam,
+        _ => CfbPostseason::TwentyFourTeam,
     }
 }
 
@@ -489,7 +514,16 @@ impl YearDates {
         let week0 = week1.add(-7);
         let tg = thanksgiving(s);
         let rivalry = tg.add(2);
-        let ccg = rivalry.add(7);
+        let fmt = cfb_postseason(s);
+        let twenty_four = fmt == CfbPostseason::TwentyFourTeam;
+        // From 2027 the Power 4 title games are gone: the Group of 6 leagues
+        // that keep theirs play them on the regular season's last Saturday
+        // (Cain 2026-12-10), so `ccg` is that Saturday.
+        let ccg = if twenty_four { rivalry } else { rivalry.add(7) };
+        // The Saturday after the regular season's last (the old title-game
+        // weekend): Army-Navy and the Heisman from 2027, the bowls' first
+        // Saturday a week later in every era.
+        let after = rivalry.add(7);
         let cfb_weeks: Vec<Date> = {
             let mut v = Vec::new();
             let mut d = week0;
@@ -499,16 +533,32 @@ impl YearDates {
             }
             v
         };
-        let selection = ccg.add(1);
-        let army_navy = Date::nth_weekday(s, 12, Weekday::Sat, 2).max(ccg.add(7));
+        // Selection day: the Sunday after the title games, from 2027 the
+        // Sunday after the regular season (inferred from ESPN's FAQ of
+        // 2026-11-09, which has a service academy picked on Selection Day
+        // play Army-Navy the following week; to switch when the CFP
+        // announces it).
+        let selection = if twenty_four { rivalry.add(1) } else { ccg.add(1) };
+        // Army-Navy: the second Saturday of December, from 2027 the first
+        // (December 4, 2027), in the old title-game window.
+        let army_navy = if twenty_four { after } else { Date::nth_weekday(s, 12, Weekday::Sat, 2).max(ccg.add(7)) };
+        let heisman = army_navy;
         let jan1 = Date::ymd(s + 1, 1, 1);
-        let fmt = cfb_postseason(s);
         // The 12-team playoff (2026-27, source: CFP schedule of June 1, 2026):
         // first round Dec 18-19, quarterfinals Dec 30 and Jan 1, semifinals
-        // Jan 14-15, the title game Monday Jan 25 in Las Vegas.
-        let cfp_first = (selection.add(12), selection.add(13));
-        // Quarterfinals: New Year's Eve and New Year's Day in 2024 and 2025.
-        let qf = if s <= 2025 { (Date::ymd(s, 12, 31), jan1) } else { (Date::ymd(s, 12, 30), jan1) };
+        // Jan 14-15, the title game Monday Jan 25 in Las Vegas. The 24-team
+        // playoff (2027-28, the CFP's dates of 2026-11-09): round 1 Thursday
+        // to Saturday Dec 9-11, round 2 Dec 16-18, quarterfinals Dec 31 and
+        // Jan 1, semifinals Thursday and Friday Jan 13-14, the title game
+        // Monday Jan 24; later years by the same weekday rule.
+        let (cfp_first, cfp_second) = if twenty_four {
+            ((rivalry.add(12), rivalry.add(14)), (rivalry.add(19), rivalry.add(21)))
+        } else {
+            ((selection.add(12), selection.add(13)), (selection.add(12), selection.add(13)))
+        };
+        // Quarterfinals: New Year's Eve and New Year's Day in 2024 and 2025,
+        // and again from 2027.
+        let qf = if s <= 2025 || twenty_four { (Date::ymd(s, 12, 31), jan1) } else { (Date::ymd(s, 12, 30), jan1) };
         let semis_thu = jan1.add(13).on_or_after(Weekday::Thu);
         let (semis, title) = match fmt {
             CfbPostseason::TwelveTeam if s == 2024 => {
@@ -518,6 +568,10 @@ impl YearDates {
                 ((Date::ymd(2026, 1, 8), Date::ymd(2026, 1, 9)), Date::ymd(2026, 1, 19))
             }
             CfbPostseason::TwelveTeam => ((semis_thu, semis_thu.add(1)), semis_thu.add(11)),
+            CfbPostseason::TwentyFourTeam => {
+                let thu = Date::nth_weekday(s + 1, 1, Weekday::Thu, 2);
+                ((thu, thu.add(1)), thu.add(11))
+            }
             CfbPostseason::FourTeam => {
                 // The semifinals' real days (part D 32): both on one day,
                 // New Year's Eve, New Year's Day or the last Saturday of
@@ -663,14 +717,17 @@ impl YearDates {
             army_navy,
             selection_day: selection,
             first_cfp_ranking: first_cfp_ranking(s),
-            heisman_finalists: ccg.add(3),
-            awards_show: ccg.add(6),
-            heisman: Date::nth_weekday(s, 12, Weekday::Sat, 2).max(ccg.add(7)),
-            all_america: ccg.add(5),
+            // Heisman week: the finalists on Tuesday (Monday from 2027),
+            // the All-Americans on Thursday, the awards show on Friday.
+            heisman_finalists: if twenty_four { heisman.add(-5) } else { ccg.add(3) },
+            awards_show: heisman.add(-1),
+            heisman,
+            all_america: heisman.add(-2),
             finals_week: (Date::nth_weekday(s, 12, Weekday::Mon, 2), Date::nth_weekday(s, 12, Weekday::Mon, 2).add(4)),
             december_graduation: Date::nth_weekday(s, 12, Weekday::Sat, 2).add(7),
-            bowl_season: (ccg.add(7).on_or_after(Weekday::Sat), Date::ymd(s + 1, 1, 3)),
+            bowl_season: (if twenty_four { after.add(7) } else { ccg.add(7) }, Date::ymd(s + 1, 1, 3)),
             cfp_first_round: cfp_first,
+            cfp_second_round: cfp_second,
             cfp_quarterfinals: qf,
             cfp_semifinals: semis,
             title_game: title,
@@ -785,6 +842,39 @@ mod tests {
         assert_eq!(y.super_bowl, Date::ymd(2027, 2, 14), "Super Bowl LXI");
         assert_eq!(y.nfl_weeks.len(), 18);
         assert_eq!(y.trade_deadline.date, Date::ymd(2026, 11, 10));
+    }
+
+    /// The 24-team playoff's year (2027-28, the CFP's dates of 2026-11-09):
+    /// no Power 4 title games, Selection Day the Sunday after the regular
+    /// season, Army-Navy and the Heisman the first Saturday of December,
+    /// rounds 1 and 2 Thursday to Saturday, the quarterfinals on New Year's
+    /// Eve and Day, the semifinals Jan 13-14 and the title game Jan 24.
+    #[test]
+    fn the_24_team_playoff_falls_on_its_real_days() {
+        let y = YearDates::new(2027);
+        assert_eq!(cfb_postseason(2026), CfbPostseason::TwelveTeam);
+        assert_eq!(cfb_postseason(2027), CfbPostseason::TwentyFourTeam);
+        assert_eq!(y.rivalry_week, Date::ymd(2027, 11, 27));
+        assert_eq!(y.conference_championships, y.rivalry_week, "the Group of 6 title games");
+        assert_eq!(y.selection_day, Date::ymd(2027, 11, 28));
+        assert_eq!(y.army_navy, Date::ymd(2027, 12, 4));
+        assert_eq!(y.heisman, Date::ymd(2027, 12, 4));
+        assert_eq!(y.cfp_first_round, (Date::ymd(2027, 12, 9), Date::ymd(2027, 12, 11)));
+        assert_eq!(y.cfp_second_round, (Date::ymd(2027, 12, 16), Date::ymd(2027, 12, 18)));
+        assert_eq!(y.cfp_quarterfinals, (Date::ymd(2027, 12, 31), Date::ymd(2028, 1, 1)));
+        assert_eq!(y.cfp_semifinals, (Date::ymd(2028, 1, 13), Date::ymd(2028, 1, 14)));
+        assert_eq!(y.title_game, Date::ymd(2028, 1, 24));
+        assert_eq!(y.early_signing, Some(Date::ymd(2027, 12, 1)));
+        // Later years by the same weekday rule.
+        for s in 2027..=2060 {
+            let y = YearDates::new(s);
+            assert_eq!(y.army_navy.weekday(), Weekday::Sat);
+            assert!(y.army_navy.month() == 12 && y.army_navy.parts().2 <= 7, "{s}: the first Saturday of December");
+            assert_eq!(y.cfp_first_round.0.weekday(), Weekday::Thu);
+            assert_eq!(y.cfp_semifinals.0.weekday(), Weekday::Thu);
+            assert_eq!(y.title_game.weekday(), Weekday::Mon);
+            assert!(y.cfp_second_round.1 < y.cfp_quarterfinals.0 && y.title_game < y.super_bowl);
+        }
     }
 
     /// The early signing period by season: none before 2017, the third

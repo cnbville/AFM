@@ -164,9 +164,34 @@ pub fn make(w: &mut World, club: usize, offer: &Offer) -> Vec<String> {
     }
 }
 
+/// A reason a club would move one of its men (`moves`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Move {
+    /// The club is rebuilding and he's 26 or older.
+    Rebuilding,
+    /// He isn't one of its starters.
+    Backup,
+    /// He's asked out.
+    AskedOut,
+    /// He costs it more than he's worth to it, at 27 or older.
+    Costly,
+}
+
+impl Move {
+    /// As another club's GM tells it about his own club.
+    pub fn words(self) -> &'static str {
+        match self {
+            Move::Rebuilding => "they're rebuilding and he's past the age they're building around",
+            Move::Backup => "he isn't a starter for them",
+            Move::AskedOut => "he's asked out",
+            Move::Costly => "he costs them more than he's worth to them",
+        }
+    }
+}
+
 /// Why a club would move one of its men, by the AI's own trade rule (the
 /// seller's surplus in `trade_window`): none when it wouldn't.
-pub fn why_move(w: &World, club: usize, i: usize) -> Vec<&'static str> {
+pub fn moves(w: &World, club: usize, i: usize) -> Vec<Move> {
     let Some(c) = w.people[i].pro.as_ref() else { return Vec::new() };
     if c.team != Some(club) {
         return Vec::new();
@@ -176,18 +201,23 @@ pub fn why_move(w: &World, club: usize, i: usize) -> Vec<&'static str> {
     let rank = w.clubs[club].depth.get(pos.index()).and_then(|d| d.iter().position(|&j| j == i)).unwrap_or(9);
     let mut v = Vec::new();
     if w.clubs[club].office.mode == Mode::Rebuild && age >= 26 {
-        v.push("they're rebuilding and he's past the age they're building around");
+        v.push(Move::Rebuilding);
     }
     if rank >= depth_slots(pos).starters {
-        v.push("he isn't a starter for them");
+        v.push(Move::Backup);
     }
     if c.wants_out {
-        v.push("he's asked out");
+        v.push(Move::AskedOut);
     }
     if deals::player_points(w, club, i) < 0.0 && age >= 27 {
-        v.push("he costs them more than he's worth to them");
+        v.push(Move::Costly);
     }
     v
+}
+
+/// [`moves`], as another club's GM tells them.
+pub fn why_move(w: &World, club: usize, i: usize) -> Vec<&'static str> {
+    moves(w, club, i).into_iter().map(Move::words).collect()
 }
 
 /// Who the ear's card may name on a GM call: his men he'd move, then your

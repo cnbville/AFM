@@ -536,7 +536,7 @@ pub(crate) fn market_view(w: &World) -> Value {
         "applied": applied,
         "log": m.log.iter().rev().take(30).map(|(d, t)| json!({ "date": date_text(*d), "text": t })).collect::<Vec<_>>(),
         "cycle": cycle_words(w),
-        "reputation": crate::views::reputation_words(w.coaches[c.coach].reputation),
+        "reputation": crate::views::coach_standing_words(w, c.coach),
         "family": family_json(w),
         "known": known_json(w, 12),
     })

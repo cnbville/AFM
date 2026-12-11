@@ -17,18 +17,24 @@
 //! you're the head coach (lane LV1), your players (lane LV2, `player`), a
 //! reporter on your beat (lane LV8, `press`), your boss (lane LV5,
 //! `boss`), a booster or a booster club's president talking with you as
-//! his team's head coach (lane LV7, `booster`), and everyone else (lane
-//! LV9, `everyone`): your graduate
-//! assistants, analysts and quality-control coaches, your support staff, a
-//! coach on the same staff when you're an assistant, a candidate in an
-//! interview, coaches at other programs, high school coaches, a recruit's
-//! circle, other clubs' scouts, draft prospects, officials, compliance and
-//! another school's people hiring you. Recruits and transfers keep their
-//! offers line (`stakes::leverage`) until their lane folds it in here.
+//! his team's head coach (lane LV7, `booster`), recruits, transfers and
+//! their families, and the families of your players (lanes LV3 and LV4,
+//! `recruit`, which folded in the recruit's old offers line), and everyone
+//! else (lane LV9, `everyone`): your graduate assistants, analysts and
+//! quality-control coaches, your support staff, a coach on the same staff
+//! when you're an assistant, a candidate in an interview, coaches at other
+//! programs, high school coaches, a recruit's circle, other clubs' scouts,
+//! draft prospects, officials, compliance and another school's people
+//! hiring you.
 //!
 //! The words are his own, in the second person, with only numbers he'd
 //! know (no hidden value, no dollar figure). Every size is Claude's
 //! (proposed, not confirmed).
+//!
+//! A negotiation call is read from the deal itself (lane LV6,
+//! `negotiate::leverage`): the agent across the desk, or a pro who handles
+//! his own deal, and another club's GM, from the desk's own deal math, each
+//! with a frame of its own (`Frame::Deal`, `Frame::Trade`).
 
 use super::super::Them;
 use super::super::ear::{Hit, How, Item};
@@ -47,6 +53,7 @@ use crate::world::folk::{Team, facts};
 pub mod boss;
 mod player;
 pub mod press;
+pub mod recruit;
 
 /// How strong a hand is: his case alone (`Leverage::case`) or everything
 /// together (`Leverage::hand`).
@@ -151,6 +158,13 @@ pub enum Frame {
     Peer,
     /// The rules decide it: he applies them and doesn't bend them.
     Rules,
+    /// A contract across the desk on a negotiation call: his client's deal
+    /// with your club, or his own when he handles it himself (lane LV6). He
+    /// carries himself by the market's numbers.
+    Deal,
+    /// A trade between his club and yours, or the talk about one (lane
+    /// LV6). He carries himself by both clubs' needs.
+    Trade,
 }
 
 /// What one person holds in a talk.
@@ -257,12 +271,18 @@ pub const REASONS: usize = 3;
 /// What he holds in a talk, or None for a kind not filled yet (the spec's
 /// lanes LV2-LV9). `s` is the talk's scene when there is one.
 pub fn read(w: &World, s: Option<&Scene>, him: Them) -> Option<Leverage> {
+    // A negotiation call: the deal, for the agent and the GM (lane LV6).
+    if let Some(l) = s.and_then(|s| super::super::negotiate::leverage::read(w, s, him)) {
+        return Some(l);
+    }
     match (him, makeup::kind(w, him)) {
         // A junior post, or a coach on the same staff when you're an
         // assistant, is everyone else's (lane LV9).
         (Them::Coach(c), Kind::Staff) => staff(w, s, c).or_else(|| super::everyone::read(w, s, him, Kind::Staff)),
         (Them::Cast(..), Kind::Boss) => boss::read(w, him),
         (Them::Player(id), Kind::Player) => player::read(w, s, id),
+        (Them::Player(id), Kind::Recruit | Kind::Transfer) => recruit::read(w, id),
+        (Them::Kin(id, slot), Kind::Family) => recruit::family(w, s, id, slot),
         (Them::Cast(r, term), Kind::Outside) if r.role == CastRole::Reporter => press::read(w, s, r, term),
         (Them::Cast(r, term), Kind::Booster) => super::booster::read(w, s, r, term),
         // Lane LV9: everyone else. A reporter is the press's (LV8).
@@ -286,6 +306,16 @@ pub fn read(w: &World, s: Option<&Scene>, him: Them) -> Option<Leverage> {
 /// the cheap gate before his wants read his hand (lane LV2).
 pub fn place_on_the_line(w: &World, him: Them) -> bool {
     matches!(him, Them::Player(id) if player::place_on_the_line(w, id))
+}
+
+/// How much money weighs to a recruit, a transfer or a family while what
+/// rides on the talk is in play now (lanes LV3 and LV4): a kid you haven't
+/// offered doesn't haggle over money, the less the weaker his hand
+/// (`Leverage::wants_share`). 1 for everyone else.
+pub fn money_share(w: &World, him: Them) -> f32 {
+    read(w, None, him)
+        .filter(|l| l.on_the_line && (recruit::is(l) || recruit::is_family(l)))
+        .map_or(1.0, |l| l.wants_share())
 }
 
 /// A coach on your staff, when you're the head coach and so decide his
@@ -329,11 +359,11 @@ fn staff(w: &World, s: Option<&Scene>, c: usize) -> Option<Leverage> {
     })
 }
 
-pub(super) fn sum(f: &[Factor], part: Option<Part>) -> f32 {
+pub(crate) fn sum(f: &[Factor], part: Option<Part>) -> f32 {
     f.iter().filter(|x| part.is_none_or(|p| x.part == p)).map(|x| x.by).sum()
 }
 
-pub(super) fn push(f: &mut Vec<Factor>, part: Part, by: f32, words: impl Into<String>) {
+pub(crate) fn push(f: &mut Vec<Factor>, part: Part, by: f32, words: impl Into<String>) {
     f.push(Factor { part, by, words: words.into() });
 }
 
@@ -705,19 +735,30 @@ impl Leverage {
             Decides::Rules => "the rules decide it, not him",
             Decides::Others(x) => x,
         };
-        let rides = if judges { "What rides on this" } else { "What rides on this for you" };
-        out.push(format!("{rides}: {}, and {who}", self.stake));
+        // A family's stake names who in it decides (lane LV4).
+        if recruit::is_family(self) {
+            out.push(format!("What rides on this for your family: {}", self.stake));
+        } else {
+            let rides = if judges { "What rides on this" } else { "What rides on this for you" };
+            out.push(format!("{rides}: {}, and {who}", self.stake));
+        }
         let record = |part: Part| -> Vec<&str> {
             self.factors.iter().filter(|x| x.part == part).map(|x| x.words.as_str()).collect()
         };
         let (yours, his) = (record(Part::Case), record(Part::YourCase));
         if !yours.is_empty() {
             // A booster's case is his standing with you, not a record (lane
-            // LV7). A man on your staff stands on his record here; everyone
-            // else on his record wherever it is, or on what he holds.
-            let head = super::booster::case_head(self).unwrap_or(match self.frame {
+            // LV7); a recruit, a transfer or a family stands on where he
+            // stands (lanes LV3 and LV4). A man on your staff stands on his
+            // record here; everyone else on his record wherever it is, or on
+            // what he holds.
+            let head = super::booster::case_head(self).or(recruit::heading(self)).unwrap_or(match self.frame {
                 Frame::Job => "Your record here, as it stands",
                 Frame::Holds => "What you hold, as it stands",
+                // Across the desk, his client's case or his club's (lane LV6).
+                Frame::Deal if matches!(self.him, Them::Agent(_)) => "Your client's case, as it stands",
+                Frame::Deal => "Your case, as it stands",
+                Frame::Trade => "Where your club stands",
                 _ => "Your record, as it stands",
             });
             out.push(format!("{head}: {}", yours.join("; ")));
@@ -752,6 +793,9 @@ impl Leverage {
         // his spot, not playing for you.
         match self.frame {
             Frame::Job => {}
+            // On a negotiation call the agent and the GM carry themselves by
+            // the deal (lane LV6), a pro on his own deal too.
+            Frame::Deal | Frame::Trade => return super::super::negotiate::leverage::stance(self, m),
             Frame::After => return self.after(m),
             Frame::Holds => return holds(self.hand).to_string(),
             Frame::Peer => return peer(self.hand).to_string(),
@@ -762,8 +806,12 @@ impl Leverage {
         if self.judges() {
             return boss::stance(self, m);
         }
-        // A player carries himself as a player: his play and his choices,
+        // A recruit, a transfer or a family carries himself as one (lanes
+        // LV3 and LV4); a player as a player: his play and his choices,
         // never a coach's deal (lane LV2).
+        if recruit::is(self) || recruit::is_family(self) {
+            return recruit::stance(self, m);
+        }
         if matches!(self.him, Them::Player(_)) {
             return player::stance(self, m);
         }
@@ -931,6 +979,11 @@ pub fn judge(lev: Option<&Leverage>, wants: &[Want], h: &Hit) -> Hit {
     let Some(l) = lev.filter(|l| l.him == h.on && l.case != Hand::Strong && !l.judges()) else { return h.clone() };
     let backed = l.case == Hand::Weak || l.factors.iter().any(|x| x.part == Part::Case && x.by < 0.0);
     let want = |k: u8| wants.get(k as usize).map(|x| x.kind);
+    // On a negotiation call his work is the deal, as the desk reads it (lane
+    // LV6).
+    if matches!(l.frame, Frame::Deal | Frame::Trade) {
+        return super::super::negotiate::leverage::judge(l, backed, wants, h);
+    }
     let player = matches!(l.him, Them::Player(_));
     let work = match h.item {
         Item::Pride => true,
@@ -945,6 +998,10 @@ pub fn judge(lev: Option<&Leverage>, wants: &[Want], h: &Hit) -> Hit {
             || player && want(k) == Some(WantKind::Role)
             || want(k).is_some_and(|x| super::booster::stake_want(l, x)));
     let fair = match h.how {
+        // A question to a recruit or his family is a question (Cain
+        // 2026-11-22: "You don't see your accuracy as a problem?"); only a
+        // hard truth said outright is pressed (lanes LV3 and LV4).
+        How::Doubted if recruit::is(l) || recruit::is_family(l) => false,
         How::Doubted if h.item == Item::HisWord => l.case == Hand::Weak && l.on_the_line,
         How::Doubted | How::Stung => work && backed,
         How::Threatened => job && l.on_the_line,
