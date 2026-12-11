@@ -93,6 +93,7 @@ fn last_season(w: &mut World, won: u32, lost: u32) {
         conference: None,
         division: None,
         points: [0, 0],
+        vacated: 0,
         share: None,
     });
 }

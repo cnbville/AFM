@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.939 (11 Dec, shipped): rank coach standing words by place (PR #1034)
+**TLDR:** Coaches' standing now reads like the real trade: only a handful of men are called one of the best in the game, and everyone else is placed by where he ranks among the men at his job.
+- Only the top 5 head coaches and 10 coordinators a side across FBS and the NFL, and the top 5 coaches of each position room, are called "One of the best in the game". (PR #1034)
+- Everyone else reads by where he ranks: highly regarded, well regarded, respected, little known or unproven. (PR #1034)
+- At a high school, your state's best coaches read "One of the best in Texas high school football" (in your state's name), and men from above are read as the trade reads them. (PR #1034)
+- A coach's page and your profile say whose view it is, such as "among FBS and NFL head coaches". (PR #1034)
+- Every screen and talk uses the same words, from your staff to hiring and "How the world reads you" at setup. (PR #1034)
+- Look at: your staff page, then a rival head coach's page. (PR #1034)
+
 ## 0.2.938 (11 Dec, shipped): give your boss the leverage read (leverage lane LV5) (PR #974), the offer bar as a smooth fall: a coach near the bar leans (PR #1017), custom promises PW4: AI staffs and people asking, on the catalogue (PR #1021), and 8 more
 **TLDR:** 11 changes ship together. Your athletic director, owner or principal now talks to you from where he really stands: after two poor seasons on a hot seat he holds the cards, and after a title with other schools calling, you do. Coaches weigh a job offer the way real ones do: a move that is close to even is now a lean, not a hard no. Plus 9 more below.
 - Give your boss the leverage read (leverage lane LV5) (PR #974): Your athletic director, owner or principal now talks to you from where he really stands: after two poor seasons on a hot seat he holds the cards, and after a title with other schools calling, you do.

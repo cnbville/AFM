@@ -30,6 +30,7 @@ pub mod everyone;
 pub mod feel;
 pub mod hits;
 pub mod items;
+pub mod job;
 pub mod leverage;
 pub mod own_game;
 pub mod stakes;
@@ -1153,6 +1154,24 @@ impl Resolving for Conversation<'_> {
         let opening = open.lines == 0 || (open.greeted && open.lines == 1);
         let on_table = !t.greeting
             && ((open.asking().is_some() && s.is_none_or(asked_last)) || (opening && s.is_some_and(asked_last)));
+        // Your staff in the room (group meetings GM5): a line about the man
+        // you replaced lands on the pride of the men of your staff who came
+        // up under him; your position coach backs your line to his players,
+        // or cuts across it when what's between you is nasty, by his bond
+        // with each man. Both before the room's own moves and the caps.
+        let staff_voice = if crowd {
+            for h in super::crowd::old_staff_hits(w, room, reading) {
+                if let Some(sz) = hits::size(w, &h, &[], &open) {
+                    t.hits.push(sz);
+                }
+            }
+            super::crowd::speaks(w, s, room, reading, &t.hits, voices.as_ref().and_then(|v| v.first))
+        } else {
+            None
+        };
+        if let Some((c, b)) = staff_voice {
+            super::crowd::back(w, room, c, b, &mut t.hits);
+        }
         // A room: a man called out in front of it, and the leaders' pull
         // (group talks, items 2 and 4), before the caps.
         if crowd {
@@ -1255,8 +1274,12 @@ impl Resolving for Conversation<'_> {
             )
         });
         let bar = if personal_line { bar.max(super::home::PRESSING) } else { bar };
+        // One of your coaches answering in front of his players never
+        // raises his own job or wants there (GM5).
+        let staff_answers = in_group && room.present.iter().any(|p| p.who == him && p.seat == Seat::YourStaff);
         if t.ends.is_none()
             && !put_to_him
+            && !staff_answers
             // A man who speaks for himself in a small room, or one you gave
             // the floor, may raise what's on his mind (group talks, items 5
             // and 7).
@@ -1367,15 +1390,20 @@ impl Resolving for Conversation<'_> {
                 t.say.released.clear();
                 t.his_asks.clear();
             } else {
-                t.speaker = Some((him, super::room::Seat::Listener));
+                // One of your coaches answers in his own seat (GM5).
+                let seat = room.present.iter().find(|p| p.who == him).map_or(Seat::Listener, |p| p.seat);
+                t.speaker = Some((him, seat));
                 // Asked in front of the whole team, the rest keep it for
                 // later: no second man stands up after the leader. The
                 // second man answers the first man's lean (group meetings
-                // GM1).
+                // GM1). Your coach speaking on the line is the second voice
+                // (GM5: two at most a line), and a line one of your coaches
+                // answers is his.
                 let floor = super::crowd::asks_room(reading) && super::crowd::big(room);
+                let coach_speaks = staff_voice.is_some_and(|x| x.1 != super::crowd::Backing::Cool);
                 turned.lean = super::crowd::lean(room, &t.hits, him, v.own);
                 turned.second = super::crowd::second(w, room, &t.hits, him, turned.lean)
-                    .filter(|x| !floor && !turned.walked.contains(x));
+                    .filter(|x| !floor && !turned.walked.contains(x) && !coach_speaks && !staff_answers);
             }
             // The room's sounds (GM1): its answer together, a laugh, a short
             // call; never from the men who answer the line.
@@ -1384,6 +1412,10 @@ impl Resolving for Conversation<'_> {
             let sounds = super::crowd::sounds(w, room, &open, &t, reading, &self.said.words, &past, &skip);
             turned.sounds = sounds.lines;
             turned.together = sounds.together;
+            // Your staff (GM5): the coach who speaks on the line, and the
+            // faces along the wall or at the board.
+            turned.staff = staff_voice;
+            turned.faces = super::crowd::faces(w, room, reading, &past, staff_voice, him);
             t.say.tell.clear();
             t.crowd = Some(turned);
         }
@@ -1464,8 +1496,13 @@ impl Resolving for Conversation<'_> {
         for h in t.hits.iter().filter(|_| facet == Facet::Other) {
             let Them::Player(pid) = h.hit.on else {
                 // In a room of them (the parents, the feeder coaches) each
-                // one's own trust lands.
-                let in_room = super::meetings::is_group(&s) && room.present.iter().any(|p| p.who == h.hit.on);
+                // one's own trust lands. So does a line about one of your
+                // coaches in a room, or about the man he came up under
+                // (GM5); how you said it to the room is the room's.
+                let in_room = room.present.iter().any(|p| {
+                    p.who == h.hit.on
+                        && (super::meetings::is_group(&s) || (p.seat == Seat::YourStaff && h.hit.item != Item::Manner))
+                });
                 // Whoever answered for him keeps their own trust (lane WA2).
                 if (h.hit.on != him && h.hit.on != voice && !in_room) || h.trust == 0.0 {
                     continue;
@@ -2242,6 +2279,11 @@ pub fn ask_words_of(w: &World, him: Them, k: WantKind) -> String {
     // every line (Cain 2026-11-16, the goals meeting).
     if k == WantKind::Goals && super::makeup::kind(w, him) == super::wants::Kind::Boss {
         return "he asks what you need from him to get there".into();
+    }
+    // A candidate asks about the job he's up for (talk direction item 12):
+    // what it pays, who calls the plays, what a move means for his family.
+    if let Some(x) = job::of_them(w, him).and_then(|j| j.ask(k)) {
+        return x;
     }
     // Someone you're seeing asks as herself (coach life lane CL3).
     if let Some(x) = crate::world::folk::dating::her_of(w, him) {

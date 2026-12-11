@@ -614,10 +614,10 @@ pub fn voices(w: &World, s: Option<&Scene>, room: &Room, reading: &Reading, open
     let leads = leaders(w, s, room);
     let lead = || leads.first().copied().or_else(|| present.first().copied());
     // A man the line asks about by name answers it himself: he's sitting
-    // there.
+    // there. So does one of your coaches in the room (GM5).
     for a in &reading.acts {
         if let Act::Question { about: Some(x), .. } = a
-            && present.contains(x)
+            && (present.contains(x) || staff(room).any(|c| Them::Coach(c) == *x))
         {
             return Voices { first: Some(*x), own: true, held: Vec::new() };
         }
@@ -1456,6 +1456,13 @@ pub struct Turned {
     /// The line called for the room's answer together (or a laugh): the
     /// sounds stand in for silence and for a quiet read.
     pub together: bool,
+    /// Your coach who speaks on this line in his room, and how he stands
+    /// with you (GM5): backing you or against you he is a voice before the
+    /// room's man answers; cool, his face says it (`faces`).
+    pub staff: Option<(usize, Backing)>,
+    /// Your staff's faces on this line (GM5), for the screen after the
+    /// room's read: never a reply.
+    pub faces: Vec<String>,
 }
 
 /// The first man's lean (GM1): his own take when he speaks for himself,
@@ -1992,4 +1999,311 @@ pub fn summary(w: &World, o: &Open) -> Vec<String> {
         k => out.push(format!("{k} more looked like they had something on their mind.")),
     }
     out
+}
+
+// ---------- GM5: your staff in the room ----------
+
+/// How one of your coaches stands with you in front of his players
+/// (group meetings GM5, item 10).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Backing {
+    /// He backs your line, in his own words, with a detail of his own from
+    /// his room.
+    Backs,
+    /// A holdover still tied to the man you replaced: he lets your line go
+    /// by and adds nothing.
+    Cool,
+    /// What's between you is nasty (`Respect::Worn`): he cuts across you in
+    /// front of his players.
+    Against,
+}
+
+/// A coach's backing adds his bond with each man times this to how your
+/// line lands with him (item 10). Proposed, not confirmed.
+pub const BACKING: f32 = 0.2;
+
+/// A holdover who came up under the man you replaced stays cool in front of
+/// his players while his trust in you is under this (his first impressions
+/// start him at 0.35 + 0.1 x your fit, the rest of the staff at 0.46 + 0.1 x
+/// fit: `takeover::first_impressions`). Proxy pick, Cain to confirm.
+pub const COOL_TRUST: f32 = 0.5;
+
+/// Your coaches in the room (GM5): at the board in a position room, along
+/// the wall at a full team meeting.
+pub fn staff(room: &Room) -> impl Iterator<Item = usize> + '_ {
+    room.present.iter().filter(|p| p.seat == Seat::YourStaff).filter_map(|p| match p.who {
+        Them::Coach(c) => Some(c),
+        _ => None,
+    })
+}
+
+/// Your staff today, every coach on it but you: the men along the wall at
+/// a full team meeting (GM5). A college staff keeps its coordinators and
+/// position coaches as people, an NFL club and a high school their
+/// coordinators.
+pub fn your_staff(w: &World, team: Team) -> Vec<usize> {
+    use crate::world::coach::Role;
+    let mut v: Vec<usize> = match team {
+        Team::High(_) => [Role::OffensiveCoordinator, Role::DefensiveCoordinator]
+            .into_iter()
+            .filter_map(|r| crate::world::staff::holder(w, team.employer(), r))
+            .collect(),
+        _ => folk::facts::assistants(w, team).into_iter().map(|x| x.0).collect(),
+    };
+    let you = super::makeup::your_coach(w);
+    let mut out: Vec<usize> = Vec::new();
+    for c in v.drain(..) {
+        if Some(c) != you && !out.contains(&c) {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// The man you replaced, while the takeover is of the seat you hold.
+pub fn old_coach(w: &World) -> Option<usize> {
+    let t = w.folk.takeover.as_ref()?;
+    if t.team.is_some() && t.team != Team::seat(w) {
+        return None;
+    }
+    t.old_coach
+}
+
+/// A coach of yours who came up under the man you replaced (his mentor) and
+/// stayed on from his staff (`takeover::first_impressions` starts him
+/// cooler). A man you interviewed and hired is yours.
+pub fn tied_to_old(w: &World, c: usize) -> bool {
+    let Some(o) = old_coach(w) else { return false };
+    c != o
+        && w.coaches.get(c).is_some_and(|co| co.mentor == Some(o))
+        && super::makeup::your_coach(w) != Some(c)
+        && !w.folk.staff.interviewed.iter().any(|x| x.0 == c)
+}
+
+/// How he stands with you in front of his players (GM5): against you only
+/// when what's between you is nasty (`Respect::Worn`: his trust at
+/// `NASTY_TRUST` or under), cool while a holdover tied to the old coach
+/// hasn't come round (`COOL_TRUST`), and otherwise with you.
+pub fn backing(w: &World, c: usize) -> Backing {
+    let me = Them::Coach(c);
+    if talk::leverage::respect(w, me) == talk::leverage::Respect::Worn {
+        return Backing::Against;
+    }
+    if tied_to_old(w, c) && talk::trust_of(w, me) < COOL_TRUST {
+        return Backing::Cool;
+    }
+    Backing::Backs
+}
+
+/// Whether your position coach speaks on this line in his room meeting
+/// (GM5), and how: a line you said to the room or one of its groups that
+/// moved it. Not when someone was asked by name (he answers), a question to
+/// the room (his players answer that), a line to one man or a few (a line
+/// to one man is his, GM2's pick), or when he spoke since your last line.
+/// None outside a position room or with no coach at the board. `hits` are
+/// the line's, sized, before the room's own moves.
+pub fn speaks(
+    w: &World,
+    s: Option<&Scene>,
+    room: &Room,
+    reading: &Reading,
+    hits: &[Sized],
+    first: Option<Them>,
+) -> Option<(usize, Backing)> {
+    if !matches!(room.channel, Channel::Group(Group::Position(_))) {
+        return None;
+    }
+    let c = staff(room).next()?;
+    let me = Them::Coach(c);
+    let asked = reading.acts.iter().any(|a| matches!(a, Act::Question { about: Some(x), .. } if *x != super::gameday::group::ROOM && Bloc::of(*x).is_none()));
+    if first == Some(me) || asked || asks_room(reading) {
+        return None;
+    }
+    // A line to the room: one the ear heard as the room's or a group's, or
+    // one that reached most of its men by their own things (a small room's
+    // "you got pushed around in the run game" stings each man's pride: the
+    // replay of 2026-12-11). A line to one man, or a few, is theirs.
+    let men: Vec<Them> = listeners(room).collect();
+    let reached = men.iter().filter(|x| reading.hits.iter().any(|h| h.on == **x)).count();
+    let to_room = reading.hits.iter().any(|h| matches!(h.item, Item::Room | Item::Group(_))) || 2 * reached > men.len();
+    if men.is_empty() || !to_room {
+        return None;
+    }
+    let moved = men
+        .iter()
+        .map(|&x| {
+            let t = take(hits, x);
+            (t.0 + t.1).abs()
+        })
+        .sum::<f32>()
+        / men.len() as f32;
+    if moved < MOVED {
+        return None;
+    }
+    // Not two lines running: he spoke, or his face was read, since your
+    // last line.
+    let name = folk::plain(&super::talk::channels::name(w, me));
+    if s.is_some_and(|s| {
+        s.lines
+            .iter()
+            .rev()
+            .take_while(|l| l.by != 1)
+            .any(|l| (l.by == 3 && l.name == name) || (l.by == 0 && folk::plain(&l.text).starts_with(&name)))
+    }) {
+        return None;
+    }
+    Some((c, backing(w, c)))
+}
+
+/// His backing on each of his men (GM5, item 10): his bond with the man
+/// times `BACKING` added to how your line lands with him. Backing you, a
+/// line that went over with the man goes further and one that didn't is
+/// softened; against you, the other way; cool, nothing. It scales the
+/// man's own hits on this line, before the room's own moves (`adjust`) and
+/// the caps, which still hold him inside a chip's range.
+pub fn back(w: &World, room: &Room, c: usize, b: Backing, hits: &mut [Sized]) {
+    let sign = match b {
+        Backing::Backs => 1.0,
+        Backing::Against => -1.0,
+        Backing::Cool => return,
+    };
+    let men: Vec<Them> = listeners(room).collect();
+    for x in men {
+        let Them::Player(id) = x else { continue };
+        let close = folk::bonds::close(w, id, Some(c));
+        if close <= 0.0 {
+            continue;
+        }
+        let t = take(hits, x);
+        let l = t.0 + t.1;
+        if l == 0.0 {
+            continue;
+        }
+        let k = 1.0 + sign * BACKING * close * l.signum();
+        for h in hits.iter_mut().filter(|h| h.hit.on == x) {
+            h.trust *= k;
+            h.mood *= k;
+        }
+    }
+}
+
+/// A line about the man you replaced lands on the men of your staff in the
+/// room who came up under him (GM5): on their pride, the same way, since
+/// they were his. The game sizes them, and the caps of the people in your
+/// building hold them (`office::cap`).
+pub fn old_staff_hits(w: &World, room: &Room, reading: &Reading) -> Vec<Hit> {
+    let Some(o) = old_coach(w) else { return Vec::new() };
+    let on_old: Vec<How> = reading.hits.iter().filter(|h| h.on == Them::Coach(o)).map(|h| h.how).collect();
+    if on_old.is_empty() {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    for c in staff(room).filter(|&c| tied_to_old(w, c)) {
+        for &how in &on_old {
+            out.push(Hit { on: Them::Coach(c), item: Item::Pride, how });
+        }
+    }
+    out
+}
+
+/// Warm words or hard ones, by how the ear heard a line.
+fn warm(how: How) -> bool {
+    matches!(how, How::Reassured | How::Respected | How::Flattered | How::Staked)
+}
+
+/// Your staff's faces on a line (GM5): along the wall at a full team
+/// meeting or at the board in a position room, their faces are part of the
+/// room's read. A line about the man you replaced shows on the faces of
+/// the men who came up under him; a line about one of them, on his; a
+/// holdover who stays cool lets it go by. The man who answers or speaks on
+/// the line is left out (his words say it). At most two lines, each said
+/// a new way each time.
+pub fn faces(
+    w: &World,
+    room: &Room,
+    reading: &Reading,
+    past: &[String],
+    voice: Option<(usize, Backing)>,
+    answers: Them,
+) -> Vec<String> {
+    let wall = matches!(room.channel, Channel::Group(Group::Team));
+    let old = old_coach(w);
+    let old_name = old.and_then(|o| w.coaches.get(o)).map(|c| c.name.clone()).unwrap_or_default();
+    let mut out: Vec<String> = Vec::new();
+    let mut said = past.to_vec();
+    let mut put = |out: &mut Vec<String>, opts: Vec<String>| {
+        if out.len() < 2
+            && let Some(l) = fresh(&said, &opts)
+        {
+            said.push(l.clone());
+            out.push(l);
+        }
+    };
+    for c in staff(room) {
+        let me = Them::Coach(c);
+        if me == answers || voice.is_some_and(|v| v.0 == c && v.1 != Backing::Cool) {
+            continue;
+        }
+        let name = super::talk::channels::name(w, me);
+        let pro = super::makeup::Makeup::z(super::makeup::makeup(w, me).professionalism) >= 0.5;
+        let place = if wall { "along the wall" } else { "at the board" };
+        let came = if old_name.is_empty() { String::new() } else { format!(" He came up under {old_name}.") };
+        // A line about him.
+        if let Some(h) = reading.hits.iter().find(|h| h.on == me) {
+            let opts = if warm(h.how) {
+                vec![
+                    format!("{name} looks at the floor {place}, but he's pleased."),
+                    format!("{name} nods once {place}, a little embarrassed."),
+                ]
+            } else {
+                vec![format!("{name} stares straight ahead {place}."), format!("{name}'s face goes red {place}.")]
+            };
+            put(&mut out, opts);
+            continue;
+        }
+        // A line about the man he came up under.
+        if tied_to_old(w, c)
+            && let Some(o) = old
+            && let Some(h) = reading.hits.iter().find(|h| h.on == Them::Coach(o))
+        {
+            let opts = match (warm(h.how), pro) {
+                (true, _) => vec![
+                    format!("{name} gives a small nod {place} at that.{came}"),
+                    format!("{name} nods slowly {place}.{came}"),
+                ],
+                (false, true) => vec![
+                    format!("{name} keeps his face still {place}, but his jaw sets.{came}"),
+                    format!("{name} keeps his eyes on the floor {place}.{came}"),
+                ],
+                (false, false) => vec![
+                    format!("{name}'s face hardens {place}.{came}"),
+                    format!("{name} folds his arms {place} and looks away.{came}"),
+                ],
+            };
+            put(&mut out, opts);
+            continue;
+        }
+        // A holdover who stays cool in his own room: he adds nothing.
+        if voice == Some((c, Backing::Cool)) {
+            put(
+                &mut out,
+                vec![
+                    format!("{name} lets that go by {place}. He doesn't add a word.{came}"),
+                    format!("{name} nods, slow, and says nothing."),
+                    format!("{name} looks at his players, not at you. He adds nothing."),
+                ],
+            );
+        }
+    }
+    out
+}
+
+/// What his line is, said plainly when his voice fails (GM5).
+pub fn staff_words(w: &World, c: usize, b: Backing) -> String {
+    let name = super::talk::channels::name(w, Them::Coach(c));
+    match b {
+        Backing::Backs => format!("{name} backs you up in front of his room."),
+        Backing::Against => format!("{name} cuts in: he doesn't see it your way."),
+        Backing::Cool => format!("{name} lets that go by. He doesn't add a word."),
+    }
 }

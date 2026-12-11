@@ -890,7 +890,7 @@ pub fn start_interview(w: &mut World, c: usize, role: Role) -> Result<u32, Strin
     if !talks::spend(w, 2.0) {
         return Err("Your week is full: an interview takes two hours.".into());
     }
-    let mut s = Scene::new(Kind::Interview, w.today, format!("Interviewing {}", w.coaches[c].name));
+    let mut s = Scene::new(Kind::Interview, w.today, format!("Interviewing {} for {}", w.coaches[c].name, role.name()));
     s.a = c as u64;
     s.b = role_code(role);
     s.stops = false;
@@ -980,12 +980,20 @@ fn interview_open(w: &mut World, s: &mut Scene) {
     f.set("role", role.name());
     f.set("team", s.team.map_or(String::new(), |t| t.name(w)));
     f.set("came_up", co.came_up.name());
+    // The job he's up for, beside his own (talk direction item 11): a
+    // receivers coach up for coordinator brings the coordinator's binder.
     s.narrate(format!(
-        "{} sits across from you with a binder he made for this job. {}",
+        "{} sits across from you with a binder he made for the {} job. {}",
         coach_link(w, c),
-        match co.job {
-            Some(j) => format!("He's {} at {} now.", j.role.name(), Team::from_employer(j.employer).link(w)),
-            None => "He's been out of work since the last carousel.".into(),
+        role.name(),
+        match (co.job, co.junior_now()) {
+            (Some(j), _) => format!("He's {} at {} now.", j.role.name(), Team::from_employer(j.employer).link(w)),
+            (None, Some(j)) => {
+                let post = j.post.name();
+                let a = if post.starts_with(['a', 'e', 'i', 'o', 'u']) { "an" } else { "a" };
+                format!("He's {a} {post} at {} now.", Team::from_employer(j.employer).link(w))
+            }
+            (None, None) => "He's been out of work since the last carousel.".into(),
         }
     ));
     let name = co.name.clone();
