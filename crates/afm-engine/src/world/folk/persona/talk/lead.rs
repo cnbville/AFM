@@ -13,7 +13,7 @@
 //! - **Who leads** (`Leads`): the man who asked leads. Close men (a player
 //!   whose bond with you is "trusts you" or more, anyone else whose trust
 //!   in you is `CLOSE_TRUST` or more) share the lead, except in a meeting
-//!   about his job, his conduct or your goals (`FORMAL`).
+//!   about his job, his conduct, your goals or a rules matter (`FORMAL`).
 //! - **His part** (`Lead::his_part`): the part that is his to lead whoever
 //!   leads the rest. A stake he decides, alone or with you, holding the
 //!   stronger hand (an agent's client with three teams calling: the money;
@@ -104,15 +104,16 @@ pub const CLOSE_TRUST: f32 = 0.75;
 /// `hits::base`), once a talk. Proposed, not confirmed.
 pub const PAST_LEAD: f32 = -0.01;
 
-/// The meetings about his job, his conduct or your goals: closeness
-/// doesn't share their lead.
-pub const FORMAL: [SceneKind; 6] = [
+/// The meetings about his job, his conduct, your goals or a rules matter:
+/// closeness doesn't share their lead.
+pub const FORMAL: [SceneKind; 7] = [
     SceneKind::Interview,
     SceneKind::Discipline,
     SceneKind::Firing,
     SceneKind::Holdover,
     SceneKind::CombineTalk,
     SceneKind::BossMeeting,
+    SceneKind::Compliance,
 ];
 
 /// Who asked for the talk, by the meeting. None for a room, the press, a
@@ -173,7 +174,11 @@ pub fn asked(w: &World, s: &Scene) -> Option<Asked> {
         | K::JobInterview
         | K::JobCall
         | K::ReachOut
-        | K::Backchannel => Asked::Him,
+        | K::Backchannel
+        // A rules matter (infractions lane IF6): your director of
+        // compliance brings it to you, the NCAA's investigator interviews
+        // you, your athletic director gives you the decision.
+        | K::Compliance => Asked::Him,
         _ => return None,
     })
 }
@@ -224,6 +229,9 @@ pub fn read(w: &World, s: &Scene, room: &Room, him: Them) -> Option<Lead> {
     };
     let yours = match room.channel {
         _ if s.kind == SceneKind::JobInterview => "You're interviewing him",
+        _ if s.kind == SceneKind::Compliance && s.b == crate::world::infractions::yours::INTERVIEW => {
+            "You're interviewing him"
+        }
         Channel::Phone | Channel::Video => "You made this call",
         Channel::InPerson(_) => "You asked for this meeting",
         _ => "You reached out to him",

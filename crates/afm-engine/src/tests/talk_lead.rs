@@ -198,3 +198,29 @@ fn he_rests_the_title_for_two_lines_after_he_uses_it() {
     speech::rest(&mut habits);
     assert_eq!(habits, vec![speech::REST.to_string(), "you say less".to_string()]);
 }
+
+#[test]
+fn a_rules_matter_is_theirs_to_lead() {
+    // Infractions lane IF6's meetings: your director of compliance brings
+    // you a break, the NCAA's investigator interviews you. They asked for
+    // it, so it's theirs to lead, and closeness doesn't share a rules
+    // matter's lead.
+    use crate::world::folk::persona::wants::Kind as WhoKind;
+    use crate::world::infractions::yours;
+    let w = seat("college");
+    let team = Team::seat(&w).unwrap();
+    let director = Them::Drawn(WhoKind::Compliance, office::rules::key(team));
+    let investigator = yours::investigator(0);
+    assert!(lead::FORMAL.contains(&Kind::Compliance));
+    for (who, b, words) in [
+        (director, yours::BRING, "You asked for this meeting"),
+        (investigator, yours::INTERVIEW, "You're interviewing him"),
+    ] {
+        let mut s = Scene::new(Kind::Compliance, w.today, "A compliance matter");
+        s.b = b;
+        let l = lead::read(&w, &s, &across(who, Place::Office), who).expect("a read");
+        assert_eq!((l.asked, l.leads), (Asked::Him, Leads::Him));
+        let card = l.card().join(" | ");
+        assert!(card.contains(words), "{card}");
+    }
+}
