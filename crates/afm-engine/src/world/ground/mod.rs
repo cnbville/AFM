@@ -45,6 +45,7 @@ pub mod ai;
 pub mod areas;
 pub mod campaign;
 pub mod card;
+pub mod circuit;
 pub mod favors;
 pub mod finds;
 pub mod from_away;
@@ -54,6 +55,7 @@ pub mod memory;
 pub mod movers;
 pub mod news;
 pub mod people;
+pub mod power;
 pub mod projection;
 pub mod race;
 pub mod scenes;
@@ -246,7 +248,8 @@ pub(crate) fn unit(seed: u32, parts: &[u64]) -> f64 {
 }
 
 /// Your seat's ground each day: standing (lane G1b), then word on its way,
-/// moves on the coaching carousel, your tree's calls (lane NR3), and the
+/// moves on the coaching carousel, your tree's calls (lane NR3), the 7v7
+/// directors' and trainers' sheets (lane NR6), and the
 /// older stores folded in.
 pub(crate) fn day(w: &mut crate::world::World, d: crate::calendar::Date) {
     standing::day(w, d);
@@ -256,6 +259,7 @@ pub(crate) fn day(w: &mut crate::world::World, d: crate::calendar::Date) {
     word::day(w, d);
     jobs::day(w, d);
     tree::day(w, d);
+    circuit::day(w, d);
     staff::day(w, d);
     favors::day(w, d);
     // The junior college and prep coaches' calls (lane NR4).
@@ -306,4 +310,16 @@ pub(crate) fn close(w: &mut crate::world::World) {
 /// college staff moves into the memory.
 pub(crate) fn after_load(w: &mut crate::world::World) {
     stores::after_load(w);
+    // A proposal saved before the national power schools (NR2) reads its
+    // spring stops now, not next February.
+    let s = &w.ground.staff;
+    if let (Some(p), Some(d)) = (s.program, s.proposal.date)
+        && !s.proposal.powers_read
+        && (p as usize) < w.programs.len()
+    {
+        let powers = staff::beats::propose(w, p as usize, d).powers;
+        let s = &mut w.ground.staff.proposal;
+        s.powers = powers;
+        s.powers_read = true;
+    }
 }
