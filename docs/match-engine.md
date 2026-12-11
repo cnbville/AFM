@@ -4918,6 +4918,33 @@ Measured over main ab2c1eb; over 6b0fd59 (engine gaps item 13, goal-line passing
 
 What is left (in `GAPS.md`): the world's own season counts (thousand-yard receivers, the 90th and 99th percentiles) need a world run; FBS tight ends draw 22% of the targets (real 15.7%) and are the most targeted man on 28% of teams, from the concepts and personnel that read them, not the feed; the fifth man (mostly a back) draws short, with the checkdown (since "Checkdowns in rhythm" below, 10.1% at FBS and 11.3% at the NFL).
 
+## The fastest receiver on the deep route (separation leftovers, 2026-12-11)
+
+The ask (agreed 2026-12-09 with engine gaps item 14's leftovers, traced 2026-12-10 in `GAPS.md`): fast receivers drew too few deep targets. In the real NFL a 0.1 s slower forty takes 2.85 points off the share of a wide receiver's targets that go 20 yards or more downfield (95% band 1.86 to 3.85; nflverse 2018-25 with combine forties, 596 receiver seasons of 40 or more targets; `data/real-world/ab_real.json`, `wr_forty__deep_tgt_share`). The NFL test league read 1.86.
+
+The cause: a concept hands out its routes by spot (X, Z, slot), and the depth chart fills the spots in order. So the deep route went to whoever stood there. A receiver's speed reached the deep ball only through the caller's lean to deep concepts, jet motion, the passer's trust in a fast man deep and the defense's respect. Real staffs move their fastest man to the go route.
+
+**What changed** (`game/flow.rs`, `deep_man`; `game/playbook.rs`, `Route::reach`; sizes proposed, not confirmed):
+
+- **The staff lines its fastest receiver up on the deep route.** On a dropback whose receivers' deepest route can take a man 20 yards downfield or more (a go, seam, fade, wheel, post or corner; `DEEP_REACH`), with more than 20 yards to the goal (`DEEP_ROOM`: nearer, the end line takes the deep ball away), the fastest wide receiver on the field by his forty swaps places with the man there. The chance is his edge in the forty over that man, in seconds, over 0.45, at most 1, times the play caller's creativity over 20 (`DEEP_MAN_FULL`): a staff that fits its calls to its men also fits its men to the call. A typical NFL caller (creativity about 14) moves a man a tenth faster 16% of the time and one three tenths faster 47%. The draw is keyed, so the game's own stream is untouched. Screens, Hail Marys and laterals keep their spots, and a man already on a route as deep stays.
+- **A promised deep man and the burner run it every time.** The man your word promised shots (the promises on usage) lines up there first. The burner who comes in on a deep shot (speed update S10) now runs the call's deepest route; before, he ran the Z's own route, whatever it was.
+- What it doesn't read: the rest of a real staff's reasons for its spots (the X who beats press, the routes a man knows, the field and the boundary). The creativity chance stands in for them.
+
+**Result** (`match_check nfl 4000` with `AFM_RECDIAG=1`, seeds 11 to 15, main 810addf then the lane; wide receivers with 40 or more targets):
+
+| a 0.1 s slower forty | real | main | lane |
+|---|---|---|---|
+| share of targets 20+ yards out | -2.85 (-3.85 to -1.86) | -1.86 | -2.83 |
+| air yards a target | -0.79 (-1.21 to -0.37) | -1.08 | -1.31 |
+
+Seed by seed the deep share's slope went -2.22 to -3.25, -2.08 to -3.07, -0.75 to -1.85, -2.22 to -2.81 and -2.01 to -3.19. The league holds: points 26.86 to 26.83 a team game (real 22.51), yards an attempt 7.84 to 7.85, completions 67.7% both, throws 20+ yards out 11.4% to 11.5% and their completions 40.7% to 40.9%. The call still picks the deep route; the lane only picks who runs it. Tight ends aren't moved (their deep share's slope -1.45 to -1.37, air yards -0.79 to -0.77; real -0.31, band -0.79 to 0.17).
+
+The size: the move on every chance the fastest man was faster read -5.77 (air yards -1.91), and a full move at a tenth's edge without the caller's creativity -5.53. Read by creativity, an edge of 0.40 s for a full move read -2.94, 0.45 s -2.83 and 0.50 s -2.61.
+
+The other levels (4,000 games on seeds 11 and 12, main then the lane): FBS points 26.90 to 26.94 and 28.00 to 28.00, the deep share's slope -3.00 to -3.93 and -2.48 to -3.31, air yards -1.62 to -1.86 and -1.67 to -1.87 (no real FBS figure in the repo); high school points 24.20 to 24.10 and 22.80 to 22.74, the deep share's slope -1.70 to -2.06 and -1.53 to -1.77. The band test (`afm-tools --test match_engine`, 160 games on seed 3, before the merge with main) read NFL points 26.75 to 28.20 (band 20 to 31) and FBS 27.85 to 27.36, every number inside its band.
+
+What is left (`GAPS.md`, "A slower receiver's air yards fall too fast with his forty"): air yards a target now fall faster than real with the forty. By a rough split, a deep target lands about 22 yards past a short one, so the deep share gives about -0.64 of the slope on the lane and in real life alike. The rest is about -0.66 yards on main and the lane against about -0.15 real, so main sat inside the band only because its deep share was too flat. Not traced.
+
 ## Where the teams' spread comes from (engine gaps item 25, 2026-12-09)
 
 The ask: backs' yards a carry spread 0.69 between 204-carry blocks (real 0.57), the NFL clubs' run games 0.62 by team season (real 0.448) and the FBS teams 17.2 points of strength (real 13.3), with the luck at real in each. Is the lasting part the schemes or the rosters? Measured on world seed 321's own teams with a new switch, `AFM_FLAT`, that makes the teams alike in one part at a time and reads what spread is left.
@@ -5237,33 +5264,6 @@ The ask (agreed 2026-12-09, traced 2026-12-10 in `GAPS.md`): a receiver's route 
 Why: a better route runner now gets more room against zone at every spot, and his yards a route against zone rise 0.16 to 0.32 more than before. Against man he gains what he did (+0.23 to +0.61 yards). The X and Z still read a little under the typical man's separation against zone, because the passer now sends their targets deeper still, and separation falls with depth (3.9 yards at 0-9 air yards, 2.7 at 10-19, below). At double the size (0.024) their separation against zone moved only 0.02 to 0.09 more, so the even duel stays (`GAPS.md`, "Outside receivers' route running wins room against zone but their targets go deeper").
 
 The leagues (`match_check`, 8,000 games on seed 1, main then the lane): NFL points 26.99 to 27.22 a team game (real 22.51), yards an attempt 7.58 to 7.65, completions 67.6% to 67.8%, picks 0.718 to 0.711; FBS points 27.09 to 27.15, yards an attempt 8.06 to 8.08; high school 23.59 to 23.64 and 7.61 to 7.65. Separation by depth holds (NFL 0-9 air yards 3.91 to 3.93, 10-19 2.67 to 2.70, 20+ 2.73 to 2.80). The read is even for the typical pair, so the league moves only through the spread between men. Most of the NFL's +0.22 is the route runner's read (+0.15 with the deep man's old speed read kept; the speed read alone moved -0.02). Likely why it lifts the league rather than cancels: the feed and the passer's reads go to the open man, so a better route runner's gain is thrown to more than a poorer one's loss (not traced). NFL points already run 20% over real on the test league; that is the scoring lane's, not this one's.
-
-## The fastest receiver on the deep route (separation leftovers, 2026-12-11)
-
-The ask (agreed 2026-12-09 with engine gaps item 14's leftovers, traced 2026-12-10 in `GAPS.md`): fast receivers drew too few deep targets. In the real NFL a 0.1 s slower forty takes 2.85 points off the share of a wide receiver's targets that go 20 yards or more downfield (95% band 1.86 to 3.85; nflverse 2018-25 with combine forties, 596 receiver seasons of 40 or more targets; `data/real-world/ab_real.json`, `wr_forty__deep_tgt_share`). The NFL test league read 1.86.
-
-The cause: a concept hands out its routes by spot (X, Z, slot), and the depth chart fills the spots in order. So the deep route went to whoever stood there. A receiver's speed reached the deep ball only through the caller's lean to deep concepts, jet motion, the passer's trust in a fast man deep and the defense's respect. Real staffs move their fastest man to the go route.
-
-**What changed** (`game/flow.rs`, `deep_man`; `game/playbook.rs`, `Route::reach`; sizes proposed, not confirmed):
-
-- **The staff lines its fastest receiver up on the deep route.** On a dropback whose receivers' deepest route can take a man 20 yards downfield or more (a go, seam, fade, wheel, post or corner; `DEEP_REACH`), with more than 20 yards to the goal (`DEEP_ROOM`: nearer, the end line takes the deep ball away), the fastest wide receiver on the field by his forty swaps places with the man there. The chance is his edge in the forty over that man, in seconds, over 0.45, at most 1, times the play caller's creativity over 20 (`DEEP_MAN_FULL`): a staff that fits its calls to its men also fits its men to the call. A typical NFL caller (creativity about 14) moves a man a tenth faster 16% of the time and one three tenths faster 47%. The draw is keyed, so the game's own stream is untouched. Screens, Hail Marys and laterals keep their spots, and a man already on a route as deep stays.
-- **A promised deep man and the burner run it every time.** The man your word promised shots (the promises on usage) lines up there first. The burner who comes in on a deep shot (speed update S10) now runs the call's deepest route; before, he ran the Z's own route, whatever it was.
-- What it doesn't read: the rest of a real staff's reasons for its spots (the X who beats press, the routes a man knows, the field and the boundary). The creativity chance stands in for them.
-
-**Result** (`match_check nfl 4000` with `AFM_RECDIAG=1`, seeds 11 to 15, main 810addf then the lane; wide receivers with 40 or more targets):
-
-| a 0.1 s slower forty | real | main | lane |
-|---|---|---|---|
-| share of targets 20+ yards out | -2.85 (-3.85 to -1.86) | -1.86 | -2.83 |
-| air yards a target | -0.79 (-1.21 to -0.37) | -1.08 | -1.31 |
-
-Seed by seed the deep share's slope went -2.22 to -3.25, -2.08 to -3.07, -0.75 to -1.85, -2.22 to -2.81 and -2.01 to -3.19. The league holds: points 26.86 to 26.83 a team game (real 22.51), yards an attempt 7.84 to 7.85, completions 67.7% both, throws 20+ yards out 11.4% to 11.5% and their completions 40.7% to 40.9%. The call still picks the deep route; the lane only picks who runs it. Tight ends aren't moved (their deep share's slope -1.45 to -1.37, air yards -0.79 to -0.77; real -0.31, band -0.79 to 0.17).
-
-The size: the move on every chance the fastest man was faster read -5.77 (air yards -1.91), and a full move at a tenth's edge without the caller's creativity -5.53. Read by creativity, an edge of 0.40 s for a full move read -2.94, 0.45 s -2.83 and 0.50 s -2.61.
-
-The other levels (4,000 games on seeds 11 and 12, main then the lane): FBS points 26.90 to 26.94 and 28.00 to 28.00, the deep share's slope -3.00 to -3.93 and -2.48 to -3.31, air yards -1.62 to -1.86 and -1.67 to -1.87 (no real FBS figure in the repo); high school points 24.20 to 24.10 and 22.80 to 22.74, the deep share's slope -1.70 to -2.06 and -1.53 to -1.77. The band test (`afm-tools --test match_engine`, 160 games on seed 3, before the merge with main) read NFL points 26.75 to 28.20 (band 20 to 31) and FBS 27.85 to 27.36, every number inside its band.
-
-What is left (`GAPS.md`, "A slower receiver's air yards fall too fast with his forty"): air yards a target now fall faster than real with the forty. By a rough split, a deep target lands about 22 yards past a short one, so the deep share gives about -0.64 of the slope on the lane and in real life alike. The rest is about -0.66 yards on main and the lane against about -0.15 real, so main sat inside the band only because its deep share was too flat. Not traced.
 
 ## Debug tools
 - `cargo run --release --bin tendency_check -- nfl|fbs|fcs|small|hs [games per arm] [seed] [spread|ends|fit|orders|levels|all|drift|centers] [keys]`: the tendency proofs; `drift` shows which tendency moves the league average (a comma list of keys runs one arm with those at the spread).
