@@ -126,6 +126,16 @@ pub struct Open {
     /// the subject now, what waits for later, what's closed.
     #[serde(default, skip_serializing_if = "super::direction::Kept::is_empty")]
     pub direction: super::direction::Kept,
+    /// In a room of your players, what the meeting did that gets out
+    /// (group meetings GM4, item 8): a rant, a line that told the room some
+    /// of them won't be here, the tone it was said in.
+    #[serde(default, skip_serializing_if = "super::super::after_meeting::Loud::is_quiet")]
+    pub loud: super::super::after_meeting::Loud,
+    /// How he feels about something you said, while it lasts (talk
+    /// direction item 8, lane TD4): three of your lines, half as strong each
+    /// line (`feel::Felt::at`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub felt: Option<super::feel::Felt>,
 }
 
 /// His counter on the table (talk replies item 3).
@@ -179,6 +189,8 @@ impl Open {
             counter: None,
             settled: Vec::new(),
             direction: super::direction::Kept::default(),
+            loud: Default::default(),
+            felt: None,
         }
     }
 
@@ -304,6 +316,8 @@ pub fn advance(w: &mut World, scene: u32, room: &Room, t: &Turn, said: &Said, po
     }
     o.hits.extend(t.hits.iter().map(|h| (h.hit.on, h.hit.item.clone(), h.hit.how)));
     o.reviewed = o.reviewed.saturating_add(t.reviewed);
+    // How he feels, while it lasts (talk direction lane TD4).
+    o.felt = t.felt.clone();
     // A room (group meetings GM1): where each man stands after the meeting
     // so far, the questions its men raised and whether your next line
     // answered them, and who kept something to himself.

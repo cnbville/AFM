@@ -216,6 +216,14 @@ fn band(x: f64) -> &'static str {
     }
 }
 
+/// He's on a reference call, giving you his read of another coach: a
+/// question there is about that coach, never his own coaching (talk
+/// direction lane TD6).
+pub fn giving(w: &World, him: Them) -> bool {
+    let Them::Coach(k) = him else { return false };
+    w.folk.scenes.iter().any(|s| !s.done && s.kind == Kind::Reference && s.b >> 40 == 0 && s.b as usize == k)
+}
+
 /// What he knows about the coach a question is about.
 pub fn knows(w: &World, him: Them, topic: Topic, about: Option<Them>) -> Vec<Known> {
     let Some(Them::Coach(c)) = about else { return Vec::new() };

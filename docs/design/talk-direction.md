@@ -1,6 +1,6 @@
 # Talks with a person, not a checklist
 
-Design, 2026-12-10 (thread "Make talks human, not checklists"). Cain agreed to the problem at 22:43 UTC ("it does") and to all fourteen items at 23:20 UTC ("agreed"). Every size and the lanes are proposed, not confirmed. TD2 built 2026-12-11 (section 6, "TD2 built"); TD3 built 2026-12-11 (section 6, "TD3 built"); the rest not built. Items 15 to 28 (section 12) were the night's proxy picks on 2026-12-11, and Cain confirmed all of them at 11:16 UTC ("it's fine").
+Design, 2026-12-10 (thread "Make talks human, not checklists"). Cain agreed to the problem at 22:43 UTC ("it does") and to all fourteen items at 23:20 UTC ("agreed"). Every size and the lanes are proposed, not confirmed. TD2 built 2026-12-11 (section 6, "TD2 built"); TD3, TD4 and TD6 built 2026-12-11 (section 6, "TD3 built", "TD4 built", "TD6 built"); the rest not built. Items 15 to 28 (section 12) were the night's proxy picks on 2026-12-11, and Cain confirmed all of them at 11:16 UTC ("it's fine").
 
 ## 1. Cain's words
 
@@ -148,6 +148,18 @@ Items 1 to 10 are every one-on-one talk. Items 11 to 13 are interviews. Item 14 
 - **Example:** told "I'm thinking of you as our next OC", Finley is caught off guard and glad, since it's the job he wants, and it shows his way before he says anything else. Nothing about the receivers binder.
 - **In the code:** a felt read beside heat and patience (`talk/feel.rs`), from the landing (`ear::Landing`) and the weighing (`talk/weigh.rs`) against his stake; one line on the card ("That surprised you, and you're glad: it's the job you want"); the landing's words (`cards::landed`) sized by what it means to him.
 
+**TD4 built (2026-12-11).** In `talk/feel.rs` (`felt`, `Felt`, `Emotion`), the turn's end, the open talk (`store::Open.felt`), `home::Asked::lift` and the voice card (`cards::felt`, `cards::landed`, a rule in `VOICE_RULES`); how it works in `docs/reference/how-it-works/live-talks.md`, "He feels what you just said". Claude's picks, proposed, not confirmed:
+
+1. What a line does to him, as a feeling: good news on a want glad, praise proud, a kind word on his family or his life touched, a worry taken off relieved; a sting on a want or a no let down; a sting on his family, his life, his word or a promise hurt; an insult hurt, angry for a temper of 13 or more; a threat, a decision against him or "no future here" shaken. How you said it, a fair challenge he owns and a stake he doesn't buy are no feeling. The strongest thing in the line each way counts; a line that cheers and stings at once leaves the stronger, less the other.
+2. What it means to him: his weight on what it touched (`hits::weight`: a want against his top want, his pride by his ego, his family, his life) times how hard the line hit it (a believed stake, an insult or a threat 1; good news 0.8; a sting 0.6 to 0.7; a doubt 0.4 to 0.5; flattery 0.3), over 1.6, his top want hit as hard as a line hits.
+3. Surprise: good news on a want he hasn't got and bad news on one he has 1, good news on one you've given him 0.3, bad news on one he was only after 0.5; praise 0.3; a slight 0.5 plus half his trust in you; a kind word on his family 0.5, 0.8 once you remember what he told you; a promise broken 1; a repeat 0.
+4. Strength: what it means, at half for a thing he saw coming. Under 0.12 it's small talk; 0.3 clear; 0.6 big.
+5. A new feeling the same way takes over only when it is at least as strong as what is left of the last; one the other way offsets it (good news after a blow softens it, a slight after good news takes the shine off), leaving the stronger less the other.
+6. How much shows by his openness (`home::openness`): a third at 0.6, all of it at 1.4, even steps between.
+7. The landing's words by what it means: a big feeling the line's way reads "it means a lot to you" (landed) or "it eases you" (helped a little), "it hits you hard" or "it doesn't sit well with you" the other way.
+8. How open he is: while a feeling lasts, his openness for what he tells you of his life is times 1 plus or minus 0.2 of its strength. Never his trust, his heat or a deal's numbers.
+9. Not in rooms: the group meetings lanes read their men their own way.
+
 ### Item 9. He chooses what to say
 
 - **What changes:** the card gives him everything he could say (his life, what he knows, his wants), and he picks what fits the moment, the way a man does. The game records only what he said, so what he left out stays his to tell another day. The game's decisions stay the game's: a yes or a no, a number, a lie, a refusal to tell. Those he says.
@@ -223,6 +235,21 @@ Claude's picks, proposed, not confirmed:
 8. A direction counts as pushing past a stronger man's lead whatever it names.
 9. Card words: "He wants to talk about you and your life now: stay on it, and keep your own business for when he moves on or gives you room"; "He put off football for later in the talk: leave it until he gets there or gives you room"; "He doesn't want to talk about football today: leave it alone unless it can't wait". "Heard as": "your lead: him now, football later".
 10. The ideas under the box drop an idea on a subject you put off or closed, in an interview and from his top want.
+
+### TD6 built (2026-12-11)
+
+Item 14, in `talk/own_coaching.rs` (his read of his own coaching), `knowing::knows` (his answer when asked about himself), `coaching::read_note` (your staff's read under it) and the voice's card (`cards.rs`, "Your own coaching, as you see it"); how it works in `docs/reference/how-it-works/live-talks.md`, "A coach knows his own coaching". The cause: a player's card carried his own game in words (`own_game`), a coach's carried nothing of his coaching, and the game's answer to "what's your weakest point?" (the ear reads it as a question on his character) was "He doesn't know", so the voice made a weak spot up or had none.
+
+Claude's picks, proposed, not confirmed:
+
+1. He measures himself against the typical man in the job at its level in the world today: in an interview the job he's up for, at your level; else the job he holds (a junior's post by its room, a man out of work by his last job). His room's teaching is read against that room's coaches. When fewer than 5 men hold the job at the level, every level's men.
+2. The parts of the job he reads: a position coach's room; a coordinator's scheme, play calling and the room he'd coach on his side (his room now, else the one he came up in); a head coach's scheme and game management (a high school head coach's room too); every coach's motivation, discipline and relationships; recruiting and his network at a college, his network at a high school; picking up something new. A room he wouldn't coach isn't read.
+3. Sizes on the page's 1-20 scale: 1.5 points over the typical man is "better than most at the job", 3.5 "a real strength"; the same under "behind most at the job" and "a real weak spot"; anything closer "about as good as most at the job". His two best and his two worst (section 11), fewer when the job reads fewer than four parts.
+4. A man whose pride (ego) runs 2 points or more past his honesty names the smaller of his two weak spots, and his pride keeps the real one out of his answers unless you name it yourself, though he knows it and the card says so; anyone else names the real one. On the real model a proud man led with the smaller flaw on five first asks of six, and pressed for more he gave the bigger one (two of two), as a proud man pressed often does. With ego and honesty each drawn 10 ± 3.5, that is about one coach in three.
+5. What the job asks that he has never done is his to own, and he owns up to it asked his weak spot: a coordinator's chair, calling plays (when he'd call them), college (never coached or recruited there) and the NFL, from TD2's job read.
+6. No new ear topic: a plain question on his coaching reads as his character, and his character, asked of a coach about himself, answers from his coaching. He gives his strengths first, so a man holding back gives the safe half; a coach of yours or one you're interviewing answers straight (his pride picks the flaw, not whether he answers). The real ear read Cain's own line as his football in two of seven replays, so a man you're interviewing asked about his football with no one named answers the same: in an interview his football is his coaching.
+7. Your staff's read goes under his answer for only what he named (`coaching::read_words`): a weak spot he kept stays unread there. The same note isn't said twice in a talk.
+8. The card's section is on for every coach in a one-on-one; a group talk, your position coach in his room and a reference call (he talks about the other man) drop it.
 
 ## 7. Rules this replaces
 

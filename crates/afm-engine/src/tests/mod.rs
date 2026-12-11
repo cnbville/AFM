@@ -1,6 +1,7 @@
 //! Engine tests, ported from the TypeScript model. Calibration of a whole
 //! national class lives in afm-tools (it needs the debug summary).
 
+mod after_meeting;
 mod ai_promises;
 mod aptitude;
 mod assignments;
@@ -153,6 +154,7 @@ mod persona_evaluate;
 mod persona_home;
 mod persona_negotiate;
 mod persona_office;
+mod persona_own_coaching;
 mod persona_own_game;
 mod persona_people;
 mod persona_standing;
