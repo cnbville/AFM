@@ -543,11 +543,12 @@ fn his_line(g: &mut Game, id: u32, vc: &VoiceCard, t: &Turn, said: Option<&Value
     // Who answered: his parents doing the talking, his agent on the money.
     let by = t.speaker.map(|(x, _)| x);
     // What he asked earlier and let go stays let go: the card says so, and
-    // the voice still pressed it on every line after (`voice::let_go`).
+    // the voice still pressed it on every line after (`voice::let_go`, only
+    // what presses those asks).
     let read = said.and_then(|v| voice::read(v, card_text));
     let read = match read {
         Some((line, colour)) if !vc.asked_before.is_empty() && !vc.pressing => {
-            voice::let_go(&line).map(|line| (line, colour))
+            voice::let_go(&line, &vc.asked_before, !vc.asks.is_empty()).map(|line| (line, colour))
         }
         x => x,
     };
