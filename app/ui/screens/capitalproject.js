@@ -96,7 +96,7 @@ function cpjTimeline(b, pick, todayIso) {
       <span class="lb" style="left:0">Ground broke</span><span class="lb t" style="${left(Math.min(Math.max(today, 14), 82))}">Today</span><span class="lb e" style="right:0">Opens</span>
       <span class="bar done" style="left:0;width:${today}%"></span><span class="bar todo" style="${left(today)};width:${Math.max(endPct - today, 0)}%"></span>${wait ? `<span class="bar late" style="${left(endPct)};width:${100 - endPct}%"></span>` : ""}
       ${found != null ? `<span class="pin" style="${left(found)}" title="Costs ran over"></span>` : ""}
-      <span class="tk" style="left:0">${esc(monthText(b.ground))}</span><span class="tk" style="right:0">${esc(monthText(wait ? isoOfDay(t2) : b.ready))}</span></div>
+      <span class="cpj-tk" style="left:0">${esc(monthText(b.ground))}</span><span class="cpj-tk" style="right:0">${esc(monthText(wait ? isoOfDay(t2) : b.ready))}</span></div>
     <p class="cpj-dim sm">${esc(label)}.${b.paid.setBack ? " Pledges were pulled, and it opens a year later." : ""}${wait ? " A year later while the drive raises the overrun." : ""}</p></section>`;
 }
 
@@ -117,7 +117,7 @@ function cpjPaid(b) {
 function cpjStrings(b, head) {
   const names = b.names.map((n) => n.down
     ? `<p class="cpj-dim"><b>${esc(capCap(n.words))}</b> came down ${esc(monthText(n.down))}.</p>`
-    : `<p><b>${esc(capCap(n.words))}</b> has his name up${n.donor ? `, ${esc(n.donor)}'s` : ""}.</p>`).join("");
+    : `<p><b>${esc(capCap(n.words))}</b> has ${pronoun(n).his} name up${n.donor ? `, ${esc(n.donor)}'s` : ""}.</p>`).join("");
   const gifts = b.gifts.map((g) => cpjGift(g, head)).join("");
   const more = b.moreGifts > 0 ? `<p class="cpj-dim sm">And ${b.moreGifts} smaller gift${b.moreGifts === 1 ? "" : "s"}.</p>` : "";
   if (!names && !gifts) return `<section class="cpj-card"><div class="cpj-k">Strings on this building</div><p class="cpj-dim">No donor has put a name or a condition on it.</p></section>`;
@@ -126,19 +126,20 @@ function cpjStrings(b, head) {
 
 function cpjGift(g, head) {
   const tied = g.tied ? " · tied to you" : "";
+  const P = pronoun(g);
   const who = `<b>${esc(g.name)}</b>${g.room ? ` · ${esc(g.room)}` : ""}<small>${g.share ? g.share + "% of the goal" : "under 1% of the goal"}${tied}</small>`;
   if (g.state === "call") {
     const c = g.call;
-    const risk = c.mayPull ? " He likes to collect: a no may cost you the rest of his pledge." : " A no cools him toward the staff.";
+    const risk = c.mayPull ? ` ${P.He} likes to collect: a no may cost you the rest of ${P.his} pledge.` : ` A no cools ${P.him} toward the staff.`;
     const wince = c.adWinces ? " Your AD won't like a donor picking coordinators." : "";
     const btns = head ? `<div class="cpj-cb"><button type="button" class="st-btn glass gold" data-act="cpjcatch" data-id="${c.id}" data-yes="1">Grant it</button><button type="button" class="st-btn glass" data-act="cpjcatch" data-id="${c.id}" data-yes="0">Turn it down</button></div>` : "";
-    return `<div class="cpj-gift call"><div>${who}</div><p><b class="amb">He's called:</b> he'd like ${esc(c.ask)}. Answer by ${esc(dateWords(c.by))}, or your AD answers for you.<small>A yes warms him.${esc(risk)}${esc(wince)}</small></p>${btns}</div>`;
+    return `<div class="cpj-gift call"><div>${who}</div><p><b class="amb">${P.Hes} called:</b> ${P.he}'d like ${esc(c.ask)}. Answer by ${esc(dateWords(c.by))}, or your AD answers for you.<small>A yes warms ${P.him}.${esc(risk)}${esc(wince)}</small></p>${btns}</div>`;
   }
   const line = {
-    pulled: '<b class="amb">Pulled</b> the rest of his pledge.',
-    granted: `You granted him ${esc(g.call && g.call.ask)}.`,
-    refused: `You turned him down on ${esc(g.call && g.call.ask)}.`,
-    quiet: g.read === "Likes to collect." ? "Gave without strings so far. Your development director expects a call within a year." : g.read === "Likes to be thanked." ? "Gave without strings. He'll want to be thanked." : "Gave without strings, and lets go.",
+    pulled: `<b class="amb">Pulled</b> the rest of ${P.his} pledge.`,
+    granted: `You granted ${P.him} ${esc(g.call && g.call.ask)}.`,
+    refused: `You turned ${P.him} down on ${esc(g.call && g.call.ask)}.`,
+    quiet: g.read === "Likes to collect." ? "Gave without strings so far. Your development director expects a call within a year." : g.read === "Likes to be thanked." ? `Gave without strings. ${P.He}'ll want to be thanked.` : "Gave without strings, and lets go.",
   }[g.state];
   return `<div class="cpj-gift${g.state === "pulled" ? " pulled" : ""}"><div>${who}</div><p class="cpj-dim">${line}</p></div>`;
 }

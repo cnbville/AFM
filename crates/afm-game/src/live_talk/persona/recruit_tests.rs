@@ -670,6 +670,72 @@ fn his_answer_to_a_visit_is_the_one_he_says() {
     assert!(way, "a recruit just past your reach gets a way in");
 }
 
+/// The real-model replay of 2026-12-11: a call with a hello, a question and
+/// a visit invite hung up on his answer to the invite ("put me down for
+/// it"), with no goodbye, and your next line found the call over. A call
+/// runs about half a sit-down; the case still takes its three points a
+/// call and asking him is free; and when the call's time is up his last
+/// line answers and says goodbye.
+#[test]
+fn a_recruit_call_runs_past_three_lines_and_ends_with_his_goodbye() {
+    use afm_engine::world::folk::persona::room::Channel;
+    use afm_engine::world::folk::persona::talk::channels;
+    let (mut g, f, sid, ..) = recruit_talk("call-length", Kind::RecruitCall, Decider::Himself);
+    assert_eq!(super::room_of(g.world.as_ref().unwrap(), &scene_of(&g, sid)).channel, Channel::Phone);
+    let lines = usize::from(channels::allows(Channel::Phone).lines);
+    assert!(lines > 3 + case::CALL_EXCHANGES, "a call holds a hello, a question, an invite and its points: {lines}");
+    let left = |g: &Game| usize::from(pitch::exchanges_left(g.world.as_ref().unwrap(), &scene_of(g, sid)));
+    let ends = "This line ends the talk";
+    let mut said = 0;
+    // The replay's three lines: none ends the call, whatever he answers to
+    // the invite, and none of them is a point on his case.
+    for (text, acts) in [
+        ("Hey, it's Coach. How was your game Friday?", vec![act("greet", "", "", "")]),
+        ("We loved your film. What are you looking for in a school?", vec![]),
+        ("We'd love to get you on campus for a visit.", vec![act("invite", "visit", "", "")]),
+    ] {
+        let v = say(&mut g, &f, sid, text, ear(acts, vec![]));
+        said += 1;
+        assert_eq!(v["state"], "done", "{v}");
+        assert!(!scene_of(&g, sid).done, "line {said} doesn't end the call: {v}");
+        assert!(!voice_card(&f).contains(ends), "line {said} isn't his last");
+    }
+    assert_eq!(left(&g), case::CALL_EXCHANGES, "a hello, a question and an invite make no point");
+    // The call's three points: what you can tell him, then his wants.
+    let points: Vec<String> = {
+        let w = g.world.as_ref().unwrap();
+        let s = scene_of(&g, sid);
+        let (c, _) = super::super::cards::ear(w, &s, &super::room_of(w, &s), &super::parts_of(s.kind), "");
+        let of = |starts: &str| -> Vec<String> {
+            c.items.iter().filter(|i| i.text.starts_with(starts)).map(|i| i.tag.clone()).collect()
+        };
+        [of("what you can tell him"), of("what he wants")].concat()
+    };
+    for p in &points {
+        if left(&g) == 0 {
+            break;
+        }
+        let hit = json!({ "on": "", "item": p, "how": "reassured" });
+        let v = say(&mut g, &f, sid, "Here's what we can do for you.", ear(vec![], vec![hit]));
+        said += 1;
+        assert!(!scene_of(&g, sid).done, "line {said} doesn't end the call: {v}");
+    }
+    assert_eq!(left(&g), 0, "the call's points are made: {points:?}");
+    // Asking him is free: the call goes on to its time.
+    while said + 1 < lines {
+        let v = say(&mut g, &f, sid, "What did your coach say about the game?", ear(vec![], vec![]));
+        said += 1;
+        assert!(!scene_of(&g, sid).done, "line {said} of {lines} doesn't end the call: {v}");
+        assert!(!voice_card(&f).contains(ends), "line {said} isn't his last");
+    }
+    // The last line: his answer, then his goodbye.
+    let v = say(&mut g, &f, sid, "Who else is recruiting you hardest right now?", ear(vec![], vec![]));
+    assert_eq!(v["reply"]["done"], true, "the call ends on line {lines}: {v}");
+    assert!(scene_of(&g, sid).done);
+    let card = voice_card(&f);
+    assert!(card.contains(ends) && card.contains("say goodbye"), "his last line says goodbye: {card}");
+}
+
 // ---------------------------------------------------------------------------
 // The recruit call of 2026-11-22: a senior who said he was a junior, an
 // opening under "Him", a file that disagreed with what he said, and a
@@ -935,6 +1001,67 @@ fn a_true_argument_he_knows_counts_and_one_he_knows_is_false_counts_nothing() {
             assert!(card.contains("True, and you know it"), "{card}");
         }
     }
+}
+
+/// The real-model replays (2026-12-11): the ear read Cain's "I'm the only
+/// FBS school that's promising him a spot" as a claim on who is interested
+/// in him, said for no want of his. Who is after a recruit is his offers
+/// and the schools in touch, which he knows, so the game checks it on that
+/// record whichever word the ear put on it, and "Heard as" says he caught
+/// the lie though it argued for nothing.
+#[test]
+fn a_lie_about_who_is_after_him_is_caught_however_the_ear_labels_it() {
+    for fbs in [false, true] {
+        let (mut g, f, sid, ..) = andreas(if fbs { "after-lie" } else { "after-true" }, fbs);
+        let reading = ear(vec![argued("interest", "the only FBS school promising him a spot", "")], vec![]);
+        let line = "You're unranked, and we're the one FBS program holding a spot for you.";
+        let v = say(&mut g, &f, sid, line, reading);
+        assert_eq!(v["state"], "done", "{v}");
+        let heard = v["heard"].as_str().unwrap_or_default().to_string();
+        let card = voice_card(&f);
+        if fbs {
+            assert!(heard.contains("a claim he knows is false"), "{heard}");
+            assert!(card.contains("He knows that isn't true"), "{card}");
+        } else {
+            assert!(heard.contains("a claim") && !heard.contains("false"), "{heard}");
+            assert!(!card.contains("He knows that isn't true"), "{card}");
+        }
+    }
+}
+
+/// Who is after him, on the record he knows: an offer's words read his
+/// offers, any other way of saying a school wants him reads every school
+/// that offered him or has been in touch.
+#[test]
+fn interest_in_a_recruit_reads_his_offers_and_the_schools_in_touch() {
+    use afm_engine::world::folk::claims::{Stated, Truth, check};
+    let (mut g, _, sid, i, mine) = andreas("after-touch", false);
+    let s = scene_of(&g, sid);
+    let said = |v: &str| Stated { kind: "interest".into(), about: None, value: v.into(), want: None };
+    let w = g.world.as_ref().unwrap();
+    assert_eq!(check::recruit::check(w, &s, &said("the only FBS school promising him a spot")), Truth::True);
+    assert_eq!(check::recruit::check(w, &s, &said("no other FBS school is interested in him")), Truth::True);
+    assert_eq!(check::recruit::check(w, &s, &said("his other schools are all FCS")), Truth::True);
+    assert_eq!(check::recruit::check(w, &s, &said("Alabama likes him")), Truth::Unknown);
+    // Another FBS staff came by his school without an offer: interest, not
+    // an offer.
+    let other = {
+        let w = g.world.as_ref().unwrap();
+        (0..w.programs.len())
+            .find(|&k| k != mine && w.programs[k].division == Division::FBS && !w.people[i].cal.offers.contains(&k))
+            .unwrap()
+    };
+    let w = g.world.as_mut().unwrap();
+    let today = w.today;
+    w.people[i].cal.visits.push((other, today, afm_engine::world::Visit::DropIn));
+    let w = g.world.as_ref().unwrap();
+    assert_eq!(check::recruit::check(w, &s, &said("no other FBS school is interested in him")), Truth::False);
+    assert_eq!(check::recruit::check(w, &s, &said("the only FBS school promising him a spot")), Truth::True);
+    // Said to a transfer, his suitors are the portal's race: not checked
+    // here.
+    let mut t = s.clone();
+    t.kind = Kind::PortalCall;
+    assert_eq!(check::recruit::check(w, &t, &said("no other FBS school is interested in him")), Truth::Unknown);
 }
 
 /// Item 2: your NIL figure is real only on signing day, so until then it

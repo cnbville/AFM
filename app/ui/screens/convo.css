@@ -110,10 +110,6 @@
 
 /* "Heard as" under your lines (say.js draws it; restyled here) */
 .cv-heard { display: flex; flex-direction: column; gap: 4px; align-items: flex-end; font-size: 12.5px; line-height: 1.35; color: var(--fg2); padding-right: 8px; text-align: right; }
-.cv .ai-ha, .cv .ai-cl { display: flex; flex-wrap: wrap; gap: 4px 8px; justify-content: flex-end; align-items: center; }
-.cv .ai-ha .ai-lb { font-size: 10.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--fg3); }
-.cv .ai-ha span:last-child { color: var(--fg); font-weight: 600; }
-.cv .ai-mk { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 999px; background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hair); font-size: 11.5px; font-weight: 700; }
 
 /* the cards under a line: promises, checks, built instructions, staff */
 .cv-prom { display: grid; gap: 10px; padding: 14px 16px; border-radius: 20px; background: linear-gradient(180deg, color-mix(in oklab, var(--gold) 14%, transparent), color-mix(in oklab, var(--gold) 4%, transparent)); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--gold) 40%, transparent); position: relative; }
@@ -191,6 +187,7 @@
 .cv-who b { font-size: 15px; }
 .cv-who .cv-tag { float: right; }
 .cv-who p { font-size: 12.5px; line-height: 1.4; color: var(--fg2); margin-top: 2px; }
+.cv-who p.cv-sign { font-style: italic; color: var(--fg3); }
 
 /* the deal on the table */
 .cv-deal { gap: 10px; }
@@ -210,17 +207,6 @@ st-table.cv-dt { --st-table-zebra: transparent; }
 
 /* the box under the talk */
 .cv-comp { flex: none; display: grid; gap: 8px; padding: 10px 12px 10px; border-radius: 20px; background: rgba(0, 0, 0, .26); box-shadow: inset 0 0 0 1px var(--edge); }
-.cv .ai-box { background: none; box-shadow: none; padding: 0; margin: 0; border: 0; color: var(--fg); }
-.cv .ai-box .ai-h { margin-bottom: 6px; }
-.cv .ai-box .ai-lb { font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--fg3); }
-.cv .ai-box .ai-cnt { color: var(--fg3); font-size: 11px; }
-.cv .ai-fld { font: inherit; font-size: 15px; line-height: 1.4; color: var(--fg); background: var(--fill-1); border: 0; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--hair); padding: 10px 12px; outline: none; resize: none; }
-.cv .ai-fld:focus { box-shadow: inset 0 0 0 1.5px var(--fg3); }
-.cv .ai-btn.pri { background: var(--fg); color: var(--on-fg); border-radius: 999px; padding: 10px 22px; font-weight: 700; border: 0; }
-.cv .ai-btn.pri:disabled { opacity: .45; }
-.cv .ai-btn { border-radius: 999px; }
-.cv .ai-f, .cv .ai-b { display: flex; gap: 10px; align-items: flex-end; }
-.cv .ai-f .ai-fld, .cv .ai-b .ai-fld { flex: 1; min-width: 0; }
 
 /* your move: moves, tones, subjects, the builder */
 .cv-opts { display: grid; gap: 6px; }

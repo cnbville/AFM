@@ -2,8 +2,8 @@
 //! in words (question 10, brought back 2026-11-15; section 6.15). A college
 //! staff calls you about one of your players and asks about his football,
 //! his grades or his character (`dialogue::college_calls`, D9). With a key
-//! you answer in your own words over the call's three exchanges, and the
-//! game weighs each thing you said (`weigh`):
+//! you answer in your own words over the call (a call's lines,
+//! `channels::allows`), and the game weighs each thing you said (`weigh`):
 //!
 //! - **Covering for him**: a claim on the worry they asked about that isn't
 //!   true ("he's a 3.5 student" when he's at 2.3), weighed by how far it is

@@ -239,7 +239,7 @@ function fmBoard(b, small) {
       for (const a of [10, FR_W - 10]) { const [x, y] = P(d, a); nums += `<text class="num" x="${f(x)}" y="${f(y)}">${Math.min(Y, 100 - Y)}</text>`; }
     }
   }
-  out += `<path class="yl" d="${lines}"/><path class="gl" d="${seg(own, 0, own, FR_W)}${seg(b.goal, 0, b.goal, FR_W)}"/>${ticks ? `<path class="tick" d="${ticks}"/>` : ""}${nums}`;
+  out += `<path class="yl" d="${lines}"/><path class="fm-gl" d="${seg(own, 0, own, FR_W)}${seg(b.goal, 0, b.goal, FR_W)}"/>${ticks ? `<path class="tick" d="${ticks}"/>` : ""}${nums}`;
   out += box(own - 10, b.goal + 10, "edge");
   out += `<path class="los" d="${seg(0, 0, 0, FR_W)}"/>`;
   if (b.togo > 0 && b.togo < b.goal - 0.05) out += `<path class="fd" d="${seg(b.togo, 0, b.togo, FR_W)}"/>`;
@@ -407,11 +407,11 @@ function frMoved(r) {
 
 // ---------- being there ----------
 const FR_PLACES = {
-  field: { name: "The practice field", svg: '<rect x="0" y="30" width="100" height="70" class="grass"/><path d="M0 45h100M0 60h100M0 75h100M0 90h100" class="chalk"/><rect x="6" y="8" width="18" height="22" class="build"/><path d="M80 30V10M76 10h8" class="post"/><circle cx="40" cy="55" r="2" class="pl"/><circle cx="48" cy="58" r="2" class="pl"/><circle cx="55" cy="52" r="2" class="pl"/><circle cx="62" cy="66" r="2" class="pl me"/>' },
-  weights: { name: "The weight room", svg: '<rect x="0" y="70" width="100" height="30" class="floor"/><path d="M14 60h22M14 56v8M36 56v8M60 60h24M60 55v10M84 55v10" class="iron"/><rect x="8" y="20" width="84" height="26" class="mirror"/><circle cx="72" cy="66" r="2.4" class="pl me"/>' },
-  training: { name: "The training room", svg: '<rect x="0" y="72" width="100" height="28" class="floor"/><rect x="12" y="58" width="30" height="8" class="table"/><rect x="56" y="58" width="30" height="8" class="table"/><rect x="40" y="18" width="20" height="20" class="cross"/><circle cx="70" cy="54" r="2.4" class="pl"/>' },
-  hallway: { name: "The hallway", svg: '<path d="M0 100L35 40h30l35 60z" class="floor"/><rect x="35" y="10" width="30" height="30" class="door"/><rect x="4" y="30" width="10" height="50" class="locker"/><rect x="86" y="30" width="10" height="50" class="locker"/><circle cx="50" cy="70" r="2.4" class="pl"/>' },
-  indoor: { name: "The indoor facility", svg: '<path d="M0 30Q50 0 100 30V100H0z" class="roof"/><rect x="0" y="55" width="100" height="45" class="grass"/><path d="M10 70h80M10 85h80" class="chalk"/><circle cx="30" cy="78" r="2" class="pl"/><circle cx="62" cy="76" r="2.4" class="pl me"/><path d="M75 60v12" class="post"/>' },
+  field: { name: "The practice field", svg: '<rect x="0" y="30" width="100" height="70" class="grass"/><path d="M0 45h100M0 60h100M0 75h100M0 90h100" class="chalk"/><rect x="6" y="8" width="18" height="22" class="build"/><path d="M80 30V10M76 10h8" class="post"/><circle cx="40" cy="55" r="2" class="fm-pl"/><circle cx="48" cy="58" r="2" class="fm-pl"/><circle cx="55" cy="52" r="2" class="fm-pl"/><circle cx="62" cy="66" r="2" class="fm-pl me"/>' },
+  weights: { name: "The weight room", svg: '<rect x="0" y="70" width="100" height="30" class="floor"/><path d="M14 60h22M14 56v8M36 56v8M60 60h24M60 55v10M84 55v10" class="iron"/><rect x="8" y="20" width="84" height="26" class="mirror"/><circle cx="72" cy="66" r="2.4" class="fm-pl me"/>' },
+  training: { name: "The training room", svg: '<rect x="0" y="72" width="100" height="28" class="floor"/><rect x="12" y="58" width="30" height="8" class="table"/><rect x="56" y="58" width="30" height="8" class="table"/><rect x="40" y="18" width="20" height="20" class="cross"/><circle cx="70" cy="54" r="2.4" class="fm-pl"/>' },
+  hallway: { name: "The hallway", svg: '<path d="M0 100L35 40h30l35 60z" class="floor"/><rect x="35" y="10" width="30" height="30" class="door"/><rect x="4" y="30" width="10" height="50" class="locker"/><rect x="86" y="30" width="10" height="50" class="locker"/><circle cx="50" cy="70" r="2.4" class="fm-pl"/>' },
+  indoor: { name: "The indoor facility", svg: '<path d="M0 30Q50 0 100 30V100H0z" class="roof"/><rect x="0" y="55" width="100" height="45" class="grass"/><path d="M10 70h80M10 85h80" class="chalk"/><circle cx="30" cy="78" r="2" class="fm-pl"/><circle cx="62" cy="76" r="2.4" class="fm-pl me"/><path d="M75 60v12" class="post"/>' },
 };
 async function frVisit() {
   const x = await api("there_view");

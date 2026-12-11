@@ -4,8 +4,11 @@
 //! (a recruit's calls and messages, applied by the recruiting lane).
 //!
 //! Sizes are proposed, not confirmed, except where a built rule sets them:
-//! a call is three exchanges and a message one (`calendar/contact.rs`, the
-//! built calls and messages).
+//! a message is one exchange (`calendar/contact.rs`, the built messages).
+//! A call runs about half a sit-down (5.5's table, as a video call does).
+//! The built call's three exchanges (Cain 2026-11-12) are the points it can
+//! make on a recruit's case, where asking him and the rest are free
+//! (`case::CALL_EXCHANGES`, `pitch::exchanges_left`): never three lines.
 
 use super::super::Them;
 use super::super::ear::{Act, ActKind, Reading, Show};
@@ -39,12 +42,17 @@ pub fn allows(c: Channel) -> Allows {
     let a = |film, bring_in, lines, pace, secondhand| Allows { film, bring_in, lines, pace, secondhand };
     match c {
         Channel::InPerson(_) => a(true, true, MAX_LINES, 1.0, false),
-        // A call: three exchanges, as the built calls run.
-        Channel::Phone => a(false, false, 3, 1.0, false),
+        // A call: about half a sit-down (5.5), as a video call. Until
+        // 2026-12-11 it was three lines, the built call's three exchanges
+        // read as lines: a hello, a question and a visit invite used them
+        // all, and a recruit hung up on the third line with no point made
+        // (the real-model replays). The exchanges stay the case's.
+        Channel::Phone => a(false, false, MAX_LINES / 2, 1.0, false),
         // A text: one exchange, short and quick.
         Channel::Text => a(false, false, 1, 0.4, false),
         Channel::Video => a(true, false, MAX_LINES / 2, 1.0, false),
-        Channel::Through(_) => a(false, false, 3, 1.0, true),
+        // A call with whoever called for him (his family's call): a call.
+        Channel::Through(_) => a(false, false, MAX_LINES / 2, 1.0, true),
         Channel::Letter => a(false, false, 1, 1.5, false),
         Channel::Group(_) => a(true, true, MAX_LINES / 2, 1.0, false),
     }
@@ -200,29 +208,15 @@ pub fn name(w: &World, who: Them) -> String {
 /// Who a member of his family is to him, the way the family is made up
 /// (the parent's call's own words, `talks::parent_word`): the kid said "my
 /// parent's the one who keeps me on track" (the talks audit, 2026-11-16).
+/// One read with their pronouns (`pronoun::family`).
 fn kin_word(w: &World, i: usize, k: u8) -> &'static str {
-    use crate::world::background::{Decider, FamilyStructure as F};
-    match (k, w.people[i].family.decider, w.people[i].family.structure) {
-        (0, Decider::Parent, F::TwoParents) => "parents",
-        (0, Decider::Parent, F::SingleParent) => "mother",
-        (0, Decider::Parent | Decider::Grandparent, F::Grandparents) => "grandmother",
-        (0, Decider::Parent, F::Foster) => "guardian",
-        (0, Decider::Grandparent, _) => "grandmother",
-        (0, Decider::Handler, _) => "handler",
-        _ => "family",
-    }
+    crate::world::pronoun::family(w, i, k).0
 }
 
-/// A person as the object of a line ("it didn't move him"): his mother or
-/// grandmother "her", his parents or the rest of his family "them".
+/// A person as the object of a line ("it didn't move him"): her, him or
+/// them, by the one pronoun read (`pronoun::of`).
 pub fn object(w: &World, who: Them) -> &'static str {
-    match who {
-        Them::Kin(id, k) => match folk::person(w, id).map(|i| kin_word(w, i, k)) {
-            Some("mother" | "grandmother") => "her",
-            _ => "them",
-        },
-        _ => "him",
-    }
+    crate::world::pronoun::of(w, who).him()
 }
 
 /// A decision in words.

@@ -45,6 +45,7 @@ pub mod franchise;
 pub mod front_office;
 pub mod game_log;
 pub mod geo;
+pub mod grades;
 pub mod ground;
 pub mod growth;
 pub mod guide;
@@ -612,6 +613,9 @@ pub struct CalMore {
     /// visit, under one cap. It replaces `home_talks`, which a save from
     /// before it still reads. Cleared when he enrolls.
     pub cases: Vec<crate::world::folk::case::Case>,
+    /// His college transcript: the last term's grades and his hours toward
+    /// a degree (`grades`), from his first college term.
+    pub term: Option<grades::Term>,
 }
 crate::world::stored::blank!(CalMore);
 

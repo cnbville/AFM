@@ -34,7 +34,7 @@
       },
       {
         "code": 110,
-        "text": "\"Jaylen outplayed you. That's why he's starting.\" (Tell him straight)"
+        "text": "\"Jaylen outplayed you. That's why he's starting.\" (Tell it straight)"
       },
       {
         "code": 132,
@@ -60,22 +60,22 @@
       {
         "code": 5002,
         "tag": "t2",
-        "text": "Life away from football: \"Take the time you need. Your family comes first.\" (Hand him something)"
+        "text": "Life away from football: \"Take the time you need. Your family comes first.\" (Give something)"
       },
       {
         "code": 5003,
         "tag": "t3",
-        "text": "His grades: \"Your grades are slipping. That has to stop.\" (Tell him straight)"
+        "text": "His grades: \"Your grades are slipping. That has to stop.\" (Tell it straight)"
       },
       {
         "code": 5004,
         "tag": "t4",
-        "text": "His grades: \"I'm getting you a tutor.\" (Hand him something)"
+        "text": "His grades: \"I'm getting you a tutor.\" (Give something)"
       },
       {
         "code": 5005,
         "tag": "t5",
-        "text": "The team: \"I want you on the leadership council.\" (Hand him something)"
+        "text": "The team: \"I want you on the leadership council.\" (Give something)"
       },
       {
         "code": 5006,

@@ -370,8 +370,8 @@ function yrRibbon(x, sel) {
   const games = (note ? `<span class="yr-gnote">${esc(note)}</span>` : "") + x.games.map((g) => `<a class="yr-g ${g.r === "W" ? "w" : g.r === "L" ? "l" : g.r === "T" ? "t" : ""}${g.next ? " next" : ""}${g.post ? " post" : ""}" data-go="schedule" data-args="{}" data-x="${g.x}" style="left:${pc(g.x)}" title="${esc(g.title)}">${esc(g.o)}</a>`).join("");
   const phases = x.phases.map((p, k) => `<button class="yr-ph${p.cur ? " cur" : ""}${k === sel ? " on" : ""}${p.past ? " past" : ""}" data-act="yrpick" data-k="${k}" style="left:${pc(p.x)};top:${64 + p.lane * 42}px;width:${pc(p.w)}" title="${esc(p.n)} · ${esc(p.d)}" aria-label="${esc(p.n)}"><span class="yr-mk"></span><span class="yr-pl" data-n="${esc(p.n)}" data-s="${esc(p.s)}">${esc(p.n)}</span></button>`).join("");
   const words = Object.fromEntries(x.legend.map(([k, n]) => [k, n]));
-  const rules = x.rules.map((r) => `<span class="yr-r p-${r.k}" style="left:${pc(r.x)};width:calc(${pc(r.w)} - 2px)" title="${esc(words[r.k] || "")} · ${esc(r.d)}"></span>`).join("");
-  const legend = x.legend.map(([k, n]) => `<span><i class="yr-r p-${k}"></i>${esc(n)}</span>`).join("");
+  const rules = x.rules.map((r) => `<span class="yr-r yr-p-${r.k}" style="left:${pc(r.x)};width:calc(${pc(r.w)} - 2px)" title="${esc(words[r.k] || "")} · ${esc(r.d)}"></span>`).join("");
+  const legend = x.legend.map(([k, n]) => `<span><i class="yr-r yr-p-${k}"></i>${esc(n)}</span>`).join("");
   return `<section class="yr-panel">
     <div class="yr-ph-head"><div><b class="yr-pt">The year at a glance</b><span class="sch-dim">click any block for its dates and rules</span></div>
       <div class="yr-legend"><span>${x.level === "nfl" ? "The CBA:" : "Recruiting rules:"}</span>${legend}</div></div>

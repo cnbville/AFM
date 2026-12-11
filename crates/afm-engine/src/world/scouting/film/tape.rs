@@ -1995,7 +1995,9 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
         Role::Cover => {
             let mut v = if man_on(me, pos, r, c) {
                 if pos == Position::CB && c.at_line {
-                    vec![Press, ManCoverage, Speed, Agility, Flexibility]
+                    // The jam at the line: his Press with his strength and
+                    // feet against the receiver's release (`jam_at_line`).
+                    vec![Press, Strength, ManCoverage, Speed, Agility, Flexibility]
                 } else if pos == Position::CB {
                     vec![ManCoverage, Speed, Agility, Flexibility]
                 } else {
@@ -2041,7 +2043,7 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             let mut v = if man_on(me, pos, r, c) {
                 let mut v = vec![ManCoverage, Agility, Flexibility];
                 if pos == Position::CB && c.at_line {
-                    v.push(Press);
+                    v.extend([Press, Strength]);
                 }
                 v
             } else {
@@ -2097,8 +2099,11 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
         // On the kick: the chase, the blocks he takes on, the tackle.
         Role::Coverage => {
             let mut v = vec![Speed, Acceleration, Agility, PlayRecognition];
-            // His angle to the returner, when he got to chase him.
-            if tackle_try || c.trailing {
+            // His angle to the returner where the chase read it
+            // (`Sim::pursue_cap`, `PlayRecord::chased`), his feet where he
+            // broke down on him, and his tackle. The frames' guess (the
+            // returner past him) missed the chases that never fell behind.
+            if tackle_try || broke || r.chased.contains(&me) {
                 v.push(Pursuit);
             }
             // A gunner on a punt: his release from the jammer.
@@ -2146,10 +2151,13 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
         // A handoff: the exchange and the fake, his feet at the mesh.
         Role::Away if pos == Position::QB && r.kind == PlayType::Run => vec![BallHandling, Agility, Acceleration],
         // A receiver away from a run takes the man on him with him: his
-        // feet, and against man his route running (`man_lag`).
+        // feet, and against man his route running (`man_lag`). On an RPO
+        // handed off he ran the throw's route, so his route running moved
+        // his path against any coverage (`route_step`; the RPO's call name
+        // carries its throw, "inside zone with RPO glance").
         Role::Away if offense && !kick_play && matches!(pos, Position::WR | Position::TE | Position::RB) => {
             let mut v = vec![Acceleration, Agility];
-            if r.coverage_man {
+            if r.coverage_man || r.call.contains("RPO") {
                 v.push(RouteRunning);
             }
             v

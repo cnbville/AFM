@@ -293,8 +293,9 @@ impl Cast {
     }
 
     /// What people around the building say about him: words for his
-    /// strongest traits, never numbers (the screens show these).
-    pub fn reputation(&self) -> Vec<&'static str> {
+    /// strongest traits, never numbers (the screens show these), in his or
+    /// her own words (`pronoun::Pro::say`).
+    pub fn reputation(&self) -> Vec<String> {
         let mut v: Vec<(f64, &'static str)> = Vec::new();
         let mut put = |x: f64, hi: &'static str, lo: &'static str| {
             if x >= 14.0 {
@@ -312,18 +313,20 @@ impl Cast {
         put(self.honesty, "Tells you where you stand", "Says one thing in the room and another outside it");
         put(self.tight, "Watches every dollar", "Spends when he believes in something");
         v.sort_by(|a, b| b.0.total_cmp(&a.0));
-        let mut out: Vec<&'static str> = v.into_iter().take(4).map(|x| x.1).collect();
-        if self.she {
-            for s in out.iter_mut() {
-                *s = match *s {
-                    "Never makes it about himself" => "Never makes it about herself",
-                    "Not a patient man" => "Not a patient woman",
-                    x => x,
-                };
-            }
-        }
+        let pro = crate::world::pronoun::Pro::of_she(self.she);
+        let mut out: Vec<String> =
+            v.into_iter()
+                .take(4)
+                .map(|x| {
+                    if self.she && x.1 == "Not a patient man" {
+                        "Not a patient woman".to_string()
+                    } else {
+                        pro.say(x.1)
+                    }
+                })
+                .collect();
         if out.is_empty() {
-            out.push("No strong reputation either way");
+            out.push("No strong reputation either way".to_string());
         }
         out
     }
@@ -404,6 +407,13 @@ pub(crate) fn person_name(eth: Ethnicity, born: i32, she: bool, rng: &mut Rng) -
     if !she {
         return full;
     }
+    as_woman(&full, eth, born, rng)
+}
+
+/// A woman's name in place of a man's: his surname, a woman's first name
+/// from the lists by era and heritage. Draws only from `rng`, so a draw
+/// keyed apart from the world's stream leaves every other draw as it was.
+pub(crate) fn as_woman(full: &str, eth: Ethnicity, born: i32, rng: &mut Rng) -> String {
     let mut parts: Vec<&str> = full.split_whitespace().collect();
     if parts.len() > 2 && matches!(*parts.last().unwrap(), "Jr." | "II" | "III" | "IV") {
         parts.pop();
@@ -599,7 +609,7 @@ pub fn get(w: &World, r: CastRef) -> Cast {
         (Team::College(p), Role::AthleticDirector) => {
             if let Some(ad) = &w.programs[p].ad {
                 kept(&ad.name, ad.since, &mut name, &mut since, &mut term);
-                she = false;
+                she = ad.she;
             }
         }
         (Team::College(p), Role::Academic | Role::Trainer | Role::Strength) => {
@@ -863,6 +873,9 @@ fn booster_info(w: &World, c: &Cast, rng: &mut Rng) -> BoosterInfo {
                         "the father of the starting center",
                     ])
                     .to_string();
+                if c.she {
+                    b.business = b.business.replace("the father of", "the mother of");
+                }
                 b.gift = "the booster club's money: meals, travel and equipment".into();
             }
             b.close_to =

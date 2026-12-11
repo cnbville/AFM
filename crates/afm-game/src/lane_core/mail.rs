@@ -1872,16 +1872,18 @@ fn games_mail(pen: &mut Pen, from: Date, to: Date) {
                     .into(),
                 "Come by my office this week. Bring what you are changing.".into(),
             ];
+            // Your boss may be a woman: the answers say her and her office.
+            let bp = people::boss_pro(w, pen.me);
             b.answers = vec![
                 answer(
-                    "Go see him this week",
-                    "You go to his office. His patience rides on results, not on the meeting.",
+                    &format!("Go see {} this week", bp.him()),
+                    &bp.say("You go to his office. His patience rides on results, not on the meeting."),
                     act::ACK,
                     0,
                 ),
                 answer(
                     "Reply that the plan is in place",
-                    "Your reply is filed. His patience rides on results.",
+                    &bp.say("Your reply is filed. His patience rides on results."),
                     act::ACK,
                     0,
                 ),
@@ -1900,7 +1902,7 @@ fn games_mail(pen: &mut Pen, from: Date, to: Date) {
             let (rec, _) = views::season_record(w, pen.me);
             b.why = lane_help::streak_why(&losses, &rec, &expectation(w, pen.me));
             b.answer_by = Some(g.date.add(7));
-            b.if_not = "Nothing changes: his patience rides on results, not on a reply.".into();
+            b.if_not = bp.say("Nothing changes: his patience rides on results, not on a reply.");
             b.loud = 2;
             pen.out.push(b);
         }

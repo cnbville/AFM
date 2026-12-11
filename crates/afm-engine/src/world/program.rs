@@ -183,6 +183,9 @@ pub struct AthleticDirector {
     pub judgement: f64,
     pub patience: f64,
     pub since: i32,
+    /// A woman (`staff::new_ad`); a man in a file from before the draw.
+    #[serde(default)]
+    pub she: bool,
 }
 
 /// Season record for history.

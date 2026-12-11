@@ -220,11 +220,8 @@ fn coach(w: &World, c: usize, him: Them, room: &Room) -> Who {
 fn partner(w: &World, him: Them, room: &Room) -> Who {
     let Some(x) = crate::world::folk::dating::her_of(w, him) else { return other(w, him, room) };
     let m = x.her.makeup;
-    let she = x.her.she;
-    let personality = makeup_words(&m)
-        .into_iter()
-        .map(|p| if she { p.replace("he matters", "she matters").replace("his people", "her people") } else { p })
-        .collect();
+    let pro = crate::world::pronoun::of(w, him);
+    let personality = makeup_words(&m).iter().map(|p| pro.say(p)).collect();
     let mood = match x.feel {
         f if f >= 0.7 => "happy with how this is going, and it shows",
         f if f >= 0.55 => "glad to be here",
@@ -253,8 +250,11 @@ fn partner(w: &World, him: Them, room: &Room) -> Who {
 /// rest).
 fn other(w: &World, him: Them, room: &Room) -> Who {
     let m = makeup::makeup(w, him);
+    // In their own words: "proud, needs to hear she matters" (Cain
+    // 2026-12-11).
+    let pro = crate::world::pronoun::of(w, him);
     Who {
-        personality: makeup_words(&m),
+        personality: makeup_words(&m).iter().map(|p| pro.say(p)).collect(),
         known_you: known(w, him),
         swears: swears_with(w, him, room, &m),
         ..Who::default()

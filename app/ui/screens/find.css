@@ -388,3 +388,6 @@
 @media (max-width: 1180px) {
   .frm, .frr .frr-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* The photo row inside a pull (pulls.css's .pl). */
+.fr .pl > .fr-ph { padding: 0 10px 8px; flex-wrap: wrap; }

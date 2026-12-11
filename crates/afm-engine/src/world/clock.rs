@@ -508,6 +508,10 @@ fn dawn(w: &mut World, d: Date, y: &YearDates) {
         // An AI program over its limit trims to it (staff urgency).
         timed("camp trim", || super::folk::roster_call::camp_trim(w));
         w.folk.over.clear();
+        // Summer school's grades are in before the season step reads who
+        // sits for grades.
+        let short = super::grades::summer(w);
+        w.log.spring_ineligible += short;
         timed("college start", || college::start(w));
         college::lean_checkpoint(w, college::LeanCheck::FallCamp);
     }
