@@ -22,11 +22,7 @@ Keep this file as the queue (proposed, not confirmed): a lane leaves it when it 
 
 ## 1. Custom promises (PW1-PW5)
 
-Agreed 2026-12-06 (decisions section 41, `docs/design/custom-promises.md`). PW1 merged 2026-12-10 (the spec's section 17), PW3 merged 2026-12-10 (section 18), PW4 merged 2026-12-10 (section 20), PW2 merged 2026-12-10 (PR 1014, section 19); PW5 not started.
-
-| Lane | What it does | Status | After |
-|---|---|---|---|
-| PW5 | Lines from the bank for play without a key | Not started | Nothing (PW2 merged) |
+Agreed 2026-12-06 (decisions section 41, `docs/design/custom-promises.md`). PW1 merged 2026-12-10 (the spec's section 17), PW3 merged 2026-12-10 (section 18), PW4 merged 2026-12-10 (section 20), PW2 merged 2026-12-10 (PR 1014, section 19), PW5 merged 2026-12-11 (section 21). Every lane is built; the leftovers are in `GAPS.md`.
 
 ## 2. Talks that weigh what you say (WA1-WA5)
 
@@ -40,11 +36,12 @@ Agreed 2026-12-06 (decisions section 40, `docs/design/talk-arguments.md`). WA1 (
 
 ## 2c. Group meetings that feel alive (GM1-GM5)
 
-Agreed 2026-12-10, 21:47 UTC ("agree on all"; decisions section 46, `docs/design/group-meetings.md`). One fresh thread each, in this order. GM1 (the fixes and the screen) merged 2026-12-11 (PR 1040) and left the table; so did GM3 (body language, the spokesman's own story) on 2026-12-11.
+Agreed 2026-12-10, 21:47 UTC ("agree on all"; decisions section 46, `docs/design/group-meetings.md`). One fresh thread each, in this order. GM1 (the fixes and the screen) merged 2026-12-11 (PR 1040) and left the table.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
 | GM2 | Questions from what's at stake, the answer counted for everyone who shares it, open questions that stay open | Not started | Nothing (GM1 and WA4 merged); WA4's ear changes for it are in `docs/design/talk-arguments.md` section 12 |
+| GM3 | Body language, the spokesman's own story | Not started | Nothing (GM1 merged) |
 | GM4 | A typed meeting moves the portal lean, everyone who held back comes, the word gets out, the men who weren't there | Not started | GM2 |
 | GM5 | Your position coach speaks, your staff in the room | Not started | Nothing (GM1 merged) |
 
