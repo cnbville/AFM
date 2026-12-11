@@ -23,6 +23,7 @@ pub(crate) mod hot_seat;
 mod midseason;
 pub use midseason::SeatRead;
 pub(crate) mod pay;
+pub mod place;
 
 /// The coaches the hiring searches walk (world speed lane): those not
 /// retired when the list was last taken, and every coach added since. A
