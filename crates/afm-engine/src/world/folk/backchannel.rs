@@ -446,33 +446,37 @@ fn c15_open(w: &mut World, s: &mut Scene) {
         _ => true,
     };
     let deal = if cost > 0.0 { format!("Pay {}", money(cost)) } else { "Take the deal".into() };
-    // A deal that breaks a rule says so first (`exit_rule`).
+    // A pick that breaks a rule says which, and who would know (lane IF6).
     let hint = match exit_rule(kind, w.today) {
-        Some(RuleId::NilInducement) => {
-            "A head start, but paying him before the portal is NIL used to land a transfer. He, his school and your collective know it."
-        }
-        Some(_) => {
-            "A head start, but paying him before the portal is a deal NIL Go never cleared. He, his school and your collective know it."
-        }
-        None => "A head start and a clean exit. He still picks.",
+        Some(rule) => format!(
+            "A head start, paid before the portal. {}",
+            crate::world::infractions::yours::warning(w, rule, "he, his school and your collective")
+        ),
+        None => "A head start and a clean exit. He still picks.".to_string(),
     };
     if can_pay {
-        s.pick(151, format!("\"We'll do it.\" ({deal})"), "Deal", "warm", hint);
+        s.pick(151, format!("\"We'll do it.\" ({deal})"), "Deal", "warm", &hint);
     }
-    s.pick(
-        152,
-        "\"Let me talk to the kid myself first.\"",
-        "Go around him",
-        "sly",
-        "Tampering: it can leak, and from 2025 his school can sue.",
+    let hint = format!(
+        "You make your case to him before his school lets him go. {}{}",
+        crate::world::infractions::yours::warning(w, RuleId::Tampering, "the kid, and whoever he tells"),
+        if season_of(s) >= 2025 { " From 2025 his school can sue." } else { "" }
     );
+    s.pick(152, "\"Let me talk to the kid myself first.\"", "Go around him", "sly", &hint);
     if season_of(s) >= 2018 && can_pay {
         let hint = if on_record(w, season_of(s)) {
-            "He's yours, but it's on the portal's record: you sit half of next season and your program pays a fifth of its football budget."
+            "He's yours, but it's on the portal's record: you sit half of next season and your program pays a fifth of its football budget.".to_string()
         } else {
-            "He's yours if it holds; if it's found out, an NCAA case."
+            format!(
+                "He's yours if it holds. {}",
+                crate::world::infractions::yours::warning(
+                    w,
+                    RuleId::GhostTransfer,
+                    "the kid, his family and his coach"
+                )
+            )
         };
-        s.pick(153, "\"Skip the portal. Send him straight to us.\"", "Ghost transfer", "bold", hint);
+        s.pick(153, "\"Skip the portal. Send him straight to us.\"", "Ghost transfer", "bold", &hint);
     }
     s.pick(154, "\"Not this time. Thank you for thinking of me.\"", "Pass", "calm", "He'll call someone else.");
 }
@@ -548,55 +552,30 @@ fn c15_answer(w: &mut World, s: &mut Scene, code: u32) {
             if ghost {
                 let mut a = infractions::Act::new(w, RuleId::GhostTransfer, Org::Program(j), Party::You);
                 a.other = Some(Party::Player(id));
+                a.head = w.programs[j].head_coach;
+                a.against = Some(Org::Program(p));
+                a.there.extend(seller);
                 let act = infractions::act(w, a);
-                ghost_risk(w, s, j, label, act);
+                if on_record(w, label) {
+                    ghost_recorded(w, s, j, label, act);
+                }
             }
         }
         152 => {
-            let leak = roll(w, 0x152, id as u64 ^ (label as u64) << 32) < 0.125;
+            // Who hears of it and when is the knowers' (lane IF6): he, his
+            // family and whoever they tell; his school watches for it.
             let mut a = infractions::Act::new(w, RuleId::Tampering, Org::Program(j), Party::You);
             a.other = Some(Party::Player(id));
-            let act = infractions::act(w, a);
+            a.head = w.programs[j].head_coach;
+            a.against = Some(Org::Program(p));
+            infractions::act(w, a);
             {
                 let q = &mut w.people[i];
                 q.cal.lean = (q.cal.lean * 1.25 + 0.01).min(0.95);
                 q.cal.lean_events.push((w.today, "another school reached out quietly", 1.25));
             }
-            if leak {
-                let mine = w.program_name(j).to_string();
-                news(
-                    w,
-                    Level::College,
-                    format!("Reports: {mine} reached out to {name} of {school} before the portal."),
-                    Some(p),
-                );
-                if label >= 2025 {
-                    // From 2025 his school can sue (Wisconsin and Miami, 2025).
-                    let (_, buyout) = price(w, i, p, label);
-                    let fine = buyout.max(100_000.0);
-                    let c = &mut w.programs[j].collective;
-                    c.budget = (c.budget - fine).max(0.0);
-                    news(
-                        w,
-                        Level::College,
-                        format!("{school} sues {mine} over {name}; {mine} settles for {}.", money(fine)),
-                        Some(p),
-                    );
-                    let mut case = infractions::Case::new(w, Forum::Court, Org::Program(j), Channel::Press)
-                        .ruled(w, vec![Penalty::Settlement { dollars: fine }]);
-                    case.yours = true;
-                    infractions::open(w, case, &[act]);
-                    warm(w, -0.3);
-                    s.outcome.push(format!("It leaked, and {school} sued. You settled for {}.", money(fine)));
-                } else {
-                    w.infractions.acts[act as usize].out = Some(Channel::Press);
-                    warm(w, -0.2);
-                    s.outcome.push(format!("It leaked. {school} won't forget it."));
-                }
-            } else {
-                warm(w, -0.05);
-                s.outcome.push(format!("You got word to {name} quietly. {school} doesn't know. Yet."));
-            }
+            warm(w, -0.05);
+            s.outcome.push(format!("You got word to {name} quietly. {school} doesn't know. Yet."));
         }
         _ => {
             warm(w, -0.01);
@@ -612,58 +591,78 @@ fn on_record(w: &World, label: i32) -> bool {
     winter_open(w, label).is_some_and(|d| d >= Date::ymd(2026, 2, 25))
 }
 
-/// A ghost transfer found out: for transfers from February 25, 2026 the
-/// portal's record shows it, so it always comes out (infractions lane IF3):
-/// the head coach sits half the next season and the program pays 20% of its
-/// football budget. Before that, one in three (proposed, not confirmed;
-/// lane IF6 moves it onto the knowers), an NCAA case that costs you
-/// standing.
-fn ghost_risk(w: &mut World, s: &mut Scene, j: usize, label: i32, act: u32) {
-    let recorded = on_record(w, label);
-    if !recorded && roll(w, 0x153, s.a ^ (label as u64) << 32) >= 1.0 / 3.0 {
+/// A ghost transfer on the portal's record (from February 25, 2026) always
+/// comes out (infractions lane IF3): the head coach sits half the next
+/// season and the program pays 20% of its football budget. One before it
+/// is on the knowers since lane IF6: he, his family and the school that
+/// sent him know, and the NCAA's case takes it up if one tells.
+fn ghost_recorded(w: &mut World, s: &mut Scene, j: usize, label: i32, act: u32) {
+    let mine = w.program_name(j).to_string();
+    let fine = football_budget(w, j) * 0.2;
+    if let Some(d) = w.finance.college.get_mut(j) {
+        d.now.l[crate::world::finance::college::OTHER_COSTS] += fine as f32;
+    }
+    let penalties = vec![
+        Penalty::Suspension { program: j, season: label + 1, interim: None, games: 6 },
+        Penalty::Fine { dollars: fine, who: None },
+    ];
+    let mut case =
+        infractions::Case::new(w, Forum::Rules(Body::Ncaa), Org::Program(j), Channel::Paper).ruled(w, penalties);
+    case.yours = true;
+    infractions::open(w, case, &[act]);
+    news(
+        w,
+        Level::College,
+        format!(
+            "The NCAA finds a ghost transfer at {mine}: the head coach is suspended for half of next season and the program fined {}.",
+            money(fine)
+        ),
+        Some(j),
+    );
+    s.outcome.push(format!("It came out. You're suspended for half of next season, and {mine} pays {}.", money(fine)));
+}
+
+/// Your going around a school to its star (C15) came out where his school
+/// hears of it, through the press or its own eyes (infractions lane IF6:
+/// the knowers, not a roll): the friend who called cools, and from the
+/// 2025 cycle the school sues (Wisconsin and Miami, 2025) and you settle
+/// for his buyout, $100,000 at least, from your collective. The suit is
+/// the case: the act goes to court, not the NCAA.
+pub(crate) fn came_out(w: &mut World, k: u32) {
+    let a = &w.infractions.acts[k as usize];
+    let (Party::You, RuleId::Tampering, Org::Program(j), Some(Org::Program(p)), Some(Party::Player(id))) =
+        (a.by, a.rule, a.at, a.against, a.other)
+    else {
+        return;
+    };
+    if a.case.is_some() {
         return;
     }
+    let label = a.date.map_or(a.year, |d| d.year() - if d.parts().1 <= 6 { 1 } else { 0 });
+    let name = super::person(w, id).map_or_else(|| "his player".to_string(), |i| w.people[i].name.clone());
+    let school = w.program_name(p).to_string();
     let mine = w.program_name(j).to_string();
-    if recorded {
-        let fine = football_budget(w, j) * 0.2;
-        if let Some(d) = w.finance.college.get_mut(j) {
-            d.now.l[crate::world::finance::college::OTHER_COSTS] += fine as f32;
+    let k_contact = caller(w, p);
+    let cool = |w: &mut World, d: f32| {
+        if let Some(c) = k_contact {
+            let x = &mut w.folk.network.contacts[c];
+            x.warmth = (x.warmth + d).clamp(0.0, 1.0);
         }
-        let penalties = vec![
-            Penalty::Suspension { program: j, season: label + 1, interim: None, games: 6 },
-            Penalty::Fine { dollars: fine, who: None },
-        ];
-        let mut case =
-            infractions::Case::new(w, Forum::Rules(Body::Ncaa), Org::Program(j), Channel::Paper).ruled(w, penalties);
-        case.yours = true;
-        infractions::open(w, case, &[act]);
-        news(
-            w,
-            Level::College,
-            format!(
-                "The NCAA finds a ghost transfer at {mine}: the head coach is suspended for half of next season and the program fined {}.",
-                money(fine)
-            ),
-            Some(j),
-        );
-        s.outcome
-            .push(format!("It came out. You're suspended for half of next season, and {mine} pays {}.", money(fine)));
-    } else {
-        let mut case = infractions::Case::new(w, Forum::Rules(Body::Ncaa), Org::Program(j), Channel::Enforcement);
-        if let Some(c) = you(w) {
-            crate::world::staff::nudge_standing(w, c, -1.0);
-            case.penalties.push(Penalty::Standing { coach: Party::You, points: 1.0 });
-        }
-        case.yours = true;
-        infractions::open(w, case, &[act]);
-        news(
-            w,
-            Level::College,
-            format!("The NCAA opens a case at {mine} over a transfer that skipped the portal."),
-            Some(j),
-        );
-        s.outcome.push("It came out. The NCAA has opened a case, and people are talking.".into());
+    };
+    if label < 2025 {
+        cool(w, -0.2);
+        return;
     }
+    let buyout = super::person(w, id).map_or(0.0, |i| price(w, i, p, label).1);
+    let fine = buyout.max(100_000.0);
+    let c = &mut w.programs[j].collective;
+    c.budget = (c.budget - fine).max(0.0);
+    news(w, Level::College, format!("{school} sues {mine} over {name}; {mine} settles for {}.", money(fine)), Some(p));
+    let mut case = infractions::Case::new(w, Forum::Court, Org::Program(j), Channel::Press)
+        .ruled(w, vec![Penalty::Settlement { dollars: fine }]);
+    case.yours = true;
+    infractions::open(w, case, &[k]);
+    cool(w, -0.3);
 }
 
 /// Football's yearly spending from the books (the university's support is
@@ -1216,13 +1215,12 @@ fn c18_open(w: &mut World, s: &mut Scene) {
     if let Some(words) = chart_words(w, pos) {
         s.narrate(words);
     }
+    let rule =
+        crate::world::infractions::yours::warning(w, RuleId::UndueInfluence, "the trainer, the kid and his family");
     let hint = match chart_at(w, pos) {
-        Some(Some(i)) => format!(
-            "You'd be promising him the job {} holds now. Your association can rule it undue influence.",
-            w.people[i].name
-        ),
-        Some(None) => "The spot is open. Your association can rule it undue influence.".to_string(),
-        None => "Your association can rule it undue influence.".to_string(),
+        Some(Some(i)) => format!("You'd be promising him the job {} holds now. {rule}", w.people[i].name),
+        Some(None) => format!("The spot is open. {rule}"),
+        None => rule,
     };
     s.pick(181, "\"Bring him over. He'll start.\"", "Promise", "warm", &hint);
     s.pick(182, "\"I don't take kids that way.\"", "Refuse", "calm", "He'll take his kids elsewhere for a while.");
@@ -1415,13 +1413,15 @@ fn c19_open(w: &mut World, s: &mut Scene) {
     // "We're set at that spot" is said only where the chart is: a man listed
     // there who plays there. Without a chart it is today's word.
     let set = chart_at(w, pos).is_none_or(|first| first.is_some_and(|k| w.people[k].player.position == pos));
-    s.pick(
-        191,
-        "\"Tell me what he's looking for.\"",
-        "Talk numbers",
-        "warm",
-        "Before the window it's tampering: the league can take a pick.",
+    let hint = format!(
+        "You hear his number before the window. {}",
+        crate::world::infractions::yours::warning(
+            w,
+            RuleId::NflTampering,
+            "the agent, his client and whoever they tell"
+        )
     );
+    s.pick(191, "\"Tell me what he's looking for.\"", "Talk numbers", "warm", &hint);
     s.pick(192, "\"Call me the minute the window opens.\"", "Wait", "calm", "First in line, by the book.");
     s.pick(
         193,
@@ -1533,9 +1533,13 @@ pub(crate) fn day(w: &mut World, d: Date) {
     }
     // A suspended head coach's games go to his interim.
     if m == 9 && dd == 1 {
-        for (k, n, p, _, _) in infractions::suspensions(w, season) {
+        for (k, n, p, set, _) in infractions::suspensions(w, season) {
             if w.programs[p].sideline.is_none() {
-                let i = crate::world::staff::interim(w, p);
+                // The man you named (lane IF6), if he is still on the staff.
+                let named = set.filter(|&c| {
+                    w.coaches.get(c).and_then(|x| x.job).is_some_and(|j| j.employer == Employer::College(p))
+                });
+                let i = named.or_else(|| crate::world::staff::interim(w, p));
                 w.programs[p].sideline = i;
                 if let Penalty::Suspension { interim, .. } = &mut w.infractions.cases[k].penalties[n] {
                     *interim = i;
