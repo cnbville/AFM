@@ -213,19 +213,18 @@ pub(super) fn desk_grade_with(w: &World, desk: &Desk, i: usize, week: i32, f: &s
 /// The prospects of the coming draft the public ranks: declared players,
 /// and before January the seniors with a read.
 pub fn prospects(w: &World) -> Vec<usize> {
-    let dy = draft_year(w);
     // Found on all cores, in person order (world speed lane).
     use rayon::prelude::*;
-    (0..w.people.len())
-        .into_par_iter()
-        .with_min_len(4096)
-        .filter(|&i| {
-            let p = &w.people[i];
-            p.cal.draft_read.is_some()
-                && (p.stage == Stage::Declared
-                    || (p.stage == Stage::College && dy - p.class_of >= 4 && w.today.parts().1 >= 8))
-        })
-        .collect()
+    (0..w.people.len()).into_par_iter().with_min_len(4096).filter(|&i| is_prospect(w, i)).collect()
+}
+
+/// Whether the public ranks him for the coming draft (`prospects`): a
+/// declared player, or before January a senior with a read.
+pub fn is_prospect(w: &World, i: usize) -> bool {
+    let p = &w.people[i];
+    p.cal.draft_read.is_some()
+        && (p.stage == Stage::Declared
+            || (p.stage == Stage::College && draft_year(w) - p.class_of >= 4 && w.today.parts().1 >= 8))
 }
 
 /// The latest consensus top 50 for the coming draft.

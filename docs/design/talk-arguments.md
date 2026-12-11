@@ -4,6 +4,8 @@ Design, 2026-12-06 (thread "Find the root problem in recruit talks"). Cain agree
 
 Lane WA4 (items 1 to 5 for your players, one on one and in a room of them) built 2026-12-10: what it chose is in section 12.
 
+Lane WA2 (items 6 and 7: everyone who speaks is played as themselves, and real standing on the cards) built 2026-12-10: what it chose and what the real model showed are in section 13.
+
 ## 1. Cain's words
 
 - 00:42 UTC, with two screenshots of a family call: "this talk is showing me a root problem i can't put my finger on"
@@ -381,3 +383,23 @@ How it works now: `docs/reference/how-it-works/live-talks.md`, "Talks that weigh
 - The claim meanings (every ear, 2026-12-11, after the real-model audit): `stat` names starts and games played, and `role` says a count of games he started or played is a stat (the real ear read "you've started all four games" as a role 3 times in 5, which the game hears as a promise); `speaks_to` is the want the fact is said for wherever in the line the two are tied, and even when the fact stings (the real ear left it empty 3 to 4 times in 5 when the want came after the fact). The field's words now hold 11.2's rule as well (the want it bears on most when it is given to win him over, named or not). Measured together on the real ear after the merge, two runs on every set: check lines 131 of 152 in both (124 of 152 on WA4's words alone; 11.2's own runs read 127 of their 150 on average), exploits 33 of 35, unseen lines 62 and 63 of 69, unseen exploits 6 of 7. One recruit line, "Here's film of how we used our top two receivers last year", lost the film's kind in 4 runs of 5 (1 of 3 on 11.2's words, none of 3 on WA4's): a small sample, the line to watch when GM2 changes the ear (logs in the project folder, `afm/wa4-joined-ear-2026-12-11/`).
 
 **Measured.** Unit tests on a small world (`live_talk/persona/weigh_yours_tests.rs`) and one line each in the ear audit's player and team sets (`speaks_to` graded). On the real model (2026-12-11, the key working again): with the claim meanings above, the player line ("You've started all four games and graded out well. That's how you keep the job you want.") read as a stat for his want 5 times in 5, the team line ("We went 10-3 last year and won the conference. This room knows how to win.") as a record for the room's want 5 in 5, and the andreas set's "If the NFL is the dream..." 4 in 5 (before: the player line a role 3 in 5, `speaks_to` empty 3 to 4 in 5). The whole audit: check 124 of 152, exploits 34 of 35, unseen 63 of 69, unseen exploits 6 of 7 (main's that morning, 144 lines: 118, 33, 64 and 6); one unseen line ("He's got a 3.4 and he's never missed a class") now reads as two stat claims. A one-on-one replayed on the real model (a new coach's first week, a backup with no games kept) found the season and record bugs in picks 2 and 3; after the fixes neither line reads as a fact he knows, true or false, and his answers fit what he knows ("I was a backup last year"). About $0.40 in all.
+
+## 13. Lane WA2, as built (2026-12-10)
+
+How it works now: `docs/reference/how-it-works/live-talks.md`, "Everyone who speaks as themselves, and real standing on the cards". The choices the build made, each proposed, not confirmed:
+
+1. **The man across keeps the case.** When someone else answers a line, his case, his wants, the hits on them and the landing stay his (v3, 3.3). What moves to whoever answers is what is told and how (their knowledge, trust, professionalism and loyalty), the weighing's trust, and the voice's card.
+2. **Whose temper runs the talk.** On his family's call the one who called runs it: her patience, her heat, her walking out. Everywhere else the man across, as before.
+3. **Their own trust.** Whoever answers keeps their own trust from the line (a family's trust in you), beside his.
+4. **Their wants for him** are the family's own order (`wanting::raw` on them, from their own key) in a family's words ("having him close to home"). Asked what they want, they tell his top three as they know them, then their own top three.
+5. **Who they are** comes from the family's stored record (who raised him, who decides, the household's money as a band, how they show up at his games, football in the family). No new store. A grandmother who decides while his parents raise him has her own line.
+6. **An agent beside a player** speaks for "your client", with his agency, its size and his clients. His hand stays his client's (LV6 reads agents' own on negotiation calls).
+7. **A high school coach in the room** speaks for "your player". No scene seats one yet (`GAPS.md`).
+8. **Offers named**: the five best by prestige, the rest counted. Early offers count.
+9. **Level words**: Power 4 by the year's power conferences (`Program::power_conference`); FBS independents apart; Group of 5 the other FBS conferences; FCS with its conference; Division II, NAIA, Division III and junior college alone.
+10. **How hard a school pushes** is what it has done that he can see: an official visit taken or set, its head coach in his home, an unofficial visit, its staff at his school. Not his race's hidden pull: his lean is his own to tell.
+11. **Best offer and by how much** is the landing read's yardstick (`pitch::reach`: a clear step above, level, below), against his best other offer by prestige.
+12. **His ranking** is his stars and his place in the services' latest order of his class, nationally and at his position, counted as the claim check counts it.
+13. **A player's market as he can see it**: the schools after him in the portal (a transfer), and his place on the public boards' consensus top 50 (a man near the draft), beside the scouts' word. His agent's own read of the draft isn't built (`GAPS.md`).
+
+**On the real model (2026-12-11).** Five facets replayed on the branch (`recruit_home`, `andreas`, `andreas_fbs`, `evelyn`, `recruit_call`; logs in the project folder at `afm/wa2-replays-2026-12-11/`). On the home visit his parents spoke from their own card: asked what matters most, "Money's tight at home, so I'll be straight with you: the scholarship counts for a lot", then his role, then home (before: his wants in their mouths). Andreas's card named each offer by school and level; with Alabama and Akron added, his voice said "Alabama is a step above you". Not this lane's: the parents' goodbye said "you said it's a full ride", which the coach never said, and the ear read the "only FBS school" line as a claim on interest, as in 11.1 (fixed since, 11.2).
