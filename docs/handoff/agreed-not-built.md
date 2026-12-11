@@ -39,7 +39,6 @@ Agreed 2026-12-10, 23:20 UTC ("agreed"; decisions section 48, `docs/design/talk-
 | Lane | What it does | Status | After |
 |---|---|---|---|
 | TD8 | Deals and his recruits: an offer that asks something back, weighed as one deal; ask a coach you're hiring to bring his recruits (items 18, 20) | Not started | TD7 |
-| TD12 | Plans and short answers: the ear tells a plan from a promise; a short answer read against his last line (items 15, 25) | Not started | Nothing (TD3 built) |
 
 ## 3. The developer's loop (DL)
 

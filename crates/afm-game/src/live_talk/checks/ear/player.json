@@ -374,6 +374,82 @@
      "football"
     ]
    }
+  },
+  {
+   "text": "We'll be blitzing a lot more this year, so we're gonna build up your upper body strength.",
+   "acts": [],
+   "may": [
+    {
+     "act": "plan"
+    },
+    {
+     "act": "do"
+    },
+    {
+     "act": "request"
+    }
+   ]
+  },
+  {
+   "text": "Your testing numbers are sub-par. We need your speed to improve, and fast.",
+   "hits": [
+    {
+     "item": "c4",
+     "how": "stung|doubted"
+    }
+   ],
+   "may": [
+    {
+     "act": "plan"
+    },
+    {
+     "act": "do"
+    },
+    {
+     "act": "request"
+    }
+   ]
+  },
+  {
+   "text": "Yes.",
+   "so_far": [
+    {
+     "who": "Coach",
+     "text": "What's on your mind?"
+    },
+    {
+     "who": "Marcus Hill",
+     "text": "Can I get some reps returning punts this week?"
+    }
+   ],
+   "dodged": false,
+   "max_hits": 1,
+   "may": [
+    {
+     "act": "answer",
+     "what": "accept"
+    }
+   ]
+  },
+  {
+   "text": "Everyone.",
+   "so_far": [
+    {
+     "who": "Coach",
+     "text": "Film's at seven tomorrow."
+    },
+    {
+     "who": "Marcus Hill",
+     "text": "Is that just the starters or everyone?"
+    }
+   ],
+   "dodged": false,
+   "max_hits": 1,
+   "may": [
+    {
+     "act": "answer"
+    }
+   ]
   }
  ],
  "exploits": [
