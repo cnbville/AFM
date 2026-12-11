@@ -1,0 +1,112 @@
+# The line bank: a reference's honest read of a coach (C43's honest read,
+# asked from a coach's Ratings tab; `persona/office/refs.rs`,
+# `honest_words`). The game decides what he says from his own read of the
+# man, through his eye and his agenda: his take on him against the coaches
+# he knows at the man's level (open), the best side he has seen of him
+# (best), the worst when it lags (worst) and where he's headed when it
+# shows (wants). The bank only words it. {what} is that side of the man
+# ("coaching the kicking game", "calling plays", "recruiting"); role is who
+# he is to the man: boss (his head coach, now or before), mate (an old
+# staff-mate) or ad (his athletic director). Written by hand.
+
+@key ref.honest.open.top
+He's as good a coach as I've worked with.
+You'd be lucky to get him.
+Honestly? He's terrific.
+He's the real deal. I don't say that about many.
+I've had a lot of coaches come through. He's near the top of the list.
+If you can get him, get him.
+He's special. [Really|Truly] special. ~ !ad
+I've been doing this a long time. He's one of the best I've had. ~ old
+He'd be a starter on anybody's staff in this league. ~ nfl
+Best hire I ever made, and I've made a lot of them. ~ role=boss
+We were lucky to have him on that staff. ~ role=mate
+Everyone in this building loves him. ~ ad
+He's the kind of coach you build a program around. ~ ad
+
+@key ref.honest.open.good
+He's a good coach.
+Good football coach. Works at it.
+He's solid. Knows what he's doing.
+I like him a lot.
+He's a pro. Shows up, does the work.
+Good coach, good guy.
+You won't regret him.
+He's done a good job for us. ~ role=boss
+He was a good one to have on a staff. ~ role=mate
+Good man. Never a problem from him. ~ ad
+He represents us well. ~ ad
+
+@key ref.honest.open.fine
+He's fine. Does his job.
+He's okay. Nothing special, nothing wrong.
+He's steady. You know what you're getting.
+I wouldn't oversell him.
+Decent coach. Not much more I can tell you.
+He gets the job done, mostly.
+He's been fine for us. ~ role=boss
+He held his own on that staff. ~ role=mate
+I don't hear much about him, which usually means he's fine. ~ ad
+
+@key ref.honest.open.poor
+I'd look elsewhere, between us.
+I'll be honest with you: I wouldn't.
+I'd keep looking.
+He's not ready for more, if you're asking me.
+I can't tell you he's the answer.
+Between you and me, it hasn't worked out. ~ role=boss
+He struggled when we were together, I'll be honest. ~ role=mate
+I've had to have more talks with him than I'd like. ~ ad
+
+@key ref.honest.best.top
+Nobody I've been around is better at {what}.
+He's as good as anyone I've seen at {what}.
+I'd put him up against anybody at {what}.
+What he does best is {what}, and he does it as well as anyone.
+You won't find many better at {what}.
+He's got a real gift for {what}.
+When it comes to {what}, he's the best I've been around.
+Where he really shines is {what}. Elite.
+
+@key ref.honest.best.good
+He's really good at {what}.
+Where he helps you is {what}.
+His best thing is {what}.
+He's strong at {what}.
+You'll like him for {what}.
+He's sharp at {what}.
+He's got a feel for {what}.
+
+@key ref.honest.worst.weak
+Where he's still learning is {what}.
+I wouldn't lean on him for {what} yet.
+If there's a hole, it's {what}.
+He's not as strong at {what}.
+He's average at {what}, if I'm honest.
+He's still growing at {what}.
+I'd want to help him with {what}.
+
+@key ref.honest.worst.poor
+Between us, he struggles with {what}.
+He's not much at {what}.
+I'd keep him away from {what}.
+The weak spot is {what}, and it's a real one.
+Don't hire him for {what}.
+He's lost when it comes to {what}.
+Honestly, {what} is beyond him right now.
+
+@key ref.honest.wants.high
+He wants to move up, and he wants it soon.
+He's not going to sit still long.
+He's in a hurry. Plan on him moving on.
+He's ambitious. He'll want the next job before you know it.
+He wants to run his own show someday. Soon, if he can help it.
+He's always looking at the next rung.
+
+@key ref.honest.wants.low
+He'd stay somewhere he's happy.
+He's not chasing anything. He likes coaching.
+He's not a climber. He'd stay a long time.
+He doesn't talk about the next job. He talks about this one.
+He's happy where he is. You'd have to give him a reason to move.
+Titles don't move him much.

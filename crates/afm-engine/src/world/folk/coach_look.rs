@@ -19,6 +19,7 @@
 //! man (relationships, discipline, motivation, recruiting, adaptability,
 //! ambition); a graduate assistant's or analyst's film shows little.
 
+use super::persona::office::refs;
 use super::{Team, coach_link, network, talks};
 use crate::calendar::Date;
 use crate::rng::clamp;
@@ -57,6 +58,17 @@ pub struct Asked {
     /// lane N5c); None reads every facet, as an honest read does (C43).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub facet: Option<u8>,
+    /// Who gave it (`Source::code`). Empty in saves from before it was
+    /// kept, where his label stands in for him.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub src: String,
+}
+
+impl Asked {
+    /// The person who gave it, so each person counts once.
+    pub fn giver(&self) -> &str {
+        if self.src.is_empty() { &self.who } else { &self.src }
+    }
 }
 
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -209,7 +221,14 @@ fn evidence(w: &World, x: &Ctx, c: usize, f: usize) -> (f64, f64) {
             e += 3.0;
             bias += 3.0 * (read as f64 - truth(w, c, f));
         }
-        for a in l.asked.iter().filter(|a| a.facet.is_none_or(|x| x as usize == f)) {
+        // Each person who told you about him counts once, by his latest
+        // read: asking the same man again tells you nothing new.
+        let mut heard_from: Vec<&str> = Vec::new();
+        for a in l.asked.iter().rev().filter(|a| a.facet.is_none_or(|x| x as usize == f)) {
+            if heard_from.contains(&a.giver()) {
+                continue;
+            }
+            heard_from.push(a.giver());
             let k = if f < GROUP_COUNT && !teach_seen(f) { 1.5 } else { 4.0 };
             e += k * (0.5 + 0.5 * a.straight as f64);
             bias += k * a.lean as f64;
@@ -537,46 +556,62 @@ pub(crate) fn worked_with(w: &World, a: usize, b: usize) -> bool {
     x.iter().any(|p| y.iter().any(|q| p.0 == q.0 && p.1 <= q.2 && q.1 <= p.2))
 }
 
+/// How long a man you asked for an honest read has nothing new to tell
+/// you about the coach: a year, until the coach has another season behind
+/// him (proposed, not confirmed).
+pub const REASK_DAYS: i32 = 365;
+
+/// The day this source gave you his honest read of the coach, while it's
+/// still all he has to tell you (`REASK_DAYS`). `label` finds him in saves
+/// from before each read kept who gave it.
+pub fn asked_on(w: &World, c: usize, src: Source, label: &str) -> Option<Date> {
+    let code = src.code();
+    invested(w, c)?
+        .asked
+        .iter()
+        .rev()
+        .filter(|a| a.facet.is_none())
+        .find(|a| a.src == code || (a.src.is_empty() && a.who == label))
+        .map(|a| a.date)
+        .filter(|d| d.days_to(w.today) < REASK_DAYS)
+}
+
 /// Ask someone who knows him for an honest read (C43), for a favour he
-/// can call in later. How straight it is follows your tie to him and his
-/// own agenda: a head coach or athletic director who means to keep his man
-/// undersells him; an old friend of his talks him up.
+/// can call in later. He reads the man as a reference does on a call
+/// (`refs::agenda`, `refs::read`): through his own eye, straighter the
+/// warmer you are with him and the more honest he is, leaned by his
+/// agenda (a head coach or athletic director who means to keep his man
+/// undersells him; an old friend of his talks him up). His words say his
+/// take on the man, the best and the worst he has seen of him and where
+/// he's headed (`refs::honest_words`). One read a person a year: asked
+/// again sooner, he has nothing new to tell you and it costs nothing.
 pub fn ask_for_read(w: &mut World, c: usize, src: Source) -> Result<String, String> {
     let list = sources(w, c);
-    let (label, _, warm) = list.into_iter().find(|x| x.1 == src).ok_or("He can't speak to that coach.")?;
+    let (label, _, _) = list.into_iter().find(|x| x.1 == src).ok_or("He can't speak to that coach.")?;
+    let name = w.coaches[c].name.clone();
+    let him = refs::them(w, src);
+    let pro = refs::pronoun(w, him);
+    if asked_on(w, c, src, &label).is_some() {
+        return Err(format!(
+            "{label}, already told you what {} thinks of {name}. {}'ll have more to say once {name} has another season behind him.",
+            pro.he(),
+            pro.he_cap()
+        ));
+    }
+    let (straight, lean, _) = refs::agenda(w, him, c).ok_or("He can't speak to that coach.")?;
     if !talks::spend(w, 0.5) {
         return Err("Your week is full.".into());
     }
-    let co = &w.coaches[c];
-    let keep = match src {
-        // His boss wants to keep him: the better he is, the more he
-        // undersells; a man he'd let go he talks up.
-        Source::Coach(b) if co.job.is_some_and(|j| Some(b) == boss_of(w, j.employer)) => -1.0,
-        Source::Ad(..) => -0.6,
-        _ => 0.7,
-    };
-    let honest = (super::roll(w, 0x4E57 ^ c as u64, w.today.0 as u64) as f32 * 0.3 + 0.35 + 0.45 * warm).min(1.0);
-    let lean = keep * (1.0 - honest) * 3.0;
-    let a = co.ability();
-    let best = a.teaching.iter().cloned().fold(0.0, f64::max).max(a.scheme) + lean as f64;
-    let words = if best >= 16.0 {
-        "He's as good as anyone I've worked with. You'd be lucky to get him."
-    } else if best >= 13.0 {
-        "He's a good coach. Knows his stuff, works hard."
-    } else if best >= 10.0 {
-        "He's fine. Does his job."
-    } else {
-        "I'd look elsewhere, between us."
-    };
-    let name = w.coaches[c].name.clone();
+    let words = refs::honest_words(w, him, c).ok_or("He can't speak to that coach.")?;
     let today = w.today;
     look_mut(w, c).asked.push(Asked {
         who: label.clone(),
         date: today,
-        straight: honest,
+        straight,
         lean,
-        words: words.into(),
+        words: words.clone(),
         facet: None,
+        src: src.code(),
     });
     // The favour (C43): you owe him one, on the ledger.
     match src {
@@ -589,7 +624,7 @@ pub fn ask_for_read(w: &mut World, c: usize, src: Source) -> Result<String, Stri
             network::owe(w, network::Whom::Other(network::Other::Ad(p, y)), format!("an honest read of {name}"));
         }
     }
-    Ok(format!("{label}: \"{words}\" You owe him one."))
+    Ok(format!("{label}: \"{words}\" You owe {} one.", pro.him()))
 }
 
 pub(crate) fn boss_of(w: &World, e: Employer) -> Option<usize> {

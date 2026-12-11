@@ -38,7 +38,7 @@ function hrReadHtml(x) {
     ? `<div class="items">${x.asked.map((a) => `<div class="item"><span class="when">${esc(a.date)}</span><span><b>${esc(a.who)}</b>: “${esc(a.words)}” <small class="muted">${esc(a.straight)}, you think</small></span></div>`).join("")}</div>`
     : "";
   const sources = x.sources.length
-    ? `<div class="hr-src">${x.sources.map((s) => `<div class="hr-srow"><span>${esc(s.label)} <small class="muted">${s.warm ? `tie ${s.warm}` : "a stranger to you"}</small></span><button class="st-btn small glass" data-act="hrsource" data-id="${x.coach}" data-src="${esc(s.code)}" title="Half an hour; you owe him a favour">Ask for an honest read</button></div>`).join("")}</div>`
+    ? `<div class="hr-src">${x.sources.map((s) => `<div class="hr-srow"><span>${esc(s.label)} <small class="muted">${s.warm ? `tie ${s.warm}` : "a stranger to you"}</small></span>${s.asked ? `<small class="muted" title="One honest read a person: a year on, with another season behind him, there's more to ask.">Asked ${esc(s.asked)}</small>` : `<button class="st-btn small glass" data-act="hrsource" data-id="${x.coach}" data-src="${esc(s.code)}" title="Half an hour; you owe a favour">Ask for an honest read</button>`}</div>`).join("")}</div>`
     : stEmpty("", "Nobody you could call knows him.");
   const units = x.units.length
     ? table("hr-units", [{ k: "year", t: "Season" }, { k: "team", t: "Team", l: true, f: (r) => rich(r.team), v: (r) => plainText(r.team) }, { k: "side", t: "Side", l: true }, { k: "ppg", t: "Points", tip: "Points a game for an offense, allowed for a defense" }, { k: "rank", t: "Rank", l: true, f: (r) => esc(r.rank ? `${r.rank} ${r.pool ? `in ${r.pool}` : ""}` : "—") }], x.units, { tools: false })
@@ -182,12 +182,16 @@ async function hrWatch() {
     <section class="panel"><h2>Rooms that grow players <small>position coaches whose players grow well above the norm</small></h2>${rooms}</section></div>`;
 }
 
+// One call a press: a double click would spend the hours, or ask the same
+// man, twice.
 async function hrLook(el, cmd, extra) {
+  if (el.disabled) return;
+  el.disabled = true;
   try {
     const x = await api(cmd, { coach: Number(el.dataset.id), ...(extra || {}) });
     toast(plainText(x.text));
     refresh(el);
-  } catch (e) { toast(e.message); }
+  } catch (e) { toast(e.message); } finally { el.disabled = false; }
 }
 
 // A coach page's or a network row's hire button (C23): his open jobs.
