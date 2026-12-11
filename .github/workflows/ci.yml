@@ -14,10 +14,15 @@ on:
   push:
     branches: [main]
   pull_request:
-# A newer push to a pull request stops its older check; every push to main
-# gets its own.
+# A newer push to a pull request stops its older check. Pushes to main share
+# one group and none cancels a check that is running: while one runs, only
+# the newest waiting push is kept and each newer one replaces it, so a night
+# of merges is checked once on its newest head, not once a merge (Cain
+# 2026-12-11: every merge had its own ~73-minute run, the queue stood 8 hours
+# behind and every lane waited). A red main can show on a later commit than
+# the one that broke it; Full tests (nightly on main) still cover main.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.sha }}
+  group: ci-${{ github.event.pull_request.number || 'main' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   # engine=false when every file the pull request changes is a screen or a
