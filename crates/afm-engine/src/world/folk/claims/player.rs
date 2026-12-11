@@ -49,8 +49,9 @@ pub const NIL_FLOOR: f64 = 25_000.0;
 /// The portal is on his mind from this lean (as `talks::concern` reads it).
 /// Proposed, not confirmed.
 pub const PORTAL_LEAN: f64 = 0.25;
-/// The eligibility line the term checks read, and how far over it still
-/// counts as near.
+/// The line where his grades put his eligibility at risk (the academic
+/// staff's at-risk line, `season::AT_RISK_GPA`), read on his transcript
+/// (`grades::gpa`), and how far over it still counts as near.
 /// Proposed, not confirmed.
 pub const GRADE_LINE: f64 = 2.5;
 /// This close over the line counts as near it. Proposed, not confirmed.
@@ -991,7 +992,7 @@ fn grades(r: &Reader, m: &Man) -> Option<Point> {
         return None;
     }
     // hidden: read as a gate only.
-    let gpa = p.bg.gpa;
+    let gpa = crate::world::grades::gpa(p);
     let line = if gpa < GRADE_LINE {
         "under"
     } else if gpa < GRADE_LINE + GRADE_NEAR {
