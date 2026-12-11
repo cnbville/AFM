@@ -670,3 +670,229 @@ fn a_meeting_ends_with_who_warmed_who_cooled_and_what_is_left_open() {
         assert!(s.outcome.contains(l), "{l} missing from {:?}", s.outcome);
     }
 }
+
+// ---------- GM5: your staff in the room ----------
+
+/// A coach on your staff in `slot` (your receivers coach, or your offensive
+/// coordinator), his trust in you at `trust`, no mentor of the old staff.
+fn your_coach_in(w: &mut World, receivers: bool, trust: f32) -> usize {
+    let p = w.seat.and_then(|s| s.program).unwrap();
+    let g = Pos::Receivers as usize;
+    let you = w.career.as_ref().map(|c| c.coach);
+    let held = if receivers { w.programs[p].position_coaches[g] } else { w.programs[p].oc };
+    let c = held.unwrap_or_else(|| {
+        let prog = &w.programs[p];
+        (0..w.coaches.len())
+            .find(|&c| {
+                Some(c) != you
+                    && prog.head_coach != Some(c)
+                    && prog.oc != Some(c)
+                    && prog.dc != Some(c)
+                    && !prog.position_coaches.contains(&Some(c))
+            })
+            .unwrap()
+    });
+    if receivers {
+        w.programs[p].position_coaches[g] = Some(c);
+    } else {
+        w.programs[p].oc = Some(c);
+    }
+    w.coaches[c].mentor = None;
+    w.folk.mine.set_trust(crate::world::folk::coach_key(c), trust);
+    c
+}
+
+/// His bond with a coach, at `close`.
+fn bond(w: &mut World, id: u32, c: usize, close: f32) {
+    use crate::world::folk::bonds::{Bond, Met};
+    let mut list: Vec<Bond> = w.folk.bonds.by.get(&id).map(|l| l.to_vec()).unwrap_or_default();
+    list.retain(|b| b.coach != c as u32);
+    list.push(Bond {
+        coach: c as u32,
+        close,
+        best: close,
+        trust: 0.6,
+        fit: 1.0,
+        met: Met::Inherited,
+        flags: 0,
+        weeks: 20,
+    });
+    w.folk.bonds.by.insert(id, list);
+}
+
+/// The man you replaced, with `c` his protégé kept on from his staff.
+fn old_coach_of(w: &mut World, c: usize) -> usize {
+    let you = w.career.as_ref().map(|x| x.coach);
+    let staff = crowd::your_staff(w, Team::seat(w).unwrap());
+    let o = (0..w.coaches.len()).find(|&o| Some(o) != you && o != c && !staff.contains(&o)).unwrap();
+    w.folk.takeover =
+        Some(crate::world::folk::takeover::Takeover { team: Team::seat(w), old_coach: Some(o), ..Default::default() });
+    w.coaches[c].mentor = Some(o);
+    o
+}
+
+fn receivers_room(w: &mut World) -> (u32, Room) {
+    let sid = crowd::start_position_room(w, Pos::Receivers).expect("it opens");
+    let s = scene::open(w, sid).expect("it opens");
+    let room = group::room(w, &s).expect("a room");
+    store::begin(w, sid, room.clone());
+    (sid, room)
+}
+
+fn to_room(w: &World, room: &Room, how: How) -> Reading {
+    crowd::expand(w, room, Reading { hits: vec![Hit { on: group::ROOM, item: Item::Room, how }], ..Reading::default() })
+}
+
+/// GM5 (item 10): his backing adds his bond with each man x 0.2 to how your
+/// line lands with him, either way; against you it takes it away; cool, it
+/// does nothing.
+#[test]
+fn the_position_coach_backs_your_line_by_his_bond_with_each_man() {
+    use crate::world::folk::persona::crowd::{BACKING, Backing};
+    let (mut w, ids) = team(6);
+    let c = your_coach_in(&mut w, true, 0.6);
+    bond(&mut w, ids[0], c, 0.5);
+    let (_, room) = receivers_room(&mut w);
+    assert!(crowd::staff(&room).any(|x| x == c), "he's at the board");
+    let (mine, other) = (Them::Player(ids[0]), Them::Player(ids[1]));
+    let at = |on: Them, v: f32| Sized {
+        hit: Hit { on, item: Item::Room, how: How::Respected },
+        trust: v,
+        mood: v,
+        faded: false,
+    };
+    let k = 1.0 + BACKING * 0.5;
+    let mut hits = vec![at(mine, 0.02), at(other, 0.02)];
+    crowd::back(&w, &room, c, Backing::Backs, &mut hits);
+    assert!((hits[0].trust - 0.02 * k).abs() < 1e-6, "{hits:?}");
+    assert_eq!(hits[1].trust, 0.02, "no bond with him, no backing");
+    // A line that went badly with the man is softened by his backing.
+    let mut hits = vec![at(mine, -0.02)];
+    crowd::back(&w, &room, c, Backing::Backs, &mut hits);
+    assert!((hits[0].trust + 0.02 * (2.0 - k)).abs() < 1e-6, "{hits:?}");
+    // Against you, the other way; cool, nothing.
+    let mut hits = vec![at(mine, 0.02)];
+    crowd::back(&w, &room, c, Backing::Against, &mut hits);
+    assert!((hits[0].trust - 0.02 * (2.0 - k)).abs() < 1e-6, "{hits:?}");
+    let mut hits = vec![at(mine, 0.02)];
+    crowd::back(&w, &room, c, Backing::Cool, &mut hits);
+    assert_eq!(hits[0].trust, 0.02);
+}
+
+/// GM5: he speaks on a line to his room (and the room's man answers after
+/// him, no second man), never on a question to the room, and a question to
+/// him by name is his to answer, with nothing of his own job in it.
+#[test]
+fn the_position_coach_speaks_in_his_room_and_answers_when_asked() {
+    use crate::world::folk::persona::crowd::Backing;
+    use crate::world::folk::persona::room::Seat;
+    let (mut w, _) = team(6);
+    let c = your_coach_in(&mut w, true, 0.6);
+    let (sid, room) = receivers_room(&mut w);
+    let conv = said(sid, "This room is going to carry us this fall.", to_room(&w, &room, How::Respected));
+    let t = conv.turn(&w, &room, &conv.said.reading);
+    let cr = t.crowd.clone().expect("a room");
+    assert_eq!(cr.staff, Some((c, Backing::Backs)), "{cr:?}");
+    assert!(cr.second.is_none(), "two voices a line at most: {cr:?}");
+    assert!(matches!(t.speaker, Some((Them::Player(_), _))), "a man of the room answers after him");
+    // Asking the room: his players answer, he stays out of it.
+    let ask = Reading {
+        acts: vec![Act::Question { topic: Topic::Mood, about: None, words: "Where's this room at?".into() }],
+        ..Reading::default()
+    };
+    let conv = said(sid, "Where's this room at?", ask);
+    let t = conv.turn(&w, &room, &conv.said.reading);
+    assert_eq!(t.crowd.as_ref().and_then(|x| x.staff), None);
+    // Asked by name, he answers himself, in his own seat, and raises
+    // nothing of his own in front of his players.
+    let ask = Reading {
+        acts: vec![Act::Question {
+            topic: Topic::Football,
+            about: Some(Them::Coach(c)),
+            words: "Coach, what are you seeing from this group?".into(),
+        }],
+        ..Reading::default()
+    };
+    let conv = said(sid, "Coach, what are you seeing from this group?", ask);
+    let t = conv.turn(&w, &room, &conv.said.reading);
+    assert_eq!(t.speaker, Some((Them::Coach(c), Seat::YourStaff)));
+    assert!(t.his_asks.is_empty(), "{:?}", t.his_asks);
+    let cr = t.crowd.expect("a room");
+    assert!(cr.staff.is_none() && cr.second.is_none(), "{cr:?}");
+}
+
+/// GM5: a holdover who came up under the man you replaced stays cool in
+/// front of his players until he comes round (his face says it), backs you
+/// once he has, and cuts across you only when it has turned nasty.
+#[test]
+fn a_holdover_tied_to_the_old_coach_stays_cool_until_he_comes_round() {
+    use crate::world::folk::persona::crowd::Backing;
+    let (mut w, _) = team(6);
+    let c = your_coach_in(&mut w, true, 0.4);
+    let o = old_coach_of(&mut w, c);
+    assert!(crowd::tied_to_old(&w, c));
+    assert_eq!(crowd::backing(&w, c), Backing::Cool);
+    let (sid, room) = receivers_room(&mut w);
+    let conv = said(sid, "This room is going to carry us this fall.", to_room(&w, &room, How::Respected));
+    let t = conv.turn(&w, &room, &conv.said.reading);
+    let cr = t.crowd.clone().expect("a room");
+    assert_eq!(cr.staff, Some((c, Backing::Cool)));
+    let name = w.coaches[c].name.clone();
+    let old = w.coaches[o].name.clone();
+    assert!(
+        cr.faces.iter().any(|f| f.starts_with(&name) && f.contains(&format!("came up under {old}"))),
+        "{:?}",
+        cr.faces
+    );
+    // Cool, he doesn't speak: the room's man may still have a second.
+    w.folk.mine.set_trust(crate::world::folk::coach_key(c), 0.6);
+    assert_eq!(crowd::backing(&w, c), Backing::Backs);
+    w.folk.mine.set_trust(crate::world::folk::coach_key(c), 0.15);
+    assert_eq!(crowd::backing(&w, c), Backing::Against, "nasty: he says it in front of them");
+    // A man who never came up under the old coach backs you at any trust
+    // over nasty.
+    w.coaches[c].mentor = None;
+    w.folk.mine.set_trust(crate::world::folk::coach_key(c), 0.3);
+    assert_eq!(crowd::backing(&w, c), Backing::Backs);
+}
+
+/// GM5: at a full team meeting your staff stand along the wall. A line
+/// about the man you replaced shows on the face of the man who came up
+/// under him, and lands on his trust inside the office's caps; asked by
+/// name, any of them answers.
+#[test]
+fn your_staff_stand_along_the_wall_and_wear_a_line_about_the_old_coach() {
+    use crate::world::folk::persona::room::Seat;
+    let (mut w, _) = team(6);
+    let c = your_coach_in(&mut w, false, 0.4);
+    let o = old_coach_of(&mut w, c);
+    let (sid, room) = meeting(&mut w);
+    assert!(room.present.iter().any(|p| p.who == Them::Coach(c) && p.seat == Seat::YourStaff), "along the wall");
+    assert!(crowd::listeners(&room).all(|x| x != Them::Coach(c)), "he isn't one of the men");
+    let mut r = to_room(&w, &room, How::Stung);
+    r.hits.push(Hit { on: Them::Coach(o), item: Item::Pride, how: How::Insulted });
+    let conv = said(sid, "The last staff let you get soft.", r);
+    let t = conv.turn(&w, &room, &conv.said.reading);
+    let cr = t.crowd.clone().expect("a room");
+    let name = w.coaches[c].name.clone();
+    assert!(cr.faces.iter().any(|f| f.starts_with(&name) && f.contains("along the wall")), "{:?}", cr.faces);
+    let on_him: f32 =
+        t.hits.iter().filter(|h| h.hit.on == Them::Coach(c) && h.hit.item == Item::Pride).map(|h| h.trust).sum();
+    assert!((crate::world::folk::persona::office::CAP_DOWN - 1e-6..0.0).contains(&on_him), "his pride: {on_him}");
+    let before = crate::world::folk::persona::talk::trust_of(&w, Them::Coach(c));
+    conv.apply(&mut w, &t);
+    let after = crate::world::folk::persona::talk::trust_of(&w, Them::Coach(c));
+    assert!(after < before, "{before} -> {after}");
+    // Asked by name in front of the team, he answers.
+    let ask = Reading {
+        acts: vec![Act::Question {
+            topic: Topic::Football,
+            about: Some(Them::Coach(c)),
+            words: "Coach, how did the offense finish last year?".into(),
+        }],
+        ..Reading::default()
+    };
+    let open = store::open(&w, sid).unwrap().clone();
+    let v = crowd::voices(&w, w.folk.scenes.iter().find(|s| s.id == sid), &room, &ask, &open);
+    assert_eq!(v.first, Some(Them::Coach(c)));
+}
