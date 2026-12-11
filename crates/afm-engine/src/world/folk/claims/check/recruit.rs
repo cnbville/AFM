@@ -27,12 +27,13 @@
 //! A claim in your favour that understates the truth ("we've had a few
 //! guys drafted" with twelve) is true.
 
+use super::roster;
 use crate::calendar::Date;
 use crate::world::folk::case::{self, Case};
 use crate::world::folk::claims::truth::{STANDING, Stated, Truth};
 use crate::world::folk::claims::{self, Ear, Kind};
 use crate::world::folk::scene::{Kind as Scenes, Scene};
-use crate::world::folk::{Name, facts, person};
+use crate::world::folk::{Name, Team, facts, person};
 use crate::world::front_office::portal;
 use crate::world::{Stage, World};
 
@@ -440,27 +441,38 @@ pub(super) fn young_at(
     Some(truth(played > 0))
 }
 
-/// The public record: national and conference titles, last season's
-/// record, draft picks (every pick on the program's record, the most a
-/// coach could mean), first-rounders.
+/// The public record: national and conference titles, a season's record
+/// (last season's, or the one the words name), draft picks (every pick on
+/// the program's record, the most a coach could mean), first-rounders.
+/// Each fact in the words is checked on its own (`roster::each_part`).
 fn record(w: &World, i: usize, j: usize, v: &str) -> Option<Truth> {
-    let p = &w.programs[j];
-    if let Some((won, lost)) = win_loss(v) {
-        let last = p.seasons.last()?;
-        // A better record than the real one is false; a worse one is
-        // modesty.
-        return Some(if won > last.wins || (won == last.wins && lost < last.losses) {
-            Truth::False
-        } else {
-            Truth::True
-        });
-    }
-    // Picks at his spot (talk arguments item 2): the fact sheet's ten
-    // years of them.
-    titles_and_picks(w, j, v, || {
-        spot_named(v, w.people[i].player.position).then(|| {
-            let sheet = claims::recruit(w, i, j, Ear::Himself);
-            sheet.get(Kind::PicksAtPosition).and_then(|pt| pt.get("picks")).and_then(|x| x.parse().ok()).unwrap_or(0.0)
+    let rows = facts::seasons(w, Team::College(j), usize::MAX);
+    let said = roster::Said::of(w, v);
+    roster::each_part(v, |part| {
+        if let Some((won, lost)) = win_loss(part) {
+            // Overall: a split (in the conference, at home) is no row's.
+            if roster::split_record(part) {
+                return None;
+            }
+            let (wins, losses, ..) = said.row(w, &rows)?;
+            // A better record than the real one is false; a worse one is
+            // modesty.
+            return Some(if won > wins || (won == wins && lost < losses) { Truth::False } else { Truth::True });
+        }
+        if let Some(t) = roster::title_won(w, j, &rows, said, part) {
+            return Some(t);
+        }
+        // Picks at his spot (talk arguments item 2): the fact sheet's ten
+        // years of them.
+        titles_and_picks(w, j, &said.counts(part), || {
+            spot_named(part, w.people[i].player.position).then(|| {
+                let sheet = claims::recruit(w, i, j, Ear::Himself);
+                sheet
+                    .get(Kind::PicksAtPosition)
+                    .and_then(|pt| pt.get("picks"))
+                    .and_then(|x| x.parse().ok())
+                    .unwrap_or(0.0)
+            })
         })
     })
 }
@@ -594,7 +606,7 @@ const WORDS: [&str; 21] = [
     "twenty",
 ];
 
-fn word_number(x: &str) -> Option<f64> {
+pub(super) fn word_number(x: &str) -> Option<f64> {
     if let Some(k) = WORDS.iter().position(|&n| n == x) {
         return Some(k as f64);
     }

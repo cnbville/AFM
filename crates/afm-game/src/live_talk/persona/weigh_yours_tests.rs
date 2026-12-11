@@ -67,6 +67,12 @@ fn games(g: &mut Game, him: u32, n: i32, line: &StatLine) {
             hurt: Vec::new(),
         });
     }
+    // You coached them: in the job since the offseason before their season.
+    let s = w.season_of(w.today.add(-7 * n));
+    let k = w.career.as_ref().unwrap().coach;
+    let job = w.coaches[k].job.as_mut().unwrap();
+    job.since = s - 1;
+    job.first = s;
 }
 
 /// Your program's last season on the record: `won`-`lost`.
@@ -224,6 +230,102 @@ fn a_player_checks_his_season_your_record_and_your_titles() {
     let about = |value: &str| Stated { kind: "stat".into(), about: Some(him), value: value.into(), want: None };
     assert_eq!(claims::check::fact(w, &s, &about("12 catches")), Truth::True);
     assert_eq!(claims::check::fact(w, &s, &about("20 catches")), Truth::False);
+}
+
+/// Item 2 for a coach new to the job: a season he didn't see is checked
+/// on the world's books, which keep every game whoever coached it (before,
+/// his own games, none, read "every game" as true and any count as false).
+/// The books keep no starts, so "every start" is unknown unless he played
+/// no game; a world that kept no lines of it knows nothing.
+#[test]
+fn a_new_coach_is_checked_on_the_books_for_a_season_he_did_not_see() {
+    use afm_engine::world::records::{STAT_COUNT, SeasonRecord, Stat as Book, StatSet};
+    let (mut g, _, him) = game("wa4-books", false);
+    let sid = talk(&mut g, him, "role");
+    let check = |g: &Game, sid: u32, value: &str| {
+        let w = g.world.as_ref().unwrap();
+        let s = scene_of(g, sid);
+        claims::check::fact(w, &s, &Stated { kind: "stat".into(), about: None, value: value.into(), want: None })
+    };
+    // No lines kept of last season: nothing to check against.
+    assert_eq!(check(&g, sid, "started every game for us"), Truth::Unknown);
+    assert_eq!(check(&g, sid, "12 catches"), Truth::Unknown);
+    // His season in the books: 11 games, 40 catches.
+    let w = g.world.as_mut().unwrap();
+    let Some(Team::College(p)) = Team::seat(w) else { panic!("a college seat") };
+    let i = folk::person(w, him).unwrap();
+    let mut line = [0.0f32; STAT_COUNT];
+    line[Book::Rec as usize] = 40.0;
+    line[Book::RecYds as usize] = 520.0;
+    let k = w.stats.seasons.len() as u32;
+    w.stats.seasons.push(SeasonRecord {
+        id: him,
+        year: (w.year - 1) as i16,
+        division: w.programs[p].division,
+        pos: w.people[i].player.position,
+        program: p as u16,
+        games: 11,
+        footprint: 0,
+        sos: 0.0,
+        s: StatSet::from(line),
+    });
+    w.stats.by_player.entry(him).or_default().push(k);
+    assert_eq!(check(&g, sid, "40 catches last year"), Truth::True);
+    assert_eq!(check(&g, sid, "40 catches"), Truth::True, "in the offseason the season shown is last season");
+    assert_eq!(check(&g, sid, "90 catches last season"), Truth::False);
+    assert_eq!(check(&g, sid, "played 11 games last year"), Truth::True);
+    assert_eq!(check(&g, sid, "started every game last year"), Truth::Unknown, "the books keep no starts");
+    // A teammate with no line in a season the books kept played no game.
+    fill(g.world.as_mut().unwrap(), 1);
+    let mate = {
+        let w = g.world.as_ref().unwrap();
+        w.people[*w.programs[p].roster.last().unwrap()].player.id
+    };
+    let other = talk(&mut g, mate, "role");
+    assert_eq!(check(&g, other, "started every game last year"), Truth::False);
+    assert_eq!(check(&g, other, "12 catches last year"), Truth::False);
+}
+
+/// Item 2: a record said with a title is two facts, each checked on its
+/// own, and a title won in a season is that season's, not the program's
+/// count (the real-model replay of 2026-12-11 read "10-3 and won the
+/// conference" as a lie: the 10 counted as conference titles).
+#[test]
+fn a_record_and_a_title_are_each_checked_in_their_season() {
+    let (mut g, _, him) = game("wa4-titles", false);
+    let sid = talk(&mut g, him, "role");
+    let w = g.world.as_mut().unwrap();
+    last_season(w, 10, 3);
+    let Some(Team::College(p)) = Team::seat(w) else { panic!("a college seat") };
+    w.programs[p].conference_titles = 2;
+    let check = |g: &Game, value: &str| {
+        let w = g.world.as_ref().unwrap();
+        let s = scene_of(g, sid);
+        claims::check::fact(w, &s, &Stated { kind: "record".into(), about: None, value: value.into(), want: None })
+    };
+    // No title last season.
+    assert_eq!(check(&g, "went 10-3 last season and won the conference"), Truth::False);
+    assert_eq!(check(&g, "10-3 record and a conference title last year"), Truth::False);
+    assert_eq!(check(&g, "conference champions"), Truth::False);
+    // A count of titles is the program's, whatever last season was.
+    assert_eq!(check(&g, "two conference titles and a 10-3 record"), Truth::True);
+    assert_eq!(check(&g, "a conference title"), Truth::True);
+    assert_eq!(check(&g, "three conference titles"), Truth::False);
+    // A record said in words is one fact; a split no row keeps is unknown.
+    assert_eq!(check(&g, "went ten and three last season"), Truth::True);
+    assert_eq!(check(&g, "went 10-3 and 6-2 in conference last season"), Truth::True);
+    assert_eq!(check(&g, "6-2 in conference"), Truth::Unknown);
+    // Last season's title, from its row.
+    let w = g.world.as_mut().unwrap();
+    let year = w.year - 1;
+    w.programs[p].seasons.iter_mut().find(|s| s.year == year).unwrap().conference_title = true;
+    assert_eq!(check(&g, "We went 10-3 last year and won the conference"), Truth::True);
+    assert_eq!(check(&g, "10-3 record and a conference title last year"), Truth::True);
+    assert_eq!(check(&g, &format!("won the conference in {year}")), Truth::True);
+    assert_eq!(check(&g, &format!("the {year} conference title")), Truth::True, "a year is no count");
+    assert_eq!(check(&g, "went 11-2 and won the conference last year"), Truth::False, "one false fact in it");
+    assert_eq!(check(&g, "won the national title last year"), Truth::False);
+    assert_eq!(check(&g, "won the conference this year"), Truth::Unknown, "this season isn't over");
 }
 
 /// A room of your players: `n` more men at your program.

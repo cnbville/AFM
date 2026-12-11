@@ -16,17 +16,21 @@
 //! a player knows his snaps and the chart, so these are checked too, in a
 //! one-on-one and in a room of your players (your team's talk, its first
 //! meeting, the council and the leaders, a position room): his own season
-//! and a teammate's from your games (`stat`), your record this season or
+//! and a teammate's as the world keeps it (`stat`), your record this season or
 //! the last one, your program's titles and draft picks (`record`), and
 //! your program's record with young men at a spot (`young_players`).
 
-use super::recruit::{count_in, spot_named, titles_and_picks, tokens, truth, young_at};
+use super::recruit::{
+    count_in, number as count, spot_named, titles_and_picks, tokens, truth, win_loss, word_number, young_at,
+};
+use crate::game::stats::StatLine;
 use crate::positions::Position;
 use crate::world::World;
 use crate::world::folk::claims::Kind as K;
 use crate::world::folk::claims::truth::{Stated, Truth, your_player};
 use crate::world::folk::scene::{Kind as Scenes, Scene};
 use crate::world::folk::{Team, facts, person, promise, seen};
+use crate::world::records::{self, STAT_COUNT, Stat as Book};
 
 /// A snap share said in so many words, held against what he played: within
 /// this much is true. Proposed, not confirmed.
@@ -87,7 +91,7 @@ pub fn check(w: &World, s: &Scene, stated: &Stated) -> Truth {
             _ => Truth::Unknown,
         },
         // A team's number said with no man named is no man's line.
-        "stat" if stated.about.is_some() || !team_words(&v) => stat(w, about, &v).unwrap_or(Truth::Unknown),
+        "stat" if stated.about.is_some() || !team_words(&v) => stat(w, team, about, &v).unwrap_or(Truth::Unknown),
         _ => Truth::Unknown,
     }
 }
@@ -109,10 +113,11 @@ fn team_words(v: &str) -> bool {
 }
 
 // ---------------------------------------------------------------------------
-// A man's season (talk arguments lane WA4): his line from your games,
-// which he knows as well as you do. Each part of the words with a number
-// (or a grade's word) is checked: "started three games and graded well" is
-// two facts, true only when both are.
+// A man's season (talk arguments lane WA4): his line as the world keeps
+// it, which he knows as well as you do (your own games when you saw the
+// whole season, else the world's season books). Each part of the words
+// with a number (or a grade's word) is checked: "started three games and
+// graded well" is two facts, true only when both are.
 
 /// A count said over the real one by more than this share (and one) is
 /// false; under it is modesty (talk arguments lane WA1's rule for a
@@ -156,81 +161,222 @@ enum Stat {
     Fgs,
 }
 
-/// The parts of a fact: "41 catches for 600 yards" is two.
+/// The parts of a fact: "41 catches for 600 yards" is two, "10-3 and a
+/// conference title" two, but "six and two" (a record) one.
 fn parts(v: &str) -> Vec<String> {
     let mut out = vec![v.to_string()];
     for sep in [";", ", ", " and ", " for ", " with ", " plus "] {
-        out = out.iter().flat_map(|x| x.split(sep).map(|y| y.trim().to_string()).collect::<Vec<_>>()).collect();
+        out = out.iter().flat_map(|x| split(x, sep)).collect();
     }
     out.retain(|x| !x.is_empty());
     out
 }
 
-/// A man's season or his last game, said: each part with a stat in it
-/// against his line. False when any part is; true when one is and none is
-/// false.
-fn stat(w: &World, id: u32, v: &str) -> Option<Truth> {
-    let i = person(w, id)?;
-    let pos = w.people[i].player.position;
-    let mut games: Vec<seen::Game> = seen::games(w, id, w.today.add(-seen::SEASON_DAYS), w.today, None);
-    let last = ["last game", "last week", "last time", "saturday", "friday", "sunday", "thursday", "monday night"];
-    if last.iter().any(|x| v.contains(x)) {
-        let k = games.iter().rposition(|g| g.line.is_some())?;
-        games = vec![games.swap_remove(k)];
+/// `x` cut at each `sep`, but never between two numbers.
+fn split(x: &str, sep: &str) -> Vec<String> {
+    let is_number = |w: Option<&str>| {
+        w.is_some_and(|w| word_number(w.trim_matches(|c: char| !c.is_ascii_alphanumeric())).is_some())
+    };
+    let mut out: Vec<String> = Vec::new();
+    for piece in x.split(sep) {
+        match out.last_mut() {
+            Some(prev) if is_number(prev.split_whitespace().last()) && is_number(piece.split_whitespace().next()) => {
+                prev.push_str(sep);
+                prev.push_str(piece);
+            }
+            _ => out.push(piece.to_string()),
+        }
     }
+    out.iter().map(|y| y.trim().to_string()).collect()
+}
+
+/// Each part of a fact checked on its own (`parts`): false when any part
+/// is, true when one is and none is false, none when no part could be
+/// read. A fact with several in it ("10-3 and won the conference") is true
+/// only when each is.
+pub(super) fn each_part(v: &str, mut one: impl FnMut(&str) -> Option<Truth>) -> Option<Truth> {
     let mut found = None;
     for part in parts(v) {
-        let Some(t) = one(&games, pos, &part) else { continue };
-        if t == Truth::False {
-            return Some(Truth::False);
+        match one(&part) {
+            Some(Truth::False) => return Some(Truth::False),
+            Some(Truth::Unknown) | None => {}
+            Some(t) => found = Some(t),
         }
-        found = Some(t);
     }
     found
 }
 
-/// One part of a stat fact.
-fn one(games: &[seen::Game], pos: Position, v: &str) -> Option<Truth> {
-    let t = tokens(v);
-    let stat = stat_named(&t, v, pos)?;
-    let played: Vec<&seen::Game> = games.iter().filter(|g| g.line.is_some()).collect();
-    let mut line = crate::game::stats::StatLine::default();
-    for g in &played {
-        if let Some(l) = &g.line {
+/// A man's season or his last game, said: each part with a stat in it
+/// against his line. False when any part is; true when one is and none is
+/// false. Unknown when the world kept no line of what the words name.
+fn stat(w: &World, team: Team, id: u32, v: &str) -> Option<Truth> {
+    let i = person(w, id)?;
+    let pos = w.people[i].player.position;
+    let last = ["last game", "last week", "last time", "saturday", "friday", "sunday", "thursday", "monday night"];
+    let season = if last.iter().any(|x| v.contains(x)) { last_game(w, id)? } else { season(w, team, i, v)? };
+    each_part(v, |part| one(&season, pos, part))
+}
+
+/// What a stat fact is checked against: his totals, the games he played,
+/// and (where the books know it) the games he was there and healthy for
+/// with his starts in them.
+struct Season {
+    line: [f32; STAT_COUNT],
+    games: u32,
+    seen: Option<(u32, u32)>,
+}
+
+impl Season {
+    /// Your own games, summed.
+    fn of_games(gs: &[seen::Game]) -> Season {
+        let mut line = StatLine::default();
+        for l in gs.iter().filter_map(|g| g.line.as_ref()) {
             line.add(l);
         }
-    }
-    let real = match stat {
-        Stat::Starts => games.iter().filter(|g| !g.hurt && g.started()).count() as f64,
-        Stat::Games => played.len() as f64,
-        Stat::Snaps => f64::from(line.snaps_off + line.snaps_def + line.snaps_st),
-        Stat::Grade => {
-            if line.graded == 0 {
-                return None;
-            }
-            line.grade()
+        let fit: Vec<&seen::Game> = gs.iter().filter(|g| !g.hurt).collect();
+        Season {
+            line: records::from_line(&line),
+            games: gs.iter().filter(|g| g.line.is_some()).count() as u32,
+            seen: Some((fit.len() as u32, fit.iter().filter(|g| g.started()).count() as u32)),
         }
-        Stat::PassYds => line.pass_yds,
-        Stat::PassTd => f64::from(line.pass_td),
-        Stat::Thrown => f64::from(line.int),
-        Stat::Cmp => f64::from(line.cmp),
-        Stat::Sacked => f64::from(line.sacked),
-        Stat::RushYds => line.rush_yds,
-        Stat::RushTd => f64::from(line.rush_td),
-        Stat::Carries => f64::from(line.rush),
-        Stat::RecYds => line.rec_yds,
-        Stat::RecTd => f64::from(line.rec_td),
-        Stat::Rec => f64::from(line.rec),
-        Stat::Targets => f64::from(line.targets),
-        Stat::Drops => f64::from(line.drops),
-        Stat::Sacks => line.sacks,
-        Stat::Tfl => line.tfl,
-        Stat::Tackles => f64::from(line.tackles + line.assists),
-        Stat::Picks => f64::from(line.ints),
-        Stat::Breakups => f64::from(line.pbus),
-        Stat::Pressures => f64::from(line.pressures),
-        Stat::Forced => f64::from(line.forced_fumbles),
-        Stat::Fgs => f64::from(line.fg_made.iter().sum::<u32>()),
+    }
+
+    /// A season from the world's books: his starts are known only when he
+    /// played no game.
+    fn kept(line: [f32; STAT_COUNT], games: u32) -> Season {
+        Season { line, games, seen: (games == 0).then_some((0, 0)) }
+    }
+
+    fn get(&self, k: Book) -> f64 {
+        f64::from(self.line[k as usize])
+    }
+}
+
+/// His last game your staff saw him play.
+fn last_game(w: &World, id: u32) -> Option<Season> {
+    let mut gs = seen::games(w, id, w.today.add(-seen::SEASON_DAYS), w.today, None);
+    let k = gs.iter().rposition(|g| g.line.is_some())?;
+    Some(Season::of_games(&[gs.swap_remove(k)]))
+}
+
+/// The season the words name ("last year" the one before this one), else
+/// the one the screens show: this one once it has a game, else the last.
+/// Your own games give it whole when you have coached his team since its
+/// first game. Else the world's books do, which keep every game whoever
+/// coached him: a coach new to the job talks about a season he didn't
+/// see, and his player knows it. None when the world kept no line of that
+/// season for his team (history played without lines).
+fn season(w: &World, team: Team, i: usize, v: &str) -> Option<Season> {
+    let s = if has(v, &LAST_SEASON) { w.season_now() - 1 } else { w.season_shown(team.level()) };
+    let id = w.people[i].player.id;
+    let days = w.season_days(s);
+    let gs = seen::games(w, id, days.start, days.end.add(-1), None);
+    if !gs.is_empty() && saw_whole(w, s) {
+        return Some(Season::of_games(&gs));
+    }
+    if let Some(pro) = w.people[i].pro.as_ref() {
+        let x = pro.seasons.iter().rev().find(|x| x.year == s)?;
+        let line = records::from_line(&x.stats);
+        return Some(Season { line, games: x.games, seen: Some((x.games, x.starts)) });
+    }
+    let open = match team {
+        Team::College(_) => w
+            .college
+            .as_ref()
+            .filter(|c| c.started && c.year == s)
+            .map(|c| c.book.get(&id).map(|l| (records::from_line(&l.line), l.games))),
+        Team::High(_) if s == w.season_now() => Some(
+            crate::world::hs_year::running_line(w, i)
+                .map(|(_, games, x)| (crate::world::marks::hs_all(&x), u32::from(games))),
+        ),
+        _ => None,
+    };
+    let row = match open {
+        Some(row) => row,
+        None => w.stats.by_player.get(&id).and_then(|ks| {
+            ks.iter()
+                .rev()
+                .map(|&k| &w.stats.seasons[k as usize])
+                .find(|r| i32::from(r.year) == s)
+                .map(|r| (r.s.to_array(), u32::from(r.games)))
+        }),
+    };
+    match row {
+        Some((line, games)) => Some(Season::kept(line, games)),
+        None => team_kept(w, team, s, open.is_some()).then(|| Season::kept([0.0; STAT_COUNT], 0)),
+    }
+}
+
+/// You have coached your team since before season `s`'s first game, so
+/// your own games are all of it: hired before it, or in the offseason
+/// before your first. A coach hired during a season has that season as
+/// his first and as his label (`Job::since`) and saw only the rest of it.
+fn saw_whole(w: &World, s: i32) -> bool {
+    let job = crate::world::folk::persona::makeup::your_coach(w).and_then(|k| w.coaches[k].job.as_ref());
+    job.is_some_and(|j| j.first_season() < s || (j.first_season() == s && j.since < s))
+}
+
+/// The world kept season `s`'s lines for his team: one of its men has one
+/// (`open`: the season being played, in its running book).
+fn team_kept(w: &World, team: Team, s: i32, open: bool) -> bool {
+    let roster: &[usize] = match team {
+        Team::College(p) => &w.programs[p].roster,
+        Team::High(h) => &w.high_schools[h].roster,
+        _ => return false,
+    };
+    roster.iter().any(|&k| {
+        let id = w.people[k].player.id;
+        if open {
+            return match team {
+                Team::College(_) => w.college.as_ref().is_some_and(|c| c.book.contains_key(&id)),
+                _ => crate::world::hs_year::running_line(w, k).is_some(),
+            };
+        }
+        w.stats
+            .by_player
+            .get(&id)
+            .is_some_and(|ks| ks.iter().any(|&x| i32::from(w.stats.seasons[x as usize].year) == s))
+    })
+}
+
+/// One part of a stat fact.
+fn one(s: &Season, pos: Position, v: &str) -> Option<Truth> {
+    let t = tokens(v);
+    let stat = stat_named(&t, v, pos)?;
+    let real = match stat {
+        Stat::Starts => f64::from(s.seen?.1),
+        Stat::Games => f64::from(s.games),
+        Stat::Snaps => s.get(Book::SnapsOff) + s.get(Book::SnapsDef) + s.get(Book::SnapsSt),
+        Stat::Grade => {
+            let graded = s.get(Book::Graded);
+            if graded <= 0.0 {
+                // A grade for a man who played no game is false; one the
+                // world kept no grade for is unknown.
+                return (s.games == 0).then_some(Truth::False);
+            }
+            StatLine { grade_sum: s.get(Book::GradeSum), graded: graded as u32, ..StatLine::default() }.grade()
+        }
+        Stat::PassYds => s.get(Book::PassYds),
+        Stat::PassTd => s.get(Book::PassTd),
+        Stat::Thrown => s.get(Book::Int),
+        Stat::Cmp => s.get(Book::Cmp),
+        Stat::Sacked => s.get(Book::Sacked),
+        Stat::RushYds => s.get(Book::RushYds),
+        Stat::RushTd => s.get(Book::RushTd),
+        Stat::Carries => s.get(Book::Rush),
+        Stat::RecYds => s.get(Book::RecYds),
+        Stat::RecTd => s.get(Book::RecTd),
+        Stat::Rec => s.get(Book::Rec),
+        Stat::Targets => s.get(Book::Targets),
+        Stat::Drops => s.get(Book::Drops),
+        Stat::Sacks => s.get(Book::Sacks),
+        Stat::Tfl => s.get(Book::Tfl),
+        Stat::Tackles => s.get(Book::Tackles),
+        Stat::Picks => s.get(Book::Ints),
+        Stat::Breakups => s.get(Book::Pbus),
+        Stat::Pressures => s.get(Book::Pressures),
+        Stat::Forced => s.get(Book::ForcedFumbles),
+        Stat::Fgs => s.get(Book::FgMade),
     };
     let has = |x: &str| t.iter().any(|y| y.starts_with(x));
     // A grade said as a word.
@@ -245,20 +391,24 @@ fn one(games: &[seen::Game], pos: Position, v: &str) -> Option<Truth> {
             None
         };
     }
-    // "Every game": every one he played in.
+    // "Every game": every one he was there and healthy for. None at all is
+    // never every one ("you started every game" to a man who played none).
     let every = (has("every") || has("all")) && matches!(stat, Stat::Starts | Stat::Games);
     let n = match count_in(&t) {
         Some(n) => n,
-        None if every => played.len() as f64,
+        None if every => match s.seen?.0 {
+            0 => return Some(Truth::False),
+            k => f64::from(k),
+        },
         None => return None,
     };
     // A season said as a game's average.
     let per_game = v.contains("a game") || v.contains("per game") || v.contains("each game");
     let real = if per_game && stat != Stat::Grade {
-        if played.is_empty() {
+        if s.games == 0 {
             return None;
         }
-        real / played.len() as f64
+        real / f64::from(s.games)
     } else {
         real
     };
@@ -356,28 +506,144 @@ fn stat_named(t: &[String], v: &str, pos: Position) -> Option<Stat> {
 // ---------------------------------------------------------------------------
 // Your record and your program's (talk arguments lane WA4). This season's
 // record, once it has a game, as the room saw it; before the first game,
-// or when the words say last season, last season's. A program's titles and
-// draft picks are the public record a recruit reads too.
+// last season's; or the season the words name. A title won in a season is
+// that season's; a program's count of titles and its draft picks are the
+// public record a recruit reads too. Each fact in the words is checked on
+// its own ("10-3 and won the conference" is two).
 
-fn record(w: &World, team: Team, spot: Option<Position>, v: &str) -> Option<Truth> {
-    let last_named = ["last year", "last season", "last fall", "a year ago"].iter().any(|x| v.contains(x));
-    let now = facts::record_now(w, team);
-    let season = if !last_named && now.0 + now.1 > 0 {
-        Some(now)
-    } else {
-        facts::seasons(w, team, 1).last().map(|s| (s.wins, s.losses))
-    };
-    if let Some(r) = season {
-        let t = record_words(r, v);
-        if t != Truth::Unknown {
-            return Some(t);
+/// Words that name the season before the one under way.
+const LAST_SEASON: [&str; 4] = ["last year", "last season", "last fall", "a year ago"];
+
+/// Words that name the season under way.
+const THIS_SEASON: [&str; 3] = ["this year", "this season", "this fall"];
+
+/// Words that make a record a split, which no row keeps: in the
+/// conference, at home, against ranked teams.
+const SPLITS: [&str; 11] =
+    ["conference", "league", "home", "road", "away", "division", "bowl", "playoff", "ranked", "against", "versus"];
+
+/// A record said without its numbers.
+const UNBEATEN: [&str; 3] = ["undefeated", "unbeaten", "perfect"];
+const WINLESS: [&str; 3] = ["winless", "haven't won", "no wins"];
+
+/// The season a record fact names.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum Said {
+    /// A year said: "in 2019".
+    Year(i32),
+    /// The season under way: "this year".
+    This,
+    /// The one before it: "last year".
+    Last,
+    /// None named.
+    Unnamed,
+}
+
+impl Said {
+    pub(super) fn of(w: &World, v: &str) -> Said {
+        let year = v
+            .split(|c: char| !c.is_ascii_digit())
+            .filter_map(|x| x.parse::<i32>().ok())
+            .find(|y| (1869..=w.year).contains(y));
+        match year {
+            Some(y) => Said::Year(y),
+            None if has(v, &THIS_SEASON) => Said::This,
+            None if has(v, &LAST_SEASON) => Said::Last,
+            None => Said::Unnamed,
         }
     }
-    let Team::College(j) = team else { return None };
-    titles_and_picks(w, j, v, || {
-        let pos = spot?;
-        spot_named(v, pos).then(|| crate::world::folk::claims::Alumni::get(w).recent(j, pos, w.year).count() as f64)
+
+    /// The words with the year they name taken out, so it isn't read as a
+    /// count ("the national title in 2019").
+    pub(super) fn counts(self, v: &str) -> std::borrow::Cow<'_, str> {
+        match self {
+            Said::Year(y) => v.replace(&y.to_string(), " ").into(),
+            _ => v.into(),
+        }
+    }
+
+    /// The team's finished season it names, from its rows (newest last):
+    /// that year's, this season's once it is over, the newest before the
+    /// season under way, or with none named the newest.
+    pub(super) fn row(self, w: &World, rows: &[facts::Season]) -> Option<(u32, u32, bool, bool)> {
+        let s = match self {
+            Said::Year(y) => rows.iter().find(|s| s.year == y),
+            Said::This => rows.last().filter(|s| s.year == w.year),
+            Said::Last => rows.iter().rev().find(|s| s.year < w.year),
+            Said::Unnamed => rows.last(),
+        }?;
+        Some((s.wins, s.losses, s.conference, s.champion))
+    }
+}
+
+/// A won-lost record said is a split the rows don't keep.
+pub(super) fn split_record(v: &str) -> bool {
+    has(v, &SPLITS)
+}
+
+fn record(w: &World, team: Team, spot: Option<Position>, v: &str) -> Option<Truth> {
+    let rows = facts::seasons(w, team, usize::MAX);
+    let said = Said::of(w, v);
+    let now = facts::record_now(w, team);
+    each_part(v, |part| {
+        // A won-lost record (overall: a split is no row's) is only that.
+        if win_loss(part).is_some() || has(part, &UNBEATEN) || has(part, &WINLESS) {
+            if split_record(part) {
+                return None;
+            }
+            let r = match said {
+                Said::Unnamed | Said::This if now.0 + now.1 > 0 => Some(now),
+                _ => said.row(w, &rows).map(|s| (s.0, s.1)),
+            };
+            return r.map(|r| record_words(r, part));
+        }
+        let Team::College(j) = team else { return None };
+        if let Some(t) = title_won(w, j, &rows, said, part) {
+            return Some(t);
+        }
+        titles_and_picks(w, j, &said.counts(part), || {
+            let pos = spot?;
+            spot_named(part, pos)
+                .then(|| crate::world::folk::claims::Alumni::get(w).recent(j, pos, w.year).count() as f64)
+        })
     })
+}
+
+/// A title won in one season ("won the conference last year", "SEC
+/// champions", "the national title in 2019"): that season's row says, and
+/// a season not over or not kept is unknown. None when the words name no
+/// title, or count them: "two conference titles", and one with no season
+/// ("a conference title"), are the program's count (`titles_and_picks`).
+pub(super) fn title_won(w: &World, j: usize, rows: &[facts::Season], said: Said, v: &str) -> Option<Truth> {
+    let league = w.programs[j].conference.to_lowercase();
+    let t = tokens(v);
+    let named =
+        !league.is_empty() && if league.contains(' ') { v.contains(&league) } else { t.iter().any(|x| *x == league) };
+    let conference = (v.contains("conference") || named || has(v, &["won the league", "league title"]))
+        && has(v, &["won", "win", "title", "champ", "crown"]);
+    let national = !v.contains("conference")
+        && !named
+        && has(
+            v,
+            &[
+                "national title",
+                "national championship",
+                "national champ",
+                "natty",
+                "won it all",
+                "title",
+                "championship",
+                "ring",
+            ],
+        );
+    if !conference && !national {
+        return None;
+    }
+    let n = count(&said.counts(v));
+    if !n.is_none_or(|n| n == 1.0 && said != Said::Unnamed) {
+        return None;
+    }
+    Some(said.row(w, rows).map_or(Truth::Unknown, |s| truth(if conference { s.2 } else { s.3 })))
 }
 
 /// True when what was said matches what is so.
@@ -489,15 +755,14 @@ fn touches(w: &World, id: u32) -> Option<f64> {
 /// Your record as said ("6-2", "six and two", "undefeated", "winless")
 /// against the season's record, which he knows to the game.
 fn record_words((won, lost): (u32, u32), v: &str) -> Truth {
-    if has(v, &["undefeated", "unbeaten", "perfect"]) {
+    if has(v, &UNBEATEN) {
         return said(true, lost == 0 && won > 0);
     }
-    if has(v, &["winless", "haven't won", "no wins"]) {
+    if has(v, &WINLESS) {
         return said(true, won == 0 && lost > 0);
     }
-    let nums: Vec<f64> = v.split(|c: char| !c.is_ascii_alphanumeric()).filter_map(number).take(2).collect();
-    match nums[..] {
-        [a, b] => said(true, a as u32 == won && b as u32 == lost),
-        _ => Truth::Unknown,
+    match win_loss(v) {
+        Some((a, b)) => said(true, a == won && b == lost),
+        None => Truth::Unknown,
     }
 }
