@@ -42,7 +42,6 @@ Agreed 2026-12-10, 23:20 UTC ("agreed"; decisions section 48, `docs/design/talk-
 | TD8 | Deals and his recruits: an offer that asks something back, weighed as one deal; ask a coach you're hiring to bring his recruits (items 18, 20) | Not started | TD7 |
 | TD10 | Football's voice: "yes sir" and "Coach" as often as real ones say them; his fire on his card and in the voice's rules (items 21, 22) | Not started | Nothing (TD1 merged); never beside TD5 |
 | TD12 | Plans and short answers: the ear tells a plan from a promise; a short answer read against his last line (items 15, 25) | Not started | Nothing (TD3 built) |
-| TD15 | Captains one at a time: the leaders' meeting as one-on-ones (item 28) | Not started | Nothing (GM1 merged) |
 
 ## 3. The developer's loop (DL)
 
