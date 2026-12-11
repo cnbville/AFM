@@ -1820,6 +1820,10 @@ pub struct Sim<'a> {
     /// The defense plays a two-gap front (a 3-4): its interior linemen
     /// read the block before they pick a gap (S9).
     pub two_gap: bool,
+    /// How sure the defense is of a pass from the down, distance, score and
+    /// clock (lane D3, `scrimmage::passing_down`), 0-1: its rushers pin
+    /// their ears back.
+    pub pass_down: f64,
     /// The rusher the protection slides to (A8), and a back or tight end
     /// chipping him before his route, as agent indexes.
     pub help_on: Option<usize>,
@@ -2421,6 +2425,15 @@ const LOOSE_RIP: f64 = 0.15;
 const LOOSE_TOUCH: f64 = 1.5;
 const LOOSE_GETUP: f64 = 0.6;
 const LOOSE_TOUCH_DOWN: f64 = 1.0;
+
+/// Rating points of get-off a pass rusher gains on a down the defense is
+/// sure is a pass (lane D3): on first and second down he plays his gap for
+/// the run until he reads pass, on third and long he pins his ears back.
+/// Real four-man rushes on straight dropbacks (no play action, no screen,
+/// no blitzer; nflverse 2023-25 with FTN and Next Gen Stats) are pressured
+/// 25.4% of the time on third down at its throws' times against 21.2% for
+/// early downs' rates at the same times. Proposed, not confirmed.
+const EARS_BACK: f64 = 15.0;
 
 /// Rating points a road line loses off the snap at full crowd noise.
 /// Fitted with the other home-field causes to the real home margin
@@ -3174,7 +3187,12 @@ impl<'a> Sim<'a> {
         } else {
             de.a(Attr::Anticipation)
         };
+        // A passing down (lane D3): with the run no threat, a rusher who
+        // isn't fooled by a fake takes no read step and comes off the ball
+        // as a pass rusher (`EARS_BACK` points at full certainty).
+        let ears = if pass && self.t >= de.fooled_until { EARS_BACK * self.pass_down } else { 0.0 };
         let get_off = de.a(Attr::Acceleration) * k_acc + (0.6 - k_acc) * craft + snap_read * 0.4 - heft
+            + ears
             + 12.0 * self.lean(d, Tend::SnapTiming)
             + self.link(d, &[Link::GetOff])
             + self.link(d, &[Link::Length]);
