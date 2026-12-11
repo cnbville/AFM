@@ -71,14 +71,11 @@ pub fn nobody(g: &Game, s: &Scene) -> bool {
 
 /// The room a scene's talk is held in: the open talk's, else the one its
 /// lane sets (someone in your building, lane N5c; a negotiation's call,
-/// lane N5b; a group's room, lane N5d), else a one-on-one.
+/// lane N5b; a group's room, lane N5d), else a one-on-one
+/// (`channels::room_of`, the engine's one reader, which also tells who a
+/// talk is with when a new one begins).
 pub fn room_of(w: &World, s: &Scene) -> Room {
-    store::room(w, s.id)
-        .or_else(|| office::plays(s.kind).then(|| office::room(w, s)).flatten())
-        .or_else(|| negotiate::room(w, s))
-        .or_else(|| meetings::room(w, s))
-        .or_else(|| group::room(w, s))
-        .unwrap_or_else(|| channels::room_for(w, s))
+    channels::room_of(w, s).unwrap_or_else(|| channels::one_on_one(s))
 }
 
 /// The parts a scene's talk is played with: lane N5c's for the people in
