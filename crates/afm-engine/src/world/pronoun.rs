@@ -219,7 +219,7 @@ pub fn to_you(text: &str) -> String {
 }
 
 /// Verbs that follow "he" in the world's phrases, in his form and theirs.
-const VERBS: [(&str, &str); 44] = [
+const VERBS: [(&str, &str); 45] = [
     ("is", "are"),
     ("was", "were"),
     ("has", "have"),
@@ -255,6 +255,8 @@ const VERBS: [(&str, &str); 44] = [
     ("works", "work"),
     ("talks", "talk"),
     ("means", "mean"),
+    // "needs to hear he matters" of his parents (lane WA2's own cards).
+    ("matters", "matter"),
     ("hopes", "hope"),
     ("worries", "worry"),
     ("wonders", "wonder"),

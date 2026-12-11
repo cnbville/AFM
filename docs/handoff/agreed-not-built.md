@@ -22,11 +22,7 @@ Keep this file as the queue (proposed, not confirmed): a lane leaves it when it 
 
 ## 1. Custom promises (PW1-PW5)
 
-Agreed 2026-12-06 (decisions section 41, `docs/design/custom-promises.md`). PW1 merged 2026-12-10 (the spec's section 17), PW3 merged 2026-12-10 (section 18), PW4 merged 2026-12-10 (section 20), PW2 merged 2026-12-10 (PR 1014, section 19); PW5 not started.
-
-| Lane | What it does | Status | After |
-|---|---|---|---|
-| PW5 | Lines from the bank for play without a key | Not started | Nothing (PW2 merged) |
+Agreed 2026-12-06 (decisions section 41, `docs/design/custom-promises.md`). PW1 merged 2026-12-10 (the spec's section 17), PW3 merged 2026-12-10 (section 18), PW4 merged 2026-12-10 (section 20), PW2 merged 2026-12-10 (PR 1014, section 19), PW5 merged 2026-12-11 (section 21). Every lane is built; the leftovers are in `GAPS.md`.
 
 ## 2. Talks that weigh what you say (WA1-WA5)
 

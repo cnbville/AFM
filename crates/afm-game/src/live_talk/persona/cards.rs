@@ -336,28 +336,37 @@ fn settled(w: &World, s: &Scene) -> Vec<String> {
 /// strongest hit each way on what it touched, then how it sat with him.
 /// Before this the voice never knew, and a line the game read as a miss
 /// got a warm thank-you.
-fn landed(w: &World, him: Them, t: &Turn, wants: &[afm_engine::world::folk::persona::wants::Want]) -> String {
+/// How the line landed with `me`, who speaks for `him` when they differ
+/// (a parent hears what lands on their son too, in their words: "his
+/// playing time", lane WA2).
+fn landed(w: &World, me: Them, him: Them, t: &Turn, wants: &[afm_engine::world::folk::persona::wants::Want]) -> String {
     use afm_engine::world::folk::persona::ear::{How, Item, Landing, Sized};
+    let son = me != him;
     // Told to the one across about the coach: he, him and his are your
-    // coach's, and the one across's own things are "your".
+    // coach's, and the one across's own things are "your" (one who speaks
+    // for him keeps them his: they are his son's, lane WA2).
     let c = pronoun::you(w);
     let theirs = format!("{} ", pronoun::of(w, him).his());
     let size = |h: &Sized| h.trust + h.mood;
     // A fair challenge (`How::Pressed`) counts however small its weight.
     let his = |h: &&Sized| {
-        h.hit.on == him && h.hit.item != Item::Manner && (size(h).abs() > 0.005 || h.hit.how == How::Pressed)
+        (h.hit.on == me || h.hit.on == him)
+            && h.hit.item != Item::Manner
+            && (size(h).abs() > 0.005 || h.hit.how == How::Pressed)
     };
+    let yours = |x: String, of: &str| if son { x } else { x.replace(of, "your ") };
     let what = |item: &Item| -> String {
         match item {
             Item::Want(k) => talk::want_at(wants, *k)
-                .map(|x| items::want_words(x.kind).split(':').next().unwrap_or("").replace("his ", "your "))
+                .map(|x| yours(items::want_words(x.kind).split(':').next().unwrap_or("").to_string(), "his "))
                 .unwrap_or_default(),
+            Item::Pride if son => format!("{}pride", theirs),
             Item::Pride => "your pride".into(),
             Item::Family => "your family".into(),
             Item::HisWord => format!("what you told {}", c.him()),
             Item::Room => "the team".into(),
             Item::Promise(_) => format!("{} promise ({})", c.his(), items::short(w, him, item)),
-            _ => items::short(w, him, item).replace(&theirs, "your "),
+            _ => yours(items::short(w, him, item), &theirs),
         }
     };
     let say = |h: &Sized| -> String {
@@ -444,16 +453,30 @@ fn openers(s: &Scene) -> Vec<String> {
 /// The voice's card from the game's turn.
 pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &str, keys: &EarKeys) -> VoiceCard {
     let Some(him) = answering(room, t) else { return VoiceCard::default() };
-    let who::Who { background, personality, mood, football, own_game, known_you, swears } = who::who(w, him, room);
+    // Whoever answers this line when it isn't him gets a card of their own
+    // (talk arguments item 6, lane WA2): his parent, a guardian or his
+    // agent, with their own makeup, wants, stake, standing and history
+    // with you, and whom they speak for. Before this the line was played
+    // from his own card with "speak as his family" on top.
+    let me = t.speaker.filter(|(x, _)| *x != him && !crowd::plays(room)).map_or(him, |x| x.0);
+    let speaks_for =
+        if me == him { String::new() } else { channels::speaks_for(w, me, him).unwrap_or_else(|| person(w, him)) };
+    let who::Who { background, personality, mood, football, own_game, known_you, swears } = who::who(w, me, room);
     let (say, asks) = talk::say_of(t);
     // The game writes its lines about the one who answers as "he" and the
     // card tells the voice a line that starts with "He" is about them: a
     // woman's card says "she" in both (Cain 2026-12-11), and the coach's
-    // own lines are the coach's.
-    let pro = pronoun::of(w, him);
+    // own lines are the coach's. On the card of one who speaks for him the
+    // game's lines this turn stay his, her son's or her client's (lane
+    // WA2), and a family's own life is told to them ("You raised Andreas",
+    // "he" their son), so neither is turned.
+    let pro = pronoun::of(w, me);
     let coach_pro = pronoun::you(w);
-    let theirs = |v: Vec<String>| -> Vec<String> { v.into_iter().map(|x| pro.say(&x)).collect() };
-    let asks = theirs(asks);
+    let said = if me == him { pro } else { Pro::HE };
+    let own_pro = if matches!(me, Them::Kin(..)) { Pro::HE } else { pro };
+    let theirs = |p: Pro, v: Vec<String>| -> Vec<String> { v.into_iter().map(|x| p.say(&x)).collect() };
+    let asks = theirs(said, asks);
+    // His wants, which the ear's want tags index (`landed`).
     let wants_all = parts.wanting.wants(w, him);
     let care = match him {
         Them::Player(id) => folk::person(w, id).is_some_and(|i| {
@@ -464,19 +487,16 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
         }),
         _ => false,
     };
-    // Heat against his own point (lane N1): a hothead is hot sooner.
-    let heat = match (t.heat.0 / parts.feel.point(w, him).max(0.01), t.ends) {
+    // Heat against his own point (lane N1): a hothead is hot sooner. The
+    // talk's temper is the caller's on his family's call (lane WA2).
+    let lead = if crowd::plays(room) { him } else { talk::leads(room).unwrap_or(him) };
+    let heat = match (t.heat.0 / parts.feel.point(w, lead).max(0.01), t.ends) {
         (_, Some(Ends::Him(Some(Boil::WalksOut)))) => "past your point: you walk out".to_string(),
         (h, _) if h >= 1.0 => "past your point".into(),
         (h, _) if h >= 0.6 => "getting hot".into(),
         (h, _) if h >= 0.3 => "a little heated".into(),
         _ => "calm".into(),
     };
-    // In a room the man who answers is the card's own man (`answering`).
-    let speaker = t
-        .speaker
-        .filter(|_| !crowd::plays(room))
-        .map(|(x, seat)| format!("{} ({}) answers this one for you", person(w, x), seat_words(w, x, seat)));
     // What the talk is to him: who you are to him, what rides on it, what
     // he wants from it (Cain 2026-11-15: "give the AI targets").
     // In front of the team or a room he answers for them: his own wants stay
@@ -488,12 +508,12 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
     // doesn't.
     let own = t.crowd.as_ref().is_some_and(|c| c.own);
     let group = matches!(room.channel, Channel::Group(_)) && !own;
-    let wants = if group { Vec::new() } else { parts.wanting.wants(w, him) };
+    let wants = if group { Vec::new() } else { parts.wanting.wants(w, me) };
     // The same for his history with you: in front of the room he answers
     // for the team, so the card carries the team's history with you, not
     // his own promises and talks.
     let known_you = if group { talk::between::room(w).join(". ") } else { known_you };
-    let mut stakes = talk::stakes::stakes(w, s, him, &wants);
+    let mut stakes = talk::stakes::stakes(w, s, me, &wants);
     // His hand (leverage lane LV1). In front of the room he answers for the
     // group, so no hand of his own.
     // When his family answers this line (a recruit's parents at home or
@@ -517,13 +537,20 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
                 .into(),
         );
     }
-    let mut room_words: Vec<String> = room
+    // On a card of someone who speaks for him, he is "the one you speak
+    // for" (lane WA2).
+    let room_words: Vec<String> = room
         .present
         .iter()
-        .filter(|p| p.who != him)
-        .map(|p| format!("{} ({})", person(w, p.who), seat_words(w, p.who, p.seat)))
+        .filter(|p| p.who != me)
+        .map(|p| {
+            if p.who == him {
+                format!("{} (the one you speak for)", person(w, p.who))
+            } else {
+                format!("{} ({})", person(w, p.who), seat_words(w, p.who, p.seat))
+            }
+        })
         .collect();
-    room_words.extend(speaker);
     // His asks from earlier lines of this talk, never asked again; the one
     // his last line raised he may press once (the talks audit, 2026-11-16:
     // a coordinator asked where he stood on four lines of five).
@@ -539,7 +566,7 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
             o.raised
                 .iter()
                 .filter(|k| !pressing || Some(**k) != on_table)
-                .map(|k| pro.say(&talk::ask_words_of(w, him, *k)))
+                .map(|k| said.say(&talk::ask_words_of(w, him, *k)))
                 .collect()
         })
         .unwrap_or_default();
@@ -549,21 +576,7 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
             "He answered the question you asked him on your last line: take his answer, doubt it, or ask about what he just said, and don't ask your question again",
         ));
     }
-    let mut released: Vec<String> = say.released.iter().map(|x| about_them(pro, x)).collect();
-    // Someone else answers this line (his parents do the talking, his
-    // agent takes the money): first on the list, where the voice can't
-    // miss it. In the room list alone, the kid still answered for his
-    // parents (the talks audit, 2026-11-16).
-    if let Some((x, seat)) = t.speaker.filter(|(x, _)| *x != him && !crowd::plays(room)) {
-        let who = person(w, x);
-        released.insert(
-            0,
-            format!(
-                "This line is answered by {who} ({}), not by you: write only what {who} says, in that voice, with no name in front (the screen shows who speaks)",
-                seat_words(w, x, seat)
-            ),
-        );
-    }
+    let mut released: Vec<String> = say.released.iter().map(|x| about_them(said, x)).collect();
     // Said for the room, the room's answer is "we": "They'll do it" on the
     // scene, "we'll do it" from the man who answers for them (the talks
     // audit, 2026-11-16: "Yes sir, we'll do it. He'll do it.").
@@ -576,9 +589,10 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
     }
     VoiceCard {
         setting: voice_setting(w, s, room),
-        year: talk::year::words(w, him),
+        year: talk::year::words(w, me),
         coach: coach(w),
-        them: person(w, him),
+        them: person(w, me),
+        speaks_for,
         pro,
         coach_pro,
         background,
@@ -591,7 +605,7 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
         known_you,
         // In front of the room he answers for the group, never his own
         // situation: no "Where you stand" of the man who speaks.
-        standing: if group { Vec::new() } else { talk::standing::words(w, him) },
+        standing: if group { Vec::new() } else { talk::standing::spoken(w, me, him) },
         stakes,
         leverage,
         respect: talk::leverage::respect_words(w, holder),
@@ -616,32 +630,29 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
         holding_back: say.holding_back,
         lie: say.lie.unwrap_or_default(),
         asks,
-        asked_by: t
-            .speaker
-            .filter(|(x, _)| *x != him && !crowd::plays(room))
-            .map(|(x, _)| person(w, x))
-            .unwrap_or_default(),
+        asked_by: if me == him { String::new() } else { person(w, me) },
         asked_before,
         pressing,
         heat,
-        manner: manner_words(w, room, t, him),
-        coach_read: coach_read(w, him),
-        notebook: store::notebook(w, him),
+        manner: manner_words(w, room, t, me),
+        coach_read: coach_read(w, me),
+        notebook: store::notebook(w, me),
         // His life away from football (personal talk): what he'd share
-        // with anyone, never in front of the room.
-        life: if group { Vec::new() } else { theirs(life_words(w, him)) },
-        told_coach: if group { Vec::new() } else { theirs(shared_words(w, him, false)) },
+        // with anyone, never in front of the room. A parent's is their own
+        // (lane WA2).
+        life: if group { Vec::new() } else { theirs(own_pro, life_words(w, me)) },
+        told_coach: if group { Vec::new() } else { theirs(own_pro, shared_words(w, me, false)) },
         coach_told: if group {
             Vec::new()
         } else {
-            shared_words(w, him, true).iter().map(|x| coach_pro.say(x)).collect()
+            shared_words(w, me, true).iter().map(|x| coach_pro.say(x)).collect()
         },
         coach_life: if group { Vec::new() } else { afm_engine::world::folk::persona::home::your_life(w) },
-        landed: if group { String::new() } else { landed(w, him, t, &wants_all) },
+        landed: if group { String::new() } else { landed(w, me, him, t, &wants_all) },
         // In a room of your players the room's verdict (talk arguments
         // lane WA4), whoever answers for it; any other room's stays off.
         weighed: if group && !claims::check::roster::room_of_yours(s) { Vec::new() } else { say.weighed.clone() },
-        habits: afm_engine::world::folk::persona::speech::habits(w, him, &folk::scene::your_name(w)),
+        habits: afm_engine::world::folk::persona::speech::habits(w, me, &folk::scene::your_name(w)),
         openers: openers(s),
         settled: settled(w, s),
         so_far: so_far(s),
@@ -779,6 +790,9 @@ impl VoiceCard {
         put("Time of year (the team's calendar: talk in it)", &self.year);
         put("Coach", &self.coach);
         put("You are", &self.them);
+        // Speaking for someone else (lane WA2): whom, so "he" is never
+        // taken for the one who speaks.
+        put("You speak for", &self.speaks_for);
         // A woman's card says so, so the voice speaks as her and the coach's
         // "ma'am" fits (Cain 2026-12-11).
         if self.pro.she {
@@ -789,6 +803,9 @@ impl VoiceCard {
             put("The coach is a woman", "say she and her about her, and ma'am where you would say sir");
         }
         let (c, p) = (self.coach_pro, self.pro);
+        // Whom a speaker answers for, by his name alone (lane WA2): the
+        // game's lines this turn are about him.
+        let for_him = self.speaks_for.split(',').next().unwrap_or("").trim().to_string();
         put("Background", &self.background);
         put("Who you are", &self.personality.join("; "));
         put("Your mood", &self.mood);
@@ -852,7 +869,14 @@ impl VoiceCard {
             // Talk arguments item 5: the verdict and its reason, never a
             // stock line ("Words are cheap, Coach. I've heard promises
             // before" came back from a handed line, 2026-12-06).
-            out.push_str(&format!("How you weigh what the coach just argued and promised (the game's verdict, true to the facts: answer what {} actually said in your own words, never as a list or these words; here \"{}\" and \"{}\" in the coach's facts are you, and what is still open is what you want to hear about next):\n", c.he(), p.he(), p.his()));
+            // On the card of one who speaks for him, the coach's facts are
+            // about him (lane WA2).
+            let facts = if for_him.is_empty() {
+                format!("\"{}\" and \"{}\" in the coach's facts are you", p.he(), p.his())
+            } else {
+                format!("\"he\" and \"his\" in the coach's facts are {for_him}")
+            };
+            out.push_str(&format!("How you weigh what the coach just argued and promised (the game's verdict, true to the facts: answer what {} actually said in your own words, never as a list or these words; here {facts}, and what is still open is what you want to hear about next):\n", c.he()));
             for x in &self.weighed {
                 out.push_str(&format!("~ {x}\n"));
             }
@@ -878,7 +902,11 @@ impl VoiceCard {
         // "He won't do that" came back as "but he won't do that, not for
         // anybody", said by the doctor himself (the talks audit,
         // 2026-11-16).
-        let he = if self.asked_by.is_empty() {
+        let he = if !for_him.is_empty() {
+            format!(
+                "a line that starts with \"He\" or \"His\" is about {for_him}; one that starts with \"You\" is about you"
+            )
+        } else if self.asked_by.is_empty() {
             format!(
                 "a line that starts with \"{}\" or \"{}\" is about you: say it as yourself (\"{} won't do that\" is \"I won't do that\")",
                 p.he_cap(),
@@ -895,7 +923,13 @@ impl VoiceCard {
         for r in &self.released {
             out.push_str(&format!("- {r}\n"));
         }
-        if !self.asks.is_empty() && self.asked_by.is_empty() {
+        if !self.asks.is_empty() && !for_him.is_empty() {
+            // Speaking for him, they ask for him in their own words (lane
+            // WA2).
+            out.push_str(&format!(
+                "Questions you put to the coach for {for_him}, after answering the coach's line, as a natural follow-on to it, in your own words (here \"he\" and \"his\" are {for_him}):\n"
+            ));
+        } else if !self.asks.is_empty() && self.asked_by.is_empty() {
             out.push_str(&format!(
                 "What you ask the coach yourself, after you answer the coach's line, as a natural follow-on to it (here \"{0}\" is you and \"you\" is the coach: \"{0} asks about {1} own next step\" is your own next step):\n",
                 p.he(),
@@ -921,7 +955,9 @@ impl VoiceCard {
             // "Let it show in how you sound" came back as "but I'd still like
             // a straight answer on where I stand" on every line (the talks
             // audit, 2026-11-16).
-            out.push_str(&format!("Already asked earlier in this talk (here \"{}\" is you): never ask these again or bring them back up in other words (\"I'd still like an answer on that\" is asking again). If the coach answered, react to that and move on; if {} didn't, you've let it go for this talk: answer what {} says now:\n", p.he(), c.he(), c.he()));
+            // Asked for him on the card of one who speaks for him (lane WA2).
+            let he = if for_him.is_empty() { format!("\"{}\" is you", p.he()) } else { format!("\"he\" is {for_him}") };
+            out.push_str(&format!("Already asked earlier in this talk (here {he}): never ask these again or bring them back up in other words (\"I'd still like an answer on that\" is asking again). If the coach answered, react to that and move on; if {} didn't, you've let it go for this talk: answer what {} says now:\n", c.he(), c.he()));
             for a in &self.asked_before {
                 out.push_str(&format!("- {a}\n"));
             }
@@ -1004,8 +1040,10 @@ fn put_line(out: &mut String, k: &str, v: &str) {
 pub fn heard(w: &World, room: &Room, t: &Turn) -> String {
     let Some(him) = answering(room, t) else { return String::new() };
     // Said of the one who answers, in their own words: "a claim she knows
-    // is false", "you didn't answer her question" (Cain 2026-12-11).
-    let pro = pronoun::of(w, him);
+    // is false", "you didn't answer her question" (Cain 2026-12-11); his
+    // mother when she answers for him (lane WA2).
+    let me = t.speaker.filter(|(x, _)| *x != him && !crowd::plays(room)).map_or(him, |x| x.0);
+    let pro = pronoun::of(w, me);
     let mut parts: Vec<String> = Vec::new();
     if !t.told.is_empty() {
         parts.push(if t.told.len() == 1 { "a question".into() } else { format!("{} questions", t.told.len()) });
