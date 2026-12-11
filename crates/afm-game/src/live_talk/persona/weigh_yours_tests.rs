@@ -301,13 +301,13 @@ fn a_fact_to_the_team_reaches_the_men_who_want_it_and_a_lie_costs_every_man() {
         let on_wants =
             open.hits.iter().filter(|h| matches!(h.0, Them::Player(_)) && matches!(h.1, Item::Want(_))).count();
         if lie {
-            assert!(heard.contains("a claim he knows is false"), "{heard}");
+            assert!(heard.contains("a claim the room knows is false"), "{heard}");
             assert!(card.contains("every man here knows it"), "{card}");
             assert_eq!(on_wants, 0, "a lie reassures nobody");
             let fell = before.iter().zip(&after).filter(|(a, b)| b < a).count();
             assert_eq!(fell, men.len(), "a lie to the room costs every man: {before:?} {after:?}");
         } else {
-            assert!(heard.contains("a true argument he knows"), "{heard}");
+            assert!(heard.contains("a true argument the room knows"), "{heard}");
             assert!(card.contains("True, and the room knows it"), "{card}");
             assert!(on_wants > 0, "the men who want it take it on their own want");
             let rose = before.iter().zip(&after).filter(|(a, b)| b > a).count();

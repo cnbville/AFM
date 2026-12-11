@@ -933,15 +933,20 @@ pub fn heard(w: &World, room: &Room, t: &Turn) -> String {
         parts.push(format!("a promise the game can't hold you to ({why})"));
     }
     // Each argument by its verdict (talk arguments item 5); a fact said for
-    // no want of his is a claim.
+    // no want of his is a claim. A room of your players weighs it as one
+    // (lane WA4).
+    let yours = matches!(room.channel, Channel::Group(Group::Team | Group::Position(_) | Group::Council));
     for a in &t.argued {
         use afm_engine::world::folk::persona::ear::Verdict;
         parts.push(
-            match a.verdict {
-                Verdict::Known => "a true argument he knows",
-                Verdict::Trust => "an argument resting on your word",
-                Verdict::Made => "an argument he's heard from you already",
-                Verdict::Caught => "a claim he knows is false",
+            match (a.verdict, yours) {
+                (Verdict::Known, false) => "a true argument he knows",
+                (Verdict::Known, true) => "a true argument the room knows",
+                (Verdict::Trust, _) => "an argument resting on your word",
+                (Verdict::Made, false) => "an argument he's heard from you already",
+                (Verdict::Made, true) => "an argument the room has heard from you already",
+                (Verdict::Caught, false) => "a claim he knows is false",
+                (Verdict::Caught, true) => "a claim the room knows is false",
             }
             .into(),
         );
