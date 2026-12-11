@@ -14,8 +14,14 @@
 //! - the transfer would start for it (much less often if he would only
 //!   rotate, never for depth), more so the better he plays against the
 //!   level's starters (his edge);
-//! - the commitment is its weakest at his spot by its own read (his stars,
-//!   then its eye on him) and sits clearly below the class it is signing;
+//! - the commitment is its weakest at his spot by its own grade, and that
+//!   grade sits well below the class it is signing (Cain's yes, 2026-12-10:
+//!   a staff never loses a better kid to keep a worse one). The grade is
+//!   the head coach's eye on what the kid is now and what he will be,
+//!   weighed as the January room weighs a recruit against a transfer
+//!   (`recruiting::jan_worth`: what he gives the staff a season while he is
+//!   there), never his stars: below the FBS most commitments are unrated,
+//!   and an unrated kid is not the weakest by default;
 //! - its head coach's makeup: temper, ambition and a hot seat push, loyalty
 //!   holds;
 //! - the tie the kid has with it (how long he has been committed, his
@@ -50,9 +56,17 @@ const ROTATION_NEED: f64 = 0.25;
 /// spot lifts the push by this share (his edge), within [0.5, 2].
 const EDGE_WEIGHT: f64 = 0.1;
 
-/// The commitment must sit at least this many stars below the class he is
-/// in (the mean of its commitments and signees holding a place).
-const GAP_MIN: f64 = 0.5;
+/// A gap a staff trusts its own eye on: this many of its grade's errors
+/// (`grade_err`). The commitment's grade must sit at least one such step
+/// below the class he is in (the mean grade of its commitments and signees
+/// holding a place, by the same eye), so two kids it can't tell apart are
+/// never one pushed for the other's sake; at a head coach of 10 in
+/// evaluating a step is about 4.7 points. The push's chance grows with the
+/// gap, half at one step to double at four.
+const CLEAR_GAP: f64 = 2.0;
+
+/// A ceiling is harder to read than film: the eye errs this much more on it.
+const CEILING_READ: f64 = 1.5;
 
 /// A kid from the program's own state holds this much of the push: the
 /// staff lives with those high school coaches.
@@ -67,25 +81,55 @@ const READ_SD: f64 = 2.5;
 struct Commit {
     person: usize,
     pos: usize,
-    stars: u8,
-    read: f64,
+    /// The staff's grade of him (`grade`).
+    grade: f64,
+}
+
+/// Program `j`'s grade of recruit `p`: its head coach's eye (`eye`, his
+/// evaluating) on what he is now and on his ceiling, weighed as the January
+/// room weighs a recruit against a transfer (`recruiting::jan_worth`). The
+/// same program and kid always get the same grade.
+fn grade(w: &World, j: usize, p: &super::Person, eye: f64) -> f64 {
+    let sd = read_sd(eye);
+    let seed = w.options.seed as u64 ^ ((j as u64) << 24);
+    let id = p.player.id as u64;
+    let now = p.player.overall() + sd * key_normal(seed ^ 0xC0_44_17, id);
+    let ceiling = p.player.potential() + CEILING_READ * sd * key_normal(seed ^ 0xCE_11_96, id);
+    super::recruiting::jan_worth(now, ceiling)
+}
+
+/// How far the eye errs on what a recruit is now, by its evaluating.
+fn read_sd(eye: f64) -> f64 {
+    (READ_SD * (1.0 - 0.05 * (eye - 10.0))).clamp(0.8, 4.0)
+}
+
+/// How far a staff's whole grade of a recruit errs (`grade`): the error on
+/// what he is now and, a larger one, on his ceiling, weighed as the grade
+/// weighs them (a ceiling read under his film counts as film, so this is
+/// the most it errs).
+fn grade_err(eye: f64) -> f64 {
+    let sd = read_sd(eye);
+    let road = super::recruiting::JAN_ROAD;
+    (((1.0 - road) * sd).powi(2) + (road * CEILING_READ * sd).powi(2)).sqrt()
 }
 
 /// Every program's commitments holding a place next fall, and its class's
-/// stars, read once a portal day (or once for your staff's read of one
+/// grades, read once a portal day (or once for your staff's read of one
 /// entrant's race).
 pub(crate) struct Held {
     by_program: Vec<Vec<Commit>>,
-    /// Each program's class arriving next fall: (sum of stars, men), the
-    /// commitments and signees holding a place.
-    class: Vec<(u32, u32)>,
+    /// Each program's class arriving next fall: (sum of its grades, men),
+    /// the commitments and signees holding a place.
+    class: Vec<(f64, u32)>,
 }
 
 impl Held {
     /// The commitments and the classes arriving in `season` (the portal's).
     pub(crate) fn of(w: &World, season: i32) -> Held {
         let pn = w.programs.len();
-        let rows: Vec<(usize, u8, Option<Commit>)> = w
+        let eyes: Vec<f64> =
+            w.programs.iter().map(|g| g.head_coach.map_or(10.0, |c| w.coaches[c].evaluation())).collect();
+        let rows: Vec<(usize, f64, Option<Commit>)> = w
             .people
             .par_iter()
             .enumerate()
@@ -94,21 +138,17 @@ impl Held {
                 if p.cal.commit.is_none() && p.cal.signed.is_none() {
                     return None;
                 }
-                let stars = super::recruiting::recruiting_stars(p);
                 if let Some(j) = super::counts::signee_place(w, p, season) {
-                    return Some((j, stars, None));
+                    return Some((j, grade(w, j, p, eyes[j]), None));
                 }
                 let j = super::counts::commit_place(w, p, season)?;
-                let eye = w.programs[j].head_coach.map_or(10.0, |c| w.coaches[c].evaluation());
-                let sd = (READ_SD * (1.0 - 0.05 * (eye - 10.0))).clamp(0.8, 4.0);
-                let read = p.player.overall()
-                    + sd * key_normal(w.options.seed as u64 ^ 0xC0_44_17 ^ ((j as u64) << 24), p.player.id as u64);
-                Some((j, stars, Some(Commit { person: i, pos: p.player.position.index(), stars, read })))
+                let g = grade(w, j, p, eyes[j]);
+                Some((j, g, Some(Commit { person: i, pos: p.player.position.index(), grade: g })))
             })
             .collect();
-        let mut held = Held { by_program: vec![Vec::new(); pn], class: vec![(0, 0); pn] };
-        for (j, stars, c) in rows {
-            held.class[j].0 += stars as u32;
+        let mut held = Held { by_program: vec![Vec::new(); pn], class: vec![(0.0, 0); pn] };
+        for (j, g, c) in rows {
+            held.class[j].0 += g;
             held.class[j].1 += 1;
             if let Some(c) = c {
                 held.by_program[j].push(c);
@@ -139,14 +179,14 @@ impl Held {
             .get(j)?
             .iter()
             .filter(|c| c.pos == k)
-            .min_by(|a, b| a.stars.cmp(&b.stars).then(a.read.total_cmp(&b.read)).then(a.person.cmp(&b.person)))?;
-        let (sum, n) = self.class[j];
-        let gap = sum as f64 / n.max(1) as f64 - c.stars as f64;
-        if gap < GAP_MIN {
-            return None;
-        }
+            .min_by(|a, b| a.grade.total_cmp(&b.grade).then(a.person.cmp(&b.person)))?;
         // An interim staff doesn't break a commitment for a transfer.
         let head = w.programs[j].head_coach?;
+        let (sum, n) = self.class[j];
+        let steps = (sum / n.max(1) as f64 - c.grade) / (CLEAR_GAP * grade_err(w.coaches[head].evaluation()));
+        if steps < 1.0 {
+            return None;
+        }
         let pers = &w.coaches[head].personality;
         let unit = |x: f64| ((x - 10.0) / 10.0).clamp(-1.0, 1.0);
         let hot = super::staff::hot_seat::on(w, head);
@@ -161,7 +201,7 @@ impl Held {
         let chance = PUSH_BASE
             * need
             * (1.0 + EDGE_WEIGHT * edge).clamp(0.5, 2.0)
-            * gap.min(2.0)
+            * (0.5 * steps).min(2.0)
             * (1.0 + lean)
             * (1.0 - 0.5 * tie)
             * home
@@ -176,7 +216,7 @@ impl Held {
             && let Some(at) = v.iter().position(|c| c.person == person)
         {
             let c = v.remove(at);
-            self.class[j].0 -= c.stars as u32;
+            self.class[j].0 -= c.grade;
             self.class[j].1 -= 1;
         }
     }
