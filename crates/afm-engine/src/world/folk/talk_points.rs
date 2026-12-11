@@ -1390,11 +1390,14 @@ pub fn question(w: &World, i: usize, p: &Point) -> Option<Question> {
         },
         K::PromiseOpen => Question {
             key: p.kind.key(),
-            // A promise of his place reads in the third person ("that his
-            // place wouldn't change"): he says it his own way.
-            fallback: match g("promise").filter(|x| !x.contains("he'd") && !x.contains("his ")) {
-                Some(x) => format!("You promised me {x}, Coach. Is that still happening?"),
-                None => "You made me a promise, Coach. Is that still happening?".into(),
+            // In his own words when they can be said ("I'd start this
+            // season", lane PW5); a promise of his place reads in the third
+            // person ("that his place wouldn't change"), so he says it his
+            // own way.
+            fallback: match (g("said"), g("promise").filter(|x| !x.contains("he'd") && !x.contains("his "))) {
+                (Some(x), _) => format!("You told me {x}, Coach. Is that still happening?"),
+                (None, Some(x)) => format!("You promised me {x}, Coach. Is that still happening?"),
+                (None, None) => "You made me a promise, Coach. Is that still happening?".into(),
             },
             answers: vec![
                 (Answer::Straight, "Here's exactly where it stands.".into(), HINT_STRAIGHT),

@@ -229,11 +229,24 @@ pub fn draft(w: &World, i: usize, a: Ask, words: &str) -> Draft {
 }
 
 /// You give him your word on what he asked: a promise in your own words
-/// on that fact. Returns its plain words.
-pub fn promise(w: &mut World, i: usize, a: Ask, words: &str) -> Result<String, String> {
+/// on that fact. Returns the promise and its plain words.
+pub fn promise(w: &mut World, i: usize, a: Ask, words: &str) -> Result<(usize, String), String> {
     let id = w.people[i].player.id;
     let c = Ctx { to: PromiseTo::Player(id), family: false };
     let d = draft(w, i, a, words);
     let k = super::make(w, &c, &d)?;
-    Ok(w.folk.promises[k].shape.as_deref().map_or_else(String::new, |s| s.plain.clone()))
+    Ok((k, w.folk.promises[k].shape.as_deref().map_or_else(String::new, |s| s.plain.clone())))
+}
+
+/// The facts his ask's line names (lane PW5's `promise.asks` parts): his
+/// position coach as he says it ("Coach Reyes"), or his spot.
+pub fn facts(w: &World, i: usize, a: Ask, f: &mut crate::world::folk::voice::Facts) {
+    match a {
+        Ask::CoachStays(k) => {
+            f.set("pc", format!("Coach {}", last(w, k)));
+        }
+        Ask::NoSigning(_) => {
+            f.set("spot", crate::world::folk::claims::words::spot(w.people[i].player.position));
+        }
+    }
 }

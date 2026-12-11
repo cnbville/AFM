@@ -368,10 +368,7 @@ fn back(w: &mut World, i: usize, k: Option<usize>, strong: &str, real: bool) -> 
     if let Some(k) = k {
         w.folk.promises[k].backed = if real { 1 } else { -1 };
         super::promise::hear(w, k);
-        out.push(format!(
-            "You promised {name} {} and named his {strong} as the reason.",
-            w.folk.promises[k].kind.words()
-        ));
+        out.push(format!("You promised {name} {} and named his {strong} as the reason.", w.folk.promises[k].words()));
     }
     let p = &mut w.people[i];
     if Some(p.trust_in) == you {
