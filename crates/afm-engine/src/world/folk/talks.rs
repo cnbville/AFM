@@ -5517,9 +5517,10 @@ fn staff_line_answer(w: &mut World, s: &mut Scene, code: u32) {
     } else {
         let by = cover_words(super::person(w, id).and_then(|i| covering(w, position_coach_now(w, i)))).1;
         s.outcome.push(format!("{} stays on him.", upper_first(by)));
+        // His coach's word, not a talk with you (as a talk you hand him).
         if let Some(i) = super::person(w, id) {
             let d = 0.03 * ((position_coach_rel(w, i) - 8.0) / 8.0) as f32;
-            mood_event(w, id, Reason::Talk, d);
+            mood_event(w, id, Reason::StaffWord, d);
         }
     }
     s.end();
