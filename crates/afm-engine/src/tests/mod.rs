@@ -55,6 +55,7 @@ mod game_stats;
 mod gameday_room;
 mod gameplan;
 mod gm_drafts;
+mod grades;
 mod ground;
 mod ground_areas;
 mod ground_away;
