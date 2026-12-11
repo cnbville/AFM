@@ -153,6 +153,10 @@ fn pass_table(csv: &str) -> PassTable {
         let time = match r[3] {
             "late" => 1,
             "two_minute" => 2,
+            "q1" => 3,
+            "q2" => 4,
+            "q3" => 5,
+            "q4" => 6,
             _ => 0,
         };
         m.insert(
@@ -173,18 +177,47 @@ pub enum Clock {
 }
 
 /// How often real offenses pass in this situation (downs 1-3): the NFL's
-/// habit, or the college one below the NFL.
-pub fn real_pass_rate(down: u8, togo: f64, score_diff: i32, clock: Clock, college: bool) -> f64 {
+/// habit, or the college one below the NFL, by down, distance, score and
+/// the clock. The clock is the quarter before the fourth quarter's last
+/// 7:00 (late) and a half's last 2:00 (two-minute) (late-game calling,
+/// realism audit item 11): real sides read the score against the time left,
+/// so down 10 in the first quarter (NFL 50% on first and second down) and
+/// down 10 with 12 minutes left (66%) are different calls, and so is up 10
+/// in the third quarter (46%) and early in the fourth (38%). A lead or
+/// deficit of 22 or more reads its own rows where real snaps fill them. A thin cell
+/// reads the nearest quarter (the late row the fourth's first part), then
+/// all of them together (`normal`).
+pub fn real_pass_rate(down: u8, togo: f64, score_diff: i32, quarter: u8, half_left: f64, college: bool) -> f64 {
     let table = if college { &*COLLEGE_PASS } else { &*PASS };
     let d = down.clamp(1, 3) as i32;
     let t = togo_bucket(togo);
     let s = score_bucket(score_diff);
-    let c = match clock {
-        Clock::Normal => 0,
-        Clock::Late => 1,
-        Clock::TwoMinute => 2,
+    let (c, near): (u8, &[u8]) = if half_left <= 120.0 {
+        (2, &[])
+    } else if quarter >= 4 && half_left <= 420.0 {
+        (1, &[6])
+    } else {
+        match quarter {
+            1 => (3, &[4]),
+            2 => (4, &[3, 5]),
+            3 => (5, &[4, 6]),
+            4 => (6, &[5]),
+            _ => (0, &[]),
+        }
     };
-    for (cc, ss) in [(c, s), (0, s), (c, 0), (0, 0)] {
+    // Three scores or more has its own rows (22+ points, quarter and late
+    // rows only): the widest bucket pools up 15 with up 35, and real sides
+    // run more the bigger the lead.
+    let blowout = if score_diff.abs() >= 22 { Some(22 * score_diff.signum()) } else { None };
+    let rows = || std::iter::once(c).chain(near.iter().copied()).chain(std::iter::once(0));
+    for ss in blowout.into_iter().chain(std::iter::once(s)) {
+        for cc in rows() {
+            if let Some(&(rate, _)) = table.get(&(d, t, ss, cc)) {
+                return rate;
+            }
+        }
+    }
+    for (cc, ss) in [(c, 0), (0, 0)] {
         if let Some(&(rate, _)) = table.get(&(d, t, ss, cc)) {
             return rate;
         }

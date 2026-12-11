@@ -8,6 +8,53 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.927 (11 Dec, shipped): leverage for everyone else in talks (lane LV9) (PR #973), junior college and prep school coaches call about their movers (national recruiting NR4) (PR #1007), NFL kickoff field position at real 2025 (audit item 11) (PR #993), and 5 more
+**TLDR:** 8 changes ship together. Everyone you talk to now knows where they stand, not just your coordinators. A graduate assistant keeps his head down, a coach out of work owns his record to land the job, and an official won't be argued off his call. Junior college and prep school coaches now call you about their kids moving up, from anywhere in the country. Take their kids and play them, and they call you first. Plus 6 more below.
+- Leverage for everyone else in talks (lane LV9) (PR #973): Everyone you talk to now knows where they stand, not just your coordinators. A graduate assistant keeps his head down, a coach out of work owns his record to land the job, and an official won't be argued off his call.
+- Graduate assistants, analysts and your support staff weigh their own position before they ask you for anything. (PR #973)
+- Coaches you interview know whether they need the job or the job needs them, and talk that way. (PR #973)
+- High school coaches, a recruit's trainer and feeder coaches know what their players are worth to you. (PR #973)
+- Draft prospects read where the boards have them: press a late pick on his flaws at the combine and it hits home. (PR #973)
+- Officials and compliance speak for the rules, and everyone keeps the respect a head coach gets. (PR #973)
+- Junior college and prep school coaches call about their movers (national recruiting NR4) (PR #1007): Junior college and prep school coaches now call you about their kids moving up, from anywhere in the country. Take their kids and play them, and they call you first.
+- A junior college or prep coach who knows your staff calls in the fall and winter with the kids he has ready to move up. (PR #1007)
+- The staffs he trusts with his kids hear first, and hear about the raw ones who still need developing. (PR #1007)
+- Having one of his kids on your roster, playing, makes him know you. (PR #1007)
+- Watching a junior college kid's game brings his coach's list, as a high school visit does. (PR #1007)
+- NFL kickoff field position at real 2025 (audit item 11) (PR #993): NFL kickoffs now play like the real 2025 dynamic kickoff, so a score no longer hands the other side a short field and upsets come about as often as they really do.
+- Kickers drop the ball near the goal line the way real ones do, and some carry into the end zone for a touchback. (PR #993)
+- Coverage players work off blocks to make the tackle, so returns end around the 28 to 31 instead of near midfield. (PR #993)
+- Teams kick away only from a truly dangerous returner. (PR #993)
+- A returner pushed out of bounds no longer shows as a kick out of bounds. (PR #993)
+- National recruiting NR8: the national convention and clinics (PR #1005): Coaches' gatherings now reach past your state: a big name's clinic draws coaches from states away, and the national convention and out-of-state clinics put you in front of high school coaches from where the talent is.
+- Your spring clinic fills by your program's name and yours, not a 400-mile ring. (PR #1005)
+- At the national coaches' convention you spend an hour in the hallway with high school coaches from every state, your old players and assistants first, and come away with their lists. (PR #1005)
+- The March clinic trip lets you pick where to speak among the three states your map reads best, and meet that state's coaches. (PR #1005)
+- The national convention moves to mid-February from 2027, as it really does. (PR #1005)
+- Boosters talk from their real hand (leverage lane LV7) (PR #970): Boosters now talk from where they really stand. The program's biggest giver, with the athletic director's ear while your seat is hot, presses you; a small giver whose coach is winning asks politely.
+- A booster weighs what he has given, your record since you took over and whether you've kept your word to him. (PR #970)
+- His share of the collective's money, a pledge still to come and the building drive count, and so do other donors who give on his level. (PR #970)
+- A hot seat makes his ear with the people above you count; a winning record takes it away. (PR #970)
+- Pushing back on a booster with little standing now hits home instead of costing you his trust. (PR #970)
+- Boosters respect you as head coach and never tell you how to coach. (PR #970)
+- Give each Group of 5 and FCS university its own support for athletics (logic lane L2) (PR #991): Group of 5 and FCS athletic departments now spend like real ones: each university backs its program by its own choice, so some run lean while others spend two or three times as much.
+- Each Group of 5 and FCS university gives its athletic department its own yearly sum, generous at some schools and tight at others. (PR #991)
+- A department spends what it earns plus what its university gives, so budgets spread out instead of bunching at one figure. (PR #991)
+- The bigger budgets reach a school's support staff pay, its analysts and how its boss reads his money. (PR #991)
+- A ghost transfer fine is a fifth of football's own spending, no longer counting the university's money. (PR #991)
+- Route running beats zone: the zone read reads the route runner (PR #1010): Sharp route runners now get open against zone coverage too, not just against man. A receiver who sells his stem and snaps his break leaves zone defenders a step late.
+- Zone defenders now react to how well a receiver runs his route, underneath and deep. (PR #1010)
+- Good route runners find more room against zone and gain more yards a route. (PR #1010)
+- Deep defenders can be fooled by a stem that sells the deep ball. (PR #1010)
+- A typical receiver against a typical defender plays as before. (PR #1010)
+- Keep class places open for the January window (PR #986): Other schools now plan their classes around the transfer portal, the way real staffs do. They keep a few places for January transfers, but never pass on a recruit who is better than the transfer they'd get.
+- AI schools keep places at a position for the transfers that will replace the players they expect to lose in the January window. (PR #986)
+- A recruit still gets one of those places when his staff rates him at least as good as the transfer it would take there. (PR #986)
+- Places no transfer fills open again for the class on February's signing day. (PR #986)
+- Expect smaller high school classes at many schools and more transfers moving in January. (PR #986)
+- Look at: interview a coach who's out of work for a coordinator job and ask him about his last stop. (PR #973) your desk from September, and the leads marked "a call from his junior college or prep coach". (PR #1007) drive starts after kickoffs in an NFL game's play log. (PR #993)
+- Docs and tooling merged too, no game change: WA1's shared docs: the project guide, the gaps and the queue (PR #1009); Leverage lane LV9 merged: project guide, queue, decisions and gaps (PR #1012); PW3 shared docs: the project guide, the gaps and the queue (PR #1008); Record Cain's yeses on the January portal proposals (PR #1011); Trial world checks start only by hand (PR #1002); Infractions IF4's shared docs: gaps, read-first entry, queue (PR #1003); and 4 more.
+
 ## 0.2.918 (11 Dec, shipped): infractions lane IF3: who knows, and who tells (PR #961), show the unlock: who sprang the long runs and who drew the doubles (DL12) (PR #956), coach life CL7 measured: AI coaches' families and moves to another state (PR #942), and 18 more
 **TLDR:** 21 changes ship together. Rule-breaking in the world now comes out the way it really does: through the people who know. A booster who feels cheated, a former assistant with a grudge or a reporter can bring a program down. Your locker room now shows what each unit opens up for the others: who springs your back's long runs and whose double teams free up your pass rush. Plus 19 more below.
 - Infractions lane IF3: who knows, and who tells (PR #961): Rule-breaking in the world now comes out the way it really does: through the people who know. A booster who feels cheated, a former assistant with a grudge or a reporter can bring a program down.
