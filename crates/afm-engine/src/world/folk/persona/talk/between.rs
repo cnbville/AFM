@@ -26,7 +26,7 @@ use super::super::makeup;
 use super::super::memory::Treated;
 use super::super::wants::Kind;
 use super::stakes;
-use crate::calendar::{Date, Level};
+use crate::calendar::{Date, Level, YearDates};
 use crate::positions::{POSITION_COUNT, Position};
 use crate::text::upper_first;
 use crate::training::seat::GROUP_ONES;
@@ -258,18 +258,27 @@ fn arrival(w: &World, kind: Kind) -> Option<String> {
     })
 }
 
-/// The time of year, as everyone in the building knows it.
+/// The time of year, as everyone in the building knows it, from the team's
+/// own season (talk direction item 27, lane TD14): the games on its
+/// schedule, whoever coached them, never only yours with it, which a coach
+/// who just took over doesn't have. The world keeps the finished season's
+/// dates until the day after the Super Bowl (`clock.rs`, `year_start`), so
+/// once the team's last game is played its next spring is next year's.
 fn moment(w: &World, team: Team) -> Option<String> {
     let t = w.today;
     let d = &w.dates;
     let day = |x: Date| ahead(x, t);
-    let left: Vec<Date> = facts::team_games(w, team).into_iter().map(|g| g.0).filter(|&g| g >= t).collect();
-    // A game of this football year already played.
-    let played =
-        |from: Date| w.seat_games.iter().any(|g| g.date >= from && g.date <= t && in_game(g.teams, g.level, team));
+    let games: Vec<Date> = facts::team_games(w, team).into_iter().map(|g| g.0).collect();
+    let left: Vec<Date> = games.iter().copied().filter(|&g| g >= t).collect();
+    // A game of the team's season already played.
+    let played = |from: Date| games.iter().any(|&g| g >= from && g < t);
     let next = left.first().copied();
+    // Its season is over: no game left and one played since the season began.
+    let over = |from: Date| left.is_empty() && played(from);
+    let following = || YearDates::new(d.season + 1);
     Some(match team.level() {
         Level::Nfl => match () {
+            _ if over(d.nfl_kickoff) => format!("It's the offseason: OTAs start {}", day(following().otas.0)),
             _ if t < d.otas.0 => format!("It's the offseason: OTAs start {}", day(d.otas.0)),
             _ if t <= d.minicamp.1 => "It's the spring program: OTAs and minicamp".into(),
             _ if t < d.veterans_report => format!("It's the summer break: camp opens {}", day(d.veterans_report)),
@@ -280,6 +289,9 @@ fn moment(w: &World, team: Team) -> Option<String> {
             _ => "The season is over".into(),
         },
         Level::College => match () {
+            _ if over(d.fall_camp) => {
+                format!("It's the winter offseason: spring practice opens {}", day(following().spring_practice.0))
+            }
             _ if t < d.spring_practice.0 => {
                 format!("It's the winter offseason: spring practice opens {}", day(d.spring_practice.0))
             }
@@ -295,9 +307,23 @@ fn moment(w: &World, team: Team) -> Option<String> {
         _ => match next {
             Some(o) if !played(t.add(-200)) => format!("It's before the season: the first game is {}", day(o)),
             _ if !left.is_empty() => "The season is on".into(),
-            _ => "The season is over".into(),
+            _ => match hs_opener(w, team) {
+                Some(o) => format!("The season is over: next season's first game is {}", day(o)),
+                None => "The season is over".into(),
+            },
         },
     })
+}
+
+/// A high school's next season's first game from its state's calendar
+/// (`hs_year::state_season_dates`): this football year's when it is still
+/// ahead, else next year's.
+fn hs_opener(w: &World, team: Team) -> Option<Date> {
+    let Team::High(h) = team else { return None };
+    let code = &w.states.get(w.high_schools.get(h)?.state)?.code;
+    let s = w.dates.season;
+    let first = crate::world::hs_year::state_season_dates(code, s).0;
+    Some(if first > w.today { first } else { crate::world::hs_year::state_season_dates(code, s + 1).0 })
 }
 
 /// A day ahead the way people say it, never read off a calendar: "on
@@ -316,12 +342,6 @@ fn ahead(d: Date, t: Date) -> String {
             _ => format!("in late {month}"),
         },
     }
-}
-
-/// A kept game is this team's.
-fn in_game(teams: [usize; 2], level: Level, team: Team) -> bool {
-    let (k, i) = team.parts();
-    teams.contains(&i) && (k == "nfl") == (level == Level::Nfl)
 }
 
 /// Last season if it wasn't his, and the team under the coach: each

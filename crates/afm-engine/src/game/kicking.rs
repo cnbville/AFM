@@ -1986,6 +1986,7 @@ fn kick_sim<'a>(
         bites: Vec::new(),
         triggers: Vec::new(),
         two_gap: false,
+        pass_down: 0.0,
         help_on: None,
         chip: None,
         gap_run: None,
