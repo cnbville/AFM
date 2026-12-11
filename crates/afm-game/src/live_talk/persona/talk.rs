@@ -325,8 +325,15 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
             None => room,
         };
         // A line to the whole room, or to one of its groups, is one hit on
-        // each man in it (lane N5d; group talks, item 1).
-        let reading = if is_group { crowd::expand(w, &room, crowd::aim(w, &room, &words, reading)) } else { reading };
+        // each man in it (lane N5d; group talks, item 1); a line that calls
+        // one man by name at its head is his (group meetings GM2, the night
+        // proxy's pick).
+        let reading = if is_group {
+            let reading = afm_engine::world::folk::persona::floor::to_one(w, &room, &words, reading);
+            crowd::expand(w, &room, crowd::aim(w, &room, &words, reading))
+        } else {
+            reading
+        };
 
         let conv = Conversation {
             parts: parts_for(&s, &played),

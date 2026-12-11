@@ -292,11 +292,38 @@ pub fn advance(w: &mut World, scene: u32, room: &Room, t: &Turn, said: &Said, po
     if let Some(c) = &t.crowd {
         super::super::crowd::add_stands(&mut o.stands, room, &t.hits);
         if !t.dodged && !t.greeting {
+            // The room's own question (group meetings GM2) is answered only
+            // by a line that took it up (`floor::answer`); a man's own ask by
+            // any line that wasn't a dodge.
             for a in o.room_asks.iter_mut().filter(|a| a.line + 1 == o.lines) {
-                a.answered = true;
+                if a.on.is_none() || c.answered.is_some() {
+                    a.answered = true;
+                }
+            }
+            // An answer about the whole staff answers every room's question
+            // about the coach it took over, asked on any line before.
+            if c.answered.as_ref().is_some_and(|x| x.whole) {
+                for a in o.room_asks.iter_mut() {
+                    if matches!(a.on, Some(super::super::floor::On::Holdover(_))) {
+                        a.answered = true;
+                        a.whole = true;
+                    }
+                }
             }
         }
-        if let Some((by, _)) = t.speaker {
+        // The room's question a man stood up to ask (GM2), for the men who
+        // share it; else a man's own asks.
+        if let Some(a) = &c.asked {
+            o.room_asks.push(super::super::crowd::Raised {
+                who: a.who,
+                words: a.words.clone(),
+                line: o.lines,
+                answered: false,
+                on: Some(a.on.clone()),
+                men: a.men.clone(),
+                whole: false,
+            });
+        } else if let Some((by, _)) = t.speaker {
             for a in &t.his_asks {
                 for words in &a.asks {
                     o.room_asks.push(super::super::crowd::Raised {
@@ -304,6 +331,9 @@ pub fn advance(w: &mut World, scene: u32, room: &Room, t: &Turn, said: &Said, po
                         words: words.clone(),
                         line: o.lines,
                         answered: false,
+                        on: None,
+                        men: Vec::new(),
+                        whole: false,
                     });
                 }
             }

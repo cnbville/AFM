@@ -233,6 +233,10 @@ pub struct Memory {
     /// room, the heat, his patience.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub open: Vec<super::talk::store::Open>,
+    /// The questions a room of your players asked that you left open, with
+    /// the men still waiting on your answer (group meetings GM2, item 3).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub left: Vec<super::floor::Left>,
     /// Answers owed, anchors and watchers (lane N3).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub owed: Vec<Owed>,
@@ -313,6 +317,7 @@ impl Memory {
             && self.agreed.is_empty()
             && self.talks.is_empty()
             && self.open.is_empty()
+            && self.left.is_empty()
             && self.owed.is_empty()
             && self.anchors.is_empty()
             && self.watch.is_empty()
