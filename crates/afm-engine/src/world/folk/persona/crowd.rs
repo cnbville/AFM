@@ -1847,12 +1847,13 @@ pub const SIGN_MOOD: f32 = 0.5;
 pub const SIGN_TIE: f32 = 0.15;
 /// What shows past these: a nod, then leaning in; under minus `SIGN_NOD`
 /// folded arms or eyes on the floor; under minus `SIGN_HOOD` the hood, on
-/// a man more than `HOOD_PRO` standard deviations under the middle in
-/// professionalism. Proposed, not confirmed.
+/// a guarded man (not a hurt one) more than `HOOD_PRO` standard
+/// deviations under the middle in professionalism. Proposed, not
+/// confirmed.
 pub const SIGN_NOD: f32 = 0.06;
 pub const SIGN_LEAN: f32 = 0.15;
-pub const SIGN_HOOD: f32 = 0.18;
-pub const HOOD_PRO: f32 = 0.5;
+pub const SIGN_HOOD: f32 = 0.3;
+pub const HOOD_PRO: f32 = 1.0;
 /// His mind elsewhere: his lean toward the portal times `SIGN_PORTAL` and
 /// the life point most on his mind (his fact sheet) times `SIGN_LIFE`,
 /// shown by his makeup; past `SIGN_PHONE` his phone is out. Half of what
@@ -2041,7 +2042,9 @@ pub fn signs(
                 _ => Cause::Portal,
             };
             (Sign::PhoneOut, why, away)
-        } else if shows <= -SIGN_HOOD && pro < -HOOD_PRO && !named {
+        } else if shows <= -SIGN_HOOD && pro < -HOOD_PRO && guard >= hurt && !named {
+            // Shutting you out is a guarded man's, not a hurt one's: after
+            // a line that stung him he looks at the floor.
             (Sign::HoodUp, worst, -shows)
         } else if shows <= -SIGN_NOD {
             (if hurt > guard { Sign::EyesDown } else { Sign::ArmsFolded }, worst, -shows)
@@ -2142,8 +2145,9 @@ pub fn standouts(
             _ => link,
         }
     };
-    // (how much it stands out, its ways of saying it, the men in it)
-    let mut cands: Vec<(f32, Vec<String>, Vec<Them>)> = Vec::new();
+    // (how much it stands out, its ways of saying it, the men in it, the
+    // name its ways start with)
+    let mut cands: Vec<(f32, Vec<String>, Vec<Them>, String)> = Vec::new();
     for s in now.iter().filter(|s| !skip.contains(&s.who)) {
         let lead = if leads.contains(&s.who) { 1.5 } else { 1.0 };
         // A look on this line, said once for the pair.
@@ -2160,6 +2164,7 @@ pub fn standouts(
                     format!("{a} and {b} exchange a look."),
                 ],
                 vec![s.who, o],
+                a,
             ));
         }
         let was = before.iter().find(|b| b.who == s.who);
@@ -2182,40 +2187,33 @@ pub fn standouts(
             Some((b.size * 1.2 * lead, ways))
         });
         if let Some((score, ways)) = gone {
-            cands.push((score, ways, vec![s.who]));
+            cands.push((score, ways, vec![s.who], n));
             continue;
         }
         let new = was.is_none_or(|b| b.sign != s.sign);
-        let ways: Vec<String> = match (s.sign, new) {
-            (Sign::PhoneOut, true) => {
-                vec![format!("{n} has his phone out under the table."), format!("{n} is looking at his phone.")]
-            }
-            (Sign::PhoneOut, false) => {
-                vec![format!("{n} keeps checking his phone."), format!("{n} is still on his phone.")]
-            }
-            (Sign::HoodUp, true) => vec![format!("{n} pulls his hood up."), format!("{n} sinks into his hoodie.")],
-            (Sign::HoodUp, false) => {
-                vec![format!("{n} still has his hood up."), format!("{n} hasn't taken his hood down.")]
-            }
-            (Sign::ArmsFolded, true) => {
-                vec![format!("{n} folds his arms."), format!("{n} sits back and folds his arms.")]
-            }
-            (Sign::ArmsFolded, false) => {
-                vec![format!("{n} hasn't unfolded his arms."), format!("{n} still has his arms folded.")]
-            }
-            (Sign::EyesDown, true) => vec![format!("{n} stares at the floor."), format!("{n} drops his eyes.")],
-            (Sign::EyesDown, false) => {
-                vec![format!("{n} still hasn't looked up."), format!("{n} is still looking at the floor.")]
-            }
-            (Sign::LeaningIn, true) => vec![format!("{n} leans forward."), format!("{n} sits up and leans in.")],
-            (Sign::LeaningIn, false) => {
-                vec![format!("{n} is still leaning in."), format!("{n} hasn't taken his eyes off you.")]
-            }
-            (Sign::Nodding, true) => vec![format!("{n} nods along."), format!("{n} is nodding.")],
-            (Sign::Nodding, false) => vec![format!("{n} keeps nodding.")],
-            (Sign::Nothing, _) => vec![format!("{n} gives you nothing."), format!("{n} keeps his face still.")],
-            (Sign::Captain | Sign::Still, _) => Vec::new(),
+        let tails: &[&str] = match (s.sign, new) {
+            (Sign::PhoneOut, true) => &["has his phone out under the table.", "is looking at his phone."],
+            (Sign::PhoneOut, false) => &["keeps checking his phone.", "is still on his phone."],
+            (Sign::HoodUp, true) => &["pulls his hood up.", "sinks into his hoodie."],
+            (Sign::HoodUp, false) => &["still has his hood up.", "hasn't taken his hood down."],
+            (Sign::ArmsFolded, true) => &["folds his arms.", "sits back and folds his arms."],
+            (Sign::ArmsFolded, false) => &["hasn't unfolded his arms.", "still has his arms folded."],
+            (Sign::EyesDown, true) => &["stares at the floor.", "drops his eyes."],
+            (Sign::EyesDown, false) => &["still hasn't looked up.", "is still looking at the floor."],
+            (Sign::LeaningIn, true) => &["leans forward.", "sits up and leans in."],
+            (Sign::LeaningIn, false) => &["is still leaning in.", "hasn't taken his eyes off you."],
+            (Sign::Nodding, true) => &["nods along.", "is nodding."],
+            (Sign::Nodding, false) => &["keeps nodding."],
+            (Sign::Nothing, _) => &["gives you nothing.", "keeps his face still."],
+            (Sign::Captain | Sign::Still, _) => &[],
         };
+        // A sign he holds is said once: the scene doesn't tell you on every
+        // line that he still hasn't looked up (the third replay named one
+        // man's eyes on the floor three lines running).
+        let link = link_name(w, s.who);
+        let told = (!new || s.sign == Sign::Nothing)
+            && past.iter().any(|p| p.contains(&link) && tails.iter().any(|t| p.contains(t)));
+        let ways: Vec<String> = if told { Vec::new() } else { tails.iter().map(|t| format!("{n} {t}")).collect() };
         let kind = match s.sign {
             Sign::PhoneOut | Sign::HoodUp => 1.3,
             Sign::ArmsFolded | Sign::EyesDown => 1.0,
@@ -2225,7 +2223,7 @@ pub fn standouts(
             Sign::Captain | Sign::Still => 0.0,
         };
         if !ways.is_empty() {
-            cands.push((s.size * kind * if new { 1.6 } else { 0.7 } * lead, ways, vec![s.who]));
+            cands.push((s.size * kind * if new { 1.6 } else { 0.7 } * lead, ways, vec![s.who], n));
         }
     }
     // The newcomers who watch the captain, said together.
@@ -2242,20 +2240,26 @@ pub fn standouts(
                 format!("{} watch {cn} to see which way he goes.", crate::text::upper_first(&them)),
             ],
         };
-        cands.push((if newly { 0.07 } else { 0.03 } * 1.5, ways, watch.iter().map(|s| s.who).collect()));
+        cands.push((if newly { 0.07 } else { 0.03 } * 1.5, ways, watch.iter().map(|s| s.who).collect(), String::new()));
     }
     cands.retain(|c| c.0 >= STANDS_OUT);
     cands.sort_by(|a, b| b.0.total_cmp(&a.0));
     let mut out: Vec<String> = Vec::new();
     let mut named: Vec<Them> = Vec::new();
-    for (_, ways, who) in cands {
+    // What each sentence said past the man's name: two men who lean in on
+    // one line lean in two ways ("leans forward", "sits up and leans in").
+    let mut done: Vec<String> = Vec::new();
+    for (_, ways, who, lead) in cands {
         if out.len() >= MAX_STANDOUTS {
             break;
         }
         if who.iter().any(|x| named.contains(x)) {
             continue;
         }
-        let Some(way) = ways.into_iter().find(|s| !said(s)) else { continue };
+        let tail = |s: &String| s.strip_prefix(lead.as_str()).unwrap_or(s).to_string();
+        let fresh_way = ways.iter().find(|s| !said(s) && !done.contains(&tail(s)));
+        let Some(way) = fresh_way.or_else(|| ways.iter().find(|s| !said(s))).cloned() else { continue };
+        done.push(tail(&way));
         named.extend(who);
         out.push(way);
     }
@@ -2416,11 +2420,12 @@ pub fn summary(w: &World, o: &Open) -> Vec<String> {
         });
     }
     // Who you'd guess is looking around, from what you saw (GM3): a man
-    // who walked out, a phone out or a hood up at the end, arms folded or
-    // eyes on the floor past twice a nod's size. A man who kept his face
-    // still gives you no guess, and the guess can be wrong (the phone is
-    // a sick parent). A meeting kept before GM3 has no signs, and its
-    // guess reads the meeting's takes (`LOOKING`).
+    // who walked out, a phone out or a hood up at the end, arms folded
+    // past twice a nod's size. Eyes on the floor is a man who took it
+    // hard, not one on his way out. A man who kept his face still gives
+    // you no guess, and the guess can be wrong (the phone is a sick
+    // parent). A meeting kept before GM3 has no signs, and its guess
+    // reads the meeting's takes (`LOOKING`).
     let here: Vec<Them> = listeners(&o.room).collect();
     let mut seen_leaving: Vec<(Them, f32)> =
         o.stands.iter().filter(|s| !here.contains(&s.who)).map(|s| (s.who, f32::MAX)).collect();
@@ -2429,7 +2434,7 @@ pub fn summary(w: &World, o: &Open) -> Vec<String> {
             .iter()
             .filter(|s| match s.sign {
                 Sign::PhoneOut | Sign::HoodUp => true,
-                Sign::ArmsFolded | Sign::EyesDown => s.size >= 2.0 * SIGN_NOD,
+                Sign::ArmsFolded => s.size >= 2.0 * SIGN_NOD,
                 _ => false,
             })
             .map(|s| (s.who, s.size)),

@@ -727,6 +727,20 @@ fn each_man_shows_how_he_takes_it_as_his_makeup_lets_it() {
     let poker = shown(&signs_now(&w), pro);
     assert_eq!((poker.sign, poker.why), (Sign::Nothing, crowd::Cause::Hides));
     assert_eq!(crowd::sign_words(&w, &poker).as_deref(), Some("Gives you nothing"));
+    // Only a man well under the middle in professionalism pulls his hood
+    // up, and only when it's strongly cold: a real room has one or two.
+    let i = person(&w, ids[5]).unwrap();
+    w.people[i].player.personality.traits.temper = 10;
+    w.people[i].player.personality.traits.professionalism = 3;
+    assert_eq!(shown(&signs_now(&w), cold).sign, Sign::HoodUp);
+    // Stung, the same man looks at the floor: the hood shuts you out, and
+    // a man a line hurt doesn't.
+    let stung = vec![one(cold, How::Stung, -0.1)];
+    let mut st = Vec::new();
+    crowd::add_stands(&mut st, &room, &stung);
+    assert_eq!(shown(&crowd::signs(&w, &room, sid, 1, &st, &stung, &[], &[]), cold).sign, Sign::EyesDown);
+    w.people[i].player.personality.traits.professionalism = 7;
+    assert_eq!(shown(&signs_now(&w), cold).sign, Sign::ArmsFolded);
     // The same meeting reads the same room every time it's replayed.
     assert_eq!(signs_now(&w), signs_now(&w));
 }
@@ -827,7 +841,9 @@ fn the_captain_sits_as_he_feels_and_the_scene_names_who_stands_out() {
     let mut heard = past.clone();
     heard.push(line.clone());
     let again = crowd::standouts(&w, &room, &before, &now, &leads, &[], &heard).unwrap_or_default();
-    assert!(again.split(". ").all(|x| !line.contains(x.trim_end_matches('.'))), "{line} / {again}");
+    assert!(again.is_empty() || again.split(". ").all(|x| !line.contains(x.trim_end_matches('.'))), "{line} / {again}");
+    // A sign he holds is said once, in either words.
+    assert!(!again.contains("arms") && !again.contains("phone"), "{line} / {again}");
     // Win him over and he unfolds his arms.
     let hits = vec![one(Them::Player(ids[0]), How::Respected, 0.2)];
     let mut stands = Vec::new();
