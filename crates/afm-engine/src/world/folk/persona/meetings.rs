@@ -15,8 +15,9 @@
 //! - which meetings play this way (`KINDS`) and who sits across in each
 //!   (`room`): a player, his parent on the phone, a signee with his family
 //!   on the line, a coach, your boss, a search committee, an agent, a
-//!   trainer who calls, or a room of them (the captains, the parents, the
-//!   feeder coaches: `is_group`);
+//!   trainer who calls, or a room of them (the seniors who lead a high
+//!   school, the parents, the feeder coaches: `is_group`; a college or
+//!   NFL captain comes by one at a time, talk direction TD15);
 //! - who else a line may name (`named`): the players the meeting is about
 //!   and the men on the sheet in front of you;
 //! - the caps for the people no other lane holds (`cap`): a parent, an
@@ -81,7 +82,9 @@ pub fn keeps_open(k: Kind) -> bool {
 
 /// A room of people: the captains, the parents, the feeder coaches.
 pub fn is_group(s: &Scene) -> bool {
-    matches!(s.kind, Kind::Leaders | Kind::Parents | Kind::Feeder) || crate::world::ground::scenes::is_group(s)
+    (s.kind == Kind::Leaders && takeover::one_leader(s).is_none())
+        || matches!(s.kind, Kind::Parents | Kind::Feeder)
+        || crate::world::ground::scenes::is_group(s)
 }
 
 /// The whole room in words, for the ear's card (its one item for a line
@@ -163,7 +166,15 @@ pub fn room(w: &World, s: &Scene) -> Option<Room> {
     }
     let team = s.team.or(Team::seat(w));
     match s.kind {
-        // The captains, one room (lane N5d's council seat).
+        // A captain at your door or on the phone, one at a time (talk
+        // direction TD15): him alone, nobody else hears.
+        Kind::Leaders if takeover::one_leader(s).is_some() => {
+            let id = takeover::one_leader(s)?;
+            folk::person(w, id)?;
+            Some(Room { channel: channel_of(s), present: vec![one(Them::Player(id))] })
+        }
+        // The high school seniors in the weight room, one room (lane N5d's
+        // council seat).
         Kind::Leaders => {
             let team = team?;
             let present: Vec<Present> = takeover::captains_of(w, team)

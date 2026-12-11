@@ -104,13 +104,13 @@ fn a_parents_call_is_a_talk_with_the_parent_whose_trust_comes_home() {
 }
 
 #[test]
-fn a_line_to_the_captains_reaches_every_one_of_them() {
+fn a_line_to_the_seniors_in_the_weight_room_reaches_every_one_of_them() {
     let (mut g, f, him) = game("old-leaders", true);
     let f = f.unwrap();
     let w = g.world.as_mut().unwrap();
-    let mut s = Scene::new(Kind::Leaders, w.today, "The captains and the room");
+    let mut s = Scene::new(Kind::Leaders, w.today, "The seniors who lead");
     s.stops = false;
-    s.place = "Your office, one at a time".into();
+    s.place = "The weight room".into();
     let id = scene::add(w, s);
     ok(&mut g, "people_scene", json!({ "id": id }));
     let w = g.world.as_ref().unwrap();
@@ -198,4 +198,58 @@ fn with_no_key_the_older_meetings_keep_their_chips() {
     let code = s.picks[0].code;
     ok(&mut g, "people_answer", json!({ "confirmed": true, "id": id, "code": code }));
     assert!(g.world.as_ref().unwrap().folk.live.persona.talks.is_empty(), "no v3 store is written");
+}
+
+/// Talk direction TD15 (item 28): a captain comes by alone. Only he is in
+/// the room, a line to him moves only him, and the other leaders hear
+/// nothing of it.
+#[test]
+fn a_captain_one_at_a_time_hears_only_what_you_say_to_him() {
+    let (mut g, f, him) = game("one-captain", true);
+    let f = f.unwrap();
+    let w = g.world.as_mut().unwrap();
+    let team = Team::seat(w).unwrap();
+    // A second leader on the roster, who stays out in the hall.
+    let Team::College(p) = team else { panic!("a college seat") };
+    let j = (0..w.people.len()).find(|&j| w.people[j].stage == afm_engine::world::Stage::HighSchool).unwrap();
+    w.people[j].stage = afm_engine::world::Stage::College;
+    w.people[j].college = Some(p);
+    w.people[j].college_seasons = 3;
+    w.programs[p].roster.push(j);
+    let others: Vec<u32> = afm_engine::world::folk::takeover::captains_of(w, team)
+        .into_iter()
+        .map(|i| w.people[i].player.id)
+        .filter(|&id| id != him)
+        .collect();
+    assert!(!others.is_empty(), "the team has other leaders");
+    let mut s = Scene::new(Kind::Leaders, w.today, "A captain");
+    s.a = afm_engine::world::folk::takeover::ONE_LEADER | him as u64;
+    s.team = Some(team);
+    s.stops = false;
+    s.place = "Your office, one at a time".into();
+    let id = scene::add(w, s);
+    ok(&mut g, "people_scene", json!({ "id": id }));
+    let w = g.world.as_ref().unwrap();
+    let sc = scene_of(&g, id);
+    assert!(!meetings::is_group(&sc), "one man, not a room");
+    let room = super::room_of(w, &sc);
+    assert_eq!(room.present.len(), 1, "him alone");
+    assert_eq!(room.present[0].who, Them::Player(him));
+    assert!(sc.who.contains(&Who::Player(him)), "the scene names him");
+    let read = |g: &Game, id: u32| -> (f32, f32) {
+        let w = g.world.as_ref().unwrap();
+        let i = afm_engine::world::folk::person(w, id).unwrap();
+        (w.people[i].trust, w.people[i].mood)
+    };
+    let theirs: Vec<(f32, f32)> = others.iter().map(|&o| read(&g, o)).collect();
+    let mine = read(&g, him);
+    let (pride, _) = tag(&g, id, "his pride");
+    f.push(EAR, Ok(ear(vec![], vec![json!({"on": "", "item": pride, "how": "respected"})], false)));
+    f.push(VOICE, Ok(voice("I've got the room, Coach.", "")));
+    let v = say(&mut g, id, "You lead this team. I need you to carry the message.");
+    assert_eq!(v["state"], "done", "{v}");
+    assert_ne!(read(&g, him), mine, "the line lands on him");
+    let after: Vec<(f32, f32)> = others.iter().map(|&o| read(&g, o)).collect();
+    assert_eq!(after, theirs, "the other leaders weren't there");
+    assert!(!scene_of(&g, id).done, "the meeting's own picks finish it");
 }
