@@ -404,6 +404,11 @@ pub struct VoiceCard {
     /// what he knows he does well and what he knows he doesn't. A coach's
     /// word about his play is judged by it.
     pub own_game: Vec<String>,
+    /// How a coach sees his own coaching (`talk::own_coaching`, talk
+    /// direction lane TD6): his best and his least, the weak spot he names
+    /// when asked, what the job he's up for would be new to him in. Your
+    /// word about his coaching is judged by it.
+    pub own_coaching: Vec<String>,
     /// How long he's known you, and how it's gone.
     pub known_you: String,
     /// Where he stands (`talk::standing`): the facts of his own situation he
@@ -417,6 +422,11 @@ pub struct VoiceCard {
     /// going for him and against him, and how a man with that hand carries
     /// himself. Empty for a kind the read doesn't cover yet.
     pub leverage: Vec<String>,
+    /// Who leads this talk and the power between you (`talk::lead`, talk
+    /// direction lane TD1): who asked for it, his part of it, and how a
+    /// man with that much power speaks. Empty for a room or a meeting the
+    /// read doesn't cover.
+    pub lead: Vec<String>,
     /// The respect he carries toward you as the head coach
     /// (`talk::leverage::respect_words`, Cain 2026-12-10): natural and
     /// organic, cold only when the relationship has gone bad.
@@ -474,6 +484,10 @@ pub struct VoiceCard {
     pub coach_life: Vec<String>,
     /// How the line landed with him, in his terms (talk replies item 1).
     pub landed: String,
+    /// How he feels about what the coach said, while it lasts (talk
+    /// direction item 8, lane TD4): the feeling, what it's about, how much
+    /// it surprised him and how much of it shows.
+    pub felt: String,
     /// How he weighs what the line argued and promised (talk arguments
     /// item 5): each verdict with its reason, the jab beside it and what is
     /// still open for him, for the voice to say in its own words.

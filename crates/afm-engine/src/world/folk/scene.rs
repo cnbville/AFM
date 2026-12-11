@@ -475,6 +475,13 @@ pub struct Scene {
     /// a stay-or-go talk's aim, set as it is handed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub aim: Option<super::aim::Aim>,
+    /// His first words, held (talk direction lane TD1, item 3): in a talk
+    /// you lead that takes typed lines, a man you called in doesn't speak
+    /// before you do. He says them on his first answer (`lead::held_words`);
+    /// a chip answered first or a hand to your staff says them as written
+    /// (`release_held`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub held: Vec<Said>,
     /// What a typed line carried beyond its pick (live talks), set by `say`
     /// for the one answer it lands on and cleared right after. Never saved.
     #[serde(skip)]
@@ -509,8 +516,32 @@ impl Scene {
             reach: Vec::new(),
             made: Vec::new(),
             aim: None,
+            held: Vec::new(),
             heard: None,
         }
+    }
+
+    /// Moves his lines written from line `from` on to `held`: a man you
+    /// called in doesn't speak before you do (talk direction lane TD1).
+    /// Narration stays where it was.
+    pub fn hold_from(&mut self, from: usize) {
+        let mut k = from.min(self.lines.len());
+        while k < self.lines.len() {
+            if self.lines[k].by > 1 {
+                let l = self.lines.remove(k);
+                self.held.push(l);
+            } else {
+                k += 1;
+            }
+        }
+    }
+
+    /// His held first words, said now, before your answer: a chip answered
+    /// before you typed a line, or your staff took the talk. The talk reads
+    /// as it would with no typed lines.
+    pub fn release_held(&mut self) {
+        let held = std::mem::take(&mut self.held);
+        self.lines.extend(held);
     }
 
     pub fn narrate(&mut self, text: impl Into<String>) {
@@ -724,6 +755,18 @@ pub fn open(w: &mut World, id: u32) -> Option<Scene> {
     w.folk.scenes.iter().find(|s| s.id == id).cloned()
 }
 
+/// His first words, from line `from` on, wait for his first answer in a
+/// talk you lead while your talks take typed lines (talk direction lane
+/// TD1, item 3: "a head coach interviewing a candidate leads"; Cain's
+/// discipline meeting, where the player he called in spoke first). With no
+/// typed lines the talk plays on its picks, which answer what he said, so
+/// he says it as it opens.
+pub fn hold_first(w: &World, s: &mut Scene, from: usize) {
+    if w.typed_talks {
+        s.hold_from(from);
+    }
+}
+
 /// A talk begins: its first lines are written. Every other talk under way
 /// with someone in its room wraps up first, the way a goodbye ends it:
 /// you can't be with a man in two places at once (`wrap::for_new`; Cain
@@ -853,6 +896,8 @@ fn land(w: &mut World, id: u32, code: u32, heard: Option<Heard>) -> Result<Scene
     if !s.opened {
         begin(w, &mut s);
     }
+    // His first words, held for a typed line, come before your answer.
+    s.release_held();
     // A talk's move may be said in any tone (screens topic 8).
     let talk = matches!(s.kind, Kind::OneOnOne);
     let Some(mut picked) = s
@@ -932,6 +977,9 @@ pub fn hand_with(w: &mut World, id: u32, aim: Option<super::aim::Aim>) -> Result
             dispatch_open(w, &mut s);
         }
     }
+    // What he would have said as it opened is on the record of how your
+    // staff played it.
+    s.release_held();
     dispatch_hand(w, &mut s);
     s.done = true;
     s.picks.clear();

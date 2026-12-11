@@ -601,6 +601,13 @@ pub struct Turn {
     pub reworked: Vec<(u32, crate::world::folk::talks::PAct, Option<f32>)>,
     /// You didn't answer the question his last line asked (5.4).
     pub dodged: bool,
+    /// Your line pushed your own business past the lead of a man who leads
+    /// the talk and holds more of the power (talk direction lane TD1, item
+    /// 4): a little trust, once a talk (`lead::PAST_LEAD`).
+    pub past_lead: bool,
+    /// He said his first words, held while you led the talk in, on this
+    /// line (talk direction lane TD1, `Scene::held`).
+    pub held: bool,
     /// The first line only said hello before his question: no act and
     /// nothing of anyone's touched. His question waits for the next line
     /// (`store::Open::greeted`).
@@ -650,6 +657,10 @@ pub struct Turn {
     /// kind the line was straight in, and who it lifts (each once a kind a
     /// year), made real in `apply`.
     pub honest: Vec<super::talk::honest::Straight>,
+    /// How the one who answers feels about what you just said (talk
+    /// direction item 8, lane TD4): this line's feeling, or one an earlier
+    /// line left that is still the stronger (`talk::feel::felt`).
+    pub felt: Option<super::talk::feel::Felt>,
 }
 
 /// The game's side of a line (lane N4).

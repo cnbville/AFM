@@ -104,6 +104,10 @@ pub struct Open {
     /// question is on the table for the line after it too.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub greeted: bool,
+    /// You pushed your own business past his lead once this talk (talk
+    /// direction lane TD1): it costs once.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub past_lead: bool,
     /// The promises made in this talk (P1's indexes): his card shows them
     /// as "earlier in this talk", never in his history with you (talk
     /// replies item 5).
@@ -118,6 +122,11 @@ pub struct Open {
     /// agreed, promised, refused, still open. The cards carry it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub settled: Vec<String>,
+    /// How he feels about something you said, while it lasts (talk
+    /// direction item 8, lane TD4): three of your lines, half as strong each
+    /// line (`feel::Felt::at`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub felt: Option<super::feel::Felt>,
 }
 
 /// His counter on the table (talk replies item 3).
@@ -166,9 +175,11 @@ impl Open {
             coming: Vec::new(),
             signs: Vec::new(),
             greeted: false,
+            past_lead: false,
             promised: Vec::new(),
             counter: None,
             settled: Vec::new(),
+            felt: None,
         }
     }
 
@@ -282,6 +293,7 @@ pub fn advance(w: &mut World, scene: u32, room: &Room, t: &Turn, said: &Said, po
     o.heat = t.heat;
     o.patience = t.patience;
     o.greeted |= t.greeting;
+    o.past_lead |= t.past_lead;
     o.lines = o.lines.saturating_add(1);
     if boiled.is_some() {
         o.boiled = boiled;
@@ -292,6 +304,8 @@ pub fn advance(w: &mut World, scene: u32, room: &Room, t: &Turn, said: &Said, po
     }
     o.hits.extend(t.hits.iter().map(|h| (h.hit.on, h.hit.item.clone(), h.hit.how)));
     o.reviewed = o.reviewed.saturating_add(t.reviewed);
+    // How he feels, while it lasts (talk direction lane TD4).
+    o.felt = t.felt.clone();
     // A room (group meetings GM1): where each man stands after the meeting
     // so far, the questions its men raised and whether your next line
     // answered them, and who kept something to himself.

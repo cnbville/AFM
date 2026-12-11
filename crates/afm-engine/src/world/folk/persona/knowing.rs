@@ -1165,6 +1165,15 @@ pub fn knows(w: &World, him: Them, topic: Topic, about: Option<Them>) -> Vec<Kno
         Topic::Football if is_unit_view(w, him, topic, about) => {
             return unit_view(w, him);
         }
+        // A coach you're interviewing asked about his football with no one
+        // named: in an interview his football is his coaching (talk
+        // direction lane TD6), never "he doesn't know".
+        Topic::Football
+            if matches!(him, Them::Coach(c) if super::coaching::interviewing(w, c))
+                && about.is_none_or(|a| a == him) =>
+        {
+            return super::talk::own_coaching::football_of(w, him);
+        }
         Topic::Football => return super::football::knows(w, him, about, &m),
         // A coach's system and his recruiting (Cain 2026-11-17); a player
         // asked about the scheme talks about his own football.
@@ -1186,6 +1195,18 @@ pub fn knows(w: &World, him: Them, topic: Topic, about: Option<Them>) -> Vec<Kno
             (Some(Them::Coach(_)), _) => return Vec::new(),
             _ => return knows(w, him, Topic::Pitches, about),
         },
+        // A coach asked about himself, as a coach ("what's your weakest
+        // point?", which the ear reads as his character): his own coaching
+        // as he sees it, the weak spot he names by his honesty and pride
+        // (talk direction lane TD6). Before it the game's answer was "He
+        // doesn't know", and the voice made a weak spot up.
+        Topic::Character
+            if matches!(him, Them::Coach(_))
+                && about.is_none_or(|a| a == him)
+                && !super::office::refs::giving(w, him) =>
+        {
+            return super::talk::own_coaching::known_of(w, him);
+        }
         Topic::Nothing => return Vec::new(),
         _ => {}
     }

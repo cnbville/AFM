@@ -61,6 +61,7 @@ fn place(room: &Room) -> &'static str {
 /// room's season goes on his football, true and known to him.
 pub fn trim(w: &World, room: &Room, c: usize, vc: &mut VoiceCard) {
     vc.own_game.clear();
+    vc.own_coaching.clear();
     vc.standing.clear();
     vc.leverage.clear();
     vc.life.clear();
@@ -135,5 +136,6 @@ pub fn speaking(
     vc.lie.clear();
     vc.holding_back = false;
     vc.landed.clear();
+    vc.felt.clear();
     (vc, t2, crowd::staff_words(w, c, b))
 }

@@ -310,6 +310,7 @@ pub fn after(w: &mut World, id: u32, room: &Room, reading: &Reading, t: &Turn) -
                 && about.is_none_or(|x| x == him)
                 && !said.contains(topic)
                 && let Some(n) = super::coaching::read_note(w, c, *topic)
+                && !noted(w, id, &n)
             {
                 said.push(*topic);
                 out.push(n);
@@ -328,6 +329,13 @@ pub fn after(w: &mut World, id: u32, room: &Room, reading: &Reading, t: &Turn) -
         }
     }
     out
+}
+
+/// Whether the scene already shows this note: your staff's same read under
+/// a second question on it is no news (talk direction lane TD6: asked his
+/// weak spot, then his best, a candidate's note came twice word for word).
+fn noted(w: &World, id: u32, note: &str) -> bool {
+    w.folk.scenes.iter().find(|s| s.id == id).is_some_and(|s| s.lines.iter().any(|l| l.text == note))
 }
 
 /// Drops the state of talks whose meeting is over: a built meeting that

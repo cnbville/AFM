@@ -190,6 +190,11 @@ fn script(facet: &str) -> &'static str {
         "oc" => {
             "I've watched the tape from last season. The offense wasn't good enough.|So convince me to let you stay OC.|Why did the run game fall apart late in the year?|What would you change with this group?|I'm letting you go. I appreciate what you did here."
         }
+        // A player called into your office about a rule break (talk
+        // direction TD1: in Cain's discipline meeting Pinkney spoke first).
+        "pinkney" => {
+            "Sit down. You know why you're here?|Walk me through Friday night.|That's not good enough. You're running at 6 every morning this week, and you sit the first quarter Saturday.|Anything else you want to tell me?"
+        }
         // Cain's holdover defensive coordinator (2026-12-09, leverage lane
         // LV1), word for word: two seasons, 9-16, 38 points a game given up,
         // his deal ending. "Any coach in this position should offer their
@@ -241,6 +246,11 @@ fn script(facet: &str) -> &'static str {
         }
         "donte_haggle" => {
             "Thanks for coming in. What would it take to get you here?|Okay give me a ball-park|How does {a75} sound ?|I can go to {a85}|{a90}, that's as far as I can go right now|Alright, {a95}. Deal?"
+        }
+        // A coach of yours asked about his own coaching (talk direction TD6):
+        // his weak spot, his best, then a jab at it.
+        "own_coaching" => {
+            "Got a minute? Be honest with me: what's the one thing you need to get better at as a coach?|And what are you best at?|What would your players say about you?|Thanks, good talk."
         }
         _ => "Hello.|How are you?",
     }
@@ -346,8 +356,8 @@ fn open(facet: &str) -> Option<(Game, u32)> {
             ok(&mut g, "people_scene", json!({ "id": sid }));
             Some((g, sid))
         }
-        "staff" => {
-            let (mut g, _, _) = game("replay-staff", true);
+        "staff" | "own_coaching" => {
+            let (mut g, _, _) = game(&format!("replay-{facet}"), true);
             let c = {
                 let w = g.world.as_ref().unwrap();
                 let team = Team::seat(w).unwrap();
@@ -508,6 +518,16 @@ fn open(facet: &str) -> Option<(Game, u32)> {
             let sid = scene::add(w, s);
             ok(&mut g, "people_scene", json!({ "id": sid }));
             Some((g, sid))
+        }
+        "pinkney" => {
+            let (mut g, _, him) = game("replay-pinkney", true);
+            let id = super::lead_tests::rule_break(&mut g, him);
+            if let Some(s) = g.world.as_ref().unwrap().folk.scenes.iter().find(|s| s.id == id) {
+                for l in &s.held {
+                    println!("  [held for his first answer] {}", l.text);
+                }
+            }
+            Some((g, id))
         }
         "mcneil" => {
             let (mut g, _, _) = game("replay-mcneil", true);
@@ -720,6 +740,7 @@ const FACETS: &[&str] = &[
     "senior",
     "oc",
     "mcneil",
+    "pinkney",
     "team",
     "first_meeting",
     "position_room",
@@ -741,6 +762,7 @@ const FACETS: &[&str] = &[
     "lampkins_work",
     "donte_haggle",
     "word",
+    "own_coaching",
 ];
 
 #[test]
