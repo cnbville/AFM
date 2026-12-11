@@ -607,12 +607,22 @@ fn status(w: &World, i: usize, j: usize, about: u32, v: &str) -> Option<Truth> {
 /// back at corner"): the fact sheet's room. Fewer than really stay is
 /// false; that many or more is true.
 fn room(w: &World, i: usize, j: usize, v: &str) -> Option<Truth> {
-    if !["back", "return", "staying", "stay"].iter().any(|x| v.contains(x)) {
+    let t = tokens(v);
+    let back = ["back", "return", "returns", "returning", "returner", "returners", "staying", "stay", "stays"];
+    if !t.iter().any(|x| back.contains(&x.as_str())) {
         return None;
     }
-    let n = number(v)?;
     let sheet = claims::recruit(w, i, j, Ear::Himself);
-    let staying: f64 = sheet.get(Kind::Room)?.get("staying")?.parse().ok()?;
+    let p = sheet.get(Kind::Room)?;
+    let staying: f64 = p.get("staying")?.parse().ok()?;
+    // "Both", or the starters with no number ("our starting corners come
+    // back"): a fact about the room all the same (lane WA3's replays read
+    // "both of our starting corners come back" as a promise of a start).
+    let n = match number(v).or_else(|| t.iter().any(|x| x == "both").then_some(2.0)) {
+        Some(n) => n,
+        None if v.contains("start") => p.get("starters")?.parse().ok()?,
+        None => return None,
+    };
     Some(if n < staying { Truth::False } else { Truth::True })
 }
 

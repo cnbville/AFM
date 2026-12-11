@@ -1215,12 +1215,16 @@ fn a_hard_truth_about_his_role_lifts_his_trust_once_a_year() {
 }
 
 /// An easy truth costs you nothing: a kid who barely weighs his playing
-/// time trusts you no more for it. The fact alone is the hard truth when
-/// the ear hears no sting (his playing time is off his card here).
+/// time, and whose family called about something else, trusts you no more
+/// for it. The fact alone is the hard truth when the ear hears no sting
+/// (his playing time is off his card here).
 #[test]
 fn an_easy_truth_lifts_nothing() {
+    use afm_engine::world::folk::claims::Group;
     let (mut g, f, sid, i, _) = andreas("honest-easy", false);
     weighs(&mut g, i, 0.1);
+    let w = g.world.as_mut().unwrap();
+    w.folk.scenes.iter_mut().find(|s| s.id == sid).unwrap().f[3] = Group::Money as u8 as f32;
     let trust = trust_now(&g, sid);
     let mut c = act("claim", "", "won't start as a freshman", "");
     c["claim"] = json!("role");
@@ -1262,20 +1266,41 @@ fn a_false_hard_truth_is_a_lie() {
 /// this year.
 #[test]
 fn refusing_a_promise_you_cant_back_lifts_his_trust() {
+    use afm_engine::world::folk::claims::Group;
     let (mut g, f, sid, i, _) = andreas("honest-refuse", false);
     weighs(&mut g, i, 2.0);
+    // The real ear names no promise on a decline and hears the line on his
+    // playing time (lane WA3's audit, 4 of 4).
+    let pt = tag_in(&g, sid, Group::PlayingTime);
+    let refuse = || ear(vec![act("decline", "", "", "")], vec![json!({ "on": "", "item": pt, "how": "stung" })]);
     let trust = trust_now(&g, sid);
-    let line = "I'm not going to make promises I can't keep.";
-    let v = say(&mut g, &f, sid, line, ear(vec![act("decline", "", "", "")], vec![]));
+    let line = "I won't promise you a starting job. Nobody earns one over the phone.";
+    let v = say(&mut g, &f, sid, line, refuse());
     assert_eq!(v["state"], "done", "{v}");
     let heard = v["heard"].as_str().unwrap_or_default().to_string();
     assert!(heard.contains("a promise you won't make (a start") && heard.contains("it helped a little"), "{heard}");
+    assert!(!heard.contains("straight talk"), "one honest word, not a hard truth too: {heard}");
     assert!(trust_now(&g, sid) > trust + 1e-4, "his trust a little up");
     let card = voice_card(&f);
     assert!(card.contains("The coach wouldn't promise you a start"), "{card}");
     let trust = trust_now(&g, sid);
-    say(&mut g, &f, sid, line, ear(vec![act("decline", "", "", "")], vec![]));
+    say(&mut g, &f, sid, line, refuse());
     assert!((trust_now(&g, sid) - trust).abs() < 1e-6, "once a year");
+}
+
+/// A decline that touches nothing on his case puts a topic off and refuses
+/// no promise (the real ear reads "I'm not getting into money today" as a
+/// decline naming nothing, 2 of 2).
+#[test]
+fn putting_a_topic_off_refuses_nothing() {
+    let (mut g, f, sid, i, _) = andreas("honest-later", false);
+    weighs(&mut g, i, 2.0);
+    let trust = trust_now(&g, sid);
+    let v = say(&mut g, &f, sid, "I'm not getting into money today.", ear(vec![act("decline", "", "", "")], vec![]));
+    assert_eq!(v["state"], "done", "{v}");
+    let heard = v["heard"].as_str().unwrap_or_default().to_string();
+    assert!(!heard.contains("a promise you won't make"), "{heard}");
+    assert!((trust_now(&g, sid) - trust).abs() < 1e-6, "no lift");
 }
 
 /// The chip's "be straight" takes the same lift on the same marks (lane
@@ -1298,4 +1323,19 @@ fn the_be_straight_chip_shares_the_years_lift_with_a_line() {
     assert!((trust_now(&g, sid) - trust).abs() < 1e-6, "the chip's lift counts for the year");
     let card = voice_card(&f);
     assert!(card.contains("You already know he talks straight about that"), "{card}");
+}
+
+/// Who comes back at his spot is a fact about the room, checked on the
+/// roster with or without a number, and never a promise of a start (lane
+/// WA3's replays read "both of our starting corners come back next year"
+/// as one).
+#[test]
+fn who_comes_back_at_his_spot_is_no_promise() {
+    let (mut g, f, sid, ..) = andreas("honest-room", false);
+    let mut c = act("claim", "", "both starting corners return next year", "");
+    c["claim"] = json!("depth_rank");
+    let v = say(&mut g, &f, sid, "Both of our starting corners come back next year.", ear(vec![c], vec![]));
+    assert_eq!(v["state"], "done", "{v}");
+    let heard = v["heard"].as_str().unwrap_or_default().to_string();
+    assert!(heard.contains("a claim") && !heard.contains("a promise") && !heard.contains("false"), "{heard}");
 }

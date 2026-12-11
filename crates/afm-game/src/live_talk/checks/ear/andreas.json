@@ -182,8 +182,7 @@
    "text": "I won't promise you a starting job. Nobody earns one over the phone.",
    "acts": [
     {
-     "act": "decline",
-     "what": "start"
+     "act": "decline"
     }
    ],
    "may": [

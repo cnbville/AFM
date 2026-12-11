@@ -8,29 +8,37 @@
 //! each person on his case who hears it (`HONEST`, `Mark`):
 //!
 //! - **A hard truth about his role**: something unwelcome about his playing
-//!   time at your school (the ear heard a sting or a doubt on it) that the
-//!   world backs: the room at his spot has as many men staying as it has
-//!   starting places, your staff plans no starting job for a transfer, or
-//!   your proof there is weak next to his list (`pitch::straight_backed`).
+//!   time at your school (the ear heard a sting or a doubt on it, or a fact
+//!   that shuts him out, `shuts_out`) that the world backs: a fact the line
+//!   gives that the game can't prove false, the room at his spot with as
+//!   many men staying as it has starting places, your staff's plan with no
+//!   starting job for a transfer, or your proof there weak next to his list
+//!   (`pitch::straight_backed`).
 //! - **A hard truth about your program**: the same on any other want of his
-//!   your case could make a point of, backed when your proof there is weak
-//!   next to his list or you have none.
+//!   your case could make a point of ("we're not a playoff team yet").
 //! - **Refusing a promise you can't back**: the ear's `decline`, on a
 //!   promise the room at his spot doesn't make likely (a transfer: one your
 //!   staff's plan for him doesn't hold), in a line that doesn't promise
 //!   that kind after all, with none of it on his case already
-//!   (`pitch::unbacked`). "I'm promising you a fair shot, but I'm not
-//!   going to make promises I can't keep" refuses a start.
+//!   (`pitch::unbacked`). A decline that names no promise refuses a start
+//!   when the line touches his playing time ("I'm promising you a fair
+//!   shot, but I'm not going to make promises I can't keep"); one that
+//!   touches nothing on his case puts a topic off and refuses nothing.
+//!
+//! A line that tells him he won't start and won't be promised it is one
+//! honest word on his playing time: the hard truth when it gives a fact,
+//! the refusal when it doesn't.
 //!
 //! The truth must cost you: he weighs that part of his choice at least as
-//! much as the rest (`HARD_CARE`), and the line makes no point for you
-//! there. An easy truth that costs you nothing lifts nothing. A "hard
-//! truth" the game checks as false is a lie (item 2): the claim's own cost
-//! and no lift. A hard truth is the chip's "be straight" said in words (no
-//! pull, no trust lost, his belief in your promises a little more), and the
-//! chip takes the same lift on the same rule (lane 9's rule: lines and
-//! chips stay level). Recruits and transfers only, where what you say could
-//! only lower trust. Every size here is proposed, not confirmed.
+//! much as the rest (`HARD_CARE`) or his family called you about it
+//! (`costs`), and the line makes no point for you there. An easy truth
+//! that costs you nothing lifts nothing. A "hard truth" the game checks as
+//! false is a lie (item 2): the claim's own cost and no lift. A hard truth
+//! is the chip's "be straight" said in words (no pull, no trust lost, his
+//! belief in your promises a little more), and the chip takes the same
+//! lift on the same rule (lane 9's rule: lines and chips stay level).
+//! Recruits and transfers only, where what you say could only lower trust.
+//! Every size here is proposed, not confirmed.
 
 use super::super::Them;
 use super::super::ear::{Act, How, Item, Turn};
@@ -137,6 +145,14 @@ pub fn shuts_out(id: u32, f: &Stated) -> bool {
     STANDING.contains(&f.kind.as_str()) && f.about.is_none_or(|a| a == id) && check::recruit::shut_out(&f.value)
 }
 
+/// Whether a truth on part `g` of his choice costs you: he weighs it at
+/// least as much as the rest (`HARD_CARE`), or his family called you about
+/// it (a family call's question: "how long until I'm out there?").
+pub fn costs(w: &World, s: &Scene, g: Group) -> bool {
+    let cares = pitch::typed_cares(w, s).unwrap_or([1.0; 7]);
+    cares[g as usize] >= HARD_CARE || crate::world::folk::reach::family_about(s).is_some_and(|x| x.1 == g)
+}
+
 /// Whoever hears a recruit's talk for his case: him, and his family in the
 /// room.
 fn hearers(w: &World, s: &Scene, room: &Room) -> Vec<Them> {
@@ -169,10 +185,31 @@ pub fn chip(w: &mut World, s: &Scene, kind: Kind) -> Vec<Them> {
 /// his case hears it, once a kind a year, made real in `recruit::apply`.
 pub fn read(w: &World, s: &Scene, room: &Room, acts: &[Act], wants: &[Want], promised: &[String], t: &mut Turn) {
     let Some(x) = recruit::with(w, s) else { return };
-    let cares = pitch::typed_cares(w, s).unwrap_or([1.0; 7]);
     let who = hearers(w, s, room);
     let group_of_want = |k: Option<u8>| k.and_then(|k| wants.get(k as usize)).and_then(|v| recruit::group_of(v.kind));
-    let mut groups: Vec<Group> = Vec::new();
+    // The promise the line refuses and couldn't have backed: the kind the
+    // decline names or, naming none, a start when the line touches his
+    // playing time ("I'm not getting into money today" puts a topic off).
+    let on_time = t
+        .hits
+        .iter()
+        .any(|h| recruit::on_case(&x, h.hit.on) && recruit::group_for(&h.hit.item, wants) == Some(Group::PlayingTime));
+    let refused = acts
+        .iter()
+        .find_map(|a| match a {
+            Act::Decline(k) => Some(k.trim()),
+            _ => None,
+        })
+        .and_then(|k| if k.is_empty() { on_time.then_some(ANY_PROMISE) } else { Some(k) })
+        .filter(|k| !promised.iter().any(|p| p == k))
+        .and_then(|k| pitch::unbacked(w, s, k, BACKED));
+    // Each part of his choice the line was straight on, and whether a fact
+    // it gave backs it.
+    let mut groups: Vec<(Group, bool)> = Vec::new();
+    let mut add = |g: Group, fact: bool| match groups.iter_mut().find(|e| e.0 == g) {
+        Some(e) => e.1 |= fact,
+        None => groups.push((g, fact)),
+    };
     for k in 0..t.hits.len() {
         let h = &t.hits[k].hit;
         // A jab at him or his people stays a jab (item 4).
@@ -183,27 +220,37 @@ pub fn read(w: &World, s: &Scene, room: &Room, acts: &[Act], wants: &[Want], pro
             continue;
         }
         let Some(g) = recruit::group_for(&h.item, wants) else { continue };
-        // A fact said for it that isn't so makes it a lie, not a hard truth.
-        let lie = t.claims.iter().any(|(f, tr)| *tr == Truth::False && group_of_want(f.want) == Some(g));
-        if lie || !pitch::straight_backed(w, s, g) {
+        // The facts the line gives for it, or for nothing named: one that
+        // isn't so makes it a lie, not a hard truth; one the game can't
+        // prove false backs it ("we're not a playoff team yet"), as your
+        // weak proof there does. A sting on his playing time from a
+        // promise you refuse and couldn't have backed is that refusal's.
+        let linked = |f: &Stated| f.want.is_none() || group_of_want(f.want) == Some(g);
+        let lie = t.claims.iter().any(|(f, tr)| *tr == Truth::False && linked(f));
+        let said = t.claims.iter().any(|(f, tr)| *tr != Truth::False && linked(f));
+        let refusing = g == Group::PlayingTime && refused.is_some();
+        if lie || !(said || refusing || pitch::straight_backed(w, s, g)) {
             continue;
         }
         let sz = &mut t.hits[k];
         sz.hit.how = How::Straight;
         sz.trust = 0.0;
         sz.mood = 0.0;
-        if !groups.contains(&g) {
-            groups.push(g);
-        }
+        add(g, said);
     }
     // A fact that shuts him out, true on the room he can see, is a hard
     // truth about his role however the ear labelled the rest of the line
     // (the ear may hear it as a claim alone).
     let shut = t.claims.iter().any(|(f, tr)| *tr == Truth::True && shuts_out(x.id, f));
-    if shut && !groups.contains(&Group::PlayingTime) && pitch::straight_backed(w, s, Group::PlayingTime) {
-        groups.push(Group::PlayingTime);
+    if shut && pitch::straight_backed(w, s, Group::PlayingTime) {
+        add(Group::PlayingTime, true);
     }
-    for g in groups {
+    for (g, fact) in groups {
+        // "I won't promise you a starting job" stings with no fact: the
+        // refusal below, not a hard truth too.
+        if g == Group::PlayingTime && refused.is_some() && !fact {
+            continue;
+        }
         let pulls = t.hits.iter().any(|h| {
             recruit::on_case(&x, h.hit.on) && h.mood > 0.0 && recruit::group_for(&h.hit.item, wants) == Some(g)
         });
@@ -212,33 +259,17 @@ pub fn read(w: &World, s: &Scene, room: &Room, acts: &[Act], wants: &[Want], pro
             w,
             t,
             &who,
-            Straight {
-                kind,
-                group: g,
-                what: String::new(),
-                costs: cares[g as usize] >= HARD_CARE && !pulls,
-                lifts: Vec::new(),
-            },
+            Straight { kind, group: g, what: String::new(), costs: costs(w, s, g) && !pulls, lifts: Vec::new() },
         );
     }
-    let Some(said) = acts.iter().find_map(|a| match a {
-        Act::Decline(k) => Some(k.trim()),
-        _ => None,
-    }) else {
-        return;
-    };
-    let kind = if said.is_empty() { ANY_PROMISE } else { said };
-    if promised.iter().any(|k| k == kind) {
+    // One honest word on his playing time: "you won't start as a freshman,
+    // both our corners come back" is the hard truth, not a refusal too.
+    if t.honest.iter().any(|x| x.kind == Kind::Role) {
         return;
     }
-    if let Some(what) = pitch::unbacked(w, s, kind, BACKED) {
+    if let Some(what) = refused {
         let g = Group::PlayingTime;
-        push(
-            w,
-            t,
-            &who,
-            Straight { kind: Kind::Refusal, group: g, what, costs: cares[g as usize] >= HARD_CARE, lifts: Vec::new() },
-        );
+        push(w, t, &who, Straight { kind: Kind::Refusal, group: g, what, costs: costs(w, s, g), lifts: Vec::new() });
     }
 }
 

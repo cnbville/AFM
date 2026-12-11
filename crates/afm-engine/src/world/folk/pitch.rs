@@ -1570,7 +1570,7 @@ fn straight_on(w: &mut World, s: &mut Scene, t: &Talk, mut st: St, g: Group, pt:
         .push(format!("{}: you were straight with him. No pull, and he believes your word a little more.", g.name()));
     // Honesty that costs you builds his trust, on the same rule as a line
     // (talk arguments item 8): once a kind a year, when he weighs it.
-    if care(w, t)[g as usize] >= super::persona::talk::honest::HARD_CARE {
+    if super::persona::talk::honest::costs(w, s, g) {
         let kind = super::persona::talk::honest::Kind::of(g);
         if !super::persona::talk::honest::chip(w, s, kind).is_empty() {
             s.outcome.push(format!("{}: it cost you, and he trusts you a little more for it.", g.name()));
