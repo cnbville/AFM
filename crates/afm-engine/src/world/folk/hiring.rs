@@ -98,9 +98,9 @@ pub struct Talk {
     pub closed: Option<Date>,
     /// What was said, newest last.
     pub log: Vec<(Date, String)>,
-    /// You ended his interview without a decision on this day: his
-    /// patience runs from it, and your first offer finds it worn by the
-    /// weeks he waited (talk replies item 12).
+    /// You interviewed him on this day and made no offer: his patience
+    /// runs from it, and your first offer finds it worn by the weeks he
+    /// waited (talk replies item 12).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub waiting: Option<Date>,
     /// Haggling (talk replies item 15): his number now and his walk-away
@@ -184,8 +184,9 @@ pub fn haggled(w: &mut World, c: usize, role: Role, t: &Terms, number: f64) {
 pub const WAIT_WEAR: f32 = 0.03;
 pub const WAIT_WEAR_MAX: f32 = 0.3;
 
-/// You ended his interview without a decision (talk replies item 12): the
-/// talks with him open today, so his patience runs from now.
+/// You interviewed him and made no offer (talk replies item 12): the talks
+/// with him open today, so his patience runs from now. An interview holds
+/// no decision of yours: he only waits to hear.
 pub fn left_waiting(w: &mut World, c: usize, role: Role) {
     if w.coaches.get(c).is_none() {
         return;
@@ -194,7 +195,7 @@ pub fn left_waiting(w: &mut World, c: usize, role: Role) {
     let tk = talk_mut(w, c, role);
     if tk.waiting.is_none() {
         tk.waiting = Some(today);
-        tk.log.push((today, "You ended the interview without a decision.".into()));
+        tk.log.push((today, "You interviewed him. No offer yet.".into()));
     }
 }
 

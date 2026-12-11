@@ -191,6 +191,7 @@
 .cv-who b { font-size: 15px; }
 .cv-who .cv-tag { float: right; }
 .cv-who p { font-size: 12.5px; line-height: 1.4; color: var(--fg2); margin-top: 2px; }
+.cv-who p.cv-sign { font-style: italic; color: var(--fg3); }
 
 /* the deal on the table */
 .cv-deal { gap: 10px; }
