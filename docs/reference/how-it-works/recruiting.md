@@ -1,6 +1,6 @@
 # Recruiting: how it works today
 
-S5's fastest 1 in 1,000 owed 3 stars, not 4 (`times::SPEED_FLOOR`, a night proxy pick) over main 7c31319 on 2026-12-11.
+S5's fastest 1 in 1,000 owed 3 stars, not 4 (`times::SPEED_FLOOR`, a night proxy pick Cain confirmed the same day) over main 7c31319 on 2026-12-11.
 
 Term grades and the NCAA's progress rules for college players, and the academic report read from them (`world/grades.rs`) built over main 2e65343 on 2026-12-11.
 

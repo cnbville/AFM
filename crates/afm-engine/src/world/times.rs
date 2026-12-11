@@ -742,8 +742,9 @@ pub fn seen_links(p: &Person, s: &Seen) -> crate::links::Links {
 /// offers, and a timed gift already counts in the services' score
 /// (`recruiting::SERVICE_GIFT`), so the fastest 1 in 1,000 are owed 3
 /// like the rest of the fastest 1 in 100 and earn a fourth star on that
-/// score. Night proxy pick for Cain, the most realistic option, proposed,
-/// not confirmed (`docs/trials/fbs-two-stars-trace.md`).
+/// score. A night proxy pick, confirmed by Cain on 2026-12-11
+/// (`docs/handoff/decisions.md` section 50,
+/// `docs/trials/fbs-two-stars-trace.md`).
 pub(crate) const SPEED_FLOOR: u8 = 3;
 
 /// The stars a class's fastest timed kids are owed (S5): the fastest 1 in
@@ -823,7 +824,8 @@ mod tests {
 
     /// S5: the fastest 1 in 100 timed at a position are owed 3 stars, and
     /// the fastest 1 in 1,000 among them the same, never 4 (night proxy
-    /// pick, 2026-12-11); nobody past the count is owed a floor.
+    /// pick, confirmed by Cain 2026-12-11); nobody past the count is owed a
+    /// floor.
     #[test]
     fn speed_floors_owe_three_stars_to_the_fastest() {
         let wr = Position::WR.index();
