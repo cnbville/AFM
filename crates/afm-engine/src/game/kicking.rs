@@ -1993,6 +1993,7 @@ fn kick_sim<'a>(
         read_key: None,
         read_sit: false,
         read_at: 0.0,
+        drill_seen: 0,
         stunt: None,
         level: rules.level,
         mood,

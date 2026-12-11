@@ -8620,11 +8620,11 @@ fn rush_clock_read(results: &[afm_engine::game::GameResult]) {
 }
 
 /// AFM_GAPS=1, lane EG7 (the quarterback off script): dropbacks in and out
-/// of the pocket, as FTN charts it (`PlayRecord::out_of_pocket`: outside the
-/// tackle box at the throw or the sack, on the scramble drill, or
-/// scrambling), beside real NFL regular seasons 2023-25 (nflverse
-/// play-by-play with FTN charting, time to throw from Next Gen Stats
-/// participation; `afm/engine-gaps/tools/real_off_script.py.txt`). Real
+/// of the pocket, as FTN charts it (`PlayRecord::out_of_pocket`: he got
+/// outside the tackle box with the ball, or scrambled; lane D2), beside
+/// real NFL regular seasons 2023-25 (nflverse play-by-play with FTN
+/// charting, time to throw from Next Gen Stats participation;
+/// `afm/engine-gaps/tools/real_off_script.py.txt`). Real
 /// pressure is Next Gen Stats' flag (30% of dropbacks), wider than the
 /// engine's (PFR's, 22%), so its rows compare in shape only. The real
 /// column is the NFL's at every level.
