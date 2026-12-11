@@ -107,6 +107,10 @@ impl Tells for Facet {
 
 impl Acting for Facet {
     fn willing(&self, w: &World, him: Them, ask: &Request) -> Willing {
+        self.willing_given(w, him, ask, 0.0)
+    }
+
+    fn willing_given(&self, w: &World, him: Them, ask: &Request, put_up: f64) -> Willing {
         match ask {
             // A prospect in your interview room goes to the board.
             Request::Whiteboard => match him {
@@ -121,7 +125,7 @@ impl Acting for Facet {
                 Them::Agent(_) => Willing::Yes,
                 _ => Willing::No,
             },
-            _ => Asks.willing(w, him, ask),
+            _ => Asks.willing_given(w, him, ask, put_up),
         }
     }
 
