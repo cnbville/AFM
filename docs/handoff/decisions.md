@@ -641,6 +641,14 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 - **Asked:** the trace "FBS classes lean on 2-stars" (`docs/trials/fbs-two-stars-trace.md`, PR 1064) asked Cain: "Should the fastest 1 in 1,000 at a position be owed 3 stars instead of 4? My pick: yes." S5 as Cain worded it (2026-10-26): "a 2-star whose timed mix is the fastest 1 in 100 at his position becomes a 3 or 4-star, and the fastest 1 in 1,000 becomes a 4-star".
 - **Proxy pick (2026-12-11, Cain asleep; his night rule, the most realistic option; Cain to confirm):** yes. The fastest 1 in 100 timed at a position are owed 3 stars, the fastest 1 in 1,000 the same (`times::SPEED_FLOOR`); a fourth star comes from the services' own score, where a timed gift counts. Why: owed 4, about 235 kids a class against a 4-star tier of 257 to 372, so speed alone picked 143 of the class of 2027's 257 4-stars (56%) on the seed 411 world, and as many of the services' own 4-stars stepped down; real 4-star lists are led by film and offers. Read on the same rows, labels alone: 0 4-stars by a floor, the FBS mix unchanged (32.0% 2-stars or fewer). It would replace S5's "the fastest 1 in 1,000 becomes a 4-star"; it goes in the superseded table once Cain confirms.
 
+## 51. One talk with a man at a time (Cain's ask, 2026-12-10)
+
+- **Asked (Cain, 2026-12-10, 20:55 UTC):** "if i start a second convo with the same person, the first should be wrapped up, it breaks the immersion of the players/me being somewhere specific".
+- **Changes:** when a talk begins, every other talk under way with someone in its room wraps up the way a goodbye ends it, with what it came to kept (a recruit's talk by its own rule from before: your case stands as you left it). A check-in no longer reopens the one-on-one in your office, and a talk from his page no longer reopens a check-in held at a stop.
+- **Not asked (real life settles it):** a man is in one conversation at a time; a talk you spoke in counts when it ends, one you never spoke in lands nothing; Talk again on the office talk under way is that same talk; a talk set for later hasn't begun and stays.
+- **Proposed, not confirmed:** a room of people (the team, a position room, the council, your staff, the parents, a camp's coaches) is no one man's talk, so it neither wraps up nor is wrapped up by a talk with one of them.
+- **Built** 2026-12-10, merged 2026-12-11 (PR 1033; `persona::talk::wrap::for_new`, `wrap::up`; how it works: `docs/reference/how-it-works/live-talks.md`, "One talk with a man at a time").
+
 ## Superseded decisions
 
 | Old | Replaced by | When |
