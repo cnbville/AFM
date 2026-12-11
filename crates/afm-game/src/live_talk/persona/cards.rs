@@ -8,7 +8,7 @@ use afm_engine::world::folk::persona::negotiate;
 use afm_engine::world::folk::persona::room::{Channel, Group, Place, Room, Seat};
 use afm_engine::world::folk::persona::talk::{self, Parts, channels, items, store, who};
 use afm_engine::world::folk::persona::wants::Boil;
-use afm_engine::world::folk::persona::{Them, crowd, office};
+use afm_engine::world::folk::persona::{Them, crowd, floor, office};
 use afm_engine::world::folk::scene::{Scene, Who};
 use afm_engine::world::folk::{self as folk, Team, claims, ties};
 use afm_engine::world::pronoun::{self, Pro};
@@ -543,6 +543,14 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
                 .into(),
         );
     }
+    // The man who stands up to ask the room's question (group meetings GM2,
+    // item 1): he asks it for the men who share it, his own way.
+    if group && let Some(a) = t.crowd.as_ref().and_then(|c| c.asked.as_ref()).filter(|a| a.who == him) {
+        stakes.push(format!(
+            "You stand up to ask the coach the question below for {}: ask it once, as a question, in your own words ({}); it's theirs as much as yours",
+            a.for_whom, a.tone
+        ));
+    }
     // On a card of someone who speaks for him, he is "the one you speak
     // for" (lane WA2).
     let room_words: Vec<String> = room
@@ -562,25 +570,79 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
     // a coordinator asked where he stood on four lines of five).
     let open = store::open(w, s.id);
     let on_table = open.and_then(|o| o.asking());
+    // In a room the question on the table is the room's (group meetings
+    // GM2): the man who stood up to ask it on the last line, for the men
+    // who share it.
+    // Only a player hears it as the room's: the staff along the wall
+    // doesn't ask the floor's questions.
+    let room_q =
+        open.and_then(floor::on_table).filter(|_| crowd::plays(room) && crowd::listeners(room).any(|x| x == him));
     // Taken up by the coach (the ear heard no dodge), the ask on the table
     // is answered, and asked again it's the same question (the talks
     // audit, 2026-11-16: "You're already my first pick at DT", then "do I
-    // have a real role on this D-line or not?").
-    let pressing = on_table.is_some() && t.dodged;
-    let asked_before: Vec<String> = open
-        .map(|o| {
-            o.raised
-                .iter()
-                .filter(|k| !pressing || Some(**k) != on_table)
-                .map(|k| said.say(&talk::ask_words_of(w, him, *k)))
-                .collect()
-        })
-        .unwrap_or_default();
+    // have a real role on this D-line or not?"). Dodged, only the man who
+    // asked it may press it.
+    let pressing = on_table.is_some() && t.dodged && room_q.is_none_or(|q| q.who == him);
+    let asked_before: Vec<String> = match open.filter(|_| crowd::plays(room)) {
+        // In a room the questions asked so far are the room's, each its own
+        // man's (GM2): before this every ask in the meeting came back as the
+        // answering man's own ("he asks about his development").
+        Some(o) => o
+            .room_asks
+            .iter()
+            .filter(|a| !(pressing && room_q.is_some_and(|q| q.who == a.who && q.line == a.line)))
+            .map(|a| {
+                if a.who == him {
+                    said.say(&a.words)
+                } else {
+                    format!("{} asked {}", channels::name(w, a.who), floor::question(&a.words))
+                }
+            })
+            .collect(),
+        None => open
+            .map(|o| {
+                o.raised
+                    .iter()
+                    .filter(|k| !pressing || Some(**k) != on_table)
+                    .map(|k| said.say(&talk::ask_words_of(w, him, *k)))
+                    .collect()
+            })
+            .unwrap_or_default(),
+    };
     let mut heard: Vec<String> = say.heard.iter().map(|x| coach_pro.say(x)).collect();
-    if on_table.is_some() && !pressing {
-        heard.push(pronoun::you(w).say(
-            "He answered the question you asked him on your last line: take his answer, doubt it, or ask about what he just said, and don't ask your question again",
-        ));
+    let answered_room = t.crowd.as_ref().and_then(|c| c.answered.as_ref());
+    match room_q {
+        // The coach's line answered the room's question: the man who asked
+        // it takes the answer; any other man answers it as one who wanted to
+        // know, or as one it wasn't for.
+        Some(q) if answered_room.is_some() => {
+            let asker = channels::name(w, q.who);
+            let reached = answered_room.is_some_and(|a| a.men.contains(&him));
+            let note = if q.who == him {
+                "He answered the question you asked for your teammates on your last line: take his answer, doubt it, or ask about what he just said, and don't ask it again".to_string()
+            } else if reached && answered_room.is_some_and(|a| a.whole) && !q.men.contains(&him) {
+                format!(
+                    "Answering {asker}, he spoke for the whole staff, your own coach too: react to it as a man who wanted to know about his coach, and don't ask about him again"
+                )
+            } else if reached {
+                format!(
+                    "He answered the question {asker} asked, one you share: react to his answer as one of the men who wanted to know, and don't ask it again"
+                )
+            } else {
+                format!(
+                    "He answered the question {asker} asked for the room; it wasn't yours, and you don't ask it again"
+                )
+            };
+            heard.push(coach_pro.say(&note));
+        }
+        Some(_) => {}
+        None => {
+            if on_table.is_some() && !pressing {
+                heard.push(coach_pro.say(
+                    "He answered the question you asked him on your last line: take his answer, doubt it, or ask about what he just said, and don't ask your question again",
+                ));
+            }
+        }
     }
     let mut released: Vec<String> = say.released.iter().map(|x| about_them(said, x)).collect();
     // Said for the room, the room's answer is "we": "They'll do it" on the

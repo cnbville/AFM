@@ -186,6 +186,11 @@ pub fn weight(w: &World, on: Them, item: &Item, wants: &[Want]) -> Option<f32> {
         }
         Item::Point(key) => {
             let Them::Player(id) = on else { return None };
+            // A question his room asked and you left open (group meetings
+            // GM2, item 3).
+            if super::super::floor::is_key(key) {
+                return super::super::floor::weight(w, id, key);
+            }
             let i = folk::person(w, id)?;
             let k = claims::Kind::from_key(key)?;
             let p = claims::player(w, i).get(k)?.clone();
