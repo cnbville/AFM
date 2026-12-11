@@ -145,14 +145,32 @@ fn a_fake_punt_is_played_by_the_punt_units() {
         for g in 0..32 {
             let (h, a) = ((g % 16) * 2, (g % 16) * 2 + 1);
             let res = quick_game(&teams[h], &teams[a], level, 7_300_003 + g as u64);
+            // A punter who leaves the game (hurt, pulled for a concussion
+            // check or thrown out) is replaced by the kicker, as real teams
+            // do (`Side::punter`), so a fake after it has the kicker in his
+            // place (NFL game 28 since the fastest receiver lines up deep:
+            // the punter hurt, a fake 22 plays later).
+            let left: HashSet<u32> = res
+                .injuries
+                .iter()
+                .map(|(_, i)| i.id)
+                .chain(res.checks.iter().map(|c| c.1))
+                .chain(res.stats.plays.iter().flat_map(|r| r.fire.ejected.iter().copied()))
+                .collect();
             for r in res.stats.plays.iter().filter(|r| r.call_why.starts_with("a fake punt") && r.kind == PlayType::Run)
             {
                 fakes += 1;
                 let o = [h, a][r.offense];
                 let pos = |id: u32| teams[o].players.iter().find(|p| p.id == id).map(|p| p.position);
+                let stand_in =
+                    teams[o].players.iter().filter(|p| p.position == Position::P).all(|p| left.contains(&p.id));
+                let legs: &[Position] = if stand_in { &[Position::P, Position::K] } else { &[Position::P] };
                 assert_eq!(r.on_field[0].len(), 11, "{level:?} game {g}: the punt team");
                 assert_eq!(r.on_field[1].len(), 11, "{level:?} game {g}: the return team");
-                assert!(r.on_field[0].iter().any(|&id| pos(id) == Some(Position::P)), "{level:?} game {g}: no punter");
+                assert!(
+                    r.on_field[0].iter().any(|&id| pos(id).is_some_and(|p| legs.contains(&p))),
+                    "{level:?} game {g}: no punter"
+                );
                 assert!(
                     r.on_field[0].iter().all(|&id| pos(id) != Some(Position::QB)),
                     "{level:?} game {g}: a quarterback"
