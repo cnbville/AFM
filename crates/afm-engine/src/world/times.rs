@@ -733,10 +733,23 @@ pub fn seen_links(p: &Person, s: &Seen) -> crate::links::Links {
     crate::links::measure(p.player.position, &p.player.body, &grown, p.player.game.recovery)
 }
 
+/// The stars S5's speed floor owes: 3. The fastest 1 in 1,000 at a
+/// position were owed 4 until 2026-12-11. That was about 235 kids a class
+/// against a 4-star tier of 257 to 372, so even among the kids the
+/// services rate, speed alone picked 143 of the class of 2027's 257
+/// 4-stars (56%) on the seed 411 world, and as many of the services' own
+/// 4-stars stepped down to 3. Real 4-star lists are led by film and
+/// offers, and a timed gift already counts in the services' score
+/// (`recruiting::SERVICE_GIFT`), so the fastest 1 in 1,000 are owed 3
+/// like the rest of the fastest 1 in 100 and earn a fourth star on that
+/// score. Night proxy pick for Cain, the most realistic option, proposed,
+/// not confirmed (`docs/trials/fbs-two-stars-trace.md`).
+pub(crate) const SPEED_FLOOR: u8 = 3;
+
 /// The stars a class's fastest timed kids are owed (S5): the fastest 1 in
 /// 100 at his position on the recorded burst-and-speed mix (S2b) at least
-/// 3 stars, 1 in 1,000 at least 4. `class` counts the class at each
-/// position; the result is each kid's floor, by people index.
+/// `SPEED_FLOOR`, the fastest 1 in 1,000 the same. `class` counts the
+/// class at each position; the result is each kid's floor, by people index.
 pub(crate) fn speed_floors(
     w: &World,
     kids: &[usize],
@@ -762,13 +775,22 @@ pub(crate) fn speed_floors(
     for (k, mix, i) in timed {
         by_pos[k].push((mix, i));
     }
+    floors_by_speed(by_pos, class)
+}
+
+/// S5's floors from each position's timed kids, (play-speed mix, people
+/// index) by position: the fastest 1 in 100 of the class at his position
+/// are owed `SPEED_FLOOR` stars, ties to the lower index.
+fn floors_by_speed(
+    mut by_pos: Vec<Vec<(f64, usize)>>,
+    class: &[f64; POSITION_COUNT],
+) -> std::collections::HashMap<usize, u8> {
     let mut out = std::collections::HashMap::new();
     for (k, list) in by_pos.iter_mut().enumerate() {
         list.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-        let n = class[k];
-        let (four, three) = ((n / 1000.0).round() as usize, (n / 100.0).round() as usize);
-        for (r, &(_, i)) in list.iter().enumerate().take(three) {
-            out.insert(i, if r < four { 4 } else { 3 });
+        let owed = (class[k] / 100.0).round() as usize;
+        for &(_, i) in list.iter().take(owed) {
+            out.insert(i, SPEED_FLOOR);
         }
     }
     out
@@ -797,5 +819,25 @@ mod tests {
         assert!((5.0..5.35).contains(&guard), "{guard}");
         // Hand times run fast, and a school's own listing faster still.
         assert!(HAND_FAST > 0.2 && SCHOOL_FAST.0 > 0.0);
+    }
+
+    /// S5: the fastest 1 in 100 timed at a position are owed 3 stars, and
+    /// the fastest 1 in 1,000 among them the same, never 4 (night proxy
+    /// pick, 2026-12-11); nobody past the count is owed a floor.
+    #[test]
+    fn speed_floors_owe_three_stars_to_the_fastest() {
+        let wr = Position::WR.index();
+        let mut class = [0.0; POSITION_COUNT];
+        // 2,000 receivers in the class: 20 floors, 2 of them the fastest 1 in 1,000.
+        class[wr] = 2_000.0;
+        let mut by_pos = vec![Vec::new(); POSITION_COUNT];
+        // 30 timed receivers, slowest first: index 100 + r runs a mix of 90 - r.
+        by_pos[wr] = (0..30usize).rev().map(|r| (90.0 - r as f64, 100 + r)).collect();
+        let floors = floors_by_speed(by_pos, &class);
+        assert_eq!(SPEED_FLOOR, 3);
+        assert_eq!(floors.len(), 20);
+        assert!(floors.values().all(|&f| f == SPEED_FLOOR));
+        assert!((100..120).all(|i| floors.contains_key(&i)));
+        assert!(!floors.contains_key(&120));
     }
 }

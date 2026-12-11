@@ -36,7 +36,6 @@ Agreed 2026-12-06 (decisions section 40, `docs/design/talk-arguments.md`). WA1 (
 |---|---|---|---|
 | WA2 | Parents, guardians, the caller on the line and agents speak as themselves. Every card shows real standing (offers, ranking, market) | Not started | Nothing (WA1 merged) |
 | WA3 | Honesty that costs you builds a recruit's trust | Not started | WA2 |
-| WA4 | The weighing in your players' one-on-ones and team rooms | Not started | Nothing (WA1 merged) |
 | WA5 | The weighing for staff, bosses, boosters, agents, GMs and the press. Negotiation's true points move into it with the same results | Not started | Nothing (WA1 merged) |
 
 ## 2c. Group meetings that feel alive (GM1-GM5)
@@ -45,7 +44,7 @@ Agreed 2026-12-10, 21:47 UTC ("agree on all"; decisions section 46, `docs/design
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| GM2 | Questions from what's at stake, the answer counted for everyone who shares it, open questions that stay open | Not started | Nothing (GM1 merged); never beside WA4 |
+| GM2 | Questions from what's at stake, the answer counted for everyone who shares it, open questions that stay open | Not started | Nothing (GM1 and WA4 merged); WA4's ear changes for it are in `docs/design/talk-arguments.md` section 12 |
 | GM3 | Body language, the spokesman's own story | Not started | Nothing (GM1 merged) |
 | GM4 | A typed meeting moves the portal lean, everyone who held back comes, the word gets out, the men who weren't there | Not started | GM2 |
 | GM5 | Your position coach speaks, your staff in the room | Not started | Nothing (GM1 merged) |

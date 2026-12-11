@@ -430,6 +430,9 @@ pub struct VoiceCard {
     pub may_name: Vec<Tagged>,
     /// What the game released this turn (`ear::Say::released`).
     pub released: Vec<String>,
+    /// This line ends the talk on its time (`cards::ending`): his answer,
+    /// then his goodbye. Empty while the talk goes on.
+    pub ending: String,
     /// What the coach just did, for him to react to (`ear::Say::heard`).
     pub heard: Vec<String>,
     /// His stance on a hard topic, in words.

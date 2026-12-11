@@ -576,8 +576,6 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
             "He answered the question you asked him on your last line: take his answer, doubt it, or ask about what he just said, and don't ask your question again",
         ));
     }
-    // The talk's last exchange (`Ends::Time`): he answers and says goodbye.
-    // On his card only, never the scene's own words.
     let mut released: Vec<String> = say.released.iter().map(|x| about_them(said, x)).collect();
     // Said for the room, the room's answer is "we": "They'll do it" on the
     // scene, "we'll do it" from the man who answers for them (the talks
@@ -588,16 +586,6 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
                 *r = format!("We{rest}");
             }
         }
-    }
-    if matches!(t.ends, Some(Ends::Time)) {
-        released.push(
-            match room.channel {
-                Channel::Phone => "The call is at its end: you answer, then say goodbye, with no new question",
-                Channel::Text => "That's your last text for now: you answer and sign off",
-                _ => "Time's up: you answer, then wrap it up and say goodbye, with no new question",
-            }
-            .into(),
-        );
     }
     VoiceCard {
         setting: voice_setting(w, s, room),
@@ -635,6 +623,7 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
             .chain(Team::seat(w).map(|t| Tagged { tag: "team".into(), text: t.name(w) }))
             .collect(),
         released,
+        ending: ending(room, t).into(),
         heard,
         stance: say.stance.map(|x| x.key().replace('_', " ")).unwrap_or_default(),
         tell: say.tell,
@@ -660,12 +649,40 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
         },
         coach_life: if group { Vec::new() } else { afm_engine::world::folk::persona::home::your_life(w) },
         landed: if group { String::new() } else { landed(w, me, him, t, &wants_all) },
-        weighed: if group { Vec::new() } else { say.weighed.clone() },
+        // In a room of your players the room's verdict (talk arguments
+        // lane WA4), whoever answers for it; any other room's stays off.
+        weighed: if group && !claims::check::roster::room_of_yours(s) { Vec::new() } else { say.weighed.clone() },
         habits: afm_engine::world::folk::persona::speech::habits(w, me, &folk::scene::your_name(w)),
         openers: openers(s),
         settled: settled(w, s),
         so_far: so_far(s),
         line: quoted(line),
+    }
+}
+
+/// How his line closes a talk whose time is up (`Ends::Time`): his answer,
+/// then his goodbye, the way a call or a sit-down really ends. On his card
+/// only, never the scene's own words, and on a line of its own, the last
+/// before the talk: kept in the list of what he says this turn, a call's
+/// goodbye came last behind a visit's yes and the voice left it off (the
+/// real-model replays, 2026-12-11: "Friday the 4th works for me, so put me
+/// down for it.", and the next line found the call over).
+pub fn ending(room: &Room, t: &Turn) -> &'static str {
+    if !matches!(t.ends, Some(Ends::Time)) {
+        return "";
+    }
+    // The real-model replays, 2026-12-11: told that the call ends here, he
+    // said goodbye but once said so ("this is the last call for now"); told
+    // only to wrap it up, he answered and left the goodbye off two times in
+    // three. He knows it ends, says goodbye, and doesn't say why.
+    match room.channel {
+        Channel::Phone | Channel::Through(_) => {
+            "the call is over after this line: answer what the coach just said, then say goodbye the way you'd hang up a call, as your last words, in your own words; ask nothing new, and don't say the call is ending, just end it"
+        }
+        Channel::Text => "this is your last text for now: answer, then sign off, and don't say why",
+        _ => {
+            "the talk is over after this line: answer what the coach just said, then say goodbye as your last words, in your own words; ask nothing new, and don't say the talk is ending, just end it"
+        }
     }
 }
 
@@ -990,6 +1007,16 @@ impl VoiceCard {
         if !self.asked_before.is_empty() {
             out.push_str("This turn: what you already asked earlier in this talk stays let go. Don't ask it, hint at it or say you're still waiting on it; answer what the coach just said.\n");
         }
+        // The very last before the talk: under what the game decided he
+        // says, the goodbye was read and left off ("Mornings are better,
+        // before I head to the weight room. Just text me first so I know
+        // it's you." closed a call in the real-model replay, 2026-12-11).
+        if !self.ending.is_empty() {
+            out.push_str(&format!(
+                "This line ends the talk, so these are your last words in it: {}.\n",
+                self.ending.trim().trim_end_matches('.')
+            ));
+        }
         out.push_str("</card>\n<talk_so_far>\n");
         for l in &self.so_far {
             let text = if l.who == "Scene" { his_side(&l.text) } else { l.text.clone() };
@@ -1032,14 +1059,19 @@ pub fn heard(w: &World, room: &Room, t: &Turn) -> String {
         parts.push(format!("a promise the game can't hold you to ({why})"));
     }
     // Each argument by its verdict (talk arguments item 5); a fact said for
-    // no want of his is a claim.
+    // no want of his is a claim. A room of your players weighs it as one
+    // (lane WA4).
+    let yours = matches!(room.channel, Channel::Group(Group::Team | Group::Position(_) | Group::Council));
     for a in &t.argued {
         use afm_engine::world::folk::persona::ear::Verdict;
-        parts.push(pro.say(match a.verdict {
-            Verdict::Known => "a true argument he knows",
-            Verdict::Trust => "an argument resting on your word",
-            Verdict::Made => "an argument he's heard from you already",
-            Verdict::Caught => "a claim he knows is false",
+        parts.push(pro.say(match (a.verdict, yours) {
+            (Verdict::Known, false) => "a true argument he knows",
+            (Verdict::Known, true) => "a true argument the room knows",
+            (Verdict::Trust, _) => "an argument resting on your word",
+            (Verdict::Made, false) => "an argument he's heard from you already",
+            (Verdict::Made, true) => "an argument the room has heard from you already",
+            (Verdict::Caught, false) => "a claim he knows is false",
+            (Verdict::Caught, true) => "a claim the room knows is false",
         }));
     }
     // A fact said for no want: a lie he caught as you said it reads as one
@@ -1050,7 +1082,7 @@ pub fn heard(w: &World, room: &Room, t: &Turn) -> String {
         t.argued.iter().filter(|a| a.verdict == afm_engine::world::folk::persona::ear::Verdict::Caught).count();
     let caught = t.caught.len().saturating_sub(argued_caught).min(loose);
     if caught > 0 {
-        parts.push("a claim he knows is false".into());
+        parts.push(pro.say(if yours { "a claim the room knows is false" } else { "a claim he knows is false" }));
     }
     if loose > caught {
         parts.push("a claim".into());
