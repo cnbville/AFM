@@ -622,10 +622,7 @@ fn an_incident_from_before_your_job_is_no_new_arrest() {
     courts::opens(&mut w);
     assert!(!w.folk.courts.open.iter().any(|c| c.id == old), "the old staff's incident opens no case");
     assert!(!w.folk.moods.iter().any(|x| x.0 == old), "nor an arrest's mood today");
-    assert!(
-        !w.folk.scenes[scenes..].iter().any(|s| s.a == u64::from(old)),
-        "nor a ruling in the morning"
-    );
+    assert!(!w.folk.scenes[scenes..].iter().any(|s| s.a == u64::from(old)), "nor a ruling in the morning");
     assert!(w.folk.courts.open.iter().any(|c| c.id == new), "one on your watch does");
     assert!(w.folk.courts.fresh.is_empty(), "each opens once");
     let n = w.folk.courts.open.len();
