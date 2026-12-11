@@ -138,6 +138,8 @@ fn what_hes_after_follows_the_job() {
     let paras = strings(&after["paras"]);
     assert!(paras.iter().any(|p| p.starts_with("The offensive coordinator job")), "{paras:?}");
     assert!(!paras.iter().any(|p| p.contains("a title and a clear next step")), "{paras:?}");
+    // The job he raised reads once, in his words, not again in a plain read's.
+    assert_eq!(paras.iter().filter(|p| p.starts_with("The offensive coordinator job")).count(), 1, "{paras:?}");
 }
 
 #[test]
@@ -224,7 +226,8 @@ fn a_point_is_raised_in_your_own_voice() {
     assert_eq!(says(Point::new(K::Suspended)), "How are you handling the suspension?");
     assert_eq!(says(Point::new(K::Ahead).text("what", "testing day")), "How are you getting ready for testing day?");
     assert_eq!(says(Point::new(K::TestingDay)), "How did you feel about your testing numbers?");
-    assert_eq!(says(Point::new(K::Effort).state("prep", "unprepared")).contains("come in unprepared"), true);
+    let effort = says(Point::new(K::Effort).state("prep", "unprepared"));
+    assert!(effort.contains("come in unprepared"), "{effort}");
     assert!(tp::idea(&Point::new(K::PromiseOpen)).is_none(), "your word is raised as your word");
     for k in K::ALL.iter().copied().filter(|&k| tp::talkable(k)) {
         if let Some(x) = tp::idea(&Point::new(k)) {

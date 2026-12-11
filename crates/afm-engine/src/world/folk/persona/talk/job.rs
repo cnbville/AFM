@@ -323,10 +323,7 @@ impl Job {
                 }
                 _ => format!("{}: {}", self.words(), self.step_words()),
             },
-            WantKind::Scheme => match self.calls_words() {
-                Some(x) => format!("your say in the {}: {x}", self.side().unwrap_or("scheme")),
-                None => return None,
-            },
+            WantKind::Scheme => format!("your say in the {}: {}", self.side().unwrap_or("scheme"), self.calls_words()?),
             WantKind::Money => format!("the pay: {}", self.pay_words()),
             WantKind::Security => match self.now {
                 Now::Job(..) => "years on the deal: you'd be leaving a job to take this one".into(),

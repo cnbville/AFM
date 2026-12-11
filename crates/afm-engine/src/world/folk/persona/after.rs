@@ -136,7 +136,10 @@ pub fn read(w: &World, scene: u32, him: Them, wants: &[Want]) -> After {
         push(named(*k, true));
     }
     let n = if sharp >= SHARP { 3 } else { 2 };
-    for x in top.iter().take(n) {
+    // Each want once: one he raised is already there in his own words, and
+    // a plain read's words for it differ ("the offensive coordinator job"
+    // beside "the offensive coordinator job and calling plays").
+    for x in top.iter().take(n).filter(|x| !raised.contains(&x.kind)) {
         push(if sharp < PLAIN { vague(x.kind).into() } else { named(x.kind, sharp >= SHARP) });
     }
     let first = raised.first().copied().or_else(|| top.first().map(|x| x.kind));
