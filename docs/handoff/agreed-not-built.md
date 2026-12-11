@@ -49,7 +49,6 @@ Agreed 2026-12-10, 23:20 UTC ("agreed"; decisions section 48, `docs/design/talk-
 |---|---|---|---|
 | TD3 | Your lead: the ear hears your direction, the talk keeps it, his asks wait for their moment, his card follows the talk (items 1, 2, 6, 7) | Not started | Nothing (TD1 and GM1 merged) |
 | TD5 | He chooses what to say and asks you back (items 9, 10) | Not started | Nothing (TD4 merged) |
-| TD6 | A coach knows his own coaching (item 14) | Not started | Nothing (TD2 merged) |
 | TD7 | What he'll do: whether a man does what you ask is weighed from his makeup, the power between you and what's in it for him; your own people say yes to the head coach (items 16, 17) | Not started | Nothing (TD1 merged) |
 | TD8 | Deals and his recruits: an offer that asks something back, weighed as one deal; ask a coach you're hiring to bring his recruits (items 18, 20) | Not started | TD7 and TD9 |
 | TD9 | Recruits follow their recruiter when any coach changes schools (item 19) | Not started | Nothing |
