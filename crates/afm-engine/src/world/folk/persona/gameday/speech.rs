@@ -25,7 +25,7 @@ use crate::world::World;
 pub fn move_of(how: How) -> Move {
     match how {
         How::Reassured | How::Flattered | How::Staked => Move::Praise,
-        How::Respected => Move::Straight,
+        How::Respected | How::Straight => Move::Straight,
         How::Stung | How::Insulted => Move::Criticize,
         How::Doubted | How::Pressed => Move::Challenge,
         How::Threatened => Move::Warn,

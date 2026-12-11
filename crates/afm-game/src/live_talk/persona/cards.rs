@@ -364,11 +364,13 @@ fn landed(w: &World, me: Them, him: Them, t: &Turn, wants: &[afm_engine::world::
     let c = pronoun::you(w);
     let theirs = format!("{} ", pronoun::of(w, him).his());
     let size = |h: &Sized| h.trust + h.mood;
-    // A fair challenge (`How::Pressed`) counts however small its weight.
+    // A fair challenge (`How::Pressed`) and a straight answer
+    // (`How::Straight`, talk arguments lane WA3) count however small their
+    // weight.
     let his = |h: &&Sized| {
         (h.hit.on == me || h.hit.on == him)
             && h.hit.item != Item::Manner
-            && (size(h).abs() > 0.005 || h.hit.how == How::Pressed)
+            && (size(h).abs() > 0.005 || matches!(h.hit.how, How::Pressed | How::Straight))
     };
     let yours = |x: String, of: &str| if son { x } else { x.replace(of, "your ") };
     let what = |item: &Item| -> String {
@@ -400,6 +402,7 @@ fn landed(w: &World, me: Them, him: Them, t: &Turn, wants: &[afm_engine::world::
             How::Doubted => format!("{} doubt{} you{on}", c.he(), c.s()),
             How::Threatened => format!("it feels like a threat{on}"),
             How::Pressed => format!("{} presses you{on}, and your own numbers back {}", c.he(), c.him()),
+            How::Straight => format!("{} level{} with you{on}", c.he(), c.s()),
         }
     };
     let mut parts: Vec<String> = Vec::new();
@@ -409,6 +412,9 @@ fn landed(w: &World, me: Them, him: Them, t: &Turn, wants: &[afm_engine::world::
         parts.push(say(h));
     }
     if let Some(h) = hits.iter().find(pressed) {
+        parts.push(say(h));
+    }
+    if let Some(h) = hits.iter().find(|h| h.hit.how == How::Straight) {
         parts.push(say(h));
     }
     if let Some(h) = hits.iter().filter(|h| size(h) < 0.0 && !pressed(h)).min_by(|a, b| size(a).total_cmp(&size(b))) {
@@ -728,6 +734,10 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
             .map(|l| l.card().iter().map(|x| pronoun::you(w).say(x)).collect())
             .unwrap_or_default()
     };
+    // Where the coach has taken the talk (talk direction lane TD3, item 2),
+    // in the coach's own pronouns.
+    let direction: Vec<String> =
+        if group { Vec::new() } else { t.direction.card().iter().map(|x| pronoun::you(w).say(x)).collect() };
     if group {
         stakes.push(
             "You're answering in front of the room, for the group: what the room feels and will do, never your own role, snaps, money or contract"
@@ -896,6 +906,7 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
         stakes,
         leverage,
         lead,
+        direction,
         respect: talk::leverage::respect_words(w, holder),
         room: room_words,
         swears,
@@ -1125,7 +1136,7 @@ impl VoiceCard {
             &self.known_you,
         );
         put("Where you stand (true, and you know all of it already)", &self.standing.join(". "));
-        put("What this talk is to you (play toward it)", &self.stakes.join(". "));
+        put("What this talk is to you", &self.stakes.join(". "));
         if !self.leverage.is_empty() {
             out.push_str(
                 "Your leverage (true, and you know all of it already: carry yourself by it, never say it as a list):\n",
@@ -1137,6 +1148,12 @@ impl VoiceCard {
         if !self.lead.is_empty() {
             out.push_str("Who leads this talk (how you carry yourself in it):\n");
             for x in &self.lead {
+                out.push_str(&format!("~ {}.\n", x.trim().trim_end_matches('.')));
+            }
+        }
+        if !self.direction.is_empty() {
+            out.push_str("Where the coach is taking the talk (answer inside it):\n");
+            for x in &self.direction {
                 out.push_str(&format!("~ {}.\n", x.trim().trim_end_matches('.')));
             }
         }
@@ -1385,6 +1402,16 @@ pub fn heard(w: &World, room: &Room, t: &Turn) -> String {
     if !t.promised.is_empty() || !t.pledged.is_empty() {
         parts.push("a promise".into());
     }
+    // Honesty that costs you (talk arguments lane WA3): a promise you
+    // wouldn't make because you couldn't back it, a hard truth the world
+    // backs on a part of his choice.
+    for x in &t.honest {
+        use afm_engine::world::folk::persona::talk::honest::Kind as Honest;
+        parts.push(match x.kind {
+            Honest::Refusal => format!("a promise you won't make ({})", x.what),
+            _ => format!("straight talk on {}", afm_engine::text::lower(x.group.name())),
+        });
+    }
     // A promise the game can't hold you to, with why (custom promises lane
     // PW2): it stays a talking point.
     for why in &t.unheld {
@@ -1442,6 +1469,10 @@ pub fn heard(w: &World, room: &Room, t: &Turn) -> String {
     // holding more of the power (talk direction lane TD1).
     if t.past_lead {
         parts.push(format!("you pushed past {} lead", pro.his()));
+    }
+    // Where your line took the talk (talk direction lane TD3, item 1).
+    if let Some(x) = t.steered.heard() {
+        parts.push(pro.say(&x));
     }
     if t.dodged {
         parts.push(format!("you didn't answer {} question", pro.his()));

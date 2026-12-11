@@ -79,6 +79,9 @@ fn base(w: &World, on: Them, how: How) -> (f32, f32) {
         // A fair challenge (leverage lane LV1): no trust lost, since his
         // own numbers back you, and a little weight on his mood.
         How::Pressed => (0.0, PRESSED_MOOD),
+        // Straight with him (talk arguments lane WA3): set after the sizing
+        // on a recruit's hard truth, so never sized here; no pull, no cost.
+        How::Straight => (0.0, 0.0),
     }
 }
 

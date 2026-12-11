@@ -1884,13 +1884,19 @@ fn one_on_one_open(w: &mut World, s: &mut Scene) {
     // up to you.
     let lead = tp::leads(&sheet)
         .filter(|p| Topic::Point(p.kind) != topic && (!(asked || exit) || p.kind == PointKind::Arrest));
+    // His own business in a talk you called (talk direction lane TD3,
+    // item 6): in a talk you can type in, he waits for you to open it, and
+    // says it at his moment (`talk::held_moment`).
+    let mut his_own = false;
     if let Some((k, known)) = lead.map(|p| (p.kind, p.known)) {
         if known {
+            his_own = !(asked || exit);
             topic = Topic::Point(k);
         } else if k.is_life() && opens_up(w, i, s.id, topic.subject() == Subject::Life) {
             super::life::tell(w, id, super::life::event_of(k));
             sheet = claims::player(w, i);
             if sheet.known().any(|p| p.kind == k) {
+                his_own = !(asked || exit);
                 topic = Topic::Point(k);
             }
         }
@@ -2037,10 +2043,12 @@ fn one_on_one_open(w: &mut World, s: &mut Scene) {
     let mut q = point.as_ref().and_then(|p| tp::question(w, i, p)).map(|q| (q, false));
     if q.is_none() && free {
         q = tp::job_question(w, i).map(|q| (q, true));
+        his_own |= q.is_some();
         if q.is_none()
             && let Some(a) = super::parts::asks::of(w, i)
         {
             word = Some(a);
+            his_own = true;
             q = Some((super::parts::asks::question(w, i, a), false));
         }
     }
@@ -2064,10 +2072,16 @@ fn one_on_one_open(w: &mut World, s: &mut Scene) {
             super::parts::asks::mark(w, w.people[i].player.id, a);
         }
         add_answers(s, &q);
+        if his_own {
+            scene::hold_first(w, s, 0);
+        }
         return;
     }
     pen.put(w);
     add_picks(w, s, i, topic, &[]);
+    if his_own {
+        scene::hold_first(w, s, 0);
+    }
 }
 
 /// A move's bit in `Scene.c`: used in this talk.

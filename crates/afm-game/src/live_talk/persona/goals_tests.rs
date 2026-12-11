@@ -95,7 +95,7 @@ fn your_own_player_keeps_a_players_goals() {
     let lines = stakes::stakes(w, &s, Them::Player(him), &parts.wanting.wants(w, Them::Player(him)));
     let all = lines.join(" | ");
     assert!(all.contains("He's your coach: you play for him"), "{all}");
-    assert!(all.contains("What you care about, most first"), "{all}");
+    assert!(all.contains("What you want from it, most first"), "{all}");
     assert!(!all.contains("your job"), "{all}");
 }
 
@@ -132,10 +132,12 @@ fn he_answers_what_was_said_in_his_own_situation() {
     assert_eq!(v["state"], "done", "{v}");
     let card = last_voice(&f);
     assert!(!card.contains("What you ask the coach yourself"), "{card}");
-    // A plain line next: now he can bring up what's on his mind.
-    f.push(EAR, Ok(ear(vec![act("question", "", "Mood", "")], vec![], false)));
+    // A plain line next, with nothing asked of him: a pause, his moment to
+    // bring up what's on his mind (talk direction TD3: a question of yours
+    // gets his answer first).
+    f.push(EAR, Ok(ear(vec![], vec![], false)));
     f.push(VOICE, Ok(voice("Good, Coach. Where do I stand, though?", "")));
-    let v = say(&mut g, id, "How are you feeling about things?");
+    let v = say(&mut g, id, "Glad to hear it.");
     assert_eq!(v["state"], "done", "{v}");
     let card = last_voice(&f);
     // He raises his own concern once his heaviest unmet want is heavy enough.
@@ -247,8 +249,9 @@ fn an_ask_the_coach_takes_up_is_answered() {
     // (the talks audit, 2026-11-16: "You're already my first pick at DT",
     // then "do I have a real role on this D-line or not?").
     let mut asked = false;
-    for line in ["How are you doing?", "How's your week been?", "How are you holding up?", "How's it going?"] {
-        f.push(EAR, Ok(ear(vec![act("question", "", "Mood", "")], vec![], false)));
+    // Lines that ask him nothing: pauses, his moment (talk direction TD3).
+    for line in ["Good to see you.", "Glad the week went well.", "Good to hear.", "Alright."] {
+        f.push(EAR, Ok(ear(vec![], vec![], false)));
         f.push(VOICE, Ok(voice("Doing good, Coach.", "")));
         let v = say(&mut g, id, line);
         assert_eq!(v["state"], "done", "{v}");

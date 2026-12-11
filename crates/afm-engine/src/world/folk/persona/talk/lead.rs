@@ -343,9 +343,15 @@ impl Lead {
 }
 
 /// Your line put your own business on the table: something you ask of him,
-/// a decision of yours, a threat or a deadline.
+/// a decision of yours, a threat or a deadline, or you took the talk where
+/// you want it (talk direction lane TD3, item 1: "let's talk about
+/// recruiting", "we'll get to that later" in his meeting).
 pub fn pushes(reading: &Reading) -> bool {
-    reading.acts.iter().any(|a| matches!(a, Act::Request(_) | Act::Decision(_) | Act::Threat { .. } | Act::Deadline(_)))
+    !reading.steer.is_empty()
+        || reading
+            .acts
+            .iter()
+            .any(|a| matches!(a, Act::Request(_) | Act::Decision(_) | Act::Threat { .. } | Act::Deadline(_)))
 }
 
 /// He gave you the floor: his last line asked you something.

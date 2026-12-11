@@ -63,6 +63,19 @@ pub fn arguments(w: &World, s: &Scene, acts: &[Act], wants: &[Want], open: &Open
         let Act::Claim(st) = act else { continue };
         let Some(k) = st.want else { continue };
         let Some(g) = wants.get(k as usize).and_then(|v| recruit::group_of(v.kind)) else { continue };
+        // A fact said against that want (the ear heard a sting or a doubt
+        // on it) is no argument for it: a hard truth, which `honest` weighs
+        // (lane WA3). Before, a true "we went 4-8 last year" said for his
+        // wish to win made a point on it.
+        let against = t.hits[..ear_hits].iter().any(|h| {
+            recruit::on_case(&x, h.hit.on)
+                && matches!(h.hit.how, How::Stung | How::Doubted | How::Pressed)
+                && !matches!(h.hit.item, Item::Family | Item::Pride)
+                && recruit::group_for(&h.hit.item, wants) == Some(g)
+        }) || (g == Group::PlayingTime && super::honest::shuts_out(x.id, st));
+        if against {
+            continue;
+        }
         let truth = t.claims.iter().find(|(f, _)| f == st).map_or(Truth::Unknown, |c| c.1);
         let sees = claims::check::recruit::read(w, s, st).sees;
         let mut verdict = match (truth, sees) {

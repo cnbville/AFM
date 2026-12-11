@@ -212,7 +212,7 @@ pub fn stakes(w: &World, s: &Scene, him: Them, wants: &[Want]) -> Vec<String> {
         .collect();
     if !named.is_empty() {
         out.push(format!(
-            "What you care about, most first (what drives you, never a list to recite): {}",
+            "What you want from it, most first (raise these when the talk gets there or the coach gives you room; they drive you, never a list to recite): {}",
             named.join("; ")
         ));
     }
