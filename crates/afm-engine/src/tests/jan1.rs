@@ -135,6 +135,22 @@ fn a_college_job_on_jan1_fills_two_days_staff_first_with_an_interim_on_the_sidel
     }
     let times: Vec<(Date, u16)> = v.iter().map(at).collect();
     assert!(times.windows(2).all(|x| x[0] <= x[1]), "the takeover's meetings are in order: {times:?}");
+    // The captains come by one at a time (talk direction TD15): one
+    // meeting each, him alone, each at his own time.
+    let team = Team::College(p);
+    let caps: Vec<u32> =
+        crate::world::folk::takeover::captains_of(&w, team).into_iter().map(|i| w.people[i].player.id).collect();
+    let leaders: Vec<&Scene> = v.iter().filter(|s| s.kind == Kind::Leaders).collect();
+    let met: Vec<u32> = leaders.iter().filter_map(|s| crate::world::folk::takeover::one_leader(s)).collect();
+    assert_eq!(met, caps, "one meeting a captain");
+    let mut hours: Vec<(Date, u16)> = leaders.iter().map(|s| at(s)).collect();
+    hours.dedup();
+    assert_eq!(hours.len(), leaders.len(), "each at his own time");
+    for s in &leaders {
+        let room = crate::world::folk::persona::meetings::room(&w, s).expect("he is across");
+        assert_eq!(room.present.len(), 1, "{} alone", s.title);
+        assert!(!crate::world::folk::persona::meetings::is_group(s));
+    }
     assert_eq!(crate::world::folk::talks::week_budget(&w), 40.0, "the arrival week's people time");
 
     // December signees whose coach is gone may ask out; one let go.

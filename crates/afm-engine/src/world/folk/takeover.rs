@@ -450,7 +450,10 @@ fn schedule(w: &World, team: Team, _d0: Date) -> Vec<(i32, Kind, u64, String, St
                 "The state of the team".into(),
                 format!("{building}, the staff room, film on"),
             ));
-            v.push((4, Kind::Leaders, 0, "The captains and the room".into(), "Your office, one at a time".into()));
+            // The captains come by one at a time (talk direction TD15).
+            for (a, title) in one_by_one(w, team, false) {
+                v.push((4, Kind::Leaders, a, title, "Your office, one at a time".into()));
+            }
             v.push((4, Kind::Trainer, 0, "The trainer's report".into(), "The training room".into()));
             v.push((5, Kind::Academic, 0, "The academic and conduct report".into(), "The academic center".into()));
             v.push((5, Kind::FlightRisks, 0, "Who might leave".into(), "Your office".into()));
@@ -502,7 +505,9 @@ fn schedule(w: &World, team: Team, _d0: Date) -> Vec<(i32, Kind, u64, String, St
             ));
             v.push((4, Kind::Trainer, 0, "The trainer's report".into(), "The training room".into()));
             v.push((4, Kind::Academic, 0, "The conduct report".into(), "The security director's office".into()));
-            v.push((5, Kind::Leaders, 0, "Calling the team's leaders".into(), "Your office, on the phone".into()));
+            for (a, title) in one_by_one(w, team, true) {
+                v.push((5, Kind::Leaders, a, title, "Your office, on the phone".into()));
+            }
             v.push((5, Kind::FlightRisks, 0, "Who might want out".into(), "The general manager's office".into()));
             v.push((6, Kind::Booster, 0, String::new(), String::new()));
             v.push((7, Kind::Media, 0, "The beat reporters".into(), "The communications office".into()));
@@ -715,14 +720,12 @@ fn rush_schedule(w: &World, team: Team, first: Date) -> Vec<(i32, u16, Kind, u64
             ));
             v.push((1, h(7, 0), Kind::Trainer, 0, "The trainer's report".into(), "The training room".into()));
             v.push((1, h(8, 0), Kind::FlightRisks, 0, "Who might leave".into(), "Your office".into()));
-            v.push((
-                1,
-                h(9, 30),
-                Kind::Leaders,
-                0,
-                "The captains and the room".into(),
-                "Your office, one at a time".into(),
-            ));
+            // The captains come by one at a time between 9:30 and 11.
+            let caps = one_by_one(w, team, false);
+            let step = slot(caps.len());
+            for (k, (a, title)) in caps.into_iter().enumerate() {
+                v.push((1, h(9, 30) + step * k as u16, Kind::Leaders, a, title, "Your office, one at a time".into()));
+            }
             v.push((
                 1,
                 h(11, 0),
@@ -831,14 +834,11 @@ fn rush_schedule(w: &World, team: Team, first: Date) -> Vec<(i32, u16, Kind, u64
                 "The conduct report".into(),
                 "The security director's office".into(),
             ));
-            v.push((
-                1,
-                h(9, 30),
-                Kind::Leaders,
-                0,
-                "Calling the team's leaders".into(),
-                "Your office, on the phone".into(),
-            ));
+            let caps = one_by_one(w, team, true);
+            let step = slot(caps.len());
+            for (k, (a, title)) in caps.into_iter().enumerate() {
+                v.push((1, h(9, 30) + step * k as u16, Kind::Leaders, a, title, "Your office, on the phone".into()));
+            }
             v.push((
                 1,
                 h(11, 0),
@@ -1572,6 +1572,44 @@ fn tell_for_leader(w: &World, i: usize, msg: Message) -> String {
         Message::Honour => "He glances toward the back row, where the old coach's guys sit.".into(),
         _ => "He gives you nothing either way.".into(),
     }
+}
+
+/// A leaders' meeting with one man (talk direction TD15, item 28): the
+/// captains come by your office, or take your call, one at a time, so each
+/// has his own talk and hears only what you say to him. The scene's `a`
+/// carries this flag and his player id. A meeting without it (the high
+/// school seniors in the weight room) is the room together.
+pub const ONE_LEADER: u64 = 1 << 40;
+
+/// The player a one-at-a-time leaders' meeting is with.
+pub fn one_leader(s: &Scene) -> Option<u32> {
+    (s.kind == Kind::Leaders && s.a & ONE_LEADER != 0).then_some((s.a & 0xFFFF_FFFF) as u32)
+}
+
+/// The leaders' meetings one at a time: each captain's subject and title,
+/// in the order they come by (or you call them).
+fn one_by_one(w: &World, team: Team, phone: bool) -> Vec<(u64, String)> {
+    let voted: Vec<usize> = match team {
+        Team::College(p) => w.programs[p].captains.clone(),
+        Team::Nfl(t) => w.clubs.get(t).map(|c| c.captains.clone()).unwrap_or_default(),
+        Team::High(_) | Team::Other(_) => Vec::new(),
+    };
+    captains_of(w, team)
+        .into_iter()
+        .map(|i| {
+            let p = &w.people[i];
+            let what = if voted.contains(&i) { "a captain" } else { "a leader in the room" };
+            let title = if phone { format!("Calling {}, {what}", p.name) } else { format!("{}, {what}", p.name) };
+            (ONE_LEADER | p.player.id as u64, title)
+        })
+        .collect()
+}
+
+/// Minutes between one captain and the next in the winter rush: the hour
+/// and a half before the commits' meeting shared out, 15 to 30 each.
+/// Proposed, not confirmed.
+fn slot(n: usize) -> u16 {
+    (90 / n.max(1) as u16).clamp(15, 30)
 }
 
 /// The captains (or, before any vote, the room's leaders by standing).
@@ -2407,6 +2445,21 @@ fn report_answer(w: &mut World, s: &mut Scene, team: Team, code: u32) {
             }
         }
         41 => s.outcome.push("The staff will grade every player by Friday.".into()),
+        50 if one_leader(s).is_some() => {
+            if let Some(i) = one_leader(s).and_then(|id| super::person(w, id)) {
+                let p = &mut w.people[i];
+                p.trust = (p.trust + 0.04).min(1.0);
+            }
+            s.outcome.push("He'll carry your message to the room, if he believes it.".into());
+        }
+        51 if one_leader(s).is_some() => {
+            if let Some(i) = one_leader(s).and_then(|id| super::person(w, id)) {
+                let p = &mut w.people[i];
+                p.trust = (p.trust + 0.07).min(1.0);
+            }
+            super::talks::charge(w, 1.0);
+            s.outcome.push("You took your time with him. It cost an hour and he noticed.".into());
+        }
         50 => {
             // Leaders: meet the captains together.
             for c in captains_of(w, team) {
@@ -2464,6 +2517,9 @@ fn report_answer(w: &mut World, s: &mut Scene, team: Team, code: u32) {
 // Item 6: the leaders and how they took the change.
 
 fn leaders(w: &mut World, s: &mut Scene, team: Team) {
+    if let Some(id) = one_leader(s) {
+        return leader_one(w, s, team, id);
+    }
     let caps = captains_of(w, team);
     let old = w.folk.takeover.as_ref().and_then(|t| t.old_coach);
     s.who.push(Who::Group("The team's leaders".into()));
@@ -2472,6 +2528,7 @@ fn leaders(w: &mut World, s: &mut Scene, team: Team) {
             "You call the captains one by one. Most are home for the offseason; one picks up from a golf course."
                 .to_string()
         }
+        Team::High(_) => "The seniors who lead the room are in the weight room before school.".to_string(),
         _ => "The captains and the voices of the room come by one at a time.".to_string(),
     });
     let mut doc = Doc {
@@ -2483,37 +2540,7 @@ fn leaders(w: &mut World, s: &mut Scene, team: Team) {
     let mut pen = scene::pen(w, s, 1);
     let mut f = base_facts(w, team);
     for &i in &caps {
-        let p = &w.people[i];
-        let tie = tie_to_old(w, i, old);
-        let t = &p.player.personality.traits;
-        let spk = Speaker::player(w, i);
-        f.set("name", p.name.split_whitespace().next().unwrap_or("").to_string());
-        let key = if tie > 0.5 {
-            "takeover.leader.close_to_old"
-        } else if t.get(Trait::Ego) >= 14.0 {
-            "takeover.leader.ego"
-        } else if t.get(Trait::Leadership) >= 14.0 {
-            "takeover.leader.steady"
-        } else {
-            "takeover.leader.waiting"
-        };
-        let line = pen.line(&[key], &spk, &f);
-        let words = if line.is_empty() {
-            leader_fallback(tie, t.get(Trait::Ego), t.get(Trait::Leadership))
-        } else {
-            format!("\"{line}\"")
-        };
-        doc.rows.push(DocRow {
-            pid: Some(p.player.id),
-            cells: vec![player_link(w, i), p.player.position.name().into(), words.clone()],
-        });
-        super::note(
-            w,
-            "room",
-            player_link(w, i),
-            words,
-            if tie > 0.5 { Some("Close to the old coach.".into()) } else { None },
-        );
+        reaction(w, &mut pen, &mut f, &mut doc, i, old);
     }
     pen.put(w);
     s.docs.push(doc);
@@ -2525,6 +2552,79 @@ fn leaders(w: &mut World, s: &mut Scene, team: Team) {
         "Their trust in you rises a little.",
     );
     s.pick(51, "Spend an afternoon with each one alone.", "Ask", "warm", "More trust, at the cost of an afternoon.");
+}
+
+/// One leader's first reaction: his line, his row on the sheet and the
+/// room's note.
+fn reaction(w: &mut World, pen: &mut Pen, f: &mut Facts, doc: &mut Doc, i: usize, old: Option<usize>) {
+    let p = &w.people[i];
+    let tie = tie_to_old(w, i, old);
+    let t = &p.player.personality.traits;
+    let spk = Speaker::player(w, i);
+    f.set("name", p.name.split_whitespace().next().unwrap_or("").to_string());
+    let key = if tie > 0.5 {
+        "takeover.leader.close_to_old"
+    } else if t.get(Trait::Ego) >= 14.0 {
+        "takeover.leader.ego"
+    } else if t.get(Trait::Leadership) >= 14.0 {
+        "takeover.leader.steady"
+    } else {
+        "takeover.leader.waiting"
+    };
+    let line = pen.line(&[key], &spk, f);
+    let words = if line.is_empty() {
+        leader_fallback(tie, t.get(Trait::Ego), t.get(Trait::Leadership))
+    } else {
+        format!("\"{line}\"")
+    };
+    doc.rows.push(DocRow {
+        pid: Some(p.player.id),
+        cells: vec![player_link(w, i), p.player.position.name().into(), words.clone()],
+    });
+    super::note(
+        w,
+        "room",
+        player_link(w, i),
+        words,
+        if tie > 0.5 { Some("Close to the old coach.".into()) } else { None },
+    );
+}
+
+/// One captain at your door, or on the phone (talk direction TD15): him
+/// alone, his first reaction, and what you give him. The trust sizes are
+/// the old room's per man: a word to carry the message, or real time.
+fn leader_one(w: &mut World, s: &mut Scene, team: Team, id: u32) {
+    let Some(i) = super::person(w, id).filter(|i| team.roster(w).contains(i)) else {
+        s.narrate("He isn't on the roster any more. The meeting comes off your calendar.");
+        s.end();
+        return;
+    };
+    let old = w.folk.takeover.as_ref().and_then(|t| t.old_coach);
+    s.who.push(Who::Player(id));
+    let first = w.people[i].name.split_whitespace().next().unwrap_or("He").to_string();
+    s.narrate(match team {
+        Team::Nfl(_) => format!("You call {}. He's home for the offseason, and he picks up.", player_link(w, i)),
+        _ => format!("{} knocks and comes in. {first} sits across from you, alone.", player_link(w, i)),
+    });
+    let mut doc = Doc {
+        title: "His first reaction".into(),
+        note: "How he took the change, in his own words and in what your staff saw.".into(),
+        cols: vec!["Player".into(), "Pos".into(), "First reaction".into()],
+        rows: Vec::new(),
+    };
+    let mut pen = scene::pen(w, s, 1);
+    let mut f = base_facts(w, team);
+    reaction(w, &mut pen, &mut f, &mut doc, i, old);
+    pen.put(w);
+    s.docs.push(doc);
+    s.pick(
+        50,
+        "Ask him to carry your message to the room.",
+        "Give something",
+        "warm",
+        "His trust in you rises a little.",
+    );
+    s.pick(51, "Take your time with him.", "Ask", "warm", "More trust, at the cost of an hour.");
 }
 
 fn leader_fallback(tie: f32, ego: f64, lead: f64) -> String {
