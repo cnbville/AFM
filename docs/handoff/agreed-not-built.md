@@ -22,12 +22,11 @@ Keep this file as the queue (proposed, not confirmed): a lane leaves it when it 
 
 ## 1. Custom promises (PW1-PW5)
 
-Agreed 2026-12-06 (decisions section 41, `docs/design/custom-promises.md`). PW1 merged 2026-12-10 (the spec's section 17), PW3 merged 2026-12-10 (section 18), PW4 merged 2026-12-10 (section 20); the rest not started.
+Agreed 2026-12-06 (decisions section 41, `docs/design/custom-promises.md`). PW1 merged 2026-12-10 (the spec's section 17), PW3 merged 2026-12-10 (section 18), PW4 merged 2026-12-10 (section 20), PW2 merged 2026-12-10 (PR 1014, section 19); PW5 not started.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| PW2 | The talk's ear reads any typed promise into that shape. An honest "no fact" answer and a missing-facts list | Not started | Nothing (WA1 merged) |
-| PW5 | Lines from the bank for play without a key | Not started | PW2 |
+| PW5 | Lines from the bank for play without a key | Not started | Nothing (PW2 merged) |
 
 ## 2. Talks that weigh what you say (WA1-WA5)
 
@@ -59,6 +58,19 @@ Agreed 2026-12-10, 21:47 UTC ("agree on all"; decisions section 46, `docs/design
 | GM3 | Body language, the spokesman's own story | Not started | GM1 |
 | GM4 | A typed meeting moves the portal lean, everyone who held back comes, the word gets out, the men who weren't there | Not started | GM2 |
 | GM5 | Your position coach speaks, your staff in the room | Not started | GM1 |
+
+## 2d. Talks with a person (TD1-TD6)
+
+Agreed 2026-12-10, 23:20 UTC ("agreed"; decisions section 48, `docs/design/talk-direction.md`). One fresh thread each, in this order.
+
+| Lane | What it does | Status | After |
+|---|---|---|---|
+| TD1 | Power: who leads a talk, how he speaks by power, what he calls you; an interview opens with you (items 3-5) | Not started | Nothing; not beside a lane mid-build in `stakes.rs`, `speech.rs` or `voice.rs` |
+| TD2 | The interview: the job on his card and in the scene, his wants read against it, you as the head coach hiring him, What he's after and the ideas (items 11-13) | Not started | Beside TD1 |
+| TD3 | Your lead: the ear hears your direction, the talk keeps it, his asks wait for their moment, his card follows the talk (items 1, 2, 6, 7) | Not started | TD1 and GM1 |
+| TD4 | He feels what you just said (item 8) | Not started | TD3 |
+| TD5 | He chooses what to say and asks you back (items 9, 10) | Not started | TD4 |
+| TD6 | A coach knows his own coaching (item 14) | Not started | TD2 |
 
 ## 3. The developer's loop (DL)
 
@@ -135,10 +147,10 @@ Agreed 2026-11-24: yes to items 1-22, 24 and 25 (`docs/trials/realism-audit-seed
 | 13 | Too few undrafted players in the NFL | Not started (also L1) |
 | 15 | NFL games missed read at a quarter of real | Not started (also L1) |
 | 17 | Stars against the draft: unrated recruits are 5.5% of picks (real 25.2%), five-stars spread over too many programs | Not started |
-| 18 | Kickers last 14 years at the median (real 6) | Not started |
 | 21 | Draft picks come from 118 colleges a year (real 97) | Not started |
 | 24 | Reader housekeeping: odd-28 still shows open; the champions count, quarterbacks' peak age and roster size read the wrong thing | Not started |
 | 2 | Program fortunes: talent read like for like (#918) | Results on an engine world wait on Cain's cost yes |
+| 18 | Kickers last 14 years at the median (real 6) | Built 2026-12-10: every club and the market read a kicker's kicks (`world/pro/kicks.rs`). Measured on the next full world built on main (Cain 2026-12-10; queries in the project folder at `afm/kicker-careers/`) |
 | 3 | Defenders' impossible seasons: its lanes built 2026-11-25 to 2026-12-07 | The college side and two men at the catch were traced, not built (college long runs went to GP1) |
 | 4 | Quarterbacks go first overall too rarely | Built once (#662), still short of real |
 | 6 | The lower divisions score too much | The name read built (#871); two causes traced, not built |

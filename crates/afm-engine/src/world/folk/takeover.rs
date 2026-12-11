@@ -1087,7 +1087,7 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
         Kind::TeamMeeting => {
             // Nobody else can hold your first team meeting: it waits as a
             // short, plain word at the next practice.
-            team_effect(w, team, Message::Compete, Tone::Calm, 0.5);
+            team_effect(w, team, Message::Compete, Tone::Calm, 0.5, None);
             s.outcome.push("You said a few plain words at the end of a workout instead. The room shrugged: no first impression either way.".into());
         }
         Kind::PressIntro => {}
@@ -1392,7 +1392,7 @@ fn team_meeting_answer(w: &mut World, s: &mut Scene, team: Team, code: u32, pick
     };
     s.you(&scene::your_name(w), picked.label.clone());
     let before: Vec<(usize, f32)> = team.roster(w).into_iter().map(|i| (i, w.people[i].trust)).collect();
-    let (up, down, gone) = team_effect(w, team, msg, tone, 1.0);
+    let (up, down, gone) = team_effect(w, team, msg, tone, 1.0, Some(super::talks::Reason::FirstMeeting));
     let mut pen = scene::pen(w, s, 2);
     let mut f = base_facts(w, team);
     super::claims::team_rooms::arrival(w, team).fill(&mut f);
@@ -1447,8 +1447,18 @@ fn team_meeting_answer(w: &mut World, s: &mut Scene, team: Team, code: u32, pick
 }
 
 /// How a message lands on each player (item 16): by his personality and his
-/// ties to the old coach. Returns (warmed, cooled, leaning to leave).
-pub(crate) fn team_effect(w: &mut World, team: Team, msg: Message, tone: Tone, weight: f32) -> (u32, u32, u32) {
+/// ties to the old coach. Returns (warmed, cooled, leaning to leave). The
+/// mood it moves is one dated reason a man, `why` (your first team meeting,
+/// your team talk; `talks::room_mood`, as the typed meeting's lines land);
+/// none for the staff's stand-in, which leaves no first impression.
+pub(crate) fn team_effect(
+    w: &mut World,
+    team: Team,
+    msg: Message,
+    tone: Tone,
+    weight: f32,
+    why: Option<super::talks::Reason>,
+) -> (u32, u32, u32) {
     let old = w.folk.takeover.as_ref().and_then(|t| t.old_coach);
     let roster = team.roster(w);
     let (mut up, mut down, mut gone) = (0, 0, 0);
@@ -1489,9 +1499,17 @@ pub(crate) fn team_effect(w: &mut World, team: Team, msg: Message, tone: Tone, w
         } else {
             1.0
         };
+        let id = p.player.id;
         let p = &mut w.people[i];
         p.trust = (p.trust + dt).clamp(0.0, 1.0);
-        p.mood = (p.mood + 0.6 * dt).clamp(-1.0, 1.0);
+        match why {
+            Some(why) if (0.6 * dt).abs() >= 0.005 => super::talks::room_mood(w, id, why, 0.6 * dt),
+            _ => {
+                let p = &mut w.people[i];
+                p.mood = (p.mood + 0.6 * dt).clamp(-1.0, 1.0);
+            }
+        }
+        let p = &mut w.people[i];
         if dt > 0.02 {
             up += 1;
         } else if dt < -0.02 {

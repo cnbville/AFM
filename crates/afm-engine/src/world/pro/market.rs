@@ -279,7 +279,8 @@ fn honors(w: &World, i: usize) -> f64 {
 /// The league's consensus read of a player, on the rating scale: his tape
 /// and his numbers half and half, his name a little.
 pub fn consensus(w: &World, i: usize) -> f64 {
-    let ovr = w.people[i].player.overall();
+    // A kicker's kicks count with his rating (realism audit item 18).
+    let ovr = super::kicks::seen(w, i);
     let prod = production(w, i).map_or(0.0, |(e, t)| clamp(0.5 * e + 0.5 * t - ovr, -6.0, 6.0));
     ovr + 0.3 * prod + 0.5 * honors(w, i).min(4.0)
 }
@@ -3427,6 +3428,10 @@ pub struct Market {
     /// (`set_shares`).
     #[serde(default)]
     pub shares: Vec<(i32, [f64; POSITION_COUNT])>,
+    /// The league's make rates by distance in its last seasons, which a
+    /// kicker's kicks are read against (`kicks::set_rates`).
+    #[serde(default)]
+    pub kick_rates: Vec<super::kicks::KickRates>,
 }
 
 impl Market {

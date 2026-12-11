@@ -548,7 +548,7 @@ pub fn fire(w: &mut World, c: usize, why: &'static str) -> String {
         pp.trust = (pp.trust + d).clamp(0.0, 1.0);
         if d < -0.02 {
             hit += 1;
-            talks::mood_event(w, id, Reason::Talk, d);
+            talks::mood_event(w, id, Reason::CoachLetGo, d);
         }
     }
     crate::world::staff::leave(w, c, why);
