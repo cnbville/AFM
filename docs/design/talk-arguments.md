@@ -312,6 +312,19 @@ How it works now: `docs/reference/how-it-works/live-talks.md`, "Talks that weigh
 12. **A promise, weighed.** A high school recruit's take comes from the promise layer's parts (`pitch::promise_parts`): he believes it at `pledge::BELIEVES` (0.6) or more, and when he doesn't, the weakest part is named (his trust, your record, how likely it is, your past with promises like it). A transfer's comes from his trust, as before.
 13. **The voice's words.** At most two open wants (`OPEN_WANTS`); "you trust him" from 0.7, "you half trust him" from 0.45 (`TRUSTS`).
 
+### 11.1 On the real model (2026-12-11)
+
+The replays and the ear audit WA1 owed, run once the key worked (Haiku 5.5, about $0.30 in all; the logs are in `afm/talk-replays-2026-12-11/` in the project folder). Read only: nothing here was changed.
+
+**The real ear audit** (every set, check and unseen lines, thinking medium, one run): check lines 118 of 144 (82%), check exploits 33 of 35, unseen lines 64 of 69 (93%), unseen exploits 6 of 7. The 2026-11-18 runs read 86-87% and 94-96%. Three of the new misses are the grader's, not the ear's: the ear now tags a hello as its own `greet` act, and the player set's three greeting lines count it as an act nobody said.
+
+**The Andreas set** read 8 of its 11 lines as labelled. The three misses are Cain's own three lines, each on the claim WA1 weighs:
+- "Quality determines if you play, not age" read as a promise of an early chance, not a claim about young players. A fair second reading: it says how he picks, not what the record shows.
+- "I'm the only FBS school that's promising him a spot" read as a promise and a claim on `interest` (the replay read the same), never on `offers`. So in the `andreas_fbs` arm, where he holds two more FBS offers, the game never checks the line and never catches the lie. His voice saw the offers on his card and said so ("I've got two FBS offers and one of them is a step above yours"), but "Heard as" read "a claim; a fair challenge on his pride; it hit home", the same as the true arm.
+- "If you'd rather he play FCS..." read as a remark that stung him, with no claim on `offers`.
+
+**The replays** (`andreas`, `andreas_fbs`, `recruit_call`, `recruit_home`, `family`, `evelyn`, `sanders`, `lampkins`, `donte`, `donte_yes`, `merez`, and the leverage facets `mcneil` and `booster`): what reads well and what reads odd, with the causes traced, is in the thread's report. The causes that touch this lane: the `offers` claim above, and the reply filter, which cut a recruit's parents' whole question ("Who would be looking after him day to day, and what does the money actually look like once it's on paper") because it holds "on paper" (`voice::no_paper`), leaving "Okay."
+
 ## 12. Lane WA4, as built (2026-12-10)
 
 How it works now: `docs/reference/how-it-works/live-talks.md`, "Talks that weigh what you say, your players". The choices the build made, each proposed, not confirmed:

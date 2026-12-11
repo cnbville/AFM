@@ -154,10 +154,20 @@ P("S5.by_year", "S5", "Reputation of FBS head coaches by year", "line",
   """WITH x AS (SELECT l.season AS year, l.coach__reputation AS v FROM log_coaches l JOIN programs p ON p._row = l.coach__job__employer__College WHERE l.coach__job__role = 'HeadCoach' AND p.division = 'FBS'),
    r AS (SELECT year, v, ROW_NUMBER() OVER (PARTITION BY year ORDER BY v) AS r, COUNT(*) OVER (PARTITION BY year) AS n FROM x)
   SELECT year, """ + PCT(0.1) + " AS p10, " + PCT(0.5) + " AS p50, " + PCT(0.9) + """ AS p90 FROM r GROUP BY year ORDER BY year""", needs=WL),
-P("S5.words", "S5", "Reputation words by level", "matrix",
-  "The words the game shows for each coach in a job now (17+ 'one of the best in the game', 14-17 'highly regarded', 10-14 'respected', 5-10 'unproven' bands, under 5 'unproven'; `rep_words`), as shares of each level.",
-  CJ + """ SELECT level AS row, CASE WHEN reputation >= 17 THEN '17+' WHEN reputation >= 14 THEN '14-17' WHEN reputation >= 10 THEN '10-14' WHEN reputation >= 5 THEN '5-10' ELSE 'under 5' END AS col,
-        ROUND(100.0 * COUNT(*) / SUM(COUNT(*)) OVER (PARTITION BY level), 1) AS value FROM cj GROUP BY 1, 2 ORDER BY """ + LEVEL_ORDER + ", 2"""),
+P("S5.words", "S5", "Standing words by level", "matrix",
+  "The words the game shows with no seat for each coach in a job now, as shares of each level: his place among the FBS and NFL men at his job as the trade's standing ranks them (`staff::place`, words by place, sizes proposed, not confirmed: the top 5 head coaches, 10 coordinators a side and 5 coaches a room 'one of the best in the game', then by the share of those men above him, under 20% highly regarded, 45% well regarded, 75% respected, 95% little known, the rest unproven). A seat below FBS places its own level's men among their own field's.",
+  """WITH cj AS MATERIALIZED (SELECT c._row AS id, c.reputation AS rep, COALESCE(c.career_titles, 0) AS titles,
+        CASE WHEN c.job__employer__College IS NOT NULL THEN p.division WHEN c.job__employer__HighSchool IS NOT NULL THEN 'HS' WHEN c.job__employer__Nfl IS NOT NULL THEN 'NFL' ELSE 'Other' END AS level,
+        COALESCE(c.job__role, 'PositionCoach:' || c.job__role__PositionCoach) AS rung
+        FROM coaches c LEFT JOIN programs p ON p._row = c.job__employer__College WHERE c.job__role IS NOT NULL OR c.job__role__PositionCoach IS NOT NULL),
+   r AS MATERIALIZED (SELECT level, rung, level IN ('FBS', 'NFL') AS t,
+        COALESCE(SUM(level IN ('FBS', 'NFL')) OVER (PARTITION BY rung ORDER BY rep DESC, titles DESC, id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS ahead,
+        SUM(level IN ('FBS', 'NFL')) OVER (PARTITION BY rung) AS n FROM cj),
+   agg AS MATERIALIZED (SELECT level, standing_rank(ahead, n - t, rung) AS k, COUNT(*) AS n FROM r GROUP BY 1, 2),
+   tot AS (SELECT level, SUM(n) AS n FROM agg GROUP BY 1), ws(k) AS (VALUES (0), (1), (2), (3), (4), (5))
+  SELECT tot.level AS row, standing_word(ws.k) AS col, ROUND(100.0 * COALESCE(agg.n, 0) / tot.n, 1) AS value
+   FROM tot CROSS JOIN ws LEFT JOIN agg ON agg.level = tot.level AND agg.k = ws.k
+   ORDER BY """ + LEVEL_ORDER.replace("CASE level", "CASE tot.level") + ", ws.k"""),
 # ---------- S6 buzz ----------
 P("S6.leaders", "S6", "Buzz from unit stats", "table",
   "Every buzz row, newest first: the coach, his program, the side, the gain and its why (`stats.buzz`), and his next job after that season.",
