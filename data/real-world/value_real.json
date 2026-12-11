@@ -2,7 +2,7 @@
  "source": "nflverse-data releases (play by play and expected points, participation, snap counts, PFR advanced stats, players, draft picks, OverTheCap contracts) and nfldata's draft charts; PFF's 2020 WAR totals from PFF's published summary",
  "made_by": "data/real-world/scripts/value_real.py",
  "use": "value model lane VM2 (docs/value-vs-real.md): real worth by job and by skill against the engine's value tables; a check, never in-game tuning",
- "seasons": "2021-2025 regular seasons (pressure 2022-2024; draft 2011-2025)",
+ "seasons": "2021-2025 regular seasons (pressure 2023-2025; draft 2011-2025)",
  "points": {
   "completion": 0.671,
   "incompletion": -0.729,
@@ -12,10 +12,10 @@
   "fumble_lost": -4.008,
   "breakup": 1.4,
   "interception_against_incompletion": 2.909,
-  "clean_dropback": 0.177,
-  "pressured_dropback": -0.262,
-  "pressure": 0.439,
-  "pressure_share": 0.298,
+  "clean_dropback": 0.195,
+  "pressured_dropback": -0.357,
+  "pressure": 0.552,
+  "pressure_share": 0.3,
   "yard_first_and_ten": 0.0488,
   "yard_designed_run": 0.1093,
   "yard_after_catch": 0.0398,
@@ -44,26 +44,26 @@
     "observed_spread": 0.0996
    },
    "from_a_clean_pocket": {
-    "true_spread": 0.0723,
+    "true_spread": 0.077,
     "unit": "EPA a dropback",
-    "per_game": 24.2,
+    "per_game": 24.52,
     "worth_each": 1.0,
-    "points_a_game": 1.75,
-    "seasons": 103,
-    "min_sample": "QB, 250+ charted dropbacks 2022-2024",
-    "observed_spread": 0.1008,
-    "note": "odd against even plays agree at r = 0.31"
+    "points_a_game": 1.887,
+    "seasons": 107,
+    "min_sample": "QB, 250+ charted dropbacks 2023-2025",
+    "observed_spread": 0.1042,
+    "note": "odd against even plays agree at r = 0.34"
    },
    "under_pressure": {
-    "true_spread": 0.1797,
+    "true_spread": 0.096,
     "unit": "EPA a dropback",
-    "per_game": 10.28,
+    "per_game": 10.59,
     "worth_each": 1.0,
-    "points_a_game": 1.848,
-    "seasons": 103,
-    "min_sample": "QB, 250+ charted dropbacks 2022-2024",
-    "observed_spread": 0.2181,
-    "note": "odd against even plays agree at r = 0.54"
+    "points_a_game": 1.017,
+    "seasons": 107,
+    "min_sample": "QB, 250+ charted dropbacks 2023-2025",
+    "observed_spread": 0.1551,
+    "note": "odd against even plays agree at r = 0.27"
    },
    "scrambles": {
     "true_spread": 0.5337,
@@ -86,14 +86,15 @@
     "observed_spread": 0.5491
    },
    "sacks_under_pressure": {
-    "true_spread": 0.0639,
+    "true_spread": 0.0414,
     "unit": "sacks a pressure",
-    "per_game": 10.28,
-    "worth_each": 1.382,
-    "points_a_game": 0.908,
-    "seasons": 313,
-    "min_sample": "QB, 150+ attempts and 30+ pressures",
-    "note": "spread from ab_real.json; a sack against a pressured dropback that is not one"
+    "per_game": 10.59,
+    "worth_each": 1.369,
+    "points_a_game": 0.601,
+    "seasons": 107,
+    "min_sample": "QB, 250+ charted dropbacks 2023-2025",
+    "observed_spread": 0.055,
+    "note": "a sack against a pressured dropback that is not one"
    }
   },
   "RB": {
@@ -276,8 +277,8 @@
     "true_spread": 0.0035,
     "unit": "pressures a snap",
     "per_game": 45.05,
-    "worth_each": 0.439,
-    "points_a_game": 0.07,
+    "worth_each": 0.552,
+    "points_a_game": 0.088,
     "seasons": 481,
     "min_sample": "LB, 200+ snaps",
     "observed_spread": 0.0052,
@@ -300,8 +301,8 @@
     "true_spread": 0.0109,
     "unit": "pressures a snap",
     "per_game": 35.22,
-    "worth_each": 0.439,
-    "points_a_game": 0.169,
+    "worth_each": 0.552,
+    "points_a_game": 0.212,
     "seasons": 983,
     "min_sample": "EDGE, 200+ defense snaps",
     "note": "spread from ab_real.json; snaps are all his defensive snaps"
@@ -322,9 +323,9 @@
    "pressures": {
     "true_spread": 0.0099,
     "unit": "pressures a snap",
-    "per_game": 32.52,
-    "worth_each": 0.439,
-    "points_a_game": 0.141,
+    "per_game": 32.5,
+    "worth_each": 0.552,
+    "points_a_game": 0.178,
     "seasons": 1113,
     "min_sample": "DT, 200+ defense snaps",
     "note": "spread from ab_real.json; snaps are all his defensive snaps"
