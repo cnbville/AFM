@@ -8599,8 +8599,8 @@ fn rush_clock_read(results: &[afm_engine::game::GameResult]) {
     // changes how throws land).
     let (mut att, mut cmp, mut xc) = (0.0f64, 0.0f64, 0.0f64);
     for r in results {
-        for side in 0..2 {
-            for l in r.stats.players[side].values() {
+        for side in &r.stats.players {
+            for l in side.values() {
                 att += l.att as f64;
                 cmp += l.cmp as f64;
                 xc += l.x_cmp;
