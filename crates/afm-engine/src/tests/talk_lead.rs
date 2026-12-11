@@ -77,7 +77,11 @@ fn an_interview_opens_with_you() {
     let id = staffing::start_interview(&mut w, c, Role::OffensiveCoordinator).unwrap();
     let s = scene::open(&mut w, id).unwrap();
     assert!(s.lines.iter().all(|l| l.by == 0), "he says nothing before your first question: {:?}", s.lines);
-    assert!(s.lines.iter().any(|l| l.text.contains("binder he made for this job")), "{:?}", s.lines);
+    assert!(
+        s.lines.iter().any(|l| l.text.contains("binder he made for the offensive coordinator job")),
+        "{:?}",
+        s.lines
+    );
     assert!(s.picks.iter().any(|p| p.code == 60), "the questions are yours to ask");
     // You lead it, and he has less of the power than you.
     let l = lead::read(&w, &s, &across(Them::Coach(c), Place::Office), Them::Coach(c)).expect("a read");
