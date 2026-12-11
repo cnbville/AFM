@@ -838,6 +838,11 @@ impl Speaker {
     pub fn parent(w: &World, i: usize) -> Speaker {
         let p = &w.people[i];
         let mut tags: Vec<&'static str> = vec!["parent"];
+        // The parent who speaks up for him (`pronoun::one_parent`): a
+        // mother says no "my wife".
+        if crate::world::pronoun::one_parent(w, i).1.she {
+            tags.push("she");
+        }
         tags.push(match p.family.parent_style {
             crate::world::background::ParentStyle::LoudAtGames => "loud",
             crate::world::background::ParentStyle::SocialMedia => "online",

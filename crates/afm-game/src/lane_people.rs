@@ -535,7 +535,7 @@ fn who_json(w: &World, who: &Who) -> Value {
             json!({ "kind": "coach", "id": c, "link": folk::coach_link(w, *c), "role": facts::coach_role(w, *c) })
         }
         Who::Cast(tok) => match cast::from_token(w, tok) {
-            Some(c) => json!({ "kind": "cast", "tok": tok, "link": c.link(), "role": c.title }),
+            Some(c) => json!({ "kind": "cast", "tok": tok, "link": c.link(), "role": c.title, "she": c.she }),
             None => json!({ "kind": "cast", "tok": tok, "link": "" }),
         },
         Who::Group(g) => json!({ "kind": "group", "link": g }),
@@ -1253,7 +1253,8 @@ fn cast_json(w: &World, c: &cast::Cast) -> Value {
     });
     if let Some(b) = &c.booster {
         v["booster"] = json!({
-            "business": b.business,
+            // Stored as written for a man; shown in the booster's own words.
+            "business": afm_engine::world::pronoun::Pro::of_she(c.she).say(&b.business),
             "gift": b.gift,
             "yearly": if b.yearly > 0.0 { Some(money(b.yearly)) } else { None },
             "wants": b.wants.iter().map(|x| upper_first(x.words())).collect::<Vec<_>>(),

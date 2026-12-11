@@ -41,6 +41,13 @@ pub fn flag(g: &Game, v: &mut Value) {
     let mut t = v.get("talk").filter(|t| t.is_object()).cloned().unwrap_or_else(|| json!({}));
     t["persona"] = json!(true);
     t["channel"] = json!(channel_words(room.channel));
+    // The one across in their own words, for the page's own lines ("Say
+    // it the way you would say it to her"): `pronoun` on the screens.
+    if let Some(him) = across(&room) {
+        let p = afm_engine::world::pronoun::of(w, him);
+        t["she"] = json!(p.she);
+        t["they"] = json!(p.they);
+    }
     // A room (group talks): its men with how your last line landed with
     // each, its own count, your team's mark, the room's history with you,
     // and ideas you'd say to a room.
@@ -69,9 +76,14 @@ pub fn flag(g: &Game, v: &mut Value) {
         if !read.lines.is_empty() {
             let mut left = t.get("left").and_then(Value::as_array).cloned().unwrap_or_default();
             let at = left.len().min(1);
-            let mut paras = vec![format!("{}, from what you've seen of him and what he's told you.", read.sure)];
+            // In the one across's own words: "What she's after" for your
+            // director of academic support, "What they're after" for his
+            // parents (Cain 2026-12-11).
+            let p = afm_engine::world::pronoun::of(w, him);
+            let mut paras =
+                vec![format!("{}, from what you've seen of {} and what {} told you.", read.sure, p.him(), p.he_has())];
             paras.extend(read.lines.iter().map(|l| upper_first(l)));
-            left.insert(at, json!({ "k": "text", "label": "What he's after", "paras": paras }));
+            left.insert(at, json!({ "k": "text", "label": format!("What {} after", p.he_is()), "paras": paras }));
             t["left"] = json!(left);
         }
         let ideas = match him {

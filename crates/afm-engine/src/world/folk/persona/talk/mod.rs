@@ -497,7 +497,7 @@ impl Resolving for Conversation<'_> {
                         && about.is_none_or(|a| a == him)
                         && let Some(x) = own_nothing(*topic)
                     {
-                        told.released = vec![x.into()];
+                        told.released = vec![crate::world::pronoun::of(w, him).say(x)];
                     }
                     // A coach you're hiring, asked for his number (talk
                     // replies item 4): his ask, or a floor or a range when
@@ -822,7 +822,7 @@ impl Resolving for Conversation<'_> {
                 Act::Threat { ultimatum, .. } => {
                     // To a room, no one man holds the call.
                     if *ultimatum && !crowd {
-                        t.say.released.push("You've put it to him: his call.".into());
+                        t.say.released.push(crate::world::pronoun::of(w, him).say("You've put it to him: his call."));
                     }
                 }
                 Act::Deadline(d) => {
@@ -854,7 +854,9 @@ impl Resolving for Conversation<'_> {
                 Act::AskToLeave(_) => {}
                 Act::Show(sh) => {
                     if !channels::can_show(room.channel, *sh) {
-                        t.say.released.push("You can't show him that from here.".into());
+                        t.say
+                            .released
+                            .push(crate::world::pronoun::of(w, him).say("You can't show him that from here."));
                     } else {
                         t.say.heard.push(format!("He shows you {}", channels::show_words(*sh)));
                     }
@@ -923,7 +925,9 @@ impl Resolving for Conversation<'_> {
                                 t.say.released.push(amend_words(pa).into());
                                 t.reworked.push((k as u32, pa, bar));
                             }
-                            None => t.say.released.push("You have no promise to him for that to change.".into()),
+                            None => t.say.released.push(
+                                crate::world::pronoun::of(w, him).say("You have no promise to him for that to change."),
+                            ),
                         }
                     }
                 }

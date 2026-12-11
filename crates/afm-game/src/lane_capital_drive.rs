@@ -254,7 +254,7 @@ fn view(w: &World) -> Reply {
             json!({
                 "id": d.id,
                 "name": d.name,
-                "business": d.business,
+                "business": afm_engine::world::pronoun::Pro::of_she(d.she).say(&d.business),
                 "read": screen::read(w, p, d, met).words,
                 "withYou": cscenes::warmth_words(d.warmth_to(you)),
                 "rooms": rooms,

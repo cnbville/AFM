@@ -620,7 +620,7 @@ fn court_open(w: &mut World, s: &mut Scene, i: usize, team: Team, c: &super::cou
             s.pick(
                 534,
                 "Reinstate him: the games he's missed are his price",
-                "Tell him straight",
+                "Tell it straight",
                 "firm",
                 &fit(Response::Wait, "He's back with the team."),
             );
@@ -629,7 +629,7 @@ fn court_open(w: &mut World, s: &mut Scene, i: usize, team: Team, c: &super::cou
             s.pick(
                 537,
                 "He plays. The court has had its say",
-                "Tell him straight",
+                "Tell it straight",
                 "calm",
                 &fit(Response::Wait, "No more games."),
             );

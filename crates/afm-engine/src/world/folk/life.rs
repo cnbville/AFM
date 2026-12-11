@@ -493,7 +493,7 @@ fn opinion_open(w: &mut World, s: &mut Scene) {
     s.pick(
         701,
         "Our doctors make the call",
-        "Tell him straight",
+        "Tell it straight",
         "firm",
         "The team's timeline holds; he and his camp take it as a no.",
     );
@@ -680,14 +680,14 @@ fn star_open(w: &mut World, s: &mut Scene) {
     s.pick(
         801,
         "Meet him halfway: a voice, not a veto",
-        "Hand him something",
+        "Give something",
         "calm",
         "Some of what he wants, on your terms. Most stars take it.",
     );
     s.pick(
         802,
         "Tell him the team doesn't work that way",
-        "Tell him straight",
+        "Tell it straight",
         "firm",
         "The room respects it if you're consistent; he may go public or ask out.",
     );
@@ -804,14 +804,14 @@ fn home_open(_w: &mut World, s: &mut Scene) {
     s.pick(
         850,
         "Be there. The staff can finish the game plan.",
-        "Hand him something",
+        "Give something",
         "warm",
         "Four hours of your week go home. Your family remembers you came.",
     );
     s.pick(
         851,
         "Stay at the office. It's game week.",
-        "Tell him straight",
+        "Tell it straight",
         "calm",
         "The plan gets your eyes. Home gets a phone call.",
     );

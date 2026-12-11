@@ -131,13 +131,13 @@ impl Move {
     pub fn name(self) -> &'static str {
         match self {
             Move::Ask => "Ask",
-            Move::Straight => "Tell him straight",
+            Move::Straight => "Tell it straight",
             Move::Praise => "Praise",
             Move::Challenge => "Challenge",
             Move::Criticize => "Criticize",
             Move::Promise => "Promise",
             Move::Warn => "Warn",
-            Move::Hand => "Hand him something",
+            Move::Hand => "Give something",
             Move::Listen => "Listen",
         }
     }
@@ -1990,7 +1990,7 @@ fn add_answers(s: &mut Scene, q: &tp::Question) {
             Pick {
                 label: format!("\"{label}\""),
                 mv: match a {
-                    Answer::Straight => "Tell him straight",
+                    Answer::Straight => "Tell it straight",
                     Answer::Soften => "Soften it",
                     Answer::Promise => "Promise",
                     Answer::Dodge => "Dodge it",
@@ -4852,6 +4852,9 @@ pub fn parent_word(w: &World, i: usize) -> &'static str {
     use crate::world::background::FamilyStructure as F;
     match w.people[i].family.structure {
         F::TwoParents => "His father",
+        // The same parent his family's card and his life story name
+        // (`pronoun::family`).
+        F::SingleParent if super::persona::home::single_dad(w, i) => "His father",
         F::SingleParent => "His mother",
         F::Grandparents => "His grandmother",
         F::Foster => "His guardian",
@@ -5008,7 +5011,7 @@ fn add_parent_picks(
     s.pick(
         300,
         straight,
-        "Tell him straight",
+        "Tell it straight",
         "calm",
         "Honest: a reasonable parent respects it; a loud one goes to the AD.",
     );
@@ -5409,7 +5412,7 @@ fn staff_line_open(w: &mut World, s: &mut Scene) {
     s.pick(
         401,
         "\"Stay on him. You know him better than I do.\"",
-        "Hand him something",
+        "Give something",
         "calm",
         "His coach keeps it; no time from your week.",
     );

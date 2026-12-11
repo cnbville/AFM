@@ -174,6 +174,10 @@ function cvRoom(s, T, pic, nameRow, bio, prime) {
 }
 
 // ---------- the middle ----------
+// The one across in their own words: the talk block says so in a live talk,
+// a cast person's own card in an older meeting (`pronoun`).
+const cvWho = (T, lead) => pronoun(T && (T.she || T.they) ? T : lead);
+
 function cvCenter(s, lead, T, key, box) {
   const left = T.minutes || s.clock;
   const big = left ? (left.left != null ? left.left : left.min) : s.hours != null ? Math.round(s.hours * 10) / 10 : null;
@@ -213,7 +217,7 @@ function cvCenter(s, lead, T, key, box) {
   if (to && s.say) s.say = { ...s.say, args: { ...(s.say.args || {}), to: to.who } };
   const toBar = to ? `<div class="cv-to"><span>${esc(T.to.label || "Say something")}</span>${T.to.list.map((n) => `<button type="button" class="cv-chip ${n === to.who ? "on" : ""}" data-act="cvto" data-id="${s.id}" data-v="${esc(n)}">${esc(n)}</button>`).join("")}</div>` : "";
   const composer = !s.done && box
-    ? `<div class="cv-comp">${toBar}${aiSayBox(s, key, { preset: { cmd: "people_say", args: { id: s.id }, limit: 400 }, log: key, words: { ph: s.kind === "OneOnOne" ? "Say it the way you would say it to him." : "Type what you'd say. The moves still work.", title: "Say it your way" } })}</div>`
+    ? `<div class="cv-comp">${toBar}${aiSayBox(s, key, { preset: { cmd: "people_say", args: { id: s.id }, limit: 400 }, log: key, words: { ph: s.kind === "OneOnOne" ? `Say it the way you would say it to ${cvWho(T, lead).him}.` : "Type what you'd say. The moves still work.", title: "Say it your way" } })}</div>`
     : "";
   return `<header class="cv-top"><div><div class="st-label">${place}</div><h2 class="cv-title">${cvT(s.title_rich || s.title)}</h2>${T.lede ? `<p class="cv-lede">${cvT(T.lede)}</p>` : ""}</div>${big != null ? `<div class="cv-time"><span class="st-label">Talk time</span><span class="cv-n"><b class="st-outline">${esc(big)}</b><span class="cv-unit">${unit}</span></span><small>${sub}</small></div>` : ""}</header>
     <div class="cv-log"><div>${bits.join("")}${docs}${confirm}${ended}</div></div>${composer}`;
@@ -425,14 +429,14 @@ async function cvMoves(s, st, T) {
       <button type="button" class="st-btn primary cv-go" data-act="${turn ? "tkturn" : "ppsay"}" data-id="${s.id}" data-s="${esc(turn || "")}" data-code="${code}">${chosen.code === 900 ? "End it" : "Say it"}</button></div>`;
   } else if (turn) {
     const name = (s.subjects.find((x) => x.key === turn) || {}).name || "that";
-    say = `<div class="cv-say"><p class="cv-small">${look.asks_first ? "Nothing is said yet. He would ask you something first." : "Nothing is said yet. Pick a move and a tone for it."}</p>
+    say = `<div class="cv-say"><p class="cv-small">${look.asks_first ? `Nothing is said yet. ${cvWho(T, (s.who || [])[0]).He} would ask you something first.` : "Nothing is said yet. Pick a move and a tone for it."}</p>
       <button type="button" class="st-btn glass cv-go" data-act="tkturn" data-id="${s.id}" data-s="${esc(turn)}" data-code="">${look.asks_first ? `Turn the talk to ${esc(name.toLowerCase())}` : "Just bring it up"}</button></div>`;
   }
   const builder = T.moves ? cvBuilder(s, T.moves) : "";
   const nokey = aiBoxPeek(s) ? "" : '<span class="cv-off-note">Live talks off</span>';
   const tabs = cvMoveTabs(s, T);
   if (!chips && !subjects && !builder && !say && !tabs) return "";
-  return `<div class="cv-sec cv-move"><div class="cv-h"><em>Your move</em>${nokey}</div>${tabs}${chips || !tabs ? `<div class="cv-opts">${chips || '<p class="cv-small">Waiting on him.</p>'}</div>` : ""}${chips ? tones : ""}${say}${builder}</div>${subjects}`;
+  return `<div class="cv-sec cv-move"><div class="cv-h"><em>Your move</em>${nokey}</div>${tabs}${chips || !tabs ? `<div class="cv-opts">${chips || `<p class="cv-small">Waiting on ${cvWho(T, (s.who || [])[0]).him}.</p>`}</div>` : ""}${chips ? tones : ""}${say}${builder}</div>${subjects}`;
 }
 
 // The pick lists (board 6): Ask, Tell, Offer or promise, Ask him to. The game

@@ -81,6 +81,17 @@ pub struct Agent {
     /// Each team's trust in him, -1 to 1 (bluffs called, promises kept).
     pub rel: Vec<f64>,
     pub fired: u32,
+    /// A woman (`agent_women`); a man in a file from before the draw.
+    #[serde(default)]
+    pub she: bool,
+}
+
+/// The share of NFLPA-certified agents who are women: 34 of 800 about 2017
+/// (Sports Business Journal) and 88 of 994 in 2024 (the NFLPA's count),
+/// fewer before (1995 about 2%; proposed, not confirmed).
+pub(crate) fn agent_women(year: i32) -> f64 {
+    let x = clamp((year - 1995) as f64 / 29.0, 0.0, 1.0);
+    0.02 + 0.07 * x
 }
 
 /// Agencies' names (generated: no real agency is named).
@@ -119,7 +130,18 @@ pub(crate) fn staff_agents(w: &mut World) {
         } else {
             super::super::ethnicity::Ethnicity::White
         };
-        let name = super::super::names::person_name(eth, year - rng.int(30, 60), &mut rng);
+        let born = year - rng.int(30, 60);
+        let name = super::super::names::person_name(eth, born, &mut rng);
+        // A woman by the era's share, on a key of her place in the list,
+        // so the world's own draws stay as they were.
+        let seed = w.options.seed as u64 ^ 0xA6E7_5E00;
+        let she = key_uniform(seed, k as u64) < agent_women(year);
+        let name = if she {
+            let mut r = Rng::new((key_uniform(seed ^ 1, k as u64) * u32::MAX as f64) as u32);
+            crate::world::folk::cast::as_woman(&name, eth, born, &mut r)
+        } else {
+            name
+        };
         let agency = match size {
             3 => format!("{} Sports Group", AGENCY_WORDS[k % 6]),
             2 => format!("{} Athletes", AGENCY_WORDS[(k * 7) % AGENCY_WORDS.len()]),
@@ -135,6 +157,7 @@ pub(crate) fn staff_agents(w: &mut World) {
             clients: 0,
             rel: vec![0.0; teams],
             fired: 0,
+            she,
         });
     }
 }

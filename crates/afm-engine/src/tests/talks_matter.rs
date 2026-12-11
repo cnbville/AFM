@@ -92,7 +92,7 @@ fn a_friend_leaving_is_his_subject_and_takes_a_promise() {
     let promise = s.picks.iter().find(|x| x.mv == "Promise").expect("a promise on a friend leaving").clone();
     assert!(promise.label.contains(&gone), "{}", promise.label);
     assert!(s.picks.iter().any(|x| x.mv.starts_with("Tell")), "tell him straight he's your starter");
-    assert!(s.picks.iter().any(|x| x.mv.starts_with("Hand")), "ask a teammate to look out for him");
+    assert!(s.picks.iter().any(|x| x.mv.starts_with("Give")), "ask a teammate to look out for him");
 
     let s = scene::answer(&mut w, sid, promise.code).unwrap();
     let said = s.lines.iter().rev().find(|l| l.by == 2).unwrap();

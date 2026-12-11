@@ -3161,10 +3161,29 @@ fn athletic_budget(prog: &program::Program) -> f64 {
     lo * (hi / lo).powf(clamp(prog.prestige, 0.0, 1.0))
 }
 
+/// The share of a division's athletic directors who are women: the NCAA's
+/// 2023-24 counts (57 in Division I, 74 in Division II, 145 in Division III)
+/// over its schools, with the FBS's own 10 of 131 (TIDES, 2022) and the
+/// rest of Division I for the FCS; the NAIA and junior colleges as
+/// Division II. A decade before, Division I had 58% fewer, so a year before
+/// 2024 reads less, back to 60% of today's share in 1995 (proposed, not
+/// confirmed).
+pub(crate) fn ad_women(division: Division, year: i32) -> f64 {
+    let now = match division {
+        Division::FBS => 0.08,
+        Division::FCS => 0.2,
+        Division::D2 | Division::NAIA | Division::JUCO => 0.24,
+        Division::D3 => 0.34,
+    };
+    now * (0.6 + 0.4 * clamp((year - 1995) as f64 / 29.0, 0.0, 1.0))
+}
+
 /// A new athletic director (proposed, not confirmed: judgement and patience
 /// spread like a coach's traits; about four in five white and one in seven
-/// Black, as among Division I ADs in the 2020s).
-fn new_ad(w: &mut World, since: i32) -> program::AthleticDirector {
+/// Black, as among Division I ADs in the 2020s). A woman by her division's
+/// real share (`ad_women`), drawn on a key of the program and the year so
+/// the world's own draws stay as they were.
+fn new_ad(w: &mut World, p: usize, since: i32) -> program::AthleticDirector {
     let ethnicity = w.rng.weighted(&[
         (Ethnicity::White, 0.80),
         (Ethnicity::Black, 0.14),
@@ -3179,14 +3198,23 @@ fn new_ad(w: &mut World, since: i32) -> program::AthleticDirector {
     let name = names::person_name(ethnicity, w.year - age, &mut w.rng);
     let judgement = clamp(w.rng.normal(10.0, 3.5), 1.0, 20.0);
     let patience = clamp(w.rng.normal(10.0, 3.5), 1.0, 20.0);
-    program::AthleticDirector { name, judgement, patience, since }
+    let key = (p as u64) << 32 ^ (since as u64) << 8 ^ w.year as u64;
+    let seed = w.options.seed as u64 ^ 0xAD_5E00;
+    let she = super::season::key_uniform(seed, key) < ad_women(w.programs[p].division, w.year);
+    let name = if she {
+        let mut r = Rng::new((super::season::key_uniform(seed ^ 1, key) * u32::MAX as f64) as u32);
+        super::folk::cast::as_woman(&name, ethnicity, w.year - age, &mut r)
+    } else {
+        name
+    };
+    program::AthleticDirector { name, judgement, patience, since, she }
 }
 
 fn ensure_ads(w: &mut World) {
     for p in 0..w.programs.len() {
         if w.programs[p].ad.is_none() {
             let since = w.year - w.rng.int(0, 8);
-            let ad = new_ad(w, since);
+            let ad = new_ad(w, p, since);
             w.programs[p].ad = Some(ad);
         }
     }
@@ -3208,7 +3236,7 @@ fn ad_turnover(w: &mut World) {
         let chance = 0.06 + 0.12 * slide + if tenure > 10 { 0.04 } else { 0.0 };
         if w.rng.chance(chance) {
             let year = w.year;
-            let ad = new_ad(w, year);
+            let ad = new_ad(w, p, year);
             if w.recording && w.programs[p].division == Division::FBS {
                 let line = format!("Named {} athletic director.", ad.name);
                 w.programs[p].story.push((year, line));

@@ -1362,7 +1362,7 @@ fn ritual_open(w: &mut World, s: &mut Scene) {
     s.pick(
         601,
         "It's your room. Keep it reasonable.",
-        "Hand him something",
+        "Give something",
         "calm",
         "The veterans love it. Where it crosses the line depends on who's leading.",
     );
