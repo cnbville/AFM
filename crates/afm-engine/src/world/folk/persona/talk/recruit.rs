@@ -12,10 +12,13 @@
 //!   (`case::lands`, `pitch::typed_point`). One point an exchange, as the
 //!   chips make them, and no more points than the talk has exchanges
 //!   (`cap`). Wording never beats the best chip (lane 9's rule).
-//! - **His trust in you** only falls on a line (an insult, a threat, a sting
-//!   to his family): no chip in a recruit's talk raises it, so no line does.
-//!   A straight answer ("doubted" his thing where your proof is weak) is the
-//!   chip's "be straight": no pull, and he believes your promises more.
+//! - **His trust in you** falls on a jab (an insult, a threat, a sting to
+//!   his family) and rises only on honesty that costs you (talk arguments
+//!   item 8, `honest`): a hard truth the world backs about his role or your
+//!   program, or refusing a promise you can't back, a little, once a kind a
+//!   year, as the chip's "be straight" does. A hard truth is that chip in
+//!   words (`How::Straight`): no pull, no trust lost, and he believes your
+//!   promises more.
 //! - **Questions** are lane N1's (what he knows and how he tells it); claims
 //!   are lane 10's checks, with lane 10's costs when he catches you.
 //! - **A promise** counts the moment you say it (question 4): the chip's
@@ -263,15 +266,16 @@ pub fn size(w: &World, s: &Scene, h: &super::super::ear::Hit, wants: &[Want], op
         How::Flattered => (0.0, pt.map_or(0.0, |p| FLATTER * p.lean)),
         // A doubt about his people is a jab (item 4).
         How::Doubted if h.item == Item::Family => (-0.02 * ear * eager(w, &x), 0.0),
-        // A straight answer: no pull (applied as the chip's "be straight").
-        How::Doubted | How::Pressed => (0.0, 0.0),
+        // A doubt on his things is a question (lane LV3); a straight answer
+        // (`honest::read`) makes no pull and costs no trust.
+        How::Doubted | How::Pressed | How::Straight => (0.0, 0.0),
         How::Stung => (-0.02 * ear * eager(w, &x), if grouped { 0.5 * floor } else { 0.0 }),
         How::Insulted => (-(0.07 + 0.04 * ego) * ear, if grouped { floor } else { 0.0 }),
         How::Threatened => (-(0.05 + 0.03 * temper) * ear, if grouped { floor } else { 0.0 }),
     };
     // A fair hard truth (`leverage::judge`) costs nothing and is kept, so
     // "Heard as" says it hit home (leverage lane LV3).
-    if trust == 0.0 && lean == 0.0 && !matches!(h.how, How::Doubted | How::Pressed) {
+    if trust == 0.0 && lean == 0.0 && !matches!(h.how, How::Doubted | How::Pressed | How::Straight) {
         return None;
     }
     Some(Sized { hit: h.clone(), trust: trust * fade, mood: lean * fade, faded: fade < 1.0 })
@@ -340,10 +344,12 @@ fn kept(w: &World, s: &Scene, hits: &[Sized], wants: &[Want]) -> Option<(Typed, 
 }
 
 /// The straight answer a line gives when it makes no point (the chip's "be
-/// straight"): his doubt on something in a group, with exchanges left.
-/// The group, and the point when the line named one.
+/// straight"): a hard truth the world backs on something in a group
+/// (`honest::read` reads it, `How::Straight`), with exchanges left. The
+/// group, and the point when the line named one. Before lane WA3 any doubt
+/// on his things was one, backed or not, and a sting never was.
 fn straight(w: &World, s: &Scene, hits: &[Sized], wants: &[Want]) -> Option<(Group, Option<claims::Kind>)> {
-    let h = hits.iter().find(|h| h.hit.how == How::Doubted && h.hit.item != Item::Family)?;
+    let h = hits.iter().find(|h| h.hit.how == How::Straight)?;
     let g = group_for(&h.hit.item, wants)?;
     if pitch::exchanges_left(w, s) == 0 {
         return None;
@@ -836,9 +842,14 @@ pub fn apply(w: &mut World, id: u32, t: &Turn, promises: &[PromiseRead], wants: 
         groups.truncate(2);
         pitch::told_typed(w, &s, &groups);
     }
+    // Honesty that costs you lifts his trust (talk arguments item 8).
+    let honest = super::honest::apply(w, t);
+    s.outcome.extend(honest);
     // Promises count as you say them; a claim about where he'll stand is
-    // one too.
-    let facts: Vec<Stated> = t.claims.iter().map(|(f, _)| f.clone()).collect();
+    // one too (one the check reads as about what he'll see: a fact about
+    // the room or a place he won't have is none).
+    let facts: Vec<Stated> =
+        t.claims.iter().filter(|(_, tr)| *tr == claims::Truth::Later).map(|(f, _)| f.clone()).collect();
     let standing = if promises.is_empty() { standing_promise(&x, &facts) } else { None };
     for p in promises.iter().chain(standing.iter()) {
         if let Some((what, belief)) = pitch::promise_typed(w, &s, &p.kind, p.usage) {
