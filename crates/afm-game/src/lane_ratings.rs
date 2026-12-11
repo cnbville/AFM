@@ -23,6 +23,7 @@ use afm_engine::positions::Position;
 use afm_engine::world::coach::Role;
 use afm_engine::world::folk::Team;
 use afm_engine::world::norms::{self, Marks, Pool, Rated};
+use afm_engine::world::staff::place::Word;
 use afm_engine::world::staff_read::{self as sr, Dept, Job, Member};
 use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
@@ -835,14 +836,18 @@ fn ratings_page(w: &World, m: &Member) -> Value {
                 .collect()
         })
         .unwrap_or_default();
-    let outside = co.map(|co| {
-        // His name as your level sees it (coach standing reads the résumé).
-        let standing = afm_engine::world::staff::seen_by_you(w, co.id);
-        let rep = views::reputation_words(standing);
+    // His standing by his place among the men at his job, as your seat
+    // reads him (words by place, `staff::place`).
+    let place = co.map(|co| afm_engine::world::staff::place::yours(w, co.id));
+    let outside = co.zip(place).map(|(co, place)| {
+        let rep = place.words(w);
         let climber = co.personality.ambition >= 14.0;
-        let market = if standing >= 14.0 || (climber && standing >= 11.0) {
+        // Other staffs call about the top fifth at a job, a climber who
+        // lets it be known in the top 45%, and a little about the top three
+        // quarters (proposed, not confirmed).
+        let market = if place.word <= Word::Highly || (climber && place.word <= Word::Well) {
             "In demand"
-        } else if standing >= 10.0 {
+        } else if place.word <= Word::Respected {
             "Some interest"
         } else {
             "Quiet"
@@ -867,8 +872,10 @@ fn ratings_page(w: &World, m: &Member) -> Value {
         let word = afm_engine::text::lower(&sr::read_words(lo, hi));
         let job = job_words(m);
         let good = (lo as u32 + hi as u32) >= 26;
-        // Support staff have no name in the market to set it against.
-        let agree = match co.map(|c| afm_engine::world::staff::seen_by_you(w, c.id) >= 12.0) {
+        // Support staff have no name in the market to set it against. A
+        // coach's name is big when more of the men at his job stand below
+        // him than above.
+        let agree = match place.map(|p| p.share() < 0.5) {
             None => "From his work so far",
             Some(rep_high) if rep_high == good => "Your read and his name agree",
             Some(true) => "His name is bigger than your read",
