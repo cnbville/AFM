@@ -15,6 +15,7 @@ use crate::world::folk::persona::Them;
 use crate::world::folk::persona::wants::WantKind;
 use crate::world::folk::promise::{self, Terms};
 use crate::world::folk::talks::{self, PromiseKind, PromiseTo};
+use crate::world::folk::usage::What;
 use crate::world::folk::{Team, terms};
 use crate::world::staff::hot_seat;
 use crate::world::systems::{FRONTS, Installed, OFFENSES, SHELLS};
@@ -576,6 +577,12 @@ pub fn systems() -> Vec<(u16, String)> {
     v
 }
 
+/// The year of the season a part's window reads `span` seasons on: this
+/// one until its regular season is over, then the coming one.
+pub fn season_year(w: &World, span: u8) -> i32 {
+    season_of(super::season_end(w, span))
+}
+
 /// The season keys the builder offers: the season keys, then the lines.
 pub fn season_key(arg: u16) -> Option<&'static str> {
     let a = arg as usize;
@@ -617,11 +624,16 @@ fn dates(w: &World, team: Team, f: Fact, span: u8) -> (Date, Date, i32) {
             let (a, b) = season_window(w, span);
             (a, b, 0)
         }
+        // The season the window reads (this one until its regular season
+        // is over, then the coming one), judged the day after the Super
+        // Bowl that ends it, once every postseason is played.
         Fact::Season => {
-            let (a, _) = season_window(w, span);
-            let sb = w.dates.super_bowl;
-            let (sb, y0) = if sb > today { (sb, w.year) } else { (sb.add(365), w.year + 1) };
-            (a, sb.add(1 + yrs), y0 + span as i32)
+            let (a, end) = season_window(w, span);
+            let mut sb = w.dates.super_bowl;
+            while sb <= end {
+                sb = sb.add(365);
+            }
+            (a, sb.add(1), season_of(end))
         }
         Fact::Captain => {
             let d =
@@ -692,7 +704,9 @@ pub fn part(
         }
         Fact::Season => {
             let key = season_key(arg).ok_or("No such season line.")?;
-            let pos = i.map(|i| w.people[i].player.position);
+            // His own line reads his position; the team's (its wins, the
+            // postseason, a title) reads none, even promised to him.
+            let pos = i.map(|i| w.people[i].player.position).filter(|_| !terms::team_key(key));
             let u = terms::read(pos, key, Some(n.max(0.0)), mark == Mark::AtMost).ok_or("No such season line.")?;
             p.about = if u.team() { About::Team } else { About::Him };
             p.usage = Some(u);
@@ -1147,9 +1161,23 @@ pub fn part_words(w: &World, to: PromiseTo, p: &Part) -> String {
         Fact::Usage => {
             p.usage.map_or_else(|| format!("you use him as you said {win}"), |u| format!("{} {win}", u.words()))
         }
-        Fact::Season => {
-            p.usage.map_or_else(|| format!("a season line {win}"), |u| format!("{} {win}", terms::words(&u)))
-        }
+        // The team's season or his line, said once: the window names the
+        // season, not the term's own "this season".
+        Fact::Season => match p.usage {
+            Some(u) => {
+                let t = terms::words(&u);
+                let t = t.trim_end_matches(" this season");
+                match u.what {
+                    What::Wins => format!("the team wins {} {win}", t.replace(" wins", " games")),
+                    What::Postseason => format!("the team makes {t} {win}"),
+                    What::Title => format!("the team wins {t} {win}"),
+                    What::Rank => format!("the team is {t} {win}"),
+                    What::Honor => format!("he {t} {win}"),
+                    _ => format!("he has {t} {win}"),
+                }
+            }
+            None => format!("a season line {win}"),
+        },
         Fact::Practice => format!("he practices with the first team {win}"),
         Fact::Position => format!("he plays {} {win}", spot(p.arg)),
         Fact::Roster => format!("he keeps his place on the team {win}"),
