@@ -1083,7 +1083,7 @@ fn owns_words(w: &World, him: Them, head: bool) -> String {
     if !head || !yours {
         return String::new();
     }
-    " He's your head coach: when he asks or tells you to do something and you're doing it, you take it and own it in your own words (\"I'm on it\"), with no condition the card doesn't give you; when you disagree you tell him once, plainly, and once he's heard you and still wants it, it's done his way".into()
+    " He's your head coach: when he asks or tells you to do something and you're doing it, you take it and own it in your own words (\"I'm on it\"), with no condition the card doesn't give you; when you disagree you tell him once, plainly, and once he's heard you and still wants it, it's done his way.".into()
 }
 
 /// The card's "Respect", in his terms. Empty for someone in the coach's
