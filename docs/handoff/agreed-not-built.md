@@ -164,7 +164,6 @@ Agreed 2026-12-06, topic 6: "fix the engine", each skill real football pays and 
 
 | Lane | What it fixes | Status | After |
 |---|---|---|---|
-| QB under pressure | A passer's play under pressure pays nothing (real: 1.85 points a game between average and good) | Not started | Nothing |
 | DB hands | A defensive back's hands pay almost nothing. Also needed before safeties and linebackers are placed by their hands (agreed 2026-12-09) | Not started | Nothing |
 | Weight | Weight only slows a man; it never holds the point or stops a run | Not started | Nothing |
 | Power Rush | An edge's Power Rush pays a quarter of his Finesse Rush | Not started | Nothing |

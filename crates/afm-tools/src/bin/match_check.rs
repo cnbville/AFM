@@ -1187,6 +1187,11 @@ fn main() {
     if std::env::var("AFM_RUSH").is_ok() {
         rush_clock_read(&results);
     }
+    // AFM_QBPRESS=1: each passer's play under pressure against his play in
+    // a clean pocket (the QB under pressure lane).
+    if std::env::var("AFM_QBPRESS").is_ok() {
+        qb_press_read(&results, &teams, level);
+    }
     // AFM_DOUBLES=1: double teams on the pass rush and the plan's star.
     if std::env::var("AFM_DOUBLES").is_ok() {
         let pairs: Vec<(usize, usize)> = (0..results.len()).map(&pair).collect();
@@ -8450,6 +8455,185 @@ fn clock_gap_counts(results: &[afm_engine::game::GameResult], level: Level) {
     ];
     for (k, name) in names.iter().enumerate() {
         println!("  {name}: {:.3}{}", t[k] / tg, if nfl { format!(" ({:.3})", real[k]) } else { String::new() });
+    }
+}
+
+/// AFM_QBPRESS=1, the QB under pressure lane: each passer's play under
+/// pressure against his play in a clean pocket, beside real NFL passer
+/// seasons (nflverse 2023-25 with Next Gen Stats' pressure, sacks counted as
+/// pressured, 250+ charted dropbacks; `data/real-world/qb_pressure.json`).
+/// The spread of each part across passers less its sampling noise (the true
+/// spread), the true correlation between his clean and pressured play, and
+/// the slopes of a pressured dropback's parts on his pressure ratings (each
+/// about his level's typical starter, a 10 points).
+fn qb_press_read(results: &[afm_engine::game::GameResult], teams: &[afm_engine::game::GameTeam], level: Level) {
+    use afm_engine::attributes::Attr;
+    use afm_engine::game::stats::PlayType as PT;
+    use afm_engine::game::synthetic::typical_starter;
+    use afm_engine::positions::Position as P;
+    // Per passer: dropbacks, then [clean, pressured]: plays, EPA, EPA², and
+    // for the pressured side sacks; throws, completed, intercepted.
+    #[derive(Default, Clone)]
+    struct Q {
+        n: f64,
+        m: [[f64; 3]; 2],
+        sacks: f64,
+        thr: [[f64; 3]; 2],
+        hit: [[f64; 3]; 2],
+        scr: f64,
+    }
+    let mut by: std::collections::HashMap<u32, Q> = std::collections::HashMap::new();
+    for r in results {
+        for p in &r.stats.plays {
+            if p.nullified || !matches!(p.kind, PT::Pass | PT::Sack | PT::Scramble) {
+                continue;
+            }
+            let Some(id) = p.passer.or(if p.kind == PT::Scramble { p.carrier } else { None }) else { continue };
+            let q = by.entry(id).or_default();
+            q.n += 1.0;
+            let k = p.pressured as usize;
+            q.m[k][0] += 1.0;
+            q.m[k][1] += p.epa;
+            q.m[k][2] += p.epa * p.epa;
+            if p.pressured {
+                q.sacks += (p.kind == PT::Sack) as u8 as f64;
+                q.scr += (p.kind == PT::Scramble) as u8 as f64;
+            }
+            if p.kind == PT::Pass {
+                q.thr[k][0] += 1.0;
+                q.thr[k][1] += p.complete as u8 as f64;
+                q.thr[k][2] += p.interception as u8 as f64;
+                if !p.out_of_pocket && !p.throw_away {
+                    let h = &mut q.hit[!p.hits.is_empty() as usize];
+                    h[0] += 1.0;
+                    h[1] += p.complete as u8 as f64;
+                    h[2] += p.interception as u8 as f64;
+                }
+            }
+        }
+    }
+    let rating: std::collections::HashMap<u32, [f64; 3]> = teams
+        .iter()
+        .flat_map(|t| t.players.iter())
+        .filter(|p| p.position == P::QB)
+        .map(|p| {
+            let d = |a: Attr| (p.attrs.get(a) - typical_starter(level, P::QB, a)) / 10.0;
+            (p.id, [d(Attr::PocketPresence), d(Attr::Composure), d(Attr::ThrowOnMove)])
+        })
+        .collect();
+    let all: Q = by.values().fold(Q::default(), |mut a, q| {
+        a.n += q.n;
+        for k in 0..2 {
+            for j in 0..3 {
+                a.m[k][j] += q.m[k][j];
+                a.thr[k][j] += q.thr[k][j];
+                a.hit[k][j] += q.hit[k][j];
+            }
+        }
+        a.sacks += q.sacks;
+        a.scr += q.scr;
+        a
+    });
+    let f = |a: f64, b: f64| a / b.max(1.0);
+    println!(
+        "\n=== Passers under pressure (AFM_QBPRESS), engine (real NFL 2023-25, NGS pressure with sacks; the book's pressure is narrower) ==="
+    );
+    println!(
+        "  pressured {:.3} of dropbacks (NGS 0.300); a pressure a sack {:.3} (0.221), a scramble {:.3} (0.076); EPA pressured {:+.3} (-0.358), clean {:+.3} (+0.195)",
+        f(all.m[1][0], all.n),
+        f(all.sacks, all.m[1][0]),
+        f(all.scr, all.m[1][0]),
+        f(all.m[1][1], all.m[1][0]),
+        f(all.m[0][1], all.m[0][0])
+    );
+    println!(
+        "  throws: clean complete {:.3} (0.705) picked {:.4} (0.0198); pressured complete {:.3} (0.475) picked {:.4} (0.0308)",
+        f(all.thr[0][1], all.thr[0][0]),
+        f(all.thr[0][2], all.thr[0][0]),
+        f(all.thr[1][1], all.thr[1][0]),
+        f(all.thr[1][2], all.thr[1][0])
+    );
+    println!(
+        "  in the pocket, not thrown away: not hit complete {:.3} (0.667) picked {:.4} (0.0229); hit {:.3} of them, complete {:.3} (0.445) picked {:.4} (0.0486)",
+        f(all.hit[0][1], all.hit[0][0]),
+        f(all.hit[0][2], all.hit[0][0]),
+        f(all.hit[1][0], all.hit[0][0] + all.hit[1][0]),
+        f(all.hit[1][1], all.hit[1][0]),
+        f(all.hit[1][2], all.hit[1][0])
+    );
+    // Passers with enough dropbacks: their parts, each with its sampling
+    // noise, then the spread less the mean noise.
+    let min = std::env::var("AFM_QBPRESS_MIN").ok().and_then(|v| v.parse().ok()).unwrap_or(300.0);
+    let men: Vec<(&u32, &Q)> =
+        by.iter().filter(|(_, q)| q.n >= min && q.m[1][0] >= 30.0 && q.m[0][0] >= 30.0).collect();
+    if men.len() < 4 {
+        println!("  too few passers with {min} dropbacks");
+        return;
+    }
+    let part = |q: &Q, k: usize| -> (f64, f64) {
+        let n = q.m[k][0];
+        let mean = q.m[k][1] / n;
+        let var = (q.m[k][2] / n - mean * mean).max(0.0);
+        (mean, var / n)
+    };
+    let sack = |q: &Q| -> (f64, f64) {
+        let n = q.m[1][0];
+        let p = q.sacks / n;
+        (p, p * (1.0 - p) / n)
+    };
+    let spread = |v: &[(f64, f64)]| -> (f64, f64, f64) {
+        let n = v.len() as f64;
+        let m = v.iter().map(|x| x.0).sum::<f64>() / n;
+        let var = v.iter().map(|x| (x.0 - m).powi(2)).sum::<f64>() / n;
+        let noise = v.iter().map(|x| x.1).sum::<f64>() / n;
+        (m, var.sqrt(), (var - noise).max(0.0).sqrt())
+    };
+    let clean: Vec<(f64, f64)> = men.iter().map(|(_, q)| part(q, 0)).collect();
+    let press: Vec<(f64, f64)> = men.iter().map(|(_, q)| part(q, 1)).collect();
+    let sacks: Vec<(f64, f64)> = men.iter().map(|(_, q)| sack(q)).collect();
+    let (cm, co, ct) = spread(&clean);
+    let (pm, po, pt) = spread(&press);
+    let (sm, so, st) = spread(&sacks);
+    let cov = |a: &[(f64, f64)], b: &[(f64, f64)]| -> f64 {
+        let n = a.len() as f64;
+        let (ma, mb) = (a.iter().map(|x| x.0).sum::<f64>() / n, b.iter().map(|x| x.0).sum::<f64>() / n);
+        a.iter().zip(b).map(|(x, y)| (x.0 - ma) * (y.0 - mb)).sum::<f64>() / n
+    };
+    // Pressured dropbacks a team game (the starter takes nearly all).
+    let a_game = |k: usize| -> f64 { all.m[k][0] / (2.0 * results.len() as f64).max(1.0) };
+    println!(
+        "  {} passers with {min}+ dropbacks: mean, observed spread, true spread (real 107 passer seasons, 250+)",
+        men.len()
+    );
+    println!("    clean EPA a dropback        {cm:+.3}, {co:.4}, {ct:.4} (+0.205, 0.1042, 0.0770)");
+    println!("    pressured EPA a dropback    {pm:+.3}, {po:.4}, {pt:.4} (-0.350, 0.1551, 0.0960)");
+    println!("    a pressure a sack           {sm:.3}, {so:.4}, {st:.4} (0.216, 0.0550, 0.0414)");
+    let pg = a_game(1);
+    println!(
+        "    a step under pressure: {:.2} points a game ({:.1} pressured dropbacks a passer's game; real 1.01 at 10.5); its sacks alone {:.2} (real 0.59)",
+        pt * pg,
+        pg,
+        st * pg * 1.35
+    );
+    println!(
+        "    true correlation: clean with pressured EPA {:+.2} (real +0.69, 90% +0.42 to +1.05); clean EPA with sacks a pressure {:+.2} (-0.34)",
+        cov(&clean, &press) / (ct * pt).max(1e-9),
+        cov(&clean, &sacks) / (ct * st).max(1e-9)
+    );
+    // The slopes of his pressured dropbacks' parts on his pressure ratings
+    // (one at a time, across the passers; the ratings move together in
+    // rosters, so read them as leanings).
+    let names = ["Pocket Presence", "Composure", "Throw on the Move"];
+    for (j, name) in names.iter().enumerate() {
+        let xs: Vec<(f64, f64, f64)> =
+            men.iter().filter_map(|(id, q)| rating.get(id).map(|r| (r[j], sack(q).0, part(q, 1).0))).collect();
+        let s1: Vec<(f64, f64)> = xs.iter().map(|x| (x.0, x.1)).collect();
+        let s2: Vec<(f64, f64)> = xs.iter().map(|x| (x.0, x.2)).collect();
+        let (b1, r1) = slope(&s1);
+        let (b2, r2) = slope(&s2);
+        println!(
+            "    {name}: a 10 points over his level's typical starter, a pressure a sack {b1:+.4} (r {r1:+.2}), pressured EPA {b2:+.4} (r {r2:+.2})"
+        );
     }
 }
 
