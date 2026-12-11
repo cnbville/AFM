@@ -90,12 +90,17 @@ fn fill_room(w: &mut afm_engine::world::World, n: usize) {
         Position::S,
     ];
     let v: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::HighSchool).take(n).collect();
+    // Their seasons here were under the man you replaced, as a real
+    // roster's are (group meetings GM3: the spokesman's own story).
+    let old = w.folk.takeover.as_ref().and_then(|t| t.old_coach);
     for (k, &i) in v.iter().enumerate() {
         let q = &mut w.people[i];
         q.stage = Stage::College;
         q.college = Some(p);
         q.class_of = year - 1 + (k % 4) as i32;
         q.college_seasons = (3 - (k % 4)) as u32;
+        let seasons = q.college_seasons as i32;
+        q.college_staff = (0..seasons).map(|s| (year - seasons + s, p, old, None)).collect();
         q.last_role = Some(if k % 3 == 0 { PlayingTime::Starter } else { PlayingTime::Backup });
         q.player.position = spots[k % spots.len()];
         q.trust = 0.5;
@@ -844,6 +849,24 @@ fn replay_talks_on_the_real_model() {
                 }
                 let tags: Vec<String> = tags.iter().map(|(t, n)| format!("{t} {n}")).collect();
                 println!("  ROOM: {} ({})", room[0]["tag"].as_str().unwrap_or_default(), tags.join(", "));
+                // What the men show (GM3), counted: still men show nothing.
+                let mut signs: Vec<(String, usize)> = Vec::new();
+                for r in room.iter().skip(1) {
+                    let Some(t) = r["sign"].as_str() else { continue };
+                    let t = if t.starts_with("Traded a look") {
+                        "Traded a look"
+                    } else if t.starts_with("Watching ") {
+                        "Watching the captain"
+                    } else {
+                        t
+                    };
+                    match signs.iter_mut().find(|x| x.0 == t) {
+                        Some(x) => x.1 += 1,
+                        None => signs.push((t.to_string(), 1)),
+                    }
+                }
+                let signs: Vec<String> = signs.iter().map(|(t, n)| format!("{t} {n}")).collect();
+                println!("  SIGNS: {}", signs.join(", "));
             }
             let log = kept.log.lock().unwrap();
             for (label, user, said) in &log[before..] {
