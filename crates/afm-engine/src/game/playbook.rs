@@ -473,6 +473,16 @@ impl Route {
         }
     }
 
+    /// How far past the line the route takes him, its deepest waypoint: a
+    /// go or a seam 45 yards, a fade or a wheel 40, a post 16 past its stem
+    /// and a corner 14, a dig, curl or sit its stem, a flat 14 where it
+    /// turns up the sideline. The staff reads it to line its fastest
+    /// receiver up where the call's deepest route runs (`DEEP_REACH`).
+    pub fn reach(self) -> f64 {
+        let d = self.depth();
+        self.shape().0.iter().map(|w| d + w.0).fold(d, f64::max)
+    }
+
     /// Absolute waypoints from a start point; `out` is +1 when outside is
     /// toward higher y.
     pub fn points(self, start: V2, los: f64, out: f64) -> (Vec<V2>, bool) {

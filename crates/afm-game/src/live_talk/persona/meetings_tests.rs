@@ -86,7 +86,10 @@ fn a_parents_call_is_a_talk_with_the_parent_whose_trust_comes_home() {
     let room = super::room_of(w, &scene_of(&g, id));
     let parent = meetings::parent(w, him);
     assert_eq!(ptalk::across(&room), Some(parent), "the parent is across");
-    let (pride, them) = tag(&g, id, "his pride");
+    // His parents read they and their, his mother she and her
+    // (`pronoun::of`).
+    let pride = format!("{} pride", afm_engine::world::pronoun::of(w, parent).his());
+    let (pride, them) = tag(&g, id, &pride);
     assert!(them.contains("parent") || them.contains("family"), "{them}");
     f.push(EAR, Ok(ear(vec![], vec![json!({"on": "", "item": pride, "how": "respected"})], false)));
     f.push(VOICE, Ok(voice("Thank you for hearing me out.", "")));

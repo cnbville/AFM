@@ -552,7 +552,7 @@ G1-G23 reach the engine through each team's staff (`Staff::guide`) and the week'
 Cain said yes to both on 2026-10-30, knowing the fix lowers NFL yards an attempt, which he had kept as it was on 2026-10-19.
 
 - **Why NFL throws went too deep (135).** Receivers left the line at a full sprint and the slant broke at 45 degrees, so at the real time to throw every route was caught deeper than real, and deep balls were caught too often. Over 6,000 `match_check nfl` games at the branch's start: 15.5% of targets at 20+ air yards (real 11.5%, nflverse 2021-2025), 36.2% at 0-9 (real 50.1%), 32.0% at 10-19 (real 20.7%); 10-19 throws complete 59% (real 54.5%) and 20+ 42% (real 36%).
-- **The release** (`game/scrimmage.rs`, `footwork`, `RELEASE` 0.5, `RELEASE_PACE` 0.25). A wide receiver or tight end starts each route with 0.5 × clamp(1.3 - 0.006 × Release, 0.7, 1.3) s of footwork at a quarter of his top speed, straight ahead: the stance, the release move and the first steps of the stem. None for a man in motion at the snap (moving 1.5 yd/s or more), a bubble or a tunnel screen; a lost jam adds to it; the quarterback doesn't read him until it ends. Backs keep their own start (the blitz check, the check-release, the screen's wait).
+- **The release** (`game/scrimmage.rs`, `footwork`, `RELEASE` 0.5, `RELEASE_PACE` 0.25). A wide receiver or tight end starts each route with 0.5 × clamp(1.3 - 0.006 × Release, 0.7, 1.3) s of footwork at a quarter of his top speed, straight ahead: the stance, the release move and the first steps of the stem. None for a man in motion at the snap (moving 1.5 yd/s or more), a bubble or a tunnel screen; a jam the corner wins adds to it (`jam_at_line`, "The jam at the line" below); the quarterback doesn't read him until it ends. Backs keep their own start (the blitz check, the check-release, the screen's wait).
 - **The slant** (`game/playbook.rs`, `Route::shape`) breaks at about 30 degrees: real NFL slants are caught 6.2 air yards past the line (NGS 2023-2025, nflverse participation, `data/real-world/nfl_route_depth.json`), the old shape at about 12.
 - **Deep balls** (`throw`): the error along the line grows 3.5% a yard past 12 yards downfield (was 2.2%).
 - **The world threw deeper still (135).** After the release, the test teams threw 13.6% of NFL passes at 20+ air yards, but a 15-season world on the same engine threw 19.4% (the book's `G8.nfl_deep_share`), with completion 58.7% (real 64.5%). The world's play callers read at about 14 of 20 (their coordinators: NFL 14.4, FBS 14.1, FCS 12.0, high school 9.9) and the test staffs at 10, so the world's trusted the coaches' table of what beats what (`trust`) about twice as much. That table was measured on an older engine and rated the deep and intermediate concepts 3-5 yards a snap above the rest against every look (dagger 11.2, Y-cross 11.0, play-action dig 11.0 against mesh 1.8), so the sharper the caller, the more of them he called.
@@ -4918,6 +4918,33 @@ Measured over main ab2c1eb; over 6b0fd59 (engine gaps item 13, goal-line passing
 
 What is left (in `GAPS.md`): the world's own season counts (thousand-yard receivers, the 90th and 99th percentiles) need a world run; FBS tight ends draw 22% of the targets (real 15.7%) and are the most targeted man on 28% of teams, from the concepts and personnel that read them, not the feed; the fifth man (mostly a back) draws short, with the checkdown (since "Checkdowns in rhythm" below, 10.1% at FBS and 11.3% at the NFL).
 
+## The fastest receiver on the deep route (separation leftovers, 2026-12-11)
+
+The ask (agreed 2026-12-09 with engine gaps item 14's leftovers, traced 2026-12-10 in `GAPS.md`): fast receivers drew too few deep targets. In the real NFL a 0.1 s slower forty takes 2.85 points off the share of a wide receiver's targets that go 20 yards or more downfield (95% band 1.86 to 3.85; nflverse 2018-25 with combine forties, 596 receiver seasons of 40 or more targets; `data/real-world/ab_real.json`, `wr_forty__deep_tgt_share`). The NFL test league read 1.86.
+
+The cause: a concept hands out its routes by spot (X, Z, slot), and the depth chart fills the spots in order. So the deep route went to whoever stood there. A receiver's speed reached the deep ball only through the caller's lean to deep concepts, jet motion, the passer's trust in a fast man deep and the defense's respect. Real staffs move their fastest man to the go route.
+
+**What changed** (`game/flow.rs`, `deep_man`; `game/playbook.rs`, `Route::reach`; sizes proposed, not confirmed):
+
+- **The staff lines its fastest receiver up on the deep route.** On a dropback whose receivers' deepest route can take a man 20 yards downfield or more (a go, seam, fade, wheel, post or corner; `DEEP_REACH`), with more than 20 yards to the goal (`DEEP_ROOM`: nearer, the end line takes the deep ball away), the fastest wide receiver on the field by his forty swaps places with the man there. The chance is his edge in the forty over that man, in seconds, over 0.45, at most 1, times the play caller's creativity over 20 (`DEEP_MAN_FULL`): a staff that fits its calls to its men also fits its men to the call. A typical NFL caller (creativity about 14) moves a man a tenth faster 16% of the time and one three tenths faster 47%. The draw is keyed, so the game's own stream is untouched. Screens, Hail Marys and laterals keep their spots, and a man already on a route as deep stays.
+- **A promised deep man and the burner run it every time.** The man your word promised shots (the promises on usage) lines up there first. The burner who comes in on a deep shot (speed update S10) now runs the call's deepest route; before, he ran the Z's own route, whatever it was.
+- What it doesn't read: the rest of a real staff's reasons for its spots (the X who beats press, the routes a man knows, the field and the boundary). The creativity chance stands in for them.
+
+**Result** (`match_check nfl 4000` with `AFM_RECDIAG=1`, seeds 11 to 15, main 810addf then the lane; wide receivers with 40 or more targets):
+
+| a 0.1 s slower forty | real | main | lane |
+|---|---|---|---|
+| share of targets 20+ yards out | -2.85 (-3.85 to -1.86) | -1.86 | -2.83 |
+| air yards a target | -0.79 (-1.21 to -0.37) | -1.08 | -1.31 |
+
+Seed by seed the deep share's slope went -2.22 to -3.25, -2.08 to -3.07, -0.75 to -1.85, -2.22 to -2.81 and -2.01 to -3.19. The league holds: points 26.86 to 26.83 a team game (real 22.51), yards an attempt 7.84 to 7.85, completions 67.7% both, throws 20+ yards out 11.4% to 11.5% and their completions 40.7% to 40.9%. The call still picks the deep route; the lane only picks who runs it. Tight ends aren't moved (their deep share's slope -1.45 to -1.37, air yards -0.79 to -0.77; real -0.31, band -0.79 to 0.17).
+
+The size: the move on every chance the fastest man was faster read -5.77 (air yards -1.91), and a full move at a tenth's edge without the caller's creativity -5.53. Read by creativity, an edge of 0.40 s for a full move read -2.94, 0.45 s -2.83 and 0.50 s -2.61.
+
+The other levels (4,000 games on seeds 11 and 12, main then the lane): FBS points 26.90 to 26.94 and 28.00 to 28.00, the deep share's slope -3.00 to -3.93 and -2.48 to -3.31, air yards -1.62 to -1.86 and -1.67 to -1.87 (no real FBS figure in the repo); high school points 24.20 to 24.10 and 22.80 to 22.74, the deep share's slope -1.70 to -2.06 and -1.53 to -1.77. The band test (`afm-tools --test match_engine`, 160 games on seed 3, before the merge with main) read NFL points 26.75 to 28.20 (band 20 to 31) and FBS 27.85 to 27.36, every number inside its band.
+
+What is left (`GAPS.md`, "A slower receiver's air yards fall too fast with his forty"): air yards a target now fall faster than real with the forty. By a rough split, a deep target lands about 22 yards past a short one, so the deep share gives about -0.64 of the slope on the lane and in real life alike. The rest is about -0.66 yards on main and the lane against about -0.15 real, so main sat inside the band only because its deep share was too flat. Not traced.
+
 ## Where the teams' spread comes from (engine gaps item 25, 2026-12-09)
 
 The ask: backs' yards a carry spread 0.69 between 204-carry blocks (real 0.57), the NFL clubs' run games 0.62 by team season (real 0.448) and the FBS teams 17.2 points of strength (real 13.3), with the luck at real in each. Is the lasting part the schemes or the rosters? Measured on world seed 321's own teams with a new switch, `AFM_FLAT`, that makes the teams alike in one part at a time and reads what spread is left.
@@ -5298,6 +5325,41 @@ PR 1020's trace found NFL sides up 9 or more with 8:00 to 2:00 left throwing 27-
 | up 17+ | 0.358 / 0.296 (0.300) | 0.218 / 0.150 (0.252) |
 
 High school (2,000 games, the FBS line as a stand-in): late leaders 0.138 up 9-16 and 0.145 up 17+, trailing late 0.54 and 0.64; the level runs more everywhere (0.445 of all snaps). Turnovers late: NFL trailing sides 1.9% to 2.4% a play (real 2.8% to 3.0%), leaders 0.9% to 1.0% (0.5% to 0.8%). NFL points 26.66 to 26.52, the pass rate 0.583 to 0.586, first-down neutral 0.508 to 0.512. "Q4 pass rate, up 28+ after Q3" 0.281 to 0.320 at the NFL (real 0.275) and 0.312 to 0.331 at FBS (0.277): the flat 22% pull happened to hold blowouts at real; what is left is in `GAPS.md`. Sizes proposed, not confirmed.
+
+## The jam at the line: Press against Release, rep by rep (value model engine fix, 2026-12-11)
+
+The ask: a corner's Press and a receiver's Release paid nothing (the value tables, lane VM1: -0.01 to +0.02 and 0.00 to +0.04 points a game for 10 points at FBS and the NFL), so make the jam a real battle between them that changes the route's timing and separation, through the ratings. Sizes proposed, not confirmed.
+
+**Why they paid nothing.** The jam was read on every pressed route, but as a flat rule: the receiver's release (0.55 Release, 0.25 Agility, 0.2 Strength, his links and tools) less the corner's jam (0.55 Press, 0.25 Strength, 0.2 Agility, his links and tools), plus luck of 9 points, changed the rep only past 9 points either way. Below it the release ran 0.45 s late, above it the corner's trail grew 0.3 s. So 10 points moved about one rep in ten, and neither tail cost much: the passer doesn't wait on a held man, he reads the next one, and a longer trail costs nothing on a straight stem, which has no break to lose. A better press corner even gave up more deep balls on the audit's fit check (below).
+
+**The fix** (`game/scrimmage.rs`, `jam_at_line`). Every pressed rep is one battle, read against the level's typical receiver and corner at their spots, so a typical rep is even. How clearly it was won (its margin over the 9 points of luck, `PRESS_LUCK`) moves each part a little more, with no line where it jumps:
+- The corner wins: his hands hold the release 0.4 s for each 9 points (at most 0.8 s, `PRESS_HOLD`), and he rides him in phase, reading the break 0.3 s sooner for each 9 points (at most 0.6 s, `PRESS_PHASE`).
+- The receiver wins: he beats him clean, and the corner is off balance once his man is off the release, 0.25 s for each 9 points (at most 0.5 s, `PRESS_BEATEN`; `defend`, `Agent::hold_until`), then trails him from there. The trail no longer grows on its own.
+- Length and Sudden, one release, a release package, lunges and mirror press read as before; a corner who lunges and misses is beaten cleaner, up to twice his flaw.
+- One draw a pressed man, as before, so only the reps change.
+
+**What it does** (`jam_trace`, a scratch tool in the project folder at `afm/value-model/jam/`; NFL test league, 2,000 games, seed 1): a pressed receiver who lost by 9 or more is open by 2.18 yards when the ball gets there (2.26 before), one who won by 9 or more by 3.95 (4.58), deeper (13.6 air yards, 10.6) and for more a target (11.3 yards, 10.9). Man coverage tightens a little toward real: 69.1% completed and 0.093 expected points a dropback (69.9% and 0.105 before; real Cover 1 57.6% and 0.07). Points a team game: NFL 26.92 and 26.24 on seeds 3 and 4 (8,000 games each; 26.80 and 26.23 before), FBS 27.68 (27.90, 4,000 games), high school 22.38 (22.33).
+
+**What it pays** (NFL, seed 161; twins are the typical team's games with his rating 15 over and 15 under, 10,000 pairs; the fit check is the audit's `fit_check run`, 9,600 games an arm, +15):
+
+| | Twins, 30 points | Fit check, +15 | Before (twins, fit check) |
+|---|---|---|---|
+| X receiver's Release, points scored | +0.31 (noise 0.12) | +0.50* | +0.23, +0.09 |
+| X receiver's Route Running | +1.29 | +1.01* | -, +0.97* |
+| Corner's Press, points allowed | -0.17 (noise 0.11) | -0.05 | -0.33, -0.17 |
+| Corner's Man Coverage | -1.48 | -0.68* | -, -0.73* |
+
+\* past the fit check's 95% band.
+
+Release now pays half of what Route Running does on the fit check: 2.0 more targets a game and 348 more yards a season. Press wins the rep (77% of his jams at 15 over, 27% at 15 under; his man's separation 3.21 yards against 3.55, his targets 13.1% of passes against 14.6%, a little more sacked, 7.8% against 7.4% of dropbacks), and the deep balls a better press corner gave up on main are gone (touchdowns on him +0.28 a season and deep catches +2.2 points before, +0.09 and +0.2 now, both noise). But his team's points barely move, for two causes:
+- The passer reads around a covered man. The jam comes before the throw: a corner who wins it takes his man off the reads, and the ball goes to the next man at about the same worth. A receiver who wins it draws throws (16.2% of passes against 9.6%). Man Coverage pays at the break and at the catch point, where there is no one else to throw to.
+- Bigger sizes lift scoring. A held release and a corner in phase are absorbed by the passer's other reads, but a corner beaten clean gives up the big play. A stall of 0.3 s for each 9 points took NFL points to 27.20 and 26.32 (Press -0.29, Release +0.49 on the twins); with the trail also growing 0.3 s for each 9 points, 27.61 on 2,000 games (-0.13, +0.59); a hold of 0.5 s and a stall of 0.5 s, -0.64 and +0.78 (points not read). No stall at all, 26.66; 0.15 s, 26.85.
+
+Press is also rare: only the outside corners in Cover 0, 1 and 2-man press (1.2 yards), so 18.1% of the test league's receiver routes are pressed (PFF, as its articles quote it: 34% in the NFL, 25% in college); 16.5% at FBS. Both are in `GAPS.md` with the re-route a real jam forces, which the routes don't have.
+
+**The tape.** The jam reads a pressed corner's strength on every rep, so `tests::tape_cues` found it on 22% of an FBS corner's snaps in man and shown on none: the tape now shows his strength beside his Press. The new reps also tipped one thin row, the high school safety's pursuit in kick coverage (it changed 24% of his snaps and showed on 40%): the tape guessed the chase from the frames (the returner past him), but the engine reads his angle every time he chases the returner (`Sim::pursue_cap`). The record now keeps who chased on an angle (`PlayRecord::chased`, filmed plays only, never written, so every game plays the same), and the tape shows his pursuit there, where he broke down on the returner and on his tackle.
+
+Real numbers from public articles only: pff.com and nfl.com are blocked from the thread's network.
 
 ## Debug tools
 - `cargo run --release --bin tendency_check -- nfl|fbs|fcs|small|hs [games per arm] [seed] [spread|ends|fit|orders|levels|all|drift|centers] [keys]`: the tendency proofs; `drift` shows which tendency moves the league average (a comma list of keys runs one arm with those at the spread).

@@ -278,13 +278,9 @@ pub const PARTS: [&str; 10] = [
     "ref.honest.wants.low",
 ];
 
-/// He or she for a reference.
+/// He or she for a reference: the one shared read (`pronoun::of`).
 pub fn pronoun(w: &World, him: Them) -> Pro {
-    match him {
-        Them::Coach(k) => crate::world::pronoun::coach(w, k),
-        Them::Cast(r, _) => Pro { she: cast::get(w, r).she },
-        _ => Pro::HE,
-    }
+    crate::world::pronoun::of(w, him)
 }
 
 /// How a reference's take on the man reads against the coaches he knows

@@ -1405,7 +1405,7 @@ You've got a good locker room, I think. I'd like it to win more. ~ nfl
 You have my attention. Not yet my confidence. ~ nfl owner
 That was a long season, and the sheet reads like one.
 It's a business of inches, and we were short on some.
-That's the sound of an owner who wants a better answer than he got this year. ~ nfl owner
+That's the sound of an owner who wants a better answer than this year gave. ~ nfl owner
 The league doesn't wait for anyone. Half-met goals in January turn into half-met goals in December. ~ nfl impatient
 Let me start with the good. Then I'll get to what's keeping me up. ~ nfl warm
 If you'd asked me in August, I'd have signed up for this. I just wouldn't have liked it. ~ nfl
@@ -1592,7 +1592,7 @@ Tell us about the hardest thing you've had to say to a senior.
 What parts of your record are you less than proud of?
 Sell us on your past, and don't leave out the rough parts. ~ hs smooth
 How did your players treat each other when you were running things?
-Say I called your last athletic director. What does he tell me? ~ hs ad
+Say I called your last athletic director. What would I hear? ~ hs ad
 What's the proudest moment your old players would point to?
 You've been through a lot of seasons. Which one still keeps you up at night?
 How did you rebuild trust after a mistake with a family?
