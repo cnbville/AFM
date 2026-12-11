@@ -936,6 +936,10 @@ mod personal_tests;
 mod replies_tests;
 
 #[cfg(test)]
+#[path = "job_tests.rs"]
+mod job_tests;
+
+#[cfg(test)]
 #[path = "shortcut_tests.rs"]
 mod shortcut_tests;
 

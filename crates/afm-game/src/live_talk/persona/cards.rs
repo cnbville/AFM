@@ -28,7 +28,13 @@ pub const MAX_COACHED: usize = 60;
 pub fn person(w: &World, who: Them) -> String {
     match who {
         Them::Player(id) => card::person(w, &Who::Player(id)),
-        Them::Coach(c) => card::person(w, &Who::Coach(c)),
+        // A candidate in an interview: the job he's up for beside his own
+        // (talk direction item 11), so neither card takes him for a man
+        // talking about the job he has.
+        Them::Coach(c) => match talk::job::role_of(w, c) {
+            Some(r) => format!("{}, up for {} on the coach's staff", card::person(w, &Who::Coach(c)), r.name()),
+            None => card::person(w, &Who::Coach(c)),
+        },
         Them::Cast(r, _) => card::person(w, &Who::Cast(r.token())),
         Them::Drawn(afm_engine::world::folk::persona::wants::Kind::Compliance, _) => {
             format!("{}, director of compliance", channels::name(w, who))

@@ -185,21 +185,15 @@ fn script(facet: &str) -> &'static str {
         "oc" => {
             "I've watched the tape from last season. The offense wasn't good enough.|So convince me to let you stay OC.|Why did the run game fall apart late in the year?|What would you change with this group?|I'm letting you go. I appreciate what you did here."
         }
-        // Cain's holdover defensive coordinator (2026-12-09, leverage lane
-        // LV1), word for word: two seasons, 9-16, 38 points a game given up,
-        // his deal ending. "Any coach in this position should offer their
-        // first born to stay or at least give me a damn good reason."
-        // Cain's offensive coordinator interview with a receivers coach
-        // (2026-12-10, talk direction), word for word: he listed his family
-        // and steered to "the room or the scheme".
-        "finley" => {
-            "Hey thanks for meeting me this late, as a new HC i'm trying to get the staff put together quick. Tell me a bit about you before we move on to the the technical stuff|I watched your film, and i'm curious. What do you feel like your weakest point is ?|I think you're misunderstanding it, you're not here to talk about a receiver job buddy. I'm thinking of you as our next OC, depending on this talk|I'm not here to feed you what i want, i want to know what YOU want"
-        }
         // A player called into your office about a rule break (talk
         // direction TD1: in Cain's discipline meeting Pinkney spoke first).
         "pinkney" => {
             "Sit down. You know why you're here?|Walk me through Friday night.|That's not good enough. You're running at 6 every morning this week, and you sit the first quarter Saturday.|Anything else you want to tell me?"
         }
+        // Cain's holdover defensive coordinator (2026-12-09, leverage lane
+        // LV1), word for word: two seasons, 9-16, 38 points a game given up,
+        // his deal ending. "Any coach in this position should offer their
+        // first born to stay or at least give me a damn good reason."
         "mcneil" => {
             "How do you justify your 9-16 record ? or the fact that you gave up fucking 38 points a game.|that's too vague, i think you're underestimating how bad 38 points per game is|I'm not judging the room, i'm judging you, the DC"
         }
@@ -227,6 +221,12 @@ fn script(facet: &str) -> &'static str {
         }
         "donte_yes" => {
             "Thanks for coming in. What would it take to get you here?|How does {a70} sound ?|Okay give me a ball-park|Alright, you've got it. Your number works for me."
+        }
+        // Cain's interview with Malcolm Finley (2026-12-10, talk direction
+        // TD2), word for word: Kentucky's receivers coach, up for
+        // offensive coordinator.
+        "finley" => {
+            "Hey thanks for meeting me this late, as a new HC i'm trying to get the staff put together quick. Tell me a bit about you before we move on to the the technical stuff|I watched your film, and i'm curious. What do you feel like your weakest point is ?|I think you're misunderstanding it, you're not here to talk about a receiver job buddy. I'm thinking of you as our next OC, depending on this talk|I'm not here to feed you what i want, i want to know what YOU want"
         }
         // A high school coach in an interview wants his players recruited as
         // part of the hire and names them (item 7); a yes counts (item 3).
@@ -509,29 +509,6 @@ fn open(facet: &str) -> Option<(Game, u32)> {
             ok(&mut g, "people_scene", json!({ "id": sid }));
             Some((g, sid))
         }
-        "finley" => {
-            // A receivers coach at another school, for the coordinator's
-            // chair, as Finley was.
-            let (mut g, _, _) = game("replay-finley", true);
-            let w = g.world.as_mut().unwrap();
-            if let Some(Team::College(p)) = Team::seat(w) {
-                w.programs[p].oc = None;
-            }
-            let team = Team::seat(w).unwrap();
-            let theirs = |c: usize| {
-                let t = afm_engine::world::folk::persona::makeup::coach_team(w, c);
-                t.is_some() && t != Some(team)
-            };
-            let wr = afm_engine::world::coach::Role::PositionCoach(afm_engine::world::coach::Group::Receivers);
-            let c = (0..w.coaches.len())
-                .find(|&c| theirs(c) && w.coaches[c].job.is_some_and(|j| j.role == wr))
-                .or_else(|| (0..w.coaches.len()).find(|&c| theirs(c)))?;
-            println!("  [setup] {} ({:?})", w.coaches[c].name, w.coaches[c].job.map(|j| j.role));
-            let oc = afm_engine::world::coach::Role::OffensiveCoordinator;
-            let id = afm_engine::world::folk::staffing::start_interview(w, c, oc).ok()?;
-            ok(&mut g, "people_scene", json!({ "id": id }));
-            Some((g, id))
-        }
         "pinkney" => {
             let (mut g, _, him) = game("replay-pinkney", true);
             let id = super::lead_tests::rule_break(&mut g, him);
@@ -597,6 +574,46 @@ fn open(facet: &str) -> Option<(Game, u32)> {
                 println!("  [setup] your word: {}", w.folk.promises[k].words());
             }
             let id = talk(&mut g, him, "role");
+            Some((g, id))
+        }
+        "finley" => {
+            // A receivers coach at another college, up for offensive
+            // coordinator (the chair open), as Finley was.
+            use afm_engine::world::coach::{Group, Role as CoachRole};
+            use afm_engine::world::folk::persona::{makeup, talk::job};
+            use afm_engine::world::folk::{hiring, staffing};
+            let (mut g, _, _) = game("replay-finley", true);
+            let w = g.world.as_mut().unwrap();
+            let team = Team::seat(w).unwrap();
+            if let Team::College(p) = team {
+                w.programs[p].oc = None;
+            }
+            let oc = CoachRole::OffensiveCoordinator;
+            if !staffing::openings(w).contains(&oc) {
+                return None;
+            }
+            let college = |c: usize| matches!(makeup::coach_team(w, c), Some(t @ Team::College(_)) if t != team);
+            let at = |c: usize, r: CoachRole| w.coaches[c].job.is_some_and(|j| j.role == r);
+            let c = (0..w.coaches.len())
+                .find(|&c| college(c) && at(c, CoachRole::PositionCoach(Group::Receivers)))
+                .or_else(|| {
+                    (0..w.coaches.len()).find(|&c| {
+                        college(c)
+                            && w.coaches[c]
+                                .job
+                                .is_some_and(|j| matches!(j.role, CoachRole::PositionCoach(x) if x.offense()))
+                    })
+                })?;
+            *ASK.lock().unwrap() = hiring::ask(w, c, oc);
+            let id = staffing::start_interview(w, c, oc).ok()?;
+            println!(
+                "  [setup] {} ({:?} at {:?}), interviewing for {oc:?}; the job read: {:?}",
+                w.coaches[c].name,
+                w.coaches[c].job.map(|j| j.role),
+                makeup::coach_team(w, c),
+                job::of(w, c)
+            );
+            ok(&mut g, "people_scene", json!({ "id": id }));
             Some((g, id))
         }
         "donte" | "donte_yes" | "donte_haggle" | "merez" => {
@@ -687,6 +704,20 @@ fn open(facet: &str) -> Option<(Game, u32)> {
     }
 }
 
+/// What the page shows beside the talk before a word: what's at stake,
+/// what he's after and the ideas (talk direction TD2).
+fn print_side(v: &Value) {
+    for s in v["talk"]["left"].as_array().cloned().unwrap_or_default() {
+        let label = s["label"].as_str().unwrap_or_default();
+        if label == "What's at stake" || label.starts_with("What ") && label.ends_with(" after") {
+            println!("  [{label}] {}", s["paras"]);
+        }
+    }
+    if let Some(ideas) = v["talk"]["ideas"].as_array() {
+        println!("  [ideas] {}", ideas.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(" / "));
+    }
+}
+
 const FACETS: &[&str] = &[
     "meet",
     "ad_goals",
@@ -699,7 +730,6 @@ const FACETS: &[&str] = &[
     "senior",
     "oc",
     "mcneil",
-    "finley",
     "pinkney",
     "team",
     "first_meeting",
@@ -718,6 +748,7 @@ const FACETS: &[&str] = &[
     "donte",
     "donte_yes",
     "merez",
+    "finley",
     "lampkins_work",
     "donte_haggle",
     "word",
@@ -759,6 +790,7 @@ fn replay_talks_on_the_real_model() {
                 );
             }
         }
+        print_side(&v);
         let mut seen = v["lines"].as_array().map_or(0, Vec::len);
         let lines = given.clone().unwrap_or_else(|| script(facet).to_string());
         for line in lines.split('|').map(sized) {
@@ -812,6 +844,9 @@ fn replay_talks_on_the_real_model() {
                 for s in after.iter().filter(|s| s["label"] == "What he's after") {
                     println!("  AFTER: {}", s["paras"]);
                 }
+            }
+            if let Some(ideas) = left.as_ref().and_then(|v| v["talk"]["ideas"].as_array().cloned()) {
+                println!("  IDEAS: {}", ideas.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(" / "));
             }
             // A room: where its men stand after the meeting so far (GM1).
             if let Some(room) = left.as_ref().and_then(|v| v["talk"]["room"].as_array().cloned()) {
