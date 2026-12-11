@@ -644,7 +644,8 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 ## 50. The fastest 1 in 1,000 owed 3 stars, not 4 (thread "Lower the speed-only star floor to 3", 2026-12-11)
 
 - **Asked:** the trace "FBS classes lean on 2-stars" (`docs/trials/fbs-two-stars-trace.md`, PR 1064) asked Cain: "Should the fastest 1 in 1,000 at a position be owed 3 stars instead of 4? My pick: yes." S5 as Cain worded it (2026-10-26): "a 2-star whose timed mix is the fastest 1 in 100 at his position becomes a 3 or 4-star, and the fastest 1 in 1,000 becomes a 4-star".
-- **Proxy pick (2026-12-11, Cain asleep; his night rule, the most realistic option; Cain to confirm):** yes. The fastest 1 in 100 timed at a position are owed 3 stars, the fastest 1 in 1,000 the same (`times::SPEED_FLOOR`); a fourth star comes from the services' own score, where a timed gift counts. Why: owed 4, about 235 kids a class against a 4-star tier of 257 to 372, so speed alone picked 143 of the class of 2027's 257 4-stars (56%) on the seed 411 world, and as many of the services' own 4-stars stepped down; real 4-star lists are led by film and offers. Read on the same rows, labels alone: 0 4-stars by a floor, the FBS mix unchanged (32.0% 2-stars or fewer). It would replace S5's "the fastest 1 in 1,000 becomes a 4-star"; it goes in the superseded table once Cain confirms.
+- **Proxy pick (2026-12-11, Cain asleep; his night rule, the most realistic option):** yes. The fastest 1 in 100 timed at a position are owed 3 stars, the fastest 1 in 1,000 the same (`times::SPEED_FLOOR`); a fourth star comes from the services' own score, where a timed gift counts. Why: owed 4, about 235 kids a class against a 4-star tier of 257 to 372, so speed alone picked 143 of the class of 2027's 257 4-stars (56%) on the seed 411 world, and as many of the services' own 4-stars stepped down; real 4-star lists are led by film and offers. Read on the same rows, labels alone: 0 4-stars by a floor, the FBS mix unchanged (32.0% 2-stars or fewer). It replaces S5's "the fastest 1 in 1,000 becomes a 4-star" (in the superseded table).
+- **Confirmed (Cain, 2026-12-11, 14:05 UTC, in the trace's thread):** "yes". Built in PR 1072 (`times::SPEED_FLOOR`).
 
 ## 51. One talk with a man at a time (Cain's ask, 2026-12-10)
 
@@ -681,6 +682,7 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 | History on the quick model, engine from 2026 (Claude's proposal) | Every college game on the engine, history included | 2026-10-14 |
 | World topic 2: no consequences for powerhouses | The infractions layer: state associations' cases (`docs/design/infractions.md`) | 2026-12-09 |
 | World topic 8: tampering never punished | The infractions layer: tampering is a case at every level | 2026-12-09 |
+| S5: the fastest 1 in 1,000 timed at a position becomes a 4-star (2026-10-26) | Section 50: owed 3 stars like the rest of the fastest 1 in 100; a fourth star comes from the services' own score | 2026-12-11 |
 | Trial 3 fix list result "at most 6 titles" (measured on the stand-in) | 9 of 15 titles on the engine; physics fix needed | 2026-10-14 |
 | Dynasty fix option B alone | B plus linked units | 2026-10-14 |
 | Calendar topic 3, Claude's first deadline dates | The second, source-checked research | 2026-10-14 |

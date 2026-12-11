@@ -85,7 +85,7 @@ The stars are read across the game, so every reader saw the floors' labels. None
 
 ## The 4-star floor, answered (2026-12-11)
 
-The trace asked Cain: "Should the fastest 1 in 1,000 at a position be owed 3 stars instead of 4? My pick: yes." He was asleep; under his night rule (the most realistic option) the coordinator took the yes, and thread "Lower the speed-only star floor to 3" built it. A night proxy pick for Cain, proposed, not confirmed.
+The trace asked Cain: "Should the fastest 1 in 1,000 at a position be owed 3 stars instead of 4? My pick: yes." He was asleep; under his night rule (the most realistic option) the coordinator took the yes, and thread "Lower the speed-only star floor to 3" built it. A night proxy pick; Cain confirmed it later that day ("yes", 14:05 UTC; `docs/handoff/decisions.md`, section 50).
 
 - **The rule:** the fastest 1 in 100 timed at a position are owed 3 stars, and the fastest 1 in 1,000 among them the same (`times::SPEED_FLOOR`, `floors_by_speed`). A fourth star comes only from the services' own score, where a timed gift already counts (`SERVICE_GIFT`). Real 4-star lists are led by film and offers; speed lifts a kid within them.
 - **The read:** labels alone, on the rows of the fix's played run (48669945011, class of 2027, last rating 2 December 2026). The reader re-rates the class from the same score order under each rule with the code's own steps, and gives back the run's own stars for all 20,618 rows under the rule as built (project folder, `afm/national-reach/two-stars-trace/four_floor.py`). No world was built or played.
