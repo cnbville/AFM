@@ -898,6 +898,10 @@ pub struct Asked<'a> {
     pub asked: bool,
     pub same: bool,
     pub closed: bool,
+    /// How far a feeling from earlier in the talk opens (+) or closes (-)
+    /// him: his openness times 1 plus this (talk direction lane TD4,
+    /// `talk::feel::Felt::lift`).
+    pub lift: f64,
 }
 
 /// His answer to a question about his life away from football: what the
@@ -907,7 +911,7 @@ pub struct Asked<'a> {
 pub fn answer(w: &World, him: Them, question: &str, q: Asked) -> Said {
     let (told, closed) = (q.told, q.closed);
     let all = bits(w, him);
-    let open = openness(w, him);
+    let open = (openness(w, him) * (1.0 + q.lift)).clamp(0.6, 1.4);
     let deep = if closed { Layer::Surface } else { depth(w, him) };
     let n = if closed { 1 } else { how_many(open) };
     let named = asked_for(&all, question);

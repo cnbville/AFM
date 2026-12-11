@@ -640,6 +640,10 @@ pub struct Turn {
     /// desk makes it in `apply`, after "Heard as" is read (talk arguments,
     /// fixed along the way 2).
     pub pledged: Vec<String>,
+    /// How the one who answers feels about what you just said (talk
+    /// direction item 8, lane TD4): this line's feeling, or one an earlier
+    /// line left that is still the stronger (`talk::feel::felt`).
+    pub felt: Option<super::talk::feel::Felt>,
 }
 
 /// The game's side of a line (lane N4).
