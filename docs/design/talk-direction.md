@@ -405,6 +405,18 @@ Items 16 and 17, built in `world/folk/persona/asks.rs` (how it works: `docs/refe
 - **Example:** you hire Kentucky's receivers coach as your offensive coordinator in December. Two of his Kentucky commits reopen, and one follows him to you.
 - **In the code:** `ground/staff/carousel.rs` (`BOND`, `FOLLOW`, today for your men only); `recruiting.rs`, `follow` (players only), called from `staff.rs` when any opening is filled.
 
+#### TD9 built (2026-12-11; Claude's picks, proposed, not confirmed)
+
+Built in `world/follow_recruiter.rs`; how it works in `docs/reference/how-it-works/recruiting.md`, "Recruits follow their recruiter". The carousel's rule is now two shared reads (`carousel::reopen_chance`, `follow_to`), so your men's results don't change. Picks:
+
+1. **Whose kids:** at another school, his kids are the commits his staff's own split of the states gives him (`default_area_coach`), read before he leaves; at your seat, your areas. A head coach recruited his whole class: it reopens by the firing rule as before, and every kid who reopened weighs him.
+2. **When:** another school's commits settle the day he is hired, not a week later: his old staff calls every one that day (the call's half in `reopen_chance`). Your own men keep their week and your call.
+3. **Who follows:** the carousel's 45% of those who reopen, to a college near the old one's level that takes his stars. None follow to the NFL or a high school; they still reopen.
+4. **A follow is a flip:** through `recruiting::commit_now` (the flip count, his story, the news for 4 and 5 stars), with a line in his story naming the coach.
+5. **Into your class:** a man you hire brings his followers straight into your class with a memo in his words ("They came because of me, Coach"). Asking him to bring them, and his push on each kid, is item 20 (TD8).
+6. **You moving:** your commits weigh you as any coach's do; as a head coach, every commit you leave. Your new recruiting coordinator tells you who followed.
+7. **Not measured on a world:** the sizes are the carousel's (BOND 0.35, FOLLOW 0.45), proposed, not confirmed; unit tests only (`tests/follow_recruiter.rs`).
+
 ### Item 20. Ask him to bring them (question 9)
 
 - **What changes:** a new ask for a coach you're hiring: bring the kids he recruited. He answers by item 16. Once he's on your staff, his push adds to each kid's pull toward following him. A man low on loyalty and high on ambition may start before he leaves, and his school can find out and let him go.
