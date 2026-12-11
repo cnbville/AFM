@@ -12,9 +12,9 @@ Leverage for everyone else (lane LV9, `docs/design/leverage.md`) over main 1c91e
 
 An agent's and a GM's leverage on a negotiation call (lane LV6, `docs/design/leverage.md`) over main 91ecac3 on 2026-12-10, before it merged.
 
-Group meetings GM1 (one read with its direction, the meeting so far on each badge, the second man hearing the first, the room's sounds, ideas by moment and a summary when a meeting ends; `docs/design/group-meetings.md`) over main 810addf on 2026-12-10, before it merged.
+The voice's cuts held to their own rules (no cut for paper, the press cut on the asks he let go, a spoken number read whole) over main b611cc2 on 2026-12-11, before it merged.
 
-The voice's cuts held to their own rules (no cut for paper, the press cut on the asks he let go, a spoken number read whole) over main 2e65343 on 2026-12-11, before it merged.
+Group meetings GM1 (one read with its direction, the meeting so far on each badge, the second man hearing the first, the room's sounds, ideas by moment and a summary when a meeting ends; `docs/design/group-meetings.md`) over main 810addf on 2026-12-10, before it merged.
 
 Live talks are typed lines to your players, recruits and staff, answered in character by Claude Haiku 5.5, on top of the chips and the line bank, which always still work. The rule under all of it: the AI only reads your words and writes theirs; the game decides every result. The design is `afm/live-talks/proposal.md` in the project folder; this page says what the code does.
 
