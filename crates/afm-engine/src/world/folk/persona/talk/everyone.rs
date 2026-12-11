@@ -46,6 +46,7 @@ use super::leverage::{
     CASE_BAR, COURTED_BY, Decides, FREE_BY, FREE_MANY, Factor, Frame, HAND_BAR, Hand, Leverage, MARKET_BY, NEEDS_BY,
     OLD, OPEN_BY, OPEN_MANY, Part, SEAT_HOT, WANTED, courted, free_coaches, openings, push, say, sum,
 };
+use super::reach;
 use super::stakes;
 use crate::world::World;
 use crate::world::coach::{Employer, Group, Post, Role};
@@ -489,6 +490,16 @@ fn support(w: &World, s: Option<&Scene>, him: Them, r: CastRef) -> Option<Levera
     }
     let me = makeup::your_coach(w);
     let head_coach = you_head(w);
+    // Your say on her job and whether this talk touches it (talk direction
+    // lane TD11, items 23 and 24).
+    let whose = reach::whose(w, r);
+    let touched = whose != reach::Whose::Out && reach::touched(w, s, him, r);
+    // Above you on paper: her read of your sway upstairs, not the org
+    // chart alone.
+    let above = |f: &mut Vec<Factor>, who: &str| match whose {
+        reach::Whose::Through(x) => push(f, Part::Say, reach::reach_by(x, ABOVE_BY), reach::reach_words(x, who)),
+        _ => push(f, Part::Say, ABOVE_BY, format!("you answer to {who}, not to him")),
+    };
     let (stake, decides, frame, on_the_line) = match r.role {
         // The trainer's call on a player's health is his and the doctors'
         // by rule; he can't be hired or fired by the head coach alone.
@@ -503,37 +514,68 @@ fn support(w: &World, s: Option<&Scene>, him: Them, r: CastRef) -> Option<Levera
                     "a player's medical calls are the doctors' and yours, and the league's concussion rules put an independent doctor on the sideline: he can't overrule them"
                 },
             );
-            ("the calls on his players' health".to_string(), Decides::Rules, Frame::Rules, false)
+            // An NFL club's trainer works for the club: his job can ride on
+            // a talk about his work, the medical calls never do.
+            if touched {
+                if let reach::Whose::Through(x) = whose {
+                    push(&mut f, Part::Say, reach::reach_by(x, ABOVE_BY), reach::reach_words(x, "the club"));
+                }
+                (
+                    "your job; the medical calls stay yours and the doctors'".to_string(),
+                    Decides::Above,
+                    Frame::Job,
+                    true,
+                )
+            } else {
+                ("the calls on his players' health".to_string(), Decides::Rules, Frame::Rules, false)
+            }
         }
         // Academic support works the eligibility rules and answers to the
         // athletic department (a high school's counselor to the principal).
+        // A head coach who wants the academic director gone can usually get
+        // it done through the athletic director, by his hand there (item
+        // 24); eligibility itself stays the rules'.
         CastRole::Academic => {
-            push(
-                &mut f,
-                Part::Say,
-                ABOVE_BY,
-                if college {
-                    "you answer to the athletic department, not to him, and eligibility is the NCAA's rules"
-                } else {
-                    "you answer to the principal, not to him, and eligibility is the state association's rules"
-                },
-            );
-            (
-                "his players' eligibility: their grades and their progress".to_string(),
-                Decides::Rules,
-                Frame::Rules,
-                false,
-            )
+            if college {
+                above(&mut f, "the athletic department");
+                if let Team::College(p) = team
+                    && let Some((by, words)) = reach::grades_case(w, p)
+                {
+                    push(&mut f, Part::Case, by, words);
+                }
+            } else {
+                push(
+                    &mut f,
+                    Part::Say,
+                    ABOVE_BY,
+                    "you answer to the principal, not to him, and eligibility is the state association's rules",
+                );
+            }
+            if touched {
+                ("your job; eligibility itself stays the NCAA's rules".to_string(), Decides::Above, Frame::Job, true)
+            } else {
+                (
+                    "his players' eligibility: their grades and their progress".to_string(),
+                    Decides::Rules,
+                    Frame::Rules,
+                    false,
+                )
+            }
         }
         // Communications, the cap manager and an NFL club's scouting
         // director answer above the head coach.
         CastRole::Comms | CastRole::CapManager => {
-            push(&mut f, Part::Say, ABOVE_BY, "your job answers above him, not to him");
-            ("how you work with him".to_string(), Decides::Above, Frame::Job, false)
+            above(
+                &mut f,
+                if matches!(team, Team::Nfl(_)) { "the club's front office" } else { "the athletic department" },
+            );
+            let stake = if touched { "your job" } else { "how you work with him" };
+            (stake.to_string(), Decides::Above, Frame::Job, touched)
         }
         CastRole::Personnel if matches!(team, Team::Nfl(_)) => {
-            push(&mut f, Part::Say, ABOVE_BY, "you answer to the general manager, not to him");
-            ("how you work with him".to_string(), Decides::Above, Frame::Job, false)
+            above(&mut f, "the general manager");
+            let stake = if touched { "your job" } else { "how you work with him" };
+            (stake.to_string(), Decides::Above, Frame::Job, touched)
         }
         // The strength coach, operations, the chief of staff and a
         // college's personnel director are the head coach's own picks.
@@ -553,7 +595,7 @@ fn support(w: &World, s: Option<&Scene>, him: Them, r: CastRef) -> Option<Levera
                     );
                 }
             }
-            on |= s.is_some_and(|s| s.kind == SceneKind::Firing);
+            on |= s.is_some_and(|s| s.kind == SceneKind::Firing) || touched;
             let stake =
                 if on { "your job".to_string() } else { "your standing with him: your pay, your say".to_string() };
             (stake, if head_coach { Decides::You } else { Decides::Above }, Frame::Job, on)
