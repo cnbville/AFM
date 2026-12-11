@@ -93,7 +93,7 @@ screens.capitaldrive = async () => {
   const d = x.drive;
   if (!d) {
     const msg = x.ready
-      ? "No drive under way. Your AD opens a study each July when the department's money and fans would keep your facilities above where they stand, or the fever is up. You can also ask him for a facility in a meeting."
+      ? "No drive under way. Your AD opens a study each July when the department's money and fans would keep your facilities above where they stand, or the fever is up. You can also ask for a facility when you meet."
       : "Drives begin with the first season of your career. Until then the buildings come from the department's old decisions.";
     return `<div class="pad sl cdr">${top}<section class="cdr-card"><div class="cdr-k">The drive</div>${stEmpty("", esc(msg))}</section></div>`;
   }

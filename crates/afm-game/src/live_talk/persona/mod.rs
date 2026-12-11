@@ -347,6 +347,10 @@ pub struct EarReply {
     /// dial. None from an answer without it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub manner: Option<EarManner>,
+    /// The line is meant to get a laugh (group meetings GM1). False from
+    /// an answer without it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub joke: bool,
 }
 
 /// The ear's five words on the coach's manner (`persona::manner`'s
@@ -375,6 +379,12 @@ pub struct VoiceCard {
     pub coach: String,
     /// Him: name, role, class year.
     pub them: String,
+    /// The one who answers in their own words (`pronoun::of`): the card's
+    /// lines about them say "she" of a woman, so its rules do too.
+    pub pro: afm_engine::world::pronoun::Pro,
+    /// Your coach's words (`pronoun::you`): the card's lines about the
+    /// coach.
+    pub coach_pro: afm_engine::world::pronoun::Pro,
     /// His age, schooling and where he's from, his family's money.
     pub background: String,
     /// His personality as behaviour, in bands ("proud, needs to hear he

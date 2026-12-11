@@ -113,6 +113,37 @@ pub fn staff_name(w: &World, t: TeamRef, job: Job) -> String {
     person_name(eth, w.year - age, &mut rng)
 }
 
+/// Whether the one `staff_name` names is a woman: the cast person, the
+/// compliance office's director or the college's athletic director as the
+/// world keeps them; a drawn name is a man's, as the name it is drawn with.
+pub fn staff_she(w: &World, t: TeamRef, job: Job) -> bool {
+    if let Some((team, role)) = cast_of(t, job)
+        && w.folk.base != 0
+        && cast::has(w, team, role)
+    {
+        return cast::get(w, cast::CastRef::new(team, role, 0)).she;
+    }
+    match (job, t) {
+        (Job::Compliance, TeamRef::College(p)) => {
+            let d = &afm_engine::world::infractions::office::of(w, afm_engine::world::people::Who::Prog(p)).director;
+            d.rating > 0 && d.she
+        }
+        (Job::AthleticDirector, TeamRef::College(p)) => w.programs[p].ad.as_ref().is_some_and(|ad| ad.she),
+        _ => false,
+    }
+}
+
+/// Your boss's she and her (`boss`): every letter and screen about your
+/// boss reads it.
+pub fn boss_pro(w: &World, t: TeamRef) -> afm_engine::world::pronoun::Pro {
+    afm_engine::world::pronoun::Pro::of_she(match t {
+        TeamRef::College(_) => staff_she(w, t, Job::AthleticDirector),
+        TeamRef::HighSchool(_) => staff_she(w, t, Job::Principal),
+        TeamRef::Nfl(i) => afm_engine::world::folk::boss::boss(w, Team::Nfl(i)).she,
+        TeamRef::Other(i) => afm_engine::world::folk::boss::boss(w, Team::Other(i)).she,
+    })
+}
+
 /// The cast person who holds an off-field job, where one does.
 fn cast_of(t: TeamRef, job: Job) -> Option<(Team, cast::Role)> {
     use cast::Role;

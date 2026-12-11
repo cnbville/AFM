@@ -552,6 +552,36 @@ fn team_week(w: &World, t: Team, d: Date, seat: Option<Team>, year: i32) -> Vec<
     acts
 }
 
+/// A case whose meeting closed with no ruling gets a meeting again: before
+/// 2026-12-10 a talk you ended without a ruling closed its meeting and sent
+/// the ruling to your team rules, where none can be made (`again`), so the
+/// case stayed open for good and held one of the three places that stop
+/// your staff from catching a new break. A man dismissed meanwhile is off
+/// the team: his case goes.
+fn stranded(w: &mut World, team: Team, d: Date) {
+    let lost: Vec<usize> = (0..w.folk.cases.len())
+        .filter(|&k| {
+            let sid = w.folk.cases[k].scene;
+            !w.folk.scenes.iter().any(|s| s.id == sid && !s.done)
+        })
+        .collect();
+    for k in lost.into_iter().rev() {
+        let v = w.folk.cases[k].clone();
+        let Some(i) = super::person(w, v.id).filter(|&i| team.roster(w).contains(&i) && !dismissed(w, v.id, d)) else {
+            w.folk.cases.remove(k);
+            continue;
+        };
+        let mut s = Scene::new(Kind::Discipline, d, format!("{} broke a team rule", w.people[i].name));
+        s.a = v.id as u64;
+        s.b = RuleKind::ALL.iter().position(|x| *x == v.kind).unwrap_or(0) as u64;
+        s.c = v.prior as i64;
+        s.stops = false;
+        s.team = Some(team);
+        s.place = "Your office".into();
+        w.folk.cases[k].scene = scene::add(w, s);
+    }
+}
+
 /// Weekly: your players break your rules, and your staff sees some of them.
 fn your_week(w: &mut World, d: Date) {
     let Some(team) = Team::seat(w) else { return };
@@ -573,6 +603,7 @@ fn your_week(w: &mut World, d: Date) {
     let you =
         w.career.as_ref().map(|c| c.coach).and_then(|c| w.coaches.get(c)).map_or(10.0, |c| c.ability().discipline);
     let see = (0.45 + 0.025 * you as f32).clamp(0.4, 0.95);
+    stranded(w, team, d);
     let open = w.folk.cases.len();
     if open >= 3 {
         return;
@@ -1284,6 +1315,43 @@ pub(crate) fn answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
     }
 }
 
+/// Whether a discipline meeting's ruling is still to be made: its rule
+/// break's case is open, or its arrest (or court day) has no ruling of
+/// yours yet.
+pub(crate) fn unruled(w: &World, s: &Scene) -> bool {
+    match s.kind {
+        Kind::Discipline if s.b >= super::arrests::ARREST => super::arrests::unruled(w, s),
+        Kind::Discipline => w.folk.cases.iter().any(|v| v.scene == s.id),
+        _ => false,
+    }
+}
+
+/// A discipline meeting you ended without a ruling (`persona::talk::wrap`,
+/// thread "Fix 'still your call' staff reminders", 2026-12-10): the ruling
+/// is still yours, so you see him again tomorrow about the same break or
+/// arrest, and its case moves to that meeting. Left alone, it goes the way
+/// any of these meetings does: your staff's standard on a team rule, and
+/// on an arrest he is held for your ruling (J19). Before this the talk's
+/// end closed the meeting and pointed you to your team rules, where no
+/// ruling can be made, so the case stayed open for good (and three such
+/// cases stopped your staff from catching any new break). Proposed, not
+/// confirmed.
+pub(crate) fn again(w: &mut World, s: &Scene) -> u32 {
+    let mut n = Scene::new(Kind::Discipline, w.today.add(1), s.title.clone());
+    n.a = s.a;
+    n.b = s.b;
+    n.c = s.c;
+    n.f = s.f;
+    n.team = s.team;
+    n.stops = s.stops;
+    n.place = s.place.clone();
+    let sid = scene::add(w, n);
+    for v in w.folk.cases.iter_mut().filter(|v| v.scene == s.id) {
+        v.scene = sid;
+    }
+    sid
+}
+
 /// Your staff applies your book's standard: firm rules a step up from a
 /// talk, strict ones a game.
 pub(crate) fn hand(w: &mut World, s: &mut Scene) {
@@ -1362,7 +1430,7 @@ fn ritual_open(w: &mut World, s: &mut Scene) {
     s.pick(
         601,
         "It's your room. Keep it reasonable.",
-        "Hand him something",
+        "Give something",
         "calm",
         "The veterans love it. Where it crosses the line depends on who's leading.",
     );

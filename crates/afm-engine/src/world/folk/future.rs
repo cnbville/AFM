@@ -269,21 +269,21 @@ pub fn picks(w: &World, i: usize, k: K) -> Vec<Pick> {
         mk(
             Word::LastChoice,
             "\"If you stay, you'll be my last choice. Earn your way back.\"".into(),
-            "Tell him straight",
+            "Tell it straight",
             "firm",
             "Most go at the next window; a few stay and can win their way back in practice.".into(),
         ),
         mk(
             Word::Elsewhere,
             "\"You'd play more somewhere else, and I'll help you find the place.\"".into(),
-            "Tell him straight",
+            "Tell it straight",
             "warm",
             "Most go at the next window. Honest and helpful: it costs you no trust.".into(),
         ),
         mk(
             Word::NoFuture,
             "\"I'll be honest with you. You don't have a future here.\"".into(),
-            "Tell him straight",
+            "Tell it straight",
             "firm",
             "He goes at the next window, nearly always; one who stays has little trust left in you. His friends hear it."
                 .into(),

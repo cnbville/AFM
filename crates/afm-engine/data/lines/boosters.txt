@@ -154,7 +154,7 @@ The head coach at {old_school} is a friend of mine. Go see him. Stay for supper.
 Nobody from {old_school} has played here in [years|a decade|too long]. Fix that for me.
 We used to own this state. Every good kid within three hundred miles came here. I'd like that back.
 Recruit the state first. Then go wherever you want.
-When I played at {old_school}, a coach from here came to every game. That's how you got the good ones. ~ old
+When I played at {old_school}, a coach from here came to every game. That's how you got the good ones. ~ old !she
 Get in the high schools. Shake hands with the coaches. Eat in the cafeteria. The old way still works.
 There's a kid at {old_school} right now who'll be the best player in the state in two years. Don't let him get away.
 The fastest way to my checkbook runs through {old_school}.

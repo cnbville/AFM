@@ -112,6 +112,52 @@ pub fn captured() -> Vec<Captured> {
     std::mem::take(&mut CAPTURED.lock().unwrap())
 }
 
+/// The services' last star rating of each class (a measure's read, off
+/// unless a tool turns it on with [`keep_star_ratings`]): every kid down to
+/// the 20,000th of the score's order and every kid owed a speed floor, with
+/// the score, its offer sheet part, the floor, the stars he was given and
+/// the stars the score alone gives (no floors). Only reads: the stars given
+/// are the world's.
+#[derive(Clone, Debug)]
+pub struct StarRow {
+    pub id: u32,
+    pub rank: u32,
+    pub score: f64,
+    pub sheet: f64,
+    pub film: f64,
+    pub projection: f64,
+    pub visibility: f64,
+    pub floor: u8,
+    pub stars: u8,
+    pub plain: u8,
+}
+
+/// One class's last rating: (class, day, quotas, rows).
+pub type StarRating = (i32, i32, Vec<(u8, usize)>, Vec<StarRow>);
+
+static STARS_ON: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static STARS: std::sync::Mutex<Vec<StarRating>> = std::sync::Mutex::new(Vec::new());
+
+/// Keep each class's last star rating from now on.
+pub fn keep_star_ratings(on: bool) {
+    STARS_ON.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+pub(crate) fn stars_wanted() -> bool {
+    STARS_ON.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+pub(crate) fn capture_stars(class: i32, day: i32, quotas: &[(u8, usize)], rows: Vec<StarRow>) {
+    let mut s = STARS.lock().unwrap();
+    s.retain(|x| x.0 != class);
+    s.push((class, day, quotas.to_vec(), rows));
+}
+
+/// The class's last kept rating.
+pub fn star_rating(class: i32) -> Option<StarRating> {
+    STARS.lock().unwrap().iter().find(|x| x.0 == class).cloned()
+}
+
 /// A world player's hidden reads (the world reader, lane R2): how visible
 /// he is to recruiters, his grades' trend, and the role he left when he
 /// transferred.
@@ -382,4 +428,184 @@ pub fn hs_transfer_year(w: &mut crate::world::World, season: i32) -> usize {
     let n = crate::world::hs_transfer::family_moves(w, &movers, season);
     crate::world::recruiting::high_school_transfers(w);
     n
+}
+
+/// The 24-team playoff's measure (2026-12-10): every finished FBS season the
+/// world holds (this one and last), as plain text by year: the
+/// conferences' champions and title games, the teams that turned a Group
+/// of 6 title game down, the committee's last ranking against the field,
+/// the bracket with its sites and dates, the Army-Navy date and the Power
+/// 4 schedules against the 10-game standard. `cfp_check` prints it.
+pub fn cfp_seasons(w: &World) -> Vec<(i32, String)> {
+    [w.college_prev.as_ref(), w.college.as_ref()]
+        .into_iter()
+        .flatten()
+        .filter(|cs| cs.finished || cs.champions[0].is_some())
+        .map(|cs| (cs.year, cfp_season(w, cs)))
+        .collect()
+}
+
+fn cfp_season(w: &World, cs: &crate::world::college::CollegeSeason) -> String {
+    use crate::calendar::rules::power_four;
+    use crate::world::data::Division;
+    use crate::world::schedule::GameKind;
+    use std::fmt::Write;
+    let mut s = String::new();
+    let name = |t: usize| w.programs[t].real_name.as_str();
+    let conf = |t: usize| w.programs[t].conference.as_str();
+    let rec = |t: usize| {
+        let r = &cs.results[t];
+        format!("{}-{} ({}-{})", r.wins, r.losses, r.conf_wins, r.conf_losses)
+    };
+    let fbs = |t: usize| w.programs[t].division == Division::FBS;
+    let rules = w.changes.rules(cs.year);
+    let _ = writeln!(s, "==== {} season: {:?}, {} teams ====", cs.year, rules.cfb_postseason, rules.cfp_teams);
+    // The committee's last ranking before the field.
+    let cfp = cs.polls.iter().rfind(|p| matches!(p.kind, crate::world::college::PollKind::Cfp));
+    let rank = |t: usize| cfp.and_then(|p| p.top.iter().position(|&x| x == t)).map(|k| k + 1);
+    if let Some(p) = cfp {
+        let _ = writeln!(s, "last committee ranking: {:?}", p.date);
+    }
+    // Conferences.
+    let mut confs: Vec<&str> = (0..w.programs.len()).filter(|&t| fbs(t)).map(conf).collect();
+    confs.sort();
+    confs.dedup();
+    let _ = writeln!(s, "\n-- conference champions (* = the bid) --");
+    for c in confs {
+        if c.is_empty() || c == "FBS Independents" || c == "Independent" {
+            continue;
+        }
+        let ccg = cs
+            .games
+            .iter()
+            .find(|g| g.kind == GameKind::ConferenceTitle && g.division == Division::FBS && conf(g.home) == c);
+        let titled: Vec<usize> =
+            (0..w.programs.len()).filter(|&t| fbs(t) && conf(t) == c && cs.results[t].conference_title).collect();
+        let mut line = format!("{c:<14} {} ", if power_four(c) { "P4" } else { "G6" });
+        match ccg {
+            Some(g) => {
+                let sc = g.played.map(|p| format!("{}-{}", p.score[0], p.score[1])).unwrap_or("unplayed".into());
+                let _ = write!(line, "title game {:?}: {} v {} {sc}; ", g.date, name(g.home), name(g.away));
+            }
+            None => line.push_str("no title game; "),
+        }
+        for t in titled {
+            let _ = write!(
+                line,
+                "{}{} {} rank {:?}; ",
+                if cs.results[t].auto_bid { "*" } else { "" },
+                name(t),
+                rec(t),
+                rank(t)
+            );
+        }
+        let _ = writeln!(s, "{line}");
+    }
+    let _ = writeln!(s, "\n-- turned a title game down --");
+    if cs.declined.is_empty() {
+        let _ = writeln!(s, "none");
+    }
+    for &t in &cs.declined {
+        let _ = writeln!(
+            s,
+            "{} ({}) {} rank {:?} seed {:?}",
+            name(t),
+            conf(t),
+            rec(t),
+            rank(t),
+            crate::world::college::cfp_seed(cs, t)
+        );
+    }
+    // The bracket.
+    if let Some(b) = cs.brackets.iter().find(|b| b.division == Division::FBS) {
+        let mut seeds: Vec<(usize, usize)> = b.seed.iter().map(|(&t, &k)| (k, t)).collect();
+        seeds.sort();
+        let _ = writeln!(s, "\n-- the field ({} teams; round dates {:?}) --", seeds.len(), b.dates);
+        for (k, t) in &seeds {
+            let _ = writeln!(
+                s,
+                "{k:>2} {:<28} {:<14} {:<14} rank {:?}{}",
+                name(*t),
+                conf(*t),
+                rec(*t),
+                rank(*t),
+                if cs.results[*t].auto_bid { " bid" } else { "" }
+            );
+        }
+        if let Some(p) = cfp {
+            let out: Vec<String> = p
+                .top
+                .iter()
+                .enumerate()
+                .take(30)
+                .filter(|(_, t)| !b.seed.contains_key(t))
+                .map(|(k, &t)| format!("{} {} ({})", k + 1, name(t), conf(t)))
+                .collect();
+            let _ = writeln!(s, "ranked top 30, left out: {}", out.join("; "));
+        }
+        let _ = writeln!(s, "\n-- the games --");
+        let mut games: Vec<_> = cs
+            .games
+            .iter()
+            .filter(|g| g.division == Division::FBS && matches!(g.kind, GameKind::Playoff(_) | GameKind::Title))
+            .collect();
+        games.sort_by_key(|g| g.date);
+        for g in games {
+            let sk = |t: usize| b.seed.get(&t).copied().unwrap_or(0);
+            let site = match &g.site {
+                Some(x) => format!("neutral ({})", x.town),
+                None => format!("at {}", name(g.home)),
+            };
+            let sc = g.played.map(|p| format!("{}-{}", p.score[0], p.score[1])).unwrap_or("unplayed".into());
+            let _ = writeln!(
+                s,
+                "{:?} {:?} {:?}: ({}) {} v ({}) {} {site} {sc}",
+                g.kind,
+                g.date,
+                g.name.unwrap_or(""),
+                sk(g.home),
+                name(g.home),
+                sk(g.away),
+                name(g.away)
+            );
+        }
+        let _ = writeln!(s, "champion: {:?}", b.champion.map(name));
+    }
+    // Army-Navy and the schedules.
+    for g in &cs.games {
+        let (h, a) = (name(g.home), name(g.away));
+        if (h == "Army" && a == "Navy") || (h == "Navy" && a == "Army") {
+            let _ = writeln!(s, "\nArmy-Navy: {:?} ({:?})", g.date, g.date.weekday());
+        }
+    }
+    let mut short = Vec::new();
+    let mut p4 = 0;
+    let mut games_n = std::collections::BTreeMap::new();
+    for t in (0..w.programs.len()).filter(|&t| fbs(t)) {
+        let reg: Vec<_> = cs
+            .games
+            .iter()
+            .filter(|g| {
+                g.kind == GameKind::Regular && (g.home == t || g.away == t) && g.played.is_some_and(|p| !p.cancelled)
+            })
+            .collect();
+        *games_n.entry(reg.len()).or_insert(0) += 1;
+        if !power_four(conf(t)) {
+            continue;
+        }
+        p4 += 1;
+        let q = reg
+            .iter()
+            .filter(|g| {
+                let o = if g.home == t { g.away } else { g.home };
+                fbs(o) && (power_four(conf(o)) || name(o) == "Notre Dame")
+            })
+            .count();
+        if q < crate::calendar::rules::QUALIFYING_GAMES as usize {
+            short.push(format!("{} {}", name(t), q));
+        }
+    }
+    let _ = writeln!(s, "FBS regular-season games per team: {games_n:?}");
+    let _ = writeln!(s, "Power 4 under the 10-game standard: {} of {p4}: {}", short.len(), short.join(", "));
+    s
 }

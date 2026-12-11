@@ -126,6 +126,9 @@ const BANKS: &[&str] = &[
     // Your record with kids rated like him, after your picks at his
     // position (developer's loop lane DL9).
     include_str!("../../../data/lines/developer.txt"),
+    // A reference's honest read of a coach, from his own read of the man
+    // (C43; `persona/office/refs.rs`, `honest_words`).
+    include_str!("../../../data/lines/references.txt"),
 ];
 
 /// The facts that gate a line which denies (`blameless`) or admits
@@ -838,6 +841,11 @@ impl Speaker {
     pub fn parent(w: &World, i: usize) -> Speaker {
         let p = &w.people[i];
         let mut tags: Vec<&'static str> = vec!["parent"];
+        // The parent who speaks up for him (`pronoun::one_parent`): a
+        // mother says no "my wife".
+        if crate::world::pronoun::one_parent(w, i).1.she {
+            tags.push("she");
+        }
         tags.push(match p.family.parent_style {
             crate::world::background::ParentStyle::LoudAtGames => "loud",
             crate::world::background::ParentStyle::SocialMedia => "online",

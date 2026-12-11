@@ -27,6 +27,7 @@ use crate::calendar::date_text;
 use crate::calendar::{Date, Level, Weekday};
 use crate::player::Trait;
 use crate::text::upper_first;
+use crate::world::pronoun::Pro;
 use crate::world::{PlayingTime, Stage, World};
 
 /// The takeover: your new team, the day you took it and the man you replaced.
@@ -317,6 +318,11 @@ fn first_impressions(w: &mut World, team: Team, old: Option<usize>, fit: f32) {
         w.folk.mine.set_trust(super::coach_key(c), t);
     }
 }
+
+/// A man this close to the man you replaced sits with the others like him
+/// at your first team meeting (its opening; the room list, group meetings
+/// GM1).
+pub const CLOSE_TO_OLD: f32 = 0.45;
 
 /// How close a player is to the man you replaced, 0-1: years under him and
 /// whether he recruited him (half of it), and his bond with him.
@@ -1255,7 +1261,7 @@ fn team_meeting_open(w: &mut World, s: &mut Scene, team: Team) {
     // (`counts::roster_count`).
     let n = super::persona::gameday::group::in_room(w, team).len();
     let done = crate::world::counts::roster_count(w, team).done;
-    let close: Vec<usize> = roster.iter().copied().filter(|&i| tie_to_old(w, i, old) > 0.45).collect();
+    let close: Vec<usize> = roster.iter().copied().filter(|&i| tie_to_old(w, i, old) > CLOSE_TO_OLD).collect();
     let captains = captains_of(w, team);
     // What the room knows on your first day (talk facts lane L9): the
     // season before you, the man you replaced and why he left, what's next.
@@ -1375,7 +1381,7 @@ fn add_message_picks(w: &World, s: &mut Scene, arr: &super::claims::team_rooms::
             Some((x, when)) => format!("Who I am, how we'll work, and {x} {when}. That's it."),
             None => "Who I am, how we'll work, and when practice starts. That's it.".into(),
         },
-        "Tell him straight",
+        "Tell it straight",
         "calm",
         "Little lift and little risk: they judge you by the first workout.",
     );
@@ -1775,21 +1781,21 @@ fn holdover_open(w: &mut World, s: &mut Scene, team: Team) {
     s.pick(
         20,
         "Keep him. Tell him he's coaching for his job this spring.",
-        "Tell him straight",
+        "Tell it straight",
         "firm",
         "He stays, knows where he stands, and works.",
     );
     s.pick(
         21,
         "Keep him, and say you want his read on the roster every week.",
-        "Hand him something",
+        "Give something",
         "warm",
         "He stays and starts to trust you; his players notice.",
     );
     s.pick(
         22,
         "Thank him and let him go. You're bringing your own man.",
-        "Tell him straight",
+        "Tell it straight",
         "calm",
         "He's gone; you owe his contract, and his players feel it.",
     );
@@ -2069,14 +2075,14 @@ fn holdover_room(w: &mut World, s: &mut Scene, team: Team) {
         } else {
             "Keep the recruiters and the ones the players trust; let the rest go. A junior stays with his room's coach."
         },
-        "Tell him straight",
+        "Tell it straight",
         "firm",
         "The weakest go; you owe the position coaches' contracts, the juniors' posts open for your own picks, and you hire to fill.",
     );
     s.pick(
         34,
         if nfl { "Clean house. You're bringing your own men." } else { "Clean house. You're bringing your own staff." },
-        "Tell him straight",
+        "Tell it straight",
         "fiery",
         "Every holdover goes. The players close to them take it hard, and their recruits wobble.",
     );
@@ -2327,7 +2333,7 @@ fn staff_report(w: &mut World, s: &mut Scene, team: Team) {
     s.pick(
         41,
         "Have the staff grade every player by Friday.",
-        "Hand him something",
+        "Give something",
         "firm",
         "The staff's grades come in; your read leans on their eyes.",
     );
@@ -2483,7 +2489,7 @@ fn leaders(w: &mut World, s: &mut Scene, team: Team) {
     s.pick(
         50,
         "Meet them together and ask them to carry the message.",
-        "Hand him something",
+        "Give something",
         "warm",
         "Their trust in you rises a little.",
     );
@@ -2560,7 +2566,7 @@ fn trainer(w: &mut World, s: &mut Scene, team: Team) {
     s.pick(
         70,
         "Nobody rushes back. Healthy for fall is the only goal.",
-        "Tell him straight",
+        "Tell it straight",
         "calm",
         "The trainers trust you; nobody is pushed.",
     );
@@ -2706,7 +2712,7 @@ fn academic(w: &mut World, s: &mut Scene, team: Team) {
         s.pick(
             60,
             "Mandatory study hall for anyone under a 2.5, starting Monday.",
-            "Tell him straight",
+            "Tell it straight",
             "firm",
             "A team rule: fewer players lose eligibility; some resent the hours.",
         );
@@ -2824,7 +2830,7 @@ fn flight_risks(w: &mut World, s: &mut Scene, team: Team) {
         s.pick(
             82,
             "Have their position coaches talk to them.",
-            "Hand him something",
+            "Give something",
             "calm",
             "A smaller push to stay, and no time from your week.",
         );
@@ -2977,7 +2983,7 @@ fn recruiting(w: &mut World, s: &mut Scene, team: Team) {
     s.pick(
         91,
         "Have the recruiting coordinator call; you'll call the top three.",
-        "Hand him something",
+        "Give something",
         "calm",
         "The top names hear from you; the rest from staff.",
     );
@@ -3282,7 +3288,14 @@ fn booster_label(s: &mut Scene, team: Team, c: &cast::Cast) {
         s.place = match team {
             Team::Nfl(_) => "The owner's box".into(),
             Team::High(_) if c.r.role == Role::ClubPresident => "The concession stand office".into(),
-            Team::High(_) => format!("His business, {}", c.booster.as_ref().map_or("in town", |b| b.business.as_str())),
+            Team::High(_) => {
+                let p = Pro::of_she(c.she);
+                format!(
+                    "{} business, {}",
+                    p.his_cap(),
+                    p.say(c.booster.as_ref().map_or("in town", |b| b.business.as_str()))
+                )
+            }
             _ => format!("{}'s office downtown", c.last()),
         };
     }
@@ -3294,10 +3307,12 @@ fn booster_label(s: &mut Scene, team: Team, c: &cast::Cast) {
 
 fn booster_open(w: &mut World, s: &mut Scene, team: Team) {
     let Some(c) = booster_of(w, s, team) else {
-        s.narrate("He cancelled. His assistant says he's traveling.");
+        s.narrate("The meeting is off. An assistant calls to say it's travel.");
         s.end();
         return;
     };
+    // The booster's own words: a woman reads she and her.
+    let p = Pro::of_she(c.she);
     // His pass put to the test (talk facts lane L8).
     if super::backers::is_pass_test(s) {
         super::backers::pass_open(w, s, team, &c);
@@ -3314,15 +3329,17 @@ fn booster_open(w: &mut World, s: &mut Scene, team: Team) {
             "{}, the {}. {}",
             c.link(),
             crate::text::lower(&c.title),
-            "In the NFL there are no boosters: the owner's family and partners have his ear."
+            "In the NFL there are no boosters: the owner listens to family and business partners."
         ),
         _ => {
             let given =
                 if b.yearly > 0.0 { format!(" and gives about {} a year", money(b.yearly)) } else { String::new() };
             format!(
-                "{} made his money in {}. He gave {}{given}. {} is close to {}.",
+                "{} made {} money in {}. {} gave {}{given}. {} is close to {}.",
                 c.link(),
-                b.business,
+                p.his(),
+                p.say(&b.business),
+                p.he_cap(),
                 b.gift,
                 upper_first(c.he()),
                 b.close_to
@@ -3333,7 +3350,12 @@ fn booster_open(w: &mut World, s: &mut Scene, team: Team) {
     if b.loyal_old > 0.6
         && let Some(o) = old
     {
-        s.narrate(format!("He was one of {}'s people. He'll judge you against him.", coach_link(w, o)));
+        s.narrate(format!(
+            "{} was one of {}'s people. {}'ll judge you against him.",
+            p.he_cap(),
+            coach_link(w, o),
+            p.he_cap()
+        ));
     }
     let mut pen = scene::pen(w, s, 1);
     let spk = Speaker::cast(w, &c);
@@ -3359,7 +3381,8 @@ fn booster_open(w: &mut World, s: &mut Scene, team: Team) {
             && let Some(k) = super::backers::kid(w, team)
         {
             s.narrate(format!(
-                "He means {}, a {} from {} who hasn't been starting.",
+                "{} means {}, a {} from {} who hasn't been starting.",
+                p.he_cap(),
                 player_link(w, k),
                 crate::text::lower(w.people[k].player.position.name()),
                 facts::state_name(w.states.get(w.people[k].home_state).map_or("", |x| x.code.as_str()))
@@ -3373,14 +3396,14 @@ fn booster_open(w: &mut World, s: &mut Scene, team: Team) {
             format!("Wants {}.", wt.words()),
             Some(format!(
                 "Gives {}; close to {}.",
-                if b.yearly > 0.0 { money(b.yearly) + " a year" } else { "his time".into() },
+                if b.yearly > 0.0 { money(b.yearly) + " a year" } else { format!("{} time", p.his()) },
                 b.close_to
             )),
         );
     }
     pen.put(w);
     if let Some(wt) = want {
-        add_want_picks(s, wt);
+        add_want_picks(s, wt, p);
         if wt == Want::SayOnPlayer
             && let Some(k) = super::person(w, (s.c - 1).max(0) as u32).filter(|_| s.c > 0)
             && let Some(p) = s.picks.iter_mut().find(|p| p.code == 100)
@@ -3390,20 +3413,27 @@ fn booster_open(w: &mut World, s: &mut Scene, team: Team) {
             p.hint = "Logged: he plays real snaps by the season's end, or it's broken.".into();
         }
     } else {
-        s.pick(103, "Thank him for everything he does for the program.", "Praise", "warm", "Goodwill.");
+        s.pick(
+            103,
+            format!("Thank {} for everything {} {} for the program.", p.him(), p.he(), p.does()),
+            "Praise",
+            "warm",
+            "Goodwill.",
+        );
     }
 }
 
 fn booster_tell(c: &Cast) -> String {
-    if c.meddling >= 14.0 {
-        "He has a list in his jacket pocket. He doesn't take it out, but you can see it.".into()
+    let tell = if c.meddling >= 14.0 {
+        "He has a list in his jacket pocket. He doesn't take it out, but you can see it."
     } else if c.warmth >= 13.0 {
-        "He laughs easily and asks about your family before football.".into()
+        "He laughs easily and asks about your family before football."
     } else if c.ego >= 14.0 {
-        "His name is on two things you passed on the way in. He mentions both.".into()
+        "His name is on two things you passed on the way in. He mentions both."
     } else {
-        "He listens more than he talks.".into()
-    }
+        "He listens more than he talks."
+    };
+    Pro::of_she(c.she).say(tell)
 }
 
 fn want_key(wt: Want) -> &'static str {
@@ -3437,7 +3467,8 @@ fn want_fallback(w: &World, wt: Want, b: &cast::BoosterInfo) -> String {
     }
 }
 
-fn add_want_picks(s: &mut Scene, wt: Want) {
+fn add_want_picks(s: &mut Scene, wt: Want, p: Pro) {
+    let from = s.picks.len();
     match wt {
         Want::Access => {
             s.pick(
@@ -3450,7 +3481,7 @@ fn add_want_picks(s: &mut Scene, wt: Want) {
             s.pick(
                 101,
                 "The sideline is for the team. I'll find you a better seat.",
-                "Tell him straight",
+                "Tell it straight",
                 "firm",
                 "He respects it or he doesn't.",
             );
@@ -3466,7 +3497,7 @@ fn add_want_picks(s: &mut Scene, wt: Want) {
             s.pick(
                 101,
                 "Football decisions stay with me. That's not personal.",
-                "Tell him straight",
+                "Tell it straight",
                 "firm",
                 "Clean lines; a meddler takes it badly.",
             );
@@ -3498,7 +3529,7 @@ fn add_want_picks(s: &mut Scene, wt: Want) {
             s.pick(
                 101,
                 "Kids make mistakes. I'll handle them right, not hide them.",
-                "Tell him straight",
+                "Tell it straight",
                 "calm",
                 "An honest answer; he decides what he thinks of it.",
             );
@@ -3530,7 +3561,7 @@ fn add_want_picks(s: &mut Scene, wt: Want) {
             s.pick(
                 101,
                 "It's a process. Give us two years and judge us then.",
-                "Tell him straight",
+                "Tell it straight",
                 "calm",
                 "Some boosters respect patience; others hear excuses.",
             );
@@ -3543,6 +3574,14 @@ fn add_want_picks(s: &mut Scene, wt: Want) {
         "warm",
         "No promise either way; he likes being asked.",
     );
+    // Every hint and label here is about the booster.
+    if p != Pro::HE {
+        for k in s.picks.iter_mut().skip(from) {
+            k.label = p.say(&k.label);
+            k.mv = p.say(&k.mv);
+            k.hint = p.say(&k.hint);
+        }
+    }
 }
 
 fn booster_answer(w: &mut World, s: &mut Scene, team: Team, code: u32) {
@@ -3584,7 +3623,7 @@ fn booster_answer(w: &mut World, s: &mut Scene, team: Team, code: u32) {
         102 => (
             0.04,
             "Thirty years of it. Let me tell you how I started.",
-            format!("You let {} talk about his business.", c.name),
+            format!("You let {} talk about {} business.", c.name, Pro::of_she(c.she).his()),
         ),
         _ => (0.06, "Glad to do it. Glad you're here.", format!("You thanked {}.", c.name)),
     };
@@ -3664,7 +3703,8 @@ fn media_open(w: &mut World, s: &mut Scene, team: Team) {
             l if l > -0.3 => "tough",
             _ => "a critic",
         };
-        let word = if info.leaks {
+        // In the reporter's own words: "Careful: when she reports it".
+        let word = Pro::of_she(r.she).say(if info.leaks {
             "Gets things from inside the building. Assume what you tell your staff reaches him."
         } else if info.accuracy > 0.85 {
             "Careful: when he reports it, it's true."
@@ -3674,7 +3714,7 @@ fn media_open(w: &mut World, s: &mut Scene, team: Team) {
             "National: he calls when it's big."
         } else {
             "Straight shooter. Treat him fairly and he will too."
-        };
+        });
         doc.rows.push(DocRow {
             pid: None,
             cells: vec![
@@ -3683,7 +3723,7 @@ fn media_open(w: &mut World, s: &mut Scene, team: Team) {
                 r.title.split(',').next().unwrap_or("").to_string(),
                 lean.into(),
                 info.sources.join(", "),
-                word.into(),
+                word.clone(),
             ],
         });
         super::note(w, "media", r.link(), format!("{}: {}", info.outlet, word), None);
@@ -3699,14 +3739,14 @@ fn media_open(w: &mut World, s: &mut Scene, team: Team) {
     s.pick(
         111,
         "Closed practices, injuries on the report only, nothing off the record.",
-        "Tell him straight",
+        "Tell it straight",
         "firm",
         "Less leaks; the coverage is harder on you.",
     );
     s.pick(
         112,
         "Fair to all, a little more for the beat writer who's straight with us.",
-        "Hand him something",
+        "Give something",
         "calm",
         "The beat writer gets the scoops; the rest notice.",
     );
@@ -3920,7 +3960,7 @@ fn parents_open(w: &mut World, s: &mut Scene, team: Team) {
         }
         let kid = w.people[i].name.split_whitespace().next().unwrap_or("").to_string();
         s.them(
-            &format!("{}'s father", kid),
+            &format!("{}'s {}", kid, crate::world::pronoun::one_parent(w, i).0),
             asked.map_or_else(
                 || "My son started two years for the last coach. Is that going to change?".to_string(),
                 |x| x.0,
@@ -3933,7 +3973,7 @@ fn parents_open(w: &mut World, s: &mut Scene, team: Team) {
     s.pick(
         140,
         straight.unwrap_or_else(|| "Every position is open. The best player plays, and I'll tell your son why.".into()),
-        "Tell him straight",
+        "Tell them straight",
         "firm",
         "Fair-minded parents like it; the ones with starters worry.",
     );
@@ -4036,8 +4076,9 @@ fn feeder(w: &mut World, s: &mut Scene, team: Team) {
     }
     if doc.rows.is_empty() {
         s.narrate(format!(
-            "{} runs the youth league; he says next year's group is thin, and the one after it better.",
-            youth.link()
+            "{} runs the youth league; {} says next year's group is thin, and the one after it better.",
+            youth.link(),
+            Pro::of_she(youth.she).he()
         ));
     } else {
         s.docs.push(doc);
@@ -4049,7 +4090,7 @@ fn feeder(w: &mut World, s: &mut Scene, team: Team) {
     s.pick(
         150,
         "Offer to run a clinic for the youth coaches this summer.",
-        "Hand him something",
+        "Give something",
         "warm",
         "Ties with the feeder coaches; a day of your summer.",
     );
@@ -4086,7 +4127,7 @@ fn old_coach_open(w: &mut World, s: &mut Scene, team: Team) {
     s.pick(
         160,
         "Ask him to help with the program, any way he wants.",
-        "Hand him something",
+        "Give something",
         "warm",
         "His people warm to you; he's around the program.",
     );
@@ -4094,7 +4135,7 @@ fn old_coach_open(w: &mut World, s: &mut Scene, team: Team) {
     s.pick(
         162,
         "Make clear it's your program now.",
-        "Tell him straight",
+        "Tell it straight",
         "firm",
         "A line drawn; his loyalists hear about it by dinner.",
     );
