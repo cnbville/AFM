@@ -26,6 +26,9 @@ pub struct Who {
     pub football: String,
     /// How he sees his own game (`own_game`): a player's own read.
     pub own_game: Vec<String>,
+    /// How he sees his own coaching (`own_coaching`, talk direction lane
+    /// TD6): a coach's own read.
+    pub own_coaching: Vec<String>,
     pub known_you: String,
     pub swears: bool,
 }
@@ -114,7 +117,7 @@ pub fn who(w: &World, him: Them, room: &Room) -> Who {
     let loose = age >= 18 && super::super::manner::loosens(w, him);
     let swears = setting && (tr.z(Trait::Temper) > 0.3 || (age >= 21 && tr.z(Trait::Professionalism) < 0.0) || loose);
     let own_game = super::own_game::words(w, him);
-    Who { background, personality, mood, football, own_game, known_you, swears }
+    Who { background, personality, mood, football, own_game, own_coaching: Vec::new(), known_you, swears }
 }
 
 /// A band of a 1-20 makeup trait (lane N1's scale). Proposed, not
@@ -213,6 +216,13 @@ fn coach(w: &World, c: usize, him: Them, room: &Room) -> Who {
         mood: String::new(),
         football,
         own_game: Vec::new(),
+        // His own coaching (talk direction lane TD6), but not on a
+        // reference call, where the talk is about another coach.
+        own_coaching: if super::super::office::refs::giving(w, him) {
+            Vec::new()
+        } else {
+            super::own_coaching::words(w, him)
+        },
         known_you: known(w, him),
         swears: swears_with(w, him, room, &m),
     }
@@ -245,6 +255,7 @@ fn partner(w: &World, him: Them, room: &Room) -> Who {
         mood,
         football,
         own_game: Vec::new(),
+        own_coaching: Vec::new(),
         known_you: known(w, him),
         swears: swears_with(w, him, room, &m),
     }
@@ -332,6 +343,7 @@ fn kin(w: &World, id: u32, k: u8, him: Them, room: &Room) -> Who {
         mood: String::new(),
         football,
         own_game: Vec::new(),
+        own_coaching: Vec::new(),
         known_you: known(w, him),
         swears: swears_with(w, him, room, &m),
     }
@@ -359,6 +371,7 @@ fn agent(w: &World, a: usize, him: Them, room: &Room) -> Who {
         mood: String::new(),
         football: "you know the market and the business better than the X's and O's".into(),
         own_game: Vec::new(),
+        own_coaching: Vec::new(),
         known_you: known(w, him),
         swears: swears_with(w, him, room, &m),
     }

@@ -404,6 +404,11 @@ pub struct VoiceCard {
     /// what he knows he does well and what he knows he doesn't. A coach's
     /// word about his play is judged by it.
     pub own_game: Vec<String>,
+    /// How a coach sees his own coaching (`talk::own_coaching`, talk
+    /// direction lane TD6): his best and his least, the weak spot he names
+    /// when asked, what the job he's up for would be new to him in. Your
+    /// word about his coaching is judged by it.
+    pub own_coaching: Vec<String>,
     /// How long he's known you, and how it's gone.
     pub known_you: String,
     /// Where he stands (`talk::standing`): the facts of his own situation he

@@ -247,6 +247,11 @@ fn script(facet: &str) -> &'static str {
         "donte_haggle" => {
             "Thanks for coming in. What would it take to get you here?|Okay give me a ball-park|How does {a75} sound ?|I can go to {a85}|{a90}, that's as far as I can go right now|Alright, {a95}. Deal?"
         }
+        // A coach of yours asked about his own coaching (talk direction TD6):
+        // his weak spot, his best, then a jab at it.
+        "own_coaching" => {
+            "Got a minute? Be honest with me: what's the one thing you need to get better at as a coach?|And what are you best at?|What would your players say about you?|Thanks, good talk."
+        }
         _ => "Hello.|How are you?",
     }
 }
@@ -351,8 +356,8 @@ fn open(facet: &str) -> Option<(Game, u32)> {
             ok(&mut g, "people_scene", json!({ "id": sid }));
             Some((g, sid))
         }
-        "staff" => {
-            let (mut g, _, _) = game("replay-staff", true);
+        "staff" | "own_coaching" => {
+            let (mut g, _, _) = game(&format!("replay-{facet}"), true);
             let c = {
                 let w = g.world.as_ref().unwrap();
                 let team = Team::seat(w).unwrap();
@@ -757,6 +762,7 @@ const FACETS: &[&str] = &[
     "lampkins_work",
     "donte_haggle",
     "word",
+    "own_coaching",
 ];
 
 #[test]

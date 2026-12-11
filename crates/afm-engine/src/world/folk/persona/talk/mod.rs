@@ -33,6 +33,7 @@ pub mod items;
 pub mod job;
 pub mod lead;
 pub mod leverage;
+pub mod own_coaching;
 pub mod own_game;
 pub mod stakes;
 pub mod standing;

@@ -640,7 +640,8 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
     let me = t.speaker.filter(|(x, _)| *x != him && !crowd::plays(room)).map_or(him, |x| x.0);
     let speaks_for =
         if me == him { String::new() } else { channels::speaks_for(w, me, him).unwrap_or_else(|| person(w, him)) };
-    let who::Who { background, personality, mood, football, own_game, known_you, swears } = who::who(w, me, room);
+    let who::Who { background, personality, mood, football, own_game, own_coaching, known_you, swears } =
+        who::who(w, me, room);
     let (say, asks) = talk::say_of(t);
     // The game writes its lines about the one who answers as "he" and the
     // card tells the voice a line that starts with "He" is about them: a
@@ -859,6 +860,7 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
         // In front of the room he answers for the group, not about his own
         // game.
         own_game: if group { Vec::new() } else { own_game },
+        own_coaching: if group { Vec::new() } else { own_coaching },
         known_you,
         // His own standing stays in front of the room (GM3, item 5): it
         // colors how he speaks for the group, and the guard keeps his own
@@ -1084,6 +1086,10 @@ impl VoiceCard {
         put(
             "Your own game, as you see it (true, and you know all of it already; when the coach says something about how you play, judge it by this and answer as this man would, never as a number)",
             &self.own_game.join("; "),
+        );
+        put(
+            "Your own coaching, as you see it (true, and you know all of it already; when the coach asks about your coaching, your strengths or a weakness, or says something about how you coach, answer from this as this man would, never as a number)",
+            &self.own_coaching.join("; "),
         );
         put(
             &format!(
