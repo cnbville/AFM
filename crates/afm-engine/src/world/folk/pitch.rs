@@ -1779,7 +1779,7 @@ fn home(w: &mut World, s: &mut Scene, t: &Talk) {
     if p.bg.mentor {
         facts.push("mentor");
     }
-    if p.bg.gpa < claims::GRADE_LINE {
+    if crate::world::grades::gpa(p) < claims::GRADE_LINE {
         facts.push("grades_low");
     }
     if p.family.ambition >= AMBITIOUS {
