@@ -2211,6 +2211,8 @@ impl<'a> Game<'a> {
             concede: self.sides[o].coach.read.concede,
             def_ease: self.sides[1 - o].coach.read.ease,
             def_concede: self.sides[1 - o].coach.read.concede,
+            typical_ease: self.sides[o].coach.read.typical_ease,
+            typical_concede: self.sides[o].coach.read.typical_concede,
             college: self.rules().level != Level::NFL,
             lean: self.rules().code.pass_lean,
             weather: self.weather_lean(),

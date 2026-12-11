@@ -152,6 +152,15 @@ pub struct Read {
     pub rest_back: bool,
     /// The comeback z as he sees it (signed: positive when ahead).
     pub seen: f64,
+    /// The typical coach's read of the same game (the level's habits, a
+    /// sportsmanship of 10, no push, no bias, a fight of 0): how much he
+    /// would play to end it and whether he would have given up. The real
+    /// calls hold the typical coach's read, so the call moves only by how
+    /// far this coach's own read parts from it (`calling::EASE_RUN`).
+    #[serde(default)]
+    pub typical_ease: f64,
+    #[serde(default)]
+    pub typical_concede: bool,
 }
 
 /// Per-coach, per-game state of the read.
@@ -228,7 +237,9 @@ impl Coach {
         let concede = !leading && (step > 0 || a >= give_up || (self.read.concede && a >= give_up - HOLD));
         let back_at = th[0] - REST_BACK;
         let rest_back = a >= back_at || (self.read.rest_back && a >= back_at - HOLD);
-        self.read = Read { step, ease, concede, rest_back, seen };
+        let typical_ease = if z > 0.0 { clamp((z - h.ease.0) / (h.ease.1 - h.ease.0), 0.0, 1.0) } else { 0.0 };
+        let typical_concede = z < 0.0 && -z >= h.concede.min(h.steps[0]);
+        self.read = Read { step, ease, concede, rest_back, seen, typical_ease, typical_concede };
         self.read
     }
 }

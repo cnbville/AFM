@@ -5265,6 +5265,40 @@ The ask: make the block in space on kick units a real battle, so kickoff returns
 
 **Next (proposed, not confirmed).** The contact in space as its own lane: `lands_block`'s set and across reads for a blocker who mirrors his man. Scrimmage's blocks in space (the climb to a linebacker, screens, the wall after a catch) share them, so the run game and screens need measuring with it. Then the battle above on top of it, and the punt hold-up spot sized again.
 
+## Late-game calling: the score against the clock (realism audit item 11, 2026-12-10)
+
+PR 1020's trace found NFL sides up 9 or more with 8:00 to 2:00 left throwing 27-28% of first and second downs (real 18% and 13%) and sides down 9 or more early in the fourth throwing 57-62% (real 66-75%). Measured with `match_check <level> <games> 1` and `AFM_LATE=1`, a new read-out: first and second downs by the offense's margin in nine bins and five windows (each of the first three quarters, the fourth to 8:00, 8:00 to 2:00), pass rate (sacks and scrambles as passes), turnovers a play and picks a pass against `data/real-world/late_calls.json` (nflverse 2021-25; cfbfastR FBS 2023-24 for every level below; `data/real-world/scripts/late_calls.py`).
+
+**Causes (six, all in `game/calling.rs` and `game/tables.rs`):**
+1. The real pass table pooled every snap before the fourth quarter's last 7:00 into one row, so down 10 in the first quarter (real 50%) and down 10 with 12 minutes left (66%) read the same rate. The table now has a row for each quarter (q2 to its last 2:00, q4 to its last 7:00), and a lead or deficit of 22 or more (three scores) has its own rows in each quarter and the late clock, since the widest bucket pooled up 15 with up 35 (`real_pass_rate`; the old rows unchanged).
+2. Garbage time pulled a leader toward a flat 22% by his ease and a conceded side 70% of the way to 45%, on top of a real table that already holds how the typical coach calls a decided game. So a leader whose real row is 6% (first and ten, up 15, last 7:00) was pulled up. Now his own read moves the call only by how far it parts from the typical coach's read at the same score and time, on the log odds (`garbage::Read::typical_ease`, `typical_concede`; `EASE_RUN` 1.2, `CONCEDE_RUN` 0.9).
+3. The hurry-up floor (85% passes) came on for any deficit from 5:00, so sides down one score threw 77% (real 58-64%). Now a side hurries when the time left is under 2:00 plus 3:00 for each score needed past the first (`HURRY_SCORE`), and the floor stays only in the second quarter: in the fourth the late and two-minute rows already hold how real sides that must hurry call it.
+4. The leans (scheme, aggressiveness, the in-game pass and run results, the plan, the weather) were added to the share, so a 0.09 lean moved a 17% call to 26%. Now they go on the log odds (a 0.09 lean takes 50% to 59% and 17% to 19.6%; `EVEN_ODDS`).
+5. The self-scout flip turned 0.45 × creativity / 20 of a run-heavy look's runs into passes whatever the snap, so a leader's run-out look flipped about one run in nine. Now it scales by 4p(1-p) of the snap's odds.
+6. An RPO's throw added passes on top of the real rate in the four-minute offense and while easing. A side running out the clock no longer calls the RPO there (`rpo_chance`).
+
+**Results** (first and second downs, engine / real; before in brackets):
+
+| NFL, 2,976 games | Q4 15:00-8:00 | Q4 8:00-2:00 |
+|---|---|---|
+| down 17+ | 0.714 / 0.745 (0.621) | 0.729 / 0.759 (0.746) |
+| down 9-16 | 0.658 / 0.662 (0.569) | 0.794 / 0.846 (0.839) |
+| down 4-8 | 0.571 / 0.531 (0.530) | 0.637 / 0.636 (0.774) |
+| down 1-3 | 0.534 / 0.503 (0.529) | 0.592 / 0.582 (0.773) |
+| up 9-16 | 0.399 / 0.383 (0.424) | 0.230 / 0.179 (0.272) |
+| up 17+ | 0.331 / 0.308 (0.300) | 0.179 / 0.126 (0.283) |
+
+| FBS, 2,000 games | Q4 15:00-8:00 | Q4 8:00-2:00 |
+|---|---|---|
+| down 17+ | 0.551 / 0.588 (0.517) | 0.559 / 0.620 (0.582) |
+| down 9-16 | 0.583 / 0.580 (0.517) | 0.713 / 0.765 (0.776) |
+| down 4-8 | 0.515 / 0.463 (0.493) | 0.566 / 0.555 (0.768) |
+| down 1-3 | 0.514 / 0.432 (0.484) | 0.533 / 0.503 (0.740) |
+| up 9-16 | 0.327 / 0.318 (0.392) | 0.191 / 0.120 (0.250) |
+| up 17+ | 0.358 / 0.296 (0.300) | 0.218 / 0.150 (0.252) |
+
+High school (2,000 games, the FBS line as a stand-in): late leaders 0.138 up 9-16 and 0.145 up 17+, trailing late 0.54 and 0.64; the level runs more everywhere (0.445 of all snaps). Turnovers late: NFL trailing sides 1.9% to 2.4% a play (real 2.8% to 3.0%), leaders 0.9% to 1.0% (0.5% to 0.8%). NFL points 26.66 to 26.52, the pass rate 0.583 to 0.586, first-down neutral 0.508 to 0.512. "Q4 pass rate, up 28+ after Q3" 0.281 to 0.320 at the NFL (real 0.275) and 0.312 to 0.331 at FBS (0.277): the flat 22% pull happened to hold blowouts at real; what is left is in `GAPS.md`. Sizes proposed, not confirmed.
+
 ## The jam at the line: Press against Release, rep by rep (value model engine fix, 2026-12-11)
 
 The ask: a corner's Press and a receiver's Release paid nothing (the value tables, lane VM1: -0.01 to +0.02 and 0.00 to +0.04 points a game for 10 points at FBS and the NFL), so make the jam a real battle between them that changes the route's timing and separation, through the ratings. Sizes proposed, not confirmed.
