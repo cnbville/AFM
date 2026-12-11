@@ -118,12 +118,20 @@ pub fn room(w: &World, s: &Scene) -> Option<Room> {
         }
     }
     // The room's position coach at the board (item 9): he hears it all and
-    // answers nothing for the players.
+    // answers nothing for the players; he speaks for himself (GM5).
     if let Some(g) = super::super::crowd::position_of(s)
         && !present.is_empty()
         && let Some(c) = super::super::crowd::position_coach(w, team, g)
     {
         present.push(Present { who: Them::Coach(c), seat: Seat::YourStaff, speaks: false });
+    }
+    // Your staff along the wall at a full team meeting (GM5): their faces
+    // are part of the room's read, and any of them answers when asked by
+    // name.
+    if group == Group::Team && !present.is_empty() {
+        for c in super::super::crowd::your_staff(w, team) {
+            present.push(Present { who: Them::Coach(c), seat: Seat::YourStaff, speaks: false });
+        }
     }
     (!present.is_empty()).then_some(Room { channel: Channel::Group(group), present })
 }

@@ -611,6 +611,7 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 - **Changes:** section 30's item 7 ("a big room stays quiet"; "a man who held back may come to your office") becomes "a big room asks little, and its seniors ask" and every man who held back; the talks audit's spokesman card (2026-11-16) gets his own standing and history back, keeping its guard against asking for his own role.
 - **Not asked (real life settles it):** that players ask what the change means for them and keep their own business for the office, that a room answers together, that a pro hides what he feels, that the word gets out the same day.
 - **Proposed, not confirmed:** every size (the spec's "Sizes"), Claude's screen picks.
+- **Proxy picks, GM5 (2026-12-11, Cain asleep, Cain to confirm):** the spec's "Proxy picks, GM5": the position coach speaks on a line to the room that moved it, first, with one man after him; a holdover who came up under the old coach stays silent while his trust in you is under 0.5; against you only when it's nasty; his backing (bond x 0.2) on the lines he speaks; never his own job in front of his players; a question to "Coach" is his; the coordinators and position coaches along the wall at a full team meeting; their faces; a line about them counts as in your office.
 
 ## 47. Coach standing reads the résumé, and its words by place (threads "Make coach standing read real résumés" and "Rank coach standing words by place", 2026-12-09/10)
 
