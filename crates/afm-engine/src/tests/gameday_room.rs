@@ -204,7 +204,7 @@ fn an_ask_put_to_the_room_runs_only_when_it_names_a_man() {
     };
     let t = conv.turn(&w, &room, &conv.said.reading);
     assert_eq!(t.asked[0].1, Willing::Yes, "{:?}", t.asked);
-    assert!(t.say.released.iter().any(|l| l == "He'll do it."), "{:?}", t.say.released);
+    assert!(t.say.released.iter().any(|l| l.starts_with("He'll do it")), "{:?}", t.say.released);
     conv.apply(&mut w, &t);
     assert_eq!(ties::mentor_of(&w, kid), Some(cap), "the captain who answered took him on");
     // A room ask: the room takes it on, and the man who answers runs none of

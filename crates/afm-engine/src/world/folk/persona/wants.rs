@@ -190,6 +190,13 @@ pub trait Acting {
     /// Whether he'll do it, from his trust, loyalty, leadership and what it
     /// costs or gains him.
     fn willing(&self, w: &World, him: Them, ask: &Request) -> Willing;
+    /// Whether he'll do it with what you put up for it in the same line
+    /// counted, as its worth to him by the deal weighing (talk direction
+    /// item 16, `asks::put_up`). Parts that don't weigh it answer as
+    /// `willing`.
+    fn willing_given(&self, w: &World, him: Them, ask: &Request, _put_up: f64) -> Willing {
+        self.willing(w, him, ask)
+    }
     /// Runs what he agreed to, by the game's own rules.
     fn run(&self, w: &mut World, him: Them, ask: &Request) -> Ran;
     /// His answer in words when the game weighed it with its own reasons
