@@ -3074,15 +3074,16 @@ pub(crate) const SERVICE_SPECIALIST_MAX: u8 = 3;
 /// The stars with S5's speed floors: a kid the services already rate whose
 /// timed speed earns a floor is raised to it ("a 2-star whose timed mix is
 /// the fastest 1 in 100 at his position becomes a 3 or 4-star", Cain
-/// 2026-10-26), and each tier's lowest-ranked kids without a floor there
-/// step down a tier until it holds its quota again (a tier that is all
-/// floors keeps them, a few over). A fast kid they don't rate stays
-/// unrated: his speed reaches the services through the offers it brings
-/// (S7's burners, the offer sheet), as a real list follows offers. Lifting
-/// every timed kid in the fastest 1 in 100 filled most of the 3- and
-/// 4-star tiers with fast kids the staffs didn't want and pushed the
-/// prospects they did want down to 2 stars (trace "FBS classes lean on
-/// 2-stars", 2026-12-10).
+/// 2026-10-26; since 2026-12-11 the floor is 3 for the fastest 1 in 1,000
+/// too, `times::SPEED_FLOOR`, so a fourth star comes from the score), and
+/// each tier's lowest-ranked kids without a floor there step down a tier
+/// until it holds its quota again (a tier that is all floors keeps them, a
+/// few over). A fast kid they don't rate stays unrated: his speed reaches
+/// the services through the offers it brings (S7's burners, the offer
+/// sheet), as a real list follows offers. Lifting every timed kid in the
+/// fastest 1 in 100 filled most of the 3- and 4-star tiers with fast kids
+/// the staffs didn't want and pushed the prospects they did want down to 2
+/// stars (trace "FBS classes lean on 2-stars", 2026-12-10).
 fn service_stars_floored(specialist: &[bool], floors: &[u8], quotas: &[(u8, usize)]) -> Vec<u8> {
     let mut out = service_stars(specialist, quotas);
     for (k, &f) in floors.iter().enumerate() {
@@ -4932,6 +4933,10 @@ pub(crate) fn recruiting_day(w: &mut World, d: Date) {
     // Your staff's visits (the morning report): the officials it hosted and
     // the homes it made, as (recruit, visit).
     let mine_prog = fo::program(w);
+    // An NCAA case's cut on official visitors (infractions lane IF5): what
+    // each program may still host, yours too (lane IF6: the visits you set
+    // are refused past it, `college::visit_rule`).
+    let mut case_left = if official_day { super::infractions::case::visits_left(w, d) } else { Vec::new() };
     let mut told: Vec<(usize, Visit)> = Vec::new();
     let mut dinners: Vec<usize> = Vec::new();
     // Each recruit's day planned on all cores (world speed lane): his own
@@ -4968,10 +4973,10 @@ pub(crate) fn recruiting_day(w: &mut World, d: Date) {
     drop(paid);
     for (i, (official, rest)) in plans {
         let mut new: Vec<(usize, Visit)> = Vec::new();
-        if let Some(&j) = official
-            .iter()
-            .find(|&&j| !school_cap.is_some_and(|(cap, _)| capped[j] && hosted.as_ref().is_some_and(|h| h[j] >= cap)))
-        {
+        if let Some(&j) = official.iter().find(|&&j| {
+            !school_cap.is_some_and(|(cap, _)| capped[j] && hosted.as_ref().is_some_and(|h| h[j] >= cap))
+                && case_left.get(j).copied().flatten().is_none_or(|x| x > 0)
+        }) {
             new.push((j, Visit::Official));
         }
         new.extend(rest);
@@ -4998,6 +5003,9 @@ pub(crate) fn recruiting_day(w: &mut World, d: Date) {
                     }
                     if let Some(h) = hosted.as_mut() {
                         h[j] += 1;
+                    }
+                    if let Some(Some(x)) = case_left.get_mut(j) {
+                        *x = x.saturating_sub(1);
                     }
                     if stars >= 4 {
                         posts.push((
@@ -6091,7 +6099,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
         /// His fit to each system (S6).
         fit: [f64; 11],
         /// His S5 speed floor: 3 for the fastest 1 in 100 timed at his
-        /// position, 4 for 1 in 1,000, else 0.
+        /// position (`times::SPEED_FLOOR`), else 0.
         fast: u8,
     }
     let cands: Vec<Cand> = interest

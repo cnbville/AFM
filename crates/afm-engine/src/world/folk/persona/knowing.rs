@@ -627,7 +627,7 @@ fn grades(w: &World, him: Them, i: usize, about: Option<Them>, m: &Makeup, s: &S
     } else {
         return from_sheet(w, him, i, Topic::Grades, about, m, s);
     };
-    let gpa = w.people[i].bg.gpa;
+    let gpa = crate::world::grades::gpa(&w.people[i]);
     let band = match gpa {
         g if g < 2.3 => "struggling in class, eligibility at risk",
         g if g < 2.8 => "getting by in class",
@@ -1165,6 +1165,15 @@ pub fn knows(w: &World, him: Them, topic: Topic, about: Option<Them>) -> Vec<Kno
         Topic::Football if is_unit_view(w, him, topic, about) => {
             return unit_view(w, him);
         }
+        // A coach you're interviewing asked about his football with no one
+        // named: in an interview his football is his coaching (talk
+        // direction lane TD6), never "he doesn't know".
+        Topic::Football
+            if matches!(him, Them::Coach(c) if super::coaching::interviewing(w, c))
+                && about.is_none_or(|a| a == him) =>
+        {
+            return super::talk::own_coaching::football_of(w, him);
+        }
         Topic::Football => return super::football::knows(w, him, about, &m),
         // A coach's system and his recruiting (Cain 2026-11-17); a player
         // asked about the scheme talks about his own football.
@@ -1186,6 +1195,18 @@ pub fn knows(w: &World, him: Them, topic: Topic, about: Option<Them>) -> Vec<Kno
             (Some(Them::Coach(_)), _) => return Vec::new(),
             _ => return knows(w, him, Topic::Pitches, about),
         },
+        // A coach asked about himself, as a coach ("what's your weakest
+        // point?", which the ear reads as his character): his own coaching
+        // as he sees it, the weak spot he names by his honesty and pride
+        // (talk direction lane TD6). Before it the game's answer was "He
+        // doesn't know", and the voice made a weak spot up.
+        Topic::Character
+            if matches!(him, Them::Coach(_))
+                && about.is_none_or(|a| a == him)
+                && !super::office::refs::giving(w, him) =>
+        {
+            return super::talk::own_coaching::known_of(w, him);
+        }
         Topic::Nothing => return Vec::new(),
         _ => {}
     }
@@ -1227,7 +1248,21 @@ pub fn knows(w: &World, him: Them, topic: Topic, about: Option<Them>) -> Vec<Kno
             }
             v
         }
-        Topic::Wants => wants_known(w, i, about, &m, &s),
+        // His family asked what they want: his wants as they know them,
+        // then their own for him, which can differ (talk arguments item 6,
+        // lane WA2: a mother who wants him close to home).
+        Topic::Wants => {
+            let mut v = wants_known(w, i, about, &m, &s);
+            if matches!(him, Them::Kin(..)) && about.is_none_or(|a| a == him) {
+                let own: Vec<&str> =
+                    super::wanting::raw(w, him).iter().take(3).map(|x| super::wanting::want_words(x.0)).collect();
+                if !own.is_empty() {
+                    let words = format!("for your own part, you want {} for him", own.join(", then "));
+                    v.push(k(Topic::Wants, about, Source::Himself, eye(&m, &s), words));
+                }
+            }
+            v
+        }
         Topic::Portal => {
             let mut v = from_sheet(w, him, i, topic, about, &m, &s);
             let from = if s.own {

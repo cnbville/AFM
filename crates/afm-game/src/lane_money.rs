@@ -39,7 +39,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         }),
         "money_ask_facility" => match mine(w) {
             Some(TeamRef::College(p)) => college::ask_facility(w, p).map(|text| json!({ "text": text })),
-            _ => Err("Only a college head coach asks his athletic director for a building.".into()),
+            _ => Err("Only a college head coach can ask the athletic director for a building.".into()),
         },
         "money_hs_act" => hs_act(w, args),
         "leagues" => Ok(leagues::leagues(w, args)),

@@ -249,7 +249,11 @@ pub fn suggest(w: &World, prog: usize, monday: Date) -> Vec<(u32, bool, String)>
         let why = if lead {
             format!("A lead donor for the drive: {}", crate::text::lower_first(read.words.trim_end_matches('.')))
         } else if last.is_none() {
-            format!("You haven't met him. The office: {}", crate::text::lower_first(read.words.trim_end_matches('.')))
+            format!(
+                "You haven't met {}. The office: {}",
+                crate::world::pronoun::Pro::of_she(d.she).him(),
+                crate::text::lower_first(read.words.trim_end_matches('.'))
+            )
         } else {
             format!(
                 "Unseen since {}. The office: {}",
@@ -292,8 +296,10 @@ fn rank_of(s: &Slot) -> u8 {
 pub fn book(w: &mut World, donor: u32, date: Date, dinner: bool) -> Result<String, String> {
     let prog = your_program(w).ok_or("Donors are the head coach's to court.")?;
     let d = w.capital.donor(donor).filter(|d| d.alive()).cloned().ok_or("No such donor.")?;
+    // The donor's own words (`pronoun`).
+    let pro = crate::world::pronoun::Pro::of_she(d.she);
     if d.home != prog as u32 && d.also != Some(prog as u32) {
-        return Err("He gives to another school.".into());
+        return Err(pro.say("He gives to another school."));
     }
     if date <= w.today {
         return Err("That day has gone.".into());
@@ -314,7 +320,7 @@ pub fn book(w: &mut World, donor: u32, date: Date, dinner: bool) -> Result<Strin
         return Err("You have a donor that day already.".into());
     }
     if w.capital.booked.iter().any(|b| b.donor == donor && b.date.days_to(date).abs() < 30) {
-        return Err("He's on your calendar within the month already.".into());
+        return Err(pro.say("He's on your calendar within the month already."));
     }
     let monday = gweek::monday_of(date);
     let hc = w.programs[prog].head_coach.map(|c| c as u32);
@@ -384,7 +390,8 @@ pub fn unbook(w: &mut World, donor: u32, date: Date) -> Result<String, String> {
         .week
         .slots
         .retain(|s| !(s.kind == SlotKind::Donor && s.donor == Some(donor) && s.date == date && s.date > today));
-    Ok("Called off. The office sends his assistant a note.".into())
+    let pro = crate::world::pronoun::Pro::of_she(w.capital.donor(donor).is_some_and(|d| d.she));
+    Ok(pro.say("Called off. The office sends his assistant a note."))
 }
 
 /// Your donor slots each morning (5 AM, after Ground's): today's that are

@@ -14,10 +14,15 @@ on:
   push:
     branches: [main]
   pull_request:
-# A newer push to a pull request stops its older check; every push to main
-# gets its own.
+# A newer push to a pull request stops its older check. Pushes to main share
+# one group and none cancels a check that is running: while one runs, only
+# the newest waiting push is kept and each newer one replaces it, so a night
+# of merges is checked once on its newest head, not once a merge (Cain
+# 2026-12-11: every merge had its own ~73-minute run, the queue stood 8 hours
+# behind and every lane waited). A red main can show on a later commit than
+# the one that broke it; Full tests (nightly on main) still cover main.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.sha }}
+  group: ci-${{ github.event.pull_request.number || 'main' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   # engine=false when every file the pull request changes is a screen or a
@@ -222,6 +227,16 @@ jobs:
         run: |
           python3 .github/scripts/test_one_empty.py
           python3 .github/scripts/one_empty.py
+      # Every class on the screens has one owner: each style file owns its
+      # prefixes (OWNERS in the script), a rule that styles another screen's
+      # part lives in that screen's file, and a rule that reaches every
+      # screen says why (thread "Stop screens sharing style names": Home's
+      # crowd bar blanked a coach's read bars, and about 30 more names were
+      # shared).
+      - name: Every class has one owner
+        run: |
+          python3 .github/scripts/test_one_owner.py
+          python3 .github/scripts/one_owner.py
       # Every date on the screens comes from app/ui/dates.js, in the game's
       # one family of forms: no browser date words, no Date of a screen's
       # own, no month tables, no cutting the game's date text, nothing month

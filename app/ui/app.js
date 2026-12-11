@@ -189,6 +189,14 @@ function plain(m) {
 // ---------- small helpers ----------
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+// He, she or they for a person the game sends: the one read every screen
+// uses, as the game's own words do (`pronoun::of`). A person's object
+// carries `she` (a woman) or `they` (a family spoken of as one, his
+// parents); a screen writes `${pronoun(p).he}` where it wrote "he".
+const PRONOUN_HE = { he: "he", him: "him", his: "his", He: "He", His: "His", hes: "he's", Hes: "He's", man: "man", s: "s" };
+const PRONOUN_SHE = { he: "she", him: "her", his: "her", He: "She", His: "Her", hes: "she's", Hes: "She's", man: "woman", s: "s" };
+const PRONOUN_THEY = { he: "they", him: "them", his: "their", He: "They", His: "Their", hes: "they're", Hes: "They're", man: "people", s: "" };
+const pronoun = (x) => (x && x.they ? PRONOUN_THEY : x && x.she ? PRONOUN_SHE : PRONOUN_HE);
 const money = (v) => (v == null ? "" : (v < 0 ? "-" : "") + (Math.abs(v) >= 1e6 ? "$" + (Math.abs(v) / 1e6).toFixed(1) + "M" : "$" + Math.round(Math.abs(v) / 1e3) + "k"));
 // The most toasts on screen at once: the oldest goes first (4 is proposed,
 // not confirmed).
@@ -571,7 +579,7 @@ function frame(content, crumb) {
   const next = st.next && st.next[0];
   return `<div class="frame">
     <aside class="side">
-      <div class="brand">${me ? mark(me) : '<span class="st-mark">AFM</span>'}<div><b>${esc(me ? me.name : "AFM")}</b><small>${esc(st.you ? "Coach " + st.you : "American Football Manager")}</small>${st.sandbox ? '<button class="st-pill gold sb-badge" data-nav="settings" title="Sandbox mode is on: your own limits are lifted (Settings)">Sandbox</button>' : ""}</div></div>
+      <div class="brand">${me ? mark(me) : '<span class="st-mark">AFM</span>'}<div><b>${esc(me ? me.name : "AFM")}</b><small>${esc(st.you ? "Coach " + st.you : "American Football Manager")}</small>${st.sandbox ? '<button class="st-pill gold sbx-badge" data-nav="settings" title="Sandbox mode is on: your own limits are lifted (Settings)">Sandbox</button>' : ""}</div></div>
       <nav class="navs">${navHtml()}</nav>
       <div class="autosave" id="autosave" aria-live="polite">${autosaveHtml()}</div>
       <div class="foot">

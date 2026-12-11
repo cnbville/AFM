@@ -385,9 +385,9 @@ pub struct SnapResult {
     /// He threw on the move (rolling out, off his spot): the throw his
     /// throw-on-the-move rating places (growth from results reads it).
     pub moving: bool,
-    /// Out of the pocket when the dropback ended (FTN's charting flag,
-    /// lane EG7): outside the tackle box at the throw or the sack, broken
-    /// out on the scramble drill, or scrambling.
+    /// The passer left the pocket on the dropback (FTN's charting flag,
+    /// lane EG7; lane D2): he got outside the tackle box with the ball, or
+    /// scrambled.
     pub out_of_pocket: bool,
     pub hit: bool,
     pub blitz: bool,
@@ -465,8 +465,9 @@ struct Pass {
     /// Out of the pocket with his eyes still downfield (the scramble
     /// drill): the side he broke to and when (minor bug 138).
     extend: Option<(f64, f64)>,
-    /// Outside the tackle box (or broken out) on his last tick with the
-    /// ball as a passer: the play's out-of-the-pocket flag (lane EG7).
+    /// He has been outside the tackle box with the ball as a passer: the
+    /// play's out-of-the-pocket flag (lane EG7; lane D2 counts it only
+    /// once he is out, not from the break-out).
     out: bool,
     /// He has made his one call, at the end of his reads, between breaking
     /// out of the pocket and staying in it (lane EG7).
@@ -781,6 +782,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         read_key: None,
         read_sit: false,
         read_at: 0.0,
+        drill_seen: 0,
         stunt: None,
         level: s.rules.level,
         mood: super::sim::Mood { line: Some(s.los + s.togo), snap_y: s.ball_y, ..s.mood },
@@ -2260,7 +2262,9 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                             // From `me` on the square (`sq_lt`): the steer
                             // set his velocity, not his spot, so it is the
                             // same distance and the same answer.
-                            if (sq_lt(me.dist_sq(dp), reach) || sim.closest(i, d) < reach) && sim.lands_block(i, d) {
+                            if (sq_lt(me.dist_sq(dp), reach) || sim.closest(i, d) < reach)
+                                && sim.lands_block(i, d, ball)
+                            {
                                 sim.engage(i, d, false);
                                 // A double team already full: he goes on to
                                 // his linebacker.
@@ -3841,41 +3845,84 @@ fn assign_defense(
         }
     }
     // Press at the line (topic 3): a jam battle off the snap.
+    jam_at_line(sim, off_n, n, los);
+}
+
+/// The jam at the line (value model engine fix, 2026-12-11; sizes proposed,
+/// not confirmed). A press man's jam and his man's release are one battle,
+/// read rep by rep against the level's typical receiver and corner at their
+/// spots, so a typical rep is an even fight. Its margin is in rating points
+/// with `PRESS_LUCK` points of luck (one standard deviation), and how clearly
+/// it was won (the margin over `PRESS_LUCK`) moves each part of the rep a
+/// little more: nothing in it jumps at a line. Before it, the jam changed
+/// the rep only past 9 points either way (a release 0.45 s late, or a lag
+/// 0.3 s longer that a straight stem never feels).
+const PRESS_LUCK: f64 = 9.0;
+/// Seconds his release runs late for each luck the corner won by, at most
+/// `PRESS_HOLD_MAX`: his hands are on him and the route's timing is gone.
+const PRESS_HOLD: f64 = 0.4;
+const PRESS_HOLD_MAX: f64 = 0.8;
+/// Seconds sooner the corner who won it reads the break, for each luck he
+/// won by, at most `PRESS_PHASE_MAX`: in phase, hip to hip, he feels it.
+const PRESS_PHASE: f64 = 0.3;
+const PRESS_PHASE_MAX: f64 = 0.6;
+/// Seconds a corner beaten clean stays off balance once his man comes off
+/// his release, for each luck he lost by, at most `PRESS_BEATEN_MAX` (`defend`,
+/// `Agent::hold_until`): his man goes by, and from a step behind his trail
+/// is his own. A longer stall lifted NFL points: 0.3 s a luck added 0.25 a
+/// team game (8,000 games on each of two seeds).
+const PRESS_BEATEN: f64 = 0.25;
+const PRESS_BEATEN_MAX: f64 = 0.5;
+
+/// The jam at the line (`PRESS_LUCK`): a press man's hands and feet against
+/// his man's release, rep by rep (`Attr::Press` against `Attr::Release`).
+/// On a run it is fought and changes nothing: only a route's release and its
+/// man's trail move.
+fn jam_at_line(sim: &mut Sim, off_n: usize, n: usize, los: f64) {
     for i in off_n..n {
-        if let Job::Man { target, .. } = sim.agents[i].job {
-            let (d, r) = (&sim.agents[i], &sim.agents[target]);
-            if d.pos.x - los < 2.0 {
-                // Dynamic Links at the line: Length lands the jam (or keeps
-                // the receiver's frame clean), Sudden slips it.
-                // Flaws and tools at the line (individual practice): one
-                // release or a release package, a corner who lunges or
-                // mirrors, each its points on release or press.
-                use crate::craft::Craft;
-                let rel = 0.55 * r.a(Attr::Release)
-                    + 0.25 * r.a(Attr::Agility)
-                    + 0.2 * r.a(Attr::Strength)
-                    + sim.link(target, &[Link::Sudden, Link::Length]);
-                let jam = 0.55 * d.a(Attr::Press)
-                    + 0.25 * d.a(Attr::Strength)
-                    + 0.2 * d.a(Attr::Agility)
-                    + sim.link(i, &[Link::Length, Link::Sudden]);
-                let rel = rel
-                    + 0.55 * (sim.craft_at(target, Craft::OneRelease) + sim.craft_at(target, Craft::ReleasePackage));
-                let lunge = sim.craft_at(i, Craft::Lunges);
-                let jam = jam + 0.55 * (lunge + sim.craft_at(i, Craft::MirrorPress));
-                let x = rel - jam + 9.0 * gauss(sim.rng);
-                // A lunge that misses leaves him beaten clean.
-                let x = if x > 9.0 { x - 2.0 * lunge } else { x };
-                if x < -9.0 {
-                    if let Job::Route { release_delay, .. } = &mut sim.agents[target].job {
-                        *release_delay += 0.45;
-                    }
-                } else if x > 9.0
-                    && let Job::Man { lag, .. } = &mut sim.agents[i].job
-                {
-                    *lag += 0.3;
-                }
+        let Job::Man { target, .. } = sim.agents[i].job else { continue };
+        if sim.agents[i].pos.x - los >= 2.0 {
+            continue;
+        }
+        let (d, r) = (&sim.agents[i], &sim.agents[target]);
+        // Dynamic Links at the line: Length lands the jam (or keeps the
+        // receiver's frame clean), Sudden slips it. Flaws and tools at the
+        // line (individual practice): one release or a release package, a
+        // corner who lunges or mirrors, each its points on release or press.
+        use crate::craft::Craft;
+        let rel = 0.55 * r.a(Attr::Release)
+            + 0.25 * r.a(Attr::Agility)
+            + 0.2 * r.a(Attr::Strength)
+            + sim.link(target, &[Link::Sudden, Link::Length]);
+        let jam = 0.55 * d.a(Attr::Press)
+            + 0.25 * d.a(Attr::Strength)
+            + 0.2 * d.a(Attr::Agility)
+            + sim.link(i, &[Link::Length, Link::Sudden]);
+        let rel = rel + 0.55 * (sim.craft_at(target, Craft::OneRelease) + sim.craft_at(target, Craft::ReleasePackage));
+        let lunge = sim.craft_at(i, Craft::Lunges);
+        let jam = jam + 0.55 * (lunge + sim.craft_at(i, Craft::MirrorPress));
+        // The typical rep at this level: the typical receiver at his spot
+        // against the typical corner at his.
+        let ts = |p: usize, a: Attr| super::synthetic::typical_starter(sim.level, sim.player(p).position, a);
+        let even =
+            0.55 * ts(target, Attr::Release) + 0.25 * ts(target, Attr::Agility) + 0.2 * ts(target, Attr::Strength)
+                - (0.55 * ts(i, Attr::Press) + 0.25 * ts(i, Attr::Strength) + 0.2 * ts(i, Attr::Agility));
+        let x = rel - jam - even + PRESS_LUCK * gauss(sim.rng);
+        // A lunge that misses leaves him beaten cleaner.
+        let x = if x > 0.0 { x - 2.0 * lunge * (x / PRESS_LUCK).min(1.0) } else { x };
+        let z = x / PRESS_LUCK;
+        let Job::Route { release_delay, .. } = &mut sim.agents[target].job else { continue };
+        if z < 0.0 {
+            // His hands are on him: the release is held, and he rides him
+            // in phase, so he feels the break sooner.
+            *release_delay += (PRESS_HOLD * -z).min(PRESS_HOLD_MAX);
+            if let Job::Man { lag, .. } = &mut sim.agents[i].job {
+                *lag -= (PRESS_PHASE * -z).min(PRESS_PHASE_MAX);
             }
+        } else {
+            // Beaten clean: off balance as his man comes off the release.
+            let off = *release_delay;
+            sim.agents[i].hold_until = off + (PRESS_BEATEN * z).min(PRESS_BEATEN_MAX);
         }
     }
 }
@@ -4932,6 +4979,27 @@ fn run_blocking(sim: &mut Sim, off_n: usize, roles: &[Option<ORole>], rc: RunCon
 
 // ------------------------------------------------------------- per tick
 
+/// Whether receiver `i` has seen the passer break out of the pocket at
+/// `at`, so he works the scramble drill now (lane D2): `DRILL_SEE` after it
+/// with the passer in his eyes, `DRILL_LOOK` after it on a look back
+/// otherwise, both `DRILL_IQ` sooner a 10 points of Football IQ over his
+/// position's typical starter. Once seen, it stays seen.
+fn drill_seen(sim: &mut Sim, i: usize, qb: usize, at: f64) -> bool {
+    if i < 32 && (sim.drill_seen >> i) & 1 == 1 {
+        return true;
+    }
+    let pos = sim.player(i).position;
+    let typ = super::synthetic::typical_starter(sim.level, pos, Attr::FootballIq);
+    let iq = DRILL_IQ * (sim.agents[i].a(Attr::FootballIq) - typ) / 10.0;
+    let since = sim.t - at;
+    let q = sim.agents[qb].pos;
+    let saw = since + 1e-9 >= (DRILL_LOOK - iq).max(0.0) || since + 1e-9 >= (DRILL_SEE - iq).max(0.0) && sim.sees(i, q);
+    if saw && i < 32 {
+        sim.drill_seen |= 1 << i;
+    }
+    saw
+}
+
 fn run_route(sim: &mut Sim, i: usize, pass: &Option<Pass>, qb: usize, s: &Snap) {
     let t = sim.t;
     let Job::Route { ref pts, next, settle, release_delay, .. } = sim.agents[i].job else { return };
@@ -5000,7 +5068,13 @@ fn run_route(sim: &mut Sim, i: usize, pass: &Option<Pass>, qb: usize, s: &Snap) 
     // not a freelance. Past 4.6 s or once he takes off, a receiver who may
     // freelance breaks off his route too. It started only then, so a
     // passer on the move threw to men still running the play's routes.
-    let drill = pass.as_ref().is_some_and(|p| p.extend.is_some() && p.thrown.is_none());
+    // A receiver works it once he has seen the passer go (`drill_seen`,
+    // lane D2): every receiver used to turn for open grass the moment the
+    // passer decided to break out, with his back to him.
+    let drill = pass
+        .as_ref()
+        .and_then(|p| if p.thrown.is_none() { p.extend } else { None })
+        .is_some_and(|(_, at)| drill_seen(sim, i, qb, at));
     if drill || broken && freelance_ok(sim, i, s.strictness[0], s.trust[0][sim.agents[i].p]) {
         let q = sim.agents[qb].pos;
         let me = sim.agents[i].pos;
@@ -5435,7 +5509,9 @@ pub(crate) fn escort(sim: &mut Sim, i: usize) {
         (key as f64 / 1000.0) < p * sim.ibb
     };
     match threat {
-        Some(d) if sim.closest(i, d) < 1.3 && sim.lands_block(i, d) && (!from_behind(sim, d) || throws_it(sim, d)) => {
+        Some(d)
+            if sim.closest(i, d) < 1.3 && sim.lands_block(i, d, cp) && (!from_behind(sim, d) || throws_it(sim, d)) =>
+        {
             if from_behind(sim, d) && sim.rng.chance(IBB_SEEN * sim.crew.holding) {
                 let (id, side, at) = (sim.agents[i].id, side, me.x);
                 sim.notes.fouls.push(Foul { kind: FoulKind::IllegalBlock, side, player: id, at });
@@ -6640,11 +6716,14 @@ const ESCAPE_MIN: f64 = 0.3;
 const ESCAPE_PACE: f64 = 0.95;
 const ESCAPE_TIME: f64 = 0.6;
 /// His eyes on the move (Composure): the chance a move under the rush
-/// leaves them downfield for his level's typical starter, and how much more
-/// a 10 points of Composure over his (a starter one spread under the typical
-/// one keeps them on 56% of his moves, one over on 94%).
+/// leaves them downfield for his level's typical starter, and the log-odds
+/// more a 10 points of Composure over his (the QB under pressure lane: a
+/// starter one spread under the typical one keeps them on 52% of his moves,
+/// one over on 89%, and no rating takes them to always or never; it was 3 in
+/// 100 more a point, capped at 99 in 100 eight points over him, so a passer
+/// past that kept no more of them).
 const EYES_KEEP: f64 = 0.75;
-const EYES_POISE: f64 = 0.3;
+const EYES_POISE: f64 = 1.6;
 /// At the sack: moving away from the man who gets to him he gets only an
 /// arm on him (`ANGLE_ESC` on the escape's logit at `ANGLE_SPEED` yards a
 /// second and more), moving into him he is wrapped up.
@@ -6752,6 +6831,12 @@ fn pocket_move(
         }
     }
     let Some((p, kind)) = pick else {
+        // His throw under way (`commit`), he finishes it where he is
+        // (lane D2): he used to break out in the middle of it and let it go
+        // on the run with the man he fled at his back.
+        if ps.commit.is_some() {
+            return None;
+        }
         // No spot in the pocket buys him time: out of it, away from the
         // first man or the other way, to a side nobody shuts and where he
         // gets outside the tackle box before the rush can get there
@@ -6795,7 +6880,8 @@ fn pocket_move(
 /// until he is set again or clear of it.
 fn eyes_roll(sim: &mut Sim, ps: &mut Pass, qb: usize) {
     let ts = super::synthetic::typical_starter(sim.level, Position::QB, Attr::Composure);
-    let keep = clamp(EYES_KEEP + EYES_POISE * (sim.agents[qb].a(Attr::Composure) - ts) / 10.0, 0.05, 0.99);
+    let odds = (EYES_KEEP / (1.0 - EYES_KEEP)).ln() + EYES_POISE * (sim.agents[qb].a(Attr::Composure) - ts) / 10.0;
+    let keep = 1.0 / (1.0 + (-odds).exp());
     if !sim.rng.chance(keep) {
         ps.eyes_down = true;
         pocket_count(6);
@@ -6813,9 +6899,12 @@ fn quarterback(
     let los = s.los;
     let me = sim.agents[qb].pos;
     ps.motion = false;
-    // Out of the pocket as FTN charts it (lane EG7): outside the tackle box
-    // (the same 4 yards as the grounding rule's) or broken out.
-    ps.out = ps.extend.is_some() || (me.y - s.ball_y).abs() > 4.0;
+    // Out of the pocket as FTN charts it: he has left the tackle box (the
+    // same 4 yards as the grounding rule's). Lane EG7 counted him out from
+    // the moment he decided to break out, so a passer sacked or throwing as
+    // he started to get away, still inside it, read as out of the pocket
+    // (lane D2).
+    ps.out = ps.out || (me.y - s.ball_y).abs() > 4.0;
     // Pressure he can see or feel.
     let mut pressure = 0.0f64;
     let mut nearest = f64::INFINITY;
@@ -6862,16 +6951,17 @@ fn quarterback(
         }
         if free && dist < 7.0 {
             // A free man outside his eyes he feels at `FEEL_UNSEEN` a tenth
-            // of a second for his level's typical starter, `FEEL_SLOPE` of it
-            // more a 10 points of Pocket Presence over his (lane EG7). It was
-            // 0.15 + 0.005 of a point, about 0.5 a tenth for the NFL's
-            // typical starter: he felt nearly every blind-side rusher within
-            // two tenths and got rid of it, and NFL sacks ran a third short.
+            // of a second for his level's typical starter, growing by
+            // `FEEL_SLOPE` on a log scale a 10 points of Pocket Presence over
+            // his (lane EG7; the QB under pressure lane). It was 0.15 + 0.005
+            // of a point, about 0.5 a tenth for the NFL's typical starter: he
+            // felt nearly every blind-side rusher within two tenths and got
+            // rid of it, and NFL sacks ran a third short.
             // His hot (`hot_men`) he knows of from the snap.
             let known = d < 32 && (ps.hot_men >> d) & 1 == 1;
             let seen = sim.sees(qb, a.pos)
                 || known
-                || sim.rng.chance(FEEL_UNSEEN * (1.0 + FEEL_SLOPE * (feel - ts_feel) / 10.0));
+                || sim.rng.chance(FEEL_UNSEEN * (FEEL_SLOPE * (feel - ts_feel) / 10.0).exp());
             if seen && dist < 4.5 {
                 pressure += (4.5 - dist) / 4.5;
             }
@@ -7068,6 +7158,12 @@ fn quarterback(
     if ps.eyes_down {
         ps.read_since += DT;
     }
+    // Getting away (lane D2): broken out under the rush, he runs flat out
+    // until `escape_until` (`ESCAPE_TIME`) and starts no throw on the way.
+    // He used to read on through it and throw on the run with the man he
+    // fled three yards behind him: on the NFL test league half of the
+    // throws from out of the pocket by 2.5 s were hit (real 2% to 5%).
+    let bursting = ps.extend.is_some() && t < ps.escape_until;
     // Once he has decided on a man (`commit`) his reading is done: his eyes
     // stay on that man until the ball is out (engine gaps item 15). His
     // reads used to run on through the beat it takes to let it go, so a
@@ -7082,7 +7178,6 @@ fn quarterback(
         ps.read += 1;
         ps.read_since = t;
     }
-    let decide = sim.agents[qb].a(Attr::Decisions);
     // His internal clock (topic 1): even in a clean pocket he gets the ball
     // out by a little over three seconds, to the checkdown if nothing else.
     // A quick mind gets rid of it sooner; a slow one hangs on, as lower
@@ -7112,7 +7207,15 @@ fn quarterback(
     // Off schedule out of the pocket, the progression is gone: he takes
     // whoever comes open.
     let over = ps.read >= ps.reads.len() || late || urgent || ps.extend.is_some();
-    let over_run = ps.read >= ps.reads.len() || late_run || urgent || ps.extend.is_some();
+    // Out of the pocket the run waits on the drill too (lane D2): he takes
+    // off once its clock is out (`DRILL_CLOCK` from the break-out, or his
+    // own clock if later), or before it with open grass or the rush on him
+    // (below). It was on from the moment he broke out, so the drill ended
+    // in a run before his receivers could come open on it.
+    let over_run = match ps.extend {
+        Some((_, at)) => urgent || t > (at + DRILL_CLOCK).max(clock - (1.0 - LEGS_RUN) * LEGS_HOLD * legs),
+        None => ps.read >= ps.reads.len() || late_run || urgent,
+    };
     // A good quarterback holds the safety with his eyes before coming back.
     // A pump fake that moves safeties (individual practice): his eyes and
     // shoulders hold the deep man as if his eye work were the tool better.
@@ -7167,7 +7270,7 @@ fn quarterback(
     // the random stream and the pass's notes change, and `window` reads
     // neither), so they reuse it instead of playing the route forward again.
     let mut wins: [Option<(f64, V2, f64)>; 8] = [None; 8];
-    let looked: &[usize] = if screen || early || ps.eyes_down || ps.commit.is_some() { &[] } else { cand };
+    let looked: &[usize] = if screen || early || ps.eyes_down || bursting || ps.commit.is_some() { &[] } else { cand };
     for (k, &r) in looked.iter().enumerate() {
         // A back still carrying out the play fake (`Job::Handoff`) is no
         // target until he takes his job in the pass (scheme-fit item 3).
@@ -7328,7 +7431,8 @@ fn quarterback(
     let ck_at = clock_out + 0.7 * sling.min(0.0);
     let on_clock = t > ck_at || urgent;
     let rhythm = !on_clock && ps.extend.is_none() && ps.read >= CK_FROM;
-    if best.is_none() && (on_clock || rhythm) && !screen && !early && !ps.eyes_down && ps.commit.is_none() {
+    if best.is_none() && (on_clock || rhythm) && !screen && !early && !ps.eyes_down && !bursting && ps.commit.is_none()
+    {
         let force = on_clock && (t > clock_out + 0.5 - 0.4 * sling.max(0.0) || urgent && soon < 0.5);
         let mut ck: Option<(usize, f64, V2, f64)> = None;
         // On his clock he looks at the men he is reading (all of them once
@@ -7391,15 +7495,8 @@ fn quarterback(
         // `GIVE_UP_DECIDE` and `GIVE_UP_IQ` a 10 points: on the old straight
         // line a level's typical man set every passer's slope, and
         // Decisions moved neither picks nor sacks enough.
-        if force && !ps.give_up && ck.is_none_or(|c| c.1 < 0.0) {
-            let sense = 0.5 * pro(ts(Attr::Decisions)) + 0.5 * pro(ts(Attr::FootballIq));
-            let p0 = clamp(GIVE_UP + 0.015 * (sense - 75.0), 0.05, 0.95);
-            let lg = (p0 / (1.0 - p0)).ln()
-                + GIVE_UP_DECIDE * (decide - ts(Attr::Decisions)) / 10.0
-                + GIVE_UP_IQ * (aw - ts(Attr::FootballIq)) / 10.0;
-            if sim.rng.chance(1.0 / (1.0 + (-lg).exp())) {
-                ps.give_up = true;
-            }
+        if force && !ps.give_up && ck.is_none_or(|c| c.1 < 0.0) && sim.rng.chance(give_up_chance(sim, qb)) {
+            ps.give_up = true;
         }
         best = if ps.give_up { None } else { ck };
     }
@@ -7434,6 +7531,42 @@ fn quarterback(
     if blocked_throw && !in_motion {
         best = None;
         ps.commit = None;
+    }
+    // Throwing it away takes a rusher on top of him (or a play long dead)
+    // and the sense to give up on it; many hold on and take the sack. It is
+    // a flick, not a throw: half the motion gets it away (minor bug 138:
+    // at the full motion a rusher in his face stopped nearly every one, and
+    // the chance a tenth of a second was 0.3 of today's).
+    let outside = (me.y - s.ball_y).abs() > 4.0;
+    let flicked = (0..sim.agents.len()).any(|d| {
+        let a = &sim.agents[d];
+        if a.side != 1 || !a.up(t) || a.engaged.is_some() || !matches!(a.job, Job::Rush { .. }) {
+            return false;
+        }
+        let rel = me - a.pos;
+        let dist = rel.len();
+        let closing = a.vel.dot(rel.norm()).max(0.0);
+        dist < 3.5 && dist - reach < closing * release * 0.5
+    });
+    // A throw that isn't worth it (lane D2): with the rush on him or on the
+    // move, the best man he has is one he would not throw to from a clean
+    // pocket (his window under `READ_NEED`, taken only as the rush cut his
+    // bar), so his judgment decides between that throw and throwing it
+    // away, as with the forced ball, when he can get it away now. Once he
+    // has given up on the pass he looks for no man.
+    if !screen
+        && !ps.give_up
+        && ps.commit.is_none()
+        && let Some(b) = best
+        && b.1 < READ_NEED
+        && (pressure > 0.3 || urgent || ps.extend.is_some())
+        && (outside || !flicked)
+        && sim.rng.chance(give_up_chance(sim, qb))
+    {
+        ps.give_up = true;
+    }
+    if ps.give_up {
+        best = None;
     }
     // Seeing it and letting it go: a quick mind throws on the break
     // (anticipation); a slow one waits to see the man open, and the ball
@@ -7487,15 +7620,21 @@ fn quarterback(
     let (free_l, free_r) = (free_near(sim, me, 1.0), free_near(sim, me, -1.0));
     let lane = nearest > 1.2 && (!free_l || !free_r);
     // Scrambles (tendencies): how readily he leaves the pocket; his speed
-    // decides what it gains. Out of the pocket a while with nothing come
-    // open, or given up on the pass with a lane in front of him, he tucks it
-    // and runs three times as readily.
+    // decides what it gains. Out of the pocket with open grass in front of
+    // him (`run_on`, lane D2) or with the drill's clock out and nothing come
+    // open, or given up on the pass, with a lane in front of him he tucks it
+    // and runs three times as readily (`RUN_READY`). Out of the pocket he
+    // used to run that readily 1.2 s after he broke out whatever was in
+    // front of him, and at a third of it before.
     let leaves = (1.0 + 1.2 * sim.lean(qb, Tend::Scramble)).max(0.1);
-    let extended = ps.give_up || ps.extend.is_some_and(|(_, at)| t - at > EXTEND_RUN);
-    let want_run = (over_run || pressure > 0.5)
+    let grass = ps.extend.is_some() && run_on(sim, qb);
+    let ready = ps.give_up || grass || ps.extend.is_some() && over_run && !urgent;
+    let want_run = (over_run || pressure > 0.5 || grass)
         && lane
         && t > 2.0
-        && sim.rng.chance(clamp(0.03 + 0.004 * (speed - 50.0), 0.01, 0.2) * leaves * if extended { 3.0 } else { 1.0 });
+        && sim
+            .rng
+            .chance(clamp(0.03 + 0.004 * (speed - 50.0), 0.01, 0.2) * leaves * if ready { RUN_READY } else { 1.0 });
     if want_run || (pressure > 1.0 && lane && speed > 75.0 && sim.rng.chance((0.25 * leaves).min(0.9))) {
         qb_why(8, s.dcall.coverage);
         ps.scramble = true;
@@ -7519,27 +7658,11 @@ fn quarterback(
         ps.extend = Some((side, t));
         return None;
     }
-    // Throwing it away takes a rusher on top of him (or a play long dead)
-    // and the sense to give up on it; many hold on and take the sack. It is
-    // a flick, not a throw: half the motion gets it away (minor bug 138:
-    // at the full motion a rusher in his face stopped nearly every one, and
-    // the chance a tenth of a second was 0.3 of today's).
-    let outside = (me.y - s.ball_y).abs() > 4.0;
-    let flicked = (0..sim.agents.len()).any(|d| {
-        let a = &sim.agents[d];
-        if a.side != 1 || !a.up(t) || a.engaged.is_some() || !matches!(a.job, Job::Rush { .. }) {
-            return false;
-        }
-        let rel = me - a.pos;
-        let dist = rel.len();
-        let closing = a.vel.dot(rel.norm()).max(0.0);
-        dist < 3.5 && dist - reach < closing * release * 0.5
-    });
     let imminent = nearest < 2.2 && pressure > 0.4 || urgent;
     let away = ps.give_up && (outside || !flicked)
         || (over || pressure > 0.6)
             && (outside || !flicked)
-            && (imminent || t > clock_out + 0.5 || ps.extend.is_some_and(|(_, at)| t - at > DRILL_AWAY))
+            && (imminent || t > clock_out + 0.5)
             && sim.rng.chance(
                 0.06 + 0.003 * pro(ts(Attr::Decisions))
                     + THROW_AWAY_DECIDE * (pro(sim.agents[qb].a(Attr::Decisions)) - pro(ts(Attr::Decisions)))
@@ -7598,6 +7721,39 @@ fn quarterback(
         return Some((to, qb, 0.0, 0.0, 0.0));
     }
     None
+}
+
+/// Open grass for the run (lane D2): at his top speed he gets
+/// `GRASS_AHEAD` yards downfield of where he is before any defender can get
+/// within a yard of the spot at his, one on a block `GRASS_SHED` later.
+fn run_on(sim: &Sim, qb: usize) -> bool {
+    let t = sim.t;
+    let me = sim.agents[qb].pos;
+    let spot = v2((me.x + GRASS_AHEAD).min(end_line() - 1.0), me.y);
+    let mine = spot.dist(me) / sim.agents[qb].vmax.max(1.0);
+    !(0..sim.agents.len()).any(|d| {
+        let a = &sim.agents[d];
+        if a.side != 1 || !a.up(t) {
+            return false;
+        }
+        let shed = if a.engaged.is_some() { GRASS_SHED } else { 0.0 };
+        shed + (a.pos.dist(spot) - 1.0).max(0.0) / a.vmax.max(1.0) < mine
+    })
+}
+
+/// The chance he throws it away rather than throw to a covered man (minor
+/// bug 138): `GIVE_UP` at sense 75 (Decisions and Football IQ on the
+/// passer's scale, his level's typical starter's), moved on the log-odds
+/// `GIVE_UP_DECIDE` and `GIVE_UP_IQ` a 10 points of his own over that
+/// starter's (minor bug 283).
+fn give_up_chance(sim: &Sim, qb: usize) -> f64 {
+    let ts = |a: Attr| super::synthetic::typical_starter(sim.level, Position::QB, a);
+    let sense = 0.5 * pro(ts(Attr::Decisions)) + 0.5 * pro(ts(Attr::FootballIq));
+    let p0 = clamp(GIVE_UP + 0.015 * (sense - 75.0), 0.05, 0.95);
+    let lg = (p0 / (1.0 - p0)).ln()
+        + GIVE_UP_DECIDE * (sim.agents[qb].a(Attr::Decisions) - ts(Attr::Decisions)) / 10.0
+        + GIVE_UP_IQ * (sim.agents[qb].a(Attr::FootballIq) - ts(Attr::FootballIq)) / 10.0;
+    1.0 / (1.0 + (-lg).exp())
 }
 
 /// A free defender within three yards on that side of the quarterback (a
@@ -7947,6 +8103,31 @@ fn throw(
     // few points from the NFL to college and high school, where receivers
     // and coverage are just as far behind (proposed, not confirmed).
     let down = ((target.x - q.x) * sim.goal).max(0.0);
+    // A rusher closing on him as the ball comes out can't pull up: a hit on
+    // the quarterback, and roughing the passer when it lands well after
+    // the release or high (real NFL: roughing about 0.15 a team game;
+    // proposed, not confirmed). It used to take a man within 1.6 yards, and
+    // the throw is never let go with one that close, so it never came. A
+    // rusher still on his block hits him too when he is winning it and
+    // within `HIT_REACH` of him, with a long-armed edge's stab (four-man
+    // rush lane D1): only free men could, so a pocket closed by men on
+    // their blocks never touched him.
+    let late = (0..sim.agents.len())
+        .filter(|&d| {
+            let a = &sim.agents[d];
+            a.side == 1 && a.up(t) && a.engaged.is_none_or(|e| sim.eng[e].pass && sim.eng[e].w > 0.0)
+        })
+        .filter_map(|d| {
+            let a = &sim.agents[d];
+            let rel = q - a.pos;
+            if a.engaged.is_some() {
+                return (rel.len() < HIT_REACH + edge_arm_reach(sim, d)).then_some((d, 0.0));
+            }
+            let closing = a.vel.dot(rel.norm());
+            let contact = (rel.len() - 0.8) / closing.max(0.1);
+            (rel.len() < 4.5 && closing > 2.0 && contact < 0.7).then_some((d, contact))
+        })
+        .min_by(|a, b| a.1.total_cmp(&b.1));
     let mut sd = aim_sd(acc, typical_accuracy(sim.level, air), air, dist);
     // Pressure in his face throws him off: completions under pressure ran
     // 53% in the NFL against 49% real, so the effect is about two thirds
@@ -7957,8 +8138,23 @@ fn throw(
         let back = sim.craft_at(qb, crate::craft::Craft::BackFoot);
         sd *= 1.0 + 0.9 * pressure.min(1.5) * (1.35 - (poise + back) / 100.0);
     }
+    // Hit as he throws (four-man rush lane D1): he can't step into it or
+    // finish it, and the miss grows by `HIT_MISS`, less for a passer with
+    // more poise than his level's typical starter. It was untouched: a
+    // throw he was hit on was completed 73% of the time against 67% for
+    // the rest (real four-man rushes from the pocket 47% against 71%,
+    // nflverse 2023-25).
+    let typ_poise = super::synthetic::typical_starter(sim.level, Position::QB, Attr::Composure);
+    let hit_poise = (HIT_POISE - (poise - typ_poise) / 100.0).max(0.1);
+    if late.is_some() {
+        sd *= 1.0 + HIT_MISS * hit_poise;
+    }
+    // On the move his Throw on the Move against his level's typical starter
+    // (`MOVE_MISS`, `MOVE_SLOPE`).
     if moving {
-        sd *= 1.25 - 0.002 * sim.agents[qb].a(Attr::ThrowOnMove);
+        let typ = super::synthetic::typical_starter(sim.level, Position::QB, Attr::ThrowOnMove);
+        let d = (sim.agents[qb].a(Attr::ThrowOnMove) - typ) / 10.0;
+        sd *= 1.0 + (MOVE_MISS - MOVE_MISS_POINT * typ).max(0.0) * (-MOVE_SLOPE * d).exp();
     }
     // Wind, a little more on the long ones (minor bug 144), growing with
     // the square of its speed (engine gaps item 30): a passer allows for a
@@ -8011,6 +8207,16 @@ fn throw(
     let e2 = sd * gauss(sim.rng);
     let mut to = target + along.scale(e1) + across.scale(e2);
     let mut arrive = t + flight;
+    // The hit takes speed off the ball (`HIT_SHORT`, `HIT_HANG`, `HIT_ARM`):
+    // it dies short of where he put it and hangs, harder hits and less
+    // poise more.
+    if let Some((d, _)) = late {
+        let force = sim.hit_force(d, qb, 1.0) / (STRIP_SACK_FORCE * super::sim::hit_scale(sim.level, false));
+        let force = if sim.agents[d].engaged.is_some() { force.max(HIT_ARM) } else { force };
+        let short = (HIT_SHORT * force.min(2.0) * hit_poise / HIT_POISE).min(0.6);
+        to = q + (to - q).scale(1.0 - short);
+        arrive += HIT_HANG * short * flight;
+    }
     // Batted at the line: the ball pops up off his hands and comes down a
     // yard or two past him. A screen is lofted over the rush.
     if !matches!(ps.concept.drop, Drop::Screen | Drop::Bubble)
@@ -8117,21 +8323,6 @@ fn throw(
     let skill = 0.5 * aw + 0.5 * sim.agents[r].a(Attr::Catching);
     let read = (flight - 0.6).max(0.0) * clamp(0.55 - 0.002 * (skill - 60.0), 0.4, 0.7);
     sim.agents[r].ball_react = t + (if facing_qb { 0.1 } else { 0.25 } + 0.003 * (100.0 - aw)).max(read);
-    // A rusher closing on him as the ball comes out can't pull up: a hit on
-    // the quarterback, and roughing the passer when it lands well after
-    // the release or high (real NFL: roughing about 0.15 a team game;
-    // proposed, not confirmed). It used to take a man within 1.6 yards, and
-    // the throw is never let go with one that close, so it never came.
-    let late = (0..sim.agents.len())
-        .filter(|&d| sim.agents[d].side == 1 && sim.agents[d].engaged.is_none() && sim.agents[d].up(t))
-        .filter_map(|d| {
-            let a = &sim.agents[d];
-            let rel = q - a.pos;
-            let closing = a.vel.dot(rel.norm());
-            let contact = (rel.len() - 0.8) / closing.max(0.1);
-            (rel.len() < 4.5 && closing > 2.0 && contact < 0.7).then_some((d, contact))
-        })
-        .min_by(|a, b| a.1.total_cmp(&b.1));
     if let Some((d, contact)) = late {
         ps.hit = true;
         let id = sim.agents[d].id;
@@ -8303,18 +8494,33 @@ fn receiving_read(sim: &Sim, r: usize, refs: Option<[f64; 3]>) -> f64 {
 /// (minor bug 138).
 const GIVE_UP: f64 = 0.8;
 /// The chance a tenth of a second a pocket passer with a lane breaks out
-/// with his eyes downfield, and how long before he tucks it and runs more
-/// readily (minor bug 138).
+/// with his eyes downfield (minor bug 138).
 const EXTEND: f64 = 0.15;
-const EXTEND_RUN: f64 = 1.2;
+/// How much more readily he tucks it and runs out of the pocket with open
+/// grass in front of him, once the drill's clock is out or once he has
+/// given up on the pass (minor bug 138; lane D2 for the grass and the
+/// drill's clock: it was 1.2 s after he broke out, whatever was in front of
+/// him).
+const RUN_READY: f64 = 3.0;
+/// Open grass for his run (lane D2; proposed, not confirmed): he gets this
+/// many yards downfield of where he is before any defender can get within
+/// a yard of the spot, a man on a block `GRASS_SHED` seconds later. Real
+/// NFL scrambles gain 7.85 yards a carry (nflverse 2024).
+const GRASS_AHEAD: f64 = 5.0;
+const GRASS_SHED: f64 = 0.5;
 /// The quarterback off script (lane EG7; every size proposed, not
 /// confirmed). The scramble drill's own clock: out of the pocket he gives
 /// his receivers this long from when he broke out before the checkdown and
-/// the forced ball, seconds.
+/// the forced ball, seconds, and (lane D2) before he runs without open
+/// grass or the rush on him.
 const DRILL_CLOCK: f64 = 1.5;
-/// On the move with nobody there, he can throw it away once he has been
-/// out this long, seconds (it waited for the checkdown's clock).
-const DRILL_AWAY: f64 = 1.0;
+/// When a receiver works the scramble drill (lane D2; proposed, not
+/// confirmed): seconds after the passer breaks out, with the passer in his
+/// eyes (`DRILL_SEE`) or on a look back (`DRILL_LOOK`), each `DRILL_IQ`
+/// sooner a 10 points of Football IQ over his position's typical starter.
+const DRILL_SEE: f64 = 0.3;
+const DRILL_LOOK: f64 = 0.9;
+const DRILL_IQ: f64 = 0.1;
 /// Yards across a receiver on the drill works toward the side the passer
 /// broke to.
 const DRILL_DRIFT: f64 = 3.0;
@@ -8325,10 +8531,13 @@ const PLASTER_READ: f64 = 0.4;
 /// out, that a passer of the middle lean breaks out to extend the play.
 const BAIL: f64 = 0.8;
 /// His feel for a free rusher outside his eyes, a tenth of a second, for his
-/// level's typical starter, and the share more a 10 points of Pocket
-/// Presence over his.
+/// level's typical starter, and how it grows a 10 points of Pocket Presence
+/// over his, on a log scale (the QB under pressure lane: twice as often a
+/// 10 points over him, half as often a 10 under; it was a tenth more or
+/// less, so the passer who felt the blind side was worth little more than
+/// the one who didn't).
 const FEEL_UNSEEN: f64 = 0.18;
-const FEEL_SLOPE: f64 = 0.1;
+const FEEL_SLOPE: f64 = 0.7;
 /// His read of his hot (`hot_men`): the chance he knows a man the
 /// protection leaves free for his level's typical starter, and its slopes a
 /// 10 points of his read and of the blitzer's Blitzing, the sizes of the
@@ -8541,6 +8750,53 @@ fn hot_men(sim: &mut Sim, s: &Snap, off_n: usize, qb: usize, slots: &[Option<DSl
     m
 }
 
+/// A long-armed edge's stab from his block (`ARM_REACH`): yards past the
+/// base reach his arms give him on the passer, longer than his level's
+/// typical edge's and read by his weight.
+fn edge_arm_reach(sim: &Sim, d: usize) -> f64 {
+    let g = sim.player(d);
+    if g.position != Position::EDGE {
+        return 0.0;
+    }
+    let (_, tw, ta) = super::synthetic::typical_body(sim.level, g.position);
+    ARM_REACH * (g.arm - ta).max(0.0) * clamp(1.0 + (g.weight - tw) / 13.0, 0.0, 3.0)
+}
+
+/// A rusher still on his block hits the passer as he throws within this
+/// many yards of him, his arm's stab added, once he is winning the rep (w
+/// above 0, working round the blocker's shoulder). Any hit as he throws
+/// spoils the throw: its miss grows `HIT_MISS` times `HIT_POISE` for his
+/// level's typical starter, less for a passer with more poise (Composure)
+/// than him (four-man rush lane D1). And the hit takes speed off the ball
+/// (the QB under pressure lane): it dies short of his spot by `HIT_SHORT` of
+/// the throw for a hit of the force his level's strip reads (`STRIP_SACK_FORCE`
+/// at the level's scale), more for a harder one up to twice that, and hangs
+/// `HIT_HANG` times as long again as it fell short; a man still on his block
+/// gets an arm on him, `HIT_ARM` of that force at least. A passer with more
+/// poise takes less off it, as with the miss. The miss alone threw the ball
+/// wide of everyone, so a hit throw was picked no more often than another
+/// (2.3% against 2.2%; real 4.9% against 2.3%, nflverse 2023-25, the pocket's
+/// throws not thrown away): the duck that dies in front of a trailing or an
+/// underneath man is the hit throw's pick. On the NFL test league a hit
+/// throw is now completed 47% of the time and picked 4.3% (real 47% and
+/// 4.35% as lane D1 counts them). Sizes proposed, not confirmed.
+const HIT_REACH: f64 = 1.6;
+const HIT_MISS: f64 = 1.6;
+const HIT_POISE: f64 = 0.6;
+const HIT_SHORT: f64 = 0.35;
+const HIT_HANG: f64 = 1.5;
+const HIT_ARM: f64 = 0.5;
+/// Throwing on the move (Throw on the Move): his miss grows by `MOVE_MISS`
+/// less `MOVE_MISS_POINT` a point of his level's typical starter's rating,
+/// the level's own size as before, and for him by `MOVE_SLOPE` on a log
+/// scale a 10 points under or over that starter (the QB under pressure
+/// lane). It read his own rating on one line, 0.2% of the miss a point, so
+/// a passer 15 points under the typical one missed 3% wider on the move:
+/// the rating was worth next to nothing.
+const MOVE_MISS: f64 = 0.25;
+const MOVE_MISS_POINT: f64 = 0.002;
+const MOVE_SLOPE: f64 = 0.8;
+
 fn sack_check(sim: &mut Sim, qb: usize, ps: &mut Pass, los: f64) {
     let t = sim.t;
     let me = sim.agents[qb].pos;
@@ -8574,14 +8830,7 @@ fn sack_check(sim: &mut Sim, qb: usize, ps: &mut Pass, los: f64) {
         let typ = super::synthetic::typical(sim.level, sim.player(d).position, Attr::Flexibility);
         clamp(BEND_REACH * (a.a(Attr::Flexibility) - typ) / 10.0, -0.3, 0.6)
     };
-    let arm_reach = |d: usize| {
-        let g = sim.player(d);
-        if g.position != Position::EDGE {
-            return 0.0;
-        }
-        let (_, tw, ta) = super::synthetic::typical_body(sim.level, g.position);
-        ARM_REACH * (g.arm - ta).max(0.0) * clamp(1.0 + (g.weight - tw) / 13.0, 0.0, 3.0)
-    };
+    let arm_reach = |d: usize| edge_arm_reach(sim, d);
     let weight_reach = |d: usize| {
         let g = sim.player(d);
         if g.position != Position::EDGE {
@@ -8758,6 +9007,17 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
     // stop every tick: 2 pick sixes in 999 NFL games, real 0.05 a team
     // game (minor bug 132).
     if carrier == Some(i) {
+        return;
+    }
+    // Beaten clean at the line (`jam_at_line`): off balance as his man
+    // comes off the release and goes by, he can't get after him (or the
+    // ball) until he has his feet back under him.
+    if let Job::Man { target, .. } = job
+        && t < sim.agents[i].hold_until
+        && let Job::Route { release_delay, .. } = sim.agents[target].job
+        && t >= release_delay
+    {
+        sim.steer(i, V2::default());
         return;
     }
     // Still fooled by a play fake (scheme-fit item 3): until he reads the

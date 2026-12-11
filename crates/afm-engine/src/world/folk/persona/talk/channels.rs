@@ -4,8 +4,11 @@
 //! (a recruit's calls and messages, applied by the recruiting lane).
 //!
 //! Sizes are proposed, not confirmed, except where a built rule sets them:
-//! a call is three exchanges and a message one (`calendar/contact.rs`, the
-//! built calls and messages).
+//! a message is one exchange (`calendar/contact.rs`, the built messages).
+//! A call runs about half a sit-down (5.5's table, as a video call does).
+//! The built call's three exchanges (Cain 2026-11-12) are the points it can
+//! make on a recruit's case, where asking him and the rest are free
+//! (`case::CALL_EXCHANGES`, `pitch::exchanges_left`): never three lines.
 
 use super::super::Them;
 use super::super::ear::{Act, ActKind, Reading, Show};
@@ -16,7 +19,7 @@ use super::super::wants::Boil;
 use super::MAX_LINES;
 use crate::world::World;
 use crate::world::folk::dialogue::TYPED_CHARS_A_MINUTE;
-use crate::world::folk::scene::Scene;
+use crate::world::folk::scene::{Kind as SceneKind, Scene};
 use crate::world::folk::{self as folk, Team};
 
 /// What a channel allows.
@@ -39,12 +42,17 @@ pub fn allows(c: Channel) -> Allows {
     let a = |film, bring_in, lines, pace, secondhand| Allows { film, bring_in, lines, pace, secondhand };
     match c {
         Channel::InPerson(_) => a(true, true, MAX_LINES, 1.0, false),
-        // A call: three exchanges, as the built calls run.
-        Channel::Phone => a(false, false, 3, 1.0, false),
+        // A call: about half a sit-down (5.5), as a video call. Until
+        // 2026-12-11 it was three lines, the built call's three exchanges
+        // read as lines: a hello, a question and a visit invite used them
+        // all, and a recruit hung up on the third line with no point made
+        // (the real-model replays). The exchanges stay the case's.
+        Channel::Phone => a(false, false, MAX_LINES / 2, 1.0, false),
         // A text: one exchange, short and quick.
         Channel::Text => a(false, false, 1, 0.4, false),
         Channel::Video => a(true, false, MAX_LINES / 2, 1.0, false),
-        Channel::Through(_) => a(false, false, 3, 1.0, true),
+        // A call with whoever called for him (his family's call): a call.
+        Channel::Through(_) => a(false, false, MAX_LINES / 2, 1.0, true),
         Channel::Letter => a(false, false, 1, 1.5, false),
         Channel::Group(_) => a(true, true, MAX_LINES / 2, 1.0, false),
     }
@@ -130,6 +138,51 @@ pub fn room_for(w: &World, s: &Scene) -> Room {
         .unwrap_or_else(|| one_on_one(s))
 }
 
+/// The room a scene's talk is held in, whatever its kind: the open talk's
+/// (with whoever you brought in), else the one its lane sets (someone in
+/// your building, lane N5c; a negotiation's call, lane N5b; the older
+/// meetings; a group's room, lane N5d; a recruit's talk or a college
+/// staff's call, lane N5a), else a one-on-one's. None for a scene that is
+/// no talk with anyone (a press conference, a story meeting, a briefing
+/// with nobody across).
+pub fn room_of(w: &World, s: &Scene) -> Option<Room> {
+    use super::super::{gameday::group, meetings, negotiate, office};
+    super::store::room(w, s.id)
+        .or_else(|| office::plays(s.kind).then(|| office::room(w, s)).flatten())
+        .or_else(|| negotiate::room(w, s))
+        .or_else(|| meetings::room(w, s))
+        .or_else(|| group::room(w, s))
+        .or_else(|| super::recruit::room(w, s))
+        .or_else(|| super::hs_call::room(s))
+        .or_else(|| (s.kind == SceneKind::OneOnOne).then(|| one_on_one(s)))
+}
+
+/// Who a scene's talk is with: everyone in its room but you. Empty for a
+/// room of people (the team, a position room, the council, your staff, the
+/// parents, a camp's coaches: lane N5d's groups), which is no one man's
+/// talk, and for a scene with nobody across.
+pub fn parties(w: &World, s: &Scene) -> Vec<Them> {
+    if super::super::gameday::group::is_group(s) {
+        return Vec::new();
+    }
+    let Some(room) = room_of(w, s) else { return Vec::new() };
+    if matches!(room.channel, Channel::Group(_)) {
+        return Vec::new();
+    }
+    let me = super::super::makeup::your_coach(w).map(Them::Coach);
+    let mut v: Vec<Them> = Vec::new();
+    let through = match room.channel {
+        Channel::Through(x) => Some(x),
+        _ => None,
+    };
+    for who in room.present.iter().map(|p| p.who).chain(through) {
+        if Some(who) != me && !v.contains(&who) {
+            v.push(who);
+        }
+    }
+    v
+}
+
 /// A place from a scene's words.
 fn place_of(words: &str) -> Place {
     let w = words.to_lowercase();
@@ -200,29 +253,57 @@ pub fn name(w: &World, who: Them) -> String {
 /// Who a member of his family is to him, the way the family is made up
 /// (the parent's call's own words, `talks::parent_word`): the kid said "my
 /// parent's the one who keeps me on track" (the talks audit, 2026-11-16).
+/// One read with their pronouns (`pronoun::family`).
 fn kin_word(w: &World, i: usize, k: u8) -> &'static str {
-    use crate::world::background::{Decider, FamilyStructure as F};
-    match (k, w.people[i].family.decider, w.people[i].family.structure) {
-        (0, Decider::Parent, F::TwoParents) => "parents",
-        (0, Decider::Parent, F::SingleParent) => "mother",
-        (0, Decider::Parent | Decider::Grandparent, F::Grandparents) => "grandmother",
-        (0, Decider::Parent, F::Foster) => "guardian",
-        (0, Decider::Grandparent, _) => "grandmother",
-        (0, Decider::Handler, _) => "handler",
-        _ => "family",
+    crate::world::pronoun::family(w, i, k).0
+}
+
+/// Who he is to a member of his family, in their words (talk arguments
+/// lane WA2): "your son", "your grandson", the young man a handler trains
+/// or a guardian took in. Read off the same family read as `kin_word`, so
+/// the card's "your grandson" and the talk's "his grandmother" agree.
+pub fn son_word(w: &World, i: usize, k: u8) -> &'static str {
+    match kin_word(w, i, k) {
+        "handler" => "the young man you train",
+        "grandmother" => "your grandson",
+        "guardian" => "the young man in your care",
+        _ => "your son",
     }
 }
 
-/// A person as the object of a line ("it didn't move him"): his mother or
-/// grandmother "her", his parents or the rest of his family "them".
-pub fn object(w: &World, who: Them) -> &'static str {
-    match who {
-        Them::Kin(id, k) => match folk::person(w, id).map(|i| kin_word(w, i, k)) {
-            Some("mother" | "grandmother") => "her",
-            _ => "them",
-        },
-        _ => "him",
+/// Whom a speaker answers for, in the speaker's own words (talk arguments
+/// item 6, lane WA2): "Andreas Jones, your son, whom the coach is
+/// recruiting" on his mother's card, "your client" on his agent's. None
+/// when the speaker is the man himself, or speaks for nobody.
+pub fn speaks_for(w: &World, speaker: Them, him: Them) -> Option<String> {
+    use super::super::makeup;
+    use super::super::wants::Kind;
+    if speaker == him {
+        return None;
     }
+    let Them::Player(id) = him else { return None };
+    let i = folk::person(w, id)?;
+    let to = match speaker {
+        Them::Kin(of, k) if of == id => son_word(w, i, k),
+        Them::Agent(_) => "your client",
+        // His high school coach in the room (5.6).
+        Them::Coach(_) => "your player",
+        _ => return None,
+    };
+    let what = match makeup::kind(w, him) {
+        Kind::Recruit => ", whom the coach is recruiting",
+        Kind::Transfer => ", whom the coach is recruiting out of the transfer portal",
+        Kind::Player => ", who plays for the coach",
+        Kind::Prospect => ", a prospect the coach's team is weighing for the draft",
+        _ => "",
+    };
+    Some(format!("{}, {to}{what}", w.people[i].name))
+}
+
+/// A person as the object of a line ("it didn't move him"): her, him or
+/// them, by the one pronoun read (`pronoun::of`).
+pub fn object(w: &World, who: Them) -> &'static str {
+    crate::world::pronoun::of(w, who).him()
 }
 
 /// A decision in words.

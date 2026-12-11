@@ -372,6 +372,14 @@ struct Folks {
     foster: Option<String>,
 }
 
+/// Whether the parent who raised him on his own is his father (one
+/// single-parent home in five): the same draw his life story reads, so the
+/// family's card and pronouns say the same (`pronoun::family`).
+pub(crate) fn single_dad(w: &World, i: usize) -> bool {
+    let p = &w.people[i];
+    p.family.structure == F::SingleParent && folks(w, i, Them::Player(p.player.id)).single_dad
+}
+
 fn folks(w: &World, i: usize, him: Them) -> Folks {
     let p = &w.people[i];
     let born = p.born.year();
@@ -578,7 +586,8 @@ fn player(w: &World, i: usize, him: Them) -> Vec<Bit> {
     let in_college = matches!(p.stage, Stage::College) || (p.college.is_some() && p.stage != Stage::Pro);
     if in_college {
         let mut r = rng(w, him, 5);
-        let grades = match bg.gpa {
+        // How class is going reads his transcript; his major his level.
+        let grades = match crate::world::grades::gpa(p) {
             x if x >= 3.3 => ", and he does well in class",
             x if x < 2.3 => ", and the classes are a grind for him",
             _ => "",
@@ -889,6 +898,10 @@ pub struct Asked<'a> {
     pub asked: bool,
     pub same: bool,
     pub closed: bool,
+    /// How far a feeling from earlier in the talk opens (+) or closes (-)
+    /// him: his openness times 1 plus this (talk direction lane TD4,
+    /// `talk::feel::Felt::lift`).
+    pub lift: f64,
 }
 
 /// His answer to a question about his life away from football: what the
@@ -898,7 +911,7 @@ pub struct Asked<'a> {
 pub fn answer(w: &World, him: Them, question: &str, q: Asked) -> Said {
     let (told, closed) = (q.told, q.closed);
     let all = bits(w, him);
-    let open = openness(w, him);
+    let open = (openness(w, him) * (1.0 + q.lift)).clamp(0.6, 1.4);
     let deep = if closed { Layer::Surface } else { depth(w, him) };
     let n = if closed { 1 } else { how_many(open) };
     let named = asked_for(&all, question);

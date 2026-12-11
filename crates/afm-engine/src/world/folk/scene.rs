@@ -103,6 +103,12 @@ pub enum Kind {
     Sitdown,
     /// A reference call about a coach you might hire (question 10).
     Reference,
+    /// Your part in a rules matter (infractions lane IF6,
+    /// `infractions::yours`): your compliance director brings you a break,
+    /// the enforcement staff's inquiry and interview, the allegations and
+    /// the athletic director after the decision; the moment is `Scene.b`,
+    /// the act or case `Scene.a`.
+    Compliance,
     /// One of Ground's week scenes (lane G5): the school visit, the calls,
     /// your campus and the coaches' side; its kind is `Scene.b`
     /// (`ground::scenes::Kind`).
@@ -223,6 +229,7 @@ impl Kind {
             Kind::DraftTalk => "The draft side",
             Kind::Sitdown => "A sit-down",
             Kind::Reference => "A reference call",
+            Kind::Compliance => "A compliance matter",
             Kind::Ground => "Ground",
             Kind::Date => "A date",
             Kind::Capital => "Donors",
@@ -468,6 +475,13 @@ pub struct Scene {
     /// a stay-or-go talk's aim, set as it is handed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub aim: Option<super::aim::Aim>,
+    /// His first words, held (talk direction lane TD1, item 3): in a talk
+    /// you lead that takes typed lines, a man you called in doesn't speak
+    /// before you do. He says them on his first answer (`lead::held_words`);
+    /// a chip answered first or a hand to your staff says them as written
+    /// (`release_held`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub held: Vec<Said>,
     /// What a typed line carried beyond its pick (live talks), set by `say`
     /// for the one answer it lands on and cleared right after. Never saved.
     #[serde(skip)]
@@ -502,12 +516,78 @@ impl Scene {
             reach: Vec::new(),
             made: Vec::new(),
             aim: None,
+            held: Vec::new(),
             heard: None,
         }
     }
 
+    /// Moves his lines written from line `from` on to `held`: a man you
+    /// called in doesn't speak before you do (talk direction lane TD1).
+    /// Narration stays where it was.
+    pub fn hold_from(&mut self, from: usize) {
+        let mut k = from.min(self.lines.len());
+        while k < self.lines.len() {
+            if self.lines[k].by > 1 {
+                let l = self.lines.remove(k);
+                self.held.push(l);
+            } else {
+                k += 1;
+            }
+        }
+    }
+
+    /// His held first words, said now, before your answer: a chip answered
+    /// before you typed a line, or your staff took the talk. The talk reads
+    /// as it would with no typed lines.
+    pub fn release_held(&mut self) {
+        let held = std::mem::take(&mut self.held);
+        self.lines.extend(held);
+    }
+
     pub fn narrate(&mut self, text: impl Into<String>) {
         self.lines.push(Said { by: 0, name: String::new(), text: text.into(), tell: None, went: None, typed: None });
+    }
+
+    /// What this scene says of the one person it is with, in that person's
+    /// own words (`pronoun::Pro::say`): the narration and tells from line
+    /// `from` on, the picks' moves and hints (and a label that isn't a
+    /// quote), the documents and the outcome. Spoken lines stay as said: a
+    /// "he" there can be anyone the speaker talks about. Scenes write their
+    /// words once, for a man; a woman's scene reads "she" through this one
+    /// read (Cain 2026-12-11: screens used masculine words for women).
+    pub fn in_words_of(&mut self, pro: crate::world::pronoun::Pro, from: usize) {
+        if pro == crate::world::pronoun::Pro::HE {
+            return;
+        }
+        for l in self.lines.iter_mut().skip(from) {
+            if l.by == 0 {
+                l.text = pro.say(&l.text);
+            }
+            if let Some(t) = l.tell.as_mut() {
+                *t = pro.say(t);
+            }
+        }
+        for p in self.picks.iter_mut() {
+            if !p.label.starts_with('"') && !p.label.starts_with('\u{201c}') {
+                p.label = pro.say(&p.label);
+            }
+            p.mv = pro.say(&p.mv);
+            p.hint = pro.say(&p.hint);
+        }
+        for d in self.docs.iter_mut() {
+            d.note = pro.say(&d.note);
+            for c in d.cols.iter_mut() {
+                *c = pro.say(c);
+            }
+            for r in d.rows.iter_mut() {
+                for c in r.cells.iter_mut() {
+                    *c = pro.say(c);
+                }
+            }
+        }
+        for o in self.outcome.iter_mut() {
+            *o = pro.say(o);
+        }
     }
     pub fn you(&mut self, name: &str, text: impl Into<String>) {
         self.lines.push(Said { by: 1, name: name.to_string(), text: text.into(), tell: None, went: None, typed: None });
@@ -591,6 +671,10 @@ pub fn add(w: &mut World, mut s: Scene) -> u32 {
         super::post_mine(w, s.date, loud, true, CAL_RULE, &text);
     }
     super::letters::for_scene(w, &s);
+    // A call that rings already open (an agent calling back) begins here.
+    if s.opened && !s.done {
+        super::persona::talk::wrap::for_new(w, &s);
+    }
     w.folk.scenes.push(s);
     // Keep the newest scenes; drop old finished ones first.
     if w.folk.scenes.len() > 80 {
@@ -663,13 +747,40 @@ pub fn open(w: &mut World, id: u32) -> Option<Scene> {
     let k = w.folk.scenes.iter().position(|s| s.id == id)?;
     if !w.folk.scenes[k].opened && !w.folk.scenes[k].done {
         let mut s = w.folk.scenes[k].clone();
-        s.opened = true;
-        dispatch_open(w, &mut s);
+        begin(w, &mut s);
         if let Some(slot) = w.folk.scenes.iter_mut().find(|x| x.id == id) {
             *slot = s;
         }
     }
     w.folk.scenes.iter().find(|s| s.id == id).cloned()
+}
+
+/// His first words, from line `from` on, wait for his first answer in a
+/// talk you lead while your talks take typed lines (talk direction lane
+/// TD1, item 3: "a head coach interviewing a candidate leads"; Cain's
+/// discipline meeting, where the player he called in spoke first). With no
+/// typed lines the talk plays on its picks, which answer what he said, so
+/// he says it as it opens.
+pub fn hold_first(w: &World, s: &mut Scene, from: usize) {
+    if w.typed_talks {
+        s.hold_from(from);
+    }
+}
+
+/// A talk begins: its first lines are written. Every other talk under way
+/// with someone in its room wraps up first, the way a goodbye ends it:
+/// you can't be with a man in two places at once (`wrap::for_new`; Cain
+/// 2026-12-10: "if i start a second convo with the same person, the first
+/// should be wrapped up"). Handing a meeting to your staff begins nothing
+/// of yours (`hand_with`).
+fn begin(w: &mut World, s: &mut Scene) {
+    s.opened = true;
+    super::persona::talk::wrap::for_new(w, s);
+    dispatch_open(w, s);
+    // A meeting that names who's across only as it opens.
+    if !s.done {
+        super::persona::talk::wrap::for_new(w, s);
+    }
 }
 
 /// You pick an answer.
@@ -783,9 +894,10 @@ fn land(w: &mut World, id: u32, code: u32, heard: Option<Heard>) -> Result<Scene
         return Err(format!("That meeting is set for {}.", date_text(s.date)));
     }
     if !s.opened {
-        s.opened = true;
-        dispatch_open(w, &mut s);
+        begin(w, &mut s);
     }
+    // His first words, held for a typed line, come before your answer.
+    s.release_held();
     // A talk's move may be said in any tone (screens topic 8).
     let talk = matches!(s.kind, Kind::OneOnOne);
     let Some(mut picked) = s
@@ -865,6 +977,9 @@ pub fn hand_with(w: &mut World, id: u32, aim: Option<super::aim::Aim>) -> Result
             dispatch_open(w, &mut s);
         }
     }
+    // What he would have said as it opened is on the record of how your
+    // staff played it.
+    s.release_held();
     dispatch_hand(w, &mut s);
     s.done = true;
     s.picks.clear();
@@ -1157,6 +1272,7 @@ fn dispatch_open(w: &mut World, s: &mut Scene) {
         | Kind::OfficialTalk => super::dialogue::open(w, s),
         Kind::DraftTalk => super::persona::draft::scene::open(w, s),
         Kind::Sitdown | Kind::Reference => super::persona::office::open(w, s),
+        Kind::Compliance => crate::world::infractions::yours::open(w, s),
         Kind::Ground => crate::world::ground::scenes::open(w, s),
         Kind::Date => super::dating::open(w, s),
         Kind::Capital => crate::world::capital::scenes::open(w, s),
@@ -1197,6 +1313,7 @@ fn dispatch_answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
         | Kind::OfficialTalk => super::dialogue::answer(w, s, code, picked),
         Kind::DraftTalk => super::persona::draft::scene::answer(w, s, code),
         Kind::Sitdown | Kind::Reference => super::persona::office::answer(w, s, code, picked),
+        Kind::Compliance => crate::world::infractions::yours::answer(w, s, code),
         Kind::Ground => crate::world::ground::scenes::answer(w, s, code),
         Kind::Date => super::dating::answer(w, s, code),
         Kind::Capital => crate::world::capital::scenes::answer(w, s, code),
@@ -1232,6 +1349,7 @@ fn dispatch_hand(w: &mut World, s: &mut Scene) {
         | Kind::OfficialTalk => super::dialogue::hand(w, s),
         Kind::DraftTalk => super::persona::draft::scene::hand(w, s),
         Kind::Sitdown | Kind::Reference => super::persona::office::hand(w, s),
+        Kind::Compliance => crate::world::infractions::yours::hand(w, s),
         Kind::Ground => crate::world::ground::scenes::hand(w, s),
         Kind::Date => super::dating::hand(w, s),
         Kind::Capital => crate::world::capital::scenes::hand(w, s),

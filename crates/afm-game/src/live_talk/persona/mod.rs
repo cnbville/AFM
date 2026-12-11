@@ -33,6 +33,7 @@ pub mod cards;
 pub mod ear;
 pub mod gameday;
 pub mod group;
+pub mod staff;
 pub mod talk;
 pub mod view;
 pub mod voice;
@@ -347,6 +348,10 @@ pub struct EarReply {
     /// dial. None from an answer without it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub manner: Option<EarManner>,
+    /// The line is meant to get a laugh (group meetings GM1). False from
+    /// an answer without it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub joke: bool,
 }
 
 /// The ear's five words on the coach's manner (`persona::manner`'s
@@ -375,6 +380,16 @@ pub struct VoiceCard {
     pub coach: String,
     /// Him: name, role, class year.
     pub them: String,
+    /// Whom he answers for when he isn't the man across (talk arguments
+    /// item 6, lane WA2): "Andreas Jones, your son, whom the coach is
+    /// recruiting" on his mother's card. Empty when he speaks for himself.
+    pub speaks_for: String,
+    /// The one who answers in their own words (`pronoun::of`): the card's
+    /// lines about them say "she" of a woman, so its rules do too.
+    pub pro: afm_engine::world::pronoun::Pro,
+    /// Your coach's words (`pronoun::you`): the card's lines about the
+    /// coach.
+    pub coach_pro: afm_engine::world::pronoun::Pro,
     /// His age, schooling and where he's from, his family's money.
     pub background: String,
     /// His personality as behaviour, in bands ("proud, needs to hear he
@@ -389,6 +404,11 @@ pub struct VoiceCard {
     /// what he knows he does well and what he knows he doesn't. A coach's
     /// word about his play is judged by it.
     pub own_game: Vec<String>,
+    /// How a coach sees his own coaching (`talk::own_coaching`, talk
+    /// direction lane TD6): his best and his least, the weak spot he names
+    /// when asked, what the job he's up for would be new to him in. Your
+    /// word about his coaching is judged by it.
+    pub own_coaching: Vec<String>,
     /// How long he's known you, and how it's gone.
     pub known_you: String,
     /// Where he stands (`talk::standing`): the facts of his own situation he
@@ -402,6 +422,11 @@ pub struct VoiceCard {
     /// going for him and against him, and how a man with that hand carries
     /// himself. Empty for a kind the read doesn't cover yet.
     pub leverage: Vec<String>,
+    /// Who leads this talk and the power between you (`talk::lead`, talk
+    /// direction lane TD1): who asked for it, his part of it, and how a
+    /// man with that much power speaks. Empty for a room or a meeting the
+    /// read doesn't cover.
+    pub lead: Vec<String>,
     /// The respect he carries toward you as the head coach
     /// (`talk::leverage::respect_words`, Cain 2026-12-10): natural and
     /// organic, cold only when the relationship has gone bad.
@@ -416,6 +441,9 @@ pub struct VoiceCard {
     pub may_name: Vec<Tagged>,
     /// What the game released this turn (`ear::Say::released`).
     pub released: Vec<String>,
+    /// This line ends the talk on its time (`cards::ending`): his answer,
+    /// then his goodbye. Empty while the talk goes on.
+    pub ending: String,
     /// What the coach just did, for him to react to (`ear::Say::heard`).
     pub heard: Vec<String>,
     /// His stance on a hard topic, in words.
@@ -456,6 +484,10 @@ pub struct VoiceCard {
     pub coach_life: Vec<String>,
     /// How the line landed with him, in his terms (talk replies item 1).
     pub landed: String,
+    /// How he feels about what the coach said, while it lasts (talk
+    /// direction item 8, lane TD4): the feeling, what it's about, how much
+    /// it surprised him and how much of it shows.
+    pub felt: String,
     /// How he weighs what the line argued and promised (talk arguments
     /// item 5): each verdict with its reason, the jab beside it and what is
     /// still open for him, for the voice to say in its own words.

@@ -336,6 +336,15 @@ pub(crate) fn settled(w: &mut World, id: u32, case: Date, out: Outcome) {
     super::scene::add(w, s);
 }
 
+/// Whether an arrest meeting, or its court day, still waits for your
+/// ruling: none is on record for it, and he is still on your roster.
+pub(crate) fn unruled(w: &World, s: &Scene) -> bool {
+    let id = s.a as u32;
+    let (case, court) = (Date(s.c as i32), s.b == COURT);
+    let mine = super::person(w, id).zip(s.team.or(Team::seat(w))).is_some_and(|(i, t)| t.roster(w).contains(&i));
+    mine && !w.folk.rules.arrests.iter().any(|r| r.id == id && r.case == case && r.court == court)
+}
+
 fn last_ruling(w: &World, id: u32, case: Date) -> Option<&ArrestRuling> {
     w.folk.rules.arrests.iter().rev().find(|r| r.id == id && r.case == case)
 }
@@ -620,7 +629,7 @@ fn court_open(w: &mut World, s: &mut Scene, i: usize, team: Team, c: &super::cou
             s.pick(
                 534,
                 "Reinstate him: the games he's missed are his price",
-                "Tell him straight",
+                "Tell it straight",
                 "firm",
                 &fit(Response::Wait, "He's back with the team."),
             );
@@ -629,7 +638,7 @@ fn court_open(w: &mut World, s: &mut Scene, i: usize, team: Team, c: &super::cou
             s.pick(
                 537,
                 "He plays. The court has had its say",
-                "Tell him straight",
+                "Tell it straight",
                 "calm",
                 &fit(Response::Wait, "No more games."),
             );

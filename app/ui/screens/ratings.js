@@ -198,7 +198,7 @@ function rrDetail(d) {
     ${d.word ? `<div class="rr-big"><span class="st-label">Your read · ${esc(d.key)}</span><b class="rr-bw ${d.weak ? "weak" : ""}">${esc(d.word)}</b><small class="sub">${esc(d.sub)}</small>${d.history.length > 1 ? `<span class="st-label rr-mt">How your read narrowed</span>${hist}` : ""}</div>` : ""}
     <span class="st-label rr-mt">Every rating, your read</span><div class="rr-all">${all}</div>
     <span class="st-label rr-mt">Where your read comes from</span><div class="rr-evs">${ev}</div>
-    <div class="rr-open">${d.coach != null ? `<a class="st-btn small glass" data-go="coach" data-id="${d.coach}" data-tab="Ratings">Open his ratings</a>` : linkTo("staff_person", { who: d.who }, "Open his page", "st-btn small glass")}</div>`;
+    <div class="rr-open">${d.coach != null ? `<a class="st-btn small glass" data-go="coach" data-id="${d.coach}" data-tab="Ratings">Open his ratings</a>` : linkTo("staff_person", { who: d.who }, `Open ${pronoun(d).his} page`, "st-btn small glass")}</div>`;
 }
 async function rrQuality() {
   const x = await api("staff_quality");
@@ -260,7 +260,7 @@ function rrChart(rec, pick) {
       const c = `<circle cx="${cx.toFixed(1)}" cy="${y(p.r).toFixed(1)}" r="3.2" class="${p.id === pick ? "pick" : p.r < -0.5 ? "low" : ""}"><title>${esc(p.name || "")}: ${rrSigned(p.r)}</title></circle>`;
       return p.id != null ? `<a data-go="player" data-id="${p.id}">${c}</a>` : c;
     }).join("");
-    return `${dots}<line x1="${x0}" x2="${x1}" y1="${y(s.mean)}" y2="${y(s.mean)}" class="mean"/><text x="${x1}" y="${y(s.mean) - 5}" text-anchor="end" class="mv">${rrSigned(s.mean)}</text><text x="${(x0 + x1) / 2}" y="${H - 4}" text-anchor="middle" class="yr">${s.year}</text>`;
+    return `${dots}<line x1="${x0}" x2="${x1}" y1="${y(s.mean)}" y2="${y(s.mean)}" class="mean"/><text x="${x1}" y="${y(s.mean) - 5}" text-anchor="end" class="mv">${rrSigned(s.mean)}</text><text x="${(x0 + x1) / 2}" y="${H - 4}" text-anchor="middle" class="rr-yr">${s.year}</text>`;
   }).join("");
   const path = gold.length > 1 ? `<polyline points="${gold.map((g) => g.map((v) => v.toFixed(1)).join(",")).join(" ")}" class="pick"/>` : "";
   return `<svg class="rr-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Growth against players like them, by season">${grid.join("")}${path}${parts}</svg>`;
@@ -286,10 +286,10 @@ function rrRatingsHtml(x) {
   const pick = k.pick != null ? k.pick : x.moved.length ? x.moved[0].id : null;
   const moved = x.moved.length
     ? x.moved.map((m) => `<div class="rr-mv ${m.id === pick ? "on" : ""}" data-act="rrmv" data-who="${x.who}" data-id="${m.id}"><span>${playerLink(m.id, m.name)}<small>${esc(m.pos)} · ${esc(rrLower(m.class))}</small></span><span class="rr-mvr">${m.from != null ? `${m.from} → <b>${m.to ?? "—"}</b>` : ""}</span><span class="sub">${esc(m.then)} → ${esc(m.now)}</span></div>`).join("")
-    : stEmpty("", "Nobody has moved up the depth chart under him yet.");
+    : stEmpty("", `Nobody has moved up the depth chart under ${pronoun(x).him} yet.`);
   const record = rec.seasons.length
     ? `${rrChart(rec, pick)}<div class="rr-mean"><b>${rrSigned(rec.mean)}</b><span>${esc(rec.line)}</span></div>`
-    : `<div class="rr-work">${x.facets.filter((f) => !f.why).map((f) => `<div class="rr-ev"><span class="st-label">${esc(f.name)}</span><span>${esc(f.rests)}</span></div>`).join("") || stEmpty("", "His first season with you: nothing measured yet.")}</div>`;
+    : `<div class="rr-work">${x.facets.filter((f) => !f.why).map((f) => `<div class="rr-ev"><span class="st-label">${esc(f.name)}</span><span>${esc(f.rests)}</span></div>`).join("") || stEmpty("", `${pronoun(x).His} first season with you: nothing measured yet.`)}</div>`;
   const o = x.outside;
   const tiles = [
     o ? [`Reputation`, o.reputation, "the word around the league"] : null,
@@ -297,13 +297,13 @@ function rrRatingsHtml(x) {
     o ? [`Wants next`, o.wants, o.wants_sub] : null,
     x.contract ? ["Contract", x.contract.line, x.contract.sub || ""] : null,
   ].filter(Boolean);
-  const outside = `<section class="panel rr-p rr-out"><div class="rr-ph"><div><b>Outside your office</b><span class="sub">${o ? `what the rest of football sees, and what ${esc(x.name.split(" ")[0])} wants` : "who pays him, and his deal"}</span></div></div>
+  const outside = `<section class="panel rr-p rr-out"><div class="rr-ph"><div><b>Outside your office</b><span class="sub">${o ? `what the rest of football sees, and what ${esc(x.name.split(" ")[0])} wants` : `who pays ${pronoun(x).him}, and ${pronoun(x).his} deal`}</span></div></div>
     <div class="rr-tiles">${tiles.map(([a, b, c]) => `<div><span class="st-label">${esc(a)}</span><b>${esc(b)}</b><small class="sub">${esc(c)}</small></div>`).join("")}</div>${x.summary ? `<p class="rr-sum">${esc(x.summary)}</p>` : ""}</section>`;
   return `<div class="rr-rt">
     <div class="rr-col"><section class="panel rr-p"><div class="rr-ph"><div><b>Your read</b><span class="sub">${esc(x.evidence_years)}, on the hidden 1 to 20 scale</span></div>${stepper}</div>
       <div class="rr-rh"><span>Rating</span><span class="rr-sc"><i>1</i><i>10</i><i>20</i></span><span>Range</span><span>In words</span><span>What it rests on</span></div>${rows}</section>
       ${outside}</div>
-    <aside class="panel rr-p rr-side"><span class="st-label">${rec.seasons.length ? "Record with you" : "Work record"}</span>${rec.seasons.length ? `<p class="sub rr-cap">How much more his players grew than players like them (the line at 0), in rating points a year</p>` : `<p class="sub rr-cap">What his work has shown you so far</p>`}${record}
+    <aside class="panel rr-p rr-side"><span class="st-label">${rec.seasons.length ? "Record with you" : "Work record"}</span>${rec.seasons.length ? `<p class="sub rr-cap">How much more ${pronoun(x).his} players grew than players like them (the line at 0), in rating points a year</p>` : `<p class="sub rr-cap">What ${pronoun(x).his} work has shown you so far</p>`}${record}
       ${x.coach != null ? `<span class="st-label rr-mt">Players moved up</span><div class="rr-mvs">${moved}</div>` : ""}
       ${x.before.length ? `<span class="st-label rr-mt">${esc(x.before_title)}</span><div class="rr-before">${x.before.map((b) => `<div><b>${esc(b.years)}</b><span>${esc(b.what)}</span></div>`).join("")}</div>` : ""}</aside></div>`;
 }

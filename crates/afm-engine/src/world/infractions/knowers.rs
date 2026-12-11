@@ -37,10 +37,12 @@
 //! out (`eyes`; your own in `folk::backchannel`). A press report of a
 //! serious break at an FBS program or an NFL club is news.
 //!
-//! Your own acts (C15, C18, C19, your practice) keep the built pieces' own
-//! discovery until lane IF6 moves them onto the knowers with your choices;
-//! their knowers are drawn now. Your coach is never drawn as a knower: you
-//! learn of a break through your office, a player or a rumor (IF6).
+//! Your own acts at a college (C15's tampering, ghost transfers and paid
+//! exits, your cover-ups and the rest) are on the knowers like anyone's
+//! since lane IF6; at a high school and a club they keep the built pieces'
+//! own discovery until IF7 and IF8, and your practice past the rules keeps
+//! its own weekly roll. Your coach is never drawn as a knower: you learn of
+//! a break through your office (IF6, `yours::bring`).
 //!
 //! Every draw is keyed, so nothing else in the world moves. Every size is
 //! proposed, not confirmed: IF9's world measure sets them against the share
@@ -68,7 +70,7 @@ fn seed(w: &World, salt: u64) -> u64 {
 }
 
 /// A steady key for a party, for the keyed draws.
-fn key_of(p: Party) -> u64 {
+pub(crate) fn key_of(p: Party) -> u64 {
     let (tag, v): (u64, u64) = match p {
         Party::You => (1, 0),
         Party::Coach(c) => (2, c as u64),
@@ -129,7 +131,7 @@ fn party_of(t: Them) -> Option<Party> {
 
 /// His makeup: the people stores' read, a donor's own traits, an ordinary
 /// man for someone the world keeps by job only.
-fn makeup_of(w: &World, p: Party) -> Makeup {
+pub(crate) fn makeup_of(w: &World, p: Party) -> Makeup {
     if let Party::Donor(id) = p {
         return w.capital.donor(id).map_or_else(Makeup::default, |d| Makeup {
             honesty: d.honesty as f64,
@@ -714,7 +716,13 @@ fn investigated(w: &World, today: Date) -> HashSet<Org> {
     let mut s: HashSet<Org> =
         start.into_iter().filter(|(_, d)| d.days_to(today) <= INQUIRY_DAYS).map(|(o, _)| o).collect();
     for c in &w.infractions.cases {
-        if !c.ruled && c.opened.is_some_and(|d| d.days_to(today) <= 730) {
+        let on = c.steps.as_ref().map_or(!c.ruled, |x| {
+            matches!(
+                x.stage,
+                super::case::Stage::Investigation | super::case::Stage::Allegations | super::case::Stage::Resolution
+            )
+        });
+        if on && c.opened.is_some_and(|d| d.days_to(today) <= 730) {
             s.insert(c.at);
         }
     }
@@ -746,14 +754,15 @@ fn cut_off(w: &World) -> HashSet<u32> {
         .collect()
 }
 
-/// Whether the monthly pass reads an act: hidden, not yours (the built
-/// pieces find yours until IF6), dated, inside the horizon and still
+/// Whether the monthly pass reads an act: hidden, not yours at a high
+/// school or a club (the built pieces find those until IF7 and IF8; your
+/// college acts are read since IF6), dated, inside the horizon and still
 /// something a body can take up.
 fn live(a: &Act, today: Date) -> bool {
     let d = when(a);
     a.case.is_none()
         && a.out.is_none()
-        && a.by != Party::You
+        && (a.by != Party::You || matches!(a.at, Org::Program(_)))
         && d <= today
         && a.through.unwrap_or(d).year() + HORIZON >= today.year()
         && pursued(a.rule, today)
@@ -853,6 +862,11 @@ pub fn lead(w: &mut World, k: u32, channel: Channel, who: Option<(Party, Part)>)
     w.infractions.acts[k as usize].out = Some(channel);
     if channel == Channel::Office {
         super::office::hear(w, w.infractions.leads.len() - 1);
+    }
+    // Your going around a school to its star, out where his school hears
+    // it: from 2025 it sues (C15, on the knowers since lane IF6).
+    if matches!(channel, Channel::Press | Channel::Rival) {
+        crate::world::folk::backchannel::came_out(w, k);
     }
     if channel == Channel::Press
         && let Some((level, prog, text)) = report(w, &w.infractions.acts[k as usize])

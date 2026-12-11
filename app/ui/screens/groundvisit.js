@@ -18,7 +18,7 @@
  * result) and a typed line (live talks, `people_say`). Nothing here shows a
  * hidden number: your eye is a word, a coach's nature a word from his
  * record. Every class is gv- (the glass and rows reuse the school page's
- * gd- ones) so the app's global names never restyle it. */
+ * grd- ones) so the app's global names never restyle it. */
 "use strict";
 
 // The stops of a visit, with the hours each takes (`scenes/visit.rs`).
@@ -61,23 +61,23 @@ async function gvScene(s) {
   // ---- the topbar ----
   const when = `${s.dateText}${g.time ? ` · ${g.time}` : ""}`;
   const here = school ? school.school.name : g.school ? g.school.name : "";
-  const man = g.man && !g.manIsYou ? `<span class="gd-chip gv-man">You're ${esc(g.man)} here</span>` : "";
+  const man = g.man && !g.manIsYou ? `<span class="grd-chip gv-man">You're ${esc(g.man)} here</span>` : "";
   const hand = !s.done ? `<button class="st-btn glass ${typeof ppHandCls === "function" ? ppHandCls(s) : ""}" data-act="pphand" data-id="${s.id}" title="See what you give up and what you get first">${esc(typeof ppHandLabel === "function" ? ppHandLabel(s) : "Skip with its result")}</button>` : "";
   const lv = coach ? coach.level : g.who && g.who.level;
-  const top = `<div class="gd-top"><div><h1>${esc(when)}</h1><small>${esc(here)} · ${esc(g.man && !g.manIsYou ? `${g.man}'s visit` : "Your visit")}, played on ${g.manIsYou ? "your" : "his"} eye</small></div><div class="gd-sp"></div>${man}
-    <div class="gp-stat"><span>${g.manIsYou ? "Your eye" : "His eye"}</span><b>${esc(gvCap(g.eye ? g.eye.words : "fair"))}${g.eye && g.eye.tired ? " · tired" : ""}</b></div>
-    <div class="gp-stat"><span>With him</span><b>${esc(lv || "Stranger")}</b></div>
-    <div class="gp-stat"><span>Time here</span><b>${esc(s.done ? "Done" : gvHours(g.minutesLeft))}</b></div>${hand}</div>`;
+  const top = `<div class="grd-top"><div><h1>${esc(when)}</h1><small>${esc(here)} · ${esc(g.man && !g.manIsYou ? `${g.man}'s visit` : "Your visit")}, played on ${g.manIsYou ? "your" : "his"} eye</small></div><div class="grd-sp"></div>${man}
+    <div class="gpe-stat"><span>${g.manIsYou ? "Your eye" : "His eye"}</span><b>${esc(gvCap(g.eye ? g.eye.words : "fair"))}${g.eye && g.eye.tired ? " · tired" : ""}</b></div>
+    <div class="gpe-stat"><span>With him</span><b>${esc(lv || "Stranger")}</b></div>
+    <div class="gpe-stat"><span>Time here</span><b>${esc(s.done ? "Done" : gvHours(g.minutesLeft))}</b></div>${hand}</div>`;
 
   // ---- the left column: the stops in order, where the school's kids went ----
   const left = `<div class="gv-col l">${gvStops(s, g, open)}${gvWent(school)}</div>`;
 
   // ---- the middle: the coach and the talk ----
-  const mid = `<div class="gv-col m"><section class="gd-glass gv-talkbox">${gvHead(lead, coach, g, school)}${gvTalk(s, coach, ay)}${gvEnd(s)}${gvMoves(s, g, open, inOffice)}${!s.done && inOffice && box ? `<div class="gv-comp">${aiSayBox(s, key, { preset: { cmd: "people_say", args: { id: s.id }, limit: 400 }, log: key, words: { ph: "Or say it your way…", title: "Say it your way" } })}</div>` : ""}</section></div>`;
+  const mid = `<div class="gv-col m"><section class="grd-glass gv-talkbox">${gvHead(lead, coach, g, school)}${gvTalk(s, coach, ay)}${gvEnd(s)}${gvMoves(s, g, open, inOffice)}${!s.done && inOffice && box ? `<div class="gv-comp">${aiSayBox(s, key, { preset: { cmd: "people_say", args: { id: s.id }, limit: 400 }, log: key, words: { ph: "Or say it your way…", title: "Say it your way" } })}</div>` : ""}</section></div>`;
 
   // ---- the right: the new lead, who heard first, your ground with him ----
   const right = `<div class="gv-col r">${gvLead(s, g, newKids, card, open)}${card ? gvOrder(card) : ""}${gvGround(g, coach)}</div>`;
-  return `<div class="sl gd"><div class="gd-room gv-room" style="--c1:${esc(colors[0])};--c2:${esc(colors[1] || colors[0])}">${top}<div class="gv-body">${left}${mid}${right}</div></div></div>`;
+  return `<div class="sl grd"><div class="grd-room gv-room" style="--c1:${esc(colors[0])};--c2:${esc(colors[1] || colors[0])}">${top}<div class="gv-body">${left}${mid}${right}</div></div></div>`;
 }
 
 // The stops: done ones with what they came to, the one you're in, the open
@@ -116,7 +116,7 @@ function gvStops(s, g, open) {
       count++;
     }
   }
-  return `<section class="gd-glass gv-stops"><div class="gd-lab2">The visit · ${count} stops</div>${rows.join("")}</section>`;
+  return `<section class="grd-glass gv-stops"><div class="grd-lab2">The visit · ${count} stops</div>${rows.join("")}</section>`;
 }
 
 // Where the school's kids went: its colleges, with your own marked.
@@ -127,22 +127,22 @@ function gvWent(x) {
   const list = rows.length
     ? rows.map((w) => `<div class="gv-hb"><span style="${w.yours ? "color:#8fb0ff" : ""}">${esc(w.name)}</span><span class="tr"><i style="width:${Math.max(6, Math.round((100 * w.kids) / maxk))}%;background:${w.yours ? "#2f6fff" : gdTone(w.color, 0.9)}"></i></span><b>${w.kids}</b></div>`).join("")
     : stEmpty("", "Nobody from here has gone on in this world's years.");
-  return `<section class="gd-glass"><div class="gd-lab2">Where ${esc(x.school.name)}'s kids went${x.first_season ? ` · since ${x.first_season}` : ""}</div><div class="gv-went">${list}</div><small class="gv-note">${x.kids} on to college, ${x.drafted} drafted.${x.went.length > 6 ? ` ${x.went.length - 6} more colleges took one or two.` : ""}</small></section>`;
+  return `<section class="grd-glass"><div class="grd-lab2">Where ${esc(x.school.name)}'s kids went${x.first_season ? ` · since ${x.first_season}` : ""}</div><div class="gv-went">${list}</div><small class="gv-note">${x.kids} on to college, ${x.drafted} drafted.${x.went.length > 6 ? ` ${x.went.length - 6} more colleges took one or two.` : ""}</small></section>`;
 }
 
 // The coach: his head, who he is, where you stand, who is Trusted here.
 function gvHead(lead, coach, g, school) {
-  if (!lead) return `<div class="gv-hd"><div class="gv-pic"><span class="gp-mono" style="--c1:#444;--c2:#222">?</span></div><div class="gv-who"><div class="gd-lab2">Head job open</div><h1>Nobody's in the office</h1></div></div>`;
+  if (!lead) return `<div class="gv-hd"><div class="gv-pic"><span class="gpe-mono" style="--c1:#444;--c2:#222">?</span></div><div class="gv-who"><div class="grd-lab2">Head job open</div><h1>Nobody's in the office</h1></div></div>`;
   const f = coach && coach.face;
   const [c1, c2] = f ? f.colors : ["#444", "#222"];
-  const pic = f && f.drawn ? `<img class="gp-face-img" src="${f.drawn}" alt="${esc(g.who ? g.who.name : "")}">` : `<span class="gp-mono" style="--c1:${esc(c1)};--c2:${esc(c2)}">${esc(f ? f.initials : "?")}</span>`;
+  const pic = f && f.drawn ? `<img class="gpe-face-img" src="${f.drawn}" alt="${esc(g.who ? g.who.name : "")}">` : `<span class="gpe-mono" style="--c1:${esc(c1)};--c2:${esc(c2)}">${esc(f ? f.initials : "?")}</span>`;
   const sr = coach && coach.staff_read;
   const since = school && school.head_since;
   const lab = [coach ? gvCap((coach.role || "Head coach").split(" at ")[0]) + (since ? ` since ${since}` : "") : "Head coach", sr && sr.nature ? sr.nature : ""].filter(Boolean).join(" · ");
   const others = coach ? coach.staffs.filter((x) => !x.you && x.level.n > 0).sort((a, b) => b.level.n - a.level.n)[0] : null;
   const name = coach ? coach.name : g.who.name;
   const lv = coach ? coach.lv : null;
-  return `<div class="gv-hd"><div class="gv-pic" data-gpface="${f ? f.id : ""}">${pic}</div><div class="gv-who"><div class="gd-lab2">${esc(lab)}</div><h1><a data-go="groundperson" data-kind="coach" data-id="${lead.id}">${esc(name)}</a></h1>
+  return `<div class="gv-hd"><div class="gv-pic" data-gpface="${f ? f.id : ""}">${pic}</div><div class="gv-who"><div class="grd-lab2">${esc(lab)}</div><h1><a data-go="groundperson" data-kind="coach" data-id="${lead.id}">${esc(name)}</a></h1>
     <div class="gv-lv">${lv ? gdLv(lv, lv.n ? "you" : "") : ""}${others ? `<small>${esc(others.name)} is ${esc(others.level.name)} here</small>` : ""}</div></div></div>`;
 }
 
@@ -171,7 +171,7 @@ function gvTalk(s, coach, ay) {
 function gvEnd(s) {
   if (!s.done) return "";
   const lines = (s.outcome.length ? s.outcome_rich || s.outcome : ["It's done."]).map((o) => `<p>${rich(o)}</p>`).join("");
-  return `<div class="gv-end"><div class="gd-lab2">${s.handed ? `Handed to ${esc(s.handed)}` : "What you walk away with"}</div>${lines}<div class="gv-acts">${s.next ? `<button class="st-btn small primary" data-act="ppopen" data-id="${s.next.id}">Next: ${esc(plainText(s.next.title))}</button>` : ""}<button class="st-btn small glass" data-go="groundweek">Back to the week</button></div></div>`;
+  return `<div class="gv-end"><div class="grd-lab2">${s.handed ? `Handed to ${esc(s.handed)}` : "What you walk away with"}</div>${lines}<div class="gv-acts">${s.next ? `<button class="st-btn small primary" data-act="ppopen" data-id="${s.next.id}">Next: ${esc(plainText(s.next.title))}</button>` : ""}<button class="st-btn small glass" data-go="groundweek">Back to the week</button></div></div>`;
 }
 
 // Your picks as chips under the talk: in his office the talk's own, between
@@ -186,7 +186,7 @@ function gvMoves(s, g, open, inOffice) {
 // A new lead, the five blanks, filling as the stops go.
 function gvLead(s, g, newKids, card, open) {
   if (!newKids.length || !card) {
-    return `<section class="gd-glass"><div class="gd-lab2">A new lead</div>${stEmpty("", "No new name yet.", "His list in the office and your eye in the weight room are where they come from.")}</section>`;
+    return `<section class="grd-glass"><div class="grd-lab2">A new lead</div>${stEmpty("", "No new name yet.", "His list in the office and your eye in the weight room are where they come from.")}</section>`;
   }
   const k = card.kid;
   const l = card.lead;
@@ -198,9 +198,9 @@ function gvLead(s, g, newKids, card, open) {
   const next = (b) => (b.key === "live" && (open(2) || open(4)) && !b.filled) || (b.key === "character" && false);
   const blanks = card.blanks.map((b, i) => `<div class="gv-blank${b.filled ? " done" : ""}${next(b) ? " now" : ""}"><span class="n">${b.filled ? "✓" : i + 1}</span><div><b>${esc(b.name)}</b><small>${b.filled ? `Filled ${esc(b.filled.date)}, ${esc(b.filled.by)}` : esc(b.fills)}</small></div><span class="d">${b.filled ? "" : esc(b.time)}</span></div>`).join("");
   const goto = "groundleads";
-  return `<section class="gd-glass gv-lead"><div class="gv-lh">${gdIni(k.name, 40)}<div><div class="gd-lab2">A new lead</div><div class="gv-ln"><a data-go="${goto}" data-id="${k.id}">${esc(k.name)}</a></div><small>${esc(k.pos)} · class of ${k.class_of}</small></div></div>${tabs}
-    <div class="gd-kv c2"><div><span>Public</span><b>${esc(pub)}</b><small>${esc(offers)}</small></div><div><span>The coach says</span><b>${esc(said)}</b><small>${l && l.said ? esc(l.said) : ""}</small></div></div>
-    <div class="gd-lab2">Five blanks · ${filled ? `${filled} filled` : "none filled yet"}</div><div class="gv-blanks">${blanks}</div></section>`;
+  return `<section class="grd-glass gv-lead"><div class="gv-lh">${gdIni(k.name, 40)}<div><div class="grd-lab2">A new lead</div><div class="gv-ln"><a data-go="${goto}" data-id="${k.id}">${esc(k.name)}</a></div><small>${esc(k.pos)} · class of ${k.class_of}</small></div></div>${tabs}
+    <div class="grd-kv c2"><div><span>Public</span><b>${esc(pub)}</b><small>${esc(offers)}</small></div><div><span>The coach says</span><b>${esc(said)}</b><small>${l && l.said ? esc(l.said) : ""}</small></div></div>
+    <div class="grd-lab2">Five blanks · ${filled ? `${filled} filled` : "none filled yet"}</div><div class="gv-blanks">${blanks}</div></section>`;
 }
 
 // Who heard first: the order the news went, with the level each held.
@@ -209,7 +209,7 @@ function gvOrder(card) {
   if (!n) return "";
   const rows = n.order.map((h) => `<div class="gv-ord"><span class="t">${esc(h.day)}</span><span class="dot${h.you ? " you" : ""}"></span><div><b>${esc(h.program)}${h.you ? " (you)" : ""}</b><small>${esc(h.level)} here${h.why ? ` · ${esc(String(h.why).replace(/_/g, " "))}` : ""}</small></div></div>`).join("");
   const found = card.find;
-  return `<section class="gd-glass"><div class="gd-lab2">Who heard first</div>${rows || stEmpty("", "Nobody on record yet.")}<small class="gv-note">${esc(n.order_words || "")} Hearing first doesn't make him a find. Offering first does, and ${found ? "you have" : "nobody has"}.</small></section>`;
+  return `<section class="grd-glass"><div class="grd-lab2">Who heard first</div>${rows || stEmpty("", "Nobody on record yet.")}<small class="gv-note">${esc(n.order_words || "")} Hearing first doesn't make him a find. Offering first does, and ${found ? "you have" : "nobody has"}.</small></section>`;
 }
 
 // Your ground with the coach, and what this visit moved.
@@ -217,7 +217,7 @@ function gvGround(g, coach) {
   if (!coach) return "";
   const moved = (g.levels || []).filter((x) => x.who === `coach:${coach.key.id}` && x.from !== x.to);
   const word = coach.moments && coach.moments[0] ? `“${esc(coach.moments[0].words)}”` : "";
-  return `<section class="gd-glass"><div class="gd-lab2">Your ground with him</div><div class="gv-gl">${gdLv(coach.lv, coach.lv.n ? "you" : "")}<small>${coach.met ? `since ${esc(coach.met)}` : "you've just met"}</small></div>
+  return `<section class="grd-glass"><div class="grd-lab2">Your ground with him</div><div class="gv-gl">${gdLv(coach.lv, coach.lv.n ? "you" : "")}<small>${coach.met ? `since ${esc(coach.met)}` : "you've just met"}</small></div>
     ${moved.map((m) => `<div class="gv-moved">${esc(m.from)} → <b>${esc(m.to)}</b> today</div>`).join("")}
     <small class="gv-note">${esc(coach.why || "")}</small>${word ? `<small class="gv-q">${word}</small>` : ""}<small class="gv-note">${esc(coach.gets.next ? `${coach.gets.next.level}: ${coach.gets.next.words}` : "There is nothing above Home. Keep it.")}</small></section>`;
 }
@@ -250,7 +250,7 @@ Object.assign(CORE_MORE, {
     AFMFaces.liveHead(`gp${f.id}-${f.key}`, JSON.parse(JSON.stringify(f.spec))).then((url) => {
       if (!url) return;
       const b = document.querySelector(`.gv-pic[data-gpface="${f.id}"]`);
-      if (b && !b.querySelector("img")) b.innerHTML = `<img class="gp-face-img" src="${url}" alt="">`;
+      if (b && !b.querySelector("img")) b.innerHTML = `<img class="gpe-face-img" src="${url}" alt="">`;
       api("face_drawn_store", { id: f.id, key: f.key, data: url }).catch(() => {});
     });
   };

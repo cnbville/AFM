@@ -79,14 +79,35 @@ pub struct Open {
     /// surface only for the rest of the talk.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub closed: bool,
-    /// In a room, how the last line landed with each man (group talks:
-    /// his tag in the room list): signed, with the way it hit him hardest.
+    /// In a room, where each man stands after the meeting so far (group
+    /// meetings GM1: his badge in the room list and the summary). Before it
+    /// the list read only the last line (`takes`, dropped: a file from
+    /// before it loads without it).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub takes: Vec<(Them, f32, How)>,
+    pub stands: Vec<super::super::crowd::Stand>,
+    /// In a room, the questions its men raised, answered or still open
+    /// (GM1's summary).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub room_asks: Vec<super::super::crowd::Raised>,
+    /// In a room, the men who kept something to themselves (GM1's summary).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub held_back: Vec<Them>,
+    /// In a room, the men who asked to see you after it (GM1's summary).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub coming: Vec<Them>,
+    /// In a room, each man's body language after the last line (group
+    /// meetings GM3): his row in the room list, the scene's standouts, the
+    /// summary's guess at who's looking around.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub signs: Vec<super::super::crowd::Shown>,
     /// The first line only said hello (`Turn::greeting`): his opening's
     /// question is on the table for the line after it too.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub greeted: bool,
+    /// You pushed your own business past his lead once this talk (talk
+    /// direction lane TD1): it costs once.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub past_lead: bool,
     /// The promises made in this talk (P1's indexes): his card shows them
     /// as "earlier in this talk", never in his history with you (talk
     /// replies item 5).
@@ -101,6 +122,11 @@ pub struct Open {
     /// agreed, promised, refused, still open. The cards carry it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub settled: Vec<String>,
+    /// How he feels about something you said, while it lasts (talk
+    /// direction item 8, lane TD4): three of your lines, half as strong each
+    /// line (`feel::Felt::at`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub felt: Option<super::feel::Felt>,
 }
 
 /// His counter on the table (talk replies item 3).
@@ -143,11 +169,17 @@ impl Open {
             over: false,
             personal: false,
             closed: false,
-            takes: Vec::new(),
+            stands: Vec::new(),
+            room_asks: Vec::new(),
+            held_back: Vec::new(),
+            coming: Vec::new(),
+            signs: Vec::new(),
             greeted: false,
+            past_lead: false,
             promised: Vec::new(),
             counter: None,
             settled: Vec::new(),
+            felt: None,
         }
     }
 
@@ -261,6 +293,7 @@ pub fn advance(w: &mut World, scene: u32, room: &Room, t: &Turn, said: &Said, po
     o.heat = t.heat;
     o.patience = t.patience;
     o.greeted |= t.greeting;
+    o.past_lead |= t.past_lead;
     o.lines = o.lines.saturating_add(1);
     if boiled.is_some() {
         o.boiled = boiled;
@@ -271,14 +304,89 @@ pub fn advance(w: &mut World, scene: u32, room: &Room, t: &Turn, said: &Said, po
     }
     o.hits.extend(t.hits.iter().map(|h| (h.hit.on, h.hit.item.clone(), h.hit.how)));
     o.reviewed = o.reviewed.saturating_add(t.reviewed);
-    if t.crowd.is_some() {
-        o.takes = o
-            .room
-            .present
+    // How he feels, while it lasts (talk direction lane TD4).
+    o.felt = t.felt.clone();
+    // A room (group meetings GM1): where each man stands after the meeting
+    // so far, the questions its men raised and whether your next line
+    // answered them, and who kept something to himself.
+    if let Some(c) = &t.crowd {
+        super::super::crowd::add_stands(&mut o.stands, room, &t.hits);
+        if !t.dodged && !t.greeting {
+            // The room's own question (group meetings GM2) is answered only
+            // by a line that took it up (`floor::answer`); a man's own ask by
+            // any line that wasn't a dodge.
+            for a in o.room_asks.iter_mut().filter(|a| a.line + 1 == o.lines) {
+                if a.on.is_none() || c.answered.is_some() {
+                    a.answered = true;
+                }
+            }
+            // An answer about the whole staff answers every room's question
+            // about the coach it took over, asked on any line before.
+            if c.answered.as_ref().is_some_and(|x| x.whole) {
+                for a in o.room_asks.iter_mut() {
+                    if a.on.as_ref().is_some_and(super::super::floor::On::staff) {
+                        a.answered = true;
+                        a.whole = true;
+                    }
+                }
+            }
+        }
+        // The room's question a man stood up to ask (GM2), for the men who
+        // share it; else a man's own asks.
+        if let Some(a) = &c.asked {
+            o.room_asks.push(super::super::crowd::Raised {
+                who: a.who,
+                words: a.words.clone(),
+                line: o.lines,
+                answered: false,
+                on: Some(a.on.clone()),
+                men: a.men.clone(),
+                whole: false,
+            });
+        } else if let Some((by, _)) = t.speaker {
+            for a in &t.his_asks {
+                for words in &a.asks {
+                    o.room_asks.push(super::super::crowd::Raised {
+                        who: by,
+                        words: words.clone(),
+                        line: o.lines,
+                        answered: false,
+                        on: None,
+                        men: Vec::new(),
+                        whole: false,
+                    });
+                }
+            }
+        }
+        for x in &c.held {
+            if !o.held_back.contains(x) {
+                o.held_back.push(*x);
+            }
+        }
+        // What each man shows after this line (GM3). A man who answered it
+        // looked up to speak, so whatever he shows next starts new: never
+        // "still hasn't looked up" the line after he answered you (the
+        // replay with GM5 in: a linebacker asked by name to lead the d-line
+        // answered, and the next line said he still hadn't looked up).
+        let spoke: Vec<Them> = t.speaker.map(|x| x.0).into_iter().chain(c.second).collect();
+        o.signs = c
+            .signs
             .iter()
-            .filter_map(|p| {
-                let (tr, md, how) = super::super::crowd::take(&t.hits, p.who);
-                how.map(|h| (p.who, tr + md, h))
+            .map(|x| {
+                if spoke.contains(&x.who) {
+                    use super::super::crowd::{Cause, Shown, Sign};
+                    Shown {
+                        sign: Sign::Still,
+                        why: Cause::Meeting,
+                        since: o.lines,
+                        size: 0.0,
+                        with: None,
+                        look: None,
+                        ..*x
+                    }
+                } else {
+                    *x
+                }
             })
             .collect();
     }

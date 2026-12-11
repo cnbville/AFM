@@ -88,7 +88,7 @@ pub fn can_sit(w: &World, who: Them) -> bool {
 /// or no one. In person, today; each line costs its minutes.
 pub fn start(w: &mut World, who: Them, about: Option<u32>) -> Result<u32, String> {
     if !can_sit(w, who) {
-        return Err("He isn't someone in your building.".into());
+        return Err("That's not someone in your building.".into());
     }
     if talks::hours_left(w) <= 0.0 {
         return Err("Your week is full.".into());

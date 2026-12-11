@@ -50,7 +50,7 @@ use crate::world::folk::scene::{Kind, Pick, Scene, Who};
 use crate::world::folk::{self as folk, Team};
 
 /// The meetings this lane plays as v3 talks, when a key is usable.
-pub const PLAYS: [Kind; 15] = [
+pub const PLAYS: [Kind; 16] = [
     Kind::BossFirst,
     Kind::BossMeeting,
     Kind::Gm,
@@ -66,6 +66,7 @@ pub const PLAYS: [Kind; 15] = [
     Kind::Booster,
     Kind::Sitdown,
     Kind::Reference,
+    Kind::Compliance,
 ];
 
 /// Whether a meeting plays as a v3 talk with someone in your building.
@@ -98,6 +99,9 @@ pub fn them_of(w: &World, who: &Who) -> Option<Them> {
 /// names; a sit-down with the compliance director is his; your boss in a
 /// boss meeting; a holdover or a coach in his meeting.
 pub fn across(w: &World, s: &Scene) -> Option<Them> {
+    if s.kind == Kind::Compliance {
+        return crate::world::infractions::yours::across(w, s);
+    }
     if s.kind == Kind::Sitdown && s.b == sit::COMPLIANCE {
         return rules::director(w, s.team.or(Team::seat(w))?);
     }
@@ -306,6 +310,7 @@ pub fn after(w: &mut World, id: u32, room: &Room, reading: &Reading, t: &Turn) -
                 && about.is_none_or(|x| x == him)
                 && !said.contains(topic)
                 && let Some(n) = super::coaching::read_note(w, c, *topic)
+                && !noted(w, id, &n)
             {
                 said.push(*topic);
                 out.push(n);
@@ -324,6 +329,13 @@ pub fn after(w: &mut World, id: u32, room: &Room, reading: &Reading, t: &Turn) -
         }
     }
     out
+}
+
+/// Whether the scene already shows this note: your staff's same read under
+/// a second question on it is no news (talk direction lane TD6: asked his
+/// weak spot, then his best, a candidate's note came twice word for word).
+fn noted(w: &World, id: u32, note: &str) -> bool {
+    w.folk.scenes.iter().find(|s| s.id == id).is_some_and(|s| s.lines.iter().any(|l| l.text == note))
 }
 
 /// Drops the state of talks whose meeting is over: a built meeting that

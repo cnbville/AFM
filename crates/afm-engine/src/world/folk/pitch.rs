@@ -1779,7 +1779,7 @@ fn home(w: &mut World, s: &mut Scene, t: &Talk) {
     if p.bg.mentor {
         facts.push("mentor");
     }
-    if p.bg.gpa < claims::GRADE_LINE {
+    if crate::world::grades::gpa(p) < claims::GRADE_LINE {
         facts.push("grades_low");
     }
     if p.family.ambition >= AMBITIOUS {
@@ -2131,8 +2131,9 @@ fn promise(w: &mut World, s: &mut Scene, t: &Talk, st: St, kind: u8, picked: &Pi
 }
 
 /// A talk you left open, ended by another you started with him: what you
-/// said stands, and nobody adds to it.
-fn left(w: &mut World, s: &mut Scene) {
+/// said stands, and nobody adds to it. Any talk with him beginning ends
+/// it so (`persona::talk::wrap::up`), not only another of these.
+pub(crate) fn left(w: &mut World, s: &mut Scene) {
     let Some(t) = talk(w, s) else { return };
     let st = St::of(s);
     s.handed = Some("nobody".into());

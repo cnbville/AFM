@@ -113,8 +113,9 @@ const NUMBER_WORDS: [(&str, u64); 30] = [
 ];
 
 /// Every number a text holds: digit runs (commas and points inside a
-/// number are part of it: "1,200", "4.5"), and number words, with
-/// "twenty-two" read as 22.
+/// number are part of it: "1,200", "4.5"), and number words, a spoken
+/// number read whole ("eight hundred thousand" is 800,000, "two point eight
+/// million" 2,800,000, "twenty-two" 22), the way the card's digits read.
 pub fn numbers(t: &str) -> Vec<u64> {
     let mut out = Vec::new();
     let chars: Vec<char> = t.chars().collect();
@@ -147,30 +148,276 @@ pub fn numbers(t: &str) -> Vec<u64> {
             {
                 out.push(n);
             }
+            // "$2.8 million" is 2,800,000 too, as "two point eight million"
+            // reads.
+            if let Some(scale) = scale_after(&chars, k)
+                && let Some(n) = scaled(&s, scale)
+            {
+                out.push(n);
+                out.push(lead(n));
+            }
         } else {
             k += 1;
         }
     }
-    for w in words(t) {
-        let parts: Vec<u64> =
-            w.split('-').filter_map(|p| NUMBER_WORDS.iter().find(|(name, _)| *name == p).map(|x| x.1)).collect();
-        // Money the way people say it (talk replies item 4): "two-eight"
-        // is $2.8 million and "eight-fifty" $850,000, by their digits,
-        // never 10 and 58.
-        let said = w.split('-').count();
-        if parts.len() >= 2 && parts.len() == said && parts[0] < 10 && parts[1..].iter().all(|&p| p < 100) {
-            let digits: String = parts.iter().map(|p| p.to_string()).collect();
-            if let Ok(n) = digits.parse::<u64>() {
+    let toks = tokens(t);
+    let mut run: Vec<&str> = Vec::new();
+    for (k, tok) in toks.iter().enumerate() {
+        let Tok::Word(w) = tok else {
+            spoken(&run, &mut out);
+            run.clear();
+            continue;
+        };
+        let w = w.as_str();
+        let next = toks.get(k + 1).and_then(|x| match x {
+            Tok::Word(n) => Some(n.as_str()),
+            Tok::Break => None,
+        });
+        let after_digits = k > 0 && matches!(&toks[k - 1], Tok::Word(p) if p.starts_with(|c: char| c.is_ascii_digit()));
+        if scale(w).is_some() && after_digits {
+            // "2.8 million": the digits' own scale, read with them above.
+            continue;
+        }
+        // "eight-hundred", "two-hundred-thousand": a spoken number with
+        // hyphens, read as said (never 8 and 100 summed).
+        if w.contains('-')
+            && w.split('-').all(|p| p == "one" || word_value(p).is_some())
+            && w.split('-').any(|p| scale(p).is_some())
+        {
+            run.extend(w.split('-'));
+            continue;
+        }
+        if joins(w, &run, next) {
+            run.push(w);
+            continue;
+        }
+        spoken(&run, &mut out);
+        run.clear();
+        if joins(w, &run, next) {
+            run.push(w);
+            continue;
+        }
+        // Money the way people say it (talk replies item 4): "two-eight" is
+        // $2.8 million and "eight-fifty" $850,000, by their digits, never 10
+        // and 58; "five-star" is 5.
+        if let Some(n) = hyphened(w) {
+            out.push(n);
+        }
+    }
+    spoken(&run, &mut out);
+    out
+}
+
+/// A text's words and the marks between them, for reading spoken numbers:
+/// a word is letters, digits, `-` and `'`; a space joins two words, any
+/// other mark ("seven, eight") parts them.
+enum Tok {
+    Word(String),
+    Break,
+}
+
+fn tokens(t: &str) -> Vec<Tok> {
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    for c in t.chars() {
+        if c.is_alphanumeric() || c == '-' || c == '\'' || c == '\u{2019}' {
+            cur.push(if c == '\u{2019}' { '\'' } else { c });
+            continue;
+        }
+        let w = cur.trim_matches(|x| x == '\'' || x == '-').to_lowercase();
+        if !w.is_empty() {
+            out.push(Tok::Word(w));
+        }
+        cur.clear();
+        if !c.is_whitespace() {
+            out.push(Tok::Break);
+        }
+    }
+    let w = cur.trim_matches(|x| x == '\'' || x == '-').to_lowercase();
+    if !w.is_empty() {
+        out.push(Tok::Word(w));
+    }
+    out
+}
+
+/// A number word's value under a hundred ("eight", "twenty", "twenty-two",
+/// "twenty-one"), the scale words aside.
+fn small(w: &str) -> Option<u64> {
+    if let Some((a, b)) = w.split_once('-') {
+        let (a, b) = (word_value(a)?, unit(b)?);
+        return (tens(a) && b < 10).then_some(a + b);
+    }
+    word_value(w).filter(|_| scale(w).is_none())
+}
+
+fn word_value(w: &str) -> Option<u64> {
+    NUMBER_WORDS.iter().find(|(name, _)| *name == w).map(|x| x.1)
+}
+
+/// A number word where "one" is 1: after "twenty-" or in spoken money
+/// ("one-fifteen" for $1.15 million), never on its own (`NUMBER_WORDS`).
+fn unit(w: &str) -> Option<u64> {
+    if w == "one" { Some(1) } else { word_value(w) }
+}
+
+/// Twenty, thirty and so on to ninety.
+fn tens(n: u64) -> bool {
+    (20..100).contains(&n) && n.is_multiple_of(10)
+}
+
+/// A scale word's size.
+fn scale(w: &str) -> Option<u64> {
+    match w {
+        "hundred" => Some(100),
+        "thousand" => Some(1_000),
+        "million" => Some(1_000_000),
+        _ => None,
+    }
+}
+
+/// A digit after "point" ("two point eight").
+fn digit(w: &str) -> Option<u64> {
+    match w {
+        "zero" | "oh" => Some(0),
+        "one" => Some(1),
+        _ => small(w).filter(|&d| d < 10),
+    }
+}
+
+/// What a word with a hyphen that isn't a plain number says on its own:
+/// "two-eight" is $2.8 million, "eight-fifty" $850,000 and "one-fifteen"
+/// $1.15 million by their leading digits, "five-star" 5 and a
+/// "twenty-one-year-old" 21, and "one-on-one" nothing.
+fn hyphened(w: &str) -> Option<u64> {
+    if !w.contains('-') {
+        return None;
+    }
+    let all: Option<Vec<u64>> = w.split('-').map(unit).collect();
+    if let Some(parts) = all.filter(|p| p.len() >= 2 && p[0] < 10 && p[1..].iter().all(|&x| x < 100)) {
+        let digits: String = parts.iter().map(|p| p.to_string()).collect();
+        return digits.parse::<u64>().ok().map(lead);
+    }
+    let said: Vec<&str> = w.split('-').collect();
+    let parts: Vec<u64> = said
+        .iter()
+        .enumerate()
+        .filter_map(|(k, p)| match *p {
+            "one" if k > 0 && word_value(said[k - 1]).is_some_and(tens) => Some(1),
+            _ => word_value(p),
+        })
+        .collect();
+    (!parts.is_empty()).then(|| parts.iter().sum())
+}
+
+/// Whether `w` goes on the spoken number `run` holds so far: a number word,
+/// "one" before a scale or a point ("one hundred"), "and" inside a number
+/// that has a scale ("nine hundred and eighty"), "point" before a digit, and
+/// the digits after it.
+fn joins(w: &str, run: &[&str], next: Option<&str>) -> bool {
+    let pointed = run.contains(&"point");
+    if pointed {
+        return digit(w).is_some() || scale(w).is_some();
+    }
+    match w {
+        "one" => next.is_some_and(|n| scale(n).is_some() || n == "point"),
+        "and" => run.iter().any(|x| scale(x).is_some()) && next.is_some_and(|n| small(n).is_some()),
+        "point" => !run.is_empty() && next.is_some_and(|n| digit(n).is_some()),
+        _ => small(w).is_some() || scale(w).is_some(),
+    }
+}
+
+/// Reads a run of number words as spoken numbers onto `out`: "eight hundred
+/// thousand" is one, "seven eight" two. A big one counts by its leading
+/// digits too, as digits do.
+fn spoken(run: &[&str], out: &mut Vec<u64>) {
+    let mut total = 0u64;
+    let mut cur = 0u64;
+    let mut frac = String::new();
+    let mut point = false;
+    let mut any = false;
+    let mut flush = |total: &mut u64, cur: &mut u64, frac: &mut String, point: &mut bool, any: &mut bool| {
+        if *any {
+            let n = total.saturating_add(*cur);
+            out.push(n);
+            if n >= 1_000 {
                 out.push(lead(n));
+            }
+            // "four point five", as "4.5" counts: its whole part and its
+            // digits.
+            if !frac.is_empty()
+                && let Ok(d) = format!("{n}{frac}").parse::<u64>()
+            {
+                out.push(d);
+            }
+        }
+        (*total, *cur, *point, *any) = (0, 0, false, false);
+        frac.clear();
+    };
+    for &w in run {
+        if point {
+            if let Some(s) = scale(w) {
+                // "two point eight million": the digits are a share of it.
+                let pow = 10u64.saturating_pow(frac.len() as u32);
+                let f: u64 = frac.parse().unwrap_or(0);
+                total = total.saturating_add(cur.saturating_mul(s)).saturating_add(f.saturating_mul(s) / pow);
+                (cur, point) = (0, false);
+                frac.clear();
+            } else if let Some(d) = digit(w) {
+                frac.push_str(&d.to_string());
             }
             continue;
         }
-        // "ninety-nine" is 99 alone, never 90 and 9.
-        if !parts.is_empty() {
-            out.push(parts.iter().sum());
+        match w {
+            "and" => continue,
+            "point" => {
+                point = true;
+                continue;
+            }
+            "one" => {
+                cur = cur.saturating_add(1);
+                any = true;
+                continue;
+            }
+            _ => {}
         }
+        if let Some(s) = scale(w) {
+            if s == 100 {
+                cur = if cur == 0 { 100 } else { cur.saturating_mul(100) };
+            } else {
+                total = total.saturating_add(cur.max(1).saturating_mul(s));
+                cur = 0;
+            }
+            any = true;
+            continue;
+        }
+        let Some(v) = small(w) else { continue };
+        let low = cur % 100;
+        // A word that can't follow what's said starts a new number ("seven
+        // eight", "twenty thirty").
+        let fits = if v < 10 { low == 0 || (low >= 20 && low.is_multiple_of(10)) } else { low == 0 };
+        if !fits {
+            flush(&mut total, &mut cur, &mut frac, &mut point, &mut any);
+        }
+        cur = cur.saturating_add(v);
+        any = true;
     }
-    out
+    flush(&mut total, &mut cur, &mut frac, &mut point, &mut any);
+}
+
+/// The scale word right after the digits that end at `k` ("2.8 million").
+fn scale_after(chars: &[char], k: usize) -> Option<u64> {
+    let start = chars[k..].iter().position(|&c| c != ' ').map_or(chars.len(), |j| k + j);
+    let w: String = chars[start..].iter().take_while(|c| c.is_alphabetic()).collect();
+    scale(&w.to_lowercase())
+}
+
+/// Digits ("2.8", "850") times a scale, in whole units.
+fn scaled(digits: &str, scale: u64) -> Option<u64> {
+    let (whole, frac) = digits.split_once('.').unwrap_or((digits, ""));
+    let w: u64 = whole.parse().ok()?;
+    let f: u64 = if frac.is_empty() { 0 } else { frac.parse().ok()? };
+    let pow = 10u64.checked_pow(frac.len() as u32)?;
+    w.checked_mul(scale)?.checked_add(f.checked_mul(scale)? / pow)
 }
 
 /// A number without its trailing zeros: 850,000 is 85, 2,800,000 is 28.
@@ -292,6 +539,34 @@ mod tests {
             }
         }
         assert_eq!((kept, dropped), (100, 100));
+    }
+
+    #[test]
+    fn a_spoken_number_reads_whole() {
+        // The replay of 2026-12-11: "Eight hundred thousand" against the
+        // coach's "800,000" lost its sentence, read as 8, 100 and 1,000.
+        let card = "<coach_line>How does 800,000 sound ?</coach_line>";
+        assert!(check("Eight hundred thousand is a number I can't take seriously.", card).is_ok());
+        assert!(check("Nine hundred and eighty thousand, two years.", "$980,000 a year over 2 years").is_ok());
+        assert!(check("One hundred twenty-five thousand.", "$125,000").is_ok());
+        for said in ["Two point eight million and it's done.", "Two-eight and it's done.", "2.8 million, done."] {
+            assert!(check(said, "$2.8 million").is_ok(), "{said}");
+        }
+        // A number the card doesn't hold still goes, however it's said.
+        assert_eq!(check("Nine hundred thousand.", card), Err(Dropped::Number("900000".into())));
+        // Numbers side by side stay apart; a point reads as digits do.
+        assert_eq!(numbers("seven, eight"), vec![7, 8]);
+        assert_eq!(numbers("seven eight"), vec![7, 8]);
+        assert_eq!(numbers("four point five"), vec![4, 45]);
+        assert_eq!(numbers("eight-hundred yards"), vec![800]);
+        assert_eq!(numbers("eleven hundred thousand"), vec![1_100_000, 11]);
+        assert_eq!(numbers("He's the one who called, one more time."), Vec::<u64>::new());
+        // "One" inside a number is one: the replay's "one-fifteen a year" for
+        // $1.15 million lost its line, and "twenty-one" read as 20.
+        assert!(check("One-fifteen a year is where I'd need to be.", "$1.15 million").is_ok());
+        assert_eq!(numbers("twenty-one"), vec![21]);
+        assert_eq!(numbers("a twenty-one-year-old"), vec![21]);
+        assert_eq!(numbers("one-on-one, one-way"), Vec::<u64>::new());
     }
 
     #[test]

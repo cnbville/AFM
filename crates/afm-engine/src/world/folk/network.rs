@@ -965,6 +965,10 @@ fn allstar_day(w: &mut World, d: Date) {
 /// costs you with your boss if it gets out.
 fn interest_week(w: &mut World, d: Date) {
     let Some(team) = Team::seat(w) else { return };
+    // Under an NCAA show-cause order no college calls (infractions lane IF6).
+    if team.level() != Level::Nfl && crate::world::infractions::yours::barred(w) {
+        return;
+    }
     let carousel = match team.level() {
         Level::Nfl => d >= w.dates.black_monday && d <= w.dates.black_monday.add(28),
         _ => d >= w.dates.fbs_regular_end.add(-21) && d <= w.dates.fbs_regular_end.add(21),
@@ -1023,7 +1027,7 @@ fn interest_week(w: &mut World, d: Date) {
     s.pick(
         98,
         "\"I'm happy where I am.\"",
-        "Tell him straight",
+        "Tell it straight",
         "firm",
         "They cross you off. Your boss would like to hear you said it.",
     );
@@ -1195,7 +1199,7 @@ fn ask_open(w: &mut World, s: &mut Scene) {
     let line = if s.f[3] > 0.0 { format!("You owe me one, Coach. {line}") } else { line };
     s.them(&name, line, None);
     s.pick(85, "\"Of course. Send it over.\"", "Promise", "warm", "Costs some of your week; he owes you one.");
-    s.pick(86, "\"I can't right now. I'm sorry.\"", "Tell him straight", "calm", "He understands, mostly.");
+    s.pick(86, "\"I can't right now. I'm sorry.\"", "Tell it straight", "calm", "He understands, mostly.");
 }
 
 fn ask_answer(w: &mut World, s: &mut Scene, code: u32) {

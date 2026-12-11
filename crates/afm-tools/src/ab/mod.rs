@@ -979,6 +979,22 @@ pub fn stats() -> Vec<Stat> {
             Z
         }),
         play!("qb_epa", "EPA a dropback", Num, |r, c| if dropback(r) && c.fo(qb_of(r)) { rc(r.epa, 1.0) } else { Z }),
+        play!("qb_press_epa", "EPA a pressured dropback", Num, |r, c| if dropback(r)
+            && c.fo(qb_of(r))
+            && (r.pressured || r.kind == T::Sack)
+        {
+            rc(r.epa, 1.0)
+        } else {
+            Z
+        }),
+        play!("qb_clean_epa", "EPA a clean dropback", Num, |r, c| if dropback(r)
+            && c.fo(qb_of(r))
+            && !(r.pressured || r.kind == T::Sack)
+        {
+            rc(r.epa, 1.0)
+        } else {
+            Z
+        }),
         play!("qb_cmp", "completion rate", Pct, |r, c| if attempt(r) && c.fo(r.passer) {
             rc(bf(r.complete), 1.0)
         } else {
@@ -1096,7 +1112,7 @@ pub fn stats() -> Vec<Stat> {
         } else {
             Z
         }),
-        play!("qb_move_cmp", "completion on the move", Pct, |r, c| if thrown(r) && c.fo(r.passer) && r.scramble {
+        play!("qb_move_cmp", "completion on the move", Pct, |r, c| if thrown(r) && c.fo(r.passer) && r.moving {
             rc(bf(r.complete), 1.0)
         } else {
             Z

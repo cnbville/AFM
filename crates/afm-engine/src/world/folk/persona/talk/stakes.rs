@@ -119,6 +119,23 @@ pub fn you_want_as(k: WantKind, staff: bool, boss: bool) -> String {
     }
 }
 
+/// A family's want, for their son (talk arguments item 6, lane WA2): his
+/// playing time, his degree, him close to home.
+pub fn family_wants_as(k: WantKind) -> String {
+    match k {
+        WantKind::Role => "playing time for him, a real role".into(),
+        WantKind::Security => "a place for him that lasts".into(),
+        WantKind::Place => "having him close to home".into(),
+        WantKind::Development => "coaching that gets him to the next level".into(),
+        WantKind::Academics => "school and his degree".into(),
+        WantKind::Name => "the name: the brand, him being seen".into(),
+        WantKind::Friends => "his friends and teammates".into(),
+        WantKind::Draft => "the NFL draft for him: going as high as he can".into(),
+        WantKind::Family => "what's best for your family".into(),
+        k => you_want_as(k, false, false),
+    }
+}
+
 /// The most wants the card names. Proposed, not confirmed.
 pub const MAX_WANTS: usize = 3;
 
@@ -140,7 +157,7 @@ pub fn stakes(w: &World, s: &Scene, him: Them, wants: &[Want]) -> Vec<String> {
     {
         out.push(x);
     }
-    if let Some(x) = this_talk(s, him, kind, hold) {
+    if let Some(x) = this_talk(w, s, him, kind, hold) {
         out.push(x);
     }
     if let Some(x) = college_call(w, s) {
@@ -159,13 +176,16 @@ pub fn stakes(w: &World, s: &Scene, him: Them, wants: &[Want]) -> Vec<String> {
     // What he holds (leverage lane LV1): his record, his hand and how he
     // carries himself go on the card's leverage block.
     let lev = super::leverage::read(w, Some(s), him);
+    // A candidate's wants read against the job he's up for (talk direction
+    // item 12): what this job gives him, never his job today.
+    let job = super::job::of_them(w, him);
     let named: Vec<String> = wants
         .iter()
         .take(MAX_WANTS)
         .map(|x| {
             // Only a coach calls plays: your trainer's career is a bigger
             // job one day.
-            let w = match (x.kind, him) {
+            let words = match (x.kind, him) {
                 (WantKind::Career, Them::Cast(..)) if staff => "your own career: a bigger job one day".to_string(),
                 // A man who can't hold out for years wants his job, not a
                 // long deal; a candidate who needs it wants the job
@@ -173,14 +193,21 @@ pub fn stakes(w: &World, s: &Scene, him: Them, wants: &[Want]) -> Vec<String> {
                 (WantKind::Security, _)
                     if staff && lev.as_ref().is_some_and(|l| l.hand != super::leverage::Hand::Strong) =>
                 {
-                    match lev.as_ref().map(|l| l.frame) {
-                        Some(super::leverage::Frame::After) => "landing this job".to_string(),
+                    match (lev.as_ref().map(|l| l.frame), &job) {
+                        (Some(super::leverage::Frame::After), Some(j)) => format!("landing {}", j.words()),
+                        (Some(super::leverage::Frame::After), None) => "landing this job".to_string(),
                         _ => "keeping your job".to_string(),
                     }
                 }
+                _ if job.is_some() => match job.as_ref().and_then(|j| j.want(w, x.kind)) {
+                    Some(x) => x,
+                    None => you_want_as(x.kind, staff, false),
+                },
+                // A family wants things for their son (lane WA2).
+                _ if kind == Kind::Family => family_wants_as(x.kind),
                 _ => you_want_as(x.kind, staff, kind == Kind::Boss),
             };
-            if x.met { format!("{w} (he's given you that already)") } else { w }
+            if x.met { format!("{words} (he's given you that already)") } else { words }
         })
         .collect();
     if !named.is_empty() {
@@ -245,6 +272,11 @@ fn who_is_who(w: &World) -> Option<String> {
 /// Who the coach you're talking with is to him, by name, so the voice
 /// never takes him for someone else.
 fn to_you(w: &World, him: Them, kind: Kind) -> Option<String> {
+    // A candidate in an interview, of any kind (talk direction item 13): the
+    // head coach who'd be his boss and decides whether he gets the job.
+    if let Some(j) = super::job::of_them(w, him) {
+        return Some(j.to_you(w));
+    }
     let yours = your_role(w);
     let you = folk::scene::your_name(w);
     Some(match kind {
@@ -263,21 +295,26 @@ fn to_you(w: &World, him: Them, kind: Kind) -> Option<String> {
         // himself, are his leverage block's (lane LV3, `leverage::recruit`).
         Kind::Transfer => "You're in the transfer portal, and he's recruiting you to his school".into(),
         Kind::Prospect => "His team may draft or sign you: he's sizing you up, and your future rides on it".into(),
+        // Who the coach is to their son, in their words (lane WA2).
         Kind::Family => {
             let son = match him {
-                Them::Kin(id, _) => folk::person(w, id).map(|i| w.people[i].name.clone()),
+                Them::Kin(id, k) => folk::person(w, id).map(|i| (i, Them::Player(id), k)),
                 _ => None,
             };
             match son {
-                Some(n) => format!("He coaches or recruits {n}, your family: you want what's best for him"),
+                Some((i, kid, k)) => {
+                    let n = &w.people[i].name;
+                    let to = super::channels::son_word(w, i, k);
+                    let what = match makeup::kind(w, kid) {
+                        Kind::Recruit => "is recruiting",
+                        Kind::Transfer => "is recruiting out of the transfer portal",
+                        Kind::Player => "coaches",
+                        _ => "coaches or recruits",
+                    };
+                    format!("He {what} {n}, {to}: you want what's best for him")
+                }
                 None => "He coaches or recruits your boy: you want what's best for him".into(),
             }
-        }
-        // Interviewing for his staff, he's a candidate first (talk replies
-        // item 7): his players come up as part of the hire, never as a
-        // feeder coach's guard on them.
-        Kind::HsCoach if matches!(him, Them::Coach(c) if super::super::coaching::interviewing(w, c)) => {
-            return None;
         }
         Kind::HsCoach => "He's a college coach after your players: your kids' futures come first".into(),
         Kind::Circle => "He's a coach after a young man you're close to".into(),
@@ -355,7 +392,7 @@ pub fn your_role(w: &World) -> String {
 }
 
 /// What rides on this meeting for him, by the meeting and his standing.
-fn this_talk(s: &Scene, him: Them, kind: Kind, hold: Option<Holdover>) -> Option<String> {
+fn this_talk(w: &World, s: &Scene, him: Them, kind: Kind, hold: Option<Holdover>) -> Option<String> {
     let about_him = matches!(him, Them::Coach(c) if s.a == c as u64 || s.a == u64::MAX);
     Some(match (s.kind, kind, hold) {
         (SceneKind::Holdover, Kind::Staff, Some(Holdover::OnTheLine)) if about_him => {
@@ -371,9 +408,11 @@ fn this_talk(s: &Scene, him: Them, kind: Kind, hold: Option<Holdover>) -> Option
         (SceneKind::Firing, Kind::Staff, _) => {
             "He called you in with the door closed, and you can tell it may be about your job. You want to keep it".into()
         }
-        (SceneKind::Interview, _, _) => {
-            "You're interviewing for a job on his staff: you want to show him you're the right man, if the job is right for you".into()
-        }
+        // The job he's up for, by name (talk direction item 11).
+        (SceneKind::Interview, _, _) => super::job::of_them(w, him).map_or_else(
+            || "You're interviewing for a job on his staff: you want to show him you're the right man, if the job is right for you".into(),
+            |j| j.stake(),
+        ),
         (SceneKind::StaffMeeting | SceneKind::Proposal, Kind::Staff, _) => {
             "You came in to argue for something you believe in, and you want him to say yes".into()
         }

@@ -45,6 +45,7 @@ pub mod franchise;
 pub mod front_office;
 pub mod game_log;
 pub mod geo;
+pub mod grades;
 pub mod ground;
 pub mod growth;
 pub mod guide;
@@ -612,6 +613,9 @@ pub struct CalMore {
     /// visit, under one cap. It replaces `home_talks`, which a save from
     /// before it still reads. Cleared when he enrolls.
     pub cases: Vec<crate::world::folk::case::Case>,
+    /// His college transcript: the last term's grades and his hours toward
+    /// a degree (`grades`), from his first college term.
+    pub term: Option<grades::Term>,
 }
 crate::world::stored::blank!(CalMore);
 
@@ -969,6 +973,12 @@ pub struct World {
     /// name indexes between stops (`World::rename`). Not saved.
     #[serde(skip)]
     pub names_changed: u64,
+    /// Your talks take typed lines now (a usable key with v3 talks on):
+    /// the game sets it before each command, so a talk you lead holds his
+    /// first words for his first answer (talk direction lane TD1,
+    /// `scene::hold_first`). Not saved.
+    #[serde(skip)]
+    pub typed_talks: bool,
     /// The coaches walked by the hiring searches (world speed lane): see
     /// `staff::LiveCoaches`. Not saved.
     #[serde(skip)]
@@ -1831,6 +1841,7 @@ impl World {
             today: dates.start,
             played: 0,
             names_changed: 0,
+            typed_talks: false,
             live_coaches: Default::default(),
             paid_memo: Default::default(),
             rules: changes.rules(year),

@@ -1895,7 +1895,7 @@ fn block_man(sim: &mut Sim, i: usize, d: usize) -> bool {
     if !sim.agents[d].up(sim.t) || sim.agents[d].engaged.is_some() || dp.x < cp.x - 1.0 {
         return false;
     }
-    if sim.closest(i, d) < 1.3 && sim.lands_block(i, d) {
+    if sim.closest(i, d) < 1.3 && sim.lands_block(i, d, cp) {
         sim.engage(i, d, false);
         return true;
     }
@@ -1993,6 +1993,7 @@ fn kick_sim<'a>(
         read_key: None,
         read_sit: false,
         read_at: 0.0,
+        drill_seen: 0,
         stunt: None,
         level: rules.level,
         mood,

@@ -308,7 +308,11 @@ pub(crate) fn rumors(w: &mut World, d: Date) {
             (_, true) => "Over dinner",
             _ => "On the golf course",
         };
-        let how = if direct { "He was in the room for it" } else { "He heard it from friends" };
+        let how = crate::world::pronoun::Pro::of_she(dn.she).say(if direct {
+            "He was in the room for it"
+        } else {
+            "He heard it from friends"
+        });
         let what = headline(x.stage, &them, &building);
         let progress = heard.map(|h| progress_words(h).to_string());
         let lead = if lead_in { " A lead gift is in." } else { "" };

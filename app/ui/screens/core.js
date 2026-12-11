@@ -698,7 +698,7 @@ function peekShow(a, x) {
   // A card with moves takes the mouse (bug 64); the rest let it pass.
   if (el.querySelector(".pk-moves")) el.classList.add("has-moves");
   // The depth card (depthview.js) is wide and its names are links.
-  if (el.querySelector(".dv-card")) el.classList.add("wide");
+  if (el.querySelector(".dvw-card")) el.classList.add("dvw-wide");
   document.body.appendChild(el);
   const r = a.getBoundingClientRect();
   const w = el.offsetWidth, h = el.offsetHeight;
@@ -707,7 +707,7 @@ function peekShow(a, x) {
   if (top + h > window.innerHeight - 12) top = r.top - h - 8;
   // The depth card never covers the cell it describes (the click on the cell
   // filters the page): it takes the side with more room and scrolls inside.
-  if (el.classList.contains("wide") && el.querySelector(".dv-card")) {
+  if (el.classList.contains("dvw-wide") && el.querySelector(".dvw-card")) {
     const above = r.top - 20, below = window.innerHeight - r.bottom - 20;
     const up = h > below && above > below;
     const room = Math.max(160, up ? above : below);
@@ -2374,7 +2374,7 @@ screens.coach = async (a) => {
   // Your read of him: your staff's season by season (update 2, board 18);
   // anyone else's from what you've put in (lane 18, C24).
   // Your own coach is he or she as you set it up; every other coach is he.
-  const [he, him] = c.she ? ["she", "her"] : ["he", "him"];
+  const { he, him } = pronoun(c);
   const developed = `Players ${he} developed`;
   const names = ["Profile", ...(c.you ? [] : ["Ratings"]), ...(c.record ? ["Recruiting record"] : []), "Jobs", "Coaching tree", developed, "Notes"];
   const tab = tabOf("ctab", names, a);
@@ -2902,17 +2902,17 @@ function sandboxPanel(sb, nf, row) {
   const onOff = (act, on, k) => stToggle(`data-act="${act}"${k ? ` data-key="${esc(k)}"` : ""} data-v="${on ? "" : "1"}"`, on);
   const mark = sb.since ? ` This career is marked as a sandbox career since ${esc(sb.since)}, on its saves too; the mark stays when you turn it off.` : " Turning it on lifts every switch below and marks this career and its saves for good.";
   const groups = [...new Set(sb.switches.map((s) => s.group))];
-  const sw = groups.map((g) => `<h3 class="st-label sb-group">${esc(g)}</h3>${sb.switches.filter((s) => s.group === g).map((s) => row(esc(s.label), esc(s.what), onOff("sbsw", s.lifted, s.key))).join("")}`).join("");
+  const sw = groups.map((g) => `<h3 class="st-label sbx-group">${esc(g)}</h3>${sb.switches.filter((s) => s.group === g).map((s) => row(esc(s.label), esc(s.what), onOff("sbsw", s.lifted, s.key))).join("")}`).join("");
   const spared = (nf && nf.spared) || [];
   const list = spared.slice(0, 12).map((x) => `<div class="setrow"><div><b>${esc(x.date)}</b><small>${esc(x.at)}: ${esc(x.why)}</small></div></div>`).join("");
   const more = spared.length > 12 ? `<small class="muted">and ${spared.length - 12} more</small>` : "";
-  const kept = spared.length ? `<h3 class="st-label sb-group">Times no-fire kept you in a job (${spared.length})</h3>${list}${more}` : "";
+  const kept = spared.length ? `<h3 class="st-label sbx-group">Times no-fire kept you in a job (${spared.length})</h3>${list}${more}` : "";
   const max = isoAdd(sb.today, sb.jump_max);
   const min = isoAdd(sb.today, 1);
-  const jump = row("Jump to a date", "Every day plays as Continue plays it, with no stop for huge moments: your staff makes every call you leave, a live draft included. Up to two years at a time.", `<div class="sb-jump"><input type="date" class="ssel" min="${min}" max="${max}" value="${min}" aria-label="Day to jump to"${sb.on ? "" : " disabled"}><button class="st-btn small ${sb.on ? "primary" : "glass"}" data-act="sbjump"${sb.on ? "" : " disabled"}>Jump</button></div>`);
-  return `<div class="panel sandbox${sb.on ? " on" : ""}"><h2><span class="sb-title">Sandbox mode${sb.on ? ' <span class="st-pill gold">On</span>' : ""}</span> <small>for testing</small></h2>
+  const jump = row("Jump to a date", "Every day plays as Continue plays it, with no stop for huge moments: your staff makes every call you leave, a live draft included. Up to two years at a time.", `<div class="sbx-jump"><input type="date" class="ssel" min="${min}" max="${max}" value="${min}" aria-label="Day to jump to"${sb.on ? "" : " disabled"}><button class="st-btn small ${sb.on ? "primary" : "glass"}" data-act="sbjump"${sb.on ? "" : " disabled"}>Jump</button></div>`);
+  return `<div class="panel sandbox${sb.on ? " on" : ""}"><h2><span class="sbx-title">Sandbox mode${sb.on ? ' <span class="st-pill gold">On</span>' : ""}</span> <small>for testing</small></h2>
     ${row("Sandbox mode", `Lifts your own limits so you can test without them. Only yours: the AI programs, the AI clubs and the rest of the world play by the real rules.${mark}`, onOff("sandbox", sb.on))}
-    <div class="sb-switches"${sb.on ? "" : ' aria-disabled="true"'}>${sb.on ? "" : '<small class="muted">The switches apply while sandbox mode is on.</small>'}${sw}<h3 class="st-label sb-group">Calendar</h3>${jump}</div>${kept}</div>`;
+    <div class="sbx-switches"${sb.on ? "" : ' aria-disabled="true"'}>${sb.on ? "" : '<small class="muted">The switches apply while sandbox mode is on.</small>'}${sw}<h3 class="st-label sbx-group">Calendar</h3>${jump}</div>${kept}</div>`;
 }
 
 // ---------- search as a page (the palette is ⌘K) ----------
@@ -2972,7 +2972,7 @@ const CORE_MORE = {
   sbsw: async (el) => {
     const on = el.dataset.v === "1";
     // Lifting a switch with the mode off turns it on: the same question.
-    const box = el.closest(".sb-switches");
+    const box = el.closest(".sbx-switches");
     const off = box && box.getAttribute("aria-disabled") === "true";
     if (on && off && !(await sure("Turn on sandbox mode?", "Lifting a switch turns sandbox mode on. It lifts your own limits for testing; the AI and the world keep the real rules. This career is marked as a sandbox career, on its saves too, even after you turn it off.", "Turn it on"))) return;
     try {
@@ -2982,7 +2982,7 @@ const CORE_MORE = {
     } catch (e) { toast(e.message); }
   },
   sbjump: async (el) => {
-    const box = el.closest(".sb-jump");
+    const box = el.closest(".sbx-jump");
     const until = box && box.querySelector("input").value;
     if (!until) return toast("Pick a day to jump to.");
     const room = document.createElement("div");

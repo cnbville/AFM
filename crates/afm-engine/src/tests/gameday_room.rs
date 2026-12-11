@@ -46,7 +46,12 @@ fn a_line_to_the_room_reaches_every_man_in_it() {
     let room = group::room(&w, &s).expect("a room");
     assert_eq!(room.channel, Channel::Group(Group::Team));
     let roster = Team::seat(&w).unwrap().roster(&w);
-    assert_eq!(room.present.len(), roster.len(), "the whole roster, once each");
+    let men = crate::world::folk::persona::crowd::listeners(&room).count();
+    assert_eq!(men, roster.len(), "the whole roster, once each");
+    // Your staff stand along the wall (group meetings GM5), after the men.
+    let staff = crate::world::folk::persona::crowd::your_staff(&w, Team::seat(&w).unwrap());
+    assert_eq!(room.present.len(), men + staff.len(), "the men, then your staff");
+    assert!(room.present[men..].iter().all(|p| p.seat == crate::world::folk::persona::room::Seat::YourStaff));
     // The captains come first.
     let leads = group::leads(&w, &s);
     for (k, l) in leads.iter().enumerate() {
@@ -62,7 +67,7 @@ fn a_line_to_the_room_reaches_every_man_in_it() {
         ..Reading::default()
     };
     let out = crate::world::folk::persona::crowd::expand(&w, &room, r);
-    assert_eq!(out.hits.iter().filter(|h| h.item == Item::Room).count(), room.present.len());
+    assert_eq!(out.hits.iter().filter(|h| h.item == Item::Room).count(), men);
     assert!(out.hits.iter().all(|h| h.on != group::ROOM));
     assert!(out.hits.contains(&Hit { on: one, item: Item::Pride, how: How::Stung }));
     // A one-on-one isn't a group talk.

@@ -508,6 +508,10 @@ fn dawn(w: &mut World, d: Date, y: &YearDates) {
         // An AI program over its limit trims to it (staff urgency).
         timed("camp trim", || super::folk::roster_call::camp_trim(w));
         w.folk.over.clear();
+        // Summer school's grades are in before the season step reads who
+        // sits for grades.
+        let short = super::grades::summer(w);
+        w.log.spring_ineligible += short;
         timed("college start", || college::start(w));
         college::lean_checkpoint(w, college::LeanCheck::FallCamp);
     }
@@ -577,6 +581,9 @@ fn office(w: &mut World, d: Date, y: &YearDates) {
     if d.parts().2 == 1 {
         timed("knowers", || super::infractions::knowers::month(w));
     }
+    // The college desks read what reached them and move each case on
+    // (infractions lane IF5).
+    super::infractions::case::day(w);
     // Your front office's day: reminders, answers, calls (lane 10).
     super::front_office::day(w, d);
     // The spring portal window (2023-2025).
