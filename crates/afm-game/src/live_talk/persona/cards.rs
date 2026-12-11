@@ -1030,6 +1030,23 @@ pub fn heard(w: &World, room: &Room, t: &Turn) -> String {
     parts.join("; ")
 }
 
+/// The second man's card once the first man has spoken (group meetings
+/// GM1; Cain's first meeting: "TreVaughn said it first, and I'm saying it
+/// too" from a man agreeing with the coach after TreVaughn doubted him):
+/// the talk so far with the first man's own words in it, and the first man
+/// among the people he may name. Which way the first man leaned is in his
+/// words; the game adds no label of its own (on the real model, 2026-12-10,
+/// the room's read called a captain's "Nobody in here is arguing that,
+/// Coach" a push back).
+pub fn hears_first(w: &World, id: u32, vc: &mut VoiceCard, first: Them) {
+    let Some(s) = w.folk.scenes.iter().find(|s| s.id == id) else { return };
+    vc.so_far = so_far(s);
+    let him = person(w, first);
+    if !vc.may_name.iter().any(|t| t.text == him) {
+        vc.may_name.push(Tagged { tag: "first".into(), text: him });
+    }
+}
+
 /// The man who answers a line: the man across, or in a room the man the
 /// game picked to answer it (group talks, item 5).
 pub fn answering(room: &Room, t: &Turn) -> Option<Them> {

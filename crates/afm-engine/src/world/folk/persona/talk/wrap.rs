@@ -14,37 +14,59 @@
 //!   trainers run their plan; `settle`);
 //! - what you said already counted, line by line, as it always has;
 //! - a real decision the talk didn't settle (keep or let go a holdover, a
-//!   firing, a hire, a second opinion, a signee's release, a punishment,
-//!   the rituals, a star's ask, a coordinator's case, a booster's pass)
-//!   leaves with you: End always closes the talk (talk replies item 12,
-//!   Cain 2026-11-19: "When i confirm 'end' on a talk it should close the
-//!   convo entirely"). The decision moves to its own screen (a hire to the
-//!   staff screen's candidates, a holdover or a firing to your staff, a
-//!   punishment to your team rules) with a line in your inbox, and a
-//!   candidate's patience runs from that day (`hiring::left_waiting`).
-//!   Until then the meeting stayed open on its picks with the talk over.
+//!   firing, a second opinion, a signee's release, the rituals, a star's
+//!   ask, a booster's pass) leaves with you: End always closes the talk
+//!   (talk replies item 12, Cain 2026-11-19: "When i confirm 'end' on a
+//!   talk it should close the convo entirely"). The decision moves to its
+//!   own screen (a holdover or a firing to your staff) with a line in your
+//!   inbox, but only while the world still waits on it (`waits`): a coach
+//!   no longer on your staff is no call of yours. A ruling on a broken rule
+//!   or an arrest is still yours too: you see him again tomorrow
+//!   (`rules::again`). Until item 12 the meeting stayed open on its picks
+//!   with the talk over;
+//! - a decision you make in the talk is the meeting's own (thread "Fix
+//!   'still your call' staff reminders", 2026-12-10, Cain: "why does this
+//!   show up while i made no promise to rehire them"): letting a coach go
+//!   in his firing meeting or a holdover's, a second opinion or clearing
+//!   him in the trainer's meeting, a punishment in a discipline meeting.
+//!   Once you confirm it, the meeting lands it as its own answer and closes
+//!   (`own_answer`, `decide`). Before this the card ran the move beside the
+//!   meeting, so the meeting still held its picks, and ending the talk
+//!   filed "Letting him go is still your call: he stays on your staff" for
+//!   a coach already gone;
+//! - an interview holds no decision: its picks are questions, and a hire is
+//!   an offer of its own. It ends as an interview, with him among your
+//!   staff screen's candidates while his patience runs
+//!   (`hiring::left_waiting`), never a line that you still owe him a hire.
+//!   Nor does a coordinator's case or a coach's proposal: the week's plan
+//!   and the depth chart stay as they were, and they are yours to change.
 //!
-//! Which meetings hold a decision is Claude's call, proposed, not confirmed.
+//! Which meetings hold a decision, which move is each meeting's own answer
+//! and the follow-up meeting on a ruling are Claude's calls, proposed, not
+//! confirmed.
 
 use crate::world::World;
+use crate::world::folk::persona::Them;
+use crate::world::folk::persona::ear::Confirm;
+use crate::world::folk::persona::terms::{Decision, Request};
 use crate::world::folk::scene::{self, Kind, Scene};
+use crate::world::folk::{arrests, hiring, rules, staffing};
 
 /// The meetings that hold a decision of yours: when the talk ends without
-/// settling it, the meeting's own picks stay as the decision. Proposed,
-/// not confirmed.
+/// settling it, the decision is still yours (`waits`). An interview, a
+/// coordinator's case and a coach's proposal hold none: the interview's
+/// picks are questions, and the week's plan and the depth chart stay as
+/// they were. Proposed, not confirmed.
 pub fn decides(s: &Scene) -> bool {
     matches!(
         s.kind,
         Kind::Holdover
             | Kind::Firing
-            | Kind::Interview
-            | Kind::Proposal
             | Kind::SecondOpinion
             | Kind::StarPower
             | Kind::SigneeRelease
             | Kind::Discipline
             | Kind::Ritual
-            | Kind::StaffMeeting
     ) || (s.kind == Kind::Booster && crate::world::folk::backers::is_pass_test(s))
 }
 
@@ -55,25 +77,39 @@ pub fn kept_open(kind: Kind) -> bool {
         || super::super::meetings::keeps_open(kind)
 }
 
-/// The talk ended a meeting: one that holds a decision keeps its picks
-/// with the talk over; any other closes, with no cost for leaving, and the
-/// staff's routine runs as it would have. Returns false for a scene this
-/// doesn't cover.
+/// The talk ended a meeting: it closes, with no cost for leaving, and the
+/// staff's routine runs as it would have. A decision it holds that the
+/// world still waits on moves to its own screen with a line in your inbox
+/// (`waits`); a ruling still to make waits for a meeting tomorrow
+/// (`rules::again`); an interview ends as one (`interview_over`). Returns
+/// false for a scene this doesn't cover.
 pub fn close(w: &mut World, id: u32) -> bool {
     let Some(s) = w.folk.scenes.iter().find(|s| s.id == id) else { return false };
     if s.done || !kept_open(s.kind) {
         return false;
     }
-    if decides(s) && !s.picks.is_empty() {
-        let kind = s.kind;
+    if s.kind == Kind::Interview {
+        interview_over(w, id);
+        return true;
+    }
+    if s.kind == Kind::Discipline && !s.picks.is_empty() && rules::unruled(w, s) {
+        let s = s.clone();
+        let name = across_name(w, &s).map(|n| crate::world::folk::plain(&n));
+        scene::leave(w, id, |_, s| {
+            let with = name.as_ref().map_or(String::new(), |n| format!(" with {n}"));
+            s.outcome.insert(
+                0,
+                format!("You ended the talk{with} without a ruling. It's still yours: you'll see him again tomorrow."),
+            );
+        });
+        rules::again(w, &s);
+        super::store::close(w, id);
+        return true;
+    }
+    if let Some((what, whr)) = waits(w, s) {
         let name = across_name(w, s).map(|n| crate::world::folk::plain(&n));
         let about = scene::subject_coach(w, s);
         let player = scene::subject_player(s);
-        let (what, whr) = still_yours(kind);
-        if kind == Kind::Interview {
-            let c = s.a as usize;
-            crate::world::folk::hiring::left_waiting(w, c, crate::world::folk::staffing::role_from(s.b));
-        }
         scene::leave(w, id, |w, s| {
             settle(w, s);
             s.outcome.insert(
@@ -196,12 +232,9 @@ pub fn up(w: &mut World, id: u32) {
 /// screen it moves to. Proposed, not confirmed.
 fn still_yours(kind: Kind) -> (&'static str, &'static str) {
     match kind {
-        Kind::Interview => ("Hiring him", "he's on your staff screen's candidates while he waits for your offer"),
         Kind::Holdover => ("Keeping him", "he stays on your staff until you let him go from the staff screen"),
         Kind::Firing => ("Letting him go", "he stays on your staff until you let him go from the staff screen"),
-        Kind::Proposal => ("His proposal", "things stay as they were; take it up with him on the staff screen"),
-        Kind::Discipline | Kind::Ritual => ("The punishment", "nothing is set; set it from your team rules"),
-        Kind::StaffMeeting => ("The staff's plan", "it runs as the staff set it"),
+        Kind::Ritual => ("The rituals", "they stay as they were until you set them from your team rules"),
         _ => ("The decision", "it stands as it was until you take it up again"),
     }
 }
@@ -221,4 +254,110 @@ fn settle(w: &mut World, s: &mut Scene) {
         Kind::JobInterview => crate::world::folk::dialogue::settle(w, s),
         _ => {}
     }
+}
+
+/// The decision a meeting still holds for you as the talk ends, and where
+/// it waits, or None when nothing waits on you: a meeting that holds none,
+/// one the talk settled (its picks are gone), or a coach no longer on your
+/// staff (let go in this talk, another or from the staff screen). Only a
+/// decision the world still waits on leaves a line in your inbox.
+/// Proposed, not confirmed.
+fn waits(w: &World, s: &Scene) -> Option<(&'static str, &'static str)> {
+    if !decides(s) || s.picks.is_empty() {
+        return None;
+    }
+    let yours = |c: u64| {
+        let c = c as usize;
+        c < w.coaches.len() && super::super::office::asks::yours(w, c)
+    };
+    match s.kind {
+        // The whole holdover staff in one room.
+        Kind::Holdover if s.a == u64::MAX => {
+            Some(("Keeping them", "they stay on your staff until you let them go from the staff screen"))
+        }
+        Kind::Firing | Kind::Holdover if !yours(s.a) => None,
+        // A ruling still to make waits for a meeting of its own
+        // (`rules::again`); one made needs nothing.
+        Kind::Discipline => None,
+        kind => Some(still_yours(kind)),
+    }
+}
+
+/// An interview the talk ended: it held no decision of yours (its picks
+/// are questions; a hire is an offer of its own), so it ends as an
+/// interview. The talk may have hired him; else he is among your staff
+/// screen's candidates and his patience runs from today
+/// (`hiring::left_waiting`), with no line that you still owe him a hire
+/// (Cain 2026-12-10: "i didn't promise to hire them").
+fn interview_over(w: &mut World, id: u32) {
+    let Some(s) = w.folk.scenes.iter().find(|s| s.id == id) else { return };
+    let (c, role) = (s.a as usize, staffing::role_from(s.b));
+    let Some(name) = w.coaches.get(c).map(|co| crate::world::folk::plain(&co.name)) else { return };
+    let hired = super::super::office::asks::yours(w, c);
+    if !hired {
+        hiring::left_waiting(w, c, role);
+    }
+    scene::leave(w, id, |_, s| {
+        s.outcome.insert(
+            0,
+            if hired {
+                format!("You interviewed {name}. He's on your staff now.")
+            } else {
+                format!("You interviewed {name}. He's among your staff screen's candidates if you want to make him an offer.")
+            },
+        );
+    });
+    super::store::close(w, id);
+}
+
+/// The meeting's own answer that a move you confirm in its talk is: letting
+/// the coach across go in his firing meeting or a holdover's, a second
+/// opinion or clearing him in the trainer's meeting about his injury, a
+/// punishment in a discipline meeting (sitting him a game for "suspended",
+/// the start for "benched", dismissal or release for "cut"). Only a pick the
+/// meeting still offers, and only on the man the meeting is about. None
+/// leaves the move to run as it always has. Proposed, not confirmed.
+pub fn own_answer(s: &Scene, him: Them, c: &Confirm) -> Option<u32> {
+    let (coach, player) = (Them::Coach(s.a as usize), s.a as u32);
+    let codes: &[u32] = match (s.kind, c) {
+        (Kind::Firing, Confirm::Decision(Decision::CoachLetGo)) if him == coach => &[70],
+        (Kind::Holdover, Confirm::Decision(Decision::CoachLetGo)) if him == coach && s.a != u64::MAX => &[22],
+        (Kind::SecondOpinion, Confirm::Request(r) | Confirm::RequestOf(_, r)) => match r {
+            Request::SecondOpinion(id) if *id == player => &[700],
+            Request::Clear(id) if *id == player => &[702],
+            _ => &[],
+        },
+        (Kind::Discipline, Confirm::Decision(d)) if him == Them::Player(player) => match (s.b, d) {
+            (arrests::ARREST, Decision::Suspended) => &[521],
+            (arrests::ARREST, Decision::Cut) => &[524],
+            (arrests::COURT, Decision::Cut) => &[536],
+            (b, Decision::Suspended) if b < arrests::ARREST => &[503],
+            (b, Decision::Benched) if b < arrests::ARREST => &[506],
+            (b, Decision::Cut) if b < arrests::ARREST => &[505],
+            _ => &[],
+        },
+        _ => &[],
+    };
+    codes.iter().copied().find(|&k| s.picks.iter().any(|p| p.code == k))
+}
+
+/// Lands a move you confirmed in a meeting's talk as the meeting's own
+/// answer (`own_answer`): the meeting runs it as if you had picked it, and
+/// what it comes to stands as its outcome. What the pick would have had
+/// you and him say is left out, since the talk said it in your words and
+/// his. A meeting it closes closes its talk.
+pub fn decide(w: &mut World, id: u32, code: u32) -> Result<(), String> {
+    let before = w.folk.scenes.iter().find(|s| s.id == id).map(|s| s.lines.len()).ok_or("No such meeting.")?;
+    let s = scene::answer(w, id, code)?;
+    if let Some(k) = w.folk.scenes.iter().position(|x| x.id == id) {
+        let mut n = 0;
+        w.folk.scenes[k].lines.retain(|l| {
+            n += 1;
+            n <= before || l.by == 0
+        });
+    }
+    if s.done {
+        super::store::close(w, id);
+    }
+    Ok(())
 }

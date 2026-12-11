@@ -52,8 +52,10 @@
 .hr-cells b { font-size: 19px; font-weight: 800; white-space: nowrap; font-stretch: 75%; letter-spacing: -.01em; }
 .hr-cells small { font-size: 10.5px; color: #8a8f9a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hr-cells span { font-size: 12px; line-height: 16px; color: #d6d9df; }
-.hr-bar { display: block; height: 4px; border-radius: 2px; background: rgba(255,255,255,.1); overflow: hidden; }
-.hr-bar i { display: block; height: 4px; }
+/* The home crowd's fill. Not .hr-bar: that is a coach read's bar on his
+   Ratings tab (hiring.css), and every screen's rules apply everywhere. */
+.hr-crowd { display: block; height: 4px; border-radius: 2px; background: rgba(255,255,255,.1); overflow: hidden; }
+.hr-crowd i { display: block; height: 4px; }
 .hr-asked { right: 24px; bottom: 24px; width: 410px; padding: 14px 16px; display: flex; flex-direction: column; gap: 9px; }
 .hr-asked q { font-size: 16px; font-weight: 700; line-height: 21px; letter-spacing: -.01em; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .hr-asked .hr-bl { font-size: 12px; color: #b1b6c0; line-height: 17px; }

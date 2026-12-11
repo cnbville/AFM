@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.927", date: "11 Dec", title: "Keep class places open for the January window and 7 more",
+    notes: [
+      "Everyone you talk to now knows where they stand, not just your coordinators. A graduate assistant keeps his head down, a coach out of work owns his record to land the job, and an official won't be argued off his call.",
+      "Graduate assistants, analysts and your support staff weigh their own position before they ask you for anything.",
+      "Coaches you interview know whether they need the job or the job needs them, and talk that way.",
+      "High school coaches, a recruit's trainer and feeder coaches know what their players are worth to you.",
+      "Draft prospects read where the boards have them: press a late pick on his flaws at the combine and it hits home.",
+      "Officials and compliance speak for the rules, and everyone keeps the respect a head coach gets.",
+    ],
+  },
+  {
     v: "0.2.918", date: "11 Dec", title: "In-state searches: college searches call and weigh coaches who know their state and 17 more",
     notes: [
       "Rule-breaking in the world now comes out the way it really does: through the people who know. A booster who feels cheated, a former assistant with a grudge or a reporter can bring a program down.",
