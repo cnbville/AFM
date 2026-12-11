@@ -5292,6 +5292,44 @@ The ask: make the block in space on kick units a real battle, so kickoff returns
 
 **Next (proposed, not confirmed).** The contact in space as its own lane: `lands_block`'s set and across reads for a blocker who mirrors his man. Scrimmage's blocks in space (the climb to a linebacker, screens, the wall after a catch) share them, so the run game and screens need measuring with it. Then the battle above on top of it, and the punt hold-up spot sized again.
 
+## Blocks in space that connect (realism audit item 11's follow-on, 2026-12-11)
+
+The ask: the kick return blocks trace above found that one try in four to land a block in space whiffs, because `lands_block` reads a blocker sliding to stay in front of his man as not set. Fix how a block in space makes contact (set, mirror, leverage, speed) for every block in space, measured on scrimmage too (screens, outside runs, the second level) at every level; the return battle is its own lane. Every run is `match_check` against main 0b03f20 on the same games: the NFL test league on 2,976 games of seeds 1, 2 and 3 (the NFL rows are their mean), FBS on 6,000 games and FCS and high school on 4,000, seed 1. The trial code, its knobs, the read-out of every try (`AFM_BLOCKDIAG=1`) and every run are in the project folder at `afm/block-in-space/`.
+
+**The cause.** `lands_block` (`game/sim.rs`) has two whiffs: a set block's, clamp(0.06 + 0.004 × (slip - skill), 0.02, 0.25), and an open one's, clamp(0.17 + 0.006 × (slip - skill) + 0.05 × (speed across - 2)₊, 0.05, 0.55). A block was set only for a blocker moving under 2.5 yards a second with the man coming at him at over 2, and the speed across was the man's against the blocker's own heading. A blocker in space is rarely still: he slides to stay on his man's line to the ball (a stalk, a climb, a return wall), so a man running straight at him read as crossing his face. On main's NFL test league only 0.8% to 7.7% of the tries in space read as set, and return blockers whiffed on 22.3% of 1.32 million tries (30.5% of first tries).
+
+**Attempt 1: the reads fixed.** Set for a blocker under control (his own speed at the man under 2.5 yards a second, whatever his slide) and the speed across on the line between the two men. Return whiffs went from 22.3% to 21.4%: a set block barely fits space, since the man is moving and what decides contact is whether his path comes through the blocker's reach.
+
+**Attempt 2, built: the path past him.** The whiff runs from the set block's to the open one's by the furthest off of three reads, each 0 to 1 (sizes proposed, not confirmed):
+- The man's path: how near it comes to the blocker, from the two men's motion against each other, less what the blocker's feet slide across before the man gets there (3 yards a second for up to half a second). Inside half a yard it is the set block, past 0.9 the open one (`path_miss`, `SPACE_SHUFFLE`, `SPACE_REACH`).
+- Control: a blocker running at the man from 2.5 to 5 yards a second is out of control, can't slide with him, and a dip or a side-step gets by (`SPACE_CONTROL`).
+- Leverage: a blocker behind the man (the man between him and the ball, carrier or returner he is going to), from beside him to a cosine of -0.5, gets the open whiff (`SPACE_BEHIND`; each caller passes where the man is going).
+
+The open whiff's speed across is the two men's across the line between them. The ratings are the same (Blocking In Space, Agility, Big Man Who Moves and Heavy Climb against Agility, Block Shedding and Sudden), and it is one draw as before. Climbs landed more, so with the old slip linebackers made 26.6% of the first tackles on seed 1 (main 28.6%, real 27.8%) and backs gained 4.69 a carry (main 4.51); `LB_SLIP` went from 0.2 to 0.25 (28.0% and 4.55). A trial that also gave a block not squarely in front of the man (the leverage cosine from 0.7 down to 0) part of the open whiff played about the same (NFL 4.52 a carry, kickoff returns 26.98) and was dropped: a man whose path comes through the blocker can be hit wherever the ball is.
+
+| main → the fix | NFL | FBS | FCS | high school | real |
+|---|---|---|---|---|---|
+| return blockers' whiffs | 22.3% → 16.0% | 24.9% → 15.2% | 24.3% → 14.8% | 26.6% → 16.1% | |
+| climbs to a linebacker, whiffs | 40.6% → 37.7% | 39.0% → 36.0% | 39.0% → 35.9% | 37.2% → 34.1% | |
+| blocks on a back (stalks), whiffs | 15.1% → 12.2% | 14.4% → 11.1% | 15.0% → 11.4% | 14.9% → 11.1% | |
+| screen blocks before the catch, whiffs | 28.4% → 24.3% | 28.2% → 25.0% | 28.6% → 26.2% | 31.2% → 28.3% | |
+| yards a carry | 4.47 → 4.54 | 4.88 → 4.96 | 5.21 → 5.32 | 4.99 → 5.08 (team, MaxPreps' count) | NFL 4.50, FBS 5.12, MaxPreps 5.99 |
+| backs' wide runs | 5.30 → 5.35 | 5.98 → 6.07 | 6.31 → 6.41 | 7.01 → 7.13 | NFL 4.72 |
+| backs' inside runs | 3.93 → 4.02 | 4.34 → 4.44 | 4.70 → 4.83 | 5.40 → 5.53 | NFL 4.26 |
+| linebackers' first tackles | 27.5% → 26.8% | 30.1% → 29.3% | 31.0% → 30.2% | 31.2% → 30.3% | NFL 27.8% |
+| screens, yards a target | 5.84 → 5.88 | 7.24 → 7.34 | 7.36 → 7.38 | 7.35 → 7.55 | NFL 5.47 |
+| points a team game | 27.31 → 27.74 | 27.14 → 27.75 | 27.99 → 28.29 | 23.85 → 24.17 | NFL 22.5, MaxPreps 26.4 |
+| kickoff returns | 26.4 → 27.1 | 19.3 → 19.9 | 20.1 → 20.7 | 13.4 → 13.8 | NFL 26.0 (2025), FBS 19.5 (2024), MaxPreps 16.8 |
+| punt returns | 10.7 → 11.3 | 11.3 → 11.6 | 11.7 → 12.2 | 12.8 → 13.4 | NFL 10.2 (2025), MaxPreps 14.3 |
+
+The whiffs are seed 1's at the NFL.
+
+**What it found.**
+- The whiff falls where the blocker is in the man's path: a return blocker's by 28% to 39%, a stalk's by 19% to 26%, a screen block's by 8% to 14%, and a climb's by 3 points (the linebacker's slip is on top of it). Flags barely moved (NFL seed 1: illegal blocks in the back at scrimmage 0.036 to 0.032 a team game, real 0.031; on kickoff returns 0.067 to 0.071; offensive holding 0.74 to 0.72).
+- The offense gains a little at every level: 0.07 yards a carry at the NFL (4.54, real 4.50), more inside (4.02, real 4.26) than wide (5.35, real 4.72); FBS (4.96, real 5.12) and high school (5.08, MaxPreps 5.99) move toward real, and NFL points rise 0.4 on a test league already over real (`GAPS.md`, "NFL and FBS passing run over real").
+- Returns rise at every level. NFL kickoff returns spread more at the top (sd 7.7 to 8.3 on seed 1, 40 or more 2.1% to 2.9% over the three seeds; real 8.7 and 4.2%) but run a yard long in the middle (the 75th percentile 31 to 32, real 29); punt returns of 20 or more went 9.8% to 11.5% on seed 1. The return sizes were set on the old contact: the leave-and-grab cycle that holds the wall (`SPACE_BLOCK_LEAVE`), the punt hold-up's spot (`HOLD_UP_SPOT`) and the escort's illegal blocks on returns (`RET_IBB`). On main 79% of a return blocker's tries are on a man he had blocked before and 58% come from behind the man, and only the escort reads a block from behind as a foul (`scrimmage.rs`, `escort`, `from_behind`; `kicking.rs`, `block_man` doesn't). A trial that gave every block from behind a higher whiff took NFL kickoff returns to 23.1 to 24.9 yards, 40 or more to 0.3% to 1.0% and runs to 4.28 to 4.43 a carry: the wall holds through blocks taken again from behind. Sizing those again, with the battle above on top of this contact, is the return battle's lane.
+- A blocker who breaks down inside 3 yards of his man (his speed at the man held to 2.5 yards a second) got to fewer men: blocks on backs fell from 843,000 tries to 602,000 and NFL runs to 4.17 a carry; on the escort it changed little. Dropped.
+
 ## Late-game calling: the score against the clock (realism audit item 11, 2026-12-10)
 
 PR 1020's trace found NFL sides up 9 or more with 8:00 to 2:00 left throwing 27-28% of first and second downs (real 18% and 13%) and sides down 9 or more early in the fourth throwing 57-62% (real 66-75%). Measured with `match_check <level> <games> 1` and `AFM_LATE=1`, a new read-out: first and second downs by the offense's margin in nine bins and five windows (each of the first three quarters, the fourth to 8:00, 8:00 to 2:00), pass rate (sacks and scrambles as passes), turnovers a play and picks a pass against `data/real-world/late_calls.json` (nflverse 2021-25; cfbfastR FBS 2023-24 for every level below; `data/real-world/scripts/late_calls.py`).
