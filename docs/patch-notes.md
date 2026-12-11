@@ -8,6 +8,85 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.970 (11 Dec, shipped): stop the voice filter cutting people's questions (PR #1059), talks that weigh what you say, your players (talk arguments lane WA4) (PR #1049), a call runs about half a sit-down and ends on his goodbye (PR #1058), and 11 more
+**TLDR:** 14 changes ship together. People in your talks keep their whole say now: a family's question about the money "on paper" reaches you, and a coordinator who says "eight hundred thousand" keeps his answer. Your players now check what you tell them. A true fact about their season or the team's record, said for something they care about, lands harder than warm words alone, and a lie they know costs you. Plus 12 more below.
+- Stop the voice filter cutting people's questions (PR #1059): People in your talks keep their whole say now: a family's question about the money "on paper" reaches you, and a coordinator who says "eight hundred thousand" keeps his answer.
+- Questions and remarks that mention paper or writing are shown in full. (PR #1059)
+- Figures said aloud, like "eight hundred thousand", "two point eight million" or "one-fifteen", read as the numbers they are. (PR #1059)
+- Once someone lets a question go, only words that press that same question are held back, not every line with "still" in it. (PR #1059)
+- Talks that weigh what you say, your players (talk arguments lane WA4) (PR #1049): Your players now check what you tell them. A true fact about their season or the team's record, said for something they care about, lands harder than warm words alone, and a lie they know costs you.
+- In a one-on-one, a player knows his own starts, stats and grades, and the team's record, and weighs what you say against them. (PR #1049)
+- A true fact said for what he wants (his role, winning, the next level) counts more than the same encouragement with nothing behind it. (PR #1049)
+- A lie he knows reassures nothing and costs some of his trust; in a team meeting it costs every man in the room. (PR #1049)
+- In team talks, the men who care about what you argued for feel it most. (PR #1049)
+- New to a job, you're held to last season's real numbers, even the ones you didn't coach. (PR #1049)
+- A call runs about half a sit-down and ends on his goodbye (PR #1058): Phone calls no longer hang up after your third line. A call now runs about half as long as a sit-down, and it ends with a real goodbye.
+- A recruit call keeps going after he agrees to a visit, so you can keep talking. (PR #1058)
+- Your pitch still gets three points a call; asking him questions is free. (PR #1058)
+- When a call runs its course, he answers your last line and says goodbye. (PR #1058)
+- The same goes for every call: families, agents, other clubs, parents and college staffs. (PR #1058)
+- The fastest 1 in 1,000 owed 3 stars, not 4 (S5's top speed floor, night proxy pick) (PR #1072): Four-star recruits are now the prospects the recruiting services rate highest, not simply the fastest kids in a class. A blazing time still makes a kid at least a three-star, and it still counts toward a fourth.
+- The fastest timed kids at each position are guaranteed three stars, not four. (PR #1072)
+- A fourth star now comes from the services' whole read of a kid: film, projection, offers and tested speed together. (PR #1072)
+- About half of a class's four-stars used to be picked by the stopwatch alone. Now the four-star list is led by the best-rated prospects. (PR #1072)
+- Give every screen's styles one owner, so no screen restyles another (PR #1075): Several screens look the way they were designed again, and football terms with a hover explanation now read as part of their sentence.
+- Ground's map panel lists its areas cleanly again. (PR #1075)
+- A player's Development tab shows its five readings in even columns, one line each. (PR #1075)
+- The line under a game's score reads on one line. (PR #1075)
+- In a game's play-by-play, the calls and why read as sentences, with no term on a line of its own. (PR #1075)
+- The new career's road guide no longer draws lines through its rows. (PR #1075)
+- Custom promises PW5: promises spoken with no key (PR #1070): Players now answer your promises in their own words: they react to your word by how much they believe it, come to you when it slips, thank you when you keep it, and push back when you break it.
+- Each promise is said back the way you made it ("You told me I'd start this season, Coach"). (PR #1070)
+- His family answers too when they hear your word or your reason. (PR #1070)
+- Kept and broken promises land with his own words in the note. (PR #1070)
+- Telling him the real reason gets an answer, and a promise in your own words stays open instead of closing for nothing. (PR #1070)
+- Players asking for your word (their position coach staying, nobody else at their spot) ask in many voices. (PR #1070)
+- Parents, guardians, callers and agents speak as themselves, with real standing on every card (talk arguments lane WA2) (PR #1046): A recruit's parents, guardian or agent now talk as themselves, with their own story, their own wants for him and their own trust in you, and every card knows exactly where a kid stands.
+- When his mother does the talking, she answers from her own life, her say and what she wants for her son, which can differ from what he wants. (PR #1046)
+- A family's call is run by whoever called: their patience, their temper. (PR #1046)
+- Recruits and their families know every offer by school and level, his stars and ranking, and whether your offer is his best. (PR #1046)
+- Transfers know who is after them in the portal, and players near the draft know where the public boards have them. (PR #1046)
+- One conversation at a time (PR #1033): A conversation now ends when you start another with the same person, so you and he are always in one place. Check in on a player at the practice field and the talk you left going in your office wraps up, with everything you said kept.
+- Starting a check-in, a sit-down, a call or a message with someone wraps up the talk you already had going with him, the way saying goodbye would. (PR #1033)
+- What you said in the first talk still counts: his mood, the points you made and the time together. (PR #1033)
+- A talk where you never said a word ends with nothing gained or lost. (PR #1033)
+- A meeting that holds a decision keeps it for you on its own screen, with a note in your inbox. (PR #1033)
+- The four-man rush wins late (audit item 11, lane D1) (PR #1050): Pass rushers now win late in the down the way real ones do, so a quarterback who holds the ball pays for it.
+- Edge rushers race up the arc to the quarterback's depth, turning the corner when they beat the tackle and getting pushed past him when they don't. (PR #1050)
+- A rusher still fighting his blocker can now hit the quarterback as he throws. (PR #1050)
+- A hit as he throws spoils the pass; calm, poised passers handle it better. (PR #1050)
+- Sacks, hits and completions under pressure now sit close to real football, so drives stall more like they do on Sundays. (PR #1050)
+- Infractions IF5: the college case and its penalties (PR #1026): NCAA cases now play out like real ones. When a rule break comes out, the NCAA investigates for months, most cases close with nothing proven, and the rest end in a decision with real penalties.
+- A small slip gets a letter in a few weeks; a serious break brings an investigation, a notice of allegations and a decision. (PR #1026)
+- Penalties follow the real guidelines by level: probation, fines, scholarship and visit cuts, recruiting call bans, show-cause orders, suspensions and vacated wins. (PR #1026)
+- From July 2025 scholarship cuts and bowl bans become fines, as in the House era. (PR #1026)
+- The College Sports Commission rules on NIL deals that were never cleared. (PR #1026)
+- Your position coach speaks in his room, your staff in the room (group meetings GM5) (PR #1078): Your coaches are part of your meetings now. In his room the position coach backs you up in his own words, and at a full team meeting your staff stand along the wall.
+- In a position room meeting, the coach at the board speaks up after a line to the room, with a detail of his own, and the players closest to him take your words further. (PR #1078)
+- A coach who came up under the man you replaced stays quiet in front of his players until he comes round to you, and his face shows it. (PR #1078)
+- Ask him something in front of his players ("Coach, what did you see from this group?") and he answers. (PR #1078)
+- At a full team meeting your coordinators and position coaches stand along the wall, and their faces react when you talk about one of them or the coach before you. (PR #1078)
+- The interview knows its job, and ideas follow the meeting (talk direction TD2) (PR #1090): Job interviews now know the job. The coach across the table knows which job he's up for and that you're the head coach who'd hire him, and the ideas under the box follow what the meeting is for.
+- The interview's scene names the job he's up for and where he works now. (PR #1090)
+- He treats you as the head coach who would be his boss, not as a peer. (PR #1090)
+- What he's after reads the job: calling plays, a raise to take it, a move for his family, bringing his own assistant. (PR #1090)
+- Ideas follow the meeting: an interview asks about him, the job and his side of the ball. A discipline meeting asks about what he did. Every idea is in your own voice. (PR #1090)
+- Group meetings GM2: the room asks from what's at stake, and your answer reaches every man who shares the question (PR #1088): Open the floor in a team meeting and your players now ask what is really on the room's mind, and your answer reaches every man who wanted to know.
+- "Any questions?" gets real questions: whether a coach you took over is staying, how you'll run things, the NIL money, last week's loss, a teammate in trouble. (PR #1088)
+- A captain or a senior stands up and asks for the men who share the question, never about his own money or job in front of the team. (PR #1088)
+- Your answer counts for every man who shares the question; dodge it and each of them notices. (PR #1088)
+- A question you leave open weighs on those men week by week until you answer it, in another meeting or one on one. (PR #1088)
+- A line that starts with one player's name is said to him, not to his whole group. (PR #1088)
+- Your part in an NCAA case (PR #1092): When a rule gets broken at your college, it's your call now. Your compliance director brings you what the office found, and when the NCAA comes you decide how your staff meets the investigators, what you tell them yourself and whether to fight the charges.
+- Every choice that breaks a rule now says which rule, how serious it is and who would know. (PR #1092)
+- Your compliance director brings you what the office found: report it, deal with it quietly, or sit on it. A cover-up that comes out is its own serious violation. (PR #1092)
+- In an NCAA investigation you sit down with the investigator yourself, and your staff and players answer by who they are and what you told them. (PR #1092)
+- Agree to the facts or contest them at a hearing. After a finding your athletic director decides your future, and you name who coaches your games while you're suspended. (PR #1092)
+- A show-cause order ends your college job and keeps colleges away while it runs; high school and NFL jobs stay open. (PR #1092)
+- Value tables measured again: FBS, FCS, NFL, HS on engine 76a0408 [skip ci]
+- Look at: a home visit where the parents ask about the money, or a coordinator interview where you talk salary. (PR #1059) a one-on-one with a starter: tell him how many games he started and how he graded, then try the same line with the wrong number. (PR #1049) a call to a recruit you've offered. (PR #1058)
+- Docs and tooling merged too, no game change: GAPS: the linebacker's flat slip of a climber (PR #1079); Docs: the voice filter fix's gaps and spec line (PR #1080); Docs: WA4 built (read-first 42, the queue, its gaps) (PR #1081); GAPS: a caller who doesn't hang up, a text of one line (PR #1082); Docs: WA4's speaks_to measured together with 11.2's rule (PR #1083); Docs: the return battle on the new contact, traced (PR #1085); and 5 more.
+
 ## 0.2.956 (11 Dec, shipped): kickers judged on their kicks (realism audit item 18) (PR #1045), custom promises PW4: world measure, and no burn before signing (PR #1037), a player's history on your first day: one line a meeting, and no old arrest as new (PR #1051), and 14 more
 **TLDR:** 17 changes ship together. Kickers now live and die by their kicks: a bad season can cost a kicker his job, and a great one gets him paid. Rival coaches no longer get branded liars when a position coach leaves before a recruit has even signed. Plus 15 more below.
 - Kickers judged on their kicks (realism audit item 18) (PR #1045): Kickers now live and die by their kicks: a bad season can cost a kicker his job, and a great one gets him paid.

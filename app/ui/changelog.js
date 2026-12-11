@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.970", date: "11 Dec", title: "Your part in an NCAA case and 13 more",
+    notes: [
+      "People in your talks keep their whole say now: a family's question about the money \"on paper\" reaches you, and a coordinator who says \"eight hundred thousand\" keeps his answer.",
+      "Questions and remarks that mention paper or writing are shown in full.",
+      "Figures said aloud, like \"eight hundred thousand\", \"two point eight million\" or \"one-fifteen\", read as the numbers they are.",
+      "Once someone lets a question go, only words that press that same question are held back, not every line with \"still\" in it.",
+      "Your players now check what you tell them. A true fact about their season or the team's record, said for something they care about, lands harder than warm words alone, and a lie they know costs you.",
+      "In a one-on-one, a player knows his own starts, stats and grades, and the team's record, and weighs what you say against them.",
+    ],
+  },
+  {
     v: "0.2.956", date: "11 Dec", title: "Blocks in space land by the man's path past the blocker and 15 more",
     notes: [
       "Kickers now live and die by their kicks: a bad season can cost a kicker his job, and a great one gets him paid.",
