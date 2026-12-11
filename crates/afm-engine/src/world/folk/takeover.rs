@@ -1416,7 +1416,8 @@ fn team_meeting_answer(w: &mut World, s: &mut Scene, team: Team, code: u32, pick
         _ => (Message::Plain, Tone::Calm),
     };
     s.you(&scene::your_name(w), picked.label.clone());
-    let before: Vec<(usize, f32)> = team.roster(w).into_iter().map(|i| (i, w.people[i].trust)).collect();
+    let before: Vec<(usize, f32)> =
+        super::persona::gameday::group::in_room(w, team).into_iter().map(|i| (i, w.people[i].trust)).collect();
     let (up, down, gone) = team_effect(w, team, msg, tone, 1.0, Some(super::talks::Reason::FirstMeeting));
     let mut pen = scene::pen(w, s, 2);
     let mut f = base_facts(w, team);
@@ -1462,9 +1463,12 @@ fn team_meeting_answer(w: &mut World, s: &mut Scene, team: Team, code: u32, pick
         down,
         if gone > 0 { format!(", and {gone} started looking at the portal") } else { String::new() }
     ));
-    if msg == Message::WinNow {
-        w.folk.mine.expectation = (w.folk.mine.expectation + 0.25).min(1.0);
-    }
+    // What the room carries out of it (group meetings GM4): the men who
+    // weren't there hear it, the word gets out, and "we win now" raises
+    // your boss's bar once it's public.
+    let takes = super::persona::after_meeting::takes(w, &before);
+    let after = super::persona::after_meeting::picked(w, s, team, takes, msg == Message::Purge, msg == Message::WinNow);
+    s.outcome.extend(after);
     if msg == Message::Purge {
         w.folk.mine.hard = (w.folk.mine.hard + 0.3).min(1.0);
     }
@@ -1485,7 +1489,9 @@ pub(crate) fn team_effect(
     why: Option<super::talks::Reason>,
 ) -> (u32, u32, u32) {
     let old = w.folk.takeover.as_ref().and_then(|t| t.old_coach);
-    let roster = team.roster(w);
+    // The men in the room: a man who isn't there hears it secondhand
+    // (group meetings GM4, item 9; `after_meeting`).
+    let roster = super::persona::gameday::group::in_room(w, team);
     let (mut up, mut down, mut gone) = (0, 0, 0);
     let today = w.today;
     for i in roster {

@@ -1862,20 +1862,16 @@ impl Resolving for Conversation<'_> {
             o.personal |= t.personal;
             o.closed |= t.closed;
         }
-        // A room: the men who walked out leave it, and a man who held back
-        // asks to see you tomorrow (group talks, items 6 and 7).
+        // A room: the men who walked out leave it, and what the line did
+        // that gets out is kept (group meetings GM4, item 8). The men who
+        // held back come to you when the meeting ends (item 7, `end`).
         if let Some(c) = &t.crowd {
             if !c.walked.is_empty()
                 && let Some(o) = w.folk.live.persona.open.iter_mut().find(|o| o.scene == id)
             {
                 o.room.present.retain(|p| !c.walked.contains(&p.who));
             }
-            if let Some(x) = super::crowd::held(w, &c.held)
-                && let Some(o) = w.folk.live.persona.open.iter_mut().find(|o| o.scene == id)
-                && !o.coming.contains(&x)
-            {
-                o.coming.push(x);
-            }
+            super::after_meeting::line(w, id, &self.said);
         }
         // The promises this line made stay "earlier in this talk" on his
         // card, out of his history with you, until the talk ends (item 5).
@@ -2487,9 +2483,17 @@ pub fn end(w: &mut World, id: u32) {
     if s.done {
         return;
     }
+    // A meeting of your players that carries out of the room (group
+    // meetings GM4): everyone who held back comes to you or goes to his
+    // position coach (item 7), before the summary names who's coming.
+    let carries = super::after_meeting::carries(&s)
+        && store::open(w, id).is_some_and(|o| o.lines > 0 && super::crowd::plays(&o.room));
+    if carries {
+        super::after_meeting::held(w, id);
+    }
     // A room's summary, however the meeting ends (group meetings GM1): read
     // from its talk before the talk closes.
-    let summary: Vec<String> = store::open(w, id)
+    let mut summary: Vec<String> = store::open(w, id)
         .filter(|o| o.lines > 0 && super::crowd::plays(&o.room) && super::gameday::group::is_group(&s))
         .map(|o| super::crowd::summary(w, o))
         .unwrap_or_default();
@@ -2497,6 +2501,11 @@ pub fn end(w: &mut World, id: u32) {
     // (group meetings GM2, item 3).
     if let Some(o) = store::open(w, id).filter(|o| super::crowd::plays(&o.room)).cloned() {
         super::floor::leave(w, &o);
+    }
+    // The lean, the word and the men who weren't there (GM4, items 6, 8
+    // and 9).
+    if carries {
+        summary.extend(super::after_meeting::typed(w, id, &s));
     }
     match Facet::of(&s) {
         _ if s.kind == SceneKind::OneOnOne => {
@@ -2679,10 +2688,15 @@ pub fn fact_draft(
 }
 
 /// Makes a promise in your own words heard in a talk (`parts::make`), with
-/// its line on the scene's outcome.
+/// its line on the scene's outcome in a one-on-one.
 fn make_fact(w: &mut World, scene: u32, x: Them, p: &PromiseRead, words: &str, public: bool) {
     let Ok((c, d)) = fact_draft(w, x, scene, p, words, public) else { return };
     let Ok(k) = folk::parts::make(w, &c, &d) else { return };
+    // Said in a room it's one to each man it covers, and the meeting's
+    // summary says it once, to them (`crowd::summary`).
+    if public {
+        return;
+    }
     let plain = w.folk.promises[k].shape.as_deref().map(|s| s.plain.clone()).unwrap_or_default();
     if let Some(sc) = w.folk.scenes.iter_mut().find(|s| s.id == scene) {
         sc.outcome.push(format!("You gave your word {plain}. It's on your promises ledger."));
