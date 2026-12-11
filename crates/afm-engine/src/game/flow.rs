@@ -3298,6 +3298,7 @@ impl<'a> Game<'a> {
         r.helped = kr.notes.helped;
         r.missed_tackles = kr.notes.missed.clone();
         r.broke_down = kr.notes.broke_down.clone();
+        r.chased = kr.notes.chased.clone();
         r.doubled = kr.notes.doubled.clone();
         r.motor = kr.notes.motor.clone();
         // On a return the returning team is side 0 and the kicking team side 1.
@@ -3856,6 +3857,7 @@ impl<'a> Game<'a> {
         r.helped = b.notes.helped;
         r.missed_tackles = b.notes.missed.clone();
         r.broke_down = b.notes.broke_down.clone();
+        r.chased = b.notes.chased.clone();
         r.doubled = b.notes.doubled.clone();
         r.motor = b.notes.motor.clone();
         r.recovered = b.by;
@@ -5695,6 +5697,7 @@ impl<'a> Game<'a> {
         r.helped = kr.notes.helped;
         r.missed_tackles = kr.notes.missed.clone();
         r.broke_down = kr.notes.broke_down.clone();
+        r.chased = kr.notes.chased.clone();
         r.doubled = kr.notes.doubled.clone();
         r.motor = kr.notes.motor.clone();
         self.apply_injuries(&mut kr.notes, [d, o]);
@@ -7720,6 +7723,7 @@ impl<'a> Game<'a> {
         r.helped = res.notes.helped;
         r.missed_tackles = res.notes.missed.clone();
         r.broke_down = res.notes.broke_down.clone();
+        r.chased = res.notes.chased.clone();
         r.doubled = res.notes.doubled.clone();
         r.motor = res.notes.motor.clone();
         // A sack with no rusher on the quarterback (he went down in the

@@ -1440,7 +1440,7 @@ Those boys will be back at practice with their heads up, because that's what thi
 Took the long way home just to have a few more minutes before anybody asked about it. ~ hs local
 Never heard our side that quiet. ~ hs at=home
 The kids will get over it before we do. ~ hs calm
-Booster club president looked like he'd swallowed a lemon. ~ hs
+The booster club president's face looked like a swallowed lemon. ~ hs
 Paper will call it a tough loss. It was a bad loss. ~ hs hot
 Grandma keeps score in her notebook every game. She put the pencil down long before the end. ~ hs margin=big !old
 That's one we'll be talking about at the reunion. Not in a good way. ~ hs alum
@@ -4132,7 +4132,7 @@ Half my office roots for {them}. Can't wait to get to work. ~ nfl result=win loc
 Working from home this week. Too many of them in my office. ~ nfl result=loss nil
 I don't care where we finish. We beat {them}. ~ nfl result=win
 This is the only game on the schedule I actually lose sleep over. ~ nfl
-These are the games the owner remembers when he's deciding who stays. ~ nfl result=loss
+These are the games the owner remembers when it's time to decide who stays. ~ nfl result=loss
 Beat them and the whole town forgives a lot. ~ nfl result=win local
 Our quarterback just beat {them}. Somebody get him a key to the city. ~ nfl result=win
 I've had my seats a long time. This is the one game I'd never give away. ~ nfl ticket old
@@ -4617,7 +4617,7 @@ Students are making jokes about {coach_him} in the hallway. That's when you know
 You don't lose like that to a team like that. Somebody at the district office better be watching. ~ hs upset=lost
 Lose {streak} and you're asking for it. The school board will be asking too. ~ hs run=lost
 One win won't quiet the parents. Not this year. ~ hs result=win parent
-The superintendent better be at the next game. Let him see it for himself. ~ hs hot
+The superintendent better be at the next game to see it firsthand. ~ hs hot
 Pay the buyout. Whatever it costs, pay it. ~ college hot
 The buyout is cheaper than another season of this. ~ college
 The big boosters are done with {coach_him}. I'd bet my house on it. ~ college
@@ -4658,7 +4658,7 @@ Let {coach_him} finish the year. Then talk. ~ college calm !time=before !time=af
 In the NIL era, a coach who can't sell this place can't win here. ~ college nil
 When the students stop staying for the fourth quarter, a coach is in trouble. ~ college student
 Recruits are hearing from other schools that {coach_he} won't be here. That's how it works. ~ college
-The owner has to make the call. He won't, but he has to. ~ nfl doomer
+The owner has to make the call. Won't, but has to. ~ nfl doomer
 Fire the GM while you're at it. Clean the whole building out. ~ nfl hot
 Get a young offensive mind in here. That's how the league works now. ~ nfl modern
 Hire a coordinator who's been calling plays for a winner. ~ nfl
@@ -5445,7 +5445,7 @@ Paying full price for preseason games is a crime. ~ time=before nfl ticket hot
 Cut-down day is the worst. Somebody I like always gets cut. ~ time=before nfl
 Free agency is where bad teams spend money and stay bad. ~ time=before nfl
 Spend the money, GM. You can't take it with you. ~ time=before nfl hot
-The owner needs to open his wallet. ~ time=before nfl doomer
+The owner needs to open the checkbook. ~ time=before nfl doomer
 Fantasy draft's done. Took our own guys too early again. Bring on {next}. ~ time=before nfl !pre2000
 Season ticket invoice came. Every year it goes up. ~ time=before nfl ticket
 Holdouts make me crazy. Just come to work. ~ time=before nfl old

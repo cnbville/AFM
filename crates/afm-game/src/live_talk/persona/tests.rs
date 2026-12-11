@@ -227,26 +227,85 @@ fn his_line_never_reads_his_card_out() {
 
 #[test]
 fn a_press_he_let_go_never_reaches_the_screen() {
+    let role = vec!["he asks where he stands and what it takes to play more".to_string()];
+    let safe = vec!["he asks how safe his place here is".to_string()];
     // The talks audit, 2026-11-16: told on his card the ask was let go, a
     // coordinator still pressed it on every line after.
     assert_eq!(
         voice::let_go(
-            "Family's doing fine, Coach, thanks for asking. Kids are settled. But you didn't come here to hear about my family, and I'm still waiting on you to tell me where I stand."
+            "Family's doing fine, Coach, thanks for asking. Kids are settled. But you didn't come here to hear about my family, and I'm still waiting on you to tell me where I stand.",
+            &role,
+            false
         )
         .as_deref(),
         Some("Family's doing fine, Coach, thanks for asking. Kids are settled.")
     );
     assert_eq!(
         voice::let_go(
-            "Appreciate that, Coach, but a good week doesn't answer my question. I'm still asking how safe my place is here."
+            "Appreciate that, Coach, but a good week doesn't answer my question. I'm still asking how safe my place is here.",
+            &safe,
+            false
         )
         .as_deref(),
         Some("Appreciate that, Coach.")
     );
-    assert_eq!(voice::let_go("I\u{2019}m still asking where I stand."), None);
+    assert_eq!(voice::let_go("I\u{2019}m still asking where I stand.", &role, false), None);
+    // The same ask in other words, on what it's about.
+    assert_eq!(voice::let_go("I'd still like to know where I stand.", &role, false), None);
+    // The replay of 2026-12-11: a booster who'd let his question go.
+    let money = vec!["he asks what his money is buying".to_string()];
+    assert_eq!(
+        voice::let_go(
+            "Honest answer? I want a voice in who comes through that door. You haven't told me what my money gets me yet, so that's still where I'm at.",
+            &money,
+            false
+        )
+        .as_deref(),
+        Some("Honest answer? I want a voice in who comes through that door.")
+    );
     // Waiting on something else isn't pressing the coach.
     let mri = "We're still waiting on the MRI for the ankle. I'll know Friday.";
-    assert_eq!(voice::let_go(mri).as_deref(), Some(mri));
+    assert_eq!(voice::let_go(mri, &role, false).as_deref(), Some(mri));
+}
+
+#[test]
+fn only_a_press_of_the_ask_he_let_go_is_cut() {
+    // The same words say other things, in the game's own written lines: none
+    // presses an ask he let go, so each stays whole.
+    let money = vec!["he asks about his money".to_string()];
+    for line in [
+        "It's been a long month. I still haven't slept right since the move.",
+        "You'll get a straight answer from me, every time you ask.",
+        "I haven't answered anybody yet. I wanted to hear you out first.",
+        "I'd like to know where I stand, that's all.",
+        "Eli asked you about the dorms, right? He liked them.",
+    ] {
+        assert_eq!(voice::let_go(line, &money, false).as_deref(), Some(line), "{line}");
+    }
+    // A new question of his own, when his card gives him one this turn.
+    let new = "Tell me straight: where do I stand on the depth chart?";
+    assert_eq!(voice::let_go(new, &money, true).as_deref(), Some(new));
+    // Said about his money, the same words press it again.
+    assert_eq!(
+        voice::let_go("Fair. I still want to know what the money looks like.", &money, false).as_deref(),
+        Some("Fair.")
+    );
+    assert_eq!(voice::let_go("Fair. Tell me straight about the money.", &money, true).as_deref(), Some("Fair."));
+    // And a line that says the coach owes him an answer presses whatever it
+    // names.
+    assert_eq!(voice::let_go("Okay. You never answered me, though.", &money, true).as_deref(), Some("Okay."));
+    // A booster on the real model, the replay of 2026-12-11, his money the
+    // ask he'd let go.
+    let buying = vec!["he asks what his money is buying".to_string()];
+    assert_eq!(
+        voice::let_go(
+            "Saturday's not on the calendar, so don't tell me you're coming to a game. The question I asked is still sitting there: what is my money buying?",
+            &buying,
+            false
+        )
+        .as_deref(),
+        Some("Saturday's not on the calendar, so don't tell me you're coming to a game.")
+    );
 }
 
 #[test]

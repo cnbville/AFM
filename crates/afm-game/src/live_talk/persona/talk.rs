@@ -213,7 +213,7 @@ pub fn say(g: &mut Game, id: u32, text: String) -> Reply {
     let played = Played::new(w, s);
     let p = parts_for(s, &played);
     let (card, keys) =
-        if group::is_group(s) { super::group::ear(w, s, &room, &text) } else { cards::ear(w, s, &room, &p, &text) };
+        if group::is_group(s) { super::group::ear(w, s, &room, &p, &text) } else { cards::ear(w, s, &room, &p, &text) };
     let body = card.text(&format!("{} ({})", crate::views::date_text(w.today), w.today));
     let req = ear::request(&body);
     if let Some(f) = g.ai.browser_fake() {
@@ -349,7 +349,10 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
         let sounds = t.crowd.as_ref().map(|c| c.sounds.join(" ")).unwrap_or_default();
         let room_words = |read: &crowd::Read| {
             let mut v = vec![
-                format!("{}, every one of them listening", cards::channel_words(room.channel)),
+                format!(
+                    "{}, every one of them listening",
+                    cards::channel_words(room.channel, afm_engine::world::pronoun::Pro::THEY)
+                ),
                 format!("How the room took the coach's line: {}", read.line(&[])),
             ];
             if !sounds.is_empty() {
@@ -378,6 +381,9 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
                 ..Turn::default()
             };
             let mut vc2 = cards::voice(w, &s, &room, &conv.parts, &t2, &words, &keys);
+            // The room's verdict on what the line argued is his too (talk
+            // arguments lane WA4).
+            vc2.weighed = vc.weighed.clone();
             if let Some(r) = &read {
                 vc2.room = room_words(r);
             }
@@ -557,11 +563,12 @@ fn his_line(g: &mut Game, id: u32, vc: &VoiceCard, t: &Turn, said: Option<&Value
     // Who answered: his parents doing the talking, his agent on the money.
     let by = t.speaker.map(|(x, _)| x);
     // What he asked earlier and let go stays let go: the card says so, and
-    // the voice still pressed it on every line after (`voice::let_go`).
+    // the voice still pressed it on every line after (`voice::let_go`, only
+    // what presses those asks).
     let read = said.and_then(|v| voice::read(v, card_text));
     let read = match read {
         Some((line, colour)) if !vc.asked_before.is_empty() && !vc.pressing => {
-            voice::let_go(&line).map(|line| (line, colour))
+            voice::let_go(&line, &vc.asked_before, !vc.asks.is_empty()).map(|line| (line, colour))
         }
         x => x,
     };
@@ -577,7 +584,7 @@ fn his_line(g: &mut Game, id: u32, vc: &VoiceCard, t: &Turn, said: Option<&Value
             talk::reply(w, id, &voice::fallback(vc, t), by, tell, None);
             if let Some(s) = w.folk.scenes.iter_mut().find(|s| s.id == id) {
                 for r in &t.say.released {
-                    s.narrate(folk::plain(r));
+                    s.narrate(folk::plain(&cards::about_them(vc.pro, r)));
                 }
             }
         }
@@ -885,6 +892,10 @@ mod meetings_tests;
 mod weighed_tests;
 
 #[cfg(test)]
+#[path = "weigh_yours_tests.rs"]
+mod weigh_yours_tests;
+
+#[cfg(test)]
 #[path = "wrap_tests.rs"]
 mod wrap_tests;
 
@@ -939,3 +950,7 @@ mod leverage_player_tests;
 #[cfg(test)]
 #[path = "leverage_recruit_tests.rs"]
 mod leverage_recruit_tests;
+
+#[cfg(test)]
+#[path = "pronoun_tests.rs"]
+mod pronoun_tests;

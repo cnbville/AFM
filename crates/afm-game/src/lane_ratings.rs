@@ -61,14 +61,14 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
             card(w, id, k, range()?, args.get("own").and_then(Value::as_bool).unwrap_or(false))
         })(),
         "rr_staff" => (|| {
-            let m = sr::member(w, who()?).ok_or("He is no longer on your staff.")?;
+            let m = sr::member(w, who()?).ok_or("No longer on your staff.")?;
             let k = args.get("k").and_then(Value::as_str).ok_or("Missing k.")?;
             staff_card(w, &m, k, range()?)
         })(),
         "attr_view" => attrs::view(w, args),
         "staff_quality" => Ok(quality(w)),
         "staff_member" => (|| {
-            let m = sr::member(w, who()?).ok_or("He is no longer on your staff.")?;
+            let m = sr::member(w, who()?).ok_or("No longer on your staff.")?;
             Ok(detail(w, &m))
         })(),
         "coach_ratings" => (|| {
@@ -537,6 +537,7 @@ fn row_json(w: &World, m: &Member) -> Value {
         "who": format!("{:x}", m.key),
         "coach": m.coach,
         "name": m.name,
+        "she": m.she,
         "title": m.title,
         "dept": m.dept.name(),
         "with": format!("{} season", ordinal(seasons_with(w, m))),
@@ -573,7 +574,7 @@ fn runs(m: &Member) -> String {
         Job::StrengthAssistant => "Runs speed work and the practice load numbers".into(),
         Job::Dietitian => "Runs fueling and weight targets".into(),
         Job::Trainer => "Runs the training room and sets return dates".into(),
-        Job::Physician => "Diagnoses injuries; his medical calls stand".into(),
+        Job::Physician => "Diagnoses injuries and makes the final medical calls".into(),
         Job::AssistantTrainer => "Runs rehab days and taping".into(),
         Job::AnalyticsHead => "Runs the numbers: fourth downs, two-point tries, tendencies".into(),
         Job::Personnel => "Runs the recruiting board and evaluation".into(),
@@ -696,7 +697,8 @@ fn evidence(w: &World, m: &Member) -> Vec<Value> {
     }
     if v.is_empty() {
         let s = seasons_with(w, m);
-        v.push(json!({ "k": "With you", "t": if s <= 1 { "Too early: your read rests on his name and a few weeks of work".to_string() } else { format!("{} {} of work, no numbers of their own yet", s - 1, afm_engine::world::folk::noun(s - 1, "season")) } }));
+        let his = afm_engine::world::pronoun::Pro::of_she(m.she).his();
+        v.push(json!({ "k": "With you", "t": if s <= 1 { format!("Too early: your read rests on {his} name and a few weeks of work") } else { format!("{} {} of work, no numbers of their own yet", s - 1, afm_engine::world::folk::noun(s - 1, "season")) } }));
     }
     v
 }
@@ -752,6 +754,7 @@ fn detail(w: &World, m: &Member) -> Value {
         "who": format!("{:x}", m.key),
         "coach": m.coach,
         "name": m.name,
+        "she": m.she,
         "role": format!("{} · {} season with you", m.title, ordinal(seasons_with(w, m))),
         "contract": contract,
         "hired": hired_words(m),
@@ -876,6 +879,7 @@ fn ratings_page(w: &World, m: &Member) -> Value {
         // coach's name is big when more of the men at his job stand below
         // him than above.
         let agree = match place.map(|p| p.share() < 0.5) {
+            None if m.she => "From her work so far",
             None => "From his work so far",
             Some(rep_high) if rep_high == good => "Your read and his name agree",
             Some(true) => "His name is bigger than your read",
@@ -899,6 +903,7 @@ fn ratings_page(w: &World, m: &Member) -> Value {
         "who": format!("{:x}", m.key),
         "coach": m.coach,
         "name": m.name,
+        "she": m.she,
         "kicker": format!("{} · {} · {}{} season with you", team, m.title, m.age.map_or(String::new(), |a| format!("{a} · ")), ordinal(seasons_with(w, m))),
         "evidence_years": plural_seasons(seasons_with(w, m) - 1),
         "steps": steps.iter().map(|s| s.0.clone()).collect::<Vec<_>>(),

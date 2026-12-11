@@ -353,9 +353,9 @@ fn trouble_at_home_he_tells_becomes_the_topic() {
     let told = |e: Event| w.folk.life.events.iter().any(|x| x.event == e && x.told);
     assert!(told(Event::ParentIll), "you know now");
     assert!(!told(Event::Wedding), "the wedding he didn't tell");
-    assert!(s.picks.iter().any(|p| p.mv.starts_with("Hand") && p.point == "sick_parent"));
+    assert!(s.picks.iter().any(|p| p.mv.starts_with("Give") && p.point == "sick_parent"));
     // Time away, as on the life subject.
-    let code = s.picks.iter().find(|p| p.mv.starts_with("Hand")).unwrap().code;
+    let code = s.picks.iter().find(|p| p.mv.starts_with("Give")).unwrap().code;
     scene::answer(&mut w, s.id, code).unwrap();
     assert!(w.folk.out.iter().any(|x| x.0 == who), "he gets time away");
 }
@@ -374,7 +374,7 @@ fn an_arrest_moves_his_mood_and_help_lowers_his_risk() {
     assert!(why.iter().any(|x| x.1.contains("his arrest")), "{why:?}");
     // You get him help: once a year, it doesn't stack.
     let s = talk(&mut w, who, Topic::Point(K::Arrest));
-    let code = s.picks.iter().find(|p| p.mv.starts_with("Hand")).unwrap().code;
+    let code = s.picks.iter().find(|p| p.mv.starts_with("Give")).unwrap().code;
     let s = scene::answer(&mut w, s.id, code).unwrap();
     assert!(tp::helped(&w, who), "{:?}", s.outcome);
     assert!(s.outcome.iter().any(|x| x.contains("help")), "{:?}", s.outcome);
