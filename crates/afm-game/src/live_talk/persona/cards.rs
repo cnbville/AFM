@@ -519,8 +519,6 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
                 .into(),
         );
     }
-    // The talk's last exchange (`Ends::Time`): he answers and says goodbye.
-    // On his card only, never the scene's own words.
     let mut released = say.released;
     // Someone else answers this line (his parents do the talking, his
     // agent takes the money): first on the list, where the voice can't
@@ -545,16 +543,6 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
                 *r = format!("We{rest}");
             }
         }
-    }
-    if matches!(t.ends, Some(Ends::Time)) {
-        released.push(
-            match room.channel {
-                Channel::Phone => "The call is at its end: you answer, then say goodbye, with no new question",
-                Channel::Text => "That's your last text for now: you answer and sign off",
-                _ => "Time's up: you answer, then wrap it up and say goodbye, with no new question",
-            }
-            .into(),
-        );
     }
     VoiceCard {
         setting: voice_setting(w, s, room),
@@ -589,6 +577,7 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
             .chain(Team::seat(w).map(|t| Tagged { tag: "team".into(), text: t.name(w) }))
             .collect(),
         released,
+        ending: ending(room, t).into(),
         heard,
         stance: say.stance.map(|x| x.key().replace('_', " ")).unwrap_or_default(),
         tell: say.tell,
@@ -619,6 +608,32 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
         settled: settled(w, s),
         so_far: so_far(s),
         line: quoted(line),
+    }
+}
+
+/// How his line closes a talk whose time is up (`Ends::Time`): his answer,
+/// then his goodbye, the way a call or a sit-down really ends. On his card
+/// only, never the scene's own words, and on a line of its own, the last
+/// before the talk: kept in the list of what he says this turn, a call's
+/// goodbye came last behind a visit's yes and the voice left it off (the
+/// real-model replays, 2026-12-11: "Friday the 4th works for me, so put me
+/// down for it.", and the next line found the call over).
+pub fn ending(room: &Room, t: &Turn) -> &'static str {
+    if !matches!(t.ends, Some(Ends::Time)) {
+        return "";
+    }
+    // The real-model replays, 2026-12-11: told that the call ends here, he
+    // said goodbye but once said so ("this is the last call for now"); told
+    // only to wrap it up, he answered and left the goodbye off two times in
+    // three. He knows it ends, says goodbye, and doesn't say why.
+    match room.channel {
+        Channel::Phone | Channel::Through(_) => {
+            "the call is over after this line: answer what the coach just said, then say goodbye the way you'd hang up a call, as your last words, in your own words; ask nothing new, and don't say the call is ending, just end it"
+        }
+        Channel::Text => "this is your last text for now: answer, then sign off, and don't say why",
+        _ => {
+            "the talk is over after this line: answer what the coach just said, then say goodbye as your last words, in your own words; ask nothing new, and don't say the talk is ending, just end it"
+        }
     }
 }
 
@@ -893,6 +908,16 @@ impl VoiceCard {
         }
         if !self.asked_before.is_empty() {
             out.push_str("This turn: what you already asked earlier in this talk stays let go. Don't ask it, hint at it or say you're still waiting on it; answer what the coach just said.\n");
+        }
+        // The very last before the talk: under what the game decided he
+        // says, the goodbye was read and left off ("Mornings are better,
+        // before I head to the weight room. Just text me first so I know
+        // it's you." closed a call in the real-model replay, 2026-12-11).
+        if !self.ending.is_empty() {
+            out.push_str(&format!(
+                "This line ends the talk, so these are your last words in it: {}.\n",
+                self.ending.trim().trim_end_matches('.')
+            ));
         }
         out.push_str("</card>\n<talk_so_far>\n");
         for l in &self.so_far {
