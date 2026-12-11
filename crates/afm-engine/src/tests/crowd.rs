@@ -434,6 +434,38 @@ fn a_hard_word_to_the_whole_room_sends_no_one_out() {
     let t = conv.turn(&w, &room, &conv.said.reading);
     let c = t.crowd.clone().expect("a room's turn");
     assert!(c.walked.is_empty(), "{c:?}");
+    // However many hard words the line has for everyone, said hot and cold
+    // at the men (GM3's replay: five walked out on "Some of you quit in the
+    // fourth quarter. If you don't want to be here, the door's right
+    // there.").
+    let hard = |how| Hit { on: group::ROOM, item: Item::Room, how };
+    let mut r = crowd::expand(
+        &w,
+        &room,
+        Reading { hits: vec![hard(How::Stung), hard(How::Threatened), hard(How::Insulted)], ..Reading::default() },
+    );
+    r.manner =
+        Some(crate::world::folk::persona::manner::Manner { heat: 0.9, profane: 0.0, aim: 1.0, care: 0.0, ask: 0.0 });
+    let words = "Some of you quit in the fourth quarter. If you don't want to be here, the door's right there.";
+    let conv = said(sid, words, r);
+    let t = conv.turn(&w, &room, &conv.said.reading);
+    let c = t.crowd.clone().expect("a room's turn");
+    assert!(c.walked.is_empty(), "{c:?}");
+    // His own group taken apart, the same man is gone (the man called out
+    // by name answers the line instead).
+    let him = Them::Player(ids[3]);
+    let r = crowd::expand(
+        &w,
+        &room,
+        Reading {
+            hits: vec![Hit { on: Bloc::Room(Pos::Receivers).them(), item: Item::Room, how: How::Insulted }],
+            ..Reading::default()
+        },
+    );
+    let conv = said(sid, "Receivers, you quit in the fourth quarter. The door's right there.", r);
+    let t = conv.turn(&w, &room, &conv.said.reading);
+    let c = t.crowd.clone().expect("a room's turn");
+    assert!(c.walked.contains(&him), "{c:?}");
 }
 
 // ---------- group meetings GM1 ----------

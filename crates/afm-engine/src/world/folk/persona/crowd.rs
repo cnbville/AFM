@@ -766,9 +766,17 @@ pub fn walks(w: &World, room: &Room, feel: &dyn Feeling, open: &Open, t: &Turn) 
     listeners(room)
         // Only a line that hit him hard himself (called out, or his group
         // taken apart): a hard word to the whole room sends no one out (the
-        // replay: a man stormed out on "every job is open").
+        // replay: a man stormed out on "every job is open"). The room's own
+        // share, a friend's and how you said it don't count, however many
+        // hard words the line had for everyone (GM3's replay: five men
+        // walked out on "Some of you quit in the fourth quarter. If you
+        // don't want to be here, the door's right there.").
         .filter(|x| {
-            let (tr, m, _) = take(&t.hits, *x);
+            let (tr, m) = t
+                .hits
+                .iter()
+                .filter(|h| h.hit.on == *x && !matches!(h.hit.item, Item::Room | Item::Friend(_) | Item::Manner))
+                .fold((0.0f32, 0.0f32), |a, h| (a.0 + h.trust, a.1 + h.mood));
             tr + m <= -WALK_HURT
         })
         .filter(|x| feel.boil(w, *x, &calm, feel.heat(w, *x, &calm, t, 0)) == Some(Boil::WalksOut))
