@@ -458,6 +458,11 @@ pub struct VoiceCard {
     pub may_name: Vec<Tagged>,
     /// What the game released this turn (`ear::Say::released`).
     pub released: Vec<String>,
+    /// What he could tell of his life this turn, his to pick from (talk
+    /// direction lane TD5, `ear::Say::could`), numbered from 1 on the card.
+    pub could: Vec<String>,
+    /// About how many of them he'd tell at once (`ear::Say::most`).
+    pub could_most: u8,
     /// This line ends the talk on its time (`cards::ending`): his answer,
     /// then his goodbye. Empty while the talk goes on.
     pub ending: String,

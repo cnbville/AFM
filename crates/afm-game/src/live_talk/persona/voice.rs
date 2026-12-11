@@ -4,6 +4,7 @@
 //! was given: no number the card doesn't hold, none of the game's insides.
 
 use afm_engine::world::folk::persona::ear::Turn;
+use afm_engine::world::folk::persona::talk::store::Back;
 use serde_json::{Value, json};
 
 use super::VoiceCard;
@@ -57,7 +58,9 @@ Rules:
 - Your line is only what you say out loud: never narrate what you do or describe yourself in the third person (\"He walks out.\"). When the card says you walk out, say what you say on your way out.
 - React to the coach's specifics the way this man would.
 - Live in the card's Time of year: it says where your team's year is and what comes next. Out of season there is no game to see anything in, so when you want to see something proven or a promise kept, name the next real moment the card gives (winter workouts, spring practice, OTAs, camp, the first game), never \"on the field\", \"this week\" or \"Saturday\" when no game is coming.
-- Say everything on the card's list of what you say this turn, in your own words, and add no fact, name, date, number, result, offer or promise that isn't on the card. If the coach asked for more than the list gives, you don't give it: deflect, hold back or say you don't know, as the card says.
+- Say everything on the card's list of what the game decided you say this turn, in your own words, and add no fact, name, date, number, result, offer or promise that isn't on the card. If the coach asked for more than the list gives, you don't give it: deflect, hold back or say you don't know, as the card says.
+- The card's What you could share is different: it's yours to choose from, the way a man chooses what to tell about himself. Tell what fits the moment and what the coach asked, no more than the card says a man like you would, woven into how you talk, never read out as a list; leave the rest for another day. Put the numbers of the ones you told in shared, and none you didn't say.
+- You may ask the coach something back when a man in your place really would: he told you about his family, you ask about his; he's new in the job, you ask how it's going; he laid out a plan, you ask how he sees a part of it. Only after you've answered him, only when it fits the moment and your place with him, never on most lines, never to steer to your own business and never on your last line. When your line asks him back, set asked_back to what it's about; otherwise none.
 - When the card says this line ends the talk, it is your last line in it: answer what the coach said first, then end the talk the way you end a call or a sit-down, with a goodbye in your own words as your last words, and ask nothing new.
 - When the card gives you a lie, say the lie, never the truth.
 - Answer what the coach actually said first, in your own situation: a question about your own life is about your own people, and you know them. Then ask what the card says you ask, in your own words, as a natural follow-on, never in place of an answer or as a change of subject.
@@ -76,12 +79,34 @@ pub fn schema() -> Value {
     json!({
         "type": "object",
         "additionalProperties": false,
-        "required": ["line", "colour"],
+        "required": ["line", "colour", "shared", "asked_back"],
         "properties": {
             "line": { "type": "string" },
-            "colour": { "type": "string" }
+            "colour": { "type": "string" },
+            "shared": { "type": "array", "items": { "type": "integer" } },
+            "asked_back": {
+                "type": "string",
+                "enum": ["none", "coach_family", "coach_life", "coach_job", "coach_team", "coach_view"]
+            }
         }
     })
+}
+
+/// What he chose to tell of his life and what he asked you back (talk
+/// direction lane TD5, items 9 and 10), from the voice's JSON: the card's
+/// numbers he used (None when the reply doesn't say, as one from before
+/// it), and the kind of his question back, only when his line still asks
+/// one once the filters are done with it.
+pub fn picks(v: &Value, line: &str) -> (Option<Vec<usize>>, Option<(Back, String)>) {
+    let shared = v
+        .get("shared")
+        .and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(Value::as_u64).map(|n| n as usize).collect());
+    let back = v.get("asked_back").and_then(Value::as_str).and_then(Back::of).and_then(|b| {
+        let q = filter::sentences(line).into_iter().rev().find(|x| x.trim_end().ends_with('?'))?;
+        Some((b, q.trim().to_string()))
+    });
+    (shared, back)
 }
 
 /// His line and a colour note from the voice's JSON, each through the
