@@ -3848,29 +3848,29 @@ fn assign_defense(
 /// not confirmed). A press man's jam and his man's release are one battle,
 /// read rep by rep against the level's typical receiver and corner at their
 /// spots, so a typical rep is an even fight. Its margin is in rating points
-/// with `JAM_LUCK` points of luck (one standard deviation), and how clearly
-/// it was won (the margin over `JAM_LUCK`) moves each part of the rep a
+/// with `PRESS_LUCK` points of luck (one standard deviation), and how clearly
+/// it was won (the margin over `PRESS_LUCK`) moves each part of the rep a
 /// little more: nothing in it jumps at a line. Before it, the jam changed
 /// the rep only past 9 points either way (a release 0.45 s late, or a lag
 /// 0.3 s longer that a straight stem never feels).
-const JAM_LUCK: f64 = 9.0;
+const PRESS_LUCK: f64 = 9.0;
 /// Seconds his release runs late for each luck the corner won by, at most
-/// `JAM_HOLD_MAX`: his hands are on him and the route's timing is gone.
-const JAM_HOLD: f64 = 0.4;
-const JAM_HOLD_MAX: f64 = 0.8;
+/// `PRESS_HOLD_MAX`: his hands are on him and the route's timing is gone.
+const PRESS_HOLD: f64 = 0.4;
+const PRESS_HOLD_MAX: f64 = 0.8;
 /// Seconds sooner the corner who won it reads the break, for each luck he
-/// won by, at most `JAM_PHASE_MAX`: in phase, hip to hip, he feels it.
-const JAM_PHASE: f64 = 0.3;
-const JAM_PHASE_MAX: f64 = 0.6;
+/// won by, at most `PRESS_PHASE_MAX`: in phase, hip to hip, he feels it.
+const PRESS_PHASE: f64 = 0.3;
+const PRESS_PHASE_MAX: f64 = 0.6;
 /// Seconds a corner beaten clean stays off balance once his man comes off
-/// his release, for each luck he lost by, at most `JAM_BEAT_MAX` (`defend`,
+/// his release, for each luck he lost by, at most `PRESS_BEATEN_MAX` (`defend`,
 /// `Agent::hold_until`): his man goes by, and from a step behind his trail
 /// is his own. A longer stall lifted NFL points: 0.3 s a luck added 0.25 a
 /// team game (8,000 games on each of two seeds).
-const JAM_BEAT: f64 = 0.25;
-const JAM_BEAT_MAX: f64 = 0.5;
+const PRESS_BEATEN: f64 = 0.25;
+const PRESS_BEATEN_MAX: f64 = 0.5;
 
-/// The jam at the line (`JAM_LUCK`): a press man's hands and feet against
+/// The jam at the line (`PRESS_LUCK`): a press man's hands and feet against
 /// his man's release, rep by rep (`Attr::Press` against `Attr::Release`).
 /// On a run it is fought and changes nothing: only a route's release and its
 /// man's trail move.
@@ -3900,24 +3900,25 @@ fn jam_at_line(sim: &mut Sim, off_n: usize, n: usize, los: f64) {
         // The typical rep at this level: the typical receiver at his spot
         // against the typical corner at his.
         let ts = |p: usize, a: Attr| super::synthetic::typical_starter(sim.level, sim.player(p).position, a);
-        let even = 0.55 * ts(target, Attr::Release) + 0.25 * ts(target, Attr::Agility) + 0.2 * ts(target, Attr::Strength)
-            - (0.55 * ts(i, Attr::Press) + 0.25 * ts(i, Attr::Strength) + 0.2 * ts(i, Attr::Agility));
-        let x = rel - jam - even + JAM_LUCK * gauss(sim.rng);
+        let even =
+            0.55 * ts(target, Attr::Release) + 0.25 * ts(target, Attr::Agility) + 0.2 * ts(target, Attr::Strength)
+                - (0.55 * ts(i, Attr::Press) + 0.25 * ts(i, Attr::Strength) + 0.2 * ts(i, Attr::Agility));
+        let x = rel - jam - even + PRESS_LUCK * gauss(sim.rng);
         // A lunge that misses leaves him beaten cleaner.
-        let x = if x > 0.0 { x - 2.0 * lunge * (x / JAM_LUCK).min(1.0) } else { x };
-        let z = x / JAM_LUCK;
+        let x = if x > 0.0 { x - 2.0 * lunge * (x / PRESS_LUCK).min(1.0) } else { x };
+        let z = x / PRESS_LUCK;
         let Job::Route { release_delay, .. } = &mut sim.agents[target].job else { continue };
         if z < 0.0 {
             // His hands are on him: the release is held, and he rides him
             // in phase, so he feels the break sooner.
-            *release_delay += (JAM_HOLD * -z).min(JAM_HOLD_MAX);
+            *release_delay += (PRESS_HOLD * -z).min(PRESS_HOLD_MAX);
             if let Job::Man { lag, .. } = &mut sim.agents[i].job {
-                *lag -= (JAM_PHASE * -z).min(JAM_PHASE_MAX);
+                *lag -= (PRESS_PHASE * -z).min(PRESS_PHASE_MAX);
             }
         } else {
             // Beaten clean: off balance as his man comes off the release.
             let off = *release_delay;
-            sim.agents[i].hold_until = off + (JAM_BEAT * z).min(JAM_BEAT_MAX);
+            sim.agents[i].hold_until = off + (PRESS_BEATEN * z).min(PRESS_BEATEN_MAX);
         }
     }
 }
