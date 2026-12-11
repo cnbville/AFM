@@ -189,6 +189,24 @@ Items 1 to 10 are every one-on-one talk. Items 11 to 13 are interviews. Item 14 
 - "What he's after" follows the job: a candidate's Career reads "the offensive coordinator job and calling plays", not "a title and a clear next step" (`after.rs`).
 - The ideas under the box follow the job and the talk: "What would you need to take the coordinator job?", "How would you run the offense here?" (`view.rs`, `ideas_for`, `want_idea`). None asks him about what you put off for later.
 
+### TD2 built (2026-12-11)
+
+Items 11, 12 and 13 and the two screen picks, in `talk/job.rs` (the job read), `stakes.rs`, `wanting.rs`, `after.rs`, `staffing::interview_open`, `cards::person` and the page's ideas (`view.rs`, `talk_points::idea`); how it works in `docs/reference/how-it-works/live-talks.md`, "The interview knows its job". The coordinator's brief added Cain's Pinkney discipline meeting: its ideas drifted to "talk to me about the money", "his suspension" and "Testing day" because they came from his wants and his chips, not from why he was in your office, so the ideas of every meeting held for a reason of its own come from that reason.
+
+Claude's picks, proposed, not confirmed:
+
+1. The job read's bands: a step up is 0.1 in standing (half a rung, `job::STEP_UP`); the job's going pay is a raise at 15% over his own and a cut at 5% under (`RAISE`, `CUT`).
+2. The job's words: "your first as a coordinator", "a step up the ladder from the job you have now", "the same job at a bigger program", "a college job, the step up from high school ball", "a way back in: you've been out of work since the 2025 season".
+3. Bringing his own people is a coordinator's want at a college or a club, weighed 0.06 + 0.04 × his loyalty, as hiring weighs the assistant he picks by his loyalty (`PROMISE_ASSISTANT`).
+4. A man of yours up for a bigger job on your staff gets a candidate's wants, plus staying with the program (0.1 + 0.1 × his loyalty).
+5. A family's move reads from his team's town, his wife, the children at home and the oldest in high school; children who don't live with him make it "farther from your children"; the job in his home state "brings you home".
+6. Ideas from the meeting's purpose: interviews, discipline (a rule broken, an arrest, a case's end), holdovers, letting a man go and reference calls. Other meetings with a purpose (a parent's call, a signee asking out, the boss's meeting, a staff proposal) keep their seat's ideas for now (`GAPS.md`).
+7. An interview's ideas run in a real interview's order (him, the job, his side of the ball, his questions for you), and an idea whose question you've asked drops. "None asks about what you put off for later" needs your direction kept (TD3).
+8. A discipline meeting's ideas: what he did, said to him; "Is something going on that I should know about?" the first time, "That's the second time. What's going on with you?" after; "You know the standard here. What do you think should happen?"; then your word and the life points on his sheet. No football, money or calendar ideas.
+9. Every point on his sheet is asked in your own voice (`talk_points::idea`), never its third-person or calendar label.
+10. The top of your read is asked as a question about that want ("How do you see your role here?"), never "Talk to me about the money. What would that look like for you?".
+11. Support heads are asked about their department, a coordinator about his side of the ball, and a coach at another program who isn't interviewing about the league.
+
 ## 7. Rules this replaces
 
 | Rule | From | Now |

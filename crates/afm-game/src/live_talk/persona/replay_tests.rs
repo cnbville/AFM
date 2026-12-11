@@ -211,6 +211,12 @@ fn script(facet: &str) -> &'static str {
         "donte_yes" => {
             "Thanks for coming in. What would it take to get you here?|How does {a70} sound ?|Okay give me a ball-park|Alright, you've got it. Your number works for me."
         }
+        // Cain's interview with Malcolm Finley (2026-12-10, talk direction
+        // TD2), word for word: Kentucky's receivers coach, up for
+        // offensive coordinator.
+        "finley" => {
+            "Hey thanks for meeting me this late, as a new HC i'm trying to get the staff put together quick. Tell me a bit about you before we move on to the the technical stuff|I watched your film, and i'm curious. What do you feel like your weakest point is ?|I think you're misunderstanding it, you're not here to talk about a receiver job buddy. I'm thinking of you as our next OC, depending on this talk|I'm not here to feed you what i want, i want to know what YOU want"
+        }
         // A high school coach in an interview wants his players recruited as
         // part of the hire and names them (item 7); a yes counts (item 3).
         "merez" => {
@@ -522,6 +528,46 @@ fn open(facet: &str) -> Option<(Game, u32)> {
             let id = talk(&mut g, him, "role");
             Some((g, id))
         }
+        "finley" => {
+            // A receivers coach at another college, up for offensive
+            // coordinator (the chair open), as Finley was.
+            use afm_engine::world::coach::{Group, Role as CoachRole};
+            use afm_engine::world::folk::persona::{makeup, talk::job};
+            use afm_engine::world::folk::{hiring, staffing};
+            let (mut g, _, _) = game("replay-finley", true);
+            let w = g.world.as_mut().unwrap();
+            let team = Team::seat(w).unwrap();
+            if let Team::College(p) = team {
+                w.programs[p].oc = None;
+            }
+            let oc = CoachRole::OffensiveCoordinator;
+            if !staffing::openings(w).contains(&oc) {
+                return None;
+            }
+            let college = |c: usize| matches!(makeup::coach_team(w, c), Some(t @ Team::College(_)) if t != team);
+            let at = |c: usize, r: CoachRole| w.coaches[c].job.is_some_and(|j| j.role == r);
+            let c = (0..w.coaches.len())
+                .find(|&c| college(c) && at(c, CoachRole::PositionCoach(Group::Receivers)))
+                .or_else(|| {
+                    (0..w.coaches.len()).find(|&c| {
+                        college(c)
+                            && w.coaches[c]
+                                .job
+                                .is_some_and(|j| matches!(j.role, CoachRole::PositionCoach(x) if x.offense()))
+                    })
+                })?;
+            *ASK.lock().unwrap() = hiring::ask(w, c, oc);
+            let id = staffing::start_interview(w, c, oc).ok()?;
+            println!(
+                "  [setup] {} ({:?} at {:?}), interviewing for {oc:?}; the job read: {:?}",
+                w.coaches[c].name,
+                w.coaches[c].job.map(|j| j.role),
+                makeup::coach_team(w, c),
+                job::of(w, c)
+            );
+            ok(&mut g, "people_scene", json!({ "id": id }));
+            Some((g, id))
+        }
         "donte" | "donte_yes" | "donte_haggle" | "merez" => {
             // A coordinator at another school, or a high school head coach
             // (with players of his when the world has one).
@@ -610,6 +656,20 @@ fn open(facet: &str) -> Option<(Game, u32)> {
     }
 }
 
+/// What the page shows beside the talk before a word: what's at stake,
+/// what he's after and the ideas (talk direction TD2).
+fn print_side(v: &Value) {
+    for s in v["talk"]["left"].as_array().cloned().unwrap_or_default() {
+        let label = s["label"].as_str().unwrap_or_default();
+        if label == "What's at stake" || label.starts_with("What ") && label.ends_with(" after") {
+            println!("  [{label}] {}", s["paras"]);
+        }
+    }
+    if let Some(ideas) = v["talk"]["ideas"].as_array() {
+        println!("  [ideas] {}", ideas.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(" / "));
+    }
+}
+
 const FACETS: &[&str] = &[
     "meet",
     "ad_goals",
@@ -637,6 +697,7 @@ const FACETS: &[&str] = &[
     "donte",
     "donte_yes",
     "merez",
+    "finley",
     "lampkins_work",
     "donte_haggle",
     "word",
@@ -678,6 +739,7 @@ fn replay_talks_on_the_real_model() {
                 );
             }
         }
+        print_side(&v);
         let mut seen = v["lines"].as_array().map_or(0, Vec::len);
         let lines = given.clone().unwrap_or_else(|| script(facet).to_string());
         for line in lines.split('|').map(sized) {
@@ -731,6 +793,9 @@ fn replay_talks_on_the_real_model() {
                 for s in after.iter().filter(|s| s["label"] == "What he's after") {
                     println!("  AFTER: {}", s["paras"]);
                 }
+            }
+            if let Some(ideas) = left.as_ref().and_then(|v| v["talk"]["ideas"].as_array().cloned()) {
+                println!("  IDEAS: {}", ideas.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(" / "));
             }
             // A room: where its men stand after the meeting so far (GM1).
             if let Some(room) = left.as_ref().and_then(|v| v["talk"]["room"].as_array().cloned()) {
