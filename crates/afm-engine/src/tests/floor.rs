@@ -15,6 +15,7 @@ use crate::world::folk::persona::ear::{Act, Hit, How, Item, Reading, Resolving, 
 use crate::world::folk::persona::floor::{self, On};
 use crate::world::folk::persona::gameday::group;
 use crate::world::folk::persona::knows::Topic;
+use crate::world::folk::persona::room::Seat;
 use crate::world::folk::persona::talk::stakes::{self, Holdover};
 use crate::world::folk::persona::talk::{self, Conversation, Parts, Said, store};
 use crate::world::folk::scene::{self, Kind, Scene};
@@ -64,14 +65,23 @@ fn team(n: usize) -> (World, Vec<u32>) {
     (w, ids)
 }
 
+/// A team meeting without your staff along the wall, so each man asks
+/// about his own coach by name (with the staff in the room:
+/// `a_man_never_asks_about_his_coach_in_front_of_him`).
 fn meeting(w: &mut World) -> (u32, crate::world::folk::persona::room::Room) {
+    let (sid, mut room) = team_meeting(w);
+    room.present.retain(|p| p.seat != Seat::YourStaff);
+    store::begin(w, sid, room.clone());
+    (sid, room)
+}
+
+/// A team meeting as the game holds it: your staff along the wall (GM5).
+fn team_meeting(w: &mut World) -> (u32, crate::world::folk::persona::room::Room) {
     let mut s = Scene::new(Kind::TeamMeeting, w.today, "A team meeting");
     s.team = Team::seat(w);
     let sid = scene::add(w, s);
     let s = w.folk.scenes.iter().find(|x| x.id == sid).unwrap().clone();
-    let room = group::room(w, &s).expect("a room");
-    store::begin(w, sid, room.clone());
-    (sid, room)
+    (sid, group::room(w, &s).expect("a room"))
 }
 
 fn said(sid: u32, words: &str, reading: Reading) -> Conversation<'static> {
@@ -384,4 +394,50 @@ fn an_answer_for_the_whole_staff_answers_every_mans_coach() {
     talk::end(&mut w, sid);
     let left = &w.folk.live.persona.left;
     assert!(!left.iter().any(|l| matches!(l.on, On::Holdover(_))), "{left:?}");
+}
+
+#[test]
+fn a_man_never_asks_about_his_coach_in_front_of_him() {
+    let (mut w, ids) = team(8);
+    let c = receivers_coach(&w);
+    // A full team meeting with your staff along the wall: the men waiting on
+    // a coach you took over ask about the staff as a whole, never about one
+    // coach by name with him standing there.
+    let (sid, room) = team_meeting(&mut w);
+    assert!(crowd::staff(&room).any(|x| x == c), "your receivers coach stands along the wall");
+    store::begin(&mut w, sid, room.clone());
+    let shared = floor::shared(&w, &room);
+    assert!(!shared.iter().any(|q| matches!(q.on, On::Holdover(_))), "{shared:?}");
+    let q = shared.iter().find(|q| q.on == On::WholeStaff).expect("the staff as a whole");
+    assert_eq!(q.bloc, None);
+    for &id in &ids {
+        assert!(q.men.iter().any(|m| m.0 == Them::Player(id)), "{id} waits on his coach: {q:?}");
+    }
+    let a = asked(&mut w, sid, &room);
+    assert_eq!(a.on, On::WholeStaff, "{a:?}");
+    assert!(!a.words.contains("Coach "), "{}", a.words);
+    // Any answer to it answers every man's question about his coach.
+    let r = Reading {
+        acts: vec![Act::Deadline(w.today.add(3))],
+        hits: vec![Hit { on: a.who, item: Item::Pride, how: How::Respected }],
+        ..Reading::default()
+    };
+    let conv = said(sid, "I'll sit down with each of them this week and tell you by Friday.", r);
+    let t = conv.turn(&w, &room, &conv.said.reading);
+    let ans = t.crowd.as_ref().and_then(|c| c.answered.clone()).expect("answered");
+    assert!(ans.whole && ans.on == On::WholeStaff, "{ans:?}");
+    for &id in &ids[4..] {
+        assert!(ans.men.contains(&Them::Player(id)), "linebacker {id}: {ans:?}");
+    }
+    conv.apply(&mut w, &t);
+    talk::end(&mut w, sid);
+    assert!(!w.folk.live.persona.left.iter().any(|l| l.on.staff()), "{:?}", w.folk.live.persona.left);
+    // In his own room, with him at the board, nobody asks about him at all.
+    let wr = Pos::of(Position::WR);
+    let sid = crowd::start_position_room(&mut w, wr).expect("the receivers' room");
+    let s = w.folk.scenes.iter().find(|x| x.id == sid).unwrap().clone();
+    let room = group::room(&w, &s).expect("a room");
+    assert!(crowd::staff(&room).any(|x| x == c), "your receivers coach at the board");
+    let shared = floor::shared(&w, &room);
+    assert!(!shared.iter().any(|q| q.on == On::Holdover(c) || q.on == On::WholeStaff), "{shared:?}");
 }

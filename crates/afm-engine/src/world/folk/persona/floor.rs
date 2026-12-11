@@ -111,6 +111,11 @@ pub enum On {
     /// A coach the last staff left you, while you haven't said whether he
     /// stays (`talk::stakes::Holdover::OnTheLine`).
     Holdover(usize),
+    /// The staff you took over as a whole, while you haven't said who
+    /// stays: what a full room asks with your staff along the wall, so no
+    /// man asks about his own coach in front of him (GM5's staff in the
+    /// room).
+    WholeStaff,
     /// A new position coach (`Kind::NewCoach`).
     NewCoach(usize),
     /// The room at one spot changed (`Kind::RoomChanged`), by the position
@@ -141,6 +146,7 @@ impl On {
         let rest = match self {
             On::You => "you".to_string(),
             On::Holdover(c) => format!("holdover:{c}"),
+            On::WholeStaff => "staff".into(),
             On::NewCoach(c) => format!("coach:{c}"),
             On::Room(g) => format!("room:{g}"),
             On::System(off) => format!("system:{}", if *off { "offense" } else { "defense" }),
@@ -159,12 +165,17 @@ impl On {
     pub fn want(&self) -> WantKind {
         match self {
             On::You | On::Season | On::Game => WantKind::Winning,
-            On::Holdover(_) | On::NewCoach(_) | On::System(_) | On::Ahead => WantKind::Development,
+            On::Holdover(_) | On::WholeStaff | On::NewCoach(_) | On::System(_) | On::Ahead => WantKind::Development,
             On::Room(_) | On::Chart => WantKind::Role,
             On::Promise(..) => WantKind::Loyalty,
             On::Teammate(_) => WantKind::Friends,
             On::Money => WantKind::Money,
         }
+    }
+
+    /// About the staff you took over: one coach of it, or all of it.
+    pub fn staff(&self) -> bool {
+        matches!(self, On::Holdover(_) | On::WholeStaff)
     }
 
     /// The group the answer goes to, as one of the room's groups: a
@@ -282,15 +293,19 @@ pub fn open(w: &World, s: Option<&Scene>, room: &Room, reading: &Reading, words:
     if !opened && answers.is_none() {
         return None;
     }
-    let whole = answers.as_ref().is_some_and(|q| matches!(q.on, Some(On::Holdover(_)))) && whole_staff(words);
+    let whole = answers.as_ref().is_some_and(|q| match q.on {
+        Some(On::WholeStaff) => true,
+        Some(On::Holdover(_)) => whole_staff(words),
+        _ => false,
+    });
     let most = if crowd::big(room) { MAX_FULL } else { MAX_SMALL };
     let more = run(o) < most && (opened || !moves_on(reading));
     let mut questions = if more || opened || whole { shared(w, room) } else { Vec::new() };
     let reach = answers.as_ref().map(|q| reach(w, room, q, whole, &questions)).unwrap_or_default();
     // Once the staff is answered as a whole, no man asks about his own
-    // coach again this meeting.
+    // coach or the staff again this meeting.
     if whole || o.room_asks.iter().any(|a| a.whole) {
-        questions.retain(|q| !matches!(q.on, On::Holdover(_)));
+        questions.retain(|q| !q.on.staff());
     }
     let ask = if more { pick(w, s, room, o, &questions) } else { None };
     let held = if opened { held(w, room, reading, o, ask.as_ref()) } else { Vec::new() };
@@ -309,7 +324,7 @@ fn reach(w: &World, room: &Room, q: &Raised, whole: bool, questions: &[Shared]) 
         out.extend(q.men.iter().filter(|m| present.contains(m)).map(|m| (*m, item.clone())));
     }
     if whole {
-        for x in questions.iter().filter(|x| matches!(x.on, On::Holdover(_))) {
+        for x in questions.iter().filter(|x| x.on.staff()) {
             let item = item_of(&x.on);
             for (m, _) in &x.men {
                 if present.contains(m) && !out.iter().any(|y| y.0 == *m) {
@@ -514,9 +529,18 @@ pub fn shared(w: &World, room: &Room) -> Vec<Shared> {
         }
     }
     // The coaches the last staff left you, while you haven't said whether
-    // they stay: on the men each one coaches, a man close to him most.
+    // they stay: on the men each one coaches, a man close to him most. No
+    // man asks it with that coach in the room (GM5): at the board of a
+    // small room it waits for your office; along the wall of a full one it
+    // is the room's question about the staff as a whole.
+    let here: Vec<usize> = crowd::staff(room).collect();
+    let big = crowd::big(room);
     for (c, role) in folk::facts::assistants(w, team) {
         if talk::stakes::holdover(w, c) != Some(Holdover::OnTheLine) {
+            continue;
+        }
+        let in_room = here.contains(&c);
+        if in_room && !big {
             continue;
         }
         let name = coach_name(w, c);
@@ -540,8 +564,12 @@ pub fn shared(w: &World, room: &Room) -> Vec<Shared> {
             }
             let close = folk::bonds::close(w, id_of(i), Some(c));
             let stake = (HOLDOVER_SIZE * share * (0.75 + 0.5 * close)).min(1.0);
-            let bloc = On::Holdover(c).bloc(w);
-            push(&mut out, On::Holdover(c), Them::Player(id_of(i)), stake, bloc, words.clone());
+            let who = Them::Player(id_of(i));
+            if in_room {
+                push(&mut out, On::WholeStaff, who, stake, None, STAFF_WORDS.to_string());
+            } else {
+                push(&mut out, On::Holdover(c), who, stake, On::Holdover(c).bloc(w), words.clone());
+            }
         }
     }
     // You, new: how you'll run things, and the money under a new staff.
@@ -585,6 +613,10 @@ pub fn shared(w: &World, room: &Room) -> Vec<Shared> {
     }
     out
 }
+
+/// The room's question about the staff you took over, asked with it in the
+/// room.
+const STAFF_WORDS: &str = "what happens with the staff, and whether their coaches are staying on";
 
 /// One man on a shared point: the most it weighs on him, kept once.
 fn push(out: &mut Vec<Shared>, on: On, who: Them, stake: f32, bloc: Option<Bloc>, words: String) {
@@ -875,7 +907,7 @@ pub fn leave(w: &mut World, o: &Open) {
 /// a coach you took over.
 pub fn settle(w: &mut World, a: &Answered) {
     let m = &mut w.folk.live.persona.left;
-    for l in m.iter_mut().filter(|l| l.on == a.on || (a.whole && matches!(l.on, On::Holdover(_)))) {
+    for l in m.iter_mut().filter(|l| l.on == a.on || (a.whole && l.on.staff())) {
         l.men.retain(|x| !a.men.contains(x));
     }
     m.retain(|l| !l.men.is_empty());
@@ -888,6 +920,11 @@ pub fn settle(w: &mut World, a: &Answered) {
 pub fn holds(w: &World, on: &On) -> bool {
     match on {
         On::Holdover(c) => talk::stakes::holdover(w, *c) == Some(Holdover::OnTheLine),
+        On::WholeStaff => Team::seat(w).is_some_and(|t| {
+            folk::facts::assistants(w, t)
+                .into_iter()
+                .any(|(c, _)| talk::stakes::holdover(w, c) == Some(Holdover::OnTheLine))
+        }),
         On::NewCoach(c) => Team::seat(w).is_some_and(|t| super::makeup::coach_team(w, *c) == Some(t)),
         On::Teammate(id) => folk::person(w, *id).is_some(),
         On::Promise(words, made) => {

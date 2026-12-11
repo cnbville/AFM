@@ -304,7 +304,7 @@ pub fn advance(w: &mut World, scene: u32, room: &Room, t: &Turn, said: &Said, po
             // about the coach it took over, asked on any line before.
             if c.answered.as_ref().is_some_and(|x| x.whole) {
                 for a in o.room_asks.iter_mut() {
-                    if matches!(a.on, Some(super::super::floor::On::Holdover(_))) {
+                    if a.on.as_ref().is_some_and(super::super::floor::On::staff) {
                         a.answered = true;
                         a.whole = true;
                     }
