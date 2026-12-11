@@ -494,7 +494,18 @@ fn here(w: &World, i: usize, team: Team, old: Option<usize>, v: Voice, out: &mut
                     coaches.push(c);
                 }
             }
-            let names: Vec<String> = heads.iter().filter_map(|&h| w.coaches.get(h)).map(|c| c.name.clone()).collect();
+            // You, the coach, by "the coach" as everywhere on his card.
+            let you = w.career.as_ref().map(|k| k.coach);
+            let names: Vec<String> = heads
+                .iter()
+                .filter_map(|&h| {
+                    if Some(h) == you {
+                        Some("the coach".to_string())
+                    } else {
+                        w.coaches.get(h).map(|c| c.name.clone())
+                    }
+                })
+                .collect();
             let n = rows.len();
             let seasons = if n == 1 { "one season".to_string() } else { format!("{n} seasons") };
             let under = match names.len() {
@@ -504,7 +515,8 @@ fn here(w: &World, i: usize, team: Team, old: Option<usize>, v: Voice, out: &mut
                 k => format!(", under {k} head coaches: {}", crate::world::legacy::and_list(&names)),
             };
             out.push(format!("{} played {seasons} here{under}", upper_first(v.have())));
-            let count = |k: usize, one: &str, many: &str| if k == 1 { format!("one {one}") } else { format!("{k} {many}") };
+            let count =
+                |k: usize, one: &str, many: &str| if k == 1 { format!("one {one}") } else { format!("{k} {many}") };
             let g = crate::world::coach::Group::of(p.player.position);
             let side = (g != crate::world::coach::Group::Specialists).then(|| g.offense());
             let mut had: Vec<String> = Vec::new();
@@ -551,9 +563,7 @@ fn here(w: &World, i: usize, team: Team, old: Option<usize>, v: Voice, out: &mut
         (folk::bonds::Step::TrustsYou, _) => Some(format!("{} went to {name} with {} problems", v.him_cap(), v.his())),
         (folk::bonds::Step::InHisCorner, Voice::You) => Some(format!("{name} was in your corner, and you were in his")),
         (folk::bonds::Step::InHisCorner, Voice::Son) => Some(format!("{name} was in your son's corner")),
-        (folk::bonds::Step::Family, _) => {
-            Some(format!("{name} was {} to {}", crate::text::lower(kind.top()), v.him()))
-        }
+        (folk::bonds::Step::Family, _) => Some(format!("{name} was {} to {}", crate::text::lower(kind.top()), v.him())),
     };
     out.extend(bond);
 }

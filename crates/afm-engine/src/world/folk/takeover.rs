@@ -1311,7 +1311,8 @@ fn team_meeting_open(w: &mut World, s: &mut Scene, team: Team) {
     // meetings GM3): his own body language, the same the room list shows.
     // Before it every first meeting's captain sat "arms folded", whatever
     // he thought of you.
-    let room = super::persona::gameday::group::room(w, s).unwrap_or_else(|| super::persona::talk::channels::room_for(w, s));
+    let room =
+        super::persona::gameday::group::room(w, s).unwrap_or_else(|| super::persona::talk::channels::room_for(w, s));
     let leads = super::persona::crowd::leaders(w, Some(s), &room);
     let signs = super::persona::crowd::signs(w, &room, s.id, 0, &[], &[], &[], &leads);
     let first = captains.iter().find_map(|&c| {

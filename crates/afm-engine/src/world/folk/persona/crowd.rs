@@ -1938,6 +1938,11 @@ pub struct Shown {
     /// How strongly it shows: the scene names the men who show the most.
     #[serde(default)]
     pub size: f32,
+    /// The coach has spoken to him by name in this meeting: with the head
+    /// coach's eyes on him his phone stays away and his hood down for the
+    /// rest of it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub named: bool,
 }
 
 /// A draw for a man in a meeting, 0-1, the same each time the meeting is
@@ -1959,8 +1964,10 @@ fn draw(scene: u32, salt: u64, x: Them) -> f32 {
 /// lean toward the portal, the life point most on his mind and his ties to
 /// the man you replaced, shown as his makeup lets it (`HIDE_PRO`,
 /// `SHOW_TEMPER`, `SHOW_EGO`) with a roll of noise for the meeting
-/// (`SIGN_NOISE`). `before` holds the signs after the line before, for how
-/// long each has held. Players only.
+/// (`SIGN_NOISE`). A man the coach has spoken to by name in the meeting
+/// keeps his phone away and his hood down (`Shown.named`). `before` holds
+/// the signs after the line before, for how long each has held. Players
+/// only.
 #[allow(clippy::too_many_arguments)]
 pub fn signs(
     w: &World,
@@ -1994,6 +2001,12 @@ pub fn signs(
         let x = Them::Player(p.player.id);
         let stand = stands.iter().find(|s| s.who == x);
         let (last, how) = way_of(hits, x);
+        // A line to him by his own things (not the room's, his group's or a
+        // friend's), on this line or before in the meeting.
+        let named = before.iter().any(|b| b.who == x && b.named)
+            || hits.iter().any(|h| {
+                h.hit.on == x && !matches!(h.hit.item, Item::Room | Item::Group(_) | Item::Friend(_) | Item::Manner)
+            });
         let trust = talk::trust_of(w, x);
         let tie = takeover::tie_to_old(w, i, old);
         // What goes into it, each its own cause.
@@ -2022,13 +2035,13 @@ pub fn signs(
         let cooled = (-meeting).max(0.0);
         let hurt = (-SIGN_MOOD * p.mood).max(0.0) + if hurts(way) { cooled } else { 0.0 };
         let guard = SIGN_TIE * tie + (0.5 - trust).max(0.0) + if hurts(way) { 0.0 } else { cooled };
-        let (sign, why, size) = if away >= SIGN_PHONE {
+        let (sign, why, size) = if away >= SIGN_PHONE && !named {
             let why = match life_kind {
                 Some(k) if SIGN_LIFE * mind >= SIGN_PORTAL * lean => Cause::Life(k),
                 _ => Cause::Portal,
             };
             (Sign::PhoneOut, why, away)
-        } else if shows <= -SIGN_HOOD && pro < -HOOD_PRO {
+        } else if shows <= -SIGN_HOOD && pro < -HOOD_PRO && !named {
             (Sign::HoodUp, worst, -shows)
         } else if shows <= -SIGN_NOD {
             (if hurt > guard { Sign::EyesDown } else { Sign::ArmsFolded }, worst, -shows)
@@ -2051,7 +2064,7 @@ pub fn signs(
         };
         let with = if sign == Sign::Captain { captain } else { None };
         let since = before.iter().find(|b| b.who == x && b.sign == sign && b.with == with).map_or(line, |b| b.since);
-        out.push(Shown { who: x, sign, with, look: None, why, since, size });
+        out.push(Shown { who: x, sign, with, look: None, why, since, size, named });
         // The line's take as it shows on him.
         lasts.push(last * show * noise);
     }
@@ -2274,15 +2287,16 @@ pub fn sign_words(w: &World, s: &Shown) -> Option<String> {
 /// narration; his words fit it, and he can say why when the coach calls
 /// him on it.
 pub fn sign_card(w: &World, s: &Shown) -> Option<String> {
-    let old = || {
-        w.folk.takeover.as_ref().and_then(|t| t.old_coach).and_then(|o| w.coaches.get(o)).map(|c| c.name.clone())
-    };
+    let old =
+        || w.folk.takeover.as_ref().and_then(|t| t.old_coach).and_then(|o| w.coaches.get(o)).map(|c| c.name.clone());
+    // The head coach is he or she as you set your coach (`pronoun::you`).
+    let he = crate::world::pronoun::you(w).he();
     let why = match s.why {
         Cause::Meeting => "it's what the coach has said so far".to_string(),
-        Cause::Came => "it's how you came in today, before he said a word".to_string(),
+        Cause::Came => format!("it's how you came in today, before {he} said a word"),
         Cause::OldCoach => match old() {
-            Some(o) => format!("you were close to {o}, the man he replaced"),
-            None => "you were close to the man he replaced".to_string(),
+            Some(o) => format!("you were close to {o}, the man {he} replaced"),
+            None => format!("you were close to the man {he} replaced"),
         },
         Cause::Portal => "you've been looking at the transfer portal".to_string(),
         Cause::Life(k) => match k {
@@ -2295,7 +2309,7 @@ pub fn sign_card(w: &World, s: &Shown) -> Option<String> {
             claims::Kind::Wedding => "you're texting your wife".into(),
             _ => "something away from football is on your mind".into(),
         },
-        Cause::Unsure => "you're new and want to see which way he goes before you do".to_string(),
+        Cause::Unsure => "you're new and want to see which way the captain goes before you do".to_string(),
         Cause::Hides => "you keep what you feel off your face".to_string(),
     };
     let what = match s.sign {

@@ -715,6 +715,24 @@ fn replay_talks_on_the_real_model() {
                 }
                 let tags: Vec<String> = tags.iter().map(|(t, n)| format!("{t} {n}")).collect();
                 println!("  ROOM: {} ({})", room[0]["tag"].as_str().unwrap_or_default(), tags.join(", "));
+                // What the men show (GM3), counted: still men show nothing.
+                let mut signs: Vec<(String, usize)> = Vec::new();
+                for r in room.iter().skip(1) {
+                    let Some(t) = r["sign"].as_str() else { continue };
+                    let t = if t.starts_with("Traded a look") {
+                        "Traded a look"
+                    } else if t.starts_with("Watching ") {
+                        "Watching the captain"
+                    } else {
+                        t
+                    };
+                    match signs.iter_mut().find(|x| x.0 == t) {
+                        Some(x) => x.1 += 1,
+                        None => signs.push((t.to_string(), 1)),
+                    }
+                }
+                let signs: Vec<String> = signs.iter().map(|(t, n)| format!("{t} {n}")).collect();
+                println!("  SIGNS: {}", signs.join(", "));
             }
             let log = kept.log.lock().unwrap();
             for (label, user, said) in &log[before..] {

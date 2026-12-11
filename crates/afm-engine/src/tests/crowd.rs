@@ -766,6 +766,30 @@ fn a_phone_out_can_be_the_portal_or_a_sick_parent() {
     assert_ne!(shown(&after, looking).sign, crowd::Sign::PhoneOut, "{:?}", shown(&after, looking));
     let line = crowd::standouts(&w, &room, &signs, &after, &[], &[], &[]).unwrap_or_default();
     assert!(line.contains("puts his phone away") || line.contains("slides his phone"), "{line}");
+    // Spoken to by name, a man puts his phone away whatever is on his mind,
+    // and it stays away for the rest of the meeting.
+    let to_him = vec![Sized {
+        hit: Hit { on: worried, item: Item::Pride, how: How::Respected },
+        trust: 0.0,
+        mood: 0.0,
+        faded: false,
+    }];
+    let named = crowd::signs(&w, &room, sid, 1, &[], &to_him, &signs, &[]);
+    assert!(
+        shown(&named, worried).named && shown(&named, worried).sign != crowd::Sign::PhoneOut,
+        "{:?}",
+        shown(&named, worried)
+    );
+    let line = crowd::standouts(&w, &room, &signs, &named, &[], &[], &[]).unwrap_or_default();
+    assert!(line.contains("puts his phone away") || line.contains("slides his phone"), "{line}");
+    let later = crowd::signs(&w, &room, sid, 2, &[], &[], &named, &[]);
+    assert!(
+        shown(&later, worried).named && shown(&later, worried).sign != crowd::Sign::PhoneOut,
+        "{:?}",
+        shown(&later, worried)
+    );
+    // A line to the room as a whole names nobody: the portal's phone stays out.
+    assert_eq!(shown(&later, looking).sign, crowd::Sign::PhoneOut);
 }
 
 #[test]
@@ -840,6 +864,7 @@ fn a_mans_sign_is_kept_line_to_line_and_the_guess_reads_what_you_saw() {
         why: crowd::Cause::Meeting,
         since: 1,
         size,
+        named: false,
     };
     if let Some(o) = w.folk.live.persona.open.iter_mut().find(|o| o.scene == sid) {
         o.stands = vec![crowd::Stand { who: still, v: -0.08, up: None, down: None }];
