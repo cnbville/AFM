@@ -9,8 +9,14 @@
 //! backchannel; each later lane (IF2 to IF9) adds its own rows here. Lane
 //! IF2's rows are the acts people choose: by rule and level, by who, by era,
 //! the mistakes against the willful, the schemes still going, the donors
-//! paying now and the pending changes passed. It only reads: no world plays
-//! differently for it.
+//! paying now and the pending changes passed. Lane IF3's rows are who knew
+//! and who told: the knowers an act has, the leads by channel and by the
+//! teller's part, the months to a lead, the share of willful Level I and
+//! II acts out within four years and of mistakes within one, and the
+//! office's share beside the real self-reports. Lane IF4's rows are the
+//! offices by level and what the schools did with their leads (reported,
+//! sat on, waiting for you) and the head coaches' cover-ups. It only reads: no world
+//! plays differently for it.
 
 use afm_engine::calendar::Date;
 use afm_engine::calendar::infractions::{self as book, Body};
@@ -84,6 +90,78 @@ pub struct Measure {
     pub going: usize,
     /// The pending changes passed, with their day.
     pub passed: Vec<(&'static str, Date)>,
+    /// Lane IF3: the knowers an act has on average (its own people and
+    /// those drawn), the leads by channel (`CHANNELS`) and by the teller's
+    /// part (`PARTS`, the last none: the paper trail, the press on its own,
+    /// the law), and the median months from an act to its lead.
+    pub knowers_per_act: f64,
+    pub leads: usize,
+    pub leads_by_channel: [usize; CHANNELS.len()],
+    pub tellers: [usize; PARTS.len()],
+    pub months_to_lead: f64,
+    /// Willful Level I and II acts four years old or more, and those out
+    /// within four years; mistakes a year old or more, and those out within
+    /// one.
+    pub serious_old: usize,
+    pub serious_out: usize,
+    pub mistakes_old: usize,
+    pub mistakes_out: usize,
+    /// Lane IF4, the compliance offices: mean people and director rating
+    /// by level (`OFFICE_LEVELS`), and the teams counted.
+    pub office_people: [f64; 6],
+    pub office_director: [f64; 6],
+    pub offices: [usize; 6],
+    /// Leads to an office: found by it, told to it; what the school did
+    /// (reported, sat on, waiting for you); the head coaches' cover-ups.
+    pub office_found: usize,
+    pub office_told: usize,
+    pub reported: usize,
+    pub kept: usize,
+    pub waiting: usize,
+    pub cover_ups: usize,
+    /// Leads that reached a body, and those the school itself reported.
+    pub to_body: usize,
+    pub self_reported: usize,
+}
+
+/// The office's levels, as the support departments pay them.
+pub const OFFICE_LEVELS: [&str; 6] = ["Power 4", "Group of 5", "FCS", "Division II and below", "Division III", "NFL"];
+
+/// How a lead came out, as the measure counts them.
+pub const CHANNELS: [&str; 7] = [
+    "the body's own investigators",
+    "a knower to the body",
+    "the compliance office",
+    "a rival",
+    "the press",
+    "a record",
+    "the law",
+];
+
+/// The teller's part in the act.
+pub const PARTS: [&str; 6] = ["did it", "gained by it", "was there", "knew", "a rival who heard", "nobody: found"];
+
+fn channel(c: inf::Channel) -> usize {
+    match c {
+        inf::Channel::Enforcement => 0,
+        inf::Channel::Knower => 1,
+        inf::Channel::Office => 2,
+        inf::Channel::Rival => 3,
+        inf::Channel::Press => 4,
+        inf::Channel::Paper => 5,
+        inf::Channel::Law => 6,
+    }
+}
+
+fn part(p: Option<inf::Part>) -> usize {
+    match p {
+        Some(inf::Part::Did) => 0,
+        Some(inf::Part::Gained) => 1,
+        Some(inf::Part::There) => 2,
+        Some(inf::Part::Knew) => 3,
+        Some(inf::Part::Rival) => 4,
+        None => 5,
+    }
 }
 
 /// Who breaks rules, as the measure counts them.
@@ -214,8 +292,108 @@ fn acts_of(w: &World) -> Measure {
         mistakes_d1: acts.iter().filter(|a| !a.willful && d1(a)).count(),
         going: acts.iter().filter(|a| a.goes_on).count(),
         passed: w.infractions.passed.iter().map(|&(p, d)| (p.name(), d)).collect(),
-        ..Default::default()
+        ..leads_of(w)
     }
+}
+
+/// Lane IF3's rows: who knew and who told.
+fn leads_of(w: &World) -> Measure {
+    use afm_engine::world::infractions::knowers;
+    let acts = &w.infractions.acts;
+    let leads = &w.infractions.leads;
+    let known: Vec<usize> = acts.iter().filter(|a| a.date.is_some()).map(|a| knowers::knowers(a).len()).collect();
+    let mut by_channel = [0; CHANNELS.len()];
+    let mut tellers = [0; PARTS.len()];
+    let mut months: Vec<i32> = Vec::new();
+    let mut first: Vec<Option<Date>> = vec![None; acts.len()];
+    for l in leads {
+        by_channel[channel(l.channel)] += 1;
+        tellers[part(l.part)] += 1;
+        let k = l.act as usize;
+        if k < acts.len() && first[k].is_none() {
+            first[k] = Some(l.day);
+            months.push(knowers::when(&acts[k]).days_to(l.day) / 30);
+        }
+    }
+    months.sort_unstable();
+    let today = w.today;
+    let (mut serious_old, mut serious_out, mut mistakes_old, mut mistakes_out) = (0, 0, 0, 0);
+    for (k, a) in acts.iter().enumerate() {
+        if a.by == inf::Party::You || a.date.is_none() {
+            continue;
+        }
+        let d = knowers::when(a);
+        let out_in = |years: i32| first[k].is_some_and(|l| d.days_to(l) <= 365 * years);
+        if a.willful && book::rule(a.rule).weight != book::Weight::Minor && d.days_to(today) >= 4 * 365 {
+            serious_old += 1;
+            serious_out += out_in(4) as usize;
+        }
+        if !a.willful && d.days_to(today) >= 365 {
+            mistakes_old += 1;
+            mistakes_out += out_in(1) as usize;
+        }
+    }
+    Measure {
+        knowers_per_act: if known.is_empty() { 0.0 } else { known.iter().sum::<usize>() as f64 / known.len() as f64 },
+        leads: leads.len(),
+        leads_by_channel: by_channel,
+        tellers,
+        months_to_lead: months.get(months.len() / 2).map_or(0.0, |&m| m as f64),
+        serious_old,
+        serious_out,
+        mistakes_old,
+        mistakes_out,
+        ..offices_of(w)
+    }
+}
+
+/// Lane IF4's rows: the offices and what the schools did with their leads.
+fn offices_of(w: &World) -> Measure {
+    use afm_engine::world::departments;
+    use afm_engine::world::infractions::office;
+    use afm_engine::world::people::Who;
+    let mut m = Measure::default();
+    let teams = (0..w.programs.len())
+        .filter(|&j| w.programs[j].plays(w.year))
+        .map(Who::Prog)
+        .chain((0..w.clubs.len().min(w.nfl.len())).map(Who::Club));
+    for who in teams {
+        let o = office::of(w, who);
+        if o.director.rating == 0 {
+            continue;
+        }
+        let lvl = departments::level(w, who).min(5);
+        m.offices[lvl] += 1;
+        m.office_people[lvl] += o.people();
+        m.office_director[lvl] += o.director.rating as f64;
+    }
+    for l in 0..6 {
+        if m.offices[l] > 0 {
+            m.office_people[l] /= m.offices[l] as f64;
+            m.office_director[l] /= m.offices[l] as f64;
+        }
+    }
+    for l in &w.infractions.leads {
+        if l.channel == inf::Channel::Office {
+            if l.teller.is_none() {
+                m.office_found += 1;
+            } else {
+                m.office_told += 1;
+            }
+            match l.office {
+                Some(inf::Verdict::Reported) => m.reported += 1,
+                Some(inf::Verdict::Kept) => m.kept += 1,
+                Some(inf::Verdict::Yours) => m.waiting += 1,
+                None => {}
+            }
+        }
+        if l.to_body() {
+            m.to_body += 1;
+            m.self_reported += (l.channel == inf::Channel::Office) as usize;
+        }
+    }
+    m.cover_ups = w.infractions.acts.iter().filter(|a| a.covers.is_some()).count();
+    m
 }
 
 fn f(v: &serde_json::Value, path: &[&str]) -> f64 {
@@ -445,6 +623,46 @@ pub fn world_text(m: &Measure, r: &serde_json::Value) -> String {
         let (y, mo, dd) = d.parts();
         let _ = writeln!(s, "- passed: {name}, {y}-{mo:02}-{dd:02}");
     }
+    let _ = writeln!(s, "\n## Who knew and who told (lane IF3)");
+    let share = |a: usize, b: usize| if b > 0 { 100.0 * a as f64 / b as f64 } else { 0.0 };
+    let _ = writeln!(
+        s,
+        "- {:.1} knowers an act; {} leads, the median {:.0} months after the act",
+        m.knowers_per_act, m.leads, m.months_to_lead
+    );
+    let by: Vec<String> = CHANNELS
+        .iter()
+        .zip(m.leads_by_channel)
+        .filter(|&(_, n)| n > 0)
+        .map(|(name, n)| format!("{name} {n}"))
+        .collect();
+    let _ = writeln!(s, "- leads by channel: {}", if by.is_empty() { "none".into() } else { by.join(", ") });
+    let by: Vec<String> =
+        PARTS.iter().zip(m.tellers).filter(|&(_, n)| n > 0).map(|(name, n)| format!("{name} {n}")).collect();
+    let _ = writeln!(s, "- who told: {}", if by.is_empty() { "none".into() } else { by.join(", ") });
+    let _ = writeln!(
+        s,
+        "- willful Level I and II acts out within four years: {:.0}% of {}; mistakes out within a year: {:.0}% of {}",
+        share(m.serious_out, m.serious_old),
+        m.serious_old,
+        share(m.mistakes_out, m.mistakes_old),
+        m.mistakes_old
+    );
+    let _ = writeln!(s, "\n## The compliance offices (lane IF4)");
+    for (l, name) in OFFICE_LEVELS.iter().enumerate() {
+        if m.offices[l] > 0 {
+            let _ = writeln!(
+                s,
+                "- {name}: {} offices, {:.1} people, director {:.1}",
+                m.offices[l], m.office_people[l], m.office_director[l]
+            );
+        }
+    }
+    let _ = writeln!(
+        s,
+        "- leads to an office: {} it found itself, {} told to it; reported {}, sat on {}, waiting for you {}; cover-ups {}",
+        m.office_found, m.office_told, m.reported, m.kept, m.waiting, m.cover_ups
+    );
     let _ = writeln!(s, "\n## Beside real");
     let fb = &r["ncaa"]["football_cases_a_year"];
     let real_fb = (f(fb, &["2023-24"]) + f(fb, &["2024-25"])) / 2.0;
@@ -483,10 +701,21 @@ pub fn world_text(m: &Measure, r: &serde_json::Value) -> String {
         m.mistakes_d1 as f64 / years,
         f(&r["ncaa"]["calendar_2025"], &["d1_level_iii"])
     );
+    let _ = writeln!(
+        s,
+        "- self-reports: world {:.0}% of the leads that reached a body, real {:.0}% of possible violations self-reported (2025)",
+        share(m.self_reported, m.to_body),
+        100.0 * f(&r["ncaa"]["calendar_2025"], &["self_reported_share"])
+    );
+    let _ = writeln!(
+        s,
+        "- willful Level I and II acts out within four years: world {:.0}%, proposed about half (never countable in real life)",
+        share(m.serious_out, m.serious_old)
+    );
     let after = m.cases.iter().filter(|c| c.year >= 2025).count();
     let _ = writeln!(
         s,
-        "\nWhy: the built cases still come only from payments to recruits (a donor's since lane IF2). Cash nearly stops when NIL starts (July 2021) and comes back at half from July 2025, so {after} cases come from 2025 on; real enforcement kept deciding about the same number a year, with tampering, betting and NIL in place of booster cash. Lane IF2's other acts (tampering, NIL deals, betting, slips) wait for the knowers (IF3) and the office (IF4) to be found."
+        "\nWhy: the built cases still come only from payments to recruits (a donor's since lane IF2). Cash nearly stops when NIL starts (July 2021) and comes back at half from July 2025, so {after} cases come from 2025 on; real enforcement kept deciding about the same number a year, with tampering, betting and NIL in place of booster cash. Since lane IF3 a payment comes out through the men who know of it (or the press, the law, a rival) and the NCAA's case opens on a lead that holds up; the other acts come out as leads. Since lane IF4 a lead to a school's compliance office reaches the NCAA only when the school reports it (a Level III slip right away, a bigger break when the head coach says so), and the offices find slips themselves; the case (IF5) still waits."
     );
     s
 }

@@ -96,6 +96,7 @@ fn the_refusal_carries_its_consequence() {
         cost: "$1.0M dead money.".into(),
         back: "It can't be taken back.".into(),
         ok: "Release him".into(),
+        word: vec!["It breaks your word to Marcus Hill: that he starts this season.".into()],
     };
     let v: serde_json::Value = serde_json::from_str(&refusal(b, &s)).unwrap();
     let c = &v["confirm"];
@@ -104,6 +105,8 @@ fn the_refusal_carries_its_consequence() {
     for k in ["title", "what", "cost", "back", "ok"] {
         assert!(c[k].as_str().is_some_and(|x| !x.is_empty()), "{k} is empty");
     }
+    // The promises it would break ride on the same card (custom promises PW1).
+    assert_eq!(c["word"].as_array().map(Vec::len), Some(1));
 }
 
 /// Without a world nothing is asked: the command fails on its own words.

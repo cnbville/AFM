@@ -94,22 +94,343 @@ pub fn read(w: &World, s: &Scene, f: &Stated) -> Found {
     if STANDING.contains(&f.kind.as_str()) && (f.about.is_none() || f.about == Some(id)) {
         return Found::now(Truth::Later);
     }
+    let his = f.about.is_none() || f.about == Some(id);
     match f.kind.as_str() {
-        "record" => record(w, j, &v).map_or(Found::UNKNOWN, Found::now),
-        "nil_amount" | "money" if f.about.is_none() || f.about == Some(id) => money(w, i, j, transfer, &v),
+        "record" => record(w, i, j, &v).map_or(Found::UNKNOWN, Found::now),
+        "nil_amount" | "money" if his => money(w, i, j, transfer, &v),
         "status" => f.about.and_then(|a| status(w, i, j, a, &v)).map_or(Found::UNKNOWN, Found::now),
         // Who comes back at his spot, said as a number: the public roster.
         "depth_rank" | "role" | "snaps_share" if f.about.is_none() => {
             room(w, i, j, &v).map_or(Found::UNKNOWN, Found::now)
         }
+        // His own standing, which he knows as well as anyone (talk
+        // arguments item 2): his offers, his ranking, his own season.
+        "offers" if his && !transfer => offers(w, i, id, j, &v).map_or(Found::UNKNOWN, Found::now),
+        "ranking" if his => ranking(w, i, &v).map_or(Found::UNKNOWN, Found::now),
+        "stat" if his && !transfer => season(w, i, &v).map_or(Found::UNKNOWN, Found::now),
+        // Your program's record with young men at his spot: the public box
+        // scores.
+        "young_players" => young(w, i, j, &v).map_or(Found::UNKNOWN, Found::now),
         _ => Found::UNKNOWN,
     }
+}
+
+/// The words of a fact, lower case, letters and digits only.
+fn tokens(v: &str) -> Vec<String> {
+    v.split(|c: char| !(c.is_ascii_alphanumeric() || c == '\'' || c == ','))
+        .map(|x| x.trim_matches([',', '\'']).to_string())
+        .filter(|x| !x.is_empty())
+        .collect()
+}
+
+/// A count said in digits or words ("three", "12"), never "a" or "no".
+fn count_in(t: &[String]) -> Option<f64> {
+    t.iter().find_map(|x| {
+        if let Some(k) = WORDS.iter().position(|n| n == x) {
+            return (k > 0).then_some(k as f64);
+        }
+        match x.as_str() {
+            "couple" => Some(2.0),
+            "dozen" => Some(12.0),
+            // "40th", "1st"
+            _ => x.trim_end_matches(['s', 't', 'n', 'd', 'r', 'h']).replace(',', "").parse::<f64>().ok(),
+        }
+    })
+}
+
+fn truth(b: bool) -> Truth {
+    if b { Truth::True } else { Truth::False }
+}
+
+/// A level of college football a fact names.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Level {
+    PowerFour,
+    Fbs,
+    Fcs,
+    /// Division II, the NAIA, Division III and junior college.
+    Below,
+}
+
+impl Level {
+    fn holds(self, w: &World, k: usize) -> bool {
+        use crate::world::data::Division;
+        let p = &w.programs[k];
+        match self {
+            Level::PowerFour => p.division == Division::FBS && p.power_four(),
+            Level::Fbs => p.division == Division::FBS,
+            Level::Fcs => p.division == Division::FCS,
+            Level::Below => !matches!(p.division, Division::FBS | Division::FCS),
+        }
+    }
+}
+
+/// The levels a fact names, highest first.
+fn levels(t: &[String]) -> Vec<Level> {
+    let has = |x: &str| t.iter().any(|y| y == x);
+    let pair = |a: &str, b: &[&str]| t.windows(2).any(|p| p[0] == a && b.contains(&p[1].as_str()));
+    let mut out = Vec::new();
+    if has("p4")
+        || has("p5")
+        || has("sec")
+        || has("acc")
+        || pair("power", &["four", "4", "five", "5", "conference"])
+        || pair("big", &["ten", "12", "twelve"])
+    {
+        out.push(Level::PowerFour);
+    }
+    if has("fbs") || has("d1") || pair("i", &["a"]) || pair("division", &["i", "1", "one"]) {
+        out.push(Level::Fbs);
+    }
+    if has("fcs") || pair("i", &["aa"]) || pair("1", &["aa"]) {
+        out.push(Level::Fcs);
+    }
+    if has("d2")
+        || has("d3")
+        || has("naia")
+        || has("juco")
+        || pair("division", &["ii", "iii", "2", "3", "two", "three"])
+        || pair("junior", &["college"])
+    {
+        out.push(Level::Below);
+    }
+    out
+}
+
+/// Every school that has offered him: the last stage's offers and the
+/// early ones.
+fn his_offers(w: &World, i: usize) -> Vec<usize> {
+    let p = &w.people[i];
+    let mut out = p.cal.offers.clone();
+    for &(k, _) in &p.cal.early_offers {
+        if !out.contains(&k) {
+            out.push(k);
+        }
+    }
+    out
+}
+
+/// His offers, which he knows (talk arguments item 2): yours the only one
+/// at a level ("the only FBS school"), yours at a level above every other
+/// ("an FBS offer, the rest FCS"), the rest all at a level, none at a
+/// level, or a count. A count is his offers that many, yours included
+/// unless the words say "other".
+fn offers(w: &World, i: usize, id: u32, j: usize, v: &str) -> Option<Truth> {
+    let t = tokens(v);
+    let has = |x: &str| t.iter().any(|y| y == x);
+    let lv = levels(&t);
+    let at = |k: usize| lv.first().is_none_or(|l| l.holds(w, k));
+    let all = his_offers(w, i);
+    let yours = all.contains(&j) || crate::world::front_office::college::offered_here(w, id);
+    let others: Vec<usize> = all.into_iter().filter(|&k| k != j).collect();
+    let other = has("other") || has("others") || has("else") || has("rest");
+    // Two levels: yours at the higher, every other below it.
+    if lv.len() >= 2 {
+        return Some(truth(lv[0].holds(w, j) && !others.iter().any(|&k| lv[0].holds(w, k))));
+    }
+    if has("only") || has("lone") || has("sole") || v.contains("nobody else") || v.contains("no one else") {
+        return Some(truth(!others.iter().any(|&k| at(k))));
+    }
+    let n_others = others.iter().filter(|&&k| at(k)).count();
+    let n_all = n_others + usize::from(yours && at(j));
+    if has("no") || has("none") || has("zero") || v.contains("not a single") {
+        return Some(truth(if other { n_others == 0 } else { n_all == 0 }));
+    }
+    // A count, never a level's own number ("Big 12", "Division 1").
+    let counted: Vec<String> = t
+        .iter()
+        .enumerate()
+        .filter(|(k, _)| k.checked_sub(1).is_none_or(|k| !["big", "power", "pac", "division"].contains(&t[k].as_str())))
+        .map(|(_, x)| x.clone())
+        .collect();
+    if let Some(n) = count_in(&counted) {
+        return Some(truth(n as usize == if other { n_others } else { n_all }));
+    }
+    // "His other offers are (all) FCS".
+    if (has("all") || has("every") || other) && !lv.is_empty() && !others.is_empty() {
+        return Some(truth(others.iter().all(|&k| at(k))));
+    }
+    None
+}
+
+/// His ranking with the services, which he knows (talk arguments item 2):
+/// unranked, his stars, or his place in his class nationally (or at his
+/// position, when the words name it): "top 100" is true at 100 or better,
+/// a place within a tenth of it (two places at least).
+fn ranking(w: &World, i: usize, v: &str) -> Option<Truth> {
+    let p = &w.people[i];
+    let t = tokens(v);
+    let unranked =
+        ["unranked", "not ranked", "no stars", "no star", "isn't ranked", "not rated", "unrated", "zero stars"];
+    if unranked.iter().any(|x| v.contains(x)) {
+        return Some(truth(p.stars == 0));
+    }
+    if let Some(k) = t.iter().position(|x| x == "star" || x == "stars")
+        && let Some(n) = k.checked_sub(1).and_then(|k| count_in(&t[k..k + 1]))
+    {
+        return Some(truth(f64::from(p.stars) == n));
+    }
+    let n = count_in(&t)?;
+    let ranks = crate::world::scouting::services::class_ranks(w, p.class_of)?;
+    let pos = p.player.position;
+    let at_spot = v.contains("position") || spot_named(v, pos);
+    let mut place = 0usize;
+    let mut rank = None;
+    for &x in &ranks.ids {
+        let Some(k) = person(w, x) else { continue };
+        if at_spot && w.people[k].player.position != pos {
+            continue;
+        }
+        place += 1;
+        if x == p.player.id {
+            rank = Some(place as f64);
+            break;
+        }
+    }
+    let Some(r) = rank else { return Some(Truth::False) };
+    if t.iter().any(|x| x == "top") {
+        return Some(truth(r <= n));
+    }
+    Some(truth((r - n).abs() <= (n / 10.0).max(2.0)))
+}
+
+/// Whether the words name his position ("corners", "a quarterback").
+fn spot_named(v: &str, pos: crate::positions::Position) -> bool {
+    use crate::positions::Position as P;
+    let words: &[&str] = match pos {
+        P::QB => &["quarterback", "qb"],
+        P::RB => &["running back", "tailback", "rb"],
+        P::WR => &["receiver", "wideout", "wr"],
+        P::TE => &["tight end", "te"],
+        P::OT => &["tackle", "offensive line", "lineman", "linemen", "ot"],
+        P::IOL => &["guard", "center", "offensive line", "lineman", "linemen", "iol"],
+        P::EDGE => &["edge", "defensive end", "pass rusher", "de"],
+        P::DT => &["defensive tackle", "nose", "dt", "defensive line"],
+        P::LB => &["linebacker", "lb"],
+        P::CB => &["corner", "cornerback", "defensive back", "cb", "db"],
+        P::S => &["safety", "safeties", "defensive back", "db"],
+        P::K => &["kicker"],
+        P::P => &["punter"],
+        P::LS => &["snapper"],
+    };
+    let t = tokens(v);
+    words.iter().any(|x| {
+        if x.contains(' ') { v.contains(x) } else { t.iter().any(|y| y == x || y.trim_end_matches('s') == *x) }
+    })
+}
+
+/// His own last high school season, which he knows (talk arguments item
+/// 2): the number said against his line. Under it is modesty; over it by
+/// more than a tenth (and one) is false.
+fn season(w: &World, i: usize, v: &str) -> Option<Truth> {
+    use crate::positions::Position as P;
+    use crate::world::hs_year::HsStat as S;
+    let p = &w.people[i];
+    let line = p.hs_lines.iter().max_by_key(|l| l.year)?;
+    let t = tokens(v);
+    let has = |x: &str| t.iter().any(|y| y.starts_with(x));
+    let run = has("rush") || has("run") || has("ground");
+    let pass = has("pass") || has("throw") || has("threw");
+    let rec = has("receiv") || has("catch");
+    let pos = p.player.position;
+    let by_pos = |qb: S, rb: S, wr: S| match pos {
+        P::QB => Some(qb),
+        P::RB => Some(rb),
+        P::WR | P::TE => Some(wr),
+        _ => None,
+    };
+    let stat = if has("sack") {
+        Some(S::Sacks)
+    } else if has("tfl") || v.contains("for loss") {
+        Some(S::Tfl)
+    } else if has("tackle") {
+        Some(S::Tackles)
+    } else if has("interception") || has("pick") {
+        Some(if pos == P::QB { S::Int } else { S::Ints })
+    } else if has("yard") {
+        if run {
+            Some(S::RushYds)
+        } else if pass {
+            Some(S::PassYds)
+        } else if rec {
+            Some(S::RecYds)
+        } else {
+            by_pos(S::PassYds, S::RushYds, S::RecYds)
+        }
+    } else if has("touchdown") || has("td") {
+        if run {
+            Some(S::RushTd)
+        } else if pass {
+            Some(S::PassTd)
+        } else if rec {
+            Some(S::RecTd)
+        } else {
+            by_pos(S::PassTd, S::RushTd, S::RecTd)
+        }
+    } else if has("reception") || has("catches") {
+        Some(S::Rec)
+    } else if has("carries") {
+        Some(S::Rush)
+    } else {
+        None
+    }?;
+    let n = count_in(&t)?;
+    let real = line.get(stat);
+    Some(truth(n <= real * 1.1 + 1.0))
+}
+
+/// Your program's record with young men at his spot, as the box scores show
+/// it (talk arguments item 2): first- and second-year men at his position
+/// on your roster who started or played in your last season. "We play young
+/// guys" is true when one did, false when young men were there and none
+/// played; a count is true up to the number who did (who started, when the
+/// words say start); "young guys wait their turn here" is true when none
+/// did. Nothing to judge by (no season on the record, no young men at his
+/// spot) can't be checked.
+fn young(w: &World, i: usize, j: usize, v: &str) -> Option<Truth> {
+    use crate::player::PlayingTime as T;
+    let last = w.programs[j].seasons.last()?.year;
+    let pos = w.people[i].player.position;
+    let young: Vec<usize> = w.programs[j]
+        .roster
+        .iter()
+        .copied()
+        .filter(|&k| {
+            let q = &w.people[k];
+            k != i && q.player.position == pos && matches!(crate::world::eligibility::school_year(q, last), 1 | 2)
+        })
+        .collect();
+    let role = |k: &usize| w.people[*k].last_role;
+    let started = young.iter().filter(|k| role(k) == Some(T::Starter)).count();
+    let played = young.iter().filter(|k| matches!(role(k), Some(T::Starter | T::Rotation))).count();
+    let t = tokens(v);
+    let waits = [
+        "wait their turn",
+        "wait your turn",
+        "don't play",
+        "doesn't play",
+        "won't play",
+        "never play",
+        "rarely play",
+        "sit and learn",
+    ];
+    if waits.iter().any(|x| v.contains(x)) {
+        return Some(truth(played == 0));
+    }
+    if let Some(n) = count_in(&t) {
+        let real = if t.iter().any(|x| x.starts_with("start")) { started } else { played };
+        return Some(truth(n as usize <= real));
+    }
+    if young.is_empty() {
+        return None;
+    }
+    Some(truth(played > 0))
 }
 
 /// The public record: national and conference titles, last season's
 /// record, draft picks (every pick on the program's record, the most a
 /// coach could mean), first-rounders.
-fn record(w: &World, j: usize, v: &str) -> Option<Truth> {
+fn record(w: &World, i: usize, j: usize, v: &str) -> Option<Truth> {
     let p = &w.programs[j];
     if let Some((won, lost)) = win_loss(v) {
         let last = p.seasons.last()?;
@@ -125,6 +446,11 @@ fn record(w: &World, j: usize, v: &str) -> Option<Truth> {
     let has = |x: &[&str]| x.iter().any(|k| v.contains(k));
     let truth = if has(&["first round", "first-round", "1st round", "first rounder", "first-rounder"]) {
         p.draft_picks.iter().filter(|x| x.1 == 1).count() as f64
+    } else if has(&["draft", "pick", "nfl", "pros", "the league"]) && spot_named(v, w.people[i].player.position) {
+        // Picks at his spot (talk arguments item 2): the fact sheet's ten
+        // years of them.
+        let sheet = claims::recruit(w, i, j, Ear::Himself);
+        sheet.get(Kind::PicksAtPosition).and_then(|pt| pt.get("picks")).and_then(|x| x.parse().ok()).unwrap_or(0.0)
     } else if has(&["draft", "pick", "nfl", "pros", "the league"]) {
         p.draft_picks.len() as f64
     } else if has(&["conference"]) {
@@ -144,7 +470,9 @@ fn money(w: &World, i: usize, j: usize, transfer: bool, v: &str) -> Found {
     let Some(n) = dollars(v) else { return Found::UNKNOWN };
     let offer = if transfer { portal::place(w, i, j).1 } else { crate::world::recruiting::offer_money(w, j, i) };
     if n <= offer * (1.0 + MONEY_SLACK) + 1000.0 {
-        Found::now(Truth::True)
+        // True, but he only sees it on its day: until then it rests on his
+        // trust in you (talk arguments item 2).
+        Found { truth: Truth::True, sees: Some(money_day(w, i, transfer)) }
     } else {
         Found { truth: Truth::False, sees: Some(money_day(w, i, transfer)) }
     }

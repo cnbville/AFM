@@ -1,0 +1,44 @@
+name: Sign check
+# Signing day and the January portal measured on a world (sanity check J15;
+# the measure of PRs 848 and 852 in docs/trials/january-portal-commitments.md):
+# one world on the stand-in, played on from the morning after the Super Bowl
+# to the day after the next signing day, with `sign_check`'s read-outs. A
+# full-size world (scale 1.0, 3 years of history) takes 2 to 3 hours on one
+# machine (a 25-30 minute compile, then 1 h 45 min to 2 h 20 min for the
+# world); a thread's container restarts too often to hold it. By hand only
+# (Actions, Sign check, Run workflow): it is a world run, so it needs Cain's
+# cost yes. The output is in the run's summary and its artifact.
+on:
+  workflow_dispatch:
+    inputs:
+      scale:
+        description: "World scale"
+        default: "1.0"
+      years:
+        description: "Years of history"
+        default: "3"
+      seed:
+        description: "Seed (a new one: see the seeds taken in project memory)"
+        default: "521"
+jobs:
+  world:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make room
+        run: .github/scripts/make-room.sh
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Compile
+        run: cargo build --release --bin sign_check
+      - name: The world
+        run: |
+          ./target/release/sign_check "${{ inputs.scale }}" "${{ inputs.years }}" "${{ inputs.seed }}" 2>&1 | tee sign-check.txt
+          { echo '```'; grep -v "^by program" sign-check.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sign-check
+          path: sign-check.txt
+          retention-days: 14

@@ -4,8 +4,9 @@
 //! your waiver claims, decided in the league's claim order by the
 //! market's own `claims`.
 
-use crate::calendar::Date;
+use crate::calendar::{Date, Moment, Weekday, zone};
 use crate::world::World;
+use crate::world::clock::hour;
 use crate::world::pro::{self, Status, money, squad};
 
 use super::Duty;
@@ -266,6 +267,36 @@ pub(crate) fn seat_claim(w: &World, t: usize, i: usize, limit: usize) -> Option<
         return None;
     }
     Some(if full { drop } else { None })
+}
+
+/// When a claim on a man on the wire is decided: 4 PM ET the day after he
+/// was waived, as the real claim period has it (`held_on_wire`,
+/// `pro::market::claims`), or the next 4 PM when the desk has no day for
+/// him.
+pub fn claim_due(w: &World, id: u32) -> Moment {
+    let at = |d: Date| zone::moment(d, hour::DEADLINE);
+    if let Some(&(_, d)) = w.front_office.roster.wire.iter().find(|x| x.0 == id) {
+        return at(d.add(1));
+    }
+    let today = at(w.today);
+    if w.now() < today { today } else { at(w.today.add(1)) }
+}
+
+/// When a change to the squad players you protect takes hold: the next
+/// Tuesday's moves (11 AM ET), when other clubs sign squad players to their
+/// 53 (`pro::squad::poach`), from cutdown day to the Super Bowl. None once
+/// the season is over: squads form again at the next cutdown.
+pub fn protect_from(w: &World) -> Option<Moment> {
+    let now = w.now();
+    let mut d = w.today.max(w.dates.cutdown.date);
+    while d <= w.dates.super_bowl {
+        let at = zone::moment(d, hour::WIRE);
+        if d.weekday() == Weekday::Tue && at > now {
+            return Some(at);
+        }
+        d = d.add(1);
+    }
+    None
 }
 
 /// Puts in (or takes back) a waiver claim.

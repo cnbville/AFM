@@ -17,7 +17,51 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
-    v: "0.2.891", date: "10 Dec", title: "NFL front offices hear their coaches before free agency (logic lane L4) and 2 more",
+    v: "0.2.927", date: "11 Dec", title: "Keep class places open for the January window and 7 more",
+    notes: [
+      "Everyone you talk to now knows where they stand, not just your coordinators. A graduate assistant keeps his head down, a coach out of work owns his record to land the job, and an official won't be argued off his call.",
+      "Graduate assistants, analysts and your support staff weigh their own position before they ask you for anything.",
+      "Coaches you interview know whether they need the job or the job needs them, and talk that way.",
+      "High school coaches, a recruit's trainer and feeder coaches know what their players are worth to you.",
+      "Draft prospects read where the boards have them: press a late pick on his flaws at the combine and it hits home.",
+      "Officials and compliance speak for the rules, and everyone keeps the respect a head coach gets.",
+    ],
+  },
+  {
+    v: "0.2.918", date: "11 Dec", title: "In-state searches: college searches call and weigh coaches who know their state and 17 more",
+    notes: [
+      "Rule-breaking in the world now comes out the way it really does: through the people who know. A booster who feels cheated, a former assistant with a grudge or a reporter can bring a program down.",
+      "Everyone who knows about a broken rule keeps it or tells, by their character and where they stand now.",
+      "Former staff with a grudge, players who transferred out and boosters who were cut off talk the most.",
+      "Reporters break stories about serious violations at big programs and NFL clubs in the news.",
+      "NCAA penalty stories now say how the case came out.",
+      "A ghost transfer from 2026 on is always found, because it's on the portal's record.",
+    ],
+  },
+  {
+    v: "0.2.896", date: "10 Dec", title: "Promises in your own words (custom promises PW1) and 4 more",
+    notes: [
+      "The coaches on your staff now know where they stand when you sit down with them. A coordinator coming off a bad season owns his numbers instead of arguing, and everyone talks to you with the respect a head coach gets.",
+      "A coach on your staff weighs his own hand before a talk: his record against what this level expects, whether his deal is ending, whether anyone else wants him and who decides his future.",
+      "Press him on his numbers when they're bad and it hits home: he owns it, and asking costs you no trust.",
+      "A coach with a weak hand asks for nothing and will take a smaller deal to keep his job. One with a strong record still pushes back.",
+      "Respect for you as head coach runs through every talk, in each person's own way, and wears thin only when the relationship has turned nasty.",
+      "Zone defenders now grab, shove and get flagged like real ones, so the flags you see on pass plays come from every coverage, not just man.",
+    ],
+  },
+  {
+    v: "0.2.891", date: "10 Dec", title: "NFL front offices hear their coaches before free agency (logic lane L4)",
+    notes: [
+      "NFL clubs now listen to their coaches before free agency. Veterans the staff won't keep are released in the spring, so more real names reach the market when the league year opens.",
+      "Clubs release the men their coaches have moved on from before free agency, when letting him go frees real cap room.",
+      "Cheap depth players stay through camp and face the August cut, as on real clubs.",
+      "Clubs no longer restructure a deal to find room for a man they plan to release.",
+      "Cap cuts count room the way the offseason books do, so clubs clear what they need.",
+      "Every club makes its spring and cutdown calls on the same morning, against the same league.",
+    ],
+  },
+  {
+    v: "0.2.890", date: "10 Dec", title: "People name the projection (developer's loop lane DL1) and 1 more",
     notes: [
       "Running backs now win their fights after contact on their own legs, balance and power. A tough back breaks tackles week after week, whoever blocks for him.",
       "A back's yards after first contact now depend on his own leg drive, balance, strength and elusiveness as much as on the tackler's skill.",

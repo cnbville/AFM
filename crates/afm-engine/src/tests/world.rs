@@ -144,9 +144,11 @@ fn big_results_boost_reputation_massively_and_assistants_move_slower() {
     let mut champ = base.clone();
     let mut plain = base.clone();
     let mut assistant = base.clone();
-    champ.update_reputation(0.2, TitleKind::Conference, 0.0, true, 0.5);
-    plain.update_reputation(0.2, TitleKind::None, 0.0, true, 0.5);
-    assistant.update_reputation(0.2, TitleKind::Conference, 0.0, false, 0.5);
+    // An FCS coach's seasons, as the trade sees FCS work.
+    let fcs = crate::world::coach::seen_at(CoachTier::Fcs);
+    champ.update_reputation(0.2, TitleKind::Conference, 0.0, true, 0.5, fcs);
+    plain.update_reputation(0.2, TitleKind::None, 0.0, true, 0.5, fcs);
+    assistant.update_reputation(0.2, TitleKind::Conference, 0.0, false, 0.5, fcs);
     assert!(champ.reputation - plain.reputation >= 2.0);
     assert!(assistant.reputation - base.reputation < champ.reputation - base.reputation);
     // Recency bias: last season outweighs the one before.
@@ -168,8 +170,8 @@ fn a_title_above_the_roster_raises_a_coach_more_than_one_as_expected() {
     let mut riser = base.clone();
     favorite.recent = vec![0.02];
     riser.recent = vec![0.25];
-    favorite.title_reputation(TitleKind::National, true, 1.0);
-    riser.title_reputation(TitleKind::National, true, 0.3);
+    favorite.title_reputation(TitleKind::National, true, 1.0, crate::world::coach::Seen::TOP);
+    riser.title_reputation(TitleKind::National, true, 0.3, crate::world::coach::Seen::TOP);
     assert!(riser.reputation - base.reputation > 2.0 * (favorite.reputation - base.reputation));
     riser.recent = vec![0.3, 0.25, 0.3];
     favorite.recent = vec![0.0, 0.05, 0.0];

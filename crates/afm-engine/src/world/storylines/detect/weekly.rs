@@ -1186,11 +1186,18 @@ fn conference_races(w: &mut World, d: Date) {
     for (conf, a, b) in opens {
         let (ta, tb) = (TeamKey::College(a as u32), TeamKey::College(b as u32));
         let code = conf.bytes().fold(0u64, |h, x| h.wrapping_mul(31).wrapping_add(x as u64));
+        // A league without a title game (the Power 4 from 2027) is decided
+        // on the regular season's last Saturday.
+        let due = if crate::calendar::rules::conference_rules(&conf, year).1 {
+            w.dates.conference_championships
+        } else {
+            w.dates.fbs_regular_end
+        };
         let s = team_spot(w, K::ConferenceRace, ta, subj(code & 0xFFFF_FFFF, year as u64))
             .other(tb)
             .rival(Who::Team(tb))
             .word(conf)
-            .due(w.dates.conference_championships)
+            .due(due)
             .public();
         tell(w, s);
     }

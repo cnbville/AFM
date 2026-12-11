@@ -477,6 +477,15 @@ fn fill_conference(members: &[usize], g: u32, opp: &[HashSet<usize>], seed: u64)
     new
 }
 
+/// Whether a league's members end their regular season a week early to
+/// play its title game on the last Saturday (the Group of 6 from 2027).
+pub(crate) fn early_finish(conf: &str, season: i32) -> bool {
+    crate::calendar::anchors::cfb_postseason(season) == crate::calendar::CfbPostseason::TwentyFourTeam
+        && !crate::calendar::rules::power_four(conf)
+        && !independent(conf)
+        && conference_rules(conf, season).1
+}
+
 fn independent(conf: &str) -> bool {
     conf.contains("Independent")
 }
@@ -498,6 +507,17 @@ pub(crate) fn build(w: &World, season: i32, y: &YearDates) -> Vec<Game> {
         games: Vec::new(),
     };
     let by_name: HashMap<&str, usize> = w.programs.iter().map(|p| (p.real_name.as_str(), p.id)).collect();
+    // From 2027 a Group of 6 league that keeps its title game plays it on
+    // the regular season's last Saturday, so its members finish a week
+    // early: each gives up one of its two open weeks (Cain 2026-12-10).
+    if crate::calendar::anchors::cfb_postseason(season) == crate::calendar::CfbPostseason::TwentyFourTeam {
+        let last = last_week(Division::FBS, y);
+        for p in w.programs.iter().filter(|p| p.division == Division::FBS && p.fields_games(season)) {
+            if early_finish(&p.conference, season) {
+                b.busy[p.id][last] = true;
+            }
+        }
+    }
 
     // --- Rivalries in their slots (A28) ----------------------------------------------
     let mut rivalry_week_taken = vec![false; np];
@@ -704,12 +724,23 @@ pub(crate) fn build(w: &World, season: i32, y: &YearDates) -> Vec<Game> {
                                     || pass == 1)
                         })
                         .map(|j| {
+                            use super::finance::college::tier;
                             let miles = geo::miles(w.programs[i].state, w.programs[j].state);
                             // A date filled late is a bought game, rarely
-                            // two Power 4 schools (realism audit item 19).
-                            let power = super::finance::college::tier(w, i, season) == 0
-                                && super::finance::college::tier(w, j, season) == 0;
-                            let far = if power && pass == 0 { 1500.0 } else { 0.0 };
+                            // two Power 4 schools (realism audit item 19);
+                            // from 2027 a Power 4 school short of the
+                            // qualifying standard looks for Power 4 schools
+                            // and Notre Dame first.
+                            let power = tier(w, i, season) == 0 && tier(w, j, season) == 0;
+                            let need = super::deals::qualifying_need(w, i, season);
+                            let short = need > 0
+                                && (b.opp[i].iter().filter(|&&q| tier(w, q, season) == 0).count() as u32) < need;
+                            let far = match (short, tier(w, j, season) == 0) {
+                                (true, true) => -3000.0,
+                                (true, false) => 3000.0,
+                                _ if power && pass == 0 => 1500.0,
+                                _ => 0.0,
+                            };
                             (miles + far + 1500.0 * b.key(i as u64 * 131 + j as u64, season as u64 ^ pass), j)
                         })
                         .collect();
@@ -1050,5 +1081,68 @@ mod tests {
                 eprintln!("{d:?} games per team {hist:?}");
             }
         }
+    }
+
+    /// The 24-team playoff's schedules (2027 on): a Group of 6 league that
+    /// keeps its title game finishes a week early, so the title game can be
+    /// on the last Saturday, and a Power 4 school plays 10 qualifying games
+    /// (league games and Power 4 schools or Notre Dame).
+    #[test]
+    fn schedules_meet_the_24_team_standards() {
+        use crate::world::finance::college::tier;
+        let mut w = World::empty(WorldOptions {
+            scale: 0.01,
+            history_years: 0,
+            start_year: 2026 + crate::world::SPIN_UP_YEARS as i32,
+            ..Default::default()
+        });
+        w.deals.clear();
+        for now in 2021..=2030 {
+            w.year = now;
+            crate::world::deals::top_up(&mut w);
+        }
+        w.year = 2031;
+        let y = YearDates::new(2031);
+        let games = build(&w, 2031, &y);
+        let last = y.cfb_weeks[last_week(Division::FBS, &y)];
+        assert_eq!(last, Date::ymd(2031, 11, 29));
+        let fbs: Vec<usize> =
+            w.programs.iter().filter(|p| p.division == Division::FBS && p.fields_games(2031)).map(|p| p.id).collect();
+        let (mut early, mut met, mut power) = (0, 0, 0);
+        for &p in &fbs {
+            let conf = &w.programs[p].conference;
+            let mine: Vec<&Game> = games.iter().filter(|g| g.involves(p)).collect();
+            if early_finish(conf, 2031) {
+                early += 1;
+                // Army-Navy comes the week after (Army and Navy are in the American).
+                assert!(
+                    mine.iter().all(|g| g.date < last.add(-6) || g.date > last),
+                    "{} plays in the title games' week",
+                    w.programs[p].real_name
+                );
+                assert!(mine.len() >= 11, "{} plays {}", w.programs[p].real_name, mine.len());
+            }
+            if crate::calendar::rules::power_four(conf) {
+                power += 1;
+                let q = mine.iter().filter(|g| g.conference || tier(&w, g.opponent(p), 2031) == 0).count() as u32;
+                met += (q >= crate::calendar::rules::QUALIFYING_GAMES) as u32;
+                if q < crate::calendar::rules::QUALIFYING_GAMES {
+                    let c = mine.iter().filter(|g| g.conference).count();
+                    let opps: Vec<(String, u8)> = mine
+                        .iter()
+                        .filter(|g| !g.conference)
+                        .map(|g| (w.programs[g.opponent(p)].real_name.clone(), tier(&w, g.opponent(p), 2031)))
+                        .collect();
+                    eprintln!("short: {} ({conf}) {} games, {c} league, {opps:?}", w.programs[p].real_name, mine.len());
+                }
+            }
+        }
+        assert!(early > 20, "{early} Group of 6 teams with a title game");
+        let share = met as f64 / power.max(1) as f64;
+        eprintln!("Power 4 schools with 10 qualifying games: {met} of {power}");
+        assert!(share >= 0.9, "{met} of {power} Power 4 schools meet the standard");
+        let id = |n: &str| w.programs.iter().find(|p| p.real_name == n).unwrap().id;
+        let an = games.iter().find(|g| g.involves(id("Army")) && g.involves(id("Navy"))).unwrap();
+        assert_eq!(an.date, Date::ymd(2031, 12, 6), "Army-Navy on the first Saturday of December");
     }
 }

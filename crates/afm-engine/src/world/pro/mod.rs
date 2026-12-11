@@ -13,6 +13,7 @@ pub mod bargain;
 pub mod cfl;
 pub mod games;
 pub mod honors;
+pub mod kicks;
 pub mod leagues;
 pub mod market;
 pub mod money;
@@ -490,7 +491,8 @@ pub(crate) fn rebuild(w: &mut World) {
 /// on him.
 pub(crate) fn grade(w: &World, t: usize, i: usize) -> f64 {
     let p = &w.people[i];
-    let ovr = p.player.overall();
+    // A kicker's kicks count with his rating (realism audit item 18).
+    let ovr = kicks::seen(w, i);
     let seasons = p.pro.as_ref().map_or(0, |c| c.seasons.len()) as f64;
     let skill = w.nfl.get(t).map_or(10.0, |x| x.draft_skill);
     let sd = crate::career::draft_board_noise(skill) * 0.6 / (1.0 + 0.4 * seasons);
@@ -546,6 +548,7 @@ pub(crate) fn mirror(w: &mut World) {
             let k = pos.index();
             let slots = depth_slots(pos);
             for (slot, &i) in w.clubs[t].depth.get(k).map_or(&[][..], |v| v.as_slice()).iter().enumerate() {
+                let rating = kicks::seen(w, i);
                 let p = &w.people[i].player;
                 let role = if slot < slots.starters {
                     PlayingTime::Starter
@@ -554,13 +557,7 @@ pub(crate) fn mirror(w: &mut World) {
                 } else {
                     PlayingTime::Backup
                 };
-                lists[k].push(Member {
-                    rating: p.overall(),
-                    age: p.age,
-                    id: Some(i as u32),
-                    role: Some(role),
-                    depth: None,
-                });
+                lists[k].push(Member { rating, age: p.age, id: Some(i as u32), role: Some(role), depth: None });
             }
         }
         for &i in &w.clubs[t].roster {
@@ -568,7 +565,7 @@ pub(crate) fn mirror(w: &mut World) {
             if p.pro.as_ref().is_some_and(|c| c.status == Status::PracticeSquad) {
                 let k = p.player.position.index();
                 lists[k].push(Member {
-                    rating: p.player.overall(),
+                    rating: kicks::seen(w, i),
                     age: p.player.age,
                     id: Some(i as u32),
                     role: Some(PlayingTime::PracticeSquad),
@@ -1116,7 +1113,8 @@ fn fill_holes(w: &mut World, d: Date, full: bool) {
 /// The best unsigned player at a position, or, when the street has nobody,
 /// one from another league (see `fill_holes`).
 fn street_or_new(w: &mut World, pos: Position) -> usize {
-    // The best by rating, the later one on a tie, on all cores.
+    // The best by the league's read of him (a kicker's kicks count), the
+    // later one on a tie, on all cores.
     use rayon::prelude::*;
     let street = (0..w.people.len())
         .into_par_iter()
@@ -1127,7 +1125,7 @@ fn street_or_new(w: &mut World, pos: Position) -> usize {
                 && p.pro.as_ref().is_some_and(|c| c.status == Status::FreeAgent && !c.on_waivers)
                 && !w.market.pending.iter().any(|x| x.person == i)
         })
-        .map(|i| (w.people[i].player.overall(), i))
+        .map(|i| (kicks::seen(w, i), i))
         .max_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
     if let Some((_, i)) = street {
         return i;
@@ -1303,6 +1301,7 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
                 // year's deals), then its pay ladders: the veterans by
                 // position after last season.
                 market::set_shares(w);
+                kicks::fill_rates(w);
                 market::set_ladders(w);
                 // Cap cuts and restructures start right after the season, so teams
                 // can talk with their own free agents (real: February into March).
@@ -1417,14 +1416,10 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
         hour::MARKET => {
             // The market: every day from the tampering window to two weeks into
             // the league year, then twice a week until camp.
-            let opened = y.tampering_open.map_or(y.league_year.date, |m| m.date);
-            if d >= opened && d < y.veterans_report {
-                let days = y.league_year.date.days_to(d);
-                if days <= 14 || matches!(d.weekday(), crate::calendar::Weekday::Tue | crate::calendar::Weekday::Fri) {
-                    super::clock::timed("pro market", || market::market_day(w, d));
-                    super::clock::timed("pro sheets", || market::offer_sheets(w, d));
-                    changed = true;
-                }
+            if market::opens_on(&y, d) {
+                super::clock::timed("pro market", || market::market_day(w, d));
+                super::clock::timed("pro sheets", || market::offer_sheets(w, d));
+                changed = true;
             }
         }
         hour::SHOW => {
@@ -1696,8 +1691,8 @@ fn set_carryover(w: &mut World) {
 }
 
 /// What a free agent asks for a year and for how long: his market price
-/// by grade and age (the league's consensus grade, his overall), at least
-/// the minimum for his seasons.
+/// by grade and age (the league's consensus grade, his overall, a kicker's
+/// with his kicks), at least the minimum for his seasons.
 /// The ask comes down the longer nobody calls: about 4% a week from the
 /// opening of the league year, and in season for each week unsigned
 /// (proposed, not confirmed until topic 5's market replaces it).
@@ -1705,7 +1700,7 @@ pub(crate) fn ask(w: &World, i: usize, year: i32, d: Date) -> (f64, u32) {
     let p = &w.people[i];
     let c = p.pro.as_ref();
     let credited = c.map_or(0, |c| c.credited);
-    let g = p.player.overall();
+    let g = kicks::seen(w, i);
     let weeks = (w.dates.league_year.date.days_to(d).max(0) / 7) as u32 + c.map_or(0, |c| c.weeks_unsigned);
     let min = money::minimum(year, credited);
     let rel = market::market_grade(w, p.player.position, g);
@@ -1736,7 +1731,7 @@ fn street_signings(w: &mut World, d: Date, in_season: bool) -> bool {
                 && !w.market.pending.iter().any(|x| x.person == i)
         })
         .collect();
-    pool.sort_by(|&a, &b| w.people[b].player.overall().total_cmp(&w.people[a].player.overall()));
+    pool.sort_by(|&a, &b| kicks::seen(w, b).total_cmp(&kicks::seen(w, a)));
     let mut changed = false;
     for i in pool {
         let pos = w.people[i].player.position;
@@ -2345,6 +2340,88 @@ pub(crate) fn coaches_word(w: &World, t: usize, marks: Option<&LevelMarks>) -> s
         .collect()
 }
 
+/// Rating points the coaches read a man short of their bar by his last
+/// season for each point of need his job adds, the desk's own step
+/// (`career::need`: a point for every 2.5 under its line).
+pub const COACHES_STEP: f64 = 2.5;
+/// The most a starter's job the coaches want filled adds (proposed, not
+/// confirmed): two thirds of the desk's own top read (3), as much as it
+/// where the head coach has the final say (`COACH_SAY`).
+pub const COACHES_NEED: f64 = 2.0;
+/// A place in the two-deep behind the starters counts this share of a
+/// starter's job, as a backup plays a share of a starter's snaps (proposed,
+/// not confirmed).
+pub const COACHES_DEPTH: f64 = 0.5;
+
+/// One job a club's coaches want filled before the draft, as its front
+/// office heard them when the draft opened (logic lane L4; `coaches_needs`).
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Called {
+    pub club: usize,
+    pub pos: Position,
+    /// The man they want a man over (his place in the people list).
+    pub i: usize,
+    /// A starter's job, or a place in the two-deep behind the starters.
+    pub starter: bool,
+    /// The points of need the job adds at the club's picks, the final say
+    /// read in.
+    pub need: f64,
+}
+
+/// The jobs a club's coaches want filled before the draft (staff urgency
+/// spec 4: the staff speaks "at the NFL before free agency, before the
+/// draft and before the cutdown"; spec 5: the front office reads its
+/// coaches' moves as input). Real clubs build the draft's needs from the
+/// coaches' end-of-season grades on every man: a starter they would sign
+/// or draft a man over (`Move::Over`: "Sign or draft a man over him and
+/// keep him as depth") or release (`Move::MoveOn`) leaves his job open in
+/// their plans, so the position is a need whatever the depth chart's
+/// ratings say, and the same for a man behind the starters in the
+/// two-deep. Men further down are camp bodies: no club's needs read them.
+/// "Keep him" is the desk's own read (`career::need`), so it adds nothing,
+/// as at the cutdown (`coaches_word`).
+///
+/// A job adds as much as the coaches read its man short of their bar by
+/// his last season, on the desk's own step (`COACHES_STEP`), up to
+/// `COACHES_NEED`; a two-deep place `COACHES_DEPTH` of that, and
+/// `COACH_SAY` times as much where the head coach has the final say. In
+/// order: each position's starters before its two-deep, the job wanted
+/// filled most first, so the club's first pick there is the man over him.
+/// Under the world measure's before arm (`AFM_URGENCY=off`) an AI club
+/// hears nothing.
+///
+/// `marks` are the league's marks as the draft read them for every club
+/// (`LevelMarks::nfl`; None reads them now).
+pub(crate) fn coaches_needs(w: &World, t: usize, marks: Option<&LevelMarks>) -> Vec<Called> {
+    use super::folk::{Team, roster_call};
+    if t >= w.clubs.len() || (!roster_call::ai_on() && Team::seat(w) != Some(Team::Nfl(t))) {
+        return Vec::new();
+    }
+    let say = if w.clubs[t].office.power == office::Power::Coach { COACH_SAY } else { 1.0 };
+    let mut out: Vec<(Called, f64)> = roster_call::club_calls_at(w, t, marks)
+        .into_iter()
+        .filter(|c| c.mv != roster_call::Move::Keep)
+        .filter_map(|c| {
+            let starters = crate::game::roster::starters(c.spot).max(1);
+            let starter = c.job == roster_call::Job::Starter;
+            (starter || c.place.0 <= 2 * starters).then(|| {
+                let short = ((c.bar - c.last) / COACHES_STEP).clamp(0.0, COACHES_NEED);
+                let need = say * short * if starter { 1.0 } else { COACHES_DEPTH };
+                (Called { club: t, pos: c.spot, i: c.i, starter, need }, c.now)
+            })
+        })
+        .collect();
+    out.sort_by(|a, b| {
+        a.0.pos
+            .index()
+            .cmp(&b.0.pos.index())
+            .then(b.0.starter.cmp(&a.0.starter))
+            .then(b.0.need.total_cmp(&a.0.need))
+            .then(a.1.total_cmp(&b.1))
+    });
+    out.into_iter().map(|x| x.0).collect()
+}
+
 /// The front office's own ranking for the cut, before its coaches' calls:
 /// its grade, camp, tape and rust, a rookie deal's patience, last year's
 /// starter, youth, a veteran backup's cost, the GM's biases, the owner's
@@ -2792,6 +2869,7 @@ fn unsigned_week(w: &mut World, d: Date) {
         })
         .collect();
     for i in pros {
+        let seen = kicks::seen(w, i);
         let p = &mut w.people[i];
         let c = p.pro.as_mut().unwrap();
         c.weeks_unsigned += 1;
@@ -2799,7 +2877,7 @@ fn unsigned_week(w: &mut World, d: Date) {
         let ethic = p.player.personality.work_ethic;
         c.sharpness = clamp(c.sharpness - 0.02 - 0.002 * (10.0 - ethic), 0.4, 1.0);
         let pos = p.player.position;
-        let gap = p.player.overall() - floor[pos.index()].min(99.0);
+        let gap = seen - floor[pos.index()].min(99.0);
         let call = clamp(0.5 + gap / 8.0, 0.02, 0.95) * if pos == Position::QB { 1.3 } else { 1.0 };
         let age = p.player.age as f64;
         let love = p.player.personality.love_of_game;
@@ -2862,6 +2940,8 @@ pub(crate) fn retire(w: &mut World, i: usize, d: Date, why: &str) {
 /// read on persons).
 fn season_end(w: &mut World, d: Date) {
     let year = w.year;
+    // The season's make rates, before anyone retires (realism audit item 18).
+    kicks::set_rates(w);
     let pros: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::Pro).collect();
     let season_games = w.rules.nfl_games.max(1);
     // A season on the stand-in has no box scores: a player on a roster at

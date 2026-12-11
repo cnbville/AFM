@@ -598,6 +598,16 @@ pub fn paying(w: &World) -> Option<usize> {
     super::program(w).filter(|&j| pays(w, j))
 }
 
+/// The next NIL payday, when your desk's numbers are paid: 1 July at the
+/// office hour (`recruiting::nil_payouts`), this year's until it has
+/// passed, then next year's.
+pub fn payday(w: &World) -> crate::calendar::Moment {
+    use crate::calendar::zone;
+    use crate::world::clock::hour;
+    let this = zone::moment(w.dates.money_year, hour::OFFICE);
+    if w.now() < this { this } else { zone::moment(Date::ymd(w.dates.money_year.year() + 1, 7, 1), hour::OFFICE) }
+}
+
 /// Your NIL deals: (program, each player's revenue share (the whole deal
 /// before two pots), each player's collective deal as you wrote it). NIL is
 /// always yours (Cain 2026-11-07), so July 1 pays your players by these;
@@ -870,6 +880,22 @@ pub fn deal_of(w: &World, id: u32) -> Option<(f64, f64)> {
     let s = desk.deals.iter().find(|d| d.0 == id).map(|d| d.1);
     let c = desk.coll_deals.iter().find(|d| d.0 == id).map(|d| d.1);
     (s.is_some() || c.is_some()).then(|| (s.unwrap_or(0.0), c.unwrap_or(0.0)))
+}
+
+/// A player's deal as your desk's next move reads it: what is set, and an
+/// arrival's first deal in a pot that has none yet (`first_deals`, which
+/// `fill_deals` writes before any change). The game's questions read it,
+/// so they say what the desk will do.
+pub fn deal_now(w: &World, id: u32) -> Option<(f64, f64)> {
+    let have = deal_of(w, id);
+    let Some(j) = paying(w) else { return have };
+    match first_deals(w, j).into_iter().find(|x| x.0 == id) {
+        Some((_, s, c)) => {
+            let (hs, hc) = have.unwrap_or((0.0, 0.0));
+            Some((s.unwrap_or(hs), c.unwrap_or(hc)))
+        }
+        None => have,
+    }
 }
 
 /// Your numbers on a recruit: (revenue share, collective deal), None with

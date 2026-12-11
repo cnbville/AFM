@@ -7,7 +7,7 @@ use crate::player::Level;
 use crate::positions::Position;
 use crate::tests::legacy::seat;
 use crate::world::data::Division;
-use crate::world::folk::bonds::{self, Bond, Kind, Met, Step, What};
+use crate::world::folk::bonds::{self, Bond, Kind, Met, Seat, Step, What};
 use crate::world::{Stage, World};
 
 fn b(close: f32, trust: f32, hard: bool) -> Bond {
@@ -258,4 +258,120 @@ fn a_talk_before_any_bond_is_still_saved() {
     assert!(!w.folk.bonds.is_empty(), "the talk's date is kept");
     let v = serde_json::to_value(&w.folk).unwrap();
     assert!(v.get("bonds").is_some());
+}
+
+/// Moves college player `i` to program `to`, off his old roster.
+fn move_to(w: &mut World, i: usize, to: usize) {
+    if let Some(from) = w.people[i].college {
+        w.programs[from].roster.retain(|&k| k != i);
+    }
+    w.people[i].college = Some(to);
+    w.programs[to].roster.push(i);
+}
+
+#[test]
+fn the_summer_lets_go_of_a_just_met_bond_once_they_part() {
+    let mut w = world();
+    weeks(&mut w, 4);
+    let me = w.career.as_ref().unwrap().coach;
+    // An AI program's player with a head coach and a position coach.
+    let i = college_players(&w)
+        .into_iter()
+        .find(|&i| {
+            let cs = bonds::coaches_of(&w, i);
+            !cs.iter().any(|x| x.0 == me)
+                && cs.iter().any(|x| x.1 == Seat::Head)
+                && cs.iter().any(|x| x.1 == Seat::Position)
+        })
+        .expect("an AI program's player");
+    let id = w.people[i].player.id;
+    let j = w.people[i].college.unwrap();
+    let cs = bonds::coaches_of(&w, i);
+    let head = cs.iter().find(|x| x.1 == Seat::Head).unwrap().0;
+    let pos = cs.iter().find(|x| x.1 == Seat::Position).unwrap().0;
+    // A coach on his staff who doesn't coach him: still in his building.
+    let prog = &w.programs[j];
+    let other = [prog.oc, prog.dc]
+        .into_iter()
+        .chain(prog.position_coaches.iter().copied())
+        .flatten()
+        .find(|&c| {
+            !cs.iter().any(|x| x.0 == c)
+                && w.coaches[c].job.is_some_and(|k| k.employer == crate::world::coach::Employer::College(j))
+        })
+        .expect("a coach on his staff who isn't his");
+    // Just met with his position coach and the other man, Knows you with
+    // his head coach, and a moment with each.
+    w.folk.bonds.by.entry(id).or_default().push(Bond {
+        coach: other as u32,
+        close: 0.05,
+        best: 0.05,
+        trust: 0.5,
+        fit: 1.0,
+        met: Met::Inherited,
+        flags: 0,
+        weeks: 3,
+    });
+    for b in w.folk.bonds.by.get_mut(&id).unwrap().iter_mut() {
+        b.trust = 0.8;
+        b.close = if b.coach == head as u32 { 0.3 } else { 0.1 };
+        b.best = b.close;
+    }
+    for c in [head, pos, other] {
+        bonds::moment(&mut w, id, c, What::FirstStart, 0.0);
+    }
+    let has = |w: &World, c: usize| bonds::bond(w, id, c).is_some();
+    let moments = |w: &World, c: usize| {
+        w.folk.bonds.moments.get(&id).into_iter().flatten().filter(|m| m.coach == c as u32).count()
+    };
+    // Together, nothing goes.
+    bonds::year(&mut w);
+    assert!(has(&w, head) && has(&w, pos) && has(&w, other), "together, every bond stays");
+    assert_eq!(moments(&w, pos), 1);
+    // A teammate who stays keeps his.
+    let mate = college_players(&w)
+        .into_iter()
+        .find(|&k| k != i && w.people[k].college == Some(j) && bonds::bond(&w, w.people[k].player.id, head).is_some())
+        .expect("a teammate");
+    let mate_id = w.people[mate].player.id;
+    let mate_bonds = w.folk.bonds.by.get(&mate_id).unwrap().to_vec();
+    // He moves to another program: the summer lets go of the Just met
+    // bonds and their moments, and keeps the one that grew.
+    let to = (0..w.programs.len())
+        .find(|&k| k != j && w.programs[k].head_coach.is_some_and(|c| c != me && c != head))
+        .expect("another program");
+    move_to(&mut w, i, to);
+    bonds::year(&mut w);
+    assert!(has(&w, head), "Knows you is kept apart");
+    assert_eq!(moments(&w, head), 1);
+    assert!(!has(&w, pos) && !has(&w, other), "Just met is let go once they part");
+    assert_eq!(moments(&w, pos) + moments(&w, other), 0, "its moments go with it");
+    let mate_now: Vec<Bond> = w.folk.bonds.by.get(&mate_id).unwrap().to_vec();
+    assert_eq!(mate_now.len(), mate_bonds.len(), "a man who stayed keeps every bond");
+    // Back together, they start fresh.
+    move_to(&mut w, i, j);
+    let d = w.today;
+    bonds::week(&mut w, d);
+    let again = bonds::bond(&w, id, pos).expect("a new bond");
+    assert_eq!(again.weeks, 1, "a fresh start");
+    assert!(again.close < 0.1);
+    assert_eq!(moments(&w, pos), 0);
+}
+
+#[test]
+fn a_store_with_nothing_parted_is_left_as_it_is() {
+    let mut w = world();
+    weeks(&mut w, 6);
+    let before = serde_json::to_string(&w.folk.bonds.by).unwrap();
+    bonds::year(&mut w);
+    let by: Vec<(u32, Vec<Bond>)> = w.folk.bonds.by.iter().map(|(k, v)| (k, v.to_vec())).collect();
+    let was: std::collections::BTreeMap<u32, Vec<Bond>> = serde_json::from_str(&before).unwrap();
+    assert_eq!(by.len(), was.len(), "nobody parted, nobody forgotten");
+    for (k, v) in by {
+        let old = &was[&k];
+        assert_eq!(v.len(), old.len());
+        for (a, b) in v.iter().zip(old) {
+            assert_eq!((a.coach, a.close, a.weeks), (b.coach, b.close, b.weeks));
+        }
+    }
 }

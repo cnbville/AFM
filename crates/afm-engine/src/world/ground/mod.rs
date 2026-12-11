@@ -31,6 +31,9 @@
 //! Lane DL1 (the developer's loop): people name the projection
 //! (`projection`): every teller reads a kid two ways, what he is and what
 //! he'll be, and says why when he claims the second.
+//! Lane NR3 (national recruiting): your coaching tree (`tree`): your old
+//! players and the men who learned under you call you about their kids
+//! from wherever they coach, and the tree grows by itself.
 //!
 //! The store is sparse: only your seat's holders (your program, you and
 //! your staff's men) keep memories, and only with people someone has dealt
@@ -42,19 +45,24 @@ pub mod ai;
 pub mod areas;
 pub mod campaign;
 pub mod card;
+pub mod circuit;
 pub mod favors;
 pub mod finds;
+pub mod from_away;
 pub mod jobs;
 pub mod leads;
 pub mod memory;
+pub mod movers;
 pub mod news;
 pub mod people;
+pub mod power;
 pub mod projection;
 pub mod race;
 pub mod scenes;
 pub mod staff;
 pub mod standing;
 pub mod stores;
+pub mod tree;
 pub mod week;
 pub mod window;
 pub mod word;
@@ -240,7 +248,9 @@ pub(crate) fn unit(seed: u32, parts: &[u64]) -> f64 {
 }
 
 /// Your seat's ground each day: standing (lane G1b), then word on its way,
-/// moves on the coaching carousel, and the older stores folded in.
+/// moves on the coaching carousel, your tree's calls (lane NR3), the 7v7
+/// directors' and trainers' sheets (lane NR6), and the
+/// older stores folded in.
 pub(crate) fn day(w: &mut crate::world::World, d: crate::calendar::Date) {
     standing::day(w, d);
     if w.ground.off || standing::seat_program(w).is_none() {
@@ -248,8 +258,12 @@ pub(crate) fn day(w: &mut crate::world::World, d: crate::calendar::Date) {
     }
     word::day(w, d);
     jobs::day(w, d);
+    tree::day(w, d);
+    circuit::day(w, d);
     staff::day(w, d);
     favors::day(w, d);
+    // The junior college and prep coaches' calls (lane NR4).
+    movers::day(w, d);
     stores::sync(w);
     campaign::day(w, d);
     race::day(w, d);
@@ -296,4 +310,16 @@ pub(crate) fn close(w: &mut crate::world::World) {
 /// college staff moves into the memory.
 pub(crate) fn after_load(w: &mut crate::world::World) {
     stores::after_load(w);
+    // A proposal saved before the national power schools (NR2) reads its
+    // spring stops now, not next February.
+    let s = &w.ground.staff;
+    if let (Some(p), Some(d)) = (s.program, s.proposal.date)
+        && !s.proposal.powers_read
+        && (p as usize) < w.programs.len()
+    {
+        let powers = staff::beats::propose(w, p as usize, d).powers;
+        let s = &mut w.ground.staff.proposal;
+        s.powers = powers;
+        s.powers_read = true;
+    }
 }

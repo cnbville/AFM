@@ -59,6 +59,7 @@ fn who_json(who: Who) -> Value {
         Who::Counselor(h) => json!({ "kind": "counselor", "id": h }),
         Who::Family(p) => json!({ "kind": "family", "id": p }),
         Who::Prep(p) => json!({ "kind": "prep", "id": p }),
+        Who::Player(p) => json!({ "kind": "player", "id": p }),
     }
 }
 

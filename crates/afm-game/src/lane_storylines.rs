@@ -1295,7 +1295,7 @@ fn jobs(w: &mut World) -> Value {
     let mut v = json!({
         "ctx": format!("{} · you coach {}", date_text(w.today), market::your_job(w).map_or("nowhere right now".to_string(), |j| views::employer_name(w, j.employer))),
         "jobs": out,
-        "rep": views::reputation_words(co.reputation),
+        "rep": views::coach_standing_words(w, c.coach),
         "repSub": format!("{}-{} as a head coach", co.wins, co.losses),
         "agent": agent,
         "agentWho": agent_who,

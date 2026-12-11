@@ -1021,6 +1021,11 @@ pub struct World {
     /// written from his seasons when it loads.
     #[serde(default)]
     pub(crate) pro_role_rev: u8,
+    /// The version of coaches' standing (`staff::STANDING_REV`): a file
+    /// saved before standing read the résumé (2026-12-09) reads 0 and has
+    /// every standing put on the trade's one scale when it loads.
+    #[serde(default)]
+    pub(crate) standing_rev: u8,
     /// The version of the programs' developer records
     /// (`developer::DEVELOPER_REV`): a file saved before lane DL9 reads 0
     /// and reads every program's record once when it loads.
@@ -1818,6 +1823,7 @@ impl World {
             nil_book: Default::default(),
             portal_landings: Default::default(),
             pro_role_rev: pro::role::PRO_ROLE_REV,
+            standing_rev: staff::STANDING_REV,
             developer_rev: developer::DEVELOPER_REV,
             system_norms: Default::default(),
             recruiting_log: RecruitingLog::default(),

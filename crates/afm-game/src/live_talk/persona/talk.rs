@@ -249,6 +249,14 @@ fn stand_in(card: &super::EarCard) -> Value {
     if line.contains("bench") {
         acts.push(act("decision", "benched", "none", ""));
     }
+    // A promise on a fact the game doesn't keep (custom promises lane PW2):
+    // "Heard as" names what's missing.
+    if line.contains("jersey") {
+        let mut a = act("promise", "fact", "none", "");
+        a["fact"] = json!({ "key": "no_fact", "arg": "", "mark": "is", "number": null, "times": false,
+            "seasons": 0, "side": "none", "written": false, "missing": "his jersey number" });
+        acts.push(a);
+    }
     // The manner (coach voice): a "!" or capitals is hot, a curse
     // profane, and a curse with "you" in it aimed at the man.
     let swore = ["fuck", "shit", "damn", "hell"].iter().any(|x| line.contains(x));
@@ -648,6 +656,20 @@ pub fn confirm(g: &mut Game, args: &Value) -> Reply {
     if wt.items.iter().all(Option::is_none) {
         g.ai.persona.map.remove(&ticket);
     }
+    // A move that is the meeting's own decision (letting the coach go in
+    // his firing meeting, a punishment in a discipline meeting) lands as
+    // the meeting's own answer and closes it, so ending the talk leaves
+    // nothing that still waits on you (`wrap::own_answer`; Cain 2026-12-10:
+    // "why does this show up while i made no promise to rehire them").
+    if yes {
+        let w = g.world.as_mut().ok_or("No world is loaded.")?;
+        let open = w.folk.scenes.iter().find(|s| s.id == id && !s.done);
+        let own = open.and_then(|s| talk::wrap::own_answer(s, him, &item));
+        if let Some(code) = own {
+            talk::wrap::decide(w, id, code)?;
+            return g.run("people_scene", &json!({ "id": id }));
+        }
+    }
     // The game's own actions run through the screens' commands (talk
     // replies item 13): one you said, or an ask he agreed to that a screen
     // makes real. A "Not that" on your word to him about his work leaves
@@ -698,8 +720,8 @@ pub const OVER: &str = "The talk is over. What's left is your call.";
 /// `talk_wrap`: `{id}` ends the talk the way a goodbye does, with no cost
 /// for leaving (thread "Let talking end meetings cleanly"): a one-on-one
 /// lands as its end chip does, a meeting closes with what you didn't argue
-/// standing, and one that holds a decision keeps it as its own picks
-/// (`talk::wrap`). Only on a talk that plays v3. With `keep: true` it is the
+/// standing, and a decision it holds that still waits on you moves to its
+/// own screen (`talk::wrap`). Only on a talk that plays v3. With `keep: true` it is the
 /// answer Continue to "What you just said wrapped the talk up": the talk
 /// stays open as if the line hadn't ended it.
 pub fn wrap(g: &mut Game, args: &Value) -> Reply {
@@ -825,6 +847,10 @@ mod recruit_tests;
 mod future_tests;
 
 #[cfg(test)]
+#[path = "fact_tests.rs"]
+mod fact_tests;
+
+#[cfg(test)]
 #[path = "stay_tests.rs"]
 mod stay_tests;
 
@@ -885,5 +911,17 @@ mod date_tests;
 mod check_in_tests;
 
 #[cfg(test)]
+#[path = "booster_tests.rs"]
+mod booster_tests;
+
+#[cfg(test)]
 #[path = "leverage_tests.rs"]
 mod leverage_tests;
+
+#[cfg(test)]
+#[path = "leverage_player_tests.rs"]
+mod leverage_player_tests;
+
+#[cfg(test)]
+#[path = "leverage_recruit_tests.rs"]
+mod leverage_recruit_tests;

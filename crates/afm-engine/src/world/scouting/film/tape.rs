@@ -1191,13 +1191,18 @@ pub(crate) fn job_on(
     // Flat out: within a tenth of his top speed, where his speed shows.
     let flat_out = vmax > 0.0 && speed >= 0.9 * vmax;
     // His block on a man at the second level (a linebacker or a defensive
-    // back): getting hands on a man in space, its own skill in the engine
-    // (`game::sim`, `lands_block`).
+    // back), or on any cover man on a return, who comes at him in the open
+    // field whatever he plays: getting hands on a man in space, its own
+    // skill in the engine (`game::sim`, `lands_block`). A return's blocks
+    // used to count only on a linebacker or a back, and since cover men
+    // work off blocks in space (the kickoff field position lane) the
+    // blocker lands his again and again.
     let in_space = role == Role::RunBlock
-        && key
-            .and_then(|ki| fr[0].players.get(ki))
-            .and_then(|x| pos_of(x.0))
-            .is_some_and(|x| matches!(x.1, Position::LB | Position::CB | Position::S));
+        && (matches!(r.kind, PlayType::Kickoff | PlayType::Punt)
+            || key
+                .and_then(|ki| fr[0].players.get(ki))
+                .and_then(|x| pos_of(x.0))
+                .is_some_and(|x| matches!(x.1, Position::LB | Position::CB | Position::S)));
     let (los, _, _) = frame_of(r, fr, pos_of);
     let depth = fr[0].players.get(mi).map_or(0.0, |x| (x.1 as f64 - los).abs() as f32);
     let at_line = depth < 2.0;
@@ -1839,8 +1844,12 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
                 v.push(Discipline);
             }
             // A back or a tight end a man defender is on: his route running
-            // sets how close the man stays (`man_lag`).
-            if matches!(pos, Position::RB | Position::TE | Position::WR) && r.coverage_man {
+            // sets how close the man stays (`man_lag`). In a man call the
+            // man on a back can blitz or drop to a zone, so it shows where a
+            // defender had him (`PlayRecord::manned`; plays kept before it
+            // guess from the call).
+            let manned = if r.manned.is_empty() { r.coverage_man } else { r.manned.contains(&me) };
+            if matches!(pos, Position::RB | Position::TE | Position::WR) && r.coverage_man && manned {
                 v.push(RouteRunning);
             }
             v

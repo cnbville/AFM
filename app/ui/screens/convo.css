@@ -313,3 +313,7 @@ st-table.cv-dt { --st-table-zebra: transparent; }
 .cv-minipic { flex: none; width: 56px; height: 56px; border-radius: 50%; overflow: hidden; background: linear-gradient(160deg, color-mix(in oklab, var(--accent) 60%, #000), #000); display: grid; place-items: center; }
 .cv-minipic .cv-head { position: static; height: 130%; width: auto; max-width: none; margin-top: 6px; }
 .cv-name.sm { font-size: 26px; }
+
+/* Your word (custom promises PW1): the builder and its card. */
+.overlay .box.ask.cv-word { width: min(520px, calc(100vw - 48px)); max-height: calc(100vh - 64px); overflow: auto; }
+.cv-word-f { display: grid; gap: 10px; }

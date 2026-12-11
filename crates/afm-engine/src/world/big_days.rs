@@ -127,11 +127,14 @@ pub fn ahead(w: &World, until: Date) -> Vec<BigDay> {
         };
         let c = y.conference_championships;
         put(c, "Conference championship day.".into(), plays(c, c));
-        for (text, (a, b)) in [
-            ("The College Football Playoff's first round.", y.cfp_first_round),
+        let mut rounds = vec![("The College Football Playoff's first round.", y.cfp_first_round)];
+        if w.rules.cfb_postseason == crate::calendar::CfbPostseason::TwentyFourTeam {
+            rounds.push(("The College Football Playoff's second round.", y.cfp_second_round));
+        }
+        for (text, (a, b)) in rounds.into_iter().chain([
             ("The College Football Playoff's quarterfinals.", y.cfp_quarterfinals),
             ("The College Football Playoff's semifinals.", y.cfp_semifinals),
-        ] {
+        ]) {
             put(a, text.into(), plays(a, b));
         }
         put(y.title_game, "The national title game.".into(), plays(y.title_game, y.title_game));

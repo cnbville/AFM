@@ -38,7 +38,7 @@ fn packed_lists_mirror_a_map() {
     let mut m: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
     for step in 0..4000 {
         let id = r.next(50) as u32;
-        match r.next(9) {
+        match r.next(10) {
             0 | 1 => {
                 let x = r.next(1000) as u32;
                 l.entry(id).or_default().push(x);
@@ -89,6 +89,14 @@ fn packed_lists_mirror_a_map() {
                     m.insert(*k, v.clone());
                 }
                 l.set_many(many);
+            }
+            8 => {
+                let cut = r.next(5) as u32;
+                l.retain_rows(|k, x| (k + x) % 5 != cut);
+                for (k, v) in m.iter_mut() {
+                    v.retain(|x| (k + x) % 5 != cut);
+                }
+                m.retain(|_, v| !v.is_empty());
             }
             _ => {
                 if r.next(40) == 0 {

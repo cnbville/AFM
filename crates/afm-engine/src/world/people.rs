@@ -166,6 +166,9 @@ pub struct Support {
     /// on load).
     #[serde(default)]
     pub staffed: bool,
+    /// The compliance office (infractions lane IF4).
+    #[serde(default)]
+    pub compliance: super::infractions::office::Office,
 }
 
 impl Support {

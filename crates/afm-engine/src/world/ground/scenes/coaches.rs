@@ -13,6 +13,13 @@
 //! the convention the Tuesday after the third Monday of July (week 30).
 //! The calendar has no practice-period model for 2027 yet, so spring
 //! practice's own dates hold every year (proposed, not confirmed).
+//!
+//! Away from home (national recruiting NR8): your clinic draws by your
+//! name, not a 400-mile ring (`clinic_crowd`); the AFCA's national
+//! convention gives you an hour in its hallway with high school coaches
+//! from every state, your tree and the ones who know you first; and you
+//! can speak at a clinic in another state and meet that state's coaches
+//! (`away`, played from the networking trips, `folk::network`).
 
 use super::Kind;
 use super::{LEAVE, State, put_doc, put_state, state};
@@ -27,8 +34,18 @@ use crate::world::ground::{areas, leads};
 /// Your clinic's crowd: 80 at the smallest program, 300 at the biggest
 /// (the round file's range), by prestige.
 const CLINIC: (f64, f64) = (80.0, 300.0);
-/// How far coaches drive to a college's clinic.
-const CLINIC_MILES: f64 = 400.0;
+/// How far your clinic's draw reaches (national recruiting NR8): a coach's
+/// pull to come falls by e (to 37%) every this many miles, 150 at the
+/// smallest name (a drive there and back in a day) to 600 at the biggest
+/// (coaches fly in from other states for a blue blood's clinic). Proposed,
+/// not confirmed.
+const CLINIC_REACH: (f64, f64) = (150.0, 600.0);
+/// What your clinic's draw reads: the program's prestige and your own name
+/// (0-20) as this share. Proposed, not confirmed.
+const CLINIC_NAME: f64 = 0.4;
+/// A coach who knows you comes more readily: his pull × (1 + this × his
+/// level: Known 1, Trusted 2, Home 3). Proposed, not confirmed.
+const CLINIC_KNOWS: f64 = 1.0;
 /// Coaches on your sideline at an open practice, by prestige (proposed,
 /// not confirmed).
 const SIDELINE: (f64, f64) = (8.0, 30.0);
@@ -199,19 +216,7 @@ pub(super) fn nearby(w: &World, prog: usize, miles: f64, known_only: bool) -> Ve
 /// the rest by how well they know you and how far they drive.
 fn crowd(w: &World, prog: usize, k: Kind, d: Date) -> Vec<Who> {
     match k {
-        Kind::Clinic => {
-            let season = beat::dates_for(w, d).season;
-            let mut v: Vec<Who> = w.ground.scenes.invited.iter().filter(|x| x.1 == season).map(|x| x.0).collect();
-            for c in nearby(w, prog, CLINIC_MILES, false) {
-                if v.len() >= clinic_size(w, prog) {
-                    break;
-                }
-                if !v.contains(&c) {
-                    v.push(c);
-                }
-            }
-            v
-        }
+        Kind::Clinic => clinic_crowd(w, prog, d),
         Kind::OpenPractice => {
             let n = (SIDELINE.0 + (SIDELINE.1 - SIDELINE.0) * prestige(w, prog)).round() as usize;
             // A different few each week: the nearest who know you first,
@@ -245,6 +250,48 @@ fn crowd(w: &World, prog: usize, k: Kind, d: Date) -> Vec<Who> {
         }
         _ => Vec::new(),
     }
+}
+
+/// Your clinic's crowd: every coach you asked, then a draw over every high
+/// school head coach in the country by his pull to come, your name's reach
+/// over his miles and how well he knows you, so a small school's clinic is
+/// its neighbours and a blue blood's draws from states away (NR8). A keyed
+/// draw without replacement (each coach's key `ln u / pull`, the largest
+/// keys come), the same crowd for the same season.
+fn clinic_crowd(w: &World, prog: usize, d: Date) -> Vec<Who> {
+    let season = beat::dates_for(w, d).season;
+    let mut v: Vec<Who> = w.ground.scenes.invited.iter().filter(|x| x.1 == season).map(|x| x.0).collect();
+    let n = clinic_size(w, prog);
+    if v.len() >= n {
+        return v;
+    }
+    let reach = clinic_reach(w, prog);
+    let home = areas::campus(w, prog);
+    let seed = w.options.seed;
+    let mut pool: Vec<(f64, Who)> = Vec::new();
+    for (h, s) in w.high_schools.iter().enumerate() {
+        let Some(c) = s.coach else { continue };
+        let who = Who::Coach(c as u32);
+        let pull = (-crate::world::geo::miles_between(home, areas::school_place(w, h)) / reach).exp();
+        // Past about nine reaches nobody drives or flies in for a clinic.
+        if pull < 1e-4 || v.contains(&who) {
+            continue;
+        }
+        let lv = standing::level(w, prog, who) as u8 as f64;
+        let u = crate::world::ground::unit(seed, &[0xC11C, super::who_code(who), season as u64]).max(1e-12);
+        pool.push((u.ln() / (pull * (1.0 + CLINIC_KNOWS * lv)), who));
+    }
+    pool.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    v.extend(pool.into_iter().take(n - v.len()).map(|x| x.1));
+    v
+}
+
+/// How far your clinic's draw reaches, in miles (`CLINIC_REACH`): the
+/// program's prestige and your name.
+pub fn clinic_reach(w: &World, prog: usize) -> f64 {
+    let name = (crate::world::folk::facts::your_name(w) / 20.0).clamp(0.0, 1.0);
+    let draw = (1.0 - CLINIC_NAME) * prestige(w, prog) + CLINIC_NAME * name;
+    CLINIC_REACH.0 + (CLINIC_REACH.1 - CLINIC_REACH.0) * draw
 }
 
 /// How well a coach knows what you talk (0-1): your installed offense, or
@@ -415,13 +462,15 @@ pub(super) fn answer(w: &mut World, prog: usize, s: &mut Scene, k: Kind, code: u
             st.stops.push(("talk".into(), line));
         }
         HALL if k != Kind::OpenPractice => {
-            let line = hallway(w, prog, s, &mut st, me, eye, tired, d);
+            let talked = hallway_people(w, prog, &st);
+            let line = hallway(w, prog, s, &mut st, me, eye, tired, d, talked);
             s.narrate(line.clone());
             st.stops.push(("hall".into(), line));
         }
         WALK if k == Kind::OpenPractice => {
             sideline(w, prog, &mut st, me, d);
-            let line = hallway(w, prog, s, &mut st, me, eye, tired, d);
+            let talked = hallway_people(w, prog, &st);
+            let line = hallway(w, prog, s, &mut st, me, eye, tired, d, talked);
             s.narrate(line.clone());
             st.stops.push(("walk".into(), line));
         }
@@ -553,6 +602,19 @@ fn best_junior(w: &mut World, prog: usize, h: usize) -> Option<usize> {
     best.map(|b| b.1)
 }
 
+/// Who you talk with in the hallway: the coaches who know you (up to
+/// five), else the first two who walk up.
+fn hallway_people(w: &World, prog: usize, st: &State) -> Vec<Who> {
+    let mut talked: Vec<Who> =
+        st.people.iter().copied().filter(|&c| standing::level(w, prog, c) >= Level::Known).collect();
+    talked.truncate(HALLWAY);
+    if talked.is_empty() {
+        // Nobody knows you yet: the first ones who walk up.
+        talked = st.people.iter().copied().take(2).collect();
+    }
+    talked
+}
+
 /// The hallway (or the walk to the lot): the coaches who know you give
 /// their lists, the best schools on your board first; your eye catches who
 /// is selling a name and who sells short (his straightness, the tips'
@@ -567,14 +629,8 @@ fn hallway(
     eye: f64,
     tired: f64,
     d: Date,
+    talked: Vec<Who>,
 ) -> String {
-    let mut talked: Vec<Who> =
-        st.people.iter().copied().filter(|&c| standing::level(w, prog, c) >= Level::Known).collect();
-    talked.truncate(HALLWAY);
-    if talked.is_empty() {
-        // Nobody knows you yet: the first ones who walk up.
-        talked = st.people.iter().copied().take(2).collect();
-    }
     let before: Vec<u32> = w.ground.leads.iter().map(|l| l.kid).collect();
     let mut reads = Vec::new();
     for &c in &talked {
@@ -707,7 +763,8 @@ pub(super) fn hand(w: &mut World, prog: usize, s: &mut Scene, k: Kind) {
         st.stops.push(("talk".into(), line));
     }
     if !st.stops.iter().any(|x| x.0 == "hall" || x.0 == "walk") {
-        let line = hallway(w, prog, s, &mut st, man, eye, 0.0, d);
+        let talked = hallway_people(w, prog, &st);
+        let line = hallway(w, prog, s, &mut st, man, eye, 0.0, d, talked);
         st.stops.push(("hall".into(), line));
     }
     finish(w, prog, s, k, &mut st);
@@ -718,4 +775,250 @@ pub(super) fn hand(w: &mut World, prog: usize, s: &mut Scene, k: Kind) {
         }
     }
     put_state(s, &st);
+}
+
+// --- Away from home (national recruiting NR8) ---------------------------------------------------
+
+/// The AFCA convention's high school head coaches: each comes by his miles
+/// to the host city, `AFCA_COMES.0` from across the country up to the sum
+/// next door, about one in fourteen of the country's head coaches (the
+/// AFCA counts 6,500 to 7,000 coaches of every level a year). Proposed,
+/// not confirmed.
+const AFCA_COMES: (f64, f64) = (0.04, 0.16);
+const AFCA_REACH: f64 = 400.0;
+/// The hour in the convention's hallway: the coaches you get time with.
+/// Proposed, not confirmed.
+const AFCA_HALL: usize = 8;
+/// An hour's talk in a hallway, not a day with you: half an event, as the
+/// sideline. Proposed, not confirmed.
+const HALL_SCALE: f32 = 0.5;
+/// A clinic in another state: each of the state's head coaches comes by
+/// his miles from the clinic's city (the state's center), this share next
+/// door; your session draws `SESSION` of those by your prestige, as the
+/// convention does. Proposed, not confirmed.
+const AWAY_COMES: f64 = 0.3;
+const AWAY_REACH: f64 = 250.0;
+/// The states the spring clinic trip offers: the best on your
+/// coordinator's map. Proposed, not confirmed.
+pub const AWAY_STATES: usize = 3;
+
+/// Where away from your campus.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Away {
+    /// The AFCA's national convention: coaches from every state.
+    National,
+    /// A spring clinic in another state (its index in `geo::STATE_CENTERS`).
+    Clinic(usize),
+}
+
+/// The AFCA convention's first day (Sunday to Tuesday): the second week of
+/// January through 2026 (Charlotte, January 11 to 13), mid-February from
+/// 2027 (Indianapolis, February 14 to 16: on 5 December 2025 the AFCA moved
+/// it for "the changing landscape of college football", out of the portal
+/// window and the playoff).
+pub fn afca_day(year: i32) -> Date {
+    if year >= 2027 { Date::nth_weekday(year, 2, Weekday::Sun, 2) } else { Date::nth_weekday(year, 1, Weekday::Sun, 2) }
+}
+
+/// The convention's city and its place: Charlotte in 2026, Indianapolis in
+/// 2027, then the recent hosts in turn (the AFCA calls its future sites
+/// open; proposed, not confirmed).
+pub fn afca_host(year: i32) -> (&'static str, (f64, f64)) {
+    const CHARLOTTE: (&str, (f64, f64)) = ("Charlotte", (35.23, -80.84));
+    const INDIANAPOLIS: (&str, (f64, f64)) = ("Indianapolis", (39.77, -86.16));
+    const NASHVILLE: (&str, (f64, f64)) = ("Nashville", (36.16, -86.78));
+    const SAN_ANTONIO: (&str, (f64, f64)) = ("San Antonio", (29.42, -98.49));
+    match year {
+        2026 => CHARLOTTE,
+        2027 => INDIANAPOLIS,
+        _ => [NASHVILLE, SAN_ANTONIO, CHARLOTTE, INDIANAPOLIS][year.rem_euclid(4) as usize],
+    }
+}
+
+/// The states the spring clinic trip offers you, best first: your
+/// coordinator's map (NR1: the talent at your class's needs × your pull,
+/// `staff::pull::read`) summed by state, your own state out (your clinic
+/// and your state's convention are there).
+pub fn away_states(w: &World, prog: usize) -> Vec<usize> {
+    let read = crate::world::ground::staff::pull::read(w, prog);
+    let home = w.programs[prog].state;
+    let mut by = [0.0f64; 51];
+    for (id, v) in read.value.iter().enumerate() {
+        by[areas::area(id as u16).state.min(50)] += v;
+    }
+    let mut v: Vec<usize> = (0..51).filter(|&s| s != home && by[s] > 0.0).collect();
+    v.sort_by(|&a, &b| by[b].total_cmp(&by[a]).then(a.cmp(&b)));
+    v.truncate(AWAY_STATES);
+    v
+}
+
+/// A state's name ("Ohio").
+pub fn state_words(state: usize) -> &'static str {
+    crate::world::folk::facts::state_name(crate::world::geo::STATE_CENTERS[state.min(50)].0)
+}
+
+/// The high school head coaches who came: each by his miles to the place,
+/// keyed on the year, the same crowd however often it's read.
+pub(crate) fn away_crowd(w: &World, at: Away, d: Date) -> Vec<Who> {
+    let (site, base, near, reach, salt) = match at {
+        Away::National => (afca_host(d.year()).1, AFCA_COMES.0, AFCA_COMES.1, AFCA_REACH, 0xAFCA),
+        Away::Clinic(st) => {
+            let c = crate::world::geo::STATE_CENTERS[st.min(50)];
+            ((c.1, c.2), 0.0, AWAY_COMES, AWAY_REACH, 0xA11C_0000 + st as u64)
+        }
+    };
+    let seed = w.options.seed;
+    let mut v = Vec::new();
+    for (h, s) in w.high_schools.iter().enumerate() {
+        let Some(c) = s.coach else { continue };
+        if let Away::Clinic(st) = at
+            && s.state != st
+        {
+            continue;
+        }
+        let who = Who::Coach(c as u32);
+        let m = crate::world::geo::miles_between(site, areas::school_place(w, h));
+        let chance = base + near * (-m / reach).exp();
+        if crate::world::ground::unit(seed, &[salt, super::who_code(who), d.year() as u64]) < chance {
+            v.push(who);
+        }
+    }
+    v
+}
+
+/// The convention's hallway hour: the men of your tree there first, then
+/// the ones who know you (Home, Trusted, Known), then the ones who walk up.
+fn afca_hallway(w: &World, prog: usize, came: &[Who], d: Date) -> (Vec<Who>, usize, usize) {
+    let tree: Vec<Who> = super::you(w)
+        .map(|y| crate::world::ground::tree::men(w, y).into_iter().map(|x| x.0).collect())
+        .unwrap_or_default();
+    let seed = w.options.seed;
+    let mut v: Vec<(u8, u64, Who)> = came
+        .iter()
+        .map(|&c| {
+            let rank = if tree.contains(&c) { 4 } else { standing::level(w, prog, c) as u8 };
+            let k = (crate::world::ground::unit(seed, &[0xAFCB, super::who_code(c), d.0 as u64]) * 1e9) as u64;
+            (rank, k, c)
+        })
+        .collect();
+    v.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)).then(a.2.cmp(&b.2)));
+    v.truncate(AFCA_HALL);
+    let of_tree = v.iter().filter(|x| x.0 == 4).count();
+    let known = v.iter().filter(|x| (1..4).contains(&x.0)).count();
+    (v.into_iter().map(|x| x.2).collect(), of_tree, known)
+}
+
+/// You away from your campus (NR8): the AFCA convention's hallway, or a
+/// clinic in another state, where you speak to your session (`speak`) or
+/// only work the hallway. Every coach you talk with is half an event (the
+/// talk is a whole one with your session, × the scheme fit as at your
+/// clinic); the ones who know you give their lists (`hallway`). Its lines,
+/// for the trip's outcome.
+pub(crate) fn away(w: &mut World, prog: usize, s: &mut Scene, at: Away, speak: bool) -> Vec<String> {
+    if w.ground.off {
+        return Vec::new();
+    }
+    let d = s.date;
+    let me = super::you(w);
+    let (eye, tired) = super::your_eye(w);
+    let came = away_crowd(w, at, d);
+    if came.is_empty() {
+        return Vec::new();
+    }
+    let mut st = State::default();
+    let mut lines = Vec::new();
+    let head;
+    let talked: Vec<Who>;
+    match at {
+        Away::National => {
+            let mut states: Vec<usize> =
+                came.iter().filter_map(|&c| people::school(w, c)).map(|h| w.high_schools[h].state).collect();
+            states.sort_unstable();
+            states.dedup();
+            let city = afca_host(d.year()).0;
+            let (hall, of_tree, known) = afca_hallway(w, prog, &came, d);
+            let mut who = Vec::new();
+            if of_tree > 0 {
+                who.push(format!("{of_tree} of your tree"));
+            }
+            if known > 0 {
+                who.push(format!("{known} who {} you", if known == 1 { "knows" } else { "know" }));
+            }
+            lines.push(format!(
+                "The convention in {city}: {} high school head coaches from {} states. An hour in the hallway{}.",
+                came.len(),
+                states.len(),
+                if who.is_empty() { String::new() } else { format!(", {} first", who.join(" and ")) }
+            ));
+            head = format!(
+                "The AFCA convention in {city}: {} high school coaches, {} in the hallway",
+                came.len(),
+                hall.len()
+            );
+            talked = hall;
+        }
+        Away::Clinic(state) => {
+            let name = state_words(state);
+            let share = SESSION.0 + (SESSION.1 - SESSION.0) * prestige(w, prog);
+            let seed = w.options.seed;
+            let room: Vec<Who> = if speak {
+                came.iter()
+                    .copied()
+                    .filter(|&c| {
+                        crate::world::ground::unit(seed, &[0xA11D, super::who_code(c), d.year() as u64]) < share
+                    })
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            if speak && !room.is_empty() {
+                st.people = room.clone();
+                st.topic = if prog_offense_first(w, prog) { 1 } else { 2 };
+                lines.push(format!(
+                    "The {name} clinic: {} of the state's head coaches came, {} in your session.",
+                    came.len(),
+                    room.len()
+                ));
+                lines.push(talk(w, prog, &mut st, me, Kind::Clinic, d));
+            } else {
+                lines.push(format!(
+                    "The {name} clinic: {} of the state's head coaches came. You sit in on the sessions.",
+                    came.len()
+                ));
+            }
+            // The hallway: the ones who know you find you; nobody does, and
+            // after your talk the first two walk up.
+            let mut hall: Vec<Who> =
+                came.iter().copied().filter(|&c| standing::level(w, prog, c) >= Level::Known).take(HALLWAY).collect();
+            if hall.is_empty() {
+                hall = room.iter().copied().take(2).collect();
+            }
+            head = format!("The {name} clinic: {} coaches", came.len());
+            talked = hall;
+        }
+    }
+    let room: Vec<Who> = st.people.clone();
+    for &c in &talked {
+        if !room.contains(&c) {
+            super::touch(w, prog, &mut st, me, c, Contact::Event(1.0), HALL_SCALE, d);
+        }
+    }
+    if !talked.is_empty() {
+        lines.push(hallway(w, prog, s, &mut st, me, eye, tired, d, talked));
+    }
+    let ups = st.levels.len();
+    let mut parts = vec![head];
+    if ups > 0 {
+        parts.push(format!("{ups} a step closer"));
+    }
+    if !st.leads.is_empty() {
+        parts.push(format!(
+            "{} new {} ({})",
+            st.leads.len(),
+            if st.leads.len() == 1 { "name" } else { "names" },
+            week::road::names(w, &st.leads.iter().take(3).copied().collect::<Vec<_>>())
+        ));
+    }
+    lines.push(format!("{}.", parts.join(", ")));
+    lines
 }

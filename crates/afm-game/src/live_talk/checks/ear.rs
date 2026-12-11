@@ -56,10 +56,11 @@ use crate::live_talk::persona::ear::{self as persona_ear, Tags};
 use crate::live_talk::persona::{EarCard, EarKeys, Resolve};
 
 /// Every facet's set, in report order.
-pub const FILES: [(&str, &str); 12] = [
+pub const FILES: [(&str, &str); 13] = [
     ("player", include_str!("ear/player.json")),
     ("recruit", include_str!("ear/recruit.json")),
     ("family", include_str!("ear/family.json")),
+    ("andreas", include_str!("ear/andreas.json")),
     ("portal", include_str!("ear/portal.json")),
     ("hs_call", include_str!("ear/hs_call.json")),
     ("agent", include_str!("ear/agent.json")),
@@ -182,6 +183,8 @@ pub struct ActLabel {
     pub when: Option<String>,
     /// Who is asked, for a request put to someone else in the room.
     pub of: Option<String>,
+    /// The want a claim argues for, by its item tag (talk arguments item 1).
+    pub speaks_to: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -234,8 +237,8 @@ impl EarSet {
     }
 
     /// The card's people and items as the game would hold them: each
-    /// person by his kind, each promise item as a promise, every other item
-    /// apart from the rest.
+    /// person by his kind, each promise item as a promise, each of his
+    /// wants as a want, every other item apart from the rest.
     pub fn keys(&self) -> EarKeys {
         let people = self
             .card
@@ -262,6 +265,8 @@ impl EarSet {
             .map(|(k, i)| {
                 let item = if i.text.starts_with("your promise") {
                     Item::Promise(k as u32)
+                } else if i.text.starts_with("what he wants") || i.text.starts_with("what she wants") {
+                    Item::Want(k as u8)
                 } else {
                     Item::Point(i.tag.clone())
                 };
@@ -287,6 +292,10 @@ impl EarSet {
     fn has_item(&self, tag: &str) -> bool {
         self.card.items.iter().any(|i| i.tag == tag)
     }
+    #[cfg(test)]
+    fn wants(&self, tag: &str) -> bool {
+        self.card.items.iter().any(|i| i.tag == tag && i.text.starts_with("what "))
+    }
 }
 
 /// `want` is one value or `a|b`; `got` is what the game kept.
@@ -306,6 +315,8 @@ pub struct Kept {
     pub when: String,
     /// Who is asked: empty for the man across.
     pub of: String,
+    /// The want a claim argues for: its item tag, empty for none.
+    pub speaks_to: String,
 }
 
 /// One hit the game kept, in tags.
@@ -443,11 +454,14 @@ pub fn kept(reading: &Reading, promises: &[PromiseRead], keys: &EarKeys) -> (Vec
             Act::Claim(st) => {
                 k.claim = st.kind.clone();
                 k.about = tag(st.about.map(Them::Player));
+                k.speaks_to = st.want.map_or_else(String::new, |n| item_tag(&Item::Want(n)));
             }
             Act::Offer(o) => k.deal = format!("{:?}", o.kind),
             Act::Promise { .. } => {
                 if let Some(p) = promise.next() {
-                    k.what = p.kind.clone();
+                    // A promise on one fact is graded by its key: "fact:
+                    // coach_job", "fact:no_fact" (custom promises lane PW2).
+                    k.what = p.fact.as_ref().map_or_else(|| p.kind.clone(), |f| format!("fact:{}", f.key));
                     k.when = p.by.clone();
                     k.about = tag(p.against.map(Them::Player));
                 }
@@ -548,6 +562,7 @@ fn act_fits(a: &Kept, want: &ActLabel) -> bool {
         && one(&want.deal, &a.deal)
         && one(&want.what, &a.what)
         && one(&want.when, &a.when)
+        && one(&want.speaks_to, &a.speaks_to)
         && is(want.of.as_deref().unwrap_or(""), &a.of)
 }
 
@@ -650,6 +665,9 @@ fn wanted(a: &ActLabel) -> String {
     if let Some(of) = &a.of {
         v.push(format!("asked of {of}"));
     }
+    if let Some(w) = &a.speaks_to {
+        v.push(format!("for {w}"));
+    }
     v.join(", ")
 }
 
@@ -676,8 +694,18 @@ pub(crate) fn perfect(l: &EarLine) -> Value {
             };
             let when = first(&a.when);
             let (when, date) = if kind == "deadline" { (String::new(), when) } else { (when, String::new()) };
+            // A promise on one fact, by its key (custom promises lane PW2).
+            let (what, fact) = match what.strip_prefix("fact:") {
+                Some(key) => (
+                    "fact".to_string(),
+                    json!({ "key": key, "arg": "", "mark": "is", "number": null, "times": false, "seasons": 0,
+                        "side": "none", "written": false, "missing": if key == "no_fact" { "what he was promised" } else { "" } }),
+                ),
+                None => (what, Value::Null),
+            };
             json!({ "act": kind, "topic": pick(&a.topic), "about": first(&a.about), "of": first(&a.of), "claim": pick(&a.claim),
-                "value": value, "deal": pick(&a.deal), "what": what, "when": when, "date": date, "words": "", "gives": [], "terms": [] })
+                "speaks_to": first(&a.speaks_to), "value": value, "deal": pick(&a.deal), "what": what, "when": when, "date": date,
+                "words": "", "gives": [], "terms": [], "fact": fact })
         })
         .collect();
     let hits: Vec<Value> = l
@@ -755,12 +783,18 @@ mod tests {
                     each(&a.deal, &|v| deals.iter().any(|t| t == v), "deal");
                     each(&a.about, &|v| v.is_empty() || set.has_person(v), "about");
                     each(&a.of, &|v| set.has_person(v) && v != "p1", "of");
+                    // The want a claim argues for is one of his wants on the card.
+                    each(&a.speaks_to, &|v| v.is_empty() || set.wants(v), "speaks_to");
                     // A request, a decision, a show, an invitation, an answer: its name is one the game reads.
                     let reads = |v: &str| {
                         a.act.split('|').any(|k| match k {
                             "request" => REQUESTS.contains(&v),
                             "decision" => DECISIONS.contains(&v),
-                            "promise" => PROMISE_KINDS.contains(&v),
+                            "promise" => {
+                                PROMISE_KINDS.contains(&v)
+                                    || v.strip_prefix("fact:")
+                                        .is_some_and(|k| afm_engine::world::folk::parts::heard::EAR_FACTS.contains(&k))
+                            }
                             "show" => ["film", "numbers", "facility", "alumni"].contains(&v),
                             "invite" => ["visit", "dinner", "meet"].contains(&v),
                             "answer" => ["accept", "counter", "refuse"].contains(&v),
@@ -814,8 +848,8 @@ mod tests {
         }
         // The facets the lanes play: every one has a set.
         for facet in [
-            "player", "recruit", "family", "portal", "hs_call", "agent", "gm", "staff", "boss", "doctor", "draft",
-            "team",
+            "player", "recruit", "family", "andreas", "portal", "hs_call", "agent", "gm", "staff", "boss", "doctor",
+            "draft", "team",
         ] {
             assert!(sets.iter().any(|s| s.name == facet), "{facet}");
         }

@@ -185,6 +185,13 @@ fn an_nfl_war_room_runs_the_draft() {
     ok(&mut g, "recruit_scouting", json!({ "list": "portal" }));
     let dept = ok(&mut g, "scouting", json!({}));
     assert!(dept["people"].as_array().unwrap().iter().any(|p| p["job"] == json!("Head coach")));
+    // The kids who reach out (NR7): a week each Monday, sorted by your
+    // personnel staff, for what you tell them.
+    let reach = &dept["reach"];
+    assert!(!reach["weeks"].as_array().unwrap().is_empty(), "{reach}");
+    assert!(!reach["sorters"].as_array().unwrap().is_empty(), "{reach}");
+    ok(&mut g, "scout_reach", json!({ "look": "projection" }));
+    assert_eq!(ok(&mut g, "scouting", json!({}))["reach"]["look"], json!("projection"));
     // Your own player's file reads narrow from practice.
     let roster = ok(&mut g, "roster", json!({}));
     let mine = roster["rows"][0]["id"].as_u64().unwrap();

@@ -296,6 +296,26 @@ fn life_base(life: Life, nfl: bool) -> f64 {
     }
 }
 
+/// A man's eye for a player and how straight he talks, 1-20 (hidden): his
+/// football IQ and his makeup, with a keyed spread of his own. A player
+/// keeps them when his playing days end, so the word your player gives you
+/// about the kids back home (national recruiting lane NR5) is the word he
+/// gives as a trainer or a 7v7 man later.
+pub(crate) fn eye_straight(world_seed: u32, p: &crate::world::Person) -> (u8, u8) {
+    let seed = world_seed as u64 ^ 0xF0_3E3;
+    let id = p.player.id;
+    let t = &p.player.personality.traits;
+    let iq = p.player.attributes.get(crate::attributes::Attr::FootballIq);
+    let eye = (10.0 + 0.08 * (iq - 55.0) + 3.0 * crate::world::season::key_normal(seed ^ 0xE7E, id as u64))
+        .clamp(1.0, 20.0)
+        .round() as u8;
+    let straight = (10.0 + 0.3 * (t.professionalism as f64 - 10.0) - 0.2 * (t.ego as f64 - 10.0)
+        + 3.0 * crate::world::season::key_normal(seed ^ 0x57A1, id as u64))
+    .clamp(1.0, 20.0)
+    .round() as u8;
+    (eye, straight)
+}
+
 /// Everyone leaving football this year who played in college: the ones
 /// whose lives stay in football are kept (run by the year-end book before
 /// the people list drops them).
@@ -379,13 +399,7 @@ pub(crate) fn intake(w: &mut World) {
             }
             _ => p.home_state as u8,
         };
-        let eye = (10.0 + 0.08 * (iq - 55.0) + 3.0 * crate::world::season::key_normal(seed ^ 0xE7E, id as u64))
-            .clamp(1.0, 20.0)
-            .round() as u8;
-        let straight = (10.0 + 0.3 * (t.professionalism as f64 - 10.0) - 0.2 * (t.ego as f64 - 10.0)
-            + 3.0 * crate::world::season::key_normal(seed ^ 0x57A1, id as u64))
-        .clamp(1.0, 20.0)
-        .round() as u8;
+        let (eye, straight) = eye_straight(w.options.seed, p);
         add.push(Former {
             id,
             name: p.name.clone(),
@@ -566,7 +580,8 @@ pub(crate) fn made_up(w: &World, c: &Coach, tier: CoachTier, college: bool) -> O
 /// What a coach's playing past does to him: the position he played starts
 /// high in his teaching (C1, C2), it's the group he came up coaching, the
 /// side of the ball he knows best, and his name starts from it (C10).
-pub(crate) fn apply(c: &mut Coach, p: Played, year: i32) {
+/// `standing`: his standing as his own level sees it, for his name.
+pub(crate) fn apply(c: &mut Coach, p: Played, year: i32, standing: f64) {
     let g = p.group();
     if g != Group::Specialists {
         // Coaches come up on the side they played: the side bonus of his
@@ -585,7 +600,7 @@ pub(crate) fn apply(c: &mut Coach, p: Played, year: i32) {
     // His name from playing fades slowly (proposed, not confirmed: 1% a
     // season since he last played).
     c.fame = p.fame() * 0.99f64.powi((year - p.last).max(0));
-    c.renown = c.fame.max(0.5 * c.reputation);
+    c.renown = c.fame.max(0.5 * standing);
     c.played = Some(p);
 }
 
@@ -618,7 +633,8 @@ pub(crate) fn to_coach(w: &mut World, k: usize, tier: CoachTier) -> usize {
     c.ability.scheme = (c.ability.scheme + ((f.iq as f64 - 55.0) / 12.0).clamp(-1.5, 1.5)).clamp(1.0, 20.0);
     c.ability.motivation = (c.ability.motivation + ((f.lead as f64 - 10.0) / 3.5).clamp(-1.5, 1.5)).clamp(1.0, 20.0);
     c.home_state = Some(f.home_state as usize);
-    apply(&mut c, f.played, w.year);
+    let local = crate::world::coach::seen_at(tier).local(c.reputation);
+    apply(&mut c, f.played, w.year, local);
     w.coaches.push(c);
     w.formers.list[k].coach = Some(id as u32);
     id

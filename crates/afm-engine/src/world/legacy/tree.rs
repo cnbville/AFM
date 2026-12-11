@@ -340,6 +340,9 @@ pub(crate) fn season(w: &mut World) {
     let job = w.coaches[me].job.map(|j| j.employer);
     let mine = *w.coaches[me].ability();
     let teach = mine.teaching.iter().sum::<f64>() / mine.teaching.len() as f64;
+    // A name made on your staff shows as far as the trade sees your level
+    // (coach standing reads the résumé).
+    let shows = job.map_or(1.0, |e| crate::world::staff::employer_seen(w, e).shows);
     // Your assistants on world records (college and NFL staffs).
     let staff: Vec<usize> = (0..w.coaches.len())
         .filter(|&c| c != me && job.is_some() && w.coaches[c].job.map(|j| j.employer) == job)
@@ -385,7 +388,7 @@ pub(crate) fn season(w: &mut World) {
             co.stat_buzz += 0.5;
         }
         if grow == Some(Grow::Recruiting) {
-            co.reputation = (co.reputation + 0.2).clamp(1.0, 20.0);
+            co.reputation = (co.reputation + 0.2 * shows).clamp(1.0, 20.0);
         }
     }
     // The branches: a first head job and every title pay you once.

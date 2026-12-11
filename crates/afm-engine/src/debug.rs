@@ -286,6 +286,81 @@ pub fn draft_boards(w: &mut crate::world::World) -> Vec<crate::world::pro::scout
     crate::world::recruiting::draft_begin(w).boards
 }
 
+/// One pick of a draft made by `draft_ab`.
+#[derive(Clone, Debug)]
+pub struct ArmPick {
+    pub pick: u32,
+    pub round: u32,
+    pub club: usize,
+    /// The man's place in the people list, and his position.
+    pub i: usize,
+    pub pos: crate::positions::Position,
+    /// His place on the public order (0 the first), if he was on it.
+    pub public: Option<usize>,
+    /// The club's coaches' call still open at his position when he was
+    /// taken: 2 a starter's job, 1 a place in the two-deep, 0 none.
+    pub open: u8,
+    pub why: String,
+}
+
+/// This morning's draft made twice (`draft_ab`).
+pub struct DraftAb {
+    /// The jobs the clubs' coaches wanted filled on draft morning.
+    pub calls: Vec<crate::world::pro::Called>,
+    /// The draft with the calls heard, and with none.
+    pub on: Vec<ArmPick>,
+    pub off: Vec<ArmPick>,
+}
+
+/// Logic lane L4's measure (`draft_need_check`; trial tooling only): this
+/// morning's draft made twice on the same boards from the same morning,
+/// once with every club hearing its coaches' calls and once with none
+/// (what the clubs did before), each on its own copy of the league's
+/// depth charts (the only part of the world a pick changes before the
+/// night's picks go on the books). The world is left with the draft set up,
+/// the calls heard, for its own clock to make as it would have.
+pub fn draft_ab(w: &mut crate::world::World) -> DraftAb {
+    use crate::world::recruiting::{draft_begin, draft_step};
+    let run = draft_begin(w);
+    let depth: Vec<_> = w.nfl.iter().map(|t| t.depth.clone()).collect();
+    let calls = run.called.clone();
+    let arm = |heard: bool, w: &mut crate::world::World| {
+        let mut r = run.clone();
+        if !heard {
+            r.called.clear();
+        }
+        let mut out = Vec::new();
+        loop {
+            let before = r.picked.len();
+            let go = draft_step(w, &mut r, None, None);
+            if let Some((i, pick, club, why)) = r.picked.get(before).cloned() {
+                let pos = w.people[i].player.position;
+                let made =
+                    r.picked[..before].iter().filter(|x| x.2 == club && w.people[x.0].player.position == pos).count();
+                let open = match calls.iter().filter(|c| c.club == club && c.pos == pos).nth(made) {
+                    Some(c) if c.starter => 2,
+                    Some(_) => 1,
+                    None => 0,
+                };
+                let round = r.board.get(pick as usize - 1).map_or(7, |s| s.1);
+                let public = r.public_rank.get(&i).copied();
+                out.push(ArmPick { pick, round, club, i, pos, public, open, why });
+            }
+            if !go {
+                break;
+            }
+        }
+        for (t, d) in w.nfl.iter_mut().zip(&depth) {
+            t.depth = d.clone();
+        }
+        out
+    };
+    let off = arm(false, w);
+    let on = arm(true, w);
+    w.draft_run = Some(run);
+    DraftAb { calls, on, off }
+}
+
 /// A world saved with its draft set up but no pick made yet sets it up
 /// again on today's code (`role_board_check`; trial tooling only), so the
 /// boards are today's. True if it did.

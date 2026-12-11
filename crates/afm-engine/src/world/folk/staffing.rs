@@ -254,7 +254,8 @@ pub(crate) fn sign(w: &mut World, c: usize) {
         return;
     }
     let base = pay(w, job.employer, job.role);
-    let salary = (base * (0.8 + 0.4 * w.coaches[c].reputation / 20.0)).round();
+    let rep = crate::world::staff::standing_at(w, c, job.employer);
+    let salary = (base * (0.8 + 0.4 * rep / 20.0)).round();
     let (years, buyout) = deal_terms(w, c, job.employer, job.role);
     w.folk.staff.deals.push(Deal { coach: c, salary, through: w.year + years - 1, buyout });
 }
@@ -274,7 +275,7 @@ pub fn ensure(w: &mut World) {
             continue;
         }
         let base = pay(w, job.employer, job.role);
-        let rep = w.coaches[c].reputation;
+        let rep = crate::world::staff::standing_at(w, c, job.employer);
         let salary = (base * (0.8 + 0.4 * rep / 20.0)).round();
         let (years, buyout) = deal_terms(w, c, job.employer, job.role);
         // A coach who has stayed past his first deal signed again on the
@@ -322,7 +323,7 @@ fn reprice(w: &mut World) {
         if base <= 0.0 || (0.5..=2.0).contains(&(have / base)) {
             continue;
         }
-        let rep = w.coaches[c].reputation;
+        let rep = crate::world::staff::standing_at(w, c, job.employer);
         let (years, buyout) = deal_terms(w, c, job.employer, job.role);
         let cycles = (year - job.since).max(0) / years + 1;
         let d = &mut w.folk.staff.deals[k];
@@ -542,7 +543,7 @@ pub fn fire(w: &mut World, c: usize, why: &'static str) -> String {
         pp.trust = (pp.trust + d).clamp(0.0, 1.0);
         if d < -0.02 {
             hit += 1;
-            talks::mood_event(w, id, Reason::Talk, d);
+            talks::mood_event(w, id, Reason::CoachLetGo, d);
         }
     }
     crate::world::staff::leave(w, c, why);
@@ -597,6 +598,8 @@ pub struct Candidate {
     pub now: String,
     /// His level now: "nfl", a division ("fbs"), "hs", "other" or "none".
     pub level: &'static str,
+    /// His standing in words inside a line, by his place among the men at
+    /// his job as your seat reads him (`staff::place`).
     pub rep: String,
     pub came_up: String,
     /// Known through your network: warm, or a stranger.
@@ -778,6 +781,8 @@ pub fn candidates(w: &World, role: Role, f: &Filter) -> Search {
     keyed.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
     let pages = total.div_ceil(PAGE);
     let page = f.page.min(pages.saturating_sub(1));
+    // Each man's standing words by his place, as your seat reads him.
+    let mut places = crate::world::staff::place::Places::yours(w);
     let list = keyed
         .into_iter()
         .skip(page * PAGE)
@@ -817,7 +822,7 @@ pub fn candidates(w: &World, role: Role, f: &Filter) -> Search {
                 age: co.age_on(w.today),
                 now: now_words(w, c),
                 level: level_of(w, c),
-                rep: super::rep_words(co.reputation).to_string(),
+                rep: places.line(c),
                 came_up: co.came_up.name().to_string(),
                 known,
                 read: super::coach_look::read_job_in(w, &x, c, role),

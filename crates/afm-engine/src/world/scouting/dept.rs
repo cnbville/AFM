@@ -136,6 +136,13 @@ pub struct Dept {
     /// him, oldest first. Worked first on Mondays (`sent_film`).
     #[serde(default)]
     pub film_list: Vec<(u32, Date)>,
+    /// What your personnel staff sorts the kids who reach out to you for
+    /// (national recruiting NR7, `reach`): the best now, or projection.
+    #[serde(default)]
+    pub reach_look: Look,
+    /// The last weeks of kids who reached out to you, newest last (NR7).
+    #[serde(default)]
+    pub reached: Vec<super::reach::Week>,
 }
 
 /// Your staff's portal board (lane J11): the program it is for, the day it
@@ -804,6 +811,9 @@ fn college_day(w: &mut World, prog: usize, d: Date) {
             let used = sent_film(w, prog, d, &board, staff.len(), hudl, &away);
             film_slice(w, prog, d, &board, staff.len(), hudl, &away, &used, true);
             assigned_film(w, prog, d, &board, staff.len(), hudl);
+            // The kids who reached out to you this week (NR7): the free
+            // staffers sort their film.
+            super::reach::monday(w, prog, d);
         }
         if wd == Weekday::Tue && matches!(period, Period::Contact | Period::Evaluation | Period::Quiet) {
             // The area recruiter calls his kids' coaches, teachers and counselor.

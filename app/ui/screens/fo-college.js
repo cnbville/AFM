@@ -1075,25 +1075,33 @@ screens.walkons_desk = async () => {
 // Captured before the frame's own handler, so a button in a row acts and
 // never opens the row's first link.
 async function fcDo(cmd, args, msg) {
-  // Money boxes typed in but not sent yet, in other rows, survive the redraw.
+  // Money boxes typed in but not sent yet survive the redraw: in other rows
+  // after a change, and in every row after a no.
   const sent = args && args.id != null ? String(args.id) : null;
-  const dirty = [...document.querySelectorAll("input[data-was]")]
-    .filter((i) => i.value !== i.dataset.was && i.dataset.id !== sent)
+  const typed = [...document.querySelectorAll("input[data-was]")]
+    .filter((i) => i.value !== i.dataset.was)
     .map((i) => [i.dataset.fcin, i.dataset.id, i.value]);
-  try {
-    const r = await api(cmd, args);
-    toast(msg || (r && r.text) || "Done.");
+  const redraw = async (all) => {
     await render($(".view") && $(".view").scrollTop);
-    for (const [k, id, v] of dirty) {
+    for (const [k, id, v] of typed) {
+      if (!all && id === sent) continue;
       const i = document.querySelector(`input[data-fcin="${k}"][data-id="${id}"]`);
       if (i) {
         i.value = v;
         i.dispatchEvent(new Event("input", { bubbles: true }));
       }
     }
+  };
+  try {
+    const r = await api(cmd, args);
+    toast(msg || (r && r.text) || "Done.");
+    await redraw(false);
     return r;
   } catch (e) {
     toast(e.message || String(e));
+    // A no or a refusal changed nothing: a menu shows the term that holds
+    // again (lane L6).
+    await redraw(true);
   }
 }
 document.addEventListener(
@@ -1235,7 +1243,8 @@ document.addEventListener(
         case "woaward": await fcDo("college_scholarship", { id }); break;
         case "wohold": await fcDo("tryout_hold", {}); break;
         case "wokeep": await fcDo("tryout_keep", { id }); break;
-        case "nilclear": if (await sure("Clear every deal?", "Every box on the roster goes to $0. A blank box pays nothing on 1 July until you set it.", "Clear them")) await fcDo("nil_clear", {}); break;
+        // The game asks first, with 1 July's payday (lane L6).
+        case "nilclear": await fcDo("nil_clear", {}); break;
       }
     });
   },

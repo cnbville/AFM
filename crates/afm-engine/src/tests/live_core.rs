@@ -219,7 +219,7 @@ fn a_lie_he_sees_costs_what_a_broken_promise_costs_by_his_belief() {
     let mut w = seat("college");
     let (i, id) = backup(&mut w);
     let (trust, mood, straight) = (w.people[i].trust, w.people[i].mood, w.folk.mine.straight);
-    let fact = Stated { kind: "depth_rank".into(), about: Some(id), value: "starter".into() };
+    let fact = Stated { want: None, kind: "depth_rank".into(), about: Some(id), value: "starter".into() };
     let today = w.today;
     claims::truth::file_lie(
         &mut w,
@@ -287,7 +287,9 @@ fn a_promise_costs_by_his_belief_and_the_public() {
     for public in [false, true] {
         let mut w = seat("college");
         let (i, id) = backup(&mut w);
-        talks::promise(&mut w, PromiseTo::Player(id), PromiseKind::Contract, 0);
+        // Your word on a skill project you never started (a college man's
+        // money promise is next season's pay since lane PW3).
+        talks::promise(&mut w, PromiseTo::Player(id), PromiseKind::Work(0), 0);
         let k = w.folk.promises.len() - 1;
         w.folk.promises[k].public = public;
         w.folk.promises[k].belief = 0.5;
@@ -331,7 +333,7 @@ fn a_claim_about_where_he_stands_is_heard_as_a_promise() {
     let mut s = bare(Kind::Discipline, vec![pick(500)], Vec::new());
     s.who = vec![Who::Player(id)];
     let mut h = typed(500, "You're still my starter. Nobody's taking that.");
-    let starter = Stated { kind: "depth_rank".into(), about: Some(id), value: "starter".into() };
+    let starter = Stated { want: None, kind: "depth_rank".into(), about: Some(id), value: "starter".into() };
     h.facts = vec![starter.clone()];
     let p = claims::truth::standing_promise(&w, &s, &h).expect("heard as a promise");
     assert_eq!((p.kind.as_str(), p.claim.as_ref()), ("start", Some(&starter)));
@@ -342,13 +344,13 @@ fn a_claim_about_where_he_stands_is_heard_as_a_promise() {
     for (kind, about, want) in
         [("ahead_of_him", Some(mate), "ahead_of"), ("role", None, "role"), ("touches", Some(id), "touches")]
     {
-        h.facts = vec![Stated { kind: kind.into(), about, value: "x".into() }];
+        h.facts = vec![Stated { want: None, kind: kind.into(), about, value: "x".into() }];
         let p = claims::truth::standing_promise(&w, &s, &h).unwrap();
         assert_eq!(p.kind, want, "{kind}");
         assert_eq!(p.against, if kind == "ahead_of_him" { Some(mate) } else { None }, "{kind}");
     }
     // What he can check now isn't one, and a promise said as one stays as said.
-    h.facts = vec![Stated { kind: "stat".into(), about: Some(id), value: "212 yards".into() }];
+    h.facts = vec![Stated { want: None, kind: "stat".into(), about: Some(id), value: "212 yards".into() }];
     assert!(claims::truth::standing_promise(&w, &s, &h).is_none());
     h.facts = vec![starter.clone()];
     h.promise = Some(PromiseRead { kind: "touches".into(), ..PromiseRead::default() });

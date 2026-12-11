@@ -240,6 +240,9 @@ pub enum Why {
     Doubts(GoalKind, Option<u32>),
     /// Too early in your contract for an extension.
     TooSoon,
+    /// Your job is on the line and you don't hold the better hand: no
+    /// extension until the results turn (leverage lane LV5).
+    Seat,
     /// No goals set yet for the season: time is for the goals meeting.
     NoBar,
     /// You already asked for time this season.
@@ -306,7 +309,9 @@ pub fn money(w: &World, team: Team, k: AskKind, case: &Case) -> Answer {
         return Answer::no(if k == AskKind::Extension { Why::Extended(d) } else { Why::Stretched(d) });
     }
     let b = boss::boss(w, team);
-    let mut p = boss::chance(w, team, k);
+    // Your hand with him (leverage lane LV5).
+    let lev = super::persona::talk::leverage::boss::yours(w, team);
+    let mut p = boss::chance_with(w, team, k, lev.as_ref());
     let mut drags = Vec::new();
     let nos: Vec<&Ask> =
         w.folk.asks.iter().filter(|a| a.kind == k && !a.granted && by_boss(a) && within(w, a)).collect();
@@ -317,6 +322,9 @@ pub fn money(w: &World, team: Team, k: AskKind, case: &Case) -> Answer {
     weigh_bar(w, team, &b, case, &mut p, &mut drags);
     if k == AskKind::Extension && w.folk.mine.since.is_some_and(|d| d.days_to(w.today) < 500) {
         drags.push(Why::TooSoon);
+    }
+    if lev.as_ref().is_some_and(|l| super::persona::talk::leverage::boss::no_extension(l, k)) {
+        drags.insert(0, Why::Seat);
     }
     if boss::rich(w, team) < 0.6 {
         drags.push(Why::Budget);
@@ -602,6 +610,7 @@ pub fn voice(s: &Said, a: &Answer) -> Vec<String> {
             Why::Trust => "There isn't enough trust in the coach yet for this.".into(),
             Why::Doubts(g, r) => format!("Not convinced the coach will {}: {}.", g.words(s.level), record(g, r)),
             Why::TooSoon => "It's too early in the coach's contract to talk about an extension.".into(),
+            Why::Seat => "Not while the coach's job is on the line: the results have to turn first.".into(),
             Why::NoBar => "The season's goals aren't set yet: that talk is for the goals meeting.".into(),
             Why::TimeAsked => "Time was already asked for this season, and answered.".into(),
             Why::YourWord => "The coach took on a higher bar this season and is held to it.".into(),
@@ -635,6 +644,10 @@ pub fn because(s: &Said, a: &Answer) -> String {
                 format!("{he} doesn't believe you'll {}: {}.", g.words(s.level), record(g, r))
             }
             Why::TooSoon => "It's too early in your contract.".into(),
+            Why::Seat => format!(
+                "Your job is on the line: {} won't extend you until the results turn.",
+                if s.she { "she" } else { "he" }
+            ),
             Why::NoBar => "The season's goals aren't set yet: that's for the goals meeting.".into(),
             Why::TimeAsked => "You already asked for time this season.".into(),
             Why::YourWord => "You took on a higher bar this season.".into(),

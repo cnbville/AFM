@@ -10,6 +10,7 @@ use afm_engine::text::upper_first;
 use std::collections::{HashMap, HashSet};
 
 use afm_engine::calendar::Date;
+use afm_engine::game::stats::{GameStats, PlayType, SPRUNG_RUN};
 use afm_engine::player::PlayingTime;
 use afm_engine::positions::Position;
 use afm_engine::world::World;
@@ -312,8 +313,9 @@ pub fn board(w: &World) -> Reply {
         })
         .collect();
 
-    // The rooms: each position's mood, ties inside it and its starters'
-    // chemistry.
+    // The rooms: each position's mood, ties inside it, its starters'
+    // chemistry and the unlock it gave this season.
+    let unlock = unlocks(w);
     let rooms: Vec<Value> = Position::ALL
         .iter()
         .filter_map(|&pos| {
@@ -345,6 +347,7 @@ pub fn board(w: &World) -> Reply {
                 "unhappy": men.iter().filter(|&&i| w.people[i].mood <= -0.15).count(),
                 "links": links,
                 "chem": chem,
+                "unlock": unlock.get(&pos),
             }))
         })
         .collect();
@@ -374,6 +377,182 @@ pub fn board(w: &World) -> Reply {
         "say": SAY,
         "moods": MOOD,
     }))
+}
+
+/// A room's word for its men, in the unlock lines.
+fn room_men(p: Position) -> &'static str {
+    match p {
+        Position::OT => "tackles",
+        Position::IOL => "interior linemen",
+        Position::TE => "tight ends",
+        Position::WR => "receivers",
+        Position::RB => "backs",
+        Position::EDGE => "edge rushers",
+        Position::DT => "defensive tackles",
+        _ => "linebackers",
+    }
+}
+
+/// A rusher's room reads his double teams once he has this many rushes
+/// this season (developer's loop DL12; proposed, not confirmed).
+const UNLOCK_RUSHES: u32 = 30;
+/// The blocking rooms read the runs of 20 yards or more once the team has
+/// this many, else the runs of 10 or more (DL12; proposed, not confirmed).
+const UNLOCK_RUNS: usize = 4;
+
+/// One of our long runs: the carrier, the yards and who sprang it.
+type LongRun = (u32, f64, Option<u32>);
+
+/// "7 sacks", "1 sack", "6.5 sacks".
+fn count_of(n: f64, one: &str) -> String {
+    let v = if n.fract() == 0.0 { format!("{n:.0}") } else { format!("{n:.1}") };
+    if n == 1.0 { format!("1 {one}") } else { format!("{v} {one}s") }
+}
+
+/// The unlock (developer's loop DL12): one line a room from this season's
+/// kept games, only what happened on the field. A blocking room: the long
+/// runs its men sprang (`PlayRecord::sprung`), of the lead back's when he
+/// had at least half of them. A rushing room: its man doubled most often
+/// (`PlayRecord::doubles`, `chips`) and the teammate with the most
+/// pressures without a double on him on those dropbacks. The counts are the Data section's
+/// (`PlayRecord::rushers`, the sack shared half to each man).
+fn unlocks(w: &World) -> HashMap<Position, String> {
+    let Some((level, t)) = w.seat_team() else { return HashMap::new() };
+    let now = w.season_now();
+    let games: Vec<(&GameStats, usize)> = w
+        .seat_games()
+        .iter()
+        .filter(|g| g.level == level && w.season_of(g.date) == now)
+        .filter_map(|g| Some((&g.stats, g.teams.iter().position(|&x| x == t)?)))
+        .collect();
+    let man = |id: u32| {
+        views::person_index(w, id).map(|i| (w.people[i].player.position, surname(&w.people[i].name).to_string()))
+    };
+    unlock_lines(&games, &man)
+}
+
+/// The rooms' lines from a season's games (each with the side that is
+/// yours) and each man's position and name.
+fn unlock_lines(
+    games: &[(&GameStats, usize)],
+    man: &dyn Fn(u32) -> Option<(Position, String)>,
+) -> HashMap<Position, String> {
+    let mut out = HashMap::new();
+    let pos_of = |id: u32| man(id).map(|m| m.0);
+    let name_of = |id: u32| man(id).map(|m| m.1);
+    let mut runs: Vec<LongRun> = Vec::new();
+    // Each of our rushers' rushes, double teams and chips.
+    let mut rush: HashMap<u32, [u32; 3]> = HashMap::new();
+    // Each of their dropbacks: our rushers, doubled or not, sack share,
+    // pressure.
+    let mut drops: Vec<Vec<(u32, bool, f64, bool)>> = Vec::new();
+    for &(stats, us) in games {
+        for r in stats.plays.iter().filter(|r| !r.nullified) {
+            if r.offense == us {
+                if let Some(c) = r.carrier.filter(|_| r.kind == PlayType::Run && r.yards >= SPRUNG_RUN) {
+                    runs.push((c, r.yards, r.sprung));
+                }
+                continue;
+            }
+            if !matches!(r.kind, PlayType::Pass | PlayType::Sack | PlayType::Scramble) {
+                continue;
+            }
+            let share = if r.sackers.len() > 1 { 0.5 } else { 1.0 };
+            let mut d = Vec::new();
+            for id in r.rushers().into_iter().filter(|&id| r.side_of(id).unwrap_or(us) == us) {
+                let doubled = r.defenders_in(r.doubles).any(|x| x == id);
+                let e = rush.entry(id).or_default();
+                e[0] += 1;
+                e[1] += doubled as u32;
+                e[2] += r.defenders_in(r.chips).any(|x| x == id) as u32;
+                let sacked = r.sackers.iter().take(2).any(|&x| x == id);
+                let pressured = sacked || r.pressures.contains(&id) || r.hits.contains(&id);
+                d.push((id, doubled, if sacked { share } else { 0.0 }, pressured));
+            }
+            drops.push(d);
+        }
+    }
+
+    // The blocking rooms: runs of 20 or more once there are enough, else
+    // of 10 or more.
+    let long = if runs.iter().filter(|r| r.1 >= 20.0).count() >= UNLOCK_RUNS { 20.0 } else { SPRUNG_RUN };
+    runs.retain(|r| r.1 >= long);
+    if runs.len() >= UNLOCK_RUNS {
+        let mut backs: HashMap<u32, usize> = HashMap::new();
+        for r in &runs {
+            *backs.entry(r.0).or_default() += 1;
+        }
+        let lead = backs.iter().max_by_key(|&(&id, &n)| (n, std::cmp::Reverse(id))).map(|(&id, &n)| (id, n));
+        let (whose, set): (String, Vec<&LongRun>) =
+            match lead.and_then(|(id, n)| (2 * n >= runs.len() && n >= UNLOCK_RUNS).then_some(id).zip(name_of(id))) {
+                Some((id, name)) => (format!("{name}'s"), runs.iter().filter(|r| r.0 == id).collect()),
+                None => ("our".into(), runs.iter().collect()),
+            };
+        for room in [Position::OT, Position::IOL, Position::TE, Position::WR, Position::RB] {
+            let mut men: HashMap<u32, usize> = HashMap::new();
+            for b in set.iter().filter_map(|r| r.2).filter(|&b| pos_of(b) == Some(room)) {
+                *men.entry(b).or_default() += 1;
+            }
+            let n: usize = men.values().sum();
+            if n == 0 && room == Position::RB {
+                continue;
+            }
+            let of = format!("{whose} {} runs of {long:.0} yards or more", set.len());
+            let mut line = match n {
+                0 => format!("Our {} sprang none of {of}.", room_men(room)),
+                _ => format!("Our {} sprang {n} of {of}", room_men(room)),
+            };
+            let top = men.iter().max_by_key(|&(&id, &k)| (k, std::cmp::Reverse(id))).map(|(&id, &k)| (id, k));
+            if let Some((id, k)) = top {
+                let who = name_of(id).unwrap_or_else(|| "one man".into());
+                line += &match (men.len(), k) {
+                    (1, 1) => format!(": {who}'s block."),
+                    (1, 2) => format!(", both by {who}."),
+                    (1, _) => format!(", all by {who}."),
+                    _ => format!("; {who} sprang {k}."),
+                };
+            }
+            out.insert(room, line);
+        }
+    }
+
+    // The rushing rooms: the man doubled most often and who won without a
+    // double on him while he was.
+    for room in [Position::EDGE, Position::DT, Position::LB] {
+        let rate = |c: &[u32; 3]| c[1] as f64 / c[0] as f64;
+        let best = rush
+            .iter()
+            .filter(|&(&id, c)| c[0] >= UNLOCK_RUSHES && c[1] > 0 && pos_of(id) == Some(room))
+            .max_by(|a, b| rate(a.1).total_cmp(&rate(b.1)).then(b.0.cmp(a.0)))
+            .map(|(&id, &c)| (id, c));
+        let Some((a, c)) = best else { continue };
+        let Some(name) = name_of(a) else { continue };
+        let mut line = format!("{name} drew a double team on {:.0}% of his rushes", 100.0 * rate(&c));
+        if c[2] > 0 {
+            line += &format!(" and a chip on {:.0}%", 100.0 * c[2] as f64 / c[0] as f64);
+        }
+        line.push('.');
+        let mut gain: HashMap<u32, (f64, u32)> = HashMap::new();
+        for d in drops.iter().filter(|d| d.iter().any(|x| x.0 == a && x.1)) {
+            for x in d.iter().filter(|x| x.0 != a && !x.1) {
+                let e = gain.entry(x.0).or_default();
+                e.0 += x.2;
+                e.1 += x.3 as u32;
+            }
+        }
+        let top = gain.iter().max_by(|p, q| p.1.1.cmp(&q.1.1).then(p.1.0.total_cmp(&q.1.0)).then(q.0.cmp(p.0)));
+        if let Some((&b, &(sacks, prs))) = top.filter(|t| t.1.1 > 0)
+            && let Some(other) = name_of(b)
+        {
+            let mut what = count_of(prs as f64, "pressure");
+            if sacks > 0.0 {
+                what += &format!(" and {}", count_of(sacks, "sack"));
+            }
+            line += &format!(" On those snaps {other} had {what} without a double on him.");
+        }
+        out.insert(room, line);
+    }
+    out
 }
 
 /// The mean chemistry of every pair in a set of men, 0-100: None for
@@ -604,4 +783,42 @@ fn node(
         "why": why.iter().map(|(up, t)| json!({ "s": if *up { "+" } else { "−" }, "t": t })).collect::<Vec<_>>(),
         "links": links.into_iter().take(4).map(|x| x.1).collect::<Vec<_>>(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use afm_engine::game::quick_game;
+    use afm_engine::game::synthetic::synthetic_league;
+    use afm_engine::player::Level;
+
+    /// The rooms read the unlock off a season of engine games (developer's
+    /// loop DL12): the blocking rooms count the long runs they sprang, and
+    /// a rushing room names its man doubled most.
+    #[test]
+    fn the_rooms_read_the_unlock_off_the_play_log() {
+        let teams = synthetic_league(Level::NFL, 32, 7);
+        let men: HashMap<u32, (Position, String)> = teams
+            .iter()
+            .flat_map(|t| t.players.iter())
+            .map(|p| (p.id, (p.position, format!("Man {}", p.id))))
+            .collect();
+        let games: Vec<GameStats> = (0..10)
+            .map(|g| quick_game(&teams[0], &teams[1 + g % 31], Level::NFL, 9_100_003 + g as u64).stats)
+            .collect();
+        let ours: Vec<(&GameStats, usize)> = games.iter().map(|s| (s, 0)).collect();
+        let lines = unlock_lines(&ours, &|id| men.get(&id).cloned());
+        eprintln!("{lines:#?}");
+        for room in [Position::OT, Position::IOL, Position::TE, Position::WR] {
+            let line = lines.get(&room).unwrap_or_else(|| panic!("no {room:?} line"));
+            assert!(line.starts_with("Our ") && line.contains(" sprang ") && line.ends_with('.'), "{room:?}: {line}");
+        }
+        let rush: Vec<&String> = [Position::EDGE, Position::DT].iter().filter_map(|p| lines.get(p)).collect();
+        assert!(!rush.is_empty(), "no rushing room line");
+        for line in rush {
+            assert!(line.contains("drew a double team on ") && line.ends_with('.'), "{line}");
+        }
+        // Nobody's games, no lines.
+        assert!(unlock_lines(&[], &|id| men.get(&id).cloned()).is_empty());
+    }
 }

@@ -17,6 +17,7 @@
 
 use super::cast::{self, Cast, Role};
 use super::claims::{self, Point};
+use super::persona::talk::leverage::press as hand;
 use super::scene::{self, Kind, Pick, Scene, Who};
 use super::talks::{self, PromiseKind, PromiseTo, Reason};
 use super::voice::{Facts, Speaker};
@@ -387,6 +388,11 @@ fn ask_next(w: &mut World, s: &mut Scene, team: Team, k: u8) {
         None => format!("\"{lead} {plain}\""),
     };
     let name = reporter_name(r.as_ref());
+    // Where he stands with you (leverage lane LV8): his hand under his
+    // question when it isn't even, and whether he has a story with or
+    // without you.
+    let stands = r.as_ref().and_then(|c| hand::tell(w, s, c));
+    let anyway = story.is_some() && r.as_ref().is_some_and(|c| hand::has_it_anyway(w, s, c));
     // The one asking is the one across from you: the room's other
     // reporters stay in it.
     if let Some(c) = &r {
@@ -394,26 +400,33 @@ fn ask_next(w: &mut World, s: &mut Scene, team: Team, k: u8) {
         s.who.retain(|x| !matches!(x, Who::Cast(t) if *t == tok));
         s.who.insert(0, Who::Cast(tok));
     }
-    s.them(
-        &name,
-        text,
-        r.as_ref().and_then(|c| c.reporter.as_ref().map(|info| (c.she, info))).map(|(she, info)| {
-            let (he, his) = if she { ("She", "she") } else { ("He", "he") };
-            if info.lean < -0.3 {
-                format!("{he}'s been hard on you in print.")
-            } else if info.leaks {
-                format!("{he} knows more than {his}'s asking.")
-            } else {
-                "A fair question.".to_string()
-            }
-        }),
-    );
+    let tell = r.as_ref().and_then(|c| c.reporter.as_ref().map(|info| (c.she, info))).map(|(she, info)| {
+        let (he, his) = if she { ("She", "she") } else { ("He", "he") };
+        if info.lean < -0.3 {
+            format!("{he}'s been hard on you in print.")
+        } else if info.leaks {
+            format!("{he} knows more than {his}'s asking.")
+        } else {
+            "A fair question.".to_string()
+        }
+    });
+    let tell = match (tell, stands) {
+        (Some(t), Some(x)) => Some(format!("{t} {x}")),
+        (t, x) => t.or(x),
+    };
+    s.them(&name, text, tell);
     let base = 100 * (k as u32 + 1);
     match q {
         Q::Story | Q::Story2 => {
             if let Some(id) = story {
+                let he = if r.as_ref().is_some_and(|c| c.she) { "She" } else { "He" };
                 for (j, o) in crate::world::storylines::moves::press_menu(w, id).into_iter().enumerate() {
-                    s.pick(base + j as u32, o.label, o.mv.name(), o.mv.tone(), &o.hint);
+                    let hint = if anyway && o.mv == crate::world::storylines::moves::Move::Quiet {
+                        format!("{} {he} has it with or without you: a no-comment won't cool it.", o.hint)
+                    } else {
+                        o.hint
+                    };
+                    s.pick(base + j as u32, o.label, o.mv.name(), o.mv.tone(), &hint);
                 }
             }
         }
@@ -799,8 +812,18 @@ pub(crate) fn answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
     match (q, opt) {
         (Q::Story | Q::Story2, o) => {
             if let Some(id) = story_of(s, q) {
-                let out = crate::world::storylines::moves::press_answer(w, id, o);
+                // A reporter who has the story with or without you (his
+                // hand, leverage lane LV8) runs your no-comment in it, and
+                // it stays as hot.
+                let by = asker(w, team, k).filter(|c| deflect && hand::has_it_anyway(w, s, c));
+                let out = crate::world::storylines::moves::press_answer(w, id, o, by.is_some());
                 s.outcome.extend(out);
+                if let Some(c) = by {
+                    s.outcome.push(format!(
+                        "{} has the story with or without you: your no-comment goes in it, and it runs as hot as before.",
+                        c.name
+                    ));
+                }
             }
         }
         (Q::Vision, 0) => {

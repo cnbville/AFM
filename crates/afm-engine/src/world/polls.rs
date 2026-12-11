@@ -140,6 +140,13 @@ fn win_weight(g: &GameEv) -> f64 {
 
 /// The shared read of the FBS season so far.
 pub(crate) fn evidence(w: &World) -> Ev {
+    evidence_for(w, false)
+}
+
+/// The read for the playoff committee (`committee`) or the polls: from
+/// 2027 the committee gives no weight to a win over a second FCS team in a
+/// season (the CFP's scheduling standards for the 24-team playoff).
+fn evidence_for(w: &World, committee: bool) -> Ev {
     let cs = w.college.as_ref().expect("a college season");
     let year = cs.year;
     let members: Vec<usize> = w
@@ -249,7 +256,17 @@ pub(crate) fn evidence(w: &World) -> Ev {
         let res = &cs.results[p];
         let wins = l.iter().filter(|g| g.won).count() as u32;
         let losses = l.len() as u32 - wins;
-        let quality: f64 = l.iter().filter(|g| g.won).map(win_weight).sum();
+        let second_fcs = committee && year >= 2027;
+        let quality: f64 = l
+            .iter()
+            .filter(|g| g.won)
+            .scan(0u32, |fcs, g| {
+                if g.opp == usize::MAX {
+                    *fcs += 1;
+                }
+                Some(if second_fcs && g.opp == usize::MAX && *fcs > 1 { 0.0 } else { win_weight(g) })
+            })
+            .sum();
         let qn = if l.is_empty() { 0.0 } else { quality / l.len() as f64 * avg_games };
         let timed: f64 = l.iter().filter(|g| !g.won).map(|g| loss_weight(g, 0.75 + 0.5 * season_frac(w, g.date))).sum();
         let flat: f64 = l.iter().filter(|g| !g.won).map(|g| loss_weight(g, 1.0)).sum();
@@ -1013,7 +1030,7 @@ fn compare(ev: &Ev, a: usize, b: usize) -> f64 {
 /// room, and has no vote, for a school he is recused from.
 pub(crate) fn committee(w: &mut World, date: Date) -> Release {
     voters::ensure(w);
-    let ev = evidence(w);
+    let ev = evidence_for(w, true);
     let n = ev.t.len();
     let members = &w.voters.committee;
     if n == 0 || members.is_empty() {

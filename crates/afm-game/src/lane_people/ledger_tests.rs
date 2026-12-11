@@ -228,3 +228,67 @@ fn a_clean_program_reads_behind_on_the_first_arrest_since() {
     let why = row["why"].as_str().unwrap();
     assert!(why.contains("a DUI arrest"), "the case that breaks it: {why}");
 }
+
+/// Promises in your own words (custom promises PW1): in a one-on-one the
+/// builder offers the facts that fit him, the card says how it's judged,
+/// giving your word puts your line and his answer in the meeting and the
+/// promise on the ledger with your words, and cutting him then names it
+/// on the confirm card.
+#[test]
+fn your_word_in_a_meeting_lands_on_the_ledger_and_a_cut_names_it() {
+    let (mut w, _, ids) = world(1);
+    let id = ids[0];
+    let sid = talks::start_talk_on(&mut w, id, talks::Topic::Subject(talks::Subject::Role)).unwrap();
+    let mut g = game_with(w);
+    let scene = ok(&mut g, "people_scene", json!({ "id": sid }));
+    assert_eq!(scene["promise"], true, "you can give him your word here");
+    let facts = ok(&mut g, "people_promise_facts", json!({ "id": sid }));
+    assert_eq!(facts["care"], true);
+    let roster = rows(&facts, "facts").into_iter().find(|f| f["key"] == "roster").expect("his place is a fact");
+    let words = "You've got a home here.";
+    let draft = json!({ "id": sid, "fact": roster["code"], "span": 0, "words": words });
+    let card = ok(&mut g, "people_promise_preview", draft.clone());
+    assert!(card["plain"].as_str().unwrap().contains("keeps his place"), "{card}");
+    assert!(!rows(&card, "judged").is_empty() && !rows(&card, "sees").is_empty());
+    let after = ok(&mut g, "people_promise_make", draft);
+    let lines = rows(&after, "lines");
+    assert!(lines.iter().any(|l| l["by"] == 1 && l["typed"] == words), "your line");
+    assert_eq!(lines.last().map(|l| l["by"].clone()), Some(json!(2)), "he answers");
+    let agenda = ok(&mut g, "people_agenda", json!({}));
+    let row = rows(&agenda, "promises").into_iter().find(|r| r["words"] == words).expect("on the ledger");
+    assert!(row["what"].as_str().unwrap().contains("keeps his place"));
+    // Cutting him asks first and names your word.
+    let no = g.call("college_cut", &json!({ "id": id })).unwrap_err();
+    let v: Value = serde_json::from_str(&no).unwrap();
+    let word = rows(&v["confirm"], "word");
+    assert_eq!(word.len(), 1, "{v}");
+    assert!(word[0].as_str().unwrap().contains("keeps his place"));
+}
+
+/// A plan that lands later names your word too (UI lane L6 with PW1): a cut
+/// filed for the cutdown asks when you file it, and the card says which
+/// promise it breaks, as a release today would.
+#[test]
+fn a_cut_filed_for_the_cutdown_names_your_word() {
+    let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, ..Default::default() });
+    let t = (0..w.clubs.len())
+        .filter(|&t| afm_engine::world::franchise::active_in(&w, t, w.year))
+        .max_by_key(|&t| w.clubs[t].roster.len())
+        .unwrap();
+    w.start_career(&you(), Job::Nfl(t), 7);
+    let i = *w.clubs[t]
+        .roster
+        .iter()
+        .find(|&&i| w.people[i].pro.as_ref().is_some_and(|c| c.status == afm_engine::world::pro::Status::Roster))
+        .expect("a man on your 53");
+    let (id, name) = (w.people[i].player.id, w.people[i].name.clone());
+    let due = w.today.add(200);
+    said(&mut w, PromiseTo::Player(id), PromiseKind::Start, due);
+    let mut g = game_with(w);
+    let no = g.call("fo_plan", &json!({ "id": id, "cut": "release" })).unwrap_err();
+    let v: Value = serde_json::from_str(&no).unwrap();
+    assert_eq!(v["confirm"]["cmd"], "fo_plan", "{v}");
+    let word = rows(&v["confirm"], "word");
+    assert_eq!(word.len(), 1, "{v}");
+    assert!(word[0].as_str().unwrap().contains(&name), "{v}");
+}

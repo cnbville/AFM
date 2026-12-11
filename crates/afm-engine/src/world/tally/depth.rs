@@ -213,6 +213,19 @@ depth_codes!(
     FairCatches,
     // Designed runs that beat their expected yards.
     RBeat,
+    // The unlock (developer's loop DL12): designed runs of 10 yards or more
+    // he sprang as a blocker (`PlayRecord::sprung`), those of 20 or more
+    // and their yards; the rushes he drew a double team on and those a back
+    // or tight end chipped him on; his rushes with no double on him while a
+    // teammate drew one, and his pressures and sacks on them.
+    Sprung,
+    Sprung20,
+    SprungYds,
+    RushDbl,
+    RushChip,
+    FreeRush,
+    FreePrs,
+    FreeSacks,
 );
 
 /// The throw grid: 3 roles (the passer, the target, the man covering) by
@@ -855,27 +868,20 @@ fn blocks_and_rush(m: &mut Dense, r: &PlayRecord, o: usize, d: usize, dropback: 
             }
         }
     }
+    // The block that sprang a long designed run (DL12).
+    if let Some(b) = r.sprung {
+        let s = side(b, o);
+        m.one(s, b, Dc::Sprung);
+        m.put(s, b, Dc::SprungYds, r.yards);
+        if r.yards >= 20.0 {
+            m.one(s, b, Dc::Sprung20);
+        }
+    }
     if !dropback {
         return;
     }
-    // The pass rush: every man who rushed (`PlayRecord::rushed`), with every
-    // man blocked on a pass, who pressured, hit or sacked for plays kept
-    // before it. It read only the last three, so a blitzer nobody blocked
-    // who didn't get there was never counted, and pressures a blitz read
-    // high (realism audit item 3, the pass rush).
-    let mut rushers: Vec<u32> = r.on_field[1]
-        .iter()
-        .take(16)
-        .enumerate()
-        .filter(|&(k, _)| (r.rushed >> k) & 1 == 1)
-        .map(|(_, &id)| id)
-        .collect();
-    rushers.extend(r.blocks.iter().filter(|b| b.2).map(|b| b.1));
-    rushers.extend(r.pressures.iter().copied());
-    rushers.extend(r.hits.iter().copied());
-    rushers.extend(r.sackers.iter().copied());
-    rushers.sort_unstable();
-    rushers.dedup();
+    // The pass rush: every man who rushed (`PlayRecord::rushers`).
+    let rushers = r.rushers();
     let share = if r.sackers.len() > 1 { 0.5 } else { 1.0 };
     for id in rushers {
         let s = side(id, d);
@@ -905,6 +911,20 @@ fn blocks_and_rush(m: &mut Dense, r: &PlayRecord, o: usize, d: usize, dropback: 
             m.put(s, id, Dc::GetOff, t as f64);
             m.one(s, id, Dc::GetOffN);
         }
+        // The double team and the chip he drew (DL12), and a rush with no
+        // double on him while a teammate drew one: the man the double left
+        // with one blocker or none.
+        let doubled = r.defenders_in(r.doubles).any(|x| x == id);
+        if doubled {
+            m.one(s, id, Dc::RushDbl);
+        }
+        if r.defenders_in(r.chips).any(|x| x == id) {
+            m.one(s, id, Dc::RushChip);
+        }
+        let freed = !doubled && r.doubles != 0;
+        if freed {
+            m.one(s, id, Dc::FreeRush);
+        }
         // A pressure is a hurry, a hit or a sack, as the box score's `book`
         // keeps it.
         let sacked = r.sackers.iter().take(2).any(|&x| x == id);
@@ -919,6 +939,12 @@ fn blocks_and_rush(m: &mut Dense, r: &PlayRecord, o: usize, d: usize, dropback: 
             m.one(s, id, Dc::Hits);
         } else {
             m.one(s, id, Dc::Hurries);
+        }
+        if freed {
+            m.one(s, id, Dc::FreePrs);
+            if sacked {
+                m.put(s, id, Dc::FreeSacks, share);
+            }
         }
         if blitz {
             m.one(s, id, Dc::BlitzPrs);

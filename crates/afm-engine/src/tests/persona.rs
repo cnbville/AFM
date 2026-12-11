@@ -38,7 +38,7 @@ fn memory_round_trips_in_live() {
                 words: "you kick from the 37 in".into(),
                 terms: vec![crate::world::folk::usage::Usage::fg_line(37)],
             },
-            Act::Claim(Stated { kind: "role".into(), about: Some(7), value: "starter".into() }),
+            Act::Claim(Stated { want: None, kind: "role".into(), about: Some(7), value: "starter".into() }),
             Act::Request(Request::Mentor(9)),
         ],
         hits: vec![Hit { on: me, item: Item::Friend(9), how: How::Reassured }],

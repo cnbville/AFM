@@ -104,7 +104,7 @@ closeness gain = 0.0045 x contact x fit x need x his coach's relationships x his
 
 **Measured target** (proposed): at the median coach and player, a position coach reaches "Knows you" in one season and "Trusts you" in his third (sooner after one good moment). A head coach who spends no talk hours with him barely gets past "Just met"; with a talk hour a month he reaches "Knows you" in the second season. "Family" needs a hard moment shared and about three seasons, fewer with a high need. About 5-10% of seniors call some coach on staff "like a father", more at high school.
 
-**Fading.** Apart, closeness fades a tenth a year and never below half of its best (a father figure stays one). Trust doesn't fade apart.
+**Fading.** Apart, closeness fades a tenth a year and never below half of its best (a father figure stays one). Trust doesn't fade apart. A bond still at Just met when the two part is let go the summer after, with its moments, so two men who barely knew each other start fresh if they ever work together again (Cain 2026-12-09, "do it", for the store's size; built the same day, how it works in `docs/reference/how-it-works/people.md`, "Coach and player bonds"; the July 1 timing is Claude's, proposed, not confirmed).
 
 ## 6. The moments
 
@@ -224,3 +224,32 @@ One quarter-scale world (`bond_check 0.25 4 261`, 4 years of history, games on t
 - Family is rare (18 of 965,000): it needs closeness 0.75, trust 0.75 and a hard moment shared, which a few years of history rarely give. Longer worlds will show more.
 - Growth by class is the same (within 0.15 of a point).
 - The store is about 38 MB here, so roughly 150 MB at full scale, against the 10-20 MB the design guessed. In `GAPS.md` for the memory diet.
+
+## 13. Just met bonds let go once a pair parts (2026-12-09/10, seeds 491 and 481)
+
+Cain said "do it" (2026-12-09) to letting a bond still at Just met go, with its moments, the summer after the coach and player part (section 5, "Fading"; how it works in `docs/reference/how-it-works/people.md`, "Coach and player bonds"). The July 1 timing and what counts as parting are Claude's, proposed, not confirmed.
+
+One quarter-scale world (`bond_check 0.25 4 491`, 4 years of history, games on the stand-in) was built three times with the old rule and three times with the new, on the same code. One run of each is the plain seed. In the other two the coaches' upbringing draws were reseeded (a scratch knob, not on main), so the world's luck changes and nothing else does. A number that moves as much between runs of one rule as between the rules is luck.
+
+| | Old rule, 3 runs | New rule, 3 runs |
+|---|---|---|
+| Portal entries 2022 / 2025 | 14,043-14,259 / 24,775-25,172 | 13,999-14,155 / 24,968-25,180 |
+| Portal landings 2023 / 2024 / 2025 | 12,618-13,040 / 15,312-17,467 / 15,856-19,086 | 12,386-14,073 / 15,339-17,768 / 16,123-16,464 |
+| FBS portal entries 2025 | 4,515-4,715 | 4,524-4,643 |
+| College trouble 2025 | 2,987-3,066 | 2,857-2,934 |
+| Followed a head coach / a position coach | 165-281 / 16-30 | 179-235 / 16-24 |
+| College players | 74,119-75,800 | 73,918-74,690 |
+| College mean mood (-1 to 1) | 0.032-0.033 | 0.033-0.035 |
+| Transferred at least once | 30.1-31.9% | 30.3-30.9% |
+| Mean overall, 1st-year / 4th-year players | 37.29-37.37 / 46.03-46.22 | 37.29-37.38 / 46.07-46.21 |
+| Bonds at In his corner / Family | 2,784-2,947 / 16-21 | 2,702-3,116 / 28-45 |
+| Bonds / moments in the store | 731,521-760,281 / 481,366-499,475 | 480,574-486,469 / 423,759-430,612 |
+| The store | 25.3-26.2 MB | 18.3-18.6 MB |
+
+**What changed, and why:**
+- The store holds 35% fewer bonds and 13% fewer moments, 28% fewer MB. The world is read in February, just after the coaching carousel, so that winter's partings still wait for July 1. In season the cut is bigger: on a 0.05-scale world (seed 481, one file played February 2026 to July 2027 under both rules) 348,408 bonds and 12.67 MB became 161,667 and 7.46 MB in October, and 28% to 37% fewer MB from January to June. So about 75 MB at full scale in February, against roughly 105 MB.
+- Results are the same as far as one world can tell. Every result row but two moves as much between runs of the old rule as between the rules. A player who barely knew a coach read about nothing from him (closeness under 0.15), so dropping that bond changes little. Only two things read a bond after the pair has parted and the summer has come: a pair that works together again starts fresh, and a new head coach's colder room at camp (`successor_cold`) now counts only the men who knew the man he replaced. That second one makes his players' first trust in him under 0.01 higher, and mood leans the same tiny way.
+- Family bonds: 28-45 under the new rule, 16-21 under the old. No path from the rule reaches them: a Family bond is never dropped, and nothing the sweep drops is read for a pair still together. The count sits on a few rooms, because Family needs a coach who stays with a class four years or more (one coach held 6 in one run). The two follow-up runs both landing above the old rule's three happens one time in ten by luck alone. The 0.05-scale world played four years on from one file under both rules (to February 2030) gave 15 Family bonds under the old rule and 11 under the new, and of the 9,271 close bonds both runs share, 3,366 ended closer under the new rule and 3,844 less close. The Family bonds the two runs disagree on mostly differ in how long the coach stayed (up to 60 weeks) or in a hard season one team had and the other didn't. Read as luck on a small count; the next world trial reads it again.
+- College trouble 2025 is lower in all three new-rule runs, while 2022-2024 overlap and the small world's two runs match (1,034 and 1,033 in 2027). Nothing in trouble reads a Just met bond (`loss_risk` reads only a coach who left a man close to him), so this reads as luck too.
+
+The measuring tools (`bond_check` with the scratch knobs, the store weigher) and every run's output are in the project folder at `afm/bonds-store/just-met/`.

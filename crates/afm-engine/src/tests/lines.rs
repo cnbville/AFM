@@ -62,6 +62,9 @@ const FACTS: &str = concat!(
     "reason ",
     // where the season stands against the boss's bar (boss.rs, `meeting_open`)
     "pace ",
+    // a reference's honest read of a coach (refs.rs, `honest_words`): the
+    // side of the man he names
+    "what ",
     // the recruit and portal conversation (pitch.rs): a point's own facts and
     // the rival school that told him the same
     "school spot when rival_school score ",
@@ -100,6 +103,11 @@ const FACTS: &str = concat!(
     // the kid plays, this year's growth, his weight now and what his frame
     // carries
     "where grew now then ",
+    // the kids who reach out to you (scouting/reach.rs, NR7): the week's
+    // kids, how many your staff read, more than one flagged, each one's
+    // claim and whether it is on what he'll be, and whether they're on
+    // your leads
+    "came read many claim projected leads ",
     // leverage (lane LV1): a record he can stand on, and whether other jobs
     // are calling (claims/rooms.rs `Unit::fill`, takeover.rs)
     "winning market ",
@@ -432,9 +440,25 @@ fn asked() -> Vec<String> {
     // Your record with kids rated like him (pitch.rs, lane DL9).
     v.push("recruit.pitch.developed".into());
     v.push("recruit.pitch.developed.alone".into());
+    // The kids who reach out to you (NR7, reached_out.txt): the Monday
+    // letter's parts.
+    v.extend(crate::world::scouting::reach::PARTS.iter().map(|k| k.to_string()));
+    // Junior college and prep school coaches call (lane NR4, ground.txt):
+    // their first words.
+    v.extend(crate::world::ground::movers::PARTS.iter().map(|k| k.to_string()));
+    // Your players from away name a kid from home (lane NR5, ground.txt).
+    v.extend(crate::world::ground::from_away::PARTS.iter().map(|k| k.to_string()));
     // A teller names the projection (lane DL1, ground.txt): the openers and
     // every reason.
     v.extend(crate::world::ground::projection::PARTS.iter().map(|k| k.to_string()));
+    // Your coaching tree calls (lane NR3, ground.txt): his first words.
+    v.push("ground.tree.player".into());
+    v.push("ground.tree.coach".into());
+    // The 7v7 directors' and trainers' sheets (lane NR6, ground.txt).
+    v.push("ground.sheet.seven".into());
+    v.push("ground.sheet.trainer".into());
+    // A reference's honest read of a coach (C43, references.txt).
+    v.extend(crate::world::folk::persona::office::refs::PARTS.iter().map(|k| k.to_string()));
     v
 }
 

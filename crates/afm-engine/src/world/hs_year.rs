@@ -2226,14 +2226,20 @@ fn finish_state(w: &mut World, s: usize, d: Date) {
                 coach.career_titles += 1;
             }
             let locker = clamp(t.incidents as f64 / t.roster.max(1) as f64 * 8.0, 0.0, 1.0);
-            coach.season_reputation(t.vs_expectation(), locker, true);
+            let seen = super::coach::seen_at(super::coach::CoachTier::HighSchool);
+            coach.season_reputation(t.vs_expectation(), locker, true, seen);
             let title = if t.state_title { TitleKind::State } else { TitleKind::None };
-            coach.title_reputation(title, true, stage);
+            coach.title_reputation(title, true, stage, seen);
         }
         // His coordinators' names move with the season too, at an
         // assistant's pace (C37).
         for c in [w.high_schools[h].oc, w.high_schools[h].dc].into_iter().flatten() {
-            w.coaches[c].season_reputation(t.vs_expectation(), 0.0, false);
+            w.coaches[c].season_reputation(
+                t.vs_expectation(),
+                0.0,
+                false,
+                super::coach::seen_at(super::coach::CoachTier::HighSchool),
+            );
         }
     }
 }

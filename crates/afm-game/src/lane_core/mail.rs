@@ -49,6 +49,7 @@ mod portal;
 mod report;
 mod selection;
 mod signing;
+mod title_game;
 mod trail;
 mod trainer;
 
@@ -119,6 +120,9 @@ pub mod act {
     /// "Leave it to the trainers" on the trainers' memo: each named man's
     /// coach checks on him with the head trainer.
     pub const LEAVE_HURT: u8 = 12;
+    /// Turns down your Group of 6 title game (target: your program), to
+    /// protect your playoff place (2027 on).
+    pub const DECLINE_TITLE: u8 = 13;
 }
 
 /// What leaving a word to the staff does, in an answer's words (J13): who
@@ -2020,6 +2024,7 @@ fn weekly_mail(pen: &mut Pen, from: Date, to: Date, coach: usize) {
                 morale(pen, d);
                 carousel::monday(pen, d);
                 polls::where_we_stand(pen, d);
+                title_game::choice(pen, d);
             }
             Weekday::Wed => match pen.me {
                 TeamRef::Nfl(_) => injuries(pen, d),
@@ -2426,6 +2431,9 @@ pub fn pick(w: &mut World, id: u64, k: usize) -> Result<(), String> {
         act::CALL => {
             lift(w, a.target, 0.08, 0.03);
             contacts.push((0, a.target, "Call"));
+        }
+        act::DECLINE_TITLE => {
+            w.decline_title_game(a.target as usize)?;
         }
         act::NOTE => {
             lift(w, a.target, 0.04, 0.01);

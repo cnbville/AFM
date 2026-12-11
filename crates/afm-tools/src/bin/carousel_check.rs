@@ -14,6 +14,9 @@
 //!   share, who a search can call now, where let-go FBS assistants went
 //!   next, and where the NFL's head coaches and coordinators of 2003-18 came
 //!   from, with the head coaches' tenure by color.
+//! - Standing (PR 953) and its words by place (`staff::place`): standing by
+//!   level and job, the words as the trade and each man's own level read
+//!   him, and the trade's best by name.
 //!
 //! Usage: carousel_check [history_years] [seed] [scale] [future]
 //! (`AFM_ENGINE_FROM=2100` keeps the history on the stand-in, for speed).
@@ -59,6 +62,8 @@ fn main() {
     who(&w);
     overlaps(&w);
     champions(&w);
+    standing(&w);
+    places(&w);
 }
 
 /// A program's division in a season (its real past where it differs).
@@ -994,5 +999,299 @@ fn formers(w: &World) {
     println!("\nformer players kept (Black share, n)");
     for (k, (b, n)) in &by {
         println!("    {k}: {:.0}%, {n}", pct(*b, *n));
+    }
+}
+
+/// The level a coach's job sits at, for the standing read-out.
+fn level_of(w: &World, e: Employer) -> &'static str {
+    match e {
+        Employer::Nfl(_) => "NFL",
+        Employer::Other(_) => "other leagues",
+        Employer::HighSchool(_) => "high school",
+        Employer::College(p) => match w.programs[p].division {
+            Division::FBS => "FBS",
+            Division::FCS => "FCS",
+            _ => "D2 and below",
+        },
+    }
+}
+
+fn rank_of(level: &str) -> u8 {
+    match level {
+        "NFL" => 0,
+        "FBS" => 1,
+        "other leagues" => 2,
+        "FCS" => 3,
+        "D2 and below" => 4,
+        _ => 5,
+    }
+}
+
+/// Coach standing against his résumé (Cain 2026-12-09: a 57-year-old who
+/// never coached a college game hired as an SEC offensive coordinator,
+/// "best in the game"): standing by level and rung now, the share at 16
+/// or more (the staff page's cut for "One of the best in the game" before
+/// the words went by place, 2026-12-10, kept to read against), where today's FBS
+/// coordinators and position coaches came from, and the men on FBS staffs
+/// whose whole career before this job was high school or nothing.
+fn standing(w: &World) {
+    let rung = |r: Role| match r {
+        Role::HeadCoach => "head coach",
+        Role::OffensiveCoordinator | Role::DefensiveCoordinator => "coordinator",
+        Role::PositionCoach(_) => "position coach",
+    };
+    let mut by: BTreeMap<(u8, &str, &str), Vec<f64>> = BTreeMap::new();
+    for c in &w.coaches {
+        let Some(j) = c.job else { continue };
+        if c.retired {
+            continue;
+        }
+        let l = level_of(w, j.employer);
+        by.entry((rank_of(l), l, rung(j.role))).or_default().push(c.reputation);
+    }
+    println!(
+        "\nstanding now by level and rung (n, mean, 90th, max, share 16+ = the old cut for 'One of the best in the game', share 17+)"
+    );
+    for ((_, l, r), mut v) in by {
+        v.sort_by(|a, b| a.total_cmp(b));
+        let n = v.len();
+        let mean = v.iter().sum::<f64>() / n.max(1) as f64;
+        let p90 = v[((n as f64 - 1.0) * 0.9) as usize];
+        let top = v.iter().filter(|&&x| x >= 16.0).count();
+        let top17 = v.iter().filter(|&&x| x >= 17.0).count();
+        println!(
+            "  {l:<14} {r:<15} {n:>6}  mean {mean:>5.2}  p90 {p90:>5.2}  max {:>5.2}  16+ {:>5.1}%  17+ {:>5.1}%",
+            v[n - 1],
+            pct(top, n),
+            pct(top17, n)
+        );
+    }
+    // Who stands at 16 or more (the old cut for "One of the best in the
+    // game"): the highest level he has ever held a full-time job at.
+    let mut best: BTreeMap<(u8, &str), usize> = BTreeMap::new();
+    let mut n16 = 0;
+    for c in &w.coaches {
+        if c.retired || c.job.is_none() || c.reputation < 16.0 {
+            continue;
+        }
+        n16 += 1;
+        let hi = stints(w, c).iter().map(|s| level_of(w, s.0)).min_by_key(|l| rank_of(l)).unwrap_or("high school");
+        *best.entry((rank_of(hi), hi)).or_default() += 1;
+    }
+    let row: Vec<String> = best.iter().map(|((_, l), k)| format!("{l} {:.0}% ({k})", pct(*k, n16))).collect();
+    println!("  men in a job at 16+ ({n16}) by the highest level they have ever coached at: {}", row.join(", "));
+    // Today's FBS staffs: the men whose career before this job holds no
+    // college or NFL job (and no off-field post there).
+    let college_or_nfl = |e: Employer| matches!(e, Employer::College(_) | Employer::Nfl(_));
+    let mut rows: Vec<(String, u32, &str, String, String, f64, f64)> = Vec::new();
+    let mut fbs_now: BTreeMap<&str, usize> = BTreeMap::new();
+    for c in &w.coaches {
+        let Some(j) = c.job else { continue };
+        let Employer::College(p) = j.employer else { continue };
+        if c.retired || w.programs[p].division != Division::FBS {
+            continue;
+        }
+        *fbs_now.entry(rung(j.role)).or_default() += 1;
+        let before_ok = c.history.iter().any(|s| college_or_nfl(s.employer))
+            || c.junior.is_some_and(|k| college_or_nfl(k.employer));
+        if before_ok {
+            continue;
+        }
+        let past: Vec<String> = c
+            .history
+            .iter()
+            .map(|s| format!("{} {} {}-{}", level_of(w, s.employer), rung(s.role), s.from, s.to))
+            .collect();
+        let pay = afm_engine::world::folk::hiring::pay_now(w, c.id);
+        rows.push((
+            c.name.clone(),
+            c.age,
+            rung(j.role),
+            w.programs[p].name(w.options.names).to_string(),
+            if past.is_empty() { "no past job".into() } else { past.join("; ") },
+            c.reputation,
+            pay,
+        ));
+    }
+    let mut count: BTreeMap<&str, usize> = BTreeMap::new();
+    for r in &rows {
+        *count.entry(r.2).or_default() += 1;
+    }
+    for (r, k) in &count {
+        println!(
+            "  FBS {r}s now with no college or NFL job before this one: {k} of {} ({:.1}%)",
+            fbs_now.get(r).copied().unwrap_or(0),
+            pct(*k, fbs_now.get(r).copied().unwrap_or(0))
+        );
+    }
+    rows.sort_by(|a, b| b.5.total_cmp(&a.5));
+    for r in rows.iter().take(15) {
+        println!(
+            "    {} ({}), {} at {}: standing {:.1}, pay ${:.0}K; before: {}",
+            r.0,
+            r.1,
+            r.2,
+            r.3,
+            r.5,
+            r.6 / 1e3,
+            r.4
+        );
+    }
+    // FBS hires since 2016 straight from high school, by rung, with their
+    // age at hire.
+    let mut hs: BTreeMap<&str, (usize, usize, Vec<u32>)> = BTreeMap::new();
+    for co in &w.coaches {
+        let s = stints(w, co);
+        for i in 0..s.len() {
+            let (e, r, from, _) = s[i];
+            let Employer::College(p) = e else { continue };
+            if from < 2016 || division(w, p, from) != Some(Division::FBS) {
+                continue;
+            }
+            let (src, _) = source(w, co, &s, i);
+            let k = hs.entry(rung(r)).or_default();
+            k.1 += 1;
+            if src == "high school" {
+                k.0 += 1;
+                k.2.push(co.age.saturating_sub((w.year - from) as u32));
+            }
+        }
+    }
+    println!(
+        "  FBS hires since 2016 straight from a high school job (real: 0.9-2.1% of all on-field hires, coordinators rarer)"
+    );
+    for (r, (k, n, ages)) in hs {
+        let mut ages = ages;
+        ages.sort();
+        let med = ages.get(ages.len() / 2).copied().unwrap_or(0);
+        let old = ages.iter().filter(|&&a| a >= 50).count();
+        println!("    {r}: {k} of {n} ({:.1}%), median age {med}, {old} aged 50+", pct(k, n));
+    }
+    // High school head coaches a college search can call off their record
+    // (a state title in one of the last two seasons and 90% wins).
+    let mut buzz: Vec<f64> = Vec::new();
+    for s in &w.high_schools {
+        let Some(c) = s.coach else { continue };
+        let seasons: Vec<_> = s.seasons.iter().rev().take(2).filter(|x| x.coach == Some(c)).collect();
+        let title = seasons.iter().any(|x| x.state_title);
+        let (wins, games) = seasons.iter().fold((0, 0), |a, x| (a.0 + x.wins, a.1 + x.wins + x.losses));
+        if title && games > 0 && wins as f64 / games as f64 >= 0.9 {
+            buzz.push(w.coaches[c].reputation);
+        }
+    }
+    buzz.sort_by(|a, b| a.total_cmp(b));
+    if !buzz.is_empty() {
+        let n = buzz.len();
+        println!(
+            "  high school head coaches on the colleges' buzz list: {n}, standing median {:.1}, 16+ {:.0}%",
+            buzz[n / 2],
+            pct(buzz.iter().filter(|&&x| x >= 16.0).count(), n)
+        );
+    }
+}
+
+/// Standing words by place (`staff::place`, Cain 2026-12-10): every man in
+/// a job as the trade reads him (no seat, or an FBS or NFL seat) and as his
+/// own level reads him (a seat at his level), by level and job; who the
+/// trade's best are by name with their résumés; and who reads "One of the
+/// best" in his state's high school football.
+fn places(w: &World) {
+    use afm_engine::world::staff::place::{Field, Places, Word};
+    let job = |r: Role| match r {
+        Role::HeadCoach => "head coach",
+        Role::OffensiveCoordinator => "off. coordinator",
+        Role::DefensiveCoordinator => "def. coordinator",
+        Role::PositionCoach(_) => "position coach",
+    };
+    let mut trade = Places::new(w, Field::Trade);
+    // A reader at the lowest level places every man in his own field.
+    let mut own = Places::new(w, Field::HighSchool(0));
+    type Counts = ([usize; 6], [usize; 6]);
+    let mut by: BTreeMap<(u8, &str, &str), Counts> = BTreeMap::new();
+    let mut best: Vec<(usize, usize)> = Vec::new();
+    let mut hs_best: Vec<usize> = Vec::new();
+    for c in &w.coaches {
+        let Some(j) = c.job else { continue };
+        if c.retired {
+            continue;
+        }
+        let l = level_of(w, j.employer);
+        let (t, o) = (trade.of(c.id), own.of(c.id));
+        let e = by.entry((rank_of(l), l, job(j.role))).or_default();
+        e.0[t.word as usize] += 1;
+        e.1[o.word as usize] += 1;
+        if t.word == Word::Best {
+            best.push((c.id, t.ahead));
+        }
+        if matches!(j.employer, Employer::HighSchool(_)) && j.role == Role::HeadCoach && o.word == Word::Best {
+            hs_best.push(c.id);
+        }
+    }
+    let short = ["best", "highly", "well", "resp.", "little", "unproven"];
+    println!(
+        "\nstanding words by place (staff::place; sizes proposed, not confirmed): n, then each word's share as the trade reads him | as his own level reads him"
+    );
+    println!("  {:<14} {:<16} {:>6}  {}", "level", "job", "n", short.map(|s| format!("{s:>8}")).join(""));
+    for ((_, l, r), (t, o)) in &by {
+        let n: usize = t.iter().sum();
+        let row = |v: &[usize; 6]| v.iter().map(|&k| format!("{:>7.1}%", pct(k, n))).collect::<String>();
+        println!("  {l:<14} {r:<16} {n:>6}  {} |{}", row(t), row(o));
+    }
+    // The trade's best by name: his place, standing, titles and the highest
+    // level he has coached at, with his jobs.
+    best.sort_by_key(|&(c, ahead)| (rank_job(w.coaches[c].job.map(|j| j.role)), ahead));
+    println!(
+        "  'One of the best in the game' ({} men; the top 5 head coaches, 10 coordinators a side, 5 a room):",
+        best.len()
+    );
+    for &(c, ahead) in &best {
+        let co = &w.coaches[c];
+        let Some(j) = co.job else { continue };
+        if matches!(j.role, Role::PositionCoach(_)) {
+            continue;
+        }
+        let s = stints(w, co);
+        let hi = s.iter().map(|x| level_of(w, x.0)).min_by_key(|l| rank_of(l)).unwrap_or("high school");
+        let past: Vec<String> =
+            s.iter().map(|x| format!("{} {} {}-{}", level_of(w, x.0), job(x.1), x.2, x.3)).collect();
+        println!(
+            "    #{} {} ({}), {} at {}: standing {:.1}, {} titles, highest level {hi}; {}",
+            ahead + 1,
+            co.name,
+            co.age,
+            job(j.role),
+            afm_engine::world::front_office::market::employer_name(w, j.employer),
+            co.reputation,
+            co.career_titles,
+            past.join("; ")
+        );
+    }
+    let never = best
+        .iter()
+        .filter(|&&(c, _)| stints(w, &w.coaches[c]).iter().all(|x| matches!(x.0, Employer::HighSchool(_))))
+        .count();
+    println!("  of them never above a high school: {never}");
+    // High school head coaches who read the best in their state's high
+    // school football, and how the trade reads the same men.
+    let mut as_trade = [0usize; 6];
+    for &c in &hs_best {
+        as_trade[trade.of(c).word as usize] += 1;
+    }
+    let hs_heads = w.high_schools.iter().filter(|s| s.coach.is_some()).count();
+    println!(
+        "  high school head coaches 'One of the best in <state> high school football': {} of {hs_heads} ({:.1}%); the trade reads them: {}",
+        hs_best.len(),
+        pct(hs_best.len(), hs_heads),
+        short.iter().zip(as_trade).map(|(s, k)| format!("{s} {k}")).collect::<Vec<_>>().join(", ")
+    );
+}
+
+/// Head coaches first, then coordinators, then the rooms.
+fn rank_job(r: Option<Role>) -> u8 {
+    match r {
+        Some(Role::HeadCoach) => 0,
+        Some(Role::OffensiveCoordinator) => 1,
+        Some(Role::DefensiveCoordinator) => 2,
+        _ => 3,
     }
 }

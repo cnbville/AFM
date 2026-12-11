@@ -98,9 +98,9 @@ pub struct Talk {
     pub closed: Option<Date>,
     /// What was said, newest last.
     pub log: Vec<(Date, String)>,
-    /// You ended his interview without a decision on this day: his
-    /// patience runs from it, and your first offer finds it worn by the
-    /// weeks he waited (talk replies item 12).
+    /// You interviewed him on this day and made no offer: his patience
+    /// runs from it, and your first offer finds it worn by the weeks he
+    /// waited (talk replies item 12).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub waiting: Option<Date>,
     /// Haggling (talk replies item 15): his number now and his walk-away
@@ -184,8 +184,9 @@ pub fn haggled(w: &mut World, c: usize, role: Role, t: &Terms, number: f64) {
 pub const WAIT_WEAR: f32 = 0.03;
 pub const WAIT_WEAR_MAX: f32 = 0.3;
 
-/// You ended his interview without a decision (talk replies item 12): the
-/// talks with him open today, so his patience runs from now.
+/// You interviewed him and made no offer (talk replies item 12): the talks
+/// with him open today, so his patience runs from now. An interview holds
+/// no decision of yours: he only waits to hear.
 pub fn left_waiting(w: &mut World, c: usize, role: Role) {
     if w.coaches.get(c).is_none() {
         return;
@@ -194,7 +195,7 @@ pub fn left_waiting(w: &mut World, c: usize, role: Role) {
     let tk = talk_mut(w, c, role);
     if tk.waiting.is_none() {
         tk.waiting = Some(today);
-        tk.log.push((today, "You ended the interview without a decision.".into()));
+        tk.log.push((today, "You interviewed him. No offer yet.".into()));
     }
 }
 
@@ -271,7 +272,7 @@ pub fn pay_now(w: &World, c: usize) -> f64 {
             let base = crate::world::staff::salary(w, j.employer, j.role);
             match (j.role, co.contract) {
                 (Role::HeadCoach, Some(k)) => k.salary,
-                _ => base * (0.8 + 0.4 * co.reputation / 20.0),
+                _ => base * (0.8 + 0.4 * crate::world::staff::standing_at(w, c, j.employer) / 20.0),
             }
         }
         (None, Some(_)) => super::staffing::junior_salary(w, c).unwrap_or(0.0),
@@ -287,7 +288,8 @@ pub fn ask(w: &World, c: usize, role: Role) -> f64 {
     let co = &w.coaches[c];
     let base = crate::world::staff::salary(w, team.employer(), role);
     let employed = co.job.is_some();
-    let mut a = base * (0.85 + 0.35 * co.reputation / 20.0) * if employed { 1.15 } else { 0.95 };
+    let rep = crate::world::staff::standing_at(w, c, team.employer());
+    let mut a = base * (0.85 + 0.35 * rep / 20.0) * if employed { 1.15 } else { 0.95 };
     let now = pay_now(w, c);
     if employed && step(w, c, role, 0) < 0.15 {
         a = a.max(now * 1.05);
@@ -624,7 +626,9 @@ fn counter(w: &mut World, c: usize, role: Role, t: &Terms) -> Option<(f64, f32, 
     // can pay, no longer 1.2 times the job's line.
     let top = crate::world::staff::pay::keep_top(w, c);
     let now = pay_now(w, c);
-    let rated = co.reputation >= 12.0 || co.units.iter().any(|u| u.seasons >= 6.0 && u.growth_read() >= 0.5);
+    // As his own school sees him.
+    let standing = |k: usize| crate::world::staff::standing_at(w, k, job.employer);
+    let rated = standing(c) >= 12.0 || co.units.iter().any(|u| u.seasons >= 6.0 && u.growth_read() >= 0.5);
     let side_coord = match job.role {
         Role::PositionCoach(g) if g != Group::Specialists => {
             if g.offense() {
@@ -636,7 +640,7 @@ fn counter(w: &mut World, c: usize, role: Role, t: &Terms) -> Option<(f64, f32, 
         _ => None,
     };
     let coord_open = matches!(job.role, Role::PositionCoach(g) if g != Group::Specialists) && side_coord.is_none();
-    let close = coord_open || side_coord.is_some_and(|k| w.coaches[k].age >= 63 || w.coaches[k].reputation >= 14.0);
+    let close = coord_open || side_coord.is_some_and(|k| w.coaches[k].age >= 63 || standing(k) >= 14.0);
     let first = job.since >= crate::world::staff::cycle_year(w);
     let chance = (if rated {
         0.7

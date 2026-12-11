@@ -406,9 +406,9 @@ fn stories(w: &World, v: &mut Vec<Decision>) {
 /// `NIL_AHEAD` days before.
 fn nil_payday(w: &World, v: &mut Vec<Decision>) {
     let Some(j) = super::front_office::college::paying(w) else { return };
-    let day = w.dates.money_year;
-    let by = zone::moment(day, hour::OFFICE);
-    if w.now() >= by || w.today.days_to(day) > NIL_AHEAD {
+    let by = super::front_office::college::payday(w);
+    let day = by.date;
+    if w.today.days_to(day) > NIL_AHEAD {
         return;
     }
     let n = super::front_office::college::without_deal(w, j);

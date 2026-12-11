@@ -146,10 +146,16 @@ pub fn stakes(w: &World, s: &Scene, him: Them, wants: &[Want]) -> Vec<String> {
     if let Some(x) = college_call(w, s) {
         out.push(x);
     }
+    if let Some(x) = family_call(w, s) {
+        out.push(x);
+    }
     if kind == Kind::Boss && matches!(s.kind, SceneKind::BossMeeting | SceneKind::BossFirst) {
         out.extend(boss_talk(w, s));
     }
-    let staff = matches!(kind, Kind::Staff | Kind::OtherCoach);
+    // A high school coach up for a job on your staff talks as a coach after
+    // the job (leverage lane LV9).
+    let staff = matches!(kind, Kind::Staff | Kind::OtherCoach)
+        || matches!(him, Them::Coach(c) if super::super::coaching::interviewing(w, c));
     // What he holds (leverage lane LV1): his record, his hand and how he
     // carries himself go on the card's leverage block.
     let lev = super::leverage::read(w, Some(s), him);
@@ -162,11 +168,15 @@ pub fn stakes(w: &World, s: &Scene, him: Them, wants: &[Want]) -> Vec<String> {
             let w = match (x.kind, him) {
                 (WantKind::Career, Them::Cast(..)) if staff => "your own career: a bigger job one day".to_string(),
                 // A man who can't hold out for years wants his job, not a
-                // long deal.
+                // long deal; a candidate who needs it wants the job
+                // (leverage lane LV9).
                 (WantKind::Security, _)
                     if staff && lev.as_ref().is_some_and(|l| l.hand != super::leverage::Hand::Strong) =>
                 {
-                    "keeping your job".to_string()
+                    match lev.as_ref().map(|l| l.frame) {
+                        Some(super::leverage::Frame::After) => "landing this job".to_string(),
+                        _ => "keeping your job".to_string(),
+                    }
                 }
                 _ => you_want_as(x.kind, staff, kind == Kind::Boss),
             };
@@ -184,8 +194,12 @@ pub fn stakes(w: &World, s: &Scene, him: Them, wants: &[Want]) -> Vec<String> {
         if lev.is_some() {
             // His record, what counts for and against him and how he
             // carries himself are the leverage block's (`Leverage::card`):
-            // here, only his deal.
+            // here, only his deal, or a junior's post (lane LV9).
             out.extend(deal_words(w, c));
+            let post = junior_facts(w, c, true);
+            if !post.is_empty() {
+                out.push(format!("Your post: {}", post.join("; ")));
+            }
         } else {
             out.extend(his_case(w, c, on_trial));
             if on_trial {
@@ -241,13 +255,13 @@ fn to_you(w: &World, him: Them, kind: Kind) -> Option<String> {
             "{you}, the man talking with you, is your boss, the {yours}: you work for him, and he decides whether you stay. You talk to him as {} on his staff, not as a player",
             if matches!(him, Them::Coach(_)) { "a coach" } else { "a member of the support staff" }
         ),
-        Kind::Boss => "You're his boss: you hired him, you judge his work and you decide his future".into(),
+        // Only the boss who hired him says so (leverage lane LV5).
+        Kind::Boss => super::leverage::boss::to_you(w, him),
         Kind::Player => player_to_you(w, him),
         Kind::Recruit => recruit_to_you(w, him),
-        Kind::Transfer => match leverage(w, him, true) {
-            Some(x) => format!("You're in the transfer portal, and he wants you at his school. {x}"),
-            None => "You're in the transfer portal, and he wants you at his school".into(),
-        },
+        // Where he stands against his other offers, and how he carries
+        // himself, are his leverage block's (lane LV3, `leverage::recruit`).
+        Kind::Transfer => "You're in the transfer portal, and he's recruiting you to his school".into(),
         Kind::Prospect => "His team may draft or sign you: he's sizing you up, and your future rides on it".into(),
         Kind::Family => {
             let son = match him {
@@ -326,38 +340,10 @@ fn recruit_to_you(w: &World, him: Them) -> String {
             "You're committed to {}, though you haven't signed: he's trying to change your mind",
             w.program_name(c)
         ),
-        _ => match leverage(w, him, false) {
-            Some(x) => format!("He's recruiting you: you haven't decided where you'll play. {x}"),
-            None => "He's recruiting you: you haven't decided where you'll play, and he wants you".into(),
-        },
+        // Where he stands against his other offers, and how he carries
+        // himself, are his leverage block's (lane LV3, `leverage::recruit`).
+        _ => "He's recruiting you: you haven't decided where you'll play".into(),
     }
-}
-
-/// Where his school stands against the schools that have offered you, and
-/// whether he has: your leverage, which sets how you carry yourself with
-/// him (Cain 2026-11-22: a quarterback with no offers, called by an SEC
-/// school, talked as if he held the cards, and pushed back on the coach's
-/// read of his accuracy). Read as `pitch::reach` reads it for the opening.
-fn leverage(w: &World, him: Them, transfer: bool) -> Option<String> {
-    use crate::world::folk::pitch::{Reach, reach};
-    use crate::world::front_office::{college, portal};
-    let Them::Player(id) = him else { return None };
-    let i = folk::person(w, id)?;
-    let j = w.seat.and_then(|s| s.program)?;
-    let offered = if transfer { portal::offered_to(w, id) } else { college::offered_here(w, id) };
-    let others = if transfer { portal::race(w, i) } else { college::race_at(w, i) }.iter().filter(|r| r.0 != j).count();
-    let none = if transfer { "no school has offered you yet" } else { "no college has offered you yet" };
-    Some(match (offered, reach(w, i, j, transfer)) {
-        (false, Reach::Step) if others == 0 => format!(
-            "He hasn't offered you, and {none}: a call from his program is the biggest thing in your recruitment so far. You want to earn his offer, so you're eager and respectful with him, and you hear his read on your game out even where you see it differently"
-        ),
-        (false, Reach::Step) => "He hasn't offered you, and his program is a clear step above every school that has: you want to earn his offer, so you're eager and respectful with him, and you hear his read on your game out even where you see it differently".into(),
-        (false, Reach::Level) => "He hasn't offered you, and his program is about the level of the best schools that have: you're interested, and you want to see if he's serious".into(),
-        (false, Reach::Below) => "He hasn't offered you, and you hold offers from bigger programs than his: he has to give you a reason to look his way".into(),
-        (true, Reach::Step) => "His offer is the best you have, a clear step above the rest, and you know it".into(),
-        (true, Reach::Level) => "His offer stands with the best ones you have".into(),
-        (true, Reach::Below) => "You hold offers from bigger programs than his: he has to win you over".into(),
-    })
 }
 
 /// Your own job, in words: head coach unless you're an assistant.
@@ -419,6 +405,16 @@ fn college_call(w: &World, s: &Scene) -> Option<String> {
     };
     Some(format!(
         "You called {you}, the high school coach, about his player {kid}, whom your school is recruiting. You want the truth about {what}, and a high school coach who'll steer the kid your way. {you} coaches {kid}: he knows him, you don't yet"
+    ))
+}
+
+/// Why his side called the coach (talk arguments, fixed along the way 1):
+/// the change at the coach's school they heard about. Before this the card
+/// never said, and the call opened on "we need some answers" about nothing.
+fn family_call(w: &World, s: &Scene) -> Option<String> {
+    let what = folk::pitch::family_change(w, s)?;
+    Some(format!(
+        "Your side called the coach, about {what}. You want to hear from him where that leaves you before you decide anything"
     ))
 }
 

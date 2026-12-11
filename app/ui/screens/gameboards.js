@@ -857,10 +857,11 @@ screens.locker = async (a) => {
         return `<div class="bd-room${r.low ? " low" : ""}">
           <div class="bd-line2"><b>${esc(r.pos)}</b><span class="bd-dim">${r.n} ${r.n === 1 ? "man" : "men"}</span></div>
           ${bdCells([{ k: "Mood", v: r.mood, warn: r.low }, { k: "Unhappy", v: String(r.unhappy), warn: r.unhappy > 0 }, { k: "Ties inside", v: String(r.links) }, { k: "Starters' chemistry", v: r.chem == null ? "—" : String(r.chem), warn: r.chem != null && r.chem < 60 }])}
+          ${r.unlock ? `<div class="bd-unlock">${esc(r.unlock)}</div>` : ""}
           <div class="bd-men">${men.map((m) => `<span class="bd-man${m.m <= 2 ? " bad" : ""}">${playerLink(m.id, m.name)}${m.starter ? ' <small class="bd-dim">starter</small>' : ""}</span>`).join("")}</div></div>`;
       }).join("")}</div>`;
     }).join("");
-    main = `<div class="bd-ph"><span><b class="bd-pt">Groups</b> <span class="bd-ps">each position room: its mood, the ties inside it and how well its starters know each other</span></span></div><div class="bd-roomgrid">${cards}</div>`;
+    main = `<div class="bd-ph"><span><b class="bd-pt">Groups</b> <span class="bd-ps">each position room: its mood, the ties inside it, how well its starters know each other and what its men opened up for others this season</span></span></div><div class="bd-roomgrid">${cards}</div>`;
   } else if (tab === "Morale") {
     const rows = x.rows.slice().sort((p, q) => p.m - q.m || q.say - p.say);
     const counts = x.moods.map((m, k) => `${x.rows.filter((r) => r.m === k + 1).length} ${m.toLowerCase()}`).join(" · ");

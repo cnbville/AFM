@@ -5,6 +5,7 @@
 
 mod common;
 
+use afm_engine::world::Stage;
 use afm_engine::world::front_office::college as fc;
 use afm_game::{Game, big};
 use serde_json::{Value, json};
@@ -128,6 +129,25 @@ fn a_college_coach_is_asked_first_and_his_lists_undo() {
         }
     }
 
+    // The NIL desk's numbers are plans paid on 1 July (lane L6): a number set
+    // and every deal cleared ask first, with the payday.
+    ok(&mut g, "nil_desk", json!({}));
+    let man = {
+        let w = g.world.as_ref().unwrap();
+        let j = w.seat.unwrap().program.unwrap();
+        w.programs[j]
+            .roster
+            .iter()
+            .map(|&i| &w.people[i])
+            .find(|p| p.stage == Stage::College && p.college == Some(j) && fc::contract_of(w, p.player.id).is_none())
+            .map(|p| p.player.id)
+            .expect("a player on the roster")
+    };
+    let c = asked(&mut g, "nil_set", json!({ "id": man, "amount": 1234.0 }));
+    assert!(c["what"].as_str().unwrap().contains("1 Jul"), "{c}");
+    let c = asked(&mut g, "nil_clear", json!({}));
+    assert!(c["what"].as_str().unwrap().contains("1 Jul"), "{c}");
+
     // The screens' reads and plans move nothing: the watch runs on each.
     for (cmd, args) in [
         ("status", json!({})),
@@ -211,16 +231,23 @@ fn a_recruit_who_cant_sign_says_so_wherever_you_act_on_him() {
     assert!(c["cost"].as_str().unwrap().contains(&name), "{c}");
     ok(&mut g, "recruit_offer", json!({ "id": under, "confirmed": true }));
 
-    // A visit, a promise and your own time ask first, with his reason.
+    // A visit and your own time ask first, with his reason.
     for (cmd, args) in [
         ("visit_set", json!({ "id": under, "kind": "official", "date": 0 })),
-        ("recruit_promise", json!({ "id": under, "nil": 10000.0 })),
         ("recruit_priority", json!({ "id": under, "on": true })),
     ] {
         let c = asked(&mut g, cmd, args);
         assert_eq!(c["cost"], json!(why), "{cmd}: {c}");
         assert_eq!(c["kind"], json!("heed"), "{cmd}: {c}");
     }
+    // A promise is a plan of its own (lane L6): it asks for every man, with
+    // when he'd be paid, and his reason when he can't sign.
+    let c = asked(&mut g, "recruit_promise", json!({ "id": under, "nil": 10000.0 }));
+    assert_eq!(c["cost"], json!(why), "{c}");
+    assert_eq!(c["kind"], json!("offer"), "{c}");
+    assert!(c["what"].as_str().unwrap().contains("1 July"), "{c}");
+    let c = asked(&mut g, "recruit_promise", json!({ "id": fine, "nil": 10000.0 }));
+    assert_eq!(c["cost"], json!(""), "{c}");
     // Taking your time back or clearing a promise asks nothing, nor does
     // your time on a man who qualifies.
     for (cmd, args) in [
@@ -315,5 +342,50 @@ fn an_nfl_release_says_what_it_costs() {
     assert!(c["what"].as_str().unwrap().contains("you give"), "{c}");
     // Turning a trade call down is no move: nothing to ask.
     assert!(big::gate(g.world.as_ref(), "fo_call", &json!({ "k": 0, "yes": false })).is_none());
+
+    // Plans that land later ask when you file them, with when they land
+    // (lane L6); a plan that keeps things as they are asks nothing.
+    let w = g.world.as_ref().unwrap();
+    let men: Vec<u32> = w.clubs[t]
+        .roster
+        .iter()
+        .filter(|&&i| w.people[i].pro.as_ref().is_some_and(|c| c.contract.is_some() && c.team == Some(t)))
+        .map(|&i| w.people[i].player.id)
+        .take(2)
+        .collect();
+    let c = asked(&mut g, "fo_plan", json!({ "id": men[0], "cut": "release" }));
+    assert!(c["what"].as_str().unwrap().contains("cutdown"), "{c}");
+    assert!(big::gate(g.world.as_ref(), "fo_plan", &json!({ "id": men[0], "cut": "keep" })).is_none());
+    // The move bar's ticked players: one question, one answer.
+    let c = asked(&mut g, "fo_plan", json!({ "ids": men, "cut": "release" }));
+    assert!(c["title"].as_str().unwrap().starts_with("Cut 2 players"), "{c}");
+    let r = ok(&mut g, "fo_plan", json!({ "ids": men, "cut": "release", "confirmed": true }));
+    assert!(r["text"].as_str().unwrap().starts_with("2 players: cut"), "{r}");
+    let r = ok(&mut g, "fo_plan", json!({ "ids": men, "cut": null }));
+    assert!(r["text"].as_str().unwrap().contains("your staff makes the call"), "{r}");
+    // A squad player left open asks; protecting him asks nothing.
+    ok(&mut g, "fo_protect", json!({ "id": men[0], "on": true }));
+    let c = asked(&mut g, "fo_protect", json!({ "id": men[0], "on": false }));
+    assert!(c["title"].as_str().unwrap().starts_with("Stop protecting"), "{c}");
+    // A claim says when the wire closes; withdrawing it asks nothing.
+    let fa = {
+        let w = g.world.as_mut().unwrap();
+        let i = (0..w.people.len())
+            .find(|&i| {
+                w.people[i].stage == Stage::Pro
+                    && w.people[i].pro.as_ref().is_some_and(|c| c.team.is_none() && c.contract.is_none())
+            })
+            .expect("a free agent");
+        w.people[i].pro.as_mut().unwrap().on_waivers = true;
+        w.people[i].player.id
+    };
+    let c = asked(&mut g, "fo_claim", json!({ "id": fa, "on": true }));
+    assert!(c["what"].as_str().unwrap().contains("4 PM ET"), "{c}");
+    let r = ok(&mut g, "fo_claim", json!({ "id": fa, "on": true, "confirmed": true }));
+    assert!(r["text"].as_str().unwrap().contains("decided at 4 PM ET"), "{r}");
+    ok(&mut g, "fo_claim", json!({ "id": fa, "on": false }));
+    // A supplemental bid that could never land is refused, not asked.
+    let r = g.call("supp_bid", &json!({ "id": fa, "round": 3 }));
+    assert!(matches!(&r, Err(e) if e.contains("after 2019")), "{r:?}");
     let _ = std::fs::remove_dir_all(dir);
 }

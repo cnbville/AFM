@@ -146,6 +146,12 @@ pub fn belief(w: &World, k: Kind, room: f64, stars: u8, i: usize, j: usize, ear:
     super::promise::belief_out(w, i, j, ear, likely(k, room, stars))
 }
 
+/// The parts of `belief` (talk arguments item 5: the reason he believes
+/// it or not).
+pub fn parts(w: &World, k: Kind, room: f64, stars: u8, i: usize, j: usize, ear: Ear) -> super::promise::Parts {
+    super::promise::parts_out(w, i, j, ear, likely(k, room, stars))
+}
+
 /// You promise recruit `i` something for school `j`, said to `ear`: the
 /// promise goes on his case and pulls by how much playing time means to
 /// the listener, what it adds and how far they believe it. Returns (the

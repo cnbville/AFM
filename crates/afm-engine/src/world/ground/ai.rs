@@ -82,6 +82,12 @@ const TALENT: [[f32; 6]; 4] = [
     [1.2, 1.5, 1.2, 0.3, 0.0, 0.0],
 ];
 
+/// What a kid with these stars is worth to a talent class's staffs
+/// (`TALENT`; your seat's map reads it too, national recruiting NR1).
+pub(crate) fn talent_weight(class: usize, stars: u8) -> f32 {
+    TALENT[class.min(3)][(stars as usize).min(5)]
+}
+
 /// A division's talent class (`TALENT`'s row).
 pub fn class_of(d: Division) -> usize {
     match d {
@@ -189,6 +195,11 @@ pub struct Ai {
     /// `order[class][area]`. Set when the areas are planned, so a loaded
     /// file goes on the same way.
     pub order: Vec<Vec<Vec<u32>>>,
+    /// The college staffs Known or better with each national school's head
+    /// coach, by school (national recruiting NR2, `power::count`), and the
+    /// month it was counted for (year × 12 + month).
+    pub crowd: Vec<(u32, u16)>,
+    pub crowd_month: i32,
 }
 
 /// A holder as a key's low half.
@@ -321,6 +332,7 @@ pub fn contact(w: &mut World, prog: usize, man: usize, coach: u32, call: bool, d
     };
     let season = w.dates.season as i16;
     let week_start = d.add(-(d.weekday().index()));
+    let split = super::power::split(w, who);
     for (holder, share) in [(Holder::Coach(man as u32), 1.0), (Holder::Program(prog as u32), standing::PROGRAM_SHARE)] {
         let k = tie_key(coach, holder);
         let start = match w.ground.ai.ties.0.get(&k) {
@@ -346,6 +358,8 @@ pub fn contact(w: &mut World, prog: usize, man: usize, coach: u32, call: bool, d
         }
         t.contacts = t.contacts.saturating_add(1);
         t.last = d;
+        // A national school's head coach splits his attention (NR2).
+        let by = super::power::crowded(t.points, by, split);
         gain(t, by, d);
     }
 }
@@ -534,6 +548,12 @@ pub(crate) fn day(w: &mut World, d: Date) {
         && (d >= super::staff::february_meeting(w, d) || w.ground.ai.beats.is_empty())
     {
         plan(w);
+    }
+    // The national schools' crowds, each month (NR2).
+    let (y, m, _) = d.parts();
+    if w.ground.ai.crowd_month != y * 12 + m as i32 {
+        super::power::count(w);
+        w.ground.ai.crowd_month = y * 12 + m as i32;
     }
     if w.ground.ai.used_season != w.dates.season {
         w.ground.ai.used = vec![(0, 0); w.programs.len()];

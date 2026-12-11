@@ -133,6 +133,24 @@ pub fn raw(w: &World, him: Them) -> Vec<(WantKind, f32)> {
                     }
                 }
             }
+            // While his place on the team is in play (told he isn't in the
+            // plans, in the portal, a pro on the bubble), money weighs less
+            // the weaker his hand (leverage lane LV2). Everyone else's wants
+            // are untouched.
+            if kind == Kind::Player && super::talk::leverage::place_on_the_line(w, him) {
+                let k = super::talk::leverage::read(w, None, him).map_or(1.0, |l| l.wants_share());
+                for x in out.iter_mut().filter(|x| x.0 == WantKind::Money) {
+                    x.1 *= k;
+                }
+            }
+            // A recruit or a transfer you haven't offered: the same, by his
+            // hand (lane LV3).
+            if matches!(kind, Kind::Recruit | Kind::Transfer) {
+                let k = super::talk::leverage::money_share(w, him);
+                for x in out.iter_mut().filter(|x| x.0 == WantKind::Money) {
+                    x.1 *= k;
+                }
+            }
         }
         Them::Kin(_, slot) => {
             let Some(i) = makeup::index(w, him) else { return out };
@@ -141,6 +159,11 @@ pub fn raw(w: &World, him: Them) -> Vec<(WantKind, f32)> {
             // same, and their son's good above all.
             from_wants(&f.decider_wants, if slot == 0 { 1.0 } else { 0.7 }, &mut out);
             out.push((WantKind::Family, if slot == 0 { 0.12 } else { 0.3 }));
+            // Their son's hand while what rides on it is in play (lane LV4).
+            let k = super::talk::leverage::money_share(w, him);
+            for x in out.iter_mut().filter(|x| x.0 == WantKind::Money) {
+                x.1 *= k;
+            }
         }
         // A man interviewing for your staff wants what a candidate wants,
         // whatever his job now (talk replies item 7: a high school coach in
@@ -149,9 +172,12 @@ pub fn raw(w: &World, him: Them) -> Vec<(WantKind, f32)> {
         // say in the scheme, a winner, a job that lasts, his family's move;
         // a high school coach also his best players recruited with him.
         Them::Coach(c) if super::coaching::interviewing(w, c) && kind != Kind::Staff => {
-            out.push((WantKind::Career, 0.3 + 0.2 * z(m.ambition)));
-            out.push((WantKind::Money, 0.2 + 0.15 * z(m.greed)));
-            out.push((WantKind::Scheme, 0.12 + 0.1 * z(m.ego)));
+            // A man who needs the job weighs his career, money and say
+            // less (leverage lane LV9), as a holdover does.
+            let k = super::talk::leverage::read(w, None, him).map_or(1.0, |l| l.wants_share());
+            out.push((WantKind::Career, k * (0.3 + 0.2 * z(m.ambition))));
+            out.push((WantKind::Money, k * (0.2 + 0.15 * z(m.greed))));
+            out.push((WantKind::Scheme, k * (0.12 + 0.1 * z(m.ego))));
             out.push((WantKind::Winning, 0.15));
             out.push((WantKind::Security, 0.1 + 0.08 * z(m.loyalty)));
             out.push((WantKind::Family, 0.08));

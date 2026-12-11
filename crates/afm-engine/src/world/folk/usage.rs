@@ -1540,10 +1540,23 @@ pub fn open(w: &World) -> Vec<(u32, Usage)> {
         .promises
         .iter()
         .filter(|p| p.kept.is_none() && !p.terms.off)
-        .filter(|p| matches!(p.kind, PromiseKind::Usage | PromiseKind::Recruit(super::pledge::USAGE, _)))
-        .filter_map(|p| match (p.to, p.terms.usage) {
-            (PromiseTo::Player(id), Some(u)) => Some((id, u)),
-            _ => None,
+        .flat_map(|p| -> Vec<(u32, Usage)> {
+            let PromiseTo::Player(id) = p.to else { return Vec::new() };
+            // A promise of parts: each open usage part (custom promises).
+            if let Some(s) = p.shape.as_deref() {
+                return s
+                    .parts
+                    .iter()
+                    .filter(|x| x.done.is_none() && x.fact == super::parts::Fact::Usage)
+                    .filter_map(|x| x.usage.map(|u| (id, u)))
+                    .collect();
+            }
+            match p.terms.usage {
+                Some(u) if matches!(p.kind, PromiseKind::Usage | PromiseKind::Recruit(super::pledge::USAGE, _)) => {
+                    vec![(id, u)]
+                }
+                _ => Vec::new(),
+            }
         })
         .collect()
 }

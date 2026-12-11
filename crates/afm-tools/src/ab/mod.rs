@@ -159,6 +159,7 @@ pub fn world_college(path: &str, division: &str) -> CollegeTeams {
 /// each playing the five on either side of it, so a school meets its own
 /// class and its neighbours as a real district schedule has it, home and
 /// away alternating. Only schools that can dress a team (a world file).
+/// AFM_HS_SCHED=world plays the world's own regular season instead.
 pub fn world_hs(path: &str) -> CollegeTeams {
     let w = afm_engine::save::read_world(std::path::Path::new(path)).expect("read the world file");
     let (mut teams, mut state, mut key) = (Vec::new(), Vec::new(), Vec::new());
@@ -169,9 +170,25 @@ pub fn world_hs(path: &str) -> CollegeTeams {
             key.push((s.state, s.classification, s.area, h));
         }
     }
+    // AFM_HS_SCHED=world (lane HS5): the world's own regular season as its
+    // states drew it (districts by classification and the open dates),
+    // each game once, in place of the ten neighbours.
+    let own: Vec<(usize, usize)> = if std::env::var("AFM_HS_SCHED").is_ok_and(|v| v == "world") {
+        let at: HashMap<usize, usize> = key.iter().enumerate().map(|(k, x)| (x.3, k)).collect();
+        key.iter()
+            .flat_map(|x| w.hs_fixtures(x.3).into_iter().filter(|f| f.home == x.3 && !f.playoff))
+            .filter_map(|f| Some((*at.get(&f.home)?, *at.get(&f.away)?)))
+            .collect()
+    } else {
+        Vec::new()
+    };
     let mut order: Vec<usize> = (0..teams.len()).collect();
     order.sort_by_key(|&i| key[i]);
-    let mut games = Vec::new();
+    let mut games = own;
+    if !games.is_empty() {
+        eprintln!("the world's own regular season: {} games", games.len());
+        order.clear();
+    }
     let mut start = 0;
     while start < order.len() {
         let st = key[order[start]].0;

@@ -1,8 +1,11 @@
 //! Money check (later extras topic 1): builds a world and prints the books
 //! against real targets, year by year: NFL revenue, attendance, sellouts
 //! and blackouts, club values; college department totals by tier,
-//! attendance and realignment; high school budgets; and the betting lines'
-//! accuracy and the upsets they call.
+//! attendance and realignment; high school budgets; the betting lines'
+//! accuracy and the upsets they call; and how far apart the Power 4's,
+//! the Group of 5's and the FCS's departments spend against the NCAA's own
+//! figures (logic lane L2; `AFM_SPREAD_CSV=<file>` also writes every
+//! Division I school's opening books).
 //! Usage: finance_check [seed] [history_years] [future_years] [scale]
 
 use afm_engine::world::data::Division;
@@ -31,6 +34,7 @@ fn main() {
         }
         pay_report(&w);
         share_lines(&w);
+        spread_report(&w);
         return;
     }
     let opts =
@@ -49,6 +53,228 @@ fn main() {
     hs_report(&w);
     lines_report(&w);
     pay_report(&w);
+    spread_report(&w);
+}
+
+/// How far apart a level's departments spend (logic lane L2, Group of 5
+/// spending): each school's whole budget this money year in today's
+/// dollars against the NCAA's own figures for fiscal 2023 (the 2024
+/// Division I revenues and expenses report), moved to today's dollars by
+/// the books' index for that year. The Group of 5 reads against the FBS
+/// nonautonomy schools (median $45.3M, range $21.1-115.6M; the FBS expense
+/// quartiles 3 and 4 are its upper and lower halves), the FCS against its
+/// expense quartiles. Each group of schools shows where its money comes
+/// from: generated, student fees and the university.
+fn spread_report(w: &World) {
+    use afm_engine::world::finance::college as c;
+    use afm_engine::world::finance::data::college_index;
+    let fy23 = college_index(2022);
+    // Real groups (fiscal 2023 $M): name, total expenses, generated, total
+    // revenue; and the real shares of revenue (generated, fees, university).
+    type Group = (&'static str, f64, f64, f64);
+    struct Real {
+        t: u8,
+        name: &'static str,
+        quantiles: [f64; 5],
+        groups: &'static [Group],
+        shares: [f64; 3],
+    }
+    let levels = [
+        Real {
+            t: 0,
+            name: "Power 4 (real: FBS autonomy)",
+            quantiles: [90.9, 0.0, 146.98, 0.0, 274.9],
+            groups: &[
+                ("lower half (FBS quartile 2)", 125.72, 108.11, 127.03),
+                ("upper half (quartile 1)", 182.22, 171.14, 192.22),
+            ],
+            shares: [91.0, 1.0, 8.0],
+        },
+        Real {
+            t: 1,
+            name: "Group of 5 and independents (real: FBS nonautonomy)",
+            quantiles: [21.1, 36.46, 45.27, 62.42, 115.6],
+            groups: &[
+                ("lower half (FBS quartile 4)", 36.46, 13.12, 35.71),
+                ("upper half (quartile 3)", 62.42, 28.59, 59.55),
+            ],
+            shares: [46.0, 15.0, 39.0],
+        },
+        Real {
+            t: 2,
+            name: "FCS",
+            quantiles: [4.8, 0.0, 23.31, 0.0, 74.7],
+            groups: &[
+                ("lowest quarter (quartile 4)", 15.16, 4.09, 14.69),
+                ("quartile 3", 19.70, 5.19, 20.01),
+                ("quartile 2", 28.08, 6.32, 28.39),
+                ("top quarter (quartile 1)", 42.21, 10.80, 42.28),
+            ],
+            shares: [30.0, 12.0, 58.0],
+        },
+    ];
+    let m = |x: f64| x / fy23;
+    // AFM_SPREAD_CSV: every Division I school's books at the opening, in the
+    // books' dollars, for sizing the support offline.
+    if let Ok(path) = std::env::var("AFM_SPREAD_CSV") {
+        let mut out =
+            String::from("tier,school,conference,index,income,fees,football,support,other,total,enrollment\n");
+        for (p, prog) in w.programs.iter().enumerate() {
+            let d = &w.finance.college[p];
+            let b = &d.budget;
+            if !prog.plays(w.year) || !matches!(prog.division, Division::FBS | Division::FCS) || b.year == 0 {
+                continue;
+            }
+            let other = (b.l[c::OTHER_COSTS] + b.l[c::ADMIN]) as f64;
+            out += &format!(
+                "{},{},{},{:.4},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{}\n",
+                c::tier(w, p, b.year),
+                prog.real_name.replace(',', " "),
+                prog.conference.replace(',', " "),
+                college_index(b.year),
+                b.sum(0..c::INCOME) - b.l[c::SUPPORT] as f64,
+                b.l[c::STUDENT_FEES],
+                b.sum(c::INCOME..c::N) - other,
+                b.l[c::SUPPORT],
+                other,
+                c::Dept::costs(b),
+                prog.enrollment
+            );
+        }
+        std::fs::write(&path, out).expect("write the spread rows");
+    }
+    for real in &levels {
+        // Each school: budget, generated, fees, university, other sports and
+        // offices, enrollment ($ today).
+        let mut rows: Vec<(String, String, [f64; 6])> = Vec::new();
+        for (p, prog) in w.programs.iter().enumerate() {
+            if !prog.plays(w.year) || !matches!(prog.division, Division::FBS | Division::FCS) {
+                continue;
+            }
+            let d = &w.finance.college[p];
+            let b = &d.budget;
+            if b.year == 0 || c::tier(w, p, b.year) != real.t {
+                continue;
+            }
+            let idx = college_index(b.year);
+            let fees = b.l[c::STUDENT_FEES] as f64;
+            let support = b.l[c::SUPPORT] as f64;
+            let earned = c::earned(b, d);
+            let other = (b.l[c::OTHER_COSTS] + b.l[c::ADMIN]) as f64;
+            let total = c::Dept::costs(b);
+            rows.push((
+                prog.real_name.clone(),
+                prog.conference.clone(),
+                [total / idx, (earned - fees) / idx, fees / idx, support / idx, other / idx, prog.enrollment as f64],
+            ));
+        }
+        if rows.is_empty() {
+            continue;
+        }
+        rows.sort_by(|a, b| a.2[0].total_cmp(&b.2[0]));
+        let n = rows.len();
+        let quant = |v: &mut Vec<f64>, f: f64| {
+            v.sort_by(f64::total_cmp);
+            v[((v.len() as f64 - 1.0) * f).round() as usize]
+        };
+        let q = |i: usize, f: f64| quant(&mut rows.iter().map(|r| r.2[i]).collect(), f);
+        let med = q(0, 0.5);
+        println!("\n== {}: whole budgets this money year, today's $M (NCAA fiscal 2023 / {fy23:.2})", real.name);
+        println!(
+            "  world n {n}: min {:.1} | p10 {:.1} | p25 {:.1} | median {:.1} | p75 {:.1} | p90 {:.1} | max {:.1}   p25/median {:.2}  p75/median {:.2}  max/min {:.1}",
+            q(0, 0.0) / 1e6,
+            q(0, 0.1) / 1e6,
+            q(0, 0.25) / 1e6,
+            med / 1e6,
+            q(0, 0.75) / 1e6,
+            q(0, 0.9) / 1e6,
+            q(0, 1.0) / 1e6,
+            q(0, 0.25) / med,
+            q(0, 0.75) / med,
+            q(0, 1.0) / q(0, 0.0).max(1.0)
+        );
+        let r = real.quantiles;
+        let p25 = if r[1] > 0.0 { format!(" | p25 {:.1}", m(r[1])) } else { String::new() };
+        let p75 = if r[3] > 0.0 { format!(" | p75 {:.1}", m(r[3])) } else { String::new() };
+        println!(
+            "  real: min {:.1}{p25} | median {:.1}{p75} | max {:.1}   max/min {:.1}",
+            m(r[0]),
+            m(r[2]),
+            m(r[4]),
+            r[4] / r[0]
+        );
+        // The schools in budget order, split into the real groups.
+        let k = real.groups.len();
+        println!(
+            "  by budget, medians $M        world: budget generated fees university  |  real: budget generated allocated"
+        );
+        for (g, (label, exp, made, rev)) in real.groups.iter().enumerate() {
+            let part = &rows[g * n / k..(g + 1) * n / k];
+            let gm = |i: usize| quant(&mut part.iter().map(|r| r.2[i]).collect(), 0.5) / 1e6;
+            println!(
+                "    {label:<28} {:>6.1} {:>9.1} {:>4.1} {:>10.1}  |  {:>12.1} {:>9.1} {:>9.1}",
+                gm(0),
+                gm(1),
+                gm(2),
+                gm(3),
+                m(*exp),
+                m(*made),
+                m(rev - made)
+            );
+        }
+        let share = |i: usize| rows.iter().map(|r| r.2[i]).sum::<f64>() / rows.iter().map(|r| r.2[0]).sum::<f64>();
+        println!(
+            "  where it comes from (share of all spending): generated {:.0}% | student fees {:.0}% | university {:.0}%   (real share of revenue: {:.0}% | {:.0}% | {:.0}%)",
+            100.0 * share(1),
+            100.0 * share(2),
+            100.0 * share(3),
+            real.shares[0],
+            real.shares[1],
+            real.shares[2]
+        );
+        println!(
+            "  medians $M: generated {:.1} | fees {:.1} | university {:.1} | other sports and offices {:.1}",
+            q(1, 0.5) / 1e6,
+            q(2, 0.5) / 1e6,
+            q(3, 0.5) / 1e6,
+            q(4, 0.5) / 1e6
+        );
+        if real.t != 1 {
+            continue;
+        }
+        let mut conf: std::collections::BTreeMap<&str, Vec<&[f64; 6]>> = Default::default();
+        for r in &rows {
+            conf.entry(r.1.as_str()).or_default().push(&r.2);
+        }
+        println!("  conference        n   budget  (min-max)       generated  fees  university  other sports");
+        for (k, v) in &conf {
+            let m = v.len() as f64;
+            let a = |i: usize| v.iter().map(|r| r[i]).sum::<f64>() / m / 1e6;
+            let lo = v.iter().map(|r| r[0]).fold(f64::MAX, f64::min) / 1e6;
+            let hi = v.iter().map(|r| r[0]).fold(0.0, f64::max) / 1e6;
+            println!(
+                "  {k:<16} {:>2}  {:>6.1}  ({lo:>5.1}-{hi:<5.1})   {:>8.1}  {:>4.1}  {:>10.1}  {:>12.1}",
+                v.len(),
+                a(0),
+                a(1),
+                a(2),
+                a(3),
+                a(4)
+            );
+        }
+        println!("  every school, lowest first ($M: budget, generated, fees, university, other sports; enrollment):");
+        for (name, cf, r) in &rows {
+            println!(
+                "    {name:<24} {cf:<14} {:>6.1} {:>6.1} {:>5.1} {:>6.1} {:>6.1}  {:>6.0}",
+                r[0] / 1e6,
+                r[1] / 1e6,
+                r[2] / 1e6,
+                r[3] / 1e6,
+                r[4] / 1e6,
+                r[5]
+            );
+        }
+    }
 }
 
 /// Coach pay by conference against the department's earned money (realism

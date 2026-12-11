@@ -122,10 +122,11 @@ Not measured here: your own seat's talks and meetings (unit tests and the person
 
 ## NFL front offices (logic lane L4, 2026-12-09)
 
-Spec 5: NFL front offices "read the coaches' moves as input". Two entries are built.
+Spec 5: NFL front offices "read the coaches' moves as input". Three entries are built.
 
 - **The cutdown** (PR 930): a man his coaches would release loses 2 points of his cut score, 3 where the head coach has the final say (proposed, not confirmed). On a tiny test world one cut a club flipped, and the men cut were younger (25.2 against 26.2).
-- **The spring** (this entry): before the league year an AI club lets go of a man his coaches would release when the front office, hearing them, finds him worth under 1.2 times his hit and the release makes more than a veteran's minimum of room. The room is read on the offseason books, where only the 51 biggest hits count, so a cheap depth man frees nothing and waits for the cutdown. The club restructures none of these men, and its cap casualties weigh the same word. Every club reads the league's marks as they stood that morning, at the cutdown too: read club by club, each club's releases lowered the next club's bar. Sizes proposed, not confirmed.
+- **The spring** (PR 949): before the league year an AI club lets go of a man his coaches would release when the front office, hearing them, finds him worth under 1.2 times his hit and the release makes more than a veteran's minimum of room. The room is read on the offseason books, where only the 51 biggest hits count, so a cheap depth man frees nothing and waits for the cutdown. The club restructures none of these men, and its cap casualties weigh the same word. Every club reads the league's marks as they stood that morning, at the cutdown too: read club by club, each club's releases lowered the next club's bar. Sizes proposed, not confirmed.
+- **The draft** (PR 979): when the draft opens every club's coaches make their calls, the league's marks read once for every club. Each starter's job they would bring a man in over, or release him from, adds a point of need at the position for every 2.5 rating points they read him short of their bar by his last season (the desk's own step), up to 2; a man in the two-deep behind the starters counts half; 1.5 times as much where the head coach has the final say. Keep and the camp bodies add nothing. The club's next open call at a position counts, starters first and the job wanted filled most first, and each man it drafts there answers one, so the need doesn't pile onto one spot. The pick's reason names the man when the coaches' part is at least the desk's ("their coaches wanted a man over X, their starter at S"). At your club the calls are your staff's. Sizes proposed, not confirmed.
 
 `urgency_check` on one small world (scale 0.02, 4 years of history, the NFL from 2010, stand-in games, seed 547), `AFM_URGENCY=off` and on. Both arms read the offseason books' 51; only the calls differ.
 
@@ -140,3 +141,23 @@ Spec 5: NFL front offices "read the coaches' moves as input". Two entries are bu
 - **Restructures fall by a third** (28 to 18 a year from 2019): a club no longer pushes money into later years for a man it lets go, and the plan releases make room it no longer has to find.
 - **Who goes** (the 37 of 313 whose release notes the world keeps): mean age 27.4, rated 60.2 (cap casualties 27.2 and 64.8); 57% signed again with an NFL club, 43% with another league.
 - **Against real:** the spring is still small in both arms, about 23 releases a year in all with the calls on. The cap pass's own note puts real cap casualties at 100-150 a year (unsourced), and real clubs release a few veterans each before free agency. This is the cap pass's own size, not the calls': it is in `GAPS.md`.
+
+### The draft, measured
+
+`draft_need_check` on one small world (scale 0.25, 1 year of history, stand-in games, seed 557): at each of six drafts (2026-2031, 393 picks) the draft is made twice from the same morning on the same boards, every club hearing its coaches and none, as before. The world's own draft was the heard one, pick for pick (393 of 393).
+
+- **What the coaches call:** about 326 starters' jobs a draft across the league (10 a club, of about 24 starters) and 202 places in the two-deep. Clubs without a pick in this small draft hear none, so a club with picks hears about 20 (the median). The NFL's marks are the league's medians, so a starter under the median by his last season is called; a job adds need by how far short he is, so the few far under the bar lead.
+
+| Band | Picks | Another man with the calls heard | Another position |
+|---|---|---|---|
+| Round 1 | 48 | 17% | 15% |
+| Rounds 2-3 | 113 | 58% | 50% |
+| Rounds 4-7 | 232 | 75% | 70% |
+
+- **Why later rounds move so much:** one changed pick changes the pool for every club after it, and late grades sit close together, so need decides more of them.
+- **Picks at a job the coaches wanted filled:** 90%, 88% and 89% of picks by band with the calls heard, 83%, 81% and 80% with none. With about 10 starters' jobs called, most positions carry a call either way.
+- **Positions stay as close to real** (the real drafts of 2000-2025, by band). Summed gaps to real: round 1 35.5 against 35.7 points, rounds 2-3 22.7 against 23.5, rounds 4-7 20.2 against 24.1. Rounds 2-3 take more quarterbacks (6.2% against 4.4%, real 3.5%) and fewer tackles (9.7% against 13.3%, real 8.0%).
+- **A club's second man at one position in rounds 1-3** falls from 6.8% to 4.3% of picks: each pick answers a call.
+- **Reach:** in round 1 a man goes 5.2 places before his public place on average (3.4 with none heard; the median 2 in both), 10 or more early on 15% of picks (12%). Later rounds are unchanged (rounds 2-3 10.0 against 11.3).
+- **Examples:** in 2026 the Chargers took a receiver in round 2, 10th on the public boards, to bring in over their starter Christopher Tolle, where with none heard they took a defensive tackle. In 2027 the Chiefs took three interior linemen in rounds 4 and 5, one over each of three starters their coaches wanted a man over.
+- **Not read here:** the starters' jobs the draft answers (18% with the calls heard, 16% without): a club makes about two picks a draft in a world at this scale. Free agency, trades and the hunts don't hear the calls yet (`GAPS.md`).

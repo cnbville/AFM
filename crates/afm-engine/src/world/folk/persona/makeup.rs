@@ -314,7 +314,10 @@ fn coach(w: &World, c: usize, him: Them) -> Makeup {
         temper: pe.temper,
         loyalty: pe.loyalty,
         professionalism: c20(0.5 * drawn(w, him, 3) + 0.3 * a.discipline + 0.2 * a.relationships),
-        ego: c20(drawn(w, him, 4) + 0.15 * (co.reputation - 10.0) + 1.0 * co.ex_pro as u8 as f64),
+        // How he sees himself: his standing as his own level sees him.
+        ego: c20(drawn(w, him, 4)
+            + 0.15 * (crate::world::staff::own_standing(w, c) - 10.0)
+            + 1.0 * co.ex_pro as u8 as f64),
         honesty: c20(drawn(w, him, 1) + 0.2 * (pe.loyalty - 10.0)),
         patience: c20(10.0 - 0.4 * (pe.temper - 10.0) + 0.2 * (a.relationships - 10.0)),
         warmth: a.relationships,

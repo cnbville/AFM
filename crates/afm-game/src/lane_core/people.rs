@@ -84,6 +84,16 @@ pub fn staff_name(w: &World, t: TeamRef, job: Job) -> String {
     {
         return cast::get(w, cast::CastRef::new(team, role, 0)).name;
     }
+    // A college's director of compliance heads its office (infractions
+    // lane IF4), so every screen and talk names the one the world keeps.
+    if job == Job::Compliance
+        && let TeamRef::College(p) = t
+    {
+        let d = &afm_engine::world::infractions::office::of(w, afm_engine::world::people::Who::Prog(p)).director;
+        if d.rating > 0 {
+            return d.name.clone();
+        }
+    }
     // A college's athletic director is a person in the world already.
     if job == Job::AthleticDirector
         && let TeamRef::College(p) = t

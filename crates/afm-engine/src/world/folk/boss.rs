@@ -1110,11 +1110,33 @@ pub(crate) fn chance(w: &World, team: Team, k: AskKind) -> f64 {
         * given_cut(w, k)
 }
 
+/// His yes chance with your hand in it (leverage lane LV5,
+/// `persona::talk::leverage::boss`): more when you hold the better hand,
+/// less when he holds the cards, and no extension while your job is on the
+/// line unless you hold the better hand. The meeting's picks and a typed
+/// ask read it; the NFL's room asks keep `chance` with their own leverage
+/// (`capital::nfl::leverage`).
+pub(crate) fn chance_with(
+    w: &World,
+    team: Team,
+    k: AskKind,
+    lev: Option<&super::persona::talk::leverage::Leverage>,
+) -> f64 {
+    use super::persona::talk::leverage::boss as lev_boss;
+    let p = chance(w, team, k);
+    match lev {
+        Some(l) if lev_boss::no_extension(l, k) => p.min(lev_boss::ASK_SEAT),
+        Some(l) => (p * lev_boss::ask_share(l)).min(0.92),
+        None => p,
+    }
+}
+
 /// Whether he says yes to an ask from the meeting's picks today (topic 12):
-/// his chance through the day's keyed roll. A typed ask is weighed as said
-/// instead (`asked::money`).
+/// his chance with your hand through the day's keyed roll. A typed ask is
+/// weighed as said instead (`asked::money`).
 pub fn ask_yes(w: &World, team: Team, k: AskKind) -> bool {
-    super::roll(w, 0xA5C0 ^ w.today.0 as u64, k.code() as u64) < chance(w, team, k)
+    let lev = super::persona::talk::leverage::boss::yours(w, team);
+    super::roll(w, 0xA5C0 ^ w.today.0 as u64, k.code() as u64) < chance_with(w, team, k, lev.as_ref())
 }
 
 /// Whether you asked for this lately (the meeting offers it once in 300

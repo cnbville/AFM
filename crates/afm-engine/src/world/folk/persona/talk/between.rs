@@ -618,6 +618,7 @@ fn promise_words(p: &Promise, v: Voice) -> String {
         PromiseKind::Start => "a starting job".into(),
         PromiseKind::Snaps => "more snaps".into(),
         PromiseKind::Touches => "more touches".into(),
+        PromiseKind::Contract if p.shape.is_some() => "more money from the school next season".into(),
         PromiseKind::Contract => "a contract talk".into(),
         PromiseKind::Stay => "that he'd stay, and not leave for another job".into(),
         PromiseKind::Booster(x) => x.short().into(),
@@ -645,6 +646,7 @@ fn promise_words(p: &Promise, v: Voice) -> String {
         PromiseKind::Help(_) => "help, a starter added before the opener".into(),
         PromiseKind::Captain => format!("that {} be a captain", v.hed()),
         PromiseKind::Work(k) => format!("{} for {}", crate::world::folk::talks::work_words(k), v.him()),
+        PromiseKind::Parts => you_words(&p.words(), v),
     }
 }
 
@@ -914,6 +916,14 @@ fn moods(w: &World, id: u32, out: &mut Vec<String>) {
             (Reason::Benched, _) => "the coach benched you",
             (Reason::TeamTalk, true) => "the coach's team talk got to you",
             (Reason::TeamTalk, false) => "you didn't buy the coach's team talk",
+            (Reason::FirstMeeting, true) => "the coach's first team meeting got to you",
+            (Reason::FirstMeeting, false) => "you didn't buy the coach's first team meeting",
+            (Reason::PositionRoom, true) => "the coach's meeting with your position group went well for you",
+            (Reason::PositionRoom, false) => "you didn't buy the coach's meeting with your position group",
+            (Reason::Leaders, true) => "the coach's meeting with the team's leaders went well for you",
+            (Reason::Leaders, false) => "you didn't like the coach's meeting with the team's leaders",
+            (Reason::CoachLetGo, true) => "the coach let go a coach you didn't rate",
+            (Reason::CoachLetGo, false) => "the coach let your coach go",
             (Reason::Practice, true) => "you like the way the coach's staff run the week",
             (Reason::Practice, false) => "the grind of the coach's practice weeks wears on you",
             (Reason::LieSeen, _) => "you found out something the coach told you wasn't true",

@@ -99,6 +99,10 @@ pub struct EarAct {
     pub claim: Option<String>,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub value: String,
+    /// The want a claim is said to answer, by its item tag (talk arguments
+    /// item 1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub speaks_to: Option<String>,
     /// An offer's kind.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub deal: Option<DealKind>,
@@ -120,6 +124,31 @@ pub struct EarAct {
     pub gives: Vec<EarGive>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub terms: Vec<EarTerm>,
+    /// A promise none of the kinds names, on one fact the world keeps
+    /// (what "fact", custom promises lane PW2).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fact: Option<EarFact>,
+}
+
+/// A promise on one fact as the ear reads it (custom promises lane PW2,
+/// `parts::heard`): the fact's key, its argument, the mark and number, the
+/// seasons it covers, his side, in writing, and what was promised when the
+/// world keeps no fact for it.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct EarFact {
+    pub key: String,
+    pub arg: String,
+    /// "is", "at_least" or "at_most".
+    pub mark: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub number: Option<f32>,
+    pub times: bool,
+    pub seasons: u8,
+    /// "clean", "eligible" or "none".
+    pub side: String,
+    pub written: bool,
+    pub missing: String,
 }
 
 /// A usage term as the ear reads it: the usage reader's labels
@@ -427,6 +456,10 @@ pub struct VoiceCard {
     pub coach_life: Vec<String>,
     /// How the line landed with him, in his terms (talk replies item 1).
     pub landed: String,
+    /// How he weighs what the line argued and promised (talk arguments
+    /// item 5): each verdict with its reason, the jab beside it and what is
+    /// still open for him, for the voice to say in its own words.
+    pub weighed: Vec<String>,
     /// His own way of talking (talk replies item 8, `persona::speech`).
     pub habits: Vec<String>,
     /// How his own lines so far began: no reusing one (item 8).

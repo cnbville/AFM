@@ -10,7 +10,7 @@
  },
  "counts": {
   "files": 76,
-  "figures": 778,
+  "figures": 799,
   "debug_lab_figures": 15,
   "in_code": 146,
   "memory_notes": 336,
@@ -924,7 +924,7 @@
     ]
    },
    "added": "2026-10-28",
-   "bytes": 96125
+   "bytes": 98640
   },
   "nfl_careers.json": {
    "source": "nflverse-data releases (https://github.com/nflverse/nflverse-data/releases) (draft_picks, players, combine, contracts, rosters, stats_player)",
@@ -1434,6 +1434,7 @@
   "nfl_top5_shares.csv",
   "nfl_two_point_habit.csv",
   "program_persistence.json",
+  "receiver_shares.json",
   "results_real.json",
   "run_lengths.json",
   "sequencing.json",
@@ -8075,6 +8076,283 @@
    "value": 0.4792
   },
   {
+   "key": "nfl_history.json:parity.true_strength_sd",
+   "file": "nfl_history.json",
+   "years": "1996-2025",
+   "status": "sourced",
+   "areas": [
+    "G4",
+    "G15",
+    "T6"
+   ],
+   "value": 5.24
+  },
+  {
+   "key": "nfl_history.json:parity.srs_sd_per_season",
+   "file": "nfl_history.json",
+   "years": "1996-2025",
+   "status": "sourced",
+   "areas": [
+    "G4",
+    "G15",
+    "T6"
+   ],
+   "value": 6.07
+  },
+  {
+   "key": "nfl_history.json:parity.game_sd_about_srs",
+   "file": "nfl_history.json",
+   "years": "1996-2025",
+   "status": "sourced",
+   "areas": [
+    "G4",
+    "G15",
+    "T6"
+   ],
+   "value": 12.59
+  },
+  {
+   "key": "nfl_history.json:parity.home_edge_fitted",
+   "file": "nfl_history.json",
+   "years": "1996-2025",
+   "status": "sourced",
+   "areas": [
+    "G4",
+    "G15",
+    "T6"
+   ],
+   "value": 2.25
+  },
+  {
+   "key": "nfl_history.json:parity.points_corr_home_away",
+   "file": "nfl_history.json",
+   "years": "1996-2025",
+   "status": "sourced",
+   "areas": [
+    "G4",
+    "G15",
+    "T6"
+   ],
+   "value": -0.034
+  },
+  {
+   "key": "nfl_history.json:parity.game_total_sd",
+   "file": "nfl_history.json",
+   "years": "1996-2025",
+   "status": "sourced",
+   "areas": [
+    "G4",
+    "G15",
+    "T6"
+   ],
+   "value": 14.14
+  },
+  {
+   "key": "nfl_history.json:parity.side_points_sd",
+   "file": "nfl_history.json",
+   "years": "1996-2025",
+   "status": "sourced",
+   "areas": [
+    "G4",
+    "G15",
+    "T6"
+   ],
+   "value": 10.24
+  },
+  {
+   "key": "nfl_history.json:parity.playoff_points_corr_home_away",
+   "file": "nfl_history.json",
+   "years": "1996-2025",
+   "status": "sourced",
+   "areas": [
+    "G4",
+    "G15",
+    "T6"
+   ],
+   "value": 0.05
+  },
+  {
+   "key": "nfl_history.json:parity.luck_corr_home_away",
+   "file": "nfl_history.json",
+   "years": "1996-2025",
+   "status": "sourced",
+   "areas": [
+    "G4",
+    "G15",
+    "T6"
+   ],
+   "value": 0.041
+  },
+  {
+   "key": "nfl_history.json:parity.side_luck_sd",
+   "file": "nfl_history.json",
+   "years": "1996-2025",
+   "status": "sourced",
+   "areas": [
+    "G4",
+    "G15",
+    "T6"
+   ],
+   "value": 9.11
+  },
+  {
+   "key": "nfl_history.json:parity.offense_against_allowed_corr",
+   "file": "nfl_history.json",
+   "years": "1996-2025",
+   "status": "sourced",
+   "areas": [
+    "G4",
+    "G15",
+    "T6"
+   ],
+   "value": -0.236
+  },
+  {
+   "key": "nfl_history.json:parity.quarter_luck_corr",
+   "file": "nfl_history.json",
+   "years": "1996-2025",
+   "status": "sourced",
+   "areas": [
+    "G4",
+    "G15",
+    "T6"
+   ],
+   "value": [
+    -0.145,
+    -0.157,
+    -0.099,
+    0.053
+   ]
+  },
+  {
+   "key": "nfl_history.json:parity.start_after_kickoff_2025",
+   "file": "nfl_history.json",
+   "years": "1996-2025",
+   "status": "sourced",
+   "areas": [
+    "G4",
+    "G15",
+    "T6"
+   ],
+   "value": 69.13
+  },
+  {
+   "key": "nfl_history.json:parity.start_after_kickoff_sd_2025",
+   "file": "nfl_history.json",
+   "years": "1996-2025",
+   "status": "sourced",
+   "areas": [
+    "G4",
+    "G15",
+    "T6"
+   ],
+   "value": 9.27
+  },
+  {
+   "key": "nfl_history.json:parity.start_after_punt_2025",
+   "file": "nfl_history.json",
+   "years": "1996-2025",
+   "status": "sourced",
+   "areas": [
+    "G4",
+    "G15",
+    "T6"
+   ],
+   "value": 76.5
+  },
+  {
+   "key": "nfl_history.json:parity.srs_year_to_year_corr",
+   "file": "nfl_history.json",
+   "years": "1996-2025",
+   "status": "sourced",
+   "areas": [
+    "G4",
+    "G15",
+    "T6"
+   ],
+   "value": {
+    "1999-2024": 0.44
+   }
+  },
+  {
+   "key": "nfl_history.json:parity.win_pct_corr_by_lag",
+   "file": "nfl_history.json",
+   "years": "1996-2025",
+   "status": "sourced",
+   "areas": [
+    "G4",
+    "G15",
+    "T6"
+   ],
+   "value": {
+    "1": 0.332,
+    "2": 0.271,
+    "3": 0.172,
+    "4": 0.145,
+    "5": 0.13,
+    "6": 0.101,
+    "8": 0.142,
+    "10": 0.11
+   }
+  },
+  {
+   "key": "nfl_history.json:parity.champion",
+   "file": "nfl_history.json",
+   "years": "1996-2025",
+   "status": "sourced",
+   "areas": [
+    "G4",
+    "G15",
+    "T6"
+   ],
+   "value": {
+    "srs_rank_mean": 4.7,
+    "best_srs_share": 0.23,
+    "top3_srs_share": 0.46,
+    "next_season_win_pct": 0.669,
+    "srs": 7.73,
+    "next_season_srs": 5.22
+   }
+  },
+  {
+   "key": "nfl_history.json:parity.best_srs_next_season",
+   "file": "nfl_history.json",
+   "years": "1996-2025",
+   "status": "sourced",
+   "areas": [
+    "G4",
+    "G15",
+    "T6"
+   ],
+   "value": {
+    "srs": 11.7,
+    "next": 5.8
+   }
+  },
+  {
+   "key": "nfl_history.json:parity.playoff_favourite_by_srs_win",
+   "file": "nfl_history.json",
+   "years": "1996-2025",
+   "status": "sourced",
+   "areas": [
+    "G4",
+    "G15",
+    "T6"
+   ],
+   "value": 0.628
+  },
+  {
+   "key": "nfl_history.json:parity.note_strength",
+   "file": "nfl_history.json",
+   "years": "1996-2025",
+   "status": "sourced",
+   "areas": [
+    "G4",
+    "G15",
+    "T6"
+   ]
+  },
+  {
    "key": "nfl_history.json:betting_lines.favorite_win_rate_by_spread",
    "file": "nfl_history.json",
    "years": "1996-2025",
@@ -11665,235 +11943,235 @@
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 449,
+   "line": 450,
    "text": "real: Real::Memory(3.5, r#\"about 3-4 clubs a year since 1984 (from memory)\"#),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 464,
+   "line": 465,
    "text": "real: Real::Memory(1.0, r#\"about 0-2 ties a year since 2012 (from memory)\"#),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 622,
+   "line": 623,
    "text": "real: Real::Memory(6.0, r#\"real: 1 to 6 primetime games a club a year, the big brands most (from memory)\"#),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 790,
+   "line": 791,
    "text": "real: Real::Memory(97.0, r#\"median club uses about 95-100% of the cap on opening day (from memory)\"#),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 805,
+   "line": 806,
    "text": "real: Real::Memory(7.5, r#\"median club carries 5-10% of the cap in dead money (from memory)\"#),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 820,
+   "line": 821,
    "text": "real: Real::Memory(550.0, r#\"about 550 a year (from memory)\"#),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 835,
+   "line": 836,
    "text": "real: Real::Memory(7.5, r#\"6-9 a year recently (from memory)\"#),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 850,
+   "line": 851,
    "text": "real: Real::Memory(1.0, r#\"0-2 a year (from memory)\"#),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 904,
+   "line": 905,
    "text": "r#\"the real figure we have (25-40 claims a year, from memory) counts only the claims after the final cutdown; the world counts every claim of the year\"#,",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 920,
+   "line": 921,
    "text": "real: Real::Memory(45.0, r#\"about 40-50% of UFAs re-sign (from memory)\"#),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 935,
+   "line": 936,
    "text": "real: Real::Memory(50.0, r#\"about half of fifth-year options are taken (from memory)\"#),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 969,
+   "line": 970,
    "text": "real: Real::Memory(17.5, r#\"about 10-25 a club a season since 2020 (from memory)\"#),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 984,
+   "line": 985,
    "text": "real: Real::Memory(12.5, r#\"10-15 futures deals a club a year (from memory)\"#),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 999,
+   "line": 1000,
    "text": "real: Real::Memory(2.0, r#\"1-3 notable holdouts a year (from memory)\"#),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 1070,
+   "line": 1071,
    "text": "real: Real::Memory(1.5, r#\"about 1-2 a year (one_day_contracts.csv, from memory)\"#),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 1085,
+   "line": 1086,
    "text": "real: Real::Memory(5.0, r#\"real GM tenures run a median of about 4-6 years (from memory)\"#),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 1118,
+   "line": 1119,
    "text": "r#\"CAA, Athletes First, Klutch and a few others hold most first-rounders (from memory)\"#,",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 1135,
+   "line": 1136,
    "text": "real: Real::Memory(80.0, r#\"most DPOYs are edge rushers, interior linemen and linebackers (from memory)\"#),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 1184,
+   "line": 1185,
    "text": "real: Real::Memory(330.0, r#\"about 320-340 combine invites a year (from memory)\"#),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 1201,
+   "line": 1202,
    "text": "r#\"about 50-130 underclassmen a year; recently 60-80 plus fourth-year juniors (from memory)\"#,",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 1217,
+   "line": 1218,
    "text": "real: Real::Memory(10.0, r#\"8-12 area scouts a club (from memory)\"#),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 1232,
+   "line": 1233,
    "text": "real: Real::Memory(10.0, r#\"good real mocks hit about 8-12 exact picks in round one (from memory)\"#),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 1247,
+   "line": 1248,
    "text": "real: Real::Memory(550.0, r#\"about 500-600 undrafted signings a year including tryouts (from memory)\"#),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 1285,
+   "line": 1286,
    "text": "real: Real::Memory(0.4, r#\"about one player every 2-3 years (from memory)\"#),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 1300,
+   "line": 1301,
    "text": "real: Real::Memory(24.0, r#\"the CFL averages about 24 a team game (from memory)\"#),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 1315,
+   "line": 1316,
    "text": "real: Real::Memory(45.0, r#\"30-60 NFL players arrested a year (USA Today database, from memory)\"#),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 1330,
+   "line": 1331,
    "text": "real: Real::Memory(300.0, r#\"hundreds of on-field fines a year (from memory)\"#),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 1673,
+   "line": 1674,
    "text": "note: r#\"Average players at each position on a club's active roster now. Real (from memory, typical 53s): QB 2-3, RB 3-4, WR 5-7, TE 3, OL 8-9 (about 4 tackles and 4-5 interior), DL 6-9, LB 5-7, CB 5-6, S 4, one K, P and",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 1770,
+   "line": 1771,
    "text": "note: r#\"The top ten careers in each stat from the world's NFL career book (every game a pro played in the world). Real all-time marks, from memory: passing 89,214 (Brady), passing TDs 649, rushing 18,355 (Emmitt Smith),",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 1845,
+   "line": 1846,
    "text": "note: r#\"The market's yearly read of the 32 clubs on opening day: the lowest, middle and highest club in cap use, dead money and carryover (shares of the cap), and whether the cash floor was paid. Real (from memory): med",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 1872,
+   "line": 1873,
    "text": "note: r#\"Unrestricted free agents, re-signed with their club and signed with a new one each year. Real (from memory): about 550 UFAs a year, 40-50% re-signing.\"#,",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 1977,
+   "line": 1978,
    "text": "note: r#\"Comp picks awarded each spring by round and kind (formula, supplemental seventh, diversity). Real (from memory): 32 a year plus a few diversity picks, at most four per club; recently about 6, 4, 6, 8 and 9 in ro",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 2001,
+   "line": 2002,
    "text": "note: r#\"Each year's claims, practice squad poaching, squad players signed up, injury settlements and futures deals, with game-day elevations and IR weeks per club from the pro seasons. Real (from memory): 25-40 cutdown ",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 2111,
+   "line": 2112,
    "text": "note: r#\"Each award's winners by position, all years on record. Real (from memory): MVP about 80% QBs since 1984; DPOY mostly edge rushers and interior linemen; rookies of the year mostly first-rounders.\"#,",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 2173,
+   "line": 2174,
    "text": "note: r#\"Declarations and withdrawals, combine invites and all-star invites (and declines), by year, from the calendar's history. Real (from memory): 60-80 early entrants recently plus fourth-year juniors, a few withdraw",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 2199,
+   "line": 2200,
    "text": "note: r#\"Scouts per club by role, with the department's average judging, potential eye, work and conviction (true values). Real (from memory): 8-12 area scouts and 2-4 national scouts a club.\"#,",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 2274,
+   "line": 2275,
    "text": "note: r#\"Points per team game in every logged other-league game, and from each league's final tables. Real (from memory): CFL about 24, arena about 52, spring leagues about 20-21, the 1980s USFL about 23.\"#,",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 2305,
+   "line": 2306,
    "text": "note: r#\"Each year's NFL fines and hit suspensions, college targeting ejections, high school ejections, and the market's off-field cases and suspensions. Real (from memory): 30-60 NFL players arrested a year (USA Today d",
    "status": "from memory"
   },
   {
    "file": "crates/afm-reader/src/defs_nfl.rs",
-   "line": 2373,
+   "line": 2374,
    "text": "note: r#\"Staff deals by the coach's level and role now: count, median and top salary, and buyouts owed. Real (from memory): NFL coordinators $1-4M, FBS power coordinators $1-2.5M, high school stipends a few thousand.\"#,",
    "status": "from memory"
   },
@@ -12262,31 +12540,31 @@
   },
   {
    "file": "crates/afm-engine/src/world/college.rs",
-   "line": 2073,
+   "line": 2075,
    "text": "// The real fields (from memory, to verify): Division III 16 teams",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/college.rs",
-   "line": 2266,
+   "line": 2268,
    "text": "// The Stagg Bowl (from memory, to verify): Phenix City 1985-89,",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/college.rs",
-   "line": 2276,
+   "line": 2278,
    "text": "// The NAIA final (from memory, to verify): Rome, Georgia 2008-13,",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/college.rs",
-   "line": 2734,
+   "line": 2736,
    "text": "/// now and then and almost never to a defender (2000-2024, from memory, to",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/college.rs",
-   "line": 3923,
+   "line": 3951,
    "text": "/// Clemson 2018, and a few dozen a year since (from memory, to verify).",
    "status": "from memory"
   },
@@ -12415,7 +12693,7 @@
   },
   {
    "file": "crates/afm-engine/src/world/pro/market.rs",
-   "line": 1651,
+   "line": 1672,
    "text": "// franchise and a transition tag before (from memory, to check).",
    "status": "from memory"
   },
@@ -13090,31 +13368,31 @@
   },
   {
    "file": "docs/game.md",
-   "line": 718,
+   "line": 719,
    "text": "- College kickoffs and networks are set 12 days ahead (the real 6- and 12-day picks), the first weeks from June 1; which game of a window goes to which network is by the game's draw (ranks, rivalry, the programs' standin",
    "status": "from memory"
   },
   {
    "file": "docs/game.md",
-   "line": 725,
+   "line": 726,
    "text": "- The stadium names of the FBS schools, the NFL's, the bowls' and the neutral sites' by their years, from memory.",
    "status": "from memory"
   },
   {
    "file": "docs/game.md",
-   "line": 1426,
+   "line": 1427,
    "text": "- Hall: the seniors' bar 16, the coach's case NFL wins / 10 + 5 a title with a bar of 20; contributors are not in the world. The Hall check counts players from 2010 against 6.3 (from memory) and coaches against 0.33.",
    "status": "from memory"
   },
   {
    "file": "docs/game.md",
-   "line": 1427,
+   "line": 1428,
    "text": "- Holdouts: the rookie-deal bar (push over 0.55, was from 2020) from 2011, when that CBA made a rookie-deal holdout's fines unwaivable (from memory).",
    "status": "from memory"
   },
   {
    "file": "docs/patch-notes.md",
-   "line": 516,
+   "line": 703,
    "text": "- A load no longer makes the Mac read your old world back from memory just to throw it away. (PR #780)",
    "status": "from memory"
   },
@@ -13180,13 +13458,13 @@
   },
   {
    "file": "docs/trials/realism-audit-seed321.md",
-   "line": 353,
+   "line": 354,
    "text": "- World: MAC head coaches average $3.86M, Conference USA $3.73M, the Sun Belt $3.55M, the Mountain West $4.33M, the American $5.10M (real about $0.8M, $0.9M, $1.0M, $1.6M and $2.3M, USA Today's database from memory). The",
    "status": "from memory"
   },
   {
    "file": "docs/trials/realism-audit-seed321.md",
-   "line": 371,
+   "line": 372,
    "text": "- World: the average GM has held his job 13.9 years (real 4 to 6, from memory).",
    "status": "from memory"
   },
@@ -14320,7 +14598,28 @@
    "nfl_history.json:parity.pythagorean_exponent",
    "nfl_history.json:parity.pythagorean_rmse_win_pct",
    "nfl_history.json:parity.division_winners_from_losing_record_share",
-   "nfl_history.json:parity.playoff_teams_new_each_year_share"
+   "nfl_history.json:parity.playoff_teams_new_each_year_share",
+   "nfl_history.json:parity.true_strength_sd",
+   "nfl_history.json:parity.srs_sd_per_season",
+   "nfl_history.json:parity.game_sd_about_srs",
+   "nfl_history.json:parity.home_edge_fitted",
+   "nfl_history.json:parity.points_corr_home_away",
+   "nfl_history.json:parity.game_total_sd",
+   "nfl_history.json:parity.side_points_sd",
+   "nfl_history.json:parity.playoff_points_corr_home_away",
+   "nfl_history.json:parity.luck_corr_home_away",
+   "nfl_history.json:parity.side_luck_sd",
+   "nfl_history.json:parity.offense_against_allowed_corr",
+   "nfl_history.json:parity.quarter_luck_corr",
+   "nfl_history.json:parity.start_after_kickoff_2025",
+   "nfl_history.json:parity.start_after_kickoff_sd_2025",
+   "nfl_history.json:parity.start_after_punt_2025",
+   "nfl_history.json:parity.srs_year_to_year_corr",
+   "nfl_history.json:parity.win_pct_corr_by_lag",
+   "nfl_history.json:parity.champion",
+   "nfl_history.json:parity.best_srs_next_season",
+   "nfl_history.json:parity.playoff_favourite_by_srs_win",
+   "nfl_history.json:parity.note_strength"
   ],
   "G5": [
    "colleges.csv",
@@ -14423,6 +14722,27 @@
    "nfl_history.json:parity.pythagorean_rmse_win_pct",
    "nfl_history.json:parity.division_winners_from_losing_record_share",
    "nfl_history.json:parity.playoff_teams_new_each_year_share",
+   "nfl_history.json:parity.true_strength_sd",
+   "nfl_history.json:parity.srs_sd_per_season",
+   "nfl_history.json:parity.game_sd_about_srs",
+   "nfl_history.json:parity.home_edge_fitted",
+   "nfl_history.json:parity.points_corr_home_away",
+   "nfl_history.json:parity.game_total_sd",
+   "nfl_history.json:parity.side_points_sd",
+   "nfl_history.json:parity.playoff_points_corr_home_away",
+   "nfl_history.json:parity.luck_corr_home_away",
+   "nfl_history.json:parity.side_luck_sd",
+   "nfl_history.json:parity.offense_against_allowed_corr",
+   "nfl_history.json:parity.quarter_luck_corr",
+   "nfl_history.json:parity.start_after_kickoff_2025",
+   "nfl_history.json:parity.start_after_kickoff_sd_2025",
+   "nfl_history.json:parity.start_after_punt_2025",
+   "nfl_history.json:parity.srs_year_to_year_corr",
+   "nfl_history.json:parity.win_pct_corr_by_lag",
+   "nfl_history.json:parity.champion",
+   "nfl_history.json:parity.best_srs_next_season",
+   "nfl_history.json:parity.playoff_favourite_by_srs_win",
+   "nfl_history.json:parity.note_strength",
    "college_history.json:fbs_pythagorean",
    "in code: FBS game shape and luck"
   ],
@@ -15182,6 +15502,27 @@
    "nfl_history.json:parity.pythagorean_rmse_win_pct",
    "nfl_history.json:parity.division_winners_from_losing_record_share",
    "nfl_history.json:parity.playoff_teams_new_each_year_share",
+   "nfl_history.json:parity.true_strength_sd",
+   "nfl_history.json:parity.srs_sd_per_season",
+   "nfl_history.json:parity.game_sd_about_srs",
+   "nfl_history.json:parity.home_edge_fitted",
+   "nfl_history.json:parity.points_corr_home_away",
+   "nfl_history.json:parity.game_total_sd",
+   "nfl_history.json:parity.side_points_sd",
+   "nfl_history.json:parity.playoff_points_corr_home_away",
+   "nfl_history.json:parity.luck_corr_home_away",
+   "nfl_history.json:parity.side_luck_sd",
+   "nfl_history.json:parity.offense_against_allowed_corr",
+   "nfl_history.json:parity.quarter_luck_corr",
+   "nfl_history.json:parity.start_after_kickoff_2025",
+   "nfl_history.json:parity.start_after_kickoff_sd_2025",
+   "nfl_history.json:parity.start_after_punt_2025",
+   "nfl_history.json:parity.srs_year_to_year_corr",
+   "nfl_history.json:parity.win_pct_corr_by_lag",
+   "nfl_history.json:parity.champion",
+   "nfl_history.json:parity.best_srs_next_season",
+   "nfl_history.json:parity.playoff_favourite_by_srs_win",
+   "nfl_history.json:parity.note_strength",
    "nfl_history.json:preseason_win_totals",
    "college_history.json:preseason_rank_vs_season",
    "in code: Spread of luck (wins against expectation) and team margin spread"

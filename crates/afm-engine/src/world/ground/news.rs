@@ -623,10 +623,24 @@ pub(crate) fn recruit(p: &crate::world::Person, season: i32) -> bool {
         && p.cal.signed.is_none()
 }
 
-/// The states your program recruits, for the paper: your staff's areas,
-/// else your own state, the states where your footprint is 0.3 or more and
-/// those within 400 miles.
-pub(crate) fn region(w: &World, prog: usize) -> [bool; 51] {
+/// Where your program recruits, for the paper: the states, and the Ground
+/// areas beyond them (national recruiting NR1).
+pub(crate) struct Region {
+    /// Your staff's areas, else your own state, the states where your
+    /// footprint is 0.3 or more and those within 400 miles.
+    pub states: [bool; 51],
+    /// Every area a man of yours worked this year
+    /// (`staff::WORKED_DAYS`), and every area where you have a find from
+    /// the last `FIND_YEARS`.
+    pub areas: Vec<bool>,
+}
+
+/// How long a find keeps his area in your paper: his high school years
+/// (proposed, not confirmed).
+pub const FIND_YEARS: i32 = 4;
+
+/// Where your program recruits, for the paper (`Region`).
+pub(crate) fn region(w: &World, prog: usize) -> Region {
     let mut r = [false; 51];
     let mut any = false;
     for (_, states) in &w.scouting.dept.areas {
@@ -642,7 +656,26 @@ pub(crate) fn region(w: &World, prog: usize) -> [bool; 51] {
             *x = s == home || p.footprint[s] >= 0.3 || crate::world::geo::miles(home, s) <= 400.0;
         }
     }
-    r
+    // The areas your men worked this year, and the places of your finds.
+    let mut areas = vec![false; super::areas::table().len()];
+    let staff = &w.ground.staff;
+    if staff.program == Some(prog as u32) {
+        let cut = w.today.add(-super::staff::WORKED_DAYS);
+        for &(a, d) in &staff.worked {
+            if d >= cut && (a as usize) < areas.len() {
+                areas[a as usize] = true;
+            }
+        }
+    }
+    let since = w.today.add(-365 * FIND_YEARS);
+    for f in w.ground.finds.iter().filter(|f| f.prog == prog as u32 && f.date >= since) {
+        if let Some(h) = w.high_schools.get(f.school as usize)
+            && (h.ground_area as usize) < areas.len()
+        {
+            areas[h.ground_area as usize] = true;
+        }
+    }
+    Region { states: r, areas }
 }
 
 /// Your staff's level with each school's head coach, worked out once a pass.
@@ -666,10 +699,16 @@ impl Levels {
 
 /// A kid your seat follows the news of: his coach is Known or better with
 /// your staff (he'd tell you), or he's a three-star or better in the states
-/// you recruit (you'd read it with the public).
-fn follows(w: &World, i: usize, lv: &mut Levels, region: &[bool; 51]) -> bool {
+/// you recruit, an area your men worked this year or a place you have a
+/// find (you'd read it with the public; national recruiting NR1).
+pub(crate) fn follows(w: &World, i: usize, lv: &mut Levels, region: &Region) -> bool {
     let p = &w.people[i];
-    lv.school(w, p.hs) >= Level::Known || (region[p.home_state.min(50)] && p.stars >= 3)
+    if lv.school(w, p.hs) >= Level::Known {
+        return true;
+    }
+    p.stars >= 3
+        && (region.states[p.home_state.min(50)]
+            || w.high_schools.get(p.hs).is_some_and(|h| region.areas.get(h.ground_area as usize) == Some(&true)))
 }
 
 /// His trainer (GR62): lane G7's, the same one every time.

@@ -32,7 +32,15 @@ pub(crate) struct TeamResult {
     pub expected: f64,
     pub strength: f64,
     pub preseason: f64,
+    /// The conference title, shared by co-champions in a league without a
+    /// title game (the Big Ten's three in 2010, every Power 4 league's ties
+    /// from 2027).
     pub conference_title: bool,
+    /// The league's one champion for the postseason: the title game's
+    /// winner, else the winner of the league's tiebreaks among the
+    /// co-champions (it takes the automatic bid).
+    #[serde(default)]
+    pub auto_bid: bool,
     pub national_title: bool,
     pub state_title: bool,
     /// Off-field incidents on the roster this season.
@@ -1411,6 +1419,20 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
             w.log.college_rolled += 1;
             w.log.college_trouble += p.cal.trouble as u32;
         }
+    }
+    // Your men's incidents this step rolled: tonight's arrests, each a case
+    // in the courts (`courts::opens`). One rolled before your job, or at the
+    // team a man came from, was that staff's.
+    let mut fresh: Vec<u32> = seat_mine
+        .iter()
+        .filter(|&&i| role_of[i].is_some() && w.people[i].incident)
+        .map(|&i| w.people[i].player.id)
+        .collect();
+    if !fresh.is_empty() {
+        let courts = &mut w.folk.courts.fresh;
+        courts.append(&mut fresh);
+        courts.sort_unstable();
+        courts.dedup();
     }
 }
 

@@ -15,6 +15,7 @@
 
 use super::aim::Aim;
 use super::claims::{self, Kind as PointKind, Point, Sheet};
+use super::parts::reasons::Weigh;
 use super::scene::{self, Kind, Pick, PickKind, Scene, Who};
 use super::takeover::{Message, Tone};
 pub use super::talk_points::Topic;
@@ -239,6 +240,9 @@ pub enum PromiseKind {
     /// it there. Kept once it runs,
     /// judged `WORK_DAYS` later (`work_kept`).
     Work(u8),
+    /// A promise in your own words, built from parts over the catalogue of
+    /// facts (custom promises lane PW1; its shape on `Promise::shape`).
+    Parts,
 }
 
 /// The days your word on his work has to be kept (`PromiseKind::Work`).
@@ -309,6 +313,7 @@ impl PromiseKind {
             ),
             PromiseKind::Captain => "that he'd be a captain".into(),
             PromiseKind::Work(k) => work_words(k),
+            PromiseKind::Parts => "your word".into(),
         }
     }
 }
@@ -327,6 +332,9 @@ impl Promise {
 
     /// What you promised, in words, with a usage term's own words.
     pub fn words(&self) -> String {
+        if let Some(s) = self.shape.as_deref() {
+            return s.plain.clone();
+        }
         match self.terms.usage {
             Some(u) if matches!(self.kind, PromiseKind::Usage | PromiseKind::Recruit(super::pledge::USAGE, _)) => {
                 u.words()
@@ -397,6 +405,10 @@ pub struct Promise {
     /// still there (`close_quietly`), not because he left or let you off.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub job_closed: bool,
+    /// A promise of parts (`PromiseKind::Parts`): its parts, his side, your
+    /// words and their plain words (`folk::parts`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shape: Option<Box<super::parts::Shape>>,
 }
 
 impl Promise {
@@ -424,6 +436,7 @@ impl Promise {
             team: None,
             sent: false,
             job_closed: false,
+            shape: None,
         }
     }
 }
@@ -444,7 +457,11 @@ pub fn promise(w: &mut World, to: PromiseTo, kind: PromiseKind, seasons: u8) {
     };
     w.folk.promises.retain(|p| !(p.to == to && p.kind == kind && p.kept.is_none()));
     let team = Team::seat(w);
-    w.folk.promises.push(Promise { made: today, due, who, team, ..Promise::blank(to, kind) });
+    // A college man's money promise keeps what the school pays him now, its
+    // mark for next season (custom promises lane PW3).
+    let shape =
+        if kind == PromiseKind::Contract { super::parts::built::money_shape(w, to).map(Box::new) } else { None };
+    w.folk.promises.push(Promise { made: today, due, who, team, shape, ..Promise::blank(to, kind) });
     if w.folk.promises.len() > 120
         && let Some(k) = w.folk.promises.iter().position(|p| p.kept.is_some())
     {
@@ -521,6 +538,13 @@ fn promise_due(w: &World, kind: PromiseKind, seasons: u8) -> Date {
             let e = end(w);
             if e > today.add(14) { e } else { e.add(365) }
         }
+        // A college man's money: what the school pays him in the money year
+        // after next July (custom promises lane PW3), the day after it
+        // starts. A pro's contract talk: 150 days.
+        PromiseKind::Contract if matches!(Team::seat(w), Some(Team::College(_))) => {
+            let d = w.dates.money_year;
+            (if d > today { d } else { d.add(365) }).add(1)
+        }
         PromiseKind::Contract => today.add(150),
         PromiseKind::Stay | PromiseKind::Raise => today.add(330),
         PromiseKind::Booster(_) => end(w).max(today.add(60)),
@@ -539,6 +563,8 @@ fn promise_due(w: &World, kind: PromiseKind, seasons: u8) -> Date {
         // then); a few days' grace for a room that never voted.
         PromiseKind::Captain => super::captain::next_naming(w).map_or(today.add(330), |d| d.add(super::captain::GRACE)),
         PromiseKind::Work(_) => today.add(WORK_DAYS),
+        // Its own parts' days (`parts::make` sets them).
+        PromiseKind::Parts => today.add(365),
     };
     base.add(
         365 * seasons.saturating_sub(1) as i32 * matches!(kind, PromiseKind::Booster(_) | PromiseKind::Stay) as i32,
@@ -551,27 +577,23 @@ fn promise_due(w: &World, kind: PromiseKind, seasons: u8) -> Date {
 /// condition; the rest on their day as before. Keeping it pays more the
 /// more he doubted; breaking it costs by what he counted on.
 pub fn check_promises(w: &mut World, d: Date) {
+    // A promise of parts is judged part by part each morning
+    // (`parts::judge::day`).
     let due: Vec<usize> = (0..w.folk.promises.len())
-        .filter(|&k| w.folk.promises[k].kept.is_none() && w.folk.promises[k].due <= d)
+        .filter(|&k| {
+            let p = &w.folk.promises[k];
+            p.kept.is_none() && p.due <= d && p.kind != PromiseKind::Parts
+        })
         .collect();
     for k in due {
+        // Every built kind is judged through the catalogue's one door
+        // (custom promises lane PW3): a promise of his place he left on his
+        // own lapses quietly, one your club cut or traded him on is broken,
+        // the rest by their fact's reader.
         let p = w.folk.promises[k].clone();
-        // A promise of his place lapses, quietly, once he left on his own.
-        if lapsed(w, &p) {
-            w.folk.promises[k].kept = Some(true);
-            w.folk.promises[k].released = true;
-            continue;
+        if let Some(verdict) = super::parts::built::verdict(w, &p, d) {
+            land(w, k, verdict, d);
         }
-        // A pro your club cut or traded: broken, whatever his games with
-        // you said.
-        let verdict = if sent_away(w, &p) {
-            super::promise::Verdict::Broken(1.0)
-        } else {
-            super::promise::judge(w, &p).unwrap_or_else(|| {
-                if kept(w, &p) { super::promise::Verdict::Kept } else { super::promise::Verdict::Broken(1.0) }
-            })
-        };
-        land(w, k, verdict, d);
     }
 }
 
@@ -616,6 +638,12 @@ fn land(w: &mut World, k: usize, verdict: super::promise::Verdict, d: Date) {
         let p = w.folk.promises[k].clone();
         if matches!(p.kind, PromiseKind::Draft(_)) {
             settle_draft(w, &p, kept, cost);
+        } else if !kept && let PromiseTo::Player(id) = p.to {
+            // Every promise carries an unwritten "as long as you do your
+            // part": what he did before it broke is weighed person by
+            // person (custom promises, section 9, rule 7).
+            let weigh = super::person(w, id).map_or(Weigh::FULL, |i| super::parts::reasons::weigh(w, &p, i, d));
+            settle_weighed(w, &p, kept, cost, &weigh, None);
         } else {
             settle_promise(w, &p, kept, cost);
         }
@@ -660,6 +688,10 @@ pub(crate) fn he_left(w: &mut World, id: u32, team: Team, exit: super::leaving::
             close_quietly(&mut w.folk.promises[k], today, false);
             continue;
         }
+        if p.kind == PromiseKind::Parts {
+            super::parts::judge::he_left(w, k, team, exit);
+            continue;
+        }
         if of_his_place(p).is_none() {
             continue;
         }
@@ -683,13 +715,21 @@ pub(crate) fn he_left(w: &mut World, id: u32, team: Team, exit: super::leaving::
 /// said it (section 7): `cost` is the broken share x what he counted on x
 /// the public factor.
 fn settle_promise(w: &mut World, p: &Promise, kept: bool, cost: f32) {
+    settle_weighed(w, p, kept, cost, &Weigh::FULL, None);
+}
+
+/// A promise kept or broken, each person who hears of it taking their own
+/// share (custom promises, section 9: `parts::reasons::weigh`); `why`
+/// overrides the mood reason (a lie he sees).
+pub(crate) fn settle_weighed(w: &mut World, p: &Promise, kept: bool, cost: f32, weigh: &Weigh, why: Option<Reason>) {
     let names = super::promise::audiences(w, p);
     // The club that gave its word: where you said it.
     let club = match p.team.or(Team::seat(w)) {
         Some(Team::Nfl(c)) => Some(c),
         _ => None,
     };
-    settle(w, p.to, kept, cost, if kept { Reason::PromiseKept } else { Reason::PromiseBroken }, p.said, &names, club);
+    let why = why.unwrap_or(if kept { Reason::PromiseKept } else { Reason::PromiseBroken });
+    settle(w, p.to, kept, cost, why, p.said, &names, club, weigh);
 }
 
 /// What your word kept or broken does (the cost of a promise, written
@@ -703,7 +743,7 @@ pub(crate) fn settle_word(w: &mut World, to: PromiseTo, kept: bool, cost: f32, w
         Some(Team::Nfl(c)) => Some(c),
         _ => None,
     };
-    settle(w, to, kept, cost, why, 0.0, &[super::Name::Room], club)
+    settle(w, to, kept, cost, why, 0.0, &[super::Name::Room], club, &Weigh::FULL)
 }
 
 /// `club` is the NFL club whose word it was, which a pro holds it against.
@@ -717,6 +757,7 @@ fn settle(
     said: f32,
     names: &[super::Name],
     club: Option<usize>,
+    weigh: &Weigh,
 ) {
     match to {
         PromiseTo::Player(id) => {
@@ -725,32 +766,51 @@ fn settle(
                 // and player bonds: x (1 + closeness)).
                 let me = w.career.as_ref().map(|k| k.coach);
                 let dt = if kept {
-                    super::promise::kept_trust(said)
+                    super::promise::kept_trust(said) * weigh.kept
                 } else {
-                    -0.22 * cost * super::bonds::betrayal(w, id, me)
+                    -0.22 * cost * weigh.him * super::bonds::betrayal(w, id, me)
                 };
                 if !kept {
                     super::bonds::broke_word(w, id, me);
                 }
                 let pp = &mut w.people[i];
                 pp.trust = (pp.trust + dt).clamp(0.0, 1.0);
-                mood_event(w, id, why, if kept { 0.1 * 1.4 } else { dt * 1.4 });
+                mood_event(w, id, why, if kept { 0.1 * 1.4 * weigh.kept } else { dt * 1.4 });
                 if !kept {
                     for f in super::ties::friends(w, id) {
                         if let Some(j) = super::person(w, f) {
-                            w.people[j].trust = (w.people[j].trust - 0.04 * cost).max(0.0);
+                            w.people[j].trust = (w.people[j].trust - 0.04 * cost * weigh.room).max(0.0);
                         }
                     }
                     // Against your club, not one that took him since.
                     if let Some(c) = club.filter(|_| w.people[i].pro.is_some()) {
-                        crate::world::people::grudge(&mut w.people[i], c, 0.6 * cost.min(1.0) as f64);
+                        crate::world::people::grudge(&mut w.people[i], c, 0.6 * (cost * weigh.him).min(1.0) as f64);
                     }
+                    // Each audience hears it as it's told: the room as it
+                    // saw it, the trail as his family tells it, the agents
+                    // as he does (section 9).
                     for &n in names {
-                        w.folk.mine.word(n, -0.08 * cost);
+                        let by = match n {
+                            super::Name::Room => weigh.room,
+                            super::Name::Trail => weigh.trail,
+                            super::Name::Agents => weigh.him,
+                        };
+                        w.folk.mine.word(n, -0.08 * cost * by);
+                    }
+                    // His family heard it: their promise too.
+                    if let Some(key) = weigh.family_key {
+                        let them = super::persona::meetings::parent(w, id);
+                        let now = super::persona::makeup::trust(w, them) as f32;
+                        w.folk.mine.set_trust(key, now - 0.2 * cost * weigh.family);
                     }
                 } else {
                     for &n in names {
-                        w.folk.mine.word(n, 0.04);
+                        w.folk.mine.word(n, 0.04 * weigh.kept);
+                    }
+                    if let Some(key) = weigh.family_key {
+                        let them = super::persona::meetings::parent(w, id);
+                        let now = super::persona::makeup::trust(w, them) as f32;
+                        w.folk.mine.set_trust(key, now + 0.05 * weigh.kept);
                     }
                 }
             }
@@ -765,90 +825,10 @@ fn settle(
     }
 }
 
+/// Whether a built promise holds today, as he sees it: read off its fact
+/// in the catalogue (custom promises lane PW3, `parts::built::now`).
 pub(crate) fn kept(w: &World, p: &Promise) -> bool {
-    // You're still at the team where you said you'd stay (`job_taken`
-    // judges it the day you start somewhere else).
-    let stayed = |w: &World| match p.team {
-        Some(t) => Team::seat(w) == Some(t),
-        None => w.folk.mine.since.is_some_and(|s| s <= p.made),
-    };
-    match (p.to, p.kind) {
-        (PromiseTo::Player(id), kind) => {
-            let Some(i) = super::person(w, id) else { return true };
-            let pp = &w.people[i];
-            if pp.stage == Stage::Done {
-                return true;
-            }
-            // What he sees, never your chart (the promises design, section 2).
-            let here = Team::seat(w).is_some_and(|t| t.roster(w).contains(&i));
-            match kind {
-                PromiseKind::Start => super::seen::starter(w, i),
-                PromiseKind::Snaps | PromiseKind::Touches => {
-                    super::seen::starter(w, i) || super::promise::share_now(w, i) >= super::promise::ROLE_SHARE
-                }
-                PromiseKind::Position(pos) => here && pp.player.position as u8 == pos,
-                PromiseKind::Place(r) => {
-                    // His place as he sees it: 0 a starter, 1 a real role,
-                    // 2 any other place on the team.
-                    let seen = if super::seen::starter(w, i) {
-                        0
-                    } else if super::promise::share_now(w, i) >= super::promise::ROLE_SHARE {
-                        1
-                    } else {
-                        2
-                    };
-                    here && (r >= 2 || seen <= r)
-                }
-                PromiseKind::Join(r) => {
-                    let mine = Team::seat(w).and_then(|t| match t {
-                        Team::College(c) => Some(c as u32),
-                        _ => None,
-                    });
-                    let line = w
-                        .tallies
-                        .players
-                        .get(crate::world::tally::Level::College, id)
-                        .filter(|s| Some(s.team) == mine && w.tallies.season == w.dates.season);
-                    let (games, starts) = line.map_or((0, 0), |s| (s.games, s.starts));
-                    here && if r == 0 {
-                        starts > 0 || super::seen::with_the_ones(w, id)
-                    } else {
-                        games >= 8 || starts >= 3
-                    }
-                }
-                PromiseKind::Recruit(k, pos) => {
-                    let mine = Team::seat(w).and_then(|t| match t {
-                        Team::College(c) => Some(c as u32),
-                        _ => None,
-                    });
-                    let line = w
-                        .tallies
-                        .players
-                        .get(crate::world::tally::Level::College, id)
-                        .filter(|s| Some(s.team) == mine && w.tallies.season == w.dates.season);
-                    let (games, starts) = line.map_or((0, 0), |s| (s.games, s.starts));
-                    here && super::pledge::kept(w, i, k, pos, games as u32, starts as u32)
-                }
-                PromiseKind::Contract => {
-                    pp.pro.as_ref().and_then(|c| c.contract.as_ref()).is_some_and(|k| {
-                        k.signed >= w.year && k.signed > p.made.year() - 1 && p.made.days_to(w.today) > 0
-                    })
-                }
-                PromiseKind::Stay => stayed(w),
-                PromiseKind::Draft(r) => draft_call(w, i, r, p.made) == DraftCall::Kept,
-                PromiseKind::Help(pos) => help_kept(w, pos),
-                PromiseKind::Captain => {
-                    here && Team::seat(w).is_some_and(|t| super::takeover::captains_of(w, t).contains(&i))
-                }
-                PromiseKind::Work(k) => here && work_kept(w, id, k),
-                _ => true,
-            }
-        }
-        (_, PromiseKind::Stay) => stayed(w),
-        (_, PromiseKind::Booster(want)) => super::backers::kept(w, p.to, p.made, want),
-        (PromiseTo::Coach(c), PromiseKind::Raise) => w.folk.staff.raised_since(c, p.made),
-        _ => true,
-    }
+    super::parts::built::now(w, p)
 }
 
 /// A promise to a player of his place on your team: the kinds that end
@@ -856,6 +836,12 @@ pub(crate) fn kept(w: &World, p: &Promise) -> bool {
 /// his club's too (sanity check J4: before, a man who signed elsewhere
 /// read as a contract talk kept).
 pub(crate) fn of_his_place(p: &Promise) -> Option<u32> {
+    if p.kind == PromiseKind::Parts {
+        return match p.to {
+            PromiseTo::Player(id) if super::parts::judge::holds_place(p) => Some(id),
+            _ => None,
+        };
+    }
     match (p.to, p.kind) {
         (
             PromiseTo::Player(id),
@@ -1026,7 +1012,7 @@ fn stamp(w: &mut World, old: Team) {
 /// A promise that ends with nothing to judge: closed today, released.
 /// `job`: it closed because you left the job it was made at, with him
 /// still there; else he had left first (`Promise::job_closed`).
-fn close_quietly(p: &mut Promise, today: Date, job: bool) {
+pub(crate) fn close_quietly(p: &mut Promise, today: Date, job: bool) {
     p.kept = Some(true);
     p.released = true;
     p.job_closed = job;
@@ -1146,6 +1132,10 @@ pub(crate) fn job_taken(w: &mut World) {
         let p = &w.folk.promises[k];
         let Some(old) = p.team.filter(|&t| p.kept.is_none() && Some(t) != now) else { continue };
         let still = still_with(w, p, old);
+        if p.kind == PromiseKind::Parts {
+            super::parts::judge::job_taken(w, k, still);
+            continue;
+        }
         let p = &mut w.folk.promises[k];
         if p.kind == PromiseKind::Stay && still {
             p.due = today;
@@ -1217,7 +1207,7 @@ fn settle_draft(w: &mut World, p: &Promise, kept: bool, cost: f32) {
             Some(Team::Nfl(c)) => Some(c),
             _ => None,
         };
-        settle(w, p.to, kept, cost, why, p.said, &names, club);
+        settle(w, p.to, kept, cost, why, p.said, &names, club, &Weigh::FULL);
         return;
     }
     let key = super::persona::makeup::key(super::persona::Them::Player(id));
@@ -1250,6 +1240,7 @@ pub enum Reason {
     LifeEvent,
     Praise,
     Benched,
+    /// Your team talk to the whole room, picked or typed (`room_mood`).
     TeamTalk,
     Room,
     /// The way the staff run the week (update 2, lane 4: a third morning of
@@ -1267,6 +1258,17 @@ pub enum Reason {
     StaffWord,
     /// A seat at his coach's table for Thanksgiving (coach life CL6).
     Table = 18,
+    /// Your first team meeting, picked or typed: one reason for the meeting
+    /// however many lines it ran (`room_mood`; before this every typed line
+    /// was a talk with you of its own).
+    FirstMeeting = 19,
+    /// Your meeting with his position group (a position room).
+    PositionRoom = 20,
+    /// Your meeting with the team's leaders: the council, or the captains.
+    Leaders = 21,
+    /// You let his coach go (`staffing::fire`): the room's read of your
+    /// call, beside the loss itself (`CoachLeft`) for a man close to him.
+    CoachLetGo = 22,
     // Live talks (the core declares them; the lanes that use them fill the
     // sizes). Their codes sit apart from the list above, so a reason a chips
     // lane adds there never takes one of their numbers in a save.
@@ -1300,12 +1302,45 @@ impl Reason {
             16 => Reason::CoachLeft,
             17 => Reason::StaffWord,
             18 => Reason::Table,
+            19 => Reason::FirstMeeting,
+            20 => Reason::PositionRoom,
+            21 => Reason::Leaders,
+            22 => Reason::CoachLetGo,
             40 => Reason::LieSeen,
             41 => Reason::HardballHeard,
             42 => Reason::RecruitLie,
             _ => Reason::Talk,
         }
     }
+    /// Every reason, each read back from its code by `from_u8`
+    /// (`tests::talks_matter`: a code left out reads as a talk with you).
+    pub const ALL: [Reason; 25] = [
+        Reason::Talk,
+        Reason::PromiseKept,
+        Reason::PromiseBroken,
+        Reason::FriendLeft,
+        Reason::FriendsHere,
+        Reason::Noise,
+        Reason::Discipline,
+        Reason::LifeEvent,
+        Reason::Praise,
+        Reason::Benched,
+        Reason::TeamTalk,
+        Reason::Room,
+        Reason::Practice,
+        Reason::ArrestShame,
+        Reason::ArrestAnger,
+        Reason::CoachLeft,
+        Reason::StaffWord,
+        Reason::Table,
+        Reason::FirstMeeting,
+        Reason::PositionRoom,
+        Reason::Leaders,
+        Reason::CoachLetGo,
+        Reason::LieSeen,
+        Reason::HardballHeard,
+        Reason::RecruitLie,
+    ];
     pub fn words(self, up: bool) -> &'static str {
         match (self, up) {
             (Reason::Talk, true) => "a talk with you went well",
@@ -1334,6 +1369,14 @@ impl Reason {
             (Reason::StaffWord, true) => "a word from his coach",
             (Reason::StaffWord, false) => "wanted to hear it from you, not his coach",
             (Reason::Table, _) => "a seat at the table for Thanksgiving",
+            (Reason::FirstMeeting, true) => "your first team meeting",
+            (Reason::FirstMeeting, false) => "didn't buy your first team meeting",
+            (Reason::PositionRoom, true) => "your meeting with his position group",
+            (Reason::PositionRoom, false) => "didn't buy your meeting with his position group",
+            (Reason::Leaders, true) => "your meeting with the team's leaders",
+            (Reason::Leaders, false) => "didn't like your meeting with the team's leaders",
+            (Reason::CoachLetGo, true) => "you let a coach he didn't rate go",
+            (Reason::CoachLetGo, false) => "you let his coach go",
             (Reason::LieSeen, _) => "found out something you told him wasn't true",
             (Reason::HardballHeard, _) => "heard what you said about him in his contract talks",
             (Reason::RecruitLie, _) => "what you told him when you recruited him wasn't true",
@@ -1358,6 +1401,37 @@ pub fn mood_event(w: &mut World, id: u32, why: Reason, delta: f32) {
         }
         None => w.folk.moods.push((id, vec![(today, why as u8, v)])),
     }
+    if let Some(i) = super::person(w, id) {
+        let p = &mut w.people[i];
+        p.mood = (p.mood + delta).clamp(-1.0, 1.0);
+    }
+}
+
+/// A meeting's mood on one man in the room (a team meeting or talk, a
+/// position room, the leaders, the others in a one-on-one): each line moves
+/// his mood at once, as `mood_event` does, but the meeting is one dated
+/// reason for him, named for what it was. A line lands in today's reason of
+/// the same kind when he has one. Before this a typed first team meeting
+/// left a player a dated "talk with you" for every line, some up and some
+/// down, all on the day you arrived (Cain 2026-12-10), and a long one
+/// pushed his real reasons out of the twelve kept.
+pub fn room_mood(w: &mut World, id: u32, why: Reason, delta: f32) {
+    if delta.abs() < 0.005 {
+        return;
+    }
+    let today = w.today;
+    let v = (delta * 100.0).round().clamp(-120.0, 120.0) as i16;
+    let kept = w
+        .folk
+        .moods
+        .iter_mut()
+        .find(|x| x.0 == id)
+        .and_then(|x| x.1.iter_mut().rev().find(|e| e.0 == today && e.1 == why as u8));
+    let Some(note) = kept else {
+        mood_event(w, id, why, delta);
+        return;
+    };
+    note.2 = (i16::from(note.2) + v).clamp(-120, 120) as i8;
     if let Some(i) = super::person(w, id) {
         let p = &mut w.people[i];
         p.mood = (p.mood + delta).clamp(-1.0, 1.0);
@@ -1919,20 +1993,31 @@ fn one_on_one_open(w: &mut World, s: &mut Scene) {
     };
     s.them(&name, line, tell);
     // A point with a question comes as one; any of them asks once a season
-    // if you're staying when your name is in a job story.
-    let q = point.as_ref().and_then(|p| tp::question(w, i, p)).map(|q| (q, false)).or_else(|| {
-        if asked || meet || point.as_ref().is_some_and(|p| p.kind.is_trouble() || p.kind.is_life()) {
-            None
-        } else {
-            tp::job_question(w, i).map(|q| (q, true))
+    // if you're staying when your name is in a job story, else once a year
+    // for your word on a fact he wants and doubts (custom promises lane
+    // PW4: his position coach staying, nobody else at his spot).
+    let free = !(asked || meet || point.as_ref().is_some_and(|p| p.kind.is_trouble() || p.kind.is_life()));
+    let mut word = None;
+    let mut q = point.as_ref().and_then(|p| tp::question(w, i, p)).map(|q| (q, false));
+    if q.is_none() && free {
+        q = tp::job_question(w, i).map(|q| (q, true));
+        if q.is_none()
+            && let Some(a) = super::parts::asks::of(w, i)
+        {
+            word = Some(a);
+            q = Some((super::parts::asks::question(w, i, a), false));
         }
-    });
+    }
     if let Some((q, job)) = q {
-        let qf = if job { player_facts(w, i) } else { f.clone() };
+        let qf = if job || word.is_some() { player_facts(w, i) } else { f.clone() };
         let said = pen.line(&[&format!("talk.point.ask.{}", q.key)], &spk, &qf);
         pen.put(w);
         s.them(&name, if said.is_empty() { q.fallback.clone() } else { said }, None);
         s.c |= QUESTION | if job { JOB_QUESTION } else { 0 };
+        if let Some(a) = word {
+            s.c |= WORD_QUESTION | (a.code() as i64) << WORD_SHIFT;
+            super::parts::asks::mark(w, w.people[i].player.id, a);
+        }
         add_answers(s, &q);
         return;
     }
@@ -1949,6 +2034,11 @@ fn used_bit(m: Move) -> i64 {
 /// question is whether you're staying.
 const QUESTION: i64 = 1 << 20;
 const JOB_QUESTION: i64 = 1 << 21;
+/// He asked your word on a fact (`parts::asks`), the ask's code from
+/// `WORD_SHIFT` (six bits).
+const WORD_QUESTION: i64 = 1 << 41;
+const WORD_SHIFT: u32 = 42;
+const WORD_BITS: i64 = WORD_QUESTION | 0x3F << WORD_SHIFT;
 
 fn set_stance(s: &mut Scene, st: Option<Stance>) {
     s.c &= !(0xF << 16);
@@ -2068,7 +2158,7 @@ pub fn change_topic(w: &mut World, id: u32, topic: Topic) -> Result<(), String> 
     };
     let subject = topic.subject();
     s.b = topic.code();
-    s.c &= !(1 | QUESTION | JOB_QUESTION);
+    s.c &= !(1 | QUESTION | JOB_QUESTION | WORD_BITS);
     let about = match (&gone, topic, &point) {
         (Some(g), Topic::Subject(Subject::Friend), _) => format!("{g} leaving"),
         (_, _, Some(p)) => crate::text::lower_first(&tp::chip_name(p)),
@@ -2583,7 +2673,7 @@ fn rest_now(w: &World, i: usize, s: &Scene, m: Move) -> Rest {
     let sheet = claims::player(w, i);
     let topic = Topic::of(s.b);
     // He asked: what he asked about is on his mind.
-    if s.c & JOB_QUESTION != 0 {
+    if s.c & (JOB_QUESTION | WORD_QUESTION) != 0 {
         let hurting = tp::rest(w, i, &sheet, topic, m, false).hurting;
         return Rest { k: claims::sheet::ON_MIND, against: false, cost: 0.0, hurting, truth: None };
     }
@@ -2646,7 +2736,7 @@ pub(crate) fn lean_move(
     let topic = Topic::of(s.b);
     let answer = Answer::of(code);
     let kind = match (answer, e.m) {
-        (Some(Answer::Promise), _) if s.c & JOB_QUESTION == 0 => {
+        (Some(Answer::Promise), _) if s.c & (JOB_QUESTION | WORD_QUESTION) == 0 => {
             topic.point().filter(|&k| k != PointKind::PromiseOpen).map(|k| tp::promise_kind(w, i, k))
         }
         (None, Some(Move::Promise)) => {
@@ -4266,8 +4356,12 @@ fn answer_question(w: &mut World, s: &mut Scene, i: usize, a: Answer, picked: &P
     let (rest, caught) = typed_against(w, s, i, m.unwrap_or(Move::Straight), rest);
     // A softened answer or a dodge is sized on its own and rests on nothing.
     let caught = caught && m.is_some();
-    let typed = if a == Answer::Promise { typed_kind(w, s, i) } else { None };
-    s.c &= !(QUESTION | JOB_QUESTION);
+    // His ask for your word on a fact (custom promises lane PW4).
+    let word = (s.c & WORD_QUESTION != 0)
+        .then(|| super::parts::asks::again(w, i, ((s.c >> WORD_SHIFT) & 0x3F) as u8))
+        .flatten();
+    let typed = if a == Answer::Promise && word.is_none() { typed_kind(w, s, i) } else { None };
+    s.c &= !(QUESTION | JOB_QUESTION | WORD_BITS);
     // Answering straight or with a promise uses that move for this talk: the
     // point doesn't offer it again (a promise lands once).
     if let Some(m) = m {
@@ -4279,8 +4373,9 @@ fn answer_question(w: &mut World, s: &mut Scene, i: usize, a: Answer, picked: &P
     let p = &mut w.people[i];
     p.trust = (p.trust + dt).clamp(0.0, 1.0);
     let sheet = claims::player(w, i);
-    let point = if job { None } else { topic.point().and_then(|k| sheet.get(k)).cloned() };
+    let point = if job || word.is_some() { None } else { topic.point().and_then(|k| sheet.get(k)).cloned() };
     let key = if job { PointKind::YourJob } else { topic.point().unwrap_or(PointKind::YourJob) };
+    let hear_key = word.map_or_else(|| key.key().to_string(), |x| x.key().to_string());
     let outcome = if dt + dm > tp::LANDED {
         "good"
     } else if dt + dm < -0.03 {
@@ -4296,7 +4391,7 @@ fn answer_question(w: &mut World, s: &mut Scene, i: usize, a: Answer, picked: &P
     tp::conduct(&sheet, point.as_ref(), Stance::from_bits(s.c), &mut f);
     f.set("went", outcome);
     let mut pen = scene::pen(w, s, 0x50 + s.step as u64);
-    let line = pen.line(&[&format!("talk.point.hear.{}.{}.{outcome}", key.key(), a.key())], &spk, &f);
+    let line = pen.line(&[&format!("talk.point.hear.{hear_key}.{}.{outcome}", a.key())], &spk, &f);
     let line = match (line.is_empty(), m) {
         (false, _) => line,
         (true, Some(m)) => pen.line(&[&format!("talk.reply.{}.{outcome}", m.key())], &spk, &f),
@@ -4324,14 +4419,26 @@ fn answer_question(w: &mut World, s: &mut Scene, i: usize, a: Answer, picked: &P
     if let Some(l) = s.lines.last_mut().filter(|l| l.by == 2) {
         l.went = Some(went_words(w, dt, dm));
     }
-    made(s, key, a.key(), dt + dm);
+    if word.is_none() {
+        made(s, key, a.key(), dt + dm);
+    }
     if caught {
         s.outcome.push(format!("{name} knows that isn't so."));
     }
     // A promise: a start for a benched man, your word for your job; on a
     // promise already open, your word again (nothing new is logged). Typed,
     // the reading's kind and terms (live talks lane 9).
-    if a == Answer::Promise {
+    if a == Answer::Promise
+        && let Some(ask) = word
+    {
+        // Your word on what he asked: a promise in your own words on that
+        // fact (custom promises lane PW4).
+        let said = picked.label.trim_matches('"').to_string();
+        match super::parts::asks::promise(w, i, ask, &said) {
+            Ok(plain) => s.outcome.push(format!("You gave {name} your word {plain}.")),
+            Err(e) => s.outcome.push(e),
+        }
+    } else if a == Answer::Promise {
         let kind = match (job, topic.point()) {
             (true, _) => Some(PromiseKind::Stay),
             (false, Some(PointKind::PromiseOpen)) => None,
@@ -4718,7 +4825,7 @@ fn team_talk_answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
     // How it really moved the room (lane L9): each man's trust before and
     // after, so the reaction names who took it best and who worst.
     let before: Vec<(usize, f32)> = team.roster(w).into_iter().map(|i| (i, w.people[i].trust)).collect();
-    let (up, down, _) = super::takeover::team_effect(w, team, msg, tone, weight);
+    let (up, down, _) = super::takeover::team_effect(w, team, msg, tone, weight, Some(Reason::TeamTalk));
     let (best, worst) = movers(w, &before);
     let lands = worn < 2 && up > down * 2;
     s.narrate(if worn >= 2 {
@@ -5410,9 +5517,10 @@ fn staff_line_answer(w: &mut World, s: &mut Scene, code: u32) {
     } else {
         let by = cover_words(super::person(w, id).and_then(|i| covering(w, position_coach_now(w, i)))).1;
         s.outcome.push(format!("{} stays on him.", upper_first(by)));
+        // His coach's word, not a talk with you (as a talk you hand him).
         if let Some(i) = super::person(w, id) {
             let d = 0.03 * ((position_coach_rel(w, i) - 8.0) / 8.0) as f32;
-            mood_event(w, id, Reason::Talk, d);
+            mood_event(w, id, Reason::StaffWord, d);
         }
     }
     s.end();
@@ -5457,6 +5565,7 @@ fn chart_seen(w: &mut World) {
 pub(crate) fn day(w: &mut World, d: Date) {
     back_with_you(w);
     check_promises(w, d);
+    super::parts::judge::day(w, d);
     super::terms::day(w, d);
     super::usage::warn(w, d);
     super::claims::truth::check_lies(w, d);

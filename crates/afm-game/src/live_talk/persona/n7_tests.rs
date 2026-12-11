@@ -323,7 +323,7 @@ fn a_junior_on_your_staff_can_be_raised_or_let_go_in_a_talk() {
     use afm_engine::world::folk::persona::office::{self, asks};
     use afm_engine::world::folk::persona::terms::{DealKind, Decision, Give, Offer, Weighed};
     use afm_engine::world::folk::persona::wants::Kind;
-    use afm_engine::world::folk::{juniors, staffing};
+    use afm_engine::world::folk::{Team, juniors, staffing};
 
     let (mut g, _, _) = game("n7-junior", false);
     let w = g.world.as_mut().unwrap();
@@ -361,7 +361,25 @@ fn a_junior_on_your_staff_can_be_raised_or_let_go_in_a_talk() {
     let now = staffing::junior_salary(w, ga).unwrap();
     assert!(now > pay * 1.19, "{pay} -> {now}");
 
-    // He asks for more money himself, ten percent over his pay.
+    // He asks for more money himself, ten percent over his pay, when his
+    // hand isn't weak (leverage lane LV9): here one of the young coaches
+    // people talk about, beside a graduate assistant nobody knows.
+    let me = w.career.as_ref().unwrap().coach;
+    let other = match Team::seat(w).unwrap() {
+        Team::College(p) => (0..w.programs.len()).find(|&q| q != p).unwrap(),
+        _ => 0,
+    };
+    let peer = (0..w.coaches.len()).find(|&c| c != ga && c != me).unwrap();
+    let year = w.year;
+    w.coaches[peer].junior = Some(afm_engine::world::coach::Junior {
+        employer: afm_engine::world::coach::Employer::College(other),
+        post: Post::GradAssistant,
+        group: Group::ALL[0],
+        since: year,
+        until: None,
+    });
+    w.coaches[peer].reputation = 0.0;
+    w.coaches[ga].reputation = 20.0;
     let asks_for = asks::his_gives(w, him, afm_engine::world::folk::persona::wants::WantKind::Money);
     assert!(matches!(asks_for.as_slice(), [Give::Money(x)] if *x > now), "{asks_for:?}");
     assert!(asks::his_gives(w, him, afm_engine::world::folk::persona::wants::WantKind::Career).is_empty());
