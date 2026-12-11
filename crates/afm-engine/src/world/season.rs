@@ -733,7 +733,7 @@ fn room_teaching(prog: &super::program::Program, coaches: &[super::coach::Coach]
 
 /// A student under this GPA gets the academic staff's time first (support
 /// departments; proposed, not confirmed).
-const AT_RISK_GPA: f64 = 2.5;
+pub(crate) const AT_RISK_GPA: f64 = 2.5;
 
 /// A program's support departments as the season step reads them
 /// (support departments): each read by priority tier.
@@ -1197,18 +1197,18 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
         }
         let role = if trouble.is_some() { PlayingTime::Backup } else { role };
         // Academics (note 6): an academic redshirt sits his first year; a
-        // borderline student can lose his eligibility (checked when the
-        // spring term ended, A23), less often with strong academic support.
-        // Neither uses a season of eligibility.
+        // student short at the spring term's progress check sits the fall
+        // (A23, `grades`; summer school has had its chance). Neither uses
+        // a season of eligibility.
         let mut academic_sit = false;
         if p.stage == Stage::College && trouble.is_none() {
             let prog = &programs[p.college.unwrap_or(0)];
-            // Academic support (section 6 topic 10): the academic staff
-            // beside the facilities, the students at risk first (support
-            // departments).
-            let acad = super::people::Support::zf(depts[p.college.unwrap_or(0)].academic[at_risk]);
-            // The academic center (Capital lane C2, CP19).
-            let support = clamp(0.3 + 0.5 * super::capital::rooms::academic(prog) + 0.2 * (0.5 + 0.5 * acad), 0.0, 1.0);
+            // Academic support (section 6 topic 10): the academic center
+            // (Capital lane C2, CP19) and the academic staff, the students
+            // at risk first (support departments), read as the term grades
+            // read it (`grades::support_read`).
+            let room = super::capital::rooms::academic(prog);
+            let support = super::grades::support_read(room, depts[p.college.unwrap_or(0)].academic[at_risk]);
             if p.academic_redshirt {
                 academic_sit = true;
                 p.academic_redshirt = false;
