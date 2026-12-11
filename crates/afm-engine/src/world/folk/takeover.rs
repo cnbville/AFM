@@ -1306,11 +1306,30 @@ fn team_meeting_open(w: &mut World, s: &mut Scene, team: Team) {
     if !known.is_empty() {
         s.narrate(format!("They all know the story. {}", known.join(" ")));
     }
-    if let Some(&c) = captains.first() {
-        s.narrate(format!(
-            "{} sits in the front row, arms folded. Everyone else watches him as much as you.",
-            player_link(w, c)
-        ));
+    // The captain as the room sees him before you say a word (group
+    // meetings GM3): his own body language, the same the room list shows.
+    // Before it every first meeting's captain sat "arms folded", whatever
+    // he thought of you.
+    let room = super::persona::gameday::group::room(w, s).unwrap_or_else(|| super::persona::talk::channels::room_for(w, s));
+    let leads = super::persona::crowd::leaders(w, Some(s), &room);
+    let signs = super::persona::crowd::signs(w, &room, s.id, 0, &[], &[], &[], &leads);
+    let first = captains.iter().find_map(|&c| {
+        let x = super::persona::Them::Player(w.people[c].player.id);
+        signs.iter().find(|y| y.who == x).map(|y| (c, y.sign))
+    });
+    if let Some((c, sign)) = first {
+        use super::persona::crowd::Sign;
+        let sits = match sign {
+            Sign::ArmsFolded => "sits in the front row, arms folded",
+            Sign::EyesDown => "sits in the front row, eyes on the floor",
+            Sign::HoodUp => "sits in the front row with his hood up",
+            Sign::PhoneOut => "sits in the front row, thumbing through his phone",
+            Sign::LeaningIn => "sits in the front row, leaning forward",
+            Sign::Nodding => "sits in the front row and gives you a nod as you come in",
+            Sign::Nothing => "sits in the front row. You can't read him",
+            Sign::Still | Sign::Captain => "sits in the front row, still, waiting on you",
+        };
+        s.narrate(format!("{} {sits}. Everyone else watches him as much as you.", player_link(w, c)));
     }
     let open = pen.line(&["takeover.meeting.you_open"], &you, &f);
     if !open.is_empty() {

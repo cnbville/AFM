@@ -346,11 +346,11 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
         // A room: how it took the line, by groups (group talks, item 8), for
         // the screen and for the man who answers; and the man who answers
         // after him (item 5), on his own card.
-        let read = is_group.then(|| crowd::read(w, &room, &t.hits, t.speaker.map(|x| x.0)));
+        let read = is_group.then(|| crowd::read(w, &room, &t.hits));
         // The room's sounds are in his ears too (GM1): a loud "Yes sir!" or
         // a laugh before he speaks.
         let sounds = t.crowd.as_ref().map(|c| c.sounds.join(" ")).unwrap_or_default();
-        let room_words = |read: &crowd::Read| {
+        let room_words = |read: &crowd::Read, who: Them| {
             let mut v = vec![
                 format!("{}, every one of them listening", cards::channel_words(room.channel)),
                 format!("How the room took the coach's line: {}", read.line(&[])),
@@ -358,10 +358,20 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
             if !sounds.is_empty() {
                 v.push(format!("What the room did out loud, just now: {}", folk::plain(&sounds)));
             }
+            // What the room sees of him, and why (GM3): his words fit it,
+            // and he can say why when the coach calls him on it.
+            v.extend(
+                t.crowd
+                    .as_ref()
+                    .and_then(|c| c.signs.iter().find(|x| x.who == who))
+                    .and_then(|x| crowd::sign_card(w, x)),
+            );
             v
         };
-        if let Some(r) = &read {
-            vc.room = room_words(r);
+        if let Some(r) = &read
+            && let Some(him) = cards::answering(&room, &t)
+        {
+            vc.room = room_words(r, him);
         }
         // The second man speaks after the first, and his card gets the first
         // man's own words once they are said (group meetings GM1).
@@ -382,7 +392,7 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
             };
             let mut vc2 = cards::voice(w, &s, &room, &conv.parts, &t2, &words, &keys);
             if let Some(r) = &read {
-                vc2.room = room_words(r);
+                vc2.room = room_words(r, x);
             }
             let plain = crowd::second_words(w, &t.hits, x);
             Second { vc: vc2, t: t2, plain, first }
@@ -403,6 +413,8 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
             }
             if let Some(c) = &t.crowd {
                 lines.extend(c.sounds.iter().cloned());
+                // The men who stand out, by what they show (GM3).
+                lines.extend(c.standouts.iter().cloned());
                 lines.extend(c.walked.iter().map(|x| crowd::walked_words(w, *x)));
                 if c.drift {
                     lines.extend(crowd::fresh(&past, crowd::DRIFTING));

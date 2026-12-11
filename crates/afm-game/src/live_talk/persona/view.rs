@@ -251,8 +251,15 @@ fn room_block(
     use afm_engine::world::folk::persona::talk::{channels, store};
     use afm_engine::world::folk::scene::Kind as SceneKind;
     use afm_engine::world::folk::{seen, takeover};
-    let stands: Vec<crowd::Stand> = store::open(w, s.id).map(|o| o.stands.clone()).unwrap_or_default();
+    let open = store::open(w, s.id);
+    let stands: Vec<crowd::Stand> = open.map(|o| o.stands.clone()).unwrap_or_default();
     let leads = crowd::leaders(w, Some(s), room);
+    // Each man's body language (GM3): after the last line, or as the room
+    // sits at the opening before your first.
+    let signs: Vec<crowd::Shown> = match open.filter(|o| o.lines > 0) {
+        Some(o) => o.signs.clone(),
+        None => crowd::signs(w, room, s.id, 0, &[], &[], &[], &leads),
+    };
     let team = s.team.or(folk::Team::seat(w));
     let captains: Vec<Them> = team
         .map(|tm| takeover::captains_of(w, tm).into_iter().map(|i| Them::Player(w.people[i].player.id)).collect())
@@ -316,7 +323,8 @@ fn room_block(
             ""
         };
         let tag = st.and_then(crowd::tag).unwrap_or("Listening");
-        let row = json!({ "name": name, "link": super::super::links::them(w, x), "ini": ini, "tag": tag, "tagKind": kind, "line": line, "seat": seat });
+        let sign = signs.iter().find(|k| k.who == x).and_then(|k| crowd::sign_words(w, k));
+        let row = json!({ "name": name, "link": super::super::links::them(w, x), "ini": ini, "tag": tag, "tagKind": kind, "line": line, "seat": seat, "sign": sign });
         rows.push((k, seat, lead, starter, senior, folk::plain(&name), row));
     }
     // Seats don't move as the meeting goes: by section, then the leaders,
