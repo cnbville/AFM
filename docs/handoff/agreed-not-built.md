@@ -152,8 +152,7 @@ Agreed 2026-12-10 (Cain: "agree" to all five): one engine lane at a time, in thi
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| D2 | The long dropback: out of the pocket, the drill at its real length, throwaways and scrambles at real | Not started | Nothing (D1 built 2026-12-10: `docs/match-engine.md`, "The four-man rush wins late") |
-| D3 | Third down a passing down for the defense: more blitzes and hits, a passer who waits for routes past the sticks | Not started | D2 |
+| D3 | Third down a passing down for the defense: more blitzes and hits, a passer who waits for routes past the sticks | Not started | Nothing (D2 built 2026-12-11: `docs/match-engine.md`, "The long dropback") |
 | D4 | Underneath zones sink to the sticks on third and long and rally short of them | Not started | D3 |
 
 ## 9. Value model: engine fixes for skills that pay nothing
