@@ -153,6 +153,8 @@ One thread each. Every lane replays the team facet on the real model before it m
 | GM4 | Items 6-9: the lean, everyone who held back, the word gets out, the men who weren't there | `takeover::team_effect`'s rule on typed meetings, `crowd::held`, `persona::coming`, `folk/press.rs`, families, recruits' tellers, `group::in_room` | GM2 (the held questions) |
 | GM5 | Item 10: your position coach speaks, your staff in the room | `crowd::voices`, `group::room`, `bonds.rs` | GM1 |
 
+**GM1 built 2026-12-11** (PR 1040, thread "Build group meetings lane GM1"; how it works in `docs/reference/how-it-works/live-talks.md`, "Group meetings GM1"). Replayed twice on the real model with Cain's first meeting as its own facet (`first_meeting`) and the team facet. The first run found the second man's card told him the captain "pushed back on the coach" (the room's read) when the captain said "Nobody in here is arguing that, Coach", so the build changed one pick: the second man hears the first man's own words, and the game puts no label of its own on which way he leaned; the first man's lean only picks who speaks second (proposed, not confirmed). An open floor still gets one "Nobody says a word" a meeting until GM2.
+
 ## Sizes (proposed, not confirmed)
 
 | What | Size |
@@ -168,3 +170,12 @@ One thread each. Every lane replays the team facet on the real model before it m
 | Exact words recorded | about 5% of loud meetings |
 | A man who wasn't there | half his closest teammate's take |
 | A position coach's backing | his bond with each man x 0.2 |
+
+## Proxy pick, 2026-12-11 (Cain to confirm): a line to one man is his
+
+From Cain's captains' room screenshot (2026-12-11, about 00:00 UTC: "addition to already proposed fix for talks, see if it matches"), question 3 in the thread "Make talks human, not checklists" (`docs/design/talk-direction.md`, section 12). Cain was asleep, so his night rule applies: the most realistic option, Cain to confirm.
+
+- **What changes:** in a room, a line said to one man by name lands on him. The others hear it as said to him (a captain praised in front of the room, a man called out), not as said to each man in his group.
+- **Example:** "TreVaughn, I want you leading the linebackers in the weight room" is TreVaughn's. The other linebackers hear that he has been given the room; none of them hears it as his own job.
+- **Why:** the ear hangs the hit on the man's group, and `crowd::expand` gives every member of it the hit (`persona/crowd.rs`, `aim`, `expand`).
+- **Lane:** GM2, which already reads `crowd::expand`. Sizes proposed, not confirmed.

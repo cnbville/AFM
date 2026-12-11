@@ -103,7 +103,7 @@ pub(crate) fn lead_pro(w: &World, s: &Story) -> crate::world::pronoun::Pro {
     match s.lead() {
         Some(Who::Coach(c)) => crate::world::pronoun::coach(w, c as usize),
         Some(Who::Boss(t)) => {
-            crate::world::pronoun::Pro { she: crate::world::folk::boss::boss(w, super::folk_team(t)).she }
+            crate::world::pronoun::Pro::of_she(crate::world::folk::boss::boss(w, super::folk_team(t)).she)
         }
         _ => crate::world::pronoun::Pro::HE,
     }

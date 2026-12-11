@@ -509,6 +509,48 @@ impl Scene {
     pub fn narrate(&mut self, text: impl Into<String>) {
         self.lines.push(Said { by: 0, name: String::new(), text: text.into(), tell: None, went: None, typed: None });
     }
+
+    /// What this scene says of the one person it is with, in that person's
+    /// own words (`pronoun::Pro::say`): the narration and tells from line
+    /// `from` on, the picks' moves and hints (and a label that isn't a
+    /// quote), the documents and the outcome. Spoken lines stay as said: a
+    /// "he" there can be anyone the speaker talks about. Scenes write their
+    /// words once, for a man; a woman's scene reads "she" through this one
+    /// read (Cain 2026-12-11: screens used masculine words for women).
+    pub fn in_words_of(&mut self, pro: crate::world::pronoun::Pro, from: usize) {
+        if pro == crate::world::pronoun::Pro::HE {
+            return;
+        }
+        for l in self.lines.iter_mut().skip(from) {
+            if l.by == 0 {
+                l.text = pro.say(&l.text);
+            }
+            if let Some(t) = l.tell.as_mut() {
+                *t = pro.say(t);
+            }
+        }
+        for p in self.picks.iter_mut() {
+            if !p.label.starts_with('"') && !p.label.starts_with('\u{201c}') {
+                p.label = pro.say(&p.label);
+            }
+            p.mv = pro.say(&p.mv);
+            p.hint = pro.say(&p.hint);
+        }
+        for d in self.docs.iter_mut() {
+            d.note = pro.say(&d.note);
+            for c in d.cols.iter_mut() {
+                *c = pro.say(c);
+            }
+            for r in d.rows.iter_mut() {
+                for c in r.cells.iter_mut() {
+                    *c = pro.say(c);
+                }
+            }
+        }
+        for o in self.outcome.iter_mut() {
+            *o = pro.say(o);
+        }
+    }
     pub fn you(&mut self, name: &str, text: impl Into<String>) {
         self.lines.push(Said { by: 1, name: name.to_string(), text: text.into(), tell: None, went: None, typed: None });
     }
