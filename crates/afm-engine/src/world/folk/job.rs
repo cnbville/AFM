@@ -153,6 +153,9 @@ fn hand_over(w: &mut World, now: Option<Team>, cut: Option<Date>) {
     // the deals their agents hadn't answered.
     f.mine.unseen.retain(|x| roster.contains(&x.0));
     f.rules.council.retain(|id| roster.contains(id));
+    // Grades holds are the old school's (TD13).
+    f.rules.held.retain(|x| roster.contains(&x.0));
+    f.rules.flagged.retain(|id| roster.contains(id));
     f.live.persona.ready.retain(|r| roster.contains(&r.player));
     // A book you never set is the new level's standard book.
     if !f.rules.set

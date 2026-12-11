@@ -572,6 +572,7 @@ fn status_text(s: Status, why: &str) -> String {
         Status::Away => "Away part-time",
         Status::Absent => "Absent",
         Status::New => "Full · new",
+        Status::Pulled => "Pulled for grades",
     };
     if why.is_empty() { base.to_string() } else { format!("{base} ({why})") }
 }

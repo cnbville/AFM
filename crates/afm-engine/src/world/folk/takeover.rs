@@ -2429,6 +2429,17 @@ fn report_answer(w: &mut World, s: &mut Scene, team: Team, code: u32) {
             s.outcome.push("Study hall is now a team rule for anyone under a 2.5.".into());
         }
         61 => s.outcome.push("The academic staff handles it as they did.".into()),
+        63 => {
+            // Academic support decides who sits (talk direction TD13).
+            super::grades_rule::set(w, 1, false);
+            super::grades_rule::check(w, w.today, false);
+            let n = w.folk.rules.held.len();
+            s.outcome.push(match n {
+                0 => "Grades and practice is a team rule: academic support pulls anyone behind at the weekly grade check.".into(),
+                1 => "Grades and practice is a team rule: one player behind in class sits practice from today.".into(),
+                n => format!("Grades and practice is a team rule: {n} players behind in class sit practice from today."),
+            });
+        }
         70 => {
             w.folk.mine.hard = (w.folk.mine.hard - 0.05).max(-1.0);
             rehab_holds(w, team, false);
@@ -2707,6 +2718,7 @@ fn academic(w: &mut World, s: &mut Scene, team: Team) {
         cols: vec!["Player".into(), "Pos".into(), "What".into()],
         rows: Vec::new(),
     };
+    let mut behind = false;
     for &i in &roster {
         let p = &w.people[i];
         let mut what: Vec<String> = Vec::new();
@@ -2714,6 +2726,7 @@ fn academic(w: &mut World, s: &mut Scene, team: Team) {
         // grades and the line he needs by next fall.
         if let Some(line) = crate::world::grades::report_line(w, p) {
             what.push(line);
+            behind = true;
         }
         if p.cal.trouble {
             what.push("suspended".into());
@@ -2733,6 +2746,14 @@ fn academic(w: &mut World, s: &mut Scene, team: Team) {
     if doc.rows.is_empty() {
         s.narrate("A clean file. Nobody's grades are a problem and no case is open.".to_string());
     }
+    // Her ask, from the game (talk direction TD13): with no grades rule,
+    // academic support is the one chasing players who are behind, and
+    // wants a say on who sits practice until they catch up.
+    if !matches!(team, Team::Nfl(_)) && super::grades_rule::setting(w) == 0 && behind && c.is_some() {
+        s.narrate(
+            "Academic support has no say on practice: nothing ties a player's grades to his practice time, so the staff chase the ones behind on their own. What they want from you is a say on who's pulled from practice when the grades are behind.".to_string(),
+        );
+    }
     s.docs.push(doc);
     if !matches!(team, Team::Nfl(_)) {
         s.pick(
@@ -2742,6 +2763,15 @@ fn academic(w: &mut World, s: &mut Scene, team: Team) {
             "firm",
             "A team rule: fewer players lose eligibility; some resent the hours.",
         );
+        if super::grades_rule::setting(w) == 0 {
+            s.pick(
+                63,
+                "Anyone behind in class sits practice until you clear him. Your call on who.",
+                "Tell it straight",
+                "firm",
+                "A team rule: academic support pulls whoever is behind at the weekly grade check, and his practice time goes to class and tutoring.",
+            );
+        }
         s.pick(61, "Leave it with the academic staff.", "Listen", "calm", "Nothing changes.");
     } else {
         s.pick(62, "Noted. Keep me told before the league is.", "Listen", "calm", "You hear about trouble sooner.");
