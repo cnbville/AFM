@@ -352,7 +352,10 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
         let sounds = t.crowd.as_ref().map(|c| c.sounds.join(" ")).unwrap_or_default();
         let room_words = |read: &crowd::Read| {
             let mut v = vec![
-                format!("{}, every one of them listening", cards::channel_words(room.channel)),
+                format!(
+                    "{}, every one of them listening",
+                    cards::channel_words(room.channel, afm_engine::world::pronoun::Pro::THEY)
+                ),
                 format!("How the room took the coach's line: {}", read.line(&[])),
             ];
             if !sounds.is_empty() {
@@ -592,7 +595,7 @@ fn his_line(g: &mut Game, id: u32, vc: &VoiceCard, t: &Turn, said: Option<&Value
             talk::reply(w, id, &voice::fallback(vc, t), by, tell, None);
             if let Some(s) = w.folk.scenes.iter_mut().find(|s| s.id == id) {
                 for r in &t.say.released {
-                    s.narrate(folk::plain(r));
+                    s.narrate(folk::plain(&cards::about_them(vc.pro, r)));
                 }
             }
         }
@@ -954,3 +957,7 @@ mod leverage_player_tests;
 #[cfg(test)]
 #[path = "leverage_recruit_tests.rs"]
 mod leverage_recruit_tests;
+
+#[cfg(test)]
+#[path = "pronoun_tests.rs"]
+mod pronoun_tests;

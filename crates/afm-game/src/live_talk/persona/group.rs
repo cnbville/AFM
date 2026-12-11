@@ -47,12 +47,12 @@ pub fn ear(w: &World, s: &Scene, room: &Room, line: &str) -> (EarCard, EarKeys) 
              its own way (\"every job is open\": the starters doubted, the backups reassured), with no hit on p0. A \
              promise made to the room or a group: about is the tag of who it's made to (p0 for everyone); to one man, \
              his tag; for ahead_of, the teammate he'd play ahead of. A question to one man by name: about is his tag. \
-             The coach's own staff in the room are tagged too, and so is the head coach before him when a man who \
-             came up under him is in the room: a line about one of them, praise or blame, also gets a hit on his tag \
-             with his own item, besides its hits on the room. The head coach calls his assistants \"Coach\", never \
-             his players: in a position room a line put to \"Coach\" is to the coach at the board (a question to him: \
-             about is his tag), and at a full team meeting to the one of the staff it names",
-            cards::channel_words(room.channel)
+             The coach's own staff in the room are tagged too, and so is the head coach who held the job before, \
+             when a man who came up under him is in the room: a line about one of them, praise or blame, also gets a \
+             hit on his tag with his own item, besides its hits on the room. The head coach calls the assistants \
+             \"Coach\", never the players: in a position room a line put to \"Coach\" is to the coach at the board \
+             (a question to him: about is his tag), and at a full team meeting to the one of the staff it names",
+            cards::channel_words(room.channel, afm_engine::world::pronoun::Pro::THEY)
         ),
         so_far: cards::so_far(s),
         line: quoted(line),
@@ -107,7 +107,7 @@ pub fn ear(w: &World, s: &Scene, room: &Room, line: &str) -> (EarCard, EarKeys) 
     let wall = matches!(room.channel, Channel::Group(Group::Team));
     for co in crowd::staff(room) {
         let who = Them::Coach(co);
-        let at = if wall { "your staff, along the wall" } else { "your staff, at the board: he coaches this room" };
+        let at = if wall { "the coach's staff, along the wall" } else { "the coach's staff, at the board: he coaches this room" };
         let tag = format!("p{}", keys.people.len());
         c.people.push(Tagged { tag: tag.clone(), text: format!("{} ({at})", person(w, who)) });
         keys.people.push((tag, who));
@@ -122,7 +122,7 @@ pub fn ear(w: &World, s: &Scene, room: &Room, line: &str) -> (EarCard, EarKeys) 
         let tag = format!("p{}", keys.people.len());
         c.people.push(Tagged {
             tag: tag.clone(),
-            text: format!("{} (the head coach before you, not in the room)", person(w, who)),
+            text: format!("{} (the head coach here before, not in the room)", person(w, who)),
         });
         keys.people.push((tag, who));
         let item = format!("c{}", keys.items.len());

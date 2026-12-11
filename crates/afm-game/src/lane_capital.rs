@@ -98,7 +98,9 @@ fn donor_json(w: &World, prog: usize, id: u32) -> Value {
     json!({
         "id": d.id,
         "name": d.name,
-        "business": d.business,
+        "she": d.she,
+        // Stored as written for a man; shown in the donor's own words.
+        "business": afm_engine::world::pronoun::Pro::of_she(d.she).say(&d.business),
         "read": screen::read(w, prog, d, met).words,
         "catch": screen::catch_read(w, prog, d, met),
         "withYou": cscenes::warmth_words(d.warmth_to(you)),
@@ -311,7 +313,7 @@ fn donors_view(w: &World) -> Reply {
                 "name": d.name,
                 "she": d.she,
                 "age": d.age(w.year),
-                "business": d.business,
+                "business": afm_engine::world::pronoun::Pro::of_she(d.she).say(&d.business),
                 "alum": d.alum,
                 "pro": d.pro,
                 "money": match d.money { afm_engine::world::capital::Money::Old => "Old guard", _ => "New money" },

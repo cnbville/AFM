@@ -1623,7 +1623,7 @@ Put me down for the lead gift on the next project. I'll want the naming rights.
 I'd like my name on something that'll still be standing in fifty years.
 I don't want to give to something. I want to build it, and I want people to know who built it. ~ ego
 The weight room needs to be twice as big. I'll fund it if my name goes on the wall.
-Tell the AD you want a new football operations center. Then tell him who's paying. ~ college
+Tell the AD you want a new football operations center. Then say who's paying. ~ college
 Let's break ground before your first season is over. My name goes on the sign by the dirt. ~ impatient
 Every big program has a building with a donor's name on it. I'd like ours to have mine. ~ college
 I'll fund a new press box if my name is in big letters facing the home side. ~ hs ego
@@ -1743,7 +1743,7 @@ The kids in this state used to dream of coming here. They should again.
 I want to see the kids from the small towns get a chance. They're tougher than the city kids.
 We've got a pipeline from {old_school} that went dry. I want it back.
 I can still get you into any living room in the state. Use me.
-I played with half the high school coaches in this state. They'll take your call if I tell them to. ~ old
+I played with half the high school coaches in this state. They'll take your call if I tell them to. ~ old !she
 The state championship game is in my backyard every year. Be there.
 Don't fly to California for a kid you can drive to in an hour. ~ !west
 Get to the seven-on-seven tournaments. That's where the kids are now. ~ modern

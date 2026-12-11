@@ -1046,7 +1046,7 @@ pub(crate) fn open(w: &mut World, s: &mut Scene, team: Team) {
             s.pick(
                 44,
                 "Trim to the limit, weakest calls first.",
-                "Hand him something",
+                "Give something",
                 "firm",
                 "Cut to the limit by their list.",
             );
@@ -1057,7 +1057,7 @@ pub(crate) fn open(w: &mut World, s: &mut Scene, team: Team) {
         s.pick(
             42,
             "Tell the men we're moving on from, before the window.",
-            "Hand him something",
+            "Give something",
             "firm",
             "Most of them will enter the window; the room will see it.",
         );

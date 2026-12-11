@@ -50,7 +50,7 @@ pub fn room_facts(w: &World, c: usize) -> Vec<String> {
 fn place(room: &Room) -> &'static str {
     match room.channel {
         Channel::Group(Group::Team) => {
-            "You're on the head coach's staff, standing along the wall at his full team meeting with your players in the seats"
+            "You're on the head coach's staff, standing along the wall at the full team meeting with your players in the seats"
         }
         _ => "You coach this room, and you're at the board in its meeting while the head coach talks to your players",
     }

@@ -33,9 +33,9 @@ screens.school = async () => {
   setColors(x.school.colors);
   const people = x.people.map((p) => `<div class="fs-person">
       <div class="fs-who"><span class="fs-init">${esc(initials(p.name))}</span><div><b>${fsWho(p.name, p.tok)}</b><small>${esc(p.title)} · ${p.years ? `${p.years} year${p.years === 1 ? "" : "s"} here` : "new this year"}</small></div></div>
-      <p class="sub">${esc(p.about)}${p.child ? ` ${p.she ? "Her" : "His"} son ${playerLink(p.child.id, p.child.name)} is on your roster.` : ""}</p>
+      <p class="sub">${esc(p.about)}${p.child ? ` ${pronoun(p).His} son ${playerLink(p.child.id, p.child.name)} is on your roster.` : ""}</p>
       <div class="fs-tags"><span class="st-pill ${fsTrust(p.trust)}">${esc(p.trust)}</span><span class="fs-tag">Weighs: ${esc(p.wants)}</span><span class="fs-tag">${esc(p.patience)}</span></div>
-      ${p.key === "principal" ? `<div><button class="st-btn small glass" data-act="ppbossmeet" ${x.can_meet ? "" : `disabled title="You saw ${p.she ? "her" : "him"} less than a month ago"`}>Ask for a meeting</button></div>` : ""}
+      ${p.key === "principal" ? `<div><button class="st-btn small glass" data-act="ppbossmeet" ${x.can_meet ? "" : `disabled title="You saw ${pronoun(p).him} less than a month ago"`}>Ask for a meeting</button></div>` : ""}
     </div>`).join("");
   const goals = x.goals.length
     ? x.goals.map((g) => {

@@ -159,12 +159,12 @@ function cpsLeverage(x) {
 function cpsAsk(x) {
   let body;
   if (x.asked) {
-    body = `<p>You asked for the ${esc(x.asked.room)} this league year, and he said ${x.asked.yes ? "yes" : "no"}.</p>${x.asked.yes ? "" : '<p class="cps-dim">You can ask again next league year.</p>'}`;
+    body = `<p>You asked for the ${esc(x.asked.room)} this league year, and ${pronoun({ she: x.owner_she }).he} said ${x.asked.yes ? "yes" : "no"}.</p>${x.asked.yes ? "" : '<p class="cps-dim">You can ask again next league year.</p>'}`;
   } else if (x.build) {
     body = '<p class="cps-dim">A renovation is already under way. The owner will not take another ask until it opens.</p>';
   } else if (x.offers.length) {
     body = x.offers.map((o) => `<div class="cps-of"><span><b>${esc(capCap(o.name))}</b><small class="cps-dim">${esc(o.unlocks)}</small></span>${capPips(o.level)}<span class="cps-lean">${esc(o.chance)}</span></div>`).join("")
-      + '<p class="cps-dim sm">You raise it at your owner meeting. He hears one room a league year, and a better leverage makes a yes easier.</p>';
+      + `<p class="cps-dim sm">You raise it at your owner meeting. ${pronoun({ she: x.owner_she }).He} hears one room a league year, and a better leverage makes a yes easier.</p>`;
   } else {
     body = '<p class="cps-dim">Every room is as good as it gets, or the rooms are not live yet. There is nothing to ask for.</p>';
   }

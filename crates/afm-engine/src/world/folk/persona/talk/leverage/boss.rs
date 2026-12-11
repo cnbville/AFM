@@ -148,10 +148,15 @@ pub(super) fn read(w: &World, him: Them) -> Option<Leverage> {
     clock(w, you, team, &now, &mut f);
     say(w, you, team, &b, &mut f);
     needs(w, job, team, &b, &mut f);
+    // Every he here is the head coach, in your coach's own words.
+    let you_are = crate::world::pronoun::you(w);
+    for x in f.iter_mut() {
+        x.words = you_are.say(&x.words);
+    }
     let hand = Hand::of(sum(&f, None), HAND_BAR);
     Some(Leverage {
         him,
-        stake: "his job, his goals and his budget".into(),
+        stake: you_are.say("his job, his goals and his budget"),
         decides,
         on_the_line: hot_seat::on(w, you),
         // His own case doesn't ride on this talk: a challenge to him is
