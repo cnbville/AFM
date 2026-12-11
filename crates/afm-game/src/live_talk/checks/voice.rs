@@ -96,6 +96,7 @@ impl SetVoice {
             year: String::new(),
             coach: self.coach.clone(),
             them: self.them.clone(),
+            speaks_for: String::new(),
             // The check sets are men's talks.
             pro: afm_engine::world::pronoun::Pro::HE,
             coach_pro: afm_engine::world::pronoun::Pro::HE,

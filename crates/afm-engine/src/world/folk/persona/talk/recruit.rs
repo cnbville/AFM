@@ -494,14 +494,21 @@ const DOUBT_PARTS: (f64, f64, f64, f64) = (0.6, 0.5, 0.8, 0.95);
 /// for the voice (talk arguments item 5): before, the voice was handed
 /// "I've heard promises before. I'm not sure I believe yours." and said it
 /// almost word for word (Andreas Jones's family call, 2026-12-06).
-pub fn promise_weighed(w: &World, s: &Scene, p: &PromiseRead) -> String {
+/// `son`: his family hears it for him, so the promise is to their son
+/// (lane WA2).
+pub fn promise_weighed(w: &World, s: &Scene, p: &PromiseRead, son: bool) -> String {
+    let to = if son { "him" } else { "you" };
     if !pitch::can_promise_now(w, s) {
-        return "The coach made you a promise: he has made you one already, or his offer isn't out, so this one adds nothing".into();
+        return format!(
+            "The coach made {to} a promise: he has made one already, or his offer isn't out, so this one adds nothing"
+        );
     }
     let Some(x) = with(w, s) else { return String::new() };
     let pos = w.people[x.i].player.position;
     let yours = |k: pledge::Kind| match k {
+        pledge::Kind::Usage if son => "how he'd use him".to_string(),
         pledge::Kind::Usage => "how he'd use you".to_string(),
+        _ if son => k.words(pos),
         _ => k.words(pos).replace("his ", "your ").replace("he'd", "you'd"),
     };
     if let Some((k, parts)) = pitch::promise_parts(w, s, &p.kind) {
@@ -512,18 +519,27 @@ pub fn promise_weighed(w: &World, s: &Scene, p: &PromiseRead) -> String {
                 "you trust him"
             } else if parts.record >= record {
                 "his staff has a name for keeping its word"
+            } else if parts.likely >= likely && son {
+                "it fits what you can see of the room at his spot"
             } else if parts.likely >= likely {
                 "it fits what you can see of the room at your spot"
             } else {
                 "it's what you wanted to hear"
             };
-            return format!("The coach promised you {what}. You believe him: {why}");
+            return format!("The coach promised {to} {what}. You believe him: {why}");
         }
         // What holds him back most, by how far each part falls short.
         let short = [
             (trust - parts.trust, "you don't know him well enough yet to take his word"),
             (record - parts.record, "his staff hasn't shown you it keeps its word"),
-            (likely - parts.likely, "from what you can see of the room at your spot, it doesn't look likely"),
+            (
+                likely - parts.likely,
+                if son {
+                    "from what you can see of the room at his spot, it doesn't look likely"
+                } else {
+                    "from what you can see of the room at your spot, it doesn't look likely"
+                },
+            ),
             (past - parts.past, "you've been let down by promises before"),
         ];
         let why = short
@@ -531,16 +547,18 @@ pub fn promise_weighed(w: &World, s: &Scene, p: &PromiseRead) -> String {
             .filter(|x| x.0 > 0.0)
             .max_by(|a, b| a.0.total_cmp(&b.0))
             .map_or("schools have made you promises before", |x| x.1);
-        return format!("The coach promised you {what}. You don't fully believe it yet: {why}");
+        return format!("The coach promised {to} {what}. You don't fully believe it yet: {why}");
     }
     let what = if matches!(p.kind.as_str(), "start" | "ahead_of") { "a starting job" } else { "a real role" };
     match pitch::promise_belief(w, s, &p.kind) {
-        Some(b) if b >= pledge::BELIEVES => format!("The coach promised you {what}. You believe him"),
+        Some(b) if b >= pledge::BELIEVES => format!("The coach promised {to} {what}. You believe him"),
         Some(_) => {
-            format!("The coach promised you {what}. You don't fully believe it yet: you'll believe it when you see it")
+            format!("The coach promised {to} {what}. You don't fully believe it yet: you'll believe it when you see it")
         }
-        None if p.kind == "usage" && p.usage.is_some() => "The coach told you how he'd use you: you take it in".into(),
-        None => "The coach promised you something this talk can't hold him to: it counts for nothing".into(),
+        None if p.kind == "usage" && p.usage.is_some() => {
+            format!("The coach told {to} how he'd use {}: you take it in", if son { "him" } else { "you" })
+        }
+        None => format!("The coach promised {to} something this talk can't hold him to: it counts for nothing"),
     }
 }
 

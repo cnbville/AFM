@@ -13,6 +13,7 @@
 
 use super::catalogue::{self, Control, Fact};
 use super::reasons::{self, Weigh};
+use super::speak::{self, Moment};
 use super::{Done, Part, When};
 use crate::calendar::{Date, Loudness, date_text};
 use crate::training::seat::GROUP_ONES;
@@ -262,6 +263,22 @@ pub(crate) fn land(w: &mut World, k: usize, x: usize, v: Done, d: Date) {
         Done::Released => format!("{} didn't hold up his side: you're released from your word that {words}.", p.who),
         Done::Lapsed => return,
     };
+    // What he says about it, in his words on what it was about (lane PW5).
+    let said = match v {
+        Done::Kept => speak::note_line(w, k, Moment::Kept, false),
+        Done::Broken(_) => match person_of(w, &p) {
+            Some(i) => {
+                let m = speak::after(w, &p, i, d, false);
+                speak::note_line(w, k, m, false)
+            }
+            None => None,
+        },
+        _ => None,
+    };
+    let text = match said {
+        Some(x) => format!("{text} {x}"),
+        None => text,
+    };
     crate::world::folk::note(w, "talk", "Your promises".into(), text.clone(), None);
     if !matches!(v, Done::Released) {
         crate::world::folk::post_mine(w, d, Loudness::Small, false, "people: promise", &text);
@@ -343,6 +360,12 @@ pub(crate) fn care_broken(w: &mut World, k: usize, d: Date, act: &str) {
     let mut text = format!("You told {} you'd take care of him, then {act}.", p.who);
     if weigh.him < 1.0 || weigh.family < 1.0 {
         text.push_str(&format!(" {}", reason_words(&weigh)));
+    }
+    // What he says about it (lane PW5).
+    if let Some(i) = person_of(w, &p)
+        && let Some(x) = speak::note_line(w, k, speak::after(w, &p, i, d, false), false)
+    {
+        text.push_str(&format!(" {x}"));
     }
     crate::world::folk::note(w, "talk", "Your promises".into(), text.clone(), None);
     crate::world::folk::post_mine(w, d, Loudness::Small, false, "people: promise", &text);
@@ -606,4 +629,12 @@ pub fn standing(w: &World, p: &Promise) -> Standing {
         why.push("He didn't hold up his side.".into());
     }
     Standing { state, why: why.join(" "), test: test.join(" "), read: None, next: None }
+}
+
+/// The player a promise is to, while he is in the world.
+fn person_of(w: &World, p: &Promise) -> Option<usize> {
+    match p.to {
+        PromiseTo::Player(id) => person(w, id),
+        _ => None,
+    }
 }

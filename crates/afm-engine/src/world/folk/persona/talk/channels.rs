@@ -213,6 +213,48 @@ fn kin_word(w: &World, i: usize, k: u8) -> &'static str {
     crate::world::pronoun::family(w, i, k).0
 }
 
+/// Who he is to a member of his family, in their words (talk arguments
+/// lane WA2): "your son", "your grandson", the young man a handler trains
+/// or a guardian took in. Read off the same family read as `kin_word`, so
+/// the card's "your grandson" and the talk's "his grandmother" agree.
+pub fn son_word(w: &World, i: usize, k: u8) -> &'static str {
+    match kin_word(w, i, k) {
+        "handler" => "the young man you train",
+        "grandmother" => "your grandson",
+        "guardian" => "the young man in your care",
+        _ => "your son",
+    }
+}
+
+/// Whom a speaker answers for, in the speaker's own words (talk arguments
+/// item 6, lane WA2): "Andreas Jones, your son, whom the coach is
+/// recruiting" on his mother's card, "your client" on his agent's. None
+/// when the speaker is the man himself, or speaks for nobody.
+pub fn speaks_for(w: &World, speaker: Them, him: Them) -> Option<String> {
+    use super::super::makeup;
+    use super::super::wants::Kind;
+    if speaker == him {
+        return None;
+    }
+    let Them::Player(id) = him else { return None };
+    let i = folk::person(w, id)?;
+    let to = match speaker {
+        Them::Kin(of, k) if of == id => son_word(w, i, k),
+        Them::Agent(_) => "your client",
+        // His high school coach in the room (5.6).
+        Them::Coach(_) => "your player",
+        _ => return None,
+    };
+    let what = match makeup::kind(w, him) {
+        Kind::Recruit => ", whom the coach is recruiting",
+        Kind::Transfer => ", whom the coach is recruiting out of the transfer portal",
+        Kind::Player => ", who plays for the coach",
+        Kind::Prospect => ", a prospect the coach's team is weighing for the draft",
+        _ => "",
+    };
+    Some(format!("{}, {to}{what}", w.people[i].name))
+}
+
 /// A person as the object of a line ("it didn't move him"): her, him or
 /// them, by the one pronoun read (`pronoun::of`).
 pub fn object(w: &World, who: Them) -> &'static str {
