@@ -627,7 +627,7 @@ fn grades(w: &World, him: Them, i: usize, about: Option<Them>, m: &Makeup, s: &S
     } else {
         return from_sheet(w, him, i, Topic::Grades, about, m, s);
     };
-    let gpa = w.people[i].bg.gpa;
+    let gpa = crate::world::grades::gpa(&w.people[i]);
     let band = match gpa {
         g if g < 2.3 => "struggling in class, eligibility at risk",
         g if g < 2.8 => "getting by in class",
