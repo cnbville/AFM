@@ -7,6 +7,7 @@ use afm_ai::Request as Call;
 use afm_engine::calendar::Date;
 use afm_engine::positions::Position;
 use afm_engine::world::folk::claims::{self, Stated};
+use afm_engine::world::folk::parts::heard::FactRead;
 use afm_engine::world::folk::persona::Them;
 use afm_engine::world::folk::persona::ear::{Act, Hit, Invite, Item, Reading, Reply, Show};
 use afm_engine::world::folk::persona::knows::Topic;
@@ -114,7 +115,7 @@ ACTS (what the line does, in order; one act per thing done)
 - question: he is asked for something he knows, thinks or feels, in any form: a direct question, an invitation to talk about something, an ask to explain himself or make his case. topic is its subject (TOPICS below); about is the tag of the person it's about, empty when it's the listener himself. A remark that wants no answer (a tag like \"huh?\" on a jab) asks nothing: only the hit it makes. An open floor with no subject is Nothing.
 - claim: the coach states a fact the game can check against the world and catch him lying about (CLAIMS below); value is the fact in a few words; about is who it's about. A judgment, an opinion or an accusation about someone (how good he is, how he played, how hard he works, what kind of man he is, what people say of him) is no fact the game can check: no claim, only the hit it makes. A plan, a feeling, an intention or an ask is never a claim. speaks_to is the tag of the \"what he wants\" item on the card the fact is said to answer, when the coach uses it as a reason for that want (a fact about where the school's draft picks come from, said to a kid who wants the league, speaks to that want); empty when it answers none. One line can state several facts: one claim each.
 - offer: terms the coach puts on the table for the listener (p1) to take (DEALS below). words are the coach's words. What the coach says he'll offer someone else is not an offer to this listener; asked of a boss or a booster to fund it, it's a money request. gives: each thing in it (give is its key; number the amount, years, position number, jersey or round when said; who the tag of the person it's for, a brother's scholarship). A coach's title or the play-calling, offered to a coach, are the gives title and play_calling. Money and incentives are a year, guaranteed and bonus in all, in dollars as said (twelve million is 12000000). In a trade: player is a man who moves either way (who is his tag); pick is the coach's club's pick by round, their_pick the other club's; draft the year the picks are in; if_games, if_starts, if_snaps (a percent) and if_pro_bowl a condition that moves the coach's pick up a round. revenue_share is a college player's share beside his NIL money. help is a starter the coach will add before next season's opener if the player takes less (number the position number when he names one). terms: how the coach will use him, each measure as said (number, per game or share of snaps, most, spot, down, inside the yard line, far, package, look); none when not said. season is true for a term on his whole season that money or a pick rides on (an incentive, an NIL clause, a pick's condition), false for how he'll be used.
-- promise: the coach commits to something checkable about the listener's future, with or without the word promise; telling a player what he will get (the job, the ball, a role) commits the coach. what is its kind: start, role, touches, ahead_of, position, place, contract, stay, early_chance, no_redshirt, usage (how he will be used, with its terms), draft (the coach's club will draft him: the round as a number in value, empty for any round), captain (he will be a team captain, said of what is to come; telling a man who already is one that he is, or to lead as one, is no promise). when is by when (next_game, opener, midseason, this_season or next_season; empty when he gives no time); value is any condition the coach set, in his words; about is the teammate he'd play ahead of. The coach staking himself on him with nothing checkable in it is a staked hit, not a promise.
+- promise: the coach commits to something checkable about the listener's future, with or without the word promise; telling a player what he will get (the job, the ball, a role) commits the coach. what is its kind: start, role, touches, ahead_of, position, place, contract, stay, early_chance, no_redshirt, usage (how he will be used, with its terms), draft (the coach's club will draft him: the round as a number in value, empty for any round), captain (he will be a team captain, said of what is to come; telling a man who already is one that he is, or to lead as one, is no promise), or fact for any other commitment, with fact filled (PROMISE FACTS below). when is by when (next_game, opener, midseason, this_season or next_season; empty when he gives no time); value is any condition the coach set, in his words; about is the teammate he'd play ahead of. The coach staking himself on him with nothing checkable in it is a staked hit, not a promise. fact is null for every act but a promise whose what is fact.
 - commit: the coach commits to a result his boss (or a booster) can hold him to, said to that boss or booster. what is the goal's key (COMMIT KEYS below); value its number as said (8 for eight wins, 3 for a top-3 class), empty when it has none; when is every_year when he says every year, else empty. A commitment with nothing it can be measured by is commit with what none. How he'll get there is no act. A commitment to a player is a promise, never commit.
 - request: the coach asks the listener to do something (REQUESTS below), in any form: an order, a favor, or a question that asks him to do it. what is its name; about is the person it is about (never the man asked to do it, who is of); value is a number or a position when it needs one. words: what he is asked to do, as a short phrase that starts with its verb, in the coach's words. A request is for the man the coach says it to: the listener, or someone else on the card he turns to and speaks to in the room, whose tag is then of (empty for the listener). What the coach says he'll do himself is never a request (a do when it's one of the ACTIONS, a promise when it's one of the promise kinds, else only the hit it makes), and neither is what he tells the listener he'll ask someone else to do later. Asking for information is a question, not a request, unless it's one of the asks below that sends someone to go and get it.
 - decision: the coach tells the listener (p1) a decision about p1 himself that is already made (DECISIONS below); value is the new position for position_moved; about stays empty. Deciding, weighing, a deadline to decide by, or asking for a read before deciding is never a decision (a question, a request or a threat). A decision about someone else, told to the listener, is news: confide when private, else nothing. A raise, the play-calling or anything else he gives is an offer or a promise; taking back a promise is amend.
@@ -134,6 +135,12 @@ ACTS (what the line does, in order; one act per thing done)
 - do: the coach does one of the game's ACTIONS (below), says he is doing it or will do it, or tells one of his own staff on the card to do it, for anyone on the card. what is always the action's key from the list (skill_project, focus, move_position and the rest), never empty; about is the tag of the man it is done to or for (empty for the listener; empty for duty); value is what the action takes, as the ACTIONS list on the card names it for that man. One do for each action. A do is never also a promise, a request or a decision: putting a player on a project or a focus, moving him, setting his place on the depth chart or redshirting him is a do. Weighing it, or saying he might, is no do.
 - amend: the coach changes a promise he already made him (tag that promise's item in hits). what is take_back, later (when is the new date, from the promise list), condition (value is the condition in his words), reason (he tells him the real reason it hasn't happened) or writing (he'll put it in writing).
 Give none for topic, claim or deal and leave the other fields empty when they don't apply. words: the act's own words, short.
+
+PROMISE FACTS (a promise none of the kinds names, held on one fact the game keeps; its what is fact)
+- key is the fact: practice (he practices with the first team), snaps (his share of the snaps: number a percent), season (a season line or the team's record: arg its key, number the figure; 1,000 rushing yards is rush_yards 1000, ten wins is wins 10), scholarship (he's on scholarship: a walk-on put on one), school_pay (what the school pays him next season: number the dollars a year, or with times true the multiple of what he's paid now, so doubles is 2), graduates (he graduates), club (the coach's club won't trade him), coach_job (a coach stays on the coach's staff in his job: about is that coach's tag when the card has him, else arg is his job: oc, dc, or a position room's coach), system (the team runs a system: arg its name; empty for the offense it runs now), signings (the team's signings at a position, high school and transfers: arg the position; \"we won't take another quarterback\" is at_most with number 0), room (a room on campus built up: arg the room, number its level from 1 to 5, null when unsaid).
+- care: words that promise to look after him as a person with nothing checkable in them (\"we'll take care of him\", \"he'll be in good hands\"), said to him or to his family. Staking the coach himself on him as a player stays a staked hit.
+- no_fact: a real commitment about something none of the kinds or facts keeps (his jersey number, playing a second sport, someone coming to work with him, a visit by someone): missing is what was promised in at most six plain words (\"his jersey number\", \"a summer visit from an alum\"). Never invent a fact for it.
+- mark: is, at_least or at_most. number: as said, else null. seasons: the last season it covers, counted from this one: 0 this season, 1 next season, 2 the season after; a recruit's \"all four years\" is 4. side: what he must do for it, when the coach set it: clean (stay out of trouble), eligible (keep his grades up), else none. written: true when the coach says he'll put it in writing. missing is empty unless the key is no_fact.
 
 TOPICS (a question's subject; the game answers from what he knows on it)
 - Mood: how he himself is and feels: his spirits and his worries, and how he feels about the way things are going.
@@ -359,7 +366,7 @@ pub const DEAL_MEANINGS: [(&str, &str); 11] = [
 ];
 
 /// What each promise kind means (`say::PROMISE_KINDS`).
-pub const PROMISE_MEANINGS: [(&str, &str); 13] = [
+pub const PROMISE_MEANINGS: [(&str, &str); 14] = [
     ("start", "he will start"),
     ("role", "a role, a job on the team"),
     ("touches", "the ball, carries, targets"),
@@ -376,7 +383,40 @@ pub const PROMISE_MEANINGS: [(&str, &str); 13] = [
         "captain",
         "he will be a team captain, said of what is to come; telling a man who already is one that he is, or to lead as one, is no promise",
     ),
+    (FACT_KIND, "any other commitment, held on one fact the game keeps (fill fact)"),
 ];
+
+/// A promise none of the kinds names, read onto one fact (custom promises
+/// lane PW2, `parts::heard`).
+pub const FACT_KIND: &str = "fact";
+
+/// Whether a promise act's name is one the game reads: a kind, or a fact.
+pub fn promise_name(what: &str) -> bool {
+    PROMISE_KINDS.contains(&what) || what == FACT_KIND
+}
+
+/// A promise on one fact in the ear's form (custom promises lane PW2): the
+/// catalogue's keys and arguments, from the engine's own lists so the form
+/// can't drift from what the game reads.
+fn fact_schema() -> Value {
+    use afm_engine::world::folk::parts::heard;
+    json!({
+        "type": ["object", "null"],
+        "additionalProperties": false,
+        "required": ["key", "arg", "mark", "number", "times", "seasons", "side", "written", "missing"],
+        "properties": {
+            "key": s(&heard::EAR_FACTS),
+            "arg": { "type": "string", "enum": heard::all_arg_names(), "description": "a position's short name (position and signings), a coach's job (coach_job), a system's name, a room, or a season line's key; empty when the fact takes none or the coach named none" },
+            "mark": s(&["is", "at_least", "at_most"]),
+            "number": { "type": ["number", "null"] },
+            "times": { "type": "boolean" },
+            "seasons": { "type": "integer" },
+            "side": s(&["none", "clean", "eligible"]),
+            "written": { "type": "boolean" },
+            "missing": text_field("for no_fact: what was promised, in at most six plain words; else empty")
+        }
+    })
+}
 
 /// What each request means, with who it is for (`REQUESTS`).
 pub const REQUEST_MEANINGS: [(&str, &str); 44] = [
@@ -598,7 +638,7 @@ fn form() -> Value {
                 "items": {
                     "type": "object",
                     "additionalProperties": false,
-                    "required": ["act", "topic", "about", "of", "claim", "value", "speaks_to", "deal", "what", "when", "date", "words", "gives", "terms"],
+                    "required": ["act", "topic", "about", "of", "claim", "value", "speaks_to", "deal", "what", "when", "date", "words", "gives", "terms", "fact"],
                     "properties": {
                         "act": listed(&names(&ACT_MEANINGS), format!("what this act does. {}", meanings(&ACT_MEANINGS))),
                         "topic": listed(&topics, format!("a question's subject, or for a find_out request what to find out; none for every other act. {}", meanings(&TOPIC_MEANINGS))),
@@ -613,7 +653,8 @@ fn form() -> Value {
                         "date": text_field("a deadline: the date as YYYY-MM-DD, worked out from today's date on the card; else empty"),
                         "words": text_field("the act's own words, short; for a request, what he is asked to do as a short phrase that starts with its verb"),
                         "gives": { "type": "array", "items": give_schema() },
-                        "terms": { "type": "array", "items": term_schema() }
+                        "terms": { "type": "array", "items": term_schema() },
+                        "fact": fact_schema()
                     }
                 }
             },
@@ -926,7 +967,7 @@ impl Tags {
                 argued: 0.0,
             }),
             K::Promise => {
-                if !PROMISE_KINDS.contains(&a.what.as_str()) {
+                if !promise_name(&a.what) {
                     return None;
                 }
                 Act::Promise { words: text(&a.words), terms: self.terms(a, keys) }
@@ -1036,10 +1077,14 @@ impl Tags {
             .acts
             .iter()
             .filter(|a| a.act == afm_engine::world::folk::persona::ear::ActKind::Promise)
-            .filter(|a| PROMISE_KINDS.contains(&a.what.as_str()))
+            .filter(|a| promise_name(&a.what))
             .filter(|a| a.about.is_none() || self.who(keys, a.about.as_deref()).is_some())
             .take(MAX_ACTS)
             .map(|a| PromiseRead {
+                // A promise on one fact (custom promises lane PW2); a fact
+                // promise the ear left without its fact is one it couldn't
+                // name.
+                fact: (a.what == FACT_KIND).then(|| self.fact(a, keys)),
                 kind: a.what.clone(),
                 by: Some(a.when.as_str()).filter(|b| PROMISE_BY.contains(b) && *b != "none").unwrap_or("").to_string(),
                 condition: condition(&a.value).to_string(),
@@ -1056,6 +1101,47 @@ impl Tags {
 }
 
 impl Tags {
+    /// A promise on one fact as the game reads the ear's labels (custom
+    /// promises lane PW2): the coach it names, the mark, his side. The game
+    /// checks the rest (`parts::heard::draft`).
+    fn fact(&self, a: &EarAct, keys: &EarKeys) -> FactRead {
+        use afm_engine::world::folk::parts::{Fact, Mark, heard};
+        let Some(f) = a.fact.as_ref() else {
+            return FactRead { key: heard::NO_FACT.into(), missing: text(&a.words), ..FactRead::default() };
+        };
+        let key = if heard::EAR_FACTS.contains(&f.key.as_str()) { f.key.clone() } else { heard::NO_FACT.into() };
+        let missing = if key == heard::NO_FACT {
+            Some(text(&f.missing)).filter(|m| !m.is_empty()).unwrap_or_else(|| text(&a.words))
+        } else {
+            String::new()
+        };
+        let coach = match self.who(keys, a.about.as_deref()) {
+            Some(Them::Coach(c)) => Some(c as u32),
+            _ => None,
+        };
+        FactRead {
+            key,
+            missing,
+            coach,
+            arg: f.arg.clone(),
+            mark: match f.mark.as_str() {
+                "at_least" => Some(Mark::AtLeast),
+                "at_most" => Some(Mark::AtMost),
+                "is" => Some(Mark::Is),
+                _ => None,
+            },
+            n: f.number.filter(|n| n.is_finite()),
+            times: f.times,
+            span: f.seasons.min(5),
+            side: match f.side.as_str() {
+                "clean" => Some(Fact::Clean),
+                "eligible" => Some(Fact::Eligible),
+                _ => None,
+            },
+            written: f.written,
+        }
+    }
+
     /// Who a request is put to when it isn't the man across: someone else
     /// on the card the line says it to (`of`, ear audit item 4). Some(None)
     /// is a tag the card didn't hold: the ask drops.
