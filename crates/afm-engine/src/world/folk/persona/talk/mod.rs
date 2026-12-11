@@ -1353,6 +1353,7 @@ impl Resolving for Conversation<'_> {
             let sounds = super::crowd::sounds(w, room, &open, &t, reading, &self.said.words, &past, &skip);
             turned.sounds = sounds.lines;
             turned.together = sounds.together;
+            t.say.tell.clear();
             // Each man's body language after the line, and the men who
             // stand out (GM3): never the men who answer it or walk out.
             // The first line's "before" is the room as it sat at the
@@ -1369,7 +1370,6 @@ impl Resolving for Conversation<'_> {
             turned.signs = super::crowd::signs(w, room, self.said.scene, at, &stands, &t.hits, &before, &leads);
             let quiet: Vec<Them> = skip.iter().chain(&turned.walked).copied().collect();
             turned.standouts = super::crowd::standouts(w, room, &before, &turned.signs, &leads, &quiet, &past);
-            t.say.tell.clear();
             t.crowd = Some(turned);
         }
         if let Some(s) = s

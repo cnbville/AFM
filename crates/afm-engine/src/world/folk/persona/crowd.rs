@@ -1424,6 +1424,11 @@ pub struct Turned {
     pub held: Vec<Them>,
     /// The men who walked out on this line.
     pub walked: Vec<Them>,
+    /// Each man's body language after this line (GM3): his row in the room
+    /// list, and his own card when he speaks.
+    pub signs: Vec<Shown>,
+    /// The men who stand out after this line, in the scene's words (GM3).
+    pub standouts: Option<String>,
     /// The room started to drift on this line.
     pub drift: bool,
     /// The first man's lean (GM1): his own take when he spoke for himself,
@@ -1436,11 +1441,6 @@ pub struct Turned {
     /// The line called for the room's answer together (or a laugh): the
     /// sounds stand in for silence and for a quiet read.
     pub together: bool,
-    /// Each man's body language after this line (GM3): his row in the room
-    /// list, and his own card when he speaks.
-    pub signs: Vec<Shown>,
-    /// The men who stand out after this line, in the scene's words (GM3).
-    pub standouts: Option<String>,
 }
 
 /// The first man's lean (GM1): his own take when he speaks for himself,
