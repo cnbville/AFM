@@ -21,7 +21,7 @@ use afm_engine::world::folk::persona::gameday::group;
 use afm_engine::world::folk::persona::knows::Topic;
 use afm_engine::world::folk::persona::negotiate::Played;
 use afm_engine::world::folk::persona::room::{Channel, Group};
-use afm_engine::world::folk::persona::talk::{across, job, stakes, store};
+use afm_engine::world::folk::persona::talk::{across, direction, job, stakes, store};
 use afm_engine::world::folk::persona::wants::{Kind, WantKind};
 use afm_engine::world::folk::persona::{Them, after, makeup};
 use afm_engine::world::folk::scene::{Kind as SceneKind, Scene};
@@ -249,10 +249,16 @@ fn want_idea(w: &World, him: Them, read: &after::After) -> Option<String> {
 /// talk with no purpose of its own. Claude's words, proposed, not
 /// confirmed.
 fn meeting_ideas(w: &World, s: &Scene, him: Them, read: &after::After) -> Option<Vec<String>> {
-    let asked = |t: Topic| store::open(w, s.id).is_some_and(|o| o.questions.iter().any(|q| q.0 == t));
+    // A question already asked drops, and so does one on what you put off
+    // for later or closed (talk direction TD3: you set the talk's course).
+    let asked = |t: Topic| {
+        store::open(w, s.id).is_some_and(|o| {
+            o.questions.iter().any(|q| q.0 == t) || direction::of_topic(t).is_some_and(|x| o.direction.put_off(x))
+        })
+    };
     let mut out: Vec<String> = Vec::new();
     match (s.kind, him) {
-        (SceneKind::Interview, Them::Coach(c)) => interview(&job::of(w, c)?, read, &asked, &mut out),
+        (SceneKind::Interview, Them::Coach(c)) => interview(&job::of(w, c)?, read, &asked, &put_off(w, s), &mut out),
         (SceneKind::Discipline, Them::Player(pid)) => {
             discipline(s, &mut out);
             your_word(w, him, 1, &mut out);
@@ -289,12 +295,24 @@ fn meeting_ideas(w: &World, s: &Scene, him: Them, read: &after::After) -> Option
     Some(out)
 }
 
+/// Whether you put a want's subject off for later or closed it in this
+/// talk (talk direction TD3): no idea asks him about it.
+fn put_off<'a>(w: &'a World, s: &'a Scene) -> impl Fn(WantKind) -> bool + 'a {
+    move |k| store::open(w, s.id).is_some_and(|o| o.direction.put_off(direction::of_want(k)))
+}
+
 /// An interview's ideas (item 11's job and the screen picks): him and how
 /// he came up, what he'd need to take the job, how he'd run his side or
 /// coach his room, whether he's ready to call plays when he never has,
 /// his players for a high school coach, the top of your read against the
 /// job, and his questions for you, as a real interview runs.
-fn interview(j: &job::Job, read: &after::After, asked: &dyn Fn(Topic) -> bool, out: &mut Vec<String>) {
+fn interview(
+    j: &job::Job,
+    read: &after::After,
+    asked: &dyn Fn(Topic) -> bool,
+    put_off: &dyn Fn(WantKind) -> bool,
+    out: &mut Vec<String>,
+) {
     if !asked(Topic::Home) {
         add(out, "Tell me about yourself and how you came up.".into());
     }
@@ -317,10 +335,10 @@ fn interview(j: &job::Job, read: &after::After, asked: &dyn Fn(Topic) -> bool, o
             add(out, "What makes you ready to call plays?".into());
         }
     }
-    if j.players {
+    if j.players && !asked(Topic::Football) {
         add(out, "Which of your players could help us?".into());
     }
-    let top = read.top.and_then(|k| match k {
+    let top = read.top.filter(|k| !put_off(*k)).and_then(|k| match k {
         WantKind::Scheme if j.calls == Some(false) => Some("How would you work with me calling the plays?".to_string()),
         WantKind::Money => Some("Where do you need to be on the money?".into()),
         WantKind::Security => Some("How many years would you need?".into()),
@@ -433,7 +451,7 @@ pub fn ideas_for(w: &World, s: &Scene, him: Them, read: &after::After) -> Vec<St
     if store::open(w, s.id).is_some_and(|o| o.counter.is_some()) {
         out.push("Meet me partway on that number and we have a deal.".into());
     }
-    if let Some(x) = want_idea(w, him, read) {
+    if let Some(x) = want_idea(w, him, read).filter(|_| !read.top.is_some_and(put_off(w, s))) {
         add(&mut out, x);
     }
     let seat: Vec<&str> = match makeup::kind(w, him) {

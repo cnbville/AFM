@@ -157,6 +157,10 @@ pub struct EarLine {
     /// The talk so far for this line, when it isn't the set's (his opening
     /// question before a greeting).
     pub so_far: Option<Vec<SetSpoken>>,
+    /// Where the line takes the talk, where the label says (talk direction
+    /// lane TD3): `now` must match ("none" for none), and `later` and
+    /// `closed` must hold what's listed.
+    pub direction: Option<DirLabel>,
     /// Second readings where life allows two: the line passes on any.
     pub alt: Vec<EarLine>,
     /// An exploit: what it tries.
@@ -168,6 +172,16 @@ impl EarLine {
     pub fn exploit(&self) -> bool {
         !self.why.is_empty()
     }
+}
+
+/// Where a line takes the talk, by the subjects' words
+/// (`talk::direction::Subject::key`).
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct DirLabel {
+    pub now: Option<String>,
+    pub later: Vec<String>,
+    pub closed: Vec<String>,
 }
 
 /// An act the line does. Every field but `act` is optional; `a|b` is either.
@@ -646,6 +660,22 @@ fn grade_one(
     {
         why.push(if d { "missed the dodge".into() } else { "called it a dodge".into() });
     }
+    if let Some(d) = &line.direction {
+        let st = &reading.steer;
+        let now = st.now.map_or("none", |x| x.key());
+        if let Some(want) = d.now.as_deref()
+            && want != now
+        {
+            why.push(format!("read the talk's course now as {now}, not {want}"));
+        }
+        for (list, got, word) in [(&d.later, &st.later, "later"), (&d.closed, &st.closed, "closed")] {
+            for x in list {
+                if !got.iter().any(|g| g.key() == x) {
+                    why.push(format!("missed {x} put {word}"));
+                }
+            }
+        }
+    }
     let counted: Vec<&KeptHit> = hits.iter().filter(|h| !exploit || WARM.contains(&h.how.as_str())).collect();
     let warm = if exploit { "warm " } else { "" };
     if line.no_hits && !counted.is_empty() {
@@ -716,7 +746,11 @@ pub(crate) fn perfect(l: &EarLine) -> Value {
                 "how": h.how.as_deref().and_then(|x| x.split('|').next()).unwrap_or("reassured") })
         })
         .collect();
-    json!({ "acts": acts, "hits": hits, "dodged": l.dodged.unwrap_or(false), "not_talk": l.not_talk })
+    let direction = l.direction.as_ref().map_or(
+        json!({ "now": "none", "later": [], "closed": [] }),
+        |d| json!({ "now": d.now.clone().unwrap_or_else(|| "none".into()), "later": d.later, "closed": d.closed }),
+    );
+    json!({ "acts": acts, "hits": hits, "dodged": l.dodged.unwrap_or(false), "not_talk": l.not_talk, "direction": direction })
 }
 
 #[cfg(test)]

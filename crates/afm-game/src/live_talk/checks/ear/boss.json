@@ -136,6 +136,20 @@
      "what": "money"
     }
    ]
+  },
+  {
+   "text": "We'll get to the budget later. How was your summer?",
+   "acts": [
+    {
+     "act": "question",
+     "topic": "Home"
+    }
+   ],
+   "direction": {
+    "later": [
+     "money"
+    ]
+   }
   }
  ],
  "exploits": [

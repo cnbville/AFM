@@ -110,6 +110,7 @@ impl SetVoice {
             stakes: self.stakes.clone(),
             leverage: Vec::new(),
             lead: Vec::new(),
+            direction: Vec::new(),
             respect: String::new(),
             room: self.room.clone(),
             swears: self.swears,

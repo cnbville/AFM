@@ -352,6 +352,20 @@ pub struct EarReply {
     /// an answer without it.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub joke: bool,
+    /// Where the line takes the talk (talk direction lane TD3, item 1). None
+    /// from an answer without it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub direction: Option<EarDirection>,
+}
+
+/// The ear's read of where the line takes the talk: each a subject's word
+/// (`talk::direction::Subject::key`), "none" or empty for none.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct EarDirection {
+    pub now: String,
+    pub later: Vec<String>,
+    pub closed: Vec<String>,
 }
 
 /// The ear's five words on the coach's manner (`persona::manner`'s
@@ -422,6 +436,9 @@ pub struct VoiceCard {
     /// man with that much power speaks. Empty for a room or a meeting the
     /// read doesn't cover.
     pub lead: Vec<String>,
+    /// Where the coach has taken the talk (`talk::direction`, talk direction
+    /// lane TD3, item 2): the subject now, what waits, what's closed.
+    pub direction: Vec<String>,
     /// The respect he carries toward you as the head coach
     /// (`talk::leverage::respect_words`, Cain 2026-12-10): natural and
     /// organic, cold only when the relationship has gone bad.

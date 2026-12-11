@@ -122,6 +122,10 @@ pub struct Open {
     /// agreed, promised, refused, still open. The cards carry it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub settled: Vec<String>,
+    /// Where you have taken the talk (talk direction lane TD3, item 2):
+    /// the subject now, what waits for later, what's closed.
+    #[serde(default, skip_serializing_if = "super::direction::Kept::is_empty")]
+    pub direction: super::direction::Kept,
 }
 
 /// His counter on the table (talk replies item 3).
@@ -174,6 +178,7 @@ impl Open {
             promised: Vec::new(),
             counter: None,
             settled: Vec::new(),
+            direction: super::direction::Kept::default(),
         }
     }
 
@@ -288,6 +293,7 @@ pub fn advance(w: &mut World, scene: u32, room: &Room, t: &Turn, said: &Said, po
     o.patience = t.patience;
     o.greeted |= t.greeting;
     o.past_lead |= t.past_lead;
+    o.direction = t.direction.clone();
     o.lines = o.lines.saturating_add(1);
     if boiled.is_some() {
         o.boiled = boiled;

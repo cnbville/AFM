@@ -560,6 +560,10 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
             .map(|l| l.card().iter().map(|x| pronoun::you(w).say(x)).collect())
             .unwrap_or_default()
     };
+    // Where the coach has taken the talk (talk direction lane TD3, item 2),
+    // in the coach's own pronouns.
+    let direction: Vec<String> =
+        if group { Vec::new() } else { t.direction.card().iter().map(|x| pronoun::you(w).say(x)).collect() };
     if group {
         stakes.push(
             "You're answering in front of the room, for the group: what the room feels and will do, never your own role, snaps, money or contract"
@@ -719,6 +723,7 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
         stakes,
         leverage,
         lead,
+        direction,
         respect: talk::leverage::respect_words(w, holder),
         room: room_words,
         swears,
@@ -933,7 +938,7 @@ impl VoiceCard {
             &self.known_you,
         );
         put("Where you stand (true, and you know all of it already)", &self.standing.join(". "));
-        put("What this talk is to you (play toward it)", &self.stakes.join(". "));
+        put("What this talk is to you", &self.stakes.join(". "));
         if !self.leverage.is_empty() {
             out.push_str(
                 "Your leverage (true, and you know all of it already: carry yourself by it, never say it as a list):\n",
@@ -945,6 +950,12 @@ impl VoiceCard {
         if !self.lead.is_empty() {
             out.push_str("Who leads this talk (how you carry yourself in it):\n");
             for x in &self.lead {
+                out.push_str(&format!("~ {}.\n", x.trim().trim_end_matches('.')));
+            }
+        }
+        if !self.direction.is_empty() {
+            out.push_str("Where the coach is taking the talk (answer inside it):\n");
+            for x in &self.direction {
                 out.push_str(&format!("~ {}.\n", x.trim().trim_end_matches('.')));
             }
         }
@@ -1227,6 +1238,10 @@ pub fn heard(w: &World, room: &Room, t: &Turn) -> String {
     // holding more of the power (talk direction lane TD1).
     if t.past_lead {
         parts.push(format!("you pushed past {} lead", pro.his()));
+    }
+    // Where your line took the talk (talk direction lane TD3, item 1).
+    if let Some(x) = t.steered.heard() {
+        parts.push(pro.say(&x));
     }
     if t.dodged {
         parts.push(format!("you didn't answer {} question", pro.his()));
