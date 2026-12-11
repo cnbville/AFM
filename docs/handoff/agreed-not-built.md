@@ -39,25 +39,16 @@ Agreed 2026-12-06 (decisions section 40, `docs/design/talk-arguments.md`). WA1 (
 | WA4 | The weighing in your players' one-on-ones and team rooms | Not started | Nothing (WA1 merged) |
 | WA5 | The weighing for staff, bosses, boosters, agents, GMs and the press. Negotiation's true points move into it with the same results | Not started | Nothing (WA1 merged) |
 
-## 2b. Leverage in every talk (LV6)
-
-Agreed 2026-12-09, 23:58 UTC ("1. agreed", "make the leverage read exhaustive"; decisions section 45, `docs/design/leverage.md`). LV1, the shared read with a coach on your staff and respect for every kind, merged 2026-12-10, and LV8, the press, LV2, your players, LV5, your boss, LV9, everyone else (juniors, support staff, candidates, coaches elsewhere, high school coaches, a recruit's circle, scouts, prospects, officials, compliance, a school hiring you), LV7, boosters, and LV3 and LV4, recruits, transfers and their families (PR 1013), the same day. Each lane fills its kind's factors in `talk::leverage::read` (the spec's "Factors by kind"), so the stance, the fair challenge, asks, gives and wants reach it with no new code of their own. One fresh thread each.
-
-| Lane | What it does | Status | After |
-|---|---|---|---|
-| LV6 | Agents and GMs: the client against his market, other teams' interest and cap, the deadlines | Not started | Nothing |
-
 ## 2c. Group meetings that feel alive (GM1-GM5)
 
-Agreed 2026-12-10, 21:47 UTC ("agree on all"; decisions section 46, `docs/design/group-meetings.md`). One fresh thread each, in this order.
+Agreed 2026-12-10, 21:47 UTC ("agree on all"; decisions section 46, `docs/design/group-meetings.md`). One fresh thread each, in this order. GM1 (the fixes and the screen) merged 2026-12-11 (PR 1040) and left the table.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| GM1 | The fixes and the screen: one read with directions, the second man hears the first, the list as the room, the room's sounds, no repeats, ideas by moment, the summary | Not started | Nothing |
-| GM2 | Questions from what's at stake, the answer counted for everyone who shares it, open questions that stay open | Not started | GM1; never beside WA4 |
-| GM3 | Body language, the spokesman's own story | Not started | GM1 |
+| GM2 | Questions from what's at stake, the answer counted for everyone who shares it, open questions that stay open | Not started | Nothing (GM1 merged); never beside WA4 |
+| GM3 | Body language, the spokesman's own story | Not started | Nothing (GM1 merged) |
 | GM4 | A typed meeting moves the portal lean, everyone who held back comes, the word gets out, the men who weren't there | Not started | GM2 |
-| GM5 | Your position coach speaks, your staff in the room | Not started | GM1 |
+| GM5 | Your position coach speaks, your staff in the room | Not started | Nothing (GM1 merged) |
 
 ## 2d. Talks with a person (TD1-TD6)
 
@@ -84,11 +75,10 @@ Agreed 2026-12-06 (decisions section 42, `docs/design/developer-loop.md`). Wave 
 
 ## 4. National recruiting (NR)
 
-Agreed 2026-12-06 (decisions section 42, `docs/design/national-recruiting.md`). NR1, NR3, NR4, NR5, NR6, NR7 and NR8 (2026-12-10), NR13 and NR14 are built.
+Agreed 2026-12-06 (decisions section 42, `docs/design/national-recruiting.md`). NR1, NR2, NR3, NR4, NR5, NR6, NR7 and NR8 (2026-12-10), NR13 and NR14 are built.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| NR2 | The national power schools | Not started | Nothing (NR wave 2 built) |
 | NR9 | Your camp draws by your name | Not started | Nothing (NR wave 2 built) |
 | NR10 | Satellite camps | Not started | Nothing (NR wave 2 built) |
 | NR11 | The open combine circuit | Not started | Nothing (NR wave 2 built) |
