@@ -95,6 +95,11 @@ pub struct Open {
     /// In a room, the men who asked to see you after it (GM1's summary).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub coming: Vec<Them>,
+    /// In a room, each man's body language after the last line (group
+    /// meetings GM3): his row in the room list, the scene's standouts, the
+    /// summary's guess at who's looking around.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub signs: Vec<super::super::crowd::Shown>,
     /// The first line only said hello (`Turn::greeting`): his opening's
     /// question is on the table for the line after it too.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -159,6 +164,7 @@ impl Open {
             room_asks: Vec::new(),
             held_back: Vec::new(),
             coming: Vec::new(),
+            signs: Vec::new(),
             greeted: false,
             promised: Vec::new(),
             counter: None,
@@ -343,6 +349,32 @@ pub fn advance(w: &mut World, scene: u32, room: &Room, t: &Turn, said: &Said, po
                 o.held_back.push(*x);
             }
         }
+        // What each man shows after this line (GM3). A man who answered it
+        // looked up to speak, so whatever he shows next starts new: never
+        // "still hasn't looked up" the line after he answered you (the
+        // replay with GM5 in: a linebacker asked by name to lead the d-line
+        // answered, and the next line said he still hadn't looked up).
+        let spoke: Vec<Them> = t.speaker.map(|x| x.0).into_iter().chain(c.second).collect();
+        o.signs = c
+            .signs
+            .iter()
+            .map(|x| {
+                if spoke.contains(&x.who) {
+                    use super::super::crowd::{Cause, Shown, Sign};
+                    Shown {
+                        sign: Sign::Still,
+                        why: Cause::Meeting,
+                        since: o.lines,
+                        size: 0.0,
+                        with: None,
+                        look: None,
+                        ..*x
+                    }
+                } else {
+                    *x
+                }
+            })
+            .collect();
     }
     for act in &said.reading.acts {
         if let Act::Question { topic, about, .. } = act {

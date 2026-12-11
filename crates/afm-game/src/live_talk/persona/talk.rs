@@ -350,11 +350,11 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
         // A room: how it took the line, by groups (group talks, item 8), for
         // the screen and for the man who answers; and the man who answers
         // after him (item 5), on his own card.
-        let read = is_group.then(|| crowd::read(w, &room, &t.hits, t.speaker.map(|x| x.0)));
+        let read = is_group.then(|| crowd::read(w, &room, &t.hits));
         // The room's sounds are in his ears too (GM1): a loud "Yes sir!" or
         // a laugh before he speaks.
         let sounds = t.crowd.as_ref().map(|c| c.sounds.join(" ")).unwrap_or_default();
-        let room_words = |read: &crowd::Read| {
+        let room_words = |read: &crowd::Read, who: Them| {
             let mut v = vec![
                 format!(
                     "{}, every one of them listening",
@@ -365,10 +365,20 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
             if !sounds.is_empty() {
                 v.push(format!("What the room did out loud, just now: {}", folk::plain(&sounds)));
             }
+            // What the room sees of him, and why (GM3): his words fit it,
+            // and he can say why when the coach calls him on it.
+            v.extend(
+                t.crowd
+                    .as_ref()
+                    .and_then(|c| c.signs.iter().find(|x| x.who == who))
+                    .and_then(|x| crowd::sign_card(w, x)),
+            );
             v
         };
-        if let Some(r) = &read {
-            vc.room = room_words(r);
+        if let Some(r) = &read
+            && let Some(him) = cards::answering(&room, &t)
+        {
+            vc.room = room_words(r, him);
         }
         // One of your coaches asked by name answers for himself, never with
         // his own job or wants in front of his players (GM5).
@@ -381,8 +391,10 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
         // holdover who stays cool says nothing: his face is on the screen.
         let coach = t.crowd.as_ref().and_then(|c| c.staff).filter(|x| x.1 != crowd::Backing::Cool).map(|(c, b)| {
             let (mut vc_c, t_c, plain) = staff::speaking(w, &s, &room, &conv.parts, &t, &words, &keys, c, b);
+            // A coach has no sign of his own in the room's list (GM3): his
+            // face is GM5's `faces`.
             if let Some(r) = &read {
-                vc_c.room = room_words(r);
+                vc_c.room = room_words(r, Them::Coach(c));
             }
             (c, vc_c, t_c, plain)
         });
@@ -408,7 +420,7 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
             // arguments lane WA4).
             vc2.weighed = vc.weighed.clone();
             if let Some(r) = &read {
-                vc2.room = room_words(r);
+                vc2.room = room_words(r, x);
             }
             let plain = crowd::second_words(w, &t.hits, x);
             Queued { vc: vc2, t: t2, plain: Some(plain), hears: Some(first), notes: Vec::new() }
@@ -431,6 +443,8 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
                 // Your staff's faces are part of the read (GM5).
                 lines.extend(c.faces.iter().cloned());
                 lines.extend(c.sounds.iter().cloned());
+                // The men who stand out, by what they show (GM3).
+                lines.extend(c.standouts.iter().cloned());
                 lines.extend(c.walked.iter().map(|x| crowd::walked_words(w, *x)));
                 if c.drift {
                     lines.extend(crowd::fresh(&past, crowd::DRIFTING));

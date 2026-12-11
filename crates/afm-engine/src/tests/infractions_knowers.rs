@@ -291,8 +291,9 @@ fn the_month_brings_acts_out_more_knowers_and_a_longer_run_more_often() {
         many > alone + 0.3 && long > alone + 0.06,
         "alone {alone:.2}, six who knew {many:.2}, five years {long:.2}"
     );
-    // Your own acts keep the built pieces' discovery (lane IF6).
-    assert_eq!(yours, 0.0);
+    // Your own acts at a college are read like anyone's (lane IF6): with
+    // six who knew, they come out as often as the booster's.
+    assert!(yours > alone + 0.3, "alone {alone:.2}, yours with six who knew {yours:.2}");
     // Each act comes out once: its lead with the day, how and who told,
     // one of its own knowers when a man told it.
     let mut acts_seen = HashSet::new();

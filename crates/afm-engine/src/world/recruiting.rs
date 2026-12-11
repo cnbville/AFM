@@ -4934,13 +4934,9 @@ pub(crate) fn recruiting_day(w: &mut World, d: Date) {
     // the homes it made, as (recruit, visit).
     let mine_prog = fo::program(w);
     // An NCAA case's cut on official visitors (infractions lane IF5): what
-    // each program may still host. Yours waits for your own plan (IF6).
+    // each program may still host, yours too (lane IF6: the visits you set
+    // are refused past it, `college::visit_rule`).
     let mut case_left = if official_day { super::infractions::case::visits_left(w, d) } else { Vec::new() };
-    if let Some(m) = mine_prog
-        && let Some(x) = case_left.get_mut(m)
-    {
-        *x = None;
-    }
     let mut told: Vec<(usize, Visit)> = Vec::new();
     let mut dinners: Vec<usize> = Vec::new();
     // Each recruit's day planned on all cores (world speed lane): his own

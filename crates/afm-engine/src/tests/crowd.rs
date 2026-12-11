@@ -96,7 +96,7 @@ fn each_group_hears_a_line_its_own_way() {
     let (bt, bm, _) = crowd::take(&t.hits, backup);
     assert!(st + sm < 0.0 && bt + bm > 0.0, "starter {} backup {}", st + sm, bt + bm);
     // The read names a group, never one captain for the room.
-    let read = crowd::read(&w, &room, &t.hits, None);
+    let read = crowd::read(&w, &room, &t.hits);
     assert!(!read.heard.contains("on the team"), "{}", read.heard);
 }
 
@@ -362,7 +362,7 @@ fn a_line_that_calls_out_a_group_goes_to_it() {
     // The read names the defense, not its rooms.
     let conv = said(sid, "Defense, you were flying around.", r);
     let t = conv.turn(&w, &room, &conv.said.reading);
-    let read = crowd::read(&w, &room, &t.hits, None);
+    let read = crowd::read(&w, &room, &t.hits);
     assert!(read.heard.contains("the defense"), "{}", read.heard);
     assert!(!read.heard.contains("linebackers"), "{}", read.heard);
 }
@@ -445,6 +445,299 @@ fn a_hard_word_to_the_whole_room_sends_no_one_out() {
     let t = conv.turn(&w, &room, &conv.said.reading);
     let c = t.crowd.clone().expect("a room's turn");
     assert!(c.walked.is_empty(), "{c:?}");
+    // However many hard words the line has for everyone, said hot and cold
+    // at the men (GM3's replay: five walked out on "Some of you quit in the
+    // fourth quarter. If you don't want to be here, the door's right
+    // there.").
+    let hard = |how| Hit { on: group::ROOM, item: Item::Room, how };
+    let mut r = crowd::expand(
+        &w,
+        &room,
+        Reading { hits: vec![hard(How::Stung), hard(How::Threatened), hard(How::Insulted)], ..Reading::default() },
+    );
+    r.manner =
+        Some(crate::world::folk::persona::manner::Manner { heat: 0.9, profane: 0.0, aim: 1.0, care: 0.0, ask: 0.0 });
+    let words = "Some of you quit in the fourth quarter. If you don't want to be here, the door's right there.";
+    let conv = said(sid, words, r);
+    let t = conv.turn(&w, &room, &conv.said.reading);
+    let c = t.crowd.clone().expect("a room's turn");
+    assert!(c.walked.is_empty(), "{c:?}");
+    // His own group taken apart, the same man is gone (the man called out
+    // by name answers the line instead).
+    let him = Them::Player(ids[3]);
+    let r = crowd::expand(
+        &w,
+        &room,
+        Reading {
+            hits: vec![Hit { on: Bloc::Room(Pos::Receivers).them(), item: Item::Room, how: How::Insulted }],
+            ..Reading::default()
+        },
+    );
+    let conv = said(sid, "Receivers, you quit in the fourth quarter. The door's right there.", r);
+    let t = conv.turn(&w, &room, &conv.said.reading);
+    let c = t.crowd.clone().expect("a room's turn");
+    assert!(c.walked.contains(&him), "{c:?}");
+}
+
+// ---------- group meetings GM3 ----------
+
+/// Every man in the room with a 10 in each trait his sign reads, so what
+/// he shows reads his take and nothing else.
+fn calm_room(w: &mut World, room: &Room) {
+    for i in crowd::players(w, room) {
+        let t = &mut w.people[i].player.personality.traits;
+        (t.ego, t.temper, t.professionalism) = (10, 10, 10);
+    }
+}
+
+fn shown(signs: &[crowd::Shown], x: Them) -> crowd::Shown {
+    *signs.iter().find(|s| s.who == x).expect("his sign")
+}
+
+#[test]
+fn each_man_shows_how_he_takes_it_as_his_makeup_lets_it() {
+    use crowd::Sign;
+    let (mut w, ids) = team(8);
+    let (sid, room) = meeting(&mut w);
+    calm_room(&mut w, &room);
+    let [warm, cold, pro] = [ids[1], ids[5], ids[2]].map(Them::Player);
+    let hits = vec![one(warm, How::Respected, 0.1), one(cold, How::Doubted, -0.1), one(pro, How::Respected, 0.03)];
+    let signs_now = |w: &World| {
+        let mut stands = Vec::new();
+        crowd::add_stands(&mut stands, &room, &hits);
+        crowd::signs(w, &room, sid, 1, &stands, &hits, &[], &[])
+    };
+    let signs = signs_now(&w);
+    assert!(matches!(shown(&signs, warm).sign, Sign::LeaningIn | Sign::Nodding), "{signs:?}");
+    // Rubbed the wrong way, he's guarded: arms folded, not eyes down.
+    assert_eq!(shown(&signs, cold).sign, Sign::ArmsFolded);
+    assert_eq!(shown(&signs, cold).why, crowd::Cause::Meeting);
+    // A man no line reached and nothing on his mind sits still, and his row
+    // says nothing more than that he's listening.
+    let still = shown(&signs, Them::Player(ids[3]));
+    assert_eq!(still.sign, Sign::Still);
+    assert_eq!(crowd::sign_words(&w, &still), None);
+    assert_eq!(crowd::sign_words(&w, &shown(&signs, cold)).as_deref(), Some("Arms folded"));
+    // Each standard deviation of professionalism hides 30% of it; temper
+    // shows more. The same man on the same roll, only his makeup changed.
+    let i = person(&w, ids[5]).unwrap();
+    w.people[i].player.personality.traits.professionalism = 17;
+    let hidden = shown(&signs_now(&w), cold);
+    assert_eq!(hidden.sign, Sign::ArmsFolded);
+    assert!((hidden.size / shown(&signs, cold).size - 0.4).abs() < 1e-3, "{hidden:?}");
+    w.people[i].player.personality.traits.professionalism = 10;
+    w.people[i].player.personality.traits.temper = 20;
+    let hot = shown(&signs_now(&w), cold);
+    assert!((hot.size / shown(&signs, cold).size - (1.0 + 0.2 * 10.0 / 3.5)).abs() < 1e-3, "{hot:?}");
+    // A true pro with something to show gives you nothing: a read too.
+    let i = person(&w, ids[2]).unwrap();
+    w.people[i].player.personality.traits.professionalism = 20;
+    let poker = shown(&signs_now(&w), pro);
+    assert_eq!((poker.sign, poker.why), (Sign::Nothing, crowd::Cause::Hides));
+    assert_eq!(crowd::sign_words(&w, &poker).as_deref(), Some("Gives you nothing"));
+    // Only a man well under the middle in professionalism pulls his hood
+    // up, and only when it's strongly cold: a real room has one or two.
+    let i = person(&w, ids[5]).unwrap();
+    w.people[i].player.personality.traits.temper = 10;
+    w.people[i].player.personality.traits.professionalism = 3;
+    assert_eq!(shown(&signs_now(&w), cold).sign, Sign::HoodUp);
+    // Stung, the same man looks at the floor: the hood shuts you out, and
+    // a man a line hurt doesn't.
+    let stung = vec![one(cold, How::Stung, -0.1)];
+    let mut st = Vec::new();
+    crowd::add_stands(&mut st, &room, &stung);
+    assert_eq!(shown(&crowd::signs(&w, &room, sid, 1, &st, &stung, &[], &[]), cold).sign, Sign::EyesDown);
+    w.people[i].player.personality.traits.professionalism = 7;
+    assert_eq!(shown(&signs_now(&w), cold).sign, Sign::ArmsFolded);
+    // The same meeting reads the same room every time it's replayed.
+    assert_eq!(signs_now(&w), signs_now(&w));
+}
+
+#[test]
+fn a_phone_out_can_be_the_portal_or_a_sick_parent() {
+    use crate::world::folk::claims::Kind as Point;
+    use crate::world::folk::life::{Event, Happening};
+    let (mut w, ids) = team(8);
+    let (sid, room) = meeting(&mut w);
+    calm_room(&mut w, &room);
+    let [looking, worried] = [ids[3], ids[7]].map(Them::Player);
+    for id in [ids[3], ids[7]] {
+        let i = person(&w, id).unwrap();
+        let t = &mut w.people[i].player.personality.traits;
+        (t.temper, t.ego) = (20, 20);
+    }
+    let i = person(&w, ids[3]).unwrap();
+    w.people[i].cal.lean = 0.95;
+    let today = w.today;
+    w.folk.life.events.push(Happening { id: ids[7], event: Event::ParentIll, date: today, told: false });
+    let signs = crowd::signs(&w, &room, sid, 0, &[], &[], &[], &[]);
+    let (a, b) = (shown(&signs, looking), shown(&signs, worried));
+    assert_eq!((a.sign, a.why), (crowd::Sign::PhoneOut, crowd::Cause::Portal), "{a:?}");
+    assert_eq!((b.sign, b.why), (crowd::Sign::PhoneOut, crowd::Cause::Life(Point::SickParent)), "{b:?}");
+    // The room sees the same phone; each man knows his own reason.
+    assert_eq!(crowd::sign_words(&w, &a), crowd::sign_words(&w, &b));
+    let card = crowd::sign_card(&w, &a).unwrap();
+    assert!(card.contains("phone out") && card.contains("portal"), "{card}");
+    let card = crowd::sign_card(&w, &b).unwrap();
+    assert!(card.contains("phone out") && card.contains("parent") && !card.contains("portal"), "{card}");
+    // A meeting that warms him puts the portal's phone away.
+    let hits = vec![one(looking, How::Reassured, 0.3)];
+    let mut stands = Vec::new();
+    crowd::add_stands(&mut stands, &room, &hits);
+    let after = crowd::signs(&w, &room, sid, 1, &stands, &hits, &signs, &[]);
+    assert_ne!(shown(&after, looking).sign, crowd::Sign::PhoneOut, "{:?}", shown(&after, looking));
+    let line = crowd::standouts(&w, &room, &signs, &after, &[], &[], &[]).unwrap_or_default();
+    assert!(line.contains("puts his phone away") || line.contains("slides his phone"), "{line}");
+    // Spoken to by name, a man puts his phone away whatever is on his mind,
+    // and it stays away for the rest of the meeting.
+    let to_him = vec![Sized {
+        hit: Hit { on: worried, item: Item::Pride, how: How::Respected },
+        trust: 0.0,
+        mood: 0.0,
+        faded: false,
+    }];
+    let named = crowd::signs(&w, &room, sid, 1, &[], &to_him, &signs, &[]);
+    assert!(
+        shown(&named, worried).named && shown(&named, worried).sign != crowd::Sign::PhoneOut,
+        "{:?}",
+        shown(&named, worried)
+    );
+    let line = crowd::standouts(&w, &room, &signs, &named, &[], &[], &[]).unwrap_or_default();
+    assert!(line.contains("puts his phone away") || line.contains("slides his phone"), "{line}");
+    let later = crowd::signs(&w, &room, sid, 2, &[], &[], &named, &[]);
+    assert!(
+        shown(&later, worried).named && shown(&later, worried).sign != crowd::Sign::PhoneOut,
+        "{:?}",
+        shown(&later, worried)
+    );
+    // A line to the room as a whole names nobody: the portal's phone stays out.
+    assert_eq!(shown(&later, looking).sign, crowd::Sign::PhoneOut);
+}
+
+#[test]
+fn the_captain_sits_as_he_feels_and_the_scene_names_who_stands_out() {
+    let (mut w, ids) = team(8);
+    let c = person(&w, ids[0]).unwrap();
+    (w.people[c].trust, w.people[c].mood) = (0.15, -0.5);
+    let mut s = Scene::new(Kind::TeamMeeting, w.today, "Your first team meeting");
+    s.team = Team::seat(&w);
+    let sid = scene::add(&mut w, s);
+    let s = w.folk.scenes.iter().find(|x| x.id == sid).unwrap().clone();
+    let room = group::room(&w, &s).expect("a room");
+    calm_room(&mut w, &room);
+    // A backup with the portal on his mind.
+    let i = person(&w, ids[6]).unwrap();
+    w.people[i].cal.lean = 0.95;
+    w.people[i].player.personality.traits.temper = 20;
+    let s = scene::open(&mut w, sid).expect("the meeting opens");
+    let all: Vec<String> = s.lines.iter().map(|l| l.text.clone()).collect();
+    assert!(all.iter().any(|l| l.contains("sits in the front row, arms folded")), "{all:?}");
+    // Your first line reaches neither: the captain's arms stay folded and
+    // the backup keeps checking his phone, named with who he is.
+    let leads = crowd::leaders(&w, Some(&s), &room);
+    let before = crowd::signs(&w, &room, sid, 0, &[], &[], &[], &leads);
+    let now = crowd::signs(&w, &room, sid, 1, &[], &[], &before, &leads);
+    assert_eq!(shown(&now, Them::Player(ids[0])).since, 0, "held since the opening");
+    let past = crowd::narration(&s);
+    let line = crowd::standouts(&w, &room, &before, &now, &leads, &[], &past).expect("someone stands out");
+    assert!(line.contains("hasn't unfolded his arms") || line.contains("still has his arms folded"), "{line}");
+    assert!(line.contains("linebacker,") && line.contains("phone"), "{line}");
+    // Never the man who answers the line.
+    let quiet = crowd::standouts(&w, &room, &before, &now, &leads, &[Them::Player(ids[0])], &past).unwrap();
+    assert!(!quiet.contains("arms"), "{quiet}");
+    // Never a sentence the meeting has heard.
+    let mut heard = past.clone();
+    heard.push(line.clone());
+    let again = crowd::standouts(&w, &room, &before, &now, &leads, &[], &heard).unwrap_or_default();
+    assert!(again.is_empty() || again.split(". ").all(|x| !line.contains(x.trim_end_matches('.'))), "{line} / {again}");
+    // A sign he holds is said once, in either words.
+    assert!(!again.contains("arms") && !again.contains("phone"), "{line} / {again}");
+    // Win him over and he unfolds his arms.
+    let hits = vec![one(Them::Player(ids[0]), How::Respected, 0.2)];
+    let mut stands = Vec::new();
+    crowd::add_stands(&mut stands, &room, &hits);
+    let later = crowd::signs(&w, &room, sid, 2, &stands, &hits, &now, &leads);
+    let line = crowd::standouts(&w, &room, &now, &later, &leads, &[], &heard).unwrap_or_default();
+    assert!(line.contains("unfolds his arms"), "{line}");
+}
+
+#[test]
+fn a_mans_sign_is_kept_line_to_line_and_the_guess_reads_what_you_saw() {
+    use crowd::Sign;
+    let (mut w, ids) = team(8);
+    let (sid, room) = meeting(&mut w);
+    calm_room(&mut w, &room);
+    // Every man is his own: the line reaches nobody, so each holds what he
+    // showed at the opening, and the talk keeps it.
+    let conv = said(sid, "Let's get to work.", Reading::default());
+    let t = conv.turn(&w, &room, &conv.said.reading);
+    let c = t.crowd.clone().expect("a room's turn");
+    assert_eq!(c.signs.len(), crowd::players(&w, &room).len());
+    conv.apply(&mut w, &t);
+    let o = store::open(&w, sid).unwrap();
+    // The men who answered looked up to speak (`a_man_who_answers_looked_up`).
+    let spoke: Vec<Them> = t.speaker.map(|x| x.0).into_iter().chain(c.second).collect();
+    assert_eq!(o.signs.len(), c.signs.len());
+    for (kept, shown) in o.signs.iter().zip(&c.signs) {
+        if spoke.contains(&shown.who) {
+            assert_eq!(kept.sign, Sign::Still, "{kept:?}");
+        } else {
+            assert_eq!(kept, shown);
+        }
+    }
+    assert!(o.signs.iter().all(|s| s.since <= 1), "{:?}", o.signs);
+    // The summary guesses from what you saw: a phone out, never a man who
+    // kept his face still however the meeting cooled him.
+    let [phone, still] = [ids[6], ids[4]].map(Them::Player);
+    let sh = |who: Them, sign: Sign, size: f32| crowd::Shown {
+        who,
+        sign,
+        with: None,
+        look: None,
+        why: crowd::Cause::Meeting,
+        since: 1,
+        size,
+        named: false,
+    };
+    if let Some(o) = w.folk.live.persona.open.iter_mut().find(|o| o.scene == sid) {
+        o.stands = vec![crowd::Stand { who: still, v: -0.08, up: None, down: None }];
+        o.signs = vec![sh(phone, Sign::PhoneOut, 0.2), sh(still, Sign::Still, 0.0)];
+    }
+    let all = crowd::summary(&w, store::open(&w, sid).unwrap()).join("\n");
+    let guess = all.lines().find(|l| l.contains("could be looking at the portal")).unwrap_or_default().to_string();
+    let name = |id: u32| w.people[person(&w, id).unwrap()].name.clone();
+    assert!(guess.contains(&name(ids[6])), "{all}");
+    assert!(!guess.contains(&name(ids[4])), "{all}");
+}
+
+#[test]
+fn a_man_who_answers_looked_up_so_his_next_sign_is_new() {
+    use crate::world::folk::persona::room::Seat;
+    use crowd::Sign;
+    let (mut w, ids) = team(8);
+    let (sid, room) = meeting(&mut w);
+    calm_room(&mut w, &room);
+    let him = Them::Player(ids[2]);
+    let other = Them::Player(ids[5]);
+    // He has been looking at the floor since the opening, and answers this
+    // line by name; another man keeps his eyes down and says nothing.
+    let conv = said(sid, "Marcus, what do you need from us?", Reading::default());
+    let mut t = conv.turn(&w, &room, &conv.said.reading);
+    t.speaker = Some((him, Seat::Listener));
+    if let Some(c) = t.crowd.as_mut() {
+        c.second = None;
+        for s in c.signs.iter_mut().filter(|s| s.who == him || s.who == other) {
+            (s.sign, s.since, s.size) = (Sign::EyesDown, 0, 0.2);
+        }
+    }
+    conv.apply(&mut w, &t);
+    let o = store::open(&w, sid).unwrap();
+    // He looked up to speak: what he shows next is new, so the scene never
+    // says he "still hasn't looked up"; the man who said nothing still has.
+    let kept = shown(&o.signs, him);
+    assert_eq!((kept.sign, kept.since), (Sign::Still, o.lines), "{kept:?}");
+    let quiet = shown(&o.signs, other);
+    assert_eq!((quiet.sign, quiet.since), (Sign::EyesDown, 0), "{quiet:?}");
 }
 
 // ---------- group meetings GM1 ----------
@@ -486,7 +779,7 @@ fn heard_as_and_the_scene_say_the_same_thing_with_its_direction() {
             None
         }
     });
-    let read = crowd::read(&w, &room, &hits, None);
+    let read = crowd::read(&w, &room, &hits);
     let overall = read.overall.expect("a line to the whole room reads the room first");
     assert!(matches!(overall, crowd::Overall::Split(_)), "{overall:?}");
     assert!(read.heard.starts_with(overall.heard()), "{}", read.heard);
@@ -500,7 +793,7 @@ fn heard_as_and_the_scene_say_the_same_thing_with_its_direction() {
     // A warm line that lands with everyone reads as landing, and names no
     // group that went with the room.
     let hits = hits_by(&w, &room, |_| Some((How::Respected, 0.02)));
-    let read = crowd::read(&w, &room, &hits, None);
+    let read = crowd::read(&w, &room, &hits);
     assert_eq!(read.overall, Some(crowd::Overall::Lands));
     assert!(read.groups.is_empty(), "{:?}", read.groups);
     assert_eq!(read.heard, "it landed with most of the room");
@@ -513,7 +806,7 @@ fn a_meeting_never_hears_the_same_line_twice() {
     let (_, room) = meeting(&mut w);
     // Under the bar: the room took it in quietly, every time.
     let hits = hits_by(&w, &room, |_| Some((How::Respected, 0.004)));
-    let read = crowd::read(&w, &room, &hits, None);
+    let read = crowd::read(&w, &room, &hits);
     assert_eq!(read.overall, Some(crowd::Overall::Quiet));
     assert!(read.quiet());
     let mut past: Vec<String> = Vec::new();

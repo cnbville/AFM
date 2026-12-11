@@ -114,9 +114,14 @@ fn in_high_school(w: &World, i: usize) -> bool {
 /// Whether you may call him today: Ok with how often the rule of the day
 /// lets you, Err with why not.
 pub fn call_rule(w: &World, id: u32) -> Result<CallLimit, String> {
-    you(w)?;
+    let j = you(w)?;
     let i = super::person(w, id).ok_or("No such player.")?;
     reachable(w, i)?;
+    // An NCAA case's weeks without recruiting calls (infractions lane IF5),
+    // yours as every program's (lane IF6).
+    if crate::world::infractions::case::no_calls(w, w.today).get(j).copied().unwrap_or(false) {
+        return Err("Your NCAA case bans recruiting calls for now. Write to him instead.".into());
+    }
     let calls = yours(w, id, CALL);
     if calls.contains(&w.today) {
         return Err("You've called him today. Give him a day.".into());

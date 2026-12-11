@@ -1708,6 +1708,21 @@ pub fn visit_rule(w: &World, i: usize, kind: VisitKind, d: Date) -> Option<Strin
                     ));
                 }
             }
+            // An NCAA case's cut on official visitors (infractions lanes IF5
+            // and IF6): what is left on the day, less the visits you have
+            // set before it.
+            if !lift && let Some(Some(left)) = crate::world::infractions::case::visits_left(w, d).get(j).copied() {
+                let set = w
+                    .front_office
+                    .college
+                    .visits
+                    .iter()
+                    .filter(|x| x.kind == VisitKind::Official && x.state == VisitState::Set && x.date >= w.today)
+                    .count() as u32;
+                if left <= set {
+                    return Some("Your NCAA case cut your official visits, and you have none left this year.".into());
+                }
+            }
         }
         VisitKind::Unofficial => {
             if !lift && !period.unofficial_visits() {

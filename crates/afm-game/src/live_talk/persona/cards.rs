@@ -521,10 +521,13 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
     let own = t.crowd.as_ref().is_some_and(|c| c.own);
     let group = matches!(room.channel, Channel::Group(_)) && !own;
     let wants = if group { Vec::new() } else { parts.wanting.wants(w, me) };
-    // The same for his history with you: in front of the room he answers
-    // for the team, so the card carries the team's history with you, not
-    // his own promises and talks.
-    let known_you = if group { talk::between::room(w).join(". ") } else { known_you };
+    // His history with you stays on his card in front of the room (group
+    // meetings GM3, item 5): a leader answering for the room keeps his own
+    // story beside the room's (`between::words` holds the team's history
+    // with you, `between::room`, and his own: his years here, the staffs
+    // he played for, the man you replaced). Before it the card carried the
+    // room's history alone, and every spokesman spoke as nobody in
+    // particular ("We've heard promises from this building before").
     let mut stakes = talk::stakes::stakes(w, s, me, &wants);
     // His hand (leverage lane LV1). In front of the room he answers for the
     // group, so no hand of his own.
@@ -541,6 +544,10 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
     if group {
         stakes.push(
             "You're answering in front of the room, for the group: what the room feels and will do, never your own role, snaps, money or contract"
+                .into(),
+        );
+        stakes.push(
+            "Your own story (your years here, the coaches you've played for, what's between you and the coach) colors how you speak for them: you speak as yourself, a man the room knows, never as nobody in particular"
                 .into(),
         );
     } else if own {
@@ -677,9 +684,19 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
         // game.
         own_game: if group { Vec::new() } else { own_game },
         known_you,
-        // In front of the room he answers for the group, never his own
-        // situation: no "Where you stand" of the man who speaks.
-        standing: if group { Vec::new() } else { talk::standing::spoken(w, me, him) },
+        // His own standing stays in front of the room (GM3, item 5): it
+        // colors how he speaks for the group, and the guard keeps his own
+        // asks off it.
+        standing: {
+            let mut v = talk::standing::spoken(w, me, him);
+            if group && !v.is_empty() {
+                v.push(
+                    "In front of the room this only colors how you speak for them: you never raise your own role, snaps, money, contract or future"
+                        .into(),
+                );
+            }
+            v
+        },
         stakes,
         leverage,
         respect: talk::leverage::respect_words(w, holder),
@@ -1196,7 +1213,7 @@ pub fn heard(w: &World, room: &Room, t: &Turn) -> String {
     // A room is read by its groups, once (group talks, item 8): never "on
     // the team" for each way it hit.
     if crowd::plays(room) {
-        parts.push(crowd::read(w, room, &t.hits, t.speaker.map(|x| x.0)).heard);
+        parts.push(crowd::read(w, room, &t.hits).heard);
         return parts.join("; ");
     }
     // The dodge's own hit is said above, not as a doubt on his word.
