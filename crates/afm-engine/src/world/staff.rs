@@ -484,11 +484,18 @@ pub(crate) fn hire(w: &mut World, coach: usize, employer: Employer, role: Role) 
     // The stories about his new team's staff move on today (sanity check
     // J3): a search answered, a raided staff filled.
     crate::world::storylines::decided::staff(w, employer);
+    // The commits he recruited at his old school decide (talk direction
+    // item 19).
+    super::follow_recruiter::hired(w, coach, employer);
 }
 
 /// Ends a coach's current job and records the stint.
 pub(crate) fn leave(w: &mut World, coach: usize, why: &'static str) {
     let year = w.year;
+    // The commits he recruited weigh following him (talk direction item 19).
+    if why == "left for another job" {
+        super::follow_recruiter::leaving(w, coach);
+    }
     let Some(job) = w.coaches[coach].job.take() else { return };
     // A hot seat ends with the job.
     hot_seat::clear(w, coach);
@@ -2270,7 +2277,8 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
                 if job.role == Role::HeadCoach
                     && let Employer::College(q) = job.employer
                 {
-                    super::recruiting::decommit_after_firing(w, q);
+                    let reopened = super::recruiting::decommit_after_firing(w, q);
+                    super::follow_recruiter::head_left(w, c, q, reopened);
                 }
             }
             c

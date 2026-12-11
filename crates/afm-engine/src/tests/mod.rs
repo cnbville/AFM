@@ -47,6 +47,7 @@ mod facilities;
 mod fans;
 mod finder;
 mod floor;
+mod follow_recruiter;
 mod following;
 mod fortunes;
 mod foundations;

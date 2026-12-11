@@ -613,6 +613,30 @@ pub fn call_commit(w: &mut World, id: u32) -> Result<String, String> {
     Ok(settle_waver(w, prog, k, d))
 }
 
+/// How likely a commit is to reopen when the coach who recruited him to
+/// `prog` leaves (talk direction item 19 reads it for every coach's move):
+/// a third of his bond is with that coach (`BOND`), a loyal kid holds on
+/// more, a call from the staff halves it and a family the program knows
+/// holds on more.
+pub(crate) fn reopen_chance(w: &World, prog: usize, i: usize, called: bool) -> f64 {
+    let pers = &w.people[i].player.personality;
+    let loyal = clamp(1.0 - 0.04 * (pers.love_of_game - 10.0) - 0.03 * (pers.coachability - 10.0), 0.5, 1.4);
+    let fam = people::family_of(w, i);
+    let known = standing::level(w, prog, fam) >= Level::Known;
+    BOND * loyal * if called { 0.5 } else { 1.0 } * if known { 0.7 } else { 1.0 }
+}
+
+/// The school a commit who reopened would follow his recruiter to: his new
+/// college, when it is near the level of the one he leaves and would take a
+/// kid of his stars.
+pub(crate) fn follow_to(w: &World, from: usize, to: Option<usize>, stars: u8) -> Option<usize> {
+    to.filter(|&q| {
+        q != from
+            && w.programs[q].prestige >= w.programs[from].prestige - 0.2
+            && stars as f64 <= 2.0 + (3.0 * w.programs[q].prestige).ceil()
+    })
+}
+
 /// A wavering commit decides: he holds, reopens, or follows his recruiter.
 fn settle_waver(w: &mut World, prog: usize, k: usize, d: Date) -> String {
     let x = w.ground.staff.wavers[k].clone();
@@ -625,11 +649,7 @@ fn settle_waver(w: &mut World, prog: usize, k: usize, d: Date) -> String {
         w.ground.staff.wavers[k].done = Some(0);
         return "It settled itself.".into();
     }
-    let pers = &q.player.personality;
-    let loyal = clamp(1.0 - 0.04 * (pers.love_of_game - 10.0) - 0.03 * (pers.coachability - 10.0), 0.5, 1.4);
-    let fam = people::family_of(w, i);
-    let known = standing::level(w, prog, fam) >= Level::Known;
-    let chance = BOND * loyal * if x.called { 0.5 } else { 1.0 } * if known { 0.7 } else { 1.0 };
+    let chance = reopen_chance(w, prog, i, x.called);
     let roll = crate::world::front_office::key(w, 0x3A7E_4000, x.id as u64);
     let name = q.name.clone();
     let stars = q.stars;
@@ -648,10 +668,7 @@ fn settle_waver(w: &mut World, prog: usize, k: usize, d: Date) -> String {
         Employer::College(q) if q != prog => Some(q),
         _ => None,
     });
-    let near = new.filter(|&q| {
-        w.programs[q].prestige >= w.programs[prog].prestige - 0.2
-            && stars as f64 <= 2.0 + (3.0 * w.programs[q].prestige).ceil()
-    });
+    let near = follow_to(w, prog, new, stars);
     let follows = near.is_some() && crate::world::front_office::key(w, 0x3A7E_4001, x.id as u64) < FOLLOW;
     let age = w.people[i].row_age();
     let school = w.programs[prog].real_name.clone();
