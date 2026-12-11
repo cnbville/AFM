@@ -1130,7 +1130,7 @@ Ha. Okay. That's fair, I guess. ~ loose
 Alright, alright. I hear you. ~ loose
 I've been in this league long enough to appreciate a straight answer. ~ nfl vet
 That's rare in this business. Thank you. ~ nfl
-I'll pass that along to my agent. He'll respect it too. ~ nfl
+I'll pass that along to my agent, who'll respect it too. ~ nfl
 That's more than my last coach ever told me. ~ vet
 Thank you. I'll tell them at home what you said. ~ hs young
 Okay. That makes sense for my recruiting too. ~ hs
@@ -7919,7 +7919,7 @@ Bruh. Say something. ~ young modern loose brash
 Okay. Whatever. ~ young brash
 Ha. Great talk, Coach. ~ loose brash
 I've had GMs listen better than that. ~ nfl vet
-I'll talk to my agent. He'll do something. ~ nfl
+I'll talk to my agent. Something will get done. ~ nfl
 Okay. I'll ask my position coach. ~ !nfl
 Yes {coach_sir}. I guess that's it. ~ south
 Okay. That's that, then. ~ midwest

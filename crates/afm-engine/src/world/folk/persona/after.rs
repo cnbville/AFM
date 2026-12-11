@@ -110,7 +110,10 @@ pub fn read(w: &World, scene: u32, him: Them, wants: &[Want]) -> After {
         top.swap(0, 1);
     }
     let mut lines: Vec<String> = Vec::new();
+    // Every line here is about the one across, in her, his or their words.
+    let pro = crate::world::pronoun::of(w, him);
     let mut push = |s: String| {
+        let s = pro.say(&s);
         if !s.is_empty() && !lines.contains(&s) {
             lines.push(s);
         }
@@ -132,7 +135,7 @@ pub fn read(w: &World, scene: u32, him: Them, wants: &[Want]) -> After {
     lines.truncate(4);
     let given: Vec<&str> = wants.iter().filter(|x| x.met).take(2).map(|x| vague(x.kind)).collect();
     if sharp >= PLAIN && !given.is_empty() {
-        lines.push(format!("You've given him some of it: {}", given.join(", ")));
+        lines.push(pro.say(&format!("You've given him some of it: {}", given.join(", "))));
     }
     let sure = if sharp >= SHARP {
         "A good read"

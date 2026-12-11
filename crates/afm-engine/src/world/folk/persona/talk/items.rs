@@ -46,28 +46,36 @@ pub fn want_words(k: WantKind) -> &'static str {
 /// Every item on his card, with its words, in a fixed order.
 pub fn items(w: &World, him: Them, wants: &[Want]) -> Vec<(Item, String)> {
     let mut out = Vec::new();
+    // The one across in her, his or their own words (`pronoun::of`).
+    let p = crate::world::pronoun::of(w, him);
     for (k, x) in wants.iter().enumerate() {
-        let met = if x.met { " (he has it)" } else { "" };
-        out.push((Item::Want(k as u8), format!("what he wants: {}{met}", want_words(x.kind))));
+        let met = if x.met { format!(" ({} {} it)", p.he(), p.has()) } else { String::new() };
+        out.push((
+            Item::Want(k as u8),
+            format!("what {} {}: {}{met}", p.he(), want_verb(p), p.say(want_words(x.kind))),
+        ));
     }
     out.push((Item::Life, life_words(w, him)));
     let Them::Player(id) = him else {
         // A coach on your ground or a recruit's family: what is between
         // you, from the one memory (Ground, GR62).
         if let Some(s) = crate::world::ground::card::talk_standing(w, him) {
-            out.push((Item::HisWord, format!("where you stand with him: {s}")));
+            out.push((Item::HisWord, format!("where you stand with {}: {s}", p.him())));
         }
         for (d, m) in crate::world::ground::card::talk_lines(w, him) {
-            out.push((Item::HisWord, format!("a moment he keeps ({}): \"{m}\"", claims::words::date_words(d))));
+            out.push((
+                Item::HisWord,
+                format!("a moment {} keep{} ({}): \"{m}\"", p.he(), p.s(), claims::words::date_words(d)),
+            ));
         }
         // Someone you're seeing remembers what you did (coach life lane
         // CL3: lane CL2's memory, read here first).
         if let Some(x) = crate::world::folk::dating::her_of(w, him) {
             for (d, m) in crate::world::folk::dating::moments(w, x) {
-                out.push((Item::HisWord, format!("a moment she keeps ({}): {m}", claims::words::date_words(d))));
+                out.push((Item::HisWord, format!("a moment {} keeps ({}): {m}", p.he(), claims::words::date_words(d))));
             }
         }
-        out.push((Item::Pride, "his pride".into()));
+        out.push((Item::Pride, format!("{} pride", p.his())));
         return out;
     };
     let Some(i) = folk::person(w, id) else { return out };
@@ -112,19 +120,31 @@ pub fn items(w: &World, him: Them, wants: &[Want]) -> Vec<(Item, String)> {
     out
 }
 
+/// "wants", or "want" for two people as one.
+fn want_verb(p: crate::world::pronoun::Pro) -> &'static str {
+    if p.they { "want" } else { "wants" }
+}
+
 /// The most things he told you about his life named on his item.
 pub const LIFE_TOLD: usize = 5;
 
 /// His life item (personal talk): his life away from football, and the
 /// newest things he has told you of it, so the ear hears you remember.
 fn life_words(w: &World, him: Them) -> String {
+    let p = crate::world::pronoun::of(w, him);
     let told: Vec<String> =
         super::store::shared(w, him).into_iter().filter(|(yours, _)| !yours).map(|(_, x)| folk::plain(&x)).collect();
     let newest: Vec<String> = told.iter().rev().take(LIFE_TOLD).rev().cloned().collect();
     if newest.is_empty() {
-        "his life away from football".into()
+        format!("{} life away from football", p.his())
     } else {
-        format!("his life away from football; what he has told you of it: {}", newest.join("; "))
+        format!(
+            "{} life away from football; what {} {} told you of it: {}",
+            p.his(),
+            p.he(),
+            p.has(),
+            newest.join("; ")
+        )
     }
 }
 
@@ -159,21 +179,27 @@ pub fn short(w: &World, him: Them, item: &Item) -> String {
                 })
                 .unwrap_or_default()
         }
-        Item::Pride => "his pride".into(),
+        Item::Pride => format!("{} pride", pro(w, him).his()),
         Item::Promise(k) => w.folk.promises.get(*k as usize).map_or("your promise".into(), |p| {
             let x = p.words();
             if x.starts_with("that ") { format!("your promise {x}") } else { x }
         }),
-        Item::Friend(f) => folk::person(w, *f).map_or("his friend".into(), |j| w.people[j].name.clone()),
-        Item::Family => "his family".into(),
-        Item::HisWord => "what he told you".into(),
-        Item::Life => "his life".into(),
+        Item::Friend(f) => {
+            folk::person(w, *f).map_or(format!("{} friend", pro(w, him).his()), |j| w.people[j].name.clone())
+        }
+        Item::Family => format!("{} family", pro(w, him).his()),
+        Item::HisWord => format!("what {} told you", pro(w, him).he()),
+        Item::Life => format!("{} life", pro(w, him).his()),
         Item::Room => "the team".into(),
         Item::Group(c) => super::super::crowd::Bloc::from_code(*c)
             .map_or("the team".into(), |b| b.words(super::super::crowd::level(w))),
         Item::Manner => "how you said it".into(),
         Item::Want(_) => String::new(),
     }
+}
+
+fn pro(w: &World, him: Them) -> crate::world::pronoun::Pro {
+    crate::world::pronoun::of(w, him)
 }
 
 /// A point of your school's case to a recruit (`Family::Pitch`), by key.

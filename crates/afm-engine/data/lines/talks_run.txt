@@ -1435,7 +1435,7 @@ Time to take it out on some linemen. ~ nfl rusher
 Snapper's a quiet job. I'll be quiet. ~ nfl snapper
 This is exactly why vets don't trust coaches. ~ nfl vet brash
 Rookie mistake, coming in here. ~ nfl rookie young
-Hope the owner knows how his coach treats people. ~ nfl ego brash
+Hope the owner knows how this coach treats people. ~ nfl ego brash
 Nobody on the practice squad gets a vote. Fine. ~ nfl psquad quiet
 Just keep my name off the inactive list. ~ nfl shaky
 My bad for asking. See you at walkthrough. ~ nfl humble
@@ -11793,7 +11793,7 @@ Sorry, was in the weight room with the JV guys. ~ hs
 Had to ask my teacher to let me out a few minutes early. ~ hs
 Junior year's been a lot. Okay, I'm here. ~ hs junior
 Cafeteria had a long line, so I skipped it. What's up? ~ hs young
-The trainer let me go after he finished taping. ~ hs
+The trainer let me go after taping. ~ hs
 I've been waiting in the hallway a few minutes. All good. ~ hs
 Coach, I've got a chem test tomorrow. Can we be quick? ~ hs young
 Told my buddies I'd catch up with them after. Go ahead. ~ hs
@@ -19131,7 +19131,7 @@ I'm a low-key guy, and money's the one thing I'll bring up. ~ nfl quiet
 Money's the last thing I want to talk about. Still, let's go. ~ nfl humble
 I'm not a big spender. The deal's fine with me. What's up? ~ nfl humble steady
 I've got a budget and an advisor. Ask what you need. ~ nfl steady pro
-My advisor handles most of it. I can have him call if that's easier. ~ nfl pro
+My advisor handles most of it. I can have my advisor call if that's easier. ~ nfl pro
 I put most of it away. I just want the deal to be fair. ~ nfl steady
 I won't lie, the check goes fast with me. Is somebody concerned? ~ nfl loose
 Where I came from, nobody had a cushion. Now everybody wants a piece of mine. ~ nfl shaky

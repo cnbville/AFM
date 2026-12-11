@@ -187,7 +187,7 @@ Each is in `GAPS.md`; nothing was built.
 
 **Logic**
 - **AI recruiting's reach is at real overall but wrong in its mix** (medium): the 500-1,000-mile band a third short, the top 10 reaching far and skipping the middle, the Group of 5 too local, small talent states' programs too local. NR15's measured "before".
-- **FBS classes lean on 2-stars** (medium): 57% of FBS scholarship signees are 2-stars or unrated (real 16%); 40% of 3-stars take no FBS scholarship. Not traced.
+- **FBS classes lean on 2-stars** (medium): 57% of FBS scholarship signees are 2-stars or unrated (real 16%); 40% of 3-stars take no FBS scholarship. Traced 2026-12-11: mostly S5's speed floors filling the 3- and 4-star tiers, fixed (`docs/trials/fbs-two-stars-trace.md`).
 - **AI staffs read upside only through the services** (medium-high, already logged): measured here (the eye adds 0.02-0.04 of correlation with the ceiling past the projection once prestige is out; gems flat; first contact by eye at chance).
 - **Stars against the draft** (low, already logged): measured here (low-rated 17% of picks, real 24%; late bloomers start 43% out of state, real 63%).
 

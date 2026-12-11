@@ -230,7 +230,7 @@ screens.fo_talk = async (a) => {
         <small class="sub">Minimum for his seasons ${foM(t.minimum)} · cap ${foM(t.cap)} · your room ${foM(t.room)} this year, ${foM(t.room_next)} next.</small>
       </div>
       <div style="display:grid;gap:18px">
-        ${aiSayBox(t, "fo:" + t.id, { wrap: "panel", hand: true, preset: { cmd: "fo_say", args: { desk: "contract", id: t.id }, limit: 400 }, words: { title: t.agent ? "Say it to his agent" : "Say it to him", ph: "Type your offer and your reasons. It goes on a call, where he answers.", foot: "The boxes on the left still work.", btn: "Call and say it" } })}
+        ${aiSayBox(t, "fo:" + t.id, { wrap: "panel", hand: true, preset: { cmd: "fo_say", args: { desk: "contract", id: t.id }, limit: 400 }, words: { title: t.agent ? "Say it to his agent" : "Say it to him", ph: `Type your offer and your reasons. It goes on a call, where ${pronoun(t.agent).he} answers.`, foot: "The boxes on the left still work.", btn: "Call and say it" } })}
         <div class="panel"><h2>What you know <small title="Your own rating: it reads agents' claims and sets how far you can push">${linkTo("you", {}, `Your negotiating ${t.negotiating}/20`)}</small></h2>
           <div class="kv"><dt>His market</dt><dd>${foM(t.market[0])} to ${foM(t.market[1])} a year <small class="sub">· your cap manager's read</small></dd>
           ${ask ? `<dt>His agent asks</dt><dd><b>${ask.years} ${ask.years === 1 ? "yr" : "yrs"}, ${foM(ask.apy)} a year</b>, ${foPct(ask.gtd)} guaranteed${ask.start ? ", a starting job" : ""}</dd>` : ""}

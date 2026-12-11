@@ -121,7 +121,7 @@ My family planned around what you told us. Now I'm sitting here wondering what I
 I didn't ask for special treatment, Coach. You promised {promise}, and that's all I'm holding onto.
 Tell me the honest version. I'd rather hear it from you than find out in a meeting with the registrar. ~ college
 I trusted you, Coach, and I'm not gonna pretend it doesn't sting. You said {promise}.
-Up north we say a man keeps his word, Coach. You said {promise}, and I'm not sure you still see it that way. ~ college northeast
+Up north we say your word is your word, Coach. You said {promise}, and I'm not sure you still see it that way. ~ college northeast
 I put in the hours in study hall, Coach. You said {promise}, so I thought the work counted. ~ college west
 
 @key promise.broken.building
@@ -194,7 +194,7 @@ It's tough to hear you backed off what you told me. I'll be honest about that.
 I've got a lot of respect for you, {coach}. That's why this stings so much.
 You promised me, {coach}. That's the part I can't get past.
 When you told me {promise}, I thought I'd earned it. Maybe I was wrong.
-Hard to hear that from the man who gave me his word, {coach}.
+Hard to hear that from the {coach_man} who gave me {coach_his} word, {coach}.
 You told me {promise}, and now I can't tell if anything you say is real.
 I don't want to be the guy who complains, {coach}, but I'm asking for an explanation.
 Coach, my confidence took a hit when I heard that. You owe me a straight answer.
@@ -306,7 +306,7 @@ You told me {promise}. Let's be honest about why that changed, {coach_sir}.
 I'd like the reason straight from you, {coach}. You said {promise} and I trusted it.
 Coach, I came to this {team} team because you said {promise}. That's the honest truth.
 Honest answer, I did expect more from you. You said {promise}. ~ humble
-I'm not going to lie, {coach}, I thought you were a man of your word. You said {promise}. ~ pro
+I'm not going to lie, {coach}, I thought you were a {coach_man} of your word. You said {promise}. ~ pro
 You said {promise} and I'm supposed to just act like that didn't happen? ~ brash hot
 {coach}, you told me {promise} and I believed you. That's a hard thing to unbelieve. ~ quiet
 Money's not the point for me, {coach}. You said {promise}, and now I don't know who to trust. ~ leader
@@ -339,12 +339,12 @@ This is the first time a coach has told me {promise} and then taken it back. ~ c
 Tell me straight, {coach}, because the locker room is already asking. You told me {promise}. ~ nfl vet
 Man, I've been in this league long enough to know words are cheap, but you told me {promise} and I believed it. ~ nfl vet
 Coach, I'm not trying to make this a fight. You said {promise} and I'm hearing something different now. ~ college humble
-Can we talk about it man to man? You said {promise} and nothing I've done since has changed that. ~ nfl vet
+Can we talk about it face to face? You said {promise} and nothing I've done since has changed that. ~ nfl vet
 Coach, you said {promise} and my family planned their whole season around it. ~ college
 That's not what I signed up for when you said {promise}. ~ hs junior
 Last thing I want is to be the guy who believed a coach too easily. You said {promise}. ~ college
 Man, I've been grinding every rep since you told me {promise}, so help me understand what happened. ~ nfl ego
-I'll be honest with you, {coach}, I thought you were a man of your word. ~ college loyal
+I'll be honest with you, {coach}, I thought you were a {coach_man} of your word. ~ college loyal
 When you said {promise}, I took it to the bank. I didn't expect to be sitting here with nothing. ~ college walkon
 {coach}, I'm asking for a straight answer. You told me {promise}, and I'd like to know why it changed. ~ college senior
 
@@ -947,7 +947,7 @@ You gave us your word, {coach}. We're taking it at face value. ~ south
 Be honest with him if it changes. He can handle the truth. ~ calm
 We respect you saying it straight, {coach}. Keep it straight. ~ midwest
 Coach, we've been around enough to hear the words. Now show us. ~ northeast
-Back home, a man's word is his bond. Don't disappoint us, {coach}. ~ texas
+Back home, your word is your bond. Don't disappoint us, {coach}. ~ texas
 Thank you, {coach}. We'll come back and ask you about it. ~ calm
 We heard you say that, {coach}. We'll remember it. ~ absent
 That's what we wanted to hear. Now we want to see it. ~ parent
@@ -1647,7 +1647,7 @@ Good on you, {coach}. You didn't blow smoke about the money. ~ nfl competitor
 Kept the deal, kept my head down, kept grinding. Thanks for the word. ~ nfl steady
 {coach_sir}, the number's right where you said it would be. Thank you. ~ nfl pro
 That contract is the reason I'm staying loyal to this {team} locker room. ~ nfl loyal
-When a coach keeps his word on money, the whole room notices. Thanks. ~ nfl leader
+When a coach keeps a promise on money, the whole room notices. Thanks. ~ nfl leader
 Felt like you'd forgotten about the deal, but you didn't. Appreciate it. ~ nfl quiet
 I was ready to walk, and then the money came through. Thanks, {coach}. ~ nfl hot
 Got the signed copy, {coach}. Thanks for sticking to what you promised. ~ nfl
@@ -1700,7 +1700,7 @@ I don't take that lightly, Coach. You came through.
 Honest word from you, honest result. Thanks, {coach}.
 This helps me more than you know. Appreciate you.
 I'm proud you stuck to it, Coach. Thanks.
-You're a man of your word, {coach}. I see that now.
+You're a {coach_man} of your word, {coach}. I see that now.
 That's all I wanted, Coach. Thank you for it.
 Got it, and I'm thankful. You came through for me.
 It means I can trust what you say. Thanks, Coach.
@@ -1858,7 +1858,7 @@ I'm not going to forget you did what you told me.
 Thanks for remembering what you promised me, Coach.
 Coach, I know that wasn't easy to set up. Thank you.
 You kept it, Coach, and I'm going to earn it back to you.
-It's a good feeling when the coach does what he says.
+It's a good feeling when the coach does what {coach_he} says.
 I appreciate the trust, Coach. I'll make it count.
 Thank you for holding up your end, Coach.
 Coach came through on that. Glad to be in this program.
@@ -2476,7 +2476,7 @@ I came here because you said {promise}, so I need to know if that changed. ~ col
 Coach, the guys in the building keep saying a different thing than what you said to me. ~ nfl
 Honestly, {coach_sir}, I walked in here because you said {promise} and I need to hear it from you. ~ nfl
 I've been on the practice squad long enough to know when a promise is getting soft. You said {promise}. ~ nfl psquad
-Coach, my agent is asking me what you told me, and I told him you said {promise}. ~ nfl
+Coach, my agent is asking me what you told me, and all I can say is you said {promise}. ~ nfl
 I came to this {team} team on your word, Coach, and right now that word feels shaky. ~ nfl
 I'm a rookie, Coach, and you told me {promise}. Did something change I don't know about? ~ nfl rookie
 Coach, I'd rather hear bad news from you than find out from the group chat. You said {promise}. ~ nfl modern
@@ -2550,7 +2550,7 @@ I'm not asking for a miracle, Coach. You said {promise}, so where's the first st
 Coach, you said {promise}, and I've been patient, but patience has a deadline and I'm getting close. ~ college senior
 Every week I wake up hoping, and every week the depth chart says no. You said {promise}. ~ nfl rookie
 I hit my numbers in camp, Coach, and my name still isn't on the first unit. You said {promise}. ~ nfl psquad
-My agent keeps asking what the plan is, Coach, and I can't give him anything. You told me {promise}. ~ nfl vet
+My agent keeps asking what the plan is, Coach, and I've got nothing to give. You told me {promise}. ~ nfl vet
 My film from last season should have earned me more than this. You said {promise}, and it isn't there. ~ nfl ego
 The practice squad is a long way from where you said {promise}. Be honest with me about how far. ~ nfl psquad hot
 I'm not trying to make this a fight, {coach}. You said {promise}, and right now that's the only thing I'm holding onto. ~ college loyal
@@ -2602,7 +2602,7 @@ I need to hear it from you, {coach_sir}. You said {promise}, and I'm already beh
 The practice squad guys are running the new looks and I'm not. You said {promise}, Coach. ~ nfl psquad
 Coach, I've got a family watching this. You said {promise} and I'd like to know if that still holds. ~ nfl vet
 I'll do whatever this {team} team asks, {coach}, but you told me {promise}. ~ nfl leader
-My agent asked me what the coaching staff promised, and I didn't know what to tell him. You said {promise}. ~ nfl vet
+My agent asked me what the coaching staff promised, and I didn't have an answer. You said {promise}. ~ nfl vet
 I signed on because you told me {promise}. Did something change I don't know about? ~ nfl rookie
 Coach, the practice squad guys say the scheme is locked in. You said {promise}, so which is it? ~ nfl psquad
 You promised me {promise}, {coach}. I'm not asking to be the star, just to know where I stand. ~ nfl humble
@@ -2882,7 +2882,7 @@ I know it's a business, {coach}. I just thought you were different. ~ nfl humble
 Money's the one thing you can't talk your way out of. ~ nfl vet
 You wanted me here when you said {promise}. Now I'm the problem? ~ nfl ego
 I'll keep my head down, but I'm not forgetting this. ~ nfl quiet
-Rookie year, you take a coach at his word. I'm learning that the hard way. ~ nfl rookie
+Rookie year, you believe whatever a coach tells you. I'm learning that the hard way. ~ nfl rookie
 You're saying the money changed. My word to my family didn't. ~ nfl loyal
 I'm a pro, {coach}, so I'll show up. Just stop pretending it was my doing. ~ nfl pro
 You said {promise}, {coach_sir}. Who's going to pay for that? ~ nfl brash
