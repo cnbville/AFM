@@ -35,11 +35,10 @@ Agreed 2026-12-06 (decisions section 40, `docs/design/talk-arguments.md`). WA1 (
 
 ## 2c. Group meetings that feel alive (GM1-GM5)
 
-Agreed 2026-12-10, 21:47 UTC ("agree on all"; decisions section 46, `docs/design/group-meetings.md`). One fresh thread each, in this order. GM1 (the fixes and the screen) merged 2026-12-11 (PR 1040) and left the table. GM2 (questions from what's at stake) merged 2026-12-11 (PR 1088) and left the table. GM5 (your position coach speaks in his room, your staff along the wall) merged 2026-12-11 (PR 1078) and left the table; its proxy picks are in the spec, Cain to confirm.
+Agreed 2026-12-10, 21:47 UTC ("agree on all"; decisions section 46, `docs/design/group-meetings.md`). One fresh thread each, in this order. GM1 (the fixes and the screen) merged 2026-12-11 (PR 1040) and left the table. GM2 (questions from what's at stake) merged 2026-12-11 (PR 1088) and left the table. GM5 (your position coach speaks in his room, your staff along the wall) merged 2026-12-11 (PR 1078) and left the table; its proxy picks are in the spec, Cain to confirm. GM3 (body language, the spokesman's own story) merged 2026-12-11 (PR 1084) and left the table; its proxy picks are in the spec, Cain to confirm.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| GM3 | Body language, the spokesman's own story | Not started | Nothing (GM1 merged) |
 | GM4 | A typed meeting moves the portal lean, everyone who held back comes, the word gets out, the men who weren't there | Not started | Nothing (GM2 merged) |
 
 ## 2d. Talks with a person (TD1-TD15)
