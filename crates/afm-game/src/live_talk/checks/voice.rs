@@ -117,6 +117,8 @@ impl SetVoice {
             care: self.care,
             may_name: self.may_name.iter().map(|n| Tagged { tag: n.tag.clone(), text: n.text.clone() }).collect(),
             released: self.released.clone(),
+            could: Vec::new(),
+            could_most: 0,
             ending: String::new(),
             weighed: Vec::new(),
             heard: Vec::new(),

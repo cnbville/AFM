@@ -423,6 +423,25 @@ pub struct Say {
     /// why, the jab beside it, his take on a promise and what is still open
     /// for him. The voice says it in its own words, never as stock lines.
     pub weighed: Vec<String>,
+    /// What he could tell you of his life this turn, his to pick (talk
+    /// direction lane TD5, item 9): the game's decisions stay in `released`;
+    /// these are kept as told only once he has said them
+    /// (`store::tell`), so what he leaves out stays his to tell another day.
+    pub could: Vec<Could>,
+    /// About how many of them he'd tell at once, by his openness
+    /// (`home::how_many`): the voice's guide, and what is kept when the
+    /// voice can't say which it used.
+    pub most: u8,
+}
+
+/// One thing he could tell you of his life (talk direction lane TD5): who
+/// would tell it (his mother's life is hers, lane WA2), its kind and its
+/// words.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Could {
+    pub who: Them,
+    pub key: u16,
+    pub words: String,
 }
 
 /// What the game made of an argument (talk arguments, items 1 to 5, lane
@@ -603,9 +622,6 @@ pub struct Turn {
     pub committed: Vec<(crate::world::folk::commit::Commitment, crate::world::folk::commit::Took)>,
     /// How each man in the room took your manner (coach voice), sized.
     pub manner: Vec<(Them, super::manner::Took)>,
-    /// What he told you about his life for the first time this line
-    /// (personal talk, item 7): by kind, with its words.
-    pub shared: Vec<(u16, String)>,
     /// Something personal landed this line (item 8).
     pub personal: bool,
     /// He went short on his troubles, asked too soon.

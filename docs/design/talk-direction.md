@@ -1,6 +1,6 @@
 # Talks with a person, not a checklist
 
-Design, 2026-12-10 (thread "Make talks human, not checklists"). Cain agreed to the problem at 22:43 UTC ("it does") and to all fourteen items at 23:20 UTC ("agreed"). Every size and the lanes are proposed, not confirmed. TD2 built 2026-12-11 (section 6, "TD2 built"); the rest not built. Items 15 to 28 (section 12) were the night's proxy picks on 2026-12-11, and Cain confirmed all of them at 11:16 UTC ("it's fine").
+Design, 2026-12-10 (thread "Make talks human, not checklists"). Cain agreed to the problem at 22:43 UTC ("it does") and to all fourteen items at 23:20 UTC ("agreed"). Every size and the lanes are proposed, not confirmed. TD2 built 2026-12-11 (section 6, "TD2 built"); TD5 built 2026-12-11 (section 6, "TD5 built"); the rest not built. Items 15 to 28 (section 12) were the night's proxy picks on 2026-12-11, and Cain confirmed all of them at 11:16 UTC ("it's fine").
 
 ## 1. Cain's words
 
@@ -233,6 +233,22 @@ Claude's picks, proposed, not confirmed:
 6. No new ear topic: a plain question on his coaching reads as his character, and his character, asked of a coach about himself, answers from his coaching. He gives his strengths first, so a man holding back gives the safe half; a coach of yours or one you're interviewing answers straight (his pride picks the flaw, not whether he answers). The real ear read Cain's own line as his football in two of seven replays, so a man you're interviewing asked about his football with no one named answers the same: in an interview his football is his coaching.
 7. Your staff's read goes under his answer for only what he named (`coaching::read_words`): a weak spot he kept stays unread there. The same note isn't said twice in a talk.
 8. The card's section is on for every coach in a one-on-one; a group talk, your position coach in his room and a reference call (he talks about the other man) drop it.
+
+### TD5 built (2026-12-11)
+
+Items 9 and 10, in `home::answer` (what he could tell), `talk::home_turn` and `ear::Say::could` (his to pick from), the voice's card ("What you could share about your own life", `cards.rs`), the voice's JSON (`shared`, `asked_back`, `voice::picks`), `store::tell` (only what he said is kept) and `Open.asked_back` (his question back, on the ear's card for your next line); how it works in `docs/reference/how-it-works/live-talks.md`, "He chooses what to say, and asks you back". The cause: every bit of his life the game released went under "say all of it, add nothing" and was kept as told before he spoke, and nothing let him ask back.
+
+Claude's picks, proposed, not confirmed:
+
+1. What he could share is his life only (`home`): the game's other answers (what he knows, a yes or a no, a number, a lie, a refusal) stay its decisions, and his wants stay their own section on his card, which lane TD3 changes.
+2. The game still chooses what he would tell (named first, never deeper than he goes with you); he chooses among them. At most six on the card (section 11), one when he went short; "about N" from his openness as today (`how_many`: 1, 2 or 3), fewer if that's him.
+3. When the voice can't say which he told (a failed call, the chips, a reply from before it), the first as many as he'd tell at once are said plainly and kept, as before.
+4. A question back is by what it's about: your family, your life away from football, how the job is going, your team, how you see something you raised. It counts only when his line still asks a question after the filters, never on his last line and never in a room.
+5. Your next line is heard as its answer: on the ear's card as his question on the table, on his card as "He answered what you asked him back". Ignored, it costs half a dodge (`BACK_DODGED` 0.5), since it's a personal question, not his business.
+6. When the voice asks back is the voice's choice inside its rule (after he's answered, when a man in his place would, never on most lines, never to steer to his business); the game doesn't size how often.
+7. His life's facts are on his card once: the surface he isn't offered this turn stays as background he doesn't tell yet, never a second list under "share it when it comes up".
+
+Replays on the real model (2026-12-11, the project folder's `afm/td5-replays-2026-12-11/`): Cain's four Finley lines word for word, then his first line five more times, and a three-line family talk. Asked "tell me a bit about you", the receivers coach gave a short snapshot (from Ohio, his wife, his daughter, church, how he came up) in two or three sentences, never a recital, and on the later lines answered his weakest point, took the coordinator news and said what he wants with no family on them. On a broad question the model tells three or four of his things even when the card's guide says one for a man that guarded (`GAPS.md`), and once named a fact in `shared` it didn't say. Asked how his family was, he asked back about yours ("How about yours?"), and your answer was heard on his life; once it marked "Where do you want to start?" as a question back about your family.
 
 ## 7. Rules this replaces
 

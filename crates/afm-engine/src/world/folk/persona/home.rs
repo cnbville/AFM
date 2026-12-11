@@ -50,9 +50,15 @@ pub struct Bit {
 /// A personal answer: what he says, what's new, and how the question went.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Said {
+    /// What the game decided he says: he told you already, nothing is new,
+    /// he goes short.
     pub released: Vec<String>,
-    /// The things told for the first time, by key, with their words.
+    /// What he could tell you for the first time, by key, with their words:
+    /// his to pick from (talk direction lane TD5, item 9), what the question
+    /// names first, at most `SHARE_MAX`.
     pub new: Vec<(u16, String)>,
+    /// About how many of them he'd tell at once (`how_many`).
+    pub most: usize,
     /// The question asked again what he already told you.
     pub again: bool,
 }
@@ -266,6 +272,10 @@ pub fn depth(w: &World, him: Them) -> Layer {
 }
 
 /// How many things he tells you about his life for one question.
+/// The most things of his life on his card at once, his to pick from (talk
+/// direction lane TD5, item 9). Proposed, not confirmed.
+pub const SHARE_MAX: usize = 6;
+
 pub fn how_many(open: f64) -> usize {
     1 + usize::from(open >= 0.95) + usize::from(open >= 1.2)
 }
@@ -905,9 +915,10 @@ pub struct Asked<'a> {
 }
 
 /// His answer to a question about his life away from football: what the
-/// question names first, then what he hasn't told you yet, as many as his
-/// openness gives, never deeper than he goes with you (his troubles only
-/// when the question names them).
+/// question names first, then what he hasn't told you yet, never deeper
+/// than he goes with you (his troubles only when the question names them).
+/// He picks what he tells from them (talk direction lane TD5): about as
+/// many as his openness gives, one when he went short.
 pub fn answer(w: &World, him: Them, question: &str, q: Asked) -> Said {
     let (told, closed) = (q.told, q.closed);
     let all = bits(w, him);
@@ -938,7 +949,7 @@ pub fn answer(w: &World, him: Them, question: &str, q: Asked) -> Said {
         rest.sort_by_key(|b| b.layer);
         pick.extend(rest);
     }
-    pick.truncate(n);
+    pick.truncate(if closed { 1 } else { SHARE_MAX });
     // The same general question again in one talk, in the same words or
     // with nothing left he'd tell you: you weren't listening. A new part of
     // his life is never asking again (item 3).
@@ -956,10 +967,8 @@ pub fn answer(w: &World, him: Them, question: &str, q: Asked) -> Said {
         });
         return out;
     }
-    for b in pick {
-        out.released.push(b.words.clone());
-        out.new.push((b.key, b.words.clone()));
-    }
+    out.most = n.min(pick.len());
+    out.new = pick.into_iter().map(|b| (b.key, b.words.clone())).collect();
     out
 }
 
