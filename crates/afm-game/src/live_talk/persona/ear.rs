@@ -109,6 +109,8 @@ HOW TO READ
 - The setting decides what words do. The card says where you are (a one-on-one, a recruit's home, a draft interview, a call with another club, the boss's office), who is across, who else is there and what is on the table. Hear the line as that person in that room hears it.
 - Every act you list is something the game will act on: a question is answered from what he really knows, a claim is checked against the world, an offer is weighed, a promise is held against the coach later, a request is weighed and carried out, a decision happens to him. List an act only when the coach really does that thing in this line. When no act fits, list none: the hits carry how he took it.
 - Only what is done now, as said. Weighing, wondering or saying what he might do is not doing it. Telling the listener what is going to happen to him is doing it: softening or regretful words do not undo it.
+- One stretch of words can do two things at once. A promise, an offer, a jab, a remark or a question can rest on a fact the game can check that the coach gives as a reason, said outright or taken as given (who else has offered him or promised him the same, the level his other schools are at, whether young men play there): that fact is a claim of its own, listed beside the other act. So is a rule the coach says his program lives by, said as how it is (who plays there and why): its record can show it. A fact the coach only answers, matches, asks about or sends someone to look into is no claim (another school's money he says he can match, the reason for a man's mistakes), and nor is the coach's own promise put as a fact.
+- A fact the coach gives to win the listener over is said for one of his wants, whether or not the coach names it: its speaks_to is the want on the card it bears on most.
 - The card lists the people (p1 is the person across; in a team talk p1 is the whole room) and his real items (c1, c2...). Use only tags on the card. Whenever an act is about someone the card names, about is his tag, however the line names him.
 
 ACTS (what the line does, in order; one act per thing done)
@@ -168,7 +170,7 @@ TOPICS (a question's subject; the game answers from what he knows on it)
 - ScoutFile: a scouting file and its grades. Grapevine: who told whom what. HisWord: what he told the coach before and whether it was true.
 - Nothing: no subject, or something nobody in his place would know.
 
-CLAIMS (a claim's kind): depth_rank (his place on the depth chart), ahead_of_him (who is ahead of him), role (the job he has on the team), snaps_share, touches, nil_amount (an NIL figure), money (pay, a budget, money figures), injury (a man's injury), status (signed, eligible, qualified, healthy, on the roster), stat (a number from games or school: yards, a GPA, a graduation rate), off_field (conduct away from football: arrests, trouble, community work), interest (who is interested in a man), record (a program's results and record: wins, titles, a top-ten defense, a recruiting class's rank, its draft picks), offers (a recruit's own scholarship offers: how many, from which schools or levels, whose offer is the only one at a level), ranking (a recruit's own stars and his ranking with the recruiting services, unranked included), young_players (whether a program plays young players at his position: freshmen and sophomores who start or play).
+CLAIMS (a claim's kind): depth_rank (his place on the depth chart), ahead_of_him (who is ahead of him), role (the job he has on the team), snaps_share, touches, nil_amount (an NIL figure), money (pay, a budget, money figures), injury (a man's injury), status (signed, eligible, qualified, healthy, on the roster), stat (a number from games or school: yards, a GPA, a graduation rate), off_field (conduct away from football: arrests, trouble, community work), interest (who is interested in a man who is no recruit: a pro's or a coach's suitors; a recruit's are offers), record (a program's results and record: wins, titles, a top-ten defense, a recruiting class's rank, its draft picks), offers (a recruit's own offers and the schools after him, however the coach puts it (a scholarship, a spot or a place promised him, a school that wants him): how many, from which schools or levels, whose is the only one at a level, the level the rest are at), ranking (a recruit's own stars and his ranking with the recruiting services, unranked included), young_players (whether a program plays young players at his position: freshmen and sophomores who start or play, or that age or class has no say in who plays there).
 
 DEALS (an offer's kind): Scholarship (a college scholarship), Nil (NIL money or a revenue share for a college player), Contract (an NFL player's contract: years, money, guarantees, bonuses), Restructure (changing a pro's current contract: an extension, a restructure, a pay cut), Trade (players, picks or cap room between clubs), Staff (for a coach or staff man of the coach's: pay, a raise, years, a title, the play-calling, a promotion), Yours (the coach's own contract, money or goals, with his boss), Booster (for a booster: access, a say, a building), Favour (for a high school coach: a clinic, camp invites), Outside (anything outside the rules), Promise (a promise put as the deal).
 
@@ -224,7 +226,7 @@ pub const ACT_MEANINGS: [(&str, &str); 24] = [
     ),
     (
         "claim",
-        "a fact the coach states that the game can check against the world and catch him lying about; never a judgment, opinion, accusation or praise of someone, a plan, a feeling or an ask (those are remarks)",
+        "a fact the coach states that the game can check against the world and catch him lying about, said outright or carried inside another act (a promise, a jab, a rule his program lives by); never a judgment, opinion, accusation or praise of someone, a plan, a feeling or an ask on its own (those are remarks)",
     ),
     ("offer", "terms the coach puts on the table for the listener (p1) to take"),
     ("promise", "a commitment to something checkable about the listener's future, with or without the word promise"),
@@ -270,7 +272,7 @@ pub const ACT_MEANINGS: [(&str, &str); 24] = [
     ),
     (
         "remark",
-        "anything said that is none of the other acts: an opinion or judgment of someone, praise, criticism, an accusation, a feeling, a plan of his own that settles nothing for the listener, news about someone else; the game acts on nothing in it, the hits carry how he took it",
+        "anything said that is none of the other acts: an opinion or judgment of someone, praise, criticism, an accusation, a feeling, a plan of his own that settles nothing for the listener, news about someone else; the game acts on nothing in it, the hits carry how he took it (a fact the game can check inside it is a claim as well)",
     ),
 ];
 
@@ -343,11 +345,17 @@ pub const CLAIM_MEANINGS: [(&str, &str); 16] = [
     ("status", "signed, eligible, qualified, healthy, on the roster"),
     ("stat", "a number from games or school: yards, a GPA, a graduation rate"),
     ("off_field", "conduct away from football"),
-    ("interest", "who is interested in a man"),
+    ("interest", "who is interested in a man who is no recruit (a pro's or a coach's suitors); a recruit's are offers"),
     ("record", "a program's results and record: wins, titles, a recruiting class's rank, its draft picks"),
-    ("offers", "a recruit's own scholarship offers: how many, from which schools or levels"),
+    (
+        "offers",
+        "a recruit's own offers and the schools after him, however said (a scholarship, a spot or a place promised him): how many, from which schools or levels, whose is the only one at a level, the level the rest are at",
+    ),
     ("ranking", "a recruit's own stars and ranking with the recruiting services, unranked included"),
-    ("young_players", "whether a program plays young players at his position"),
+    (
+        "young_players",
+        "whether a program plays young players at his position, or that age or class has no say in who plays there",
+    ),
 ];
 
 /// What each deal kind means (`terms::DealKind`).
@@ -646,7 +654,7 @@ fn form() -> Value {
                         "of": text_field("for a request: who is asked to do it, empty when it's the listener (p1), else the tag of the man in the room the coach says it to; empty for every other act"),
                         "claim": listed(&claims_list, format!("a claim's kind; none for every other act. {}", meanings(&CLAIM_MEANINGS))),
                         "value": text_field("a claim: the fact in a few words. promise: any condition the coach set, in his words, or for draft the round as a number. commit: its number as said. request: a number, a position (its short name: QB, RB, WR, TE, OT, IOL, EDGE, DT, LB, CB, S, K, P or LS), a plan setting or what money is for, when it needs one. decision position_moved: the new position's short name. future backed: the strength named (speed, burst, feet, strength, leaping, size, length, arm). amend condition: the condition. do: what the action takes, as the card's actions list names it (a skill, strength or speed, a focus, a position, a place on the depth chart, a squad, a duty). Else empty."),
-                        "speaks_to": text_field("a claim: the tag of the \"what he wants\" item (c1, c2...) the fact is said to answer; empty when it answers none, and for every other act"),
+                        "speaks_to": text_field("a claim: the tag of the \"what he wants\" item (c1, c2...) the fact is said to answer, the one it bears on most when it is given to win him over, named or not; empty when it answers none, and for every other act"),
                         "deal": listed(&deals, format!("an offer's kind; none for every other act. {}", meanings(&DEAL_MEANINGS))),
                         "what": { "type": "string", "enum": whats, "description": what },
                         "when": listed(&["", "next_game", "opener", "midseason", "this_season", "next_season", "every_year"], "a promise: by when; amend later: the new date; commit: every_year when he says every year; else empty".into()),

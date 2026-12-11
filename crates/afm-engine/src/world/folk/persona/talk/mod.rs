@@ -310,8 +310,6 @@ impl Resolving for Conversation<'_> {
             .collect();
         let mut promise_k = 0usize;
         let mut facts: Vec<Stated> = Vec::new();
-        // A recruit's lies he can only check on a later day.
-        let mut unseen_lies = 0usize;
         // Questions in this line: a fresh one he answers gets somewhere; one
         // he dodges or you'd already asked doesn't (Cain 2026-11-15), and
         // what pushing him cost isn't progress either.
@@ -572,10 +570,8 @@ impl Resolving for Conversation<'_> {
                     let unseen = facet == Facet::Recruit
                         && truth == Truth::False
                         && s.is_some_and(|s| claims::check::recruit::read(w, s, st).sees.is_some());
-                    if unseen {
-                        unseen_lies += 1;
-                    }
                     if truth == Truth::False && !unseen {
+                        t.caught.push(t.claims.len());
                         // He knows it isn't so as you say it (lane 9's
                         // rule): it costs what a move against the facts
                         // costs, and it heats him up.
@@ -1209,7 +1205,7 @@ impl Resolving for Conversation<'_> {
             _ => {}
         }
         // The stand-in for a lie he catches as you say it.
-        let caught = t.claims.iter().filter(|(_, x)| *x == Truth::False).count() - unseen_lies;
+        let caught = t.caught.len();
         t.heat = if crowd {
             super::crowd::heat(w, room, self.parts.feel, &open, &t, caught)
         } else {
