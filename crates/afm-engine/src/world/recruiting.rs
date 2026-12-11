@@ -4364,7 +4364,9 @@ pub(crate) fn early_offers(w: &mut World, d: Date, class_of: i32, most: f64, sca
 /// the most wanted most often; a loyal kid, or one who lives close, holds
 /// on more. Proposed, not confirmed: 45% of 5-stars, 35% of 4-stars, 25% of
 /// 3-stars and 15% of the rest, eased by loyalty and closeness.
-pub(crate) fn decommit_after_firing(w: &mut World, prog: usize) {
+/// It returns the ids of the kids who reopened (talk direction item 19
+/// reads them when the head coach left for another job).
+pub(crate) fn decommit_after_firing(w: &mut World, prog: usize) -> Vec<u32> {
     let d = w.today;
     let seed = w.options.seed as u64 ^ (d.0 as u64) << 16 ^ 0xDEC0;
     let school = w.programs[prog].real_name.clone();
@@ -4392,6 +4394,7 @@ pub(crate) fn decommit_after_firing(w: &mut World, prog: usize) {
         })
         .collect();
     let mut posts = Vec::new();
+    let reopened: Vec<u32> = reopens.iter().map(|&(i, _)| w.people[i].player.id).collect();
     for (i, stars) in reopens {
         let p = &mut w.people[i];
         let (name, pos, age) = (p.name.clone(), p.player.position, p.row_age());
@@ -4445,6 +4448,7 @@ pub(crate) fn decommit_after_firing(w: &mut World, prog: usize) {
             .school_link(prog, &w.programs[prog].real_name);
         w.calendar.post(e);
     }
+    reopened
 }
 
 /// Whether `d` falls between this cycle's early signing period and its

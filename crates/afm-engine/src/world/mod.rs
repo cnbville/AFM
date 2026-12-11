@@ -37,6 +37,7 @@ pub mod ethnicity;
 pub mod fame;
 pub mod finance;
 pub mod folk;
+pub(crate) mod follow_recruiter;
 pub mod following;
 pub mod for_you;
 pub mod former;
@@ -1098,6 +1099,14 @@ pub struct World {
     /// them there (minor bug 86): player id, his new program, the pull.
     #[serde(default)]
     pub(crate) coach_follows: Vec<(u32, usize, f32)>,
+    /// Commits who weigh following a coach who left their school today
+    /// (talk direction item 19, `follow_recruiter`), settled at his hire.
+    #[serde(skip)]
+    pub(crate) recruit_weighs: Vec<follow_recruiter::Weighs>,
+    /// Today's unsigned commits by college (`follow_recruiter`), built once
+    /// a day.
+    #[serde(skip)]
+    pub(crate) commit_book: Option<(crate::calendar::Date, std::collections::HashMap<usize, Vec<usize>>)>,
     /// Counters for trials: this football year's, and every earlier one.
     pub log: CalendarLog,
     pub log_history: Vec<CalendarLog>,
@@ -1865,6 +1874,8 @@ impl World {
             late_windows: Vec::new(),
             window_programs: Vec::new(),
             coach_follows: Vec::new(),
+            recruit_weighs: Vec::new(),
+            commit_book: None,
             log: CalendarLog { year, ..CalendarLog::default() },
             log_history: Vec::new(),
             event_history: Vec::new(),
