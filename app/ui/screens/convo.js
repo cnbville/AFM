@@ -271,7 +271,9 @@ function cvConfirm(s, T, b) {
   const list = T.persona ? T.confirm || [] : [...(T.confirm || []), ...((b && b.confirm) || [])];
   CV_CONFIRM[s.id] = list;
   if (!list.length) return ask;
-  return ask + list.map((c, i) => `<div class="cv-confirm"><p>${cvT(c.text)}</p><div class="cv-acts"><button type="button" class="st-btn small glass" data-act="cvconfirm" data-i="${i}" data-id="${s.id}" data-yes="0">Not that</button><button type="button" class="st-btn small primary" data-act="cvconfirm" data-i="${i}" data-id="${s.id}" data-yes="1">Do it</button></div></div>`).join("");
+  // What you said you'd do comes before the goodbye's End, so a decision is made
+  // (or dropped) before the talk is left: End first left the move undone.
+  return list.map((c, i) => `<div class="cv-confirm"><p>${cvT(c.text)}</p><div class="cv-acts"><button type="button" class="st-btn small glass" data-act="cvconfirm" data-i="${i}" data-id="${s.id}" data-yes="0">Not that</button><button type="button" class="st-btn small primary" data-act="cvconfirm" data-i="${i}" data-id="${s.id}" data-yes="1">Do it</button></div></div>`).join("") + ask;
 }
 
 // ---------- the right column ----------

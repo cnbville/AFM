@@ -273,3 +273,18 @@ fn a_school_player_keeps_it_respectful_in_your_office() {
         assert!(seen >= mouthy.len(), "the mouthy lines are in the bank");
     }
 }
+
+/// Every dated reason reads back from its code as itself, with words both
+/// ways: a code `from_u8` doesn't know reads as "a talk with you", so a new
+/// reason left out of it would show as one.
+#[test]
+fn every_reason_reads_back_as_itself() {
+    for r in talks::Reason::ALL {
+        assert_eq!(talks::Reason::from_u8(r as u8), r, "{r:?}");
+        assert!(!r.words(true).is_empty() && !r.words(false).is_empty(), "{r:?}");
+    }
+    let mut codes: Vec<u8> = talks::Reason::ALL.iter().map(|&r| r as u8).collect();
+    codes.sort_unstable();
+    codes.dedup();
+    assert_eq!(codes.len(), talks::Reason::ALL.len(), "each reason once");
+}
