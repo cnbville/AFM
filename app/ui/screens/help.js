@@ -185,14 +185,26 @@ function hpScan(root) {
     if (H7_CAPS.has(key) && word !== word.toUpperCase()) continue;
     seen.add(hit.term);
     const at = m.index + m[1].length;
+    // In a flex or grid box every child is an item of its own, so a mark in
+    // the middle of its words split the sentence into items (the recruiting
+    // board's period line broke after its first two words): the words go
+    // into one inline box first.
+    if (n.nodeValue.trim() !== word && /flex|grid/.test(getComputedStyle(el).display)) {
+      const words = document.createElement("hp-text");
+      n.replaceWith(words);
+      words.append(n);
+    }
     const rest = n.splitText(at);
     rest.splitText(word.length);
-    const span = document.createElement("span");
-    span.className = "hp-term";
-    span.dataset.h7 = hit.term;
-    span.tabIndex = 0;
-    span.textContent = word;
-    rest.replaceWith(span);
+    // Its own element, not a span: the mark lands inside any screen's words,
+    // and a screen's rules for its own spans (the game page's why lines set
+    // theirs on their own line) reached the mark and broke the sentence.
+    const termMark = document.createElement("hp-term");
+    termMark.className = "hp-term";
+    termMark.dataset.h7 = hit.term;
+    termMark.tabIndex = 0;
+    termMark.textContent = word;
+    rest.replaceWith(termMark);
   }
 }
 function hpQueue(root) {

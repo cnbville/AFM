@@ -136,6 +136,8 @@ a { color: inherit; }
 .datebox { text-align: right; line-height: 1.15; }
 .datebox b { display: block; font-size: 13px; }
 .datebox small { color: var(--fg3); font-size: 11.5px; }
+/* The date opens the day's stop card again (daystop.js). */
+.datebox[data-act=stopcard] { cursor: pointer; }
 .continue { padding: 10px 20px; border-radius: 14px; font-size: 14px; }
 .continue.busy { opacity: 0.7; pointer-events: none; }
 /* Next for you, Continue's second gear (lane T2): beside it, quieter. */

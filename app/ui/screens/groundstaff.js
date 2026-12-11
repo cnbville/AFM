@@ -144,7 +144,7 @@ function gsWarning(x) {
 function gsMan(m, st) {
   const mood = m.mood;
   const first = m.name.split(" ").slice(-1)[0];
-  const rid = m.ride ? `<p class="gs-note">${m.ride[1] ? `Riding along with ${esc(m.ride[0])}` : `${esc(m.ride[0])} rides along with him`}. <button class="st-btn glass sm" data-act="gsrideend" data-man="${m.man}">End the ride-along</button></p>` : "";
+  const rid = m.ride ? `<p class="gs-note">${m.ride[1] ? `Riding along with ${esc(m.ride[0])}` : `${esc(m.ride[0])} rides along with him`}. <button class="st-btn glass gs-sm" data-act="gsrideend" data-man="${m.man}">End the ride-along</button></p>` : "";
   const who = `<section class="gs-pb gs-hero"><div class="gs-big">${gsFace(m.face, m.name, 180, "big")}<div class="gs-cap"><span class="gs-lab">${esc(gsCap(m.role))}${m.home ? ` · ${esc(m.home)}` : ""}</span><b>${esc(m.name)}</b></div></div>
     <div class="gs-row"><span class="gs-tag ${gsMood(mood.words)}">${esc(gsCap(mood.words))}</span><span class="gs-dim sm">${m.age ? `${m.age}` : ""}${m.age ? " · " : ""}${esc(gsCap(m.style))}</span></div>
     <p class="gs-body">${esc(gsCap(m.style_why || ""))}</p>
@@ -160,8 +160,8 @@ function gsMan(m, st) {
   // his areas, moved on any Monday
   const open = st.empty;
   const mine = m.areas;
-  const areas = mine.map((a) => `<div class="gs-ar"><div><b>${esc(a.nickname)}</b><small>${esc(a.why)}${a.with.length ? ` · with ${esc(a.with.join(", "))}` : ""}</small></div>${gsLv(a.level)}<small class="gs-dim">${a.heads} head coaches${a.known + a.trusted + a.home ? `, ${a.known + a.trusted + a.home} of them Known or better` : ""}</small><button class="st-btn glass sm" data-act="gsdrop" data-man="${m.man}" data-area="${esc(a.code)}" title="Take ${esc(a.nickname)} off his list">Take off</button></div>`).join("");
-  const adds = open.length ? `<div class="gs-lab gs-sub">Nobody works these</div><div class="gs-opens">${open.map((a) => `<button class="st-btn glass sm" data-act="gsadd" data-man="${m.man}" data-area="${esc(a.code)}">Give ${esc(first)} ${esc(a.nickname)}</button>`).join("")}</div>` : "";
+  const areas = mine.map((a) => `<div class="gs-ar"><div><b>${esc(a.nickname)}</b><small>${esc(a.why)}${a.with.length ? ` · with ${esc(a.with.join(", "))}` : ""}</small></div>${gsLv(a.level)}<small class="gs-dim">${a.heads} head coaches${a.known + a.trusted + a.home ? `, ${a.known + a.trusted + a.home} of them Known or better` : ""}</small><button class="st-btn glass gs-sm" data-act="gsdrop" data-man="${m.man}" data-area="${esc(a.code)}" title="Take ${esc(a.nickname)} off his list">Take off</button></div>`).join("");
+  const adds = open.length ? `<div class="gs-lab gs-sub">Nobody works these</div><div class="gs-opens">${open.map((a) => `<button class="st-btn glass gs-sm" data-act="gsadd" data-man="${m.man}" data-area="${esc(a.code)}">Give ${esc(first)} ${esc(a.nickname)}</button>`).join("")}</div>` : "";
   const ar = `<section class="gs-pb"><div class="gs-row"><div class="gs-lab">His areas</div><span class="gs-dim sm">changes take hold the next Monday</span></div>${areas || stEmpty("", "He has no area.", "The coordinator gives him one on Monday.")}${adds}</section>`;
   const sign = m.signs && m.signs.length ? `<section class="gs-pb"><div class="gs-lab">What the people around him say</div>${m.signs.map((s) => `<p class="gs-note">${esc(gsCap(s))}</p>`).join("")}</section>` : "";
   const ties = m.people && m.people.length ? `<section class="gs-pb"><div class="gs-lab">His people · ${m.levels[2]} Home, ${m.levels[1]} Trusted, ${m.levels[0]} Known</div>${m.people.slice(0, 6).map((p) => `<a class="gs-ps" data-go="groundperson" data-kind="${esc(p.key.kind)}" data-id="${p.key.id}">${gsIni(p.name, 28)}<div><b>${esc(p.name)}</b><small>${esc(gsCap(p.role))}</small></div>${gsLv(p.level)}</a>`).join("")}</section>` : "";

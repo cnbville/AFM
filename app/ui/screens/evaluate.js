@@ -241,7 +241,7 @@ async function l7Coverage(x) {
   const head = nfl ? ["School", "Division", "Your looks", "Picks", "Other clubs"] : ["State", "Your looks", "FBS players", "Rivals' offers"];
   const rows = r.rows.map((c) => {
     const thin = c.came > 0 && c.eyes === 0;
-    return `<tr class="${thin ? "l7-thin" : ""}"><td>${nfl ? teamLink(c.school) : `<b>${esc(c.state)}</b>`}</td>${nfl ? `<td class="ev-dim">${esc(c.division || "")}</td>` : ""}<td class="num">${c.eyes}</td><td class="num">${c.came}</td><td class="num">${c.rivals}</td></tr>`;
+    return `<tr class="${thin ? "ev-thin" : ""}"><td>${nfl ? teamLink(c.school) : `<b>${esc(c.state)}</b>`}</td>${nfl ? `<td class="ev-dim">${esc(c.division || "")}</td>` : ""}<td class="num">${c.eyes}</td><td class="num">${c.came}</td><td class="num">${c.rivals}</td></tr>`;
   }).join("");
   const note = nfl
     ? "Your looks this year, draft picks from the last five drafts, and the other clubs' looks at his school's players. Rows in amber had picks and none of your looks."

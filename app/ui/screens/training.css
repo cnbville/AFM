@@ -51,7 +51,6 @@
 .tr-sum .pads { color: var(--gold); }
 .tr-sum .hit { color: var(--live); }
 .tr-rule { font-size: 10.5px; color: var(--fg3); line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.tr-edit .gd-form { grid-template-columns: minmax(120px, 180px) minmax(0, 1fr); }
 
 .tr-wk { display: grid; grid-template-columns: 120px minmax(0, 1fr) 120px; gap: 10px; align-items: center; font-size: 12.5px; padding: 3px 0; }
 .tr-wbar { position: relative; height: 10px; border-radius: 6px; background: var(--fill-1); }
@@ -109,7 +108,6 @@
 .tr-dl small { font-size: 10.5px; color: var(--fg3); }
 .tr-dboard { display: grid; gap: 12px; }
 .tr-dform { display: grid; gap: 12px; }
-.tr-dform .gd-form { grid-template-columns: 100px minmax(0, 1fr); gap: 8px 12px; }
 .tr-dform tr.on { --st-row: var(--fill-1); }
 .tr-field { width: 100%; height: auto; display: block; border-radius: 14px; background: linear-gradient(180deg, #1d3b26, #17301f); }
 .tr-field.small { border-radius: 8px; }
@@ -156,8 +154,8 @@
 .tr-slot.sel { box-shadow: 0 0 0 2px var(--gold), 0 6px 16px rgba(0,0,0,.35); }
 .tr-slot.over { box-shadow: 0 0 0 2px var(--good), 0 6px 16px rgba(0,0,0,.35); transform: translate(-50%, -50%) scale(1.08); }
 .tr-slot.locked { opacity: .6; cursor: not-allowed; }
-.tr-slot.p-out b { color: #ff8fa3; }
-.tr-slot.p-limited b { color: #ffe27a; }
+.tr-slot.tr-p-out b { color: #ff8fa3; }
+.tr-slot.tr-p-limited b { color: #ffe27a; }
 .tr-slot.dragging, .tr-pp.dragging { opacity: .4; }
 .tr-pool { position: sticky; top: 0; max-height: calc(100vh - 160px); overflow: hidden; grid-template-rows: auto auto minmax(0, 1fr); }
 .tr-pplist { display: grid; gap: 4px; overflow-y: auto; align-content: start; padding-right: 2px; }
@@ -168,7 +166,7 @@
 .tr-pp b { grid-area: name; font-size: 12.5px; }
 .tr-pp small { grid-area: meta; font-size: 10.5px; color: var(--fg3); }
 .tr-pp .rg { grid-area: rg; grid-template-columns: 56px 40px; }
-.tr-pp.p-out small { color: var(--live); }
+.tr-pp.tr-p-out small { color: var(--live); }
 .tr-props { display: grid; gap: 6px; }
 
 @media (max-width: 1180px) {
@@ -336,27 +334,34 @@ st-table[data-key="trprep"] td .tw-l2 { margin-top: 1px; }
 .tw-prow { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
 .tw-range { position: relative; height: 6px; background: var(--fill-2); border-radius: 3px; margin: 6px 0 4px; }
 .tw-range i { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: var(--fg2); }
-.tw-edit .gd-form { grid-template-columns: minmax(96px, 120px) minmax(0, 1fr); margin-top: 8px; }
 .tw-edit st-menu, .tw-edit .tr-num { width: 100%; }
 .tw-note { font-size: 12.5px; }
 
 @media (max-width: 1280px) { .tw-sum { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tw-g3 { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 860px) { .tw-head, .tw-sum, .tw-g3, .tw-g2 { grid-template-columns: 1fr; } .tw-h1 { font-size: 26px; } }
 @media (prefers-reduced-motion: reduce) { .tw-side { animation: none; } }
-/* The prep table fits a laptop: its heads and longer cells wrap when it's short of room. */
+/* every screen: only Training's prep table has this key. It fits a laptop:
+   its heads and longer cells wrap when it's short of room. */
 st-table[data-key="trprep"] thead th { white-space: normal; }
 st-table[data-key="trprep"] td.wrap { min-width: 84px; }
 st-table[data-key="trprep"] td.wrap .tw-says { min-width: 150px; }
 
 /* ---------- the Development tab (individual practice topic 9b) ---------- */
-.dv { display: grid; gap: 14px; }
-.dv-strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 0; }
+/* The Development tab's cards, strip, notes and feet as they have looked
+   since the depth overview came: its rules reached them through the shared
+   dv- names until each screen had its own (the depth overview's are dvw-
+   now), and the look is kept here. Only its twelve columns on the strip
+   are left behind: they squeezed the strip's five cells a word a line. */
+.dv { display: grid; gap: 10px; margin: 4px 0 14px; min-height: 0; }
+.dv-strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 0; }
 .dv-strip > div { display: flex; flex-direction: column; gap: 2px; padding: 11px 16px; border-left: 1px solid var(--hair); min-width: 0; }
 .dv-strip > div:first-child { border-left: 0; }
 .dv-strip b { font-size: 15px; }
 .dv-subline { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .dv-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 20%, transparent); }
-.st-label.gold, .dv .gold { color: var(--gold); }
+.dv .gold { color: var(--gold); }
+/* every screen: a gold label (Showtime's .st-label), on several screens. */
+.st-label.gold { color: var(--gold); }
 .dv .b { font-weight: 700; color: var(--fg); }
 
 .dv-point { display: grid; grid-template-columns: 220px 230px minmax(0, 1fr); gap: 24px; align-items: center; padding: 18px 22px; }
@@ -387,7 +392,7 @@ st-table[data-key="trprep"] td.wrap .tw-says { min-width: 150px; }
 .dv-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; align-items: center; }
 .dv-legend i { display: inline-block; width: 14px; height: 0; margin-right: 6px; vertical-align: middle; border-top: 2px solid var(--gold); }
 .dv-legend i.pr { border-top: 2px dashed var(--fg3); }
-.dv-note { display: flex; flex-direction: column; gap: 4px; padding-top: 8px; border-top: 1px solid var(--hair); font-size: 14px; }
+.dv-note { display: flex; flex-direction: column; gap: 4px; margin: 0; padding-top: 8px; border-top: 1px solid var(--hair); font-size: 12.5px; line-height: 1.45; color: var(--fg2); }
 .dv-ring .bg { fill: none; stroke: var(--fill-2); stroke-width: 6; }
 .dv-ring .fg { fill: none; stroke: var(--fg); stroke-width: 6; stroke-linecap: round; }
 .dv-ring .fg.done { stroke: var(--gold); }
@@ -403,11 +408,14 @@ st-table[data-key="trprep"] td.wrap .tw-says { min-width: 150px; }
 .dv-gain { display: flex; flex-direction: column; align-items: flex-end; font-size: 22px; font-weight: 850; font-stretch: 80%; line-height: 1; }
 .dv-gain small { font-size: 10.5px; font-weight: 600; color: var(--fg3); font-stretch: 100%; margin-top: 3px; }
 .dv-unx { padding: 10px 14px; border-radius: 12px; border: 1px dashed var(--hair); }
-.dv-foot { display: flex; flex-direction: column; gap: 2px; padding-top: 10px; border-top: 1px solid var(--hair); }
+.dv-foot { display: grid; gap: 3px; padding-top: 6px; border-top: 1px solid var(--hair); font-size: 12px; color: var(--fg3); }
+.dv-foot b { color: var(--fg2); font-weight: 700; }
 .dv-proj { display: flex; flex-direction: column; gap: 12px; padding: 16px 20px; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 40%, transparent); }
-.dv-ch { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.dv-ch { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.dv-ch b { font-size: 16px; font-weight: 800; }
+.dv-ch span { font-size: 13px; color: var(--fg2); }
 .dv-two { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; }
-.dv-card { display: flex; flex-direction: column; gap: 7px; padding: 12px 16px; border-radius: 12px; background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hair); }
+.dv-card { display: grid; gap: 7px; padding: 12px 16px; border-radius: 12px; background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hair); font-size: 13px; }
 .dv-rrow { display: grid; grid-template-columns: 60px minmax(0, 1fr) 52px; gap: 10px; align-items: center; }
 .dv-rrow b { text-align: right; }
 .dv-scale { position: relative; height: 8px; border-radius: 4px; background: var(--fill-2); }
