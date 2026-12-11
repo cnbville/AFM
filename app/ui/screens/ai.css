@@ -5,6 +5,24 @@
    from your words; amber shows only where something is wrong. Every class
    starts with ai- (the screens share one stylesheet scope). */
 
+/* Inside a talk (convo.css's .cv): "Heard as" under your lines, on the right, */
+.cv .ai-ha, .cv .ai-cl { display: flex; flex-wrap: wrap; gap: 4px 8px; justify-content: flex-end; align-items: center; }
+.cv .ai-ha .ai-lb { font-size: 10.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--fg3); }
+.cv .ai-ha span:last-child { color: var(--fg); font-weight: 600; }
+.cv .ai-mk { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 999px; background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hair); font-size: 11.5px; font-weight: 700; }
+/* and the box under the talk, with no frame of its own. */
+.cv .ai-box { background: none; box-shadow: none; padding: 0; margin: 0; border: 0; color: var(--fg); }
+.cv .ai-box .ai-h { margin-bottom: 6px; }
+.cv .ai-box .ai-lb { font-size: 11px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--fg3); }
+.cv .ai-box .ai-cnt { color: var(--fg3); font-size: 11px; }
+.cv .ai-fld { font: inherit; font-size: 15px; line-height: 1.4; color: var(--fg); background: var(--fill-1); border: 0; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--hair); padding: 10px 12px; outline: none; resize: none; }
+.cv .ai-fld:focus { box-shadow: inset 0 0 0 1.5px var(--fg3); }
+.cv .ai-btn.pri { background: var(--fg); color: var(--on-fg); border-radius: 999px; padding: 10px 22px; font-weight: 700; border: 0; }
+.cv .ai-btn.pri:disabled { opacity: .45; }
+.cv .ai-btn { border-radius: 999px; }
+.cv .ai-f, .cv .ai-b { display: flex; gap: 10px; align-items: flex-end; }
+.cv .ai-f .ai-fld, .cv .ai-b .ai-fld { flex: 1; min-width: 0; }
+
 .ai-box, .ai-card, .ai-heard, .ai-wait, .ai-pg, #ai-devbar { --ai-amber: #f0b27a; --ai-gold: var(--gold); }
 :root[data-theme="light"] .ai-box, :root[data-theme="light"] .ai-card, :root[data-theme="light"] .ai-heard, :root[data-theme="light"] .ai-wait, :root[data-theme="light"] .ai-pg, :root[data-theme="light"] #ai-devbar { --ai-amber: #a8561a; }
 /* The talk rooms are dark in either theme. */
@@ -104,12 +122,12 @@ html.calm .ai-pbar i, html.calm .ai-wbar i { animation: none; left: 33%; }
 .ai-top .small { color: var(--fg3); font-size: 12px; }
 .ai-frow { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .ai-chip { display: inline-flex; align-items: center; gap: 8px; min-height: 28px; padding: 3px 10px; border-radius: 10px; background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--edge); font-size: 12.5px; }
-.ai-chip.set { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ai-gold) 55%, transparent); background: color-mix(in oklab, var(--ai-gold) 7%, transparent); }
+.ai-chip.ai-set { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ai-gold) 55%, transparent); background: color-mix(in oklab, var(--ai-gold) 7%, transparent); }
 .ai-chip u { text-decoration: none; color: var(--fg3); cursor: pointer; }
 .ai-mu { color: var(--fg3); }
 .ai-line2 { margin: 0; font-size: 13.5px; color: var(--fg); }
 
-st-menu.set, .sf-cond.set, .qf-rule.set { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--gold) 55%, transparent); border-radius: 8px; }
+st-menu.ai-set, .sf-cond.ai-set, .qf-rule.ai-set { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--gold) 55%, transparent); border-radius: 8px; }
 .ai-setgroup { margin: 6px 0; }
 
 /* Facts you can bring up (they need no key) */

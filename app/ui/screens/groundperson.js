@@ -12,8 +12,8 @@
  * It reads `ground_person` and `ground_people`, and writes `ground_call`
  * (lane G3) and `face_drawn_store` (a drawn head, kept for next time). No
  * hidden number is ever on it: his eye, how straight he is and his nature
- * are words from his record and your staff's read. Every class is gp- (the
- * glass and rows reuse the school page's gd- ones) so the app's global names
+ * are words from his record and your staff's read. Every class is gpe- (the
+ * glass and rows reuse the school page's grd- ones) so the app's global names
  * never restyle it. */
 "use strict";
 
@@ -33,34 +33,34 @@ screens.groundperson = async (args) => {
   const sr = x.staff_read;
 
   // ---- the topbar ----
-  const top = `<div class="gd-top"><div><h1>${esc(x.today)}</h1><small>People · ${esc(gpCap(x.kind))} · ${esc(x.held_by ? `your standing is with ${x.held_by}` : "you haven't dealt with him yet")}</small></div><div class="gd-sp"></div>
-    <div class="gp-stat"><span>With you</span><b>${esc(x.level)}</b></div>
-    <div class="gp-stat"><span>Next level</span><b>${esc(x.next)}</b></div>
-    <div class="gp-stat"><span>Last in touch</span><b>${esc(x.last || "Never")}</b></div>
+  const top = `<div class="grd-top"><div><h1>${esc(x.today)}</h1><small>People · ${esc(gpCap(x.kind))} · ${esc(x.held_by ? `your standing is with ${x.held_by}` : "you haven't dealt with him yet")}</small></div><div class="grd-sp"></div>
+    <div class="gpe-stat"><span>With you</span><b>${esc(x.level)}</b></div>
+    <div class="gpe-stat"><span>Next level</span><b>${esc(x.next)}</b></div>
+    <div class="gpe-stat"><span>Last in touch</span><b>${esc(x.last || "Never")}</b></div>
     <button class="st-btn primary" data-act="gpcall" data-who="${esc(x.call)}">Call him</button></div>`;
 
   // ---- the left column: his face, his life, your staff's read ----
   const f = x.face;
   const pic = f.drawn
-    ? `<img class="gp-face-img" src="${f.drawn}" alt="${esc(x.name)}">`
-    : `<span class="gp-mono" style="--c1:${esc(c1)};--c2:${esc(c2)}">${esc(f.initials)}</span>`;
+    ? `<img class="gpe-face-img" src="${f.drawn}" alt="${esc(x.name)}">`
+    : `<span class="gpe-mono" style="--c1:${esc(c1)};--c2:${esc(c2)}">${esc(f.initials)}</span>`;
   const school = x.school != null ? ` <a data-go="groundschool" data-id="${x.school}">${esc(x.role.split(" at ")[1] || "his school")}</a>` : "";
   const roleLine = x.school != null ? `${esc(gpCap(x.role.split(" at ")[0]))},${school}` : esc(gpCap(x.role));
-  const line = (l, t) => `<div class="gp-line"><span>${l}</span><div>${t}</div></div>`;
+  const line = (l, t) => `<div class="gpe-line"><span>${l}</span><div>${t}</div></div>`;
   const life = x.life.length ? line("His life", esc(x.life.map((t, i) => (i ? t : gpCap(t))).join(". ") + ".")) : "";
   const wants = x.wants.length ? line("He wants", esc(gpCap(x.wants.join(", ")) + ".")) : "";
   const hour = x.hour ? line("His hour", `He writes and calls around ${esc(x.hour)}.`) : "";
-  const left = `<section class="gd-glass gp-hero"><div class="gp-face" data-gpface="${f.id}">${pic}</div>
-      <div class="gp-name"><h1>${esc(x.name)}</h1><div class="gd-sub">${roleLine}${x.age ? ` · ${x.age}` : ""}</div></div>
-      <div class="gp-lines">${life}${wants}${line("He pushes", esc(gpCap(x.agenda) + "."))}${hour}</div></section>
-    <section class="gd-glass"><div class="gd-lab2">Your staff's read of him</div>${
+  const left = `<section class="grd-glass gpe-hero"><div class="gpe-face" data-gpface="${f.id}">${pic}</div>
+      <div class="gpe-name"><h1>${esc(x.name)}</h1><div class="grd-sub">${roleLine}${x.age ? ` · ${x.age}` : ""}</div></div>
+      <div class="gpe-lines">${life}${wants}${line("He pushes", esc(gpCap(x.agenda) + "."))}${hour}</div></section>
+    <section class="grd-glass"><div class="grd-lab2">Your staff's read of him</div>${
       sr.eye || sr.straight || sr.nature
         ? `${sr.eye ? line("His eye", esc(sr.eye)) : ""}${sr.straight ? line("Straight", esc(sr.straight)) : ""}${sr.nature ? line("Nature", esc(sr.nature)) : ""}`
         : stEmpty("", "Your staff doesn't know him well enough to read him yet.")}</section>`;
 
   // ---- the middle: his memory of you ----
   const moments = x.moments.length
-    ? x.moments.map((m) => `<div class="gp-mo${m.new ? " new" : ""}${m.fade ? " fade" : ""}${m.good ? "" : " bad"}"><span class="d">${esc(m.date)}</span><div><div class="q">${esc(m.words)}</div>${m.note ? `<small>${esc(m.note)}</small>` : ""}</div></div>`).join("")
+    ? x.moments.map((m) => `<div class="gpe-mo${m.new ? " new" : ""}${m.fade ? " fade" : ""}${m.good ? "" : " bad"}"><span class="d">${esc(m.date)}</span><div><div class="q">${esc(m.words)}</div>${m.note ? `<small>${esc(m.note)}</small>` : ""}</div></div>`).join("")
     : stEmpty("", "He keeps nothing of you yet.", "Nobody on your staff has dealt with him.");
   const favor = x.favors ? `<b>${esc(x.favors)}</b><small>${x.favor_list.length ? esc(x.favor_list[0][1]) : ""}</small>` : "<b>None either way</b><small>Nobody owes anybody.</small>";
   const kids = x.kids.length
@@ -68,29 +68,29 @@ screens.groundperson = async (args) => {
     : "<b>None yet</b><small>None of his kids has come through you.</small>";
   const word = x.your_word ? `<b>${esc(x.your_word)}</b><small>${x.his_word ? `His: ${esc(x.his_word)}.` : ""}</small>` : `<b>Nothing settled</b><small>${x.his_word ? `His: ${esc(x.his_word)}.` : "No call of yours has played out with him yet."}</small>`;
   const talked = x.talked.times
-    ? `<div style="display:flex;gap:6px;flex-wrap:wrap">${x.talked.about.map((t) => `<span class="gd-chip">${esc(t)}</span>`).join("")}<span class="gd-chip dim">${x.talked.times} talk${x.talked.times === 1 ? "" : "s"}${x.last ? `, last ${esc(x.last.toLowerCase())}` : ""}</span></div>`
+    ? `<div style="display:flex;gap:6px;flex-wrap:wrap">${x.talked.about.map((t) => `<span class="grd-chip">${esc(t)}</span>`).join("")}<span class="grd-chip dim">${x.talked.times} talk${x.talked.times === 1 ? "" : "s"}${x.last ? `, last ${esc(x.last.toLowerCase())}` : ""}</span></div>`
     : stEmpty("", "You haven't talked it through with him yet.");
   const gets = x.gets;
   const nextCell = gets.next ? `<div><span>${esc(gets.next.level)}, next</span><small>${esc(gets.next.words)}</small></div>` : `<div><span>The top</span><small>There is nothing above Home. Keep it.</small></div>`;
-  const mid = `<section class="gd-glass gp-mid"><div class="gp-head"><div class="gd-lab2">His memory of you · what he keeps, in his words</div><span class="dim">one record, read by every talk</span></div>
-      <p class="gp-why">${esc(x.why)}</p>
-      <div class="gp-rows">${moments}</div><div class="gd-hr"></div>
-      <div class="gp-mini"><div><span>Your word</span>${word}</div><div><span>Favors</span>${favor}</div><div><span>His kids with you</span>${kids}</div></div>
-      <div class="gd-lab2">What you've talked through</div>${talked}
-      <div class="gd-lab2">What ${esc(gets.now.level)} gets you${gets.next ? `, and what ${esc(gets.next.level)} would` : ""}</div>
-      <div class="gp-mini two"><div><span class="now">${esc(gets.now.level)}, now</span><small>${esc(gets.now.words)}</small></div>${nextCell}</div>
-      <p class="dim gp-foot">What you do with him reaches his close ties in a few days at about half its weight. A talk only words what's in this record.</p></section>`;
+  const mid = `<section class="grd-glass gpe-mid"><div class="gpe-head"><div class="grd-lab2">His memory of you · what he keeps, in his words</div><span class="dim">one record, read by every talk</span></div>
+      <p class="gpe-why">${esc(x.why)}</p>
+      <div class="gpe-rows">${moments}</div><div class="grd-hr"></div>
+      <div class="gpe-mini"><div><span>Your word</span>${word}</div><div><span>Favors</span>${favor}</div><div><span>His kids with you</span>${kids}</div></div>
+      <div class="grd-lab2">What you've talked through</div>${talked}
+      <div class="grd-lab2">What ${esc(gets.now.level)} gets you${gets.next ? `, and what ${esc(gets.next.level)} would` : ""}</div>
+      <div class="gpe-mini two"><div><span class="now">${esc(gets.now.level)}, now</span><small>${esc(gets.now.words)}</small></div>${nextCell}</div>
+      <p class="dim gpe-foot">What you do with him reaches his close ties in a few days at about half its weight. A talk only words what's in this record.</p></section>`;
 
   // ---- the right column: every staff, his ties ----
   const staffs = x.staffs.length
-    ? `<section class="gd-glass"><div class="gd-lab2">His standing with every staff</div>${x.staffs.map((s) => `<div class="gp-st"><div><b style="color:${s.you ? "#8fb0ff" : gdTone(s.color, 1.05)}"><a data-go="team" data-kind="college" data-id="${s.program}" style="color:inherit">${esc(s.name)}</a></b>${s.note ? `<small>${esc(s.note)}</small>` : ""}</div>${gdLv(s.level, s.you ? "you" : "")}</div>`).join("")}<small class="dim">Your staff's read from sign-in sheets and what he says. A loyal man calls the staff he's closest to first.</small></section>`
+    ? `<section class="grd-glass"><div class="grd-lab2">His standing with every staff</div>${x.staffs.map((s) => `<div class="gpe-st"><div><b style="color:${s.you ? "#8fb0ff" : gdTone(s.color, 1.05)}"><a data-go="team" data-kind="college" data-id="${s.program}" style="color:inherit">${esc(s.name)}</a></b>${s.note ? `<small>${esc(s.note)}</small>` : ""}</div>${gdLv(s.level, s.you ? "you" : "")}</div>`).join("")}<small class="dim">Your staff's read from sign-in sheets and what he says. A loyal man calls the staff he's closest to first.</small></section>`
     : "";
   const ties = x.ties.length
-    ? `<section class="gd-glass"><div class="gd-lab2">His ties</div>${x.ties.map((t) => gpLink(t.key, `<span class="gp-tie">${gdIni(t.name, 28)}<div><b>${esc(t.name)}</b><small>${esc(gpCap(t.role))}</small></div>${gdLv(t.lv, t.lv.n ? "you" : "")}</span>`, "gp-tielink")).join("")}</section>`
+    ? `<section class="grd-glass"><div class="grd-lab2">His ties</div>${x.ties.map((t) => gpLink(t.key, `<span class="gpe-tie">${gdIni(t.name, 28)}<div><b>${esc(t.name)}</b><small>${esc(gpCap(t.role))}</small></div>${gdLv(t.lv, t.lv.n ? "you" : "")}</span>`, "gpe-tielink")).join("")}</section>`
     : "";
-  const right = `<div class="gp-col r">${staffs}${ties}</div>`;
+  const right = `<div class="gpe-col r">${staffs}${ties}</div>`;
 
-  return `<div class="sl gd"><div class="gd-room gp-room" style="--c1:${esc(c1)};--c2:${esc(c2)}">${top}<div class="gp-body"><div class="gp-col l">${left}</div><div class="gp-col m">${mid}</div>${right}</div></div></div>`;
+  return `<div class="sl grd"><div class="grd-room gpe-room" style="--c1:${esc(c1)};--c2:${esc(c2)}">${top}<div class="gpe-body"><div class="gpe-col l">${left}</div><div class="gpe-col m">${mid}</div>${right}</div></div></div>`;
 };
 
 // Where the People page starts: your ground, the people who know your staff
@@ -98,9 +98,9 @@ screens.groundperson = async (args) => {
 async function gpList() {
   const x = await api("ground_people", {});
   title("People", `${x.total} on your ground`);
-  const rows = x.people.map((p) => gpLink(p.key, `<span class="gp-tie lg">${gdIni(p.name, 36)}<div><b>${esc(p.name)}</b><small>${esc(gpCap(p.role))} · last in touch ${esc(p.last.toLowerCase())}</small></div>${gdLv(p.lv, p.lv.n ? "you" : "")}</span>`, "gp-tielink")).join("");
-  return `<div class="sl gd"><div class="gd-room gp-room" style="--c1:#1d7a55;--c2:#0a2d20"><div class="gd-top"><div><h1>People</h1><small>${esc(x.today)} · ${x.total} on your ground: everyone who knows your staff, and anyone you dealt with in the last 90 days, the last in touch first</small></div></div>
-    <section class="gd-glass gp-list">${rows || stEmpty("", "Nobody yet.", "Visit a school or call a coach and he shows here, with what he keeps of you.")}</section></div></div>`;
+  const rows = x.people.map((p) => gpLink(p.key, `<span class="gpe-tie gpe-big">${gdIni(p.name, 36)}<div><b>${esc(p.name)}</b><small>${esc(gpCap(p.role))} · last in touch ${esc(p.last.toLowerCase())}</small></div>${gdLv(p.lv, p.lv.n ? "you" : "")}</span>`, "gpe-tielink")).join("");
+  return `<div class="sl grd"><div class="grd-room gpe-room" style="--c1:#1d7a55;--c2:#0a2d20"><div class="grd-top"><div><h1>People</h1><small>${esc(x.today)} · ${x.total} on your ground: everyone who knows your staff, and anyone you dealt with in the last 90 days, the last in touch first</small></div></div>
+    <section class="grd-glass gpe-list">${rows || stEmpty("", "Nobody yet.", "Visit a school or call a coach and he shows here, with what he keeps of you.")}</section></div></div>`;
 }
 
 Object.assign(CORE_MORE, {
@@ -120,12 +120,12 @@ Object.assign(CORE_MORE, {
   afterRender = function () {
     after0();
     const f = GP.face;
-    const box = f && document.querySelector(`.gp-face[data-gpface="${f.id}"]`);
+    const box = f && document.querySelector(`.gpe-face[data-gpface="${f.id}"]`);
     if (!box || box.querySelector("img") || !f.drawn_on || !f.spec || !window.AFMFaces || !AFMFaces.liveHead) return;
     AFMFaces.liveHead(`gp${f.id}-${f.key}`, JSON.parse(JSON.stringify(f.spec))).then((url) => {
       if (!url) return;
-      const b = document.querySelector(`.gp-face[data-gpface="${f.id}"]`);
-      if (b && !b.querySelector("img")) b.innerHTML = `<img class="gp-face-img" src="${url}" alt="">`;
+      const b = document.querySelector(`.gpe-face[data-gpface="${f.id}"]`);
+      if (b && !b.querySelector("img")) b.innerHTML = `<img class="gpe-face-img" src="${url}" alt="">`;
       api("face_drawn_store", { id: f.id, key: f.key, data: url }).catch(() => {});
     });
   };
