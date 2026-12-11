@@ -167,10 +167,20 @@ function cvRoom(s, T, pic, nameRow, bio, prime) {
   // The men in the room as the talk counts them (a room's own list leads with
   // the room itself).
   const n = T.roomN != null ? T.roomN : T.room.length;
-  const people = others.map((p) => `<div class="cv-who"><span class="cv-ini ${esc(p.tone || "")}">${esc(p.ini || cvIni(p.name))}</span><div><div class="cv-whoh"><b>${p.link ? cvT(p.link) : esc(p.name)}</b>${p.tag ? `<em class="cv-tag ${esc(p.tagKind || "")}">${esc(p.tag)}</em>` : ""}</div><p>${esc(p.line || "")}</p></div></div>`).join("");
+  const row = (p) => `<div class="cv-who"><span class="cv-ini ${esc(p.tone || "")}">${esc(p.ini || cvIni(p.name))}</span><div><div class="cv-whoh"><b>${p.link ? cvT(p.link) : esc(p.name)}</b>${p.tag ? `<em class="cv-tag ${esc(p.tagKind || "")}">${esc(p.tag)}</em>` : ""}</div><p>${esc(p.line || "")}</p>${p.sign ? `<p class="cv-sign">${esc(p.sign)}</p>` : ""}</div></div>`;
+  // A full team sits by its rooms (the front row, each position room, the
+  // old coach's men together): one section a seat, in the game's order.
+  const seats = [];
+  for (const p of others) {
+    const k = p.seat || "";
+    const last = seats[seats.length - 1];
+    if (last && last.k === k) last.rows.push(p);
+    else seats.push({ k, rows: [p] });
+  }
+  const people = seats.map((g) => `<div class="cv-sec">${g.k ? `<div class="cv-h"><em>${esc(g.k)}</em><span>${g.rows.length}</span></div>` : ""}${g.rows.map(row).join("")}</div>`).join("");
   const acts = (T.roomActs || []).length
     ? `<div class="cv-sec"><div class="cv-h">Change who's in the room</div>${T.roomActs.map((a) => `<button type="button" class="cv-pill" data-act="cvdo" data-cmd="${esc(a.cmd)}" data-args='${esc(JSON.stringify(a.args || {}))}'>${esc(a.text)}</button>`).join("")}</div>` : "";
-  return `<div class="cv-h">In the room<span>${n} ${n === 1 ? "person" : "people"} · they all hear you</span></div>${pic}${nameRow}${bio}${prime && prime.line ? `<p class="cv-small">${esc(prime.line)}</p>` : ""}${people ? `<div class="cv-sec">${people}</div>` : ""}${(T.left || []).map(cvSection).join("")}${acts}`;
+  return `<div class="cv-h">In the room<span>${n} ${n === 1 ? "person" : "people"} · they all hear you</span></div>${pic}${nameRow}${bio}${prime && prime.line ? `<p class="cv-small">${esc(prime.line)}</p>` : ""}${people}${(T.left || []).map(cvSection).join("")}${acts}`;
 }
 
 // ---------- the middle ----------
