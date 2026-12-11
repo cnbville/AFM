@@ -628,6 +628,11 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 - **Proxy picks (2026-12-11, Cain asleep; his night rule, the most realistic option; Cain to confirm):** fifteen questions from three more screenshots (the captains' room, the respect that feels fake, Sarah Robinson's academic report), each taken as asked: items 15 to 28 in the spec's section 12 and "A line to one man is his" in `docs/design/group-meetings.md` (GM2); lanes TD7-TD15. Item 21 would replace the leverage spec's "never by stock courtesy ("yes sir")"; it goes in the superseded table once Cain confirms.
 - **Proposed, not confirmed:** the screen picks (What he's after and the ideas follow the job), every size (the spec's section 11), lanes TD1-TD6.
 
+## 49. The fastest 1 in 1,000 owed 3 stars, not 4 (thread "Lower the speed-only star floor to 3", 2026-12-11)
+
+- **Asked:** the trace "FBS classes lean on 2-stars" (`docs/trials/fbs-two-stars-trace.md`, PR 1064) asked Cain: "Should the fastest 1 in 1,000 at a position be owed 3 stars instead of 4? My pick: yes." S5 as Cain worded it (2026-10-26): "a 2-star whose timed mix is the fastest 1 in 100 at his position becomes a 3 or 4-star, and the fastest 1 in 1,000 becomes a 4-star".
+- **Proxy pick (2026-12-11, Cain asleep; his night rule, the most realistic option; Cain to confirm):** yes. The fastest 1 in 100 timed at a position are owed 3 stars, the fastest 1 in 1,000 the same (`times::SPEED_FLOOR`); a fourth star comes from the services' own score, where a timed gift counts. Why: owed 4, about 235 kids a class against a 4-star tier of 257 to 372, so speed alone picked 143 of the class of 2027's 257 4-stars (56%) on the seed 411 world, and as many of the services' own 4-stars stepped down; real 4-star lists are led by film and offers. Read on the same rows, labels alone: 0 4-stars by a floor, the FBS mix unchanged (32.0% 2-stars or fewer). It would replace S5's "the fastest 1 in 1,000 becomes a 4-star"; it goes in the superseded table once Cain confirms.
+
 ## Superseded decisions
 
 | Old | Replaced by | When |

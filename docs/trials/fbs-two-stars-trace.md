@@ -9,7 +9,7 @@
 - **Cain's words for S5 (2026-10-26):** "a 2-star whose timed mix is the fastest 1 in 100 at his position becomes a 3 or 4-star, and the fastest 1 in 1,000 becomes a 4-star". The floors were meant for kids the services already rate.
 - **The fix:** a floor lifts only a kid the services already rate (2 stars or more on their own score). A fast kid they don't rate stays unrated until his offers or S7's burner offers bring him onto the lists, as a real list follows offers.
 - **What it moves:** played on the same world, with the boards, the lists staffs see and the money reading the new labels, the class of 2027's FBS scholarship signees are 32% 2-stars or fewer, down from 49% (real 16%). The 3-stars sign an FBS scholarship 81% of the time (57% before) and the 4-stars 93% (79%).
-- **What is left** (32% against 16%) has two causes of its own, each worth about eight points: 3- and 4-stars with FBS offers who never sign at FBS (295 in the class of 2027, at a junior college or nowhere), and FBS classes still about three a program over real. Neither is fixed here. Apart from the mix, the 4-star floor still makes most 4-stars (Cain's question below).
+- **What is left** (32% against 16%) has two causes of its own, each worth about eight points: 3- and 4-stars with FBS offers who never sign at FBS (295 in the class of 2027, at a junior college or nowhere), and FBS classes still about three a program over real. Neither is fixed here. Apart from the mix, the 4-star floor made most 4-stars: since 2026-12-11 the fastest 1 in 1,000 are owed 3 stars, not 4 (a night proxy pick, "The 4-star floor, answered" below).
 
 ## How it was read
 
@@ -68,7 +68,7 @@ FBS scholarship signees of the class of 2027, regular positions:
 ## What is left
 
 1. **3- and 4-stars with FBS offers who never sign at FBS.** Played with the fix, 82% of the class of 2027's 2,856 3- and 4-stars signed an FBS scholarship. 236 signed at a junior college on signing day and 59 signed nowhere. None of them ever committed, though 72% and 80% of them held an FBS offer (the junior college ones also held 2.6 junior college offers each, which reads like the academic line). Had those 295 signed at FBS in place of as many low signees, the 32% would be about 24%. Not traced: the rows carry no grades, and nothing here says why a kid with two FBS offers signs nowhere. With the floors as built it was worse (241 and 190 of the services' own 3-stars).
-2. **The 4-star floor still makes most 4-stars.** As Cain worded it, the fastest 1 in 1,000 at each position is owed 4 stars. That is about 235 kids a class against a tier of 257 to 372, so even among rated kids the floor gives 143 of the class of 2027's 257 4-stars (56%) with the fix played, and as many of the services' own 4-stars step down to 3. It doesn't move the FBS mix (32% either way, labels alone), but it decides who the 4-stars are. Cain's question below.
+2. **The 4-star floor still makes most 4-stars.** As Cain worded it, the fastest 1 in 1,000 at each position is owed 4 stars. That is about 235 kids a class against a tier of 257 to 372, so even among rated kids the floor gives 143 of the class of 2027's 257 4-stars (56%) with the fix played, and as many of the services' own 4-stars step down to 3. It doesn't move the FBS mix (32% either way, labels alone), but it decides who the 4-stars are. Answered 2026-12-11 under Cain's night proxy: owed 3 (below).
 3. **FBS classes still run about three a program over real.** The first read's class of 2027 was 3,889 FBS scholarship signees (median 28 a program, on main `df71c5a`); the re-reads' are 3,428 (median 25) with the floors as built and 3,541 (median 26) with the fix, on main `91ecac3`, which carries the January room (PR 986). Real's class of 2026 was 3,491 on 138 programs, median 23, with junior college signees, which the world's count leaves out (`docs/research/fbs-classes-and-portal-real.md`). The extra places go mostly to 2-stars: three fewer a program, cut from the lowest-rated, would take the 32% to about 23% (rough, the rest of the class held). This is `GAPS.md`'s "FBS signees run above real"; the January room's own after-measure waits on a Sign check run. On the labels as built, the January room's smaller class took the 2-star share from 54% to 49%.
 4. **This class's 4-star tier is small.** The services' standard drew 257 4-stars for the class of 2027 against real's 315 to 372 in 2023-2025, so the world's 4-star share at FBS (7%) reads under real's 11% in this class. That is minor bug 102's real wander, not a fault.
 
@@ -83,19 +83,29 @@ The stars are read across the game, so every reader saw the floors' labels. None
 - **Talks and the press:** a recruit's ranking claims, the pitch, the alumni index and the developer record's "came in as three stars or fewer" (`folk/claims/`, `pitch.rs`, `developer.rs`), storylines and fame (`storylines/detect/`, `fame.rs`).
 - **Measures:** stars against the draft, the class re-rank (DL10), and the national reach read (NR15, DL6). The floors may also be one reason the world's drafted 2-stars and unrated sit under real (17% against 24%, `GAPS.md`, "Stars against the draft"), since they put fast late bloomers at 3 stars; not measured here.
 
-## For Cain
+## The 4-star floor, answered (2026-12-11)
 
-The 4-star floor's size (S5, on your review list since 2026-10-26).
+The trace asked Cain: "Should the fastest 1 in 1,000 at a position be owed 3 stars instead of 4? My pick: yes." He was asleep; under his night rule (the most realistic option) the coordinator took the yes, and thread "Lower the speed-only star floor to 3" built it. A night proxy pick for Cain, proposed, not confirmed.
 
-My proposal:
-- The fix as you worded S5 is built: only rated kids are lifted.
-- The 1 in 1,000 floor still owes 4 stars to about 235 kids a class against a 4-star tier of 257 to 372, so speed picks 56% of the class of 2027's 4-stars, and as many of the services' own 4-stars step down. Real 4-star lists are led by film and offers; speed lifts a kid within them.
-- Owing the fastest 1 in 1,000 3 stars, not 4, leaves the 4-stars to the services' own ranking, where a kid's tested gifts already count (`SERVICE_GIFT`), and leaves the FBS mix where it is (32% 2-stars or fewer either way, labels alone).
+- **The rule:** the fastest 1 in 100 timed at a position are owed 3 stars, and the fastest 1 in 1,000 among them the same (`times::SPEED_FLOOR`, `floors_by_speed`). A fourth star comes only from the services' own score, where a timed gift already counts (`SERVICE_GIFT`). Real 4-star lists are led by film and offers; speed lifts a kid within them.
+- **The read:** labels alone, on the rows of the fix's played run (48669945011, class of 2027, last rating 2 December 2026). The reader re-rates the class from the same score order under each rule with the code's own steps, and gives back the run's own stars for all 20,618 rows under the rule as built (project folder, `afm/national-reach/two-stars-trace/four_floor.py`). No world was built or played.
 
-1 question:
-1. Should the fastest 1 in 1,000 at a position be owed 3 stars instead of 4? My pick: yes.
+| Class of 2027 | 4-stars by a floor | 4-stars among the fastest 1 in 1,000 | 4-stars among the fastest 1 in 100 | FBS scholarship signees 2-stars or fewer |
+|---|---|---|---|---|
+| Owed 4, as built | 143 of 257 (56%) | 159 (62%) | 187 (73%) | 32.0% |
+| Owed 3, the proxy pick | 0 (0%) | 16 (6%) | 86 (33%) | 32.0% |
+
+- **Who changes:** 286 labels, nothing else. The 143 fast kids the floor had made 4-stars become 3-stars, and the 143 of the services' own 4-stars they had pushed down come back. The ones who come back read better on every count:
+
+| | Kids | Film | Projection | True overall | True ceiling | Signed an FBS scholarship |
+|---|---|---|---|---|---|---|
+| 4 to 3 (the floor's 4-stars) | 143 | 47.5 | 63.4 | 46.9 | 63.1 | 92% |
+| 3 to 4 (the services' own 4-stars back) | 143 | 52.7 | 80.2 | 50.6 | 69.7 | 91% |
+
+- **Why the FBS mix holds:** both rules lift the same 591 2-stars to 3 and step the same 591 3-stars down to 2; only who holds the fourth star changes. The 2-star share of FBS signees stays 32.0% and the FBS 4-stars go from 239 to 238.
+- **What a played run would add:** staffs' boards, their national lists and NIL read the labels, so the 143 who come back would draw a little more interest, and the 143 fast kids a little less. Not played: the 143 kids on each side signed FBS scholarships at 92% and 91%, so the class's mix would barely move.
+- **The speed lane's other readers don't change:** S7's desperate schools read the track lists for any kid owed a floor (`fast >= 3`), the same kids as before.
 
 ## Gaps noticed
 
 - Logic: 3- and 4-stars with FBS offers who never sign at FBS (medium), item 1 above, in `GAPS.md`.
-- Logic: the 4-star floor's size (low-medium), item 2 above, in `GAPS.md` until Cain answers.
