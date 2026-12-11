@@ -198,9 +198,9 @@ One thread each. Every lane replays the team facet on the real model before it m
 | A position coach's backing | his bond with each man x 0.2 |
 | A holdover tied to the old coach stays cool | while his trust in you is under 0.5 (proxy pick) |
 
-## Proxy pick, 2026-12-11 (Cain to confirm): a line to one man is his
+## A line to one man is his (night proxy pick, agreed 2026-12-11)
 
-From Cain's captains' room screenshot (2026-12-11, about 00:00 UTC: "addition to already proposed fix for talks, see if it matches"), question 3 in the thread "Make talks human, not checklists" (`docs/design/talk-direction.md`, section 12). Cain was asleep, so his night rule applies: the most realistic option, Cain to confirm.
+From Cain's captains' room screenshot (2026-12-11, about 00:00 UTC: "addition to already proposed fix for talks, see if it matches"), question 3 in the thread "Make talks human, not checklists" (`docs/design/talk-direction.md`, section 12). Cain was asleep, so it was taken by his night rule (the most realistic option); he confirmed it at 11:16 UTC ("it's fine"). Built in GM2.
 
 - **What changes:** in a room, a line said to one man by name lands on him. The others hear it as said to him (a captain praised in front of the room, a man called out), not as said to each man in his group.
 - **Example:** "TreVaughn, I want you leading the linebackers in the weight room" is TreVaughn's. The other linebackers hear that he has been given the room; none of them hears it as his own job.
