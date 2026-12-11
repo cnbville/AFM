@@ -57,7 +57,7 @@ Shared, for every kind with a read:
 
 ## Respect
 
-Shared, for every kind (`leverage::respect`). Respect for the head coach is the default, and it shows the way it does in real life: in what a person says and how, never by stock courtesy ("yes sir", "with all due respect") or by calling him Coach every line. Changed 2026-12-11 (`docs/design/talk-direction.md`, item 21, football's respect): "yes sir" and "Coach" now come as often as real players and young coaches say them, never every line.
+Shared, for every kind (`leverage::respect`). Respect for the head coach is the default, and it shows the way it does in real life: in what a person says and how, never by stock courtesy ("yes sir", "with all due respect") or by calling him Coach every line. Changed 2026-12-11 (`docs/design/talk-direction.md`, item 21, football's respect): "yes sir" and "Coach" now come as often as real players and young coaches say them, never every line. Built in lane TD10 (`persona/speech.rs`, `yes_sir`; `talk/leverage.rs`, `respect_words`).
 
 - **College and high school**: players, recruits, parents, staff, high school coaches and boosters (since LV7) respect the head coach the way the college game does (a coach, when your seat isn't the head coach's). They can disagree and say so plainly, but never talk down to him, mock him, lecture him or curse at him. A booster is the college game's own, however much he gives (LV7, proposed, not confirmed: LV1 had him with the outside).
 - **The NFL and the outside** (agents, GMs, the press, other coaches): a professional's respect. Blunt when it's needed, never belittling, never cursing at him.

@@ -36,6 +36,29 @@ pub struct Who {
 /// A band of a 1-20 trait, read as a z score.
 const HIGH: f64 = 0.8;
 
+// His fire, as football shows it (talk direction item 22, lane TD10,
+// agreed by Cain 2026-12-11): the top band of his competitiveness,
+// ambition, temper, ego and work ethic in what each means on a football
+// team, one line each, in place of a mild tag ("driven, wants more",
+// "hates to lose", "a grinder"). The bands are the ones this page used
+// before. The words are Claude's, proposed, not confirmed.
+
+/// Ego in its top band.
+pub const EGO_HIGH: &str =
+    "proud, with a chip on his shoulder: needs to hear he matters and doesn't take being doubted quietly";
+/// Temper in its top band.
+pub const TEMPER_HIGH: &str = "hot-headed: carries an edge, takes a slight personally and it shows fast";
+/// A player's ambition in its top band.
+pub const AMBITION_PLAYER: &str =
+    "driven: wants to be great and get to the next level, and goes after a chance the moment he sees one";
+/// Anyone else's ambition in its top band.
+pub const AMBITION_HIGH: &str = "driven: hungry for the next step up, and goes after a chance the moment he sees one";
+/// A player's competitiveness in its top band.
+pub const COMPETITOR: &str = "a competitor: hates to lose at anything, a rep, a drill, a game of cards";
+/// A player's work ethic in its top band.
+pub const GRINDER: &str =
+    "a grinder: first in and last out, would rather show it in the weight room than talk about it";
+
 /// The voice's facts about him: a player from his own stores, a coach
 /// from his career and makeup, anyone else from his makeup and his trust
 /// in you.
@@ -74,19 +97,19 @@ pub fn who(w: &World, him: Them, room: &Room) -> Who {
             personality.push(lo.to_string());
         }
     };
-    band(Trait::Ego, "proud, needs to hear he matters", "humble, doesn't need the credit");
-    band(Trait::Temper, "hot-headed", "even-keeled");
+    band(Trait::Ego, EGO_HIGH, "humble, doesn't need the credit");
+    band(Trait::Temper, TEMPER_HIGH, "even-keeled");
     band(Trait::Professionalism, "a pro: all business", "loose about the details");
     band(Trait::Leadership, "a leader in the room", "");
     band(Trait::Loyalty, "loyal to his people", "out for himself");
-    band(Trait::Ambition, "driven, wants more", "");
+    band(Trait::Ambition, AMBITION_PLAYER, "");
     band(Trait::Greed, "minds the money", "");
     band(Trait::Adaptability, "takes change in stride", "slow to warm to change");
     if me.competitiveness >= 15.0 {
-        personality.push("hates to lose".into());
+        personality.push(COMPETITOR.into());
     }
     if me.work_ethic >= 15.0 {
-        personality.push("a grinder".into());
+        personality.push(GRINDER.into());
     }
     let mood = super::today::mood_words(p.mood).to_string();
     let iq = p.player.attributes.get(Attr::FootballIq);
@@ -136,12 +159,12 @@ fn makeup_words(m: &Makeup) -> Vec<String> {
             out.push(lo.to_string());
         }
     };
-    band(m.ego, "proud, needs to hear he matters", "humble, doesn't need the credit");
-    band(m.temper, "hot-headed", "even-keeled");
+    band(m.ego, EGO_HIGH, "humble, doesn't need the credit");
+    band(m.temper, TEMPER_HIGH, "even-keeled");
     band(m.professionalism, "a pro: all business", "loose about the details");
     band(m.leadership, "a leader in the room", "");
     band(m.loyalty, "loyal to his people", "out for himself");
-    band(m.ambition, "driven, wants more", "content where he is");
+    band(m.ambition, AMBITION_HIGH, "content where he is");
     band(m.greed, "minds the money", "");
     band(m.warmth, "warm and open", "guarded");
     band(m.honesty, "straight with people", "says what serves him");

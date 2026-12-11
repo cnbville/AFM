@@ -232,3 +232,95 @@ fn phrase(kind: Kind, m: &Makeup, age: u32, r: f64, pick: f64) -> Option<&'stati
     };
     Some(pool[((pick * pool.len() as f64) as usize).min(pool.len() - 1)])
 }
+
+/// The states of the Census South, where "yes sir" is the most at home
+/// (talk direction item 21). Claude's pick of the region, proposed, not
+/// confirmed.
+pub const SOUTH: [&str; 17] =
+    ["AL", "AR", "DE", "DC", "FL", "GA", "KY", "LA", "MD", "MS", "NC", "OK", "SC", "TN", "TX", "VA", "WV"];
+
+/// How often a man answers his head coach's ask or order with "yes sir":
+/// a player about half of those answers in the South and a third
+/// elsewhere, a young coach half as often, a veteran pro rarely (talk
+/// direction item 21, agreed by Cain 2026-12-11, sizes proposed, not
+/// confirmed). His makeup leans it: a pro more, a proud man less.
+pub const YES_SIR_SOUTH: f64 = 0.5;
+pub const YES_SIR_ELSEWHERE: f64 = 0.33;
+/// A young coach's share of a player's (half as often).
+pub const YES_SIR_COACH: f64 = 0.5;
+/// Under this age a coach is young. Proposed, not confirmed.
+pub const YOUNG_COACH: u32 = 35;
+/// A veteran pro's rate, anywhere: rarely.
+pub const YES_SIR_VETERAN: f64 = 0.05;
+
+/// His rate of "yes sir" to you on an answer to your ask or order: zero
+/// unless you're his head coach (or the head coach he'd play or work for),
+/// and zero once the relationship has turned nasty.
+pub fn yes_sir_rate(w: &World, him: Them) -> f64 {
+    use super::talk::leverage::{self, Respect};
+    if super::talk::stakes::your_role(w) != "head coach" {
+        return 0.0;
+    }
+    if !matches!(leverage::respect(w, him), Respect::Deep | Respect::Professional) {
+        return 0.0;
+    }
+    let kind = makeup::kind(w, him);
+    let south =
+        |state: Option<usize>| state.and_then(|s| w.states.get(s)).is_some_and(|s| SOUTH.contains(&s.code.as_str()));
+    let base = |home: bool| if home { YES_SIR_SOUTH } else { YES_SIR_ELSEWHERE };
+    let age = age(w, him);
+    let rate = match (kind, him) {
+        (Kind::Player | Kind::Recruit | Kind::Transfer | Kind::Prospect, Them::Player(id)) => {
+            let Some(i) = crate::world::folk::person(w, id) else { return 0.0 };
+            let p = &w.people[i];
+            let pro_years = p.pro.as_ref().map_or(0, |c| c.seasons.len());
+            // A man on another team answers to his own head coach, not you.
+            let yours = makeup::team_of(w, i).is_some_and(|t| Some(t) == crate::world::folk::Team::seat(w));
+            if kind == Kind::Player && !yours {
+                return 0.0;
+            }
+            if p.stage == crate::world::Stage::Pro && (age >= 26 || pro_years >= 4) {
+                YES_SIR_VETERAN
+            } else {
+                base(south(Some(p.home_state)))
+            }
+        }
+        (Kind::Staff, Them::Coach(c)) | (Kind::OtherCoach, Them::Coach(c))
+            if age < YOUNG_COACH && (kind == Kind::Staff || super::coaching::interviewing(w, c)) =>
+        {
+            YES_SIR_COACH * base(south(w.coaches.get(c).and_then(|x| x.home_state)))
+        }
+        _ => return 0.0,
+    };
+    let m = makeup::makeup(w, him);
+    let lean = (1.0 + 0.25 * Makeup::z(m.professionalism) - 0.2 * Makeup::z(m.ego)).clamp(0.6, 1.4);
+    (rate * lean).clamp(0.0, 0.9)
+}
+
+/// Whether he says "yes sir" on this line, his answer to your ask or
+/// order: a keyed roll on the talk and the line against his rate, never
+/// when his last line called you anything (never two lines running).
+pub fn yes_sir(w: &World, him: Them, scene: u32, line: usize, last_addressed: bool) -> bool {
+    if last_addressed {
+        return false;
+    }
+    let rate = yes_sir_rate(w, him);
+    rate > 0.0
+        && crate::world::folk::roll(w, makeup::key(him) ^ 0x7E55_1200, ((scene as u64) << 20) ^ line as u64) < rate
+}
+
+/// The habit for a "yes sir" line: it takes the place of the one that
+/// says what he calls you, and of `REST`.
+pub fn say_yes_sir(habits: &mut Vec<String>, she: bool) {
+    let sir = if she { "ma'am" } else { "sir" };
+    let h = format!(
+        "this line answers the coach's ask or order: you answer it the way players and young coaches answer their head coach, with \"Yes {sir}\" (or \"No {sir}\" if you won't), and no other title or name on this line"
+    );
+    match habits
+        .iter()
+        .position(|x| x.starts_with("you call the coach") || x.starts_with("you address the coach") || x == REST)
+    {
+        Some(k) => habits[k] = h,
+        None => habits.push(h),
+    }
+}
