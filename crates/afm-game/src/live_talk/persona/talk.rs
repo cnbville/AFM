@@ -384,8 +384,10 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
         // holdover who stays cool says nothing: his face is on the screen.
         let coach = t.crowd.as_ref().and_then(|c| c.staff).filter(|x| x.1 != crowd::Backing::Cool).map(|(c, b)| {
             let (mut vc_c, t_c, plain) = staff::speaking(w, &s, &room, &conv.parts, &t, &words, &keys, c, b);
+            // A coach has no sign of his own in the room's list (GM3): his
+            // face is GM5's `faces`.
             if let Some(r) = &read {
-                vc_c.room = room_words(r);
+                vc_c.room = room_words(r, Them::Coach(c));
             }
             (c, vc_c, t_c, plain)
         });
