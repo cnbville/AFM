@@ -107,7 +107,11 @@ pub fn ear(w: &World, s: &Scene, room: &Room, line: &str) -> (EarCard, EarKeys) 
     let wall = matches!(room.channel, Channel::Group(Group::Team));
     for co in crowd::staff(room) {
         let who = Them::Coach(co);
-        let at = if wall { "the coach's staff, along the wall" } else { "the coach's staff, at the board: he coaches this room" };
+        let at = if wall {
+            "the coach's staff, along the wall"
+        } else {
+            "the coach's staff, at the board: he coaches this room"
+        };
         let tag = format!("p{}", keys.people.len());
         c.people.push(Tagged { tag: tag.clone(), text: format!("{} ({at})", person(w, who)) });
         keys.people.push((tag, who));
