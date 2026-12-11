@@ -135,8 +135,7 @@ Agreed 2026-12-10 (Cain: "agree" to all five): one engine lane at a time, in thi
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| D3 | Third down a passing down for the defense: more blitzes and hits, a passer who waits for routes past the sticks | Not started | Nothing (D2 built 2026-12-11: `docs/match-engine.md`, "The long dropback") |
-| D4 | Underneath zones sink to the sticks on third and long and rally short of them | Not started | D3 |
+| D4 | Underneath zones sink to the sticks on third and long and rally short of them | Not started | Nothing (D3 built 2026-12-11: `docs/match-engine.md`, "Third down as a passing down") |
 
 ## 9. Value model: engine fixes for skills that pay nothing
 
