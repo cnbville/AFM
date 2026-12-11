@@ -2260,7 +2260,9 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                             // From `me` on the square (`sq_lt`): the steer
                             // set his velocity, not his spot, so it is the
                             // same distance and the same answer.
-                            if (sq_lt(me.dist_sq(dp), reach) || sim.closest(i, d) < reach) && sim.lands_block(i, d) {
+                            if (sq_lt(me.dist_sq(dp), reach) || sim.closest(i, d) < reach)
+                                && sim.lands_block(i, d, ball)
+                            {
                                 sim.engage(i, d, false);
                                 // A double team already full: he goes on to
                                 // his linebacker.
@@ -5435,7 +5437,9 @@ pub(crate) fn escort(sim: &mut Sim, i: usize) {
         (key as f64 / 1000.0) < p * sim.ibb
     };
     match threat {
-        Some(d) if sim.closest(i, d) < 1.3 && sim.lands_block(i, d) && (!from_behind(sim, d) || throws_it(sim, d)) => {
+        Some(d)
+            if sim.closest(i, d) < 1.3 && sim.lands_block(i, d, cp) && (!from_behind(sim, d) || throws_it(sim, d)) =>
+        {
             if from_behind(sim, d) && sim.rng.chance(IBB_SEEN * sim.crew.holding) {
                 let (id, side, at) = (sim.agents[i].id, side, me.x);
                 sim.notes.fouls.push(Foul { kind: FoulKind::IllegalBlock, side, player: id, at });
