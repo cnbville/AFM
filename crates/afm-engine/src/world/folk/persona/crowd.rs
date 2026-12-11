@@ -403,8 +403,9 @@ fn sway(w: &World, l: Them) -> f32 {
 }
 
 /// How close a man is to a leader: their tie, or the same position room,
-/// or the same side of the ball.
-fn closeness(w: &World, a: usize, b: usize) -> f32 {
+/// or the same side of the ball. Also whom a man who wasn't there hears a
+/// meeting from (GM4, item 9).
+pub(crate) fn closeness(w: &World, a: usize, b: usize) -> f32 {
     let (pa, pb) = (&w.people[a], &w.people[b]);
     let tie = f32::from(ties::between(w, pa.player.id, pb.player.id)) / 100.0;
     let (ga, gb) = (Pos::of(pa.player.position), Pos::of(pb.player.position));
@@ -1290,35 +1291,58 @@ pub fn room_tag(stands: &[Stand], n: usize) -> Option<(&'static str, f32)> {
 
 // ---------- 7: a man who held back ----------
 
-/// The days a man who held back waits before he asks to see you.
-pub const HELD_DAYS: i32 = 1;
+/// The days over which the men who held back come by (GM4, item 7): the
+/// first the next day, the last on the third. Proposed, not confirmed.
+pub const HELD_DAYS: i32 = 3;
+/// The most men who come by after one meeting. Proposed, not confirmed.
+pub const HELD_MOST: usize = 5;
+/// The trust in you a man needs to come by himself (today's bar).
+pub const HELD_TRUST: f32 = 0.35;
 
-/// A man who kept it to himself in front of the room asks to see you the
-/// next day (item 7): the most bothered one who trusts you enough to come,
-/// at most one a line, never one already on your calendar. Returns him,
-/// for the meeting's summary (GM1).
-pub fn held(w: &mut World, held: &[Them]) -> Option<Them> {
-    let team = Team::seat(w)?;
-    let d = w.today.add(HELD_DAYS);
+/// What a man who held back has on his mind: what weighs on him most (his
+/// fact sheet's lead), else where he stands.
+pub fn held_topic(w: &World, i: usize) -> crate::world::folk::talk_points::Topic {
+    use crate::world::folk::talk_points::{self as tp, Topic as Tp};
+    match tp::leads(&claims::player(w, i)) {
+        Some(p) => Tp::Point(p.kind),
+        None if seen::starter(w, i) => talks::Subject::Team.into(),
+        None => talks::Subject::Role.into(),
+    }
+}
+
+/// Everyone who kept it to himself in front of the room (item 7; GM4: at
+/// the meeting's end), the most bothered first: each man who trusts you
+/// enough comes by your office with what he held, over the next three
+/// days and at most five a meeting; one already on your calendar counts
+/// as coming. Returns the men coming, for the meeting's summary (GM1), and
+/// the rest, who take it to their position coach (`after_meeting`).
+pub fn held(w: &mut World, held: &[Them]) -> (Vec<Them>, Vec<Them>) {
+    let (mut coming, mut rest) = (Vec::new(), Vec::new());
+    let Some(team) = Team::seat(w) else { return (coming, rest) };
+    let roster = team.roster(w);
     for x in held {
         let Them::Player(id) = *x else { continue };
         let Some(i) = folk::person(w, id) else { continue };
-        if !team.roster(w).contains(&i) || talk::trust_of(w, *x) < 0.35 {
+        if !roster.contains(&i) {
+            continue;
+        }
+        if coming.len() >= HELD_MOST || talk::trust_of(w, *x) < HELD_TRUST {
+            rest.push(*x);
             continue;
         }
         let booked = w.folk.scenes.iter().any(|s| !s.done && s.kind == Kind::OneOnOne && s.a == u64::from(id));
-        if booked {
-            continue;
+        if !booked {
+            let k = coming.len() as i32;
+            let d = w.today.add(1 + k * HELD_DAYS / HELD_MOST as i32);
+            let mut s = Scene::new(Kind::OneOnOne, d, format!("{} wants a word after the meeting", w.people[i].name));
+            s.a = u64::from(id);
+            s.b = held_topic(w, i).code();
+            s.place = "Your office".into();
+            folk::scene::add(w, s);
         }
-        let subject = if seen::starter(w, i) { talks::Subject::Team } else { talks::Subject::Role };
-        let mut s = Scene::new(Kind::OneOnOne, d, format!("{} wants a word after the meeting", w.people[i].name));
-        s.a = u64::from(id);
-        s.b = subject as u64;
-        s.place = "Your office".into();
-        folk::scene::add(w, s);
-        return Some(*x);
+        coming.push(*x);
     }
-    None
+    (coming, rest)
 }
 
 // ---------- 9: position room meetings ----------
@@ -2527,7 +2551,16 @@ pub fn summary(w: &World, o: &Open) -> Vec<String> {
     }
     if !o.coming.is_empty() {
         let verb = if o.coming.len() == 1 { "wants" } else { "want" };
-        out.push(format!("{} {verb} a word with you tomorrow.", names(&o.coming)));
+        // When each comes by (GM4): tomorrow, or over the next few days.
+        let tomorrow = w.today.add(1);
+        let later = o.coming.iter().any(|x| {
+            w.folk
+                .scenes
+                .iter()
+                .any(|s| !s.done && s.kind == Kind::OneOnOne && Them::Player(s.a as u32) == *x && s.date > tomorrow)
+        });
+        let when = if later { "over the next few days" } else { "tomorrow" };
+        out.push(format!("{} {verb} a word with you {when}.", names(&o.coming)));
     }
     let quiet = o.held_back.iter().filter(|x| !o.coming.contains(x)).count();
     match quiet {

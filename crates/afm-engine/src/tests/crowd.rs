@@ -170,11 +170,15 @@ fn a_full_room_you_ask_stays_quiet_and_a_man_who_held_back_comes_later() {
     assert!(c.held.contains(&Them::Player(ids[6])), "{c:?}");
     let before = w.folk.scenes.len();
     conv.apply(&mut w, &t);
-    let asks = w.folk.scenes[before..].iter().find(|s| s.kind == Kind::OneOnOne && s.a == u64::from(ids[6]));
-    assert!(asks.is_some(), "he asks to see you the next day");
-    // The meeting keeps him for its summary (GM1).
+    // The meeting keeps him; he comes to you when it ends (GM4, item 7).
     let o = store::open(&w, sid).unwrap();
-    assert!(o.coming.contains(&Them::Player(ids[6])) && o.held_back.contains(&Them::Player(ids[6])));
+    assert!(o.held_back.contains(&Them::Player(ids[6])));
+    let asks = |w: &World| w.folk.scenes[before..].iter().any(|s| s.kind == Kind::OneOnOne && s.a == u64::from(ids[6]));
+    assert!(!asks(&w), "not while the meeting is on");
+    crate::world::folk::persona::talk::end(&mut w, sid);
+    assert!(asks(&w), "he asks to see you the next day");
+    let s = w.folk.scenes.iter().find(|s| s.id == sid).unwrap();
+    assert!(s.outcome.iter().any(|l| l.contains("wants a word with you tomorrow")), "{:?}", s.outcome);
 }
 
 #[test]
@@ -206,6 +210,34 @@ fn a_promise_to_the_room_is_to_every_man_in_it() {
     let lines = crowd::summary(&w, store::open(&w, sid).unwrap());
     assert_eq!(lines.iter().filter(|l| l.starts_with("You promised")).count(), 1, "{lines:?}");
     assert!(lines.iter().any(|l| l.starts_with("You promised everyone in the room")), "{lines:?}");
+    // A promise of parts to the room, a title this season: one to each
+    // man, said once by the summary and never once a man (GM4's replay).
+    let fact =
+        crate::world::folk::parts::heard::FactRead { key: "season".into(), arg: "title".into(), ..Default::default() };
+    let p = PromiseRead { kind: "role".into(), to: Some(group::ROOM), fact: Some(fact), ..PromiseRead::default() };
+    let made = w.folk.promises.len();
+    let conv = Conversation {
+        parts: Parts::today(),
+        said: Said {
+            scene: sid,
+            words: "We are winning this conference this season.".into(),
+            reading: Reading {
+                acts: vec![Act::Promise { words: "We are winning this conference".into(), terms: Vec::new() }],
+                ..Reading::default()
+            },
+            promises: vec![p],
+        },
+    };
+    let t = conv.turn(&w, &room, &conv.said.reading);
+    conv.apply(&mut w, &t);
+    assert!(w.folk.promises.len() - made > 2);
+    let s = w.folk.scenes.iter().find(|s| s.id == sid).unwrap();
+    assert!(!s.outcome.iter().any(|l| l.starts_with("You gave your word")), "{:?}", s.outcome);
+    let lines = crowd::summary(&w, store::open(&w, sid).unwrap());
+    assert!(
+        lines.iter().any(|l| l.starts_with("You promised everyone in the room that the team wins a title")),
+        "{lines:?}"
+    );
 }
 
 #[test]
@@ -960,6 +992,10 @@ fn a_meeting_ends_with_who_warmed_who_cooled_and_what_is_left_open() {
         o.coming = vec![Them::Player(ids[6])];
         o.held_back = vec![Them::Player(ids[6]), Them::Player(ids[3])];
     }
+    // The one who doesn't trust you enough takes it to his position coach
+    // (GM4, item 7).
+    let low = person(&w, ids[3]).unwrap();
+    w.people[low].trust = 0.2;
     let lines = crowd::summary(&w, store::open(&w, sid).unwrap());
     let all = lines.join("\n");
     assert!(all.contains("warmed to you"), "{all}");

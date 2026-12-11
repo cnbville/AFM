@@ -17,9 +17,9 @@ use super::super::room::{Channel, Group, Present, Room, Seat};
 use super::super::talk::{self, z};
 use super::super::wants::Kind as PKind;
 use crate::player::Trait;
-use crate::world::World;
 use crate::world::folk::scene::{self, Kind, Scene, Who};
 use crate::world::folk::{self as folk, Team, takeover, talks};
+use crate::world::{Stage, World};
 
 /// The tag the ear's card gives the whole room in a group talk.
 pub const ROOM: Them = Them::Drawn(PKind::Player, 0x524F_4F4D);
@@ -78,9 +78,106 @@ pub fn leads(w: &World, s: &Scene) -> Vec<Them> {
 /// The men on the team who sit in its room: not a man whose college career
 /// is over (his last season played, or declared), off getting ready for the
 /// draft (the talks audit, 2026-11-16: "this is a player with no
-/// eligibility left"). The team meeting's count and its room are both this.
+/// eligibility left"), nor a man who isn't there today (`away`, group
+/// meetings GM4). The team meeting's count and its room are both this.
 pub fn in_room(w: &World, team: Team) -> Vec<usize> {
-    crate::world::counts::playing_on(w, team)
+    crate::world::counts::playing_on(w, team).into_iter().filter(|&i| away(w, i).is_none()).collect()
+}
+
+/// A man out hurt this many days or more (group meetings GM4, item 9) ...
+pub const LONG_OUT: i32 = 42;
+/// ... is away having it fixed for this many days after it happened: the
+/// surgery and the days after. Proposed, not confirmed.
+pub const SURGERY_DAYS: i32 = 7;
+/// An NFL veteran: this many seasons played or more.
+pub const VETERAN: usize = 4;
+/// A greedy man (`Makeup::greed`), or a sour one (mood), with his deal in
+/// talks skips the voluntary program. Proposed, not confirmed.
+pub const SKIP_GREED: f64 = 12.0;
+pub const SKIP_MOOD: f32 = -0.35;
+/// A high school team's fall camp before its first Friday.
+pub const FALL_CAMP: i32 = 28;
+
+/// Why a man on the team isn't in a meeting's room (group meetings GM4,
+/// item 9): he hears it from a teammate who was.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Away {
+    /// A college man already in the portal.
+    Portal,
+    /// Out with a long injury, in its first week: the surgery and the days
+    /// after, away from the building.
+    Rehab,
+    /// A high school kid at his other sport's practice, out of the
+    /// football season.
+    OtherSport(&'static str),
+    /// An NFL veteran who skips the voluntary program: away from the team
+    /// over his deal (`Hold::Out`), or a greedy or sour one with his deal in
+    /// talks.
+    Skipped,
+}
+
+/// Why a man on the team isn't in the room today, if he isn't.
+pub fn away(w: &World, i: usize) -> Option<Away> {
+    let p = w.people.get(i)?;
+    let today = w.today;
+    if p.stage == Stage::College && p.cal.portal.is_some() {
+        return Some(Away::Portal);
+    }
+    let rehab = w.training.hurt.iter().any(|h| {
+        h.id == p.player.id
+            && h.kind.is_some()
+            && h.from.days_to(h.until) >= LONG_OUT
+            && h.from.days_to(today) <= SURGERY_DAYS
+            && today < h.until
+    });
+    if rehab {
+        return Some(Away::Rehab);
+    }
+    match p.stage {
+        Stage::HighSchool if !football_now(w, p.hs) => crate::training::offseason::other_sport(&p.player)
+            .filter(|s| s.in_season(today))
+            .map(|s| Away::OtherSport(s.name())),
+        Stage::Pro if skips(w, i) => Some(Away::Skipped),
+        _ => None,
+    }
+}
+
+/// The men on the team who aren't in the room today, and why.
+pub fn away_men(w: &World, team: Team) -> Vec<(usize, Away)> {
+    crate::world::counts::playing_on(w, team).into_iter().filter_map(|i| away(w, i).map(|a| (i, a))).collect()
+}
+
+/// Whether a high school's football season is on: from fall camp to its
+/// last Friday, or on through its playoffs.
+fn football_now(w: &World, h: usize) -> bool {
+    let Some((weeks, _, _)) = w.hs_weeks(h) else { return false };
+    let (Some(&first), Some(&last)) = (weeks.first(), weeks.last()) else { return false };
+    let today = w.today;
+    today >= first.add(-FALL_CAMP) && (today <= last || w.hs_next_round(h).is_some())
+}
+
+/// Whether an NFL man skips the voluntary program today: in its weeks
+/// (from the program's first day to the mandatory minicamp), a man away
+/// over his deal, or a veteran with his extension in talks who is greedy
+/// or sour.
+fn skips(w: &World, i: usize) -> bool {
+    let today = w.today;
+    let start = w.dates.offseason_new_coach.min(w.dates.offseason_returning);
+    if today < start || today >= w.dates.minicamp.0 {
+        return false;
+    }
+    let p = &w.people[i];
+    let Some(c) = p.pro.as_deref() else { return false };
+    if c.hold == crate::world::pro::market::Hold::Out {
+        return true;
+    }
+    use crate::world::front_office::nfl::{TalkKind, TalkState};
+    let talks = w.front_office.nfl.talk(p.player.id).is_some_and(|t| {
+        t.kind == TalkKind::Extension && matches!(t.state, TalkState::Open | TalkState::Standing | TalkState::Broken)
+    });
+    c.seasons.len() >= VETERAN
+        && talks
+        && (super::super::makeup::makeup(w, Them::Player(p.player.id)).greed >= SKIP_GREED || p.mood <= SKIP_MOOD)
 }
 
 /// The room for a group scene: a captain first, then the rest.

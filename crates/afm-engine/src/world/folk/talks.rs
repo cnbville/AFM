@@ -4935,8 +4935,13 @@ fn team_talk_answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
     }
     // How it really moved the room (lane L9): each man's trust before and
     // after, so the reaction names who took it best and who worst.
-    let before: Vec<(usize, f32)> = team.roster(w).into_iter().map(|i| (i, w.people[i].trust)).collect();
+    let before: Vec<(usize, f32)> =
+        super::persona::gameday::group::in_room(w, team).into_iter().map(|i| (i, w.people[i].trust)).collect();
     let (up, down, _) = super::takeover::team_effect(w, team, msg, tone, weight, Some(Reason::TeamTalk));
+    // What the room carries out of it (group meetings GM4): the men who
+    // weren't there hear it and the word gets out.
+    let takes = super::persona::after_meeting::takes(w, &before);
+    let after = super::persona::after_meeting::picked(w, s, team, takes, false, false);
     let (best, worst) = movers(w, &before);
     let lands = worn < 2 && up > down * 2;
     s.narrate(if worn >= 2 {
@@ -4988,6 +4993,7 @@ fn team_talk_answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
         "Your team talk: {up} lifted, {down} cooled{}.",
         if worn >= 2 { " (the tone is wearing thin)" } else { "" }
     ));
+    s.outcome.extend(after);
     s.end();
 }
 

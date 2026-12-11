@@ -65,6 +65,8 @@ pub mod wants;
 pub mod coaching;
 pub mod coming;
 pub mod crowd;
+// Group meetings GM4: what a room of your players carries out of the room.
+pub mod after_meeting;
 pub mod feel;
 // Group meetings GM2: the open floor (questions from what's at stake, an
 // answer for everyone who shares the question, open questions that stay).

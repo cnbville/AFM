@@ -118,6 +118,11 @@ pub struct Open {
     /// agreed, promised, refused, still open. The cards carry it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub settled: Vec<String>,
+    /// In a room of your players, what the meeting did that gets out
+    /// (group meetings GM4, item 8): a rant, a line that told the room some
+    /// of them won't be here, the tone it was said in.
+    #[serde(default, skip_serializing_if = "super::super::after_meeting::Loud::is_quiet")]
+    pub loud: super::super::after_meeting::Loud,
 }
 
 /// His counter on the table (talk replies item 3).
@@ -169,6 +174,7 @@ impl Open {
             promised: Vec::new(),
             counter: None,
             settled: Vec::new(),
+            loud: Default::default(),
         }
     }
 
