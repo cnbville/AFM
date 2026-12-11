@@ -8,6 +8,64 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.938 (11 Dec, shipped): give your boss the leverage read (leverage lane LV5) (PR #974), the offer bar as a smooth fall: a coach near the bar leans (PR #1017), custom promises PW4: AI staffs and people asking, on the catalogue (PR #1021), and 8 more
+**TLDR:** 11 changes ship together. Your athletic director, owner or principal now talks to you from where he really stands: after two poor seasons on a hot seat he holds the cards, and after a title with other schools calling, you do. Coaches weigh a job offer the way real ones do: a move that is close to even is now a lean, not a hard no. Plus 9 more below.
+- Give your boss the leverage read (leverage lane LV5) (PR #974): Your athletic director, owner or principal now talks to you from where he really stands: after two poor seasons on a hot seat he holds the cards, and after a title with other schools calling, you do.
+- Your boss weighs your record against what your roster should win, your hot seat, the names he could hire instead and what firing you would cost. (PR #974)
+- Offers from other schools and your name on the market strengthen your hand with him. (PR #974)
+- He respects you as the head coach he hired, or found here, and stays direct without talking down to you. (PR #974)
+- Your hand moves his answer when you ask for money, and he won't extend you while your job is on the line. (PR #974)
+- The offer bar as a smooth fall: a coach near the bar leans (PR #1017): Coaches weigh a job offer the way real ones do: a move that is close to even is now a lean, not a hard no.
+- A coach near the line between staying and going can still take the job, and one just over it can still stay. (PR #1017)
+- A small thing, like his family or his roots, now tips his answer a little instead of deciding it outright. (PR #1017)
+- A few more coaches change jobs on their own each winter. (PR #1017)
+- Custom promises PW4: AI staffs and people asking, on the catalogue (PR #1021): Rival coaches now sell recruits on more than playing time, and your own players ask you straight out when they're worried about their coach or a new man at their spot.
+- A recruit who cares most about his development can hear from a rival that his position coach is staying. (PR #1021)
+- If that coach leaves, the rival's word is broken: the kid turns on that school, or heads for the portal once he's there. (PR #1021)
+- Your players may ask in a one-on-one if their position coach is staying, or if you're bringing in another man at their spot. (PR #1021)
+- Give your word and it becomes a promise he holds you to, checked on what really happens. (PR #1021)
+- The 24-team College Football Playoff from 2027 (PR #1028): The College Football Playoff grows to 24 teams from the 2027 season, as the real one does. Power 4 champions are crowned without title games, and a Group of 6 contender can skip its title game to protect its place.
+- From 2027 the four Power 4 champions, the best Group of 6 champion and 19 at-large teams make the field, seeded straight by the committee. (PR #1028)
+- Seeds 1 to 8 get a bye; seeds 9 to 16 host the first round on campus, and the first two rounds have their own Thursday-to-Saturday dates. (PR #1028)
+- The SEC, Big Ten, Big 12 and ACC no longer play title games: champions come from each league's tiebreaks, and teams level at the top share the title. (PR #1028)
+- Group of 6 leagues keep their title games on the last Saturday. If your team is in one and ranked, your chief of staff asks whether to play or sit it out. (PR #1028)
+- Army-Navy and the Heisman move to the first Saturday of December, and Selection Day to the day after the regular season. (PR #1028)
+- Leverage on negotiation calls: agents and GMs read where they stand (lane LV6) (PR #977): Agents and other teams' GMs now negotiate from where they really stand: an agent whose number the market backs holds firm, one whose client has no other suitors comes down, and a GM who needs to move a player says so.
+- An agent knows his client's real market: the clubs that would bid, an offer on the table, your franchise tag and its deadline, your depth and your cap room. (PR #977)
+- A GM knows why he'd move a player, what his club needs, his cap, your clubs' past trades and how close the trade deadline is. (PR #977)
+- Telling an agent "nobody pays him that" lands when the market agrees and costs you nothing; when the market backs him, it's only a doubt. (PR #977)
+- Players who handle their own deals talk the same way, in their own words. (PR #977)
+- Recruits, transfers and their parents talk from their real hand (leverage lanes LV3 and LV4) (PR #1013): Recruits, transfers and their parents now talk from where they really stand: an unranked kid with no offers wants yours, and a five-star with bigger offers takes his time.
+- A recruit's stars, rank, offers, visits and top schools shape how he talks with you. (PR #1013)
+- Your commits at his spot and signing day coming up change what he holds. (PR #1013)
+- Parents speak for their son in their own words, and say who has the last word at home. (PR #1013)
+- An honest read of an unproven kid's game lands as fair, not as a slight. (PR #1013)
+- Punt return men hold up and run with their man (audit item 11, field position) (PR #1031): Punt returns now play out like real ones: your return team holds up the coverage and runs down with it, so a good return unit springs its returner.
+- Punt returners gain about two more yards a return, with more big returns. (PR #1031)
+- A fast, well-matched return unit beats a slower coverage team more often. (PR #1031)
+- Field position after a punt is closer to real football. (PR #1031)
+- Let 7v7 directors and trainers send their sheets from anywhere (national recruiting NR6) (PR #1004): 7v7 directors and private trainers from anywhere in the country now send you their kids' names and tape, and your recruiting staff digs through it for the ones worth a look.
+- A director or trainer who knows your staff sends his roster twice a year, wherever he is. (PR #1004)
+- He pushes his best kids now; one who really trusts you tells you about the raw one he believes in, and why. (PR #1004)
+- Your recruiting staff watches the rest of the tape and flags the best of what he didn't push. (PR #1004)
+- Every name worth it lands on your leads with who told you. (PR #1004)
+- National recruiting NR2: the national power schools (PR #1006): The national powerhouses like IMG Academy and Mater Dei now play their real part in recruiting: your staff stops there in the spring, and a good word from there spreads to the states their kids came from.
+- Your coordinator can plan a spring day at a far national powerhouse, where one of your coaches sees a dozen of its prospects. (PR #1006)
+- Their head coaches know dozens of programs, so getting close to them takes far longer than at a normal school. (PR #1006)
+- A coach's card says how many programs he knows and since when you're one of them. (PR #1006)
+- Good news from a national powerhouse now reaches the home areas of its players. (PR #1006)
+- Promises in your own words read from a typed line (custom promises PW2) (PR #1014): Promises you type in a talk now hold you to what you actually said, and the game tells you plainly when it can't.
+- Promise that a coach stays, that you won't sign another player at his spot, or that he'll run with the first team: the game now holds you to exactly that. (PR #1014)
+- "We'll take care of him" counts as your word, and going plainly against it later costs you. (PR #1014)
+- If you promise something the game can't track, like a jersey number, "Heard as" tells you, and it stays just talk. (PR #1014)
+- These promises go on your promises ledger with your own words beside them. (PR #1014)
+- Push a commitment by the staff's grade, not his stars (PR #1018): Rival staffs that make room for a January transfer now let go of the recruit they truly rate lowest, not simply the one with the fewest stars.
+- A staff weighs its own read of each commitment, so an unrated kid is no longer the first to go. (PR #1018)
+- A commitment is let go only when the staff rates him well below the rest of his class. (PR #1018)
+- Small-college classes keep far more of their unrated signees through the winter. (PR #1018)
+- Look at: ask your athletic director for an extension after a losing season, then after a winning one. (PR #974) the coaching moves in the news after the season. (PR #1017) a one-on-one with a player whose position coach is drawing interest from other schools. (PR #1021)
+- Docs and tooling merged too, no game change: Leverage LV7 docs: queue row, read-first entry, decisions and gaps (PR #1023); Trace how the two sides share possessions and the field (audit item 11) (PR #1025); Docs: your boss's leverage (lane LV5) in the queue, CLAUDE.md, decisions and gaps (PR #1029); Docs: the offer bar lane leaves the agreed list and GAPS (PR #1030); Trace why too many NFL drives score (audit item 11) (PR #1027); NR4 shared docs: the project guide, the queue and the gaps (PR #1015); and 1 more.
+
 ## 0.2.927 (11 Dec, shipped): leverage for everyone else in talks (lane LV9) (PR #973), junior college and prep school coaches call about their movers (national recruiting NR4) (PR #1007), NFL kickoff field position at real 2025 (audit item 11) (PR #993), and 5 more
 **TLDR:** 8 changes ship together. Everyone you talk to now knows where they stand, not just your coordinators. A graduate assistant keeps his head down, a coach out of work owns his record to land the job, and an official won't be argued off his call. Junior college and prep school coaches now call you about their kids moving up, from anywhere in the country. Take their kids and play them, and they call you first. Plus 6 more below.
 - Leverage for everyone else in talks (lane LV9) (PR #973): Everyone you talk to now knows where they stand, not just your coordinators. A graduate assistant keeps his head down, a coach out of work owns his record to land the job, and an official won't be argued off his call.
