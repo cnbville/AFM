@@ -22,12 +22,11 @@ Keep this file as the queue (proposed, not confirmed): a lane leaves it when it 
 
 ## 1. Custom promises (PW1-PW5)
 
-Agreed 2026-12-06 (decisions section 41, `docs/design/custom-promises.md`). PW1 merged 2026-12-10 (the spec's section 17), PW3 merged 2026-12-10 (section 18), PW4 merged 2026-12-10 (section 20); the rest not started.
+Agreed 2026-12-06 (decisions section 41, `docs/design/custom-promises.md`). PW1 merged 2026-12-10 (the spec's section 17), PW3 merged 2026-12-10 (section 18), PW4 merged 2026-12-10 (section 20), PW2 merged 2026-12-10 (PR 1014, section 19); PW5 not started.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| PW2 | The talk's ear reads any typed promise into that shape. An honest "no fact" answer and a missing-facts list | Not started | Nothing (WA1 merged) |
-| PW5 | Lines from the bank for play without a key | Not started | PW2 |
+| PW5 | Lines from the bank for play without a key | Not started | Nothing (PW2 merged) |
 
 ## 2. Talks that weigh what you say (WA1-WA5)
 
@@ -40,14 +39,12 @@ Agreed 2026-12-06 (decisions section 40, `docs/design/talk-arguments.md`). WA1 (
 | WA4 | The weighing in your players' one-on-ones and team rooms | Not started | Nothing (WA1 merged) |
 | WA5 | The weighing for staff, bosses, boosters, agents, GMs and the press. Negotiation's true points move into it with the same results | Not started | Nothing (WA1 merged) |
 
-## 2b. Leverage in every talk (LV3, LV4, LV6)
+## 2b. Leverage in every talk (LV6)
 
-Agreed 2026-12-09, 23:58 UTC ("1. agreed", "make the leverage read exhaustive"; decisions section 45, `docs/design/leverage.md`). LV1, the shared read with a coach on your staff and respect for every kind, merged 2026-12-10, and LV8, the press, LV2, your players, LV5, your boss, LV9, everyone else (juniors, support staff, candidates, coaches elsewhere, high school coaches, a recruit's circle, scouts, prospects, officials, compliance, a school hiring you), and LV7, boosters, the same day. Each lane fills its kind's factors in `talk::leverage::read` (the spec's "Factors by kind"), so the stance, the fair challenge, asks, gives and wants reach it with no new code of their own. One fresh thread each.
+Agreed 2026-12-09, 23:58 UTC ("1. agreed", "make the leverage read exhaustive"; decisions section 45, `docs/design/leverage.md`). LV1, the shared read with a coach on your staff and respect for every kind, merged 2026-12-10, and LV8, the press, LV2, your players, LV5, your boss, LV9, everyone else (juniors, support staff, candidates, coaches elsewhere, high school coaches, a recruit's circle, scouts, prospects, officials, compliance, a school hiring you), LV7, boosters, and LV3 and LV4, recruits, transfers and their families (PR 1013), the same day. Each lane fills its kind's factors in `talk::leverage::read` (the spec's "Factors by kind"), so the stance, the fair challenge, asks, gives and wants reach it with no new code of their own. One fresh thread each.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| LV3 | Recruits and transfers: offers by school and level, his ranking, your other targets at his spot; folds `stakes::leverage` in | Not started | Nothing (WA1 merged) |
-| LV4 | Parents: their son's leverage seen from the family, and the family's own needs | Not started | Nothing (WA1 merged) |
 | LV6 | Agents and GMs: the client against his market, other teams' interest and cap, the deadlines | Not started | Nothing |
 
 ## 2c. Group meetings that feel alive (GM1-GM5)
