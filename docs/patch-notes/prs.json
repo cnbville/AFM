@@ -1,4 +1,22 @@
 {
+ "1000": {
+  "auto": false,
+  "bullets": [],
+  "h": "4d3b4302c00a",
+  "look": "",
+  "players": false,
+  "title": "Leverage LV2 docs: queue row, read-first entry, decisions and gaps",
+  "tldr": ""
+ },
+ "1001": {
+  "auto": false,
+  "bullets": [],
+  "h": "de0c8543225c",
+  "look": "",
+  "players": false,
+  "title": "NR3 shared docs: the project guide, the queue and the gaps",
+  "tldr": ""
+ },
  "318": {
   "auto": true,
   "bullets": [],
@@ -6384,6 +6402,19 @@
   "title": "Engine gaps item 25: where the teams' spread comes from; one round robin for every check tool",
   "tldr": ""
  },
+ "927": {
+  "auto": false,
+  "bullets": [
+   "A defender who has turned and found the ball now plays through the receiver's hands, and is flagged far less than one who never looked back.",
+   "Pass interference flags in the pros fall from more than one a team game to about one every two games, close to real.",
+   "College scoring comes down to its real level."
+  ],
+  "h": "4412623701f9",
+  "look": "the penalty column of a box score after a pro game.",
+  "players": true,
+  "title": "Pass interference reads whether the defender found the ball (realism audit item 16)",
+  "tldr": "Defensive pass interference is called at a realistic rate again, so drives have to be earned rather than handed over by flags."
+ },
  "928": {
   "auto": false,
   "bullets": [
@@ -6514,6 +6545,19 @@
   "title": "Realism audit item 19: the FBS home edge and finals by 3 and 7",
   "tldr": "College seasons look more like real ones: big programs buy home games from smaller schools instead of filling up on power matchups, and close games land on 3 and 7 more often."
  },
+ "938": {
+  "auto": false,
+  "bullets": [
+   "A bond that never got past \"Just met\" is let go the summer after a player and coach part.",
+   "If they work together again later, they start fresh.",
+   "Bonds that grew to \"Knows you\" or closer are kept for life, fading slowly as before."
+  ],
+  "h": "596feffc37bd",
+  "look": "a former player's People tab after the summer.",
+  "players": true,
+  "title": "Bonds: let go of Just met bonds once a player and coach part",
+  "tldr": "Saves keep less in memory: a player forgets a coach he barely knew once they go separate ways."
+ },
  "939": {
   "auto": false,
   "bullets": [
@@ -6555,6 +6599,15 @@
   "players": true,
   "title": "Infractions lane IF2: acts come from people",
   "tldr": "The football world now bends the rules the way real people do: boosters, coaches, players, families, agents and front offices cross the line by their own character, the pressure on them and what their era allows."
+ },
+ "942": {
+  "auto": false,
+  "bullets": [],
+  "h": "9681dc1951a7",
+  "look": "",
+  "players": false,
+  "title": "Coach life CL7 measured: AI coaches' families and moves to another state",
+  "tldr": ""
  },
  "943": {
   "auto": false,
@@ -6672,6 +6725,35 @@
   "title": "Mentoring day CD3 leaves the agreed-not-built queue",
   "tldr": "Mentoring day lane CD3 merged in #945, so it leaves section 15 (\"Started, not merged\") of docs/handoff/agreed-not-built.md, as the file's own rule says (a lane leaves it when it merges)."
  },
+ "952": {
+  "auto": false,
+  "bullets": [
+   "What you tell a recruit about his offers, his ranking, his stats and your young players is checked against what he knows.",
+   "A true point counts in full when he can check it, and by how much he trusts you when he can't.",
+   "A dig at his family costs you trust beside your point, never in place of it.",
+   "His reply says why: whether he believes you, how far it moved him and what he still needs to hear.",
+   "A family call now says what changed, and a recruit who calls you himself does all the talking."
+  ],
+  "h": "6944e1cd87ea",
+  "look": "call an unranked recruit whose only big offer is yours, and tell him so.",
+  "players": true,
+  "title": "Talks that weigh what you say: the weighing for a recruit's talks (lane WA1)",
+  "tldr": "Recruits now weigh what you actually tell them. A true argument about his offers, his ranking or how you play young players counts toward what he wants, and a stretch he can see through costs you."
+ },
+ "953": {
+  "auto": false,
+  "bullets": [
+   "Standing is one scale for the whole profession: winning at a high school or a small college counts, but for less than the same winning at FBS or in the NFL.",
+   "High school legends no longer walk into SEC coordinator jobs as \"one of the best in the game\"; the rare one who moves up is read as what he is.",
+   "High schools and small colleges still see their own best coaches as the best when they hire, pay and keep them, and so does your staff page when you coach there.",
+   "Saved careers move onto the new scale when they load."
+  ],
+  "h": "d0ec75defd51",
+  "look": "your staff page and the carousel's hires after a season.",
+  "players": true,
+  "title": "Coach standing reads the résumé: a state champion is the best in his state, not in the game",
+  "tldr": "A coach's standing now says where he earned it: a state champion high school coach is the best in his state, not in the game, and big programs hire the men their own game knows."
+ },
  "954": {
   "auto": false,
   "bullets": [
@@ -6700,6 +6782,20 @@
   "players": true,
   "title": "People name the projection (developer's loop lane DL1)",
   "tldr": "The people on your ground now tell you about the kid who will be good, not only the kid who is good today, and they tell you why."
+ },
+ "956": {
+  "auto": false,
+  "bullets": [
+   "Each position room on the locker room's Groups tab has a line on this season: the long runs its blockers sprang, or the man doubled most and the teammate who won one-on-one while he was.",
+   "Linemen, tight ends, receivers and backs show on their Data cards the runs of 10 and 20 yards or more they sprang.",
+   "Pass rushers show how often they drew a double team or a chip, and how they rushed when a teammate drew the double.",
+   "Every new number explains itself in the glossary."
+  ],
+  "h": "298a28763564",
+  "look": "the locker room's Groups tab after a few games, then your best edge rusher's Data tab, \"Double teams\".",
+  "players": true,
+  "title": "Show the unlock: who sprang the long runs and who drew the doubles (DL12)",
+  "tldr": "Your locker room now shows what each unit opens up for the others: who springs your back's long runs and whose double teams free up your pass rush."
  },
  "957": {
   "auto": false,
@@ -6730,6 +6826,21 @@
   "title": "Credit that lands: the developer record and the finder's first call (developer's loop DL9)",
   "tldr": "Finding kids nobody else wanted now builds your name. Coaches call you first about their raw kids, and recruits who were overlooked see who turns players like them into draft picks."
  },
+ "959": {
+  "auto": false,
+  "bullets": [
+   "Every plan's question says what happens when it lands, the day and hour, any promise it would break, and that you can change it until then.",
+   "Keeping a player, handing a call back to your staff or protecting a squad player still happens on the click, and the note says when it takes hold.",
+   "An offer sheet's match deadline shows the real day the league settles it.",
+   "Signing a college player to a multi-year NIL deal asks first, since it can't be taken back.",
+   "Ticking several players for the cut asks once for all of them."
+  ],
+  "h": "d7cf636de982",
+  "look": "the cut to 53 and the NIL desk.",
+  "players": true,
+  "title": "Plans that land later ask when you file them (UI lane L6)",
+  "tldr": "The plans you file now ask first and tell you exactly when they land, from the cut to 53 and waiver claims to fifth-year options, offer sheets and your NIL numbers. Try ticking players for the cut and see the day and hour it happens."
+ },
  "960": {
   "auto": false,
   "bullets": [],
@@ -6738,6 +6849,21 @@
   "players": false,
   "title": "Backs' yards after contact leaves the agreed-not-built queue",
   "tldr": "_Generated by Claude Code_"
+ },
+ "961": {
+  "auto": false,
+  "bullets": [
+   "Everyone who knows about a broken rule keeps it or tells, by their character and where they stand now.",
+   "Former staff with a grudge, players who transferred out and boosters who were cut off talk the most.",
+   "Reporters break stories about serious violations at big programs and NFL clubs in the news.",
+   "NCAA penalty stories now say how the case came out.",
+   "A ghost transfer from 2026 on is always found, because it's on the portal's record."
+  ],
+  "h": "fa1ed1a926f9",
+  "look": "the news feed for \"Reports:\" stories, and how each NCAA penalty came out.",
+  "players": true,
+  "title": "Infractions lane IF3: who knows, and who tells",
+  "tldr": "Rule-breaking in the world now comes out the way it really does: through the people who know. A booster who feels cheated, a former assistant with a grudge or a reporter can bring a program down."
  },
  "962": {
   "auto": true,
@@ -6750,5 +6876,332 @@
   "players": true,
   "title": "L4 spring releases leave the agreed-not-built queue",
   "tldr": "Logic lane L4's spring releases merged in #949."
+ },
+ "963": {
+  "auto": false,
+  "bullets": [],
+  "h": "64e8af6e1bd4",
+  "look": "",
+  "players": false,
+  "title": "Measure the January portal fixes (PRs 848 and 852) on a full-size world",
+  "tldr": ""
+ },
+ "964": {
+  "auto": false,
+  "bullets": [],
+  "h": "d3cc9367537f",
+  "look": "",
+  "players": false,
+  "title": "National reach (NR15, DL6): the before read on a full-size world against real",
+  "tldr": ""
+ },
+ "965": {
+  "auto": false,
+  "bullets": [
+   "When a reporter holds the cards or needs you, the read under the question says so, with the reasons.",
+   "A hot story, a national outlet, sources inside your building, your hot seat and a losing record all strengthen a reporter's hand.",
+   "Winning, an open door he could lose and a beat that lives on your access weaken it.",
+   "A no-comment no longer cools a story when the reporter asking has it with or without you: \"declined to comment\" runs in it."
+  ],
+  "h": "dbe12bbbde92",
+  "look": "your next press conference after a loss, while a story about your team is running hot.",
+  "players": true,
+  "title": "Give the press the leverage read (lane LV8)",
+  "tldr": "Reporters now know where they stand with you. At the podium you can see who needs your door and who has the story with or without you."
+ },
+ "966": {
+  "auto": false,
+  "bullets": [
+   "A former player or assistant who coaches high school anywhere calls you first about the kids at his school who fit your level, and tells you why a raw one will be more.",
+   "Each call lands in your inbox with who he is to you and where he coaches now.",
+   "Players you coached who go into coaching join your coaching tree, with a note in your weekly recruiting digest.",
+   "Your coaching tree stays in touch: those ties no longer fade to strangers over time."
+  ],
+  "h": "0de142d59ee8",
+  "look": "your inbox for a call from your coaching tree, and leads marked \"a call from your coaching tree\".",
+  "players": true,
+  "title": "Your coaching tree calls you from anywhere (national recruiting NR3)",
+  "tldr": "Your old players and the coaches you trained now call you about kids from wherever they coach in the country, and your coaching tree grows by itself."
+ },
+ "967": {
+  "auto": false,
+  "bullets": [],
+  "h": "39212db8d793",
+  "look": "",
+  "players": false,
+  "title": "NFL champions repeat too often: traced to a game's luck and the kickoff (L1)",
+  "tldr": ""
+ },
+ "968": {
+  "auto": false,
+  "bullets": [
+   "When your players come back from the holiday break and from the May break, the ones who trust your staff tell you about kids back home.",
+   "How much they tell you depends on how close they are with your coaches and how happy they are with you.",
+   "Each name comes with who said it, how sure he is and why he thinks the kid will be more than his film shows.",
+   "A player who named a kid early gets to say \"told you so\" when the kid breaks out."
+  ],
+  "h": "6ab803341a9a",
+  "look": "your leads after 12 January and after the first Monday of June, and the memo from your recruiting office that day.",
+  "players": true,
+  "title": "Your players from away bring names from home (national recruiting NR5)",
+  "tldr": "Your players from out of state now bring you names from back home. A kid from his old school, his 7v7 team or his own little brother can land on your leads with his reasons."
+ },
+ "969": {
+  "auto": false,
+  "bullets": [
+   "High school kids who hope to play in college send you their tape by email, message or mail, more the bigger your name, most of all in the winter.",
+   "Every Monday your recruiting staff skims the pile, watches the best tapes in full and flags the few worth your time at your level.",
+   "Flagged kids go on your leads and come to you in one letter: how the film came, his size, his forty and why your staff likes him.",
+   "Tell your staff to sort for the best player now or for what a kid will become."
+  ],
+  "h": "dd4c6c0c2b98",
+  "look": "Scouting, the department's Kids who reach out tab.",
+  "players": true,
+  "title": "National recruiting NR7: the kids who reach out to you",
+  "tldr": "Kids from all over now send your college staff their film every week, and your recruiting staff sorts it for you, so an unknown kid three states away can land on your desk."
+ },
+ "971": {
+  "auto": false,
+  "bullets": [
+   "The staff map weighs each area's talent at the positions your class needs against your pull there: your name, the distance and your ties.",
+   "A far area can make the map where you have no history, as long as the week's travel money can fly a coach there.",
+   "In the spring a coach flies to a big far metro for a three-day trip, and the Monday letter says why.",
+   "News about good prospects now reaches you from any area your coaches worked this year, and from places where you found a kid."
+  ],
+  "h": "2002819b7c24",
+  "look": "your staff's areas after the February meeting, and the Monday letter once the spring road opens.",
+  "players": true,
+  "title": "Your staff's map reads where the talent is (national recruiting NR1)",
+  "tldr": "Your recruiting coordinator now plans your staff's map by where the talent is and how much it wants your program, not only where you already recruit. Big far metros full of players get a coach on a plane in the spring."
+ },
+ "972": {
+  "auto": false,
+  "bullets": [],
+  "h": "01fcb0bd790b",
+  "look": "",
+  "players": false,
+  "title": "HS5: measure the high school lanes on a full-size world",
+  "tldr": ""
+ },
+ "975": {
+  "auto": false,
+  "bullets": [
+   "A money promise to a college player is judged on what the school pays him in the next money year, not on a pro contract he can't sign.",
+   "Keep it and his trust in you grows, as with any kept promise. Before, it always counted as broken.",
+   "Your promises ledger shows the pay you promised and the day it's judged."
+  ],
+  "h": "40f14d2f23c5",
+  "look": "promise a player more money in a one-on-one, then check the promises ledger.",
+  "players": true,
+  "title": "Built promises on the catalogue, the college money promise kept (custom promises PW3)",
+  "tldr": "Promising a college player more money now means something: if the school pays him more next season, he sees you kept your word."
+ },
+ "976": {
+  "auto": false,
+  "bullets": [
+   "In live talks a player weighs what he holds: his place on the depth chart, his film against a typical starter's, the portal and the draft.",
+   "A player with a weak hand doesn't make demands or threaten to leave; a starter with strong film keeps his ground.",
+   "Calling a player out on his own poor numbers hits home and costs no trust.",
+   "A player told he isn't in your plans cares less about money and more about his place."
+  ],
+  "h": "4da9ae80973f",
+  "look": "talk to a backup about his role after a few poor games.",
+  "players": true,
+  "title": "Your players get the leverage read in talks (leverage LV2)",
+  "tldr": "Your players now know where they stand when you talk to them. A backup with poor film talks like one, and a fair word about his film lands without costing his trust."
+ },
+ "978": {
+  "auto": true,
+  "bullets": [],
+  "h": "e5ea6d548b29",
+  "look": "",
+  "players": true,
+  "title": "Infractions IF3's shared docs: gaps, read-first entry, queue",
+  "tldr": "The shared docs for infractions lane IF3 (#961), kept out of that PR while main moved fast:"
+ },
+ "979": {
+  "auto": false,
+  "bullets": [
+   "Before the draft every club's coaches say who they would bring a man in over and who they would release.",
+   "The further short of their standard a starter falls, the bigger the need. A backup counts half, and a head coach with the final say counts for more.",
+   "Each man a club drafts at a position fills one of those jobs, so clubs don't stack picks on one spot.",
+   "Pick reasons name the man: \"their coaches wanted a man over …\"."
+  ],
+  "h": "9f71e9cc064c",
+  "look": "the draft's picks and the reason beside each one.",
+  "players": true,
+  "title": "Let the draft read the coaches' calls (logic lane L4, the draft)",
+  "tldr": "NFL front offices now draft for the jobs their coaches want filled. A club whose coaches want a man brought in over a fading starter goes after that position, and the pick's reason says so."
+ },
+ "980": {
+  "auto": false,
+  "bullets": [],
+  "h": "69821dcdae68",
+  "look": "",
+  "players": false,
+  "title": "Trace why sitting head coaches rarely move",
+  "tldr": "_Generated by Claude Code_"
+ },
+ "981": {
+  "auto": true,
+  "bullets": [],
+  "h": "b7553c7d7127",
+  "look": "",
+  "players": true,
+  "title": "Record Cain's answers to the CL7 world measure: family sizes confirmed, four carousel lanes queued",
+  "tldr": "Records Cain's answers to the CL7 world measure (docs/trials/cl7-family-moves.md, merged in #942)."
+ },
+ "982": {
+  "auto": true,
+  "bullets": [],
+  "h": "9de73d1e1f48",
+  "look": "",
+  "players": true,
+  "title": "NR7 shared docs: the project guide, the gaps and the queue",
+  "tldr": "The shared lines for national recruiting NR7 (#969), kept out of that PR so it didn't go dirty on each merge to main:"
+ },
+ "983": {
+  "auto": false,
+  "bullets": [],
+  "h": "bdf7c6dba858",
+  "look": "",
+  "players": false,
+  "title": "LV8 leaves the agreed-not-built queue; the press's leverage gaps",
+  "tldr": ""
+ },
+ "984": {
+  "auto": false,
+  "bullets": [],
+  "h": "ccbcdc793329",
+  "look": "",
+  "players": false,
+  "title": "Receiver separation leftovers: three causes traced, height tried twice and stopped",
+  "tldr": ""
+ },
+ "985": {
+  "auto": false,
+  "bullets": [
+   "Each school's office has a director and staff sized by its level and budget, and they change over the years.",
+   "A stronger office means fewer slips by the staff and catches more of them.",
+   "Small slips are reported right away; bigger ones go to the head coach, who may report them or hide them, and hiding one is its own violation."
+  ],
+  "h": "55dca243c343",
+  "look": "your director of compliance when you ask about the rules.",
+  "players": true,
+  "title": "Infractions IF4: the compliance office teaches, watches and reports",
+  "tldr": "Every college and NFL club now has a real compliance office, and your director of compliance is its head."
+ },
+ "987": {
+  "auto": false,
+  "bullets": [
+   "When his first read is covered, the quarterback sees the outlet underneath from his second look on.",
+   "Checkdowns come at about the real time, just under three seconds, and land mostly with the backs.",
+   "A gunslinger still hunts for the bigger play first; a careful passer takes the easy throw sooner.",
+   "Yards an attempt and scoring come down a little toward real."
+  ],
+  "h": "839663a96d16",
+  "look": "your back's catches in his season line, and the short throws in a game's play by play.",
+  "players": true,
+  "title": "Quarterbacks check down in rhythm",
+  "tldr": "Quarterbacks now check the ball down to the back underneath in rhythm, the way real passers do, so a covered first read no longer means a long hold and backs who catch get their touches."
+ },
+ "988": {
+  "auto": false,
+  "bullets": [],
+  "h": "1ad81625ddad",
+  "look": "",
+  "players": false,
+  "title": "Trace FBS coordinator turnover",
+  "tldr": ""
+ },
+ "989": {
+  "auto": false,
+  "bullets": [],
+  "h": "474ca3d44fcc",
+  "look": "",
+  "players": false,
+  "title": "HS5 leaves the agreed-not-built queue",
+  "tldr": "_Generated by Claude Code_"
+ },
+ "990": {
+  "auto": false,
+  "bullets": [],
+  "h": "329e187a8fb6",
+  "look": "",
+  "players": false,
+  "title": "Record the yes to searches that read interest",
+  "tldr": "_Generated by Claude Code_"
+ },
+ "992": {
+  "auto": true,
+  "bullets": [
+   "CLAUDE.md item 44: NR5 built 2026-12-10, after NR7's entry."
+  ],
+  "h": "68066647b2f3",
+  "look": "",
+  "players": true,
+  "title": "NR5 shared docs: the project guide, the gaps and the queue",
+  "tldr": "The shared docs for national recruiting lane NR5 (merged in #968), kept out of the code PR so parallel lanes didn't make it conflict:"
+ },
+ "994": {
+  "auto": false,
+  "bullets": [
+   "Head and coordinator searches put the best-known coaches in the state on their list.",
+   "A coach who works in the state or recruits its high schools rates higher with its schools.",
+   "In-state moves, like a Baylor assistant taking the Texas Tech job, now happen about as often as in real life."
+  ],
+  "h": "715075474267",
+  "look": "the coaching carousel news and coaches' job histories.",
+  "players": true,
+  "title": "In-state searches: college searches call and weigh coaches who know their state",
+  "tldr": "Coaching searches now look close to home: schools call the coaches their own state knows, and men with recruiting ties in the state get a real edge."
+ },
+ "995": {
+  "auto": false,
+  "bullets": [],
+  "h": "e09d91098c06",
+  "look": "",
+  "players": false,
+  "title": "Bonds forgetting: the gaps it leaves and the queue",
+  "tldr": ""
+ },
+ "996": {
+  "auto": false,
+  "bullets": [],
+  "h": "99597d3af590",
+  "look": "",
+  "players": false,
+  "title": "UI lane L6's shared docs: the gaps and the queue",
+  "tldr": ""
+ },
+ "997": {
+  "auto": true,
+  "bullets": [],
+  "h": "66b489a5c816",
+  "look": "",
+  "players": true,
+  "title": "NR1 shared docs: the project guide, the queue and the gaps",
+  "tldr": "National recruiting NR1 merged in #971 without the shared docs, since every lane edits those lines and they made the PR conflict twice in one hour."
+ },
+ "998": {
+  "auto": false,
+  "bullets": [],
+  "h": "7341503f9a43",
+  "look": "",
+  "players": false,
+  "title": "Gaps from coach standing reads the résumé",
+  "tldr": ""
+ },
+ "999": {
+  "auto": true,
+  "bullets": [
+   "The quick answer \"Where do leads come from?\" stopped at the paper. It now adds the kids who send your staff their film (NR7), your players from away when they're back from home (NR5, merged in #968), a kid your own eye…",
+   "The \"A lead\" bullet missed two kinds: \"he reached out to you\" and \"one of your players from back home\"."
+  ],
+  "h": "436ade399792",
+  "look": "",
+  "players": true,
+  "title": "Ground page: every kind of lead in both lists",
+  "tldr": "The Ground page's two lists of where leads come from now name every kind of lead the code has (leads::How, eleven kinds):"
  }
 }

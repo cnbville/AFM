@@ -176,3 +176,116 @@ fn the_screens_read_standing_as_your_seat_sees_it() {
     let (_, o) = fbs_oc(&w);
     assert_eq!(staff::seen_by_you(&w, o), w.coaches[o].reputation, "an FBS man reads as the trade does");
 }
+
+/// The words go by place (Cain 2026-12-10): the top handful at a job reads
+/// the best, everyone else by the share of the men at his job above him.
+#[test]
+fn standing_words_go_by_place() {
+    use crate::world::staff::place::Word;
+    assert_eq!(Word::by_place(0, 167, 5), Word::Best);
+    assert_eq!(Word::by_place(4, 167, 5), Word::Best);
+    assert_eq!(Word::by_place(5, 167, 5), Word::Highly);
+    assert_eq!(Word::by_place(9, 167, 10), Word::Best);
+    for (ahead, word) in [
+        (19, Word::Highly),
+        (20, Word::Well),
+        (44, Word::Well),
+        (45, Word::Respected),
+        (74, Word::Respected),
+        (75, Word::Little),
+        (94, Word::Little),
+        (95, Word::Unproven),
+        (100, Word::Unproven),
+    ] {
+        assert_eq!(Word::by_place(ahead, 100, 5), word, "{ahead} of 100 above him");
+    }
+    assert_eq!(Word::by_place(0, 0, 1), Word::Best, "alone at his job");
+}
+
+/// However high FBS and NFL standing crowds, only the top 5 head coaches
+/// and 10 coordinators a side read "One of the best in the game".
+#[test]
+fn only_the_top_handful_reads_one_of_the_best_in_the_game() {
+    use crate::world::staff::place::{Field, Places, Rung, Word};
+    let mut w = tiny();
+    let mut men: Vec<(usize, Rung)> = Vec::new();
+    for co in &w.coaches {
+        let Some(j) = co.job else { continue };
+        let r = Rung::of(j.role);
+        if !co.retired && matches!(r, Rung::Head | Rung::Offense) && Field::of(&w, j.employer) == Field::Trade {
+            men.push((co.id, r));
+        }
+    }
+    for (i, &(c, _)) in men.iter().enumerate() {
+        w.coaches[c].reputation = 18.0 + 0.001 * i as f64;
+    }
+    let mut places = Places::new(&w, Field::Trade);
+    for (rung, top) in [(Rung::Head, 5), (Rung::Offense, 10)] {
+        let at: Vec<usize> = men.iter().filter(|m| m.1 == rung).map(|m| m.0).collect();
+        assert!(at.len() > top, "{rung:?}: {} men", at.len());
+        let best = at.iter().filter(|&&c| places.of(c).word == Word::Best).count();
+        assert_eq!(best, top, "{rung:?}");
+        let first = *at.last().unwrap();
+        let p = places.of(first);
+        assert_eq!((p.ahead, p.of), (0, at.len() - 1));
+        assert_eq!(p.words(&w), "One of the best in the game");
+    }
+    let head = men.iter().find(|m| m.1 == Rung::Head).unwrap().0;
+    assert_eq!(places.of(head).among(&w), "among FBS and NFL head coaches");
+}
+
+/// A high school seat places a high school man among his state's men (his
+/// state title makes him one of its best) and a man from above among the
+/// trade's; the trade reads the same state champion as unproven.
+#[test]
+fn a_high_school_man_is_the_best_in_his_state_and_unproven_to_the_trade() {
+    use crate::world::front_office::market::state_name;
+    use crate::world::staff::place::{self, Field, Word};
+    let mut w = tiny();
+    let k = hs_head(&w);
+    let h = (0..w.high_schools.len()).find(|&h| w.high_schools[h].coach == Some(k)).unwrap();
+    let s = w.high_schools[h].state;
+    let hs = seen_at(CoachTier::HighSchool);
+    for c in 0..w.coaches.len() {
+        let Some(j) = w.coaches[c].job else { continue };
+        w.coaches[c].reputation = match Field::of(&w, j.employer) {
+            Field::Trade => 14.0,
+            Field::HighSchool(x) if x == s => hs.up(2.0),
+            _ => w.coaches[c].reputation,
+        };
+    }
+    w.coaches[k].reputation = hs.up(19.0);
+    let trade = place::yours(&w, k);
+    assert_eq!((trade.field, trade.word), (Field::Trade, Word::Unproven), "no seat: the trade's view");
+    // A seat in another state where there is one: he is still read among
+    // his own state's men. Your own standing stays below his.
+    let staffed = |x: usize| x != h && w.high_schools[x].coach.is_some();
+    let seat = (0..w.high_schools.len())
+        .find(|&x| staffed(x) && w.high_schools[x].state != s)
+        .or_else(|| (0..w.high_schools.len()).find(|&x| staffed(x)))
+        .unwrap();
+    w.start_career(&super::legacy::you(), Job::HighSchool(seat), 7);
+    let me = w.career.as_ref().unwrap().coach;
+    w.coaches[me].reputation = hs.up(2.0);
+    let home = place::yours(&w, k);
+    let state = state_name(&w.states[s].code);
+    assert_eq!((home.field, home.word), (Field::HighSchool(s), Word::Best), "{home:?}");
+    assert_eq!(home.words(&w), format!("One of the best in {state} high school football"));
+    assert_eq!(home.among(&w), format!("among {state} high school head coaches"));
+    let (_, o) = fbs_oc(&w);
+    let up = place::yours(&w, o);
+    assert_eq!(up.field, Field::Trade, "a man from above is read in the trade");
+    assert_eq!(up.among(&w), "among FBS and NFL offensive coordinators");
+}
+
+/// The book and the World Reader name a job by its record's role.
+#[test]
+fn a_rung_from_the_records_role() {
+    use crate::world::coach::Group;
+    use crate::world::staff::place::Rung;
+    assert_eq!(Rung::named("HeadCoach"), Some(Rung::Head));
+    assert_eq!(Rung::named("DefensiveCoordinator"), Some(Rung::Defense));
+    assert_eq!(Rung::named("PositionCoach:Receivers"), Some(Rung::Room(Group::Receivers)));
+    assert_eq!(Rung::named("PositionCoach:Nope"), None);
+    assert_eq!(Rung::Room(Group::Receivers).men(), "wide receivers coaches");
+}
