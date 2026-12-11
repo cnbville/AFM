@@ -612,7 +612,14 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 - **Not asked (real life settles it):** that players ask what the change means for them and keep their own business for the office, that a room answers together, that a pro hides what he feels, that the word gets out the same day.
 - **Proposed, not confirmed:** every size (the spec's "Sizes"), Claude's screen picks.
 
-## 47. Talks with a person, not a checklist (thread "Make talks human, not checklists", 2026-12-10)
+## 47. Coach standing reads the résumé, and its words by place (threads "Make coach standing read real résumés" and "Rank coach standing words by place", 2026-12-09/10)
+
+- **Asked (Cain, 2026-12-09):** a 57-year-old high school coach who never coached a college game was hired as an SEC offensive coordinator, "best in the game", at $1.5M. Built as PR 953 (standing as the trade's one scale, each reader's own view; `docs/reference/how-it-works/staff-and-coaches.md`, "Standing reads the résumé"), its gaps in PR 998.
+- **Agreed (Cain, 2026-12-10, 21:01 UTC, "agree"):** PR 953's first gap: standing crowds the top at FBS and the NFL, so the words read a man's place among the men at his job, "One of the best in the game" only for the top handful across FBS and the NFL, one word scale on every screen, and PR 953's per-level view kept. 21:09 UTC: yes to its world measure on GitHub after the merge (seed 557, scale 0.1, 30 years, about 3.5 hours), which also gives PR 953's after numbers.
+- **Not asked (real life settles it):** that the trade's best is a handful of men, that a state's best high school coach is one of the best in his state's high school football and not in the game, and that a word says whose view it is.
+- **Proposed, not confirmed:** the handful (5 head coaches, 10 coordinators a side and 5 coaches a room at the trade; a smaller field the same share of its men, at least one), the bands below it by the share of the men at his job above him (20%, 45%, 75%, 95%), the field a reader places a man in (the higher of his own and the man's), the ratings page's market read on the words. Built 2026-12-10 (`world/staff/place.rs`).
+
+## 48. Talks with a person, not a checklist (thread "Make talks human, not checklists", 2026-12-10)
 
 - **Asked (Cain, 2026-12-10, 21:44 UTC),** with a screenshot of his offensive coordinator interview with Malcolm Finley, a receivers coach at Kentucky: "so why does he think or talk about receiver room ?"; "when i clearly ask him about his private life and he lists of some shit then immediately goes to "The scheme and room" in the same breath means that you've only patched the symptons and not the root cause of the AI having human interactions". 21:45 UTC: "it's why he talks about scheme after i specifically told him i want to focus on private first". 22:47 UTC, with a second screenshot: "it feels inhumane". Spec: `docs/design/talk-direction.md`.
 - **Agreed:** the problem ("it does", 22:43 UTC): the man across the table is built as goals and facts to deliver, not as a person; nothing reads or keeps where you take a talk or who leads it, the card tells every man to push his goals whatever the power between you, he doesn't feel what you said, and he recites the game's list. After "is this fix a root cause fix that also includes other power dynamics/talks ?" (22:48 UTC) the list was rebuilt, and Cain said "agreed" (23:20 UTC) to all fourteen: your direction is heard; your direction is kept; power sets who leads; power sets how he speaks; he calls you what he'd really call you; his concerns wait for their moment; his card follows the talk, not his goals; he feels what you just said; he chooses what to say; he asks you back; the job is on his card; his wants are read against the job; he knows you're the head coach hiring him; a coach knows his own coaching.
@@ -630,10 +637,10 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 | Q4: you coach the NFL only, college coaching later | One career that can start at a high school, a college or an NFL team | 2026-10-18 |
 | Calendar draft: one potential step per checkpoint | Breakouts can lift a ceiling up to ~10 a year | 2026-10-10 |
 | Calendar draft: at most 2 climax games, news held back 5 days | Climaxes only with real stakes, nothing held back (topic 8) | 2026-10-14 |
-| Talk replies item 8: no title most common for staff and bosses, never open on "Coach," by habit (2026-11-19) | Section 47, item 5: he calls you what he'd really call you | 2026-12-10 |
-| Live talks v3 5.4, question 3: his own ask from the coach's second line on (2026-11-15) | Section 47, item 6: his concerns wait for their moment | 2026-12-10 |
-| "What this talk is to you (play toward it)" and "Play toward ... Push for it" (2026-11-15) | Section 47, item 7: his card follows the talk, not his goals | 2026-12-10 |
-| "Say all of it, add nothing" for what he shares (2026-11-14) | Section 47, item 9: he chooses what to say (the game's decisions are still said in full) | 2026-12-10 |
+| Talk replies item 8: no title most common for staff and bosses, never open on "Coach," by habit (2026-11-19) | Section 48, item 5: he calls you what he'd really call you | 2026-12-10 |
+| Live talks v3 5.4, question 3: his own ask from the coach's second line on (2026-11-15) | Section 48, item 6: his concerns wait for their moment | 2026-12-10 |
+| "What this talk is to you (play toward it)" and "Play toward ... Push for it" (2026-11-15) | Section 48, item 7: his card follows the talk, not his goals | 2026-12-10 |
+| "Say all of it, add nothing" for what he shares (2026-11-14) | Section 48, item 9: he chooses what to say (the game's decisions are still said in full) | 2026-12-10 |
 | Original vs boosted potential on cards ("Q2: both") | Shown on trial and debug pages only (Q46) | 2026-10-11 |
 | Five-star busts only start after signing | Scouts misjudging is also a small cause | 2026-10-11 |
 | Q5 "A, realistic names" | Q11: real names everywhere, fictional toggle at new game | 2026-10-11 |

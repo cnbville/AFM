@@ -64,7 +64,7 @@ Agreed 2026-12-10, 21:47 UTC ("agree on all"; decisions section 46, `docs/design
 
 ## 2d. Talks with a person (TD1-TD6)
 
-Agreed 2026-12-10, 23:20 UTC ("agreed"; decisions section 47, `docs/design/talk-direction.md`). One fresh thread each, in this order.
+Agreed 2026-12-10, 23:20 UTC ("agreed"; decisions section 48, `docs/design/talk-direction.md`). One fresh thread each, in this order.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
