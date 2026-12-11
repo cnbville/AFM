@@ -66,6 +66,9 @@ pub mod coaching;
 pub mod coming;
 pub mod crowd;
 pub mod feel;
+// Group meetings GM2: the open floor (questions from what's at stake, an
+// answer for everyone who shares the question, open questions that stay).
+pub mod floor;
 pub mod football;
 pub mod gameday;
 pub mod knowing;

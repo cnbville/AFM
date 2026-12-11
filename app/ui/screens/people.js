@@ -214,9 +214,10 @@ async function ppBoss() {
   const asks = b.asks.length ? `<div class="items">${b.asks.map((a) => `<div class="item"><span class="when">${esc(a.date)}</span><span><b>${esc(a.what)}</b> ${a.granted ? '<span class="tag gold">Yes</span>' : '<span class="tag due">No</span>'}<br><span class="muted">${rich(a.words)}</span></span></div>`).join("")}</div>` : stEmpty("", "You haven't asked for anything.");
   const meet = b.meetings.length ? `<div class="pp-cards slim">${b.meetings.map((s) => ppSceneCard(s, { noActs: s.done })).join("")}</div>` : stEmpty("", "No meetings yet.");
   const others = b.others.length ? `<div class="items">${b.others.map((o) => `<div class="item"><span class="when">${esc(o.title)}</span><span>${rich(o.link)}${o.trust ? ` · <span class="muted">${esc(o.trust)}</span>` : ""}</span></div>`).join("")}</div>` : "";
-  return `<div class="grid2"><div class="col">${ppCastCard(b.boss, `<div class="pp-acts"><button class="st-btn small primary" data-act="ppbossmeet" ${b.canRequest ? "" : 'disabled title="You saw him less than a month ago"'}>Ask for a meeting</button></div>`)}
+  const P = pronoun(b.boss);
+  return `<div class="grid2"><div class="col">${ppCastCard(b.boss, `<div class="pp-acts"><button class="st-btn small primary" data-act="ppbossmeet" ${b.canRequest ? "" : `disabled title="You saw ${P.him} less than a month ago"`}>Ask for a meeting</button></div>`)}
       <section class="panel"><h2>Goals</h2>${goals}</section></div>
-    <div class="col"><section class="panel"><h2>What you've asked for</h2>${asks}</section><section class="panel"><h2>Meetings</h2>${meet}</section>${others ? `<section class="panel"><h2>Above and around him</h2>${others}</section>` : ""}</div></div>`;
+    <div class="col"><section class="panel"><h2>What you've asked for</h2>${asks}</section><section class="panel"><h2>Meetings</h2>${meet}</section>${others ? `<section class="panel"><h2>Above and around ${P.him}</h2>${others}</section>` : ""}</div></div>`;
 }
 function ppCastCard(c, extra = "") {
   const rep = (c.reputation || []).map((r) => `<li>${esc(r)}</li>`).join("");
@@ -235,7 +236,7 @@ async function ppNetwork() {
     { k: "last", t: "Last talked", l: true, f: (x) => esc(x.last || "—"), v: (x) => x.last || "" },
     { k: "record", t: "His word", l: true, tip: "Tips he sent you that have settled, and how many held up.", f: (x) => (x.record ? esc(x.record) : '<span class="muted">—</span>'), v: (x) => x.record || "" },
     { k: "balance", t: "Favours", tip: "Plus: he owes you. Minus: you owe him.", f: (x) => (x.balance > 0 ? `<span class="delta up">+${x.balance}</span>` : x.balance < 0 ? `<span class="delta down">${x.balance}</span>` : "") },
-    { k: "reach", t: "", f: (x) => x.coach == null ? "" : `<span class="hr-acts"><button class="st-btn small glass" data-act="ppreach" data-id="${x.coach}" ${x.recent >= 3 ? 'title="You\'ve called him a lot this month"' : ""}>Reach out</button><button class="st-btn small glass" data-act="hrhire" data-id="${x.coach}" title="Interview him or make an offer for a job you have open">Hire</button></span>`, v: () => 0 },
+    { k: "reach", t: "", f: (x) => x.coach == null ? "" : `<span class="hrg-acts"><button class="st-btn small glass" data-act="ppreach" data-id="${x.coach}" ${x.recent >= 3 ? 'title="You\'ve called him a lot this month"' : ""}>Reach out</button><button class="st-btn small glass" data-act="hrhire" data-id="${x.coach}" title="Interview him or make an offer for a job you have open">Hire</button></span>`, v: () => 0 },
   ];
   const ledger = n.ledger.length ? `<div class="items">${n.ledger.map((f) => `<div class="item"><span class="when">${esc(f.date)}</span><span>${f.asked ? "You asked" : "He asked"}: ${rich(f.words)} · ${rich(f.who)}</span></div>`).join("")}</div>` : stEmpty("", "No favours either way yet.");
   const interest = n.interest.length ? `<div class="items">${n.interest.map((i) => `<div class="item"><span class="when">${i.year}</span><span>${rich(i.team)}: ${rich(i.words)}</span></div>`).join("")}</div>` : stEmpty("", "Nobody has asked about you.", "Win, and they will.");
@@ -371,11 +372,12 @@ function ppSide(s, lead, pp, cast) {
 screens.people_cast = async (a) => {
   const c = await api("people_cast", { tok: a.tok });
   title(c.name, c.title);
+  const P = pronoun(c);
   const b = c.booster
-    ? `<section class="panel"><h2>The booster</h2><div class="kv"><dt>Business</dt><dd>${esc(c.booster.business)}</dd>${c.booster.gift ? `<dt>Has given</dt><dd>${esc(c.booster.gift)}</dd>` : ""}${c.booster.yearly ? `<dt>A year now</dt><dd>${esc(c.booster.yearly)}</dd>` : ""}<dt>Close to</dt><dd>${esc(c.booster.closeTo)}</dd><dt>What he wants</dt><dd>${c.booster.wants.map(esc).join("; ") || "Nothing he's said"}</dd>${c.booster.loyalOld ? "<dt>His loyalty</dt><dd>Close to the coach you replaced</dd>" : ""}</div></section>`
+    ? `<section class="panel"><h2>The booster</h2><div class="kv"><dt>Business</dt><dd>${esc(c.booster.business)}</dd>${c.booster.gift ? `<dt>Has given</dt><dd>${esc(c.booster.gift)}</dd>` : ""}${c.booster.yearly ? `<dt>A year now</dt><dd>${esc(c.booster.yearly)}</dd>` : ""}<dt>Close to</dt><dd>${esc(c.booster.closeTo)}</dd><dt>What ${P.he} wants</dt><dd>${c.booster.wants.map(esc).join("; ") || `Nothing ${P.hes} said`}</dd>${c.booster.loyalOld ? `<dt>${P.His} loyalty</dt><dd>Close to the coach you replaced</dd>` : ""}</div></section>`
     : "";
   const r = c.reporter
-    ? `<section class="panel"><h2>The reporter</h2><div class="kv"><dt>Outlet</dt><dd>${esc(c.reporter.outlet)}${c.reporter.national ? " (national)" : ""}</dd><dt>Beat</dt><dd>${esc(ppCap(c.reporter.beat))}</dd><dt>Lean</dt><dd>${esc(c.reporter.lean)}</dd><dt>His reports</dt><dd>${esc(c.reporter.accuracy)}</dd><dt>Who talks to him</dt><dd>${c.reporter.sources.map(esc).join(", ") || "—"}</dd>${c.reporter.leaks ? "<dt>Careful</dt><dd>What's said in the building reaches him</dd>" : ""}</div></section>`
+    ? `<section class="panel"><h2>The reporter</h2><div class="kv"><dt>Outlet</dt><dd>${esc(c.reporter.outlet)}${c.reporter.national ? " (national)" : ""}</dd><dt>Beat</dt><dd>${esc(ppCap(c.reporter.beat))}</dd><dt>Lean</dt><dd>${esc(c.reporter.lean)}</dd><dt>${P.His} reports</dt><dd>${esc(c.reporter.accuracy)}</dd><dt>Who talks to ${P.him}</dt><dd>${c.reporter.sources.map(esc).join(", ") || "—"}</dd>${c.reporter.leaks ? `<dt>Careful</dt><dd>What's said in the building reaches ${P.him}</dd>` : ""}</div></section>`
     : "";
   const scenes = c.scenes.length ? `<div class="pp-cards slim">${c.scenes.map((s) => ppSceneCard(s, { noActs: s.done })).join("")}</div>` : stEmpty("", "You haven't met yet.");
   const log = c.log.length ? `<div class="items">${c.log.map((e) => `<div class="item"><span class="when">${esc(e.date || "")}</span><span>${rich(e.text)}</span></div>`).join("")}</div>` : "";

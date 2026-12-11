@@ -79,10 +79,22 @@ pub struct Open {
     /// surface only for the rest of the talk.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub closed: bool,
-    /// In a room, how the last line landed with each man (group talks:
-    /// his tag in the room list): signed, with the way it hit him hardest.
+    /// In a room, where each man stands after the meeting so far (group
+    /// meetings GM1: his badge in the room list and the summary). Before it
+    /// the list read only the last line (`takes`, dropped: a file from
+    /// before it loads without it).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub takes: Vec<(Them, f32, How)>,
+    pub stands: Vec<super::super::crowd::Stand>,
+    /// In a room, the questions its men raised, answered or still open
+    /// (GM1's summary).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub room_asks: Vec<super::super::crowd::Raised>,
+    /// In a room, the men who kept something to themselves (GM1's summary).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub held_back: Vec<Them>,
+    /// In a room, the men who asked to see you after it (GM1's summary).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub coming: Vec<Them>,
     /// The first line only said hello (`Turn::greeting`): his opening's
     /// question is on the table for the line after it too.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -143,7 +155,10 @@ impl Open {
             over: false,
             personal: false,
             closed: false,
-            takes: Vec::new(),
+            stands: Vec::new(),
+            room_asks: Vec::new(),
+            held_back: Vec::new(),
+            coming: Vec::new(),
             greeted: false,
             promised: Vec::new(),
             counter: None,
@@ -271,16 +286,63 @@ pub fn advance(w: &mut World, scene: u32, room: &Room, t: &Turn, said: &Said, po
     }
     o.hits.extend(t.hits.iter().map(|h| (h.hit.on, h.hit.item.clone(), h.hit.how)));
     o.reviewed = o.reviewed.saturating_add(t.reviewed);
-    if t.crowd.is_some() {
-        o.takes = o
-            .room
-            .present
-            .iter()
-            .filter_map(|p| {
-                let (tr, md, how) = super::super::crowd::take(&t.hits, p.who);
-                how.map(|h| (p.who, tr + md, h))
-            })
-            .collect();
+    // A room (group meetings GM1): where each man stands after the meeting
+    // so far, the questions its men raised and whether your next line
+    // answered them, and who kept something to himself.
+    if let Some(c) = &t.crowd {
+        super::super::crowd::add_stands(&mut o.stands, room, &t.hits);
+        if !t.dodged && !t.greeting {
+            // The room's own question (group meetings GM2) is answered only
+            // by a line that took it up (`floor::answer`); a man's own ask by
+            // any line that wasn't a dodge.
+            for a in o.room_asks.iter_mut().filter(|a| a.line + 1 == o.lines) {
+                if a.on.is_none() || c.answered.is_some() {
+                    a.answered = true;
+                }
+            }
+            // An answer about the whole staff answers every room's question
+            // about the coach it took over, asked on any line before.
+            if c.answered.as_ref().is_some_and(|x| x.whole) {
+                for a in o.room_asks.iter_mut() {
+                    if a.on.as_ref().is_some_and(super::super::floor::On::staff) {
+                        a.answered = true;
+                        a.whole = true;
+                    }
+                }
+            }
+        }
+        // The room's question a man stood up to ask (GM2), for the men who
+        // share it; else a man's own asks.
+        if let Some(a) = &c.asked {
+            o.room_asks.push(super::super::crowd::Raised {
+                who: a.who,
+                words: a.words.clone(),
+                line: o.lines,
+                answered: false,
+                on: Some(a.on.clone()),
+                men: a.men.clone(),
+                whole: false,
+            });
+        } else if let Some((by, _)) = t.speaker {
+            for a in &t.his_asks {
+                for words in &a.asks {
+                    o.room_asks.push(super::super::crowd::Raised {
+                        who: by,
+                        words: words.clone(),
+                        line: o.lines,
+                        answered: false,
+                        on: None,
+                        men: Vec::new(),
+                        whole: false,
+                    });
+                }
+            }
+        }
+        for x in &c.held {
+            if !o.held_back.contains(x) {
+                o.held_back.push(*x);
+            }
+        }
     }
     for act in &said.reading.acts {
         if let Act::Question { topic, about, .. } = act {

@@ -2260,7 +2260,9 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                             // From `me` on the square (`sq_lt`): the steer
                             // set his velocity, not his spot, so it is the
                             // same distance and the same answer.
-                            if (sq_lt(me.dist_sq(dp), reach) || sim.closest(i, d) < reach) && sim.lands_block(i, d) {
+                            if (sq_lt(me.dist_sq(dp), reach) || sim.closest(i, d) < reach)
+                                && sim.lands_block(i, d, ball)
+                            {
                                 sim.engage(i, d, false);
                                 // A double team already full: he goes on to
                                 // his linebacker.
@@ -3841,41 +3843,84 @@ fn assign_defense(
         }
     }
     // Press at the line (topic 3): a jam battle off the snap.
+    jam_at_line(sim, off_n, n, los);
+}
+
+/// The jam at the line (value model engine fix, 2026-12-11; sizes proposed,
+/// not confirmed). A press man's jam and his man's release are one battle,
+/// read rep by rep against the level's typical receiver and corner at their
+/// spots, so a typical rep is an even fight. Its margin is in rating points
+/// with `PRESS_LUCK` points of luck (one standard deviation), and how clearly
+/// it was won (the margin over `PRESS_LUCK`) moves each part of the rep a
+/// little more: nothing in it jumps at a line. Before it, the jam changed
+/// the rep only past 9 points either way (a release 0.45 s late, or a lag
+/// 0.3 s longer that a straight stem never feels).
+const PRESS_LUCK: f64 = 9.0;
+/// Seconds his release runs late for each luck the corner won by, at most
+/// `PRESS_HOLD_MAX`: his hands are on him and the route's timing is gone.
+const PRESS_HOLD: f64 = 0.4;
+const PRESS_HOLD_MAX: f64 = 0.8;
+/// Seconds sooner the corner who won it reads the break, for each luck he
+/// won by, at most `PRESS_PHASE_MAX`: in phase, hip to hip, he feels it.
+const PRESS_PHASE: f64 = 0.3;
+const PRESS_PHASE_MAX: f64 = 0.6;
+/// Seconds a corner beaten clean stays off balance once his man comes off
+/// his release, for each luck he lost by, at most `PRESS_BEATEN_MAX` (`defend`,
+/// `Agent::hold_until`): his man goes by, and from a step behind his trail
+/// is his own. A longer stall lifted NFL points: 0.3 s a luck added 0.25 a
+/// team game (8,000 games on each of two seeds).
+const PRESS_BEATEN: f64 = 0.25;
+const PRESS_BEATEN_MAX: f64 = 0.5;
+
+/// The jam at the line (`PRESS_LUCK`): a press man's hands and feet against
+/// his man's release, rep by rep (`Attr::Press` against `Attr::Release`).
+/// On a run it is fought and changes nothing: only a route's release and its
+/// man's trail move.
+fn jam_at_line(sim: &mut Sim, off_n: usize, n: usize, los: f64) {
     for i in off_n..n {
-        if let Job::Man { target, .. } = sim.agents[i].job {
-            let (d, r) = (&sim.agents[i], &sim.agents[target]);
-            if d.pos.x - los < 2.0 {
-                // Dynamic Links at the line: Length lands the jam (or keeps
-                // the receiver's frame clean), Sudden slips it.
-                // Flaws and tools at the line (individual practice): one
-                // release or a release package, a corner who lunges or
-                // mirrors, each its points on release or press.
-                use crate::craft::Craft;
-                let rel = 0.55 * r.a(Attr::Release)
-                    + 0.25 * r.a(Attr::Agility)
-                    + 0.2 * r.a(Attr::Strength)
-                    + sim.link(target, &[Link::Sudden, Link::Length]);
-                let jam = 0.55 * d.a(Attr::Press)
-                    + 0.25 * d.a(Attr::Strength)
-                    + 0.2 * d.a(Attr::Agility)
-                    + sim.link(i, &[Link::Length, Link::Sudden]);
-                let rel = rel
-                    + 0.55 * (sim.craft_at(target, Craft::OneRelease) + sim.craft_at(target, Craft::ReleasePackage));
-                let lunge = sim.craft_at(i, Craft::Lunges);
-                let jam = jam + 0.55 * (lunge + sim.craft_at(i, Craft::MirrorPress));
-                let x = rel - jam + 9.0 * gauss(sim.rng);
-                // A lunge that misses leaves him beaten clean.
-                let x = if x > 9.0 { x - 2.0 * lunge } else { x };
-                if x < -9.0 {
-                    if let Job::Route { release_delay, .. } = &mut sim.agents[target].job {
-                        *release_delay += 0.45;
-                    }
-                } else if x > 9.0
-                    && let Job::Man { lag, .. } = &mut sim.agents[i].job
-                {
-                    *lag += 0.3;
-                }
+        let Job::Man { target, .. } = sim.agents[i].job else { continue };
+        if sim.agents[i].pos.x - los >= 2.0 {
+            continue;
+        }
+        let (d, r) = (&sim.agents[i], &sim.agents[target]);
+        // Dynamic Links at the line: Length lands the jam (or keeps the
+        // receiver's frame clean), Sudden slips it. Flaws and tools at the
+        // line (individual practice): one release or a release package, a
+        // corner who lunges or mirrors, each its points on release or press.
+        use crate::craft::Craft;
+        let rel = 0.55 * r.a(Attr::Release)
+            + 0.25 * r.a(Attr::Agility)
+            + 0.2 * r.a(Attr::Strength)
+            + sim.link(target, &[Link::Sudden, Link::Length]);
+        let jam = 0.55 * d.a(Attr::Press)
+            + 0.25 * d.a(Attr::Strength)
+            + 0.2 * d.a(Attr::Agility)
+            + sim.link(i, &[Link::Length, Link::Sudden]);
+        let rel = rel + 0.55 * (sim.craft_at(target, Craft::OneRelease) + sim.craft_at(target, Craft::ReleasePackage));
+        let lunge = sim.craft_at(i, Craft::Lunges);
+        let jam = jam + 0.55 * (lunge + sim.craft_at(i, Craft::MirrorPress));
+        // The typical rep at this level: the typical receiver at his spot
+        // against the typical corner at his.
+        let ts = |p: usize, a: Attr| super::synthetic::typical_starter(sim.level, sim.player(p).position, a);
+        let even =
+            0.55 * ts(target, Attr::Release) + 0.25 * ts(target, Attr::Agility) + 0.2 * ts(target, Attr::Strength)
+                - (0.55 * ts(i, Attr::Press) + 0.25 * ts(i, Attr::Strength) + 0.2 * ts(i, Attr::Agility));
+        let x = rel - jam - even + PRESS_LUCK * gauss(sim.rng);
+        // A lunge that misses leaves him beaten cleaner.
+        let x = if x > 0.0 { x - 2.0 * lunge * (x / PRESS_LUCK).min(1.0) } else { x };
+        let z = x / PRESS_LUCK;
+        let Job::Route { release_delay, .. } = &mut sim.agents[target].job else { continue };
+        if z < 0.0 {
+            // His hands are on him: the release is held, and he rides him
+            // in phase, so he feels the break sooner.
+            *release_delay += (PRESS_HOLD * -z).min(PRESS_HOLD_MAX);
+            if let Job::Man { lag, .. } = &mut sim.agents[i].job {
+                *lag -= (PRESS_PHASE * -z).min(PRESS_PHASE_MAX);
             }
+        } else {
+            // Beaten clean: off balance as his man comes off the release.
+            let off = *release_delay;
+            sim.agents[i].hold_until = off + (PRESS_BEATEN * z).min(PRESS_BEATEN_MAX);
         }
     }
 }
@@ -5435,7 +5480,9 @@ pub(crate) fn escort(sim: &mut Sim, i: usize) {
         (key as f64 / 1000.0) < p * sim.ibb
     };
     match threat {
-        Some(d) if sim.closest(i, d) < 1.3 && sim.lands_block(i, d) && (!from_behind(sim, d) || throws_it(sim, d)) => {
+        Some(d)
+            if sim.closest(i, d) < 1.3 && sim.lands_block(i, d, cp) && (!from_behind(sim, d) || throws_it(sim, d)) =>
+        {
             if from_behind(sim, d) && sim.rng.chance(IBB_SEEN * sim.crew.holding) {
                 let (id, side, at) = (sim.agents[i].id, side, me.x);
                 sim.notes.fouls.push(Foul { kind: FoulKind::IllegalBlock, side, player: id, at });
@@ -7947,6 +7994,31 @@ fn throw(
     // few points from the NFL to college and high school, where receivers
     // and coverage are just as far behind (proposed, not confirmed).
     let down = ((target.x - q.x) * sim.goal).max(0.0);
+    // A rusher closing on him as the ball comes out can't pull up: a hit on
+    // the quarterback, and roughing the passer when it lands well after
+    // the release or high (real NFL: roughing about 0.15 a team game;
+    // proposed, not confirmed). It used to take a man within 1.6 yards, and
+    // the throw is never let go with one that close, so it never came. A
+    // rusher still on his block hits him too when he is winning it and
+    // within `HIT_REACH` of him, with a long-armed edge's stab (four-man
+    // rush lane D1): only free men could, so a pocket closed by men on
+    // their blocks never touched him.
+    let late = (0..sim.agents.len())
+        .filter(|&d| {
+            let a = &sim.agents[d];
+            a.side == 1 && a.up(t) && a.engaged.is_none_or(|e| sim.eng[e].pass && sim.eng[e].w > 0.0)
+        })
+        .filter_map(|d| {
+            let a = &sim.agents[d];
+            let rel = q - a.pos;
+            if a.engaged.is_some() {
+                return (rel.len() < HIT_REACH + edge_arm_reach(sim, d)).then_some((d, 0.0));
+            }
+            let closing = a.vel.dot(rel.norm());
+            let contact = (rel.len() - 0.8) / closing.max(0.1);
+            (rel.len() < 4.5 && closing > 2.0 && contact < 0.7).then_some((d, contact))
+        })
+        .min_by(|a, b| a.1.total_cmp(&b.1));
     let mut sd = aim_sd(acc, typical_accuracy(sim.level, air), air, dist);
     // Pressure in his face throws him off: completions under pressure ran
     // 53% in the NFL against 49% real, so the effect is about two thirds
@@ -7956,6 +8028,16 @@ fn throw(
         // pressure grows as if his poise were the flaw lower.
         let back = sim.craft_at(qb, crate::craft::Craft::BackFoot);
         sd *= 1.0 + 0.9 * pressure.min(1.5) * (1.35 - (poise + back) / 100.0);
+    }
+    // Hit as he throws (four-man rush lane D1): he can't step into it or
+    // finish it, and the miss grows by `HIT_MISS`, less for a passer with
+    // more poise than his level's typical starter. It was untouched: a
+    // throw he was hit on was completed 73% of the time against 67% for
+    // the rest (real four-man rushes from the pocket 47% against 71%,
+    // nflverse 2023-25).
+    if late.is_some() {
+        let typ = super::synthetic::typical_starter(sim.level, Position::QB, Attr::Composure);
+        sd *= 1.0 + HIT_MISS * (HIT_POISE - (poise - typ) / 100.0).max(0.1);
     }
     if moving {
         sd *= 1.25 - 0.002 * sim.agents[qb].a(Attr::ThrowOnMove);
@@ -8117,21 +8199,6 @@ fn throw(
     let skill = 0.5 * aw + 0.5 * sim.agents[r].a(Attr::Catching);
     let read = (flight - 0.6).max(0.0) * clamp(0.55 - 0.002 * (skill - 60.0), 0.4, 0.7);
     sim.agents[r].ball_react = t + (if facing_qb { 0.1 } else { 0.25 } + 0.003 * (100.0 - aw)).max(read);
-    // A rusher closing on him as the ball comes out can't pull up: a hit on
-    // the quarterback, and roughing the passer when it lands well after
-    // the release or high (real NFL: roughing about 0.15 a team game;
-    // proposed, not confirmed). It used to take a man within 1.6 yards, and
-    // the throw is never let go with one that close, so it never came.
-    let late = (0..sim.agents.len())
-        .filter(|&d| sim.agents[d].side == 1 && sim.agents[d].engaged.is_none() && sim.agents[d].up(t))
-        .filter_map(|d| {
-            let a = &sim.agents[d];
-            let rel = q - a.pos;
-            let closing = a.vel.dot(rel.norm());
-            let contact = (rel.len() - 0.8) / closing.max(0.1);
-            (rel.len() < 4.5 && closing > 2.0 && contact < 0.7).then_some((d, contact))
-        })
-        .min_by(|a, b| a.1.total_cmp(&b.1));
     if let Some((d, contact)) = late {
         ps.hit = true;
         let id = sim.agents[d].id;
@@ -8541,6 +8608,29 @@ fn hot_men(sim: &mut Sim, s: &Snap, off_n: usize, qb: usize, slots: &[Option<DSl
     m
 }
 
+/// A long-armed edge's stab from his block (`ARM_REACH`): yards past the
+/// base reach his arms give him on the passer, longer than his level's
+/// typical edge's and read by his weight.
+fn edge_arm_reach(sim: &Sim, d: usize) -> f64 {
+    let g = sim.player(d);
+    if g.position != Position::EDGE {
+        return 0.0;
+    }
+    let (_, tw, ta) = super::synthetic::typical_body(sim.level, g.position);
+    ARM_REACH * (g.arm - ta).max(0.0) * clamp(1.0 + (g.weight - tw) / 13.0, 0.0, 3.0)
+}
+
+/// A rusher still on his block hits the passer as he throws within this
+/// many yards of him, his arm's stab added, once he is winning the rep (w
+/// above 0, working round the blocker's shoulder). Any hit as he throws
+/// spoils the throw: its miss grows `HIT_MISS` times `HIT_POISE` for his
+/// level's typical starter, less for a passer with more poise (Composure)
+/// than him. On the NFL test league a hit throw is completed 46% of the
+/// time (real 47%). Four-man rush lane D1; sizes proposed, not confirmed.
+const HIT_REACH: f64 = 1.6;
+const HIT_MISS: f64 = 2.1;
+const HIT_POISE: f64 = 0.6;
+
 fn sack_check(sim: &mut Sim, qb: usize, ps: &mut Pass, los: f64) {
     let t = sim.t;
     let me = sim.agents[qb].pos;
@@ -8574,14 +8664,7 @@ fn sack_check(sim: &mut Sim, qb: usize, ps: &mut Pass, los: f64) {
         let typ = super::synthetic::typical(sim.level, sim.player(d).position, Attr::Flexibility);
         clamp(BEND_REACH * (a.a(Attr::Flexibility) - typ) / 10.0, -0.3, 0.6)
     };
-    let arm_reach = |d: usize| {
-        let g = sim.player(d);
-        if g.position != Position::EDGE {
-            return 0.0;
-        }
-        let (_, tw, ta) = super::synthetic::typical_body(sim.level, g.position);
-        ARM_REACH * (g.arm - ta).max(0.0) * clamp(1.0 + (g.weight - tw) / 13.0, 0.0, 3.0)
-    };
+    let arm_reach = |d: usize| edge_arm_reach(sim, d);
     let weight_reach = |d: usize| {
         let g = sim.player(d);
         if g.position != Position::EDGE {
@@ -8758,6 +8841,17 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
     // stop every tick: 2 pick sixes in 999 NFL games, real 0.05 a team
     // game (minor bug 132).
     if carrier == Some(i) {
+        return;
+    }
+    // Beaten clean at the line (`jam_at_line`): off balance as his man
+    // comes off the release and goes by, he can't get after him (or the
+    // ball) until he has his feet back under him.
+    if let Job::Man { target, .. } = job
+        && t < sim.agents[i].hold_until
+        && let Job::Route { release_delay, .. } = sim.agents[target].job
+        && t >= release_delay
+    {
+        sim.steer(i, V2::default());
         return;
     }
     // Still fooled by a play fake (scheme-fit item 3): until he reads the

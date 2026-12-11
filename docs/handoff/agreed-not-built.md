@@ -22,34 +22,25 @@ Keep this file as the queue (proposed, not confirmed): a lane leaves it when it 
 
 ## 1. Custom promises (PW1-PW5)
 
-Agreed 2026-12-06 (decisions section 41, `docs/design/custom-promises.md`). PW1 merged 2026-12-10 (the spec's section 17), PW3 merged 2026-12-10 (section 18), PW4 merged 2026-12-10 (section 20), PW2 merged 2026-12-10 (PR 1014, section 19); PW5 not started.
-
-| Lane | What it does | Status | After |
-|---|---|---|---|
-| PW5 | Lines from the bank for play without a key | Not started | Nothing (PW2 merged) |
+Agreed 2026-12-06 (decisions section 41, `docs/design/custom-promises.md`). PW1 merged 2026-12-10 (the spec's section 17), PW3 merged 2026-12-10 (section 18), PW4 merged 2026-12-10 (section 20), PW2 merged 2026-12-10 (PR 1014, section 19), PW5 merged 2026-12-11 (section 21). Every lane is built; the leftovers are in `GAPS.md`.
 
 ## 2. Talks that weigh what you say (WA1-WA5)
 
-Agreed 2026-12-06 (decisions section 40, `docs/design/talk-arguments.md`). WA1 (the weighing for a recruit's talks) merged 2026-12-10 and left the table.
+Agreed 2026-12-06 (decisions section 40, `docs/design/talk-arguments.md`). WA1 (the weighing for a recruit's talks) merged 2026-12-10 and left the table; so did WA2 (people as themselves, real standing on the cards) on 2026-12-11.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| WA2 | Parents, guardians, the caller on the line and agents speak as themselves. Every card shows real standing (offers, ranking, market) | Not started | Nothing (WA1 merged) |
-| WA3 | Honesty that costs you builds a recruit's trust | Not started | WA2 |
-| WA4 | The weighing in your players' one-on-ones and team rooms | Not started | Nothing (WA1 merged) |
+| WA3 | Honesty that costs you builds a recruit's trust | Not started | Nothing (WA2 merged) |
 | WA5 | The weighing for staff, bosses, boosters, agents, GMs and the press. Negotiation's true points move into it with the same results | Not started | Nothing (WA1 merged) |
 
 ## 2c. Group meetings that feel alive (GM1-GM5)
 
-Agreed 2026-12-10, 21:47 UTC ("agree on all"; decisions section 46, `docs/design/group-meetings.md`). One fresh thread each, in this order.
+Agreed 2026-12-10, 21:47 UTC ("agree on all"; decisions section 46, `docs/design/group-meetings.md`). One fresh thread each, in this order. GM1 (the fixes and the screen) merged 2026-12-11 (PR 1040) and left the table. GM2 (questions from what's at stake) merged 2026-12-11 (PR 1088) and left the table. GM5 (your position coach speaks in his room, your staff along the wall) merged 2026-12-11 (PR 1078) and left the table; its proxy picks are in the spec, Cain to confirm.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| GM1 | The fixes and the screen: one read with directions, the second man hears the first, the list as the room, the room's sounds, no repeats, ideas by moment, the summary | Not started | Nothing |
-| GM2 | Questions from what's at stake, the answer counted for everyone who shares it, open questions that stay open | Not started | GM1; never beside WA4 |
-| GM3 | Body language, the spokesman's own story | Not started | GM1 |
-| GM4 | A typed meeting moves the portal lean, everyone who held back comes, the word gets out, the men who weren't there | Not started | GM2 |
-| GM5 | Your position coach speaks, your staff in the room | Not started | GM1 |
+| GM3 | Body language, the spokesman's own story | Not started | Nothing (GM1 merged) |
+| GM4 | A typed meeting moves the portal lean, everyone who held back comes, the word gets out, the men who weren't there | Not started | Nothing (GM2 merged) |
 
 ## 2d. Talks with a person (TD1-TD6)
 
@@ -58,11 +49,10 @@ Agreed 2026-12-10, 23:20 UTC ("agreed"; decisions section 48, `docs/design/talk-
 | Lane | What it does | Status | After |
 |---|---|---|---|
 | TD1 | Power: who leads a talk, how he speaks by power, what he calls you; an interview opens with you (items 3-5) | Not started | Nothing; not beside a lane mid-build in `stakes.rs`, `speech.rs` or `voice.rs` |
-| TD2 | The interview: the job on his card and in the scene, his wants read against it, you as the head coach hiring him, What he's after and the ideas (items 11-13) | Not started | Beside TD1 |
 | TD3 | Your lead: the ear hears your direction, the talk keeps it, his asks wait for their moment, his card follows the talk (items 1, 2, 6, 7) | Not started | TD1 and GM1 |
 | TD4 | He feels what you just said (item 8) | Not started | TD3 |
 | TD5 | He chooses what to say and asks you back (items 9, 10) | Not started | TD4 |
-| TD6 | A coach knows his own coaching (item 14) | Not started | TD2 |
+| TD6 | A coach knows his own coaching (item 14) | Not started | Nothing (TD2 merged) |
 
 ## 3. The developer's loop (DL)
 
@@ -156,8 +146,7 @@ Agreed 2026-12-10 (Cain: "agree" to all five): one engine lane at a time, in thi
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| D1 | The four-man rush wins late as real ones do (pressured 13%, real 27%; sacked 2.7%, real 6.0%) | Not started | Nothing |
-| D2 | The long dropback: out of the pocket, the drill at its real length, throwaways and scrambles at real | Not started | D1 |
+| D2 | The long dropback: out of the pocket, the drill at its real length, throwaways and scrambles at real | Not started | Nothing (D1 built 2026-12-10: `docs/match-engine.md`, "The four-man rush wins late") |
 | D3 | Third down a passing down for the defense: more blitzes and hits, a passer who waits for routes past the sticks | Not started | D2 |
 | D4 | Underneath zones sink to the sticks on third and long and rally short of them | Not started | D3 |
 
@@ -170,7 +159,6 @@ Agreed 2026-12-06, topic 6: "fix the engine", each skill real football pays and 
 | QB under pressure | A passer's play under pressure pays nothing (real: 1.85 points a game between average and good) | Not started | Nothing |
 | DB hands | A defensive back's hands pay almost nothing. Also needed before safeties and linebackers are placed by their hands (agreed 2026-12-09) | Not started | Nothing |
 | Weight | Weight only slows a man; it never holds the point or stops a run | Not started | Nothing |
-| The jam | A corner's Press and a receiver's Release pay nothing | Not started | Nothing |
 | Power Rush | An edge's Power Rush pays a quarter of his Finesse Rush | Not started | Nothing |
 | Anchor and Strength | A lineman's Anchor and Strength pay little | Not started | Nothing |
 | LB Play Recognition | A linebacker's Play Recognition pays little | Not started | Nothing |
@@ -190,7 +178,6 @@ Found but never asked: the skills that pay too much (a back's speed two to four 
 | G12 | The favors trial (six 30-year worlds); favors stay off until it passes | 2026-11-15 | Not run | Waiting on Cain's cost yes |
 | M3 | Memory diet item 13: 8-byte numbers stored in 4 | 2026-11-17 | Not started | Every engine lane merged; never beside a world build |
 | Height in contested catches | A tall receiver's frame counts at the catch point on chest-high balls too, as the defender's does | 2026-12-09 | Traced and tried 2026-12-10, stopped after two tries; next size proposed in `GAPS.md` | Nothing |
-| Fast receivers' deep targets | The fastest receiver lines up where the call's deepest route runs | 2026-12-09 | Traced 2026-12-10 (`GAPS.md`) | Nothing |
 
 ## 10b. The coaching carousel (from the CL7 world measure)
 
@@ -198,8 +185,20 @@ Agreed 2026-12-10 (Cain: "agreed" to the five questions of `docs/trials/cl7-fami
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| Coordinator turnover | Trace why FBS coordinators change jobs in 56% of seasons (real about 40%; 27% of seasons end with him let go by his head coach), on the seed 321 world's book first | Not started | Nothing |
-| Searches that read interest | Every college and NFL search reads each man's likely interest before it calls him and skips a clear step down unless his seat is hot or he is out of work; a head job's short list draws from the men it is a step up for. Agreed 2026-12-10 (`docs/trials/sitting-head-coaches.md`). Measured with `family_check` on seed 529 against real (49% of new FBS head coaches were head coaches) | Not started | Nothing (in-state searches and the offer bar merged 2026-12-10, `docs/trials/in-state-searches.md`, `docs/trials/offer-bar.md`) |
+| Coordinator turnover | Trace why FBS coordinators change jobs in 56% of seasons (real about 40%; 27% of seasons end with him let go by his head coach), on the seed 321 world's book first | Traced 2026-12-10 (`docs/trials/coordinator-turnover.md`, PR 988); the fix is PB5 (10c) | Done |
+
+## 10c. The program's bar and the hot seat (PB)
+
+Agreed 2026-12-10 (Cain: "agreed" to items A-C; decisions section 49). Spec `docs/design/program-bar.md`, four questions open there. One fresh thread each, in this order. PB5 replaces the "Coordinator turnover" fix in 10b (the trace is done, PR 988).
+
+| Lane | What it does | Status | After |
+|---|---|---|---|
+| PB0 | `bar_check`: the ladder's shares from a world, the bar replayed on real paths, the world's firing tables beside `coach_firings.json` | Waiting on Cain (the spec's questions) | Nothing |
+| PB1 | The bar per program, club and school; the ladder by level and era; 40/20 moves; the drift toward the program's means; replayed through history | Waiting on Cain | PB0 |
+| PB2 | Goodwill, heat and the firing read at every level; the roster read both ways; progress in years 1-3 | Waiting on Cain | PB1 |
+| PB3 | The boss's preseason goals from the bar, the press, donors and recruits reading the heat, rewards on the bar | Waiting on Cain | PB2 |
+| PB4 | The in-season hot seat reads the season's pace against the bar and the bank | Waiting on Cain | PB2 |
+| PB5 | Coordinators on their own side's EPA against the roster, two seasons, no flat base; position coaches on their own room | Waiting on Cain | PB2 (both rewrite the reviews; the offer bar merged 2026-12-10) |
 
 ## 11. Draft and recruiting items
 

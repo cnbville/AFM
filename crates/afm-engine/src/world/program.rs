@@ -183,6 +183,9 @@ pub struct AthleticDirector {
     pub judgement: f64,
     pub patience: f64,
     pub since: i32,
+    /// A woman (`staff::new_ad`); a man in a file from before the draw.
+    #[serde(default)]
+    pub she: bool,
 }
 
 /// Season record for history.
@@ -217,6 +220,10 @@ pub struct ProgramSeason {
     /// before the book; its plain win share stands in.
     #[serde(default)]
     pub share: Option<f64>,
+    /// Wins the NCAA vacated from the season (infractions lane IF5): the
+    /// games stay played, the wins come off the record.
+    #[serde(default)]
+    pub vacated: u32,
 }
 
 /// A team's season totals from its engine games.

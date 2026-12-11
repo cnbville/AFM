@@ -208,6 +208,9 @@ pub struct Drawn {
     /// is a new person).
     pub who: u64,
     pub name: String,
+    /// A woman: only the departments' stored people can be one; the drawn
+    /// rows are men, as the names they are drawn with.
+    pub she: bool,
     pub title: String,
     pub age: u32,
     pub since: i32,
@@ -367,6 +370,7 @@ pub(crate) fn draw_person(w: &World, key: u64, title: &str, pay: f64, subject: O
         key,
         who: k,
         name,
+        she: false,
         title: title.to_string(),
         age,
         since,
@@ -385,6 +389,7 @@ fn real_person(w: &World, c: usize, title: String, pay: f64) -> Drawn {
         key,
         who: key,
         name: co.name.clone(),
+        she: false,
         title,
         age: co.age_on(w.today),
         since,
@@ -885,7 +890,7 @@ pub fn start_interview(w: &mut World, c: usize, role: Role) -> Result<u32, Strin
     if !talks::spend(w, 2.0) {
         return Err("Your week is full: an interview takes two hours.".into());
     }
-    let mut s = Scene::new(Kind::Interview, w.today, format!("Interviewing {}", w.coaches[c].name));
+    let mut s = Scene::new(Kind::Interview, w.today, format!("Interviewing {} for {}", w.coaches[c].name, role.name()));
     s.a = c as u64;
     s.b = role_code(role);
     s.stops = false;
@@ -975,12 +980,20 @@ fn interview_open(w: &mut World, s: &mut Scene) {
     f.set("role", role.name());
     f.set("team", s.team.map_or(String::new(), |t| t.name(w)));
     f.set("came_up", co.came_up.name());
+    // The job he's up for, beside his own (talk direction item 11): a
+    // receivers coach up for coordinator brings the coordinator's binder.
     s.narrate(format!(
-        "{} sits across from you with a binder he made for this job. {}",
+        "{} sits across from you with a binder he made for the {} job. {}",
         coach_link(w, c),
-        match co.job {
-            Some(j) => format!("He's {} at {} now.", j.role.name(), Team::from_employer(j.employer).link(w)),
-            None => "He's been out of work since the last carousel.".into(),
+        role.name(),
+        match (co.job, co.junior_now()) {
+            (Some(j), _) => format!("He's {} at {} now.", j.role.name(), Team::from_employer(j.employer).link(w)),
+            (None, Some(j)) => {
+                let post = j.post.name();
+                let a = if post.starts_with(['a', 'e', 'i', 'o', 'u']) { "an" } else { "a" };
+                format!("He's {a} {post} at {} now.", Team::from_employer(j.employer).link(w))
+            }
+            (None, None) => "He's been out of work since the last carousel.".into(),
         }
     ));
     let name = co.name.clone();
@@ -1006,7 +1019,7 @@ fn meet_pick(w: &World, s: &mut Scene, c: usize, role: Role) {
     if let Some((code, label)) = super::backers::meet_pick(w, c, coordinator)
         && s.picks.iter().all(|p| p.code != code)
     {
-        s.pick(code, label, "Hand him something", "calm", "Keeps your word to the booster. A proud candidate notices.");
+        s.pick(code, label, "Give something", "calm", "Keeps your word to the booster. A proud candidate notices.");
     }
 }
 
@@ -1247,7 +1260,7 @@ fn firing_open(w: &mut World, s: &mut Scene) {
         } else {
             "Tell him straight: it's the results"
         },
-        "Tell him straight",
+        "Tell it straight",
         "calm",
         "He doesn't like it, but he respects it.",
     );
@@ -1407,7 +1420,7 @@ fn proposal_open(w: &mut World, s: &mut Scene) {
             s.pick(
                 75,
                 format!("Do it: start {}", w.people[yi].name),
-                "Hand him something",
+                "Give something",
                 "firm",
                 "Your depth chart changes. The young player lifts; the veteran stews.",
             );
@@ -1421,7 +1434,7 @@ fn proposal_open(w: &mut World, s: &mut Scene) {
             s.pick(
                 77,
                 "No. The veteran earned it.",
-                "Tell him straight",
+                "Tell it straight",
                 "calm",
                 "Your coach is overruled; the veteran never knows.",
             );
@@ -1446,7 +1459,7 @@ fn proposal_open(w: &mut World, s: &mut Scene) {
             };
             s.them("Head trainer", format!("{why} A week off now saves us a month later."), None);
             s.pick(78, "Rest him", "Listen", "calm", "He sits a week. Lower risk of a soft-tissue injury.");
-            s.pick(79, "He plays", "Tell him straight", "firm", "He plays; the risk is yours.");
+            s.pick(79, "He plays", "Tell it straight", "firm", "He plays; the risk is yours.");
         }
         _ => s.end(),
     }

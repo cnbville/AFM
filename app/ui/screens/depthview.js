@@ -119,7 +119,7 @@ const dvFetch = (keys = Object.keys(DV_ASK)) => Promise.all(keys.map(dvLoad));
 // After each of the three pages draws (core.js, afterRender): fetch what is
 // missing, then fill the strip; a page that was left meanwhile is skipped.
 async function dvAfter() {
-  const boxes = [...document.querySelectorAll(".dv[data-dv-page]")];
+  const boxes = [...document.querySelectorAll(".dvw[data-dv-page]")];
   if (!boxes.length) return;
   await dvFetch();
   for (const box of boxes) {
@@ -134,11 +134,11 @@ async function dvAfter() {
   }
 }
 function dvBlock(page) {
-  return `<div class="dv" data-dv-page="${page}">${dvInner(page)}</div>`;
+  return `<div class="dvw" data-dv-page="${page}">${dvInner(page)}</div>`;
 }
 function dvInner(page) {
   const x = DV.data.needs;
-  if (!x || !x.spots) return '<div class="dv-skel" aria-hidden="true"></div>';
+  if (!x || !x.spots) return '<div class="dvw-skel" aria-hidden="true"></div>';
   return dvSteps(page) + dvStrip(page, x);
 }
 
@@ -181,9 +181,9 @@ function dvStrip(page, x) {
   const cells = DV_GROUPS.map((grp) => {
     const w = dvWords(x, grp);
     const on = DV.sel.g === grp[0];
-    return `<button type="button" class="dv-cell ${w.low ? "low" : ""}" data-dv="cell" data-g="${grp[0]}" data-peek="depth" title="${on ? "Click to show every group" : `Click to show only ${esc(dvGroupFull(grp).toLowerCase())}`}. Shift-click opens the Needs map beside this page." aria-pressed="${on}" aria-label="${esc(dvGroupFull(grp))}: ${esc(w.text)}"><b>${grp[0]}</b><span class="dv-w">${esc(w.text)}</span>${dvNote(page, grp)}</button>`;
+    return `<button type="button" class="dvw-cell ${w.low ? "low" : ""}" data-dv="cell" data-g="${grp[0]}" data-peek="depth" title="${on ? "Click to show every group" : `Click to show only ${esc(dvGroupFull(grp).toLowerCase())}`}. Shift-click opens the Needs map beside this page." aria-pressed="${on}" aria-label="${esc(dvGroupFull(grp))}: ${esc(w.text)}"><b>${grp[0]}</b><span class="dvw-w">${esc(w.text)}</span>${dvNote(page, grp)}</button>`;
   }).join("");
-  return `<div class="dv-strip" role="group" aria-label="Depth by position group">${cells}</div>`;
+  return `<div class="dvw-strip" role="group" aria-label="Depth by position group">${cells}</div>`;
 }
 
 // ---------- the four steps ----------
@@ -223,8 +223,8 @@ function dvSteps(page) {
     const left = c.left.n;
     steps.push({ n: 4, t: `Class of ${c.year}`, main: `${c.count.n} in the class`, note: `${left} ${left === 1 ? "place" : "places"} left`, low: left > 0, tip: `${c.count.words}. ${c.left.words}.` });
   } else steps.push({ n: 4, t: "The class", main: "Your board", note: "" });
-  const html = steps.map((s) => `<button type="button" class="dv-step ${s.n === cur ? "on" : ""}" data-dv="step" data-n="${s.n}" ${s.n === cur ? 'aria-current="step"' : ""}${s.tip ? ` title="${esc(s.tip)}"` : ""}><i>${s.n}</i><span><b>${esc(s.t)}</b><small>${esc(s.main)}</small>${s.note ? `<small class="${s.low ? "low" : "dim"}">${esc(s.note)}</small>` : ""}</span></button>`).join("");
-  return `<div class="dv-steps" role="group" aria-label="The four offseason steps">${html}</div>`;
+  const html = steps.map((s) => `<button type="button" class="dvw-step ${s.n === cur ? "on" : ""}" data-dv="step" data-n="${s.n}" ${s.n === cur ? 'aria-current="step"' : ""}${s.tip ? ` title="${esc(s.tip)}"` : ""}><i>${s.n}</i><span><b>${esc(s.t)}</b><small>${esc(s.main)}</small>${s.note ? `<small class="${s.low ? "low" : "dim"}">${esc(s.note)}</small>` : ""}</span></button>`).join("");
+  return `<div class="dvw-steps" role="group" aria-label="The four offseason steps">${html}</div>`;
 }
 
 // ---------- the hover card ----------
@@ -258,8 +258,8 @@ function dvCard(g) {
   const stayed = new Map((x.portal || []).map((q) => [q.id, q]));
   const cell = (m, n) => {
     const v = m.vals[n];
-    if (v == null) return `<td class="dv-v${m.portal ? " low" : ""}">–</td>`;
-    return `<td class="dv-v${m.spots[n] ? " on" : ""}">${v}</td>`;
+    if (v == null) return `<td class="dvw-v${m.portal ? " low" : ""}">–</td>`;
+    return `<td class="dvw-v${m.spots[n] ? " on" : ""}">${v}</td>`;
   };
   const tag = (m) => {
     if (m.portal) return `<span class="low">in the portal${stayed.get(m.id) && stayed.get(m.id).on_hold ? ", plays on through the playoffs" : ""}</span>`;
@@ -294,16 +294,16 @@ function dvCard(g) {
     const n = start(m);
     const place = headed ? "" : n >= 0 ? spotName(m.spots[n]) : m.pos;
     const small = [place, m.commit ? "" : m.classes[Math.max(0, n)] || m.classes[0], tag(m)].filter(Boolean).join(" · ");
-    return `<tr class="dv-r${m.portal ? " gone" : ""}"><td class="l dv-who">${playerLink(m.id, who(m))}<small>${small}</small></td>${[0, 1, 2].map((i) => cell(m, i)).join("")}<td class="l dv-go">${goes(m)}</td></tr>`;
+    return `<tr class="dvw-r${m.portal ? " gone" : ""}"><td class="l dvw-who">${playerLink(m.id, who(m))}<small>${small}</small></td>${[0, 1, 2].map((i) => cell(m, i)).join("")}<td class="l dvw-go">${goes(m)}</td></tr>`;
   };
   const holes = w.spots.map((s) => ({ s, at: [0, 1, 2].filter((n) => s.names[n] === null) })).filter((h) => h.at.length);
-  const holeHtml = (h) => `<tr class="dv-r"><td class="l dv-who low">Nobody <small>${esc(spotName(h.s.key))} in ${h.at.map(yy).join(", ")}</small></td>${[0, 1, 2].map((n) => `<td class="dv-v low">${h.at.includes(n) ? "hole" : ""}</td>`).join("")}<td></td></tr>`;
+  const holeHtml = (h) => `<tr class="dvw-r"><td class="l dvw-who low">Nobody <small>${esc(spotName(h.s.key))} in ${h.at.map(yy).join(", ")}</small></td>${[0, 1, 2].map((n) => `<td class="dvw-v low">${h.at.includes(n) ? "hole" : ""}</td>`).join("")}<td></td></tr>`;
   const body = headed
     ? roles.map((r) => {
         const mine = rows.filter((m) => sectionOf(m) === r.role);
         const hs = holes.filter((h) => h.s.role === r.role);
         if (!mine.length && !hs.length) return "";
-        return `<tr class="group dv-sec"><td colspan="5"><span class="dv-k">${esc(r.role)}</span></td></tr>${mine.map(rowHtml).join("")}${hs.map(holeHtml).join("")}`;
+        return `<tr class="group dvw-sec"><td colspan="5"><span class="dvw-k">${esc(r.role)}</span></td></tr>${mine.map(rowHtml).join("")}${hs.map(holeHtml).join("")}`;
       }).join("") + rows.filter((m) => !roles.some((r) => r.role === sectionOf(m))).map(rowHtml).join("")
     : rows.map(rowHtml).join("") + holes.map(holeHtml).join("");
   // Why it reads weak: each weak spot's first weak fall, in the map's own names.
@@ -318,7 +318,7 @@ function dvCard(g) {
       else why.push(`${yy(n)} ${key}: ${v.toLowerCase()}, ${dvLast(nm)} ${s.vals[n]}${prev && prev.id !== nm.id ? ` steps in for ${dvLast(prev)}` : ""}.`);
     }
   }
-  const whyHtml = why.length ? `<div class="dv-why"><span class="dv-k low">Why it reads weak</span><p>${why.slice(0, 5).map(esc).join(" ")}${why.length > 5 ? ` ${why.length - 5} more in the Needs map.` : ""}</p></div>` : "";
+  const whyHtml = why.length ? `<div class="dvw-why"><span class="dvw-k low">Why it reads weak</span><p>${why.slice(0, 5).map(esc).join(" ")}${why.length > 5 ? ` ${why.length - 5} more in the Needs map.` : ""}</p></div>` : "";
   // The class plan and the portal's own numbers, where the page has them.
   const foot = [];
   const bp = d.board && d.board.class ? d.board.class.by_pos.filter((p) => grp[2].includes(p.pos)) : null;
@@ -331,10 +331,10 @@ function dvCard(g) {
   // On the portal page itself, the entrants at this group when the page is on it.
   const pp = DV.portalPage;
   if (S.route.screen === "portal_desk" && pp && pp.div === "ALL" && pp.pos === dvToPage("portal", { g, p: null, raw: null })) foot.push(`Entrants at ${g}: <b>${pp.shown}</b> · see them in the Entrants tab`);
-  return `<div class="dv-card"><div class="dv-ch"><b>${esc(g)} · ${men.length} ${men.length === 1 ? "player" : "players"}</b><span class="${w.low ? "low" : ""}">${esc(w.text)}</span></div>
-    ${stTable('class="dv-t"', `<tr><th class="l">Depth by fall · bold starts</th>${[0, 1, 2].map((n) => `<th>${yy(n)}</th>`).join("")}<th class="l">If he goes</th></tr>`, body, { find: false })}
-    ${more > 0 ? `<div class="dv-more">+ ${more} more behind them</div>` : ""}${whyHtml}
-    <div class="dv-foot">${foot.map((f) => `<span>${f}</span>`).join("")}</div></div>`;
+  return `<div class="dvw-card"><div class="dvw-ch"><b>${esc(g)} · ${men.length} ${men.length === 1 ? "player" : "players"}</b><span class="${w.low ? "low" : ""}">${esc(w.text)}</span></div>
+    ${stTable('class="dvw-t"', `<tr><th class="l">Depth by fall · bold starts</th>${[0, 1, 2].map((n) => `<th>${yy(n)}</th>`).join("")}<th class="l">If he goes</th></tr>`, body, { find: false })}
+    ${more > 0 ? `<div class="dvw-more">+ ${more} more behind them</div>` : ""}${whyHtml}
+    <div class="dvw-foot">${foot.map((f) => `<span>${f}</span>`).join("")}</div></div>`;
 }
 // A group's role sections in the Needs map's spot order, each with its
 // spots and the short word the class plan uses.
@@ -396,7 +396,7 @@ function dvStep(n) {
   return go("recruit_board", { tab: "board" });
 }
 document.addEventListener("click", (ev) => {
-  const link = ev.target.closest && ev.target.closest(".dv-card a[data-go]");
+  const link = ev.target.closest && ev.target.closest(".dvw-card a[data-go]");
   if (link) { peekHide(); return; }
   const el = ev.target.closest && ev.target.closest("[data-dv]");
   if (!el) return;
@@ -419,5 +419,5 @@ function dvPickPill() {
   const s = DV.sel;
   if (s.g === "ALL") return "";
   const grp = dvGroupKey(s.g);
-  return `<span class="dv-pick">${esc(grp ? grp[1] : s.g)}${s.p ? ` · ${esc(s.p)}` : ""} (from the strip) <button type="button" data-dv="clear" aria-label="Clear the position pick">×</button></span>`;
+  return `<span class="dvw-pick">${esc(grp ? grp[1] : s.g)}${s.p ? ` · ${esc(s.p)}` : ""} (from the strip) <button type="button" data-dv="clear" aria-label="Clear the position pick">×</button></span>`;
 }

@@ -28,6 +28,8 @@ pub struct After {
     /// "Your read", "A fair read", "A good read".
     pub sure: &'static str,
     pub lines: Vec<String>,
+    /// The want the first line reads, for the Ideas' way into it.
+    pub top: Option<WantKind>,
 }
 
 /// A want as a vague read puts it.
@@ -110,29 +112,41 @@ pub fn read(w: &World, scene: u32, him: Them, wants: &[Want]) -> After {
         top.swap(0, 1);
     }
     let mut lines: Vec<String> = Vec::new();
+    // Every line here is about the one across, in her, his or their words.
+    let pro = crate::world::pronoun::of(w, him);
     let mut push = |s: String| {
+        let s = pro.say(&s);
         if !s.is_empty() && !lines.contains(&s) {
             lines.push(s);
         }
     };
+    // A candidate's wants as the job he's up for meets them (talk direction
+    // screen pick): "the offensive coordinator job and calling plays", not
+    // "a title and a clear next step".
+    let job = super::talk::job::of_them(w, him);
+    let named = |k: WantKind, sharp: bool| -> String {
+        match job.as_ref().and_then(|j| j.after(k, sharp)) {
+            Some(x) => x,
+            None if sharp => specific(k),
+            None => super::wanting::want_words(k).into(),
+        }
+    };
     // What he has raised himself comes first, as he put it.
     for k in &raised {
-        push(specific(*k));
+        push(named(*k, true));
     }
     let n = if sharp >= SHARP { 3 } else { 2 };
-    for x in top.iter().take(n) {
-        push(if sharp < PLAIN {
-            vague(x.kind).into()
-        } else if sharp >= SHARP {
-            specific(x.kind)
-        } else {
-            super::wanting::want_words(x.kind).into()
-        });
+    // Each want once: one he raised is already there in his own words, and
+    // a plain read's words for it differ ("the offensive coordinator job"
+    // beside "the offensive coordinator job and calling plays").
+    for x in top.iter().take(n).filter(|x| !raised.contains(&x.kind)) {
+        push(if sharp < PLAIN { vague(x.kind).into() } else { named(x.kind, sharp >= SHARP) });
     }
+    let first = raised.first().copied().or_else(|| top.first().map(|x| x.kind));
     lines.truncate(4);
     let given: Vec<&str> = wants.iter().filter(|x| x.met).take(2).map(|x| vague(x.kind)).collect();
     if sharp >= PLAIN && !given.is_empty() {
-        lines.push(format!("You've given him some of it: {}", given.join(", ")));
+        lines.push(pro.say(&format!("You've given him some of it: {}", given.join(", "))));
     }
     let sure = if sharp >= SHARP {
         "A good read"
@@ -141,5 +155,5 @@ pub fn read(w: &World, scene: u32, him: Them, wants: &[Want]) -> After {
     } else {
         "An early read"
     };
-    After { sure, lines }
+    After { sure, lines, top: first }
 }

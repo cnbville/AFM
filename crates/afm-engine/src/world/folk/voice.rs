@@ -105,6 +105,10 @@ const BANKS: &[&str] = &[
     // Your own lines (talk facts lane L12): your moves, answers and pitches,
     // written through the Batches API (`tools/linebank/ownlines.py`).
     include_str!("../../../data/lines/own_lines_run.txt"),
+    // Promises spoken with no key (custom promises lane PW5): his lines and
+    // his family's at each moment of a promise, by what it is about
+    // (`tools/linebank/promises.py`, `parts::speak`).
+    include_str!("../../../data/lines/promise_lines_run.txt"),
     // Your team's rooms (talk facts lane L9): the team talk's captain, a
     // parent's real complaint and his answers, an exit meeting's reason,
     // and what about game day reaches your words.
@@ -841,6 +845,11 @@ impl Speaker {
     pub fn parent(w: &World, i: usize) -> Speaker {
         let p = &w.people[i];
         let mut tags: Vec<&'static str> = vec!["parent"];
+        // The parent who speaks up for him (`pronoun::one_parent`): a
+        // mother says no "my wife".
+        if crate::world::pronoun::one_parent(w, i).1.she {
+            tags.push("she");
+        }
         tags.push(match p.family.parent_style {
             crate::world::background::ParentStyle::LoudAtGames => "loud",
             crate::world::background::ParentStyle::SocialMedia => "online",

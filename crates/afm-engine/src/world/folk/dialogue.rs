@@ -423,7 +423,7 @@ pub(crate) fn concern(p: &crate::world::Person) -> u8 {
             h.events.has(crate::player::DevelopmentEvent::Suspended)
                 || h.events.has(crate::player::DevelopmentEvent::Dismissed)
         });
-    if p.bg.gpa < 2.5 {
+    if crate::world::grades::gpa(p) < 2.5 {
         1
     } else if trouble || p.player.personality.traits.get(Trait::Professionalism) <= 6.0 {
         2

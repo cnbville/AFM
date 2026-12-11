@@ -167,8 +167,8 @@ fn people_keep_their_file_shape_and_only_the_parts_they_use() {
     let cal: Keys = rmp_serde::from_slice(&rmp_serde::to_vec_named(&p.cal).unwrap()).unwrap();
     let cal: Vec<&str> = cal.0.iter().map(String::as_str).collect();
     for f in CAL_FIELDS {
-        // `declare_why` and `cases` are written only when set, as before.
-        assert!(cal.contains(f) || matches!(*f, "declare_why" | "cases"), "cal field {f}");
+        // `declare_why`, `cases` and `term` are written only when set.
+        assert!(cal.contains(f) || matches!(*f, "declare_why" | "cases" | "term"), "cal field {f}");
     }
     assert!(cal.iter().all(|f| CAL_FIELDS.contains(f)));
     let mut kept = 0;
@@ -298,6 +298,7 @@ const CAL_FIELDS: &[&str] = &[
     "late",
     "home_talks",
     "cases",
+    "term",
 ];
 
 /// A map's keys, in the order written.

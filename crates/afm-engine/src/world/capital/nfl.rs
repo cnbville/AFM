@@ -562,7 +562,8 @@ pub fn ask_room(w: &mut World, r: Room) -> Result<(bool, String), String> {
     fill(w);
     let year = w.year;
     if w.capital.room_asks.iter().any(|a| a.year == year) {
-        return Err("You asked him for a room this league year already.".into());
+        let owner = crate::world::pronoun::Pro::of_she(w.finance.nfl.get(t).is_some_and(|c| c.owner_she));
+        return Err(owner.say("You asked him for a room this league year already."));
     }
     if busy(w, t) {
         return Err("A renovation or a new building is already under way.".into());
@@ -693,5 +694,6 @@ pub fn seat_json(w: &World) -> Option<serde_json::Value> {
         "asked": asked_now.map(|a| serde_json::json!({ "room": words(a.room), "yes": a.yes })),
         "build": build,
         "owner": crate::world::finance::nfl::owner_words(w, t),
+        "owner_she": w.finance.nfl.get(t).is_some_and(|c| c.owner_she),
     }))
 }

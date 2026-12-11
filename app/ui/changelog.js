@@ -17,6 +17,28 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.939", date: "11 Dec", title: "Rank coach standing words by place",
+    notes: [
+      "Coaches' standing now reads like the real trade: only a handful of men are called one of the best in the game, and everyone else is placed by where he ranks among the men at his job.",
+      "Only the top 5 head coaches and 10 coordinators a side across FBS and the NFL, and the top 5 coaches of each position room, are called \"One of the best in the game\".",
+      "Everyone else reads by where he ranks: highly regarded, well regarded, respected, little known or unproven.",
+      "At a high school, your state's best coaches read \"One of the best in Texas high school football\" (in your state's name), and men from above are read as the trade reads them.",
+      "A coach's page and your profile say whose view it is, such as \"among FBS and NFL head coaches\".",
+      "Every screen and talk uses the same words, from your staff to hiring and \"How the world reads you\" at setup.",
+    ],
+  },
+  {
+    v: "0.2.938", date: "11 Dec", title: "Push a commitment by the staff's grade, not his stars and 10 more",
+    notes: [
+      "Your athletic director, owner or principal now talks to you from where he really stands: after two poor seasons on a hot seat he holds the cards, and after a title with other schools calling, you do.",
+      "Your boss weighs your record against what your roster should win, your hot seat, the names he could hire instead and what firing you would cost.",
+      "Offers from other schools and your name on the market strengthen your hand with him.",
+      "He respects you as the head coach he hired, or found here, and stays direct without talking down to you.",
+      "Your hand moves his answer when you ask for money, and he won't extend you while your job is on the line.",
+      "Coaches weigh a job offer the way real ones do: a move that is close to even is now a lean, not a hard no.",
+    ],
+  },
+  {
     v: "0.2.927", date: "11 Dec", title: "Keep class places open for the January window and 7 more",
     notes: [
       "Everyone you talk to now knows where they stand, not just your coordinators. A graduate assistant keeps his head down, a coach out of work owns his record to land the job, and an official won't be argued off his call.",

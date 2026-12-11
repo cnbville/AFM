@@ -38,8 +38,8 @@ function cpdLoyalty(d) {
   const w = d.warmth;
   return w >= 0.8 ? "Devoted" : w >= 0.65 ? "Close" : w >= 0.45 ? "Friendly" : w >= 0.3 ? "Cool" : "Cold";
 }
-const cpdHe = (d) => (d.she ? "she" : "he");
-const cpdHim = (d) => (d.she ? "her" : "him");
+const cpdHe = (d) => pronoun(d).he;
+const cpdHim = (d) => pronoun(d).him;
 
 screens.capitaldonors = async (args) => {
   // Not the head coach is an answer (`none`, why); a call that failed is the
@@ -109,7 +109,7 @@ function cpdList(list) {
   }).join("");
   return `${seg}
     <div class="cpd-head"><span></span><span>Donor</span><span>Could give</span><span>Loyalty to you</span><span>Last seen</span></div>${rows}
-    <p class="cpd-foot">The range is the development office's screening of what a donor's assets show. It misses debt, and it narrows each time you meet him. His lean to buildings or NIL shows once you have met.</p>`;
+    <p class="cpd-foot">The range is the development office's screening of what a donor's assets show. It misses debt, and it narrows each time you meet the donor. A donor's lean to buildings or NIL shows once you have met.</p>`;
 }
 
 // The picked donor's page.

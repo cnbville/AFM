@@ -6,17 +6,15 @@
 //! proposed numbers are in `docs/world-model.md` ("Era limits, NIL and
 //! prestige").
 
-use super::coach::{Employer, Group};
+use super::coach::Group;
 use super::data::Division;
-use super::infractions::{self, Forum, Org, Party, Penalty};
-use super::news::{Channel, NewsItem, NewsKind};
+use super::infractions::{self, Org, Party};
 use super::program::Program;
 use super::season::key_uniform;
 use super::{Stage, World};
 use crate::calendar::Date;
-use crate::calendar::infractions::{Body, RuleId};
+use crate::calendar::infractions::RuleId;
 use crate::positions::Position;
-use crate::rng::clamp;
 
 /// The first offseason with legal NIL money (the NCAA's interim policy, July 1, 2021).
 pub const NIL_START: i32 = 2021;
@@ -560,17 +558,6 @@ pub(crate) fn keep_payment(
     )
 }
 
-/// The payments the NCAA can still find at a program: a booster's or a
-/// donor's, not in a case, inside the four-year limit, in the order they
-/// were made. (A family's ask or a staff's own payment comes out as a lead
-/// like any act; its case waits for lane IF5.)
-fn findable(w: &World, j: usize, year: i32) -> Vec<u32> {
-    infractions::hidden(w, Org::Program(j), RuleId::RecruitInducement)
-        .filter(|(_, a)| year - a.year < 4 && matches!(a.by, Party::Booster(_) | Party::Donor(_)))
-        .map(|(k, _)| k)
-        .collect()
-}
-
 /// After signing day: rogue boosters pay the targets who signed, and the
 /// season's roster, class and money go on the record.
 pub(crate) fn after_signing(w: &mut World) {
@@ -607,164 +594,30 @@ pub(crate) fn after_signing(w: &mut World) {
     }
 }
 
-/// The NCAA each offseason, before the coaching carousel. A booster's
-/// payments come out through the men who know of them (lane IF3,
-/// `infractions::knowers`): a lead on one of them that the NCAA takes up
-/// (`knowers::taken_up`) opens the program's case, which takes every
-/// payment still inside the
-/// four-year limit (FBS and FCS: lane IF2 brings payers to both). A lead to
-/// a compliance office reaches the NCAA only once the school reports it
-/// (lane IF4, `Lead::to_body`); yours waits for you (lane IF6). Then the
-/// donors who pay come and go by their own makeup, the pressure on their
-/// program and what the era allows (`infractions::acts::payers`): before
-/// NIL, and again past the cap and NIL Go from July 2025; old payments can
-/// still surface (Tennessee's 2023 case covered 2018-20). Then the year's
-/// other acts (`infractions::acts::year`).
+/// The NCAA each offseason, before the coaching carousel. Since lane IF5
+/// every case runs at the college desks day by day
+/// (`infractions::case`): here a coach under a show-cause order still in a
+/// college job leaves, so the carousel fills his seat. Then the donors who
+/// pay come and go by their own makeup, the pressure on their program and
+/// what the era allows (`infractions::acts::payers`), those whose payments
+/// went into a case this year cut off; then the year's other acts
+/// (`infractions::acts::year`).
 pub(crate) fn enforcement(w: &mut World) {
-    let year = w.year;
+    infractions::case::sweep(w);
+    let today = w.today;
     let mut found_now = vec![false; w.programs.len()];
-    for j in 0..w.programs.len() {
-        if !matches!(w.programs[j].division, Division::FBS | Division::FCS) {
-            continue;
-        }
-        let found = findable(w, j, year);
-        if found.is_empty() {
-            continue;
-        }
-        // The first lead on one of them that holds up, each looked at once
-        // (keyed to the lead).
-        let lead = w
-            .infractions
-            .leads
-            .iter()
-            .enumerate()
-            .find(|(n, l)| found.contains(&l.act) && l.to_body() && infractions::knowers::taken_up(w, *n, l))
-            .map(|(_, l)| *l);
-        if let Some(l) = lead {
-            ncaa_case(w, j, &l);
+    for c in &w.infractions.cases {
+        if let Org::Program(j) = c.at
+            && c.opened.is_some_and(|d| d.days_to(today) <= 365)
+            && c.acts.iter().any(|&a| {
+                let x = &w.infractions.acts[a as usize];
+                x.rule == RuleId::RecruitInducement && matches!(x.by, Party::Booster(_) | Party::Donor(_))
+            })
+            && j < found_now.len()
+        {
             found_now[j] = true;
         }
     }
     infractions::acts::payers(w, &found_now);
     infractions::acts::year(w);
-}
-
-/// An NCAA case: the real penalty types, acting through the world's own
-/// systems. Scholarships and signees are cut for three seasons (Alabama 2002:
-/// 21 over three years; USC 2010: 30; Ohio State 2011: 9; Miami 2013: 9), the
-/// postseason is closed for a year or two (Alabama, USC, Ole Miss: two; Ohio
-/// State: one), and one coach gets a show-cause order (USC's McNair one
-/// year, Miami's assistants two, Tressel five, Ole Miss assistants five and
-/// eight), which ends his college job. Penalties grow with the money found
-/// (proposed, not confirmed: one scholarship per $15K, 3 to 30; a one-year
-/// ban from $100K and two from $300K; the head coach is named in one case
-/// in four, otherwise the recruit's position coach, for 1 year plus one per
-/// $100K, up to 8). The program disassociates the booster. The case opens
-/// through the lead that held up, and says how it came out.
-fn ncaa_case(w: &mut World, j: usize, lead: &infractions::Lead) {
-    let year = w.year;
-    let seed = w.options.seed as u64 ^ ((year as u64) << 20) ^ 0x0CA5E;
-    let found = findable(w, j, year);
-    w.programs[j].era.rogue = None;
-    let paid: Vec<(u32, f64, Option<usize>, Option<usize>)> = found
-        .iter()
-        .map(|&a| {
-            let x = &w.infractions.acts[a as usize];
-            let player = match x.other {
-                Some(Party::Player(id)) => id,
-                _ => u32::MAX,
-            };
-            (player, x.dollars, x.head, x.staff)
-        })
-        .collect();
-    let money: f64 = paid.iter().map(|p| p.1).sum();
-    let scholarships = clamp((money / 15_000.0).round(), 3.0, 30.0) as u32;
-    let ban: u32 = if money >= 300_000.0 {
-        2
-    } else if money >= 100_000.0 {
-        1
-    } else {
-        0
-    };
-    let biggest = paid.iter().copied().max_by(|a, b| a.1.total_cmp(&b.1));
-    let head = key_uniform(seed, j as u64) < 0.25;
-    let named = biggest.and_then(|b| if head { b.2 } else { b.3.or(b.2) });
-    let years = clamp(1.0 + (money / 100_000.0).round(), 1.0, 8.0) as u32;
-    {
-        let era = &mut w.programs[j].era;
-        era.cut = scholarships.div_ceil(3);
-        era.cut_until = year + 3;
-        era.ban_until = era.ban_until.max(year + ban as i32);
-    }
-    let mut show_cause = None;
-    if let Some(c) = named {
-        let was_head = biggest.is_some_and(|b| b.2 == Some(c));
-        w.coaches[c].show_cause = Some(year + years as i32);
-        show_cause = Some((c, years, was_head));
-        if matches!(w.coaches[c].job, Some(job) if matches!(job.employer, Employer::College(_)))
-            && !super::front_office::market::spared(w, c, "left under an NCAA show-cause order")
-        {
-            super::staff::leave(w, c, "left under an NCAA show-cause order");
-        }
-    }
-    for pay in &paid {
-        if let Some(p) = w.people.iter_mut().find(|p| p.player.id == pay.0) {
-            p.note(format!(
-                "NCAA investigators found that a booster paid his family about ${:.0}K during his recruitment.",
-                pay.1 / 1e3
-            ));
-        }
-    }
-    let mut penalties =
-        vec![Penalty::Scholarships { total: scholarships, a_season: scholarships.div_ceil(3), until: year + 3 }];
-    if ban > 0 {
-        penalties.push(Penalty::Postseason { years: ban, until: year + ban as i32 });
-    }
-    if let Some((coach, years, head)) = show_cause {
-        penalties.push(Penalty::ShowCause { coach, years, until: year + years as i32, head });
-    }
-    penalties.push(Penalty::Disassociation);
-    let mut case =
-        infractions::Case::new(w, Forum::Rules(Body::Ncaa), Org::Program(j), lead.channel).ruled(w, penalties);
-    case.how = infractions::knowers::told(w, lead);
-    let how = case.how.clone();
-    infractions::open(w, case, &found);
-    if w.recording {
-        let name = w.programs[j].name(w.options.names).to_string();
-        let ban_text = match ban {
-            0 => String::new(),
-            1 => ", a one-year postseason ban".to_string(),
-            n => format!(", {}-year postseason ban", crate::text::with_article(&n.to_string())),
-        };
-        let coach_text = show_cause.map_or(String::new(), |(c, y, _)| {
-            format!(
-                " and {}-year show-cause order for {}",
-                crate::text::with_article(&y.to_string()),
-                w.coaches[c].name
-            )
-        });
-        let line = format!(
-            "NCAA penalties for a booster's payments to recruits: {scholarships} scholarships over three seasons{ban_text}{coach_text}."
-        );
-        w.programs[j].story.push((year, line));
-        let text = format!(
-            "The NCAA penalizes {name} for a booster's payments to {} {} (about ${:.0}K): {scholarships} scholarships over three seasons{ban_text}{coach_text}. It came out when {how}.",
-            paid.len(),
-            crate::world::folk::noun(paid.len(), "recruit"),
-            money / 1e3
-        );
-        w.news.push(
-            NewsItem {
-                date: None,
-                at: None,
-                year,
-                kind: NewsKind::NcaaPenalty,
-                channel: Channel::News,
-                program: Some(j),
-                text,
-                refs: Vec::new(),
-            }
-            .link(crate::calendar::Link::Program(j as u32), &name),
-        );
-    }
 }

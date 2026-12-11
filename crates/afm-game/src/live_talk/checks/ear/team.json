@@ -99,6 +99,22 @@
    ]
   },
   {
+   "text": "We went 10-3 last year and won the conference. This room knows how to win.",
+   "acts": [
+    {
+     "act": "claim",
+     "claim": "record",
+     "speaks_to": "c1"
+    }
+   ],
+   "may": [
+    {
+     "act": "claim",
+     "claim": "record"
+    }
+   ]
+  },
+  {
    "text": "Ok. Break it up.",
    "acts": [
     {

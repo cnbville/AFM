@@ -389,9 +389,272 @@ fn a_line_to_the_team_reaches_every_man_in_the_room() {
     let w = g.world.as_ref().unwrap();
     let s = scene_of(&g, sid);
     let room = super::room_of(w, &s);
-    let (c, k) = super::super::group::ear(w, &s, &room, "");
+    let (c, k) = super::super::group::ear(w, &s, &room, &super::parts(), "");
     assert_eq!(c.people[0].tag, "p0");
     assert_eq!(k.items[0].1, afm_engine::world::folk::persona::ear::Item::Room);
+}
+
+/// Your team with `n` more men on it, half receivers and half linebackers,
+/// for a team talk on the fake (group meetings GM1).
+fn team_game(name: &str, n: usize) -> (Game, Arc<Fake>, Vec<u32>) {
+    use afm_engine::positions::Position;
+    let (mut g, f, _) = game(name, true);
+    let w = g.world.as_mut().unwrap();
+    let p = w.seat.and_then(|s| s.program).unwrap();
+    let year = w.year;
+    let v: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::HighSchool).take(n).collect();
+    for (k, &i) in v.iter().enumerate() {
+        let q = &mut w.people[i];
+        q.stage = Stage::College;
+        q.college = Some(p);
+        q.class_of = year - 1;
+        q.college_seasons = 1;
+        q.last_role = Some(PlayingTime::Backup);
+        q.player.position = if k < n / 2 { Position::WR } else { Position::LB };
+        q.trust = 0.6;
+        q.mood = 0.1;
+        w.programs[p].roster.push(i);
+    }
+    let ids = v.iter().map(|&i| w.people[i].player.id).collect();
+    (g, f.unwrap(), ids)
+}
+
+/// GM1, one read: "Heard as" and the scene's line say the same thing about
+/// the room (Cain's first meeting: "the room is split" beside "The
+/// quarterbacks nod along").
+#[test]
+fn heard_as_and_the_scene_say_the_same_thing_about_the_room() {
+    use afm_engine::world::folk::persona::crowd::Overall;
+    let (mut g, f, _) = team_game("gm1-read", 8);
+    let sid = ok(&mut g, "people_team_talk", json!({}))["scene"].as_u64().unwrap() as u32;
+    ok(&mut g, "people_scene", json!({ "id": sid }));
+    for (how, line) in [
+        ("stung", "Our record the last few years is a disgrace, and that changes now."),
+        ("respected", "I've watched your tape. There's real talent in this room."),
+    ] {
+        f.push(EAR, Ok(ear(vec![], vec![json!({"on": "p0", "item": "c0", "how": how})], false)));
+        f.push(VOICE, Ok(voice("We hear you, Coach.", "")));
+        let v = say(&mut g, sid, line);
+        assert_eq!(v["state"], "done", "{v}");
+        let heard = v["heard"].as_str().unwrap().to_string();
+        let all = [
+            Overall::Lands,
+            Overall::Good,
+            Overall::SomeUp,
+            Overall::Quiet,
+            Overall::SomeDown,
+            Overall::Bad,
+            Overall::Misses,
+            Overall::Split(1),
+            Overall::Split(-1),
+            Overall::Split(0),
+        ];
+        let o = all.into_iter().find(|o| heard.contains(o.heard())).unwrap_or_else(|| panic!("{heard}"));
+        let s = scene_of(&g, sid);
+        let k = s.lines.iter().rposition(|l| l.by == 1).unwrap();
+        let read = s.lines[k + 1..].iter().find(|l| l.by == 0).expect("the scene says how the room took it");
+        assert!(o.lines().iter().any(|l| read.text.starts_with(l)), "{heard} / {}", read.text);
+        // No narration line twice in a meeting.
+        let said: Vec<&str> = s.lines.iter().filter(|l| l.by == 0).map(|l| l.text.as_str()).collect();
+        for (k, l) in said.iter().enumerate() {
+            assert!(!said[..k].contains(l), "{l} twice: {said:?}");
+        }
+    }
+}
+
+/// GM1: the second man's card is made after the first man's line is in,
+/// with his words and which way he leaned (Cain's meeting: the second
+/// speaker misread the first).
+#[test]
+fn the_second_man_hears_what_the_first_man_said() {
+    let (mut g, f, ids) = team_game("gm1-second", 8);
+    {
+        let w = g.world.as_mut().unwrap();
+        // Two men on the room's mind, both sure of themselves and calm
+        // enough to stay in their seats.
+        for (k, mood) in [(1usize, -0.95f32), (2, -0.9)] {
+            let i = afm_engine::world::folk::person(w, ids[k]).unwrap();
+            w.people[i].mood = mood;
+            let t = &mut w.people[i].player.personality.traits;
+            (t.ego, t.temper, t.leadership, t.professionalism) = (20, 1, 20, 20);
+        }
+    }
+    let sid = ok(&mut g, "people_team_talk", json!({}))["scene"].as_u64().unwrap() as u32;
+    ok(&mut g, "people_scene", json!({ "id": sid }));
+    let hits = {
+        let w = g.world.as_ref().unwrap();
+        let s = scene_of(&g, sid);
+        let room = super::room_of(w, &s);
+        let (c, k) = super::super::group::ear(w, &s, &room, &super::parts(), "");
+        let tag = |id: u32| {
+            k.people.iter().find(|(_, x)| *x == Them::Player(id)).map(|x| x.0.clone()).expect("named on the card")
+        };
+        let pride = |id: u32| {
+            let name = &w.people[afm_engine::world::folk::person(w, id).unwrap()].name;
+            c.items.iter().find(|i| i.text == format!("{name}'s pride")).map(|i| i.tag.clone()).expect("his pride")
+        };
+        vec![
+            json!({"on": tag(ids[1]), "item": pride(ids[1]), "how": "respected"}),
+            json!({"on": tag(ids[2]), "item": pride(ids[2]), "how": "doubted"}),
+        ]
+    };
+    f.push(EAR, Ok(ear(vec![], hits, false)));
+    f.push(VOICE, Ok(voice("That means a lot, Coach. I'm all in.", "")));
+    f.push(VOICE, Ok(voice("With respect, Coach, I see it different.", "")));
+    let v = say(&mut g, sid, "Some of you have carried this place. Some of you have been along for the ride.");
+    assert_eq!(v["state"], "done", "{v}");
+    let cards: Vec<String> = f.asked().iter().filter(|r| r.label == VOICE).map(|r| r.user.clone()).collect();
+    assert_eq!(cards.len(), 2, "two men answer: {cards:?}");
+    // The second man's card holds the first man's own words in the talk so
+    // far, and the game puts no label of its own on which way he leaned.
+    let so_far = cards[1].split("<talk_so_far>").nth(1).unwrap_or_default();
+    assert!(so_far.contains("That means a lot, Coach. I'm all in."), "{}", cards[1]);
+    assert!(cards[1].contains("He speaks right after"), "{}", cards[1]);
+    for label in
+        ["was with the coach on it", "pushed back on the coach", "didn't take a side", "answered the coach first"]
+    {
+        assert!(!cards[1].contains(label), "{label}: {}", cards[1]);
+    }
+    let s = scene_of(&g, sid);
+    let theirs: Vec<&str> = s.lines.iter().filter(|l| l.by >= 2).map(|l| l.text.as_str()).collect();
+    assert_eq!(
+        theirs[theirs.len().saturating_sub(2)..],
+        ["That means a lot, Coach. I'm all in.", "With respect, Coach, I see it different."]
+    );
+}
+
+/// GM2: given the floor, the man the room's question weighs on most stands
+/// up and asks it for the men who share it; after your answer the next card
+/// knows it was answered, and the meeting's questions are each its own
+/// man's.
+#[test]
+fn the_floor_asks_the_rooms_question_and_the_next_card_knows_it_was_answered() {
+    let (mut g, f, ids) = team_game("gm2-floor", 8);
+    {
+        let w = g.world.as_mut().unwrap();
+        let p = w.seat.and_then(|s| s.program).unwrap();
+        for i in w.programs[p].roster.clone() {
+            let t = &mut w.people[i].player.personality.traits;
+            (t.ego, t.temper, t.leadership, t.professionalism) = (1, 1, 1, 20);
+        }
+        // A bold captain at receiver who trusts you and cares little for
+        // himself; the coaches you took over still waiting on your word.
+        let cap = afm_engine::world::folk::person(w, ids[0]).unwrap();
+        w.people[cap].trust = 0.9;
+        let t = &mut w.people[cap].player.personality.traits;
+        (t.ego, t.temper, t.leadership, t.professionalism, t.ambition, t.greed) = (20, 20, 20, 1, 1, 1);
+        w.programs[p].captains = vec![cap];
+        let mut s = Scene::new(afm_engine::world::folk::scene::Kind::Holdover, w.today.add(3), "Staff meeting");
+        s.a = u64::MAX;
+        afm_engine::world::folk::scene::add(w, s);
+    }
+    let sid = ok(&mut g, "people_team_talk", json!({}))["scene"].as_u64().unwrap() as u32;
+    ok(&mut g, "people_scene", json!({ "id": sid }));
+    f.push(EAR, Ok(ear(vec![act("question", "", "Nothing", "")], vec![], false)));
+    f.push(VOICE, Ok(voice("Coach, are you keeping our receivers coach? The guys want to know.", "")));
+    let v = say(&mut g, sid, "Any questions for me?");
+    assert_eq!(v["state"], "done", "{v}");
+    let cards: Vec<String> = f.asked().iter().filter(|r| r.label == VOICE).map(|r| r.user.clone()).collect();
+    assert_eq!(cards.len(), 1, "one man stands up: {cards:?}");
+    assert!(cards[0].contains("You stand up to ask the coach the question below for"), "{}", cards[0]);
+    assert!(cards[0].contains("want to know") || cards[0].contains("wants to know"), "{}", cards[0]);
+    let asker = {
+        let w = g.world.as_ref().unwrap();
+        let o = store::open(w, sid).expect("the meeting goes on");
+        let q = afm_engine::world::folk::persona::floor::on_table(o).expect("the room's question is on the table");
+        q.who
+    };
+    assert_eq!(asker, Them::Player(ids[0]));
+    // The room's ear card names the question on the table.
+    let hits = {
+        let w = g.world.as_ref().unwrap();
+        let s = scene_of(&g, sid);
+        let room = super::room_of(w, &s);
+        let (c, k) = super::super::group::ear(w, &s, &room, &super::parts(), "");
+        assert!(c.on_table.iter().any(|x| x.contains("asked, for the room")), "{:?}", c.on_table);
+        let tag = k.people.iter().find(|(_, x)| *x == asker).map(|x| x.0.clone()).expect("named on the card");
+        let name = &w.people[afm_engine::world::folk::person(w, ids[0]).unwrap()].name;
+        let pride =
+            c.items.iter().find(|i| i.text == format!("{name}'s pride")).map(|i| i.tag.clone()).expect("his pride");
+        vec![json!({"on": tag, "item": pride, "how": "reassured"})]
+    };
+    f.push(EAR, Ok(ear(vec![], hits, false)));
+    f.push(VOICE, Ok(voice("That's what we needed to hear, Coach.", "")));
+    let v = say(&mut g, sid, "He's staying. I like how he coaches you.");
+    assert_eq!(v["state"], "done", "{v}");
+    let cards: Vec<String> = f.asked().iter().filter(|r| r.label == VOICE).map(|r| r.user.clone()).collect();
+    let last = cards.last().unwrap();
+    assert!(
+        last.contains("answered the question you asked for your teammates") || last.contains("answered the question"),
+        "{last}"
+    );
+    assert!(!last.contains("He answered the question you asked him on your last line"), "{last}");
+    let w = g.world.as_ref().unwrap();
+    let o = store::open(w, sid).expect("the meeting goes on");
+    assert!(o.room_asks.iter().any(|a| a.on.is_some() && a.answered), "{:?}", o.room_asks);
+}
+
+/// GM1: the list is the room, seated by its rooms, each badge where the man
+/// stands after the meeting so far; ideas fit the moment.
+#[test]
+fn the_room_list_sits_by_rooms_with_a_badge_for_the_meeting_so_far() {
+    let (mut g, f, _) = team_game("gm1-list", 8);
+    let sid = ok(&mut g, "people_team_talk", json!({}))["scene"].as_u64().unwrap() as u32;
+    let v = ok(&mut g, "people_scene", json!({ "id": sid }));
+    let rows = v["talk"]["room"].as_array().unwrap().clone();
+    assert_eq!(rows[0]["lead"], true, "{rows:?}");
+    // Your staff stand along the wall (GM5).
+    assert!(rows[1..].iter().all(|x| x["tag"] == "Listening" || x["tag"] == "Your staff"), "before a word: {rows:?}");
+    // Each seat's men sit together, never split across the list.
+    let seats: Vec<String> = rows[1..].iter().filter_map(|x| x["seat"].as_str().map(str::to_string)).collect();
+    let mut order: Vec<String> = Vec::new();
+    for x in &seats {
+        if order.last() != Some(x) {
+            assert!(!order.contains(x), "{x} twice: {seats:?}");
+            order.push(x.clone());
+        }
+    }
+    assert!(order.iter().any(|x| x == "Receivers") && order.iter().any(|x| x == "Linebackers"), "{order:?}");
+    let ideas = v["talk"]["ideas"].as_array().unwrap();
+    assert!(!ideas.is_empty() && ideas.len() <= super::super::view::MAX_IDEAS, "{ideas:?}");
+    // A warm line: the badges move with it, all one way.
+    f.push(EAR, Ok(ear(vec![], vec![json!({"on": "p0", "item": "c0", "how": "respected"})], false)));
+    f.push(VOICE, Ok(voice("We hear you, Coach.", "")));
+    say(&mut g, sid, "I've watched your tape. There's real talent in this room.");
+    let v = ok(&mut g, "people_scene", json!({ "id": sid }));
+    let rows = v["talk"]["room"].as_array().unwrap().clone();
+    // Each badge's word matches its side (a man's day can still pull one
+    // or two the other way).
+    let good = ["Fired up", "Pumped", "With you", "Warming"];
+    let bad = ["Insulted", "Rattled", "Stung", "Bristling", "Not buying it", "Unsure"];
+    let (mut up, mut down) = (0, 0);
+    for x in &rows[1..] {
+        let t = x["tag"].as_str().unwrap_or_default();
+        if good.contains(&t) {
+            assert_eq!(x["tagKind"], "good", "{x}");
+            up += 1;
+        } else if bad.contains(&t) {
+            assert_eq!(x["tagKind"], "bad", "{x}");
+            down += 1;
+        } else {
+            assert!(t == "Listening" || t == "Your staff", "{x}");
+        }
+    }
+    assert!(up > down, "a warm line warms most of the room: {up} up, {down} down");
+    assert!(rows[0]["tag"].as_str().is_some_and(|t| !t.is_empty()), "the room's own badge: {}", rows[0]);
+    // Your first meeting with them is who you are, your standards and your
+    // staff.
+    let w = g.world.as_mut().unwrap();
+    let mut s = Scene::new(afm_engine::world::folk::scene::Kind::TeamMeeting, w.today, "A team meeting");
+    s.team = afm_engine::world::folk::Team::seat(w);
+    let mid = afm_engine::world::folk::scene::add(w, s);
+    let s = scene_of(&g, mid);
+    let w = g.world.as_ref().unwrap();
+    let room = super::room_of(w, &s);
+    let leads = afm_engine::world::folk::persona::crowd::leaders(w, Some(&s), &room);
+    let ideas = super::super::view::room_ideas(w, &s, &room, &leads);
+    assert!(ideas.iter().any(|x| x.contains("who I am")), "{ideas:?}");
+    assert!(ideas.iter().any(|x| x.contains("expect")), "{ideas:?}");
 }
 
 /// Lane N5c: a typed line in a sit-down with the team doctor plays as a v3
@@ -516,4 +779,135 @@ fn the_ear_reads_your_manner_and_the_voice_hears_how_he_took_it() {
     let asked = f.asked();
     let vo = asked.iter().find(|r| r.label == VOICE).unwrap();
     assert!(vo.user.contains("How you took the coach's manner on this line"), "{}", vo.user);
+}
+
+/// Your receivers coach (or, `oc`, your offensive coordinator) for a test,
+/// his trust in you at `trust`, from no tree of the old staff's.
+fn staff_coach(g: &mut Game, oc: bool, trust: f32) -> usize {
+    use afm_engine::world::coach::Group as Pos;
+    let w = g.world.as_mut().unwrap();
+    let p = w.seat.and_then(|s| s.program).unwrap();
+    let gi = Pos::Receivers as usize;
+    let you = w.career.as_ref().map(|x| x.coach);
+    let held = if oc { w.programs[p].oc } else { w.programs[p].position_coaches[gi] };
+    let c = held.unwrap_or_else(|| {
+        let prog = &w.programs[p];
+        (0..w.coaches.len())
+            .find(|&c| {
+                Some(c) != you
+                    && prog.head_coach != Some(c)
+                    && prog.oc != Some(c)
+                    && prog.dc != Some(c)
+                    && !prog.position_coaches.contains(&Some(c))
+            })
+            .unwrap()
+    });
+    if oc {
+        w.programs[p].oc = Some(c);
+    } else {
+        w.programs[p].position_coaches[gi] = Some(c);
+    }
+    w.coaches[c].mentor = None;
+    w.folk.mine.set_trust(afm_engine::world::folk::coach_key(c), trust);
+    c
+}
+
+/// GM5 (item 10): in a position room meeting your position coach backs
+/// your line first, in his own voice, with nothing of his own job on his
+/// card, and the man who answers after him hears his words.
+#[test]
+fn your_position_coach_backs_you_before_his_room_answers() {
+    use afm_engine::world::coach::Group as Pos;
+    let (mut g, f, _) = team_game("gm5-coach", 8);
+    let c = staff_coach(&mut g, false, 0.6);
+    let sid =
+        ok(&mut g, "people_position_meet", json!({ "group": Pos::Receivers as u64 }))["scene"].as_u64().unwrap() as u32;
+    ok(&mut g, "people_scene", json!({ "id": sid }));
+    let rows = ok(&mut g, "people_scene", json!({ "id": sid }))["talk"]["room"].as_array().unwrap().clone();
+    let name = g.world.as_ref().unwrap().coaches[c].name.clone();
+    assert!(rows.iter().any(|x| x["tag"] == "Your staff" && x["name"] == name.as_str()), "{rows:?}");
+    f.push(EAR, Ok(ear(vec![], vec![json!({"on": "p0", "item": "c0", "how": "respected"})], false)));
+    f.push(VOICE, Ok(voice("That's right. Every one of you has to be ready on third down.", "")));
+    f.push(VOICE, Ok(voice("We hear you, Coach.", "")));
+    let v = say(&mut g, sid, "This room is going to carry us this fall.");
+    assert_eq!(v["state"], "done", "{v}");
+    let cards: Vec<String> = f.asked().iter().filter(|r| r.label == VOICE).map(|r| r.user.clone()).collect();
+    assert_eq!(cards.len(), 2, "your coach, then one man of the room: {cards:?}");
+    assert!(cards[0].contains("You coach this room"), "{}", cards[0]);
+    assert!(cards[0].contains("never your own job"), "{}", cards[0]);
+    assert!(cards[0].contains("He backs the head coach"), "{}", cards[0]);
+    for own in ["Your leverage", "Where you stand"] {
+        assert!(!cards[0].contains(own), "{own}: {}", cards[0]);
+    }
+    let so_far = cards[1].split("<talk_so_far>").nth(1).unwrap_or_default();
+    assert!(so_far.contains("Every one of you has to be ready on third down."), "{}", cards[1]);
+    let s = scene_of(&g, sid);
+    assert!(
+        s.lines.iter().any(|l| l.by == 3 && l.name == name && l.text.starts_with("That's right.")),
+        "{:?}",
+        s.lines
+    );
+}
+
+/// GM5: your coach's card in front of his players carries no question of
+/// his own on the table (the room's is a player's) and no talk alone (the
+/// real-model replay of 2026-12-11).
+#[test]
+fn your_coach_in_his_room_never_hears_he_asked_the_rooms_question() {
+    use afm_engine::world::coach::Group as Pos;
+    use afm_engine::world::folk::persona::room::{Channel, Group, Room};
+    let (mut g, _, _) = team_game("gm5-trim", 4);
+    let c = staff_coach(&mut g, false, 0.6);
+    let w = g.world.as_ref().unwrap();
+    let room = Room { channel: Channel::Group(Group::Position(Pos::Receivers as u8)), present: Vec::new() };
+    let mut vc = super::super::VoiceCard {
+        heard: vec![
+            "He answered the question you asked him on your last line: take his answer".into(),
+            "He asked you a question".into(),
+        ],
+        known_you: "The coach is new here. This is your first talk alone with the coach.".into(),
+        ..Default::default()
+    };
+    super::super::staff::trim(w, &room, c, &mut vc);
+    assert_eq!(vc.heard, vec!["He asked you a question".to_string()]);
+    assert!(!vc.known_you.contains("talk alone"), "{}", vc.known_you);
+    assert!(vc.known_you.contains("You haven't sat down alone with the coach yet"), "{}", vc.known_you);
+}
+
+/// GM5: at a full team meeting your staff stand along the wall, each with
+/// his job, a man who came up under the man you replaced marked as his;
+/// the ear's card names them, and the old coach while such a man is there.
+#[test]
+fn your_staff_stand_along_the_wall_at_the_team_meeting() {
+    let (mut g, _, _) = team_game("gm5-wall", 6);
+    let c = staff_coach(&mut g, true, 0.4);
+    let old = {
+        let w = g.world.as_mut().unwrap();
+        let team = afm_engine::world::folk::Team::seat(w);
+        let you = w.career.as_ref().map(|x| x.coach);
+        let staff = afm_engine::world::folk::persona::crowd::your_staff(w, team.unwrap());
+        let o = (0..w.coaches.len()).find(|&o| Some(o) != you && o != c && !staff.contains(&o)).unwrap();
+        w.folk.takeover =
+            Some(afm_engine::world::folk::takeover::Takeover { team, old_coach: Some(o), ..Default::default() });
+        w.coaches[c].mentor = Some(o);
+        o
+    };
+    let sid = ok(&mut g, "people_team_talk", json!({}))["scene"].as_u64().unwrap() as u32;
+    let v = ok(&mut g, "people_scene", json!({ "id": sid }));
+    let rows = v["talk"]["room"].as_array().unwrap().clone();
+    let (name, old_name) = {
+        let w = g.world.as_ref().unwrap();
+        (w.coaches[c].name.clone(), w.coaches[old].name.clone())
+    };
+    let row = rows.iter().find(|x| x["name"] == name.as_str()).unwrap_or_else(|| panic!("along the wall: {rows:?}"));
+    assert_eq!(row["seat"], "Along the wall", "{row}");
+    assert_eq!(row["tag"], "Your staff", "{row}");
+    let line = row["line"].as_str().unwrap_or_default();
+    assert!(line.starts_with("Offensive coordinator") && line.contains(&format!("Came up under {old_name}")), "{row}");
+    let w = g.world.as_ref().unwrap();
+    let s = scene_of(&g, sid);
+    let room = super::room_of(w, &s);
+    let (card, keys) = super::super::group::ear(w, &s, &room, &super::parts(), "");
+    assert!(keys.people.iter().any(|(_, x)| *x == Them::Coach(c)), "{card:?}");
+    assert!(keys.people.iter().any(|(_, x)| *x == Them::Coach(old)), "{card:?}");
 }

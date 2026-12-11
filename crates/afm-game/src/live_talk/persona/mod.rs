@@ -33,6 +33,7 @@ pub mod cards;
 pub mod ear;
 pub mod gameday;
 pub mod group;
+pub mod staff;
 pub mod talk;
 pub mod view;
 pub mod voice;
@@ -347,6 +348,10 @@ pub struct EarReply {
     /// dial. None from an answer without it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub manner: Option<EarManner>,
+    /// The line is meant to get a laugh (group meetings GM1). False from
+    /// an answer without it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub joke: bool,
 }
 
 /// The ear's five words on the coach's manner (`persona::manner`'s
@@ -375,6 +380,16 @@ pub struct VoiceCard {
     pub coach: String,
     /// Him: name, role, class year.
     pub them: String,
+    /// Whom he answers for when he isn't the man across (talk arguments
+    /// item 6, lane WA2): "Andreas Jones, your son, whom the coach is
+    /// recruiting" on his mother's card. Empty when he speaks for himself.
+    pub speaks_for: String,
+    /// The one who answers in their own words (`pronoun::of`): the card's
+    /// lines about them say "she" of a woman, so its rules do too.
+    pub pro: afm_engine::world::pronoun::Pro,
+    /// Your coach's words (`pronoun::you`): the card's lines about the
+    /// coach.
+    pub coach_pro: afm_engine::world::pronoun::Pro,
     /// His age, schooling and where he's from, his family's money.
     pub background: String,
     /// His personality as behaviour, in bands ("proud, needs to hear he
@@ -416,6 +431,9 @@ pub struct VoiceCard {
     pub may_name: Vec<Tagged>,
     /// What the game released this turn (`ear::Say::released`).
     pub released: Vec<String>,
+    /// This line ends the talk on its time (`cards::ending`): his answer,
+    /// then his goodbye. Empty while the talk goes on.
+    pub ending: String,
     /// What the coach just did, for him to react to (`ear::Say::heard`).
     pub heard: Vec<String>,
     /// His stance on a hard topic, in words.

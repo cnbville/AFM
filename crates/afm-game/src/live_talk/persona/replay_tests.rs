@@ -130,6 +130,17 @@ fn script(facet: &str) -> &'static str {
         "team" => {
             "Listen up. Last week wasn't good enough and you all know it.|We go back to basics this week: tackling, ball security, effort.|Any questions?|Alright, let's go to work."
         }
+        // Cain's first team meeting at South Carolina (2026-12-10, group
+        // meetings GM1).
+        "first_meeting" => {
+            "Good to see everyone, welcome back. How is everyone feeling?|Our record the last few years is fucking disgusting. I believe we're gonna turn that the fuck around.|Any questions for me?"
+        }
+        // A position room with its coach at the board (group meetings GM5):
+        // lines to the room, a question to the coach, then the floor. In
+        // `position_won` the same coach has come round to you.
+        "position_room" | "position_won" => {
+            "Alright, D-line. I've watched your tape from last year, and you got pushed around in the run game.|That changes this spring. We're going to be the most physical front in this conference.|Coach, what did you see from this group last year?|Any questions for me?|Alright. Let's go to work."
+        }
         "staff" => {
             "Got a minute? How do you feel about your guys right now?|What's the biggest thing holding the unit back?|I want you to spend more time with the young corners this week.|How's your family settling in?|Thanks, good work this week."
         }
@@ -181,6 +192,11 @@ fn script(facet: &str) -> &'static str {
         "mcneil" => {
             "How do you justify your 9-16 record ? or the fact that you gave up fucking 38 points a game.|that's too vague, i think you're underestimating how bad 38 points per game is|I'm not judging the room, i'm judging you, the DC"
         }
+        // A promise in your own words that is slipping (custom promises
+        // lane PW5): his card carries what you said, not "your word".
+        "word" => {
+            "How are you feeling about where you're at right now?|What's on your mind?|I know what I told you. Where do you think things stand?|I still mean it, but you have to win the job in practice this week."
+        }
         // Cain's five talks (2026-11-19, talk replies lane A): what each
         // should now get right.
         // A promise that his place wouldn't change, then "you'll be the
@@ -200,6 +216,12 @@ fn script(facet: &str) -> &'static str {
         }
         "donte_yes" => {
             "Thanks for coming in. What would it take to get you here?|How does {a70} sound ?|Okay give me a ball-park|Alright, you've got it. Your number works for me."
+        }
+        // Cain's interview with Malcolm Finley (2026-12-10, talk direction
+        // TD2), word for word: Kentucky's receivers coach, up for
+        // offensive coordinator.
+        "finley" => {
+            "Hey thanks for meeting me this late, as a new HC i'm trying to get the staff put together quick. Tell me a bit about you before we move on to the the technical stuff|I watched your film, and i'm curious. What do you feel like your weakest point is ?|I think you're misunderstanding it, you're not here to talk about a receiver job buddy. I'm thinking of you as our next OC, depending on this talk|I'm not here to feed you what i want, i want to know what YOU want"
         }
         // A high school coach in an interview wants his players recruited as
         // part of the hire and names them (item 7); a yes counts (item 3).
@@ -273,6 +295,49 @@ fn open(facet: &str) -> Option<(Game, u32)> {
             let (mut g, _, _) = game("replay-team", true);
             fill_room(g.world.as_mut().unwrap(), 44);
             let sid = ok(&mut g, "people_team_talk", json!({}))["scene"].as_u64().unwrap() as u32;
+            ok(&mut g, "people_scene", json!({ "id": sid }));
+            Some((g, sid))
+        }
+        // The defensive line's room with its coach at the board (GM5).
+        "position_room" => {
+            let (mut g, _, _) = game("replay-position", true);
+            fill_room(g.world.as_mut().unwrap(), 44);
+            let g4 = afm_engine::world::coach::Group::DL as u64;
+            let sid = ok(&mut g, "people_position_meet", json!({ "group": g4 }))["scene"].as_u64().unwrap() as u32;
+            ok(&mut g, "people_scene", json!({ "id": sid }));
+            Some((g, sid))
+        }
+        // The same room once its coach, a holdover who came up under the man
+        // you replaced, has come round to you (GM5): he backs your lines in
+        // front of his players.
+        "position_won" => {
+            use afm_engine::world::coach::Group as Pos;
+            let (mut g, _, _) = game("replay-position-won", true);
+            fill_room(g.world.as_mut().unwrap(), 44);
+            let w = g.world.as_mut().unwrap();
+            if let Some(team) = Team::seat(w)
+                && let Some(c) = afm_engine::world::folk::persona::crowd::position_coach(w, team, Pos::DL)
+            {
+                w.folk.mine.set_trust(afm_engine::world::folk::coach_key(c), 0.6);
+            }
+            let sid = ok(&mut g, "people_position_meet", json!({ "group": Pos::DL as u64 }))["scene"].as_u64().unwrap()
+                as u32;
+            ok(&mut g, "people_scene", json!({ "id": sid }));
+            Some((g, sid))
+        }
+        // The first team meeting the takeover books (group meetings GM1).
+        "first_meeting" => {
+            let (mut g, _, _) = game("replay-first", true);
+            fill_room(g.world.as_mut().unwrap(), 44);
+            let w = g.world.as_mut().unwrap();
+            let sid = match w.folk.scenes.iter().find(|s| s.kind == Kind::TeamMeeting && !s.done) {
+                Some(s) => s.id,
+                None => {
+                    let mut s = Scene::new(Kind::TeamMeeting, w.today, "Your first team meeting");
+                    s.team = Team::seat(w);
+                    scene::add(w, s)
+                }
+            };
             ok(&mut g, "people_scene", json!({ "id": sid }));
             Some((g, sid))
         }
@@ -473,6 +538,69 @@ fn open(facet: &str) -> Option<(Game, u32)> {
             let id = talk(&mut g, him, "role");
             Some((g, id))
         }
+        "word" => {
+            // A backup you told "You'll start this season" two months ago,
+            // due in ten days.
+            let (mut g, _, him) = game("replay-word", true);
+            {
+                use afm_engine::world::folk::parts::{self, Ctx, Draft, catalogue::Fact};
+                use afm_engine::world::folk::talks::PromiseTo;
+                let w = g.world.as_mut().unwrap();
+                let i = afm_engine::world::folk::person(w, him).unwrap();
+                w.people[i].last_role = Some(afm_engine::player::PlayingTime::Backup);
+                let c = Ctx { to: PromiseTo::Player(him), family: false };
+                let d =
+                    Draft { fact: Fact::Starts.code(), words: "You'll start this season.".into(), ..Draft::default() };
+                let k = parts::make(w, &c, &d).ok()?;
+                let today = w.today;
+                w.folk.promises[k].made = today.add(-60);
+                w.folk.promises[k].due = today.add(10);
+                w.folk.promises[k].belief = 0.6;
+                println!("  [setup] your word: {}", w.folk.promises[k].words());
+            }
+            let id = talk(&mut g, him, "role");
+            Some((g, id))
+        }
+        "finley" => {
+            // A receivers coach at another college, up for offensive
+            // coordinator (the chair open), as Finley was.
+            use afm_engine::world::coach::{Group, Role as CoachRole};
+            use afm_engine::world::folk::persona::{makeup, talk::job};
+            use afm_engine::world::folk::{hiring, staffing};
+            let (mut g, _, _) = game("replay-finley", true);
+            let w = g.world.as_mut().unwrap();
+            let team = Team::seat(w).unwrap();
+            if let Team::College(p) = team {
+                w.programs[p].oc = None;
+            }
+            let oc = CoachRole::OffensiveCoordinator;
+            if !staffing::openings(w).contains(&oc) {
+                return None;
+            }
+            let college = |c: usize| matches!(makeup::coach_team(w, c), Some(t @ Team::College(_)) if t != team);
+            let at = |c: usize, r: CoachRole| w.coaches[c].job.is_some_and(|j| j.role == r);
+            let c = (0..w.coaches.len())
+                .find(|&c| college(c) && at(c, CoachRole::PositionCoach(Group::Receivers)))
+                .or_else(|| {
+                    (0..w.coaches.len()).find(|&c| {
+                        college(c)
+                            && w.coaches[c]
+                                .job
+                                .is_some_and(|j| matches!(j.role, CoachRole::PositionCoach(x) if x.offense()))
+                    })
+                })?;
+            *ASK.lock().unwrap() = hiring::ask(w, c, oc);
+            let id = staffing::start_interview(w, c, oc).ok()?;
+            println!(
+                "  [setup] {} ({:?} at {:?}), interviewing for {oc:?}; the job read: {:?}",
+                w.coaches[c].name,
+                w.coaches[c].job.map(|j| j.role),
+                makeup::coach_team(w, c),
+                job::of(w, c)
+            );
+            ok(&mut g, "people_scene", json!({ "id": id }));
+            Some((g, id))
+        }
         "donte" | "donte_yes" | "donte_haggle" | "merez" => {
             // A coordinator at another school, or a high school head coach
             // (with players of his when the world has one).
@@ -561,6 +689,20 @@ fn open(facet: &str) -> Option<(Game, u32)> {
     }
 }
 
+/// What the page shows beside the talk before a word: what's at stake,
+/// what he's after and the ideas (talk direction TD2).
+fn print_side(v: &Value) {
+    for s in v["talk"]["left"].as_array().cloned().unwrap_or_default() {
+        let label = s["label"].as_str().unwrap_or_default();
+        if label == "What's at stake" || label.starts_with("What ") && label.ends_with(" after") {
+            println!("  [{label}] {}", s["paras"]);
+        }
+    }
+    if let Some(ideas) = v["talk"]["ideas"].as_array() {
+        println!("  [ideas] {}", ideas.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(" / "));
+    }
+}
+
 const FACETS: &[&str] = &[
     "meet",
     "ad_goals",
@@ -574,6 +716,9 @@ const FACETS: &[&str] = &[
     "oc",
     "mcneil",
     "team",
+    "first_meeting",
+    "position_room",
+    "position_won",
     "staff",
     "doctor",
     "recruit_home",
@@ -587,8 +732,10 @@ const FACETS: &[&str] = &[
     "donte",
     "donte_yes",
     "merez",
+    "finley",
     "lampkins_work",
     "donte_haggle",
+    "word",
 ];
 
 #[test]
@@ -627,6 +774,7 @@ fn replay_talks_on_the_real_model() {
                 );
             }
         }
+        print_side(&v);
         let mut seen = v["lines"].as_array().map_or(0, Vec::len);
         let lines = given.clone().unwrap_or_else(|| script(facet).to_string());
         for line in lines.split('|').map(sized) {
@@ -681,6 +829,22 @@ fn replay_talks_on_the_real_model() {
                     println!("  AFTER: {}", s["paras"]);
                 }
             }
+            if let Some(ideas) = left.as_ref().and_then(|v| v["talk"]["ideas"].as_array().cloned()) {
+                println!("  IDEAS: {}", ideas.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(" / "));
+            }
+            // A room: where its men stand after the meeting so far (GM1).
+            if let Some(room) = left.as_ref().and_then(|v| v["talk"]["room"].as_array().cloned()) {
+                let mut tags: Vec<(String, usize)> = Vec::new();
+                for r in room.iter().skip(1) {
+                    let t = r["tag"].as_str().unwrap_or_default().to_string();
+                    match tags.iter_mut().find(|x| x.0 == t) {
+                        Some(x) => x.1 += 1,
+                        None => tags.push((t, 1)),
+                    }
+                }
+                let tags: Vec<String> = tags.iter().map(|(t, n)| format!("{t} {n}")).collect();
+                println!("  ROOM: {} ({})", room[0]["tag"].as_str().unwrap_or_default(), tags.join(", "));
+            }
             let log = kept.log.lock().unwrap();
             for (label, user, said) in &log[before..] {
                 if cards {
@@ -693,9 +857,24 @@ fn replay_talks_on_the_real_model() {
             if v["state"] != "done" {
                 println!("  STATE: {v}");
             }
-            if v["ended"].as_bool() == Some(true) {
+            // The scene says when the talk is over (the poll's answer has
+            // no "ended": before 2026-12-11 a call that ended went on to a
+            // refused line).
+            if v["reply"]["done"].as_bool() == Some(true) {
                 println!("  (the talk ended)");
                 break;
+            }
+        }
+        // How a room's meeting went, however it ended (GM1): wrapped up
+        // here when the script didn't end it.
+        let room = g.world.as_ref().and_then(|w| w.folk.scenes.iter().find(|s| s.id == id).cloned());
+        if let Some(s) = room.filter(afm_engine::world::folk::persona::gameday::group::is_group) {
+            if !s.done {
+                let _ = g.call("talk_wrap", &json!({ "id": id }));
+            }
+            let s = g.world.as_ref().and_then(|w| w.folk.scenes.iter().find(|s| s.id == id).cloned());
+            for l in s.map(|s| s.outcome).unwrap_or_default() {
+                println!("  HOW IT WENT: {}", afm_engine::world::folk::plain(&l));
             }
         }
     }

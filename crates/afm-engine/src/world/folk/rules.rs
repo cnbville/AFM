@@ -128,6 +128,25 @@ impl RuleKind {
             RuleKind::Conduct => "was at a party the police broke up",
         }
     }
+
+    /// What he did, said to him across your desk: the idea a discipline
+    /// meeting opens on (talk direction TD2; Claude's words, proposed, not
+    /// confirmed).
+    pub fn to_him(self, level: Level) -> &'static str {
+        match self {
+            RuleKind::Curfew => "You missed curfew the night before the game",
+            RuleKind::OnTime => "You were late to the morning meeting",
+            RuleKind::Class if level == Level::HighSchool => "You skipped two classes this week",
+            RuleKind::Class => "The class checkers reported you missing",
+            RuleKind::StudyHall => "You skipped your study hall hours",
+            RuleKind::Weight => "You came in over your target at the weigh-in",
+            RuleKind::Dress => "You showed up for the team flight in sweats",
+            RuleKind::Phones => "You were on your phone in the film room",
+            RuleKind::Social => "You posted something about the depth chart",
+            RuleKind::DrugTests => "You failed the team's drug test",
+            RuleKind::Conduct => "You were at a party the police broke up",
+        }
+    }
 }
 
 /// Your answer to a violation, within the level's limits.
@@ -1430,7 +1449,7 @@ fn ritual_open(w: &mut World, s: &mut Scene) {
     s.pick(
         601,
         "It's your room. Keep it reasonable.",
-        "Hand him something",
+        "Give something",
         "calm",
         "The veterans love it. Where it crosses the line depends on who's leading.",
     );

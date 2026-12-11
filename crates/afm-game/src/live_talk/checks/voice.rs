@@ -96,6 +96,10 @@ impl SetVoice {
             year: String::new(),
             coach: self.coach.clone(),
             them: self.them.clone(),
+            speaks_for: String::new(),
+            // The check sets are men's talks.
+            pro: afm_engine::world::pronoun::Pro::HE,
+            coach_pro: afm_engine::world::pronoun::Pro::HE,
             background: self.background.clone(),
             personality: self.personality.clone(),
             mood: self.mood.clone(),
@@ -111,6 +115,7 @@ impl SetVoice {
             care: self.care,
             may_name: self.may_name.iter().map(|n| Tagged { tag: n.tag.clone(), text: n.text.clone() }).collect(),
             released: self.released.clone(),
+            ending: String::new(),
             weighed: Vec::new(),
             heard: Vec::new(),
             stance: self.stance.clone(),

@@ -2,6 +2,8 @@
 
 Checked against main ffa2cfd (lanes C1-C6, CS1-CS5) plus lane CS6 (the Your seat screen) on 2026-11-20; the screens' shared frame against main c648c3c on 2026-12-01 (sanity check seed 402, N3: no row of the Capital screens inside the pages). The high school rooms in history and the district's renewal (high school differences lane HS4) over main 30c8afb on 2026-12-09, before it merged.
 
+Donors and NFL owners who are women read she and her on every Capital screen and scene (`scenes::donor_pro`, `in_donor_words`; `finance::nfl::owner_words`; the screens' `pronoun()`) added over main 2e65343 on 2026-12-11, before it merged.
+
 Paths are relative to `crates/afm-engine/src/` unless they start with `crates/`, `app/` or `data/`. Capital's spec is `docs/design/capital.md`; each lane adds its section here. Every size on this page is Claude's (proposed, not confirmed) unless the spec gives it.
 
 ## Quick answers

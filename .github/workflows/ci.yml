@@ -227,6 +227,16 @@ jobs:
         run: |
           python3 .github/scripts/test_one_empty.py
           python3 .github/scripts/one_empty.py
+      # Every class on the screens has one owner: each style file owns its
+      # prefixes (OWNERS in the script), a rule that styles another screen's
+      # part lives in that screen's file, and a rule that reaches every
+      # screen says why (thread "Stop screens sharing style names": Home's
+      # crowd bar blanked a coach's read bars, and about 30 more names were
+      # shared).
+      - name: Every class has one owner
+        run: |
+          python3 .github/scripts/test_one_owner.py
+          python3 .github/scripts/one_owner.py
       # Every date on the screens comes from app/ui/dates.js, in the game's
       # one family of forms: no browser date words, no Date of a screen's
       # own, no month tables, no cutting the game's date text, nothing month

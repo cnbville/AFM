@@ -1488,7 +1488,8 @@ fn team_effects(w: &mut World, st: &SeatTeam, pw: &PlannedWeek) {
         }
         let p = &mut w.people[i];
         p.mood = (p.mood + room).clamp(-1.0, 1.0);
-        if hall != 0.0 && study_flag(st.tier, p.bg.gpa, p.college_seasons) {
+        // The same men the practice screen lists, by his transcript.
+        if hall != 0.0 && study_flag(st.tier, crate::world::grades::gpa(p), p.college_seasons) {
             p.bg.gpa = clamp(p.bg.gpa + 0.003 * hall, 0.0, 4.0);
         }
     }

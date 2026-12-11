@@ -63,6 +63,8 @@
 .fs-cycle { display: grid; gap: 8px; margin-top: 10px; }
 .fs-cycle > div { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 12px; font-size: 13px; color: var(--fg2); }
 .fs-cycle b { color: var(--fg); }
+/* every screen: the small line under a team's name (app.css's .teamcell).
+   It loads late on purpose: moved earlier, other screens' rules would win. */
 .teamcell small { font-size: 11.5px; }
 
 @media (max-width: 720px) {

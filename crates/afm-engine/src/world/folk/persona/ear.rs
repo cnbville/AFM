@@ -323,6 +323,10 @@ pub struct Reading {
     /// who isn't in the room is asked nothing.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub asks_of: Vec<(Them, Request)>,
+    /// The line is meant to get a laugh (group meetings GM1: a room laughs
+    /// or groans, `crowd::sounds`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub joke: bool,
 }
 
 /// A hit as the game sized it, from how much the item weighs for him and
@@ -544,6 +548,10 @@ pub struct Turn {
     pub wants_told: Vec<Them>,
     /// Each claim and what checking it found.
     pub claims: Vec<(Stated, Truth)>,
+    /// The claims he knew were false as you said them, by their place in
+    /// `claims`: lies he caught on the spot, whatever want they argued for
+    /// ("Heard as" says so even for a fact said for no want of his).
+    pub caught: Vec<usize>,
     /// Each offer and how he took it.
     pub weighed: Vec<(Offer, Weighed)>,
     /// Promises logged this turn (P1's indexes).

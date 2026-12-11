@@ -132,7 +132,7 @@
 .rr-chart line.mean { stroke: var(--sl-text2); stroke-width: 2; }
 .rr-chart text { fill: var(--sl-faint); font-size: 10px; }
 .rr-chart text.mv { fill: var(--sl-text2); font-size: 11px; font-weight: 700; paint-order: stroke; stroke: var(--raised); stroke-width: 4px; stroke-linejoin: round; }
-.rr-chart text.yr { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; fill: var(--sl-dim); }
+.rr-chart text.rr-yr { font-size: 10.5px; font-weight: 700; letter-spacing: .08em; fill: var(--sl-dim); }
 .rr-chart circle { fill: var(--sl-dim); }
 .rr-chart circle.low { fill: var(--sl-bad); }
 .rr-chart circle.pick { fill: var(--sl-gold); }
@@ -156,3 +156,9 @@
   .rr-q, .rr-rt { grid-template-columns: minmax(0, 1fr); }
   .rr-jobs { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* The weight line the hover card adds (ratings.js). */
+.rr-card .rr-wt { color: var(--sl-text2, var(--fg2)); font-weight: 600; }
+/* A rating's change in the help card (help.css's .hp-chg). */
+.rr-card .hp-chg .rr-top b.up { color: var(--sl-gold); }
+.rr-card .hp-chg .rr-top b.down { color: var(--sl-bad); }

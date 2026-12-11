@@ -258,6 +258,104 @@ pub fn chip_name(p: &Point) -> String {
     if n.is_empty() { upper_first(p.kind.key()) } else { n }
 }
 
+/// A point raised with him, in your own voice to him (talk direction TD2):
+/// the idea under the box asks him about it as a coach would, never the
+/// chip's third-person label ("Where's your head on his suspension?") or a
+/// calendar's ("Where's your head on Testing day?"). None for a point
+/// that's yours to raise another way (your promises). Claude's words,
+/// proposed, not confirmed.
+pub fn idea(p: &Point) -> Option<String> {
+    let low = |h: &str| p.get(h).map(crate::text::lower_first).filter(|x| !x.is_empty());
+    let home = || "How are you holding up with everything at home?".to_string();
+    Some(match p.kind {
+        K::Arrest => match p.get("charge") {
+            Some(c) => format!("Tell me what happened with the {}.", bare(c)),
+            None => "Tell me what happened that night.".into(),
+        },
+        K::CaseClosed => "Your case is behind you. Where's your head now?".into(),
+        K::Suspended => "How are you handling the suspension?".into(),
+        K::RuleBreak => match low("rule") {
+            Some(r) => format!("Walk me through what happened with {r}."),
+            None => "Walk me through what happened.".into(),
+        },
+        K::LostJob => "How are you handling losing your spot?".into(),
+        K::Buried => match p.get("ahead") {
+            Some(a) => format!("How are you dealing with being behind {}?", first(a)),
+            None => "How are you dealing with not getting on the field?".into(),
+        },
+        K::WonJob => "How does it feel to win the job?".into(),
+        K::BigGame => match p.get("opp") {
+            Some(o) => format!("That was a big game against {o}. What clicked for you?"),
+            None => "That was a big game. What clicked for you?".into(),
+        },
+        K::BadGame => match p.get("opp") {
+            Some(o) => format!("What happened in the {o} game?"),
+            None => "What happened in your last game?".into(),
+        },
+        K::Slump => "What's been going wrong the last few games?".into(),
+        K::Award => "Congratulations on the award. How does it feel?".into(),
+        K::Hurt => match low("injury") {
+            Some(i) => format!("How's the {i} coming along?"),
+            None => "How's the injury coming along?".into(),
+        },
+        K::Back => "How's your body feeling since you came back?".into(),
+        K::Birth => "Congratulations on the baby. How are you all doing?".into(),
+        K::Wedding => "Congratulations on the wedding. How's married life?".into(),
+        K::Death => "I'm sorry for your loss. How are you holding up?".into(),
+        K::SickParent | K::Divorce | K::MoneyLost => home(),
+        K::Homesick => "How are you settling in here? Do you miss home?".into(),
+        K::PromiseOpen | K::PromiseBroken => return None,
+        K::Pay => "How do you feel about your deal?".into(),
+        K::WantsOut => "I hear you want out. Talk to me.".into(),
+        K::Portal => "Have you been thinking about the portal?".into(),
+        K::Draft => "What are you hearing about the draft?".into(),
+        K::NewCoach => match p.get("pc") {
+            Some(c) => format!("How are things going with {}?", first(c)),
+            None => "How are things going with your new position coach?".into(),
+        },
+        K::Grades => "How are your classes going?".into(),
+        K::ParentCalled => match low("parent") {
+            Some(x) => format!("Your {x} called me. Is everything all right?"),
+            None => "Your family called me. Is everything all right?".into(),
+        },
+        K::Effort => match p.check("prep") {
+            Some(x) => format!("Your coaches say you've come in {x} two weeks running. What's going on?"),
+            None => "Your coaches are on you about your effort. What's going on?".into(),
+        },
+        K::SeasonEnded => "How are you feeling about how the season ended?".into(),
+        K::TestingDay => "How did you feel about your testing numbers?".into(),
+        K::PracticeWeek => "How do you think your week of practice went?".into(),
+        K::ReportDay => "How do you feel coming into camp?".into(),
+        K::SpringStep => "How do you feel your spring went?".into(),
+        K::ChartMove => "How do you feel about where you are on the depth chart?".into(),
+        K::NewPosition => match low("position") {
+            Some(x) => format!("How's learning {x} going?"),
+            None => "How's the new position going?".into(),
+        },
+        K::RoomChanged => "What do you make of the new faces in your room?".into(),
+        K::NewSystem => match low("system") {
+            Some(x) => format!("How are you picking up the new {x}?"),
+            None => "How are you picking up the new system?".into(),
+        },
+        K::TeammateDrafted => match p.get("name") {
+            Some(x) => format!("What did it mean to you to see {} get drafted?", first(x)),
+            None => "What did it mean to you to see a teammate get drafted?".into(),
+        },
+        K::FailedTerm => "Where do things stand with your eligibility?".into(),
+        K::OtherSport => match low("sport") {
+            Some(x) => format!("How's {x} season going?"),
+            None => "How's your other season going?".into(),
+        },
+        K::Colleges => "Which schools have been in touch with you?".into(),
+        K::ProSpring => "How's your spring going?".into(),
+        K::Ahead => match low("what") {
+            Some(x) => format!("How are you getting ready for {x}?"),
+            None => "How are you getting ready for what's coming?".into(),
+        },
+        _ => return None,
+    })
+}
+
 /// What's on his mind, in the words your staff would use (`concern`).
 pub fn worry_words(p: &Point) -> String {
     let g = |h: &str| p.get(h).unwrap_or("").to_string();
@@ -1390,11 +1488,14 @@ pub fn question(w: &World, i: usize, p: &Point) -> Option<Question> {
         },
         K::PromiseOpen => Question {
             key: p.kind.key(),
-            // A promise of his place reads in the third person ("that his
-            // place wouldn't change"): he says it his own way.
-            fallback: match g("promise").filter(|x| !x.contains("he'd") && !x.contains("his ")) {
-                Some(x) => format!("You promised me {x}, Coach. Is that still happening?"),
-                None => "You made me a promise, Coach. Is that still happening?".into(),
+            // In his own words when they can be said ("I'd start this
+            // season", lane PW5); a promise of his place reads in the third
+            // person ("that his place wouldn't change"), so he says it his
+            // own way.
+            fallback: match (g("said"), g("promise").filter(|x| !x.contains("he'd") && !x.contains("his "))) {
+                (Some(x), _) => format!("You told me {x}, Coach. Is that still happening?"),
+                (None, Some(x)) => format!("You promised me {x}, Coach. Is that still happening?"),
+                (None, None) => "You made me a promise, Coach. Is that still happening?".into(),
             },
             answers: vec![
                 (Answer::Straight, "Here's exactly where it stands.".into(), HINT_STRAIGHT),

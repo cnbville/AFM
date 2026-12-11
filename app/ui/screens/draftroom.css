@@ -90,7 +90,6 @@
 .dr-stat b { font-size: 22px; font-weight: 800; font-stretch: 78%; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .dr-stat.gold b { color: var(--dr-gold); }
 .dr-stat.dr-ctl { flex: 1.4 1 150px; }
-.dr-stat b #sc-clock.out, .dr-stat #sc-clock.out { color: var(--dr-warn); }
 .dr-slots { display: flex; gap: 4px; flex-wrap: wrap; }
 .dr-slot { font-size: 12px; font-weight: 700; padding: 3px 7px; border-radius: 7px; background: var(--dr-seg); font-variant-numeric: tabular-nums; }
 .dr-slot.now { background: var(--dr-gold); color: #08090c; }
