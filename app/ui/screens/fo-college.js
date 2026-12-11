@@ -748,8 +748,8 @@ screens.visits_desk = async () => {
     { k: "interest", t: "His interest now", l: true, div: true },
   ], x.past, { empty: "No visits yet this year." });
   const legend = [["contact", "Contact"], ["evaluation", "Evaluation"], ["quiet", "Quiet"], ["dead", "Dead"]];
-  const cal = `<div class="fc-ncaa">${x.weeks.map((w) => `<div class="fc-week"><small>${esc(w.start)}</small><div>${w.days.map((d) => `<i class="p-${d.period.split(" ")[0]}${d.past ? " past" : ""}${d.today ? " today" : ""}" title="${esc(d.wd)} ${d.day}: ${esc(d.period)}">${d.day}</i>`).join("")}</div></div>`).join("")}</div>
-    <div class="fc-legend">${legend.map(([k, t]) => `<span><i class="p-${k}"></i>${t}</span>`).join("")}</div>`;
+  const cal = `<div class="fc-ncaa">${x.weeks.map((w) => `<div class="fc-week"><small>${esc(w.start)}</small><div>${w.days.map((d) => `<i class="fc-p-${d.period.split(" ")[0]}${d.past ? " past" : ""}${d.today ? " today" : ""}" title="${esc(d.wd)} ${d.day}: ${esc(d.period)}">${d.day}</i>`).join("")}</div></div>`).join("")}</div>
+    <div class="fc-legend">${legend.map(([k, t]) => `<span><i class="fc-p-${k}"></i>${t}</span>`).join("")}</div>`;
   const homes = x.homes.length
     ? x.homes.map((h) => `<div class="item"><span class="when">${esc(h.date)}</span><span><span class="teamcell">${mark(h.opp, 20)}<span>vs ${teamLink(h.opp)}</span></span>${h.officials ? ` <small class="sub">· ${fcPlural(h.officials, "official visit")} set</small>` : ' <small class="sub">· no officials yet</small>'}</span></div>`).join("")
     : stEmpty("", "No home games left this season.");
@@ -836,7 +836,7 @@ screens.portal_desk = async () => {
       { k: "why", t: "Why he left", l: true, wrap: true, div: true },
       { k: "days", t: "Decides", tip: "When he means to choose", f: (r) => `<span title="${esc(fcIn(r.days))}">${esc(r.decide || "")}</span>` },
       { k: "sits", t: "", l: true, v: (r) => (r.sits ? 1 : 0), f: (r) => (r.sits ? '<span class="st-pill gold" title="He would sit out a season with you">Sits a year</span>' : "") },
-      { k: "offered", t: "Your offer", l: true, div: true, v: (r) => (r.offered ? 1 : 0), f: (r) => (r.committed ? '<span class="st-pill good">Told you yes</span>' : r.offered ? `<span class="fc-rowacts"><span class="st-pill good">Offered</span>${nilIn(r)}<button class="st-btn small primary" data-fc="poffer" data-id="${r.id}" data-fcsave hidden>Change</button><button class="st-btn small glass" data-fc="ppull" data-id="${r.id}">Pull</button></span>` : `<span class="fc-rowacts">${nilIn(r)}<button class="st-btn small primary" data-fc="poffer" data-id="${r.id}">Offer</button></span>`) },
+      { k: "offered", t: "Your offer", l: true, div: true, v: (r) => (r.offered ? 1 : 0), f: (r) => (r.committed ? '<span class="st-pill good">Told you yes</span>' : r.offered ? `<span class="fc-rowacts"><span class="st-pill good">Offered</span>${nilIn(r)}<button class="st-btn small primary fc-save" data-fc="poffer" data-id="${r.id}" data-fcsave hidden>Change</button><button class="st-btn small glass" data-fc="ppull" data-id="${r.id}">Pull</button></span>` : `<span class="fc-rowacts">${nilIn(r)}<button class="st-btn small primary" data-fc="poffer" data-id="${r.id}">Offer</button></span>`) },
     ];
     // The groups are the strip's: OL, DL and DB, and the specialists (the game takes them as one choice).
     const posSel = stMenu('data-fcf2="pos" aria-label="Position"', [["ALL", "Every position"], { group: "Positions", items: POS }, { group: "Groups", items: ["OL", "DL", "DB", "Specialists"] }], k.pos);
@@ -948,7 +948,7 @@ screens.nil_desk = async () => {
   const k1 = (v) => (v ? Math.round(v / 1000) : "");
   const box = (r, key, v) => `<label class="fc-moneyin small">$<input type="number" min="0" step="5" value="${k1(v)}" data-was="${k1(v)}" placeholder="none" data-fcin="${key}" data-id="${r.id}">k</label>`;
   // Nothing is sent while you type (Cain, 2026-11-08): Set, or Enter, sends the row.
-  const setBtn = (r) => `<button class="st-btn small primary" data-fc="dealset" data-id="${r.id}" data-fcsave hidden>Set</button>`;
+  const setBtn = (r) => `<button class="st-btn small primary fc-save" data-fc="dealset" data-id="${r.id}" data-fcsave hidden>Set</button>`;
   const going = (v) => (v ? `<span class="muted">${money(v)}</span>` : '<span class="muted">-</span>');
   const cols = [
     { k: "name", t: "Player", l: true, f: (r) => `${playerLink(r.id, r.name)}${r.inherited ? ' <span class="st-pill" title="The old staff\'s deal: it stands until you set your own number">Old staff\'s</span>' : ""}` },

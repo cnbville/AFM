@@ -366,11 +366,11 @@ function sbPlate(s, k, sel, pos, bk, cf) {
   // and the man in it something to pick up.
   const cell = (n, m) => ` data-cell="1" data-k="${k}" data-n="${n}" data-slot="${esc(s.slot)}" data-spos="${esc(s.pos)}"${bk ? "" : ' data-bk="0"'}` +
     (m ? ` data-pid="${m.id}" data-mpos="${esc(m.pos)}" data-name="${esc(m.name)}"${s.controls ? ' data-drag="1"' : ""}` : "");
-  const back = s.picks.slice(1).map((b, i) => `<span class="sb-pb ${s.controls ? "" : "sb-lock"} ${hit(b) ? "cf-hit" : ""}"${cell(i + 2, b)}><i>${i + 2}</i>${b && b.star ? `<span class="sb-pbs"><span>${esc(b.last)}</span>${sbStar(b)}</span>` : `<span>${b ? esc(b.last) : '<span class="sb-dim">Nobody</span>'}</span>`}${rd(b)}</span>`).join("");
+  const back = s.picks.slice(1).map((b, i) => `<span class="sb-pb ${s.controls ? "" : "sb-lock"} ${hit(b) ? "sb-cf-hit" : ""}"${cell(i + 2, b)}><i>${i + 2}</i>${b && b.star ? `<span class="sb-pbs"><span>${esc(b.last)}</span>${sbStar(b)}</span>` : `<span>${b ? esc(b.last) : '<span class="sb-dim">Nobody</span>'}</span>`}${rd(b)}</span>`).join("");
   const tag = p && p.health === "out" ? '<span class="sb-tag bad">OUT</span>' : p && p.health === "limited" ? '<span class="sb-tag warn">Q</span>' : "";
   // Not a <button>: a button can't be dragged in every webview. Picked up with
   // pointer events (pointerdrag.js), so no `draggable`.
-  return `<div class="sb-plate ${sel ? "on" : ""} ${p ? "" : "empty"} ${s.controls ? "" : "sb-lock"} ${dim ? "cf-dim" : ""} ${hit(p) ? "cf-hit" : ""}" role="button" tabindex="0" style="${sbAt(pos.x, pos.y)};--k:${pos.k.toFixed(3)}" data-act="sbspot" data-pos="${esc(s.pos)}"${cell(1, p)} aria-label="${esc(s.pos_full)}${p ? ", " + esc(p.name) : ""}${s.controls ? "" : ", the head coach's call"}">
+  return `<div class="sb-plate ${sel ? "on" : ""} ${p ? "" : "empty"} ${s.controls ? "" : "sb-lock"} ${dim ? "sb-cf-dim" : ""} ${hit(p) ? "sb-cf-hit" : ""}" role="button" tabindex="0" style="${sbAt(pos.x, pos.y)};--k:${pos.k.toFixed(3)}" data-act="sbspot" data-pos="${esc(s.pos)}"${cell(1, p)} aria-label="${esc(s.pos_full)}${p ? ", " + esc(p.name) : ""}${s.controls ? "" : ", the head coach's call"}">
     <span class="sb-pt"><span class="sb-pn">${p && p.num != null ? p.num : "–"}</span><span class="sb-ps">${esc(s.slot)}</span>${rd(p).replace('class="sb-prr"', 'class="sb-pr"')}</span>
     <span class="sb-pl"><span class="sb-plt">${p ? esc(p.last) : "Open"}</span>${sbStar(p)}${tag}</span>${back}${p && s.by ? `<span class="hp-by hp-pby ${s.by.toLowerCase()}" aria-hidden="true">${s.by}</span>` : ""}</div>`;
 }
@@ -380,7 +380,7 @@ const SB_STAR_TIP = "Committed, not signed yet: he can still change his mind";
 const sbStar = (m) => (m && m.star ? `<span class="sb-star" title="${SB_STAR_TIP}" aria-label="${SB_STAR_TIP}">*</span>` : "");
 function sbUnits(units, cf) {
   const on = cf && cf !== "ALL";
-  return `<div class="sb-units">${units.map((u, i) => `<div class="sb-unit ${i === units.length - 1 ? "all" : ""}"><div class="sb-unit-h"><span class="sb-lbl">${esc(u.name)}</span><small>${u.rank ? `${esc(u.rank_words)} ${esc(u.among)}` : esc(u.among || "")}</small></div><div class="sb-unit-v"><span class="sb-grade">${esc(u.grade)}</span><b>${u.value != null ? u.value : "–"}</b></div><span class="sb-ubar"><i style="width:${u.pct != null ? u.pct : 0}%"></i></span>${on && u.cls && u.cls[cf] != null ? `<small class="cf-n">${u.cls[cf]} ${esc(cf)}</small>` : ""}</div>`).join("")}</div>`;
+  return `<div class="sb-units">${units.map((u, i) => `<div class="sb-unit ${i === units.length - 1 ? "all" : ""}"><div class="sb-unit-h"><span class="sb-lbl">${esc(u.name)}</span><small>${u.rank ? `${esc(u.rank_words)} ${esc(u.among)}` : esc(u.among || "")}</small></div><div class="sb-unit-v"><span class="sb-grade">${esc(u.grade)}</span><b>${u.value != null ? u.value : "–"}</b></div><span class="sb-ubar"><i style="width:${u.pct != null ? u.pct : 0}%"></i></span>${on && u.cls && u.cls[cf] != null ? `<small class="sb-cf-n">${u.cls[cf]} ${esc(cf)}</small>` : ""}</div>`).join("")}</div>`;
 }
 // The class filter's tiles, under the field (Cain, 2026-11-14): press one to
 // light that class on the field and in the unit cards; All clears it. It lives
@@ -390,7 +390,7 @@ function sbClassRow(x) {
   const cf = sbClass();
   const tiles = x.classes || [];
   if (tiles.length < 2) return "";
-  return `<div class="cf-wrap"><div class="cf-h"><span class="sb-lbl">${/^\d/.test(tiles[1].key) ? "Contract years left" : "Class"}</span><span class="cf-hint">Press one to light that group on the field. Press All to clear it.</span></div><div class="cf-row" role="group" aria-label="Class filter">${tiles.map((c) => `<button class="cf-t ${c.key === cf ? "on" : ""}" data-act="sbclass" data-v="${esc(c.key)}" aria-pressed="${c.key === cf}"><span class="cf-th"><span class="sb-lbl">${esc(c.name)}</span><small>${c.key === "ALL" ? "across all units" : `${c.pct}% of the squad`}</small></span><span class="cf-v"><span class="sb-grade">${esc(c.key)}</span><b>${c.n}</b></span><span class="sb-ubar"><i style="width:${c.pct}%"></i></span></button>`).join("")}</div></div>`;
+  return `<div class="sb-cf-wrap"><div class="sb-cf-h"><span class="sb-lbl">${/^\d/.test(tiles[1].key) ? "Contract years left" : "Class"}</span><span class="sb-cf-hint">Press one to light that group on the field. Press All to clear it.</span></div><div class="sb-cf-row" role="group" aria-label="Class filter">${tiles.map((c) => `<button class="sb-cf-t ${c.key === cf ? "on" : ""}" data-act="sbclass" data-v="${esc(c.key)}" aria-pressed="${c.key === cf}"><span class="sb-cf-th"><span class="sb-lbl">${esc(c.name)}</span><small>${c.key === "ALL" ? "across all units" : `${c.pct}% of the squad`}</small></span><span class="sb-cf-v"><span class="sb-grade">${esc(c.key)}</span><b>${c.n}</b></span><span class="sb-ubar"><i style="width:${c.pct}%"></i></span></button>`).join("")}</div></div>`;
 }
 function sbRing(r, size = 84) {
   const m = r ? (r[0] + r[1]) / 2 : 0;
@@ -446,7 +446,7 @@ function sbSpotPanel(x, s, k) {
     const ready = i === 0 ? "Starter" : m.ready;
     const drag = s.controls ? ` data-drag="1" data-pid="${m.id}" data-pos="${esc(m.pos)}" data-name="${esc(m.name)}" title="Drag ${esc(m.name)} onto a spot"` : "";
     const cfOn = sbClass();
-    return `<div class="sb-dr ${i === 0 ? "first" : ""} ${s.controls ? "" : "sb-lock"} ${cfOn !== "ALL" ? (m.grp === cfOn ? "cf-hit" : "cf-dim") : ""}"${cellAt(i)}${drag}><span class="sb-di">${i + 1}</span><span class="sb-dn">${playerLink(m.id, m.name, "Development")}${sbStar(m)}${hurt}<small>${esc(m.class)} · <span class="${/Needs|Out|Redshirt/.test(ready) ? "sb-warn" : ""}">${esc(ready)}</span>${m.pos !== s.pos ? ` · plays ${esc(m.pos)}` : ""}</small></span>${range(m.read, null, { p: m.id, k: "ovr" })}${up}</div>`;
+    return `<div class="sb-dr ${i === 0 ? "first" : ""} ${s.controls ? "" : "sb-lock"} ${cfOn !== "ALL" ? (m.grp === cfOn ? "sb-cf-hit" : "sb-cf-dim") : ""}"${cellAt(i)}${drag}><span class="sb-di">${i + 1}</span><span class="sb-dn">${playerLink(m.id, m.name, "Development")}${sbStar(m)}${hurt}<small>${esc(m.class)} · <span class="${/Needs|Out|Redshirt/.test(ready) ? "sb-warn" : ""}">${esc(ready)}</span>${m.pos !== s.pos ? ` · plays ${esc(m.pos)}` : ""}</small></span>${range(m.read, null, { p: m.id, k: "ovr" })}${up}</div>`;
   }).join("");
   const coach = d && d.coach ? `<div class="sb-coach"><span class="sb-ci">${esc(String(d.coach.name || "?").split(" ").map((w) => w[0]).slice(0, 2).join(""))}</span><div><div class="sb-cn">${d.coach.you ? "You" : coachLink(d.coach.id, d.coach.name || "")}, ${esc(d.coach.title)}</div><p>${esc(d.note)}</p></div></div>` : "";
   return `<span class="sb-bignum" aria-hidden="true">${p.num != null ? p.num : ""}</span>

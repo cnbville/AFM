@@ -96,7 +96,7 @@ function cpjTimeline(b, pick, todayIso) {
       <span class="lb" style="left:0">Ground broke</span><span class="lb t" style="${left(Math.min(Math.max(today, 14), 82))}">Today</span><span class="lb e" style="right:0">Opens</span>
       <span class="bar done" style="left:0;width:${today}%"></span><span class="bar todo" style="${left(today)};width:${Math.max(endPct - today, 0)}%"></span>${wait ? `<span class="bar late" style="${left(endPct)};width:${100 - endPct}%"></span>` : ""}
       ${found != null ? `<span class="pin" style="${left(found)}" title="Costs ran over"></span>` : ""}
-      <span class="tk" style="left:0">${esc(monthText(b.ground))}</span><span class="tk" style="right:0">${esc(monthText(wait ? isoOfDay(t2) : b.ready))}</span></div>
+      <span class="cpj-tk" style="left:0">${esc(monthText(b.ground))}</span><span class="cpj-tk" style="right:0">${esc(monthText(wait ? isoOfDay(t2) : b.ready))}</span></div>
     <p class="cpj-dim sm">${esc(label)}.${b.paid.setBack ? " Pledges were pulled, and it opens a year later." : ""}${wait ? " A year later while the drive raises the overrun." : ""}</p></section>`;
 }
 

@@ -266,3 +266,6 @@ st-table.sc-wtbl { --st-table-max: 62vh; --st-table-zebra: transparent; --st-tab
 
 /* An assignment and what it looks for, side by side (NR14). */
 .sc-assignlook { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+/* The clock in the draft room's stats, red once it runs out. */
+.dr-stat b #sc-clock.out, .dr-stat #sc-clock.out { color: var(--dr-warn); }
