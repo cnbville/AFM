@@ -728,7 +728,10 @@ fn replay_talks_on_the_real_model() {
             if v["state"] != "done" {
                 println!("  STATE: {v}");
             }
-            if v["ended"].as_bool() == Some(true) {
+            // The scene says when the talk is over (the poll's answer has
+            // no "ended": before 2026-12-11 a call that ended went on to a
+            // refused line).
+            if v["reply"]["done"].as_bool() == Some(true) {
                 println!("  (the talk ended)");
                 break;
             }
