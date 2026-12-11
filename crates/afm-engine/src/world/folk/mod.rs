@@ -658,6 +658,8 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
             ensure_base(w);
             talks::day(w, d);
             ai_promise::day(w, d);
+            // His word to you, judged on its kids (talk direction TD8).
+            persona::his_word::day(w);
             dialogue::players_only_day(w, d);
         }
         hour::EVENING => {

@@ -408,6 +408,18 @@ Built in `world/follow_recruiter.rs`; how it works in `docs/reference/how-it-wor
 - **Example:** "Hire me and Hammond's coming with me. I've had that kid since he was a sophomore."
 - **In the code:** a new request in the ear's REQUESTS (`ear.rs`); its run adds to item 19's pull.
 
+#### TD8 built (2026-12-11; Claude's picks, proposed, not confirmed)
+
+Items 18 and 20, built in `world/folk/persona/his_word.rs` and the turn (`talk::back_weighed`); how it works in `docs/reference/how-it-works/live-talks.md`, "A deal that asks something back, and his word". Picks:
+
+1. **How the ear marks it:** an offer whose line asks something back carries `value` back, and every request in that line rides on it (`Offer::back`). The asks a deal carries aren't weighed again on their own.
+2. **Weighed as one:** only a deal he'd take as it stands is weighed with what it asks; each ask is weighed with the deal counted for it (TD7's `put_up`). Anything short of a yes on an ask makes his answer a counter with the deal alone.
+3. **The word's fact:** a kid by name commits, signs or plays for you; for "bring your commits", any one of the commits who weighed him the day he's hired. Kept the day one comes; broken once all have gone elsewhere, or 400 days after his hire. Other kinds of word are weighed, not kept (in `GAPS.md`).
+4. **Never a clause:** the word is kept on its own store, not on his contract or the promises catalogue (whose facts are about your word, read by an argument too small to name a kid).
+5. **His push:** 0.1 x (half his recruiting, half the bond: how long the kid has been his commit, a year for all of it) on the kid's chance to reopen and on the 45% who follow, only the day he's hired onto your staff and only for kids his word covers.
+6. **Starting early:** asked on its own before a deal, at 0.5 x (ambition z - loyalty z), at most 0.5. His school finds out at 0.35 less a tenth of his professionalism z and of any honesty below the middle (0.1 to 0.6), lets him go for cause that day, and his kids weigh him as any man who left.
+7. **His next talk:** his card's history with you says what he gave you his word on and whether he delivered.
+
 ### Item 21. Football's respect (question 10)
 
 - **What changes:** respect for the head coach shows in football's own forms. Players and young coaches say "yes sir" and "Coach" as often as real ones do: more in the South, more from younger men, by his makeup, never every line. He takes your ask and owns it. A disagreement goes up to you once, then it's done your way. Cain's "organic and natural" (2026-12-10) stays.

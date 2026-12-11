@@ -271,6 +271,11 @@ pub struct Memory {
     /// (`talk::honest`).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub honest: Vec<super::talk::honest::Mark>,
+    /// His word to you (talk direction TD8, items 18 and 20): a deal's
+    /// condition or a yes to bring his recruits, kept until it's judged on
+    /// its fact (`his_word`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub words: Vec<super::his_word::Word>,
 }
 
 /// A round of haggling kept (talk replies item 15).

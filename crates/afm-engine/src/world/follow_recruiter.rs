@@ -130,6 +130,8 @@ pub(crate) fn head_left(w: &mut World, coach: usize, from: usize, reopened: Vec<
 /// old school's level, or waits and chooses again.
 pub(crate) fn hired(w: &mut World, coach: usize, employer: Employer) {
     if w.recruit_weighs.is_empty() {
+        let yours = matches!(employer, Employer::College(q) if Some(q) == crate::world::ground::staff::seat_program(w));
+        crate::world::folk::persona::his_word::hired(w, coach, yours, &[], &[]);
         return;
     }
     let day = w.today;
@@ -142,15 +144,25 @@ pub(crate) fn hired(w: &mut World, coach: usize, employer: Employer) {
     };
     let seat = crate::world::ground::staff::seat_program(w);
     let mut came: Vec<String> = Vec::new();
+    // His word to you to bring them (talk direction item 20), judged on
+    // these kids: who weighed him and who came.
+    let yours = to.is_some() && to == seat;
+    let mut weighed: Vec<u32> = Vec::new();
+    let mut followed: Vec<u32> = Vec::new();
     for x in mine {
         let from = x.from as usize;
         let Some(i) = crate::world::scouting::place(w, x.kid) else { continue };
         let pair = x.kid as u64 | (x.coach as u64) << 32;
+        // His push on the kid, when he gave you his word to bring him and
+        // the job is yours (item 20): it adds to the pull to reopen and to
+        // follow him.
+        let push = if yours { crate::world::folk::persona::his_word::push(w, coach, x.kid, i) } else { 0.0 };
+        weighed.push(x.kid);
         if !x.reopened {
             if !still_committed(w, i, x.kid, from) {
                 continue;
             }
-            let chance = reopen_chance(w, from, i, true);
+            let chance = reopen_chance(w, from, i, true) + push;
             if crate::world::front_office::key(w, 0x7D9_0001 ^ day.0 as u64, pair) >= chance {
                 continue;
             }
@@ -160,7 +172,8 @@ pub(crate) fn hired(w: &mut World, coach: usize, employer: Employer) {
         }
         let stars = w.people[i].stars;
         let near = follow_to(w, from, to, stars);
-        let follows = near.is_some() && crate::world::front_office::key(w, 0x7D9_0002 ^ day.0 as u64, pair) < FOLLOW;
+        let follows =
+            near.is_some() && crate::world::front_office::key(w, 0x7D9_0002 ^ day.0 as u64, pair) < FOLLOW + push;
         let age = w.people[i].row_age();
         let school = w.programs[from].real_name.clone();
         let man = w.coaches[coach].name.clone();
@@ -171,6 +184,7 @@ pub(crate) fn hired(w: &mut World, coach: usize, employer: Employer) {
                     p.cal.offers.push(q);
                 }
                 crate::world::recruiting::commit_now(w, i, q, day, false);
+                followed.push(x.kid);
                 let to_name = w.programs[q].real_name.clone();
                 w.people[i].note(format!("At {age} he followed {man}, who recruited him to {school}, to {to_name}."));
                 if seat == Some(q) {
@@ -193,6 +207,7 @@ pub(crate) fn hired(w: &mut World, coach: usize, employer: Employer) {
             None => {}
         }
     }
+    crate::world::folk::persona::his_word::hired(w, coach, yours, &weighed, &followed);
     // Your new man (or you) brought commits with him: a word in your inbox.
     if let Some(prog) = seat.filter(|_| !came.is_empty())
         && to == Some(prog)
