@@ -237,6 +237,7 @@ mod usage_terms;
 mod views;
 mod waivers;
 mod wet_sheet;
+mod what_he_does;
 mod win_chance;
 mod word_asks;
 mod world;

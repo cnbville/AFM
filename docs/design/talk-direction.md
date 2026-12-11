@@ -383,6 +383,16 @@ Covered already by the fourteen: Sarah pushing her own ask every line ("Power se
 - **In the code:** `asks.rs`, `score` (the trust base), and what a yes runs (`run`), which reads trust and makeup for how well.
 - **Replaces:** trust as the base of a player's yes (lane N3, a build size).
 
+#### TD7 built (2026-12-11; Claude's picks, proposed, not confirmed)
+
+Items 16 and 17, built in `world/folk/persona/asks.rs` (how it works: `docs/reference/how-it-works/live-talks.md`, "What he'll do for you"). The sizes above stand; where they left a choice:
+
+- **Your own people** are your players and, while you're the head coach, your staff, coaches and support alike. "On his way out" for a player is the portal or a portal lean of 0.3 (the whisper's bar); for a coach, a yes to another school. The 0.75 replaces the power read for them; anyone else gets trust and power.
+- **Against his own interest**: a position move, a pay cut, playing hurt, reporting from a holdout, special teams for a starter, mentoring the kid who'd take his job.
+- **What you put up** is counted by the deal weighing's answer: 0.3 for a deal he'd take, 0.15 for one he'd take with a little more or later. A price already in the line that still isn't enough is a no.
+- **A coach at another school** working his school's kid for you: -0.3 before what's in it; his price is a job on your staff. Other asks of people outside your staff read their warmth, a reporter's story costs -0.2, and when the rules decide no ask moves them.
+- **How well**: trust, work ethic, professionalism, half the margin of his yes, and his standing with the men an ask runs through; past 0.15 either way he makes it happen or goes through the motions, said in his yes and felt in what runs (a tenth on a talk's odds and a pitch, 8 points on a mentor tie).
+
 ### Item 18. A deal can ask something back (question 7)
 
 - **What changes:** an offer can carry what he does in return ("the OC job is yours if the kid comes with you"). The ear hears it as one deal, and the game weighs it as one: what it gives him against what it asks of him, for anyone. It stays an unwritten condition, as in real life, never a clause in his contract. What he agreed to is kept as his word and checked on its fact (the kid signs with you), and whether he delivered colours your next talk with him.

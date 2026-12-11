@@ -255,7 +255,7 @@ pub fn close(w: &World, him: Them) -> bool {
 }
 
 /// You're the head coach: the men on your staff work for you.
-fn head_coach(w: &World) -> bool {
+pub fn head_coach(w: &World) -> bool {
     makeup::your_coach(w).and_then(|c| w.coaches.get(c)).and_then(|c| c.job).is_none_or(|j| j.role == Role::HeadCoach)
 }
 
