@@ -6,8 +6,6 @@ Ineligible downfield on play action (engine gaps item 24 of 2026-12-08) checked 
 
 Route running against zone (the zone defender's read of a route reads the route runner's Route Running against his own, underneath and deep) checked over main a1fd997 on 2026-12-10, before it merged.
 
-The fastest receiver on the deep route (fast receivers' deep targets: the staff lines its fastest receiver up where the call's deepest route runs, the burner a shot brings in runs it, the man promised shots takes it) checked over main 810addf and merged with main at 2e65343 on 2026-12-11, before it merged.
-
 The unlock on the play log (developer's loop DL12: the block that sprang a long run, double teams and chips on the rush; counts only, every game plays the same) checked over main 010bc3c on 2026-12-10, before it merged.
 
 Goal-line passing (engine gaps item 13 of 2026-12-08: routes shortened to fit inside the end line, a receiver stopping on the end line, every route and chase capped at a speed he can stop from, a catch out of bounds an off-target ball) checked over main 30c8afb on 2026-12-09 and merged with main at b0e82b3 (engine gaps items 15 and 21, kickoff legs), 3a11418 (engine gaps item 14, receiver separation) and 241b63a (engine gaps item 24, ineligible downfield on play action) the same day, before it merged.
@@ -25,6 +23,8 @@ The passer's read order (engine gaps item 15: his eyes stay on the man he decide
 Pass interference read from whether the defender found the ball (realism audit item 16) checked over main ab2c1eb on 2026-12-09, before it merged.
 
 The checkdown in rhythm (the checkdown lane: from his second look on the outlet underneath is part of his picture; the throws counted as FTN charts them) checked over main 6faf8dd on 2026-12-10 and merged with main at 2f25c35 (realism audit item 16, pass interference) the same day, before it merged.
+
+The fastest receiver on the deep route (fast receivers' deep targets: the staff lines its fastest receiver up where the call's deepest route runs, the burner a shot brings in runs it, the man promised shots takes it) checked over main 810addf and merged with main at 2e65343 on 2026-12-11, before it merged.
 
 The throw's miss (the depth judge from 20 yards downfield, the arm read against the typical pro's, no square of the depth), the defenders' play on a ball off target and the tape's exact records of a back's eyes on a blitzer, a double team and the rush moves weighed against a pass blocker checked over main 5ff95d7 on 2026-12-09, before it merged.
 
