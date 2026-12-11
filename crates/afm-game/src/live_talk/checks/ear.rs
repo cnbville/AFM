@@ -1170,7 +1170,8 @@ mod tests {
     /// `AFM_EAR_RULES_FILE` (rules), `AFM_EAR_SCHEMA_FILE` (a form),
     /// `AFM_EAR_THINK` (off, low, medium, high) and `AFM_EAR_TOKENS`.
     /// `AFM_EAR_JOBS` calls at once (4), `AFM_EAR_OUT` a file for every
-    /// answer as JSON lines. A failed call is tried again once; one that
+    /// answer as JSON lines, `AFM_EAR_DUMP` a folder to write the rules and
+    /// the form to (and nothing else). A failed call is tried again once; one that
     /// fails twice is "not run", never a miss. Ignored, so CI never runs it:
     /// `AFM_AI_KEY="$AFM_LINEBANK_KEY" AFM_AI_PROXY=1 AFM_EAR_SETS=staff cargo test --release -p afm-game real_ear -- --ignored --nocapture`
     #[test]
@@ -1178,12 +1179,24 @@ mod tests {
     fn real_ear_on_the_sets() {
         use crate::live_talk::persona::ear::{EAR_THINK, EAR_TOKENS, request};
         use afm_ai::{Key, Model, Real};
+        let env = |k: &str| std::env::var(k).unwrap_or_default();
+        // The rules and the form as the game sends them, written out to
+        // edit and send back with `AFM_EAR_RULES_FILE` and
+        // `AFM_EAR_SCHEMA_FILE` without a build.
+        let dump = env("AFM_EAR_DUMP");
+        if !dump.is_empty() {
+            use crate::live_talk::persona::ear::{EAR_RULES, schema};
+            std::fs::write(format!("{dump}/rules.txt"), EAR_RULES).expect("the rules file");
+            std::fs::write(format!("{dump}/schema.json"), serde_json::to_string_pretty(&schema()).unwrap())
+                .expect("the form file");
+            println!("wrote the rules and the form to {dump}");
+            return;
+        }
         let raw = std::env::var("AFM_AI_KEY").unwrap_or_default();
         if raw.trim().is_empty() {
             println!("skipped: AFM_AI_KEY is empty");
             return;
         }
-        let env = |k: &str| std::env::var(k).unwrap_or_default();
         let real = || {
             let r =
                 Real::new(Key::parse(&raw).expect("an Anthropic key")).with_timeout(std::time::Duration::from_secs(90));

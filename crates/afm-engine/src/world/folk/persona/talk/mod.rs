@@ -331,8 +331,6 @@ impl Resolving for Conversation<'_> {
             .collect();
         let mut promise_k = 0usize;
         let mut facts: Vec<Stated> = Vec::new();
-        // A recruit's lies he can only check on a later day.
-        let mut unseen_lies = 0usize;
         // Questions in this line: a fresh one he answers gets somewhere; one
         // he dodges or you'd already asked doesn't (Cain 2026-11-15), and
         // what pushing him cost isn't progress either.
@@ -599,10 +597,8 @@ impl Resolving for Conversation<'_> {
                     let unseen = facet == Facet::Recruit
                         && truth == Truth::False
                         && s.is_some_and(|s| claims::check::recruit::read(w, s, st).sees.is_some());
-                    if unseen {
-                        unseen_lies += 1;
-                    }
                     if truth == Truth::False && !unseen {
+                        t.caught.push(t.claims.len());
                         // He knows it isn't so as you say it (lane 9's
                         // rule): it costs what a move against the facts
                         // costs, and it heats him up.
@@ -1236,7 +1232,7 @@ impl Resolving for Conversation<'_> {
             _ => {}
         }
         // The stand-in for a lie he catches as you say it.
-        let caught = t.claims.iter().filter(|(_, x)| *x == Truth::False).count() - unseen_lies;
+        let caught = t.caught.len();
         t.heat = if crowd {
             super::crowd::heat(w, room, self.parts.feel, &open, &t, caught)
         } else {
@@ -1309,11 +1305,21 @@ impl Resolving for Conversation<'_> {
             } else {
                 t.speaker = Some((him, super::room::Seat::Listener));
                 // Asked in front of the whole team, the rest keep it for
-                // later: no second man stands up after the leader.
+                // later: no second man stands up after the leader. The
+                // second man answers the first man's lean (group meetings
+                // GM1).
                 let floor = super::crowd::asks_room(reading) && super::crowd::big(room);
-                turned.second =
-                    super::crowd::second(w, room, &t.hits, him).filter(|x| !floor && !turned.walked.contains(x));
+                turned.lean = super::crowd::lean(room, &t.hits, him, v.own);
+                turned.second = super::crowd::second(w, room, &t.hits, him, turned.lean)
+                    .filter(|x| !floor && !turned.walked.contains(x));
             }
+            // The room's sounds (GM1): its answer together, a laugh, a short
+            // call; never from the men who answer the line.
+            let past = s.map(super::crowd::narration).unwrap_or_default();
+            let skip: Vec<Them> = v.first.into_iter().chain(turned.second).collect();
+            let sounds = super::crowd::sounds(w, room, &open, &t, reading, &self.said.words, &past, &skip);
+            turned.sounds = sounds.lines;
+            turned.together = sounds.together;
             t.say.tell.clear();
             t.crowd = Some(turned);
         }
@@ -1633,7 +1639,12 @@ impl Resolving for Conversation<'_> {
             {
                 o.room.present.retain(|p| !c.walked.contains(&p.who));
             }
-            super::crowd::held(w, &c.held);
+            if let Some(x) = super::crowd::held(w, &c.held)
+                && let Some(o) = w.folk.live.persona.open.iter_mut().find(|o| o.scene == id)
+                && !o.coming.contains(&x)
+            {
+                o.coming.push(x);
+            }
         }
         // The promises this line made stay "earlier in this talk" on his
         // card, out of his history with you, until the talk ends (item 5).
@@ -2212,6 +2223,12 @@ pub fn end(w: &mut World, id: u32) {
     if s.done {
         return;
     }
+    // A room's summary, however the meeting ends (group meetings GM1): read
+    // from its talk before the talk closes.
+    let summary: Vec<String> = store::open(w, id)
+        .filter(|o| o.lines > 0 && super::crowd::plays(&o.room) && super::gameday::group::is_group(&s))
+        .map(|o| super::crowd::summary(w, o))
+        .unwrap_or_default();
     match Facet::of(&s) {
         _ if s.kind == SceneKind::OneOnOne => {
             let pid = s.a as u32;
@@ -2230,6 +2247,9 @@ pub fn end(w: &mut World, id: u32) {
         // meeting's own picks with the talk over (`wrap`).
         Facet::Other if wrap::kept_open(s.kind) => {
             wrap::close(w, id);
+            if let Some(sc) = w.folk.scenes.iter_mut().find(|x| x.id == id) {
+                sc.outcome.extend(summary);
+            }
             return;
         }
         Facet::Other => {
@@ -2238,6 +2258,7 @@ pub fn end(w: &mut World, id: u32) {
             }
         }
     }
+    s.outcome.extend(summary);
     w.folk.scenes[k] = s;
     store::close(w, id);
 }

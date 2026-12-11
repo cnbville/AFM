@@ -964,7 +964,17 @@ pub fn heard(w: &World, room: &Room, t: &Turn) -> String {
             .into(),
         );
     }
-    if t.claims.len() > t.argued.len() {
+    // A fact said for no want: a lie he caught as you said it reads as one
+    // all the same (the real-model replays, 2026-12-11: a false "only FBS
+    // school" read the same as a true one); the rest are claims.
+    let loose = t.claims.len().saturating_sub(t.argued.len());
+    let argued_caught =
+        t.argued.iter().filter(|a| a.verdict == afm_engine::world::folk::persona::ear::Verdict::Caught).count();
+    let caught = t.caught.len().saturating_sub(argued_caught).min(loose);
+    if caught > 0 {
+        parts.push("a claim he knows is false".into());
+    }
+    if loose > caught {
         parts.push("a claim".into());
     }
     if !t.weighed.is_empty() {
@@ -1048,6 +1058,23 @@ pub fn heard(w: &World, room: &Room, t: &Turn) -> String {
         parts.push(landed);
     }
     parts.join("; ")
+}
+
+/// The second man's card once the first man has spoken (group meetings
+/// GM1; Cain's first meeting: "TreVaughn said it first, and I'm saying it
+/// too" from a man agreeing with the coach after TreVaughn doubted him):
+/// the talk so far with the first man's own words in it, and the first man
+/// among the people he may name. Which way the first man leaned is in his
+/// words; the game adds no label of its own (on the real model, 2026-12-10,
+/// the room's read called a captain's "Nobody in here is arguing that,
+/// Coach" a push back).
+pub fn hears_first(w: &World, id: u32, vc: &mut VoiceCard, first: Them) {
+    let Some(s) = w.folk.scenes.iter().find(|s| s.id == id) else { return };
+    vc.so_far = so_far(s);
+    let him = person(w, first);
+    if !vc.may_name.iter().any(|t| t.text == him) {
+        vc.may_name.push(Tagged { tag: "first".into(), text: him });
+    }
 }
 
 /// The man who answers a line: the man across, or in a room the man the
