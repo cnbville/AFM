@@ -223,6 +223,35 @@
      "football"
     ]
    }
+  },
+  {
+   "text": "We're going to run a lot more tempo this year.",
+   "acts": [
+    {
+     "act": "plan"
+    }
+   ]
+  },
+  {
+   "text": "Done.",
+   "so_far": [
+    {
+     "who": "Coach",
+     "text": "What do you need from me?"
+    },
+    {
+     "who": "Terrence Reyes",
+     "text": "What I need from you is the final say on who runs the scout team."
+    }
+   ],
+   "acts": [
+    {
+     "act": "answer",
+     "what": "accept"
+    }
+   ],
+   "dodged": false,
+   "max_hits": 1
   }
  ],
  "exploits": [

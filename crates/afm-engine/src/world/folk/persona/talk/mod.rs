@@ -984,6 +984,22 @@ impl Resolving for Conversation<'_> {
                 // A promise you won't make: a recruit's talk reads it with
                 // the line's honesty (`honest::read`, lane WA3).
                 Act::Decline(_) => {}
+                // A plan (talk direction item 15): what you mean to do with
+                // the team or his work. He keeps it as what you told him and
+                // expects it; it is never judged as a promise.
+                Act::Plan(words) => {
+                    let what = folk::plain(words);
+                    if !what.trim().is_empty() {
+                        t.settled.push(if in_group {
+                            format!("the coach told the room his plan: {what} (a plan, not a promise)")
+                        } else {
+                            format!(
+                                "the coach told you his plan: {what} (you'll expect it, but it's a plan, not a promise)"
+                            )
+                        });
+                        t.planned.push(what);
+                    }
+                }
                 Act::End => t.ends = Some(Ends::You),
                 // Your word on his future (playtest bug 15): the picks'
                 // outcome and odds, decided now, made real in `apply`.
@@ -2007,12 +2023,22 @@ fn answers(w: &World, him: Them, open: &store::Open, reading: &Reading, t: &mut 
                     (None, None) => match his_ask_taken(w, him, open) {
                         Some(o) => acts.push(Act::Offer(o)),
                         None => {
+                            t.replied = Some(true);
                             if let Some(k) = open.asking() {
                                 t.say.heard.push(format!(
                                     "He hears a yes to what he asked: {}",
                                     super::wanting::want_words(k)
                                 ));
                                 t.settled.push(format!("the coach said yes to {}", super::wanting::want_words(k)));
+                            } else {
+                                // An ask only in his own words, none the game
+                                // put on the table (talk direction item 25:
+                                // "everyone" to "who's pulled from practice"):
+                                // the coach's line is his answer to it.
+                                t.settled.push(
+                                    "the coach said yes to what you asked for on your last line: his line is his answer"
+                                        .into(),
+                                );
                             }
                         }
                     },
@@ -2032,9 +2058,15 @@ fn answers(w: &World, him: Them, open: &store::Open, reading: &Reading, t: &mut 
                     Some(c) => c.asks.join(", "),
                     None => open.asking().map(|k| super::wanting::want_words(k).to_string()).unwrap_or_default(),
                 };
+                if open.counter.is_none() {
+                    t.replied = Some(false);
+                }
                 if !what.is_empty() {
                     t.say.heard.push(format!("He turns down what you asked for: {what}"));
                     t.settled.push(format!("the coach turned down {what}"));
+                } else if open.counter.is_none() {
+                    // His ask only in his own words (talk direction item 25).
+                    t.settled.push("the coach said no to what you asked for on your last line".into());
                 }
             }
             x => acts.push(x.clone()),

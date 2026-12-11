@@ -584,7 +584,8 @@ mod tests {
         );
         // The ear's meanings and its closed form (every name with what it
         // means) are cached; written-out cards are lighter than a live one.
-        assert!((3000.0..14000.0).contains(&ear_rules), "{ear_rules}");
+        // 15,000 since talk direction TD12 (the plan act and short replies).
+        assert!((3000.0..15000.0).contains(&ear_rules), "{ear_rules}");
         assert!((100.0..1500.0).contains(&ear_card), "{ear_card}");
         assert!((300.0..3000.0).contains(&voice_rules), "{voice_rules}");
         assert!((100.0..1500.0).contains(&voice_card), "{voice_card}");
