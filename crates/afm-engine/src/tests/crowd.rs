@@ -257,6 +257,58 @@ fn a_room_is_lost_as_a_room() {
     assert!(!t.say.released.iter().any(|l| l.contains("He's done talking")));
 }
 
+/// A typed first team meeting is one dated reason a man, named for it,
+/// however many lines it ran: before this each line left him "a talk with
+/// you" of its own, some up and some down, all on the day you arrived
+/// (Cain 2026-12-10), and a long one pushed his real reasons out.
+#[test]
+fn a_meeting_is_one_reason_in_his_history() {
+    use crate::world::folk::talks::{self, Reason};
+    let (mut w, ids) = team(6);
+    let (sid, room) = meeting(&mut w);
+    // Each man's sum of the lines' moods as the notes keep them (percent).
+    let mut kept: Vec<(u32, i32)> = ids.iter().map(|&id| (id, 0)).collect();
+    for (k, how) in [How::Reassured, How::Stung, How::Reassured].into_iter().enumerate() {
+        let r = crowd::expand(
+            &w,
+            &room,
+            Reading { hits: vec![Hit { on: group::ROOM, item: Item::Room, how }], ..Reading::default() },
+        );
+        let conv = said(sid, &format!("Line {k}."), r);
+        let t = conv.turn(&w, &room, &conv.said.reading);
+        for h in &t.hits {
+            if let Them::Player(id) = h.hit.on
+                && h.mood.abs() >= 0.005
+                && let Some(x) = kept.iter_mut().find(|x| x.0 == id)
+            {
+                x.1 += (h.mood * 100.0).round() as i32;
+            }
+        }
+        conv.apply(&mut w, &t);
+        if t.ends.is_some() {
+            break;
+        }
+    }
+    let today = w.today;
+    let mut felt = 0;
+    for &(id, v) in &kept {
+        let notes: Vec<_> = w.folk.moods.iter().find(|x| x.0 == id).map_or(Vec::new(), |x| x.1.clone());
+        assert!(!notes.iter().any(|n| n.1 == Reason::Talk as u8), "no line is a talk with you: {notes:?}");
+        let meeting: Vec<_> = notes.iter().filter(|n| n.0 == today && n.1 == Reason::FirstMeeting as u8).collect();
+        assert!(meeting.len() <= 1, "one reason for the meeting: {notes:?}");
+        if let Some(n) = meeting.first() {
+            assert_eq!(i32::from(n.2), v, "the meeting's lines, summed: {notes:?}");
+            felt += 1;
+        }
+        assert!(
+            !talks::reasons(&w, id).iter().any(|r| r.1.contains("a talk with you")),
+            "{:?}",
+            talks::reasons(&w, id)
+        );
+    }
+    assert!(felt > 2, "the meeting is in their history: {kept:?}");
+}
+
 #[test]
 fn a_position_room_meets_with_its_coach() {
     let (mut w, _) = team(6);

@@ -374,7 +374,9 @@ fn commitments_hold_their_places_against_transfers() {
 
 /// An AI staff whose commitments fill its roster can push its weakest one
 /// at a transfer's spot off for him (`portal_room`): only for a man who
-/// would play, only a commitment clearly below its class, never at your
+/// would play, only a commitment its own grade puts clearly below its
+/// class (never his stars: an unrated kid is not the weakest by default),
+/// never at your
 /// school, never by a loyal head coach, and the pull costs the program
 /// with his high school and the recruits reading the news. The screens'
 /// places next fall count the commitments as the portal's room does.
@@ -408,6 +410,24 @@ fn a_full_ai_staff_pushes_a_weak_commitment_off_for_a_transfer() {
         .take(3)
         .collect();
     assert_eq!(kids.len(), 3, "enough kids in the test world");
+    // Two kids the staff grades alike and well, unrated; one it grades well
+    // below them, though the services gave him four stars.
+    let (good, ceil) = {
+        let t = &w.people[kids[0]].player;
+        (t.attributes, t.ceilings)
+    };
+    let lower = |a: &crate::attributes::Attributes, by: f64| {
+        let mut a = *a;
+        for k in 0..crate::attributes::ATTRIBUTE_COUNT {
+            a.set_at(k, (a.at(k) - by).max(1.0));
+        }
+        a
+    };
+    let set_grade = |w: &mut World, k: usize, by: f64| {
+        let p = &mut w.people[k].player;
+        p.attributes = lower(&good, by);
+        p.ceilings = lower(&ceil, by);
+    };
     for (n, &k) in kids.iter().enumerate() {
         let p = &mut w.people[k];
         p.cal.signed = None;
@@ -415,8 +435,9 @@ fn a_full_ai_staff_pushes_a_weak_commitment_off_for_a_transfer() {
         p.cal.offers = vec![a];
         p.class_of = season;
         p.player.position = pos;
-        p.stars = if n == 2 { 2 } else { 4 };
+        p.stars = if n == 2 { 4 } else { 0 };
         p.camp_stars = p.stars;
+        set_grade(&mut w, k, if n == 2 { 18.0 } else { 0.0 });
     }
     let weak = kids[2];
     let hs = w.people[weak].hs;
@@ -459,13 +480,17 @@ fn a_full_ai_staff_pushes_a_weak_commitment_off_for_a_transfer() {
     assert!(loyal * 4 < pushed, "a loyal coach far less often: {loyal} against {pushed}");
     let pers = &mut w.coaches[head].personality;
     (pers.temper, pers.ambition, pers.loyalty) = (20.0, 20.0, 1.0);
-    // A class of equals has no commitment clearly below it to push.
-    w.people[weak].stars = 4;
-    w.people[weak].camp_stars = 4;
+    // A class the staff grades alike has no commitment clearly below it to
+    // push, even with the only unrated kid among four-stars.
+    set_grade(&mut w, weak, 0.0);
+    for &k in &kids {
+        let p = &mut w.people[k];
+        p.stars = if k == weak { 0 } else { 4 };
+        p.camp_stars = p.stars;
+    }
     let even = Held::of(&w, season);
     assert!(tries(&mut w, &even, PlayingTime::Starter).iter().all(Option::is_none), "no weak commitment");
-    w.people[weak].stars = 2;
-    w.people[weak].camp_stars = 2;
+    set_grade(&mut w, weak, 18.0);
 
     // The push: his commitment and offer go, and the program pays for it.
     let push0 = w.programs[a].story_push;

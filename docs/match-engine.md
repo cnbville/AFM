@@ -5028,6 +5028,35 @@ Under the 2019 kickoff (`AFM_YEAR=2019`) the two sides' luck now reads +0.105 (+
 
 **What it moved elsewhere.** The cover men's leave reaches punts and every level's returns: NFL punt returns 8.97 to 8.40 yards (real 9.5) and those of 20 or more 0.046 to 0.038 of punts (0.080); FBS kickoff returns 20.6 to 19.3 (from the 3 to the 9 20.5 to 19.2, real 22.3; from the end zone to the 2 24.9 to 22.8, real 23.8) and punt returns 9.84 to 9.21 (9.5); high school kickoff returns 13.9 to 13.4 (MaxPreps 16.8) and punt returns 10.4 to 9.9. These were short of real in their long returns before ("Return breakaways still short" in `GAPS.md`); the leave takes the coverage's blocked men back into the play, so what is left is the long run itself. The NFL's 2018-23 kickoff: from the goal line 27.1 to 25.1 yards (real 2022 25.1), from the 3 to the 9 20.1 to 19.1 (22.2).
 
+## Punt return men who hold up and run with their man (realism audit item 11, the field position leftovers, 2026-12-10)
+
+The ask: after the kickoff field position lane a score still gave the other side 10.2 yards more field than a punt (real 2025 7.4, nflverse), with punt returns too short and too alike and kickoff returns short of long ones. Real targets are nflverse's 2025 regular season: 827 punt returns, 10.2 yards, sd 12.7, 9.4% of 20 or more, quantiles 0/0/3/8/13/19/27/74 at 5/10/25/50/75/90/95/99%; 2,056 kickoff returns from the 35, 26.0 yards, sd 8.7, 4.2% of 40 or more, 16/18/22/25/29/33/38/57.
+
+**Why punts came back short.** On a returned punt the two jammers were on the gunners, but the other eight men of the return team stood in a band 8 to 16 yards in front of the catch, spread across the field in lanes, with nobody to block (`run_return`). The coverage's eight other men ran down free behind the gunners and through the band, so every return met the whole unit about 7 yards upfield: NFL returns bunched at 5 to 9 yards (25th to 75th percentile, real 3 to 13) with 3.8% of 20 or more. A real return team's front holds up the man across from it at the line and runs down the field with him, so it is on him when the ball comes down.
+
+**The fix.** Each return man but the returner and the jammers now starts with the cover man across from him (the same place in the unit, so the same lane): from half a yard in front of him to two behind, drawn evenly, and 0.05 yards farther behind a point of Speed the cover man has over him (`HOLD_UP_SPOT`, `HOLD_UP_SPEED`), running at his man's pace, half a yard inside him, and he blocks him man to man as the jammers block the gunners (`block_man`). Whether he is between his man and the ball when it comes down decides the rep, so a slow return unit against a fast coverage gets little.
+
+**Result** (`match_check nfl 2976 1`, the same games before and after; FBS and high school 2,000 games; sizes proposed, not confirmed):
+
+| | before | after | real |
+|---|---|---|---|
+| NFL punt returns, yards (returned, not fair caught) | 8.1 | 10.3 | 10.2 (2025), 9.9 (2024) |
+| their sd | 7.5 | 9.6 | 12.7 |
+| 5/10/25/50/75/90/95/99% | 2/4/5/7/9/12/16/41 | 3/4/6/8/11/19/26/57 | 0/0/3/8/13/19/27/74 |
+| 20 or more | 3.8% | 9.3% | 9.4% |
+| punt return touchdowns a team game | 0.005 | 0.009 | 0.012 |
+| drive start after a punt (yards to goal) | 78.4 | 77.3 | 76.5 |
+| drive start after a kickoff | 68.2 | 68.2 | 69.1 |
+| the two sides' luck, correlation | +0.205 | +0.170 | +0.041 |
+| a game's own luck (sd) | 11.47 | 11.52 | 12.59 |
+| NFL points a team game | 26.66 | 26.60 | |
+| FBS punt return average (the box's count) | 9.1 | 11.1 | 10.8 (2024), 12.8 (2025), cfbfastR |
+| high school punt return average | 9.6 | 12.8 | 14.3 (MaxPreps 2026) |
+| high school kick and punt return touchdowns a team game | 0.003 | 0.017 | 0.069 |
+
+The luck correlation's move is inside its noise on 2,976 games; the gap between the two drive starts is 9.1 yards (real 7.4). What is left on punts: no return is stopped at the catch (the bottom tenth of real returns gain nothing, the engine's 3 to 4 yards), and punts land inside the 20 42% of the time (real 39%).
+
+**Kickoffs, traced and stopped.** Kickoff returns are at real on average (26.5 yards) but bunch in the middle (21 to 31 yards from the 25th to the 75th percentile, real 22 to 29) and lack the long ones (40+ 2.2%, real 4.2%). Since the kickoff field position lane a cover man leaves a block in space once the returner is past the line and 3 yards to his side (`update_blocks`, `SPACE_BLOCK_LEAVE`); on a return the line is the catch, so he walks off any block, a sealed one too, the moment the returner steps up, the wall barely counts and the coverage converges before a seam can open. Two tries on the NFL test league, both stopped: the leave read only once the returner is within 5 or 10 yards of the cover man (31.3 and 30.8 yards, 40+ 10.7% and 9.3%), and also when the cover man is winning his block (30.9 to 31.5). Without any leave they go 31.6. So the blocks are the cause: held, a return blocker seals nearly every cover man under the NFL's setup zone, where real cover men get past the blocks and stop the returner about the 29, in front of the return team's own line. The fix is the block in space on kick units, its own lane (`GAPS.md`, "Kickoff return blocks are sealed or worthless"). `match_check nfl` prints both returns' quantiles against real now.
 ## The rest of the two sides' link, traced (realism audit item 11, 2026-12-10)
 
 The ask: after the kickoff lane the two sides' luck in an NFL game still moves together, so a game holds too little luck. Trace only, no fix; two attempts. Over main b2cdf22, `match_check nfl 2976 1` reads +0.205 (a game's luck 11.47, one side's 9.09). The real one, read the same way on nflverse's 2018-2025 regular seasons with each season's offense and defense, is +0.054. It is +0.051 in 2024-2025 alone (544 games), so the 2024 kickoff didn't lift the real link: the drive start after a kickoff that is still 2.9 yards too good against a punt's (10.2 yards better, real 7.4) can only be a small part.
@@ -5208,6 +5237,33 @@ The ask (agreed 2026-12-09, traced 2026-12-10 in `GAPS.md`): a receiver's route 
 Why: a better route runner now gets more room against zone at every spot, and his yards a route against zone rise 0.16 to 0.32 more than before. Against man he gains what he did (+0.23 to +0.61 yards). The X and Z still read a little under the typical man's separation against zone, because the passer now sends their targets deeper still, and separation falls with depth (3.9 yards at 0-9 air yards, 2.7 at 10-19, below). At double the size (0.024) their separation against zone moved only 0.02 to 0.09 more, so the even duel stays (`GAPS.md`, "Outside receivers' route running wins room against zone but their targets go deeper").
 
 The leagues (`match_check`, 8,000 games on seed 1, main then the lane): NFL points 26.99 to 27.22 a team game (real 22.51), yards an attempt 7.58 to 7.65, completions 67.6% to 67.8%, picks 0.718 to 0.711; FBS points 27.09 to 27.15, yards an attempt 8.06 to 8.08; high school 23.59 to 23.64 and 7.61 to 7.65. Separation by depth holds (NFL 0-9 air yards 3.91 to 3.93, 10-19 2.67 to 2.70, 20+ 2.73 to 2.80). The read is even for the typical pair, so the league moves only through the spread between men. Most of the NFL's +0.22 is the route runner's read (+0.15 with the deep man's old speed read kept; the speed read alone moved -0.02). Likely why it lifts the league rather than cancels: the feed and the passer's reads go to the open man, so a better route runner's gain is thrown to more than a poorer one's loss (not traced). NFL points already run 20% over real on the test league; that is the scoring lane's, not this one's.
+
+## Kick return blocks as a battle, traced (realism audit item 11, 2026-12-11)
+
+The ask: make the block in space on kick units a real battle, so kickoff returns spread as real ones do (nflverse 2025: 26.0 yards, sd 8.7, 13.6% under 20 yards, 4.2% of 40 or more, quantiles 16/19/22/25/29/33/38/56 at 5/10/25/50/75/90/95/99%), with FBS and high school checked. Two attempts, no fix landed, so the engine is unchanged. Every run is `match_check` on 1,000 games of seed 1 against main 42256fa on the same games; the trial code, its knobs and every run's output are in the project folder at `afm/kick-return-blocks/`.
+
+**What main's return blocks are.** A cover man walks off any block once the returner is past the catch and 3 yards to his side (`update_blocks`, `SPACE_BLOCK_LEAVE`), and his blocker lands on him again 0.15 to 0.3 seconds later (`kicking.rs`, `block_man`; `sim.rs`, `lands_block`). So each block is a cycle of leaves and grabs: 46 tries to land a block on an NFL kickoff return, 22% of them whiffs (FBS 23.5 tries, high school 12.8). Every level's returns rest on that cycle: NFL 26.4 yards (16.5% under 20, 40+ 2.1%), FBS 19.4, high school 13.4.
+
+**Attempt 1: the battle.** A return block starts by the two men's fit, not off a snap: the cover man's burst and read against the blocker's Blocking In Space, feet and hands, and the angle he meets him at (a blocker off the man's line to the ball gives up ground). Who is winning then moves by the blocker's power in space (Blocking In Space as his technique, on the run block's body) against the cover man's shed. A cover man comes off a block only when the runner is on his free side (more than 73 degrees off his blocker), at a 50% chance a tick, less the more the blocker has him (none when sealed). A cover man who comes off a block, or slips it at contact, has beaten his blocker: the blocker can't land on him again until he has his feet back and is between him and the ball, as with a climber a linebacker slipped. Read at any distance, the leave fired at contact (53% of blocks ended in 0.27 seconds) and NFL returns went 21.2 yards. Read with the runner within 5 yards of the cover man, the blocks behaved (leaves mostly 2.5 to 4 seconds after the catch, sheds 15%, pancakes 6%, 22% still sealed at the whistle), but the returns did not (the table).
+
+**Attempt 2: the contact.** With the grab cycle gone the contact decides the return: 29% of the tries to land a block whiff, and each whiff is a free cover man. `lands_block` counts a return blocker as set (6% whiffs) on only 9% to 17% of tries. A blocker sliding to stay on his man's line to the ball moves at up to 3 yards a second, and the speed across his face is read against his own heading, so a man running straight at a sliding blocker reads as crossing it (the other branch: 17%, plus 5% a yard a second across). Two trial fixes: the NFL setup-zone blocker who goes to get his man arrives under control (2.2 yards a second), and the whiff reads the two men's speed across the line between them. Whiffs fell only to 25% of tries, with 17% set.
+
+| | NFL yards | under 20 | 40+ | NFL kickoff return TDs a team game | FBS | high school | NFL punt returns |
+|---|---|---|---|---|---|---|---|
+| main (the grab cycle) | 26.4 | 16.5% | 2.1% | 0.008 | 19.4 | 13.4 | 10.1 |
+| attempt 1, the leave near the runner | 25.3 | 26.1% | 2.3% | 0.004 | 16.6 | 12.0 | 7.8 |
+| attempt 1, whiffs not beaten | 29.1 | 11.5% | 4.7% | 0.012 | 17.9 | 12.8 | 9.1 |
+| attempt 1, nothing beaten (the grab back) | 30.8 | 11.5% | 9.0% | 0.031 | 19.2 | 13.5 | 11.0 |
+| attempt 2 | 25.9 | 22.4% | 2.2% | 0.005 | 17.1 | 12.4 | 7.9 |
+| real | 26.0 (2025) | 13.6% | 4.2% | 0.011 | 19.5 (2024), 23.0 (2025) | 16.8 (MaxPreps) | 10.2 |
+
+**What it found.**
+- The wall holds only through the grab cycle: take it away and returns shorten at every level, FBS and high school most, since a cover man who slips or leaves a block is free for good. Put back, the battle's blocks hold too well under the NFL's setup zone (30.8 yards, 9% of 40 or more).
+- The open-field contact is the weak point: about one try in four whiffs. Real 2025 returns end short of the 25 16% of the time; with eight first contacts a return, that fits a whiff on about one in twenty if two in five freed men are in the returner's way (a rough estimate, not measured).
+- The punt hold-up's sizes (`HOLD_UP_SPOT`) rest on the cycle too: under the battle NFL punt returns fell from 10.1 to 7.8 yards; the hold-up man starting 1.5 yards in front to 1 behind (with the across read) brought them to 9.8.
+- Touchbacks stayed 24.6% to 25.5% in every run (real 21.2%), so the return blocks don't set them.
+
+**Next (proposed, not confirmed).** The contact in space as its own lane: `lands_block`'s set and across reads for a blocker who mirrors his man. Scrimmage's blocks in space (the climb to a linebacker, screens, the wall after a catch) share them, so the run game and screens need measuring with it. Then the battle above on top of it, and the punt hold-up spot sized again.
 
 ## Debug tools
 - `cargo run --release --bin tendency_check -- nfl|fbs|fcs|small|hs [games per arm] [seed] [spread|ends|fit|orders|levels|all|drift|centers] [keys]`: the tendency proofs; `drift` shows which tendency moves the league average (a comma list of keys runs one arm with those at the spread).
