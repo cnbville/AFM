@@ -288,7 +288,9 @@ pub struct Agent {
     /// he runs to it, where a man watching his receiver has to find it late.
     #[serde(default)]
     pub saw_throw: bool,
-    /// A rusher on a stunt waits until this time before he loops.
+    /// A rusher on a stunt waits until this time before he loops; a press
+    /// corner beaten clean at the line is off balance until it once his man
+    /// is off his release (`scrimmage::jam_at_line`).
     pub hold_until: f64,
     /// His run fit (plays and tactics topic 1): 0 none, 1 force (contain
     /// and turn it in), 2 fill his gap, 3 the alley from depth; the gap he
@@ -1415,6 +1417,11 @@ pub struct Notes {
     /// only (film tapes): the tape shows his tackling from it.
     #[serde(skip)]
     pub broke_down: Vec<u32>,
+    /// Every man whose angle to the ball carrier the chase read
+    /// (`Sim::pursue_cap`: his Play Recognition and Pursuit), on plays that
+    /// keep frames only (film tapes): the tape shows his pursuit from it.
+    #[serde(skip)]
+    pub chased: Vec<u32>,
     /// Every defender who had a second blocker on him (`update_blocks`, a
     /// block's helper), on plays that keep frames only (film tapes): his
     /// anchor holds a double team and is read only then (`anchor`).
@@ -4469,6 +4476,9 @@ impl<'a> Sim<'a> {
         };
         let a = &self.agents[i];
         let iq = 0.5 * a.a(Attr::PlayRecognition) + 0.5 * a.a(Attr::Pursuit) + angles;
+        if self.record.is_some() && !self.notes.chased.contains(&a.id) {
+            self.notes.chased.push(a.id);
+        }
         // The intercept point: where he can meet the runner at full speed.
         // Smart pursuers take most of that angle, others aim short of it.
         let rel = cp - a.pos;
