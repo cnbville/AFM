@@ -45,6 +45,7 @@ mod faces;
 mod facilities;
 mod fans;
 mod finder;
+mod floor;
 mod following;
 mod fortunes;
 mod foundations;

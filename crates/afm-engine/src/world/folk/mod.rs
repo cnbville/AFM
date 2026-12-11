@@ -671,6 +671,9 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
                 dialogue::college_calls(w, d);
                 dialogue::settle_calls(w, d);
                 persona::talk::recruit::day(w, d);
+                // A question a room asked you and you left open weighs on
+                // its men each week (group meetings GM2, item 3).
+                persona::floor::day(w, d);
             }
             // Your weekly health roll on Fridays (coach life CL1).
             you::evening(w, d);

@@ -1284,6 +1284,9 @@ pub enum Reason {
     /// You let his coach go (`staffing::fire`): the room's read of your
     /// call, beside the loss itself (`CoachLeft`) for a man close to him.
     CoachLetGo = 22,
+    /// A question his room asked you in a meeting that you left open: a
+    /// little each week he waits on your answer (group meetings GM2, item 3).
+    OpenQuestion = 27,
     // Live talks (the core declares them; the lanes that use them fill the
     // sizes). Their codes sit apart from the list above, so a reason a chips
     // lane adds there never takes one of their numbers in a save.
@@ -1321,6 +1324,7 @@ impl Reason {
             20 => Reason::PositionRoom,
             21 => Reason::Leaders,
             22 => Reason::CoachLetGo,
+            27 => Reason::OpenQuestion,
             40 => Reason::LieSeen,
             41 => Reason::HardballHeard,
             42 => Reason::RecruitLie,
@@ -1329,7 +1333,7 @@ impl Reason {
     }
     /// Every reason, each read back from its code by `from_u8`
     /// (`tests::talks_matter`: a code left out reads as a talk with you).
-    pub const ALL: [Reason; 25] = [
+    pub const ALL: [Reason; 26] = [
         Reason::Talk,
         Reason::PromiseKept,
         Reason::PromiseBroken,
@@ -1352,6 +1356,7 @@ impl Reason {
         Reason::PositionRoom,
         Reason::Leaders,
         Reason::CoachLetGo,
+        Reason::OpenQuestion,
         Reason::LieSeen,
         Reason::HardballHeard,
         Reason::RecruitLie,
@@ -1392,6 +1397,8 @@ impl Reason {
             (Reason::Leaders, false) => "didn't like your meeting with the team's leaders",
             (Reason::CoachLetGo, true) => "you let a coach he didn't rate go",
             (Reason::CoachLetGo, false) => "you let his coach go",
+            (Reason::OpenQuestion, true) => "you answered a question his room asked",
+            (Reason::OpenQuestion, false) => "still waiting on your answer to a question his room asked",
             (Reason::LieSeen, _) => "found out something you told him wasn't true",
             (Reason::HardballHeard, _) => "heard what you said about him in his contract talks",
             (Reason::RecruitLie, _) => "what you told him when you recruited him wasn't true",

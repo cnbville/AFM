@@ -157,6 +157,22 @@ One thread each. Every lane replays the team facet on the real model before it m
 
 **GM5 built 2026-12-11** (PR 1078, thread "Build group meetings lane GM5"; how it works in `docs/reference/how-it-works/live-talks.md`, "Group meetings GM5"). Its open details were taken under Cain's night proxy, listed below as "Proxy picks, GM5". Replayed on the real model (Claude Haiku 5.5) four times, with a new facet, the defensive line's room (`position_room`, and `position_won` once its coach has come round), and the team facet. The first run found the coach never spoke: the ear heard "you got pushed around in the run game" as each man's pride rather than the room's, and "Coach, what did you see from this group last year?" as a question to the room. So a line that reaches more than half the men counts as said to the room, and the ear is told the head coach calls his assistants "Coach" (picks 1 and 7). The third run found his card told him the coach had answered his question (a player's was on the table) and called the meeting a talk alone; both are off his card now.
 
+**GM2 built 2026-12-11** (thread "Build group meetings lane GM2"; how it works in `docs/reference/how-it-works/live-talks.md`, "Group meetings GM2"): items 1 to 3 and the proxy pick "a line to one man is his" below, in `world/folk/persona/floor.rs`. The night proxy's picks for what the items left open, each proposed, not confirmed (Cain to confirm):
+
+- **The room's own stakes, sized.** A coach you took over and haven't decided on weighs 0.8 x (0.75 + 0.5 x closeness) on the men he coaches, a coordinator 0.75 of that on his side. You, new, weigh 0.5 on every man for 45 days after you take over, fading to half, more for an ambitious man. At a college in the NIL era, the NIL money (and the revenue share where your school shares it) under the new staff weighs 0.45, more for a greedy man. A game lost weighs its point's size on the men who played and 0.6 of it on the rest. A teammate's suspension or team rule broken weighs half on the men at his spot, never on him.
+- **The chart is the room's question, a man's own job isn't.** "How the depth chart gets set from here, and whether every job is open" can be asked in front of the team; "where do I stand?" waits for your office.
+- **Asking again.** A man who already asked this meeting asks again at half, once for each question.
+- **His tone.** An edge the men behind him share, still with a player's respect for his head coach, when his trust in you is under 0.35 or his mood -0.35 or lower; plainly and at ease at trust 0.6 or more and mood -0.1 or more; else respectfully and directly.
+- **The floor closes** on a line that moves the meeting on (a request, a decision, an offer, a commitment, an invite, a threat or a goodbye); asking the room again opens it again.
+- **Held back** stays GM1's read (mood and how the line took him): a question the room shares is asked for the room and sends no one to your office.
+- **A dodge** costs each man who shares the question a room line's share, 0.5, of a dodge to his face.
+- **A question left open** is kept in a store of its own (`Memory.left`), and its weeks add to one dated reason a man (one entry in his history, not eight). In his one-on-one it is on his card at 0.9, and a line that takes it up answers it for him.
+- **An answer takes the question up** when it isn't a dodge and does something beyond a question, a hello or a goodbye, or lands on something narrower than the room as a whole. "Anything else?" heard as a sting on the team answers nothing (from the real-model replay).
+- **An answer for the whole staff.** When the question is about a coach you took over and your answer speaks of the whole staff ("every coach", "all the coaches", "this staff"), it answers every man's question about his own coach: it reaches each of them on his own group, no man asks about his own coach after it that meeting, and none of those questions is left open (from the real-model replay: "I'm meeting with every coach on this staff this week, and I'll tell you who's staying by Friday", then the quarterbacks asked about their coach).
+- **Never about his coach in front of him** (found merging with GM5, which puts your staff in the room). A man doesn't ask whether a coach you took over is staying with that coach in the room: in his position room, with the coach at the board, the question waits for your office; at a full team meeting, with your staff along the wall, the men waiting on their coaches ask one question about the staff as a whole ("what happens with the staff, and whether their coaches are staying on"), and any answer to it answers every man's coach.
+- **Other rooms.** Rooms that aren't your players' (parents, feeder coaches) keep GM1's floor.
+- **A line to one man** calls him by his first, last or full name at its head (at most three words before the first comma, colon or dash). The room's and the groups' hits move to him (a want of the room's on his own want, else his pride), unless the line has hits on him already, speaks to more than him ("all of you", "everybody", "the team", a group's call-out) or two men in the room share the name.
+
 ## Sizes (proposed, not confirmed)
 
 | What | Size |
@@ -166,6 +182,14 @@ One thread each. Every lane replays the team facet on the real model before it m
 | Questions an open floor yields | at most 3 in a full room, 5 in a small one |
 | An answer's share for each man who shares the question | `ROOM_WEIGHT` 0.5 of a line to him |
 | An open question's weight | -0.01 mood a week, up to 8 weeks |
+| A coach you haven't decided on, on his men | 0.8 x (0.75 + 0.5 x closeness); a coordinator 0.75 of it |
+| You, new, on every man | 0.5 for 45 days, fading to half |
+| The NIL money under a new staff | 0.45 |
+| A game lost, on a man who didn't play | 0.6 of the point |
+| A teammate's trouble, on his position room | half of it |
+| A man who already asked, asking again | half, once for each question |
+| A dodge, for each man who shares the question | 0.5 of a dodge to his face |
+| An open question on his card in a one-on-one | 0.9 |
 | Body language masking | 30% hidden per standard deviation of professionalism; noise 0.3 of the signal |
 | The lean from a typed meeting | `team_effect`'s factors; first meeting 1.0, later ones 0.5 less 0.22 a repeat |
 | Men who held back who come | trust 0.35 or more, at most 5, over 3 days |

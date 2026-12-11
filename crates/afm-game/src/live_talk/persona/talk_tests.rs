@@ -523,6 +523,77 @@ fn the_second_man_hears_what_the_first_man_said() {
     );
 }
 
+/// GM2: given the floor, the man the room's question weighs on most stands
+/// up and asks it for the men who share it; after your answer the next card
+/// knows it was answered, and the meeting's questions are each its own
+/// man's.
+#[test]
+fn the_floor_asks_the_rooms_question_and_the_next_card_knows_it_was_answered() {
+    let (mut g, f, ids) = team_game("gm2-floor", 8);
+    {
+        let w = g.world.as_mut().unwrap();
+        let p = w.seat.and_then(|s| s.program).unwrap();
+        for i in w.programs[p].roster.clone() {
+            let t = &mut w.people[i].player.personality.traits;
+            (t.ego, t.temper, t.leadership, t.professionalism) = (1, 1, 1, 20);
+        }
+        // A bold captain at receiver who trusts you and cares little for
+        // himself; the coaches you took over still waiting on your word.
+        let cap = afm_engine::world::folk::person(w, ids[0]).unwrap();
+        w.people[cap].trust = 0.9;
+        let t = &mut w.people[cap].player.personality.traits;
+        (t.ego, t.temper, t.leadership, t.professionalism, t.ambition, t.greed) = (20, 20, 20, 1, 1, 1);
+        w.programs[p].captains = vec![cap];
+        let mut s = Scene::new(afm_engine::world::folk::scene::Kind::Holdover, w.today.add(3), "Staff meeting");
+        s.a = u64::MAX;
+        afm_engine::world::folk::scene::add(w, s);
+    }
+    let sid = ok(&mut g, "people_team_talk", json!({}))["scene"].as_u64().unwrap() as u32;
+    ok(&mut g, "people_scene", json!({ "id": sid }));
+    f.push(EAR, Ok(ear(vec![act("question", "", "Nothing", "")], vec![], false)));
+    f.push(VOICE, Ok(voice("Coach, are you keeping our receivers coach? The guys want to know.", "")));
+    let v = say(&mut g, sid, "Any questions for me?");
+    assert_eq!(v["state"], "done", "{v}");
+    let cards: Vec<String> = f.asked().iter().filter(|r| r.label == VOICE).map(|r| r.user.clone()).collect();
+    assert_eq!(cards.len(), 1, "one man stands up: {cards:?}");
+    assert!(cards[0].contains("You stand up to ask the coach the question below for"), "{}", cards[0]);
+    assert!(cards[0].contains("want to know") || cards[0].contains("wants to know"), "{}", cards[0]);
+    let asker = {
+        let w = g.world.as_ref().unwrap();
+        let o = store::open(w, sid).expect("the meeting goes on");
+        let q = afm_engine::world::folk::persona::floor::on_table(o).expect("the room's question is on the table");
+        q.who
+    };
+    assert_eq!(asker, Them::Player(ids[0]));
+    // The room's ear card names the question on the table.
+    let hits = {
+        let w = g.world.as_ref().unwrap();
+        let s = scene_of(&g, sid);
+        let room = super::room_of(w, &s);
+        let (c, k) = super::super::group::ear(w, &s, &room, &super::parts(), "");
+        assert!(c.on_table.iter().any(|x| x.contains("asked, for the room")), "{:?}", c.on_table);
+        let tag = k.people.iter().find(|(_, x)| *x == asker).map(|x| x.0.clone()).expect("named on the card");
+        let name = &w.people[afm_engine::world::folk::person(w, ids[0]).unwrap()].name;
+        let pride =
+            c.items.iter().find(|i| i.text == format!("{name}'s pride")).map(|i| i.tag.clone()).expect("his pride");
+        vec![json!({"on": tag, "item": pride, "how": "reassured"})]
+    };
+    f.push(EAR, Ok(ear(vec![], hits, false)));
+    f.push(VOICE, Ok(voice("That's what we needed to hear, Coach.", "")));
+    let v = say(&mut g, sid, "He's staying. I like how he coaches you.");
+    assert_eq!(v["state"], "done", "{v}");
+    let cards: Vec<String> = f.asked().iter().filter(|r| r.label == VOICE).map(|r| r.user.clone()).collect();
+    let last = cards.last().unwrap();
+    assert!(
+        last.contains("answered the question you asked for your teammates") || last.contains("answered the question"),
+        "{last}"
+    );
+    assert!(!last.contains("He answered the question you asked him on your last line"), "{last}");
+    let w = g.world.as_ref().unwrap();
+    let o = store::open(w, sid).expect("the meeting goes on");
+    assert!(o.room_asks.iter().any(|a| a.on.is_some() && a.answered), "{:?}", o.room_asks);
+}
+
 /// GM1: the list is the room, seated by its rooms, each badge where the man
 /// stands after the meeting so far; ideas fit the moment.
 #[test]

@@ -272,7 +272,18 @@ impl Resolving for Conversation<'_> {
         // line, or none when a full room you asked stays quiet. The ear's
         // reading here already reaches each man (`crowd::expand`).
         let crowd = super::crowd::plays(room);
-        let voices = crowd.then(|| super::crowd::voices(w, scene(w, self.said.scene), room, reading, &open));
+        // The open floor (group meetings GM2): a room of your players asks
+        // you from what's at stake, and the question on the table is the
+        // room's.
+        let floor = if crowd {
+            super::floor::open(w, scene(w, self.said.scene), room, reading, &self.said.words, &open)
+        } else {
+            None
+        };
+        let voices = crowd.then(|| match &floor {
+            Some(f) => f.voices(w, scene(w, self.said.scene), room, reading),
+            None => super::crowd::voices(w, scene(w, self.said.scene), room, reading, &open),
+        });
         let him = voices.as_ref().and_then(|v| v.first).unwrap_or(him);
         // Who answers this line (talk arguments item 6, lane WA2): his
         // parent, a guardian or his agent beside him answers from what they
@@ -340,6 +351,12 @@ impl Resolving for Conversation<'_> {
                 leverage::judge(l, &wants, h)
             })
             .collect();
+        // Your answer to the room's question on the table reaches every man
+        // who shares it, as one group (group meetings GM2, item 2).
+        let judged = match floor.as_ref().and_then(|f| f.answers.as_ref().map(|q| (q, &f.reach))) {
+            Some((q, reach)) => super::floor::answer(q, reach, judged),
+            None => judged,
+        };
         let mut promise_k = 0usize;
         let mut facts: Vec<Stated> = Vec::new();
         // Questions in this line: a fresh one he answers gets somewhere; one
@@ -1180,7 +1197,12 @@ impl Resolving for Conversation<'_> {
         }
         if reading.dodged && on_table {
             t.dodged = true;
-            t.hits.push(hits::dodged(w, him));
+            // The room's question: a little with each man who shares it
+            // (group meetings GM2, item 2).
+            match super::floor::on_table(&open).filter(|_| crowd) {
+                Some(q) => t.hits.extend(super::floor::dodged(w, room, q)),
+                None => t.hits.push(hits::dodged(w, him)),
+            }
         }
         if facet == Facet::Other {
             hits::settle(&mut t.hits);
@@ -1314,6 +1336,18 @@ impl Resolving for Conversation<'_> {
         for a in t.his_asks.iter_mut() {
             a.gives = super::office::asks::his_gives(w, him, a.why.kind);
         }
+        // The room's question a man stands up to ask (group meetings GM2,
+        // item 1): his one ask on the line, for the men who share it.
+        if let Some(a) = floor.as_ref().and_then(|f| f.ask.as_ref()).filter(|_| t.ends.is_none()) {
+            t.his_asks.clear();
+            t.his_asks.push(HisAsk {
+                why: Want { kind: a.on.want(), weight: a.stake, met: false },
+                question: None,
+                asks: vec![a.words.clone()],
+                gives: Vec::new(),
+                terms: Vec::new(),
+            });
+        }
         match (facet, s) {
             (Facet::Recruit, Some(s)) => recruit::turn(w, s, reading, &mut t),
             (Facet::HsCall, Some(s)) => hs_call::turn(w, s, reading, &mut t),
@@ -1378,6 +1412,13 @@ impl Resolving for Conversation<'_> {
                 // 2026-11-16).
                 t.his_asks.clear();
             }
+        }
+        // The open floor (group meetings GM2): the room's question asked on
+        // this line while the talk goes on, and the one it answered with the
+        // men who share it.
+        if let Some(f) = &floor {
+            turned.asked = f.ask.clone().filter(|_| t.ends.is_none());
+            turned.answered = f.answered();
         }
         settle_words(w, him, &mut t);
         // Your own business pushed past the lead of a man who leads the
@@ -1454,6 +1495,11 @@ impl Resolving for Conversation<'_> {
             turned.faces = super::crowd::faces(w, room, reading, &past, staff_voice, him);
             t.say.tell.clear();
             t.crowd = Some(turned);
+        }
+        // A man who stands up to ask the room's question has the floor
+        // (GM2): no second man answers after him on that line.
+        if let Some(c) = t.crowd.as_mut().filter(|c| c.asked.is_some()) {
+            c.second = None;
         }
         if let Some(s) = s
             && s.kind == SceneKind::OneOnOne
@@ -1606,7 +1652,8 @@ impl Resolving for Conversation<'_> {
                 if p.kind != "ahead_of" {
                     p.against = None;
                 }
-                for x in super::crowd::covers(w, &room, p.to, &p.kind, him) {
+                let answered = t.crowd.as_ref().and_then(|c| c.answered.as_ref());
+                for x in super::floor::covers(w, &room, answered, p.to, &p.kind, him) {
                     if p.fact.is_some() {
                         make_fact(w, id, x, &p, &self.said.words, true);
                         continue;
@@ -1766,6 +1813,13 @@ impl Resolving for Conversation<'_> {
             Line { you: self.said.words.clone(), reading: self.said.reading.clone(), his: String::new() },
         );
         store::advance(w, id, &room, t, &self.said, point);
+        // The room's question this line answered is no longer open for the
+        // men it reached, and a one-on-one that took up a question his room
+        // left open closes it for him (group meetings GM2, item 3).
+        if let Some(a) = t.crowd.as_ref().and_then(|c| c.answered.as_ref()) {
+            super::floor::settle(w, a);
+        }
+        super::floor::heard(w, &t.hits);
         if (t.personal || t.closed)
             && let Some(o) = w.folk.live.persona.open.iter_mut().find(|o| o.scene == id)
         {
@@ -1844,10 +1898,17 @@ fn answers(w: &World, him: Them, open: &store::Open, reading: &Reading, t: &mut 
             }
             Act::Answer(Reply::Accept) => {
                 t.answered = true;
-                match &open.counter {
-                    Some(c) if c.request.is_some() && c.offer.is_none() => accepted = c.request.clone(),
-                    Some(c) => acts.push(Act::Offer(taken(w, him, c))),
-                    None => match his_ask_taken(w, him, open) {
+                match (&open.counter, super::floor::on_table(open)) {
+                    (Some(c), _) if c.request.is_some() && c.offer.is_none() => accepted = c.request.clone(),
+                    (Some(c), _) => acts.push(Act::Offer(taken(w, him, c))),
+                    // A yes to the room's question on the table (group
+                    // meetings GM2): the room hears it, not one man's ask.
+                    (None, Some(q)) => {
+                        let q = super::floor::question(&q.words);
+                        t.say.heard.push(format!("The room hears a yes to the question it asked: {q}"));
+                        t.settled.push(format!("the coach said yes to the room's question: {q}"));
+                    }
+                    (None, None) => match his_ask_taken(w, him, open) {
                         Some(o) => acts.push(Act::Offer(o)),
                         None => {
                             if let Some(k) = open.asking() {
@@ -1863,6 +1924,14 @@ fn answers(w: &World, him: Them, open: &store::Open, reading: &Reading, t: &mut 
             }
             Act::Answer(Reply::Refuse) => {
                 t.answered = true;
+                // A no to the room's question on the table (group meetings
+                // GM2) is the room's to hear.
+                if let (None, Some(q)) = (&open.counter, super::floor::on_table(open)) {
+                    let q = super::floor::question(&q.words);
+                    t.say.heard.push(format!("The room hears a no to the question it asked: {q}"));
+                    t.settled.push(format!("the coach said no to the room's question: {q}"));
+                    continue;
+                }
                 let what = match &open.counter {
                     Some(c) => c.asks.join(", "),
                     None => open.asking().map(|k| super::wanting::want_words(k).to_string()).unwrap_or_default(),
@@ -2381,6 +2450,11 @@ pub fn end(w: &mut World, id: u32) {
         .filter(|o| o.lines > 0 && super::crowd::plays(&o.room) && super::gameday::group::is_group(&s))
         .map(|o| super::crowd::summary(w, o))
         .unwrap_or_default();
+    // The room's questions you left open stay with the men who share them
+    // (group meetings GM2, item 3).
+    if let Some(o) = store::open(w, id).filter(|o| super::crowd::plays(&o.room)).cloned() {
+        super::floor::leave(w, &o);
+    }
     match Facet::of(&s) {
         _ if s.kind == SceneKind::OneOnOne => {
             let pid = s.a as u32;
