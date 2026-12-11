@@ -193,6 +193,9 @@ fn stay_on_him_is_the_seats_coachs_word() {
     let s = scene::answer(&mut w, sid, 401).unwrap();
     assert!((w.people[i].mood - mood - 0.03).abs() < 1e-4, "{mood} -> {}", w.people[i].mood);
     assert!(s.outcome.iter().any(|o| o == "His position coach stays on him."), "{:?}", s.outcome);
+    // In his history it is his coach's word, not a talk with you.
+    let why = w.folk.moods.iter().find(|x| x.0 == id).and_then(|x| x.1.last()).map(|n| n.1);
+    assert_eq!(why, Some(crate::world::folk::talks::Reason::StaffWord as u8));
 }
 
 #[test]

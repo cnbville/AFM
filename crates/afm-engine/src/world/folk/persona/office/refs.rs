@@ -18,11 +18,13 @@ use super::super::ear::{Act, Reading, Turn};
 use super::super::knows::{Answer, Known, Source, Topic};
 use crate::world::World;
 use crate::world::coach::{Employer, GROUP_COUNT};
-use crate::world::folk::cast::{CastRef, Role as CastRole};
+use crate::world::folk::cast::{self, CastRef, Role as CastRole};
 use crate::world::folk::coach_look::{self, AMBITION, Asked};
 use crate::world::folk::network::{self, Other, Whom};
 use crate::world::folk::scene::{self, Kind, Scene, Who};
+use crate::world::folk::voice::{self, Facts, Pen, Speaker};
 use crate::world::folk::{self as folk, Team};
+use crate::world::pronoun::Pro;
 
 /// A reference as a person: C43's source as the talk holds him.
 pub fn them(w: &World, src: coach_look::Source) -> Them {
@@ -111,7 +113,9 @@ fn facet_words(f: usize) -> &'static str {
     }
 }
 
-/// Seasons two coaches shared a staff, and whether `a` was `b`'s boss.
+/// Seasons two coaches shared a staff, and whether `a` was `b`'s boss. A
+/// graduate assistant's or analyst's post counts: his head coach and his
+/// athletic director know him.
 fn shared(w: &World, a: usize, b: usize) -> (u32, bool) {
     let spans = |c: usize| {
         let co = &w.coaches[c];
@@ -122,6 +126,9 @@ fn shared(w: &World, a: usize, b: usize) -> (u32, bool) {
             .collect();
         if let Some(j) = co.job {
             v.push((j.employer, j.since, w.year, j.role == crate::world::coach::Role::HeadCoach));
+        }
+        if let Some(j) = co.junior_now() {
+            v.push((j.employer, j.since, w.year, false));
         }
         v
     };
@@ -170,6 +177,7 @@ pub fn agenda(w: &World, him: Them, c: usize) -> Option<(f32, f32, f64)> {
         Them::Cast(r, _) if r.role == CastRole::AthleticDirector => {
             let Team::College(p) = r.team else { return None };
             let there = co.job.is_some_and(|j| j.employer == Employer::College(p))
+                || co.junior_now().is_some_and(|j| j.employer == Employer::College(p))
                 || co.history.iter().any(|s| s.employer == Employer::College(p));
             if !there {
                 return None;
@@ -180,7 +188,9 @@ pub fn agenda(w: &World, him: Them, c: usize) -> Option<(f32, f32, f64)> {
         _ => return None,
     };
     let honesty = super::super::makeup::makeup(w, him).honesty;
-    let u = folk::roll(w, 0x4E58 ^ c as u64, w.today.0 as u64) as f32;
+    // His own draw for the day: two people you call the same day aren't
+    // straight with you by the same luck.
+    let u = folk::roll(w, 0x4E58 ^ c as u64 ^ super::super::makeup::key(him).rotate_left(23), w.today.0 as u64) as f32;
     let straight = (0.25 + 0.4 * warm + 0.25 * honesty as f32 / 20.0 + 0.2 * u).clamp(0.0, 1.0);
     let lean = keep * (1.0 - straight) * 3.0;
     Some((straight, lean, eye))
@@ -254,6 +264,189 @@ pub fn knows(w: &World, him: Them, topic: Topic, about: Option<Them>) -> Vec<Kno
     }]
 }
 
+/// The bank's parts an honest read is worded from (references.txt).
+pub const PARTS: [&str; 10] = [
+    "ref.honest.open.top",
+    "ref.honest.open.good",
+    "ref.honest.open.fine",
+    "ref.honest.open.poor",
+    "ref.honest.best.top",
+    "ref.honest.best.good",
+    "ref.honest.worst.weak",
+    "ref.honest.worst.poor",
+    "ref.honest.wants.high",
+    "ref.honest.wants.low",
+];
+
+/// He or she for a reference.
+pub fn pronoun(w: &World, him: Them) -> Pro {
+    match him {
+        Them::Coach(k) => crate::world::pronoun::coach(w, k),
+        Them::Cast(r, _) => Pro { she: cast::get(w, r).she },
+        _ => Pro::HE,
+    }
+}
+
+/// How a reference's take on the man reads against the coaches he knows
+/// at the man's level, in that level's spread (`coach::level_ability`):
+/// the whole man, the best side he has seen of him, the worst. Proposed,
+/// not confirmed.
+const TAKE_TOP: f64 = 1.3;
+const TAKE_GOOD: f64 = 0.3;
+const TAKE_FINE: f64 = -0.9;
+const BEST_TOP: f64 = 1.7;
+const BEST_GOOD: f64 = 0.6;
+const WORST_WEAK: f64 = -0.6;
+const WORST_POOR: f64 = -1.5;
+/// Where he's headed, when it shows: ambition on its own 1-20 (the
+/// world's coaches around 10, 3.5 apart). Proposed, not confirmed.
+const WANTS_HIGH: f64 = 14.0;
+const WANTS_LOW: f64 = 6.5;
+
+/// The level the man coaches at now (his job, his junior post, else his
+/// last job): its typical coach and how far apart its coaches are.
+fn level_at(w: &World, c: usize) -> (f64, f64) {
+    let co = &w.coaches[c];
+    let e =
+        co.job.map(|j| j.employer).or(co.junior_now().map(|j| j.employer)).or(co.history.last().map(|s| s.employer));
+    let tier = e.map_or(crate::world::coach::CoachTier::Fcs, |e| crate::world::staff::employer_tier(w, e));
+    crate::world::coach::level_ability(tier)
+}
+
+/// The sides of the man a reference has seen (`coach_look::FACETS`'s
+/// indexes). A coach who worked beside him: his room (the group he came
+/// up in and the one he coaches now), his scheme, his calls and his game
+/// when he runs a side, his drive, his discipline, how he is with players,
+/// how he changes with the game and, at a college, his recruiting. An
+/// athletic director: the man around the building, his drive, discipline,
+/// players, recruiting and who he knows.
+fn seen(w: &World, him: Them, c: usize) -> Vec<usize> {
+    use crate::world::coach::Role as Job;
+    if matches!(him, Them::Cast(..)) {
+        return vec![11, 12, 13, 14, 15];
+    }
+    let co = &w.coaches[c];
+    let mut v = vec![co.came_up as usize];
+    let room = co
+        .job
+        .and_then(|j| match j.role {
+            Job::PositionCoach(g) => Some(g),
+            _ => None,
+        })
+        .or(co.junior_now().map(|j| j.group));
+    if let Some(g) = room.filter(|g| *g != co.came_up) {
+        v.push(g as usize);
+    }
+    v.push(8);
+    let role = co.job.map(|j| j.role).or(co.history.last().map(|s| s.role));
+    if matches!(role, Some(Job::HeadCoach | Job::OffensiveCoordinator | Job::DefensiveCoordinator)) {
+        v.extend([10, 9]);
+    }
+    v.extend([11, 12, 13, 16]);
+    let at =
+        co.job.map(|j| j.employer).or(co.junior_now().map(|j| j.employer)).or(co.history.last().map(|s| s.employer));
+    if matches!(at, Some(Employer::College(_))) {
+        v.push(14);
+    }
+    v
+}
+
+/// A side of the man as a reference names it: "He's really good at
+/// {what}."
+fn what(f: usize) -> &'static str {
+    match f {
+        0 => "coaching quarterbacks",
+        1 => "coaching running backs",
+        2 => "coaching receivers",
+        3 => "coaching the offensive line",
+        4 => "coaching the defensive line",
+        5 => "coaching linebackers",
+        6 => "coaching the secondary",
+        7 => "coaching the kicking game",
+        8 => "putting a scheme together",
+        9 => "managing a game",
+        10 => "calling plays",
+        11 => "getting players to play hard",
+        12 => "keeping a room in line",
+        13 => "connecting with players",
+        14 => "recruiting",
+        15 => "working the phones",
+        _ => "adjusting when things change",
+    }
+}
+
+/// A reference's honest read of the whole man in his own words (C43's
+/// honest read, asked from his Ratings tab): his take on him against the
+/// coaches he knows at the man's level, the best side he has seen of him
+/// and the worst when it lags, and where he's headed when it shows. Each
+/// comes from his own read of that side (`read`: his eye and his agenda),
+/// so two people who know the man tell you different things, and the
+/// wording comes from the bank (`ref.honest.*`), so it doesn't go stale.
+/// None when he never worked with him, or the bank has nothing he can say.
+pub fn honest_words(w: &mut World, him: Them, c: usize) -> Option<String> {
+    let reads: Vec<(usize, f64)> =
+        seen(w, him, c).into_iter().filter_map(|f| read(w, him, c, f).map(|r| (f, r))).collect();
+    let best = *reads.iter().max_by(|a, b| a.1.total_cmp(&b.1))?;
+    let worst = *reads.iter().min_by(|a, b| a.1.total_cmp(&b.1))?;
+    let (mean, sd) = level_at(w, c);
+    let z = |r: f64| (r - mean) / sd;
+    let take = z(reads.iter().map(|x| x.1).sum::<f64>() / reads.len() as f64);
+    let mut parts: Vec<(&str, Option<usize>)> = vec![(
+        match take {
+            x if x >= TAKE_TOP => "ref.honest.open.top",
+            x if x >= TAKE_GOOD => "ref.honest.open.good",
+            x if x >= TAKE_FINE => "ref.honest.open.fine",
+            _ => "ref.honest.open.poor",
+        },
+        None,
+    )];
+    match z(best.1) {
+        x if x >= BEST_TOP => parts.push(("ref.honest.best.top", Some(best.0))),
+        x if x >= BEST_GOOD => parts.push(("ref.honest.best.good", Some(best.0))),
+        _ => {}
+    }
+    if worst.0 != best.0 {
+        match z(worst.1) {
+            x if x <= WORST_POOR => parts.push(("ref.honest.worst.poor", Some(worst.0))),
+            x if x <= WORST_WEAK => parts.push(("ref.honest.worst.weak", Some(worst.0))),
+            _ => {}
+        }
+    }
+    match read(w, him, c, AMBITION) {
+        Some(a) if a >= WANTS_HIGH => parts.push(("ref.honest.wants.high", None)),
+        Some(a) if a <= WANTS_LOW => parts.push(("ref.honest.wants.low", None)),
+        _ => {}
+    }
+    let role = match him {
+        Them::Coach(k) => {
+            let co = &w.coaches[c];
+            let now = co.job.map(|j| j.employer).or(co.junior_now().map(|j| j.employer));
+            if now.is_some_and(|e| coach_look::boss_of(w, e) == Some(k)) || shared(w, k, c).1 { "boss" } else { "mate" }
+        }
+        _ => "ad",
+    };
+    let who = match him {
+        Them::Coach(k) => Speaker::coach(w, k),
+        Them::Cast(r, _) => Speaker::cast(w, &cast::get(w, r)),
+        _ => return None,
+    };
+    let seed = w.today.0 as u64 ^ (c as u64) << 20 ^ super::super::makeup::key(him).rotate_left(29);
+    let mut pen = Pen::take(w, seed);
+    let mut said: Vec<String> = Vec::new();
+    for (key, f) in parts {
+        let mut facts = Facts::new().with("role", role);
+        if let Some(f) = f {
+            facts.set("what", what(f));
+        }
+        if let Some(x) = pen.part(key, &who, &facts) {
+            said.push(x);
+        }
+    }
+    pen.put(w);
+    let text = voice::tidy(&said.join(" "));
+    (!text.is_empty()).then_some(text)
+}
+
 /// After a line on a reference call: each question he answered about the
 /// coach goes on the coach's page as an honest read of its facets (a
 /// partial answer the first only), with his straightness and lean.
@@ -263,6 +456,13 @@ pub fn after(w: &mut World, id: u32, him: Them, reading: &Reading, t: &Turn) -> 
         return Vec::new();
     }
     let label = super::super::talk::channels::name(w, him);
+    // Who he is as a source (`coach_look::Source::code`), from the call's
+    // own record of him (`start`).
+    let src = if s.b >> 40 == 1 {
+        coach_look::Source::Ad((s.b >> 16 & 0xFF_FFFF) as usize, (s.b & 0xFFFF) as i32).code()
+    } else {
+        coach_look::Source::Coach(s.b as usize).code()
+    };
     let questions = reading.acts.iter().filter_map(|a| match a {
         Act::Question { topic, about, .. } => Some((*topic, *about)),
         _ => None,
@@ -287,6 +487,7 @@ pub fn after(w: &mut World, id: u32, him: Them, reading: &Reading, t: &Turn) -> 
                 lean,
                 words,
                 facet: Some(f as u8),
+                src: src.clone(),
             });
         }
         if !fs.is_empty() {

@@ -98,6 +98,7 @@ mod jan1;
 mod job_change;
 mod job_people;
 mod kick_game;
+mod kick_read;
 mod kick_units;
 mod lane7;
 mod lane9;

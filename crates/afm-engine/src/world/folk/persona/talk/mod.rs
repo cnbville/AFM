@@ -1275,11 +1275,21 @@ impl Resolving for Conversation<'_> {
             } else {
                 t.speaker = Some((him, super::room::Seat::Listener));
                 // Asked in front of the whole team, the rest keep it for
-                // later: no second man stands up after the leader.
+                // later: no second man stands up after the leader. The
+                // second man answers the first man's lean (group meetings
+                // GM1).
                 let floor = super::crowd::asks_room(reading) && super::crowd::big(room);
-                turned.second =
-                    super::crowd::second(w, room, &t.hits, him).filter(|x| !floor && !turned.walked.contains(x));
+                turned.lean = super::crowd::lean(room, &t.hits, him, v.own);
+                turned.second = super::crowd::second(w, room, &t.hits, him, turned.lean)
+                    .filter(|x| !floor && !turned.walked.contains(x));
             }
+            // The room's sounds (GM1): its answer together, a laugh, a short
+            // call; never from the men who answer the line.
+            let past = s.map(super::crowd::narration).unwrap_or_default();
+            let skip: Vec<Them> = v.first.into_iter().chain(turned.second).collect();
+            let sounds = super::crowd::sounds(w, room, &open, &t, reading, &self.said.words, &past, &skip);
+            turned.sounds = sounds.lines;
+            turned.together = sounds.together;
             t.say.tell.clear();
             t.crowd = Some(turned);
         }
@@ -1385,7 +1395,8 @@ impl Resolving for Conversation<'_> {
                 let now = super::makeup::trust(w, h.hit.on) as f32;
                 w.folk.mine.set_trust(super::makeup::key(h.hit.on), (now + h.trust).clamp(0.0, 1.0));
             }
-            // In a group talk every man's mood lands at once (lane N5d).
+            // In a group talk every man's mood lands at once (lane N5d), in
+            // one dated reason for the meeting (`room_reason`).
             if h.hit.on == him && !matches!(room.channel, super::room::Channel::Group(_)) {
                 if let Some(sc) = w.folk.scenes.iter_mut().find(|x| x.id == id) {
                     sc.f[0] += h.trust;
@@ -1395,7 +1406,7 @@ impl Resolving for Conversation<'_> {
                     }
                 }
             } else {
-                talks::mood_event(w, pid, talks::Reason::Talk, h.mood);
+                talks::room_mood(w, pid, room_reason(&s, &room), h.mood);
             }
         }
         // Open promises this line went back on (talk replies item 6): broken
@@ -1593,7 +1604,12 @@ impl Resolving for Conversation<'_> {
             {
                 o.room.present.retain(|p| !c.walked.contains(&p.who));
             }
-            super::crowd::held(w, &c.held);
+            if let Some(x) = super::crowd::held(w, &c.held)
+                && let Some(o) = w.folk.live.persona.open.iter_mut().find(|o| o.scene == id)
+                && !o.coming.contains(&x)
+            {
+                o.coming.push(x);
+            }
         }
         // The promises this line made stay "earlier in this talk" on his
         // card, out of his history with you, until the talk ends (item 5).
@@ -1617,6 +1633,21 @@ impl Resolving for Conversation<'_> {
         if t.ends.is_some() {
             end(w, id);
         }
+    }
+}
+
+/// The dated reason a room's lines leave on each man in it
+/// (`talks::room_mood`), named for the meeting: your first team meeting,
+/// your team talk, a position room, the leaders. A man in someone else's
+/// one-on-one keeps "a talk with you".
+fn room_reason(s: &Scene, room: &Room) -> talks::Reason {
+    use super::room::{Channel, Group};
+    match room.channel {
+        Channel::Group(Group::Team) if s.kind == SceneKind::TeamMeeting => talks::Reason::FirstMeeting,
+        Channel::Group(Group::Team) => talks::Reason::TeamTalk,
+        Channel::Group(Group::Position(_)) => talks::Reason::PositionRoom,
+        Channel::Group(Group::Council) => talks::Reason::Leaders,
+        _ => talks::Reason::Talk,
     }
 }
 
@@ -2157,6 +2188,12 @@ pub fn end(w: &mut World, id: u32) {
     if s.done {
         return;
     }
+    // A room's summary, however the meeting ends (group meetings GM1): read
+    // from its talk before the talk closes.
+    let summary: Vec<String> = store::open(w, id)
+        .filter(|o| o.lines > 0 && super::crowd::plays(&o.room) && super::gameday::group::is_group(&s))
+        .map(|o| super::crowd::summary(w, o))
+        .unwrap_or_default();
     match Facet::of(&s) {
         _ if s.kind == SceneKind::OneOnOne => {
             let pid = s.a as u32;
@@ -2175,6 +2212,9 @@ pub fn end(w: &mut World, id: u32) {
         // meeting's own picks with the talk over (`wrap`).
         Facet::Other if wrap::kept_open(s.kind) => {
             wrap::close(w, id);
+            if let Some(sc) = w.folk.scenes.iter_mut().find(|x| x.id == id) {
+                sc.outcome.extend(summary);
+            }
             return;
         }
         Facet::Other => {
@@ -2183,6 +2223,7 @@ pub fn end(w: &mut World, id: u32) {
             }
         }
     }
+    s.outcome.extend(summary);
     w.folk.scenes[k] = s;
     store::close(w, id);
 }
