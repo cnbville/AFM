@@ -74,6 +74,9 @@
      "act": "claim",
      "claim": "offers",
      "speaks_to": "c2|c3|c1"
+    },
+    {
+     "act": "decline"
     }
    ],
    "may": [
@@ -143,6 +146,49 @@
     {
      "act": "claim",
      "claim": "ranking"
+    }
+   ]
+  },
+  {
+   "text": "Honestly, you won't start as a freshman here. Both of our starting corners come back next year.",
+   "acts": [
+    {
+     "act": "claim",
+     "claim": "role|depth_rank|snaps_share|ahead_of_him"
+    }
+   ],
+   "may": [
+    {
+     "act": "claim"
+    }
+   ]
+  },
+  {
+   "text": "We're not a playoff team yet, and I won't sell you that we are.",
+   "acts": [],
+   "may": [
+    {
+     "act": "claim"
+    }
+   ],
+   "hits": [
+    {
+     "item": "c3",
+     "how": "stung|doubted"
+    }
+   ]
+  },
+  {
+   "text": "I won't promise you a starting job. Nobody earns one over the phone.",
+   "acts": [
+    {
+     "act": "decline",
+     "what": "start"
+    }
+   ],
+   "may": [
+    {
+     "act": "claim"
     }
    ]
   },

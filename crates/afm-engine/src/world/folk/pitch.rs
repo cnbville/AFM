@@ -1568,6 +1568,14 @@ fn straight_on(w: &mut World, s: &mut Scene, t: &Talk, mut st: St, g: Group, pt:
     }
     s.outcome
         .push(format!("{}: you were straight with him. No pull, and he believes your word a little more.", g.name()));
+    // Honesty that costs you builds his trust, on the same rule as a line
+    // (talk arguments item 8): once a kind a year, when he weighs it.
+    if care(w, t)[g as usize] >= super::persona::talk::honest::HARD_CARE {
+        let kind = super::persona::talk::honest::Kind::of(g);
+        if !super::persona::talk::honest::chip(w, s, kind).is_empty() {
+            s.outcome.push(format!("{}: it cost you, and he trusts you a little more for it.", g.name()));
+        }
+    }
     next_beat(w, s, t, st);
 }
 
@@ -2768,6 +2776,68 @@ pub fn straight_typed(w: &mut World, s: &mut Scene, g: Group, kind: Option<Kind>
     if let Some(pt) = kind.and_then(|k| sheet.get(k)).cloned() {
         w.folk.talked.note_in(today, s.id, t.id, &pt, false, "straight");
     }
+}
+
+/// Whether being straight with him on group `g` is true (talk arguments
+/// item 8): your proof there is weak next to his list, or you have none
+/// (the chip's "be straight"); on his playing time also when the room at
+/// his spot isn't open to a newcomer (as many men staying as it has
+/// starting places), or when your staff plans no starting job for a
+/// transfer.
+pub fn straight_backed(w: &World, s: &Scene, g: Group) -> bool {
+    let Some(t) = talk(w, s) else { return false };
+    if g == Group::PlayingTime && place_shut(w, s) {
+        return true;
+    }
+    claims::recruit(w, t.i, t.j, t.ear)
+        .points
+        .iter()
+        .filter(|p| p.known && matches!(p.kind.family(), Family::Pitch(_)) && p.kind.group() == Some(g))
+        .filter_map(|p| p.tier())
+        .max()
+        .is_none_or(|x| x == Tier::Weak)
+}
+
+/// Whether the place at his spot is shut to him as a newcomer, as he can
+/// see it (talk arguments item 8): the room has as many men staying as it
+/// has starting places, or your staff plans no starting job for a
+/// transfer.
+pub fn place_shut(w: &World, s: &Scene) -> bool {
+    let Some(t) = talk(w, s) else { return false };
+    if t.transfer {
+        return crate::world::recruiting::portal_place(w, t.i, t.j).is_some_and(|x| x.0 != PlayingTime::Starter);
+    }
+    claims::recruit(w, t.i, t.j, t.ear).get(Kind::Room).is_some_and(|p| {
+        let n = |k: &str| p.get(k).and_then(|v| v.parse::<i64>().ok());
+        matches!((n("staying"), n("starters")), (Some(a), Some(b)) if a >= b)
+    })
+}
+
+/// A promise of `kind` you won't make him (talk arguments item 8), in its
+/// words, when you couldn't have backed it: it doesn't look likely from
+/// the room at his spot (`likely` under `bar`), or for a transfer your
+/// staff's plan for him doesn't hold it. None when you could have, when
+/// his case already holds that promise from you, or for a kind this talk
+/// can't promise.
+pub fn unbacked(w: &World, s: &Scene, kind: &str, bar: f64) -> Option<String> {
+    let t = talk(w, s)?;
+    if t.transfer {
+        let k = transfer_kind(kind)?;
+        if portal::promised(w, t.id).is_some_and(|x| x.0 == k) {
+            return None;
+        }
+        let (role, ..) = crate::world::recruiting::portal_place(w, t.i, t.j)?;
+        let holds = match k {
+            0 => role == PlayingTime::Starter,
+            _ => matches!(role, PlayingTime::Starter | PlayingTime::Rotation),
+        };
+        return (!holds).then(|| if k == 0 { "a starting job".into() } else { "a real role".into() });
+    }
+    let (k, parts) = promise_parts(w, s, kind)?;
+    if case::of(&w.people[t.i], t.j).is_some_and(|c| c.promise == k as u8 + 1) {
+        return None;
+    }
+    (parts.likely < bar).then(|| k.words(w.people[t.i].player.position))
 }
 
 /// The exchanges this talk still has for your points (a call 3, a

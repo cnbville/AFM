@@ -91,8 +91,22 @@ pub fn check(w: &World, s: &Scene, stated: &Stated) -> Truth {
 pub fn read(w: &World, s: &Scene, f: &Stated) -> Found {
     let Some((i, id, j, transfer)) = who(w, s) else { return Found::UNKNOWN };
     let v = f.value.to_lowercase();
-    // Where he will stand is a promise about what he'll see.
     if STANDING.contains(&f.kind.as_str()) && (f.about.is_none() || f.about == Some(id)) {
+        // Who comes back at his spot, said as a number: the public roster.
+        // It was read as where he'd stand, a promise of a role (lane WA3).
+        if f.about.is_none()
+            && let Some(t) = room(w, i, j, &v)
+        {
+            return Found::now(t);
+        }
+        // Words that shut him out of the place ("you won't start as a
+        // freshman", "behind two juniors") are a hard truth about his role,
+        // checked on the room at his spot as he can see it: never a promise
+        // of a start (talk arguments item 8).
+        if shut_out(&v) {
+            return Found::now(truth(crate::world::folk::pitch::place_shut(w, s)));
+        }
+        // Where he will stand is a promise about what he'll see.
         return Found::now(Truth::Later);
     }
     let his = f.about.is_none() || f.about == Some(id);
@@ -100,10 +114,6 @@ pub fn read(w: &World, s: &Scene, f: &Stated) -> Found {
         "record" => record(w, i, j, &v).map_or(Found::UNKNOWN, Found::now),
         "nil_amount" | "money" if his => money(w, i, j, transfer, &v),
         "status" => f.about.and_then(|a| status(w, i, j, a, &v)).map_or(Found::UNKNOWN, Found::now),
-        // Who comes back at his spot, said as a number: the public roster.
-        "depth_rank" | "role" | "snaps_share" if f.about.is_none() => {
-            room(w, i, j, &v).map_or(Found::UNKNOWN, Found::now)
-        }
         // His own standing, which he knows as well as anyone (talk
         // arguments item 2): his offers, his ranking, his own season. Who
         // is after him is the same record (the schools that offered him
@@ -118,6 +128,17 @@ pub fn read(w: &World, s: &Scene, f: &Stated) -> Found {
         "young_players" => young(w, i, j, &v).map_or(Found::UNKNOWN, Found::now),
         _ => Found::UNKNOWN,
     }
+}
+
+/// Words that shut a recruit out of the place a standing claim names: a
+/// "not" ("won't start"), a man ahead of him, a redshirt, a backup's job,
+/// or a drop down the room (`truth::DEMOTION`). Proposed, not confirmed.
+pub fn shut_out(v: &str) -> bool {
+    let t = tokens(&v.to_lowercase());
+    let no = t.iter().any(|x| {
+        matches!(x.as_str(), "not" | "never" | "cannot" | "behind" | "redshirt" | "backup") || x.ends_with("n't")
+    });
+    no || crate::world::folk::claims::truth::demotion(v)
 }
 
 /// The words of a fact, lower case, letters and digits only.

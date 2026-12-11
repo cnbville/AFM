@@ -1003,6 +1003,8 @@ fn way(how: Option<How>, v: f32) -> Way {
         (Some(How::Staked), false) => w("didn't sell {}", "isn't buying it", "aren't buying it"),
         (Some(How::Pressed), true) => w("got through to {}", "takes the challenge", "take the challenge"),
         (Some(How::Pressed), false) => w("put {} on notice", "feels the heat", "feel the heat"),
+        // A recruit's hard truth (talk arguments lane WA3); no room hears one.
+        (Some(How::Straight), _) => w("leveled with {}", "nods", "nod"),
         (None, true) => w("landed with {}", "is with you", "are with you"),
         (None, false) => w("didn't land with {}", "isn't sold", "aren't sold"),
     }
@@ -1508,6 +1510,7 @@ fn him_words(how: Option<How>, v: f32) -> &'static str {
         (Some(How::Staked), false) => "didn't sell him",
         (Some(How::Pressed), true) => "got through to him",
         (Some(How::Pressed), false) => "put him on notice",
+        (Some(How::Straight), _) => "leveled with him",
         (None, true) => "landed with him",
         (None, false) => "didn't land with him",
     }

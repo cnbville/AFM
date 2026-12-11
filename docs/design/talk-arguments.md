@@ -6,6 +6,8 @@ Lane WA4 (items 1 to 5 for your players, one on one and in a room of them) built
 
 Lane WA2 (items 6 and 7: everyone who speaks is played as themselves, and real standing on the cards) built 2026-12-10: what it chose and what the real model showed are in section 13.
 
+Lane WA3 (item 8: honesty that costs you builds a recruit's trust) built 2026-12-11: what it chose and what the real model showed are in section 14.
+
 ## 1. Cain's words
 
 - 00:42 UTC, with two screenshots of a family call: "this talk is showing me a root problem i can't put my finger on"
@@ -403,3 +405,24 @@ How it works now: `docs/reference/how-it-works/live-talks.md`, "Everyone who spe
 13. **A player's market as he can see it**: the schools after him in the portal (a transfer), and his place on the public boards' consensus top 50 (a man near the draft), beside the scouts' word. His agent's own read of the draft isn't built (`GAPS.md`).
 
 **On the real model (2026-12-11).** Five facets replayed on the branch (`recruit_home`, `andreas`, `andreas_fbs`, `evelyn`, `recruit_call`; logs in the project folder at `afm/wa2-replays-2026-12-11/`). On the home visit his parents spoke from their own card: asked what matters most, "Money's tight at home, so I'll be straight with you: the scholarship counts for a lot", then his role, then home (before: his wants in their mouths). Andreas's card named each offer by school and level; with Alabama and Akron added, his voice said "Alabama is a step above you". Not this lane's: the parents' goodbye said "you said it's a full ride", which the coach never said, and the ear read the "only FBS school" line as a claim on interest, as in 11.1 (fixed since, 11.2).
+
+## 14. Lane WA3, as built (2026-12-11)
+
+How it works now: `docs/reference/how-it-works/live-talks.md`, "Honesty that costs you". The choices the build made, each proposed, not confirmed:
+
+1. **A hard truth** is a sting, a doubt or a fair challenge the ear hears on a part of his choice your case could make a point of (a want of his there or a point of yours), never on his pride or his family, which stay jabs; or a fact that shuts him out of the place at his spot (a "not", a man ahead of him, a redshirt, a backup's job, a drop down the room), however the ear labels the rest of the line.
+2. **True means the world backs it.** On his playing time: the room at his spot has as many men staying as starting places, or your staff plans no starting job for a transfer. On any part: your best proof there that he knows is weak next to his list, or you have none. A fact in the line for that part that checks false makes it a lie (item 2): the lie's cost, no lift. A fact that shuts him out is checked on the room he can see.
+3. **It costs you** when he weighs that part at least as much as the rest (care 1.0, on his own wants or his decider's) and the line makes no point for you there.
+4. **Refusing a promise** is a new ear act, `decline`, with the kind he won't make (a start when he names none). It counts when the room at his spot makes that promise less likely than 0.8 (where his voice already says "it doesn't look likely"; a transfer: your staff's plan for him doesn't hold it), when the line doesn't make that kind after all ("I'm promising you a fair shot, but I'm not going to make promises I can't keep" refuses a start), and when his case doesn't hold it from you already.
+5. **The kinds** are item 8's three: a hard truth on his playing time is about his role, on any other part about your program, and a refusal. Each lifts once a football year (the year turns the day after the Super Bowl, `season_now`).
+6. **Who it lifts**: everyone on his case who hears it (him, and his family in the room), each by 0.01, a quarter of `TRUST_FLOOR` (section 10).
+7. **The marks** are one store in folk's memory (person, kind, year): last year's kept, older ones dropped. A save from before loads with none.
+8. **A hard truth is the chip in words**: no pull and no trust lost (before, a sting on his playing time cost trust and pulled his case down), and with exchanges left his belief in your word a little more, as the chip gives.
+9. **A plain doubt** on his things is a straight answer only when the world backs it. Before, any doubt was one, backed or not.
+10. **The chip** lifts on the same rule (his care, once a kind a year, the same marks), so a chip and a line share the year.
+11. **"It helped a little"** when the honesty lifted him and nothing else in the line moved him.
+12. **A fact that shuts him out** is no promise of a start (before, "you won't start as a freshman" became one), and no argument for his playing time.
+13. **A fact said against a want** (the ear heard a sting or a doubt on it) is no argument for it. Before, a true "we went 4-8" said to a kid who wants to win made a point for winning.
+14. **Who comes back at his spot**, said as a number, is checked on the roster. Before, that check was never reached, and the fact became a promise of a role.
+15. **The words.** "Heard as" says "straight talk on playing time" or "a promise you won't make (a start in his first season)". The voice is told "The coach was straight with you about your playing time there, though it costs his school. You respect that: you trust him a little more for it", or "You already know he talks straight about that" once this year's has counted, or "It isn't something you weigh much".
+

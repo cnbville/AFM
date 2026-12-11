@@ -720,6 +720,11 @@ impl Person {
     pub fn family(&self) -> &background::Family {
         &self.family
     }
+    /// His family, to change: tools and tests set what a family wants with
+    /// it (talk arguments lane WA3's tests).
+    pub fn family_mut(&mut self) -> &mut background::Family {
+        &mut self.family
+    }
     /// How well off his family is, 0 to 1: what pays for camps and travel.
     pub fn family_money(&self) -> f64 {
         self.bg.money
