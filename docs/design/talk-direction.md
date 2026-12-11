@@ -489,6 +489,7 @@ Items 23 and 24 in `talk/reach.rs`, `wanting::raw`, `everyone::support` and `ite
 
 - **What changes:** the talk's time of year reads the team's own season, not your own games with it. After the team's last game it reads next year's spring dates. A coach who took over in January hears "It's the winter offseason: spring practice opens in early March", not "Fall camp is on".
 - **In the code:** `talk/between.rs`, `moment` (`played` reads `w.seat_games`).
+- **Built (lane TD14, 2026-12-11):** `moment` reads the team's schedule (`facts::team_games`), whoever coached it; after the last game the college line reads next year's spring practice and the NFL's next year's OTAs (`YearDates::new(season + 1)`), and a high school names next season's first game from its state's calendar (`hs_opener`). That last line is Claude's pick, proposed, not confirmed. Test: `tests/persona_standing.rs`, `the_time_of_year_reads_the_teams_own_season`. How it works: `docs/reference/how-it-works/live-talks.md`, the history card's time of year.
 
 ### Item 28. Captains one at a time (question 2)
 

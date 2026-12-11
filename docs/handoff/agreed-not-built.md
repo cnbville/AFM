@@ -41,7 +41,6 @@ Agreed 2026-12-10, 23:20 UTC ("agreed"; decisions section 48, `docs/design/talk-
 | TD5 | He chooses what to say and asks you back (items 9, 10) | Not started | Nothing (TD4 merged) |
 | TD8 | Deals and his recruits: an offer that asks something back, weighed as one deal; ask a coach you're hiring to bring his recruits (items 18, 20) | Not started | TD7 |
 | TD10 | Football's voice: "yes sir" and "Coach" as often as real ones say them; his fire on his card and in the voice's rules (items 21, 22) | Not started | Nothing (TD1 merged); never beside TD5 |
-| TD14 | The time of year comes from the team's calendar, not your own games (item 27) | Not started | Nothing |
 | TD15 | Captains one at a time: the leaders' meeting as one-on-ones (item 28) | Not started | Nothing (GM1 merged) |
 
 ## 3. The developer's loop (DL)
@@ -134,8 +133,7 @@ Agreed 2026-12-10 (Cain: "agree" to all five): one engine lane at a time, in thi
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| D3 | Third down a passing down for the defense: more blitzes and hits, a passer who waits for routes past the sticks | Not started | Nothing (D2 built 2026-12-11: `docs/match-engine.md`, "The long dropback") |
-| D4 | Underneath zones sink to the sticks on third and long and rally short of them | Not started | D3 |
+| D4 | Underneath zones sink to the sticks on third and long and rally short of them | Not started | Nothing (D3 built 2026-12-11: `docs/match-engine.md`, "Third down as a passing down") |
 
 ## 9. Value model: engine fixes for skills that pay nothing
 

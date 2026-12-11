@@ -274,6 +274,10 @@ pub struct Tactics {
     /// against his level's typical starter.
     #[serde(default)]
     pub feed_ref: Option<[f64; 3]>,
+    /// How sure the defense is of a pass from the situation alone (lane
+    /// D3, `passing_down`), 0-1.
+    #[serde(default)]
+    pub pass_down: f64,
 }
 
 /// The men a plan keeps a usage promise to on one snap, by player index:
@@ -316,6 +320,7 @@ impl Default for Tactics {
             keep: KeepSnap::default(),
             qb_legs: 0.0,
             feed_ref: None,
+            pass_down: 0.0,
         }
     }
 }
@@ -775,6 +780,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         bites: Vec::new(),
         triggers: Vec::new(),
         two_gap: s.two_gap,
+        pass_down: s.tac.pass_down,
         help_on: None,
         chip: None,
         gap_run: None,
@@ -5979,6 +5985,45 @@ fn option_pitch(sim: &mut Sim, qb: usize, pm: usize, dir: f64, off_n: usize) -> 
 /// rest is the play library's (proposed, not confirmed).
 const READ_NEED: f64 = 0.3;
 
+/// A passing down (realism audit item 11, lane D3): how sure a defense is
+/// of a pass from the down, distance, score and clock, read as the level's
+/// real pass rate there, nothing below `PASS_DOWN_FROM` and all of it from
+/// `PASS_DOWN_FULL`. Real NFL offenses pass 44% of the time on first and
+/// 10, 61% on second and 10, 66% on third and 2-3, 88% on third and 4-6
+/// and 90% on third and 7-10 (neutral score and clock). Proposed, not
+/// confirmed.
+const PASS_DOWN_FROM: f64 = 0.75;
+const PASS_DOWN_FULL: f64 = 0.88;
+
+pub fn passing_down(pass_rate: f64) -> f64 {
+    clamp((pass_rate - PASS_DOWN_FROM) / (PASS_DOWN_FULL - PASS_DOWN_FROM), 0.0, 1.0)
+}
+
+/// The sticks on third and fourth down (lane D3): a catch short of the line
+/// to gain gives the ball up unless he runs for it, so in his progression
+/// the passer wants `STICKS_WAIT` more of a man whose catch would come
+/// `STICKS_SPAN` yards or more short of it (less, nearer), and waits on
+/// the routes that reach it. Late, out of his reads or under the gun he
+/// takes any man open, as before. Real third-down straight dropbacks are
+/// thrown 0.3 s later than early downs' (2.88 s against 2.57; nflverse
+/// 2023-25, Next Gen Stats), later the longer the distance (2.62 s at 1-3,
+/// 3.08 at 10 or more), and 44%, 68% and 79% of throws on third and 7 or
+/// more, 4-6 and 1-3 reach the sticks in the air. Proposed, not confirmed.
+const STICKS_WAIT: f64 = 2.5;
+const STICKS_SPAN: f64 = 3.0;
+/// Seconds past his clock he gives the routes past the sticks before he
+/// checks down short of them on third and fourth down (lane D3): FTN
+/// charts 9.6% and 13.3% of third-and-4-to-10 throws as checkdowns against
+/// 19.7% on first down. Proposed, not confirmed.
+const STICKS_CLOCK: f64 = 0.4;
+
+fn sticks_need(s: &Snap, depth: f64) -> f64 {
+    if s.down < 3 {
+        return 0.0;
+    }
+    STICKS_WAIT * clamp((s.togo - depth) / STICKS_SPAN, 0.0, 1.0)
+}
+
 /// When the quarterback starts reading, from the top of his drop: after the
 /// hitch step, a tenth of a second on (it was a quarter second before the
 /// top, and real time to throw ran 0.35 s longer than the engine's, with
@@ -7338,7 +7383,8 @@ fn quarterback(
             - RED_ZONE_TRUST * clamp((20.0 - (goal() - s.los)) / 20.0, 0.0, 1.0)
             - 1.0 * sling
             - if depth > 12.0 { 0.4 * sling } else { 0.0 }
-            + if over { 0.0 } else { 0.5 * hold + if depth < 10.0 { 0.9 * hold } else { 0.0 } };
+            + if over { 0.0 } else { 0.5 * hold + if depth < 10.0 { 0.9 * hold } else { 0.0 } }
+            + if late || urgent || ps.extend.is_some() { 0.0 } else { sticks_need(s, depth) };
         // A gunslinger looks to the deeper man when two are open.
         let seen_pref = seen + 0.03 * sling * depth;
         if super::sim::TRACE.load(std::sync::atomic::Ordering::Relaxed) {
@@ -7465,13 +7511,21 @@ fn quarterback(
                 if if force { w < -1.2 } else { deep > CK_REACH || w < 0.3 } {
                     continue;
                 }
+                // On third and fourth down he gives the routes past the
+                // sticks a beat more before he dumps it short of them.
+                if !force && !urgent && t < ck_at + STICKS_CLOCK * sticks_need(s, deep) / STICKS_WAIT {
+                    continue;
+                }
                 w
             } else {
                 if deep > CK_REACH {
                     continue;
                 }
                 let seen = w + noise * gauss(sim.rng);
-                let need = READ_NEED + caution - 0.44 * panic - 0.18 * tired.max(0.0) + CK_SLING * sling + 1.4 * hold;
+                let need = READ_NEED + caution - 0.44 * panic - 0.18 * tired.max(0.0)
+                    + CK_SLING * sling
+                    + 1.4 * hold
+                    + sticks_need(s, deep);
                 if seen <= need {
                     continue;
                 }
