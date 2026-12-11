@@ -48,8 +48,7 @@ Agreed 2026-12-10, 21:47 UTC ("agree on all"; decisions section 46, `docs/design
 | GM2 | Questions from what's at stake, the answer counted for everyone who shares it, open questions that stay open | Not started | Nothing (GM1 merged); never beside WA4 |
 | GM3 | Body language, the spokesman's own story | Not started | Nothing (GM1 merged) |
 | GM4 | A typed meeting moves the portal lean, everyone who held back comes, the word gets out, the men who weren't there | Not started | GM2 |
-
-GM5 (your position coach speaks in his room, your staff along the wall) merged 2026-12-11 and left the table; its proxy picks are in the spec, Cain to confirm.
+| GM5 | Your position coach speaks, your staff in the room | Not started | Nothing (GM1 merged) |
 
 ## 2d. Talks with a person (TD1-TD6)
 
