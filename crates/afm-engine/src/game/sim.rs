@@ -2248,9 +2248,9 @@ const TWO_GAP: f64 = 2.7;
 /// the committed misfit (`scrimmage.rs`, `misfit_gap`). The block in space
 /// (2026-12-11): 0.25, since a climber now lands a linebacker whose path
 /// comes through his reach while he slides (`lands_block`); at 0.2
-/// linebackers made 27.0% of the first tackles on the NFL test league's
-/// designed runs (main 28.6%, real 27.8%), at 0.25 28.0%. Proposed, not
-/// confirmed.
+/// linebackers made 26.6% of the first tackles on the NFL test league's
+/// designed runs (main 28.6%, real 27.8%) and backs gained 4.69 a carry
+/// (main 4.51), at 0.25 28.0% and 4.55. Proposed, not confirmed.
 const LB_SLIP: f64 = 0.25;
 /// A block in space lands by the man's path (the block in space lane,
 /// 2026-12-11, `lands_block`): the yards his path passes from the blocker,
@@ -3036,13 +3036,7 @@ impl<'a> Sim<'a> {
         // open block's whiff. Only the speed the two men cross each
         // other's face at counts in the open one.
         let to = da.pos - ba.pos;
-        let n = if to.len() > 1e-6 {
-            to.norm()
-        } else if ba.vel.len() > 1.0 {
-            ba.vel.norm()
-        } else {
-            to.norm()
-        };
+        let n = if to.len() <= 1e-6 && ba.vel.len() > 1.0 { ba.vel.norm() } else { to.norm() };
         let rv = da.vel - ba.vel;
         let across = (rv.x * n.y - rv.y * n.x).abs();
         let wild = ramp(ba.vel.dot(n), SPACE_CONTROL.0, SPACE_CONTROL.1);
