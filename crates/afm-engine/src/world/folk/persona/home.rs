@@ -372,6 +372,14 @@ struct Folks {
     foster: Option<String>,
 }
 
+/// Whether the parent who raised him on his own is his father (one
+/// single-parent home in five): the same draw his life story reads, so the
+/// family's card and pronouns say the same (`pronoun::family`).
+pub(crate) fn single_dad(w: &World, i: usize) -> bool {
+    let p = &w.people[i];
+    p.family.structure == F::SingleParent && folks(w, i, Them::Player(p.player.id)).single_dad
+}
+
 fn folks(w: &World, i: usize, him: Them) -> Folks {
     let p = &w.people[i];
     let born = p.born.year();

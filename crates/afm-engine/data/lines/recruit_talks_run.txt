@@ -10974,7 +10974,7 @@ Coach {you} follows through. I say that to everybody who asks me about you.
 You said it, and then it happened. I can't say that about many of the people who've called.
 My son noticed that you kept your word. He doesn't say much, but he noticed. ~ parent
 I watched how you handled what you promised {name}, and you did it. That matters to me. ~ parent
-When you said you'd do something for my boy, you did it. A father pays attention to that. ~ parent
+When you said you'd do something for my boy, you did it. A parent pays attention to that. ~ parent
 I'll be honest, I've heard a lot of promises about {name}. Yours is the one that got kept. ~ parent
 My grandson told me you did what you said you'd do. At my age, I notice a man who keeps his word. ~ grandparent
 I've been around a long time, Coach. A man who does what he says, I remember him. ~ grandparent

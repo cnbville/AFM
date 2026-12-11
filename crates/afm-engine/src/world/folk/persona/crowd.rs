@@ -1754,7 +1754,11 @@ pub fn sounds(
     let with = share(|v| v >= -WITH);
     let cold = share(|v| v < -COLD);
     let line_heat = reading.manner.map_or(0.0, |m| m.heat);
-    let together = |opts: &[&str]| Sounds { lines: fresh(past, opts).into_iter().collect(), together: true };
+    // A woman coach hears "Yes ma'am!" (`Pro::sir`, the one pronoun read).
+    let sir = crate::world::pronoun::you(w).sir();
+    let said =
+        |opts: &[&str]| -> Vec<String> { opts.iter().map(|o| o.replace("Yes sir", &format!("Yes {sir}"))).collect() };
+    let together = |opts: &[&str]| Sounds { lines: fresh(past, &said(opts)).into_iter().collect(), together: true };
     if reading.joke {
         return together(if with >= 0.75 && eager >= 0.25 {
             LAUGH
