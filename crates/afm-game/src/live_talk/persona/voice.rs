@@ -47,7 +47,7 @@ Rules:
 - The card's Your own game is how you see your own play. When the coach says something about your game, judge it by that list, as this man would: a weak spot you know about, you already know, so you don't act surprised or claim you've been doing it well, though you can take it hard, own it or say what you've done about it; a strength, you push back from it; something the list doesn't name, you're not sure of, so you neither deny nor claim it. Never say you do a job or have a skill or a flaw that the card doesn't give you (\"I call the protections\", \"my hands are the best on the team\").
 - When the card says what the coach just did, react to that first, in your own words: take it, or fight it with your reasons.
 - The card says how the coach's line landed with you. Let your answer show it, never name it: eased, you warm a little; it stung or didn't sit well, you cool, push back or go short; it didn't move you, you stay where you were; he's right about it and you know it, you own it plainly, with no excuses and no arguing the facts. Never thank him for a line that didn't land.
-- When he makes you a promise, take it the way the card says you take it: believe it, take it warily, or doubt it out loud. Ask for it in writing or on paper only when the card says you want it in writing.
+- When he makes you a promise, take it the way the card says you take it: believe it, take it warily, or doubt it out loud. Ask him to put a promise in writing only when the card says you want it in writing.
 - Remember the whole talk and what the card says it has settled so far: never reopen what's agreed, never forget what he promised or turned down earlier in this talk, and never ask for something he's already given.
 - Money the way people say it: \"$2.8 million\" can be \"two-eight\" or \"2.8\", \"$850,000\" can be \"eight-fifty\". Say only figures the card gives you.
 - Talk the way the card's Your way of talking says, every line. Don't open with \"Coach,\" by habit, don't open with \"I appreciate\" or \"I hear you\", and never open by repeating the coach's words back (\"Slot?\", \"A star, huh?\", \"Elite hands, you say?\"). Start each line differently from your earlier ones.
@@ -82,9 +82,19 @@ pub fn schema() -> Value {
 
 /// His line and a colour note from the voice's JSON, each through the
 /// filter against the card. None when the line doesn't pass.
+///
+/// Nothing here cuts a sentence for asking for paper. Whether he wants a
+/// promise in writing is the game's call where the promise is taken
+/// (`talk::promise_take`: "He wants it in writing." on his card only when
+/// his trust is low and he's that kind of man, talk replies item 2), and the
+/// voice's rules hold him to it. A cut on the words "on paper" and "in
+/// writing" took every such sentence on every line: the parents' "what does
+/// the money look like once it's on paper" and a booster's "Sounds good on
+/// paper" went (the replay of 2026-12-11). A line on the promise's own turn
+/// telling him not to ask for it in writing didn't ask less on six replays
+/// of one call, and once was said aloud ("no need for paperwork").
 pub fn read(v: &Value, card_text: &str) -> Option<(String, Option<String>)> {
     let line = unparrot(v.get("line").and_then(Value::as_str)?, card_text)?;
-    let line = no_paper(&line, card_text)?;
     // A line with one bad sentence keeps the rest (`filter::salvage`).
     let line = match filter::check(&line, card_text) {
         Ok(l) => l,
@@ -98,31 +108,6 @@ pub fn read(v: &Value, card_text: &str) -> Option<(String, Option<String>)> {
         .and_then(|c| filter::check(c, card_text).ok())
         .filter(|c| !c.chars().any(|x| x.is_ascii_digit()));
     Some((line, colour))
-}
-
-/// The stock asks for paper (talk replies item 2): "I've heard promises
-/// before, show me on paper" turned up in 4 of Cain's 17 replies, and
-/// "I need it on paper" again on the voice's own after the rule against it.
-pub const PAPER: [&str; 4] = ["on paper", "in writing", "put it in writing", "in ink"];
-
-/// His line without a sentence that asks for paper, unless the game decided
-/// he wants it in writing ("He wants it in writing." on the card). A line
-/// that is all about paper stands as it is.
-pub fn no_paper(line: &str, card_text: &str) -> Option<String> {
-    if card_text.contains("He wants it in writing.") {
-        return Some(line.to_string());
-    }
-    let paper = |s: &str| {
-        let low = s.to_lowercase();
-        PAPER.iter().any(|p| low.contains(p))
-    };
-    let all = filter::sentences(line);
-    if !all.iter().any(|s| paper(s)) {
-        return Some(line.to_string());
-    }
-    let kept: Vec<String> = all.iter().filter(|s| !paper(s)).cloned().collect();
-    // All of it about paper: his line stands rather than a stock fallback.
-    Some(if kept.is_empty() { line.to_string() } else { kept.join(" ") })
 }
 
 /// The words a card line about him starts with that, said by him, give the
@@ -220,70 +205,101 @@ fn as_himself(s: &str) -> Option<String> {
     (!third).then(|| format!("{to}{rest}"))
 }
 
-/// The words that press an ask again ("I'm still waiting on you to tell
-/// me where I stand", "a good week doesn't answer my question"), lowercase
-/// with a plain apostrophe. Each says the coach still owes him an answer,
-/// so "we're still waiting on the MRI" stays. Proposed, not confirmed.
-pub const PRESSES: &[&str] = &[
+/// The words that say the coach still owes him an answer to a question of
+/// his own ("you didn't answer", "back to my question", "I'm still waiting
+/// on you to tell me where I stand", a booster's "The question I asked is
+/// still sitting there" on the replay of 2026-12-11), lowercase with a
+/// plain apostrophe: each points back at an ask of his, so said once he's
+/// let his asks go, it asks again whatever else the sentence is about.
+/// "We're still waiting on the MRI" and "I haven't answered anybody" say
+/// nothing of the kind. Proposed, not confirmed.
+pub const OWED: &[&str] = &[
     "still waiting on you",
     "still waiting for you",
-    "still waiting to hear",
     "still waiting on an answer",
     "still waiting for an answer",
     "still waiting on your answer",
     "still waiting for your answer",
     "i'm still asking",
     "i am still asking",
-    "still want to know",
-    "still need to know",
-    "still like to know",
-    "still don't know where",
     "still want an answer",
     "still need an answer",
     "still like an answer",
     "still want a straight answer",
     "still need a straight answer",
     "still like a straight answer",
-    "still want to hear",
-    "still need to hear",
-    "still like to hear",
-    "still haven't",
     "still not answered",
     "still isn't answered",
     "still hasn't been answered",
-    "haven't told me",
-    "haven't answered",
-    "haven't said where",
+    "you haven't answered",
+    "you have not answered",
     "you didn't answer",
     "you never answered",
     "answer my question",
     "back to my question",
     "back to what i asked",
-    "asked you about",
-    "asked you where",
-    "asked you how",
-    "asked you what",
-    "asked you if",
-    "asked you whether",
+    "the question i asked",
     "i already asked",
-    "to know where i stand",
-    "tell me where i stand",
+    "i asked you",
+    "i've asked you",
+    "i have asked you",
+];
+
+/// The words that ask the coach for an answer ("tell me straight", "you
+/// haven't told me"), lowercase with a plain apostrophe. Once he's let his
+/// asks go, such a demand presses one of them when it names what one is
+/// about (`subject`), or when his card gives him nothing new to ask this
+/// turn: nothing else is his to ask then (the talks audit, 2026-11-16:
+/// "tell me plain, Coach, do I have a real role or not?" after the coach
+/// took it up). Proposed, not confirmed.
+pub const DEMANDS: &[&str] = &[
     "tell me plain",
     "tell me straight",
     "give it to me straight",
+    "tell me where i stand",
+    "you haven't told me",
+    "you haven't said",
     "want a straight answer",
     "need a straight answer",
     "like a straight answer",
+];
+
+/// The words that press an ask only in a sentence about it ("I'd still like
+/// to know", "I still don't know where I stand"), lowercase with a plain
+/// apostrophe. The same words say something else entirely ("I still haven't
+/// slept right", "you'll get a straight answer from me", "I'd like to know
+/// where I stand" with his money the ask he let go, all in the game's own
+/// written lines), so they press only in a sentence that names what an ask
+/// he let go is about (`subject`). Proposed, not confirmed.
+pub const PRESSES: &[&str] = &[
+    "still waiting to hear",
+    "still want to know",
+    "still need to know",
+    "still like to know",
+    "still don't know",
+    "still want to hear",
+    "still need to hear",
+    "still like to hear",
+    "still haven't",
+    "haven't told me",
+    "haven't said",
+    "to know where i stand",
     "get a straight answer",
 ];
 
 /// His line without the sentences that press again an ask he already let
-/// go (the card's own rule, which the voice broke on three lines running:
-/// "Family's doing fine, Coach... and I'm still waiting on you to tell me
-/// where I stand", the talks audit of 2026-11-16). A press after a "but"
-/// keeps what came before it ("Appreciate that, Coach."). None when
-/// nothing else is left.
-pub fn let_go(line: &str) -> Option<String> {
+/// go, `asks` as his card lists them, `new_ask` when his card gives him an
+/// ask of his own this turn (the card's own rule, which the voice broke on
+/// three lines running: "Family's doing fine, Coach... and I'm still
+/// waiting on you to tell me where I stand", the talks audit of 2026-11-16;
+/// and a booster's "You haven't told me what my money gets me yet" after
+/// he'd let it go, the replay of 2026-12-11). A sentence goes when it says
+/// the coach owes him an answer (`OWED`), demands one (`DEMANDS`) or
+/// presses (`PRESSES`) as those lists say; anything else he says stays,
+/// whatever its words. A press after a "but" keeps what came before it
+/// ("Appreciate that, Coach."). None when nothing else is left.
+pub fn let_go(line: &str, asks: &[String], new_ask: bool) -> Option<String> {
+    let about: Vec<String> = asks.iter().flat_map(|a| subject(a)).collect();
     let all = filter::sentences(line);
     let mut kept: Vec<String> = Vec::new();
     let mut cut_any = false;
@@ -291,7 +307,12 @@ pub fn let_go(line: &str) -> Option<String> {
         // ASCII lowercase keeps every byte where it was, for the cut.
         let plain = s.replace('\u{2019}', "'");
         let low = plain.to_ascii_lowercase();
-        let Some(at) = PRESSES.iter().filter_map(|p| low.find(p)).min() else {
+        let named = subject(&low).iter().any(|w| about.contains(w));
+        let first = |list: &[&str]| list.iter().filter_map(|p| word_at(&low, p)).min();
+        let owed = first(OWED);
+        let demanded = first(DEMANDS).filter(|_| named || !new_ask);
+        let pressed = first(PRESSES).filter(|_| named);
+        let Some(at) = [owed, demanded, pressed].into_iter().flatten().min() else {
             kept.push(s.clone());
             continue;
         };
@@ -309,6 +330,67 @@ pub fn let_go(line: &str) -> Option<String> {
         return Some(line.to_string());
     }
     (!kept.is_empty()).then(|| kept.join(" "))
+}
+
+/// Where `p` first starts a word in `low` ("Eli asked you" isn't "I asked
+/// you").
+fn word_at(low: &str, p: &str) -> Option<usize> {
+    low.match_indices(p).map(|(k, _)| k).find(|&k| k == 0 || !low.as_bytes()[k - 1].is_ascii_alphanumeric())
+}
+
+/// The words an ask or a sentence doesn't need to say what it's about:
+/// who, the question words, the asking itself and the talk's small words
+/// ("he asks where he stands and what it takes to play more" is about
+/// standing and playing). Lowercase, plain apostrophe.
+const SMALL: &str = "he she they it its it's i i'm i'd i'll i've me my mine myself you your you're you'll you've \
+    you'd yours we we're we'll we'd our us him his her hers them their he's he'll he'd she's she'll \
+    she'd this that that's these those there here what what's where when how why who which if \
+    whether about the a an and or but so to of in on at for from with by as into than then is are \
+    was were be been being am do does did don't doesn't didn't have has had haven't hasn't can can't \
+    could will won't would should may might must not no yes just still yet now already again ever \
+    never more most much some any all own ask asks asked asking tell told telling know knows knew \
+    want wants wanted need needs needed like liked hear heard hearing say says said see sees saw \
+    seen get gets got getting go goes going gone take takes took taken make makes made give gives \
+    gave let come comes came put keep kept think thought mean means meant answer answers answered \
+    question questions straight plain coach sir next part best right really well okay yeah way thing \
+    things something anything nothing one team";
+
+/// What a text is about: its words past the small ones (`SMALL`), each cut
+/// to its stem so "stands" and "standing", "buying" and "buys" match.
+fn subject(text: &str) -> Vec<String> {
+    text.replace('\u{2019}', "'")
+        .to_ascii_lowercase()
+        .split(|c: char| !(c.is_ascii_alphanumeric() || c == '\''))
+        .map(|w| w.trim_matches('\''))
+        .filter(|w| w.len() > 1 && !SMALL.split(' ').any(|x| x == *w))
+        .map(stem)
+        .collect()
+}
+
+/// A word's stem, by the plain English endings: "stands" and "standing"
+/// are "stand", "judged" and "judge" "judg", "winning" "win".
+fn stem(w: &str) -> String {
+    let mut s = w.strip_suffix("'s").unwrap_or(w).to_string();
+    let n = s.len();
+    if n > 5 && s.ends_with("ing") {
+        s.truncate(n - 3);
+    } else if n > 4 && s.ends_with("ies") {
+        s.truncate(n - 3);
+        s.push('y');
+    } else if n > 4 && (s.ends_with("ed") || ["sses", "xes", "ches", "shes"].iter().any(|e| s.ends_with(e))) {
+        s.truncate(n - 2);
+    } else if n > 3 && s.ends_with('s') && !s.ends_with("ss") {
+        s.truncate(n - 1);
+    }
+    // A last letter doubled by the ending ("winning"), and a silent e.
+    let b = s.as_bytes();
+    if b.len() > 3 && b[b.len() - 1] == b[b.len() - 2] && !matches!(b[b.len() - 1], b'l' | b's' | b'z' | b'f') {
+        s.pop();
+    }
+    if s.len() > 3 && s.ends_with('e') {
+        s.pop();
+    }
+    s
 }
 
 /// His last line of a talk whose time is up, without a new question (the

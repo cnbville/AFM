@@ -35,6 +35,20 @@
   "title": "Infractions IF4's shared docs: gaps, read-first entry, queue",
   "tldr": "Infractions IF4's shared docs, after #985 merged: the read-first entry in CLAUDE.md, the queue (docs/handoff/agreed-not-built.md: IF4 leaves it) and GAPS.md (the infractions entries brought up to date and five new gaps from IF4: a cover-up found doesn't bring…"
  },
+ "1004": {
+  "auto": false,
+  "bullets": [
+   "A director or trainer who knows your staff sends his roster twice a year, wherever he is.",
+   "He pushes his best kids now; one who really trusts you tells you about the raw one he believes in, and why.",
+   "Your recruiting staff watches the rest of the tape and flags the best of what he didn't push.",
+   "Every name worth it lands on your leads with who told you."
+  ],
+  "h": "82028c39e699",
+  "look": "your inbox in March and June for directors' rosters, and the leads they bring.",
+  "players": true,
+  "title": "Let 7v7 directors and trainers send their sheets from anywhere (national recruiting NR6)",
+  "tldr": "7v7 directors and private trainers from anywhere in the country now send you their kids' names and tape, and your recruiting staff digs through it for the ones worth a look."
+ },
  "1005": {
   "auto": false,
   "bullets": [
@@ -48,6 +62,20 @@
   "players": true,
   "title": "National recruiting NR8: the national convention and clinics",
   "tldr": "Coaches' gatherings now reach past your state: a big name's clinic draws coaches from states away, and the national convention and out-of-state clinics put you in front of high school coaches from where the talent is."
+ },
+ "1006": {
+  "auto": false,
+  "bullets": [
+   "Your coordinator can plan a spring day at a far national powerhouse, where one of your coaches sees a dozen of its prospects.",
+   "Their head coaches know dozens of programs, so getting close to them takes far longer than at a normal school.",
+   "A coach's card says how many programs he knows and since when you're one of them.",
+   "Good news from a national powerhouse now reaches the home areas of its players."
+  ],
+  "h": "a3c6d7aa99c8",
+  "look": "your coordinator's February letter and your spring Monday letters.",
+  "players": true,
+  "title": "National recruiting NR2: the national power schools",
+  "tldr": "The national powerhouses like IMG Academy and Mater Dei now play their real part in recruiting: your staff stops there in the spring, and a good word from there spreads to the states their kids came from."
  },
  "1007": {
   "auto": false,
@@ -113,6 +141,46 @@
   "title": "Leverage lane LV9 merged: project guide, queue, decisions and gaps",
   "tldr": ""
  },
+ "1013": {
+  "auto": false,
+  "bullets": [
+   "A recruit's stars, rank, offers, visits and top schools shape how he talks with you.",
+   "Your commits at his spot and signing day coming up change what he holds.",
+   "Parents speak for their son in their own words, and say who has the last word at home.",
+   "An honest read of an unproven kid's game lands as fair, not as a slight."
+  ],
+  "h": "4e90c0eee06c",
+  "look": "call a recruit with no other offers, then a highly rated one with bigger offers, and compare how each answers.",
+  "players": true,
+  "title": "Recruits, transfers and their parents talk from their real hand (leverage lanes LV3 and LV4)",
+  "tldr": "Recruits, transfers and their parents now talk from where they really stand: an unranked kid with no offers wants yours, and a five-star with bigger offers takes his time."
+ },
+ "1014": {
+  "auto": false,
+  "bullets": [
+   "Promise that a coach stays, that you won't sign another player at his spot, or that he'll run with the first team: the game now holds you to exactly that.",
+   "\"We'll take care of him\" counts as your word, and going plainly against it later costs you.",
+   "If you promise something the game can't track, like a jersey number, \"Heard as\" tells you, and it stays just talk.",
+   "These promises go on your promises ledger with your own words beside them."
+  ],
+  "h": "cfcf9a336bd9",
+  "look": "a one-on-one where you promise a player his position coach stays next season.",
+  "players": true,
+  "title": "Promises in your own words read from a typed line (custom promises PW2)",
+  "tldr": "Promises you type in a talk now hold you to what you actually said, and the game tells you plainly when it can't."
+ },
+ "1015": {
+  "auto": true,
+  "bullets": [
+   "CLAUDE.md read-first item 44: NR4 built.",
+   "GAPS.md: four NR4 gaps (not measured on a world; no list to every staff; no prep school on a player's record; a junior college coach forgets leavers)."
+  ],
+  "h": "9285e83a962e",
+  "look": "",
+  "players": true,
+  "title": "NR4 shared docs: the project guide, the queue and the gaps",
+  "tldr": "The shared docs for national recruiting NR4 (#1007, merged), kept out of the code PR because every lane edits them:"
+ },
  "1016": {
   "auto": false,
   "bullets": [],
@@ -121,6 +189,32 @@
   "players": false,
   "title": "Research: the 24-team College Football Playoff",
   "tldr": "_Generated by Claude Code_"
+ },
+ "1017": {
+  "auto": false,
+  "bullets": [
+   "A coach near the line between staying and going can still take the job, and one just over it can still stay.",
+   "A small thing, like his family or his roots, now tips his answer a little instead of deciding it outright.",
+   "A few more coaches change jobs on their own each winter."
+  ],
+  "h": "93e72625d720",
+  "look": "the coaching moves in the news after the season.",
+  "players": true,
+  "title": "The offer bar as a smooth fall: a coach near the bar leans",
+  "tldr": "Coaches weigh a job offer the way real ones do: a move that is close to even is now a lean, not a hard no."
+ },
+ "1018": {
+  "auto": false,
+  "bullets": [
+   "A staff weighs its own read of each commitment, so an unrated kid is no longer the first to go.",
+   "A commitment is let go only when the staff rates him well below the rest of his class.",
+   "Small-college classes keep far more of their unrated signees through the winter."
+  ],
+  "h": "e154f2a46a7a",
+  "look": "an FCS school's commitments after the January portal.",
+  "players": true,
+  "title": "Push a commitment by the staff's grade, not his stars",
+  "tldr": "Rival staffs that make room for a January transfer now let go of the recruit they truly rate lowest, not simply the one with the fewest stars."
  },
  "1019": {
   "auto": true,
@@ -143,6 +237,29 @@
   "title": "Trace the rest of NFL game luck (audit item 11): notes and gaps",
   "tldr": "Trace only, no fix (realism audit item 11, two attempts under the stop rule)."
  },
+ "1021": {
+  "auto": false,
+  "bullets": [
+   "A recruit who cares most about his development can hear from a rival that his position coach is staying.",
+   "If that coach leaves, the rival's word is broken: the kid turns on that school, or heads for the portal once he's there.",
+   "Your players may ask in a one-on-one if their position coach is staying, or if you're bringing in another man at their spot.",
+   "Give your word and it becomes a promise he holds you to, checked on what really happens."
+  ],
+  "h": "d83e92c30638",
+  "look": "a one-on-one with a player whose position coach is drawing interest from other schools.",
+  "players": true,
+  "title": "Custom promises PW4: AI staffs and people asking, on the catalogue",
+  "tldr": "Rival coaches now sell recruits on more than playing time, and your own players ask you straight out when they're worried about their coach or a new man at their spot."
+ },
+ "1023": {
+  "auto": true,
+  "bullets": [],
+  "h": "0120faae7c88",
+  "look": "",
+  "players": true,
+  "title": "Leverage LV7 docs: queue row, read-first entry, decisions and gaps",
+  "tldr": "The shared docs for leverage lane LV7 (boosters), merged as #970."
+ },
  "1024": {
   "auto": true,
   "bullets": [],
@@ -151,6 +268,79 @@
   "players": true,
   "title": "Group of 5 spending: the gaps it leaves and the queue (logic lane L2)",
   "tldr": "The docs half of #991 (Group of 5 and FCS spending, logic lane L2), kept out of the code PR because GAPS.md and the queue file change with nearly every merge:"
+ },
+ "1025": {
+  "auto": false,
+  "bullets": [],
+  "h": "c7d101949d79",
+  "look": "",
+  "players": false,
+  "title": "Trace how the two sides share possessions and the field (audit item 11)",
+  "tldr": "_Generated by Claude Code_"
+ },
+ "1027": {
+  "auto": false,
+  "bullets": [],
+  "h": "be382425d34e",
+  "look": "",
+  "players": false,
+  "title": "Trace why too many NFL drives score (audit item 11)",
+  "tldr": "_Generated by Claude Code_"
+ },
+ "1028": {
+  "auto": false,
+  "bullets": [
+   "From 2027 the four Power 4 champions, the best Group of 6 champion and 19 at-large teams make the field, seeded straight by the committee.",
+   "Seeds 1 to 8 get a bye; seeds 9 to 16 host the first round on campus, and the first two rounds have their own Thursday-to-Saturday dates.",
+   "The SEC, Big Ten, Big 12 and ACC no longer play title games: champions come from each league's tiebreaks, and teams level at the top share the title.",
+   "Group of 6 leagues keep their title games on the last Saturday. If your team is in one and ranked, your chief of staff asks whether to play or sit it out.",
+   "Army-Navy and the Heisman move to the first Saturday of December, and Selection Day to the day after the regular season."
+  ],
+  "h": "1f2e38352192",
+  "look": "your inbox in the last week of the 2027 regular season if you coach a ranked Group of 6 team.",
+  "players": true,
+  "title": "The 24-team College Football Playoff from 2027",
+  "tldr": "The College Football Playoff grows to 24 teams from the 2027 season, as the real one does. Power 4 champions are crowned without title games, and a Group of 6 contender can skip its title game to protect its place."
+ },
+ "1029": {
+  "auto": false,
+  "bullets": [],
+  "h": "633f69622ca7",
+  "look": "",
+  "players": false,
+  "title": "Docs: your boss's leverage (lane LV5) in the queue, CLAUDE.md, decisions and gaps",
+  "tldr": ""
+ },
+ "1030": {
+  "auto": true,
+  "bullets": [],
+  "h": "f5ae8d44a7a4",
+  "look": "",
+  "players": true,
+  "title": "Docs: the offer bar lane leaves the agreed list and GAPS",
+  "tldr": "Follow-up to PR 1017 (the offer bar as a smooth fall): the lane leaves docs/handoff/agreed-not-built.md (10b), \"Searches that read interest\" no longer waits on it, and its GAPS.md entry goes."
+ },
+ "1031": {
+  "auto": false,
+  "bullets": [
+   "Punt returners gain about two more yards a return, with more big returns.",
+   "A fast, well-matched return unit beats a slower coverage team more often.",
+   "Field position after a punt is closer to real football."
+  ],
+  "h": "fc0247cd0783",
+  "look": "your punt returns in a few games, and the long ones.",
+  "players": true,
+  "title": "Punt return men hold up and run with their man (audit item 11, field position)",
+  "tldr": "Punt returns now play out like real ones: your return team holds up the coverage and runs down with it, so a good return unit springs its returner."
+ },
+ "1035": {
+  "auto": true,
+  "bullets": [],
+  "h": "921d7ee0a6ff",
+  "look": "",
+  "players": true,
+  "title": "Design group meetings that feel alive (GM1-GM5)",
+  "tldr": "The design for group meetings that feel alive, from Cain's first team meeting at South Carolina."
  },
  "318": {
   "auto": true,
@@ -7148,6 +7338,20 @@
   "title": "Leverage for everyone else in talks (lane LV9)",
   "tldr": "Everyone you talk to now knows where they stand, not just your coordinators. A graduate assistant keeps his head down, a coach out of work owns his record to land the job, and an official won't be argued off his call."
  },
+ "974": {
+  "auto": false,
+  "bullets": [
+   "Your boss weighs your record against what your roster should win, your hot seat, the names he could hire instead and what firing you would cost.",
+   "Offers from other schools and your name on the market strengthen your hand with him.",
+   "He respects you as the head coach he hired, or found here, and stays direct without talking down to you.",
+   "Your hand moves his answer when you ask for money, and he won't extend you while your job is on the line."
+  ],
+  "h": "d02b0b23c6c7",
+  "look": "ask your athletic director for an extension after a losing season, then after a winning one.",
+  "players": true,
+  "title": "Give your boss the leverage read (leverage lane LV5)",
+  "tldr": "Your athletic director, owner or principal now talks to you from where he really stands: after two poor seasons on a hot seat he holds the cards, and after a title with other schools calling, you do."
+ },
  "975": {
   "auto": false,
   "bullets": [
@@ -7174,6 +7378,20 @@
   "players": true,
   "title": "Your players get the leverage read in talks (leverage LV2)",
   "tldr": "Your players now know where they stand when you talk to them. A backup with poor film talks like one, and a fair word about his film lands without costing his trust."
+ },
+ "977": {
+  "auto": false,
+  "bullets": [
+   "An agent knows his client's real market: the clubs that would bid, an offer on the table, your franchise tag and its deadline, your depth and your cap room.",
+   "A GM knows why he'd move a player, what his club needs, his cap, your clubs' past trades and how close the trade deadline is.",
+   "Telling an agent \"nobody pays him that\" lands when the market agrees and costs you nothing; when the market backs him, it's only a doubt.",
+   "Players who handle their own deals talk the same way, in their own words."
+  ],
+  "h": "1647670c6e29",
+  "look": "call an agent about one of your expiring players before the tag deadline, then again after it.",
+  "players": true,
+  "title": "Leverage on negotiation calls: agents and GMs read where they stand (lane LV6)",
+  "tldr": "Agents and other teams' GMs now negotiate from where they really stand: an agent whose number the market backs holds firm, one whose client has no other suitors comes down, and a GM who needs to move a player says so."
  },
  "978": {
   "auto": true,

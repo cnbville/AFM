@@ -2252,9 +2252,55 @@ const TWO_GAP: f64 = 2.7;
 /// backs (real 23.3% by listed group, nflverse 2024, the first listed
 /// tackler) and the backs gained 3.83 a carry (real 4.50); at 0.2 22.8%
 /// and 4.21, and 23.3% and 4.53 with the shed's floor (`SHED_FLOOR`) and
-/// the committed misfit (`scrimmage.rs`, `misfit_gap`). Proposed, not
-/// confirmed.
-const LB_SLIP: f64 = 0.2;
+/// the committed misfit (`scrimmage.rs`, `misfit_gap`). The block in space
+/// (2026-12-11): 0.25, since a climber now lands a linebacker whose path
+/// comes through his reach while he slides (`lands_block`); at 0.2
+/// linebackers made 26.6% of the first tackles on the NFL test league's
+/// designed runs (main 28.6%, real 27.8%) and backs gained 4.69 a carry
+/// (main 4.51), at 0.25 28.0% and 4.55. Proposed, not confirmed.
+const LB_SLIP: f64 = 0.25;
+/// A block in space lands by the man's path (the block in space lane,
+/// 2026-12-11, `lands_block`): the yards his path passes from the blocker,
+/// after the blocker's shuffle, from a set block's whiff to an open one's
+/// (his reach, and a lunge past it). Proposed, not confirmed.
+const SPACE_REACH: (f64, f64) = (0.5, 0.9);
+/// The blocker's own speed at the man, in yards a second, from under
+/// control to running at him out of control (he can't shuffle with him and
+/// a dip or a side-step gets by). Proposed, not confirmed.
+const SPACE_CONTROL: (f64, f64) = (2.5, 5.0);
+/// How fast an under-control blocker's feet slide across to stay in front
+/// of the man, in yards a second, and for at most how long (seconds).
+/// Proposed, not confirmed.
+const SPACE_SHUFFLE: (f64, f64) = (3.0, 0.5);
+/// Leverage: from beside the man (0) to behind him (the cosine of the
+/// blocker's side against the man's way to the ball at -0.5), the block is
+/// the open one: the man runs away from him. Proposed, not confirmed.
+const SPACE_BEHIND: f64 = 0.5;
+
+/// From 0 at `lo` to 1 at `hi`, flat past either end.
+fn ramp(v: f64, lo: f64, hi: f64) -> f64 {
+    clamp((v - lo) / (hi - lo), 0.0, 1.0)
+}
+
+/// How far the man's path passes from the blocker, in yards (`lands_block`):
+/// `to` the man from the blocker and `rv` his motion against the blocker's,
+/// less what the blocker's feet slide across before the man gets there
+/// (`shuffle` yards a second for at most `time` seconds). A man going away
+/// from him passes at the distance he is now; two men moving together
+/// (under half a yard a second apart) are on each other.
+fn path_miss(to: V2, rv: V2, shuffle: f64, time: f64) -> f64 {
+    let (dist, rl) = (to.len(), rv.len());
+    if rl < 0.5 {
+        return 0.0;
+    }
+    let along = -to.dot(rv);
+    if along <= 0.0 {
+        return dist;
+    }
+    let off = (to.x * rv.y - to.y * rv.x).abs() / rl;
+    let reach_in = along / (rl * rl);
+    (off - shuffle * reach_in.min(time)).max(0.0)
+}
 /// How long a climber a linebacker slipped needs to get his feet back, in
 /// seconds: (at a 60 in Agility and Blocking In Space, the least, the
 /// most), 0.010 s less a point of Agility and 0.006 a point of Blocking In
@@ -2943,8 +2989,9 @@ impl<'a> Sim<'a> {
     /// Start a block.
     /// A block in space: the defender may slip it (he sees it coming and
     /// dodges or rips through) and the blocker needs a moment to recover.
-    /// A lineman in the phone booth almost always gets hit.
-    pub fn lands_block(&mut self, b: usize, d: usize) -> bool {
+    /// A lineman in the phone booth almost always gets hit. `toward` is
+    /// where the man is going: the ball, the carrier or the returner.
+    pub fn lands_block(&mut self, b: usize, d: usize, toward: V2) -> bool {
         let t = self.t;
         // A set blocker gets his hands back up quicker than one running.
         let wait = if self.agents[b].vel.len() < 2.5 { 0.15 } else { 0.3 };
@@ -2982,19 +3029,33 @@ impl<'a> Sim<'a> {
         let skill =
             0.5 * ba.a(Attr::BlockingInSpace) + 0.5 * ba.a(Attr::Agility) + self.link(b, &[Link::BigMover]) + climb;
         let slip = 0.5 * da.a(Attr::Agility) + 0.5 * da.a(Attr::BlockShedding) + self.link(d, &[Link::Sudden]);
-        // A defender running straight at him is easy to get hands on; one
-        // crossing his face is not. Only the speed across counts.
-        let u = if ba.vel.len() > 1.0 { ba.vel.norm() } else { (da.pos - ba.pos).norm() };
-        let across = (da.vel.x * u.y - da.vel.y * u.x).abs();
-        // A blocker who is set and square, with the man running straight at
-        // him, rarely whiffs (a kick return wall, a pass set): only a dip or
-        // a rip gets by (proposed, not confirmed).
-        let set = ba.vel.len() < 2.5 && across < 2.0 && da.vel.dot((ba.pos - da.pos).norm()) > 2.0;
-        let p_miss = if set {
-            clamp(0.06 + 0.004 * (slip - skill), 0.02, 0.25)
-        } else {
-            clamp(0.17 + 0.006 * (slip - skill) + 0.05 * (across - 2.0).max(0.0), 0.05, 0.55)
-        };
+        // The block in space (2026-12-11): contact is read on the two men's
+        // motion against each other. It used to be "set" only when the
+        // blocker stood still (under 2.5 yards a second) with the man
+        // running straight at him, so a blocker sliding to stay in front
+        // of his man, as a stalk, a climb or a return wall does, read as
+        // open: on main 0.8% to 7.7% of the tries in space were set and
+        // the return blockers missed 22% of theirs. Now a set block is one
+        // whose man's path comes through his reach (`SPACE_REACH`), after
+        // what his feet shuffle across (`SPACE_SHUFFLE`), with him under
+        // control (`SPACE_CONTROL`) and not behind the man
+        // (`SPACE_BEHIND`); the further off any one is, the nearer the
+        // open block's whiff. Only the speed the two men cross each
+        // other's face at counts in the open one.
+        let to = da.pos - ba.pos;
+        let n = if to.len() <= 1e-6 && ba.vel.len() > 1.0 { ba.vel.norm() } else { to.norm() };
+        let rv = da.vel - ba.vel;
+        let across = (rv.x * n.y - rv.y * n.x).abs();
+        let wild = ramp(ba.vel.dot(n), SPACE_CONTROL.0, SPACE_CONTROL.1);
+        let wide =
+            ramp(path_miss(to, rv, SPACE_SHUFFLE.0 * (1.0 - wild), SPACE_SHUFFLE.1), SPACE_REACH.0, SPACE_REACH.1);
+        let way = toward - da.pos;
+        let lev = if way.len() > 0.5 { way.norm().dot((ba.pos - da.pos).norm()) } else { 1.0 };
+        let behind = ramp(-lev, 0.0, SPACE_BEHIND);
+        let open = wide.max(wild).max(behind);
+        let p_set = clamp(0.06 + 0.004 * (slip - skill), 0.02, 0.25);
+        let p_open = clamp(0.17 + 0.006 * (slip - skill) + 0.05 * (across - 2.0).max(0.0), 0.05, 0.55);
+        let p_miss = p_set + open * (p_open - p_set);
         // A linebacker at the second level plays the climbing blocker with
         // his hands and leverage, and slips him more often.
         let second = da.label == "LB" && (da.pos.x - self.los) * self.goal > PHONE_BOOTH;
