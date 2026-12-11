@@ -417,6 +417,11 @@ pub struct VoiceCard {
     /// going for him and against him, and how a man with that hand carries
     /// himself. Empty for a kind the read doesn't cover yet.
     pub leverage: Vec<String>,
+    /// Who leads this talk and the power between you (`talk::lead`, talk
+    /// direction lane TD1): who asked for it, his part of it, and how a
+    /// man with that much power speaks. Empty for a room or a meeting the
+    /// read doesn't cover.
+    pub lead: Vec<String>,
     /// The respect he carries toward you as the head coach
     /// (`talk::leverage::respect_words`, Cain 2026-12-10): natural and
     /// organic, cold only when the relationship has gone bad.

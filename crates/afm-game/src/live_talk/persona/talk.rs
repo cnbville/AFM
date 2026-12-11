@@ -995,3 +995,7 @@ mod speaker_tests;
 #[cfg(test)]
 #[path = "pronoun_tests.rs"]
 mod pronoun_tests;
+
+#[cfg(test)]
+#[path = "lead_tests.rs"]
+mod lead_tests;
