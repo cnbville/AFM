@@ -116,7 +116,11 @@ fn he_answers_what_was_said_in_his_own_situation() {
     let v = say(&mut g, id, "How is the family?");
     assert_eq!(v["state"], "done", "{v}");
     let card = last_voice(&f);
-    assert!(card.contains("Your life away from football"), "{card}");
+    // His people: to pick from this turn, the rest as background (TD5).
+    assert!(
+        card.contains("What you could share about your own life") || card.contains("Your life away from football"),
+        "{card}"
+    );
     assert!(!card.contains("He doesn't know"), "{card}");
     // An offer gets his answer, not his own concern in its place.
     let mut offer = act("offer", "", "", "");
