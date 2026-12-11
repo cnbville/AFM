@@ -133,7 +133,7 @@ Agreed 2026-12-10 (Cain: "agree" to all five): one engine lane at a time, in thi
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| D4 | Underneath zones sink to the sticks on third and long and rally short of them | Not started | Nothing (D3 built 2026-12-11: `docs/match-engine.md`, "Third down as a passing down") |
+| D4 | Underneath zones sink to the sticks on third and long and rally short of them | Stopped 2026-12-11 after two attempts, nothing built (`docs/trials/zones-at-the-sticks-d4.md`): trace the short third-down catches first | Cain's call on the trace |
 
 ## 9. Value model: engine fixes for skills that pay nothing
 
