@@ -559,8 +559,7 @@ pub fn shows_of(open: f32) -> f32 {
 /// line, when that is still the stronger. None in small talk.
 pub fn felt(w: &World, him: Them, who: Them, open: &Open, t: &Turn, wants: &[Want], acts: &[Act]) -> Option<Felt> {
     let line = open.lines;
-    let carried = carry(open, who);
-    let best = sources(w, him, who, open, t, wants, acts)
+    let all: Vec<(Source, f32, f32, f32)> = sources(w, him, who, open, t, wants, acts)
         .into_iter()
         .map(|s| {
             let means = (s.weighed / MEANS_TOP).clamp(0.0, 1.0);
@@ -568,21 +567,46 @@ pub fn felt(w: &World, him: Them, who: Them, open: &Open, t: &Turn, wants: &[Wan
             let strength = means * (1.0 - SURPRISE_SHARE + SURPRISE_SHARE * surprise);
             (s, means, surprise, strength)
         })
-        .filter(|x| x.3 >= FELT_FLOOR)
-        .max_by(|a, b| a.3.total_cmp(&b.3));
-    match (best, carried) {
-        (Some((s, means, surprise, strength)), c) if c.as_ref().is_none_or(|c| strength >= c.now) => Some(Felt {
-            who,
-            feeling: s.feeling,
-            about: s.about,
-            means,
-            surprise,
-            strength,
-            shows: shows(w, who),
-            line,
-            now: strength,
-        }),
-        (_, c) => c,
+        .collect();
+    // The strongest thing the line did each way; a line that cheers and
+    // stings at once leaves the stronger, less the other.
+    let best = |good: bool| all.iter().filter(|x| x.0.feeling.good() == good).max_by(|a, b| a.3.total_cmp(&b.3));
+    let new = match (best(true), best(false)) {
+        (Some(a), Some(b)) if a.3 >= b.3 => Some((a, a.3 - b.3)),
+        (Some(a), Some(b)) => Some((b, b.3 - a.3)),
+        (Some(a), None) | (None, Some(a)) => Some((a, a.3)),
+        (None, None) => None,
+    }
+    .filter(|x| x.1 >= FELT_FLOOR)
+    .map(|((s, means, surprise, _), strength)| Felt {
+        who,
+        feeling: s.feeling,
+        about: s.about.clone(),
+        means: *means,
+        surprise: *surprise,
+        strength,
+        shows: shows(w, who),
+        line,
+        now: strength,
+    });
+    match (new, carry(open, who)) {
+        (None, c) => c,
+        (Some(n), None) => Some(n),
+        // The same way: the stronger holds.
+        (Some(n), Some(c)) if n.feeling.good() == c.feeling.good() => Some(if n.strength >= c.now { n } else { c }),
+        // The other way: they offset. Good news after a blow softens it, a
+        // slight after good news takes the shine off.
+        (Some(n), Some(c)) => {
+            let left = n.strength - c.now;
+            if left >= FELT_FLOOR {
+                Some(Felt { strength: left, now: left, ..n })
+            } else if -left >= FELT_TRACE {
+                let k = -left / c.now;
+                Some(Felt { strength: c.strength * k, now: c.now * k, ..c })
+            } else {
+                None
+            }
+        }
     }
 }
 

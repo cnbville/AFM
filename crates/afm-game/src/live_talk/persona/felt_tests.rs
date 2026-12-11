@@ -179,3 +179,29 @@ fn a_feeling_fades_half_each_line_and_shows_by_his_openness() {
     assert!((feel::shows_of(1.0) - 2.0 / 3.0).abs() < 1e-6);
     assert!((feel::shows_of(1.4) - 1.0).abs() < 1e-6);
 }
+
+#[test]
+fn a_slight_after_good_news_takes_the_shine_off() {
+    // The slight alone, on the same man.
+    let (mut g, f, sid, _) = player_talk("felt-shine");
+    let pride = tag_of(&g, sid, |i| *i == Item::Pride);
+    let slight = "You've been soft all week and everyone sees it.";
+    said(&mut g, &f, sid, slight, vec![hit(&pride, "insulted")]);
+    let alone = kept(&g, sid).expect("the slight alone is felt").strength;
+    // Good news, then the slight: they offset, so he's left with less of
+    // either than each would leave alone.
+    let (mut g, f, sid, him) = player_talk("felt-shine");
+    let (tag, _) = top_unmet(&g, sid, him);
+    said(&mut g, &f, sid, "You're starting Saturday.", vec![hit(&tag, "reassured")]);
+    let glad = kept(&g, sid).expect("the good news is felt");
+    assert_eq!(glad.feeling, Emotion::Glad, "{glad:?}");
+    said(&mut g, &f, sid, slight, vec![hit(&pride, "insulted")]);
+    match kept(&g, sid) {
+        Some(o) if o.feeling.good() => {
+            assert!(o.now < glad.strength * feel::FELT_FADE - 1e-6, "{o:?} against {glad:?}");
+            assert_eq!(o.age(), 1, "still the good news, less the slight: {o:?}");
+        }
+        Some(o) => assert!(o.now < alone, "{o:?} against the slight alone at {alone}"),
+        None => {}
+    }
+}

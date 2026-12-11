@@ -484,8 +484,10 @@ fn felt(w: &World, me: Them, him: Them, t: &Turn) -> String {
         About::Item(Item::Pride) => format!("how {} sees you", c.he()),
         About::Item(Item::Family) => "your family".into(),
         About::Item(Item::Life) => own("your life away from football".into()),
-        About::Item(Item::HisWord) => "your word".into(),
-        About::Item(x @ Item::Promise(_)) => format!("{} promise ({})", c.his(), items::short(w, him, x)),
+        // What he told you, or a question of his you left unanswered.
+        About::Item(Item::HisWord) => "being heard".into(),
+        About::Item(Item::Promise(_)) if son => format!("{} promise to your family", c.his()),
+        About::Item(Item::Promise(_)) => format!("{} promise to you", c.his()),
         About::Item(x) => items::short(w, him, x),
     };
     let age = f.age();
