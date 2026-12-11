@@ -53,7 +53,14 @@ pub fn items(w: &World, him: Them, wants: &[Want]) -> Vec<(Item, String)> {
     let job = super::job::of_them(w, him);
     for (k, x) in wants.iter().enumerate() {
         let met = if x.met { format!(" ({} {} it)", p.he(), p.has()) } else { String::new() };
-        let words = job.as_ref().and_then(|j| j.after(x.kind, false)).unwrap_or_else(|| want_words(x.kind).into());
+        // A man on your staff, support staff too, wants to keep his job
+        // (talk direction lane TD11): a threat to it is about this want.
+        let words = job.as_ref().and_then(|j| j.after(x.kind, false)).unwrap_or_else(|| match x.kind {
+            WantKind::Security if super::super::makeup::kind(w, him) == super::super::wants::Kind::Staff => {
+                "keeping his job, on a deal that lasts".into()
+            }
+            k => want_words(k).into(),
+        });
         out.push((Item::Want(k as u8), format!("what {} {}: {}{met}", p.he(), want_verb(p), p.say(&words))));
     }
     out.push((Item::Life, life_words(w, him)));

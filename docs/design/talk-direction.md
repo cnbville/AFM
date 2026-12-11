@@ -448,6 +448,17 @@ Built in `world/follow_recruiter.rs`; how it works in `docs/reference/how-it-wor
 - **Example:** where you've won, Sarah knows the AD backs you; on a hot seat, less so.
 - **In the code:** `talk/everyone.rs`, `support` (`CastRole::Academic`: `Decides::Rules`, `on_the_line` false); `talk/leverage/boss.rs` (your hand with your boss).
 
+### TD11 built (2026-12-11; Claude's picks, proposed, not confirmed)
+
+Items 23 and 24 in `talk/reach.rs`, `wanting::raw`, `everyone::support` and `items::items`; how it works in `docs/reference/how-it-works/live-talks.md`, "Threats and reach".
+
+- **Whose call each job is.** Yours outright: the strength coach, operations, the chief of staff, a college's personnel director. Through your boss (0.75 strong, 0.5 even, 0.25 weak, the sizes above): college academic support, communications, an NFL club's cap manager and scouting director, and an NFL club's head trainer (he works for the club; the medical calls stay his and the doctors'). Out of reach: a college or high school trainer (the NCAA's rule, a school's own medical staff) and a high school counselor (the school's, not the program's). None of it when you're an assistant.
+- **Her job want.** Your say times 0.5 when the talk touches the job and times 0.1 in any other talk, so a first line that names the job has a want to land on. A coach on your staff keeps his own job want (`stakes::job_weight`); only its words on the ear's card change ("keeping his job, on a deal that lasts").
+- **What touches the job.** Her report (the academic report, the trainer's report or a second opinion, a staff report that names her), a firing scene, or an earlier line in the talk that threatened her job or pressed it. From then on it's on the line, so a second threat is judged as LV1 judges a coach's.
+- **Her reach factor.** "You answer to the athletic department, not to him" now reads your reach: a strong reach counts 0.25 against her hand ("his record carries weight upstairs: if he wants you gone, he can usually get it done"), a weak one 0.25 for it, an even one nothing.
+- **Her record.** Academic support's case counts the players the academic report names against the mean of her division's programs: 5 points of share either way counts 0.75, about the usual counts nothing. A threat is fair unless her case is strong.
+- **Not changed.** LV1's judge is unchanged: a threat to a coach of yours is fair only while his job is on the line (a holdover, a man called in). A first threat to her job in a talk that isn't about it costs trust as a threat.
+
 ### Item 25. A short answer is an answer (question 14)
 
 - **What changes:** a reply of a few words is read against his last line: an answer to his question, a yes or no, or a grant of his ask, on the table or not. It is never a hit on pride unless it says something about him.
