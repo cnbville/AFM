@@ -485,7 +485,7 @@ fn the_second_man_hears_what_the_first_man_said() {
         let w = g.world.as_ref().unwrap();
         let s = scene_of(&g, sid);
         let room = super::room_of(w, &s);
-        let (c, k) = super::super::group::ear(w, &s, &room, "");
+        let (c, k) = super::super::group::ear(w, &s, &room, &super::parts(), "");
         let tag = |id: u32| {
             k.people.iter().find(|(_, x)| *x == Them::Player(id)).map(|x| x.0.clone()).expect("named on the card")
         };
