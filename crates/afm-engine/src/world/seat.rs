@@ -848,6 +848,19 @@ impl World {
         self.college_fixtures_in(prog, false)
     }
 
+    /// Whether your Group of 6 team may still turn down its title game this
+    /// week (2027 on, it is in playoff contention), and your staff's read:
+    /// `Some(true)` when the staff would turn it down.
+    pub fn title_game_choice(&self, prog: usize) -> Option<bool> {
+        super::college::title_game_choice(self, prog)
+    }
+
+    /// Turns down your team's place in its Group of 6 title game: the next
+    /// team in the standings plays instead. Returns that team.
+    pub fn decline_title_game(&mut self, prog: usize) -> Result<usize, String> {
+        super::college::decline_title_game(self, prog)
+    }
+
     /// This season's games, or last season's (`prev`).
     pub fn college_fixtures_in(&self, prog: Option<usize>, prev: bool) -> Vec<Fixture> {
         let cs = if prev { self.college_prev.as_ref() } else { self.college.as_ref() };

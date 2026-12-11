@@ -1,6 +1,6 @@
 # Promises in your own words
 
-Design thread "Design free-form custom promises", 2026-12-05/06. Agreed by Cain on 2026-12-06. Lane PW1 built 2026-12-10 (section 17; how it works in `docs/reference/how-it-works/people.md`, "Promises in your own words"); PW2-PW5 not built. Every size and pick that Cain didn't answer by name is marked proposed, not confirmed. The working proposal is in the project folder at `afm/custom-promises/proposal.md`.
+Design thread "Design free-form custom promises", 2026-12-05/06. Agreed by Cain on 2026-12-06. Lane PW1 built 2026-12-10 (section 17; how it works in `docs/reference/how-it-works/people.md`, "Promises in your own words"); PW3 built 2026-12-10 (section 18); PW4 built 2026-12-10 (section 20; the same page, "AI staffs and people asking, on the catalogue"); PW2 and PW5 not built. Every size and pick that Cain didn't answer by name is marked proposed, not confirmed. The working proposal is in the project folder at `afm/custom-promises/proposal.md`.
 
 ## 1. Cain's words
 
@@ -234,6 +234,73 @@ Built under Cain's proxy (his go 2026-12-09, "start with PW1-PW5"). Code in `cra
 4. **Two readers made one**: the draft fact reads the built draft rule for every promise (void if another club took him before your first chance by that round, or he went back to school; Cain 2026-11-15), and his position holds only while he's on your team, as the built kind always read it.
 5. **The college money promise**: what the school pays him in the money year that starts next July, judged the day after it starts, kept at 1.1 times what he had when you said it or more (`MONEY_RAISE`), or any pay at all if he had none. A save from before carries no mark, so its old money promises read any pay as kept. A pro's contract talk is unchanged.
 6. **A man done playing holds you to nothing** and counts as kept, as P1 always judged it (not changed here).
+
+## 19. PW2, built (2026-12-10)
+
+Built under Cain's proxy (his go 2026-12-09, "start with PW1-PW5"). Code in `crates/afm-engine/src/world/folk/parts/heard.rs` and the ear's form in `crates/afm-game/src/live_talk/persona/ear.rs`; how it works in `docs/reference/how-it-works/people.md`, "A typed promise read into parts"; tests in `tests/promise_heard.rs` and `persona/fact_tests.rs`. The picks below are Claude's, proposed, not confirmed:
+
+1. **The built kinds stay the ear's names for what they cover** (a start, a role, touches, ahead of, a position, his place, a contract, that you'd stay, an early chance, no redshirt, usage, the draft, a captaincy), since PW3 put each on the catalogue. Any other promise is the kind `fact` on one of eleven builder facts (practice, snaps, a season line, scholarship, the school's pay, graduates, no trade, a coach stays, a system, signings, a room), `care` for vague words, or `no_fact`. One reading, one part: a line with two promises is two promise acts.
+2. **The arguments come from the engine's own lists**, so the ear's form can't drift from what the game reads: positions by short name, a coach by his tag or his job (oc, dc, a room's coach), systems, rooms and season lines by their names.
+3. **What the game fills in**: signings with no position named are at his; a system with none named is the offense you run; a share of the snaps said as a percent is a share; "doubles" is twice what the school pays him now (no promise when it pays him nothing); a room with no level is level 3; a season line with no number is no promise.
+4. **Said in a room** (a team or position meeting), a promise on a fact is made to each man it covers, in public (double cost broken), as P1's room promises are.
+5. **To a recruit**, a promise on a fact is made on the parts machine beside the recruiting desk's pledges (the built kinds); its pull on his recruitment is not built (`GAPS.md`).
+6. **Heard as** says "a promise the game can't hold you to" with the reason in words: what the world doesn't keep, a fact that doesn't fit your seat, a coach you don't have.
+7. **The missing facts list** keeps up to 40 labels with how often, first and last said; the least said go first. Only `no_fact` readings go on it (a fact that doesn't fit your seat is kept by the world). It's read by the game's `people_promise_missing` and shown nowhere yet.
+8. **Cain's lines in the ear's checks**: the Shipman visit (`no_fact`), a coach staying all four years (`coach_job`), no other receiver this class (`signings`), a jersey number (`no_fact`), "if you play well in camp, you'll get a chance" (an early chance, a role or a start) and taking care of a mother's son (`care`). The real-model replay was not run: the line bank key was refused by the API on 2026-12-10.
+9. **The older option-card reader** (`say/mod.rs`, scenes that don't play as live talks) still reads the 13 kinds only.
+
+## 20. PW4, built (2026-12-10)
+
+Built under Cain's proxy (his go 2026-12-09, "start with PW1-PW5"). Code in `crates/afm-engine/src/world/folk/ai_promise.rs` and `parts/asks.rs`; how it works in `docs/reference/how-it-works/people.md`, "AI staffs and people asking, on the catalogue"; tests in `tests/ai_promises.rs` and `tests/word_asks.rs`; the measure is `promise_check`. The picks below are Claude's, proposed, not confirmed:
+
+1. **Every AI promise names its catalogue fact**: a recruit's pledge, a transfer's role when he came, a stay meeting's starts, each judged by its own reader on the season's record as before (no result changes for them), and a coach-stays promise on `CoachJob`.
+2. **What a recruit wants most** is read from his wants and his family's (`wanting::raw`). A recruit's wants hold no scheme, so the one new sell is his development: that his position coach stays. A kid who weighs his development over his snaps hears it first when the coach's read of it is sure (0.7) or a stretch he takes; else the playing-time kinds, with the same rolls as before.
+3. **The window** runs from the sit-down to the end of the kid's first college season. Real pitches say "all four years"; a year and a half keeps the read close to the world's own rate.
+4. **The odds** are `catalogue::stay`'s rule read once a season at fall camp (the share of college men in the role who were in their job before the season; heats at every 5th percentile of the role), so a sit-down never walks every coach; x0.8 when the head coach is on the hot seat.
+5. **Its pull** on the case: 0.035 (a real role's) x his development want against his top want x 0.5 (most position coaches stay a year anyway) x his belief.
+6. **Broken**: read every day, it breaks the day the coach leaves his job; costs P1's sizes x 0.6 (shared: a coach can leave on his own). Before the kid signs, the school's case pull turns negative. A new head coach isn't bound (it lapses), as for every AI promise.
+7. **Your players ask** once a year at a college seat, only in a one-on-one with no point's question and no job question: his position coach staying (he weighs development at least as much as snaps, or is close to the man at 0.4; the odds as he reads them under 0.8), or nobody else at his spot (a starter who wants his snaps most, a man at his spot committed). Your promise runs through next season.
+8. **Not in this lane**: AI staffs selling a system, no other signing (their recruiting would have to keep it), graduation or money; coach-stays to transfers or at the stay meeting; high school and the NFL; asks with a key; the bank's lines for the asks (PW5).
+
+### PW4's world measure (2026-12-10)
+
+Cain's yes 2026-12-10. `promise_check 0.05 3 587 2100` on main 7756b77, twice: sells on, and `AFM_COACH_WORD=off` (the world before PW4). Stand-in games, about 31 minutes a world on 4 cores.
+
+| | sells on | sells off |
+|---|---|---|
+| Coach-stays promises said | 3,247 | 0 |
+| Judged in the last two seasons: kept, broken, lapsed | 216, 532, 2,443 | |
+| Playing-time pledges said to recruits | 2,670 | 2,844 |
+| College position coaches staying a year (2025 fall camp) | 65% | 63% |
+| Burned players | 1,160 | 4 |
+| Coaches with a trail name | 686 (lowest -0.21) | 5 (lowest -0.04) |
+| Portal entries 2023, 2024, 2025 | 7,099, 8,730, 8,745 | 7,276, 8,956, 8,811 |
+| FBS portal entries 2023, 2024, 2025 | 3,630, 4,735, 4,765 | 3,626, 4,918, 4,817 |
+
+What each line says, and why:
+
+1. **The sell is common.** About one recruit promise in two is now a coach-stays one. It is read first for a kid who weighs his development over his snaps, so it takes 6% of the pledges a kid would have heard before. Real staffs pitch the position coach to nearly every kid like that, so this reads right.
+2. **The world's stay rate is near real.** 63-65% of college position coaches keep their job a year. Two worlds part after the first sell, so the 2 points between them are noise.
+3. **"Kept 29% of judged" is not a fair read, and too much breaks.** A promise is read every day from the sit-down, and a kid who hasn't signed counts as still the school's. So a coach who leaves before the kid signs breaks the promise to a kid who was going elsewhere anyway: 77% of the promises lapse when the kid signs elsewhere, but every one of them could break first. Kept ones count only kids who came. This also burns those kids and costs the head coach his trail name, so 1,160 players are burned (4 before) and 686 head coaches carry a trail name (5 before), 68 of them below -0.05. A kid whose recruiter leaves before signing day reopens his recruitment; he doesn't call the head coach a liar. The run can't split the 532 broken ones by signed and unsigned.
+4. **The portal shows no clear effect.** Sells on has 1-4% fewer FBS entries in 2024 and 2025, about the same in 2023. Two worlds part after the first sell, so this is inside the noise of one seed.
+5. **The playing-time kinds all lapse** on stand-in games (no play log), as before PW4. They need an engine world to be judged.
+
+**Cain's pick 2026-12-10 ("No burn before signing"), built the same day:** a coach who leaves before the kid signs ends the pitch (`ai_promise::pitch_ends`). The school's case loses the pull, as before, but nobody is burned and the trail name doesn't move. Burns and trail names start once he signs, so `promise_check`'s kept and broken now read signed kids only, and it counts the ended pitches apart.
+
+Measured again the same night on the same seed (sells on, the new rule; about 22 minutes):
+
+| | before the pick | after |
+|---|---|---|
+| Coach-stays promises said | 3,247 | 2,994 |
+| Judged in the last two seasons: kept, broken, lapsed | 216, 532, 2,443 | 201, 43, 2,706 |
+| Kept of judged | 29% | 82% |
+| Pitches ended before the kid signed (all three years) | | 3,471 |
+| Burned players (4 with no sells) | 1,160 | 193 |
+| Coaches with a trail name (5 with no sells) | 686: 68 under -0.05, 63 over 0.05, lowest -0.21 | 560: 5 under -0.05, 120 over 0.05, lowest -0.07 |
+| Portal entries 2023, 2024, 2025 | 7,099, 8,730, 8,745 | 7,295, 9,047, 8,516 |
+| College position coaches staying a year | 65% | 62% |
+
+Why: a broken promise now needs a kid who signed, so only 43 break in two seasons and 82% of signed kids see it kept. That is above the world's 62% a year because the head coach sells it only when he reads his man as likely to stay, and the window from signing day to the end of the first season holds one winter of moves. Burned players fall to 193, and trail names now lean good (kept +0.04 each). The portal still moves inside one seed's noise (worlds part after the first sell).
 
 ## 16. Sources
 

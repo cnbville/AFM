@@ -160,15 +160,39 @@ pub fn real_salary_cap(year: i32) -> Option<Option<f64>> {
     SALARY_CAP.iter().find(|c| c.0 == year).map(|c| if c.1 == 0.0 { None } else { Some(c.1 * 1.0e6) })
 }
 
+/// The last season the Power 4 leagues played title games (December 2026).
+pub const LAST_POWER_TITLE_GAME: i32 = 2026;
+
+/// The Power 4 leagues of the 24-team playoff (2027 on), whose champions
+/// get an automatic place; every other FBS league is the Group of 6.
+pub fn power_four(conf: &str) -> bool {
+    matches!(conf, "SEC" | "Big Ten" | "Big 12" | "ACC")
+}
+
+/// The first season the SEC and Big Ten could break away (agreed change 8):
+/// the CFP's contract runs through the 2031-32 season, so 2032.
+pub const BREAKAWAY_FROM: i32 = 2032;
+
+/// The 10-game qualifying standard of the 24-team playoff (2027 on): a
+/// Power 4 school plays at least 10 games against Power 4 schools and
+/// Notre Dame, a Group of 6 school at least 10 against FBS schools.
+pub const QUALIFYING_GAMES: u32 = 10;
+
 /// Conference games and whether a conference holds a title game, by season.
 /// The world uses today's conference line-ups for every year; the counts and
 /// title-game years follow each conference's real history.
 pub fn conference_rules(conf: &str, season: i32) -> (u32, bool) {
     match conf {
-        "SEC" => (if season >= 2026 { 9 } else { 8 }, season >= 1992),
-        "Big Ten" => (if season >= 2016 { 9 } else { 8 }, season >= 2011),
-        "Big 12" => (if season >= 2011 { 9 } else { 8 }, (1996..=2010).contains(&season) || season >= 2017),
-        "ACC" => (8, season >= 2005),
+        // The Power 4 title games end after the 2026 season (the 24-team
+        // playoff, CFP release of 2026-11-09): each league names its
+        // champion by its own tiebreaks (`college::conference_order`).
+        "SEC" => (if season >= 2026 { 9 } else { 8 }, (1992..=LAST_POWER_TITLE_GAME).contains(&season)),
+        "Big Ten" => (if season >= 2016 { 9 } else { 8 }, (2011..=LAST_POWER_TITLE_GAME).contains(&season)),
+        "Big 12" => (
+            if season >= 2011 { 9 } else { 8 },
+            (1996..=2010).contains(&season) || (2017..=LAST_POWER_TITLE_GAME).contains(&season),
+        ),
+        "ACC" => (8, (2005..=LAST_POWER_TITLE_GAME).contains(&season)),
         "Pac-12" => (7, season >= 2011),
         "American" => (8, season >= 2015),
         "CUSA" => (8, season >= 2005),
@@ -241,6 +265,7 @@ impl RuleBook {
                 CfbPostseason::Bcs => 2,
                 CfbPostseason::FourTeam => 4,
                 CfbPostseason::TwelveTeam => 12,
+                CfbPostseason::TwentyFourTeam => 24,
             },
             fbs_games: if season >= 2006 { 12 } else { 11 },
             fcs_playoff: match season {
@@ -327,7 +352,7 @@ impl Change {
             Change::SixteenTeamPlayoff => "owners' vote at the March annual meeting (24 of 32)",
             Change::RosterSize => "owners' vote at the March annual meeting (24 of 32), with the union",
             Change::Relocation => "owners' vote (24 of 32) on the team's request",
-            Change::BiggerCfp => "the CFP management committee (conference commissioners)",
+            Change::BiggerCfp => "the CFP management committee (conference commissioners): 24 teams from 2027, real",
             Change::ConferenceSwitch => "a school accepts a conference's invitation",
             Change::Breakaway => "the SEC and Big Ten leave the CFP for their own postseason",
             Change::FiveInFive => "the NCAA Division I Cabinet's vote of 23-24 June 2026 (real; in force from 2026-27)",
@@ -351,6 +376,7 @@ pub struct ChangeOdds {
     pub sixteen_team_proposal: f64,
     pub roster_size_proposal: f64,
     pub relocation_request: f64,
+    /// No longer rolled (the 24-team playoff is real from 2027).
     pub bigger_cfp: f64,
     pub conference_switch: f64,
     pub breakaway: f64,
@@ -370,7 +396,7 @@ pub const CHANGE_ODDS: ChangeOdds = ChangeOdds {
     sixteen_team_proposal: 0.10,
     roster_size_proposal: 0.15,
     relocation_request: 0.015,
-    bigger_cfp: 0.25,
+    bigger_cfp: 0.0,
     conference_switch: 0.10,
     breakaway: 0.02,
     // Real since June 2026 (S11): in the rule book, never rolled.
@@ -426,12 +452,15 @@ impl ChangeState {
         if self.squad_delta != 0 {
             r.nfl_practice_squad = (r.nfl_practice_squad as i32 + self.squad_delta).max(8) as u32;
         }
+        // A bigger playoff rolled before the 24-team playoff was real (saves
+        // from before it) gives way to it.
         if let Some((y, n)) = self.cfp_size
             && season >= y
+            && r.cfb_postseason != CfbPostseason::TwentyFourTeam
         {
             r.cfp_teams = n;
         }
-        if self.breakaway.is_some_and(|y| season >= y) {
+        if self.breakaway.is_some_and(|y| season >= y.max(BREAKAWAY_FROM)) {
             r.breakaway = true;
         }
         if self.five_in_five.is_some_and(|y| season >= y) {
@@ -554,13 +583,10 @@ impl ChangeState {
             return out;
         }
         let odds = CHANGE_ODDS;
-        if self.cfp_size.is_none() && rng.chance(odds.bigger_cfp) {
-            let n = if rng.chance(0.6) { 16 } else { 14 };
-            self.cfp_size = Some((season, n));
-            out.push((Change::BiggerCfp, format!("The College Football Playoff grows to {n} teams from this season.")));
-            self.applied.push(AppliedChange { change: Change::BiggerCfp, season, detail: format!("{n} teams") });
-        }
-        if self.breakaway.is_none() && season >= 2028 && rng.chance(odds.breakaway) {
+        // The bigger playoff is no longer rolled: the 24-team playoff is real
+        // from 2027 (CFP release of 2026-11-09) and stays after the CFP's
+        // term (Cain 2026-12-10: "Just keep it").
+        if self.breakaway.is_none() && season >= BREAKAWAY_FROM && rng.chance(odds.breakaway) {
             self.breakaway = Some(season);
             out.push((Change::Breakaway, "The SEC and Big Ten break away and crown their own champion.".into()));
             self.applied.push(AppliedChange { change: Change::Breakaway, season, detail: "own postseason".into() });
@@ -596,6 +622,12 @@ mod tests {
         assert_eq!(RuleBook::era(2005).cfp_teams, 2);
         assert_eq!(RuleBook::era(2014).cfp_teams, 4);
         assert_eq!(RuleBook::era(2024).cfp_teams, 12);
+        assert_eq!(RuleBook::era(2026).cfp_teams, 12);
+        assert_eq!(RuleBook::era(2027).cfp_teams, 24);
+        assert_eq!(RuleBook::era(2045).cfp_teams, 24, "24 stays after the CFP's term");
+        assert!(conference_rules("SEC", 2026).1 && !conference_rules("SEC", 2027).1);
+        assert!(!conference_rules("Big Ten", 2027).1 && !conference_rules("ACC", 2030).1);
+        assert!(conference_rules("MAC", 2027).1 && conference_rules("Sun Belt", 2030).1, "the Group of 6 keep theirs");
         assert_eq!(RuleBook::era(2017).transfer, TransferRule::Permission);
         assert_eq!(RuleBook::era(2018).transfer, TransferRule::OpenPortal);
         assert_eq!(RuleBook::era(2026).transfer, TransferRule::January);
@@ -632,5 +664,24 @@ mod tests {
         assert_eq!(none.rules(2022).nfl_practice_squad, 16);
         let voted = ChangeState { squad_delta: 1, ..ChangeState::default() };
         assert_eq!(voted.rules(2030).nfl_practice_squad, none.rules(2030).nfl_practice_squad + 1);
+    }
+
+    /// The college changes never grow the playoff past 24 and never break
+    /// the SEC and Big Ten away before the CFP's term ends.
+    #[test]
+    fn the_24_team_playoff_is_never_rolled_away() {
+        let mut st = ChangeState::default();
+        let mut rng = Rng::new(7u32);
+        for season in 2027..2060 {
+            st.college_year(season, &mut rng);
+            assert_eq!(st.rules(season).cfp_teams, 24, "{season}");
+            if season < BREAKAWAY_FROM {
+                assert!(st.breakaway.is_none() && !st.rules(season).breakaway, "{season}");
+            }
+        }
+        assert!(st.applied.iter().all(|a| a.change != Change::BiggerCfp));
+        // A save that rolled a 16-team playoff keeps 24.
+        let old = ChangeState { cfp_size: Some((2027, 16)), ..ChangeState::default() };
+        assert_eq!(old.rules(2028).cfp_teams, 24);
     }
 }

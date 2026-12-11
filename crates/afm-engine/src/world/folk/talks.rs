@@ -1240,6 +1240,7 @@ pub enum Reason {
     LifeEvent,
     Praise,
     Benched,
+    /// Your team talk to the whole room, picked or typed (`room_mood`).
     TeamTalk,
     Room,
     /// The way the staff run the week (update 2, lane 4: a third morning of
@@ -1257,6 +1258,17 @@ pub enum Reason {
     StaffWord,
     /// A seat at his coach's table for Thanksgiving (coach life CL6).
     Table = 18,
+    /// Your first team meeting, picked or typed: one reason for the meeting
+    /// however many lines it ran (`room_mood`; before this every typed line
+    /// was a talk with you of its own).
+    FirstMeeting = 19,
+    /// Your meeting with his position group (a position room).
+    PositionRoom = 20,
+    /// Your meeting with the team's leaders: the council, or the captains.
+    Leaders = 21,
+    /// You let his coach go (`staffing::fire`): the room's read of your
+    /// call, beside the loss itself (`CoachLeft`) for a man close to him.
+    CoachLetGo = 22,
     // Live talks (the core declares them; the lanes that use them fill the
     // sizes). Their codes sit apart from the list above, so a reason a chips
     // lane adds there never takes one of their numbers in a save.
@@ -1290,12 +1302,45 @@ impl Reason {
             16 => Reason::CoachLeft,
             17 => Reason::StaffWord,
             18 => Reason::Table,
+            19 => Reason::FirstMeeting,
+            20 => Reason::PositionRoom,
+            21 => Reason::Leaders,
+            22 => Reason::CoachLetGo,
             40 => Reason::LieSeen,
             41 => Reason::HardballHeard,
             42 => Reason::RecruitLie,
             _ => Reason::Talk,
         }
     }
+    /// Every reason, each read back from its code by `from_u8`
+    /// (`tests::talks_matter`: a code left out reads as a talk with you).
+    pub const ALL: [Reason; 25] = [
+        Reason::Talk,
+        Reason::PromiseKept,
+        Reason::PromiseBroken,
+        Reason::FriendLeft,
+        Reason::FriendsHere,
+        Reason::Noise,
+        Reason::Discipline,
+        Reason::LifeEvent,
+        Reason::Praise,
+        Reason::Benched,
+        Reason::TeamTalk,
+        Reason::Room,
+        Reason::Practice,
+        Reason::ArrestShame,
+        Reason::ArrestAnger,
+        Reason::CoachLeft,
+        Reason::StaffWord,
+        Reason::Table,
+        Reason::FirstMeeting,
+        Reason::PositionRoom,
+        Reason::Leaders,
+        Reason::CoachLetGo,
+        Reason::LieSeen,
+        Reason::HardballHeard,
+        Reason::RecruitLie,
+    ];
     pub fn words(self, up: bool) -> &'static str {
         match (self, up) {
             (Reason::Talk, true) => "a talk with you went well",
@@ -1324,6 +1369,14 @@ impl Reason {
             (Reason::StaffWord, true) => "a word from his coach",
             (Reason::StaffWord, false) => "wanted to hear it from you, not his coach",
             (Reason::Table, _) => "a seat at the table for Thanksgiving",
+            (Reason::FirstMeeting, true) => "your first team meeting",
+            (Reason::FirstMeeting, false) => "didn't buy your first team meeting",
+            (Reason::PositionRoom, true) => "your meeting with his position group",
+            (Reason::PositionRoom, false) => "didn't buy your meeting with his position group",
+            (Reason::Leaders, true) => "your meeting with the team's leaders",
+            (Reason::Leaders, false) => "didn't like your meeting with the team's leaders",
+            (Reason::CoachLetGo, true) => "you let a coach he didn't rate go",
+            (Reason::CoachLetGo, false) => "you let his coach go",
             (Reason::LieSeen, _) => "found out something you told him wasn't true",
             (Reason::HardballHeard, _) => "heard what you said about him in his contract talks",
             (Reason::RecruitLie, _) => "what you told him when you recruited him wasn't true",
@@ -1348,6 +1401,37 @@ pub fn mood_event(w: &mut World, id: u32, why: Reason, delta: f32) {
         }
         None => w.folk.moods.push((id, vec![(today, why as u8, v)])),
     }
+    if let Some(i) = super::person(w, id) {
+        let p = &mut w.people[i];
+        p.mood = (p.mood + delta).clamp(-1.0, 1.0);
+    }
+}
+
+/// A meeting's mood on one man in the room (a team meeting or talk, a
+/// position room, the leaders, the others in a one-on-one): each line moves
+/// his mood at once, as `mood_event` does, but the meeting is one dated
+/// reason for him, named for what it was. A line lands in today's reason of
+/// the same kind when he has one. Before this a typed first team meeting
+/// left a player a dated "talk with you" for every line, some up and some
+/// down, all on the day you arrived (Cain 2026-12-10), and a long one
+/// pushed his real reasons out of the twelve kept.
+pub fn room_mood(w: &mut World, id: u32, why: Reason, delta: f32) {
+    if delta.abs() < 0.005 {
+        return;
+    }
+    let today = w.today;
+    let v = (delta * 100.0).round().clamp(-120.0, 120.0) as i16;
+    let kept = w
+        .folk
+        .moods
+        .iter_mut()
+        .find(|x| x.0 == id)
+        .and_then(|x| x.1.iter_mut().rev().find(|e| e.0 == today && e.1 == why as u8));
+    let Some(note) = kept else {
+        mood_event(w, id, why, delta);
+        return;
+    };
+    note.2 = (i16::from(note.2) + v).clamp(-120, 120) as i8;
     if let Some(i) = super::person(w, id) {
         let p = &mut w.people[i];
         p.mood = (p.mood + delta).clamp(-1.0, 1.0);
@@ -1909,20 +1993,31 @@ fn one_on_one_open(w: &mut World, s: &mut Scene) {
     };
     s.them(&name, line, tell);
     // A point with a question comes as one; any of them asks once a season
-    // if you're staying when your name is in a job story.
-    let q = point.as_ref().and_then(|p| tp::question(w, i, p)).map(|q| (q, false)).or_else(|| {
-        if asked || meet || point.as_ref().is_some_and(|p| p.kind.is_trouble() || p.kind.is_life()) {
-            None
-        } else {
-            tp::job_question(w, i).map(|q| (q, true))
+    // if you're staying when your name is in a job story, else once a year
+    // for your word on a fact he wants and doubts (custom promises lane
+    // PW4: his position coach staying, nobody else at his spot).
+    let free = !(asked || meet || point.as_ref().is_some_and(|p| p.kind.is_trouble() || p.kind.is_life()));
+    let mut word = None;
+    let mut q = point.as_ref().and_then(|p| tp::question(w, i, p)).map(|q| (q, false));
+    if q.is_none() && free {
+        q = tp::job_question(w, i).map(|q| (q, true));
+        if q.is_none()
+            && let Some(a) = super::parts::asks::of(w, i)
+        {
+            word = Some(a);
+            q = Some((super::parts::asks::question(w, i, a), false));
         }
-    });
+    }
     if let Some((q, job)) = q {
-        let qf = if job { player_facts(w, i) } else { f.clone() };
+        let qf = if job || word.is_some() { player_facts(w, i) } else { f.clone() };
         let said = pen.line(&[&format!("talk.point.ask.{}", q.key)], &spk, &qf);
         pen.put(w);
         s.them(&name, if said.is_empty() { q.fallback.clone() } else { said }, None);
         s.c |= QUESTION | if job { JOB_QUESTION } else { 0 };
+        if let Some(a) = word {
+            s.c |= WORD_QUESTION | (a.code() as i64) << WORD_SHIFT;
+            super::parts::asks::mark(w, w.people[i].player.id, a);
+        }
         add_answers(s, &q);
         return;
     }
@@ -1939,6 +2034,11 @@ fn used_bit(m: Move) -> i64 {
 /// question is whether you're staying.
 const QUESTION: i64 = 1 << 20;
 const JOB_QUESTION: i64 = 1 << 21;
+/// He asked your word on a fact (`parts::asks`), the ask's code from
+/// `WORD_SHIFT` (six bits).
+const WORD_QUESTION: i64 = 1 << 41;
+const WORD_SHIFT: u32 = 42;
+const WORD_BITS: i64 = WORD_QUESTION | 0x3F << WORD_SHIFT;
 
 fn set_stance(s: &mut Scene, st: Option<Stance>) {
     s.c &= !(0xF << 16);
@@ -2058,7 +2158,7 @@ pub fn change_topic(w: &mut World, id: u32, topic: Topic) -> Result<(), String> 
     };
     let subject = topic.subject();
     s.b = topic.code();
-    s.c &= !(1 | QUESTION | JOB_QUESTION);
+    s.c &= !(1 | QUESTION | JOB_QUESTION | WORD_BITS);
     let about = match (&gone, topic, &point) {
         (Some(g), Topic::Subject(Subject::Friend), _) => format!("{g} leaving"),
         (_, _, Some(p)) => crate::text::lower_first(&tp::chip_name(p)),
@@ -2573,7 +2673,7 @@ fn rest_now(w: &World, i: usize, s: &Scene, m: Move) -> Rest {
     let sheet = claims::player(w, i);
     let topic = Topic::of(s.b);
     // He asked: what he asked about is on his mind.
-    if s.c & JOB_QUESTION != 0 {
+    if s.c & (JOB_QUESTION | WORD_QUESTION) != 0 {
         let hurting = tp::rest(w, i, &sheet, topic, m, false).hurting;
         return Rest { k: claims::sheet::ON_MIND, against: false, cost: 0.0, hurting, truth: None };
     }
@@ -2636,7 +2736,7 @@ pub(crate) fn lean_move(
     let topic = Topic::of(s.b);
     let answer = Answer::of(code);
     let kind = match (answer, e.m) {
-        (Some(Answer::Promise), _) if s.c & JOB_QUESTION == 0 => {
+        (Some(Answer::Promise), _) if s.c & (JOB_QUESTION | WORD_QUESTION) == 0 => {
             topic.point().filter(|&k| k != PointKind::PromiseOpen).map(|k| tp::promise_kind(w, i, k))
         }
         (None, Some(Move::Promise)) => {
@@ -4256,8 +4356,12 @@ fn answer_question(w: &mut World, s: &mut Scene, i: usize, a: Answer, picked: &P
     let (rest, caught) = typed_against(w, s, i, m.unwrap_or(Move::Straight), rest);
     // A softened answer or a dodge is sized on its own and rests on nothing.
     let caught = caught && m.is_some();
-    let typed = if a == Answer::Promise { typed_kind(w, s, i) } else { None };
-    s.c &= !(QUESTION | JOB_QUESTION);
+    // His ask for your word on a fact (custom promises lane PW4).
+    let word = (s.c & WORD_QUESTION != 0)
+        .then(|| super::parts::asks::again(w, i, ((s.c >> WORD_SHIFT) & 0x3F) as u8))
+        .flatten();
+    let typed = if a == Answer::Promise && word.is_none() { typed_kind(w, s, i) } else { None };
+    s.c &= !(QUESTION | JOB_QUESTION | WORD_BITS);
     // Answering straight or with a promise uses that move for this talk: the
     // point doesn't offer it again (a promise lands once).
     if let Some(m) = m {
@@ -4269,8 +4373,9 @@ fn answer_question(w: &mut World, s: &mut Scene, i: usize, a: Answer, picked: &P
     let p = &mut w.people[i];
     p.trust = (p.trust + dt).clamp(0.0, 1.0);
     let sheet = claims::player(w, i);
-    let point = if job { None } else { topic.point().and_then(|k| sheet.get(k)).cloned() };
+    let point = if job || word.is_some() { None } else { topic.point().and_then(|k| sheet.get(k)).cloned() };
     let key = if job { PointKind::YourJob } else { topic.point().unwrap_or(PointKind::YourJob) };
+    let hear_key = word.map_or_else(|| key.key().to_string(), |x| x.key().to_string());
     let outcome = if dt + dm > tp::LANDED {
         "good"
     } else if dt + dm < -0.03 {
@@ -4286,7 +4391,7 @@ fn answer_question(w: &mut World, s: &mut Scene, i: usize, a: Answer, picked: &P
     tp::conduct(&sheet, point.as_ref(), Stance::from_bits(s.c), &mut f);
     f.set("went", outcome);
     let mut pen = scene::pen(w, s, 0x50 + s.step as u64);
-    let line = pen.line(&[&format!("talk.point.hear.{}.{}.{outcome}", key.key(), a.key())], &spk, &f);
+    let line = pen.line(&[&format!("talk.point.hear.{hear_key}.{}.{outcome}", a.key())], &spk, &f);
     let line = match (line.is_empty(), m) {
         (false, _) => line,
         (true, Some(m)) => pen.line(&[&format!("talk.reply.{}.{outcome}", m.key())], &spk, &f),
@@ -4314,14 +4419,26 @@ fn answer_question(w: &mut World, s: &mut Scene, i: usize, a: Answer, picked: &P
     if let Some(l) = s.lines.last_mut().filter(|l| l.by == 2) {
         l.went = Some(went_words(w, dt, dm));
     }
-    made(s, key, a.key(), dt + dm);
+    if word.is_none() {
+        made(s, key, a.key(), dt + dm);
+    }
     if caught {
         s.outcome.push(format!("{name} knows that isn't so."));
     }
     // A promise: a start for a benched man, your word for your job; on a
     // promise already open, your word again (nothing new is logged). Typed,
     // the reading's kind and terms (live talks lane 9).
-    if a == Answer::Promise {
+    if a == Answer::Promise
+        && let Some(ask) = word
+    {
+        // Your word on what he asked: a promise in your own words on that
+        // fact (custom promises lane PW4).
+        let said = picked.label.trim_matches('"').to_string();
+        match super::parts::asks::promise(w, i, ask, &said) {
+            Ok(plain) => s.outcome.push(format!("You gave {name} your word {plain}.")),
+            Err(e) => s.outcome.push(e),
+        }
+    } else if a == Answer::Promise {
         let kind = match (job, topic.point()) {
             (true, _) => Some(PromiseKind::Stay),
             (false, Some(PointKind::PromiseOpen)) => None,
@@ -4708,7 +4825,7 @@ fn team_talk_answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
     // How it really moved the room (lane L9): each man's trust before and
     // after, so the reaction names who took it best and who worst.
     let before: Vec<(usize, f32)> = team.roster(w).into_iter().map(|i| (i, w.people[i].trust)).collect();
-    let (up, down, _) = super::takeover::team_effect(w, team, msg, tone, weight);
+    let (up, down, _) = super::takeover::team_effect(w, team, msg, tone, weight, Some(Reason::TeamTalk));
     let (best, worst) = movers(w, &before);
     let lands = worn < 2 && up > down * 2;
     s.narrate(if worn >= 2 {
@@ -5400,9 +5517,10 @@ fn staff_line_answer(w: &mut World, s: &mut Scene, code: u32) {
     } else {
         let by = cover_words(super::person(w, id).and_then(|i| covering(w, position_coach_now(w, i)))).1;
         s.outcome.push(format!("{} stays on him.", upper_first(by)));
+        // His coach's word, not a talk with you (as a talk you hand him).
         if let Some(i) = super::person(w, id) {
             let d = 0.03 * ((position_coach_rel(w, i) - 8.0) / 8.0) as f32;
-            mood_event(w, id, Reason::Talk, d);
+            mood_event(w, id, Reason::StaffWord, d);
         }
     }
     s.end();

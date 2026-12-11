@@ -122,7 +122,7 @@ fn brought(w: &World, x: &Drive, made: Option<Date>, moment: Option<(What, Optio
             (What::Heisman, Some(n)) => format!("{n}, the Heisman"),
             (What::NationalTitle, _) => "National title".into(),
             (What::ConferenceTitle, _) => "Conference title".into(),
-            (What::Playoff, _) => "The playoff".into(),
+            (What::Playoff | What::PlayoffBye | What::PlayoffRoad, _) => "The playoff".into(),
             (What::BowlWin, _) => "Bowl win".into(),
             (What::RivalryWin, _) => "Rivalry win".into(),
             (w2, _) => upper_first(w2.words()),

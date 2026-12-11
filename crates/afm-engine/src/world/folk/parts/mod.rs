@@ -17,8 +17,10 @@
 //! are P1's. Every size here is proposed, not confirmed (the spec's
 //! section 15).
 
+pub mod asks;
 pub mod built;
 pub mod catalogue;
+pub mod heard;
 pub mod judge;
 pub mod reasons;
 pub mod warn;

@@ -719,7 +719,7 @@ fn role_tag(r: Role) -> &'static str {
 
 /// One row of the measure's log. `kind` is "offer" (`staff::weigh_offer`:
 /// `pull` is what he weighed, the family in it when applied, and `chance`
-/// turns a pull over the bar into his chance of yes) or "follow"
+/// turns a pull into his chance of yes, the fall at the bar in it) or "follow"
 /// (`staff::bring_his_staff`: `pull` is the share without the family, read
 /// at 1.5 times). `roll` is his roll when he had one.
 #[allow(clippy::too_many_arguments)]
@@ -746,8 +746,7 @@ pub(crate) fn note_offer(
     } else {
         let applied = pull_on() && w.career.as_ref().is_none_or(|k| k.coach != c);
         let rest = if applied { pull - family } else { pull };
-        let p = |x: f64| if x > 0.03 { chance(x) } else { 0.0 };
-        (rest, p(rest + family), p(rest))
+        (rest, chance(rest + family), chance(rest))
     };
     let code = |e: Employer| place(w, e, w.year).map_or("", |s| &*w.states[s].code);
     let row = format!(

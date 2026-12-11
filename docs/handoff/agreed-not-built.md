@@ -22,13 +22,11 @@ Keep this file as the queue (proposed, not confirmed): a lane leaves it when it 
 
 ## 1. Custom promises (PW1-PW5)
 
-Agreed 2026-12-06 (decisions section 41, `docs/design/custom-promises.md`). PW1 merged 2026-12-10 (the spec's section 17), PW3 merged 2026-12-10 (section 18); the rest not started.
+Agreed 2026-12-06 (decisions section 41, `docs/design/custom-promises.md`). PW1 merged 2026-12-10 (the spec's section 17), PW3 merged 2026-12-10 (section 18), PW4 merged 2026-12-10 (section 20), PW2 merged 2026-12-10 (PR 1014, section 19); PW5 not started.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| PW2 | The talk's ear reads any typed promise into that shape. An honest "no fact" answer and a missing-facts list | Not started | Nothing (WA1 merged) |
-| PW4 | AI staffs and people ask for and make promises on the catalogue. `promise_check` measures it | Not started | Nothing (PW3 merged) |
-| PW5 | Lines from the bank for play without a key | Not started | PW2 |
+| PW5 | Lines from the bank for play without a key | Not started | Nothing (PW2 merged) |
 
 ## 2. Talks that weigh what you say (WA1-WA5)
 
@@ -41,16 +39,38 @@ Agreed 2026-12-06 (decisions section 40, `docs/design/talk-arguments.md`). WA1 (
 | WA4 | The weighing in your players' one-on-ones and team rooms | Not started | Nothing (WA1 merged) |
 | WA5 | The weighing for staff, bosses, boosters, agents, GMs and the press. Negotiation's true points move into it with the same results | Not started | Nothing (WA1 merged) |
 
-## 2b. Leverage in every talk (LV3-LV6)
+## 2b. Leverage in every talk (LV6)
 
-Agreed 2026-12-09, 23:58 UTC ("1. agreed", "make the leverage read exhaustive"; decisions section 45, `docs/design/leverage.md`). LV1, the shared read with a coach on your staff and respect for every kind, merged 2026-12-10, and LV8, the press, LV2, your players, LV9, everyone else (juniors, support staff, candidates, coaches elsewhere, high school coaches, a recruit's circle, scouts, prospects, officials, compliance, a school hiring you), and LV7, boosters, the same day. Each lane fills its kind's factors in `talk::leverage::read` (the spec's "Factors by kind"), so the stance, the fair challenge, asks, gives and wants reach it with no new code of their own. One fresh thread each.
+Agreed 2026-12-09, 23:58 UTC ("1. agreed", "make the leverage read exhaustive"; decisions section 45, `docs/design/leverage.md`). LV1, the shared read with a coach on your staff and respect for every kind, merged 2026-12-10, and LV8, the press, LV2, your players, LV5, your boss, LV9, everyone else (juniors, support staff, candidates, coaches elsewhere, high school coaches, a recruit's circle, scouts, prospects, officials, compliance, a school hiring you), LV7, boosters, and LV3 and LV4, recruits, transfers and their families (PR 1013), the same day. Each lane fills its kind's factors in `talk::leverage::read` (the spec's "Factors by kind"), so the stance, the fair challenge, asks, gives and wants reach it with no new code of their own. One fresh thread each.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| LV3 | Recruits and transfers: offers by school and level, his ranking, your other targets at his spot; folds `stakes::leverage` in | Not started | Nothing (WA1 merged) |
-| LV4 | Parents: their son's leverage seen from the family, and the family's own needs | Not started | Nothing (WA1 merged) |
-| LV5 | Your boss: your record against his goals, your market and buyout, the hot names he could hire | Not started | Nothing |
 | LV6 | Agents and GMs: the client against his market, other teams' interest and cap, the deadlines | Not started | Nothing |
+
+## 2c. Group meetings that feel alive (GM1-GM5)
+
+Agreed 2026-12-10, 21:47 UTC ("agree on all"; decisions section 46, `docs/design/group-meetings.md`). One fresh thread each, in this order.
+
+| Lane | What it does | Status | After |
+|---|---|---|---|
+| GM1 | The fixes and the screen: one read with directions, the second man hears the first, the list as the room, the room's sounds, no repeats, ideas by moment, the summary | Not started | Nothing |
+| GM2 | Questions from what's at stake, the answer counted for everyone who shares it, open questions that stay open | Not started | GM1; never beside WA4 |
+| GM3 | Body language, the spokesman's own story | Not started | GM1 |
+| GM4 | A typed meeting moves the portal lean, everyone who held back comes, the word gets out, the men who weren't there | Not started | GM2 |
+| GM5 | Your position coach speaks, your staff in the room | Not started | GM1 |
+
+## 2d. Talks with a person (TD1-TD6)
+
+Agreed 2026-12-10, 23:20 UTC ("agreed"; decisions section 48, `docs/design/talk-direction.md`). One fresh thread each, in this order.
+
+| Lane | What it does | Status | After |
+|---|---|---|---|
+| TD1 | Power: who leads a talk, how he speaks by power, what he calls you; an interview opens with you (items 3-5) | Not started | Nothing; not beside a lane mid-build in `stakes.rs`, `speech.rs` or `voice.rs` |
+| TD2 | The interview: the job on his card and in the scene, his wants read against it, you as the head coach hiring him, What he's after and the ideas (items 11-13) | Not started | Beside TD1 |
+| TD3 | Your lead: the ear hears your direction, the talk keeps it, his asks wait for their moment, his card follows the talk (items 1, 2, 6, 7) | Not started | TD1 and GM1 |
+| TD4 | He feels what you just said (item 8) | Not started | TD3 |
+| TD5 | He chooses what to say and asks you back (items 9, 10) | Not started | TD4 |
+| TD6 | A coach knows his own coaching (item 14) | Not started | TD2 |
 
 ## 3. The developer's loop (DL)
 
@@ -64,13 +84,11 @@ Agreed 2026-12-06 (decisions section 42, `docs/design/developer-loop.md`). Wave 
 
 ## 4. National recruiting (NR)
 
-Agreed 2026-12-06 (decisions section 42, `docs/design/national-recruiting.md`). NR1, NR3, NR5, NR7 and NR8 (2026-12-10), NR13 and NR14 are built.
+Agreed 2026-12-06 (decisions section 42, `docs/design/national-recruiting.md`). NR1, NR3, NR4, NR5, NR6, NR7 and NR8 (2026-12-10), NR13 and NR14 are built.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
 | NR2 | The national power schools | Not started | Nothing (NR wave 2 built) |
-| NR4 | Junior college and prep school coaches | Not started | Nothing (NR wave 2 built) |
-| NR6 | 7-on-7 directors and trainers on the national circuit | Not started | Nothing (NR wave 2 built) |
 | NR9 | Your camp draws by your name | Not started | Nothing (NR wave 2 built) |
 | NR10 | Satellite camps | Not started | Nothing (NR wave 2 built) |
 | NR11 | The open combine circuit | Not started | Nothing (NR wave 2 built) |
@@ -129,10 +147,10 @@ Agreed 2026-11-24: yes to items 1-22, 24 and 25 (`docs/trials/realism-audit-seed
 | 13 | Too few undrafted players in the NFL | Not started (also L1) |
 | 15 | NFL games missed read at a quarter of real | Not started (also L1) |
 | 17 | Stars against the draft: unrated recruits are 5.5% of picks (real 25.2%), five-stars spread over too many programs | Not started |
-| 18 | Kickers last 14 years at the median (real 6) | Not started |
 | 21 | Draft picks come from 118 colleges a year (real 97) | Not started |
 | 24 | Reader housekeeping: odd-28 still shows open; the champions count, quarterbacks' peak age and roster size read the wrong thing | Not started |
 | 2 | Program fortunes: talent read like for like (#918) | Results on an engine world wait on Cain's cost yes |
+| 18 | Kickers last 14 years at the median (real 6) | Built 2026-12-10: every club and the market read a kicker's kicks (`world/pro/kicks.rs`). Measured on the next full world built on main (Cain 2026-12-10; queries in the project folder at `afm/kicker-careers/`) |
 | 3 | Defenders' impossible seasons: its lanes built 2026-11-25 to 2026-12-07 | The college side and two men at the catch were traced, not built (college long runs went to GP1) |
 | 4 | Quarterbacks go first overall too rarely | Built once (#662), still short of real |
 | 6 | The lower divisions score too much | The name read built (#871); two causes traced, not built |
@@ -140,6 +158,17 @@ Agreed 2026-11-24: yes to items 1-22, 24 and 25 (`docs/trials/realism-audit-seed
 | 25 | The future run | Run (PR 667); its scoring creep lane waits on Cain |
 
 Items 7, 8, 10 and 16 are in flight (end of file).
+
+### 8b. Too many NFL drives score (audit item 11, third trace)
+
+Agreed 2026-12-10 (Cain: "agree" to all five): one engine lane at a time, in this order, each in a fresh thread, each read again on the share of drives scoring with the trace's drive replay (`docs/match-engine.md`, "Why too many NFL drives score, traced"; tools in the project folder at `afm/nfl-luck-trace/drives/`). Offensive fouls and fourth and long in the own half are read again after, not tuned now. Check each against GP5 (pressure and protection) before it starts, so nothing is built twice.
+
+| Lane | What it does | Status | After |
+|---|---|---|---|
+| D1 | The four-man rush wins late as real ones do (pressured 13%, real 27%; sacked 2.7%, real 6.0%) | Not started | Nothing |
+| D2 | The long dropback: out of the pocket, the drill at its real length, throwaways and scrambles at real | Not started | D1 |
+| D3 | Third down a passing down for the defense: more blitzes and hits, a passer who waits for routes past the sticks | Not started | D2 |
+| D4 | Underneath zones sink to the sticks on third and long and rally short of them | Not started | D3 |
 
 ## 9. Value model: engine fixes for skills that pay nothing
 
@@ -179,8 +208,7 @@ Agreed 2026-12-10 (Cain: "agreed" to the five questions of `docs/trials/cl7-fami
 | Lane | What it does | Status | After |
 |---|---|---|---|
 | Coordinator turnover | Trace why FBS coordinators change jobs in 56% of seasons (real about 40%; 27% of seasons end with him let go by his head coach), on the seed 321 world's book first | Not started | Nothing |
-| Searches that read interest | Every college and NFL search reads each man's likely interest before it calls him and skips a clear step down unless his seat is hot or he is out of work; a head job's short list draws from the men it is a step up for. Agreed 2026-12-10 (`docs/trials/sitting-head-coaches.md`). Measured with `family_check` on seed 529 against real (49% of new FBS head coaches were head coaches) | Not started | The offer bar (in-state searches merged 2026-12-10, `docs/trials/in-state-searches.md`) |
-| The offer bar | A smooth fall in place of the cliff at a pull of 0.03 in `staff::weigh_offer`, measured on a world | Not started | Nothing (in-state searches merged 2026-12-10) |
+| Searches that read interest | Every college and NFL search reads each man's likely interest before it calls him and skips a clear step down unless his seat is hot or he is out of work; a head job's short list draws from the men it is a step up for. Agreed 2026-12-10 (`docs/trials/sitting-head-coaches.md`). Measured with `family_check` on seed 529 against real (49% of new FBS head coaches were head coaches) | Not started | Nothing (in-state searches and the offer bar merged 2026-12-10, `docs/trials/in-state-searches.md`, `docs/trials/offer-bar.md`) |
 
 ## 11. Draft and recruiting items
 

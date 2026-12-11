@@ -238,7 +238,10 @@ pub(crate) fn mix_count(w: &World, p: usize, y: i32) -> [f64; 4] {
 }
 
 /// How far a program is under its share of a kind of date in a season, in
-/// games (`MIX`).
+/// games (`MIX`). From 2027 a Power 4 school's Power 4 dates are at least
+/// what the 10-game qualifying standard needs (`qualifying_need`), taken
+/// from its bought Group of 6 home games first, then its road games at
+/// them, so Power 4 schools buy fewer Group of 6 games.
 fn mix_short(w: &World, p: usize, y: i32, cat: usize) -> f64 {
     use super::finance::college::tier;
     let me = tier(w, p, y);
@@ -246,7 +249,32 @@ fn mix_short(w: &World, p: usize, y: i32, cat: usize) -> f64 {
         return 0.0;
     }
     let dates = (slots(w, p, y) + outside_rivalries(w, p, y)) as f64;
-    MIX[me as usize][cat] * dates - mix_count(w, p, y)[cat]
+    let mut want: [f64; 4] = std::array::from_fn(|c| MIX[me as usize][c] * dates);
+    let need = qualifying_need(w, p, y) as f64;
+    if want[1] < need {
+        let mut more = need - want[1];
+        want[1] = need;
+        for c in [2, 3] {
+            let take = more.min(want[c]);
+            want[c] -= take;
+            more -= take;
+        }
+    }
+    want[cat] - mix_count(w, p, y)[cat]
+}
+
+/// The non-conference games against Power 4 schools and Notre Dame a Power
+/// 4 school needs in a season to meet the 10-game qualifying standard (the
+/// CFP's scheduling standards for the 24-team playoff, from 2027): ten less
+/// its league games. Nothing before 2027, at a Group of 6 school or at an
+/// independent.
+pub(crate) fn qualifying_need(w: &World, p: usize, y: i32) -> u32 {
+    use crate::calendar::rules::{QUALIFYING_GAMES, power_four};
+    let prog = &w.programs[p];
+    if y < 2027 || prog.division != Division::FBS || !power_four(&prog.conference) {
+        return 0;
+    }
+    QUALIFYING_GAMES.saturating_sub(conference_games(w, p, y))
 }
 
 /// The non-conference dates a program has in a season.
@@ -396,6 +424,23 @@ fn trim(w: &mut World) {
             if w.programs[p].division != Division::FBS {
                 continue;
             }
+            // From 2027 a Power 4 school that can't meet the qualifying
+            // standard with its open dates buys out its newest contract with
+            // a school that doesn't count.
+            while qualifying_short(w, p, y) {
+                let Some(k) = (0..w.deals.len())
+                    .filter(|&k| {
+                        let d = &w.deals[k];
+                        d.year == y
+                            && (d.home == p || d.away == p)
+                            && super::finance::college::tier(w, if d.home == p { d.away } else { d.home }, y) != 0
+                    })
+                    .max_by_key(|&k| (w.deals[k].signed, k))
+                else {
+                    break;
+                };
+                drop_deal(w, k);
+            }
             while booked(w, p, y) > slots(w, p, y) {
                 let Some(k) = (0..w.deals.len())
                     .filter(|&k| w.deals[k].year == y && (w.deals[k].home == p || w.deals[k].away == p))
@@ -403,17 +448,34 @@ fn trim(w: &mut World) {
                 else {
                     break;
                 };
-                let d = w.deals.remove(k);
-                if d.kind == DealKind::HomeAndHome {
-                    let other = if d.leg == 1 { d.year + 1 } else { d.year - 1 };
-                    w.deals.retain(|x| {
-                        !(x.kind == DealKind::HomeAndHome
-                            && x.year == other
-                            && ((x.home == d.home && x.away == d.away) || (x.home == d.away && x.away == d.home)))
-                    });
-                }
+                drop_deal(w, k);
             }
         }
+    }
+}
+
+/// Whether a Power 4 school can no longer meet the qualifying standard in
+/// a season: its Power 4 dates and its open ones fall short.
+fn qualifying_short(w: &World, p: usize, y: i32) -> bool {
+    let need = qualifying_need(w, p, y);
+    if need == 0 {
+        return false;
+    }
+    let have = mix_count(w, p, y)[1] as u32;
+    let open = slots(w, p, y).saturating_sub(booked(w, p, y));
+    have + open < need
+}
+
+/// Buys a contract out: both legs of a home-and-home.
+fn drop_deal(w: &mut World, k: usize) {
+    let d = w.deals.remove(k);
+    if d.kind == DealKind::HomeAndHome {
+        let other = if d.leg == 1 { d.year + 1 } else { d.year - 1 };
+        w.deals.retain(|x| {
+            !(x.kind == DealKind::HomeAndHome
+                && x.year == other
+                && ((x.home == d.home && x.away == d.away) || (x.home == d.away && x.away == d.home)))
+        });
     }
 }
 

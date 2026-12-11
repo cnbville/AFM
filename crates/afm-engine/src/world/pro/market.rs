@@ -256,7 +256,8 @@ fn honors(w: &World, i: usize) -> f64 {
 /// The league's consensus read of a player, on the rating scale: his tape
 /// and his numbers half and half, his name a little.
 pub fn consensus(w: &World, i: usize) -> f64 {
-    let ovr = w.people[i].player.overall();
+    // A kicker's kicks count with his rating (realism audit item 18).
+    let ovr = super::kicks::seen(w, i);
     let prod = production(w, i).map_or(0.0, |(e, t)| clamp(0.5 * e + 0.5 * t - ovr, -6.0, 6.0));
     ovr + 0.3 * prod + 0.5 * honors(w, i).min(4.0)
 }
@@ -1054,6 +1055,11 @@ pub(crate) fn raw_score(w: &World, i: usize, o: &Offer, ideal: &Ideal, own: Opti
     (s, gtd_q < 0.75 && g.security > 0.5)
 }
 
+/// A club this short at a spot (`career::need`) goes straight to its number
+/// for a free agent there (`make_offer`), and a GM reads himself as needing
+/// one badly (the leverage read, lane LV6).
+pub(crate) const EAGER_NEED: f64 = 2.5;
+
 /// A team's offer to a player: up to its walk-away price, opening below his
 /// ideal and climbing as the market runs; a desperate or contending team
 /// goes straight to its number. Guarantees as he asks, up to what the
@@ -1076,7 +1082,7 @@ pub(crate) fn make_offer(
     let pos = w.people[i].player.position;
     let o = &w.clubs[t].office;
     let need = crate::career::need(&w.nfl[t], pos);
-    let eager = need >= 2.5 || o.mode == Mode::Contend && need >= 1.0;
+    let eager = need >= EAGER_NEED || o.mode == Mode::Contend && need >= 1.0;
     let climb = clamp(0.88 + 0.015 * days as f64, 0.88, 1.03);
     let apy = if eager { walk.min(ideal.apy * 1.03) } else { walk.min(ideal.apy * climb) };
     let credited = w.people[i].pro.as_ref().map_or(0, |c| c.credited);
@@ -1657,6 +1663,23 @@ pub(crate) fn resign_talks(w: &mut World, d: Date, deadline: bool) {
 /// players get tenders: a first- or second-round tender for the good
 /// ones, the original round (right of first refusal for the undrafted)
 /// otherwise; exclusive-rights players a minimum tender.
+/// A club tags a core man whose worth to it covers the tag
+/// (`tags_and_tenders`): a market grade of `TAG_GRADE` or more on its own
+/// read, with the franchise tag within `TAG_REACH` times its long-term
+/// number a year (a one-year tag carries no long-term risk). Proposed, not
+/// confirmed.
+pub(crate) const TAG_GRADE: f64 = 80.0;
+pub(crate) const TAG_REACH: f64 = 1.5;
+
+/// Whether club `t` would put the franchise tag on player `i` at `price`,
+/// by the AI's own rule (`tags_and_tenders`). The agent's leverage read
+/// (lane LV6) reads it, so the tag counts in his hand only where a club
+/// would use it.
+pub(crate) fn tag_worthy(w: &World, t: usize, i: usize, price: f64) -> bool {
+    let (view, walk) = worth(w, t, i);
+    market_grade(w, w.people[i].player.position, view) >= TAG_GRADE && walk * TAG_REACH >= price
+}
+
 pub(crate) fn tags_and_tenders(w: &mut World, d: Date) {
     let year = w.year;
     if year < 1993 {
@@ -1717,7 +1740,7 @@ pub(crate) fn tags_and_tenders(w: &mut World, d: Date) {
             // long-term number for it (proposed, not confirmed).
             let u = used.get(&t).copied().unwrap_or_default();
             let (f_open, t_open) = if year >= 2011 { (!u[0] && !u[1], !u[0] && !u[1]) } else { (!u[0], !u[1]) };
-            let want_f = f_open && view >= 80.0 && walk * 1.5 >= franchise;
+            let want_f = f_open && view >= TAG_GRADE && walk * TAG_REACH >= franchise;
             let want_t = t_open
                 && view >= 78.0
                 && walk * 1.2 >= transition
@@ -3382,6 +3405,10 @@ pub struct Market {
     /// (`set_shares`).
     #[serde(default)]
     pub shares: Vec<(i32, [f64; POSITION_COUNT])>,
+    /// The league's make rates by distance in its last seasons, which a
+    /// kicker's kicks are read against (`kicks::set_rates`).
+    #[serde(default)]
+    pub kick_rates: Vec<super::kicks::KickRates>,
 }
 
 impl Market {
