@@ -48,12 +48,13 @@ pub fn items(w: &World, him: Them, wants: &[Want]) -> Vec<(Item, String)> {
     let mut out = Vec::new();
     // The one across in her, his or their own words (`pronoun::of`).
     let p = crate::world::pronoun::of(w, him);
+    // A candidate's wants as the job he's up for meets them (talk direction
+    // item 12): "the offensive coordinator job", not "his own next step".
+    let job = super::job::of_them(w, him);
     for (k, x) in wants.iter().enumerate() {
         let met = if x.met { format!(" ({} {} it)", p.he(), p.has()) } else { String::new() };
-        out.push((
-            Item::Want(k as u8),
-            format!("what {} {}: {}{met}", p.he(), want_verb(p), p.say(want_words(x.kind))),
-        ));
+        let words = job.as_ref().and_then(|j| j.after(x.kind, false)).unwrap_or_else(|| want_words(x.kind).into());
+        out.push((Item::Want(k as u8), format!("what {} {}: {}{met}", p.he(), want_verb(p), p.say(&words))));
     }
     out.push((Item::Life, life_words(w, him)));
     let Them::Player(id) = him else {

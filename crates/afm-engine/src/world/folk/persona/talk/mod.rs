@@ -30,6 +30,7 @@ pub mod everyone;
 pub mod feel;
 pub mod hits;
 pub mod items;
+pub mod job;
 pub mod leverage;
 pub mod own_game;
 pub mod stakes;
@@ -2278,6 +2279,11 @@ pub fn ask_words_of(w: &World, him: Them, k: WantKind) -> String {
     // every line (Cain 2026-11-16, the goals meeting).
     if k == WantKind::Goals && super::makeup::kind(w, him) == super::wants::Kind::Boss {
         return "he asks what you need from him to get there".into();
+    }
+    // A candidate asks about the job he's up for (talk direction item 12):
+    // what it pays, who calls the plays, what a move means for his family.
+    if let Some(x) = job::of_them(w, him).and_then(|j| j.ask(k)) {
+        return x;
     }
     // Someone you're seeing asks as herself (coach life lane CL3).
     if let Some(x) = crate::world::folk::dating::her_of(w, him) {
