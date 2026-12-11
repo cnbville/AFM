@@ -165,6 +165,7 @@ fn every_kind_names_its_button_and_shows_what_it_costs() {
         Kind::DraftTalk,
         Kind::Sitdown,
         Kind::Reference,
+        Kind::Compliance,
     ];
     for k in kinds {
         let sid = scene::add(&mut w, scene::Scene::new(k, today, format!("A {}", k.name())));
