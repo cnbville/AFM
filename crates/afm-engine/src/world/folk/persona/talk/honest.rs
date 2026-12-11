@@ -9,11 +9,13 @@
 //!
 //! - **A hard truth about his role**: something unwelcome about his playing
 //!   time at your school (the ear heard a sting or a doubt on it, or a fact
-//!   that shuts him out, `shuts_out`) that the world backs: a fact the line
-//!   gives that the game can't prove false, the room at his spot with as
-//!   many men staying as it has starting places, your staff's plan with no
-//!   starting job for a transfer, or your proof there weak next to his list
-//!   (`pitch::straight_backed`).
+//!   that shuts him out, `shuts_out`), said as a fact the game doesn't
+//!   prove false (one it can't check counts on his trust in you, as item
+//!   3's do). A fact that shuts him out is backed by the room at his spot
+//!   with as many men staying as it has starting places, or your staff's
+//!   plan with no starting job for a transfer (`pitch::straight_backed`).
+//!   A sting or a doubt with no fact stays what it was: a jab costs trust
+//!   (item 4), and putting a topic off tells him nothing true.
 //! - **A hard truth about your program**: the same on any other want of his
 //!   your case could make a point of ("we're not a playoff team yet").
 //! - **Refusing a promise you can't back**: the ear's `decline`, on a
@@ -178,8 +180,8 @@ pub fn chip(w: &mut World, s: &Scene, kind: Kind) -> Vec<Them> {
 /// on a want of his (or a point of yours) that your case could make a
 /// point of, a fair one his standing backs included (`How::Pressed`),
 /// becomes the chip's "be straight" (`How::Straight`: no pull and no trust
-/// lost) when the world backs it and no fact the line gave for that part
-/// of his choice is false. A decline is a refusal when you couldn't have
+/// lost) when the line states a fact for that part of his choice and none
+/// it gave there is false. A decline is a refusal when you couldn't have
 /// backed the promise and the line doesn't make it after all (`promised`:
 /// the kinds the line promises). Each kind that costs you lifts whoever on
 /// his case hears it, once a kind a year, made real in `recruit::apply`.
@@ -221,15 +223,16 @@ pub fn read(w: &World, s: &Scene, room: &Room, acts: &[Act], wants: &[Want], pro
         }
         let Some(g) = recruit::group_for(&h.item, wants) else { continue };
         // The facts the line gives for it, or for nothing named: one that
-        // isn't so makes it a lie, not a hard truth; one the game can't
-        // prove false backs it ("we're not a playoff team yet"), as your
-        // weak proof there does. A sting on his playing time from a
-        // promise you refuse and couldn't have backed is that refusal's.
+        // isn't so makes it a lie, not a hard truth; one the game doesn't
+        // prove false makes it one ("we're not a playoff team yet"). With
+        // no fact it stays a sting ("I'm not getting into money today"),
+        // unless it comes from a promise you refuse and couldn't have
+        // backed: then it is that refusal's.
         let linked = |f: &Stated| f.want.is_none() || group_of_want(f.want) == Some(g);
         let lie = t.claims.iter().any(|(f, tr)| *tr == Truth::False && linked(f));
         let said = t.claims.iter().any(|(f, tr)| *tr != Truth::False && linked(f));
         let refusing = g == Group::PlayingTime && refused.is_some();
-        if lie || !(said || refusing || pitch::straight_backed(w, s, g)) {
+        if lie || !(said || refusing) {
             continue;
         }
         let sz = &mut t.hits[k];

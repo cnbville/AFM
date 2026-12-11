@@ -1331,11 +1331,18 @@ fn the_be_straight_chip_shares_the_years_lift_with_a_line() {
 /// as one).
 #[test]
 fn who_comes_back_at_his_spot_is_no_promise() {
-    let (mut g, f, sid, ..) = andreas("honest-room", false);
-    let mut c = act("claim", "", "both starting corners return next year", "");
-    c["claim"] = json!("depth_rank");
-    let v = say(&mut g, &f, sid, "Both of our starting corners come back next year.", ear(vec![c], vec![]));
-    assert_eq!(v["state"], "done", "{v}");
-    let heard = v["heard"].as_str().unwrap_or_default().to_string();
-    assert!(heard.contains("a claim") && !heard.contains("a promise") && !heard.contains("false"), "{heard}");
+    // About the room, or about him as the real ear tags it (what it means
+    // for him).
+    for about in ["", "p1"] {
+        let (mut g, f, sid, ..) = andreas(&format!("honest-room{about}"), false);
+        let mut c = act("claim", "", "both starting corners return next year", about);
+        c["claim"] = json!("depth_rank");
+        let v = say(&mut g, &f, sid, "Both of our starting corners come back next year.", ear(vec![c], vec![]));
+        assert_eq!(v["state"], "done", "{v}");
+        let heard = v["heard"].as_str().unwrap_or_default().to_string();
+        assert!(
+            heard.contains("a claim") && !heard.contains("a promise") && !heard.contains("false"),
+            "{about}: {heard}"
+        );
+    }
 }

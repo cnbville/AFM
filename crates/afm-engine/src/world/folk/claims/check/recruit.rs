@@ -92,11 +92,10 @@ pub fn read(w: &World, s: &Scene, f: &Stated) -> Found {
     let Some((i, id, j, transfer)) = who(w, s) else { return Found::UNKNOWN };
     let v = f.value.to_lowercase();
     if STANDING.contains(&f.kind.as_str()) && (f.about.is_none() || f.about == Some(id)) {
-        // Who comes back at his spot, said as a number: the public roster.
+        // Who comes back at his spot: the public roster, whether the ear
+        // tags it as about the room or about him (what it means for him).
         // It was read as where he'd stand, a promise of a role (lane WA3).
-        if f.about.is_none()
-            && let Some(t) = room(w, i, j, &v)
-        {
+        if let Some(t) = room(w, i, j, &v) {
             return Found::now(t);
         }
         // Words that shut him out of the place ("you won't start as a
