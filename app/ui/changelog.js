@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.956", date: "11 Dec", title: "Blocks in space land by the man's path past the blocker and 15 more",
+    notes: [
+      "Kickers now live and die by their kicks: a bad season can cost a kicker his job, and a great one gets him paid.",
+      "Clubs judge a kicker on his field goals and extra points against the league's make rate at each distance, not on his ratings alone.",
+      "Last season counts most, the season before a little, and a long season says more than a short one.",
+      "A kicker who misses too often can lose his job in the spring, and free agent kickers with good years get the calls.",
+      "Kicker careers end at more realistic ages, so new kickers break in more often.",
+      "Rival coaches no longer get branded liars when a position coach leaves before a recruit has even signed.",
+    ],
+  },
+  {
     v: "0.2.939", date: "11 Dec", title: "Rank coach standing words by place",
     notes: [
       "Coaches' standing now reads like the real trade: only a handful of men are called one of the best in the game, and everyone else is placed by where he ranks among the men at his job.",
