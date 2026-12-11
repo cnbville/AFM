@@ -1619,13 +1619,14 @@ fn subjects_in(text: &str) -> Vec<String> {
 pub fn coach_page(w: &World, c: usize) -> Result<Value, String> {
     let mut v = views::coach(w, c)?;
     let co = &w.coaches[c];
+    let mut places = afm_engine::world::staff::place::Places::yours(w);
     let tree: Vec<Value> = w
         .coaches
         .iter()
         .enumerate()
         .filter(|(_, x)| x.mentor == Some(c))
         .map(|(i, x)| {
-            json!({ "id": i, "name": x.name, "job": views::coach(w, i).ok().map(|v| v["job"].clone()), "reputation": views::coach_standing_words(w, i) })
+            json!({ "id": i, "name": x.name, "job": views::coach(w, i).ok().map(|v| v["job"].clone()), "reputation": places.words(i) })
         })
         .collect();
     let mut developed: Vec<Value> = w
