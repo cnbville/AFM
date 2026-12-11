@@ -766,9 +766,16 @@ pub fn walks(w: &World, room: &Room, feel: &dyn Feeling, open: &Open, t: &Turn) 
     listeners(room)
         // Only a line that hit him hard himself (called out, or his group
         // taken apart): a hard word to the whole room sends no one out (the
-        // replay: a man stormed out on "every job is open").
+        // replay: a man stormed out on "every job is open"). Doubting your
+        // word is no hurt to walk out on: a dodge of his room's question
+        // costs each man who shares it a little (GM2), and in GM2's replay
+        // it tipped a hothead out beside "every job is open".
         .filter(|x| {
-            let (tr, m, _) = take(&t.hits, *x);
+            let (tr, m) = t
+                .hits
+                .iter()
+                .filter(|h| h.hit.on == *x && h.hit.item != Item::HisWord)
+                .fold((0.0f32, 0.0f32), |a, h| (a.0 + h.trust, a.1 + h.mood));
             tr + m <= -WALK_HURT
         })
         .filter(|x| feel.boil(w, *x, &calm, feel.heat(w, *x, &calm, t, 0)) == Some(Boil::WalksOut))
