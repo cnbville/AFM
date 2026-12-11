@@ -251,6 +251,21 @@ Claude's picks, proposed, not confirmed:
 7. Your staff's read goes under his answer for only what he named (`coaching::read_words`): a weak spot he kept stays unread there. The same note isn't said twice in a talk.
 8. The card's section is on for every coach in a one-on-one; a group talk, your position coach in his room and a reference call (he talks about the other man) drop it.
 
+### TD12 built (2026-12-11)
+
+Items 15 and 25, in the ear (`live_talk/persona/ear.rs`: the `plan` act, the promise rule, the hits rule for a plan, SHORT REPLIES), the ear's card (`cards::short_reply`), the turn (`talk/mod.rs`: a plan on the talk's settled list, your yes or no to his ask when it is only in his words, `Turn::planned`, `Turn::replied`) and "Heard as". The cause: the ear's promise rule said "telling a player what he will get (the job, the ball, a role) commits the coach", with no act for a plan, so a plan about him was a promise or a remark; and its `answer` act took only an ask the game had put on the table, while its hits never read his last line, so "everyone" to an ask in her own words was read on its own, as praise. TD4's gap (a plan with a sting heard as reassurance) closes with it: the hits rule says a plan that rests on his game falling short stings his pride and reassures nothing.
+
+Claude's picks, proposed, not confirmed:
+
+1. A plan is its own act, `plan`: what the coach means to do with the team or with the listener's work, as his intention, not as what the listener will get. A promise is said as certain or with promise words. A plan that is one of the game's actions (a body project, a focus) stays a `do`; an ask inside it is a request beside it.
+2. A plan goes on the talk's settled list in his terms ("the coach told you his plan: blitz a lot more this year (you'll expect it, but it's a plan, not a promise)"), so both cards carry it for the rest of the talk; never on `Folk.promises`. It ends with the talk, as the settled list does (`GAPS.md`).
+3. "Heard as" says "a plan, not a promise".
+4. A short reply is four words or fewer (`SHORT_REPLY_WORDS`), said right after his line: the ear's card says so, and the rules read it first as a reply to that line: an answer to his question, a yes or no, or a grant of his ask, an `answer` act whether or not the ask is on the table. Its hits touch only what he asked about, and his pride only when its words say something about him.
+5. A yes or no to an ask only in his words (none the game put on the table) goes on the settled list ("the coach said yes to what you asked for on your last line: his line is his answer"), and "Heard as" says "your yes to her ask". What the ask was stays the voice's: the game doesn't know it (`GAPS.md`).
+6. A plan is let through on any line of the ear's sets, as an extra question is: it changes nothing the game judges.
+
+Measured on the real ear (2026-12-11): every labelled set, twice on main's rules and twice on these, with six new lines (a plan to a player and to a coordinator, a plan with a sting, short replies after an ask and after a question). Labelled lines read right 132 and 134 of 164 before, 138 and 135 after; the coordinator's tempo plan reads as a plan in every run with the new rules (a remark on main's), the plan with a sting stings his pride every run and reassures nothing, and no short reply touched his pride. On the first draft of the rule a bare "Alright." after a question read as a yes, so the rule now says a reply to his question is no act; the ear still names an answer there but leaves its yes out, so the game reads none. Three question topics moved in both runs (`GAPS.md`).
+
 ### TD5 built (2026-12-11)
 
 Items 9 and 10, in `home::answer` (what he could tell), `talk::home_turn` and `ear::Say::could` (his to pick from), the voice's card ("What you could share about your own life", `cards.rs`), the voice's JSON (`shared`, `asked_back`, `voice::picks`), `store::tell` (only what he said is kept) and `Open.asked_back` (his question back, on the ear's card for your next line); how it works in `docs/reference/how-it-works/live-talks.md`, "He chooses what to say, and asks you back". The cause: every bit of his life the game released went under "say all of it, add nothing" and was kept as told before he spoke, and nothing let him ask back.

@@ -65,6 +65,9 @@ pub enum ActKind {
     /// The game's side reads and runs it (`afm-game`, `persona::actions`);
     /// it never reaches the turn as an `Act`.
     Do,
+    /// What you mean to do with the team or with his work, said as a plan,
+    /// not a commitment to what he'll get (talk direction item 15).
+    Plan,
 }
 
 /// What you can show (5.1): only real things.
@@ -173,6 +176,12 @@ pub enum Act {
     /// `role`, `early_chance`...), empty when you named none. The game
     /// judges whether you could have backed it (`talk::honest`).
     Decline(String),
+    /// What you mean to do with the team or with his work (the scheme, his
+    /// training, a job you want him to take on), in a few words (talk
+    /// direction item 15). He keeps it as what you told him and expects
+    /// it, but it is never judged as a promise: real players hold a coach
+    /// to what he said they'd get, not to his plans.
+    Plan(String),
 }
 
 /// How a line changes a promise you made him.
@@ -236,6 +245,7 @@ impl Act {
             Act::Opens(_) => ActKind::Opens,
             Act::Greet => ActKind::Greet,
             Act::Decline(_) => ActKind::Decline,
+            Act::Plan(_) => ActKind::Plan,
         }
     }
 }
@@ -688,6 +698,14 @@ pub struct Turn {
     /// direction item 8, lane TD4): this line's feeling, or one an earlier
     /// line left that is still the stronger (`talk::feel::felt`).
     pub felt: Option<super::talk::feel::Felt>,
+    /// Each plan this line told him, in its own words (talk direction item
+    /// 15): kept on the talk's settled list as what you told him, never a
+    /// promise ("Heard as" says so).
+    pub planned: Vec<String>,
+    /// Your yes (true) or no (false) to what he asked for on his last line
+    /// when no counter or room question was on the table (talk direction
+    /// item 25): "Heard as" names it.
+    pub replied: Option<bool>,
 }
 
 /// The game's side of a line (lane N4).

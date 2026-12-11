@@ -1032,3 +1032,7 @@ mod lead_tests;
 #[cfg(test)]
 #[path = "direction_tests.rs"]
 mod direction_tests;
+
+#[cfg(test)]
+#[path = "plan_tests.rs"]
+mod plan_tests;

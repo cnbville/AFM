@@ -540,7 +540,7 @@ pub fn kept(reading: &Reading, promises: &[PromiseRead], keys: &EarKeys) -> (Vec
                 k.what = snake(format!("{:?}", x.how));
                 k.when = x.by.clone();
             }
-            Act::Confide(_) | Act::End | Act::Opens(_) | Act::Greet => {}
+            Act::Confide(_) | Act::End | Act::Opens(_) | Act::Greet | Act::Plan(_) => {}
         }
         out.push(k);
     }
@@ -618,6 +618,11 @@ pub fn grade(reply: &Value, set: &EarSet, line: &EarLine) -> Result<(), String> 
     }
 }
 
+/// Extra acts that change nothing in the world, let through on any line:
+/// a question, and a plan (talk direction item 15: what the coach told
+/// him, kept on the talk, never judged).
+const LETS_THROUGH: [&str; 2] = ["question", "plan"];
+
 fn grade_one(
     reading: &Reading,
     promises: &[PromiseRead],
@@ -643,7 +648,7 @@ fn grade_one(
         }
     }
     for (k, a) in acts.iter().enumerate() {
-        if !used[k] && a.act != "question" && !line.may.iter().any(|m| act_fits(a, m)) {
+        if !used[k] && !LETS_THROUGH.contains(&a.act.as_str()) && !line.may.iter().any(|m| act_fits(a, m)) {
             why.push(if both_ways {
                 format!("read it as talk that does something: a {}", a.act)
             } else if !a.of.is_empty() {
