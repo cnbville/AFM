@@ -49,11 +49,10 @@ Agreed 2026-12-10, 23:20 UTC ("agreed"; decisions section 48, `docs/design/talk-
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| TD2 | The interview: the job on his card and in the scene, his wants read against it, you as the head coach hiring him, What he's after and the ideas (items 11-13) | Not started | Nothing (TD1 merged) |
 | TD3 | Your lead: the ear hears your direction, the talk keeps it, his asks wait for their moment, his card follows the talk (items 1, 2, 6, 7) | Not started | Nothing (TD1 and GM1 merged) |
 | TD4 | He feels what you just said (item 8) | Not started | TD3 |
 | TD5 | He chooses what to say and asks you back (items 9, 10) | Not started | TD4 |
-| TD6 | A coach knows his own coaching (item 14) | Not started | TD2 |
+| TD6 | A coach knows his own coaching (item 14) | Not started | Nothing (TD2 merged) |
 
 ## 3. The developer's loop (DL)
 
