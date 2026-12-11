@@ -617,8 +617,7 @@ fn record(w: &World, team: Team, spot: Option<Position>, v: &str) -> Option<Trut
 pub(super) fn title_won(w: &World, j: usize, rows: &[facts::Season], said: Said, v: &str) -> Option<Truth> {
     let league = w.programs[j].conference.to_lowercase();
     let t = tokens(v);
-    let named =
-        !league.is_empty() && if league.contains(' ') { v.contains(&league) } else { t.iter().any(|x| *x == league) };
+    let named = !league.is_empty() && if league.contains(' ') { v.contains(&league) } else { t.contains(&league) };
     let conference = (v.contains("conference") || named || has(v, &["won the league", "league title"]))
         && has(v, &["won", "win", "title", "champ", "crown"]);
     let national = !v.contains("conference")
