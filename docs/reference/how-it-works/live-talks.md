@@ -10,7 +10,7 @@ A group talk's mood as one dated reason a man (the day-one history fix, `talks::
 
 Leverage for everyone else (lane LV9, `docs/design/leverage.md`) over main 1c91ed4 on 2026-12-10, before it merged.
 
-Talks that weigh what you say, your players (talk arguments lane WA4: claims your players check, the weighing in a one-on-one and in a room of them) over main 2e65343 on 2026-12-10, before it merged.
+Talks that weigh what you say, your players (talk arguments lane WA4: claims your players check, the weighing in a one-on-one and in a room of them; a season from the world's books, each record fact on its own) over main 58e73ab on 2026-12-11, before it merged.
 
 An agent's and a GM's leverage on a negotiation call (lane LV6, `docs/design/leverage.md`) over main 91ecac3 on 2026-12-10, before it merged.
 
