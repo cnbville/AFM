@@ -63,6 +63,12 @@ fn z(v: f64) -> f32 {
 
 /// His wants today, with their weights, before what you've met.
 pub fn raw(w: &World, him: Them) -> Vec<(WantKind, f32)> {
+    raw_in(w, him, None)
+}
+
+/// His wants, with a support head's job at stake or not as given (talk
+/// direction lane TD11), or as the talk he's in has it when `None`.
+pub fn raw_in(w: &World, him: Them, job_at_stake: Option<bool>) -> Vec<(WantKind, f32)> {
     let kind = makeup::kind(w, him);
     let m = makeup::makeup(w, him);
     let mut out = Vec::new();
@@ -267,6 +273,11 @@ pub fn raw(w: &World, him: Them) -> Vec<(WantKind, f32)> {
                 if kind == Kind::Staff {
                     out.push((WantKind::Money, 0.1 + 0.1 * z(m.greed)));
                     out.push((WantKind::Loyalty, 0.1 + 0.1 * z(m.loyalty)));
+                    // Keeping the job, by your say on it, most when the
+                    // talk can touch it (talk direction lane TD11).
+                    if let Some(x) = super::talk::reach::job_want(w, him, r, job_at_stake) {
+                        out.push((WantKind::Security, x));
+                    }
                 }
             }
         },
