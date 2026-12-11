@@ -105,8 +105,12 @@ pub fn read(w: &World, s: &Scene, f: &Stated) -> Found {
             room(w, i, j, &v).map_or(Found::UNKNOWN, Found::now)
         }
         // His own standing, which he knows as well as anyone (talk
-        // arguments item 2): his offers, his ranking, his own season.
+        // arguments item 2): his offers, his ranking, his own season. Who
+        // is after him is the same record (the schools that offered him
+        // and the ones in touch), whichever of the two words the ear put
+        // on it.
         "offers" if his && !transfer => offers(w, i, id, j, &v).map_or(Found::UNKNOWN, Found::now),
+        "interest" if his && !transfer => after_him(w, i, id, j, &v).map_or(Found::UNKNOWN, Found::now),
         "ranking" if his => ranking(w, i, &v).map_or(Found::UNKNOWN, Found::now),
         "stat" if his && !transfer => season(w, i, &v).map_or(Found::UNKNOWN, Found::now),
         // Your program's record with young men at his spot: the public box
@@ -211,18 +215,49 @@ fn his_offers(w: &World, i: usize) -> Vec<usize> {
     out
 }
 
+/// Words that name a school's offer however a coach says it: a
+/// scholarship, a spot or a place on its team, promised to him.
+const OFFER_WORDS: [&str; 6] = ["offer", "scholarship", "spot", "place", "promis", "committable"];
+
 /// His offers, which he knows (talk arguments item 2): yours the only one
 /// at a level ("the only FBS school"), yours at a level above every other
 /// ("an FBS offer, the rest FCS"), the rest all at a level, none at a
 /// level, or a count. A count is his offers that many, yours included
 /// unless the words say "other".
 fn offers(w: &World, i: usize, id: u32, j: usize, v: &str) -> Option<Truth> {
+    let all = his_offers(w, i);
+    let yours = all.contains(&j) || crate::world::front_office::college::offered_here(w, id);
+    schools_said(w, j, all, yours, v)
+}
+
+/// Who is after him, which he knows as well as his offers (the real-model
+/// replays, 2026-12-11: "the only FBS school that's promising him a spot"
+/// read as interest in him). Words that name an offer (a scholarship, a
+/// spot or a place promised him) are a claim on his offers; any other way
+/// of saying a school wants him is a claim on every school that offered
+/// him or has been in touch (a visit, a coach at his school, a home
+/// visit), yours among them since you're talking to him. Said the same
+/// ways as his offers.
+fn after_him(w: &World, i: usize, id: u32, j: usize, v: &str) -> Option<Truth> {
+    if OFFER_WORDS.iter().any(|x| v.contains(x)) {
+        return offers(w, i, id, j, v);
+    }
+    let mut all = his_offers(w, i);
+    for &(k, ..) in &w.people[i].cal.visits {
+        if !all.contains(&k) {
+            all.push(k);
+        }
+    }
+    schools_said(w, j, all, true, v)
+}
+
+/// A fact about the schools after him (`all`, yours `j` among them when
+/// `yours`), as `offers` reads it.
+fn schools_said(w: &World, j: usize, all: Vec<usize>, yours: bool, v: &str) -> Option<Truth> {
     let t = tokens(v);
     let has = |x: &str| t.iter().any(|y| y == x);
     let lv = levels(&t);
     let at = |k: usize| lv.first().is_none_or(|l| l.holds(w, k));
-    let all = his_offers(w, i);
-    let yours = all.contains(&j) || crate::world::front_office::college::offered_here(w, id);
     let others: Vec<usize> = all.into_iter().filter(|&k| k != j).collect();
     let other = has("other") || has("others") || has("else") || has("rest");
     // Two levels: yours at the higher, every other below it.

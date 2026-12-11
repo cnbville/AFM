@@ -951,7 +951,17 @@ pub fn heard(w: &World, room: &Room, t: &Turn) -> String {
             .into(),
         );
     }
-    if t.claims.len() > t.argued.len() {
+    // A fact said for no want: a lie he caught as you said it reads as one
+    // all the same (the real-model replays, 2026-12-11: a false "only FBS
+    // school" read the same as a true one); the rest are claims.
+    let loose = t.claims.len().saturating_sub(t.argued.len());
+    let argued_caught =
+        t.argued.iter().filter(|a| a.verdict == afm_engine::world::folk::persona::ear::Verdict::Caught).count();
+    let caught = t.caught.len().saturating_sub(argued_caught).min(loose);
+    if caught > 0 {
+        parts.push(if yours { "a claim the room knows is false" } else { "a claim he knows is false" }.into());
+    }
+    if loose > caught {
         parts.push("a claim".into());
     }
     if !t.weighed.is_empty() {
