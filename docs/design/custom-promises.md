@@ -123,7 +123,7 @@ A line that names nothing the catalogue keeps comes back as "no fact" with a sho
 
 ## 7. Belief and how much he cares
 
-P1's formula stays: (0.25 + 0.45 x trust + 0.30 x record) x likely x past x ear x shape. Two parts read the catalogue.
+P1's formula stays: (0.25 + 0.45 x trust + 0.30 x record) x likely x past x ear x shape (from 2026-12-12 good faith first: `docs/design/promises.md`, "Changed 2026-12-12"). Two parts read the catalogue.
 
 - **Likely, as he reads it.** Each fact's own odds, from the world's own history and today's state: a coordinator staying a year (the world's own rate for his job and level, lower when he's hot, `staff::hotness`, and when you're on the hot seat); a system staying (its installer staying); a signing you control (high, unless a man at his spot has already committed in public); money you control (your room under the cap); graduation (his grades); a room by a date (the drive's stage); the draft (his projection, as built). He doesn't read the true odds: a pro or a man with an agent reads close to them, and a 17-year-old without a sharp parent mostly takes your word. Proposed, not confirmed: likely as he reads it = 0.85 + savvy x (true odds - 0.85), savvy 0.3 for a high school kid on his own, 0.6 with a sharp parent or trainer or for your own player from his third year, 0.9 for a pro or a man with an agent.
 - **How much he cares** (the pull and the cost), from his wants as N3's `meets` does now. A coach staying reads his bond with that coach (closeness, coach bonds) and whether it's his position coach or coordinator. A system staying reads his fit in it (SF11's `fit_at`). Money reads his money want. A signing at his spot reads his role.

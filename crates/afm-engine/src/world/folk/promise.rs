@@ -455,11 +455,58 @@ pub struct Parts {
     pub shape: f64,
 }
 
+/// Good faith: a coach he has no read on, with no record either way, is
+/// taken at his word (Cain 2026-12-12, "a player doubts only when the head
+/// coach has a bad reputation"). Before it a coach with no record started
+/// at 0.625, under the 0.65 his word is taken at, and every other part
+/// only cut it, so nearly every promise was taken warily. Proposed, not
+/// confirmed.
+pub const GOOD_FAITH: f64 = 0.75;
+/// How far his trust and your record move him off good faith, each from
+/// its neutral 0.5: either at the bottom takes 0.4 off, so a man who has
+/// no trust in you left doubts you out loud. Proposed, not confirmed.
+pub const TRUST_WEIGHT: f64 = 0.8;
+pub const RECORD_WEIGHT: f64 = 0.8;
+/// How likely a promise must look from what he sees before it costs
+/// belief: only a far-fetched one is doubted for it, in proportion below
+/// this. Proposed, not confirmed.
+pub const FAR_FETCHED: f64 = 0.7;
+
 impl Parts {
+    /// Good faith moved by his trust and your record, then cut by a promise
+    /// that looks far-fetched, what he's been through, who is in his ear
+    /// and the promise's shape (Cain 2026-12-12, items 1 to 3).
     pub fn belief(&self) -> f64 {
-        ((0.25 + 0.45 * self.trust + 0.30 * self.record) * self.likely * self.past * self.ear * self.shape)
-            .clamp(0.05, 0.97)
+        let word = GOOD_FAITH + TRUST_WEIGHT * (self.trust - 0.5) + RECORD_WEIGHT * (self.record - 0.5);
+        (word * self.far() * self.past * self.ear * self.shape).clamp(0.05, 0.97)
     }
+    /// What how likely it looks costs: nothing from `FAR_FETCHED` up.
+    pub fn far(&self) -> f64 {
+        (self.likely / FAR_FETCHED).min(1.0)
+    }
+}
+
+/// His belief in a promise of yours with no odds he can read from the
+/// field (a stay or a raise to a coach on your staff, a stay to your
+/// boss): good faith moved by his trust and your name in your building.
+pub fn belief_word(w: &World, trust: f64) -> f64 {
+    let record = (0.5 + 0.25 * w.folk.mine.name(Name::Room) as f64).clamp(0.0, 1.0);
+    Parts { trust, record, likely: 1.0, past: 1.0, ear: 1.0, shape: 1.0 }.belief()
+}
+
+/// His belief in a promise to your player whose kind the game can't read
+/// (so no odds from the field): his trust, your record as it reaches him,
+/// his past and his ear.
+pub fn belief_plain(w: &World, i: usize) -> f64 {
+    Parts {
+        trust: trust_part(w, i, Hearer::Own),
+        record: record(w, i, Hearer::Own),
+        likely: 1.0,
+        past: past(w, i),
+        ear: ear(w, i),
+        shape: 1.0,
+    }
+    .belief()
 }
 
 /// Who hears it: decides the trust part and the name.
@@ -656,12 +703,10 @@ fn bar_likely(w: &World, i: usize, kind: PromiseKind, t: &Terms) -> f64 {
 }
 
 /// The promise's shape: a named teammate, a date and a fair condition make
-/// it real; a big vague promise from a man he barely knows sounds like a
-/// pitch; a long one weighs your job security; the same spot promised to
+/// it real; a long one weighs your job security; the same spot promised to
 /// a man he knows halves it; and what you backed it with (a real strength
 /// of his, or one that isn't, playtest bug 15's 2c).
 pub fn shape(w: &World, i: usize, kind: PromiseKind, t: &Terms, backed: i8) -> f64 {
-    let p = &w.people[i];
     let mut k: f64 = 1.0;
     if t.ahead.is_some() {
         k += 0.08;
@@ -682,11 +727,9 @@ pub fn shape(w: &World, i: usize, kind: PromiseKind, t: &Terms, backed: i8) -> f
     if t.written {
         k += 0.15;
     }
-    let known = w.folk.mine.since.map_or(0, |d| d.days_to(w.today));
-    let vague = t.ahead.is_none() && !t.dated && t.cond == Cond::None;
-    if vague && needs_passing(kind) && known < 90 && p.stage != Stage::HighSchool {
-        k *= 0.85;
-    }
+    // A new coach's bare "you'll start" is no longer cut for being new
+    // (Cain 2026-12-12, item 4): a start he can't see coming is doubted for
+    // that, through `likely`.
     // A long promise weighs your job: a coach on the hot seat is believed
     // less.
     let long = t.by == By::NextSeason || kind == PromiseKind::Stay;
