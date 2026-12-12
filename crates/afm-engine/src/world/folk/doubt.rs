@@ -277,3 +277,19 @@ pub fn why_own(w: &World, i: usize, p: &Parts, kind: PromiseKind, t: &Terms, bac
         part => part_words(w, i, Hearer::Own, part, "", Said::Him),
     })
 }
+
+/// Why a coach or your boss doubts your word on a promise with no odds he
+/// can read from the field (`promise::belief_word`): his trust, or your
+/// name in your building. None when nothing holds him back.
+pub fn word(w: &World, trust: f64) -> Option<String> {
+    Some(match holds_back(&promise::parts_word(w, trust))? {
+        Part::Record => "your name in the building says you don't keep your word".into(),
+        _ => trust_words(Hearer::Own, Said::Him),
+    })
+}
+
+/// Why your player doubts a promise whose kind the game can't read
+/// (`promise::belief_plain`). None when nothing holds him back.
+pub fn plain(w: &World, i: usize) -> Option<String> {
+    why(w, i, Hearer::Own, &promise::parts_plain(w, i), "", Said::Him)
+}

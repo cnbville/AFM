@@ -495,8 +495,10 @@ pub fn standing_promise(x: &With, facts: &[Stated]) -> Option<PromiseRead> {
 
 /// The belief past which his reason is what made him believe you, and
 /// under which it is what holds him back (the words only; the promise's
-/// size is the promise layer's). Proposed, not confirmed.
-const DOUBT_PARTS: (f64, f64, f64, f64) = (0.6, 0.5, 0.8, 0.95);
+/// size is the promise layer's). How likely it looks holds him back only
+/// under `promise::FAR_FETCHED`, where it starts to cost belief. Proposed,
+/// not confirmed.
+const DOUBT_PARTS: (f64, f64, f64, f64) = (0.6, 0.5, crate::world::folk::promise::FAR_FETCHED, 0.95);
 
 /// How he takes a promise as you make it, in his terms with its reason,
 /// for the voice (talk arguments item 5): before, the voice was handed

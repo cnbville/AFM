@@ -805,3 +805,6 @@ tr.muted td { color: var(--fg3); }
 /* Every green pill: the face import's green, which has dressed every screen's
    pills since that file came (a little brighter than Showtime's own). */
 .st-pill.good { background: rgba(48,209,88,.16); color: var(--good); }
+/* A college player with no eligibility left: his class in red on every
+   screen that lists him (`clsOf`, Cain 2026-12-12). */
+.spent { color: var(--live); font-weight: 600; }

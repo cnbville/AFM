@@ -892,7 +892,7 @@ pub fn peek(w: &World, args: &Value) -> Result<Value, String> {
             let lines = season_lines(w, k);
             Ok(json!({
                 "kind": "player", "id": id, "name": p.name, "pos": p.player.position.name(), "age": p.age_on(w.today),
-                "class": views::class_text(w, p), "team": team.map(|t| views::team_brief(w, t)), "where": views::where_now(w, p),
+                "class": views::class_text(w, p), "spent": crate::views::spent(w, p), "team": team.map(|t| views::team_brief(w, t)), "where": views::where_now(w, p),
                 "ht": views::ft_in(shown_body(w, p, own).0), "wt": shown_body(w, p, own).1.round(), "stars": p.stars,
                 "read": reads::overall(w, k).json(), "yours": reads::mine(w, k).json(),
                 "level_rating": level_rating(w, k), "last": lines["last"], "last_label": lines["last_label"], "now": lines["now"], "now_label": lines["now_label"], "status": views::status_text(w, p),

@@ -73,7 +73,7 @@ pub(crate) fn view(w: &World, a: &Value) -> Reply {
         let this = plans::next_game(w).is_some_and(|n| wk.game == Some(n.date));
         let limit = if this { wk.limits.iter().find(|l| l.0 == id).map(|l| l.1) } else { None };
         Some(json!({
-            "id": id, "name": p.name, "pos": p.player.position.name(), "class": class_text(w, p),
+            "id": id, "name": p.name, "pos": p.player.position.name(), "class": class_text(w, p), "spent": crate::views::spent(w, p),
             "read": reads::overall(w, i).json(), "practice": practice, "note": note,
             "limit": limit,
         }))

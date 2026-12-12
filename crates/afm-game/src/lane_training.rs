@@ -1281,7 +1281,7 @@ fn dev(w: &World, id: u32) -> Reply {
         "id": id,
         "name": p.name,
         "pos": pos.name(),
-        "class": class_text(w, p),
+        "class": class_text(w, p), "spent": crate::views::spent(w, p),
         "age": p.age_on(w.today),
         "role": role.label(),
         "may_plan": w.may_plan(id),
@@ -2029,7 +2029,7 @@ pub(crate) fn squad(w: &World) -> Reply {
                 Stage::College => Some(afm_engine::world::eligibility::seasons_left(
                     p,
                     afm_engine::world::eligibility::division_of(p, &w.programs),
-                    w.year,
+                    afm_engine::world::eligibility::next_season(w),
                 ) as i32),
                 Stage::HighSchool | Stage::PrepSchool => Some((p.class_of - w.year).max(0)),
                 _ => None,
@@ -2250,7 +2250,7 @@ pub(crate) fn boards_with(w: &World, args: &Value, staff_order: Vec<(Position, V
         let (status, _) = practice_status(w, p.player.id, i);
         json!({
             "id": p.player.id, "name": p.name, "pos": p.player.position.name(),
-            "class": class_text(w, p), "ovr": reads::overall(w, i).json(),
+            "class": class_text(w, p), "spent": crate::views::spent(w, p), "ovr": reads::overall(w, i).json(),
             "practice": status, "role": roles.get(&i).map(|r| r.label()),
             "ht": crate::views::ft_in(afm_engine::body::body_now(&p.player).height), "wt": afm_engine::body::body_now(&p.player).weight.round(),
         })

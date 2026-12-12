@@ -1678,7 +1678,7 @@ fn visits(w: &World, j: usize) -> Reply {
 
 fn eligibility_left(w: &World, p: &Person) -> u32 {
     use afm_engine::world::eligibility;
-    eligibility::seasons_left(p, eligibility::division_of(p, &w.programs), w.year)
+    eligibility::seasons_left(p, eligibility::division_of(p, &w.programs), eligibility::next_season(w))
 }
 
 /// The seasons a transfer could play for you from next season on, at your
@@ -2194,7 +2194,7 @@ fn nil(w: &World, j: usize) -> Reply {
         }
         let eye = views::eye_for(w, TeamRef::College(j), p.player.position);
         rows.push(json!({
-            "id": p.player.id, "name": p.name, "pos": p.player.position.name(), "cls": views::class_text(w, p),
+            "id": p.player.id, "name": p.name, "pos": p.player.position.name(), "cls": views::class_text(w, p), "spent": crate::views::spent(w, p),
             "role": p.last_role.map(views::role_words), "read": reads::overall(w, i).json(), "yours": reads::mine(w, i).json(),
             "usual": usual.get(&p.player.id).copied().unwrap_or(0.0), "deal": deals.get(&p.player.id).copied(),
             "coll_usual": own.get(&p.player.id).copied().unwrap_or(0.0),

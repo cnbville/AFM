@@ -17,6 +17,15 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.992", date: "12 Dec", title: "Your staff knows your players' NIL",
+    notes: [
+      "Your coaches now know what your own players are paid. Ask a coordinator or your personnel director about a man's NIL and they answer from the books.",
+      "Your head coach, coordinators and director of player personnel know every player's deal: the money, the years, the buyout and the split between revenue share and collective.",
+      "Position coaches know their own room's pay.",
+      "Name a player in a talk with your staff and his deal is on their mind when it matters.",
+    ],
+  },
+  {
     v: "0.2.991", date: "12 Dec", title: "A deal that asks something back, and bring his recruits (talk direction TD8)",
     notes: [
       "When you hire a coach away from another school, you can now ask him to bring his recruits, or make it the condition of the job, and he answers like the man he is.",

@@ -800,7 +800,13 @@ impl Resolving for Conversation<'_> {
                                                     folk::parts::doubt(w, c.to, team, &shape, d.written),
                                                 )
                                             }
-                                            _ => (f64::from(trust_of(w, him)), Some(trust_why())),
+                                            // A coach: good faith and his trust,
+                                            // as any promise (Cain 2026-12-12,
+                                            // item 5), not his bare trust.
+                                            _ => {
+                                                let trust = f64::from(trust_of(w, him));
+                                                (folk::promise::belief_word(w, trust), folk::doubt::word(w, trust))
+                                            }
                                         };
                                         t.say.released.extend(promise_take(w, him, &what, b, why));
                                         t.settled.push(format!("the coach promised you {what}"));
@@ -857,9 +863,20 @@ impl Resolving for Conversation<'_> {
                                             )
                                         })
                                         .unwrap_or_else(|| {
-                                            (folk::plain(words), f64::from(trust_of(w, him)), Some(trust_why()))
+                                            // A kind the game can't read: the
+                                            // same parts with no odds from the
+                                            // field (Cain 2026-12-12, item 5).
+                                            let trust = f64::from(trust_of(w, him));
+                                            let (b, why) = folk::person(w, pid).map_or_else(
+                                                || (folk::promise::belief_word(w, trust), folk::doubt::word(w, trust)),
+                                                |i| (folk::promise::belief_plain(w, i), folk::doubt::plain(w, i)),
+                                            );
+                                            (folk::plain(words), b, why)
                                         }),
-                                    Home::To(_, k) => (k.words(), f64::from(trust_of(w, him)), Some(trust_why())),
+                                    Home::To(_, k) => {
+                                        let trust = f64::from(trust_of(w, him));
+                                        (k.words(), folk::promise::belief_word(w, trust), folk::doubt::word(w, trust))
+                                    }
                                 };
                                 t.say.released.extend(promise_take(w, him, &what, belief, why));
                                 t.settled.push(format!("the coach promised you {what}"));
@@ -2272,11 +2289,6 @@ pub fn promise_take(w: &World, him: Them, what: &str, belief: f64, why: Option<S
         out.push("He wants it in writing.".into());
     }
     out
-}
-
-/// Why a man whose belief is his trust in you doubts your word.
-fn trust_why() -> String {
-    folk::doubt::trust_words(folk::promise::Hearer::Own, folk::doubt::Said::Him)
 }
 
 /// The open promises to your player that a line's claims and decisions go
