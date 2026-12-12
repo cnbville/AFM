@@ -259,6 +259,12 @@ pub fn ear(w: &World, s: &Scene, room: &Room, parts: &Parts, line: &str) -> (Ear
     let Some(him) = talk::across(room) else { return (c, keys) };
     c.them = person(w, him);
     c.year = talk::year::words(w, him);
+    if Team::seat(w).is_some() {
+        let (now, next) = folk::promise::seasons_named(w);
+        c.seasons = format!(
+            "this_season is the {now} season, the one ahead of the coach's team; next_season is the {next} season"
+        );
+    }
     let add = |c: &mut EarCard, keys: &mut EarKeys, who: Them, why: &str| {
         if keys.people.iter().any(|(_, x)| *x == who) {
             return;
@@ -1117,6 +1123,9 @@ impl EarCard {
         if !self.year.is_empty() {
             out.push_str(&format!("Time of year: {}.\n", self.year));
         }
+        if !self.seasons.is_empty() {
+            out.push_str(&format!("Seasons: {}.\n", self.seasons));
+        }
         out.push_str(&format!("Coach: {}.\n", self.coach));
         if !self.them.is_empty() {
             out.push_str(&format!("Across from the coach: {}.\n", self.them));
@@ -1490,7 +1499,12 @@ pub fn heard(w: &World, room: &Room, t: &Turn) -> String {
     }
     // A recruit's promise is made by the recruiting desk after this is
     // read (talk arguments, fixed along the way 2).
-    if !t.promised.is_empty() || !t.pledged.is_empty() {
+    // Named with its season and condition as it is logged (the bug of
+    // 2026-12-12: "a starter next year if you progress" showed as a bare
+    // promise beside "a plan, not a promise").
+    if !t.promised_words.is_empty() {
+        parts.push(format!("a promise: {}", t.promised_words.join(" and ")));
+    } else if !t.promised.is_empty() || !t.pledged.is_empty() {
         parts.push("a promise".into());
     }
     // Honesty that costs you (talk arguments lane WA3): a promise you
@@ -1541,8 +1555,10 @@ pub fn heard(w: &World, room: &Room, t: &Turn) -> String {
         parts.push("an offer".into());
     }
     // A plan is what you told him, never a promise (talk direction item 15).
+    // Beside a promise in the same line it is the plan around it ("second
+    // back this year" before "a starter next year").
     if !t.planned.is_empty() {
-        parts.push("a plan, not a promise".into());
+        parts.push(if t.promised.is_empty() { "a plan, not a promise" } else { "a plan" }.into());
     }
     if !t.asked.is_empty() {
         parts.push("a request".into());

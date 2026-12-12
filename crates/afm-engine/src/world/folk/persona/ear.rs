@@ -706,6 +706,10 @@ pub struct Turn {
     /// 15): kept on the talk's settled list as what you told him, never a
     /// promise ("Heard as" says so).
     pub planned: Vec<String>,
+    /// Each promise this line made him, in words with its season and its
+    /// condition, as it will be logged (the bug of 2026-12-12): "Heard as"
+    /// names it.
+    pub promised_words: Vec<String>,
     /// Your yes (true) or no (false) to what he asked for on his last line
     /// when no counter or room question was on the table (talk direction
     /// item 25): "Heard as" names it.

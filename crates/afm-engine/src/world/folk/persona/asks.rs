@@ -75,6 +75,12 @@ pub const PUT_UP_NEAR: f64 = 0.15;
 /// A coach asked to work his own school's kid for you: the cost before
 /// what's in it for him. Proposed, not confirmed.
 pub const BETRAY: f64 = 0.3;
+/// Asked to give his word he's staying (the bug of 2026-12-12): each tenth
+/// of lean past the whisper's bar takes `STAY_LEAN` / 10 off his yes, and a
+/// yes takes `STAY_WORD` off his lean for a typical man, more for a loyal
+/// one, less for one who isn't. Proposed, not confirmed.
+pub const STAY_LEAN: f64 = 0.5;
+pub const STAY_WORD: f64 = 0.3;
 /// A reporter asked to sit on his own story. Proposed, not confirmed.
 pub const STORY: f64 = 0.2;
 /// How well he does it (item 17): his trust in you counts this much a
@@ -326,6 +332,16 @@ fn score(w: &World, him: Them, ask: &Request, put_up: f64) -> Option<f64> {
         Request::Report => base + TRAIT * prof - TRAIT * z(w, i, Trait::Greed) - 0.05 * temper,
         Request::PayCut => base - 0.1 + TRAIT * loyal - TRAIT * z(w, i, Trait::Greed),
         Request::Commit | Request::ShutDown | Request::EnrolEarly => base + 0.1 * loyal,
+        // His word he's staying: where he leans now, his loyalty and his
+        // drive, and what he has from you to stay for, your open word on his
+        // playing time by how far he believes it, or the deal in this line,
+        // whichever is more (the bug of 2026-12-12: "only if you stay" is a
+        // deal, not a threat).
+        Request::Stay => {
+            let lean = (p.cal.lean - OUT_LEAN).max(0.0);
+            let word = PUT_UP * stay_word(w, id);
+            base + TRAIT * loyal - 0.1 * z(w, i, Trait::Ambition) - STAY_LEAN * lean + (word - put_up).max(0.0)
+        }
         _ => base + 0.1 * prof + 0.05 * core(per.work_ethic),
     };
     Some((s + put_up).clamp(0.0, 1.0))
@@ -615,6 +631,7 @@ pub fn request_words(r: &Request) -> String {
         Request::Recruit(_) => "recruit a friend".into(),
         Request::Host(_) => "host a recruit".into(),
         Request::KeepQuiet => "keep it between you".into(),
+        Request::Stay => "give his word he's staying".into(),
         Request::Position(p) => format!(
             "move to {}",
             crate::world::folk::claims::words::spot(
@@ -828,6 +845,26 @@ impl Acting for Asks {
                     "It got out of hand. I'm sorry, coach.".into()
                 });
             }
+            // His word he's staying: his lean to leave drops by what his word
+            // is worth, and the reason goes on his lean's history.
+            (Them::Player(id), Request::Stay) => {
+                let Some(i) = person(w, id) else { return ran };
+                let name = w.people[i].name.clone();
+                if w.people[i].cal.portal.is_some() {
+                    ran.done
+                        .push(format!("{name} says he's staying, but his name is in the portal until he pulls it."));
+                    ran.report.push("I'm staying, Coach.".into());
+                    return ran;
+                }
+                let f = 1.0 - STAY_WORD * (1.0 + 0.5 * z(w, i, Trait::Loyalty)).clamp(0.5, 1.5);
+                let p = &mut w.people[i];
+                if p.cal.lean > 0.0 {
+                    p.cal.lean *= f;
+                    p.cal.lean_events.push((today, "gave his head coach his word he's staying", f));
+                }
+                ran.done.push(format!("{name} gave you his word he's staying."));
+                ran.report.push("I'm staying, Coach.".into());
+            }
             (_, Request::KeepQuiet) => {
                 for s in w.folk.live.persona.secrets.iter_mut().filter(|s| s.yours && s.to == him && !s.out) {
                     s.asked_quiet = true;
@@ -919,5 +956,51 @@ pub fn not_run(r: &Request) -> String {
         Request::Weight(_) => format!("He agreed to {what}. His target is set on his practice plan."),
         Request::Target(_) => format!("He agreed to {what}. The recruit goes on your board from the recruiting desk."),
         _ => format!("He gave you his word to {what}. Nothing in the game holds him to it."),
+    }
+}
+
+/// His belief in your best open word on his playing time, 0 for none: what
+/// he has from you to stay for when you ask his word he's staying.
+pub fn stay_word(w: &World, id: u32) -> f64 {
+    w.folk
+        .promises
+        .iter()
+        .filter(|p| p.to == talks::PromiseTo::Player(id) && p.kept.is_none())
+        .filter(|p| crate::world::folk::promise::playing_time(p.kind))
+        .map(|p| f64::from(p.belief))
+        .fold(0.0, f64::max)
+}
+
+/// His answer to "give me your word you're staying", with his reasons, for
+/// the voice: what he leans to, his trust in you and your word to him.
+/// Empty for any other ask.
+pub fn stay_why(w: &World, him: Them, ask: &Request, wl: &Willing) -> Vec<String> {
+    let (Request::Stay, Them::Player(id)) = (ask, him) else { return Vec::new() };
+    let Some(i) = person(w, id) else { return Vec::new() };
+    let p = &w.people[i];
+    let word = stay_word(w, id) > 0.0;
+    match wl {
+        Willing::Yes => vec![if word {
+            "He gives you his word he's staying: with your word on his playing time, it's a deal he'll take.".into()
+        } else {
+            "He gives you his word he's staying.".into()
+        }],
+        // A counter says what he'd want for it.
+        Willing::If(_) => Vec::new(),
+        Willing::No | Willing::Later(_) => {
+            let why = if p.cal.portal.is_some() {
+                "his name is already in the portal"
+            } else if p.cal.lean >= OUT_LEAN {
+                "he's been weighing the portal and isn't ready to close that door"
+            } else if trust(w, i) <= f64::from(leverage::NASTY_TRUST) {
+                "he doesn't trust your word enough to give you his"
+            } else {
+                "he won't tie himself down with a promise yet"
+            };
+            vec![format!(
+                "He won't give you his word he's staying yet: {why}.{}",
+                if word { " Your word on his playing time counts with him all the same." } else { "" }
+            )]
+        }
     }
 }

@@ -320,6 +320,12 @@ pub enum Request {
     Host(u32),
     /// Keep something quiet.
     KeepQuiet,
+    /// Your player: give his word he's staying, no portal and no leaving
+    /// (the bug of 2026-12-12: "I do, but only if you can guarantee me
+    /// you're staying" had no ask to be heard as, so it was a threat). A
+    /// yes is his word, and his lean to leave drops by how much his word
+    /// is worth (`asks::STAY_WORD`).
+    Stay,
     /// Change position (the position's index), play special teams.
     Position(u8),
     SpecialTeams,
