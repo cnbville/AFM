@@ -469,6 +469,18 @@ pub fn preview(w: &World, c: &Ctx, d: &Draft) -> Result<Card, String> {
 /// Makes a promise from a draft: logged on P1's ledger as a promise of
 /// parts, heard (his belief now) and spread as any promise is. Returns its
 /// index.
+/// The open promise of parts to the same man in the same plain words: said
+/// again in a talk, it is the promise he holds, never a second one judged
+/// and broken beside it (the repeat traced on 2026-12-12).
+pub fn repeat(w: &World, c: &Ctx, shape: &Shape) -> Option<usize> {
+    w.folk.promises.iter().position(|x| {
+        x.to == c.to
+            && x.kind == PromiseKind::Parts
+            && x.kept.is_none()
+            && x.shape.as_deref().is_some_and(|s| s.plain == shape.plain)
+    })
+}
+
 pub fn make(w: &mut World, c: &Ctx, d: &Draft) -> Result<usize, String> {
     let shape = build(w, c, d)?;
     let today = w.today;
