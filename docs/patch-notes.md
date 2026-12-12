@@ -8,6 +8,14 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.990 (12 Dec, shipped): talk direction TD10: football's voice (yes sir, owning the ask, his fire) (PR #1128)
+**TLDR:** Your players and young coaches now talk to you like football people talk to their head coach: a "yes sir" when you tell them something, owning what you ask, and their fire coming through.
+- Players and young assistants answer your asks and orders with "yes sir" about as often as real ones do, more from Southern men, never every line. (PR #1128)
+- A man who answers to you takes your ask and owns it, says his piece once if he disagrees, then does it your way. (PR #1128)
+- Proud, hot-headed, driven and hard-working men sound like it: the chip on the shoulder, the edge, going after a chance. (PR #1128)
+- Respect stays natural, and nobody curses at you unless the relationship has turned nasty. (PR #1128)
+- Look at: ask a player in a one-on-one to lead his position group's extra work. (PR #1128)
+
 ## 0.2.989 (12 Dec, shipped): plans and short answers: a plan isn't a promise, a few words answer his line (talk direction TD12) (PR #1117)
 **TLDR:** Telling a player your plans no longer locks you into promises, and a quick one-word answer is heard as your answer.
 - What you plan for the team or his work is something he expects, not a promise you'll be held to. (PR #1117)

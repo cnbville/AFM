@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.990", date: "12 Dec", title: "Talk direction TD10: football's voice (yes sir, owning the ask, his fire)",
+    notes: [
+      "Your players and young coaches now talk to you like football people talk to their head coach: a \"yes sir\" when you tell them something, owning what you ask, and their fire coming through.",
+      "Players and young assistants answer your asks and orders with \"yes sir\" about as often as real ones do, more from Southern men, never every line.",
+      "A man who answers to you takes your ask and owns it, says his piece once if he disagrees, then does it your way.",
+      "Proud, hot-headed, driven and hard-working men sound like it: the chip on the shoulder, the edge, going after a chance.",
+      "Respect stays natural, and nobody curses at you unless the relationship has turned nasty.",
+    ],
+  },
+  {
     v: "0.2.989", date: "12 Dec", title: "Plans and short answers: a plan isn't a promise, a few words answer his line (talk direction TD12)",
     notes: [
       "Telling a player your plans no longer locks you into promises, and a quick one-word answer is heard as your answer.",
