@@ -12,7 +12,8 @@ use afm_engine::world::folk::{facts, takeover};
 use afm_engine::world::nil_bid::{DealKind, NilDeal, deal_year};
 
 use super::super::{cards, ear::EAR, voice::VOICE};
-use super::tests::{act, ear, game, say, voice};
+use super::tests::{act, ear, game, ok, say, voice};
+use serde_json::json;
 
 fn last_voice(f: &afm_ai::Fake) -> String {
     f.asked().into_iter().rev().find(|r| r.label == VOICE).map(|r| r.user).unwrap_or_default()
@@ -55,6 +56,8 @@ fn your_coordinator_knows_what_your_man_makes() {
     s.stops = false;
     s.place = "Your office".into();
     let sid = scene::add(w, s);
+    ok(&mut g, "people_scene", json!({ "id": sid }));
+    let w = g.world.as_ref().unwrap();
     let line = format!("What's {last} making with us right now?");
     let s = w.folk.scenes.iter().find(|x| x.id == sid).unwrap().clone();
     let (card, keys) = cards::ear(w, &s, &super::room_of(w, &s), &super::parts_of(s.kind), &line);
