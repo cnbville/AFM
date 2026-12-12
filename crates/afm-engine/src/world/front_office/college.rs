@@ -630,8 +630,17 @@ pub fn deals_now(w: &World, j: usize) -> Option<(Deals, Deals)> {
         return None;
     }
     let desk = &w.front_office.college;
-    let mut school: Deals = desk.deals.iter().copied().collect();
-    let mut coll: Deals = desk.coll_deals.iter().copied().collect();
+    // A man out of eligibility has no July payday (`on_payroll`), whatever
+    // the desk still holds before `fill_deals` drops it.
+    let off: std::collections::HashSet<u32> = w.programs[j]
+        .roster
+        .iter()
+        .map(|&i| &w.people[i])
+        .filter(|p| off_payroll(w, p, j))
+        .map(|p| p.player.id)
+        .collect();
+    let mut school: Deals = desk.deals.iter().copied().filter(|d| !off.contains(&d.0)).collect();
+    let mut coll: Deals = desk.coll_deals.iter().copied().filter(|d| !off.contains(&d.0)).collect();
     for (id, s, c) in first_deals(w, j) {
         if let Some(x) = s {
             school.insert(id, x);
@@ -641,6 +650,38 @@ pub fn deals_now(w: &World, j: usize) -> Option<(Deals, Deals)> {
         }
     }
     Some((school, coll))
+}
+
+/// The label `college::no_season_left` reads for next July's payday:
+/// last season until fall camp, then the season in play (its season is
+/// pending from camp and counted on January 2, or a new career's first
+/// morning from 31 December). The AI's keep-him offers and market prices
+/// read the same (`nil_bid::market_all`).
+fn payday_label(w: &World) -> i32 {
+    if w.today < w.dates.fall_camp { w.year - 1 } else { w.year }
+}
+
+/// Whether one of program `j`'s college players is on next July's payroll:
+/// on its roster with a season left to play. A man whose eligibility has
+/// run out is paid nothing on July 1 (he is gone by then: the declaration
+/// deadline or his team's last game takes him into the draft pool), so his
+/// deal ends the day his last season is counted and its money is free for
+/// your recruits and transfers (Cain 2026-12-12: "players with no
+/// elgiiblties NIL should immediately taken of the books in order to be
+/// used for new recruits"). Before, every desk read kept him until he left
+/// the roster in January: his deal held its room in the budget, and the
+/// split gave him a going rate, so a $0 for him read as a lowball, an
+/// underpaid man on his sheet and a family's money call.
+pub fn on_payroll(w: &World, p: &crate::world::Person, j: usize) -> bool {
+    p.stage == Stage::College
+        && p.college == Some(j)
+        && !crate::world::college::no_season_left(p, w.programs[j].division, payday_label(w))
+}
+
+/// One of program `j`'s college players with no season left: on its
+/// roster and off next July's payroll (`on_payroll`).
+pub fn off_payroll(w: &World, p: &crate::world::Person, j: usize) -> bool {
+    p.stage == Stage::College && p.college == Some(j) && !on_payroll(w, p, j)
 }
 
 /// How many of your players July 1 would pay nothing as your desk stands
@@ -653,7 +694,7 @@ pub fn without_deal(w: &World, j: usize) -> usize {
         .roster
         .iter()
         .map(|&i| &w.people[i])
-        .filter(|p| p.stage == Stage::College && p.college == Some(j))
+        .filter(|p| on_payroll(w, p, j))
         .filter(|p| p.cal.portal.is_none_or(|e| e.on_hold()))
         .filter(|p| {
             let id = p.player.id;
@@ -673,7 +714,7 @@ pub fn next_year_pay(w: &World, j: usize) -> HashMap<u32, f64> {
     let mut pay = HashMap::new();
     for &i in &w.programs[j].roster {
         let p = &w.people[i];
-        if p.stage != Stage::College || p.college != Some(j) {
+        if !on_payroll(w, p, j) {
             continue;
         }
         let id = p.player.id;
@@ -710,7 +751,7 @@ fn first_deals(w: &World, j: usize) -> Vec<(u32, Option<f64>, Option<f64>)> {
         .roster
         .iter()
         .map(|&i| &w.people[i])
-        .filter(|p| p.stage == Stage::College && p.college == Some(j))
+        .filter(|p| on_payroll(w, p, j))
         // One of yours in the transfer portal is leaving: his deals ended the
         // day he entered, and an old offer of yours to him (a transfer you
         // brought in, settled since) gives him no new one (minor bug 375).
@@ -737,15 +778,18 @@ fn first_deals(w: &World, j: usize) -> Vec<(u32, Option<f64>, Option<f64>)> {
 
 /// Every arrival of yours gets the deal he came for, pot by pot (Cain
 /// 2026-11-07: every NIL dollar is yours; `first_deals`). A player who left
-/// loses his deals (a man who comes back starts again), and a signee's
+/// or has no season left loses his deals (a man who comes back starts
+/// again), and a signee's
 /// numbers wait only while he is signed with you.
 pub fn fill_deals(w: &mut World) {
     let Some(j) = ready(w) else { return };
+    // A man out of eligibility is off the payroll the day his last season
+    // is counted (`on_payroll`): his deals end and their money is free.
     let roster: std::collections::HashSet<u32> = w.programs[j]
         .roster
         .iter()
         .map(|&i| &w.people[i])
-        .filter(|p| p.stage == Stage::College && p.college == Some(j))
+        .filter(|p| on_payroll(w, p, j))
         .map(|p| p.player.id)
         .collect();
     // A signee's entry waits while he is signed with you or until he is on
@@ -889,6 +933,10 @@ pub fn deal_of(w: &World, id: u32) -> Option<(f64, f64)> {
 pub fn deal_now(w: &World, id: u32) -> Option<(f64, f64)> {
     let have = deal_of(w, id);
     let Some(j) = paying(w) else { return have };
+    // A man out of eligibility has no deal left (`on_payroll`).
+    if super::index_of(w, id).is_some_and(|i| off_payroll(w, &w.people[i], j)) {
+        return None;
+    }
     match first_deals(w, j).into_iter().find(|x| x.0 == id) {
         Some((_, s, c)) => {
             let (hs, hc) = have.unwrap_or((0.0, 0.0));
@@ -2859,11 +2907,12 @@ pub fn budget(w: &World, j: usize) -> Budget {
     let desk = &w.front_office.college;
     // The deals of players still on the roster; deals stand from year to
     // year (`fill_deals`).
+    // A man out of eligibility holds no room (`on_payroll`).
     let roster_ids: Vec<(u32, usize)> = prog
         .roster
         .iter()
         .copied()
-        .filter(|&i| w.people[i].stage == crate::world::Stage::College && w.people[i].college == Some(j))
+        .filter(|&i| on_payroll(w, &w.people[i], j))
         .map(|i| (w.people[i].player.id, i))
         .collect();
     let on: HashMap<u32, usize> = roster_ids.iter().copied().collect();
@@ -2980,12 +3029,8 @@ fn split_rows(w: &World, j: usize, year: i32, ahead: bool) -> Vec<(u32, f64, f64
     let _kept = rec::NilKept::new(w);
     let prog = &w.programs[j];
     let two = ncaa::two_pots(w.today);
-    let roster: Vec<usize> = prog
-        .roster
-        .iter()
-        .copied()
-        .filter(|&i| w.people[i].stage == Stage::College && w.people[i].college == Some(j))
-        .collect();
+    // Next July's payroll: a man out of eligibility has no going rate.
+    let roster: Vec<usize> = prog.roster.iter().copied().filter(|&i| on_payroll(w, &w.people[i], j)).collect();
     let medians = rec::nil_medians(w);
     let s = if two && prog.collective.budget > 0.0 {
         (ncaa::school_pot(prog, w.today) / prog.collective.budget).clamp(0.0, 1.0)
@@ -3087,16 +3132,11 @@ fn your_holds(
 /// start or rotate has none.
 pub fn market_prices(w: &World, j: usize) -> HashMap<u32, f64> {
     let market = crate::world::nil_bid::Market::new(w);
-    let label = if w.today < w.dates.fall_camp { w.year - 1 } else { w.year };
-    let div = w.programs[j].division;
     w.programs[j]
         .roster
         .iter()
         .copied()
-        .filter(|&i| {
-            let p = &w.people[i];
-            p.stage == Stage::College && p.college == Some(j) && !crate::world::college::no_season_left(p, div, label)
-        })
+        .filter(|&i| on_payroll(w, &w.people[i], j))
         .filter_map(|i| market.bid(w, i).map(|b| (w.people[i].player.id, b.0)))
         .collect()
 }
@@ -3106,8 +3146,7 @@ pub fn market_prices(w: &World, j: usize) -> HashMap<u32, f64> {
 pub fn market_price(w: &World, i: usize) -> Option<f64> {
     let p = &w.people[i];
     let j = p.college.filter(|_| p.stage == Stage::College)?;
-    let label = if w.today < w.dates.fall_camp { w.year - 1 } else { w.year };
-    if crate::world::college::no_season_left(p, w.programs[j].division, label) {
+    if !on_payroll(w, p, j) {
         return None;
     }
     crate::world::nil_bid::Market::new(w).bid(w, i).map(|b| b.0)
@@ -3143,7 +3182,6 @@ fn inherited_deals(w: &World, j: usize) -> Vec<(u32, f64, f64)> {
     let medians = rec::nil_medians(w);
     let free = rec::nil_go_free(w) == Some(j);
     let market = market_prices(w, j);
-    let label = if w.today < w.dates.fall_camp { w.year - 1 } else { w.year };
     let at: HashMap<u32, usize> = prog.roster.iter().map(|&i| (w.people[i].player.id, i)).collect();
     // His money in the two pots, as July 1 would pay it.
     let parts = |i: usize, money: f64| -> (f64, f64) {
@@ -3162,13 +3200,10 @@ fn inherited_deals(w: &World, j: usize) -> Vec<(u32, f64, f64)> {
         let signed = p.cal.nil_deal.filter(|d| d.pays(year) && d.kind != crate::world::nil_bid::DealKind::Keep);
         let (kind, price) = match signed {
             Some(d) => (Priced::Signed, Some(d.amount)),
-            // A man leaving (no season left, headed to the draft or the
-            // portal, cut) has no market here: the split, as before.
-            None if p.cal.declare_plan == Some(true)
-                || p.cal.portal.is_some()
-                || p.cut_here().is_some()
-                || crate::world::college::no_season_left(p, prog.division, label) =>
-            {
+            // A man leaving (headed to the draft or the portal, cut) has no
+            // market here: the split, as before. A man with no season left
+            // is off the payroll and gets no deal (`on_payroll`, `splits`).
+            None if p.cal.declare_plan == Some(true) || p.cal.portal.is_some() || p.cut_here().is_some() => {
                 (Priced::Split, None)
             }
             None => {
@@ -3258,6 +3293,11 @@ pub(crate) fn fit(left: f64, unlimited: bool, rows: &[(Priced, f64, f64)]) -> Ve
 /// a year (in two pots; before, one deal), each left as it is when None.
 /// The deal stands every money year until you change it (`fill_deals`).
 pub fn set_deal(w: &mut World, id: u32, school: Option<f64>, coll: Option<f64>) -> Result<String, String> {
+    // A man out of eligibility has no payday to set: a $0 is what he has
+    // already, and nobody answers it.
+    if let Some(text) = no_payday(w, id, school, coll)? {
+        return Ok(text);
+    }
     let (j, i) = put_deal(w, id, school, coll)?;
     let (s, c) = deal_of(w, id).unwrap_or((0.0, 0.0));
     // He answers at once (N1); the money lands on July 1.
@@ -3307,7 +3347,7 @@ pub fn clear_deals(w: &mut World) -> Result<usize, String> {
         .roster
         .iter()
         .map(|&i| &w.people[i])
-        .filter(|p| p.stage == Stage::College && p.college == Some(j))
+        .filter(|p| on_payroll(w, p, j))
         .map(|p| p.player.id)
         .collect();
     // Multi-year deals stand (item 12).
@@ -3326,6 +3366,28 @@ pub fn clear_deals(w: &mut World) -> Result<usize, String> {
     Ok(ids.len())
 }
 
+/// One of your players out of eligibility (`on_payroll`): his deals are
+/// gone (`fill_deals`), so a $0 is taken as it is, with no answer from him
+/// and nothing held against you (Cain 2026-12-12: "or at least i shouldnt
+/// be punished for setting it to 0"), and any other number is refused.
+/// None for anyone else.
+fn no_payday(w: &mut World, id: u32, school: Option<f64>, coll: Option<f64>) -> Result<Option<String>, String> {
+    let Some(j) = super::program(w) else { return Ok(None) };
+    let Some(i) = super::index_of(w, id) else { return Ok(None) };
+    let p = &w.people[i];
+    if !off_payroll(w, p, j) {
+        return Ok(None);
+    }
+    let name = p.name.clone();
+    if school.is_some_and(|x| x > 0.5) || coll.is_some_and(|x| x > 0.5) {
+        return Err(format!(
+            "{name} has no eligibility left: no NIL payday comes for him, and his money is free for your recruits."
+        ));
+    }
+    fill_deals(w);
+    Ok(Some(format!("{name} has no eligibility left: he is off the payroll, and his money is free for your recruits.")))
+}
+
 /// Sets one deal: (program, his index).
 fn put_deal(w: &mut World, id: u32, school: Option<f64>, coll: Option<f64>) -> Result<(usize, usize), String> {
     let j = super::program(w).ok_or("You have no college job.")?;
@@ -3335,6 +3397,9 @@ fn put_deal(w: &mut World, id: u32, school: Option<f64>, coll: Option<f64>) -> R
     let i = super::index_of(w, id).ok_or("No such player.")?;
     if w.people[i].college != Some(j) || w.people[i].stage != Stage::College {
         return Err("He isn't on your roster.".into());
+    }
+    if !on_payroll(w, &w.people[i], j) {
+        return Err("He has no eligibility left: no NIL payday comes for him.".into());
     }
     if school.is_none() && coll.is_none() {
         return Err("Missing amount.".into());

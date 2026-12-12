@@ -2210,6 +2210,8 @@ fn nil(w: &World, j: usize) -> Reply {
             "now": p.nil_paid(), "stars": stars_of(p), "left": eligibility_left(w, p),
             "market": market.get(&p.player.id).copied(),
             "inherited": d.inherited.contains(&p.player.id),
+            // No eligibility left: off next July's payroll, no deal to set.
+            "off": desk::off_payroll(w, p, j),
             // Public: his followers and the brand money he earns himself,
             // apart from the collective (lane 1's fame); his presence on
             // camera only in his position coach's words.
