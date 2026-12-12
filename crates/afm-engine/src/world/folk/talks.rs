@@ -3171,6 +3171,16 @@ pub fn typed_belief(w: &World, him: u32, p: &super::scene::PromiseRead) -> Optio
     Some((kind, super::promise::belief_own(w, i, kind, &t, 0)))
 }
 
+/// Why your player doubts a typed promise, in words for his card: the part
+/// of `typed_belief` that holds it down most (`doubt::why_own`). None when
+/// nothing does.
+pub fn typed_doubt(w: &World, him: u32, p: &super::scene::PromiseRead) -> Option<String> {
+    let i = super::person(w, him)?;
+    let kind = read_kind(w, i, p)?;
+    let t = read_terms(w, i, kind, p);
+    super::doubt::why_own(w, i, &super::promise::parts_own(w, i, kind, &t, 0), kind, &t, 0)
+}
+
 /// A typed promise in words as it will be logged, with its season and its
 /// condition (the bug of 2026-12-12): what the talk keeps as settled and
 /// the voice hears, so "a starter next year if you progress" is never told

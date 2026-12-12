@@ -2892,14 +2892,18 @@ pub fn promise_belief(w: &World, s: &Scene, kind: &str) -> Option<f64> {
     Some(pledge::belief(w, k, room, w.people[t.i].stars, t.i, t.j, t.ear))
 }
 
-/// The parts of a high school recruit's belief in a promise of `kind`,
-/// with the kind (talk arguments item 5: the voice hears why he believes
-/// it or not). None for a transfer, whose belief has no parts
-/// (`promise_belief`), or a kind this talk can't promise.
+/// The parts of a recruit's belief in a promise of `kind`, with the kind
+/// (talk arguments item 5: the voice hears why he believes it or not). A
+/// transfer's start or role as `portal::promise` reads it (`promise_belief`,
+/// the same parts), its kind the high school one of the same words. None
+/// for a kind this talk can't promise.
 pub fn promise_parts(w: &World, s: &Scene, kind: &str) -> Option<(pledge::Kind, super::promise::Parts)> {
     let t = talk(w, s)?;
     if t.transfer {
-        return None;
+        let k = transfer_kind(kind)?;
+        let (_, _, perf, bar) = crate::world::recruiting::portal_place(w, t.i, t.j)?;
+        let hs = if k == 0 { pledge::Kind::Start } else { pledge::Kind::Role };
+        return Some((hs, dialogue::transfer_parts(w, t.i, k, perf, bar)));
     }
     let k = hs_kind(kind)?;
     let sheet = claims::recruit(w, t.i, t.j, t.ear);
