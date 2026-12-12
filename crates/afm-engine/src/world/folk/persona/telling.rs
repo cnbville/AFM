@@ -249,7 +249,17 @@ pub fn tell(w: &World, him: Them, known: &[Known], parts: &TellParts) -> Told {
     if known.is_empty() {
         return Told { answer: Answer::Straight, released: vec!["He doesn't know.".into()], cost, ..Told::default() };
     }
-    let o = odds(&m, topic, about_other, parts);
+    // One of your own asked about himself by his head coach (Cain
+    // 2026-12-12: his running back on the portal and his corner on his
+    // suspension dodged a new head coach twice, and it read as
+    // disobedience). Your asking again is your right, not a push that
+    // closes him up; his trust still sets how much he tells.
+    let yours = !about_other && super::talk::leverage::answers_to_you(w, him);
+    let o = if yours && parts.pushed > 0 {
+        odds(&m, topic, about_other, &TellParts { pushed: 0, ..*parts })
+    } else {
+        odds(&m, topic, about_other, parts)
+    };
     let salt = makeup::key(him)
         ^ (topic as u64) << 48
         ^ about.map_or(0, makeup::key).rotate_left(17)
@@ -309,6 +319,9 @@ pub fn tell(w: &World, him: Them, known: &[Known], parts: &TellParts) -> Told {
     } else {
         answer
     };
+    // And he doesn't refuse the question: what he won't tell whole he
+    // tells partly, the safe half, and the card's Respect says how.
+    let answer = if yours && answer == Answer::Deflects { Answer::Partly } else { answer };
     let mut told = Told { answer, cost, ..Told::default() };
     match answer {
         Answer::Straight => told.released = known.iter().map(|k| k.words.clone()).collect(),

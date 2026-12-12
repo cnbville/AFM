@@ -1074,16 +1074,27 @@ pub fn respect(w: &World, him: Them) -> Respect {
 /// does it, and on what terms, stays the game's (`asks`): this is how he
 /// carries it.
 fn owns_words(w: &World, him: Them, head: bool) -> String {
-    let yours = match (makeup::kind(w, him), him) {
+    if !head || !yours(w, him) {
+        return String::new();
+    }
+    " He's your head coach: when he asks or tells you to do something and you're doing it, you take it and own it in your own words (\"I'm on it\"), with no condition the card doesn't give you; when you disagree you tell him once, plainly, and once he's heard you and still wants it, it's done his way. Asked about yourself, you never refuse him the question: if you're not ready to tell him, you say so respectfully, never \"I'd rather not get into it\".".into()
+}
+
+/// One of your own: a man on your staff or a player on the team you coach.
+fn yours(w: &World, him: Them) -> bool {
+    match (makeup::kind(w, him), him) {
         (Kind::Staff, _) => true,
         (Kind::Player, Them::Player(id)) => crate::world::folk::person(w, id)
             .is_some_and(|i| makeup::team_of(w, i).is_some_and(|t| Some(t) == Team::seat(w))),
         _ => false,
-    };
-    if !head || !yours {
-        return String::new();
     }
-    " He's your head coach: when he asks or tells you to do something and you're doing it, you take it and own it in your own words (\"I'm on it\"), with no condition the card doesn't give you; when you disagree you tell him once, plainly, and once he's heard you and still wants it, it's done his way. Asked about yourself, you never refuse him the question: if you're not ready to tell him, you say so respectfully, never \"I'd rather not get into it\".".into()
+}
+
+/// He answers to you as his head coach: one of your own when you're the
+/// head coach. Asked about himself he never refuses you the question, and
+/// your pressing him on it is your right, not a push (Cain 2026-12-12).
+pub fn answers_to_you(w: &World, him: Them) -> bool {
+    stakes::your_role(w) == "head coach" && yours(w, him) && respect(w, him) != Respect::Worn
 }
 
 /// The card's "Respect", in his terms. Empty for someone in the coach's

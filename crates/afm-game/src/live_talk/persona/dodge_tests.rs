@@ -10,6 +10,7 @@
 
 use afm_engine::world::folk;
 use afm_engine::world::folk::persona::Them;
+use afm_engine::world::folk::persona::knows::{Answer, Known, Source, TellParts, Topic};
 use afm_engine::world::folk::persona::talk::leverage::{self, Respect};
 use afm_engine::world::folk::persona::telling;
 
@@ -44,12 +45,40 @@ fn a_player_holds_back_from_his_head_coach_without_refusing_him() {
         Some("I'm not ready to say yet, Coach.")
     );
 
+    // Asked about his own case or the portal, however guarded and however
+    // often you ask, he never refuses his head coach the question: the
+    // most he holds back is the rest past the safe half.
+    assert!(leverage::answers_to_you(w, them));
+    let w = g.world.as_mut().unwrap();
+    let i = folk::person(w, him).unwrap();
+    w.people[i].trust = 0.25;
+    let w = g.world.as_ref().unwrap();
+    for topic in [Topic::Case, Topic::Portal, Topic::Life] {
+        let known = [Known {
+            topic,
+            about: None,
+            from: Source::Himself,
+            eye: 10.0,
+            point: None,
+            says: Vec::new(),
+            words: "suspended for the 2025 season (a fight at a party)".into(),
+            sure: 1.0,
+            day: None,
+        }];
+        for pushed in 0..8u8 {
+            let parts = TellParts { trust: 0.25, professionalism: 6.0, pushed, ..TellParts::default() };
+            let told = telling::tell(w, them, &known, &parts);
+            assert_ne!(told.answer, Answer::Deflects, "{topic:?} pushed {pushed}: {:?}", told.released);
+        }
+    }
+
     // Once the relationship has turned nasty his respect is worn, and so
     // is the way he dodges.
     let w = g.world.as_mut().unwrap();
     let i = folk::person(w, him).unwrap();
     w.people[i].trust = 0.1;
     assert_eq!(leverage::respect(w, them), Respect::Worn);
+    assert!(!leverage::answers_to_you(w, them));
     assert_eq!(telling::deflect_words(w, them, false), "He'd rather not get into it.");
     assert_eq!(telling::deflect_words(w, them, true), "Ask him yourself.");
 }
