@@ -48,7 +48,7 @@ pub fn request(body: &str) -> Call {
 }
 
 /// Every request the ear may name, in the schema's words.
-pub const REQUESTS: [&str; 46] = [
+pub const REQUESTS: [&str; 47] = [
     "mentor",
     "talk_to",
     "recruit",
@@ -93,6 +93,7 @@ pub const REQUESTS: [&str; 46] = [
     "appeal",
     "grades_hold",
     "calm",
+    "bring",
     "other",
     "none",
 ];
@@ -117,7 +118,7 @@ HOW TO READ
 ACTS (what the line does, in order; one act per thing done)
 - question: he is asked for something he knows, thinks or feels, in any form: a direct question, an invitation to talk about something, an ask to explain himself or make his case. topic is its subject (TOPICS below); about is the tag of the person it's about, empty when it's the listener himself. A remark that wants no answer (a tag like \"huh?\" on a jab) asks nothing: only the hit it makes. An open floor with no subject is Nothing.
 - claim: the coach states a fact the game can check against the world and catch him lying about (CLAIMS below); value is the fact in a few words; about is who it's about. A judgment, an opinion or an accusation about someone (how good he is, how he played, how hard he works, what kind of man he is, what people say of him) is no fact the game can check: no claim, only the hit it makes. A plan, a feeling, an intention or an ask is never a claim. speaks_to is the tag of the \"what he wants\" item (in a room, \"what they want\") on the card the fact is said to answer, when the coach uses it as a reason for that want (a fact about where the school's draft picks come from, said to a kid who wants the league, speaks to that want); the line can name the want before the fact or after it, and a hard fact that stings him still speaks to the want it is given for. Empty when it answers none. One line can state several facts: one claim each.
-- offer: terms the coach puts on the table for the listener (p1) to take (DEALS below). words are the coach's words. What the coach says he'll offer someone else is not an offer to this listener; asked of a boss or a booster to fund it, it's a money request. gives: each thing in it (give is its key; number the amount, years, position number, jersey or round when said; who the tag of the person it's for, a brother's scholarship). A coach's title or the play-calling, offered to a coach, are the gives title and play_calling. Money and incentives are a year, guaranteed and bonus in all, in dollars as said (twelve million is 12000000). In a trade: player is a man who moves either way (who is his tag); pick is the coach's club's pick by round, their_pick the other club's; draft the year the picks are in; if_games, if_starts, if_snaps (a percent) and if_pro_bowl a condition that moves the coach's pick up a round. revenue_share is a college player's share beside his NIL money. help is a starter the coach will add before next season's opener if the player takes less (number the position number when he names one). terms: how the coach will use him, each measure as said (number, per game or share of snaps, most, spot, down, inside the yard line, far, package, look); none when not said. season is true for a term on his whole season that money or a pick rides on (an incentive, an NIL clause, a pick's condition), false for how he'll be used.
+- offer: terms the coach puts on the table for the listener (p1) to take (DEALS below). words are the coach's words. What the coach says he'll offer someone else is not an offer to this listener; asked of a boss or a booster to fund it, it's a money request. gives: each thing in it (give is its key; number the amount, years, position number, jersey or round when said; who the tag of the person it's for, a brother's scholarship). A coach's title or the play-calling, offered to a coach, are the gives title and play_calling. Money and incentives are a year, guaranteed and bonus in all, in dollars as said (twelve million is 12000000). In a trade: player is a man who moves either way (who is his tag); pick is the coach's club's pick by round, their_pick the other club's; draft the year the picks are in; if_games, if_starts, if_snaps (a percent) and if_pro_bowl a condition that moves the coach's pick up a round. revenue_share is a college player's share beside his NIL money. help is a starter the coach will add before next season's opener if the player takes less (number the position number when he names one). terms: how the coach will use him, each measure as said (number, per game or share of snaps, most, spot, down, inside the yard line, far, package, look); none when not said. season is true for a term on his whole season that money or a pick rides on (an incentive, an NIL clause, a pick's condition), false for how he'll be used. An offer that asks him to do something in return is one deal: value back, and the ask its own request.
 - promise: the coach commits to something checkable about what the listener will get, said as certain (\"you're my starter\", \"you'll get 20 carries a game\") or with promise words (promise, guarantee, my word); telling a player what he will get (the job, the ball, a role) as settled commits the coach. A plan is never a promise (plan below). what is its kind: start, role, touches, ahead_of, position, place, contract, stay, early_chance, no_redshirt, usage (how he will be used, with its terms), draft (the coach's club will draft him: the round as a number in value, empty for any round), captain (he will be a team captain, said of what is to come; telling a man who already is one that he is, or to lead as one, is no promise), or fact for any other commitment, with fact filled (PROMISE FACTS below). when is by when (next_game, opener, midseason, this_season or next_season; empty when he gives no time); value is any condition the coach set, in his words; about is the teammate he'd play ahead of. The coach staking himself on him with nothing checkable in it is a staked hit, not a promise. fact is null for every act but a promise whose what is fact.
 - plan: the coach tells what he means to do with the team or with the listener's work (the scheme, the listener's training, a job he wants him to take on for the team), as his intention, not as what the listener will get. Players expect a plan but hold the coach only to a promise. words: the plan in a few words. A plan is never also a promise; an ask inside it is a request beside it, and a plan that is one of the game's ACTIONS is a do instead.
 - decline: the coach says he won't make the listener a promise about his future (a start, a role, an early chance, playing time), or that he only promises what he can back, however he puts it. what is the promise kind he won't make, empty when he names none. A hard truth about where the listener stands is no decline (the hits carry it); turning down an ask or a counter on the table is answer.
@@ -188,6 +189,7 @@ REQUESTS (a request's name, by who is asked):
 - a doctor: clear (clear a hurt player sooner than the timeline, in any form of pressure: about the player), second_opinion (an outside specialist's look; about the player).
 - the coach's boss: money, time, hire (money for a hire), backing (backing with the big booster). A booster: fund, back_off.
 - compliance or the league: self_report, rules_question, waiver, appeal.
+- a coach the coach is hiring from another school: bring (his commits there come with him; about is the kid if named). Never recruit.
 - academic support: grades_hold (pull the players who are behind in class from practice until academic support clears them; value says games when they sit games too, and me when the coach keeps the call on who sits). When she has asked for a say on who sits practice for grades, the coach's answer giving it to her, even one word naming who, is this request.
 - anyone: tell_me (tell the coach when something happens), heads_up, other (anything else: words says what).
 An ask said by name to one of the coach's own staff, or to an agent, in front of the listener is still a request when it is one of theirs above. Asking for the budget or what something would cost is a question on Money, not a request. For money, value is what the money is for (the staff, recruiting, NIL or the collective, a facility, practice-squad spots) and anything the coach puts up for it in return, in his words; when he puts up a result the commit keys name, end value with goal: and its key and number (\"NIL money, the state's number one signs, goal:state_one\"; \"staff money for nine wins, goal:wins 9\"); a result put up in return for an ask belongs to the ask, with no commit act; to a boss or a booster, get-me-X-and-I'll-do-Y is a money request, never an offer. For plan, value is the setting (pressure, man, zone, run or pass), more or less, how much as said (a little, a lot, or a share such as 40%), and order when he makes it his call rather than asking (\"more pressure, a lot, order\"); asking a player for more of something from his own play is other, never plan.
@@ -447,7 +449,7 @@ fn fact_schema() -> Value {
 }
 
 /// What each request means, with who it is for (`REQUESTS`).
-pub const REQUEST_MEANINGS: [(&str, &str); 45] = [
+pub const REQUEST_MEANINGS: [(&str, &str); 46] = [
     ("mentor", "a player: take a younger player under his wing (about him)"),
     ("talk_to", "a player: talk to a teammate for the coach (about him)"),
     ("recruit", "a player: bring in a recruit (about him)"),
@@ -501,6 +503,7 @@ pub const REQUEST_MEANINGS: [(&str, &str); 45] = [
         "academic support: pull players behind in class from practice until cleared (value: games if games too, me if the coach decides who)",
     ),
     ("tell_me", "anyone: tell the coach when something happens"),
+    ("bring", "a coach being hired: bring his commits there with him (about is the kid if named)"),
     ("other", "anything else: words says what"),
 ];
 
@@ -677,7 +680,7 @@ fn form() -> Value {
                         "about": text_field("the tag of the person the act is about (p1, p2... from the card), however the line names him, p1 included; for a request the man it is about, never the man asked to do it (he is of); empty only when it is about nobody on the card"),
                         "of": text_field("for a request: who is asked to do it, empty when it's the listener (p1), else the tag of the man in the room the coach says it to; empty for every other act"),
                         "claim": listed(&claims_list, format!("a claim's kind; none for every other act. {}", meanings(&CLAIM_MEANINGS))),
-                        "value": text_field("a claim: the fact in a few words. promise: any condition the coach set, in his words, or for draft the round as a number. commit: its number as said. request: a number, a position (its short name: QB, RB, WR, TE, OT, IOL, EDGE, DT, LB, CB, S, K, P or LS), a plan setting or what money is for, when it needs one. decision position_moved: the new position's short name. future backed: the strength named (speed, burst, feet, strength, leaping, size, length, arm). amend condition: the condition. do: what the action takes, as the card's actions list names it (a skill, strength or speed, a focus, a position, a place on the depth chart, a squad, a duty). Else empty."),
+                        "value": text_field("a claim: the fact in a few words. promise: any condition the coach set, in his words, or for draft the round as a number. commit: its number as said. request: a number, a position (its short name: QB, RB, WR, TE, OT, IOL, EDGE, DT, LB, CB, S, K, P or LS), a plan setting or what money is for, when it needs one. decision position_moved: the new position's short name. future backed: the strength named (speed, burst, feet, strength, leaping, size, length, arm). amend condition: the condition. offer: back when it asks something in return. do: what the action takes, as the card's actions list names it (a skill, strength or speed, a focus, a position, a place on the depth chart, a squad, a duty). Else empty."),
                         "speaks_to": text_field("a claim: the tag of the \"what he wants\" or \"what they want\" item (c1, c2...) the fact is said for: the one it bears on most when it is given to win him or the room over, named or not and wherever in the line, even when it stings; empty when it answers none, and for every other act"),
                         "deal": listed(&deals, format!("an offer's kind; none for every other act. {}", meanings(&DEAL_MEANINGS))),
                         "what": { "type": "string", "enum": whats, "description": what },
@@ -967,6 +970,7 @@ impl Tags {
             "appeal" => Request::Appeal(p()?),
             "grades_hold" => Request::GradesHold(text(&format!("{} {}", a.value, a.words))),
             "calm" => Request::Calm(p()?),
+            "bring" => Request::Bring(p()),
             "other" => Request::Other(ask_phrase(&a.words)),
             _ => return None,
         })
@@ -1020,6 +1024,9 @@ impl Tags {
                 terms: self.terms(a, keys),
                 until: None,
                 argued: 0.0,
+                // Filled from the line's requests when the offer asks them
+                // back (talk direction item 18, `resolve`).
+                back: Vec::new(),
             }),
             K::Promise => {
                 if !promise_name(&a.what) {
@@ -1227,6 +1234,8 @@ impl Resolve for Tags {
         // across's (ear audit item 4).
         let mut asks_of: Vec<(Them, Request)> = Vec::new();
         let mut acts: Vec<Act> = Vec::new();
+        // Offers that ask something back (talk direction item 18).
+        let mut back_offers: Vec<usize> = Vec::new();
         for a in &reply.acts {
             match self.asked_of(a, keys) {
                 Some(Some(doer)) => {
@@ -1235,10 +1244,34 @@ impl Resolve for Tags {
                     }
                 }
                 Some(None) => {}
-                None => acts.extend(self.act(a, keys)),
+                None => {
+                    let back = a.act == afm_engine::world::folk::persona::ear::ActKind::Offer
+                        && a.value.trim().eq_ignore_ascii_case("back");
+                    if let Some(x) = self.act(a, keys) {
+                        if back {
+                            back_offers.push(acts.len());
+                        }
+                        acts.push(x);
+                    }
+                }
             }
         }
         acts.truncate(MAX_ACTS);
+        // A deal that asks something back is one deal: what the listener
+        // is asked to do in the same line rides on the offer, and the
+        // game weighs them as one.
+        let asked: Vec<Request> = acts
+            .iter()
+            .filter_map(|x| match x {
+                Act::Request(r) => Some(r.clone()),
+                _ => None,
+            })
+            .collect();
+        for k in back_offers {
+            if let Some(Act::Offer(o)) = acts.get_mut(k) {
+                o.back = asked.clone();
+            }
+        }
         asks_of.truncate(MAX_ACTS);
         let first = keys.people.first().map(|x| x.1);
         let hits: Vec<Hit> = reply

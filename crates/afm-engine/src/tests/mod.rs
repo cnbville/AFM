@@ -86,6 +86,7 @@ mod haggling;
 mod hand_aim;
 mod handoff;
 mod hiring;
+mod his_word;
 mod hot_seat;
 mod house_designation;
 mod hs_playoffs;

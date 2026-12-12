@@ -404,18 +404,22 @@ impl Resolving for Conversation<'_> {
         // item 16): each offer by how he weighs it as a deal, the best one;
         // and what it gives, so a price already on the table isn't asked
         // for again.
-        let (put_up, put_gives) = {
+        // An ask a deal in this line asks back is weighed with its deal
+        // (talk direction item 18), not on its own.
+        let (put_up, put_gives, backs) = {
             let mut best = 0.0f64;
             let mut gives: Vec<super::terms::Give> = Vec::new();
+            let mut backs: Vec<super::terms::Request> = Vec::new();
             for a in &reading.acts {
                 if let Act::Offer(o) = a
                     && !super::office::deals::not_a_deal(w, him, o)
                 {
                     best = best.max(super::asks::put_up(&self.parts.valuing.weigh(w, him, o)));
                     gives.extend(o.gives.iter().cloned());
+                    backs.extend(o.back.iter().cloned());
                 }
             }
-            (best, gives)
+            (best, gives, backs)
         };
         // The stat points made in a money talk with your college player
         // (negotiation item 3a): each read against his season, his side's
@@ -700,6 +704,13 @@ impl Resolving for Conversation<'_> {
                     // The points made in this line count for its offer.
                     let o = &super::terms::Offer { argued: argued.min(1.0) as f32, ..o.clone() };
                     let wd = self.parts.valuing.weigh(w, him, o);
+                    // A deal that asks something back is weighed as one
+                    // (talk direction item 18): what he'd do in return is
+                    // weighed with the deal counted for it. A man who'd take
+                    // the deal but not what it asks counters with the deal
+                    // alone ("I'll take the job. I won't work that kid while
+                    // I'm still on their payroll").
+                    let (wd, back_yes) = back_weighed(self.parts.acting, w, him, o, wd);
                     // His own reasons, where the game weighed them, in
                     // place of the plain words.
                     let why = self.parts.valuing.why(w, him, o, &wd);
@@ -710,6 +721,9 @@ impl Resolving for Conversation<'_> {
                             t.confirm.push(Confirm::Offer(o.clone()));
                             if plain {
                                 t.say.released.push("He'd take that.".into());
+                            }
+                            if let Some(words) = back_yes {
+                                t.say.released.push(words);
                             }
                         }
                         Weighed::Counter(c) => {
@@ -825,6 +839,8 @@ impl Resolving for Conversation<'_> {
                         t.committed.push((c.clone(), took));
                     }
                 }
+                // Asked back by a deal in this line: weighed with it.
+                Act::Request(r) if backs.contains(r) => {}
                 Act::Request(r) => {
                     // The recruiting desk answers what it owns (commit).
                     let own = s.and_then(|s| recruit::willing(w, s, r));
@@ -2920,4 +2936,42 @@ pub(crate) fn review_page(known: &[Known], straight: bool, given: usize) -> Opti
         return Some((v, count));
     }
     (count > 0).then_some((next, count))
+}
+
+/// A deal that asks something back, weighed as one (talk direction item
+/// 18): each thing he'd do in return is weighed with the deal counted for
+/// it (`asks::put_up`). Only a deal he'd take is weighed this way: when he
+/// wants more for the deal itself, that is his answer. One he'd do it all
+/// for stays a yes, with his word on what he gives back; one he'd take but
+/// not what it asks is his counter with the deal alone.
+pub(crate) fn back_weighed(
+    acting: &dyn super::wants::Acting,
+    w: &World,
+    him: Them,
+    o: &super::terms::Offer,
+    wd: Weighed,
+) -> (Weighed, Option<String>) {
+    if o.back.is_empty() || wd != Weighed::Yes {
+        return (wd, None);
+    }
+    let put = super::asks::put_up(&wd);
+    let refused: Vec<&super::terms::Request> =
+        o.back.iter().filter(|r| acting.willing_given(w, him, r, put) != Willing::Yes).collect();
+    let words = |rs: &[&super::terms::Request]| {
+        rs.iter().map(|r| super::asks::request_words(r)).collect::<Vec<_>>().join(" and ")
+    };
+    if refused.is_empty() {
+        let all: Vec<&super::terms::Request> = o.back.iter().collect();
+        return (
+            Weighed::Yes,
+            Some(format!("He'll take it on that condition: he gives you his word to {}.", words(&all))),
+        );
+    }
+    let counter = super::terms::Counter {
+        asks: vec![format!("He'll take the deal, but not the condition: he won't {}", words(&refused))],
+        gives: o.gives.clone(),
+        terms: o.terms.clone(),
+        why: None,
+    };
+    (Weighed::Counter(counter), None)
 }

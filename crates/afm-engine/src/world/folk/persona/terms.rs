@@ -245,6 +245,11 @@ pub struct Offer {
     /// (`negotiate::points::pull`). 0-1, an engine number.
     #[serde(skip_serializing_if = "is_zero")]
     pub argued: f32,
+    /// What he does in return, said in the same line ("the OC job is yours
+    /// if the kid comes with you"): one deal, weighed as one, and kept as
+    /// his word once it's made (talk direction item 18, `his_word`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub back: Vec<Request>,
 }
 
 fn is_zero(x: &f32) -> bool {
@@ -386,6 +391,10 @@ pub enum Request {
     GradesHold(String),
     /// A captain: calm a teammate.
     Calm(u32),
+    /// A coach you're hiring from another college: bring the kids he
+    /// recruited there with him, one by name or all of them (talk
+    /// direction item 20).
+    Bring(Option<u32>),
     /// Something else, in your words: a talking point only.
     Other(String),
 }

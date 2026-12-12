@@ -222,7 +222,7 @@ fn base(w: &World, him: Them, ask: &Request) -> f64 {
 /// A coach who works for another college or pro team, asked to work one
 /// of his school's kids for you: it's against the man who pays him.
 fn works_against_his_school(w: &World, him: Them, ask: &Request) -> bool {
-    matches!(ask, Request::Recruit(_) | Request::Host(_) | Request::Steer(_) | Request::Target(_))
+    matches!(ask, Request::Recruit(_) | Request::Host(_) | Request::Steer(_) | Request::Target(_) | Request::Bring(_))
         && makeup::kind(w, him) == Kind::OtherCoach
         && matches!(him, Them::Coach(c) if w.coaches.get(c).is_some_and(|x| x.job.is_some()))
 }
@@ -517,6 +517,7 @@ pub fn names_a_man(r: &Request) -> bool {
             | Request::Waiver(_)
             | Request::Appeal(_)
             | Request::Calm(_)
+            | Request::Bring(_)
             | Request::TellMe(Some(_))
             | Request::HeadsUp(Some(_))
     )
@@ -646,6 +647,8 @@ pub fn request_words(r: &Request) -> String {
         Request::Time => "give you more time".into(),
         Request::Backing => "back you with the big booster".into(),
         Request::Fund => "put more into the collective".into(),
+        Request::Bring(None) => "bring his recruits with him".into(),
+        Request::Bring(Some(_)) => "bring a recruit with him".into(),
         Request::GradesHold(s) => {
             let (games, you) = crate::world::folk::grades_rule::from_words(s);
             format!(
@@ -832,9 +835,22 @@ impl Acting for Asks {
                 ran.done.push("He said he'd keep it between you.".into());
                 ran.report.push("It stays with me.".into());
             }
-            // A coach at another school gave you his word; what runs from
-            // it (his recruits, a deal that asks back) is talk direction
-            // TD8's.
+            // A coach you're hiring gave you his word to bring his
+            // recruits (talk direction item 20): kept until he's hired,
+            // when his push counts on each kid (`his_word`). A driven,
+            // disloyal man may start now, and his school can find out.
+            (Them::Coach(c), Request::Bring(_)) if !on_your_staff(w, c) => {
+                ran.done.push("He gave you his word to bring them. It counts once he's on your staff.".into());
+                ran.done.extend(super::his_word::give(w, c, ask, false));
+                ran.report.push("They'll come if I'm coming.".into());
+            }
+            (Them::Coach(_), Request::Bring(_)) => {
+                ran.done
+                    .push("He's on your staff already: the kids who followed him came the day he was hired.".into());
+            }
+            // Any other word from a coach at another school runs nothing on
+            // its own; made a deal's condition, it's kept and judged
+            // (`his_word`, item 18).
             (Them::Coach(c), other) if !on_your_staff(w, c) => ran.done.push(not_run(other)),
             (Them::Coach(_), Request::TellMe(Some(pid))) => {
                 talks::set_line(w, *pid, Some(talks::Line::Watch));

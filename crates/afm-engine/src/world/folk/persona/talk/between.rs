@@ -143,6 +143,9 @@ pub fn words(w: &World, him: Them) -> Vec<String> {
         (Kind::Staff, Them::Coach(c)) => {
             staff(w, c, &mut out);
             promises(w, |to| *to == PromiseTo::Coach(c), Voice::You, true, &mut out);
+            // His word to you and whether he delivered (talk direction
+            // item 18).
+            out.extend(super::super::his_word::words(w, c));
         }
         (Kind::Boss, Them::Cast(r, term)) => {
             if let Some(t) = team {
@@ -151,7 +154,10 @@ pub fn words(w: &World, him: Them) -> Vec<String> {
             promises(w, |to| *to == PromiseTo::Cast(r, term), Voice::You, false, &mut out);
         }
         (_, Them::Cast(r, term)) => promises(w, |to| *to == PromiseTo::Cast(r, term), Voice::You, false, &mut out),
-        (_, Them::Coach(c)) => promises(w, |to| *to == PromiseTo::Coach(c), Voice::You, false, &mut out),
+        (_, Them::Coach(c)) => {
+            promises(w, |to| *to == PromiseTo::Coach(c), Voice::You, false, &mut out);
+            out.extend(super::super::his_word::words(w, c));
+        }
         _ => {}
     }
     let talked = talks(w, him, building && new, &mut out);

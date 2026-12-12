@@ -48,6 +48,7 @@ pub mod ear;
 pub mod evaluate;
 pub mod fake;
 pub mod haggle;
+pub mod his_word;
 pub mod knows;
 // How you talk (coach voice): your manner read, kept and reacted to.
 pub mod home;

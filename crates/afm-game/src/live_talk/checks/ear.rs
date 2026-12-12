@@ -389,6 +389,7 @@ pub fn request_name(r: &Request) -> &'static str {
         R::Appeal(_) => "appeal",
         R::GradesHold(_) => "grades_hold",
         R::Calm(_) => "calm",
+        R::Bring(_) => "bring",
         R::Other(_) => "other",
     }
 }
@@ -414,7 +415,7 @@ fn request_about(r: &Request) -> Option<Them> {
         | R::Waiver(p)
         | R::Appeal(p)
         | R::Calm(p) => Some(Them::Player(*p)),
-        R::TellMe(p) | R::HeadsUp(p) => p.map(Them::Player),
+        R::TellMe(p) | R::HeadsUp(p) | R::Bring(p) => p.map(Them::Player),
         R::Hire(c) => Some(Them::Coach(*c)),
         _ => None,
     }

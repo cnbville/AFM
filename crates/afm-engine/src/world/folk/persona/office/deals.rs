@@ -348,9 +348,16 @@ pub fn agree(w: &mut World, _id: u32, him: Them, o: &Offer) -> Option<Vec<String
             let role = role_for(w, c)?;
             let t = terms(w, c, role, o);
             let base = t.salary;
+            // What he gives back for the job (talk direction item 18) is
+            // his word, kept before the hire so his push counts on the kids
+            // the day he's hired (`his_word`); never a clause in his deal.
+            let mut out = Vec::new();
+            for r in &o.back {
+                out.extend(super::super::his_word::give(w, c, r, true));
+            }
             let done = hiring::offer(w, c, role, t);
             let hired = done.is_ok();
-            let mut out = vec![done.unwrap_or_else(|e| e)];
+            out.insert(0, done.unwrap_or_else(|e| e));
             if hired {
                 out.extend(add_goals(w, c, o, base));
             }
