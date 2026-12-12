@@ -48,8 +48,9 @@ pub fn request(body: &str) -> Call {
 }
 
 /// Every request the ear may name, in the schema's words.
-pub const REQUESTS: [&str; 47] = [
+pub const REQUESTS: [&str; 48] = [
     "mentor",
+    "stay",
     "talk_to",
     "recruit",
     "host",
@@ -119,13 +120,13 @@ ACTS (what the line does, in order; one act per thing done)
 - question: he is asked for something he knows, thinks or feels, in any form: a direct question, an invitation to talk about something, an ask to explain himself or make his case. topic is its subject (TOPICS below); about is the tag of the person it's about, empty when it's the listener himself. A remark that wants no answer (a tag like \"huh?\" on a jab) asks nothing: only the hit it makes. An open floor with no subject is Nothing.
 - claim: the coach states a fact the game can check against the world and catch him lying about (CLAIMS below); value is the fact in a few words; about is who it's about. A judgment, an opinion or an accusation about someone (how good he is, how he played, how hard he works, what kind of man he is, what people say of him) is no fact the game can check: no claim, only the hit it makes. A plan, a feeling, an intention or an ask is never a claim. speaks_to is the tag of the \"what he wants\" item (in a room, \"what they want\") on the card the fact is said to answer, when the coach uses it as a reason for that want (a fact about where the school's draft picks come from, said to a kid who wants the league, speaks to that want); the line can name the want before the fact or after it, and a hard fact that stings him still speaks to the want it is given for. Empty when it answers none. One line can state several facts: one claim each.
 - offer: terms the coach puts on the table for the listener (p1) to take (DEALS below). words are the coach's words. What the coach says he'll offer someone else is not an offer to this listener; asked of a boss or a booster to fund it, it's a money request. gives: each thing in it (give is its key; number the amount, years, position number, jersey or round when said; who the tag of the person it's for, a brother's scholarship). A coach's title or the play-calling, offered to a coach, are the gives title and play_calling. Money and incentives are a year, guaranteed and bonus in all, in dollars as said (twelve million is 12000000). In a trade: player is a man who moves either way (who is his tag); pick is the coach's club's pick by round, their_pick the other club's; draft the year the picks are in; if_games, if_starts, if_snaps (a percent) and if_pro_bowl a condition that moves the coach's pick up a round. revenue_share is a college player's share beside his NIL money. help is a starter the coach will add before next season's opener if the player takes less (number the position number when he names one). terms: how the coach will use him, each measure as said (number, per game or share of snaps, most, spot, down, inside the yard line, far, package, look); none when not said. season is true for a term on his whole season that money or a pick rides on (an incentive, an NIL clause, a pick's condition), false for how he'll be used. An offer that asks him to do something in return is one deal: value back, and the ask its own request.
-- promise: the coach commits to something checkable about what the listener will get, said as certain (\"you're my starter\", \"you'll get 20 carries a game\") or with promise words (promise, guarantee, my word); telling a player what he will get (the job, the ball, a role) as settled commits the coach. A plan is never a promise (plan below). what is its kind: start, role, touches, ahead_of, position, place, contract, stay, early_chance, no_redshirt, usage (how he will be used, with its terms), draft (the coach's club will draft him: the round as a number in value, empty for any round), captain (he will be a team captain, said of what is to come; telling a man who already is one that he is, or to lead as one, is no promise), or fact for any other commitment, with fact filled (PROMISE FACTS below). when is by when (next_game, opener, midseason, this_season or next_season; empty when he gives no time); value is any condition the coach set, in his words; about is the teammate he'd play ahead of. The coach staking himself on him with nothing checkable in it is a staked hit, not a promise. fact is null for every act but a promise whose what is fact.
+- promise: the coach commits to something checkable about what the listener will get, said as certain (\"you're my starter\", \"you'll get 20 carries a game\") or with promise words (promise, guarantee, my word); telling a player what he will get (the job, the ball, a role) as settled commits the coach. A plan is never a promise (plan below). what is its kind: start, role, touches, ahead_of, position, place, contract, stay, early_chance, no_redshirt, usage (how he will be used, with its terms), draft (the coach's club will draft him: the round as a number in value, empty for any round), captain (he will be a team captain, said of what is to come; telling a man who already is one that he is, or to lead as one, is no promise), or fact for any other commitment, with fact filled (PROMISE FACTS below). when is by when (next_game, opener, midseason, this_season or next_season; empty when he gives no time): this_season and next_season are the seasons the card's Seasons line names, whatever words the coach uses for them; value is any condition the coach set, in his words; about is the teammate he'd play ahead of. A promise made on something the listener does for the coach in return (stays, commits) is a deal: that ask is a request beside it. The coach staking himself on him with nothing checkable in it is a staked hit, not a promise. fact is null for every act but a promise whose what is fact.
 - plan: the coach tells what he means to do with the team or with the listener's work (the scheme, the listener's training, a job he wants him to take on for the team), as his intention, not as what the listener will get. Players expect a plan but hold the coach only to a promise. words: the plan in a few words. A plan is never also a promise; an ask inside it is a request beside it, and a plan that is one of the game's ACTIONS is a do instead.
 - decline: the coach says he won't make the listener a promise about his future (a start, a role, an early chance, playing time), or that he only promises what he can back, however he puts it. what is the promise kind he won't make, empty when he names none. A hard truth about where the listener stands is no decline (the hits carry it); turning down an ask or a counter on the table is answer.
 - commit: the coach commits to a result his boss (or a booster) can hold him to, said to that boss or booster. what is the goal's key (COMMIT KEYS below); value its number as said (8 for eight wins, 3 for a top-3 class), empty when it has none; when is every_year when he says every year, else empty. A commitment with nothing it can be measured by is commit with what none. How he'll get there is no act. A commitment to a player is a promise, never commit.
 - request: the coach asks the listener to do something (REQUESTS below), in any form: an order, a favor, or a question that asks him to do it. what is its name; about is the person it is about (never the man asked to do it, who is of); value is a number or a position when it needs one. words: what he is asked to do, as a short phrase that starts with its verb, in the coach's words. A request is for the man the coach says it to: the listener, or someone else on the card he turns to and speaks to in the room, whose tag is then of (empty for the listener). What the coach says he'll do himself is never a request (a do when it's one of the ACTIONS, a promise when it's one of the promise kinds, else only the hit it makes), and neither is what he tells the listener he'll ask someone else to do later. Asking for information is a question, not a request, unless it's one of the asks below that sends someone to go and get it.
 - decision: the coach tells the listener (p1) a decision about p1 himself that is already made (DECISIONS below); value is the new position for position_moved; about stays empty. Deciding, weighing, a deadline to decide by, or asking for a read before deciding is never a decision (a question, a request or a threat). A decision about someone else, told to the listener, is news: confide when private, else nothing. A raise, the play-calling or anything else he gives is an offer or a promise; taking back a promise is amend.
-- threat: the coach puts something of the listener's at risk unless he does or stops something; what is ultimatum when it's do-this-or-else.
+- threat: the coach puts something of the listener's at risk unless he does or stops something; what is ultimatum when it's do-this-or-else. Something the coach offers or promises him on a condition he can meet is no threat: it is that offer, promise or amend with the ask beside it as a request.
 - deadline: a date put on an offer or an answer; date is that date as YYYY-MM-DD, worked out from today's date on the card.
 - apology: the coach says sorry; what is the item tag it's for, when it's for one.
 - confide: the coach tells him something private (his own worry, a secret, news nobody else has). Thanks or praise is never confide.
@@ -139,7 +140,7 @@ ACTS (what the line does, in order; one act per thing done)
 - end: the coach closes the talk now, in any way: a goodbye, sending him off, saying they'll go on another time. Thanks or praise alone is not an end, nor is agreeing; thanks with a goodbye is.
 - future: the coach tells a player of his where he stands for next year. what is backed (a start or a real role next season, with a physical strength of his named as the reason: value is that strength, one of speed, burst, feet, strength, leaping, size, length or arm; a backed line is also a promise act), no_future (he has no future here), elsewhere (he'd play more somewhere else and the coach will help him find a place) or last_choice (if he stays, he is the coach's last choice).
 - do: the coach does one of the game's ACTIONS (below), says he is doing it or will do it, or tells one of his own staff on the card to do it, for anyone on the card. what is always the action's key from the list (skill_project, focus, move_position and the rest), never empty; about is the tag of the man it is done to or for (empty for the listener; empty for duty); value is what the action takes, as the ACTIONS list on the card names it for that man. One do for each action. A do is never also a promise, a request or a decision: putting a player on a project or a focus, moving him, setting his place on the depth chart or redshirting him is a do. Weighing it, or saying he might, is no do.
-- amend: the coach changes a promise he already made him (tag that promise's item in hits). what is take_back, later (when is the new date, from the promise list), condition (value is the condition in his words), reason (he tells him the real reason it hasn't happened) or writing (he'll put it in writing).
+- amend: the coach changes a promise he already made him (tag that promise's item in hits). what is take_back, later (when is the new date, from the promise list), condition (value is the condition in his words; a condition that is something he does for the coach, such as staying, is also a request beside it), reason (he tells him the real reason it hasn't happened) or writing (he'll put it in writing).
 Give none for topic, claim or deal and leave the other fields empty when they don't apply. words: the act's own words, short.
 
 PROMISE FACTS (a promise none of the kinds names, held on one fact the game keeps; its what is fact)
@@ -179,7 +180,7 @@ CLAIMS (a claim's kind): depth_rank (his place on the depth chart), ahead_of_him
 DEALS (an offer's kind): Scholarship (a college scholarship), Nil (NIL money or a revenue share for a college player), Contract (an NFL player's contract: years, money, guarantees, bonuses), Restructure (changing a pro's current contract: an extension, a restructure, a pay cut), Trade (players, picks or cap room between clubs), Staff (for a coach or staff man of the coach's: pay, a raise, years, a title, the play-calling, a promotion), Yours (the coach's own contract, money or goals, with his boss), Booster (for a booster: access, a say, a building), Favour (for a high school coach: a clinic, camp invites), Outside (anything outside the rules), Promise (a promise put as the deal).
 
 REQUESTS (a request's name, by who is asked):
-- a player of his: mentor (take a younger player under his wing; about him), talk_to (talk to a teammate for the coach; about him), recruit or host (bring in or host a recruit; about him), position (move to a position: value), special_teams, weight (make a weight: value), class (go to class, summer school), keep_quiet, play_hurt (play through an injury), report (report to camp or workouts), pay_cut, calm (calm a teammate down; about him).
+- a player of his: stay (give his word he is staying on the team: no portal, no leaving), mentor (take a younger player under his wing; about him), talk_to (talk to a teammate for the coach; about him), recruit or host (bring in or host a recruit; about him), position (move to a position: value), special_teams, weight (make a weight: value), class (go to class, summer school), keep_quiet, play_hurt (play through an injury), report (report to camp or workouts), pay_cut, calm (calm a teammate down; about him).
 - a recruit or a transfer: commit, shut_down (end his recruitment), enrol_early.
 - a high school coach: steer (point a kid toward the coach's school; about the kid).
 - an agent: take_offer (take the offer to his client), hold_off (hold off on other deals), give_number (name his number), plant (let word out that the coach likes a prospect; about the prospect).
@@ -207,7 +208,7 @@ HITS: which of his real items the line touched, and how. item is an item tag fro
 - stung: it hurts him fairly: a criticism, a disappointment, a hard truth.
 - insulted: it attacks him or his pride with contempt.
 - doubted: it questions his ability, honesty or judgment.
-- threatened: it puts something of his at risk: his job, role, deal or standing.
+- threatened: it puts something of his at risk: his job, role, deal or standing. A promise or offer he can earn by doing something for the coach puts nothing of his at risk.
 - staked: the coach puts himself on the line for him, straight and personal (he's the coach's guy, the coach builds around him). Plain compliments are never staked.
 
 MANNER: how the coach said the line, whatever it says, in five words, each from its list:
@@ -452,8 +453,9 @@ fn fact_schema() -> Value {
 }
 
 /// What each request means, with who it is for (`REQUESTS`).
-pub const REQUEST_MEANINGS: [(&str, &str); 46] = [
+pub const REQUEST_MEANINGS: [(&str, &str); 47] = [
     ("mentor", "a player: take a younger player under his wing (about him)"),
+    ("stay", "a player of his: give his word he is staying on the team (no portal, no leaving)"),
     ("talk_to", "a player: talk to a teammate for the coach (about him)"),
     ("recruit", "a player: bring in a recruit (about him)"),
     ("host", "a player: host a recruit (about him)"),
@@ -921,6 +923,7 @@ impl Tags {
             "recruit" => Request::Recruit(p()?),
             "host" => Request::Host(p()?),
             "keep_quiet" => Request::KeepQuiet,
+            "stay" => Request::Stay,
             "position" => Request::Position(position(&a.value)?),
             "special_teams" => Request::SpecialTeams,
             "weight" => Request::Weight(a.value.split_whitespace().find_map(|x| x.parse::<f32>().ok())?),
@@ -1349,7 +1352,12 @@ fn condition(words: &str) -> &'static str {
         "health"
     } else if has(&["trouble", "conduct", "behav", "clean", "rules"]) {
         "conduct"
-    } else if has(&["practice", "week", "film", "meeting"]) {
+    } else if has(&[
+        "practice", "week", "film", "meeting", "progress", "develop", "improv", "earn", "compet", "work", "grow",
+    ]) {
+        // Getting better and winning the job is what his staff sees in
+        // practice (the bug of 2026-12-12: "if you progress well" was no
+        // condition at all).
         "practice"
     } else if w.chars().any(|c| c.is_ascii_digit()) {
         "stat"

@@ -216,6 +216,42 @@ pub struct Terms {
     pub off: bool,
 }
 
+impl Terms {
+    /// The terms said, in words, after the promise's kind (the bug of
+    /// 2026-12-12: "starter next year if you progress" was logged as a bare
+    /// starting job): its season by year when a time was said, and its
+    /// condition. `due` is the promise's day, the end of the term it is
+    /// judged over. Empty for a bare promise.
+    pub fn words(&self, due: Date) -> String {
+        let mut out = String::new();
+        if self.dated {
+            // The football year the day closes: a college season ends in
+            // December, the NFL's on Black Monday in January.
+            let season = if due.month() <= 2 { due.year() - 1 } else { due.year() };
+            out.push_str(&match self.by {
+                By::Now => format!(" in the {season} season"),
+                By::Week4 => format!(" by week 4 of the {season} season"),
+                By::Midseason => format!(" by midseason {season}"),
+                By::NextSeason => format!(" in the {season} season"),
+            });
+        }
+        let cond = match self.cond {
+            Cond::None => String::new(),
+            Cond::Stat => format!("as long as he gives you {}", self.stat.words(self.bar)),
+            Cond::Practice => "if he earns it in practice".into(),
+            Cond::Conduct => "if he stays out of trouble".into(),
+            Cond::Grades => "if he stays eligible".into(),
+            Cond::Weight => "if he makes weight by camp".into(),
+            Cond::Health => "once he's healthy".into(),
+        };
+        if !cond.is_empty() {
+            out.push_str(", ");
+            out.push_str(&cond);
+        }
+        out
+    }
+}
+
 /// Your league's seasons at another league's seat that end after `d`,
 /// soonest first: (first game, midpoint, the week after its title game).
 /// None at any other seat.
@@ -257,12 +293,44 @@ pub fn opens(w: &World, made: Date, by: By) -> Date {
         By::Now => made,
         By::Week4 => roll(weeks.get(3).copied().unwrap_or(first.add(21))),
         By::Midseason => roll(weeks.get(weeks.len() / 2).copied().unwrap_or(first.add(42))),
+        // The season after the one ahead of your team (the bug of
+        // 2026-12-12: on 1 January the football year under way is the one
+        // whose games are played, so "next season" fell on the coming
+        // season, the same one as "this season"). The season ahead ends on
+        // the day a promise for now is judged (`season_ahead_end`); next
+        // season opens on the first opener after it.
         By::NextSeason => {
-            let f = first;
-            if f > made { f.add(364) } else { f.add(364).max(made.add(150)) }
+            let end = season_ahead_end(w, made);
+            let mut f = first;
+            while f <= end {
+                f = f.add(364);
+            }
+            f.max(made.add(150))
         }
     };
     d.max(made)
+}
+
+/// The day the season ahead of your team ends, as a promise for now is
+/// judged to it: your league's season end (the college regular season's,
+/// the NFL's Black Monday, another league's title week), or next year's
+/// when this one ends within two weeks of `made`. One rule for every
+/// promise's day (`talks::promise_due`, `parts::season_end`).
+pub fn season_ahead_end(w: &World, made: Date) -> Date {
+    let e = match Team::seat(w) {
+        Some(Team::Other(_)) => league_end(w, made.add(14)).unwrap_or(w.dates.black_monday),
+        Some(t) if t.level() == Level::Nfl => w.dates.black_monday,
+        _ => w.dates.fbs_regular_end.add(3),
+    };
+    if e > made.add(14) { e } else { e.add(365) }
+}
+
+/// The seasons a coach's words name today, as the ear reads "this season"
+/// and "next season": the season ahead of your team (the one under way,
+/// or between seasons the one to come) and the one after it.
+pub fn seasons_named(w: &World) -> (i32, i32) {
+    let s = w.season_of(season_ahead_end(w, w.today));
+    (s, s + 1)
 }
 
 // ---------------------------------------------------------------------------

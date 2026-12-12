@@ -1040,3 +1040,7 @@ mod plan_tests;
 #[cfg(test)]
 #[path = "staff_nil_tests.rs"]
 mod staff_nil_tests;
+
+#[cfg(test)]
+#[path = "season_promise_tests.rs"]
+mod season_promise_tests;
