@@ -265,7 +265,10 @@ pub(super) fn seasons_left(w: &World, i: usize) -> Option<u32> {
     match p.stage {
         S::College => {
             use afm_engine::world::eligibility;
-            Some(eligibility::seasons_left(p, eligibility::division_of(p, &w.programs), w.year).max(1))
+            Some(
+                eligibility::seasons_left(p, eligibility::division_of(p, &w.programs), eligibility::next_season(w))
+                    .max(1),
+            )
         }
         S::HighSchool | S::PrepSchool => Some(((p.class_of - w.year).max(0) as u32 + 1).min(4)),
         _ => None,

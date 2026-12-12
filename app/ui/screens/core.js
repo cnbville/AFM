@@ -2285,7 +2285,7 @@ screens.player = async (a) => {
     : `<button class="st-btn glass" data-act="listadd" data-id="${p.id}" aria-pressed="false">${icon("star")} Add to my players</button>`;
   return `<div class="hero phero" style="--c1:${c[0]};--c2:${c[1] || c[0]}"><div class="art"></div><div class="jersey" aria-hidden="true">${esc(p.jersey != null ? p.jersey : p.pos)}</div>
     <div class="phero-in">${face({ ...p, colors: c }, 132)}<div class="copy">
-      <div class="st-label"><span class="pos" title="${esc(posHist || p.pos)}">${esc(p.pos)}</span> · ${esc(p.class)} · ${p.team ? logoIn(p.team) + teamA(p.team) : esc(p.where)}</div>
+      <div class="st-label"><span class="pos" title="${esc(posHist || p.pos)}">${esc(p.pos)}</span> · ${clsOf(p)} · ${p.team ? logoIn(p.team) + teamA(p.team) : esc(p.where)}</div>
       <h1>${esc(p.name)}${p.nick ? ` <span class="pnick" title="The name he goes by">“${esc(p.nick)}”</span>` : ""}</h1>
       <div class="meta"><span>Age <b>${p.age}</b></span><span><b>${esc(p.ht)}</b>, <b>${p.wt}</b> lb</span><span>${esc(p.home)}</span>${p.high_school ? `<span>${p.high_school_id != null ? `<a class="link team" data-go="team" data-kind="hs" data-id="${p.high_school_id}">${esc(hsName(p.high_school))}</a>` : esc(hsName(p.high_school))}</span>` : ""}${p.national ? `<span>${esc(p.national)} <span class="muted">U Sports, Canada</span></span>` : ""}${p.stars ? `<span>${stars(p.stars)}</span>` : ""}${p.status ? `<span class="st-pill live">${esc(p.status)}</span>` : ""}${lr}</div>${joinLine(p.joining)}
       <div class="st-actions">${heroMoves(p, listBtn)}${l7Stake(p)}${typeof l11Hunt === "function" ? l11Hunt(p) : ""}</div></div></div></div>
@@ -2350,7 +2350,7 @@ screens.compare = async (a) => {
   const ps = x.players;
   const attrs = new Map();
   ps.forEach((p, i) => p.groups.forEach((g) => g.attrs.forEach((t) => { const k = g.name + "|" + t.label; if (!attrs.has(k)) attrs.set(k, { g: g.name, label: t.label, key: t.key, reads: [] }); attrs.get(k).reads[i] = t.read; })));
-  const head = `<tr><th class="l"></th>${ps.map((p) => `<th class="l cmp-h">${face(p, 44)}<div>${playerLink(p.id, p.name)}<small>${esc(p.pos)} · ${esc(p.class)}${p.team ? " · " + esc(p.team.name) : ""}</small></div><button class="st-icon-btn" data-act="cmpdrop" data-id="${p.id}" aria-label="Take out">×</button></th>`).join("")}</tr>`;
+  const head = `<tr><th class="l"></th>${ps.map((p) => `<th class="l cmp-h">${face(p, 44)}<div>${playerLink(p.id, p.name)}<small>${esc(p.pos)} · ${clsOf(p)}${p.team ? " · " + esc(p.team.name) : ""}</small></div><button class="st-icon-btn" data-act="cmpdrop" data-id="${p.id}" aria-label="Take out">×</button></th>`).join("")}</tr>`;
   const row = (label, cells) => `<tr><td class="l">${label}</td>${cells.map((c) => `<td class="l">${c}</td>`).join("")}</tr>`;
   let body = row("Rating now", ps.map((p) => range(p.ovr, null, { p: p.id, k: "ovr" }))) + row("Your own read", ps.map((p) => yourRange(p.yours, undefined, { p: p.id, k: "ovr" }))) + row("Level rating", ps.map((p) => standing(p.level_rating, p.id))) + row("Size", ps.map((p) => `${esc(p.ht)}, ${p.wt} lb`)) + row("Age", ps.map((p) => p.age)) + row("Stars", ps.map((p) => stars(p.stars))) + (ps.some((p) => p.now) ? row("This season, so far", ps.map((p) => esc(p.now ? `${p.now_label.split(", so far")[0]}: ${p.now}` : ""))) : "") + row("Last season", ps.map((p) => esc(p.last ? `${p.last_label ? p.last_label.replace(" season", "") + ": " : ""}${p.last}` : "")));
   let g = null;
@@ -2484,7 +2484,7 @@ function tpKeys(t) {
   const k = t.key_players || [];
   if (!k.length) return "";
   const nfl = t.ref.kind === "nfl";
-  return `<div class="panel"><h2>Key players <small>who it leans on</small></h2><div class="tp-cards">${k.map((p) => `<div class="tp-pc"><div class="tp-pr">${tpRing(p.value)}<div>${playerLink(p.id, p.name)}<span>${esc(p.pos)} · ${nfl ? `age ${p.age}` : esc(p.class)}</span></div></div>${p.word ? `<div class="tp-rd">${esc(p.word)}<small>${esc(TP_WHOSE[p.whose] || "")}</small></div>` : ""}${p.line ? `<p>${esc(p.line)}${p.note ? ` ${esc(p.note)}` : ""}</p>` : ""}</div>`).join("")}</div></div>`;
+  return `<div class="panel"><h2>Key players <small>who it leans on</small></h2><div class="tp-cards">${k.map((p) => `<div class="tp-pc"><div class="tp-pr">${tpRing(p.value)}<div>${playerLink(p.id, p.name)}<span>${esc(p.pos)} · ${nfl ? `age ${p.age}` : clsOf(p)}</span></div></div>${p.word ? `<div class="tp-rd">${esc(p.word)}<small>${esc(TP_WHOSE[p.whose] || "")}</small></div>` : ""}${p.line ? `<p>${esc(p.line)}${p.note ? ` ${esc(p.note)}` : ""}</p>` : ""}</div>`).join("")}</div></div>`;
 }
 function tpUnits(t) {
   const u = t.units;
@@ -2753,7 +2753,7 @@ screens.myplayers = async () => {
     { k: "pos", t: "Pos", l: true },
     { k: "age", t: "Age" },
     { k: "level", t: "Level", l: true },
-    { k: "class", t: "Class", l: true, v: (r) => classRank(r.class) ?? r.class },
+    { k: "class", t: "Class", l: true, v: (r) => classRank(r.class) ?? r.class, f: (r) => clsOf(r) },
     { k: "team", t: "Team", l: true, f: (r) => (r.team ? teamChip(r.team, 18) : esc(r.where)), v: (r) => (r.team ? r.team.name : r.where) },
     { k: "stars", t: "Stars", f: (r) => stars(r.stars) },
     { k: "read", t: "Your read now", l: true, f: (r) => range(r.read, null, { p: r.id, k: "ovr" }), v: (r) => mid(r.read) },

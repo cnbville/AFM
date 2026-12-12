@@ -199,7 +199,7 @@ pub(super) fn man(w: &World, t: TeamRef, i: usize, num: Option<u8>) -> Value {
     let b = afm_engine::body::body_now(&p.player);
     json!({
         "id": p.player.id, "name": p.name, "first": first, "last": last, "num": num,
-        "pos": pos.name(), "class": views::class_text(w, p), "class_full": class_full(w, p), "grp": grp_key(w, i, 0),
+        "pos": pos.name(), "class": views::class_text(w, p), "spent": crate::views::spent(w, p), "class_full": class_full(w, p), "grp": grp_key(w, i, 0),
         "size": format!("{} · {:.0}", views::ft_in(b.height), b.weight), "home": views::hometown(w, p),
         "read": read.json(), "health": h, "health_why": why,
         "ready": readiness(w, i, read, m.as_ref()),
