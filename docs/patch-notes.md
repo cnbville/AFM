@@ -8,6 +8,14 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.989 (12 Dec, shipped): plans and short answers: a plan isn't a promise, a few words answer his line (talk direction TD12) (PR #1117)
+**TLDR:** Telling a player your plans no longer locks you into promises, and a quick one-word answer is heard as your answer.
+- What you plan for the team or his work is something he expects, not a promise you'll be held to. (PR #1117)
+- A plan built on him falling short stings, instead of sounding like good news. (PR #1117)
+- A reply of a few words right after his line is read as your answer to it, never as flattery. (PR #1117)
+- "Heard as" now says "a plan, not a promise" and "your yes to her ask". (PR #1117)
+- Look at: tell a player how you'll use the defense this year, then answer an ask of his with one word. (PR #1117)
+
 ## 0.2.988 (12 Dec, shipped): group meetings GM3: body language that tells the truth, and the spokesman's own story (PR #1084), the passer under pressure plays like real (QB under pressure lane) (PR #1094), the long dropback: out of the pocket as charted, the scramble drill and throwaways (audit item 11, lane D2) (PR #1095), and 15 more
 **TLDR:** 18 changes ship together. Your team meetings now show how each player really takes what you say: who leans in, who folds his arms, who has his phone out, and who gives you nothing. A quarterback's poise under pressure now matters: a calm passer who feels the rush and throws on the move keeps drives alive, and a rattled one under a hit floats it to the defense. Plus 16 more below.
 - Group meetings GM3: body language that tells the truth, and the spokesman's own story (PR #1084): Your team meetings now show how each player really takes what you say: who leans in, who folds his arms, who has his phone out, and who gives you nothing.

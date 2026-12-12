@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.989", date: "12 Dec", title: "Plans and short answers: a plan isn't a promise, a few words answer his line (talk direction TD12)",
+    notes: [
+      "Telling a player your plans no longer locks you into promises, and a quick one-word answer is heard as your answer.",
+      "What you plan for the team or his work is something he expects, not a promise you'll be held to.",
+      "A plan built on him falling short stings, instead of sounding like good news.",
+      "A reply of a few words right after his line is read as your answer to it, never as flattery.",
+      "\"Heard as\" now says \"a plan, not a promise\" and \"your yes to her ask\".",
+    ],
+  },
+  {
     v: "0.2.988", date: "12 Dec", title: "Talk direction TD5: he chooses what to say and asks you back and 16 more",
     notes: [
       "Your team meetings now show how each player really takes what you say: who leans in, who folds his arms, who has his phone out, and who gives you nothing.",
