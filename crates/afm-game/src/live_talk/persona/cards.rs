@@ -1507,6 +1507,12 @@ pub fn heard(w: &World, room: &Room, t: &Turn) -> String {
     } else if !t.promised.is_empty() || !t.pledged.is_empty() {
         parts.push("a promise".into());
     }
+    // A promise said again, one he holds from you already: nothing new is
+    // made (Hayden Sowder II's transfer call, 2026-12-12: it dropped out
+    // and the line read as "a question" alone).
+    if !t.repeated.is_empty() {
+        parts.push(format!("a promise you've already made: {}", t.repeated.join(" and ")));
+    }
     // Honesty that costs you (talk arguments lane WA3): a promise you
     // wouldn't make because you couldn't back it, a hard truth the world
     // backs on a part of his choice.
