@@ -8,6 +8,99 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.988 (12 Dec, shipped): group meetings GM3: body language that tells the truth, and the spokesman's own story (PR #1084), the passer under pressure plays like real (QB under pressure lane) (PR #1094), the long dropback: out of the pocket as charted, the scramble drill and throwaways (audit item 11, lane D2) (PR #1095), and 15 more
+**TLDR:** 18 changes ship together. Your team meetings now show how each player really takes what you say: who leans in, who folds his arms, who has his phone out, and who gives you nothing. A quarterback's poise under pressure now matters: a calm passer who feels the rush and throws on the move keeps drives alive, and a rattled one under a hit floats it to the defense. Plus 16 more below.
+- Group meetings GM3: body language that tells the truth, and the spokesman's own story (PR #1084): Your team meetings now show how each player really takes what you say: who leans in, who folds his arms, who has his phone out, and who gives you nothing.
+- Every man in the room has his own body language, from how the meeting is going for him, his history with you and the coach you replaced, and his temperament. A calm pro hides more, a hothead shows it. (PR #1084)
+- After each line the scene names the one or two men who stand out, without repeating a sign he's still holding. (PR #1084)
+- A player with something on his mind, the portal or trouble at home, has his phone out, and puts it away when you speak to him by name. (PR #1084)
+- The man who answers for the room speaks from his own story: his years here, the coaches he has played for and the coach you replaced. (PR #1084)
+- A hard word to the whole room no longer sends players storming out. (PR #1084)
+- The passer under pressure plays like real (QB under pressure lane) (PR #1094): A quarterback's poise under pressure now matters: a calm passer who feels the rush and throws on the move keeps drives alive, and a rattled one under a hit floats it to the defense.
+- A throw made as the passer is hit dies short and hangs, so it is intercepted about as often as real ones. (PR #1094)
+- Composure keeps a passer's eyes downfield as he moves under the rush, with no ceiling on how much it helps. (PR #1094)
+- Pocket Presence lets a passer feel the blind-side rusher far more often when it is high, and far less when it is low. (PR #1094)
+- Throw on the Move now separates good and poor passers on the run. (PR #1094)
+- The long dropback: out of the pocket as charted, the scramble drill and throwaways (audit item 11, lane D2) (PR #1095): Quarterbacks now extend plays like real ones: they get clear of the rush before they throw, their receivers work the scramble drill once they see him go, and they throw it away when nothing is there.
+- A passer who escapes the pocket gets clear of the rusher before he throws, instead of throwing with him on his back. (PR #1095)
+- Receivers break off their routes for open grass once they see the quarterback leave the pocket. (PR #1095)
+- Quarterbacks take off when there is open grass in front of them and give their receivers time when there isn't. (PR #1095)
+- Smart passers under pressure throw the ball away more often instead of forcing it to a covered man. (PR #1095)
+- Who leads a talk: power sets how he speaks and what he calls you (talk direction TD1) (PR #1091): The people you talk with now know whose meeting it is. Call a player into your office and he waits for you to speak; your boss runs his own meeting; and people call you what they'd really call you.
+- A player you call in about a rule break, or a holdover coordinator you call in about his job, waits for you to open the talk and says his piece when he answers you. (PR #1091)
+- An interview candidate no longer opens with a speech before you've said a word. (PR #1091)
+- Players, recruits and candidates follow your lead and ask rather than tell, while still showing their ambition and edge; your boss leads his own meetings, and pushing your own business past him before he's done costs a little goodwill. (PR #1091)
+- Your players and recruits call you "Coach", your boss and agents use your first name, and nobody says your title on every line. (PR #1091)
+- People feel what you say (PR #1100): The people you talk to now feel what you say. Big news, a slight, praise that hits home or a kind word about their family comes through in their answer, sized by what it means to them and how much it surprised them.
+- Tell a candidate you see him as your next coordinator and he's caught off guard and glad, and you hear it in his first words. (PR #1100)
+- A feeling lasts a few lines and fades. Good news after a blow softens it, and a slight after good news takes the shine off. (PR #1100)
+- An open man lets it show, and a guarded one keeps most of it to himself. (PR #1100)
+- While he's glad he opens up a little more about his life. While he's hurt or angry he opens up a little less. (PR #1100)
+- Trust and deals still move only by what you say, never by his mood. (PR #1100)
+- Coaches know their own coaching (PR #1101): Ask a coach what he needs to get better at and you get a real answer now. In an interview he owns up to what the job would be his first at, and your staff's read of what he told you shows under his answer.
+- A coach knows his strengths and weak spots against the other coaches in his job at his level. (PR #1101)
+- A proud coach names a smaller flaw and keeps the real one to himself unless you bring it up. (PR #1101)
+- A candidate tells you what the job would be his first at, like never having called plays in a game. (PR #1101)
+- Your staff's read of what he named shows under his answer, once. (PR #1101)
+- Group meetings GM4: what a room carries out of the room (PR #1103): What you say in a team meeting now leaves the room with your players: it moves who might transfer, reaches their families, recruits and the press, and the men who held back come find you.
+- Players who kept quiet come by your office over the next few days, or tell their position coach, who lets you know. (PR #1103)
+- A meeting that goes over well or badly gets out: families, recruits from the same school and the beat writers hear about it. (PR #1103)
+- Players who weren't there, like a man in the portal or one in rehab, hear about it from a teammate. (PR #1103)
+- A promise to win now raises your boss's expectations only once it gets out. (PR #1103)
+- A promise to win the title this season, said to the room, now counts, and in the off-season it means the coming season. (PR #1103)
+- Talk arguments WA3: honesty that costs you builds a recruit's trust (PR #1105): Being honest with a recruit now counts. Tell a kid a hard truth that costs you, or refuse a promise you can't keep, and he trusts you a little more for it.
+- A hard truth about his playing time or your program, when it's true and it costs you, raises his trust a little instead of only stinging. (PR #1105)
+- Refusing a promise you couldn't back ("I won't promise you a starting job") earns a little trust too. (PR #1105)
+- Each kind counts once a year, for him and his family in the room, and the "be straight" choice shares the same lift. (PR #1105)
+- A "hard truth" that isn't true is caught as a lie, and talk about who comes back at his position is checked against your roster. (PR #1105)
+- Record Cain's yes: the fastest 1 in 1,000 owed 3 stars (PR #1109): no summary in the PR
+- Your lead: the talk keeps your direction, his business waits for its moment (talk direction TD3) (PR #1107): The people you talk with now follow your lead. Tell someone "tell me about you before we get to football" and he stays on himself, keeps his own business for when you move on, and brings it up when you give him the floor.
+- Say where you want a talk to go, what can wait and what's off the table, and it holds for the rest of the talk. (PR #1107)
+- The man across answers your question before he raises his own concerns, and saves them for a pause, the end of the talk or when you ask what's on his mind. (PR #1107)
+- A player you called in no longer opens on his own business before you've said a word, unless it really can't wait. (PR #1107)
+- "Heard as" shows the direction you set, and the suggested lines skip what you put off. (PR #1107)
+- What he'll do comes from the man, and your own people say yes (talk direction TD7) (PR #1113): The people you ask now answer like themselves: your own players and staff say yes to their head coach, and how hard they work at it shows who they are.
+- Your players and staff say yes to you unless they're on their way out, the bond is broken, or it goes against their own interest. (PR #1113)
+- A leader who trusts you makes it happen and brings the room with him; a wary man says yes and goes through the motions. (PR #1113)
+- Coaches at other schools weigh what you ask by who they are and what you put on the table: an ambitious one may take the deal, a loyal one won't work his own school's kid. (PR #1113)
+- An offer made in the same breath as your ask now counts toward it. (PR #1113)
+- Recruits follow their recruiter (talk direction TD9) (PR #1115): Recruits now follow the coach who recruited them. Hire another school's assistant and some of his commits may come with him; lose one and some of yours may go.
+- When any college coach changes schools, the kids he recruited weigh following him. (PR #1115)
+- A head coach who leaves takes some of his class with him when his new school is at their level. (PR #1115)
+- A coach you hire tells you which of his commits followed him into your class. (PR #1115)
+- Kids who have already signed stay where they signed. (PR #1115)
+- Threats and reach: a support head's job on her card, your sway past the org chart (talk direction TD11) (PR #1114): Your support staff now know where they stand: threaten the academic director's job after a bad term and she hears a threat to her job, not an insult, and takes it seriously when the grades back you.
+- Support staff keep their job on their mind when you talk about their work, and a warning about it is heard as one. (PR #1114)
+- How exposed they feel depends on your standing with your boss: win and the athletic director backs you; on the hot seat, less so. (PR #1114)
+- A hard line the record backs hits home without costing trust; cursing at them still costs trust. (PR #1114)
+- The trainer's medical calls and eligibility rulings stay out of your reach, as the rules have it. (PR #1114)
+- Grades can cost practice (talk direction TD13) (PR #1118): Grades can now cost practice. Set a grades rule, or give your academic support director the say, and players behind in class sit practice until they catch up.
+- A new team rule, Grades and practice: off, practice, or practice and games. (PR #1118)
+- Academic support checks grades every Monday and pulls whoever is behind, or flags them for you to decide. (PR #1118)
+- Time out of practice goes to class and tutoring, so grades come up sooner. (PR #1118)
+- In the academic report your academic director asks for that say, and answering her sets it. (PR #1118)
+- Talk direction TD14: the time of year comes from the team's own season (PR #1116): People in your building now know what time of year it is even when you've just taken the job. Take over after the season and your players talk about spring practice, not fall camp.
+- The time of year in every talk now follows your team's own schedule, not only the games you coached. (PR #1116)
+- After your team's last game, talks look ahead to next spring's practice (or the NFL's OTAs). (PR #1116)
+- A high school's people name next season's first game once the season is over. (PR #1116)
+- Third down as a passing down (realism audit item 11, lane D3) (PR #1119): Third down now feels like third down: defenses bring more heat and tighter man coverage, and quarterbacks hunt for the sticks instead of dumping it short.
+- Defensive coordinators blitz and play man on third down as often as real NFL staffs do, most on third and 7 to 9. (PR #1119)
+- Pass rushers who don't have to worry about the run come off the ball faster on obvious passing downs. (PR #1119)
+- Quarterbacks look for routes past the line to gain on third down and check down short of it only late. (PR #1119)
+- Third-and-long sacks and hits are near real, and fewer third downs are converted. (PR #1119)
+- Talk direction TD15: captains one at a time (PR #1112): When you take over a team, its captains now come by your office one at a time, so each one hears only what you say to him.
+- Each captain has his own meeting on your first days, with his own talk and his own read. (PR #1112)
+- A line to one captain no longer lands on all of them. (PR #1112)
+- At a pro club you call each captain on his own. (PR #1112)
+- The high school seniors who lead still meet you together in the weight room. (PR #1112)
+- Talk direction TD5: he chooses what to say and asks you back (PR #1108): People in your talks now choose what to tell you about their lives, the way real people do, and they can ask you back.
+- Ask a coach or player about himself and he picks a few things that fit the moment instead of reciting his whole family. (PR #1108)
+- What he didn't mention stays his to tell you another day. (PR #1108)
+- Tell someone about your own family and he may ask about yours; your answer is heard as one. (PR #1108)
+- Brushing off his question costs a little. (PR #1108)
+- Look at: a team meeting after a loss: say something to the whole room, something to the defense and something to one player by name. (PR #1084) your quarterback's interceptions and sacks after a game against a strong pass rush. (PR #1094) your quarterback's scrambles and throwaways in a game's box score and play-by-play. (PR #1095)
+- Docs and tooling merged too, no game change: Docs: GM3 built (read-first 49, the queue, decisions 46, its gaps) (PR #1099); Talks: the fifteen night picks agreed, lanes TD7-TD15 on the queue (PR #1098); Docs: IF6 built (read-first 47, the queue, its gaps) (PR #1097); Docs: lane D2 built (its gaps, the queue, the combined numbers) (PR #1102); Docs: TD4 built (read-first 50, decisions 48, the queue, its gaps) (PR #1104); Docs: TD6 built (read-first 50, decisions 48, the queue, its gaps) (PR #1106); and 9 more.
+
 ## 0.2.970 (11 Dec, shipped): stop the voice filter cutting people's questions (PR #1059), talks that weigh what you say, your players (talk arguments lane WA4) (PR #1049), a call runs about half a sit-down and ends on his goodbye (PR #1058), and 11 more
 **TLDR:** 14 changes ship together. People in your talks keep their whole say now: a family's question about the money "on paper" reaches you, and a coordinator who says "eight hundred thousand" keeps his answer. Your players now check what you tell them. A true fact about their season or the team's record, said for something they care about, lands harder than warm words alone, and a lie they know costs you. Plus 12 more below.
 - Stop the voice filter cutting people's questions (PR #1059): People in your talks keep their whole say now: a family's question about the money "on paper" reaches you, and a coordinator who says "eight hundred thousand" keeps his answer.

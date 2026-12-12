@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.988", date: "12 Dec", title: "Talk direction TD5: he chooses what to say and asks you back and 16 more",
+    notes: [
+      "Your team meetings now show how each player really takes what you say: who leans in, who folds his arms, who has his phone out, and who gives you nothing.",
+      "Every man in the room has his own body language, from how the meeting is going for him, his history with you and the coach you replaced, and his temperament. A calm pro hides more, a hothead shows it.",
+      "After each line the scene names the one or two men who stand out, without repeating a sign he's still holding.",
+      "A player with something on his mind, the portal or trouble at home, has his phone out, and puts it away when you speak to him by name.",
+      "The man who answers for the room speaks from his own story: his years here, the coaches he has played for and the coach you replaced.",
+      "A hard word to the whole room no longer sends players storming out.",
+    ],
+  },
+  {
     v: "0.2.970", date: "11 Dec", title: "Your part in an NCAA case and 13 more",
     notes: [
       "People in your talks keep their whole say now: a family's question about the money \"on paper\" reaches you, and a coordinator who says \"eight hundred thousand\" keeps his answer.",
