@@ -284,14 +284,7 @@ pub fn trim_words(s: &str) -> String {
 /// league's title week, else three days after the college regular season.
 /// A season ending within two weeks is next season's.
 pub fn season_end(w: &World, span: u8) -> Date {
-    let today = w.today;
-    let e = match Team::seat(w) {
-        Some(Team::Other(_)) => promise::league_end(w, today.add(14)).unwrap_or(w.dates.black_monday),
-        Some(t) if t.level() == crate::calendar::Level::Nfl => w.dates.black_monday,
-        _ => w.dates.fbs_regular_end.add(3),
-    };
-    let e = if e > today.add(14) { e } else { e.add(365) };
-    e.add(365 * span as i32)
+    promise::season_ahead_end(w, w.today).add(365 * span as i32)
 }
 
 /// A season's window: from today (this season) or its season's start.

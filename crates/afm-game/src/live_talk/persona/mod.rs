@@ -46,6 +46,10 @@ pub struct EarCard {
     /// The time of year on his team's calendar and the next dates
     /// (`talk::year::words`).
     pub year: String,
+    /// The seasons "this season" and "next season" name today, by year
+    /// (`promise::seasons_named`; the bug of 2026-12-12: on 1 January "this
+    /// year" is the coming season and "next year" the one after).
+    pub seasons: String,
     /// You.
     pub coach: String,
     /// The man across: name, role, class year.

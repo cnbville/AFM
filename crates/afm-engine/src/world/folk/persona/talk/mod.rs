@@ -419,6 +419,16 @@ impl Resolving for Conversation<'_> {
                     backs.extend(o.back.iter().cloned());
                 }
             }
+            // A promise to your player in this line is what you put up too,
+            // by his belief in it (the bug of 2026-12-12: "you start next
+            // year if you stay" is a deal).
+            for p in &self.said.promises {
+                if let Some(Home::Player(pid)) = promise_home(w, him, p)
+                    && let Some((_, b)) = talks::typed_belief(w, pid, p)
+                {
+                    best = best.max(super::asks::PUT_UP * b);
+                }
+            }
             (best, gives, backs)
         };
         // The stat points made in a money talk with your college player
@@ -790,6 +800,7 @@ impl Resolving for Conversation<'_> {
                                         };
                                         t.say.released.extend(promise_take(w, him, &what, b));
                                         t.settled.push(format!("the coach promised you {what}"));
+                                        t.promised_words.push(what);
                                     }
                                 }
                             }
@@ -830,13 +841,16 @@ impl Resolving for Conversation<'_> {
                         match promise_home(w, him, p) {
                             Some(home) if !crowd => {
                                 let (what, belief) = match home {
+                                    // With its season and condition (the bug of
+                                    // 2026-12-12).
                                     Home::Player(pid) => talks::typed_belief(w, pid, p)
-                                        .map(|(k, b)| (k.words(), b))
+                                        .map(|(k, b)| (talks::typed_words(w, pid, p).unwrap_or_else(|| k.words()), b))
                                         .unwrap_or_else(|| (folk::plain(words), f64::from(trust_of(w, him)))),
                                     Home::To(_, k) => (k.words(), f64::from(trust_of(w, him))),
                                 };
                                 t.say.released.extend(promise_take(w, him, &what, belief));
                                 t.settled.push(format!("the coach promised you {what}"));
+                                t.promised_words.push(what);
                             }
                             _ => t.settled.push(format!("the coach promised the room {}", folk::plain(words))),
                         }

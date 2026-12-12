@@ -56,8 +56,9 @@ use crate::live_talk::persona::ear::{self as persona_ear, Tags};
 use crate::live_talk::persona::{EarCard, EarKeys, Resolve};
 
 /// Every facet's set, in report order.
-pub const FILES: [(&str, &str); 13] = [
+pub const FILES: [(&str, &str); 14] = [
     ("player", include_str!("ear/player.json")),
+    ("january", include_str!("ear/january.json")),
     ("recruit", include_str!("ear/recruit.json")),
     ("family", include_str!("ear/family.json")),
     ("andreas", include_str!("ear/andreas.json")),
@@ -120,6 +121,9 @@ pub struct SetCard {
     pub items: Vec<SetTag>,
     pub on_table: Vec<String>,
     pub so_far: Vec<SetSpoken>,
+    /// The seasons "this season" and "next season" name (the card's
+    /// Seasons line), where the set gives them.
+    pub seasons: String,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -232,6 +236,7 @@ impl EarSet {
         EarCard {
             setting: self.card.setting.clone(),
             year: String::new(),
+            seasons: self.card.seasons.clone(),
             coach: self.card.coach.clone(),
             them: self.card.them.clone(),
             people: tags(&self.card.people),
@@ -350,6 +355,7 @@ pub fn request_name(r: &Request) -> &'static str {
         R::Recruit(_) => "recruit",
         R::Host(_) => "host",
         R::KeepQuiet => "keep_quiet",
+        R::Stay => "stay",
         R::Position(_) => "position",
         R::SpecialTeams => "special_teams",
         R::Weight(_) => "weight",

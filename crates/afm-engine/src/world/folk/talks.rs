@@ -339,7 +339,8 @@ impl Promise {
             Some(u) if matches!(self.kind, PromiseKind::Usage | PromiseKind::Recruit(super::pledge::USAGE, _)) => {
                 u.words()
             }
-            _ => self.kind.words(),
+            // With its season and condition, when you said them.
+            _ => format!("{}{}", self.kind.words(), self.terms.words(self.due)),
         }
     }
 }
@@ -518,13 +519,9 @@ fn due_for(w: &World, kind: PromiseKind, by: super::promise::By) -> Date {
 
 fn promise_due(w: &World, kind: PromiseKind, seasons: u8) -> Date {
     let today = w.today;
-    // Another league's seat: the end of its next season (its own
-    // calendar; a CFL promise in December is for the coming season).
-    let end = |w: &World| match Team::seat(w) {
-        Some(Team::Other(_)) => super::promise::league_end(w, today.add(14)).unwrap_or(w.dates.black_monday),
-        Some(t) if t.level() == Level::Nfl => w.dates.black_monday,
-        _ => w.dates.fbs_regular_end.add(3),
-    };
+    // The season ahead's end (another league's seat on its own calendar: a
+    // CFL promise in December is for the coming season).
+    let end = |w: &World| super::promise::season_ahead_end(w, today);
     let base = match kind {
         // Judged over the games to the season's end (the promises design,
         // section 7), not on one day.
@@ -534,10 +531,7 @@ fn promise_due(w: &World, kind: PromiseKind, seasons: u8) -> Date {
         | PromiseKind::Place(_)
         | PromiseKind::Join(_)
         | PromiseKind::Position(_)
-        | PromiseKind::Usage => {
-            let e = end(w);
-            if e > today.add(14) { e } else { e.add(365) }
-        }
+        | PromiseKind::Usage => end(w),
         // A college man's money: what the school pays him in the money year
         // after next July (custom promises lane PW3), the day after it
         // starts. A pro's contract talk: 150 days.
@@ -547,7 +541,14 @@ fn promise_due(w: &World, kind: PromiseKind, seasons: u8) -> Date {
         }
         PromiseKind::Contract => today.add(150),
         PromiseKind::Stay | PromiseKind::Raise => today.add(330),
-        PromiseKind::Booster(_) => end(w).max(today.add(60)),
+        // The season's own end, not rolled on (a booster's want can be met
+        // in the weeks after it).
+        PromiseKind::Booster(_) => match Team::seat(w) {
+            Some(Team::Other(_)) => super::promise::league_end(w, today.add(14)).unwrap_or(w.dates.black_monday),
+            Some(t) if t.level() == Level::Nfl => w.dates.black_monday,
+            _ => w.dates.fbs_regular_end.add(3),
+        }
+        .max(today.add(60)),
         PromiseKind::Recruit(k, _) => super::pledge::due(w, k),
         // The day after the draft's last night (the next one's, once it's done).
         PromiseKind::Draft(_) => {
@@ -3168,6 +3169,20 @@ pub fn typed_belief(w: &World, him: u32, p: &super::scene::PromiseRead) -> Optio
     let kind = read_kind(w, i, p)?;
     let t = read_terms(w, i, kind, p);
     Some((kind, super::promise::belief_own(w, i, kind, &t, 0)))
+}
+
+/// A typed promise in words as it will be logged, with its season and its
+/// condition (the bug of 2026-12-12): what the talk keeps as settled and
+/// the voice hears, so "a starter next year if you progress" is never told
+/// to him as a bare starting job.
+pub fn typed_words(w: &World, him: u32, p: &super::scene::PromiseRead) -> Option<String> {
+    let i = super::person(w, him)?;
+    let kind = read_kind(w, i, p)?;
+    let t = read_terms(w, i, kind, p);
+    let mut x = Promise::blank(PromiseTo::Player(him), kind);
+    x.terms = t;
+    x.due = due_for(w, kind, t.by);
+    Some(x.words())
 }
 
 /// You went back on an open promise in a talk (talk replies item 6): a

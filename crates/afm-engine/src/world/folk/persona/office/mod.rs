@@ -280,6 +280,8 @@ impl super::wants::Acting for Office {
         let mut v = asks::why(w, him, ask);
         // A coordinator's numbers and stance on a plan ask.
         v.extend(asks::words(w, him, ask, wl));
+        // Your player's word he's staying, with his reasons.
+        v.extend(super::asks::stay_why(w, him, ask, wl));
         v
     }
 }
