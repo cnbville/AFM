@@ -1014,6 +1014,10 @@ mod leverage_tests;
 mod leverage_player_tests;
 
 #[cfg(test)]
+#[path = "dodge_tests.rs"]
+mod dodge_tests;
+
+#[cfg(test)]
 #[path = "leverage_recruit_tests.rs"]
 mod leverage_recruit_tests;
 

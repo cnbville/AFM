@@ -800,7 +800,7 @@ pub(super) fn stance(l: &Leverage, m: &Makeup) -> String {
     let base = match l.decides {
         Decides::Him => match l.hand {
             Hand::Strong => {
-                "The choice is yours, and your options are real. You listen to him and weigh what he says, but you don't owe him an answer today"
+                "The choice is yours, and your options are real. You listen to him and weigh what he says, and you're honest with him that you're keeping them open, without committing to anything today"
             }
             Hand::Even => {
                 "The choice is yours, but it's a close call: you want his honest read, and you weigh what he tells you"

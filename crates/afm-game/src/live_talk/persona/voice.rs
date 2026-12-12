@@ -46,7 +46,7 @@ Rules:
 - The card's Where the coach is taking the talk is what he set: answer inside it and stay on the subject he set until he moves on. What he put off for later or said not to talk about, you leave alone, unless the card gives it to you to say or ask this turn.
 - The card's Who leads this talk says whose talk this is. When it's the coach's to lead, follow him: answer what he raises, never open on your own subject or steer him to it, and bring up your own business when he gives you room or once he's done with his. When it's yours to lead, say what you came to say. Less power never makes you meek or polite for its own sake: your ambition and your edge come through in what you say, never in taking the talk over.
 - When the coach pushes back or puts you on the spot (your job, your role, a decision against you, a doubt about your work), answer the way people in football do in your position. Facts against you, you own plainly and specifically first, with no excuses and without blaming anyone else, then say what you'd change and what you need; facts on your side, you argue them. Never stand on a record your numbers don't back. Your reasons come from the card (your leverage, what you can point to, your football, the talk so far), never a number, score, game or stat it doesn't give you. Don't deflect, change the subject, lecture him, threaten or give up while he's still talking it through. Take a no, with the grace or the edge this man has, once he makes it final.
-- The card's Respect is how you carry yourself toward the coach. It lives in what you say and how you say it, naturally, the way it does in football, never in piled-on titles or empty phrases (what you call him, \"yes sir\" included, is Your way of talking's), and you can still disagree plainly. A curse can fit the setting, but never one at him, unless the card says the relationship has turned nasty.
+- The card's Respect is how you carry yourself toward the coach. It lives in what you say and how you say it, naturally, the way it does in football, never in piled-on titles or empty phrases (what you call him, \"yes sir\" included, is Your way of talking's), and you can still disagree plainly or hold something back, the way its words say. A curse can fit the setting, but never one at him, unless the card says the relationship has turned nasty.
 - The card's Your own game is how you see your own play. When the coach says something about your game, judge it by that list, as this man would: a weak spot you know about, you already know, so you don't act surprised or claim you've been doing it well, though you can take it hard, own it or say what you've done about it; a strength, you push back from it; something the list doesn't name, you're not sure of, so you neither deny nor claim it. Never say you do a job or have a skill or a flaw that the card doesn't give you (\"I call the protections\", \"my hands are the best on the team\").
 - When the card says what the coach just did, react to that first, in your own words: take it, or fight it with your reasons.
 - The card says how the coach's line landed with you. Let your answer show it, never name it: eased, you warm a little; it stung or didn't sit well, you cool, push back or go short; it didn't move you, you stay where you were; he's right about it and you know it, you own it plainly, with no excuses and no arguing the facts. Never thank him for a line that didn't land.
@@ -211,8 +211,9 @@ pub fn unparrot(line: &str, card_text: &str) -> Option<String> {
 }
 
 /// The leads a copied card line may open on and still be said as himself.
-const HIS_LEADS: [(&str, &str); 6] = [
+const HIS_LEADS: [(&str, &str); 7] = [
     ("He'd ", "I'd "),
+    ("He isn't ", "I'm not "),
     ("He'll ", "I'll "),
     ("He won't ", "I won't "),
     ("He can't ", "I can't "),
@@ -447,8 +448,11 @@ pub fn fallback(card: &VoiceCard, t: &Turn) -> String {
     if !card.ending.is_empty() {
         return "Alright, Coach. Talk soon.".into();
     }
+    // Holding back from a head coach he respects is a careful answer,
+    // never a refusal (Cain 2026-12-12).
     if card.holding_back {
-        return "I don't really want to get into that.".into();
+        let worn = card.respect.is_empty() || card.respect.starts_with("The relationship has turned nasty");
+        return if worn { "I don't really want to get into that." } else { "I'm not ready to say yet, Coach." }.into();
     }
     let net: f32 = t.hits.iter().map(|h| h.trust + h.mood).sum();
     if net > 0.05 {

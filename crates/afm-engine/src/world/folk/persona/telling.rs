@@ -151,6 +151,25 @@ pub fn odds(m: &Makeup, topic: Topic, about_other: bool, parts: &TellParts) -> [
     [straight, rest * half, rest * (1.0 - half), lie]
 }
 
+/// What he says when he won't tell you (Cain 2026-12-12: his own running
+/// back, asked by his new head coach whether he was looking at the portal,
+/// said "I'd rather not get into it right now", and the dodge came across
+/// as disobedience). Someone who gives you a head coach's respect, the
+/// college and high school game's own (`leverage::Respect::Deep`), doesn't
+/// refuse you the question: he isn't ready to say yet, and the card's
+/// Respect says how he puts it. Anyone else would rather not get into it,
+/// and about someone else, you can ask him yourself.
+pub fn deflect_words(w: &World, him: Them, about_other: bool) -> String {
+    use super::talk::leverage::{Respect, respect};
+    if respect(w, him) == Respect::Deep {
+        if about_other { "That's his to tell you.".into() } else { "He isn't ready to say yet.".into() }
+    } else if about_other {
+        "Ask him yourself.".into()
+    } else {
+        "He'd rather not get into it.".into()
+    }
+}
+
 /// The tell your read catches when he holds back or lies (3.2,
 /// `talks::sharpness`): a sharp read sees it, a weak one a sign at best.
 pub fn tell_words(w: &World, m: &Makeup, answer: Answer, salt: u64, stung: bool) -> String {
@@ -298,8 +317,7 @@ pub fn tell(w: &World, him: Them, known: &[Known], parts: &TellParts) -> Told {
             told.holding_back = true;
         }
         Answer::Deflects => {
-            told.released =
-                vec![if about_other { "Ask him yourself.".into() } else { "He'd rather not get into it.".into() }];
+            told.released = vec![deflect_words(w, him, about_other)];
             told.holding_back = true;
         }
         Answer::Lies => {
