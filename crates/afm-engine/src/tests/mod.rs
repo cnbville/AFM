@@ -211,6 +211,7 @@ mod scoreboard;
 mod scouting;
 mod search_interest;
 mod split_build;
+mod staff_knows_nil;
 mod staff_report;
 mod stale_games;
 mod standing;

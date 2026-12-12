@@ -24,6 +24,52 @@ pub const MAX_NAMED: usize = 10;
 /// coordinator's side runs past forty in college). Proposed, not confirmed.
 pub const MAX_COACHED: usize = 60;
 
+/// A coach or a cast man of your own team.
+fn staff_of_yours(w: &World, him: Them) -> bool {
+    let Some(team) = Team::seat(w) else { return false };
+    match him {
+        Them::Coach(c) => afm_engine::world::folk::persona::makeup::coach_team(w, c) == Some(team),
+        Them::Cast(r, _) => r.team == team,
+        _ => false,
+    }
+}
+
+/// Your roster's men a line names, by full name or last name (a whole
+/// word, any case), at most `MAX_NAMED`.
+fn named_in_line(w: &World, line: &str) -> Vec<usize> {
+    let Some(team) = Team::seat(w) else { return Vec::new() };
+    let words: Vec<String> = line
+        .split(|c: char| !c.is_alphanumeric() && c != '\'' && c != '-')
+        .filter(|x| !x.is_empty())
+        .map(|x| x.trim_matches('\'').to_lowercase())
+        .collect();
+    if words.is_empty() {
+        return Vec::new();
+    }
+    let suffix = |x: &str| matches!(x, "jr" | "jr." | "sr" | "sr." | "ii" | "iii" | "iv" | "v");
+    let mut v = Vec::new();
+    for i in team.roster(w) {
+        let name = w.people[i].name.to_lowercase();
+        let parts: Vec<&str> = name.split_whitespace().filter(|x| !suffix(x)).collect();
+        let Some(last) = parts.last().map(|x| x.trim_end_matches('.')) else { continue };
+        // A last name that is also an everyday word counts only beside his
+        // first name ("will", "long", "young").
+        let common = matches!(
+            last,
+            "will" | "may" | "long" | "young" | "little" | "best" | "good" | "early" | "rich" | "new" | "king" | "love"
+        );
+        let first = parts.first().copied().unwrap_or("");
+        let full = words.windows(2).any(|x| x[0] == first && x[1] == last);
+        if last.len() >= 3 && (full || (!common && words.iter().any(|x| x == last))) {
+            v.push(i);
+            if v.len() == MAX_NAMED {
+                break;
+            }
+        }
+    }
+    v
+}
+
 /// A person in words: name, role, class year.
 pub fn person(w: &World, who: Them) -> String {
     match who {
@@ -272,6 +318,15 @@ pub fn ear(w: &World, s: &Scene, room: &Room, parts: &Parts, line: &str) -> (Ear
             for i in afm_engine::world::folk::persona::coaching::named(w, co) {
                 add(&mut c, &mut keys, Them::Player(w.people[i].player.id), "a recruit of his");
             }
+        }
+    }
+    // Any man of your roster your line names, for a man on your staff (NIL
+    // item 3, Cain 2026-12-12): a coordinator asked about a man on the
+    // other side of the ball, or your director of player personnel about
+    // anyone, could tag no one, so the deal they know never reached them.
+    if staff_of_yours(w, him) {
+        for i in named_in_line(w, line) {
+            add(&mut c, &mut keys, Them::Player(w.people[i].player.id), "on your roster");
         }
     }
     // One of the older meetings: the players it is about and the men on the
@@ -948,6 +1003,9 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
             say.could.iter().filter(|x| x.who == me).map(|x| about_them(said, &x.words)).collect()
         },
         could_most: say.most,
+        // His staff's books on the men the line named (NIL item 3): only to
+        // the man who answers, never in front of a room of players.
+        on_hand: if group || me != him { Vec::new() } else { say.on_hand.clone() },
         ending: ending(room, t).into(),
         heard,
         stance: say.stance.map(|x| x.key().replace('_', " ")).unwrap_or_default(),
@@ -1266,6 +1324,16 @@ impl VoiceCard {
         } else {
             format!("a line that starts with \"{}\" or \"{}\" is about {}", p.he_cap(), p.his_cap(), self.them)
         };
+        if !self.on_hand.is_empty() {
+            // Off his own staff's books (NIL item 3, Cain 2026-12-12): a
+            // coordinator asked about a man knows what the man is paid.
+            out.push_str(
+                "What you know off your own staff's books about the players the coach named (true, and you know all of it already: speak to it when it bears on what the coach said, in your own words, never as a list, and never invent a figure that isn't here):\n",
+            );
+            for x in &self.on_hand {
+                out.push_str(&format!("~ {}.\n", x.trim().trim_end_matches('.')));
+            }
+        }
         out.push_str(&format!("What the game decided you say this turn (say all of it, add nothing; {he}):\n"));
         if self.released.is_empty() {
             out.push_str("- nothing beyond a natural answer to the coach's words\n");

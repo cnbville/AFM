@@ -329,7 +329,10 @@ pub const TOPIC_MEANINGS: [(&str, &str); 28] = [
         "a pro's or a draft prospect's standing with the other clubs: how they value him, where he'd land, what the scouts say",
     ),
     ("Club", "an NFL club's own situation: its needs, cap, picks and plans"),
-    ("Nil", "NIL money for a college player: his offers and his number"),
+    (
+        "Nil",
+        "NIL money for a college player: his offers and his number, or the deal he has with the coach's own school (his pay, revenue share, collective, years, buyout)",
+    ),
     (
         "Money",
         "the program's or club's budget and what it can spend, the boosters' money and moods; never a man's own pay",
