@@ -84,6 +84,8 @@ Belief is its own read for each promise, 0 to 1. It is not his trust in you. You
 
 Proposed form: belief = (0.25 + 0.45 x trust + 0.30 x record) x likely x past x ear x shape, held to 0.05-0.97.
 
+**Changed 2026-12-12 (Cain, items 1 to 5 of the trace "Make players believe promises like real"; decisions section 52):** belief = (0.75 + 0.8 x (trust - 0.5) + 0.8 x (record - 0.5)) x min(1, likely / 0.7) x past x ear x shape. A coach with no record is taken at his word; doubt comes from a bad record, low trust, a far-fetched promise or a burned past. The cut for a big vague promise from a man he barely knows (x0.85 under 90 days) is gone. Sizes proposed, not confirmed.
+
 - record, 0 to 1 (0.5 neutral): 0.5 + 0.25 x your name with his audience (-1 to 1), + 0.03 for each promise you kept to a close friend of his, - 0.06 for each you broke, in the last two years, held to 0-1.
 - likely 0.3-1.0, past 0.75-1.0, ear 0.8-1.05, shape 0.5-1.2. Each sits near 1 when nothing stands out.
 

@@ -1,0 +1,85 @@
+//! A player with no eligibility left is off next July's payroll (Cain
+//! 2026-12-12: "players with no elgiiblties NIL should immediately taken of
+//! the books in order to be used for new recruits"; "or at least i shouldnt
+//! be punished for setting it to 0"): his deal holds no room in your
+//! budget, he has no going rate, and a $0 for him draws no answer.
+
+use super::legacy::seat;
+use crate::player::PlayingTime;
+use crate::world::front_office::college as desk;
+use crate::world::{Stage, World};
+
+/// Two of your players: one with seasons left, one about to be out.
+fn two_men() -> (World, usize, usize) {
+    let mut w = seat("college");
+    let j = w.seat.and_then(|s| s.program).unwrap();
+    w.add_class_aged(19);
+    let year = w.year;
+    let fresh: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::HighSchool).take(2).collect();
+    for &i in &fresh {
+        let q = &mut w.people[i];
+        q.stage = Stage::College;
+        q.college = Some(j);
+        q.class_of = year - 1;
+        q.college_seasons = 1;
+        q.last_role = Some(PlayingTime::Starter);
+        w.programs[j].roster.push(i);
+    }
+    w.set_sandbox_switch(crate::world::sandbox::Switch::NilBudget, true);
+    desk::fill_deals(&mut w);
+    for &i in &fresh {
+        let id = w.people[i].player.id;
+        let coll = crate::world::ncaa::two_pots(w.today).then_some(100_000.0);
+        desk::set_deal(&mut w, id, Some(200_000.0), coll).unwrap();
+    }
+    w.set_sandbox_switch(crate::world::sandbox::Switch::NilBudget, false);
+    (w, fresh[0], fresh[1])
+}
+
+/// His last season counted: every season his division gives him used.
+fn spend(w: &mut World, i: usize) {
+    let year = w.year;
+    let q = &mut w.people[i];
+    q.class_of = year - 5;
+    q.college_seasons = 5;
+}
+
+#[test]
+fn a_man_out_of_eligibility_frees_his_money_the_day_his_last_season_counts() {
+    let (mut w, stays, done) = two_men();
+    let j = w.seat.and_then(|s| s.program).unwrap();
+    let (sid, did) = (w.people[stays].player.id, w.people[done].player.id);
+    let before = desk::budget(&w, j);
+    assert!(desk::on_payroll(&w, &w.people[done], j));
+    spend(&mut w, done);
+    assert!(!desk::on_payroll(&w, &w.people[done], j) && desk::off_payroll(&w, &w.people[done], j));
+    assert!(desk::on_payroll(&w, &w.people[stays], j));
+
+    // His room is free at once, before anything drops the stored deal.
+    let after = desk::budget(&w, j);
+    assert!((before.roster - after.roster - 200_000.0).abs() < 1.0, "{} -> {}", before.roster, after.roster);
+    assert!((after.left - before.left - 200_000.0).abs() < 1.0, "{} -> {}", before.left, after.left);
+    let two = crate::world::ncaa::two_pots(w.today);
+    assert!(!two || after.coll_roster < before.coll_roster, "{} -> {}", before.coll_roster, after.coll_roster);
+    let (school, coll) = desk::deals_now(&w, j).unwrap();
+    assert!(!school.contains_key(&did) && !coll.contains_key(&did));
+    assert!(school.contains_key(&sid));
+    assert_eq!(desk::deal_now(&w, did), None);
+    assert!(!desk::next_year_pay(&w, j).contains_key(&did));
+
+    // No going rate, so nothing reads a $0 as a lowball or an underpaid man.
+    assert!(desk::usual_deals(&w, j).iter().all(|x| x.0 != did));
+    assert!(desk::market_price(&w, done).is_none());
+
+    // A $0 is taken with no answer; any other number is refused.
+    let reactions = w.front_office.college.reactions.len();
+    let text = desk::set_deal(&mut w, did, Some(0.0), two.then_some(0.0)).unwrap();
+    assert!(text.contains("no eligibility left"), "{text}");
+    assert_eq!(w.front_office.college.reactions.len(), reactions, "no answer to a $0");
+    assert!(desk::set_deal(&mut w, did, Some(50_000.0), None).is_err());
+
+    // The stored deals are gone; the other man's stand.
+    desk::fill_deals(&mut w);
+    assert_eq!(desk::deal_of(&w, did), None);
+    assert_eq!(desk::deal_of(&w, sid), Some((200_000.0, if two { 100_000.0 } else { 0.0 })));
+}

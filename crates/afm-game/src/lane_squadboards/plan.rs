@@ -54,6 +54,9 @@ pub(crate) fn avail(w: &World, t: TeamRef, i: usize, offset: i32, roster: &[usiz
     let p = &w.people[i];
     let f0 = w.year;
     let fall = f0 + offset;
+    // His seasons left count from the first season not yet counted, which
+    // from January 2 to the Super Bowl is the next football year's.
+    let next = afm_engine::world::eligibility::next_season(w);
     if roster.contains(&i) {
         let here = match p.stage {
             Stage::College => {
@@ -64,7 +67,7 @@ pub(crate) fn avail(w: &World, t: TeamRef, i: usize, offset: i32, roster: &[usiz
                         TeamRef::College(j) => w.programs[j].division,
                         _ => afm_engine::world::eligibility::division_of(p, &w.programs),
                     };
-                    afm_engine::world::eligibility::seasons_left(p, div, f0) as i32 > offset
+                    afm_engine::world::eligibility::seasons_left(p, div, next) as i32 > fall - next
                 }
             }
             Stage::HighSchool | Stage::PrepSchool => p.class_of > fall,
@@ -82,7 +85,7 @@ pub(crate) fn avail(w: &World, t: TeamRef, i: usize, offset: i32, roster: &[usiz
             // it does for the men already here.
             (Some(_), _) => match t {
                 TeamRef::College(j) => {
-                    afm_engine::world::eligibility::seasons_left(p, w.programs[j].division, f0) as i32 > offset
+                    afm_engine::world::eligibility::seasons_left(p, w.programs[j].division, next) as i32 > fall - next
                 }
                 _ => false,
             },

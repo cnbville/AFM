@@ -3185,6 +3185,22 @@ pub fn typed_words(w: &World, him: u32, p: &super::scene::PromiseRead) -> Option
     Some(x.words())
 }
 
+/// The open promise a typed promise says again: to him, of its kind, in
+/// the same words with its season and condition (`typed_words`). Said
+/// again it is the same promise, never a new one: before, it was logged
+/// afresh, its day and his belief started over and the room heard it
+/// again (the repeat traced on 2026-12-12). A promise with other terms
+/// ("next season" after "this season") is a new one and replaces it.
+pub fn typed_repeat(w: &World, him: u32, p: &super::scene::PromiseRead) -> Option<usize> {
+    let i = super::person(w, him)?;
+    let kind = read_kind(w, i, p)?;
+    let words = typed_words(w, him, p)?;
+    w.folk
+        .promises
+        .iter()
+        .position(|x| x.to == PromiseTo::Player(him) && x.kind == kind && x.kept.is_none() && x.words() == words)
+}
+
 /// You went back on an open promise in a talk (talk replies item 6): a
 /// claim or a decision that says the opposite of what you promised him
 /// breaks it on the spot, at the cost a broken promise has when it comes

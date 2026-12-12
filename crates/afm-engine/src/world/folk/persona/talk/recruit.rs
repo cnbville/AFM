@@ -493,8 +493,10 @@ pub fn standing_promise(x: &With, facts: &[Stated]) -> Option<PromiseRead> {
 
 /// The belief past which his reason is what made him believe you, and
 /// under which it is what holds him back (the words only; the promise's
-/// size is the promise layer's). Proposed, not confirmed.
-const DOUBT_PARTS: (f64, f64, f64, f64) = (0.6, 0.5, 0.8, 0.95);
+/// size is the promise layer's). How likely it looks holds him back only
+/// under `promise::FAR_FETCHED`, where it starts to cost belief. Proposed,
+/// not confirmed.
+const DOUBT_PARTS: (f64, f64, f64, f64) = (0.6, 0.5, crate::world::folk::promise::FAR_FETCHED, 0.95);
 
 /// How he takes a promise as you make it, in his terms with its reason,
 /// for the voice (talk arguments item 5): before, the voice was handed
@@ -504,12 +506,49 @@ const DOUBT_PARTS: (f64, f64, f64, f64) = (0.6, 0.5, 0.8, 0.95);
 /// (lane WA2).
 pub fn promise_weighed(w: &World, s: &Scene, p: &PromiseRead, son: bool) -> String {
     let to = if son { "him" } else { "you" };
-    if !pitch::can_promise_now(w, s) {
-        return format!(
-            "The coach made {to} a promise: he has made one already, or his offer isn't out, so this one adds nothing"
-        );
+    // One he can't make now is said for what it is (the repeat on Hayden
+    // Sowder II's transfer call, 2026-12-12): before, the voice heard "he
+    // has made one already, or his offer isn't out" for all of them.
+    match pitch::promise_blocked(w, s, &p.kind) {
+        None => {}
+        Some(pitch::NoPromise::Held { same: true, what }) => {
+            let what = his_terms(&what, son);
+            let take = held_take(w, s, p, son);
+            return format!(
+                "The coach promised {to} {what} again: he made {to} that promise already, and saying it twice adds nothing to it. React to hearing it again as a person would{take}"
+            );
+        }
+        Some(pitch::NoPromise::Held { same: false, what }) => {
+            let what = his_terms(&what, son);
+            return format!(
+                "The coach promised {to} something more, on top of the promise he already made {to} ({what}): only that first promise is on the file, so this one is talk"
+            );
+        }
+        Some(pitch::NoPromise::NoOffer) => {
+            return format!(
+                "The coach promised {to} something, but his offer isn't out to {to} yet: until it is, a promise is only talk"
+            );
+        }
+        Some(pitch::NoPromise::Message) => {
+            return format!(
+                "The coach promised {to} something by message: a promise counts when he says it in a talk or a call, so this one is talk"
+            );
+        }
     }
-    let Some(x) = with(w, s) else { return String::new() };
+    match taken(w, s, p, son) {
+        Some((what, verdict)) => format!("The coach promised {to} {what}. {verdict}"),
+        None if p.kind == "usage" && p.usage.is_some() => {
+            format!("The coach told {to} how he'd use {}: you take it in", if son { "him" } else { "you" })
+        }
+        None => format!("The coach promised {to} something this talk can't hold him to: it counts for nothing"),
+    }
+}
+
+/// A promise of his kind as he'd take it today, in his terms ("your first
+/// season") with his verdict and its reason: None for one this talk can't
+/// hold you to.
+fn taken(w: &World, s: &Scene, p: &PromiseRead, son: bool) -> Option<(String, String)> {
+    let x = with(w, s)?;
     let pos = w.people[x.i].player.position;
     let yours = |k: pledge::Kind| match k {
         pledge::Kind::Usage if son => "how he'd use him".to_string(),
@@ -532,7 +571,7 @@ pub fn promise_weighed(w: &World, s: &Scene, p: &PromiseRead, son: bool) -> Stri
             } else {
                 "it's what you wanted to hear"
             };
-            return format!("The coach promised {to} {what}. You believe him: {why}");
+            return Some((what, format!("You believe him: {why}")));
         }
         // What holds him back most, by how far each part falls short.
         let short = [
@@ -553,19 +592,33 @@ pub fn promise_weighed(w: &World, s: &Scene, p: &PromiseRead, son: bool) -> Stri
             .filter(|x| x.0 > 0.0)
             .max_by(|a, b| a.0.total_cmp(&b.0))
             .map_or("schools have made you promises before", |x| x.1);
-        return format!("The coach promised {to} {what}. You don't fully believe it yet: {why}");
+        return Some((what, format!("You don't fully believe it yet: {why}")));
     }
     let what = if matches!(p.kind.as_str(), "start" | "ahead_of") { "a starting job" } else { "a real role" };
-    match pitch::promise_belief(w, s, &p.kind) {
-        Some(b) if b >= pledge::BELIEVES => format!("The coach promised {to} {what}. You believe him"),
-        Some(_) => {
-            format!("The coach promised {to} {what}. You don't fully believe it yet: you'll believe it when you see it")
-        }
-        None if p.kind == "usage" && p.usage.is_some() => {
-            format!("The coach told {to} how he'd use {}: you take it in", if son { "him" } else { "you" })
-        }
-        None => format!("The coach promised {to} something this talk can't hold him to: it counts for nothing"),
+    let b = pitch::promise_belief(w, s, &p.kind)?;
+    Some((
+        what.to_string(),
+        if b >= pledge::BELIEVES {
+            "You believe him".to_string()
+        } else {
+            "You don't fully believe it yet: you'll believe it when you see it".to_string()
+        },
+    ))
+}
+
+/// A promise on his file, in the coach's words ("a start in his first
+/// season"), as the one who hears it would say it.
+fn his_terms(what: &str, son: bool) -> String {
+    if let Some(rest) = what.strip_prefix("how you'd use him") {
+        return format!("how he'd use {}{rest}", if son { "him" } else { "you" });
     }
+    if son { what.to_string() } else { what.replace("his ", "your ").replace("he'd", "you'd") }
+}
+
+/// How he takes the promise he already holds, said again: his verdict on
+/// it today, for the voice.
+fn held_take(w: &World, s: &Scene, p: &PromiseRead, son: bool) -> String {
+    taken(w, s, p, son).map_or_else(String::new, |(_, v)| format!(". On the promise itself: {v}"))
 }
 
 /// Whether a promise said to a recruit is one this talk makes (`apply`
@@ -574,6 +627,27 @@ pub fn promise_weighed(w: &World, s: &Scene, p: &PromiseRead, son: bool) -> Stri
 pub fn promise_counts(w: &World, s: &Scene, p: &PromiseRead) -> bool {
     pitch::can_promise_now(w, s)
         && (pitch::promise_belief(w, s, &p.kind).is_some() || (p.kind == "usage" && p.usage.is_some()))
+}
+
+/// Whether a line says again the promise he holds from you (a standing
+/// claim that matches it counts as one).
+pub fn repeats(w: &World, s: &Scene, p: &PromiseRead) -> bool {
+    matches!(pitch::promise_blocked(w, s, &p.kind), Some(pitch::NoPromise::Held { same: true, .. }))
+}
+
+/// A promise this talk can't make, for "Heard as": said again (one he
+/// holds), or why the game can't hold you to it. Before, it dropped out
+/// and a line of "I can promise you, you'll be starting. How does that
+/// sound?" read as "a question" alone (2026-12-12).
+pub fn not_made(w: &World, s: &Scene, p: &PromiseRead, t: &mut Turn) {
+    use pitch::NoPromise;
+    match pitch::promise_blocked(w, s, &p.kind) {
+        Some(NoPromise::Held { same: true, what }) => t.repeated.push(what),
+        Some(NoPromise::Held { same: false, what }) => t.unheld.push(format!("he holds your promise of {what}")),
+        Some(NoPromise::NoOffer) => t.unheld.push("your offer isn't out to him".into()),
+        Some(NoPromise::Message) => t.unheld.push("a promise isn't made by message".into()),
+        None => {}
+    }
 }
 
 /// Whether he'd do what you ask, where the recruiting desk decides it:

@@ -663,6 +663,13 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 - **Proposed, not confirmed:** a room of people (the team, a position room, the council, your staff, the parents, a camp's coaches) is no one man's talk, so it neither wraps up nor is wrapped up by a talk with one of them.
 - **Built** 2026-12-10, merged 2026-12-11 (PR 1033; `persona::talk::wrap::for_new`, `wrap::up`; how it works: `docs/reference/how-it-works/live-talks.md`, "One talk with a man at a time").
 
+## 52. Promises believed in good faith (thread "Make players believe promises like real", 2026-12-12)
+
+- **Asked (Cain, 2026-12-12, 20:37 UTC):** "9/10 when i promise it's \"I've heard that promise a lot, i'll believe it when i see it.\" ... let's change not believing it only when i have a bad reputation or if you have a nother way to finetune it"; 20:39: "it happens in all talks, team talks, recruiting talks".
+- **Cause:** P1's belief started a coach with no record at 0.625, under the 0.65 his word is taken at (0.6 for a recruit), and every other part only cut it; on 110 players at 6 new FBS jobs, 0% took a start and 17% a role at your word, and 0% a start even with a good name. Promises to a coach or your boss, and a kind the game couldn't read, used his bare trust (about 0.5).
+- **Confirmed (Cain, 2026-12-12, 21:16 UTC, "1-5 - agreed"):** 1, good faith 0.75 for a coach with no record; 2, your record counts more (0.8 x its distance from neutral; his trust the same 0.8, so a man with no trust left in you doubts out loud); 3, how likely it looks costs only under 0.7; 4, the new coach's cut on a bare start is gone; 5, a promise with no odds from the field reads the same math (`belief_word`, `belief_plain`). Sizes proposed, not confirmed. Item 6 (a room's take on the card) not answered.
+- **Built** 2026-12-12 (`promise::Parts::belief`, `GOOD_FAITH`, `RECORD_WEIGHT`, `FAR_FETCHED`; how it works: `docs/reference/how-it-works/people.md`, "Belief"). The same formula is every promise's in the world, so AI staffs' promises, recruit pulls and broken-promise costs rise with it.
+
 ## Superseded decisions
 
 | Old | Replaced by | When |

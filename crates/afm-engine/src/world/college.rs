@@ -4222,8 +4222,8 @@ pub(crate) fn settle_eligibility(w: &mut World) {
 }
 
 /// A career whose first morning falls in a season's winter before its
-/// eligibility day (the Jan 1 start, the day before the January window)
-/// settles the season that morning, so the first week reads next season's
+/// eligibility day (the Jan 1 start, the day before the January window, or
+/// a 31 December one) settles the season that morning, so the first week reads next season's
 /// classes, as the window does a day later (minor bug 426, Cain
 /// 2026-12-09: "it's too confusing to postpone this to 2nd of january if
 /// we already have to make vital decisions on the first days"). The same
@@ -4234,7 +4234,11 @@ pub(crate) fn settle_eligibility(w: &mut World) {
 pub(crate) fn settle_for_new_career(w: &mut World) {
     let Some(cs) = w.college.as_ref() else { return };
     let day = crate::calendar::anchors::eligibility_day(cs.year);
-    if cs.settled.is_some() || w.today.year() <= cs.year || w.today >= day {
+    // From New Year's Eve: a save's first morning is 31 December or 1
+    // January (Cain 2026-12-12: "The saves start on the 31st of december,
+    // make sure that from that moment on the eligibiltiy is correct").
+    let eve = crate::calendar::Date::ymd(cs.year, 12, 31);
+    if cs.settled.is_some() || w.today < eve || w.today >= day {
         return;
     }
     settle_eligibility(w);

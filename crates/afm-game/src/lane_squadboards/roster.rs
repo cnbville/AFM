@@ -67,14 +67,19 @@ fn years(w: &World, i: usize) -> Value {
         }
         Stage::College => {
             use afm_engine::world::eligibility;
-            let left = eligibility::seasons_left(p, eligibility::division_of(p, &w.programs), w.year) as i32;
+            // Counted from the first season not yet counted against him, so
+            // a man who has played his last reads so from January 2 (or a
+            // January 1 career's first morning), not after the Super Bowl.
+            let next = eligibility::next_season(w);
+            let left = eligibility::seasons_left(p, eligibility::division_of(p, &w.programs), next) as i32;
             let done = (w.year - p.class_of + 1).clamp(1, 5);
             let words = match left {
-                0 => "Last season".to_string(),
-                1 => "This season left".to_string(),
+                0 => "No eligibility left".to_string(),
+                1 if next == w.year => "This season left".to_string(),
+                1 => "One season left".to_string(),
                 n => format!("{n} seasons left"),
             };
-            json!({ "n": 5, "done": done, "words": class_full(w, p), "left": words, "redshirt": p.redshirt_used })
+            json!({ "n": 5, "done": done, "words": class_full(w, p), "left": words, "redshirt": p.redshirt_used, "spent": left == 0 })
         }
         _ => {
             let k = p.pro.as_ref().and_then(|c| c.contract.as_ref());

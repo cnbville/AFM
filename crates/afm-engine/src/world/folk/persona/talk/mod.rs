@@ -785,6 +785,17 @@ impl Resolving for Conversation<'_> {
                 Act::Promise { .. } if self.said.promises.get(promise_k).is_some_and(|p| p.fact.is_some()) => {
                     if let Some(p) = self.said.promises.get(promise_k) {
                         match fact_draft(w, him, self.said.scene, p, &self.said.words, crowd) {
+                            // Said again to him alone: the promise he holds.
+                            Ok((c, d))
+                                if !crowd
+                                    && let Ok(shape) = folk::parts::build(w, &c, &d)
+                                    && let Some(k) = folk::parts::repeat(w, &c, &shape) =>
+                            {
+                                let what = shape.plain.trim_start_matches("that ").to_string();
+                                let belief = f64::from(w.folk.promises[k].belief);
+                                t.say.released.extend(promise_again(&what, belief));
+                                t.repeated.push(what);
+                            }
                             Ok((c, d)) => {
                                 t.promised.push((w.folk.promises.len() + t.promised.len()) as u32);
                                 if let Ok(shape) = folk::parts::build(w, &c, &d) {
@@ -796,7 +807,10 @@ impl Resolving for Conversation<'_> {
                                             talks::PromiseTo::Player(_) => {
                                                 folk::parts::belief(w, c.to, folk::Team::seat(w), &shape, d.written)
                                             }
-                                            _ => f64::from(trust_of(w, him)),
+                                            // A coach: good faith and his trust,
+                                            // as any promise (Cain 2026-12-12,
+                                            // item 5), not his bare trust.
+                                            _ => folk::promise::belief_word(w, f64::from(trust_of(w, him))),
                                         };
                                         t.say.released.extend(promise_take(w, him, &what, b));
                                         t.settled.push(format!("the coach promised you {what}"));
@@ -819,6 +833,7 @@ impl Resolving for Conversation<'_> {
                         if recruit::promise_counts(w, s, p) {
                             t.pledged.push(words.clone());
                         }
+                        recruit::not_made(w, s, p, &mut t);
                         t.say.weighed.push(words);
                     }
                     promise_k += 1;
@@ -830,7 +845,18 @@ impl Resolving for Conversation<'_> {
                     // stay or a raise to someone in your building.
                     // Made in a room, it's to every man it covers (group
                     // talks, item 3): one mark for the line.
-                    if let Some(p) = self.said.promises.get(promise_k)
+                    // Said again to him alone, a promise he holds is the
+                    // same promise: nothing new is made, and "Heard as" and
+                    // his answer say so (2026-12-12).
+                    let again = self.said.promises.get(promise_k).filter(|_| !crowd).and_then(|p| {
+                        let Some(Home::Player(pid)) = promise_home(w, him, p) else { return None };
+                        talks::typed_repeat(w, pid, p).map(|k| &w.folk.promises[k])
+                    });
+                    if let Some(x) = again {
+                        let what = x.words();
+                        t.say.released.extend(promise_again(&what, f64::from(x.belief)));
+                        t.repeated.push(what);
+                    } else if let Some(p) = self.said.promises.get(promise_k)
                         && (crowd || promise_home(w, him, p).is_some())
                     {
                         t.promised.push((w.folk.promises.len() + t.promised.len()) as u32);
@@ -845,8 +871,19 @@ impl Resolving for Conversation<'_> {
                                     // 2026-12-12).
                                     Home::Player(pid) => talks::typed_belief(w, pid, p)
                                         .map(|(k, b)| (talks::typed_words(w, pid, p).unwrap_or_else(|| k.words()), b))
-                                        .unwrap_or_else(|| (folk::plain(words), f64::from(trust_of(w, him)))),
-                                    Home::To(_, k) => (k.words(), f64::from(trust_of(w, him))),
+                                        .unwrap_or_else(|| {
+                                            // A kind the game can't read: the
+                                            // same parts with no odds from the
+                                            // field (Cain 2026-12-12, item 5).
+                                            let b = folk::person(w, pid).map_or_else(
+                                                || folk::promise::belief_word(w, f64::from(trust_of(w, him))),
+                                                |i| folk::promise::belief_plain(w, i),
+                                            );
+                                            (folk::plain(words), b)
+                                        }),
+                                    Home::To(_, k) => {
+                                        (k.words(), folk::promise::belief_word(w, f64::from(trust_of(w, him))))
+                                    }
                                 };
                                 t.say.released.extend(promise_take(w, him, &what, belief));
                                 t.settled.push(format!("the coach promised you {what}"));
@@ -1350,11 +1387,17 @@ impl Resolving for Conversation<'_> {
                 if self.said.promises.is_empty()
                     && let Some(x) = recruit::with(w, s)
                     && let Some(p) = recruit::standing_promise(&x, &later)
-                    && recruit::promise_counts(w, s, &p)
                 {
-                    let words = recruit::promise_weighed(w, s, &p, for_son);
-                    t.pledged.push(words.clone());
-                    t.say.weighed.push(words);
+                    if recruit::promise_counts(w, s, &p) {
+                        let words = recruit::promise_weighed(w, s, &p, for_son);
+                        t.pledged.push(words.clone());
+                        t.say.weighed.push(words);
+                    } else if recruit::repeats(w, s, &p) {
+                        // "You'll be our starter" after you promised him
+                        // the job: the promise said again.
+                        recruit::not_made(w, s, &p, &mut t);
+                        t.say.weighed.push(recruit::promise_weighed(w, s, &p, for_son));
+                    }
                 }
                 // A question, an invite or an ask makes no point about
                 // your school, so it draws no reaction to one: "That's
@@ -1874,6 +1917,8 @@ impl Resolving for Conversation<'_> {
                     continue;
                 }
                 match promise_home(w, him, p) {
+                    // Said again, it's the promise he holds (`typed_repeat`).
+                    Some(Home::Player(pid)) if talks::typed_repeat(w, pid, p).is_some() => {}
                     Some(Home::Player(pid)) => talks::typed_promise(w, id, pid, p),
                     Some(Home::To(to, kind)) => talks::promise(w, to, kind, 0),
                     None => {}
@@ -2256,6 +2301,20 @@ pub fn promise_take(w: &World, him: Them, what: &str, belief: f64) -> Vec<String
         out.push("He wants it in writing.".into());
     }
     out
+}
+
+/// His answer to a promise he holds from you, said again (2026-12-12): he
+/// has heard it, and his belief is where it was.
+pub fn promise_again(what: &str, belief: f64) -> Vec<String> {
+    vec![if belief >= TAKES_WORD {
+        format!("You've told him that before ({what}): he took your word then and still does.")
+    } else if belief >= DOUBTS_WORD {
+        format!(
+            "You've told him that before ({what}): saying it again doesn't change it, he'll believe it when he sees it."
+        )
+    } else {
+        format!("You've told him that before ({what}), and he still doubts it: saying it again won't change his mind.")
+    }]
 }
 
 /// The open promises to your player that a line's claims and decisions go
@@ -2915,6 +2974,10 @@ pub fn fact_draft(
 /// its line on the scene's outcome in a one-on-one.
 fn make_fact(w: &mut World, scene: u32, x: Them, p: &PromiseRead, words: &str, public: bool) {
     let Ok((c, d)) = fact_draft(w, x, scene, p, words, public) else { return };
+    // Said again to him alone, it is the promise he holds (`parts::repeat`).
+    if !public && folk::parts::build(w, &c, &d).is_ok_and(|s| folk::parts::repeat(w, &c, &s).is_some()) {
+        return;
+    }
     let Ok(k) = folk::parts::make(w, &c, &d) else { return };
     // Said in a room it's one to each man it covers, and the meeting's
     // summary says it once, to them (`crowd::summary`).

@@ -112,8 +112,18 @@ fn key_players(w: &World, t: TeamRef) -> Vec<Value> {
                             "His contract ends after this season.".to_string()
                         }
                     }),
-                TeamRef::College(_) => (p.stage == Stage::College && views::class_text(w, p).ends_with("Sr"))
-                    .then(|| "In his last season.".to_string()),
+                // His seasons left from the first season not yet counted, so
+                // a man who has played his last says so from January 2.
+                TeamRef::College(_) if p.stage == Stage::College => {
+                    use afm_engine::world::eligibility as el;
+                    let next = el::next_season(w);
+                    match el::seasons_left(p, el::division_of(p, &w.programs), next) {
+                        0 => Some("No eligibility left.".to_string()),
+                        1 if next == w.year => Some("In his last season.".to_string()),
+                        1 => Some("One season left.".to_string()),
+                        _ => None,
+                    }
+                }
                 _ => None,
             };
             json!({
@@ -121,7 +131,7 @@ fn key_players(w: &World, t: TeamRef) -> Vec<Value> {
                 "name": p.name,
                 "pos": pos.name(),
                 "age": p.age_on(w.today),
-                "class": views::class_text(w, p),
+                "class": views::class_text(w, p), "spent": crate::views::spent(w, p),
                 "read": r.json(),
                 "value": m.round(),
                 "whose": whose,

@@ -924,7 +924,10 @@ screens.nil_desk = async () => {
   const two = x.house;
   const m = (v) => (v === 0 ? "$0" : money(v));
   const pays = (r) => (r.deal || 0) + (two ? r.coll || 0 : 0);
-  const blanks = x.rows.filter((r) => pays(r) <= 0).length;
+  // A man out of eligibility is off the payroll: no payday comes for him,
+  // so no box and no blank (Cain, 2026-12-12).
+  const blanks = x.rows.filter((r) => !r.off && pays(r) <= 0).length;
+  const offPill = '<span class="st-pill" title="No eligibility left: no NIL payday comes for him, and his money is free for your recruits">Off the payroll</span>';
   const set = fcSum(x.rows.map((r) => ({ v: pays(r) })), "v");
   const out = (roster, recruits, portal, left, label) => `<div class="item"><span>${label}</span><b>${m(roster)}</b></div>
       <div class="item"><span>Promised to recruits</span><b>${m(recruits)}</b></div>
@@ -953,7 +956,7 @@ screens.nil_desk = async () => {
   const cols = [
     { k: "name", t: "Player", l: true, f: (r) => `${playerLink(r.id, r.name)}${r.inherited ? ' <span class="st-pill" title="The old staff\'s deal: it stands until you set your own number">Old staff\'s</span>' : ""}` },
     { k: "pos", t: "Pos", l: true },
-    { k: "cls", t: "Class", l: true, v: (r) => classRank(r.cls) },
+    { k: "cls", t: "Class", l: true, v: (r) => classRank(r.cls), f: (r) => clsOf(r) },
     { k: "left", t: "Yrs left" },
     { k: "role", t: "Role", l: true, v: (r) => r.role || "", f: (r) => esc(r.role || "-") },
     { k: "read", t: "Read", v: (r) => mid(r.read), f: (r) => range(r.read, null, { p: r.id, k: "ovr" }) },
@@ -963,16 +966,16 @@ screens.nil_desk = async () => {
     { k: "camera", t: "On camera", l: true, hide: true, tip: "His position coach's word for how he comes across in front of a camera", f: (r) => `<span class="sub">${esc(r.camera || "")}</span>` },
     { k: "market", t: "Market price", tip: "What a rival would pay a year to take him, both pots: the best top bid from a school where he would start or rotate, never past yours. Blank where no rival would play him", v: (r) => r.market || 0, f: (r) => (r.market ? `<b>${money(r.market)}</b>` : '<span class="muted">-</span>') },
     { k: "usual", t: "Roster split", div: true, tip: "The going rate: his share of your revenue share by role, play, stars and position, the split schools pay their rosters on 1 July. A star's market price can be far above it. Only a guide", f: (r) => going(r.usual) },
-    { k: "deal", t: two ? "Your share" : "Yours", v: (r) => r.deal || 0, f: (r) => box(r, "deal", r.deal) + setBtn(r) },
+    { k: "deal", t: two ? "Your share" : "Yours", v: (r) => r.deal || 0, f: (r) => (r.off ? offPill : box(r, "deal", r.deal) + setBtn(r)) },
     ...(two
       ? [
           { k: "coll_usual", t: "Roster split", div: true, tip: "The going rate: his share of the collective's money by role, play, stars and position, as NIL Go clears it. Only a guide", f: (r) => going(r.coll_usual) },
-          { k: "coll", t: "Your collective", v: (r) => r.coll || 0, f: (r) => box(r, "dcoll", r.coll) + setBtn(r) },
+          { k: "coll", t: "Your collective", v: (r) => r.coll || 0, f: (r) => (r.off ? '<span class="muted">-</span>' : box(r, "dcoll", r.coll) + setBtn(r)) },
           { k: "cleared", t: "NIL Go", l: true, tip: "What NIL Go clears of your collective deal: past the top of his range it holds the rest back, and it isn't paid this year", v: (r) => r.cleared || 0, f: (r) => (!r.coll ? '<span class="muted">-</span>' : r.cleared + 1 < r.coll ? `<span class="st-pill gold" title="${esc(`NIL Go clears ${money(r.cleared)} of your ${money(r.coll)}; ${money(r.coll - r.cleared)} isn't paid`)}">${money(r.cleared)}</span>` : '<span class="st-pill good">Cleared</span>') },
         ]
       : []),
     ...(two
-      ? [{ k: "term", t: "Guaranteed", l: true, div: true, tip: "A multi-year deal: its money a year is his through that money year, you can raise it but not lower it, and if he transfers the new school pays you half of what is left. Pick years to offer him one on what he has now.", v: (r) => r.through || 0, f: (r) => (r.through ? `<span class="st-pill good" title="${esc(`${money(r.guaranteed)} a year guaranteed`)}">Through ${r.through}-${String(r.through + 1).slice(2)}</span>` : fcTerm(r.id, 1, "Offer him a multi-year deal on the deal he has now")) }]
+      ? [{ k: "term", t: "Guaranteed", l: true, div: true, tip: "A multi-year deal: its money a year is his through that money year, you can raise it but not lower it, and if he transfers the new school pays you half of what is left. Pick years to offer him one on what he has now.", v: (r) => r.through || 0, f: (r) => (r.off ? '<span class="muted">-</span>' : r.through ? `<span class="st-pill good" title="${esc(`${money(r.guaranteed)} a year guaranteed`)}">Through ${r.through}-${String(r.through + 1).slice(2)}</span>` : fcTerm(r.id, 1, "Offer him a multi-year deal on the deal he has now")) }]
       : []),
     { k: "answer", t: "His answer", l: true, div: true, tip: "His first word on the numbers you set", v: (r) => (r.answer ? r.answer.word : ""), f: (r) => (r.answer ? `<span class="st-pill ${FC_MOOD_TONE[r.answer.mood] || ""}" title="${esc(r.answer.text)}">${esc(r.answer.word)}</span>` : '<span class="muted">-</span>') },
   ];

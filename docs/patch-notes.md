@@ -8,6 +8,13 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.992 (12 Dec, shipped): your staff knows your players' NIL (PR #1129)
+**TLDR:** Your coaches now know what your own players are paid. Ask a coordinator or your personnel director about a man's NIL and they answer from the books.
+- Your head coach, coordinators and director of player personnel know every player's deal: the money, the years, the buyout and the split between revenue share and collective. (PR #1129)
+- Position coaches know their own room's pay. (PR #1129)
+- Name a player in a talk with your staff and his deal is on their mind when it matters. (PR #1129)
+- Look at: ask your offensive coordinator what your starting quarterback makes. (PR #1129)
+
 ## 0.2.991 (12 Dec, shipped): a deal that asks something back, and bring his recruits (talk direction TD8) (PR #1124)
 **TLDR:** When you hire a coach away from another school, you can now ask him to bring his recruits, or make it the condition of the job, and he answers like the man he is.
 - "The coordinator job is yours if the kid comes with you" is heard as one deal: a driven coach takes it, a loyal one takes the job and turns down the condition. (PR #1124)
