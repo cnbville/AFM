@@ -141,6 +141,7 @@ mod new_teams;
 mod nfl_owners;
 mod nil;
 mod nil_multi;
+mod nil_spent;
 mod no_fire;
 mod offer_days;
 mod one_on_ones;
