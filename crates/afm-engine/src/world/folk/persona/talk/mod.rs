@@ -796,7 +796,10 @@ impl Resolving for Conversation<'_> {
                                             talks::PromiseTo::Player(_) => {
                                                 folk::parts::belief(w, c.to, folk::Team::seat(w), &shape, d.written)
                                             }
-                                            _ => f64::from(trust_of(w, him)),
+                                            // A coach: good faith and his trust,
+                                            // as any promise (Cain 2026-12-12,
+                                            // item 5), not his bare trust.
+                                            _ => folk::promise::belief_word(w, f64::from(trust_of(w, him))),
                                         };
                                         t.say.released.extend(promise_take(w, him, &what, b));
                                         t.settled.push(format!("the coach promised you {what}"));
@@ -845,8 +848,19 @@ impl Resolving for Conversation<'_> {
                                     // 2026-12-12).
                                     Home::Player(pid) => talks::typed_belief(w, pid, p)
                                         .map(|(k, b)| (talks::typed_words(w, pid, p).unwrap_or_else(|| k.words()), b))
-                                        .unwrap_or_else(|| (folk::plain(words), f64::from(trust_of(w, him)))),
-                                    Home::To(_, k) => (k.words(), f64::from(trust_of(w, him))),
+                                        .unwrap_or_else(|| {
+                                            // A kind the game can't read: the
+                                            // same parts with no odds from the
+                                            // field (Cain 2026-12-12, item 5).
+                                            let b = folk::person(w, pid).map_or_else(
+                                                || folk::promise::belief_word(w, f64::from(trust_of(w, him))),
+                                                |i| folk::promise::belief_plain(w, i),
+                                            );
+                                            (folk::plain(words), b)
+                                        }),
+                                    Home::To(_, k) => {
+                                        (k.words(), folk::promise::belief_word(w, f64::from(trust_of(w, him))))
+                                    }
                                 };
                                 t.say.released.extend(promise_take(w, him, &what, belief));
                                 t.settled.push(format!("the coach promised you {what}"));
