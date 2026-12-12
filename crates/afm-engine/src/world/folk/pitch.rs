@@ -2875,6 +2875,58 @@ pub fn can_promise_now(w: &World, s: &Scene) -> bool {
     can_promise(w, &t)
 }
 
+/// Why a promise said in this talk can't be made (`can_promise_now` is
+/// false), so "Heard as" and the voice say what it was rather than drop it.
+#[derive(Clone, Debug, PartialEq)]
+pub enum NoPromise {
+    /// He holds your promise already: `same` when this line says it again,
+    /// with what he holds in words ("a starting job").
+    Held { same: bool, what: String },
+    /// Your offer isn't out to him.
+    NoOffer,
+    /// Said by message: a promise is made in a talk or a call.
+    Message,
+}
+
+/// Why a promise of `kind` ("start", "role", "usage" ...) can't be made in
+/// this talk now, or None when it can (or this isn't a recruit's talk).
+/// Before this a promise said a second time dropped out of "Heard as" and
+/// left only "a question" (Hayden Sowder II's transfer call, 2026-12-12).
+pub fn promise_blocked(w: &World, s: &Scene, kind: &str) -> Option<NoPromise> {
+    let t = talk(w, s)?;
+    if can_promise_now(w, s) {
+        return None;
+    }
+    if t.transfer {
+        let (held, _) = portal::promised(w, t.id)?;
+        let what = match held {
+            0 => "a starting job".to_string(),
+            1 => "a real role".to_string(),
+            _ => usage_words(w, t.id, t.j),
+        };
+        let said = if kind == "usage" { Some(2) } else { transfer_kind(kind) };
+        return Some(NoPromise::Held { same: said == Some(held), what });
+    }
+    if let Some(held) = pledge::on_case(w, t.i, t.j) {
+        let what = match held {
+            pledge::Kind::Usage => usage_words(w, t.id, t.j),
+            k => k.words(w.people[t.i].player.position),
+        };
+        let said = if kind == "usage" { Some(pledge::Kind::Usage) } else { hs_kind(kind) };
+        return Some(NoPromise::Held { same: said == Some(held), what });
+    }
+    if t.at == Where::Message {
+        return Some(NoPromise::Message);
+    }
+    Some(NoPromise::NoOffer)
+}
+
+/// A usage promise on his file in words ("how you'd use him" when its term
+/// is gone).
+fn usage_words(w: &World, id: u32, j: usize) -> String {
+    pledge::usage_on(w, id, j).map_or_else(|| "how you'd use him".to_string(), |u| u.words())
+}
+
 /// How far he would believe a promise of this kind ("start", "role",
 /// "position", "early_chance", "no_redshirt"), before you make it (the
 /// voice says how he takes it). A transfer's start or role is read as

@@ -710,6 +710,10 @@ pub struct Turn {
     /// condition, as it will be logged (the bug of 2026-12-12): "Heard as"
     /// names it.
     pub promised_words: Vec<String>,
+    /// Each promise this line said again, in words: one he holds from you
+    /// already, so nothing new is made ("Heard as": "a promise you've
+    /// already made"; Hayden Sowder II's transfer call, 2026-12-12).
+    pub repeated: Vec<String>,
     /// Your yes (true) or no (false) to what he asked for on his last line
     /// when no counter or room question was on the table (talk direction
     /// item 25): "Heard as" names it.
