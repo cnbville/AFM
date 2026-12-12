@@ -120,6 +120,7 @@ impl SetVoice {
             released: self.released.clone(),
             could: Vec::new(),
             could_most: 0,
+            on_hand: Vec::new(),
             ending: String::new(),
             weighed: Vec::new(),
             heard: Vec::new(),

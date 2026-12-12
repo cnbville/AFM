@@ -463,6 +463,10 @@ pub struct VoiceCard {
     pub could: Vec<String>,
     /// About how many of them he'd tell at once (`ear::Say::most`).
     pub could_most: u8,
+    /// What a staff man knows of the players the line named, off his own
+    /// staff's books (NIL item 3, `ear::Say::on_hand`): his to speak to
+    /// when it bears on the line, never to recite.
+    pub on_hand: Vec<String>,
     /// This line ends the talk on its time (`cards::ending`): his answer,
     /// then his goodbye. Empty while the talk goes on.
     pub ending: String,

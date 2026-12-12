@@ -1036,3 +1036,7 @@ mod direction_tests;
 #[cfg(test)]
 #[path = "plan_tests.rs"]
 mod plan_tests;
+
+#[cfg(test)]
+#[path = "staff_nil_tests.rs"]
+mod staff_nil_tests;

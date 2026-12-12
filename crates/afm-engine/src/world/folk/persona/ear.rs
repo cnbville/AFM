@@ -461,6 +461,10 @@ pub struct Say {
     /// (`home::how_many`): the voice's guide, and what is kept when the
     /// voice can't say which it used.
     pub most: u8,
+    /// What he knows of the men this line named that he can speak to if it
+    /// comes up, never recite (NIL item 3, Cain 2026-12-12): a staff man's
+    /// read of a player's deal off his own staff's books.
+    pub on_hand: Vec<String>,
 }
 
 /// One thing he could tell you of his life (talk direction lane TD5): who
