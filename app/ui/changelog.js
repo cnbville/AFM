@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.991", date: "12 Dec", title: "A deal that asks something back, and bring his recruits (talk direction TD8)",
+    notes: [
+      "When you hire a coach away from another school, you can now ask him to bring his recruits, or make it the condition of the job, and he answers like the man he is.",
+      "\"The coordinator job is yours if the kid comes with you\" is heard as one deal: a driven coach takes it, a loyal one takes the job and turns down the condition.",
+      "A coach who agrees pushes his commits to follow him once he's on your staff.",
+      "Some coaches start working their kids before they leave, and their school can find out and fire them.",
+      "Whether he delivered shows up the next time you talk to him.",
+    ],
+  },
+  {
     v: "0.2.990", date: "12 Dec", title: "Talk direction TD10: football's voice (yes sir, owning the ask, his fire)",
     notes: [
       "Your players and young coaches now talk to you like football people talk to their head coach: a \"yes sir\" when you tell them something, owning what you ask, and their fire coming through.",

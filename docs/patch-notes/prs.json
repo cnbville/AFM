@@ -1442,6 +1442,20 @@
   "title": "Docs: talk direction TD13 built",
   "tldr": "Docs after talk direction TD13 (PR 1118) merged: read-first item 50 and decisions section 48 say it's built, its row leaves the agreed-not-built queue, and two gaps go in GAPS.md (AI staffs don't run the grades rule; a held man's quit-class chance halves at…"
  },
+ "1124": {
+  "auto": false,
+  "bullets": [
+   "\"The coordinator job is yours if the kid comes with you\" is heard as one deal: a driven coach takes it, a loyal one takes the job and turns down the condition.",
+   "A coach who agrees pushes his commits to follow him once he's on your staff.",
+   "Some coaches start working their kids before they leave, and their school can find out and fire them.",
+   "Whether he delivered shows up the next time you talk to him."
+  ],
+  "h": "0d4768ecbe49",
+  "look": "an interview with an assistant from a school whose recruits you want.",
+  "players": true,
+  "title": "A deal that asks something back, and bring his recruits (talk direction TD8)",
+  "tldr": "When you hire a coach away from another school, you can now ask him to bring his recruits, or make it the condition of the job, and he answers like the man he is."
+ },
  "1125": {
   "auto": true,
   "bullets": [],

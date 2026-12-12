@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.991 (12 Dec, shipped): a deal that asks something back, and bring his recruits (talk direction TD8) (PR #1124)
+**TLDR:** When you hire a coach away from another school, you can now ask him to bring his recruits, or make it the condition of the job, and he answers like the man he is.
+- "The coordinator job is yours if the kid comes with you" is heard as one deal: a driven coach takes it, a loyal one takes the job and turns down the condition. (PR #1124)
+- A coach who agrees pushes his commits to follow him once he's on your staff. (PR #1124)
+- Some coaches start working their kids before they leave, and their school can find out and fire them. (PR #1124)
+- Whether he delivered shows up the next time you talk to him. (PR #1124)
+- Value tables measured again: FBS, FCS, NFL, HS on engine 6995e65 [skip ci]
+- Look at: an interview with an assistant from a school whose recruits you want. (PR #1124)
+
 ## 0.2.990 (12 Dec, shipped): talk direction TD10: football's voice (yes sir, owning the ask, his fire) (PR #1128)
 **TLDR:** Your players and young coaches now talk to you like football people talk to their head coach: a "yes sir" when you tell them something, owning what you ask, and their fire coming through.
 - Players and young assistants answer your asks and orders with "yes sir" about as often as real ones do, more from Southern men, never every line. (PR #1128)
