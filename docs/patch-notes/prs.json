@@ -1497,6 +1497,19 @@
   "title": "Talk direction TD10: football's voice (yes sir, owning the ask, his fire)",
   "tldr": "Your players and young coaches now talk to you like football people talk to their head coach: a \"yes sir\" when you tell them something, owning what you ask, and their fire coming through."
  },
+ "1129": {
+  "auto": false,
+  "bullets": [
+   "Your head coach, coordinators and director of player personnel know every player's deal: the money, the years, the buyout and the split between revenue share and collective.",
+   "Position coaches know their own room's pay.",
+   "Name a player in a talk with your staff and his deal is on their mind when it matters."
+  ],
+  "h": "8af8b53a019b",
+  "look": "ask your offensive coordinator what your starting quarterback makes.",
+  "players": true,
+  "title": "Your staff knows your players' NIL",
+  "tldr": "Your coaches now know what your own players are paid. Ask a coordinator or your personnel director about a man's NIL and they answer from the books."
+ },
  "318": {
   "auto": true,
   "bullets": [],
