@@ -470,6 +470,19 @@ impl Resolving for Conversation<'_> {
         // takes it off the table. With no counter of his on the table, a yes
         // takes up the ask his last line raised.
         let (acts, accepted) = answers(w, him, &open, reading, &mut t);
+        // A man of ours this line names: a staff man who sees his deal has
+        // it on hand to speak to (NIL item 3, Cain 2026-12-12), whatever
+        // the line asks about him. Asked about his money outright, the
+        // answer below releases it.
+        for id in named_players(&acts) {
+            let Some(i) = crate::world::folk::person(w, id) else { continue };
+            for x in knowing::deal_known(w, voice, i) {
+                let line = format!("{}: {x}", w.people[i].name);
+                if !t.say.on_hand.contains(&line) {
+                    t.say.on_hand.push(line);
+                }
+            }
+        }
         for act in &acts {
             match act {
                 // An open floor has nothing to look up: never "he doesn't
@@ -2518,6 +2531,26 @@ fn home_turn(
         t.say.could.extend(a.new.into_iter().map(|(key, words)| super::ear::Could { who: him, key, words }));
     }
     true
+}
+
+/// The players a line names: whom it asks about, claims about, asks to
+/// keep quiet, brings in or sends out.
+fn named_players(acts: &[Act]) -> Vec<u32> {
+    let mut v = Vec::new();
+    for a in acts {
+        let id = match a {
+            Act::Question { about: Some(Them::Player(x)), .. }
+            | Act::KeepQuiet(Some(Them::Player(x)))
+            | Act::BringIn(Them::Player(x))
+            | Act::AskToLeave(Them::Player(x)) => Some(*x),
+            Act::Claim(st) => st.about,
+            _ => None,
+        };
+        if let Some(x) = id.filter(|x| !v.contains(x)) {
+            v.push(x);
+        }
+    }
+    v
 }
 
 /// His answer about his own life when nothing's stored on it: no news.

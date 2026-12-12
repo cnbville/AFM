@@ -57,6 +57,14 @@ pub struct Stand {
     pub hs_coach: bool,
     /// His agent.
     pub agent: bool,
+    /// Sees his own staff's books (NIL item 1, Cain 2026-12-12): his head
+    /// coach, a coordinator, the general manager, the director of player
+    /// personnel or the cap manager where he plays or signed. Every deal
+    /// his school and collective made him is theirs to know.
+    pub books: bool,
+    /// His position coach where he plays or signed (NIL item 2): his own
+    /// room's pay.
+    pub room_pay: bool,
     /// His team's trainer.
     pub trainer: bool,
     /// His school's academic staff.
@@ -122,6 +130,16 @@ pub fn stand(w: &World, him: Them, i: usize) -> Stand {
         Them::Coach(c) => {
             let ct = makeup::coach_team(w, c);
             s.coach = team.is_some() && ct == team;
+            if ct.is_some() && signed_with(w, i, ct) {
+                use crate::world::coach::Role as Cr;
+                match w.coaches.get(c).and_then(|x| x.job).map(|j| j.role) {
+                    Some(Cr::HeadCoach | Cr::OffensiveCoordinator | Cr::DefensiveCoordinator) => s.books = true,
+                    Some(Cr::PositionCoach(g)) => {
+                        s.room_pay = g == crate::world::coach::Group::of(p.player.position);
+                    }
+                    None => {}
+                }
+            }
             if s.coach {
                 let g = crate::world::coach::Group::of(p.player.position);
                 s.position_coach = w
@@ -141,11 +159,27 @@ pub fn stand(w: &World, him: Them, i: usize) -> Stand {
             s.trainer = ours && r.role == R::Trainer;
             s.academic = ours && r.role == R::Academic;
             s.coach = ours && matches!(r.role, R::Strength);
+            s.books = signed_with(w, i, Some(r.team))
+                && matches!(
+                    (r.team, r.role),
+                    (Team::Nfl(_), R::Gm | R::CapManager | R::Personnel) | (Team::College(_), R::Personnel)
+                );
         }
         Them::Agent(a) => s.agent = p.pro.as_ref().and_then(|c| c.agent) == Some(a),
         _ => {}
     }
     s
+}
+
+/// Whether the player at `i` is the team's own: on its roster now, or a
+/// recruit who signed with it (his deal is the staff's from the day he
+/// signs).
+fn signed_with(w: &World, i: usize, team: Option<Team>) -> bool {
+    let Some(team) = team else { return false };
+    let p = &w.people[i];
+    makeup::team_of(w, i) == Some(team)
+        || matches!(team, Team::College(c) if p.stage != Stage::College
+            && p.cal.signed.as_ref().is_some_and(|s| s.program == c))
 }
 
 /// His eye for a fact about someone else (3.1): a teammate's is his
@@ -592,8 +626,24 @@ fn pitches(w: &World, i: usize, about: Option<Them>, m: &Makeup, s: &Stand) -> V
 }
 
 /// A recruit's or a player's money (3.1: NIL offers, known to him, his
-/// decider and his agent).
+/// decider and his agent). His own staff knows the deal it made him to the
+/// dollar (NIL items 1 and 2, Cain 2026-12-12: "my own coaches not knowing
+/// the NIL of our own players"): the head coach, the coordinators and the
+/// front office every man's, a position coach his own room's. Before it no
+/// coach knew any of it, and the voice made a figure up or had none.
 fn nil(w: &World, i: usize, about: Option<Them>, m: &Makeup, s: &Stand) -> Vec<Known> {
+    let mut v: Vec<Known> = if (s.books || s.room_pay) && !s.own {
+        deal_words(w, i).into_iter().map(|x| k(Topic::Nil, about, Source::Job, BOOKS_EYE, x)).collect()
+    } else {
+        Vec::new()
+    };
+    // A coach who is also his father keeps his family's read too.
+    v.extend(nil_own(w, i, about, m, s));
+    v
+}
+
+/// His own side's read of his money: him, his family, his agent.
+fn nil_own(w: &World, i: usize, about: Option<Them>, m: &Makeup, s: &Stand) -> Vec<Known> {
     let p = &w.people[i];
     let from = if s.own {
         Source::Himself
@@ -614,6 +664,81 @@ fn nil(w: &World, i: usize, about: Option<Them>, m: &Makeup, s: &Stand) -> Vec<K
         v.push(k(Topic::Nil, about, from, eye(m, s), format!("makes about ${:.0} a year in NIL", p.nil_income)));
     }
     v
+}
+
+/// The eye on a figure read off the staff's own books: sure, not a read.
+const BOOKS_EYE: f64 = 20.0;
+
+/// His deal with the team, in the staff's words: what it pays and from
+/// which pot, the kind of deal, its years and buyout, what July paid him
+/// and his own brand deals as reported to the school (every deal over
+/// $600 is reported under the House settlement). A man with no deal is
+/// one too: "nothing from us".
+pub fn deal_words(w: &World, i: usize) -> Vec<String> {
+    use super::terms::money_words as usd;
+    use crate::world::nil_bid::DealKind;
+    let p = &w.people[i];
+    let mut v = Vec::new();
+    let year = crate::world::nil_bid::deal_year(w.today);
+    if let Some(d) = p.cal.nil_deal.filter(|d| d.last() >= year) {
+        let kind = match d.kind {
+            DealKind::Signed => "the deal he signed as a recruit",
+            DealKind::Transfer => "the deal he took to come here as a transfer",
+            DealKind::Keep => "the deal we offered him in December to stay",
+        };
+        let years = if d.contract() {
+            let left = (d.last() - d.year.max(year) + 1).max(1);
+            format!(
+                "a multi-year deal paid each July 1 through {}, {left} year{} left; if he leaves, the school that takes him owes us half of what's left, {}",
+                d.last(),
+                if left == 1 { "" } else { "s" },
+                usd(d.buyout())
+            )
+        } else {
+            format!("a one-year deal, paid July 1, {}", d.year)
+        };
+        v.push(format!(
+            "his deal with us: {} a year from the revenue share and the collective, {kind}, {years}",
+            usd(d.amount)
+        ));
+    }
+    if let Some((offer, _)) = p.cal.nil_keep.filter(|_| !p.cal.nil_deal.is_some_and(|d| d.kind == DealKind::Keep)) {
+        v.push(format!("we offered him {} a year in December to stay", usd(offer)));
+    }
+    let paid = p.nil_paid();
+    if paid > 0.0 && p.stage == Stage::College {
+        let school = (p.cal.nil_school as f64).clamp(0.0, paid);
+        let coll = paid - school;
+        let split = match (school > 0.0, coll > 0.0) {
+            (true, true) => {
+                format!(": {} of it the school's revenue share, {} from the collective", usd(school), usd(coll))
+            }
+            (true, false) => ", all of it the school's revenue share".to_string(),
+            _ => ", all of it from the collective".to_string(),
+        };
+        v.push(format!("last July 1 he was paid {}{split}", usd(paid)));
+    }
+    if p.brand > 0.0 && p.stage == Stage::College {
+        v.push(format!("his own brand deals, as reported to the school: about {} a year", usd(p.brand as f64)));
+    }
+    if p.cal.nil_buyout > 0.0 {
+        v.push(format!("he's in the portal: the school that takes him owes us a buyout of {}", usd(p.cal.nil_buyout)));
+    }
+    if v.is_empty() && matches!(p.stage, Stage::College) {
+        v.push("no deal with us: nothing from the revenue share or the collective".into());
+    }
+    v
+}
+
+/// What the staff man `him` knows of the deal of the player at `i`, for his
+/// card when the man comes up in a talk (NIL item 3): empty unless he sees
+/// that deal (`Stand::books`, `Stand::room_pay`).
+pub fn deal_known(w: &World, him: Them, i: usize) -> Vec<String> {
+    let s = stand(w, him, i);
+    if s.own || !(s.books || s.room_pay) {
+        return Vec::new();
+    }
+    deal_words(w, i)
 }
 
 /// His grades as a band (hidden: the grade point average is a gate).
