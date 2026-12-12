@@ -133,6 +133,26 @@ pub fn seasons_left(p: &Person, division: Division, season: i32) -> u32 {
     seasons_allowed(season, division).saturating_sub(p.college_seasons).min(clock)
 }
 
+/// The first season not yet counted against anyone's eligibility: this
+/// football year's until it is counted (January 2, or a January 1 career's
+/// first morning: `counted_on`), then the next. The football year itself
+/// turns only after the Super Bowl, so from the count to then `w.year` is a
+/// season already played: every screen that says what a player has left
+/// reads it from here, not from `w.year`.
+pub fn next_season(w: &super::World) -> i32 {
+    if counted_on(w, w.year).is_some() { w.year + 1 } else { w.year }
+}
+
+/// Whether a college player has no season left to play: every season his
+/// division gives him used, or his five-year clock run out, from the next
+/// season he could play on (the engine's own read, `college::no_season_left`,
+/// once the season is counted). He stays on the roster until he leaves, and
+/// the screens mark him in red (Cain 2026-12-12: "players that have no more
+/// eligiblity left to be marked red").
+pub fn out_of_eligibility(w: &super::World, p: &Person) -> bool {
+    p.stage == Stage::College && seasons_left(p, division_of(p, &w.programs), next_season(w)) == 0
+}
+
 /// The last season his five-year clock allows: five seasons from the fall
 /// after his class, plus the years it stopped and the years added.
 pub fn clock_last(p: &Person) -> i32 {

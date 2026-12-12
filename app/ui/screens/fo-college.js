@@ -953,7 +953,7 @@ screens.nil_desk = async () => {
   const cols = [
     { k: "name", t: "Player", l: true, f: (r) => `${playerLink(r.id, r.name)}${r.inherited ? ' <span class="st-pill" title="The old staff\'s deal: it stands until you set your own number">Old staff\'s</span>' : ""}` },
     { k: "pos", t: "Pos", l: true },
-    { k: "cls", t: "Class", l: true, v: (r) => classRank(r.cls) },
+    { k: "cls", t: "Class", l: true, v: (r) => classRank(r.cls), f: (r) => clsOf(r) },
     { k: "left", t: "Yrs left" },
     { k: "role", t: "Role", l: true, v: (r) => r.role || "", f: (r) => esc(r.role || "-") },
     { k: "read", t: "Read", v: (r) => mid(r.read), f: (r) => range(r.read, null, { p: r.id, k: "ovr" }) },

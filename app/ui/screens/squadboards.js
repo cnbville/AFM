@@ -446,7 +446,7 @@ function sbSpotPanel(x, s, k) {
     const ready = i === 0 ? "Starter" : m.ready;
     const drag = s.controls ? ` data-drag="1" data-pid="${m.id}" data-pos="${esc(m.pos)}" data-name="${esc(m.name)}" title="Drag ${esc(m.name)} onto a spot"` : "";
     const cfOn = sbClass();
-    return `<div class="sb-dr ${i === 0 ? "first" : ""} ${s.controls ? "" : "sb-lock"} ${cfOn !== "ALL" ? (m.grp === cfOn ? "sb-cf-hit" : "sb-cf-dim") : ""}"${cellAt(i)}${drag}><span class="sb-di">${i + 1}</span><span class="sb-dn">${playerLink(m.id, m.name, "Development")}${sbStar(m)}${hurt}<small>${esc(m.class)} · <span class="${/Needs|Out|Redshirt/.test(ready) ? "sb-warn" : ""}">${esc(ready)}</span>${m.pos !== s.pos ? ` · plays ${esc(m.pos)}` : ""}</small></span>${range(m.read, null, { p: m.id, k: "ovr" })}${up}</div>`;
+    return `<div class="sb-dr ${i === 0 ? "first" : ""} ${s.controls ? "" : "sb-lock"} ${cfOn !== "ALL" ? (m.grp === cfOn ? "sb-cf-hit" : "sb-cf-dim") : ""}"${cellAt(i)}${drag}><span class="sb-di">${i + 1}</span><span class="sb-dn">${playerLink(m.id, m.name, "Development")}${sbStar(m)}${hurt}<small>${clsOf(m)} · <span class="${/Needs|Out|Redshirt/.test(ready) ? "sb-warn" : ""}">${esc(ready)}</span>${m.pos !== s.pos ? ` · plays ${esc(m.pos)}` : ""}</small></span>${range(m.read, null, { p: m.id, k: "ovr" })}${up}</div>`;
   }).join("");
   const coach = d && d.coach ? `<div class="sb-coach"><span class="sb-ci">${esc(String(d.coach.name || "?").split(" ").map((w) => w[0]).slice(0, 2).join(""))}</span><div><div class="sb-cn">${d.coach.you ? "You" : coachLink(d.coach.id, d.coach.name || "")}, ${esc(d.coach.title)}</div><p>${esc(d.note)}</p></div></div>` : "";
   return `<span class="sb-bignum" aria-hidden="true">${p.num != null ? p.num : ""}</span>
@@ -622,7 +622,7 @@ screens.roster = async (a) => {
 function sbPips(y) {
   if (!y || !y.n) return `<span class="sb-dim">${esc((y && y.words) || "")}</span>`;
   const pips = Array.from({ length: y.n }, (_, i) => `<i class="${i < y.done ? "on" : ""}"></i>`).join("");
-  return `<span class="sb-pips" title="${esc(y.left || "")}">${pips}</span><small>${esc(y.words)}</small>`;
+  return `<span class="sb-pips" title="${esc(y.left || "")}">${pips}</span><small>${y.spent ? `<span class="spent" title="${esc(y.left || "")}">${esc(y.words)}</span>` : esc(y.words)}</small>`;
 }
 function sbSpark(last6) {
   const W = 92, H = 24;
@@ -664,7 +664,7 @@ function sbRosterPanel(r, x) {
   const keys = (r.keys || []).map((q, i) => `<div class="sb-kr"><span>${esc(q.label)}</span>${range(q.read, null, { p: r.id, k: r["k" + i + "_key"] })}</div>`).join("");
   const line = r.line ? `<div class="sb-sec"><span class="sb-lbl">${r.line.year === x.season ? "This season" : `${r.line.year} season`}</span><p class="sb-big">${esc(r.line.line)}</p><small class="sb-dim">${r.line.games != null ? sbPlural(r.line.games, "game") : ""} · ${esc(r.line.level || "")}</small></div>` : `<div class="sb-sec"><span class="sb-lbl">This season</span><p class="sb-dim">No games yet.</p></div>`;
   return `<span class="sb-bignum" aria-hidden="true">${r.num != null ? r.num : ""}</span>
-    <div class="sb-ph"><span class="sb-lbl gold">${esc(r.pos)} · ${esc(r.class_full || r.class)}${r.num != null ? " · #" + r.num : ""}</span><span class="sb-first">${esc(first)}</span><span class="sb-last">${esc(rest.join(" "))}</span><span class="sb-meta">${esc(r.ht)}, ${r.wt} lb · ${esc(r.home)}</span></div>
+    <div class="sb-ph"><span class="sb-lbl gold">${esc(r.pos)} · ${clsOf(r, r.class_full || r.class)}${r.num != null ? " · #" + r.num : ""}</span><span class="sb-first">${esc(first)}</span><span class="sb-last">${esc(rest.join(" "))}</span><span class="sb-meta">${esc(r.ht)}, ${r.wt} lb · ${esc(r.home)}</span></div>
     <div class="sb-card"><span class="sb-lbl">Staff read</span><div class="sb-hero2"><b>${r.ovr ? sbMid(r.ovr) : "–"}</b>${range(r.ovr, "his position coach", { p: r.id, k: "ovr" })}</div>${sbBand(r.ovr, null, sbFloor(x.rows.map((q) => (q.ovr ? q.ovr[0] : null))))}</div>
     <div class="sb-sec"><span class="sb-lbl">What matters at ${esc(r.pos)}</span>${keys}</div>
     <div class="sb-cells"><div><span class="sb-lbl">Snaps</span><b>${r.snaps_pct != null ? r.snaps_pct + "%" : "–"}</b></div><div><span class="sb-lbl">${esc(m.label || "Money")}</span><b>${sbMoney(r) || "–"}</b></div><div><span class="sb-lbl">Health</span><b class="${r.health !== "full" ? "sb-warn" : ""}">${r.health === "out" ? "Out" : r.health === "limited" ? "Limited" : "Full"}</b></div><div><span class="sb-lbl">Morale</span><b class="${r.unhappy ? "sb-warn" : ""}">${esc(r.mood)}</b></div></div>

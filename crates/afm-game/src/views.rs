@@ -592,6 +592,12 @@ pub(crate) fn class_text(w: &World, p: &Person) -> String {
     }
 }
 
+/// Whether he has no college eligibility left (`eligibility::out_of_eligibility`):
+/// every screen that lists him shows his class in red (Cain 2026-12-12).
+pub(crate) fn spent(w: &World, p: &Person) -> bool {
+    afm_engine::world::eligibility::out_of_eligibility(w, p)
+}
+
 pub(crate) fn level_of(w: &World, p: &Person) -> Level {
     match p.stage {
         Stage::Pro => Level::NFL,
@@ -752,7 +758,7 @@ pub(crate) fn row(w: &World, k: usize, t: TeamRef, own: bool, reader: u64) -> Va
         "pos": pos.name(),
         "group": unit(pos),
         "age": p.age_on(w.today),
-        "class": class_text(w, p),
+        "class": class_text(w, p), "spent": crate::views::spent(w, p),
         "ht": ft_in(body_now(&p.player).height),
         "wt": body_now(&p.player).weight.round(),
         "stars": p.stars,
@@ -2829,7 +2835,7 @@ pub fn player(w: &World, id: u32) -> Result<Value, String> {
     } else {
         Vec::new()
     };
-    Ok(json!({
+    let mut v = json!({
         "id": id,
         "name": p.name,
         "pos": pos.name(),
@@ -2877,7 +2883,10 @@ pub fn player(w: &World, id: u32) -> Result<Value, String> {
         "notes": notes,
         "stories": p.notes.iter().rev().take(20).collect::<Vec<_>>(),
         "left": left_lines(w, id),
-    }))
+    });
+    // His class in red once he has no college eligibility left (`spent`).
+    v["spent"] = json!(spent(w, p));
+    Ok(v)
 }
 
 /// Each time he left a program of yours by the portal, newest first: the
