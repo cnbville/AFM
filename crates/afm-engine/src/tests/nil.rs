@@ -1425,3 +1425,54 @@ fn screen_reads_are_fresh() {
     }
     assert!(reads > 0, "the screens read our college players from the kept list");
 }
+
+/// A transfer reads his would-be teammates as he can see them (Cain
+/// 2026-12-12, "use what's visible"): a man who has never played in college
+/// by what men of his stars showed in their first season at his level and
+/// spot, one who sat last season by the last season he played, never by
+/// his ratings.
+#[test]
+fn an_unproven_teammate_is_read_by_what_shows_not_his_ratings() {
+    use crate::player::{Level, OptF64, PlayingTime as R};
+    use crate::positions::Position as P;
+    use crate::world::nil_bid::{Unproven, market_read};
+    let (mut w, j) = college(true);
+    let roster = w.programs[j].roster.clone();
+    for &i in &roster {
+        let p = &mut w.people[i];
+        p.player.history.clear();
+        p.last_performance = OptF64::NONE;
+    }
+    // Six 4-star and six 2-star receivers in their first season of play.
+    for (n, &i) in roster.iter().take(12).enumerate() {
+        let (stars, play) = if n < 6 { (4, 70.0 + n as f64) } else { (2, 60.0 + (n - 6) as f64) };
+        let p = &mut w.people[i];
+        p.player.position = P::WR;
+        p.stars = stars;
+        p.player.history = vec![season_row(Level::HS, R::Starter, 90.0), season_row(Level::FBS, R::Backup, play)];
+        p.last_performance = OptF64::some(play);
+    }
+    // Three who haven't played in college: two 4-stars, a 2-star.
+    let unseen: Vec<usize> = roster[12..15].to_vec();
+    for (n, &i) in unseen.iter().enumerate() {
+        let p = &mut w.people[i];
+        p.player.position = P::WR;
+        p.stars = if n < 2 { 4 } else { 2 };
+        let mut sat = season_row(Level::FBS, R::Backup, 0.0);
+        sat.performance = OptF64::NONE;
+        p.player.history = vec![season_row(Level::HS, R::Starter, 90.0), sat];
+    }
+    let u = Unproven::read(&w);
+    let read = |w: &World, i: usize| market_read(w, &w.people[i], &u);
+    assert_eq!(read(&w, unseen[0]), 73.0, "the middle first season of the 4-stars");
+    assert_eq!(read(&w, unseen[2]), 63.0, "the middle first season of the 2-stars");
+    // Two 4-stars with different ratings read the same: his ratings are hidden.
+    let (a, b) = (w.people[unseen[0]].player.overall(), w.people[unseen[1]].player.overall());
+    assert_eq!(read(&w, unseen[0]), read(&w, unseen[1]), "ratings {a} and {b} read alike");
+    // One who sat last season: the last college season he played.
+    let i = unseen[1];
+    let mut sat = season_row(Level::FBS, R::Backup, 0.0);
+    sat.performance = OptF64::NONE;
+    w.people[i].player.history = vec![season_row(Level::FBS, R::Starter, 66.0), sat];
+    assert_eq!(read(&w, i), 66.0);
+}

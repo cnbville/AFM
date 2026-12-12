@@ -447,7 +447,7 @@ fn portal(w: &World, i: usize, road: Road, f: &mut Vec<Factor>) {
     let from = w.programs[c].division;
     let pos = p.player.position;
     // hidden: the market's read is a gate only, never a number in his words.
-    let read = crate::world::nil_bid::season_read(w, p).unwrap_or(p.player.overall()) - off(from);
+    let read = crate::world::nil_bid::market_read_one(w, p) - off(from);
     let beats = |tier: u8, d: Division| {
         norms::marks(w, Pool::College(tier), pos, Rated::Overall).map(|m| m.below(read + off(d)))
     };
