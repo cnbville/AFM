@@ -710,6 +710,7 @@ screens.roster = async (a) => {
     { k: "stars", t: "★", tip: "Recruiting stars", f: (r) => (r.stars ? "★".repeat(r.stars) : '<span class="muted">-</span>') },
     { k: "ovr", t: "Rating", div: true, tip: "Your staff's read of his play now, as a range", v: (r) => mid(r.ovr), f: (r) => range(r.ovr, null, { p: r.id, k: "ovr" }) },
     { k: "yours", t: "Yours", tip: "Your own read: what you have seen of him yourself", v: (r) => mid(r.yours), f: (r) => yourRange(r.yours, undefined, { p: r.id, k: "ovr" }) },
+    myStarsCol(true),
     { k: "mood", t: "Mood", l: true },
     { k: "status", t: "Status", l: true, f: (r) => (r.status ? `<span class="dot ${/Injur|Susp|ineligible/.test(r.status) ? "bad" : "warn"}"></span>${esc(r.status)}` : '<span class="muted">Available</span>') },
   ];
@@ -726,7 +727,7 @@ screens.roster = async (a) => {
     ${table("roster", allCols, rows, {
       groupBy: (r) => r.pos,
       // The quick filter's columns sit in the Player group, after his class.
-      groups: [{ t: "Player", span: 4 + allCols.length - cols.length }, { t: "Body · measured", span: 4, div: true }, { t: "Opinion", who: x.mine ? "your position coaches" : "public", span: 3, div: true }],
+      groups: [{ t: "Player", span: 4 + allCols.length - cols.length }, { t: "Body · measured", span: 4, div: true }, { t: "Opinion", who: x.mine ? "your position coaches" : "public", span: 4, div: true }],
       empty: qfOn(qs, qfields) ? qfEmpty(base, qs, qfields) : undefined,
     })}
   </div></div>`;

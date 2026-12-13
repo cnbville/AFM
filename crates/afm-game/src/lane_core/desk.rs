@@ -467,6 +467,7 @@ pub fn my_players(w: &World) -> Value {
                 "then": l.map(|l| json!({ "date": views::date_text(l.since), "read": if l.read.1 > 0 { json!([l.read.0, l.read.1]) } else { Value::Null }, "stars": l.stars, "how": l.how })),
                 "note": w.notes_on(id).last().map(|n| n.text.clone()),
                 "notes": w.notes_on(id).len(),
+                "my_stars": w.my_stars(id),
                 "status": views::status_text(w, p),
             }))
         })

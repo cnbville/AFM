@@ -769,6 +769,8 @@ pub(crate) fn row(w: &World, k: usize, t: TeamRef, own: bool, reader: u64) -> Va
         "mood": mood_words(p),
         "starter": starter,
         "notes": notes,
+        "my_stars": w.my_stars(id),
+        "my_stars": w.my_stars(p.player.id),
     })
 }
 
@@ -2883,6 +2885,7 @@ pub fn player(w: &World, id: u32) -> Result<Value, String> {
         "pro": pro,
         "offers": offers,
         "notes": notes,
+        "my_stars": w.my_stars(id),
         "stories": p.notes.iter().rev().take(20).collect::<Vec<_>>(),
         "left": left_lines(w, id),
     });
