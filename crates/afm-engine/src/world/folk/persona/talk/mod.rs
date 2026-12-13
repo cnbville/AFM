@@ -801,7 +801,22 @@ impl Resolving for Conversation<'_> {
                                 if let Ok(shape) = folk::parts::build(w, &c, &d) {
                                     let what = shape.plain.trim_start_matches("that ").to_string();
                                     if crowd {
-                                        t.settled.push(format!("the coach promised the room {what}"));
+                                        // The room's take on it, man by man
+                                        // (Cain 2026-12-13, item 6).
+                                        let answered = floor.as_ref().and_then(|f| f.answered());
+                                        let room_what = room_take(
+                                            w,
+                                            room,
+                                            answered.as_ref(),
+                                            him,
+                                            self.said.scene,
+                                            p,
+                                            &self.said.words,
+                                            &mut t,
+                                        )
+                                        .unwrap_or(what);
+                                        t.settled.push(format!("the coach promised the room {room_what}"));
+                                        t.promised_words.push(room_what);
                                     } else {
                                         let (b, why) = match c.to {
                                             talks::PromiseTo::Player(_) => {
@@ -905,7 +920,26 @@ impl Resolving for Conversation<'_> {
                                 t.settled.push(format!("the coach promised you {what}"));
                                 t.promised_words.push(what);
                             }
-                            _ => t.settled.push(format!("the coach promised the room {}", folk::plain(words))),
+                            // The room takes it man by man, on the same
+                            // belief as a promise to one of them alone (Cain
+                            // 2026-12-13, item 6): before, the voice heard
+                            // nothing and fell back on "we'll see".
+                            _ => {
+                                let answered = floor.as_ref().and_then(|f| f.answered());
+                                let what = room_take(
+                                    w,
+                                    room,
+                                    answered.as_ref(),
+                                    him,
+                                    self.said.scene,
+                                    p,
+                                    &self.said.words,
+                                    &mut t,
+                                )
+                                .unwrap_or_else(|| folk::plain(words));
+                                t.settled.push(format!("the coach promised the room {what}"));
+                                t.promised_words.push(what);
+                            }
                         }
                     }
                     promise_k += 1;
@@ -2320,6 +2354,143 @@ pub fn promise_take(w: &World, him: Them, what: &str, belief: f64, why: Option<S
         out.push("He wants it in writing.".into());
     }
     out
+}
+
+/// A man's take on a promise: in his words, his belief, why he doubts it.
+type Take = (String, f64, Option<String>);
+
+/// One man's take on a promise said to a room he's in: the promise in his
+/// words, his belief in it and why he doubts it, by the same parts as the
+/// promise each man gets when it is logged (`apply`), so the room's take is
+/// what the ledger holds. None when it has no home with him.
+fn man_take(w: &World, x: Them, scene: u32, p: &PromiseRead, words: &str) -> Option<Take> {
+    if p.fact.is_some() {
+        let (c, d) = fact_draft(w, x, scene, p, words, true).ok()?;
+        let shape = folk::parts::build(w, &c, &d).ok()?;
+        let what = shape.plain.trim_start_matches("that ").to_string();
+        return Some(match c.to {
+            talks::PromiseTo::Player(_) => {
+                let team = folk::Team::seat(w);
+                (
+                    what,
+                    folk::parts::belief(w, c.to, team, &shape, d.written),
+                    folk::parts::doubt(w, c.to, team, &shape, d.written),
+                )
+            }
+            _ => {
+                let trust = f64::from(trust_of(w, x));
+                (what, folk::promise::belief_word(w, trust), folk::doubt::word(w, trust))
+            }
+        });
+    }
+    match promise_home(w, x, p)? {
+        Home::Player(pid) => match talks::typed_belief(w, pid, p) {
+            Some((k, b)) => {
+                Some((talks::typed_words(w, pid, p).unwrap_or_else(|| k.words()), b, talks::typed_doubt(w, pid, p)))
+            }
+            None => {
+                let i = folk::person(w, pid)?;
+                Some((folk::plain(words), folk::promise::belief_plain(w, i), folk::doubt::plain(w, i)))
+            }
+        },
+        Home::To(_, k) => {
+            let trust = f64::from(trust_of(w, x));
+            Some((k.words(), folk::promise::belief_word(w, trust), folk::doubt::word(w, trust)))
+        }
+    }
+}
+
+/// A promise said to a room (Cain 2026-12-13, item 6 of the promise
+/// proposal): every man it covers (`floor::covers`, as `apply` logs it)
+/// takes it on his own belief, and the room's take goes on the card for the
+/// man who answers for them (`room_words`). One man named in the room takes
+/// it as he would alone (`promise_take`). Returns the promise in words, the
+/// answering man's if it covers him.
+#[allow(clippy::too_many_arguments)]
+fn room_take(
+    w: &World,
+    room: &Room,
+    answered: Option<&super::floor::Answered>,
+    him: Them,
+    scene: u32,
+    p: &PromiseRead,
+    words: &str,
+    t: &mut Turn,
+) -> Option<String> {
+    let mut p = p.clone();
+    if p.kind != "ahead_of" {
+        p.against = None;
+    }
+    let men: Vec<(Them, Take)> = super::floor::covers(w, room, answered, p.to, &p.kind, him)
+        .into_iter()
+        .filter_map(|x| man_take(w, x, scene, &p, words).map(|m| (x, m)))
+        .collect();
+    let what = men.iter().find(|m| m.0 == him).or(men.first()).map(|m| m.1.0.clone())?;
+    if let [(x, (_, b, why))] = men.as_slice() {
+        let mut lines = promise_take(w, *x, &what, *b, why.clone());
+        if *x != him {
+            let name = channels::name(w, *x);
+            for l in lines.iter_mut() {
+                if let Some(rest) = l.strip_prefix("He ") {
+                    *l = format!("{name} {rest}");
+                }
+            }
+        }
+        t.say.released.extend(lines);
+    } else {
+        let takes: Vec<(f64, Option<String>)> = men.into_iter().map(|m| (m.1.1, m.1.2)).collect();
+        t.say.released.push(room_words(&what, &takes));
+    }
+    Some(what)
+}
+
+/// The room's take on a promise from each man's belief and reason (Cain
+/// 2026-12-13, item 6), on the bars a man takes your word at
+/// (`TAKES_WORD`) and doubts it out loud (`DOUBTS_WORD`): all take it;
+/// two in three or more take it, the rest holding back; half or more doubt
+/// it; else the room takes it warily. The reason is the one heard most
+/// among the men who hold back, the most doubtful man's on a tie, said as
+/// one man's. Starts "They", so the man who answers says "We". The bands
+/// are proposed, not confirmed.
+pub fn room_words(what: &str, takes: &[(f64, Option<String>)]) -> String {
+    let n = takes.len();
+    let took = takes.iter().filter(|x| x.0 >= TAKES_WORD).count();
+    let doubt = takes.iter().filter(|x| x.0 < DOUBTS_WORD).count();
+    if took == n {
+        return format!("They take your word on it: {what}.");
+    }
+    // The reason heard most among the men who hold back.
+    let mut reasons: Vec<(&str, usize, f64)> = Vec::new();
+    for (b, why) in takes.iter().filter(|x| x.0 < TAKES_WORD) {
+        let Some(why) = why else { continue };
+        match reasons.iter_mut().find(|r| r.0 == why.as_str()) {
+            Some(r) => {
+                r.1 += 1;
+                r.2 = r.2.min(*b);
+            }
+            None => reasons.push((why.as_str(), 1, *b)),
+        }
+    }
+    let top = reasons.iter().max_by(|a, b| a.1.cmp(&b.1).then(b.2.total_cmp(&a.2)));
+    let why = match top {
+        Some((why, 1, _)) => format!("; one of them says {why}"),
+        Some((why, 2, _)) => format!("; one of them says {why}, and one more feels the same"),
+        Some((why, k, _)) => format!("; one of them says {why}, and {} more feel the same", k - 1),
+        None => String::new(),
+    };
+    let held = n - took;
+    if took * 3 >= n * 2 {
+        let hold = if held == 1 { "holds" } else { "hold" };
+        format!("They mostly take your word on it ({what}), but {held} of the {n} {hold} back{why}.")
+    } else if doubt * 2 >= n {
+        format!("They doubt it ({what}): {doubt} of the {n} don't buy it{why}.")
+    } else if took == 0 {
+        format!("They take it warily ({what}): none of the {n} take your word yet, they want to see it first{why}.")
+    } else {
+        format!(
+            "They take it warily ({what}): only {took} of the {n} take your word, the rest want to see it first{why}."
+        )
+    }
 }
 
 /// His answer to a promise he holds from you, said again (2026-12-12): he
