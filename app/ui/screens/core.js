@@ -2161,8 +2161,8 @@ function readCard(p) {
   const label = mine ? "Your own read" : `${who}'s read`;
   const staffLine = mine && pot.staff ? ` ${esc(who)}: ${esc(pot.staff.tier)}, ${esc(pot.staff.sure)}.` : mine ? ` ${esc(who)} ${p.mine ? "hasn't" : "haven't"} projected him.` : "";
   const t = p.truth;
-  const truth = t ? `<div class="rc-tier tr-only" title="His true overall at ${esc(p.pos)} now and with every attribute at its ceiling (sandbox)">${Math.round(t.ovr)} now, ceiling ${rnum(Math.round(t.pot))}</div>` : "";
-  return `<div class="readcard"><div class="rc-top"><div><div class="st-label">${esc(label)}</div><div class="rc-tier${t ? " tr-hide" : ""}">${pot ? esc(pot.tier) : p.ovr ? "Rated, not projected" : "Not scouted"}</div>${truth}</div>${standing(p.level_rating, p.id, { big: true })}</div>
+  const truth = t ? `<div class="rc-tier truth-only" title="His true overall at ${esc(p.pos)} now and with every attribute at its ceiling (sandbox)">${Math.round(t.ovr)} now, ceiling ${rnum(Math.round(t.pot))}</div>` : "";
+  return `<div class="readcard"><div class="rc-top"><div><div class="st-label">${esc(label)}</div><div class="rc-tier${t ? " truth-hide" : ""}">${pot ? esc(pot.tier) : p.ovr ? "Rated, not projected" : "Not scouted"}</div>${truth}</div>${standing(p.level_rating, p.id, { big: true })}</div>
     ${pot ? `<p class="sub">${mine ? "You're" : "Staff"} ${esc(words(pot.sure))}.${pot.hints && pot.hints.length ? " " + pot.hints.map(esc).join(". ") + "." : ""}${staffLine}</p>` : `<p class="sub">${p.ovr ? "Your staff rates what he is now; nobody has projected what he could become." : "Nobody on your staff has seen him. Only his measurables and public profile are known."}</p>`}
     <div class="kv"><dt>Rating now</dt><dd>${range(p.ovr, who.toLowerCase(), { p: p.id, k: "ovr" })}</dd><dt>Your own read</dt><dd>${yourRange(p.yours, p.yours_looks, { p: p.id, k: "ovr" })}</dd><dt>Mood</dt><dd>${esc(p.mood)}</dd><dt>Status</dt><dd>${esc(p.status || "Available")}</dd>${p.born ? `<dt>Born</dt><dd>${esc(p.born)} <small class="sub">(${p.age})</small></dd>` : ""}${p.on_camera ? `<dt>On camera</dt><dd>${esc(p.on_camera)}</dd>` : ""}${p.followers ? `<dt>Followers</dt><dd>${fans(p.followers)}</dd>` : ""}${p.hs_nil ? hsNil(p.hs_nil) : p.brand ? `<dt>Ads and deals</dt><dd>${money(p.brand)} <small class="sub">a year, reported</small></dd>` : ""}</div></div>`;
 }
@@ -2173,7 +2173,7 @@ function readCard(p) {
 function truthSize(p) {
   const b = p.truth && p.truth.full && p.truth.full.body;
   if (!b) return "";
-  return `<span class="tr-only" title="Today ${esc(b.ht)}, ${b.weight} lb. His frame carries ${b.frame_weight} lb before a weight program (sandbox)">Grown <b>${esc(b.grown_ht)}</b>, <b>${b.grown_weight}</b> lb <small class="muted">frame ${b.frame_weight}</small></span>`;
+  return `<span class="truth-only" title="Today ${esc(b.ht)}, ${b.weight} lb. His frame carries ${b.frame_weight} lb before a weight program (sandbox)">Grown <b>${esc(b.grown_ht)}</b>, <b>${b.grown_weight}</b> lb <small class="muted">frame ${b.frame_weight}</small></span>`;
 }
 function truthPanel(p) {
   const f = p.truth && p.truth.full;
@@ -2181,7 +2181,7 @@ function truthPanel(p) {
   const t = p.truth;
   const n = (v) => rnum(Math.round(v));
   const cell = (label, val, sub) => `<div><span>${esc(label)}${sub ? ` <small>${esc(sub)}</small>` : ""}</span><b>${val}</b></div>`;
-  const grid = (cells) => `<div class="tr-grid">${cells.join("")}</div>`;
+  const grid = (cells) => `<div class="truth-grid">${cells.join("")}</div>`;
   const signed = (z) => (z > 0 ? "+" : "") + z.toFixed(1);
   const best = Object.entries(t.at).sort((a, b) => b[1][1] - a[1][1]).slice(0, 5);
   const proj = f.projects;
@@ -2195,7 +2195,7 @@ function truthPanel(p) {
   ], f.limits, { tools: false, sort: null }) : stEmpty("", "No skill with a limit at his position.");
   const links = (list) => (list.length ? list.map((l) => `${esc(l.name)} <small>${esc(l.words)}</small>`).join(", ") : '<span class="muted">none</span>');
   const crafts = f.crafts.length ? grid(f.crafts.map((c) => cell(c.name, `${n(c.games)}`, `${c.flaw ? "flaw" : "tool"}, practice ${n(c.practice)}`))) : '<p class="sub">No flaws or tools.</p>';
-  return `<div class="panel tr-only tr-panel"><h2>The truth <small>sandbox · what every read on his pages reads</small></h2>
+  return `<div class="panel truth-only truth-panel"><h2>The truth <small>sandbox · what every read on his pages reads</small></h2>
     ${grid([cell("Overall now", n(t.ovr), p.pos), cell("Potential", n(t.pot), "every attribute at its ceiling"), cell("Bloom", esc(f.bloom_words), signed(f.bloom)), cell("Aptitude", f.aptitude, "of 20, how fast he learns"), ...best.map(([pos, v]) => cell(`At ${pos}`, `${n(v[0])}→${n(v[1])}`, "now→ceiling"))])}
     <h3 class="st-label">Body</h3>${grid([cell("Height", `${esc(body.ht)} → ${esc(body.grown_ht)}`, "now → grown"), cell("Weight", `${body.weight} → ${body.grown_weight} lb`, "now → grown"), cell("Frame weight", `${body.frame_weight} lb`, "before a weight program"), cell("Arms, hands", `${body.arm}", ${body.hand}"`, "grown"), cell("Wingspan", `${body.wingspan}"`, "grown")])}
     <h3 class="st-label">How he grows</h3>${grid([...f.knacks.map((k) => cell(`${k.name[0].toUpperCase()}${k.name.slice(1)} knack`, esc(k.words), signed(k.z))), cell("Body knack", esc(f.body_knack.words), signed(f.body_knack.z)), cell("Skill project", proj.skill ? `${esc(proj.skill)}, +${proj.skill_lift}` : "none", proj.skill ? `${proj.skill_years} yr` : ""), cell("Body project", proj.body ? `${esc(proj.body)}, +${proj.body_lbs} lb` : "none", proj.body ? `${proj.body_years} yr` : ""), cell("Clicks", proj.clicks, "over his career")])}
@@ -2350,7 +2350,7 @@ screens.player = async (a) => {
     <div class="phero-in">${face({ ...p, colors: c }, 132)}<div class="copy">
       <div class="st-label"><span class="pos" title="${esc(posHist || p.pos)}">${esc(p.pos)}</span> · ${clsOf(p)} · ${p.team ? logoIn(p.team) + teamA(p.team) : esc(p.where)}</div>
       <h1>${esc(p.name)}${p.nick ? ` <span class="pnick" title="The name he goes by">“${esc(p.nick)}”</span>` : ""}</h1>
-      <div class="meta"><span>Age <b>${p.age}</b></span><span${p.truth ? ' class="tr-hide"' : ""}><b>${esc(p.ht)}</b>, <b>${p.wt}</b> lb</span>${truthSize(p)}<span>${esc(p.home)}</span>${p.high_school ? `<span>${p.high_school_id != null ? `<a class="link team" data-go="team" data-kind="hs" data-id="${p.high_school_id}">${esc(hsName(p.high_school))}</a>` : esc(hsName(p.high_school))}</span>` : ""}${p.national ? `<span>${esc(p.national)} <span class="muted">U Sports, Canada</span></span>` : ""}${p.stars ? `<span>${stars(p.stars)}</span>` : ""}${p.status ? `<span class="st-pill live">${esc(p.status)}</span>` : ""}${lr}</div>${joinLine(p.joining)}${myRate(p)}
+      <div class="meta"><span>Age <b>${p.age}</b></span><span${p.truth ? ' class="truth-hide"' : ""}><b>${esc(p.ht)}</b>, <b>${p.wt}</b> lb</span>${truthSize(p)}<span>${esc(p.home)}</span>${p.high_school ? `<span>${p.high_school_id != null ? `<a class="link team" data-go="team" data-kind="hs" data-id="${p.high_school_id}">${esc(hsName(p.high_school))}</a>` : esc(hsName(p.high_school))}</span>` : ""}${p.national ? `<span>${esc(p.national)} <span class="muted">U Sports, Canada</span></span>` : ""}${p.stars ? `<span>${stars(p.stars)}</span>` : ""}${p.status ? `<span class="st-pill live">${esc(p.status)}</span>` : ""}${lr}</div>${joinLine(p.joining)}${myRate(p)}
       <div class="st-actions">${heroMoves(p, listBtn)}${l7Stake(p)}${typeof l11Hunt === "function" ? l11Hunt(p) : ""}${truthToggle()}</div></div></div></div>
     <div class="pad" data-hpos="${esc(p.pos)}">${gotoFor("player", a, p)}${playerTabBar(groups, tab)}<div class="tabbody">${body}</div></div>`;
 };

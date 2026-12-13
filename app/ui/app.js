@@ -296,12 +296,12 @@ function rpair(r) {
 // own read (yourRange), which opens the same card titled "Your read".
 function range(r, who, ctx) {
   const [ta, tv] = truthIn(ctx);
-  if (!r) return `<span class="rg ns${tv ? " tv-on" : ""}" title="Nobody on your staff has seen this"${ta}><span class="t"></span><b>Not seen</b>${tv}</span>`;
+  if (!r) return `<span class="rg ns${tv ? " truth-on" : ""}" title="Nobody on your staff has seen this"${ta}><span class="t"></span><b>Not seen</b>${tv}</span>`;
   const [lo, hi] = r;
   const m = (lo + hi) / 2;
   const card = rrAttrs(ctx, lo, hi);
   const tip = `Your staff's read: ${rnum(lo)} to ${rnum(hi)}${who ? ` · ${who}` : ""}. A narrow bar is a sure read; a wide one says your staff isn't sure.`;
-  return `<span class="rg${card ? " rr-on" : ""}${tv ? " tv-on" : ""}"${card || ` title="${esc(tip)}"`}${ta}><span class="t"><i style="left:${lo}%;width:${Math.max(2, hi - lo)}%;background:${rateColor(m)}"></i></span><b>${rpair(r)}</b>${tv}</span>`;
+  return `<span class="rg${card ? " rr-on" : ""}${tv ? " truth-on" : ""}"${card || ` title="${esc(tip)}"`}${ta}><span class="t"><i style="left:${lo}%;width:${Math.max(2, hi - lo)}%;background:${rateColor(m)}"></i></span><b>${rpair(r)}</b>${tv}</span>`;
 }
 // Your own read beside your staff's (lane 7, SK23): your own looks only,
 // or a first impression from what reached your desk until you have seen
@@ -309,12 +309,12 @@ function range(r, who, ctx) {
 // a table, where the tip stays general).
 function yourRange(r, looks, ctx) {
   const [ta, tv] = truthIn(ctx);
-  if (!r) return `<span class="rg ns l7-yours${tv ? " tv-on" : ""}" title="You have no read of your own on him"${ta}><span class="t"></span><b>-</b>${tv}</span>`;
+  if (!r) return `<span class="rg ns l7-yours${tv ? " truth-on" : ""}" title="You have no read of your own on him"${ta}><span class="t"></span><b>-</b>${tv}</span>`;
   const [lo, hi] = r;
   const [a, b] = [rnum(lo), rnum(hi)];
   const tip = looks == null ? `Your own read: ${a} to ${b}, from your own looks or your first impression.` : looks ? `Your own read: ${a} to ${b}, from ${looks} look${looks === 1 ? "" : "s"} of your own.` : `Your first impression: ${a} to ${b}. You haven't seen him yourself yet, so it can be well off.`;
   const card = rrAttrs(ctx && { ...ctx, own: true }, lo, hi);
-  return `<span class="rg l7-yours${looks === 0 ? " l7-first" : ""}${card ? " rr-on" : ""}${tv ? " tv-on" : ""}"${card || ` title="${esc(tip)}"`}${ta}><span class="t"><i style="left:${lo}%;width:${Math.max(2, hi - lo)}%"></i></span><b>${rpair(r)}</b>${tv}</span>`;
+  return `<span class="rg l7-yours${looks === 0 ? " l7-first" : ""}${card ? " rr-on" : ""}${tv ? " truth-on" : ""}"${card || ` title="${esc(tip)}"`}${ta}><span class="t"><i style="left:${lo}%;width:${Math.max(2, hi - lo)}%"></i></span><b>${rpair(r)}</b>${tv}</span>`;
 }
 // Own potential (Cain 2026-11-13): a potential word is your own read from
 // your first own look of him, your staff's before; your staff's line
@@ -361,15 +361,15 @@ function rrAttrs(ctx, lo, hi) {
 // day's truth of him is kept here, else filled in a moment after the screen
 // draws (truthFill, one `sandbox_truth` call for every player on screen).
 // The Truth switch (truthToggle) only flips the class `truth` on the body,
-// so nothing is asked again: `tr-only` shows only in truth, and a range or
-// a swap (`truthSwap`) with its truth (`tv-on`) shows the truth in place
+// so nothing is asked again: `truth-only` shows only in truth, and a range or
+// a swap (`truthSwap`) with its truth (`truth-on`) shows the truth in place
 // of the read. Whether it shows is kept on this computer (truthShown).
 const TRUTH = { day: null, of: new Map(), asking: new Set() };
 const truthOn = () => !!(S.status && S.status.truth);
 let truthShown = (() => { try { return localStorage.getItem("afm.truth") === "1"; } catch { return false; } })();
 function truthPaint() {
   if (document.body) document.body.classList.toggle("truth", truthOn() && truthShown);
-  for (const el of document.querySelectorAll(".tr-flip")) el.setAttribute("aria-pressed", String(truthOn() && truthShown));
+  for (const el of document.querySelectorAll(".truth-flip")) el.setAttribute("aria-pressed", String(truthOn() && truthShown));
 }
 // The kept truths are the day's: ratings grow day by day.
 function truthFresh() {
@@ -394,15 +394,17 @@ function truthOf(t, k) {
 // "num" the number alone.
 function truthHtml(v, mode) {
   const n = (x) => rnum(Math.round(x));
-  if (v.pot != null) return `<b class="tv tr-only" title="His true potential at his position (sandbox)">Ceiling ${n(v.pot)}</b>`;
+  if (v.pot != null) return `<b class="truth-v truth-only" title="His true potential at his position (sandbox)">Ceiling ${n(v.pot)}</b>`;
   const pc = (x) => Math.max(0, Math.min(100, x));
   const up = v.ceil != null && v.ceil > v.now + 0.5;
   const lim = v.lim != null && v.lim > (v.ceil ?? v.now) + 0.5;
   const tip = `True: ${n(v.now)} now${v.ceil != null ? `, ceiling ${n(v.ceil)}` : ""}${v.lim != null ? `, limit ${n(v.lim)}` : ""} (sandbox)`;
-  const marks = `${up ? `<i class="tvc tr-only" style="left:${pc(v.now)}%;width:${pc(v.ceil) - pc(v.now)}%"></i>` : ""}<i class="tvn tr-only" style="left:${Math.max(0, pc(v.now) - 1)}%;background:${rateColor(v.now)}"></i>${lim ? `<i class="tvl tr-only" style="left:${pc(v.lim)}%"></i>` : ""}`;
-  if (mode === "bar") return `<i class="tvf tr-only" style="width:${pc(v.now)}%"></i>${marks}`;
-  const num = `<b class="tv tr-only" title="${esc(tip)}">${n(v.now)}${up ? `<small>→${n(v.ceil)}</small>` : ""}${lim ? `<small class="tvlim">|${n(v.lim)}</small>` : ""}</b>`;
-  return mode === "rg" ? `<span class="t tr-only">${marks}</span>${num}` : num;
+  // The Attributes tab's track draws its own marks (attrs.css, at-t*).
+  const c = mode === "bar" ? "at-t" : "truth-";
+  const marks = `${up ? `<i class="${c}c truth-only" style="left:${pc(v.now)}%;width:${pc(v.ceil) - pc(v.now)}%"></i>` : ""}<i class="${c}n truth-only" style="left:${Math.max(0, pc(v.now) - 1)}%;background:${rateColor(v.now)}"></i>${lim ? `<i class="${c}l truth-only" style="left:${pc(v.lim)}%"></i>` : ""}`;
+  if (mode === "bar") return `<i class="at-tf truth-only" style="width:${pc(v.now)}%"></i>${marks}`;
+  const num = `<b class="truth-v truth-only" title="${esc(tip)}">${n(v.now)}${up ? `<small>→${n(v.ceil)}</small>` : ""}${lim ? `<small class="truth-lim">|${n(v.lim)}</small>` : ""}</b>`;
+  return mode === "rg" ? `<span class="t truth-only">${marks}</span>${num}` : num;
 }
 // A range's truth: its attributes, and its truth when the day's is kept.
 function truthIn(ctx) {
@@ -420,7 +422,7 @@ function truthIn(ctx) {
 // read in its place, swapped for his truth under `k` once it is kept.
 function truthSwap(html, id, k) {
   const [a, tv] = truthIn({ p: id, k, mode: "num" });
-  return a ? `<span class="tsw${tv ? " tv-on" : ""}"${a}><span class="tsw-r">${html}</span>${tv}</span>` : html;
+  return a ? `<span class="truth-swap${tv ? " truth-on" : ""}"${a}><span class="truth-read">${html}</span>${tv}</span>` : html;
 }
 // Every range on screen still without its truth: the players not kept yet
 // in one call, then each range filled.
@@ -447,7 +449,7 @@ async function truthFill() {
     el.dataset.tf = "1";
     const v = truthOf(TRUTH.of.get(id), el.dataset.tk);
     if (!v) continue;
-    el.classList.add("tv-on");
+    el.classList.add("truth-on");
     el.insertAdjacentHTML("beforeend", truthHtml(v, el.dataset.tm || "rg"));
   }
 }
@@ -465,7 +467,7 @@ new MutationObserver(truthSoon).observe(document.documentElement, { childList: t
 // that a click only flips what shows.
 function truthToggle(cls) {
   const on = truthOn() && truthShown;
-  return stToggle(`class="tr-flip ${cls || ""}" data-act="truthflip" title="Show every player as he really is: true ratings, ceilings and limits (sandbox)"`, on, "Truth");
+  return stToggle(`class="truth-flip ${cls || ""}" data-act="truthflip" title="Show every player as he really is: true ratings, ceilings and limits (sandbox)"`, on, "Truth");
 }
 async function truthFlip() {
   if (!truthOn()) {
