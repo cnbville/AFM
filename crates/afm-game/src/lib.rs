@@ -75,6 +75,7 @@ pub mod reads;
 pub mod road;
 pub mod setup;
 pub mod tallies;
+pub mod truth;
 pub mod versions;
 pub mod views;
 pub mod world_log;

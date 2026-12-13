@@ -61,7 +61,7 @@ SHARED = {"showtime.css", "app.css", "screens/core.css"}
 # words ("gd") it owns. A prefix owns every class that starts with it; a root
 # word is a page's own class, styled bare (`.tn { --tn1: ... }`).
 OWNERS = {
-    "app.css": ["as-", "ask-", "busy-", "for-", "host-", "l7-", "page-", "pot-", "setup", "setup-", "side", "side-"],
+    "app.css": ["as-", "ask-", "busy-", "for-", "host-", "l7-", "page-", "pot-", "setup", "setup-", "side", "side-", "truth-"],
     "pregame.css": ["pg", "pg-"],
     "screens/ai.css": ["ai-"],
     "screens/attrs.css": ["at", "at-"],
