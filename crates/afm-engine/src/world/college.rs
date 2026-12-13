@@ -2903,8 +2903,7 @@ pub(crate) fn last_season(p: &super::Person, division: Division, season: i32) ->
 /// lane 10): the season in play counts, read against next season's rules
 /// (a 2025 senior inside his five years gets a fifth under five-in-five).
 pub(crate) fn no_season_left(p: &super::Person, division: Division, season: i32) -> bool {
-    let limit = super::eligibility::seasons_allowed(season + 1, division);
-    p.college_seasons + p.cal.count_pending as u32 >= limit || season >= super::eligibility::clock_last(p)
+    super::eligibility::seasons_after(p, division, season) == 0
 }
 
 /// Bowl opt-outs (topic 3.2): players with high draft grades skip minor
