@@ -95,10 +95,10 @@ function attrRow(s, o) {
   // number beside the read, shown in their place when it is on.
   const [tba, tbv] = truthIn({ p: o.p.id, k: s.key, mode: "bar" });
   const [tna, tnv] = truthIn({ p: o.p.id, k: s.key, mode: "num" });
-  const tb = (c) => `${c}${tbv ? " tv-on" : ""}"${tba}`;
-  const tn = (c) => `${c}${tnv ? " tv-on" : ""}"${tna}`;
+  const tb = (c) => `${c}${tbv ? " truth-on" : ""}"${tba}`;
+  const tn = (c) => `${c}${tnv ? " truth-on" : ""}"${tna}`;
   if (!jr) {
-    return `<div class="${cls} ns" data-k="${esc(s.key)}"><span class="at-nm">${esc(s.label)}</span><span class="${tb("at-tr")}><u class="trk"></u>${tbv}</span><span class="${tn("at-num nsx")}><span class="tsw-r">Not seen</span>${tnv}</span><span class="at-chg"></span>${attrWorthCell(s, o)}${why}</div>`;
+    return `<div class="${cls} ns" data-k="${esc(s.key)}"><span class="at-nm">${esc(s.label)}</span><span class="${tb("at-tr")}><u class="trk"></u>${tbv}</span><span class="${tn("at-num nsx")}><span class="truth-read">Not seen</span>${tnv}</span><span class="at-chg"></span>${attrWorthCell(s, o)}${why}</div>`;
   }
   const [lo, hi] = jr;
   const marks = !o.dim && s.starter != null && s.elite != null;
