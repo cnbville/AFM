@@ -40,6 +40,7 @@ pub mod folk;
 pub(crate) mod follow_recruiter;
 pub mod following;
 pub mod for_you;
+pub mod forecast;
 pub mod former;
 pub mod fortunes;
 pub mod franchise;

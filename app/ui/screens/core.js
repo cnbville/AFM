@@ -2212,6 +2212,30 @@ function hsNil(n) {
   const deals = n.money ? `${usd(n.money)} <small class="sub">a year, reported · ${esc(n.kinds)}</small>` : `<span class="muted">${n.open ? "No deals" : "None"}</span>`;
   return `<dt>NIL deals</dt><dd>${deals}<br><small class="sub" title="${esc(n.note)}">${esc(n.rule)}</small></dd>`;
 }
+// His next five seasons (the truth switch, Cain 2026-12-13): about 200
+// copies of him played forward on the yearly growth step under your staff,
+// his role and his plan today, worked out once a day beside the game
+// (crates/afm-game/src/forecast.rs). The truth, so only while the switch
+// shows it (truth-only).
+function forecastPanel(p) {
+  const f = p.forecast;
+  if (!f) return "";
+  const head = `<h2>Five-season forecast <small>the truth · ${f.copies || 200} copies of him under your staff, his role and his plan today${f.made ? ` · made ${esc(f.made)}` : ""}</small></h2>`;
+  if (f.pending) return `<div class="panel truth-only">${head}${stEmpty("", "Working out his forecast", "His copies are being played forward beside the game. It shows the next time this page opens.")}</div>`;
+  const band = (b) => `<b>${b.mid}</b> <small class="muted">${b.low}–${b.high}</small>`;
+  const share = (v) => (v == null ? '<span class="muted">-</span>' : `${v}%`);
+  const keys = f.now.keys.map((k, i) => ({ k: "k" + i, t: k.label, tip: `${k.label}: the middle copy, and the 10th to the 90th in a hundred (now ${k.v})`, v: (r) => r.keys[i].mid, f: (r) => band(r.keys[i]) }));
+  const cols = [
+    { k: "year", t: "Season", l: true, f: (r) => `${r.year}${r.gone ? ' <small class="muted">after he leaves</small>' : ""}` },
+    { k: "age", t: "Age" },
+    { k: "ovr", t: "Overall", tip: `The middle copy, and the 10th to the 90th in a hundred (now ${f.now.overall})`, v: (r) => r.overall.mid, f: (r) => band(r.overall) },
+    ...keys,
+    { k: "backup", t: "Backup level", tip: f.marks.backup != null ? `Copies at or above your level's typical backup at his position (${f.marks.backup})` : "No marks at his level", f: (r) => share(r.backup) },
+    { k: "starter", t: "Starter level", tip: f.marks.starter != null ? `Copies at or above your level's typical starter at his position (${f.marks.starter})` : "No marks at his level", f: (r) => share(r.starter) },
+  ];
+  const rows = f.seasons.map((x) => ({ ...x, cls: x.gone ? "muted" : "" }));
+  return `<div class="panel truth-only">${head}${table("pfore", cols, rows, { sort: null, tools: false, moves: false })}<p class="sub">Now ${f.now.overall} overall. Each copy grows by the role his own rating would earn, not by real snaps. Weekly practice, real injuries and trouble, a move up a level and the teammates and marks around him aren't played forward.</p></div>`;
+}
 const fans = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e4 ? Math.round(n / 1e3) + "k" : n.toLocaleString());
 const PT = {
   Overview: (p) => {
@@ -2221,6 +2245,7 @@ const PT = {
       : "";
     return `${truthPanel(p)}<div class="grid2"><div class="panel">${readCard(p)}</div>
       <div class="panel"><h2>Five that matter at ${esc(p.pos)} <small>the mental side</small></h2>${p.key_mental.map((a) => `<div class="attr"><span>${esc(a.label)}</span>${range(a.read, null, { p: p.id, k: a.key })}</div>`).join("") || stEmpty("", "Not seen.")}</div></div>
+      ${forecastPanel(p)}
       ${p.measurables.length ? `<div class="panel"><h2>Measurables <small>where each was taken</small></h2>${measurablesHtml(p)}</div>` : ""}
       ${linksHtml(p)}
       <div class="grid2">${last ? `<div class="panel"><h2>Latest season <small>${esc(last.year)} · ${esc(last.level)}</small></h2><p class="bigline">${esc(last.line)}</p>${last.team ? `<p class="sub">${teamChip(last.team, 18)} · ${last.games} game${last.games === 1 ? "" : "s"}</p>` : ""}</div>` : ""}${fit}</div>

@@ -1319,6 +1319,7 @@ impl World {
             seed: career_seed,
             notes: Vec::new(),
             hs_staff: Vec::new(),
+            forecast_base: Vec::new(),
             desk: Default::default(),
             role: (role != Role::HeadCoach && employer.is_some()).then_some(role),
             market: Default::default(),
@@ -1447,6 +1448,10 @@ pub struct Career {
     /// Your high school staff, when you coach a high school.
     #[serde(default)]
     pub hs_staff: Vec<HsAssistant>,
+    /// The growth step's context for each of your men at his last step
+    /// with you, by id: his forecast reads it forward (`forecast`).
+    #[serde(default)]
+    pub forecast_base: Vec<(u32, crate::development::SeasonContext)>,
     /// Your desk: mail, notes on anything, "my players", watches (the
     /// final build's inbox and screens, `desk.rs`).
     #[serde(default)]

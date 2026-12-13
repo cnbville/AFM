@@ -1853,6 +1853,7 @@ fn camp(w: &mut World, d: Date) {
     }
     let focus = w.focus_by_person();
     let seat_mine: std::collections::HashSet<usize> = w.seat_roster().iter().copied().collect();
+    let mut kept_ctx: Vec<(u32, crate::development::SeasonContext)> = Vec::new();
     let defer = !w.options.yearly_growth;
     // The clubs' skill projects (the progression update, design item 16):
     // by pro season inside the step, the same room counts; your club's are
@@ -2124,6 +2125,7 @@ fn camp(w: &mut World, d: Date) {
         // Your staff's word on his projects (a click, a dead end, one
         // dropped, a body project done).
         if ctx.seat_plan {
+            kept_ctx.push((p.player.id, ctx));
             for n in crate::progression::news(before.0, before.1, &p.player, report.project_click) {
                 let (dept, text) = n.words();
                 let id = p.player.id;
@@ -2171,6 +2173,8 @@ fn camp(w: &mut World, d: Date) {
             w.results.ledgers.insert(id, l);
         }
     }
+    // Your men's contexts, kept for their forecasts.
+    crate::world::forecast::keep(w, kept_ctx);
     let _ = d;
 }
 

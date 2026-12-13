@@ -714,6 +714,28 @@ pub(crate) fn hurt_for_step(
 /// The season's development step (one checkpoint a year, `development.rs`)
 /// for the people given, with their roles. High school players develop when
 /// their state's season starts, college and prep players at fall camp.
+/// A college player's coaching parts for his group, as the yearly step
+/// reads them: the head coach's teaching, the unit's coordinator (how he
+/// runs the side, C60: his side's teaching and his scheme, the same for
+/// every group; with none, the head coach runs it) and his room's teaching
+/// (`room_teaching`).
+fn college_parts(prog: &super::program::Program, coaches: &[super::coach::Coach], group: Group) -> (f64, f64, f64) {
+    let hc = prog.head_coach.map_or(9.0, |c| coaches[c].teaching(group));
+    let coord = if group.offense() { prog.oc } else { prog.dc };
+    let off = group.offense();
+    let unit = coord.or(prog.head_coach).map_or(9.0, |c| super::staff::side_quality(&coaches[c], off));
+    (hc, unit, room_teaching(prog, coaches, group))
+}
+
+/// A college player's coaching for his group (C57): position coach 0.4,
+/// coordinator 0.25, head coach 0.2, facilities 0.15 (the film rooms, the
+/// indoor field and recovery: Capital lane C2, CP19). The yearly step and
+/// the forecast (`forecast`) read it.
+pub(crate) fn college_coaching(prog: &super::program::Program, coaches: &[super::coach::Coach], group: Group) -> f64 {
+    let (hc, unit, pc) = college_parts(prog, coaches, group);
+    0.2 * hc + 0.25 * unit + 0.4 * pc + 0.15 * (6.0 + 12.0 * super::capital::rooms::teaching(prog))
+}
+
 /// A college room's teaching for one group as growth reads it: his position
 /// coach teaches him most days (note 5); the coordinator coaches the group
 /// he came up in himself and shares that room's part, half each (C60).
@@ -1025,6 +1047,8 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
         })
         .collect();
     let rehab_due: std::sync::Mutex<Vec<u32>> = std::sync::Mutex::new(Vec::new());
+    // Your men's contexts, kept for their forecasts (`forecast::keep`).
+    let kept_ctx: std::sync::Mutex<Vec<(u32, SeasonContext)>> = std::sync::Mutex::new(Vec::new());
     // The support departments' reads (support departments): each program's
     // by priority tier (starters, the rotation, everyone else; academics:
     // the students at risk first), and each high school's trainer.
@@ -1091,17 +1115,8 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
                 let prog = &programs[p.college.unwrap_or(0)];
                 p.college_staff.reserve_exact(1);
                 p.college_staff.push((year as i32, prog.id, prog.head_coach, prog.position_coaches[group as usize]));
-                let hc = prog.head_coach.map_or(9.0, |c| coaches[c].teaching(group));
+                let (hc, unit, _) = college_parts(prog, coaches, group);
                 let coord = if group.offense() { prog.oc } else { prog.dc };
-                // The coordinator's share reads how he runs the unit (C60):
-                // his side's teaching and his scheme, the same for every
-                // group; with none, the head coach runs it.
-                let off = group.offense();
-                let unit = coord.or(prog.head_coach).map_or(9.0, |c| super::staff::side_quality(&coaches[c], off));
-                // His position coach teaches him most days (note 5); the
-                // coordinator coaches the group he came up in himself and
-                // shares that room's part, half each (C60).
-                let pc = room_teaching(prog, coaches, group);
                 let hs = prog.head_coach.map(|c| coaches[c].style());
                 let cs = coord.map(|c| coaches[c].style());
                 style = match (hs, cs) {
@@ -1130,10 +1145,7 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
                 strength_dev = s - t_s;
                 (
                     division_level(prog.division),
-                    // C57: position coach 0.4, coordinator 0.25, head coach
-                    // 0.2, facilities 0.15 (the film rooms, the indoor field
-                    // and recovery: Capital lane C2, CP19).
-                    0.2 * hc + 0.25 * unit + 0.4 * pc + 0.15 * (6.0 + 12.0 * super::capital::rooms::teaching(prog)),
+                    college_coaching(prog, coaches, group),
                     (prog.facilities - 0.5) * 0.15,
                     COLLEGE_TROUBLE,
                 )
@@ -1300,6 +1312,9 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
             crate::progression::apply(&mut p.player, c);
         }
         let before = (p.player.prog.project(), p.player.prog.body_project());
+        if ctx.seat_plan {
+            kept_ctx.lock().unwrap().push((p.player.id, ctx));
+        }
         let report = develop_season(&mut p.player, &ctx, &mut p.rng);
         if ctx.seat_plan {
             let n = crate::progression::news(before.0, before.1, &p.player, report.project_click);
@@ -1389,6 +1404,7 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
         book.insert(id, crate::development::YearHurt { rehab: true, on: today, ..Default::default() });
     }
     w.training.year_hurt = book;
+    super::forecast::keep(w, kept_ctx.into_inner().unwrap());
     // Your staff's word on your men's projects (a click, a dead end, one
     // dropped, a body project done), by id so any core count writes the
     // same order.

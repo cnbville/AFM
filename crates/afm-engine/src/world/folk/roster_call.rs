@@ -418,7 +418,7 @@ fn next_season(w: &World) -> i32 {
 /// Years of growth before his last season: his college seasons left from
 /// the next one, his contract's years, his high school falls. None when
 /// he has none left here.
-fn years_left(w: &World, i: usize) -> Option<u32> {
+pub(crate) fn years_left(w: &World, i: usize) -> Option<u32> {
     let p = &w.people[i];
     let next = next_season(w);
     let n = match p.stage {

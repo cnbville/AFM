@@ -1216,6 +1216,21 @@ function trProjCell(pj) {
   const body = pj.body ? `${esc(pj.body)} <small class="muted">body${pj.body_yours ? "" : " · set before you"}</small>` : "";
   return [skill, body].filter(Boolean).join("<br>");
 }
+// The five-season forecast's column (the truth switch): his overall five
+// seasons on, the middle copy and the 10th to the 90th, and the first
+// season most of his copies reach your level's typical starter.
+function sqForecastCol() {
+  return {
+    k: "forecast", t: "In 5 seasons", tip: "The truth: about 200 copies of him played five seasons forward under your staff, his role and his plan today. The middle copy's overall and the 10th to the 90th, and the first season most copies are at your level's typical starter.",
+    v: (r) => (r.forecast ? r.forecast.mid : -1),
+    f: (r) => {
+      const c = r.forecast;
+      if (!c) return '<span class="truth-only muted">Working it out</span>';
+      const by = c.starter_by ? `starter by ${c.starter_by}` : `starter ${c.starter ?? 0}% in ${c.year}`;
+      return `<span class="truth-only"><b>${c.mid}</b> <small class="muted">${c.low}–${c.high} · ${esc(by)}</small></span>`;
+    },
+  };
+}
 function squadCols(view, x) {
   const name = { k: "name", t: "Name", l: true, f: (r) => `${playerLink(r.id, r.name, view === "Development" ? "Development" : "")}${r.notes ? ` <span class="st-pill" title="Your notes">✎ ${r.notes}</span>` : ""}` };
   const pos = { k: "pos", t: "Pos", l: true };
@@ -1226,7 +1241,7 @@ function squadCols(view, x) {
   const views = {
     General: [name, pos, cls, { k: "age", t: "Age" }, { k: "ht", t: "Ht", v: (r) => inches(r.ht) }, { k: "wt", t: "Wt" }, { k: "home", t: "Hometown", l: true, wrap: true }, { k: "stars", t: "★", tip: "Recruiting stars", f: (r) => (r.stars ? "★".repeat(r.stars) : '<span class="muted">-</span>') }, ovr, { k: "mood", t: "Mood", l: true }, { k: "status", t: "Status", l: true, f: (r) => (r.status ? `<span class="dot ${/Injur|Susp|ineligible/.test(r.status) ? "bad" : "warn"}"></span>${esc(r.status)}` : '<span class="muted">Available</span>') }, { k: "born", t: "Born", l: true, hide: true }, myStarsCol(true)],
     Ratings: [name, pos, cls, ovr, key(0), key(1), key(2), key(3)],
-    Development: [name, pos, cls, { k: "age", t: "Age" }, ovr, { k: "growth", t: "Growth", l: true, f: (r) => trGrowth(r.growth) }, { k: "grade_words", t: "Practice", l: true, v: (r) => r.grade }, { k: "focus", t: "Main focus", l: true, f: (r) => (r.focus ? `${esc(r.focus)}${r.focus_by === "staff" ? ' <small class="muted">staff</small>' : ""}` : '<span class="muted">Balanced</span>') }, { k: "teacher", t: "Taught by", l: true, v: (r) => r.teacher.name || "", f: (r) => (r.teacher.name ? `${r.teacher.you ? "You" : coachLink(r.teacher.id, r.teacher.name)} <small class="muted">${esc(r.teacher.words)}</small>` : '<span class="muted">-</span>') }, { k: "project", t: "Project", l: true, tip: "His development projects on your staff: a skill project with his position room, a body project with the strength staff", v: (r) => (r.project ? `${r.project.skill || ""} ${r.project.body || ""}` : ""), f: (r) => trProjCell(r.project) }, { k: "habit", t: "Habit", l: true, hide: true }, { k: "moving", t: "Learning", l: true, hide: true }, { k: "body_target", t: "Body target", hide: true }],
+    Development: [name, pos, cls, { k: "age", t: "Age" }, ovr, { k: "growth", t: "Growth", l: true, f: (r) => trGrowth(r.growth) }, { k: "grade_words", t: "Practice", l: true, v: (r) => r.grade }, { k: "focus", t: "Main focus", l: true, f: (r) => (r.focus ? `${esc(r.focus)}${r.focus_by === "staff" ? ' <small class="muted">staff</small>' : ""}` : '<span class="muted">Balanced</span>') }, { k: "teacher", t: "Taught by", l: true, v: (r) => r.teacher.name || "", f: (r) => (r.teacher.name ? `${r.teacher.you ? "You" : coachLink(r.teacher.id, r.teacher.name)} <small class="muted">${esc(r.teacher.words)}</small>` : '<span class="muted">-</span>') }, { k: "project", t: "Project", l: true, tip: "His development projects on your staff: a skill project with his position room, a body project with the strength staff", v: (r) => (r.project ? `${r.project.skill || ""} ${r.project.body || ""}` : ""), f: (r) => trProjCell(r.project) }, { k: "habit", t: "Habit", l: true, hide: true }, { k: "moving", t: "Learning", l: true, hide: true }, { k: "body_target", t: "Body target", hide: true }, ...(x.forecast_on ? [sqForecastCol()] : [])],
     Fitness: [name, pos, cls, { k: "practice", t: "Practice", l: true, f: trStatus }, { k: "load", t: "Load", l: true, f: trLoad, v: (r) => ["light", "moderate", "heavy", "very heavy"].indexOf(r.load) }, { k: "load_trend", t: "Trend", l: true }, { k: "missed", t: "Games missed", tip: "Last season" }, { k: "status", t: "Status", l: true }, { k: "wt", t: "Wt" }, { k: "sport", t: "Other sport", l: true, hide: x.tier !== "hs" }],
     Depth: [name, pos, cls, { k: "depth", t: "Depth", tip: "His place at his position on game day: opens his spot on the depth chart", v: (r) => (r.depth == null ? 99 : -r.depth), f: (r) => (r.depth ? linkTo("depth", { tab: SQ_BOARD[r.group] || "Offense", pid: r.id }, r.depth === 1 ? "<b>1st</b>" : r.depth === 2 ? "2nd" : r.depth === 3 ? "3rd" : r.depth + "th") : '<span class="muted">-</span>') }, { k: "role", t: "Practice role", l: true }, { k: "last_role", t: "Last season", l: true, f: (r) => esc(trCap(r.last_role || "")) }, ovr, { k: "grade_words", t: "Practice grades", l: true, v: (r) => r.grade }],
     Contract: pro
