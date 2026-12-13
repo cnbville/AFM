@@ -1700,6 +1700,20 @@
   "title": "Save writes the career's own save; the autosave never takes it over",
   "tldr": "Your career now has its own save from day one, and Save always writes it. The autosave keeps a file of its own and is never written over by hand."
  },
+ "1145": {
+  "auto": false,
+  "bullets": [
+   "When you're new to a job, a recruit no longer judges your word on young players by what the coach before you did.",
+   "Saying \"you won't redshirt, you'll get a real chance to play\" is heard as your promise, with its condition, not a false claim.",
+   "\"Heard as\" no longer says a line is both a promise and \"a plan, not a promise\".",
+   "Telling a recruit he'll have to earn it no longer reads as doubting him."
+  ],
+  "h": "66db47a19a87",
+  "look": "a recruit call in your first months at a new school.",
+  "players": true,
+  "title": "A new head coach's plan for young players is no lie about the staff before him",
+  "tldr": "A new head coach can tell a recruit how he plans to use freshmen without being called a liar over the old staff's habits."
+ },
  "1146": {
   "auto": false,
   "bullets": [
@@ -1711,6 +1725,15 @@
   "players": true,
   "title": "NIL screen: no years left for a man out of eligibility",
   "tldr": "The NIL screen no longer shows a year left for a player who is out of eligibility."
+ },
+ "1147": {
+  "auto": true,
+  "bullets": [],
+  "h": "8709f82ce9ca",
+  "look": "",
+  "players": true,
+  "title": "GAPS: what the career's own save leaves open",
+  "tldr": "Four gaps the career's own save (PR 1144) leaves open, for GAPS.md: one autosave a career with no older one, old coach-named autosaves, Save as over another career's save without a question, and the Load page not marking autosaves."
  },
  "318": {
   "auto": true,

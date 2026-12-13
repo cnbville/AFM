@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1006 (13 Dec, shipped): a new head coach's plan for young players is no lie about the staff before him (PR #1145)
+**TLDR:** A new head coach can tell a recruit how he plans to use freshmen without being called a liar over the old staff's habits.
+- When you're new to a job, a recruit no longer judges your word on young players by what the coach before you did. (PR #1145)
+- Saying "you won't redshirt, you'll get a real chance to play" is heard as your promise, with its condition, not a false claim. (PR #1145)
+- "Heard as" no longer says a line is both a promise and "a plan, not a promise". (PR #1145)
+- Telling a recruit he'll have to earn it no longer reads as doubting him. (PR #1145)
+- Look at: a recruit call in your first months at a new school. (PR #1145)
+- Docs and tooling merged too, no game change: GAPS: what the career's own save leaves open (PR #1147).
+
 ## 0.2.1005 (13 Dec, shipped): a recruit you call answers the call and lets you lead (PR #1143), NIL screen: no years left for a man out of eligibility (PR #1146), save writes the career's own save; the autosave never takes it over (PR #1144)
 **TLDR:** 3 changes ship together. When you call a recruit or a transfer, he answers the phone and lets you lead the talk. The NIL screen no longer shows a year left for a player who is out of eligibility. Plus 1 more below.
 - A recruit you call answers the call and lets you lead (PR #1143): When you call a recruit or a transfer, he answers the phone and lets you lead the talk.

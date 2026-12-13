@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1006", date: "13 Dec", title: "A new head coach's plan for young players is no lie about the staff before him",
+    notes: [
+      "A new head coach can tell a recruit how he plans to use freshmen without being called a liar over the old staff's habits.",
+      "When you're new to a job, a recruit no longer judges your word on young players by what the coach before you did.",
+      "Saying \"you won't redshirt, you'll get a real chance to play\" is heard as your promise, with its condition, not a false claim.",
+      "\"Heard as\" no longer says a line is both a promise and \"a plan, not a promise\".",
+      "Telling a recruit he'll have to earn it no longer reads as doubting him.",
+    ],
+  },
+  {
     v: "0.2.1005", date: "13 Dec", title: "Save writes the career's own save; the autosave never takes it over and 2 more",
     notes: [
       "When you call a recruit or a transfer, he answers the phone and lets you lead the talk.",
