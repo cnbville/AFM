@@ -1986,6 +1986,8 @@ pub(crate) fn open(w: &mut World, s: &mut Scene) {
     if let Some(x) = say(w, s, 1, &[format!("recruit.open.{}.{warm}", t.setting())], &sp, &f) {
         s.them(&name, x, None);
     }
+    // He answers the call or says hello; the rest is his own business.
+    let own = s.lines.len();
     let sheet = claims::recruit(w, t.i, t.j, t.ear);
     let mut opened = false;
     // He opens on the first of them he has words for; the rest wait for
@@ -2009,6 +2011,15 @@ pub(crate) fn open(w: &mut World, s: &mut Scene) {
     }
     s.f[0] = 0.0;
     next_beat(w, s, &t, St::default());
+    // You called him, went to see him or sat him down: you lead, so the
+    // news he heard and what he wants from you wait for their moment
+    // (talk direction items 3 and 6; Cain 2026-12-13, Emmanuel Wright's
+    // call: "Arizona State got you on Saturday" and "I want wins" before
+    // the coach said a word, and the ear then heard the coach's first
+    // line as an answer to them).
+    if super::persona::talk::lead::asked(w, s) == Some(super::persona::talk::lead::Asked::You) {
+        scene::hold_own(w, s, own);
+    }
 }
 
 pub(crate) fn answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {

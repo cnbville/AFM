@@ -900,6 +900,11 @@ fn an_honest_read_with_a_plan_to_fix_it_doesnt_miss_with_an_eager_kid() {
     let (mut g, sid) = unoffered_qb("eager-truth");
     let f = Arc::new(Fake::new());
     g.ai.use_fake(f.clone());
+    // Cain's call opened with the kid's question asked (before a call you
+    // lead held his business, `scene::hold_own`): asked here, as it was.
+    if let Some(s) = g.world.as_mut().unwrap().folk.scenes.iter_mut().find(|s| s.id == sid) {
+        s.release_held();
+    }
     let pride = item_tag(&g, sid, "his pride");
     let better = item_tag(&g, sid, "what he wants: getting better");
     let mut q = act("question", "", "", "");
@@ -1345,4 +1350,62 @@ fn who_comes_back_at_his_spot_is_no_promise() {
             "{about}: {heard}"
         );
     }
+}
+
+/// Emmanuel Wright's call (Cain 2026-12-13): the new head coach called an
+/// in-state quarterback, and before the coach said a word the kid had said
+/// hello, brought up the coach's last loss and told him he wants wins. You
+/// called him, so you lead: he answers the call and nothing more, and his
+/// own business waits for its moment (talk direction items 3 and 6), not
+/// for your first line.
+#[test]
+fn a_recruit_you_call_answers_the_call_and_lets_you_lead() {
+    let (mut g, f, sid, ..) = recruit_talk("lead-call", Kind::RecruitCall, Decider::Himself);
+    let s = scene_of(&g, sid);
+    let his: Vec<&str> = s.lines.iter().filter(|l| l.by > 1).map(|l| l.text.as_str()).collect();
+    assert_eq!(his.len(), 1, "he picks up and says hello, nothing more: {his:?}");
+    assert!(!s.held.is_empty() && s.held_own, "his news and his first ask wait: {:?}", s.held);
+    // "How are you?": he answers you; what's on his mind still waits.
+    let mut how = act("question", "", "", "");
+    how["topic"] = json!("Mood");
+    say(&mut g, &f, sid, "How are you?", ear(vec![how], vec![]));
+    let s = scene_of(&g, sid);
+    assert!(!s.held.is_empty(), "he answers your question first");
+    let ear_card = f.asked().into_iter().rev().find(|r| r.label == EAR).map(|r| r.user).unwrap_or_default();
+    for h in &s.held {
+        let words = afm_engine::world::folk::plain(&h.text);
+        assert!(!ear_card.contains(words.as_str()), "the ear hears your line, not his held agenda: {words}");
+    }
+    // You say your piece and leave him room: now he raises it.
+    say(&mut g, &f, sid, "We want you in our quarterback room.", ear(vec![], vec![]));
+    let card = f.asked().into_iter().rev().find(|r| r.label == VOICE).map(|r| r.user).unwrap_or_default();
+    assert!(card.contains("what was on your mind when he called"), "his moment: {card}");
+    assert!(scene_of(&g, sid).held.is_empty());
+}
+
+/// With no typed lines the chips answer what he says, so he says it as
+/// the call opens, as before.
+#[test]
+fn on_the_chips_a_recruit_still_opens_with_his_business() {
+    let (g, _f, sid, ..) = {
+        let mut x = recruit_talk("lead-chips-probe", Kind::RecruitCall, Decider::Himself);
+        x.0.ai.persona_talks = false;
+        x
+    };
+    // The scene opened while typed lines were on; a fresh one opens on the
+    // chips.
+    let mut g = g;
+    let fresh = {
+        let w = g.world.as_mut().unwrap();
+        let old = w.folk.scenes.iter().find(|s| s.id == sid).unwrap().clone();
+        let mut s = Scene::new(Kind::RecruitCall, w.today, "Another talk".to_string());
+        s.a = old.a;
+        s.b = old.b;
+        s.who = old.who.clone();
+        scene::add(w, s)
+    };
+    g.call("people_scene", &json!({ "id": fresh })).unwrap();
+    let s = scene_of(&g, fresh);
+    assert!(s.held.is_empty() && !s.held_own, "nothing held on the chips");
+    assert!(s.lines.iter().filter(|l| l.by > 1).count() >= 2, "he opens with his business: {:?}", s.lines);
 }

@@ -165,6 +165,12 @@ fn script(facet: &str) -> &'static str {
         "evelyn" => {
             "Your athleticism is great but your accuracy is lacking. How confident are you that we'll be able to fix that toghether ?|You don't see your accuracy as a problem ?"
         }
+        // Cain's first call to Emmanuel Wright (2026-12-13), an in-state
+        // quarterback the old staff never offered: the new head coach
+        // leads, word for word.
+        "wright" => {
+            "Hi, as the new coach of the gamecocks, i immediately looked at the players in state and was confused how the old staff hadn't offered you yet, that's a wrong i expect to right. How are you ?|At QB, you'd face SEC talent every single week and i'm heavily considering to play you as a true freshman. Ofcourse you'd still have to proof yourself but when you go our school, it'll not be to redshirt."
+        }
         "recruit_call" => {
             "Hey, it's Coach. How was your game Friday?|We loved your film. What are you looking for in a school?|We'd love to get you on campus for a visit.|Who else is recruiting you hardest right now?|Alright, talk soon."
         }
@@ -388,7 +394,7 @@ fn open(facet: &str) -> Option<(Game, u32)> {
             let (g, _, sid, ..) = rt::recruit_talk("replay-call", Kind::RecruitCall, Decider::Himself);
             Some((g, sid))
         }
-        "evelyn" => {
+        "evelyn" | "wright" => {
             let (g, sid) = rt::unoffered_qb("replay-evelyn");
             Some((g, sid))
         }
@@ -761,6 +767,7 @@ const FACETS: &[&str] = &[
     "recruit_home",
     "recruit_call",
     "evelyn",
+    "wright",
     "andreas",
     "andreas_fbs",
     "hs_call",
