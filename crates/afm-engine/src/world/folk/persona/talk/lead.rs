@@ -372,3 +372,18 @@ pub fn held_words(held: &[Said]) -> Vec<String> {
         })
         .collect()
 }
+
+/// His own business, held while you led the talk (`scene::hold_own`), for
+/// his card once its moment comes: he raises it now, in his own words,
+/// after he answers you.
+pub fn own_words(held: &[Said]) -> Vec<String> {
+    held.iter()
+        .filter(|l| l.by > 1)
+        .map(|l| {
+            format!(
+                "what was on your mind when he called, now that there's room for it (after you answer him, in your own words): \"{}\"",
+                crate::world::folk::plain(&l.text)
+            )
+        })
+        .collect()
+}

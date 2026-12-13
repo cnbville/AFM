@@ -1709,9 +1709,10 @@ impl Resolving for Conversation<'_> {
         if !crowd
             && let Some(sc) = s
             && !sc.held.is_empty()
-            && (sc.kind != SceneKind::OneOnOne || held_moment(w, sc, &t.direction, leads, open_floor, wrap, questioned))
+            && (!(sc.kind == SceneKind::OneOnOne || sc.held_own)
+                || held_moment(w, sc, &t.direction, leads, open_floor, wrap, questioned))
         {
-            t.say.released.extend(lead::held_words(&sc.held));
+            t.say.released.extend(if sc.held_own { lead::own_words(&sc.held) } else { lead::held_words(&sc.held) });
             if t.say.tell.is_empty()
                 && let Some(x) = sc.held.iter().find_map(|l| l.tell.clone())
             {
@@ -1850,6 +1851,7 @@ impl Resolving for Conversation<'_> {
             // His held first words go into his answer to this line.
             if t.held {
                 sc.held.clear();
+                sc.held_own = false;
             }
         }
         // Every sized hit: trust now, mood on the scene's running total for
@@ -2287,7 +2289,8 @@ fn taken(w: &World, him: Them, c: &store::OnTable) -> Offer {
 /// when the game can give it (`office::asks::his_gives`: a raise, a title,
 /// the play-calling for your own staff); None when it isn't a thing the
 /// game can give.
-/// Whether what he came into a one-on-one you called with comes up on this
+/// Whether what he came into a one-on-one you called with, or his own
+/// business in another talk you lead (`scene::hold_own`), comes up on this
 /// line (talk direction lane TD3, item 6): at his moment, as his asks do,
 /// or at once when it can't wait (an open case, trouble or his life when it
 /// presses on him).
@@ -2300,10 +2303,13 @@ fn held_moment(
     wrap: bool,
     questioned: bool,
 ) -> bool {
-    let topic = tp::Topic::of(sc.b);
-    let on = direction::of_talk(topic.subject());
+    // A one-on-one's held point has a subject and can press; any other
+    // talk's held business (a recruit's news and his first ask) is his to
+    // raise at its moment, with no subject of its own.
+    let topic = (sc.kind == SceneKind::OneOnOne).then(|| tp::Topic::of(sc.b));
+    let on = topic.and_then(|t| direction::of_talk(t.subject()));
     let urgent = topic
-        .point()
+        .and_then(|t| t.point())
         .and_then(|k| {
             let i = folk::person(w, sc.a as u32)?;
             claims::player(w, i).get(k).map(direction::point_urgent)
