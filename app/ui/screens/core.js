@@ -2307,7 +2307,7 @@ screens.player = async (a) => {
     <div class="phero-in">${face({ ...p, colors: c }, 132)}<div class="copy">
       <div class="st-label"><span class="pos" title="${esc(posHist || p.pos)}">${esc(p.pos)}</span> · ${clsOf(p)} · ${p.team ? logoIn(p.team) + teamA(p.team) : esc(p.where)}</div>
       <h1>${esc(p.name)}${p.nick ? ` <span class="pnick" title="The name he goes by">“${esc(p.nick)}”</span>` : ""}</h1>
-      <div class="meta"><span>Age <b>${p.age}</b></span><span><b>${esc(p.ht)}</b>, <b>${p.wt}</b> lb</span><span>${esc(p.home)}</span>${p.high_school ? `<span>${p.high_school_id != null ? `<a class="link team" data-go="team" data-kind="hs" data-id="${p.high_school_id}">${esc(hsName(p.high_school))}</a>` : esc(hsName(p.high_school))}</span>` : ""}${p.national ? `<span>${esc(p.national)} <span class="muted">U Sports, Canada</span></span>` : ""}${p.stars ? `<span>${stars(p.stars)}</span>` : ""}${p.status ? `<span class="st-pill live">${esc(p.status)}</span>` : ""}${lr}</div>${joinLine(p.joining)}
+      <div class="meta"><span>Age <b>${p.age}</b></span><span><b>${esc(p.ht)}</b>, <b>${p.wt}</b> lb</span><span>${esc(p.home)}</span>${p.high_school ? `<span>${p.high_school_id != null ? `<a class="link team" data-go="team" data-kind="hs" data-id="${p.high_school_id}">${esc(hsName(p.high_school))}</a>` : esc(hsName(p.high_school))}</span>` : ""}${p.national ? `<span>${esc(p.national)} <span class="muted">U Sports, Canada</span></span>` : ""}${p.stars ? `<span>${stars(p.stars)}</span>` : ""}${p.status ? `<span class="st-pill live">${esc(p.status)}</span>` : ""}${lr}</div>${joinLine(p.joining)}${myRate(p)}
       <div class="st-actions">${heroMoves(p, listBtn)}${l7Stake(p)}${typeof l11Hunt === "function" ? l11Hunt(p) : ""}</div></div></div></div>
     <div class="pad" data-hpos="${esc(p.pos)}">${gotoFor("player", a, p)}${playerTabBar(groups, tab)}<div class="tabbody">${body}</div></div>`;
 };
@@ -2318,6 +2318,79 @@ function joinLine(j) {
   const can = j.can ? `<span class="pj-can"> · ${esc(j.can[0].toUpperCase() + j.can.slice(1))}</span>` : "";
   return `<div class="pjoin"><b>${esc(j.head)}</b>, first day <b>${esc(j.first)}</b>${j.why ? ` <span class="pj-why">(${esc(j.why)})</span>` : ""}${j.or ? `, or ${esc(j.or)}` : ""}${can}</div>`;
 }
+// Your own rating of him (Cain, 2026-12-13): ten stars in half stars,
+// set with one click and kept in the save. Yours alone: nothing in the game
+// reads it. A click sets it (the left half of a star for a half), a click
+// on the rating he has clears it, as do × and Delete; the arrows move it
+// half a star.
+const MYR_PATH = "M10 1.3l2.6 5.4 5.9.8-4.3 4.1 1.1 5.9L10 14.7l-5.3 2.8 1.1-5.9-4.3-4.1 5.9-.8z";
+const myrSvg = () => `<svg viewBox="0 0 200 20" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<path transform="translate(${i * 20} 0)" d="${MYR_PATH}"/>`).join("")}</svg>`;
+const myrWords = (h) => (h ? `${h / 2} of 10 stars` : "Not rated");
+function myRate(p) {
+  const h = p.my_stars || 0;
+  return `<div class="phero-rate" role="slider" tabindex="0" data-id="${p.id}" data-h="${h}" aria-label="Your rating of ${esc(p.name)}" aria-valuemin="0" aria-valuemax="10" aria-valuenow="${h / 2}" aria-valuetext="${myrWords(h)}" title="Your own rating, out of ten stars. Only you see it.">
+    <span class="phero-rk">Your rating</span><span class="phero-rs"><span class="phero-roff">${myrSvg()}</span><span class="phero-ron" style="width:${h * 5}%">${myrSvg()}</span></span>
+    <b class="phero-rn">${h ? h / 2 : ""}</b><span class="phero-rnone">${h ? "" : "Not rated"}</span><button class="phero-rx" ${h ? "" : "hidden"} aria-label="Clear your rating" title="Clear your rating">×</button></div>`;
+}
+// Draw a rating (h half stars) on the control; `look` only previews it.
+function myrDraw(box, h, look) {
+  box.querySelector(".phero-ron").style.width = `${h * 5}%`;
+  box.querySelector(".phero-rn").textContent = h ? h / 2 : "";
+  box.querySelector(".phero-rnone").textContent = h ? "" : "Not rated";
+  box.classList.toggle("look", !!look);
+  if (look) return;
+  box.dataset.h = h;
+  box.setAttribute("aria-valuenow", h / 2);
+  box.setAttribute("aria-valuetext", myrWords(h));
+  box.querySelector(".phero-rx").hidden = !h;
+}
+// The half stars under the pointer, 1 to 20.
+const myrAt = (box, ev) => {
+  const r = box.querySelector(".phero-rs").getBoundingClientRect();
+  return Math.max(1, Math.min(20, Math.ceil(((ev.clientX - r.left) / r.width) * 20)));
+};
+async function myrSet(box, h) {
+  const was = Number(box.dataset.h);
+  if (h === was) return;
+  myrDraw(box, h);
+  try {
+    await api("my_stars_set", { id: Number(box.dataset.id), halves: h || null });
+  } catch (e) {
+    myrDraw(box, was);
+    toast(e.message);
+  }
+}
+document.addEventListener("pointermove", (ev) => {
+  const box = ev.target.closest && ev.target.closest(".phero-rate");
+  if (box && ev.target.closest(".phero-rs")) myrDraw(box, myrAt(box, ev), true);
+  else if (box && box.classList.contains("look")) myrDraw(box, Number(box.dataset.h));
+});
+document.addEventListener("pointerout", (ev) => {
+  const box = ev.target.closest && ev.target.closest(".phero-rate");
+  if (box && !box.contains(ev.relatedTarget)) myrDraw(box, Number(box.dataset.h));
+});
+document.addEventListener("click", (ev) => {
+  const box = ev.target.closest && ev.target.closest(".phero-rate");
+  if (!box) return;
+  if (ev.target.closest(".phero-rx")) {
+    box.focus();
+    return myrSet(box, 0);
+  }
+  if (!ev.target.closest(".phero-rs")) return;
+  const h = myrAt(box, ev);
+  myrSet(box, h === Number(box.dataset.h) ? 0 : h);
+});
+document.addEventListener("keydown", (ev) => {
+  const box = ev.target.closest && ev.target.closest(".phero-rate");
+  if (!box || ev.altKey || ev.metaKey || ev.ctrlKey) return;
+  const h = Number(box.dataset.h);
+  const to = { ArrowRight: h + 1, ArrowUp: h + 1, ArrowLeft: h - 1, ArrowDown: h - 1, Home: 0, End: 20, Delete: 0, Backspace: 0 }[ev.key];
+  if (to == null) return;
+  ev.preventDefault();
+  myrSet(box, Math.max(0, Math.min(20, to)));
+});
+// Your rating in a table: the number with a star, blank when unrated.
+const myStarsCol = (hide) => ({ k: "my_stars", t: "Mine", tip: "Your own rating, out of ten stars", hide, v: (r) => r.my_stars ?? null, f: (r) => (r.my_stars ? `<span class="phero-mine"><i>★</i> ${r.my_stars / 2}</span>` : '<span class="muted">-</span>') });
 // The hero's moves (minor bug 63): the main ones as buttons, the rest
 // under More with Dynamic Links, a note and Compare.
 function heroMoves(p, listBtn) {
@@ -2780,6 +2853,7 @@ screens.myplayers = async () => {
     { k: "change", t: "Since added", f: (r) => { const d = delta(r); return d == null || d === 0 ? '<span class="muted">·</span>' : `<span class="delta ${d > 0 ? "up" : "down"}">${d > 0 ? "▲" : "▼"} ${Math.abs(d)}</span>`; }, v: (r) => delta(r) ?? 0, tip: "How your staff's read moved since you added him" },
     { k: "added", t: "Added", l: true, f: (r) => esc(r.then ? r.then.date : ""), v: (r) => (r.then ? r.then.date : ""), hide: true },
     { k: "status", t: "Status", l: true, f: (r) => esc(r.status || "") },
+    myStarsCol(false),
     { k: "note", t: "Your last note", l: true, wrap: true, f: (r) => (r.note ? `<span class="muted">${esc(r.note)}</span>` : "") },
     { k: "x", t: "", f: (r) => `<button class="st-icon-btn small" data-act="listremove" data-id="${r.id}" title="Take off my players">×</button>` },
   ], rows, { empty: "Nobody yet. Right-click any name, or press \"Add to my players\" on a player's page.", select: (r) => r.id, groupBy: (r) => r.level });
