@@ -229,7 +229,8 @@ async function attrTab(p) {
   const tb = `<div class="at-tb">${seg}${cmpBtn}${sw}${legend}</div>`;
 
   let strip = "";
-  if (!all) strip = st.with && other ? attrCompareStrip(a, p, st, inPlay, other) : attrStrip(a, p, st, inPlay);
+  const both = b && b.pos && b.pos !== pos ? a.skills.filter((s) => s.in_play || (other[s.key] && other[s.key].in_play)) : inPlay;
+  if (!all) strip = st.with && other ? attrCompareStrip(a, p, st, both, other) : attrStrip(a, p, st, inPlay);
   else if (st.with && other) strip = attrCompareStrip(a, p, st, a.skills, other);
 
   let cards = "";
@@ -239,6 +240,12 @@ async function attrTab(p) {
     if (dv.also && dv.also.length) {
       const rows = dv.also.map((x) => byKey[x.key] && { ...byKey[x.key], why: x.why }).filter(Boolean);
       cards += `<section class="at-card"><header><h3>Also in play</h3><span class="at-hr"><span class="bnd faint">read in games, not his main job</span></span></header>${rows.map((s) => attrRow(s, { ...o, why: s.why })).join("")}</section>`;
+    }
+    // Compared with a man at another spot: the skills in play at his
+    // position that are not at this one, so both jobs are read.
+    if (b && b.pos && b.pos !== pos) {
+      const extra = b.skills.filter((t) => t.in_play && byKey[t.key] && !byKey[t.key].in_play).map((t) => byKey[t.key]);
+      if (extra.length) cards += `<section class="at-card"><header><h3>In play at ${esc(b.pos)}</h3><span class="at-hr"><span class="bnd faint">${esc(st.with.name)}'s job, not his</span></span></header>${extra.map((s) => attrRow(s, o)).join("")}</section>`;
     }
   } else {
     const groups = [];
