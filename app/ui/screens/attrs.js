@@ -135,7 +135,7 @@ function attrRow(s, o) {
  * game, from the engine's nightly value tables. Without the sandbox's truth
  * switch it carries only words (the coordinator's A lot / Some / Little for
  * the job, and his whole worth's word from the read that judges his bars);
- * with it the exact numbers come too, and the page's .tr-only / .tr-hide
+ * with it the exact numbers come too, and the page's .truth-only / .truth-hide
  * classes pick which shows. */
 const attrPts = (v, sign = true) => v == null ? "" : `${sign && v > 0 ? "+" : v < 0 ? "−" : ""}${Math.abs(v).toFixed(2)}`;
 function attrWorthCell(s, o) {
@@ -146,10 +146,10 @@ function attrWorthCell(s, o) {
   if (o.other && wv.compare) {
     const g = wv.compare.gaps && wv.compare.gaps[s.key];
     const tip = `${s.label} at ${job}: ${k.word.toLowerCase()} to the job. ${g == null ? "" : `${attrPts(g)} points a game between them on this skill. `}${k.why || ""}`;
-    return `<span class="at-wv" title="${esc(tip)}"><i class="tr-hide wv-${k.word === "A lot" ? "hi" : k.word === "Some" ? "md" : "lo"}">${esc(k.word)}</i>${g == null ? "" : `<b class="tr-only${g > 0 ? " pos" : ""}">${attrPts(g)}</b>`}</span>`;
+    return `<span class="at-wv" title="${esc(tip)}"><i class="truth-hide at-wv${k.word === "A lot" ? "hi" : k.word === "Some" ? "md" : "lo"}">${esc(k.word)}</i>${g == null ? "" : `<b class="truth-only${g > 0 ? " pos" : ""}">${attrPts(g)}</b>`}</span>`;
   }
   const tip = `${s.label} at ${job}: ${k.word.toLowerCase()}.${k.ten == null ? "" : ` 10 more points from his rating: ${attrPts(k.ten)} points a game.`} ${k.why || ""}`;
-  return `<span class="at-wv" title="${esc(tip)}"><i class="tr-hide wv-${k.word === "A lot" ? "hi" : k.word === "Some" ? "md" : "lo"}">${esc(k.word)}</i>${k.ten == null ? "" : `<b class="tr-only">${attrPts(k.ten)}</b>`}</span>`;
+  return `<span class="at-wv" title="${esc(tip)}"><i class="truth-hide at-wv${k.word === "A lot" ? "hi" : k.word === "Some" ? "md" : "lo"}">${esc(k.word)}</i>${k.ten == null ? "" : `<b class="truth-only">${attrPts(k.ten)}</b>`}</span>`;
 }
 // The card on top: his whole worth at the job, the job and systems menus.
 function attrWorthCard(a, p, st) {
@@ -159,17 +159,17 @@ function attrWorthCard(a, p, st) {
   if (wv.roles && wv.roles.length > 1) menus.push(stMenu(`class="small" data-atw="role" aria-label="Job"`, wv.roles.map((r) => [r.key, r.label]), wv.role));
   for (const k of wv.systems || []) menus.push(stMenu(`class="small" data-atw="sys_${esc(k.kind)}" aria-label="${esc(k.label)}"`, k.options.map((x) => [x.key, x.pts == null ? x.label : `${x.label} · ${attrPts(x.pts)}`]), k.picked));
   const job = (wv.role_words || "").toLowerCase();
-  const exact = wv.pts == null ? "" : `<div class="wv-pts tr-only"><b>${attrPts(wv.pts)}</b> points a game above a typical backup at ${esc(job)}<span class="sm">a typical starter there: ${attrPts(wv.typical)}</span></div>`;
-  const body = wv.body && wv.body.length ? `<div class="wv-body tr-only">${wv.body.map((b) => `<span>${esc(b.label)} <b>${attrPts(b.ten)}</b></span>`).join("")}</div>` : "";
+  const exact = wv.pts == null ? "" : `<div class="at-wvpts truth-only"><b>${attrPts(wv.pts)}</b> points a game above a typical backup at ${esc(job)}<span class="sm">a typical starter there: ${attrPts(wv.typical)}</span></div>`;
+  const body = wv.body && wv.body.length ? `<div class="at-wvbody truth-only">${wv.body.map((b) => `<span>${esc(b.label)} <b>${attrPts(b.ten)}</b></span>`).join("")}</div>` : "";
   let cmp = "";
   if (st.with && wv.compare) {
     const c = wv.compare, them = st.with.name, me = p.name.split(" ").slice(-1)[0];
     const who = c.ahead === "him" ? me : them.split(" ").slice(-1)[0];
     const word = c.word === "About the same" ? `About the same worth at ${esc(job)} on your reads` : `${esc(who)} gives you ${c.word === "A lot" ? "a lot" : "some"} more at ${esc(job)} on your reads`;
-    cmp = `<div class="wv-cmp"><span class="tr-hide">${word}</span>${c.net == null ? "" : `<span class="tr-only"><b>${attrPts(c.net)}</b> points a game for ${esc(me)} over ${esc(them)} at ${esc(job)}, split skill by skill on each row</span>`}</div>`;
+    cmp = `<div class="at-wvcmp"><span class="truth-hide">${word}</span>${c.net == null ? "" : `<span class="truth-only"><b>${attrPts(c.net)}</b> points a game for ${esc(me)} over ${esc(them)} at ${esc(job)}, split skill by skill on each row</span>`}</div>`;
   }
   const note = `Measured on the engine's own games at ${esc(wv.level_words)}${wv.measured ? `, ${esc(wv.measured)}` : ""}. Hover a skill's word for what the engine uses it for. Exact numbers show with the sandbox's truth switch.`;
-  return `<section class="at-wvc"><div class="wv-hd"><div class="kick">Worth at the job</div><div class="wv-menus">${menus.join("")}</div></div><div class="wv-word tr-hide">${esc(wv.word)} at ${esc(job)}<span class="sm">on your read of him</span></div>${exact}${body}${cmp}<div class="wv-note">${note}</div></section>`;
+  return `<section class="at-wvc"><div class="at-wvhd"><div class="kick">Worth at the job</div><div class="at-wvmenus">${menus.join("")}</div></div><div class="at-wvword truth-hide">${esc(wv.word)} at ${esc(job)}<span class="sm">on your read of him</span></div>${exact}${body}${cmp}<div class="at-wvnote">${note}</div></section>`;
 }
 
 // A family's header: its band word and whether it is moving.

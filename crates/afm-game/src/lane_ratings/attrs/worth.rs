@@ -9,7 +9,7 @@
 //!   much the skill matters at the job (A lot, Some, Little).
 //! - Why: what the engine does with the skill at his position
 //!   (`lane_help::job_line`) and how often the engine read it and how often
-//!   a 10-point change altered how one of his snaps ended
+//!   10 more points changed something in how one of his snaps played out
 //!   (`engine_reads.csv`, the nightly's `fit_check worth-engine-reads`).
 //! - His whole worth at the job: the typical starter's worth above a typical
 //!   backup there, plus each input's worth over his gap to the typical
@@ -122,7 +122,12 @@ fn tables() -> &'static Tables {
             let k = (r["level"].to_string(), r["role"].to_string(), r["input"].to_string());
             t.inputs.insert(
                 k,
-                In { starter: num(&r, "starter"), slope: num(&r, "slope"), noise: num(&r, "noise"), bend: num(&r, "bend") },
+                In {
+                    starter: num(&r, "starter"),
+                    slope: num(&r, "slope"),
+                    noise: num(&r, "noise"),
+                    bend: num(&r, "bend"),
+                },
             );
         }
         for r in rows(SYSTEMS) {
@@ -170,7 +175,10 @@ const FRONT: [(&str, &str); 2] = [("FourThree", "4-3 front"), ("ThreeFour", "3-4
 const SHELL: [(&str, &str); 4] =
     [("Cover3", "Cover 3"), ("Quarters", "Quarters"), ("ManPressure", "Man pressure"), ("Cover2", "Cover 2")];
 
-fn kinds_of(offense: bool) -> Vec<(&'static str, &'static str, &'static [(&'static str, &'static str)])> {
+/// A kind of system: its key, its words and its systems.
+type KindList = (&'static str, &'static str, &'static [(&'static str, &'static str)]);
+
+fn kinds_of(offense: bool) -> Vec<KindList> {
     if offense {
         vec![("offense", "Offense", &OFFENSE[..])]
     } else {
@@ -406,7 +414,7 @@ fn round2(x: f64) -> f64 {
 }
 
 /// The engine's own record of a skill at his position: how often it read
-/// it and how often a 10-point change altered how a snap ended.
+/// it and how often 10 more points changed how a snap played out.
 fn read_line(t: &Tables, level: &str, pos: Position, a: Attr) -> Option<String> {
     let any = t.reads.keys().any(|k| k.0 == level);
     if !any {
@@ -416,12 +424,14 @@ fn read_line(t: &Tables, level: &str, pos: Position, a: Attr) -> Option<String> 
         return Some("On the engine's test games it never read this for him.".into());
     };
     let pct = (read * 100.0).round().max(1.0);
-    let changed = if moved < 0.002 {
-        "a 10-point change almost never altered how one ended".to_string()
+    // The probe marks any change in how the snap played out, a yard, a
+    // step or who made the tackle (`game::reads::probe`).
+    let changed = if moved < 0.005 {
+        "10 more points almost never changed how one played out".to_string()
     } else {
-        format!("a 10-point change altered how about 1 in {} ended", (1.0 / moved).round().max(1.0))
+        format!("10 more points changed something in how {:.0}% of them played out", (moved * 100.0).round().max(1.0))
     };
-    Some(format!("The engine read it on {pct:.0}% of his snaps; {changed}."))
+    Some(format!("The engine read it on {pct:.0}% of his snaps, and {changed}."))
 }
 
 /// The worth block of `attr_view`: for the player at `k`, with the reads'
@@ -450,7 +460,8 @@ pub(super) fn view(
             if roles.iter().any(|m| m.role == r) { r.to_string() } else { roles[0].role.clone() }
         }
     };
-    let offense = matches!(pos, Position::QB | Position::RB | Position::WR | Position::TE | Position::OT | Position::IOL);
+    let offense =
+        matches!(pos, Position::QB | Position::RB | Position::WR | Position::TE | Position::OT | Position::IOL);
     let pick = Pick::of(args, offense, inst);
     let job = Job { t, level, role: role.clone(), pick: &pick };
     let truth = w.truth_on();

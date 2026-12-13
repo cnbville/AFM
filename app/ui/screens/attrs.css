@@ -122,19 +122,19 @@
 /* ---------- worth at the job (value model step 6) ---------- */
 .at-wv { text-align: right; font-variant-numeric: tabular-nums; font-size: 12px; cursor: help; white-space: nowrap; }
 .at-wv i { font-style: normal; font-weight: 600; }
-.at-wv .wv-hi { color: var(--fg); }
-.at-wv .wv-md { color: var(--fg2); }
-.at-wv .wv-lo { color: var(--fg3); font-weight: 500; }
+.at-wv .at-wvhi { color: var(--fg); }
+.at-wv .at-wvmd { color: var(--fg2); }
+.at-wv .at-wvlo { color: var(--fg3); font-weight: 500; }
 .at-wv b { font-weight: 600; color: var(--fg2); }
 .at-wv b.pos { color: var(--fg); }
 .at-wvc { background: var(--raised); border: 1px solid var(--hair); border-radius: 20px; padding: 14px 20px 14px; display: grid; gap: 8px; }
-.at-wvc .wv-hd { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.at-wvc .at-wvhd { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .at-wvc .kick { font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--fg3); }
-.at-wvc .wv-menus { display: flex; gap: 8px; flex-wrap: wrap; }
-.at-wvc .wv-word, .at-wvc .wv-pts { font-size: 15px; font-weight: 600; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
-.at-wvc .wv-pts b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.at-wvc .at-wvmenus { display: flex; gap: 8px; flex-wrap: wrap; }
+.at-wvc .at-wvword, .at-wvc .at-wvpts { font-size: 15px; font-weight: 600; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.at-wvc .at-wvpts b { font-size: 18px; font-variant-numeric: tabular-nums; }
 .at-wvc .sm { color: var(--fg3); font-weight: 500; font-size: 12.5px; }
-.at-wvc .wv-body { display: flex; gap: 6px 18px; flex-wrap: wrap; color: var(--fg2); font-size: 12.5px; }
-.at-wvc .wv-body b { color: var(--fg); font-variant-numeric: tabular-nums; }
-.at-wvc .wv-cmp { font-weight: 600; font-size: 13px; }
-.at-wvc .wv-note { color: var(--fg3); font-size: 12px; }
+.at-wvc .at-wvbody { display: flex; gap: 6px 18px; flex-wrap: wrap; color: var(--fg2); font-size: 12.5px; }
+.at-wvc .at-wvbody b { color: var(--fg); font-variant-numeric: tabular-nums; }
+.at-wvc .at-wvcmp { font-weight: 600; font-size: 13px; }
+.at-wvc .at-wvnote { color: var(--fg3); font-size: 12px; }
