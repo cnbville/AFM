@@ -318,8 +318,31 @@ pub fn read_likely(w: &World, i: usize, odds: f64) -> f64 {
 /// His belief in a shape, P1's formula with the catalogue's likely (the
 /// parts' odds as he reads them, multiplied) and P1's shape read from it.
 pub fn belief(w: &World, to: PromiseTo, team: Option<Team>, shape: &Shape, written: bool) -> f64 {
-    let PromiseTo::Player(id) = to else { return 0.0 };
-    let Some(i) = super::person(w, id) else { return 0.0 };
+    belief_parts(w, to, team, shape, written).map_or(0.0, |(_, _, p)| p.belief())
+}
+
+/// Why he doubts a shape, in words for his card: the part of `belief`
+/// that holds it down most (`doubt::why_own`). None when nothing does.
+pub fn doubt(w: &World, to: PromiseTo, team: Option<Team>, shape: &Shape, written: bool) -> Option<String> {
+    let (i, t, p) = belief_parts(w, to, team, shape, written)?;
+    let likely = || "from what he can see, the odds are against it".to_string();
+    Some(match super::doubt::holds_back(&p)? {
+        super::doubt::Part::Likely => likely(),
+        super::doubt::Part::Shape => super::doubt::shape_words(w, i, PromiseKind::Parts, &t, 0),
+        part => super::doubt::part_words(w, i, Hearer::Own, part, "", super::doubt::Said::Him),
+    })
+}
+
+/// The parts of `belief`, with the man and the terms they were read on.
+fn belief_parts(
+    w: &World,
+    to: PromiseTo,
+    team: Option<Team>,
+    shape: &Shape,
+    written: bool,
+) -> Option<(usize, Terms, promise::Parts)> {
+    let PromiseTo::Player(id) = to else { return None };
+    let i = super::person(w, id)?;
     let likely = if shape.care {
         1.0
     } else {
@@ -333,15 +356,15 @@ pub fn belief(w: &World, to: PromiseTo, team: Option<Team>, shape: &Shape, writt
         by: if long { By::NextSeason } else { By::Now },
         ..Terms::default()
     };
-    promise::Parts {
+    let parts = promise::Parts {
         trust: promise::trust_part(w, i, Hearer::Own),
         record: promise::record(w, i, Hearer::Own),
         likely: likely.clamp(0.3, 1.0),
         past: promise::past(w, i),
         ear: promise::ear(w, i),
         shape: promise::shape(w, i, PromiseKind::Parts, &t, 0),
-    }
-    .belief()
+    };
+    Some((i, t, parts))
 }
 
 /// The shape a draft makes at your seat today, or why it can't be made.

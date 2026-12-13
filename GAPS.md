@@ -257,6 +257,7 @@ Found by the multi-season realism audit of the seed 321 world, 2026-11-24 (`docs
 
 ## Logic
 
+- **A boss's or booster's middle take on your goal has no reason** (low). When you commit to a goal in your boss's meeting he writes it down, and between doubting it and believing it he says only "He'll believe it when he sees it" (`world/folk/commit.rs`, `words`), where the doubt band names your record. A player's, a recruit's and a transfer's doubt carry their real reason since 2026-12-12 (`folk/doubt.rs`), so the voice no longer makes one up there; here it still can. Fix: name what holds his belief down (your record at this level, the goal against the roster) as the doubt band does. Found 2026-12-12 (thread "Give the voice the real reason for doubt").
 - **A last-season senior is on next July's payroll from July 1 to fall camp** (low). The NIL desk reads who next July pays with the engine's `no_season_left` on last season until fall camp (`front_office/college.rs`, `on_payroll`, `payday_label`), as the AI's keep-him offers and market prices do, so between July 1 and camp a man going into his last season still holds next July's room, though he will be gone by then. Matters only for money set in those six weeks.
 - **A money promise to a man with no season left** (low). The promise builder still offers "the school pays him" (`Fact::SchoolPay`, `parts/catalogue.rs`) to one of your players out of eligibility, though no payday comes for him (`on_payroll`); the promise lapses when he leaves rather than being refused when made.
 

@@ -803,16 +803,23 @@ impl Resolving for Conversation<'_> {
                                     if crowd {
                                         t.settled.push(format!("the coach promised the room {what}"));
                                     } else {
-                                        let b = match c.to {
+                                        let (b, why) = match c.to {
                                             talks::PromiseTo::Player(_) => {
-                                                folk::parts::belief(w, c.to, folk::Team::seat(w), &shape, d.written)
+                                                let team = folk::Team::seat(w);
+                                                (
+                                                    folk::parts::belief(w, c.to, team, &shape, d.written),
+                                                    folk::parts::doubt(w, c.to, team, &shape, d.written),
+                                                )
                                             }
                                             // A coach: good faith and his trust,
                                             // as any promise (Cain 2026-12-12,
                                             // item 5), not his bare trust.
-                                            _ => folk::promise::belief_word(w, f64::from(trust_of(w, him))),
+                                            _ => {
+                                                let trust = f64::from(trust_of(w, him));
+                                                (folk::promise::belief_word(w, trust), folk::doubt::word(w, trust))
+                                            }
                                         };
-                                        t.say.released.extend(promise_take(w, him, &what, b));
+                                        t.say.released.extend(promise_take(w, him, &what, b, why));
                                         t.settled.push(format!("the coach promised you {what}"));
                                         t.promised_words.push(what);
                                     }
@@ -866,26 +873,35 @@ impl Resolving for Conversation<'_> {
                         // before". A room's promise is the room's to take.
                         match promise_home(w, him, p) {
                             Some(home) if !crowd => {
-                                let (what, belief) = match home {
+                                let (what, belief, why) = match home {
                                     // With its season and condition (the bug of
-                                    // 2026-12-12).
+                                    // 2026-12-12), and the real reason he
+                                    // doubts it.
                                     Home::Player(pid) => talks::typed_belief(w, pid, p)
-                                        .map(|(k, b)| (talks::typed_words(w, pid, p).unwrap_or_else(|| k.words()), b))
+                                        .map(|(k, b)| {
+                                            (
+                                                talks::typed_words(w, pid, p).unwrap_or_else(|| k.words()),
+                                                b,
+                                                talks::typed_doubt(w, pid, p),
+                                            )
+                                        })
                                         .unwrap_or_else(|| {
                                             // A kind the game can't read: the
                                             // same parts with no odds from the
                                             // field (Cain 2026-12-12, item 5).
-                                            let b = folk::person(w, pid).map_or_else(
-                                                || folk::promise::belief_word(w, f64::from(trust_of(w, him))),
-                                                |i| folk::promise::belief_plain(w, i),
+                                            let trust = f64::from(trust_of(w, him));
+                                            let (b, why) = folk::person(w, pid).map_or_else(
+                                                || (folk::promise::belief_word(w, trust), folk::doubt::word(w, trust)),
+                                                |i| (folk::promise::belief_plain(w, i), folk::doubt::plain(w, i)),
                                             );
-                                            (folk::plain(words), b)
+                                            (folk::plain(words), b, why)
                                         }),
                                     Home::To(_, k) => {
-                                        (k.words(), folk::promise::belief_word(w, f64::from(trust_of(w, him))))
+                                        let trust = f64::from(trust_of(w, him));
+                                        (k.words(), folk::promise::belief_word(w, trust), folk::doubt::word(w, trust))
                                     }
                                 };
-                                t.say.released.extend(promise_take(w, him, &what, belief));
+                                t.say.released.extend(promise_take(w, him, &what, belief, why));
                                 t.settled.push(format!("the coach promised you {what}"));
                                 t.promised_words.push(what);
                             }
@@ -2283,16 +2299,19 @@ pub const DOUBTS_WORD: f64 = 0.4;
 pub const WRITING_TRUST: f32 = 0.35;
 
 /// His take on a promise, from his belief in your word (talk replies item
-/// 2): he takes it, takes it warily, or doubts it out loud; in writing only
-/// when his trust is low and he's that kind of man (a professional who
-/// wants things on paper, or a proud man you've let down before).
-pub fn promise_take(w: &World, him: Them, what: &str, belief: f64) -> Vec<String> {
-    let mut out = vec![if belief >= TAKES_WORD {
-        format!("He takes your word on it: {what}.")
-    } else if belief >= DOUBTS_WORD {
-        format!("He takes it warily ({what}): he'll believe it when he sees it.")
-    } else {
-        format!("He doubts it ({what}), and says so.")
+/// 2): he takes it, takes it warily, or doubts it out loud, with the real
+/// reason he doubts it (`why`, the part of his belief that holds it down
+/// most, `folk::doubt`: before, the voice heard only "he'll believe it when
+/// he sees it" and made a reason up); in writing only when his trust is
+/// low and he's that kind of man (a professional who wants things on
+/// paper, or a proud man you've let down before).
+pub fn promise_take(w: &World, him: Them, what: &str, belief: f64, why: Option<String>) -> Vec<String> {
+    let mut out = vec![match (belief >= TAKES_WORD, belief >= DOUBTS_WORD, why) {
+        (true, ..) => format!("He takes your word on it: {what}."),
+        (_, true, Some(why)) => format!("He takes it warily ({what}): {why}."),
+        (_, true, None) => format!("He takes it warily ({what}): he hasn't seen you keep it yet."),
+        (_, false, Some(why)) => format!("He doubts it ({what}), and says why: {why}."),
+        (_, false, None) => format!("He doubts it ({what}), and says so."),
     }];
     let let_down =
         him.promise_to().is_some_and(|to| w.folk.promises.iter().any(|p| p.to == to && p.kept == Some(false)));

@@ -488,3 +488,34 @@ fn no_line_says_he_saw_the_chart() {
     let src = [include_str!("../world/folk/talks.rs"), include_str!("../world/folk/promise.rs")];
     assert!(src.iter().all(|s| !s.contains("set(\"saw_chart\"")), "no talk sets it");
 }
+
+/// The voice hears the real reason your player doubts a promise (Cain's
+/// yes of 2026-12-12): the part of his belief that holds it down most,
+/// never a bare "he'll believe it when he sees it".
+#[test]
+fn your_player_doubts_a_promise_for_its_real_reason() {
+    use crate::world::folk::doubt::{self, Part};
+    use crate::world::folk::scene::PromiseRead;
+    let (mut w, _, v) = room(1);
+    let him = id(&w, v[0]);
+    w.people[v[0]].trust = 0.1;
+    let p = PromiseRead { kind: "start".into(), ..PromiseRead::default() };
+    let why = talks::typed_doubt(&w, him, &p).expect("a reason");
+    assert_eq!(why, "he doesn't trust you enough yet to take your word");
+    // His card: the take carries it.
+    let take = crate::world::folk::persona::talk::promise_take(
+        &w,
+        crate::world::folk::persona::Them::Player(him),
+        "a start",
+        0.5,
+        Some(why.clone()),
+    );
+    assert_eq!(take[0], format!("He takes it warily (a start): {why}."));
+    // The part that holds him down most is read through the belief itself.
+    let parts = Parts { trust: 0.9, record: 0.1, likely: 1.0, past: 1.0, ear: 1.0, shape: 1.0 };
+    assert_eq!(doubt::holds_back(&parts), Some(Part::Record));
+    let parts = Parts { trust: 0.9, record: 0.6, likely: 0.4, past: 0.9, ear: 1.0, shape: 1.0 };
+    assert_eq!(doubt::holds_back(&parts), Some(Part::Likely));
+    let parts = Parts { trust: 0.9, record: 0.6, likely: 1.0, past: 1.0, ear: 1.0, shape: 1.0 };
+    assert_eq!(doubt::holds_back(&parts), None, "nothing holds him back");
+}
