@@ -167,6 +167,7 @@ Agreed 2026-12-10 (Cain: "agreed" to the five questions of `docs/trials/cl7-fami
 | Lane | What it does | Status | After |
 |---|---|---|---|
 | Coordinator turnover | Trace why FBS coordinators change jobs in 56% of seasons (real about 40%; 27% of seasons end with him let go by his head coach), on the seed 321 world's book first | Traced 2026-12-10 (`docs/trials/coordinator-turnover.md`, PR 988); the fix is PB5 (10c) | Done |
+| Head coaching experience | A college or NFL head search weighs each man's record as a head coach, so a sitting head coach who wins comes before a coordinator with the same buzz (`coach::candidate_score`, `staff::fill_opening`); measured with `family_check` and `tools/coach_life/interest.py` against real (49% of new FBS head coaches in 2021-2025 were head coaches). Agreed 2026-12-13 (`docs/trials/searches-read-interest.md`); can run beside the program's bar lanes | Not started | Nothing |
 
 ## 10c. The program's bar and the hot seat (PB)
 
