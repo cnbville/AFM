@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.993", date: "13 Dec", title: "Players hold back and push back with a head coach's respect",
+    notes: [
+      "Your players now hold back and push back the way a college player does with his head coach: respectfully.",
+      "A player who isn't ready to answer you says so with respect instead of refusing the question.",
+      "Pushback on what you say comes with deference, never a retort or your own words thrown back at you.",
+      "Asked about himself, one of your own always gives you at least part of the answer, and asking again doesn't shut him down.",
+      "A player weighing the portal or the draft tells you he's keeping his options open, instead of acting like he owes you nothing.",
+      "Once a relationship turns nasty, the edge comes back.",
+    ],
+  },
+  {
     v: "0.2.992", date: "12 Dec", title: "Your staff knows your players' NIL",
     notes: [
       "Your coaches now know what your own players are paid. Ask a coordinator or your personnel director about a man's NIL and they answer from the books.",

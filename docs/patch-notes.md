@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.993 (13 Dec, shipped): players hold back and push back with a head coach's respect (PR #1130)
+**TLDR:** Your players now hold back and push back the way a college player does with his head coach: respectfully.
+- A player who isn't ready to answer you says so with respect instead of refusing the question. (PR #1130)
+- Pushback on what you say comes with deference, never a retort or your own words thrown back at you. (PR #1130)
+- Asked about himself, one of your own always gives you at least part of the answer, and asking again doesn't shut him down. (PR #1130)
+- A player weighing the portal or the draft tells you he's keeping his options open, instead of acting like he owes you nothing. (PR #1130)
+- Once a relationship turns nasty, the edge comes back. (PR #1130)
+- Look at: ask a player of yours about the portal in a one-on-one. (PR #1130)
+
 ## 0.2.992 (12 Dec, shipped): your staff knows your players' NIL (PR #1129)
 **TLDR:** Your coaches now know what your own players are paid. Ask a coordinator or your personnel director about a man's NIL and they answer from the books.
 - Your head coach, coordinators and director of player personnel know every player's deal: the money, the years, the buyout and the split between revenue share and collective. (PR #1129)
