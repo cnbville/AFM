@@ -2383,7 +2383,7 @@ screens.compare = async (a) => {
   // Only the skills in play at their positions, as on the player page; men
   // at different spots show what is in play at any of them.
   const spots = (x.spots || []).join(" and ");
-  const seg = stSwitch('aria-label="Which attributes"', [["play", `In play at ${esc(spots)}`, { badge: x.in_play }], ["all", "All 67"]], x.all ? "all" : "play", { act: "cmpview" });
+  const seg = stSwitch('aria-label="Which attributes"', [["play", `In play at ${esc(spots)}`, { badge: x.in_play }], ["all", `All ${x.total}`]], x.all ? "all" : "play", { act: "cmpview" });
   const note = x.all ? "" : `<span class="muted small">${x.hidden} skills that are not part of ${(x.spots || []).length > 1 ? "their jobs" : "the job"} are left out</span>`;
   return `<div class="pad">${pageHead({ kicker: "Side by side · your staff's reads", title: "Compare" })}<div class="tbar cmp-bar">${seg}${note}</div>${stTable('class="warm cmp"', head, body, { noun: ["line", "lines"] })}</div>`;
 };

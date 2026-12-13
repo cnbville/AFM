@@ -279,9 +279,11 @@ fn the_desk_files_answers_and_clears_its_mail() {
     assert_eq!(keys(&mixed, 0), union, "two positions show both lists: {mixed}");
     assert_eq!(keys(&mixed, 1), union, "{mixed}");
     assert_eq!(mixed["spots"].as_array().unwrap().len(), 2, "{mixed}");
-    assert_eq!(mixed["hidden"].as_u64().unwrap() as usize + union.len(), 67, "{mixed}");
+    let skills = ok(&mut g, "attr_view", json!({ "id": a["id"] }))["skills"].as_array().unwrap().len();
+    assert_eq!(mixed["hidden"].as_u64().unwrap() as usize + union.len(), skills, "{mixed}");
     let every = ok(&mut g, "compare", json!({ "ids": [a["id"], b["id"]], "all": true }));
-    assert_eq!(keys(&every, 0).len(), 67, "{every}");
+    assert_eq!(keys(&every, 0).len(), skills, "{every}");
+    assert_eq!(every["total"].as_u64().unwrap() as usize, skills, "{every}");
 
     let coach = home["boss"]["name"].as_str().unwrap_or_default().to_string();
     assert!(!coach.is_empty());

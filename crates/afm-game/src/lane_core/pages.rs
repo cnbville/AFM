@@ -1167,7 +1167,7 @@ pub fn compare(w: &World, args: &Value) -> Value {
     }
     let shown: std::collections::HashSet<&'static str> =
         spots.iter().flat_map(|&p| crate::lane_ratings::attrs::in_play(p)).map(|a| a.key()).collect();
-    let mut hidden = 0;
+    let mut total = 0;
     let players: Vec<Value> = at
         .iter()
         .filter_map(|&(id, k)| {
@@ -1188,9 +1188,7 @@ pub fn compare(w: &World, args: &Value) -> Value {
                     (!attrs.is_empty()).then(|| json!({ "name": g["name"], "attrs": attrs }))
                 })
                 .collect();
-            let n: usize = groups.iter().map(|g| g["attrs"].as_array().map_or(0, Vec::len)).sum();
-            let total: usize = v["groups"].as_array().into_iter().flatten().map(|g| g["attrs"].as_array().map_or(0, Vec::len)).sum();
-            hidden = total - n;
+            total = v["groups"].as_array().into_iter().flatten().map(|g| g["attrs"].as_array().map_or(0, Vec::len)).sum();
             Some(json!({
                 "id": id, "name": v["name"], "pos": v["pos"], "age": v["age"], "team": v["team"], "class": v["class"],
                 "ht": v["ht"], "wt": v["wt"], "stars": v["stars"], "ovr": v["ovr"], "groups": groups, "mine": v["mine"], "yours": v["yours"],
@@ -1204,7 +1202,8 @@ pub fn compare(w: &World, args: &Value) -> Value {
         "all": all,
         "spots": spots.iter().map(|p| p.name()).collect::<Vec<_>>(),
         "in_play": shown.len(),
-        "hidden": hidden,
+        "total": total,
+        "hidden": total.saturating_sub(shown.len()),
     })
 }
 
