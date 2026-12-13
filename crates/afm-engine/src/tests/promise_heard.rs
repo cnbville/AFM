@@ -73,6 +73,32 @@ fn a_reading_becomes_the_builders_draft_once_checked() {
     assert!(heard::draft(&w, &c, &read("season", "rush_yards"), "", false).is_err());
     let r = FactRead { n: Some(1000.0), ..read("season", "rush_yards") };
     assert!(heard::draft(&w, &c, &r, "", false).is_ok());
+    // A title is its own mark, and his team's even said to him; the team's
+    // wins still need their number.
+    let d = heard::draft(&w, &c, &read("season", "title"), "We win the title this year.", true).unwrap();
+    assert_eq!(d.n, 1.0);
+    let shape = parts::build(&w, &c, &d).unwrap();
+    assert!(shape.parts.iter().any(|p| p.fact == Fact::Season && p.about == parts::About::Team));
+    assert!(heard::draft(&w, &c, &read("season", "wins"), "", false).is_err());
+    let r = FactRead { n: Some(9.0), ..read("season", "wins") };
+    assert!(heard::draft(&w, &c, &r, "", false).is_ok());
+}
+
+#[test]
+fn this_season_after_the_regular_season_is_the_coming_one() {
+    // A new coach's "we win it all this season" in December reads next
+    // fall's season, judged after its own postseason, in one plain line.
+    let (mut w, c) = college();
+    w.today = w.dates.fbs_regular_end.add(20);
+    let d = heard::draft(&w, &c, &read("season", "title"), "", true).unwrap();
+    let shape = parts::build(&w, &c, &d).unwrap();
+    let p = shape.parts.iter().find(|p| p.fact == Fact::Season).unwrap();
+    let next = w.dates.fbs_regular_end.add(368);
+    assert_eq!(p.year, next.year());
+    assert_eq!(catalogue::season_year(&w, 0), p.year);
+    assert!(p.day > next, "{:?}", p.day);
+    let said = catalogue::part_words(&w, c.to, p);
+    assert_eq!(said, format!("the team wins a title in the {} season", p.year));
     // A system the game doesn't run is no fact; none named is the offense
     // you run now.
     let e = heard::draft(&w, &c, &read("system", "Wing-T"), "", false).unwrap_err();

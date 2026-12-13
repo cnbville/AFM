@@ -216,6 +216,42 @@ pub struct Terms {
     pub off: bool,
 }
 
+impl Terms {
+    /// The terms said, in words, after the promise's kind (the bug of
+    /// 2026-12-12: "starter next year if you progress" was logged as a bare
+    /// starting job): its season by year when a time was said, and its
+    /// condition. `due` is the promise's day, the end of the term it is
+    /// judged over. Empty for a bare promise.
+    pub fn words(&self, due: Date) -> String {
+        let mut out = String::new();
+        if self.dated {
+            // The football year the day closes: a college season ends in
+            // December, the NFL's on Black Monday in January.
+            let season = if due.month() <= 2 { due.year() - 1 } else { due.year() };
+            out.push_str(&match self.by {
+                By::Now => format!(" in the {season} season"),
+                By::Week4 => format!(" by week 4 of the {season} season"),
+                By::Midseason => format!(" by midseason {season}"),
+                By::NextSeason => format!(" in the {season} season"),
+            });
+        }
+        let cond = match self.cond {
+            Cond::None => String::new(),
+            Cond::Stat => format!("as long as he gives you {}", self.stat.words(self.bar)),
+            Cond::Practice => "if he earns it in practice".into(),
+            Cond::Conduct => "if he stays out of trouble".into(),
+            Cond::Grades => "if he stays eligible".into(),
+            Cond::Weight => "if he makes weight by camp".into(),
+            Cond::Health => "once he's healthy".into(),
+        };
+        if !cond.is_empty() {
+            out.push_str(", ");
+            out.push_str(&cond);
+        }
+        out
+    }
+}
+
 /// Your league's seasons at another league's seat that end after `d`,
 /// soonest first: (first game, midpoint, the week after its title game).
 /// None at any other seat.
@@ -257,12 +293,44 @@ pub fn opens(w: &World, made: Date, by: By) -> Date {
         By::Now => made,
         By::Week4 => roll(weeks.get(3).copied().unwrap_or(first.add(21))),
         By::Midseason => roll(weeks.get(weeks.len() / 2).copied().unwrap_or(first.add(42))),
+        // The season after the one ahead of your team (the bug of
+        // 2026-12-12: on 1 January the football year under way is the one
+        // whose games are played, so "next season" fell on the coming
+        // season, the same one as "this season"). The season ahead ends on
+        // the day a promise for now is judged (`season_ahead_end`); next
+        // season opens on the first opener after it.
         By::NextSeason => {
-            let f = first;
-            if f > made { f.add(364) } else { f.add(364).max(made.add(150)) }
+            let end = season_ahead_end(w, made);
+            let mut f = first;
+            while f <= end {
+                f = f.add(364);
+            }
+            f.max(made.add(150))
         }
     };
     d.max(made)
+}
+
+/// The day the season ahead of your team ends, as a promise for now is
+/// judged to it: your league's season end (the college regular season's,
+/// the NFL's Black Monday, another league's title week), or next year's
+/// when this one ends within two weeks of `made`. One rule for every
+/// promise's day (`talks::promise_due`, `parts::season_end`).
+pub fn season_ahead_end(w: &World, made: Date) -> Date {
+    let e = match Team::seat(w) {
+        Some(Team::Other(_)) => league_end(w, made.add(14)).unwrap_or(w.dates.black_monday),
+        Some(t) if t.level() == Level::Nfl => w.dates.black_monday,
+        _ => w.dates.fbs_regular_end.add(3),
+    };
+    if e > made.add(14) { e } else { e.add(365) }
+}
+
+/// The seasons a coach's words name today, as the ear reads "this season"
+/// and "next season": the season ahead of your team (the one under way,
+/// or between seasons the one to come) and the one after it.
+pub fn seasons_named(w: &World) -> (i32, i32) {
+    let s = w.season_of(season_ahead_end(w, w.today));
+    (s, s + 1)
 }
 
 // ---------------------------------------------------------------------------
@@ -387,10 +455,66 @@ pub struct Parts {
     pub shape: f64,
 }
 
+/// Good faith: a coach he has no read on, with no record either way, is
+/// taken at his word (Cain 2026-12-12, "a player doubts only when the head
+/// coach has a bad reputation"). Before it a coach with no record started
+/// at 0.625, under the 0.65 his word is taken at, and every other part
+/// only cut it, so nearly every promise was taken warily. Proposed, not
+/// confirmed.
+pub const GOOD_FAITH: f64 = 0.75;
+/// How far his trust and your record move him off good faith, each from
+/// its neutral 0.5: either at the bottom takes 0.4 off, so a man who has
+/// no trust in you left doubts you out loud. Proposed, not confirmed.
+pub const TRUST_WEIGHT: f64 = 0.8;
+pub const RECORD_WEIGHT: f64 = 0.8;
+/// How likely a promise must look from what he sees before it costs
+/// belief: only a far-fetched one is doubted for it, in proportion below
+/// this. Proposed, not confirmed.
+pub const FAR_FETCHED: f64 = 0.7;
+
 impl Parts {
+    /// Good faith moved by his trust and your record, then cut by a promise
+    /// that looks far-fetched, what he's been through, who is in his ear
+    /// and the promise's shape (Cain 2026-12-12, items 1 to 3).
     pub fn belief(&self) -> f64 {
-        ((0.25 + 0.45 * self.trust + 0.30 * self.record) * self.likely * self.past * self.ear * self.shape)
-            .clamp(0.05, 0.97)
+        let word = GOOD_FAITH + TRUST_WEIGHT * (self.trust - 0.5) + RECORD_WEIGHT * (self.record - 0.5);
+        (word * self.far() * self.past * self.ear * self.shape).clamp(0.05, 0.97)
+    }
+    /// What how likely it looks costs: nothing from `FAR_FETCHED` up.
+    pub fn far(&self) -> f64 {
+        (self.likely / FAR_FETCHED).min(1.0)
+    }
+}
+
+/// His belief in a promise of yours with no odds he can read from the
+/// field (a stay or a raise to a coach on your staff, a stay to your
+/// boss): good faith moved by his trust and your name in your building.
+pub fn belief_word(w: &World, trust: f64) -> f64 {
+    parts_word(w, trust).belief()
+}
+
+/// The parts of `belief_word`, for the reason he doubts it (`doubt`).
+pub fn parts_word(w: &World, trust: f64) -> Parts {
+    let record = (0.5 + 0.25 * w.folk.mine.name(Name::Room) as f64).clamp(0.0, 1.0);
+    Parts { trust, record, likely: 1.0, past: 1.0, ear: 1.0, shape: 1.0 }
+}
+
+/// His belief in a promise to your player whose kind the game can't read
+/// (so no odds from the field): his trust, your record as it reaches him,
+/// his past and his ear.
+pub fn belief_plain(w: &World, i: usize) -> f64 {
+    parts_plain(w, i).belief()
+}
+
+/// The parts of `belief_plain`, for the reason he doubts it (`doubt`).
+pub fn parts_plain(w: &World, i: usize) -> Parts {
+    Parts {
+        trust: trust_part(w, i, Hearer::Own),
+        record: record(w, i, Hearer::Own),
+        likely: 1.0,
+        past: past(w, i),
+        ear: ear(w, i),
+        shape: 1.0,
     }
 }
 
@@ -522,7 +646,7 @@ pub fn ear(w: &World, i: usize) -> f64 {
 
 /// A start or playing ahead of a man: the promises that need someone
 /// passed.
-fn needs_passing(kind: PromiseKind) -> bool {
+pub(super) fn needs_passing(kind: PromiseKind) -> bool {
     matches!(kind, PromiseKind::Start | PromiseKind::Join(0) | PromiseKind::Place(0))
         || matches!(kind, PromiseKind::Recruit(0, _))
 }
@@ -577,8 +701,19 @@ pub fn likely_own(w: &World, i: usize, kind: PromiseKind, t: &Terms) -> f64 {
     k.clamp(0.3, 1.0)
 }
 
+/// The man he has to pass, as `likely_own` reads him: the teammate named,
+/// or the best of the men ahead of him as he sees them (for the reason he
+/// doubts it, `doubt::likely_own_words`).
+pub(super) fn best_ahead(w: &World, i: usize, t: &Terms) -> Option<usize> {
+    let ahead: Vec<u32> = match t.ahead {
+        Some(a) => vec![a],
+        None => seen::ahead(w, i),
+    };
+    ahead.iter().filter_map(|&a| super::person(w, a)).max_by(|&a, &b| looks(w, a).total_cmp(&looks(w, b)))
+}
+
 /// How reachable a stat bar looks: his line now against the bar.
-fn bar_likely(w: &World, i: usize, kind: PromiseKind, t: &Terms) -> f64 {
+pub(super) fn bar_likely(w: &World, i: usize, kind: PromiseKind, t: &Terms) -> f64 {
     let can = reach(w, i, kind, t);
     if can <= 0.0 {
         return 1.0;
@@ -588,12 +723,10 @@ fn bar_likely(w: &World, i: usize, kind: PromiseKind, t: &Terms) -> f64 {
 }
 
 /// The promise's shape: a named teammate, a date and a fair condition make
-/// it real; a big vague promise from a man he barely knows sounds like a
-/// pitch; a long one weighs your job security; the same spot promised to
+/// it real; a long one weighs your job security; the same spot promised to
 /// a man he knows halves it; and what you backed it with (a real strength
 /// of his, or one that isn't, playtest bug 15's 2c).
 pub fn shape(w: &World, i: usize, kind: PromiseKind, t: &Terms, backed: i8) -> f64 {
-    let p = &w.people[i];
     let mut k: f64 = 1.0;
     if t.ahead.is_some() {
         k += 0.08;
@@ -614,11 +747,9 @@ pub fn shape(w: &World, i: usize, kind: PromiseKind, t: &Terms, backed: i8) -> f
     if t.written {
         k += 0.15;
     }
-    let known = w.folk.mine.since.map_or(0, |d| d.days_to(w.today));
-    let vague = t.ahead.is_none() && !t.dated && t.cond == Cond::None;
-    if vague && needs_passing(kind) && known < 90 && p.stage != Stage::HighSchool {
-        k *= 0.85;
-    }
+    // A new coach's bare "you'll start" is no longer cut for being new
+    // (Cain 2026-12-12, item 4): a start he can't see coming is doubted for
+    // that, through `likely`.
     // A long promise weighs your job: a coach on the hot seat is believed
     // less.
     let long = t.by == By::NextSeason || kind == PromiseKind::Stay;
@@ -633,7 +764,7 @@ pub fn shape(w: &World, i: usize, kind: PromiseKind, t: &Terms, backed: i8) -> f
 
 /// The same spot promised to a man he knows: another open start promise
 /// at his position, to a friend of his.
-fn promised_twice_known(w: &World, i: usize, kind: PromiseKind) -> bool {
+pub(super) fn promised_twice_known(w: &World, i: usize, kind: PromiseKind) -> bool {
     if !needs_passing(kind) {
         return false;
     }

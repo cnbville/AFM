@@ -20,6 +20,12 @@ pub struct Season {
     pub coach: Option<usize>,
     /// "won the conference", "lost in the wild card round", "state champions".
     pub note: String,
+    /// It won its conference: a college conference title, or an NFL
+    /// conference's title game (a Super Bowl team).
+    pub conference: bool,
+    /// It won its level's top title: the national title, the Super Bowl, a
+    /// state title, another league's championship.
+    pub champion: bool,
 }
 
 /// The team's last `n` finished seasons, newest last.
@@ -57,6 +63,8 @@ pub fn seasons(w: &World, team: Team, n: usize) -> Vec<Season> {
                     } else {
                         String::new()
                     },
+                    conference,
+                    champion: national,
                 }
             })
             .collect(),
@@ -69,6 +77,8 @@ pub fn seasons(w: &World, team: Team, n: usize) -> Vec<Season> {
                 losses: s.losses,
                 coach: s.coach,
                 note: if s.state_title { "state champions".into() } else { String::new() },
+                conference: false,
+                champion: s.state_title,
             })
             .collect(),
         Team::Nfl(t) => w
@@ -88,11 +98,16 @@ pub fn seasons(w: &World, team: Team, n: usize) -> Vec<Season> {
                     1 => "lost in the wild card round".into(),
                     _ => String::new(),
                 },
+                conference: s.round >= 4,
+                champion: s.round == 5,
             })
             .collect(),
         Team::Other(f) => crate::world::pro::other::team_seasons(w, f)
             .into_iter()
-            .map(|(year, wins, losses, note)| Season { year, wins, losses, coach: None, note })
+            .map(|(year, wins, losses, note)| {
+                let champion = note.starts_with("won the");
+                Season { year, wins, losses, coach: None, note, conference: false, champion }
+            })
             .collect(),
     };
     out.sort_by_key(|s| s.year);

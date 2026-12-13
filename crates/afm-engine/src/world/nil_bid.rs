@@ -992,3 +992,101 @@ pub fn season_read(w: &World, p: &Person) -> Option<f64> {
     let perf = p.last_performance.get()?;
     Some(perf + TAPE_W * tape(w, p).unwrap_or(0.0).clamp(-TAPE_CAP, TAPE_CAP))
 }
+
+/// The fewest men a stars group needs before its first season is used
+/// (`Unproven`). Proposed, not confirmed.
+const UNPROVEN_MIN: usize = 5;
+
+/// What the college market expects of a man it has never seen play in
+/// college (Cain 2026-12-12, "use what's visible"): the middle first season
+/// of play of the men with his stars at his division and spot this year,
+/// widened to his spot at his division when too few. Stars are the
+/// services' (a kicker's, punter's or snapper's the camps'). Read from the
+/// season reads the market already sees, never anyone's ratings.
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+pub struct Unproven {
+    /// The middle by division, spot and stars (0 to 5), and by division and
+    /// spot with every star (index 6); None with too few men.
+    by: Vec<Option<f32>>,
+}
+
+const STAR_SLOTS: usize = 7;
+
+impl Unproven {
+    fn slot(d: usize, k: usize, s: usize) -> usize {
+        (d * POSITION_COUNT + k) * STAR_SLOTS + s
+    }
+
+    /// The table from today's college rosters.
+    pub fn read(w: &World) -> Self {
+        use super::data::DIVISION_COUNT;
+        let mut lists: Vec<Vec<f64>> = vec![Vec::new(); DIVISION_COUNT * POSITION_COUNT * STAR_SLOTS];
+        for (j, prog) in w.programs.iter().enumerate() {
+            let d = prog.division as usize;
+            for &i in &prog.roster {
+                let p = &w.people[i];
+                if p.stage != Stage::College || p.college != Some(j) || !first_shown(p) {
+                    continue;
+                }
+                let Some(r) = season_read(w, p) else { continue };
+                let k = p.player.position.index();
+                lists[Self::slot(d, k, shown_stars(p))].push(r);
+                lists[Self::slot(d, k, STAR_SLOTS - 1)].push(r);
+            }
+        }
+        let by = lists
+            .into_iter()
+            .map(|mut v| {
+                (v.len() >= UNPROVEN_MIN).then(|| {
+                    v.sort_by(|a, b| a.total_cmp(b));
+                    v[v.len() / 2] as f32
+                })
+            })
+            .collect();
+        Unproven { by }
+    }
+
+    /// What the market expects of `p` at his division (None: nothing to
+    /// read, an empty table from an older save).
+    fn at(&self, w: &World, p: &Person) -> Option<f64> {
+        let d = w.programs.get(p.college?)?.division as usize;
+        let k = p.player.position.index();
+        let get = |s: usize| self.by.get(Self::slot(d, k, s)).copied().flatten();
+        get(shown_stars(p)).or_else(|| get(STAR_SLOTS - 1)).map(f64::from)
+    }
+}
+
+/// His stars as the public has them: the camps' for a kicker, punter or
+/// long snapper, the services' for everyone else.
+fn shown_stars(p: &Person) -> usize {
+    let s = if p.player.position.kicks() { p.camp_stars.max(p.stars) } else { p.stars };
+    (s as usize).min(5)
+}
+
+/// Whether his last season is the first college season he played.
+fn first_shown(p: &Person) -> bool {
+    let mut rows = p.player.history.iter().filter(|h| h.level.is_college());
+    rows.next_back().is_some_and(|h| h.performance.get().is_some()) && !rows.any(|h| h.performance.get().is_some())
+}
+
+/// The last college season he played, as it showed (None: none yet).
+fn last_shown(p: &Person) -> Option<f64> {
+    p.player.history.iter().rev().filter(|h| h.level.is_college()).find_map(|h| h.performance.get())
+}
+
+/// A college player as everyone outside his staff can read him (Cain
+/// 2026-12-12, "use what's visible"): his season as the market reads it
+/// (`season_read`); a man with no games last season by the last college
+/// season he played; a man who has never played in college by what men of
+/// his stars showed in their first season (`Unproven`). Never his ratings,
+/// which nobody outside his staff sees; only a world with no season read
+/// anywhere (an older save's empty table) falls back to them.
+pub fn market_read(w: &World, p: &Person, u: &Unproven) -> f64 {
+    season_read(w, p).or_else(|| last_shown(p)).or_else(|| u.at(w, p)).unwrap_or(p.player.overall())
+}
+
+/// [`market_read`] for one man, reading the stars table only when he has
+/// never played in college.
+pub fn market_read_one(w: &World, p: &Person) -> f64 {
+    season_read(w, p).or_else(|| last_shown(p)).unwrap_or_else(|| market_read(w, p, &Unproven::read(w)))
+}

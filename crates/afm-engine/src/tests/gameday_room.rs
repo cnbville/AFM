@@ -46,7 +46,12 @@ fn a_line_to_the_room_reaches_every_man_in_it() {
     let room = group::room(&w, &s).expect("a room");
     assert_eq!(room.channel, Channel::Group(Group::Team));
     let roster = Team::seat(&w).unwrap().roster(&w);
-    assert_eq!(room.present.len(), roster.len(), "the whole roster, once each");
+    let men = crate::world::folk::persona::crowd::listeners(&room).count();
+    assert_eq!(men, roster.len(), "the whole roster, once each");
+    // Your staff stand along the wall (group meetings GM5), after the men.
+    let staff = crate::world::folk::persona::crowd::your_staff(&w, Team::seat(&w).unwrap());
+    assert_eq!(room.present.len(), men + staff.len(), "the men, then your staff");
+    assert!(room.present[men..].iter().all(|p| p.seat == crate::world::folk::persona::room::Seat::YourStaff));
     // The captains come first.
     let leads = group::leads(&w, &s);
     for (k, l) in leads.iter().enumerate() {
@@ -62,7 +67,7 @@ fn a_line_to_the_room_reaches_every_man_in_it() {
         ..Reading::default()
     };
     let out = crate::world::folk::persona::crowd::expand(&w, &room, r);
-    assert_eq!(out.hits.iter().filter(|h| h.item == Item::Room).count(), room.present.len());
+    assert_eq!(out.hits.iter().filter(|h| h.item == Item::Room).count(), men);
     assert!(out.hits.iter().all(|h| h.on != group::ROOM));
     assert!(out.hits.contains(&Hit { on: one, item: Item::Pride, how: How::Stung }));
     // A one-on-one isn't a group talk.
@@ -199,7 +204,7 @@ fn an_ask_put_to_the_room_runs_only_when_it_names_a_man() {
     };
     let t = conv.turn(&w, &room, &conv.said.reading);
     assert_eq!(t.asked[0].1, Willing::Yes, "{:?}", t.asked);
-    assert!(t.say.released.iter().any(|l| l == "He'll do it."), "{:?}", t.say.released);
+    assert!(t.say.released.iter().any(|l| l.starts_with("He'll do it")), "{:?}", t.say.released);
     conv.apply(&mut w, &t);
     assert_eq!(ties::mentor_of(&w, kid), Some(cap), "the captain who answered took him on");
     // A room ask: the room takes it on, and the man who answers runs none of

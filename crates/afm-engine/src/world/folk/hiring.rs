@@ -245,7 +245,7 @@ pub fn title_of(w: &World, c: usize) -> Option<u8> {
 
 /// His rung on the ladder: position coach 0, coordinator 1, head coach 2;
 /// a title half a rung; a junior post half a rung below.
-fn rung(role: Option<Role>, title: Option<u8>, junior: bool) -> f64 {
+pub(crate) fn rung(role: Option<Role>, title: Option<u8>, junior: bool) -> f64 {
     let r = match role {
         Some(Role::HeadCoach) => 2.0,
         Some(Role::OffensiveCoordinator | Role::DefensiveCoordinator) => 1.0,
@@ -320,7 +320,7 @@ pub fn junior_step(w: &World, c: usize) -> f64 {
 }
 
 /// The step your job is for him, in standing (one rung = 0.2).
-fn step(w: &World, c: usize, role: Role, promises: u8) -> f64 {
+pub(crate) fn step(w: &World, c: usize, role: Role, promises: u8) -> f64 {
     let Some(team) = Team::seat(w) else { return 0.0 };
     let co = &w.coaches[c];
     let title = (promises & PROMISE_TITLE != 0).then_some(1);

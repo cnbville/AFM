@@ -15,4 +15,3 @@
 .ver-btns { display: inline-flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
 .ver-head { display: flex; align-items: center; gap: 8px; }
 .ver-head .ver-date { margin-left: 0; }
-.ver-head .pg-tag { margin-left: 0; }

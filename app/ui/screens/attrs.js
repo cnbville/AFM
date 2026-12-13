@@ -89,7 +89,7 @@ function attrRow(s, o) {
   const pos = o.a.pos;
   const staffWord = o.p.mine ? "coaches" : "scouts";
   const why = o.why ? `<small class="at-why">${esc(o.why)}</small>` : "";
-  const cls = ["at-row", o.why ? "has-why" : "", o.dim ? "dim" : "", o.other ? "cmp" : ""].filter(Boolean).join(" ");
+  const cls = ["at-row", o.why ? "at-has-why" : "", o.dim ? "dim" : "", o.other ? "cmp" : ""].filter(Boolean).join(" ");
   const jr = attrRead(s);
   if (!jr) {
     return `<div class="${cls} ns" data-k="${esc(s.key)}"><span class="at-nm">${esc(s.label)}</span><span class="at-tr"><u class="trk"></u></span><span class="at-num nsx">Not seen</span><span class="at-chg"></span>${why}</div>`;
@@ -104,7 +104,7 @@ function attrRow(s, o) {
   let bars = `<u class="trk"></u>`;
   if (marks) bars += `<i class="zone" style="left:${attrPct(s.elite)}%"></i>`;
   bars += `<i class="fill" style="width:${attrPct(lo)}%"></i><i class="pill" style="left:${attrPct(lo)}%;width:${width}%${color ? `;background:${color}` : ""}"></i>`;
-  if (marks) bars += `<b class="tk st" style="left:${attrPct(s.starter)}%" title="Starter at ${esc(pool)}: ${s.starter}"></b><b class="tk el" style="left:${attrPct(s.elite)}%" title="Elite, the top tenth of starters: ${s.elite}"></b>`;
+  if (marks) bars += `<b class="at-tk st" style="left:${attrPct(s.starter)}%" title="Starter at ${esc(pool)}: ${s.starter}"></b><b class="at-tk el" style="left:${attrPct(s.elite)}%" title="Elite, the top tenth of starters: ${s.elite}"></b>`;
   if (showStaff) bars += `<i class="own" style="left:${attrPct(s.staff[0])}%;width:${Math.max(2, Math.min(s.staff[1] - s.staff[0], 100 - s.staff[0]))}%" title="Your ${staffWord} read ${rnum(s.staff[0])} to ${rnum(s.staff[1])}"></i>`;
   let tail = `<span class="at-chg"></span>`;
   let small = "";
@@ -138,7 +138,7 @@ function attrCard(name, skills, o, extra) {
   const seen = skills.filter(attrRead);
   const partial = seen.length < skills.length && seen.length ? `<span class="sm">${seen.length} of ${skills.length} seen</span>` : "";
   const head = extra != null ? extra : `${partial}${attrBand(seen, o.st)}`;
-  return `<section class="at-card"><header><h3>${esc(name)}</h3><span class="hr">${head}</span></header>${skills.map((s) => attrRow(s, o)).join("")}</section>`;
+  return `<section class="at-card"><header><h3>${esc(name)}</h3><span class="at-hr">${head}</span></header>${skills.map((s) => attrRow(s, o)).join("")}</section>`;
 }
 
 // ---------- the strip ----------
@@ -238,7 +238,7 @@ async function attrTab(p) {
     cards = dv.families.map((f) => attrCard(f.name, f.skills.map((k) => byKey[k]).filter(Boolean), o)).join("");
     if (dv.also && dv.also.length) {
       const rows = dv.also.map((x) => byKey[x.key] && { ...byKey[x.key], why: x.why }).filter(Boolean);
-      cards += `<section class="at-card"><header><h3>Also in play</h3><span class="hr"><span class="bnd faint">read in games, not his main job</span></span></header>${rows.map((s) => attrRow(s, { ...o, why: s.why })).join("")}</section>`;
+      cards += `<section class="at-card"><header><h3>Also in play</h3><span class="at-hr"><span class="bnd faint">read in games, not his main job</span></span></header>${rows.map((s) => attrRow(s, { ...o, why: s.why })).join("")}</section>`;
     }
   } else {
     const groups = [];
@@ -250,7 +250,7 @@ async function attrTab(p) {
     cards = groups.map((g) => {
       const on = g.skills.filter((s) => s.in_play), off = g.skills.filter((s) => !s.in_play);
       const rows = on.map((s) => attrRow(s, o)).join("") + (off.length ? `${on.length ? '<div class="at-sep">Not part of his job</div>' : ""}${off.map((s) => attrRow(s, { ...o, dim: true })).join("")}` : "");
-      return `<section class="at-card"><header><h3>${esc(g.name)}</h3><span class="hr"><span class="bnd faint">${on.length} of ${g.skills.length} in play</span></span></header>${rows}</section>`;
+      return `<section class="at-card"><header><h3>${esc(g.name)}</h3><span class="at-hr"><span class="bnd faint">${on.length} of ${g.skills.length} in play</span></span></header>${rows}</section>`;
     }).join("");
   }
   const out = a.skills.length - inPlay.length;
@@ -321,7 +321,7 @@ Object.assign(CORE_MORE, {
     box = document.createElement("div");
     box.className = "at-zoom";
     box.innerHTML = `<div class="zt"><b>${esc(t.dataset.zn)}</b><span>zoom ${lo} to ${hi}</span></div>
-      <div class="zs">${labs}<i class="trk"></i><i class="pill" style="${bar(r[0], r[1])}${col ? ";background:" + col : ""}"></i>${c ? `<i class="own" style="${bar(c[0], c[1])}"></i>` : ""}${m ? `<b class="tk st" style="left:${p(m[0])}%"></b><b class="tk el" style="left:${p(m[1])}%"></b>` : ""}</div>
+      <div class="zs">${labs}<i class="trk"></i><i class="pill" style="${bar(r[0], r[1])}${col ? ";background:" + col : ""}"></i>${c ? `<i class="own" style="${bar(c[0], c[1])}"></i>` : ""}${m ? `<b class="at-tk st" style="left:${p(m[0])}%"></b><b class="at-tk el" style="left:${p(m[1])}%"></b>` : ""}</div>
       <div class="zx">${ax}</div>`;
     document.body.appendChild(box);
     const b = t.getBoundingClientRect();

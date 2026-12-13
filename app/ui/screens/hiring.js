@@ -3,21 +3,21 @@
 // scale; film, talk, an interview and an honest word narrow it), his
 // units' record, the talks and an offer with years, promises and results
 // clauses; the Hiring search with filters and pages; coaches to watch.
-// Class names carry the lane's "hr-" prefix.
+// Class names carry the lane's "hrg-" prefix.
 
 // A read on the hidden 1 to 20 scale: a bar and its range.
 function hrBar(r, label) {
   const [lo, hi] = r;
   const m = (lo + hi) / 2;
   const tip = `Your read${label ? ` of his ${label.toLowerCase()}` : ""}: ${lo} to ${hi} on the hidden 1 to 20 scale. A narrow bar is a sure read.`;
-  return `<span class="hr-bar" title="${esc(tip)}"><span class="hr-t"><i style="left:${((lo - 1) / 19) * 100}%;width:${Math.max(2, ((hi - lo) / 19) * 100)}%;background:${rateColor(m * 5)}"></i></span><b>${lo === hi ? lo : `${lo}-${hi}`}</b></span>`;
+  return `<span class="hrg-bar" title="${esc(tip)}"><span class="hrg-t"><i style="left:${((lo - 1) / 19) * 100}%;width:${Math.max(2, ((hi - lo) / 19) * 100)}%;background:${rateColor(m * 5)}"></i></span><b>${lo === hi ? lo : `${lo}-${hi}`}</b></span>`;
 }
 
 // The same read for a table cell: the range over a slim bar.
 function hrMini(r, label) {
   const [lo, hi] = r;
   const tip = `Your read of his ${label}: ${lo} to ${hi} on the hidden 1 to 20 scale. A narrow bar is a sure read.`;
-  return `<span class="hr-mini" title="${esc(tip)}"><b>${lo === hi ? lo : `${lo}-${hi}`}</b><span class="hr-t"><i style="left:${((lo - 1) / 19) * 100}%;width:${Math.max(4, ((hi - lo) / 19) * 100)}%;background:${rateColor(((lo + hi) / 2) * 5)}"></i></span></span>`;
+  return `<span class="hrg-mini" title="${esc(tip)}"><b>${lo === hi ? lo : `${lo}-${hi}`}</b><span class="hrg-t"><i style="left:${((lo - 1) / 19) * 100}%;width:${Math.max(4, ((hi - lo) / 19) * 100)}%;background:${rateColor(((lo + hi) / 2) * 5)}"></i></span></span>`;
 }
 
 // The coach page's Ratings tab for a coach who isn't on your staff (C24).
@@ -31,14 +31,14 @@ function hrReadHtml(x) {
   const groups = ["Teaching", "Coaching", "Game day", "Recruiting"];
   const facetRows = groups.map((g) => {
     const rows = x.facets.filter((f) => f.group === g);
-    return `<div class="hr-fg"><span class="st-label">${esc(g)}</span>${rows.map((f) => `<div class="hr-row"><span>${esc(f.label.replace(/^Teaching, /, ""))}</span>${hrBar(f.read, f.label)}</div>`).join("")}${g === "Coaching" ? `<div class="hr-row"><span>Ambition</span>${hrBar(x.ambition, "ambition")}</div>` : ""}</div>`;
+    return `<div class="hrg-fg"><span class="st-label">${esc(g)}</span>${rows.map((f) => `<div class="hrg-row"><span>${esc(f.label.replace(/^Teaching, /, ""))}</span>${hrBar(f.read, f.label)}</div>`).join("")}${g === "Coaching" ? `<div class="hrg-row"><span>Ambition</span>${hrBar(x.ambition, "ambition")}</div>` : ""}</div>`;
   }).join("");
   const spent = x.film + x.talked;
   const asked = x.asked.length
     ? `<div class="items">${x.asked.map((a) => `<div class="item"><span class="when">${esc(a.date)}</span><span><b>${esc(a.who)}</b>: “${esc(a.words)}” <small class="muted">${esc(a.straight)}, you think</small></span></div>`).join("")}</div>`
     : "";
   const sources = x.sources.length
-    ? `<div class="hr-src">${x.sources.map((s) => `<div class="hr-srow"><span>${esc(s.label)} <small class="muted">${s.warm ? `tie ${s.warm}` : "a stranger to you"}</small></span>${s.asked ? `<small class="muted" title="One honest read a person: a year on, with another season behind him, there's more to ask.">Asked ${esc(s.asked)}</small>` : `<button class="st-btn small glass" data-act="hrsource" data-id="${x.coach}" data-src="${esc(s.code)}" title="Half an hour; you owe a favour">Ask for an honest read</button>`}</div>`).join("")}</div>`
+    ? `<div class="hrg-src">${x.sources.map((s) => `<div class="hrg-srow"><span>${esc(s.label)} <small class="muted">${s.warm ? `tie ${s.warm}` : "a stranger to you"}</small></span>${s.asked ? `<small class="muted" title="One honest read a person: a year on, with another season behind him, there's more to ask.">Asked ${esc(s.asked)}</small>` : `<button class="st-btn small glass" data-act="hrsource" data-id="${x.coach}" data-src="${esc(s.code)}" title="Half an hour; you owe a favour">Ask for an honest read</button>`}</div>`).join("")}</div>`
     : stEmpty("", "Nobody you could call knows him.");
   const units = x.units.length
     ? table("hr-units", [{ k: "year", t: "Season" }, { k: "team", t: "Team", l: true, f: (r) => rich(r.team), v: (r) => plainText(r.team) }, { k: "side", t: "Side", l: true }, { k: "ppg", t: "Points", tip: "Points a game for an offense, allowed for a defense" }, { k: "rank", t: "Rank", l: true, f: (r) => esc(r.rank ? `${r.rank} ${r.pool ? `in ${r.pool}` : ""}` : "—") }], x.units, { tools: false })
@@ -46,17 +46,17 @@ function hrReadHtml(x) {
   const rooms = x.rooms.length
     ? `<div class="items">${x.rooms.map((r) => `<div class="item"><span class="when">${esc(r.group)}</span><span>${esc(r.growth)} <small class="muted">· about ${r.seasons} season${r.seasons === 1 ? "" : "s"}${r.movedUp >= 1 ? ` · ${r.movedUp} moved up` : ""}</small></span></div>`).join("")}</div>`
     : stEmpty("", "No room of his has a record yet.");
-  const talk = x.talk ? `<p class="hr-talk">${esc(x.talk)}</p>${(x.log || []).length ? `<div class="items">${x.log.map((l) => `<div class="item"><span class="when">${esc(l.date)}</span><span>${rich(l.text)}</span></div>`).join("")}</div>` : ""}` : "";
+  const talk = x.talk ? `<p class="hrg-talk">${esc(x.talk)}</p>${(x.log || []).length ? `<div class="items">${x.log.map((l) => `<div class="item"><span class="when">${esc(l.date)}</span><span>${rich(l.text)}</span></div>`).join("")}</div>` : ""}` : "";
   const jobs = x.yours
     ? stEmpty("", "He's on your staff.")
     : x.openings.length
-      ? `<div class="hr-jobs">${x.openings.map((o) => `<div class="hr-job"><span><b>${esc(o.name)}</b> <small class="muted">asks about ${esc(o.asks)}${o.outside ? " · outside the group he came up in" : ""}</small></span><span class="hr-acts"><button class="st-btn small glass" data-act="ppinterview" data-id="${x.coach}" data-role="${o.key}">Interview</button><button class="st-btn small primary" data-act="hroffer" data-id="${x.coach}" data-role="${o.key}">Make an offer</button></span></div>`).join("")}</div>`
+      ? `<div class="hrg-jobs">${x.openings.map((o) => `<div class="hrg-job"><span><b>${esc(o.name)}</b> <small class="muted">asks about ${esc(o.asks)}${o.outside ? " · outside the group he came up in" : ""}</small></span><span class="hrg-acts"><button class="st-btn small glass" data-act="ppinterview" data-id="${x.coach}" data-role="${o.key}">Interview</button><button class="st-btn small primary" data-act="hroffer" data-id="${x.coach}" data-role="${o.key}">Make an offer</button></span></div>`).join("")}</div>`
       : stEmpty("", "You have no open job.", "Let someone go first.");
-  return `<div class="hr"><div class="grid2"><div class="col"><section class="panel"><h2>Your read <small>on the hidden 1 to 20 scale · a stranger's is the whole scale</small></h2>${facetRows}
-      <div class="hr-pot"><span class="st-label">Potential</span><b>${esc(x.potential)}</b><small class="muted">${esc(x.sure)}</small></div></section></div>
+  return `<div class="hrg"><div class="grid2"><div class="col"><section class="panel"><h2>Your read <small>on the hidden 1 to 20 scale · a stranger's is the whole scale</small></h2>${facetRows}
+      <div class="hrg-pot"><span class="st-label">Potential</span><b>${esc(x.potential)}</b><small class="muted">${esc(x.sure)}</small></div></section></div>
     <div class="col"><section class="panel"><h2>Look into him <small>${spent ? `${hrHours(x.film)} on his film, ${hrHours(x.talked)} asking around` : "you haven't looked yet"} · ${hrHours(x.hoursLeft)} left this week</small></h2>
-      <div class="hr-acts"><button class="st-btn small primary" data-act="hrfilm" data-id="${x.coach}" title="Two hours of your week">Watch his film</button><button class="st-btn small glass" data-act="hraround" data-id="${x.coach}" title="An hour: his players, his colleagues">Ask around</button></div>
-      <span class="st-label hr-mt">People who know him</span>${sources}${asked ? `<span class="st-label hr-mt">What you heard</span>${asked}` : ""}</section>
+      <div class="hrg-acts"><button class="st-btn small primary" data-act="hrfilm" data-id="${x.coach}" title="Two hours of your week">Watch his film</button><button class="st-btn small glass" data-act="hraround" data-id="${x.coach}" title="An hour: his players, his colleagues">Ask around</button></div>
+      <span class="st-label hrg-mt">People who know him</span>${sources}${asked ? `<span class="st-label hrg-mt">What you heard</span>${asked}` : ""}</section>
       <section class="panel"><h2>Hire him <small>${esc(x.now)}</small></h2>${talk}${jobs}</section>
       <section class="panel"><h2>His units <small>points a game, ranked at his level</small></h2>${units}</section>
       <section class="panel"><h2>His rooms <small>how his players grew, from what you could see</small></h2>${rooms}</section></div></div></div>`;
@@ -73,14 +73,14 @@ async function hrOffer(coach, role) {
   try { x = await api("hiring_coach", { coach }); } catch (e) { toast(e.message); return; }
   const job = x.openings.find((o) => o.key === role);
   if (!job) { toast("That job isn't open."); return; }
-  const prom = x.promises.map((p) => `<label class="hr-chk"><input type="checkbox" name="pr" value="${esc(p.key)}"><span>${esc(p.name)}</span><small class="muted">${esc(p.believe)}</small></label>`).join("");
+  const prom = x.promises.map((p) => `<label class="hrg-chk"><input type="checkbox" name="pr" value="${esc(p.key)}"><span>${esc(p.name)}</span><small class="muted">${esc(p.believe)}</small></label>`).join("");
   const clauses = [["", "None"], ...x.clauses.map((c) => [`${c.mark}.${c.reward}`, c.words])];
   const html = `<b>Offer ${esc(x.name)} the ${esc(job.name.toLowerCase())} job</b>
     <small class="sub">He asks about ${esc(job.asks)}.${x.talk ? ` ${esc(x.talk)}` : ""}${job.outside ? " It's outside the group he came up in: an adaptable man minds less." : ""} A low offer brings a warning, not the end; a promise counts by how much he believes it.</small>
-    <div class="hr-form"><label>Salary a year<input name="salary" value="${Math.round(job.asksValue / 1000) * 1000}" autocomplete="off"></label>
+    <div class="hrg-form"><label>Salary a year<input name="salary" value="${Math.round(job.asksValue / 1000) * 1000}" autocomplete="off"></label>
     <label>Years${stMenu('name="years"', [1, 2, 3, 4, 5], 2)}</label></div>
-    <span class="st-label">Promises <small>only what you control</small></span><div class="hr-proms">${prom}</div>
-    <span class="st-label">Results clauses <small>they reward results, never promise them</small></span><div class="hr-form">${stMenu('name="c1" aria-label="First clause"', clauses)}${stMenu('name="c2" aria-label="Second clause"', clauses)}</div>`;
+    <span class="st-label">Promises <small>only what you control</small></span><div class="hrg-proms">${prom}</div>
+    <span class="st-label">Results clauses <small>they reward results, never promise them</small></span><div class="hrg-form">${stMenu('name="c1" aria-label="First clause"', clauses)}${stMenu('name="c2" aria-label="Second clause"', clauses)}</div>`;
   const { answer } = dialog(html, "Make the offer", (f) => {
     const v = (n) => f.querySelector(`[name="${n}"]`).value;
     return {
@@ -115,19 +115,19 @@ async function hrJuniors(x) {
   const J = keep("hrjunior", { post: "" });
   const seg = stSwitch('aria-label="Post"', posts.map((p) => [p.key, esc(p.name), { badge: `${p.posts - p.open} of ${p.posts}${p.open ? ", " + p.open + " open" : ""}` }]), J.post, { act: "hrjpost" });
   const head = `<h2>${x.level === "nfl" ? "Quality control" : "Graduate assistants and analysts"} <small>pick a post to see who could take it</small></h2>`;
-  if (!J.post) return `<section class="panel hr">${head}${seg}</section>`;
+  if (!J.post) return `<section class="panel hrg">${head}${seg}</section>`;
   let c;
-  try { c = await api("people_junior_candidates", { post: J.post }); } catch (e) { return `<section class="panel hr">${head}${seg}${panelFailed(e)}</section>`; }
+  try { c = await api("people_junior_candidates", { post: J.post }); } catch (e) { return `<section class="panel hrg">${head}${seg}${panelFailed(e)}</section>`; }
   const pick = c.open ? `<button class="st-btn small glass" data-act="hrjpick" data-post="${c.post}">Let a position coach bring one in</button>` : "";
   const cols = [
-    { k: "link", t: "Name", l: true, f: (r) => `<span class="hr-two">${rich(r.link)}<small>${r.age}${r.tie ? ` · <span class="tag key">${esc(r.tie)}</span>` : ""}</small></span>`, v: (r) => plainText(r.link) },
-    { k: "now", t: "Now", l: true, wrap: true, f: (r) => `<span class="hr-two">${esc(r.now)}${r.played ? `<small>Played: ${esc(r.played)}</small>` : ""}</span>`, v: (r) => r.now },
+    { k: "link", t: "Name", l: true, f: (r) => `<span class="hrg-two">${rich(r.link)}<small>${r.age}${r.tie ? ` · <span class="tag key">${esc(r.tie)}</span>` : ""}</small></span>`, v: (r) => plainText(r.link) },
+    { k: "now", t: "Now", l: true, wrap: true, f: (r) => `<span class="hrg-two">${esc(r.now)}${r.played ? `<small>Played: ${esc(r.played)}</small>` : ""}</span>`, v: (r) => r.now },
     { k: "room", t: "Room", l: true },
     { k: "read", t: "Teaching", tip: "Your read on the hidden 1 to 20 scale", f: (r) => (r.read ? hrMini(r.read, "teaching") : '<span class="sub">Not a coach yet</span>'), v: (r) => (r.read ? r.read[0] + r.read[1] : -1) },
     { k: "potential", t: "Potential", l: true, wrap: true },
     { k: "act", t: "", f: (r) => (r.takes ? `<button class="st-btn small primary" data-act="hrjhire" data-post="${c.post}" ${r.coach != null ? `data-coach="${r.coach}"` : `data-former="${r.former}"`} data-name="${esc(plainText(r.link))}" ${c.open ? "" : 'disabled title="No post is open: let someone go first"'}>Hire</button>` : '<span class="sub">Would stay where he is</span>'), v: () => 0 },
   ];
-  return `<section class="panel hr">${head}${seg}<p class="small">${esc(c.postName)}: ${c.open ? `${c.open} open` : "none open"}${c.pay ? ` · pays ${esc(c.pay)} a year` : ""} · a hire takes an hour, ${hrHours(c.hours)} left this week ${pick}</p>${table("hr-junior", cols, c.rows, { empty: "Nobody fits this post right now.", tools: false })}</section>`;
+  return `<section class="panel hrg">${head}${seg}<p class="small">${esc(c.postName)}: ${c.open ? `${c.open} open` : "none open"}${c.pay ? ` · pays ${esc(c.pay)} a year` : ""} · a hire takes an hour, ${hrHours(c.hours)} left this week ${pick}</p>${table("hr-junior", cols, c.rows, { empty: "Nobody fits this post right now.", tools: false })}</section>`;
 }
 
 async function hrSearch(x) {
@@ -138,25 +138,25 @@ async function hrSearch(x) {
   const seg = stSwitch('aria-label="Role"', roles.map(([v, t, open]) => [v, esc(t), { badge: open ? "open" : null }]), k.role, { act: "pprole" });
   const c = await api("hiring_search", { role: k.role, ...F });
   const open = x.openings.some((o) => o.key === k.role);
-  const sel = (key, list) => stMenu(`class="hr-f" data-k="${key}" aria-label="${{ level: "Level", job: "Job", cameUp: "Came up with", sort: "Sort" }[key] || key}"`, list, F[key] || "");
-  const num = (key, ph) => `<input class="hr-num" data-k="${key}" value="${F[key] ?? ""}" placeholder="${ph}" inputmode="numeric" aria-label="${ph}">`;
-  const chk = (key, t) => `<label class="hr-tog"><input type="checkbox" class="hr-f" data-k="${key}" ${F[key] ? "checked" : ""}>${esc(t)}</label>`;
-  const filters = `<div class="hr-filters">${sel("level", HR_LEVELS)}${sel("job", HR_JOBS)}${sel("cameUp", HR_GROUPS)}${num("ageMin", "Age from")}${num("ageMax", "to")}${num("repMin", "Reputation from")}${chk("known", "Known to you")}${chk("free", "Out of work")}<span class="hr-sp"></span>${sel("sort", HR_SORTS)}</div>`;
+  const sel = (key, list) => stMenu(`class="hrg-f" data-k="${key}" aria-label="${{ level: "Level", job: "Job", cameUp: "Came up with", sort: "Sort" }[key] || key}"`, list, F[key] || "");
+  const num = (key, ph) => `<input class="hrg-num" data-k="${key}" value="${F[key] ?? ""}" placeholder="${ph}" inputmode="numeric" aria-label="${ph}">`;
+  const chk = (key, t) => `<label class="hrg-tog"><input type="checkbox" class="hrg-f" data-k="${key}" ${F[key] ? "checked" : ""}>${esc(t)}</label>`;
+  const filters = `<div class="hrg-filters">${sel("level", HR_LEVELS)}${sel("job", HR_JOBS)}${sel("cameUp", HR_GROUPS)}${num("ageMin", "Age from")}${num("ageMax", "to")}${num("repMin", "Reputation from")}${chk("known", "Known to you")}${chk("free", "Out of work")}<span class="hrg-sp"></span>${sel("sort", HR_SORTS)}</div>`;
   // Two lines a cell keep every column in view at 1280: who he is over his
   // age and roots, his job over his name in the game, the potential word
   // over the hours you've put in.
   const tags = (r) => `${r.outside ? ' <span class="tag" title="The job is outside the group he came up in">Outside his group</span>' : ""}${r.blocked ? ' <span class="tag due" title="His team can block a lateral move">Can be blocked</span>' : ""}${r.talk ? ` <span class="tag gold" title="${esc(r.talk)}">Talking</span>` : ""}`;
   const cols = [
-    { k: "link", t: "Coach", l: true, f: (r) => `<span class="hr-two">${rich(r.link)}<small>${r.age} · came up with the ${esc(r.cameUp)}${tags(r)}</small></span>`, v: (r) => plainText(r.link) },
-    { k: "now", t: "Now", l: true, wrap: true, f: (r) => `<span class="hr-two">${rich(r.now)}<small>${esc(cap(r.rep))}</small></span>`, v: (r) => plainText(r.now) },
+    { k: "link", t: "Coach", l: true, f: (r) => `<span class="hrg-two">${rich(r.link)}<small>${r.age} · came up with the ${esc(r.cameUp)}${tags(r)}</small></span>`, v: (r) => plainText(r.link) },
+    { k: "now", t: "Now", l: true, wrap: true, f: (r) => `<span class="hrg-two">${rich(r.now)}<small>${esc(cap(r.rep))}</small></span>`, v: (r) => plainText(r.now) },
     { k: "read", t: c.coord ? "Teaching, his side" : "Teaching", tip: "Your read on the hidden 1 to 20 scale", f: (r) => hrMini(r.read, "teaching"), v: (r) => r.read[0] + r.read[1] },
     ...(c.coord ? [{ k: "scheme", t: "Scheme", f: (r) => hrMini(r.scheme, "scheme"), v: (r) => r.scheme[0] + r.scheme[1] }, { k: "calling", t: "Calling", f: (r) => hrMini(r.calling, "play calling"), v: (r) => r.calling[0] + r.calling[1] }] : []),
-    { k: "potential", t: "Potential", l: true, wrap: true, f: (r) => `<span class="hr-two">${esc(r.potential)}${r.hours ? `<small>${r.hours} ${r.hours === 1 ? "hour" : "hours"} in</small>` : ""}</span>` },
+    { k: "potential", t: "Potential", l: true, wrap: true, f: (r) => `<span class="hrg-two">${esc(r.potential)}${r.hours ? `<small>${r.hours} ${r.hours === 1 ? "hour" : "hours"} in</small>` : ""}</span>` },
     { k: "asks", t: "Asks", v: (r) => r.asksValue },
-    { k: "act", t: "", f: (r) => `<span class="hr-acts"><button class="st-btn small glass" data-act="ppinterview" data-id="${r.coach}" data-role="${c.role}">Interview</button><button class="st-btn small primary" data-act="hroffer" data-id="${r.coach}" data-role="${c.role}" ${open ? "" : 'disabled title="The job isn\'t open on your staff: let someone go first"'}>Offer</button></span>`, v: () => 0 },
+    { k: "act", t: "", f: (r) => `<span class="hrg-acts"><button class="st-btn small glass" data-act="ppinterview" data-id="${r.coach}" data-role="${c.role}">Interview</button><button class="st-btn small primary" data-act="hroffer" data-id="${r.coach}" data-role="${c.role}" ${open ? "" : 'disabled title="The job isn\'t open on your staff: let someone go first"'}>Offer</button></span>`, v: () => 0 },
   ];
-  const pager = c.pages > 1 ? `<div class="hr-pager"><button class="st-btn small glass" data-act="hrpage" data-v="${c.page - 1}" ${c.page <= 0 ? "disabled" : ""}>Previous</button><span>Page ${c.page + 1} of ${c.pages}</span><button class="st-btn small glass" data-act="hrpage" data-v="${c.page + 1}" ${c.page + 1 >= c.pages ? "disabled" : ""}>Next</button></div>` : "";
-  return `${juniors}<section class="panel hr"><h2>${esc(c.roleName)} <small>${Number(c.total).toLocaleString()} coaches · ${open ? "any of them can be offered the job" : "the job isn't open: let someone go first, or keep him in mind"} · ${hrHours(c.hours)} left this week</small></h2>${seg}${filters}${table("hr-cand", cols, c.rows, { empty: "Nobody matches these filters.", tools: false })}${pager}</section>`;
+  const pager = c.pages > 1 ? `<div class="hrg-pager"><button class="st-btn small glass" data-act="hrpage" data-v="${c.page - 1}" ${c.page <= 0 ? "disabled" : ""}>Previous</button><span>Page ${c.page + 1} of ${c.pages}</span><button class="st-btn small glass" data-act="hrpage" data-v="${c.page + 1}" ${c.page + 1 >= c.pages ? "disabled" : ""}>Next</button></div>` : "";
+  return `${juniors}<section class="panel hrg"><h2>${esc(c.roleName)} <small>${Number(c.total).toLocaleString()} coaches · ${open ? "any of them can be offered the job" : "the job isn't open: let someone go first, or keep him in mind"} · ${hrHours(c.hours)} left this week</small></h2>${seg}${filters}${table("hr-cand", cols, c.rows, { empty: "Nobody matches these filters.", tools: false })}${pager}</section>`;
 }
 
 // Coaches to watch (C42).
@@ -165,7 +165,7 @@ async function hrWatch() {
   const W = keep("hrwatch", { level: "college", stat: "" });
   const x = await api("hiring_watch", { level: W.level, stat: W.stat });
   const seg = stSwitch('aria-label="Level"', HR_WATCH_LEVELS.map(([v, t]) => [v, esc(t)]), W.level, { act: "hrwl" });
-  const stats = stMenu('class="hr-ws" aria-label="Stat"', [["", "Every stat"], ...x.stats.map((s) => [s, cap(s)])], W.stat);
+  const stats = stMenu('class="hrg-ws" aria-label="Stat"', [["", "Every stat"], ...x.stats.map((s) => [s, cap(s)])], W.stat);
   const rows = table("hr-watch", [
     { k: "team", t: "Team", l: true, f: (r) => rich(r.team), v: (r) => plainText(r.team) },
     { k: "stat", t: "What stood out", l: true, f: (r) => esc(cap(r.stat)) },
@@ -178,7 +178,7 @@ async function hrWatch() {
   const rooms = x.rooms.length
     ? table("hr-rooms", [{ k: "link", t: "Coach", l: true, f: (r) => rich(r.link), v: (r) => plainText(r.link) }, { k: "now", t: "Now", l: true }, { k: "group", t: "Room", l: true }, { k: "growth", t: "His players", l: true }], x.rooms, { tools: false })
     : stEmpty("", "No room stands out yet.");
-  return `<div class="hr"><section class="panel"><h2>Units that stood out <small>${x.year} season, well above their level's average</small></h2><div class="hr-filters">${seg}<span class="hr-sp"></span>${stats}</div>${rows}</section>
+  return `<div class="hrg"><section class="panel"><h2>Units that stood out <small>${x.year} season, well above their level's average</small></h2><div class="hrg-filters">${seg}<span class="hrg-sp"></span>${stats}</div>${rows}</section>
     <section class="panel"><h2>Rooms that grow players <small>position coaches whose players grow well above the norm</small></h2>${rooms}</section></div>`;
 }
 
@@ -201,7 +201,7 @@ async function hrHireMenu(el) {
   try { x = await api("hiring_coach", { coach: id }); } catch (e) { toast(e.message); return; }
   if (x.yours) { toast("He's on your staff."); return; }
   if (!x.openings.length) { toast("You have no open job. Let someone go first."); return; }
-  menuAt(el, `<div class="st-label">Hire ${esc(x.name)}</div>${x.openings.map((o) => `<div class="mrow hr-mrow"><span>${esc(o.name)} <small class="muted">asks about ${esc(o.asks)}</small></span><span><a class="link small" data-hr="i" data-role="${o.key}">Interview</a> · <a class="link small" data-hr="o" data-role="${o.key}">Offer</a></span></div>`).join("")}${x.talk ? `<small class="sub">${esc(x.talk)}</small>` : ""}`, (e) => {
+  menuAt(el, `<div class="st-label">Hire ${esc(x.name)}</div>${x.openings.map((o) => `<div class="mrow hrg-mrow"><span>${esc(o.name)} <small class="muted">asks about ${esc(o.asks)}</small></span><span><a class="link small" data-hr="i" data-role="${o.key}">Interview</a> · <a class="link small" data-hr="o" data-role="${o.key}">Offer</a></span></div>`).join("")}${x.talk ? `<small class="sub">${esc(x.talk)}</small>` : ""}`, (e) => {
     const a = e.target.closest("[data-hr]");
     if (!a) return;
     closeMenu();
@@ -238,15 +238,15 @@ Object.assign(CORE_MORE, {
 document.addEventListener("change", (ev) => {
   const el = ev.target;
   if (!el.classList) return;
-  if (el.classList.contains("hr-ws")) {
+  if (el.classList.contains("hrg-ws")) {
     keep("hrwatch", { level: "college", stat: "" }).stat = el.value;
     refresh(el);
     return;
   }
-  if (!el.classList.contains("hr-num") && !el.classList.contains("hr-f")) return;
+  if (!el.classList.contains("hrg-num") && !el.classList.contains("hrg-f")) return;
   const F = keep("hrfilter", { page: 0 });
   const v = el.type === "checkbox" ? el.checked : el.value.trim();
-  F[el.dataset.k] = el.classList.contains("hr-num") ? (v === "" ? undefined : Number(v)) : v;
+  F[el.dataset.k] = el.classList.contains("hrg-num") ? (v === "" ? undefined : Number(v)) : v;
   F.page = 0;
   refresh(el);
 });

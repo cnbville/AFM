@@ -1,7 +1,9 @@
 //! Who he is, in words for the voice (section 3.7): his age, where he's
 //! from and how he grew up, his personality as behaviour in bands, his
 //! mood, his football in words, and his whole history with you
-//! (`between`). Words only, in
+//! (`between`). A parent, a guardian or an agent is played as themselves
+//! too (talk arguments item 6, lane WA2): who they are to him, their home
+//! and their own makeup, their football. Words only, in
 //! bands: no number, rating or hidden trait value leaves the engine. The
 //! voice never sees race: his speech comes from his age, schooling,
 //! personality and football, never from his background's ethnicity.
@@ -24,12 +26,38 @@ pub struct Who {
     pub football: String,
     /// How he sees his own game (`own_game`): a player's own read.
     pub own_game: Vec<String>,
+    /// How he sees his own coaching (`own_coaching`, talk direction lane
+    /// TD6): a coach's own read.
+    pub own_coaching: Vec<String>,
     pub known_you: String,
     pub swears: bool,
 }
 
 /// A band of a 1-20 trait, read as a z score.
 const HIGH: f64 = 0.8;
+
+// His fire, as football shows it (talk direction item 22, lane TD10,
+// agreed by Cain 2026-12-11): the top band of his competitiveness,
+// ambition, temper, ego and work ethic in what each means on a football
+// team, one line each, in place of a mild tag ("driven, wants more",
+// "hates to lose", "a grinder"). The bands are the ones this page used
+// before. The words are Claude's, proposed, not confirmed.
+
+/// Ego in its top band.
+pub const EGO_HIGH: &str =
+    "proud, with a chip on his shoulder: needs to hear he matters and doesn't take being doubted quietly";
+/// Temper in its top band.
+pub const TEMPER_HIGH: &str = "hot-headed: carries an edge, takes a slight personally and it shows fast";
+/// A player's ambition in its top band.
+pub const AMBITION_PLAYER: &str =
+    "driven: wants to be great and get to the next level, and goes after a chance the moment he sees one";
+/// Anyone else's ambition in its top band.
+pub const AMBITION_HIGH: &str = "driven: hungry for the next step up, and goes after a chance the moment he sees one";
+/// A player's competitiveness in its top band.
+pub const COMPETITOR: &str = "a competitor: hates to lose at anything, a rep, a drill, a game of cards";
+/// A player's work ethic in its top band.
+pub const GRINDER: &str =
+    "a grinder: first in and last out, would rather show it in the weight room than talk about it";
 
 /// The voice's facts about him: a player from his own stores, a coach
 /// from his career and makeup, anyone else from his makeup and his trust
@@ -39,6 +67,8 @@ pub fn who(w: &World, him: Them, room: &Room) -> Who {
         Them::Player(id) => id,
         Them::Coach(c) if w.coaches.get(c).is_some() => return coach(w, c, him, room),
         Them::Drawn(super::super::wants::Kind::Partner, _) => return partner(w, him, room),
+        Them::Kin(id, k) => return kin(w, id, k, him, room),
+        Them::Agent(a) if a < w.market.agents.len() => return agent(w, a, him, room),
         _ => return other(w, him, room),
     };
     let Some(i) = folk::person(w, id) else { return Who::default() };
@@ -67,19 +97,19 @@ pub fn who(w: &World, him: Them, room: &Room) -> Who {
             personality.push(lo.to_string());
         }
     };
-    band(Trait::Ego, "proud, needs to hear he matters", "humble, doesn't need the credit");
-    band(Trait::Temper, "hot-headed", "even-keeled");
+    band(Trait::Ego, EGO_HIGH, "humble, doesn't need the credit");
+    band(Trait::Temper, TEMPER_HIGH, "even-keeled");
     band(Trait::Professionalism, "a pro: all business", "loose about the details");
     band(Trait::Leadership, "a leader in the room", "");
     band(Trait::Loyalty, "loyal to his people", "out for himself");
-    band(Trait::Ambition, "driven, wants more", "");
+    band(Trait::Ambition, AMBITION_PLAYER, "");
     band(Trait::Greed, "minds the money", "");
     band(Trait::Adaptability, "takes change in stride", "slow to warm to change");
     if me.competitiveness >= 15.0 {
-        personality.push("hates to lose".into());
+        personality.push(COMPETITOR.into());
     }
     if me.work_ethic >= 15.0 {
-        personality.push("a grinder".into());
+        personality.push(GRINDER.into());
     }
     let mood = super::today::mood_words(p.mood).to_string();
     let iq = p.player.attributes.get(Attr::FootballIq);
@@ -110,7 +140,7 @@ pub fn who(w: &World, him: Them, room: &Room) -> Who {
     let loose = age >= 18 && super::super::manner::loosens(w, him);
     let swears = setting && (tr.z(Trait::Temper) > 0.3 || (age >= 21 && tr.z(Trait::Professionalism) < 0.0) || loose);
     let own_game = super::own_game::words(w, him);
-    Who { background, personality, mood, football, own_game, known_you, swears }
+    Who { background, personality, mood, football, own_game, own_coaching: Vec::new(), known_you, swears }
 }
 
 /// A band of a 1-20 makeup trait (lane N1's scale). Proposed, not
@@ -129,12 +159,12 @@ fn makeup_words(m: &Makeup) -> Vec<String> {
             out.push(lo.to_string());
         }
     };
-    band(m.ego, "proud, needs to hear he matters", "humble, doesn't need the credit");
-    band(m.temper, "hot-headed", "even-keeled");
+    band(m.ego, EGO_HIGH, "humble, doesn't need the credit");
+    band(m.temper, TEMPER_HIGH, "even-keeled");
     band(m.professionalism, "a pro: all business", "loose about the details");
     band(m.leadership, "a leader in the room", "");
     band(m.loyalty, "loyal to his people", "out for himself");
-    band(m.ambition, "driven, wants more", "content where he is");
+    band(m.ambition, AMBITION_HIGH, "content where he is");
     band(m.greed, "minds the money", "");
     band(m.warmth, "warm and open", "guarded");
     band(m.honesty, "straight with people", "says what serves him");
@@ -209,6 +239,13 @@ fn coach(w: &World, c: usize, him: Them, room: &Room) -> Who {
         mood: String::new(),
         football,
         own_game: Vec::new(),
+        // His own coaching (talk direction lane TD6), but not on a
+        // reference call, where the talk is about another coach.
+        own_coaching: if super::super::office::refs::giving(w, him) {
+            Vec::new()
+        } else {
+            super::own_coaching::words(w, him)
+        },
         known_you: known(w, him),
         swears: swears_with(w, him, room, &m),
     }
@@ -241,6 +278,123 @@ fn partner(w: &World, him: Them, room: &Room) -> Who {
         mood,
         football,
         own_game: Vec::new(),
+        own_coaching: Vec::new(),
+        known_you: known(w, him),
+        swears: swears_with(w, him, room, &m),
+    }
+}
+
+/// A member of his family on their own card (talk arguments item 6, lane
+/// WA2): who they are to him, the home they keep, how they show up around
+/// his football, their makeup (drawn from their own key, `makeup::kin`)
+/// and their history with you. Before this a parent's line was played
+/// from the kid's own card with "speak as his family" on top. The money is
+/// a band of the household's, never a figure.
+fn kin(w: &World, id: u32, k: u8, him: Them, room: &Room) -> Who {
+    use crate::world::background::{Bloodline, Decider, FamilyStructure as F, ParentStyle};
+    let Some(i) = folk::person(w, id) else { return other(w, him, room) };
+    let p = &w.people[i];
+    let fam = &p.family;
+    let kid = p.name.split_whitespace().next().unwrap_or("him");
+    let m = makeup::makeup(w, him);
+    let handler = k == 0 && fam.decider == Decider::Handler;
+    let mut parts: Vec<String> = Vec::new();
+    parts.push(if handler {
+        format!("a trainer close to {kid}'s family, not his parent: you've worked with him for years")
+    } else if k == 0 && fam.decider == Decider::Grandparent && fam.structure != F::Grandparents {
+        // His grandmother decides though his parents raise him.
+        format!("his parents raised {kid}, and the family leans on you as his grandmother")
+    } else {
+        match fam.structure {
+            F::TwoParents => format!("you raised {kid} together, the two of you"),
+            F::SingleParent => format!("you raised {kid} on your own"),
+            F::Grandparents => format!("you've raised {kid} since he was small"),
+            F::Foster => format!("you took {kid} in when he was in foster care"),
+        }
+    });
+    if let Some(h) = w.high_schools.get(p.hs) {
+        let state = w.states.get(h.state).map_or("", |s| facts::state_name(&s.code));
+        parts.push(format!("from {}, {state}", h.town));
+    }
+    if !handler {
+        parts.push(
+            match p.bg.money {
+                x if x < 0.25 => "money is tight at home",
+                x if x < 0.6 => "a working family",
+                _ => "comfortable at home",
+            }
+            .into(),
+        );
+    }
+    let style = match fam.parent_style {
+        ParentStyle::CalmPrivate => "calm and private about his football",
+        ParentStyle::LoudAtGames => "loud in the stands at his games",
+        ParentStyle::SocialMedia => "you follow his recruitment online and post about it",
+        ParentStyle::Absent => "not often around his football",
+    };
+    if !handler {
+        parts.push(style.into());
+    }
+    let say = match (k, fam.decider) {
+        (0, Decider::Himself) | (1.., _) => format!("{kid} makes his own football decisions: you have your say"),
+        (0, _) => format!("you have the last word on {kid}'s football decisions"),
+    };
+    parts.push(say);
+    // Football runs in the family: a parent who played talks the game.
+    let played = match fam.bloodline {
+        Bloodline::NflPlayer => Some("his father played in the NFL"),
+        Bloodline::CollegePlayer => Some("his father played college football"),
+        Bloodline::None => None,
+    };
+    if let Some(x) = played {
+        parts.push(format!("football runs in the family: {x}"));
+    }
+    let football = if handler {
+        "you train him: you know his technique and his body, and you talk football like a trainer"
+    } else if played.is_some() {
+        "you know the game from the inside and talk it plainly, though you leave the scheme to the coaches"
+    } else {
+        "a parent's eye: you know his games, his offers and the schools better than the scheme"
+    }
+    .to_string();
+    // Their makeup in their own words: "proud, needs to hear she matters"
+    // of his mother (`pronoun::of`).
+    let pro = crate::world::pronoun::of(w, him);
+    Who {
+        background: parts.join("; "),
+        personality: makeup_words(&m).iter().map(|p| pro.say(p)).collect(),
+        mood: String::new(),
+        football,
+        own_game: Vec::new(),
+        own_coaching: Vec::new(),
+        known_you: known(w, him),
+        swears: swears_with(w, him, room, &m),
+    }
+}
+
+/// An agent on his own card (lane WA2): his agency and its size, his
+/// clients, his makeup and his history with you.
+fn agent(w: &World, a: usize, him: Them, room: &Room) -> Who {
+    let ag = &w.market.agents[a];
+    let m = makeup::makeup(w, him);
+    let size = match ag.size {
+        3.. => "one of the big agencies",
+        2 => "a mid-size agency",
+        _ => "your own small shop",
+    };
+    let clients = match ag.clients {
+        0 => "no other clients right now".to_string(),
+        1 => "one client".to_string(),
+        n => format!("{n} clients"),
+    };
+    let pro = crate::world::pronoun::of(w, him);
+    Who {
+        background: format!("an agent with {} ({size}); you represent {clients}", ag.agency),
+        personality: makeup_words(&m).iter().map(|p| pro.say(p)).collect(),
+        mood: String::new(),
+        football: "you know the market and the business better than the X's and O's".into(),
+        own_game: Vec::new(),
+        own_coaching: Vec::new(),
         known_you: known(w, him),
         swears: swears_with(w, him, room, &m),
     }

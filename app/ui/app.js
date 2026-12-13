@@ -359,6 +359,13 @@ function inches(t) {
   const m = String(t || "").match(/(\d+)'\s*(\d+)?(?:\s+(\d+)\/(\d+))?/);
   return m ? Number(m[1]) * 12 + Number(m[2] || 0) + (m[3] ? Number(m[3]) / Number(m[4]) : 0) : null;
 }
+// His class as a row shows it, in red once he has no college eligibility
+// left (`spent` from the game; Cain 2026-12-12). `text` stands in for the
+// row's own class words ("Redshirt senior" on a card).
+function clsOf(r, text) {
+  const t = esc(text ?? r.class ?? r.cls ?? "");
+  return r && r.spent ? `<span class="spent" title="No eligibility left">${t}</span>` : t;
+}
 // Fr < So < Jr < Sr (a redshirt half a year on); Rookie < 1 yrs < 2 yrs.
 function classRank(c) {
   const t = String(c || "");
@@ -579,7 +586,7 @@ function frame(content, crumb) {
   const next = st.next && st.next[0];
   return `<div class="frame">
     <aside class="side">
-      <div class="brand">${me ? mark(me) : '<span class="st-mark">AFM</span>'}<div><b>${esc(me ? me.name : "AFM")}</b><small>${esc(st.you ? "Coach " + st.you : "American Football Manager")}</small>${st.sandbox ? '<button class="st-pill gold sb-badge" data-nav="settings" title="Sandbox mode is on: your own limits are lifted (Settings)">Sandbox</button>' : ""}</div></div>
+      <div class="brand">${me ? mark(me) : '<span class="st-mark">AFM</span>'}<div><b>${esc(me ? me.name : "AFM")}</b><small>${esc(st.you ? "Coach " + st.you : "American Football Manager")}</small>${st.sandbox ? '<button class="st-pill gold sbx-badge" data-nav="settings" title="Sandbox mode is on: your own limits are lifted (Settings)">Sandbox</button>' : ""}</div></div>
       <nav class="navs">${navHtml()}</nav>
       <div class="autosave" id="autosave" aria-live="polite">${autosaveHtml()}</div>
       <div class="foot">

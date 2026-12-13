@@ -151,6 +151,25 @@ pub fn odds(m: &Makeup, topic: Topic, about_other: bool, parts: &TellParts) -> [
     [straight, rest * half, rest * (1.0 - half), lie]
 }
 
+/// What he says when he won't tell you (Cain 2026-12-12: his own running
+/// back, asked by his new head coach whether he was looking at the portal,
+/// said "I'd rather not get into it right now", and the dodge came across
+/// as disobedience). Someone who gives you a head coach's respect, the
+/// college and high school game's own (`leverage::Respect::Deep`), doesn't
+/// refuse you the question: he isn't ready to say yet, and the card's
+/// Respect says how he puts it. Anyone else would rather not get into it,
+/// and about someone else, you can ask him yourself.
+pub fn deflect_words(w: &World, him: Them, about_other: bool) -> String {
+    use super::talk::leverage::{Respect, respect};
+    if respect(w, him) == Respect::Deep {
+        if about_other { "That's his to tell you.".into() } else { "He isn't ready to say yet.".into() }
+    } else if about_other {
+        "Ask him yourself.".into()
+    } else {
+        "He'd rather not get into it.".into()
+    }
+}
+
 /// The tell your read catches when he holds back or lies (3.2,
 /// `talks::sharpness`): a sharp read sees it, a weak one a sign at best.
 pub fn tell_words(w: &World, m: &Makeup, answer: Answer, salt: u64, stung: bool) -> String {
@@ -230,7 +249,17 @@ pub fn tell(w: &World, him: Them, known: &[Known], parts: &TellParts) -> Told {
     if known.is_empty() {
         return Told { answer: Answer::Straight, released: vec!["He doesn't know.".into()], cost, ..Told::default() };
     }
-    let o = odds(&m, topic, about_other, parts);
+    // One of your own asked about himself by his head coach (Cain
+    // 2026-12-12: his running back on the portal and his corner on his
+    // suspension dodged a new head coach twice, and it read as
+    // disobedience). Your asking again is your right, not a push that
+    // closes him up; his trust still sets how much he tells.
+    let yours = !about_other && super::talk::leverage::answers_to_you(w, him);
+    let o = if yours && parts.pushed > 0 {
+        odds(&m, topic, about_other, &TellParts { pushed: 0, ..*parts })
+    } else {
+        odds(&m, topic, about_other, parts)
+    };
     let salt = makeup::key(him)
         ^ (topic as u64) << 48
         ^ about.map_or(0, makeup::key).rotate_left(17)
@@ -278,15 +307,21 @@ pub fn tell(w: &World, him: Them, known: &[Known], parts: &TellParts) -> Told {
     // opponent. It's his job to tell his head coach, and a candidate came
     // to show you: neither holds it back (Cain 2026-11-17: a coordinator
     // wouldn't hand over his scheme "on a napkin", then threatened to walk
-    // when pressed).
+    // when pressed). His own coaching too (talk direction lane TD6): asked
+    // his weak spot by the head coach he works for or wants to, he answers;
+    // his pride shapes which one he names (`talk::own_coaching`), not
+    // whether he answers.
     let answer = if works_for_you(w, him)
-        && matches!(topic, Topic::Football | Topic::Scheme | Topic::Recruiting | Topic::Opponent)
+        && matches!(topic, Topic::Football | Topic::Scheme | Topic::Recruiting | Topic::Opponent | Topic::Character)
         && !about_other
     {
         Answer::Straight
     } else {
         answer
     };
+    // And he doesn't refuse the question: what he won't tell whole he
+    // tells partly, the safe half, and the card's Respect says how.
+    let answer = if yours && answer == Answer::Deflects { Answer::Partly } else { answer };
     let mut told = Told { answer, cost, ..Told::default() };
     match answer {
         Answer::Straight => told.released = known.iter().map(|k| k.words.clone()).collect(),
@@ -295,8 +330,7 @@ pub fn tell(w: &World, him: Them, known: &[Known], parts: &TellParts) -> Told {
             told.holding_back = true;
         }
         Answer::Deflects => {
-            told.released =
-                vec![if about_other { "Ask him yourself.".into() } else { "He'd rather not get into it.".into() }];
+            told.released = vec![deflect_words(w, him, about_other)];
             told.holding_back = true;
         }
         Answer::Lies => {

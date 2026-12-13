@@ -33,7 +33,7 @@
 .gl-lab { font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--sl-dim); }
 .gl-h { font-size: 17px; font-weight: 800; }
 .gl-dim { color: var(--sl-dim); }
-.gl-dim.sm, .sm { font-size: 12px; }
+.gl-dim.sm { font-size: 12px; }
 .gl-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .gl-row.sm { font-size: 12px; color: var(--fg2); }
 .gl-row.sm b { color: var(--fg); }

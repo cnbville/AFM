@@ -44,7 +44,7 @@ function cpkTable(p) {
   const head = '<div class="cpk-tr cpk-hd"><span>#</span><span>School</span><span>Move</span><span>Newest building</span><span>Drive</span></div>';
   const rows = p.rows.map((t) => {
     const d = t.drive;
-    return `<div class="cpk-tr${t.me ? " me" : ""}"><span class="n">${t.n}</span><span class="sc"><b>${esc(t.program)}${t.me ? " (you)" : ""}</b><small>${esc(capCap(t.because))}</small></span>${cpkMove(t.move)}<span class="nb">${t.newest ? esc(t.newest) : '<span class="cpk-dim">None yet</span>'}</span><span class="dr ${d.kind}">${esc(d.words)}</span></div>`;
+    return `<div class="cpk-tr${t.me ? " me" : ""}"><span class="n">${t.n}</span><span class="sc"><b>${esc(t.program)}${t.me ? " (you)" : ""}</b><small>${esc(capCap(t.because))}</small></span>${cpkMove(t.move)}<span class="nb">${t.newest ? esc(t.newest) : '<span class="cpk-dim">None yet</span>'}</span><span class="cpk-dr ${d.kind}">${esc(d.words)}</span></div>`;
   }).join("");
   return `<div class="cpk-th"><div class="cpk-h">${esc(p.conference)} facilities, July ${p.year}</div><span class="cpk-dim">The press ranks every July. Recruiting sites quote it.</span></div>${head}${rows}`;
 }
@@ -70,7 +70,7 @@ function cpkYears(x) {
   const alt = ys.map((y) => `${y.year}: ${cpkOrd(y.rank)}`).join(", ");
   return `<section class="cpk-card"><div class="cpk-k">Your rank over the years</div>
     <svg class="cpk-ch" role="img" aria-label="Your facilities rank by July, best at the top. ${esc(alt)}" viewBox="0 0 ${W} ${H}">
-      <path d="M${L} ${T}H${W - R}M${L} ${(T + B) / 2}H${W - R}M${L} ${B}H${W - R}" class="gl"/>
+      <path d="M${L} ${T}H${W - R}M${L} ${(T + B) / 2}H${W - R}M${L} ${B}H${W - R}" class="cpk-gl"/>
       <polyline points="${pts.join(" ")}" class="ln"/>
       <circle cx="${px(last.year).toFixed(1)}" cy="${py(last.rank).toFixed(1)}" r="5" class="dot"/>
       <text x="0" y="${T + 4}" class="tx">1</text><text x="0" y="${B + 4}" class="tx">${top}</text>

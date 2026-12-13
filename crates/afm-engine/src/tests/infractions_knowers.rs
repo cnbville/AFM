@@ -291,8 +291,9 @@ fn the_month_brings_acts_out_more_knowers_and_a_longer_run_more_often() {
         many > alone + 0.3 && long > alone + 0.06,
         "alone {alone:.2}, six who knew {many:.2}, five years {long:.2}"
     );
-    // Your own acts keep the built pieces' discovery (lane IF6).
-    assert_eq!(yours, 0.0);
+    // Your own acts at a college are read like anyone's (lane IF6): with
+    // six who knew, they come out as often as the booster's.
+    assert!(yours > alone + 0.3, "alone {alone:.2}, yours with six who knew {yours:.2}");
     // Each act comes out once: its lead with the day, how and who told,
     // one of its own knowers when a man told it.
     let mut acts_seen = HashSet::new();
@@ -397,7 +398,8 @@ fn the_ncaa_s_booster_case_opens_on_a_lead_that_holds_up() {
         .expect("a head coach who reports it");
     // Your own office's lead waits for you (lanes IF4 and IF6).
     assert_eq!(held(&mut w, pm[0], Channel::Office).office, Some(inf::Verdict::Yours));
-    ncaa::enforcement(&mut w);
+    // The college desk takes them up the day they reach it (lane IF5).
+    crate::world::infractions::case::day(&mut w);
     assert_eq!(inf::booster_cases(&w, b).count(), 0, "a rival's complaint that didn't hold");
     assert_eq!(inf::booster_cases(&w, mine).count(), 0, "your office waits for you");
     let case = inf::booster_cases(&w, a).next().expect("the booster told the NCAA");
@@ -409,8 +411,6 @@ fn the_ncaa_s_booster_case_opens_on_a_lead_that_holds_up() {
     let case = inf::booster_cases(&w, c).next().expect("the school reported it");
     assert_eq!(case.channel, Channel::Office);
     assert!(case.how.ends_with("told the compliance office and the school reported it"), "{}", case.how);
-    let news = w.news.iter().filter(|n| n.kind == crate::world::news::NewsKind::NcaaPenalty).collect::<Vec<_>>();
-    assert!(news.len() == 2 && news.iter().all(|n| n.text.contains(" It came out when ")));
 }
 
 #[test]

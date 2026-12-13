@@ -304,11 +304,18 @@ pub(crate) fn promise_pull(
     perf: f64,
     bar: Option<f64>,
 ) -> (f64, f64) {
+    let belief = transfer_parts(w, i, kind, perf, bar).belief();
+    (transfer_pull(w, i, kind, role, belief), belief)
+}
+
+/// The parts of a transfer's belief in your promise (`promise_pull`), for
+/// the reason he believes it or not (the voice's real reason, 2026-12-12).
+/// His belief (the promises design, sections 4 and 9; lane P1): the
+/// trail's name and the answers you gave him straight in place of trust,
+/// and for a starting job how close his play is to the starter's he'd
+/// have to beat.
+pub(crate) fn transfer_parts(w: &World, i: usize, kind: u8, perf: f64, bar: Option<f64>) -> super::promise::Parts {
     let k = (kind as usize).min(1);
-    // His belief (the promises design, sections 4 and 9; lane P1): the
-    // trail's name and the answers you gave him straight in place of
-    // trust, and for a starting job how close his play is to the
-    // starter's he'd have to beat.
     let plausible = match bar {
         Some(b) if k == 0 => (1.0 - 0.06 * (b - perf).max(0.0)).clamp(0.3, 1.0),
         _ => 1.0,
@@ -317,8 +324,7 @@ pub(crate) fn promise_pull(
         Some(super::Team::College(c)) => c,
         _ => w.people[i].college.unwrap_or(0),
     };
-    let belief = super::promise::belief_out(w, i, j, super::claims::Ear::Himself, plausible);
-    (transfer_pull(w, i, kind, role, belief), belief)
+    super::promise::parts_out(w, i, j, super::claims::Ear::Himself, plausible)
 }
 
 /// Your talk with a transfer is set: a call now, a sit-down at his home or
@@ -423,7 +429,7 @@ pub(crate) fn concern(p: &crate::world::Person) -> u8 {
             h.events.has(crate::player::DevelopmentEvent::Suspended)
                 || h.events.has(crate::player::DevelopmentEvent::Dismissed)
         });
-    if p.bg.gpa < 2.5 {
+    if crate::world::grades::gpa(p) < 2.5 {
         1
     } else if trouble || p.player.personality.traits.get(Trait::Professionalism) <= 6.0 {
         2

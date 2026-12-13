@@ -3594,6 +3594,7 @@ pub(crate) fn record_regular_season(w: &mut World) {
             division: Some(prog.division),
             points: t.points,
             share: None,
+            vacated: 0,
         });
         let locker = clamp(t.incidents as f64 / t.roster.max(1) as f64 * 8.0, 0.0, 1.0);
         let staff = staff_of(prog, head);
@@ -4221,8 +4222,8 @@ pub(crate) fn settle_eligibility(w: &mut World) {
 }
 
 /// A career whose first morning falls in a season's winter before its
-/// eligibility day (the Jan 1 start, the day before the January window)
-/// settles the season that morning, so the first week reads next season's
+/// eligibility day (the Jan 1 start, the day before the January window, or
+/// a 31 December one) settles the season that morning, so the first week reads next season's
 /// classes, as the window does a day later (minor bug 426, Cain
 /// 2026-12-09: "it's too confusing to postpone this to 2nd of january if
 /// we already have to make vital decisions on the first days"). The same
@@ -4233,7 +4234,11 @@ pub(crate) fn settle_eligibility(w: &mut World) {
 pub(crate) fn settle_for_new_career(w: &mut World) {
     let Some(cs) = w.college.as_ref() else { return };
     let day = crate::calendar::anchors::eligibility_day(cs.year);
-    if cs.settled.is_some() || w.today.year() <= cs.year || w.today >= day {
+    // From New Year's Eve: a save's first morning is 31 December or 1
+    // January (Cain 2026-12-12: "The saves start on the 31st of december,
+    // make sure that from that moment on the eligibiltiy is correct").
+    let eve = crate::calendar::Date::ymd(cs.year, 12, 31);
+    if cs.settled.is_some() || w.today < eve || w.today >= day {
         return;
     }
     settle_eligibility(w);
@@ -4676,11 +4681,11 @@ pub(crate) fn lean_checkpoint(w: &mut World, check: LeanCheck) {
 
 // --- The academic calendar (A22-A24) -------------------------------------------------------
 
-/// Finals week (A22): grades for the fall term. A player with poor grades
-/// falls behind (his lean to leave grows a little); bowl practices lose two
-/// days to exams (in `bowl_practices`).
+/// Finals week (A22): grades for the fall term (`grades::fall_term`),
+/// after the term's drift by his work and the academic center. Poor grades
+/// put a player behind in class (his lean to leave grows a little); bowl
+/// practices lose two days to exams (in `bowl_practices`).
 pub(crate) fn finals_week(w: &mut World) {
-    let date = w.today;
     let programs = &w.programs;
     w.people.par_iter_mut().for_each(|p| {
         if p.stage != Stage::College {
@@ -4690,91 +4695,28 @@ pub(crate) fn finals_week(w: &mut World) {
         let support = clamp(0.3 + 0.7 * super::capital::rooms::academic(&programs[c]), 0.0, 1.0);
         let effort = 0.006 * (p.player.personality.work_ethic - 10.0) + 0.03 * (support - 0.5);
         p.bg.gpa = clamp(p.bg.gpa + effort + p.rng.normal(0.0, 0.06), 0.0, 4.0);
-        if p.bg.gpa < 2.2 && p.cal.lean > 0.0 {
-            p.cal.lean *= 1.1;
-            p.cal.lean_events.push((date, "behind in class after finals", 1.1));
-        }
     });
+    super::grades::fall_term(w);
 }
 
-/// The spring term ends (A23): the NCAA's progress check. A player short of
-/// the grades sits the fall, less often with strong academic support. Junior
-/// college players are judged by their own rules.
+/// The spring term ends (A23): the spring term's grades and the NCAA's
+/// progress check for the fall (`grades::spring_check`). Junior college
+/// players are judged by their own rules.
 pub(crate) fn spring_term_check(w: &mut World) {
-    let programs = &w.programs;
-    let flagged: u32 = w
-        .people
-        .par_iter_mut()
-        .map(|p| {
-            // The spring term's grades replace the fall term's verdict.
-            p.cal.fall_ineligible = false;
-            if p.stage != Stage::College {
-                return 0;
-            }
-            let Some(c) = p.college else { return 0 };
-            let prog = &programs[c];
-            if prog.division == Division::JUCO {
-                return 0;
-            }
-            let support = clamp(0.3 + 0.7 * super::capital::rooms::academic(prog), 0.0, 1.0);
-            let risk = 0.06 * clamp((2.5 - p.bg.gpa) / 0.5, 0.0, 1.0) * (1.3 - support);
-            if p.rng.chance(risk) {
-                p.cal.spring_ineligible = true;
-                let age = p.row_age();
-                p.note(format!(
-                    "Academically ineligible for the fall at {age} after the spring term (GPA {:.2}).",
-                    p.bg.gpa
-                ));
-                1
-            } else {
-                0
-            }
-        })
-        .sum();
+    let flagged = super::grades::spring_check(w);
     w.log.spring_ineligible += flagged;
 }
 
-/// The fall term ends (A23): the spring check's rule, on the fall term's
-/// grades after finals week. A player short of the grades misses his team's
-/// bowl or playoff games and spring practice; the spring term's grades
-/// decide the fall. Junior college players are judged by their own rules.
+/// The fall term ends (A23): a player who passed under 6 hours misses his
+/// team's bowl or playoff games and spring practice (`grades::fall_check`);
+/// the spring term's grades decide the fall. Junior college players are
+/// judged by their own rules.
 fn fall_term_check(w: &mut World) {
-    let season = w.year;
-    let seed = w.options.seed as u64 ^ ((season as u64) << 24) ^ 0xFA11_7E2A;
     let playing: Vec<bool> = match w.college.as_ref() {
         Some(cs) => (0..w.programs.len()).map(|t| still_playing(cs, t)).collect(),
         None => vec![false; w.programs.len()],
     };
-    let programs = &w.programs;
-    let flagged: Vec<(u32, bool)> = w
-        .people
-        .par_iter_mut()
-        .filter_map(|p| {
-            if p.stage != Stage::College {
-                return None;
-            }
-            let c = p.college?;
-            let prog = &programs[c];
-            if prog.division == Division::JUCO {
-                return None;
-            }
-            let support = clamp(0.3 + 0.7 * super::capital::rooms::academic(prog), 0.0, 1.0);
-            let risk = 0.06 * clamp((2.5 - p.bg.gpa) / 0.5, 0.0, 1.0) * (1.3 - support);
-            if key_uniform(seed, p.player.id as u64) >= risk {
-                return None;
-            }
-            p.cal.fall_ineligible = true;
-            let (age, gpa) = (p.row_age(), p.bg.gpa);
-            let what = match (playing[c], !last_season(p, prog.division, season)) {
-                (true, true) => "for the postseason and spring practice ",
-                (true, false) => "for the postseason ",
-                (false, true) => "for spring practice ",
-                (false, false) => "",
-            };
-            p.note(format!("Academically ineligible {what}at {age} after the fall term (GPA {gpa:.2})."));
-            Some((p.player.id, playing[c]))
-        })
-        .collect();
+    let flagged = super::grades::fall_check(w, &playing);
     w.log.fall_ineligible += flagged.len() as u32;
     if let Some(cs) = w.college.as_mut() {
         for (id, _) in flagged.into_iter().filter(|f| f.1) {

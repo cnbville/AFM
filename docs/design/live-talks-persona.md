@@ -209,7 +209,7 @@ The game resolves every act and hit. It decides what he says back (his answer, h
 | Channel | Who | What it allows | Built |
 |---|---|---|---|
 | In person: your office, his home, the facility, the field, the sideline | Anyone you can meet by the rules | Showing film, the facility, bringing people in | Built: sit-downs, home and official visits |
-| A phone call | Anyone by the rules | About half a sit-down | Built: `calendar/contact.rs` (3 exchanges) |
+| A phone call | Anyone by the rules | About half a sit-down | Built: `calendar/contact.rs` (3 exchanges: the points on a recruit's case); a typed call runs 12 lines (`talk::channels`, 2026-12-11; it was 3 lines, the exchanges read as lines) |
 | A text | Recruits and players by the era's rules; staff | Short | Built: messages (1 exchange) |
 | A video call | Recruits in the era it's allowed; prospects | Film can be shown | New |
 | Through someone else | His high school coach, his agent, his parent | You hear his answer secondhand, with their shade | New |

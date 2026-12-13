@@ -48,12 +48,20 @@ pub fn items(w: &World, him: Them, wants: &[Want]) -> Vec<(Item, String)> {
     let mut out = Vec::new();
     // The one across in her, his or their own words (`pronoun::of`).
     let p = crate::world::pronoun::of(w, him);
+    // A candidate's wants as the job he's up for meets them (talk direction
+    // item 12): "the offensive coordinator job", not "his own next step".
+    let job = super::job::of_them(w, him);
     for (k, x) in wants.iter().enumerate() {
         let met = if x.met { format!(" ({} {} it)", p.he(), p.has()) } else { String::new() };
-        out.push((
-            Item::Want(k as u8),
-            format!("what {} {}: {}{met}", p.he(), want_verb(p), p.say(want_words(x.kind))),
-        ));
+        // A man on your staff, support staff too, wants to keep his job
+        // (talk direction lane TD11): a threat to it is about this want.
+        let words = job.as_ref().and_then(|j| j.after(x.kind, false)).unwrap_or_else(|| match x.kind {
+            WantKind::Security if super::super::makeup::kind(w, him) == super::super::wants::Kind::Staff => {
+                "keeping his job, on a deal that lasts".into()
+            }
+            k => want_words(k).into(),
+        });
+        out.push((Item::Want(k as u8), format!("what {} {}: {}{met}", p.he(), want_verb(p), p.say(&words))));
     }
     out.push((Item::Life, life_words(w, him)));
     let Them::Player(id) = him else {
@@ -91,6 +99,9 @@ pub fn items(w: &World, him: Them, wants: &[Want]) -> Vec<(Item, String)> {
             break;
         }
     }
+    // A question his room asked you and you left open (group meetings GM2,
+    // item 3): your line can take it up with him alone.
+    out.extend(super::super::floor::left_items(w, id).into_iter().map(|(k, x)| (Item::Point(k), x)));
     out.push((Item::Pride, "his pride".into()));
     let to = him.promise_to();
     for (k, p) in w.folk.promises.iter().enumerate().filter(|(_, p)| Some(p.to) == to) {
@@ -104,7 +115,9 @@ pub fn items(w: &World, him: Them, wants: &[Want]) -> Vec<(Item, String)> {
         if p.kept == Some(true) && p.made.days_to(w.today) > 365 {
             continue;
         }
-        out.push((Item::Promise(k as u32), format!("your promise to him ({state}): {}", p.kind.words())));
+        // The promise's own words (a promise in your own words read "your
+        // word" here before custom promises lane PW5).
+        out.push((Item::Promise(k as u32), format!("your promise to him ({state}): {}", p.words())));
     }
     for f in ties::friends(w, id).into_iter().take(MAX_FRIENDS) {
         if let Some(j) = folk::person(w, f) {
@@ -154,6 +167,7 @@ pub fn known(w: &World, him: Them, item: &Item) -> bool {
     match item {
         // Your own school's point to a recruit: yours to know (lane N5a).
         Item::Point(key) if pitch_point(key).is_some() => true,
+        Item::Point(key) if super::super::floor::is_key(key) => true,
         Item::Point(key) => {
             let (Them::Player(id), Some(k)) = (him, claims::Kind::from_key(key)) else { return false };
             folk::person(w, id).and_then(|i| claims::player(w, i).get(k).map(|p| p.known)).unwrap_or(false)
@@ -169,6 +183,7 @@ pub fn short(w: &World, him: Them, item: &Item) -> String {
         Item::Point(key) if pitch_point(key).is_some() => {
             pitch_point(key).and_then(|k| k.group()).map_or(String::new(), |g| crate::text::lower(g.name()))
         }
+        Item::Point(key) if super::super::floor::is_key(key) => "the question his room asked you".into(),
         Item::Point(key) => {
             let (Them::Player(id), Some(k)) = (him, claims::Kind::from_key(key)) else { return String::new() };
             folk::person(w, id)
@@ -178,7 +193,10 @@ pub fn short(w: &World, him: Them, item: &Item) -> String {
                 .unwrap_or_default()
         }
         Item::Pride => format!("{} pride", pro(w, him).his()),
-        Item::Promise(k) => w.folk.promises.get(*k as usize).map_or("your promise".into(), |p| p.kind.words()),
+        Item::Promise(k) => w.folk.promises.get(*k as usize).map_or("your promise".into(), |p| {
+            let x = p.words();
+            if x.starts_with("that ") { format!("your promise {x}") } else { x }
+        }),
         Item::Friend(f) => {
             folk::person(w, *f).map_or(format!("{} friend", pro(w, him).his()), |j| w.people[j].name.clone())
         }

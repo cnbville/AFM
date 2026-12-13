@@ -73,7 +73,6 @@
 .ds-m .ds-go:hover { color: var(--fg); }
 .ds-mdone { color: var(--fg3); font-size: 12px; white-space: nowrap; }
 .ds-hnext { margin: 0; padding: 0 0 1px; font-size: 13px; line-height: 1.4; color: var(--fg2); }
-.datebox[data-act=stopcard] { cursor: pointer; }
 
 /* since the last stop: every new thing, in clock order */
 .ds-since { display: grid; gap: 4px; }

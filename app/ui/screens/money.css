@@ -1,10 +1,5 @@
 /* Lane styles: money (docs/final-build/plan.md). */
 
-/* The game page's line and crowd (C8), under the score. */
-.gp-line { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 2px 0 14px; color: var(--fg2); font-size: 13px; }
-.gp-line .st-label { margin-right: 6px; }
-.gp-line b { color: var(--fg); font-weight: 600; }
-
 /* Finances (lane 4). */
 .mn .st-tiles b { font-size: 28px; }
 .mn-chart { width: 100%; height: auto; display: block; overflow: visible; }

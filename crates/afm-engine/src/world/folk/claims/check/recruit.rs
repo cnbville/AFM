@@ -27,12 +27,13 @@
 //! A claim in your favour that understates the truth ("we've had a few
 //! guys drafted" with twelve) is true.
 
+use super::roster;
 use crate::calendar::Date;
 use crate::world::folk::case::{self, Case};
 use crate::world::folk::claims::truth::{STANDING, Stated, Truth};
 use crate::world::folk::claims::{self, Ear, Kind};
 use crate::world::folk::scene::{Kind as Scenes, Scene};
-use crate::world::folk::{Name, facts, person};
+use crate::world::folk::{Name, Team, facts, person};
 use crate::world::front_office::portal;
 use crate::world::{Stage, World};
 
@@ -90,8 +91,21 @@ pub fn check(w: &World, s: &Scene, stated: &Stated) -> Truth {
 pub fn read(w: &World, s: &Scene, f: &Stated) -> Found {
     let Some((i, id, j, transfer)) = who(w, s) else { return Found::UNKNOWN };
     let v = f.value.to_lowercase();
-    // Where he will stand is a promise about what he'll see.
     if STANDING.contains(&f.kind.as_str()) && (f.about.is_none() || f.about == Some(id)) {
+        // Who comes back at his spot: the public roster, whether the ear
+        // tags it as about the room or about him (what it means for him).
+        // It was read as where he'd stand, a promise of a role (lane WA3).
+        if let Some(t) = room(w, i, j, &v) {
+            return Found::now(t);
+        }
+        // Words that shut him out of the place ("you won't start as a
+        // freshman", "behind two juniors") are a hard truth about his role,
+        // checked on the room at his spot as he can see it: never a promise
+        // of a start (talk arguments item 8).
+        if shut_out(&v) {
+            return Found::now(truth(crate::world::folk::pitch::place_shut(w, s)));
+        }
+        // Where he will stand is a promise about what he'll see.
         return Found::now(Truth::Later);
     }
     let his = f.about.is_none() || f.about == Some(id);
@@ -99,10 +113,6 @@ pub fn read(w: &World, s: &Scene, f: &Stated) -> Found {
         "record" => record(w, i, j, &v).map_or(Found::UNKNOWN, Found::now),
         "nil_amount" | "money" if his => money(w, i, j, transfer, &v),
         "status" => f.about.and_then(|a| status(w, i, j, a, &v)).map_or(Found::UNKNOWN, Found::now),
-        // Who comes back at his spot, said as a number: the public roster.
-        "depth_rank" | "role" | "snaps_share" if f.about.is_none() => {
-            room(w, i, j, &v).map_or(Found::UNKNOWN, Found::now)
-        }
         // His own standing, which he knows as well as anyone (talk
         // arguments item 2): his offers, his ranking, his own season. Who
         // is after him is the same record (the schools that offered him
@@ -119,8 +129,19 @@ pub fn read(w: &World, s: &Scene, f: &Stated) -> Found {
     }
 }
 
+/// Words that shut a recruit out of the place a standing claim names: a
+/// "not" ("won't start"), a man ahead of him, a redshirt, a backup's job,
+/// or a drop down the room (`truth::DEMOTION`). Proposed, not confirmed.
+pub fn shut_out(v: &str) -> bool {
+    let t = tokens(&v.to_lowercase());
+    let no = t.iter().any(|x| {
+        matches!(x.as_str(), "not" | "never" | "cannot" | "behind" | "redshirt" | "backup") || x.ends_with("n't")
+    });
+    no || crate::world::folk::claims::truth::demotion(v)
+}
+
 /// The words of a fact, lower case, letters and digits only.
-fn tokens(v: &str) -> Vec<String> {
+pub(super) fn tokens(v: &str) -> Vec<String> {
     v.split(|c: char| !(c.is_ascii_alphanumeric() || c == '\'' || c == ','))
         .map(|x| x.trim_matches([',', '\'']).to_string())
         .filter(|x| !x.is_empty())
@@ -128,7 +149,7 @@ fn tokens(v: &str) -> Vec<String> {
 }
 
 /// A count said in digits or words ("three", "12"), never "a" or "no".
-fn count_in(t: &[String]) -> Option<f64> {
+pub(super) fn count_in(t: &[String]) -> Option<f64> {
     t.iter().find_map(|x| {
         if let Some(k) = WORDS.iter().position(|n| n == x) {
             return (k > 0).then_some(k as f64);
@@ -142,7 +163,7 @@ fn count_in(t: &[String]) -> Option<f64> {
     })
 }
 
-fn truth(b: bool) -> Truth {
+pub(super) fn truth(b: bool) -> Truth {
     if b { Truth::True } else { Truth::False }
 }
 
@@ -330,7 +351,7 @@ fn ranking(w: &World, i: usize, v: &str) -> Option<Truth> {
 }
 
 /// Whether the words name his position ("corners", "a quarterback").
-fn spot_named(v: &str, pos: crate::positions::Position) -> bool {
+pub(super) fn spot_named(v: &str, pos: crate::positions::Position) -> bool {
     use crate::positions::Position as P;
     let words: &[&str] = match pos {
         P::QB => &["quarterback", "qb"],
@@ -423,16 +444,29 @@ fn season(w: &World, i: usize, v: &str) -> Option<Truth> {
 /// did. Nothing to judge by (no season on the record, no young men at his
 /// spot) can't be checked.
 fn young(w: &World, i: usize, j: usize, v: &str) -> Option<Truth> {
+    young_at(w, j, w.people[i].player.position, Some(i), v)
+}
+
+/// The same read at a position, leaving out the man it is said to (your
+/// player's own talks, talk arguments lane WA4, read the same record).
+pub(super) fn young_at(
+    w: &World,
+    j: usize,
+    pos: crate::positions::Position,
+    except: Option<usize>,
+    v: &str,
+) -> Option<Truth> {
     use crate::player::PlayingTime as T;
     let last = w.programs[j].seasons.last()?.year;
-    let pos = w.people[i].player.position;
     let young: Vec<usize> = w.programs[j]
         .roster
         .iter()
         .copied()
         .filter(|&k| {
             let q = &w.people[k];
-            k != i && q.player.position == pos && matches!(crate::world::eligibility::school_year(q, last), 1 | 2)
+            Some(k) != except
+                && q.player.position == pos
+                && matches!(crate::world::eligibility::school_year(q, last), 1 | 2)
         })
         .collect();
     let role = |k: &usize| w.people[*k].last_role;
@@ -462,32 +496,55 @@ fn young(w: &World, i: usize, j: usize, v: &str) -> Option<Truth> {
     Some(truth(played > 0))
 }
 
-/// The public record: national and conference titles, last season's
-/// record, draft picks (every pick on the program's record, the most a
-/// coach could mean), first-rounders.
+/// The public record: national and conference titles, a season's record
+/// (last season's, or the one the words name), draft picks (every pick on
+/// the program's record, the most a coach could mean), first-rounders.
+/// Each fact in the words is checked on its own (`roster::each_part`).
 fn record(w: &World, i: usize, j: usize, v: &str) -> Option<Truth> {
+    let rows = facts::seasons(w, Team::College(j), usize::MAX);
+    let said = roster::Said::of(w, v);
+    roster::each_part(v, |part| {
+        if let Some((won, lost)) = win_loss(part) {
+            // Overall: a split (in the conference, at home) is no row's.
+            if roster::split_record(part) {
+                return None;
+            }
+            let (wins, losses, ..) = said.row(w, &rows)?;
+            // A better record than the real one is false; a worse one is
+            // modesty.
+            return Some(if won > wins || (won == wins && lost < losses) { Truth::False } else { Truth::True });
+        }
+        if let Some(t) = roster::title_won(w, j, &rows, said, part) {
+            return Some(t);
+        }
+        // Picks at his spot (talk arguments item 2): the fact sheet's ten
+        // years of them.
+        titles_and_picks(w, j, &said.counts(part), || {
+            spot_named(part, w.people[i].player.position).then(|| {
+                let sheet = claims::recruit(w, i, j, Ear::Himself);
+                sheet
+                    .get(Kind::PicksAtPosition)
+                    .and_then(|pt| pt.get("picks"))
+                    .and_then(|x| x.parse().ok())
+                    .unwrap_or(0.0)
+            })
+        })
+    })
+}
+
+/// The public record past a season's wins: national and conference
+/// titles, draft picks (every pick on the program's record, the most a
+/// coach could mean), first-rounders, and picks at a spot when the words
+/// name it (`at_spot`: the caller's count there, or none when the words
+/// name no spot). A count over the real one is false; under it is modesty.
+pub(super) fn titles_and_picks(w: &World, j: usize, v: &str, at_spot: impl FnOnce() -> Option<f64>) -> Option<Truth> {
     let p = &w.programs[j];
-    if let Some((won, lost)) = win_loss(v) {
-        let last = p.seasons.last()?;
-        // A better record than the real one is false; a worse one is
-        // modesty.
-        return Some(if won > last.wins || (won == last.wins && lost < last.losses) {
-            Truth::False
-        } else {
-            Truth::True
-        });
-    }
     let n = number(v)?;
     let has = |x: &[&str]| x.iter().any(|k| v.contains(k));
     let truth = if has(&["first round", "first-round", "1st round", "first rounder", "first-rounder"]) {
         p.draft_picks.iter().filter(|x| x.1 == 1).count() as f64
-    } else if has(&["draft", "pick", "nfl", "pros", "the league"]) && spot_named(v, w.people[i].player.position) {
-        // Picks at his spot (talk arguments item 2): the fact sheet's ten
-        // years of them.
-        let sheet = claims::recruit(w, i, j, Ear::Himself);
-        sheet.get(Kind::PicksAtPosition).and_then(|pt| pt.get("picks")).and_then(|x| x.parse().ok()).unwrap_or(0.0)
     } else if has(&["draft", "pick", "nfl", "pros", "the league"]) {
-        p.draft_picks.len() as f64
+        at_spot().unwrap_or(p.draft_picks.len() as f64)
     } else if has(&["conference"]) {
         p.conference_titles as f64
     } else if has(&["national", "title", "championship", "natty", "ring"]) {
@@ -549,17 +606,27 @@ fn status(w: &World, i: usize, j: usize, about: u32, v: &str) -> Option<Truth> {
 /// back at corner"): the fact sheet's room. Fewer than really stay is
 /// false; that many or more is true.
 fn room(w: &World, i: usize, j: usize, v: &str) -> Option<Truth> {
-    if !["back", "return", "staying", "stay"].iter().any(|x| v.contains(x)) {
+    let t = tokens(v);
+    let back = ["back", "return", "returns", "returning", "returner", "returners", "staying", "stay", "stays"];
+    if !t.iter().any(|x| back.contains(&x.as_str())) {
         return None;
     }
-    let n = number(v)?;
     let sheet = claims::recruit(w, i, j, Ear::Himself);
-    let staying: f64 = sheet.get(Kind::Room)?.get("staying")?.parse().ok()?;
+    let p = sheet.get(Kind::Room)?;
+    let staying: f64 = p.get("staying")?.parse().ok()?;
+    // "Both", or the starters with no number ("our starting corners come
+    // back"): a fact about the room all the same (lane WA3's replays read
+    // "both of our starting corners come back" as a promise of a start).
+    let n = match number(v).or_else(|| t.iter().any(|x| x == "both").then_some(2.0)) {
+        Some(n) => n,
+        None if v.contains("start") => p.get("starters")?.parse().ok()?,
+        None => return None,
+    };
     Some(if n < staying { Truth::False } else { Truth::True })
 }
 
 /// A record said as wins and losses ("11-2", "eleven and two").
-fn win_loss(v: &str) -> Option<(u32, u32)> {
+pub(super) fn win_loss(v: &str) -> Option<(u32, u32)> {
     let t: Vec<&str> = v.split(|c: char| !(c.is_ascii_alphanumeric() || c == '-')).filter(|x| !x.is_empty()).collect();
     for x in &t {
         if let Some((a, b)) = x.split_once('-')
@@ -604,7 +671,7 @@ const WORDS: [&str; 21] = [
     "twenty",
 ];
 
-fn word_number(x: &str) -> Option<f64> {
+pub(super) fn word_number(x: &str) -> Option<f64> {
     if let Some(k) = WORDS.iter().position(|&n| n == x) {
         return Some(k as f64);
     }

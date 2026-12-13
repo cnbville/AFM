@@ -459,6 +459,10 @@ fn fixed(w: &World, s: &Scene) -> Fixed {
         .gives(&["Your own asks, and your eye across the table."])
         .gets(&["A line on how it went."])
         .hold("Your time", "A slot of your week."),
+        Kind::Compliance => {
+            let [label, text, gets, word, what] = crate::world::infractions::yours::hand_words(s.b);
+            skip(label, text).gets(&[gets]).hold(word, what)
+        }
         Kind::Sitdown | Kind::Reference => skip("Let it go", "You leave it to your staff, and nothing comes of it.")
             .gets(&["What they say to you, and your answer."])
             .hold("Your answer", "The sit-down is yours."),

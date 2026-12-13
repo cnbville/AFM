@@ -965,6 +965,10 @@ fn allstar_day(w: &mut World, d: Date) {
 /// costs you with your boss if it gets out.
 fn interest_week(w: &mut World, d: Date) {
     let Some(team) = Team::seat(w) else { return };
+    // Under an NCAA show-cause order no college calls (infractions lane IF6).
+    if team.level() != Level::Nfl && crate::world::infractions::yours::barred(w) {
+        return;
+    }
     let carousel = match team.level() {
         Level::Nfl => d >= w.dates.black_monday && d <= w.dates.black_monday.add(28),
         _ => d >= w.dates.fbs_regular_end.add(-21) && d <= w.dates.fbs_regular_end.add(21),

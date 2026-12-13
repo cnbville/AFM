@@ -177,6 +177,7 @@ pub(super) fn andreas(name: &str, fbs: bool) -> (Game, Arc<Fake>, u32, usize, us
             division: Some(Division::FBS),
             points: [0, 0],
             share: None,
+            vacated: 0,
         });
     }
     for &k in kids.iter().filter(|&&k| k != i && k != other).take(2) {
@@ -349,7 +350,7 @@ fn his_parents_answer_under_their_own_name_with_no_label_in_the_words() {
     assert_eq!((his.by, his.name.as_str()), (3, parent.as_str()), "{:?}", s.lines);
     assert_eq!(his.text, "Getting him to the next level matters most to us, Coach.");
     let card = f.asked().into_iter().rev().find(|r| r.label == VOICE).map(|r| r.user).unwrap_or_default();
-    assert!(card.contains(&format!("This line is answered by {parent}")), "{card}");
+    assert!(card.contains(&format!("You are: {parent}.")), "{card}");
 }
 
 #[test]
@@ -667,6 +668,72 @@ fn his_answer_to_a_visit_is_the_one_he_says() {
     assert!(yes, "a free recruit with an open date takes the visit");
     assert!(locked, "a recruit far past your reach reads as locked in");
     assert!(way, "a recruit just past your reach gets a way in");
+}
+
+/// The real-model replay of 2026-12-11: a call with a hello, a question and
+/// a visit invite hung up on his answer to the invite ("put me down for
+/// it"), with no goodbye, and your next line found the call over. A call
+/// runs about half a sit-down; the case still takes its three points a
+/// call and asking him is free; and when the call's time is up his last
+/// line answers and says goodbye.
+#[test]
+fn a_recruit_call_runs_past_three_lines_and_ends_with_his_goodbye() {
+    use afm_engine::world::folk::persona::room::Channel;
+    use afm_engine::world::folk::persona::talk::channels;
+    let (mut g, f, sid, ..) = recruit_talk("call-length", Kind::RecruitCall, Decider::Himself);
+    assert_eq!(super::room_of(g.world.as_ref().unwrap(), &scene_of(&g, sid)).channel, Channel::Phone);
+    let lines = usize::from(channels::allows(Channel::Phone).lines);
+    assert!(lines > 3 + case::CALL_EXCHANGES, "a call holds a hello, a question, an invite and its points: {lines}");
+    let left = |g: &Game| usize::from(pitch::exchanges_left(g.world.as_ref().unwrap(), &scene_of(g, sid)));
+    let ends = "This line ends the talk";
+    let mut said = 0;
+    // The replay's three lines: none ends the call, whatever he answers to
+    // the invite, and none of them is a point on his case.
+    for (text, acts) in [
+        ("Hey, it's Coach. How was your game Friday?", vec![act("greet", "", "", "")]),
+        ("We loved your film. What are you looking for in a school?", vec![]),
+        ("We'd love to get you on campus for a visit.", vec![act("invite", "visit", "", "")]),
+    ] {
+        let v = say(&mut g, &f, sid, text, ear(acts, vec![]));
+        said += 1;
+        assert_eq!(v["state"], "done", "{v}");
+        assert!(!scene_of(&g, sid).done, "line {said} doesn't end the call: {v}");
+        assert!(!voice_card(&f).contains(ends), "line {said} isn't his last");
+    }
+    assert_eq!(left(&g), case::CALL_EXCHANGES, "a hello, a question and an invite make no point");
+    // The call's three points: what you can tell him, then his wants.
+    let points: Vec<String> = {
+        let w = g.world.as_ref().unwrap();
+        let s = scene_of(&g, sid);
+        let (c, _) = super::super::cards::ear(w, &s, &super::room_of(w, &s), &super::parts_of(s.kind), "");
+        let of = |starts: &str| -> Vec<String> {
+            c.items.iter().filter(|i| i.text.starts_with(starts)).map(|i| i.tag.clone()).collect()
+        };
+        [of("what you can tell him"), of("what he wants")].concat()
+    };
+    for p in &points {
+        if left(&g) == 0 {
+            break;
+        }
+        let hit = json!({ "on": "", "item": p, "how": "reassured" });
+        let v = say(&mut g, &f, sid, "Here's what we can do for you.", ear(vec![], vec![hit]));
+        said += 1;
+        assert!(!scene_of(&g, sid).done, "line {said} doesn't end the call: {v}");
+    }
+    assert_eq!(left(&g), 0, "the call's points are made: {points:?}");
+    // Asking him is free: the call goes on to its time.
+    while said + 1 < lines {
+        let v = say(&mut g, &f, sid, "What did your coach say about the game?", ear(vec![], vec![]));
+        said += 1;
+        assert!(!scene_of(&g, sid).done, "line {said} of {lines} doesn't end the call: {v}");
+        assert!(!voice_card(&f).contains(ends), "line {said} isn't his last");
+    }
+    // The last line: his answer, then his goodbye.
+    let v = say(&mut g, &f, sid, "Who else is recruiting you hardest right now?", ear(vec![], vec![]));
+    assert_eq!(v["reply"]["done"], true, "the call ends on line {lines}: {v}");
+    assert!(scene_of(&g, sid).done);
+    let card = voice_card(&f);
+    assert!(card.contains(ends) && card.contains("say goodbye"), "his last line says goodbye: {card}");
 }
 
 // ---------------------------------------------------------------------------
@@ -1072,4 +1139,210 @@ fn his_call_says_what_changed_and_he_does_the_talking() {
     assert!(!theirs.is_empty() && theirs.iter().all(|n| *n == his), "{theirs:?} under {his}");
     let w = g.world.as_ref().unwrap();
     assert_eq!(super::room_of(w, &s).present.len(), 1, "he alone is on the line");
+}
+
+// Talk arguments, lane WA3 (`docs/design/talk-arguments.md`, item 8):
+// honesty that costs you builds a recruit's trust.
+
+/// He weighs every part of his choice alike (`honest::HARD_CARE`, his
+/// people aside), his playing time `pt` times as much.
+fn weighs(g: &mut Game, i: usize, pt: f64) {
+    let x = &mut g.world.as_mut().unwrap().people[i].family_mut().own_wants;
+    (x.money, x.close_to_home, x.academics, x.development, x.prestige) = (0.5, 0.5, 0.5, 0.5, 0.5);
+    x.playing_time = 0.5 * pt;
+}
+
+/// The card's tag for a thing of his in part `gr` of his choice: a want of
+/// his there, else a point of yours there.
+fn tag_in(g: &Game, sid: u32, gr: afm_engine::world::folk::claims::Group) -> String {
+    use afm_engine::world::folk::persona::ear::Item;
+    let w = g.world.as_ref().unwrap();
+    let s = scene_of(g, sid);
+    let wants = super::parts_of(s.kind).wanting.wants(w, Them::Player(s.a as u32));
+    let (_, keys) = super::super::cards::ear(w, &s, &super::room_of(w, &s), &super::parts_of(s.kind), "");
+    let group = |item: &Item| match item {
+        Item::Want(k) => wants.get(*k as usize).and_then(|x| recruit::group_of(x.kind)),
+        Item::Point(key) => afm_engine::world::folk::claims::Kind::from_key(key).and_then(|k| k.group()),
+        _ => None,
+    };
+    keys.items.iter().find(|(_, item)| group(item) == Some(gr)).map(|(t, _)| t.clone()).expect("a thing of his there")
+}
+
+/// "You won't start here as a freshman", said as the ear reads it: a claim
+/// on his role and a sting on his playing time.
+fn wont_start(pt: &str) -> Value {
+    let mut c = act("claim", "", "won't start as a freshman", "");
+    c["claim"] = json!("role");
+    ear(vec![c], vec![json!({ "on": "", "item": pt, "how": "stung" })])
+}
+
+/// Item 8: a hard truth about his role, to a kid who weighs his playing
+/// time, with two starters coming back at his spot, is the chip's "be
+/// straight" in words: no pull, no trust lost, and his trust a little up,
+/// once a kind a football year.
+#[test]
+fn a_hard_truth_about_his_role_lifts_his_trust_once_a_year() {
+    use afm_engine::world::folk::claims::Group;
+    use afm_engine::world::folk::persona::talk::honest;
+    let (mut g, f, sid, i, mine) = andreas("honest-role", false);
+    weighs(&mut g, i, 2.0);
+    let pt = tag_in(&g, sid, Group::PlayingTime);
+    let line = "You won't start here as a freshman. We have two starting corners coming back.";
+    let (trust, before) = (trust_now(&g, sid), case_total(&g, i, mine));
+    let v = say(&mut g, &f, sid, line, wont_start(&pt));
+    assert_eq!(v["state"], "done", "{v}");
+    let heard = v["heard"].as_str().unwrap_or_default().to_string();
+    let up = trust_now(&g, sid) - trust;
+    assert!((up - honest::HONEST).abs() < 1e-4, "his trust a little up: {up} ({heard})");
+    assert!(case_total(&g, i, mine) >= before - 1e-6, "a hard truth costs you no pull");
+    assert!(heard.contains("straight talk on") && !heard.contains("a promise"), "{heard}");
+    let card = voice_card(&f);
+    assert!(card.contains("was straight with you about your playing time there"), "{card}");
+    assert!(card.contains("you trust him a little more for it"), "{card}");
+    // Once a kind a year.
+    let trust = trust_now(&g, sid);
+    say(&mut g, &f, sid, line, wont_start(&pt));
+    assert!((trust_now(&g, sid) - trust).abs() < 1e-6, "once a kind a year");
+    let card = voice_card(&f);
+    assert!(card.contains("You already know he talks straight about that"), "{card}");
+    // The next football year.
+    for m in &mut g.world.as_mut().unwrap().folk.live.persona.honest {
+        m.year -= 1;
+    }
+    let trust = trust_now(&g, sid);
+    say(&mut g, &f, sid, line, wont_start(&pt));
+    assert!(trust_now(&g, sid) > trust + 1e-4, "a new year, a new lift");
+}
+
+/// An easy truth costs you nothing: a kid who barely weighs his playing
+/// time, and whose family called about something else, trusts you no more
+/// for it. The fact alone is the hard truth when the ear hears no sting
+/// (his playing time is off his card here).
+#[test]
+fn an_easy_truth_lifts_nothing() {
+    use afm_engine::world::folk::claims::Group;
+    let (mut g, f, sid, i, _) = andreas("honest-easy", false);
+    weighs(&mut g, i, 0.1);
+    let w = g.world.as_mut().unwrap();
+    w.folk.scenes.iter_mut().find(|s| s.id == sid).unwrap().f[3] = Group::Money as u8 as f32;
+    let trust = trust_now(&g, sid);
+    let mut c = act("claim", "", "won't start as a freshman", "");
+    c["claim"] = json!("role");
+    let v = say(&mut g, &f, sid, "You won't start here as a freshman.", ear(vec![c], vec![]));
+    assert_eq!(v["state"], "done", "{v}");
+    assert!((trust_now(&g, sid) - trust).abs() < 1e-6, "an easy truth lifts nothing");
+    let card = voice_card(&f);
+    assert!(card.contains("It isn't something you weigh much"), "{card}");
+}
+
+/// A "hard truth" that isn't so is a lie (item 2): with nobody coming back
+/// at his spot, "you won't start as a freshman" is checked on the room he
+/// can see, and costs what a lie costs, with no lift.
+#[test]
+fn a_false_hard_truth_is_a_lie() {
+    use afm_engine::positions::Position;
+    use afm_engine::world::folk::claims::Group;
+    let (mut g, f, sid, i, mine) = andreas("honest-false", false);
+    weighs(&mut g, i, 2.0);
+    {
+        let w = g.world.as_mut().unwrap();
+        for k in w.programs[mine].roster.clone() {
+            if w.people[k].player.position == Position::CB {
+                w.people[k].player.position = Position::WR;
+            }
+        }
+    }
+    let pt = tag_in(&g, sid, Group::PlayingTime);
+    let trust = trust_now(&g, sid);
+    let v = say(&mut g, &f, sid, "You won't start here as a freshman.", wont_start(&pt));
+    assert_eq!(v["state"], "done", "{v}");
+    let heard = v["heard"].as_str().unwrap_or_default().to_string();
+    assert!(heard.contains("a claim he knows is false") && !heard.contains("straight talk"), "{heard}");
+    assert!(trust_now(&g, sid) < trust, "a lie costs his trust");
+}
+
+/// Cain's second line to Andreas: "I'm not going to make promises I can't
+/// keep", with two corners coming back, raises his trust a little, once
+/// this year.
+#[test]
+fn refusing_a_promise_you_cant_back_lifts_his_trust() {
+    use afm_engine::world::folk::claims::Group;
+    let (mut g, f, sid, i, _) = andreas("honest-refuse", false);
+    weighs(&mut g, i, 2.0);
+    // The real ear names no promise on a decline and hears the line on his
+    // playing time (lane WA3's audit, 4 of 4).
+    let pt = tag_in(&g, sid, Group::PlayingTime);
+    let refuse = || ear(vec![act("decline", "", "", "")], vec![json!({ "on": "", "item": pt, "how": "stung" })]);
+    let trust = trust_now(&g, sid);
+    let line = "I won't promise you a starting job. Nobody earns one over the phone.";
+    let v = say(&mut g, &f, sid, line, refuse());
+    assert_eq!(v["state"], "done", "{v}");
+    let heard = v["heard"].as_str().unwrap_or_default().to_string();
+    assert!(heard.contains("a promise you won't make (a start") && heard.contains("it helped a little"), "{heard}");
+    assert!(!heard.contains("straight talk"), "one honest word, not a hard truth too: {heard}");
+    assert!(trust_now(&g, sid) > trust + 1e-4, "his trust a little up");
+    let card = voice_card(&f);
+    assert!(card.contains("The coach wouldn't promise you a start"), "{card}");
+    let trust = trust_now(&g, sid);
+    say(&mut g, &f, sid, line, refuse());
+    assert!((trust_now(&g, sid) - trust).abs() < 1e-6, "once a year");
+}
+
+/// A decline that touches nothing on his case puts a topic off and refuses
+/// no promise (the real ear reads "I'm not getting into money today" as a
+/// decline naming nothing, 2 of 2).
+#[test]
+fn putting_a_topic_off_refuses_nothing() {
+    let (mut g, f, sid, i, _) = andreas("honest-later", false);
+    weighs(&mut g, i, 2.0);
+    let trust = trust_now(&g, sid);
+    let v = say(&mut g, &f, sid, "I'm not getting into money today.", ear(vec![act("decline", "", "", "")], vec![]));
+    assert_eq!(v["state"], "done", "{v}");
+    let heard = v["heard"].as_str().unwrap_or_default().to_string();
+    assert!(!heard.contains("a promise you won't make"), "{heard}");
+    assert!((trust_now(&g, sid) - trust).abs() < 1e-6, "no lift");
+}
+
+/// The chip's "be straight" takes the same lift on the same marks (lane
+/// 9's rule: lines and chips stay level): once the chip has lifted him on
+/// his role this year, a hard truth in words on it adds nothing.
+#[test]
+fn the_be_straight_chip_shares_the_years_lift_with_a_line() {
+    use afm_engine::world::folk::claims::Group;
+    use afm_engine::world::folk::persona::talk::honest;
+    let (mut g, f, sid, i, _) = andreas("honest-chip", false);
+    weighs(&mut g, i, 2.0);
+    let s = scene_of(&g, sid);
+    let trust = trust_now(&g, sid);
+    let lifted = honest::chip(g.world.as_mut().unwrap(), &s, honest::Kind::of(Group::PlayingTime));
+    assert_eq!(lifted, vec![Them::Player(s.a as u32)]);
+    assert!((trust_now(&g, sid) - trust - honest::HONEST).abs() < 1e-4, "the chip lifts him");
+    let trust = trust_now(&g, sid);
+    let pt = tag_in(&g, sid, Group::PlayingTime);
+    say(&mut g, &f, sid, "You won't start here as a freshman.", wont_start(&pt));
+    assert!((trust_now(&g, sid) - trust).abs() < 1e-6, "the chip's lift counts for the year");
+    let card = voice_card(&f);
+    assert!(card.contains("You already know he talks straight about that"), "{card}");
+}
+
+/// Who comes back at his spot is a fact about the room, checked on the
+/// roster with or without a number, and never a promise of a start (lane
+/// WA3's replays read "both of our starting corners come back next year"
+/// as one).
+#[test]
+fn who_comes_back_at_his_spot_is_no_promise() {
+    // About the room, or about him as the real ear tags it (what it means
+    // for him).
+    for about in ["", "p1"] {
+        let (mut g, f, sid, ..) = andreas(&format!("honest-room{about}"), false);
+        let mut c = act("claim", "", "both starting corners return next year", about);
+        c["claim"] = json!("depth_rank");
+        let v = say(&mut g, &f, sid, "Both of our starting corners come back next year.", ear(vec![c], vec![]));
+        assert_eq!(v["state"], "done", "{v}");
+        let heard = v["heard"].as_str().unwrap_or_default().to_string();
+        assert!(
+            heard.contains("a claim") && !heard.contains("a promise") && !heard.contains("false"),
+            "{about}: {heard}"
+        );
+    }
 }

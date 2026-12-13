@@ -5,6 +5,7 @@ Lane VM1 measured what every job, rating and body number is worth in the engine,
 - The engine's numbers: the NFL rows of `crates/afm-engine/data/value/` (VM1), with how far apart the starters are in each rating (`spreads.csv`, new in this lane: the men who hold the tables' jobs, the nickel corner and the third linebacker among them).
 - The real numbers: `data/real-world/value_real.json` (new) and `ab_real.json`.
 - The tables below: `python3 tools/value/vs_real.py`.
+- Read again 2026-12-11 (the QB under pressure lane, `docs/match-engine.md`, "The passer under pressure"): the real pressure numbers come from 2023-25 only, since nflverse's 2022 participation data flags no sack as pressured, and every sack counts as pressured. The real columns of the rows that read them are corrected below (the quarterback's two parts, the pass rushers' pressures, a quarterback's speed and a defensive tackle's weight); the engine columns are still this lane's tables.
 
 ## 1. How to read it
 
@@ -58,8 +59,8 @@ One step in each part of a man's game, points a game. The engine's column adds t
 
 | Job | Part of his game | Real | Engine | Engine's ratings (step each) |
 | --- | --- | --- | --- | --- |
-| QB1 | in a clean pocket | 1.75 | 2.20 | Arm Strength +0.61, Deep Accuracy +0.57, Medium Accuracy +0.34, Eye Manipulation +0.15, Decisions +0.13, Short Accuracy +0.13 |
-| QB1 | under pressure | 1.85 | 0.00 | Composure -0.05, Pocket Presence +0.04, Throw on the Move +0.01 |
+| QB1 | in a clean pocket | 1.89 | 2.20 | Arm Strength +0.61, Deep Accuracy +0.57, Medium Accuracy +0.34, Eye Manipulation +0.15, Decisions +0.13, Short Accuracy +0.13 |
+| QB1 | under pressure | 1.02 | 0.00 | Composure -0.05, Pocket Presence +0.04, Throw on the Move +0.01 |
 | QB1 | scrambles and designed runs | 0.90 | -0.01 | Speed -0.06, Acceleration +0.02, Agility +0.02, Elusiveness +0.01 |
 | RB1 | running | 0.55 | 0.64 | Speed +0.21, Acceleration +0.10, Vision +0.07, Lower Body +0.07, Agility +0.06, Elusiveness +0.05 |
 | RB1 | catching | 0.22 | -0.14 | Catching -0.05, Route Running -0.04, Release -0.03, Contested Catch -0.03 |
@@ -77,16 +78,16 @@ One step in each part of a man's game, points a game. The engine's column adds t
 | MIKE | coverage | 0.12 | 0.54 | Zone +0.16, Speed +0.10, Agility +0.09, Acceleration +0.08, Man +0.07 |
 | MIKE | interceptions and breakups | 0.13 | 0.02 | Ball Tracking +0.02 |
 | MIKE | missed tackles | 0.07 | 0.11 | Tackling +0.11 |
-| MIKE | pressures | 0.07 | 0.05 | Blitzing +0.05 |
-| EDGE1 | pressures | 0.17 | 0.31 | Finesse Rush +0.08, Hand Use +0.07, Flexibility +0.06, Acceleration +0.05, Speed +0.04, Power Rush +0.02 |
-| DT1 | pressures | 0.14 | 0.26 | Acceleration +0.07, Hand Use +0.06, Finesse Rush +0.05, Power Rush +0.04, Speed +0.03 |
+| MIKE | pressures | 0.09 | 0.05 | Blitzing +0.05 |
+| EDGE1 | pressures | 0.21 | 0.31 | Finesse Rush +0.08, Hand Use +0.07, Flexibility +0.06, Acceleration +0.05, Speed +0.04, Power Rush +0.02 |
+| DT1 | pressures | 0.18 | 0.26 | Acceleration +0.07, Hand Use +0.06, Finesse Rush +0.05, Power Rush +0.04, Speed +0.03 |
 
 The nickel corner, the strong safety's coverage and the Will read like the rows above them (`tools/value/vs_real.py` prints them all).
 
 ### Quarterback
 
-- **In a clean pocket the engine matches real.** A step there is 1.75 points a game in real play and 2.20 at the top of the engine's range: arm, accuracy and decisions carry it.
-- **Under pressure the engine pays nothing, and real football pays as much as the clean pocket.** Two real passers equal in a clean pocket differ by 1.85 points a game a step once the rush gets home. And how a passer does under pressure is more his own than how he does in a clean pocket: split a season's pressured plays in two and the halves agree almost twice as well (0.54 against 0.31). Avoiding the sack alone is worth 0.91 a step. In the engine Pocket Presence (+0.04), Composure (-0.05) and Throw on the Move (+0.01) cancel out. A Brady-type passer who steps up and finds the hot man is worth no more than one who panics.
+- **In a clean pocket the engine matches real.** A step there is 1.89 points a game in real play and 2.20 at the top of the engine's range: arm, accuracy and decisions carry it.
+- **Under pressure the engine paid nothing, and real football pays about half what the clean pocket does.** Two real passers differ by 1.02 points a game a step once the rush gets home (2023-25). Most of that goes with how good he is in a clean pocket (the two agree at 0.69 with the luck taken out, and his throws under pressure with his clean ones at 0.98); what is his own under pressure is about 0.73 a step, and most of that is avoiding the sack (0.60 a step, a third of it going with his clean play). Split a season's pressured plays in two and the halves agree at 0.27 (0.34 in a clean pocket). In these tables Pocket Presence (+0.04), Composure (-0.05) and Throw on the Move (+0.01) cancel out; the 12-10 tables read 0.19, and A/B tests on the NFL's typical team after lane D1 and the QB under pressure lane about 0.6 (`docs/match-engine.md`, "The passer under pressure"). The first read (1.85 a step, the halves at 0.54, the sack at 0.91) took 2022, whose sacks carry no pressure flag, so every pressured play that season was a throw or a scramble and the passers' seasons were spread by the year.
 - **His legs pay nothing in the engine.** Real scrambles are worth 0.53 a step and designed runs 0.37. In the engine his Speed costs points.
 
 ### Running back
@@ -108,7 +109,7 @@ The nickel corner, the strong safety's coverage and the Will read like the rows 
 
 ### Pass rush
 
-- **Edges and tackles are about real.** A step in pressures is 0.17 a game for a real edge and 0.14 for a real tackle; the engine's top of range is 0.31 and 0.26, and the engine's number also holds what those ratings do on run plays.
+- **Edges and tackles are about real.** A step in pressures is 0.21 a game for a real edge and 0.18 for a real tackle; the engine's top of range is 0.31 and 0.26, and the engine's number also holds what those ratings do on run plays.
 - **An edge's Power Rush pays a quarter of his Finesse Rush** (0.02 against 0.08 a step), a tackle's two thirds of it. No free file charts the moves, but the bull-rushing edge is as real as the speed rusher (a Khalil Mack type), so it stays a lane, beside the lineman's Anchor, the other side of the same fight.
 
 ## 4. The other levels
@@ -121,13 +122,13 @@ What an inch, 10 pounds or 0.1 s of forty is worth, points a game at the NFL. Th
 
 | What | Engine | Real | What moves in real play |
 | --- | --- | --- | --- |
-| A quarterback 0.1 s faster | -0.06 | +0.00 | scrambles +0.23, sacks -0.22; designed runs not split by speed |
+| A quarterback 0.1 s faster | -0.06 | +0.03 | scrambles +0.23, sacks -0.22; designed runs not split by speed |
 | A back 0.1 s faster | +0.40 | +0.10 | 0.13 yards a carry over expected (+0.18 at a designed run's yard) |
 | A back 10 lb heavier | -0.04 | -0.05 | +0.06 yards a carry after contact, -0.12 before it |
 | A slot receiver 10 lb heavier | -0.16 | -0.01 | yards after the catch about the same |
 | A corner 10 lb heavier | -0.12 | -0.01 | yards a target about the same, fewer missed tackles |
 | A Mike 10 lb heavier | -0.08 | -0.01 | fewer missed tackles; more run stops, not in points |
-| A defensive tackle 10 lb heavier | -0.09 | -0.03 | fewer pressures; what weight buys against the run has no free charting |
+| A defensive tackle 10 lb heavier | -0.09 | -0.04 | fewer pressures; what weight buys against the run has no free charting |
 | An edge 10 lb heavier | -0.00 | -0.00 | pressures the same; more run stops, not in points |
 | A quarterback an inch taller | +0.07 | -0.06 | middle-of-the-field completions slightly lower, batted balls the same |
 | A slot receiver's arms an inch longer | +0.16 | -0.00 | deep catches the same; all catches lower, since longer arms are thrown deeper |
@@ -136,7 +137,7 @@ What an inch, 10 pounds or 0.1 s of forty is worth, points a game at the NFL. Th
 
 What it says:
 
-1. **Weight only slows a man in the engine.** Every extra pound slows his forty, and nothing pays it back: not holding the point, not the run stops, not the fewer missed tackles real heavier men make. A corner pays 0.12 a game for 10 pounds (real 0.01), a slot receiver 0.16 (0.01), a Mike 0.08 (0.01), a defensive tackle 0.09 (0.03 for the pressures he loses). At FBS: corner 0.08, slot 0.12, defensive tackle 0.08. Backs and edges are about real.
+1. **Weight only slows a man in the engine.** Every extra pound slows his forty, and nothing pays it back: not holding the point, not the run stops, not the fewer missed tackles real heavier men make. A corner pays 0.12 a game for 10 pounds (real 0.01), a slot receiver 0.16 (0.01), a Mike 0.08 (0.01), a defensive tackle 0.09 (0.04 for the pressures he loses). At FBS: corner 0.08, slot 0.12, defensive tackle 0.08. Backs and edges are about real.
 2. **A back's speed pays two to four times real.** 0.1 s of forty is worth 0.40 a game to an NFL back in the engine (FBS 0.35) and 0.10 to 0.18 in real play.
 3. **A quarterback's speed costs a little where real play is about even.** The scrambles a faster real passer adds about pay for the sacks he takes, and designed runs come on top. The engine charges 0.06 a game for 0.1 s at the NFL and 0.18 at FBS.
 4. **Size pays where real play shows nothing.** An inch on a quarterback is worth 0.07 a game in the engine, an inch of arm on a receiver 0.11 to 0.16. Real taller passers and longer-armed receivers do no better.
@@ -146,7 +147,7 @@ What it says:
 
 Each is its own engine lane (topic 6). None is built here; each waits for Cain's yes.
 
-1. A quarterback's play under pressure pays nothing (the Composure entry, now with the real numbers and Pocket Presence).
+1. A quarterback's play under pressure pays nothing (the Composure entry, now with the real numbers and Pocket Presence). Built 2026-12-11 (the QB under pressure lane), with the real numbers read again.
 2. A defensive back's hands pay almost nothing.
 3. Weight only slows a man.
 4. A back's speed pays two to four times real.

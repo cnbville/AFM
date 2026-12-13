@@ -200,7 +200,10 @@ pub fn draft(w: &World, c: &Ctx, r: &FactRead, words: &str, public: bool) -> Res
         }
         Fact::Season => {
             d.arg = arg.ok_or_else(unkept)?;
-            d.n = r.n.ok_or("you gave him no number to hold you to")?;
+            // A title or the postseason is its own mark (`terms::read`
+            // reads 1 for it); any other line needs the number you said.
+            let own_mark = catalogue::season_key(d.arg).is_some_and(|k| terms::read(None, k, None, false).is_some());
+            d.n = r.n.or(own_mark.then_some(1.0)).ok_or("you gave him no number to hold you to")?;
         }
         Fact::SchoolPay => {
             let now = i.map_or(0.0, |i| w.people[i].nil_paid() as f32);

@@ -243,7 +243,10 @@ fn every_room_reads_a_warm_line_a_harsh_one_and_a_task() {
         let (mut g, f, sid) = open(&format!("landing-task-{room}"));
         let care = warm_manner(&g, sid).unwrap_or_else(|| serde_json::from_str(CARING).unwrap());
         let v = line(&mut g, &f, sid, "Get me a report on it by Friday.", vec![task("report", "")], vec![], care);
-        assert_eq!(heard(&v), "a request", "{room}, a task gets no landing words: {v}");
+        // In your boss's meeting a task before he's done with his goals
+        // pushes past his lead (talk direction TD1): said, but no landing.
+        let want = if room == "boss" { "a request; you pushed past his lead" } else { "a request" };
+        assert_eq!(heard(&v), want, "{room}, a task gets no landing words: {v}");
     }
 }
 

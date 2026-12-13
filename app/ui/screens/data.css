@@ -4,6 +4,9 @@
    page carries .sl, so lane 1's colour tokens (and their light theme)
    apply. Every class is dt- so the app's global names never restyle these. */
 
+/* A sorting header that is also a stat's name (help.css's data-h8) keeps its dots. */
+[data-h8] .dt-sort { text-decoration: inherit; }
+
 .dt { font-variant-numeric: tabular-nums; padding-bottom: 48px; }
 .dt-main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; margin-top: 12px; }
 .dt-main.full { grid-template-columns: minmax(0, 1fr); }
@@ -102,7 +105,7 @@
 .td-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; align-items: start; }
 .td-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 12px; align-items: start; }
 .beside-body .td-grid, .beside-body .td-grid2 { grid-template-columns: minmax(0, 1fr); }
-.td .phead .h1 { display: flex; align-items: center; gap: 10px; }
+.td-page .phead .h1 { display: flex; align-items: center; gap: 10px; }
 .dt-rk2 { font-size: 10.5px; color: var(--sl-faint); margin-left: 4px; }
 .dt-rk2.top { color: var(--sl-good); }
 .dt-rk2.low { color: var(--sl-dim); }
@@ -124,3 +127,8 @@ tr.td-hl { --st-row: var(--sl-gold-soft); }
 .tl-dot a { cursor: pointer; }
 .tl-dot.mine { z-index: 2; outline: 2px solid var(--sl-gold); border-radius: 50%; }
 .tl-axes { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; font-size: 12px; color: var(--sl-text3); }
+
+/* Data's panels on the desk (desk.css). */
+.dk .dt-panel { margin-bottom: 12px; }
+.dk .dt-panel h2 small { font-weight: 500; color: var(--sl-text3); margin-left: 6px; letter-spacing: 0; }
+.dk-grid > .dt-panel { margin-bottom: 0; }

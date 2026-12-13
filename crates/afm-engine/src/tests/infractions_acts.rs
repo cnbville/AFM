@@ -289,11 +289,12 @@ fn the_pending_changes_come_by_a_yearly_vote_from_2027() {
     }
     w.year = y0;
     let passed = &w.infractions.passed;
-    assert_eq!(passed.len(), 2, "both pass in time, once each");
+    // Items 13 to 15 (item 13's vote came with lane IF5).
+    assert_eq!(passed.len(), 3, "all three pass in time, once each");
     for &(p, d) in passed {
         assert!(inf::passed(&w, p, d) && !inf::passed(&w, p, d.add(-1)));
     }
-    assert!(!passed.iter().any(|x| x.0 == Pending::CommissionAgreement), "item 13 is lane IF5's");
+    assert!(passed.iter().any(|x| x.0 == Pending::CommissionAgreement), "item 13 passes by its own vote");
     assert!(w.log.rule_changes.iter().any(|t| t.contains("engagement period")));
 }
 

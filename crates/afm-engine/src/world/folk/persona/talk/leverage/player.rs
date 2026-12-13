@@ -447,7 +447,7 @@ fn portal(w: &World, i: usize, road: Road, f: &mut Vec<Factor>) {
     let from = w.programs[c].division;
     let pos = p.player.position;
     // hidden: the market's read is a gate only, never a number in his words.
-    let read = crate::world::nil_bid::season_read(w, p).unwrap_or(p.player.overall()) - off(from);
+    let read = crate::world::nil_bid::market_read_one(w, p) - off(from);
     let beats = |tier: u8, d: Division| {
         norms::marks(w, Pool::College(tier), pos, Rated::Overall).map(|m| m.below(read + off(d)))
     };
@@ -800,7 +800,7 @@ pub(super) fn stance(l: &Leverage, m: &Makeup) -> String {
     let base = match l.decides {
         Decides::Him => match l.hand {
             Hand::Strong => {
-                "The choice is yours, and your options are real. You listen to him and weigh what he says, but you don't owe him an answer today"
+                "The choice is yours, and your options are real. You listen to him and weigh what he says, and you're honest with him that you're keeping them open, without committing to anything today"
             }
             Hand::Even => {
                 "The choice is yours, but it's a close call: you want his honest read, and you weigh what he tells you"

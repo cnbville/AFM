@@ -339,7 +339,8 @@ impl Promise {
             Some(u) if matches!(self.kind, PromiseKind::Usage | PromiseKind::Recruit(super::pledge::USAGE, _)) => {
                 u.words()
             }
-            _ => self.kind.words(),
+            // With its season and condition, when you said them.
+            _ => format!("{}{}", self.kind.words(), self.terms.words(self.due)),
         }
     }
 }
@@ -518,13 +519,9 @@ fn due_for(w: &World, kind: PromiseKind, by: super::promise::By) -> Date {
 
 fn promise_due(w: &World, kind: PromiseKind, seasons: u8) -> Date {
     let today = w.today;
-    // Another league's seat: the end of its next season (its own
-    // calendar; a CFL promise in December is for the coming season).
-    let end = |w: &World| match Team::seat(w) {
-        Some(Team::Other(_)) => super::promise::league_end(w, today.add(14)).unwrap_or(w.dates.black_monday),
-        Some(t) if t.level() == Level::Nfl => w.dates.black_monday,
-        _ => w.dates.fbs_regular_end.add(3),
-    };
+    // The season ahead's end (another league's seat on its own calendar: a
+    // CFL promise in December is for the coming season).
+    let end = |w: &World| super::promise::season_ahead_end(w, today);
     let base = match kind {
         // Judged over the games to the season's end (the promises design,
         // section 7), not on one day.
@@ -534,10 +531,7 @@ fn promise_due(w: &World, kind: PromiseKind, seasons: u8) -> Date {
         | PromiseKind::Place(_)
         | PromiseKind::Join(_)
         | PromiseKind::Position(_)
-        | PromiseKind::Usage => {
-            let e = end(w);
-            if e > today.add(14) { e } else { e.add(365) }
-        }
+        | PromiseKind::Usage => end(w),
         // A college man's money: what the school pays him in the money year
         // after next July (custom promises lane PW3), the day after it
         // starts. A pro's contract talk: 150 days.
@@ -547,7 +541,14 @@ fn promise_due(w: &World, kind: PromiseKind, seasons: u8) -> Date {
         }
         PromiseKind::Contract => today.add(150),
         PromiseKind::Stay | PromiseKind::Raise => today.add(330),
-        PromiseKind::Booster(_) => end(w).max(today.add(60)),
+        // The season's own end, not rolled on (a booster's want can be met
+        // in the weeks after it).
+        PromiseKind::Booster(_) => match Team::seat(w) {
+            Some(Team::Other(_)) => super::promise::league_end(w, today.add(14)).unwrap_or(w.dates.black_monday),
+            Some(t) if t.level() == Level::Nfl => w.dates.black_monday,
+            _ => w.dates.fbs_regular_end.add(3),
+        }
+        .max(today.add(60)),
         PromiseKind::Recruit(k, _) => super::pledge::due(w, k),
         // The day after the draft's last night (the next one's, once it's done).
         PromiseKind::Draft(_) => {
@@ -633,7 +634,22 @@ fn land(w: &mut World, k: usize, verdict: super::promise::Verdict, d: Date) {
         };
         w.folk.promises[k].kept = Some(kept);
         w.folk.promises[k].missed = if kept { 0.0 } else { scale };
-        let text = format!("{} the promise of {} you made to {} on {}.", text, p.words(), p.who, date_text(p.made));
+        let mut text = format!("{} the promise of {} you made to {} on {}.", text, p.words(), p.who, date_text(p.made));
+        // What he says about it, in his words on what it was about (custom
+        // promises lane PW5): kept, or broken with a reason he takes or not.
+        if let PromiseTo::Player(id) = p.to
+            && let Some(i) = super::person(w, id)
+            && (kept || matches!(verdict, super::promise::Verdict::Broken(x) if x >= 0.99))
+        {
+            let m = if kept {
+                super::parts::speak::Moment::Kept
+            } else {
+                super::parts::speak::after(w, &w.folk.promises[k], i, d, false)
+            };
+            if let Some(x) = super::parts::speak::note_line(w, k, m, false) {
+                text.push_str(&format!(" {x}"));
+            }
+        }
         let cost = if kept { 1.0 } else { scale * public };
         let p = w.folk.promises[k].clone();
         if matches!(p.kind, PromiseKind::Draft(_)) {
@@ -1269,6 +1285,9 @@ pub enum Reason {
     /// You let his coach go (`staffing::fire`): the room's read of your
     /// call, beside the loss itself (`CoachLeft`) for a man close to him.
     CoachLetGo = 22,
+    /// A question his room asked you in a meeting that you left open: a
+    /// little each week he waits on your answer (group meetings GM2, item 3).
+    OpenQuestion = 27,
     // Live talks (the core declares them; the lanes that use them fill the
     // sizes). Their codes sit apart from the list above, so a reason a chips
     // lane adds there never takes one of their numbers in a save.
@@ -1306,6 +1325,7 @@ impl Reason {
             20 => Reason::PositionRoom,
             21 => Reason::Leaders,
             22 => Reason::CoachLetGo,
+            27 => Reason::OpenQuestion,
             40 => Reason::LieSeen,
             41 => Reason::HardballHeard,
             42 => Reason::RecruitLie,
@@ -1314,7 +1334,7 @@ impl Reason {
     }
     /// Every reason, each read back from its code by `from_u8`
     /// (`tests::talks_matter`: a code left out reads as a talk with you).
-    pub const ALL: [Reason; 25] = [
+    pub const ALL: [Reason; 26] = [
         Reason::Talk,
         Reason::PromiseKept,
         Reason::PromiseBroken,
@@ -1337,6 +1357,7 @@ impl Reason {
         Reason::PositionRoom,
         Reason::Leaders,
         Reason::CoachLetGo,
+        Reason::OpenQuestion,
         Reason::LieSeen,
         Reason::HardballHeard,
         Reason::RecruitLie,
@@ -1377,6 +1398,8 @@ impl Reason {
             (Reason::Leaders, false) => "didn't like your meeting with the team's leaders",
             (Reason::CoachLetGo, true) => "you let a coach he didn't rate go",
             (Reason::CoachLetGo, false) => "you let his coach go",
+            (Reason::OpenQuestion, true) => "you answered a question his room asked",
+            (Reason::OpenQuestion, false) => "still waiting on your answer to a question his room asked",
             (Reason::LieSeen, _) => "found out something you told him wasn't true",
             (Reason::HardballHeard, _) => "heard what you said about him in his contract talks",
             (Reason::RecruitLie, _) => "what you told him when you recruited him wasn't true",
@@ -1780,7 +1803,14 @@ pub(crate) fn open_one_on_one(w: &mut World, id: u32, topic: Topic, check: Optio
     if !team.roster(w).contains(&i) {
         return Err("He isn't on your roster.".into());
     }
-    if let Some(s) = w.folk.scenes.iter().find(|s| !s.done && s.kind == Kind::OneOnOne && s.a == id as u64) {
+    // A one-on-one with him, set or under way, is the one you go to: Talk
+    // again is the same talk. A check-in starts where you are, and a talk
+    // from his page starts in your office, so a check-in under way with him
+    // wraps up as the new one begins (`wrap::for_new`).
+    if check.is_none()
+        && let Some(s) =
+            w.folk.scenes.iter().find(|s| !s.done && s.kind == Kind::OneOnOne && s.a == id as u64 && !is_check_in(s))
+    {
         return Ok(s.id);
     }
     if check.is_none() && !spend(w, 1.0) {
@@ -1855,13 +1885,19 @@ fn one_on_one_open(w: &mut World, s: &mut Scene) {
     // up to you.
     let lead = tp::leads(&sheet)
         .filter(|p| Topic::Point(p.kind) != topic && (!(asked || exit) || p.kind == PointKind::Arrest));
+    // His own business in a talk you called (talk direction lane TD3,
+    // item 6): in a talk you can type in, he waits for you to open it, and
+    // says it at his moment (`talk::held_moment`).
+    let mut his_own = false;
     if let Some((k, known)) = lead.map(|p| (p.kind, p.known)) {
         if known {
+            his_own = !(asked || exit);
             topic = Topic::Point(k);
         } else if k.is_life() && opens_up(w, i, s.id, topic.subject() == Subject::Life) {
             super::life::tell(w, id, super::life::event_of(k));
             sheet = claims::player(w, i);
             if sheet.known().any(|p| p.kind == k) {
+                his_own = !(asked || exit);
                 topic = Topic::Point(k);
             }
         }
@@ -1962,7 +1998,14 @@ fn one_on_one_open(w: &mut World, s: &mut Scene) {
     let exit_key = leaving.key().filter(|_| exit && point.is_none() && !asked);
     let line = match (&point, stance, exit_key) {
         (Some(p), Some(st), _) => {
-            let own = point_open(&mut pen, p, st, good, &spk, &f);
+            // A promise that slipped or broke: his own words on what it was
+            // about (lane PW5), else his opening in his stance.
+            let mine = match p.kind {
+                PointKind::PromiseOpen => super::parts::speak::on_point(w, &mut pen, i, false),
+                PointKind::PromiseBroken => super::parts::speak::on_point(w, &mut pen, i, true),
+                _ => String::new(),
+            };
+            let own = if mine.is_empty() { point_open(&mut pen, p, st, good, &spk, &f) } else { mine };
             if own.is_empty() { pen.line(&keys, &spk, &f) } else { own }
         }
         (_, _, Some(k)) => {
@@ -2001,16 +2044,27 @@ fn one_on_one_open(w: &mut World, s: &mut Scene) {
     let mut q = point.as_ref().and_then(|p| tp::question(w, i, p)).map(|q| (q, false));
     if q.is_none() && free {
         q = tp::job_question(w, i).map(|q| (q, true));
+        his_own |= q.is_some();
         if q.is_none()
             && let Some(a) = super::parts::asks::of(w, i)
         {
             word = Some(a);
+            his_own = true;
             q = Some((super::parts::asks::question(w, i, a), false));
         }
     }
     if let Some((q, job)) = q {
         let qf = if job || word.is_some() { player_facts(w, i) } else { f.clone() };
-        let said = pen.line(&[&format!("talk.point.ask.{}", q.key)], &spk, &qf);
+        // His ask for your word in the bank's promise lines (lane PW5).
+        let own = match word {
+            Some(a) => {
+                let mut af = qf.clone();
+                super::parts::asks::facts(w, i, a, &mut af);
+                pen.line(&[super::parts::speak::ask_key(a)], &spk, &af)
+            }
+            None => String::new(),
+        };
+        let said = if own.is_empty() { pen.line(&[&format!("talk.point.ask.{}", q.key)], &spk, &qf) } else { own };
         pen.put(w);
         s.them(&name, if said.is_empty() { q.fallback.clone() } else { said }, None);
         s.c |= QUESTION | if job { JOB_QUESTION } else { 0 };
@@ -2019,10 +2073,16 @@ fn one_on_one_open(w: &mut World, s: &mut Scene) {
             super::parts::asks::mark(w, w.people[i].player.id, a);
         }
         add_answers(s, &q);
+        if his_own {
+            scene::hold_first(w, s, 0);
+        }
         return;
     }
     pen.put(w);
     add_picks(w, s, i, topic, &[]);
+    if his_own {
+        scene::hold_first(w, s, 0);
+    }
 }
 
 /// A move's bit in `Scene.c`: used in this talk.
@@ -3111,6 +3171,46 @@ pub fn typed_belief(w: &World, him: u32, p: &super::scene::PromiseRead) -> Optio
     Some((kind, super::promise::belief_own(w, i, kind, &t, 0)))
 }
 
+/// Why your player doubts a typed promise, in words for his card: the part
+/// of `typed_belief` that holds it down most (`doubt::why_own`). None when
+/// nothing does.
+pub fn typed_doubt(w: &World, him: u32, p: &super::scene::PromiseRead) -> Option<String> {
+    let i = super::person(w, him)?;
+    let kind = read_kind(w, i, p)?;
+    let t = read_terms(w, i, kind, p);
+    super::doubt::why_own(w, i, &super::promise::parts_own(w, i, kind, &t, 0), kind, &t, 0)
+}
+
+/// A typed promise in words as it will be logged, with its season and its
+/// condition (the bug of 2026-12-12): what the talk keeps as settled and
+/// the voice hears, so "a starter next year if you progress" is never told
+/// to him as a bare starting job.
+pub fn typed_words(w: &World, him: u32, p: &super::scene::PromiseRead) -> Option<String> {
+    let i = super::person(w, him)?;
+    let kind = read_kind(w, i, p)?;
+    let t = read_terms(w, i, kind, p);
+    let mut x = Promise::blank(PromiseTo::Player(him), kind);
+    x.terms = t;
+    x.due = due_for(w, kind, t.by);
+    Some(x.words())
+}
+
+/// The open promise a typed promise says again: to him, of its kind, in
+/// the same words with its season and condition (`typed_words`). Said
+/// again it is the same promise, never a new one: before, it was logged
+/// afresh, its day and his belief started over and the room heard it
+/// again (the repeat traced on 2026-12-12). A promise with other terms
+/// ("next season" after "this season") is a new one and replaces it.
+pub fn typed_repeat(w: &World, him: u32, p: &super::scene::PromiseRead) -> Option<usize> {
+    let i = super::person(w, him)?;
+    let kind = read_kind(w, i, p)?;
+    let words = typed_words(w, him, p)?;
+    w.folk
+        .promises
+        .iter()
+        .position(|x| x.to == PromiseTo::Player(him) && x.kind == kind && x.kept.is_none() && x.words() == words)
+}
+
 /// You went back on an open promise in a talk (talk replies item 6): a
 /// claim or a decision that says the opposite of what you promised him
 /// breaks it on the spot, at the cost a broken promise has when it comes
@@ -3345,6 +3445,16 @@ fn one_on_one_answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
         && point
             .as_ref()
             .is_some_and(|p| w.folk.talked.row(id, p).is_some_and(|r| r.said == Move::Praise.key() && r.on != w.today));
+    // The promise is made before his answer, so he can answer what he
+    // heard in its own words (custom promises lane PW5).
+    let fresh = pkind.map(|kind| {
+        promise(w, PromiseTo::Player(id), kind, 0);
+        let k = w.folk.promises.len() - 1;
+        if typed.is_some() {
+            set_terms(w, k, terms);
+        }
+        k
+    });
     let mut pen = scene::pen(w, s, 2 + s.step as u64);
     // Ask: whether he opens up (topic 5): his trust and personality. On a
     // talking point he answers about it; asking what's really going on is
@@ -3385,9 +3495,19 @@ fn one_on_one_answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
             s.them(&name, if line.is_empty() { "I'm good, Coach. Really.".into() } else { line }, read_tell(w, i, -1));
         }
     } else {
+        // A promise: his own words on what he heard, by what it is about
+        // and how far he believes it (lane PW5), unless he'd have it anyway.
+        let heard = match fresh {
+            Some(k) if !knows && !again => {
+                let p = w.folk.promises[k].clone();
+                super::parts::speak::line(w, &mut pen, i, &p, super::parts::speak::Moment::Heard(outcome), false)
+            }
+            _ => String::new(),
+        };
         // On a talking point, his answer in his stance; until the bank has
         // one, today's answer to the move.
         let own = match (&point, stance) {
+            _ if !heard.is_empty() => heard,
             (Some(p), _) if again => {
                 let own = pen.line(&[&format!("talk.point.again.{}", p.kind.key())], &spk, &f);
                 if own.is_empty() { pen.line(&["talk.point.again"], &spk, &f) } else { own }
@@ -3452,12 +3572,8 @@ fn one_on_one_answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
     // What the move does beyond the talk.
     match (m, topic) {
         (Move::Promise, _) => {
+            // Made before his answer (`fresh`).
             let kind = pkind.unwrap_or(PromiseKind::Start);
-            promise(w, PromiseTo::Player(id), kind, 0);
-            if typed.is_some() {
-                let k = w.folk.promises.len() - 1;
-                set_terms(w, k, terms);
-            }
             s.outcome.push(format!("You promised {} {}.", name, kind.words()));
         }
         (Move::Warn, _) => {
@@ -4070,6 +4186,18 @@ pub fn rework(w: &mut World, i: usize, k: usize, a: PAct, bar: Option<f32>) -> R
             *b = (*b + 0.1).min(0.97);
             out.push(format!("{name} goes to the top of your depth chart at his spot."));
         }
+        PAct::Real if before.kind == PromiseKind::Parts => {
+            // A promise in your own words: he hears the real reason now
+            // and weighs it when the promise breaks (custom promises,
+            // section 9, rule 4), as the ledger's "Tell him why" does, so
+            // it stays open (lane PW5; it used to close here at no cost,
+            // since P1's judge doesn't read parts).
+            if let Err(e) = super::parts::told(w, k, false) {
+                out.push(e);
+            }
+            let q = &mut w.people[i];
+            q.trust = (q.trust + 0.03 * prof.max(0.0)).clamp(0.0, 1.0);
+        }
         PAct::Real => {
             // The real reason, a true fact: it ends here, judged on what
             // he has seen, at half the sting.
@@ -4201,9 +4329,22 @@ fn promise_act(w: &mut World, s: &mut Scene, i: usize, a: PAct, picked: &Pick) {
         add_picks(w, s, i, Topic::of(s.b), &[]);
         return;
     };
+    let before = w.folk.promises[k].clone();
     let r = rework(w, i, k, a, None);
     s.outcome.extend(r.outcome);
     let (gone, belief, mut hear_key) = (r.gone, r.belief, r.hear_key);
+    // The real reason: whether he takes it, in his words on what the
+    // promise was about (lane PW5).
+    let real = if a == PAct::Real {
+        let p = if gone { before } else { w.folk.promises[k].clone() };
+        let m = super::parts::speak::told_now(w, &p, i, false);
+        let mut pen = scene::pen(w, s, 0x9A0 + s.step as u64);
+        let line = super::parts::speak::line(w, &mut pen, i, &p, m, false);
+        pen.put(w);
+        line
+    } else {
+        String::new()
+    };
     // His answer: by how he heard a condition, else by belief.
     let fair = if gone { 0 } else { w.folk.promises[k].terms.fair };
     if hear_key.is_empty() {
@@ -4225,7 +4366,11 @@ fn promise_act(w: &mut World, s: &mut Scene, i: usize, a: PAct, picked: &Pick) {
         f.set("when", p.terms.by.words());
     }
     let mut pen = scene::pen(w, s, 0x9B0 + s.step as u64);
-    let line = pen.line(&[&hear_key, &format!("talk.promise.answer.{}", a.key())], &spk, &f);
+    let line = if real.is_empty() {
+        pen.line(&[&hear_key, &format!("talk.promise.answer.{}", a.key())], &spk, &f)
+    } else {
+        real
+    };
     pen.put(w);
     let line = if line.is_empty() {
         match (a, fair, super::promise::band(belief as f64)) {
@@ -4390,8 +4535,49 @@ fn answer_question(w: &mut World, s: &mut Scene, i: usize, a: Answer, picked: &P
     }
     tp::conduct(&sheet, point.as_ref(), Stance::from_bits(s.c), &mut f);
     f.set("went", outcome);
+    // A promise is made before his answer, so he can answer what he heard
+    // in its own words (custom promises lane PW5): your word on what he
+    // asked (lane PW4), a start for a benched man, your word for your job;
+    // on a promise already open, your word again (nothing new is logged).
+    // Typed, the reading's kind and terms (live talks lane 9).
+    let mut asked: Option<Result<(usize, String), String>> = None;
+    let mut fresh: Option<(usize, PromiseKind)> = None;
+    if a == Answer::Promise
+        && let Some(ask) = word
+    {
+        let said = picked.label.trim_matches('"').to_string();
+        asked = Some(super::parts::asks::promise(w, i, ask, &said));
+    } else if a == Answer::Promise {
+        let kind = match (job, topic.point()) {
+            (true, _) => Some(PromiseKind::Stay),
+            (false, Some(PointKind::PromiseOpen)) => None,
+            (false, Some(k)) => Some(typed.map_or_else(|| tp::promise_kind(w, i, k), |x| x.0)),
+            (false, None) => None,
+        };
+        if let Some(kind) = kind {
+            promise(w, PromiseTo::Player(id), kind, 0);
+            let k = w.folk.promises.len() - 1;
+            if let Some((_, t)) = typed.filter(|_| !job) {
+                set_terms(w, k, t);
+            }
+            fresh = Some((k, kind));
+        }
+    }
     let mut pen = scene::pen(w, s, 0x50 + s.step as u64);
-    let line = pen.line(&[&format!("talk.point.hear.{hear_key}.{}.{outcome}", a.key())], &spk, &f);
+    let made_k = fresh.map(|x| x.0).or_else(|| asked.as_ref().and_then(|r| r.as_ref().ok()).map(|x| x.0));
+    let heard = match made_k {
+        Some(k) => {
+            let p = w.folk.promises[k].clone();
+            let band = super::promise::band(p.belief as f64);
+            super::parts::speak::line(w, &mut pen, i, &p, super::parts::speak::Moment::Heard(band), false)
+        }
+        None => String::new(),
+    };
+    let line = if heard.is_empty() {
+        pen.line(&[&format!("talk.point.hear.{hear_key}.{}.{outcome}", a.key())], &spk, &f)
+    } else {
+        heard
+    };
     let line = match (line.is_empty(), m) {
         (false, _) => line,
         (true, Some(m)) => pen.line(&[&format!("talk.reply.{}.{outcome}", m.key())], &spk, &f),
@@ -4425,42 +4611,22 @@ fn answer_question(w: &mut World, s: &mut Scene, i: usize, a: Answer, picked: &P
     if caught {
         s.outcome.push(format!("{name} knows that isn't so."));
     }
-    // A promise: a start for a benched man, your word for your job; on a
-    // promise already open, your word again (nothing new is logged). Typed,
-    // the reading's kind and terms (live talks lane 9).
-    if a == Answer::Promise
-        && let Some(ask) = word
-    {
+    // The promise made above, in the talk's record.
+    match (asked, fresh) {
         // Your word on what he asked: a promise in your own words on that
         // fact (custom promises lane PW4).
-        let said = picked.label.trim_matches('"').to_string();
-        match super::parts::asks::promise(w, i, ask, &said) {
-            Ok(plain) => s.outcome.push(format!("You gave {name} your word {plain}.")),
-            Err(e) => s.outcome.push(e),
-        }
-    } else if a == Answer::Promise {
-        let kind = match (job, topic.point()) {
-            (true, _) => Some(PromiseKind::Stay),
-            (false, Some(PointKind::PromiseOpen)) => None,
-            (false, Some(k)) => Some(typed.map_or_else(|| tp::promise_kind(w, i, k), |x| x.0)),
-            (false, None) => None,
-        };
-        match kind {
-            Some(kind) => {
-                promise(w, PromiseTo::Player(id), kind, 0);
-                if let Some((_, t)) = typed.filter(|_| !job) {
-                    let k = w.folk.promises.len() - 1;
-                    set_terms(w, k, t);
-                }
-                s.outcome.push(format!("You promised {} {}.", name, kind.words()));
-                // He isn't sure, or doubts: one follow-up (the promises
-                // design, section 5).
-                if s.step < 3 && follow_up(w, s, i) {
-                    return;
-                }
+        (Some(Ok((_, plain))), _) => s.outcome.push(format!("You gave {name} your word {plain}.")),
+        (Some(Err(e)), _) => s.outcome.push(e),
+        (None, Some((_, kind))) => {
+            s.outcome.push(format!("You promised {} {}.", name, kind.words()));
+            // He isn't sure, or doubts: one follow-up (the promises design,
+            // section 5).
+            if s.step < 3 && follow_up(w, s, i) {
+                return;
             }
-            None => s.outcome.push(format!("You gave {name} your word again.")),
         }
+        (None, None) if a == Answer::Promise => s.outcome.push(format!("You gave {name} your word again.")),
+        _ => {}
     }
     let used: Vec<Move> =
         Move::ALL.iter().enumerate().filter(|(k, _)| s.c & (1 << (2 + k)) != 0).map(|x| *x.1).collect();
@@ -4824,8 +4990,13 @@ fn team_talk_answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
     }
     // How it really moved the room (lane L9): each man's trust before and
     // after, so the reaction names who took it best and who worst.
-    let before: Vec<(usize, f32)> = team.roster(w).into_iter().map(|i| (i, w.people[i].trust)).collect();
+    let before: Vec<(usize, f32)> =
+        super::persona::gameday::group::in_room(w, team).into_iter().map(|i| (i, w.people[i].trust)).collect();
     let (up, down, _) = super::takeover::team_effect(w, team, msg, tone, weight, Some(Reason::TeamTalk));
+    // What the room carries out of it (group meetings GM4): the men who
+    // weren't there hear it and the word gets out.
+    let takes = super::persona::after_meeting::takes(w, &before);
+    let after = super::persona::after_meeting::picked(w, s, team, takes, false, false);
     let (best, worst) = movers(w, &before);
     let lands = worn < 2 && up > down * 2;
     s.narrate(if worn >= 2 {
@@ -4877,6 +5048,7 @@ fn team_talk_answer(w: &mut World, s: &mut Scene, code: u32, picked: &Pick) {
         "Your team talk: {up} lifted, {down} cooled{}.",
         if worn >= 2 { " (the tone is wearing thin)" } else { "" }
     ));
+    s.outcome.extend(after);
     s.end();
 }
 
@@ -5604,7 +5776,7 @@ pub(crate) fn portal_ask(w: &mut World, i: usize, d: Date, hour: Option<u16>) {
 }
 
 /// Whether he asked for this talk because he means to enter the portal.
-fn asked_to_leave(w: &World, id: u32) -> bool {
+pub(crate) fn asked_to_leave(w: &World, id: u32) -> bool {
     w.portal_intents.iter().any(|t| t.is(id))
 }
 

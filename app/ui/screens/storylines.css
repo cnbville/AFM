@@ -391,8 +391,6 @@ st-menu.sl-year:not([disabled]):hover, st-menu.sl-year[aria-expanded="true"] { b
 .sl-shelf::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 7px; border-radius: 3px; background: var(--sl-shelf); }
 .sl-shelf > .sub { align-self: center; font-style: italic; }
 .sl-mem { flex: 1 1 0; min-width: 64px; max-width: 96px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px 6px; border: 0; border-radius: 12px; background: transparent; color: var(--sl-warm); cursor: pointer; }
-.sl-mem .so-glyph { width: 46px; height: 46px; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .35)); transition: transform .25s var(--ease); }
-.sl-mem:hover .so-glyph { transform: translateY(-3px) scale(1.04); }
 .sl-mem small { max-width: 100%; font-size: 11px; font-weight: 600; line-height: 1.25; color: var(--sl-cool); text-align: center; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .sl-mem.on { box-shadow: inset 0 0 0 1.5px var(--sl-gold); }
 .sl-mem.on small { color: var(--fg); }

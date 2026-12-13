@@ -128,10 +128,8 @@ pub fn check_in(w: &mut World, id: u32) -> Result<u32, String> {
     if m.checked {
         return Err("You already stopped for him here.".into());
     }
-    let open_before = w.folk.scenes.iter().find(|s| !s.done && s.kind == scene::Kind::OneOnOne && s.a == id as u64);
-    if let Some(s) = open_before {
-        return Ok(s.id);
-    }
+    // A talk with him under way somewhere else (your office, an earlier
+    // stop) wraps up when this one begins (`wrap::for_new`): you're here now.
     let sid = talks::open_one_on_one(w, id, topic_of(m.cause), Some(place_words(&here)))?;
     let date = w.local_now().date;
     w.folk.checks.open.push(Open { scene: sid, id, date, section: here.section as u8, school: m.school() });

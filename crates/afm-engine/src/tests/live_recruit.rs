@@ -94,8 +94,16 @@ fn two(n: usize) -> Option<(World, World, usize, usize, u32, u32)> {
         if s.done {
             continue;
         }
+        // A point he weighs: the chip lifts your case. (Which kid comes
+        // first moves with the scenes' ids, and a point he doesn't care
+        // about lifts nothing.)
         if let Some(code) = s.picks.iter().chain(&s.reach).map(|p| p.code).find(|c| POINT.contains(c)) {
-            return Some((a, b, i, mine, s.id, code));
+            let mut t = copy(&a);
+            let before = total(&t, i, mine);
+            scene::answer(&mut t, s.id, code).unwrap();
+            if total(&t, i, mine) > before {
+                return Some((a, b, i, mine, s.id, code));
+            }
         }
     }
     None

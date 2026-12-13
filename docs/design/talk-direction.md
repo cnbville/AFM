@@ -1,6 +1,6 @@
 # Talks with a person, not a checklist
 
-Design, 2026-12-10 (thread "Make talks human, not checklists"). Cain agreed to the problem at 22:43 UTC ("it does") and to all fourteen items at 23:20 UTC ("agreed"). Every size and the lanes are proposed, not confirmed. Not built. Items 15 to 28 (section 12) are proxy picks from 2026-12-11, Cain to confirm.
+Design, 2026-12-10 (thread "Make talks human, not checklists"). Cain agreed to the problem at 22:43 UTC ("it does") and to all fourteen items at 23:20 UTC ("agreed"). Every size and the lanes are proposed, not confirmed. TD2 built 2026-12-11 (section 6, "TD2 built"); TD3, TD4, TD5 and TD6 built 2026-12-11 (section 6, "TD3 built", "TD4 built", "TD5 built", "TD6 built"); the rest not built. Items 15 to 28 (section 12) were the night's proxy picks on 2026-12-11, and Cain confirmed all of them at 11:16 UTC ("it's fine").
 
 ## 1. Cain's words
 
@@ -148,6 +148,18 @@ Items 1 to 10 are every one-on-one talk. Items 11 to 13 are interviews. Item 14 
 - **Example:** told "I'm thinking of you as our next OC", Finley is caught off guard and glad, since it's the job he wants, and it shows his way before he says anything else. Nothing about the receivers binder.
 - **In the code:** a felt read beside heat and patience (`talk/feel.rs`), from the landing (`ear::Landing`) and the weighing (`talk/weigh.rs`) against his stake; one line on the card ("That surprised you, and you're glad: it's the job you want"); the landing's words (`cards::landed`) sized by what it means to him.
 
+**TD4 built (2026-12-11).** In `talk/feel.rs` (`felt`, `Felt`, `Emotion`), the turn's end, the open talk (`store::Open.felt`), `home::Asked::lift` and the voice card (`cards::felt`, `cards::landed`, a rule in `VOICE_RULES`); how it works in `docs/reference/how-it-works/live-talks.md`, "He feels what you just said". Claude's picks, proposed, not confirmed:
+
+1. What a line does to him, as a feeling: good news on a want glad, praise proud, a kind word on his family or his life touched, a worry taken off relieved; a sting on a want or a no let down; a sting on his family, his life, his word or a promise hurt; an insult hurt, angry for a temper of 13 or more; a threat, a decision against him or "no future here" shaken. How you said it, a fair challenge he owns and a stake he doesn't buy are no feeling. The strongest thing in the line each way counts; a line that cheers and stings at once leaves the stronger, less the other.
+2. What it means to him: his weight on what it touched (`hits::weight`: a want against his top want, his pride by his ego, his family, his life) times how hard the line hit it (a believed stake, an insult or a threat 1; good news 0.8; a sting 0.6 to 0.7; a doubt 0.4 to 0.5; flattery 0.3), over 1.6, his top want hit as hard as a line hits.
+3. Surprise: good news on a want he hasn't got and bad news on one he has 1, good news on one you've given him 0.3, bad news on one he was only after 0.5; praise 0.3; a slight 0.5 plus half his trust in you; a kind word on his family 0.5, 0.8 once you remember what he told you; a promise broken 1; a repeat 0.
+4. Strength: what it means, at half for a thing he saw coming. Under 0.12 it's small talk; 0.3 clear; 0.6 big.
+5. A new feeling the same way takes over only when it is at least as strong as what is left of the last; one the other way offsets it (good news after a blow softens it, a slight after good news takes the shine off), leaving the stronger less the other.
+6. How much shows by his openness (`home::openness`): a third at 0.6, all of it at 1.4, even steps between.
+7. The landing's words by what it means: a big feeling the line's way reads "it means a lot to you" (landed) or "it eases you" (helped a little), "it hits you hard" or "it doesn't sit well with you" the other way.
+8. How open he is: while a feeling lasts, his openness for what he tells you of his life is times 1 plus or minus 0.2 of its strength. Never his trust, his heat or a deal's numbers.
+9. Not in rooms: the group meetings lanes read their men their own way.
+
 ### Item 9. He chooses what to say
 
 - **What changes:** the card gives him everything he could say (his life, what he knows, his wants), and he picks what fits the moment, the way a man does. The game records only what he said, so what he left out stays his to tell another day. The game's decisions stay the game's: a yes or a no, a number, a lie, a refusal to tell. Those he says.
@@ -188,6 +200,87 @@ Items 1 to 10 are every one-on-one talk. Items 11 to 13 are interviews. Item 14 
 
 - "What he's after" follows the job: a candidate's Career reads "the offensive coordinator job and calling plays", not "a title and a clear next step" (`after.rs`).
 - The ideas under the box follow the job and the talk: "What would you need to take the coordinator job?", "How would you run the offense here?" (`view.rs`, `ideas_for`, `want_idea`). None asks him about what you put off for later.
+
+### TD2 built (2026-12-11)
+
+Items 11, 12 and 13 and the two screen picks, in `talk/job.rs` (the job read), `stakes.rs`, `wanting.rs`, `after.rs`, `staffing::interview_open`, `cards::person` and the page's ideas (`view.rs`, `talk_points::idea`); how it works in `docs/reference/how-it-works/live-talks.md`, "The interview knows its job". The coordinator's brief added Cain's Pinkney discipline meeting: its ideas drifted to "talk to me about the money", "his suspension" and "Testing day" because they came from his wants and his chips, not from why he was in your office, so the ideas of every meeting held for a reason of its own come from that reason.
+
+Claude's picks, proposed, not confirmed:
+
+1. The job read's bands: a step up is 0.1 in standing (half a rung, `job::STEP_UP`); the job's going pay is a raise at 15% over his own and a cut at 5% under (`RAISE`, `CUT`).
+2. The job's words: "your first as a coordinator", "a step up the ladder from the job you have now", "the same job at a bigger program", "a college job, the step up from high school ball", "a way back in: you've been out of work since the 2025 season".
+3. Bringing his own people is a coordinator's want at a college or a club, weighed 0.06 + 0.04 × his loyalty, as hiring weighs the assistant he picks by his loyalty (`PROMISE_ASSISTANT`).
+4. A man of yours up for a bigger job on your staff gets a candidate's wants, plus staying with the program (0.1 + 0.1 × his loyalty).
+5. A family's move reads from his team's town, his wife, the children at home and the oldest in high school; children who don't live with him make it "farther from your children"; the job in his home state "brings you home".
+6. Ideas from the meeting's purpose: interviews, discipline (a rule broken, an arrest, a case's end), holdovers, letting a man go and reference calls. Other meetings with a purpose (a parent's call, a signee asking out, the boss's meeting, a staff proposal) keep their seat's ideas for now (`GAPS.md`).
+7. An interview's ideas run in a real interview's order (him, the job, his side of the ball, his questions for you), and an idea whose question you've asked drops. "None asks about what you put off for later" needs your direction kept (TD3).
+8. A discipline meeting's ideas: what he did, said to him; "Is something going on that I should know about?" the first time, "That's the second time. What's going on with you?" after; "You know the standard here. What do you think should happen?"; then your word and the life points on his sheet. No football, money or calendar ideas.
+9. Every point on his sheet is asked in your own voice (`talk_points::idea`), never its third-person or calendar label.
+10. The top of your read is asked as a question about that want ("How do you see your role here?"), never "Talk to me about the money. What would that look like for you?".
+11. Support heads are asked about their department, a coordinator about his side of the ball, and a coach at another program who isn't interviewing about the league.
+
+### TD3 built (2026-12-11)
+
+Items 1, 2, 6 and 7, in `talk/direction.rs` (the subjects, the ear's `Steer`, the kept `Kept`, `keep`, `moment`, `urgent`), the ask gate in `Conversation::turn`, `talks::one_on_one_open` (what he came in with held) and `talk::held_moment`, the ear's form and rules, the cards, `VOICE_RULES` and the ideas (`view.rs`); how it works in `docs/reference/how-it-works/live-talks.md`, "Your lead". TD1's two gaps close with it: in a one-on-one you called he no longer opens on his own business, and a line that takes the talk where you want it counts as pushing past a stronger man's lead.
+
+Claude's picks, proposed, not confirmed:
+
+1. Six subjects a talk is steered by (him, football, money, his future, school, the program), read from the ear beside the acts. Coarse on purpose: people steer by parts of life, never by the game's topics. Each question topic and each want maps to one (`of_topic`, `of_want`); what he wants, a case, the rules, the grapevine and an open floor map to none.
+2. A plain question sets no direction. A question of yours on another subject than the one you set moves the talk there, and one on something you put off or closed opens it again.
+3. His moment: the floor, the talk on the ask's subject, the wrap-up (a talk's last two lines, `WRAP_LINES`), his own talk, or it can't wait. A closed subject stays closed even on the floor.
+4. In a talk you lead with no subject set, a line of yours that asks him something gets his answer and no ask of his; a line that asks nothing is a pause, his moment. Close men and talks with no lead read keep the old rule, within your direction.
+5. "From your second line on" stays in every talk: in his own talk his opening already says what he came for, so his first ask comes after your first line.
+6. Can't wait: the spec's 0.5 and 7 days. The clocks read are his job decided in this very talk and a dated point on a player's fact sheet on the want's subject; other kinds of people have no dated clock yet (`GAPS.md`).
+7. What he came into a one-on-one you called with (his own point when it leads, his question whether you're staying, his ask for your word) is held on the typed path and said at his moment; an open case, or trouble or his life pressing on him, comes on his first answer.
+8. A direction counts as pushing past a stronger man's lead whatever it names.
+9. Card words: "He wants to talk about you and your life now: stay on it, and keep your own business for when he moves on or gives you room"; "He put off football for later in the talk: leave it until he gets there or gives you room"; "He doesn't want to talk about football today: leave it alone unless it can't wait". "Heard as": "your lead: him now, football later".
+10. The ideas under the box drop an idea on a subject you put off or closed, in an interview and from his top want.
+
+### TD6 built (2026-12-11)
+
+Item 14, in `talk/own_coaching.rs` (his read of his own coaching), `knowing::knows` (his answer when asked about himself), `coaching::read_note` (your staff's read under it) and the voice's card (`cards.rs`, "Your own coaching, as you see it"); how it works in `docs/reference/how-it-works/live-talks.md`, "A coach knows his own coaching". The cause: a player's card carried his own game in words (`own_game`), a coach's carried nothing of his coaching, and the game's answer to "what's your weakest point?" (the ear reads it as a question on his character) was "He doesn't know", so the voice made a weak spot up or had none.
+
+Claude's picks, proposed, not confirmed:
+
+1. He measures himself against the typical man in the job at its level in the world today: in an interview the job he's up for, at your level; else the job he holds (a junior's post by its room, a man out of work by his last job). His room's teaching is read against that room's coaches. When fewer than 5 men hold the job at the level, every level's men.
+2. The parts of the job he reads: a position coach's room; a coordinator's scheme, play calling and the room he'd coach on his side (his room now, else the one he came up in); a head coach's scheme and game management (a high school head coach's room too); every coach's motivation, discipline and relationships; recruiting and his network at a college, his network at a high school; picking up something new. A room he wouldn't coach isn't read.
+3. Sizes on the page's 1-20 scale: 1.5 points over the typical man is "better than most at the job", 3.5 "a real strength"; the same under "behind most at the job" and "a real weak spot"; anything closer "about as good as most at the job". His two best and his two worst (section 11), fewer when the job reads fewer than four parts.
+4. A man whose pride (ego) runs 2 points or more past his honesty names the smaller of his two weak spots, and his pride keeps the real one out of his answers unless you name it yourself, though he knows it and the card says so; anyone else names the real one. On the real model a proud man led with the smaller flaw on five first asks of six, and pressed for more he gave the bigger one (two of two), as a proud man pressed often does. With ego and honesty each drawn 10 ± 3.5, that is about one coach in three.
+5. What the job asks that he has never done is his to own, and he owns up to it asked his weak spot: a coordinator's chair, calling plays (when he'd call them), college (never coached or recruited there) and the NFL, from TD2's job read.
+6. No new ear topic: a plain question on his coaching reads as his character, and his character, asked of a coach about himself, answers from his coaching. He gives his strengths first, so a man holding back gives the safe half; a coach of yours or one you're interviewing answers straight (his pride picks the flaw, not whether he answers). The real ear read Cain's own line as his football in two of seven replays, so a man you're interviewing asked about his football with no one named answers the same: in an interview his football is his coaching.
+7. Your staff's read goes under his answer for only what he named (`coaching::read_words`): a weak spot he kept stays unread there. The same note isn't said twice in a talk.
+8. The card's section is on for every coach in a one-on-one; a group talk, your position coach in his room and a reference call (he talks about the other man) drop it.
+
+### TD12 built (2026-12-11)
+
+Items 15 and 25, in the ear (`live_talk/persona/ear.rs`: the `plan` act, the promise rule, the hits rule for a plan, SHORT REPLIES), the ear's card (`cards::short_reply`), the turn (`talk/mod.rs`: a plan on the talk's settled list, your yes or no to his ask when it is only in his words, `Turn::planned`, `Turn::replied`) and "Heard as". The cause: the ear's promise rule said "telling a player what he will get (the job, the ball, a role) commits the coach", with no act for a plan, so a plan about him was a promise or a remark; and its `answer` act took only an ask the game had put on the table, while its hits never read his last line, so "everyone" to an ask in her own words was read on its own, as praise. TD4's gap (a plan with a sting heard as reassurance) closes with it: the hits rule says a plan that rests on his game falling short stings his pride and reassures nothing.
+
+Claude's picks, proposed, not confirmed:
+
+1. A plan is its own act, `plan`: what the coach means to do with the team or with the listener's work, as his intention, not as what the listener will get. A promise is said as certain or with promise words. A plan that is one of the game's actions (a body project, a focus) stays a `do`; an ask inside it is a request beside it.
+2. A plan goes on the talk's settled list in his terms ("the coach told you his plan: blitz a lot more this year (you'll expect it, but it's a plan, not a promise)"), so both cards carry it for the rest of the talk; never on `Folk.promises`. It ends with the talk, as the settled list does (`GAPS.md`).
+3. "Heard as" says "a plan, not a promise".
+4. A short reply is four words or fewer (`SHORT_REPLY_WORDS`), said right after his line: the ear's card says so, and the rules read it first as a reply to that line: an answer to his question, a yes or no, or a grant of his ask, an `answer` act whether or not the ask is on the table. Its hits touch only what he asked about, and his pride only when its words say something about him.
+5. A yes or no to an ask only in his words (none the game put on the table) goes on the settled list ("the coach said yes to what you asked for on your last line: his line is his answer"), and "Heard as" says "your yes to her ask". What the ask was stays the voice's: the game doesn't know it (`GAPS.md`).
+6. A plan is let through on any line of the ear's sets, as an extra question is: it changes nothing the game judges.
+
+Measured on the real ear (2026-12-11): every labelled set, twice on main's rules and twice on these, with six new lines (a plan to a player and to a coordinator, a plan with a sting, short replies after an ask and after a question). Labelled lines read right 132 and 134 of 164 before, 138 and 135 after; the coordinator's tempo plan reads as a plan in every run with the new rules (a remark on main's), the plan with a sting stings his pride every run and reassures nothing, and no short reply touched his pride. On the first draft of the rule a bare "Alright." after a question read as a yes, so the rule now says a reply to his question is no act; the ear still names an answer there but leaves its yes out, so the game reads none. Three question topics moved in both runs (`GAPS.md`).
+
+### TD5 built (2026-12-11)
+
+Items 9 and 10, in `home::answer` (what he could tell), `talk::home_turn` and `ear::Say::could` (his to pick from), the voice's card ("What you could share about your own life", `cards.rs`), the voice's JSON (`shared`, `asked_back`, `voice::picks`), `store::tell` (only what he said is kept) and `Open.asked_back` (his question back, on the ear's card for your next line); how it works in `docs/reference/how-it-works/live-talks.md`, "He chooses what to say, and asks you back". The cause: every bit of his life the game released went under "say all of it, add nothing" and was kept as told before he spoke, and nothing let him ask back.
+
+Claude's picks, proposed, not confirmed:
+
+1. What he could share is his life only (`home`): the game's other answers (what he knows, a yes or a no, a number, a lie, a refusal) stay its decisions, and his wants stay their own section on his card, which lane TD3 changes.
+2. The game still chooses what he would tell (named first, never deeper than he goes with you); he chooses among them. At most six on the card (section 11), one when he went short; "about N" from his openness as today (`how_many`: 1, 2 or 3), fewer if that's him.
+3. When the voice can't say which he told (a failed call, the chips, a reply from before it), the first as many as he'd tell at once are said plainly and kept, as before.
+4. A question back is by what it's about: your family, your life away from football, how the job is going, your team, how you see something you raised. It counts only when his line still asks a question after the filters, never on his last line and never in a room.
+5. Your next line is heard as its answer: on the ear's card as his question on the table, on his card as "He answered what you asked him back". Ignored, it costs half a dodge (`BACK_DODGED` 0.5), since it's a personal question, not his business.
+6. When the voice asks back is the voice's choice inside its rule (after he's answered, when a man in his place would, never on most lines, never to steer to his business); the game doesn't size how often.
+7. His life's facts are on his card once: the surface he isn't offered this turn stays as background he doesn't tell yet, never a second list under "share it when it comes up".
+
+Replays on the real model (2026-12-11, the project folder's `afm/td5-replays-2026-12-11/`): Cain's four Finley lines word for word, then his first line five more times, and a three-line family talk. Asked "tell me a bit about you", the receivers coach gave a short snapshot (from Ohio, his wife, his daughter, church, how he came up) in two or three sentences, never a recital, and on the later lines answered his weakest point, took the coordinator news and said what he wants with no family on them. On a broad question the model tells three or four of his things even when the card's guide says one for a man that guarded (`GAPS.md`), and once named a fact in `shared` it didn't say. Asked how his family was, he asked back about yours ("How about yours?"), and your answer was heard on his life; once it marked "Where do you want to start?" as a question back about your family.
 
 ## 7. Rules this replaces
 
@@ -244,9 +337,9 @@ One fresh thread each.
 - **What he could share:** at most six things on the card at once.
 - **A coach's own read:** his two best and two worst coaching ratings against the typical coach at his job and level; a proud man names the smaller flaw.
 
-## 12. Proxy picks, 2026-12-11 (Cain to confirm)
+## 12. Fifteen more questions, 2026-12-11 (night proxy picks, agreed)
 
-Cain sent three more screenshots after the fourteen, and fifteen questions came out of them. He was asleep when they were due, so his standing night rule applies: take the most realistic option. Every item in this section is a proxy pick, Cain to confirm. He can overturn any of them, and none goes on the queue (`docs/handoff/agreed-not-built.md`) before he has seen it. In the thread's list the questions were numbered 1 to 15. Here they are items 15 to 28, and question 3 ("A line to one man is his") went to the group meetings spec, where its lane is.
+Cain sent three more screenshots after the fourteen, and fifteen questions came out of them. He was asleep when they were due, so his standing night rule applied: take the most realistic option. Every item in this section was taken that way, as a proxy pick, and Cain confirmed all fifteen at 11:16 UTC: "it's fine". Their lanes are on the queue (`docs/handoff/agreed-not-built.md`, section 2d). In the thread's list the questions were numbered 1 to 15. Here they are items 15 to 28, and question 3 ("A line to one man is his") went to the group meetings spec, where its lane is.
 
 ### What he saw
 
@@ -306,6 +399,16 @@ Covered already by the fourteen: Sarah pushing her own ask every line ("Power se
 - **In the code:** `asks.rs`, `score` (the trust base), and what a yes runs (`run`), which reads trust and makeup for how well.
 - **Replaces:** trust as the base of a player's yes (lane N3, a build size).
 
+#### TD7 built (2026-12-11; Claude's picks, proposed, not confirmed)
+
+Items 16 and 17, built in `world/folk/persona/asks.rs` (how it works: `docs/reference/how-it-works/live-talks.md`, "What he'll do for you"). The sizes above stand; where they left a choice:
+
+- **Your own people** are your players and, while you're the head coach, your staff, coaches and support alike. "On his way out" for a player is the portal or a portal lean of 0.3 (the whisper's bar); for a coach, a yes to another school. The 0.75 replaces the power read for them; anyone else gets trust and power.
+- **Against his own interest**: a position move, a pay cut, playing hurt, reporting from a holdout, special teams for a starter, mentoring the kid who'd take his job.
+- **What you put up** is counted by the deal weighing's answer: 0.3 for a deal he'd take, 0.15 for one he'd take with a little more or later. A price already in the line that still isn't enough is a no.
+- **A coach at another school** working his school's kid for you: -0.3 before what's in it; his price is a job on your staff. Other asks of people outside your staff read their warmth, a reporter's story costs -0.2, and when the rules decide no ask moves them.
+- **How well**: trust, work ethic, professionalism, half the margin of his yes, and his standing with the men an ask runs through; past 0.15 either way he makes it happen or goes through the motions, said in his yes and felt in what runs (a tenth on a talk's odds and a pitch, 8 points on a mentor tie).
+
 ### Item 18. A deal can ask something back (question 7)
 
 - **What changes:** an offer can carry what he does in return ("the OC job is yours if the kid comes with you"). The ear hears it as one deal, and the game weighs it as one: what it gives him against what it asks of him, for anyone. It stays an unwritten condition, as in real life, never a clause in his contract. What he agreed to is kept as his word and checked on its fact (the kid signs with you), and whether he delivered colours your next talk with him.
@@ -318,11 +421,35 @@ Covered already by the fourteen: Sarah pushing her own ask every line ("Power se
 - **Example:** you hire Kentucky's receivers coach as your offensive coordinator in December. Two of his Kentucky commits reopen, and one follows him to you.
 - **In the code:** `ground/staff/carousel.rs` (`BOND`, `FOLLOW`, today for your men only); `recruiting.rs`, `follow` (players only), called from `staff.rs` when any opening is filled.
 
+#### TD9 built (2026-12-11; Claude's picks, proposed, not confirmed)
+
+Built in `world/follow_recruiter.rs`; how it works in `docs/reference/how-it-works/recruiting.md`, "Recruits follow their recruiter". The carousel's rule is now two shared reads (`carousel::reopen_chance`, `follow_to`), so your men's results don't change. Picks:
+
+1. **Whose kids:** at another school, his kids are the commits his staff's own split of the states gives him (`default_area_coach`), read before he leaves; at your seat, your areas. A head coach recruited his whole class: it reopens by the firing rule as before, and every kid who reopened weighs him.
+2. **When:** another school's commits settle the day he is hired, not a week later: his old staff calls every one that day (the call's half in `reopen_chance`). Your own men keep their week and your call.
+3. **Who follows:** the carousel's 45% of those who reopen, to a college near the old one's level that takes his stars. None follow to the NFL or a high school; they still reopen.
+4. **A follow is a flip:** through `recruiting::commit_now` (the flip count, his story, the news for 4 and 5 stars), with a line in his story naming the coach.
+5. **Into your class:** a man you hire brings his followers straight into your class with a memo in his words ("They came because of me, Coach"). Asking him to bring them, and his push on each kid, is item 20 (TD8).
+6. **You moving:** your commits weigh you as any coach's do; as a head coach, every commit you leave. Your new recruiting coordinator tells you who followed.
+7. **Not measured on a world:** the sizes are the carousel's (BOND 0.35, FOLLOW 0.45), proposed, not confirmed; unit tests only (`tests/follow_recruiter.rs`).
+
 ### Item 20. Ask him to bring them (question 9)
 
 - **What changes:** a new ask for a coach you're hiring: bring the kids he recruited. He answers by item 16. Once he's on your staff, his push adds to each kid's pull toward following him. A man low on loyalty and high on ambition may start before he leaves, and his school can find out and let him go.
 - **Example:** "Hire me and Hammond's coming with me. I've had that kid since he was a sophomore."
 - **In the code:** a new request in the ear's REQUESTS (`ear.rs`); its run adds to item 19's pull.
+
+#### TD8 built (2026-12-11; Claude's picks, proposed, not confirmed)
+
+Items 18 and 20, built in `world/folk/persona/his_word.rs` and the turn (`talk::back_weighed`); how it works in `docs/reference/how-it-works/live-talks.md`, "A deal that asks something back, and his word". Picks:
+
+1. **How the ear marks it:** an offer whose line asks something back carries `value` back, and every request in that line rides on it (`Offer::back`). The asks a deal carries aren't weighed again on their own.
+2. **Weighed as one:** only a deal he'd take as it stands is weighed with what it asks; each ask is weighed with the deal counted for it (TD7's `put_up`). Anything short of a yes on an ask makes his answer a counter with the deal alone.
+3. **The word's fact:** a kid by name commits, signs or plays for you; for "bring your commits", any one of the commits who weighed him the day he's hired. Kept the day one comes; broken once all have gone elsewhere, or 400 days after his hire. Other kinds of word are weighed, not kept (in `GAPS.md`).
+4. **Never a clause:** the word is kept on its own store, not on his contract or the promises catalogue (whose facts are about your word, read by an argument too small to name a kid).
+5. **His push:** 0.1 x (half his recruiting, half the bond: how long the kid has been his commit, a year for all of it) on the kid's chance to reopen and on the 45% who follow, only the day he's hired onto your staff and only for kids his word covers.
+6. **Starting early:** asked on its own before a deal, at 0.5 x (ambition z - loyalty z), at most 0.5. His school finds out at 0.35 less a tenth of his professionalism z and of any honesty below the middle (0.1 to 0.6), lets him go for cause that day, and his kids weigh him as any man who left.
+7. **His next talk:** his card's history with you says what he gave you his word on and whether he delivered.
 
 ### Item 21. Football's respect (question 10)
 
@@ -337,6 +464,22 @@ Covered already by the fourteen: Sarah pushing her own ask every line ("Power se
 - **Example:** the driven coach offered coordinator: "That's the job I've chased for ten years. Tell me what you need."
 - **In the code:** `talk/who.rs` (the makeup words); `VOICE_RULES` (`voice.rs`).
 
+#### TD10 built (2026-12-11; Claude's picks, proposed, not confirmed)
+
+Items 21 and 22, in `persona/speech.rs` (`yes_sir_rate`, `yes_sir`, `say_yes_sir`), the voice's card (`cards.rs`, `habits`), `talk/leverage.rs` (`respect_words`, `owns_words`), `talk/who.rs` (the fire lines) and `VOICE_RULES` (`voice.rs`); how it works in `docs/reference/how-it-works/live-talks.md`, "Football's voice". The cause: the respect line banned "yes sir" outright, the voice played "a real professional" with nothing about football's culture on the card, and his fire reached it as mild tags, so the model's own polite default filled the gap ("only if they want to", "not just told").
+
+1. **"Yes sir" is the game's call, line by line.** When your line asks him something or tells him a decision, a keyed roll against his rate puts "Yes sir" ("Yes ma'am" to a woman, "No sir" if he won't) on his card for that line, in place of what he calls you. The voice never chooses it.
+2. **Who and how often.** You must be the head coach. A player (yours, a recruit, a transfer or a draft prospect): 0.5 of those answers when his home state is in the South, 0.33 elsewhere. A coach under 35 on your staff or interviewing for it: half that, by his home state. A pro 26 or older or in his fourth pro season: 0.05 anywhere. Nobody else (older coaches, support staff, bosses, boosters, agents, the outside). His makeup leans it: ×(1 + 0.25 × professionalism − 0.2 × ego) on the makeup's z scale, between ×0.6 and ×1.4, at most 0.9.
+3. **The South** is the Census South: AL, AR, DE, DC, FL, GA, KY, LA, MD, MS, NC, OK, SC, TN, TX, VA, WV.
+4. **Never two lines running:** no "yes sir" when his last line called you anything. A "yes sir" line takes the place of the rest the line two back would have given (TD1's one line in three), since item 21's own rule is "never two lines running".
+5. **Never once it's nasty:** no "yes sir" when his respect is worn (trust 0.2 or under) or he isn't in football's respect at all.
+6. **He owns your ask.** Your players and your staff, when you're the head coach, carry on their Respect line: they take an ask they're doing and own it, with no condition the card doesn't give them, and a disagreement goes to you once, then it's done your way. Whether he does it and on what terms stays the game's (`asks`, lane TD7).
+7. **Respect's words:** "the way it does in football: in what you say and how, and in "Coach" or "yes sir" only where your way of talking puts them, never piled on, never an empty "with all due respect"".
+8. **His fire on the card:** the top band of ego, temper and ambition for everyone, and of competitiveness and work ethic for a player (coaches keep no such stores), says what it means on a football team: "proud, with a chip on his shoulder: needs to hear he matters and doesn't take being doubted quietly"; "hot-headed: carries an edge, takes a slight personally and it shows fast"; a player's "driven: wants to be great and get to the next level, and goes after a chance the moment he sees one", anyone else's "driven: hungry for the next step up, and goes after a chance the moment he sees one"; "a competitor: hates to lose at anything, a rep, a drill, a game of cards"; "a grinder: first in and last out, would rather show it in the weight room than talk about it". The bands are the ones `who.rs` used before; the low bands are unchanged.
+9. **The voice's rules:** pushed back on, he answers "the way people in football do in your position" (was "a real professional"), and his personality, mood and heat come through "the way people in football show them (the edge, the hunger, the chip on the shoulder, going after a chance the moment you see it)". "People in football" rather than "a football man", so a woman on staff isn't played as one. The guards stay: no caricature, never race, no cursing at you unless it's nasty.
+
+Replays on the real model (2026-12-11, the project folder's `afm/td10-replays-2026-12-11/`): a sophomore captain in a one-on-one, Cain's TreVaughn line nearly word for word, then four more asks. He took every ask and owned it ("Yes, I can lead that. Upper body is something I know I need to work on... I'll get the guys in the room together"; "I'll do it."; "Got it. I'll have the guys there"; "I'll tell them tonight. Seven on Monday works."), with no "only if they want to" and no "not just told". "Yes sir" came twice in nine lines, both from his drawn way of calling you; the game's own roll had only three chances (the other ask lines followed a line where he'd called you something, or the ear didn't read them as asks) and didn't fire, which is about what a 0.33 rate gives.
+
 ### Item 23. A threat to her job is heard as one (question 12)
 
 - **What changes:** when you put someone's job at stake ("fix it or you're out"), the job is on their card, and the ear files the line as a threat to it, not an insult to pride. A curse with it still costs trust as an insult. A threat the record backs (20 of 117 players below the grades line) is a fair challenge: it hits home without costing trust, as LV1 judges a coach's.
@@ -348,6 +491,17 @@ Covered already by the fourteen: Sarah pushing her own ask every line ("Power se
 - **What changes:** a person's read of their own exposure counts your real sway, not only whom they report to. Academic support answers to the athletic department on paper, but a head coach who wants his academic director gone can usually get it done through the AD, by how strong your hand is with your boss (LV5's read of your record and your seat). The rules' own calls stay out of your reach: an eligibility ruling, a medical hold, and the trainer's job under the NCAA's independent medical care rule.
 - **Example:** where you've won, Sarah knows the AD backs you; on a hot seat, less so.
 - **In the code:** `talk/everyone.rs`, `support` (`CastRole::Academic`: `Decides::Rules`, `on_the_line` false); `talk/leverage/boss.rs` (your hand with your boss).
+
+### TD11 built (2026-12-11; Claude's picks, proposed, not confirmed)
+
+Items 23 and 24 in `talk/reach.rs`, `wanting::raw`, `everyone::support` and `items::items`; how it works in `docs/reference/how-it-works/live-talks.md`, "Threats and reach".
+
+- **Whose call each job is.** Yours outright: the strength coach, operations, the chief of staff, a college's personnel director. Through your boss (0.75 strong, 0.5 even, 0.25 weak, the sizes above): college academic support, communications, an NFL club's cap manager and scouting director, and an NFL club's head trainer (he works for the club; the medical calls stay his and the doctors'). Out of reach: a college or high school trainer (the NCAA's rule, a school's own medical staff) and a high school counselor (the school's, not the program's). None of it when you're an assistant.
+- **Her job want.** Your say times 0.5 when the talk touches the job and times 0.1 in any other talk, so a first line that names the job has a want to land on. A coach on your staff keeps his own job want (`stakes::job_weight`); only its words on the ear's card change ("keeping his job, on a deal that lasts").
+- **What touches the job.** Her report (the academic report, the trainer's report or a second opinion, a staff report that names her), a firing scene, or an earlier line in the talk that threatened her job or pressed it. From then on it's on the line, so a second threat is judged as LV1 judges a coach's.
+- **Her reach factor.** "You answer to the athletic department, not to him" now reads your reach: a strong reach counts 0.25 against her hand ("his record carries weight upstairs: if he wants you gone, he can usually get it done"), a weak one 0.25 for it, an even one nothing.
+- **Her record.** Academic support's case counts the players the academic report names against the mean of her division's programs: 5 points of share either way counts 0.75, about the usual counts nothing. A threat is fair unless her case is strong.
+- **Not changed.** LV1's judge is unchanged: a threat to a coach of yours is fair only while his job is on the line (a holdover, a man called in). A first threat to her job in a talk that isn't about it costs trust as a threat.
 
 ### Item 25. A short answer is an answer (question 14)
 
@@ -361,17 +515,33 @@ Covered already by the fourteen: Sarah pushing her own ask every line ("Power se
 - **Example:** Sarah's ask, "a say on who's pulled from practice when the grades are behind", is this rule's setting; "everyone" sets it for everyone who's behind.
 - **In the code:** `folk/rules.rs` (`RuleKind::Class`, `StudyHall`); academic support's report; a missed game through the depth chart; a missed practice's cost from the practice model where it's built (`docs/design/training.md`, not built).
 
+**TD13 built (2026-12-11; Claude's picks, proposed, not confirmed).** How it works: `docs/reference/how-it-works/people.md`, "Grades and practice". The picks:
+
+1. Behind is under a 2.0 this term or failing a class.
+2. The weekly grade check reads the college term in progress on its own draws, as the professors' reports would; a high school's on his level plus a six-week grading period's swing (sd 0.25).
+3. The checks run only in term; between terms every hold ends and the eligibility rules take over.
+4. Academic support decides by default; you can keep the call and sit men from her flags, or send a held man back.
+5. Each week held adds 0.03 to his academic level (0.5 to 1.5 times by work ethic and coachability), at most 0.2 a term, as your word on class does (CD2).
+6. Held, he is walked to class: half as likely to stop going that term.
+7. A held man's practice week: no field work, half the meetings, his individual time only in the film room, no practice knocks.
+8. Being pulled costs -0.03 of mood once.
+9. Typed, your words set it: games only when you name them, the call yours only when you say so ("I decide", "my call", "run it by me"); "everyone" gives her the say for everyone behind.
+10. Setting it in a talk asks for your confirm first, since it sits players.
+11. AI staffs don't run it yet (`GAPS.md`).
+
 ### Item 27. The time of year comes from the calendar (question 1)
 
 - **What changes:** the talk's time of year reads the team's own season, not your own games with it. After the team's last game it reads next year's spring dates. A coach who took over in January hears "It's the winter offseason: spring practice opens in early March", not "Fall camp is on".
 - **In the code:** `talk/between.rs`, `moment` (`played` reads `w.seat_games`).
+- **Built (lane TD14, 2026-12-11):** `moment` reads the team's schedule (`facts::team_games`), whoever coached it; after the last game the college line reads next year's spring practice and the NFL's next year's OTAs (`YearDates::new(season + 1)`), and a high school names next season's first game from its state's calendar (`hs_opener`). That last line is Claude's pick, proposed, not confirmed. Test: `tests/persona_standing.rs`, `the_time_of_year_reads_the_teams_own_season`. How it works: `docs/reference/how-it-works/live-talks.md`, the history card's time of year.
 
 ### Item 28. Captains one at a time (question 2)
 
 - **What changes:** the leaders come by your office one at a time, as the scene says. Each has his own talk and card, and each hears only what you say to him.
 - **In the code:** `folk/takeover.rs`, `leaders` (one `Who::Group`) and its step "Your office, one at a time".
+- **Built (lane TD15, 2026-12-11):** one meeting a captain on the takeover's agenda, him alone in your office (a club's captains on the phone), each with his own talk, card and picks; the high school's seniors who lead stay together in the weight room, as the place says. How it works: `docs/reference/how-it-works/live-talks.md`, "Captains one at a time". Claude's picks, proposed, not confirmed: (1) in the winter rush they come by 15 to 30 minutes apart between 9:30 and 11:00; (2) each meeting's two picks keep the old room's sizes for one man (carry the message +0.04 trust; take your time with him +0.07 and an hour); (3) a man filled in before any vote is titled "a leader in the room", not "a captain"; (4) a man gone from the roster before his meeting takes it off your calendar; (5) the ideas: how he took the change, what he hears in the locker room, what he needs from you, help leading the room.
 
-### Lanes (proxy picks, Cain to confirm)
+### Lanes (proposed, not confirmed)
 
 One fresh thread each.
 
@@ -389,7 +559,7 @@ One fresh thread each.
 
 "A line to one man is his" (question 3) is GM2's, in `docs/design/group-meetings.md`.
 
-### Sizes (proxy picks, proposed, not confirmed)
+### Sizes (proposed, not confirmed)
 
 - **A yes (16):** the 0.5 yes bar and the 0.35 bar for "he'd do it for something" stay. Each trait that bears on an ask moves it up to 0.15 at its ends. The power read moves it 0.1 toward the side that decides. What you put up counts by its worth to him against the ask's cost, through the deal weighing.
 - **Your own people (17):** they start at 0.75. On his way out, or trust at the nasty bar (0.2), takes 0.4 off. Asks against his own interest weigh as today.
@@ -400,3 +570,16 @@ One fresh thread each.
 - **Your reach (24):** your say on a support head's job is 0.75 with a strong hand with your boss, 0.5 even, 0.25 weak. Never on the rules' own calls.
 - **A short answer (25):** four words or fewer, read against his last line when it asked a question or asked for something.
 - **Grades (26):** who decides (you or academic support) and whether it covers games are the rule's settings; he sits until the next weekly grade check clears him.
+
+## 13. TD1 as built (2026-12-11; Claude's picks, proposed, not confirmed)
+
+Items 3 to 5, built in `world/folk/persona/talk/lead.rs` and `persona/speech.rs` (how it works: `docs/reference/how-it-works/live-talks.md`, "Who leads a talk"). Each pick below is Claude's, where the items left a choice:
+
+- **Who asked, by the meeting.** You: a holdover's meeting, a staff report, the academic and trainer reports, the recruiting, plan and old coach meetings, an interview, a firing, a discipline meeting, the staff meeting, the combine talk, the draft talks, a sit-down, a reference call, a recruit's home visit, call, message and official visit, a portal call or visit, a donor's meal, your one-on-ones and the negotiation calls. Him: your boss's meetings, a GM's call, a tour, a booster's visit, a staff member's line, a proposal, star power, a second opinion, a ritual, a parent's and a family's call, a signee's release, a college's call, a job interview and job call, a reach-out, a backchannel, an agent calling you back, a one-on-one he asked for to tell you he means to leave, and a rules matter (infractions lane IF6, merged while TD1 was open: your director of compliance bringing you a break, the NCAA's investigator interviewing you, your athletic director with the decision). Ground's scenes, dates and trips: no read yet.
+- **Close.** Your player: his bond "trusts you" or more (`bonds::tells_you`). Anyone else: trust 0.75 or more (`CLOSE_TRUST`), the trust scale's stand-in for "trusted". Close men don't share the lead in a formal meeting: an interview, a discipline meeting, a firing, a holdover's meeting, the combine talk, your boss's meeting, a rules matter.
+- **Power.** Your boss: more, even with a weak hand. Your players, recruits, transfers and prospects: less, even with a strong hand. Your staff: less while you're the head coach, even when you're an assistant. A coach you're interviewing: less, even with a strong hand. Your partner and a rules talk: even. Everyone else by his hand.
+- **He waits for you, typed only.** The discipline meeting's opener (a violation, an arrest, a court date) and a holdover's pitch wait for your first typed line, and his card gives them to say on his first answer. On the chips alone he still speaks as it opens, since the chips answer him. The interview's bank opener is gone on both paths. A one-on-one's point openers wait for item 6 (lane TD3).
+- **Pushing past.** A quarter of a doubt's trust, 0.01 (a doubt is the jab that costs 0.04), once a talk, when he leads and holds more of the power or is your boss (whatever his hand: it's his meeting to run), and your line asks, decides, threatens or sets a deadline while his last line asked you nothing. The ear's acts stand in for your direction until item 1.
+- **What he calls you.** Item 5's people, plus: a high school coach and a reporter say "Coach"; people at another school or club who'd hire you say your first name. His card rests the title for two lines after he uses it, so never two lines running and at most about one in three.
+- **Replays** (real model, 2026-12-11). `finley` (Cain's four lines word for word): the interview opens with you; he answers about his family and his road before any football, names a real weak spot, resets when told it's the coordinator's job, and says he wants to call plays. `pinkney` (a player called in about a curfew break): you speak first; he says what he came in with on his first answer and takes the punishment without arguing. The earlier facets read no worse; one title slip ("Coach", then "sir" the next line) led to the rest replacing the habit that says what he calls you. Both again after TD2 merged (its `finley` facet, the job read on his card): Finley opens on his wife, his daughter, church and his road, says "Coach" once in four lines, asks you back after naming his weak spot, and takes the correction as "Offensive coordinator is the job I came to talk about"; Pinkney waits for you and says what he came in with on his first answer, with TD2's ideas for the ruling under the box.
+

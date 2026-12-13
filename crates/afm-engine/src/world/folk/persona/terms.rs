@@ -245,6 +245,11 @@ pub struct Offer {
     /// (`negotiate::points::pull`). 0-1, an engine number.
     #[serde(skip_serializing_if = "is_zero")]
     pub argued: f32,
+    /// What he does in return, said in the same line ("the OC job is yours
+    /// if the kid comes with you"): one deal, weighed as one, and kept as
+    /// his word once it's made (talk direction item 18, `his_word`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub back: Vec<Request>,
 }
 
 fn is_zero(x: &f32) -> bool {
@@ -315,6 +320,12 @@ pub enum Request {
     Host(u32),
     /// Keep something quiet.
     KeepQuiet,
+    /// Your player: give his word he's staying, no portal and no leaving
+    /// (the bug of 2026-12-12: "I do, but only if you can guarantee me
+    /// you're staying" had no ask to be heard as, so it was a threat). A
+    /// yes is his word, and his lean to leave drops by how much his word
+    /// is worth (`asks::STAY_WORD`).
+    Stay,
     /// Change position (the position's index), play special teams.
     Position(u8),
     SpecialTeams,
@@ -380,8 +391,16 @@ pub enum Request {
     RulesQuestion,
     Waiver(u32),
     Appeal(u32),
+    /// Academic support: pull the players behind in class from practice
+    /// until she clears them (talk direction TD13), as your words set it
+    /// (`grades_rule::from_words`).
+    GradesHold(String),
     /// A captain: calm a teammate.
     Calm(u32),
+    /// A coach you're hiring from another college: bring the kids he
+    /// recruited there with him, one by name or all of them (talk
+    /// direction item 20).
+    Bring(Option<u32>),
     /// Something else, in your words: a talking point only.
     Other(String),
 }

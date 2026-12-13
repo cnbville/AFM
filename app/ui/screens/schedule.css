@@ -181,10 +181,10 @@ st-table.sch-tbl.narrow { --st-table-min: 640px; --st-table-pad: 10px 12px; }
 .yr-mlab.bare { visibility: hidden; }
 .yr-ph:hover .yr-mk { filter: brightness(1.3); }
 .yr-r { position: absolute; top: 194px; height: 8px; border-radius: 2px; }
-.yr-r.p-c { background: var(--fg2); opacity: .75; }
-.yr-r.p-e { background: var(--sl-track); }
-.yr-r.p-q { background: var(--sl-track-dim); }
-.yr-r.p-d { background: transparent; box-shadow: inset 0 0 0 1px var(--sl-track); }
+.yr-r.yr-p-c { background: var(--fg2); opacity: .75; }
+.yr-r.yr-p-e { background: var(--sl-track); }
+.yr-r.yr-p-q { background: var(--sl-track-dim); }
+.yr-r.yr-p-d { background: transparent; box-shadow: inset 0 0 0 1px var(--sl-track); }
 .yr-today { position: absolute; top: 16px; bottom: 0; width: 1.5px; background: var(--sl-gold); pointer-events: none; }
 .yr-todayl { position: absolute; top: 2px; font-size: 10px; margin: 0; color: var(--sl-gold); }
 

@@ -474,6 +474,54 @@ fn a_career_that_starts_on_january_1_starts_with_next_seasons_classes() {
     assert_eq!(w.people[i].college_seasons, 3, "the season counts once");
 }
 
+/// Cain 2026-12-12 ("i have no idea who's a actual RS Sr and who's out of
+/// eligiblity"; "The saves start on the 31st of december"): two redshirt
+/// seniors who have just played, a fourth-year man with a fifth season to
+/// come and a fifth-year man whose clock has run out, carry the same class
+/// label. From a career's first morning, 31 December as well as 1 January,
+/// the screens read eligibility from next season on, so only the fifth-year
+/// man is out. Before the season is counted neither is: both still have the
+/// season in play.
+#[test]
+fn a_man_out_of_eligibility_reads_so_from_a_new_careers_first_morning() {
+    use crate::calendar::Date;
+    use crate::world::eligibility::{counted_on, next_season, out_of_eligibility, seasons_left};
+    use crate::world::seat::Job;
+    use crate::world::{Stage, World, WorldOptions};
+    let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, ..Default::default() });
+    w.add_class_aged(18);
+    let prog = w.programs.iter().position(|p| p.division == Division::FBS).unwrap();
+    let mut cs = crate::world::college::new_season(&w);
+    let season = cs.year;
+    let mut kids = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::HighSchool);
+    let (fourth, fifth) = (kids.next().unwrap(), kids.next().unwrap());
+    // His year in school this season, and the seasons he had played before it.
+    for (i, year, played) in [(fourth, 4, 2), (fifth, 5, 3)] {
+        cs.snaps.insert(w.people[i].player.id, (600, 12));
+        let p = &mut w.people[i];
+        p.stage = Stage::College;
+        p.college = Some(prog);
+        p.class_of = season - year + 1;
+        p.college_seasons = played;
+        p.redshirt_used = true;
+        p.cal.count_pending = true;
+    }
+    w.college = Some(cs);
+    w.today = Date::ymd(season, 12, 20);
+    assert_eq!(next_season(&w), season, "the season in play is still to finish");
+    for i in [fourth, fifth] {
+        assert!(!out_of_eligibility(&w, &w.people[i]), "{}", w.people[i].class_of);
+    }
+    w.today = Date::ymd(season, 12, 31);
+    w.start_career(&super::legacy::you(), Job::College(prog), 7);
+    assert_eq!(counted_on(&w, season), Some(Date::ymd(season, 12, 31)), "counted on New Year's Eve");
+    assert_eq!(w.year, season, "the football year turns after the Super Bowl");
+    assert_eq!(next_season(&w), season + 1, "once counted, next season is the one to play");
+    assert!(out_of_eligibility(&w, &w.people[fifth]), "his five years are up");
+    assert!(!out_of_eligibility(&w, &w.people[fourth]), "a fifth year to play");
+    assert_eq!(seasons_left(&w.people[fourth], Division::FBS, next_season(&w)), 1);
+}
+
 #[test]
 fn a_redshirt_who_costs_nothing_fills_a_hole_before_one_whose_year_it_would_take() {
     // Review fix: one regular quarterback is out, so the two-deep is one

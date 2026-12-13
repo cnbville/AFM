@@ -137,8 +137,14 @@ fn a_typed_line_lands_on_its_move_in_its_tone() {
     assert!(s.picks.iter().all(|p| move_of(p.code) != Some(Move::Ask)), "a move counts once a talk");
     // The writer's card carried the talk's topic and how it went over.
     let asked = f.asked();
+    // Whether he opens up is his own roll on the talk (`opens_up`, keyed by
+    // the scene), and what he opens up about becomes the talk's topic.
     let writer = asked.iter().rev().find(|r| r.label == WRITER).unwrap();
-    assert!(writer.user.contains("The talk is about: his role"), "{}", writer.user);
+    let about = match s.c & 1 != 0 {
+        true => "The talk is about: ",
+        false => "The talk is about: his role",
+    };
+    assert!(writer.user.contains(about), "{}", writer.user);
 }
 
 #[test]

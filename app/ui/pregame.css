@@ -382,10 +382,10 @@ body:has(.pg) .toasts { bottom: 96px; }
 .pg-rd-cr > small { font-size: 11px; color: var(--rd-dim); }
 .pg-rd-sx { position: relative; height: 14px; margin-top: 10px; }
 .pg-rd-sx .tr { position: absolute; left: 0; right: 0; top: 6px; height: 2px; border-radius: 1px; background: rgba(255, 255, 255, .08); }
-.pg-rd-sx .mn { position: absolute; top: 4px; width: 1px; height: 6px; background: rgba(255, 255, 255, .12); }
+.pg-rd-sx .pg-rd-min { position: absolute; top: 4px; width: 1px; height: 6px; background: rgba(255, 255, 255, .12); }
 .pg-rd-sx .rt { position: absolute; top: 2px; width: 2px; height: 10px; margin-left: -1px; background: #5b606a; }
-.pg-rd-sx .tk { position: absolute; top: 1px; width: 2px; height: 12px; margin-left: -1px; background: #b1b6c0; }
-.pg-rd-sx .tk small { position: absolute; bottom: 13px; left: -20px; width: 42px; text-align: center; font-size: 10px; color: var(--rd-dim); font-style: normal; }
+.pg-rd-sx .pg-rd-tick { position: absolute; top: 1px; width: 2px; height: 14px; margin-left: -1px; background: #b1b6c0; font-variant-numeric: tabular-nums; }
+.pg-rd-sx .pg-rd-tick small { position: absolute; bottom: 13px; left: -20px; width: 42px; text-align: center; font-size: 10px; color: var(--rd-dim); font-style: normal; }
 .pg-rd-sx .you { position: absolute; top: 2px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: #d4d7dd; box-shadow: 0 0 0 2px var(--rd-panel); }
 .pg-rd-sx .you.up { background: var(--rd-gold); }
 .pg-rd-ax { position: relative; height: 13px; font-size: 10px; color: var(--rd-dim); }
@@ -442,3 +442,6 @@ body:has(.pg) .toasts { bottom: 96px; }
 
 /* A page before a career, drawn again and taking its time: it stays, dimmed (K5). */
 .pg-main[aria-busy="true"] > * { opacity: 0.55; transition: opacity 0.2s; }
+
+/* The tag in a version's head (versions.css). */
+.ver-head .pg-tag { margin-left: 0; }

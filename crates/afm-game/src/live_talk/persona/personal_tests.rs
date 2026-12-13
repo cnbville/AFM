@@ -14,12 +14,12 @@ use super::super::{ear::EAR, voice::VOICE};
 use super::tests::{act, ear, game, say, talk, trust, voice};
 
 /// The voice's card text for the last line said.
-fn last_voice(f: &afm_ai::Fake) -> String {
+pub(super) fn last_voice(f: &afm_ai::Fake) -> String {
     f.asked().into_iter().rev().find(|r| r.label == VOICE).map(|r| r.user).unwrap_or_default()
 }
 
 /// The ear's card text for the last line said.
-fn last_ear(f: &afm_ai::Fake) -> String {
+pub(super) fn last_ear(f: &afm_ai::Fake) -> String {
     f.asked().into_iter().rev().find(|r| r.label == EAR).map(|r| r.user).unwrap_or_default()
 }
 
@@ -28,6 +28,18 @@ fn last_ear(f: &afm_ai::Fake) -> String {
 fn released(card: &str) -> String {
     let Some(start) = card.find("What the game decided you say this turn") else { return String::new() };
     card[start..].lines().skip(1).take_while(|l| l.starts_with("- ")).collect::<Vec<_>>().join("\n")
+}
+
+/// What he could share of his life this turn, his to pick from (talk
+/// direction lane TD5): the numbered list under its header.
+pub(super) fn could(card: &str) -> String {
+    let Some(start) = card.find("What you could share about your own life") else { return String::new() };
+    card[start..]
+        .lines()
+        .skip(1)
+        .take_while(|l| l.split_once(". ").is_some_and(|(n, _)| n.parse::<usize>().is_ok()))
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 #[test]
@@ -51,9 +63,11 @@ fn a_family_question_gets_his_people_and_he_stays_on_it() {
     let card = last_voice(&f);
     let said = released(&card);
     eprintln!("personal: his card on a family question:\n{card}");
-    assert!(card.contains("Your life away from football"), "{card}");
+    // His life: what he could share this turn, the rest as background (TD5).
+    assert!(card.contains("What you could share about your own life"), "{card}");
     assert!(!said.contains("Nothing new at home to tell"), "{said}");
-    assert!(!said.is_empty(), "{card}");
+    // His people are his to pick from, not the game's list (TD5).
+    assert!(!could(&card).is_empty(), "{card}");
     // He stays on it: no ask of his own after a personal answer unless it
     // presses on him.
     let w = g.world.as_ref().unwrap();
@@ -148,7 +162,7 @@ fn his_troubles_asked_too_soon_close_him() {
     f.push(EAR, Ok(ear(vec![act("question", "", "Home", "")], vec![], false)));
     f.push(VOICE, Ok(voice("It's fine.", "")));
     say(&mut g, id, "Tell me about yourself.");
-    let said = released(&last_voice(&f));
+    let said = could(&last_voice(&f));
     assert_eq!(said.lines().count(), 1, "{said}");
 }
 

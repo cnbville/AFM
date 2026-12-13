@@ -2,10 +2,7 @@
  * recruiting, coaches and money (screens/desk.js). Classes are dk-. */
 
 .dk .tbar { margin-bottom: 10px; gap: 8px; flex-wrap: wrap; }
-.dk .dt-panel { margin-bottom: 12px; }
-.dk .dt-panel h2 small { font-weight: 500; color: var(--sl-text3); margin-left: 6px; letter-spacing: 0; }
 .dk-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; align-items: start; }
-.dk-grid > .dt-panel { margin-bottom: 0; }
 .dk-grid + * { margin-top: 12px; }
 .dk-tbl td.l { white-space: normal; }
 

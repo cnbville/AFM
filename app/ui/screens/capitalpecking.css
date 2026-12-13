@@ -37,15 +37,15 @@
 .cpk-tr .mv.down { color: var(--cpk-amber); }
 .cpk-tr .mv.flat { color: var(--sl-dim); font-weight: 600; }
 .cpk-tr .nb { color: var(--fg2); }
-.cpk-tr .dr { font-size: 12px; color: var(--sl-dim); }
-.cpk-tr .dr.public, .cpk-tr .dr.building { color: var(--fg2); }
-.cpk-tr .dr.rumored { color: var(--cpk-amber); }
-.cpk-tr .dr.yours { color: var(--cpk-gold); }
-@media (max-width: 760px) { .cpk-tr { grid-template-columns: 28px minmax(0, 1fr) 40px; } .cpk-tr .nb, .cpk-tr .dr { grid-column: 2 / -1; } .cpk-tr.cpk-hd > :nth-child(n+4) { display: none; } }
+.cpk-tr .cpk-dr { font-size: 12px; color: var(--sl-dim); }
+.cpk-tr .cpk-dr.public, .cpk-tr .cpk-dr.building { color: var(--fg2); }
+.cpk-tr .cpk-dr.rumored { color: var(--cpk-amber); }
+.cpk-tr .cpk-dr.yours { color: var(--cpk-gold); }
+@media (max-width: 760px) { .cpk-tr { grid-template-columns: 28px minmax(0, 1fr) 40px; } .cpk-tr .nb, .cpk-tr .cpk-dr { grid-column: 2 / -1; } .cpk-tr.cpk-hd > :nth-child(n+4) { display: none; } }
 
 /* your rank over the years */
 .cpk-ch { width: 100%; height: auto; }
-.cpk-ch .gl { stroke: var(--hair); stroke-width: 1; fill: none; }
+.cpk-ch .cpk-gl { stroke: var(--hair); stroke-width: 1; fill: none; }
 .cpk-ch .ln { fill: none; stroke: var(--cpk-ivory); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
 .cpk-ch .dot { fill: var(--cpk-gold); }
 .cpk-ch .tx { fill: var(--sl-dim); font-size: 10px; }

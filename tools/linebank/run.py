@@ -38,6 +38,7 @@ import check as K  # noqa: E402
 from parts import FACT_WORDS, FILES, FIRST, NEVER, PARTS, PRONOUN_WORDS, TAG_WORDS, allocation  # noqa: E402
 import recruit20k  # noqa: E402,F401  (registers the recruiting talks run's parts and FILES entry)
 import ownlines  # noqa: E402,F401  (registers Cain's own lines' parts and FILES entry, lane L12)
+import promises  # noqa: E402,F401  (registers the promise lines' parts and FILES entry, custom promises lane PW5)
 
 MODEL = 'claude-sonnet-5-5'
 # Each model's price ($ per million tokens through the Batches API, half the
@@ -101,7 +102,14 @@ JOBS = {
         },
     },
 }
-JOB_MODS = {'recruit20k': recruit20k, 'ownlines': ownlines}
+JOBS['promises'] = {
+    'family': promises.FAMILY,
+    'state': '/mnt/project-files/afm/line-bank-api/promises',
+    'first': ('promise.heard.', 'promise.broken.', 'promise.asks.'),
+    'pilot': {'promise.heard.role.good': 12, 'promise.heard.kin.bad': 12, 'promise.asks.staff': 12,
+              'promise.slipping.role': 12, 'promise.broken.money': 12, 'promise.unfair.academics': 12},
+}
+JOB_MODS = {'recruit20k': recruit20k, 'ownlines': ownlines, 'promises': promises}
 JOB = None          # set by --job
 ONLY = None         # set by --parts: {key: versions}, a small trial of chosen parts
 
@@ -818,7 +826,9 @@ def report(st, targets):
     st.log(f'report written: {path}')
 
 
-HEADS = {'ownlines': (
+HEADS = {'promises': (
+    "# Promises in your own words, spoken with no key (custom promises lane PW5, docs/design/custom-promises.md section 21): his lines and his\n# family's at each moment of a promise you gave him (heard, asks, slipping, kept, broken, the real reason, a reason he doesn't accept), by what\n# the promise is about. Written through the Message Batches API and checked by tools/linebank (check.py and one model pass); merged by\n# `run.py --job promises merge`. Format in src/world/folk/voice.rs. The code's own wording is each part's fallback."),
+    'ownlines': (
     "# Your own lines (talk facts lane L12, Cain 2026-11-13): the moves and answers you pick in a one-on-one, your "
     "moves when you call a player in about a subject,\n# and your pitch to a recruit. Written through the Message "
     "Batches API and checked by tools/linebank (check.py and one model pass);\n# merged by `run.py --job ownlines "

@@ -784,7 +784,7 @@ function rdCompare(st, bg, x) {
   const pct = (v) => (((Math.max(1, Math.min(20, v)) - 1) / 19) * 100).toFixed(1);
   const axis = [1, 5, 10, 15, 20].map((v) => `<span style="left:${pct(v)}%">${v}</span>`).join("");
   const body = rows.map(([t, y, cap, ticks]) => `<div class="pg-rd-cr"><div class="pg-rd-crh"><b>${esc(t)}</b><em class="${y >= ticks[0] ? "up" : ""}">${y}</em></div>
-    <div class="pg-rd-sx"><i class="tr"></i>${ticks.map((v) => `<i class="tk" style="left:${pct(v)}%"><small>${f(v)}</small></i>`).join("")}<i class="you ${y >= ticks[0] ? "up" : ""}" style="left:${pct(y)}%"></i></div><small>${esc(cap)}</small></div>`).join("");
+    <div class="pg-rd-sx"><i class="tr"></i>${ticks.map((v) => `<i class="pg-rd-tick" style="left:${pct(v)}%"><small>${f(v)}</small></i>`).join("")}<i class="you ${y >= ticks[0] ? "up" : ""}" style="left:${pct(y)}%"></i></div><small>${esc(cap)}</small></div>`).join("");
   return `<div class="pg-rd-panel"><div class="pg-rd-h"><span>${esc(title)}</span><small><i class="you"></i>you <i class="them"></i>them</small></div><div class="pg-rd-ax">${axis}</div>${body}</div>`;
 }
 async function stepBackground(st) {
@@ -825,7 +825,7 @@ async function stepBackground(st) {
   const legend = `<div class="pg-rd-cl pg-rd-leg"><span><i class="lk"></i>Locked at the road's value</span><span><i></i>From the pool, starts at ${bg.base}</span></div>`;
   const pct = (v) => (((v - 1) / 19) * 100).toFixed(1);
   const rep = [["name_rep", "Name", "Fans, recruits and boosters"], ["standing", "Standing", "Owners, GMs, big-program ADs, other coaches"]].map(([key, n, cap]) => `<div class="pg-rd-rep"><div class="pg-rd-crh"><span><b>${n}</b><small>${cap}</small></span><em>${bg[key]}</em></div>
-    <div class="pg-rd-sx">${[5, 10, 15].map((v) => `<i class="mn" style="left:${pct(v)}%"></i>`).join("")}<i class="tr"></i>${o.backgrounds.map((b, j) => (j === k ? "" : `<i class="rt t-${j}" style="left:${pct(b[key])}%"></i>`)).join("")}<i class="you up" style="left:${pct(bg[key])}%"></i></div></div>`).join("");
+    <div class="pg-rd-sx">${[5, 10, 15].map((v) => `<i class="pg-rd-min" style="left:${pct(v)}%"></i>`).join("")}<i class="tr"></i>${o.backgrounds.map((b, j) => (j === k ? "" : `<i class="rt t-${j}" style="left:${pct(b[key])}%"></i>`)).join("")}<i class="you up" style="left:${pct(bg[key])}%"></i></div></div>`).join("");
   const played = bg.ex_pro
     ? `${st.alma_mater || "College"}${st.college_years ? ", " + st.college_years : ""}, then the NFL`
     : bg.key === "never_played" ? `High school only${st.high_school ? ", at " + st.high_school : ""}` : `${st.alma_mater || "College"}${st.college_years ? ", " + st.college_years : ""}`;

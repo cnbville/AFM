@@ -136,7 +136,7 @@
 .fm-board .ez { fill: var(--fm-ez); }
 .fm-board .edge { fill: none; stroke: var(--fm-yl); stroke-width: .3; }
 .fm-board .yl { stroke: var(--fm-yl); stroke-width: .16; fill: none; }
-.fm-board .gl { stroke: var(--fm-yl); stroke-width: .3; fill: none; }
+.fm-board .fm-gl { stroke: var(--fm-yl); stroke-width: .3; fill: none; }
 .fm-board .tick { stroke: var(--fm-yl); stroke-width: .12; fill: none; }
 .fm-board .num { fill: var(--fm-num); font-size: 2px; font-weight: 700; text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke: var(--fm-turf); stroke-width: .5px; }
 .fm-board .los { stroke: #4ea1ff; stroke-width: .32; }
@@ -218,8 +218,8 @@
 .fm-place .chalk { stroke: rgba(255,255,255,.35); stroke-width: .4; fill: none; }
 .fm-place .build { fill: #2a3242; }
 .fm-place .post { stroke: #e8c440; stroke-width: .8; fill: none; }
-.fm-place .pl { fill: #dfe3ea; }
-.fm-place .pl.me { fill: var(--sl-gold); }
+.fm-place .fm-pl { fill: #dfe3ea; }
+.fm-place .fm-pl.me { fill: var(--sl-gold); }
 .fm-place .floor { fill: #2b2f37; }
 .fm-place .iron { stroke: #9aa3b2; stroke-width: 1.4; fill: none; }
 .fm-place .mirror { fill: rgba(160,190,230,.18); stroke: rgba(255,255,255,.2); stroke-width: .3; }

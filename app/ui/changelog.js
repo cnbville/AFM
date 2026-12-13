@@ -17,6 +17,121 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.994", date: "13 Dec", title: "Promises keep their season and condition; \"stay and you get X\" is a deal",
+    notes: [
+      "Promises in a talk now keep the season you meant and the condition you set. \"Stay and you'll start next year\" is heard as a deal he weighs, not a threat.",
+      "\"Next season\" said in January means the season after the one coming, not the one ahead.",
+      "A promise keeps its condition, like \"if he keeps progressing\".",
+      "Ask a player to give his word he's staying. He answers from who he is and what you've put on the table.",
+      "Heard as names the promise's season and condition.",
+    ],
+  },
+  {
+    v: "0.2.993", date: "13 Dec", title: "Players hold back and push back with a head coach's respect",
+    notes: [
+      "Your players now hold back and push back the way a college player does with his head coach: respectfully.",
+      "A player who isn't ready to answer you says so with respect instead of refusing the question.",
+      "Pushback on what you say comes with deference, never a retort or your own words thrown back at you.",
+      "Asked about himself, one of your own always gives you at least part of the answer, and asking again doesn't shut him down.",
+      "A player weighing the portal or the draft tells you he's keeping his options open, instead of acting like he owes you nothing.",
+      "Once a relationship turns nasty, the edge comes back.",
+    ],
+  },
+  {
+    v: "0.2.992", date: "12 Dec", title: "Your staff knows your players' NIL",
+    notes: [
+      "Your coaches now know what your own players are paid. Ask a coordinator or your personnel director about a man's NIL and they answer from the books.",
+      "Your head coach, coordinators and director of player personnel know every player's deal: the money, the years, the buyout and the split between revenue share and collective.",
+      "Position coaches know their own room's pay.",
+      "Name a player in a talk with your staff and his deal is on their mind when it matters.",
+    ],
+  },
+  {
+    v: "0.2.991", date: "12 Dec", title: "A deal that asks something back, and bring his recruits (talk direction TD8)",
+    notes: [
+      "When you hire a coach away from another school, you can now ask him to bring his recruits, or make it the condition of the job, and he answers like the man he is.",
+      "\"The coordinator job is yours if the kid comes with you\" is heard as one deal: a driven coach takes it, a loyal one takes the job and turns down the condition.",
+      "A coach who agrees pushes his commits to follow him once he's on your staff.",
+      "Some coaches start working their kids before they leave, and their school can find out and fire them.",
+      "Whether he delivered shows up the next time you talk to him.",
+    ],
+  },
+  {
+    v: "0.2.990", date: "12 Dec", title: "Talk direction TD10: football's voice (yes sir, owning the ask, his fire)",
+    notes: [
+      "Your players and young coaches now talk to you like football people talk to their head coach: a \"yes sir\" when you tell them something, owning what you ask, and their fire coming through.",
+      "Players and young assistants answer your asks and orders with \"yes sir\" about as often as real ones do, more from Southern men, never every line.",
+      "A man who answers to you takes your ask and owns it, says his piece once if he disagrees, then does it your way.",
+      "Proud, hot-headed, driven and hard-working men sound like it: the chip on the shoulder, the edge, going after a chance.",
+      "Respect stays natural, and nobody curses at you unless the relationship has turned nasty.",
+    ],
+  },
+  {
+    v: "0.2.989", date: "12 Dec", title: "Plans and short answers: a plan isn't a promise, a few words answer his line (talk direction TD12)",
+    notes: [
+      "Telling a player your plans no longer locks you into promises, and a quick one-word answer is heard as your answer.",
+      "What you plan for the team or his work is something he expects, not a promise you'll be held to.",
+      "A plan built on him falling short stings, instead of sounding like good news.",
+      "A reply of a few words right after his line is read as your answer to it, never as flattery.",
+      "\"Heard as\" now says \"a plan, not a promise\" and \"your yes to her ask\".",
+    ],
+  },
+  {
+    v: "0.2.988", date: "12 Dec", title: "Talk direction TD5: he chooses what to say and asks you back and 16 more",
+    notes: [
+      "Your team meetings now show how each player really takes what you say: who leans in, who folds his arms, who has his phone out, and who gives you nothing.",
+      "Every man in the room has his own body language, from how the meeting is going for him, his history with you and the coach you replaced, and his temperament. A calm pro hides more, a hothead shows it.",
+      "After each line the scene names the one or two men who stand out, without repeating a sign he's still holding.",
+      "A player with something on his mind, the portal or trouble at home, has his phone out, and puts it away when you speak to him by name.",
+      "The man who answers for the room speaks from his own story: his years here, the coaches he has played for and the coach you replaced.",
+      "A hard word to the whole room no longer sends players storming out.",
+    ],
+  },
+  {
+    v: "0.2.970", date: "11 Dec", title: "Your part in an NCAA case and 13 more",
+    notes: [
+      "People in your talks keep their whole say now: a family's question about the money \"on paper\" reaches you, and a coordinator who says \"eight hundred thousand\" keeps his answer.",
+      "Questions and remarks that mention paper or writing are shown in full.",
+      "Figures said aloud, like \"eight hundred thousand\", \"two point eight million\" or \"one-fifteen\", read as the numbers they are.",
+      "Once someone lets a question go, only words that press that same question are held back, not every line with \"still\" in it.",
+      "Your players now check what you tell them. A true fact about their season or the team's record, said for something they care about, lands harder than warm words alone, and a lie they know costs you.",
+      "In a one-on-one, a player knows his own starts, stats and grades, and the team's record, and weighs what you say against them.",
+    ],
+  },
+  {
+    v: "0.2.956", date: "11 Dec", title: "Blocks in space land by the man's path past the blocker and 15 more",
+    notes: [
+      "Kickers now live and die by their kicks: a bad season can cost a kicker his job, and a great one gets him paid.",
+      "Clubs judge a kicker on his field goals and extra points against the league's make rate at each distance, not on his ratings alone.",
+      "Last season counts most, the season before a little, and a long season says more than a short one.",
+      "A kicker who misses too often can lose his job in the spring, and free agent kickers with good years get the calls.",
+      "Kicker careers end at more realistic ages, so new kickers break in more often.",
+      "Rival coaches no longer get branded liars when a position coach leaves before a recruit has even signed.",
+    ],
+  },
+  {
+    v: "0.2.939", date: "11 Dec", title: "Rank coach standing words by place",
+    notes: [
+      "Coaches' standing now reads like the real trade: only a handful of men are called one of the best in the game, and everyone else is placed by where he ranks among the men at his job.",
+      "Only the top 5 head coaches and 10 coordinators a side across FBS and the NFL, and the top 5 coaches of each position room, are called \"One of the best in the game\".",
+      "Everyone else reads by where he ranks: highly regarded, well regarded, respected, little known or unproven.",
+      "At a high school, your state's best coaches read \"One of the best in Texas high school football\" (in your state's name), and men from above are read as the trade reads them.",
+      "A coach's page and your profile say whose view it is, such as \"among FBS and NFL head coaches\".",
+      "Every screen and talk uses the same words, from your staff to hiring and \"How the world reads you\" at setup.",
+    ],
+  },
+  {
+    v: "0.2.938", date: "11 Dec", title: "Push a commitment by the staff's grade, not his stars and 10 more",
+    notes: [
+      "Your athletic director, owner or principal now talks to you from where he really stands: after two poor seasons on a hot seat he holds the cards, and after a title with other schools calling, you do.",
+      "Your boss weighs your record against what your roster should win, your hot seat, the names he could hire instead and what firing you would cost.",
+      "Offers from other schools and your name on the market strengthen your hand with him.",
+      "He respects you as the head coach he hired, or found here, and stays direct without talking down to you.",
+      "Your hand moves his answer when you ask for money, and he won't extend you while your job is on the line.",
+      "Coaches weigh a job offer the way real ones do: a move that is close to even is now a lean, not a hard no.",
+    ],
+  },
+  {
     v: "0.2.927", date: "11 Dec", title: "Keep class places open for the January window and 7 more",
     notes: [
       "Everyone you talk to now knows where they stand, not just your coordinators. A graduate assistant keeps his head down, a coach out of work owns his record to land the job, and an official won't be argued off his call.",

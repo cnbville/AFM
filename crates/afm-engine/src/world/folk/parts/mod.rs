@@ -23,6 +23,7 @@ pub mod catalogue;
 pub mod heard;
 pub mod judge;
 pub mod reasons;
+pub mod speak;
 pub mod warn;
 
 pub use catalogue::Fact;
@@ -283,14 +284,7 @@ pub fn trim_words(s: &str) -> String {
 /// league's title week, else three days after the college regular season.
 /// A season ending within two weeks is next season's.
 pub fn season_end(w: &World, span: u8) -> Date {
-    let today = w.today;
-    let e = match Team::seat(w) {
-        Some(Team::Other(_)) => promise::league_end(w, today.add(14)).unwrap_or(w.dates.black_monday),
-        Some(t) if t.level() == crate::calendar::Level::Nfl => w.dates.black_monday,
-        _ => w.dates.fbs_regular_end.add(3),
-    };
-    let e = if e > today.add(14) { e } else { e.add(365) };
-    e.add(365 * span as i32)
+    promise::season_ahead_end(w, w.today).add(365 * span as i32)
 }
 
 /// A season's window: from today (this season) or its season's start.
@@ -324,8 +318,31 @@ pub fn read_likely(w: &World, i: usize, odds: f64) -> f64 {
 /// His belief in a shape, P1's formula with the catalogue's likely (the
 /// parts' odds as he reads them, multiplied) and P1's shape read from it.
 pub fn belief(w: &World, to: PromiseTo, team: Option<Team>, shape: &Shape, written: bool) -> f64 {
-    let PromiseTo::Player(id) = to else { return 0.0 };
-    let Some(i) = super::person(w, id) else { return 0.0 };
+    belief_parts(w, to, team, shape, written).map_or(0.0, |(_, _, p)| p.belief())
+}
+
+/// Why he doubts a shape, in words for his card: the part of `belief`
+/// that holds it down most (`doubt::why_own`). None when nothing does.
+pub fn doubt(w: &World, to: PromiseTo, team: Option<Team>, shape: &Shape, written: bool) -> Option<String> {
+    let (i, t, p) = belief_parts(w, to, team, shape, written)?;
+    let likely = || "from what he can see, the odds are against it".to_string();
+    Some(match super::doubt::holds_back(&p)? {
+        super::doubt::Part::Likely => likely(),
+        super::doubt::Part::Shape => super::doubt::shape_words(w, i, PromiseKind::Parts, &t, 0),
+        part => super::doubt::part_words(w, i, Hearer::Own, part, "", super::doubt::Said::Him),
+    })
+}
+
+/// The parts of `belief`, with the man and the terms they were read on.
+fn belief_parts(
+    w: &World,
+    to: PromiseTo,
+    team: Option<Team>,
+    shape: &Shape,
+    written: bool,
+) -> Option<(usize, Terms, promise::Parts)> {
+    let PromiseTo::Player(id) = to else { return None };
+    let i = super::person(w, id)?;
     let likely = if shape.care {
         1.0
     } else {
@@ -339,15 +356,15 @@ pub fn belief(w: &World, to: PromiseTo, team: Option<Team>, shape: &Shape, writt
         by: if long { By::NextSeason } else { By::Now },
         ..Terms::default()
     };
-    promise::Parts {
+    let parts = promise::Parts {
         trust: promise::trust_part(w, i, Hearer::Own),
         record: promise::record(w, i, Hearer::Own),
         likely: likely.clamp(0.3, 1.0),
         past: promise::past(w, i),
         ear: promise::ear(w, i),
         shape: promise::shape(w, i, PromiseKind::Parts, &t, 0),
-    }
-    .belief()
+    };
+    Some((i, t, parts))
 }
 
 /// The shape a draft makes at your seat today, or why it can't be made.
@@ -452,6 +469,18 @@ pub fn preview(w: &World, c: &Ctx, d: &Draft) -> Result<Card, String> {
 /// Makes a promise from a draft: logged on P1's ledger as a promise of
 /// parts, heard (his belief now) and spread as any promise is. Returns its
 /// index.
+/// The open promise of parts to the same man in the same plain words: said
+/// again in a talk, it is the promise he holds, never a second one judged
+/// and broken beside it (the repeat traced on 2026-12-12).
+pub fn repeat(w: &World, c: &Ctx, shape: &Shape) -> Option<usize> {
+    w.folk.promises.iter().position(|x| {
+        x.to == c.to
+            && x.kind == PromiseKind::Parts
+            && x.kept.is_none()
+            && x.shape.as_deref().is_some_and(|s| s.plain == shape.plain)
+    })
+}
+
 pub fn make(w: &mut World, c: &Ctx, d: &Draft) -> Result<usize, String> {
     let shape = build(w, c, d)?;
     let today = w.today;
@@ -523,6 +552,23 @@ pub fn hear(w: &mut World, k: usize) -> f64 {
 /// can't keep, before it breaks: each weighs it when it does (section 9,
 /// rule 4; P1's "the real reason", made general).
 pub fn tell(w: &mut World, k: usize, family: bool) -> Result<String, String> {
+    let mut text = told(w, k, family)?;
+    // What he (or his family) makes of it, in their words (lane PW5).
+    if let PromiseTo::Player(id) = w.folk.promises[k].to
+        && let Some(i) = super::person(w, id)
+    {
+        let p = w.folk.promises[k].clone();
+        let m = speak::told_now(w, &p, i, family);
+        if let Some(said) = speak::note_line(w, k, m, family) {
+            text.push_str(&format!(" {said}"));
+        }
+    }
+    Ok(text)
+}
+
+/// `tell` without their answer: records who was told and gives what you
+/// told them (a talk that answers in its own line, `talks::rework`).
+pub fn told(w: &mut World, k: usize, family: bool) -> Result<String, String> {
     let p = w.folk.promises.get(k).ok_or("No such promise.")?;
     if p.kept.is_some() {
         return Err("That promise is closed.".into());
@@ -552,9 +598,10 @@ pub fn tell(w: &mut World, k: usize, family: bool) -> Result<String, String> {
 
 /// Your word given in an open meeting (section 6): your line (your own
 /// words, or "You have my word"), the promise in plain words as the
-/// scene tells it, and his answer by how far he believes you (the bank's
-/// `talk.reply.promise` parts, his family's `parents.reply.promise` in
-/// front of them; plain lines while a part has no version).
+/// scene tells it, and his answer by how far he believes you: his own
+/// words on what it is about (`speak`, lane PW5), else the bank's
+/// `talk.reply.promise` parts (his family's `parents.reply.promise` in
+/// front of them), else plain lines.
 pub fn in_scene(w: &mut World, scene: u32, k: usize) {
     let Some(mut s) = w.folk.scenes.iter().find(|s| s.id == scene && !s.done).cloned() else { return };
     let Some(p) = w.folk.promises.get(k) else { return };
@@ -602,9 +649,15 @@ pub fn in_scene(w: &mut World, scene: u32, k: usize) {
                     },
                 )
             };
+            // His own words on what he heard, by what it is about (lane
+            // PW5), else the stock answer by how far he believes it.
             let f = super::talks::player_facts(w, i);
-            let line = super::scene::bank_line(w, &s, 0xC0F + k as u64, &key, &speaker, &f, fallback);
-            s.them(&who, line, None);
+            let p = w.folk.promises[k].clone();
+            let mut pen = super::scene::pen(w, &s, 0xC0F + k as u64);
+            let own = speak::line(w, &mut pen, i, &p, speak::Moment::Heard(band), family);
+            let line = if own.is_empty() { pen.line(&[&key], &speaker, &f) } else { own };
+            pen.put(w);
+            s.them(&who, if line.is_empty() { fallback.to_string() } else { line }, None);
         }
         (PromiseTo::Coach(_), _) => s.them(&name, "Good to hear. I'll take you at your word.", None),
         _ => {}

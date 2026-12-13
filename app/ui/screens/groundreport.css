@@ -23,7 +23,7 @@
 .gr-lab { font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--sl-dim); }
 .gr-lab.amb { color: var(--gr-amber); }
 .gr-dim { color: var(--sl-dim); }
-.gr-dim.sm, .sm { font-size: 12px; }
+.gr-dim.sm { font-size: 12px; }
 .gr-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .gr-q { margin: 0; font-size: 14.5px; line-height: 1.45; font-style: italic; }
 .gr-q::before { content: "\201C"; } .gr-q::after { content: "\201D"; }

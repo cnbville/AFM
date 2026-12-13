@@ -159,6 +159,13 @@ impl Game {
         if autosave::plays_days(cmd) && cmd != "continue" {
             self.autosave.finish_first();
         }
+        // A talk you lead that takes typed lines holds his first words for
+        // his first answer (talk direction lane TD1, `scene::hold_first`):
+        // the world knows whether yours do as each command runs.
+        let typed = self.ai.persona_talks && self.ai.usable();
+        if let Some(w) = self.world.as_mut() {
+            w.typed_talks = typed;
+        }
         let mut r = self.run(cmd, args);
         // The lines a screen showed you are heard: the same moment keeps
         // its words all day, and the next game day reaches for new ones

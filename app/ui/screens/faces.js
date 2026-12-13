@@ -28,11 +28,11 @@
       <text x="80" y="181" text-anchor="middle" font-size="26" font-weight="800" fill="#fff" fill-opacity=".92" letter-spacing="1">${esc(f.initials || "")}</text></svg>`;
   }
   function dot(f) {
-    if (f.photo) return `<img class="fc-dot" src="${f.photo}" alt="">`;
+    if (f.photo) return `<img class="fce-dot" src="${f.photo}" alt="">`;
     // a drawn head is a head-and-shoulders picture: the dot shows his face
-    if (f.drawn) return `<span class="fc-dot fc-dz"><img src="${f.drawn}" alt=""></span>`;
+    if (f.drawn) return `<span class="fce-dot fce-dz"><img src="${f.drawn}" alt=""></span>`;
     const [c1, c2] = f.colors || ["#3a3f4b", "#9aa3b2"];
-    return `<span class="fc-dot fc-ini" style="background:${c1};box-shadow:inset 0 0 0 2px ${c2}66">${esc(f.initials || "")}</span>`;
+    return `<span class="fce-dot fce-ini" style="background:${c1};box-shadow:inset 0 0 0 2px ${c2}66">${esc(f.initials || "")}</span>`;
   }
 
   // ---------- drawn heads ----------
@@ -80,7 +80,7 @@
   // of sight (scrolled away, a closed tab), absent when its page is gone.
   function places() {
     const at = new Map();
-    for (const el of document.querySelectorAll(".fc-slot[data-face-id], .fc-portrait[data-id], .hr-face[data-face]")) {
+    for (const el of document.querySelectorAll(".fce-slot[data-face-id], .fce-portrait[data-id], .hr-face[data-face]")) {
       const id = Number(el.dataset.faceId || el.dataset.id || el.dataset.face);
       if (at.get(id) === 2) continue;
       const r = el.getBoundingClientRect();
@@ -130,9 +130,9 @@
   // His picture goes in the hero's round face slot; the photo tools sit in a
   // quiet row under the page's own buttons.
   async function portrait(hero, id) {
-    hero.classList.add("fc-has");
+    hero.classList.add("fce-has");
     const box = document.createElement("div");
-    box.className = "fc-portrait";
+    box.className = "fce-portrait";
     box.dataset.id = id;
     const copy = hero.querySelector(".copy") || hero;
     copy.appendChild(box);
@@ -150,8 +150,8 @@
     const round = box.closest(".hero").querySelector(".phero-in > .face");
     if (round) {
       if (!round._sil) round._sil = round.innerHTML;
-      round.innerHTML = src ? `<img class="fc-round" src="${src}" alt="${esc(f.name)}">` : round._sil;
-      round.classList.toggle("fc-pic", !!src);
+      round.innerHTML = src ? `<img class="fce-round" src="${src}" alt="${esc(f.name)}">` : round._sil;
+      round.classList.toggle("fce-pic", !!src);
       round.title = f.heritage_words || "";
     }
     const cap = mine
@@ -165,10 +165,10 @@
         ? `<span class="fp-note"><a data-fact="mine" data-id="${f.id}">Show your photo again</a></span>`
         : "";
     box.innerHTML = `<span class="fp-cap">${cap}</span>${note}
-      <button class="fc-link" data-fact="change" data-id="${f.id}">Change photo</button>
-      <button class="fc-link" data-fact="prompt" data-id="${f.id}" title="An image prompt from his looks, for your own AI pictures">Copy AI prompt</button>
-      ${f.mine ? `<button class="fc-link" data-fact="clear" data-id="${f.id}">Remove your photo</button>` : ""}
-      <details class="fc-looks"><summary>Looks</summary><div>${[f.looks.hair, f.looks.beard, ...f.looks.marks.map((m) => m[0].toUpperCase() + m.slice(1)), `${f.looks.build[0].toUpperCase()}${f.looks.build.slice(1)} build, ${f.looks.skin}, ${f.looks.eyes}`].map((t) => `<span>${esc(t)}</span>`).join("")}</div></details>`;
+      <button class="fce-link" data-fact="change" data-id="${f.id}">Change photo</button>
+      <button class="fce-link" data-fact="prompt" data-id="${f.id}" title="An image prompt from his looks, for your own AI pictures">Copy AI prompt</button>
+      ${f.mine ? `<button class="fce-link" data-fact="clear" data-id="${f.id}">Remove your photo</button>` : ""}
+      <details class="fce-looks"><summary>Looks</summary><div>${[f.looks.hair, f.looks.beard, ...f.looks.marks.map((m) => m[0].toUpperCase() + m.slice(1)), `${f.looks.build[0].toUpperCase()}${f.looks.build.slice(1)} build, ${f.looks.skin}, ${f.looks.eyes}`].map((t) => `<span>${esc(t)}</span>`).join("")}</div></details>`;
     box._face = f;
     if (!src && f.drawn_on && f.spec) {
       drawHead(f.id, f.drawn_key != null ? f.drawn_key : f.photo ? f.photo.key : "", f.spec).then((url) => {
@@ -178,7 +178,7 @@
   }
   async function refresh(id) {
     cache.delete(id);
-    const box = document.querySelector(`.fc-portrait[data-id="${id}"]`);
+    const box = document.querySelector(`.fce-portrait[data-id="${id}"]`);
     if (box) fill(box, await api("face", { id }));
   }
 
@@ -194,7 +194,7 @@
       a.dataset.faceDot = "1";
       const id = Number(a.dataset.id);
       const span = document.createElement("span");
-      span.className = "fc-slot";
+      span.className = "fce-slot";
       span.dataset.faceId = id;
       const f = cache.get(id);
       if (f) {
@@ -213,7 +213,7 @@
         const x = await api("faces", { ids: part });
         for (const f of x.faces) {
           cache.set(f.id, f);
-          document.querySelectorAll(`.fc-slot[data-face-id="${f.id}"]`).forEach((s) => (s.innerHTML = dot(f)));
+          document.querySelectorAll(`.fce-slot[data-face-id="${f.id}"]`).forEach((s) => (s.innerHTML = dot(f)));
           if (f.spec) askHead(f);
         }
       } catch (e) { /* the list still works without faces */ }
@@ -226,7 +226,7 @@
       if (!url) return;
       const g = { ...f, drawn: url, spec: null };
       cache.set(f.id, g);
-      document.querySelectorAll(`.fc-slot[data-face-id="${f.id}"]`).forEach((s) => (s.innerHTML = dot(g)));
+      document.querySelectorAll(`.fce-slot[data-face-id="${f.id}"]`).forEach((s) => (s.innerHTML = dot(g)));
     });
   }
 
@@ -301,11 +301,11 @@
     const box = autoBox(img);
     const o = document.createElement("div");
     o.className = "overlay";
-    o.innerHTML = `<div class="box fc-crop"><b>Crop his photo</b><small class="sub">Drag the box onto his face; the corner handle resizes it. The photo is copied into this save's folder and never leaves your computer.</small>
-      <div class="fc-stage"><img alt=""><div class="fc-box"><i></i></div></div>
+    o.innerHTML = `<div class="box fce-crop"><b>Crop his photo</b><small class="sub">Drag the box onto his face; the corner handle resizes it. The photo is copied into this save's folder and never leaves your computer.</small>
+      <div class="fce-stage"><img alt=""><div class="fce-box"><i></i></div></div>
       <div class="ask-actions"><button class="st-btn glass" data-c="no">Cancel</button><button class="st-btn primary" data-c="ok">Use this photo</button></div></div>`;
     document.body.appendChild(o);
-    const stage = o.querySelector(".fc-stage"), pic = stage.querySelector("img"), bx = stage.querySelector(".fc-box");
+    const stage = o.querySelector(".fce-stage"), pic = stage.querySelector("img"), bx = stage.querySelector(".fce-box");
     pic.src = img.src;
     const scale = () => pic.clientWidth / img.naturalWidth;
     const draw = () => {
@@ -342,7 +342,7 @@
         const f = await api("face_photo_set", { id, data: encode(img, box) });
         end();
         cache.delete(id);
-        const el = document.querySelector(`.fc-portrait[data-id="${id}"]`);
+        const el = document.querySelector(`.fce-portrait[data-id="${id}"]`);
         if (el) fill(el, f);
         toast("Photo set. It shows everywhere he appears.");
       } catch (e) { toast(e.message); }
@@ -362,7 +362,7 @@
     return ok;
   }
   async function copyPrompt(id) {
-    const box = document.querySelector(`.fc-portrait[data-id="${id}"]`);
+    const box = document.querySelector(`.fce-portrait[data-id="${id}"]`);
     const text = box && box._face ? box._face.prompt : (await api("face_prompt", { id })).prompt;
     if (await copyText(text)) { toast("AI prompt copied."); return; }
     const { f } = dialog(`<b>AI prompt</b><small class="sub">Copy it into your image tool.</small><textarea rows="9" readonly>${esc(text)}</textarea>`, "Done", () => true);
@@ -384,11 +384,11 @@
           if (!(await sure("Remove your photo?", "Your photo of him is deleted from this save's folder, and his team picture shows again.", "Remove photo"))) return;
           const f = await api("face_photo_clear", { id });
           cache.delete(id);
-          fill(document.querySelector(`.fc-portrait[data-id="${id}"]`), f);
+          fill(document.querySelector(`.fce-portrait[data-id="${id}"]`), f);
         } else if (act === "team" || act === "mine") {
           const f = await api("face_photo_mode", { id, mode: act === "team" ? "team" : "photo" });
           cache.delete(id);
-          fill(document.querySelector(`.fc-portrait[data-id="${id}"]`), f);
+          fill(document.querySelector(`.fce-portrait[data-id="${id}"]`), f);
         } else if (act === "faces-page") go("faces", el.dataset.kind ? { kind: el.dataset.kind, id: Number(el.dataset.tid) } : {});
         else if (act === "import") await importFolder(el.dataset.dir === "1");
         else if (act === "import-go") await importApply();
@@ -475,7 +475,7 @@
           : r.candidates
             ? stMenu(`class="small" data-imp="${i}" aria-label="Which player"`, [["", "Pick the player…"], ...r.candidates.map((c) => [c.id, `${c.name} · ${c.pos} · ${c.team || "no team"} · ${c.class_of}`])], (id) => id === r.pick)
             : `<span class="muted">${esc(r.why || "No match")}</span>`;
-        return `<tr><td><input type="checkbox" data-imp-on="${i}" ${r.on ? "checked" : ""} ${r.pick ? "" : "disabled"}></td><td><img class="fc-thumb" src="${r.url}" alt=""></td><td class="l">${esc(r.file.name)}</td><td class="l">${who}</td><td class="l"><span class="st-pill ${r.how === "none" ? "" : r.how === "ambiguous" ? "gold" : "good"}">${HOW[r.how] || r.how}</span></td></tr>`;
+        return `<tr><td><input type="checkbox" data-imp-on="${i}" ${r.on ? "checked" : ""} ${r.pick ? "" : "disabled"}></td><td><img class="fce-thumb" src="${r.url}" alt=""></td><td class="l">${esc(r.file.name)}</td><td class="l">${who}</td><td class="l"><span class="st-pill ${r.how === "none" ? "" : r.how === "ambiguous" ? "gold" : "good"}">${HOW[r.how] || r.how}</span></td></tr>`;
       }).join("");
       review = `<div class="panel"><h2>Review <small>${IMP.rows.length} picture${IMP.rows.length === 1 ? "" : "s"} · ${n} to import</small></h2>
         <p class="sub">Each picture is cropped to his face automatically (4:5). Untick any you don't want; pick the player where a name is shared.</p>
@@ -522,7 +522,7 @@
     if (!view) return;
     if (r.screen === "player") {
       const hero = view.querySelector(".hero");
-      if (hero && !hero.querySelector(".fc-portrait")) portrait(hero, Number(r.args.id));
+      if (hero && !hero.querySelector(".fce-portrait")) portrait(hero, Number(r.args.id));
     }
     if (LISTS.has(r.screen)) decorate(view);
     if (r.screen === "roster") {

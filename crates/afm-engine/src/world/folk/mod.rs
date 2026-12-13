@@ -37,11 +37,13 @@ pub mod courts;
 pub mod dating;
 pub mod develop;
 pub mod dialogue;
+pub mod doubt;
 pub mod facts;
 pub mod fans;
 pub mod finals;
 pub mod future;
 pub mod gametalk;
+pub mod grades_rule;
 pub mod handoff;
 pub mod hiring;
 pub mod install_meet;
@@ -658,6 +660,8 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
             ensure_base(w);
             talks::day(w, d);
             ai_promise::day(w, d);
+            // His word to you, judged on its kids (talk direction TD8).
+            persona::his_word::day(w);
             dialogue::players_only_day(w, d);
         }
         hour::EVENING => {
@@ -671,6 +675,9 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
                 dialogue::college_calls(w, d);
                 dialogue::settle_calls(w, d);
                 persona::talk::recruit::day(w, d);
+                // A question a room asked you and you left open weighs on
+                // its men each week (group meetings GM2, item 3).
+                persona::floor::day(w, d);
             }
             // Your weekly health roll on Fridays (coach life CL1).
             you::evening(w, d);

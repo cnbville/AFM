@@ -100,11 +100,15 @@ fn college() -> (World, usize) {
         w.add_class_aged(age);
     }
     let j = crate::world::front_office::program(&w).expect("a college seat");
+    // A recent class, so their five-year clock has seasons left: a man out
+    // of eligibility is off your payroll (`college::on_payroll`).
+    let class = w.year - 1;
     for p in w.people.iter_mut().filter(|p| p.stage == Stage::Pro).take(30) {
         p.stage = Stage::College;
         p.pro = None;
         p.college = Some(j);
         p.college_seasons = 1;
+        p.class_of = class;
     }
     w.rebuild_rosters();
     let c = &mut w.programs[j].collective;

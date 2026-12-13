@@ -22,21 +22,21 @@ function pdAsked(r) {
   const why = s && s.told ? `<small>${esc(s.told)}</small>` : s && s.pushes && s.pushes.length ? `<small>${esc(s.pushes.join(" · "))}</small>` : "";
   const talk = r.talk ? (r.talk.today ? `Today${r.talk.at ? ", " + esc(r.talk.at) : ""}` : esc(r.talk.date)) : "–";
   const acts = r.talk
-    ? `<span class="pd-acts"><button class="st-btn small glass" data-act="pdsee" data-id="${r.id}" ${r.can_see ? "" : "disabled"} title="Book his talk in one of today's six hours">See him today</button>
+    ? `<span class="pdy-acts"><button class="st-btn small glass" data-act="pdsee" data-id="${r.id}" ${r.can_see ? "" : "disabled"} title="Book his talk in one of today's six hours">See him today</button>
         <button class="st-btn small glass" data-act="pdhand" data-scene="${r.talk.scene}" title="His position coach has the talk instead">Hand it</button>
         <button class="st-btn small glass" data-act="pdgo" data-id="${r.id}" title="No talk: he decides tomorrow">Let him go</button></span>`
     : "";
-  return `<li class="pd-man"><span class="sg-st">${stars(r.stars) || '<span class="sg-dim">–</span>'}</span><span><b>${pdWho(r)}</b><small>${pdSub(r)}</small>${why}</span><span class="sg-r">${word}<small>${talk}</small></span>${acts}</li>`;
+  return `<li class="pdy-man"><span class="sg-st">${stars(r.stars) || '<span class="sg-dim">–</span>'}</span><span><b>${pdWho(r)}</b><small>${pdSub(r)}</small>${why}</span><span class="sg-r">${word}<small>${talk}</small></span>${acts}</li>`;
 }
 
 // One of your six hours.
-const pdHour = (h) => `<li class="${h.past ? "pd-past" : ""}"><span class="n">${esc(h.at)}</span><span>${h.who ? `<b>${playerLink(h.who.id, h.who.name)}</b> <small>${esc(h.who.pos)}</small>` : '<span class="sg-dim">Free</span>'}</span></li>`;
+const pdHour = (h) => `<li class="${h.past ? "pdy-past" : ""}"><span class="n">${esc(h.at)}</span><span>${h.who ? `<b>${playerLink(h.who.id, h.who.name)}</b> <small>${esc(h.who.pos)}</small>` : '<span class="sg-dim">Free</span>'}</span></li>`;
 
 screens.portalday = async () => {
   const x = await api("portal_day_board");
   title("Portal opening day", x.window ? `The ${x.window} opens` : "");
   const c = (S.status && S.status.mine && S.status.mine.colors) || ["#1d2330", "#0c0f15"];
-  const room = (inner) => `<div class="sg-room st-room pd-room" style="--accent:${esc(c[0])};--accent-2:${esc(c[1] || c[0])}"><i></i><i></i><i></i><div class="sg-in">${inner}</div></div>`;
+  const room = (inner) => `<div class="sg-room st-room pdy-room" style="--accent:${esc(c[0])};--accent-2:${esc(c[1] || c[0])}"><i></i><i></i><i></i><div class="sg-in">${inner}</div></div>`;
   if (x.seat !== "college") return room(`<div class="st-glass sg-now"><div><span class="st-label">Portal opening day</span><h1>No window to open</h1><p>The portal's opening day is for a college head coach.</p></div></div>`);
   if (!x.day) {
     const next = x.next ? `The next window to open is the ${esc(x.next.name)}, on ${esc(x.next.date)}.` : "No window opens in the year ahead. Players move when a coaching change opens one for them, or in the open portal of the older rule books.";
@@ -52,9 +52,9 @@ screens.portalday = async () => {
   const now = evening
     ? `<div class="st-glass sg-now"><div><span class="st-label">${esc(x.school)} · the ${esc(x.window)} · ${esc(x.clock)}</span><h1>The day closes</h1><p>${pdTonight(x)}</p></div><div class="sg-facts"><span><b>${x.entered}</b>entered today</span><span><b>${pool.watched}</b>of ${pool.all} watched at your needs</span></div></div>`
     : `<div class="st-glass sg-now"><div><span class="st-label">${esc(x.school)} · the ${esc(x.window)} · closes ${esc(x.closes)}</span><h1>The portal is open</h1><p>${asked.length ? `${asked.length} of your men asked to see you. You have ${x.hours_left} of six hours left today, and the best first is yours to choose.` : "None of your men asked to see you today."} ${pool.all ? `${pool.all} entered at your positions of need.` : ""}</p></div><div class="sg-facts"><span><b>${x.entered}</b>entered so far</span><span><b>${x.hours_left}</b>hours free</span></div></div>`;
-  const hours = `<div class="sg-sec"><span class="st-label">Your six hours</span><ul class="st-feed pd-hours">${(x.hours || []).map(pdHour).join("")}</ul></div>`;
-  const askedCol = `<div class="st-glass sg-col pd-asked"><h2>Asked to see you <small>${asked.length} · best first</small></h2>
-      ${asked.length ? `<ul class="st-feed sg-list pd-list">${asked.map(pdAsked).join("")}</ul>` : '<div class="sg-dim sg-pad">Nobody asked to see you about leaving.</div>'}${hours}</div>`;
+  const hours = `<div class="sg-sec"><span class="st-label">Your six hours</span><ul class="st-feed pdy-hours">${(x.hours || []).map(pdHour).join("")}</ul></div>`;
+  const askedCol = `<div class="st-glass sg-col pdy-asked"><h2>Asked to see you <small>${asked.length} · best first</small></h2>
+      ${asked.length ? `<ul class="st-feed sg-list pdy-list">${asked.map(pdAsked).join("")}</ul>` : '<div class="sg-dim sg-pad">Nobody asked to see you about leaving.</div>'}${hours}</div>`;
   const needRows = (pool.needs || []).map((n) => `<li><span class="n">${n.entrants}</span><span><b>${esc(n.name)}</b><small>Our spot is ${n.verdict === "a hole" ? "a hole" : esc(n.verdict)}</small></span><span class="sg-r"><small>${n.watched} watched${n.passed ? `, ${n.passed} passed over` : ""}</small></span></li>`).join("");
   const fitRows = (pool.fits || []).map((r) => pdRow(r, `<span class="sg-r"><span class="st-pill good">Fits</span><small>Our read ${esc(r.read)}</small></span>`)).join("");
   const waitRows = (pool.waiting || []).map((r) => pdRow(r, `<span class="sg-r"><small>${evening ? "Tape tomorrow" : "Tape coming"}</small></span>`)).join("");
@@ -70,7 +70,7 @@ screens.portalday = async () => {
   return room(`<div class="sg-top"><div><span class="st-label">${esc(x.school)} · ${esc(x.clock)}</span><h1 class="st-wide sg-h">Portal opening day</h1></div>
       <div class="sg-go"><button class="st-btn small glass" data-go="portal_desk">Portal desk</button><button class="st-btn small glass" data-go="inbox">Inbox</button></div></div>
     ${now}
-    <div class="sg-cols pd-cols">${askedCol}${poolCol}${targetCol}</div>`);
+    <div class="sg-cols pdy-cols">${askedCol}${poolCol}${targetCol}</div>`);
 };
 
 // What the day came to, in a line.

@@ -6,7 +6,7 @@
  * Trends tab carries his curve and the careers whose seasons looked like
  * his. The Stat finder searches seasons, careers, games and streaks, and
  * keeps saved searches that check again once a game day has passed. Every
- * class is tr-; every stat name explains itself on hover (data-h8). */
+ * class is tnd-; every stat name explains itself on hover (data-h8). */
 
 Object.assign(I, {
   trends: '<path d="M4 20h16"/><path d="M4 16l5-6 4 3 7-8"/>',
@@ -35,15 +35,15 @@ function trChart({ xs, series, band, fmt, xfmt = String, tips, label, h = 200, w
   const Y = (v) => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
   const grid = [0, 1, 2, 3, 4].map((k) => {
     const v = lo + ((hi - lo) * k) / 4;
-    return `<line class="tr-grid" x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/><text class="tr-yl" x="${L - 6}" y="${(Y(v) + 3.5).toFixed(1)}">${esc(fmt(v))}</text>`;
+    return `<line class="tnd-grid" x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}"/><text class="tnd-yl" x="${L - 6}" y="${(Y(v) + 3.5).toFixed(1)}">${esc(fmt(v))}</text>`;
   }).join("");
   const step = Math.max(1, Math.ceil(xs.length / 9));
-  const xl = xs.map((x, i) => (i % step === 0 || i === xs.length - 1 ? `<text class="tr-xl" x="${X(x).toFixed(1)}" y="${H - 6}">${esc(xfmt(x))}</text>` : "")).join("");
+  const xl = xs.map((x, i) => (i % step === 0 || i === xs.length - 1 ? `<text class="tnd-xl" x="${X(x).toFixed(1)}" y="${H - 6}">${esc(xfmt(x))}</text>` : "")).join("");
   let area = "";
   if (band && band.length) {
     const b = band.filter((x) => x[1] != null && x[2] != null);
-    if (b.length > 1) area = `<path class="tr-band" d="M${b.map((x) => `${X(x[0]).toFixed(1)},${Y(x[2]).toFixed(1)}`).join("L")}L${b.slice().reverse().map((x) => `${X(x[0]).toFixed(1)},${Y(x[1]).toFixed(1)}`).join("L")}Z"/>`;
-    else if (b.length === 1) area = `<line class="tr-bandv" x1="${X(b[0][0])}" x2="${X(b[0][0])}" y1="${Y(b[0][2])}" y2="${Y(b[0][1])}"/>`;
+    if (b.length > 1) area = `<path class="tnd-band" d="M${b.map((x) => `${X(x[0]).toFixed(1)},${Y(x[2]).toFixed(1)}`).join("L")}L${b.slice().reverse().map((x) => `${X(x[0]).toFixed(1)},${Y(x[1]).toFixed(1)}`).join("L")}Z"/>`;
+    else if (b.length === 1) area = `<line class="tnd-bandv" x1="${X(b[0][0])}" x2="${X(b[0][0])}" y1="${Y(b[0][2])}" y2="${Y(b[0][1])}"/>`;
   }
   const lines = series.map((s) => {
     // Break the line where a season is missing.
@@ -55,29 +55,29 @@ function trChart({ xs, series, band, fmt, xfmt = String, tips, label, h = 200, w
       else if (cur.length) { segs.push(cur); cur = []; }
     }
     if (cur.length) segs.push(cur);
-    const path = segs.map((g) => `<polyline class="tr-line ${s.cls}${s.dash ? " dash" : ""}" points="${g.map((p) => `${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(" ")}"/>`).join("");
-    const dots = s.dots === false ? "" : s.pts.filter((p) => p[1] != null && Number.isFinite(p[1])).map((p) => `<circle class="tr-dot ${s.cls}" cx="${X(p[0]).toFixed(1)}" cy="${Y(p[1]).toFixed(1)}" r="4"/>`).join("");
+    const path = segs.map((g) => `<polyline class="tnd-line ${s.cls}${s.dash ? " dash" : ""}" points="${g.map((p) => `${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(" ")}"/>`).join("");
+    const dots = s.dots === false ? "" : s.pts.filter((p) => p[1] != null && Number.isFinite(p[1])).map((p) => `<circle class="tnd-dot ${s.cls}" cx="${X(p[0]).toFixed(1)}" cy="${Y(p[1]).toFixed(1)}" r="4"/>`).join("");
     const last = s.pts.filter((p) => p[1] != null && Number.isFinite(p[1])).pop();
-    const tag = series.length > 1 && last && s.name ? `<text class="tr-tag" x="${(X(last[0]) + 8).toFixed(1)}" y="${(Y(last[1]) + 3.5).toFixed(1)}">${esc(s.name)}</text>` : "";
+    const tag = series.length > 1 && last && s.name ? `<text class="tnd-tag" x="${(X(last[0]) + 8).toFixed(1)}" y="${(Y(last[1]) + 3.5).toFixed(1)}">${esc(s.name)}</text>` : "";
     return path + dots + tag;
   }).join("");
   const id = "trc" + ++trSeq;
   TR_TIPS[id] = tips || [];
   const hits = xs.map((x, i) => {
     const a = i === 0 ? L : (X(xs[i - 1]) + X(x)) / 2, b = i === xs.length - 1 ? W - R : (X(x) + X(xs[i + 1])) / 2;
-    return `<rect class="tr-hit" data-c="${id}" data-i="${i}" data-x="${X(x).toFixed(1)}" x="${a.toFixed(1)}" y="${T}" width="${Math.max(1, b - a).toFixed(1)}" height="${H - T - B}"/>`;
+    return `<rect class="tnd-hit" data-c="${id}" data-i="${i}" data-x="${X(x).toFixed(1)}" x="${a.toFixed(1)}" y="${T}" width="${Math.max(1, b - a).toFixed(1)}" height="${H - T - B}"/>`;
   }).join("");
-  return `<div class="tr-chart${w > 600 ? " wide" : ""}" id="${id}"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label || "")}">${grid}${area}${xl}<line class="tr-cross" x1="0" x2="0" y1="${T}" y2="${H - B}" visibility="hidden"/>${lines}${hits}</svg><div class="tr-tip" hidden></div></div>`;
+  return `<div class="tnd-chart${w > 600 ? " wide" : ""}" id="${id}"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label || "")}">${grid}${area}${xl}<line class="tnd-cross" x1="0" x2="0" y1="${T}" y2="${H - B}" visibility="hidden"/>${lines}${hits}</svg><div class="tnd-tip" hidden></div></div>`;
 }
 function trLegend(items) {
-  return `<div class="tr-legend">${items.map((i) => `<span${trH8(i.h8)}><i class="tr-sw ${i.cls}"></i>${esc(i.name)}</span>`).join("")}</div>`;
+  return `<div class="tnd-legend">${items.map((i) => `<span${trH8(i.h8)}><i class="tnd-sw ${i.cls}"></i>${esc(i.name)}</span>`).join("")}</div>`;
 }
 document.addEventListener("mouseover", (ev) => {
   const t = ev.target;
-  if (!t.classList || !t.classList.contains("tr-hit")) return;
+  if (!t.classList || !t.classList.contains("tnd-hit")) return;
   const box = document.getElementById(t.dataset.c);
   if (!box) return;
-  const tip = box.querySelector(".tr-tip"), cross = box.querySelector(".tr-cross");
+  const tip = box.querySelector(".tnd-tip"), cross = box.querySelector(".tnd-cross");
   const html = (TR_TIPS[t.dataset.c] || [])[Number(t.dataset.i)];
   if (!html) { tip.hidden = true; return; }
   const svg = box.querySelector("svg");
@@ -91,11 +91,11 @@ document.addEventListener("mouseover", (ev) => {
 });
 document.addEventListener("mouseout", (ev) => {
   const t = ev.target;
-  if (!t.classList || !t.classList.contains("tr-hit")) return;
+  if (!t.classList || !t.classList.contains("tnd-hit")) return;
   const box = document.getElementById(t.dataset.c);
-  if (!box || (ev.relatedTarget && ev.relatedTarget.classList && ev.relatedTarget.classList.contains("tr-hit"))) return;
-  box.querySelector(".tr-tip").hidden = true;
-  box.querySelector(".tr-cross").setAttribute("visibility", "hidden");
+  if (!box || (ev.relatedTarget && ev.relatedTarget.classList && ev.relatedTarget.classList.contains("tnd-hit"))) return;
+  box.querySelector(".tnd-tip").hidden = true;
+  box.querySelector(".tnd-cross").setAttribute("visibility", "hidden");
 });
 // The y labels read the number's own text: the server's format, rebuilt
 // from the row's text for its unit.
@@ -115,9 +115,9 @@ function trFmtLike(sample) {
 // ---------- the number picker (up to three) ----------
 function trPicker(act, menu, stats) {
   const items = menu.map((g) => ({ group: g.group, items: g.items.map((n) => [n.key, n.label]) }));
-  const chips = stats.map((s, i) => `<span class="tr-pick">${stMenu(`data-act="${act}" data-i="${i}" aria-label="Number ${i + 1}"`, items, (k) => k === s.key)}${stats.length > 1 ? `<button class="tbtn" data-act="${act}x" data-i="${i}" title="Take this number off">×</button>` : ""}</span>`).join("");
+  const chips = stats.map((s, i) => `<span class="tnd-pick">${stMenu(`data-act="${act}" data-i="${i}" aria-label="Number ${i + 1}"`, items, (k) => k === s.key)}${stats.length > 1 ? `<button class="tbtn" data-act="${act}x" data-i="${i}" title="Take this number off">×</button>` : ""}</span>`).join("");
   const add = stats.length < 3 ? stMenu(`class="quiet" data-act="${act}" data-i="${stats.length}" aria-label="Add a number"`, [["", "Add a number"], ...items], "") : "";
-  return `<div class="tbar tr-picks">${chips}${add}</div>`;
+  return `<div class="tbar tnd-picks">${chips}${add}</div>`;
 }
 
 // ---------- Trends (item 29, board 58) ----------
@@ -134,7 +134,7 @@ screens.trends = async (a) => {
   else if (tab === "Team") body = await trTeam(K);
   else body = await trPlayerTab(K);
   const sub = { League: "How the game has changed: each number's average team by season, with the middle half of teams shaded.", Team: "A team's last ten seasons against its league, each number ranked.", Player: "A player's seasons against the usual path at his spot, age by age." }[tab];
-  return `<div class="pad sl dt tr">${pageHead({ kicker: "Data", title: "Trends", sub, goto: gotoLine([["Compare", "dcompare"], ["Stat finder", "statfind"], ["Team leaderboards", "teamlead"]]) })}${tabs("trtab", TR_TABS, tab)}<div class="tr-body">${body}</div></div>`;
+  return `<div class="pad sl dt tnd">${pageHead({ kicker: "Data", title: "Trends", sub, goto: gotoLine([["Compare", "dcompare"], ["Stat finder", "statfind"], ["Team leaderboards", "teamlead"]]) })}${tabs("trtab", TR_TABS, tab)}<div class="tnd-body">${body}</div></div>`;
 };
 GOTO.trends = () => [["Compare", "dcompare"], ["Stat finder", "statfind"], ["Team leaderboards", "teamlead"]];
 
@@ -152,19 +152,19 @@ async function trLeague(K) {
     const tips = x.rows.map((r) => (r.cells[k] ? `<b>${r.year}</b><span>Average team <b>${esc(r.cells[k].text)}</b></span><span>Middle half ${esc(r.cells[k].lo_text)} to ${esc(r.cells[k].hi_text)}</span><small>${r.cells[k].n} teams</small>` : ""));
     const first = x.rows.find((r) => r.cells[k]), last = x.rows.slice().reverse().find((r) => r.cells[k]);
     const change = first && last && first !== last ? `<small class="muted">${first.year} ${esc(first.cells[k].text)} → ${last.year} ${esc(last.cells[k].text)}</small>` : "";
-    return `<section class="panel dt-panel tr-panel"><header><h2${trH8(s.h8)}>${esc(s.label)}</h2>${change}</header>${trChart({ xs: ys, series: [{ name: "Average team", cls: "tr-s1", pts }], band, fmt: trFmtLike(sample && sample.text), tips, label: `${s.label} by season` })}</section>`;
+    return `<section class="panel dt-panel tnd-panel"><header><h2${trH8(s.h8)}>${esc(s.label)}</h2>${change}</header>${trChart({ xs: ys, series: [{ name: "Average team", cls: "tnd-s1", pts }], band, fmt: trFmtLike(sample && sample.text), tips, label: `${s.label} by season` })}</section>`;
   }).join("");
-  const legend = trLegend([{ name: "Average team", cls: "tr-s1" }, { name: "Middle half of teams", cls: "tr-bandsw", h8: "TrBand" }]);
+  const legend = trLegend([{ name: "Average team", cls: "tnd-s1" }, { name: "Middle half of teams", cls: "tnd-bandsw", h8: "TrBand" }]);
   const heads = ["Season", ...x.stats.map((s) => s.label)];
   const rows = x.rows.slice().reverse().map((r) => [r.year, ...r.cells.map((c) => (c ? `${esc(c.text)} <small class="muted">${esc(c.lo_text)}–${esc(c.hi_text)}</small>` : "–"))]);
   const table = `${stTable("", `<tr>${heads.map((h, i) => `<th class="${i ? "" : "l"}"${trH8(i ? x.stats[i - 1].h8 : "")}>${esc(h)}</th>`).join("")}</tr>`, `${rows.map((r) => `<tr>${r.map((v, i) => `<td class="${i ? "" : "l"}">${v}</td>`).join("")}</tr>`).join("")}`)}`;
   const src = x.depth < 2 ? '<p class="dt-src">Formation, personnel and coverage numbers need film charting at this level; your seat has ' + (x.depth ? "play by play" : "box scores") + " here.</p>" : "";
-  return `${bar}${trPicker("trpick", x.menu, x.stats)}${legend}<div class="tr-grid3">${charts}</div><section class="panel dt-panel"><h2>Season by season</h2>${table}</section>${src}`;
+  return `${bar}${trPicker("trpick", x.menu, x.stats)}${legend}<div class="tnd-grid3">${charts}</div><section class="panel dt-panel"><h2>Season by season</h2>${table}</section>${src}`;
 }
 
 async function trTeam(K) {
   const t = K.team || (S.status && S.status.mine ? S.status.mine.ref : null);
-  const finder = `<div class="tbar tr-find"><input class="ssel" type="search" placeholder="Find a team" data-act="trfind" data-kind="teams" data-into="trteam"><div class="tr-hits" id="trteam-hits"></div></div>`;
+  const finder = `<div class="tbar tnd-find"><input class="ssel" type="search" placeholder="Find a team" data-act="trfind" data-kind="teams" data-into="trteam"><div class="tnd-hits" id="trteam-hits"></div></div>`;
   if (!t) return `${finder}${stEmpty("", "Pick a team to see its seasons.")}`;
   const x = await api("trends", { tab: "team", kind: t.kind, id: t.id, stats: K.tstats || undefined, all: K.all || undefined });
   if (x.error) return `${finder}${stEmpty("", esc(x.error))}`;
@@ -179,18 +179,18 @@ async function trTeam(K) {
       const c = r.cells[k];
       return `<b>${r.year}${r.record ? ` · ${esc(r.record)}` : ""}</b><span>${esc(x.team.name)} <b>${esc(c.text || "–")}</b>${c.rank ? ` · ${c.rank} of ${c.of}` : ""}</span>${c.group ? `<span>${esc(r.group)} average ${esc(c.group.text)}</span><small>Middle half ${esc(c.group.lo_text)} to ${esc(c.group.hi_text)}</small>` : ""}`;
     });
-    return `<section class="panel dt-panel tr-panel"><header><h2${trH8(s.h8)}>${esc(s.label)}</h2><small class="muted">${s.better === "high" ? "Higher is better" : s.better === "low" ? "Lower is better" : ""}</small></header>${trChart({ xs: ys, series: [{ name: x.team.name, cls: "tr-s1", pts }, { name: "League", cls: "tr-ref", pts: mean, dash: true, dots: false }], band, fmt: trFmtLike(sample && sample.text), tips, label: `${x.team.name}: ${s.label} by season` })}</section>`;
+    return `<section class="panel dt-panel tnd-panel"><header><h2${trH8(s.h8)}>${esc(s.label)}</h2><small class="muted">${s.better === "high" ? "Higher is better" : s.better === "low" ? "Lower is better" : ""}</small></header>${trChart({ xs: ys, series: [{ name: x.team.name, cls: "tnd-s1", pts }, { name: "League", cls: "tnd-ref", pts: mean, dash: true, dots: false }], band, fmt: trFmtLike(sample && sample.text), tips, label: `${x.team.name}: ${s.label} by season` })}</section>`;
   }).join("");
-  const legend = trLegend([{ name: x.team.name, cls: "tr-s1" }, { name: "League average", cls: "tr-ref" }, { name: "Middle half of its league", cls: "tr-bandsw", h8: "TrBand" }]);
+  const legend = trLegend([{ name: x.team.name, cls: "tnd-s1" }, { name: "League average", cls: "tnd-ref" }, { name: "Middle half of its league", cls: "tnd-bandsw", h8: "TrBand" }]);
   const heads = ["Season", "League", "Record", ...x.stats.map((s) => s.label)];
   const rows = x.rows.slice().reverse().map((r) => [r.year, esc(r.group || ""), esc(r.record || ""), ...r.cells.map((c) => `${esc(c.text || "–")}${c.rank ? ` <small class="dt-rk2">${c.rank}</small>` : ""}`)]);
   const table = `${stTable("", `<tr>${heads.map((h, i) => `<th class="${i < 3 ? "l" : ""}"${trH8(i > 2 ? x.stats[i - 3].h8 : "")}>${esc(h)}</th>`).join("")}</tr>`, `${rows.map((r) => `<tr>${r.map((v, i) => `<td class="${i < 3 ? "l" : ""}">${v}</td>`).join("")}</tr>`).join("")}`)}`;
   const head = `<div class="tbar">${teamChip(x.team, 22)}<span class="tspace"></span>${dtSeg("trall", [["", "Last 10 seasons"], ["1", "Every season"]], K.all ? "1" : "")}${linkTo("teamdata", { kind: x.team.ref.kind, id: x.team.ref.id }, "Team data", "gochip")}</div>`;
-  return `${finder}${head}${trPicker("trtpick", x.menu, x.stats)}${legend}<div class="tr-grid3">${charts}</div><section class="panel dt-panel"><h2>Season by season</h2>${table}<p class="muted small">The small number is the rank in its league that season.</p></section>`;
+  return `${finder}${head}${trPicker("trtpick", x.menu, x.stats)}${legend}<div class="tnd-grid3">${charts}</div><section class="panel dt-panel"><h2>Season by season</h2>${table}<p class="muted small">The small number is the rank in its league that season.</p></section>`;
 }
 
 async function trPlayerTab(K) {
-  const finder = `<div class="tbar tr-find"><input class="ssel" type="search" placeholder="Find a player" data-act="trfind" data-kind="players" data-into="trplayer"><div class="tr-hits" id="trplayer-hits"></div></div>`;
+  const finder = `<div class="tbar tnd-find"><input class="ssel" type="search" placeholder="Find a player" data-act="trfind" data-kind="players" data-into="trplayer"><div class="tnd-hits" id="trplayer-hits"></div></div>`;
   if (K.pid == null) return `${finder}${stEmpty("", "Pick a player to lay his seasons over the usual curve at his spot.")}`;
   return `${finder}<div class="tbar">${playerLink(K.pid, "Player page")}<span class="tspace"></span></div>${await trCurve(K.pid, keep("trp:" + K.pid, {}))}`;
 }
@@ -213,13 +213,13 @@ async function trCurve(id, P) {
     return `<b>Age ${age}</b>${s.map((q) => `<span>${q.year}${q.class ? ` · ${esc(q.class)}` : ""} <b>${esc(q.text[k] || "–")}</b>${q.pct[k] != null ? ` · ${q.pct[k]}th pct` : ""}</span>`).join("")}${c && c.text[k] ? `<span>Usual ${esc(c.text[k])}</span><small>${c.n} seasons</small>` : ""}`;
   });
   const metricSel = stMenu(`data-act="trmetric" data-pid="${id}" aria-label="Number"`, x.metrics.map((q, i) => [i, q.label]), (i) => i === k);
-  const chart = trChart({ xs: ages, series: [{ name: x.name, cls: "tr-s1", pts: mine }, { name: "Usual", cls: "tr-ref", pts: usual, dash: true, dots: false }], fmt, xfmt: (a) => `${a}`, tips, label: `${x.name}: ${m.label} by age against the usual curve`, w: 900, h: 250 });
-  const legend = trLegend([{ name: x.name, cls: "tr-s1" }, { name: `Usual ${x.group} at each age`, cls: "tr-ref", h8: "TrCurve" }]);
+  const chart = trChart({ xs: ages, series: [{ name: x.name, cls: "tnd-s1", pts: mine }, { name: "Usual", cls: "tnd-ref", pts: usual, dash: true, dots: false }], fmt, xfmt: (a) => `${a}`, tips, label: `${x.name}: ${m.label} by age against the usual curve`, w: 900, h: 250 });
+  const legend = trLegend([{ name: x.name, cls: "tnd-s1" }, { name: `Usual ${x.group} at each age`, cls: "tnd-ref", h8: "TrCurve" }]);
   const heads = ["Season", "Age", "Class", "Team", x.volume, ...x.metrics.map((q) => q.label)];
   const rows = x.seasons.slice().reverse().map((s) => `<tr><td class="l">${s.year}</td><td>${s.age ?? ""}</td><td class="l">${esc(s.class || "")}</td><td class="l">${s.team ? teamA(s.team) : ""}</td><td>${s.vol}${s.qualified ? "" : ' <small class="muted" title="Below the minimum that season">·</small>'}</td>${s.text.map((t, i) => `<td>${esc(t || "–")}${s.pct[i] != null ? ` <small class="dt-rk2" title="Percentile among ${s.field} qualifiers">${s.pct[i]}</small>` : ""}</td>`).join("")}</tr>`).join("");
   const table = `${stTable("", `<tr>${heads.map((h, i) => `<th class="${i === 0 || i === 2 || i === 3 ? "l" : ""}"${trH8(i > 4 ? x.metrics[i - 5].key : i === 4 ? "Vol" : "")}>${esc(h)}</th>`).join("")}</tr>`, rows)}`;
   const comps = await trComps(id, P, x);
-  return `<section class="panel dt-panel tr-panel"><header><div><div class="st-label">${esc(x.group)} card · ${x.charted ? "charted" : "box score"}${x.since ? ` · seasons since ${x.since}` : ""}</div><h2${trH8(m.key)}>${esc(m.label)} by age</h2></div>${metricSel}</header>${legend}${chart}<p class="muted small">The usual curve is the average qualifier at his position at each age (an age shows once ${x.curve_min} seasons count). ${esc(x.outcome.text)}.</p></section>
+  return `<section class="panel dt-panel tnd-panel"><header><div><div class="st-label">${esc(x.group)} card · ${x.charted ? "charted" : "box score"}${x.since ? ` · seasons since ${x.since}` : ""}</div><h2${trH8(m.key)}>${esc(m.label)} by age</h2></div>${metricSel}</header>${legend}${chart}<p class="muted small">The usual curve is the average qualifier at his position at each age (an age shows once ${x.curve_min} seasons count). ${esc(x.outcome.text)}.</p></section>
     <section class="panel dt-panel"><h2>Season by season</h2>${table}<p class="muted small">The small number is his percentile among that season's qualifiers.</p></section>${comps}`;
 }
 
@@ -229,16 +229,16 @@ async function trComps(id, P, t) {
   if (c.error) return `<section class="panel dt-panel"><h2>Career comps</h2><p class="muted">${esc(c.error)}</p></section>`;
   const nSel = c.most > 1 ? dtSeg("trcompn", Array.from({ length: c.most }, (_, i) => [i + 1, `${i + 1} season${i ? "s" : ""}`]), c.seasons_n).replace(/data-act="trcompn"/g, `data-act="trcompn" data-pid="${id}"`) : "";
   const mode = dtSeg("trcompm", [["first", "His first seasons"], ["last", "His latest seasons"]], c.mode).replace(/data-act="trcompm"/g, `data-act="trcompm" data-pid="${id}"`);
-  const drafted = `<label class="tr-chk"><input type="checkbox" data-act="trcompd" data-pid="${id}" ${P.drafted ? "checked" : ""}> Drafted only</label>`;
+  const drafted = `<label class="tnd-chk"><input type="checkbox" data-act="trcompd" data-pid="${id}" ${P.drafted ? "checked" : ""}> Drafted only</label>`;
   const line = (s) => `${s.year}${s.class ? ` ${esc(s.class)}` : ""}${s.age != null ? `, age ${s.age}` : ""}`;
-  const mine = `<li class="tr-me"><span class="tr-cw"><b>${esc(c.name)}</b><small>${c.mine.map(line).join(" · ")}</small></span>${c.mine.map((s) => `<span class="tr-cs">${s.text.map((v, i) => `<em${trH8(c.metrics[i].key)}>${esc(c.metrics[i].label)} <b>${esc(v || "–")}</b></em>`).slice(0, 4).join("")}</span>`).join("")}</li>`;
-  const rows = c.comps.map((o) => `<li><span class="tr-cw">${trWho(o)}<small>${o.team ? teamA(o.team) : ""} · ${o.seasons.map(line).join(" · ")}</small></span>${o.seasons.map((s) => `<span class="tr-cs">${s.text.map((v, i) => `<em>${esc(c.metrics[i].label)} <b>${esc(v || "–")}</b></em>`).slice(0, 4).join("")}</span>`).join("")}<span class="tr-next"><small>What came next</small>${esc(o.outcome.text)}</span><b class="tr-match" data-h8="CompMatch" tabindex="0">Match ${o.match.toFixed(2).replace(/^0/, "")}</b></li>`).join("");
+  const mine = `<li class="tnd-me"><span class="tnd-cw"><b>${esc(c.name)}</b><small>${c.mine.map(line).join(" · ")}</small></span>${c.mine.map((s) => `<span class="tnd-cs">${s.text.map((v, i) => `<em${trH8(c.metrics[i].key)}>${esc(c.metrics[i].label)} <b>${esc(v || "–")}</b></em>`).slice(0, 4).join("")}</span>`).join("")}</li>`;
+  const rows = c.comps.map((o) => `<li><span class="tnd-cw">${trWho(o)}<small>${o.team ? teamA(o.team) : ""} · ${o.seasons.map(line).join(" · ")}</small></span>${o.seasons.map((s) => `<span class="tnd-cs">${s.text.map((v, i) => `<em>${esc(c.metrics[i].label)} <b>${esc(v || "–")}</b></em>`).slice(0, 4).join("")}</span>`).join("")}<span class="tnd-next"><small>What came next</small>${esc(o.outcome.text)}</span><b class="tnd-match" data-h8="CompMatch" tabindex="0">Match ${o.match.toFixed(2).replace(/^0/, "")}</b></li>`).join("");
   const cmp = c.comps.length ? linkTo("dcompare", { ids: [id, ...c.comps.slice(0, 3).map((o) => o.id)].join(",") }, "Compare with the top three", "gochip") : "";
-  return `<section class="panel dt-panel tr-comps"><header><div><h2>Career comps</h2><small class="muted">Players whose ${c.mode === "first" ? "first" : "latest"} ${c.seasons_n === 1 ? "season" : `${c.seasons_n} seasons`} at the level read like his, by percentile in every ${esc(c.group)} number and playing time, and what became of them.</small></div>${cmp}</header><div class="tbar">${mode}${nSel}${drafted}</div><ol class="tr-clist">${mine}${rows || '<li class="muted">No finished career reads close yet.</li>'}</ol></section>`;
+  return `<section class="panel dt-panel tnd-comps"><header><div><h2>Career comps</h2><small class="muted">Players whose ${c.mode === "first" ? "first" : "latest"} ${c.seasons_n === 1 ? "season" : `${c.seasons_n} seasons`} at the level read like his, by percentile in every ${esc(c.group)} number and playing time, and what became of them.</small></div>${cmp}</header><div class="tbar">${mode}${nSel}${drafted}</div><ol class="tnd-clist">${mine}${rows || '<li class="muted">No finished career reads close yet.</li>'}</ol></section>`;
 }
 
 // The player page's Trends tab: his curve and his comps.
-playerTab("Trends", { draw: async (p) => `<div class="sl dt tr">${await trCurve(p.id, keep("trp:" + p.id, {}))}</div>` });
+playerTab("Trends", { draw: async (p) => `<div class="sl dt tnd">${await trCurve(p.id, keep("trp:" + p.id, {}))}</div>` });
 
 // ---------- Compare (item 30, board 54) ----------
 const CMP_TABS = ["Players", "Teams"];
@@ -251,15 +251,15 @@ screens.dcompare = async (a) => {
   const tab = tabOf("cmptab", CMP_TABS, a);
   title("Compare", tab);
   const body = tab === "Players" ? await cmpPlayers(K) : await cmpTeams(K);
-  return `<div class="pad sl dt tr">${pageHead({ kicker: "Data", title: "Compare", sub: "Two to four players or teams side by side: percentiles in their own league that season, seasons lined up by class or age, careers and what came next.", goto: gotoLine([["Trends", "trends"], ["Stat finder", "statfind"], ["Player analytics", "analytics"]]) })}${tabs("cmptab", CMP_TABS, tab)}<div class="tr-body">${body}</div></div>`;
+  return `<div class="pad sl dt tnd">${pageHead({ kicker: "Data", title: "Compare", sub: "Two to four players or teams side by side: percentiles in their own league that season, seasons lined up by class or age, careers and what came next.", goto: gotoLine([["Trends", "trends"], ["Stat finder", "statfind"], ["Player analytics", "analytics"]]) })}${tabs("cmptab", CMP_TABS, tab)}<div class="tnd-body">${body}</div></div>`;
 };
 GOTO.dcompare = () => [["Trends", "trends"], ["Stat finder", "statfind"], ["Player analytics", "analytics"]];
-const cmpColor = (i) => `tr-s${i + 1}`;
+const cmpColor = (i) => `tnd-s${i + 1}`;
 
 async function cmpPlayers(K) {
-  const add = K.ids.length < 4 ? `<div class="tr-find"><input class="ssel" type="search" placeholder="Add a player" data-act="trfind" data-kind="players" data-into="cmpp"><div class="tr-hits" id="cmpp-hits"></div></div>` : "";
+  const add = K.ids.length < 4 ? `<div class="tnd-find"><input class="ssel" type="search" placeholder="Add a player" data-act="trfind" data-kind="players" data-into="cmpp"><div class="tnd-hits" id="cmpp-hits"></div></div>` : "";
   const x = K.ids.length ? await api("data_compare", { kind: "players", ids: K.ids, line: K.line || "class", at: K.at != null ? Number(K.at) : undefined }) : { players: [], empty: "Add two to four players." };
-  const chips = (x.players || []).map((p, i) => `<span class="tr-chip"><i class="tr-sw ${cmpColor(i)}"></i>${trWho(p)}<button class="tbtn" data-act="cmpx" data-i="${i}" title="Take him off">×</button></span>`).join("");
+  const chips = (x.players || []).map((p, i) => `<span class="tnd-chip"><i class="tnd-sw ${cmpColor(i)}"></i>${trWho(p)}<button class="tbtn" data-act="cmpx" data-i="${i}" title="Take him off">×</button></span>`).join("");
   const bar = `<div class="tbar">${chips}${add}</div>`;
   if (x.error || x.empty || !x.players.length) return `${bar}${stEmpty("", esc(x.error || x.empty || "Add two to four players."))}`;
   const P = x.players;
@@ -277,23 +277,23 @@ async function cmpPlayers(K) {
   }
   const tools = `<div class="tbar">${dtSeg("cmpline", CMP_LINES, x.line)}${atSel}<span class="tspace"></span><span class="muted small">${esc(x.group)} card${x.charted ? ", charted" : ", box score"}</span></div>`;
   const legend = trLegend(P.map((p, i) => ({ name: `${p.name}${p.label ? ` (${p.label})` : ""}`, cls: cmpColor(i) })));
-  const rows = x.metrics.map((m, k) => `<li><span class="dt-ml"${trH8(m.key)}>${esc(m.label)}</span><span class="tr-bars">${P.map((p, i) => {
+  const rows = x.metrics.map((m, k) => `<li><span class="dt-ml"${trH8(m.key)}>${esc(m.label)}</span><span class="tnd-bars">${P.map((p, i) => {
     const c = p.cells[k] || {};
     const w = c.pct != null ? c.pct : 0;
-    return `<span class="tr-bar"><i class="${cmpColor(i)}" style="width:${w}%"></i><b>${esc(c.text || "–")}</b><small>${c.pct != null ? c.pct : ""}</small></span>`;
+    return `<span class="tnd-bar"><i class="${cmpColor(i)}" style="width:${w}%"></i><b>${esc(c.text || "–")}</b><small>${c.pct != null ? c.pct : ""}</small></span>`;
   }).join("")}</span></li>`).join("");
-  const seasonLine = P.map((p, i) => `<span class="tr-chip"><i class="tr-sw ${cmpColor(i)}"></i>${esc(p.name)}: ${p.season ? `${p.season.year}${p.season.class ? ` ${esc(p.season.class)}` : ""}${p.season.age != null ? `, age ${p.season.age}` : ""}, ${p.season.games} game${p.season.games === 1 ? "" : "s"}${p.season.team ? ` · ${teamA(p.season.team)}` : ""}` : x.line === "career" ? esc(p.label || "No seasons") : "no season there"}</span>`).join("");
-  const barsPanel = `<section class="panel dt-panel"><h2>${x.line === "career" ? "Careers at the level" : "Side by side"}</h2><div class="tr-line2">${seasonLine}</div>${legend}<ul class="tr-cmp">${rows}</ul><p class="muted small">${x.line === "career" ? "Career numbers at the level; percentiles are for single seasons, so a career shows its numbers only." : "Bars are percentiles among that season's qualifiers in each player's own division."}</p></section>`;
+  const seasonLine = P.map((p, i) => `<span class="tnd-chip"><i class="tnd-sw ${cmpColor(i)}"></i>${esc(p.name)}: ${p.season ? `${p.season.year}${p.season.class ? ` ${esc(p.season.class)}` : ""}${p.season.age != null ? `, age ${p.season.age}` : ""}, ${p.season.games} game${p.season.games === 1 ? "" : "s"}${p.season.team ? ` · ${teamA(p.season.team)}` : ""}` : x.line === "career" ? esc(p.label || "No seasons") : "no season there"}</span>`).join("");
+  const barsPanel = `<section class="panel dt-panel"><h2>${x.line === "career" ? "Careers at the level" : "Side by side"}</h2><div class="tnd-line2">${seasonLine}</div>${legend}<ul class="tnd-cmp">${rows}</ul><p class="muted small">${x.line === "career" ? "Career numbers at the level; percentiles are for single seasons, so a career shows its numbers only." : "Bars are percentiles among that season's qualifiers in each player's own division."}</p></section>`;
   // Every season lined up by class or age.
   const by = x.line === "age" ? "age" : "class";
   const keys = [...new Set(P.flatMap((p) => p.seasons.map((s) => (by === "age" ? s.age : s.class_n))).filter((v) => v != null))].sort((a, b) => a - b);
   const first = x.metrics.slice(0, 3);
   const lined = keys.map((v) => `<tr><td class="l">${by === "age" ? `Age ${v}` : esc(trYearWord(v, x.level))}</td>${P.map((p) => {
     const s = p.seasons.find((q) => (by === "age" ? q.age : q.class_n) === v);
-    return s ? `<td class="l"><b>${s.year}</b> ${first.map((m, i) => `<span class="tr-mini">${esc(m.label)} ${esc(s.text[i] || "–")}${s.pct[i] != null ? ` <small>${s.pct[i]}</small>` : ""}</span>`).join("")}</td>` : '<td class="l muted">–</td>';
+    return s ? `<td class="l"><b>${s.year}</b> ${first.map((m, i) => `<span class="tnd-mini">${esc(m.label)} ${esc(s.text[i] || "–")}${s.pct[i] != null ? ` <small>${s.pct[i]}</small>` : ""}</span>`).join("")}</td>` : '<td class="l muted">–</td>';
   }).join("")}</tr>`).join("");
-  const linedPanel = `<section class="panel dt-panel"><h2>Every season, lined up by ${by}</h2>${stTable("", `<tr><th class="l">${by === "age" ? "Age" : "Year"}</th>${P.map((p, i) => `<th class="l"><i class="tr-sw ${cmpColor(i)}"></i> ${esc(p.name)}</th>`).join("")}</tr>`, lined)}</section>`;
-  const next = `<section class="panel dt-panel"><h2>What came next</h2><ul class="tr-next2">${P.map((p, i) => `<li><i class="tr-sw ${cmpColor(i)}"></i>${trWho(p)}<span>${esc(p.outcome.text)}</span></li>`).join("")}</ul></section>`;
+  const linedPanel = `<section class="panel dt-panel"><h2>Every season, lined up by ${by}</h2>${stTable("", `<tr><th class="l">${by === "age" ? "Age" : "Year"}</th>${P.map((p, i) => `<th class="l"><i class="tnd-sw ${cmpColor(i)}"></i> ${esc(p.name)}</th>`).join("")}</tr>`, lined)}</section>`;
+  const next = `<section class="panel dt-panel"><h2>What came next</h2><ul class="tnd-next2">${P.map((p, i) => `<li><i class="tnd-sw ${cmpColor(i)}"></i>${trWho(p)}<span>${esc(p.outcome.text)}</span></li>`).join("")}</ul></section>`;
   return `${bar}${tools}${barsPanel}${linedPanel}${next}`;
 }
 function trYearWord(n, level) {
@@ -302,26 +302,26 @@ function trYearWord(n, level) {
 }
 
 async function cmpTeams(K) {
-  const add = K.teams.length < 4 ? `<div class="tr-find"><input class="ssel" type="search" placeholder="Add a team" data-act="trfind" data-kind="teams" data-into="cmpt"><div class="tr-hits" id="cmpt-hits"></div></div>` : "";
+  const add = K.teams.length < 4 ? `<div class="tnd-find"><input class="ssel" type="search" placeholder="Add a team" data-act="trfind" data-kind="teams" data-into="cmpt"><div class="tnd-hits" id="cmpt-hits"></div></div>` : "";
   if (!K.teams.length && S.status && S.status.mine) K.teams = [S.status.mine.ref];
   const x = K.teams.length ? await api("data_compare", { kind: "teams", teams: K.teams, year: K.tyear || undefined }) : { teams: [], rows: [] };
-  const chips = x.teams.map((t, i) => `<span class="tr-chip"><i class="tr-sw ${cmpColor(i)}"></i>${teamChip(t.team, 18)}<button class="tbtn" data-act="cmptx" data-i="${i}" title="Take it off">×</button></span>`).join("");
+  const chips = x.teams.map((t, i) => `<span class="tnd-chip"><i class="tnd-sw ${cmpColor(i)}"></i>${teamChip(t.team, 18)}<button class="tbtn" data-act="cmptx" data-i="${i}" title="Take it off">×</button></span>`).join("");
   const bar = `<div class="tbar">${chips}${add}</div>`;
   if (!x.teams.length) return `${bar}${stEmpty("", "Add two to four teams.")}`;
   const years = [...new Set(x.teams.flatMap((t) => t.years || []))].sort((a, b) => b - a);
   const ysel = years.length ? stMenu('data-act="cmptyear" aria-label="Season"', [["", "Each team's latest season"], ...years], (y) => y === K.tyear) : "";
-  const heads = `<tr><th class="l">Number</th>${x.teams.map((t, i) => `<th class="l"><i class="tr-sw ${cmpColor(i)}"></i> ${esc(t.team.name)}<small class="muted"> ${t.year || ""}${t.record ? ` · ${esc(t.record)}` : ""}${t.group ? ` · ${esc(t.group)}` : ""}</small></th>`).join("")}</tr>`;
+  const heads = `<tr><th class="l">Number</th>${x.teams.map((t, i) => `<th class="l"><i class="tnd-sw ${cmpColor(i)}"></i> ${esc(t.team.name)}<small class="muted"> ${t.year || ""}${t.record ? ` · ${esc(t.record)}` : ""}${t.group ? ` · ${esc(t.group)}` : ""}</small></th>`).join("")}</tr>`;
   let unit = "";
   const body = x.rows.map((r) => {
-    const cap = r.unit !== unit ? `<tr class="group tr-unit"><td colspan="${x.teams.length + 1}">${esc(r.unit)}</td></tr>` : "";
+    const cap = r.unit !== unit ? `<tr class="group tnd-unit"><td colspan="${x.teams.length + 1}">${esc(r.unit)}</td></tr>` : "";
     unit = r.unit;
     return `${cap}<tr><td class="l"${trH8(r.h8)}>${esc(r.label)}</td>${x.teams.map((t, i) => {
       if (t.empty) return '<td class="l muted">–</td>';
       const c = (t.cells || []).find((q) => q.key === r.key) || {};
-      return `<td class="l"><span class="tr-bar sm"><i class="${cmpColor(i)}" style="width:${c.pct ?? 0}%"></i><b>${esc(c.text || "–")}</b><small>${c.rank ? `${c.rank} of ${t.of}` : ""}</small></span></td>`;
+      return `<td class="l"><span class="tnd-bar sm"><i class="${cmpColor(i)}" style="width:${c.pct ?? 0}%"></i><b>${esc(c.text || "–")}</b><small>${c.rank ? `${c.rank} of ${t.of}` : ""}</small></span></td>`;
     }).join("")}</tr>`;
   }).join("");
-  return `${bar}<div class="tbar">${ysel}<span class="tspace"></span><span class="muted small">Ranks and bars are within each team's own league that season.</span></div><section class="panel dt-panel">${stTable('class="tr-ttbl"', heads, body)}</section>`;
+  return `${bar}<div class="tbar">${ysel}<span class="tspace"></span><span class="muted small">Ranks and bars are within each team's own league that season.</span></div><section class="panel dt-panel">${stTable('class="tnd-ttbl"', heads, body)}</section>`;
 }
 
 // ---------- Stat finder (item 32, board 55) ----------
@@ -357,7 +357,7 @@ screens.statfind = async (a) => {
   const say = sfSay(K, x);
   // Saved searches are checked again once a game day has passed.
   setTimeout(() => sfCheckSaved(), 0);
-  return `<div class="pad sl dt tr sf">${pageHead({ kicker: "Data", title: "Stat finder", sub: "Every season, career, game or streak that meets your conditions, at any level and any year the game has kept.", goto: gotoLine([["Trends", "trends"], ["Compare", "dcompare"], ["Stat history", "stathist"]]) })}${aiAskBox(x.ask, ["analyst"], "statfind", { wrap: "panel", query: aiQueryStat, presets: [{ cmd: "ai_ask", args: { kind: "analyst" }, limit: 400 }] })}${dtSeg("sffind", SF_FINDS, K.find)}${aiSetFrom(filters + condBar, K)}<p class="sf-say">${esc(say)} <span class="muted">${x.total.toLocaleString()} found${x.total > x.rows.length ? `, the top ${x.rows.length} shown` : ""}.</span></p>${body}${saved}</div>`;
+  return `<div class="pad sl dt tnd sf">${pageHead({ kicker: "Data", title: "Stat finder", sub: "Every season, career, game or streak that meets your conditions, at any level and any year the game has kept.", goto: gotoLine([["Trends", "trends"], ["Compare", "dcompare"], ["Stat history", "stathist"]]) })}${aiAskBox(x.ask, ["analyst"], "statfind", { wrap: "panel", query: aiQueryStat, presets: [{ cmd: "ai_ask", args: { kind: "analyst" }, limit: 400 }] })}${dtSeg("sffind", SF_FINDS, K.find)}${aiSetFrom(filters + condBar, K)}<p class="sf-say">${esc(say)} <span class="muted">${x.total.toLocaleString()} found${x.total > x.rows.length ? `, the top ${x.rows.length} shown` : ""}.</span></p>${body}${saved}</div>`;
 };
 GOTO.statfind = () => [["Trends", "trends"], ["Compare", "dcompare"], ["Stat history", "stathist"]];
 
@@ -439,7 +439,7 @@ document.addEventListener("input", (ev) => {
   trFindTimer = setTimeout(async () => {
     const x = await api("compare_find", { q, kind: t.dataset.kind });
     if (!box) return;
-    box.innerHTML = x.items.slice(0, 12).map((h) => `<button class="tr-hit2" data-act="trpickhit" data-into="${t.dataset.into}" data-v='${esc(JSON.stringify(h.ref || { id: h.id }))}'><b>${esc(h.name)}</b><small>${esc(h.sub || "")}</small></button>`).join("") || '<span class="muted small">No one by that name.</span>';
+    box.innerHTML = x.items.slice(0, 12).map((h) => `<button class="tnd-hit2" data-act="trpickhit" data-into="${t.dataset.into}" data-v='${esc(JSON.stringify(h.ref || { id: h.id }))}'><b>${esc(h.name)}</b><small>${esc(h.sub || "")}</small></button>`).join("") || '<span class="muted small">No one by that name.</span>';
   }, 220);
 });
 

@@ -18,6 +18,8 @@ National recruiting lane NR3 (your coaching tree calls from anywhere, grows and 
 
 National recruiting lane NR2 (the national power schools: the crowd, the spring stop, word to its kids' homes) checked over main 3d16f8c on 2026-12-10, before it merged.
 
+The screens' class names (Ground's own `grd-`, the people pages' `gpe-`, so game day's `gd-` and the game pages' `gp-` no longer style them) checked over main eb67865 on 2026-12-11 (thread "Stop screens sharing style names"), before it merged.
+
 Paths are relative to `crates/afm-engine/src/` unless they start with `crates/`, `app/`, `data/` or `tools/`. Ground's spec is `docs/design/ground.md`; each lane adds its section here.
 
 ## Quick answers
@@ -930,7 +932,7 @@ Measured on stand-in games against main bfbec55b; the reports and the table are 
 
 ## Lane S3: the school visit screen
 
-Board 3 (GR72, GR79) on lane G5's scene. Code: `app/ui/screens/groundvisit.js` and `.css` (every class `gv-`, the glass and rows of the school page's `gd-`); `people.js` hands a school visit scene to `gvScene` instead of the conversation page; `groundweek.js` opens a scene of yours from its slot.
+Board 3 (GR72, GR79) on lane G5's scene. Code: `app/ui/screens/groundvisit.js` and `.css` (every class `gv-`, the glass and rows of the school page's `grd-`); `people.js` hands a school visit scene to `gvScene` instead of the conversation page; `groundweek.js` opens a scene of yours from its slot.
 
 - **What it reads.** `people_scene` (the lines, the picks, the sign-in sheet, and its `ground` part), `ground_school` (its two colors, where its kids went, the head coach's first year), `ground_person` (the coach's face, his level, his standing with every staff, his record with you) and `ground_lead` (the new lead's blanks and the order the news went). It writes `people_answer` (a stop, a pick in his office), `people_hand` (the top bar's skip, with its result) and a typed line on live talks when a key is usable (`people_say`, only while the talk is in his office).
 - **The left column.** The stops in the order you play them, then the ones still open with the hour each would start (the sign-in sheet at the visit's first minute, then 60, 30 and 30 minutes, practice's 60 only on a day it is offered). A stop with no hours left reads "No time left for it". Under it, where the school's kids went (its first colleges, yours marked), from the school page's data.
@@ -942,7 +944,7 @@ Board 3 (GR72, GR79) on lane G5's scene. Code: `app/ui/screens/groundvisit.js` a
 
 ## Lane S6: the rival screen
 
-Board 6 (GR75, GR79) on lane G9's commands. Code: `app/ui/screens/groundrival.js` and `.css` (every class `rv-`, the glass and rows of the map's `gd-`, the topbar's `gp-stat`); the sidebar's Ground section gets "Rivals" after People. The page's data is `ground_rival_page` {man} (`lane_race.rs`); the list page reads `ground_rivals` and `ground_race`; the buttons write `ground_fight` and `ground_claim`.
+Board 6 (GR75, GR79) on lane G9's commands. Code: `app/ui/screens/groundrival.js` and `.css` (every class `rv-`, the glass and rows of the map's `grd-`, the topbar's `gpe-stat`); the sidebar's Ground section gets "Rivals" after People. The page's data is `ground_rival_page` {man} (`lane_race.rs`); the list page reads `ground_rivals` and `ground_race`; the buttons write `ground_fight` and `ground_claim`.
 
 - **Without a man**, Rivals lists the men working your areas, the most ground first (his program's color, his style, the two areas you share most with where he stands there), your commits in play (each with a "Call the family" button while the call is open) and the claims out there, open and settled.
 - **With a man**, the glass takes his program's two colors. Left: his drawn head (initials when he has none), his program and role, his areas, his style in a word and a line, his ground (how many head coaches are Home with him, his levels by area), his career and the visits your people saw. Middle: the race for each commit of yours his program is working, in signs, oldest first, numbered, each with its date and where it came from (`a sign-in sheet`, `a visit he took`, `an offer`), under it what the kid's coach tells you at your standing with him (`race::told`); then his open claim in the amber box with the day it settles and what it settles on, and your answers. Right: his ground on the state's map (his areas in his program's color, the dashed pipelines to his campus from the built pipelines, your commits he is in the race for numbered at their schools; a state picker when he works more than one), his history with you (staffs you shared, claims he made and how they settled, your commits he worked) and your men against him: each area he shares with you, your man on it, your level and his, both in words.

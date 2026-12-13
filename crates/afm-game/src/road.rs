@@ -74,7 +74,10 @@ fn fit(w: &World) -> Arc<HashMap<(u32, u8), [f64; 2]>> {
 pub fn seasons(w: &World, p: &Person, n: i32) -> Vec<(i32, u32, u8)> {
     use afm_engine::world::eligibility;
     let tier_now = tier_of(views::level_of(w, p));
-    let college_left = || eligibility::seasons_left(p, eligibility::division_of(p, &w.programs), w.year) as i32;
+    // His seasons left from the first season not yet counted against him
+    // (the next football year's from January 2 to the Super Bowl).
+    let next = eligibility::next_season(w);
+    let college_left = || eligibility::seasons_left(p, eligibility::division_of(p, &w.programs), next) as i32;
     (1..=n)
         .map(|k| {
             let season = w.year + k;
@@ -89,7 +92,7 @@ pub fn seasons(w: &World, p: &Person, n: i32) -> Vec<(i32, u32, u8)> {
                     }
                 }
                 Stage::College => {
-                    if k < college_left() {
+                    if season - next < college_left() {
                         1
                     } else {
                         2

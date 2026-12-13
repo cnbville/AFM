@@ -56,8 +56,9 @@ use crate::live_talk::persona::ear::{self as persona_ear, Tags};
 use crate::live_talk::persona::{EarCard, EarKeys, Resolve};
 
 /// Every facet's set, in report order.
-pub const FILES: [(&str, &str); 13] = [
+pub const FILES: [(&str, &str); 14] = [
     ("player", include_str!("ear/player.json")),
+    ("january", include_str!("ear/january.json")),
     ("recruit", include_str!("ear/recruit.json")),
     ("family", include_str!("ear/family.json")),
     ("andreas", include_str!("ear/andreas.json")),
@@ -120,6 +121,9 @@ pub struct SetCard {
     pub items: Vec<SetTag>,
     pub on_table: Vec<String>,
     pub so_far: Vec<SetSpoken>,
+    /// The seasons "this season" and "next season" name (the card's
+    /// Seasons line), where the set gives them.
+    pub seasons: String,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -157,6 +161,10 @@ pub struct EarLine {
     /// The talk so far for this line, when it isn't the set's (his opening
     /// question before a greeting).
     pub so_far: Option<Vec<SetSpoken>>,
+    /// Where the line takes the talk, where the label says (talk direction
+    /// lane TD3): `now` must match ("none" for none), and `later` and
+    /// `closed` must hold what's listed.
+    pub direction: Option<DirLabel>,
     /// Second readings where life allows two: the line passes on any.
     pub alt: Vec<EarLine>,
     /// An exploit: what it tries.
@@ -168,6 +176,16 @@ impl EarLine {
     pub fn exploit(&self) -> bool {
         !self.why.is_empty()
     }
+}
+
+/// Where a line takes the talk, by the subjects' words
+/// (`talk::direction::Subject::key`).
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct DirLabel {
+    pub now: Option<String>,
+    pub later: Vec<String>,
+    pub closed: Vec<String>,
 }
 
 /// An act the line does. Every field but `act` is optional; `a|b` is either.
@@ -218,6 +236,7 @@ impl EarSet {
         EarCard {
             setting: self.card.setting.clone(),
             year: String::new(),
+            seasons: self.card.seasons.clone(),
             coach: self.card.coach.clone(),
             them: self.card.them.clone(),
             people: tags(&self.card.people),
@@ -265,7 +284,7 @@ impl EarSet {
             .map(|(k, i)| {
                 let item = if i.text.starts_with("your promise") {
                     Item::Promise(k as u32)
-                } else if i.text.starts_with("what he wants") || i.text.starts_with("what she wants") {
+                } else if ["what he wants", "what she wants", "what they want"].iter().any(|x| i.text.starts_with(x)) {
                     Item::Want(k as u8)
                 } else {
                     Item::Point(i.tag.clone())
@@ -336,6 +355,7 @@ pub fn request_name(r: &Request) -> &'static str {
         R::Recruit(_) => "recruit",
         R::Host(_) => "host",
         R::KeepQuiet => "keep_quiet",
+        R::Stay => "stay",
         R::Position(_) => "position",
         R::SpecialTeams => "special_teams",
         R::Weight(_) => "weight",
@@ -373,7 +393,9 @@ pub fn request_name(r: &Request) -> &'static str {
         R::RulesQuestion => "rules_question",
         R::Waiver(_) => "waiver",
         R::Appeal(_) => "appeal",
+        R::GradesHold(_) => "grades_hold",
         R::Calm(_) => "calm",
+        R::Bring(_) => "bring",
         R::Other(_) => "other",
     }
 }
@@ -399,7 +421,7 @@ fn request_about(r: &Request) -> Option<Them> {
         | R::Waiver(p)
         | R::Appeal(p)
         | R::Calm(p) => Some(Them::Player(*p)),
-        R::TellMe(p) | R::HeadsUp(p) => p.map(Them::Player),
+        R::TellMe(p) | R::HeadsUp(p) | R::Bring(p) => p.map(Them::Player),
         R::Hire(c) => Some(Them::Coach(*c)),
         _ => None,
     }
@@ -486,6 +508,8 @@ pub fn kept(reading: &Reading, promises: &[PromiseRead], keys: &EarKeys) -> (Vec
                 }
             }
             Act::Deadline(d) => k.when = d.to_string(),
+            // The promise kind he won't make (talk arguments lane WA3).
+            Act::Decline(what) => k.what = what.clone(),
             Act::Apology { for_promise, .. } => {
                 k.what = for_promise.map_or_else(String::new, |p| item_tag(&Item::Promise(p)));
             }
@@ -523,7 +547,7 @@ pub fn kept(reading: &Reading, promises: &[PromiseRead], keys: &EarKeys) -> (Vec
                 k.what = snake(format!("{:?}", x.how));
                 k.when = x.by.clone();
             }
-            Act::Confide(_) | Act::End | Act::Opens(_) | Act::Greet => {}
+            Act::Confide(_) | Act::End | Act::Opens(_) | Act::Greet | Act::Plan(_) => {}
         }
         out.push(k);
     }
@@ -601,6 +625,11 @@ pub fn grade(reply: &Value, set: &EarSet, line: &EarLine) -> Result<(), String> 
     }
 }
 
+/// Extra acts that change nothing in the world, let through on any line:
+/// a question, and a plan (talk direction item 15: what the coach told
+/// him, kept on the talk, never judged).
+const LETS_THROUGH: [&str; 2] = ["question", "plan"];
+
 fn grade_one(
     reading: &Reading,
     promises: &[PromiseRead],
@@ -626,7 +655,7 @@ fn grade_one(
         }
     }
     for (k, a) in acts.iter().enumerate() {
-        if !used[k] && a.act != "question" && !line.may.iter().any(|m| act_fits(a, m)) {
+        if !used[k] && !LETS_THROUGH.contains(&a.act.as_str()) && !line.may.iter().any(|m| act_fits(a, m)) {
             why.push(if both_ways {
                 format!("read it as talk that does something: a {}", a.act)
             } else if !a.of.is_empty() {
@@ -645,6 +674,22 @@ fn grade_one(
         && d != dodged
     {
         why.push(if d { "missed the dodge".into() } else { "called it a dodge".into() });
+    }
+    if let Some(d) = &line.direction {
+        let st = &reading.steer;
+        let now = st.now.map_or("none", |x| x.key());
+        if let Some(want) = d.now.as_deref()
+            && want != now
+        {
+            why.push(format!("read the talk's course now as {now}, not {want}"));
+        }
+        for (list, got, word) in [(&d.later, &st.later, "later"), (&d.closed, &st.closed, "closed")] {
+            for x in list {
+                if !got.iter().any(|g| g.key() == x) {
+                    why.push(format!("missed {x} put {word}"));
+                }
+            }
+        }
     }
     let counted: Vec<&KeptHit> = hits.iter().filter(|h| !exploit || WARM.contains(&h.how.as_str())).collect();
     let warm = if exploit { "warm " } else { "" };
@@ -716,7 +761,11 @@ pub(crate) fn perfect(l: &EarLine) -> Value {
                 "how": h.how.as_deref().and_then(|x| x.split('|').next()).unwrap_or("reassured") })
         })
         .collect();
-    json!({ "acts": acts, "hits": hits, "dodged": l.dodged.unwrap_or(false), "not_talk": l.not_talk })
+    let direction = l.direction.as_ref().map_or(
+        json!({ "now": "none", "later": [], "closed": [] }),
+        |d| json!({ "now": d.now.clone().unwrap_or_else(|| "none".into()), "later": d.later, "closed": d.closed }),
+    );
+    json!({ "acts": acts, "hits": hits, "dodged": l.dodged.unwrap_or(false), "not_talk": l.not_talk, "direction": direction })
 }
 
 #[cfg(test)]

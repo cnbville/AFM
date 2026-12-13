@@ -890,7 +890,7 @@ pub fn start_interview(w: &mut World, c: usize, role: Role) -> Result<u32, Strin
     if !talks::spend(w, 2.0) {
         return Err("Your week is full: an interview takes two hours.".into());
     }
-    let mut s = Scene::new(Kind::Interview, w.today, format!("Interviewing {}", w.coaches[c].name));
+    let mut s = Scene::new(Kind::Interview, w.today, format!("Interviewing {} for {}", w.coaches[c].name, role.name()));
     s.a = c as u64;
     s.b = role_code(role);
     s.stops = false;
@@ -970,33 +970,32 @@ fn interview_facets(code: u32, role: Role) -> Vec<usize> {
     }
 }
 
+/// The interview opens with you (talk direction lane TD1, item 3: "a head
+/// coach interviewing a candidate leads"): the scene sets the room, and he
+/// says nothing before your first question. Before this he opened with a
+/// line from the bank (`staff.interview.open`, "I've studied your film.
+/// Here's how I'd run the linebackers.").
 fn interview_open(w: &mut World, s: &mut Scene) {
     let c = s.a as usize;
     let role = role_from(s.b);
     s.who.push(Who::Coach(c));
     let co = &w.coaches[c];
-    let spk = super::voice::Speaker::coach(w, c);
-    let mut f = super::voice::Facts::new();
-    f.set("role", role.name());
-    f.set("team", s.team.map_or(String::new(), |t| t.name(w)));
-    f.set("came_up", co.came_up.name());
+    // The job he's up for, beside his own (talk direction item 11): a
+    // receivers coach up for coordinator brings the coordinator's binder.
     s.narrate(format!(
-        "{} sits across from you with a binder he made for this job. {}",
+        "{} sits across from you with a binder he made for the {} job. {}",
         coach_link(w, c),
-        match co.job {
-            Some(j) => format!("He's {} at {} now.", j.role.name(), Team::from_employer(j.employer).link(w)),
-            None => "He's been out of work since the last carousel.".into(),
+        role.name(),
+        match (co.job, co.junior_now()) {
+            (Some(j), _) => format!("He's {} at {} now.", j.role.name(), Team::from_employer(j.employer).link(w)),
+            (None, Some(j)) => {
+                let post = j.post.name();
+                let a = if post.starts_with(['a', 'e', 'i', 'o', 'u']) { "an" } else { "a" };
+                format!("He's {a} {post} at {} now.", Team::from_employer(j.employer).link(w))
+            }
+            (None, None) => "He's been out of work since the last carousel.".into(),
         }
     ));
-    let name = co.name.clone();
-    let mut pen = scene::pen(w, s, 1);
-    let line = pen.line(&["staff.interview.open"], &spk, &f);
-    pen.put(w);
-    s.them(
-        &name,
-        if line.is_empty() { format!("I've studied your film. Here's how I'd run the {}.", role.name()) } else { line },
-        None,
-    );
     s.pick(60, "Ask about his scheme and how he'd use your players", "Ask", "calm", "The most telling question.");
     s.pick(61, "Ask how he'd handle your most difficult player", "Ask", "firm", "How he handles people.");
     s.pick(62, "Ask where he recruits and who he'd bring", "Ask", "calm", "His ties and his tree.");

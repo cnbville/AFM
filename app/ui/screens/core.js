@@ -698,7 +698,7 @@ function peekShow(a, x) {
   // A card with moves takes the mouse (bug 64); the rest let it pass.
   if (el.querySelector(".pk-moves")) el.classList.add("has-moves");
   // The depth card (depthview.js) is wide and its names are links.
-  if (el.querySelector(".dv-card")) el.classList.add("wide");
+  if (el.querySelector(".dvw-card")) el.classList.add("dvw-wide");
   document.body.appendChild(el);
   const r = a.getBoundingClientRect();
   const w = el.offsetWidth, h = el.offsetHeight;
@@ -707,7 +707,7 @@ function peekShow(a, x) {
   if (top + h > window.innerHeight - 12) top = r.top - h - 8;
   // The depth card never covers the cell it describes (the click on the cell
   // filters the page): it takes the side with more room and scrolls inside.
-  if (el.classList.contains("wide") && el.querySelector(".dv-card")) {
+  if (el.classList.contains("dvw-wide") && el.querySelector(".dvw-card")) {
     const above = r.top - 20, below = window.innerHeight - r.bottom - 20;
     const up = h > below && above > below;
     const room = Math.max(160, up ? above : below);
@@ -2285,7 +2285,7 @@ screens.player = async (a) => {
     : `<button class="st-btn glass" data-act="listadd" data-id="${p.id}" aria-pressed="false">${icon("star")} Add to my players</button>`;
   return `<div class="hero phero" style="--c1:${c[0]};--c2:${c[1] || c[0]}"><div class="art"></div><div class="jersey" aria-hidden="true">${esc(p.jersey != null ? p.jersey : p.pos)}</div>
     <div class="phero-in">${face({ ...p, colors: c }, 132)}<div class="copy">
-      <div class="st-label"><span class="pos" title="${esc(posHist || p.pos)}">${esc(p.pos)}</span> · ${esc(p.class)} · ${p.team ? logoIn(p.team) + teamA(p.team) : esc(p.where)}</div>
+      <div class="st-label"><span class="pos" title="${esc(posHist || p.pos)}">${esc(p.pos)}</span> · ${clsOf(p)} · ${p.team ? logoIn(p.team) + teamA(p.team) : esc(p.where)}</div>
       <h1>${esc(p.name)}${p.nick ? ` <span class="pnick" title="The name he goes by">“${esc(p.nick)}”</span>` : ""}</h1>
       <div class="meta"><span>Age <b>${p.age}</b></span><span><b>${esc(p.ht)}</b>, <b>${p.wt}</b> lb</span><span>${esc(p.home)}</span>${p.high_school ? `<span>${p.high_school_id != null ? `<a class="link team" data-go="team" data-kind="hs" data-id="${p.high_school_id}">${esc(hsName(p.high_school))}</a>` : esc(hsName(p.high_school))}</span>` : ""}${p.national ? `<span>${esc(p.national)} <span class="muted">U Sports, Canada</span></span>` : ""}${p.stars ? `<span>${stars(p.stars)}</span>` : ""}${p.status ? `<span class="st-pill live">${esc(p.status)}</span>` : ""}${lr}</div>${joinLine(p.joining)}
       <div class="st-actions">${heroMoves(p, listBtn)}${l7Stake(p)}${typeof l11Hunt === "function" ? l11Hunt(p) : ""}</div></div></div></div>
@@ -2350,7 +2350,7 @@ screens.compare = async (a) => {
   const ps = x.players;
   const attrs = new Map();
   ps.forEach((p, i) => p.groups.forEach((g) => g.attrs.forEach((t) => { const k = g.name + "|" + t.label; if (!attrs.has(k)) attrs.set(k, { g: g.name, label: t.label, key: t.key, reads: [] }); attrs.get(k).reads[i] = t.read; })));
-  const head = `<tr><th class="l"></th>${ps.map((p) => `<th class="l cmp-h">${face(p, 44)}<div>${playerLink(p.id, p.name)}<small>${esc(p.pos)} · ${esc(p.class)}${p.team ? " · " + esc(p.team.name) : ""}</small></div><button class="st-icon-btn" data-act="cmpdrop" data-id="${p.id}" aria-label="Take out">×</button></th>`).join("")}</tr>`;
+  const head = `<tr><th class="l"></th>${ps.map((p) => `<th class="l cmp-h">${face(p, 44)}<div>${playerLink(p.id, p.name)}<small>${esc(p.pos)} · ${clsOf(p)}${p.team ? " · " + esc(p.team.name) : ""}</small></div><button class="st-icon-btn" data-act="cmpdrop" data-id="${p.id}" aria-label="Take out">×</button></th>`).join("")}</tr>`;
   const row = (label, cells) => `<tr><td class="l">${label}</td>${cells.map((c) => `<td class="l">${c}</td>`).join("")}</tr>`;
   let body = row("Rating now", ps.map((p) => range(p.ovr, null, { p: p.id, k: "ovr" }))) + row("Your own read", ps.map((p) => yourRange(p.yours, undefined, { p: p.id, k: "ovr" }))) + row("Level rating", ps.map((p) => standing(p.level_rating, p.id))) + row("Size", ps.map((p) => `${esc(p.ht)}, ${p.wt} lb`)) + row("Age", ps.map((p) => p.age)) + row("Stars", ps.map((p) => stars(p.stars))) + (ps.some((p) => p.now) ? row("This season, so far", ps.map((p) => esc(p.now ? `${p.now_label.split(", so far")[0]}: ${p.now}` : ""))) : "") + row("Last season", ps.map((p) => esc(p.last ? `${p.last_label ? p.last_label.replace(" season", "") + ": " : ""}${p.last}` : "")));
   let g = null;
@@ -2484,7 +2484,7 @@ function tpKeys(t) {
   const k = t.key_players || [];
   if (!k.length) return "";
   const nfl = t.ref.kind === "nfl";
-  return `<div class="panel"><h2>Key players <small>who it leans on</small></h2><div class="tp-cards">${k.map((p) => `<div class="tp-pc"><div class="tp-pr">${tpRing(p.value)}<div>${playerLink(p.id, p.name)}<span>${esc(p.pos)} · ${nfl ? `age ${p.age}` : esc(p.class)}</span></div></div>${p.word ? `<div class="tp-rd">${esc(p.word)}<small>${esc(TP_WHOSE[p.whose] || "")}</small></div>` : ""}${p.line ? `<p>${esc(p.line)}${p.note ? ` ${esc(p.note)}` : ""}</p>` : ""}</div>`).join("")}</div></div>`;
+  return `<div class="panel"><h2>Key players <small>who it leans on</small></h2><div class="tp-cards">${k.map((p) => `<div class="tp-pc"><div class="tp-pr">${tpRing(p.value)}<div>${playerLink(p.id, p.name)}<span>${esc(p.pos)} · ${nfl ? `age ${p.age}` : clsOf(p)}</span></div></div>${p.word ? `<div class="tp-rd">${esc(p.word)}<small>${esc(TP_WHOSE[p.whose] || "")}</small></div>` : ""}${p.line ? `<p>${esc(p.line)}${p.note ? ` ${esc(p.note)}` : ""}</p>` : ""}</div>`).join("")}</div></div>`;
 }
 function tpUnits(t) {
   const u = t.units;
@@ -2753,7 +2753,7 @@ screens.myplayers = async () => {
     { k: "pos", t: "Pos", l: true },
     { k: "age", t: "Age" },
     { k: "level", t: "Level", l: true },
-    { k: "class", t: "Class", l: true, v: (r) => classRank(r.class) ?? r.class },
+    { k: "class", t: "Class", l: true, v: (r) => classRank(r.class) ?? r.class, f: (r) => clsOf(r) },
     { k: "team", t: "Team", l: true, f: (r) => (r.team ? teamChip(r.team, 18) : esc(r.where)), v: (r) => (r.team ? r.team.name : r.where) },
     { k: "stars", t: "Stars", f: (r) => stars(r.stars) },
     { k: "read", t: "Your read now", l: true, f: (r) => range(r.read, null, { p: r.id, k: "ovr" }), v: (r) => mid(r.read) },
@@ -2902,17 +2902,17 @@ function sandboxPanel(sb, nf, row) {
   const onOff = (act, on, k) => stToggle(`data-act="${act}"${k ? ` data-key="${esc(k)}"` : ""} data-v="${on ? "" : "1"}"`, on);
   const mark = sb.since ? ` This career is marked as a sandbox career since ${esc(sb.since)}, on its saves too; the mark stays when you turn it off.` : " Turning it on lifts every switch below and marks this career and its saves for good.";
   const groups = [...new Set(sb.switches.map((s) => s.group))];
-  const sw = groups.map((g) => `<h3 class="st-label sb-group">${esc(g)}</h3>${sb.switches.filter((s) => s.group === g).map((s) => row(esc(s.label), esc(s.what), onOff("sbsw", s.lifted, s.key))).join("")}`).join("");
+  const sw = groups.map((g) => `<h3 class="st-label sbx-group">${esc(g)}</h3>${sb.switches.filter((s) => s.group === g).map((s) => row(esc(s.label), esc(s.what), onOff("sbsw", s.lifted, s.key))).join("")}`).join("");
   const spared = (nf && nf.spared) || [];
   const list = spared.slice(0, 12).map((x) => `<div class="setrow"><div><b>${esc(x.date)}</b><small>${esc(x.at)}: ${esc(x.why)}</small></div></div>`).join("");
   const more = spared.length > 12 ? `<small class="muted">and ${spared.length - 12} more</small>` : "";
-  const kept = spared.length ? `<h3 class="st-label sb-group">Times no-fire kept you in a job (${spared.length})</h3>${list}${more}` : "";
+  const kept = spared.length ? `<h3 class="st-label sbx-group">Times no-fire kept you in a job (${spared.length})</h3>${list}${more}` : "";
   const max = isoAdd(sb.today, sb.jump_max);
   const min = isoAdd(sb.today, 1);
-  const jump = row("Jump to a date", "Every day plays as Continue plays it, with no stop for huge moments: your staff makes every call you leave, a live draft included. Up to two years at a time.", `<div class="sb-jump"><input type="date" class="ssel" min="${min}" max="${max}" value="${min}" aria-label="Day to jump to"${sb.on ? "" : " disabled"}><button class="st-btn small ${sb.on ? "primary" : "glass"}" data-act="sbjump"${sb.on ? "" : " disabled"}>Jump</button></div>`);
-  return `<div class="panel sandbox${sb.on ? " on" : ""}"><h2><span class="sb-title">Sandbox mode${sb.on ? ' <span class="st-pill gold">On</span>' : ""}</span> <small>for testing</small></h2>
+  const jump = row("Jump to a date", "Every day plays as Continue plays it, with no stop for huge moments: your staff makes every call you leave, a live draft included. Up to two years at a time.", `<div class="sbx-jump"><input type="date" class="ssel" min="${min}" max="${max}" value="${min}" aria-label="Day to jump to"${sb.on ? "" : " disabled"}><button class="st-btn small ${sb.on ? "primary" : "glass"}" data-act="sbjump"${sb.on ? "" : " disabled"}>Jump</button></div>`);
+  return `<div class="panel sandbox${sb.on ? " on" : ""}"><h2><span class="sbx-title">Sandbox mode${sb.on ? ' <span class="st-pill gold">On</span>' : ""}</span> <small>for testing</small></h2>
     ${row("Sandbox mode", `Lifts your own limits so you can test without them. Only yours: the AI programs, the AI clubs and the rest of the world play by the real rules.${mark}`, onOff("sandbox", sb.on))}
-    <div class="sb-switches"${sb.on ? "" : ' aria-disabled="true"'}>${sb.on ? "" : '<small class="muted">The switches apply while sandbox mode is on.</small>'}${sw}<h3 class="st-label sb-group">Calendar</h3>${jump}</div>${kept}</div>`;
+    <div class="sbx-switches"${sb.on ? "" : ' aria-disabled="true"'}>${sb.on ? "" : '<small class="muted">The switches apply while sandbox mode is on.</small>'}${sw}<h3 class="st-label sbx-group">Calendar</h3>${jump}</div>${kept}</div>`;
 }
 
 // ---------- search as a page (the palette is ⌘K) ----------
@@ -2972,7 +2972,7 @@ const CORE_MORE = {
   sbsw: async (el) => {
     const on = el.dataset.v === "1";
     // Lifting a switch with the mode off turns it on: the same question.
-    const box = el.closest(".sb-switches");
+    const box = el.closest(".sbx-switches");
     const off = box && box.getAttribute("aria-disabled") === "true";
     if (on && off && !(await sure("Turn on sandbox mode?", "Lifting a switch turns sandbox mode on. It lifts your own limits for testing; the AI and the world keep the real rules. This career is marked as a sandbox career, on its saves too, even after you turn it off.", "Turn it on"))) return;
     try {
@@ -2982,7 +2982,7 @@ const CORE_MORE = {
     } catch (e) { toast(e.message); }
   },
   sbjump: async (el) => {
-    const box = el.closest(".sb-jump");
+    const box = el.closest(".sbx-jump");
     const until = box && box.querySelector("input").value;
     if (!until) return toast("Pick a day to jump to.");
     const room = document.createElement("div");

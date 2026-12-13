@@ -59,7 +59,10 @@ os.makedirs(D, exist_ok=True)
 BASE = "https://github.com/nflverse/nflverse-data/releases/download"
 NFLDATA = "https://raw.githubusercontent.com/nflverse/nfldata/master/data"
 YEARS = list(range(2021, 2026))
-PART_YEARS = [2022, 2023, 2024]
+# Participation's pressure flag: 2022's file flags no sack as pressured (2023-25
+# flag 99.9% of them), so it mixed two counts across passer seasons and nearly
+# doubled the spread under pressure (QB under pressure lane, 2026-12-11).
+PART_YEARS = [2023, 2024, 2025]
 DRAFT_YEARS = (2011, 2025)
 
 # Proposed, not confirmed: the worth of one yard in expected points, between the
@@ -160,7 +163,7 @@ pts["breakup"] = r(pts["completion"] - pts["incompletion"], 3)
 pts["interception_against_incompletion"] = r(pts["incompletion"] - pts["interception"], 3)
 charted = dropbacks.merge(part, on=["game_id", "play_id"], how="inner")
 charted = charted[charted.was_pressure.notna()].copy()
-charted["pressured"] = charted.was_pressure.astype(str).str.lower().eq("true")
+charted["pressured"] = charted.was_pressure.astype(str).str.lower().eq("true") | (charted.sack == 1)
 clean = charted[~charted.pressured]
 pressured = charted[charted.pressured]
 pts["clean_dropback"] = mean(clean.epa)
@@ -231,10 +234,15 @@ for name, df in (("scrambles", dropbacks[dropbacks.qb_scramble == 1]),
     m = qb[["season", "qb", "games"]].merge(g, on=["season", "qb"], how="left").fillna({"size": 0, "sum": 0, "var": 0})
     t, o = sd_true(m["sum"] / m.games, m["size"] * m["var"] / m.games ** 2)
     step("QB", name, t, "EPA a game", 1.0, 1.0, len(m), "QB, 300+ dropbacks", observed=o)
-sp = ab_real["qb_sacks_per_pressure"]
-step("QB", "sacks_under_pressure", sp["sd_true"], "sacks a pressure", pressured_a_game,
-     -(pts["sack"] - pressured[pressured.sack == 0].epa.mean()), sp["n"], sp["min_sample"],
-     note="spread from ab_real.json; a sack against a pressured dropback that is not one")
+# Sacks a pressured dropback on the same pressure as the count a game (it took
+# ab_real.json's spread on PFR's narrower pressure, against this count).
+g = per_play(pressured.assign(sk=pressured.sack.astype(float)), "qb", 1, "sk").merge(charted_qb, on=["season", "qb"])
+g = g[g["all"] >= 250]
+t, o = sd_true(g.m, g.v / g.n)
+step("QB", "sacks_under_pressure", t, "sacks a pressure", pressured_a_game,
+     -(pts["sack"] - pressured[pressured.sack == 0].epa.mean()), len(g),
+     f"QB, 250+ charted dropbacks {PART_YEARS[0]}-{PART_YEARS[-1]}",
+     note="a sack against a pressured dropback that is not one", observed=o)
 
 backs = designed[[k not in qbs for k in zip(designed.season, designed.rusher_player_id)]]
 rb = per_play(backs, "rusher_player_id", 100).rename(columns={"rusher_player_id": "id"})

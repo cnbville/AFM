@@ -8,12 +8,13 @@
 .hp-name:hover, .hp-name:focus-visible { text-decoration-color: currentColor; outline: none; }
 .hp-term { cursor: help; text-decoration: underline dotted; text-decoration-color: color-mix(in oklab, currentColor 45%, transparent); text-underline-offset: 3px; }
 .hp-term:hover, .hp-term:focus-visible { text-decoration-color: currentColor; outline: none; }
+
+/* every screen: the help marks any screen's words carry (data-h3, data-h8).
+   H8: a stat's name, dotted on hover; a header that sorts keeps its pointer. */
 [data-h3] { cursor: help; }
-/* H8: a stat's name, dotted on hover; a header that sorts keeps its pointer. */
 [data-h8] { text-decoration: underline dotted transparent; text-underline-offset: 3px; transition: text-decoration-color .15s; }
 [data-h8]:hover, [data-h8]:focus-visible { text-decoration-color: currentColor; outline: none; }
 [data-h8]:not([data-sort]):not(button) { cursor: help; }
-[data-h8] .dt-sort { text-decoration: inherit; }
 [data-h3]:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 6px; }
 
 /* ---------- the cards ---------- */
@@ -26,8 +27,6 @@
 .hp-card .hp-else .st-label { display: inline-block; margin-right: 6px; }
 .hp-card .hp-above { padding: 7px 10px; border-radius: 10px; background: var(--sl-row); color: var(--fg); font-weight: 600; }
 .rr-card .hp-chg { display: flex; flex-direction: column; gap: 4px; padding-top: 8px; border-top: 1px solid var(--sl-line); }
-.rr-card .hp-chg .rr-top b.up { color: var(--sl-gold); }
-.rr-card .hp-chg .rr-top b.down { color: var(--sl-bad); }
 .rr-card .hp-chg ul { margin: 0; padding-left: 16px; font-size: 12px; line-height: 1.45; }
 .rr-card .hp-chg .link { font-size: 12px; align-self: flex-start; }
 

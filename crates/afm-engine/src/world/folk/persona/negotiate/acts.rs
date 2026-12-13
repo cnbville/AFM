@@ -78,6 +78,10 @@ fn reports(w: &mut World, i: usize) -> Option<String> {
 
 impl Acting for Doing<'_> {
     fn willing(&self, w: &World, him: Them, ask: &Request) -> Willing {
+        self.willing_given(w, him, ask, 0.0)
+    }
+
+    fn willing_given(&self, w: &World, him: Them, ask: &Request, put_up: f64) -> Willing {
         match (him, ask, client(self.facet)) {
             (Them::Agent(_), Request::GiveNumber, Some(_)) => Willing::Yes,
             // An agent has to take every offer to his client (real).
@@ -118,7 +122,7 @@ impl Acting for Doing<'_> {
                     Willing::No
                 }
             }
-            _ => self.base.willing(w, him, ask),
+            _ => self.base.willing_given(w, him, ask, put_up),
         }
     }
 

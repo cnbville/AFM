@@ -535,11 +535,13 @@ pub fn read_words(w: &World, c: usize, f: usize) -> &'static str {
     }
 }
 
-/// The scene's note under a coach's answer on his scheme or his
-/// recruiting: what your staff makes of it, for you, never in his mouth.
+/// The scene's note under a coach's answer on his scheme, his recruiting
+/// or his own coaching (talk direction lane TD6: each thing he named):
+/// what your staff makes of it, for you, never in his mouth.
 pub fn read_note(w: &World, c: usize, topic: Topic) -> Option<String> {
     let name = &w.coaches.get(c)?.name;
     match topic {
+        Topic::Character if !super::office::refs::giving(w, Them::Coach(c)) => super::talk::own_coaching::note(w, c),
         Topic::Scheme => Some(format!("Your staff's read of {name}'s scheme: {}.", read_words(w, c, 8))),
         Topic::Recruiting => Some(format!(
             "Your staff's read of {name}'s recruiting: {}; his network: {}.",

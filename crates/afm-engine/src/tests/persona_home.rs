@@ -67,6 +67,9 @@ fn a_man_who_doesnt_trust_you_keeps_to_the_surface() {
     let d = home::depth(&w, him);
     assert!(d <= Layer::Feelings, "{d:?}");
     let said = home::answer(&w, him, "Tell me about yourself", home::Asked::default());
-    assert!(!said.released.is_empty() && said.released.len() <= 3, "{said:?}");
+    // His to pick from (talk direction lane TD5): what he'd tell readily
+    // is at most three, what's on his card at most six.
+    assert!(!said.new.is_empty() && said.new.len() <= home::SHARE_MAX, "{said:?}");
+    assert!(said.most >= 1 && said.most <= 3 && said.released.is_empty(), "{said:?}");
     assert!(said.new.iter().all(|(k, _)| *k < 40), "never his troubles unasked: {said:?}");
 }

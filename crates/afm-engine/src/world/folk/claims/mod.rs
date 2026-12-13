@@ -302,6 +302,13 @@ pub fn roster(w: &World, team: Team) -> Vec<Sheet> {
     team.roster(w).into_iter().map(|i| player_with(&r, i)).collect()
 }
 
+/// The sheets for a room of men (group meetings GM2's open floor), one
+/// pass over the world, in the order given.
+pub fn players(w: &World, men: &[usize]) -> Vec<Sheet> {
+    let r = Reader::new(w);
+    men.iter().map(|&i| player_with(&r, i)).collect()
+}
+
 fn player_with(r: &Reader, i: usize) -> Sheet {
     let m = Man::of(r.w, i);
     let mut points = Vec::new();

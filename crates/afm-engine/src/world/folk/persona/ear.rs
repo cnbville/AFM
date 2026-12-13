@@ -58,11 +58,16 @@ pub enum ActKind {
     /// A hello, "nice to meet you", "how you doing", welcome: the small
     /// talk people open with (personal talk, first meetings).
     Greet,
+    /// You won't make him a promise you can't keep (talk arguments item 8).
+    Decline,
     /// One of the game's own actions, said in the talk (talk replies item
     /// 13): a project, a focus, a depth chart spot, a move a screen makes.
     /// The game's side reads and runs it (`afm-game`, `persona::actions`);
     /// it never reaches the turn as an `Act`.
     Do,
+    /// What you mean to do with the team or with his work, said as a plan,
+    /// not a commitment to what he'll get (talk direction item 15).
+    Plan,
 }
 
 /// What you can show (5.1): only real things.
@@ -166,6 +171,17 @@ pub enum Act {
     /// A hello or a little small talk before anything else: never a dodge
     /// of his question (personal talk, first meetings).
     Greet,
+    /// You won't make him a promise you can't keep (talk arguments item 8):
+    /// the kind you won't promise in the promise act's words (`start`,
+    /// `role`, `early_chance`...), empty when you named none. The game
+    /// judges whether you could have backed it (`talk::honest`).
+    Decline(String),
+    /// What you mean to do with the team or with his work (the scheme, his
+    /// training, a job you want him to take on), in a few words (talk
+    /// direction item 15). He keeps it as what you told him and expects
+    /// it, but it is never judged as a promise: real players hold a coach
+    /// to what he said they'd get, not to his plans.
+    Plan(String),
 }
 
 /// How a line changes a promise you made him.
@@ -228,6 +244,8 @@ impl Act {
             Act::Amend(_) => ActKind::Amend,
             Act::Opens(_) => ActKind::Opens,
             Act::Greet => ActKind::Greet,
+            Act::Decline(_) => ActKind::Decline,
+            Act::Plan(_) => ActKind::Plan,
         }
     }
 }
@@ -287,6 +305,11 @@ pub enum How {
     /// `talk::leverage::judge`). Set by the game, never by the ear: it costs
     /// no trust, and it hits home.
     Pressed,
+    /// Straight with him: a hard truth about your own program or his place
+    /// in it, on a want of his, that the world backs (talk arguments item
+    /// 8, `talk::honest`). Set by the game, never by the ear: it is the
+    /// chip's "be straight", no pull and no trust lost.
+    Straight,
 }
 
 /// One hit: which real item, how, and on whom in the room.
@@ -327,6 +350,12 @@ pub struct Reading {
     /// or groans, `crowd::sounds`).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub joke: bool,
+    /// Where your line takes the talk (talk direction lane TD3, item 1):
+    /// what to talk about now, what waits for later, what's closed. Beside
+    /// the acts, since "tell me about you before the technical stuff" asks
+    /// a question and sets the talk's course at once.
+    #[serde(skip_serializing_if = "super::talk::direction::Steer::is_empty")]
+    pub steer: super::talk::direction::Steer,
 }
 
 /// A hit as the game sized it, from how much the item weighs for him and
@@ -423,6 +452,29 @@ pub struct Say {
     /// why, the jab beside it, his take on a promise and what is still open
     /// for him. The voice says it in its own words, never as stock lines.
     pub weighed: Vec<String>,
+    /// What he could tell you of his life this turn, his to pick (talk
+    /// direction lane TD5, item 9): the game's decisions stay in `released`;
+    /// these are kept as told only once he has said them
+    /// (`store::tell`), so what he leaves out stays his to tell another day.
+    pub could: Vec<Could>,
+    /// About how many of them he'd tell at once, by his openness
+    /// (`home::how_many`): the voice's guide, and what is kept when the
+    /// voice can't say which it used.
+    pub most: u8,
+    /// What he knows of the men this line named that he can speak to if it
+    /// comes up, never recite (NIL item 3, Cain 2026-12-12): a staff man's
+    /// read of a player's deal off his own staff's books.
+    pub on_hand: Vec<String>,
+}
+
+/// One thing he could tell you of his life (talk direction lane TD5): who
+/// would tell it (his mother's life is hers, lane WA2), its kind and its
+/// words.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Could {
+    pub who: Them,
+    pub key: u16,
+    pub words: String,
 }
 
 /// What the game made of an argument (talk arguments, items 1 to 5, lane
@@ -588,6 +640,18 @@ pub struct Turn {
     pub reworked: Vec<(u32, crate::world::folk::talks::PAct, Option<f32>)>,
     /// You didn't answer the question his last line asked (5.4).
     pub dodged: bool,
+    /// Your line pushed your own business past the lead of a man who leads
+    /// the talk and holds more of the power (talk direction lane TD1, item
+    /// 4): a little trust, once a talk (`lead::PAST_LEAD`).
+    pub past_lead: bool,
+    /// He said his first words, held while you led the talk in, on this
+    /// line (talk direction lane TD1, `Scene::held`).
+    pub held: bool,
+    /// The talk's direction after this line (talk direction lane TD3, item
+    /// 2): the store keeps it, the card says it.
+    pub direction: super::talk::direction::Kept,
+    /// Where this line took the talk, as the ear read it ("Heard as").
+    pub steered: super::talk::direction::Steer,
     /// The first line only said hello before his question: no act and
     /// nothing of anyone's touched. His question waits for the next line
     /// (`store::Open::greeted`).
@@ -596,9 +660,6 @@ pub struct Turn {
     pub committed: Vec<(crate::world::folk::commit::Commitment, crate::world::folk::commit::Took)>,
     /// How each man in the room took your manner (coach voice), sized.
     pub manner: Vec<(Them, super::manner::Took)>,
-    /// What he told you about his life for the first time this line
-    /// (personal talk, item 7): by kind, with its words.
-    pub shared: Vec<(u16, String)>,
     /// Something personal landed this line (item 8).
     pub personal: bool,
     /// He went short on his troubles, asked too soon.
@@ -633,6 +694,30 @@ pub struct Turn {
     /// desk makes it in `apply`, after "Heard as" is read (talk arguments,
     /// fixed along the way 2).
     pub pledged: Vec<String>,
+    /// Honesty that costs you (talk arguments item 8, `talk::honest`): each
+    /// kind the line was straight in, and who it lifts (each once a kind a
+    /// year), made real in `apply`.
+    pub honest: Vec<super::talk::honest::Straight>,
+    /// How the one who answers feels about what you just said (talk
+    /// direction item 8, lane TD4): this line's feeling, or one an earlier
+    /// line left that is still the stronger (`talk::feel::felt`).
+    pub felt: Option<super::talk::feel::Felt>,
+    /// Each plan this line told him, in its own words (talk direction item
+    /// 15): kept on the talk's settled list as what you told him, never a
+    /// promise ("Heard as" says so).
+    pub planned: Vec<String>,
+    /// Each promise this line made him, in words with its season and its
+    /// condition, as it will be logged (the bug of 2026-12-12): "Heard as"
+    /// names it.
+    pub promised_words: Vec<String>,
+    /// Each promise this line said again, in words: one he holds from you
+    /// already, so nothing new is made ("Heard as": "a promise you've
+    /// already made"; Hayden Sowder II's transfer call, 2026-12-12).
+    pub repeated: Vec<String>,
+    /// Your yes (true) or no (false) to what he asked for on his last line
+    /// when no counter or room question was on the table (talk direction
+    /// item 25): "Heard as" names it.
+    pub replied: Option<bool>,
 }
 
 /// The game's side of a line (lane N4).

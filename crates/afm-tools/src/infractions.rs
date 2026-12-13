@@ -15,8 +15,12 @@
 //! II acts out within four years and of mistakes within one, and the
 //! office's share beside the real self-reports. Lane IF4's rows are the
 //! offices by level and what the schools did with their leads (reported,
-//! sat on, waiting for you) and the head coaches' cover-ups. It only reads: no world
-//! plays differently for it.
+//! sat on, waiting for you) and the head coaches' cover-ups. Lane IF5's rows
+//! are the college case: cases by stage, path and class, the months to a
+//! decision and the days to a Level III letter, probation and show-cause
+//! years, suspensions, vacated wins, players held out, visit and call
+//! limits, and the Commission's warnings, referrals and rulings. It only
+//! reads: no world plays differently for it.
 
 use afm_engine::calendar::Date;
 use afm_engine::calendar::infractions::{self as book, Body};
@@ -122,7 +126,42 @@ pub struct Measure {
     /// Leads that reached a body, and those the school itself reported.
     pub to_body: usize,
     pub self_reported: usize,
+    /// Lane IF5, the college desks: the NCAA's cases by where they stand
+    /// (`STAGES`), Level I and II decisions by level and class (Level I
+    /// aggravated, standard, mitigated, then Level II), by path (`PATHS`),
+    /// the mean months from opening to a Level I or II decision and days to
+    /// a Level III letter, probation and show-cause years by level, head
+    /// coach suspensions, vacated wins, players ruled out, visit cuts and
+    /// call bans; the Commission's warnings, referrals and its own rulings.
+    pub stages: [usize; STAGES.len()],
+    pub classes: [usize; 6],
+    pub paths: [usize; PATHS.len()],
+    pub months_to_decision: f64,
+    pub days_to_letter: f64,
+    pub probation_years: [f64; 2],
+    pub show_cause_by_level: [f64; 2],
+    pub suspensions: usize,
+    pub vacated_wins: u32,
+    pub ineligible: usize,
+    pub visit_cuts: usize,
+    pub call_bans: usize,
+    pub warnings: usize,
+    pub referrals: usize,
+    pub commission_rulings: usize,
 }
+
+/// Where an NCAA case at the college desks stands.
+pub const STAGES: [&str; 6] = [
+    "investigating",
+    "notice out",
+    "on its path",
+    "Level III letters",
+    "Level I and II decided",
+    "closed, nothing proven",
+];
+
+/// A case's path.
+pub const PATHS: [&str; 4] = ["negotiated", "summary disposition", "written record", "contested hearing"];
 
 /// The office's levels, as the support departments pay them.
 pub const OFFICE_LEVELS: [&str; 6] = ["Power 4", "Group of 5", "FCS", "Division II and below", "Division III", "NFL"];
@@ -212,7 +251,7 @@ pub fn measure(w: &World) -> Measure {
     let yours = w.seat.and_then(|s| (s.level == afm_engine::calendar::Level::College).then_some(s.program).flatten());
     let mut cases: Vec<CaseRow> = Vec::new();
     for j in 0..w.programs.len() {
-        for c in inf::booster_cases(w, j) {
+        for c in inf::booster_cases(w, j).filter(|c| c.ruled) {
             cases.push(CaseRow {
                 year: c.year,
                 program: j,
@@ -251,8 +290,97 @@ pub fn measure(w: &World) -> Measure {
         acts: w.infractions.acts.len(),
         acts_out: w.infractions.acts.iter().filter(|a| a.out.is_some()).count(),
         all_cases: w.infractions.cases.len(),
-        ..acts_of(w)
+        ..desks_of(w)
     }
+}
+
+/// Lane IF5's rows: the college desks' cases.
+fn desks_of(w: &World) -> Measure {
+    use afm_engine::calendar::infractions::Grade;
+    use afm_engine::world::infractions::case::{Class, Path, Stage};
+    let mut m = acts_of(w);
+    let (mut months, mut decided, mut days, mut letters) = (0.0, 0usize, 0.0, 0usize);
+    let mut prob = [(0.0, 0usize); 2];
+    let mut sc = [(0.0, 0usize); 2];
+    for c in &w.infractions.cases {
+        let Some(s) = c.steps.as_ref() else { continue };
+        if c.forum == inf::Forum::Rules(Body::Commission) {
+            for p in &c.penalties {
+                match p {
+                    inf::Penalty::Warning => m.warnings += 1,
+                    inf::Penalty::Referral => m.referrals += 1,
+                    _ => {}
+                }
+            }
+            if c.ruled && !c.penalties.iter().any(|p| matches!(p, inf::Penalty::Warning | inf::Penalty::Referral)) {
+                m.commission_rulings += 1;
+            }
+            continue;
+        }
+        let k = match (s.stage, s.grade) {
+            (Stage::Investigation, _) => 0,
+            (Stage::Allegations, _) => 1,
+            (Stage::Resolution, _) => 2,
+            (Stage::Letter, _) | (Stage::Decided, Some(Grade::LevelIII | Grade::Secondary)) => 3,
+            (Stage::Decided, _) => 4,
+            (Stage::Closed, _) => 5,
+        };
+        m.stages[k] += 1;
+        if k == 3
+            && c.ruled
+            && let (Some(o), Some(d)) = (c.opened, c.decided)
+        {
+            days += o.days_to(d) as f64;
+            letters += 1;
+        }
+        if k != 4 {
+            continue;
+        }
+        let one = matches!(s.grade, Some(Grade::LevelI | Grade::Major));
+        let l = if one { 0 } else { 1 };
+        let class = match s.class {
+            Some(Class::Aggravated) => 0,
+            Some(Class::Mitigated) => 2,
+            _ => 1,
+        };
+        m.classes[l * 3 + class] += 1;
+        if let Some(p) = s.path {
+            m.paths[match p {
+                Path::Negotiated => 0,
+                Path::Summary => 1,
+                Path::Written => 2,
+                Path::Hearing => 3,
+            }] += 1;
+        }
+        if let (Some(o), Some(d)) = (c.opened, c.decided) {
+            months += o.days_to(d) as f64 / 30.44;
+            decided += 1;
+            if let Some(p) = s.probation {
+                prob[l].0 += d.days_to(p) as f64 / 365.25;
+                prob[l].1 += 1;
+            }
+        }
+        for p in &c.penalties {
+            match p {
+                inf::Penalty::ShowCause { years, .. } => {
+                    sc[l].0 += *years as f64;
+                    sc[l].1 += 1;
+                }
+                inf::Penalty::Suspension { .. } => m.suspensions += 1,
+                inf::Penalty::Vacated { wins, .. } => m.vacated_wins += wins,
+                inf::Penalty::Ineligible { .. } => m.ineligible += 1,
+                inf::Penalty::Visits { .. } => m.visit_cuts += 1,
+                inf::Penalty::Calls { .. } => m.call_bans += 1,
+                _ => {}
+            }
+        }
+    }
+    let mean = |x: (f64, usize)| if x.1 > 0 { x.0 / x.1 as f64 } else { 0.0 };
+    m.months_to_decision = mean((months, decided));
+    m.days_to_letter = mean((days, letters));
+    m.probation_years = [mean(prob[0]), mean(prob[1])];
+    m.show_cause_by_level = [mean(sc[0]), mean(sc[1])];
+    m
 }
 
 /// Lane IF2's rows: every act in the store by rule, level, who and era.
@@ -663,6 +791,38 @@ pub fn world_text(m: &Measure, r: &serde_json::Value) -> String {
         "- leads to an office: {} it found itself, {} told to it; reported {}, sat on {}, waiting for you {}; cover-ups {}",
         m.office_found, m.office_told, m.reported, m.kept, m.waiting, m.cover_ups
     );
+    let _ = writeln!(s, "\n## The college case (lane IF5)");
+    let by: Vec<String> =
+        STAGES.iter().zip(m.stages).filter(|&(_, n)| n > 0).map(|(name, n)| format!("{name} {n}")).collect();
+    let _ = writeln!(s, "- NCAA cases: {}", if by.is_empty() { "none".into() } else { by.join(", ") });
+    let _ = writeln!(
+        s,
+        "- Level I decided: {} aggravated, {} standard, {} mitigated; Level II: {}, {}, {}",
+        m.classes[0], m.classes[1], m.classes[2], m.classes[3], m.classes[4], m.classes[5]
+    );
+    let by: Vec<String> =
+        PATHS.iter().zip(m.paths).filter(|&(_, n)| n > 0).map(|(name, n)| format!("{name} {n}")).collect();
+    let _ = writeln!(s, "- paths: {}", if by.is_empty() { "none".into() } else { by.join(", ") });
+    let _ = writeln!(
+        s,
+        "- {:.1} months from opening to a Level I or II decision; {:.0} days to a Level III letter",
+        m.months_to_decision, m.days_to_letter
+    );
+    let _ = writeln!(
+        s,
+        "- probation {:.1} years at Level I, {:.1} at Level II; show-cause {:.1} and {:.1}",
+        m.probation_years[0], m.probation_years[1], m.show_cause_by_level[0], m.show_cause_by_level[1]
+    );
+    let _ = writeln!(
+        s,
+        "- head coaches suspended {}, wins vacated {}, players ruled out {}, visit cuts {}, call bans {}",
+        m.suspensions, m.vacated_wins, m.ineligible, m.visit_cuts, m.call_bans
+    );
+    let _ = writeln!(
+        s,
+        "- the Commission: {} warning letters, {} referred to the NCAA, {} rulings of its own",
+        m.warnings, m.referrals, m.commission_rulings
+    );
     let _ = writeln!(s, "\n## Beside real");
     let fb = &r["ncaa"]["football_cases_a_year"];
     let real_fb = (f(fb, &["2023-24"]) + f(fb, &["2024-25"])) / 2.0;
@@ -712,10 +872,60 @@ pub fn world_text(m: &Measure, r: &serde_json::Value) -> String {
         "- willful Level I and II acts out within four years: world {:.0}%, proposed about half (never countable in real life)",
         share(m.serious_out, m.serious_old)
     );
+    let c25 = &r["ncaa"]["calendar_2025"];
+    let l1 = (m.classes[0] + m.classes[1] + m.classes[2]) as f64;
+    let l2 = (m.classes[3] + m.classes[4] + m.classes[5]) as f64;
+    let _ = writeln!(
+        s,
+        "- Level I and II decisions a year, FBS and FCS with every rule (lane IF5): world {:.2}, real football about {real_fb:.1} in all divisions",
+        (l1 + l2) / years
+    );
+    let negotiated = f(c25, &["d1_paths", "negotiated"]);
+    let paths_real = negotiated
+        + f(c25, &["d1_paths", "summary_disposition"])
+        + f(c25, &["d1_paths", "written_record"])
+        + f(c25, &["d1_paths", "contested_hearing"]);
+    let _ = writeln!(
+        s,
+        "- negotiated: world {:.0}% of decisions with a path, real {:.0}% (Division I, 2025)",
+        share(m.paths[0], m.paths.iter().sum()),
+        100.0 * negotiated / paths_real.max(1.0)
+    );
+    let _ = writeln!(
+        s,
+        "- mitigated: world {:.0}% at Level I and {:.0}% at Level II, real {:.0}% and {:.0}% (2024-25)",
+        share(m.classes[2], l1 as usize),
+        share(m.classes[5], l2 as usize),
+        100.0 * f(a, &["level_i", "mitigated"]) / f(a, &["level_i", "decisions"]).max(1.0),
+        100.0 * f(a, &["level_ii", "mitigated"]) / f(a, &["level_ii", "decisions"]).max(1.0)
+    );
+    let _ = writeln!(
+        s,
+        "- probation: world {:.1} and {:.1} years, real {:.1} and {:.1}; show-cause world {:.1} and {:.1}",
+        m.probation_years[0],
+        m.probation_years[1],
+        f(a, &["level_i", "probation_years_avg"]),
+        f(a, &["level_ii", "probation_years_avg"]),
+        m.show_cause_by_level[0],
+        m.show_cause_by_level[1]
+    );
+    let opened = (m.stages[4] + m.stages[5]) as f64;
+    let _ = writeln!(
+        s,
+        "- investigations closed with nothing proven: world {:.0}%, real {:.0}% of Division I cases (2025, every sport, some sent on as Level III)",
+        if opened > 0.0 { 100.0 * m.stages[5] as f64 / opened } else { 0.0 },
+        100.0 * f(c25, &["d1_cases_closed_without_allegations"]) / f(c25, &["d1_cases_opened"]).max(1.0)
+    );
+    let _ = writeln!(
+        s,
+        "- days to a Level III letter: world {:.0}, real {:.0} (2024-25)",
+        m.days_to_letter,
+        f(&r["ncaa"]["annual_2024_25"]["level_iii"], &["days_avg"])
+    );
     let after = m.cases.iter().filter(|c| c.year >= 2025).count();
     let _ = writeln!(
         s,
-        "\nWhy: the built cases still come only from payments to recruits (a donor's since lane IF2). Cash nearly stops when NIL starts (July 2021) and comes back at half from July 2025, so {after} cases come from 2025 on; real enforcement kept deciding about the same number a year, with tampering, betting and NIL in place of booster cash. Since lane IF3 a payment comes out through the men who know of it (or the press, the law, a rival) and the NCAA's case opens on a lead that holds up; the other acts come out as leads. Since lane IF4 a lead to a school's compliance office reaches the NCAA only when the school reports it (a Level III slip right away, a bigger break when the head coach says so), and the offices find slips themselves; the case (IF5) still waits."
+        "\nWhy: the built cases still come only from payments to recruits (a donor's since lane IF2). Cash nearly stops when NIL starts (July 2021) and comes back at half from July 2025, so {after} cases come from 2025 on; real enforcement kept deciding about the same number a year, with tampering, betting and NIL in place of booster cash. Since lane IF3 a payment comes out through the men who know of it (or the press, the law, a rival) and the NCAA's case opens on a lead that holds up; the other acts come out as leads. Since lane IF4 a lead to a school's compliance office reaches the NCAA only when the school reports it (a Level III slip right away, a bigger break when the head coach says so), and the offices find slips themselves. Since lane IF5 every lead the NCAA or the Commission takes up runs as a case: a Level III letter in weeks, or an investigation that closes or brings a notice, a path and a decision with its level, class and penalties."
     );
     s
 }

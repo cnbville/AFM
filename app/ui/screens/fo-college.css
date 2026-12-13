@@ -151,7 +151,6 @@
 .fc-ib { width: 24px; height: 24px; border-radius: 8px; border: 0; background: var(--fill-1); color: var(--fg2); font-size: 10px; display: inline-grid; place-items: center; padding: 0; }
 .fc-ib:hover { background: var(--fill-2); color: var(--fg); }
 .fc-ib.on { color: var(--gold); background: color-mix(in oklab, var(--gold) 16%, transparent); }
-.st-table td .st-btn.small { padding: 4px 10px; font-size: 12px; border-radius: 9px; }
 .fc-search { border: 1px solid var(--hair); background: var(--fill-1); color: var(--fg); border-radius: 999px; padding: 6px 14px; font: inherit; font-size: 12.5px; width: 180px; outline: none; }
 .fc-search:focus { border-color: var(--edge); background: var(--fill-2); }
 
@@ -161,10 +160,10 @@
 .fc-week small { color: var(--fg3); font-size: 11px; }
 .fc-week > div { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
 .fc-week i, .fc-legend i { display: grid; place-items: center; height: 20px; border-radius: 5px; font-style: normal; font-size: 10px; font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, 0.85); }
-.p-contact { background: color-mix(in oklab, var(--good) 52%, #10301a); }
-.p-evaluation { background: color-mix(in oklab, var(--gold) 45%, #2a2008); }
-.p-quiet { background: rgba(120, 150, 210, 0.35); }
-.p-dead { background: rgba(255, 255, 255, 0.07); color: var(--fg3) !important; }
+.fc-p-contact { background: color-mix(in oklab, var(--good) 52%, #10301a); }
+.fc-p-evaluation { background: color-mix(in oklab, var(--gold) 45%, #2a2008); }
+.fc-p-quiet { background: rgba(120, 150, 210, 0.35); }
+.fc-p-dead { background: rgba(255, 255, 255, 0.07); color: var(--fg3) !important; }
 .fc-week i.past { opacity: 0.3; }
 .fc-week i.today { box-shadow: 0 0 0 2px var(--fg); }
 .fc-legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--fg2); }
@@ -233,7 +232,7 @@
 .fc-barm { margin-top: 10px; display: grid; gap: 4px; }
 
 /* A money row's Set or Change button shows once a box is edited. */
-.st-btn[data-fcsave][hidden] { display: none; }
+.st-btn.fc-save[hidden] { display: none; }
 
 /* Where you stand with a transfer (Cain 2026-11-14) */
 .fc-stand { margin: 18px 0; }

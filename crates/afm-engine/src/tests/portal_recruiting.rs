@@ -503,3 +503,36 @@ fn a_full_ai_staff_pushes_a_weak_commitment_off_for_a_transfer() {
     assert!(!push_off(&mut w, a, weak, i), "a man pushed off once can't be again");
     assert_eq!(crate::world::counts::places_next(&w, a, season).committed, 2);
 }
+
+/// A transfer's doubt in your promise reaches the voice with its real
+/// reason (Cain's yes of 2026-12-12): before, the voice heard only "you'll
+/// believe it when you see it" and asked to see "a depth chart", which no
+/// player sees. The parts are the ones his belief is read from.
+#[test]
+fn a_transfer_doubts_your_promise_for_a_reason_he_can_see() {
+    use crate::world::folk::claims::Ear;
+    use crate::world::folk::doubt::{self, Said};
+    use crate::world::folk::persona::talk::recruit;
+    use crate::world::folk::pitch;
+    use crate::world::folk::promise::Hearer;
+    use crate::world::folk::scene::PromiseRead;
+    let (mut w, mine, i) = entrant();
+    let id = w.people[i].player.id;
+    let s = portal::call(&mut w, id).unwrap();
+    // A name on the trail for breaking your word.
+    w.folk.mine.word(crate::world::folk::Name::Trail, -1.0);
+    let sc = scene::open(&mut w, s).unwrap();
+    for kind in ["start", "role"] {
+        let (_, parts) = pitch::promise_parts(&w, &sc, kind).expect("a transfer's belief has its parts");
+        assert_eq!(Some(parts.belief()), pitch::promise_belief(&w, &sc, kind), "the same belief");
+        let said =
+            recruit::promise_weighed(&w, &sc, &PromiseRead { kind: kind.into(), ..PromiseRead::default() }, false);
+        let what = if kind == "start" { "a starting job" } else { "a real role" };
+        assert!(said.starts_with(&format!("The coach promised you {what}.")), "{said}");
+        assert!(!said.contains("when you see it") && !said.contains("depth chart"), "{said}");
+        assert!(parts.belief() < crate::world::folk::pledge::BELIEVES, "a staff with that name is doubted");
+        let likely = "from how you and the starters at your spot played last season, you would have to beat a man who played better";
+        let why = doubt::why(&w, i, Hearer::Out(mine, Ear::Himself), &parts, likely, Said::You).expect("a reason");
+        assert!(said.ends_with(&format!("You don't fully believe it yet: {why}")), "{said}");
+    }
+}

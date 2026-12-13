@@ -63,6 +63,12 @@ fn z(v: f64) -> f32 {
 
 /// His wants today, with their weights, before what you've met.
 pub fn raw(w: &World, him: Them) -> Vec<(WantKind, f32)> {
+    raw_in(w, him, None)
+}
+
+/// His wants, with a support head's job at stake or not as given (talk
+/// direction lane TD11), or as the talk he's in has it when `None`.
+pub fn raw_in(w: &World, him: Them, job_at_stake: Option<bool>) -> Vec<(WantKind, f32)> {
     let kind = makeup::kind(w, him);
     let m = makeup::makeup(w, him);
     let mut out = Vec::new();
@@ -170,8 +176,15 @@ pub fn raw(w: &World, him: Them) -> Vec<(WantKind, f32)> {
         // a staff interview kept a feeder coach's wants and asked for
         // "clinic and camp invites"): the role and its path, the money, his
         // say in the scheme, a winner, a job that lasts, his family's move;
-        // a high school coach also his best players recruited with him.
-        Them::Coach(c) if super::coaching::interviewing(w, c) && kind != Kind::Staff => {
+        // a high school coach also his best players recruited with him; a
+        // coordinator his own people; a man of yours up for another job
+        // here, staying with this program.
+        // Each is read against the job he's up for (talk direction item
+        // 12): a want this job doesn't touch (the play calling in a
+        // position coach's job, his family where the job doesn't move it)
+        // drops for the talk.
+        Them::Coach(c) if super::talk::job::role_of(w, c).is_some() => {
+            let job = super::talk::job::of(w, c);
             // A man who needs the job weighs his career, money and say
             // less (leverage lane LV9), as a holdover does.
             let k = super::talk::leverage::read(w, None, him).map_or(1.0, |l| l.wants_share());
@@ -183,6 +196,15 @@ pub fn raw(w: &World, him: Them) -> Vec<(WantKind, f32)> {
             out.push((WantKind::Family, 0.08));
             if kind == Kind::HsCoach && !super::coaching::his_players(w, c).is_empty() {
                 out.push((WantKind::Players, 0.15 + 0.1 * z(m.warmth) + 0.05 * z(m.ego)));
+            }
+            if job.as_ref().is_some_and(|j| j.yours) {
+                out.push((WantKind::Loyalty, 0.1 + 0.1 * z(m.loyalty)));
+            }
+            // His own people with him: hiring weighs the assistant he
+            // picks by his loyalty (`hiring::weigh`, C46).
+            out.push((WantKind::Friends, 0.06 + 0.04 * z(m.loyalty)));
+            if let Some(j) = &job {
+                out.retain(|x| j.touches(w, x.0));
             }
         }
         Them::Coach(c) => match kind {
@@ -251,6 +273,11 @@ pub fn raw(w: &World, him: Them) -> Vec<(WantKind, f32)> {
                 if kind == Kind::Staff {
                     out.push((WantKind::Money, 0.1 + 0.1 * z(m.greed)));
                     out.push((WantKind::Loyalty, 0.1 + 0.1 * z(m.loyalty)));
+                    // Keeping the job, by your say on it, most when the
+                    // talk can touch it (talk direction lane TD11).
+                    if let Some(x) = super::talk::reach::job_want(w, him, r, job_at_stake) {
+                        out.push((WantKind::Security, x));
+                    }
                 }
             }
         },

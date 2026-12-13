@@ -1,0 +1,184 @@
+{
+ "source": "nflverse-data releases: play by play, participation (Next Gen Stats' was_pressure), FTN charting",
+ "made_by": "data/real-world/scripts/qb_pressure.py",
+ "use": "the QB under pressure lane: match_check's AFM_QBPRESS read-out; a check, never in-game tuning",
+ "seasons": "2023-2025 regular seasons; every sack counts as pressured (2022's file flags none, so it is left out)",
+ "league": {
+  "pressured": {
+   "share": 0.3004,
+   "sacked": 0.2205,
+   "scrambles": 0.0763,
+   "complete": 0.475,
+   "picked": 0.0308,
+   "yards_an_attempt": 5.695,
+   "thrown_away": 0.1288,
+   "out_of_pocket": 0.3557,
+   "epa": -0.3575
+  },
+  "clean": {
+   "share": 0.6996,
+   "sacked": 0.0,
+   "scrambles": 0.0425,
+   "complete": 0.7047,
+   "picked": 0.0198,
+   "yards_an_attempt": 7.524,
+   "thrown_away": 0.0128,
+   "out_of_pocket": 0.1153,
+   "epa": 0.195
+  }
+ },
+ "passer_seasons": {
+  "seasons": 107,
+  "min_sample": "QB, 250+ charted dropbacks 2023-2025",
+  "parts": {
+   "clean_epa": {
+    "mean": 0.2053,
+    "observed_spread": 0.1042,
+    "noise": 0.0702,
+    "true_spread": 0.077,
+    "a_game": 24.47,
+    "worth_each": 1.0,
+    "points_a_game_a_step": 1.884
+   },
+   "pressured_epa": {
+    "mean": -0.3496,
+    "observed_spread": 0.1551,
+    "noise": 0.1219,
+    "true_spread": 0.096,
+    "a_game": 10.49,
+    "worth_each": 1.0,
+    "points_a_game_a_step": 1.007
+   },
+   "sacked_a_pressure": {
+    "mean": 0.2157,
+    "observed_spread": 0.055,
+    "noise": 0.0362,
+    "true_spread": 0.0414,
+    "a_game": 10.49,
+    "worth_each": 1.373,
+    "points_a_game_a_step": 0.596
+   },
+   "pressured_epa_no_sacks": {
+    "mean": -0.0574,
+    "observed_spread": 0.147,
+    "noise": 0.1336,
+    "true_spread": 0.0613,
+    "a_game": 8.22,
+    "worth_each": 1.0,
+    "points_a_game_a_step": 0.504
+   },
+   "pressured_throw_epa": {
+    "mean": -0.1033,
+    "observed_spread": 0.1509,
+    "noise": 0.1421,
+    "true_spread": 0.0509,
+    "a_game": 7.46,
+    "worth_each": 1.0,
+    "points_a_game_a_step": 0.38
+   },
+   "clean_throw_epa": {
+    "mean": 0.1962,
+    "observed_spread": 0.1064,
+    "noise": 0.0723,
+    "true_spread": 0.078,
+    "a_game": 23.49,
+    "worth_each": 1.0,
+    "points_a_game_a_step": 1.833
+   }
+  },
+  "true_correlation": {
+   "clean_with_pressured_epa": 0.694,
+   "clean_epa_with_sacked_a_pressure": -0.342,
+   "clean_with_pressured_throw_epa": 0.978,
+   "sacked_a_pressure_with_pressured_epa_no_sacks": -0.506
+  },
+  "bootstrap_90": {
+   "clean_with_pressured_epa": [
+    0.421,
+    1.049
+   ],
+   "pressured_epa_true_spread": [
+    0.061,
+    0.122
+   ],
+   "sacked_a_pressure_true_spread": [
+    0.034,
+    0.048
+   ]
+  },
+  "note": "a passer's throws under pressure go with his clean throws (true r about 1); what is his own under pressure is mostly the sack"
+ },
+ "pocket_throws_hit_or_not": {
+  "not_hit": {
+   "throws": 36471,
+   "complete": 0.6777,
+   "picked": 0.0227,
+   "air_yards": 8.79
+  },
+  "hit": {
+   "throws": 3442,
+   "complete": 0.4701,
+   "picked": 0.0485,
+   "air_yards": 10.68
+  },
+  "hit_share": 0.0862,
+  "by_air_yards": [
+   {
+    "air_yards": "-20 to 0",
+    "hit_throws": 354,
+    "hit_complete": 0.452,
+    "hit_picked": 0.0113,
+    "not_hit_complete": 0.7742,
+    "not_hit_picked": 0.0093
+   },
+   {
+    "air_yards": "0 to 5",
+    "hit_throws": 838,
+    "hit_complete": 0.6026,
+    "hit_picked": 0.0227,
+    "not_hit_complete": 0.794,
+    "not_hit_picked": 0.0111
+   },
+   {
+    "air_yards": "5 to 10",
+    "hit_throws": 707,
+    "hit_complete": 0.512,
+    "hit_picked": 0.0438,
+    "not_hit_complete": 0.7336,
+    "not_hit_picked": 0.016
+   },
+   {
+    "air_yards": "10 to 15",
+    "hit_throws": 486,
+    "hit_complete": 0.4815,
+    "hit_picked": 0.0597,
+    "not_hit_complete": 0.6021,
+    "not_hit_picked": 0.0317
+   },
+   {
+    "air_yards": "15 to 20",
+    "hit_throws": 431,
+    "hit_complete": 0.464,
+    "hit_picked": 0.0534,
+    "not_hit_complete": 0.5555,
+    "not_hit_picked": 0.0408
+   },
+   {
+    "air_yards": "20 to 30",
+    "hit_throws": 372,
+    "hit_complete": 0.2796,
+    "hit_picked": 0.0806,
+    "not_hit_complete": 0.4293,
+    "not_hit_picked": 0.0478
+   },
+   {
+    "air_yards": "30 to 80",
+    "hit_throws": 253,
+    "hit_complete": 0.2095,
+    "hit_picked": 0.1225,
+    "not_hit_complete": 0.2985,
+    "not_hit_picked": 0.0579
+   }
+  ]
+ }
+}

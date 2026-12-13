@@ -14,7 +14,8 @@
 //!   after asking the head coach. An AI head coach answers by his makeup and
 //!   his own part in it; one who sits on it lies on his yearly
 //!   certification, its own Level I act (Bylaw 10.1), and the director who
-//!   was overruled knows. Yours waits for you (lane IF6).
+//!   was overruled knows. At your college, when you are its head coach,
+//!   your director brings it to you (lane IF6, `yours::bring`).
 //!
 //! A lead the school reports goes on to the NCAA as its self-report
 //! (`Lead::to_body`): the booster case takes it up, and one on a Level I or
@@ -447,8 +448,9 @@ fn your_place(w: &World, o: Org) -> bool {
 
 /// The office hears the `n`th lead: a Level III slip it reports right away;
 /// at a club, the payroll error its review found, to the league. Anything
-/// bigger goes to the head coach: at your place it waits for you (lane
-/// IF6); an AI head coach reports it or sits on it (`reports`, keyed to the
+/// bigger goes to the head coach: at your place, when you are its head
+/// coach, your director brings it to you (lane IF6, `yours::bring`); an AI
+/// head coach reports it or sits on it (`reports`, keyed to the
 /// act and the man, so he answers the same each time it comes back).
 /// Reported, a scheme stops. Sat on, the act is hidden from the bodies
 /// again, the head coach and the director know of it, and the head coach's
@@ -462,7 +464,7 @@ pub(crate) fn hear(w: &mut World, n: usize) {
     let hc = head_of(w, a.at);
     let verdict = if minor {
         Verdict::Reported
-    } else if your_place(w, a.at) {
+    } else if your_place(w, a.at) && hc.is_some() && hc == crate::world::folk::persona::makeup::your_coach(w) {
         Verdict::Yours
     } else {
         let key = (k as u64) << 24 ^ hc.map_or(0xFF_FFFF, |c| c as u64);
@@ -479,7 +481,8 @@ pub(crate) fn hear(w: &mut World, n: usize) {
             }
         }
         Verdict::Kept => sit_on(w, k, hc),
-        Verdict::Yours => {}
+        // Your director brings it to you (lane IF6).
+        Verdict::Yours => super::yours::bring(w, n),
     }
 }
 

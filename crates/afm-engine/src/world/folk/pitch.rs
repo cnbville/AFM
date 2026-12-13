@@ -1568,6 +1568,14 @@ fn straight_on(w: &mut World, s: &mut Scene, t: &Talk, mut st: St, g: Group, pt:
     }
     s.outcome
         .push(format!("{}: you were straight with him. No pull, and he believes your word a little more.", g.name()));
+    // Honesty that costs you builds his trust, on the same rule as a line
+    // (talk arguments item 8): once a kind a year, when he weighs it.
+    if super::persona::talk::honest::costs(w, s, g) {
+        let kind = super::persona::talk::honest::Kind::of(g);
+        if !super::persona::talk::honest::chip(w, s, kind).is_empty() {
+            s.outcome.push(format!("{}: it cost you, and he trusts you a little more for it.", g.name()));
+        }
+    }
     next_beat(w, s, t, st);
 }
 
@@ -1779,7 +1787,7 @@ fn home(w: &mut World, s: &mut Scene, t: &Talk) {
     if p.bg.mentor {
         facts.push("mentor");
     }
-    if p.bg.gpa < claims::GRADE_LINE {
+    if crate::world::grades::gpa(p) < claims::GRADE_LINE {
         facts.push("grades_low");
     }
     if p.family.ambition >= AMBITIOUS {
@@ -2131,8 +2139,9 @@ fn promise(w: &mut World, s: &mut Scene, t: &Talk, st: St, kind: u8, picked: &Pi
 }
 
 /// A talk you left open, ended by another you started with him: what you
-/// said stands, and nobody adds to it.
-fn left(w: &mut World, s: &mut Scene) {
+/// said stands, and nobody adds to it. Any talk with him beginning ends
+/// it so (`persona::talk::wrap::up`), not only another of these.
+pub(crate) fn left(w: &mut World, s: &mut Scene) {
     let Some(t) = talk(w, s) else { return };
     let st = St::of(s);
     s.handed = Some("nobody".into());
@@ -2769,6 +2778,68 @@ pub fn straight_typed(w: &mut World, s: &mut Scene, g: Group, kind: Option<Kind>
     }
 }
 
+/// Whether being straight with him on group `g` is true (talk arguments
+/// item 8): your proof there is weak next to his list, or you have none
+/// (the chip's "be straight"); on his playing time also when the room at
+/// his spot isn't open to a newcomer (as many men staying as it has
+/// starting places), or when your staff plans no starting job for a
+/// transfer.
+pub fn straight_backed(w: &World, s: &Scene, g: Group) -> bool {
+    let Some(t) = talk(w, s) else { return false };
+    if g == Group::PlayingTime && place_shut(w, s) {
+        return true;
+    }
+    claims::recruit(w, t.i, t.j, t.ear)
+        .points
+        .iter()
+        .filter(|p| p.known && matches!(p.kind.family(), Family::Pitch(_)) && p.kind.group() == Some(g))
+        .filter_map(|p| p.tier())
+        .max()
+        .is_none_or(|x| x == Tier::Weak)
+}
+
+/// Whether the place at his spot is shut to him as a newcomer, as he can
+/// see it (talk arguments item 8): the room has as many men staying as it
+/// has starting places, or your staff plans no starting job for a
+/// transfer.
+pub fn place_shut(w: &World, s: &Scene) -> bool {
+    let Some(t) = talk(w, s) else { return false };
+    if t.transfer {
+        return crate::world::recruiting::portal_place(w, t.i, t.j).is_some_and(|x| x.0 != PlayingTime::Starter);
+    }
+    claims::recruit(w, t.i, t.j, t.ear).get(Kind::Room).is_some_and(|p| {
+        let n = |k: &str| p.get(k).and_then(|v| v.parse::<i64>().ok());
+        matches!((n("staying"), n("starters")), (Some(a), Some(b)) if a >= b)
+    })
+}
+
+/// A promise of `kind` you won't make him (talk arguments item 8), in its
+/// words, when you couldn't have backed it: it doesn't look likely from
+/// the room at his spot (`likely` under `bar`), or for a transfer your
+/// staff's plan for him doesn't hold it. None when you could have, when
+/// his case already holds that promise from you, or for a kind this talk
+/// can't promise.
+pub fn unbacked(w: &World, s: &Scene, kind: &str, bar: f64) -> Option<String> {
+    let t = talk(w, s)?;
+    if t.transfer {
+        let k = transfer_kind(kind)?;
+        if portal::promised(w, t.id).is_some_and(|x| x.0 == k) {
+            return None;
+        }
+        let (role, ..) = crate::world::recruiting::portal_place(w, t.i, t.j)?;
+        let holds = match k {
+            0 => role == PlayingTime::Starter,
+            _ => matches!(role, PlayingTime::Starter | PlayingTime::Rotation),
+        };
+        return (!holds).then(|| if k == 0 { "a starting job".into() } else { "a real role".into() });
+    }
+    let (k, parts) = promise_parts(w, s, kind)?;
+    if case::of(&w.people[t.i], t.j).is_some_and(|c| c.promise == k as u8 + 1) {
+        return None;
+    }
+    (parts.likely < bar).then(|| k.words(w.people[t.i].player.position))
+}
+
 /// The exchanges this talk still has for your points (a call 3, a
 /// sit-down 6, a message 1, the family's call 2): one point an exchange,
 /// as the chips make them.
@@ -2804,6 +2875,58 @@ pub fn can_promise_now(w: &World, s: &Scene) -> bool {
     can_promise(w, &t)
 }
 
+/// Why a promise said in this talk can't be made (`can_promise_now` is
+/// false), so "Heard as" and the voice say what it was rather than drop it.
+#[derive(Clone, Debug, PartialEq)]
+pub enum NoPromise {
+    /// He holds your promise already: `same` when this line says it again,
+    /// with what he holds in words ("a starting job").
+    Held { same: bool, what: String },
+    /// Your offer isn't out to him.
+    NoOffer,
+    /// Said by message: a promise is made in a talk or a call.
+    Message,
+}
+
+/// Why a promise of `kind` ("start", "role", "usage" ...) can't be made in
+/// this talk now, or None when it can (or this isn't a recruit's talk).
+/// Before this a promise said a second time dropped out of "Heard as" and
+/// left only "a question" (Hayden Sowder II's transfer call, 2026-12-12).
+pub fn promise_blocked(w: &World, s: &Scene, kind: &str) -> Option<NoPromise> {
+    let t = talk(w, s)?;
+    if can_promise_now(w, s) {
+        return None;
+    }
+    if t.transfer {
+        let (held, _) = portal::promised(w, t.id)?;
+        let what = match held {
+            0 => "a starting job".to_string(),
+            1 => "a real role".to_string(),
+            _ => usage_words(w, t.id, t.j),
+        };
+        let said = if kind == "usage" { Some(2) } else { transfer_kind(kind) };
+        return Some(NoPromise::Held { same: said == Some(held), what });
+    }
+    if let Some(held) = pledge::on_case(w, t.i, t.j) {
+        let what = match held {
+            pledge::Kind::Usage => usage_words(w, t.id, t.j),
+            k => k.words(w.people[t.i].player.position),
+        };
+        let said = if kind == "usage" { Some(pledge::Kind::Usage) } else { hs_kind(kind) };
+        return Some(NoPromise::Held { same: said == Some(held), what });
+    }
+    if t.at == Where::Message {
+        return Some(NoPromise::Message);
+    }
+    Some(NoPromise::NoOffer)
+}
+
+/// A usage promise on his file in words ("how you'd use him" when its term
+/// is gone).
+fn usage_words(w: &World, id: u32, j: usize) -> String {
+    pledge::usage_on(w, id, j).map_or_else(|| "how you'd use him".to_string(), |u| u.words())
+}
+
 /// How far he would believe a promise of this kind ("start", "role",
 /// "position", "early_chance", "no_redshirt"), before you make it (the
 /// voice says how he takes it). A transfer's start or role is read as
@@ -2821,14 +2944,18 @@ pub fn promise_belief(w: &World, s: &Scene, kind: &str) -> Option<f64> {
     Some(pledge::belief(w, k, room, w.people[t.i].stars, t.i, t.j, t.ear))
 }
 
-/// The parts of a high school recruit's belief in a promise of `kind`,
-/// with the kind (talk arguments item 5: the voice hears why he believes
-/// it or not). None for a transfer, whose belief has no parts
-/// (`promise_belief`), or a kind this talk can't promise.
+/// The parts of a recruit's belief in a promise of `kind`, with the kind
+/// (talk arguments item 5: the voice hears why he believes it or not). A
+/// transfer's start or role as `portal::promise` reads it (`promise_belief`,
+/// the same parts), its kind the high school one of the same words. None
+/// for a kind this talk can't promise.
 pub fn promise_parts(w: &World, s: &Scene, kind: &str) -> Option<(pledge::Kind, super::promise::Parts)> {
     let t = talk(w, s)?;
     if t.transfer {
-        return None;
+        let k = transfer_kind(kind)?;
+        let (_, _, perf, bar) = crate::world::recruiting::portal_place(w, t.i, t.j)?;
+        let hs = if k == 0 { pledge::Kind::Start } else { pledge::Kind::Role };
+        return Some((hs, dialogue::transfer_parts(w, t.i, k, perf, bar)));
     }
     let k = hs_kind(kind)?;
     let sheet = claims::recruit(w, t.i, t.j, t.ear);

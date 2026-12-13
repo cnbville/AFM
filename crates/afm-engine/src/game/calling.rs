@@ -2479,6 +2479,8 @@ pub fn call_defense_memo(
             }
             if cov.is_man() {
                 w *= (RED_ZONE_MAN * near).exp();
+                // Third and fourth down (lane D3): man to the sticks.
+                w *= third_lean(sit, &THIRD_MAN).exp();
             }
             if cov == Coverage::Cover0 {
                 w *= (RED_ZONE_ZERO * near).exp();
@@ -2570,9 +2572,6 @@ pub fn call_defense_memo(
     // defense blitzes 1.1 pts more per 10 lb of linebacker weight on the
     // field and 2 pts more per 10 lb of corner weight).
     let mut blitz = 0.24 + 0.012 * (c.aggressiveness - 10.0) - 0.2 * ease + ctx.heavy;
-    if sit.down == 3 && (4.0..=9.0).contains(&sit.togo) {
-        blitz += 0.1;
-    }
     if sit.hurry() {
         blitz -= 0.1;
     }
@@ -2597,7 +2596,9 @@ pub fn call_defense_memo(
     // His own men (lane SF10, item 23): what a linebacker blitz takes away
     // in this coverage with his blitzers, rushers and cover men against
     // what four rushers do (`roster_fit`), by his creativity.
-    let p_blitz = clamp(blitz, 0.05, 0.7);
+    // Third and fourth down (lane D3): more pressure on third and medium,
+    // most on third and 7 to 9, as real coordinators send it.
+    let p_blitz = clamp(lean_odds(clamp(blitz, 0.05, 0.7), third_lean(sit, &THIRD_RUSH)), 0.05, 0.7);
     let p_blitz = if coverage == Coverage::Cover0 {
         p_blitz
     } else {
@@ -2652,6 +2653,28 @@ pub fn call_defense_memo(
         && !coverage.is_man()
         && rng.chance(0.25 + 0.02 * c.reading);
     DefCall { personnel, coverage, pressure, disguise, front, stunt, spy }
+}
+
+/// Third and fourth down as a passing down for the coordinator (realism
+/// audit item 11, lane D3): the lean on the odds of a blitz call and of man
+/// coverage by yards to go (1-3, 4-6, 7-9, 10 or more) that real NFL
+/// coordinators show past what the shells' long and short terms give. Real
+/// 2023-25 dropbacks outside the red zone at 10-90% to win (nflverse with
+/// FTN's rushers and Next Gen Stats' man or zone): five or more rushers on
+/// first down 26.0%, on third 28.9%, 28.0%, 42.9% and 22.7%; man coverage
+/// on first down 33.3%, on third 58.6%, 57.7%, 52.2% and 30.4%. Sized on
+/// the NFL test league's calls (`match_check nfl 2976 1`): it sent five on
+/// third down 30.8%, 26.4%, 27.5% and 19.1% of the time with a flat 0.1 on
+/// third and 4 to 9 (taken out for this), and played man 42.1%, 36.1%,
+/// 33.3% and 31.2%. Proposed, not confirmed.
+const THIRD_RUSH: [f64; 4] = [-0.25, 0.4, 1.35, 0.27];
+const THIRD_MAN: [f64; 4] = [0.65, 0.85, 0.8, 0.0];
+
+fn third_lean(sit: &Situation, lean: &[f64; 4]) -> f64 {
+    if sit.down < 3 {
+        return 0.0;
+    }
+    lean[[3.0, 6.0, 9.0].iter().filter(|&&x| sit.togo > x).count()]
 }
 
 /// The short field (engine gaps lane EG6, item 8): how much less real NFL

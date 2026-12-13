@@ -534,6 +534,52 @@ fn the_day_the_coach_came_and_how_a_player_got_here() {
     assert!(words.contains("You were on the team before the coach came"), "{words}");
 }
 
+/// The time of year reads the team's own season, not your games with it
+/// (talk direction item 27): a coach who took over after the last game
+/// hears next year's spring, and one who took over in season hears the
+/// season, not fall camp.
+#[test]
+fn the_time_of_year_reads_the_teams_own_season() {
+    use crate::world::folk::facts;
+    use crate::world::folk::persona::talk::between;
+    let (mut w, i) = player(2);
+    let id = w.people[i].player.id;
+    let team = Team::seat(&w).unwrap();
+    if w.college.is_none() {
+        w.college = Some(crate::world::college::new_season(&w));
+    }
+    let games: Vec<_> = facts::team_games(&w, team).into_iter().map(|g| g.0).collect();
+    let (first, last) = (*games.first().expect("a schedule"), *games.last().unwrap());
+    w.seat_games.clear();
+    let at = |w: &mut World, d| {
+        w.today = d;
+        w.folk.mine.since = Some(d);
+        between::words(w, Them::Player(id)).join(". ")
+    };
+    let words = at(&mut w, last.add(1));
+    assert!(words.contains("It's the winter offseason: spring practice opens in early March"), "{words}");
+    assert!(!words.contains("Fall camp"), "{words}");
+    let words = at(&mut w, first.add(1));
+    assert!(words.contains("The season is on") && !words.contains("Fall camp"), "{words}");
+    let words = at(&mut w, first.add(-3));
+    assert!(words.contains("Fall camp is on: the opener is"), "{words}");
+    // An NFL club whose season is over: next spring's OTAs.
+    let mut w = seat("nfl");
+    let team = Team::seat(&w).unwrap();
+    if w.nfl_season.is_none() {
+        w.nfl_season = Some(crate::world::nfl_year::new_season(&w));
+    }
+    let release = w.dates.schedule_release;
+    crate::world::nfl_year::build_schedule(&mut w, release);
+    let last = facts::team_games(&w, team).into_iter().map(|g| g.0).max().expect("a schedule");
+    w.today = last.add(1);
+    w.seat_games.clear();
+    let words = between::room(&w).join(". ");
+    let otas = crate::calendar::YearDates::new(w.dates.season + 1).otas.0;
+    let month = crate::calendar::month_name(otas.month());
+    assert!(words.contains("It's the offseason: OTAs start in") && words.contains(month), "{words}");
+}
+
 /// A line that looks back on this year's spring practice or fall camp
 /// waits until it has happened (the talks audit of 2026-11-16: a February
 /// opener asked "did spring settle it?").

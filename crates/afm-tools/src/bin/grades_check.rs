@@ -1,0 +1,347 @@
+//! Grades and academic eligibility measured on one small world (the
+//! "too many players failing class" fix): every college division's GPAs
+//! and last term's grades on the morning the world stops, the players the
+//! academic report lists for each FBS roster and why, the term checks'
+//! yearly counts against the NCAA's eligibility rates, and the high
+//! schools' grades and grade-outs.
+//! The last term on the record and the report's own rows come from
+//! `world::grades`.
+//! Usage: grades_check [scale] [history_years] [seed]
+//! (defaults 0.05, 4, 641: games on the stand-in, the history stopping on
+//! January 1 as a new career's world does).
+
+use std::collections::BTreeMap;
+
+use afm_engine::player::Trait;
+use afm_engine::world::data::Division;
+use afm_engine::world::{Stage, World, WorldOptions};
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    let scale: f64 = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(0.05);
+    let years: u32 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(4);
+    let seed: u32 = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(641);
+    let t = std::time::Instant::now();
+    let w = World::new(WorldOptions {
+        seed,
+        scale,
+        history_years: years,
+        engine_from: Some(2100),
+        stop_jan1: true,
+        ..Default::default()
+    });
+    println!(
+        "world: scale {scale}, {years} years of history, seed {seed}, stand-in games, built in {:.0} s, today {:?}",
+        t.elapsed().as_secs_f64(),
+        w.today
+    );
+    college(&w);
+    terms(&w);
+    rosters(&w);
+    yearly(&w);
+    high_school(&w);
+}
+
+/// Shares and means of a list.
+fn share(v: &[f64], f: impl Fn(f64) -> bool) -> f64 {
+    if v.is_empty() { 0.0 } else { 100.0 * v.iter().filter(|&&x| f(x)).count() as f64 / v.len() as f64 }
+}
+
+fn mean(v: &[f64]) -> f64 {
+    if v.is_empty() { 0.0 } else { v.iter().sum::<f64>() / v.len() as f64 }
+}
+
+fn sd(v: &[f64]) -> f64 {
+    let m = mean(v);
+    if v.len() < 2 { 0.0 } else { (v.iter().map(|x| (x - m) * (x - m)).sum::<f64>() / (v.len() - 1) as f64).sqrt() }
+}
+
+/// The old academic report's watch list chance (takeover.rs before the
+/// fix): 8% plus 2% a point of Professionalism under 10, grades unread.
+fn old_watch(p: &afm_engine::world::Person) -> f64 {
+    0.08 + 0.02 * (10.0 - p.player.personality.traits.get(Trait::Professionalism)).max(0.0)
+}
+
+fn on_roster(w: &World, j: usize) -> Vec<usize> {
+    w.programs[j]
+        .roster
+        .iter()
+        .copied()
+        .filter(|&i| w.people[i].stage == Stage::College && w.people[i].college == Some(j))
+        .collect()
+}
+
+/// Every college division's players on the morning the world stops.
+fn college(w: &World) {
+    println!("\n## College players today, by division (every rostered player)");
+    println!(
+        "{:<6} {:>6} {:>7} {:>5} {:>5} {:>5} | {:>5} {:>5} {:>5} {:>5} {:>5} {:>5} | {:>5} {:>5} {:>5} {:>5} | {:>6} {:>5} {:>5}",
+        "div",
+        "men",
+        "roster",
+        "level",
+        "GPA",
+        "sd",
+        "<1.8",
+        "<2.0",
+        "<2.3",
+        "<2.5",
+        ">=3.0",
+        ">=3.5",
+        "sit",
+        "fall",
+        "sprng",
+        "acRS",
+        "oldwch",
+        "prof",
+        "room"
+    );
+    for d in Division::ALL {
+        let progs: Vec<usize> = (0..w.programs.len()).filter(|&j| w.programs[j].division == d).collect();
+        let (mut gpa, mut level) = (Vec::new(), Vec::new());
+        let (mut sit, mut fall, mut spring, mut ars, mut watch, mut prof) = (0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+        let mut room = Vec::new();
+        for &j in &progs {
+            room.push(afm_engine::world::capital::rooms::academic(&w.programs[j]));
+            for i in on_roster(w, j) {
+                let p = &w.people[i];
+                gpa.push(afm_engine::world::scouting::file::gpa(p));
+                level.push(afm_engine::debug::person_background(p).0.gpa);
+                sit += p.cal.academic_sit as u32 as f64;
+                fall += p.cal.fall_ineligible as u32 as f64;
+                spring += p.cal.spring_ineligible as u32 as f64;
+                ars += p.academic_redshirt as u32 as f64;
+                watch += old_watch(p);
+                prof += p.player.personality.traits.get(Trait::Professionalism);
+            }
+        }
+        let n = gpa.len().max(1) as f64;
+        println!(
+            "{:<6} {:>6} {:>7.1} {:>5.2} {:>5.2} {:>5.2} | {:>5.1} {:>5.1} {:>5.1} {:>5.1} {:>5.1} {:>5.1} | {:>5.1} {:>5.1} {:>5.1} {:>5.1} | {:>6.1} {:>5.1} {:>5.2}",
+            format!("{d:?}"),
+            gpa.len(),
+            gpa.len() as f64 / progs.len().max(1) as f64,
+            mean(&level),
+            mean(&gpa),
+            sd(&gpa),
+            share(&gpa, |x| x < 1.8),
+            share(&gpa, |x| x < 2.0),
+            share(&gpa, |x| x < 2.3),
+            share(&gpa, |x| x < 2.5),
+            share(&gpa, |x| x >= 3.0),
+            share(&gpa, |x| x >= 3.5),
+            100.0 * sit / n,
+            100.0 * fall / n,
+            100.0 * spring / n,
+            100.0 * ars / n,
+            100.0 * watch / n,
+            prof / n,
+            mean(&room),
+        );
+    }
+    println!(
+        "(level: his academic level, which his terms are drawn around; GPA, sd and the shares: the GPA his school has, the transcript's once he has a term on it; shares in %; sit, fall, sprng, acRS: academic sit, fall term ineligible, spring term ineligible, academic redshirt, per 100 men; oldwch: the old report's watch-list chance per 100 men; prof: mean Professionalism; room: the academic center's value 0-1)"
+    );
+}
+
+/// Every college division's last term on the record (`grades`): who has
+/// one, its GPA, the shares under 2.0, with a failed class and under the
+/// term's 6 hours, and the hours toward a degree by year in school.
+fn terms(w: &World) {
+    use afm_engine::world::grades::TermKind;
+    println!("\n## The last term on the record, by division (every rostered player with one)");
+    println!(
+        "{:<6} {:>6} {:>6} {:>5} {:>5} | {:>5} {:>5} {:>6} {:>5} | {:>5} {:>5} {:>5}",
+        "div", "men", "kind", "GPA", "sd", "<2.0", "<1.5", "failed", "<6h", "fall", "sprng", "summr"
+    );
+    for d in Division::ALL {
+        let mut g = Vec::new();
+        let (mut failed, mut short, mut kinds) = (0usize, 0usize, [0usize; 3]);
+        for j in (0..w.programs.len()).filter(|&j| w.programs[j].division == d) {
+            for i in on_roster(w, j) {
+                let Some(t) = w.people[i].cal.term else { continue };
+                g.push(t.gpa as f64);
+                failed += (t.failed() > 0) as usize;
+                short += (t.passed < 6) as usize;
+                kinds[t.kind as usize] += 1;
+            }
+        }
+        let n = g.len().max(1) as f64;
+        let kind = match kinds.iter().enumerate().max_by_key(|k| k.1).map(|k| k.0) {
+            Some(1) => TermKind::Spring,
+            Some(2) => TermKind::Summer,
+            _ => TermKind::Fall,
+        };
+        println!(
+            "{:<6} {:>6} {:>6} {:>5.2} {:>5.2} | {:>5.1} {:>5.1} {:>6.1} {:>5.1} | {:>5} {:>5} {:>5}",
+            format!("{d:?}"),
+            g.len(),
+            kind.name(),
+            mean(&g),
+            sd(&g),
+            share(&g, |x| x < 2.0),
+            share(&g, |x| x < 1.5),
+            100.0 * failed as f64 / n,
+            100.0 * short as f64 / n,
+            kinds[0],
+            kinds[1],
+            kinds[2]
+        );
+    }
+    println!("(shares in %: the last term's GPA under 2.0 and 1.5, a failed class, under 6 hours passed)");
+    // Hours toward a degree and GPA by year in school, FBS.
+    println!(
+        "\nFBS by year in school this season: men, GPA, under the line he needs by next fall, hours on the record"
+    );
+    let season = afm_engine::world::grades::academic_season(w);
+    let mut by: BTreeMap<i32, (Vec<f64>, usize, Vec<f64>)> = BTreeMap::new();
+    for j in (0..w.programs.len()).filter(|&j| w.programs[j].division == Division::FBS) {
+        for i in on_roster(w, j) {
+            let p = &w.people[i];
+            let y = afm_engine::world::eligibility::school_year(p, season).clamp(0, 6);
+            let e = by.entry(y).or_default();
+            let gpa = afm_engine::world::scouting::file::gpa(p);
+            e.0.push(gpa);
+            e.1 += (y >= 1 && !p.cal.graduated && gpa < afm_engine::world::grades::line_after(y)) as usize;
+            if let Some(t) = p.cal.term {
+                e.2.push(t.total as f64);
+            }
+        }
+    }
+    for (y, (g, under, hours)) in &by {
+        println!(
+            "  year {y}: {:>5} men, GPA {:.2} (sd {:.2}), under the line {:.1}%, hours on record {:.0}",
+            g.len(),
+            mean(g),
+            sd(g),
+            100.0 * *under as f64 / g.len().max(1) as f64,
+            mean(hours)
+        );
+    }
+}
+
+/// The academic report's rows on every FBS roster.
+fn rosters(w: &World) {
+    println!("\n## The academic report on each FBS roster today (as 117 men, Cain's South Carolina)");
+    let mut flagged = Vec::new();
+    let mut watch = Vec::new();
+    let mut gpa_low = Vec::new();
+    let mut rows = Vec::new();
+    let mut named: BTreeMap<String, (usize, f64, f64, f64, f64)> = BTreeMap::new();
+    let mut examples: Vec<String> = Vec::new();
+    for j in (0..w.programs.len()).filter(|&j| w.programs[j].division == Division::FBS) {
+        let r = on_roster(w, j);
+        if r.len() < 20 {
+            continue;
+        }
+        let per = 117.0 / r.len() as f64;
+        let f = r
+            .iter()
+            .filter(|&&i| {
+                let c = &w.people[i].cal;
+                c.academic_sit || c.fall_ineligible || c.spring_ineligible
+            })
+            .count() as f64;
+        let wt: f64 = r.iter().map(|&i| old_watch(&w.people[i])).sum();
+        let lo = r.iter().filter(|&&i| afm_engine::world::scouting::file::gpa(&w.people[i]) < 2.0).count() as f64;
+        let lines: Vec<String> =
+            r.iter().filter_map(|&i| afm_engine::world::grades::report_line(w, &w.people[i])).collect();
+        flagged.push(f * per);
+        watch.push(wt * per);
+        gpa_low.push(lo * per);
+        rows.push(lines.len() as f64 * per);
+        let name = w.programs[j].real_name.clone();
+        if ["South Carolina", "Alabama", "Georgia", "Stanford", "Vanderbilt", "Akron", "Kent State"]
+            .contains(&name.as_str())
+        {
+            named.insert(name.clone(), (r.len(), f * per, wt * per, lo * per, lines.len() as f64 * per));
+            for l in lines.iter().take(8) {
+                examples.push(format!("    {name}: {l}"));
+            }
+        }
+    }
+    let pct = |v: &mut Vec<f64>, q: f64| -> f64 {
+        v.sort_by(|a, b| a.total_cmp(b));
+        if v.is_empty() { 0.0 } else { v[((v.len() - 1) as f64 * q).round() as usize] }
+    };
+    for (what, v) in [
+        ("academically ineligible (sit, fall, spring flags)", &mut flagged),
+        ("old watch list (the Professionalism roll)", &mut watch),
+        ("GPA under 2.0 today", &mut gpa_low),
+        ("the report's grade rows (term grades and the line)", &mut rows),
+    ] {
+        println!(
+            "{what:<52} mean {:>5.1}   p10 {:>5.1}  median {:>5.1}  p90 {:>5.1}  max {:>5.1}",
+            mean(v),
+            pct(v, 0.1),
+            pct(v, 0.5),
+            pct(v, 0.9),
+            pct(v, 1.0)
+        );
+    }
+    for (name, (n, f, wt, lo, rw)) in &named {
+        println!(
+            "  {name:<16} {n:>3} men here: ineligible {f:.1}, old watch {wt:.1}, GPA under 2.0 {lo:.1}, report rows {rw:.1} (as 117)"
+        );
+    }
+    for e in &examples {
+        println!("{e}");
+    }
+}
+
+/// The term checks' yearly counts against the college players they judged.
+fn yearly(w: &World) {
+    let judged: usize = (0..w.programs.len())
+        .filter(|&j| w.programs[j].division != Division::JUCO)
+        .map(|j| on_roster(w, j).len())
+        .sum();
+    println!("\n## The term checks each year (world totals; today's {judged} non-JUCO college players as the base)");
+    println!("{:<6} {:>8} {:>8} {:>10} {:>10} {:>10}", "year", "spring", "fall", "spring %", "fall %", "hs outs");
+    for h in w.log_history.iter().chain(std::iter::once(&w.log)) {
+        println!(
+            "{:<6} {:>8} {:>8} {:>10.2} {:>10.2} {:>10}",
+            h.year,
+            h.spring_ineligible,
+            h.fall_ineligible,
+            100.0 * h.spring_ineligible as f64 / judged.max(1) as f64,
+            100.0 * h.fall_ineligible as f64 / judged.max(1) as f64,
+            h.hs_grade_outs
+        );
+    }
+    println!(
+        "(real: NCAA APR 2026 report, FBS football's four-year eligibility rate 967 for 2021-22 to 2024-25, FCS 955: about 3.3% and 4.5% of scholarship terms end ineligible or leaving school ineligible)"
+    );
+}
+
+/// High schoolers' grades by class and the report's line for them.
+fn high_school(w: &World) {
+    println!("\n## High schoolers today by class");
+    let mut by: BTreeMap<i32, (Vec<f64>, u32, u32)> = BTreeMap::new();
+    for p in w.people.iter().filter(|p| p.stage == Stage::HighSchool) {
+        let e = by.entry(p.class_of).or_default();
+        e.0.push(afm_engine::world::scouting::file::gpa(p));
+        e.1 += (afm_engine::debug::person_hidden(p).1 < -0.15) as u32;
+        e.2 += (p.cal.hs_grade_out > 0) as u32;
+    }
+    println!(
+        "{:<6} {:>7} {:>5} {:>5} {:>5} {:>5} {:>8} {:>8}",
+        "class", "boys", "GPA", "sd", "<2.0", "<2.3", "trend%", "out%"
+    );
+    for (c, (g, trend, out)) in &by {
+        let n = g.len().max(1) as f64;
+        println!(
+            "{:<6} {:>7} {:>5.2} {:>5.2} {:>5.1} {:>5.1} {:>8.1} {:>8.1}",
+            c,
+            g.len(),
+            mean(g),
+            sd(g),
+            share(g, |x| x < 2.0),
+            share(g, |x| x < 2.3),
+            100.0 * *trend as f64 / n,
+            100.0 * *out as f64 / n
+        );
+    }
+    println!(
+        "(trend%: the old report's \"failing a class\" line, a grades trend under -0.15 a year; out%: missed a game for grades this past season)"
+    );
+}

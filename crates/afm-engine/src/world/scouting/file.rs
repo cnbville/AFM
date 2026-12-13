@@ -1479,8 +1479,8 @@ pub fn matters_here(pos: Position, a: Attr) -> bool {
     top > 0.0 && weight(pos, a) >= MATTERS_SHARE * top
 }
 
-/// His grade point average (the transcript's number; screens show it as a
-/// range unless the staff has his transcript).
+/// His grade point average (the transcript's number, `grades::gpa`;
+/// screens show it as a range unless the staff has his transcript).
 pub fn gpa(p: &crate::world::Person) -> f64 {
-    p.bg.gpa
+    crate::world::grades::gpa(p)
 }

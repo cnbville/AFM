@@ -4,75 +4,78 @@
    only where something is low. Every colour is a token, so the light theme
    swaps them in one place. */
 
-.dv, .dv-card { --dv-low: #f0a35e; --dv-gold: var(--gold, #ffd60a); }
-:root[data-theme="light"] .dv, :root[data-theme="light"] .dv-card { --dv-low: #b4540f; --dv-gold: #a67c00; }
+.dvw, .dvw-card { --dvw-low: #f0a35e; --dvw-gold: var(--gold, #ffd60a); }
+:root[data-theme="light"] .dvw, :root[data-theme="light"] .dvw-card { --dvw-low: #b4540f; --dvw-gold: #a67c00; }
 
-.dv { display: grid; gap: 10px; margin: 4px 0 14px; min-height: 0; }
-.dv-skel { height: 74px; border-radius: 16px; background: var(--fill-1); opacity: .6; }
-.dv .low, .dv-card .low { color: var(--dv-low); }
-.dv .dim { color: var(--fg3); }
+.dvw { display: grid; gap: 10px; margin: 4px 0 14px; min-height: 0; }
+.dvw-skel { height: 74px; border-radius: 16px; background: var(--fill-1); opacity: .6; }
+.dvw .low, .dvw-card .low { color: var(--dvw-low); }
+.dvw .dim { color: var(--fg3); }
 
 /* The four steps: one row, one thing to look at in each. */
-.dv-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-radius: 16px; background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hair); overflow: hidden; }
-.dv-step { appearance: none; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; position: relative; border-left: 1px solid var(--hair); }
-.dv-step:first-child { border-left: 0; }
-.dv-step:hover { background: var(--fill-1); }
-.dv-step:focus-visible, .dv-cell:focus-visible { outline: 2px solid var(--dv-gold); outline-offset: -2px; }
-.dv-step i { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--fill-3); color: var(--fg2); }
-.dv-step span { display: grid; gap: 2px; min-width: 0; }
-.dv-step b { font-size: 14px; font-weight: 700; }
-.dv-step small { font-size: 12.5px; color: var(--fg2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dv-step small.low { color: var(--dv-low); }
-.dv-step small.dim { color: var(--fg3); }
-.dv-step.on { background: var(--fill-1); }
-.dv-step.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--dv-gold); }
-.dv-step.on i { box-shadow: inset 0 0 0 1.5px var(--dv-gold); color: var(--dv-gold); }
+.dvw-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-radius: 16px; background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hair); overflow: hidden; }
+.dvw-step { appearance: none; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; position: relative; border-left: 1px solid var(--hair); }
+.dvw-step:first-child { border-left: 0; }
+.dvw-step:hover { background: var(--fill-1); }
+.dvw-step:focus-visible, .dvw-cell:focus-visible { outline: 2px solid var(--dvw-gold); outline-offset: -2px; }
+.dvw-step i { flex: none; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 700; box-shadow: inset 0 0 0 1.5px var(--fill-3); color: var(--fg2); }
+.dvw-step span { display: grid; gap: 2px; min-width: 0; }
+.dvw-step b { font-size: 14px; font-weight: 700; }
+.dvw-step small { font-size: 12.5px; color: var(--fg2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dvw-step small.low { color: var(--dvw-low); }
+.dvw-step small.dim { color: var(--fg3); }
+.dvw-step.on { background: var(--fill-1); }
+.dvw-step.on::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--dvw-gold); }
+.dvw-step.on i { box-shadow: inset 0 0 0 1.5px var(--dvw-gold); color: var(--dvw-gold); }
 
 /* The strip: the twelve groups, the words the Needs map uses for each. */
-.dv-strip { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; }
-.dv-cell { appearance: none; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; display: grid; align-content: start; gap: 3px; padding: 10px 12px 9px; border-radius: 14px; background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hair); min-height: 74px; position: relative; }
-.dv-cell:hover { background: var(--fill-2); }
-.dv-cell b { font-size: 15px; font-weight: 800; letter-spacing: .01em; }
-.dv-cell .dv-w { font-size: 12.5px; color: var(--fg2); line-height: 1.3; }
-.dv-cell.low .dv-w { color: var(--dv-low); }
-.dv-cell small { font-size: 12px; color: var(--fg3); align-self: end; }
-.dv-cell small.low { color: var(--dv-low); }
-.dv-cell[aria-pressed="true"] { background: var(--fill-2); box-shadow: inset 0 0 0 1px var(--fill-3), inset 0 2px 0 var(--dv-gold); }
+.dvw-strip { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; }
+.dvw-cell { appearance: none; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; display: grid; align-content: start; gap: 3px; padding: 10px 12px 9px; border-radius: 14px; background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hair); min-height: 74px; position: relative; }
+.dvw-cell:hover { background: var(--fill-2); }
+.dvw-cell b { font-size: 15px; font-weight: 800; letter-spacing: .01em; }
+.dvw-cell .dvw-w { font-size: 12.5px; color: var(--fg2); line-height: 1.3; }
+.dvw-cell.low .dvw-w { color: var(--dvw-low); }
+.dvw-cell small { font-size: 12px; color: var(--fg3); align-self: end; }
+.dvw-cell small.low { color: var(--dvw-low); }
+.dvw-cell[aria-pressed="true"] { background: var(--fill-2); box-shadow: inset 0 0 0 1px var(--fill-3), inset 0 2px 0 var(--dvw-gold); }
 @media (max-width: 1100px) {
-  .dv-strip { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  .dv-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .dv-step:nth-child(3) { border-left: 0; }
-  .dv-step:nth-child(n+3) { border-top: 1px solid var(--hair); }
+  .dvw-strip { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .dvw-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dvw-step:nth-child(3) { border-left: 0; }
+  .dvw-step:nth-child(n+3) { border-top: 1px solid var(--hair); }
 }
 
 /* The pick the strip made, beside the board's own position filter. */
-.dv-pick { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 12px; border-radius: 999px; font-size: 12.5px; color: var(--dv-gold); box-shadow: inset 0 0 0 1px var(--dv-gold); }
-.dv-pick button { appearance: none; border: 0; background: none; color: inherit; font: inherit; font-size: 15px; line-height: 1; cursor: pointer; padding: 0 6px; border-radius: 999px; }
-.dv-pick button:hover { background: var(--fill-2); }
+.dvw-pick { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 12px; border-radius: 999px; font-size: 12.5px; color: var(--dvw-gold); box-shadow: inset 0 0 0 1px var(--dvw-gold); }
+.dvw-pick button { appearance: none; border: 0; background: none; color: inherit; font: inherit; font-size: 15px; line-height: 1; cursor: pointer; padding: 0 6px; border-radius: 999px; }
+.dvw-pick button:hover { background: var(--fill-2); }
 
 /* The hover card (the hover card pattern, wider, with links you can click). */
-.peek.wide { width: min(780px, 94vw); max-height: min(82vh, 700px); overflow: auto; pointer-events: auto; gap: 8px; }
-.dv-card { display: grid; gap: 7px; font-size: 13px; }
-.dv-ch { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
-.dv-ch b { font-size: 16px; font-weight: 800; }
-.dv-ch span { font-size: 13px; color: var(--fg2); }
-.dv-ch span.low { color: var(--dv-low); }
-st-table.dv-t { --st-table-zebra: transparent; --st-table-pad: 4px 8px; --st-table-head-pad: 4px 8px; }
-.dv-t td { vertical-align: baseline; }
-.dv-who a.link { font-weight: 700; margin-right: 6px; }
-.dv-who small { color: var(--fg3); font-size: 12px; }
-.dv-who.low { font-weight: 700; }
-.dv-who.low small { font-weight: 400; }
-.dv-v { width: 46px; color: var(--fg3); }
-.dv-v.on { color: var(--fg); font-weight: 800; }
-.dv-v.low { color: var(--dv-low); }
-.dv-go { font-size: 12.5px; color: var(--fg2); white-space: nowrap; }
-.dv-r.gone .dv-who a.link { color: var(--fg2); }
+.peek.dvw-wide { width: min(780px, 94vw); max-height: min(82vh, 700px); overflow: auto; pointer-events: auto; gap: 8px; }
+/* The card as it has looked since the Development tab came: that tab's
+   card rules reached it through the shared dv- names, and the look is kept
+   (its own fill, edge and padding inside the hover card). */
+.dvw-card { display: grid; gap: 7px; padding: 12px 16px; border-radius: 12px; background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--hair); font-size: 13px; }
+.dvw-ch { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.dvw-ch b { font-size: 16px; font-weight: 800; }
+.dvw-ch span { font-size: 13px; color: var(--fg2); }
+.dvw-ch span.low { color: var(--dvw-low); }
+st-table.dvw-t { --st-table-zebra: transparent; --st-table-pad: 4px 8px; --st-table-head-pad: 4px 8px; }
+.dvw-t td { vertical-align: baseline; }
+.dvw-who a.link { font-weight: 700; margin-right: 6px; }
+.dvw-who small { color: var(--fg3); font-size: 12px; }
+.dvw-who.low { font-weight: 700; }
+.dvw-who.low small { font-weight: 400; }
+.dvw-v { width: 46px; color: var(--fg3); }
+.dvw-v.on { color: var(--fg); font-weight: 800; }
+.dvw-v.low { color: var(--dvw-low); }
+.dvw-go { font-size: 12.5px; color: var(--fg2); white-space: nowrap; }
+.dvw-r.gone .dvw-who a.link { color: var(--fg2); }
 /* A role section in a position's card: its name once, over its men. */
-.dv-sec .dv-k { color: var(--fg3); }
-.dv-more { font-size: 12px; color: var(--fg3); }
-.dv-why { display: grid; gap: 3px; }
-.dv-why p, .dv-note { margin: 0; font-size: 12.5px; color: var(--fg2); line-height: 1.45; }
-.dv-k { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
-.dv-foot { display: grid; gap: 3px; font-size: 12px; color: var(--fg3); border-top: 1px solid var(--hair); padding-top: 6px; }
-.dv-foot b { color: var(--fg2); font-weight: 700; }
+.dvw-sec .dvw-k { color: var(--fg3); }
+.dvw-more { font-size: 12px; color: var(--fg3); }
+.dvw-why { display: grid; gap: 3px; }
+.dvw-why p { margin: 0; font-size: 12.5px; color: var(--fg2); line-height: 1.45; }
+.dvw-k { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.dvw-foot { display: grid; gap: 3px; font-size: 12px; color: var(--fg3); border-top: 1px solid var(--hair); padding-top: 6px; }
+.dvw-foot b { color: var(--fg2); font-weight: 700; }

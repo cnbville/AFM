@@ -143,6 +143,26 @@ fn asked() -> Vec<String> {
         v.push(format!("talk.close.{o}"));
     }
     v.push("talk.deflect".into());
+    // Promises spoken with no key (custom promises lane PW5, `parts::speak`):
+    // every family's moments, his family's, and his asks for your word.
+    {
+        use crate::world::folk::parts::speak::{Family, Moment, part_key};
+        for f in Family::ALL {
+            let mut ms = vec![Moment::Heard("good"), Moment::Heard("flat"), Moment::Heard("bad")];
+            ms.extend([Moment::Broken, Moment::Reason, Moment::Unfair]);
+            if f != Family::Care {
+                ms.extend([Moment::Slipping, Moment::Kept]);
+            }
+            for m in ms {
+                v.push(part_key(f, m, false));
+            }
+        }
+        for m in [Moment::Heard("good"), Moment::Heard("flat"), Moment::Heard("bad"), Moment::Reason, Moment::Unfair] {
+            v.push(part_key(Family::Role, m, true));
+        }
+        v.push("promise.asks.staff".into());
+        v.push("promise.asks.roster".into());
+    }
     for q in ["battle", "lastgame", "injury", "trouble", "player"] {
         v.push(format!("press.q.{q}"));
     }

@@ -25,11 +25,15 @@ fn college(house: bool) -> (World, usize) {
         w.add_class_aged(age);
     }
     let j = crate::world::front_office::program(&w).expect("a college seat");
+    // A recent class, so their five-year clock has seasons left: a man out
+    // of eligibility is off your payroll (`college::on_payroll`).
+    let class = w.year - 1;
     for p in w.people.iter_mut().filter(|p| p.stage == Stage::Pro).take(30) {
         p.stage = Stage::College;
         p.pro = None;
         p.college = Some(j);
         p.college_seasons = 1;
+        p.class_of = class;
     }
     w.rebuild_rosters();
     let c = &mut w.programs[j].collective;
@@ -179,6 +183,12 @@ fn every_nil_dollar_is_yours_and_your_deals_stand() {
 fn inherited_signees_old_desks_and_screens_keep_their_money() {
     use crate::world::front_office::college::{NIL_REV, after_load, deals_now, deals_year};
     let (mut w, j) = college(true);
+    // Twenty of the thirty are seniors whose eligibility has run out, off
+    // the payroll, so next July's paid set has room for the class.
+    let old = w.year - 8;
+    for &i in w.programs[j].roster.clone().iter().take(20) {
+        w.people[i].class_of = old;
+    }
     // He signed with the program before your desk existed.
     let class = rec::next_class(&w);
     // The senior the old staff would have paid the least of those it pays
@@ -307,6 +317,17 @@ fn to_next_section(w: &mut World) {
     let (d, m) = w.next_section_stop();
     w.today = d;
     w.played = m + 1;
+}
+
+/// The fixture's men came from the pros, so their old class reads their
+/// five-year clock run out: a man out of eligibility is off your payroll
+/// (`front_office::college::on_payroll`). A recent class gives them
+/// seasons left.
+fn with_seasons_left(w: &mut World, j: usize) {
+    let class = w.year - 1;
+    for p in w.people.iter_mut().filter(|p| p.college == Some(j) && p.stage == Stage::College) {
+        p.class_of = class;
+    }
 }
 
 #[test]
@@ -1021,6 +1042,7 @@ fn the_roster_split_is_what_an_ai_school_pays() {
             _ => crate::player::PlayingTime::Backup,
         });
     }
+    with_seasons_left(&mut w, k);
     w.rebuild_rosters();
     let c = &mut w.programs[k].collective;
     c.budget = 20.0e6;
@@ -1424,4 +1446,55 @@ fn screen_reads_are_fresh() {
         w.advance_day();
     }
     assert!(reads > 0, "the screens read our college players from the kept list");
+}
+
+/// A transfer reads his would-be teammates as he can see them (Cain
+/// 2026-12-12, "use what's visible"): a man who has never played in college
+/// by what men of his stars showed in their first season at his level and
+/// spot, one who sat last season by the last season he played, never by
+/// his ratings.
+#[test]
+fn an_unproven_teammate_is_read_by_what_shows_not_his_ratings() {
+    use crate::player::{Level, OptF64, PlayingTime as R};
+    use crate::positions::Position as P;
+    use crate::world::nil_bid::{Unproven, market_read};
+    let (mut w, j) = college(true);
+    let roster = w.programs[j].roster.clone();
+    for &i in &roster {
+        let p = &mut w.people[i];
+        p.player.history.clear();
+        p.last_performance = OptF64::NONE;
+    }
+    // Six 4-star and six 2-star receivers in their first season of play.
+    for (n, &i) in roster.iter().take(12).enumerate() {
+        let (stars, play) = if n < 6 { (4, 70.0 + n as f64) } else { (2, 60.0 + (n - 6) as f64) };
+        let p = &mut w.people[i];
+        p.player.position = P::WR;
+        p.stars = stars;
+        p.player.history = vec![season_row(Level::HS, R::Starter, 90.0), season_row(Level::FBS, R::Backup, play)];
+        p.last_performance = OptF64::some(play);
+    }
+    // Three who haven't played in college: two 4-stars, a 2-star.
+    let unseen: Vec<usize> = roster[12..15].to_vec();
+    for (n, &i) in unseen.iter().enumerate() {
+        let p = &mut w.people[i];
+        p.player.position = P::WR;
+        p.stars = if n < 2 { 4 } else { 2 };
+        let mut sat = season_row(Level::FBS, R::Backup, 0.0);
+        sat.performance = OptF64::NONE;
+        p.player.history = vec![season_row(Level::HS, R::Starter, 90.0), sat];
+    }
+    let u = Unproven::read(&w);
+    let read = |w: &World, i: usize| market_read(w, &w.people[i], &u);
+    assert_eq!(read(&w, unseen[0]), 73.0, "the middle first season of the 4-stars");
+    assert_eq!(read(&w, unseen[2]), 63.0, "the middle first season of the 2-stars");
+    // Two 4-stars with different ratings read the same: his ratings are hidden.
+    let (a, b) = (w.people[unseen[0]].player.overall(), w.people[unseen[1]].player.overall());
+    assert_eq!(read(&w, unseen[0]), read(&w, unseen[1]), "ratings {a} and {b} read alike");
+    // One who sat last season: the last college season he played.
+    let i = unseen[1];
+    let mut sat = season_row(Level::FBS, R::Backup, 0.0);
+    sat.performance = OptF64::NONE;
+    w.people[i].player.history = vec![season_row(Level::FBS, R::Starter, 66.0), sat];
+    assert_eq!(read(&w, i), 66.0);
 }

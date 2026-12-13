@@ -584,9 +584,15 @@ mod tests {
         );
         // The ear's meanings and its closed form (every name with what it
         // means) are cached; written-out cards are lighter than a live one.
-        assert!((3000.0..14000.0).contains(&ear_rules), "{ear_rules}");
+        // 15,000 since talk direction TD12 (the plan act and short replies),
+        // 16,000 since TD8 (bring and the offer's back): the band grows with
+        // the catalogues; the cost line below is the real bound.
+        assert!((3000.0..16000.0).contains(&ear_rules), "{ear_rules}");
         assert!((100.0..1500.0).contains(&ear_card), "{ear_card}");
-        assert!((300.0..3000.0).contains(&voice_rules), "{voice_rules}");
+        // The voice's rules grew past 3,000 with TD3's direction and TD5's
+        // choosing and asking back (about 3,013); they are cached, so the
+        // line's cost below is what holds the size.
+        assert!((300.0..4000.0).contains(&voice_rules), "{voice_rules}");
         assert!((100.0..1500.0).contains(&voice_card), "{voice_card}");
         assert!(ear_cost + voice_cost < 0.001, "a line is a tenth of a cent or less: {}", ear_cost + voice_cost);
     }

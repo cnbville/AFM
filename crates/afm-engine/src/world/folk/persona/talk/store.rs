@@ -95,10 +95,19 @@ pub struct Open {
     /// In a room, the men who asked to see you after it (GM1's summary).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub coming: Vec<Them>,
+    /// In a room, each man's body language after the last line (group
+    /// meetings GM3): his row in the room list, the scene's standouts, the
+    /// summary's guess at who's looking around.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub signs: Vec<super::super::crowd::Shown>,
     /// The first line only said hello (`Turn::greeting`): his opening's
     /// question is on the table for the line after it too.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub greeted: bool,
+    /// You pushed your own business past his lead once this talk (talk
+    /// direction lane TD1): it costs once.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub past_lead: bool,
     /// The promises made in this talk (P1's indexes): his card shows them
     /// as "earlier in this talk", never in his history with you (talk
     /// replies item 5).
@@ -113,7 +122,83 @@ pub struct Open {
     /// agreed, promised, refused, still open. The cards carry it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub settled: Vec<String>,
+    /// Where you have taken the talk (talk direction lane TD3, item 2):
+    /// the subject now, what waits for later, what's closed.
+    #[serde(default, skip_serializing_if = "super::direction::Kept::is_empty")]
+    pub direction: super::direction::Kept,
+    /// In a room of your players, what the meeting did that gets out
+    /// (group meetings GM4, item 8): a rant, a line that told the room some
+    /// of them won't be here, the tone it was said in.
+    #[serde(default, skip_serializing_if = "super::super::after_meeting::Loud::is_quiet")]
+    pub loud: super::super::after_meeting::Loud,
+    /// How he feels about something you said, while it lasts (talk
+    /// direction item 8, lane TD4): three of your lines, half as strong each
+    /// line (`feel::Felt::at`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub felt: Option<super::feel::Felt>,
+    /// What he asked you back on his last line, his own choice (talk
+    /// direction lane TD5, item 10): your next line is heard as the answer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asked_back: Option<AskedBack>,
 }
+
+/// What a man asks you back, by what it's about (talk direction lane TD5,
+/// item 10): you told him about your family, he asks about yours; you're
+/// new in the job, he asks how it's going.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Back {
+    /// Your family.
+    Family,
+    /// Your life away from football: where you're from, your days.
+    Life,
+    /// How the job is going for you.
+    Job,
+    /// Your team and its season.
+    Team,
+    /// How you see something you raised (the offense, his role, a plan).
+    View,
+}
+
+impl Back {
+    /// Every kind, by the key the voice names it with.
+    pub const ALL: [(Back, &'static str); 5] = [
+        (Back::Family, "coach_family"),
+        (Back::Life, "coach_life"),
+        (Back::Job, "coach_job"),
+        (Back::Team, "coach_team"),
+        (Back::View, "coach_view"),
+    ];
+
+    /// The kind the voice named, if any ("none" and anything else is none).
+    pub fn of(key: &str) -> Option<Back> {
+        Back::ALL.iter().find(|(_, k)| *k == key).map(|(b, _)| *b)
+    }
+
+    /// What it was about, said of the coach (the ear's card, his card).
+    pub fn coach_words(self) -> &'static str {
+        match self {
+            Back::Family => "the coach's family",
+            Back::Life => "the coach's life away from football",
+            Back::Job => "how the job is going for the coach",
+            Back::Team => "the coach's team",
+            Back::View => "how the coach sees it",
+        }
+    }
+}
+
+/// His question back (talk direction lane TD5): who asked it, what about,
+/// his words, and the line count it was asked on.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct AskedBack {
+    pub who: Them,
+    pub about: Back,
+    pub words: String,
+    pub line: u8,
+}
+
+/// How much of a dodge's cost ignoring his question back carries: a
+/// personal question, not his business. Proposed, not confirmed.
+pub const BACK_DODGED: f32 = 0.5;
 
 /// His counter on the table (talk replies item 3).
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -159,11 +244,23 @@ impl Open {
             room_asks: Vec::new(),
             held_back: Vec::new(),
             coming: Vec::new(),
+            signs: Vec::new(),
             greeted: false,
+            past_lead: false,
             promised: Vec::new(),
             counter: None,
             settled: Vec::new(),
+            direction: super::direction::Kept::default(),
+            loud: Default::default(),
+            felt: None,
+            asked_back: None,
         }
+    }
+
+    /// His question back, still to be answered: the one his last line
+    /// asked, if it asked one (talk direction lane TD5).
+    pub fn back(&self) -> Option<&AskedBack> {
+        self.asked_back.as_ref().filter(|b| b.line > 0 && b.line == self.lines)
     }
 
     /// His ask still on the table: the one his last line raised, if it
@@ -276,6 +373,8 @@ pub fn advance(w: &mut World, scene: u32, room: &Room, t: &Turn, said: &Said, po
     o.heat = t.heat;
     o.patience = t.patience;
     o.greeted |= t.greeting;
+    o.past_lead |= t.past_lead;
+    o.direction = t.direction.clone();
     o.lines = o.lines.saturating_add(1);
     if boiled.is_some() {
         o.boiled = boiled;
@@ -286,17 +385,46 @@ pub fn advance(w: &mut World, scene: u32, room: &Room, t: &Turn, said: &Said, po
     }
     o.hits.extend(t.hits.iter().map(|h| (h.hit.on, h.hit.item.clone(), h.hit.how)));
     o.reviewed = o.reviewed.saturating_add(t.reviewed);
+    // How he feels, while it lasts (talk direction lane TD4).
+    o.felt = t.felt.clone();
     // A room (group meetings GM1): where each man stands after the meeting
     // so far, the questions its men raised and whether your next line
     // answered them, and who kept something to himself.
     if let Some(c) = &t.crowd {
         super::super::crowd::add_stands(&mut o.stands, room, &t.hits);
         if !t.dodged && !t.greeting {
+            // The room's own question (group meetings GM2) is answered only
+            // by a line that took it up (`floor::answer`); a man's own ask by
+            // any line that wasn't a dodge.
             for a in o.room_asks.iter_mut().filter(|a| a.line + 1 == o.lines) {
-                a.answered = true;
+                if a.on.is_none() || c.answered.is_some() {
+                    a.answered = true;
+                }
+            }
+            // An answer about the whole staff answers every room's question
+            // about the coach it took over, asked on any line before.
+            if c.answered.as_ref().is_some_and(|x| x.whole) {
+                for a in o.room_asks.iter_mut() {
+                    if a.on.as_ref().is_some_and(super::super::floor::On::staff) {
+                        a.answered = true;
+                        a.whole = true;
+                    }
+                }
             }
         }
-        if let Some((by, _)) = t.speaker {
+        // The room's question a man stood up to ask (GM2), for the men who
+        // share it; else a man's own asks.
+        if let Some(a) = &c.asked {
+            o.room_asks.push(super::super::crowd::Raised {
+                who: a.who,
+                words: a.words.clone(),
+                line: o.lines,
+                answered: false,
+                on: Some(a.on.clone()),
+                men: a.men.clone(),
+                whole: false,
+            });
+        } else if let Some((by, _)) = t.speaker {
             for a in &t.his_asks {
                 for words in &a.asks {
                     o.room_asks.push(super::super::crowd::Raised {
@@ -304,6 +432,9 @@ pub fn advance(w: &mut World, scene: u32, room: &Room, t: &Turn, said: &Said, po
                         words: words.clone(),
                         line: o.lines,
                         answered: false,
+                        on: None,
+                        men: Vec::new(),
+                        whole: false,
                     });
                 }
             }
@@ -313,6 +444,32 @@ pub fn advance(w: &mut World, scene: u32, room: &Room, t: &Turn, said: &Said, po
                 o.held_back.push(*x);
             }
         }
+        // What each man shows after this line (GM3). A man who answered it
+        // looked up to speak, so whatever he shows next starts new: never
+        // "still hasn't looked up" the line after he answered you (the
+        // replay with GM5 in: a linebacker asked by name to lead the d-line
+        // answered, and the next line said he still hadn't looked up).
+        let spoke: Vec<Them> = t.speaker.map(|x| x.0).into_iter().chain(c.second).collect();
+        o.signs = c
+            .signs
+            .iter()
+            .map(|x| {
+                if spoke.contains(&x.who) {
+                    use super::super::crowd::{Cause, Shown, Sign};
+                    Shown {
+                        sign: Sign::Still,
+                        why: Cause::Meeting,
+                        since: o.lines,
+                        size: 0.0,
+                        with: None,
+                        look: None,
+                        ..*x
+                    }
+                } else {
+                    *x
+                }
+            })
+            .collect();
     }
     for act in &said.reading.acts {
         if let Act::Question { topic, about, .. } = act {
@@ -468,6 +625,34 @@ pub fn share(m: &mut Memory, who: Them, day: Date, yours: bool, key: u16, words:
     let mine: Vec<usize> = (0..m.shared.len()).filter(|&k| m.shared[k].who == who).collect();
     if mine.len() > super::super::home::KEEP_SHARED {
         m.shared.remove(mine[0]);
+    }
+}
+
+/// What he told you of his life this turn (talk direction lane TD5, item
+/// 9): only what he chose to say is kept as told, so what he left out stays
+/// his to tell another day. `picked` is the card's numbers he used, from 1;
+/// None when the voice couldn't say which (a failed call, the chips, a reply
+/// from before it): the first `most`, as the game would have told them.
+/// Returns what was told, in its words.
+pub fn tell(w: &mut World, could: &[super::super::ear::Could], picked: Option<&[usize]>, most: u8) -> Vec<String> {
+    let told: Vec<&super::super::ear::Could> = match picked {
+        Some(p) => could.iter().enumerate().filter(|(k, _)| p.contains(&(k + 1))).map(|(_, x)| x).collect(),
+        None => could.iter().take(usize::from(most.max(1))).collect(),
+    };
+    let today = w.today;
+    let m = &mut w.folk.live.persona;
+    for x in &told {
+        share(m, x.who, today, false, x.key, x.words.clone());
+    }
+    told.into_iter().map(|x| x.words.clone()).collect()
+}
+
+/// He asked you back on the line just said (talk direction lane TD5, item
+/// 10): kept as his question, so your next line is heard as its answer.
+pub fn asked_back(w: &mut World, scene: u32, who: Them, about: Back, words: String) {
+    if let Some(o) = w.folk.live.persona.open.iter_mut().find(|o| o.scene == scene) {
+        let line = o.lines;
+        o.asked_back = Some(AskedBack { who, about, words, line });
     }
 }
 

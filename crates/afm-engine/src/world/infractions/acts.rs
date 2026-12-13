@@ -1137,7 +1137,8 @@ pub(crate) enum HsWhy {
 /// it hasn't yet (calendar topic 11's items 14 and 15; proposed, not
 /// confirmed): the engagement period went back to the task force in August
 /// 2026, the reasonable-person standard was tabled in October 2026. Each
-/// holds from the day it passes. Item 13 is IF5's.
+/// holds from the day it passes. Item 13, the Commission's participation
+/// agreement, comes the same way from lane IF5 (`case::VOTE_AGREEMENT`).
 const VOTE_ENGAGEMENT: f64 = 0.35;
 const VOTE_STANDARD: f64 = 0.3;
 
@@ -1156,6 +1157,11 @@ pub(crate) fn votes(w: &mut World) {
             Pending::ReasonablePerson,
             VOTE_STANDARD,
             "The NCAA adopts the reasonable-person standard for tampering: enforcement can charge it on circumstantial evidence.",
+        ),
+        (
+            Pending::CommissionAgreement,
+            super::case::VOTE_AGREEMENT,
+            "All 68 power schools have signed the College Sports Commission's participation agreement: its rulings now bind them, with postseason bans for the worst NIL breaches.",
         ),
     ] {
         if w.infractions.passed.iter().any(|x| x.0 == p) {

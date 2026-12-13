@@ -685,6 +685,9 @@ pub fn apply(w: &mut World, e: Employer, r: Role) -> Result<String, String> {
     if c.market.passed.iter().any(|x| x.0 == e && x.1 == r && x.2.days_to(today) < 60) {
         return Err("You turned that job down. They won't call again this year.".into());
     }
+    if matches!(e, Employer::College(_)) && crate::world::infractions::yours::barred(w) {
+        return Err("You're under an NCAA show-cause order: no college will hire you while it runs.".into());
+    }
     let open = openings(w).into_iter().find(|x| x.employer == e && x.role == r).ok_or("That job isn't open.")?;
     if let Some(k) = w.career.as_mut() {
         k.market.applied.retain(|x| !(x.0 == e && x.1 == r));

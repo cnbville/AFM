@@ -412,7 +412,7 @@ pub fn all() -> Vec<Test> {
             .chain(&qb_reads)
             .real(&[("qb_int", "qb_int_rate"), ("qb_sack", "qb_sack_rate"), ("qb_ttt", "qb_ttt")]),
         t("qb_pocket", "qb", "Pocket Presence", qb, r(&[A::PocketPresence]))
-            .chain(&["qb_sack_press", "qb_sack", "qb_ttt", "qb_scr"])
+            .chain(&["qb_sack_press", "qb_sack", "qb_ttt", "qb_scr", "qb_press_epa", "qb_clean_epa", "qb_epa"])
             .real(&[("qb_sack_press", "qb_sacks_per_pressure"), ("qb_sack", "qb_sack_rate")])
             .sign(-1.0),
         t("qb_release", "qb", "Quick Release", qb, r(&[A::QuickRelease]))
@@ -423,10 +423,21 @@ pub fn all() -> Vec<Test> {
             .chain(&["qb_ttt", "qb_sack", "qb_cmp", "qb_ypa"])
             .real(&[("qb_ttt", "qb_ttt")]),
         t("qb_composure", "qb", "Composure", qb, r(&[A::Composure]))
-            .chain(&["qb_press_cmp", "qb_clean_cmp", "qb_press_int", "qb_late_cmp", "qb_int", "qb_sack_press", "qb_scr"])
+            .chain(&[
+                "qb_press_cmp",
+                "qb_clean_cmp",
+                "qb_press_int",
+                "qb_late_cmp",
+                "qb_int",
+                "qb_sack_press",
+                "qb_scr",
+                "qb_press_epa",
+                "qb_clean_epa",
+                "qb_epa",
+            ])
             .sign(1.0),
         t("qb_on_move", "qb", "Throw on the Move", qb, r(&[A::ThrowOnMove]))
-            .chain(&["qb_move_cmp", "qb_cmp", "qb_ypa"])
+            .chain(&["qb_move_cmp", "qb_cmp", "qb_ypa", "qb_press_epa", "qb_epa"])
             .sign(1.0),
         t("qb_eyes", "qb", "Eye Manipulation", qb, r(&[A::EyeManipulation]))
             .chain(&["qb_deep_cmp", "qb_cmp20", "qb_int", "qb_ypa"])

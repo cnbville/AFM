@@ -321,6 +321,10 @@ class Checker:
                 why.append('names a time of day or a day')
             if KID_COUNT.search(low):
                 why.append('counts his sons, boys or brothers')
+        if p.family == 'promises':
+            if '{promise}' in text:
+                why += promise_ok(text)
+            why += promise_neutral(key, text, nd)
         if p.who == 'recruit':
             why += recruit_side(key, nd, text, low)
         # Facts.
@@ -421,6 +425,104 @@ class Checker:
         if add or fixed:
             line = text + (' ~ ' + ' '.join(tags + add) if tags or add else '')
         return line, []
+
+
+# Custom promises lane PW5: {promise} is a clause in the speaker's own voice
+# ("I'd start this season", "he'd start this season"), so it reads right only
+# straight after a verb of saying, and never as a noun ("{promise} isn't
+# happening").
+PROMISE_BEFORE = re.compile(r"\b(?:said|told me|told us|told him|promised|promised me|promised us|promised him|"
+                            r"telling me|telling us|saying)\s+\{promise\}", re.I)
+PROMISE_AFTER = re.compile(r"\{promise\}(?:[,.?!;]|\s+(?:and|but|so|when|because|then|Coach|\{coach\}|"
+                           r"\{coach_sir\})\b|$)")
+
+
+# Words that pin a promise to one fact (custom promises lane PW5). A family's
+# part is said for every promise in it ("promise.kept.role" for a start, a
+# share of the snaps or more touches alike), so only {promise} may say what
+# was promised; a line that names one fact reads wrong for the others.
+PIN = {
+    'start': r"\bstarters?\b|\bstarting\b(?! (to|over|fresh)\b)|\bstart(s|ed)? (at|for|this|next|every|games|a game|the "
+             r"opener)\b|\bQB1\b|\bthe opener\b",
+    'snaps': r"\bpercent\b",
+    'touches': r"\btouch(es)?\b|\bcarries\b|\btargets?\b|\bball in my hands\b|\bfeed me\b",
+    'captain': r"\bcaptain(s|cy)?\b|\bvoted\b",
+    'redshirt': r"\bredshirt\w*\b|\bsit a year\b|\bburn a year\b",
+    'practice': r"\bfirst[- ]team\b|\bthe ones\b|\bwith the ones\b|\bthe twos\b",
+    'usage': r"\buse me\b|\bused me\b|\busing me\b|\bpackage\b|\btwo-minute\b|\bpunt\b|\bthird down\b|\bred zone\b",
+    'position': r"\bmy position\b|\bnew position\b|\bswitch(ed|ing)? positions?\b|\b(quarterback|receiver|wideout|"
+                r"slot|tight end|linebacker|corner|cornerback|safety|nickel|running back|halfback|fullback|kicker|punter|"
+                r"returner|defensive end|left tackle|right tackle|nose)s?\b|\bat (tackle|guard|center|end|back|qb)\b|"
+                r"\bmove me\b|\bmoved me\b|\bnew spot\b|\bon (defense|offense)\b",
+    'playing': r"\bdepth chart\b|\bbenched\b|\breps\b|\bsnaps?\b|\bplaying time\b|\bplay more\b",
+    'scholarship': r"\bscholarship\b|\bwalk[- ]?on\b|\bfull ride\b",
+    'trade': r"\btrad(e|ed|ing)\b",
+    'roster': r"\b(keep|kept|keeping) me (on the team|on the roster|here|around)\b|\broster spot\b|\bcut\b|"
+              r"\breleased?\b|\bon the roster\b|\bon the 53\b",
+    'coach': r"\bposition coach\b|\bcoordinator\b|\b(OC|DC)\b|\bhead coach\b|\bmy coach\b",
+    'system': r"\bspread\b|\bair raid\b|\bwest coast\b|\bwing-?t\b|\boption\b|\bpro[- ]style\b|\b[34]-[34]\b|"
+              r"\bcover [0-9]\b|\bzone\b|\bpistol\b|\brun[- ]and[- ]shoot\b|\bfront\b|\bcoverage\b",
+    'schoolpay': r"\bschool\b.*\bpay|\brevenue\b|\bNIL\b|\bcollective\b",
+    'contract': r"\bcontract\b|\bextension\b|\b(new|the|my) deal\b|\bsigned copy\b|\bpaperwork\b|\bthe number\b",
+    'graduate': r"\bgraduat\w*\b|\bdegree\b|\bdiploma\b|\bcap and gown\b|\bwalk the stage\b|\bcommencement\b|"
+                r"\bcredits\b",
+    'eligible': r"\beligib\w*\b",
+    'signings': r"\banother (guy|one|player|kid|man|body|\w+ at)\b|\banybody else\b|\banyone else\b|\bnobody else\b|"
+                r"\bno one else\b|\bsomebody else\b|\bbring(ing)? (in|someone|somebody|anybody)\b|\bsign(ing|s|ed)? "
+                r"(a|an|another|anybody|somebody|nobody|no one)\b|\badding\b|\bveteran\b",
+    'help': r"\bhelp (around|up front|at)\b|\bstarter at\b|\bweapons\b",
+    'draft': r"\bdraft\w*\b|\b(first|second|third|fourth|fifth|sixth|seventh|late|early|top|1st|2nd|3rd) round\b|"
+             r"\bcombine\b|\bthe board\b",
+    'work': r"\bproject\b|\bbody (work|program)\b|\breal work\b",
+    'building': r"\bweight room\b(?! (work|session))|\bnew building\b|\bfacilit\w+\b|\bindoor\b|\bstadium\b|"
+                r"\bnew locker room\b",
+}
+PIN_RX = {k: re.compile(v, re.I) for k, v in PIN.items()}
+# Vague words of care said as what you promised ("you said you'd take care
+# of me"): care's own, and his family's only by {promise}.
+CARE_SAID = re.compile(r"\b(said|told (me|us|him)|promised( me| us| him)?|were told|was told)\s+(that\s+)?(you'd|you "
+                       r"would|you'll) (take care|look after|look out)", re.I)
+# What a family's lines may name: the words of its only fact, or the
+# playing time every role promise is about.
+PIN_OK = {
+    'role': {'playing'},
+    'position': {'position', 'playing'},
+    'captain': {'captain'},
+    'draft': {'draft'},
+    'work': {'work'},
+    'building': {'building'},
+}
+
+
+def promise_neutral(key, text, tags):
+    """A promise part's line that names what was promised in its own words
+    (custom promises lane PW5): said for every promise of its family, it
+    may only name it through {promise}."""
+    p = key.split('.')
+    if p[1] == 'asks':
+        return []
+    fam = 'kin' if 'kin' in p[2:] else p[-1] if p[1] != 'heard' else p[2]
+    t = re.sub(r'\{[a-z_]+\}', ' ', text)
+    ok = PIN_OK.get(fam, set())
+    for g, rx in PIN_RX.items():
+        if g in ok or not rx.search(t):
+            continue
+        if fam == 'money' and (g == 'schoolpay' and 'college' in tags or g == 'contract' and 'nfl' in tags):
+            continue
+        return [f'names what was promised ({g})']
+    if fam != 'care' and CARE_SAID.search(t):
+        return ['names what was promised (care)']
+    return []
+
+
+def promise_ok(text):
+    n = text.count('{promise}')
+    why = []
+    if len(PROMISE_BEFORE.findall(text)) < n:
+        why.append('{promise} not straight after said, told me or promised')
+    if len(PROMISE_AFTER.findall(text)) < n:
+        why.append('{promise} read as a noun')
+    return why
 
 
 def clean(raw):

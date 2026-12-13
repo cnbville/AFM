@@ -233,6 +233,10 @@ pub struct Memory {
     /// room, the heat, his patience.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub open: Vec<super::talk::store::Open>,
+    /// The questions a room of your players asked that you left open, with
+    /// the men still waiting on your answer (group meetings GM2, item 3).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub left: Vec<super::floor::Left>,
     /// Answers owed, anchors and watchers (lane N3).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub owed: Vec<Owed>,
@@ -262,6 +266,16 @@ pub struct Memory {
     /// rounds he has given.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub haggles: Vec<Haggle>,
+    /// Honesty that costs you (talk arguments item 8): who has had which
+    /// kind from you this football year, so each lifts once a year
+    /// (`talk::honest`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub honest: Vec<super::talk::honest::Mark>,
+    /// His word to you (talk direction TD8, items 18 and 20): a deal's
+    /// condition or a yes to bring his recruits, kept until it's judged on
+    /// its fact (`his_word`).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub words: Vec<super::his_word::Word>,
 }
 
 /// A round of haggling kept (talk replies item 15).
@@ -313,6 +327,7 @@ impl Memory {
             && self.agreed.is_empty()
             && self.talks.is_empty()
             && self.open.is_empty()
+            && self.left.is_empty()
             && self.owed.is_empty()
             && self.anchors.is_empty()
             && self.watch.is_empty()

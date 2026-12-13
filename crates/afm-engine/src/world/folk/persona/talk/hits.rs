@@ -79,6 +79,9 @@ fn base(w: &World, on: Them, how: How) -> (f32, f32) {
         // A fair challenge (leverage lane LV1): no trust lost, since his
         // own numbers back you, and a little weight on his mood.
         How::Pressed => (0.0, PRESSED_MOOD),
+        // Straight with him (talk arguments lane WA3): set after the sizing
+        // on a recruit's hard truth, so never sized here; no pull, no cost.
+        How::Straight => (0.0, 0.0),
     }
 }
 
@@ -186,6 +189,11 @@ pub fn weight(w: &World, on: Them, item: &Item, wants: &[Want]) -> Option<f32> {
         }
         Item::Point(key) => {
             let Them::Player(id) = on else { return None };
+            // A question his room asked and you left open (group meetings
+            // GM2, item 3).
+            if super::super::floor::is_key(key) {
+                return super::super::floor::weight(w, id, key);
+            }
             let i = folk::person(w, id)?;
             let k = claims::Kind::from_key(key)?;
             let p = claims::player(w, i).get(k)?.clone();

@@ -201,7 +201,6 @@
 
 /* The live screen's 2D panel under the scoreboard. */
 .vw-livebox { position: relative; margin: 6px 28px 20px; }
-.vw-livebox:not(.off):not(.ff) + .lv-field { display: none; }
 .vw-livebox.off .vw-livehost, .vw-livebox.ff .vw-livehost { display: none; }
 .vw-livebox.off, .vw-livebox.ff { margin-bottom: 4px; }
 .vw-livebar { position: absolute; top: 10px; right: 10px; z-index: 3; display: flex; gap: 6px; }
@@ -215,8 +214,6 @@
 .vw-inline .vw-bar { padding: 6px 10px; gap: 10px; }
 .vw-inline .vw-ib.big { width: 36px; height: 36px; }
 
-/* Watch links on the game page. */
-.gp-kp { grid-template-columns: 52px 12px minmax(0, 1fr) 78px 60px; }
-.gp-kp-links { display: grid; gap: 2px; justify-items: end; }
+/* Watch links on the game page (the links' column is game day's .gp-kp-links). */
 .vw-pbp { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 6px; border-radius: 50%; font-size: 8px; color: var(--fg3); box-shadow: inset 0 0 0 1px var(--hair); vertical-align: 1px; cursor: pointer; }
 .vw-pbp:hover { color: var(--on-fg); background: var(--fg); }

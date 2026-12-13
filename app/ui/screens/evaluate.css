@@ -35,7 +35,7 @@ td.ev-dim, span.ev-dim { margin: 0; }
 .ev-gold { color: var(--sl-gold); font-weight: 600; }
 .ev-amber { color: var(--sl-bad); font-weight: 600; }
 /* Coverage rows with players or picks and none of your looks: the note calls them amber, so they take the screen's amber. */
-.ev tr.l7-thin td { color: var(--sl-bad); }
+.ev tr.ev-thin td { color: var(--sl-bad); }
 .ev-flag { margin: 0 0 10px; padding: 8px 12px; border-radius: 10px; background: var(--sl-bad-bg); font-size: 13px; }
 .ev-rec b { font-weight: 800; }
 .ev-big { font-size: 15px; margin-top: 6px; }

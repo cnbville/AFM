@@ -49,8 +49,9 @@ pub const NIL_FLOOR: f64 = 25_000.0;
 /// The portal is on his mind from this lean (as `talks::concern` reads it).
 /// Proposed, not confirmed.
 pub const PORTAL_LEAN: f64 = 0.25;
-/// The eligibility line the term checks read, and how far over it still
-/// counts as near.
+/// The line where his grades put his eligibility at risk (the academic
+/// staff's at-risk line, `season::AT_RISK_GPA`), read on his transcript
+/// (`grades::gpa`), and how far over it still counts as near.
 /// Proposed, not confirmed.
 pub const GRADE_LINE: f64 = 2.5;
 /// This close over the line counts as near it. Proposed, not confirmed.
@@ -785,6 +786,24 @@ fn promise_topic(k: talks::PromiseKind) -> &'static str {
     }]
 }
 
+/// A promise point's words: `promise` as your line says it ("a starting
+/// job", or a promise in your own words as "that you'd start this season";
+/// before custom promises lane PW5 that read "your word"), and for a
+/// promise in your own words `said`, as he says it after "you told me"
+/// ("I'd start this season"). The built kinds' words stay as they were, so
+/// a live talk's card reads them as before.
+fn said_as(r: &Reader, p: &crate::world::folk::talks::Promise, point: Point) -> Point {
+    use crate::world::folk::parts::speak::{self, Voice};
+    if p.kind != crate::world::folk::talks::PromiseKind::Parts {
+        return point.text("promise", p.kind.words());
+    }
+    let point = point.text("promise", speak::words(r.w, p, Voice::Yours).unwrap_or_else(|| p.words()));
+    match speak::words(r.w, p, Voice::His) {
+        Some(his) => point.text("said", his),
+        None => point,
+    }
+}
+
 /// Your promises to him: one that comes due within two months, one that
 /// broke in the last four.
 fn promises(r: &Reader, m: &Man) -> Vec<Point> {
@@ -806,21 +825,22 @@ fn promises(r: &Reader, m: &Man) -> Vec<Point> {
                         | crate::world::folk::promise::State::Missed
                 );
                 if (0..=kinds::AHEAD_DAYS).contains(&left) || slipped && left >= 0 {
-                    out.push(
+                    out.push(said_as(
+                        r,
+                        p,
                         Point::new(Kind::PromiseOpen)
                             .due(p.due)
                             .topic(promise_topic(p.kind))
-                            .text("promise", p.kind.words())
                             .text("when", words::when_words(p.due, r.today))
                             .text("state", st.key())
                             .count("days", left as i64),
-                    );
+                    ));
                 }
             }
             // The promise broke on the day it came due.
-            Some(false) => out.push(
-                Point::new(Kind::PromiseBroken).on(p.due).topic(promise_topic(p.kind)).text("promise", p.kind.words()),
-            ),
+            Some(false) => {
+                out.push(said_as(r, p, Point::new(Kind::PromiseBroken).on(p.due).topic(promise_topic(p.kind))))
+            }
             Some(true) => {}
         }
     }
@@ -972,7 +992,7 @@ fn grades(r: &Reader, m: &Man) -> Option<Point> {
         return None;
     }
     // hidden: read as a gate only.
-    let gpa = p.bg.gpa;
+    let gpa = crate::world::grades::gpa(p);
     let line = if gpa < GRADE_LINE {
         "under"
     } else if gpa < GRADE_LINE + GRADE_NEAR {

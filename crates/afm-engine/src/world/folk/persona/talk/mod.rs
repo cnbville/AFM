@@ -26,12 +26,18 @@
 pub mod between;
 pub mod booster;
 pub mod channels;
+pub mod direction;
 pub mod everyone;
 pub mod feel;
 pub mod hits;
+pub mod honest;
 pub mod items;
+pub mod job;
+pub mod lead;
 pub mod leverage;
+pub mod own_coaching;
 pub mod own_game;
+pub mod reach;
 pub mod stakes;
 pub mod standing;
 pub mod store;
@@ -46,7 +52,7 @@ pub mod recruit;
 pub mod weigh;
 
 use super::Them;
-use super::ear::{Act, ActKind, Confirm, Ends, HisAsk, Item, Reading, Reply, Resolving, Say, Sized, Turn};
+use super::ear::{Act, ActKind, Confirm, Ends, HisAsk, Item, Landing, Reading, Reply, Resolving, Say, Sized, Turn};
 use super::knowing;
 use super::knows::{Answer, Known, Knows, TellParts, Tells, Topic};
 use super::memory::{HisLie, Line, Secret, Treated};
@@ -124,6 +130,16 @@ pub const ANSWER_MINUTES: f32 = 0.6;
 /// The man across from you in a talk: the scene's first person.
 pub fn across(room: &Room) -> Option<Them> {
     room.present.first().map(|p| p.who)
+}
+
+/// Whose temper runs the talk (talk arguments lane WA2): whoever is on
+/// the line for him on a call through someone else (his family's call, by
+/// the one who called), else the man across.
+pub fn leads(room: &Room) -> Option<Them> {
+    match room.channel {
+        super::room::Channel::Through(x) => Some(x),
+        _ => across(room),
+    }
 }
 
 /// His trust in you, 0-1, from the store that keeps it (lane N1's
@@ -260,13 +276,35 @@ impl Resolving for Conversation<'_> {
         // line, or none when a full room you asked stays quiet. The ear's
         // reading here already reaches each man (`crowd::expand`).
         let crowd = super::crowd::plays(room);
-        let voices = crowd.then(|| super::crowd::voices(w, scene(w, self.said.scene), room, reading, &open));
+        // The open floor (group meetings GM2): a room of your players asks
+        // you from what's at stake, and the question on the table is the
+        // room's.
+        let floor = if crowd {
+            super::floor::open(w, scene(w, self.said.scene), room, reading, &self.said.words, &open)
+        } else {
+            None
+        };
+        let voices = crowd.then(|| match &floor {
+            Some(f) => f.voices(w, scene(w, self.said.scene), room, reading),
+            None => super::crowd::voices(w, scene(w, self.said.scene), room, reading, &open),
+        });
         let him = voices.as_ref().and_then(|v| v.first).unwrap_or(him);
+        // Who answers this line (talk arguments item 6, lane WA2): his
+        // parent, a guardian or his agent beside him answers from what they
+        // know, their own trust in you and their own makeup, never his. In
+        // a room, the man who stands up.
+        let voice = if crowd { him } else { channels::speaker(room, reading).map_or(him, |x| x.0) };
+        // Whose temper runs the talk: the one who called on his family's
+        // call, else the man across (a room's is its men's).
+        let lead = if crowd { him } else { leads(room).unwrap_or(him) };
+        // His family hears the weighing for him: "his playing time", "your
+        // son" (lane WA2).
+        let for_son = voice != him && matches!(voice, Them::Kin(..));
         // A fresh talk starts from his own patience (lower after a hot
         // talk lately); a room's from its men's.
         if open.lines == 0 {
             open.patience =
-                if crowd { super::crowd::start(w, room, self.parts.feel) } else { self.parts.feel.start(w, him) };
+                if crowd { super::crowd::start(w, room, self.parts.feel) } else { self.parts.feel.start(w, lead) };
         }
         let allows = channels::allows(room.channel);
         // A check-in (mentoring day lane CD2): four lines at most, at no
@@ -277,11 +315,21 @@ impl Resolving for Conversation<'_> {
         t.heat = open.heat;
         t.patience = open.patience;
         t.minutes = channels::minutes(room.channel, &self.said.words) + ANSWER_MINUTES;
+        // Where you take the talk (talk direction lane TD3, items 1 and 2):
+        // kept from your earlier lines, changed by this one. A room keeps
+        // none: its floor is its own (group meetings GM2).
+        t.direction = if crowd { open.direction.clone() } else { direction::keep(&open.direction, reading) };
+        if !crowd {
+            t.steered = reading.steer.clone();
+        }
         // A line that isn't a person talking does nothing but wear on him
         // (section 14).
         if reading.not_talk {
-            t.patience = self.parts.feel.patience(w, him, &open, &t, feel::Progress::Nowhere);
+            t.patience = self.parts.feel.patience(w, lead, &open, &t, feel::Progress::Nowhere);
             t.say.released.push("He doesn't follow what you mean.".into());
+            // How he felt about your last line is still with him (talk
+            // direction lane TD4).
+            t.felt = if crowd { None } else { feel::carry(&open, voice) };
             return t;
         }
         let wants = self.parts.wanting.wants(w, him);
@@ -291,11 +339,20 @@ impl Resolving for Conversation<'_> {
         // his own numbers back is fair, not a jab (`leverage::judge`). The
         // ear's reading is kept as the ear heard it.
         let lev = leverage::read(w, s, him);
+        // A room of your players (talk arguments lane WA4): what the room
+        // wants, as its card names it, and a hit the ear put on one man on
+        // one of them read on his own want of that kind.
+        let yours_room = crowd && s.is_some_and(claims::check::roster::room_of_yours);
+        let rw = if yours_room { weigh::room_wants(w, room, self.parts.wanting) } else { Vec::new() };
+        let heard: Vec<super::ear::Hit> = if yours_room {
+            reading.hits.iter().filter_map(|h| weigh::room_item(w, &rw, self.parts.wanting, h)).collect()
+        } else {
+            reading.hits.clone()
+        };
         // A hit on his family in the room is judged on the family's own
         // read (lane LV4): their son's case, in their words.
         let mut kin: Vec<(Them, Option<leverage::Leverage>)> = Vec::new();
-        let judged: Vec<super::ear::Hit> = reading
-            .hits
+        let judged: Vec<super::ear::Hit> = heard
             .iter()
             .map(|h| {
                 if h.on == him || !matches!(h.on, Them::Kin(..)) {
@@ -308,6 +365,12 @@ impl Resolving for Conversation<'_> {
                 leverage::judge(l, &wants, h)
             })
             .collect();
+        // Your answer to the room's question on the table reaches every man
+        // who shares it, as one group (group meetings GM2, item 2).
+        let judged = match floor.as_ref().and_then(|f| f.answers.as_ref().map(|q| (q, &f.reach))) {
+            Some((q, reach)) => super::floor::answer(q, reach, judged),
+            None => judged,
+        };
         let mut promise_k = 0usize;
         let mut facts: Vec<Stated> = Vec::new();
         // Questions in this line: a fresh one he answers gets somewhere; one
@@ -336,6 +399,37 @@ impl Resolving for Conversation<'_> {
             let role = |k: &str| matches!(k, "start" | "role" | "ahead_of" | "touches" | "snaps");
             self.said.promises.iter().any(|p| role(&p.kind))
                 || s.and_then(|s| self.standing(w, s, &claimed)).is_some_and(|p| role(&p.kind))
+        };
+        // What you put up in this line, for an ask in it (talk direction
+        // item 16): each offer by how he weighs it as a deal, the best one;
+        // and what it gives, so a price already on the table isn't asked
+        // for again.
+        // An ask a deal in this line asks back is weighed with its deal
+        // (talk direction item 18), not on its own.
+        let (put_up, put_gives, backs) = {
+            let mut best = 0.0f64;
+            let mut gives: Vec<super::terms::Give> = Vec::new();
+            let mut backs: Vec<super::terms::Request> = Vec::new();
+            for a in &reading.acts {
+                if let Act::Offer(o) = a
+                    && !super::office::deals::not_a_deal(w, him, o)
+                {
+                    best = best.max(super::asks::put_up(&self.parts.valuing.weigh(w, him, o)));
+                    gives.extend(o.gives.iter().cloned());
+                    backs.extend(o.back.iter().cloned());
+                }
+            }
+            // A promise to your player in this line is what you put up too,
+            // by his belief in it (the bug of 2026-12-12: "you start next
+            // year if you stay" is a deal).
+            for p in &self.said.promises {
+                if let Some(Home::Player(pid)) = promise_home(w, him, p)
+                    && let Some((_, b)) = talks::typed_belief(w, pid, p)
+                {
+                    best = best.max(super::asks::PUT_UP * b);
+                }
+            }
+            (best, gives, backs)
         };
         // The stat points made in a money talk with your college player
         // (negotiation item 3a): each read against his season, his side's
@@ -386,6 +480,19 @@ impl Resolving for Conversation<'_> {
         // takes it off the table. With no counter of his on the table, a yes
         // takes up the ask his last line raised.
         let (acts, accepted) = answers(w, him, &open, reading, &mut t);
+        // A man of ours this line names: a staff man who sees his deal has
+        // it on hand to speak to (NIL item 3, Cain 2026-12-12), whatever
+        // the line asks about him. Asked about his money outright, the
+        // answer below releases it.
+        for id in named_players(&acts) {
+            let Some(i) = crate::world::folk::person(w, id) else { continue };
+            for x in knowing::deal_known(w, voice, i) {
+                let line = format!("{}: {x}", w.people[i].name);
+                if !t.say.on_hand.contains(&line) {
+                    t.say.on_hand.push(line);
+                }
+            }
+        }
         for act in &acts {
             match act {
                 // An open floor has nothing to look up: never "he doesn't
@@ -401,12 +508,14 @@ impl Resolving for Conversation<'_> {
                 // talk is open to anyone, in layers by how far he opens up
                 // with you; his troubles asked too soon close him for the
                 // talk. Asked of the whole room it's the room's to answer.
+                // Put to his parent or his agent, it's theirs to answer
+                // about their own life (lane WA2).
                 Act::Question { topic: Topic::Home | Topic::Life, about, words }
-                    if !in_group && about.is_none_or(|a| a == him) && {
+                    if !in_group && about.is_none_or(|a| a == voice) && {
                         let topic = act_topic(act);
                         topic == Topic::Home
-                            || (super::home::too_deep(w, him) && !knows_trouble(w, him))
-                            || self.parts.knows.knows(w, him, Topic::Life, None).is_empty()
+                            || (super::home::too_deep(w, voice) && !knows_trouble(w, voice))
+                            || self.parts.knows.knows(w, voice, Topic::Life, None).is_empty()
                     } =>
                 {
                     let topic = act_topic(act);
@@ -420,12 +529,12 @@ impl Resolving for Conversation<'_> {
                     asked_now.push((topic, None));
                     // Asking takes time like any question (`telling::tells`).
                     t.minutes += super::telling::ASK_MINUTES;
-                    if topic == Topic::Life && super::home::too_deep(w, him) && !knows_trouble(w, him) {
+                    if topic == Topic::Life && super::home::too_deep(w, voice) && !knows_trouble(w, voice) {
                         // Too deep, too soon: he goes short.
                         t.say.released.push("He'd rather keep that to himself for now".into());
                         t.hits.push(Sized {
-                            hit: super::ear::Hit { on: him, item: Item::Life, how: super::ear::How::Stung },
-                            trust: -super::home::too_deep_cost(w, him),
+                            hit: super::ear::Hit { on: voice, item: Item::Life, how: super::ear::How::Stung },
+                            trust: -super::home::too_deep_cost(w, voice),
                             mood: 0.0,
                             faded: false,
                         });
@@ -433,7 +542,7 @@ impl Resolving for Conversation<'_> {
                         grind = true;
                     } else if home_turn(
                         w,
-                        him,
+                        voice,
                         &format!("{words} {}", self.said.words),
                         asked,
                         said_before(s, &self.said.words),
@@ -450,12 +559,16 @@ impl Resolving for Conversation<'_> {
                 Act::Question { topic, about, .. } => {
                     let mut again = open.asked_before(*topic, *about) || asked_now.contains(&(*topic, *about));
                     asked_now.push((*topic, *about));
-                    let known = self.parts.knows.knows(w, him, *topic, *about);
+                    // Answered from what whoever answers knows, by their
+                    // trust in you and their own makeup (lane WA2): his
+                    // mother knows his offers and the schools better than
+                    // his football.
+                    let known = self.parts.knows.knows(w, voice, *topic, *about);
                     let pushed = open.pushed(*about) + t.told.len() as u8;
                     let parts = TellParts {
-                        trust: f64::from(trust_of(w, him)),
-                        professionalism: f64::from(10.0 + 3.0 * z(w, him, Trait::Professionalism)),
-                        loyalty: loyalty(w, him, *about),
+                        trust: f64::from(trust_of(w, voice)),
+                        professionalism: f64::from(10.0 + 3.0 * z(w, voice, Trait::Professionalism)),
+                        loyalty: loyalty(w, voice, *about),
                         interest: 0.0,
                         room: channels::crowd(room),
                         pushed,
@@ -464,7 +577,7 @@ impl Resolving for Conversation<'_> {
                         // fair one (Cain 2026-11-17), and a challenge his
                         // own numbers back is a fair one (leverage lane LV1).
                         stung: judged.iter().any(|h| {
-                            h.on == him
+                            h.on == voice
                                 && matches!(
                                     h.how,
                                     super::ear::How::Stung
@@ -474,7 +587,7 @@ impl Resolving for Conversation<'_> {
                                 )
                         }),
                     };
-                    let mut told = self.parts.tells.tell(w, him, &known, &parts);
+                    let mut told = self.parts.tells.tell(w, voice, &known, &parts);
                     // A coach of yours on his own unit walks you through his
                     // season review: the heaviest points first, the rest when
                     // you push for more (Cain 2026-11-17: "I was hoping for
@@ -492,10 +605,10 @@ impl Resolving for Conversation<'_> {
                     // no news, not a thing he doesn't know ("How's the
                     // family?" is never "I'd rather not guess").
                     if known.is_empty()
-                        && about.is_none_or(|a| a == him)
-                        && let Some(x) = own_nothing(*topic)
+                        && about.is_none_or(|a| a == voice)
+                        && let Some(x) = own_nothing(*topic, voice != him)
                     {
-                        told.released = vec![crate::world::pronoun::of(w, him).say(x)];
+                        told.released = vec![crate::world::pronoun::of(w, voice).say(x)];
                     }
                     // A coach you're hiring, asked for his number (talk
                     // replies item 4): his ask, or a floor or a range when
@@ -523,7 +636,7 @@ impl Resolving for Conversation<'_> {
                         };
                         pushed_hits.push(t.hits.len());
                         t.hits.push(Sized {
-                            hit: super::ear::Hit { on: him, item, how: super::ear::How::Doubted },
+                            hit: super::ear::Hit { on: voice, item, how: super::ear::How::Doubted },
                             trust: -told.cost.trust,
                             mood: 0.0,
                             faded: false,
@@ -570,7 +683,23 @@ impl Resolving for Conversation<'_> {
                     let unseen = facet == Facet::Recruit
                         && truth == Truth::False
                         && s.is_some_and(|s| claims::check::recruit::read(w, s, st).sees.is_some());
-                    if truth == Truth::False && !unseen {
+                    if truth == Truth::False && !unseen && yours_room {
+                        t.caught.push(t.claims.len());
+                        // Said to a room of your players, every man in it
+                        // knows it isn't so (talk arguments lane WA4): it
+                        // costs each of them what a move against the facts
+                        // costs, as one of the room.
+                        for x in super::crowd::listeners(room).filter(|x| matches!(x, Them::Player(_))) {
+                            let cost = claims::sheet::Basis::Against.trust_cost(f64::from(z(w, x, Trait::Ego)));
+                            t.hits.push(Sized {
+                                hit: super::ear::Hit { on: x, item: Item::Room, how: super::ear::How::Doubted },
+                                trust: -cost,
+                                mood: 0.0,
+                                faded: false,
+                            });
+                        }
+                        t.say.released.push(format!("The room knows that isn't true: {}.", folk::plain(&st.value)));
+                    } else if truth == Truth::False && !unseen {
                         t.caught.push(t.claims.len());
                         // He knows it isn't so as you say it (lane 9's
                         // rule): it costs what a move against the facts
@@ -598,6 +727,13 @@ impl Resolving for Conversation<'_> {
                     // The points made in this line count for its offer.
                     let o = &super::terms::Offer { argued: argued.min(1.0) as f32, ..o.clone() };
                     let wd = self.parts.valuing.weigh(w, him, o);
+                    // A deal that asks something back is weighed as one
+                    // (talk direction item 18): what he'd do in return is
+                    // weighed with the deal counted for it. A man who'd take
+                    // the deal but not what it asks counters with the deal
+                    // alone ("I'll take the job. I won't work that kid while
+                    // I'm still on their payroll").
+                    let (wd, back_yes) = back_weighed(self.parts.acting, w, him, o, wd);
                     // His own reasons, where the game weighed them, in
                     // place of the plain words.
                     let why = self.parts.valuing.why(w, him, o, &wd);
@@ -608,6 +744,9 @@ impl Resolving for Conversation<'_> {
                             t.confirm.push(Confirm::Offer(o.clone()));
                             if plain {
                                 t.say.released.push("He'd take that.".into());
+                            }
+                            if let Some(words) = back_yes {
+                                t.say.released.push(words);
                             }
                         }
                         Weighed::Counter(c) => {
@@ -646,6 +785,17 @@ impl Resolving for Conversation<'_> {
                 Act::Promise { .. } if self.said.promises.get(promise_k).is_some_and(|p| p.fact.is_some()) => {
                     if let Some(p) = self.said.promises.get(promise_k) {
                         match fact_draft(w, him, self.said.scene, p, &self.said.words, crowd) {
+                            // Said again to him alone: the promise he holds.
+                            Ok((c, d))
+                                if !crowd
+                                    && let Ok(shape) = folk::parts::build(w, &c, &d)
+                                    && let Some(k) = folk::parts::repeat(w, &c, &shape) =>
+                            {
+                                let what = shape.plain.trim_start_matches("that ").to_string();
+                                let belief = f64::from(w.folk.promises[k].belief);
+                                t.say.released.extend(promise_again(&what, belief));
+                                t.repeated.push(what);
+                            }
                             Ok((c, d)) => {
                                 t.promised.push((w.folk.promises.len() + t.promised.len()) as u32);
                                 if let Ok(shape) = folk::parts::build(w, &c, &d) {
@@ -653,14 +803,25 @@ impl Resolving for Conversation<'_> {
                                     if crowd {
                                         t.settled.push(format!("the coach promised the room {what}"));
                                     } else {
-                                        let b = match c.to {
+                                        let (b, why) = match c.to {
                                             talks::PromiseTo::Player(_) => {
-                                                folk::parts::belief(w, c.to, folk::Team::seat(w), &shape, d.written)
+                                                let team = folk::Team::seat(w);
+                                                (
+                                                    folk::parts::belief(w, c.to, team, &shape, d.written),
+                                                    folk::parts::doubt(w, c.to, team, &shape, d.written),
+                                                )
                                             }
-                                            _ => f64::from(trust_of(w, him)),
+                                            // A coach: good faith and his trust,
+                                            // as any promise (Cain 2026-12-12,
+                                            // item 5), not his bare trust.
+                                            _ => {
+                                                let trust = f64::from(trust_of(w, him));
+                                                (folk::promise::belief_word(w, trust), folk::doubt::word(w, trust))
+                                            }
                                         };
-                                        t.say.released.extend(promise_take(w, him, &what, b));
+                                        t.say.released.extend(promise_take(w, him, &what, b, why));
                                         t.settled.push(format!("the coach promised you {what}"));
+                                        t.promised_words.push(what);
                                     }
                                 }
                             }
@@ -675,10 +836,11 @@ impl Resolving for Conversation<'_> {
                     // the weighing's (talk arguments item 5), and "Heard as"
                     // shows it (fixed along the way 2).
                     if let (Some(s), Some(p)) = (s, self.said.promises.get(promise_k)) {
-                        let words = recruit::promise_weighed(w, s, p);
+                        let words = recruit::promise_weighed(w, s, p, for_son);
                         if recruit::promise_counts(w, s, p) {
                             t.pledged.push(words.clone());
                         }
+                        recruit::not_made(w, s, p, &mut t);
                         t.say.weighed.push(words);
                     }
                     promise_k += 1;
@@ -690,7 +852,18 @@ impl Resolving for Conversation<'_> {
                     // stay or a raise to someone in your building.
                     // Made in a room, it's to every man it covers (group
                     // talks, item 3): one mark for the line.
-                    if let Some(p) = self.said.promises.get(promise_k)
+                    // Said again to him alone, a promise he holds is the
+                    // same promise: nothing new is made, and "Heard as" and
+                    // his answer say so (2026-12-12).
+                    let again = self.said.promises.get(promise_k).filter(|_| !crowd).and_then(|p| {
+                        let Some(Home::Player(pid)) = promise_home(w, him, p) else { return None };
+                        talks::typed_repeat(w, pid, p).map(|k| &w.folk.promises[k])
+                    });
+                    if let Some(x) = again {
+                        let what = x.words();
+                        t.say.released.extend(promise_again(&what, f64::from(x.belief)));
+                        t.repeated.push(what);
+                    } else if let Some(p) = self.said.promises.get(promise_k)
                         && (crowd || promise_home(w, him, p).is_some())
                     {
                         t.promised.push((w.folk.promises.len() + t.promised.len()) as u32);
@@ -700,14 +873,37 @@ impl Resolving for Conversation<'_> {
                         // before". A room's promise is the room's to take.
                         match promise_home(w, him, p) {
                             Some(home) if !crowd => {
-                                let (what, belief) = match home {
+                                let (what, belief, why) = match home {
+                                    // With its season and condition (the bug of
+                                    // 2026-12-12), and the real reason he
+                                    // doubts it.
                                     Home::Player(pid) => talks::typed_belief(w, pid, p)
-                                        .map(|(k, b)| (k.words(), b))
-                                        .unwrap_or_else(|| (folk::plain(words), f64::from(trust_of(w, him)))),
-                                    Home::To(_, k) => (k.words(), f64::from(trust_of(w, him))),
+                                        .map(|(k, b)| {
+                                            (
+                                                talks::typed_words(w, pid, p).unwrap_or_else(|| k.words()),
+                                                b,
+                                                talks::typed_doubt(w, pid, p),
+                                            )
+                                        })
+                                        .unwrap_or_else(|| {
+                                            // A kind the game can't read: the
+                                            // same parts with no odds from the
+                                            // field (Cain 2026-12-12, item 5).
+                                            let trust = f64::from(trust_of(w, him));
+                                            let (b, why) = folk::person(w, pid).map_or_else(
+                                                || (folk::promise::belief_word(w, trust), folk::doubt::word(w, trust)),
+                                                |i| (folk::promise::belief_plain(w, i), folk::doubt::plain(w, i)),
+                                            );
+                                            (folk::plain(words), b, why)
+                                        }),
+                                    Home::To(_, k) => {
+                                        let trust = f64::from(trust_of(w, him));
+                                        (k.words(), folk::promise::belief_word(w, trust), folk::doubt::word(w, trust))
+                                    }
                                 };
-                                t.say.released.extend(promise_take(w, him, &what, belief));
+                                t.say.released.extend(promise_take(w, him, &what, belief, why));
                                 t.settled.push(format!("the coach promised you {what}"));
+                                t.promised_words.push(what);
                             }
                             _ => t.settled.push(format!("the coach promised the room {}", folk::plain(words))),
                         }
@@ -723,6 +919,8 @@ impl Resolving for Conversation<'_> {
                         t.committed.push((c.clone(), took));
                     }
                 }
+                // Asked back by a deal in this line: weighed with it.
+                Act::Request(r) if backs.contains(r) => {}
                 Act::Request(r) => {
                     // The recruiting desk answers what it owns (commit).
                     let own = s.and_then(|s| recruit::willing(w, s, r));
@@ -730,7 +928,7 @@ impl Resolving for Conversation<'_> {
                         t.say.released.push(words.clone());
                     }
                     let desk = own.is_some();
-                    let wl = own.map_or_else(|| self.parts.acting.willing(w, him, r), |x| x.0);
+                    let wl = own.map_or_else(|| self.parts.acting.willing_given(w, him, r, put_up), |x| x.0);
                     // Asked of the whole room, an ask that names nobody is
                     // the team's to take: the man who answers for them names
                     // no price of his own (the talks audit, 2026-11-16: "Do
@@ -741,6 +939,13 @@ impl Resolving for Conversation<'_> {
                     let room_ask = in_group && !super::asks::names_a_man(r);
                     let wl = match wl {
                         Willing::If(_) if room_ask => Willing::Yes,
+                        // What he'd want for it is already in the line, and
+                        // it still isn't enough: a no.
+                        Willing::If(c)
+                            if !c.gives.is_empty() && c.gives.iter().all(|g| super::asks::covered(g, &put_gives)) =>
+                        {
+                            Willing::No
+                        }
                         // The role he'd want for it is in the same line.
                         Willing::If(c)
                             if gives_role
@@ -771,8 +976,15 @@ impl Resolving for Conversation<'_> {
                             // Asked of the room, the room answers ("Yes
                             // sir, we'll do it. He'll do it.", the talks
                             // audit of 2026-11-16).
+                            // One man's yes says what kind of yes it is (talk
+                            // direction item 17): he makes it happen, or goes
+                            // through the motions.
                             if plain {
-                                t.say.released.push(if room_ask { "They'll do it." } else { "He'll do it." }.into());
+                                t.say.released.push(if room_ask {
+                                    "They'll do it.".into()
+                                } else {
+                                    super::asks::yes_words(w, him, r)
+                                });
                             }
                             // Asked for his read on a man, he gives it now.
                             if let super::terms::Request::Evaluate(pid) = r {
@@ -897,6 +1109,25 @@ impl Resolving for Conversation<'_> {
                     });
                 }
                 Act::Greet => {}
+                // A promise you won't make: a recruit's talk reads it with
+                // the line's honesty (`honest::read`, lane WA3).
+                Act::Decline(_) => {}
+                // A plan (talk direction item 15): what you mean to do with
+                // the team or his work. He keeps it as what you told him and
+                // expects it; it is never judged as a promise.
+                Act::Plan(words) => {
+                    let what = folk::plain(words);
+                    if !what.trim().is_empty() {
+                        t.settled.push(if in_group {
+                            format!("the coach told the room his plan: {what} (a plan, not a promise)")
+                        } else {
+                            format!(
+                                "the coach told you his plan: {what} (you'll expect it, but it's a plan, not a promise)"
+                            )
+                        });
+                        t.planned.push(what);
+                    }
+                }
                 Act::End => t.ends = Some(Ends::You),
                 // Your word on his future (playtest bug 15): the picks'
                 // outcome and odds, decided now, made real in `apply`.
@@ -946,11 +1177,12 @@ impl Resolving for Conversation<'_> {
         // of yours breaks it now; he's told, and he raises it.
         if let Some(i) = yours_across(w, him, s) {
             for k in contradicted(w, i, &acts, &facts) {
-                let what = w.folk.promises[k as usize].kind.words();
+                let what = w.folk.promises[k as usize].words();
                 t.say.released.push(format!(
                     "He reminds you that you promised him {what}: what you just said goes back on it, and he says so."
                 ));
-                t.settled.push(format!("the coach went back on his promise of {what}"));
+                t.settled
+                    .push(format!("the coach went back on {} promise: {what}", crate::world::pronoun::you(w).his()));
                 t.broken.push(k);
             }
         }
@@ -987,19 +1219,48 @@ impl Resolving for Conversation<'_> {
             let sized = match (facet, s) {
                 (Facet::Recruit, Some(s)) => recruit::size(w, s, h, &wants, &open),
                 (Facet::HsCall, Some(s)) => hs_call::size(w, s, h),
+                // A man in a room on one of his own wants: his wants.
+                _ if yours_room && h.on != him && matches!(h.item, Item::Want(_)) => {
+                    hits::size(w, h, &self.parts.wanting.wants(w, h.on), &open)
+                }
                 _ => hits::size(w, h, &wants, &open),
             };
             if let Some(sz) = sized {
                 t.hits.push(sz);
             }
         }
+        // Each argument in a line to your player or a room of your players,
+        // weighed on the want it speaks to (talk arguments, lane WA4), in
+        // place of the ear's warm words on it: part of the line's own hits
+        // (his day, the caps). Every one-on-one with a college player or a
+        // pro whose deal is open is also a money talk (`money_subject`): a
+        // stat point there still moves his number as NG3 built it (lane WA5
+        // moves that into the weighing), and here it counts on the want it
+        // was said for.
+        let mut reached: Vec<Vec<usize>> = Vec::new();
+        let to_yours = facet == Facet::Other;
+        if to_yours && yours_room {
+            reached = weigh::room(w, room, &rw, self.parts.wanting, &reading.acts, &open, first, &mut t);
+        } else if to_yours && s.and_then(|s| claims::truth::your_player(w, s)).is_some_and(|id| Them::Player(id) == him)
+        {
+            weigh::player(w, him, &reading.acts, &wants, &open, first, &mut t);
+        }
         let sized = first..t.hits.len();
         // Each argument in a recruit's line, weighed on the want it speaks
         // to (talk arguments, lane WA1), by the trust of whoever hears it
         // for him.
-        let hearer = channels::speaker(room, reading).map_or(him, |x| x.0);
+        let hearer = voice;
         if let (Facet::Recruit, Some(s)) = (facet, s) {
             weigh::arguments(w, s, &reading.acts, &wants, &open, trust_of(w, hearer), &mut t);
+            // Honesty that costs you (lane WA3): a hard truth the world
+            // backs is the chip's "be straight", and with a refusal of a
+            // promise you can't back it lifts his trust once a kind a year.
+            // The kinds the line promises: none of them is refused.
+            let later: Vec<Stated> =
+                t.claims.iter().filter(|(_, tr)| *tr == Truth::Later).map(|(f, _)| f.clone()).collect();
+            let mut promised: Vec<String> = self.said.promises.iter().map(|p| p.kind.clone()).collect();
+            promised.extend(recruit::with(w, s).and_then(|x| recruit::standing_promise(&x, &later)).map(|p| p.kind));
+            honest::read(w, s, room, &reading.acts, &wants, &promised, &mut t);
         }
         // You remembered something he told you about his life (personal
         // talk, item 7): a talk where it lands counts for the bond.
@@ -1080,14 +1341,48 @@ impl Resolving for Conversation<'_> {
         let opening = open.lines == 0 || (open.greeted && open.lines == 1);
         let on_table = !t.greeting
             && ((open.asking().is_some() && s.is_none_or(asked_last)) || (opening && s.is_some_and(asked_last)));
+        // Your staff in the room (group meetings GM5): a line about the man
+        // you replaced lands on the pride of the men of your staff who came
+        // up under him; your position coach backs your line to his players,
+        // or cuts across it when what's between you is nasty, by his bond
+        // with each man. Both before the room's own moves and the caps.
+        let staff_voice = if crowd {
+            for h in super::crowd::old_staff_hits(w, room, reading) {
+                if let Some(sz) = hits::size(w, &h, &[], &open) {
+                    t.hits.push(sz);
+                }
+            }
+            super::crowd::speaks(w, s, room, reading, &t.hits, voices.as_ref().and_then(|v| v.first))
+        } else {
+            None
+        };
+        if let Some((c, b)) = staff_voice {
+            super::crowd::back(w, room, c, b, &mut t.hits);
+        }
         // A room: a man called out in front of it, and the leaders' pull
         // (group talks, items 2 and 4), before the caps.
         if crowd {
             super::crowd::adjust(w, s, room, &mut t.hits);
         }
+        // His own question back (talk direction lane TD5, item 10): your
+        // line is heard as its answer, and ignoring it costs a little.
+        let back = (!t.greeting && !crowd).then(|| open.back()).flatten();
         if reading.dodged && on_table {
             t.dodged = true;
-            t.hits.push(hits::dodged(w, him));
+            // The room's question: a little with each man who shares it
+            // (group meetings GM2, item 2).
+            match super::floor::on_table(&open).filter(|_| crowd) {
+                Some(q) => t.hits.extend(super::floor::dodged(w, room, q)),
+                None => t.hits.push(hits::dodged(w, him)),
+            }
+        } else if reading.dodged
+            && let Some(b) = back
+        {
+            t.dodged = true;
+            let mut d = hits::dodged(w, b.who);
+            d.trust *= store::BACK_DODGED;
+            d.mood *= store::BACK_DODGED;
+            t.hits.push(d);
         }
         if facet == Facet::Other {
             hits::settle(&mut t.hits);
@@ -1103,14 +1398,22 @@ impl Resolving for Conversation<'_> {
                 weigh::settle(w, s, &wants, &mut t);
                 // A claim about where he'll stand is a promise (lane 10's
                 // rule): "Heard as" and the voice hear it as one.
+                let later: Vec<Stated> =
+                    t.claims.iter().filter(|(_, tr)| *tr == Truth::Later).map(|(f, _)| f.clone()).collect();
                 if self.said.promises.is_empty()
                     && let Some(x) = recruit::with(w, s)
-                    && let Some(p) = recruit::standing_promise(&x, &facts)
-                    && recruit::promise_counts(w, s, &p)
+                    && let Some(p) = recruit::standing_promise(&x, &later)
                 {
-                    let words = recruit::promise_weighed(w, s, &p);
-                    t.pledged.push(words.clone());
-                    t.say.weighed.push(words);
+                    if recruit::promise_counts(w, s, &p) {
+                        let words = recruit::promise_weighed(w, s, &p, for_son);
+                        t.pledged.push(words.clone());
+                        t.say.weighed.push(words);
+                    } else if recruit::repeats(w, s, &p) {
+                        // "You'll be our starter" after you promised him
+                        // the job: the promise said again.
+                        recruit::not_made(w, s, &p, &mut t);
+                        t.say.weighed.push(recruit::promise_weighed(w, s, &p, for_son));
+                    }
                 }
                 // A question, an invite or an ask makes no point about
                 // your school, so it draws no reaction to one: "That's
@@ -1121,11 +1424,26 @@ impl Resolving for Conversation<'_> {
                         matches!(a.kind(), ActKind::Question | ActKind::Request | ActKind::Invite | ActKind::End)
                     });
                 t.say.released.extend(recruit::released(w, s, &t.hits));
-                let words = weigh::words(w, s, &wants, trust_of(w, hearer), pitched, &t);
+                let words = weigh::words(w, s, &wants, trust_of(w, hearer), pitched, for_son, &t);
                 t.say.weighed.extend(words);
+                t.say.weighed.extend(honest::words(&t, hearer, for_son));
             }
             (Facet::HsCall, Some(_)) => {}
-            (_, Some(s)) => hits::cap(w, s, room, &mut t.hits),
+            (_, Some(s)) => {
+                hits::cap(w, s, room, &mut t.hits);
+                // Your player's or your room's arguments (lane WA4): how far
+                // each moved them, and the verdict for the voice.
+                if !t.argued.is_empty() {
+                    weigh::settle_yours(&mut t, &reached);
+                    let words = if yours_room {
+                        let men = super::crowd::listeners(room).filter(|x| matches!(x, Them::Player(_))).count();
+                        weigh::room_words(&rw, men, &reached, &t)
+                    } else {
+                        weigh::player_words(w, him, &wants, first, &t)
+                    };
+                    t.say.weighed.extend(words);
+                }
+            }
             _ => {}
         }
         // Someone in your building: inside what his meeting's chips can do
@@ -1168,8 +1486,43 @@ impl Resolving for Conversation<'_> {
             )
         });
         let bar = if personal_line { bar.max(super::home::PRESSING) } else { bar };
+        // One of your coaches answering in front of his players never
+        // raises his own job or wants there (GM5).
+        let staff_answers = in_group && room.present.iter().any(|p| p.who == him && p.seat == Seat::YourStaff);
+        // His concerns wait for their moment (talk direction lane TD3, item
+        // 6): the floor, the subject you set, the wrap-up, his own talk, or
+        // a want that can't wait. Before it his heaviest want came up from
+        // your second line on, whatever you'd asked (live talks v3 5.4).
+        let leads = s.and_then(|sc| lead::read(w, sc, room, him)).map(|l| l.leads);
+        let wrap = line + 1 + direction::WRAP_LINES >= allows.lines.min(most);
+        let questioned = reading.acts.iter().any(|a| matches!(a, Act::Question { .. }));
+        let on_the_line = lev.as_ref().is_some_and(|l| l.on_the_line);
+        let his_moment = |x: &Want| {
+            in_group
+                || direction::moment(
+                    &t.direction,
+                    leads,
+                    Some(direction::of_want(x.kind)),
+                    open_floor,
+                    wrap,
+                    questioned,
+                    direction::urgent(w, him, x, on_the_line),
+                )
+        };
+        // On a call, one ask of his own unless you give him the floor (the
+        // spec's size): a sit-down has room for more, one at a time.
+        let call = matches!(
+            room.channel,
+            super::room::Channel::Phone
+                | super::room::Channel::Video
+                | super::room::Channel::Through(_)
+                | super::room::Channel::Text
+                | super::room::Channel::Letter
+        );
         if t.ends.is_none()
+            && !(call && !open.raised.is_empty() && !open_floor)
             && !put_to_him
+            && !staff_answers
             // A man who speaks for himself in a small room, or one you gave
             // the floor, may raise what's on his mind (group talks, items 5
             // and 7).
@@ -1177,7 +1530,13 @@ impl Resolving for Conversation<'_> {
                 || voices.as_ref().is_some_and(|v| v.own && (open_floor || !super::crowd::big(room))))
             && let Some(want) = wants
                 .iter()
-                .find(|x| !x.met && x.weight >= bar && !open.raised(x.kind) && !asked_about(reading, &open, x.kind))
+                .find(|x| {
+                    !x.met
+                        && x.weight >= bar
+                        && !open.raised(x.kind)
+                        && !asked_about(reading, &open, x.kind)
+                        && his_moment(x)
+                })
             && (line >= 1 || open_floor)
             // One ask at a time: with his last ask still on the table he
             // waits for your answer before he raises another (the talks
@@ -1203,6 +1562,18 @@ impl Resolving for Conversation<'_> {
         for a in t.his_asks.iter_mut() {
             a.gives = super::office::asks::his_gives(w, him, a.why.kind);
         }
+        // The room's question a man stands up to ask (group meetings GM2,
+        // item 1): his one ask on the line, for the men who share it.
+        if let Some(a) = floor.as_ref().and_then(|f| f.ask.as_ref()).filter(|_| t.ends.is_none()) {
+            t.his_asks.clear();
+            t.his_asks.push(HisAsk {
+                why: Want { kind: a.on.want(), weight: a.stake, met: false },
+                question: None,
+                asks: vec![a.words.clone()],
+                gives: Vec::new(),
+                terms: Vec::new(),
+            });
+        }
         match (facet, s) {
             (Facet::Recruit, Some(s)) => recruit::turn(w, s, reading, &mut t),
             (Facet::HsCall, Some(s)) => hs_call::turn(w, s, reading, &mut t),
@@ -1213,7 +1584,7 @@ impl Resolving for Conversation<'_> {
         t.heat = if crowd {
             super::crowd::heat(w, room, self.parts.feel, &open, &t, caught)
         } else {
-            self.parts.feel.heat(w, him, &open, &t, caught)
+            self.parts.feel.heat(w, lead, &open, &t, caught)
         };
         let moved =
             t.hits.iter().enumerate().any(|(k, h)| !pushed_hits.contains(&k) && (h.trust + h.mood).abs() > 0.01);
@@ -1227,7 +1598,7 @@ impl Resolving for Conversation<'_> {
         t.patience = if crowd {
             super::crowd::patience(w, room, self.parts.feel, &open, &t, progress)
         } else {
-            self.parts.feel.patience(w, him, &open, &t, progress)
+            self.parts.feel.patience(w, lead, &open, &t, progress)
         };
         // A room is lost when most of it is, never on one man's temper: a
         // hothead past his point walks out alone and the meeting goes on
@@ -1247,14 +1618,17 @@ impl Resolving for Conversation<'_> {
             }
         }
         if !crowd && t.ends.is_none() {
-            if let Some(b) = self.parts.feel.boil(w, him, &open, t.heat) {
+            if let Some(b) = self.parts.feel.boil(w, lead, &open, t.heat) {
                 if b == Boil::WalksOut {
                     t.ends = Some(Ends::Him(Some(b)));
                 }
                 t.say.released.push(channels::boil_words(b).into());
             } else if t.patience.0 <= 0.0 {
                 t.ends = Some(Ends::Him(None));
-                t.say.released.push("He's done talking for today.".into());
+                // The one who called is done, not the man she called for.
+                t.say.released.push(
+                    if lead == him { "He's done talking for today." } else { "You're done talking for today." }.into(),
+                );
             } else if line + 1 >= allows.lines.min(most) || time_up(w) {
                 t.ends = Some(Ends::Time);
                 // The last exchange closes the talk: he answers and says
@@ -1265,7 +1639,52 @@ impl Resolving for Conversation<'_> {
                 t.his_asks.clear();
             }
         }
+        // The open floor (group meetings GM2): the room's question asked on
+        // this line while the talk goes on, and the one it answered with the
+        // men who share it.
+        if let Some(f) = &floor {
+            turned.asked = f.ask.clone().filter(|_| t.ends.is_none());
+            turned.answered = f.answered();
+        }
         settle_words(w, him, &mut t);
+        // Your own business pushed past the lead of a man who leads the
+        // talk and holds more of the power (talk direction lane TD1, item
+        // 4: the boss in his goals meeting, a booster at his table): a
+        // little trust, once a talk, never once he gave you the floor.
+        if !crowd
+            && !open.past_lead
+            && lead::pushes(reading)
+            && let Some(sc) = s
+            && !lead::gave_room(sc)
+            && lead::read(w, sc, room, him).is_some_and(|l| l.over_you())
+        {
+            t.past_lead = true;
+            t.hits.push(Sized {
+                hit: super::ear::Hit { on: him, item: Item::Manner, how: super::ear::How::Stung },
+                trust: lead::PAST_LEAD,
+                mood: 0.0,
+                faded: false,
+            });
+            t.say.heard.push("He pushed his own business before you were done with yours".into());
+        }
+        // His first words, held while you led the talk in (talk direction
+        // lane TD1, item 3): he says them now, after he answers you, with
+        // the tell your read caught as he sat down.
+        // A one-on-one you called (lane TD3, item 6): what he came in with
+        // waits for its moment like any business of his.
+        if !crowd
+            && let Some(sc) = s
+            && !sc.held.is_empty()
+            && (sc.kind != SceneKind::OneOnOne || held_moment(w, sc, &t.direction, leads, open_floor, wrap, questioned))
+        {
+            t.say.released.extend(lead::held_words(&sc.held));
+            if t.say.tell.is_empty()
+                && let Some(x) = sc.held.iter().find_map(|l| l.tell.clone())
+            {
+                t.say.tell = x;
+            }
+            t.held = true;
+        }
         t.speaker = channels::speaker(room, reading);
         // A room: who answered, who answers after, who held back; no one
         // man's tell stands for the room (group talks, items 5, 7 and 8).
@@ -1277,15 +1696,20 @@ impl Resolving for Conversation<'_> {
                 t.say.released.clear();
                 t.his_asks.clear();
             } else {
-                t.speaker = Some((him, super::room::Seat::Listener));
+                // One of your coaches answers in his own seat (GM5).
+                let seat = room.present.iter().find(|p| p.who == him).map_or(Seat::Listener, |p| p.seat);
+                t.speaker = Some((him, seat));
                 // Asked in front of the whole team, the rest keep it for
                 // later: no second man stands up after the leader. The
                 // second man answers the first man's lean (group meetings
-                // GM1).
+                // GM1). Your coach speaking on the line is the second voice
+                // (GM5: two at most a line), and a line one of your coaches
+                // answers is his.
                 let floor = super::crowd::asks_room(reading) && super::crowd::big(room);
+                let coach_speaks = staff_voice.is_some_and(|x| x.1 != super::crowd::Backing::Cool);
                 turned.lean = super::crowd::lean(room, &t.hits, him, v.own);
                 turned.second = super::crowd::second(w, room, &t.hits, him, turned.lean)
-                    .filter(|x| !floor && !turned.walked.contains(x));
+                    .filter(|x| !floor && !turned.walked.contains(x) && !coach_speaks && !staff_answers);
             }
             // The room's sounds (GM1): its answer together, a laugh, a short
             // call; never from the men who answer the line.
@@ -1294,8 +1718,33 @@ impl Resolving for Conversation<'_> {
             let sounds = super::crowd::sounds(w, room, &open, &t, reading, &self.said.words, &past, &skip);
             turned.sounds = sounds.lines;
             turned.together = sounds.together;
+            // Your staff (GM5): the coach who speaks on the line, and the
+            // faces along the wall or at the board.
+            turned.staff = staff_voice;
+            turned.faces = super::crowd::faces(w, room, reading, &past, staff_voice, him);
             t.say.tell.clear();
+            // Each man's body language after the line, and the men who
+            // stand out (GM3): never the men who answer it or walk out.
+            // The first line's "before" is the room as it sat at the
+            // opening.
+            let leads = super::crowd::leaders(w, s, room);
+            let mut stands = open.stands.clone();
+            super::crowd::add_stands(&mut stands, room, &t.hits);
+            let before = if open.lines == 0 && open.signs.is_empty() {
+                super::crowd::signs(w, room, self.said.scene, 0, &[], &[], &[], &leads)
+            } else {
+                open.signs.clone()
+            };
+            let at = open.lines.saturating_add(1);
+            turned.signs = super::crowd::signs(w, room, self.said.scene, at, &stands, &t.hits, &before, &leads);
+            let quiet: Vec<Them> = skip.iter().chain(&turned.walked).copied().collect();
+            turned.standouts = super::crowd::standouts(w, room, &before, &turned.signs, &leads, &quiet, &past);
             t.crowd = Some(turned);
+        }
+        // A man who stands up to ask the room's question has the floor
+        // (GM2): no second man answers after him on that line.
+        if let Some(c) = t.crowd.as_mut().filter(|c| c.asked.is_some()) {
+            c.second = None;
         }
         if let Some(s) = s
             && s.kind == SceneKind::OneOnOne
@@ -1306,7 +1755,15 @@ impl Resolving for Conversation<'_> {
         // recruit's on your case, a high school call's at its end, anyone
         // else's on his own bars.
         t.landing = match (facet, s) {
-            (Facet::Recruit, Some(s)) => recruit::landing(w, s, room, reading, &t.hits, &wants),
+            (Facet::Recruit, Some(s)) => {
+                // Honesty that lifted his trust helped a little (lane WA3).
+                match recruit::landing(w, s, room, reading, &t.hits, &wants) {
+                    Landing::Untouched | Landing::Nothing if t.honest.iter().any(|x| !x.lifts.is_empty()) => {
+                        Landing::Little
+                    }
+                    l => l,
+                }
+            }
             (Facet::HsCall, Some(_)) => hs_call::landing(him, &t.hits),
             _ => {
                 let committed: Vec<f32> = t.committed.iter().map(|(_, k)| k.trust()).collect();
@@ -1316,6 +1773,14 @@ impl Resolving for Conversation<'_> {
         // A room carries no one man's tell (group talks, item 8).
         if t.say.tell.is_empty() && !crowd {
             t.say.tell = hits::tell(w, him, t.landing);
+        }
+        // How he feels about what you just said (talk direction item 8,
+        // lane TD4): the strongest thing the line did to the one who
+        // answers, by what it means to him and how much it surprised him,
+        // or how an earlier line still sits with him. Rooms read their men
+        // their own way (group meetings).
+        if !crowd {
+            t.felt = feel::felt(w, him, voice, &open, &t, &wants, &reading.acts);
         }
         let _ = facts;
         t
@@ -1329,6 +1794,9 @@ impl Resolving for Conversation<'_> {
         // A room: the man who answered this line (group talks, item 5).
         let crowd = super::crowd::plays(&room);
         let him = if crowd { t.speaker.map_or(him, |x| x.0) } else { him };
+        // Who answered this line and whose temper runs the talk (lane WA2).
+        let voice = t.speaker.map_or(him, |x| x.0);
+        let lead = if crowd { him } else { leads(&room).unwrap_or(him) };
         let facet = Facet::of(&s);
         let wants = self.parts.wanting.wants(w, him);
         // What a recruit's talk held before the line (lane 10: a claim he
@@ -1338,12 +1806,16 @@ impl Resolving for Conversation<'_> {
         let you = folk::scene::your_name(w);
         let facts: Vec<Stated> = t.claims.iter().map(|(f, _)| f.clone()).collect();
         let standing = self.standing(w, &s, &facts);
-        let point = self.parts.feel.point(w, him);
+        let point = self.parts.feel.point(w, lead);
         let hot = t.heat.0 >= point;
         if let Some(sc) = w.folk.scenes.iter_mut().find(|x| x.id == id) {
             sc.you(&you, self.said.words.clone());
             if let Some(l) = sc.lines.last_mut() {
                 l.typed = Some(self.said.words.clone());
+            }
+            // His held first words go into his answer to this line.
+            if t.held {
+                sc.held.clear();
             }
         }
         // Every sized hit: trust now, mood on the scene's running total for
@@ -1371,9 +1843,15 @@ impl Resolving for Conversation<'_> {
         for h in t.hits.iter().filter(|_| facet == Facet::Other) {
             let Them::Player(pid) = h.hit.on else {
                 // In a room of them (the parents, the feeder coaches) each
-                // one's own trust lands.
-                let in_room = super::meetings::is_group(&s) && room.present.iter().any(|p| p.who == h.hit.on);
-                if (h.hit.on != him && !in_room) || h.trust == 0.0 {
+                // one's own trust lands. So does a line about one of your
+                // coaches in a room, or about the man he came up under
+                // (GM5); how you said it to the room is the room's.
+                let in_room = room.present.iter().any(|p| {
+                    p.who == h.hit.on
+                        && (super::meetings::is_group(&s) || (p.seat == Seat::YourStaff && h.hit.item != Item::Manner))
+                });
+                // Whoever answered for him keeps their own trust (lane WA2).
+                if (h.hit.on != him && h.hit.on != voice && !in_room) || h.trust == 0.0 {
                     continue;
                 }
                 // A parent: his own trust and his son's (the older meetings).
@@ -1435,7 +1913,8 @@ impl Resolving for Conversation<'_> {
                 if p.kind != "ahead_of" {
                     p.against = None;
                 }
-                for x in super::crowd::covers(w, &room, p.to, &p.kind, him) {
+                let answered = t.crowd.as_ref().and_then(|c| c.answered.as_ref());
+                for x in super::floor::covers(w, &room, answered, p.to, &p.kind, him) {
                     if p.fact.is_some() {
                         make_fact(w, id, x, &p, &self.said.words, true);
                         continue;
@@ -1454,6 +1933,8 @@ impl Resolving for Conversation<'_> {
                     continue;
                 }
                 match promise_home(w, him, p) {
+                    // Said again, it's the promise he holds (`typed_repeat`).
+                    Some(Home::Player(pid)) if talks::typed_repeat(w, pid, p).is_some() => {}
                     Some(Home::Player(pid)) => talks::typed_promise(w, id, pid, p),
                     Some(Home::To(to, kind)) => talks::promise(w, to, kind, 0),
                     None => {}
@@ -1537,11 +2018,9 @@ impl Resolving for Conversation<'_> {
         let today = w.today;
         let m = &mut w.folk.live.persona;
         m.his_lies.extend(t.lies.iter().cloned());
-        // What he told you about his life, and what you told him about
-        // yours (personal talk, item 7).
-        for (k, words) in &t.shared {
-            store::share(m, him, today, false, *k, words.clone());
-        }
+        // What you told him about yours (personal talk, item 7). What he
+        // tells you of his is kept once he has said it (talk direction lane
+        // TD5, `store::tell`).
         for act in &self.said.reading.acts {
             if let Act::Opens(words) = act
                 && !words.trim().is_empty()
@@ -1594,26 +2073,29 @@ impl Resolving for Conversation<'_> {
             Line { you: self.said.words.clone(), reading: self.said.reading.clone(), his: String::new() },
         );
         store::advance(w, id, &room, t, &self.said, point);
+        // The room's question this line answered is no longer open for the
+        // men it reached, and a one-on-one that took up a question his room
+        // left open closes it for him (group meetings GM2, item 3).
+        if let Some(a) = t.crowd.as_ref().and_then(|c| c.answered.as_ref()) {
+            super::floor::settle(w, a);
+        }
+        super::floor::heard(w, &t.hits);
         if (t.personal || t.closed)
             && let Some(o) = w.folk.live.persona.open.iter_mut().find(|o| o.scene == id)
         {
             o.personal |= t.personal;
             o.closed |= t.closed;
         }
-        // A room: the men who walked out leave it, and a man who held back
-        // asks to see you tomorrow (group talks, items 6 and 7).
+        // A room: the men who walked out leave it, and what the line did
+        // that gets out is kept (group meetings GM4, item 8). The men who
+        // held back come to you when the meeting ends (item 7, `end`).
         if let Some(c) = &t.crowd {
             if !c.walked.is_empty()
                 && let Some(o) = w.folk.live.persona.open.iter_mut().find(|o| o.scene == id)
             {
                 o.room.present.retain(|p| !c.walked.contains(&p.who));
             }
-            if let Some(x) = super::crowd::held(w, &c.held)
-                && let Some(o) = w.folk.live.persona.open.iter_mut().find(|o| o.scene == id)
-                && !o.coming.contains(&x)
-            {
-                o.coming.push(x);
-            }
+            super::after_meeting::line(w, id, &self.said);
         }
         // The promises this line made stay "earlier in this talk" on his
         // card, out of his history with you, until the talk ends (item 5).
@@ -1672,18 +2154,35 @@ fn answers(w: &World, him: Them, open: &store::Open, reading: &Reading, t: &mut 
             }
             Act::Answer(Reply::Accept) => {
                 t.answered = true;
-                match &open.counter {
-                    Some(c) if c.request.is_some() && c.offer.is_none() => accepted = c.request.clone(),
-                    Some(c) => acts.push(Act::Offer(taken(w, him, c))),
-                    None => match his_ask_taken(w, him, open) {
+                match (&open.counter, super::floor::on_table(open)) {
+                    (Some(c), _) if c.request.is_some() && c.offer.is_none() => accepted = c.request.clone(),
+                    (Some(c), _) => acts.push(Act::Offer(taken(w, him, c))),
+                    // A yes to the room's question on the table (group
+                    // meetings GM2): the room hears it, not one man's ask.
+                    (None, Some(q)) => {
+                        let q = super::floor::question(&q.words);
+                        t.say.heard.push(format!("The room hears a yes to the question it asked: {q}"));
+                        t.settled.push(format!("the coach said yes to the room's question: {q}"));
+                    }
+                    (None, None) => match his_ask_taken(w, him, open) {
                         Some(o) => acts.push(Act::Offer(o)),
                         None => {
+                            t.replied = Some(true);
                             if let Some(k) = open.asking() {
                                 t.say.heard.push(format!(
                                     "He hears a yes to what he asked: {}",
                                     super::wanting::want_words(k)
                                 ));
                                 t.settled.push(format!("the coach said yes to {}", super::wanting::want_words(k)));
+                            } else {
+                                // An ask only in his own words, none the game
+                                // put on the table (talk direction item 25:
+                                // "everyone" to "who's pulled from practice"):
+                                // the coach's line is his answer to it.
+                                t.settled.push(
+                                    "the coach said yes to what you asked for on your last line: his line is his answer"
+                                        .into(),
+                                );
                             }
                         }
                     },
@@ -1691,13 +2190,27 @@ fn answers(w: &World, him: Them, open: &store::Open, reading: &Reading, t: &mut 
             }
             Act::Answer(Reply::Refuse) => {
                 t.answered = true;
+                // A no to the room's question on the table (group meetings
+                // GM2) is the room's to hear.
+                if let (None, Some(q)) = (&open.counter, super::floor::on_table(open)) {
+                    let q = super::floor::question(&q.words);
+                    t.say.heard.push(format!("The room hears a no to the question it asked: {q}"));
+                    t.settled.push(format!("the coach said no to the room's question: {q}"));
+                    continue;
+                }
                 let what = match &open.counter {
                     Some(c) => c.asks.join(", "),
                     None => open.asking().map(|k| super::wanting::want_words(k).to_string()).unwrap_or_default(),
                 };
+                if open.counter.is_none() {
+                    t.replied = Some(false);
+                }
                 if !what.is_empty() {
                     t.say.heard.push(format!("He turns down what you asked for: {what}"));
                     t.settled.push(format!("the coach turned down {what}"));
+                } else if open.counter.is_none() {
+                    // His ask only in his own words (talk direction item 25).
+                    t.settled.push("the coach said no to what you asked for on your last line".into());
                 }
             }
             x => acts.push(x.clone()),
@@ -1740,6 +2253,31 @@ fn taken(w: &World, him: Them, c: &store::OnTable) -> Offer {
 /// when the game can give it (`office::asks::his_gives`: a raise, a title,
 /// the play-calling for your own staff); None when it isn't a thing the
 /// game can give.
+/// Whether what he came into a one-on-one you called with comes up on this
+/// line (talk direction lane TD3, item 6): at his moment, as his asks do,
+/// or at once when it can't wait (an open case, trouble or his life when it
+/// presses on him).
+fn held_moment(
+    w: &World,
+    sc: &Scene,
+    kept: &direction::Kept,
+    leads: Option<lead::Leads>,
+    floor: bool,
+    wrap: bool,
+    questioned: bool,
+) -> bool {
+    let topic = tp::Topic::of(sc.b);
+    let on = direction::of_talk(topic.subject());
+    let urgent = topic
+        .point()
+        .and_then(|k| {
+            let i = folk::person(w, sc.a as u32)?;
+            claims::player(w, i).get(k).map(direction::point_urgent)
+        })
+        .unwrap_or(false);
+    direction::moment(kept, leads, on, floor, wrap, questioned, urgent)
+}
+
 fn his_ask_taken(w: &World, him: Them, open: &store::Open) -> Option<Offer> {
     let k = open.asking()?;
     let gives = super::office::asks::his_gives(w, him, k);
@@ -1761,16 +2299,19 @@ pub const DOUBTS_WORD: f64 = 0.4;
 pub const WRITING_TRUST: f32 = 0.35;
 
 /// His take on a promise, from his belief in your word (talk replies item
-/// 2): he takes it, takes it warily, or doubts it out loud; in writing only
-/// when his trust is low and he's that kind of man (a professional who
-/// wants things on paper, or a proud man you've let down before).
-pub fn promise_take(w: &World, him: Them, what: &str, belief: f64) -> Vec<String> {
-    let mut out = vec![if belief >= TAKES_WORD {
-        format!("He takes your word on it: {what}.")
-    } else if belief >= DOUBTS_WORD {
-        format!("He takes it warily ({what}): he'll believe it when he sees it.")
-    } else {
-        format!("He doubts it ({what}), and says so.")
+/// 2): he takes it, takes it warily, or doubts it out loud, with the real
+/// reason he doubts it (`why`, the part of his belief that holds it down
+/// most, `folk::doubt`: before, the voice heard only "he'll believe it when
+/// he sees it" and made a reason up); in writing only when his trust is
+/// low and he's that kind of man (a professional who wants things on
+/// paper, or a proud man you've let down before).
+pub fn promise_take(w: &World, him: Them, what: &str, belief: f64, why: Option<String>) -> Vec<String> {
+    let mut out = vec![match (belief >= TAKES_WORD, belief >= DOUBTS_WORD, why) {
+        (true, ..) => format!("He takes your word on it: {what}."),
+        (_, true, Some(why)) => format!("He takes it warily ({what}): {why}."),
+        (_, true, None) => format!("He takes it warily ({what}): he hasn't seen you keep it yet."),
+        (_, false, Some(why)) => format!("He doubts it ({what}), and says why: {why}."),
+        (_, false, None) => format!("He doubts it ({what}), and says so."),
     }];
     let let_down =
         him.promise_to().is_some_and(|to| w.folk.promises.iter().any(|p| p.to == to && p.kept == Some(false)));
@@ -1779,6 +2320,20 @@ pub fn promise_take(w: &World, him: Them, what: &str, belief: f64) -> Vec<String
         out.push("He wants it in writing.".into());
     }
     out
+}
+
+/// His answer to a promise he holds from you, said again (2026-12-12): he
+/// has heard it, and his belief is where it was.
+pub fn promise_again(what: &str, belief: f64) -> Vec<String> {
+    vec![if belief >= TAKES_WORD {
+        format!("You've told him that before ({what}): he took your word then and still does.")
+    } else if belief >= DOUBTS_WORD {
+        format!(
+            "You've told him that before ({what}): saying it again doesn't change it, he'll believe it when he sees it."
+        )
+    } else {
+        format!("You've told him that before ({what}), and he still doubts it: saying it again won't change his mind.")
+    }]
 }
 
 /// The open promises to your player that a line's claims and decisions go
@@ -1963,7 +2518,7 @@ fn rework_and_future(w: &mut World, i: usize, t: &Turn) -> Vec<String> {
         if !w.folk.promises.get(k).is_some_and(|p| p.to == to && p.kept.is_none()) {
             continue;
         }
-        let words = w.folk.promises[k].kind.words();
+        let words = w.folk.promises[k].words();
         let r = talks::rework(w, i, k, a, bar);
         out.extend(r.outcome);
         if r.gone && a == talks::PAct::TakeBack {
@@ -2034,9 +2589,13 @@ fn home_turn(
 ) -> bool {
     let mut told = store::told_keys(w, him);
     let mut recent = store::told_since(w, him, super::home::AGAIN_DAYS);
-    told.extend(t.shared.iter().map(|x| x.0));
-    recent.extend(t.shared.iter().map(|x| x.0));
-    let q = super::home::Asked { told: &told, recent: &recent, asked, same, closed: open.closed || t.closed };
+    let mine = t.say.could.iter().filter(|x| x.who == him).map(|x| x.key);
+    told.extend(mine.clone());
+    recent.extend(mine);
+    // A feeling an earlier line left opens or closes him (talk direction
+    // lane TD4): glad or touched he tells a little more, hurt or angry less.
+    let lift = open.felt.as_ref().filter(|f| f.who == him).map_or(0.0, |f| f.lift(open.lines));
+    let q = super::home::Asked { told: &told, recent: &recent, asked, same, closed: open.closed || t.closed, lift };
     let a = super::home::answer(w, him, words, q);
     t.say.released.extend(a.released);
     if a.again {
@@ -2058,18 +2617,47 @@ fn home_turn(
         if !ear_has && let Some(sz) = hits::size(w, &hit, wants, open) {
             t.hits.push(sz);
         }
-        t.shared.extend(a.new);
+        // His to pick from: kept as told once he says them (talk
+        // direction lane TD5, `store::tell`).
+        t.say.most = t.say.most.saturating_add(a.most.min(255) as u8);
+        t.say.could.extend(a.new.into_iter().map(|(key, words)| super::ear::Could { who: him, key, words }));
     }
     true
 }
 
+/// The players a line names: whom it asks about, claims about, asks to
+/// keep quiet, brings in or sends out.
+fn named_players(acts: &[Act]) -> Vec<u32> {
+    let mut v = Vec::new();
+    for a in acts {
+        let id = match a {
+            Act::Question { about: Some(Them::Player(x)), .. }
+            | Act::KeepQuiet(Some(Them::Player(x)))
+            | Act::BringIn(Them::Player(x))
+            | Act::AskToLeave(Them::Player(x)) => Some(*x),
+            Act::Claim(st) => st.about,
+            _ => None,
+        };
+        if let Some(x) = id.filter(|x| !v.contains(x)) {
+            v.push(x);
+        }
+    }
+    v
+}
+
 /// His answer about his own life when nothing's stored on it: no news.
-pub fn own_nothing(topic: Topic) -> Option<&'static str> {
-    Some(match topic {
-        Topic::Life => "Nothing new at home to tell: his family is doing fine",
-        Topic::Mood => "He's doing all right; nothing in particular on his mind",
-        Topic::Injury => "He feels fine; nothing's bothering him",
-        Topic::Wants | Topic::Portal | Topic::Grades | Topic::Effort => "Nothing new there to tell",
+/// `yours`: said to one who answers for someone else, whose card reads
+/// "he" as the one they speak for (a parent on their son's call, lane
+/// WA2), so it is told to them.
+pub fn own_nothing(topic: Topic, yours: bool) -> Option<&'static str> {
+    Some(match (topic, yours) {
+        (Topic::Life, false) => "Nothing new at home to tell: his family is doing fine",
+        (Topic::Life, true) => "Nothing new at home to tell: your family is doing fine",
+        (Topic::Mood, false) => "He's doing all right; nothing in particular on his mind",
+        (Topic::Mood, true) => "You're doing all right; nothing in particular on your mind",
+        (Topic::Injury, false) => "He feels fine; nothing's bothering him",
+        (Topic::Injury, true) => "You feel fine; nothing's bothering you",
+        (Topic::Wants | Topic::Portal | Topic::Grades | Topic::Effort, _) => "Nothing new there to tell",
         _ => return None,
     })
 }
@@ -2142,6 +2730,11 @@ pub fn ask_words_of(w: &World, him: Them, k: WantKind) -> String {
     if k == WantKind::Goals && super::makeup::kind(w, him) == super::wants::Kind::Boss {
         return "he asks what you need from him to get there".into();
     }
+    // A candidate asks about the job he's up for (talk direction item 12):
+    // what it pays, who calls the plays, what a move means for his family.
+    if let Some(x) = job::of_them(w, him).and_then(|j| j.ask(k)) {
+        return x;
+    }
     // Someone you're seeing asks as herself (coach life lane CL3).
     if let Some(x) = crate::world::folk::dating::her_of(w, him) {
         let she = crate::world::folk::your_people::she_he(x.her.she);
@@ -2192,12 +2785,30 @@ pub fn end(w: &mut World, id: u32) {
     if s.done {
         return;
     }
+    // A meeting of your players that carries out of the room (group
+    // meetings GM4): everyone who held back comes to you or goes to his
+    // position coach (item 7), before the summary names who's coming.
+    let carries = super::after_meeting::carries(&s)
+        && store::open(w, id).is_some_and(|o| o.lines > 0 && super::crowd::plays(&o.room));
+    if carries {
+        super::after_meeting::held(w, id);
+    }
     // A room's summary, however the meeting ends (group meetings GM1): read
     // from its talk before the talk closes.
-    let summary: Vec<String> = store::open(w, id)
+    let mut summary: Vec<String> = store::open(w, id)
         .filter(|o| o.lines > 0 && super::crowd::plays(&o.room) && super::gameday::group::is_group(&s))
         .map(|o| super::crowd::summary(w, o))
         .unwrap_or_default();
+    // The room's questions you left open stay with the men who share them
+    // (group meetings GM2, item 3).
+    if let Some(o) = store::open(w, id).filter(|o| super::crowd::plays(&o.room)).cloned() {
+        super::floor::leave(w, &o);
+    }
+    // The lean, the word and the men who weren't there (GM4, items 6, 8
+    // and 9).
+    if carries {
+        summary.extend(super::after_meeting::typed(w, id, &s));
+    }
     match Facet::of(&s) {
         _ if s.kind == SceneKind::OneOnOne => {
             let pid = s.a as u32;
@@ -2379,10 +2990,19 @@ pub fn fact_draft(
 }
 
 /// Makes a promise in your own words heard in a talk (`parts::make`), with
-/// its line on the scene's outcome.
+/// its line on the scene's outcome in a one-on-one.
 fn make_fact(w: &mut World, scene: u32, x: Them, p: &PromiseRead, words: &str, public: bool) {
     let Ok((c, d)) = fact_draft(w, x, scene, p, words, public) else { return };
+    // Said again to him alone, it is the promise he holds (`parts::repeat`).
+    if !public && folk::parts::build(w, &c, &d).is_ok_and(|s| folk::parts::repeat(w, &c, &s).is_some()) {
+        return;
+    }
     let Ok(k) = folk::parts::make(w, &c, &d) else { return };
+    // Said in a room it's one to each man it covers, and the meeting's
+    // summary says it once, to them (`crowd::summary`).
+    if public {
+        return;
+    }
     let plain = w.folk.promises[k].shape.as_deref().map(|s| s.plain.clone()).unwrap_or_default();
     if let Some(sc) = w.folk.scenes.iter_mut().find(|s| s.id == scene) {
         sc.outcome.push(format!("You gave your word {plain}. It's on your promises ledger."));
@@ -2445,4 +3065,42 @@ pub(crate) fn review_page(known: &[Known], straight: bool, given: usize) -> Opti
         return Some((v, count));
     }
     (count > 0).then_some((next, count))
+}
+
+/// A deal that asks something back, weighed as one (talk direction item
+/// 18): each thing he'd do in return is weighed with the deal counted for
+/// it (`asks::put_up`). Only a deal he'd take is weighed this way: when he
+/// wants more for the deal itself, that is his answer. One he'd do it all
+/// for stays a yes, with his word on what he gives back; one he'd take but
+/// not what it asks is his counter with the deal alone.
+pub(crate) fn back_weighed(
+    acting: &dyn super::wants::Acting,
+    w: &World,
+    him: Them,
+    o: &super::terms::Offer,
+    wd: Weighed,
+) -> (Weighed, Option<String>) {
+    if o.back.is_empty() || wd != Weighed::Yes {
+        return (wd, None);
+    }
+    let put = super::asks::put_up(&wd);
+    let refused: Vec<&super::terms::Request> =
+        o.back.iter().filter(|r| acting.willing_given(w, him, r, put) != Willing::Yes).collect();
+    let words = |rs: &[&super::terms::Request]| {
+        rs.iter().map(|r| super::asks::request_words(r)).collect::<Vec<_>>().join(" and ")
+    };
+    if refused.is_empty() {
+        let all: Vec<&super::terms::Request> = o.back.iter().collect();
+        return (
+            Weighed::Yes,
+            Some(format!("He'll take it on that condition: he gives you his word to {}.", words(&all))),
+        );
+    }
+    let counter = super::terms::Counter {
+        asks: vec![format!("He'll take the deal, but not the condition: he won't {}", words(&refused))],
+        gives: o.gives.clone(),
+        terms: o.terms.clone(),
+        why: None,
+    };
+    (Weighed::Counter(counter), None)
 }

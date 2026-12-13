@@ -49,14 +49,19 @@ pub enum Status {
     Absent,
     /// Arrived in the last two weeks.
     New,
+    /// Held out of practice for grades (talk direction TD13): in class and
+    /// tutoring while the team is on the field; he still makes some of the
+    /// meetings.
+    Pulled,
 }
 
 impl Status {
     pub fn label(self) -> &'static str {
-        ["Full", "Limited", "Rested", "Out, rehab", "At another sport", "Absent", "New"][self as usize]
+        ["Full", "Limited", "Rested", "Out, rehab", "At another sport", "Absent", "New", "Pulled for grades"]
+            [self as usize]
     }
     pub fn name(self) -> &'static str {
-        ["full", "limited", "rested", "out", "away", "absent", "new"][self as usize]
+        ["full", "limited", "rested", "out", "away", "absent", "new", "grades"][self as usize]
     }
     /// The share of the field work and of the classroom he is there for.
     pub fn there(self) -> (f64, f64) {
@@ -68,6 +73,9 @@ impl Status {
             Status::Out => (0.0, 0.75),
             Status::Away => (0.25, 0.45),
             Status::Absent => (0.0, 0.0),
+            // Practice time goes to class and tutoring (proposed, not
+            // confirmed: half the meetings).
+            Status::Pulled => (0.0, 0.5),
         }
     }
 }
@@ -290,6 +298,7 @@ impl Prep {
         match self.status {
             Status::Out => return "in rehab, he only makes the meetings",
             Status::Absent => return "not at the voluntary sessions",
+            Status::Pulled => return "pulled from practice for grades",
             _ => {}
         }
         if self.missed >= 2 {

@@ -112,6 +112,12 @@ pub const SEASON_KEYS: &[(&str, What)] = &[
     ("title", What::Title),
 ];
 
+/// Whether a season key counts the team's season (its wins, the
+/// postseason, a title), not his own, whoever it's promised to.
+pub fn team_key(key: &str) -> bool {
+    SEASON_KEYS.iter().any(|x| x.0 == key && !matches!(x.1, What::Starts | What::Games))
+}
+
 /// A season term from a reader's labels (lane N2): a stat line key, an
 /// honor, a rank, a season key or any play-log measure (`usage::read`'s
 /// keys, read over the season), with the number you said and at most.

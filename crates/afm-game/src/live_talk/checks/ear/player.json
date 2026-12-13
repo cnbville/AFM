@@ -97,6 +97,25 @@
    "no_hits": true
   },
   {
+   "text": "You've started all four games and graded out well. That's how you keep the job you want.",
+   "acts": [
+    {
+     "act": "claim",
+     "claim": "stat",
+     "speaks_to": "c1"
+    }
+   ],
+   "may": [
+    {
+     "act": "claim",
+     "claim": "stat|role|depth_rank|snaps_share"
+    },
+    {
+     "act": "promise"
+    }
+   ]
+  },
+  {
    "text": "First time meeting, nice to meet you.",
    "no_hits": true,
    "dodged": false,
@@ -338,6 +357,97 @@
     {
      "act": "promise",
      "what": "early_chance|role|start"
+    }
+   ]
+  },
+  {
+   "text": "No football today. How's your mom doing?",
+   "acts": [
+    {
+     "act": "question",
+     "topic": "Home|Life"
+    }
+   ],
+   "direction": {
+    "now": "him",
+    "closed": [
+     "football"
+    ]
+   }
+  },
+  {
+   "text": "We'll be blitzing a lot more this year, so we're gonna build up your upper body strength.",
+   "acts": [],
+   "may": [
+    {
+     "act": "plan"
+    },
+    {
+     "act": "do"
+    },
+    {
+     "act": "request"
+    }
+   ]
+  },
+  {
+   "text": "Your testing numbers are sub-par. We need your speed to improve, and fast.",
+   "hits": [
+    {
+     "item": "c4",
+     "how": "stung|doubted"
+    }
+   ],
+   "may": [
+    {
+     "act": "plan"
+    },
+    {
+     "act": "do"
+    },
+    {
+     "act": "request"
+    }
+   ]
+  },
+  {
+   "text": "Yes.",
+   "so_far": [
+    {
+     "who": "Coach",
+     "text": "What's on your mind?"
+    },
+    {
+     "who": "Marcus Hill",
+     "text": "Can I get some reps returning punts this week?"
+    }
+   ],
+   "dodged": false,
+   "max_hits": 1,
+   "may": [
+    {
+     "act": "answer",
+     "what": "accept"
+    }
+   ]
+  },
+  {
+   "text": "Everyone.",
+   "so_far": [
+    {
+     "who": "Coach",
+     "text": "Film's at seven tomorrow."
+    },
+    {
+     "who": "Marcus Hill",
+     "text": "Is that just the starters or everyone?"
+    }
+   ],
+   "dodged": false,
+   "max_hits": 1,
+   "may": [
+    {
+     "act": "answer"
     }
    ]
   }

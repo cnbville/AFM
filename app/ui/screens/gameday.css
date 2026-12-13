@@ -2,11 +2,6 @@
    page. Rooms lit by both teams, warm glass for the data, Archivo
    condensed for every number. */
 
-kbd { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 5px; border: 1px solid var(--hair); background: var(--fill-1); color: var(--fg3); font: 700 10.5px/1 var(--font-sans); font-stretch: 80%; vertical-align: 1px; }
-.up { color: color-mix(in oklab, var(--good) 70%, var(--fg)); }
-.down { color: color-mix(in oklab, var(--live) 75%, var(--fg)); }
-.muted { color: var(--fg3); }
-
 /* ---------- the "Go to" line (screens topic 17, rule 5) ---------- */
 .gd-goto { display: flex; justify-content: flex-end; align-items: baseline; gap: 18px; flex-wrap: wrap; font-size: 13px; color: var(--fg2); margin-top: -6px; }
 .gd-goto .st-label { margin-right: -6px; }
@@ -14,11 +9,19 @@ kbd { display: inline-grid; place-items: center; min-width: 18px; height: 18px; 
 
 /* ---------- the game day room ---------- */
 .gd-room, .lv-room, .gp-room { border-radius: 0 0 28px 28px; }
-.gd-hero { padding: 34px 30px 28px; display: grid; gap: 14px; }
+/* The room, the hero and the two sides as they have looked since Ground's
+   map came in November: its rules reached them through a shared name until
+   each screen had its own, and the look is kept (its grey wash at the top,
+   each side a column with the mark over the name). */
+.gd-room { --c1: #444; --c2: #222; padding: 20px 24px 48px; display: grid; gap: 14px; position: relative; }
+.gd-room::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 220px; z-index: 0; pointer-events: none; opacity: .5; background: radial-gradient(120% 100% at 20% 0, color-mix(in oklab, var(--c1) 38%, transparent), transparent 70%); }
+.gd-room > * { position: relative; z-index: 1; }
+.gd-hero { padding: 20px 22px; display: grid; gap: 18px; align-items: center; }
 .gd-hero > * { animation: st-rise .6s var(--ease) both; }
 .gd-hero > :nth-child(2) { animation-delay: .06s; } .gd-hero > :nth-child(3) { animation-delay: .12s; } .gd-hero > :nth-child(4) { animation-delay: .18s; }
 .gd-match { display: flex; align-items: center; gap: 26px; flex-wrap: wrap; }
-.gd-side { display: flex; align-items: center; gap: 16px; cursor: pointer; text-decoration: none; }
+.gd-side { flex: 0 0 372px; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 12px; cursor: pointer; text-decoration: none; }
+@media (max-width: 1100px) { .gd-side { flex: none; width: 100%; } }
 .gd-side b { display: block; font-size: clamp(28px, 3.6vw, 46px); font-stretch: 118%; font-weight: 800; line-height: .95; letter-spacing: -.02em; }
 .gd-side small { color: var(--fg2); font-size: 13px; font-variant-numeric: tabular-nums; }
 .gd-side:hover b { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 6px; }
@@ -26,7 +29,7 @@ kbd { display: inline-grid; place-items: center; min-width: 18px; height: 18px; 
 .gd-meta { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; color: var(--fg2); font-size: 13.5px; }
 .gd-kicking { display: flex; gap: 18px; flex-wrap: wrap; color: var(--fg2); font-size: 12.5px; }
 .gd-kicking span::before { content: "◦ "; color: var(--fg3); }
-.gd-note { color: var(--fg2); font-size: 13px; margin: 0; }
+.gd-note { color: var(--fg2); font-size: 13px; line-height: 1.45; margin: 0; }
 .gd-pad { padding-top: 18px !important; }
 
 /* ---------- the report ---------- */
@@ -61,7 +64,6 @@ kbd { display: inline-grid; place-items: center; min-width: 18px; height: 18px; 
 .gd-time { grid-template-columns: minmax(0, 1fr) 300px; align-items: center; gap: 28px; }
 .gd-hours { font-size: 15px; margin: 4px 0; }
 .gd-hours b { font-size: 34px; font-stretch: 68%; font-weight: 800; font-variant-numeric: tabular-nums; }
-.gd-bar { height: 6px; }
 .gd-tape { gap: 6px; }
 .gd-tape-head { display: grid; grid-template-columns: 110px minmax(0, 1fr) 90px 80px auto; gap: 14px; align-items: center; font-size: 13.5px; }
 .gd-tape-head .st-mark { --s: 22px; vertical-align: -6px; margin: 0 4px; }
@@ -85,7 +87,6 @@ kbd { display: inline-grid; place-items: center; min-width: 18px; height: 18px; 
 .gd-checks { display: flex; flex-wrap: wrap; gap: 6px 16px; }
 .gd-check { font-size: 13px; color: var(--fg2); display: inline-flex; gap: 6px; align-items: center; }
 .gd-check input { accent-color: var(--accent); }
-.grid2.even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 
 /* ---------- the live scoreboard ---------- */
 .lv-board { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 20px; align-items: center; padding: 22px 28px 8px; }
@@ -230,7 +231,13 @@ st-table.lv-totals { --st-table-pad: 5px 10px; --st-table-head-pad: 5px 10px; }
 .lv-sheet .gd-form { margin: 6px 0; }
 
 /* ---------- the game page ---------- */
-.gp-hero { padding: 26px 30px 24px; display: grid; gap: 16px; }
+/* The room's foot, the hero's gap and the why lines as they have looked
+   since the Ground person page came: its rules reached them through a
+   shared name until each screen had its own, and the look is kept. Its
+   label column was the one part that broke the line under the score
+   (each word on a line of its own), so the line is this page's again. */
+.gp-room { padding-bottom: 40px; }
+.gp-hero { padding: 26px 30px 24px; display: grid; gap: 12px; }
 .gp-hero > * { animation: st-rise .55s var(--ease) both; }
 .gp-score { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
 .gp-team { display: flex; align-items: center; gap: 14px; cursor: pointer; text-decoration: none; opacity: .72; }
@@ -247,7 +254,7 @@ st-table.gp-qs { --st-table-fill: rgba(0,0,0,.18); --st-table-pad: 5px 10px; --s
 .gp-pad { padding-top: 18px !important; }
 .gp-off { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--c); margin-right: 6px; box-shadow: 0 0 0 1px rgba(255,255,255,.3); }
 .gp-off.big { width: 10px; height: 10px; margin: 6px 0 0; }
-.gp-kp { display: grid; grid-template-columns: 52px 12px minmax(0, 1fr) 78px 50px; gap: 12px; align-items: start; padding: 10px 4px; border-bottom: 1px solid var(--warm-hair); }
+.gp-kp { display: grid; grid-template-columns: 52px 12px minmax(0, 1fr) 78px 60px; gap: 12px; align-items: start; padding: 10px 4px; border-bottom: 1px solid var(--warm-hair); }
 .gp-kp.td { box-shadow: inset 3px 0 0 var(--good); padding-left: 10px; }
 .gp-kp.to { box-shadow: inset 3px 0 0 var(--live); padding-left: 10px; }
 .gp-kp-q { font-weight: 800; font-size: 13px; display: grid; }
@@ -260,7 +267,7 @@ st-table.gp-qs { --st-table-fill: rgba(0,0,0,.18); --st-table-pad: 5px 10px; --s
 .gp-kp-go { color: var(--fg3); font-size: 12px; text-align: right; padding-top: 4px; }
 .gp-pbp td { vertical-align: top; }
 .gp-pbp td.gp-text { min-width: 260px; }
-.gp-why { color: var(--fg3); font-size: 12px; }
+.gp-why { margin: 0; color: var(--fg2); font-size: 13px; line-height: 1.45; }
 .gp-pbp td.gp-why { min-width: 220px; }
 .gp-why b { color: var(--fg2); font-weight: 600; display: block; }
 .gp-why span, .gp-why em { display: block; }
@@ -317,8 +324,6 @@ st-table.gp-qs { --st-table-fill: rgba(0,0,0,.18); --st-table-pad: 5px 10px; --s
 .gp-bar-dn { display: flex; align-items: flex-start; }
 .gp-bar i { display: block; width: 100%; border-radius: 3px; opacity: .85; }
 .gp-bar small { font-size: 9px; color: var(--fg3); text-align: center; overflow: hidden; white-space: nowrap; }
-.st-table td.up { color: color-mix(in oklab, var(--good) 70%, var(--fg)); }
-.st-table td.down { color: color-mix(in oklab, var(--live) 75%, var(--fg)); }
 
 @media (max-width: 1100px) {
   .lv-grid, .gp-under, .gd-time { grid-template-columns: 1fr; }
@@ -334,7 +339,6 @@ st-table.gp-qs { --st-table-fill: rgba(0,0,0,.18); --st-table-pad: 5px 10px; --s
 .gp-flagteam > span { display: flex; align-items: center; gap: 10px; font-weight: 600; min-width: 0; }
 .gp-flagteam > b { grid-row: span 2; font-size: 34px; font-stretch: 70%; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1; }
 .gp-flagteam > small { color: var(--fg3); font-size: 12px; }
-tr.muted td { color: var(--fg3); }
 
 /* The box score's scoring summary. */
 .gp-box-top { grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); align-items: start; }
@@ -389,4 +393,22 @@ tr.muted td { color: var(--fg3); }
 .ma-open { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; padding: 9px 0; border-top: 1px solid var(--warm-hair); font-size: 13px; }
 .ma-open:first-of-type { border-top: 0; padding-top: 2px; }
 .ma-kept { opacity: .62; border-style: dashed; }
-.ma-fourth .so-report { margin: 0; }
+
+/* Game day's parts on other screens: each rule sits here with the part it
+   styles (one owner a class, .github/scripts/one_owner.py). */
+/* The game page's line and crowd (C8), under the score (money). */
+.gp-line { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 2px 0 14px; color: var(--fg2); font-size: 13px; }
+.gp-line .st-label { margin-right: 6px; }
+.gp-line b { color: var(--fg); font-weight: 600; }
+/* The forms in Training's edit panels and the week's drills. */
+.tr-edit .gd-form { grid-template-columns: minmax(120px, 180px) minmax(0, 1fr); }
+.tr-dform .gd-form { grid-template-columns: 100px minmax(0, 1fr); gap: 8px 12px; }
+.tw-edit .gd-form { grid-template-columns: minmax(96px, 120px) minmax(0, 1fr); margin-top: 8px; }
+/* Game day's matchups inside the week's plan: label over control. */
+.dp .gd-form { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.dp .gd-form > .st-switch { justify-self: stretch; margin-bottom: 8px; }
+.dp .gd-form > st-menu { justify-self: start; margin-bottom: 8px; }
+/* The live screen's 2D panel takes the field's place (views). */
+.vw-livebox:not(.off):not(.ff) + .lv-field { display: none; }
+/* The watch links' column on the game page (views). */
+.gp-kp-links { display: grid; gap: 2px; justify-items: end; }

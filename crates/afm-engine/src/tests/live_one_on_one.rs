@@ -49,11 +49,32 @@ fn yours(w: &mut World, like: Option<usize>, role: PlayingTime) -> (usize, u32) 
     (i, id)
 }
 
-/// A world with your backup (hurt this week) and the starter at his spot.
+/// A world with your backup (hurt this week) and the starter at his spot,
+/// and your program's last season on the record (7-5): before the first
+/// game a record said with no season named is last season's.
 fn room() -> (World, u32, u32) {
     let mut w = seat("college");
     let (i, him) = yours(&mut w, None, PlayingTime::Backup);
     let (_, mate) = yours(&mut w, Some(i), PlayingTime::Starter);
+    let p = w.seat.and_then(|s| s.program).unwrap();
+    let year = w.year - 1;
+    w.programs[p].seasons.retain(|s| s.year != year);
+    w.programs[p].seasons.push(crate::world::program::ProgramSeason {
+        year,
+        wins: 7,
+        losses: 5,
+        conference_title: false,
+        national_title: false,
+        coach: None,
+        strength: 0.0,
+        totals: Default::default(),
+        conference_won: None,
+        conference: None,
+        division: None,
+        points: [0, 0],
+        vacated: 0,
+        share: None,
+    });
     let today = w.today;
     w.training.hurt.push(Hurt {
         id: him,
