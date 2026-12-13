@@ -15,6 +15,7 @@ pub mod colors;
 pub mod counts;
 pub mod depth_plan;
 pub mod files;
+pub mod forecast;
 #[cfg(unix)]
 pub mod host;
 pub mod jobs;
@@ -107,6 +108,9 @@ pub struct Game {
     /// (`big::undo`), and the count that names each one.
     pub undo: Option<(u64, big::undo::Stash)>,
     pub undo_token: u64,
+    /// Your men's five-season forecasts, worked out beside the game while
+    /// the truth switch is on (`forecast.rs`).
+    pub forecast: forecast::Shared,
 }
 
 pub type Reply = Result<Value, String>;
@@ -127,6 +131,7 @@ impl Game {
             watch: big::watching(),
             undo: None,
             undo_token: 0,
+            forecast: Default::default(),
         }
     }
 
@@ -187,6 +192,8 @@ impl Game {
         if let (Some(s), Ok(v)) = (stash, r.as_mut()) {
             big::undo::keep(self, s, v);
         }
+        // The forecasts (truth switch on): the day's run, and the pages' read.
+        forecast::after(self, cmd, &mut r);
         r
     }
 
@@ -541,6 +548,7 @@ impl Game {
             }
             "autosave_tick" => autosave::tick(self),
             "autosave_status" => Ok(self.autosave.status()),
+            "forecast_status" => forecast::status(self),
             _ => {
                 // The final build's lanes each answer their own commands.
                 type Lane = fn(&mut Game, &str, &Value) -> Option<Reply>;
