@@ -111,16 +111,16 @@ fn a_college_career_plays_through_its_first_games() {
     // Your own star rating (Cain, 2026-12-13): none at first, half stars
     // from 1 to 20, nothing outside them, cleared by null, and on his page,
     // his roster row and in the save.
-    let other = rows[1]["id"].as_u64().unwrap();
+    let second = rows[1]["id"].as_u64().unwrap();
     assert!(ok(&mut g, "profile", json!({ "id": id }))["my_stars"].is_null());
     assert_eq!(ok(&mut g, "my_stars_set", json!({ "id": id, "halves": 15 }))["my_stars"], 15);
     assert!(g.call("my_stars_set", &json!({ "id": id, "halves": 0 })).is_err(), "no zero stars");
     assert!(g.call("my_stars_set", &json!({ "id": id, "halves": 21 })).is_err(), "no more than ten");
     assert!(g.call("my_stars_set", &json!({ "id": id, "halves": 2.5 })).is_err(), "whole half stars");
     assert_eq!(ok(&mut g, "profile", json!({ "id": id }))["my_stars"], 15, "a refused rating keeps the last one");
-    ok(&mut g, "my_stars_set", json!({ "id": other, "halves": 3 }));
-    assert!(ok(&mut g, "my_stars_set", json!({ "id": other, "halves": null }))["my_stars"].is_null());
-    ok(&mut g, "my_stars_set", json!({ "id": other, "halves": 20 }));
+    ok(&mut g, "my_stars_set", json!({ "id": second, "halves": 3 }));
+    assert!(ok(&mut g, "my_stars_set", json!({ "id": second, "halves": null }))["my_stars"].is_null());
+    ok(&mut g, "my_stars_set", json!({ "id": second, "halves": 20 }));
     let rated = |r: &Value, pid: u64| {
         r["rows"].as_array().unwrap().iter().find(|x| x["id"] == pid).unwrap()["my_stars"].clone()
     };
@@ -484,9 +484,9 @@ fn a_college_career_plays_through_its_first_games() {
     ok(&mut g, "load", json!({ "path": path }));
     assert_eq!(ok(&mut g, "player", json!({ "id": id }))["notes"].as_array().unwrap().len(), 1);
     assert_eq!(ok(&mut g, "profile", json!({ "id": id }))["my_stars"], 15, "your rating is in the save");
-    assert_eq!(ok(&mut g, "profile", json!({ "id": other }))["my_stars"], 20);
-    ok(&mut g, "my_stars_set", json!({ "id": other }));
-    assert!(ok(&mut g, "profile", json!({ "id": other }))["my_stars"].is_null(), "no halves clears it");
+    assert_eq!(ok(&mut g, "profile", json!({ "id": second }))["my_stars"], 20);
+    ok(&mut g, "my_stars_set", json!({ "id": second }));
+    assert!(ok(&mut g, "profile", json!({ "id": second }))["my_stars"].is_null(), "no halves clears it");
     ok(&mut g, "continue", json!({ "staff": true }));
     let lib = ok(&mut g, "library", json!({}));
     assert_eq!(lib["saves"].as_array().unwrap().len(), 2);
