@@ -10,6 +10,7 @@
 pub mod autosave;
 pub mod big;
 pub mod cards;
+pub mod career_save;
 pub mod colors;
 pub mod counts;
 pub mod depth_plan;
@@ -298,6 +299,9 @@ impl Game {
                 };
                 self.world = Some(w);
                 self.save_path = (cmd == "load").then(|| PathBuf::from(path));
+                if cmd == "load" {
+                    career_save::on_load(self, std::path::Path::new(path));
+                }
                 if let Some(w) = self.world.as_mut() {
                     world_log::on_open(&self.home, w, Some(std::path::Path::new(path)));
                     tallies::on_open(&self.home, w, Some(std::path::Path::new(path)));
@@ -312,27 +316,7 @@ impl Game {
                 depth_plan::on_open(&self.home);
                 Ok(views::status(self.w()?))
             }
-            "save" => {
-                let name = args.get("name").and_then(Value::as_str);
-                let path = match name {
-                    Some(n) => self.home.join("saves").join(format!("{}.afmsave", setup::file_safe(n))),
-                    None => self.save_path.clone().ok_or("Name the save first.")?,
-                };
-                // A save by hand ends an autosave still writing: never two at once.
-                self.autosave.cancel();
-                setup::write(self.w()?, &path)?;
-                self.autosave.saved_by_hand();
-                world_log::on_save(self.wm()?, &path);
-                tallies::on_save(self.wm()?, &path);
-                lane_faces::on_save(&self.home, self.save_path.as_deref(), &path);
-                notebook::on_save(&self.home, self.save_path.as_deref(), &path);
-                depth_plan::on_save(&self.home, self.save_path.as_deref(), &path);
-                self.save_path = Some(path.clone());
-                // The write's buffers go back, as after a Continue.
-                memory::hand_back();
-                // The name as the Load page lists it, for the screen's word.
-                Ok(json!({ "saved": path.display().to_string(), "name": setup::save_name(&path) }))
-            }
+            "save" => career_save::save(self, args),
             "rename_save" => setup::rename_save(self, args),
             "delete_save" => setup::delete_save(self, args),
             "delete_world" => setup::delete_world(self, args),

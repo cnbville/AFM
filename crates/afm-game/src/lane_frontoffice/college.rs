@@ -1676,11 +1676,6 @@ fn visits(w: &World, j: usize) -> Reply {
 
 // --- The portal -------------------------------------------------------------------------
 
-fn eligibility_left(w: &World, p: &Person) -> u32 {
-    use afm_engine::world::eligibility;
-    eligibility::seasons_left(p, eligibility::division_of(p, &w.programs), eligibility::next_season(w))
-}
-
 /// The seasons a transfer could play for you from next season on, at your
 /// division (minor bug B9; `world::needs::seasons_ahead`, which your
 /// staff's portal board reads too).
@@ -2207,7 +2202,7 @@ fn nil(w: &World, j: usize) -> Reply {
             "answer": desk::reaction(w, p.player.id, desk::MoneyKind::Deal).map(answer_json),
             // Last July's pay from the school and the collective, his own
             // brand deals apart (they have their own column).
-            "now": p.nil_paid(), "stars": stars_of(p), "left": eligibility_left(w, p),
+            "now": p.nil_paid(), "stars": stars_of(p), "left": desk::payroll_seasons(w, p, j),
             "market": market.get(&p.player.id).copied(),
             "inherited": d.inherited.contains(&p.player.id),
             // No eligibility left: off next July's payroll, no deal to set.
