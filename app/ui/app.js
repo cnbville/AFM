@@ -590,7 +590,7 @@ function frame(content, crumb) {
       <nav class="navs">${navHtml()}</nav>
       <div class="autosave" id="autosave" aria-live="polite">${autosaveHtml()}</div>
       <div class="foot">
-        <button class="nav save" data-act="save" title="Save game (⌘S)">${icon("save")}<span>Save</span></button>
+        <button class="nav save" data-act="save" title="${esc(st.save_name ? `Save "${st.save_name}" (⌘S). Save as a new save: ⇧⌘S or Shift-click` : "Save game (⌘S)")}">${icon("save")}<span>Save</span></button>
         <button class="nav ico" data-act="holiday" title="Holiday" aria-label="Holiday">${icon("sun")}</button>
         <button class="nav ico" data-nav="settings" title="Settings" aria-label="Settings" aria-current="${S.route.screen === "settings"}">${icon("gear")}</button>
         <button class="nav ico" data-act="bug" title="Report a bug" aria-label="Report a bug">${icon("bug")}</button>
@@ -1339,16 +1339,35 @@ async function appAct(d, el, ev) {
     case "navsec": navToggle(d.sec); break;
     case "save": {
       if (S.busy) break;
-      const name = await ask("Save your career", { value: S.lastSaveName || `${S.status && S.status.mine ? S.status.mine.name : (S.status && S.status.you) || "career"} ${S.status ? S.status.season : ""}`, ok: "Save", note: "A save with the same name is replaced." });
-      if (!name) break;
-      showBusy("Saving your career… a full world takes about 20 seconds.");
+      // Save writes the career's own save, as Football Manager's does; the
+      // autosave keeps a file of its own and is never written by hand
+      // (career_save.rs). Save as (⇧⌘S or Shift-click) asks for a new name,
+      // which is the career's own save from then on. A career with no save
+      // of its own yet (one from before 2026-12-13, opened from its
+      // autosave) names one first.
+      const own = S.status && S.status.save_name;
+      const as = !own || ev.shiftKey || d.as === "1";
+      el.dataset.as = "";
+      let name = null;
+      if (as) {
+        const mine = S.status && S.status.mine ? S.status.mine.name : (S.status && S.status.you) || "career";
+        name = await ask(own ? "Save as a new save" : "Save your career", {
+          value: own || `${S.status && S.status.you ? S.status.you + " - " : ""}${mine} ${S.status ? S.status.season : ""}`.trim(),
+          ok: "Save",
+          note: own
+            ? `Save writes "${own}". A new name keeps this career in a save of that name from now on; "${own}" stays on the Load page. The autosave is kept apart.`
+            : "Save writes this save from now on. The autosave is kept apart.",
+        });
+        if (!name) break;
+      }
+      showBusy(`Saving "${name || own}"… a full world takes about 20 seconds.`);
       try {
-        const r = await api("save", { name });
+        const r = await api("save", name ? { name } : {});
         S.savedOn = S.status && S.status.today;
-        S.lastSaveName = name;
+        if (S.status) S.status.save_name = r.name;
         hideBusy();
         // Its name as the Load page lists it, not the file's path.
-        toast(`Saved as "${r.name}".`);
+        toast(`Saved "${r.name}".`);
         // A failed autosave's word is answered by this save.
         if (AUTO.state === "failed") api("autosave_status").then(autosaveSee, () => {});
       } catch (e) { hideBusy(); toast(e.message); }
@@ -1411,8 +1430,8 @@ document.addEventListener("keydown", (ev) => {
   // ⌘[ and ⌘] go back and forward (topic 15).
   if ((ev.metaKey || ev.ctrlKey) && ev.key === "[" && inCareer) { ev.preventDefault(); goBack(); return; }
   if ((ev.metaKey || ev.ctrlKey) && ev.key === "]" && inCareer) { ev.preventDefault(); goFwd(); return; }
-  // ⌘S saves, as the sidebar's Save game does.
-  if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "s" && inCareer) { ev.preventDefault(); const b = $('[data-act="save"]'); if (b) b.click(); return; }
+  // ⌘S saves, as the sidebar's Save game does; ⇧⌘S saves as a new save.
+  if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "s" && inCareer) { ev.preventDefault(); const b = $('[data-act="save"]'); if (b) { b.dataset.as = ev.shiftKey ? "1" : ""; b.click(); } return; }
   // Space is Continue; Shift+Space is its second gear, Next for you.
   if (ev.key === " " && ev.target === document.body && inCareer && !document.querySelector(".overlay, .letter-room, .st-moment.fixed")) { ev.preventDefault(); cont(ev.shiftKey ? { until: "yours" } : {}); return; }
   // Option+arrows move by a word inside a text field on a Mac.

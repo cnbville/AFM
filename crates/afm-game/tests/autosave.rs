@@ -136,3 +136,109 @@ fn the_autosave_is_the_world_at_the_tick_and_never_in_the_way() {
     assert_eq!(ok(&mut g, "autosave_status", json!({}))["state"], "idle");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Cain's report (2026-12-13): a new career had no save, his first save by
+/// hand was named "autosave", and every Save after it wrote over the
+/// autosave. A career has its own save from its first day; Save writes it,
+/// whatever was loaded; the autosave keeps a file of its own.
+#[test]
+fn manual_saves_never_write_the_autosave() {
+    let dir = std::env::temp_dir().join(format!("afm-own-save-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let mut g = Game::new(dir.clone());
+    common::build_world(&mut g, json!({ "seed": 7, "history_years": 1, "scale": 0.04, "engine_from": 2026 }));
+    let world = dir.join("saves").join("world.afmsave");
+    ok(&mut g, "save", json!({ "name": "world" }));
+    let start = |g: &mut Game| {
+        let setup = ok(g, "setup", json!({}));
+        let ratings: Vec<f64> = setup["backgrounds"].as_array().unwrap()[0]["ratings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|x| x.as_f64().unwrap())
+            .collect();
+        let job = ok(g, "jobs", json!({ "level": "college" }))["jobs"][0]["ref"].clone();
+        ok(
+            g,
+            "start_career",
+            json!({ "name": "Test Coach", "age": 41, "background": "college_assistant", "job": job, "seed": 99,
+                    "ratings": ratings, "home_state": "TX", "calls": "defense" }),
+        );
+    };
+    start(&mut g);
+
+    // The career's own save at once, named for the coach, team and season.
+    let first = ok(&mut g, "save", json!({ "new": true }));
+    let name = first["name"].as_str().unwrap().to_string();
+    assert!(name.starts_with("Test Coach - ") && !name.to_lowercase().contains("autosave"), "{name}");
+    let own = PathBuf::from(first["saved"].as_str().unwrap());
+    assert!(own.exists());
+    assert_eq!(ok(&mut g, "status", json!({}))["save_name"], name.as_str());
+
+    // The autosave is a file of its own, named for the career's save.
+    g.autosave.every = Duration::ZERO;
+    ok(&mut g, "day", json!({}));
+    assert_eq!(ok(&mut g, "autosave_tick", json!({}))["state"], "saving");
+    assert_eq!(wait(&mut g)["state"], "saved");
+    let auto = dir.join("saves").join(format!("Autosave - {name}.afmsave"));
+    assert!(auto.exists());
+    let auto_day = world_date(&auto);
+
+    // Save (no name) writes the career's own save, never the autosave.
+    ok(&mut g, "day", json!({}));
+    let saved = ok(&mut g, "save", json!({}));
+    assert_eq!(saved["name"], name.as_str());
+    let today = g.world.as_ref().unwrap().today.to_string();
+    assert_eq!(world_date(&own), today);
+    assert_eq!(world_date(&auto), auto_day, "Save wrote over the autosave");
+
+    // A restart, and the autosave loaded (after an update, say): Save still
+    // writes the career's own save.
+    ok(&mut g, "day", json!({}));
+    assert_eq!(ok(&mut g, "autosave_tick", json!({}))["state"], "saving");
+    assert_eq!(wait(&mut g)["state"], "saved");
+    let auto_day = world_date(&auto);
+    drop(g);
+    let mut g = Game::new(dir.clone());
+    ok(&mut g, "load", json!({ "path": auto.display().to_string() }));
+    assert_eq!(ok(&mut g, "status", json!({}))["save_name"], name.as_str());
+    ok(&mut g, "day", json!({}));
+    let saved = ok(&mut g, "save", json!({}));
+    assert_eq!(saved["name"], name.as_str(), "{saved}");
+    assert_eq!(world_date(&own), g.world.as_ref().unwrap().today.to_string());
+    assert_eq!(world_date(&auto), auto_day, "Save after loading the autosave wrote over it");
+
+    // An autosave's name is never taken by hand, by a save or a rename.
+    assert!(g.call("save", &json!({ "name": format!("Autosave - {name}") })).is_err());
+    assert!(g.call("save", &json!({ "name": "autosave" })).is_err());
+    let r = g.call("rename_save", &json!({ "path": own.display().to_string(), "name": "Autosave 2" }));
+    assert!(r.is_err());
+    assert_eq!(world_date(&auto), auto_day);
+
+    // Save as: the new save is the career's own from then on; the old stays.
+    let copy = ok(&mut g, "save", json!({ "name": "Second try" }));
+    assert_eq!(copy["name"], "Second try");
+    assert!(own.exists());
+    ok(&mut g, "day", json!({}));
+    assert_eq!(ok(&mut g, "save", json!({}))["name"], "Second try");
+
+    // Renaming the open career's save: Save follows it.
+    let second = dir.join("saves").join("Second try.afmsave");
+    ok(&mut g, "rename_save", json!({ "path": second.display().to_string(), "name": "Third try" }));
+    assert_eq!(ok(&mut g, "save", json!({}))["name"], "Third try");
+    assert!(!second.exists());
+
+    // A save from before careers kept their name, loaded from its own file,
+    // adopts it; a second career with the same coach gets a save and an
+    // autosave of its own.
+    ok(&mut g, "load", json!({ "path": world.display().to_string() }));
+    start(&mut g);
+    let other = ok(&mut g, "save", json!({ "new": true }));
+    assert_ne!(other["name"], name.as_str(), "{other}");
+    g.autosave.every = Duration::ZERO;
+    ok(&mut g, "day", json!({}));
+    assert_eq!(ok(&mut g, "autosave_tick", json!({}))["state"], "saving");
+    assert_eq!(wait(&mut g)["state"], "saved");
+    assert_eq!(world_date(&auto), auto_day, "a second career's autosave took the first's");
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -18,8 +18,10 @@
 //! - One at a time: a second autosave never starts while one runs, and a save
 //!   by hand (or a bug pack, or opening another world) ends a running one
 //!   first, so two saves never overlap.
-//! - Nothing new to remember: the file is `saves/Autosave - <coach>.afmsave`,
-//!   one per coach, replaced each time, listed on the Load page like any save.
+//! - Nothing new to remember: the file is `saves/Autosave - <the career's
+//!   own save>.afmsave` (`Autosave - <coach>` before its first save), one per
+//!   career, replaced each time, listed on the Load page like any save. It
+//!   never takes over the career's own save (`career_save.rs`).
 //!   The world log, the tallies, the notebook and the depth plan go beside it
 //!   as they stand at the same moment; a career's pictures do not.
 //! - Quiet: the child runs at a lower priority, and an autosave starts only
@@ -257,10 +259,13 @@ impl Autosave {
     }
 }
 
-/// Where this career's autosave is written.
+/// Where this career's autosave is written: beside the career's own save,
+/// named for it (`career_save`), so each career has its own; a career not
+/// saved yet, by its coach.
 pub fn path_for(g: &Game) -> Option<PathBuf> {
-    let name = g.world.as_ref()?.career.as_ref()?.you.name.clone();
-    let name = setup::file_safe(&name);
+    let c = g.world.as_ref()?.career.as_ref()?;
+    let name = if c.save_name.is_empty() { &c.you.name } else { &c.save_name };
+    let name = setup::file_safe(name);
     let stem = if name.is_empty() { "Autosave".to_string() } else { format!("Autosave - {name}") };
     Some(g.home.join("saves").join(format!("{stem}.afmsave")))
 }

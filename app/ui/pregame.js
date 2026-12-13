@@ -262,7 +262,6 @@ async function openSave(path) {
     PG.loaded = null;
     hideBusy();
     S.savedOn = S.status.today;
-    S.lastSaveName = path.split(/[\\/]/).pop().replace(/\.afmsave$/i, "");
     S.keep = {};
     if (S.status.you) enterCareer();
     else {
@@ -1624,9 +1623,18 @@ document.addEventListener("click", async (ev) => {
           // Start with no offers out: a college head job only.
           const clean = st.mode === "head" && !!st.job && st.job.kind === "college" && !!st.noOffers;
           S.status = await api("start_career_seat", { ...startArgs(st), ...job, start: st.mode, role: st.role, level: st.freeLevel, stops: stopArgs(st), no_offers: clean });
-          hideBusy();
           S.savedOn = null;
-          S.lastSaveName = null;
+          // A new career gets its own save at once, as in Football Manager
+          // (career_save.rs): Save writes it from now on, and the autosave
+          // keeps a file of its own beside it.
+          showBusy("Saving your new career… a full world takes about 20 seconds.");
+          try {
+            const r = await api("save", { new: true });
+            S.status.save_name = r.name;
+            S.savedOn = S.status.today;
+            toast(`Your career is saved as "${r.name}".`);
+          } catch (e) { toast(e.message); }
+          hideBusy();
           S.keep = {};
           PG.opts = null; PG.jobs = {}; PG.loaded = null; PG.known = null; PG.coaches = null;
           enterCareer();
