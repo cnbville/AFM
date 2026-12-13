@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1000", date: "13 Dec", title: "Read a man who hasn't played by what shows, never his ratings and 5 more",
+    notes: [
+      "Players who have used up their college eligibility now show their class in red, so on day one of a new save you can tell a redshirt senior with a year left from a man who is done.",
+      "A player with no eligibility left has his class in red on the Squad, depth charts, Training, Eligibility, his player page and the team page.",
+      "Seasons left are right from the first morning of a new save, 31 December or 1 January.",
+      "The Squad says \"No eligibility left\" under such a player's years.",
+      "Your word means something again. Players, recruits and staff take a new coach's promise in good faith, and they doubt it when you've earned it.",
+      "A coach with no record is taken at his word.",
+    ],
+  },
+  {
     v: "0.2.994", date: "13 Dec", title: "Promises keep their season and condition; \"stay and you get X\" is a deal",
     notes: [
       "Promises in a talk now keep the season you meant and the condition you set. \"Stay and you'll start next year\" is heard as a deal he weighs, not a threat.",

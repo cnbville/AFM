@@ -8,6 +8,35 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1000 (13 Dec, shipped): players out of eligibility in red, seasons left from the next season (PR #1133), promises believed in good faith (PR #1135), a promise said again is the one he holds, and Heard as says so (PR #1136), and 3 more
+**TLDR:** 6 changes ship together. Players who have used up their college eligibility now show their class in red, so on day one of a new save you can tell a redshirt senior with a year left from a man who is done. Your word means something again. Players, recruits and staff take a new coach's promise in good faith, and they doubt it when you've earned it. Plus 4 more below.
+- Players out of eligibility in red, seasons left from the next season (PR #1133): Players who have used up their college eligibility now show their class in red, so on day one of a new save you can tell a redshirt senior with a year left from a man who is done.
+- A player with no eligibility left has his class in red on the Squad, depth charts, Training, Eligibility, his player page and the team page. (PR #1133)
+- Seasons left are right from the first morning of a new save, 31 December or 1 January. (PR #1133)
+- The Squad says "No eligibility left" under such a player's years. (PR #1133)
+- Promises believed in good faith (PR #1135): Your word means something again. Players, recruits and staff take a new coach's promise in good faith, and they doubt it when you've earned it.
+- A coach with no record is taken at his word. (PR #1135)
+- A broken-promise record and a player's low trust in you bring doubt back. (PR #1135)
+- A promise that doesn't fit what he sees, like a start when he's clearly behind, is still doubted. (PR #1135)
+- Promises to your staff and your boss follow the same rules. (PR #1135)
+- A promise said again is the one he holds, and Heard as says so (PR #1136): Saying a promise twice now reads as a promise you've already made, and the player answers like someone who has heard it before.
+- "Heard as" names a repeated promise instead of dropping it. (PR #1136)
+- A promise the game can't hold you to says why: no offer out yet, a different promise already made, or said by message. (PR #1136)
+- Repeating a promise to your own player no longer restarts it as a new promise. (PR #1136)
+- Free NIL money from players out of eligibility at once (PR #1134): A player with no eligibility left now comes off your NIL books at once, so his money is free for recruits and transfers from the first day of a new save.
+- A player out of eligibility holds no room in your revenue share or collective budget. (PR #1134)
+- His row on the NIL desk says "Off the payroll" instead of a money box. (PR #1134)
+- Leaving him at $0 no longer reads as a lowball, and he no longer counts as underpaid. (PR #1134)
+- Doubt carries its real reason to the voice (PR #1138): When a player, recruit or transfer doubts your promise, he now tells you the real reason.
+- A transfer who doubts a starting job points to how he played last season against your starters, or your staff's name on the trail. (PR #1138)
+- Your own players name what holds them back: trust, a promise you broke to a teammate, the man ahead of them, a hot seat or a promise with nothing specific in it. (PR #1138)
+- Nobody asks to see a depth chart any more. (PR #1138)
+- Read a man who hasn't played by what shows, never his ratings (PR #1137): Transfers now size up your roster the way they really could, from game film and recruiting stars, not from ratings nobody outside your building can see.
+- A teammate who hasn't played yet is judged by what players of his stars showed in their first season. (PR #1137)
+- A teammate who sat last season is judged by the last season he played. (PR #1137)
+- Starting promises to transfers are weighed against the starter they can actually see. (PR #1137)
+- Look at: the Squad on the first morning of a new college save. (PR #1133) promise a backup real snaps in your first week, and watch how he takes it. (PR #1135) tell a transfer "you'll start" twice in one call. (PR #1136)
+
 ## 0.2.994 (13 Dec, shipped): promises keep their season and condition; "stay and you get X" is a deal (PR #1131)
 **TLDR:** Promises in a talk now keep the season you meant and the condition you set. "Stay and you'll start next year" is heard as a deal he weighs, not a threat.
 - "Next season" said in January means the season after the one coming, not the one ahead. (PR #1131)

@@ -1548,6 +1548,85 @@
   "title": "GAPS: plan and promise on one line; picked dodges",
   "tldr": "Two gaps found while fixing the dodges (PR 1130), kept out of that PR so it couldn't go dirty: a plan and a promise heard on the same words (\"Heard as: a promise; a plan, not a promise\"), and the picked lines' dodges that don't read his respect."
  },
+ "1133": {
+  "auto": false,
+  "bullets": [
+   "A player with no eligibility left has his class in red on the Squad, depth charts, Training, Eligibility, his player page and the team page.",
+   "Seasons left are right from the first morning of a new save, 31 December or 1 January.",
+   "The Squad says \"No eligibility left\" under such a player's years."
+  ],
+  "h": "7e89241d1029",
+  "look": "the Squad on the first morning of a new college save.",
+  "players": true,
+  "title": "Players out of eligibility in red, seasons left from the next season",
+  "tldr": "Players who have used up their college eligibility now show their class in red, so on day one of a new save you can tell a redshirt senior with a year left from a man who is done."
+ },
+ "1134": {
+  "auto": false,
+  "bullets": [
+   "A player out of eligibility holds no room in your revenue share or collective budget.",
+   "His row on the NIL desk says \"Off the payroll\" instead of a money box.",
+   "Leaving him at $0 no longer reads as a lowball, and he no longer counts as underpaid."
+  ],
+  "h": "3774d0f8bafb",
+  "look": "the NIL desk's money left on the first morning of a college save.",
+  "players": true,
+  "title": "Free NIL money from players out of eligibility at once",
+  "tldr": "A player with no eligibility left now comes off your NIL books at once, so his money is free for recruits and transfers from the first day of a new save."
+ },
+ "1135": {
+  "auto": false,
+  "bullets": [
+   "A coach with no record is taken at his word.",
+   "A broken-promise record and a player's low trust in you bring doubt back.",
+   "A promise that doesn't fit what he sees, like a start when he's clearly behind, is still doubted.",
+   "Promises to your staff and your boss follow the same rules."
+  ],
+  "h": "d4958c9079f8",
+  "look": "promise a backup real snaps in your first week, and watch how he takes it.",
+  "players": true,
+  "title": "Promises believed in good faith",
+  "tldr": "Your word means something again. Players, recruits and staff take a new coach's promise in good faith, and they doubt it when you've earned it."
+ },
+ "1136": {
+  "auto": false,
+  "bullets": [
+   "\"Heard as\" names a repeated promise instead of dropping it.",
+   "A promise the game can't hold you to says why: no offer out yet, a different promise already made, or said by message.",
+   "Repeating a promise to your own player no longer restarts it as a new promise."
+  ],
+  "h": "5a2d5000e571",
+  "look": "tell a transfer \"you'll start\" twice in one call.",
+  "players": true,
+  "title": "A promise said again is the one he holds, and Heard as says so",
+  "tldr": "Saying a promise twice now reads as a promise you've already made, and the player answers like someone who has heard it before."
+ },
+ "1137": {
+  "auto": false,
+  "bullets": [
+   "A teammate who hasn't played yet is judged by what players of his stars showed in their first season.",
+   "A teammate who sat last season is judged by the last season he played.",
+   "Starting promises to transfers are weighed against the starter they can actually see."
+  ],
+  "h": "b9758e547afb",
+  "look": "promise a transfer a start at a spot where your starter is an untested young player.",
+  "players": true,
+  "title": "Read a man who hasn't played by what shows, never his ratings",
+  "tldr": "Transfers now size up your roster the way they really could, from game film and recruiting stars, not from ratings nobody outside your building can see."
+ },
+ "1138": {
+  "auto": false,
+  "bullets": [
+   "A transfer who doubts a starting job points to how he played last season against your starters, or your staff's name on the trail.",
+   "Your own players name what holds them back: trust, a promise you broke to a teammate, the man ahead of them, a hot seat or a promise with nothing specific in it.",
+   "Nobody asks to see a depth chart any more."
+  ],
+  "h": "29f785c00219",
+  "look": "promise a transfer a starting job on a call, then promise your backup a start.",
+  "players": true,
+  "title": "Doubt carries its real reason to the voice",
+  "tldr": "When a player, recruit or transfer doubts your promise, he now tells you the real reason."
+ },
  "318": {
   "auto": true,
   "bullets": [],
