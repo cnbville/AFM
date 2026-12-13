@@ -388,6 +388,32 @@ pub(crate) fn offer_pay(w: &World, h: usize) -> f64 {
     }
 }
 
+/// What a high school coach makes a year: the head coach's job as an offer
+/// reads it (`offer_pay`), an assistant his teaching salary and his
+/// coaching stipend. A coordinator's stipend is about two thirds of the
+/// head coach's and a position coach's about half (Birdville ISD 2024-25:
+/// coordinators $8,000, varsity assistants $6,800; Killeen ISD: coordinators
+/// $8,030, varsity assistants $7,260), so a high school coordinator makes
+/// about a teacher's pay and a few thousand more, not a head coach's. Before,
+/// every high school job paid one line, $50K to $160K by the school's
+/// prestige, so a coordinator at a strong school read like a big Texas head
+/// coach. In 2024 dollars, as the college lines are (`staff::salary`). The
+/// shares are proposed, not confirmed.
+pub(crate) fn coach_pay(w: &World, h: usize, role: crate::world::coach::Role) -> f64 {
+    use crate::world::coach::Role;
+    let raise = 1.03f64.powi(w.year - 2024);
+    let share = match role {
+        Role::HeadCoach => return offer_pay(w, h) / raise,
+        Role::OffensiveCoordinator | Role::DefensiveCoordinator => 0.65,
+        Role::PositionCoach(_) => 0.5,
+    };
+    let school = &w.high_schools[h];
+    let code = w.states.get(school.state).map_or(String::new(), |s| s.code.to_string());
+    let pay = TEACHER_PAY.iter().find(|x| x.0 == code).map_or(62.0, |x| x.1) * 1000.0;
+    let size = (school.enrollment as f64 / 2000.0).min(1.2);
+    pay + share * stipend_base(&code) * (0.55 + 0.6 * size) * (1.0 + 0.4 * school.prestige)
+}
+
 fn draw_name(w: &World, rng: &mut Rng, h: usize, age: u32) -> String {
     let pool = crate::world::ethnicity::CoachPool::HighSchool(w.high_schools[h].state);
     let eth = crate::world::ethnicity::coach_ethnicity(pool, w.year, age, rng);

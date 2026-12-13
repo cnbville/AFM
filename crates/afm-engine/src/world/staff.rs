@@ -859,7 +859,8 @@ pub(crate) fn salary(w: &World, e: Employer, role: Role) -> f64 {
         Role::PositionCoach(_) => r[2],
     };
     let ((lo, hi), x, era) = match e {
-        Employer::HighSchool(s) => ((0.05e6, 0.16e6), w.high_schools[s].prestige, 1.0),
+        // The teaching salary and the stipend (`school::coach_pay`).
+        Employer::HighSchool(s) => return super::front_office::school::coach_pay(w, s, role),
         Employer::College(p) => {
             let range = match w.programs[p].division {
                 Division::FBS => [(0.6e6, 12.0e6), (0.25e6, 2.5e6), (0.15e6, 1.0e6)],

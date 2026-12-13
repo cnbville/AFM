@@ -282,14 +282,18 @@ pub fn pay_now(w: &World, c: usize) -> f64 {
 
 /// His ask for a job on your staff (C31): the job's market, more for a
 /// bigger name, more again to leave a job, and never under what he makes
-/// unless it's a step up.
+/// unless it's a step up. A man new to your level or the rung asks from
+/// what he has been paid, as far as he hasn't proven himself for it
+/// (`staff::pay::newcomer`; before, a high school coach asked a proven
+/// SEC coordinator's $1.8M).
 pub fn ask(w: &World, c: usize, role: Role) -> f64 {
     let Some(team) = Team::seat(w) else { return 0.0 };
     let co = &w.coaches[c];
     let base = crate::world::staff::salary(w, team.employer(), role);
     let employed = co.job.is_some();
     let rep = crate::world::staff::standing_at(w, c, team.employer());
-    let mut a = base * (0.85 + 0.35 * rep / 20.0) * if employed { 1.15 } else { 0.95 };
+    let price = base * (0.85 + 0.35 * rep / 20.0) * if employed { 1.15 } else { 0.95 };
+    let mut a = crate::world::staff::pay::newcomer(w, c, team.employer(), role, price);
     let now = pay_now(w, c);
     if employed && step(w, c, role, 0) < 0.15 {
         a = a.max(now * 1.05);
