@@ -998,3 +998,58 @@ fn your_staff_stand_along_the_wall_at_the_team_meeting() {
     assert!(keys.people.iter().any(|(_, x)| *x == Them::Coach(c)), "{card:?}");
     assert!(keys.people.iter().any(|(_, x)| *x == Them::Coach(old)), "{card:?}");
 }
+
+/// A promise to the room is taken man by man on the same belief as a
+/// promise to one of them alone, and the man who answers says the room's
+/// real take (Cain 2026-12-13, item 6): before, the room's card held no
+/// take and the voice fell back on "we'll see".
+#[test]
+fn the_room_takes_a_promise_on_each_mans_belief() {
+    use afm_engine::world::folk::persona::talk::{TAKES_WORD, room_words};
+    let (mut g, f, _) = team_game("room-promise", 8);
+    let sid = ok(&mut g, "people_team_talk", json!({}))["scene"].as_u64().unwrap() as u32;
+    ok(&mut g, "people_scene", json!({ "id": sid }));
+    let before = g.world.as_ref().unwrap().folk.promises.len();
+    f.push(EAR, Ok(ear(vec![act("promise", "role", "none", "")], vec![], false)));
+    f.push(VOICE, Ok(voice("We'll hold you to it, Coach.", "")));
+    f.push(VOICE, Ok(voice("Yes sir.", "")));
+    let v = say(&mut g, sid, "Every one of you is going to get real snaps this season.");
+    assert_eq!(v["state"], "done", "{v}");
+    let w = g.world.as_ref().unwrap();
+    let made: Vec<f64> = w.folk.promises[before..].iter().map(|p| f64::from(p.belief)).collect();
+    assert!(made.len() > 1, "one promise to each man in the room: {}", made.len());
+    // The card's take is the one their logged beliefs give.
+    let takes: Vec<(f64, Option<String>)> = made.iter().map(|&b| (b, None)).collect();
+    let want = room_words("X", &takes);
+    let band = want.split([' ', '(', ':']).take(3).collect::<Vec<_>>().join(" ").replacen("They", "We", 1);
+    let (_, vc) = super::n7_tests::last_cards(&f);
+    let line = vc.lines().find(|l| l.starts_with("- We") && l.contains("more snaps")).unwrap_or_else(|| panic!("{vc}"));
+    assert!(line.starts_with(&format!("- {band}")), "{band} / {line}");
+    let n = made.len();
+    let took = made.iter().filter(|&&b| b >= TAKES_WORD).count();
+    if took < n {
+        assert!(line.contains(&format!(" of the {n}")), "{line}");
+    }
+    assert!(!vc.contains("We'll see"), "{vc}");
+}
+
+/// The room's take by its bands (item 6): all, most, doubt, warily, with
+/// the reason heard most among the men who hold back.
+#[test]
+fn the_rooms_take_reads_its_men() {
+    use afm_engine::world::folk::persona::talk::room_words;
+    let r = |b: f64, why: Option<&str>| (b, why.map(str::to_string));
+    assert_eq!(room_words("snaps", &[r(0.8, None), r(0.7, None)]), "They take your word on it: snaps.");
+    let most = room_words("snaps", &[r(0.8, None), r(0.8, None), r(0.5, Some("he's heard it before"))]);
+    assert_eq!(
+        most,
+        "They mostly take your word on it (snaps), but 1 of the 3 holds back; one of them says he's heard it before."
+    );
+    let doubt = room_words("snaps", &[r(0.3, Some("a")), r(0.2, Some("b")), r(0.35, Some("b")), r(0.7, None)]);
+    assert_eq!(
+        doubt,
+        "They doubt it (snaps): 3 of the 4 don't buy it; one of them says b, and one more feels the same."
+    );
+    let wary = room_words("snaps", &[r(0.5, None), r(0.5, None), r(0.7, None)]);
+    assert!(wary.starts_with("They take it warily (snaps): only 1 of the 3"), "{wary}");
+}
