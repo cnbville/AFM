@@ -315,7 +315,7 @@ pub fn run_with(input: &Input, copies: usize, seasons: usize) -> Forecast {
         let seed = input.id.wrapping_mul(0x9E37_79B9)
             ^ (input.day as u32).wrapping_mul(0x85EB_CA6B)
             ^ (k as u32).wrapping_mul(0xC2B2_AE35)
-            ^ 0xF0CA_57u32;
+            ^ 0x00F0_CA57_u32;
         let mut rng = Rng::new(seed);
         let mut role = input.first_role;
         for s in 0..seasons {

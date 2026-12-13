@@ -40,11 +40,6 @@ pub struct Store {
 
 pub type Shared = Arc<Mutex<Store>>;
 
-/// Whether the truth switch is on (`sandbox`, the truth lane's switch).
-pub fn truth_on(w: &World) -> bool {
-    afm_engine::world::sandbox::Switch::from_key("truth").is_some_and(|s| w.sandbox(s))
-}
-
 fn key(w: &World) -> Option<Key> {
     let c = w.career.as_ref()?;
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
@@ -150,7 +145,7 @@ fn cell(f: &Forecast) -> Value {
 /// truth switch is off.
 pub fn after(g: &mut Game, cmd: &str, r: &mut Reply) {
     let Some(w) = g.world.as_ref() else { return };
-    if !truth_on(w) {
+    if !w.truth_on() {
         return;
     }
     kick(&g.forecast, w);
@@ -274,5 +269,28 @@ mod tests {
             b.advance_day();
         }
         assert_eq!(print(&a), print(&b), "a forecast changed the world");
+    }
+
+    /// With the truth switch on, a command starts the day's run beside the
+    /// game, the page reads it once it's kept, and nothing is sent with the
+    /// switch off.
+    #[test]
+    fn the_page_reads_the_kept_forecast_only_in_truth() {
+        let home = std::env::temp_dir().join(format!("afm-forecast-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        let mut g = crate::Game::new(home);
+        g.world = Some(club());
+        let id = super::forecast::roster_ids(g.world.as_ref().unwrap())[0];
+        let off = g.call("profile", &serde_json::json!({ "id": id })).unwrap();
+        assert!(off.get("forecast").is_none(), "no forecast with the switch off");
+        g.world.as_mut().unwrap().set_sandbox_switch(afm_engine::world::sandbox::Switch::Truth, true);
+        let _ = g.call("profile", &serde_json::json!({ "id": id })).unwrap();
+        super::wait(&g);
+        let on = g.call("profile", &serde_json::json!({ "id": id })).unwrap();
+        let f = &on["forecast"];
+        assert_eq!(f["seasons"].as_array().map(|v| v.len()), Some(super::forecast::SEASONS), "{f}");
+        let sq = g.call("squad", &serde_json::json!({})).unwrap();
+        assert_eq!(sq["forecast_on"], serde_json::json!(true));
+        assert!(sq["rows"].as_array().unwrap().iter().any(|r| r["forecast"]["mid"].is_number()));
     }
 }
