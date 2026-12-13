@@ -83,3 +83,33 @@ fn a_man_out_of_eligibility_frees_his_money_the_day_his_last_season_counts() {
     assert_eq!(desk::deal_of(&w, did), None);
     assert_eq!(desk::deal_of(&w, sid), Some((200_000.0, if two { 100_000.0 } else { 0.0 })));
 }
+
+#[test]
+fn the_nil_desks_years_left_never_counts_a_man_off_the_payroll() {
+    // Between fall camp and January 2 a last-season senior's season is
+    // played but not yet counted (`count_pending`): the desk's "Yrs left"
+    // (`payroll_seasons`) reads it as used, as the payroll does, so he is
+    // never off the payroll with a year left.
+    let (mut w, stays, done) = two_men();
+    let j = w.seat.and_then(|s| s.program).unwrap();
+    w.today = w.dates.fall_camp;
+    let div = w.programs[j].division;
+    let allowed = crate::world::eligibility::seasons_allowed(w.year + 1, div);
+    w.people[done].class_of = w.year - 4;
+    w.people[done].college_seasons = allowed - 1;
+    w.people[done].cal.count_pending = true;
+    w.people[stays].class_of = w.year - 1;
+    w.people[stays].college_seasons = 1;
+    w.people[stays].cal.count_pending = true;
+    assert_eq!(desk::payroll_seasons(&w, &w.people[done], j), 0);
+    assert!(desk::off_payroll(&w, &w.people[done], j));
+    assert_eq!(desk::payroll_seasons(&w, &w.people[stays], j), allowed - 2);
+    assert!(desk::on_payroll(&w, &w.people[stays], j));
+    // After January 2 counts it, the same men read the same.
+    for i in [done, stays] {
+        w.people[i].cal.count_pending = false;
+        w.people[i].college_seasons += 1;
+    }
+    assert_eq!(desk::payroll_seasons(&w, &w.people[done], j), 0);
+    assert_eq!(desk::payroll_seasons(&w, &w.people[stays], j), allowed - 2);
+}

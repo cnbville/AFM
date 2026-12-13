@@ -133,6 +133,16 @@ pub fn seasons_left(p: &Person, division: Division, season: i32) -> u32 {
     seasons_allowed(season, division).saturating_sub(p.college_seasons).min(clock)
 }
 
+/// Seasons he has left to play after `season` is played, from `season + 1`
+/// on: what next July's payday and the portal read. The season in play, or
+/// just played and not yet counted (`cal.count_pending`, January 2), counts
+/// as used. It is the one read behind `college::no_season_left` (0 means no
+/// season left), so no screen counts a man out of eligibility as a year left.
+pub fn seasons_after(p: &Person, division: Division, season: i32) -> u32 {
+    let clock = (clock_last(p) - season).max(0) as u32;
+    seasons_allowed(season + 1, division).saturating_sub(p.college_seasons + p.cal.count_pending as u32).min(clock)
+}
+
 /// The first season not yet counted against anyone's eligibility: this
 /// football year's until it is counted (January 2, or a January 1 career's
 /// first morning: `counted_on`), then the next. The football year itself

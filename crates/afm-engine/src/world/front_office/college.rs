@@ -673,9 +673,15 @@ fn payday_label(w: &World) -> i32 {
 /// split gave him a going rate, so a $0 for him read as a lowball, an
 /// underpaid man on his sheet and a family's money call.
 pub fn on_payroll(w: &World, p: &crate::world::Person, j: usize) -> bool {
-    p.stage == Stage::College
-        && p.college == Some(j)
-        && !crate::world::college::no_season_left(p, w.programs[j].division, payday_label(w))
+    p.stage == Stage::College && p.college == Some(j) && payroll_seasons(w, p, j) > 0
+}
+
+/// The July paydays he has left at program `j` (0 is off the payroll): the
+/// seasons after the one in play (`eligibility::seasons_after`). The NIL
+/// desk's "Yrs left" and the cap screen's read it, so a man out of
+/// eligibility never shows a year left beside "Off the payroll".
+pub fn payroll_seasons(w: &World, p: &crate::world::Person, j: usize) -> u32 {
+    crate::world::eligibility::seasons_after(p, w.programs[j].division, payday_label(w))
 }
 
 /// One of program `j`'s college players with no season left: on its

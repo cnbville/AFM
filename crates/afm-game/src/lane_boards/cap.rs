@@ -308,11 +308,9 @@ fn college(w: &World, j: usize) -> Reply {
             continue;
         }
         to_roster += deal;
-        let left = afm_engine::world::eligibility::seasons_left(
-            p,
-            prog.division,
-            afm_engine::world::eligibility::next_season(w),
-        );
+        // The paydays he has left (a man out of eligibility is off the
+        // payroll), the NIL desk's read.
+        let left = desk::payroll_seasons(w, p, j);
         blocks.push(json!({
             "id": id,
             "name": p.name,
