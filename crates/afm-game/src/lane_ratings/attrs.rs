@@ -19,6 +19,7 @@
 //! the game forms one (`strip.potential.mine` is null).
 
 mod lists;
+mod worth;
 pub(crate) use lists::list;
 
 use std::collections::HashSet;
@@ -250,10 +251,12 @@ pub(super) fn view(w: &World, args: &Value) -> Reply {
     // The pool as the range cards word it, read against his overall.
     let pool_line =
         r.pool.and_then(|pl| marks_cached(w, pl, pos, Rated::Overall)).map(|m| super::pool_words(w, m.pool, school));
+    let mut with_mids: Option<(usize, Vec<Option<f64>>)> = None;
     let with = match args.get("with").and_then(Value::as_u64) {
         Some(o) => {
             let ok = views::person_index(w, o as u32).ok_or("The other player is no longer in football.")?;
             let rb = rows_of(w, ok);
+            with_mids = Some((ok, rb.mids.clone()));
             let gaps: Vec<Value> = (0..ATTRIBUTE_COUNT)
                 .filter_map(|i| {
                     let g = r.mids[i]? - rb.mids[i]?;
@@ -284,6 +287,7 @@ pub(super) fn view(w: &World, args: &Value) -> Reply {
             "also": l.also.iter().map(|(a, why)| json!({ "key": a.key(), "label": a.label(), "why": why })).collect::<Vec<_>>(),
         },
         "strip": strip(w, k, &r),
+        "worth": worth::view(w, k, &r.mids, &r.play, with_mids.as_ref().map(|(i, m)| (*i, m.as_slice())), args),
         "skills": r.rows,
         "with": with,
     }))

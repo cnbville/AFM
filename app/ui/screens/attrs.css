@@ -53,8 +53,8 @@
 .at-card .at-hr { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 12.5px; }
 .at-card .at-hr .sm { color: var(--fg3); font-weight: 500; }
 .at-card .bnd.faint { color: var(--fg3); font-weight: 500; }
-.at-row { display: grid; grid-template-columns: minmax(96px, 128px) minmax(60px, 1fr) 66px 14px; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--hair); min-height: 34px; font-size: 13px; }
-.at-row.cmp { grid-template-columns: minmax(96px, 128px) minmax(60px, 1fr) 66px 26px; }
+.at-row { display: grid; grid-template-columns: minmax(96px, 128px) minmax(60px, 1fr) 66px 14px 42px; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--hair); min-height: 34px; font-size: 13px; }
+.at-row.cmp { grid-template-columns: minmax(96px, 128px) minmax(60px, 1fr) 66px 26px 42px; }
 .at-row:last-child { border-bottom: 0; }
 .at-row:hover { background: var(--fill-1); }
 .at-row.flash { background: var(--fill-2); }
@@ -127,3 +127,23 @@ body.truth .at-num:has(> .truth-v) > :not(.truth-only) { display: none; }
 .at-tr .at-tn { position: absolute; top: 4px; height: 10px; width: 3px; border-radius: 2px; }
 .at-tr .at-tc { position: absolute; top: 6px; height: 6px; border-radius: 6px; background: var(--gold); opacity: .35; }
 .at-tr .at-tl { position: absolute; top: 2px; height: 14px; width: 2px; margin-left: -1px; background: var(--fg2); }
+
+/* ---------- worth at the job (value model step 6) ---------- */
+.at-wv { text-align: right; font-variant-numeric: tabular-nums; font-size: 12px; cursor: help; white-space: nowrap; }
+.at-wv i { font-style: normal; font-weight: 600; }
+.at-wv .at-wvhi { color: var(--fg); }
+.at-wv .at-wvmd { color: var(--fg2); }
+.at-wv .at-wvlo { color: var(--fg3); font-weight: 500; }
+.at-wv b { font-weight: 600; color: var(--fg2); }
+.at-wv b.pos { color: var(--fg); }
+.at-wvc { background: var(--raised); border: 1px solid var(--hair); border-radius: 20px; padding: 14px 20px 14px; display: grid; gap: 8px; }
+.at-wvc .at-wvhd { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.at-wvc .kick { font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--fg3); }
+.at-wvc .at-wvmenus { display: flex; gap: 8px; flex-wrap: wrap; }
+.at-wvc .at-wvword, .at-wvc .at-wvpts { font-size: 15px; font-weight: 600; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.at-wvc .at-wvpts b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.at-wvc .sm { color: var(--fg3); font-weight: 500; font-size: 12.5px; }
+.at-wvc .at-wvbody { display: flex; gap: 6px 18px; flex-wrap: wrap; color: var(--fg2); font-size: 12.5px; }
+.at-wvc .at-wvbody b { color: var(--fg); font-variant-numeric: tabular-nums; }
+.at-wvc .at-wvcmp { font-weight: 600; font-size: 13px; }
+.at-wvc .at-wvnote { color: var(--fg3); font-size: 12px; }

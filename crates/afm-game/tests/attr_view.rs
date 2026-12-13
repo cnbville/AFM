@@ -147,6 +147,37 @@ fn the_attributes_page_data() {
         }
     }
 
+    // Worth at the job (value model step 6): the coordinator's words without
+    // the sandbox's truth switch, exact numbers only with it.
+    if let Some(q) = qb {
+        let v = ok(&mut g, "attr_view", json!({ "id": q, "with": first }));
+        let wv = &v["worth"];
+        assert_eq!(wv["role"], "QB1", "{wv}");
+        assert!(wv["word"].as_str().is_some(), "{wv}");
+        assert!(wv["pts"].is_null() && wv["typical"].is_null(), "no number without the truth switch");
+        let sk = wv["skills"].as_object().unwrap();
+        assert_eq!(sk.len(), ATTRIBUTE_COUNT);
+        for (k, s) in sk {
+            assert!(["A lot", "Some", "Little"].contains(&s["word"].as_str().unwrap()), "{k}");
+            assert!(s["ten"].is_null(), "{k}: no number without the truth switch");
+        }
+        assert!(sk.values().any(|s| s["word"] == "A lot"), "a quarterback's job has a skill that matters a lot");
+        assert!(sk[Attr::ShortAccuracy.key()]["why"].as_str().is_some_and(|w| w.contains("snaps")), "{wv}");
+        assert!(wv["compare"]["net"].is_null() && wv["compare"]["word"].is_string());
+        ok(&mut g, "sandbox_switch", json!({ "key": "truth", "on": true }));
+        let v = ok(&mut g, "attr_view", json!({ "id": q, "with": first }));
+        let wv = &v["worth"];
+        assert!(wv["pts"].as_f64().is_some() && wv["typical"].as_f64().unwrap() > 0.0, "{wv}");
+        assert!(wv["skills"][Attr::ShortAccuracy.key()]["ten"].as_f64().is_some());
+        assert!(wv["compare"]["net"].as_f64().is_some());
+        let v = ok(&mut g, "attr_view", json!({ "id": q, "sys_offense": "AirRaid" }));
+        assert_eq!(v["worth"]["systems"][0]["picked"], "AirRaid");
+        ok(&mut g, "sandbox_switch", json!({ "key": "truth", "on": false }));
+    }
+    if let Some(k) = kicker {
+        assert!(ok(&mut g, "attr_view", json!({ "id": k }))["worth"].is_null(), "no table for a kicker");
+    }
+
     // The hover card carries the weight line for a rating, not for the overall.
     let c = ok(&mut g, "rr_card", json!({ "p": first, "k": Attr::Speed.key(), "lo": 60, "hi": 66 }));
     assert!(c["weight_line"].as_str().is_some_and(|s| s.contains("overall rating")), "{}", c["weight_line"]);

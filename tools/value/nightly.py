@@ -52,7 +52,7 @@ SIT_GAMES = 4000
 MAN_TARGET = 0.1
 MOVE_TARGET = 0.02
 GROSS = 1.5
-TABLES = ["inputs", "systems", "men", "men_systems", "crafts", "second"]
+TABLES = ["inputs", "systems", "men", "men_systems", "crafts", "second", "engine_reads"]
 # Every level measured has rows in these.
 WHOLE = ["inputs", "men", "crafts"]
 MEASURED = ["level", "engine", "measured", "games", "seed", "second_seed", "run",
@@ -70,7 +70,7 @@ JOB_BAR = 3.0
 INPUT_BAR = 4.0
 LOG_HEAD = """# The value tables, measured again
 
-Each night the engine changed, the Value check workflow measures the value tables again at every level whose games changed (lane VM3, `docs/design/value-model.md`, topic 7) and lands them on main for the next app build. This page is its log, newest first: which levels were measured again, on which engine, and what moved past its noise since the last tables. The tables are in `crates/afm-engine/data/value/` (`measured.csv` says which engine each level is on); how they are read is `docs/value-tables.md`. Nothing in the world reads them yet (step 2), and no screen shows them (topic 8).
+Each night the engine changed, the Value check workflow measures the value tables again at every level whose games changed (lane VM3, `docs/design/value-model.md`, topic 7) and lands them on main for the next app build. This page is its log, newest first: which levels were measured again, on which engine, and what moved past its noise since the last tables. The tables are in `crates/afm-engine/data/value/` (`measured.csv` says which engine each level is on); how they are read is `docs/value-tables.md`. Nothing in the world reads them yet (step 2); the player page's Attributes tab shows them (step 6), as exact numbers only under the sandbox's truth switch.
 """
 
 

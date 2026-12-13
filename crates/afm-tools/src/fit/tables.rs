@@ -1715,3 +1715,64 @@ pub fn assemble(data: &Path, dirs: &[PathBuf]) -> Result<(), String> {
     eprintln!("wrote {}", data.display());
     Ok(())
 }
+
+/// The engine's own reads beside the tables (value model step 6, the
+/// Attributes tab's "why"): the games each level's read plays.
+pub const ENGINE_READS_GAMES: usize = 96;
+
+/// For every position at a level, how often the match engine read each
+/// rating for him on his side's snaps (kicks for everyone) and how often
+/// moving it 10 points changed how the snap ended (`reads::probe`), on the
+/// tape check's own games (`world::scouting::film::cue_check::table`).
+/// Written as `engine_reads.csv` in `out`, one row a position and rating
+/// the engine read for him at all.
+#[cfg(feature = "engine-reads")]
+pub fn engine_reads(level: Level, games: usize, seed: u32, out: &Path) -> Result<(), String> {
+    use afm_engine::attributes::Attr;
+    use afm_engine::positions::Position;
+    use afm_engine::world::scouting::film::cue_check;
+    use std::fmt::Write as _;
+    std::fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
+    let t0 = Instant::now();
+    let rows = cue_check::table(level, games, seed, false, true);
+    let mut by: Vec<(Position, u32, Vec<u32>, Vec<u32>)> = Vec::new();
+    for r in &rows {
+        let k = match by.iter().position(|x| x.0 == r.pos) {
+            Some(k) => k,
+            None => {
+                by.push((r.pos, 0, vec![0; Attr::ALL.len()], vec![0; Attr::ALL.len()]));
+                by.len() - 1
+            }
+        };
+        by[k].1 += r.snaps;
+        for i in 0..Attr::ALL.len() {
+            by[k].2[i] += r.read[i];
+            by[k].3[i] += r.moved[i];
+        }
+    }
+    by.sort_by_key(|x| x.0 as u8);
+    let name = level_name(level);
+    let mut s = String::from("level,position,input,snaps,read,moved\n");
+    for (pos, snaps, read, moved) in &by {
+        if *snaps == 0 {
+            continue;
+        }
+        for a in Attr::ALL {
+            let i = a.index();
+            if read[i] == 0 {
+                continue;
+            }
+            let _ = writeln!(
+                s,
+                "{name},{},{a:?},{snaps},{:.4},{:.4}",
+                pos.name(),
+                read[i] as f64 / *snaps as f64,
+                moved[i] as f64 / *snaps as f64
+            );
+        }
+    }
+    let p = out.join("engine_reads.csv");
+    std::fs::write(&p, s).map_err(|e| format!("{}: {e}", p.display()))?;
+    eprintln!("engine reads at {name}: {games} games in {:.0} s", t0.elapsed().as_secs_f64());
+    Ok(())
+}

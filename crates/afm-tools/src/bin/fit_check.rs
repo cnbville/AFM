@@ -16,7 +16,8 @@
 //!   fit_check worth-read <fbs|nfl|hs|fcs> <out> <shard folder> ... [situations=<file>]
 //!   fit_check worth-second <fbs|nfl|hs|fcs> <read folder> [seed] [games a test] [games a part] [part] [parts]
 //!   fit_check worth-second-join <read folder>
-//!   fit_check worth-situations <fbs|nfl|hs|fcs> [games] [seed] [out]   (feature engine-reads)
+//!   fit_check worth-situations <fbs|nfl|hs|fcs> [games] [seed] [out]   (feature engine-reads; with the engine's reads by position, `engine_reads.csv`)
+//!   fit_check worth-engine-reads <fbs|nfl|hs|fcs> [games] [seed] [out]   (feature engine-reads)
 //!   fit_check worth-tables <data folder> <read folder> ...
 //!   fit_check worth-prints <fbs|nfl|hs|fcs> [games] [seed] [out]
 //!   fit_check world [scale] [history_years] [seed]
@@ -106,6 +107,7 @@ fn usage() -> ! {
          fit_check worth-second <fbs|nfl|hs|fcs> <read folder> [seed] [games a test] [games a part] [part] [parts]\n  \
          fit_check worth-second-join <read folder>\n  \
          fit_check worth-situations <fbs|nfl|hs|fcs> [games] [seed] [out]\n  \
+         fit_check worth-engine-reads <fbs|nfl|hs|fcs> [games] [seed] [out]\n  \
          fit_check worth-tables <data folder> <read folder> ...\n  fit_check worth-spread <data folder>\n  \
          fit_check worth-prints <fbs|nfl|hs|fcs> [games] [seed] [out]\n  \
          fit_check world [scale] [history_years] [seed]"
@@ -115,10 +117,26 @@ fn usage() -> ! {
 
 #[cfg(feature = "engine-reads")]
 fn situations(level: Level, games: usize, seed: u32, out: &Path) {
-    if let Err(e) = fit::tables::situations(level, games, seed, out) {
+    if let Err(e) = fit::tables::situations(level, games, seed, out)
+        .and_then(|_| fit::tables::engine_reads(level, fit::tables::ENGINE_READS_GAMES, seed, out))
+    {
         eprintln!("{e}");
         std::process::exit(1);
     }
+}
+
+#[cfg(feature = "engine-reads")]
+fn engine_reads(level: Level, games: usize, seed: u32, out: &Path) {
+    if let Err(e) = fit::tables::engine_reads(level, games, seed, out) {
+        eprintln!("{e}");
+        std::process::exit(1);
+    }
+}
+
+#[cfg(not(feature = "engine-reads"))]
+fn engine_reads(_: Level, _: usize, _: u32, _: &Path) {
+    eprintln!("worth-engine-reads reads which snaps the engine read a rating: build with --features engine-reads");
+    std::process::exit(2);
 }
 
 #[cfg(not(feature = "engine-reads"))]
@@ -268,6 +286,17 @@ fn main() {
                 .map(PathBuf::from)
                 .unwrap_or_else(|| format!("fit-out/situations-{}-{seed}", args[2]).into());
             situations(level, games, seed, &out);
+        }
+        Some("worth-engine-reads") => {
+            let Some(level) = args.get(2).and_then(|s| level_of(s)) else { usage() };
+            let nfl = level == Level::NFL;
+            let games: usize = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(fit::tables::ENGINE_READS_GAMES);
+            let seed: u32 = args.get(4).and_then(|s| s.parse().ok()).unwrap_or(if nfl { 161 } else { 151 });
+            let out: PathBuf = args
+                .get(5)
+                .map(PathBuf::from)
+                .unwrap_or_else(|| format!("fit-out/engine-reads-{}-{seed}", args[2]).into());
+            engine_reads(level, games, seed, &out);
         }
         Some("worth-tables") => {
             let Some(data) = args.get(2) else { usage() };
