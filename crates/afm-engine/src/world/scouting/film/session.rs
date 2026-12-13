@@ -102,6 +102,19 @@ pub const TAPE_SETS: u8 = 4;
 /// on the question first.
 pub const KEPT_SNAPS: usize = 12;
 
+/// Your eye on the men around him (Cain 2026-12-13, "yes to both"): when
+/// you watch a man's tape your eye is on him, but the men around him are
+/// on the screen too, his teammates and the men across from him. Coaches
+/// say you watch a play eleven times, once for each man, so one viewing
+/// catches each other man about a tenth as often as the man you watch
+/// (`tape::NEAR_FIELD`); the man he faced shares the battle you are
+/// watching and is caught half as often (`NEAR_FACED`); the men at the
+/// ball, the passer, the carrier, the target, the returner and the
+/// tacklers, a quarter (`NEAR_BALL`). Each times your chance to catch the
+/// same rating on him (`resolve`). Claude's sizes, proposed, not
+/// confirmed.
+pub const AROUND_SHARE: [f64; 3] = [0.5, 0.25, 0.1];
+
 /// Your tags (SK44).
 pub const TAGS: [&str; 4] = ["Plus", "Minus", "Ask him about this", "Show the staff"];
 
@@ -1398,6 +1411,8 @@ fn finish(w: &mut World, s: Session, verdict: Option<u8>, read_says: bool) -> St
     let mut catches: Vec<Catch> = Vec::new();
     let watched = s.seen.iter().filter(|v| !v.is_empty()).count();
     let notes_now = notes(&s, s.snaps.len());
+    let mut around_catches: Vec<Catch> = Vec::new();
+    let mut around_line: Option<String> = None;
     match s.target {
         Target::Player(id) => {
             if let Some(i) = super::super::place(w, id) {
@@ -1458,6 +1473,35 @@ fn finish(w: &mut World, s: Session, verdict: Option<u8>, read_says: bool) -> St
                 if let Some(f) = super::finds::pop(w, id, &others, watched, e, &gave) {
                     caught_lines.push(f);
                 }
+                // The men around him (Cain 2026-12-13): what your eye caught
+                // of each, and a look in his file under your name, of
+                // another man's tape. A kid who just popped off it has his
+                // read from the find.
+                let found: Vec<u32> =
+                    w.scouting.film.finds.iter().filter(|f| f.on == id && f.date == d).map(|f| f.id).collect();
+                let mut near: Vec<Catch> = around_caught(w, &s);
+                near.retain(|c| !found.contains(&c.id));
+                let mut men: Vec<(u32, bool)> = Vec::new();
+                for c in &near {
+                    if !men.iter().any(|m| m.0 == c.id) {
+                        let foe = s.snaps.iter().flat_map(|sn| sn.around.iter()).any(|m| m.id == c.id && m.foe);
+                        men.push((c.id, foe));
+                    }
+                }
+                if let Some(you) = you {
+                    for &(man, _) in &men {
+                        super::super::dept::file_side(w, man, you, d);
+                    }
+                }
+                around_catches = near;
+                let foes = men.iter().filter(|m| m.1).count();
+                around_line = match (men.len() - foes, foes) {
+                    (0, 0) => None,
+                    (mates, foes) => Some(format!(
+                        "Around him your eye also caught {}: {mates} of his teammates and {foes} on the other side. Each has a look from this tape in his file.",
+                        if men.len() == 1 { "one man".to_string() } else { format!("{} men", men.len()) }
+                    )),
+                };
             }
         }
         Target::Team(_) => {
@@ -1533,7 +1577,7 @@ fn finish(w: &mut World, s: Session, verdict: Option<u8>, read_says: bool) -> St
         verdict,
         settled: None,
         calls: (right, made),
-        caught: caught_lines.clone(),
+        caught: caught_lines.iter().chain(&around_line).cloned().collect(),
         marks: s
             .marks
             .iter()
@@ -1648,6 +1692,7 @@ fn finish(w: &mut World, s: Session, verdict: Option<u8>, read_says: bool) -> St
     // The ratings this watch's tape showed your eye.
     let shown: u128 = catches.iter().fold(0, |m, c| m | 1u128 << c.attr);
     super::add_catches(&mut fr.catches, catches);
+    super::add_catches(&mut fr.catches, around_catches);
     super::compact(&mut fr.catches, d);
     fr.reports.push(report);
     // Stills only for the newest 60 reports with a verdict.
@@ -1839,6 +1884,77 @@ fn watched_keys(w: &World, id: u32) -> HashSet<u64> {
         out.insert(c.key ^ 0x2E5);
     }
     out
+}
+
+/// What your eye caught of the men around him on the snaps watched (Cain
+/// 2026-12-13): each of his teammates and of the men across from him, on
+/// the main ratings his own job on the snap tests (`tape::Around`), with
+/// the chance your eye catches the same thing on the man you watch
+/// (`resolve`: your eye at the man's own position, how subtle the trait
+/// is, a studied snap, how tired you are) times how near your eye he was
+/// (`AROUND_SHARE`). A catch reads as one of the man you watch does: the
+/// same snap's misread for that man, your eye's lasting misjudgment of
+/// him and the game's own look of him, so the same snap on his own tape
+/// adds nothing new, and a game's catches are one look of him. No
+/// impressions of the result and no analyst's points: those are the man
+/// you watch.
+pub fn around_caught(w: &World, s: &Session) -> Vec<Catch> {
+    let mut catches = Vec::new();
+    let Target::Player(on) = s.target else { return catches };
+    let d = w.today;
+    let t = super::time::tiredness(w);
+    let seed = w.options.seed as u64;
+    for (k, snap) in s.snaps.iter().enumerate() {
+        if s.seen[k].is_empty() {
+            continue;
+        }
+        let sk = snap_key(w, s, snap);
+        let gk = game_of(w, &s.games, snap);
+        for man in &snap.around {
+            if man.id == on {
+                continue;
+            }
+            let Some(j) = super::super::place(w, man.id) else { continue };
+            let p = &w.people[j];
+            let pos = p.player.position;
+            let e = eye(w, pos);
+            let share = AROUND_SHARE.get(man.near as usize).copied().unwrap_or(AROUND_SHARE[2]);
+            let sd = 3.5 * file::sharp(e) * (1.0 + 0.3 * t);
+            let steady = lasting_eye(w, pos);
+            let form = super::GAME_SD * file::sharp(e);
+            for &a in &man.cues {
+                let p_clear = clamp(
+                    0.30 + 0.035 * (e - 10.0) - 0.40 * words::subtle(a)
+                        + if s.mode == Mode::Full { EYE_STUDIED } else { 0.0 },
+                    0.04,
+                    0.95,
+                ) * (1.0 - 0.5 * t)
+                    * share;
+                let at = (man.id as u64) ^ (k as u64) << 40 ^ (a.index() as u64) << 52;
+                if key_uniform(seed ^ (s.date.0 as u64) << 32 ^ s.salt << 8 ^ 0xA20D, at) >= p_clear {
+                    continue;
+                }
+                let his = man.id as u64 ^ (a.index() as u64) << 50;
+                let noise = key_normal(seed ^ 0xCA7C ^ sk, his);
+                let lean = super::lean_sd(steady, a);
+                let game_look = form * key_normal(seed ^ 0x6A3E ^ gk, his);
+                catches.push(Catch {
+                    id: man.id,
+                    attr: a.index() as u8,
+                    v: (p.player.attributes.get(a) + noise * sd + lean * super::eye_lean(w, man.id, a) + game_look)
+                        as f32,
+                    sd: sd as f32,
+                    date: d,
+                    by: 0,
+                    key: sk,
+                    lean: lean as f32,
+                    game: gk,
+                    form: form as f32,
+                });
+            }
+        }
+    }
+    catches
 }
 
 /// What your eye (and your analyst beside you) caught on the snaps

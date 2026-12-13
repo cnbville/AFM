@@ -1529,3 +1529,133 @@ fn your_own_tape_reads_what_his_record_barely_tested() {
         });
     assert!(shows, "a block at the second level shows his blocking in space");
 }
+
+/// Your eye catches the men around him too (Cain 2026-12-13, "yes to
+/// both"): his teammates and the men on the other side, on the snaps you
+/// watched, each on what the snap tests of his own job and less often
+/// than the man you watch (`session::AROUND_SHARE`: the man he faced
+/// half as often, the men at the ball a quarter, the rest of the field a
+/// tenth), and each with a look from this tape in his file.
+#[test]
+fn your_eye_catches_the_men_around_him_less_often_than_him() {
+    use crate::world::scouting::{Kind, yours};
+    let mut w = nfl_world();
+    let staff = readers::seat_staff(&w).unwrap();
+    let you = readers::COACH + readers::you(&w).unwrap() as u32;
+    let on = pros(&w)
+        .into_iter()
+        .find(|&id| session::open_player(&mut w, id, tape::Cut::BestOpponent, session::Mode::Full, None).is_ok())
+        .expect("a player with tape");
+    let s = w.scouting.film.open.clone().unwrap();
+    assert!(
+        s.snaps.iter().all(|sn| sn.around.len() >= 15 && sn.around.iter().all(|m| m.id != on)),
+        "the men around him on every snap: {:?}",
+        s.snaps.iter().map(|sn| sn.around.len()).collect::<Vec<_>>()
+    );
+    assert!(s.snaps.iter().any(|sn| sn.around.iter().any(|m| m.near == tape::NEAR_FACED)), "the man he faced");
+    let before: Vec<(u32, bool)> = {
+        let mut v: Vec<(u32, bool)> = s.snaps.iter().flat_map(|sn| sn.around.iter().map(|m| (m.id, m.foe))).collect();
+        v.sort_unstable();
+        v.dedup();
+        v
+    };
+    let said = session::run_through(&mut w).unwrap();
+    let s = {
+        let mut s = s;
+        // The snaps the run-through played (all of them, hours allowing).
+        let r = w.scouting.film.reports.last().unwrap();
+        s.snaps.truncate(r.watched as usize);
+        s
+    };
+    // How often your eye caught each kind of man, per rating his job
+    // showed on a snap you watched.
+    let catches = w.scouting.film.catches.clone();
+    let mut tries = [0usize; 3];
+    let mut got = [0usize; 3];
+    for sn in &s.snaps {
+        for m in &sn.around {
+            tries[m.near as usize] += m.cues.len();
+        }
+    }
+    for c in catches.iter().filter(|c| c.id != on && c.key != 0) {
+        let k = (s.snaps.iter())
+            .find_map(|sn| {
+                sn.around.iter().find(|m| m.id == c.id && m.cues.iter().any(|a| a.index() == c.attr as usize))
+            })
+            .map(|m| m.near as usize);
+        if let Some(k) = k {
+            got[k] += 1;
+        }
+    }
+    let his_tries: usize = s.snaps.iter().map(|sn| sn.cues.len()).sum();
+    let his = catches.iter().filter(|c| c.id == on && c.by == 0 && c.sd < 8.0).count();
+    let rate = |k: usize| got[k] as f64 / tries[k].max(1) as f64;
+    let his_rate = his as f64 / his_tries.max(1) as f64;
+    assert!(
+        rate(2) < rate(0) && rate(0) < his_rate && rate(1) < his_rate,
+        "faced {:.3}, at the ball {:.3}, the field {:.3}, him {his_rate:.3}",
+        rate(0),
+        rate(1),
+        rate(2)
+    );
+    assert!(rate(2) > 0.0 && rate(2) < 0.2 * his_rate, "the field a glance: {:.3} against {his_rate:.3}", rate(2));
+    // Teammates and the other side, each with a look of another man's tape
+    // under your name today, a read of him, and no lead and no find.
+    let men: Vec<(u32, bool)> =
+        before.iter().copied().filter(|m| catches.iter().any(|c| c.id == m.0 && c.key != 0)).collect();
+    let foes = men.iter().filter(|m| m.1).count();
+    assert!(foes >= 5 && men.len() - foes >= 5, "{foes} of theirs, {} of his", men.len() - foes);
+    for &(id, _) in &men {
+        let looks = &w.scouting.dept.looks[&id];
+        assert!(looks.iter().any(|l| (l.who, l.kind, l.date) == (you, Kind::SideFilm, w.today)), "{looks:?}");
+        let (_, _, side) = readers::read(&w, staff, id).expect("a read of him");
+        assert!(yours::own_read(&w, staff, id, Some(&side)).is_some(), "your own read of him");
+        assert!(
+            w.scouting.dept.my_players.iter().all(|f| f.id != id) || w.scouting.film.finds.iter().any(|f| f.id == id)
+        );
+    }
+    let r = w.scouting.film.reports.last().unwrap();
+    let line = format!("{} of his teammates and {foes} on the other side", men.len() - foes);
+    assert!(r.caught.iter().any(|l| l.contains(&line)), "{:?}", r.caught);
+    assert!(said.contains("Saved to his file"), "{said}");
+}
+
+/// Your own players are no find (the find pool left them in): a man on
+/// your own roster who would pop off a teammate's tape doesn't, and the
+/// same man on another team's roster does.
+#[test]
+fn your_own_player_never_pops_off_the_tape() {
+    use crate::world::season::key_uniform;
+    let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, ..Default::default() });
+    let fbs: Vec<usize> =
+        (0..w.programs.len()).filter(|&p| w.programs[p].division == crate::world::data::Division::FBS).collect();
+    let (p, other) = (fbs[0], fbs[1]);
+    w.start_career(&crate::tests::legacy::you(), Job::College(p), 7);
+    // A world with no history has no college players: pros stand in for
+    // your roster, at your school.
+    let mine: Vec<u32> = (w.people.iter())
+        .filter(|x| x.stage == Stage::Pro && !x.player.position.is_specialist())
+        .map(|x| x.player.id)
+        .take(40)
+        .collect();
+    for &id in &mine {
+        let j = sc::place(&w, id).unwrap();
+        w.people[j].stage = Stage::College;
+        w.people[j].college = Some(p);
+    }
+    let on = mine[0];
+    let d = w.today;
+    let draw = |w: &World, id: u32| {
+        key_uniform(w.options.seed as u64 ^ 0x9095 ^ (d.0 as u64) << 20, id as u64 ^ (on as u64) << 32) < 0.3
+    };
+    let kid = mine[1..].iter().copied().find(|&id| draw(&w, id)).expect("a teammate whose draw pops");
+    let (ki, oi) = (sc::place(&w, kid).unwrap(), sc::place(&w, on).unwrap());
+    w.people[ki].stars = 0;
+    w.people[ki].player.attributes = w.people[oi].player.attributes;
+    w.people[ki].player.position = w.people[oi].player.position;
+    let gave = fm::finds::Watch { caught: &[], games: 1, live: false };
+    assert!(session::is_ours(&w, kid));
+    assert!(fm::finds::pop(&mut w, on, &[kid], session::CUT_SNAPS, 20.0, &gave).is_none(), "yours is no find");
+    w.people[ki].college = Some(other);
+    assert!(fm::finds::pop(&mut w, on, &[kid], session::CUT_SNAPS, 20.0, &gave).is_some(), "another team's is");
+}

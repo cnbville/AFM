@@ -61,7 +61,13 @@ pub fn pop(w: &mut World, on: u32, others: &[u32], watched: usize, eye: f64, gav
     let mut cands: Vec<(f64, u32, usize)> = Vec::new();
     let mut seen = std::collections::HashSet::new();
     for &id in others {
-        if id == on || !seen.insert(id) || followed.contains(&id) || w.scouting.film.finds.iter().any(|f| f.id == id) {
+        // Your own players are no find: you have their every practice.
+        if id == on
+            || !seen.insert(id)
+            || followed.contains(&id)
+            || w.scouting.film.finds.iter().any(|f| f.id == id)
+            || super::session::is_ours(w, id)
+        {
             continue;
         }
         let Some(j) = super::super::place(w, id) else { continue };

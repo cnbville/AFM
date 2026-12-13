@@ -176,6 +176,34 @@ pub struct Snap {
     pub stat: Stat,
     /// Everyone else on the field (SK34: found on another kid's tape).
     pub others: Vec<u32>,
+    /// The men around him on the snap and what the snap shows of each, so
+    /// your eye can catch them too, less often than him (`Around`).
+    #[serde(default)]
+    pub around: Vec<Around>,
+}
+
+/// The man he faced on the snap (`Around::near`).
+pub const NEAR_FACED: u8 = 0;
+/// A man at the ball: the passer, the carrier, the target, the returner
+/// or a tackler.
+pub const NEAR_BALL: u8 = 1;
+/// Anyone else on the field.
+pub const NEAR_FIELD: u8 = 2;
+/// The ratings of his job a glance can take in: the main ones, the first
+/// three of what the snap tests of him (`cues_of`, main first; Claude's,
+/// proposed, not confirmed).
+pub const AROUND_CUES: usize = 3;
+
+/// One of the men around him on a snap, a teammate or an opponent: who he
+/// is, how near your eye he was (`NEAR_*`) and what the snap tests of his
+/// own job, the main ones first (`job_on`, at most `AROUND_CUES`).
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub struct Around {
+    pub id: u32,
+    pub near: u8,
+    /// On the other side of the ball from him.
+    pub foe: bool,
+    pub cues: Vec<Attr>,
 }
 
 /// One game on the tape.
@@ -609,6 +637,9 @@ fn collect(
     look: &Look,
 ) {
     let me = p.player.id;
+    let top = |id: u32| -> f32 {
+        teams.iter().flat_map(|t| t.players.iter()).find(|g| g.id == id).map_or(0.0, |g| g.top_speed() as f32)
+    };
     let pos_of = |id: u32| -> Option<(usize, Position)> {
         for (s, t) in teams.iter().enumerate() {
             if let Some(g) = t.players.iter().find(|g| g.id == id) {
@@ -639,7 +670,7 @@ fn collect(
             continue;
         }
         let Some(mi) = fr[0].players.iter().position(|x| x.0 == me) else { continue };
-        let snap = read_snap(r, fr, mi, me, side, &pos_of, p, mark, game, look, vmax);
+        let snap = read_snap(r, fr, mi, me, side, &pos_of, p, mark, game, look, vmax, &top);
         tape.snaps.push(snap);
     }
 }
@@ -657,6 +688,7 @@ fn read_snap(
     game: u8,
     look: &Look,
     vmax: f32,
+    speed_of: &dyn Fn(u32) -> f32,
 ) -> Snap {
     let off = r.offense == side;
     let pos = p.player.position;
@@ -787,6 +819,25 @@ fn read_snap(
         _ => r.blitz || r.pressured,
     };
     let others: Vec<u32> = fr[0].players.iter().map(|x| x.0).filter(|&x| x != me).collect();
+    // The men around him, each with what the snap tests of his own job:
+    // the man he faced, the men at the ball, the rest of the field.
+    let at_ball = |id: u32| [r.passer, r.carrier, r.target, r.returner].contains(&Some(id)) || r.tacklers.contains(&id);
+    let around: Vec<Around> = (fr[0].players.iter().enumerate())
+        .filter(|&(idx, _)| idx != mi)
+        .filter_map(|(idx, &(id, _, _))| {
+            let (s, at) = pos_of(id)?;
+            let near = if Some(idx) == key {
+                NEAR_FACED
+            } else if at_ball(id) {
+                NEAR_BALL
+            } else {
+                NEAR_FIELD
+            };
+            let mut cues = job_on(r, fr, idx, id, s, pos_of, at, speed_of(id)).cues;
+            cues.truncate(AROUND_CUES);
+            (!cues.is_empty()).then_some(Around { id, near, foe: s != side, cues })
+        })
+        .collect();
     let cues = job.cues.iter().map(|&a| (a, words::band(p.player.attributes.get(a), mark) as u8)).collect();
     Snap {
         game,
@@ -809,6 +860,7 @@ fn read_snap(
         special,
         stat: stat_of(r, me, role),
         others,
+        around,
     }
     .charted()
 }

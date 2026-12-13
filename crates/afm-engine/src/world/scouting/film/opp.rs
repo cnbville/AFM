@@ -291,6 +291,7 @@ pub fn team_cut(
             special: false,
             stat: Stat::default(),
             others: Vec::new(),
+            around: Vec::new(),
         });
         let _ = n;
     }
