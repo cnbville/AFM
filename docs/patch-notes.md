@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1002 (13 Dec, shipped): head searches weigh each man's record as a head coach (PR #1142)
+**TLDR:** Head coaching searches now value men who have run a program and won. A winning head coach gets the call before a hot coordinator.
+- College and NFL head searches weigh each man's record as a head coach. (PR #1142)
+- More new college head coaches come from head jobs, as in real football. (PR #1142)
+- A record at a smaller level counts for less with a bigger school. (PR #1142)
+- A winning head coach at a smaller school is first in line for a bigger job. (PR #1142)
+- Look at: the coaching carousel news after the regular season. (PR #1142)
+- Docs and tooling merged too, no game change: GAPS: a room's doubt in a promise shows only in its spokesman's words (PR #1141).
+
 ## 0.2.1001 (13 Dec, shipped): a room takes a promise man by man and says its real take (PR #1140)
 **TLDR:** When you make a promise to the whole team, the room now answers with how it really takes your word.
 - The player who speaks for the room says whether the team believes you, is split, or doubts you. (PR #1140)
