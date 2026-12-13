@@ -1052,3 +1052,7 @@ mod season_promise_tests;
 #[cfg(test)]
 #[path = "repeat_tests.rs"]
 mod repeat_tests;
+
+#[cfg(test)]
+#[path = "new_coach_tests.rs"]
+mod new_coach_tests;

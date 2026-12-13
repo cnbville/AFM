@@ -1563,8 +1563,14 @@ pub fn heard(w: &World, room: &Room, t: &Turn) -> String {
     // A plan is what you told him, never a promise (talk direction item 15).
     // Beside a promise in the same line it is the plan around it ("second
     // back this year" before "a starter next year").
+    // A recruit's promise is the desk's (`pledged`), one said again is
+    // `repeated`: each is the line's promise as much as yours to a player
+    // (Cain's South Carolina call, 2026-12-13: "a promise; ...; a plan, not
+    // a promise" on one line to a recruit).
+    let promise =
+        !t.promised.is_empty() || !t.promised_words.is_empty() || !t.pledged.is_empty() || !t.repeated.is_empty();
     if !t.planned.is_empty() {
-        parts.push(if t.promised.is_empty() { "a plan, not a promise" } else { "a plan" }.into());
+        parts.push(if promise { "a plan" } else { "a plan, not a promise" }.into());
     }
     if !t.asked.is_empty() {
         parts.push("a request".into());

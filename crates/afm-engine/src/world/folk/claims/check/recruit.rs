@@ -458,6 +458,14 @@ pub(super) fn young_at(
 ) -> Option<Truth> {
     use crate::player::PlayingTime as T;
     let last = w.programs[j].seasons.last()?.year;
+    // Who plays young men is the head coach's call. Last season's box
+    // scores say how the staff before him did it, not how he will: a new
+    // coach's "true freshmen play here" is his plan, which no record can
+    // check yet (Cain's South Carolina call, 2026-12-13). Words that name a
+    // past season ("last year") are about that record, whoever ran it.
+    if !his_record(w, j, last) && !past_named(v) {
+        return None;
+    }
     let young: Vec<usize> = w.programs[j]
         .roster
         .iter()
@@ -494,6 +502,25 @@ pub(super) fn young_at(
         return None;
     }
     Some(truth(played > 0))
+}
+
+/// Whether the program's head coach ran its season `last`: hired before
+/// it or during it. A program with no head coach on file keeps its own
+/// record.
+fn his_record(w: &World, j: usize, last: i32) -> bool {
+    let Some(c) = w.programs[j].head_coach.filter(|&c| c < w.coaches.len()) else { return true };
+    w.coaches[c].job.is_none_or(|job| job.first_season() <= last)
+}
+
+/// Words that name a season gone by: "last year", "last season", "in
+/// 2036", "the past few years".
+fn past_named(v: &str) -> bool {
+    let t = tokens(v);
+    let pair = |a: &str, b: &[&str]| t.windows(2).any(|p| p[0] == a && b.contains(&p[1].as_str()));
+    pair("last", &["year", "season", "fall", "years", "seasons"])
+        || pair("past", &["year", "season", "years", "seasons", "few"])
+        || t.iter().any(|x| x.len() == 4 && x.parse::<i32>().is_ok_and(|y| (1950..2200).contains(&y)))
+        || t.iter().any(|x| matches!(x.as_str(), "started" | "played" | "was" | "were" | "had"))
 }
 
 /// The public record: national and conference titles, a season's record
