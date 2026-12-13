@@ -2506,7 +2506,8 @@ GOTO.player = (a, p) => [p.team ? ["Squad", "roster", p.team.ref ? { kind: p.tea
 screens.compare = async (a) => {
   const ids = (a.ids || keep("cmp", { ids: [] }).ids || []).slice(0, 5);
   if (ids.length < 2) return `<div class="pad">${pageHead({ title: "Compare", sub: "Pick two to five players: tick rows in any table, or press Compare on a player's page." })}</div>`;
-  const x = await api("compare", { ids });
+  const all = !!keep("cmp", { ids: [] }).all;
+  const x = await api("compare", { ids, all });
   title("Compare", `${x.players.length} players`);
   const ps = x.players;
   const attrs = new Map();
@@ -2520,7 +2521,12 @@ screens.compare = async (a) => {
     const best = Math.max(...v.reads.map((r) => (r ? mid(r) : -1)));
     body += `<tr><td class="l">${esc(v.label)}</td>${ps.map((_, i) => `<td class="l ${v.reads[i] && mid(v.reads[i]) === best && best > 0 ? "best" : ""}">${range(v.reads[i], null, { p: ps[i].id, k: v.key })}</td>`).join("")}</tr>`;
   }
-  return `<div class="pad">${pageHead({ kicker: "Side by side · your staff's reads", title: "Compare" })}${stTable('class="warm cmp"', head, body, { noun: ["line", "lines"] })}</div>`;
+  // Only the skills in play at their positions, as on the player page; men
+  // at different spots show what is in play at any of them.
+  const spots = (x.spots || []).join(" and ");
+  const seg = stSwitch('aria-label="Which attributes"', [["play", `In play at ${esc(spots)}`, { badge: x.in_play }], ["all", `All ${x.total}`]], x.all ? "all" : "play", { act: "cmpview" });
+  const note = x.all ? "" : `<span class="muted small">${x.hidden} skills that are not part of ${(x.spots || []).length > 1 ? "their jobs" : "the job"} are left out</span>`;
+  return `<div class="pad">${pageHead({ kicker: "Side by side · your staff's reads", title: "Compare" })}<div class="tbar cmp-bar">${seg}${note}</div>${stTable('class="warm cmp"', head, body, { noun: ["line", "lines"] })}</div>`;
 };
 
 // ---------- the coach page and your own (section 6 on screen) ----------
@@ -3173,6 +3179,7 @@ const CORE_MORE = {
     } catch (e) { toast(e.message); }
   },
   pstatv: (el) => { keep("pstats", {}).v = el.dataset.v; refresh(el); },
+  cmpview: (el) => { keep("cmp", { ids: [] }).all = el.dataset.v === "all"; refresh(el); },
   cmpdrop: (el) => { const t = keep("cmp", { ids: [] }); const id = Number(el.dataset.id); t.ids = (S.route.args.ids || t.ids).filter((x) => x !== id); go("compare", { ids: t.ids }, false); },
   newschain: (el) => { keep("newsfeed", {}).chain = el.dataset.k || null; refresh(el); },
   calday: (el) => { const C = keep("calmonth", {}); C.day = el.dataset.iso; C.month = null; refresh(el); },

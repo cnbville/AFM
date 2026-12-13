@@ -578,6 +578,7 @@ a.rc-main:hover { background: var(--fill-1); }
 .cmp-h small { display: block; color: var(--fg3); font-weight: 500; font-size: 11.5px; }
 .cmp-h .st-icon-btn { width: 24px; height: 24px; margin-left: 4px; vertical-align: middle; }
 .st-table.cmp td.l .rg { grid-template-columns: 90px 50px; }
+.cmp-bar { margin-bottom: 12px; }
 
 /* ---------- the coach page and yours ---------- */
 .tree { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }

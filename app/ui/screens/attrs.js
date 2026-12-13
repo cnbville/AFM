@@ -2,7 +2,7 @@
 "use strict";
 /* The tab draws from one command, `attr_view {id, with?}` (lane 2). By
  * default it shows only the skills in play at his position: the eight
- * Shape families plus an "Also in play" card. "All 67" shows every skill
+ * Shape families plus an "Also in play" card. "All" shows every skill
  * grouped, the unused ones dimmed. Every bar sits on 0-99 with the
  * position's starter and elite marks, and its colour slides smoothly with
  * where the read's middle falls between them. His own read judges the bar,
@@ -227,7 +227,7 @@ async function attrTab(p) {
   const all = st.view === "all";
   const pos = a.pos;
 
-  const seg = stSwitch('aria-label="Which attributes"', [["play", `In play at ${esc(pos)}`, { badge: inPlay.length }], ["all", "All 67"]], all ? "all" : "play", { act: "attrview" });
+  const seg = stSwitch('aria-label="Which attributes"', [["play", `In play at ${esc(pos)}`, { badge: inPlay.length }], ["all", `All ${a.skills.length}`]], all ? "all" : "play", { act: "attrview" });
   const cmpBtn = `<button class="tbtn${st.with ? " on" : ""}" data-act="attrwith" data-id="${p.id}">${st.with ? `Compare with ${esc(st.with.name)} ×` : "Compare with…"}</button>`;
   const sw = st.with ? "" : `<button class="at-tgl" role="switch" aria-checked="${st.coach}" data-act="attrcoach" title="Show your ${staffWord}' read beside your own"><span class="sw${st.coach ? " on" : ""}"></span>${p.mine ? "Coaches" : "Scouts"}' read</button>`;
   const grad = [attrRgb(-0.75), attrRgb(-0.4), attrRgb(0)], grad2 = [attrRgb(0), attrRgb(1)];
@@ -235,7 +235,8 @@ async function attrTab(p) {
   const tb = `<div class="at-tb">${seg}${cmpBtn}${sw}${legend}</div>`;
 
   let strip = "";
-  if (!all) strip = st.with && other ? attrCompareStrip(a, p, st, inPlay, other) : attrStrip(a, p, st, inPlay);
+  const both = b && b.pos && b.pos !== pos ? a.skills.filter((s) => s.in_play || (other[s.key] && other[s.key].in_play)) : inPlay;
+  if (!all) strip = st.with && other ? attrCompareStrip(a, p, st, both, other) : attrStrip(a, p, st, inPlay);
   else if (st.with && other) strip = attrCompareStrip(a, p, st, a.skills, other);
 
   let cards = "";
@@ -245,6 +246,12 @@ async function attrTab(p) {
     if (dv.also && dv.also.length) {
       const rows = dv.also.map((x) => byKey[x.key] && { ...byKey[x.key], why: x.why }).filter(Boolean);
       cards += `<section class="at-card"><header><h3>Also in play</h3><span class="at-hr"><span class="bnd faint">read in games, not his main job</span></span></header>${rows.map((s) => attrRow(s, { ...o, why: s.why })).join("")}</section>`;
+    }
+    // Compared with a man at another spot: the skills in play at his
+    // position that are not at this one, so both jobs are read.
+    if (b && b.pos && b.pos !== pos) {
+      const extra = b.skills.filter((t) => t.in_play && byKey[t.key] && !byKey[t.key].in_play).map((t) => byKey[t.key]);
+      if (extra.length) cards += `<section class="at-card"><header><h3>In play at ${esc(b.pos)}</h3><span class="at-hr"><span class="bnd faint">${esc(st.with.name)}'s job, not his</span></span></header>${extra.map((s) => attrRow(s, o)).join("")}</section>`;
     }
   } else {
     const groups = [];
@@ -260,7 +267,7 @@ async function attrTab(p) {
     }).join("");
   }
   const out = a.skills.length - inPlay.length;
-  const foot = `<div class="at-foot"><span>Filled bars are your own read where you have one, and your ${staffWord}' where you don't; outlined bars are your ${staffWord}'. A narrow bar is a sure read; nobody sees a true number.</span>${all ? "" : `<span>${out} skills are not part of ${esc(attrArticle(pos))}'s job · <a class="link" data-act="attrview" data-v="all">see All 67</a></span>`}</div>`;
+  const foot = `<div class="at-foot"><span>Filled bars are your own read where you have one, and your ${staffWord}' where you don't; outlined bars are your ${staffWord}'. A narrow bar is a sure read; nobody sees a true number.</span>${all ? "" : `<span>${out} skills are not part of ${esc(attrArticle(pos))}'s job · <a class="link" data-act="attrview" data-v="all">see all ${a.skills.length}</a></span>`}</div>`;
   if (!a.skills.some(attrRead)) {
     return `<div class="at">${tb}<div class="panel">${stEmpty("", p.mine ? "Your position coach hasn't graded him yet." : "Nobody on your staff has seen his skills yet. Put him on your list and your scouts will keep looking.")}</div></div>`;
   }

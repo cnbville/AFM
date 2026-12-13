@@ -247,6 +247,44 @@ fn the_desk_files_answers_and_clears_its_mail() {
     ] {
         ok(&mut g, cmd, args);
     }
+    // Compare shows only the skills in play at the compared men's positions,
+    // the player page's own list (`attr_view`'s `in_play`), the union of
+    // both spots for men at different ones; `all` shows all 67.
+    let rows = roster["rows"].as_array().unwrap();
+    let a = &rows[0];
+    let b = rows.iter().find(|r| r["pos"] != a["pos"]).expect("a roster with two positions");
+    let in_play = |g: &mut Game, id: &Value| -> std::collections::BTreeSet<String> {
+        let v = ok(g, "attr_view", json!({ "id": id }));
+        v["skills"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|s| s["in_play"] == true)
+            .map(|s| s["key"].as_str().unwrap().to_string())
+            .collect()
+    };
+    let keys = |c: &Value, i: usize| -> std::collections::BTreeSet<String> {
+        c["players"][i]["groups"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|gr| gr["attrs"].as_array().unwrap().iter().map(|t| t["key"].as_str().unwrap().to_string()))
+            .collect()
+    };
+    let same = ok(&mut g, "compare", json!({ "ids": [a["id"], a["id"]] }));
+    assert_eq!(keys(&same, 0), in_play(&mut g, &a["id"]), "one position shows his own list: {same}");
+    let mixed = ok(&mut g, "compare", json!({ "ids": [a["id"], b["id"]] }));
+    let union: std::collections::BTreeSet<String> =
+        in_play(&mut g, &a["id"]).union(&in_play(&mut g, &b["id"])).cloned().collect();
+    assert_eq!(keys(&mixed, 0), union, "two positions show both lists: {mixed}");
+    assert_eq!(keys(&mixed, 1), union, "{mixed}");
+    assert_eq!(mixed["spots"].as_array().unwrap().len(), 2, "{mixed}");
+    let skills = ok(&mut g, "attr_view", json!({ "id": a["id"] }))["skills"].as_array().unwrap().len();
+    assert_eq!(mixed["hidden"].as_u64().unwrap() as usize + union.len(), skills, "{mixed}");
+    let every = ok(&mut g, "compare", json!({ "ids": [a["id"], b["id"]], "all": true }));
+    assert_eq!(keys(&every, 0).len(), skills, "{every}");
+    assert_eq!(every["total"].as_u64().unwrap() as usize, skills, "{every}");
+
     let coach = home["boss"]["name"].as_str().unwrap_or_default().to_string();
     assert!(!coach.is_empty());
     let csv = ok(&mut g, "export_text", json!({ "name": "My Table!", "text": "a,b\n1,2\n" }));

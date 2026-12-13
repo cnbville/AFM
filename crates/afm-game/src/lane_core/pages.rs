@@ -1155,21 +1155,59 @@ pub fn compare(w: &World, args: &Value) -> Value {
         .and_then(Value::as_array)
         .map(|a| a.iter().filter_map(|v| v.as_u64().map(|x| x as u32)).take(5).collect())
         .unwrap_or_default();
-    let players: Vec<Value> = ids
+    let all = args.get("all").and_then(Value::as_bool).unwrap_or(false);
+    let at: Vec<(u32, usize)> = ids.iter().filter_map(|&id| Some((id, views::person_index(w, id)?))).collect();
+    // The skills shown: by default only those in play at the compared men's
+    // positions, the same list the player page's Attributes tab uses
+    // (`attrs::in_play`); men at different spots show every skill in play
+    // at any of them. `all` shows all 67.
+    let mut spots: Vec<Position> = Vec::new();
+    for &(_, k) in &at {
+        let pos = w.people[k].player.position;
+        if !spots.contains(&pos) {
+            spots.push(pos);
+        }
+    }
+    let shown: std::collections::HashSet<&'static str> =
+        spots.iter().flat_map(|&p| crate::lane_ratings::attrs::in_play(p)).map(|a| a.key()).collect();
+    let mut total = 0;
+    let players: Vec<Value> = at
         .iter()
-        .filter_map(|&id| {
+        .filter_map(|&(id, k)| {
             let v = views::player(w, id).ok()?;
-            let k = views::person_index(w, id)?;
             let lines = season_lines(w, k);
+            let groups: Vec<Value> = v["groups"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|g| {
+                    let attrs: Vec<Value> = g["attrs"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter(|t| all || t["key"].as_str().is_some_and(|key| shown.contains(key)))
+                        .cloned()
+                        .collect();
+                    (!attrs.is_empty()).then(|| json!({ "name": g["name"], "attrs": attrs }))
+                })
+                .collect();
+            total = v["groups"].as_array().into_iter().flatten().map(|g| g["attrs"].as_array().map_or(0, Vec::len)).sum();
             Some(json!({
                 "id": id, "name": v["name"], "pos": v["pos"], "age": v["age"], "team": v["team"], "class": v["class"],
-                "ht": v["ht"], "wt": v["wt"], "stars": v["stars"], "ovr": v["ovr"], "groups": v["groups"], "mine": v["mine"], "yours": v["yours"],
+                "ht": v["ht"], "wt": v["wt"], "stars": v["stars"], "ovr": v["ovr"], "groups": groups, "mine": v["mine"], "yours": v["yours"],
                 "level_rating": level_rating(w, k),
                 "last": lines["last"], "last_label": lines["last_label"], "now": lines["now"], "now_label": lines["now_label"],
             }))
         })
         .collect();
-    json!({ "players": players })
+    json!({
+        "players": players,
+        "all": all,
+        "spots": spots.iter().map(|p| p.name()).collect::<Vec<_>>(),
+        "in_play": shown.len(),
+        "total": total,
+        "hidden": total.saturating_sub(shown.len()),
+    })
 }
 
 // ---- History (records, Hall of Fame, awards, the coaching carousel, drafts) ----
