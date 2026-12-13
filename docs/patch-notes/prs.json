@@ -1525,6 +1525,29 @@
   "title": "Players hold back and push back with a head coach's respect",
   "tldr": "Your players now hold back and push back the way a college player does with his head coach: respectfully."
  },
+ "1131": {
+  "auto": false,
+  "bullets": [
+   "\"Next season\" said in January means the season after the one coming, not the one ahead.",
+   "A promise keeps its condition, like \"if he keeps progressing\".",
+   "Ask a player to give his word he's staying. He answers from who he is and what you've put on the table.",
+   "Heard as names the promise's season and condition."
+  ],
+  "h": "ffcce33f09b0",
+  "look": "a one-on-one in January with a backup, offering him the starting job next season if he stays.",
+  "players": true,
+  "title": "Promises keep their season and condition; \"stay and you get X\" is a deal",
+  "tldr": "Promises in a talk now keep the season you meant and the condition you set. \"Stay and you'll start next year\" is heard as a deal he weighs, not a threat."
+ },
+ "1132": {
+  "auto": true,
+  "bullets": [],
+  "h": "b4865b74c4f4",
+  "look": "",
+  "players": true,
+  "title": "GAPS: plan and promise on one line; picked dodges",
+  "tldr": "Two gaps found while fixing the dodges (PR 1130), kept out of that PR so it couldn't go dirty: a plan and a promise heard on the same words (\"Heard as: a promise; a plan, not a promise\"), and the picked lines' dodges that don't read his respect."
+ },
  "318": {
   "auto": true,
   "bullets": [],

@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.994", date: "13 Dec", title: "Promises keep their season and condition; \"stay and you get X\" is a deal",
+    notes: [
+      "Promises in a talk now keep the season you meant and the condition you set. \"Stay and you'll start next year\" is heard as a deal he weighs, not a threat.",
+      "\"Next season\" said in January means the season after the one coming, not the one ahead.",
+      "A promise keeps its condition, like \"if he keeps progressing\".",
+      "Ask a player to give his word he's staying. He answers from who he is and what you've put on the table.",
+      "Heard as names the promise's season and condition.",
+    ],
+  },
+  {
     v: "0.2.993", date: "13 Dec", title: "Players hold back and push back with a head coach's respect",
     notes: [
       "Your players now hold back and push back the way a college player does with his head coach: respectfully.",

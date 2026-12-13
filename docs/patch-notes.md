@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.994 (13 Dec, shipped): promises keep their season and condition; "stay and you get X" is a deal (PR #1131)
+**TLDR:** Promises in a talk now keep the season you meant and the condition you set. "Stay and you'll start next year" is heard as a deal he weighs, not a threat.
+- "Next season" said in January means the season after the one coming, not the one ahead. (PR #1131)
+- A promise keeps its condition, like "if he keeps progressing". (PR #1131)
+- Ask a player to give his word he's staying. He answers from who he is and what you've put on the table. (PR #1131)
+- Heard as names the promise's season and condition. (PR #1131)
+- Look at: a one-on-one in January with a backup, offering him the starting job next season if he stays. (PR #1131)
+- Docs and tooling merged too, no game change: GAPS: plan and promise on one line; picked dodges (PR #1132).
+
 ## 0.2.993 (13 Dec, shipped): players hold back and push back with a head coach's respect (PR #1130)
 **TLDR:** Your players now hold back and push back the way a college player does with his head coach: respectfully.
 - A player who isn't ready to answer you says so with respect instead of refusing the question. (PR #1130)
