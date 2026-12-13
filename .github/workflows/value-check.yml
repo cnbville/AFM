@@ -328,6 +328,10 @@ jobs:
         with:
           name: prints
           path: prints
+      - uses: actions/download-artifact@v4
+        with:
+          name: situations
+          path: sit
       - name: Write the tables, what moved and their check
         env:
           LEVELS: ${{ needs.plan.outputs.levels }}
@@ -350,6 +354,14 @@ jobs:
           data=crates/afm-engine/data/value
           cp -r "$data" old-value
           bin/fit_check worth-tables new-value $dirs
+          # The engine's reads by position (the Attributes tab's "why"),
+          # played beside the situations on the build that sees them.
+          first=1
+          for l in $(echo "$LEVELS" | jq -r '.[]'); do
+            f="sit/situations-$l/engine_reads.csv"
+            [ -f "$f" ] || { echo "no engine reads for $l"; exit 1; }
+            if [ $first = 1 ]; then cat "$f" > new-value/engine_reads.csv; first=0; else tail -n +2 "$f" >> new-value/engine_reads.csv; fi
+          done
           python3 tools/value/nightly.py merge old-value new-value reads prints/prints.csv "$data"
           bin/fit_check worth-spread "$data"
           python3 tools/value/nightly.py changes old-value "$data" docs/value-tables-log.md

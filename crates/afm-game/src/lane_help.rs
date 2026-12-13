@@ -343,6 +343,16 @@ fn at_position(a: Attr, pos: Position) -> Value {
     })
 }
 
+/// What the match engine does with a skill at a position, in one line, for
+/// the Attributes tab's worth hover (value model step 6): the role's own
+/// line, or that the engine doesn't read it there.
+pub(crate) fn job_line(a: Attr, pos: Position) -> Option<String> {
+    if roles::unread(a, pos) {
+        return Some(format!("The match engine doesn't read this for {} yet.", article(pos)));
+    }
+    roles::roles(a).into_iter().find(|r| r.at.contains(&pos)).map(|r| r.line.to_string())
+}
+
 fn attr_help(a: Attr, pos: Option<Position>) -> Value {
     let (what, field) = words(a);
     let m = matters(a);

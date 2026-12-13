@@ -53,8 +53,8 @@
 .at-card .at-hr { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 12.5px; }
 .at-card .at-hr .sm { color: var(--fg3); font-weight: 500; }
 .at-card .bnd.faint { color: var(--fg3); font-weight: 500; }
-.at-row { display: grid; grid-template-columns: minmax(96px, 128px) minmax(60px, 1fr) 66px 14px; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--hair); min-height: 34px; font-size: 13px; }
-.at-row.cmp { grid-template-columns: minmax(96px, 128px) minmax(60px, 1fr) 66px 26px; }
+.at-row { display: grid; grid-template-columns: minmax(96px, 128px) minmax(60px, 1fr) 66px 14px 42px; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--hair); min-height: 34px; font-size: 13px; }
+.at-row.cmp { grid-template-columns: minmax(96px, 128px) minmax(60px, 1fr) 66px 26px 42px; }
 .at-row:last-child { border-bottom: 0; }
 .at-row:hover { background: var(--fill-1); }
 .at-row.flash { background: var(--fill-2); }
@@ -118,3 +118,23 @@
 .at-zoom .zx span { position: absolute; top: 3px; transform: translateX(-50%); font-size: 10.5px; color: var(--fg3); font-variant-numeric: tabular-nums; }
 .at-zoom .zx u { position: absolute; top: -4px; width: 1px; height: 4px; background: var(--fg3); opacity: .6; }
 .at-brief .hint::first-letter { text-transform: uppercase; }
+
+/* ---------- worth at the job (value model step 6) ---------- */
+.at-wv { text-align: right; font-variant-numeric: tabular-nums; font-size: 12px; cursor: help; white-space: nowrap; }
+.at-wv i { font-style: normal; font-weight: 600; }
+.at-wv .wv-hi { color: var(--fg); }
+.at-wv .wv-md { color: var(--fg2); }
+.at-wv .wv-lo { color: var(--fg3); font-weight: 500; }
+.at-wv b { font-weight: 600; color: var(--fg2); }
+.at-wv b.pos { color: var(--fg); }
+.at-wvc { background: var(--raised); border: 1px solid var(--hair); border-radius: 20px; padding: 14px 20px 14px; display: grid; gap: 8px; }
+.at-wvc .wv-hd { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.at-wvc .kick { font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--fg3); }
+.at-wvc .wv-menus { display: flex; gap: 8px; flex-wrap: wrap; }
+.at-wvc .wv-word, .at-wvc .wv-pts { font-size: 15px; font-weight: 600; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.at-wvc .wv-pts b { font-size: 18px; font-variant-numeric: tabular-nums; }
+.at-wvc .sm { color: var(--fg3); font-weight: 500; font-size: 12.5px; }
+.at-wvc .wv-body { display: flex; gap: 6px 18px; flex-wrap: wrap; color: var(--fg2); font-size: 12.5px; }
+.at-wvc .wv-body b { color: var(--fg); font-variant-numeric: tabular-nums; }
+.at-wvc .wv-cmp { font-weight: 600; font-size: 13px; }
+.at-wvc .wv-note { color: var(--fg3); font-size: 12px; }
