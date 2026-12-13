@@ -1627,6 +1627,29 @@
   "title": "Doubt carries its real reason to the voice",
   "tldr": "When a player, recruit or transfer doubts your promise, he now tells you the real reason."
  },
+ "1139": {
+  "auto": true,
+  "bullets": [],
+  "h": "a0ad766c2451",
+  "look": "",
+  "players": true,
+  "title": "Record Cain's yes: head searches weigh head coaching experience",
+  "tldr": "Records Cain's answer to the searches-that-read-interest report (PR 1047)."
+ },
+ "1140": {
+  "auto": false,
+  "bullets": [
+   "The player who speaks for the room says whether the team believes you, is split, or doubts you.",
+   "It comes from each player's own belief in your word, the same as in a one-on-one.",
+   "When some hold back, he says the reason heard most in the room.",
+   "\"Heard as\" names the promise you made to the room."
+  ],
+  "h": "d1ec436b7d5d",
+  "look": "promise the team something in a team meeting, with a good and a bad record for keeping your word.",
+  "players": true,
+  "title": "A room takes a promise man by man and says its real take",
+  "tldr": "When you make a promise to the whole team, the room now answers with how it really takes your word."
+ },
  "318": {
   "auto": true,
   "bullets": [],

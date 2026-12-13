@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1001", date: "13 Dec", title: "A room takes a promise man by man and says its real take",
+    notes: [
+      "When you make a promise to the whole team, the room now answers with how it really takes your word.",
+      "The player who speaks for the room says whether the team believes you, is split, or doubts you.",
+      "It comes from each player's own belief in your word, the same as in a one-on-one.",
+      "When some hold back, he says the reason heard most in the room.",
+      "\"Heard as\" names the promise you made to the room.",
+    ],
+  },
+  {
     v: "0.2.1000", date: "13 Dec", title: "Read a man who hasn't played by what shows, never his ratings and 5 more",
     notes: [
       "Players who have used up their college eligibility now show their class in red, so on day one of a new save you can tell a redshirt senior with a year left from a man who is done.",

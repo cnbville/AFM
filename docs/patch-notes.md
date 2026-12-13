@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1001 (13 Dec, shipped): a room takes a promise man by man and says its real take (PR #1140)
+**TLDR:** When you make a promise to the whole team, the room now answers with how it really takes your word.
+- The player who speaks for the room says whether the team believes you, is split, or doubts you. (PR #1140)
+- It comes from each player's own belief in your word, the same as in a one-on-one. (PR #1140)
+- When some hold back, he says the reason heard most in the room. (PR #1140)
+- "Heard as" names the promise you made to the room. (PR #1140)
+- Look at: promise the team something in a team meeting, with a good and a bad record for keeping your word. (PR #1140)
+- Docs and tooling merged too, no game change: Record Cain's yes: head searches weigh head coaching experience (PR #1139).
+
 ## 0.2.1000 (13 Dec, shipped): players out of eligibility in red, seasons left from the next season (PR #1133), promises believed in good faith (PR #1135), a promise said again is the one he holds, and Heard as says so (PR #1136), and 3 more
 **TLDR:** 6 changes ship together. Players who have used up their college eligibility now show their class in red, so on day one of a new save you can tell a redshirt senior with a year left from a man who is done. Your word means something again. Players, recruits and staff take a new coach's promise in good faith, and they doubt it when you've earned it. Plus 4 more below.
 - Players out of eligibility in red, seasons left from the next season (PR #1133): Players who have used up their college eligibility now show their class in red, so on day one of a new save you can tell a redshirt senior with a year left from a man who is done.
