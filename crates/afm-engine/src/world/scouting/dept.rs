@@ -340,7 +340,19 @@ pub(crate) fn day(w: &mut World, d: Date) {
         Staff::League(fr) => league_day(w, fr, d),
         Staff::School(_) => {}
     }
-    asks_day(w, staff, d);
+    asks_day(w, staff, d, None);
+}
+
+/// Staff film study lands the day you ask (Cain 2026-12-13: "if i give a
+/// assistant coach 5 hours to look up tape, he better damn well give me a
+/// full attribute page reading"): the film study, a pro scout's pro film
+/// and a tape sent in are worked through on the day, by the man who
+/// watches it, at one film look's width. Returns whether it landed.
+pub fn ask_now(w: &mut World, id: u32, kind: Kind) -> bool {
+    let Some(staff) = readers::seat_staff(w) else { return false };
+    let d = w.today;
+    asks_day(w, staff, d, Some((id, kind)));
+    !w.scouting.dept.asks.iter().any(|a| a.0 == id && a.1 == kind)
 }
 
 /// F22: the looks you asked for from a file become looks when the rules
@@ -353,7 +365,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
 /// and a scout's school call or a cross-check in the fall. Evaluating in
 /// person waits for an evaluation day (`college_day`). A look the season
 /// no longer allows (his draft has passed) is dropped.
-fn asks_day(w: &mut World, staff: Staff, d: Date) {
+fn asks_day(w: &mut World, staff: Staff, d: Date, only: Option<(u32, Kind)>) {
     if w.scouting.dept.asks.is_empty() {
         return;
     }
@@ -364,6 +376,9 @@ fn asks_day(w: &mut World, staff: Staff, d: Date) {
     let asks = w.scouting.dept.asks.clone();
     let mut done: Vec<(u32, Kind)> = Vec::new();
     for (id, kind, asked) in asks {
+        if only.is_some_and(|o| o != (id, kind)) {
+            continue;
+        }
         let Some(i) = super::place(w, id) else {
             done.push((id, kind));
             continue;
@@ -399,14 +414,24 @@ fn asks_day(w: &mut World, staff: Staff, d: Date) {
                 }
                 (hc.map(|c| COACH + c as u32), ok && throws)
             }
-            Kind::Film | Kind::Call | Kind::Transcript | Kind::Social => {
+            // Film study: the coach of his spot (an assistant, never you)
+            // or, with none, the personnel staff, the same day.
+            Kind::Film => {
+                let you = readers::you(w);
+                let coach = match staff {
+                    Staff::Program(p) => evaluator_for(w, p, i),
+                    _ => hc,
+                }
+                .filter(|&c| Some(c) != you);
+                (Some(coach.map_or(readers::PERSONNEL, |c| COACH + c as u32)), true)
+            }
+            Kind::Call | Kind::Transcript | Kind::Social => {
                 let who = match kind {
                     Kind::Transcript => readers::ACADEMIC,
                     Kind::Social => readers::PERSONNEL,
                     _ => hc.map_or(readers::PERSONNEL, |c| COACH + c as u32),
                 };
-                let days = if kind == Kind::Film { super::film::time::staff_days(w, 3) } else { 3 };
-                (Some(who), waited >= days && wd != Weekday::Sun)
+                (Some(who), waited >= 3 && wd != Weekday::Sun)
             }
             Kind::School | Kind::CrossCheck => {
                 let scout = club
@@ -427,10 +452,10 @@ fn asks_day(w: &mut World, staff: Staff, d: Date) {
                     });
                 (scout.map(|k| k as u32), waited >= 7 && wd == Weekday::Wed)
             }
-            Kind::ProFilm => (Some(readers::PRO_SCOUT), waited >= super::film::time::staff_days(w, 3)),
+            Kind::ProFilm => (Some(readers::PRO_SCOUT), true),
             // A tape sent in (SK72): the coach of his spot at a college, the
-            // area scout at a club, within the week; film uses no
-            // evaluation days.
+            // area scout at a club, the same day; film uses no evaluation
+            // days.
             Kind::HsFilm | Kind::CollegeFilm => {
                 let who = match staff {
                     Staff::Program(p) => evaluator_for(w, p, i).map(|c| COACH + c as u32),
@@ -442,7 +467,7 @@ fn asks_day(w: &mut World, staff: Staff, d: Date) {
                     Staff::League(_) => league_scout(crate::world::pro::scouts::Role::Area).map(|k| k as u32),
                     Staff::School(_) => None,
                 };
-                (who, waited >= super::film::time::staff_days(w, 2) && wd != Weekday::Sun)
+                (who, true)
             }
             _ => continue,
         };

@@ -391,8 +391,9 @@ pub fn set_ethic(w: &mut World, v: f32) -> Result<String, String> {
 }
 
 /// How the staff mirror you (SK63), -1 to 1: the last eight weeks' hours
-/// against a steady week. A locked-in head coach lifts his staff's film
-/// work; a cruising one lets them coast.
+/// against a steady week. A locked-in head coach's staff live in the film
+/// room with him; a cruising one's keep shorter hours. A film study you
+/// ask for lands the same day either way (`dept::ask_now`).
 pub fn mirror(w: &World) -> f64 {
     let v: Vec<f32> = w.scouting.film.weeks.iter().rev().take(8).map(|x| x.work.hours()).collect();
     if v.is_empty() {
@@ -400,21 +401,6 @@ pub fn mirror(w: &World) -> f64 {
     }
     let m = v.iter().sum::<f32>() / v.len() as f32;
     ((m - Work::Steady.hours()) / 30.0).clamp(-1.0, 1.0) as f64
-}
-
-/// Days your staff's film work takes, after mirroring you: a day sooner
-/// under a locked-in head coach, a day later under a cruising one.
-pub fn staff_days(w: &World, days: i32) -> i32 {
-    let m = mirror(w);
-    (days
-        - if m >= 0.3 {
-            1
-        } else if m <= -0.3 {
-            -1
-        } else {
-            0
-        })
-    .max(1)
 }
 
 /// The week turns over: last week logged, wear from hours past what your

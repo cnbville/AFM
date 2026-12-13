@@ -180,8 +180,13 @@ fn an_nfl_war_room_runs_the_draft() {
     let rows = rec["rows"].as_array().unwrap();
     assert!(!rows.is_empty(), "the recruiting board");
     let rid = rows[0]["id"].as_u64().unwrap();
-    ok(&mut g, "scout_ask", json!({ "id": rid, "kind": "Film study" }));
-    ok(&mut g, "scout_file", json!({ "id": rid }));
+    // Film study lands the day you ask: an assistant's look in the file
+    // today, and a second ask the same day is turned down.
+    let r = ok(&mut g, "scout_ask", json!({ "id": rid, "kind": "Film study" }));
+    assert!(r["said"].as_str().unwrap().contains("film read is in the file"), "{r}");
+    assert!(g.call("scout_ask", &json!({ "id": rid, "kind": "Film study" })).is_err());
+    let f = ok(&mut g, "scout_file", json!({ "id": rid }));
+    assert!(f["seen"].as_bool().unwrap(), "{}", f["looks_n"]);
     ok(&mut g, "recruit_scouting", json!({ "list": "portal" }));
     let dept = ok(&mut g, "scouting", json!({}));
     assert!(dept["people"].as_array().unwrap().iter().any(|p| p["job"] == json!("Head coach")));
