@@ -325,6 +325,26 @@ function moveBar(key, picked) {
   const desk = (MOVEBAR_DESK[key] || []).map(([, cut, t]) => `<button class="st-btn small glass" data-act="mbplan" data-key="${esc(key)}" data-cut="${cut}">${esc(t)}</button>`).join("") + (MOVEBAR_EXTRA[key] ? MOVEBAR_EXTRA[key](picked) : "");
   return `<div class="movebar" data-key="${esc(key)}"><b>${picked.length} ticked</b>${picked.length >= 2 ? `<button class="st-btn small primary" data-act="compare" data-key="${esc(key)}">Compare${picked.length > 5 ? " the first five" : ""}</button>` : ""}<button class="st-btn small glass" data-act="mblist" data-key="${esc(key)}">Add to my players</button>${desk}<button class="st-btn small glass" data-act="mbmore" data-key="${esc(key)}">More moves ▾</button><span class="tspace"></span><button class="st-btn small glass" data-act="mbclear" data-key="${esc(key)}">Clear</button></div>`;
 }
+// A tick, a tick-all or Clear sets the table's boxes and its move bar in
+// place: the ticks are the screen's own, so nothing goes to the game and the
+// page isn't drawn again (Cain, 2026-12-13: each tick drew the whole page,
+// so a long table jumped to its top, a short one moved and every tick took a
+// second or two).
+function ticksDrawn(key, el) {
+  const T = TBL[key];
+  const t = el.closest(".movebar") ? el.closest(".movebar").previousElementSibling : el.closest("st-table");
+  // A table without the move bar counts its picks in its own tools: drawn again.
+  if (!T || !T.opts.movebar || !t || t.tagName !== "ST-TABLE") return refresh(el);
+  const st = tableState(key, T.cols);
+  const list = sortRows(applyFilters(T.rows, T.cols, st), T.cols, keep("sort:" + key, { k: T.opts.sort || null, dir: -1 }));
+  const ids = shownIds(list, T.opts);
+  stTableTicks(t, st.picked, { row: 'input[data-act="pick"]', all: 'input[data-act="pickall"]', allOn: ids.length > 0 && ids.every((id) => st.picked.includes(id)) });
+  const bar = moveBar(key, st.picked);
+  const was = t.nextElementSibling && t.nextElementSibling.classList.contains("movebar") ? t.nextElementSibling : null;
+  if (was && bar) was.outerHTML = bar;
+  else if (was) was.remove();
+  else if (bar) t.insertAdjacentHTML("afterend", bar);
+}
 async function moveBarAct(act, el) {
   const key = el.dataset.key;
   const T = TBL[key];
@@ -342,7 +362,7 @@ async function moveBarAct(act, el) {
     refresh(el);
   };
   switch (act) {
-    case "mbclear": st.picked = []; refresh(el); return true;
+    case "mbclear": st.picked = []; ticksDrawn(key, el); return true;
     case "mblist": await each("list_add", (id) => ({ id }), (n) => `${n} on your list.`); return true;
     case "mbplan": {
       // One call for the ticked players: one question for the cut, and one
@@ -483,7 +503,7 @@ async function tableAct(act, el) {
     case "pick": {
       const id = Number(el.dataset.id);
       st.picked = el.checked ? [...st.picked.filter((x) => x !== id), id].slice(-PICK_MAX) : st.picked.filter((x) => x !== id);
-      refresh(el);
+      ticksDrawn(key, el);
       return true;
     }
     case "pickall": {
@@ -497,7 +517,7 @@ async function tableAct(act, el) {
         st.picked = [...rest.slice(-(PICK_MAX - shown.length)), ...shown];
         if (all.length > shown.length) toast(`Ticked the first ${shown.length} of ${all.length}.`);
       } else st.picked = st.picked.filter((x) => !all.includes(x));
-      refresh(el);
+      ticksDrawn(key, el);
       return true;
     }
     case "compare": go("compare", { ids: st.picked.slice(0, 5) }); return true;

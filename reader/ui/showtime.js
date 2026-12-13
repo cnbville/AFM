@@ -705,15 +705,20 @@ function stTableWire(t) {
   if (find && q) find.value = q;
   stTableFilter(t);
   stTablePins(t);
+  // Its scroll back, now and again once the page has fitted its box to the
+  // window (`stTableFitted`): until then a box with no height of its own
+  // can't scroll, so the scroll fell back to the top (Cain, 2026-12-13).
   const was = stTableScrolls.get(t._key);
+  t._was = was || null;
   if (was) {
     box.scrollTop = was.top;
     box.scrollLeft = was.left;
+    if (Math.abs(box.scrollTop - was.top) < 1 && Math.abs(box.scrollLeft - was.left) < 1) t._was = null;
   }
   stTableScrolled(t);
   if (!t._heard) {
     t._heard = true;
-    box.addEventListener("scroll", () => stTableScrolled(t), { passive: true });
+    box.addEventListener("scroll", () => { t._was = null; stTableScrolled(t); }, { passive: true });
   }
   // Rows the page puts in later (a table whose rows come in as it scrolls)
   // take the hidden columns and the search too.
@@ -733,9 +738,47 @@ function stTableUnwire(t) {
   if (t._size) t._size.disconnect();
   if (stTablePickNow && stTablePickNow.t === t) stTablePickClose();
   if (!t._box || !t._key) return;
-  // Only a table drawn again in the same step finds its place again.
-  stTableScrolls.set(t._key, { top: t._box.scrollTop, left: t._box.scrollLeft });
+  // Only a table drawn again in the same step finds its place again. The
+  // place is kept as it scrolls (`stTableScrolled`): here the box is out of
+  // the page already and reads 0, and the new table has wired first.
   queueMicrotask(() => stTableScrolls.delete(t._key));
+}
+
+// The page has fitted the table's box to the window (`fitBoxes` in the
+// game's app.js): a table drawn again finds the scroll it had.
+function stTableFitted(t) {
+  const was = t._was;
+  t._was = null;
+  if (!was || !t._box) return;
+  t._box.scrollTop = was.top;
+  t._box.scrollLeft = was.left;
+  stTableScrolled(t);
+}
+
+// Ticks set in place. The screen keeps which rows are ticked; this sets the
+// table's boxes (and with `mark`, each row's "on") to them, so a tick never
+// draws the page again (Cain, 2026-12-13: each tick went to the game and
+// drew the whole page, so a long table jumped to its top, a short one moved
+// and every tick took a second or two).
+//   picked  the ticked rows' ids (a box's data-id)
+//   how     { row, all, allOn, mark }: the rows' boxes' selector, the head's
+//           box that ticks them all and whether it is ticked, and whether a
+//           ticked row is marked "on"
+function stTableTicks(t, picked, how) {
+  const o = how || {};
+  const set = new Set([].concat(picked || []).map(String));
+  for (const b of t.querySelectorAll(`tbody ${o.row || 'input[type="checkbox"][data-id]'}`)) {
+    const on = set.has(String(b.dataset.id));
+    b.checked = on;
+    if (o.mark) {
+      const tr = b.closest("tr");
+      if (tr) tr.classList.toggle("on", on);
+    }
+  }
+  if (o.all) {
+    const all = t.querySelector(`thead ${o.all}`);
+    if (all) all.checked = !!o.allOn;
+  }
 }
 
 // A table with no data-key is named by its columns.
@@ -907,6 +950,7 @@ function stTableScrolled(t) {
   const b = t._box;
   t.toggleAttribute("data-sx", b.scrollLeft > 0);
   t.toggleAttribute("data-sy", b.scrollTop > 0);
+  if (t._key && t.isConnected && !t._was && (b.scrollTop > 0 || b.scrollLeft > 0)) stTableScrolls.set(t._key, { top: b.scrollTop, left: b.scrollLeft });
 }
 
 // Hidden columns changed by the picker: the table keeps them (or tells the

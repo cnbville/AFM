@@ -384,13 +384,14 @@ function frFilmBar(x, st) {
   const f = x.film || {};
   const college = x.seat === "college";
   const on = college ? (f.list || []).length : 0;
-  if (!n && !on) return "";
   const per = f.per_monday ? `about ${f.per_monday} a Monday` : "";
   const send = college ? `<button class="fr-chipbtn" data-act="fr-film" title="Your personnel staff work the film list first on Mondays${per ? `, ${per}` : ""}, out of their share of the board. Each tape is a film look in his file.">Send ${n} to film study</button>` : "";
   const quick = `<button class="fr-chipbtn" data-act="fr-quick" title="A 20-minute cut-up of each, from your own film hours, in the order you ticked them, until the hours run out">Quick look at ${n} yourself</button>`;
   const list = on ? `<span class="fr-mute">${frPlural(on, "tape")} on your film list${per ? ` · ${per}` : ""}</span>` : "";
   const hours = n && f.hours_week != null ? `<span class="fr-mute">${f.hours_left} of ${f.hours_week} film hours left this week</span>` : "";
-  return `<div class="fr-rbar">${n ? `<span class="fr-k">${frPlural(n, "player")} ticked</span>${send}${quick}<button class="fr-chipbtn" data-act="fr-untick">Clear ticks</button>` : ""}<span class="fr-push"></span>${list}${hours}</div>`;
+  // Always there, one line high, so a first tick never moves the table down.
+  const none = `<span class="fr-mute">Tick players to ${college ? "send them to film study, " : ""}take a quick look or compare them.</span>`;
+  return `<div class="fr-rbar fr-filmbar">${n ? `<span class="fr-k">${frPlural(n, "player")} ticked</span>${send}${quick}<button class="fr-chipbtn" data-act="fr-untick">Clear ticks</button>` : none}<span class="fr-push"></span>${list}${hours}</div>`;
 }
 function frChart(x, st) {
   const c = x.chart;
@@ -621,6 +622,35 @@ function frCsv() {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
+// A tick in the table, set in place: the rows' boxes and marks, the bar of
+// what to do with the ticked players and Compare's count. The ticks are the
+// screen's own, so nothing goes to the game and the page isn't drawn again
+// (Cain, 2026-12-13: each tick drew the whole page through the game, so a
+// long table jumped to its top, a short one moved and every tick took a
+// second or two). Compare's "Take out" draws Compare again; Clear ticks
+// clears them in place too.
+function frTickHere(el) {
+  const st = frState();
+  const room = el.closest(".fr");
+  const t = room && room.querySelector("st-table.fr-tbl");
+  if (st.view !== "table" || !t || !FR.last || (el.dataset.act !== "fr-untick" && el.tagName !== "INPUT")) return false;
+  const ids = (FR.last.x.rows || []).map((r) => r.id);
+  if (el.dataset.act === "fr-untick") st.picked = [];
+  else if (el.dataset.act === "fr-tick") {
+    const id = Number(el.dataset.id);
+    const rest = st.picked.filter((x) => x !== id);
+    st.picked = el.checked ? rest.concat(id).slice(-FR_TICKS) : rest;
+  } else {
+    st.picked = el.checked ? st.picked.concat(ids.filter((id) => !st.picked.includes(id))).slice(-FR_TICKS) : st.picked.filter((id) => !ids.includes(id));
+  }
+  stTableTicks(t, st.picked, { row: 'input[data-act="fr-tick"]', all: 'input[data-act="fr-tickall"]', allOn: ids.length > 0 && ids.every((id) => st.picked.includes(id)), mark: true });
+  const bar = room.querySelector(".fr-filmbar");
+  if (bar) bar.outerHTML = frFilmBar(FR.last.x, st);
+  const cmp = room.querySelector('[data-act="fr-view"][data-v="compare"]');
+  const n = Math.min(st.picked.length, 5);
+  if (cmp) cmp.textContent = `Compare${n ? " " + n : ""}`;
+  return true;
+}
 // The filter editor's typed values, kept before it is drawn again.
 function frKeepTyped(e) {
   const v = $("#fr-v"), v2 = $("#fr-v2");
@@ -634,6 +664,8 @@ document.addEventListener("click", async (ev) => {
   if (el.tagName === "ST-MENU" || (el.tagName === "INPUT" && el.type !== "checkbox")) return;
   const inner = ev.target.closest("a[data-go]");
   if (inner && inner !== el && el.contains(inner)) return;
+  // A tick in the table is set in place (its box keeps the click's check).
+  if ((d.act === "fr-tick" || d.act === "fr-tickall" || d.act === "fr-untick") && frTickHere(el)) { ev.stopPropagation(); return; }
   ev.preventDefault();
   ev.stopPropagation();
   // Its control says it is busy while the game works on it (`acting`).
