@@ -1123,6 +1123,8 @@ function fitBoxes() {
     const top = b.getBoundingClientRect().top - vr.top + v.scrollTop;
     const h = top < v.clientHeight - 300 ? v.clientHeight - top - 20 : v.clientHeight - 40;
     t.style.setProperty("--st-table-fit", `${Math.max(260, Math.round(h))}px`);
+    // A table drawn again finds its scroll once its box has a height.
+    if (typeof stTableFitted === "function") stTableFitted(t);
   }
 }
 window.addEventListener("resize", fitBoxes);
