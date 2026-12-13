@@ -269,7 +269,7 @@ fn transfer_case(w: &World, i: usize, v: &Voice, f: &mut Vec<Factor>) {
     let div = w.programs[c].division;
     let pos = p.player.position;
     // hidden: the market's read is a gate only, never a number in his words.
-    let read = crate::world::nil_bid::season_read(w, p).unwrap_or(p.player.overall()) - off(div);
+    let read = crate::world::nil_bid::market_read_one(w, p) - off(div);
     let beats = |tier: u8, d: Division| {
         norms::marks(w, Pool::College(tier), pos, Rated::Overall).map(|m| m.below(read + off(d)))
     };

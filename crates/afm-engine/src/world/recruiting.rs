@@ -8431,6 +8431,11 @@ pub(crate) struct PortalMarket {
     /// them as returning starters, so they stay filled (minor bug 337).
     #[serde(default)]
     filled: Vec<[usize; POSITION_COUNT]>,
+    /// What the market expects of a man who hasn't played in college
+    /// (`nil_bid::Unproven`); an older save reads none until its rooms are
+    /// read again.
+    #[serde(default)]
+    unproven: super::nil_bid::Unproven,
 }
 
 impl PortalMarket {
@@ -9009,7 +9014,9 @@ fn follow(w: &mut World, a: usize, b: usize, coach: usize, assistant: bool) {
     if div_b == Division::JUCO || div_b as usize > div_a as usize {
         return;
     }
-    let perf_of = |p: &Person| p.last_performance.get().unwrap_or(p.player.overall());
+    // Both sides as he can see them: no one's ratings (Cain 2026-12-12).
+    let unproven = super::nil_bid::Unproven::read(w);
+    let perf_of = |p: &Person| super::nil_bid::market_read(w, p, &unproven);
     // The new school's players who return, best first, by position.
     let mut depth: [Vec<f64>; POSITION_COUNT] = Default::default();
     for p in w.people.iter() {
@@ -9586,7 +9593,7 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
     w.calendar.post(Event::new(today, CalLevel::College, Kind::Window, loud, text).rule("NCAA: transfer window"));
     // The market every entrant shops in.
     let pn = w.programs.len();
-    let MarketRooms { open, backups_best, depth, view, nil_pool } = market_rooms(w, &leaving);
+    let MarketRooms { open, backups_best, depth, view, nil_pool, unproven } = market_rooms(w, &leaving);
     let mut market = PortalMarket {
         label,
         season: label + 1,
@@ -9602,6 +9609,7 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
         view,
         held,
         filled: vec![[0; POSITION_COUNT]; pn],
+        unproven,
     };
     // Entrants from an earlier window still deciding keep their place in
     // line, and playoff entrants stay on hold.
@@ -9631,11 +9639,15 @@ struct MarketRooms {
     depth: Vec<Vec<Vec<f64>>>,
     view: RosterView,
     nil_pool: Vec<f64>,
+    unproven: super::nil_bid::Unproven,
 }
 
 fn market_rooms(w: &World, leaving: &std::collections::HashSet<usize>) -> MarketRooms {
     let pn = w.programs.len();
-    let perf_of = |p: &Person| super::nil_bid::season_read(w, p).unwrap_or(p.player.overall());
+    // Every man as an entrant can see him (Cain 2026-12-12): one who
+    // hasn't played by his stars, never by his ratings.
+    let unproven = super::nil_bid::Unproven::read(w);
+    let perf_of = |p: &Person| super::nil_bid::market_read(w, p, &unproven);
     let mut open = vec![[0usize; POSITION_COUNT]; pn];
     let mut backups_best = vec![[f64::NEG_INFINITY; POSITION_COUNT]; pn];
     let mut depth: Vec<Vec<Vec<f64>>> = vec![vec![Vec::new(); POSITION_COUNT]; pn];
@@ -9663,7 +9675,7 @@ fn market_rooms(w: &World, leaving: &std::collections::HashSet<usize>) -> Market
     let view = RosterView::new(&w.programs, &w.people, leaving);
     let nil_medians = nil_medians(w);
     let nil_pool: Vec<f64> = (0..pn).map(|j| nil_pool(w, j, leaving, &nil_medians)).collect();
-    MarketRooms { open, backups_best, depth, view, nil_pool }
+    MarketRooms { open, backups_best, depth, view, nil_pool, unproven }
 }
 
 /// The portal market read again from today's rosters (minor bug 337):
@@ -9685,6 +9697,7 @@ pub(crate) fn refresh_market(w: &mut World) {
         m.depth = rooms.depth;
         m.view = rooms.view;
         m.nil_pool = rooms.nil_pool;
+        m.unproven = rooms.unproven;
         m.keep_filled();
     }
 }
@@ -9784,7 +9797,7 @@ fn suitors(
     let from = w.programs[c].division;
     let pos = p0.player.position;
     let k = pos.index();
-    let perf = super::nil_bid::season_read(w, p0).unwrap_or(p0.player.overall());
+    let perf = super::nil_bid::market_read(w, p0, &mk.unproven);
     let (medians, floors) = (mk.medians, mk.floors);
     let median = |d: Division| medians[d as usize][k];
     let floor = |d: Division| floors[d as usize][k];
@@ -10096,7 +10109,7 @@ fn transfer_money(w: &World, mk: &PortalMarket, i: usize) -> f64 {
     let p = &w.people[i];
     let from = p.college.map_or(Division::FBS, |c| w.programs[c].division);
     let median = mk.medians[Division::FBS as usize][p.player.position.index()];
-    let play = super::nil_bid::season_read(w, p).unwrap_or(p.player.overall()) - competition_discount(from);
+    let play = super::nil_bid::market_read(w, p, &mk.unproven) - competition_discount(from);
     let left = portal_left(w, mk, i);
     transfer_more(left, median.is_finite().then_some(play - median), from == Division::FBS)
 }
@@ -10153,8 +10166,7 @@ fn place_at(
     let pos = p.player.position;
     let k = pos.index();
     let d = w.programs[j].division;
-    let perf = super::nil_bid::season_read(w, p).unwrap_or(p.player.overall()) - competition_discount(from)
-        + competition_discount(d);
+    let perf = super::nil_bid::market_read(w, p, &mk.unproven) - competition_discount(from) + competition_discount(d);
     let ahead = mk.depth[j][k].iter().take_while(|&&v| v >= perf).count();
     let role = role_at(ahead, crate::league::depth_slots(pos).starters);
     let edge = perf - mk.medians[d as usize][k];
@@ -10428,10 +10440,8 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
     // Those who told you yes sign first: the places they were promised
     // are theirs before anyone else's decision takes one. Then the best
     // first, by his season as the market reads it.
-    let read: std::collections::HashMap<usize, f64> = due
-        .iter()
-        .map(|&i| (i, super::nil_bid::season_read(w, &w.people[i]).unwrap_or(w.people[i].player.overall())))
-        .collect();
+    let read: std::collections::HashMap<usize, f64> =
+        due.iter().map(|&i| (i, super::nil_bid::market_read(w, &w.people[i], &market.unproven))).collect();
     let yes = |i: usize| yours_in(pwant.as_ref(), w.people[i].player.id).1.is_some();
     due.sort_by(|&a, &b| yes(b).cmp(&yes(a)).then(read[&b].total_cmp(&read[&a])).then(a.cmp(&b)));
     let pn = w.programs.len();
