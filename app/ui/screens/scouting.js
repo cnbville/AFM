@@ -150,7 +150,7 @@ screens.scout = async (a) => {
     f.followed ? '<span class="st-pill gold">In My players</span>' : "",
   ].filter(Boolean).join(" ");
   const ask = SC.askOpen && f.can_ask.length
-    ? `<div class="sc-askbox st-glass"><div><b>Ask for a new look</b><small>What your seat's rules allow now. It goes on your staff's list.</small></div>${f.can_ask.map((k) => `<button class="st-btn small glass" data-act="sc-ask" data-id="${f.id}" data-kind="${esc(k)}">${esc(k)}</button>`).join("")}</div>`
+    ? `<div class="sc-askbox st-glass"><div><b>Ask for a new look</b><small>What your seat's rules allow now. Film your staff studies is in the file the same day; the rest go on your staff's list.</small></div>${f.can_ask.map((k) => `<button class="st-btn small glass" data-act="sc-ask" data-id="${f.id}" data-kind="${esc(k)}">${esc(k)}</button>`).join("")}</div>`
     : "";
   const hero = `<div class="hero small sc-filehero"><div class="art"></div><div class="st-outline">${esc(f.pos)}</div>
     <div class="copy">

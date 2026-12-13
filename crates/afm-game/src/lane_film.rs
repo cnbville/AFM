@@ -320,11 +320,11 @@ fn home(w: &World) -> Value {
         .collect();
     let mirror = time::mirror(w);
     let staff_line = if mirror >= 0.3 {
-        "Your staff mirror you: their film comes in a day sooner."
+        "Your staff mirror you: they live in the film room with you, and a film study you ask for is in the file the same day."
     } else if mirror <= -0.3 {
-        "Your staff coast with you: their film comes in a day later."
+        "Your staff coast with you: they keep shorter hours, but a film study you ask for is still in the file the same day."
     } else {
-        "Your staff work at your pace."
+        "Your staff work at your pace: a film study you ask for is in the file the same day."
     };
     let word = fr.word.map(|d| format!("\"First one in the building\": your boss heard it on {}.", dt(d)));
     let weeks: Vec<Value> = fr

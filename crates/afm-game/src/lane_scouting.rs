@@ -878,7 +878,44 @@ fn ask(w: &mut World, id: u32, what: &str) -> Result<String, String> {
     // A private workout or a recheck is the spring's (topic 10); an
     // evaluation waits for a day the rules allow.
     w.scouting.dept.asks.push((id, kind, d));
+    // Film your staff studies lands today (`dept::ask_now`).
+    if matches!(kind, Kind::Film | Kind::ProFilm) {
+        return film_today(w, id, kind, &name);
+    }
     Ok(format!("Done: {} for {name} is on your staff's list.", afm_engine::text::lower(kind.name())))
+}
+
+/// A staff film study worked through the day you ask: who watched him and
+/// that his film read is in the file tonight.
+fn film_today(w: &mut World, id: u32, kind: Kind, name: &str) -> Result<String, String> {
+    let d = w.today;
+    let today = |w: &World| {
+        w.scouting.dept.looks.get(&id).map_or(0, |v| v.iter().filter(|l| l.kind == kind && l.date == d).count())
+    };
+    let before = today(w);
+    if !dept::ask_now(w, id, kind) {
+        return Ok(format!("Done: {} for {name} is on your staff's list.", afm_engine::text::lower(kind.name())));
+    }
+    if today(w) == before {
+        return Err(format!("Your staff already studied {name}'s film today."));
+    }
+    let who = w
+        .scouting
+        .dept
+        .looks
+        .get(&id)
+        .and_then(|v| v.iter().rev().find(|l| l.kind == kind && l.date == d))
+        .map(|l| l.who);
+    let staff = readers::seat_staff(w);
+    let group = person(w, id).map_or(0, |(_, p)| Group::of(p.player.position) as usize);
+    let by = match (staff, who) {
+        (Some(s), Some(c)) => {
+            readers::reader(w, s, c, group).map(|r| format!("{}, your {},", r.name, afm_engine::text::lower(&r.job)))
+        }
+        _ => None,
+    }
+    .unwrap_or_else(|| "Your staff".into());
+    Ok(format!("Done: {by} put about five hours into {name}'s tape today. His full film read is in the file."))
 }
 
 fn follow(w: &mut World, id: u32, why: &str) -> Result<(), String> {
