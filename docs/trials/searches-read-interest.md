@@ -82,6 +82,7 @@ Real: 17.6% of FBS programs a season had a new head coach in 2000-2025 (`college
 - More sitting head coaches move up (8.0 to 9.9 a season, real 12.8), FCS winners move up at the real rate, and FBS head coaches leave for bigger jobs at about the real rate. The share of FBS head jobs they get rose from 28% to 31%, not to 49%.
 - What holds it back was hidden before by searches that failed: the world opens a fifth more FBS head jobs a season than real (firings: the program's bar and hot seat design, agreed 2026-12-10), the search's score doesn't weigh head coaching experience, and the NFL hires sitting FBS head coaches ten times as often as real. Coordinators fill what's left, so assistants are now 63% of hires (48% before, real 37%), the school's own man 2% (20% before, real 9%), and FBS coordinators change jobs in 64% of seasons (56% before, real about 40%).
 - Stopped after two tries (the stop rule). What's left is in `GAPS.md`.
+- Cain, 2026-12-13 ("okay"): yes to a lane where a head search weighs each man's record as a head coach (queue 10b, decisions section 38).
 
 ## Reproduce
 
