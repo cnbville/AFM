@@ -482,6 +482,12 @@ pub struct Scene {
     /// (`release_held`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub held: Vec<Said>,
+    /// What is held is his own business, not the matter you called him
+    /// about (talk direction item 6, Cain 2026-12-13: a recruit you called
+    /// opened on your loss and his pull before you said a word): it waits
+    /// for its moment as a one-on-one's does, not for your first line.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub held_own: bool,
     /// What a typed line carried beyond its pick (live talks), set by `say`
     /// for the one answer it lands on and cleared right after. Never saved.
     #[serde(skip)]
@@ -517,6 +523,7 @@ impl Scene {
             made: Vec::new(),
             aim: None,
             held: Vec::new(),
+            held_own: false,
             heard: None,
         }
     }
@@ -542,6 +549,7 @@ impl Scene {
     pub fn release_held(&mut self) {
         let held = std::mem::take(&mut self.held);
         self.lines.extend(held);
+        self.held_own = false;
     }
 
     pub fn narrate(&mut self, text: impl Into<String>) {
@@ -764,6 +772,22 @@ pub fn open(w: &mut World, id: u32) -> Option<Scene> {
 pub fn hold_first(w: &World, s: &mut Scene, from: usize) {
     if w.typed_talks {
         s.hold_from(from);
+    }
+}
+
+/// His own business, from line `from` on (the news he heard, what he
+/// wants from you), waits for its moment in a talk you lead while your
+/// talks take typed lines (talk direction items 3 and 6): you called him,
+/// so he answers the call, you set the subject, and he brings his own when
+/// you give him room, the subject turns to it or the talk winds down
+/// (`direction::moment`). Before this only a one-on-one's opener waited;
+/// a recruit you called said hello, brought up your last loss and told you
+/// what he wants before your first word (Cain 2026-12-13). With no typed
+/// lines he says it as it opens, since the chips answer it.
+pub fn hold_own(w: &World, s: &mut Scene, from: usize) {
+    if w.typed_talks {
+        s.hold_from(from);
+        s.held_own = !s.held.is_empty();
     }
 }
 
