@@ -232,6 +232,15 @@ pub fn add(w: &mut World, id: u32, who: u32, kind: Kind, date: Date) -> bool {
     true
 }
 
+/// A look at a man on another man's tape (`Kind::SideFilm`), filed and
+/// nothing more: your eye caught him around the man you watched (the film
+/// room, `film::session::around_caught`). Not a contact, and not a lead:
+/// a kid who jumps off the tape is a find (`film::finds::pop`). True when
+/// it's new.
+pub(crate) fn file_side(w: &mut World, id: u32, who: u32, date: Date) -> bool {
+    file(w, id, who, Kind::SideFilm, date)
+}
+
 /// Files a look in your seat's file and nothing more (deduplicated as
 /// `add`). A look the program's staff made before your first day
 /// (`inherit`) is written work, not a contact your staff makes today: the
