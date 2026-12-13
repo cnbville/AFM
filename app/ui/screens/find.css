@@ -122,6 +122,8 @@
 
 /* ---------- the results ---------- */
 .fr .fr-rbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* The ticked players' bar keeps one line's height, ticked or not, so a tick never moves the table. */
+.fr .fr-filmbar { min-height: 29px; }
 .fr .fr-sortnote { color: var(--fr-fg2); font-size: 12.5px; display: inline-flex; align-items: center; gap: 8px; }
 .fr .fr-sortnote b { color: var(--fr-fg); font-weight: 600; }
 /* The room's tables: Showtime's table of words on the room's raised panel,

@@ -957,7 +957,7 @@ screens.nil_desk = async () => {
     { k: "name", t: "Player", l: true, f: (r) => `${playerLink(r.id, r.name)}${r.inherited ? ' <span class="st-pill" title="The old staff\'s deal: it stands until you set your own number">Old staff\'s</span>' : ""}` },
     { k: "pos", t: "Pos", l: true },
     { k: "cls", t: "Class", l: true, v: (r) => classRank(r.cls), f: (r) => clsOf(r) },
-    { k: "left", t: "Yrs left" },
+    { k: "left", t: "Yrs left", tip: "July paydays he has left: seasons after this one. 0 is off the payroll", f: (r) => (r.off ? '<span class="muted">0</span>' : r.left) },
     { k: "role", t: "Role", l: true, v: (r) => r.role || "", f: (r) => esc(r.role || "-") },
     { k: "read", t: "Read", v: (r) => mid(r.read), f: (r) => range(r.read, null, { p: r.id, k: "ovr" }) },
     { k: "now", t: "Paid last year", div: true, tip: "What his school and collective paid him last 1 July, his own deals apart", f: (r) => (r.now ? money(r.now) : '<span class="muted">-</span>') },

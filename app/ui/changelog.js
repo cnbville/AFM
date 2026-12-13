@@ -17,6 +17,48 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1005", date: "13 Dec", title: "Save writes the career's own save; the autosave never takes it over and 2 more",
+    notes: [
+      "When you call a recruit or a transfer, he answers the phone and lets you lead the talk.",
+      "He says hello and waits for you instead of opening with his own agenda.",
+      "The news he heard and what he wants from you come up when you give him room, or as the talk winds down.",
+      "His answers follow what you actually said, not what he was going to bring up.",
+      "The NIL screen no longer shows a year left for a player who is out of eligibility.",
+      "\"Yrs left\" on the NIL screen now counts the July paydays he has left, so a last-season senior reads 0 beside \"Off the payroll\".",
+    ],
+  },
+  {
+    v: "0.2.1002", date: "13 Dec", title: "Head searches weigh each man's record as a head coach",
+    notes: [
+      "Head coaching searches now value men who have run a program and won. A winning head coach gets the call before a hot coordinator.",
+      "College and NFL head searches weigh each man's record as a head coach.",
+      "More new college head coaches come from head jobs, as in real football.",
+      "A record at a smaller level counts for less with a bigger school.",
+      "A winning head coach at a smaller school is first in line for a bigger job.",
+    ],
+  },
+  {
+    v: "0.2.1001", date: "13 Dec", title: "A room takes a promise man by man and says its real take",
+    notes: [
+      "When you make a promise to the whole team, the room now answers with how it really takes your word.",
+      "The player who speaks for the room says whether the team believes you, is split, or doubts you.",
+      "It comes from each player's own belief in your word, the same as in a one-on-one.",
+      "When some hold back, he says the reason heard most in the room.",
+      "\"Heard as\" names the promise you made to the room.",
+    ],
+  },
+  {
+    v: "0.2.1000", date: "13 Dec", title: "Read a man who hasn't played by what shows, never his ratings and 5 more",
+    notes: [
+      "Players who have used up their college eligibility now show their class in red, so on day one of a new save you can tell a redshirt senior with a year left from a man who is done.",
+      "A player with no eligibility left has his class in red on the Squad, depth charts, Training, Eligibility, his player page and the team page.",
+      "Seasons left are right from the first morning of a new save, 31 December or 1 January.",
+      "The Squad says \"No eligibility left\" under such a player's years.",
+      "Your word means something again. Players, recruits and staff take a new coach's promise in good faith, and they doubt it when you've earned it.",
+      "A coach with no record is taken at his word.",
+    ],
+  },
+  {
     v: "0.2.994", date: "13 Dec", title: "Promises keep their season and condition; \"stay and you get X\" is a deal",
     notes: [
       "Promises in a talk now keep the season you meant and the condition you set. \"Stay and you'll start next year\" is heard as a deal he weighs, not a threat.",

@@ -11,6 +11,9 @@
 //!   worth on his rung: the men of one level and rung ranked by how hot
 //!   they are, the jobs ranked by their lines, the k-th hottest man worth
 //!   the k-th richest job's line, the top names more for the bidding.
+//! - A man new to a job's level or rung is priced between the job's price
+//!   and a raise on what he has been paid, by how far he has proven
+//!   himself for it (`newcomer`).
 //! - A search's offer (`offer`) beats what he makes and his read; his
 //!   school can counter (`auction`): both go up until one can't, and the
 //!   price lands just past the loser's top. He leaves at it or stays with
@@ -53,6 +56,79 @@ const KEEP_STRETCH: f64 = 1.25;
 const SUITOR_STRETCH: f64 = 1.3;
 /// The chance his school counters when it wants to keep him.
 const COUNTER_CHANCE: f64 = 0.7;
+
+/// A man new to a job's level and rung (Cain 2026-12-13: "If i'm taking a
+/// risk on a highschool coach or coordinator. I shouldn't need 1.8 mil to
+/// convince him"): the job's price is met only as far as he has proven
+/// himself for it; the rest of the way he is priced from what he has been
+/// paid, a raise on it, as Gus Malzahn went from Springdale High ($84K) to
+/// Arkansas's offensive coordinator at $150K in 2006, about half what the
+/// SEC's coordinators made (Talk Business, Arkansas records). The weight
+/// on the job's price is this times his proof (half for coaching at all,
+/// half for how far the level he made his name at shows against the job's
+/// level: a high school man's 0.3 reads 0.65, an FCS man's 0.7 reads 0.85)
+/// times his want for the step. Proposed, not confirmed.
+const NEW_SHARE: f64 = 0.6;
+/// The raise a man new to a job asks over what he has been paid.
+const STEP_RAISE: f64 = 1.05;
+/// A school or club pays even a newcomer as one of its men at the job: at
+/// least this share of the job's line (Power 4 coordinators averaged $1.1M
+/// in 2024, USA Today, and few are paid under a few hundred thousand).
+/// Proposed, not confirmed.
+const BAND_FLOOR: f64 = 0.15;
+
+fn rung_of(role: Role) -> u8 {
+    match role {
+        Role::HeadCoach => 0,
+        Role::OffensiveCoordinator | Role::DefensiveCoordinator => 1,
+        Role::PositionCoach(_) => 2,
+    }
+}
+
+/// What he has been paid to do this job or more: his pay now and, for each
+/// job he held, what its employer pays today for this job when he held it
+/// at this rung or above, else for the job he held. None for a man with no
+/// job on record (a fresh name drawn for a search).
+fn proven_pay(w: &World, c: usize, role: Role) -> Option<f64> {
+    let co = &w.coaches[c];
+    let at = |e: Employer, held: Role| salary(w, e, if rung_of(held) <= rung_of(role) { role } else { held });
+    let mut best: Option<f64> = None;
+    let mut add = |x: f64| best = Some(best.map_or(x, |b: f64| b.max(x)));
+    if co.job.is_some() || co.junior_now().is_some() {
+        add(crate::world::folk::hiring::pay_now(w, c));
+    }
+    if let Some(j) = co.job {
+        add(at(j.employer, j.role));
+    }
+    for s in &co.history {
+        add(at(s.employer, s.role));
+    }
+    best.filter(|x| *x > 0.0)
+}
+
+/// The price of a job (`price`, what a proven man would get) for this man:
+/// as far as he has proven himself for it, the price; the rest of the way
+/// a raise on what he has been paid (`proven_pay`), never under the job's
+/// band. A man who has been paid this job's line already, or more, has
+/// proven himself for it and gets the price. His want for the step pulls it down: a young, ambitious man
+/// takes less for the chance (`hiring::promotion_worth`).
+pub(crate) fn newcomer(w: &World, c: usize, e: Employer, role: Role, price: f64) -> f64 {
+    let Some(paid) = proven_pay(w, c, role) else { return price };
+    let line = salary(w, e, role);
+    let anchor = paid * STEP_RAISE;
+    if paid >= line || anchor >= price {
+        return price;
+    }
+    let job = super::employer_seen(w, e).shows;
+    let his = super::earned(w, c).map_or(job, |s| s.shows);
+    let proof = (his / job).clamp(0.0, 1.0);
+    let co = &w.coaches[c];
+    let worth = crate::world::folk::hiring::promotion_worth(co.personality.ambition, co.age);
+    let want = (1.0 - 0.25 * (worth - 0.5)).clamp(0.6, 1.1);
+    let k = (NEW_SHARE * (0.5 + 0.5 * proof) * want).clamp(0.0, 1.0);
+    let blend = price.powf(k) * anchor.powf(1.0 - k);
+    blend.max(BAND_FLOOR * line).min(price)
+}
 
 /// The market group of a job: (level, rung), or none for a high school and
 /// the other leagues, which pay their own fixed ways.
@@ -216,13 +292,15 @@ pub(crate) fn offer(w: &World, c: usize, e: Employer, role: Role, rank: usize) -
     let line = salary(w, e, role);
     let top = cap(w, e, role);
     let want = (FIRST_WANT - 0.03 * rank as f64).max(0.85);
+    // A man new to the level or the rung is priced as one (`newcomer`).
+    let price = newcomer(w, c, e, role, line * want);
     let co = &w.coaches[c];
     let Some(job) = co.job else {
-        return (line * want * OUT_OF_WORK).min(top);
+        return (price * OUT_OF_WORK).min(top);
     };
     let now = crate::world::folk::hiring::pay_now(w, c);
     let promotion = is_promotion(job.role, role);
-    let mut x = line * want;
+    let mut x = price;
     x = x.max(now * if promotion { PROMOTION_PREMIUM } else { MOVE_PREMIUM });
     // His read prices him on his own rung and level only.
     if !promotion && group(w, job.employer, job.role) == group(w, e, role) {

@@ -1337,6 +1337,8 @@ impl World {
             left: Vec::new(),
             life: Default::default(),
             people: Default::default(),
+            save_name: String::new(),
+            my_stars: Default::default(),
         });
         let home = employer.and_then(|e| super::front_office::market::state_of(self, e));
         if let Some(c) = self.career.as_mut() {
@@ -1520,6 +1522,18 @@ pub struct Career {
     /// them: the profile stays the setup page's record of day one.
     #[serde(default)]
     pub people: super::folk::your_people::People,
+    /// The career's own save on the Load page, by name (the file's name
+    /// without `.afmsave`): Save writes here, and the autosave keeps a file
+    /// of its own beside it and never takes this one over (afm-game's
+    /// `career_save.rs`). Empty before the first save, and in a save from
+    /// before 2026-12-13 until it is loaded from its own file or saved.
+    #[serde(default)]
+    pub save_name: String,
+    /// Your own rating of a player, by player id, in half stars: 1 is half
+    /// a star, 20 is ten stars (Cain, 2026-12-13). Your note to yourself:
+    /// nothing in the world, the AI or the engine reads it.
+    #[serde(default)]
+    pub my_stars: std::collections::BTreeMap<u32, u8>,
 }
 
 /// One player's kept attribute middles, oldest season first.
@@ -1772,6 +1786,9 @@ impl World {
     }
 }
 
+/// The top of your own star rating of a player, in half stars: ten stars.
+pub const MY_STARS_MAX: u8 = 20;
+
 /// One of your notes: the game date it was written and its text.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Note {
@@ -1806,6 +1823,28 @@ impl World {
         {
             list.remove(k);
         }
+    }
+
+    /// Your own rating of a player in half stars (1 to `MY_STARS_MAX`),
+    /// None when you haven't rated him.
+    pub fn my_stars(&self, player: u32) -> Option<u8> {
+        self.career.as_ref()?.my_stars.get(&player).copied()
+    }
+
+    /// Rate a player yourself in half stars (1 to `MY_STARS_MAX`), or clear
+    /// your rating with None. Yours alone: nothing else reads it.
+    pub fn set_my_stars(&mut self, player: u32, halves: Option<u8>) -> Result<(), String> {
+        let c = self.career.as_mut().ok_or("No career is open.")?;
+        match halves {
+            None => {
+                c.my_stars.remove(&player);
+            }
+            Some(h) if (1..=MY_STARS_MAX).contains(&h) => {
+                c.my_stars.insert(player, h);
+            }
+            Some(_) => return Err("A rating is half a star to ten stars, in half stars.".into()),
+        }
+        Ok(())
     }
 
     pub fn notes_on(&self, player: u32) -> &[Note] {

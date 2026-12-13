@@ -109,6 +109,20 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
                 json!({ "listed": desk::is_listed(w, id), "count": w.career.as_ref().map_or(0, |c| c.desk.listed.len()) }),
             )
         })(),
+        // Your own star rating of a player (Cain, 2026-12-13): half stars,
+        // 1 to 20; a null clears it. Only you read it.
+        "my_stars_set" => (|| {
+            let id = id_arg(args)? as u32;
+            crate::views::person_index(w, id).ok_or("That player is no longer in football.")?;
+            let halves = match args.get("halves") {
+                None | Some(Value::Null) => None,
+                Some(v) => Some(
+                    v.as_u64().and_then(|h| u8::try_from(h).ok()).ok_or("A rating is a whole number of half stars.")?,
+                ),
+            };
+            w.set_my_stars(id, halves)?;
+            Ok(json!({ "id": id, "my_stars": w.my_stars(id) }))
+        })(),
         "watch_set" => desk::watch_set(w, args),
         // The moves that fit a player, a coach or a team (minor bugs 62-64).
         "moves" => (|| {

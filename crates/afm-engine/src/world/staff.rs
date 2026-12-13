@@ -859,7 +859,8 @@ pub(crate) fn salary(w: &World, e: Employer, role: Role) -> f64 {
         Role::PositionCoach(_) => r[2],
     };
     let ((lo, hi), x, era) = match e {
-        Employer::HighSchool(s) => ((0.05e6, 0.16e6), w.high_schools[s].prestige, 1.0),
+        // The teaching salary and the stipend (`school::coach_pay`).
+        Employer::HighSchool(s) => return super::front_office::school::coach_pay(w, s, role),
         Employer::College(p) => {
             let range = match w.programs[p].division {
                 Division::FBS => [(0.6e6, 12.0e6), (0.25e6, 2.5e6), (0.15e6, 1.0e6)],
@@ -1882,6 +1883,68 @@ const NEAR_COORD: usize = 3;
 /// (`docs/trials/in-state-searches.md`).
 const NEAR_EDGE: f64 = 1.0;
 
+/// A head search's weight on a man's record as a head coach (head coaching
+/// experience, Cain 2026-12-13): an athletic director or owner hires a man
+/// who has run a program (hired a staff, handled the boosters and the
+/// press, won) before one who hasn't, so 49% of new FBS head coaches in
+/// 2021-2025 were head coaches (`coach_moves.json`). In the score's points,
+/// full once his head seasons as the search sees them are many: what having
+/// been a head coach is worth, and each win share above .500 (proposed, not
+/// confirmed; sized on seed 529, `docs/trials/head-coaching-experience.md`).
+const HEAD_EXP: f64 = 3.0;
+const HEAD_WIN: f64 = 10.0;
+/// Each year since a head job ended counts this much less (an athletic
+/// director reads his last jobs first), and a record is read against a
+/// season's worth of .500 (12 games) so a short stint says little.
+const HEAD_FADE: f64 = 0.85;
+const HEAD_PRIOR_GAMES: f64 = 12.0;
+
+/// What his record as a head coach is worth to a head search at a level
+/// (`reader`), in the score's points. Every head job he held and holds
+/// counts, each as far as the search sees its level and fading by the
+/// years since it ended. A head job at the search's level or above counts
+/// in full, one below it at the square of the share the trade sees of that
+/// level against the search's own (an FCS record at 0.49 to an FBS search,
+/// a Division II one at 0.2): an athletic director discounts wins against
+/// lesser teams more than the trade's standing does. At 0.7, FCS head
+/// coaches took 14% of new FBS head jobs on seed 529 (real 9%), at 0.49
+/// 10% (proposed, not confirmed). An NFL or other-league owner reads only
+/// pro head jobs: owners doubt that college success carries over (11.11),
+/// which the score's doubt already prices.
+/// Zero for a man who has never been a head coach.
+pub(crate) fn head_record(w: &World, c: usize, reader: Seen, pro_only: bool) -> f64 {
+    let co = &w.coaches[c];
+    let cy = cycle_year(w);
+    let (mut seasons, mut seen, mut wins, mut games) = (0.0, 0.0, 0.0, 0.0);
+    let mut add = |e: Employer, from: i32, to: i32, won: u32, lost: u32| {
+        if pro_only && !matches!(e, Employer::Nfl(_) | Employer::Other(_)) {
+            return;
+        }
+        let shows = employer_seen(w, e).shows;
+        let shows = if shows >= reader.shows { 1.0 } else { (shows / reader.shows).powi(2) };
+        let fade = HEAD_FADE.powi((cy - to).max(0));
+        let n = ((to - from).max(0) as f64).max(((won + lost) as f64 / 12.0).min(1.0));
+        seasons += fade * n;
+        seen += fade * n * shows;
+        wins += fade * won as f64;
+        games += fade * (won + lost) as f64;
+    };
+    for s in co.history.iter().filter(|s| s.role == Role::HeadCoach) {
+        add(s.employer, s.from, s.to, s.wins, s.losses);
+    }
+    if let Some(j) = co.job.filter(|j| j.role == Role::HeadCoach) {
+        add(j.employer, j.since, cy, co.wins, co.losses);
+    }
+    if seasons <= 0.0 {
+        return 0.0;
+    }
+    // How far the search sees his head seasons, and how sure it is of them.
+    let level = seen / seasons;
+    let sure = seasons / (seasons + 2.0);
+    let share = (wins + 0.5 * HEAD_PRIOR_GAMES) / (games + HEAD_PRIOR_GAMES);
+    level * sure * (HEAD_EXP + HEAD_WIN * (share - 0.5))
+}
+
 /// How well a man knows a state's football, 0-1 (in-state searches): half
 /// for coaching there now (or last, when he is between jobs), where its
 /// athletic director, boosters and press have watched him; half for his
@@ -2093,6 +2156,12 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
                     s -= 0.5 * (age - 58.0).max(0.0);
                     if !been_head {
                         s -= 0.8 * (age - 54.0).max(0.0);
+                    }
+                    // A man who has run a program, and won, before one who
+                    // hasn't (head coaching experience). A high school's
+                    // search reads its own way, as before.
+                    if !is_hs {
+                        s += head_record(w, c, reader, nfl);
                     }
                 }
             }

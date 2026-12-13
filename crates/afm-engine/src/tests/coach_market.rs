@@ -110,3 +110,67 @@ fn the_pay_line_follows_what_the_department_earns() {
     let e = Employer::College(p);
     assert!((pay::cap(&w, e, Role::HeadCoach) - 1.4 * salary(&w, e, Role::HeadCoach)).abs() < 1.0);
 }
+
+/// Cain 2026-12-13: a high school coach hired as a coordinator at the
+/// richest FBS program is priced from his own pay, not as a proven SEC
+/// coordinator; a man who already coached the rung at that level is not.
+#[test]
+fn a_newcomer_from_high_school_is_priced_from_his_own_pay() {
+    let mut w = tiny();
+    pay::refresh(&mut w);
+    let progs = fbs(&w);
+    let rich = *progs
+        .iter()
+        .max_by(|&&a, &&b| {
+            salary(&w, Employer::College(a), Role::OffensiveCoordinator).total_cmp(&salary(
+                &w,
+                Employer::College(b),
+                Role::OffensiveCoordinator,
+            ))
+        })
+        .unwrap();
+    let e = Employer::College(rich);
+    let line = salary(&w, e, Role::OffensiveCoordinator);
+    let mut seen = 0;
+    for s in 0..w.high_schools.len() {
+        let Some(c) = w.high_schools[s].coach else { continue };
+        if w.coaches[c].history.iter().any(|x| !matches!(x.employer, Employer::HighSchool(_))) {
+            continue;
+        }
+        seen += 1;
+        let now = pay_now(&w, c);
+        assert!(now < 200_000.0, "a high school head coach makes a teacher's pay and a stipend: {now}");
+        let offer = pay::offer(&w, c, e, Role::OffensiveCoordinator, 0);
+        assert!(offer >= now * 1.15 - 1.0, "the move still pays him more: {offer} vs {now}");
+        assert!(offer <= 0.4 * line, "not a proven man's price: {offer} vs the line {line}");
+        assert!(offer >= 0.15 * line - 1.0, "within the job's band: {offer} vs {line}");
+        if seen >= 40 {
+            break;
+        }
+    }
+    assert!(seen > 0, "some high school head coaches");
+    // A high school coordinator makes less than his head coach.
+    let s = (0..w.high_schools.len()).find(|&s| w.high_schools[s].coach.is_some()).unwrap();
+    let head = salary(&w, Employer::HighSchool(s), Role::HeadCoach);
+    let oc = salary(&w, Employer::HighSchool(s), Role::OffensiveCoordinator);
+    assert!(oc < head && oc > 40_000.0, "a coordinator's teaching pay and stipend: {oc} vs {head}");
+    // A proven coordinator at the level, moving across, is priced as one.
+    let other = progs.iter().copied().find(|&p| p != rich && w.programs[p].oc.is_some()).unwrap();
+    let c = w.programs[other].oc.unwrap();
+    let price = salary(&w, e, Role::OffensiveCoordinator) * 1.15;
+    let n = pay::newcomer(&w, c, e, Role::OffensiveCoordinator, price);
+    assert!(n >= pay_now(&w, c) * 1.05 - 1.0 || n >= price - 1.0);
+    // Once he has held the rung at a program that pays this much, he is.
+    w.coaches[c].history.push(crate::world::coach::Stint {
+        employer: e,
+        role: Role::DefensiveCoordinator,
+        from: w.year - 6,
+        to: w.year - 3,
+        wins: 30,
+        losses: 10,
+        titles: 0,
+        ended: Default::default(),
+    });
+    let n = pay::newcomer(&w, c, e, Role::OffensiveCoordinator, price);
+    assert!(n >= price - 1.0, "proven at the job: {n} vs {price}");
+}

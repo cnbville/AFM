@@ -1548,6 +1548,170 @@
   "title": "GAPS: plan and promise on one line; picked dodges",
   "tldr": "Two gaps found while fixing the dodges (PR 1130), kept out of that PR so it couldn't go dirty: a plan and a promise heard on the same words (\"Heard as: a promise; a plan, not a promise\"), and the picked lines' dodges that don't read his respect."
  },
+ "1133": {
+  "auto": false,
+  "bullets": [
+   "A player with no eligibility left has his class in red on the Squad, depth charts, Training, Eligibility, his player page and the team page.",
+   "Seasons left are right from the first morning of a new save, 31 December or 1 January.",
+   "The Squad says \"No eligibility left\" under such a player's years."
+  ],
+  "h": "7e89241d1029",
+  "look": "the Squad on the first morning of a new college save.",
+  "players": true,
+  "title": "Players out of eligibility in red, seasons left from the next season",
+  "tldr": "Players who have used up their college eligibility now show their class in red, so on day one of a new save you can tell a redshirt senior with a year left from a man who is done."
+ },
+ "1134": {
+  "auto": false,
+  "bullets": [
+   "A player out of eligibility holds no room in your revenue share or collective budget.",
+   "His row on the NIL desk says \"Off the payroll\" instead of a money box.",
+   "Leaving him at $0 no longer reads as a lowball, and he no longer counts as underpaid."
+  ],
+  "h": "3774d0f8bafb",
+  "look": "the NIL desk's money left on the first morning of a college save.",
+  "players": true,
+  "title": "Free NIL money from players out of eligibility at once",
+  "tldr": "A player with no eligibility left now comes off your NIL books at once, so his money is free for recruits and transfers from the first day of a new save."
+ },
+ "1135": {
+  "auto": false,
+  "bullets": [
+   "A coach with no record is taken at his word.",
+   "A broken-promise record and a player's low trust in you bring doubt back.",
+   "A promise that doesn't fit what he sees, like a start when he's clearly behind, is still doubted.",
+   "Promises to your staff and your boss follow the same rules."
+  ],
+  "h": "d4958c9079f8",
+  "look": "promise a backup real snaps in your first week, and watch how he takes it.",
+  "players": true,
+  "title": "Promises believed in good faith",
+  "tldr": "Your word means something again. Players, recruits and staff take a new coach's promise in good faith, and they doubt it when you've earned it."
+ },
+ "1136": {
+  "auto": false,
+  "bullets": [
+   "\"Heard as\" names a repeated promise instead of dropping it.",
+   "A promise the game can't hold you to says why: no offer out yet, a different promise already made, or said by message.",
+   "Repeating a promise to your own player no longer restarts it as a new promise."
+  ],
+  "h": "5a2d5000e571",
+  "look": "tell a transfer \"you'll start\" twice in one call.",
+  "players": true,
+  "title": "A promise said again is the one he holds, and Heard as says so",
+  "tldr": "Saying a promise twice now reads as a promise you've already made, and the player answers like someone who has heard it before."
+ },
+ "1137": {
+  "auto": false,
+  "bullets": [
+   "A teammate who hasn't played yet is judged by what players of his stars showed in their first season.",
+   "A teammate who sat last season is judged by the last season he played.",
+   "Starting promises to transfers are weighed against the starter they can actually see."
+  ],
+  "h": "b9758e547afb",
+  "look": "promise a transfer a start at a spot where your starter is an untested young player.",
+  "players": true,
+  "title": "Read a man who hasn't played by what shows, never his ratings",
+  "tldr": "Transfers now size up your roster the way they really could, from game film and recruiting stars, not from ratings nobody outside your building can see."
+ },
+ "1138": {
+  "auto": false,
+  "bullets": [
+   "A transfer who doubts a starting job points to how he played last season against your starters, or your staff's name on the trail.",
+   "Your own players name what holds them back: trust, a promise you broke to a teammate, the man ahead of them, a hot seat or a promise with nothing specific in it.",
+   "Nobody asks to see a depth chart any more."
+  ],
+  "h": "29f785c00219",
+  "look": "promise a transfer a starting job on a call, then promise your backup a start.",
+  "players": true,
+  "title": "Doubt carries its real reason to the voice",
+  "tldr": "When a player, recruit or transfer doubts your promise, he now tells you the real reason."
+ },
+ "1139": {
+  "auto": true,
+  "bullets": [],
+  "h": "a0ad766c2451",
+  "look": "",
+  "players": true,
+  "title": "Record Cain's yes: head searches weigh head coaching experience",
+  "tldr": "Records Cain's answer to the searches-that-read-interest report (PR 1047)."
+ },
+ "1140": {
+  "auto": false,
+  "bullets": [
+   "The player who speaks for the room says whether the team believes you, is split, or doubts you.",
+   "It comes from each player's own belief in your word, the same as in a one-on-one.",
+   "When some hold back, he says the reason heard most in the room.",
+   "\"Heard as\" names the promise you made to the room."
+  ],
+  "h": "d1ec436b7d5d",
+  "look": "promise the team something in a team meeting, with a good and a bad record for keeping your word.",
+  "players": true,
+  "title": "A room takes a promise man by man and says its real take",
+  "tldr": "When you make a promise to the whole team, the room now answers with how it really takes your word."
+ },
+ "1141": {
+  "auto": true,
+  "bullets": [],
+  "h": "7ec28e27130b",
+  "look": "",
+  "players": true,
+  "title": "GAPS: a room's doubt in a promise shows only in its spokesman's words",
+  "tldr": "One GAPS entry from PR 1140 (the room's take on a promise): the room's body language doesn't read each man's belief yet."
+ },
+ "1142": {
+  "auto": false,
+  "bullets": [
+   "College and NFL head searches weigh each man's record as a head coach.",
+   "More new college head coaches come from head jobs, as in real football.",
+   "A record at a smaller level counts for less with a bigger school.",
+   "A winning head coach at a smaller school is first in line for a bigger job."
+  ],
+  "h": "218bf83a9840",
+  "look": "the coaching carousel news after the regular season.",
+  "players": true,
+  "title": "Head searches weigh each man's record as a head coach",
+  "tldr": "Head coaching searches now value men who have run a program and won. A winning head coach gets the call before a hot coordinator."
+ },
+ "1143": {
+  "auto": false,
+  "bullets": [
+   "He says hello and waits for you instead of opening with his own agenda.",
+   "The news he heard and what he wants from you come up when you give him room, or as the talk winds down.",
+   "His answers follow what you actually said, not what he was going to bring up."
+  ],
+  "h": "04354be2e211",
+  "look": "call a recruit and type your first line.",
+  "players": true,
+  "title": "A recruit you call answers the call and lets you lead",
+  "tldr": "When you call a recruit or a transfer, he answers the phone and lets you lead the talk."
+ },
+ "1144": {
+  "auto": false,
+  "bullets": [
+   "A new career is saved right away under your name, team and season.",
+   "Save and ⌘S write your career's own save, even after you loaded the autosave.",
+   "Save as a new save with ⇧⌘S or Shift-click on Save.",
+   "Each career has its own autosave, and \"Autosave\" names stay the autosave's."
+  ],
+  "h": "8827fe7df32e",
+  "look": "start a career, play a few days, save, then load the autosave and save again: your own save is updated and the autosave is left alone.",
+  "players": true,
+  "title": "Save writes the career's own save; the autosave never takes it over",
+  "tldr": "Your career now has its own save from day one, and Save always writes it. The autosave keeps a file of its own and is never written over by hand."
+ },
+ "1146": {
+  "auto": false,
+  "bullets": [
+   "\"Yrs left\" on the NIL screen now counts the July paydays he has left, so a last-season senior reads 0 beside \"Off the payroll\".",
+   "The same count is used on the cap screen's roster."
+  ],
+  "h": "c5ad00cbb957",
+  "look": "NIL screen, Yrs left column, in the fall of a player's last season.",
+  "players": true,
+  "title": "NIL screen: no years left for a man out of eligibility",
+  "tldr": "The NIL screen no longer shows a year left for a player who is out of eligibility."
+ },
  "318": {
   "auto": true,
   "bullets": [],

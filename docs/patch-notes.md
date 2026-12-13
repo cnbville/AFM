@@ -8,6 +8,69 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1005 (13 Dec, shipped): a recruit you call answers the call and lets you lead (PR #1143), NIL screen: no years left for a man out of eligibility (PR #1146), save writes the career's own save; the autosave never takes it over (PR #1144)
+**TLDR:** 3 changes ship together. When you call a recruit or a transfer, he answers the phone and lets you lead the talk. The NIL screen no longer shows a year left for a player who is out of eligibility. Plus 1 more below.
+- A recruit you call answers the call and lets you lead (PR #1143): When you call a recruit or a transfer, he answers the phone and lets you lead the talk.
+- He says hello and waits for you instead of opening with his own agenda. (PR #1143)
+- The news he heard and what he wants from you come up when you give him room, or as the talk winds down. (PR #1143)
+- His answers follow what you actually said, not what he was going to bring up. (PR #1143)
+- NIL screen: no years left for a man out of eligibility (PR #1146): The NIL screen no longer shows a year left for a player who is out of eligibility.
+- "Yrs left" on the NIL screen now counts the July paydays he has left, so a last-season senior reads 0 beside "Off the payroll". (PR #1146)
+- The same count is used on the cap screen's roster. (PR #1146)
+- Save writes the career's own save; the autosave never takes it over (PR #1144): Your career now has its own save from day one, and Save always writes it. The autosave keeps a file of its own and is never written over by hand.
+- A new career is saved right away under your name, team and season. (PR #1144)
+- Save and ⌘S write your career's own save, even after you loaded the autosave. (PR #1144)
+- Save as a new save with ⇧⌘S or Shift-click on Save. (PR #1144)
+- Each career has its own autosave, and "Autosave" names stay the autosave's. (PR #1144)
+- Look at: call a recruit and type your first line. (PR #1143) NIL screen, Yrs left column, in the fall of a player's last season. (PR #1146) start a career, play a few days, save, then load the autosave and save again: your own save is updated and the autosave is left alone. (PR #1144)
+
+## 0.2.1002 (13 Dec, shipped): head searches weigh each man's record as a head coach (PR #1142)
+**TLDR:** Head coaching searches now value men who have run a program and won. A winning head coach gets the call before a hot coordinator.
+- College and NFL head searches weigh each man's record as a head coach. (PR #1142)
+- More new college head coaches come from head jobs, as in real football. (PR #1142)
+- A record at a smaller level counts for less with a bigger school. (PR #1142)
+- A winning head coach at a smaller school is first in line for a bigger job. (PR #1142)
+- Look at: the coaching carousel news after the regular season. (PR #1142)
+- Docs and tooling merged too, no game change: GAPS: a room's doubt in a promise shows only in its spokesman's words (PR #1141).
+
+## 0.2.1001 (13 Dec, shipped): a room takes a promise man by man and says its real take (PR #1140)
+**TLDR:** When you make a promise to the whole team, the room now answers with how it really takes your word.
+- The player who speaks for the room says whether the team believes you, is split, or doubts you. (PR #1140)
+- It comes from each player's own belief in your word, the same as in a one-on-one. (PR #1140)
+- When some hold back, he says the reason heard most in the room. (PR #1140)
+- "Heard as" names the promise you made to the room. (PR #1140)
+- Look at: promise the team something in a team meeting, with a good and a bad record for keeping your word. (PR #1140)
+- Docs and tooling merged too, no game change: Record Cain's yes: head searches weigh head coaching experience (PR #1139).
+
+## 0.2.1000 (13 Dec, shipped): players out of eligibility in red, seasons left from the next season (PR #1133), promises believed in good faith (PR #1135), a promise said again is the one he holds, and Heard as says so (PR #1136), and 3 more
+**TLDR:** 6 changes ship together. Players who have used up their college eligibility now show their class in red, so on day one of a new save you can tell a redshirt senior with a year left from a man who is done. Your word means something again. Players, recruits and staff take a new coach's promise in good faith, and they doubt it when you've earned it. Plus 4 more below.
+- Players out of eligibility in red, seasons left from the next season (PR #1133): Players who have used up their college eligibility now show their class in red, so on day one of a new save you can tell a redshirt senior with a year left from a man who is done.
+- A player with no eligibility left has his class in red on the Squad, depth charts, Training, Eligibility, his player page and the team page. (PR #1133)
+- Seasons left are right from the first morning of a new save, 31 December or 1 January. (PR #1133)
+- The Squad says "No eligibility left" under such a player's years. (PR #1133)
+- Promises believed in good faith (PR #1135): Your word means something again. Players, recruits and staff take a new coach's promise in good faith, and they doubt it when you've earned it.
+- A coach with no record is taken at his word. (PR #1135)
+- A broken-promise record and a player's low trust in you bring doubt back. (PR #1135)
+- A promise that doesn't fit what he sees, like a start when he's clearly behind, is still doubted. (PR #1135)
+- Promises to your staff and your boss follow the same rules. (PR #1135)
+- A promise said again is the one he holds, and Heard as says so (PR #1136): Saying a promise twice now reads as a promise you've already made, and the player answers like someone who has heard it before.
+- "Heard as" names a repeated promise instead of dropping it. (PR #1136)
+- A promise the game can't hold you to says why: no offer out yet, a different promise already made, or said by message. (PR #1136)
+- Repeating a promise to your own player no longer restarts it as a new promise. (PR #1136)
+- Free NIL money from players out of eligibility at once (PR #1134): A player with no eligibility left now comes off your NIL books at once, so his money is free for recruits and transfers from the first day of a new save.
+- A player out of eligibility holds no room in your revenue share or collective budget. (PR #1134)
+- His row on the NIL desk says "Off the payroll" instead of a money box. (PR #1134)
+- Leaving him at $0 no longer reads as a lowball, and he no longer counts as underpaid. (PR #1134)
+- Doubt carries its real reason to the voice (PR #1138): When a player, recruit or transfer doubts your promise, he now tells you the real reason.
+- A transfer who doubts a starting job points to how he played last season against your starters, or your staff's name on the trail. (PR #1138)
+- Your own players name what holds them back: trust, a promise you broke to a teammate, the man ahead of them, a hot seat or a promise with nothing specific in it. (PR #1138)
+- Nobody asks to see a depth chart any more. (PR #1138)
+- Read a man who hasn't played by what shows, never his ratings (PR #1137): Transfers now size up your roster the way they really could, from game film and recruiting stars, not from ratings nobody outside your building can see.
+- A teammate who hasn't played yet is judged by what players of his stars showed in their first season. (PR #1137)
+- A teammate who sat last season is judged by the last season he played. (PR #1137)
+- Starting promises to transfers are weighed against the starter they can actually see. (PR #1137)
+- Look at: the Squad on the first morning of a new college save. (PR #1133) promise a backup real snaps in your first week, and watch how he takes it. (PR #1135) tell a transfer "you'll start" twice in one call. (PR #1136)
+
 ## 0.2.994 (13 Dec, shipped): promises keep their season and condition; "stay and you get X" is a deal (PR #1131)
 **TLDR:** Promises in a talk now keep the season you meant and the condition you set. "Stay and you'll start next year" is heard as a deal he weighs, not a threat.
 - "Next season" said in January means the season after the one coming, not the one ahead. (PR #1131)
