@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1005", date: "13 Dec", title: "Save writes the career's own save; the autosave never takes it over and 2 more",
+    notes: [
+      "When you call a recruit or a transfer, he answers the phone and lets you lead the talk.",
+      "He says hello and waits for you instead of opening with his own agenda.",
+      "The news he heard and what he wants from you come up when you give him room, or as the talk winds down.",
+      "His answers follow what you actually said, not what he was going to bring up.",
+      "The NIL screen no longer shows a year left for a player who is out of eligibility.",
+      "\"Yrs left\" on the NIL screen now counts the July paydays he has left, so a last-season senior reads 0 beside \"Off the payroll\".",
+    ],
+  },
+  {
     v: "0.2.1002", date: "13 Dec", title: "Head searches weigh each man's record as a head coach",
     notes: [
       "Head coaching searches now value men who have run a program and won. A winning head coach gets the call before a hot coordinator.",
