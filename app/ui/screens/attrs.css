@@ -118,3 +118,12 @@
 .at-zoom .zx span { position: absolute; top: 3px; transform: translateX(-50%); font-size: 10.5px; color: var(--fg3); font-variant-numeric: tabular-nums; }
 .at-zoom .zx u { position: absolute; top: -4px; width: 1px; height: 4px; background: var(--fg3); opacity: .6; }
 .at-brief .hint::first-letter { text-transform: uppercase; }
+
+/* The truth switch (app.js, truthHtml "bar"): the true mark on the track,
+   a faint run to his ceiling and a tick at his limit, in place of the read. */
+body.truth .at-tr:has(> .at-tn) > .fill, body.truth .at-tr:has(> .at-tn) > .pill, body.truth .at-tr:has(> .at-tn) > .own, body.truth .at-tr:has(> .at-tn) > .oth { display: none; }
+body.truth .at-num:has(> .truth-v) > :not(.truth-only) { display: none; }
+.at-tr .at-tf { position: absolute; top: 6px; left: 0; height: 6px; border-radius: 6px 0 0 6px; background: var(--fill-2); }
+.at-tr .at-tn { position: absolute; top: 4px; height: 10px; width: 3px; border-radius: 2px; }
+.at-tr .at-tc { position: absolute; top: 6px; height: 6px; border-radius: 6px; background: var(--gold); opacity: .35; }
+.at-tr .at-tl { position: absolute; top: 2px; height: 14px; width: 2px; margin-left: -1px; background: var(--fg2); }

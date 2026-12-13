@@ -12,7 +12,10 @@
 //! switches; a save that had it on loads with sandbox mode on and only that
 //! switch lifted (`after_load`).
 
+use crate::attributes::Attributes;
 use crate::calendar::Date;
+use crate::player::Player;
+use crate::positions::{Position, overall_for};
 
 use super::World;
 
@@ -48,10 +51,15 @@ pub enum Switch {
     PracticeRules,
     /// Nothing ends your job (the no-fire override).
     NoFire,
+    /// See the truth (Cain, 2026-12-13): every read of a player carries the
+    /// truth behind it, his ratings, ceilings, limits and hidden makeup, so
+    /// the player page's switch can show it in place of the reads. Only
+    /// your screens read it (`World::truth`); nothing in the world does.
+    Truth,
 }
 
 impl Switch {
-    pub const ALL: [Switch; 12] = [
+    pub const ALL: [Switch; 13] = [
         Switch::FilmHours,
         Switch::FreshEye,
         Switch::YourHours,
@@ -64,6 +72,7 @@ impl Switch {
         Switch::SalaryCap,
         Switch::PracticeRules,
         Switch::NoFire,
+        Switch::Truth,
     ];
 
     pub fn key(self) -> &'static str {
@@ -80,6 +89,7 @@ impl Switch {
             Switch::SalaryCap => "salary_cap",
             Switch::PracticeRules => "practice_rules",
             Switch::NoFire => "no_fire",
+            Switch::Truth => "truth",
         }
     }
 
@@ -102,6 +112,7 @@ impl Switch {
             Switch::SalaryCap => "Salary cap",
             Switch::PracticeRules => "Practice rules",
             Switch::NoFire => "No-fire",
+            Switch::Truth => "See the truth",
         }
     }
 
@@ -138,6 +149,9 @@ impl Switch {
                 "Any week or template you write saves, and as head coach it runs as written and nobody opens a case."
             }
             Switch::NoFire => "Nothing ends your job. Your inbox still says each time it would have.",
+            Switch::Truth => {
+                "The player page's Truth switch shows every player as he really is: exact ratings for every read, his ceilings and limits, his knacks, aptitude, bloom and hidden makeup, and his grown height and weight. Flip it as often as you like; the world and the AI never see it."
+            }
         }
     }
 
@@ -148,6 +162,7 @@ impl Switch {
             Switch::NilBudget | Switch::NilGo | Switch::Money | Switch::SalaryCap => "Money",
             Switch::ContactRules | Switch::RosterLimits | Switch::PracticeRules => "Rules",
             Switch::NoFire => "Your job",
+            Switch::Truth => "What you see",
         }
     }
 }
@@ -190,6 +205,19 @@ impl World {
         self.career.as_ref().is_some_and(|k| k.sandbox.lifts(s))
     }
 
+    /// The truth switch is lifted: your screens may carry the truth beside
+    /// every read (sandbox mode on and `Switch::Truth` lifted).
+    pub fn truth_on(&self) -> bool {
+        self.sandbox(Switch::Truth)
+    }
+
+    /// The truth behind a player's reads, only while the truth switch is
+    /// lifted (None otherwise): the one door the game has to his hidden
+    /// ceilings, which stay hidden everywhere else.
+    pub fn truth<'a>(&self, p: &'a Player) -> Option<Truth<'a>> {
+        self.truth_on().then_some(Truth(p))
+    }
+
     /// Turns sandbox mode on or off. The first time it goes on, the career
     /// is marked for good and every switch is lifted; you turn single ones
     /// off after that.
@@ -228,6 +256,30 @@ impl World {
         if k.no_fire {
             k.no_fire_since.get_or_insert(today);
         }
+    }
+}
+
+/// The truth behind one player's reads (`World::truth`): what the reads
+/// read. Everything else hidden about him (knacks, limits, bloom, aptitude,
+/// makeup, the grown body) is already on `Player` for the engine's own use.
+#[derive(Clone, Copy)]
+pub struct Truth<'a>(&'a Player);
+
+impl Truth<'_> {
+    /// His ceiling in each attribute today: where everyday growth takes it.
+    pub fn ceilings(&self) -> &Attributes {
+        &self.0.ceilings
+    }
+
+    /// His potential at his position: his overall with every attribute at
+    /// its ceiling.
+    pub fn potential(&self) -> f64 {
+        self.0.potential()
+    }
+
+    /// His potential at another position.
+    pub fn potential_at(&self, pos: Position) -> f64 {
+        overall_for(pos, &self.0.ceilings)
     }
 }
 

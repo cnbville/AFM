@@ -156,3 +156,24 @@ fn the_nil_budget_lifts_for_your_program_only() {
     w.set_sandbox_switch(Switch::NilGo, false);
     assert_eq!(crate::world::recruiting::nil_go_free(&w), None);
 }
+
+/// The truth switch (Cain, 2026-12-13): the one door to a player's hidden
+/// ceilings stays shut until it is lifted, lifting it marks the career, and
+/// it shuts again with sandbox mode off.
+#[test]
+fn the_truth_door_opens_only_with_the_truth_switch() {
+    let (mut w, _) = college();
+    w.add_class_aged(15);
+    let k = (0..w.people.len()).find(|&i| w.people[i].stage == crate::world::Stage::HighSchool).unwrap();
+    assert!(!w.truth_on() && w.truth(&w.people[k].player).is_none());
+    w.set_sandbox_switch(Switch::Truth, true);
+    let b = &w.career.as_ref().unwrap().sandbox;
+    assert!(b.on && b.since.is_some(), "lifting it marks the career");
+    let p = &w.people[k].player;
+    let t = w.truth(p).expect("open with the switch lifted");
+    assert_eq!(t.potential(), p.potential());
+    assert_eq!(t.potential_at(p.position), p.potential());
+    assert!(crate::attributes::Attr::ALL.iter().all(|&a| t.ceilings().get(a) == p.ceilings.get(a)));
+    w.set_sandbox(false);
+    assert!(!w.truth_on() && w.truth(&w.people[k].player).is_none(), "shut with sandbox mode off");
+}

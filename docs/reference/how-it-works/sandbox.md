@@ -1,6 +1,6 @@
 # Sandbox mode: how it works today
 
-Checked against main at 1831b94 on 2026-11-08 (the sandbox mode lane).
+Checked against main at 1831b94 on 2026-11-08 (the sandbox mode lane), and at 19b7e19 on 2026-12-13 (the truth switch).
 
 ## Quick answers
 
@@ -43,6 +43,15 @@ Each switch has a key (saved by name, so a save never fails over one), a label, 
 
 - No-fire (`no_fire`): nothing ends your job, and your inbox says each time it would have (`front_office/market.rs`, `spared`).
 
+### What you see
+
+- See the truth (`truth`, Cain 2026-12-13): every read of a player can show the truth behind it. While it is lifted, the game carries the truth beside every read (`World::truth_on`; `crates/afm-game/src/truth.rs`), and the Truth switch on the player page (and under the Sandbox badge in the sidebar) shows it in place of the reads on every screen. The first click on a career that never lifted it asks, lifts it and marks the career; after that a click only flips the class `truth` on the page's body, with no call to the game, so it flips as fast as you can click (`app/ui/app.js`, `truthFlip`, `truthPaint`). Whether it shows is kept on that computer.
+- What a read becomes: a range (`range`, `yourRange`) shows his true number with a mark on the bar, a faint run up to his ceiling and a tick at his limit ("74→82|88": now, ceiling, limit). His overall shows now and his potential at his position; a position's read the same at that position; a tendency its true value. The Attributes tab's rows show the same on their track. A potential word (the read card, the Outlook column, the hunt, the college desk's files) shows "Ceiling 84".
+- Where the truth comes from: one door in the engine, `World::truth` (`world/sandbox.rs`, `Truth`), which opens only while the switch is lifted and gives his ceilings and potential; the rest (knacks, limits, bloom, aptitude, makeup, the grown body) is on `Player`. Nothing in the world, your staff or the AI reads it.
+- How the screens get it: the player page's `profile` brings his whole truth (`truth::full`); every other screen draws first and then asks once for every player on it (`sandbox_truth {ids}`, `truth::brief`), kept for the day (`TRUTH` in `app.js`, cleared when the date or the clock moves). A range drawn while his truth is kept carries it at once.
+- The player page's truth panel (Overview, `truthPanel` in `core.js`): his overall now and potential, bloom, aptitude, his overall now and ceiling at his five best positions, his body now and grown (height, weight, frame weight, arms, hands, wingspan; the hero's size line becomes his grown size), his six technique knacks and his body knack, his skill and body projects and clicks, every skill with a limit (now, ceiling, limit, room), his makeup (work ethic, coachability, competitiveness, love of the game and the eight traits with aura), consistency, temperament, recovery, injury proneness, longevity and wear, his flaws and tools with their severity, and his Dynamic Links now and grown.
+- What it does not change yet: sorting a table still sorts by the reads, and lines the game writes as text ("62-70" in a memo or a help card) stay reads. Coaches' rating reads stay ranges.
+
 ## What it does not lift
 
 - Calendar windows that later processing needs: NIL before July 2021, tenders and tag withdrawals after the league year, the fifth-year option deadline, redshirts after January 2, practice squads before the cutdown, trades outside the trade window, and visits outside the football year.
@@ -52,7 +61,8 @@ Each switch has a key (saved by name, so a save never fails over one), a label, 
 ## Commands
 
 - `sandbox`: on, the mark, each switch with whether it is lifted, today and the jump's limit (`crates/afm-game/src/lane_core.rs`, `sandbox`).
-- `sandbox_set {on}`, `sandbox_switch {key, on}` (lifting one turns sandbox mode on), `sandbox_jump {until: "YYYY-MM-DD"}` or `{days}`.
+- `sandbox_set {on}`, `sandbox_switch {key, on}` (lifting one turns sandbox mode on), `sandbox_jump {until: "YYYY-MM-DD"}` or `{days}`. Both answer with `truth`, whether the truth switch is lifted; `status` carries it too.
+- `sandbox_truth {ids}`: each player's truth by id (`truth::brief`: `ovr`, `pot`, `at` by position, `a` by attribute key as now, ceiling and limit, `tend` by place), empty while the truth switch is down.
 - `no_fire` and `no_fire_set {on}` still work: they are the no-fire switch.
 
 ## Where the knobs are
