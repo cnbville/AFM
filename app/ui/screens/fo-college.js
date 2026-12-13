@@ -653,9 +653,9 @@ screens.portal_file = async (a) => {
   const [c1, c2] = f.colors || ["#444", "#222"];
   const schools = f.schools.length
     ? f.schools.map((s) => `<div class="fc-school ${s.yours ? "yours" : ""}"><span class="fc-n">${s.n}</span>${mark(s.team, 28)}<span><b>${teamLink(s.team)}</b><small>${esc(s.status)}</small></span>${s.pill ? `<span class="st-pill good">${esc(s.pill)}</span>` : ""}</div>`).join("")
-    : stEmpty("", f.shopping ? "Nobody has a place for him yet." : "He isn't shopping.");
+    : stEmpty("", f.shopping ? "Nobody has a place for him yet." : f.entering ? "He hasn't entered yet." : "He isn't shopping.", f.entering ? "No school may call him until his day: until then a call is tampering." : "");
   const read = `<div class="fc-read"><div><span class="l7-pair">${range(f.read, null, { p: f.id, k: "ovr" })}${yourRange(f.yours, undefined, { p: f.id, k: "ovr" })}</span></div><div><b>${truthSwap(fcPot(f.pot), f.id, "pot")}</b>${f.pot ? `<small class="sub">How sure: ${esc(words(f.pot.sure))}</small>` : ""}</div></div>
-    <small class="sub">Read by ${esc(f.reader)}${f.reader_role ? `, your ${esc(f.reader_role)}` : ""}, from his college tape.</small>`;
+    <small class="sub">${f.read ? "Read by" : "Not seen yet. Read once his film is watched by"} ${esc(f.reader)}${f.reader_role ? `, your ${esc(f.reader_role)}` : ""}, from his college tape.</small>`;
   const next = (f.visits || []).find((v) => v.state === "Set");
   const left = `<div class="st-room fc-idroom" style="--accent:${c1};--accent-2:${c2}"><i></i><i></i><i></i>
       <div class="fc-id">
@@ -663,7 +663,7 @@ screens.portal_file = async (a) => {
         <h2>${playerLink(f.id, f.name, "Recruiting")}</h2>
         <div><b>${f.from ? teamLink(f.from) : ""}</b>${f.division ? ` <small>${esc(f.division)}</small>` : ""}<div class="fc-town">${esc(f.town)} · ${esc(f.cls)}</div></div>
         <div class="fc-pills"><span class="st-pill">${esc(f.pos)}</span><span class="st-pill">${f.stars ? `${f.stars}★ out of high school` : "Unranked"}</span>${f.role ? `<span class="st-pill">${esc(f.role)}</span>` : ""}${f.sits ? '<span class="st-pill gold">Sits a year with you</span>' : ""}</div>
-        <dl class="fc-idkv">${f.why ? `<dt>Why he left</dt><dd>${esc(fcCap(f.why))}</dd>` : ""}${f.entered ? `<dt>Entered</dt><dd>${esc(f.entered)}</dd>` : ""}${f.decide ? `<dt>Decides</dt><dd>${esc(f.decide)}${f.days != null ? ` · ${esc(fcIn(f.days))}` : ""}</dd>` : ""}<dt>From campus</dt><dd>${Math.round(f.miles)} miles from home</dd></dl>
+        <dl class="fc-idkv">${f.why ? `<dt>${f.entering ? "Why he is leaving" : "Why he left"}</dt><dd>${esc(fcCap(f.why))}</dd>` : ""}${f.entered ? `<dt>Entered</dt><dd>${esc(f.entered)}</dd>` : ""}${f.decide ? `<dt>Decides</dt><dd>${esc(f.decide)}${f.days != null ? ` · ${esc(fcIn(f.days))}` : ""}</dd>` : ""}<dt>From campus</dt><dd>${Math.round(f.miles)} miles from home</dd></dl>
         <div class="fc-meas"><b class="st-cond">${esc(f.ht)}</b><span>Height</span><b class="st-cond">${esc(f.wt)}</b><span>Weight, lbs</span><b class="st-cond">${f.left}</b><span>${f.left === 1 ? "Season left" : "Seasons left"}</span></div>
       </div></div>`;
   const mid = `<div class="fc-mid">
@@ -676,7 +676,7 @@ screens.portal_file = async (a) => {
   const right = `<div class="fc-right">${fcPortalMoves(f)}${fcPortalVisits(f)}</div>`;
   const talks = f.talks.length
     ? `<div class="items">${f.talks.map((t) => `<div class="item"><span class="when">${esc(t.date)}</span><span><b>${esc(t.place)}</b> · sold ${esc(t.pitch.toLowerCase())}<br><small class="sub">${esc(t.how)}</small></span></div>`).join("")}</div>`
-    : stEmpty("", "You haven't talked to him yet.", "Every staff with a place for him has called.");
+    : stEmpty("", "You haven't talked to him yet.", f.shopping ? "Every staff with a place for him has called." : f.entering ? "Nobody may call him before he enters." : "");
   const visits = f.visits.length
     ? `<div class="items">${f.visits.map((v) => `<div class="item"><span class="when">${esc(v.date)}</span><span><b>${esc(v.kind)}</b> · ${esc(v.state)}${v.note ? `<br><small class="sub">${esc(v.note)}</small>` : ""}</span></div>`).join("")}</div>`
     : stEmpty("", "He hasn't been on your campus.");
@@ -836,7 +836,7 @@ screens.portal_desk = async () => {
       { k: "why", t: "Why he left", l: true, wrap: true, div: true },
       { k: "days", t: "Decides", tip: "When he means to choose", f: (r) => `<span title="${esc(fcIn(r.days))}">${esc(r.decide || "")}</span>` },
       { k: "sits", t: "", l: true, v: (r) => (r.sits ? 1 : 0), f: (r) => (r.sits ? '<span class="st-pill gold" title="He would sit out a season with you">Sits a year</span>' : "") },
-      { k: "offered", t: "Your offer", l: true, div: true, v: (r) => (r.offered ? 1 : 0), f: (r) => (r.committed ? '<span class="st-pill good">Told you yes</span>' : r.offered ? `<span class="fc-rowacts"><span class="st-pill good">Offered</span>${nilIn(r)}<button class="st-btn small primary fc-save" data-fc="poffer" data-id="${r.id}" data-fcsave hidden>Change</button><button class="st-btn small glass" data-fc="ppull" data-id="${r.id}">Pull</button></span>` : `<span class="fc-rowacts">${nilIn(r)}<button class="st-btn small primary" data-fc="poffer" data-id="${r.id}">Offer</button></span>`) },
+      { k: "offered", t: "Your offer", l: true, div: true, v: (r) => (r.offered ? 1 : 0), f: (r) => (r.committed ? '<span class="st-pill good">Told you yes</span>' : !r.open ? `<span class="sub" title="Until his day, an offer is tampering">Enters ${esc(r.entered)}</span>` : r.offered ? `<span class="fc-rowacts"><span class="st-pill good">Offered</span>${nilIn(r)}<button class="st-btn small primary fc-save" data-fc="poffer" data-id="${r.id}" data-fcsave hidden>Change</button><button class="st-btn small glass" data-fc="ppull" data-id="${r.id}">Pull</button></span>` : `<span class="fc-rowacts">${nilIn(r)}<button class="st-btn small primary" data-fc="poffer" data-id="${r.id}">Offer</button></span>`) },
     ];
     // The groups are the strip's: OL, DL and DB, and the specialists (the game takes them as one choice).
     const posSel = stMenu('data-fcf2="pos" aria-label="Position"', [["ALL", "Every position"], { group: "Positions", items: POS }, { group: "Groups", items: ["OL", "DL", "DB", "Specialists"] }], k.pos);

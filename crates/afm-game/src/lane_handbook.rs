@@ -2071,8 +2071,11 @@ fn live_recruiting(w: &World, t: TeamRef) -> Option<Value> {
 /// Portal and NIL: your players in the portal.
 fn live_portal(w: &World, t: TeamRef) -> Option<Value> {
     let TeamRef::College(p) = t else { return None };
-    let n =
-        w.people.iter().filter(|x| x.stage == Stage::College && x.college == Some(p) && x.cal.portal.is_some()).count();
+    let n = w
+        .people
+        .iter()
+        .filter(|x| x.stage == Stage::College && x.college == Some(p) && x.cal.portal.is_some_and(|e| e.open(w.today)))
+        .count();
     let ys = ys_for(w, w.today);
     Some(json!({ "big": n.to_string(), "when": "in the portal today", "lines": [format!(
         "{} from your roster {} in the portal. This season's window runs {} to {}.",

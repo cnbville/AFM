@@ -621,6 +621,20 @@ pub(crate) fn hometown(w: &World, p: &Person) -> String {
     }
 }
 
+/// Where a man who is leaving through the portal stands today: in it once
+/// his day has come, else entering after his team's playoff run or on his
+/// day (`PortalEntry::open`). Every label that names a man in the portal
+/// reads this, so no screen calls him in it before he is.
+pub(crate) fn portal_words(e: afm_engine::world::PortalEntry, today: afm_engine::calendar::Date) -> String {
+    if e.open(today) {
+        "In the portal".into()
+    } else if e.on_hold() {
+        "Enters the portal after his season".into()
+    } else {
+        format!("Enters the portal {}", afm_engine::calendar::day_text(e.entered))
+    }
+}
+
 pub(crate) fn status_text(w: &World, p: &Person) -> String {
     // Your players hurt in practice or on the non-football list.
     let hurt =
@@ -657,8 +671,8 @@ pub(crate) fn status_text(w: &World, p: &Person) -> String {
         }
         return hurt.unwrap_or_else(|| s.to_string());
     }
-    if p.cal.portal.is_some() {
-        return "In the portal".into();
+    if let Some(e) = p.cal.portal {
+        return portal_words(e, w.today);
     }
     if p.cal.trouble {
         return "Suspended".into();

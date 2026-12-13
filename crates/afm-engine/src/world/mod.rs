@@ -477,6 +477,15 @@ impl PortalEntry {
     pub fn on_hold(&self) -> bool {
         self.held && self.entered >= recruiting::HELD
     }
+
+    /// In the portal on `today`: his day has come and no playoff run holds
+    /// him. Before that the entry is his word that he will go: schools may
+    /// not call him and no screen calls him "in the portal" (Cain
+    /// 2026-12-13: a man named in the portal whose file said his team was
+    /// still playing).
+    pub fn open(&self, today: crate::calendar::Date) -> bool {
+        !self.on_hold() && self.entered <= today
+    }
 }
 
 /// A person's calendar state (section 4). Per-season flags reset at his

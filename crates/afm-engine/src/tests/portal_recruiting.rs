@@ -258,11 +258,15 @@ fn a_playoff_teams_entrant_takes_your_call_once_his_team_is_out() {
     assert!(said.contains("his team is still playing"), "{said}");
     assert!(portal::race(&w, i).is_empty());
     let left = desk::budget(&w, mine).left.max(0.0);
-    let _ = desk::portal_offer(&mut w, id, Some(left.min(4.0e6)), None);
+    let said = desk::portal_offer(&mut w, id, Some(left.min(4.0e6)), None).unwrap_err();
+    assert!(said.contains("tampering"), "an offer before his day is tampering: {said}");
     assert!(
         w.front_office.college.portal.iter().find(|t| t.id == id).is_none_or(|t| t.committed.is_none()),
         "he says nothing until his team is out"
     );
+    // Not in the portal yet, so the quiet word is still the only way to him.
+    assert!(!w.people[i].cal.portal.unwrap().open(w.today));
+    assert_ne!(desk::portal_contact(&mut w, id).err().as_deref(), Some("He's in the portal: you may call him openly."));
 }
 
 /// Where you stand (Cain 2026-11-14): a transfer's reasons at each program
