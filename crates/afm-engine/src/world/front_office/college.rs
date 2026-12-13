@@ -3878,7 +3878,9 @@ pub fn portal_offer(w: &mut World, id: u32, nil: Option<f64>, coll: Option<f64>)
     // Your offer stands while your staff works the rest of the portal (SC6).
     super::program(w).ok_or("You have no college job.")?;
     let i = super::index_of(w, id).ok_or("No such player.")?;
-    if w.people[i].cal.portal.is_none() {
+    // His word that he will go is not his entry: until his day, held for
+    // his team's playoff run or not, an offer is tampering too.
+    if !w.people[i].cal.portal.is_some_and(|e| e.open(w.today)) {
         return Err("He isn't in the portal: an offer before he enters is tampering. Reach out quietly instead.".into());
     }
     let j = super::program(w).ok_or("You have no college job.")?;
@@ -3968,7 +3970,7 @@ pub fn portal_forget(w: &mut World, id: u32) -> Result<String, String> {
 pub fn portal_contact(w: &mut World, id: u32) -> Result<String, String> {
     let j = super::program(w).ok_or("You have no college job.")?;
     let i = super::index_of(w, id).ok_or("No such player.")?;
-    if w.people[i].cal.portal.is_some() {
+    if w.people[i].cal.portal.is_some_and(|e| e.open(w.today)) {
         return Err("He's in the portal: you may call him openly.".into());
     }
     if w.front_office.college.portal.iter().any(|t| t.id == id && t.contacted.is_some() && !t.settled) {

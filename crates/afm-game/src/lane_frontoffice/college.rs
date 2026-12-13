@@ -1712,7 +1712,8 @@ fn portal(w: &World, j: usize, args: &Value) -> Reply {
         if c == j {
             continue;
         }
-        in_portal += 1;
+        // A man whose day hasn't come is listed with it, not counted in.
+        in_portal += usize::from(e.open(today));
         if pos.as_ref().is_some_and(|v| !v.contains(&p.player.position)) {
             continue;
         }
@@ -1739,7 +1740,7 @@ fn portal(w: &World, j: usize, args: &Value) -> Reply {
                 "from": brief(w, c), "division": w.programs[c].division.name(), "cls": views::class_text(w, p),
                 "left": seasons_ahead(w, p, mine_div), "role": p.last_role.map(views::role_words), "read": read.json(),
                 "why": e.why, "entered": day_text(e.entered), "decide": day_text(e.decide_by),
-                "days": today.days_to(e.decide_by).max(0), "held": e.on_hold(),
+                "days": today.days_to(e.decide_by).max(0), "held": e.on_hold(), "open": e.open(today),
                 "offered": t.is_some_and(|t| t.offered.is_some()), "nil": t.and_then(|t| t.nil),
                 "coll": t.and_then(|t| t.nil_coll), "years": t.map_or(0, |t| t.years),
                 "contacted": t.is_some_and(|t| t.contacted.is_some()), "sits": sits,
@@ -1766,14 +1767,14 @@ fn portal(w: &World, j: usize, args: &Value) -> Reply {
         let talk = d.talks.iter().find(|t| t.id == p.player.id);
         let gone = p.cal.portal.is_some() || p.stage == Stage::Declared || done;
         let st = if gone { None } else { seer.read(w, i) };
-        let (risk, tone, rank) = if p.cal.portal.is_some() {
-            ("In the portal", "bad", 0)
+        let (risk, tone, rank) = if let Some(e) = p.cal.portal {
+            (views::portal_words(e, today), "bad", 0)
         } else if p.stage == Stage::Declared {
-            ("Declared for the draft", "", 5)
+            ("Declared for the draft".into(), "", 5)
         } else if done {
-            ("His college football is over", "", 5)
+            ("His college football is over".into(), "", 5)
         } else {
-            st.as_ref().map_or(("Settled", "", 4), |x| (x.word, x.tone, x.rank))
+            st.as_ref().map_or(("Settled".into(), "", 4), |x| (x.word.into(), x.tone, x.rank))
         };
         // What your staff hears: the loudest pull away (else his role at
         // fall camp, the base) and the loudest reason he has to stay.
@@ -1823,9 +1824,10 @@ fn portal(w: &World, j: usize, args: &Value) -> Reply {
         .filter_map(|t| {
             let i = *at.get(&t.id)?;
             let p = &w.people[i];
-            let it = (!t.settled && p.cal.portal.is_some()).then(|| portal_interest(w, j, i, t, &portal::race(w, i)));
-            let status = if p.cal.portal.is_some() {
-                if t.offered.is_some() { "Offered, deciding".to_string() } else { "In the portal".to_string() }
+            let open = p.cal.portal.is_some_and(|e| e.open(w.today));
+            let it = (!t.settled && open).then(|| portal_interest(w, j, i, t, &portal::race(w, i)));
+            let status = if let Some(e) = p.cal.portal {
+                if t.offered.is_some() && open { "Offered, deciding".to_string() } else { views::portal_words(e, w.today) }
             } else if p.college == Some(j) && t.from != j {
                 "Transferred to you".to_string()
             } else if p.college.is_some_and(|c| c != t.from) {
@@ -2001,7 +2003,7 @@ fn portal_file(w: &World, j: usize, args: &Value) -> Reply {
     let e = p.cal.portal;
     let open = e.filter(|e| !e.on_hold());
     let c = p.college;
-    let shopping = e.is_some_and(|e| !e.on_hold() && e.entered <= today) && p.stage == Stage::College;
+    let shopping = e.is_some_and(|e| e.open(today)) && p.stage == Stage::College;
     let race = if shopping { portal::race(w, i) } else { Vec::new() };
     let it = t.filter(|_| shopping).map(|t| portal_interest(w, j, i, t, &race));
     // His top six, and your program where it stands when it is further
@@ -2108,7 +2110,9 @@ fn portal_file(w: &World, j: usize, args: &Value) -> Reply {
         "reader": reader_name(w, j, p.player.position), "reader_role": reader_role(w, j, p.player.position),
     });
     let more = json!({
-        "status": status, "shopping": shopping, "why": e.map(|e| e.why.to_string()),
+        "status": status, "shopping": shopping,
+        // His word is out but his day hasn't come: nobody may call him yet.
+        "entering": e.is_some() && !shopping && p.stage == Stage::College, "why": e.map(|e| e.why.to_string()),
         // A held entrant's dates wait for his team's season to end.
         "entered": open.map(|e| day_text(e.entered)), "decide": open.map(|e| day_text(e.decide_by)),
         "days": open.map(|e| today.days_to(e.decide_by).max(0)), "sits": sits,
