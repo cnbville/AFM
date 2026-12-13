@@ -37,6 +37,7 @@ pub mod courts;
 pub mod dating;
 pub mod develop;
 pub mod dialogue;
+pub mod doubt;
 pub mod facts;
 pub mod fans;
 pub mod finals;

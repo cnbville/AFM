@@ -55,7 +55,9 @@ use crate::calendar::{Date, Loudness};
 use crate::world::World;
 use crate::world::background::Decider;
 use crate::world::folk::claims::{self, Group, Stated, truth::STANDING};
+use crate::world::folk::doubt::{self, Said};
 use crate::world::folk::pitch::{self, Typed, With};
+use crate::world::folk::promise::Hearer;
 use crate::world::folk::pulls::{Ev, Where};
 use crate::world::folk::scene::{Kind as SceneKind, PromiseRead, Scene};
 use crate::world::folk::{self as folk, case, pledge};
@@ -557,41 +559,44 @@ fn taken(w: &World, s: &Scene, p: &PromiseRead, son: bool) -> Option<(String, St
         _ => k.words(pos).replace("his ", "your ").replace("he'd", "you'd"),
     };
     if let Some((k, parts)) = pitch::promise_parts(w, s, &p.kind) {
-        let what = yours(k);
-        let (trust, record, likely, past) = DOUBT_PARTS;
+        // A transfer hears a starting job or a real role with you, not his
+        // first season's.
+        let what = match (x.transfer, k) {
+            (true, pledge::Kind::Start) => "a starting job".to_string(),
+            (true, _) => "a real role".to_string(),
+            _ => yours(k),
+        };
+        let (spot, his) = if son { ("his spot", "he") } else { ("your spot", "you") };
+        // The odds as he reads them: a transfer's from his play last
+        // season against the starter he'd have to beat (`portal_place`,
+        // both public), a high school recruit's from the room he can see.
+        let likely_no = if x.transfer {
+            format!(
+                "from how {his} and the starters at {spot} played last season, {his} would have to beat a man who played better"
+            )
+        } else {
+            format!("from what you can see of the room at {spot}, it doesn't look likely")
+        };
+        let (trust, record, likely, _) = DOUBT_PARTS;
         if parts.belief() >= pledge::BELIEVES {
             let why = if parts.trust >= trust {
-                "you trust him"
-            } else if parts.record >= record {
-                "his staff has a name for keeping its word"
-            } else if parts.likely >= likely && son {
-                "it fits what you can see of the room at his spot"
+                "you trust him".to_string()
+            } else if parts.record > record {
+                "his staff has a name for keeping its word".to_string()
+            } else if parts.likely >= likely && x.transfer {
+                format!("it fits how {his} played last season against the starters at {spot}")
             } else if parts.likely >= likely {
-                "it fits what you can see of the room at your spot"
+                format!("it fits what you can see of the room at {spot}")
             } else {
-                "it's what you wanted to hear"
+                "it's what you wanted to hear".to_string()
             };
             return Some((what, format!("You believe him: {why}")));
         }
-        // What holds him back most, by how far each part falls short.
-        let short = [
-            (trust - parts.trust, "you don't know him well enough yet to take his word"),
-            (record - parts.record, "his staff hasn't shown you it keeps its word"),
-            (
-                likely - parts.likely,
-                if son {
-                    "from what you can see of the room at his spot, it doesn't look likely"
-                } else {
-                    "from what you can see of the room at your spot, it doesn't look likely"
-                },
-            ),
-            (past - parts.past, "you've been let down by promises before"),
-        ];
-        let why = short
-            .iter()
-            .filter(|x| x.0 > 0.0)
-            .max_by(|a, b| a.0.total_cmp(&b.0))
-            .map_or("schools have made you promises before", |x| x.1);
+        // What holds him back most (`doubt::holds_back`); with nothing short,
+        // it's only his word so far.
+        let h = Hearer::Out(x.j, x.ear);
+        let why = doubt::why(w, x.i, h, &parts, &likely_no, if son { Said::Family } else { Said::You })
+            .unwrap_or_else(|| "you haven't seen him keep a promise yet".into());
         return Some((what, format!("You don't fully believe it yet: {why}")));
     }
     let what = if matches!(p.kind.as_str(), "start" | "ahead_of") { "a starting job" } else { "a real role" };
@@ -601,7 +606,7 @@ fn taken(w: &World, s: &Scene, p: &PromiseRead, son: bool) -> Option<(String, St
         if b >= pledge::BELIEVES {
             "You believe him".to_string()
         } else {
-            "You don't fully believe it yet: you'll believe it when you see it".to_string()
+            "You don't fully believe it yet: you haven't seen him keep a promise yet".to_string()
         },
     ))
 }

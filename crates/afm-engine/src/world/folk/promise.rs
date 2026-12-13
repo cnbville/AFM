@@ -490,14 +490,24 @@ impl Parts {
 /// field (a stay or a raise to a coach on your staff, a stay to your
 /// boss): good faith moved by his trust and your name in your building.
 pub fn belief_word(w: &World, trust: f64) -> f64 {
+    parts_word(w, trust).belief()
+}
+
+/// The parts of `belief_word`, for the reason he doubts it (`doubt`).
+pub fn parts_word(w: &World, trust: f64) -> Parts {
     let record = (0.5 + 0.25 * w.folk.mine.name(Name::Room) as f64).clamp(0.0, 1.0);
-    Parts { trust, record, likely: 1.0, past: 1.0, ear: 1.0, shape: 1.0 }.belief()
+    Parts { trust, record, likely: 1.0, past: 1.0, ear: 1.0, shape: 1.0 }
 }
 
 /// His belief in a promise to your player whose kind the game can't read
 /// (so no odds from the field): his trust, your record as it reaches him,
 /// his past and his ear.
 pub fn belief_plain(w: &World, i: usize) -> f64 {
+    parts_plain(w, i).belief()
+}
+
+/// The parts of `belief_plain`, for the reason he doubts it (`doubt`).
+pub fn parts_plain(w: &World, i: usize) -> Parts {
     Parts {
         trust: trust_part(w, i, Hearer::Own),
         record: record(w, i, Hearer::Own),
@@ -506,7 +516,6 @@ pub fn belief_plain(w: &World, i: usize) -> f64 {
         ear: ear(w, i),
         shape: 1.0,
     }
-    .belief()
 }
 
 /// Who hears it: decides the trust part and the name.
@@ -637,7 +646,7 @@ pub fn ear(w: &World, i: usize) -> f64 {
 
 /// A start or playing ahead of a man: the promises that need someone
 /// passed.
-fn needs_passing(kind: PromiseKind) -> bool {
+pub(super) fn needs_passing(kind: PromiseKind) -> bool {
     matches!(kind, PromiseKind::Start | PromiseKind::Join(0) | PromiseKind::Place(0))
         || matches!(kind, PromiseKind::Recruit(0, _))
 }
@@ -692,8 +701,19 @@ pub fn likely_own(w: &World, i: usize, kind: PromiseKind, t: &Terms) -> f64 {
     k.clamp(0.3, 1.0)
 }
 
+/// The man he has to pass, as `likely_own` reads him: the teammate named,
+/// or the best of the men ahead of him as he sees them (for the reason he
+/// doubts it, `doubt::likely_own_words`).
+pub(super) fn best_ahead(w: &World, i: usize, t: &Terms) -> Option<usize> {
+    let ahead: Vec<u32> = match t.ahead {
+        Some(a) => vec![a],
+        None => seen::ahead(w, i),
+    };
+    ahead.iter().filter_map(|&a| super::person(w, a)).max_by(|&a, &b| looks(w, a).total_cmp(&looks(w, b)))
+}
+
 /// How reachable a stat bar looks: his line now against the bar.
-fn bar_likely(w: &World, i: usize, kind: PromiseKind, t: &Terms) -> f64 {
+pub(super) fn bar_likely(w: &World, i: usize, kind: PromiseKind, t: &Terms) -> f64 {
     let can = reach(w, i, kind, t);
     if can <= 0.0 {
         return 1.0;
@@ -744,7 +764,7 @@ pub fn shape(w: &World, i: usize, kind: PromiseKind, t: &Terms, backed: i8) -> f
 
 /// The same spot promised to a man he knows: another open start promise
 /// at his position, to a friend of his.
-fn promised_twice_known(w: &World, i: usize, kind: PromiseKind) -> bool {
+pub(super) fn promised_twice_known(w: &World, i: usize, kind: PromiseKind) -> bool {
     if !needs_passing(kind) {
         return false;
     }
