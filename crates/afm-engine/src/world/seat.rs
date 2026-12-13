@@ -1337,6 +1337,7 @@ impl World {
             left: Vec::new(),
             life: Default::default(),
             people: Default::default(),
+            save_name: String::new(),
         });
         let home = employer.and_then(|e| super::front_office::market::state_of(self, e));
         if let Some(c) = self.career.as_mut() {
@@ -1520,6 +1521,13 @@ pub struct Career {
     /// them: the profile stays the setup page's record of day one.
     #[serde(default)]
     pub people: super::folk::your_people::People,
+    /// The career's own save on the Load page, by name (the file's name
+    /// without `.afmsave`): Save writes here, and the autosave keeps a file
+    /// of its own beside it and never takes this one over (afm-game's
+    /// `career_save.rs`). Empty before the first save, and in a save from
+    /// before 2026-12-13 until it is loaded from its own file or saved.
+    #[serde(default)]
+    pub save_name: String,
 }
 
 /// One player's kept attribute middles, oldest season first.

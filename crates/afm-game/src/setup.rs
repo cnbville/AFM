@@ -82,13 +82,17 @@ fn save_in(g: &Game, path: &str) -> Result<PathBuf, String> {
 }
 
 /// Renames a save (the load page).
-pub fn rename_save(g: &Game, args: &Value) -> Result<Value, String> {
+pub fn rename_save(g: &mut Game, args: &Value) -> Result<Value, String> {
     let from = save_in(g, args.get("path").and_then(Value::as_str).ok_or("Missing path.")?)?;
     let name = file_safe(args.get("name").and_then(Value::as_str).unwrap_or(""));
     if name.is_empty() {
         return Err("Give the save a name.".into());
     }
     let to = from.with_file_name(format!("{name}.afmsave"));
+    // "Autosave" names are the autosave's own (`career_save`).
+    if crate::career_save::is_autosave(&to) && !crate::career_save::is_autosave(&from) {
+        return Err(format!("\"{name}\" is a name only the autosave uses. Give your save another name."));
+    }
     if to.exists() && !same_file(&to, &from) {
         return Err(format!("There is already a save called {name}."));
     }
@@ -98,6 +102,7 @@ pub fn rename_save(g: &Game, args: &Value) -> Result<Value, String> {
     crate::depth_plan::on_rename(&from, &to);
     crate::world_log::on_rename(&from, &to);
     crate::tallies::on_rename(&from, &to);
+    crate::career_save::on_rename(g, &from, &to);
     Ok(json!({ "path": to.display().to_string() }))
 }
 

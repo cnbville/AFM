@@ -1,0 +1,186 @@
+//! The career's own save (Cain, 2026-12-13): a career has one file of its
+//! own on the Load page, as in Football Manager, and the autosave keeps a
+//! file of its own beside it.
+//!
+//! The cause it fixes: the game kept one "current save" (`Game::save_path`)
+//! and nothing in the career said which file was its own. A new career had
+//! no file until you named one, so after a restart the only file was the
+//! autosave; loading it made the autosave the current save and the screens'
+//! guess at your save's name ("Autosave - <coach>"), so every Save by hand
+//! after that wrote over the autosave.
+//!
+//! - The career keeps its own save's name (`Career::save_name`), written
+//!   into every file, the autosave's included, so a career loaded from its
+//!   autosave still knows its own file.
+//! - A new career gets its own save at once (`save` with `new`): named for
+//!   you, your team and the season, never over another file.
+//! - Save writes the career's own file. Save as (a name) makes that the
+//!   career's own file from then on; the old one stays on the Load page.
+//! - "Autosave" names belong to the autosave: a save by hand never takes
+//!   one, and loading one never makes it the career's own file.
+//! - The autosave is per career: `Autosave - <the career's save>`
+//!   (`autosave::path_for`), so two careers with the same coach no longer
+//!   share one.
+
+use std::path::{Path, PathBuf};
+
+use serde_json::{Value, json};
+
+use crate::{Game, Reply, depth_plan, lane_faces, memory, notebook, setup, tallies, world_log};
+
+/// A save's file in the saves folder, by name.
+pub fn path_of(home: &Path, name: &str) -> PathBuf {
+    home.join("saves").join(format!("{}.afmsave", setup::file_safe(name)))
+}
+
+/// Whether a save is an autosave: its name starts with "Autosave", which
+/// only the autosave gives a file (`save` refuses it by hand).
+pub fn is_autosave(path: &Path) -> bool {
+    path.file_stem().is_some_and(|s| s.to_string_lossy().trim().to_lowercase().starts_with("autosave"))
+}
+
+/// The career's own save, once it has one.
+pub fn own_path(g: &Game) -> Option<PathBuf> {
+    let name = &g.world.as_ref()?.career.as_ref()?.save_name;
+    (!name.is_empty()).then(|| path_of(&g.home, name))
+}
+
+/// A new career's own save name: "<coach> - <team> <season>", or "<coach>
+/// <season>" out of work, with " (2)" and on when a save of that name is
+/// already there (another career's file is never written over).
+fn new_name(g: &Game) -> Result<String, String> {
+    let w = g.w()?;
+    let c = w.career.as_ref().ok_or("No career is open.")?;
+    let team = crate::views::mine(w).map(|t| crate::views::team_name(w, t)).filter(|t| !t.is_empty());
+    let base = match team {
+        Some(t) => format!("{} - {t} {}", c.you.name, w.year),
+        None => format!("{} {}", c.you.name, w.year),
+    };
+    Ok(free_name(&g.home, &base))
+}
+
+/// `base`, or `base (2)`, `base (3)` … : the first name no save has yet.
+/// Never an autosave's name.
+fn free_name(home: &Path, base: &str) -> String {
+    let mut base = setup::file_safe(base);
+    if base.is_empty() || is_autosave(Path::new(&base)) {
+        base = format!("Career {base}").trim().to_string();
+    }
+    let mut name = base.clone();
+    let mut n = 2;
+    while path_of(home, &name).exists() {
+        name = format!("{base} ({n})");
+        n += 1;
+    }
+    name
+}
+
+/// `save`: `new` gives a new career its own save; a `name` saves as that
+/// name, which becomes the career's own save; neither writes the career's
+/// own save (Save in the sidebar and ⌘S).
+pub fn save(g: &mut Game, args: &Value) -> Reply {
+    let path = if args.get("new").and_then(Value::as_bool) == Some(true) {
+        path_of(&g.home, &new_name(g)?)
+    } else if let Some(n) = args.get("name").and_then(Value::as_str) {
+        if setup::file_safe(n).is_empty() {
+            return Err("Give the save a name.".into());
+        }
+        let p = path_of(&g.home, n);
+        if is_autosave(&p) {
+            return Err(format!(
+                "\"{}\" is a name only the autosave uses, so it never takes your own save. Give your save another name.",
+                setup::save_name(&p)
+            ));
+        }
+        p
+    } else {
+        match own_path(g) {
+            Some(p) => p,
+            // A world with no career, or a career saved before careers kept
+            // their own save's name: the file you opened, unless it is an
+            // autosave.
+            None => g.save_path.clone().filter(|p| !is_autosave(p)).ok_or("Name the save first.")?,
+        }
+    };
+    // The file records itself as the career's own save, so the autosave
+    // made from this career knows it too.
+    let was = set_name(g, &path);
+    // A save by hand ends an autosave still writing: never two at once.
+    g.autosave.cancel();
+    if let Err(e) = setup::write(g.w()?, &path) {
+        if let Some(c) = g.world.as_mut().and_then(|w| w.career.as_mut()) {
+            c.save_name = was;
+        }
+        return Err(e);
+    }
+    g.autosave.saved_by_hand();
+    world_log::on_save(g.wm()?, &path);
+    tallies::on_save(g.wm()?, &path);
+    lane_faces::on_save(&g.home, g.save_path.as_deref(), &path);
+    notebook::on_save(&g.home, g.save_path.as_deref(), &path);
+    depth_plan::on_save(&g.home, g.save_path.as_deref(), &path);
+    g.save_path = Some(path.clone());
+    // The write's buffers go back, as after a Continue.
+    memory::hand_back();
+    // The name as the Load page lists it, for the screen's word.
+    Ok(json!({ "saved": path.display().to_string(), "name": setup::save_name(&path) }))
+}
+
+/// The career's own save is `path` from now on; the old name back.
+fn set_name(g: &mut Game, path: &Path) -> String {
+    match g.world.as_mut().and_then(|w| w.career.as_mut()) {
+        Some(c) => std::mem::replace(&mut c.save_name, setup::save_name(path)),
+        None => String::new(),
+    }
+}
+
+/// A save was loaded from `path`: a file of your own is the career's own
+/// save from now on (a save renamed on the Load page, or one from before
+/// careers kept the name, included). An autosave keeps the name it carries.
+pub fn on_load(g: &mut Game, path: &Path) {
+    if !is_autosave(path) {
+        set_name(g, path);
+    }
+}
+
+/// A save renamed on the Load page (every save is in the saves folder, so
+/// its file name says which): the open career follows its own save, and
+/// the screens' current file too.
+pub fn on_rename(g: &mut Game, from: &Path, to: &Path) {
+    if g.save_path.as_deref().and_then(Path::file_name) == from.file_name() && g.save_path.is_some() {
+        g.save_path = Some(g.home.join("saves").join(to.file_name().unwrap_or_default()));
+    }
+    let own = g.world.as_ref().and_then(|w| w.career.as_ref()).is_some_and(|c| c.save_name == setup::save_name(from));
+    if own && !is_autosave(to) {
+        set_name(g, to);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn autosave_names_are_the_autosaves_own() {
+        assert!(is_autosave(Path::new("/x/saves/Autosave - Cain Smith.afmsave")));
+        assert!(is_autosave(Path::new("/x/saves/Autosave.afmsave")));
+        assert!(is_autosave(Path::new("autosave - Cain Smith - Alabama 2026")));
+        assert!(!is_autosave(Path::new("/x/saves/Cain Smith - Alabama 2026.afmsave")));
+        assert!(!is_autosave(Path::new("/x/saves/My autosave.afmsave")));
+    }
+
+    #[test]
+    fn a_new_name_never_takes_a_file_that_is_there() {
+        let home = std::env::temp_dir().join(format!("afm-career-save-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        std::fs::create_dir_all(home.join("saves")).unwrap();
+        assert_eq!(free_name(&home, "Cain Smith - Alabama 2026"), "Cain Smith - Alabama 2026");
+        std::fs::write(path_of(&home, "Cain Smith - Alabama 2026"), b"x").unwrap();
+        assert_eq!(free_name(&home, "Cain Smith - Alabama 2026"), "Cain Smith - Alabama 2026 (2)");
+        std::fs::write(path_of(&home, "Cain Smith - Alabama 2026 (2)"), b"x").unwrap();
+        assert_eq!(free_name(&home, "Cain Smith - Alabama 2026"), "Cain Smith - Alabama 2026 (3)");
+        // A coach called Autosave still gets a save of his own.
+        assert_eq!(free_name(&home, "Autosave 2026"), "Career Autosave 2026");
+        let _ = std::fs::remove_dir_all(&home);
+    }
+}
