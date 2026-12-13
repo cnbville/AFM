@@ -2160,9 +2160,50 @@ function readCard(p) {
   const mine = potMine(pot);
   const label = mine ? "Your own read" : `${who}'s read`;
   const staffLine = mine && pot.staff ? ` ${esc(who)}: ${esc(pot.staff.tier)}, ${esc(pot.staff.sure)}.` : mine ? ` ${esc(who)} ${p.mine ? "hasn't" : "haven't"} projected him.` : "";
-  return `<div class="readcard"><div class="rc-top"><div><div class="st-label">${esc(label)}</div><div class="rc-tier">${pot ? esc(pot.tier) : p.ovr ? "Rated, not projected" : "Not scouted"}</div></div>${standing(p.level_rating, p.id, { big: true })}</div>
+  const t = p.truth;
+  const truth = t ? `<div class="rc-tier tr-only" title="His true overall at ${esc(p.pos)} now and with every attribute at its ceiling (sandbox)">${Math.round(t.ovr)} now, ceiling ${rnum(Math.round(t.pot))}</div>` : "";
+  return `<div class="readcard"><div class="rc-top"><div><div class="st-label">${esc(label)}</div><div class="rc-tier${t ? " tr-hide" : ""}">${pot ? esc(pot.tier) : p.ovr ? "Rated, not projected" : "Not scouted"}</div>${truth}</div>${standing(p.level_rating, p.id, { big: true })}</div>
     ${pot ? `<p class="sub">${mine ? "You're" : "Staff"} ${esc(words(pot.sure))}.${pot.hints && pot.hints.length ? " " + pot.hints.map(esc).join(". ") + "." : ""}${staffLine}</p>` : `<p class="sub">${p.ovr ? "Your staff rates what he is now; nobody has projected what he could become." : "Nobody on your staff has seen him. Only his measurables and public profile are known."}</p>`}
     <div class="kv"><dt>Rating now</dt><dd>${range(p.ovr, who.toLowerCase(), { p: p.id, k: "ovr" })}</dd><dt>Your own read</dt><dd>${yourRange(p.yours, p.yours_looks, { p: p.id, k: "ovr" })}</dd><dt>Mood</dt><dd>${esc(p.mood)}</dd><dt>Status</dt><dd>${esc(p.status || "Available")}</dd>${p.born ? `<dt>Born</dt><dd>${esc(p.born)} <small class="sub">(${p.age})</small></dd>` : ""}${p.on_camera ? `<dt>On camera</dt><dd>${esc(p.on_camera)}</dd>` : ""}${p.followers ? `<dt>Followers</dt><dd>${fans(p.followers)}</dd>` : ""}${p.hs_nil ? hsNil(p.hs_nil) : p.brand ? `<dt>Ads and deals</dt><dd>${money(p.brand)} <small class="sub">a year, reported</small></dd>` : ""}</div></div>`;
+}
+// The truth switch (Cain, 2026-12-13): his size now in the hero becomes
+// his grown size, and the Overview leads with everything hidden about him.
+// Both come with the page (`truth.rs`, `full`), so the switch flips them
+// with no new call.
+function truthSize(p) {
+  const b = p.truth && p.truth.full && p.truth.full.body;
+  if (!b) return "";
+  return `<span class="tr-only" title="Today ${esc(b.ht)}, ${b.weight} lb. His frame carries ${b.frame_weight} lb before a weight program (sandbox)">Grown <b>${esc(b.grown_ht)}</b>, <b>${b.grown_weight}</b> lb <small class="muted">frame ${b.frame_weight}</small></span>`;
+}
+function truthPanel(p) {
+  const f = p.truth && p.truth.full;
+  if (!f) return "";
+  const t = p.truth;
+  const n = (v) => rnum(Math.round(v));
+  const cell = (label, val, sub) => `<div><span>${esc(label)}${sub ? ` <small>${esc(sub)}</small>` : ""}</span><b>${val}</b></div>`;
+  const grid = (cells) => `<div class="tr-grid">${cells.join("")}</div>`;
+  const signed = (z) => (z > 0 ? "+" : "") + z.toFixed(1);
+  const best = Object.entries(t.at).sort((a, b) => b[1][1] - a[1][1]).slice(0, 5);
+  const proj = f.projects;
+  const body = f.body;
+  const limits = f.limits.length ? table("trlim", [
+    { k: "label", t: "Skill", l: true },
+    { k: "now", t: "Now", f: (r) => n(r.now) },
+    { k: "ceiling", t: "Ceiling", f: (r) => n(r.ceiling) },
+    { k: "limit", t: "Limit", f: (r) => n(r.limit) },
+    { k: "room", t: "Room", tip: "Limit less ceiling: what coaching and a project can still open", f: (r) => (r.room >= 0.5 ? n(r.room) : "-") },
+  ], f.limits, { tools: false, sort: null }) : stEmpty("", "No skill with a limit at his position.");
+  const links = (list) => (list.length ? list.map((l) => `${esc(l.name)} <small>${esc(l.words)}</small>`).join(", ") : '<span class="muted">none</span>');
+  const crafts = f.crafts.length ? grid(f.crafts.map((c) => cell(c.name, `${n(c.games)}`, `${c.flaw ? "flaw" : "tool"}, practice ${n(c.practice)}`))) : '<p class="sub">No flaws or tools.</p>';
+  return `<div class="panel tr-only tr-panel"><h2>The truth <small>sandbox · what every read on his pages reads</small></h2>
+    ${grid([cell("Overall now", n(t.ovr), p.pos), cell("Potential", n(t.pot), "every attribute at its ceiling"), cell("Bloom", esc(f.bloom_words), signed(f.bloom)), cell("Aptitude", f.aptitude, "of 20, how fast he learns"), ...best.map(([pos, v]) => cell(`At ${pos}`, `${n(v[0])}→${n(v[1])}`, "now→ceiling"))])}
+    <h3 class="st-label">Body</h3>${grid([cell("Height", `${esc(body.ht)} → ${esc(body.grown_ht)}`, "now → grown"), cell("Weight", `${body.weight} → ${body.grown_weight} lb`, "now → grown"), cell("Frame weight", `${body.frame_weight} lb`, "before a weight program"), cell("Arms, hands", `${body.arm}", ${body.hand}"`, "grown"), cell("Wingspan", `${body.wingspan}"`, "grown")])}
+    <h3 class="st-label">How he grows</h3>${grid([...f.knacks.map((k) => cell(`${k.name[0].toUpperCase()}${k.name.slice(1)} knack`, esc(k.words), signed(k.z))), cell("Body knack", esc(f.body_knack.words), signed(f.body_knack.z)), cell("Skill project", proj.skill ? `${esc(proj.skill)}, +${proj.skill_lift}` : "none", proj.skill ? `${proj.skill_years} yr` : ""), cell("Body project", proj.body ? `${esc(proj.body)}, +${proj.body_lbs} lb` : "none", proj.body ? `${proj.body_years} yr` : ""), cell("Clicks", proj.clicks, "over his career")])}
+    <h3 class="st-label">Ceilings and limits</h3>${limits}
+    <h3 class="st-label">Makeup <small>1 to 20</small></h3>${grid(f.makeup.map(([l, v]) => cell(l, v)))}
+    <h3 class="st-label">Game day and his body over time</h3>${grid([cell("Consistency", f.game.consistency), cell("Temperament", f.game.temperament), cell("Recovery", f.game.recovery), cell("Injury proneness", f.injury_proneness, "higher, more injuries"), cell("Longevity", signed(f.longevity), "years on every decline age"), cell("Wear", f.wear)])}
+    <h3 class="st-label">Flaws and tools <small>severity in games, 0 to 100</small></h3>${crafts}
+    <h3 class="st-label">Dynamic Links</h3><p class="sub">Now: ${links(f.links_now)}<br>Grown: ${links(f.links_grown)}</p></div>`;
 }
 // A high schooler's NIL line (N3): his deals a year and who pays, then his
 // school's state rule, its note on hover.
@@ -2178,7 +2219,7 @@ const PT = {
     const fit = p.fit && p.fit.length > 1
       ? `<div class="panel"><h2>Where else he could play <small>your staff's read at each spot</small></h2>${p.fit.map((f) => `<div class="attr"><span>${esc(f.pos)}${f.now ? ' <span class="tag soft">Now</span>' : ""}</span>${range(f.read, null, { p: p.id, k: "at:" + f.pos })}</div>`).join("")}</div>`
       : "";
-    return `<div class="grid2"><div class="panel">${readCard(p)}</div>
+    return `${truthPanel(p)}<div class="grid2"><div class="panel">${readCard(p)}</div>
       <div class="panel"><h2>Five that matter at ${esc(p.pos)} <small>the mental side</small></h2>${p.key_mental.map((a) => `<div class="attr"><span>${esc(a.label)}</span>${range(a.read, null, { p: p.id, k: a.key })}</div>`).join("") || stEmpty("", "Not seen.")}</div></div>
       ${p.measurables.length ? `<div class="panel"><h2>Measurables <small>where each was taken</small></h2>${measurablesHtml(p)}</div>` : ""}
       ${linksHtml(p)}
@@ -2214,7 +2255,7 @@ const PT = {
     return `<div class="grid2"><div class="panel"><h2>Seasons with you</h2>${w.seasons.length ? `<div class="items">${w.seasons.map((s) => `<div class="item"><span class="when">${s.year}</span><span>${teamChip(s.team, 18)}</span></div>`).join("")}</div>` : stEmpty("", "He hasn't played for you.")}</div>
       <div class="panel"><h2>What you've done <small>calls, notes, letters</small></h2>${w.contacts.length ? `<div class="items">${w.contacts.map((c) => `<div class="item"><span class="when">${esc(c.date)}</span><span>${esc(c.what)}</span></div>`).join("")}</div>` : stEmpty("", "No contact logged yet.", "Answers to your mail land here.")}</div></div>`;
   },
-  Tendencies: (p) => `<div class="panel"><h2>Tendencies <small>how often he tries things, not how well</small></h2><div class="attrs">${p.tendencies.map((t) => `<div class="attr"><span>${esc(t.label)}</span>${range(t.read)}</div>`).join("")}</div></div>`,
+  Tendencies: (p) => `<div class="panel"><h2>Tendencies <small>how often he tries things, not how well</small></h2><div class="attrs">${p.tendencies.map((t) => `<div class="attr"><span>${esc(t.label)}</span>${range(t.read, null, { p: p.id, k: "tend:" + t.key, card: false })}</div>`).join("")}</div></div>`,
   Recruiting: (p) => {
     const r = p.recruiting;
     const line = (x) => `<div class="item"><span class="when">${esc(x.date || "")}</span><span>${teamChip(x.team, 18)}${x.kind ? ` <small class="muted">${esc(x.kind)}</small>` : ""}</span></div>`;
@@ -2292,6 +2333,8 @@ function playerTabBar(groups, cur) {
 const hsName = (n) => (/\b(High|Academy|School|Prep|Institute|Catholic|Christian|Military)\b/i.test(n) ? n : `${n} High`);
 screens.player = async (a) => {
   const p = await api("profile", { id: a.id });
+  // The truth switch: the page brings his truth, so his ranges draw it at once.
+  if (p.truth) { truthFresh(); TRUTH.of.set(p.id, p.truth); }
   const c = p.colors || ["#2a2f3a", "#111"];
   setColors(c);
   title(p.name, p.pos);
@@ -2307,8 +2350,8 @@ screens.player = async (a) => {
     <div class="phero-in">${face({ ...p, colors: c }, 132)}<div class="copy">
       <div class="st-label"><span class="pos" title="${esc(posHist || p.pos)}">${esc(p.pos)}</span> · ${clsOf(p)} · ${p.team ? logoIn(p.team) + teamA(p.team) : esc(p.where)}</div>
       <h1>${esc(p.name)}${p.nick ? ` <span class="pnick" title="The name he goes by">“${esc(p.nick)}”</span>` : ""}</h1>
-      <div class="meta"><span>Age <b>${p.age}</b></span><span><b>${esc(p.ht)}</b>, <b>${p.wt}</b> lb</span><span>${esc(p.home)}</span>${p.high_school ? `<span>${p.high_school_id != null ? `<a class="link team" data-go="team" data-kind="hs" data-id="${p.high_school_id}">${esc(hsName(p.high_school))}</a>` : esc(hsName(p.high_school))}</span>` : ""}${p.national ? `<span>${esc(p.national)} <span class="muted">U Sports, Canada</span></span>` : ""}${p.stars ? `<span>${stars(p.stars)}</span>` : ""}${p.status ? `<span class="st-pill live">${esc(p.status)}</span>` : ""}${lr}</div>${joinLine(p.joining)}${myRate(p)}
-      <div class="st-actions">${heroMoves(p, listBtn)}${l7Stake(p)}${typeof l11Hunt === "function" ? l11Hunt(p) : ""}</div></div></div></div>
+      <div class="meta"><span>Age <b>${p.age}</b></span><span${p.truth ? ' class="tr-hide"' : ""}><b>${esc(p.ht)}</b>, <b>${p.wt}</b> lb</span>${truthSize(p)}<span>${esc(p.home)}</span>${p.high_school ? `<span>${p.high_school_id != null ? `<a class="link team" data-go="team" data-kind="hs" data-id="${p.high_school_id}">${esc(hsName(p.high_school))}</a>` : esc(hsName(p.high_school))}</span>` : ""}${p.national ? `<span>${esc(p.national)} <span class="muted">U Sports, Canada</span></span>` : ""}${p.stars ? `<span>${stars(p.stars)}</span>` : ""}${p.status ? `<span class="st-pill live">${esc(p.status)}</span>` : ""}${lr}</div>${joinLine(p.joining)}${myRate(p)}
+      <div class="st-actions">${heroMoves(p, listBtn)}${l7Stake(p)}${typeof l11Hunt === "function" ? l11Hunt(p) : ""}${truthToggle()}</div></div></div></div>
     <div class="pad" data-hpos="${esc(p.pos)}">${gotoFor("player", a, p)}${playerTabBar(groups, tab)}<div class="tabbody">${body}</div></div>`;
 };
 // When he can sign with your team and his first day with it, or the first
@@ -3052,13 +3095,15 @@ const CORE_MORE = {
     k.wet = true;
     go("plans", { tab: "Call sheet" });
   },
+  // The truth switch (app.js, truthFlip): no new call once it is lifted.
+  truthflip: () => truthFlip(),
   // The on/off switches (onOff, stToggle): data-v is what a click turns them to.
   sandbox: async (el) => {
     const on = el.dataset.v === "1";
     if (on && !(await sure("Turn on sandbox mode?", "It lifts your own limits for testing; the AI and the world keep the real rules. This career is marked as a sandbox career, on its saves too, even after you turn it off.", "Turn it on"))) return;
     try {
       const r = await api("sandbox_set", { on });
-      if (S.status) S.status.sandbox = r.on;
+      if (S.status) { S.status.sandbox = r.on; S.status.truth = r.truth; }
       toast(on ? "Sandbox mode on: your limits are lifted." : "Sandbox mode off: the real limits are back.");
       refresh(el);
     } catch (e) { toast(e.message); }
@@ -3071,7 +3116,7 @@ const CORE_MORE = {
     if (on && off && !(await sure("Turn on sandbox mode?", "Lifting a switch turns sandbox mode on. It lifts your own limits for testing; the AI and the world keep the real rules. This career is marked as a sandbox career, on its saves too, even after you turn it off.", "Turn it on"))) return;
     try {
       const r = await api("sandbox_switch", { key: el.dataset.key, on });
-      if (S.status) S.status.sandbox = r.on;
+      if (S.status) { S.status.sandbox = r.on; S.status.truth = r.truth; }
       refresh(el);
     } catch (e) { toast(e.message); }
   },

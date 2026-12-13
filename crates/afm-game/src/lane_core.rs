@@ -218,6 +218,9 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
             }
         }
         "sandbox_jump" => sandbox_jump(w, args),
+        // The truth switch: the truth behind every read of the players a
+        // screen shows (`truth.rs`), empty while it is down.
+        "sandbox_truth" => Ok(crate::truth::many(w, args)),
         _ => return None,
     };
     Some(r)
@@ -245,6 +248,7 @@ fn sandbox(w: &World) -> Value {
         "on": b.is_some_and(|b| b.on),
         "since": b.and_then(|b| b.since).map(crate::views::date_text),
         "switches": switches,
+        "truth": w.truth_on(),
         "today": w.today.to_string(),
         "jump_max": JUMP_MAX,
     })

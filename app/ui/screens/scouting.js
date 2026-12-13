@@ -42,9 +42,9 @@ function scSeg(key, field, opts) {
 function scNow(read, id) {
   return read && read.now ? range(read.now, null, { p: id, k: "ovr" }) : range(null);
 }
-function scRole(read) {
-  if (!read || !read.role || read.role === "Not seen") return '<span class="muted">Not seen</span>';
-  return `<span class="sc-role">${esc(read.role)}</span>${potTag(read)}${read.sure ? ` <small class="muted">· ${esc(read.sure)}</small>` : ""}`;
+function scRole(read, id) {
+  if (!read || !read.role || read.role === "Not seen") return truthSwap('<span class="muted">Not seen</span>', id, "pot");
+  return truthSwap(`<span class="sc-role">${esc(read.role)}</span>${potTag(read)}${read.sure ? ` <small class="muted">· ${esc(read.sure)}</small>` : ""}`, id, "pot");
 }
 function scMed(word) {
   if (!word) return '<span class="muted">-</span>';
@@ -431,7 +431,7 @@ function scMyPlayers(rows) {
     { k: "first", t: "First read", l: true, div: true },
     { k: "public_then", t: "Public then", l: true },
     { k: "now", t: "Read now", div: true, v: (r) => mid(r.read && r.read.now), f: (r) => scNow(r.read, r.id) },
-    { k: "role", t: "Outlook now", l: true, v: (r) => (r.read && r.read.role) || "", f: (r) => scRole(r.read) },
+    { k: "role", t: "Outlook now", l: true, v: (r) => (r.read && r.read.role) || "", f: (r) => scRole(r.read, r.id) },
     { k: "x", t: "", f: (r) => `<button class="st-btn small glass" data-act="sc-unfollow" data-id="${r.id}">Take off my players</button>` },
   ], rows, { empty: 'Nobody yet. Press "Add to my players" on a scouting file and he\'s kept here for the rest of your career.' });
 }
@@ -759,7 +759,7 @@ screens.proscout = async () => {
     { k: "ht", t: "Ht", div: true, v: (r) => inches(r.ht) },
     { k: "wt", t: "Wt" },
     { k: "now", t: "Read now", div: true, v: (r) => mid(r.read && r.read.now), f: (r) => scNow(r.read, r.id) },
-    { k: "role", t: "Outlook", l: true, v: (r) => (r.read && r.read.role) || "", f: (r) => scRole(r.read) },
+    { k: "role", t: "Outlook", l: true, v: (r) => (r.read && r.read.role) || "", f: (r) => scRole(r.read, r.id) },
     { k: "looks", t: "Looks", v: (r) => (r.read ? r.read.looks : 0), f: (r) => (r.read ? r.read.looks : 0) },
   ];
   let body;
@@ -815,7 +815,7 @@ async function scRecruitList(tab, board) {
     { k: "wt", t: "Wt" },
     { k: "stars", t: "★", tip: "The services' stars", f: (r) => scStars(r.stars) },
     { k: "now", t: "Your read", div: true, v: (r) => mid(r.read && r.read.now), f: (r) => scNow(r.read, r.id) },
-    { k: "role", t: "Outlook", l: true, v: (r) => (r.read && r.read.role) || "", f: (r) => scRole(r.read) },
+    { k: "role", t: "Outlook", l: true, v: (r) => (r.read && r.read.role) || "", f: (r) => scRole(r.read, r.id) },
     { k: "looks", t: "Looks", v: (r) => (r.read ? r.read.looks : 0), f: (r) => (r.read ? r.read.looks : 0) },
     { k: "status", t: "With you", l: true, div: true, v: (r) => (r.committed ? 3 : offered(r) ? 2 : onBoard.has(r.id) ? 1.5 : r.visits ? 1 : 0), f: (r) => (r.committed ? '<span class="st-pill good">Committed</span>' : offered(r) ? '<span class="st-pill">Offered</span>' : onBoard.has(r.id) ? '<span class="muted">On your board</span>' : "") + (r.visits ? ` <small class="muted">${scPlural(r.visits, "visit")}</small>` : "") },
     { k: "offers", t: "Offers" },

@@ -811,6 +811,9 @@ pub fn status(w: &World) -> Value {
         "save_name": w.career.as_ref().map(|c| c.save_name.clone()).filter(|n| !n.is_empty()),
         // Sandbox mode (Settings, a test switch): the frame's badge.
         "sandbox": w.career.as_ref().is_some_and(|c| c.sandbox.on),
+        // The truth switch is lifted: screens carry the truth beside every
+        // read, and the player page's Truth switch shows it (`truth.rs`).
+        "truth": w.truth_on(),
         "seat": crate::lane_frontoffice::setup::seat_json(w),
         "next": next,
         // What needs you (the open-decisions list): the pinned row under
@@ -2832,7 +2835,7 @@ pub fn player(w: &World, id: u32) -> Result<Value, String> {
             .map(|&t| {
                 let v = p.player.tend.get(t);
                 let r = reads::range(v * 99.0 / 20.0, 6.0, reader, id, 200 + t.index());
-                json!({ "label": t.label(), "read": r.json() })
+                json!({ "key": t.index(), "label": t.label(), "read": r.json() })
             })
             .collect()
     } else {

@@ -295,24 +295,26 @@ function rpair(r) {
 // attribute key } or { s: staff key, k: rating key }. `own: true` marks your
 // own read (yourRange), which opens the same card titled "Your read".
 function range(r, who, ctx) {
-  if (!r) return `<span class="rg ns" title="Nobody on your staff has seen this"><span class="t"></span><b>Not seen</b></span>`;
+  const [ta, tv] = truthIn(ctx);
+  if (!r) return `<span class="rg ns${tv ? " tv-on" : ""}" title="Nobody on your staff has seen this"${ta}><span class="t"></span><b>Not seen</b>${tv}</span>`;
   const [lo, hi] = r;
   const m = (lo + hi) / 2;
   const card = rrAttrs(ctx, lo, hi);
   const tip = `Your staff's read: ${rnum(lo)} to ${rnum(hi)}${who ? ` · ${who}` : ""}. A narrow bar is a sure read; a wide one says your staff isn't sure.`;
-  return `<span class="rg${card ? " rr-on" : ""}"${card || ` title="${esc(tip)}"`}><span class="t"><i style="left:${lo}%;width:${Math.max(2, hi - lo)}%;background:${rateColor(m)}"></i></span><b>${rpair(r)}</b></span>`;
+  return `<span class="rg${card ? " rr-on" : ""}${tv ? " tv-on" : ""}"${card || ` title="${esc(tip)}"`}${ta}><span class="t"><i style="left:${lo}%;width:${Math.max(2, hi - lo)}%;background:${rateColor(m)}"></i></span><b>${rpair(r)}</b>${tv}</span>`;
 }
 // Your own read beside your staff's (lane 7, SK23): your own looks only,
 // or a first impression from what reached your desk until you have seen
 // him yourself. `looks`: your own looks (0 a first impression; left out on
 // a table, where the tip stays general).
 function yourRange(r, looks, ctx) {
-  if (!r) return `<span class="rg ns l7-yours" title="You have no read of your own on him"><span class="t"></span><b>-</b></span>`;
+  const [ta, tv] = truthIn(ctx);
+  if (!r) return `<span class="rg ns l7-yours${tv ? " tv-on" : ""}" title="You have no read of your own on him"${ta}><span class="t"></span><b>-</b>${tv}</span>`;
   const [lo, hi] = r;
   const [a, b] = [rnum(lo), rnum(hi)];
   const tip = looks == null ? `Your own read: ${a} to ${b}, from your own looks or your first impression.` : looks ? `Your own read: ${a} to ${b}, from ${looks} look${looks === 1 ? "" : "s"} of your own.` : `Your first impression: ${a} to ${b}. You haven't seen him yourself yet, so it can be well off.`;
   const card = rrAttrs(ctx && { ...ctx, own: true }, lo, hi);
-  return `<span class="rg l7-yours${looks === 0 ? " l7-first" : ""}${card ? " rr-on" : ""}"${card || ` title="${esc(tip)}"`}><span class="t"><i style="left:${lo}%;width:${Math.max(2, hi - lo)}%"></i></span><b>${rpair(r)}</b></span>`;
+  return `<span class="rg l7-yours${looks === 0 ? " l7-first" : ""}${card ? " rr-on" : ""}${tv ? " tv-on" : ""}"${card || ` title="${esc(tip)}"`}${ta}><span class="t"><i style="left:${lo}%;width:${Math.max(2, hi - lo)}%"></i></span><b>${rpair(r)}</b>${tv}</span>`;
 }
 // Own potential (Cain 2026-11-13): a potential word is your own read from
 // your first own look of him, your staff's before; your staff's line
@@ -347,9 +349,137 @@ function standing(lv, id, o = {}) {
 }
 // The hover card's address on a range: whose rating, which one, the range.
 function rrAttrs(ctx, lo, hi) {
-  if (!ctx || (ctx.p == null && ctx.s == null)) return "";
+  if (!ctx || (ctx.p == null && ctx.s == null) || ctx.card === false) return "";
   const w = ctx.p != null ? `p:${ctx.p}` : `s:${ctx.s}`;
   return ` data-rr="${esc(w)}" data-rrk="${esc(ctx.k || "ovr")}" data-lo="${lo}" data-hi="${hi}"${ctx.own ? ' data-own="1"' : ""} tabindex="0"`;
+}
+// ---------- the truth switch (sandbox) ----------
+// Cain, 2026-12-13: one switch turns every read of a player into the truth
+// and its confirmed limits, and back, with no lag. While the sandbox's
+// truth switch is lifted (S.status.truth), every range that knows whose it
+// is (ctx {p, k}) carries the truth beside the read: drawn at once when the
+// day's truth of him is kept here, else filled in a moment after the screen
+// draws (truthFill, one `sandbox_truth` call for every player on screen).
+// The Truth switch (truthToggle) only flips the class `truth` on the body,
+// so nothing is asked again: `tr-only` shows only in truth, and a range or
+// a swap (`truthSwap`) with its truth (`tv-on`) shows the truth in place
+// of the read. Whether it shows is kept on this computer (truthShown).
+const TRUTH = { day: null, of: new Map(), asking: new Set() };
+const truthOn = () => !!(S.status && S.status.truth);
+let truthShown = (() => { try { return localStorage.getItem("afm.truth") === "1"; } catch { return false; } })();
+function truthPaint() {
+  if (document.body) document.body.classList.toggle("truth", truthOn() && truthShown);
+  for (const el of document.querySelectorAll(".tr-flip")) el.setAttribute("aria-pressed", String(truthOn() && truthShown));
+}
+// The kept truths are the day's: ratings grow day by day.
+function truthFresh() {
+  const d = S.status ? `${S.status.today}|${S.status.clock}` : null;
+  if (d !== TRUTH.day) { TRUTH.day = d; TRUTH.of.clear(); }
+}
+// What a key reads of his truth: "ovr" his overall now and his potential,
+// "at:QB" the same at a position, "pot" his potential alone, "tend:3" a
+// tendency, else an attribute now, its ceiling and its limit.
+function truthOf(t, k) {
+  if (!t) return null;
+  if (k === "ovr") return { now: t.ovr, ceil: t.pot };
+  if (k === "pot") return { pot: t.pot };
+  if (k.startsWith("at:")) { const x = t.at[k.slice(3)]; return x ? { now: x[0], ceil: x[1] } : null; }
+  if (k.startsWith("tend:")) { const x = t.tend[k.slice(5)]; return x == null ? null : { now: x }; }
+  const a = t.a[k];
+  return a ? { now: a[0], ceil: a[1], lim: a[2] } : null;
+}
+// The truth's own bar and number, in place of a read's: a mark where he is,
+// a faint run to his ceiling and a tick at his limit. `mode`: "rg" a
+// range's bar and number, "bar" the bar alone (the Attributes tab's track),
+// "num" the number alone.
+function truthHtml(v, mode) {
+  const n = (x) => rnum(Math.round(x));
+  if (v.pot != null) return `<b class="tv tr-only" title="His true potential at his position (sandbox)">Ceiling ${n(v.pot)}</b>`;
+  const pc = (x) => Math.max(0, Math.min(100, x));
+  const up = v.ceil != null && v.ceil > v.now + 0.5;
+  const lim = v.lim != null && v.lim > (v.ceil ?? v.now) + 0.5;
+  const tip = `True: ${n(v.now)} now${v.ceil != null ? `, ceiling ${n(v.ceil)}` : ""}${v.lim != null ? `, limit ${n(v.lim)}` : ""} (sandbox)`;
+  const marks = `${up ? `<i class="tvc tr-only" style="left:${pc(v.now)}%;width:${pc(v.ceil) - pc(v.now)}%"></i>` : ""}<i class="tvn tr-only" style="left:${Math.max(0, pc(v.now) - 1)}%;background:${rateColor(v.now)}"></i>${lim ? `<i class="tvl tr-only" style="left:${pc(v.lim)}%"></i>` : ""}`;
+  if (mode === "bar") return `<i class="tvf tr-only" style="width:${pc(v.now)}%"></i>${marks}`;
+  const num = `<b class="tv tr-only" title="${esc(tip)}">${n(v.now)}${up ? `<small>→${n(v.ceil)}</small>` : ""}${lim ? `<small class="tvlim">|${n(v.lim)}</small>` : ""}</b>`;
+  return mode === "rg" ? `<span class="t tr-only">${marks}</span>${num}` : num;
+}
+// A range's truth: its attributes, and its truth when the day's is kept.
+function truthIn(ctx) {
+  if (!ctx || ctx.p == null || ctx.s != null || !truthOn()) return ["", ""];
+  truthFresh();
+  const k = ctx.k || "ovr";
+  const t = TRUTH.of.get(Number(ctx.p));
+  const a = ` data-tp="${esc(ctx.p)}" data-tk="${esc(k)}"`;
+  const m = ctx.mode ? ` data-tm="${ctx.mode}"` : "";
+  if (t === undefined) return [a + m, ""];
+  const v = truthOf(t, k);
+  return [`${a}${m} data-tf="1"`, v ? truthHtml(v, ctx.mode || "rg") : ""];
+}
+// Words of a read (his potential, his size) that the truth replaces: the
+// read in its place, swapped for his truth under `k` once it is kept.
+function truthSwap(html, id, k) {
+  const [a, tv] = truthIn({ p: id, k, mode: "num" });
+  return a ? `<span class="tsw${tv ? " tv-on" : ""}"${a}><span class="tsw-r">${html}</span>${tv}</span>` : html;
+}
+// Every range on screen still without its truth: the players not kept yet
+// in one call, then each range filled.
+async function truthFill() {
+  if (!truthOn()) return;
+  truthFresh();
+  const open = () => [...document.querySelectorAll("[data-tp]:not([data-tf])")];
+  const need = [...new Set(open().map((e) => Number(e.dataset.tp)))].filter((id) => !TRUTH.of.has(id) && !TRUTH.asking.has(id));
+  if (need.length) {
+    need.forEach((id) => TRUTH.asking.add(id));
+    const day = TRUTH.day;
+    try {
+      const r = await apiCall("sandbox_truth", { ids: need });
+      if (day === TRUTH.day) for (const id of need) TRUTH.of.set(id, (r && r[id]) || null);
+    } catch (e) {
+      console.error(e);
+    } finally {
+      need.forEach((id) => TRUTH.asking.delete(id));
+    }
+  }
+  for (const el of open()) {
+    const id = Number(el.dataset.tp);
+    if (!TRUTH.of.has(id)) continue;
+    el.dataset.tf = "1";
+    const v = truthOf(TRUTH.of.get(id), el.dataset.tk);
+    if (!v) continue;
+    el.classList.add("tv-on");
+    el.insertAdjacentHTML("beforeend", truthHtml(v, el.dataset.tm || "rg"));
+  }
+}
+// A screen drawn, or part of one: its ranges get their truth.
+let truthQueued = false;
+function truthSoon() {
+  if (truthQueued || !truthOn()) return;
+  truthQueued = true;
+  requestAnimationFrame(() => { truthQueued = false; truthFill(); });
+}
+new MutationObserver(truthSoon).observe(document.documentElement, { childList: true, subtree: true });
+// The Truth switch, on the player page and beside the sidebar's Sandbox
+// badge. The first time, with the sandbox's switch down, it asks, lifts it
+// (marking the career as a sandbox career) and draws the page again; after
+// that a click only flips what shows.
+function truthToggle(cls) {
+  const on = truthOn() && truthShown;
+  return stToggle(`class="tr-flip ${cls || ""}" data-act="truthflip" title="Show every player as he really is: true ratings, ceilings and limits (sandbox)"`, on, "Truth");
+}
+async function truthFlip() {
+  if (!truthOn()) {
+    if (!(await sure("See the truth?", "Every read of a player shows the truth: exact ratings, his ceilings and limits, his knacks, aptitude, bloom and grown size. It lifts the sandbox's See the truth switch, so this career is marked as a sandbox career, on its saves too, even after you turn it off. The world and the AI never see it.", "Show the truth"))) return;
+    try {
+      const r = await api("sandbox_switch", { key: "truth", on: true });
+      if (S.status) { S.status.sandbox = r.on; S.status.truth = r.truth; }
+    } catch (e) { toast(e.message); return; }
+    truthShown = true;
+  } else truthShown = !truthShown;
+  try { localStorage.setItem("afm.truth", truthShown ? "1" : "0"); } catch {}
+  truthPaint();
+  // Lifted just now: the screen draws again with the truth beside its reads.
+  if (truthShown && !document.querySelector("[data-tp]")) render();
 }
 // "minorInjury" -> "minor injury"
 const words = (s) => String(s).replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase();
@@ -586,7 +716,7 @@ function frame(content, crumb) {
   const next = st.next && st.next[0];
   return `<div class="frame">
     <aside class="side">
-      <div class="brand">${me ? mark(me) : '<span class="st-mark">AFM</span>'}<div><b>${esc(me ? me.name : "AFM")}</b><small>${esc(st.you ? "Coach " + st.you : "American Football Manager")}</small>${st.sandbox ? '<button class="st-pill gold sbx-badge" data-nav="settings" title="Sandbox mode is on: your own limits are lifted (Settings)">Sandbox</button>' : ""}</div></div>
+      <div class="brand">${me ? mark(me) : '<span class="st-mark">AFM</span>'}<div><b>${esc(me ? me.name : "AFM")}</b><small>${esc(st.you ? "Coach " + st.you : "American Football Manager")}</small>${st.sandbox ? '<button class="st-pill gold sbx-badge" data-nav="settings" title="Sandbox mode is on: your own limits are lifted (Settings)">Sandbox</button>' : ""}${st.truth ? truthToggle("side") : ""}</div></div>
       <nav class="navs">${navHtml()}</nav>
       <div class="autosave" id="autosave" aria-live="polite">${autosaveHtml()}</div>
       <div class="foot">
@@ -944,6 +1074,7 @@ async function render(scroll) {
     // The page beside stays where you scrolled it while the screen draws again.
     if (S.beside) drawBeside();
     if (typeof afterRender === "function") afterRender();
+    truthPaint();
     fitBoxes();
     if (S.stopCard && typeof dsDraw === "function") dsDraw();
     if (keepY) $(".view").scrollTop = keepY;
