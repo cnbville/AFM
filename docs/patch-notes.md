@@ -8,6 +8,22 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1005 (13 Dec, shipped): a recruit you call answers the call and lets you lead (PR #1143), NIL screen: no years left for a man out of eligibility (PR #1146), save writes the career's own save; the autosave never takes it over (PR #1144)
+**TLDR:** 3 changes ship together. When you call a recruit or a transfer, he answers the phone and lets you lead the talk. The NIL screen no longer shows a year left for a player who is out of eligibility. Plus 1 more below.
+- A recruit you call answers the call and lets you lead (PR #1143): When you call a recruit or a transfer, he answers the phone and lets you lead the talk.
+- He says hello and waits for you instead of opening with his own agenda. (PR #1143)
+- The news he heard and what he wants from you come up when you give him room, or as the talk winds down. (PR #1143)
+- His answers follow what you actually said, not what he was going to bring up. (PR #1143)
+- NIL screen: no years left for a man out of eligibility (PR #1146): The NIL screen no longer shows a year left for a player who is out of eligibility.
+- "Yrs left" on the NIL screen now counts the July paydays he has left, so a last-season senior reads 0 beside "Off the payroll". (PR #1146)
+- The same count is used on the cap screen's roster. (PR #1146)
+- Save writes the career's own save; the autosave never takes it over (PR #1144): Your career now has its own save from day one, and Save always writes it. The autosave keeps a file of its own and is never written over by hand.
+- A new career is saved right away under your name, team and season. (PR #1144)
+- Save and ⌘S write your career's own save, even after you loaded the autosave. (PR #1144)
+- Save as a new save with ⇧⌘S or Shift-click on Save. (PR #1144)
+- Each career has its own autosave, and "Autosave" names stay the autosave's. (PR #1144)
+- Look at: call a recruit and type your first line. (PR #1143) NIL screen, Yrs left column, in the fall of a player's last season. (PR #1146) start a career, play a few days, save, then load the autosave and save again: your own save is updated and the autosave is left alone. (PR #1144)
+
 ## 0.2.1002 (13 Dec, shipped): head searches weigh each man's record as a head coach (PR #1142)
 **TLDR:** Head coaching searches now value men who have run a program and won. A winning head coach gets the call before a hot coordinator.
 - College and NFL head searches weigh each man's record as a head coach. (PR #1142)
