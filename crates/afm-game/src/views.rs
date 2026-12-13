@@ -769,6 +769,7 @@ pub(crate) fn row(w: &World, k: usize, t: TeamRef, own: bool, reader: u64) -> Va
         "mood": mood_words(p),
         "starter": starter,
         "notes": notes,
+        "my_stars": w.my_stars(p.player.id),
     })
 }
 
@@ -2888,6 +2889,9 @@ pub fn player(w: &World, id: u32) -> Result<Value, String> {
     });
     // His class in red once he has no college eligibility left (`spent`).
     v["spent"] = json!(spent(w, p));
+    // Your own star rating of him, in half stars (outside the json! above:
+    // it is at the macro's recursion limit).
+    v["my_stars"] = json!(w.my_stars(id));
     Ok(v)
 }
 

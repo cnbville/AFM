@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1002", date: "13 Dec", title: "Head searches weigh each man's record as a head coach",
+    notes: [
+      "Head coaching searches now value men who have run a program and won. A winning head coach gets the call before a hot coordinator.",
+      "College and NFL head searches weigh each man's record as a head coach.",
+      "More new college head coaches come from head jobs, as in real football.",
+      "A record at a smaller level counts for less with a bigger school.",
+      "A winning head coach at a smaller school is first in line for a bigger job.",
+    ],
+  },
+  {
     v: "0.2.1001", date: "13 Dec", title: "A room takes a promise man by man and says its real take",
     notes: [
       "When you make a promise to the whole team, the room now answers with how it really takes your word.",

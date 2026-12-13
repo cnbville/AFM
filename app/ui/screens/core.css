@@ -533,6 +533,25 @@ a.rc-main:hover { background: var(--fill-1); }
 .pjoin { font-size: 13.5px; color: rgba(255,255,255,.72); }
 .pjoin b { color: #fff; font-weight: 600; }
 .pjoin .pj-why, .pjoin .pj-can { color: rgba(255,255,255,.55); }
+/* Your own rating of him (Cain, 2026-12-13): ten stars in half stars on
+   the hero, gold on the team's colours; the number and a quiet clear. */
+.phero-rate { display: inline-flex; align-items: center; gap: 10px; margin-top: 10px; padding: 4px 6px 4px 0; border-radius: 8px; outline: none; }
+.phero-rate:focus-visible { box-shadow: 0 0 0 2px rgba(255,255,255,.55); }
+.phero-rk { font-size: 11px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: rgba(255,255,255,.6); }
+.phero-rs { position: relative; display: block; width: 150px; height: 15px; cursor: pointer; }
+.phero-rs svg { display: block; width: 150px; height: 15px; }
+.phero-roff svg path { fill: rgba(255,255,255,.2); }
+.phero-ron { position: absolute; inset: 0 auto 0 0; overflow: hidden; transition: width .12s ease; }
+.phero-ron svg path { fill: var(--gold); }
+.phero-rate.look .phero-ron { transition: none; }
+.phero-rate.look .phero-ron svg path { fill: color-mix(in oklab, var(--gold) 70%, #fff); }
+.phero-rn { min-width: 2ch; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; color: #fff; }
+.phero-rnone { font-size: 13px; color: rgba(255,255,255,.5); }
+.phero-rnone:empty, .phero-rn:empty { display: none; }
+.phero-rx { border: 0; padding: 0 4px; background: none; font-size: 16px; line-height: 1; color: rgba(255,255,255,.45); cursor: pointer; }
+.phero-rx:hover { color: #fff; }
+.phero-mine { font-variant-numeric: tabular-nums; font-weight: 600; }
+.phero-mine i { font-style: normal; color: color-mix(in oklab, var(--gold) 75%, var(--fg)); }
 .phero .pos { border-bottom: 1px dotted rgba(255,255,255,.5); cursor: help; }
 .lvlpill { display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px; font-weight: 700; font-size: 12.5px; color: #fff; background: rgba(255,255,255,.14); box-shadow: inset 0 0 0 1px rgba(255,255,255,.25); }
 .hero .stars i { color: rgba(255,255,255,.25); }
