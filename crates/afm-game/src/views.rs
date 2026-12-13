@@ -769,7 +769,6 @@ pub(crate) fn row(w: &World, k: usize, t: TeamRef, own: bool, reader: u64) -> Va
         "mood": mood_words(p),
         "starter": starter,
         "notes": notes,
-        "my_stars": w.my_stars(id),
         "my_stars": w.my_stars(p.player.id),
     })
 }
