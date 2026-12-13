@@ -2885,12 +2885,14 @@ pub fn player(w: &World, id: u32) -> Result<Value, String> {
         "pro": pro,
         "offers": offers,
         "notes": notes,
-        "my_stars": w.my_stars(id),
         "stories": p.notes.iter().rev().take(20).collect::<Vec<_>>(),
         "left": left_lines(w, id),
     });
     // His class in red once he has no college eligibility left (`spent`).
     v["spent"] = json!(spent(w, p));
+    // Your own star rating of him, in half stars (outside the json! above:
+    // it is at the macro's recursion limit).
+    v["my_stars"] = json!(w.my_stars(id));
     Ok(v)
 }
 
