@@ -91,8 +91,14 @@ function attrRow(s, o) {
   const why = o.why ? `<small class="at-why">${esc(o.why)}</small>` : "";
   const cls = ["at-row", o.why ? "at-has-why" : "", o.dim ? "dim" : "", o.other ? "cmp" : ""].filter(Boolean).join(" ");
   const jr = attrRead(s);
+  // The truth switch (app.js): the true bar on the track and the true
+  // number beside the read, shown in their place when it is on.
+  const [tba, tbv] = truthIn({ p: o.p.id, k: s.key, mode: "bar" });
+  const [tna, tnv] = truthIn({ p: o.p.id, k: s.key, mode: "num" });
+  const tb = (c) => `${c}${tbv ? " tv-on" : ""}"${tba}`;
+  const tn = (c) => `${c}${tnv ? " tv-on" : ""}"${tna}`;
   if (!jr) {
-    return `<div class="${cls} ns" data-k="${esc(s.key)}"><span class="at-nm">${esc(s.label)}</span><span class="at-tr"><u class="trk"></u></span><span class="at-num nsx">Not seen</span><span class="at-chg"></span>${attrWorthCell(s, o)}${why}</div>`;
+    return `<div class="${cls} ns" data-k="${esc(s.key)}"><span class="at-nm">${esc(s.label)}</span><span class="${tb("at-tr")}><u class="trk"></u>${tbv}</span><span class="${tn("at-num nsx")}><span class="tsw-r">Not seen</span>${tnv}</span><span class="at-chg"></span>${attrWorthCell(s, o)}${why}</div>`;
   }
   const [lo, hi] = jr;
   const marks = !o.dim && s.starter != null && s.elite != null;
@@ -121,7 +127,7 @@ function attrRow(s, o) {
   }
   const who = s.judge === "mine" ? "Your read" : `Your ${staffWord}' read`;
   const wl = attrWeightLine(s, pos);
-  return `<div class="${cls}" data-k="${esc(s.key)}"><span class="at-nm">${esc(s.label)}</span><span class="at-tr"${marks ? ` data-zm="${[s.starter, s.elite].join(",")}"` : ""} data-zr="${lo},${hi}"${showStaff ? ` data-zs="${s.staff[0]},${s.staff[1]}"` : ""} data-zn="${esc(s.label)}">${bars}</span><span class="at-num"${color ? ` style="color:${color}"` : ""}><b data-rr="p:${o.p.id}" data-rrk="${esc(s.key)}" data-lo="${lo}" data-hi="${hi}" data-rrw="${esc(who)}"${s.judge === "mine" ? ' data-own="1"' : ""} data-wline="${esc(wl)}" tabindex="0">${attrSpan(jr)}</b>${small}</span>${tail}${attrWorthCell(s, o)}${why}</div>`;
+  return `<div class="${cls}" data-k="${esc(s.key)}"><span class="${tb("at-tr")}${marks ? ` data-zm="${[s.starter, s.elite].join(",")}"` : ""} data-zr="${lo},${hi}"${showStaff ? ` data-zs="${s.staff[0]},${s.staff[1]}"` : ""} data-zn="${esc(s.label)}">${bars}${tbv}</span><span class="${tn("at-num")}${color ? ` style="color:${color}"` : ""}><b data-rr="p:${o.p.id}" data-rrk="${esc(s.key)}" data-lo="${lo}" data-hi="${hi}" data-rrw="${esc(who)}"${s.judge === "mine" ? ' data-own="1"' : ""} data-wline="${esc(wl)}" tabindex="0">${attrSpan(jr)}</b>${small}${tnv}</span>${tail}${attrWorthCell(s, o)}${why}</div>`;
 }
 
 // ---------- worth (value model step 6) ----------
