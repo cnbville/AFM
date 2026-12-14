@@ -8,6 +8,21 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1018 (14 Dec, shipped): attributes tab: skill names back; the truth's ceiling in plain words (PR #1160), player page: a Worth tab, what each man is worth at his job (PR #1161)
+**TLDR:** 2 changes ship together. The Attributes tab shows every skill's name again, and the sandbox's truth now says in plain words what a ceiling and a limit are. Every player page has a Worth tab that shows what a man is really worth to your team in points a game, and what makes him stand out. Open a starter's page and see where he sits among the level's best.
+- Attributes tab: skill names back; the truth's ceiling in plain words (PR #1160): The Attributes tab shows every skill's name again, and the sandbox's truth now says in plain words what a ceiling and a limit are.
+- Every skill row on the Attributes tab has its name back. (PR #1160)
+- With the truth on, a key above the skills shows what now, ceiling and limit mean. (PR #1160)
+- Hover any true number for what each part means. (PR #1160)
+- An overall's true top now reads Potential, so ceiling always means a skill's. (PR #1160)
+- Worth words stay where no exact number replaces them. (PR #1160)
+- Player page: a Worth tab, what each man is worth at his job (PR #1161): Every player page has a Worth tab that shows what a man is really worth to your team in points a game, and what makes him stand out. Open a starter's page and see where he sits among the level's best.
+- His worth at his job as a range from your staff's reads, with a word and how sure they are. (PR #1161)
+- A ladder that places him among the level's starters, up to all-conference and elite. (PR #1161)
+- Each skill that sets him apart, with elite skills marked and the pairs of skills that pay together. (PR #1161)
+- The same man in other schemes, what he adds over your own backup, and your whole room side by side. (PR #1161)
+- Look at: a player's Attributes tab with the truth on. (PR #1160) your best defender's Worth tab, then flip the job menu. (PR #1161)
+
 ## 0.2.1016 (14 Dec, shipped): attributes tab: what each skill is worth at his job (PR #1156)
 **TLDR:** The Attributes tab now tells you what each skill is worth at a player's job, so you can see whether a technician with a weak body fits your scheme.
 - Every skill shows how much it matters at his job in your system: A lot, Some or Little. (PR #1156)

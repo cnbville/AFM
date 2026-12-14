@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1018", date: "14 Dec", title: "Player page: a Worth tab, what each man is worth at his job and 1 more",
+    notes: [
+      "The Attributes tab shows every skill's name again, and the sandbox's truth now says in plain words what a ceiling and a limit are.",
+      "Every skill row on the Attributes tab has its name back.",
+      "With the truth on, a key above the skills shows what now, ceiling and limit mean.",
+      "Hover any true number for what each part means.",
+      "An overall's true top now reads Potential, so ceiling always means a skill's.",
+      "Worth words stay where no exact number replaces them.",
+    ],
+  },
+  {
     v: "0.2.1016", date: "14 Dec", title: "Attributes tab: what each skill is worth at his job",
     notes: [
       "The Attributes tab now tells you what each skill is worth at a player's job, so you can see whether a technician with a weak body fits your scheme.",

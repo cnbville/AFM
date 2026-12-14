@@ -1892,6 +1892,35 @@
   "title": "One rule for when a man is in the portal",
   "tldr": "A player who has said he'll transfer but whose team is still in the playoff no longer shows as in the portal before he really is."
  },
+ "1160": {
+  "auto": false,
+  "bullets": [
+   "Every skill row on the Attributes tab has its name back.",
+   "With the truth on, a key above the skills shows what now, ceiling and limit mean.",
+   "Hover any true number for what each part means.",
+   "An overall's true top now reads Potential, so ceiling always means a skill's.",
+   "Worth words stay where no exact number replaces them."
+  ],
+  "h": "d062c8d5cf18",
+  "look": "a player's Attributes tab with the truth on.",
+  "players": true,
+  "title": "Attributes tab: skill names back; the truth's ceiling in plain words",
+  "tldr": "The Attributes tab shows every skill's name again, and the sandbox's truth now says in plain words what a ceiling and a limit are."
+ },
+ "1161": {
+  "auto": false,
+  "bullets": [
+   "His worth at his job as a range from your staff's reads, with a word and how sure they are.",
+   "A ladder that places him among the level's starters, up to all-conference and elite.",
+   "Each skill that sets him apart, with elite skills marked and the pairs of skills that pay together.",
+   "The same man in other schemes, what he adds over your own backup, and your whole room side by side."
+  ],
+  "h": "36f80befda6f",
+  "look": "your best defender's Worth tab, then flip the job menu.",
+  "players": true,
+  "title": "Player page: a Worth tab, what each man is worth at his job",
+  "tldr": "Every player page has a Worth tab that shows what a man is really worth to your team in points a game, and what makes him stand out. Open a starter's page and see where he sits among the level's best."
+ },
  "318": {
   "auto": true,
   "bullets": [],
