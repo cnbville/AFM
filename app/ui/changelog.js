@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1009", date: "14 Dec", title: "Your own star rating on every player page and 2 more",
+    notes: [
+      "Ticking players in a table is instant now, and the table stays exactly where it is, so picking many players in a row is smooth.",
+      "A tick no longer reloads the page. It lands at once, with no wait.",
+      "A table you have scrolled down stays scrolled when you tick, sort or page it.",
+      "Find recruits' bar for ticked players keeps its place, so the first tick no longer moves the table.",
+      "Coaches you bring up from high school or a smaller college now ask for pay that fits their record and how much the step means to them, not what a proven big-time coordinator makes.",
+      "A high school coach hired as a coordinator asks a solid raise on his pay, not a seven-figure salary.",
+    ],
+  },
+  {
     v: "0.2.1006", date: "13 Dec", title: "A new head coach's plan for young players is no lie about the staff before him",
     notes: [
       "A new head coach can tell a recruit how he plans to use freshmen without being called a liar over the old staff's habits.",

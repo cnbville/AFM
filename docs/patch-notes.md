@@ -8,6 +8,25 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1009 (14 Dec, shipped): ticks set in place: tables stay put and answer at once (PR #1148), price a coach new to a level from his own pay, not a proven man's (PR #1150), your own star rating on every player page (PR #1149)
+**TLDR:** 3 changes ship together. Ticking players in a table is instant now, and the table stays exactly where it is, so picking many players in a row is smooth. Coaches you bring up from high school or a smaller college now ask for pay that fits their record and how much the step means to them, not what a proven big-time coordinator makes. Plus 1 more below.
+- Ticks set in place: tables stay put and answer at once (PR #1148): Ticking players in a table is instant now, and the table stays exactly where it is, so picking many players in a row is smooth.
+- A tick no longer reloads the page. It lands at once, with no wait. (PR #1148)
+- A table you have scrolled down stays scrolled when you tick, sort or page it. (PR #1148)
+- Find recruits' bar for ticked players keeps its place, so the first tick no longer moves the table. (PR #1148)
+- Price a coach new to a level from his own pay, not a proven man's (PR #1150): Coaches you bring up from high school or a smaller college now ask for pay that fits their record and how much the step means to them, not what a proven big-time coordinator makes.
+- A high school coach hired as a coordinator asks a solid raise on his pay, not a seven-figure salary. (PR #1150)
+- Younger, hungrier men take less for the chance; men who have done the job at your level before still ask full price. (PR #1150)
+- Other programs pay their own newcomers the same way, so the market reads alike for everyone. (PR #1150)
+- High school assistants are paid like teachers with a coaching stipend, below their head coach. (PR #1150)
+- Your own star rating on every player page (PR #1149): Rate any player yourself on ten stars, in half stars, right on his page, and come back to it whenever you like.
+- A row of ten stars sits under each player's name: click one to rate him, the left half of a star for a half. (PR #1149)
+- Click the same rating again, or the small ×, to clear it. (PR #1149)
+- Your rating is saved with your career and only you see it. (PR #1149)
+- My players shows it in a "Mine" column you can sort; the squad and roster tables can show it too from the column picker. (PR #1149)
+- Look at: Find recruits: scroll down the list and tick a handful of players. (PR #1148) the Hiring search's "asks" column for a high school or FCS coordinator. (PR #1150) open any player's page and click the stars under his name. (PR #1149)
+- Docs and tooling merged too, no game change: GAPS: what a coach can't see of his players' development (PR #1153).
+
 ## 0.2.1006 (13 Dec, shipped): a new head coach's plan for young players is no lie about the staff before him (PR #1145)
 **TLDR:** A new head coach can tell a recruit how he plans to use freshmen without being called a liar over the old staff's habits.
 - When you're new to a job, a recruit no longer judges your word on young players by what the coach before you did. (PR #1145)
