@@ -40,6 +40,7 @@ use crate::lane_ratings::attrs::in_play;
 use crate::reads;
 use crate::views::{self, TeamRef};
 use crate::{Reply, lane_ratings::marks_cached};
+use afm_engine::text::lower;
 
 const SPREADS: &str = include_str!("../../../../../afm-engine/data/value/spreads.csv");
 const SECOND: &str = include_str!("../../../../../afm-engine/data/value/second.csv");
@@ -448,7 +449,7 @@ fn ladder_word(v: f64, m: &[f64; 4], lvl: Level) -> String {
         "Okay starter".into()
     } else if v < m[2] {
         if v >= m[1] + NEAR * (m[2] - m[1]) {
-            format!("Good starter, near {}", third.to_lowercase())
+            format!("Good starter, near {}", lower(third))
         } else {
             "Good starter".into()
         }
@@ -580,7 +581,7 @@ impl Ctx<'_> {
 }
 
 fn skill_short(a: Attr, pos: Position) -> String {
-    crate::lane_help::job_short(a, pos).map_or_else(|| a.label().to_lowercase(), str::to_string)
+    crate::lane_help::job_short(a, pos).map_or_else(|| lower(a.label()), str::to_string)
 }
 
 fn and_list(v: &[String]) -> String {
@@ -760,7 +761,7 @@ pub(crate) fn view(w: &World, args: &Value) -> Reply {
                         let d = curve(i.1, x, RATING_REACH) - c;
                         if d.abs() > top {
                             top = d.abs();
-                            through = format!("through his {}", a.label().to_lowercase());
+                            through = format!("through his {}", lower(a.label()));
                         }
                     }
                 }
@@ -781,7 +782,7 @@ pub(crate) fn view(w: &World, args: &Value) -> Reply {
         if let (Some(hi), Some(lo)) = (hi, lo) {
             let gap = alts[hi].mid - alts[lo].mid;
             if swing.as_ref().is_none_or(|x| gap > x.1.mid - x.2.mid) {
-                swing = Some((label.to_lowercase(), alts[hi].clone(), alts[lo].clone(), your_mid));
+                swing = Some((lower(label), alts[hi].clone(), alts[lo].clone(), your_mid));
             }
         }
         systems.push(json!({ "kind": kind, "label": label, "rows": rows }));
@@ -796,10 +797,9 @@ pub(crate) fn view(w: &World, args: &Value) -> Reply {
             .iter()
             .filter(|x| x.2 >= APART)
             .take(2)
-            .map(|x| format!("{} ({})", x.0.label().to_lowercase(), skill_short(x.0, pos)))
+            .map(|x| format!("{} ({})", lower(x.0.label()), skill_short(x.0, pos)))
             .collect();
-        let down: Vec<String> =
-            v.iter().rev().filter(|x| x.2 <= -APART).take(2).map(|x| x.0.label().to_lowercase()).collect();
+        let down: Vec<String> = v.iter().rev().filter(|x| x.2 <= -APART).take(2).map(|x| lower(x.0.label())).collect();
         if up.is_empty() {
             why.push(format!("Nowhere above a typical starter at {job} by enough to count."));
         } else {
@@ -960,8 +960,8 @@ fn pairs_at(cx: &mut Ctx, role: &str, pos: Position, k: usize, est: Option<&Est>
         let line = if ra == rb {
             format!(
                 "His {} with his {}: {}",
-                label(ia).to_lowercase(),
-                label(ib).to_lowercase(),
+                lower(&label(ia)),
+                lower(&label(ib)),
                 if *lean > 0.0 {
                     "each pays more when the other is there too."
                 } else {
@@ -973,9 +973,9 @@ fn pairs_at(cx: &mut Ctx, role: &str, pos: Position, k: usize, est: Option<&Est>
             let who = mate.map_or_else(|| format!("your {}", job_words(other).0), |m| short_name(&w.people[m].name));
             format!(
                 "His {} with {}'s {}: {}",
-                label(if ra == role { ia } else { ib }).to_lowercase(),
+                lower(&label(if ra == role { ia } else { ib })),
                 who,
-                label(if ra == role { ib } else { ia }).to_lowercase(),
+                lower(&label(if ra == role { ib } else { ia })),
                 if *lean > 0.0 {
                     "they pay more together than apart."
                 } else {
@@ -989,8 +989,7 @@ fn pairs_at(cx: &mut Ctx, role: &str, pos: Position, k: usize, est: Option<&Est>
 }
 
 fn upper(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or_else(String::new, |f| f.to_uppercase().collect::<String>() + c.as_str())
+    afm_engine::text::upper_first(s)
 }
 
 /// The man who holds a job for you now.
