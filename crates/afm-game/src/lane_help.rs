@@ -353,6 +353,16 @@ pub(crate) fn job_line(a: Attr, pos: Position) -> Option<String> {
     roles::roles(a).into_iter().find(|r| r.at.contains(&pos)).map(|r| r.line.to_string())
 }
 
+/// What the match engine does with a skill at a position, in a few words
+/// ("runs with receivers"), for the Worth tab's why; None where the engine
+/// doesn't read it there.
+pub(crate) fn job_short(a: Attr, pos: Position) -> Option<&'static str> {
+    if roles::unread(a, pos) {
+        return None;
+    }
+    roles::roles(a).into_iter().find(|r| r.at.contains(&pos)).map(|r| r.short)
+}
+
 fn attr_help(a: Attr, pos: Option<Position>) -> Value {
     let (what, field) = words(a);
     let m = matters(a);

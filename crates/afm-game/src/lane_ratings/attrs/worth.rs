@@ -35,6 +35,8 @@ use serde_json::{Value, json};
 
 use crate::views::{self, TeamRef};
 
+pub(super) mod tab;
+
 const INPUTS: &str = include_str!("../../../../afm-engine/data/value/inputs.csv");
 const SYSTEMS: &str = include_str!("../../../../afm-engine/data/value/systems.csv");
 const MEN: &str = include_str!("../../../../afm-engine/data/value/men.csv");
@@ -369,7 +371,9 @@ fn ten_at(i: In, x: f64) -> f64 {
 
 /// His body's inputs as the tables name them, with his number and reach.
 fn body_of(w: &World, k: usize) -> [(&'static str, f64, f64); 3] {
-    let b = &w.people[k].player.body;
+    // His body today: a boy still growing plays at his height now, not
+    // his grown one (`body::body_now`).
+    let b = &afm_engine::body::body_now(&w.people[k].player);
     [("Height", b.height, HEIGHT_REACH), ("Weight", b.weight, WEIGHT_SHARE * b.weight), ("Arm", b.arm, ARM_REACH)]
 }
 
