@@ -239,6 +239,11 @@ fn strip(w: &World, k: usize, r: &Rows) -> Value {
     })
 }
 
+/// The player page's Worth tab (`worth_view`, `worth/tab.rs`).
+pub(super) fn worth_view(w: &World, args: &Value) -> Reply {
+    worth::tab::view(w, args)
+}
+
 pub(super) fn view(w: &World, args: &Value) -> Reply {
     let id = args.get("id").and_then(Value::as_u64).ok_or("Missing id.")? as u32;
     let k = views::person_index(w, id).ok_or("That player is no longer in football.")?;

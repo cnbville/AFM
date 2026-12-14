@@ -2120,7 +2120,7 @@ screens.inbox = async (a) => {
 // (`player_tabs` in crates/afm-game/src/lib.rs). Links name the tab
 // ({tab: "Development"}). Lane 12's face fills the hero (window.faceFor).
 const PLAYER_TAB_GROUPS = [
-  ["Profile", ["Overview", "Shape", "Attributes", "Body and testing", "Tendencies"]],
+  ["Profile", ["Overview", "Shape", "Attributes", "Worth", "Body and testing", "Tendencies"]],
   ["Reports", ["Reports", "Scouting", "At our place"]],
   ["Development", ["Development"]],
   ["Stats", ["Stats", "Data", "Trends", "Passing"]],
