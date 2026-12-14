@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1016", date: "14 Dec", title: "Attributes tab: what each skill is worth at his job and 6 more",
+    notes: [
+      "A new sandbox switch shows every player as he really is, so you can judge development against the truth and flip back to your staff's reads in an instant.",
+      "Flip Truth on any player page: every rating on every screen turns into his true number, his ceiling and his limit.",
+      "Potential words become his true ceiling, and his size becomes his grown height and weight.",
+      "His Overview shows everything hidden: knacks, learning aptitude, when he blooms, skill limits, makeup and flaws.",
+      "Flipping is instant, and the world and the AI never see it. Turning it on marks the career as a sandbox career.",
+      "Watching a man's tape now teaches you about everyone around him too. His teammates and the men across from him narrow a little, less than him, since your eye is on him.",
+    ],
+  },
+  {
     v: "0.2.1009", date: "14 Dec", title: "Your own star rating on every player page and 2 more",
     notes: [
       "Ticking players in a table is instant now, and the table stays exactly where it is, so picking many players in a row is smooth.",

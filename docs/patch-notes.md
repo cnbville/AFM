@@ -8,6 +8,46 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1016 (14 Dec, shipped): sandbox truth switch: every read flips to the truth (PR #1154), let tape teach you the whole field: your eye catches the men around him (PR #1155), staff film study lands the same day (PR #1157), and 4 more
+**TLDR:** 7 changes ship together. A new sandbox switch shows every player as he really is, so you can judge development against the truth and flip back to your staff's reads in an instant. Watching a man's tape now teaches you about everyone around him too. His teammates and the men across from him narrow a little, less than him, since your eye is on him. Plus 5 more below.
+- Sandbox truth switch: every read flips to the truth (PR #1154): A new sandbox switch shows every player as he really is, so you can judge development against the truth and flip back to your staff's reads in an instant.
+- Flip Truth on any player page: every rating on every screen turns into his true number, his ceiling and his limit. (PR #1154)
+- Potential words become his true ceiling, and his size becomes his grown height and weight. (PR #1154)
+- His Overview shows everything hidden: knacks, learning aptitude, when he blooms, skill limits, makeup and flaws. (PR #1154)
+- Flipping is instant, and the world and the AI never see it. Turning it on marks the career as a sandbox career. (PR #1154)
+- Let tape teach you the whole field: your eye catches the men around him (PR #1155): Watching a man's tape now teaches you about everyone around him too. His teammates and the men across from him narrow a little, less than him, since your eye is on him.
+- On every snap you watch, your eye can pick up the man he faced, the men at the ball and the rest of the field, each on what his own job showed. (PR #1155)
+- The man he faced is caught most, then the men at the ball, then everyone else. (PR #1155)
+- Each man your eye caught gets a look from that tape in his file. (PR #1155)
+- Your own players no longer pop off a teammate's tape as a "find". (PR #1155)
+- Staff film study lands the same day (PR #1157): When you ask your staff to study a player's film, the read is in his file the same day.
+- One of your assistants, the coach of his position, spends the afternoon on his tape and files a full film read today. (PR #1157)
+- It works on any day of the week, Sundays too. (PR #1157)
+- At an NFL club, a pro scout's film on a player also comes back the same day. (PR #1157)
+- One rule for when a man is in the portal (PR #1159): A player who has said he'll transfer but whose team is still in the playoff no longer shows as in the portal before he really is.
+- His status reads "Enters the portal after his season" or the day he enters. (PR #1159)
+- The portal desk lists him with his day and doesn't count him yet. (PR #1159)
+- His portal file says nobody may call him until he enters. (PR #1159)
+- An offer before he enters is refused as tampering; a quiet word still works. (PR #1159)
+- Forecast your players' next five seasons (truth switch) (PR #1158): With the sandbox's truth switch on, every one of your players now has a five-season forecast: where his overall and key skills are likely to land, and his chances of reaching backup and starter level each season.
+- The Overview tab shows the forecast season by season: the middle outcome and the likely range. (PR #1158)
+- The squad's Development view gets an "In 5 seasons" column to compare your whole roster at a glance. (PR #1158)
+- Forecasts are worked out quietly in the background once a day, so pages open instantly. (PR #1158)
+- They grow each player under your staff, his role and your plan for him today. (PR #1158)
+- Compare shows only the skills in play at the players' positions (PR #1151): Comparing players now shows only the skills that matter for their positions, so an edge rusher's column no longer fills up with catching and route running.
+- The Compare page shows the skills in play at the players' positions, the same list as the player page. (PR #1151)
+- Comparing players at different positions shows every skill either job uses. (PR #1151)
+- A switch still shows every skill when you want them. (PR #1151)
+- Comparing on a player's Attributes tab with a man at another spot adds a card for his job's skills. (PR #1151)
+- Attributes tab: what each skill is worth at his job (PR #1156): The Attributes tab now tells you what each skill is worth at a player's job, so you can see whether a technician with a weak body fits your scheme.
+- Every skill shows how much it matters at his job in your system: A lot, Some or Little. (PR #1156)
+- Hover a skill's word to see what the game uses it for at his position and how often it changes his snaps. (PR #1156)
+- A new card shows his worth at the job, with menus for his other jobs and other systems. (PR #1156)
+- Compare says which of two players gives you more at the job. (PR #1156)
+- In Sandbox with the truth switch on, all of it shows in exact points a game. (PR #1156)
+- Look at: a high school recruit's page with Truth on, then off. (PR #1154) watch one of your receivers' tapes, then open his quarterback's or the opposing corner's page. (PR #1155) a recruit's scouting file, then "Film study". (PR #1157)
+- Docs and tooling merged too, no game change: Scouting reference: whose ranges a watch narrows (PR #1152).
+
 ## 0.2.1009 (14 Dec, shipped): ticks set in place: tables stay put and answer at once (PR #1148), price a coach new to a level from his own pay, not a proven man's (PR #1150), your own star rating on every player page (PR #1149)
 **TLDR:** 3 changes ship together. Ticking players in a table is instant now, and the table stays exactly where it is, so picking many players in a row is smooth. Coaches you bring up from high school or a smaller college now ask for pay that fits their record and how much the step means to them, not what a proven big-time coordinator makes. Plus 1 more below.
 - Ticks set in place: tables stay put and answer at once (PR #1148): Ticking players in a table is instant now, and the table stays exactly where it is, so picking many players in a row is smooth.
