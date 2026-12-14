@@ -17,7 +17,18 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
-    v: "0.2.1016", date: "14 Dec", title: "Attributes tab: what each skill is worth at his job and 6 more",
+    v: "0.2.1016", date: "14 Dec", title: "Attributes tab: what each skill is worth at his job",
+    notes: [
+      "The Attributes tab now tells you what each skill is worth at a player's job, so you can see whether a technician with a weak body fits your scheme.",
+      "Every skill shows how much it matters at his job in your system: A lot, Some or Little.",
+      "Hover a skill's word to see what the game uses it for at his position and how often it changes his snaps.",
+      "A new card shows his worth at the job, with menus for his other jobs and other systems.",
+      "Compare says which of two players gives you more at the job.",
+      "In Sandbox with the truth switch on, all of it shows in exact points a game.",
+    ],
+  },
+  {
+    v: "0.2.1015", date: "14 Dec", title: "Compare shows only the skills in play at the players' positions and 5 more",
     notes: [
       "A new sandbox switch shows every player as he really is, so you can judge development against the truth and flip back to your staff's reads in an instant.",
       "Flip Truth on any player page: every rating on every screen turns into his true number, his ceiling and his limit.",

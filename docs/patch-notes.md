@@ -8,8 +8,17 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
-## 0.2.1016 (14 Dec, shipped): sandbox truth switch: every read flips to the truth (PR #1154), let tape teach you the whole field: your eye catches the men around him (PR #1155), staff film study lands the same day (PR #1157), and 4 more
-**TLDR:** 7 changes ship together. A new sandbox switch shows every player as he really is, so you can judge development against the truth and flip back to your staff's reads in an instant. Watching a man's tape now teaches you about everyone around him too. His teammates and the men across from him narrow a little, less than him, since your eye is on him. Plus 5 more below.
+## 0.2.1016 (14 Dec, shipped): attributes tab: what each skill is worth at his job (PR #1156)
+**TLDR:** The Attributes tab now tells you what each skill is worth at a player's job, so you can see whether a technician with a weak body fits your scheme.
+- Every skill shows how much it matters at his job in your system: A lot, Some or Little. (PR #1156)
+- Hover a skill's word to see what the game uses it for at his position and how often it changes his snaps. (PR #1156)
+- A new card shows his worth at the job, with menus for his other jobs and other systems. (PR #1156)
+- Compare says which of two players gives you more at the job. (PR #1156)
+- In Sandbox with the truth switch on, all of it shows in exact points a game. (PR #1156)
+- Look at: a guard's Attributes tab with your offense picked, then Power Gap. (PR #1156)
+
+## 0.2.1015 (14 Dec, shipped): sandbox truth switch: every read flips to the truth (PR #1154), let tape teach you the whole field: your eye catches the men around him (PR #1155), staff film study lands the same day (PR #1157), and 3 more
+**TLDR:** 6 changes ship together. A new sandbox switch shows every player as he really is, so you can judge development against the truth and flip back to your staff's reads in an instant. Watching a man's tape now teaches you about everyone around him too. His teammates and the men across from him narrow a little, less than him, since your eye is on him. Plus 4 more below.
 - Sandbox truth switch: every read flips to the truth (PR #1154): A new sandbox switch shows every player as he really is, so you can judge development against the truth and flip back to your staff's reads in an instant.
 - Flip Truth on any player page: every rating on every screen turns into his true number, his ceiling and his limit. (PR #1154)
 - Potential words become his true ceiling, and his size becomes his grown height and weight. (PR #1154)
@@ -39,12 +48,6 @@ The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-wri
 - Comparing players at different positions shows every skill either job uses. (PR #1151)
 - A switch still shows every skill when you want them. (PR #1151)
 - Comparing on a player's Attributes tab with a man at another spot adds a card for his job's skills. (PR #1151)
-- Attributes tab: what each skill is worth at his job (PR #1156): The Attributes tab now tells you what each skill is worth at a player's job, so you can see whether a technician with a weak body fits your scheme.
-- Every skill shows how much it matters at his job in your system: A lot, Some or Little. (PR #1156)
-- Hover a skill's word to see what the game uses it for at his position and how often it changes his snaps. (PR #1156)
-- A new card shows his worth at the job, with menus for his other jobs and other systems. (PR #1156)
-- Compare says which of two players gives you more at the job. (PR #1156)
-- In Sandbox with the truth switch on, all of it shows in exact points a game. (PR #1156)
 - Look at: a high school recruit's page with Truth on, then off. (PR #1154) watch one of your receivers' tapes, then open his quarterback's or the opposing corner's page. (PR #1155) a recruit's scouting file, then "Film study". (PR #1157)
 - Docs and tooling merged too, no game change: Scouting reference: whose ranges a watch narrows (PR #1152).
 
