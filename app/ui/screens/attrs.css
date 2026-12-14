@@ -20,6 +20,10 @@
 .at-lg .m { width: 22px; height: 6px; border-radius: 3px; background: var(--fg3); opacity: .7; }
 .at-lg .s { width: 1px; height: 12px; background: var(--fg2); }
 .at-lg .e { width: 2px; height: 15px; background: var(--at-elite); }
+.at-lg .tn { width: 3px; height: 10px; border-radius: 2px; background: var(--fg); }
+.at-lg .tc { width: 22px; height: 6px; border-radius: 6px; background: var(--gold); opacity: .35; }
+.at-lg .tl { width: 2px; height: 14px; background: var(--fg2); }
+.at-lg .at-lgk { font-variant-numeric: tabular-nums; }
 .at-lg .gb { width: 70px; height: 6px; border-radius: 3px; margin: 0 8px; }
 
 /* ---------- the strip ---------- */

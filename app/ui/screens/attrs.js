@@ -82,6 +82,14 @@ function attrWeightLine(s, pos) {
   return `Doesn't count toward ${of}.`;
 }
 
+// The truth switch's key on the Attributes tab (Cain 2026-12-14: "difficult
+// to understand what exactly the ceiling is"): what the three true marks on a
+// track mean, shown only with the truth on (progression.md, development.md).
+const ATTR_TRUTH_CEIL = "Ceiling: the most this skill can grow to as things stand. Each year's growth closes part of the gap, and until his mid-20s his coaching and playing time can still move it up or down.";
+const ATTR_TRUTH_LIMIT = "Limit: the most his body and makeup could ever allow, on 17 technique skills. Everyday coaching, a skill project or a breakout raises his ceiling toward it.";
+const ATTR_TRUTH_KEY = `<div class="lgr truth-only"><span title="What he is today"><i class="tn"></i>Now</span><span title="${esc(ATTR_TRUTH_CEIL)}"><i class="tc"></i>Ceiling</span><span title="${esc(ATTR_TRUTH_LIMIT)}"><i class="tl"></i>Limit</span><span class="at-lgk">74→82|88 reads now, ceiling, limit</span></div>`;
+const ATTR_TRUTH_WORDS = `The truth: the number is what he is today. ${ATTR_TRUTH_CEIL} ${ATTR_TRUTH_LIMIT}`;
+
 // One skill's row. `o`: { a: the payload, p: the player, st: page state,
 // other: the second player's skills by key (compare), why: a short reason,
 // dim: not part of his job }.
@@ -127,7 +135,7 @@ function attrRow(s, o) {
   }
   const who = s.judge === "mine" ? "Your read" : `Your ${staffWord}' read`;
   const wl = attrWeightLine(s, pos);
-  return `<div class="${cls}" data-k="${esc(s.key)}"><span class="${tb("at-tr")}${marks ? ` data-zm="${[s.starter, s.elite].join(",")}"` : ""} data-zr="${lo},${hi}"${showStaff ? ` data-zs="${s.staff[0]},${s.staff[1]}"` : ""} data-zn="${esc(s.label)}">${bars}${tbv}</span><span class="${tn("at-num")}${color ? ` style="color:${color}"` : ""}><b data-rr="p:${o.p.id}" data-rrk="${esc(s.key)}" data-lo="${lo}" data-hi="${hi}" data-rrw="${esc(who)}"${s.judge === "mine" ? ' data-own="1"' : ""} data-wline="${esc(wl)}" tabindex="0">${attrSpan(jr)}</b>${small}${tnv}</span>${tail}${attrWorthCell(s, o)}${why}</div>`;
+  return `<div class="${cls}" data-k="${esc(s.key)}"><span class="at-nm">${esc(s.label)}</span><span class="${tb("at-tr")}${marks ? ` data-zm="${[s.starter, s.elite].join(",")}"` : ""} data-zr="${lo},${hi}"${showStaff ? ` data-zs="${s.staff[0]},${s.staff[1]}"` : ""} data-zn="${esc(s.label)}">${bars}${tbv}</span><span class="${tn("at-num")}${color ? ` style="color:${color}"` : ""}><b data-rr="p:${o.p.id}" data-rrk="${esc(s.key)}" data-lo="${lo}" data-hi="${hi}" data-rrw="${esc(who)}"${s.judge === "mine" ? ' data-own="1"' : ""} data-wline="${esc(wl)}" tabindex="0">${attrSpan(jr)}</b>${small}${tnv}</span>${tail}${attrWorthCell(s, o)}${why}</div>`;
 }
 
 // ---------- worth (value model step 6) ----------
@@ -146,10 +154,10 @@ function attrWorthCell(s, o) {
   if (o.other && wv.compare) {
     const g = wv.compare.gaps && wv.compare.gaps[s.key];
     const tip = `${s.label} at ${job}: ${k.word.toLowerCase()} to the job. ${g == null ? "" : `${attrPts(g)} points a game between them on this skill. `}${k.why || ""}`;
-    return `<span class="at-wv" title="${esc(tip)}"><i class="truth-hide at-wv${k.word === "A lot" ? "hi" : k.word === "Some" ? "md" : "lo"}">${esc(k.word)}</i>${g == null ? "" : `<b class="truth-only${g > 0 ? " pos" : ""}">${attrPts(g)}</b>`}</span>`;
+    return `<span class="at-wv" title="${esc(tip)}"><i class="${g == null ? "" : "truth-hide "}at-wv${k.word === "A lot" ? "hi" : k.word === "Some" ? "md" : "lo"}">${esc(k.word)}</i>${g == null ? "" : `<b class="truth-only${g > 0 ? " pos" : ""}">${attrPts(g)}</b>`}</span>`;
   }
   const tip = `${s.label} at ${job}: ${k.word.toLowerCase()}.${k.ten == null ? "" : ` 10 more points from his rating: ${attrPts(k.ten)} points a game.`} ${k.why || ""}`;
-  return `<span class="at-wv" title="${esc(tip)}"><i class="truth-hide at-wv${k.word === "A lot" ? "hi" : k.word === "Some" ? "md" : "lo"}">${esc(k.word)}</i>${k.ten == null ? "" : `<b class="truth-only">${attrPts(k.ten)}</b>`}</span>`;
+  return `<span class="at-wv" title="${esc(tip)}"><i class="${k.ten == null ? "" : "truth-hide "}at-wv${k.word === "A lot" ? "hi" : k.word === "Some" ? "md" : "lo"}">${esc(k.word)}</i>${k.ten == null ? "" : `<b class="truth-only">${attrPts(k.ten)}</b>`}</span>`;
 }
 // The card on top: his whole worth at the job, the job and systems menus.
 function attrWorthCard(a, p, st) {
@@ -166,10 +174,10 @@ function attrWorthCard(a, p, st) {
     const c = wv.compare, them = st.with.name, me = p.name.split(" ").slice(-1)[0];
     const who = c.ahead === "him" ? me : them.split(" ").slice(-1)[0];
     const word = c.word === "About the same" ? `About the same worth at ${esc(job)} on your reads` : `${esc(who)} gives you ${c.word === "A lot" ? "a lot" : "some"} more at ${esc(job)} on your reads`;
-    cmp = `<div class="at-wvcmp"><span class="truth-hide">${word}</span>${c.net == null ? "" : `<span class="truth-only"><b>${attrPts(c.net)}</b> points a game for ${esc(me)} over ${esc(them)} at ${esc(job)}, split skill by skill on each row</span>`}</div>`;
+    cmp = `<div class="at-wvcmp"><span${c.net == null ? "" : ' class="truth-hide"'}>${word}</span>${c.net == null ? "" : `<span class="truth-only"><b>${attrPts(c.net)}</b> points a game for ${esc(me)} over ${esc(them)} at ${esc(job)}, split skill by skill on each row</span>`}</div>`;
   }
   const note = `Measured on the engine's own games at ${esc(wv.level_words)}${wv.measured ? `, ${esc(wv.measured)}` : ""}. Hover a skill's word for what the engine uses it for. Exact numbers show with the sandbox's truth switch.`;
-  return `<section class="at-wvc"><div class="at-wvhd"><div class="kick">Worth at the job</div><div class="at-wvmenus">${menus.join("")}</div></div><div class="at-wvword truth-hide">${esc(wv.word)} at ${esc(job)}<span class="sm">on your read of him</span></div>${exact}${body}${cmp}<div class="at-wvnote">${note}</div></section>`;
+  return `<section class="at-wvc"><div class="at-wvhd"><div class="kick">Worth at the job</div><div class="at-wvmenus">${menus.join("")}</div></div><div class="at-wvword${wv.pts == null ? "" : " truth-hide"}">${esc(wv.word)} at ${esc(job)}<span class="sm">on your read of him</span></div>${exact}${body}${cmp}<div class="at-wvnote">${note}</div></section>`;
 }
 
 // A family's header: its band word and whether it is moving.
@@ -274,7 +282,7 @@ async function attrTab(p) {
   const cmpBtn = `<button class="tbtn${st.with ? " on" : ""}" data-act="attrwith" data-id="${p.id}">${st.with ? `Compare with ${esc(st.with.name)} ×` : "Compare with…"}</button>`;
   const sw = st.with ? "" : `<button class="at-tgl" role="switch" aria-checked="${st.coach}" data-act="attrcoach" title="Show your ${staffWord}' read beside your own"><span class="sw${st.coach ? " on" : ""}"></span>${p.mine ? "Coaches" : "Scouts"}' read</button>`;
   const grad = [attrRgb(-0.75), attrRgb(-0.4), attrRgb(0)], grad2 = [attrRgb(0), attrRgb(1)];
-  const legend = `<div class="at-lg"><div class="lgr">${st.with ? `<span><i class="p"></i>${esc(p.name.split(" ").slice(-1)[0])}</span><span><i class="m"></i>${esc(st.with.name.split(" ").slice(-1)[0])}</span>` : `<span><i class="p"></i>Your read</span><span><i class="o"></i>Your ${staffWord}' read</span>`}<span><i class="s"></i>Starter mark</span><span><i class="e"></i>Elite mark</span></div><div class="lgr"><span>Below a backup${attrLegendGrad(grad[0], grad[2], grad[1])}Starter${attrLegendGrad(grad2[0], grad2[1])}Elite</span></div></div>`;
+  const legend = `<div class="at-lg"><div class="lgr">${st.with ? `<span><i class="p"></i>${esc(p.name.split(" ").slice(-1)[0])}</span><span><i class="m"></i>${esc(st.with.name.split(" ").slice(-1)[0])}</span>` : `<span><i class="p"></i>Your read</span><span><i class="o"></i>Your ${staffWord}' read</span>`}<span><i class="s"></i>Starter mark</span><span><i class="e"></i>Elite mark</span></div>${ATTR_TRUTH_KEY}<div class="lgr"><span>Below a backup${attrLegendGrad(grad[0], grad[2], grad[1])}Starter${attrLegendGrad(grad2[0], grad2[1])}Elite</span></div></div>`;
   const tb = `<div class="at-tb">${seg}${cmpBtn}${sw}${legend}</div>`;
 
   let strip = "";
@@ -310,7 +318,7 @@ async function attrTab(p) {
     }).join("");
   }
   const out = a.skills.length - inPlay.length;
-  const foot = `<div class="at-foot"><span>Filled bars are your own read where you have one, and your ${staffWord}' where you don't; outlined bars are your ${staffWord}'. A narrow bar is a sure read; nobody sees a true number.</span>${all ? "" : `<span>${out} skills are not part of ${esc(attrArticle(pos))}'s job · <a class="link" data-act="attrview" data-v="all">see all ${a.skills.length}</a></span>`}</div>`;
+  const foot = `<div class="at-foot"><span>Filled bars are your own read where you have one, and your ${staffWord}' where you don't; outlined bars are your ${staffWord}'. A narrow bar is a sure read; nobody sees a true number.</span><span class="truth-only">${ATTR_TRUTH_WORDS}</span>${all ? "" : `<span>${out} skills are not part of ${esc(attrArticle(pos))}'s job · <a class="link" data-act="attrview" data-v="all">see all ${a.skills.length}</a></span>`}</div>`;
   if (!a.skills.some(attrRead)) {
     return `<div class="at">${tb}<div class="panel">${stEmpty("", p.mine ? "Your position coach hasn't graded him yet." : "Nobody on your staff has seen his skills yet. Put him on your list and your scouts will keep looking.")}</div></div>`;
   }

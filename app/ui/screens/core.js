@@ -2161,7 +2161,7 @@ function readCard(p) {
   const label = mine ? "Your own read" : `${who}'s read`;
   const staffLine = mine && pot.staff ? ` ${esc(who)}: ${esc(pot.staff.tier)}, ${esc(pot.staff.sure)}.` : mine ? ` ${esc(who)} ${p.mine ? "hasn't" : "haven't"} projected him.` : "";
   const t = p.truth;
-  const truth = t ? `<div class="rc-tier truth-only" title="His true overall at ${esc(p.pos)} now and with every attribute at its ceiling (sandbox)">${Math.round(t.ovr)} now, ceiling ${rnum(Math.round(t.pot))}</div>` : "";
+  const truth = t ? `<div class="rc-tier truth-only" title="His true overall at ${esc(p.pos)} today, and his potential: his overall there if every skill reached its ceiling (sandbox)">${Math.round(t.ovr)} now, potential ${rnum(Math.round(t.pot))}</div>` : "";
   return `<div class="readcard"><div class="rc-top"><div><div class="st-label">${esc(label)}</div><div class="rc-tier${t ? " truth-hide" : ""}">${pot ? esc(pot.tier) : p.ovr ? "Rated, not projected" : "Not scouted"}</div>${truth}</div>${standing(p.level_rating, p.id, { big: true })}</div>
     ${pot ? `<p class="sub">${mine ? "You're" : "Staff"} ${esc(words(pot.sure))}.${pot.hints && pot.hints.length ? " " + pot.hints.map(esc).join(". ") + "." : ""}${staffLine}</p>` : `<p class="sub">${p.ovr ? "Your staff rates what he is now; nobody has projected what he could become." : "Nobody on your staff has seen him. Only his measurables and public profile are known."}</p>`}
     <div class="kv"><dt>Rating now</dt><dd>${range(p.ovr, who.toLowerCase(), { p: p.id, k: "ovr" })}</dd><dt>Your own read</dt><dd>${yourRange(p.yours, p.yours_looks, { p: p.id, k: "ovr" })}</dd><dt>Mood</dt><dd>${esc(p.mood)}</dd><dt>Status</dt><dd>${esc(p.status || "Available")}</dd>${p.born ? `<dt>Born</dt><dd>${esc(p.born)} <small class="sub">(${p.age})</small></dd>` : ""}${p.on_camera ? `<dt>On camera</dt><dd>${esc(p.on_camera)}</dd>` : ""}${p.followers ? `<dt>Followers</dt><dd>${fans(p.followers)}</dd>` : ""}${p.hs_nil ? hsNil(p.hs_nil) : p.brand ? `<dt>Ads and deals</dt><dd>${money(p.brand)} <small class="sub">a year, reported</small></dd>` : ""}</div></div>`;
@@ -2189,8 +2189,8 @@ function truthPanel(p) {
   const limits = f.limits.length ? table("trlim", [
     { k: "label", t: "Skill", l: true },
     { k: "now", t: "Now", f: (r) => n(r.now) },
-    { k: "ceiling", t: "Ceiling", f: (r) => n(r.ceiling) },
-    { k: "limit", t: "Limit", f: (r) => n(r.limit) },
+    { k: "ceiling", t: "Ceiling", tip: "The most this skill can grow to as things stand; each year's growth closes part of the gap", f: (r) => n(r.ceiling) },
+    { k: "limit", t: "Limit", tip: "The most his body and makeup could ever allow; coaching, a project or a breakout raises the ceiling toward it", f: (r) => n(r.limit) },
     { k: "room", t: "Room", tip: "Limit less ceiling: what coaching and a project can still open", f: (r) => (r.room >= 0.5 ? n(r.room) : "-") },
   ], f.limits, { tools: false, sort: null }) : stEmpty("", "No skill with a limit at his position.");
   const links = (list) => (list.length ? list.map((l) => `${esc(l.name)} <small>${esc(l.words)}</small>`).join(", ") : '<span class="muted">none</span>');

@@ -378,12 +378,13 @@ function truthFresh() {
 }
 // What a key reads of his truth: "ovr" his overall now and his potential,
 // "at:QB" the same at a position, "pot" his potential alone, "tend:3" a
-// tendency, else an attribute now, its ceiling and its limit.
+// tendency, else an attribute now, its ceiling and its limit. `whole`: an
+// overall, whose ceiling is his potential.
 function truthOf(t, k) {
   if (!t) return null;
-  if (k === "ovr") return { now: t.ovr, ceil: t.pot };
+  if (k === "ovr") return { now: t.ovr, ceil: t.pot, whole: true };
   if (k === "pot") return { pot: t.pot };
-  if (k.startsWith("at:")) { const x = t.at[k.slice(3)]; return x ? { now: x[0], ceil: x[1] } : null; }
+  if (k.startsWith("at:")) { const x = t.at[k.slice(3)]; return x ? { now: x[0], ceil: x[1], whole: true } : null; }
   if (k.startsWith("tend:")) { const x = t.tend[k.slice(5)]; return x == null ? null : { now: x }; }
   const a = t.a[k];
   return a ? { now: a[0], ceil: a[1], lim: a[2] } : null;
@@ -394,11 +395,12 @@ function truthOf(t, k) {
 // "num" the number alone.
 function truthHtml(v, mode) {
   const n = (x) => rnum(Math.round(x));
-  if (v.pot != null) return `<b class="truth-v truth-only" title="His true potential at his position (sandbox)">Ceiling ${n(v.pot)}</b>`;
+  if (v.pot != null) return `<b class="truth-v truth-only" title="His potential: his overall at his position if every skill reached its ceiling (sandbox)">Potential ${n(v.pot)}</b>`;
   const pc = (x) => Math.max(0, Math.min(100, x));
   const up = v.ceil != null && v.ceil > v.now + 0.5;
   const lim = v.lim != null && v.lim > (v.ceil ?? v.now) + 0.5;
-  const tip = `True: ${n(v.now)} now${v.ceil != null ? `, ceiling ${n(v.ceil)}` : ""}${v.lim != null ? `, limit ${n(v.lim)}` : ""} (sandbox)`;
+  // Each number in plain words (Cain 2026-12-14: what the ceiling is).
+  const tip = `True (sandbox): ${n(v.now)} today.${v.ceil != null ? (v.whole ? ` Potential ${n(v.ceil)}: his overall if every skill reached its ceiling.` : ` Ceiling ${n(v.ceil)}: the most it can grow to as things stand.`) : ""}${v.lim != null ? ` Limit ${n(v.lim)}: the most his body and makeup could ever allow; coaching, a project or a breakout raises the ceiling toward it.` : ""}`;
   // The Attributes tab's track draws its own marks (attrs.css, at-t*).
   const c = mode === "bar" ? "at-t" : "truth-";
   const marks = `${up ? `<i class="${c}c truth-only" style="left:${pc(v.now)}%;width:${pc(v.ceil) - pc(v.now)}%"></i>` : ""}<i class="${c}n truth-only" style="left:${Math.max(0, pc(v.now) - 1)}%;background:${rateColor(v.now)}"></i>${lim ? `<i class="${c}l truth-only" style="left:${pc(v.lim)}%"></i>` : ""}`;
