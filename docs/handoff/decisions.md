@@ -672,6 +672,12 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 - **Confirmed (Cain, 2026-12-12, 21:16 UTC, "1-5 - agreed"):** 1, good faith 0.75 for a coach with no record; 2, your record counts more (0.8 x its distance from neutral; his trust the same 0.8, so a man with no trust left in you doubts out loud); 3, how likely it looks costs only under 0.7; 4, the new coach's cut on a bare start is gone; 5, a promise with no odds from the field reads the same math (`belief_word`, `belief_plain`). Sizes proposed, not confirmed. Item 6 (a room's take on the card) confirmed 2026-12-13 ("agreed"): a promise to a room is taken man by man on the same belief and the room's real take goes on the card (`talk::room_take`, `room_words`; the bands proposed, not confirmed).
 - **Built** 2026-12-12 (`promise::Parts::belief`, `GOOD_FAITH`, `RECORD_WEIGHT`, `FAR_FETCHED`; how it works: `docs/reference/how-it-works/people.md`, "Belief"). The same formula is every promise's in the world, so AI staffs' promises, recruit pulls and broken-promise costs rise with it.
 
+## 53. The coach system is Cain's own design (thread "Design a new coach ratings system", 2026-12-02 to 2026-12-04; filed 2026-12-15)
+
+- **Decided (Cain, 2026-12-03 and 2026-12-04):** the old coach rating system (`docs/design/coach-ratings-earned.md`, version 5, and `docs/coach-check.md`) is rejected. Never build on it or refer to it. On 2026-12-04 Cain took the design into his own hands: he sets every effect himself.
+- **His guidelines:** four, word for word, in `docs/design/coach-system-guidelines.md` (customability with real pros and cons, punishing and rewarding school choice, a cut and dry first-year payoff, recruits reading position groups and not only the record).
+- **Attributes:** Recruiting and Relationships are his. Ten more names were proposed by Claude, **not confirmed**: Development, Evaluation, Scheme, Preparation, Game day, Discipline, Motivation, Staff, Roster management, Program building (Health possible). Nothing is built.
+
 ## Superseded decisions
 
 | Old | Replaced by | When |
@@ -704,6 +710,7 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 | Dynasty fix option B alone | B plus linked units | 2026-10-14 |
 | Calendar topic 3, Claude's first deadline dates | The second, source-checked research | 2026-10-14 |
 | Spring breakouts for two class years only | True freshmen, redshirt freshmen and sophomores | 2026-10-14 |
+| Coach ratings overhaul, version 5 (`docs/design/coach-ratings-earned.md`, 2026-11-24) | Cain's own coach system: `docs/design/coach-system-guidelines.md` | 2026-12-04 |
 | Decided, not yet built: 13 positions, 25 attributes in code | About 20 positions and 35-40 attributes (decided 2026-10-10) | open |
 
 [T00]: transcripts/00-project-chat.md
