@@ -11,7 +11,8 @@
 //! commands. The contract with the screens is in
 //! `docs/reference/how-it-works/live-talks.md`.
 //!
-//! Commands: `ai_status`, `ai_key_set {key}`, `ai_key_clear`, `ai_test`,
+//! Commands: `ai_status`, `ai_key_set {key}`, `ai_key_clear`,
+//! `ai_voice_set {voice}` (haiku or sonnet: who speaks for them), `ai_test`,
 //! `ai_poll {ticket}` and `ai_demo {state?}` (the fake only). The core
 //! (lane 3) adds `people_say` (a typed line in any scene), `talk_typed`
 //! (the pregame and halftime room), `fo_say` (the money desks' box, played
@@ -39,7 +40,7 @@ use serde_json::{Value, json};
 use crate::{Game, Reply};
 use tickets::{Next, Step};
 
-pub use key::Ai;
+pub use key::{Ai, Voice};
 
 /// What a box that comes with a later lane answers until that lane fills
 /// its stub (no flag shows it, so a screen never sends it).
@@ -57,6 +58,14 @@ pub fn call(g: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         "ai_key_clear" => {
             g.ai.clear_key();
             Ok(g.ai.status())
+        }
+        "ai_voice_set" => {
+            let name = args.get("voice").and_then(Value::as_str).unwrap_or("");
+            g.ai.set_voice(name).map(|note| {
+                let mut st = g.ai.status();
+                st["voice_note"] = json!(note);
+                st
+            })
         }
         "ai_test" => test(g),
         "ai_poll" => match args.get("ticket").and_then(Value::as_u64) {

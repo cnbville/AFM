@@ -162,6 +162,7 @@ fn is_idle_call(cmd: &str) -> bool {
                 | "job"
                 | "online_worlds"
                 | "ai_status"
+                | "ai_voice_set"
                 | "update_pin_get"
                 | "versions_check"
                 | "versions_backup"

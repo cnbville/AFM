@@ -197,7 +197,8 @@ function aiCardHtml(st) {
   if (!st) {
     return `<h2>Live talks <small>optional · the game plays fully without them</small></h2>${row("Not available", "This build of the game has no live talks.", "")}`;
   }
-  const head = `<h2>Live talks <small>optional · the game plays fully without them</small></h2><p class="small ai-lede">Claude Haiku 5.5 reads your words and writes what comes back. The game decides every result.</p>`;
+  const voiceName = st.voice === "sonnet" ? "Claude Sonnet 5.5" : "Claude Haiku 5.5";
+  const head = `<h2>Live talks <small>optional · the game plays fully without them</small></h2><p class="small ai-lede">Claude Haiku 5.5 reads your words and ${esc(voiceName)} writes what comes back. The game decides every result.</p>`;
   const demo = st.fake
     ? row("Demo", "This browser build answers every call on the fake client, and nothing leaves this machine. The demo shows every box on every page and lets you pick what it answers.", stToggle(`data-act="aidemo" data-v="${aiDevOn() ? "" : "1"}" aria-label="Demo"`, aiDevOn()))
     : "";
@@ -217,6 +218,13 @@ function aiCardHtml(st) {
     else if (c.test && c.test.phase === "bad") state = warn(c.test.text);
     else if (st.note && !st.cap_reached) state = warn(/not accepted/i.test(st.note) ? "That key did not work. Check it, remove it and paste it again." : `${st.note} The chips work as before.`);
     key = row(`Key ending ${esc(st.key_ending || "")}`, where, `<button type="button" class="ai-btn" data-act="aikeytest"${c.test && c.test.phase === "wait" ? " disabled" : ""}>Test</button><button type="button" class="ai-btn" data-act="aikeyclear">Remove key</button>`, state);
+  }
+  // Who speaks for them: Haiku or Sonnet, from the next line on, kept on
+  // this Mac for every save. The ear and the checks keep their own model.
+  let voice = "";
+  if (st.key_set || st.fake) {
+    voice = row("Who speaks for them", "The model that writes what the other person says. Sonnet 5.5 sounds more like a real person but costs about twenty times as much a line and takes a second or two longer. It holds from your next line, in every save. What you say is still read by Haiku, and the game still decides every result.",
+      stSwitch('class="small" aria-label="Who speaks for them"', [["haiku", "Haiku 5.5"], ["sonnet", "Sonnet 5.5"]], st.voice || "haiku", (v) => `data-act="aivoice" data-v="${v}"`), "");
   }
   let month = "";
   if (st.key_set || st.fake) {
@@ -243,7 +251,7 @@ function aiCardHtml(st) {
     checks = row("Run checks", "Sends the check lines through the reader, the ear (12 facets with their exploits, then lines no rule was written against) and the voice (leak baits) once, about 430 calls. The ear thinks before it answers, so it costs about 15 to 25 cents and takes 15 to 20 minutes.", `<button type="button" class="ai-btn" data-act="aichecks"${busy}>${running ? "Running" : "Run checks"}</button>`, extra)
       + row("Compare on the bigger model", "Sends the ear's lines to Sonnet 5.5 instead, thinking the same way, so you can see the difference. It costs about one to three dollars.", `<button type="button" class="ai-btn" data-act="aicompare"${busy}>Compare</button>`, "") + report;
   }
-  return head + demo + key + month + checks;
+  return head + demo + key + voice + month + checks;
 }
 // The panel Settings draws (core.js) and the pregame page's dialog holds.
 async function aiSettingsPanel() {
@@ -308,6 +316,14 @@ const aiCardAct = {
       const n = t.note || "The test did not finish.";
       aiState.card.test = { phase: "bad", text: /not accepted/i.test(n) ? "That key did not work. Check it, remove it and paste it again." : /could not be reached|took too long/i.test(n) ? "No connection. Typed lines are off until it comes back. The chips work as before." : n };
     }
+    await aiCardFresh();
+  },
+  aivoice: async (el) => {
+    if (!aiState.st || aiState.st.voice === el.dataset.v) return;
+    try {
+      const r = await api("ai_voice_set", { voice: el.dataset.v });
+      if (r && r.voice_note) toast(r.voice_note);
+    } catch (e) { toast(e.message); }
     await aiCardFresh();
   },
   aichecks: async () => aiRunChecks({}),

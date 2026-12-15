@@ -47,6 +47,58 @@ pub struct Ai {
     /// Your one-on-ones play as v3 talks (lane N4); off, they play lane 9's
     /// reader and writer. On by default.
     pub persona_talks: bool,
+    /// The model that speaks for the person across from you (Cain
+    /// 2026-12-15: a switch to compare Haiku and Sonnet in the same save).
+    /// Kept in the game folder, not in a save, so it holds across saves and
+    /// a fresh load. The ear, the reader and the checks keep their own model.
+    voice: Voice,
+}
+
+/// Who speaks for the person across from you: the voice's model.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Voice {
+    /// Claude Haiku 5.5, the default (Cain 2026-11-07: "Haiku is fine").
+    #[default]
+    Haiku,
+    /// Claude Sonnet 5.5: slower and about twenty times the price a line.
+    Sonnet,
+}
+
+impl Voice {
+    pub fn name(self) -> &'static str {
+        match self {
+            Voice::Haiku => "haiku",
+            Voice::Sonnet => "sonnet",
+        }
+    }
+
+    pub fn model(self) -> &'static str {
+        match self {
+            Voice::Haiku => afm_ai::MODEL,
+            Voice::Sonnet => "claude-sonnet-5-5",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Voice> {
+        match s.trim() {
+            "haiku" => Some(Voice::Haiku),
+            "sonnet" => Some(Voice::Sonnet),
+            _ => None,
+        }
+    }
+
+    /// The file in the game folder; a missing or unreadable file is Haiku.
+    fn file(home: &Path) -> PathBuf {
+        home.join("ai-voice.json")
+    }
+
+    fn load(home: &Path) -> Voice {
+        std::fs::read_to_string(Voice::file(home))
+            .ok()
+            .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+            .and_then(|v| v.get("voice").and_then(Value::as_str).and_then(Voice::parse))
+            .unwrap_or_default()
+    }
 }
 
 impl fmt::Debug for Ai {
@@ -77,7 +129,25 @@ impl Ai {
             waiting: Default::default(),
             persona: Default::default(),
             persona_talks: true,
+            voice: Voice::load(home),
         }
+    }
+
+    /// The voice's model for the next line.
+    pub fn voice(&self) -> Voice {
+        self.voice
+    }
+
+    /// Switches the voice (`ai_voice_set`). It holds from the next line on
+    /// and is written to the game folder; a file that can't be written
+    /// still switches it for this run and says so.
+    pub fn set_voice(&mut self, name: &str) -> Result<Option<String>, String> {
+        let v = Voice::parse(name).ok_or("That voice isn't one the game knows: haiku or sonnet.")?;
+        self.voice = v;
+        let body = json!({ "voice": v.name() }).to_string();
+        Ok(std::fs::write(Voice::file(&self.home), body)
+            .err()
+            .map(|_| "The switch holds until the game closes: the game folder couldn't be written.".to_string()))
     }
 
     /// Keeps a key in memory (after checking its shape) and builds the real
@@ -242,6 +312,8 @@ impl Ai {
             "cap_reached": cap_reached,
             "calls": book.calls,
             "note": note,
+            "voice": self.voice.name(),
+            "voice_model": self.voice.model(),
         })
     }
 }
