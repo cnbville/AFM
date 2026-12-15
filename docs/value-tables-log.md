@@ -1,6 +1,53 @@
 # The value tables, measured again
 
-Each night the engine changed, the Value check workflow measures the value tables again at every level whose games changed (lane VM3, `docs/design/value-model.md`, topic 7) and lands them on main for the next app build. This page is its log, newest first: which levels were measured again, on which engine, and what moved past its noise since the last tables. The tables are in `crates/afm-engine/data/value/` (`measured.csv` says which engine each level is on); how they are read is `docs/value-tables.md`. Nothing in the world reads them yet (step 2), and no screen shows them (topic 8).
+Each night the engine changed, the Value check workflow measures the value tables again at every level whose games changed (lane VM3, `docs/design/value-model.md`, topic 7) and lands them on main for the next app build. This page is its log, newest first: which levels were measured again, on which engine, and what moved past its noise since the last tables. The tables are in `crates/afm-engine/data/value/` (`measured.csv` says which engine each level is on); how they are read is `docs/value-tables.md`. Nothing in the world reads them yet (step 2); the player page's Attributes tab shows them (step 6), as exact numbers only under the sandbox's truth switch.
+
+## 2026-12-14: FBS, FCS, the NFL and high school measured again
+
+On engine `9da027b` (the last tables: `6995e65`), GitHub run 49392850629.
+
+What changed the games or the measure since the last tables:
+
+- `d2722fa88` Attributes tab: what each skill is worth at his job (#1156)
+
+What a typical starter is worth above the next man up, in points a game (\* moved past 3 of its noise):
+
+| Job | FBS before | FBS now | FCS before | FCS now | NFL before | NFL now | HS before | HS now |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| QB1 | +4.03 | +4.03 | +3.48 | +3.48 | +3.69 | +3.69 | +3.13 | +3.13 |
+| RB1 | +1.38 | +1.38 | +1.37 | +1.37 | +1.18 | +1.18 | +1.02 | +1.02 |
+| FB | +0.22 | +0.22 | +0.13 | +0.13 | +0.12 | +0.12 | +0.45 | +0.45 |
+| X | +0.99 | +0.99 | +0.77 | +0.77 | +1.13 | +1.13 | +0.52 | +0.52 |
+| Z | +1.02 | +1.02 | +0.96 | +0.96 | +1.19 | +1.19 | +0.69 | +0.69 |
+| SLOT | +1.17 | +1.17 | +1.00 | +1.00 | +1.17 | +1.17 | +0.73 | +0.73 |
+| TE1 | +0.80 | +0.80 | +0.69 | +0.69 | +0.73 | +0.73 | +0.91 | +0.91 |
+| LT | +1.04 | +1.04 | +0.98 | +0.98 | +0.97 | +0.97 | +0.69 | +0.69 |
+| LG | +0.69 | +0.69 | +0.66 | +0.66 | +0.53 | +0.53 | +0.66 | +0.66 |
+| C | +0.49 | +0.49 | +0.54 | +0.54 | +0.39 | +0.39 | +0.61 | +0.61 |
+| RG | +0.72 | +0.72 | +0.63 | +0.63 | +0.51 | +0.51 | +0.66 | +0.66 |
+| RT | +0.81 | +0.81 | +0.71 | +0.71 | +0.80 | +0.80 | +0.71 | +0.71 |
+| EDGE1 | +1.06 | +1.06 | +0.96 | +0.96 | +1.11 | +1.11 | +0.99 | +0.99 |
+| EDGE2 | +1.21 | +1.21 | +1.11 | +1.11 | +1.13 | +1.13 | +1.18 | +1.18 |
+| DT1 | +0.57 | +0.57 | +0.54 | +0.54 | +0.28 | +0.28 | +0.67 | +0.67 |
+| DT2 | +0.52 | +0.52 | +0.64 | +0.64 | +0.26 | +0.26 | +0.68 | +0.68 |
+| SAM | +0.33 | +0.33 | +0.46 | +0.46 | +0.32 | +0.32 | +0.37 | +0.37 |
+| MIKE | +1.60 | +1.60 | +1.69 | +1.69 | +1.31 | +1.31 | +0.83 | +0.83 |
+| WILL | +1.79 | +1.79 | +1.91 | +1.91 | +1.36 | +1.36 | +1.05 | +1.05 |
+| CB1 | +1.71 | +1.71 | +1.36 | +1.36 | +2.07 | +2.07 | -0.00 | -0.00 |
+| CB2 | +1.66 | +1.66 | +1.41 | +1.41 | +2.00 | +2.00 | -0.18 | -0.18 |
+| NCB | +1.37 | +1.37 | +1.24 | +1.24 | +1.18 | +1.18 | -0.15 | -0.15 |
+| FS | +1.04 | +1.04 | +0.91 | +0.91 | +1.03 | +1.03 | -0.06 | -0.06 |
+| SS | +1.26 | +1.26 | +1.02 | +1.02 | +1.21 | +1.21 | -0.03 | -0.03 |
+
+0 of 96 jobs moved past 3 of their noise (luck alone would give about 0.3).
+
+No input's worth moved past 4 of its noise (10,548 read; luck alone would give about 0.7).
+
+Pairs and rooms that hold on new games: 58 (before 58).
+
+Flaws and tools whose price moved past 4 of its noise: 0 of 616.
+
+Less sure than agreed: FBS's FB above the next man up: ±0.105 (target ±0.1); FCS's FB above the next man up: ±0.102 (target ±0.1); the NFL's FB above the next man up: ±0.102 (target ±0.1).
 
 ## 2026-12-11: FBS, FCS, the NFL and high school measured again
 
