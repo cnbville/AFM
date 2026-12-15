@@ -6,8 +6,9 @@ This is the planning record for AFM’s coaching rebuild. Read it alongside [Cai
 | --- | --- | --- |
 | 1. Choosing a school | Agreed | Show the fit between the coach and the school before the player takes the job. The same background can have very different consequences at different programs. |
 | 2. Immediate recruiting impact and coaching identity | Agreed in principle | Keep the exact playing background, group its wider influence into six pockets and let each recruit judge the hire. A strong match can change the favourite in an elite recruiting race. |
+| 3. Direct player improvement under a specialist | Defensive end example agreed, tuning open | Preserve each player’s strengths, give every end a dependable improvement and distinguish what he learns from what he can do under a particular coach. Test against a baseline before final tuning. |
 
-Cain owns the individual attribute effects and their magnitude. The cases below illustrate what the design must allow. The schools, records, offers and player reactions in those cases are hypothetical. The final section tracks open decisions.
+Cain owns the individual attribute effects and their magnitude. The cases below illustrate what the design must allow. The schools, records, offers and player reactions in those cases are hypothetical. See [Planning questions still open](#planning-questions-still-open) for the next decisions.
 
 ## What counts as a tangible effect
 
@@ -110,8 +111,141 @@ The first class can put its trust in the coach’s background and plans. Later c
 
 Success changes the next decision. A famous defensive line can attract better recruits while making early playing time harder to offer. The head coach may keep investing in that strength or hire an exceptional offensive staff to address what is costing the team games. The starting choice should still be felt years later, with room to take the program in another direction.
 
+## Chapter 3 — Direct player improvement under a specialist
+
+**Defensive end is the first worked example.** It gives us different bodies, different ways to win the same rep and a clear test of whether coaching preserves a player’s identity. We will revisit every other position group with the same depth. Each needs its own football reasoning, shared fundamentals, markers of suitability, rewards, trade-offs and balance tests. The six pockets in Chapter 2 describe the reach of a coach’s background. Even within a pocket, each position deserves its own review.
+
+| Decision | Status |
+| --- | --- |
+| A dependable specialist benefit, extra upside from the player’s makeup, and lasting progress through experience | Agreed |
+| Twelve player attributes for the defensive end example, including full benefits in both rush techniques when both suit him | Agreed scope |
+| Hand Use under an elite defensive line specialist | Working baseline of **+10 for every end**, with **up to 5 more** for an exceptional response, **+15 total**. Revisit after testing. |
+| Other amounts, eligibility thresholds, timing and retention rates | Open. The numerical examples below illustrate the intended behaviour. |
+| Baseline comparison and multi-season world testing | Agreed work for the build team. Results and final tuning are pending. |
+
+### 3.1 What the coach changes
+
+The specialist should make a visible difference to the players already on the roster by the start of the season. A player choosing a former defensive end as head coach should be able to see it in camp battles and in how the line plays on opening day. He should also have something specific to work toward over the next two or three seasons.
+
+Consider three parts of the same player’s career.
+
+1. **What he has learned.** His current ability is what he can take to another school or staff. His natural limit describes how far he can develop that skill under AFM’s progression rules. A raw freshman can be a long way below his limit.
+2. **How he plays under this coach.** Exceptional instruction, preparation and use of his strengths can let him execute a specific technique above even that limit. The temporary benefit applies to his current ability. It leaves his underlying limit alone.
+3. **What he takes away from the experience.** Extra playing time, successful reps, exposure to better opposition and the adjustments he learns can accelerate real progress toward his own limit. He can also gain lasting recognition, anticipation and football knowledge. He keeps what he actually learned when either he or the coach moves on.
+
+Cain’s analogy was a quarterback moving from a staff that leaves him to figure things out to a specialist who gives him structure and individual teaching. After several good seasons, another change of staff could cause a sharp drop in performance. The quarterback still knows more football than he did before the good staff arrived. The same distinction applies to an end, whether the head coach leaves, the player transfers or he moves to the next level.
+
+### 3.2 Use AFM’s career scale
+
+AFM carries the same underlying attributes from high school through college and the NFL. The level-relative badge describes standing among peers. An overall rating combines many skills at a position. A player can have one NFL-calibre skill while his overall and the rest of his game are well below that level. Staff assessments stay uncertain and potential stays hidden.
+
+A physically exceptional true freshman might arrive around **40 overall with 35 Finesse Rush**. Starting the example at 68 Finesse Rush would already put that skill above AFM’s typical FBS starting edge. The general NFL starter calibration of 77 overall is a different measure from an NFL edge’s individual rush skills.
+
+| EDGE benchmark | Hand Use | Finesse Rush | Power Rush |
+| --- | ---: | ---: | ---: |
+| High school starter | 38.8 | 39.7 | 38.5 |
+| FBS backup | 56.2 | 57.6 | 56.7 |
+| FBS starter | 63.0 | 64.6 | 64.2 |
+| NFL backup | 78.1 | 80.3 | 78.9 |
+| NFL starter | 84.7 | 86.8 | 86.2 |
+
+These are rounded reference players from the [engine’s value tables](../../crates/afm-engine/data/value/inputs.csv). They give scale to the examples. Actual rosters vary. See [how ratings work](../reference/how-it-works/ratings.md) and [the test roster calibration](../../crates/afm-engine/src/game/synthetic.rs#L10-L46).
+
+### 3.3 A dependable benefit and a reason to scout personality
+
+**The coach establishes the minimum improvement in a skill he teaches.** Physical suitability determines which specialist techniques apply. Once the skill qualifies, low football IQ, poor work ethic, inexperience or ordinary doubts about the coach must still leave the player with that improvement. Significant friction is the one possible exception raised so far. Cain has left its definition and consequences open.
+
+The player’s response can add to the benefit. Professionalism, coachability, work habits and mental aptitude are possible evidence. Their exact contributions are open. This matters when recruiting two extraordinary athletes who look almost identical on film. A staff that learns how each one prepares, takes correction and applies it in the next practice has a reason to prefer one over the other. The ordinary responder still benefits fully from choosing that staff.
+
+**Hand Use is the first working number.** Every defensive end learns strike timing, placement, extension and how to reset his hands. This includes the edge who primarily defends the run. The same lesson helps a speed rusher clear the tackle’s hands and a power rusher control his chest.
+
+| Current Hand Use | With the agreed +10 baseline | With the full +15 |
+| --- | ---: | ---: |
+| 29, raw freshman | 39 | 44 |
+| 56, around FBS backup level | 66 | 71 |
+| 63, around FBS starter level | 73 | 78 |
+| 75, advanced college player | 85 | 90 |
+
+For two equally gifted ends starting at 63, the difference between 73 and 78 is a reason to investigate behaviour and personality before signing day. The additional five is the maximum upside within this example. The guarantee applies to the player’s skill under the coach. The tackle can still win the rep. See [how AFM scouts character](../reference/how-it-works/scouting.md#character-and-medical).
+
+### 3.4 Preserve the different ways an end wins
+
+A college freshman can have equally raw Power Rush and Finesse Rush ratings. Those ratings tell us how much technique he has today. His movement, frame and strength help explain which techniques a specialist could bring out of him. Two freshmen with 35 in both skills may benefit from very different coaching.
+
+| Illustrative player | What to look for | How the coaching should show up |
+| --- | --- | --- |
+| Speed rusher | Explosive get-off, speed, balance and enough flexibility to dip under the tackle and turn tightly | Finesse Rush expressed through the outside rush. Threaten the shoulder and turn toward the quarterback before the tackle carries him past the pocket. |
+| Big, agile power end | Mass, upper and lower body strength, balance and leverage. Can change direction but lacks the first step and bend to win consistently outside. | Power Rush. Drive the tackle back, use length where he has it and take an inside counter when the tackle oversets. Agility alone is weak evidence for an elite outside rush. |
+| Technical rusher | Changes direction under control, stays balanced and shows a feel for clearing a blocker’s hands, even with ordinary straight-line speed | Finesse Rush expressed through hand fighting, swipes, spins and counters. He can win inside as well as around the corner. |
+| Exceptional all-round athlete | Has the burst and bend to win outside and the mass, strength and balance to go through the tackle | **Full Power Rush and full Finesse Rush benefits together.** Recruiting this rare combination should feel exceptional. He still has to choose and execute a move on each snap. |
+
+These examples describe overlapping strengths. Weight alone cannot decide how a player wins. A heavy end with exceptional bend and acceleration can qualify for both. The shared Hand Use benefit applies once to each player, including the end who qualifies for both rush benefits.
+
+AFM already distinguishes speed, power and finesse moves. Speed and finesse moves both draw on Finesse Rush. Existing physical markers include Get-off, Bend, Sudden, Anchor and Length. The progression model currently uses the same group of physical and mental inputs for both rush limits. The team will need a separate judgement of suitability for each technique. The exact markers, weights and point at which a changing body warrants reassessment remain open. See [physical markers](../../crates/afm-engine/src/links.rs#L168-L175), [rush progression inputs](../../crates/afm-engine/src/progression.rs#L106-L122) and [the pass-rush matchup](../reference/how-it-works/match-engine.md#pass-rush-and-pressure).
+
+### 3.5 The twelve defensive end attributes
+
+The agreed list covers player skills affected by the specialist. Priority indicates where we expect the strongest influence. Hand Use is the first amount chosen for testing.
+
+| Priority | Attribute | What better coaching looks like |
+| --- | --- | --- |
+| Primary | Hand Use | Improve the timing and placement of the first strike and reset the hands when the blocker gets control. |
+| Primary | Block Shedding | Create separation and come off a block at the right moment to play the ball. |
+| Primary | Finesse Rush | For a suitable end, clear the tackle’s hands, turn the corner or counter inside. |
+| Primary | Power Rush | For a suitable end, apply leverage, use the long arm or turn speed into power to collapse the pocket. |
+| Primary | Play Recognition | Read screens, traps, draws, pulling guards, play action and protection changes sooner. |
+| Secondary | Anchor | Keep the pads down, hold ground and absorb a double team. |
+| Secondary | Anticipation | Use film, stance and timing cues to get a better start. |
+| Secondary | Football IQ | Understand the protection, the rush plan, the other linemen’s jobs and when to counter. |
+| Secondary | Pursuit | Take the right angle, keep leverage and avoid overrunning the play. |
+| Secondary | Tackling | Finish the sack or run stop against a moving target. |
+| Secondary | Discipline | Protect the assigned gap, respect contain and avoid jumping early. |
+| Minor | Moving Through Traffic | Get through bodies and congestion to reach the ball. |
+
+A run-stopping end who records two sacks can be a major success. Look for an edge that holds, a back forced inside, a timely shed or a teammate freed to make the stop. On a coordinated stunt, the player who occupies two blockers may have done the most important work.
+
+A better stance and a well-timed first step can change the play while the player’s forty time stays the same. Physical development, effort and personality have their own causes. The twelve agreed attributes cover the direct defensive end example. Existing work on flaws such as **No plan**, **High pad level** and **Lets the blocker into his chest**, and tools such as **Real counter**, **Long arm** and **Spin**, can help explain what changed on film. Whether a specialist changes diagnosis or the time to learn a tool is open.
+
+### 3.6 What stays when the partnership ends
+
+**The benefit can take a player above his natural limit while he is under the coach.** If the permanent limit on Finesse Rush is 72, a well-suited player could eventually perform at 85 or 90 with the right specialist. A 35-rated freshman with that same limit would still have considerable learning ahead of him. With the illustrative +15 he starts at 50. The range of +15 to +22 for a compatible rush technique is illustrative. Cain will revisit the rush amounts individually.
+
+A player who performs exceptionally well over several seasons can make more lasting progress toward his own limit. Let that learning accumulate while they work together. Two players leaving the same coach can therefore take very different amounts of skill with them.
+
+| Illustrative Finesse Rush history | First player | Second player |
+| --- | ---: | ---: |
+| Current ability when the coach arrives | 50 | 50 |
+| Natural limit in this example | 72 | 72 |
+| Ability ordinary development alone would have produced after three years | 60 | 60 |
+| Additional lasting progress earned through performance and experience | 3 | 12 |
+| Learned ability after three years | 63 | 72 |
+| Effective ability with the same illustrative +15 | 78 | 87 |
+| Ability carried into the next job or school before any new staff effect | 63 | 72 |
+
+Both lose the same temporary contribution in this example. The second player takes more of what he achieved to his next team. A player already at 72 can still play above it while the specialist is there. The natural limit continues to govern permanent progress.
+
+In year one, a specialist might get a raw end onto the field on third down. By year two, opponents may send a back to help the tackle. The next challenge is to develop a counter and play well enough against the run to stay on the field on early downs. By year three, the player may be a complete end or still a dangerous situational rusher.
+The player can keep the Football IQ, anticipation and recognition he genuinely develops along the way. Where a mental skill also receives temporary help, only the coach-dependent part falls away. Count each gain once across ordinary development, results, individual work and the specialist’s contribution. The precise retention calculation and speed of withdrawal are open.
+
+Consider what that means for recruiting. A transfer has a football reason to follow a staff. A future recruit can also ask how good the previous players became once they had to perform elsewhere.
+
+### 3.7 Baseline testing before final tuning
+
+**Agreed requirement.** Establish the game’s baseline before implementing the effects, then compare it with the proposed coaching model. We want an obvious advantage in a well-chosen situation and a believable football world after many classes have passed through it. Cain will revisit the numbers with the results. The following comparisons are planning guidance for the build team.
+
+1. **Keep a control.** Record the game version, worlds, seeds, lineups, opponents, assignments, staff and practice plans. Replay comparable situations with and without the specialist. Start with the same players on the same snaps to isolate execution, then allow playing time, development, recruiting and staff changes to evolve naturally. Include delegated, simulated and hands-on careers.
+2. **Check the floor and the upside.** Compare two physically exceptional ends with similar technique and different behaviour. Check raw freshmen, polished seniors, run defenders, each rush profile and the rare player suited to both. Ordinary low trust or inexperience should leave the floor intact. Look for meaningful evidence of improvement by opening day.
+3. **Isolate the effects, then combine them.** Measure Hand Use alone, each compatible rush improvement, the two together, and the complete specialist influence across the line. Hand Use already enters speed, power, finesse and run-block battles. Check whether each type of rusher actually benefits. Equal rating changes can have very different effects in the engine.
+4. **Read the tape and the opportunities.** Compare wins and pressures per rush, sacks per pressure, opponent time to throw, run sheds, missed tackles and contain errors. Repeat against better tackles, quick throws, chips, double teams and different assignments. A pressure that forces an early throw or a protection change that frees a teammate can explain why sacks stayed flat. Check the costs of using an end in a role that wastes his strengths.
+5. **Follow players through a change.** Compare one camp with several productive seasons. Change coaches, transfer the player, and follow a player into the NFL. Check the learned skill, effective performance and retained mental gains separately. Watch for a temporary advantage being saved as permanent ability, applied twice after a move or lost together with genuine learning.
+6. **Run multiple worlds over many seasons.** Compare distributions and extremes at each level, including AI teams. Track scoring, sacks, pressures, run defense, record frequency, the number of players reaching NFL-calibre skills, draft outcomes and concentrations of elite recruits. Check whether repeated success attracts better players so rapidly that the same programs dominate every world. Compare the first season, years two and three, and later generations.
+
+Useful references for the checks include [practice battles](../reference/how-it-works/training.md#practice-battles-and-grades), [growth from results](../reference/how-it-works/development.md#growth-from-results), [individual limits](../reference/how-it-works/progression.md#the-limit), [flaws and tools](../reference/how-it-works/flaws-and-tools.md#what-each-one-does-in-games-ab) and [the value tables](../reference/how-it-works/value-tables.md). Earlier tests needed amplified effects to distinguish some rush counters from noise. Report the uncertainty around measured changes and bring the results back before deciding the final values.
+
 ## Planning questions still open
 
+- **Chapter 3 balance.** Set the remaining eleven DE amounts, the evidence for extra upside, the definition of significant friction and the physical markers for each rush technique. Decide how much comes from the head coach when work is delegated, how staff specialities combine, and how the effect builds and fades. Review retention and the Hand Use baseline against measured results.
+- **Every other position.** Return to each position group within the six pockets. Work through its own profiles, specialist skills, common fundamentals and evidence of success. Revisit special teams separately.
 - **Special teams and overlapping roles.** Special teams is open. The six pockets place EDGE and outside linebacker in separate groups. How a player with both roles is treated remains open.
 - **Attribute design.** Cain has named Recruiting and Relationships. He will define the remaining attributes, the effects each owns, their strength and how they interact. The number of coach attributes is independent of the six pockets.
 - **Evidence and timing.** The exact way recruits learn about a hire, judge a promise or weigh recent unit and position results remains open. A formal position-group rating was floated as one possibility. The timelines illustrate how a career can unfold. The coach has to earn that reputation.
