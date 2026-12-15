@@ -1,3 +1,5 @@
+> **REPLACED: rejected by Cain. Use `docs/design/coach-system-guidelines.md`.** Do not build on this document or refer to it for new work. It is kept for history only.
+
 # Your coach, earned: the coaching career (version 5, 2026-11-24)
 
 Cain, 2026-11-24: "i want you overhaul/propasal a ratings overhaul, right now ratings i as a coach have feel useless"; "i want more of earn to receive type of system, similar to EA College footballs"; on version 1: "read through the code, give me a better overhaul"; on version 2: "not gamified enough"; on version 3: "i meant not gamified as a system it doesn't feel like grind/reward"; on the first pace: "too slow for a game of this realism and needing of time"; then: "use logic, certain stuff like clock manager is only used when simulating, the ratings need to make sense for both manual play and simmign games"; on version 4: "i want it to lean into archetypes more"; "i want it similar but rebranded to mine".

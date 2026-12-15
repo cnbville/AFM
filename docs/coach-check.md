@@ -1,3 +1,5 @@
+> **REPLACED: rejected by Cain. Use `docs/design/coach-system-guidelines.md`.** Do not build on this document or refer to it for new work. It is kept for history only.
+
 # coach_check: what your coach's ratings are worth today
 
 Coach ratings lane RE0 (`docs/design/coach-ratings-earned.md`, section 12), built 2026-11-25. The tool is `crates/afm-tools/src/bin/coach_check.rs`. It changes nothing in the game. It measures what each of your ratings does today, so the design's sizes can be set on numbers, and it counts how many coaches meet each archetype's feat.
