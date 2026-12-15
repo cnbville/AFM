@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1020", date: "15 Dec", title: "Live talks: switch who speaks for them between Haiku and Sonnet",
+    notes: [
+      "You can now pick which Claude model speaks for the people in your live talks, so you can hear the difference between Haiku and Sonnet in the same save.",
+      "Settings has a new \"Who speaks for them\" switch on the live talks card.",
+      "Haiku 5.5 stays the default; Sonnet 5.5 sounds more like a real person but costs about twenty times as much a line.",
+      "The switch takes effect from your next line and holds in every save.",
+      "Your own words are still read the same way, and the game still decides every result.",
+    ],
+  },
+  {
     v: "0.2.1019", date: "15 Dec", title: "Fix white player names in inbox letters",
     notes: [
       "Player names in inbox letters are readable again.",

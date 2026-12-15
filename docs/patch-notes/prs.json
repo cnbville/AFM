@@ -1933,6 +1933,20 @@
   "title": "Fix white player names in inbox letters",
   "tldr": "Player names in inbox letters are readable again."
  },
+ "1163": {
+  "auto": false,
+  "bullets": [
+   "Settings has a new \"Who speaks for them\" switch on the live talks card.",
+   "Haiku 5.5 stays the default; Sonnet 5.5 sounds more like a real person but costs about twenty times as much a line.",
+   "The switch takes effect from your next line and holds in every save.",
+   "Your own words are still read the same way, and the game still decides every result."
+  ],
+  "h": "fec577fe93f1",
+  "look": "Settings, live talks, then talk to a player once on each.",
+  "players": true,
+  "title": "Live talks: switch who speaks for them between Haiku and Sonnet",
+  "tldr": "You can now pick which Claude model speaks for the people in your live talks, so you can hear the difference between Haiku and Sonnet in the same save."
+ },
  "318": {
   "auto": true,
   "bullets": [],

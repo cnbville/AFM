@@ -8,6 +8,14 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1020 (15 Dec, shipped): live talks: switch who speaks for them between Haiku and Sonnet (PR #1163)
+**TLDR:** You can now pick which Claude model speaks for the people in your live talks, so you can hear the difference between Haiku and Sonnet in the same save.
+- Settings has a new "Who speaks for them" switch on the live talks card. (PR #1163)
+- Haiku 5.5 stays the default; Sonnet 5.5 sounds more like a real person but costs about twenty times as much a line. (PR #1163)
+- The switch takes effect from your next line and holds in every save. (PR #1163)
+- Your own words are still read the same way, and the game still decides every result. (PR #1163)
+- Look at: Settings, live talks, then talk to a player once on each. (PR #1163)
+
 ## 0.2.1019 (15 Dec, shipped): fix white player names in inbox letters (PR #1162)
 **TLDR:** Player names in inbox letters are readable again.
 - Names in a letter's tables now print in the letter's dark ink instead of white. (PR #1162)
