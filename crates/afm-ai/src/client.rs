@@ -16,8 +16,9 @@ use serde_json::{Value, json};
 /// `ANTHROPIC_BASE_URL`, and the game must never read it.
 pub const BASE_URL: &str = "https://api.anthropic.com";
 
-/// The only model the game's live talks use (Cain 2026-11-07: "Haiku is fine",
-/// Claude Haiku 5.5 for both calls; confirmed).
+/// The model the game's live talks use (Cain 2026-11-07: "Haiku is fine",
+/// Claude Haiku 5.5 for both calls; confirmed). The voice can be switched to
+/// Sonnet 5.5 in Settings (Cain 2026-12-15); every other call stays here.
 pub const MODEL: &str = "claude-haiku-5-5";
 
 /// The API version header. The long-standing one: structured output and the

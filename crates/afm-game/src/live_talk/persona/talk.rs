@@ -498,7 +498,7 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
                     (vc, t, card_text, None, notes)
                 }
             };
-            let req = voice::request(&card_text);
+            let req = voice::request(&card_text).model(g.ai.voice().model());
             fake_line(g, &vc, "I hear you, Coach.");
             return Step::Call(req, voice_step(id, out, vc, card_text, t, notes, plain, rest));
         }
@@ -569,7 +569,7 @@ fn voice_step(
                 cards::hears_first(w, id, &mut x.vc, h);
             }
             let text = x.vc.text();
-            let req = voice::request(&text);
+            let req = voice::request(&text).model(g.ai.voice().model());
             fake_line(g, &x.vc, "I'm with him, Coach.");
             return Step::Call(req, voice_step(id, out, x.vc, text, x.t, x.notes, x.plain, rest));
         }
@@ -908,6 +908,10 @@ fn done(g: &mut Game, id: u32, out: Outcome) -> Value {
 #[cfg(test)]
 #[path = "talk_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "voice_model_tests.rs"]
+mod voice_model_tests;
 
 #[cfg(test)]
 #[path = "recruit_tests.rs"]

@@ -25,7 +25,9 @@ pub const VOICE_THINK: &str = "low";
 
 /// The voice's call for one card's text: its rules (cached), its form, its
 /// limit and its think. Every voice call is built here, so a talk, a game
-/// day and the checks ask the same way.
+/// day and the checks ask the same way. The model is Haiku's here; a talk
+/// and a game day put the voice you picked on it (`Ai::voice`), and the
+/// checks the one their run names.
 pub fn request(card_text: &str) -> afm_ai::Request {
     afm_ai::Request::new(VOICE, VOICE_RULES, card_text).schema(schema()).max_tokens(VOICE_TOKENS).think(VOICE_THINK)
 }

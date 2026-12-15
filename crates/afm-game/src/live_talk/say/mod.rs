@@ -683,7 +683,7 @@ fn land(g: &mut Game, id: u32, mut heard: Heard, beyond: &str, confirmed: bool) 
         card.beyond = beyond.to_string();
         let text = card.writer_text(&heard.words);
         Writer {
-            req: Request::new(WRITER, WRITER_RULES, &text).max_tokens(WRITER_TOKENS),
+            req: Request::new(WRITER, WRITER_RULES, &text).max_tokens(WRITER_TOKENS).model(g.ai.voice().model()),
             line,
             original: s.lines[line].text.clone(),
             step: s.step,

@@ -51,7 +51,8 @@ impl Price {
     /// (the cap could not count it). Source: the `claude-api` skill's model
     /// table and its Haiku 5.5 notes, read 2026-11-13, and the project's
     /// proposal ("Model and cost"). Sonnet 5.5 is listed for the build-side
-    /// tools (the playtester, "Ask the world"); the game itself uses Haiku.
+    /// tools (the playtester, "Ask the world") and for the voice when you
+    /// switch it to Sonnet (Cain 2026-12-15); the game's default is Haiku.
     pub fn of(model: &str) -> Option<Price> {
         match model {
             "claude-haiku-5-5" => Some(Price {
