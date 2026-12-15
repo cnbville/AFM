@@ -1921,6 +1921,18 @@
   "title": "Player page: a Worth tab, what each man is worth at his job",
   "tldr": "Every player page has a Worth tab that shows what a man is really worth to your team in points a game, and what makes him stand out. Open a starter's page and see where he sits among the level's best."
  },
+ "1162": {
+  "auto": false,
+  "bullets": [
+   "Names in a letter's tables now print in the letter's dark ink instead of white.",
+   "Works in both the dark and light themes."
+  ],
+  "h": "f901d62b6b26",
+  "look": "the inbox, any letter with a table of players.",
+  "players": true,
+  "title": "Fix white player names in inbox letters",
+  "tldr": "Player names in inbox letters are readable again."
+ },
  "318": {
   "auto": true,
   "bullets": [],

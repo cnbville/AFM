@@ -8,6 +8,13 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1019 (15 Dec, shipped): fix white player names in inbox letters (PR #1162)
+**TLDR:** Player names in inbox letters are readable again.
+- Names in a letter's tables now print in the letter's dark ink instead of white. (PR #1162)
+- Works in both the dark and light themes. (PR #1162)
+- Value tables measured again: FBS, FCS, NFL, HS on engine 9da027b [skip ci]
+- Look at: the inbox, any letter with a table of players. (PR #1162)
+
 ## 0.2.1018 (14 Dec, shipped): attributes tab: skill names back; the truth's ceiling in plain words (PR #1160), player page: a Worth tab, what each man is worth at his job (PR #1161)
 **TLDR:** 2 changes ship together. The Attributes tab shows every skill's name again, and the sandbox's truth now says in plain words what a ceiling and a limit are. Every player page has a Worth tab that shows what a man is really worth to your team in points a game, and what makes him stand out. Open a starter's page and see where he sits among the level's best.
 - Attributes tab: skill names back; the truth's ceiling in plain words (PR #1160): The Attributes tab shows every skill's name again, and the sandbox's truth now says in plain words what a ceiling and a limit are.

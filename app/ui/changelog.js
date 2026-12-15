@@ -17,6 +17,14 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1019", date: "15 Dec", title: "Fix white player names in inbox letters",
+    notes: [
+      "Player names in inbox letters are readable again.",
+      "Names in a letter's tables now print in the letter's dark ink instead of white.",
+      "Works in both the dark and light themes.",
+    ],
+  },
+  {
     v: "0.2.1018", date: "14 Dec", title: "Player page: a Worth tab, what each man is worth at his job and 1 more",
     notes: [
       "The Attributes tab shows every skill's name again, and the sandbox's truth now says in plain words what a ceiling and a limit are.",
