@@ -770,12 +770,30 @@ function needWhen(p) {
   if (!p.by) return p.date || "";
   return `By ${p.in === 0 ? "today" : p.by}${p.at ? ", " + p.at : ""}`;
 }
+// The × on a row of what needs you (Cain, 2026-12-16: "i want a ability to
+// remove markers"; "i want to be able to dismiss every meeting"): a meeting
+// is handed on, anything else leaves the list and lapses as its row says.
+function needX(p) {
+  if (!p.key) return "";
+  const meeting = p.key.startsWith("meeting:");
+  const title = meeting ? "Hand it on: your staff takes it" : "Dismiss: it leaves the list";
+  return `<span class="need-x" role="button" tabindex="0" data-act="needdismiss" data-key="${esc(p.key)}" data-text="${esc(p.text)}" data-note="${esc(p.if_not || "")}" title="${title}" aria-label="${title}">×</span>`;
+}
+async function needDismiss(d, el) {
+  if (d.key.startsWith("meeting:") && !(await sure(`Hand on "${d.text}"?`, d.note || "Your staff takes it.", "Hand it on"))) return;
+  try {
+    const r = await api("needs_dismiss", { key: d.key });
+    S.status = await api("status");
+    await refresh(el);
+    toast(r.text);
+  } catch (e) { toast(e.message || String(e)); }
+}
 function pinnedHtml(st) {
   const all = st.pinned || [];
   const list = all.slice(0, 4);
   if (!list.length) return "";
   const more = (st.needs || all.length) - list.length;
-  return `<div class="pinned">${list.map((p) => `<button class="pin" ${needOpen(p)}><span class="pdot"></span><span class="ptxt"><b>${esc(p.text)}</b><small>${esc(p.rule || "Needs your answer")}</small></span><span class="when">${esc(needWhen(p))}</span></button>`).join("")}${more > 0 ? `<button class="pin pin-more" data-go="inbox" data-args='{"show":"need"}'><span></span><span class="ptxt"><small>${more} more ${more === 1 ? "waits" : "wait"} on you in the inbox</small></span><span></span></button>` : ""}</div>`;
+  return `<div class="pinned">${list.map((p) => `<button class="pin" ${needOpen(p)}><span class="pdot"></span><span class="ptxt"><b>${esc(p.text)}</b><small>${esc(p.rule || "Needs your answer")}</small></span><span class="when">${esc(needWhen(p))}</span>${needX(p)}</button>`).join("")}${more > 0 ? `<button class="pin pin-more" data-go="inbox" data-args='{"show":"need"}'><span></span><span class="ptxt"><small>${more} more ${more === 1 ? "waits" : "wait"} on you in the inbox</small></span><span></span></button>` : ""}</div>`;
 }
 
 // The path you took since your last sidebar click, each step a link (L7).
@@ -1472,6 +1490,7 @@ async function appAct(d, el, ev) {
     // A panel that didn't load, asked for again (panelFailed).
     case "panelretry": refresh(el); break;
     case "continue": cont(); break;
+    case "needdismiss": await needDismiss(d, el); break;
     case "foryou": cont({ until: "yours" }); break;
     case "theme": prefs.theme = prefs.theme === "light" ? "" : "light"; savePrefs(); applyPrefs(); break;
     case "navsec": navToggle(d.sec); break;

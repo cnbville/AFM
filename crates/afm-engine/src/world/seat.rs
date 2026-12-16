@@ -1340,6 +1340,7 @@ impl World {
             people: Default::default(),
             save_name: String::new(),
             my_stars: Default::default(),
+            dismissed: Vec::new(),
         });
         let home = employer.and_then(|e| super::front_office::market::state_of(self, e));
         if let Some(c) = self.career.as_mut() {
@@ -1539,6 +1540,13 @@ pub struct Career {
     /// nothing in the world, the AI or the engine reads it.
     #[serde(default)]
     pub my_stars: std::collections::BTreeMap<u32, u8>,
+    /// What-needs-you entries you dismissed (`decisions::dismiss`), each by
+    /// its kind, its id and the day it opened, so a new one of the same
+    /// kind (a story's next beat, next year's NIL payday) is on the list
+    /// again. Last in the struct, defaulted: a save from before loads
+    /// empty.
+    #[serde(default)]
+    pub dismissed: Vec<(u8, u64, Date)>,
 }
 
 /// One player's kept attribute middles, oldest season first.

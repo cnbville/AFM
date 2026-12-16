@@ -13,9 +13,11 @@
 //!   the commits, the position coaches still talk to the flight risks, the
 //!   trainers run their plan; `settle`);
 //! - what you said already counted, line by line, as it always has;
-//! - a real decision the talk didn't settle (keep or let go a holdover, a
-//!   firing, a second opinion, a signee's release, the rituals, a star's
-//!   ask, a booster's pass) leaves with you: End always closes the talk
+//! - a real decision with a screen of its own that the talk didn't settle
+//!   (keep or let go a holdover, a firing, the rituals) leaves with you;
+//!   one with no screen of its own (a second opinion, a signee's release,
+//!   a star's ask, a booster's pass) closes with the meeting, the talk your
+//!   answer (`answered`; Cain 2026-12-16). End always closes the talk
 //!   (talk replies item 12, Cain 2026-11-19: "When i confirm 'end' on a
 //!   talk it should close the convo entirely"). The decision moves to its
 //!   own screen (a holdover or a firing to your staff) with a line in your
@@ -133,12 +135,13 @@ pub fn close(w: &mut World, id: u32) -> bool {
     }
     scene::leave(w, id, |w, s| {
         let name = across_name(w, s);
+        let stands = answered(s).unwrap_or("What you didn't argue stands as it was.");
         settle(w, s);
         s.outcome.insert(
             0,
             match name {
-                Some(n) => format!("You wrapped it up with {n}. What you didn't argue stands as it was."),
-                None => "You wrapped it up. What you didn't argue stands as it was.".into(),
+                Some(n) => format!("You wrapped it up with {n}. {stands}"),
+                None => format!("You wrapped it up. {stands}"),
             },
         );
     });
@@ -231,14 +234,38 @@ pub fn up(w: &mut World, id: u32) {
 }
 
 /// The decision a meeting leaves open when you end the talk, and the
-/// screen it moves to. Proposed, not confirmed.
-fn still_yours(kind: Kind) -> (&'static str, &'static str) {
+/// screen it moves to: only a decision with a screen of its own can still
+/// be yours once the meeting closes. Proposed, not confirmed.
+fn still_yours(kind: Kind) -> Option<(&'static str, &'static str)> {
     match kind {
-        Kind::Holdover => ("Keeping him", "he stays on your staff until you let him go from the staff screen"),
-        Kind::Firing => ("Letting him go", "he stays on your staff until you let him go from the staff screen"),
-        Kind::Ritual => ("The rituals", "they stay as they were until you set them from your team rules"),
-        _ => ("The decision", "it stands as it was until you take it up again"),
+        Kind::Holdover => Some(("Keeping him", "he stays on your staff until you let him go from the staff screen")),
+        Kind::Firing => Some(("Letting him go", "he stays on your staff until you let him go from the staff screen")),
+        Kind::Ritual => Some(("The rituals", "they stay as they were until you set them from your team rules")),
+        _ => None,
     }
+}
+
+/// What a meeting whose decision has no screen of its own comes to when you
+/// end its talk without a pick: the talk was your answer (thread "Clear
+/// stale after-talk markers", 2026-12-16, Cain: "sometimes meetings show
+/// this despite me properly ending the convo"). Before this, a signee's
+/// ask to be let out, a star's ask, a second opinion and a booster's pass
+/// filed "Still your call ...: the decision, it stands as it was until you
+/// take it up again" in your inbox, red, while the meeting closed, so
+/// there was nowhere to take it up and the line waited on you for good.
+/// None for a meeting that holds no such decision. Proposed, not confirmed.
+fn answered(s: &Scene) -> Option<&'static str> {
+    if !decides(s) || s.picks.is_empty() || still_yours(s.kind).is_some() {
+        return None;
+    }
+    Some(match s.kind {
+        Kind::SigneeRelease => {
+            "You didn't let him out, so he stays signed with you: what you told him and his family is your answer."
+        }
+        Kind::SecondOpinion => "No second opinion: his care stays with your trainers' plan.",
+        Kind::Discipline => return None,
+        _ => "What you told him is your answer.",
+    })
 }
 
 /// The man across, by name, for the outcome line.
@@ -281,7 +308,9 @@ fn waits(w: &World, s: &Scene) -> Option<(&'static str, &'static str)> {
         // A ruling still to make waits for a meeting of its own
         // (`rules::again`); one made needs nothing.
         Kind::Discipline => None,
-        kind => Some(still_yours(kind)),
+        // A decision with no screen of its own closes with the meeting:
+        // the talk was your answer (`answered`).
+        kind => still_yours(kind),
     }
 }
 

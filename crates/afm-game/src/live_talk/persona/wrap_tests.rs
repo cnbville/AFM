@@ -357,3 +357,110 @@ fn a_firing_left_undone_stays_your_call_until_you_make_it_so() {
     assert!(!asks::yours(g.world.as_ref().unwrap(), c), "he's gone");
     assert!(waiting_calls(&g).is_empty(), "{:?}", waiting_calls(&g));
 }
+
+/// A signee of your program asking out on the phone, with his family on the
+/// line: the roster man made a signee of the seat's school for the test.
+fn signee_call(g: &mut Game, him: u32) -> u32 {
+    let w = g.world.as_mut().unwrap();
+    let Some(Team::College(p)) = Team::seat(w) else { panic!("a college seat") };
+    let today = w.today;
+    let i = afm_engine::world::folk::person(w, him).unwrap();
+    w.people[i].cal.signed = Some(afm_engine::world::Signed {
+        program: p,
+        walk_on: false,
+        date: today.add(-20),
+        early_enrollee: false,
+        flipped: false,
+        committed: None,
+    });
+    let mut s = Scene::new(Kind::SigneeRelease, today, "He asks to be let out of his signing");
+    s.a = him as u64;
+    s.team = Some(Team::College(p));
+    s.stops = false;
+    s.place = "A call, his family on the line".into();
+    let sid = scene::add(w, s);
+    ok(g, "people_scene", json!({ "id": sid }));
+    sid
+}
+
+#[test]
+fn a_signee_call_ended_is_answered_and_leaves_no_call() {
+    // Cain's save, 2026-12-16: three signees asked out on 2 January, he
+    // ended each call properly, and each left a red "Still your call after
+    // your talk with Taven Johnson: the decision, it stands as it was until
+    // you take it up again" with the meeting closed, so there was nowhere to
+    // take it up and the line waited on him for good.
+    let (mut g, f, him) = game("wrap-signee", true);
+    let f = f.unwrap();
+    let id = signee_call(&mut g, him);
+    assert!(!scene_of(&g, id).picks.is_empty(), "the call opened on its picks");
+    assert_eq!(goodbye(&mut g, &f, id, "We want you here. Talk soon.", "Thank you, Coach.")["state"], "done");
+    assert!(waiting_calls(&g).is_empty(), "{:?}", waiting_calls(&g));
+    let s = scene_of(&g, id);
+    assert!(s.outcome.iter().any(|l| l.contains("he stays signed with you")), "{:?}", s.outcome);
+    let w = g.world.as_ref().unwrap();
+    let i = afm_engine::world::folk::person(w, him).unwrap();
+    assert!(w.people[i].cal.signed.is_some(), "ending the call didn't let him out");
+}
+
+#[test]
+fn a_stars_ask_ended_is_answered_and_leaves_no_call() {
+    let (mut g, f, him) = game("wrap-star", true);
+    let f = f.unwrap();
+    let id = meeting(&mut g, Kind::StarPower, him);
+    assert!(!scene_of(&g, id).picks.is_empty(), "the meeting opened on its picks");
+    assert_eq!(goodbye(&mut g, &f, id, "I hear you. That's where we are.", "Okay, Coach.")["state"], "done");
+    assert!(waiting_calls(&g).is_empty(), "{:?}", waiting_calls(&g));
+    let s = scene_of(&g, id);
+    assert!(s.outcome.iter().any(|l| l.contains("What you told him is your answer")), "{:?}", s.outcome);
+}
+
+/// The row of what needs you with this text in it.
+fn need_row(g: &mut Game, has: &str) -> Option<serde_json::Value> {
+    let rows = ok(g, "needs", json!({}))["rows"].as_array().cloned().unwrap_or_default();
+    rows.into_iter().find(|r| r["text"].as_str().is_some_and(|t| t.contains(has)))
+}
+
+#[test]
+fn a_still_your_call_line_can_be_dismissed() {
+    // Cain 2026-12-16: "i want a ability to remove markers". A holdover left
+    // undecided files a line that waits on you; its × takes it off the list
+    // and it stays on the calendar as what happened.
+    let (mut g, f, _) = game("wrap-dismiss", true);
+    let f = f.unwrap();
+    let c = {
+        let w = g.world.as_ref().unwrap();
+        facts::assistants(w, Team::seat(w).unwrap())[0].0
+    };
+    let id = meeting(&mut g, Kind::Holdover, c as u32);
+    assert_eq!(goodbye(&mut g, &f, id, "Let's pick this up later.", "Okay, Coach.")["state"], "done");
+    assert_eq!(waiting_calls(&g).len(), 1, "{:?}", waiting_calls(&g));
+    let row = need_row(&mut g, "Still your call").expect("the line is on what needs you");
+    let key = row["key"].as_str().unwrap().to_string();
+    assert!(key.starts_with("posted:"), "{key}");
+    let r = ok(&mut g, "needs_dismiss", json!({ "key": key }));
+    assert!(r["text"].as_str().unwrap().starts_with("Dismissed"), "{r}");
+    assert!(waiting_calls(&g).is_empty(), "{:?}", waiting_calls(&g));
+    assert!(need_row(&mut g, "Still your call").is_none(), "off the list");
+    assert!(inbox(&g, "people: decision").iter().any(|t| t.contains("Still your call")), "still on the calendar");
+    // Gone, it can't be dismissed twice.
+    assert!(g.call("needs_dismiss", &json!({ "key": key })).is_err());
+}
+
+#[test]
+fn a_meeting_dismissed_is_handed_on() {
+    // Cain 2026-12-16: "i want to be able to dismiss every meeting". A
+    // meeting's × hands it on, as its row says happens if you leave it.
+    let (mut g, _, him) = game("wrap-dismiss-meeting", false);
+    let id = rule_break(&mut g, him);
+    let row = need_row(&mut g, "A meeting").or_else(|| {
+        let rows = ok(&mut g, "needs", json!({}))["rows"].as_array().cloned().unwrap_or_default();
+        rows.into_iter().find(|r| r["id"].as_u64() == Some(id as u64))
+    });
+    let row = row.expect("the ruling is on what needs you");
+    assert_eq!(row["key"], format!("meeting:{id}"));
+    ok(&mut g, "needs_dismiss", json!({ "key": row["key"] }));
+    assert!(scene_of(&g, id).done, "handed on, it is over");
+    let rows = ok(&mut g, "needs", json!({}))["rows"].as_array().cloned().unwrap_or_default();
+    assert!(rows.iter().all(|r| r["id"].as_u64() != Some(id as u64)), "off the list");
+}
