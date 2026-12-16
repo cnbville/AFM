@@ -770,12 +770,18 @@ function needWhen(p) {
   if (!p.by) return p.date || "";
   return `By ${p.in === 0 ? "today" : p.by}${p.at ? ", " + p.at : ""}`;
 }
+// One row, never a stack (Cain, 2026-12-16: four full rows took too much of
+// a MacBook's screen): the first item (what holds the clock, else the one
+// that lapses soonest) opens its decision, and a count beside it opens the
+// rest in the inbox's "Needs you", their names on its hover.
 function pinnedHtml(st) {
   const all = st.pinned || [];
-  const list = all.slice(0, 4);
-  if (!list.length) return "";
-  const more = (st.needs || all.length) - list.length;
-  return `<div class="pinned">${list.map((p) => `<button class="pin" ${needOpen(p)}><span class="pdot"></span><span class="ptxt"><b>${esc(p.text)}</b><small>${esc(p.rule || "Needs your answer")}</small></span><span class="when">${esc(needWhen(p))}</span></button>`).join("")}${more > 0 ? `<button class="pin pin-more" data-go="inbox" data-args='{"show":"need"}'><span></span><span class="ptxt"><small>${more} more ${more === 1 ? "waits" : "wait"} on you in the inbox</small></span><span></span></button>` : ""}</div>`;
+  const p = all[0];
+  if (!p) return "";
+  const more = Math.max(st.needs || all.length, all.length) - 1;
+  const rest = all.slice(1, 8).map((q) => q.text).join("\n") + (more > 7 ? "\n…" : "");
+  const count = more > 0 ? `<button class="pin-more" data-go="inbox" data-args='{"show":"need"}' title="${esc(rest)}">+${more} more ${more === 1 ? "waits" : "wait"} on you</button>` : "";
+  return `<div class="pinned"><button class="pin" ${needOpen(p)}><span class="pdot"></span><span class="ptxt"><b>${esc(p.text)}</b><small>${esc(p.rule || "Needs your answer")}</small></span><span class="when">${esc(needWhen(p))}</span></button>${count}</div>`;
 }
 
 // The path you took since your last sidebar click, each step a link (L7).
