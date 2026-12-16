@@ -17,26 +17,37 @@ pub const VOICE: &str = "persona_voice";
 /// (thinking counts toward the limit). Proposed, not confirmed.
 pub const VOICE_TOKENS: u32 = 1600;
 
-/// How hard the voice thinks before it answers (talk replies item 9):
-/// adaptive thinking at low effort, a short think, as the ear has had
-/// since its audit. About double a reply's cost and a second slower.
+/// How hard the voice thinks before it answers on Haiku (talk replies
+/// item 9): adaptive thinking at low effort, a short think, as the ear has
+/// had since its audit. About double a reply's cost and a second slower.
 /// Proposed, not confirmed.
 pub const VOICE_THINK: &str = "low";
 
-/// The voice's call for one card: its rules (cached), its card cut so the
-/// part that stays the same from line to line and the talk so far are read
-/// from the cache (`VoiceCard::text_and_cuts`), its form, its limit and its
-/// think; with the card's text, which his words are checked against. Every
-/// voice call is built here, so a talk, a game day and the checks ask the
-/// same way. The model is Haiku's here; a talk and a game day put the voice
-/// you picked on it (`Ai::voice`), and the checks the one their run names.
-pub fn request(card: &VoiceCard) -> (afm_ai::Request, String) {
+/// The voice's think for a model (Cain 2026-12-16, "sure"): the short think
+/// was added to help Haiku, so Haiku keeps it and Sonnet answers without
+/// one (`thinking: between_tools`, Sonnet 5.5's off, through
+/// `afm_ai::Request::body`). Sonnet's voice checks score the same without
+/// it and a line costs less.
+pub fn think_for(model: &str) -> Option<&'static str> {
+    (!model.starts_with("claude-sonnet")).then_some(VOICE_THINK)
+}
+
+/// The voice's call for one card on `model`: its rules (cached), its card
+/// cut so the part that stays the same from line to line and the talk so
+/// far are read from the cache (`VoiceCard::text_and_cuts`), its form, its
+/// limit and the model's think (`think_for`); with the card's text, which
+/// his words are checked against. Every voice call is built here, so a
+/// talk, a game day and the checks ask the same way: a talk and a game day
+/// on the voice you picked (`Ai::voice`), the checks on the one their run
+/// names.
+pub fn request(card: &VoiceCard, model: &str) -> (afm_ai::Request, String) {
     let (text, cuts) = card.text_and_cuts();
-    let req = afm_ai::Request::new(VOICE, VOICE_RULES, &text)
+    let mut req = afm_ai::Request::new(VOICE, VOICE_RULES, &text)
+        .model(model)
         .cuts(cuts)
         .schema(schema())
-        .max_tokens(VOICE_TOKENS)
-        .think(VOICE_THINK);
+        .max_tokens(VOICE_TOKENS);
+    req.think = think_for(model).map(String::from);
     (req, text)
 }
 

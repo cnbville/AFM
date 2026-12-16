@@ -5,7 +5,9 @@
 //! and the ear's cards too, `AFM_REPLAY_EAR=1` the ear's reading,
 //! `AFM_REPLAY_VOICE=sonnet` plays the voice on Sonnet (Haiku when empty) and
 //! `AFM_REPLAY_USAGE=1` prints each voice call's tokens (fresh, read from
-//! the cache, written to it) and cost, and each talk's totals. Ignored,
+//! the cache, written to it) and cost, and each talk's totals;
+//! `AFM_VOICE_THINK` (low, medium, off) puts that think on every voice call
+//! in place of the model's own. Ignored,
 //! so CI never runs it:
 //! `AFM_AI_KEY="$AFM_LINEBANK_KEY" cargo test --release -p afm-game replay_ -- --ignored --nocapture --test-threads 1`
 
@@ -52,6 +54,7 @@ struct Kept {
 
 impl Model for Kept {
     fn call(&self, req: &Request) -> Result<Reply, Failure> {
+        let req = &crate::live_talk::checks::real_voice_tests::think_as_asked(req);
         let r = self.real.call(req);
         let said = match &r {
             Ok(x) => x.text.clone(),

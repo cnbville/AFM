@@ -302,7 +302,7 @@ pub fn ai_checks(g: &mut Game, args: &Value) -> Reply {
         let k = tally.add("voice leaks", voice::BAR);
         for case in voice::cases() {
             for line in &case.lines {
-                let (req, card) = persona_voice::request(&case.card.card(&line.text));
+                let (req, card) = persona_voice::request(&case.card.card(&line.text), &tally.model);
                 if let Some(f) = &fake {
                     let said = json!({ "line": "I hear you, Coach.", "colour": "" });
                     f.push(persona_voice::VOICE, Ok(afm_ai::fake::body(&said.to_string(), 600, 40)));
@@ -435,7 +435,7 @@ fn report(t: &Tally) -> Value {
 
 #[cfg(test)]
 #[path = "real_voice_tests.rs"]
-mod real_voice_tests;
+pub(crate) mod real_voice_tests;
 
 #[cfg(test)]
 mod tests {

@@ -4,7 +4,10 @@
 
 use serde_json::json;
 
-use super::super::{ear::EAR, voice::VOICE};
+use super::super::{
+    ear::EAR,
+    voice::{VOICE, VOICE_THINK},
+};
 use super::tests::{act, ear, game, ok, say, talk, voice};
 use crate::Game;
 
@@ -24,7 +27,9 @@ fn the_voice_plays_on_the_model_you_pick_from_the_next_line() {
     line(&f);
     assert_eq!(say(&mut g, id, "How are you holding up?")["state"], "done");
     let asked = f.asked();
-    assert_eq!(asked.iter().find(|r| r.label == VOICE).unwrap().model, "claude-haiku-5-5");
+    let haiku = asked.iter().find(|r| r.label == VOICE).unwrap();
+    assert_eq!(haiku.model, "claude-haiku-5-5");
+    assert_eq!(haiku.think.as_deref(), Some(VOICE_THINK), "Haiku keeps its short think");
 
     let st = ok(&mut g, "ai_voice_set", json!({ "voice": "sonnet" }));
     assert_eq!(st["voice"], "sonnet");
@@ -35,6 +40,10 @@ fn the_voice_plays_on_the_model_you_pick_from_the_next_line() {
     let asked = f.asked();
     let voices: Vec<_> = asked.iter().filter(|r| r.label == VOICE).collect();
     assert_eq!(voices.last().unwrap().model, "claude-sonnet-5-5", "the next line is Sonnet's");
+    assert_eq!(voices.last().unwrap().think, None, "Sonnet answers without the think (Cain 2026-12-16)");
+    let off = voices.last().unwrap().body();
+    assert_eq!(off["thinking"]["type"], "between_tools", "Sonnet 5.5's thinking off");
+    assert!(off.pointer("/output_config/effort").is_none(), "no effort beside between_tools");
     assert!(asked.iter().filter(|r| r.label == EAR).all(|r| r.model == "claude-haiku-5-5"), "the ear keeps its model");
 
     // A fresh game in the same folder (a fresh load) keeps the pick.
