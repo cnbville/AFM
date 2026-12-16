@@ -7,6 +7,7 @@ This is the planning record for AFM’s coaching rebuild. Read it alongside [Cai
 | 1. Choosing a school | Agreed | Show the fit between the coach and the school before the player takes the job. The same background can have very different consequences at different programs. |
 | 2. Immediate recruiting impact and coaching identity | Agreed in principle | Keep the exact playing background, group its wider influence into six pockets and let each recruit judge the hire. A strong match can change the favourite in an elite recruiting race. |
 | 3. Direct player improvement under a specialist | Defensive end example agreed, tuning open | Preserve each player’s strengths, give every end a dependable improvement and distinguish what he learns from what he can do under a particular coach. Test against a baseline before final tuning. |
+| 4. Recruiting in years one to three | In discussion | Side note agreed for parallel work on risk tolerance. How the reasons a player signed should affect his decision to stay remains open. |
 
 Cain owns the individual attribute effects and their magnitude. The cases below illustrate what the design must allow. The schools, records, offers and player reactions in those cases are hypothetical. See [Planning questions still open](#planning-questions-still-open) for the next decisions.
 
@@ -241,6 +242,30 @@ Consider what that means for recruiting. A transfer has a football reason to fol
 6. **Run multiple worlds over many seasons.** Compare distributions and extremes at each level, including AI teams. Track scoring, sacks, pressures, run defense, record frequency, the number of players reaching NFL-calibre skills, draft outcomes and concentrations of elite recruits. Check whether repeated success attracts better players so rapidly that the same programs dominate every world. Compare the first season, years two and three, and later generations.
 
 Useful references for the checks include [practice battles](../reference/how-it-works/training.md#practice-battles-and-grades), [growth from results](../reference/how-it-works/development.md#growth-from-results), [individual limits](../reference/how-it-works/progression.md#the-limit), [flaws and tools](../reference/how-it-works/flaws-and-tools.md#what-each-one-does-in-games-ab) and [the value tables](../reference/how-it-works/value-tables.md). Earlier tests needed amplified effects to distinguish some rush counters from noise. Report the uncertainty around measured changes and bring the results back before deciding the final values.
+
+## Chapter 4 — Recruiting in years one to three
+
+### Side note for parallel work — Risk tolerance
+
+**Agreed scope.** The team can develop risk tolerance in parallel as a hidden player trait. Keep the individual reasons behind a school choice. We considered a single 1–20 “Career Path Preference” running from an established program to a rebuild and set it aside. A quarterback can want the responsibility of turning around an offense and still insist on an experienced coach. A single score would hide which part of the offer needs work. The scale, distribution and strength of risk tolerance remain open.
+
+**What it means.** Ambition concerns what he hopes to achieve. Work ethic concerns the effort he puts in. Adaptability concerns how he handles change. Risk tolerance concerns how comfortable he is committing while an outcome that matters to him is still uncertain. A known weakness and an unanswered question deserve separate treatment. A poor returning offensive line can concern either quarterback. A highly risk-tolerant player has just as much reason to want good protection.
+
+**Why this matters at South Carolina.** A rising defense can give a cornerback a reason to take a second look. A struggling offense gives quarterbacks a different decision. One has an offer to sit behind a proven starter elsewhere and would need more to take this job. An ambitious three-star sees a rare chance to play early in the SEC and be the missing piece. Finding him through scouting could free NIL money for the cornerback. A five-star can want that same responsibility. Preserve each player’s alternatives and leave the coach room to win either recruit. A strong defense by itself creates no penalty for the offense.
+
+**Example for the build team.** Two equally ambitious quarterbacks want NFL preparation. South Carolina has an opening at offensive coordinator. Both like the opportunity to play. One is willing to commit on the head coach’s credible word that he will bring in a proven quarterback developer. The other wants to know who will actually teach him. Once the hire is public, both can judge the coach’s work with quarterbacks. The second player could be won over before then by a better overall offer, including NIL if he values it. He could also prefer to wait.
+
+**Suggested scouting clue.** “He wants to meet the new coordinator before deciding.” The user can act on that without seeing a rating. His family can have its own priorities. The uncertainty can also be at the established school, where several young quarterbacks might be competing to succeed a senior.
+
+**Suggested checks for the team**
+
+- Hold the offers, ambitions, family, work habits and football evidence constant. Vary only tolerance for uncertainty. Compare the same decision while the job is vacant, after a credible promise and after the appointment. A known hire resolves the question of who will coach him. Evaluate that coach on his merits. Avoid rewarding the same hire again through the promise.
+- Compare two equally certain offers. This trait alone should give neither school an advantage. Check that it never forces a commitment, refusal, transfer or locker-room dispute. Compare who takes a visit, what it takes to secure a commitment and who ultimately signs. Use the baseline approach in section 3.7.
+- Reuse the individual [recruiting priorities](../reference/how-it-works/recruiting.md#what-a-recruit-weighs) and [Capital visit choices](../reference/how-it-works/capital.md#lane-c4-your-week-and-scenes). A film room, a receiver, a role and a coordinator each address different concerns. Count each piece of evidence once.
+
+**Related gaps to review separately.** The [current promise catalogue](../../crates/afm-engine/src/world/folk/parts/catalogue.rs) covers keeping a coach on staff. Promising a future hire with a verifiable record is a separate case. The [draft history used in pitches](../../crates/afm-engine/src/world/folk/claims/alumni.rs) credits head and position coaches. Check attribution before telling a recruit what a coordinator accomplished. [Roster fit at signing](../../crates/afm-engine/src/world/recruiting.rs) already links QBs to receivers, receivers to QBs and backs to blockers. Check when a new commitment changes another position’s view of its supporting cast. Set a formal unit ranking for recruits aside for later.
+
+**Open for Chapter 4.** AFM already [reassesses whether a player will stay](../reference/how-it-works/recruiting.md#the-transfer-portal). Should that assessment also revisit the particular opportunities that persuaded him to sign, distinguishing his own hopes from explicit promises? The chapter remains open.
 
 ## Planning questions still open
 
