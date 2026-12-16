@@ -1,5 +1,7 @@
 # Coach system decisions
 
+> **Coach development screen** · See the separate [visualization decision log](coach-system-visualization-decisions.md) for the approved profile, attribute controls, practical comparisons and screen references. The progression rules remain open.
+
 This is the planning record for AFM’s coaching rebuild. Read it alongside [Cain’s original guidelines](coach-system-guidelines.md). The guidelines preserve his own words. This log records the decisions reached since then, why they matter and what the build team should expect a player to experience.
 
 | Chapter | Status | Decision |

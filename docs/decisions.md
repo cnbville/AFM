@@ -2,6 +2,8 @@
 
 Everything Raichel (GitHub `cnbville`, the owner) has decided, with dates and reasons, plus what is still open. Detailed design notes are in `docs/design/`. If this file and a design note disagree, this file is newer.
 
+**Coach development** · [Visualization decision log and screen references](design/coach-system-visualization-decisions.md) · [Coach system decisions](design/coach-system-decisions.md)
+
 ## Goal
 An American football management sim modelled on Football Manager. Priorities: realism, deep stats, dynamic potential, a patient season flow that doesn't rush climaxes, player cards, and high school prospects who develop realistically all the way to the NFL.
 
