@@ -73,6 +73,21 @@ pub(super) fn game(name: &str, fake: bool) -> (Game, Option<Arc<Fake>>, u32) {
     (g, f, him)
 }
 
+/// A card's own parts, without the talk so far or the coach's line: the
+/// voice's card comes in two, around the talk so far (the steady part,
+/// cached, and this turn's).
+pub(crate) fn card_parts(user: &str) -> String {
+    let mut out = String::new();
+    let mut rest = user;
+    while let Some(a) = rest.find("<card>") {
+        let r = &rest[a..];
+        let b = r.find("</card>").map_or(r.len(), |b| b + "</card>".len());
+        out.push_str(&r[..b]);
+        rest = &r[b..];
+    }
+    if out.is_empty() { user.to_string() } else { out }
+}
+
 pub(super) fn ok(g: &mut Game, cmd: &str, args: Value) -> Value {
     g.call(cmd, &args).unwrap_or_else(|e| panic!("{cmd}: {e}"))
 }
@@ -729,7 +744,7 @@ fn the_room_shows_how_it_takes_you_and_its_spokesman_speaks_as_himself() {
     // guard on his own business, no hand of his own, and what the room
     // sees of him.
     let cards: Vec<String> = f.asked().iter().filter(|r| r.label == VOICE).map(|r| r.user.clone()).collect();
-    let card = cards[asked].split("<talk_so_far>").next().unwrap_or_default().to_string();
+    let card = card_parts(&cards[asked]);
     assert!(card.contains("played 2 seasons here, under 2 head coaches"), "{card}");
     assert!(card.contains("2 position coaches"), "{card}");
     assert!(card.contains("Your own story"), "{card}");
