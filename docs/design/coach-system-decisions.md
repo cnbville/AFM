@@ -7,7 +7,7 @@ This is the planning record for AFM’s coaching rebuild. Read it alongside [Cai
 | 1. Choosing a school | Agreed | Show the fit between the coach and the school before the player takes the job. The same background can have very different consequences at different programs. |
 | 2. Immediate recruiting impact and coaching identity | Agreed in principle | Keep the exact playing background, group its wider influence into six pockets and let each recruit judge the hire. A strong match can change the favourite in an elite recruiting race. |
 | 3. Direct player improvement under a specialist | Defensive end example agreed, tuning open | Preserve each player’s strengths, give every end a dependable improvement and distinguish what he learns from what he can do under a particular coach. Test against a baseline before final tuning. |
-| 4. Recruiting in years one to three | In discussion | Side note agreed for parallel work on risk tolerance. How the reasons a player signed should affect his decision to stay remains open. |
+| 4. Recruiting in years one to three | Recruiting direction agreed, retention proposal open | Results can widen initial interest, raise the cost of winning some recruits and open opportunities for others. Risk tolerance can proceed in parallel. |
 
 Cain owns the individual attribute effects and their magnitude. The cases below illustrate what the design must allow. The schools, records, offers and player reactions in those cases are hypothetical. See [Planning questions still open](#planning-questions-still-open) for the next decisions.
 
@@ -245,13 +245,93 @@ Useful references for the checks include [practice battles](../reference/how-it-
 
 ## Chapter 4 — Recruiting in years one to three
 
+**Scope.** This chapter belongs to the Recruiting attribute. It covers how a staff’s work changes the way later classes view a school. Section 4.11 asks how that experience might also affect the players who already signed. The decisions here concern recruiting consequences. The team will address the mechanics of coaching, evaluation and game management when Cain defines those attributes.
+
+### 4.1 What the coach earns
+
+In Chapter 1 the coach chooses a school where his background can make a difference. In Chapter 2 he can already persuade an exceptional prospect to take a chance on him. In Chapter 3 the player experiences tangible improvements under that specialist. By Chapter 4, later recruits can see what happened to the people who took that chance.
+
+**The reward is a stronger starting position with more of the right recruits.** On arrival at South Carolina, a former defensive end could beat Georgia for a five-star end by investing his own time, a credible freshman role and a substantial NIL offer. A few successful seasons later, other elite players might put South Carolina among their favourites before the head coach makes his first call. Any time or money the staff saves in those battles can go elsewhere. Alabama and Ohio State still have their own advantages.
+
+### 4.2 What counts as evidence on the field
+
+The specialist’s dependable improvements from Chapter 3 enter individual plays. Better hand use can help an end shed a block. His speed, technique, assignment, the tackle across from him and the quarterback’s release still matter. Repeated poor calls can waste that improvement. A receiver coming open immediately can leave the end with no sack even when he beats the tackle. Drawing a second blocker can free a teammate to make the play.
+
+An exceptional athlete with the right mentality and instruction could become one of the country’s best players. An ordinary end might become a much more useful college starter. Both stories could persuade another prospect. Let the performances supply the evidence. No particular sack total, national ranking or recruiting class follows automatically from the appointment.
+
+### 4.3 What a recruit sees behind the record
+
+Cain’s original example is a 6–6 school with a top-10 or top-20 defense and an offense around 120th nationally. A single record conceals the most important parts of that choice.
+
+| What the recruit considers | What he wants to know |
+| --- | --- |
+| Program | What opportunities, exposure, resources and history does this school offer compared with my alternatives? |
+| Offense or defense | How well does my side play, where is it heading and how could I contribute? |
+| Position group | What jobs do players like me get, how do they perform, and what have they learned under the coaches who are still here? |
+
+**Distinction proposed for further design.** Two teams can have 41 sacks each. One generated most of its pressure through its ends, the other through blitzing linebackers and defensive backs. Even among productive lines, a room of inherited five-stars and a room of previously overlooked ends who improved substantially tell different stories. A raw athlete looking for technical instruction may care more about the latter. Keep performance and development distinguishable when presenting the evidence. Whether they warrant separate ratings remains open.
+
+**Deferred.** Revisit a formal national unit or position-group ranking for recruits later. The illustrative rankings below describe football situations. They do not prescribe a rating formula or an automatic recruiting bonus.
+
+### 4.4 How the influence can spread
+
+The following is one possible South Carolina career under a defensive line specialist. The numbers are illustrative. A talented inherited roster could produce results sooner, and poor decisions could stall or reverse progress.
+
+| Measure | Appointment | Year 1 | Year 2 | Year 3 |
+| --- | ---: | ---: | ---: | ---: |
+| National offensive rank | 74th | 96th | 108th | 87th |
+| National defensive rank | 68th | 43rd | 24th | 12th |
+| National defensive line rank | 58th | 31st | 14th | 5th |
+| Record | 5–7 | 6–6 | 7–5 | 9–3 |
+
+- **At appointment** the coach’s personal expertise stands out to defensive linemen. He can already win an individual recruiting battle.
+- **After year one** the next ends can see who actually played, how the staff used them, where their technique improved and whether the coach kept his word. There is meaningful evidence before his first class reaches the draft.
+- **After year two** a linebacker might see tackles keeping blockers off him. A cornerback might see a pass rush that gives him opportunities to attack hurried throws. These players can value what the line does for them even though the head coach specialises in another room.
+- **After year three** a five-star cornerback who once had little interest might now believe he could help build the best defense in the country. An offensive player might see a chance to put a championship contender over the top.
+
+Sustain that success for five or six years and the school could earn a reputation as “D-Line U.” A former cornerback or scout at the same school should have different achievements to build on. The calendar alone earns nothing.
+
+### 4.5 Measuring the recruiting reward
+
+Look at interest **before the staff spends recruiting time or offers special terms to that prospect**. For example, take the top twenty defensive recruits in each class. The groups below overlap. A player who calls the school his favourite also counts in the other two rows.
+
+| Initial view of South Carolina | Appointment | Year 1 | Year 2 | Year 3 |
+| --- | ---: | ---: | ---: | ---: |
+| Would seriously consider it | 3 | 5 | 9 | 13 |
+| Already has it in his top five | 1 | 2 | 4 | 7 |
+| Calls it his favourite | 0 | 1 | 2 | 4 |
+
+**Illustration only.** These figures show what a visible change could look like. No class has to produce these counts. Check the effort and NIL required to get a visit, win a commitment and secure a signature against comparable rival offers. A coach may gain valuable flexibility even if the final class has the same number of stars.
+
+### 4.6 Where the downside comes from
+
+Take a 6–6 South Carolina team with a rising defense ranked 43rd and an offense ranked 89th. A receiver could reasonably ask whether he will get enough productive film for the NFL. One quarterback sees the chance to transform the team. Another would gladly spend two years behind a starter at Alabama and try to inherit a proven offense for his last two seasons. Both can work hard and want the league just as badly.
+
+The difficulty comes from the actual weakness of the offense. Holding the offense constant, improving the defense creates no automatic offensive penalty. The reverse applies to an offense-led program. A coach who builds both sides well can enjoy both advantages.
+
+A disadvantage should usually change **what it takes to win a recruit**. Stars alone never close the door. Avoid balancing success by manufacturing unhappy players, internal disputes or transfers. A coach who scouts for people who work well together should benefit from that choice. An involved recruiter and a head coach who delegates daily work to trusted assistants may be comfortable recruiting different personalities.
+
+### 4.7 How individual players judge a career opportunity
+
+A player’s preferred route emerges from the offers in front of him. Keep the reasons separate so the user can discover what matters and decide where to invest.
+
+| Consideration | What can differ between two prospects |
+| --- | --- |
+| Ambition, work ethic and competitiveness | What he wants to accomplish, how hard he will work and how he feels about competing for the job. |
+| Professionalism and adaptability | How he prepares for his career and handles a change of environment. |
+| Playing time and development | The value of early snaps, a patient apprenticeship, personal instruction and a credible route to the NFL. |
+| Money, prestige, home and academics | How he weighs financial security, exposure, distance from family and an education. His family may have different priorities. |
+| Supporting cast and staff | Who will protect him, throw to him or teach him, and what those people have accomplished. |
+| Capital | Which facilities matter to his position, goals and family. A quarterback may study the film rooms while a lineman wants to see the weight room and nutrition resources. |
+| Risk tolerance | How comfortable he is deciding before an important question has an answer. |
+
+Two equally ambitious prospects can reach opposite conclusions or agree completely. Scouting and conversations should reveal their reasoning without exposing hidden values.
+
 ### Side note for parallel work — Risk tolerance
 
 **Agreed scope.** The team can develop risk tolerance in parallel as a hidden player trait. Keep the individual reasons behind a school choice. We considered a single 1–20 “Career Path Preference” running from an established program to a rebuild and set it aside. A quarterback can want the responsibility of turning around an offense and still insist on an experienced coach. A single score would hide which part of the offer needs work. The scale, distribution and strength of risk tolerance remain open.
 
 **What it means.** Ambition concerns what he hopes to achieve. Work ethic concerns the effort he puts in. Adaptability concerns how he handles change. Risk tolerance concerns how comfortable he is committing while an outcome that matters to him is still uncertain. A known weakness and an unanswered question deserve separate treatment. A poor returning offensive line can concern either quarterback. A highly risk-tolerant player has just as much reason to want good protection.
-
-**Why this matters at South Carolina.** A rising defense can give a cornerback a reason to take a second look. A struggling offense gives quarterbacks a different decision. One has an offer to sit behind a proven starter elsewhere and would need more to take this job. An ambitious three-star sees a rare chance to play early in the SEC and be the missing piece. Finding him through scouting could free NIL money for the cornerback. A five-star can want that same responsibility. Preserve each player’s alternatives and leave the coach room to win either recruit. A strong defense by itself creates no penalty for the offense.
 
 **Example for the build team.** Two equally ambitious quarterbacks want NFL preparation. South Carolina has an opening at offensive coordinator. Both like the opportunity to play. One is willing to commit on the head coach’s credible word that he will bring in a proven quarterback developer. The other wants to know who will actually teach him. Once the hire is public, both can judge the coach’s work with quarterbacks. The second player could be won over before then by a better overall offer, including NIL if he values it. He could also prefer to wait.
 
@@ -263,9 +343,73 @@ Useful references for the checks include [practice battles](../reference/how-it-
 - Compare two equally certain offers. This trait alone should give neither school an advantage. Check that it never forces a commitment, refusal, transfer or locker-room dispute. Compare who takes a visit, what it takes to secure a commitment and who ultimately signs. Use the baseline approach in section 3.7.
 - Reuse the individual [recruiting priorities](../reference/how-it-works/recruiting.md#what-a-recruit-weighs) and [Capital visit choices](../reference/how-it-works/capital.md#lane-c4-your-week-and-scenes). A film room, a receiver, a role and a coordinator each address different concerns. Count each piece of evidence once.
 
-**Related gaps to review separately.** The [current promise catalogue](../../crates/afm-engine/src/world/folk/parts/catalogue.rs) covers keeping a coach on staff. Promising a future hire with a verifiable record is a separate case. The [draft history used in pitches](../../crates/afm-engine/src/world/folk/claims/alumni.rs) credits head and position coaches. Check attribution before telling a recruit what a coordinator accomplished. [Roster fit at signing](../../crates/afm-engine/src/world/recruiting.rs) already links QBs to receivers, receivers to QBs and backs to blockers. Check when a new commitment changes another position’s view of its supporting cast. Set a formal unit ranking for recruits aside for later.
+### 4.8 What the coach can do about a concern
 
-**Open for Chapter 4.** AFM already [reassesses whether a player will stay](../reference/how-it-works/recruiting.md#the-transfer-portal). Should that assessment also revisit the particular opportunities that persuaded him to sign, distinguishing his own hopes from explicit promises? The chapter remains open.
+The user should be able to identify a concern and make a football or financial decision that changes the offer. The recruit still compares it with his real alternatives.
+
+| Concern | A credible response |
+| --- | --- |
+| “Who will teach me to play quarterback?” | Retain a trusted coach, appoint a proven developer or make a credible promise about the hire. Let the player judge that coach’s previous results and quarterbacks who reached the NFL. |
+| “How will we move the ball?” | Show how the coordinator used similar players, bring in complementary talent or secure an experienced transfer. |
+| “Where will I develop?” | Show the relevant facilities on a visit. Work with boosters through Capital to improve a weakness that matters to him. |
+| “When would I play?” | Explain his role and the returning competition. Make a specific playing-time promise if prepared to honour it. |
+| “What am I giving up elsewhere?” | Compete on NIL, including being the highest bidder, if the cost makes sense and the player values the difference. |
+
+A credible promise can bring a recruit back into the conversation. His trust in the coach and the coach’s record of keeping promises matter. Once the appointment is public, he can judge who took the job. A strong hire may address a concern about instruction while leaving another about the offensive line unresolved.
+
+**Build-team check.** The [promise catalogue](../../crates/afm-engine/src/world/folk/parts/catalogue.rs) covers retaining a coach on staff. Promising a future hire with a verifiable record is a separate case. The [draft history used in pitches](../../crates/afm-engine/src/world/folk/claims/alumni.rs) credits head and position coaches. Check attribution before telling a recruit what a coordinator achieved. The precise conditions and timing for judging a new hire remain open.
+
+### 4.9 How one signing can change the next decision
+
+The best quarterback available might be waiting to see who will catch his passes. The best receivers might be waiting to see who will throw them the ball. A running back will study the blockers in front of him. On defense, a linebacker may value a disruptive interior line and a cornerback may value pressure off the edge.
+
+Breaking that cycle is a recruiting achievement. The head coach might personally win over a quarterback, secure a more experienced transfer or hire someone who can make a convincing case to both groups. A receiver should have a chance to reconsider while he still has a decision to make.
+
+**Build-team check.** AFM’s [roster fit at signing](../../crates/afm-engine/src/world/recruiting.rs) already considers the positions a player depends on. A new commitment changes the competition at his own position. The supporting cast assessment uses the roster as it stood when that assessment was prepared. Review when an incoming quarterback becomes evidence for a receiver and how that evidence changes if he flips. The weight of a verbal commitment compared with a signature or arrival on campus remains open.
+
+### 4.10 Finding an opportunity in a weakness
+
+A struggling offense gives quarterbacks a different decision. One has an offer to sit behind a proven starter elsewhere and would need more to take this job. An ambitious three-star sees a rare chance to play early in the SEC and be the missing piece. Finding him through scouting could free NIL money for an exceptional cornerback. A five-star can want that same responsibility. Preserve each player’s alternatives and leave the coach room to win either recruit.
+
+| Hypothetical quarterback | How he might see South Carolina |
+| --- | --- |
+| Five-star with a proven route elsewhere | Needs a compelling reason to take on a struggling offense. |
+| Five-star who wants responsibility | Wants to be the player who turns a great defense into a championship team. |
+| Four-star focused on NFL preparation | Would give the school a serious look if it hired a coordinator with a strong record developing quarterbacks. |
+| Ambitious three-star | Might otherwise start at a smaller FBS program or sit at a bigger one. Early SEC snaps could make this his best offer. |
+| Three-star who values an established environment | Would prefer to learn behind a proven starter elsewhere. |
+
+In Cain’s example, the coach prefers investing $1 million in an exceptional cornerback over spending $1.5 million to persuade a quarterback to come. Those figures illustrate a choice about scarce resources. Another coach could pursue the five-star QB, invest in a proven coordinator or devote scouting time to finding an overlooked passer with the physical tools, mentality and appetite for the opportunity.
+
+This gives the user a reason to scout behaviour and ability together. The three-star still has to earn his production on the field. The staff can find a bargain, misjudge a prospect or decide that paying more for the established recruit is worth it.
+
+### 4.11 Retaining the players who believed in the program
+
+**Proposal awaiting agreement.** Should players remember the individual reasons they chose the school and revisit those reasons when deciding whether to stay? The earlier discussion established how future recruits assess the program. This proposal extends that continuity to players already on the roster.
+
+Follow the three-star quarterback from section 4.10.
+
+| When | What he sees and why it could matter |
+| --- | --- |
+| Year 1 | He signed for an opportunity to play early, learn under the new coordinator and help a team with an exceptional defense compete for championships. |
+| Year 2 | He starts and improves. The offense still struggles, but two new receivers, better protection and investment in facilities give him reasons to believe the plan is working. His commitment could strengthen during a disappointing season. |
+| Year 3 | He is an established SEC quarterback with better financial opportunities elsewhere. Winning at the school he helped rebuild may matter enough to stay. If the staff has repeatedly neglected the offense, he may judge his remaining college seasons differently. |
+
+Keep his own hopes distinct from what the coach explicitly promised. A player can be disappointed that the offense has stalled without the coach having broken his word. His priorities can also change as he gains experience.
+
+AFM already [reassesses whether a player will stay](../reference/how-it-works/recruiting.md#the-transfer-portal). The [current decision](../../crates/afm-engine/src/world/stay_read.rs) considers his likely role, promises, trust, coaching relationships, mood and NIL. If approved, check what the original motivation contributes beyond those facts. Count a kept role promise once. Leave the player free to stay or leave according to his circumstances.
+
+### Chapter 4 decision status
+
+| Status | What the build team should take forward |
+| --- | --- |
+| Agreed | Earn wider interest through observed results. Preserve individual motives, credible ways to overcome weaknesses, the supporting cast and the opportunity to find overlooked players. Avoid artificial conflict and automatic exclusions. |
+| Agreed in principle | Distinguish the school, unit and position group. Make the advantage measurable before personal recruiting effort. Allow staff investment and coordinator promises to address specific concerns. |
+| Parallel work | Risk tolerance is a separate hidden trait. Its scale, distribution and impact remain open. |
+| Proposed | Distinguish performance from development in how recruits evaluate the evidence. Section 4.11 on remembering why a player signed awaits agreement. |
+| Deferred or untuned | Formal unit and position-group rankings, precise timing, calculations and final balance. |
+
+**Baseline checks for later tuning.** Follow comparable classes across years one to three using the approach in section 3.7. Hold the overall record steady while changing which unit earned it. Compare a former end, a former cornerback and a former scout at the same school. Track initial interest, offers, visits, commitments, signatures and recruiting cost by position and star level. Check whether a stronger defense broadens its appeal without automatically driving offensive players away. Compare a credible hire, a promise and a competing NIL offer. Look for varied outcomes across careers, including programs that succeed on both sides of the ball.
 
 ## Planning questions still open
 
@@ -273,7 +417,8 @@ Useful references for the checks include [practice battles](../reference/how-it-
 - **Every other position.** Return to each position group within the six pockets. Work through its own profiles, specialist skills, common fundamentals and evidence of success. Revisit special teams separately.
 - **Special teams and overlapping roles.** Special teams is open. The six pockets place EDGE and outside linebacker in separate groups. How a player with both roles is treated remains open.
 - **Attribute design.** Cain has named Recruiting and Relationships. He will define the remaining attributes, the effects each owns, their strength and how they interact. The number of coach attributes is independent of the six pockets.
-- **Evidence and timing.** The exact way recruits learn about a hire, judge a promise or weigh recent unit and position results remains open. A formal position-group rating was floated as one possibility. The timelines illustrate how a career can unfold. The coach has to earn that reputation.
+- **Evidence and timing.** The exact way recruits learn about a hire, judge a promise or weigh recent unit and position results remains open. Formal unit and position-group rankings for recruits are deferred. The timelines illustrate how a career can unfold. The coach has to earn that reputation.
+- **Player retention (section 4.11).** Decide whether a player should revisit his original reasons for signing when considering a transfer. Distinguish his own expectations from explicit promises and avoid counting the same evidence twice.
 - **Other backgrounds and levels.** The former scout illustrates how different another career should feel. Detailed rules for non-playing backgrounds, other head coaching duties, high school and NFL careers await their own decisions.
 
 ## Related AFM systems
