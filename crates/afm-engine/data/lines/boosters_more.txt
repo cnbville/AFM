@@ -1036,30 +1036,22 @@ I'm not asking for the plane. I'm asking for the practice field on Tuesdays. Che
 
 @key booster.want.hires
 Whoever you hire as defensive coordinator, make sure that hire can recruit this state. ~ college
-I'd like you to talk to the old offensive coordinator before you let him go. Good man, bad luck.
-Keep the trainer. Thirty years of knees and ankles. You can't replace that.
 I want people on your staff who'll stay. I'm tired of introducing myself every two years.
-My friend's son coaches at a junior college. He'd run through a wall for you. ~ college
 I don't want to see a revolving door on that staff. Hire people who want to be here.
 Don't hire your buddies. Hire the best ones. Sometimes that's your buddies. Usually it isn't.
 I'd like to see somebody on that staff who played here. It means something to people. ~ !nfl
 If you're bringing in outsiders, fine. Make sure at least one of them knows how this place works.
 Before you fire anybody, talk to me. Some of these people have been here a long time for a reason.
-I'm not one to meddle. But the special teams coach needs to go. Everybody knows it.
 Hire a quarterbacks coach who's actually coached a quarterback. That's all I'll say.
 My family has always had a hand in the big hires. We'd like to keep that. ~ kin
 I sat in on the last coordinator search. I'd like to sit in on this one. ~ meddler
-There's a coach at {old_school} who'd be a great high school liaison for you. ~ college
 I've got a list. I'm not going to give it to you unless you ask. ~ patient
 I've got a list, and I'm going to give it to you whether you ask or not. ~ !patient
 Hire somebody young on that staff. The kids need somebody they can talk to.
 Hire somebody old on that staff. The young ones need somebody to tell them no.
 Just tell me who before you tell the paper. That's all I want.
 The last staff had too many yes-men. I'd like to see somebody who'll push back.
-I've known the offensive line coach since he was a boy. I'd hate to see him go.
 You need somebody who can talk to parents. The last guy couldn't. ~ hs
-The middle school coach has been asking to move up for years. Give him a look. ~ hs
-The pro scout's been in this building twenty years. He knows where the bodies are buried. Keep him. ~ kin nfl
 Give me an hour with each finalist. Not to grill them. To size them up.
 I'm not asking for a vote. I'm asking for a chair in the interviews.
 Run your short list by me. I'll tell you what I hear about each name.
@@ -1068,7 +1060,7 @@ The defensive coordinator matters more than people think. I'd like a hand in tha
 If a name on your list has baggage, I'll know about it. Let me look before anybody signs.
 You'll bring your own people. I understand that. Leave me one spot to have an opinion on.
 Hire who you want on offense. On defense, I'd like a say. ~ meddler
-There's a coach I've followed for years. Sharp, honest, can teach. I'd like you to interview him.
+There's a coach I've followed for years. {his_coach}. Sharp, honest, can teach. I'd like you to interview him.
 Don't hand anybody a big contract until I've seen the numbers. ~ tight !hs
 Whoever runs the strength program, I'd like to meet first. That's who the players see every day.
 You can have your coordinators. I want a say on special teams. Nobody cares about special teams but me.

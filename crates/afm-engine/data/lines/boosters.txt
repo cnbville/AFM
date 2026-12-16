@@ -78,14 +78,11 @@ Practice has always been open to me. I'd like it to stay that way. ~ meddler
 
 @key booster.want.hires
 When you hire your coordinators, I'd like to meet them first.
-I've got a guy. Coached at a couple of places in this conference. He'd be perfect on your staff. ~ college
-My nephew's been a GA for two years. He's ready. I'm just saying. ~ college
+I've got a guy. {his_coach}. I've followed him for years, and he'd be perfect on your staff. ~ college
 I don't need a vote. I need a phone call before you announce anybody.
 I've already looked into a couple of the names going around for your staff. I've got opinions. ~ meddler
 The GM and I don't always see things the same way. When you build your staff, I'd like you to hear me out too. ~ kin
 My father trusts my read on people. Let me sit in on a couple of the coordinator interviews. ~ kin
-The JV job's open, right? My son-in-law teaches at the middle school. Good young man. ~ hs
-Keep the strength coach. The kids love him. Everybody loves him. ~ !nfl
 Hire somebody from around here. People here trust people from here. ~ !nfl
 I'm not going to tell you who to hire. I'll tell you who not to.
 

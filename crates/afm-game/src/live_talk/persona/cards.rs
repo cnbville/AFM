@@ -999,6 +999,10 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
             .filter(|(_, x)| channels::name(w, *x) != "He" && crowd::Bloc::of(*x).is_none())
             .map(|(tag, x)| Tagged { tag: tag.clone(), text: person(w, *x) })
             .chain(Team::seat(w).map(|t| Tagged { tag: "team".into(), text: t.name(w) }))
+            // A booster's own men: the coach he pushes for a hire and the
+            // kid he wants a look for (Cain 2026-12-16: asked "What's his
+            // name", the booster had none he could say).
+            .chain(booster_men(w, me))
             .collect(),
         released,
         // His life, his to pick from (talk direction lane TD5): never in
@@ -1050,6 +1054,22 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
         so_far: so_far(s),
         line: quoted(line),
     }
+}
+
+/// The men a booster's card lets him name: his coach and his kid, each
+/// with who he is.
+fn booster_men(w: &World, me: Them) -> Vec<Tagged> {
+    let Them::Cast(r, _) = me else { return Vec::new() };
+    let c = afm_engine::world::folk::cast::get(w, r);
+    let (coach, kid) = afm_engine::world::folk::backers::his_people(w, &c);
+    let mut v = Vec::new();
+    if let Some(k) = coach {
+        v.push(Tagged { tag: "his_coach".into(), text: card::person(w, &Who::Coach(k)) });
+    }
+    if let Some(i) = kid {
+        v.push(Tagged { tag: "his_kid".into(), text: card::person(w, &Who::Player(w.people[i].player.id)) });
+    }
+    v
 }
 
 /// How his line closes a talk whose time is up (`Ends::Time`): his answer,
