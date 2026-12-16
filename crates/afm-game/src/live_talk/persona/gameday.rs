@@ -202,14 +202,13 @@ pub(crate) fn captain(g: &mut Game, room: &Typed, pick: &Pick, words: &str, done
         return Step::Done(done);
     }
     let id = captain_of(room, pick).unwrap_or(0);
-    let (req, text) = voice::request(&vc);
+    let (req, text) = voice::request(&vc, g.ai.voice().model());
     if let Some(f) = g.ai.browser_fake() {
         f.push(
             voice::VOICE,
             Ok(afm_ai::fake::body(&json!({ "line": "Let's go.", "colour": "" }).to_string(), 600, 40)),
         );
     }
-    let req = req.model(g.ai.voice().model());
     let words = words.to_string();
     Step::Call(
         req,
@@ -396,14 +395,13 @@ fn his_answer(
         line: quoted(words),
         ..VoiceCard::default()
     };
-    let (req, text) = voice::request(&vc);
+    let (req, text) = voice::request(&vc, g.ai.voice().model());
     if let Some(f) = g.ai.browser_fake() {
         f.push(
             voice::VOICE,
             Ok(afm_ai::fake::body(&json!({ "line": "Got it, Coach.", "colour": "" }).to_string(), 600, 40)),
         );
     }
-    let req = req.model(g.ai.voice().model());
     let words = words.to_string();
     Step::Call(
         req,
@@ -622,14 +620,13 @@ fn official_voice(g: &mut Game, s: &Spot, words: &str, says: String, done: Value
         line: quoted(words),
         ..VoiceCard::default()
     };
-    let (req, text) = voice::request(&vc);
+    let (req, text) = voice::request(&vc, g.ai.voice().model());
     if let Some(f) = g.ai.browser_fake() {
         f.push(
             voice::VOICE,
             Ok(afm_ai::fake::body(&json!({ "line": "That's the call, Coach.", "colour": "" }).to_string(), 600, 40)),
         );
     }
-    let req = req.model(g.ai.voice().model());
     Step::Call(
         req,
         Box::new(move |_g, r| {

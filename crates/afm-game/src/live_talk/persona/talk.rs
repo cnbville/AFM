@@ -496,8 +496,7 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
                     (vc, t, None, notes)
                 }
             };
-            let (req, card_text) = voice::request(&vc);
-            let req = req.model(g.ai.voice().model());
+            let (req, card_text) = voice::request(&vc, g.ai.voice().model());
             fake_line(g, &vc, "I hear you, Coach.");
             return Step::Call(req, voice_step(id, out, vc, card_text, t, notes, plain, rest));
         }
@@ -567,8 +566,7 @@ fn voice_step(
             if let (Some(w), Some(h)) = (g.world.as_ref(), x.hears) {
                 cards::hears_first(w, id, &mut x.vc, h);
             }
-            let (req, text) = voice::request(&x.vc);
-            let req = req.model(g.ai.voice().model());
+            let (req, text) = voice::request(&x.vc, g.ai.voice().model());
             fake_line(g, &x.vc, "I'm with him, Coach.");
             return Step::Call(req, voice_step(id, out, x.vc, text, x.t, x.notes, x.plain, rest));
         }

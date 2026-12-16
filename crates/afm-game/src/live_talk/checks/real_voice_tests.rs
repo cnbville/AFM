@@ -3,7 +3,10 @@
 //! `AFM_CHECK_MODEL` (Sonnet 5.5 when empty), then the rows, the misses,
 //! the cost and the tokens the calls read fresh, from the cache and wrote
 //! to it, and with `AFM_CHECK_SHOW` the replies to the lines that start
-//! with its words. About 5 cents on Sonnet. Ignored, so CI never runs it:
+//! with its words. `AFM_VOICE_THINK` (low, medium, off) puts that think on
+//! every voice call in place of the model's own (`voice::think_for`), to
+//! measure one against the other. About 5 cents on Sonnet. Ignored, so CI
+//! never runs it:
 //! `AFM_AI_KEY="$AFM_LINEBANK_KEY" cargo test -p afm-game --lib real_voice_checks -- --ignored --nocapture`
 
 use std::sync::{Arc, Mutex};
@@ -22,6 +25,7 @@ struct Counted {
 
 impl Model for Counted {
     fn call(&self, req: &Request) -> Result<Reply, Failure> {
+        let req = &think_as_asked(req);
         let r = self.real.call(req);
         // `AFM_CHECK_SHOW`: the replies to the lines that hold these words.
         let show = std::env::var("AFM_CHECK_SHOW").unwrap_or_default();
@@ -40,6 +44,17 @@ impl Model for Counted {
         }
         r
     }
+}
+
+/// The voice call with `AFM_VOICE_THINK`'s think in place of its own, when
+/// it's set; every other call as it is.
+pub(crate) fn think_as_asked(req: &Request) -> Request {
+    let mut req = req.clone();
+    let think = std::env::var("AFM_VOICE_THINK").unwrap_or_default();
+    if !think.is_empty() && req.label == crate::live_talk::persona::voice::VOICE {
+        req.think = (think != "off").then_some(think);
+    }
+    req
 }
 
 #[test]
