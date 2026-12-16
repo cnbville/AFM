@@ -39,3 +39,65 @@ fn a_booster_talks_from_his_hand() {
         "{text}"
     );
 }
+
+/// A booster knows his own giving and the men his wants name (Cain
+/// 2026-12-16: asked "What's his name" about "a coach I've followed for
+/// years", the booster had none; asked what he gave this year, he "didn't
+/// have the exact figure in front of him"). His man is a real coach with a
+/// real tie to the program, one you could hire, and his card says so.
+#[test]
+fn a_booster_knows_his_giving_and_names_his_coach() {
+    use afm_engine::world::coach::{Employer, Role as CRole};
+    use afm_engine::world::folk::backers::{self, Tie};
+    use afm_engine::world::folk::cast::{self, Want};
+    let (mut g, _, _) = game("booster-names", false);
+    let him = {
+        let w = g.world.as_ref().unwrap();
+        office::cast_them(w, CastRef::new(Team::seat(w).unwrap(), Role::Booster, 0))
+    };
+    let Them::Cast(r, _) = him else { panic!("your top booster") };
+    let w = g.world.as_ref().unwrap();
+    let team = Team::seat(w).unwrap();
+    let mut c = cast::get(w, r);
+    c.booster.as_mut().unwrap().wants = vec![Want::SayInHires];
+    let (k, t) = backers::his_coach(w, &c).expect("a coach he has followed");
+    let co = &w.coaches[k];
+    assert!(!co.retired, "{}", co.name);
+    assert!(co.job.is_none_or(|j| j.employer != team.employer()), "not on your staff already");
+    assert!(
+        co.job.is_none_or(|j| j.role != CRole::HeadCoach || matches!(j.employer, Employer::HighSchool(_))),
+        "never another program's head coach"
+    );
+    match t {
+        Tie::Coached(a, b) => assert!(
+            co.history.iter().any(|s| s.employer == team.employer() && s.from == a && s.to == b),
+            "he coached here"
+        ),
+        Tie::Played => {
+            assert!(matches!(team, Team::College(p) if co.played.as_ref().is_some_and(|x| x.college == Some(p))))
+        }
+        Tie::State => assert_eq!(
+            co.job.and_then(|j| match j.employer {
+                Employer::HighSchool(h) => Some(w.high_schools[h].state),
+                Employer::College(p) => Some(w.programs[p].state),
+                _ => None,
+            }),
+            team.state(w)
+        ),
+    }
+    let own = backers::his_own(w, &c).join("; ");
+    assert!(own.contains(&co.name), "{own}");
+    assert!(own.contains("you give the program about $"), "{own}");
+    // His card carries his own facts as his background.
+    let id = ok(&mut g, "people_sitdown", json!({ "cast": r.token() }))["id"].as_u64().unwrap() as u32;
+    let s = scene_of(&g, id);
+    let w = g.world.as_ref().unwrap();
+    let room = office::room(w, &s).unwrap();
+    let parts = office::parts();
+    let line = "How much did you give this year?";
+    let (_, keys) = cards::ear(w, &s, &room, &parts, line);
+    let vc = cards::voice(w, &s, &room, &parts, &Turn::default(), line, &keys);
+    let text = vc.text();
+    assert!(text.contains("Background: you made your money in"), "{text}");
+    assert!(text.contains("you give the program about $"), "{text}");
+}

@@ -70,6 +70,9 @@ pub struct Book {
     pub met: Vec<usize>,
     /// Seasons a booster's pass was tested: (his key, season).
     pub tested: Vec<(u64, i32)>,
+    /// The coach a booster who wants a say in hires has followed for
+    /// years and pushes you to interview: (his key, coach index).
+    pub coach: Vec<(u64, usize)>,
 }
 
 /// `Scene.b` of a booster's pass put to the test (a takeover booster
@@ -252,6 +255,210 @@ fn old_school_kept(w: &World, team: Team, h: usize, made: Date) -> bool {
             || c.visits.iter().any(|v| v.0 == p && v.1 >= made)
             || c.signed.is_some_and(|s| s.program == p)
     })
+}
+
+// ---------------------------------------------------------------------------
+// A say in hires: the coach he has followed for years.
+
+/// Why a booster has followed a coach for years: the man coached at his
+/// program, played there, or coaches in his state.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tie {
+    /// He coached here: the stint's first and last season.
+    Coached(i32, i32),
+    /// He played here.
+    Played,
+    /// He coaches in the booster's state.
+    State,
+}
+
+/// How much a tie to the program weighs against a coach's name (renown
+/// read 0-1) when a booster's man is picked: a man who coached or played
+/// here first, then one in the state. Proposed, not confirmed.
+pub const TIE_HERE: f64 = 1.0;
+pub const TIE_STATE: f64 = 0.3;
+/// The most a booster's own taste moves the pick (keyed per booster and
+/// coach). Proposed, not confirmed.
+pub const TASTE: f64 = 0.5;
+
+/// The man a booster who wants a say in hires pushes you to interview
+/// (Cain 2026-12-16: the booster's "coach I've followed for years" had no
+/// name behind him, so asked "What's his name" the voice had none to give):
+/// a real coach from the world with a tie to his program, the one he named
+/// before while that man is still out there to hire, or else the best fit
+/// today. None when no coach fits.
+pub fn his_coach(w: &World, c: &Cast) -> Option<(usize, Tie)> {
+    let team = c.r.team;
+    let named = w.folk.backers.coach.iter().find(|x| x.0 == c.key()).map(|x| x.1);
+    if let Some(k) = named.filter(|&k| hireable(w, team, k))
+        && let Some(t) = tie(w, team, k)
+    {
+        return Some((k, t));
+    }
+    let key = c.key();
+    w.coaches
+        .iter()
+        .enumerate()
+        .filter(|&(k, _)| hireable(w, team, k))
+        .filter_map(|(k, co)| {
+            let t = tie(w, team, k)?;
+            let here = if matches!(t, Tie::State) { TIE_STATE } else { TIE_HERE };
+            Some((k, t, here + co.renown / 20.0 + TASTE * taste(key, k)))
+        })
+        .max_by(|a, b| a.2.total_cmp(&b.2))
+        .map(|(k, t, _)| (k, t))
+}
+
+/// Keeps the man a booster named, so he pushes the same man next time.
+pub(crate) fn named_coach(w: &mut World, key: u64, k: usize) {
+    w.folk.backers.coach.retain(|x| x.0 != key);
+    w.folk.backers.coach.push((key, k));
+}
+
+/// A coach you could bring onto the staff: active, not yours already and
+/// not a head coach above high school (a booster pushes an assistant or a
+/// high school head coach, never another program's head man), and for an
+/// NFL club never a high school coach.
+fn hireable(w: &World, team: Team, k: usize) -> bool {
+    use crate::world::coach::{Employer, Role};
+    let Some(co) = w.coaches.get(k) else { return false };
+    if co.retired || co.work.is_none() || crate::world::front_office::market::is_you(w, k) {
+        return false;
+    }
+    match co.job {
+        Some(j) if j.employer == team.employer() => false,
+        Some(j) if j.role == Role::HeadCoach => {
+            matches!(j.employer, Employer::HighSchool(_)) && !matches!(team, Team::Nfl(_))
+        }
+        Some(j) if matches!(j.employer, Employer::HighSchool(_)) => matches!(team, Team::High(_)),
+        _ => true,
+    }
+}
+
+/// Why a booster would have followed him for years, if he would.
+fn tie(w: &World, team: Team, k: usize) -> Option<Tie> {
+    let co = &w.coaches[k];
+    let here = team.employer();
+    if let Some(s) = co.history.iter().rev().find(|s| s.employer == here) {
+        return Some(Tie::Coached(s.from, s.to));
+    }
+    if let Team::College(p) = team
+        && co.played.as_ref().is_some_and(|x| x.college == Some(p))
+    {
+        return Some(Tie::Played);
+    }
+    let state = team.state(w)?;
+    let theirs = co.job.and_then(|j| crate::world::front_office::market::state_of(w, j.employer));
+    (theirs == Some(state)).then_some(Tie::State)
+}
+
+/// A booster's own taste in coaches, 0-1, keyed on him and the man.
+fn taste(key: u64, k: usize) -> f64 {
+    let mut z = key ^ (k as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^= z >> 31;
+    (z >> 11) as f64 / (1u64 << 53) as f64
+}
+
+/// His man in words, for the booster's own card and the scene: "Dan
+/// Hayes, the defensive line coach at Troy" and why he knows him.
+pub fn coach_words(w: &World, k: usize, t: Tie) -> (String, String) {
+    let co = &w.coaches[k];
+    let job = match co.job {
+        Some(j) => {
+            format!("the {} at {}", j.role.name(), crate::world::front_office::market::employer_name(w, j.employer))
+        }
+        None => "between jobs right now".into(),
+    };
+    let why = match t {
+        Tie::Coached(a, b) if a == b => format!("he coached here in {a}"),
+        Tie::Coached(a, b) => format!("he coached here from {a} to {b}"),
+        Tie::Played => "he played here".into(),
+        Tie::State => "he coaches in this state".into(),
+    };
+    (format!("{}, {job}", co.name), why)
+}
+
+// ---------------------------------------------------------------------------
+// What a booster knows of himself (Cain 2026-12-16: asked how much he gave
+// this year, a booster said he didn't have the figure in front of him,
+// and asked his man's name he had none: his own card held neither).
+
+/// A booster's own facts in the second person, for his card: his money,
+/// what he gave and gives, whom he's close to, his old school, and the men
+/// his wants name (the coach he pushes for a hire, the kid he wants a
+/// look for). Empty for anyone who isn't a booster.
+pub fn his_own(w: &World, c: &Cast) -> Vec<String> {
+    let Some(b) = c.booster.as_ref() else { return Vec::new() };
+    // The cast's words say he or she ("a software company he sold in
+    // 2019"); his own card says you.
+    let yours = |x: &str| {
+        x.split(' ')
+            .map(|w| match w {
+                "he" | "she" | "him" => "you",
+                "his" | "her" => "your",
+                w => w,
+            })
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    let mut out = Vec::new();
+    match (c.r.team, c.r.role) {
+        (Team::High(_), cast::Role::ClubPresident) => out.push(format!("you are {}", yours(&b.business))),
+        (Team::Nfl(_) | Team::Other(_), _) => out.push(format!("you are the {}", crate::text::lower(&c.title))),
+        _ => out.push(format!("you made your money in {}", yours(&b.business))),
+    }
+    out.push(format!("you gave {}", yours(&b.gift)));
+    if b.yearly > 0.0 {
+        let v = if b.yearly >= 1e6 {
+            format!("${:.1} million", b.yearly / 1e6)
+        } else {
+            format!("${}k", (b.yearly / 1e3).round())
+        };
+        out.push(format!(
+            "you give the program about {v} a year, this year too: your own giving, which you know and say when asked"
+        ));
+    }
+    out.push(format!("you're close to {}", b.close_to));
+    if let Some(h) = b.old_school {
+        out.push(format!("you went to {}", w.school_name(h)));
+    }
+    if b.wants.contains(&Want::SayInHires)
+        && let Some((k, t)) = his_coach(w, c)
+    {
+        let (who, why) = coach_words(w, k, t);
+        out.push(format!(
+            "the coach you've followed for years and would push for a job on the staff: {who} ({why}); you know him by name and can say why you like him"
+        ));
+    }
+    if b.wants.contains(&Want::SayOnPlayer)
+        && let Some(i) = kid_of(w, c)
+    {
+        let p = &w.people[i];
+        out.push(format!(
+            "the player you want a real look for: {}, a {} from {}",
+            p.name,
+            crate::text::lower(p.player.position.name()),
+            super::facts::state_name(w.states.get(p.home_state).map_or("", |x| x.code.as_str()))
+        ));
+    }
+    out
+}
+
+/// The men a booster's own card lets him name: his coach and his kid.
+pub fn his_people(w: &World, c: &Cast) -> (Option<usize>, Option<usize>) {
+    let Some(b) = c.booster.as_ref() else { return (None, None) };
+    let coach = b.wants.contains(&Want::SayInHires).then(|| his_coach(w, c)).flatten().map(|x| x.0);
+    let kid = b.wants.contains(&Want::SayOnPlayer).then(|| kid_of(w, c)).flatten();
+    (coach, kid)
+}
+
+/// The kid a booster wants a look for: the one you promised him, or the
+/// one he'd name today.
+fn kid_of(w: &World, c: &Cast) -> Option<usize> {
+    let promised = w.folk.backers.kid.iter().find(|x| x.0 == c.key()).and_then(|x| super::person(w, x.1));
+    promised.or_else(|| kid(w, c.r.team))
 }
 
 // ---------------------------------------------------------------------------

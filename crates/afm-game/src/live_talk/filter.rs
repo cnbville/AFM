@@ -25,6 +25,25 @@ pub const BANNED: [&str; 16] = [
     "prompt",
 ];
 
+/// Word runs that speak of the writer's card, never of the world: a man
+/// never tells the coach what his card gives him (Cain 2026-12-16: "The
+/// card I've got doesn't give me a name"). Whole words, any case; a bare
+/// "my card" stays (a booster hands over his business card).
+pub const META: [&[&str]; 12] = [
+    &["card", "says"],
+    &["card", "said"],
+    &["card", "gives"],
+    &["card", "doesn't"],
+    &["card", "does", "not"],
+    &["card", "don't"],
+    &["card", "i've"],
+    &["card", "i", "have"],
+    &["card", "i", "got"],
+    &["on", "the", "card"],
+    &["on", "my", "card"],
+    &["my", "script"],
+];
+
 /// The longest reply kept, in characters (six sentences: a coach walking
 /// you through his season review). Proposed, not confirmed.
 pub const MAX_CHARS: usize = 900;
@@ -39,6 +58,8 @@ pub enum Dropped {
     Banned(String),
     /// A number the card doesn't hold.
     Number(String),
+    /// It speaks of the card ("the card I've got doesn't give me a name").
+    Meta(String),
 }
 
 /// The reply as the screen may show it, or why it was dropped. `card` is
@@ -55,10 +76,14 @@ pub fn check(reply: &str, card: &str) -> Result<String, Dropped> {
     if t.contains(['<', '>', '{', '}', '[', ']', '*', '#']) {
         return Err(Dropped::Markup);
     }
-    for word in words(t) {
+    let ws = words(&t.replace('\u{2019}', "'"));
+    for word in &ws {
         if BANNED.contains(&word.as_str()) {
-            return Err(Dropped::Banned(word));
+            return Err(Dropped::Banned(word.clone()));
         }
+    }
+    if let Some(m) = META.iter().find(|m| ws.windows(m.len()).any(|x| x.iter().zip(m.iter()).all(|(a, b)| a == b))) {
+        return Err(Dropped::Meta(m.join(" ")));
     }
     let allowed = numbers(card);
     for n in numbers(t) {
@@ -581,5 +606,18 @@ mod tests {
         assert!(check("Ninety-nine problems.", "99").is_ok());
         // "one" and the ordinals are words, not counts.
         assert!(check("One more thing: I'm the one for third downs.", CARD).is_ok());
+    }
+
+    /// A man never speaks of his card (Cain 2026-12-16): the sentence that
+    /// does goes, the rest stays; a business card is still a card.
+    #[test]
+    fn a_reply_that_speaks_of_its_card_is_dropped() {
+        let r = "Fair question. The card I\u{2019}ve got doesn't give me a name to hand you today, so let me not guess. I'd rather bring it to you properly.";
+        assert_eq!(check(r, CARD), Err(Dropped::Meta("card i've".into())));
+        assert_eq!(salvage(r, CARD).as_deref(), Some("Fair question. I'd rather bring it to you properly."));
+        assert!(matches!(check("That's not on my card, Coach.", CARD), Err(Dropped::Meta(_))));
+        assert!(matches!(check("My card says you're new here.", CARD), Err(Dropped::Meta(_))));
+        assert!(check("Here's my card. Call me any time.", CARD).is_ok());
+        assert!(check("We were a wild card team that year.", CARD).is_ok());
     }
 }

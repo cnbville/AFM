@@ -348,7 +348,7 @@ Friday nights are won by the staff nobody sees. Let me help you pick those peopl
 Hire somebody who'll still be at the freshman games when it's raining and nobody's watching. ~ hs
 Anybody you hire has to get along with the booster club. I'm just telling you how it works here. ~ hs
 I'll help you find a volunteer or two. Doctors, ex-players, guys with a free afternoon and a whistle. ~ hs
-I know the three best young teachers in the district, and two of them can coach. Want the names? ~ hs smooth
+There's a coach in this state I've watched for years, {his_coach}. Want to meet him? ~ hs smooth coach_tie=state
 Don't bring in a staff full of strangers. Parents here want to know whose kid is whose. ~ hs
 Whoever coaches the receivers, make sure he's good with parents who call at nine at night. ~ hs warm
 If you're hiring from outside the district, I'd like to see how he did with our kind of kids first. ~ hs cold
@@ -397,14 +397,14 @@ Honestly, I'd like to meet each of them before they meet the team. First impress
 Some of us write checks to this program. A conversation about hires seems fair. ~ college
 You're hiring a staff, and you'll need money to keep it. I'm happy to help. I'd just like to be asked first. ~ college
 Half this fan base will judge your staff before you win a game. Let me tell you how they'll take each name. ~ college
-Every big donor I know has a coach he'd love to see hired. Mine is the only name you need to worry about. ~ college ego
+Every big donor I know has a coach he'd love to see hired. Mine is {his_coach}, and his is the only name you need to worry about. ~ college ego
 The portal makes a position coach worth more than ever. I'd like to know who you're going after and why. ~ college nil
 Don't hand anybody a long contract until you show me what the buyout looks like. ~ college tight
 You'll hire a recruiting coordinator. I'd like that person to know the high school coaches in this state by their first names. ~ college
 A staff that can't keep players off the portal is a staff I won't fund. Let me help you find the right ones. ~ college nil blunt
 I'll make the phone calls to reference-check anybody you like. People tell me things they won't tell you. ~ college smooth modern
 You can hire whoever you want. Just don't be surprised when I have opinions at the tailgate. ~ college
-There's a coach at a smaller school who's been doing more with less for years. Let me introduce you. ~ college smooth
+{his_coach} has been doing more with less for years. Let me introduce you. ~ college smooth
 Before you offer the defensive coordinator job, tell me who else has asked. I like knowing who wanted it. ~ college
 Staff hires are where this thing goes sideways. I'd rather weigh in now than complain later. ~ college
 A good offensive line coach is worth ten flashy assistants. I know a few, and I'd like to share. ~ college
@@ -413,7 +413,7 @@ If you keep anyone from {old}'s staff, make it someone the players like. They'll
 When the collective is paying for the staff, the collective gets a voice. That's just how it works now. ~ college nil
 Somebody on that staff needs to be from this part of the country. People here can smell an outsider. ~ college midwest
 I want a hire I can brag about at the club. Think about that when you're making your list. ~ college ego
-I know a former player who's been coaching high school for ten years. He'd bleed for this place. Give him a look. ~ college warm
+{his_coach} played here, and now he coaches high school. He'd bleed for this place. Give him a look. ~ college warm coach_tie=played coach_level=hs
 It would mean a lot to me to put someone on your staff. Just one. I'll never ask again. ~ college
 Here's my deal. You pick the assistants. I'll tell you which ones I'd never give a dime to. ~ college blunt
 A staff is a business. I've run businesses. Let me ask the questions you might not think of. ~ college

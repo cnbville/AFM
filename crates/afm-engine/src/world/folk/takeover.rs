@@ -3528,8 +3528,28 @@ fn booster_open(w: &mut World, s: &mut Scene, team: Team) {
         if let Some(h) = b.old_school {
             f.set("old_school", w.school_name(h).to_string());
         }
+        // The coach he has followed for years, by name (Cain 2026-12-16: a
+        // line pushed "a coach I've followed for years" with no man behind
+        // it). A line that names his man reads these facts; with no man
+        // that fits, only the lines that name nobody are said.
+        let his = (wt == Want::SayInHires).then(|| super::backers::his_coach(w, &c)).flatten();
+        if let Some((k, t)) = his {
+            f.set("his_coach", w.coaches[k].name.clone());
+            f.set(
+                "coach_tie",
+                match t {
+                    super::backers::Tie::Coached(..) => "coached",
+                    super::backers::Tie::Played => "played",
+                    super::backers::Tie::State => "state",
+                },
+            );
+            let hs =
+                w.coaches[k].job.is_some_and(|j| matches!(j.employer, crate::world::coach::Employer::HighSchool(_)));
+            f.set("coach_level", if hs { "hs" } else { "up" });
+        }
         let line = pen.line(&[want_key(wt)], &spk, &f);
-        s.them(&c.name, if line.is_empty() { want_fallback(w, wt, &b) } else { line }, None);
+        let said = if line.is_empty() { want_fallback(w, wt, &b) } else { line };
+        s.them(&c.name, said.clone(), None);
         s.c = 0;
         // The local kid he means, by name (talk facts lane L8: the promise
         // is held to his games).
@@ -3544,6 +3564,16 @@ fn booster_open(w: &mut World, s: &mut Scene, team: Team) {
                 facts::state_name(w.states.get(w.people[k].home_state).map_or("", |x| x.code.as_str()))
             ));
             s.c = w.people[k].player.id as i64 + 1;
+        }
+        // His man stays his (the card names him when you ask); the scene
+        // says who he is when the line named him.
+        if let Some((k, t)) = his {
+            if said.contains(&w.coaches[k].name) {
+                let (who, why) = super::backers::coach_words(w, k, t);
+                let who = who.replacen(&w.coaches[k].name, &coach_link(w, k), 1);
+                s.narrate(format!("{} means {who}: {}.", p.he_cap(), why.replace("in this state", "in the state")));
+            }
+            super::backers::named_coach(w, c.key(), k);
         }
         super::note(
             w,

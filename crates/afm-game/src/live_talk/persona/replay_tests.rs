@@ -121,6 +121,9 @@ fn script(facet: &str) -> &'static str {
         "booster" => {
             "Appreciate you coming by. How's the family?|I wanted to say thanks for everything you do for this program.|We're going to beat our rival this year.|What would you like to see from us this season?|Alright, I'll see you at the game Saturday."
         }
+        "booster_hires" => {
+            "Good to meet you. Anybody you'd want me to look at for the staff?|What's his name?|Why him?|How much did you give the program this year?|Thanks, I'll be in touch."
+        }
         "player" => {
             "How are you doing, really?|I know you want more snaps. Tell me what you think you need to work on.|You'll get your shot, but you have to earn it in practice.|Anything going on at home I should know about?|Good talk. My door's always open."
         }
@@ -300,6 +303,21 @@ fn open(facet: &str) -> Option<(Game, u32)> {
             };
             let id = cast(&mut g, role)?;
             Some((g, id))
+        }
+        // A booster who wants a say in hires (Cain 2026-12-16): he names his
+        // man, and his own giving, from his card.
+        "booster_hires" => {
+            use afm_engine::world::folk::cast::{self, Want};
+            let (mut g, _, _) = game("replay-booster-hires", true);
+            let r = {
+                let w = g.world.as_mut().unwrap();
+                let team = Team::seat(w).unwrap();
+                (0..cast::slots(w, team, Role::Booster))
+                    .map(|k| CastRef::new(team, Role::Booster, k))
+                    .find(|r| cast::get(w, *r).booster.is_some_and(|b| b.wants.contains(&Want::SayInHires)))?
+            };
+            let v = ok(&mut g, "people_sitdown", json!({ "cast": r.token() }));
+            Some((g, v["id"].as_u64()? as u32))
         }
         "player" => {
             let (mut g, _, him) = game("replay-player", true);
@@ -750,6 +768,7 @@ const FACETS: &[&str] = &[
     "ad_goals",
     "ad",
     "booster",
+    "booster_hires",
     "player",
     "family",
     "dt",
