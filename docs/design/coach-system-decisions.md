@@ -8,6 +8,7 @@ This is the planning record for AFM’s coaching rebuild. Read it alongside [Cai
 | 2. Immediate recruiting impact and coaching identity | Agreed in principle | Keep the exact playing background, group its wider influence into six pockets and let each recruit judge the hire. A strong match can change the favourite in an elite recruiting race. |
 | 3. Direct player improvement under a specialist | Defensive end example agreed, tuning open | Preserve each player’s strengths, give every end a dependable improvement and distinguish what he learns from what he can do under a particular coach. Test against a baseline before final tuning. |
 | 4. Recruiting in years one to three | Recruiting direction agreed, retention proposal open | Results can widen initial interest, raise the cost of winning some recruits and open opportunities for others. Risk tolerance can proceed in parallel. |
+| 5. Recruiting milestones and a lasting coaching reputation | Direction agreed, details open | Individual accomplishments can attract recruits and prompt overlooked specialists to ask for a chance on staff. The user gets first access to qualified, interested candidates. |
 
 Cain owns the individual attribute effects and their magnitude. The cases below illustrate what the design must allow. The schools, records, offers and player reactions in those cases are hypothetical. See [Planning questions still open](#planning-questions-still-open) for the next decisions.
 
@@ -411,6 +412,89 @@ AFM already [reassesses whether a player will stay](../reference/how-it-works/re
 
 **Baseline checks for later tuning.** Follow comparable classes across years one to three using the approach in section 3.7. Hold the overall record steady while changing which unit earned it. Compare a former end, a former cornerback and a former scout at the same school. Track initial interest, offers, visits, commitments, signatures and recruiting cost by position and star level. Check whether a stronger defense broadens its appeal without automatically driving offensive players away. Compare a credible hire, a promise and a competing NIL offer. Look for varied outcomes across careers, including programs that succeed on both sides of the ball.
 
+## Chapter 5 — Recruiting milestones and a lasting coaching reputation
+
+**Agreed direction.** Recruiting should keep giving the user something to pursue after the first few classes. Chapter 4 covers what recent results mean to incoming recruits. Over a longer career, individual accomplishments give players, families and other coaches reasons to seek out this particular coach. Some opportunities should take until the third or fourth year or later to earn. Success can keep opening doors twenty seasons into a save. The examples below illustrate the intended experience. Exact requirements and timing remain open.
+
+### 5.1 What follows a coach to a new job
+
+Imagine a former end spends six seasons building South Carolina into “D-Line U.” Fourteen defensive linemen are drafted, including five first-rounders and seven former three-stars. He takes over a struggling Florida State. A five-star end now has two compelling offers.
+
+- **South Carolina** still has the facilities, history, alumni and defensive line coach who helped build that room.
+- **Florida State** can offer the chance to be among the first players trained by the person who built it at South Carolina.
+
+Credit belongs to the people and program behind the achievement. A head coach who taught those ends personally has a strong case for his own expertise. A head coach who hired a brilliant assistant and delegated the work can earn a reputation for assembling exceptional staffs. The assistant carries his own teaching record into his next job.
+
+Let that history matter across high school, college and the NFL. A high school coach who repeatedly prepares players for college has evidence families recognise. An NFL position coach returning to college can point to the All-Pros he taught. A legendary coach arriving at a smaller school could make nationally coveted recruits reconsider it immediately. Each recruit still weighs the people, opportunity and resources available there today.
+
+### 5.2 Many smaller accomplishments across a career
+
+Give the user reasons to follow individual players throughout the season, across classes and into their professional careers. Preserve the player’s name, achievement and connection to the staff so the coach can look back years later. Use the same breadth of recognition across positions. Defensive line is the first example.
+
+| Occasion | Examples to consider |
+| --- | --- |
+| Weekly recognition | Conference defensive, defensive line or freshman player of the week, national defensive player of the week. |
+| Statistical achievements | Conference and national leaders in sacks, pressures, tackles for loss, forced fumbles or pass-rush win rate. School, conference and national records for a season or career. Interception leaders are a parallel example for defensive backs. |
+| Selections and awards | Freshman honours, all-conference teams, All-America selections, conference defensive player of the year and appropriate national awards such as the Ted Hendricks Award, Chuck Bednarik Award or Outland Trophy. Respect position eligibility. |
+| Development | An unranked recruit makes all-conference, a former two-star becomes an All-American, a three-star goes in the first round, or different types of pass rusher thrive under the same staff. |
+| Professional careers | Draft selections, an All-Rookie team, Pro Bowl or All-Pro selection, NFL Defensive Player of the Year, MVP or eventual Hall of Fame induction. |
+
+Keep official awards, statistical distinctions and coaching accomplishments identifiable in their own right. Review coverage for every position. For awards with published stages, consider smaller moments of recognition for watchlists, semifinalists and finalists. The exact catalogue is open.
+
+### 5.3 Match each reward to what the player accomplished
+
+Combine changes in recruiting interest with opportunities the user can act on. Make clear whose achievement prompted the attention and why it matters to this prospect.
+
+| Accomplishment | Example recruiting consequence |
+| --- | --- |
+| Conference defensive player of the week | Regional defensive prospects pay attention while the performance is in the news. |
+| Conference sack leader | More pass rushers take an interest during the next recruiting cycle. |
+| National sack leader | An elite end outside the staff’s usual territory asks for a meeting. |
+| Freshman All-American | A family asking about early opportunities can see how another freshman earned a role and succeeded. |
+| Overlooked player becomes an All-American | A high school coach calls early about another raw prospect who might flourish under the same staff. |
+| Ted Hendricks Award winner | Ends around the country have a specific reason to seek out the coach who taught the winner. |
+| Several linemen drafted | Prospects focused on the NFL can compare several credible paths through the room. |
+| School sack record | The staff has a lasting example to bring up in a relevant recruiting conversation. |
+| Former player becomes an NFL star | A prospect who grew up watching him contacts his former coach. A former player with a strong relationship might offer to speak to recruits. |
+
+Weekly attention can fade quickly. A seasonal achievement can influence the next class. Repeated success with different players can establish credibility over several years. The historical record survives even when its relevance to a particular recruit fades.
+
+**Avoid counting the same season several times.** One end might lead his conference and the nation in sacks and win two national awards. Record all four honours. Give overlapping recruiting effects diminishing returns. Developing several different winners over a career provides stronger evidence of repeatable coaching. An end and a quarterback may attach very different importance to the same accomplishment. Legendary standing grows through this accumulated body of work.
+
+### 5.4 Discovering undervalued coaches
+
+**The candidate makes the pitch.** A milestone can earn the head coach an early introduction to a talented coach who already wants to work for him. Look predominantly to high schools, with opportunities at junior colleges, Division II and Division III as well. The candidate should have a history, a job situation and relationships within the existing football world.
+
+Imagine South Carolina has repeatedly led the SEC in interceptions and produced a Jim Thorpe Award winner. A high school contact introduces a defensive coordinator in Georgia whose defensive backs consistently recognise routes and make plays on the ball. He has studied South Carolina’s secondary and asks to show the staff his work.
+
+> Coach, I brought a few clips of how we teach our corners to read the route. I’d love a chance to break down film for your secondary and learn how you teach it at this level.
+
+For this coach, a junior analyst opening could be the opportunity he has been waiting for. The program’s reputation and the chance to learn have already attracted him. The user decides whether to give him a shot. Asking the user to win him over again would take away the reward. He can still decline unsuitable terms or a move that does not work for his family.
+
+### 5.5 Let the speciality explain the connection
+
+A run of interceptions could attract a coach who teaches route recognition and ball skills. Pressure off the edge could attract someone who studies pass-rush technique. Other examples include quarterback accuracy and mechanics, pass protection and line technique, receiver production and route running. These describe football expertise. The new rating system will determine how to represent it.
+
+### 5.6 What the opportunity guarantees
+
+A milestone introduction should be worth investigating. The candidate has a genuine strength in the relevant speciality, can already contribute in the proposed junior role and sincerely wants the opportunity. The user can trust that minimum while still learning what else the coach can do through film, conversation and references.
+
+Smaller accomplishments can introduce useful specialists. Exceptional achievements can occasionally bring the user a genuinely outstanding long-term coaching prospect. Keep potential hidden. A superb analyst may spend a fulfilling career in that role. Readiness to teach an entire room, run a defense or lead a program must be judged separately.
+
+### 5.7 What first access means
+
+The user gets an early chance to meet the candidate and consider him for an appropriate opening. A regional accomplishment might bring a local introduction. Sustained national success could prompt an established specialist from outside the usual network to ask about a junior job. Other schools can discover him too.
+
+The user could invite him to a clinic, discuss film, ask the coordinator to evaluate him, offer an eligible analyst post or stay in touch until an opening arises. Respect staff vacancies and the hiring rules for that era, especially where a coach is connected to a prospect the school is recruiting.
+
+### 5.8 Why the relationship should last
+
+The coordinator from Georgia might first meet the user at a clinic, join as an analyst the following season and eventually earn a job coaching the secondary. Years later, a corner he taught could win the same award that first drew him to the program. He could go on to run a defense, take a head coaching job and face his mentor in a conference championship. Each step depends on his work, opportunities and choices.
+
+**Boundary for the build team.** Recruiting owns the introduction and first opportunity. Preserve the relationship for future staff decisions. Leave the coach’s exact traits, ratings, quality thresholds, development, mentoring and promotion rules open until the new coaching model is defined. The examples establish no new rating scale or guaranteed career progression.
+
+Existing AFM references include [Ground contacts and referrals](../reference/how-it-works/ground.md), [staff evaluation and junior hiring](../reference/how-it-works/staff-and-coaches.md), [position group recognition](../../crates/afm-engine/src/world/legacy/college.rs) and [the coach’s previous draft record](../../crates/afm-engine/src/world/fortunes.rs). Check existing recruiting effects for overlap when tuning rewards.
+
 ## Planning questions still open
 
 - **Chapter 3 balance.** Set the remaining eleven DE amounts, the evidence for extra upside, the definition of significant friction and the physical markers for each rush technique. Decide how much comes from the head coach when work is delegated, how staff specialities combine, and how the effect builds and fades. Review retention and the Hand Use baseline against measured results.
@@ -419,6 +503,7 @@ AFM already [reassesses whether a player will stay](../reference/how-it-works/re
 - **Attribute design.** Cain has named Recruiting and Relationships. He will define the remaining attributes, the effects each owns, their strength and how they interact. The number of coach attributes is independent of the six pockets.
 - **Evidence and timing.** The exact way recruits learn about a hire, judge a promise or weigh recent unit and position results remains open. Formal unit and position-group rankings for recruits are deferred. The timelines illustrate how a career can unfold. The coach has to earn that reputation.
 - **Player retention (section 4.11).** Decide whether a player should revisit his original reasons for signing when considering a transfer. Distinguish his own expectations from explicit promises and avoid counting the same evidence twice.
+- **Chapter 5 milestones.** Review recognition across positions and levels, including awards coverage and intermediate stages. Set timing, frequency, duration and overlap after baseline testing. Return to staff specialities and minimum qualifications once the new coaching ratings are defined.
 - **Other backgrounds and levels.** The former scout illustrates how different another career should feel. Detailed rules for non-playing backgrounds, other head coaching duties, high school and NFL careers await their own decisions.
 
 ## Related AFM systems
