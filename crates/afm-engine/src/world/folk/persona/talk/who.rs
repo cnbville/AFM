@@ -407,7 +407,15 @@ fn other(w: &World, him: Them, room: &Room) -> Who {
     // In their own words: "proud, needs to hear she matters" (Cain
     // 2026-12-11).
     let pro = crate::world::pronoun::of(w, him);
+    // A booster knows his own giving and the men his wants name (Cain
+    // 2026-12-16): before this his card held none of it, so he couldn't
+    // say what he gives or whom he means.
+    let background = match him {
+        Them::Cast(r, _) => folk::backers::his_own(w, &folk::cast::get(w, r)).join("; "),
+        _ => String::new(),
+    };
     Who {
+        background,
         personality: makeup_words(&m).iter().map(|p| pro.say(p)).collect(),
         known_you: known(w, him),
         swears: swears_with(w, him, room, &m),

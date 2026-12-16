@@ -71,6 +71,9 @@ const FACTS: &str = concat!(
     // lines that deny or admit something about his own conduct: the
     // one-on-ones set them from his fact sheet (voice.rs, CLAIM_FACTS)
     "blameless at_fault ",
+    // the coach a booster who wants a say in hires has followed for years
+    // (takeover.rs, `booster_open`; backers.rs, `his_coach`)
+    "his_coach coach_tie coach_level ",
     // a one-on-one on a talking point (talk facts lane L4): the point, his
     // stance, how your move went, and every point's holes and checks
     "point stance went charge when step again outcome by rule punishment ruled why ahead ahead_class mistake ",
