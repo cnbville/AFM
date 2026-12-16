@@ -476,7 +476,6 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
         }
         let marks = marks(w, &t);
         let confirm = waits(g, id, &room, &t);
-        let card_text = vc.text();
         // A full room you asked that stays quiet: nobody answers.
         if silent {
             staff_notes(g, id, &notes);
@@ -487,18 +486,18 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
             // The voices in order: your coach first when he speaks, then the
             // room's man hearing him; else the room's man, then the second.
             let mut rest: Vec<Queued> = Vec::new();
-            let (vc, t, card_text, plain, notes) = match coach {
+            let (vc, t, plain, notes) = match coach {
                 Some((c, vc_c, t_c, plain)) => {
                     rest.push(Queued { vc, t, plain: None, hears: Some(Them::Coach(c)), notes });
-                    let text = vc_c.text();
-                    (vc_c, t_c, text, Some(plain), Vec::new())
+                    (vc_c, t_c, Some(plain), Vec::new())
                 }
                 None => {
                     rest.extend(second);
-                    (vc, t, card_text, None, notes)
+                    (vc, t, None, notes)
                 }
             };
-            let req = voice::request(&card_text).model(g.ai.voice().model());
+            let (req, card_text) = voice::request(&vc);
+            let req = req.model(g.ai.voice().model());
             fake_line(g, &vc, "I hear you, Coach.");
             return Step::Call(req, voice_step(id, out, vc, card_text, t, notes, plain, rest));
         }
@@ -507,7 +506,7 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
         {
             sc.narrate(plain);
         }
-        his_line(g, id, &vc, &t, None, &card_text);
+        his_line(g, id, &vc, &t, None, &vc.text());
         if let Some(plain) = second.and_then(|x| x.plain)
             && let Some(sc) = g.world.as_mut().and_then(|w| w.folk.scenes.iter_mut().find(|s| s.id == id))
         {
@@ -568,8 +567,8 @@ fn voice_step(
             if let (Some(w), Some(h)) = (g.world.as_ref(), x.hears) {
                 cards::hears_first(w, id, &mut x.vc, h);
             }
-            let text = x.vc.text();
-            let req = voice::request(&text).model(g.ai.voice().model());
+            let (req, text) = voice::request(&x.vc);
+            let req = req.model(g.ai.voice().model());
             fake_line(g, &x.vc, "I'm with him, Coach.");
             return Step::Call(req, voice_step(id, out, x.vc, text, x.t, x.notes, x.plain, rest));
         }
@@ -912,6 +911,10 @@ mod tests;
 #[cfg(test)]
 #[path = "voice_model_tests.rs"]
 mod voice_model_tests;
+
+#[cfg(test)]
+#[path = "cache_tests.rs"]
+mod cache_tests;
 
 #[cfg(test)]
 #[path = "recruit_tests.rs"]

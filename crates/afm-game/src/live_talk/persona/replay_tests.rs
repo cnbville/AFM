@@ -2,7 +2,10 @@
 //! `AFM_REPLAY` (comma separated; every facet when empty) plays its script,
 //! or the lines in `AFM_REPLAY_LINES` (split on `|`), and prints each line
 //! with his answer and "Heard as". `AFM_REPLAY_CARDS=1` prints the voice's
-//! and the ear's cards too, `AFM_REPLAY_EAR=1` the ear's reading. Ignored,
+//! and the ear's cards too, `AFM_REPLAY_EAR=1` the ear's reading,
+//! `AFM_REPLAY_VOICE=sonnet` plays the voice on Sonnet (Haiku when empty) and
+//! `AFM_REPLAY_USAGE=1` prints each voice call's tokens (fresh, read from
+//! the cache, written to it) and cost, and each talk's totals. Ignored,
 //! so CI never runs it:
 //! `AFM_AI_KEY="$AFM_LINEBANK_KEY" cargo test --release -p afm-game replay_ -- --ignored --nocapture --test-threads 1`
 
@@ -37,10 +40,14 @@ fn sized(line: &str) -> String {
     out
 }
 
+/// One call: its label, its card, what came back and, when it answered,
+/// the model and its usage.
+type Call = (String, String, String, Option<(String, afm_ai::Usage)>);
+
 /// The real model, every request and reply kept.
 struct Kept {
     real: Real,
-    log: Mutex<Vec<(String, String, String)>>,
+    log: Mutex<Vec<Call>>,
 }
 
 impl Model for Kept {
@@ -50,7 +57,8 @@ impl Model for Kept {
             Ok(x) => x.text.clone(),
             Err(e) => format!("{e:?}"),
         };
-        self.log.lock().unwrap().push((req.label.clone(), req.user.clone(), said));
+        let used = r.as_ref().ok().map(|x| (req.model.clone(), x.usage));
+        self.log.lock().unwrap().push((req.label.clone(), req.user.clone(), said, used));
         r
     }
 }
@@ -819,6 +827,8 @@ fn replay_talks_on_the_real_model() {
     let cards = std::env::var("AFM_REPLAY_CARDS").is_ok_and(|v| v == "1");
     let ears = std::env::var("AFM_REPLAY_EAR").is_ok_and(|v| v == "1");
     let given = std::env::var("AFM_REPLAY_LINES").ok();
+    let voice = std::env::var("AFM_REPLAY_VOICE").unwrap_or_default();
+    let usage = std::env::var("AFM_REPLAY_USAGE").is_ok_and(|v| v == "1");
     for facet in FACETS {
         if !only.is_empty() && !only.split(',').any(|x| x == *facet) {
             continue;
@@ -828,6 +838,10 @@ fn replay_talks_on_the_real_model() {
             continue;
         };
         g.ai.use_real_for_tests(kept.clone());
+        if !voice.is_empty() {
+            ok(&mut g, "ai_voice_set", json!({ "voice": voice }));
+        }
+        let first = kept.log.lock().unwrap().len();
         let v = ok(&mut g, "people_scene", json!({ "id": id }));
         println!("\n===== {facet}: {}", v["title"].as_str().unwrap_or_default());
         if let Some(lines) = v["lines"].as_array() {
@@ -929,9 +943,23 @@ fn replay_talks_on_the_real_model() {
                 println!("  SIGNS: {}", signs.join(", "));
             }
             let log = kept.log.lock().unwrap();
-            for (label, user, said) in &log[before..] {
+            for (label, user, said, used) in &log[before..] {
                 if cards {
                     println!("--- {label} card ---\n{user}");
+                }
+                if usage
+                    && label == super::super::voice::VOICE
+                    && let Some((m, u)) = used
+                {
+                    let cost = afm_ai::Price::of(m).map_or(0, |p| p.cost(u));
+                    println!(
+                        "  USAGE {m}: fresh {}, cache read {}, cache write {}, output {}, ${:.5}",
+                        u.input,
+                        u.cache_read,
+                        u.cache_write(),
+                        u.output,
+                        cost as f64 / 1e9
+                    );
                 }
                 if ears || label != "ear" {
                     println!("  [{label}] {said}");
@@ -947,6 +975,25 @@ fn replay_talks_on_the_real_model() {
                 println!("  (the talk ended)");
                 break;
             }
+        }
+        if usage {
+            let log = kept.log.lock().unwrap();
+            let mut n = 0;
+            let (mut fresh, mut read, mut write, mut out, mut nano) = (0, 0, 0, 0, 0);
+            for (label, _, _, used) in &log[first..] {
+                let Some((m, u)) = used.as_ref().filter(|_| label == super::super::voice::VOICE) else { continue };
+                n += 1;
+                fresh += u.input;
+                read += u.cache_read;
+                write += u.cache_write();
+                out += u.output;
+                nano += afm_ai::Price::of(m).map_or(0, |p| p.cost(u));
+            }
+            println!(
+                "  VOICE TOTAL {n} calls: fresh {fresh}, cache read {read}, cache write {write}, output {out}, ${:.4} (${:.5} a call)",
+                nano as f64 / 1e9,
+                nano as f64 / 1e9 / f64::from(n.max(1))
+            );
         }
         // How a room's meeting went, however it ended (GM1): wrapped up
         // here when the script didn't end it.

@@ -1194,59 +1194,77 @@ impl EarCard {
 }
 
 impl VoiceCard {
-    /// The voice's text: who he is, what the game released, the talk so
-    /// far and your line.
+    /// The voice's text: who he is, the talk so far, what the game released
+    /// this turn and your line (`text_and_cuts`).
     pub fn text(&self) -> String {
+        self.text_and_cuts().0
+    }
+
+    /// The voice's text and where it is cut for the cache (cache the live
+    /// talk card, 2026-12-16). One card in three parts: first what stays
+    /// the same from line to line (who he is, his football, his hand, the
+    /// room), cached; then the talk so far a line to a block, cached at its
+    /// last line, so the next line reads all of it from the cache and adds
+    /// only what was said since; then this turn's parts (his history with
+    /// you and what the talk is to him, which a promise or a deal changes,
+    /// how you come across to him, his mood, the heat, how your line
+    /// landed, what was settled and what the game decided he says), sent
+    /// fresh, and your line after the card. Before this the turn's parts
+    /// came before the talk so far, so nothing past the rules could be
+    /// cached.
+    pub fn text_and_cuts(&self) -> (String, Vec<afm_ai::Cut>) {
+        use afm_ai::Cut;
+        // One card, the talk so far inside it between the two parts.
         let mut out = String::from("<card>\n");
-        // One stop: "How you come across: He's choosing his words.." (the
-        // talks audit, 2026-11-16).
-        let mut put = |k: &str, v: &str| {
-            let v = v.trim().trim_end_matches('.');
-            if !v.is_empty() {
-                out.push_str(&format!("{k}: {v}.\n"));
-            }
-        };
-        put("Setting", &self.setting);
-        put("Time of year (the team's calendar: talk in it)", &self.year);
-        put("Coach", &self.coach);
-        put("You are", &self.them);
+        out.push_str(&self.steady());
+        out.push_str("<talk_so_far>\n");
+        let mut cuts = vec![Cut { at: out.len(), cache: true }];
+        for (k, l) in self.so_far.iter().enumerate() {
+            let text = if l.who == "Scene" { his_side(&l.text) } else { l.text.clone() };
+            out.push_str(&format!("{}: {}\n", l.who, quoted(&text)));
+            cuts.push(Cut { at: out.len(), cache: k + 1 == self.so_far.len() });
+        }
+        out.push_str("</talk_so_far>\n");
+        out.push_str(&self.turn());
+        out.push_str(&format!("</card>\n<coach_line>{}</coach_line>", self.line));
+        (out, cuts)
+    }
+
+    /// The parts of his card that stay the same from line to line of a
+    /// talk: cached.
+    fn steady(&self) -> String {
+        let mut out = String::new();
+        let c = self.coach_pro;
+        put_line(&mut out, "Setting", &self.setting);
+        put_line(&mut out, "Time of year (the team's calendar: talk in it)", &self.year);
+        put_line(&mut out, "Coach", &self.coach);
+        put_line(&mut out, "You are", &self.them);
         // Speaking for someone else (lane WA2): whom, so "he" is never
         // taken for the one who speaks.
-        put("You speak for", &self.speaks_for);
+        put_line(&mut out, "You speak for", &self.speaks_for);
         // A woman's card says so, so the voice speaks as her and the coach's
         // "ma'am" fits (Cain 2026-12-11).
         if self.pro.she {
-            put("You are a woman", "the game's lines about you say she and her");
+            put_line(&mut out, "You are a woman", "the game's lines about you say she and her");
         }
         // The coach set up as a woman: she and her, ma'am (Cain 2026-12-11).
         if self.coach_pro.she {
-            put("The coach is a woman", "say she and her about her, and ma'am where you would say sir");
+            put_line(&mut out, "The coach is a woman", "say she and her about her, and ma'am where you would say sir");
         }
-        let (c, p) = (self.coach_pro, self.pro);
-        // Whom a speaker answers for, by his name alone (lane WA2): the
-        // game's lines this turn are about him.
-        let for_him = self.speaks_for.split(',').next().unwrap_or("").trim().to_string();
-        put("Background", &self.background);
-        put("Who you are", &self.personality.join("; "));
-        put("Your mood", &self.mood);
-        put("Your football", &self.football);
-        put(
+        put_line(&mut out, "Background", &self.background);
+        put_line(&mut out, "Who you are", &self.personality.join("; "));
+        put_line(&mut out, "Your football", &self.football);
+        put_line(
+            &mut out,
             "Your own game, as you see it (true, and you know all of it already; when the coach says something about how you play, judge it by this and answer as this man would, never as a number)",
             &self.own_game.join("; "),
         );
-        put(
+        put_line(
+            &mut out,
             "Your own coaching, as you see it (true, and you know all of it already; when the coach asks about your coaching, your strengths or a weakness, or says something about how you coach, answer from this as this man would, never as a number)",
             &self.own_coaching.join("; "),
         );
-        put(
-            &format!(
-                "You and the coach (true, and you know all of it already: this is all the history you have with {}, so never invent more)",
-                c.him()
-            ),
-            &self.known_you,
-        );
-        put("Where you stand (true, and you know all of it already)", &self.standing.join(". "));
-        put("What this talk is to you", &self.stakes.join(". "));
+        put_line(&mut out, "Where you stand (true, and you know all of it already)", &self.standing.join(". "));
         if !self.leverage.is_empty() {
             out.push_str(
                 "Your leverage (true, and you know all of it already: carry yourself by it, never say it as a list):\n",
@@ -1261,24 +1279,13 @@ impl VoiceCard {
                 out.push_str(&format!("~ {}.\n", x.trim().trim_end_matches('.')));
             }
         }
-        if !self.direction.is_empty() {
-            out.push_str("Where the coach is taking the talk (answer inside it):\n");
-            for x in &self.direction {
-                out.push_str(&format!("~ {}.\n", x.trim().trim_end_matches('.')));
-            }
-        }
-        let mut put = |k: &str, v: &str| {
-            let v = v.trim().trim_end_matches('.');
-            if !v.is_empty() {
-                out.push_str(&format!("{k}: {v}.\n"));
-            }
-        };
-        put("Respect", &self.respect);
-        put("Also in the room", &self.room.join("; "));
+        put_line(&mut out, "Respect", &self.respect);
+        put_line(&mut out, "Also in the room", &self.room.join("; "));
         // Respect keeps a curse off him (Cain 2026-12-10), unless the
         // relationship has worn down.
         let at_him = self.respect.is_empty() || self.respect.starts_with("The relationship has turned nasty");
-        put(
+        put_line(
+            &mut out,
             "Language",
             &match (self.swears, at_him) {
                 (true, true) => "you may swear, as you would here".to_string(),
@@ -1287,21 +1294,69 @@ impl VoiceCard {
             },
         );
         if self.care {
-            put("Care", "something hard is going on in your life: if it comes up, speak of it with care");
+            put_line(
+                &mut out,
+                "Care",
+                "something hard is going on in your life: if it comes up, speak of it with care",
+            );
         }
         let names: Vec<String> = self.may_name.iter().map(|t| t.text.clone()).collect();
-        put("The only people and teams you may name", &names.join("; "));
-        put("How the coach comes across to you", &self.coach_read);
-        put("Heat", &self.heat);
-        put("How you took the coach's manner on this line (answer in kind)", &self.manner);
-        put("Your stance on the hard topic", &self.stance);
-        put("How you come across", &self.tell);
-        if self.holding_back {
-            put("Holding back", "you are holding something back: let it show, never say what");
+        put_line(&mut out, "The only people and teams you may name", &names.join("; "));
+        put_line(&mut out, "What you know of the coach's own life", &self.coach_life.join("; "));
+        // The scene's words are the coach's ("Lowell Biggerstaff comes by
+        // your office"): the man across took them as his own and said
+        // "come on in" (the talks audit, 2026-11-16).
+        out.push_str(
+            "In the talk so far, Scene lines are told to the coach: there \"you\" and \"your\" mean the coach.\n",
+        );
+        out
+    }
+
+    /// This turn's parts of his card: everything that moves from line to
+    /// line, after the talk so far.
+    fn turn(&self) -> String {
+        let mut out = String::new();
+        let (c, p) = (self.coach_pro, self.pro);
+        // Whom a speaker answers for, by his name alone (lane WA2): the
+        // game's lines this turn are about him.
+        let for_him = self.speaks_for.split(',').next().unwrap_or("").trim().to_string();
+        put_line(
+            &mut out,
+            &format!(
+                "You and the coach (true, and you know all of it already: this is all the history you have with {}, so never invent more)",
+                c.him()
+            ),
+            &self.known_you,
+        );
+        put_line(&mut out, "What this talk is to you", &self.stakes.join(". "));
+        put_line(&mut out, "Your mood", &self.mood);
+        if !self.direction.is_empty() {
+            out.push_str("Where the coach is taking the talk (answer inside it):\n");
+            for x in &self.direction {
+                out.push_str(&format!("~ {}.\n", x.trim().trim_end_matches('.')));
+            }
         }
-        put("Say this, not the truth", &self.lie);
-        put("How the coach's line landed with you (let your answer show it, never say it)", &self.landed);
-        put("How you feel right now (let it come through your way, as much as it shows, never name it)", &self.felt);
+        // How you come across to him grows as he sees more of you, so it
+        // moves from line to line.
+        put_line(&mut out, "How the coach comes across to you", &self.coach_read);
+        put_line(&mut out, "Heat", &self.heat);
+        put_line(&mut out, "How you took the coach's manner on this line (answer in kind)", &self.manner);
+        put_line(&mut out, "Your stance on the hard topic", &self.stance);
+        put_line(&mut out, "How you come across", &self.tell);
+        if self.holding_back {
+            put_line(&mut out, "Holding back", "you are holding something back: let it show, never say what");
+        }
+        put_line(&mut out, "Say this, not the truth", &self.lie);
+        put_line(
+            &mut out,
+            "How the coach's line landed with you (let your answer show it, never say it)",
+            &self.landed,
+        );
+        put_line(
+            &mut out,
+            "How you feel right now (let it come through your way, as much as it shows, never name it)",
+            &self.felt,
+        );
         if !self.weighed.is_empty() {
             // Talk arguments item 5: the verdict and its reason, never a
             // stock line ("Words are cheap, Coach. I've heard promises
@@ -1452,19 +1507,12 @@ impl VoiceCard {
                 out.push_str(&format!("- {l}\n"));
             }
         }
-        put_line(&mut out, "What you know of the coach's own life", &self.coach_life.join("; "));
         if !self.notebook.is_empty() {
             out.push_str("Details you've mentioned before (stay the same person):\n");
             for n in &self.notebook {
                 out.push_str(&format!("- {n}\n"));
             }
         }
-        // The scene's words are the coach's ("Lowell Biggerstaff comes by
-        // your office"): the man across took them as his own and said
-        // "come on in" (the talks audit, 2026-11-16).
-        out.push_str(
-            "In the talk so far, Scene lines are told to the coach: there \"you\" and \"your\" mean the coach.\n",
-        );
         // Last before the talk: with the list of what he's already asked
         // above, a coordinator still said "I'd still like a straight answer
         // on where I stand" on three lines running (the talks audit,
@@ -1486,12 +1534,6 @@ impl VoiceCard {
                 self.ending.trim().trim_end_matches('.')
             ));
         }
-        out.push_str("</card>\n<talk_so_far>\n");
-        for l in &self.so_far {
-            let text = if l.who == "Scene" { his_side(&l.text) } else { l.text.clone() };
-            out.push_str(&format!("{}: {}\n", l.who, quoted(&text)));
-        }
-        out.push_str(&format!("</talk_so_far>\n<coach_line>{}</coach_line>", self.line));
         out
     }
 }

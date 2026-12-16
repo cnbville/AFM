@@ -23,13 +23,21 @@ pub const VOICE_TOKENS: u32 = 1600;
 /// Proposed, not confirmed.
 pub const VOICE_THINK: &str = "low";
 
-/// The voice's call for one card's text: its rules (cached), its form, its
-/// limit and its think. Every voice call is built here, so a talk, a game
-/// day and the checks ask the same way. The model is Haiku's here; a talk
-/// and a game day put the voice you picked on it (`Ai::voice`), and the
-/// checks the one their run names.
-pub fn request(card_text: &str) -> afm_ai::Request {
-    afm_ai::Request::new(VOICE, VOICE_RULES, card_text).schema(schema()).max_tokens(VOICE_TOKENS).think(VOICE_THINK)
+/// The voice's call for one card: its rules (cached), its card cut so the
+/// part that stays the same from line to line and the talk so far are read
+/// from the cache (`VoiceCard::text_and_cuts`), its form, its limit and its
+/// think; with the card's text, which his words are checked against. Every
+/// voice call is built here, so a talk, a game day and the checks ask the
+/// same way. The model is Haiku's here; a talk and a game day put the voice
+/// you picked on it (`Ai::voice`), and the checks the one their run names.
+pub fn request(card: &VoiceCard) -> (afm_ai::Request, String) {
+    let (text, cuts) = card.text_and_cuts();
+    let req = afm_ai::Request::new(VOICE, VOICE_RULES, &text)
+        .cuts(cuts)
+        .schema(schema())
+        .max_tokens(VOICE_TOKENS)
+        .think(VOICE_THINK);
+    (req, text)
 }
 
 /// The longest colour note kept, in characters. Proposed, not confirmed.

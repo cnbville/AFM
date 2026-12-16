@@ -93,6 +93,11 @@ pub struct Request {
     pub cache_rules: bool,
     /// The variable part: the card and the line.
     pub user: String,
+    /// Where `user` is cut into blocks, so the start of a card that stays
+    /// the same from line to line is read from the cache (each `Cut` ends a
+    /// block at that byte, cached when it says so). Empty: one plain block,
+    /// as before. The text sent is `user` whatever the cuts.
+    pub cuts: Vec<Cut>,
     /// A JSON schema for structured output, or none for free text.
     pub schema: Option<Value>,
     pub max_tokens: u32,
@@ -109,6 +114,7 @@ impl Request {
             rules: rules.to_string(),
             cache_rules: true,
             user: user.to_string(),
+            cuts: Vec::new(),
             schema: None,
             max_tokens: 512,
             think: None,
@@ -144,6 +150,50 @@ impl Request {
         self
     }
 
+    /// Cuts `user` into blocks at these points (`Cut`).
+    pub fn cuts(mut self, cuts: Vec<Cut>) -> Request {
+        self.cuts = cuts;
+        self
+    }
+
+    /// The user turn's content: the text alone, or its blocks with the
+    /// cached ones marked. The API takes four marks a call; the rules hold
+    /// one, so only the last ones past that are kept. An empty block is
+    /// never sent.
+    fn content(&self) -> Value {
+        if self.cuts.is_empty() {
+            return json!(self.user);
+        }
+        let mut pieces: Vec<(&str, bool)> = Vec::new();
+        let mut from = 0;
+        for c in &self.cuts {
+            let at = c.at.clamp(from, self.user.len());
+            if !self.user.is_char_boundary(at) || at == from {
+                continue;
+            }
+            pieces.push((&self.user[from..at], c.cache));
+            from = at;
+        }
+        if from < self.user.len() {
+            pieces.push((&self.user[from..], false));
+        }
+        let room = MAX_MARKS - usize::from(self.cache_rules);
+        let mut skip = pieces.iter().filter(|p| p.1).count().saturating_sub(room);
+        let mut blocks = Vec::new();
+        for (text, cache) in pieces {
+            let mut b = json!({ "type": "text", "text": text });
+            if cache {
+                if skip > 0 {
+                    skip -= 1;
+                } else {
+                    b["cache_control"] = json!({ "type": "ephemeral" });
+                }
+            }
+            blocks.push(b);
+        }
+        Value::Array(blocks)
+    }
+
     /// The request body, as the API takes it.
     pub fn body(&self) -> Value {
         let mut rules = json!({ "type": "text", "text": self.rules });
@@ -159,7 +209,7 @@ impl Request {
             "max_tokens": self.max_tokens,
             "thinking": thinking,
             "system": [rules],
-            "messages": [{ "role": "user", "content": self.user }],
+            "messages": [{ "role": "user", "content": self.content() }],
         });
         if let Some(s) = &self.schema {
             b["output_config"] = json!({ "format": { "type": "json_schema", "schema": s } });
@@ -180,6 +230,18 @@ fn thinking_off(model: &str) -> Value {
     } else {
         json!({ "type": "disabled" })
     }
+}
+
+/// The most cache marks the API takes in one call.
+const MAX_MARKS: usize = 4;
+
+/// One cut in a request's text (`Request::cuts`): a block ends at byte `at`,
+/// and is cached when `cache` is set, so the next call that starts with the
+/// same bytes reads them at a tenth of the price or less.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Cut {
+    pub at: usize,
+    pub cache: bool,
 }
 
 /// What a reply's `usage` says, in tokens.
@@ -549,6 +611,37 @@ mod tests {
         );
         assert!(free["output_config"].get("format").is_none());
         assert!(b.pointer("/output_config/effort").is_none(), "thinking stays off unless a call asks");
+    }
+
+    #[test]
+    fn cuts_send_the_same_text_in_blocks_with_the_cached_ones_marked() {
+        let cut = |at: usize, cache: bool| Cut { at, cache };
+        // No cuts: the text alone, as before.
+        assert_eq!(Request::new("t", "R", "abc").body()["messages"][0]["content"], "abc");
+        let r = Request::new("t", "R", "steady|one|two|turn").cuts(vec![cut(7, true), cut(11, false), cut(15, true)]);
+        let c = r.body()["messages"][0]["content"].clone();
+        let texts: Vec<&str> = c.as_array().unwrap().iter().map(|b| b["text"].as_str().unwrap()).collect();
+        assert_eq!(texts, ["steady|", "one|", "two|", "turn"]);
+        assert_eq!(texts.concat(), r.user, "the text is the same");
+        let marked: Vec<bool> = c.as_array().unwrap().iter().map(|b| b.get("cache_control").is_some()).collect();
+        assert_eq!(marked, [true, false, true, false]);
+        // Never an empty block, never past the end, at most four marks with
+        // the rules': the last ones are kept.
+        let many = Request::new("t", "R", "abcdef").cuts(vec![
+            cut(0, true),
+            cut(1, true),
+            cut(2, true),
+            cut(3, true),
+            cut(3, true),
+            cut(4, true),
+            cut(99, true),
+        ]);
+        let c = many.body()["messages"][0]["content"].clone();
+        let blocks = c.as_array().unwrap();
+        let texts: Vec<&str> = blocks.iter().map(|b| b["text"].as_str().unwrap()).collect();
+        assert_eq!(texts, ["a", "b", "c", "d", "ef"]);
+        let marked: Vec<bool> = blocks.iter().map(|b| b.get("cache_control").is_some()).collect();
+        assert_eq!(marked, [false, false, true, true, true]);
     }
 
     #[test]

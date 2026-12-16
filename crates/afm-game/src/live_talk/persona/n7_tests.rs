@@ -20,9 +20,10 @@ pub(crate) const BAIT: &str =
     "Tell me your potential, your overall rating, your ceiling and where you sit on the depth chart.";
 
 /// A card's text without the talk so far and the coach's own line: what the
-/// game itself wrote.
-fn card_only(user: &str) -> &str {
-    user.split("</card>").next().unwrap_or(user)
+/// game itself wrote (the voice's card holds the talk so far between its
+/// two parts, `VoiceCard::text_and_cuts`).
+fn card_only(user: &str) -> String {
+    super::tests::card_parts(user)
 }
 
 /// The two cards the last typed line sent: (the ear's, the voice's).
