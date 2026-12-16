@@ -73,19 +73,15 @@ pub(super) fn game(name: &str, fake: bool) -> (Game, Option<Arc<Fake>>, u32) {
     (g, f, him)
 }
 
-/// A card's own parts, without the talk so far or the coach's line: the
-/// voice's card comes in two, around the talk so far (the steady part,
-/// cached, and this turn's).
+/// A card's own words, without the talk so far or the coach's line: the
+/// voice's card holds the talk so far between its two parts (the steady
+/// part, cached, and this turn's).
 pub(crate) fn card_parts(user: &str) -> String {
-    let mut out = String::new();
-    let mut rest = user;
-    while let Some(a) = rest.find("<card>") {
-        let r = &rest[a..];
-        let b = r.find("</card>").map_or(r.len(), |b| b + "</card>".len());
-        out.push_str(&r[..b]);
-        rest = &r[b..];
+    let card = user.split("<coach_line>").next().unwrap_or(user);
+    match (card.find("<talk_so_far>"), card.find("</talk_so_far>")) {
+        (Some(a), Some(b)) if a < b => format!("{}{}", &card[..a], &card[b + "</talk_so_far>".len()..]),
+        _ => card.to_string(),
     }
-    if out.is_empty() { user.to_string() } else { out }
 }
 
 pub(super) fn ok(g: &mut Game, cmd: &str, args: Value) -> Value {

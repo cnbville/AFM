@@ -40,10 +40,14 @@ fn sized(line: &str) -> String {
     out
 }
 
+/// One call: its label, its card, what came back and, when it answered,
+/// the model and its usage.
+type Call = (String, String, String, Option<(String, afm_ai::Usage)>);
+
 /// The real model, every request and reply kept.
 struct Kept {
     real: Real,
-    log: Mutex<Vec<(String, String, String, Option<(String, afm_ai::Usage)>)>>,
+    log: Mutex<Vec<Call>>,
 }
 
 impl Model for Kept {

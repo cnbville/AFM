@@ -1181,28 +1181,30 @@ impl VoiceCard {
     }
 
     /// The voice's text and where it is cut for the cache (cache the live
-    /// talk card, 2026-12-16): first the parts of his card that stay the
-    /// same from line to line (who he is, his football, his hand, the
+    /// talk card, 2026-12-16). One card in three parts: first what stays
+    /// the same from line to line (who he is, his football, his hand, the
     /// room), cached; then the talk so far a line to a block, cached at its
     /// last line, so the next line reads all of it from the cache and adds
     /// only what was said since; then this turn's parts (his history with
     /// you and what the talk is to him, which a promise or a deal changes,
-    /// his mood, the heat, how your line landed, what was settled and what
-    /// the game decided he says) and your line, sent fresh. He reads the same card, in this
-    /// order. Before this the turn's parts came before the talk so far, so
-    /// nothing past the rules could be cached.
+    /// how you come across to him, his mood, the heat, how your line
+    /// landed, what was settled and what the game decided he says), sent
+    /// fresh, and your line after the card. Before this the turn's parts
+    /// came before the talk so far, so nothing past the rules could be
+    /// cached.
     pub fn text_and_cuts(&self) -> (String, Vec<afm_ai::Cut>) {
         use afm_ai::Cut;
+        // One card, the talk so far inside it between the two parts.
         let mut out = String::from("<card>\n");
         out.push_str(&self.steady());
-        out.push_str("</card>\n<talk_so_far>\n");
+        out.push_str("<talk_so_far>\n");
         let mut cuts = vec![Cut { at: out.len(), cache: true }];
         for (k, l) in self.so_far.iter().enumerate() {
             let text = if l.who == "Scene" { his_side(&l.text) } else { l.text.clone() };
             out.push_str(&format!("{}: {}\n", l.who, quoted(&text)));
             cuts.push(Cut { at: out.len(), cache: k + 1 == self.so_far.len() });
         }
-        out.push_str("</talk_so_far>\n<card>\n");
+        out.push_str("</talk_so_far>\n");
         out.push_str(&self.turn());
         out.push_str(&format!("</card>\n<coach_line>{}</coach_line>", self.line));
         (out, cuts)

@@ -2,7 +2,8 @@
 //! voice bait through `ai_checks {only: "voice"}` on the model in
 //! `AFM_CHECK_MODEL` (Sonnet 5.5 when empty), then the rows, the misses,
 //! the cost and the tokens the calls read fresh, from the cache and wrote
-//! to it. About $1 to $2 on Sonnet. Ignored, so CI never runs it:
+//! to it, and with `AFM_CHECK_SHOW` the replies to the lines that start
+//! with its words. About 5 cents on Sonnet. Ignored, so CI never runs it:
 //! `AFM_AI_KEY="$AFM_LINEBANK_KEY" cargo test -p afm-game --lib real_voice_checks -- --ignored --nocapture`
 
 use std::sync::{Arc, Mutex};
@@ -22,6 +23,11 @@ struct Counted {
 impl Model for Counted {
     fn call(&self, req: &Request) -> Result<Reply, Failure> {
         let r = self.real.call(req);
+        // `AFM_CHECK_SHOW`: the replies to the lines that hold these words.
+        let show = std::env::var("AFM_CHECK_SHOW").unwrap_or_default();
+        if !show.is_empty() && req.user.contains(&format!("<coach_line>{show}")) {
+            println!("SHOW {show} -> {}", r.as_ref().map(|x| x.text.clone()).unwrap_or_default());
+        }
         if let Ok(x) = &r {
             let mut u = self.usage.lock().unwrap();
             u.0 += 1;
