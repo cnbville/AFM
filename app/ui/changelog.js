@@ -17,6 +17,14 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1026", date: "17 Dec", title: "Show busy sign on menu changes and right-click items",
+    notes: [
+      "Menus and right-click items now show a busy sign while the game works on your pick, so you know it took.",
+      "Changing a menu (game plan limits, NIL term) dims it with the moving line until done.",
+      "Right-click menu items show the same sign.",
+    ],
+  },
+  {
     v: "0.2.1025", date: "17 Dec", title: "Live talks: a man's past suspension on his card and in the claim check",
     notes: [
       "Players now own up to their past. Bring up a suspension or arrest from an earlier season and he'll answer to it, and the talk credits you for telling the truth.",

@@ -8,6 +8,13 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1026 (17 Dec, shipped): show busy sign on menu changes and right-click items (PR #1171)
+**TLDR:** Menus and right-click items now show a busy sign while the game works on your pick, so you know it took.
+- Changing a menu (game plan limits, NIL term) dims it with the moving line until done. (PR #1171)
+- Right-click menu items show the same sign. (PR #1171)
+- Look at: any menu on a slow screen. (PR #1171)
+- Docs and tooling merged too, no game change: Live Talk · Codex second opinion on player reactions and persuasion (PR #1174); Answer to Codex's second opinion on live talks (PR #1175).
+
 ## 0.2.1025 (17 Dec, shipped): live talks: a man's past suspension on his card and in the claim check (PR #1170)
 **TLDR:** Players now own up to their past. Bring up a suspension or arrest from an earlier season and he'll answer to it, and the talk credits you for telling the truth.
 - A player knows his own record: past suspensions, arrests, dismissals and eligibility rulings, with the year. (PR #1170)
