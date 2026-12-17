@@ -35,7 +35,7 @@ Checked against main at b9fd867 on 2026-12-09 (UI lane L6, an action's own wait,
 - The button's sign reads only whether its action is still running and whether the game is working on a call (any call: a page's other call in the same moment counts too). It does not know how long an action will take.
 - It works because every click handler runs its action through `acting` and awaits it, and every action awaits or returns the calls it makes. Before lane L6 most handlers ran with nobody awaiting them (`coreAct` dropped the screen handler's promise, and many handlers dropped their own call's), so nothing could tell a button was busy. A new click handler or action that drops its call's promise shows no sign: await it.
 - A Continue, a holiday or a save shows its busy box; the button's sign stays down while that box is up.
-- Not covered: a menu's change (`st-menu` and the other `change` handlers that ask the game) and a right-click menu's items, which close before their call; the change handlers still have no sign.
+- A menu's change (`st-menu` and the other `change` handlers that ask the game) shows the sign on the menu while the game works on a call its handlers started (`app/ui/app.js`, the capturing `change` listener). A right-click menu's item runs through `acting` on the control under the menu's place, though the menu closes first (`screens/core.js`, `ctxMenu`).
 
 ## Where the knobs are
 
