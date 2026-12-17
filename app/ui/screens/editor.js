@@ -7,10 +7,13 @@
  * its saves too). While it is on every player's page has an Editor tab:
  * his position, every skill with its ceiling and limit, hidden game traits
  * and knacks, personality, tendencies, body, age, his contract (a pro) or
- * NIL deal (a college man), each edit logged with an Undo. A skill typed
+ * NIL deal (a college man), each edit logged with an Undo. A skill can wear
+ * a padlock: it is put back to its number after every step of the clock,
+ * so growth, decline, training and injuries can't move it. A skill typed
  * above its ceiling lifts the ceiling and limit with it, unless "keep"
  * is on. The game keeps playing as it always does: an edited man is read
- * like any other, so a 99 speed man of 31 still declines.
+ * like any other, so a 99 speed man of 31 still declines unless he is
+ * locked.
  * docs/reference/how-it-works/editor.md
  */
 
@@ -27,9 +30,9 @@ function edtSkills(x) {
     .map((g) => {
       const rows = x.skills
         .filter((s) => s.group === g)
-        .map((s) => `<div class="edt-row"><span>${esc(s.label)}</span>${edtBox("a." + s.key, s.now, 1, 150, 1, s.label + " now")}${edtBox("c." + s.key, s.ceil, 1, 150, 1, s.label + " ceiling")}${s.limit == null ? '<span class="edt-none" title="This skill has no limit of its own">no limit</span>' : edtBox("l." + s.key, s.limit, 1, 150, 1, s.label + " limit")}</div>`)
+        .map((s) => `<div class="edt-row"><span>${esc(s.label)}${s.locked ? ' <span class="edt-locked" title="Put back to this number after every step of the clock">locked</span>' : ""}</span>${edtBox("a." + s.key, s.now, 1, 150, 1, s.label + " now")}${edtBox("c." + s.key, s.ceil, 1, 150, 1, s.label + " ceiling")}${s.limit == null ? '<span class="edt-none" title="This skill has no limit of its own">no limit</span>' : edtBox("l." + s.key, s.limit, 1, 150, 1, s.label + " limit")}<button type="button" class="st-btn small glass edt-pad" data-edt="lock" data-skill="${esc(s.key)}" data-on="${s.locked ? "" : "1"}" aria-pressed="${!!s.locked}" aria-label="${esc(s.label)} padlock" title="${s.locked ? "Locked: click to open" : "Lock him at this number"}">${s.locked ? "Unlock" : "Lock"}</button></div>`)
         .join("");
-      return `<div class="edt-grp"><h3 class="st-label">${esc(g)}</h3><div class="edt-row edt-head"><span></span><b>Now</b><b>Ceiling</b><b>Limit</b></div>${rows}</div>`;
+      return `<div class="edt-grp"><h3 class="st-label">${esc(g)}</h3><div class="edt-row edt-head"><span></span><b>Now</b><b>Ceiling</b><b>Limit</b><b>Padlock</b></div>${rows}</div>`;
     })
     .join("");
 }
@@ -83,7 +86,7 @@ async function editorTab(p) {
   const posMenu = stMenu(`data-edt="position" data-orig="${esc(x.position)}" aria-label="Position"`, x.positions.map((q) => [q, q]), x.position);
   return `<div class="edt" data-edt-id="${p.id}">
     <div class="panel edt-bar"><div><h2>Editor <small>${esc(x.name)}, ${x.age}</small></h2>
-      <p class="edt-note">Type over any number, then save. A skill typed above its ceiling lifts its ceiling and limit with it, so his next development step doesn't pull him back down. The game plays on as it always does: a 99 speed man of 31 still declines.</p></div>
+      <p class="edt-note">Type over any number, then save. A skill typed above its ceiling lifts its ceiling and limit with it, so his next development step doesn't pull him back down. The game plays on as it always does: a 99 speed man of 31 still declines, unless you lock that skill with its padlock, which puts it back to its number after every step of the clock.</p></div>
       <div class="edt-actions"><div class="edt-f"><span>Keep ceilings and limits where they are</span>${stToggle(`data-edt="keep"`, st.keep)}</div><span class="edt-count" aria-live="polite"></span><button type="button" class="st-btn primary" data-edt="save" disabled>Save changes</button></div></div>
     <div class="panel"><h2>Position</h2><div class="edt-grid">${edtLabel("Plays", posMenu)}</div></div>
     <div class="panel"><h2>Skills <small>now, ceiling and limit: 1 to 150, the scale shows 99+ past 99</small></h2>${edtSkills(x)}</div>
@@ -158,6 +161,15 @@ document.addEventListener("click", async (ev) => {
       const r = await api("editor_apply", { id, edits, keep: keep("edt:" + id, { keep: false }).keep });
       toast(`Saved: ${r.changes.map((c) => `${c.label} ${c.from} → ${c.to}`).slice(0, 3).join(", ")}${r.changes.length > 3 ? ` and ${r.changes.length - 3} more` : ""}.`);
       TRUTH && TRUTH.of && TRUTH.of.delete(id);
+      refresh(b);
+    } catch (e) { toast(e.message); }
+  } else if (how === "lock" && root) {
+    if (Object.keys(edtChanges(root)).length) return toast("Save your changes first: the padlock holds the number he has saved.");
+    const on = b.dataset.on === "1";
+    try {
+      const r = await api("editor_lock", { id: Number(root.dataset.edtId), skill: b.dataset.skill, on });
+      toast(`${r.changes[r.changes.length - 1].label}: ${r.changes[r.changes.length - 1].to}.`);
+      TRUTH && TRUTH.of && TRUTH.of.delete(Number(root.dataset.edtId));
       refresh(b);
     } catch (e) { toast(e.message); }
   } else if (how === "undo") {

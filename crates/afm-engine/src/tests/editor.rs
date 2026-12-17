@@ -177,3 +177,78 @@ fn the_view_has_every_skill_and_a_limit_on_the_seventeen() {
         }
     }
 }
+
+#[test]
+fn a_padlocked_skill_is_put_back_and_nothing_sits_under_it_and_undo_opens_it() {
+    let (mut w, k, id) = boy();
+    w.set_editor(true);
+    editor::apply(&mut w, id, &edits(&[("a.speed", json!(99.0))]), true).unwrap();
+    let e = editor::lock(&mut w, id, "speed", true).unwrap();
+    assert!(editor::lock(&mut w, id, "speed", true).is_err(), "locked once");
+    assert!(editor::lock(&mut w, id, "strength", false).is_err(), "nothing to open");
+    assert!(w.people[k].player.ceilings.get(Attr::Speed) >= 99.0, "the ceiling rises to the number");
+    // Something moves him: put back at the next step.
+    w.people[k].player.attributes.set(Attr::Speed, 60.0);
+    w.people[k].player.ceilings.set(Attr::Speed, 70.0);
+    editor::keep_locks(&mut w);
+    let pl = &w.people[k].player;
+    assert_eq!(pl.attributes.get(Attr::Speed), 99.0);
+    assert!(pl.ceilings.get(Attr::Speed) >= 99.0);
+    // Other skills are not held.
+    w.people[k].player.attributes.set(Attr::Strength, 41.0);
+    editor::keep_locks(&mut w);
+    assert_eq!(w.people[k].player.attributes.get(Attr::Strength), 41.0);
+    // The view and the log show the padlock.
+    let v = editor::view(&w, id).unwrap();
+    let sp = v["skills"].as_array().unwrap().iter().find(|s| s["key"] == "speed").unwrap();
+    assert_eq!(sp["locked"], true);
+    assert!(editor::log(&w, Some(id))[0]["changes"].to_string().contains("locked at 99"));
+    // Typing a new number over a locked skill moves the padlock with it.
+    editor::apply(&mut w, id, &edits(&[("a.speed", json!(95.0))]), false).unwrap();
+    w.people[k].player.attributes.set(Attr::Speed, 50.0);
+    editor::keep_locks(&mut w);
+    assert_eq!(w.people[k].player.attributes.get(Attr::Speed), 95.0);
+    // Undo opens it.
+    editor::undo(&mut w, e.n).unwrap();
+    assert!(w.career.as_ref().unwrap().editor.locks.is_empty());
+    w.people[k].player.attributes.set(Attr::Speed, 50.0);
+    editor::keep_locks(&mut w);
+    assert_eq!(w.people[k].player.attributes.get(Attr::Speed), 50.0);
+    // Opening by hand is its own edit, and its undo locks him again.
+    let l = editor::lock(&mut w, id, "speed", true).unwrap();
+    let o = editor::lock(&mut w, id, "speed", false).unwrap();
+    assert!(w.career.as_ref().unwrap().editor.locks.is_empty());
+    editor::undo(&mut w, o.n).unwrap();
+    assert_eq!(w.career.as_ref().unwrap().editor.locks.len(), 1);
+    editor::undo(&mut w, l.n).unwrap();
+    assert!(w.career.as_ref().unwrap().editor.locks.is_empty());
+}
+
+#[test]
+fn a_padlock_holds_through_a_year_of_the_clock_and_is_saved_with_the_career() {
+    let (mut w, _, id) = boy();
+    w.set_editor(true);
+    let (mut free, _, idf) = boy();
+    assert_eq!(id, idf, "the same world twice");
+    free.set_editor(true);
+    for x in [&mut w, &mut free] {
+        editor::apply(x, id, &edits(&[("a.speed", json!(25.0))]), true).unwrap();
+    }
+    editor::lock(&mut w, id, "speed", true).unwrap();
+    w.advance_year();
+    free.advance_year();
+    assert_eq!(man(&w, id).attributes.get(Attr::Speed), 25.0, "held through a year");
+    assert!(
+        man(&free, id).attributes.get(Attr::Speed) > 25.0,
+        "the same boy unlocked grows: {}",
+        man(&free, id).attributes.get(Attr::Speed)
+    );
+    let text = serde_json::to_string(&w.career.as_ref().unwrap().editor).unwrap();
+    let back: crate::world::editor::Editor = serde_json::from_str(&text).unwrap();
+    assert_eq!(back.locks, w.career.as_ref().unwrap().editor.locks);
+}
+
+/// A man by his id (the year moves people about in the book).
+fn man(w: &World, id: u32) -> &crate::player::Player {
+    &w.people.iter().find(|p| p.player.id == id).expect("still in the world").player
+}

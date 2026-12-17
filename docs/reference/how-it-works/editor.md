@@ -1,6 +1,6 @@
 # The in-game editor: how it works today
 
-Checked against main at 8e9b22b on 2026-12-17 (the in-game editor lane, before it merged).
+Checked against main at 9fb7876 on 2026-12-17 (the padlock lane, before it merged).
 
 ## Quick answers
 
@@ -10,7 +10,9 @@ Checked against main at 8e9b22b on 2026-12-17 (the in-game editor lane, before i
 - Who can be edited? Any player in the world, at any level or club, found by his player id (`editor.rs`, `person_of`).
 - What can be edited? Every skill now (1 to 150, `RATING_BOUND`; the screens read 99+ past 99), each skill's ceiling, the limit of the 17 skills that have one, consistency, temperament, recovery, injury proneness, wear, bloom, longevity, the six technique knacks and the body knack, work ethic, coachability, competitiveness, love of the game, the eight traits, aura, learning aptitude, all 15 tendencies, the grown body (height, weight, frame weight, arm, hand, wingspan), age, position, his pro contract and a college man's NIL deal, brand money and followers (`editor.rs`, `Slot`, `parse`, `range`).
 - Does a skill typed over its ceiling pull the ceiling up? Yes, unless "Keep ceilings and limits where they are" is on: a skill above its ceiling lifts the ceiling to it, and a ceiling (or skill) above its limit lifts the limit, so the next development step doesn't pull him back (`apply`, the `keep` argument).
-- Does an edited man stay edited? As far as the game's own rules let him: nothing locks a number, so a 99 speed man of 31 still declines, and growth, injuries and coaching move him as they move anyone (`docs/reference/how-it-works/development.md`).
+- Does an edited man stay edited? As far as the game's own rules let him, unless a skill is padlocked: a 99 speed man of 31 still declines, and growth, injuries and coaching move him as they move anyone (`docs/reference/how-it-works/development.md`).
+- What does the padlock do? A padlock holds one skill of one player at the number he has saved. After every step of the daily clock and at every day's end the world puts a locked skill back to its number, and lifts its ceiling and limit to it if either sits under, so growth, decline, training and injuries can't hold past the step (`editor.rs`, `lock`, `keep_locks`; called from `clock.rs`, `run_step` and `end_day`). A career with no padlock pays one check. A game played inside a step reads him at the number he was put back to. Unlocked skills behave as always; the padlock is per skill, not a whole-player freeze.
+- How is a padlock set and taken off? The Lock button on a skill's row (the Editor tab asks you to save typed changes first) runs `editor_lock {id, skill, on}`. Locking and unlocking are each one logged edit with its own Undo (undoing a lock opens it, undoing an unlock locks him at the number he held). Typing a new number over a locked skill, or undoing that edit, moves the padlock with it. Only you lock numbers; the AI and the world read a locked man like any other.
 - Do the AI and the world treat him differently? No. Nothing reads the editor's log or special-cases an edited man; the books, depth charts and engine read his numbers like any other's.
 - Can I take an edit back? Yes. Every edit is logged with each value before and after, and Undo puts each one back last first (`undo`). Anything you edited since on those same fields is overwritten, and an undone edit stays on the log, marked.
 - How is a limit set? A limit is the rank map's part plus a player's own part in half points, so the editor finds the smallest own part that makes the limit reach the number typed (`progression.rs`, `set_limit`, `set_over`); it tops out at 127.5 over the map. The log keeps the own part, so Undo gives back the exact byte.
@@ -20,20 +22,21 @@ Checked against main at 8e9b22b on 2026-12-17 (the in-game editor lane, before i
 
 ## Where it sits
 
-- `Editor` (on, since, the log, the next edit's number) is on `Career`, so it saves and loads with the career (`world/seat.rs`).
-- Commands: `editor`, `editor_set {on}`, `editor_view {id}`, `editor_apply {id, edits, keep}` (`edits` is an object of field key to value), `editor_undo {n, id}` and `editor_log {id}` (`crates/afm-game/src/lane_editor.rs`). `status` carries `editor`, which shows the tab and a gold Editor badge in the sidebar (`views.rs`, `app/ui/app.js`).
+- `Editor` (on, since, the log, the next edit's number, the padlocks) is on `Career`, so it saves and loads with the career (`world/seat.rs`).
+- Commands: `editor`, `editor_set {on}`, `editor_view {id}`, `editor_apply {id, edits, keep}` (`edits` is an object of field key to value), `editor_lock {id, skill, on}`, `editor_undo {n, id}` and `editor_log {id}` (`crates/afm-game/src/lane_editor.rs`). `status` carries `editor`, which shows the tab and a gold Editor badge in the sidebar (`views.rs`, `app/ui/app.js`).
 - Field keys: `a.<skill>` now, `c.<skill>` ceiling, `l.<skill>` limit, `h.*` hidden traits, `k.0` to `k.6` knacks, `p.*` and `t.*` personality, `n.<i>` tendencies, `b.*` body, `x.age`, `x.position`, `m.brand`, `m.followers`, and the whole changes `contract` and `nil`.
 - A batch is checked before anything is written: a bad key, a word where a number goes, an unknown position or a contract for a man with no club fails the batch and changes nothing. A number is held to its range (`range`).
 
 ## What it does not do
 
 - It does not edit coaches, staff, clubs or schools (players only, Cain 2026-12-17).
-- It does not lock a number against growth or decline.
+- It does not lock anything but a skill's number: hidden traits, personality, tendencies and the body are written once and the world moves them as it always does.
+- A skill is held against the world's steps only; a second edit of the same skill by you is yours to make (it moves the padlock).
 - It does not check the cap, roster limits, NIL budgets or eligibility for the edit.
 
 ## Where the knobs are
 
-- `world/editor.rs`: `range` (each field's lowest and highest number), `TRAIT_KEYS`.
+- `world/editor.rs`: `keep_locks` (when padlocks are put back), `range` (each field's lowest and highest number), `TRAIT_KEYS`.
 - `attributes.rs`: `RATING_BOUND` (150), the top a skill, ceiling or limit can be set to.
 
 ## Related pages

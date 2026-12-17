@@ -436,6 +436,8 @@ fn run_step(w: &mut World, t: u16) {
         n.at = Some(at);
     }
     w.calendar.now = None;
+    // The editor's padlocked skills stand where they were put.
+    super::editor::keep_locks(w);
 }
 
 /// The day is over: the clock moves to the next morning.
@@ -445,6 +447,7 @@ fn end_day(w: &mut World) {
     if w.today > w.dates.super_bowl {
         rollover(w);
     }
+    super::editor::keep_locks(w);
 }
 
 /// 5:00 AM: the day's bookkeeping, before anything acts, and the lines for
