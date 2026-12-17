@@ -22,18 +22,21 @@ use crate::world::World;
 use rayon::prelude::*;
 use std::collections::{HashMap, HashSet};
 
+/// One entry of the week's live team snaps: (kind, who, situation, snaps).
+pub type TeamSnaps = (Kind, Who, u8, f32);
+
 /// The week's live team snaps: (kind, who, situation, snaps). Walkthrough
 /// tempo is mental work, not a rep against a defense.
-pub fn team_snaps(wk: &Week) -> Vec<(Kind, Who, u8, f32)> {
+pub fn team_snaps(wk: &Week) -> Vec<TeamSnaps> {
     snaps_by_day(wk).0
 }
 
 /// The week's live team snaps as `team_snaps` gives them, with each entry's
 /// snaps day by day (Monday first): what each practice put in.
-pub fn snaps_by_day(wk: &Week) -> (Vec<(Kind, Who, u8, f32)>, Vec<[f32; 7]>) {
-    let mut out: Vec<(Kind, Who, u8, f32)> = Vec::new();
+pub fn snaps_by_day(wk: &Week) -> (Vec<TeamSnaps>, Vec<[f32; 7]>) {
+    let mut out: Vec<TeamSnaps> = Vec::new();
     let mut days: Vec<[f32; 7]> = Vec::new();
-    let mut add = |out: &mut Vec<(Kind, Who, u8, f32)>, key: (Kind, Who, u8), young: bool, k: usize, n: f32| {
+    let mut add = |out: &mut Vec<TeamSnaps>, key: (Kind, Who, u8), young: bool, k: usize, n: f32| {
         let at = if young {
             out.iter().position(|x| x.0 == Kind::Young)
         } else {
@@ -139,16 +142,19 @@ enum Unit {
     Young,
 }
 
+/// A unit's snaps, each with the entry of the week's snaps it came from.
+type UnitSnaps = (Unit, Vec<PracticeSnap>, Vec<u16>);
+
 /// The snaps for each unit, `cap` in all, spread by the week's periods,
 /// each with the entry of `snaps` it came from.
-fn plan_snaps(snaps: &[(Kind, Who, u8, f32)], cap: usize, seed: u64) -> Vec<(Unit, Vec<PracticeSnap>, Vec<u16>)> {
+fn plan_snaps(snaps: &[TeamSnaps], cap: usize, seed: u64) -> Vec<UnitSnaps> {
     let all = total(snaps);
     if all <= 0.0 || cap == 0 {
         return Vec::new();
     }
     let scale = (cap as f32 / all).min(1.0);
     let mut rng = Rng::new(seed as u32 ^ 0xBA77);
-    let mut out: Vec<(Unit, Vec<PracticeSnap>, Vec<u16>)> = Vec::new();
+    let mut out: Vec<UnitSnaps> = Vec::new();
     for (j, &(kind, who, what, n)) in snaps.iter().enumerate() {
         let n = (n * scale).round() as usize;
         // Ones and twos split a period everyone works: about three of
