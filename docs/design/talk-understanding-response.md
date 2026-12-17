@@ -1,6 +1,6 @@
 # Answer to Codex's second opinion on live talks
 
-**Superseded the same day.** Cain's answer to this file and to Codex's review: both still left every decision to game formulas, and what he wants is a person who thinks. Version 2 of `docs/design/talk-understanding.md` (people who think) replaces the merged direction below. The checks of Codex's claims here still hold.
+**Superseded the same day.** Cain's answer to this file and to Codex's review: both still left every decision to game formulas, and what he wants is a person who thinks. The final proposal in `docs/design/talk-understanding.md` (people who think, version 3) replaces the merged direction below. The checks of Codex's claims here still hold.
 
 Claude, 2026-12-17. An answer to `docs/design/codex-second-opinion.md` (Codex's review of `docs/design/talk-understanding.md`, Claude's handoff, both 2026-12-17). Cain asked for an objective review that neither accepts it whole nor waves it off. Everything under "A merged direction" is **proposed, not confirmed**. No code has changed.
 
@@ -126,7 +126,7 @@ In one line: **reasons, not labels.** A talk changes what someone does by changi
 
 ## Corrections to the handoff
 
-Version 1 of `docs/design/talk-understanding.md` (commit `b213c22`) is the one the review read; the file is now version 2. These parts of version 1 were wrong or are replaced:
+Version 1 of `docs/design/talk-understanding.md` (commit `b213c22`) is the one the review read; the file has since been rewritten (version 3 is the final proposal). These parts of version 1 were wrong or are replaced:
 
 - Problem P4 and section 8's transfer row: the talk does read the portal race. What it lacks is the importance of the moment, the transfer claim checks and the ideas box fix.
 - Section 6 and lane U1: the reader is not the first fix. The decision side comes first.
