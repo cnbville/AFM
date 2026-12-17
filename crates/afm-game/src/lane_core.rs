@@ -170,6 +170,8 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         "home_tonight" => life::go_home(w),
         // What needs you: the whole open-decisions list.
         "needs" => Ok(json!({ "rows": needs::rows(w) })),
+        // Takes one off it: a meeting handed on, the rest dismissed.
+        "needs_dismiss" => needs::dismiss(w, args),
         // Where you are now (mentoring day lane CD3): the stop card's place,
         // who is around and the moments, drawn afresh when the date opens
         // the card again; `at` says which stop the clock stands at.

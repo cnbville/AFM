@@ -105,6 +105,11 @@ pub fn open(w: &World) -> Vec<Decision> {
     nil_payday(w, &mut v);
     class_places(w, &mut v);
     class_over(w, &mut v);
+    if let Some(c) = &w.career
+        && !c.dismissed.is_empty()
+    {
+        v.retain(|d| dismissed_key(d).is_none_or(|k| !c.dismissed.contains(&k)));
+    }
     v.sort_by(|a, b| {
         let held = |d: &Decision| d.kind == RULING_WAITS;
         held(b).cmp(&held(a)).then_with(|| b.holds.cmp(&a.holds)).then_with(|| match (a.by, b.by) {
@@ -115,6 +120,62 @@ pub fn open(w: &World) -> Vec<Decision> {
         })
     });
     v
+}
+
+/// How long a dismissed entry is kept (`dismiss`): past it, its kind and id
+/// have long since closed or opened again under a new day.
+const DISMISSED_KEPT: i32 = 400;
+
+/// The key a dismissed entry is kept under: its kind, its id and the day it
+/// opened. None for the two kinds whose own store closes them (a meeting,
+/// handed on; a calendar line, which stops waiting).
+fn dismissed_key(d: &Decision) -> Option<(u8, u64, Date)> {
+    let (k, id) = match d.source {
+        Source::Meeting(_) | Source::Posted(..) => return None,
+        Source::Mail(id) => (1, id),
+        Source::Story(id) => (2, id as u64),
+        Source::NilPayday => (3, 0),
+        Source::ClassPlace(id) => (4, id as u64),
+        Source::ClassOver => (5, 0),
+    };
+    Some((k, id, d.since))
+}
+
+/// Takes one entry off what needs you (thread "Clear stale after-talk
+/// markers", 2026-12-16, Cain: "i want a ability to remove markers"; "i
+/// want to be able to dismiss every meeting"). What leaving it does is
+/// what its row already says (`if_not`), now rather than later:
+///
+/// - a meeting is handed on, as Continue's hand-off would, and the man
+///   who takes it plays it his way (`scene::hand_with`);
+/// - a calendar line that waits on your call (a "still your call" after a
+///   talk) stops waiting and stays on the calendar as what happened;
+/// - a letter, a story, the NIL payday or your class's places leave the
+///   list and lapse as their rows say, with nobody bringing them back to
+///   you (holiday mode included). A new one of the same kind comes back.
+///
+/// Returns what happened, in words. Proposed, not confirmed.
+pub fn dismiss(w: &mut World, source: Source) -> Result<String, String> {
+    let d = open(w).into_iter().find(|d| d.source == source).ok_or("That no longer waits on you.")?;
+    match source {
+        Source::Meeting(id) => {
+            scene::hand_with(w, id, None)?;
+            Ok(format!("Handed on: {}.", d.what))
+        }
+        Source::Posted(day, k) => {
+            let e = w.calendar.events.get_mut(&day).and_then(|evs| evs.get_mut(k as usize)).ok_or("No such line.")?;
+            e.needs_decision = false;
+            Ok(format!("Dismissed: {}.", d.what))
+        }
+        _ => {
+            let key = dismissed_key(&d).ok_or("That can't be dismissed.")?;
+            let today = w.today;
+            let c = w.career.as_mut().ok_or("No career.")?;
+            c.dismissed.retain(|&(_, _, since)| since.days_to(today) <= DISMISSED_KEPT);
+            c.dismissed.push(key);
+            Ok(format!("Dismissed: {}.", d.what))
+        }
+    }
 }
 
 /// The meetings Continue can't play past, in the order they came (their

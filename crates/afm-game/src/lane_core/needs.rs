@@ -36,6 +36,49 @@ fn link(w: &World, d: &Decision, v: &mut Value) {
     }
 }
 
+/// A row's source as one word the screens send back to dismiss it
+/// (`dismiss`).
+pub fn key(s: Source) -> String {
+    match s {
+        Source::Meeting(id) => format!("meeting:{id}"),
+        Source::Mail(id) => format!("mail:{id}"),
+        Source::Posted(day, k) => format!("posted:{}:{k}", day.0),
+        Source::Story(id) => format!("story:{id}"),
+        Source::NilPayday => "nil".into(),
+        Source::ClassPlace(id) => format!("place:{id}"),
+        Source::ClassOver => "over".into(),
+    }
+}
+
+fn source(k: &str) -> Option<Source> {
+    let mut p = k.split(':');
+    let kind = p.next()?;
+    let mut n = || p.next().and_then(|x| x.parse::<i64>().ok());
+    Some(match kind {
+        "meeting" => Source::Meeting(n()? as u32),
+        "mail" => Source::Mail(n()? as u64),
+        "posted" => {
+            let day = afm_engine::calendar::Date(n()? as i32);
+            Source::Posted(day, n()? as u16)
+        }
+        "story" => Source::Story(n()? as u32),
+        "nil" => Source::NilPayday,
+        "place" => Source::ClassPlace(n()? as u32),
+        "over" => Source::ClassOver,
+        _ => return None,
+    })
+}
+
+/// `needs_dismiss {key}`: takes one row off what needs you
+/// (`decisions::dismiss`: a meeting is handed on, the rest leave the list
+/// and lapse as their rows say), then the list as it stands.
+pub fn dismiss(w: &mut World, args: &Value) -> Result<Value, String> {
+    let k = args.get("key").and_then(Value::as_str).ok_or("Missing key.")?;
+    let s = source(k).ok_or("No such entry.")?;
+    let text = decisions::dismiss(w, s)?;
+    Ok(json!({ "text": text, "rows": rows(w) }))
+}
+
 /// A decision's moment on your local clock: "Tue 1 Dec" and "4:00 PM".
 fn by_text(w: &World, d: &Decision) -> (Option<String>, Option<String>) {
     let Some(b) = d.by else { return (None, None) };
@@ -63,6 +106,7 @@ pub fn row(w: &World, d: &Decision) -> Value {
         "costs": d.costs,
     });
     link(w, d, &mut v);
+    v["key"] = json!(key(d.source));
     // A meeting your staff takes as a matter of course (Continue's
     // "Hand today's routine meetings to my staff").
     // Its own hour on your local clock, when it has one.

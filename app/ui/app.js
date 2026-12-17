@@ -782,6 +782,24 @@ function needWhen(p) {
   if (!p.by) return p.date || "";
   return `By ${p.in === 0 ? "today" : p.by}${p.at ? ", " + p.at : ""}`;
 }
+// The × on a row of what needs you (Cain, 2026-12-16: "i want a ability to
+// remove markers"; "i want to be able to dismiss every meeting"): a meeting
+// is handed on, anything else leaves the list and lapses as its row says.
+function needX(p) {
+  if (!p.key) return "";
+  const meeting = p.key.startsWith("meeting:");
+  const title = meeting ? "Hand it on: your staff takes it" : "Dismiss: it leaves the list";
+  return `<span class="need-x" role="button" tabindex="0" data-act="needdismiss" data-key="${esc(p.key)}" data-text="${esc(p.text)}" data-note="${esc(p.if_not || "")}" title="${title}" aria-label="${title}">×</span>`;
+}
+async function needDismiss(d, el) {
+  if (d.key.startsWith("meeting:") && !(await sure(`Hand on "${d.text}"?`, d.note || "Your staff takes it.", "Hand it on"))) return;
+  try {
+    const r = await api("needs_dismiss", { key: d.key });
+    S.status = await api("status");
+    await refresh(el);
+    toast(r.text);
+  } catch (e) { toast(e.message || String(e)); }
+}
 // One row, never a stack (Cain, 2026-12-16: four full rows took too much of
 // a MacBook's screen): the first item (what holds the clock, else the one
 // that lapses soonest) opens its decision, and a count beside it opens the
@@ -793,7 +811,7 @@ function pinnedHtml(st) {
   const more = Math.max(st.needs || all.length, all.length) - 1;
   const rest = all.slice(1, 8).map((q) => q.text).join("\n") + (more > 7 ? "\n…" : "");
   const count = more > 0 ? `<button class="pin-more" data-go="inbox" data-args='{"show":"need"}' title="${esc(rest)}">+${more} more ${more === 1 ? "waits" : "wait"} on you</button>` : "";
-  return `<div class="pinned"><button class="pin" ${needOpen(p)}><span class="pdot"></span><span class="ptxt"><b>${esc(p.text)}</b><small>${esc(p.rule || "Needs your answer")}</small></span><span class="when">${esc(needWhen(p))}</span></button>${count}</div>`;
+  return `<div class="pinned"><button class="pin" ${needOpen(p)}><span class="pdot"></span><span class="ptxt"><b>${esc(p.text)}</b><small>${esc(p.rule || "Needs your answer")}</small></span><span class="when">${esc(needWhen(p))}</span>${needX(p)}</button>${count}</div>`;
 }
 
 // The path you took since your last sidebar click, each step a link (L7).
@@ -1490,6 +1508,7 @@ async function appAct(d, el, ev) {
     // A panel that didn't load, asked for again (panelFailed).
     case "panelretry": refresh(el); break;
     case "continue": cont(); break;
+    case "needdismiss": await needDismiss(d, el); break;
     case "foryou": cont({ until: "yours" }); break;
     case "theme": prefs.theme = prefs.theme === "light" ? "" : "light"; savePrefs(); applyPrefs(); break;
     case "navsec": navToggle(d.sec); break;
