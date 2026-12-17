@@ -8,6 +8,14 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1025 (17 Dec, shipped): live talks: a man's past suspension on his card and in the claim check (PR #1170)
+**TLDR:** Players now own up to their past. Bring up a suspension or arrest from an earlier season and he'll answer to it, and the talk credits you for telling the truth.
+- A player knows his own record: past suspensions, arrests, dismissals and eligibility rulings, with the year. (PR #1170)
+- Asked about it, he never denies what's on it, though he may not want to dwell on it. (PR #1170)
+- A true claim about a man's past trouble reads as true; a wrong year or "you've never been in trouble" to a man with a record reads as false. (PR #1170)
+- Look at: a talk with a player who sat a season, and raise it. (PR #1170)
+- Docs and tooling merged too, no game change: Clarify when the former player’s Recruiting benefits apply in Chapters 1–5; Document Talent Evaluation at school selection for Former Player + Recruiting; Design handoff: live talks that understand meaning (PR #1172).
+
 ## 0.2.1024 (17 Dec, shipped): one row for what needs you under Continue (PR #1168)
 **TLDR:** What needs you now sits on one calm line under Continue, so the screen stays yours even when several decisions wait.
 - The most urgent decision keeps its line and still opens with one click. (PR #1168)

@@ -17,6 +17,15 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1025", date: "17 Dec", title: "Live talks: a man's past suspension on his card and in the claim check",
+    notes: [
+      "Players now own up to their past. Bring up a suspension or arrest from an earlier season and he'll answer to it, and the talk credits you for telling the truth.",
+      "A player knows his own record: past suspensions, arrests, dismissals and eligibility rulings, with the year.",
+      "Asked about it, he never denies what's on it, though he may not want to dwell on it.",
+      "A true claim about a man's past trouble reads as true; a wrong year or \"you've never been in trouble\" to a man with a record reads as false.",
+    ],
+  },
+  {
     v: "0.2.1024", date: "17 Dec", title: "One row for what needs you under Continue",
     notes: [
       "What needs you now sits on one calm line under Continue, so the screen stays yours even when several decisions wait.",
