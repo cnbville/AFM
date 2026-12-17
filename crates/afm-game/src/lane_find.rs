@@ -5,6 +5,8 @@
 //! - `find_recruits` (FR1-FR13, FS1-FS21, minor bugs 12-16): a college
 //!   staff's search over every kid it knows, on the services' public word,
 //!   the kids' public numbers and your staff's own files.
+//! - `find_sweep`: a database sweep of the page's search, a staff job on
+//!   Monday that finds the kids your staff doesn't know (`scouting::sweep`).
 //! - `find_prospects` (FR14): the NFL club's search over the coming
 //!   drafts, on its board, its scouts' files and the public desks.
 //! - `colleges_calling` (FR15): the high school coach's side, where the
@@ -43,9 +45,10 @@ use query::fmt_num;
 
 pub use saved::after_days;
 
-const COMMANDS: [&str; 10] = [
+const COMMANDS: [&str; 11] = [
     "find_recruits",
     "find_film",
+    "find_sweep",
     "find_quick",
     "find_prospects",
     "colleges_calling",
@@ -78,6 +81,13 @@ fn run(game: &mut Game, cmd: &str, args: &Value) -> Reply {
         "find_film" => {
             let said = afm_engine::world::scouting::dept::send_to_film(w, &ticked(args))?;
             return Ok(json!({ "said": said, "film": film_state(w) }));
+        }
+        // Your personnel staff search the profile database for the page's
+        // question on the next Monday (`scouting::sweep`).
+        "find_sweep" => {
+            college_seat(w)?;
+            let said = college::ask_sweep(w, args)?;
+            return Ok(json!({ "said": said }));
         }
         "find_quick" => {
             let said = afm_engine::world::scouting::own::quick_looks(w, &ticked(args))?;

@@ -463,6 +463,8 @@ pub(crate) fn sort(w: &mut World, prog: usize, d: Date, senders: &[Sender]) {
         .iter()
         .filter(|a| (PERSONNEL..PERSONNEL + n).contains(&a.who))
         .map(|a| a.who)
+        // A staffer on a database sweep today skims no letters.
+        .chain(super::sweep::busy(&w.scouting.dept, d))
         .collect();
     let free: Vec<usize> = (0..staff.len()).filter(|&k| !away.contains(&(PERSONNEL + k as u32))).collect();
     let look = w.scouting.dept.reach_look;

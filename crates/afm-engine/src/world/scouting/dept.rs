@@ -143,6 +143,14 @@ pub struct Dept {
     /// The last weeks of kids who reached out to you, newest last (NR7).
     #[serde(default)]
     pub reached: Vec<super::reach::Week>,
+    /// The database sweeps you asked your personnel staff for, waiting for
+    /// a Monday or done (`sweep`), the oldest first.
+    #[serde(default)]
+    pub sweeps: Vec<super::sweep::Sweep>,
+    /// The kids the sweeps found, with the Monday: Find recruits searches
+    /// them with the kids your staff knows (`sweep::swept`).
+    #[serde(default)]
+    pub swept: Vec<(u32, Date)>,
 }
 
 /// Your staff's portal board (lane J11): the program it is for, the day it
@@ -840,6 +848,11 @@ fn college_day(w: &mut World, prog: usize, d: Date) {
                 .filter(|a| (PERSONNEL..PERSONNEL + staff.len() as u32).contains(&a.who))
                 .map(|a| a.who)
                 .collect();
+            // A database sweep you asked for takes a free staffer's whole
+            // Monday: his share of the board stays undone, like an
+            // assignment's.
+            let mut away = away;
+            away.extend(super::sweep::monday(w, prog, d, &staff, &away));
             // The tapes you sent from Find recruits first (NR14), out of
             // the free staffers' shares of the board.
             let used = sent_film(w, prog, d, &board, staff.len(), hudl, &away);
@@ -939,7 +952,7 @@ fn college_day(w: &mut World, prog: usize, d: Date) {
 
 /// Each staffer's share of a Monday's film: a quarter of the board, split
 /// among the `n` staffers.
-fn film_share(board: usize, n: usize) -> usize {
+pub(crate) fn film_share(board: usize, n: usize) -> usize {
     ((board / 4).max(1)).div_ceil(n.max(1)).max(1)
 }
 

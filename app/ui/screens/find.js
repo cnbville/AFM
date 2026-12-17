@@ -30,7 +30,7 @@ function frRead(r, id) {
   return range(r || null, null, r ? { p: id, k: "ovr" } : null);
 }
 function frName(r) {
-  return `<div class="fr-who">${playerLink(r.id, r.name)}${r.new ? ' <span class="fr-new" title="Ranked for the first time at the latest update">New</span>' : ""}${r.film_list ? ' <span class="fr-new" title="On your film list: your personnel staff study his tape on a Monday">Film</span>' : ""}${r.cant_sign ? ` ${fcCantSign(r.cant_sign)}` : ""}</div>`;
+  return `<div class="fr-who">${playerLink(r.id, r.name)}${r.new ? ' <span class="fr-new" title="Ranked for the first time at the latest update">New</span>' : ""}${r.film_list ? ' <span class="fr-new" title="On your film list: your personnel staff study his tape on a Monday">Film</span>' : ""}${r.swept ? ' <span class="fr-new" title="Found by a database sweep: a name and a profile, nothing on his play yet">Swept</span>' : ""}${r.cant_sign ? ` ${fcCantSign(r.cant_sign)}` : ""}</div>`;
 }
 function frTeam(t, sub) {
   if (!t) return frMute("—");
@@ -393,6 +393,22 @@ function frFilmBar(x, st) {
   const none = `<span class="fr-mute">Tick players to ${college ? "send them to film study, " : ""}take a quick look or compare them.</span>`;
   return `<div class="fr-rbar fr-filmbar">${n ? `<span class="fr-k">${frPlural(n, "player")} ticked</span>${send}${quick}<button class="fr-chipbtn" data-act="fr-untick">Clear ticks</button>` : none}<span class="fr-push"></span>${list}${hours}</div>`;
 }
+// The database sweep (high school kids): your personnel staff search a
+// profile database for this search's position, state and listed size on
+// Monday, which takes one of them his film Monday. What comes back is names
+// and profiles, never a read of their play.
+function frSweepBar(x) {
+  const s = x.sweep;
+  if (!s || x.seat !== "college") return "";
+  const ask = s.words ? `<button class="fr-chipbtn" data-act="fr-sweep"${s.why ? " disabled" : ""} title="Your personnel staff search a profile database (Hudl, MaxPreps and the like) for kids your staff doesn't know. Only what a profile lists can be asked: position, state, listed height and weight.">Sweep the database for ${esc(s.words)}</button>` : "";
+  const note = s.words && !s.why
+    ? `${esc(s.who)} runs it on ${esc(s.monday)} and gives up his film Monday (about ${frPlural(s.tapes, "tape")}). He gets through up to ${frPlural(s.names, "name")} you don't know, with a profile and no read of their play.`
+    : s.why || "Pick a position or a state, and a listed height or weight if you like, to sweep the database for kids your staff doesn't know.";
+  const show = s.found ? `<button class="fr-chipbtn" data-act="fr-sweepshow" title="Only the kids a sweep found">Show the ${frPlural(s.found, "kid")} sweeps found</button>` : "";
+  const lines = s.pending.map((p) => `<div class="fr-mini">Waiting for ${esc(p.monday)}: ${esc(p.words)}</div>`)
+    .concat(s.done.slice(0, 3).map((d) => `<div class="fr-mini">${esc(d.date)} · ${esc(d.words)}: ${d.found ? `${frPlural(d.found, "new name")}${d.new > d.found ? ` of ${frN(d.new)} you didn't have` : ""}` : "nobody new"}, ${frN(d.had)} of the ${frN(d.listed)} it lists you already had · ${esc(d.who)}</div>`)).join("");
+  return `<div class="fr-rbar fr-sweepbar"><span class="fr-k">Database</span>${ask}${show}<span class="fr-mute">${note}</span></div>${lines}`;
+}
 function frChart(x, st) {
   const c = x.chart;
   const nums = [];
@@ -434,7 +450,7 @@ function frResults(x, st, views) {
     <span class="fr-push"></span><span class="fr-sortnote">Sorted by <b>${esc(x.sort_label)}</b>, ${x.dir === -1 ? "worst first" : "best first"} <button class="fr-chipbtn" data-act="fr-flip">Flip</button></span>
     <button class="fr-chipbtn" data-act="fr-csv" title="This page as a CSV file">CSV</button></div>`;
   const body = st.view === "chart" ? frChart(x, st) : st.view === "compare" ? frCompare(x) : frTable(x, st, views);
-  return bar + frFilmBar(x, st) + body;
+  return bar + frFilmBar(x, st) + frSweepBar(x) + body;
 }
 function frFindHead(x, seat, kicker, title, sub, dist, cells, note) {
   const max = Math.max(1, ...dist.map((d) => d[1]));
@@ -726,6 +742,13 @@ document.addEventListener("click", async (ev) => {
         } catch (e) { toast(e.message); }
         break;
       }
+      case "fr-sweep": {
+        const L = FR.last;
+        if (!L) break;
+        try { const r = await api("find_sweep", { spec: L.x.spec }); toast(r.said); render($(".view").scrollTop); } catch (e) { toast(e.message); }
+        break;
+      }
+      case "fr-sweepshow": frGo((st) => { st.filters = [{ k: "swept", op: "is", v: 1, v2: "", or: false }]; st.page = 0; st.sort = null; st.dir = 1; }); break;
       case "fr-offers": openBeside("find_offers", { id: Number(d.id) }); break;
       case "fr-insider": openBeside("find_insider", { desk: Number(d.desk) }); break;
       case "fr-csv": frCsv(); break;

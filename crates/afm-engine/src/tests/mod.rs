@@ -33,6 +33,7 @@ mod compact;
 mod craft;
 mod craft_work;
 mod crowd;
+mod database_sweep;
 mod dating;
 mod deal_leverage;
 mod decide;

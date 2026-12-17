@@ -17,7 +17,7 @@ use crate::world::scouting::{Kind, readers};
 use crate::world::seat::{Job, You};
 use crate::world::{DraftRead, Stage, World, WorldOptions};
 
-fn you() -> You {
+pub(super) fn you() -> You {
     let teaching = vec![12.0; crate::world::coach::GROUP_COUNT];
     serde_json::from_value(serde_json::json!({
         "name": "Test Coach", "age": 45, "ethnicity": "White", "home_state": 0, "ex_pro": false, "reputation": 60.0,
@@ -29,7 +29,7 @@ fn you() -> You {
     .unwrap()
 }
 
-fn empty() -> World {
+pub(super) fn empty() -> World {
     World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, ..Default::default() })
 }
 
@@ -203,7 +203,7 @@ fn an_nfl_scout_on_cross_checks_takes_the_top_of_your_board() {
 /// A college seat with recruits from one state: pros made into high
 /// school juniors and seniors at home in `st`, at its schools (Ground's
 /// road goes to schools, so a kid's school is in his home state).
-fn college_world() -> (World, usize, u8) {
+pub(super) fn college_world() -> (World, usize, u8) {
     let mut w = empty();
     let prog = w.programs.iter().position(|p| p.division == Division::FBS).unwrap();
     w.start_career(&you(), Job::College(prog), 7);
