@@ -2,7 +2,7 @@
 
 Written 2026-12-17 for Cain. **Design only.** No code has changed.
 
-**Where this stands.** Cain set the direction on 2026-12-17 at 13:44 UTC: the person across the table must think and decide for himself, from what you said, with no branch tree of labels (his words in section 1). That direction is his. This is the final proposal: version 2, with what Codex's final review got right and what Claude corrects in it. Everything else here (the flow, the sizes, the lanes) is **proposed, not confirmed** until Cain answers the questions in section 21. Every size is proposed, not confirmed until measured.
+**Where this stands.** Cain set the direction on 2026-12-17 at 13:44 UTC: the person across the table must think and decide for himself, from what you said, with no branch tree of labels (his words in section 1). That direction is his. This is the final proposal: version 2, with what Codex's final review got right and what Claude corrects in it. **Cain answered it the same day** ("agreed on 7" at 18:16 UTC, then "all 7" at 18:48 UTC): the six questions in section 21 are agreed as picked there, and the faults in section 2.6 are fixed with the build, not earlier. The flow and the lanes stand as written. Every size is **proposed, not confirmed** until measured. Nothing is built.
 
 **Versions.**
 
@@ -114,6 +114,8 @@ Codex's final review read the paths behind the talk. Each of these would undo or
 - **Orders inside the cards.** His leverage ends in a stance he is told to take ("You ask, you don't push", `world/folk/persona/talk/booster.rs`, `stance`, and the same for every kind through `Leverage::stance`). How your manner landed is picked by a table (`persona/manner.rs`, `land`) and the card says "answer in kind". Reused as they are, they would decide for him through the prompt.
 - **A promise judged on practice.** It passes when no man is ahead of him and falls back to the two men's overall when a grade is missing (`world/folk/promise.rs`, `Cond::Practice`). Neither shows he got the work.
 - **The boss asks for a measure by rule.** An aim he can't measure gets "he asks what he can measure it by" every time (`world/folk/commit.rs`, `Took::Vague`).
+
+Cain, 2026-12-17: these are fixed with the build, each in its lane (section 19), not earlier on their own.
 
 ## 3. The rule
 
@@ -430,16 +432,16 @@ Each run keeps: the case, the model, his picture as sent, the talk, his reason, 
 
 ## 19. Lanes
 
-Each in its own fresh thread. Each removes what it replaces for its kind in the same change. Sizes proposed, not confirmed.
+Each in its own fresh thread, in this order. Each removes what it replaces for its kind in the same change. Sizes proposed, not confirmed.
 
 - **MT0, the measure and the core.** The call's shape (a real conversation, his picture cached, the game's notes), the record in section 6, check and book once, the tests of section 18 with measured cost and speed on both models. No change a player can see.
-- **MT1, donors.** His picture and his book; real terms, money on a condition, the capital screens on the same book; the rule book tie-in. Replaces `asked::fund`, `office::cap` and `FUND_RAISE` for typed donor talks.
 - **MT2, your players, one on one.** His picture (bond, the old coach, home, standing); promises on your quoted words; stay, go and wait, booked and read by the portal's day; the record of practice work a promised chance needs. Replaces the game-built asks, `wanting::met` as the gate, `standing_promise`, the keyword `condition`, `read_kind`'s role and the manner table for typed talks with your players.
+- **MT1, donors.** His picture and his book; real terms, money on a condition, the capital screens on the same book; the rule book tie-in. Replaces `asked::fund`, `office::cap` and `FUND_RAISE` for typed donor talks.
 - **Then Cain plays both** before anything else moves: a doubtful donor who changes the deal and the right money arrives on the right day, and an angry player who stays for a chance he can really lose.
 - **MT3, your boss.** Goals in your words, his own goals, his yes or no to your asks.
 - **MT4 onward,** one kind each: recruits and their families, staff, coaches elsewhere, agents and GMs, the press. The ear leaves one-on-ones after the last.
 
-Which of MT1 and MT2 comes first is question 4.
+The order is Cain's (question 4, agreed 2026-12-17): MT0, then MT2 (your players), then MT1 (donors), then he plays both. The lane names are kept from version 2 and from Codex's review, so MT2 runs before MT1.
 
 ## 20. Agreed rules this changes
 
@@ -455,14 +457,14 @@ For typed talks with a key. Each was agreed by Cain on the date given and stays 
 
 ## 21. Questions for Cain
 
-Each is one choice with its own yes or no.
+Each is one choice with its own yes or no. **Cain agreed to all six on 2026-12-17,** each as picked here: "agreed on 7" at 18:16 UTC, then "all 7" at 18:48 UTC when asked whether he meant every pick. The seventh item, put to him in the thread, was the faults in section 2.6: fixed with the build, not earlier.
 
-1. **Reloads.** A reload and a new try can get a different answer, since the models' randomness can't be fixed. A finished turn always loads exactly as saved, and a retry never books anything twice. My pick: yes. (Codex: yes.)
-2. **No second model checking big decisions in the first build.** Changed from version 2, where my pick was to have one. Odd decisions are read offline, and a check is added only if a failure repeats. My pick: leave it off. (Codex: leave it off.)
-3. **AI coaches keep the formulas.** Their talks don't run on the AI, so your talks can do better than theirs by talking well. My pick: yes. (Codex: yes.)
-4. **Order.** Your players first (MT2), then donors (MT1), and you play both before anything else moves. Changed from version 2, where donors came first. Player talks are most of your talks and where the promise loop lives; a build that is too easy costs less there; and Codex's code read shows donors need new bookkeeping first. My pick: players first. (Codex: donors first, with player tests from day one.)
-5. **A man who waits thinks again on his own at the real moment.** One AI call outside a talk, only for people you talked to, a handful a season (to measure). Without it the old formula answers for him. My pick: yes. (Codex: yes.)
-6. **The meter stays private.** No number on your screen for how a man takes you; you learn it from him, and your staff can tell you in words. Claude only has Codex's summary of this idea. My pick: private. (Codex: private.)
+1. **Reloads.** A reload and a new try can get a different answer, since the models' randomness can't be fixed. A finished turn always loads exactly as saved, and a retry never books anything twice. **Agreed:** yes. (Codex: yes.)
+2. **No second model checking big decisions in the first build.** Changed from version 2, where my pick was to have one. Odd decisions are read offline, and a check is added only if a failure repeats. **Agreed:** leave it off. (Codex: leave it off.)
+3. **AI coaches keep the formulas.** Their talks don't run on the AI, so your talks can do better than theirs by talking well. **Agreed:** yes. (Codex: yes.)
+4. **Order.** Your players first (MT2), then donors (MT1), and you play both before anything else moves. Changed from version 2, where donors came first. Player talks are most of your talks and where the promise loop lives; a build that is too easy costs less there; and Codex's code read shows donors need new bookkeeping first. **Agreed:** players first. (Codex: donors first, with player tests from day one.)
+5. **A man who waits thinks again on his own at the real moment.** One AI call outside a talk, only for people you talked to, a handful a season (to measure). Without it the old formula answers for him. **Agreed:** yes. (Codex: yes.)
+6. **The meter stays private.** No number on your screen for how a man takes you; you learn it from him, and your staff can tell you in words. Claude only has Codex's summary of this idea. **Agreed:** private. (Codex: private.)
 
 ## 22. What changed from version 2, and where the reviews stand
 
@@ -482,11 +484,11 @@ Each is one choice with its own yes or no.
 **Where Claude corrects or adds to Codex.**
 
 1. **"20 snaps a game" needs no new fact.** Codex is right that the snap-share fact can't stand for it. The world's usage terms already count a number a game (`world/folk/usage.rs`, `Usage.n` with `share` off), so it can be judged today in the unit you said.
-2. **Order.** Codex keeps donors first. Claude now puts your players first (question 4).
+2. **Order.** Codex keeps donors first. Claude now puts your players first (question 4). Cain agreed: players first.
 3. **Trust by where he stands, not line by line** (6.7, section 10). Codex asks for a test of one message against fragments. Reporting where he stands since the talk began makes that hold by design.
 4. **A promise needs your quoted words, checked by the game** (section 7, point 1). Codex asks that the exchange be kept as evidence. The quote check makes it mechanical.
-5. **A man thinking again outside a talk is Cain's call** (question 5). It is AI use where you typed nothing, which no earlier design had.
-6. **The meter is Cain's idea, and only he knows what he meant** (question 6).
+5. **A man thinking again outside a talk is Cain's call** (question 5). It is AI use where you typed nothing, which no earlier design had. He agreed to it.
+6. **The meter is Cain's idea, and only he knows what he meant** (question 6). He agreed it stays private.
 7. **A smaller first donor build.** Three places money can go (the collective once, the collective each year, a room in the drive) and conditions the world can already judge, with one new record for money that waits.
 
 **Codex's seven questions for the final review.**

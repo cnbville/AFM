@@ -678,6 +678,22 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 - **His guidelines:** four, word for word, in `docs/design/coach-system-guidelines.md` (customability with real pros and cons, punishing and rewarding school choice, a cut and dry first-year payoff, recruits reading position groups and not only the record).
 - **Attributes:** Recruiting and Relationships are his. Ten more names were proposed by Claude, **not confirmed**: Development, Evaluation, Scheme, Preparation, Game day, Discipline, Motivation, Staff, Roster management, Program building (Health possible). Nothing is built.
 
+## 54. Live talks with people who think (thread "Redesign live talks to understand meaning", 2026-12-17)
+
+- **Asked (Cain, 2026-12-17, UTC):** 12:01: "A promise should be something that I give when I'm absolutely sure." 12:08: "The live talk was always supposed to be a engine that basically turns my words into an action or a thought into the game." "What do you see as a AI? Because right now it's just filling in blanks." 13:44: "It just needs to have a thinking aspect"; "You don't get rewarded for actually talking to it, which makes it actually useless."; "I don't want a branch tree of decisions."
+- **Cause:** nobody in a talk thinks. The ear labels your line, formulas decide and the voice acts it out, by the rule of 2026-11-07 ("the AI only reads your words and writes theirs; the game decides every outcome") that section 22 was built on. So every talk runs to a promise, and talking isn't rewarded.
+- **Direction (Cain, 2026-12-17, 13:44 UTC):** the person across the table thinks and decides for himself, from what you said, with baselines against people-pleasing ("yeah, that brings it closer to the actual point I wanted to").
+- **Agreed (Cain, 2026-12-17, 18:16 UTC "agreed on 7", then 18:48 UTC "all 7"):** the seven items put to him with the final proposal (`docs/design/talk-understanding.md`, version 3; Codex's review of it is `docs/design/codex-second-opinion.md`):
+  1. A reload and a new try can get a different answer. A finished turn loads exactly as saved, and a retry never books anything twice.
+  2. No second model checks big decisions in the first build.
+  3. AI coaches keep the formulas. So do play with no key and the tests.
+  4. Order: your players first (lane MT2), then donors (MT1), and Cain plays both before anything else moves.
+  5. A man who waits thinks again on his own at the real moment: one AI call outside a talk, only for people you talked to.
+  6. The meter (how each man takes your way of talking) stays private, with no number on screen.
+  7. The faults found in today's game while checking (a stay word undone by the next decision day, a practice promise judged without the work, a booster's money in a talk with no terms) are fixed with the build, not earlier.
+- **The rule now, for typed talks with a key:** "He thinks and decides as himself. The game keeps him true to the world." One AI call a line plays the whole man. The game gives him facts only, checks what he decides before it shows and books it once. What he decided stands until something real changes. A promise is born only from your own quoted words. The agreed rules this changes are in the spec's section 20 and in the table below.
+- **Proposed, not confirmed:** every size. **Not built:** lanes MT0, MT2, MT1, then Cain plays both, MT3, MT4 onward, each in its own thread.
+
 ## Superseded decisions
 
 | Old | Replaced by | When |
@@ -711,6 +727,13 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 | Calendar topic 3, Claude's first deadline dates | The second, source-checked research | 2026-10-14 |
 | Spring breakouts for two class years only | True freshmen, redshirt freshmen and sophomores | 2026-10-14 |
 | Coach ratings overhaul, version 5 (`docs/design/coach-ratings-earned.md`, 2026-11-24) | Cain's own coach system: `docs/design/coach-system-guidelines.md` | 2026-12-04 |
+| Section 22: two calls a line, "the ear reads, the game decides, the voice answers as him" (2026-11-14), on the rule of 2026-11-07 "the AI only reads your words and writes theirs; the game decides every outcome" | Section 54: one call plays the whole man, who thinks and decides as himself; the game keeps him true to the world. For typed talks with a key, kind by kind as each lane is built | 2026-12-17 |
+| Live talks version 3, question 1: words land "inside today's caps" (2026-11-15) | Section 54: gone for what a talk decides; the world's own ranges stay | 2026-12-17 |
+| Live talks version 3, question 3: his asks "built by the game" (2026-11-15) | Section 54: his concerns are his situation, and he raises them himself | 2026-12-17 |
+| Section 25: how a line lands on each man is worked out by the game (2026-11-17) | Section 54: he reacts as himself; the record of how you talk, your reputation and AI coaches' side stay | 2026-12-17 |
+| Section 41: "vague words are a promise of care" (2026-12-06) | Section 54: a promise of care only on your clear word | 2026-12-17 |
+| "Heard as" reads every line you typed (live talks' core; shortened in section 32, 2026-11-19) | Section 54: it shows only what was booked | 2026-12-17 |
+| Sections 40, 45 and 48: the parts that size a line, set his stance or steer him (2026-12-06 to 2026-12-11) | Section 54: what they read stays as his picture; those parts go for each kind as its lane is built | 2026-12-17 |
 | Decided, not yet built: 13 positions, 25 attributes in code | About 20 positions and 35-40 attributes (decided 2026-10-10) | open |
 
 [T00]: transcripts/00-project-chat.md
