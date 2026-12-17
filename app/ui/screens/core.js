@@ -844,7 +844,10 @@ function ctxMenu(ev, items) {
   document.body.appendChild(m);
   m.style.left = Math.min(window.innerWidth - m.offsetWidth - 8, ev.clientX) + "px";
   m.style.top = Math.min(window.innerHeight - m.offsetHeight - 8, ev.clientY) + "px";
-  m.addEventListener("click", (e) => { const b = e.target.closest("button[data-i]"); if (!b) return; closeMenu(); items[Number(b.dataset.i)].run(); });
+  // The item closes the menu before its call, so the sign goes on the control
+  // under the menu's place (`acting`), and the run is awaited.
+  const from = ev.target instanceof Element ? ev.target : document.elementFromPoint(ev.clientX, ev.clientY);
+  m.addEventListener("click", (e) => { const b = e.target.closest("button[data-i]"); if (!b) return; closeMenu(); acting(from, e, () => items[Number(b.dataset.i)].run()); });
   setTimeout(() => document.addEventListener("click", closeMenu, { once: true }), 0);
 }
 // ---------- moves (minor bugs 62-64) ----------

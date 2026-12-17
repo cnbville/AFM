@@ -110,6 +110,18 @@ function actPaint() {
   const working = apiBusy > 0 && !document.getElementById("busy");
   for (const [el, r] of ACTING) actSign(el, working && r.late && el.isConnected);
 }
+// A menu's change (st-menu and the other `change` handlers that ask the game)
+// has no handler anybody awaits, so it shows the sign for as long as the game
+// works on a call that its handlers started: wait one tick for them to ask,
+// then until no call is in flight.
+document.addEventListener("change", (ev) => {
+  const t = ev.target instanceof Element ? (ev.target.closest("st-menu") || ev.target) : null;
+  if (!t) return;
+  acting(t, ev, async () => {
+    await new Promise((r) => setTimeout(r, 0));
+    while (apiBusy > 0) await new Promise((r) => setTimeout(r, 50));
+  });
+}, true);
 async function apiCall(cmd, args) {
   if (window.__TAURI__ && window.__TAURI__.core) {
     // The Mac app rejects with the game's message as a plain string.
