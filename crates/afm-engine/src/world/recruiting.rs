@@ -10085,6 +10085,12 @@ impl TransferMoney {
         }
     }
 
+    /// What his clear top offer is worth per point of ln(ratio), at the
+    /// portal's own size ([`TRANSFER_TOP_MONEY`]).
+    fn top_weight(&self) -> f64 {
+        lift_weight(TRANSFER_TOP_MONEY, self.weight, self.more)
+    }
+
     /// `utility`'s money term again, `more` - 1 times.
     fn extra(&self, nil: f64) -> f64 {
         (self.more - 1.0) * self.weight * 1.5 * feel_against(self.life, nil)
@@ -10097,7 +10103,7 @@ impl TransferMoney {
         for r in ranked.iter() {
             field.add(r.0, r.2);
         }
-        let weight = top_money_weight(self.weight, self.more);
+        let weight = self.top_weight();
         for r in ranked.iter_mut() {
             r.1 += top_money(weight, r.2, field.other(r.0));
         }
@@ -12762,7 +12768,7 @@ pub(crate) fn portal_reasons(w: &World, i: usize) -> Vec<PortalReasons> {
     for r in &ranked {
         field.add(r.0, r.2);
     }
-    let top_w = top_money_weight(money.weight, money.more);
+    let top_w = money.top_weight();
     ranked
         .iter()
         .map(|&(j, total, nil, role, _, fit, _)| {
@@ -12838,6 +12844,17 @@ fn money_weights(p: &Person, wants: &super::background::Wants, crisis: bool) -> 
 /// coming in with a new offer, a Sun Belt school 24%, 67% and 86%;
 /// proposed, not confirmed).
 const TOP_MONEY: f64 = 3.5;
+
+/// The clear top offer's size for a transfer (Cain 2026-12-17: "tone the
+/// portal down"). He weighs money `more` times the recruit he was, and the
+/// sums in the portal are big next to his lifetime money, so at the
+/// recruit's 3.5 a power program at 1.5 times the best other money was
+/// first for 98% of the entrants who had it in their top ten. At 0.3 it is
+/// 69% at 1.5 times and 85%, 98% and 100% at 2, 5 and 10 times, near the
+/// recruits' 77%, 98% and 100% (the seed 402 save's 8 January 2027 window,
+/// `nil_pull portal`); his plain money term keeps it above them, since at
+/// 0.6 and 1.0 it is 89% and 94% at double. Proposed, not confirmed.
+const TRANSFER_TOP_MONEY: f64 = 0.3;
 
 /// The next offer is read as at least this much: a multiple of pocket
 /// money is no multiple, and a lone offer needs real money behind it to
@@ -12965,8 +12982,13 @@ fn rich(j: usize) -> f64 {
 /// ambition); `more` is what a transfer weighs money by over the recruit
 /// he was ([`transfer_money`]; 1 for a recruit).
 pub(crate) fn top_money_weight(money_w: f64, more: f64) -> f64 {
+    lift_weight(TOP_MONEY, money_w, more)
+}
+
+/// [`top_money_weight`] at `top` per point.
+fn lift_weight(top: f64, money_w: f64, more: f64) -> f64 {
     let w = money_w.max(HUNGRY_AT);
-    TOP_MONEY * w * more * (w / HUNGRY_AT).powf(HUNGRY_POW)
+    top * w * more * (w / HUNGRY_AT).powf(HUNGRY_POW)
 }
 
 /// The lift of money that tops every other offer: `weight`
