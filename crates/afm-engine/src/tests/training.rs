@@ -673,3 +673,37 @@ fn an_injury_healing_on_tuesday_keeps_the_week_and_the_page_reads_the_pass() {
     assert!(!was_out(&p.train));
     assert_eq!(words(&p.train)[..3], [5, 1, 4]);
 }
+
+/// What each practice gave back: the week's snaps split by day add up to
+/// the week's, and the charted snaps go only to the days that practised
+/// them, by each day's share.
+#[test]
+fn each_practice_gets_its_own_snaps() {
+    use crate::training::practice::{deal_days, snaps_by_day, team_snaps};
+    for slot in [Slot::Camp, Slot::Spring, Slot::Game] {
+        let wk = Week { days: neutral(Tier::College, slot) };
+        let (snaps, by_day) = snaps_by_day(&wk);
+        assert_eq!(snaps, team_snaps(&wk));
+        for (x, d) in snaps.iter().zip(&by_day) {
+            let sum: f32 = d.iter().sum();
+            assert!((sum - x.3).abs() < 1e-3, "{slot:?}: {sum} against {}", x.3);
+            for (k, &n) in d.iter().enumerate() {
+                if n > 0.0 {
+                    assert!(wk.days[k].periods.iter().any(|p| p.kind == x.0), "{slot:?}: day {k} has no {:?}", x.0);
+                }
+            }
+        }
+    }
+    // One entry practised 30 reps on Tuesday and 10 on Thursday, charted as
+    // 8 snaps for the ones and 4 for the twos; a second only on Wednesday.
+    let by_day = [[0.0, 30.0, 0.0, 10.0, 0.0, 0.0, 0.0], [0.0, 0.0, 5.0, 0.0, 0.0, 0.0, 0.0]];
+    let mut tags = vec![(0u8, 0u16); 8];
+    tags.extend(vec![(1u8, 0u16); 4]);
+    tags.extend(vec![(0u8, 1u16); 3]);
+    let days = deal_days(&tags, &by_day);
+    let count = |from: usize, to: usize, d: u8| days[from..to].iter().filter(|&&x| x == d).count();
+    assert_eq!((count(0, 8, 1), count(0, 8, 3)), (6, 2));
+    assert_eq!((count(8, 12, 1), count(8, 12, 3)), (3, 1));
+    assert_eq!(count(12, 15, 2), 3);
+    assert!(days.iter().all(|&d| d != u8::MAX));
+}

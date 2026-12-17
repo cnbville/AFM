@@ -29,6 +29,7 @@ use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
 
 pub(crate) mod craft;
+pub(crate) mod days;
 pub(crate) mod projects;
 mod week;
 
@@ -906,6 +907,9 @@ fn practice(w: &World) -> Reply {
         .take(8)
         .map(|l| {
             let named = |v: &Vec<(u32, u8)>| v.iter().map(|&(id, g)| json!({ "link": link_player(w, id), "grade": g })).collect::<Vec<_>>();
+            // The week's grades and battles are in once its last practice
+            // is over; until then each practice that is over shows its own.
+            let over = days::week_over(w, l);
             json!({
                 "monday": date_text(l.monday),
                 "block": l.block.map(|b| b.label(st.tier)),
@@ -918,9 +922,11 @@ fn practice(w: &World) -> Reply {
                     w.training.pending.iter().filter(|x| x.1.from >= l.monday && x.1.from < l.monday.add(7)).count() as u32
                 ),
                 "fitted": l.fitted,
-                "best": named(&l.best),
-                "worst": named(&l.worst),
-                "battles": l.battles.iter().take(8).map(|&(a, b, x, y)| json!({ "a": link_player(w, a), "b": link_player(w, b), "aw": x, "bw": y })).collect::<Vec<_>>(),
+                "over": over,
+                "best": if over { named(&l.best) } else { Vec::new() },
+                "worst": if over { named(&l.worst) } else { Vec::new() },
+                "battles": if over { l.battles.iter().take(8).map(|&(a, b, x, y)| json!({ "a": link_player(w, a), "b": link_player(w, b), "aw": x, "bw": y })).collect::<Vec<_>>() } else { Vec::new() },
+                "days": days::shown(w, l).map(|d| days::day_json(w, l, d)).collect::<Vec<_>>(),
             })
         })
         .collect();
@@ -1010,6 +1016,7 @@ fn practice(w: &World) -> Reply {
         "projects": projects::summary(w),
         "notes": notes,
         "log": log,
+        "practice_days": days::this_week(w, monday),
         "reports": reports,
         "hurt": hurt,
         "cases": cases,
@@ -1261,7 +1268,7 @@ fn dev(w: &World, id: u32) -> Reply {
     let body = afm_engine::body::body_now(&p.player);
     let sport = (st.tier == Tier::High).then(|| offseason::other_sport(&p.player)).flatten();
     let mut log_lines: Vec<Value> = Vec::new();
-    for l in w.training.log.iter().rev().take(6) {
+    for l in w.training.log.iter().rev().take(6).filter(|l| days::week_over(w, l)) {
         let g = l.best.iter().chain(l.worst.iter()).find(|x| x.0 == id).map(|x| x.1);
         let b: Vec<String> = l
             .battles

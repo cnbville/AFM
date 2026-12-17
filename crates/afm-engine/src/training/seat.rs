@@ -94,6 +94,43 @@ pub struct WeekLog {
     pub worst: Vec<(u32, u8)>,
     /// One-on-one battles: (winner id, loser id, wins, losses).
     pub battles: Vec<(u32, u32, u8, u8)>,
+    /// What each practice gave back (training topic 8): the week's charted
+    /// snaps by the day they were practised, shown when that day's
+    /// practice ends. Empty in a week logged before it.
+    #[serde(default)]
+    pub days: Vec<DayLog>,
+}
+
+/// One practice's charted team snaps: the offense against the defense, the
+/// day's best and worst graders, its one-on-ones and its scrimmage. The
+/// snaps are the week's sample (up to 150 a week) on the days they came
+/// from, so a day's counts are the staff's charted reps, not every rep.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct DayLog {
+    /// Days after the week's Monday.
+    pub day: u8,
+    /// Every team snap charted that day.
+    pub team: DayLine,
+    /// The day's scrimmage periods alone, when it had any.
+    pub scrimmage: Option<DayLine>,
+    /// The day's best and worst graders: (id, grade as the staff see it).
+    pub best: Vec<(u32, u8)>,
+    pub worst: Vec<(u32, u8)>,
+    /// The day's one-on-ones: (winner id, loser id, wins, losses).
+    pub battles: Vec<(u32, u32, u8, u8)>,
+}
+
+/// The offense against the defense on a set of practice snaps.
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct DayLine {
+    pub snaps: u16,
+    /// Snaps the offense stayed on schedule (the game page's 40/60/100 rule).
+    pub won: u16,
+    pub touchdowns: u8,
+    /// Gains of 20 yards or more.
+    pub big: u8,
+    pub takeaways: u8,
+    pub sacks: u8,
 }
 
 /// A practice case as an older file kept it: a week outside the rules
@@ -1950,6 +1987,7 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
         best: Vec::new(),
         worst: Vec::new(),
         battles: Vec::new(),
+        days: Vec::new(),
     };
     if !own_time {
         super::practice::seat_battles(w, &st, &pw, &roles, seed, &mut log);

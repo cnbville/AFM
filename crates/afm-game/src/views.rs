@@ -1057,6 +1057,14 @@ pub fn stopped(w: &World, from: afm_engine::calendar::Moment, filed: &[u64]) -> 
     }
     // Answers to your money (NIL) come as a memo from the collective (`mail/nil.rs`):
     // the Mail rows above carry them.
+    // Each practice that ended since the last stop: what it gave back.
+    for (at, text) in crate::lane_training::days::stop_rows(w, from, now) {
+        rows.push((
+            at,
+            json!({ "t": w.clock_of(at), "k": "Practice", "x": text, "mine": true, "dl": false,
+                "go": { "screen": "training", "args": { "tab": "This week" }, "label": "Report" } }),
+        ));
+    }
     rows.sort_by_key(|x| x.0);
     let total = rows.len();
     // Your own and the deadlines first when the list runs long.
