@@ -104,6 +104,9 @@ pub struct Request {
     /// Thinking for this call, at this effort ("low", "medium", "high"), or
     /// none for thinking off (the default).
     pub think: Option<String>,
+    /// Earlier turns of a real conversation, sent before `user` (which is
+    /// then the newest user turn). Empty: one user turn, as before.
+    pub history: Vec<Turn>,
 }
 
 impl Request {
@@ -118,6 +121,7 @@ impl Request {
             schema: None,
             max_tokens: 512,
             think: None,
+            history: Vec::new(),
         }
     }
 
@@ -147,6 +151,14 @@ impl Request {
     /// thinking counts toward `max_tokens` and is billed as output.
     pub fn think(mut self, effort: &str) -> Request {
         self.think = Some(effort.to_string());
+        self
+    }
+
+    /// The conversation so far, oldest first, sent before `user`. The roles
+    /// must alternate and start with "user" (the API's rule). A turn with
+    /// `cache` set ends a cached block.
+    pub fn history(mut self, history: Vec<Turn>) -> Request {
+        self.history = history;
         self
     }
 
@@ -204,12 +216,14 @@ impl Request {
             Some(_) => json!({ "type": "adaptive" }),
             None => thinking_off(&self.model),
         };
+        let mut messages: Vec<Value> = self.history.iter().map(Turn::message).collect();
+        messages.push(json!({ "role": "user", "content": self.content() }));
         let mut b = json!({
             "model": self.model,
             "max_tokens": self.max_tokens,
             "thinking": thinking,
             "system": [rules],
-            "messages": [{ "role": "user", "content": self.content() }],
+            "messages": messages,
         });
         if let Some(s) = &self.schema {
             b["output_config"] = json!({ "format": { "type": "json_schema", "schema": s } });
@@ -234,6 +248,35 @@ fn thinking_off(model: &str) -> Value {
 
 /// The most cache marks the API takes in one call.
 const MAX_MARKS: usize = 4;
+
+/// One earlier turn of a conversation (`Request::history`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Turn {
+    /// "user" or "assistant".
+    pub role: String,
+    pub text: String,
+    /// Ends a cached block, so a later call that starts with the same turns
+    /// reads them from the cache. The API takes four marks a call in all.
+    pub cache: bool,
+}
+
+impl Turn {
+    pub fn user(text: &str, cache: bool) -> Turn {
+        Turn { role: "user".into(), text: text.into(), cache }
+    }
+
+    pub fn assistant(text: &str) -> Turn {
+        Turn { role: "assistant".into(), text: text.into(), cache: false }
+    }
+
+    fn message(&self) -> Value {
+        let mut block = json!({ "type": "text", "text": self.text });
+        if self.cache {
+            block["cache_control"] = json!({ "type": "ephemeral" });
+        }
+        json!({ "role": self.role, "content": [block] })
+    }
+}
 
 /// One cut in a request's text (`Request::cuts`): a block ends at byte `at`,
 /// and is cached when `cache` is set, so the next call that starts with the
@@ -611,6 +654,21 @@ mod tests {
         );
         assert!(free["output_config"].get("format").is_none());
         assert!(b.pointer("/output_config/effort").is_none(), "thinking stays off unless a call asks");
+    }
+
+    #[test]
+    fn a_conversation_is_sent_as_turns_before_the_newest_line() {
+        let plain = Request::new("mind", "R", "now").body();
+        assert_eq!(plain["messages"].as_array().unwrap().len(), 1);
+        let b = Request::new("mind", "R", "now")
+            .history(vec![Turn::user("picture", true), Turn::assistant("ok"), Turn::user("one", false)])
+            .body();
+        let m = b["messages"].as_array().unwrap();
+        assert_eq!(m.len(), 4);
+        assert_eq!((m[0]["role"].as_str(), m[1]["role"].as_str()), (Some("user"), Some("assistant")));
+        assert_eq!(m[0]["content"][0]["cache_control"]["type"], "ephemeral");
+        assert!(m[1]["content"][0].get("cache_control").is_none());
+        assert_eq!(m[3]["content"], "now");
     }
 
     #[test]

@@ -23,7 +23,9 @@ mod local_server_tests;
 
 use std::sync::{Arc, Mutex};
 
-pub use client::{BASE_URL, Cut, Failure, Key, MODEL, Model, Real, Reply, Request, SCHEMA_TIMEOUT, TIMEOUT, Usage};
+pub use client::{
+    BASE_URL, Cut, Failure, Key, MODEL, Model, Real, Reply, Request, SCHEMA_TIMEOUT, TIMEOUT, Turn, Usage,
+};
 pub use fake::Fake;
 pub use schema::{nullable_enum, schema_problems};
 pub use spend::{CAP_NANO, CAP_USD, MonthBook, Price, Spend, month_now};

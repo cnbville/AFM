@@ -1,0 +1,38 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["line", "note", "decision", "coach_word", "my_word", "claims", "standing", "motive", "came_across"],
+  "properties": {
+    "line": {"type": "string"},
+    "note": {"type": "string"},
+    "decision": {"anyOf": [
+      {"type": "object", "additionalProperties": false, "required": ["move", "terms", "reason"],
+       "properties": {"move": {"type": "string"}, "terms": {"type": "string"}, "reason": {"type": "string"}}},
+      {"type": "null"}]},
+    "coach_word": {"anyOf": [
+      {"type": "object", "additionalProperties": false, "required": ["quote", "terms"],
+       "properties": {"quote": {"type": "string"}, "terms": {"type": "string"}}},
+      {"type": "null"}]},
+    "my_word": {"anyOf": [
+      {"type": "object", "additionalProperties": false, "required": ["terms"],
+       "properties": {"terms": {"type": "string"}}},
+      {"type": "null"}]},
+    "claims": {"type": "array", "items": {"type": "string"}},
+    "standing": {"type": "object", "additionalProperties": false,
+      "required": ["trust", "trust_by", "mood", "mood_by"],
+      "properties": {
+        "trust": {"type": "string", "enum": ["lower", "same", "higher"]},
+        "trust_by": {"type": "string", "enum": ["none", "a little", "clearly", "a lot"]},
+        "mood": {"type": "string", "enum": ["lower", "same", "higher"]},
+        "mood_by": {"type": "string", "enum": ["none", "a little", "clearly", "a lot"]}}},
+    "motive": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+    "came_across": {"type": "object", "additionalProperties": false,
+      "required": ["heat", "language", "aimed_at", "care", "style"],
+      "properties": {
+        "heat": {"type": "string", "enum": ["calm", "firm", "heated"]},
+        "language": {"type": "string", "enum": ["clean", "rough"]},
+        "aimed_at": {"type": "string", "enum": ["the work", "him"]},
+        "care": {"type": "string", "enum": ["none", "some", "clear"]},
+        "style": {"type": "string", "enum": ["told", "asked", "both"]}}}
+  }
+}
