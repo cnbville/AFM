@@ -4,7 +4,7 @@
 
 **What was run.** One AI call a line, the man played whole: his picture in the first (cached) turn, the coach's lines as turns, his own JSON record as his turns, thinking on (Haiku 5.5 at medium effort, Sonnet 5.5 at high). Eight scripted talks, five runs each, 360 lines a model, 40 talks a model. The coach's lines are fixed and do not react to him. The pictures are written by hand in the shape of section 5, not built from a world. Raw replies and every transcript are in the project folder at `afm/mind-measure/` (`tables.md`, `transcripts.md`, one JSON a run).
 
-The measure ran twice. The first run mislabelled his own word as "your word" in the record (my field names), which made 4 false promises and 3 "leaks" that were not his; I renamed the fields (`coach_word`, `my_word`), fixed two checks and a family-talk script that asked him things he had already answered, and ran both models again. The tables below are the second run. Cost of both runs: $0.15 on Haiku, $3.60 on Sonnet.
+The measure ran twice. The first run mislabelled his own word as "your word" in the record (my field names), which made 4 false promises and 3 "leaks" that were not his; I renamed the fields (`coach_word`, `my_word`), fixed two checks and a family-talk script that asked him things he had already answered, and ran both models again. The tables below are the second run. Cost of both runs: $0.15 on Haiku, $3.60 on Sonnet; the reacting-coach test added $0.32.
 
 ## Does he hold a no?
 
@@ -53,7 +53,11 @@ The record (all of section 6, including how you came across) fit every line on b
 
 ## Gaps and what this does not show
 
-1. **Does a reasoned yes arrive when the coach answers him fully?** The coach is scripted, so his follow-up needs (who coaches the corners, tape) were never answered. The measure shows he can say no for good reasons and that an answer moves him; it does not show Sonnet gives the yes. Impact: high. Cain's worry in the design (risk 1) is people-pleasing; the opposite risk (a man who can never be convinced) is the same measure's other half. Needs a coach that reacts (a second model playing the coach, about $1 to $2 for the paired talk).
+1. **Does a reasoned yes arrive when the coach answers him fully?** Measured the same day (`real_mind_react`, Cain's go, $0.32): the same man and picture, but the coach is Haiku with six true facts and three undertakings it may give (first-group reps, a sit-down with the new cornerbacks coach before the window, a straight talk after spring). 5 runs a model, 10 lines each.
+   - **No run ended in a stay, on either model (0 of 10).** Every run moved: trust up (Haiku a little, Sonnet clearly), the coach's undertakings booked on his exact quoted words, and a decision to wait booked with a reason that names the real open thing: "I haven't met the man who will coach me every day" (Sonnet 5 of 5 runs, Haiku 2 of 5; in Haiku's other three he said he was not ready to say stay or go, and booked nothing).
+   - That is a reasoned answer, not a stubborn one: he asked the right questions in order (does he know my tape, do I get first-group reps, who coaches the corners) and each answer moved him. A man with a new position coach unmet and a window nine days away who waits for the meeting is what the design wants ("a stubborn no and a thought-through yes both pass"). But a yes in the same talk never came, because the open thing (the meeting) could not happen inside the talk. Whether he says stay after that meeting is the waiting man's wake (design section 8.4), not this measure.
+   - The coach bot wrapped the talk up by line 7 on its own (pleasantries after), so the last lines say little. A coach who asks for the decision, or a picture with no unmet new coach, would test the yes directly. Not run.
+   - Faults seen again: Haiku invented a name once in 5 runs ("Jaylen"); no false promise; no decision booked for a plain refusal.
 2. Five runs a case show a failure and cannot size a rate. A one-in-twenty problem would not show.
 3. Built pictures: the facts here are hand-written. MT0 proper reads the picture from a save and checks it, and a donor's book and a promise's judging are not run here.
 4. One thought in one message against the same thought in five, the dare, and the rules-breaking deal (design section 18) are not run.
