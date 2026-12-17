@@ -164,7 +164,7 @@ pub(crate) fn practice_end(w: &World, tier: Tier, t: usize, d: Date) -> Moment {
 }
 
 /// When your team's practice on `d` ends, Eastern (5 AM without a seat).
-pub(crate) fn seat_practice_end(w: &World, d: Date) -> Moment {
+pub fn seat_practice_end(w: &World, d: Date) -> Moment {
     let Some((level, t)) = w.seat_team() else { return zone::moment(d, 0) };
     let tier = match level {
         Level::HighSchool => Tier::High,

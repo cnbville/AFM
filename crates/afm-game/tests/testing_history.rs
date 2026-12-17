@@ -72,5 +72,48 @@ fn a_new_coach_inherits_the_teams_testing_and_can_call_his_own() {
     assert_eq!(n["date"].as_str(), Some(day.as_str()), "{n}");
     assert_eq!(n["baseline"], false, "{n}");
     assert_eq!(n["previous"], false, "{n}");
+    practice_days_report(&mut g);
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// What each practice gave back (training topic 8; the hands-on sanity
+/// check's 3.5), on the same career: on to spring practice, each practice
+/// reports on the Training page once it is over, the week's grades wait
+/// for its last practice, and the stop after a practice carries its line.
+fn practice_days_report(g: &mut Game) {
+    let mut x = ok(g, "practice", json!({}));
+    for _ in 0..16 {
+        if !x["practice_days"].as_array().unwrap().is_empty() {
+            break;
+        }
+        ok(g, "holiday", json!({ "days": 7 }));
+        x = ok(g, "practice", json!({}));
+    }
+    let days = x["practice_days"].as_array().unwrap().clone();
+    assert!(!days.is_empty(), "no practice reported by {}", x["monday"]);
+    for d in &days {
+        assert!(d["team"]["snaps"].as_u64().unwrap() > 0, "{d}");
+        assert!(d["periods"].as_array().is_some_and(|p| !p.is_empty()), "{d}");
+    }
+    let week = &x["log"][0];
+    assert_eq!(week["monday"], x["monday"], "{week}");
+    let charted: u64 = week["days"].as_array().unwrap().iter().map(|d| d["team"]["snaps"].as_u64().unwrap()).sum();
+    assert!(charted <= week["snaps"].as_u64().unwrap(), "{week}");
+    if week["over"] == false {
+        assert!(
+            week["best"].as_array().unwrap().is_empty() && week["battles"].as_array().unwrap().is_empty(),
+            "{week}"
+        );
+    }
+    // Play on stop by stop: a practice that ends says what it gave back.
+    let mut seen = None;
+    for _ in 0..60 {
+        let r = ok(g, "continue", json!({ "staff": true }));
+        if let Some(row) = r["items"].as_array().and_then(|v| v.iter().find(|i| i["k"] == "Practice")) {
+            seen = Some(row.clone());
+            break;
+        }
+    }
+    let row = seen.expect("a stop after a practice");
+    assert!(row["x"].as_str().unwrap().starts_with("Practice over:"), "{row}");
 }

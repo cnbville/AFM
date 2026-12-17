@@ -704,7 +704,24 @@ function weekTab(x) {
   const callPick = calls.length ? `<label class="tw-hour" title="The strength staff tests for an hour and the day's training goes. Pick a called day again to take it back."><span class="st-label">Call a testing day</span>${stMenu('class="small" data-act="tr-testday"', [["", called.length ? `Called: ${called.map((c) => c.text).join(", ")}` : "Pick a day (costs its training)"], ...calls.map((c) => [c.day, c.text + (c.called ? " · called, pick to take back" : "")])], "")}</label>` : "";
   const numbers = `<div class="tw-sect"><h2>The strength coach's numbers</h2><span class="muted">${n.date ? `${n.baseline ? "Your staff's baseline" : n.previous ? "The previous staff's testing day" : "Testing day"}, ${esc(n.date)}` : "No testing yet"}${n.next ? ` · next testing day ${esc(n.next)}` : ""} · ${n.date && n.previous && !n.baseline ? "from the team's records" : `from ${esc(x.staff.str ? x.staff.str.name : "the strength staff")}`}${n.older && n.older.length ? ` · ${n.older.length} earlier ${n.older.length === 1 ? "day" : "days"} on each player's Body and testing tab` : ""}</span>${callPick}</div>${twNumbers(x)}`;
   const where = `<div class="tw-sect"><h2>Who's where</h2><span class="muted">Rehab, new arrivals, other sports, study hall</span></div>${twWhere(x)}`;
-  return `<div class="tw">${head}${cards}${breaches}${grid}${prep}${panels}${numbers}${where}</div>${twSide(x, draft, edit)}`;
+  const gave = own ? "" : `<div class="tw-sect"><h2>What each practice gave back</h2><span class="muted">Each practice once it's over: the team periods, who stood out, the one-on-ones, the coaches' notes and who was hurt</span></div>${x.practice_days.length ? x.practice_days.map(trDayReport).join("") : `<div class="panel tw-panel">${stEmpty("", "No practice over yet this week.", "Each one reports here when it ends.")}</div>`}`;
+  return `<div class="tw">${head}${cards}${breaches}${grid}${gave}${prep}${panels}${numbers}${where}</div>${twSide(x, draft, edit)}`;
+}
+// One practice's report (training topic 8, "read its summary"). The snaps
+// are the ones your staff charted, a sample of the day's team reps.
+function trDayReport(r) {
+  const line = (t) => `${t.snaps} charted team ${t.snaps === 1 ? "snap" : "snaps"} · ${esc(t.verdict)} · offense on schedule ${t.pct}% · ${t.touchdowns} TD · ${t.big} of 20+ yards · ${t.takeaways} ${t.takeaways === 1 ? "takeaway" : "takeaways"} · ${t.sacks} ${t.sacks === 1 ? "sack" : "sacks"}`;
+  const periods = r.periods.map((p) => `${esc(p.label)} ${p.min}`).join(" · ");
+  const graders = (v) => v.map((b) => `<div class="item"><span class="when">${b.grade}</span><span>${rich(b.link)}</span></div>`).join("");
+  const stood = graders(r.best) + (r.worst.length ? `<div class="st-label">Had a hard day</div>${graders(r.worst)}` : "");
+  const fights = r.battles.map((b) => `<div class="item story"><span>${rich(b.a)} <b>${b.aw}-${b.bw}</b> ${rich(b.b)}</span></div>`).join("");
+  const notes = r.notes.map((n) => `<div class="item story"><span>${rich(n)}</span></div>`).join("");
+  const hurt = r.hurt.map((h) => `<div class="item"><span>${rich(h.link)}: ${esc(h.what)} · back about ${esc(h.until)}</span></div>`).join("");
+  return `<div class="panel warm"><h2>${esc(r.weekday)}${r.today ? " · today" : ""} <small>${esc(r.date)} · ${r.minutes} min on the field${periods ? ` · ${periods}` : ""}</small></h2>
+    <p class="sub">${line(r.team)}</p>${r.scrimmage ? `<p class="sub"><b>Scrimmage</b> ${line(r.scrimmage)}</p>` : ""}
+    <div class="grid2"><div><div class="st-label">Stood out</div><div class="items">${stood || stEmpty("", "Too few reps to grade.")}</div></div>
+    <div><div class="st-label">One-on-ones</div><div class="items">${fights || stEmpty("", "No one-on-one with three reps or more.")}</div></div></div>
+    ${notes ? `<div class="st-label">The coaches</div><div class="items">${notes}</div>` : ""}${hurt ? `<div class="st-label">Hurt</div><div class="items">${hurt}</div>` : ""}</div>`;
 }
 function playersTab(x) {
   const cols = [
@@ -762,9 +779,10 @@ function yearTab(x) {
     <div class="panel warm"><h2>Each day's rule this week</h2><div class="items">${x.days.map((d) => `<div class="item"><span class="when">${esc(d.weekday.slice(0, 3))}</span><span>${esc(d.rule || "No rule")}${d.allowed.coaches ? ` <small class="muted">· up to ${esc(d.allowed.gear)}, ${esc(d.allowed.contact)}${d.allowed.day_min ? `, ${d.allowed.day_min} min` : ""}</small>` : ""}</span></div>`).join("")}</div></div></div>`;
 }
 function reportsTab(x) {
+  const days = (l) => (l.days.length ? `<div class="st-label">Each practice</div><div class="items">${l.days.map((r) => `<div class="item"><span class="when">${esc(r.weekday.slice(0, 3))}</span><span>${r.team.snaps} snaps · ${esc(r.team.verdict)}${r.scrimmage ? ` · scrimmage: ${r.scrimmage.touchdowns} TD, ${r.scrimmage.takeaways} takeaways` : ""}${r.best.length ? ` · ${rich(r.best[0].link)} stood out (${r.best[0].grade})` : ""}</span></div>`).join("")}</div>` : "");
   const log = x.log.map((l) => `<div class="panel warm"><h2>Week of ${esc(l.monday)} <small>${esc(l.block || "")} · ${trPlural(l.practices, "practice")} · ${l.minutes} min on the field · ${l.snaps} team snaps${l.injuries ? ` · ${l.injuries} hurt` : ""}</small></h2>
-    <div class="grid2"><div><div class="st-label">Best practice grades</div><div class="items">${l.best.map((b) => `<div class="item"><span class="when">${b.grade}</span><span>${rich(b.link)}</span></div>`).join("") || stEmpty("", "No grades.")}</div></div>
-    <div><div class="st-label">Battles</div><div class="items">${l.battles.map((b) => `<div class="item story"><span>${rich(b.a)} <b>${b.aw}-${b.bw}</b> ${rich(b.b)}</span></div>`).join("") || stEmpty("", "No battles this week.")}</div></div></div></div>`).join("");
+    ${l.over ? `<div class="grid2"><div><div class="st-label">Best practice grades</div><div class="items">${l.best.map((b) => `<div class="item"><span class="when">${b.grade}</span><span>${rich(b.link)}</span></div>`).join("") || stEmpty("", "No grades.")}</div></div>
+    <div><div class="st-label">Battles</div><div class="items">${l.battles.map((b) => `<div class="item story"><span>${rich(b.a)} <b>${b.aw}-${b.bw}</b> ${rich(b.b)}</span></div>`).join("") || stEmpty("", "No battles this week.")}</div></div></div>` : `<p class="sub">The week's grades and battles come in after its last practice.</p>`}${days(l)}</div>`).join("");
   const reports = x.reports.map((r) => `<div class="panel warm"><h2>${esc(r.block)} report <small>${esc(r.date)}</small></h2><div class="items">${r.lines.map(([a, b]) => `<div class="item"><span class="when">${esc(a)}</span><span>${rich(b)}</span></div>`).join("")}</div></div>`).join("");
   const hurt = x.hurt.length ? `<div class="panel warm"><h2>Hurt in practice and off the field <small>${x.hurt.length}</small></h2><div class="items">${x.hurt.map((h) => `<div class="item"><span class="when">${esc(h.from)}</span><span>${rich(h.link)}: ${esc(h.what)}${h.how && h.how !== h.what ? ` <small class="muted">(${esc(h.how)})</small>` : ""} · back about ${esc(h.until)}</span></div>`).join("")}</div></div>` : "";
   const cases = x.cases.length ? `<div class="panel tr-breach"><h2>Rule cases <small>practice outside the rules that came out</small></h2><div class="items">${x.cases.map((c) => `<div class="item"><span class="when">${esc(c.date)}</span><span><b>${esc(c.what)}</b> ${esc(c.how)}. ${esc(c.penalty)}</span></div>`).join("")}</div></div>` : "";

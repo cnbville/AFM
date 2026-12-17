@@ -25,29 +25,49 @@ use std::collections::{HashMap, HashSet};
 /// The week's live team snaps: (kind, who, situation, snaps). Walkthrough
 /// tempo is mental work, not a rep against a defense.
 pub fn team_snaps(wk: &Week) -> Vec<(Kind, Who, u8, f32)> {
+    snaps_by_day(wk).0
+}
+
+/// The week's live team snaps as `team_snaps` gives them, with each entry's
+/// snaps day by day (Monday first): what each practice put in.
+pub fn snaps_by_day(wk: &Week) -> (Vec<(Kind, Who, u8, f32)>, Vec<[f32; 7]>) {
     let mut out: Vec<(Kind, Who, u8, f32)> = Vec::new();
-    for d in &wk.days {
+    let mut days: Vec<[f32; 7]> = Vec::new();
+    let mut add = |out: &mut Vec<(Kind, Who, u8, f32)>, key: (Kind, Who, u8), young: bool, k: usize, n: f32| {
+        let at = if young {
+            out.iter().position(|x| x.0 == Kind::Young)
+        } else {
+            out.iter().position(|x| x.0 == key.0 && x.1 == key.1 && x.2 == key.2)
+        };
+        match at {
+            Some(j) => {
+                out[j].3 += n;
+                days[j][k] += n;
+            }
+            None => {
+                out.push((key.0, key.1, key.2, n));
+                let mut d = [0.0; 7];
+                d[k] = n;
+                days.push(d);
+            }
+        }
+    };
+    for (k, d) in wk.days.iter().enumerate() {
         for p in &d.periods {
             if !p.kind.offense_against_defense() || p.tempo == Tempo::Walk {
                 continue;
             }
             let n = p.min as f32 * p.kind.snaps_per_min() as f32 * if p.tempo == Tempo::Fast { 1.25 } else { 1.0 };
             let what = if p.kind == Kind::Situations || p.kind == Kind::Team { p.what } else { 0 };
-            match out.iter_mut().find(|x| x.0 == p.kind && x.1 == p.who && x.2 == what) {
-                Some(x) => x.3 += n,
-                None => out.push((p.kind, p.who, what, n)),
-            }
+            add(&mut out, (p.kind, p.who, what), false, k, n);
         }
         // The young players' period runs as twos against twos.
         for p in d.periods.iter().filter(|p| p.kind == Kind::Young && p.tempo != Tempo::Walk) {
             let n = p.min as f32 * p.kind.snaps_per_min() as f32;
-            match out.iter_mut().find(|x| x.0 == Kind::Young) {
-                Some(x) => x.3 += n,
-                None => out.push((Kind::Young, Who::Young, 0, n)),
-            }
+            add(&mut out, (Kind::Young, Who::Young, 0), true, k, n);
         }
     }
-    out
+    (out, days)
 }
 
 /// All the week's live team snaps.
@@ -119,16 +139,17 @@ enum Unit {
     Young,
 }
 
-/// The snaps for each unit, `cap` in all, spread by the week's periods.
-fn plan_snaps(snaps: &[(Kind, Who, u8, f32)], cap: usize, seed: u64) -> Vec<(Unit, Vec<PracticeSnap>)> {
+/// The snaps for each unit, `cap` in all, spread by the week's periods,
+/// each with the entry of `snaps` it came from.
+fn plan_snaps(snaps: &[(Kind, Who, u8, f32)], cap: usize, seed: u64) -> Vec<(Unit, Vec<PracticeSnap>, Vec<u16>)> {
     let all = total(snaps);
     if all <= 0.0 || cap == 0 {
         return Vec::new();
     }
     let scale = (cap as f32 / all).min(1.0);
     let mut rng = Rng::new(seed as u32 ^ 0xBA77);
-    let mut out: Vec<(Unit, Vec<PracticeSnap>)> = Vec::new();
-    for &(kind, who, what, n) in snaps {
+    let mut out: Vec<(Unit, Vec<PracticeSnap>, Vec<u16>)> = Vec::new();
+    for (j, &(kind, who, what, n)) in snaps.iter().enumerate() {
         let n = (n * scale).round() as usize;
         // Ones and twos split a period everyone works: about three of
         // every five reps go to the ones (proposed, not confirmed).
@@ -154,9 +175,13 @@ fn plan_snaps(snaps: &[(Kind, Who, u8, f32)], cap: usize, seed: u64) -> Vec<(Uni
                     PracticeSnap { down, togo, yardline_100: yl, half_left: half, run }
                 })
                 .collect();
+            let tags = vec![j as u16; list.len()];
             match out.iter_mut().find(|x| x.0 == unit) {
-                Some(x) => x.1.extend(list),
-                None => out.push((unit, list)),
+                Some(x) => {
+                    x.1.extend(list);
+                    x.2.extend(tags);
+                }
+                None => out.push((unit, list, tags)),
             }
         }
     }
@@ -169,6 +194,9 @@ fn plan_snaps(snaps: &[(Kind, Who, u8, f32)], cap: usize, seed: u64) -> Vec<(Uni
 pub struct Battles {
     pub lines: HashMap<u32, (f64, u32)>,
     pub plays: Vec<PlayRecord>,
+    /// Beside each kept play: its unit (0 ones, 1 twos, 2 young) and the
+    /// entry of the week's snaps it came from (`snaps_by_day`).
+    pub tags: Vec<(u8, u16)>,
     pub snaps: u32,
     /// Growth from results, item 16 (behind its switch): each man's
     /// practice evidence, at `PRACTICE_RESULTS` of a game snap, a sampled
@@ -207,7 +235,7 @@ pub fn run(
     let mut out = Battles::default();
     // A sampled snap stands for the week's snaps it samples.
     let stand = if cap == 0 { 1.0 } else { (total(snaps) as f64 / cap as f64).max(1.0) };
-    for (unit, list) in plan_snaps(snaps, cap, seed) {
+    for (unit, list, tags) in plan_snaps(snaps, cap, seed) {
         let owned;
         let side: &GameTeam = match unit {
             Unit::Ones => team,
@@ -247,6 +275,9 @@ pub fn run(
                     }
                 }
             }
+        }
+        if keep_plays {
+            out.tags.extend(tags.iter().map(|&j| (unit as u8, j)));
         }
         absorb(&mut out, stats, keep_plays);
     }
@@ -372,12 +403,118 @@ pub(crate) fn seat_battles(
     log.best = enough.iter().take(5).map(|x| (x.0, x.1)).collect();
     log.worst = enough.iter().rev().take(5).map(|x| (x.0, x.1)).collect();
     log.battles = battles(&b.plays);
+    log.days = day_logs(w, level, &pw.week, &b, &by_id);
     design_reads(w, &team, level, pw, seed);
+}
+
+/// Each charted snap's day (0 Monday; `u8::MAX` for none): the snaps of
+/// one entry and unit, in the order they ran, dealt to its days by their
+/// share of its reps.
+pub fn deal_days(tags: &[(u8, u16)], by_day: &[[f32; 7]]) -> Vec<u8> {
+    let mut day_of = vec![u8::MAX; tags.len()];
+    let mut groups: Vec<((u8, u16), Vec<usize>)> = Vec::new();
+    for (k, &t) in tags.iter().enumerate() {
+        match groups.iter_mut().find(|g| g.0 == t) {
+            Some(g) => g.1.push(k),
+            None => groups.push((t, vec![k])),
+        }
+    }
+    for ((_, j), list) in &groups {
+        let Some(shares) = by_day.get(*j as usize) else { continue };
+        let all: f32 = shares.iter().sum();
+        if all <= 0.0 {
+            continue;
+        }
+        let (mut cum, mut from) = (0.0f32, 0usize);
+        for (d, &s) in shares.iter().enumerate() {
+            cum += s;
+            let to =
+                if d == 6 { list.len() } else { (((list.len() as f32) * cum / all).round() as usize).min(list.len()) };
+            for &k in &list[from.min(to)..to] {
+                day_of[k] = d as u8;
+            }
+            from = from.max(to);
+        }
+    }
+    day_of
+}
+
+/// What each practice gave back (topic 8, "read its summary"): the week's
+/// charted snaps go back to the days they were practised. Each entry of
+/// the week's snaps runs as one draw across its days, so its snaps are
+/// dealt to those days by their share of its reps, unit by unit, in the
+/// order they ran. Only reads what the week already played: the grades,
+/// the depth chart and growth are the week's, as before.
+fn day_logs(w: &World, level: Level, wk: &Week, b: &Battles, by_id: &HashMap<u32, usize>) -> Vec<super::seat::DayLog> {
+    use super::seat::{DayLine, DayLog};
+    if b.tags.len() != b.plays.len() || b.plays.is_empty() {
+        return Vec::new();
+    }
+    let (snaps, by_day) = snaps_by_day(wk);
+    let day_of = deal_days(&b.tags, &by_day);
+    let line = |plays: &[&PlayRecord]| DayLine {
+        snaps: plays.len().min(u16::MAX as usize) as u16,
+        won: plays.iter().filter(|r| r.on_schedule()).count() as u16,
+        touchdowns: plays.iter().filter(|r| r.touchdown && !r.turnover).count().min(255) as u8,
+        big: plays.iter().filter(|r| r.yards >= 20.0).count().min(255) as u8,
+        takeaways: plays.iter().filter(|r| r.turnover).count().min(255) as u8,
+        sacks: plays.iter().filter(|r| r.kind == crate::game::stats::PlayType::Sack).count().min(255) as u8,
+    };
+    let mut out = Vec::new();
+    for d in 0..7u8 {
+        let idx: Vec<usize> = (0..b.plays.len()).filter(|&k| day_of[k] == d).collect();
+        if idx.is_empty() {
+            continue;
+        }
+        let plays: Vec<&PlayRecord> = idx.iter().map(|&k| &b.plays[k]).collect();
+        let scrim: Vec<&PlayRecord> = idx
+            .iter()
+            .filter(|&&k| snaps.get(b.tags[k].1 as usize).is_some_and(|x| x.0 == Kind::Scrimmage))
+            .map(|&k| &b.plays[k])
+            .collect();
+        // The day's grades, made the way the week's are.
+        let mut stats = GameStats { level: Some(level), ..Default::default() };
+        for r in &plays {
+            stats.book(r);
+        }
+        let mut sums: HashMap<u32, (f64, u32)> = HashMap::new();
+        for side in &stats.players {
+            for (&id, l) in side {
+                if l.graded > 0 {
+                    let e = sums.entry(id).or_insert((0.0, 0));
+                    e.0 += l.grade_sum;
+                    e.1 += l.graded;
+                }
+            }
+        }
+        let mut graded: Vec<(u32, u8)> = sums
+            .into_iter()
+            .filter(|x| x.1.1 >= 4)
+            .filter_map(|(id, (sum, n))| {
+                let p = &w.people[*by_id.get(&id)?];
+                Some((id, seen(grade(sum, n), &p.player, p.mood).round() as u8))
+            })
+            .collect();
+        graded.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+        let mut fights = battles(plays.iter().copied());
+        fights.truncate(6);
+        let best: Vec<(u32, u8)> = graded.iter().take(3).copied().collect();
+        let worst: Vec<(u32, u8)> = graded.iter().rev().take(3).filter(|x| !best.contains(x)).copied().collect();
+        out.push(DayLog {
+            day: d,
+            team: line(&plays),
+            scrimmage: (!scrim.is_empty()).then(|| line(&scrim)),
+            best,
+            worst,
+            battles: fights,
+        });
+    }
+    out
 }
 
 /// The one-on-ones of the week's snaps: blocker against rusher, receiver
 /// against his man. (a, b, a's wins, b's wins), the most-repped first.
-pub fn battles(plays: &[PlayRecord]) -> Vec<(u32, u32, u8, u8)> {
+pub fn battles<'a>(plays: impl IntoIterator<Item = &'a PlayRecord>) -> Vec<(u32, u32, u8, u8)> {
     let mut m: HashMap<(u32, u32), (u32, u32)> = HashMap::new();
     let mut add = |win: u32, lose: u32| {
         let (k, first) = if win < lose { ((win, lose), true) } else { ((lose, win), false) };
