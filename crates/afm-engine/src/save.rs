@@ -93,6 +93,10 @@ pub struct WorldMeta {
     /// day it was first turned on. Load game shows it as a badge.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sandbox: Option<String>,
+    /// A career that ever used the in-game editor (Settings, a test tool):
+    /// the day it was first turned on. Load game shows it as a badge.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub edited: Option<String>,
     /// The writer's `CODE_TIME`: a game that can't read this world
     /// compares it with its own to tell a newer game's world from a
     /// damaged one. None in files written before it (2026-11-15).
@@ -209,6 +213,7 @@ pub fn write_world(
         card,
         no_fire: w.career.as_ref().and_then(|c| c.no_fire_since).map(|d| d.to_string()),
         sandbox: w.career.as_ref().and_then(|c| c.sandbox.since).map(|d| d.to_string()),
+        edited: w.career.as_ref().and_then(|c| c.editor.since).map(|d| d.to_string()),
         code: CODE_TIME.map(str::to_string),
     };
     // The parts in table order; the biggest single parts come first, so

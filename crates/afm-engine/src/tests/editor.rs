@@ -1,0 +1,179 @@
+//! The in-game editor (Cain 2026-12-17): off until you turn it on, every
+//! edit takes and logs, a skill typed over its ceiling lifts the ceiling
+//! and limit with it (unless kept), and Undo puts every value back exactly.
+
+use super::legacy::seat;
+use crate::attributes::Attr;
+use crate::world::editor;
+use crate::world::pro::{ProCareer, Status};
+use crate::world::{Stage, World};
+use serde_json::json;
+
+fn boy() -> (World, usize, u32) {
+    let mut w = seat("college");
+    w.add_class_aged(16);
+    let k = (0..w.people.len()).find(|&i| w.people[i].stage == Stage::HighSchool).expect("a boy");
+    let id = w.people[k].player.id;
+    (w, k, id)
+}
+
+fn edits(list: &[(&str, serde_json::Value)]) -> Vec<(String, serde_json::Value)> {
+    list.iter().map(|(k, v)| (k.to_string(), v.clone())).collect()
+}
+
+#[test]
+fn it_is_off_until_you_turn_it_on_and_marks_the_career_then() {
+    let (mut w, _, id) = boy();
+    assert!(!w.editor_on());
+    assert!(editor::apply(&mut w, id, &edits(&[("a.speed", json!(99.0))]), false).is_err());
+    assert!(w.career.as_ref().unwrap().editor.since.is_none());
+    w.set_editor(true);
+    assert!(w.editor_on());
+    assert!(w.career.as_ref().unwrap().editor.since.is_some(), "marked for good");
+    w.set_editor(false);
+    assert!(!w.editor_on());
+    assert!(w.career.as_ref().unwrap().editor.since.is_some(), "the mark stays");
+}
+
+#[test]
+fn a_skill_typed_over_its_ceiling_lifts_the_ceiling_and_limit_and_undo_gives_it_all_back() {
+    let (mut w, k, id) = boy();
+    w.set_editor(true);
+    let before = w.people[k].player.clone();
+    let lim_before = crate::progression::limit(&before, Attr::ManCoverage).unwrap();
+    let e = editor::apply(
+        &mut w,
+        id,
+        &edits(&[
+            ("a.speed", json!(99.0)),
+            ("a.manCoverage", json!(130.0)),
+            ("n.0", json!(20.0)),
+            ("t.ego", json!(3.0)),
+            ("h.consistency", json!(20.0)),
+        ]),
+        false,
+    )
+    .unwrap();
+    let pl = &w.people[k].player;
+    assert_eq!(pl.attributes.get(Attr::Speed), 99.0);
+    assert!(pl.ceilings.get(Attr::Speed) >= 99.0, "the ceiling goes up with him");
+    assert_eq!(pl.attributes.get(Attr::ManCoverage), 130.0);
+    assert!(pl.ceilings.get(Attr::ManCoverage) >= 130.0);
+    let lim = crate::progression::limit(pl, Attr::ManCoverage).unwrap();
+    assert!(lim >= 130.0 && lim > lim_before, "the limit goes up too: {lim} against {lim_before}");
+    assert_eq!(pl.tend.v[0], 20.0);
+    assert_eq!(pl.personality.traits.ego, 3);
+    assert_eq!(pl.game.consistency, 20.0);
+    assert!(e.changes.len() >= 7, "the raises are logged beside what you typed");
+    assert_eq!(w.career.as_ref().unwrap().editor.log.len(), 1);
+
+    editor::undo(&mut w, e.n).unwrap();
+    let pl = &w.people[k].player;
+    assert_eq!(pl.attributes, before.attributes);
+    assert_eq!(pl.ceilings, before.ceilings);
+    assert_eq!(pl.prog.over, before.prog.over, "the limit's own part is back to the byte");
+    assert_eq!(pl.tend.v, before.tend.v);
+    assert_eq!(pl.personality.traits.ego, before.personality.traits.ego);
+    assert_eq!(pl.game.consistency, before.game.consistency);
+    assert!(w.career.as_ref().unwrap().editor.log[0].undone);
+    assert!(editor::undo(&mut w, e.n).is_err(), "an undone edit is undone once");
+}
+
+#[test]
+fn keep_leaves_the_ceiling_and_limit_where_they_are() {
+    let (mut w, k, id) = boy();
+    w.set_editor(true);
+    w.people[k].player.attributes.set(Attr::Speed, 40.0);
+    w.people[k].player.ceilings.set(Attr::Speed, 60.0);
+    let e = editor::apply(&mut w, id, &edits(&[("a.speed", json!(99.0))]), true).unwrap();
+    assert_eq!(e.changes.len(), 1);
+    assert_eq!(w.people[k].player.ceilings.get(Attr::Speed), 60.0);
+}
+
+#[test]
+fn a_bad_key_or_value_changes_nothing() {
+    let (mut w, k, id) = boy();
+    w.set_editor(true);
+    let before = w.people[k].player.attributes;
+    let same = before.get(Attr::Speed);
+    assert!(editor::apply(&mut w, id, &edits(&[("a.speed", json!(99.0)), ("a.nonsense", json!(5.0))]), false).is_err());
+    assert!(editor::apply(&mut w, id, &edits(&[("a.speed", json!("fast"))]), false).is_err());
+    assert!(editor::apply(&mut w, id, &edits(&[("x.position", json!("Quarterbackish"))]), false).is_err());
+    assert!(editor::apply(&mut w, id, &edits(&[("a.speed", json!(same))]), false).is_err(), "nothing changed");
+    assert_eq!(w.people[k].player.attributes, before);
+    assert!(w.career.as_ref().unwrap().editor.log.is_empty());
+    // Numbers are held to their range.
+    editor::apply(&mut w, id, &edits(&[("a.speed", json!(900.0))]), false).unwrap();
+    assert_eq!(w.people[k].player.attributes.get(Attr::Speed), crate::attributes::RATING_BOUND);
+}
+
+#[test]
+fn position_and_age_move_and_come_back() {
+    let (mut w, k, id) = boy();
+    w.set_editor(true);
+    let (pos, age, born) = (w.people[k].player.position, w.people[k].age_on(w.today), w.people[k].born);
+    let to = if pos.name() == "QB" { "WR" } else { "QB" };
+    let e = editor::apply(&mut w, id, &edits(&[("x.position", json!(to)), ("x.age", json!((age + 2) as f64))]), false)
+        .unwrap();
+    assert_eq!(w.people[k].player.position.name(), to);
+    assert_eq!(w.people[k].age_on(w.today), age + 2);
+    editor::undo(&mut w, e.n).unwrap();
+    assert_eq!(w.people[k].player.position, pos);
+    assert_eq!(w.people[k].age_on(w.today), age);
+    let _ = born;
+}
+
+#[test]
+fn a_contract_is_rebuilt_from_its_terms_and_put_back() {
+    let (mut w, k, id) = boy();
+    w.set_editor(true);
+    // No club, no contract to edit.
+    let t = json!({ "years": 4, "apy": 30_000_000.0, "bonus_share": 0.25, "guarantee_share": 0.3, "no_trade": true });
+    assert!(editor::apply(&mut w, id, &edits(&[("contract", t.clone())]), false).is_err());
+    let year = w.year;
+    w.people[k].pro = Some(Box::new(ProCareer::new(Some(0), Status::Roster, year)));
+    let e = editor::apply(&mut w, id, &edits(&[("contract", t)]), false).unwrap();
+    let c = w.people[k].pro.as_ref().unwrap().contract.clone().unwrap();
+    assert_eq!(c.real_years(), 4);
+    assert!((c.apy() - 30_000_000.0).abs() < 1.0, "{}", c.apy());
+    assert!(c.no_trade && (c.signing_bonus - 30_000_000.0).abs() < 1.0, "a quarter of 120 million is the bonus");
+    let v = editor::view(&w, id).unwrap();
+    assert_eq!(v["contract"]["terms"]["years"], 4);
+    editor::undo(&mut w, e.n).unwrap();
+    assert!(w.people[k].pro.as_ref().unwrap().contract.is_none());
+}
+
+#[test]
+fn a_nil_deal_is_set_and_put_back() {
+    let (mut w, k, id) = boy();
+    w.set_editor(true);
+    let j = w.seat.and_then(|s| s.program).unwrap();
+    w.people[k].stage = Stage::College;
+    w.people[k].college = Some(j);
+    assert!(w.people[k].cal.more.nil_deal.is_none());
+    let e = editor::apply(&mut w, id, &edits(&[("nil", json!({ "amount": 750_000.0, "years": 3 }))]), false).unwrap();
+    let d = w.people[k].cal.more.nil_deal.unwrap();
+    assert_eq!(d.amount, 750_000.0);
+    assert_eq!(d.years_left(), 3);
+    editor::undo(&mut w, e.n).unwrap();
+    assert!(w.people[k].cal.more.nil_deal.is_none());
+    // 0 takes a deal away.
+    editor::apply(&mut w, id, &edits(&[("nil", json!({ "amount": 500_000.0, "years": 1 }))]), false).unwrap();
+    editor::apply(&mut w, id, &edits(&[("nil", json!({ "amount": 0.0, "years": 1 }))]), false).unwrap();
+    assert!(w.people[k].cal.more.nil_deal.is_none());
+}
+
+#[test]
+fn the_view_has_every_skill_and_a_limit_on_the_seventeen() {
+    let (mut w, _, id) = boy();
+    w.set_editor(true);
+    let v = editor::view(&w, id).unwrap();
+    let skills = v["skills"].as_array().unwrap();
+    assert_eq!(skills.len(), crate::attributes::ATTRIBUTE_COUNT);
+    assert_eq!(skills.iter().filter(|s| !s["limit"].is_null()).count(), crate::progression::LIMITED_COUNT);
+    for g in v["groups"].as_array().unwrap() {
+        for f in g["fields"].as_array().unwrap() {
+            assert!(f["min"].as_f64().unwrap() < f["max"].as_f64().unwrap(), "{f}");
+        }
+    }
+}

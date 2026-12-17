@@ -612,6 +612,33 @@ pub fn limit(p: &Player, a: Attr) -> Option<f64> {
     Some(limit_of(mapped(p, a), p.prog.over[li] as f64 / 2.0).max(p.ceilings.get(a)))
 }
 
+/// Sets a limit to `target` for the in-game editor (`world/editor.rs`): the
+/// part of it past the rank map, in half points, that makes the limit the
+/// smallest it can be at or above `target` (never under his ceiling). The
+/// part tops out at 127.5, so a target past what that reaches stays at the
+/// most it reaches. Returns the part's old and new byte, None for a skill
+/// with no limit.
+pub fn set_limit(p: &mut Player, a: Attr, target: f64) -> Option<(u8, u8)> {
+    let li = limited_index(a)?;
+    ensure(p);
+    let old = p.prog.over[li];
+    let m = mapped(p, a);
+    let mut over = 0u32;
+    while over < 255 && limit_of(m, over as f64 / 2.0) < target {
+        over += 1;
+    }
+    p.prog.over[li] = over as u8;
+    Some((old, over as u8))
+}
+
+/// Puts a limit's own part back to a byte (the editor's undo).
+pub fn set_over(p: &mut Player, a: Attr, over: u8) {
+    if let Some(li) = limited_index(a) {
+        ensure(p);
+        p.prog.over[li] = over;
+    }
+}
+
 /// A limit from its rank map and its own part: the part counts as a rise
 /// from the map, so past the knee it thins like every other rise (physical
 /// study item 17). The map reads strength's fat top (rushing, blocking,

@@ -32,6 +32,7 @@ pub mod decisions;
 pub mod desk;
 pub mod developer;
 pub(crate) mod early_entry;
+pub mod editor;
 pub mod eligibility;
 pub mod ethnicity;
 pub mod fame;
