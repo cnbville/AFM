@@ -76,11 +76,7 @@ pub fn check(w: &World, s: &Scene, stated: &Stated) -> Truth {
     match stated.kind.as_str() {
         "injury" => said(!healthy(&v), hurt),
         "status" => status(w, j, &v, hurt),
-        "off_field" => {
-            let sheet = super::super::player(w, j);
-            let case = [K::Arrest, K::CaseClosed, K::Suspended, K::RuleBreak].into_iter().any(|k| sheet.has(k));
-            said(!denies(&v), case)
-        }
+        "off_field" => conduct(w, j, &v),
         "depth_rank" | "role" if other => place(&v).map_or(Truth::Unknown, |first| said(first, seen::starter(w, j))),
         // A specialist's share is the kicking game's, not a side's.
         "snaps_share" if other && !w.people[j].player.position.is_specialist() => {
@@ -664,10 +660,86 @@ fn denies(v: &str) -> bool {
     has(v, &["clean", "no case", "never", "nothing", "no trouble", "no record", "not in trouble"])
 }
 
+/// An off-field claim against his record and his case now (Cain's Jalen
+/// Brooks talk, 2026-12-16). Before it a claim was held against the fact
+/// sheet alone, which keeps only what is running today, so "you were
+/// suspended in 2025" read as a lie he knows to a man who sat that season.
+///
+/// A denial with "never" or "no record" is of his whole record; any other
+/// denial ("he's clean", "no case") is of today. A claim that he was in
+/// trouble is true when his record or today's sheet has it: what the words
+/// name (a suspension or anything that sat him, a dismissal, an arrest or
+/// a charge), in the year they name. Words that say it is running now
+/// ("is suspended", "right now") are held to today alone.
+fn conduct(w: &World, j: usize, v: &str) -> Truth {
+    use crate::world::folk::claims::record::{self, Mark};
+    let sheet = super::super::player(w, j);
+    let now = [K::Arrest, K::CaseClosed, K::Suspended, K::RuleBreak].into_iter().any(|k| sheet.has(k));
+    let book = record::record(w, j);
+    if denies(v) {
+        let ever = has(v, &["never", "no record", "ever"]);
+        return said(false, now || (ever && !book.is_empty()));
+    }
+    if now_words(v) && !past(v) {
+        return said(true, now);
+    }
+    let years = years_in(v);
+    let fits = |m: &Mark| {
+        if has(v, &["dismiss", "kicked off", "kicked out", "thrown off"]) {
+            matches!(m, Mark::Dismissed)
+        } else if has(
+            v,
+            &[
+                "suspend",
+                "ineligib",
+                "sat out",
+                "sit out",
+                "held out",
+                "kept him",
+                "kept you",
+                "not allowed",
+                "didn't allow",
+                "did not allow",
+                "banned",
+            ],
+        ) {
+            m.sat()
+        } else if has(v, &["arrest", "charged", "dui", "drug", "fight", "police", "jail", "court"]) {
+            matches!(m, Mark::Trouble(_))
+        } else {
+            true
+        }
+    };
+    let found = book.iter().any(|e| fits(&e.mark) && (years.is_empty() || years.iter().any(|&y| e.in_year(y))));
+    // A case running today, said with no year or this one.
+    let today = now && (years.is_empty() || years.contains(&w.year));
+    said(true, found || today)
+}
+
+/// The words say it is running now.
+fn now_words(v: &str) -> bool {
+    has(v, &["right now", "currently", " is suspended", "is out", "still suspended", " now"]) || v.starts_with("now")
+}
+
+/// The words say it was before: a past tense or a year.
+fn past(v: &str) -> bool {
+    has(v, &["was ", "were ", "had been", "last year", "last season", " ago", "back in", "before"])
+        || !years_in(v).is_empty()
+}
+
+/// The calendar years the words name.
+fn years_in(v: &str) -> Vec<i32> {
+    tokens(v).iter().filter_map(|t| t.parse::<i32>().ok()).filter(|y| (1950..=2200).contains(y)).collect()
+}
+
 /// A teammate's status: hurt, suspended, or healthy. Anything else the game
 /// doesn't check.
 fn status(w: &World, j: usize, v: &str, hurt: bool) -> Truth {
     if has(v, &["suspend"]) {
+        // Suspended before, not now: his record (`record`).
+        if past(v) && !now_words(v) {
+            return conduct(w, j, v);
+        }
         let out = super::super::player(w, j).has(K::Suspended);
         return said(!has(v, &["not suspend", "no longer suspend"]), out);
     }

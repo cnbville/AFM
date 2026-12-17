@@ -403,3 +403,54 @@ fn a_typed_promise_is_judged_on_its_day_in_a_save_loaded_with_no_key() {
     assert_eq!(early.folk.promises[k2].kept, None, "not before its day");
     let _ = (trust, Kind::OneOnOne);
 }
+
+/// Cain's Jalen Brooks talk (2026-12-16): a season he sat in the past is on
+/// his record. Told "you were suspended in 2025", the check reads it true,
+/// not a lie he knows; a wrong year or "you've never been in trouble" reads
+/// false; with nothing running today, "you're suspended right now" reads
+/// false; and his card's standing carries the record so the voice never
+/// denies it. A clean man's "never been in trouble" stays true.
+#[test]
+fn a_season_he_sat_is_on_his_record() {
+    use crate::calendar::Date;
+    use crate::world::folk::claims::record::{self, Mark};
+    let mut w = seat("college");
+    let (i, him) = yours(&mut w, None, PlayingTime::Backup);
+    let (j, mate) = yours(&mut w, Some(i), PlayingTime::Starter);
+    let sat = w.year - 1;
+    // His engine age is 18 on 31 August of the season he sat.
+    w.people[i].born = Date::ymd(sat - 18, 3, 10);
+    w.people[i].note("Off-field trouble at 18: a failed drug test.".to_string());
+    w.people[i].note("Suspended for the season at 18.".to_string());
+    let book = record::record(&w, i);
+    assert_eq!(book.len(), 2, "{book:?}");
+    assert_eq!(book[1].mark, Mark::SeasonSuspension);
+    assert_eq!(book[1].year, Some(sat));
+    let id = talk(&mut w, him, Subject::Role);
+    let s = scene_of(&w, id);
+    let say = |about: u32, kind: &str, value: &str| {
+        check::fact(&w, &s, &claims::Stated { want: None, kind: kind.into(), about: Some(about), value: value.into() })
+    };
+    assert_eq!(
+        say(him, "off_field", &format!("suspended in {sat}; the NCAA kept him from playing")),
+        Truth::True,
+        "the season he sat"
+    );
+    assert_eq!(say(him, "off_field", "suspended for off-field trouble"), Truth::True);
+    assert_eq!(say(him, "off_field", "a failed drug test"), Truth::True);
+    assert_eq!(say(him, "status", &format!("was suspended in {sat}")), Truth::True);
+    assert_eq!(say(him, "off_field", &format!("suspended in {}", sat - 3)), Truth::False, "the wrong year");
+    assert_eq!(say(him, "off_field", "never been in trouble"), Truth::False);
+    assert_eq!(say(him, "off_field", "dismissed from the team"), Truth::False, "never dismissed");
+    assert_eq!(say(him, "off_field", "suspended right now"), Truth::False, "nothing running today");
+    // A teammate with a clean record.
+    assert!(record::record(&w, j).is_empty());
+    assert_eq!(say(mate, "off_field", "never been in trouble"), Truth::True);
+    assert_eq!(say(mate, "off_field", &format!("suspended in {sat}")), Truth::False);
+    // His card knows it, in his own words; the clean man's says nothing.
+    let card = crate::world::folk::persona::talk::standing::words(&w, crate::world::folk::persona::Them::Player(him));
+    let line = card.iter().find(|x| x.starts_with("Your record:")).expect("his record on his card");
+    assert!(line.contains(&format!("suspended for the {sat} season")) && line.contains("never deny"), "{line}");
+    let clean = crate::world::folk::persona::talk::standing::words(&w, crate::world::folk::persona::Them::Player(mate));
+    assert!(!clean.iter().any(|x| x.contains("record:")), "{clean:?}");
+}

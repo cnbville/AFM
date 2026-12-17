@@ -54,6 +54,7 @@ pub mod kinds;
 mod memory;
 pub(crate) mod player;
 mod program;
+pub mod record;
 mod recruit;
 pub mod rooms;
 mod season;
