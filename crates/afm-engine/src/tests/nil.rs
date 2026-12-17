@@ -410,28 +410,69 @@ fn promise_answers(house: bool) {
 // --- NIL pull (playtest item F3, Cain 2026-11-12) -------------------------------------------
 
 /// Money that tops every other offer counts once more by how many times it
-/// tops them, up to three, by his own money weight, and the hungrier the
-/// steeper.
+/// tops them, with no limit (Cain 2026-12-17), by his own money weight but
+/// never less than the usual recruit's, and the hungrier the steeper.
 #[test]
 fn the_clear_top_offer_counts_once_more_by_its_ratio() {
     let w = rec::top_money_weight(0.13, 1.0);
-    assert!((w - 0.6 * 0.13).abs() < 1e-12, "{w}");
+    assert!(w > 0.0, "{w}");
     // Money that tops no one gets nothing.
     assert_eq!(rec::top_money(w, 100_000.0, 100_000.0), 0.0);
     assert_eq!(rec::top_money(w, 80_000.0, 100_000.0), 0.0);
     // Double is double at $40K or at $400K.
     let (small, big) = (rec::top_money(w, 80_000.0, 40_000.0), rec::top_money(w, 800_000.0, 400_000.0));
     assert!((small - big).abs() < 1e-12 && (small - w * 2f64.ln()).abs() < 1e-12, "{small} {big}");
-    // It stops growing at three times the next offer.
-    assert_eq!(rec::top_money(w, 1.0e6, 100_000.0), rec::top_money(w, 300_000.0, 100_000.0));
-    assert!(rec::top_money(w, 250_000.0, 100_000.0) < rec::top_money(w, 300_000.0, 100_000.0));
+    // No limit: ten times the next offer counts ln 10, more than three times.
+    assert!((rec::top_money(w, 1.0e6, 100_000.0) - w * 10f64.ln()).abs() < 1e-12);
+    assert!(rec::top_money(w, 1.0e6, 100_000.0) > rec::top_money(w, 300_000.0, 100_000.0));
+    assert!(rec::top_money(w, 1.0e8, 100_000.0) > rec::top_money(w, 1.0e7, 100_000.0));
     // A multiple of pocket money is no multiple: the next offer reads as $10,000 at least.
     assert_eq!(rec::top_money(w, 9_000.0, 500.0), 0.0);
     assert!((rec::top_money(w, 20_000.0, 500.0) - w * 2f64.ln()).abs() < 1e-12);
-    // The hungrier, the steeper; a transfer's heavier weight carries over.
+    // The hungrier, the steeper; a kid who weighs money less feels a clear
+    // multiple as the usual recruit does; a transfer's heavier weight carries over.
     assert!(rec::top_money_weight(0.26, 1.0) > 2.5 * w);
-    assert!(rec::top_money_weight(0.065, 1.0) < 0.4 * w);
+    assert_eq!(rec::top_money_weight(0.065, 1.0), w);
+    assert_eq!(rec::top_money_weight(0.0, 1.0), w);
     assert!((rec::top_money_weight(0.13, 2.0) - 2.0 * w).abs() < 1e-12);
+}
+
+/// A sum is read against everything he will have (Cain 2026-12-17, option
+/// D): every dollar adds with no limit, nearly straight for a five-star,
+/// and a poor two-star feels a big sum more than a five-star does.
+#[test]
+fn money_is_felt_against_his_lifetime_money() {
+    let (mut w, _) = college(true);
+    let (i, _) = lone_recruit(&mut w, None);
+    let year = w.year;
+    let mut at = |stars: u8, money: f64| {
+        let p = &mut w.people[i];
+        p.stars = stars;
+        p.bg.money = money;
+        let p = w.people[i].clone();
+        move |d: f64| rec::money_feel(&p, year, d)
+    };
+    let five = at(5, 0.5);
+    let poor_two = at(2, 0.2);
+    let rich_two = at(2, 0.95);
+    // Every dollar adds, with no limit.
+    assert_eq!(five(0.0), 0.0);
+    for d in [1.0e3, 1.0e5, 1.0e6, 1.0e7, 1.0e8, 1.0e9] {
+        assert!(five(2.0 * d) > five(d) && poor_two(2.0 * d) > poor_two(d), "{d}");
+    }
+    // A five-star's sixth million counts nearly as his first.
+    assert!(five(6.0e6) > 5.0 * five(1.0e6) * 0.75, "{} {}", five(6.0e6), five(1.0e6));
+    // $250K to a poor two-star means more than $1M to a five-star.
+    assert!(poor_two(250_000.0) > five(1.0e6), "{} {}", poor_two(250_000.0), five(1.0e6));
+    // A wealthy family feels the same sum less.
+    assert!(rich_two(250_000.0) < poor_two(250_000.0));
+    // His lifetime money is the world's read of him: more stars, more career.
+    let p = &w.people[i];
+    let mut q = p.clone();
+    q.stars = 4;
+    let four = rec::lifetime_money(&q, year);
+    q.stars = 3;
+    assert!(four > rec::lifetime_money(&q, year));
 }
 
 /// A transfer weighs money more than the recruit he was, by his situation.
@@ -488,23 +529,31 @@ fn double_the_money_moves_a_recruit_more_than_the_dollars_alone() {
     let weight = rec::reason_weights(&w, i)[2];
     let lift = rec::top_money_weight(weight, 1.0);
     assert!(lift > 0.0);
-    let dollars = |m: f64| weight * 1.5 * (m / 1.0e6).powf(0.6);
+    let (him, year) = (w.people[i].clone(), w.year);
+    let dollars = |m: f64| weight * 1.5 * rec::money_feel(&him, year, m);
     let (none, same, double, six) = (at(0.0), at(best), at(2.0 * best), at(6.0 * best));
     // Matching the best money earns nothing extra; double earns ln 2 of his
-    // lift on top of the dollars; six times earns no more than three.
+    // lift on top of the dollars; six times ln 6, with no limit.
     assert!((same[0] - none[0] - dollars(best)).abs() < 1e-9);
     assert!((double[0] - same[0] - (dollars(2.0 * best) - dollars(best)) - lift * 2f64.ln()).abs() < 1e-9);
-    assert!((six[0] - same[0] - (dollars(6.0 * best) - dollars(best)) - lift * 3f64.ln()).abs() < 1e-9);
+    assert!((six[0] - same[0] - (dollars(6.0 * best) - dollars(best)) - lift * 6f64.ln()).abs() < 1e-9);
     // The school that paid the most led the money until you topped it.
     let rich = if money[0] > money[1] { 1 } else { 2 };
-    assert!((none[rich] - double[rich] - lift * (best / next).min(3.0).ln()).abs() < 1e-9);
+    assert!((none[rich] - double[rich] - lift * (best / next).ln()).abs() < 1e-9);
     assert!((none[3 - rich] - double[3 - rich]).abs() < 1e-12, "the third school never led the money");
     // His reasons still add up to the appeal, with the lift under money.
     set_promise(&mut w, id, Some(2.0 * best), None).unwrap();
     let parts = rec::reason_parts(&w, i, j, None);
     assert!((parts.iter().map(|x| x.0).sum::<f64>() - rec::appeal(&w, i, j, None)).abs() < 1e-9);
     assert!((parts[2].0 - dollars(2.0 * best) - lift * 2f64.ln()).abs() < 1e-9, "{}", parts[2].0);
-    assert!((rec::appeal(&w, i, j, None) - double[0]).abs() < 1e-9);
+    // Double the field may be enough for him to commit on the spot (the
+    // satisfaction bar); his commitment's hold then adds to it.
+    let now = rec::appeal(&w, i, j, None);
+    if w.people[i].cal.commit.is_some_and(|c| c.0 == j) {
+        assert!(now > double[0], "{now} {}", double[0]);
+    } else {
+        assert!((now - double[0]).abs() < 1e-9);
+    }
 }
 
 // --- Cain's NIL bug report (2026-11-06) ----------------------------------------------------

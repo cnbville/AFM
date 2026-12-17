@@ -3659,9 +3659,10 @@ fn utility_fit(
         + g(GradeCat::Tradition)
         + stage_weight(p) * g(GradeCat::BrandExposure))
         / 4.0;
-    // Money on a real scale (note 13): $3.5M is clearly more than $2M. How
-    // much it matters is his family's need, which ambition pulls against.
-    let money = (nil_offer.max(0.0) / 1.0e6).powf(0.6);
+    // Money on a real scale (note 13), read against everything he will
+    // have ([`money_feel`]). How much it matters is his family's need,
+    // which ambition pulls against.
+    let money = money_feel(p, year, nil_offer);
     let need = clamp(0.25 + 0.75 * (1.0 - p.bg.money) + if crisis { 0.2 } else { 0.0 }, 0.1, 1.2);
     let drive = clamp((p.family.ambition - 10.0) / 10.0, -1.0, 1.0);
     let money_w = wants.money * need * (1.0 - 0.35 * drive);
@@ -10068,6 +10069,8 @@ struct TransferMoney {
     weight: f64,
     /// His seasons left (a multi-year deal's term, item 12).
     left: u32,
+    /// Everything he will have, money aside ([`lifetime_money`]).
+    life: f64,
 }
 
 impl TransferMoney {
@@ -10078,12 +10081,13 @@ impl TransferMoney {
             more: transfer_money(w, mk, i),
             weight: money_weights(p, &p.family.own_wants, crisis).0,
             left: portal_left(w, mk, i),
+            life: lifetime_money(p, w.year),
         }
     }
 
     /// `utility`'s money term again, `more` - 1 times.
     fn extra(&self, nil: f64) -> f64 {
-        (self.more - 1.0) * self.weight * 1.5 * (nil.max(0.0) / 1.0e6).powf(0.6)
+        (self.more - 1.0) * self.weight * 1.5 * feel_against(self.life, nil)
     }
 
     /// The money that tops every other program's counts once more with a
@@ -12684,7 +12688,7 @@ fn six_parts(
         + g(GradeCat::Tradition)
         + stage_weight(p) * g(GradeCat::BrandExposure))
         / 4.0;
-    let money = (nil.max(0.0) / 1.0e6).powf(0.6);
+    let money = money_feel(p, w.year, nil);
     let (money_w, path_w) = money_weights(p, wants, crisis);
     // `appeal` and the portal read him at 0.6 of the way down a board.
     let playing = g(GradeCat::PlayingTime) * (0.6 + 0.4 * 0.6);
@@ -12821,19 +12825,19 @@ fn money_weights(p: &Person, wants: &super::background::Wants, crisis: bool) -> 
 
 /// What the money that tops every other offer counts once more, per point
 /// of his money weight and of ln(his money over the next offer)
-/// ([`top_money`]). The plain money term reads the dollars (`utility_fit`),
-/// so double the field's money moved a school 0.023 appeal points on the
-/// shipped seed 41 world, a third of his plain feel for a place, and an SEC
-/// program at double the portal's best money was outside a transfer's top
-/// ten 29% of the time. Real recruits rarely put money first and small
-/// gaps lose to fit, but 1.5 to 2 times the next offer usually wins
-/// (Rashada flipped at 1.46 times, Underwood at about 1.75 to 2; sources in
-/// `docs/reference/how-it-works/recruiting.md`). Cain agreed 2026-11-12.
-const TOP_MONEY: f64 = 0.6;
-
-/// The ratio counts up to three times the next offer: nobody buys a class
-/// at ten times the field (Cain agreed 2026-11-12).
-const TOP_MONEY_CAP: f64 = 3.0;
+/// ([`top_money`]). Real recruits rarely put money first and small gaps
+/// lose to fit, but 1.5 to 2 times the next offer usually wins (Rashada
+/// flipped at 1.46 times, Underwood at about 1.75 to 2; sources in
+/// `docs/reference/how-it-works/recruiting.md`). Agreed 2026-11-12 at 0.6;
+/// Cain 2026-12-17 ("If I see a player that's worth perhaps on paper 40K
+/// and I offer him 250, I expect him to sign tonight"; "I'd rather make it
+/// too easy"): sized on the seed 402 save's 15 November 2026 so a school
+/// otherwise in his top ten is first on his list at least 65% of the time
+/// at twice the field, 90% at five times and 97% at ten (measured 77%,
+/// 98% and 100% for a power school on his list, 65%, 96% and 100% for one
+/// coming in with a new offer, a Sun Belt school 24%, 67% and 86%;
+/// proposed, not confirmed).
+const TOP_MONEY: f64 = 3.5;
 
 /// The next offer is read as at least this much: a multiple of pocket
 /// money is no multiple, and a lone offer needs real money behind it to
@@ -12842,11 +12846,76 @@ const TOP_MONEY_FLOOR: f64 = 10_000.0;
 
 /// The hungrier, the steeper (Cain 2026-11-12: "a money hungry player
 /// should be closer to 75%" at double the money): the lift grows with his
-/// money weight over the usual recruit's (`HUNGRY_AT`) to this power, so
-/// the recruits who put money first come near three in four and the rest
-/// stay where they were agreed.
+/// money weight over the usual recruit's (`HUNGRY_AT`) to this power. A
+/// kid who weighs money less than the usual recruit still feels a clear
+/// multiple as the usual recruit does (Cain 2026-12-17: "Anyone should
+/// pick that").
 const HUNGRY_POW: f64 = 0.5;
 const HUNGRY_AT: f64 = 0.13;
+
+// --- What a sum means to him (Cain 2026-12-17, option D) ------------------------------------
+
+/// How much a sum weighs, in the old scale's units (where a million dollars
+/// read as 1 to everyone): `MONEY_FEEL` x ln(1 + dollars over
+/// everything he will have, [`lifetime_money`]). Every dollar adds and
+/// nothing caps it (Cain 2026-12-17: "It should never have a limit to
+/// itself"); it bends only where the sum is big next to what he has, so a
+/// five-star with a first-round outlook feels his fifth million nearly as
+/// his first and a poor two-star feels $250K as life-changing. Sized so a
+/// three-star from a typical home feels a typical offer as he did on the
+/// old curve, (dollars / $1M)^0.6 (proposed, not confirmed).
+const MONEY_FEEL: f64 = 8.0;
+
+/// What a man earns over a working life outside football, in today's
+/// dollars, as he would see it at 17: about the middle of the Census and
+/// Social Security estimates for a high school and a college graduate
+/// ($1.6M and $2.8M, undiscounted), weighed down for distance (proposed,
+/// not confirmed).
+const WORK_LIFE: f64 = 1.5e6;
+
+/// His family's money at the top of the scale (`bg.money` 1): household
+/// net worth by `bg.money` cubed puts a middle family at $250K and the
+/// 90th percentile at $1.46M, near the Federal Reserve's 2022 survey
+/// ($193K median, $1.9M at the 90th; proposed, not confirmed).
+const FAMILY_TOP: f64 = 2.0e6;
+
+/// An NFL career's pay, in 2026 dollars, for a first-round pick and for a
+/// later one: the 2026 rookie scale's mean (`rookie_scale_2026.csv`,
+/// $28.2M and $6.0M) and the second deals the first-rounders who last
+/// sign (proposed, not confirmed).
+const FIRST_ROUND_CAREER: f64 = 45.0e6;
+const LATER_CAREER: f64 = 7.0e6;
+
+/// Everything he will have, money offers aside, as the world rates him:
+/// a working life, his family's money and the NFL career his stars
+/// usually bring (real draft rates by ESPN stars, classes 2013-2021,
+/// `rates.json`), the career priced on the year's NFL cap. Never his
+/// hidden potential: the world's read is his stars.
+pub(crate) fn lifetime_money(p: &Person, year: i32) -> f64 {
+    let family = FAMILY_TOP * p.bg.money.clamp(0.0, 1.0).powi(3);
+    // (first round, any round)
+    let (first, any) = match p.stars {
+        5.. => (0.2098, 0.622),
+        4 => (0.0341, 0.2442),
+        3 => (0.0053, 0.0596),
+        2 => (0.0013, 0.0214),
+        _ => (0.0007, 0.0107),
+    };
+    use super::pro::money::price_cap;
+    let career = (first * FIRST_ROUND_CAREER + (any - first) * LATER_CAREER) * price_cap(year) / price_cap(2026);
+    WORK_LIFE + family + career
+}
+
+/// What `dollars` mean to him ([`MONEY_FEEL`]): every dollar adds, read
+/// against everything he will have.
+pub(crate) fn money_feel(p: &Person, year: i32, dollars: f64) -> f64 {
+    feel_against(lifetime_money(p, year), dollars)
+}
+
+/// [`money_feel`] with his lifetime money read already.
+pub(crate) fn feel_against(life: f64, dollars: f64) -> f64 {
+    MONEY_FEEL * (dollars.max(0.0) / life).ln_1p()
+}
 
 /// Trial tooling (`debug`): the game as it was before the clear top offer
 /// and the transfer's heavier money, so one build measures both on the
@@ -12896,15 +12965,17 @@ fn rich(j: usize) -> f64 {
 /// ambition); `more` is what a transfer weighs money by over the recruit
 /// he was ([`transfer_money`]; 1 for a recruit).
 pub(crate) fn top_money_weight(money_w: f64, more: f64) -> f64 {
-    TOP_MONEY * money_w * more * (money_w / HUNGRY_AT).max(0.0).powf(HUNGRY_POW)
+    let w = money_w.max(HUNGRY_AT);
+    TOP_MONEY * w * more * (w / HUNGRY_AT).powf(HUNGRY_POW)
 }
 
 /// The lift of money that tops every other offer: `weight`
 /// ([`top_money_weight`]) × ln(his money over the best other money), the
-/// ratio read up to [`TOP_MONEY_CAP`]. Nothing for money that tops no one.
+/// ratio read in full: no limit (Cain 2026-12-17). Nothing for money that
+/// tops no one.
 pub(crate) fn top_money(weight: f64, mine: f64, other: f64) -> f64 {
     let other = other.max(TOP_MONEY_FLOOR);
-    if mine <= other || before_f3() { 0.0 } else { weight * (mine / other).min(TOP_MONEY_CAP).ln() }
+    if mine <= other || before_f3() { 0.0 } else { weight * (mine / other).ln() }
 }
 
 /// The two best moneys on a player's list, each program counted once.

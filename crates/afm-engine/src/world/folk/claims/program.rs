@@ -450,7 +450,7 @@ fn offer_others(c: &Ctx, j: usize) -> Option<(f32, Point)> {
         return None;
     }
     Some((
-        unit((offer / 1.0e6).powf(0.6)),
+        unit(crate::world::recruiting::money_feel(c.p, c.w.year, offer)),
         Point::new(Kind::OfferOthers).due(money_day(c)).text("offer", dollars(offer)),
     ))
 }
@@ -465,7 +465,7 @@ fn family_need(c: &Ctx, j: usize) -> Option<(f32, Point)> {
     }
     let need = if money < NEED_MONEY / 2.0 { "high" } else { "some" };
     Some((
-        unit((offer / 1.0e6).powf(0.6) * (1.0 - money)),
+        unit(crate::world::recruiting::money_feel(c.p, c.w.year, offer) * (1.0 - money)),
         Point::new(Kind::FamilyNeed)
             .due(money_day(c))
             .text("offer", dollars(offer))

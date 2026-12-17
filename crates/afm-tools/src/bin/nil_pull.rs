@@ -37,7 +37,7 @@ use afm_engine::world::front_office::college as desk;
 use afm_engine::world::{Stage, World};
 use std::path::Path;
 
-const TIMES: [f64; 5] = [0.0, 1.0, 1.5, 2.0, 3.0];
+const TIMES: [f64; 7] = [0.0, 1.0, 1.5, 2.0, 5.0, 6.0, 10.0];
 
 fn date(s: &str) -> Date {
     let v: Vec<i32> = s.split('-').map(|x| x.parse().expect("yyyy-mm-dd")).collect();
@@ -46,7 +46,8 @@ fn date(s: &str) -> Date {
 
 fn read(path: &str) -> World {
     let t = std::time::Instant::now();
-    let w = afm_engine::save::read_world(Path::new(path)).expect("read the world");
+    let mut w = afm_engine::save::read_world(Path::new(path)).expect("read the world");
+    w.after_load();
     eprintln!("read {path} in {:.0}s: {}", t.elapsed().as_secs_f64(), date_text(w.today));
     w
 }
@@ -444,9 +445,9 @@ struct Pair {
     /// The school's place today, at its own money.
     place: usize,
     /// Its place at each of `TIMES`.
-    at: [usize; 5],
+    at: [usize; 7],
     /// Its appeal less the best other school's, at each of `TIMES`.
-    gap: [f64; 5],
+    gap: [f64; 7],
     /// The spread (standard deviation) of the list's appeals.
     spread: f64,
 }
@@ -510,8 +511,8 @@ fn recruits(w: &World, conference: &str) {
             }
             // Every school on his list is read again against the money moved.
             let today = place(&debug::recruit_appeals(w, i, &list, Some((j, own))), n).0;
-            let mut at = [0; 5];
-            let mut gap = [0.0; 5];
+            let mut at = [0; 7];
+            let mut gap = [0.0; 7];
             for (k, t) in TIMES.iter().enumerate() {
                 (at[k], gap[k]) = place(&debug::recruit_appeals(w, i, &list, Some((j, t * field))), n);
             }
@@ -632,8 +633,8 @@ fn portal(w: &World, conference: &str, most: usize) {
             if field < 1_000.0 {
                 continue;
             }
-            let mut at = [0; 5];
-            let mut gap = [0.0; 5];
+            let mut at = [0; 7];
+            let mut gap = [0.0; 7];
             for (k, t) in TIMES.iter().enumerate() {
                 let race = debug::portal_race_with(w, i, Some((j, t * field)));
                 let at_j = race.iter().position(|r| r.0 == j).expect("still after him");
@@ -775,6 +776,19 @@ fn report(pairs: &[Pair]) {
         &open.iter().copied().filter(|p| (1..=2).contains(&p.money_rank)).collect::<Vec<_>>(),
     );
     table("Money is fourth or lower", &open.iter().copied().filter(|p| p.money_rank >= 3).collect::<Vec<_>>());
+    // Cain's marks (2026-12-17): a school otherwise in his top ten, that
+    // is with the field's money, is first at 2x, 5x and 10x the field.
+    let ten: Vec<&Pair> = open.iter().copied().filter(|p| p.at[1] <= 10).collect();
+    println!("\n# In his top ten at the field's money (not committed anywhere)");
+    table("Everyone in his top ten", &ten);
+    for s in [5u8, 4, 3] {
+        table(&format!("{s}-stars in his top ten"), &ten.iter().copied().filter(|p| p.stars == s).collect::<Vec<_>>());
+    }
+    table("2-stars and lower in his top ten", &ten.iter().copied().filter(|p| p.stars <= 2).collect::<Vec<_>>());
+    table(
+        "Money fourth or lower, in his top ten",
+        &ten.iter().copied().filter(|p| p.money_rank >= 3).collect::<Vec<_>>(),
+    );
     println!("\n# By stars (not committed anywhere)");
     for s in [5u8, 4, 3] {
         table(&format!("{s}-stars"), &open.iter().copied().filter(|p| p.stars == s).collect::<Vec<_>>());
