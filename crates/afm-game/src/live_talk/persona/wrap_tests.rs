@@ -378,6 +378,7 @@ fn signee_call(g: &mut Game, him: u32) -> u32 {
     s.team = Some(Team::College(p));
     s.stops = false;
     s.place = "A call, his family on the line".into();
+    s.who.push(scene::Who::Player(him));
     let sid = scene::add(w, s);
     ok(g, "people_scene", json!({ "id": sid }));
     sid
