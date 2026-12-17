@@ -40,6 +40,19 @@ Agreed 2026-12-10, 23:20 UTC ("agreed"; decisions section 48, `docs/design/talk-
 |---|---|---|---|
 | TD10 | Football's voice: "yes sir" and "Coach" as often as real ones say them; his fire on his card and in the voice's rules (items 21, 22) | Not started | Nothing (TD1 and TD5 merged) |
 
+## 2e. Live talks with people who think (MT0-MT4)
+
+Agreed 2026-12-17 (Cain: "all 7"; decisions section 54, `docs/design/talk-understanding.md`, version 3). One fresh thread each, in this order: the lane names are kept from version 2, so MT2 runs before MT1. Sizes proposed, not confirmed. MT0's runs on the real models cost API money: say the cost and get Cain's yes first.
+
+| Lane | What it does | Status | After |
+|---|---|---|---|
+| MT0 | The measure and the core: one call a line that plays the whole man, what he returns, checked and booked once, and the tests, with cost and speed measured on Haiku and Sonnet. Nothing a player can see | Not started | Nothing |
+| MT2 | Your players, one on one: promises only on your quoted words; stay, go and wait booked and read by the portal's day; the record of practice work a promised chance needs. It fixes the stay word undone the next day and the practice promise judged without the work | Not started | MT0 |
+| MT1 | Donors: one book per donor, real terms, money on a condition not counted until it is met, the capital screens on the same book. It fixes a booster's money in a talk having no terms | Not started | MT2 |
+| Cain plays both | A doubtful donor who changes the deal, and an angry player who stays for a chance he can really lose | His hour | MT1 |
+| MT3 | Your boss: goals in your words, his own goals, his yes or no to your asks | Not started | Cain has played both |
+| MT4 onward | One kind each: recruits and their families, staff, coaches elsewhere, agents and GMs, the press. The ear leaves one-on-ones after the last | Not started | MT3 |
+
 ## 3. The developer's loop (DL)
 
 Agreed 2026-12-06 (decisions section 42, `docs/design/developer-loop.md`). Wave 1 is built (DL2, DL5, DL7, DL8, DL10, DL11), and DL1, DL9 and DL12 (2026-12-10).
