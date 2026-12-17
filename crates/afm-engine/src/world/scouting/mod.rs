@@ -472,6 +472,8 @@ pub(crate) fn after_draft(w: &mut crate::world::World, board: &[(usize, u32)], t
     // Each program's record with the kids the world rated low, and the
     // press on the one that keeps finding them (lane DL9).
     crate::world::developer::after_draft(w);
+    // Each program's room by position, on its coaches' records (lane RW1).
+    crate::world::room_read::after_draft(w);
     // The draft side's settling (lane N5e): what each club's word came to,
     // and the men who thought you'd take them.
     crate::world::folk::persona::draft::after_draft(w);

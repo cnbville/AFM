@@ -38,4 +38,16 @@ Sizes not named above are proposed, not confirmed.
 | RW5 | 5 (the file's grade) | RW1 (same read) |
 | RW6 | 6 (Home on the screen) | RW3 |
 
+## RW1 built (2026-12-17)
+
+`world/room_read.rs`; how it works in `docs/reference/how-it-works/recruiting.md`, "The room he joins". What the build picked (proposed, not confirmed, until RW4 measures it):
+
+- **How much the room moves.** The best rooms add 0.25 to the development part and the worst take 0.25 off it, on its 0-to-1 scale (`ROOM_READ`, the developer record's size). With a typical development weight of 0.22 that is about 0.055 of appeal either way, under one feel spread (0.07).
+- **Read against whom.** Each man against the men holding the same seat at the same level today, in their spread: 2 spreads above or below is the end of the scale (`SCALE_SDS`). Picks and growth count half each; where nobody at a level is drafted, growth alone.
+- **A man with few seasons** reads toward his level's typical man, as if he had 2 typical seasons behind him (`PRIOR_SEASONS`). His record travels with him: picks and seasons at any college.
+- **An empty seat** reads as typical. A specialist reads no room.
+- **Who reads it.** Every recruit and every transfer (the developer record is recruits only). Your staff's case and the screens' reasons read the same development.
+- **When.** Every program the day after each draft; one program whenever a man joins or leaves its staff.
+- **Coordinators in the pick index** come from the coaches' stints, not a new field on each player, so a world built before this lane reads its coordinators' records at once.
+
 The same reasons feed the portal (`portal_reasons`), your staff's case (`folk/case.rs`), the pitch's tiers in talks and the race page: each lane checks them.

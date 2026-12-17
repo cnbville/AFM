@@ -222,7 +222,6 @@ Agreed 2026-12-17 (thread "Balance what recruits weigh besides money", `docs/des
 
 | Lane | What it does | After |
 |---|---|---|
-| RW1 | The room he joins counts in development: his position coach and his side's coordinator on their own records, the better 0.6, the other 0.4 | Nothing |
 | RW2 | The pipeline and the head coach read as real gaps against the level's typical program, not ranks, with no hoarding | Nothing |
 | RW3 | The stay-home lean and the childhood team scale with how much he wants home | Nothing |
 | RW4 | One full-size world on the National reach check (about 5 hours, cost agreed) and home refit to the real marks | RW1-RW3 |
