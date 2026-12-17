@@ -91,7 +91,7 @@ fn practice_days_report(g: &mut Game) {
             break;
         }
         let r = ok(g, "holiday", json!({ "days": 1 }));
-        if let Some(i) = r["items"].as_array().and_then(|v| v.iter().find(|i| i["k"] == "Practice")) {
+        if let Some(i) = r["card"]["items"].as_array().and_then(|v| v.iter().find(|i| i["k"] == "Practice")) {
             row = Some(i.clone());
         }
         x = ok(g, "practice", json!({}));
