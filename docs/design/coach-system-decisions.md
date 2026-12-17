@@ -1,5 +1,14 @@
 # Coach system decisions
 
+> [!IMPORTANT]
+> **Former player + Recruiting · Working direction, 16 December 2026**
+>
+> Under the proposed archetype system, the specific recruiting advantages, specialist improvements and milestone opportunities in Chapters 1–5 apply **only to a former player who chooses the Recruiting archetype**.
+>
+> A former defensive end can choose Strategy instead. A former scout can choose Recruiting. Each combination needs its own review before carrying over any of these benefits.
+>
+> The chapter decisions and open balance questions still stand for the former player who chooses Recruiting. The wider archetype system, names, attribute combinations and Chapter 6 progression rules remain open.
+
 > **Coach development screen** · See the separate [visualization decision log](coach-system-visualization-decisions.md) for the approved profile, attribute controls, practical comparisons and screen references. The progression rules remain open.
 
 This is the planning record for AFM’s coaching rebuild. Read it alongside [Cain’s original guidelines](coach-system-guidelines.md). The guidelines preserve his own words. This log records the decisions reached since then, why they matter and what the build team should expect a player to experience.
