@@ -471,3 +471,63 @@ fn signs_of_growth_read_with_no_file() {
     assert!(curve.ht <= ht && curve.ht >= ht - 6.0, "his own curve: {} against {ht} now", curve.ht);
     let _ = std::fs::remove_dir_all(dir);
 }
+
+/// The database sweep: a kid a sweep found joins the search with no file
+/// and the "Swept" mark, and the question comes from the page's position,
+/// state and listed size.
+#[test]
+fn a_swept_kid_joins_the_search_and_the_question_is_the_pages() {
+    let (mut g, dir) = college_world("sweep");
+    let w = g.world.as_ref().unwrap();
+    let Some(TeamRef::College(j)) = views::mine(w) else { panic!("a college seat") };
+    let class = afm_engine::world::front_office::college::next_class(w);
+    // A kid nobody ranks, has a file on, offered or placed at a pipeline school.
+    let i = (0..w.people.len())
+        .find(|&i| {
+            let p = &w.people[i];
+            p.stage == Stage::HighSchool
+                && p.class_of == class
+                && !w.programs[j].hs_pipeline.contains_key(&p.hs)
+                && !staff::has_file(w, Staff::Program(j), p.player.id)
+        })
+        .expect("a high school kid");
+    let (id, name) = (w.people[i].player.id, w.people[i].name.clone());
+    let w = g.world.as_mut().unwrap();
+    {
+        let p = &mut w.people[i];
+        p.stars = 0;
+        p.camp_stars = 0;
+        p.cal.offers.clear();
+        p.cal.early_offers.clear();
+        p.cal.commit = None;
+        p.cal.all_state = 0;
+    }
+    w.front_office.college.board.retain(|t| t.id != id);
+    let find = |g: &mut Game| {
+        g.call("find_recruits", &json!({ "class": class, "level": "hs", "q": name.to_lowercase(), "filters": [] }))
+            .unwrap()
+    };
+    let rows = |v: &serde_json::Value| v["rows"].as_array().unwrap().iter().filter(|r| r["id"] == id).count();
+    assert_eq!(rows(&find(&mut g)), 0, "nobody knows him");
+    let w = g.world.as_mut().unwrap();
+    let today = w.today;
+    w.scouting.dept.swept.push((id, today));
+    let v = find(&mut g);
+    assert_eq!(rows(&v), 1, "a sweep found him");
+    let row = v["rows"].as_array().unwrap().iter().find(|r| r["id"] == id).unwrap();
+    assert_eq!(row["swept"], true);
+    assert!(row["read"].is_null() || row["looks"] == 0, "a name and a profile, no read of his play");
+    assert_eq!(v["sweep"]["found"], 1);
+    // The question is the page's: position, state and a listed height.
+    let spec = json!({
+        "level": "hs", "class": class, "pos": "OT", "state": "TX",
+        "filters": [{ "k": "ht", "op": "ge", "v": 77 }, { "k": "cstars", "op": "ge", "v": 3 }],
+    });
+    let said = g.call("find_sweep", &json!({ "spec": spec })).unwrap()["said"].as_str().unwrap().to_string();
+    assert!(said.contains("OT, TX, 6'5\" or taller"), "{said}");
+    let bare = json!({ "level": "hs", "class": class, "filters": [] });
+    assert!(g.call("find_sweep", &json!({ "spec": bare })).is_err(), "it needs a position or a state");
+    let juco = json!({ "level": "juco", "pos": "OT" });
+    assert!(g.call("find_sweep", &json!({ "spec": juco })).is_err(), "high school kids only");
+    let _ = std::fs::remove_dir_all(dir);
+}

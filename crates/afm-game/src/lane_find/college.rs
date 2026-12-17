@@ -3,7 +3,8 @@
 //!
 //! Who your staff knows (F2): every kid a service or the kicking camps
 //! rank, every kid your staff has a file on, every kid with an offer, the
-//! all-state teams, your board and your pipeline schools' players; every
+//! all-state teams, your board and your pipeline schools' players, and
+//! the kids a database sweep found (`sweep`); every
 //! junior college mover and every portal entrant. The search reads only
 //! that: the services' public word, the kids' public numbers and your
 //! staff's files. Sorted by the composite rank by default (F3).
@@ -14,7 +15,7 @@ use std::collections::HashSet;
 use afm_engine::world::data::Division;
 use afm_engine::world::front_office::college as desk;
 use afm_engine::world::scouting::readers::Staff;
-use afm_engine::world::scouting::{file, public::DeskKind, services};
+use afm_engine::world::scouting::{file, public::DeskKind, services, sweep};
 use afm_engine::world::{Stage, World};
 use serde_json::{Value, json};
 
@@ -77,16 +78,10 @@ pub struct Found<'a> {
     pub class: i32,
 }
 
-fn is_known(w: &World, j: usize, p: &afm_engine::world::Person, board: &HashSet<u32>) -> bool {
-    p.stars > 0
-        || p.camp_stars > 0
-        || staff::has_file(w, Staff::Program(j), p.player.id)
-        || !p.cal.offers.is_empty()
-        || !p.cal.early_offers.is_empty()
-        || p.cal.commit.is_some()
-        || p.cal.all_state > 0
-        || board.contains(&p.player.id)
-        || w.programs[j].hs_pipeline.contains_key(&p.hs)
+/// Who your staff knows (`sweep::known`), and the kids a database sweep
+/// found since.
+fn is_known(w: &World, j: usize, p: &afm_engine::world::Person, board: &HashSet<u32>, swept: &HashSet<u32>) -> bool {
+    sweep::known(w, j, p, board) || swept.contains(&p.player.id)
 }
 
 /// Runs a search for your program.
@@ -95,6 +90,7 @@ pub fn search<'a>(w: &'a World, j: usize, spec: &Spec) -> Found<'a> {
     let class = spec.class.filter(|c| (sign..=sign + 2).contains(c)).unwrap_or(sign);
     let staff_of = Staff::Program(j);
     let board: HashSet<u32> = w.front_office.college.board.iter().map(|t| t.id).collect();
+    let swept = sweep::swept(w);
     let pos = spec.pos.as_deref().and_then(fields::positions);
     let mut pool: Vec<usize> = Vec::new();
     for (i, p) in w.people.iter().enumerate() {
@@ -115,7 +111,7 @@ pub fn search<'a>(w: &'a World, j: usize, spec: &Spec) -> Found<'a> {
                 matches!(p.stage, Stage::HighSchool | Stage::PrepSchool)
                     && p.class_of == class
                     && p.cal.signed.is_none_or(|s| s.program == j)
-                    && is_known(w, j, p, &board)
+                    && is_known(w, j, p, &board, &swept)
             }
         };
         if ok {
@@ -271,6 +267,8 @@ pub fn find(w: &World, j: usize, args: &Value) -> Reply {
     });
     // Your film list and hours (NR14).
     v["film"] = super::film_state(w);
+    // The database sweep (high school kids only).
+    v["sweep"] = if spec.level == "hs" { sweep_state(w, j, &spec) } else { Value::Null };
     Ok(v)
 }
 
@@ -464,6 +462,7 @@ pub fn row(ctx: &Ctx, i: usize) -> Value {
     let mut v = json!({
         "id": id,
         "film_list": w.scouting.dept.film_list.iter().any(|x| x.0 == id),
+        "swept": ctx.swept.contains(&id),
         "name": p.name,
         "pos": p.player.position.name(),
         "spec": p.player.position.is_specialist(),
@@ -568,4 +567,132 @@ pub fn row(ctx: &Ctx, i: usize) -> Value {
     });
     super::merge(&mut v, more);
     v
+}
+
+/// What a database sweep asks, from the search on the page (the database
+/// lists a name, a school, a position and the listed size, so only those
+/// can be asked): the position and state of the search, and any listed
+/// height or weight filter that stands alone (not joined by "or").
+pub fn criteria(w: &World, spec: &Spec) -> Result<sweep::Criteria, String> {
+    if spec.level != "hs" {
+        return Err("A database sweep looks for high school kids: switch to High school.".into());
+    }
+    let next = desk::next_class(w);
+    let class = spec.class.filter(|c| (next..=next + 2).contains(c)).unwrap_or(next);
+    let mut c = sweep::Criteria { class, ..Default::default() };
+    let mut pos = spec.pos.clone();
+    let mut state = spec.state.clone();
+    let num = |v: &Value| v.as_f64().or_else(|| v.as_str().and_then(|s| s.trim().parse().ok()));
+    for t in spec.filters.iter().filter_map(Value::as_array).flatten() {
+        if t.get("or").and_then(Value::as_bool).unwrap_or(false) {
+            continue;
+        }
+        let k = t.get("k").and_then(Value::as_str).unwrap_or("");
+        let op = t.get("op").and_then(Value::as_str).unwrap_or("is");
+        let (a, b) = (t.get("v").and_then(num), t.get("v2").and_then(num));
+        match k {
+            "state" if op == "is" => state = t.get("v").and_then(Value::as_str).map(str::to_string).or(state),
+            "pos" if op == "is" => pos = t.get("v").and_then(Value::as_str).map(str::to_string).or(pos),
+            "ht" | "wt" => {
+                let band = match (op, a, b) {
+                    ("ge" | "at least", Some(a), _) => (Some(a as f32), None),
+                    ("le" | "at most", Some(a), _) => (None, Some(a as f32)),
+                    ("between", Some(a), Some(b)) => (Some(a.min(b) as f32), Some(a.max(b) as f32)),
+                    (_, Some(a), _) => (Some(a as f32), Some(a as f32)),
+                    _ => continue,
+                };
+                if k == "ht" {
+                    c.ht = band;
+                } else {
+                    c.wt = band;
+                }
+            }
+            _ => {}
+        }
+    }
+    if let Some(name) = pos.as_deref().filter(|s| !s.is_empty() && *s != "ALL") {
+        let spots = fields::positions(name).ok_or_else(|| format!("{name} isn't a position or a group."))?;
+        c.pos = spots.iter().map(|p| p.index() as u8).collect();
+        c.label = name.to_string();
+    }
+    if let Some(code) = state.as_deref().filter(|s| !s.is_empty() && *s != "ALL") {
+        c.state = w.states.iter().position(|s| s.code == code).map(|k| k as u8);
+    }
+    Ok(c)
+}
+
+/// Asks your personnel staff to sweep the database for the page's search.
+pub fn ask_sweep(w: &mut World, args: &Value) -> Result<String, String> {
+    let spec = Spec::parse(args.get("spec").unwrap_or(&Value::Null));
+    let c = criteria(w, &spec)?;
+    sweep::ask(w, c)
+}
+
+/// The sweep bar over the results: what a sweep of this search would ask,
+/// what it costs, the sweeps waiting and the last ones done.
+fn sweep_state(w: &World, j: usize, spec: &Spec) -> Value {
+    use afm_engine::world::scouting::readers;
+    let staff = readers::personnel(w, j);
+    let waiting = w.scouting.dept.sweeps.iter().filter(|s| s.done.is_none()).count();
+    let who = |code: u32| staff.get((code - readers::PERSONNEL) as usize).map_or(String::new(), |p| p.name.clone());
+    let done: Vec<Value> = w
+        .scouting
+        .dept
+        .sweeps
+        .iter()
+        .rev()
+        .filter_map(|s| {
+            let d = s.done.as_ref()?;
+            Some(json!({
+                "words": s.words, "date": short_text(d.date), "who": who(d.who),
+                "listed": d.listed, "had": d.had, "new": d.new, "found": d.found,
+            }))
+        })
+        .collect();
+    let pending: Vec<Value> = w
+        .scouting
+        .dept
+        .sweeps
+        .iter()
+        .filter(|s| s.done.is_none())
+        .map(|s| json!({ "words": s.words, "monday": short_text(sweep::next_monday(s.asked)) }))
+        .collect();
+    // What asking would do now: the criteria and the staffer who'd take it.
+    let (words, why, names, by) = match criteria(w, spec) {
+        Err(e) => (None, Some(e), 0, None),
+        Ok(c) if c.pos.is_empty() && c.state.is_none() => {
+            (None, Some("Pick a position or a state to sweep for.".to_string()), 0, None)
+        }
+        Ok(c) => {
+            let mut order: Vec<usize> = (0..staff.len()).collect();
+            order.sort_by(|&a, &b| staff[b].judge.total_cmp(&staff[a].judge).then(a.cmp(&b)));
+            let pick = order.get(waiting.min(order.len().saturating_sub(1))).copied();
+            let why = if w.year < sweep::FIRST_YEAR {
+                Some("There was no online database before 2008.".to_string())
+            } else if staff.is_empty() {
+                Some("You have no personnel staff to search a database.".to_string())
+            } else if waiting >= sweep::QUEUE_MAX {
+                Some(format!("{} sweeps are waiting for a Monday already.", sweep::QUEUE_MAX))
+            } else {
+                None
+            };
+            (
+                Some(c.words(w)),
+                why,
+                pick.map_or(0, |k| sweep::names(w, &c, &staff[k])),
+                pick.map(|k| staff[k].name.clone()),
+            )
+        }
+    };
+    json!({
+        "words": words,
+        "why": why,
+        "names": names,
+        "who": by,
+        "tapes": sweep::costs(w, j),
+        "monday": short_text(sweep::next_monday(w.today)),
+        "pending": pending,
+        "done": done,
+        "found": w.scouting.dept.swept.len(),
+    })
 }

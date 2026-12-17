@@ -225,6 +225,8 @@ pub struct Ctx<'a> {
     /// The coming draft's dates (its combine, pro days and first night).
     pub dd: YearDates,
     pub board: HashSet<u32>,
+    /// The kids a database sweep found (`scouting::sweep`).
+    pub swept: HashSet<u32>,
     pub sure: Sure,
     pub unseen: bool,
     /// Your campus's state and its place on the map.
@@ -254,6 +256,10 @@ impl<'a> Ctx<'a> {
             Seat::College(_) => w.front_office.college.board.iter().map(|t| t.id).collect(),
             Seat::Nfl(_) => HashSet::new(),
         };
+        let swept = match seat {
+            Seat::College(_) => afm_engine::world::scouting::sweep::swept(w),
+            Seat::Nfl(_) => HashSet::new(),
+        };
         Ctx {
             w,
             seat,
@@ -263,6 +269,7 @@ impl<'a> Ctx<'a> {
             draft: Draft::default(),
             dd: draft_dates(w),
             board,
+            swept,
             sure,
             unseen,
             home,
@@ -595,6 +602,7 @@ pub fn catalog(seat: Seat, w: &World) -> Vec<Group> {
                 Field::new("insider", "Insider pick", FKind::Text),
                 Field::new("insider_conf", "Insider confidence (%)", FKind::Num),
                 Field::new("board_on", "On your board", FKind::Flag),
+                Field::new("swept", "Found by a database sweep", FKind::Flag),
                 Field::new("camp", "Your camp", FKind::Word).opts(&CAMP),
                 Field::new("followers", "Followers", FKind::Num),
                 Field::new("nil", "Public NIL value ($)", FKind::Num),
@@ -831,6 +839,7 @@ pub fn value(ctx: &Ctx, i: usize, k: &str) -> Val {
         "insider" => insider(ctx, i).map_or(Val::None, |x| Val::T(w.program_name(x.program as usize).to_string())),
         "insider_conf" => insider(ctx, i).map_or(Val::None, |x| Val::N(x.conf as f64)),
         "board_on" => flag(ctx.board.contains(&id)),
+        "swept" => flag(ctx.swept.contains(&id)),
         "camp" => Val::N(camp(ctx, i) as f64),
         "followers" => Val::N(p.followers as f64),
         "nil" => nil_value(ctx, i).map_or(Val::None, Val::N),
