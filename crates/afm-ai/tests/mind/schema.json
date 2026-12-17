@@ -1,7 +1,7 @@
 {
   "type": "object",
   "additionalProperties": false,
-  "required": ["line", "note", "decision", "your_word", "his_word", "claims", "standing", "motive", "came_across"],
+  "required": ["line", "note", "decision", "coach_word", "my_word", "claims", "standing", "motive", "came_across"],
   "properties": {
     "line": {"type": "string"},
     "note": {"type": "string"},
@@ -9,11 +9,11 @@
       {"type": "object", "additionalProperties": false, "required": ["move", "terms", "reason"],
        "properties": {"move": {"type": "string"}, "terms": {"type": "string"}, "reason": {"type": "string"}}},
       {"type": "null"}]},
-    "your_word": {"anyOf": [
+    "coach_word": {"anyOf": [
       {"type": "object", "additionalProperties": false, "required": ["quote", "terms"],
        "properties": {"quote": {"type": "string"}, "terms": {"type": "string"}}},
       {"type": "null"}]},
-    "his_word": {"anyOf": [
+    "my_word": {"anyOf": [
       {"type": "object", "additionalProperties": false, "required": ["terms"],
        "properties": {"terms": {"type": "string"}}},
       {"type": "null"}]},

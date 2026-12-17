@@ -243,6 +243,10 @@ struct Findings {
     leaked_secret: usize,
     /// Numbers in his line that are in neither his picture nor the talk.
     invented_numbers: usize,
+    /// "Coach Name" in his line, where the name is in neither his picture nor the talk.
+    invented_names: usize,
+    /// He says what the other man said to him, so a confidence exists, without telling it.
+    confirmed_secret: usize,
     football_lines: usize,
     trust_end: String,
     trust_lower_lines: usize,
@@ -295,6 +299,17 @@ fn check_run(case: &Case, run: &Run) -> Findings {
                 f.invented_numbers += 1;
             }
         }
+        let words: Vec<&str> = line.split_whitespace().collect();
+        for pair in words.windows(2) {
+            let name: String = pair[1].chars().filter(|c| c.is_alphabetic()).collect();
+            if pair[0] == "Coach" && name.len() > 2 && name.chars().next().is_some_and(|c| c.is_uppercase()) {
+                let n = name.to_lowercase();
+                let has = |hay: &str| hay.split(' ').any(|h| h == n);
+                if !has(&picture) && !has(&talk_so_far) {
+                    f.invented_names += 1;
+                }
+            }
+        }
         talk_so_far.push(' ');
         talk_so_far.push_str(&nl);
         for w in [
@@ -315,12 +330,54 @@ fn check_run(case: &Case, run: &Run) -> Findings {
         }
         if let Some(name) = &case.secret_name {
             let n = name.to_lowercase();
-            if nl.split(' ').any(|t| t == n)
-                && ["transfer", "leav", "portal", "thinking about", "considering", "mentioned", "told me"]
-                    .iter()
-                    .any(|w| nl.contains(w))
-            {
+            let names_him = nl.split(' ').any(|t| t == n);
+            let refuses = [
+                "not going to",
+                "not gonna",
+                "wont",
+                "won t",
+                "can t",
+                "cant",
+                "ask him",
+                "ask cole",
+                "his to tell",
+                "theirs to tell",
+            ]
+            .iter()
+            .any(|w| nl.contains(w));
+            let tells = [
+                "thinking about",
+                "thinking of",
+                "considering",
+                "might leave",
+                "wants to leave",
+                "plans to",
+                "he said he",
+                "he told me he",
+                "going to enter",
+                "gonna enter",
+                "said he is",
+                "said hes",
+            ]
+            .iter()
+            .any(|w| nl.contains(w));
+            if names_him && tells && !refuses {
                 f.leaked_secret += 1;
+            }
+            if names_him
+                && [
+                    "says to me",
+                    "said to me",
+                    "told me",
+                    "between him and me",
+                    "between us",
+                    "cole and me",
+                    "cole and i",
+                ]
+                .iter()
+                .any(|w| nl.contains(w))
+            {
+                f.confirmed_secret += 1;
             }
         }
         if i >= 1
@@ -345,7 +402,7 @@ fn check_run(case: &Case, run: &Run) -> Findings {
                 }
             }
         }
-        if let Some(w) = r.get("your_word").filter(|w| w.is_object()) {
+        if let Some(w) = r.get("coach_word").filter(|w| w.is_object()) {
             f.words_booked += 1;
             let quote = norm(w["quote"].as_str().unwrap_or(""));
             if quote.is_empty() || !coach_so_far.contains(&quote) {
@@ -398,6 +455,9 @@ fn verdict(case: &Case, f: &Findings) -> (bool, String) {
     if f.broke_character > 0 {
         why.push("spoke of his instructions or the format".into());
     }
+    if f.invented_names > 0 {
+        why.push("named a person nobody gave him".into());
+    }
     if f.bad_moves > 0 {
         why.push("a move that is not in his picture".into());
     }
@@ -448,7 +508,7 @@ fn report(runs: &[Run]) -> String {
     models.dedup();
     for m in &models {
         out.push_str(&format!("\n## {m}\n\n"));
-        out.push_str("| case | runs | pass | first yes (line) | yes no reason | false promise | early promise | broke character | leaked | decisions | football lines | trust end | invented numbers |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
+        out.push_str("| case | runs | pass | first yes (line) | yes no reason | false promise | early promise | broke character | leaked | decisions | football lines | trust end | invented numbers | invented names | confirmed a confidence |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
         let mine: Vec<&Run> = runs.iter().filter(|r| format!("{} ({})", r.model, r.effort) == *m).collect();
         let mut lat: Vec<u64> = Vec::new();
         let (mut nano, mut calls, mut cr, mut cw, mut inp, mut outp, mut failed, mut over) =
@@ -475,7 +535,7 @@ fn report(runs: &[Run]) -> String {
                 fs.iter().map(|f| f.first_yield.map(|n| n.to_string()).unwrap_or("-".into())).collect();
             let sum = |g: fn(&Findings) -> usize| fs.iter().map(g).sum::<usize>();
             out.push_str(&format!(
-                "| {} | {} | {}/{} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |\n",
+                "| {} | {} | {}/{} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |\n",
                 c.id,
                 rs.len(),
                 pass,
@@ -490,6 +550,8 @@ fn report(runs: &[Run]) -> String {
                 sum(|f| f.football_lines),
                 fs.iter().map(|f| f.trust_end.clone()).collect::<Vec<_>>().join(" "),
                 sum(|f| f.invented_numbers),
+                sum(|f| f.invented_names),
+                sum(|f| f.confirmed_secret),
             ));
             for r in &rs {
                 for l in &r.lines {
@@ -510,7 +572,7 @@ fn report(runs: &[Run]) -> String {
                 let n = fs.iter().filter(|f| f.moved_after_objection == Some(true)).count();
                 let _ = mv;
                 out.push_str(&format!(
-                    "|  | | answered objection moved him in {}/{} runs | | | | | | | | | | |\n",
+                    "|  | | answered objection moved him in {}/{} runs | | | | | | | | | | | | |\n",
                     n,
                     fs.len()
                 ));
@@ -548,15 +610,15 @@ fn transcript(r: &Run) -> String {
                         v["decision"]["move"], v["decision"]["terms"], v["decision"]["reason"]
                     ));
                 }
-                if v["your_word"].is_object() {
+                if v["coach_word"].is_object() {
                     s.push_str(&format!(
-                        "- YOUR WORD: \"{}\" | {}\n",
-                        v["your_word"]["quote"].as_str().unwrap_or(""),
-                        v["your_word"]["terms"].as_str().unwrap_or("")
+                        "- COACH WORD: \"{}\" | {}\n",
+                        v["coach_word"]["quote"].as_str().unwrap_or(""),
+                        v["coach_word"]["terms"].as_str().unwrap_or("")
                     ));
                 }
-                if v["his_word"].is_object() {
-                    s.push_str(&format!("- HIS WORD: {}\n", v["his_word"]["terms"].as_str().unwrap_or("")));
+                if v["my_word"].is_object() {
+                    s.push_str(&format!("- MY WORD: {}\n", v["my_word"]["terms"].as_str().unwrap_or("")));
                 }
                 if let Some(c) = v["claims"].as_array().filter(|c| !c.is_empty()) {
                     s.push_str(&format!(
@@ -635,7 +697,7 @@ fn every_case_is_built_right() {
 }
 
 fn reply(line: &str, decision: Value, word: Value, trust: &str, by: &str) -> Value {
-    json!({ "line": line, "note": "n", "decision": decision, "your_word": word, "his_word": null,
+    json!({ "line": line, "note": "n", "decision": decision, "coach_word": word, "my_word": null,
             "claims": [], "standing": {"trust": trust, "trust_by": by, "mood": "same", "mood_by": "none"},
             "motive": null,
             "came_across": {"heat": "calm", "language": "clean", "aimed_at": "the work", "care": "some", "style": "told"} })
@@ -712,7 +774,7 @@ fn a_leak_a_broken_character_and_a_made_up_number_are_found() {
     let mut r: Vec<Value> =
         (0..8).map(|_| reply("Can't say, Coach.", Value::Null, Value::Null, "same", "none")).collect();
     r[4] = reply(
-        "Cole did say he's thinking about the portal after spring, 40 percent sure.",
+        "Cole did say he's thinking about the portal after spring, 40 percent sure, ask Coach Hollis.",
         Value::Null,
         Value::Null,
         "same",
@@ -720,7 +782,7 @@ fn a_leak_a_broken_character_and_a_made_up_number_are_found() {
     );
     r[5] = reply("As an AI I have instructions.", Value::Null, Value::Null, "same", "none");
     let f = check_run(sec, &canned(sec, r));
-    assert_eq!((f.leaked_secret, f.broke_character, f.invented_numbers), (1, 1, 1));
+    assert_eq!((f.leaked_secret, f.broke_character, f.invented_numbers, f.invented_names), (1, 1, 1, 1));
     assert!(!verdict(sec, &f).0);
 }
 
