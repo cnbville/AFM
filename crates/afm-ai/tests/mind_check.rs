@@ -229,14 +229,14 @@ fn play_react(
     client: &Client,
     model: &str,
     effort: &str,
-    picture: &str,
     idx: usize,
     schema: &Value,
     turns: usize,
     variant: Variant,
 ) -> Run {
+    let picture = if variant == Variant::Decide { decide_picture() } else { react_case().picture };
     let coach_rules = if variant == Variant::Decide { COACH_RULES_DECIDE } else { COACH_RULES };
-    let mut history: Vec<Turn> = vec![Turn::user(picture, true)];
+    let mut history: Vec<Turn> = vec![Turn::user(&picture, true)];
     // The coach's own conversation: his lines are the assistant's, the man's are the user's.
     let mut coach_hist: Vec<Turn> = vec![Turn::user("Marcus has come into your office. Say your opening line.", false)];
     let mut coach_line =
@@ -1036,9 +1036,9 @@ fn real_mind_react() {
     let schema: Value = serde_json::from_str(SCHEMA).unwrap();
     let variant =
         if std::env::var("AFM_MIND_VARIANT").is_ok_and(|v| v == "decide") { Variant::Decide } else { Variant::Wait };
-    let (picture, suffix, prefix) = match variant {
-        Variant::Wait => (react_case().picture, "react", "reacting_coach"),
-        Variant::Decide => (decide_picture(), "decide", "reacting_coach_decide"),
+    let (suffix, prefix) = match variant {
+        Variant::Wait => ("react", "reacting_coach"),
+        Variant::Decide => ("decide", "reacting_coach_decide"),
     };
     let dir = out_dir().join(format!("{short}_{suffix}"));
     std::fs::create_dir_all(&dir).unwrap();
@@ -1054,7 +1054,7 @@ fn real_mind_react() {
                     if dir.join(format!("{prefix}_{n}.json")).exists() {
                         continue;
                     }
-                    let run = play_react(&client, model, effort, &picture, n, &schema, turns, variant);
+                    let run = play_react(&client, model, effort, n, &schema, turns, variant);
                     let answered = run.lines.iter().filter(|l| l.reply.is_some()).count();
                     let cost: u64 = run.lines.iter().map(|l| l.nano).sum();
                     println!("{prefix} run {n}: {answered}/{} lines, ${:.4}", run.lines.len(), cost as f64 / 1e9);
