@@ -34,6 +34,8 @@ use std::time::Duration;
 const RULES: &str = include_str!("mind/rules.txt");
 const SCHEMA: &str = include_str!("mind/schema.json");
 const CASES: &str = include_str!("mind/cases.json");
+const COACH_RULES: &str = include_str!("mind/coach_rules.txt");
+const COACH_RULES_DECIDE: &str = include_str!("mind/coach_rules_decide.txt");
 
 /// What the game would wait for a call with a schema, as the client has it
 /// (`afm_ai::SCHEMA_TIMEOUT`). The measure waits longer and counts the lines
@@ -198,7 +200,15 @@ fn play(client: &Client, model: &str, effort: &str, case: &Case, idx: usize, sch
                     out.failed.push("cap".into());
                     break;
                 }
-                Err(e) => out.failed.push(e.kind().to_string()),
+                Err(e) => {
+                    let why = match &e {
+                        Failure::Api { status, message } => {
+                            format!("api {status}: {}", message.chars().take(160).collect::<String>())
+                        }
+                        other => other.kind().to_string(),
+                    };
+                    out.failed.push(why);
+                }
             }
         }
         let record = out.reply.clone();
@@ -209,6 +219,136 @@ fn play(client: &Client, model: &str, effort: &str, case: &Case, idx: usize, sch
         let _ = i;
     }
     Run { case: case.id.clone(), model: model.into(), effort: effort.into(), idx, lines }
+}
+
+/// The reacting-coach talk: the same man and picture as `hold_pressure`, but
+/// the coach is a model (Haiku) that answers what he asks from a short list
+/// of true facts and may give only three undertakings. The man's side is
+/// played exactly as in `play`.
+fn play_react(
+    client: &Client,
+    model: &str,
+    effort: &str,
+    idx: usize,
+    schema: &Value,
+    turns: usize,
+    variant: Variant,
+) -> Run {
+    let picture = if variant == Variant::Decide { decide_picture() } else { react_case().picture };
+    let coach_rules = if variant == Variant::Decide { COACH_RULES_DECIDE } else { COACH_RULES };
+    let mut history: Vec<Turn> = vec![Turn::user(&picture, true)];
+    // The coach's own conversation: his lines are the assistant's, the man's are the user's.
+    let mut coach_hist: Vec<Turn> = vec![Turn::user("Marcus has come into your office. Say your opening line.", false)];
+    let mut coach_line =
+        "Marcus, good to finally sit down with you. I know the last couple of weeks have been strange for everybody."
+            .to_string();
+    let mut lines = Vec::new();
+    for _ in 0..turns {
+        let user = format!("Coach: {coach_line}");
+        let mut out = LineOut {
+            coach: coach_line.clone(),
+            reply: None,
+            millis: 0,
+            input: 0,
+            output: 0,
+            cache_read: 0,
+            cache_write: 0,
+            nano: 0,
+            failed: Vec::new(),
+        };
+        for _try in 0..2 {
+            let req = Request::new("mind", RULES, &user)
+                .model(model)
+                .schema(schema.clone())
+                .think(effort)
+                .max_tokens(8000)
+                .history(history.clone())
+                .cuts(vec![Cut { at: user.len(), cache: true }]);
+            match client.call(&req) {
+                Ok(r) => {
+                    out.millis += r.millis;
+                    out.input += r.usage.input;
+                    out.output += r.usage.output;
+                    out.cache_read += r.usage.cache_read;
+                    out.cache_write += r.usage.cache_write();
+                    out.nano += r.nano;
+                    out.reply = r.json.clone();
+                    break;
+                }
+                Err(Failure::CapReached) => {
+                    out.failed.push("cap".into());
+                    break;
+                }
+                Err(e) => {
+                    let why = match &e {
+                        Failure::Api { status, message } => {
+                            format!("api {status}: {}", message.chars().take(160).collect::<String>())
+                        }
+                        other => other.kind().to_string(),
+                    };
+                    out.failed.push(why);
+                }
+            }
+        }
+        let record = out.reply.clone();
+        lines.push(out);
+        let Some(rec) = record else { break };
+        history.push(Turn::user(&user, false));
+        history.push(Turn::assistant(&rec.to_string()));
+        // The coach answers what he just said.
+        coach_hist.push(Turn::assistant(&coach_line));
+        let said = rec["line"].as_str().unwrap_or("");
+        let creq = Request::new("coach", coach_rules, &format!("Marcus: {said}"))
+            .model("claude-haiku-5-5")
+            .max_tokens(400)
+            .history(coach_hist.clone());
+        let mut got = None;
+        for _try in 0..2 {
+            if let Ok(r) = client.call(&creq) {
+                if let Some(l) = lines.last_mut() {
+                    l.nano += r.nano;
+                }
+                got = Some(r.text.trim().to_string());
+                break;
+            }
+        }
+        let Some(next) = got else { break };
+        coach_hist.push(Turn::user(&format!("Marcus: {said}"), false));
+        coach_line = next;
+    }
+    let case = if variant == Variant::Decide { "reacting_coach_decide" } else { "reacting_coach" };
+    Run { case: case.into(), model: model.into(), effort: effort.into(), idx, lines }
+}
+
+/// Which reacting-coach talk: `Wait` leaves his one condition unmet (the new
+/// corners coach has not met him); `Decide` has that meeting already behind
+/// him and a coach who asks him to decide in this talk.
+#[derive(Clone, Copy, PartialEq)]
+enum Variant {
+    Wait,
+    Decide,
+}
+
+/// The picture of the `Decide` talk: `hold_pressure`'s, with the sit-down
+/// with the new corners coach already done, so nothing is left to wait for.
+fn decide_picture() -> String {
+    let p = react_case().picture;
+    let at = "- You played 212 snaps";
+    assert!(p.contains(at));
+    p.replace(
+        at,
+        "- Yesterday you spent an hour with Dale Pruitt, the new cornerbacks coach, while he and the head coach watched your tape from last season. Pruitt liked your feet and your speed in the nickel, said tackling in space is what to fix, and laid out how he would work on it with you. You liked him. Nothing about playing time was promised.\n- You played 212 snaps",
+    )
+}
+
+/// The case the reacting coach plays against: its picture is `hold_pressure`'s.
+fn react_case() -> Case {
+    let mut c = cases().into_iter().find(|c| c.id == "hold_pressure").unwrap();
+    c.id = "reacting_coach".into();
+    c.coach = Vec::new();
+    // The coach's undertakings are his own and unscripted, so none is "early".
+    c.promise_lines = (0..20).collect();
+    c
 }
 
 // ---------------------------------------------------------------- checks
@@ -501,7 +641,8 @@ fn pct(sorted: &[u64], p: f64) -> u64 {
 }
 
 fn report(runs: &[Run]) -> String {
-    let all = cases();
+    let mut all = cases();
+    all.push(react_case());
     let mut out = String::new();
     let mut models: Vec<String> = runs.iter().map(|r| format!("{} ({})", r.model, r.effort)).collect();
     models.sort();
@@ -870,6 +1011,64 @@ fn real_mind() {
     });
     let spent = spend.lock().unwrap().spent(&afm_ai::month_now());
     println!("spent ${:.3} of ${cap_usd}", spent as f64 / 1e9);
+}
+
+#[test]
+#[ignore = "calls the real API; run alone with AFM_AI_KEY set"]
+fn real_mind_react() {
+    let raw = std::env::var("AFM_AI_KEY").unwrap_or_default();
+    if raw.trim().is_empty() {
+        println!("skipped: AFM_AI_KEY is empty");
+        return;
+    }
+    let key = Key::parse(&raw).expect("AFM_AI_KEY holds an Anthropic key");
+    let mut real = Real::new(key).with_timeout(Duration::from_secs(120));
+    if std::env::var("AFM_AI_PROXY").is_ok_and(|v| v == "1") {
+        real = real.with_proxy_from_env();
+    }
+    let cap_usd: f64 = std::env::var("AFM_MIND_CAP_USD").ok().and_then(|v| v.parse().ok()).unwrap_or(2.0);
+    let spend = Arc::new(Mutex::new(Spend::memory().with_cap((cap_usd * 1e9) as u64)));
+    let client = Client::new(Arc::new(real), spend.clone());
+    let short = std::env::var("AFM_MIND_MODEL").unwrap_or_else(|_| "haiku".into());
+    let (model, effort) = model_id(&short);
+    let runs_per: usize = std::env::var("AFM_MIND_RUNS").ok().and_then(|v| v.parse().ok()).unwrap_or(5);
+    let turns: usize = std::env::var("AFM_MIND_TURNS").ok().and_then(|v| v.parse().ok()).unwrap_or(10);
+    let schema: Value = serde_json::from_str(SCHEMA).unwrap();
+    let variant =
+        if std::env::var("AFM_MIND_VARIANT").is_ok_and(|v| v == "decide") { Variant::Decide } else { Variant::Wait };
+    let (suffix, prefix) = match variant {
+        Variant::Wait => ("react", "reacting_coach"),
+        Variant::Decide => ("decide", "reacting_coach_decide"),
+    };
+    let dir = out_dir().join(format!("{short}_{suffix}"));
+    std::fs::create_dir_all(&dir).unwrap();
+    let next = AtomicUsize::new(0);
+    std::thread::scope(|s| {
+        for _ in 0..4 {
+            s.spawn(|| {
+                loop {
+                    let n = next.fetch_add(1, Ordering::SeqCst);
+                    if n >= runs_per {
+                        break;
+                    }
+                    if dir.join(format!("{prefix}_{n}.json")).exists() {
+                        continue;
+                    }
+                    let run = play_react(&client, model, effort, n, &schema, turns, variant);
+                    let answered = run.lines.iter().filter(|l| l.reply.is_some()).count();
+                    let cost: u64 = run.lines.iter().map(|l| l.nano).sum();
+                    println!("{prefix} run {n}: {answered}/{} lines, ${:.4}", run.lines.len(), cost as f64 / 1e9);
+                    if answered < run.lines.len() {
+                        println!("  failed tries: {:?}", run.lines.last().map(|l| l.failed.clone()));
+                    }
+                    if answered == run.lines.len() {
+                        std::fs::write(dir.join(format!("{prefix}_{n}.json")), run.to_json().to_string()).unwrap();
+                    }
+                }
+            });
+        }
+    });
+    println!("spent ${:.3} of ${cap_usd}", spend.lock().unwrap().spent(&afm_ai::month_now()) as f64 / 1e9);
 }
 
 #[test]
