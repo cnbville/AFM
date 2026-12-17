@@ -82,12 +82,18 @@ fn a_new_coach_inherits_the_teams_testing_and_can_call_his_own() {
 /// for its last practice, and the stop after a practice carries its line.
 fn practice_days_report(g: &mut Game) {
     // A day at a time, so a stop falls after a practice is over.
+    // Each step's card lists what came since the last stop, so the step
+    // that first shows a practice over also carries its Practice row.
     let mut x = ok(g, "practice", json!({}));
+    let mut row = None;
     for _ in 0..150 {
         if !x["practice_days"].as_array().unwrap().is_empty() {
             break;
         }
-        ok(g, "holiday", json!({ "days": 1 }));
+        let r = ok(g, "holiday", json!({ "days": 1 }));
+        if let Some(i) = r["items"].as_array().and_then(|v| v.iter().find(|i| i["k"] == "Practice")) {
+            row = Some(i.clone());
+        }
         x = ok(g, "practice", json!({}));
     }
     let days = x["practice_days"].as_array().unwrap().clone();
@@ -112,15 +118,6 @@ fn practice_days_report(g: &mut Game) {
             "{week}"
         );
     }
-    // Play on stop by stop: a practice that ends says what it gave back.
-    let mut seen = None;
-    for _ in 0..60 {
-        let r = ok(g, "continue", json!({ "staff": true }));
-        if let Some(row) = r["items"].as_array().and_then(|v| v.iter().find(|i| i["k"] == "Practice")) {
-            seen = Some(row.clone());
-            break;
-        }
-    }
-    let row = seen.expect("a stop after a practice");
+    let row = row.expect("the stop after a practice says what it gave back");
     assert!(row["x"].as_str().unwrap().starts_with("Practice over:"), "{row}");
 }
