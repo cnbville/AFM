@@ -2,6 +2,8 @@
 
 Written 2026-12-17 for Cain and for his own review system to look for gaps. **Design only.** No code has changed. Everything under "The proposed flow" and after is **proposed, not confirmed** until Cain answers the questions at the end. Every size is proposed, not confirmed until measured.
 
+**Reviewed 2026-12-17.** Codex's second opinion is `docs/design/codex-second-opinion.md`; Claude's answer, with the parts of this file that were wrong or are replaced, is `docs/design/talk-understanding-response.md`. Read them together. In short: the talk does read the portal race (problem P4 and section 8 were wrong there), the reader is not the first fix, and the ladder, the soft grading of aims and the new belief store are replaced there.
+
 This file is meant to stand on its own. A reviewer should not need any other file to follow it, though the paths are there to check every claim against the code (paths are from `crates/` unless they start with `docs/`).
 
 ## Contents
