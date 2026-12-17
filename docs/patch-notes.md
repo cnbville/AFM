@@ -8,6 +8,9 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1023 (17 Dec, shipped): live talks: the voice on Sonnet answers without a think (PR #1167)
+**TLDR:** Live talks: the voice on Sonnet answers without a think
+
 ## 0.2.1022 (17 Dec, shipped): a booster names the coach he pushes and never speaks of his card (PR #1165), live talks: cache the voice card line to line (PR #1166)
 **TLDR:** 2 changes ship together. Boosters now talk about real people. The coach a booster wants you to interview is a real coach with a real tie to your program, and he knows his own giving. Live talks on the stronger voice now cost about 40% less a line, with the same words and the same memory of what you offered and promised.
 - A booster names the coach he pushes and never speaks of his card (PR #1165): Boosters now talk about real people. The coach a booster wants you to interview is a real coach with a real tie to your program, and he knows his own giving.
