@@ -416,6 +416,14 @@ pub struct Program {
     /// development part of its appeal.
     #[serde(default)]
     pub developer: [f32; super::coach::GROUP_COUNT],
+    /// The room a recruit joins by position group (recruit weights lane
+    /// RW1, `world/room_read.rs`): its position coach there and its
+    /// coordinator on that side, each on his own record against the
+    /// typical man in that job at its level, -1 to 1 (0 typical), in
+    /// `coach::Group` order. Recruits and transfers read it in the
+    /// development part of its appeal.
+    #[serde(default)]
+    pub room: [f32; super::coach::GROUP_COUNT],
 }
 
 /// A school single-season record (A40).
@@ -781,6 +789,7 @@ pub fn program_from_row(id: usize, row: &CollegeRow, season: i32, seed: u32, rng
         story_push: 0.0,
         pro_day: 0.0,
         developer: [0.0; super::coach::GROUP_COUNT],
+        room: [0.0; super::coach::GROUP_COUNT],
     };
     p.prestige = prestige_of(&p, 10.0, 0.5);
     p

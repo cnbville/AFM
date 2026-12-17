@@ -203,6 +203,7 @@ mod recruit_reach;
 mod reinjury;
 mod review;
 mod roles;
+mod room_read;
 mod rooms;
 mod roster_fit;
 mod roster_moves;

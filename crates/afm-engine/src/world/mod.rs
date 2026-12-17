@@ -73,6 +73,7 @@ pub mod news;
 pub(crate) mod nfl_year;
 pub mod nil_bid;
 pub mod norms;
+pub mod room_read;
 pub use nfl_year::NflTeamSeason;
 pub use recruiting::{DraftRun, NilKept};
 pub use season::{key_normal, key_uniform, level_from_read, level_pool, season_group};
@@ -1058,6 +1059,15 @@ pub struct World {
     /// and reads every program's record once when it loads.
     #[serde(default)]
     pub(crate) developer_rev: u8,
+    /// The version of the programs' room reads (`room_read::ROOM_REV`): a
+    /// file saved before lane RW1 reads 0 and reads every room once when
+    /// it loads.
+    #[serde(default)]
+    pub(crate) room_rev: u8,
+    /// Each level's typical position coach and coordinator on his record
+    /// (lane RW1, `room_read::Norm`), read the day after each draft.
+    #[serde(default)]
+    pub(crate) room_norms: room_read::Norms,
     /// Each job's typical college player read in that job's fit table, in
     /// each coaching system (S3; by job since lane SF11, so a file from
     /// before it reads none here and works them out on load).
@@ -1860,6 +1870,8 @@ impl World {
             pro_role_rev: pro::role::PRO_ROLE_REV,
             standing_rev: staff::STANDING_REV,
             developer_rev: developer::DEVELOPER_REV,
+            room_rev: room_read::ROOM_REV,
+            room_norms: Default::default(),
             system_norms: Default::default(),
             recruiting_log: RecruitingLog::default(),
             next_person: 1,

@@ -48,6 +48,10 @@ pub struct Alum {
     /// program (coach indices).
     pub head: Option<usize>,
     pub position_coach: Option<usize>,
+    /// The coordinator of his side of the ball that season (recruit
+    /// weights lane RW1), from the coaches' stints: None for a specialist
+    /// or a season no stint covers.
+    pub coordinator: Option<usize>,
     /// The recruiting services' stars out of high school (or his junior
     /// college's fresh read); a specialist's are his camp's.
     pub stars: u8,
@@ -78,6 +82,8 @@ pub struct Index {
     by_room: HashMap<(u32, u8), Vec<u32>>,
     by_program: HashMap<u32, Vec<u32>>,
     by_coach: HashMap<usize, Vec<u32>>,
+    /// A coordinator's picks from his side of the ball (lane RW1).
+    by_coord: HashMap<usize, Vec<u32>>,
 }
 
 fn group_index(g: Group) -> u8 {
@@ -87,8 +93,16 @@ fn group_index(g: Group) -> u8 {
 impl Index {
     fn build(w: &World) -> Index {
         let mut all: Vec<Alum> = Vec::new();
-        let coaches = |staff: &[(i32, usize, Option<usize>, Option<usize>)], prog: usize| {
-            staff.iter().rev().find(|s| s.1 == prog).map_or((None, None), |s| (s.2, s.3))
+        let coords = coordinators(w);
+        // His head coach, position coach and side's coordinator in his last
+        // season at the program.
+        let coaches = |staff: &[(i32, usize, Option<usize>, Option<usize>)], prog: usize, pos: Position| {
+            staff.iter().rev().find(|s| s.1 == prog).map_or((None, None, None), |s| {
+                let g = Group::of(pos);
+                let coord =
+                    (g != Group::Specialists).then(|| coords.get(&(prog as u32, s.0, g.offense())).copied()).flatten();
+                (s.2, s.3, coord)
+            })
         };
         // Pros still playing. A man who retired keeps his place in the
         // people until the world tidies them; once his career is written
@@ -99,7 +113,7 @@ impl Index {
                 continue;
             }
             let Some(&prog) = p.path.last().or(p.college.as_ref()) else { continue };
-            let (head, position_coach) = coaches(&p.college_staff, prog);
+            let (head, position_coach, coordinator) = coaches(&p.college_staff, prog, p.player.position);
             let (first, alone) = first_offer(p, prog);
             all.push(Alum {
                 name: p.name.clone(),
@@ -113,6 +127,7 @@ impl Index {
                 active: p.stage == crate::world::Stage::Pro,
                 head,
                 position_coach,
+                coordinator,
                 stars: if p.player.position.is_specialist() { p.camp_stars } else { p.stars },
                 first,
                 alone,
@@ -122,7 +137,7 @@ impl Index {
         // man with no career written yet is still in the people above.
         for a in &w.alumni {
             let (Some(pick), Some(&prog), true) = (a.pick, a.colleges.last(), a.pro.is_some()) else { continue };
-            let (head, position_coach) = coaches(&a.college_staff, prog);
+            let (head, position_coach, coordinator) = coaches(&a.college_staff, prog, a.position);
             // His career keeps the round and the club; the alumni row has
             // the pick and the club's name that day.
             let drafted = a.pro.as_ref().and_then(|c| c.draft);
@@ -142,6 +157,7 @@ impl Index {
                 active: false,
                 head,
                 position_coach,
+                coordinator,
                 stars: if a.position.is_specialist() { a.camp_stars } else { a.stars },
                 first: None,
                 alone: false,
@@ -158,6 +174,9 @@ impl Index {
                 if v.last() != Some(&k) {
                     v.push(k);
                 }
+            }
+            if let Some(c) = a.coordinator {
+                ix.by_coord.entry(c).or_default().push(k);
             }
         }
         ix.all = all;
@@ -198,6 +217,47 @@ impl Index {
     pub fn coached(&self, c: usize) -> impl Iterator<Item = &Alum> + '_ {
         self.pick(self.by_coach.get(&c))
     }
+
+    /// The drafted players from a coordinator's side of the ball in his
+    /// seasons running it, at any program, newest first (lane RW1).
+    pub fn coordinated(&self, c: usize) -> impl Iterator<Item = &Alum> + '_ {
+        self.pick(self.by_coord.get(&c))
+    }
+}
+
+/// Who ran each college side in each season, from every coach's stints and
+/// the jobs held now: (program, season, offense) to the coordinator. A
+/// finished stint covers the seasons after its label (an offseason hire's
+/// label is the season before his first) through its last; a job held now
+/// its first season on.
+fn coordinators(w: &World) -> HashMap<(u32, i32, bool), usize> {
+    use crate::world::coach::{Employer, Role};
+    let side = |r: Role| match r {
+        Role::OffensiveCoordinator => Some(true),
+        Role::DefensiveCoordinator => Some(false),
+        _ => None,
+    };
+    let mut m = HashMap::new();
+    for (c, coach) in w.coaches.iter().enumerate() {
+        for s in &coach.history {
+            if let (Employer::College(p), Some(off)) = (s.employer, side(s.role)) {
+                for y in s.from + 1..=s.to {
+                    m.insert((p as u32, y, off), c);
+                }
+            }
+        }
+    }
+    // The man in the job now wins a season a stint also claims.
+    for (c, coach) in w.coaches.iter().enumerate() {
+        if let Some(j) = coach.job
+            && let (Employer::College(p), Some(off)) = (j.employer, side(j.role))
+        {
+            for y in j.first_season()..=w.year {
+                m.insert((p as u32, y, off), c);
+            }
+        }
+    }
+    m
 }
 
 /// The program that offered him first and whether nobody else did, from
