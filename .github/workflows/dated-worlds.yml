@@ -1,0 +1,114 @@
+name: Dated worlds
+# Three worlds that stand at spring camp, summer camp and the first game
+# week, so a career can start past January (Cain 2026-12-17: "three saves"
+# to test what the game builds beyond the first days). Each takes a Jan 1
+# world from the worlds page (build one with "Build a world", stop jan1),
+# plays it on with the game's own day step (`afm_dated`) and publishes the
+# result as a library world on the worlds page, where the game's World step
+# downloads it. Needs the WORLDS_TOKEN secret.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "The worlds page release of a world that stops on Jan 1 (empty: only the small smoke check runs)"
+        default: ""
+      kinds:
+        description: "Which dates (space apart): spring summer season"
+        default: "spring summer season"
+jobs:
+  tools:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make room
+        run: .github/scripts/make-room.sh
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Compile the play-on tool
+        env:
+          AFM_COMMIT: ${{ github.sha }}
+        run: |
+          cargo build --release --bin afm_dated
+          cargo build --release --bin afm_world
+          mkdir -p tools && cp target/release/afm_dated target/release/afm_world tools/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dated-tools
+          path: tools/
+          retention-days: 3
+  # A small world (scale 0.03, one year) played on to each date, then a career
+  # started and played three days from the file the way a player starts one.
+  smoke:
+    needs: tools
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [spring, summer, season]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: dated-tools
+          path: tools
+      - run: chmod +x tools/*
+      - name: Build, play on, start a career
+        env:
+          AFM_STOP: jan1
+          AFM_WORLD_LOG: "off"
+          AFM_SMOKE: "1"
+        run: |
+          mkdir -p small out
+          tools/afm_world 7 1 small 0.03
+          tools/afm_dated "$(ls small/*.afmworld | head -1)" "${{ matrix.kind }}" out 2>&1 | tee smoke.txt
+          { echo '```'; cat smoke.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+  dated:
+    needs: tools
+    if: inputs.tag != ''
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [spring, summer, season]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make room
+        run: .github/scripts/make-room.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: dated-tools
+          path: tools
+      - run: chmod +x tools/*
+      - name: Download the world and its tallies
+        if: contains(inputs.kinds, matrix.kind)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          mkdir -p in out && cd in
+          gh release download "$TAG" --repo cnbville/afm-worlds --pattern '*.afmworld*' --pattern '*.afmdata.tar.*'
+          f=$(ls | sed -n 's/\(.*\.afmworld\)\.[0-9]*$/\1/p' | head -1)
+          if [ -n "$f" ]; then cat "$f".[0-9][0-9][0-9] > "$f" && rm "$f".[0-9][0-9][0-9]; fi
+          for d in $(ls | sed -n 's/\(.*\.afmdata\)\.tar\.[0-9]*$/\1/p' | sort -u); do
+            for p in "$d".tar.[0-9][0-9][0-9]; do cat "$p" && rm "$p"; done | tar -xf -
+          done
+          ls -la && du -sh ./* && df -h / /mnt
+      - name: Play it on
+        if: contains(inputs.kinds, matrix.kind)
+        run: |
+          f=$(realpath "$(ls in/*.afmworld | head -1)")
+          tools/afm_dated "$f" "${{ matrix.kind }}" out 2>&1 | tee dated.txt
+          ls -la out/ && du -sh out/* && df -h / /mnt
+          { echo '```'; cat dated.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish it on the worlds page
+        if: contains(inputs.kinds, matrix.kind)
+        env:
+          GH_TOKEN: ${{ secrets.WORLDS_TOKEN }}
+          SEED: ${{ inputs.tag }}
+          YEARS: "${{ matrix.kind }}"
+          SHA: ${{ github.sha }}
+        run: .github/scripts/publish-world.sh
