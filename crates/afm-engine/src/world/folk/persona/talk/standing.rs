@@ -385,6 +385,16 @@ fn player(w: &World, i: usize, v: Voice) -> Vec<String> {
             None => out.extend(last_role(w, i, v)),
         }
     }
+    // His record (Cain's Jalen Brooks talk, 2026-12-16): the trouble on his
+    // own story, past and present, which he knows and the coach can see. A
+    // card without it left the voice to guess, and asked about a season he
+    // sat, it guessed a denial.
+    if let Some(r) = crate::world::folk::claims::record::words(w, i, v == Voice::You) {
+        out.push(format!(
+            "{} record: {r}. It's on the record and the coach can see it: asked about it, you never deny it, though you may not want to dwell on it",
+            upper_first(v.your())
+        ));
+    }
     // An injury he knows he has.
     let chart = super::super::office::doctor::chart(w, i);
     if chart.hurt() {
