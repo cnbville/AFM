@@ -81,16 +81,23 @@ fn a_new_coach_inherits_the_teams_testing_and_can_call_his_own() {
 /// reports on the Training page once it is over, the week's grades wait
 /// for its last practice, and the stop after a practice carries its line.
 fn practice_days_report(g: &mut Game) {
+    // A day at a time, so a stop falls after a practice is over.
     let mut x = ok(g, "practice", json!({}));
-    for _ in 0..16 {
+    for _ in 0..150 {
         if !x["practice_days"].as_array().unwrap().is_empty() {
             break;
         }
-        ok(g, "holiday", json!({ "days": 7 }));
+        ok(g, "holiday", json!({ "days": 1 }));
         x = ok(g, "practice", json!({}));
     }
     let days = x["practice_days"].as_array().unwrap().clone();
-    assert!(!days.is_empty(), "no practice reported by {}", x["monday"]);
+    let weeks: Vec<String> = x["log"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|l| format!("{} {} snaps, {} days", l["monday"], l["snaps"], l["days"].as_array().map_or(0, |d| d.len())))
+        .collect();
+    assert!(!days.is_empty(), "no practice reported by {}: {weeks:?}", x["monday"]);
     for d in &days {
         assert!(d["team"]["snaps"].as_u64().unwrap() > 0, "{d}");
         assert!(d["periods"].as_array().is_some_and(|p| !p.is_empty()), "{d}");
