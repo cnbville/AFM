@@ -203,6 +203,19 @@ Agreed with section 9 in the final build (2026-10-21, Cain 20:41 "yes"), trainin
 | The forecast | The forecast shows in the weekly plan and shapes it | Not started |
 | What a practice gives back | Watch a period or read its summary: reps, one-on-one winners, coaches' notes, install progress | Not started |
 
+## 12a. What recruits weigh besides money (RW1-RW6)
+
+Agreed 2026-12-17 (thread "Balance what recruits weigh besides money", `docs/design/recruit-weights.md`).
+
+| Lane | What it does | After |
+|---|---|---|
+| RW1 | The room he joins counts in development: his position coach and his side's coordinator on their own records, the better 0.6, the other 0.4 | Nothing |
+| RW2 | The pipeline and the head coach read as real gaps against the level's typical program, not ranks, with no hoarding | Nothing |
+| RW3 | The stay-home lean and the childhood team scale with how much he wants home | Nothing |
+| RW4 | One full-size world on the National reach check (about 5 hours, cost agreed) and home refit to the real marks | RW1-RW3 |
+| RW5 | The file grades a coach on round-weighted picks in the last 10 drafts per season at the spot | RW1 |
+| RW6 | Home on the screen shows all of home, without crowding it | RW3 |
+
 ## 13. Leftovers inside designs marked built
 
 Each was agreed with its design and is written only as a "Not built" note.
