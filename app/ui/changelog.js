@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1022", date: "17 Dec", title: "Live talks: cache the voice card line to line and 1 more",
+    notes: [
+      "Boosters now talk about real people. The coach a booster wants you to interview is a real coach with a real tie to your program, and he knows his own giving.",
+      "A booster who wants a say in hires names the coach he's followed for years, and says why he knows him.",
+      "Ask a booster what he gives and he tells you.",
+      "People in talks no longer mention \"the card\" or anything behind the scenes.",
+      "Live talks on the stronger voice now cost about 40% less a line, with the same words and the same memory of what you offered and promised.",
+      "The person you talk to reads the same card as before, in a new order.",
+    ],
+  },
+  {
     v: "0.2.1020", date: "15 Dec", title: "Live talks: switch who speaks for them between Haiku and Sonnet",
     notes: [
       "You can now pick which Claude model speaks for the people in your live talks, so you can hear the difference between Haiku and Sonnet in the same save.",

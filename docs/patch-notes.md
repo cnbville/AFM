@@ -8,6 +8,19 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1022 (17 Dec, shipped): a booster names the coach he pushes and never speaks of his card (PR #1165), live talks: cache the voice card line to line (PR #1166)
+**TLDR:** 2 changes ship together. Boosters now talk about real people. The coach a booster wants you to interview is a real coach with a real tie to your program, and he knows his own giving. Live talks on the stronger voice now cost about 40% less a line, with the same words and the same memory of what you offered and promised.
+- A booster names the coach he pushes and never speaks of his card (PR #1165): Boosters now talk about real people. The coach a booster wants you to interview is a real coach with a real tie to your program, and he knows his own giving.
+- A booster who wants a say in hires names the coach he's followed for years, and says why he knows him. (PR #1165)
+- Ask a booster what he gives and he tells you. (PR #1165)
+- People in talks no longer mention "the card" or anything behind the scenes. (PR #1165)
+- Live talks: cache the voice card line to line (PR #1166): Live talks on the stronger voice now cost about 40% less a line, with the same words and the same memory of what you offered and promised.
+- The person you talk to reads the same card as before, in a new order. (PR #1166)
+- Offers and promises you make in a talk still shape every reply after them. (PR #1166)
+- Most of each line's card is now read from a cache instead of sent fresh. (PR #1166)
+- Look at: your first booster meeting, and ask him who he has in mind. (PR #1165) Your spend book after a long recruiting call or player talk. (PR #1166)
+- Docs and tooling merged too, no game change: Docs: Cain's coach system guidelines; old coach rating docs marked replaced (PR #1164); Document coach background, school fit and recruiting decisions for AFM; Record Chapter 3 specialist coaching decisions, defensive end example and baseline test…; Record Chapter 4 risk tolerance side note and leave roster retention open for discussion; Document Chapter 4 recruiting decisions for years one to three and the open retention…; Record Chapter 5 recruiting milestones and early access to interested coaching specialists; and 1 more.
+
 ## 0.2.1020 (15 Dec, shipped): live talks: switch who speaks for them between Haiku and Sonnet (PR #1163)
 **TLDR:** You can now pick which Claude model speaks for the people in your live talks, so you can hear the difference between Haiku and Sonnet in the same save.
 - Settings has a new "Who speaks for them" switch on the live talks card. (PR #1163)
