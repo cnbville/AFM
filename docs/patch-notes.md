@@ -8,6 +8,13 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1024 (17 Dec, shipped): one row for what needs you under Continue (PR #1168)
+**TLDR:** What needs you now sits on one calm line under Continue, so the screen stays yours even when several decisions wait.
+- The most urgent decision keeps its line and still opens with one click. (PR #1168)
+- The rest are counted beside it instead of stacking row on row. (PR #1168)
+- Hover the count to see what else waits; click it to open them in the inbox. (PR #1168)
+- Look at: a day with several meetings waiting, and the line under Continue. (PR #1168)
+
 ## 0.2.1023 (17 Dec, shipped): live talks: the voice on Sonnet answers without a think (PR #1167)
 **TLDR:** Live talks: the voice on Sonnet answers without a think
 

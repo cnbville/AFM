@@ -17,6 +17,15 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1024", date: "17 Dec", title: "One row for what needs you under Continue",
+    notes: [
+      "What needs you now sits on one calm line under Continue, so the screen stays yours even when several decisions wait.",
+      "The most urgent decision keeps its line and still opens with one click.",
+      "The rest are counted beside it instead of stacking row on row.",
+      "Hover the count to see what else waits; click it to open them in the inbox.",
+    ],
+  },
+  {
     v: "0.2.1022", date: "17 Dec", title: "Live talks: cache the voice card line to line and 1 more",
     notes: [
       "Boosters now talk about real people. The coach a booster wants you to interview is a real coach with a real tie to your program, and he knows his own giving.",

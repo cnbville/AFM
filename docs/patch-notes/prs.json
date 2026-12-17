@@ -1991,6 +1991,19 @@
   "title": "Live talks: the voice on Sonnet answers without a think",
   "tldr": ""
  },
+ "1168": {
+  "auto": false,
+  "bullets": [
+   "The most urgent decision keeps its line and still opens with one click.",
+   "The rest are counted beside it instead of stacking row on row.",
+   "Hover the count to see what else waits; click it to open them in the inbox."
+  ],
+  "h": "21a1d7c3a2d0",
+  "look": "a day with several meetings waiting, and the line under Continue.",
+  "players": true,
+  "title": "One row for what needs you under Continue",
+  "tldr": "What needs you now sits on one calm line under Continue, so the screen stays yours even when several decisions wait."
+ },
  "318": {
   "auto": true,
   "bullets": [],
