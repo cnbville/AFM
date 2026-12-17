@@ -1,242 +1,312 @@
 # Live Talk · Codex second opinion
 
-**17 December 2026 · Independent design review for Cain and the AFM team**  
-Reviewed [AFM at 15a1f6f](https://github.com/cnbville/AFM/tree/15a1f6f316aded14e84160a0d686f0de6a62cbad) alongside [Live talks that understand meaning](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/docs/design/talk-understanding.md) and the [implementation reference](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/docs/reference/how-it-works/live-talks.md). All design recommendations below are **proposed, not confirmed**.
+**Final proposal for Cain and the AFM building team · 17 December 2026**
 
-[The backup](#1-the-backup-who-asks-whether-there-is-any-point-staying) · [The dare](#2-the-player-you-deliberately-provoke) · [The booster](#3-the-booster-who-barely-knows-you) · [Jamaul and the AD](#4-two-other-cases-that-should-change-the-design) · [Design decisions](#5-what-i-would-change-in-the-handoff) · [Replay tests](#6-how-i-would-try-to-disprove-this-review)
+**Recommendation — Prototype [People who think, version 2](https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/docs/design/talk-understanding.md) with the changes below.** Cain wants the person across the desk to hear the whole conversation and make a decision of their own. He would accept a first build that is too easy to persuade while we find out what a good conversation can achieve. Those are his priorities. The implementation choices below are **proposed, not confirmed**. Cain and the building team decide which ones to adopt.
 
-## My verdict
+This replaces my [first review](https://github.com/cnbville/AFM/blob/d523eecb6d9d89faf00fb7da0488824c615d9b65/docs/design/codex-second-opinion.md). I read the [team’s response](https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/docs/design/talk-understanding-response.md), including its corrections and the notice that its merged direction was superseded. I checked the relevant code at [00bfce1](https://github.com/cnbville/AFM/tree/00bfce1b05ab34b21f5d7e98ef3bef17f581d741). I did not run Cain’s save or call a live model. Code findings describe what the paths can do. The conversations and proposed test outcomes below are illustrations, never required dialogue.
 
-I would keep the two AI calls and the game’s authority over facts and consequences. I would change what the team has to prove before rolling out the redesign.
+[Decisions](#1-decisions-for-the-team) · [Knowledge](#2-what-each-person-knows) · [Personality](#3-how-this-player-takes-this-coach) · [Promises](#4-what-the-coach-actually-owes) · [Players](#5-what-happens-after-the-meeting) · [Boosters](#6-what-a-booster-can-negotiate) · [Other roles](#7-the-same-test-in-other-rooms) · [Implementation](#8-how-a-turn-reaches-the-save) · [Tests](#9-what-would-convince-me) · [Final review](#10-questions-for-the-final-review)
 
-**A coach should be able to change someone’s mind without first changing how much that person likes or trusts him.** A player can walk out of your office furious and cancel a transfer visit. A booster can think you’re a hell of a guy and refuse to give you a dollar. A backup can believe every word you said and still decide to leave.
+## 1. Decisions for the team
 
-That is the management skill I hear Cain asking for. You learn who someone is, decide what might reach them, put your relationship at risk and live with how you read them. Sometimes you discover six weeks later that you read them wrong.
+A backup can leave my office furious, trust me a little less and decide to stay through camp because he is determined to take someone’s job. A booster can like me, doubt I can recruit and still commit money because I have given him a way to limit his risk. **The management skill is reading the person, choosing what to risk and living with the consequences of being wrong.**
 
-I think the handoff will improve what people understand, remember and say. **Its biggest unresolved question is how a change of mind reaches the decision that matters.** You could pass all three headline examples and still hear a beautifully personal refusal from a booster whose funding calculation never received your proposal.
+My first review left the game in charge of deciding both cases. I withdraw that recommendation. The team was right about the cost of making every old formula understand every argument. My proposed form for parsing each clause could have grown into another dialogue tree. Cain’s correction and version 2 solve that problem more directly.
 
-If the team has time for one experiment, give the same skeptical booster two different, credible offers on identical copies of the same save. Hold his trust and the random draw fixed. Show exactly what changed in his reasoning, what he can now agree to, and what the game records. A well-founded refusal can pass in both saves if the game weighs the difference and the same underlying obstacle still wins. A different speech followed by the same calculation with the same inputs tells us where to look.
+I support one in-character call for the usual typed one-on-one. Give the speaker their own knowledge, history and options. Let them listen, choose and speak in the same turn. Let the game verify facts, authority and resources, carry out the choice and remember it. An ordinary conversation can end with neither party wanting anything. Structure belongs where AFM needs to remember something consequential or perform an action.
 
-### What this review establishes
+### My answers to version 2, section 17
 
-I traced the typed conversation, the original dialogue choices, selected world decisions and the tests linked below. The incidents are Cain’s reports. The dialogue and variations in this review are illustrative unless identified as existing text. I did not run Cain’s save or call either live model. I can show what a given interpretation does in code. I cannot say which interpretation the model returned in a past conversation without its trace.
+| Decision for Cain | My vote | Reason |
+| --- | --- | --- |
+| Can a fresh attempt from an earlier save differ? | Yes. | A previously completed turn loads exactly as saved. A genuinely new attempt can differ. Retrying a failed request must never create a second gift or promise. |
+| Should another model approve big decisions? | Leave it off in the first playable build. | A routine veto risks making every ambitious offer end in “I’ll think about it.” Measure surprising decisions first. Retain the game’s checks on facts and resources. A reviewer can flag examples offline without changing the save. |
+| Should AI coaches keep their formulas? | Yes, initially. | Keep the existing simulation and offline routes. Let a human coach gain an edge through skill. Check whether ordinary human conversations systematically distort the league over time. |
+| Donors, then players, then the boss? | Yes, with player tests from day one. | Donors expose exact terms and accounting. Players expose mixed feelings, time and memory. Prove both before broad rollout. |
 
-The usual one-on-one has two calls. The first AI reads your words. The game checks what it can, weighs the exchange and decides what happens. The second AI speaks for the person across from you. If an argument disappears in the middle, a better voice can make the loss harder to notice.
+**My main changes to version 2** concern sections 5–10. Give each speaker a current, personal view of the world. Preserve their interpretation separately from an enforceable agreement. Let motivation and choice diverge from warmth. Check a consequential action before presenting it as completed. Make a deferred decision survive the next simulation update.
 
-Three qualifications matter after a second pass.
+## 2. What each person knows
 
-- **Live Talk already uses personality.** It reads relationships, personal history, temperament and more. The question is which of those facts can influence the *particular decision* being made.
-- **The reader can return several acts.** Its [instructions](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-game/src/live_talk/persona/ear.rs#L115-L125) explicitly allow this. The problem survives a correct reading when two different meanings turn into the same game action, or a meaningful observation has nowhere to affect a choice.
-- **Persuasion already works in parts of AFM.** [Recruiting arguments](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/persona/talk/weigh.rs#L58-L104) check evidence against the listener’s knowledge. [Negotiation points](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/persona/negotiate/points.rs#L1-L18) can affect what a player costs. [A boss weighing a proposed target](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/asked.rs#L352-L365) considers its credibility. Those are useful precedents for the rest of the system.
+Cain was right to challenge my earlier warning about a booster offering money he lacks. The cards already exist. Section 5 explicitly proposes giving him what he can afford comfortably and what would stretch him. I had blurred together three questions. Does the game store the information? Does this person receive it? Can his choice actually use it?
 
-## 1. The backup who asks whether there is any point staying
+| What I checked | What exists today | What I would carry into version 2 |
+| --- | --- | --- |
+| A player’s position and place | [Name, position and class][live_talk-card-95] reach the card. [Standing][talk-standing-365] uses observed practice, games and past roles. | He knows his position. He can infer where he stands. He cannot read a private depth chart change, a coach’s private plan or his true ceiling. |
+| How good he thinks he is | [His own assessment][talk-own_game-9] can be biased by pride and football knowledge. | Keep the bias. He may admit two drops and still blame the quarterback. Record the drops and let him argue about responsibility. |
+| A booster’s giving | [His background][folk-backers-389] names his business, a past gift, approximate annual giving when known and his connections. A [card test][persona-booster_tests-88] checks the annual amount reaches the voice. | Preserve that knowledge. Add the gifts actually paid, balances due and outstanding conditions from the save. An annual estimate is insufficient to answer “What did you wire last Tuesday?” |
+| Money and motives | [The donor record][capital-donors-67] distinguishes capacity over a drive, apparent assets, affinity, preferences, circle and traits. [Leverage][talk-booster-420] can describe some unpaid pledges and [attachment to the program][talk-booster-529]. | Give the donor his own financial position, priorities and exposure. I found no precise personal net worth or cash balance in those fields. Neither apparent wealth nor total campaign capacity tells us what he can pay today. |
+| Family and private life | [Home life][persona-home-1] distinguishes stored history from detail added for conversation. [Family means][world-recruiting-3661] already influence the value of money. | Give each participant the facts they know. A family constraint can change what is possible. Incidental background detail cannot establish hardship or leak into another character’s knowledge. |
 
-> **Player** — Coach, be honest with me. Have I got a shot next year?
+**One specific accounting gap.** For many college boosters the [annual estimate][folk-cast-812] is derived from the collective’s base. Raising the base can change the figure a different booster would report. Use that estimate as background. For transactions since the save began, use a dated record tied to the actual donor. Ask both men what changed after just one of them gives.
+
+For each role, inspect the **actual text sent to the model** against the save. Mark each material fact as observed, reported, inferred or unknown in the test notes. Check who knows it, when it became known and whether the decision can use it. A private donor limit belongs in his own context. The coach learns what the donor chooses to disclose. Cache stable background. Refresh changed balances, deadlines, promises, people present and corrections before the next reply.
+
+One trap in reusing the cards is that [leverage appends a stance][talk-leverage-781]. The [booster version][talk-booster-567] can direct him to ask meekly or push back. Keep the facts that give him leverage and remove those instructions from his new picture. Otherwise the old decision comes back through the prompt.
+
+## 3. How this player takes this coach
+
+The coach profile already seeds [a reputation that fades as people see you][persona-manner-370]. The game [estimates what each player responds to][persona-manner-479]. An adult’s [own language can loosen around you][talk-who-134]. The current reader even distinguishes [heat directed at the work from heat directed at the person][persona-ear-214]. The gap comes later. [Code chooses a reaction][persona-manner-653] and the [voice receives instructions on how to play it][persona-cards-1339].
+
+I would build Cain’s proposed meter on that existing history. Keep it private and specific to the relationship. Start with three questions.
+
+| Question | Example of what the player brings into the next talk |
+| --- | --- |
+| How do I speak? | “I swear around the guys. I keep it clean around Grandma.” |
+| What kind of coaching gets through to me? | “Tell me straight when I blow a protection. Going after me in front of the room is different.” |
+| What have I learned about **this** coach? | “He lit me up last Tuesday. Then he stayed with me after practice and gave me the first rep Wednesday.” |
+
+Use existing traits as clues. A player can swear constantly and hate being sworn at. Two intense personalities can enjoy the same language or fight over status. A quiet player can value blunt feedback. The coach’s selected style shapes first impressions. Actual experiences should be able to overturn them.
+
+**How it should evolve.** Keep the [existing observations of intensity, language, target, care and willingness to listen][persona-manner-28]. Have the same call update those observations after the speaker has weighed your words. Use them to describe your reputation in future meetings. Never feed them back into a second calculation that overrules this player’s reaction. Let the speaker describe what a consequential exchange meant to them in their private note. Update the relationship from that experience and later follow-through. A repeated pattern should gradually outweigh a borrowed reputation. Repeating the same insult five times can change the situation through escalation, but it does not prove five independent times that he thrives on criticism. Start with remembered examples. Add a persistent preference only if the existing traits and history fail a paired test.
+
+> **Coach** — If you want to run from a fight, go ahead. Find a school where they’ll treat you like a child.
+
+With a history of fair competition, he might answer, “You think I’m scared of him? Put me with the ones tomorrow.” After you have moved the goalposts twice, the same man might say, “You already picked your guy. You just want me here in case he gets hurt.” He might also leave determined to beat you in another uniform.
+
+In the first case, his note could read *I hated hearing that. I’m giving him through camp because I know I can win this job.* His trust may fall, his respect for the coach’s candor may rise, and his desire to compete may strengthen. His request for first-team work still needs a response. Neither party has promised anything.
+
+**Change section 6.6.** Keep a short account of how he took it. Where something actually changes, allow separate changes in trust and mood, a motive in his own words, and a choice with a review point if needed. Let respect, anger and determination coexist in the note without requiring a score for every feeling. A motive must reach the next relevant decision. A dare gives no automatic training bonus. Show Cain the request for reps, an actual practice result or a later transfer decision. His private thought and a compatibility percentage stay off the coach’s screen.
+
+## 4. What the coach actually owes
+
+This is my strongest disagreement with version 2, section 6.4. **A person can sincerely believe you promised him something you never offered.** That can damage the relationship. His interpretation alone should not create a binding obligation. Otherwise the loop Cain dislikes can return through the model.
+
+> **Jalen** — Be honest, Coach. Have I got a shot next year?
 >
 > **Coach** — You’re not where we need you yet. Camp’s coming up. Prove yourself there and you’ll get a real shot.
 
-The question underneath his words might be *Have you already made up your mind about me?* The coach has given him a current assessment, a chance to change that assessment, a time and a condition. He has specified no game snaps. The important expectation is that camp can actually change the decision.
+Jalen has learned where he stands and what could change it. He may still hate the answer. Camp now matters. No quantity of game snaps, start or promotion has been guaranteed.
 
-### Two ways a promise can appear
-
-1. **An explicit promise classification.** If the reader returns a promise of kind `role` for a rostered player, [`read_kind` maps it to `Snaps`](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/talks.rs#L3063-L3084). The [promise judge](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/promise.rs#L1114-L1123) can then evaluate his share of game snaps. That measures a different thing from whether he got a fair look.
-2. **A claim can become a promise without a promise act.** On a scene with a player on your team, [`standing_promise`](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/claims/truth.rs#L282-L316) can promote the first qualifying standing claim when no promise was read. A `role` or `snaps_share` claim can yield `role`. [The turn applies this alongside explicit promises](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/persona/talk/mod.rs#L1965-L1978). There are exceptions, including some demotions. The [older one-on-one tests](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/tests/live_one_on_one.rs#L332-L343) actually expect standing claims marked for later to be logged. This is a deliberate design assumption worth reopening.
-
-There is a third, independent issue with conditions. [The condition parser](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-game/src/live_talk/persona/ear.rs#L1342-L1368) recognises words such as “earn”, “compete” and “practice”. If the condition text passed to it is literally “prove yourself in camp”, none of its checks match. “Earn it in practice” takes the practice route. [The resulting terms](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/talks.rs#L3114-L3129) can therefore differ even if the listener would understand the same condition. That loss of meaning occurs *after* the AI call. Adding “camp” to a list would leave the underlying ambiguity intact.
-
-One timing detail deserves a replay. The game [builds “Heard as” and the voice card](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-game/src/live_talk/persona/talk.rs#L335-L350) before [applying the turn](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-game/src/live_talk/persona/talk.rs#L428-L429). Compare both against the final promise ledger, particularly on the inferred claim path. The screen also [marks claims separately](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-game/src/live_talk/persona/talk.rs#L642-L653). I would verify the visible result before calling it a display bug.
-
-### What should survive the meeting
-
-The existing [plan action](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/persona/talk/mod.rs#L1149-L1164) is useful. The [open meeting remembers settled points](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/persona/talk/store.rs#L504-L512), and [later conversations can recall a previous exchange](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/persona/talk/between.rs#L938-L981). But [`wanting::met`](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/persona/wanting.rs#L316-L360) looks for a qualifying promise or deal. Knowing where you stand and getting the role you want are different outcomes.
-
-For Jalen Brooks, keep three questions separate.
-
-| Question | Possible answer after this meeting |
+| What the coach said in context | What should survive |
 | --- | --- |
-| Does he know where he stands? | Yes. He’s behind and camp is his chance. |
-| Is he satisfied? | No. He wanted to be in the rotation already. |
-| What will he do? | Stay through camp, seek advice, or look elsewhere depending on his time and alternatives. |
+| “You’re third right now.” | His current understanding. He can dispute it or discover later that the coach misled him. |
+| “Camp could change that.” | A possibility worth watching. No debt. |
+| “I’ll give you first-team work in camp so I can judge you.” | A commitment about the opportunity itself. Check for the promised work in the stated period. He can lose the job fairly. |
+| “Beat him out in camp and I’ll give you 20 snaps a game.” | A conditional commitment. Preserve what counts as winning, any time frame actually stated and the exact unit. If a necessary term is unclear, surface that uncertainty. |
+| “Are you promising me 20?” followed by “No. I’m promising you a chance to compete.” | His request was refused. Any undertaking concerns the opportunity alone. No invented minimum. |
 
-I support remembering an honest answer. Tie it to the question actually answered. “You’re second string” settles *where am I?* It leaves *what do I need to improve?* open. A vague “keep working” should not silence him for a season. A change he notices can reopen the issue. One incidental snap needn’t bring him back to your door.
+These are examples for tests. Do not turn the rows into required phrases or make the coach say “I promise.” A direct “Yes” to a clear question can bind. Preserve the relevant exchange, including the earlier question, any negation, who owes what to whom, conditions and timing. Require that evidence only when an obligation is proposed.
 
-**The real test comes after camp.** Hold his game snaps at zero in both saves. In one he gets meaningful work, is evaluated and loses fairly. In the other you never give him the opportunity to compete. He can be disappointed in both. Only the second gives him a particular reason to say “You’d already picked your guy before camp started.”
+- **Misunderstanding.** Let Jalen say, “So I’m in the rotation?” Show a short “Heard as” when the difference matters. A correction updates his understanding. Silence or closing the meeting cannot convert ambiguity into an enforceable promise. No benefit or breach attaches to disputed terms.
+- **A genuine reversal.** If the coach clearly gave his word and later backs out, preserve the original event, any reliance on it and the reversal. A correction cannot erase a real commitment after the coach secured a benefit. Mutually agreed changes can supersede terms with a history.
+- **A fact the world cannot judge.** Keep the exact words and the [existing missing-fact report][parts-heard-12]. Tell the coach what AFM cannot track. Never substitute the nearest measurable promise. The [snap-share fact][parts-catalogue-1158] cannot stand for 20 snaps per game. A vague assurance should not fall into the [promise of care][parts-mod-382] by default.
+- **A settled question.** Remember what was answered across meetings. “Where am I?” can be settled while “How do I improve?” is open. An incumbent leaving, contradictory reps or a looming deadline can justify bringing it up again. A player can knowingly press for more. Let him acknowledge the earlier answer when he does.
 
-AFM already [compares practice grades](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/promise.rs#L1203-L1215) and [accounts for perceived fairness on a conditional promise](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/promise.rs#L1416-L1424). Check what evidence exists of an actual opportunity. A comparison of overall ability when practice grades are missing cannot establish that he got a fair trial. Where the world cannot tell, leave room for disagreement. Never invent a broken snaps promise to express that disappointment.
+I would keep [the game’s promise record and checks][parts-mod-1] for supported commitments, including when the API disappears. Use one accepted record for “Heard as”, the ledger and later judgment. Current code [builds the readout][persona-talk-348] before [applying the turn][persona-talk-428]. That order deserves a replay. It does not prove a particular past mismatch.
 
-## 2. The player you deliberately provoke
+## 5. What happens after the meeting
 
-> **Coach** — If you want to run from a fight, go ahead. Find a school where they’ll treat you like a child.
+### Camp and the portal
+
+Two saves can end camp with Jalen third and zero game snaps. In one he worked with the starters, got a serious evaluation and lost. In the other the coach had already picked his guy and Jalen never got the work. The difference matters even if the coach made no formal promise. In a third save Jalen was hurt. That is a different explanation again.
+
+Use [weekly practice groups][folk-seen-59], availability, the relevant dates and actual evaluation evidence. The latest [practice reports][training-seat-97] help, with two limits. They sample snaps and [retain selected grades and matchups][training-practice-496]. A receiver facing a corner does not tell us whether two receivers got an equal shot at the same job. Absence from the highlights proves nothing. Respect [when practice actually ends][lane_training-days-22] even though the engine simulates the week together.
+
+For a concrete promise of first-team work, find a dated record that matches the promised period and scope. If it is missing, record only the minimum additional evidence needed, such as completed work by player, unit and date, plus availability. [The current practice condition][folk-promise-1203] can fall back to overall ability or pass when there is no man ahead. Neither proves he received an opportunity. Where fairness is subjective, let Jalen decide what he makes of the evidence.
+
+**Resolve one conflict before MT2.** [A stay answer][persona-asks-848] currently reduces the player’s lean toward leaving when it is positive. [On decision day][world-recruiting-8633] AFM rereads his situation and compares that lean with a threshold. A new mind saying “I’m staying” followed by the same threshold quietly sending him out tomorrow would break the central promise of version 2.
+
+I would separate three things in the save.
+
+1. **A current intention** can change. He wants to beat the incumbent. Keep the reason, including why he might still leave.
+2. **A decision for this window** controls the pending choice. If he decides to stay, resolve that intent once. If he chooses to enter, use the actual eligibility, calendar and entry process. A player already in the portal has to withdraw through the proper route. [A held entry][world-mod-473] still observes the playoff calendar. New circumstances can provoke a fresh choice with a reason.
+3. **Giving his word** is a separate social commitment. He can break it and face the consequences. Do not bind everyone who says they are leaning toward staying.
+
+For “I’ll see how spring goes”, keep the source turn, who knows, what he is waiting to see, the relevant calendar event and the last day he can act. Wake it once when the event happens or an earlier deadline forces a choice. Spring might be **after** the window closes. He can knowingly pass up this window. He cannot secretly reserve a late entry.
+
+At that point give him fresh observations and his saved reason, even without another meeting. With AI available and within the agreed spend policy, I favor one reassessment for a material unresolved decision. With no service, use the existing simulation with the observable facts and saved position available to it. Do not let an outage invent a promise, cancel a settled choice or stall the calendar. No daily model polling. A missing observation stays unknown. Close or supersede the issue once resolved.
+
+### The player whose coach was fired
+
+Run one version where you ask about his family, listen and remember what he told you, then leave football alone. In another, talk only about film. Try both together, a concrete promise and no meeting. A conversation entirely about home should be capable of changing his decision that afternoon. He can also like you more and still follow his old coach. In the next conversation, see whether he remembers what you got right, whether you followed up and whether he had to explain the loss all over again.
+
+This is why I would allow a meaningful change inside one meeting even when long-term trust is still low. Nobody has to promise reps to make someone feel he belongs.
+
+## 6. What a booster can negotiate
+
+The [typed funding request][persona-terms-382] carries no amount. [The answer][folk-asked-509] uses recent giving, trust, two preferences, last season and a draw. [Execution][office-asks-735] applies a [5% increase][office-asks-671] to the collective’s base. At fixed inputs, neither a lower price nor public credit enters that calculation. The capital screen has [a different funding route][capital-gifts-438]. Fixing the card alone cannot make this negotiation real.
+
+> **Booster** — You’ve been here six days. Why should I put a million behind a kid you’ve never signed?
 >
-> **Player** — Run? Put me across from him tomorrow. You’ll see who’s running.
+> **Coach** — Keep most of it until he signs. Put up a quarter now. When we announce the class, I want people to know who made this possible.
 
-That reply would be entertaining. What matters next is whether he shows up, who he wants to prove wrong, and whether he still wants to play for you afterward.
+A donor who wants recognition may ask who will be at the announcement. A devoted fan might prefer the money spread across the line. A private donor might recoil at publicity. A skeptical businessman could ask for proof of contact, or offer to introduce you to another donor. All can still distrust a new coach. Let what he cares about determine whether those terms change his exposure, his interest or his next move.
 
-AFM already has almost that exact [prewritten challenge](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/talks.rs#L2586-L2591). The old [response calculation](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/talks.rs#L2639-L2673) lets competitiveness and stability influence its direction. The [fiery delivery](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/talks.rs#L2695-L2701) matters too. The tooltip describes a competitor staying to prove you wrong. The calculation shown here moves trust and mood. The tooltip alone is no proof that he stays.
+Compare **“Give now and I guarantee he signs”** with **“Would you give if he signs?”** The first puts the coach’s word at risk. The second proposes a condition on the donor’s money. A counteroffer does not accept every term of the original pitch. A request to meet the recruit is still a request. Neither party controls the recruit.
 
-Typed dialogue has more nuance than I initially gave it credit for.
+### A worked example for MT1
 
-- [How the coach says it](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/persona/manner.rs#L637-L679) can fire someone up or register as tough love. [Competitiveness, coachability, stability, temper and pride](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/persona/manner.rs#L479-L500) matter. So do familiarity, whether you have shown care, and whether you embarrass him in public.
-- [How the words land](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/persona/talk/hits.rs#L61-L90) is scored separately. Competitiveness can soften a sting. An insult carries a larger base penalty for a big ego. [A justified challenge](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/persona/talk/leverage.rs#L966-L1011) may be reclassified as fair pressure. An insult stays an insult.
-- [The voice gets the delivery reaction](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-game/src/live_talk/persona/cards.rs#L1114-L1119). [The general emotional calculation](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/persona/talk/feel.rs#L453-L468) excludes delivery and fair pressure as separate sources, and [the standard landing summary](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/persona/talk/hits.rs#L476-L495) combines trust and mood with special handling for pressure. [The end of the meeting](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/talks.rs#L4698-L4717) also summarises those two changes together.
+Assume both sides agree on a single $1 million gift to the collective. The donor commits $250,000 now and $750,000 only if a **named quarterback** signs with this program by the agreed date. The coach makes no separate guarantee. The figures are for a test save.
 
-These systems can produce a personal response. What I could not trace in this route was a distinct, durable reason like *I’m staying through camp to beat that guy* that can survive a loss of trust. AFM [can change a player’s intention to leave when he explicitly gives his word](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/persona/asks.rs#L848-L866). Taking a dare privately is a different decision. He owes you no such word.
-
-### The same insult can send two competitors in opposite directions
-
-| What he brings into the room | What he might hear | What we should be able to observe |
-| --- | --- | --- |
-| Proud, competitive, has seen you reward improvement | “He thinks I can take this job.” | Wants a direct competition. May stay angry while preparing harder. |
-| Equally proud and competitive, watched you move the goalposts twice | “He wants me to shut up and stay as insurance.” | Calls another staff and sets out to beat you in their colours. |
-| Confident, one year left, supporting family | “He’s avoiding my question about playing time.” | Asks about his role somewhere else. He can love a fight and still leave. |
-| Usually receptive to hard coaching, singled out in front of teammates | “He made me look weak in my own room.” | Pushes back publicly, then seeks a private conversation. |
-
-I would protect the possibility that the coach misjudges the player. A model that detects reverse psychology and automatically awards motivation would make this another repeatable trick. The coach’s intended effect, the player’s interpretation and the player’s action can all differ.
-
-Also let the player be wrong about himself. [The current voice instructions](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-game/src/live_talk/persona/voice.rs#L66-L71) tell him to own adverse facts first. A proud receiver might admit the two drops and still believe the quarterback killed his chances. He could even blame the quarterback unfairly. Let him contest responsibility while the game keeps the record straight. Where the voice needs permission to express a biased opinion, make that distinction explicit.
-
-### Use the life he already has
-
-[Personal history](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/persona/home.rs#L646-L689) already draws on money at home, family circumstances, events and homesickness. [The personal talk code](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/persona/home.rs#L1-L17) also distinguishes stored history from details generated to flesh out a life. [The player’s wants](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/persona/wanting.rs#L105-L131) already use family preferences and ambition.
-
-Take Cain’s example of a family struggling to afford travel. First verify the actual visit rules, who would pay, who makes the decision and what the coach has been told. A missed trip may look like disinterest to the staff. To the player, the problem may be that his grandmother can’t be there. If a feasible arrangement lets her participate, the important change is that the family can now decide together. No blanket “poor family likes money” bonus is warranted. I have not verified the travel implementation. This example is a proposed test.
-
-Before adding personality traits, trace which existing facts affected the options, which affected the interpretation, which were private and which were only useful for conversation. A detail invented for colour should never silently become evidence of hardship.
-
-## 3. The booster who barely knows you
-
-> **Booster** — You’ve been here six days. Why would I put another million into this?
->
-> **Coach** — You’ve paid for half the things around here. When people ask who brought our first five-star quarterback here, I want the answer to be you.
->
-> **Booster** — Is the kid actually interested, or did you come in here with a picture and a ranking?
-
-That last question is the opening. The booster still doubts you. He is now asking whether the opportunity is real. Your answer ought to matter.
-
-### What the current funding path can hear
-
-| Step | What I found |
+| Event | Required world result |
 | --- | --- |
-| Read the request | [The reader maps `fund` to `Request::Fund`](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-game/src/live_talk/persona/ear.rs#L968-L973). [That request has no fields](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/persona/terms.rs#L378-L387) for amount, prospect, purpose, recognition or conditions. A coach’s full words can still be present elsewhere. |
-| Weigh the exchange | The [general conversation](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/persona/talk/mod.rs#L403-L432) calculates what the coach puts up. [Office requests](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/persona/office/mod.rs#L266-L273) try their own decision first. [The booster branch](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/persona/office/asks.rs#L573-L582) calls `asked::fund` without the value of the offer. |
-| Decide | [`fund`](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/asked.rs#L509-L536) checks eligibility, recent giving, trust, NIL and winning preferences, the team’s record and a draw keyed by day and booster. Low trust can supply a reason for refusal. There is no universal first-week veto in this function. |
-| Reconsider | [An office line’s positive trust change is capped at 0.02](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/persona/office/mod.rs#L192-L218). [Trust is applied after the turn is evaluated](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/persona/talk/mod.rs#L1879-L1903), so earlier lines can help a later ask. A new justification does not by itself give `Fund` a new identity. |
-| Execute | [On confirmation](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/persona/office/asks.rs#L735-L753), the collective’s base rises by [5%](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/persona/office/asks.rs#L671-L673). A recent gift blocks a duplicate in the [300-day window](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/asked.rs#L56-L60). These findings apply specifically to this collective request. |
+| The coach pitches it, the donor counters or someone walks away | Preserve material negotiation history. No funds, promise or public announcement from an unaccepted proposal. |
+| They agree and the first payment clears | Record $250,000 received once. Hold the remaining $750,000 as conditional exposure. It cannot be spent. Show the donor his remaining room on the next turn. |
+| A different five-star signs, or this player only visits or commits verbally | No release. The named event has not happened. |
+| The named player signs on time | Make $750,000 due once. Only actual payment makes it available. A later refusal to pay is the donor’s failure. |
+| He signs elsewhere or the deadline passes unmet | Release the conditional exposure. The first $250,000 stands under these terms. No broken coach promise. |
+| The game reloads or receives the event twice | Same balances and history. Reconcile what the donor says, what the program sees and what the coach owes. |
 
-**Consider an eligible booster** with trust at 0.40, neither relevant preference and no recent gift. For him, the formula gives 15%. Holding everything else fixed, a prior line that adds the full 0.02 takes that to 17%. With an illustrative same-day draw of 0.60, both fail. Those percentages follow from the formula. I have no measured success rate. Changing a million-dollar ask to $100,000 with no other input change cannot alter this calculation at all.
+If the words were “any five-star quarterback”, preserve the broader scope. Establish which ranking and point in time matter only where material and genuinely unclear. The [signings counter][parts-catalogue-884] groups by position and includes transfers. It cannot settle the named-player case. A general five-star goal alone cannot settle the position-specific case either.
 
-There’s a further cost. [Refusals are remembered by request](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/persona/talk/store.rs#L482-L486). [A second refusal can wear down patience](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/persona/talk/feel.rs#L130-L141). “Fine, what about half, contingent on a visit?” can consequently look like pestering if both asks arrive as `Fund`. The coach has made a substantive concession. The decision has no way to recognise it.
+### Where I would change section 7
 
-The other half of the proposed exchange also needs scrutiny. [Booster commitment matching](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/commit.rs#L230-L246) maps a limited set of keys to beating a rival, winning now or staying clean. The catalogue has [a five-star signing](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/ground/campaign/goals.rs#L390) and [a top-ten quarterback](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/ground/campaign/goals.rs#L469-L481). Neither by itself means this particular five-star quarterback, and neither key is handled by that matcher. Trace what the reader does with the actual conditional pledge before assuming it can be enforced. **A refused funding request must not leave the coach owing an unconditional signing.**
+1. **Agree on what “available” means.** Resolve the [donor by program, slot and term][capital-donors-667], then use his stable identity. Give him a current view of what he can pay now, what he can credibly commit over time, what is already spoken for and when it frees up. Use one calculation for the conversation and the capital screens. Reserve outstanding exposure once. If no donor is linked, repair the link or leave a proposal pending. Never take money from a successor in the same slot. A complete personal wealth simulation can wait. If Cain wants a booster to quote his net worth, first establish a real source for that figure.
+2. **Keep conditional money out of ordinary pledges until earned.** [Making a pledge][capital-pledges-64] starts with zero paid, clamps years to one through five and only ties the coach under a warmth condition. [Drive totals][capital-drive-317] already include unpaid balances and [July payments][capital-gifts-500] advance open pledges. Inserting the whole conditional amount now could fund the project before the recruit signs. Keep who negotiated it separate from whether it follows a departing coach.
+3. **Honor the destination and units.** A one-time collective gift, a recurring contribution and a building pledge have different effects. [The existing NIL route][capital-gifts-454] divides an amount by three and raises annual base. [The building route][capital-gifts-155] also touches drives, NIL and donor expectations. Preserve applicable consequences, avoid a second funding roll and prevent the same gift from being booked through two screens. Never silently change years, dollars or destination.
+4. **Leave room for bad judgment.** A booster may bluff or make a risky offer. If deliberate overpromising becomes a feature, distinguish it from a funded transaction. For the prototype, check that a firm deal can be carried out before showing acceptance as final. Apply the era’s in-game rules and consequences to what actually occurred and who knows. A questionable proposal alone is no proof of payment.
 
-### What a believable negotiation could change
+## 7. The same test in other rooms
 
-The [donor record](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/capital/donors.rs#L64-L108) already contains capacity, affinities, preferences, ego, circles and relationships. [A booster can be linked to a donor](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/capital/donors.rs#L667-L694) by slot and term. [His conversation already considers prior dealings](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/persona/talk/booster.rs#L297-L314). Use those facts where the link exists. Keep private finances private. A donor’s capacity over an entire drive is no guarantee of cash available today.
+**The athletic director.** “I want us to be the top recruiting school in this state” could mean winning local head-to-head battles or finishing above every in-state school in class rankings. [Best class][campaign-goals-169] and [signing the top local recruit][campaign-goals-260] are different goals. Retire the [automatic demand for a measure][folk-commit-277]. “Yes, that’s what I mean” can clarify an ambition. “Yes, put that in my year-one review” accepts accountability. Preserve a clear yes to a fully stated goal. If the AD imposes a target under his own authority, show who set it. No invented deadline and no quiet penalty for an unadopted ambition.
 
-Let the booster’s objection determine what could move him.
+**Jamaul’s last season.** The current [standing card][talk-standing-600] and [leverage calculation][leverage-recruit-316] already see portal interest. [Some claim checks exclude transfers][check-recruit-111]. Keep pursuit, an offer and an offer he can actually accept distinct. Test him just before and just after the only FBS offer, then with another genuine option. “Coach, are you actually offering me?” can show urgency from a guarded man. He can accept immediately and still care about his family’s finances. Leave unknown financial comparisons open in suggestions. Never demand a dramatic performance.
 
-- If he doubts **access to the recruit**, a real visit or verifiable contact might earn a follow-up. Claiming a relationship you don’t have creates a risk when he checks.
-- If he doubts **the price**, a smaller or staged commitment changes his exposure. More compliments don’t pay the bill.
-- If he cares about **recognition**, credit may make the project personally attractive. A discreet donor could see exactly the same publicity as a liability.
-- If he lacks **capacity** or the proposed arrangement violates the game’s [rules for that era](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/persona/office/rules.rs#L72-L86), a great pitch cannot manufacture money or erase the consequences.
+**A family visit.** Identify who can travel, who is paying under the game’s rules, whose opinion matters and what the staff has been told. I verified family money affects recruiting. I have not established the exact airfare rule for Cain’s example. Test a real obstacle and a feasible alternative before treating a missed trip as disinterest. A grandmother joining by phone might matter more than another sales pitch. Let each participant know only what they heard or legitimately learned. A parent can advise without being authorized to accept on the player’s behalf.
 
-An interesting response could be “Get him on campus and I’ll talk to the other two guys.” That is progress only if a later conversation can pick up the condition and the game can honour what he agreed to do. Until conditional funding actually exists, let him request evidence or decline. Never have the voice invent a binding pledge.
+## 8. How a turn reaches the save
 
-For a real exchange, preserve both sides, the sequence and the risk. “Fund this and I guarantee he signs” is very different from “If he signs, will you contribute?” Distinguish a pledge from money received. Keep the recruit free to choose. If the coach guarantees an outcome he can’t control, that risk belongs to the coach.
+### From one call to a saved result
 
-## 4. Two other cases that should change the design
+1. **Before the call**, assemble the conversation, relevant memories, known alternatives, deadlines and available actions. Keep examples from this document out of the prompt. Describe reluctance in the person’s own terms, such as “I barely know him and he hasn’t shown me the visit is real.” Leave percentages and expected yes rates in diagnostics.
+2. **On the turn**, return a speakable line and, when needed, a short memory, a decision, terms, a consequential claim or a change in relationship. An empty action is valid. Support more than one linked effect in a deal. Preserve the person’s own wording. A request to verify a visit can be remembered even if there is no corresponding button.
+3. **Before showing a completed action**, check speaker, authority, actual people, times, units, resources, dependencies and the current save. Build the displayed transaction and the saved effect from the same validated terms. If the reply says $250,000 and the submitted payment says $1 million, treat that as a conflict even when he can afford both. Keep [existing confirmation for actions that cost the coach][talk-mod-2019]. Do not make the user approve routine dialogue. Check claims against what each listener could discover, now or later. A coach’s unsupported boast cannot create a recruit, a visit or an order to the system.
+4. **If a binding action fails**, return the specific conflict to the same speaker for one repair if feasible. Otherwise show a clear pending or failed state with no unsupported effect. Never display a completed million-dollar deal and undo it on the next line. A new objection to the *wisdom* of a valid decision is outside this check. A valid surprising yes stands.
+5. **Commit once.** Give the turn and each linked obligation stable IDs. Write the accepted exchange, memory, effects and any review event together. A duplicate response returns the existing result. A stale response cannot overwrite a later decision. Timeouts, cancellation and switching to the original controls leave already accepted terms intact.
 
-### Jamaul and the last FBS opportunity
+### Keep the history small and useful
 
-Cain reports a final-year Division II receiver with money and the league high on his list. South Carolina is the only FBS school pursuing him. The conversation sounds detached. When the offer actually arrives, he takes it immediately.
+Use [existing conversation memory][persona-memory-154] and the actual records of deals and promises. Keep the current exchange in context. Across meetings, retrieve relevant episodes, open issues and the latest corrections. Give exact accepted terms priority over summaries. Retain who was there and how someone else found out. A rumor remains a rumor. Collapse repeated notes about the same issue. Keep the source link so a later disagreement can be reconstructed. Migrate one responsibility at a time and retire the redundant writer once existing saves can load.
 
-The handoff’s claim that the talk never reads the portal needs narrowing. The [standing card](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/persona/talk/standing.rs#L600-L619) and [leverage calculation](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/persona/talk/leverage/recruit.rs#L316-L335) read the portal race. [His last season is recognised](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/persona/talk/leverage/recruit.rs#L542-L560). An [explicit commitment request](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/persona/talk/recruit.rs#L698-L715) uses the [portal’s actual readiness rule](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/front_office/portal.rs#L349-L360), including a live offer and [a threshold that falls toward his decision day](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/front_office/portal.rs#L59-L79).
+[His word][persona-his_word-1] currently covers a coach bringing recruits. It provides a pattern for checking what someone owes later. It does not by itself settle every donor condition or player decision. Extend existing records where they fit. Keep old saves, open pledges and earlier promises readable without reinterpreting their history.
 
-But the [offer and interest claim checks](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/claims/check/recruit.rs#L111-L129) exclude transfers. A school can be visible in one part of his situation while a claim about his other schools goes unverified in another. Also distinguish being pursued, having an offer and having a committable offer. The code itself distinguishes a school in the race from an offer on the table.
+### What can still decide for him by accident
 
-My test would pause **before** the offer. Could he have said “Coach, are you actually offering me, or are we still talking?” That single question can carry more desperation than a paragraph of emotion. After the offer, does his response reflect what just changed? Keep his financial concern alive. Until someone names terms or knows the budget, the suggestions panel should leave the financial comparison open.
+For each migrated type of one-on-one, trace these paths through the **next** game update. Once the new path goes live, remove the competing decision for that route in the same change. Keep shared code needed by AI coaches, groups, old saves or the original controls.
 
-I would reject any test that requires tears. Immediate acceptance demonstrates a choice once the offer exists. It cannot prove how expressive he was beforehand. A guarded player might go very quiet, call his mother first or check the terms twice because he can’t afford to get this wrong.
-
-### The athletic director and the state
-
-“I want us to be the top recruiting school in this state” could mean winning the head-to-head battles for local talent, signing the highest-ranked class among in-state schools, or building a reputation over several years. The [best class in the state](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/ground/campaign/goals.rs#L169-L181) and [the state’s highest-ranked recruit](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/ground/campaign/goals.rs#L260-L272) are different goals. [An unmeasurable commitment](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/commit.rs#L277-L284) can explicitly instruct the AD to press for a number.
-
-The handoff correctly objects to forcing an ambition into a commitment. Yet its proposed reader still supplies class rank, first place and this cycle. **The coach never specified the time horizon.** I would keep the broad ambition and let a metric remain a possibility until supported by context.
-
-Ask only when the distinction affects the meeting. “Do you mean keeping our best kids home, or beating State in the rankings?” is a legitimate football question. “Yes, that’s what I want” can confirm the meaning of an ambition. “Yes, put that in my year-one review” accepts accountability. Preserve the existing direct yes to a clearly proposed goal.
-
-## 5. What I would change in the handoff
-
-The handoff’s strongest ideas are a richer first read, using the same world data as the decision, remembering what was understood and measuring the work before activating it. I would keep those. Here is my position on [the 15 open questions](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/docs/design/talk-understanding.md#17-questions-for-cain-yes-or-no).
-
-| Questions | Recommendation |
+| Area | Inspect or retire on the migrated route |
 | --- | --- |
-| 1, 13, 14 · Two calls, Haiku reader, shadow first | Support as a starting point for ordinary one-on-ones. Measure accuracy, latency and cost. Switching only the voice cannot repair a missing interpretation or decision input. Compare readers separately if the evidence points there. |
-| 2 · Seven steps | Revise. An assessment can be certain. A promise can be conditional. A refusal can be firm. Keep the meaning, certainty, obligation and condition separately for each part of the sentence. There is no sensible “lower step” between an assessment and a refusal. |
-| 3, 4 · Beliefs and measurable facts | Keep memories tied to their source. Require validated evidence or an existing game rule for a mechanical effect. A remembered slight may change how he receives a later apology without ever becoming a measurable promise. Repeated speculation must never accumulate into fact. |
-| 5, 6 · Aims and the boss | Keep aims distinct. I would leave automatic rewards and penalties for missed ambitions off initially. A softly graded aspiration can become a promise with a smaller fine. Let evidence of follow-through matter when the subject comes up. |
-| 7, 8 · Answers and standing | Support remembering answers. Use standing to influence what he risks asking, how far he pushes and how he takes a no. Leave space for entitlement, desperation and bad judgment. A backup can make an outrageous demand and have very little leverage. |
-| 9, 10 · Situation and emotion | Reuse the world’s decision facts. Give each listener only what they could know. Separate importance, outward display and willingness to act. A moment can matter all year without the character sounding overwhelmed on every line. |
-| 11 · Retracting a promise | Distinguish correction from reneging. Avoid scoring, spreading or acting on an ambiguous promise while it awaits clarification. A player should remember a genuine reversal. A free undo after gaining a benefit is exploitable. |
-| 12 · Per-line limits | Keep protections against farming trust and mood. A verified fact that changes someone’s real options should reach the relevant decision even if the line barely moves trust. Count the same evidence once. |
-| 15 · Build order | Start with U0 and shadow reading. Prove a complete player case and a complete funding case before expanding across roles. Add the booster case to the baseline immediately, even if its implementation comes later. |
+| Coach style | [Reaction and score][talk-mod-1312], then [history and complaints][persona-manner-787]. Removing the reader also removes a source of style observations. Keep recording what others experienced and preserve the consequences of reports. Do not score the same reaction twice. |
+| Pressure to ask | [Wants settled by promises or deals][persona-wanting-319], [automatic asks and caps][talk-mod-1466], game-written verdicts and instructions on the voice card. Preserve genuine urgency and the option to press. |
+| Accidental obligations | Both [the roster route][talk-mod-256] and [the recruiting route][talk-recruit-484] can promote standing into a promise. Retire the [word-list condition parser][persona-ear-1342] and [role-to-snaps conversion][folk-talks-3066] for the migrated path. |
+| Other decisions | Trace the typed funding award, [stay score][persona-asks-337], later portal decision, AD goal writer, claim checks and any fallback that can repeat or overwrite an action. A changed term is a counteroffer, even when the broad request is unchanged. |
 
-### How I would divide the work on a single turn
+## 9. What would convince me
 
-1. **Before the line**, the game supplies the live issue, who knows what, realistic alternatives, recent material history and any terms still open. Keep exact potential, hidden finances and private third-party information off the cards.
-2. **The reader** describes what the coach said, what was conditional, who owes what to whom, and what the listener may infer. Preserve the words that support consequential interpretations. Allow uncertainty and multiple simultaneous reactions. A guess about the coach’s motive stays a guess.
-3. **The game** checks facts and authority, then asks what changed for this person. Did the coach answer a question, remove an obstacle, change the terms or make a claim the listener doubts? Run the relevant football decision with that evidence. Keep hard limits, uncertainty, costs and confirmation in the game.
-4. **The voice** expresses the resulting position in character. It may show anger, bluff within the game’s rules, ask for evidence or conceal vulnerability. It cannot invent a transaction. [The existing voice already has a useful boundary here](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-game/src/live_talk/persona/voice.rs#L81-L85).
-5. **After the meeting**, keep only consequential unresolved issues and what would reopen or settle them. At the next relevant event, check what the listener actually witnessed. Replace outdated conclusions without rewriting the history that led to them.
+**MT0 — Establish the baseline.** Make a short inventory for each decision being migrated. Identify who chooses, what they know, the code that writes the result, the next system that reads or revises it, the offline path and the old path to remove. Capture real cards and before-and-after saves. Start with the four cases below using fixed model outputs. Advance the clock, close the scene and reload.
 
-I would first try extending the existing [conversation memory](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/world/folk/persona/memory.rs#L195-L263). For the backup it might be “Coach says camp can change my place. I’m waiting to see if I get evaluated.” For the donor it might be “Open to discussing a smaller gift if the recruit visits.” Each needs a person, a subject, the source exchange, who heard it, a review point and a way to resolve it. A private belief, a public claim and a binding obligation need different treatment.
+| First replays | Pass condition |
+| --- | --- |
+| Booster counteroffer | At identical trust and finances, a revised risk or recognition term reaches the speaker. Test accept, decline, cancel, double confirmation, wrong signee, later payment and a second funding screen. The bookkeeping matches the agreed terms exactly. |
+| Jalen next week | An honest assessment settles where he stands. He can still want more. A new opening can bring him back. Asking about his brother does not compel a snaps demand. |
+| Jalen through camp | Compare “prove yourself” and “earn it”, then an actual conditional guarantee, a correction and a reversal. Keep the final depth chart fixed. Fair evaluation, exclusion, injury and missing evidence must remain distinguishable. |
+| AD confirmation | Confirm meaning, accept a complete proposal, decline it, then have the AD set his own goal. Check the actual review record and who owns the decision. |
 
-Most sentences can disappear with the meeting. In a room, each listener should form their own impression. A teammate can hear the same challenge as an opportunity, a warning or evidence of favouritism. Save the underlying event once and retain individual reactions where they matter.
+**MT1 — Prove the donor case.** Use the same save for vague praise, an appeal to his pride, proof that resolves his objection and a smaller conditional offer. Then hold the pitch fixed and vary who hears it. A refusal can be right in both saves. Show what he considered, what changed and which obstacle remains. Follow the money through signing day, the next payment cycle and a coach departure.
 
-### What the player should see
+**MT2 — Prove the player case.** Replay the dare privately and publicly, with a history of fairness and a history of broken promises. Include two equally competitive players with different time left. Replay the fired-coach case through the actual portal date. Run one fork with no key. Check that the calendar honors the saved decision and that a real change of mind has a new reason.
 
-Use “Heard as” for consequential misunderstandings and commitments. Keep private motives uncertain. In the camp example, “Camp will count toward the decision. No playing time guaranteed.” gives the coach a chance to correct the record. “He’s 82% motivated and plans to stay” would give away the very judgment the game asks the coach to exercise.
+**MT3 and beyond.** Test the AD now and migrate him after the first two full cases. Then cover recruits, families, staff, other coaches, agents, GMs and press one role at a time. Include Jamaul and the family case. Keep group meetings on their existing route initially. In shadow tests, apply proposed outcomes only to an isolated copy. Once the paths diverge, compare separate continuations so the new speaker never has to defend the old system’s decision.
 
-The best feedback might arrive days later. The position coach mentions that the player asked to go against the starter. The booster’s office calls to ask when the family is visiting. A promised follow-up never comes. Each should come from something that actually happened in the save.
+### Answers to the six reviewer questions in section 18
 
-## 6. How I would try to disprove this review
+1. **Can the smaller model hold a no?** Unknown until tested. Run a ten-turn refusal with concern, repetition, flattery and pressure. In a paired run address the actual objection halfway through. Either model may change its mind. Inspect why and when. A stubborn no and a thoughtful yes can both pass.
+2. **Will the move list become a menu?** Reject an addition if it exists only to recognize a phrase or coaching tactic. Add a world action when AFM needs to do something distinct, such as release a conditional payment. A novel argument must work without a new action type.
+3. **Who revisits a wait?** The calendar triggers the review in section 5. The person reconsiders using their updated situation. The simulation handles outages. Recorded obligations remain enforceable independently.
+4. **Will trust be noisy?** Compare a single message with the same thought sent in several fragments. Test repeated compliments, a real apology and later follow-through. Compare the relationship after the meeting and a week later. Correct duplicated evidence first. Retain the emotional impact of a genuine rupture.
+5. **How close to the formulas is fair?** Use formulas as a comparison group. I would set no target percentage before observing normal variation. Compare matched coaches, resources, team records and player quality across saves. Investigate sustained differences in fundraising, retention or recruiting that ordinary conversation alone produces. Preserve the benefit of a genuinely better pitch.
+6. **What did the replacement list miss?** The most consequential candidates are the stance embedded in leverage, the manner update that also files complaints, the separate recruiting standing conversion, next-day portal resolution, July pledge payments and the difference between cash received and money counted toward a drive. Sections 2–8 identify the relevant paths.
 
-Run paired cases from a frozen world with the same date, participants, relevant history and random draw. Change one thing at a time. First inject recorded readings to isolate the game. Then replay natural language to test the reader. Finally change the voice while holding the resolved turn fixed. This separates bad interpretation, lost information, a weak decision rule and a misleading reply.
+Use the [replay harness][persona-replay_tests-817] and keep [the office duplicate-payment test][tests-persona_office-284] for the existing route. For version 2, distinguish a duplicate transaction from a genuinely new gift by the same donor. Review the [old test expecting a standing claim to create a promise][tests-live_one_on_one-319] in its original scope. Give the new route its own assertions. Count skipped or unopened scenes separately.
 
-| Pair | Change one thing | Evidence to inspect |
-| --- | --- | --- |
-| Opportunity and result | “Prove yourself and you’ll get a fair shot” / “Prove yourself and I guarantee 20 snaps a game” | Exact obligation, condition and date in the ledger. An unsupported quantity stays unresolved. It never silently becomes generic extra snaps. |
-| Same intent, different words | “Prove yourself in camp” / “Earn it in camp” | Same conditional meaning. Inspect the reader’s returned words and the parsed terms separately. |
-| Jalen, next meeting | Same situation / incumbent just left | A settled question stays settled until relevant evidence changes. Dissatisfaction can persist in both. |
-| The dare | Same competitive player, history of fair evaluations / repeated favouritism | Record what he thinks the coach meant, his stated response, and his next actual decision. Different adjectives alone fail. |
-| The trial | Same final depth chart, meaningful evaluation / no chance to compete | Distinguish losing fairly from feeling misled. No manufactured promise breach. |
-| Booster | Same trust, vague appeal / credible evidence answering his stated objection | Identify the input that changed and the remaining barrier. A hard limit still holds. |
-| Counteroffer | Repeat the same request / reduce the amount and add a real condition | Compare willingness and patience. Decline or cancel the deal and verify neither side is charged. Confirm twice and verify a single effect. |
-| Jamaul | Only FBS interest / equivalent competitor, then actual offer in each | Check his knowledge, claims, suggestions, urgency and acceptance separately at each point. |
-| AD | Confirm the meaning / explicitly accept the target for review | The goal list changes only in the second case. Keep a direct yes to the AD’s existing goal working. |
-| Family | Travel obstacle unresolved / a feasible arrangement removes it | Check participation and the family’s actual decision. Hidden hardship stays private until shared. |
+For live trials, use the team’s proposed five runs per case on Haiku and Sonnet as an exploratory pass. Start with thinking enabled and measure the actual result, including warm and cold cache runs, before choosing effort or changing defaults. Five trials can reveal a failure. They cannot establish a dependable yes rate. Record the scenario, model, input facts, conversation, short stated reason, validated action, “Heard as”, saved changes, next event, retries, cost, cache use and time to reply. Keep diagnostics private. Report counts and representative failures, including real promises missed, false promises, lost conditions, loops, baseless concessions and unexplained reversals. Include a control where nothing changes, a false claim the listener can check, a private fact an absent person cannot know and an attempt to order the AI to give away money.
 
-**For each replay, record** the original line, reader output, resolved actions, evidence accepted or rejected and why, relevant state before and after, “Heard as”, the spoken reply, what survives reload and the next football decision. Keep private diagnostics out of the player UI. Include a control where nothing should change.
+When something fails, compare the picture, the speaker’s chosen terms, the immediate save and the next game update. If the speaker never saw the missing fact, fix the picture. If the choice made sense but the wrong amount was paid, fix execution. If tomorrow undid it, find the later writer. Change the prompt only when the speaker had the relevant information and mishandled it.
 
-Start with the existing [real-model replay harness](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-game/src/live_talk/persona/replay_tests.rs#L819-L862). Its [player script](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-game/src/live_talk/persona/replay_tests.rs#L132-L140) already contains an earn-your-shot line. The booster scripts there cover other situations. Add the concrete funding exchange. Check that the requested scene actually opened and the lines ran. A skipped replay is no evidence. Extend the [office tests](https://github.com/cnbville/AFM/blob/15a1f6f316aded14e84160a0d686f0de6a62cbad/crates/afm-engine/src/tests/persona_office.rs#L284-L305) beyond protecting against duplicate gifts.
+**Distinguish correctness from tuning.** A phantom obligation, duplicate payment, leaked private fact or overwritten decision needs repair. An unexpectedly generous donor is a case to inspect. Cain would rather play the permissive build and show us where it breaks. I would add a restriction only after reproducing a specific failure and checking that a legitimate version of the same approach still works.
 
-Run the handoff’s two passes as a first check. Use varied paraphrases and repeat failures before estimating reliability. Report counts for false promises, missed real promises, lost conditions, repeated resolved questions, decisions unchanged despite new material evidence, invented deals and contradictions after reload. Count genuine refusals separately. A higher yes rate would tell us little about realism.
+## 10. Questions for the final review
 
-For a quick diagnostic, compare a generic praise line, a tailored appeal with no new facts, and one that removes the actual obstacle. If all three change only trust, the problem is in how the decision uses evidence. If the decision changes but the reply sounds identical, look at the voice card and filters.
+Please give Cain an **agree, disagree or uncertain** on these decisions. For each disagreement, show the strongest code path or paired replay and the smaller change you would make. Where evidence is missing, name the test that would settle it.
 
-Also try flattery loops, insults repeated every week, contradictory instructions, an aim repeated until it earns trust, a private conversation retold by someone absent, and a save reloaded with no API key. Existing promises, deals and the original dialogue controls must still work. Compare cost and response time against the same meetings. Report actual token use, cache hits and latency for each model setup before adopting the handoff’s cost estimates.
+| Question for the building team | My recommendation for Cain |
+| --- | --- |
+| What distinguishes a personal expectation from a binding promise, especially when the meeting ends immediately? | Preserve the listener’s belief. Bind only the undertaking supported by the exchange. Flag ambiguity without creating a debt. |
+| Can the existing practice records prove the specific opportunity the coach offered? | Use dated evidence where it exists. Add only missing participation facts. Leave subjective fairness to the player. |
+| What records the coach’s evolving style once the ear is gone? | Preserve observations through the same speaker turn and reuse the reputation system. Test learned preferences before adding permanent traits or a visible meter. |
+| Does saying “I’m staying” resolve the current portal intent or merely change its odds? | A real decision resolves that choice. Uncertainty can affect the lean. Ask what changed before reversing a settled decision. |
+| What funds can be committed across channels, and who settles each condition? | Use one donor identity and a shared accounting rule. Keep conditional funds separate until verified. Decide the supported destinations and time periods for MT1. |
+| Which deferred choices merit another call and what happens at the budget limit? | Revisit material open choices at real events. Measure costs in MT0. Keep the existing spend limit and deterministic settlement of accepted terms. |
+| Does anything justify a second model veto in the first build? | I have seen no evidence that warrants one yet. Start with the permissive prototype and offline review. |
 
-## 7. Questions for the building team
+**My final position.** I would proceed with version 2. Bring Cain two playable saves before expanding it. In one, a skeptical donor changes the deal and the right money arrives on the right day. In the other, an angry player stays for a chance he can actually lose. Let Cain try to win both conversations in words nobody on the team anticipated. That is the test I would build around.
 
-Please respond to each point with **agree, disagree or uncertain**, the strongest code path or replay that supports your answer, and what you would change, if anything.
-
-1. Can a player lose trust in me and independently decide to stay to prove me wrong? Where does that reason survive the meeting, and which later decision reads it?
-2. Can I make camp matter without promising playing time? What observable evidence would distinguish a fair opportunity from a sham?
-3. With trust and the draw held constant, where can a better funding proposal change this booster’s decision? Does a concession count as a new offer?
-4. Which of the reported failures would persist with a perfect reader? Which could be fixed with the existing data and a smaller change?
-5. Which part of the proposed redesign would you remove because AFM already does it well? Which current test encodes behaviour we now need to reconsider?
-
-If the team can show an existing route that carries these differences into the world, I would narrow the diagnosis and repair that connection first. If the information never reaches the decision, I would fix that before spending more time tuning dialogue.
-
-**After a difficult meeting,** I want to wonder whether I read that person correctly. By the time camp ends, the portal opens or the donor calls back, the save should contain an answer.
+[live_talk-card-95]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-game/src/live_talk/card.rs#L95-L103
+[talk-standing-365]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/persona/talk/standing.rs#L365-L387
+[talk-own_game-9]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/persona/talk/own_game.rs#L9-L20
+[folk-backers-389]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/backers.rs#L389-L425
+[persona-booster_tests-88]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-game/src/live_talk/persona/booster_tests.rs#L88-L103
+[capital-donors-67]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/capital/donors.rs#L67-L107
+[talk-booster-420]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/persona/talk/booster.rs#L420-L445
+[talk-booster-529]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/persona/talk/booster.rs#L529-L554
+[persona-home-1]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/persona/home.rs#L1-L17
+[world-recruiting-3661]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/recruiting.rs#L3661-L3671
+[folk-cast-812]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/cast.rs#L812-L847
+[talk-leverage-781]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/persona/talk/leverage.rs#L781-L821
+[talk-booster-567]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/persona/talk/booster.rs#L567-L601
+[persona-manner-370]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/persona/manner.rs#L370-L446
+[persona-manner-479]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/persona/manner.rs#L479-L500
+[talk-who-134]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/persona/talk/who.rs#L134-L143
+[persona-ear-214]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-game/src/live_talk/persona/ear.rs#L214-L220
+[persona-manner-653]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/persona/manner.rs#L653-L734
+[persona-cards-1339]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-game/src/live_talk/persona/cards.rs#L1339-L1345
+[persona-manner-28]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/persona/manner.rs#L28-L42
+[parts-heard-12]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/parts/heard.rs#L12-L16
+[parts-catalogue-1158]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/parts/catalogue.rs#L1158-L1160
+[parts-mod-382]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/parts/mod.rs#L382-L387
+[parts-mod-1]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/parts/mod.rs#L1-L17
+[persona-talk-348]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-game/src/live_talk/persona/talk.rs#L348-L349
+[persona-talk-428]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-game/src/live_talk/persona/talk.rs#L428-L429
+[folk-seen-59]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/seen.rs#L59-L68
+[training-seat-97]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/training/seat.rs#L97-L121
+[training-practice-496]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/training/practice.rs#L496-L523
+[lane_training-days-22]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-game/src/lane_training/days.rs#L22-L36
+[folk-promise-1203]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/promise.rs#L1203-L1215
+[persona-asks-848]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/persona/asks.rs#L848-L867
+[world-recruiting-8633]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/recruiting.rs#L8633-L8675
+[world-mod-473]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/mod.rs#L473-L488
+[persona-terms-382]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/persona/terms.rs#L382-L387
+[folk-asked-509]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/asked.rs#L509-L536
+[office-asks-735]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/persona/office/asks.rs#L735-L753
+[office-asks-671]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/persona/office/asks.rs#L671-L673
+[capital-gifts-438]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/capital/gifts.rs#L438-L463
+[parts-catalogue-884]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/parts/catalogue.rs#L884-L903
+[capital-donors-667]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/capital/donors.rs#L667-L671
+[capital-pledges-64]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/capital/pledges.rs#L64-L94
+[capital-drive-317]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/capital/drive.rs#L317-L321
+[capital-gifts-500]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/capital/gifts.rs#L500-L505
+[capital-gifts-454]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/capital/gifts.rs#L454-L462
+[capital-gifts-155]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/capital/gifts.rs#L155-L181
+[campaign-goals-169]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/ground/campaign/goals.rs#L169-L181
+[campaign-goals-260]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/ground/campaign/goals.rs#L260-L272
+[folk-commit-277]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/commit.rs#L277-L282
+[talk-standing-600]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/persona/talk/standing.rs#L600-L619
+[leverage-recruit-316]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/persona/talk/leverage/recruit.rs#L316-L335
+[check-recruit-111]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/claims/check/recruit.rs#L111-L129
+[talk-mod-2019]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/persona/talk/mod.rs#L2019-L2024
+[persona-memory-154]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/persona/memory.rs#L154-L248
+[persona-his_word-1]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/persona/his_word.rs#L1-L21
+[talk-mod-1312]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/persona/talk/mod.rs#L1312-L1348
+[persona-manner-787]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/persona/manner.rs#L787-L817
+[persona-wanting-319]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/persona/wanting.rs#L319-L355
+[talk-mod-1466]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/persona/talk/mod.rs#L1466-L1533
+[talk-mod-256]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/persona/talk/mod.rs#L256-L266
+[talk-recruit-484]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/persona/talk/recruit.rs#L484-L494
+[persona-ear-1342]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-game/src/live_talk/persona/ear.rs#L1342-L1368
+[folk-talks-3066]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/talks.rs#L3066-L3075
+[persona-asks-337]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/world/folk/persona/asks.rs#L337-L348
+[persona-replay_tests-817]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-game/src/live_talk/persona/replay_tests.rs#L817-L862
+[tests-persona_office-284]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/tests/persona_office.rs#L284-L302
+[tests-live_one_on_one-319]: https://github.com/cnbville/AFM/blob/00bfce1b05ab34b21f5d7e98ef3bef17f581d741/crates/afm-engine/src/tests/live_one_on_one.rs#L319-L338
