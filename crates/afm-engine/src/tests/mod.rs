@@ -43,6 +43,7 @@ mod developer;
 mod development;
 mod discipline;
 mod draft_grades;
+mod editor;
 mod faces;
 mod facilities;
 mod fans;

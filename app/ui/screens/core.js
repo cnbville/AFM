@@ -2129,6 +2129,7 @@ const PLAYER_TAB_GROUPS = [
   ["Stats", ["Stats", "Data", "Trends", "Passing"]],
   ["Career", ["Career", "Contract", "School", "Recruiting", "Story"]],
   ["Personal", ["People", "History with you", "Notes"]],
+  ["Editor", ["Editor"]],
 ];
 const ROLE_SHORT = { "High school": "HS", College: "College", NFL: "NFL" };
 function seasonsTable(p) {
@@ -3058,6 +3059,7 @@ screens.settings = async () => {
     ${row("Hover cards", "A card when you rest on a name", stToggle(`data-act="set" data-k="hover" data-v="${prefs.hover === "off" ? "" : "off"}" aria-label="Hover cards"`, prefs.hover !== "off"))}
     ${row("Hover delay", "How long to rest first", seg("hoverDelay", [["250", "Quick"], ["", "Normal"], ["900", "Slow"]], prefs.hoverDelay || ""))}</div></div>
     ${sb && sb.career ? sandboxPanel(sb, nf, row) : ""}
+    ${typeof editorPanel === "function" ? await editorPanel(row) : ""}
     ${await aiSettingsPanel()}
     ${typeof verPanel === "function" ? await verPanel(row) : ""}
     <div class="panel"><h2>Logos</h2>${row("Logo packs", "AFM has no logos of its own: install a pack, the way Football Manager's work", linkTo("logos", {}, "Logos", "st-btn small"))}</div>

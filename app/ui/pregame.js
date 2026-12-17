@@ -217,7 +217,7 @@ screens.load = async () => {
   const rows = saves.map((x) => {
     const s = seatOf(x);
     return `<tr data-pg="pick-save" data-path="${esc(x.path)}" class="${x.path === st.sel ? "on" : ""}">
-      <td style="font-weight:600">${esc(x.name)}${x.meta && x.meta.sandbox ? ` <span class="pg-sandbox" title="Sandbox mode was used in this career, first on ${esc(dateWordsYear(x.meta.sandbox))}">Sandbox</span>` : x.meta && x.meta.no_fire ? ` <small class="pg-dim" title="The no-fire override was used in this career">· no-fire</small>` : ""}</td>
+      <td style="font-weight:600">${esc(x.name)}${x.meta && x.meta.edited ? ` <span class="pg-sandbox" title="The in-game editor was used in this career, first on ${esc(dateWordsYear(x.meta.edited))}">Edited</span>` : ""}${x.meta && x.meta.sandbox ? ` <span class="pg-sandbox" title="Sandbox mode was used in this career, first on ${esc(dateWordsYear(x.meta.sandbox))}">Sandbox</span>` : x.meta && x.meta.no_fire ? ` <small class="pg-dim" title="The no-fire override was used in this career">· no-fire</small>` : ""}</td>
       <td>${s && s.team ? pgMark(s.team) + esc(s.team.name) : saveOut(x) ? "Out of work" : esc(x.meta && x.meta.career ? x.meta.career.split(", ").slice(1).join(", ") : "")}</td>
       <td>${esc(inGame(x))}</td>
       <td class="num">${esc(s ? s.record : "")}</td>
@@ -233,7 +233,7 @@ screens.load = async () => {
           <span>In the game</span><span>${esc(inGame(cur))}</span>
           ${s ? `<span>${s.team ? "This season" : "Season"}</span><span>${esc(s.record || "-")}</span><span>Next</span><span>${esc(s.next || "-")}</span>` : ""}
           <span>World</span><span>${esc(worldOf(cur))}</span>
-          ${cur.meta && cur.meta.sandbox ? `<span>Testing</span><span>Sandbox mode used, first on ${esc(dateWordsYear(cur.meta.sandbox))}</span>` : cur.meta && cur.meta.no_fire ? `<span>Testing</span><span>No-fire override used, first on ${esc(dateWordsYear(cur.meta.no_fire))}</span>` : ""}
+          ${cur.meta && cur.meta.edited ? `<span>Editor</span><span>In-game editor used, first on ${esc(dateWordsYear(cur.meta.edited))}</span>` : ""}${cur.meta && cur.meta.sandbox ? `<span>Testing</span><span>Sandbox mode used, first on ${esc(dateWordsYear(cur.meta.sandbox))}</span>` : cur.meta && cur.meta.no_fire ? `<span>Testing</span><span>No-fire override used, first on ${esc(dateWordsYear(cur.meta.no_fire))}</span>` : ""}
           <span>Saved</span><span>${esc(savedText(cur.modified))}</span>
           <span>Size</span><span>${esc(size(cur.mb))}</span>
         </div>

@@ -1334,6 +1334,7 @@ impl World {
             no_fire_since: None,
             spared: Vec::new(),
             sandbox: Default::default(),
+            editor: Default::default(),
             kept_attrs: Vec::new(),
             left: Vec::new(),
             life: Default::default(),
@@ -1507,6 +1508,10 @@ pub struct Career {
     /// before it loads with it off.
     #[serde(default)]
     pub sandbox: super::sandbox::Sandbox,
+    /// The in-game editor (`editor.rs`): off until you turn it on in
+    /// Settings; a career that ever used it stays marked, on its saves too.
+    #[serde(default)]
+    pub editor: super::editor::Editor,
     /// All 67 skills' middles per followed player per season, from your
     /// staff's read and from your own, kept beside `kept_reads` so the
     /// Attributes page can say what moved since last season (build lane 1).

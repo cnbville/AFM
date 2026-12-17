@@ -1,0 +1,45 @@
+# The in-game editor: how it works today
+
+Checked against main at 8e9b22b on 2026-12-17 (the in-game editor lane, before it merged).
+
+## Quick answers
+
+- What is it? A switch in Settings that gives every player's page an Editor tab: type over any number on any player for your own A/B tests (`world/editor.rs`, `Editor`, `apply`; `app/ui/screens/editor.js`). It is not sandbox mode: sandbox lifts your own limits and shows the truth but never changes a player ([sandbox.md](sandbox.md)).
+- Is it on by default? No. `Editor::on` is false on every career; it loads off from an older save (`#[serde(default)]` on `Career::editor`, `world/seat.rs`).
+- What happens the first time it goes on? The career is marked for good: `Editor::since` is the day, it stays when the editor goes off, the save's header carries it (`WorldMeta::edited`, `save.rs`) and Load game shows an "Edited" badge (`app/ui/pregame.js`). A confirm card asks first (`editorPanel`, `editor.js`).
+- Who can be edited? Any player in the world, at any level or club, found by his player id (`editor.rs`, `person_of`).
+- What can be edited? Every skill now (1 to 150, `RATING_BOUND`; the screens read 99+ past 99), each skill's ceiling, the limit of the 17 skills that have one, consistency, temperament, recovery, injury proneness, wear, bloom, longevity, the six technique knacks and the body knack, work ethic, coachability, competitiveness, love of the game, the eight traits, aura, learning aptitude, all 15 tendencies, the grown body (height, weight, frame weight, arm, hand, wingspan), age, position, his pro contract and a college man's NIL deal, brand money and followers (`editor.rs`, `Slot`, `parse`, `range`).
+- Does a skill typed over its ceiling pull the ceiling up? Yes, unless "Keep ceilings and limits where they are" is on: a skill above its ceiling lifts the ceiling to it, and a ceiling (or skill) above its limit lifts the limit, so the next development step doesn't pull him back (`apply`, the `keep` argument).
+- Does an edited man stay edited? As far as the game's own rules let him: nothing locks a number, so a 99 speed man of 31 still declines, and growth, injuries and coaching move him as they move anyone (`docs/reference/how-it-works/development.md`).
+- Do the AI and the world treat him differently? No. Nothing reads the editor's log or special-cases an edited man; the books, depth charts and engine read his numbers like any other's.
+- Can I take an edit back? Yes. Every edit is logged with each value before and after, and Undo puts each one back last first (`undo`). Anything you edited since on those same fields is overwritten, and an undone edit stays on the log, marked.
+- How is a limit set? A limit is the rank map's part plus a player's own part in half points, so the editor finds the smallest own part that makes the limit reach the number typed (`progression.rs`, `set_limit`, `set_over`); it tops out at 127.5 over the map. The log keeps the own part, so Undo gives back the exact byte.
+- How does a contract edit work? The form's years, a year's pay, the signing bonus's share of the total and the guaranteed base's share lay out a new deal from this league year with the same builder every signing uses (`pro/money.rs`, `build`, `Terms`); the club and kind stay, so the cap and every book recalculate from the contracts. Only a player on a club's books has one (`change_contract`). No cap, roster or first-year-pay rule is checked.
+- How does a NIL edit work? A college man's deal for the coming money year: a year's amount and how many years it runs, 0 takes it away. His school's budget can go below nothing and shows red; nothing is checked (`change_nil`; [recruiting.md](recruiting.md)).
+- How does an age edit work? His birth date moves by whole years, keeping the day, because every age the game shows counts from it; his class, eligibility and contract stay as they were (`Slot::Age`, `write`).
+
+## Where it sits
+
+- `Editor` (on, since, the log, the next edit's number) is on `Career`, so it saves and loads with the career (`world/seat.rs`).
+- Commands: `editor`, `editor_set {on}`, `editor_view {id}`, `editor_apply {id, edits, keep}` (`edits` is an object of field key to value), `editor_undo {n, id}` and `editor_log {id}` (`crates/afm-game/src/lane_editor.rs`). `status` carries `editor`, which shows the tab and a gold Editor badge in the sidebar (`views.rs`, `app/ui/app.js`).
+- Field keys: `a.<skill>` now, `c.<skill>` ceiling, `l.<skill>` limit, `h.*` hidden traits, `k.0` to `k.6` knacks, `p.*` and `t.*` personality, `n.<i>` tendencies, `b.*` body, `x.age`, `x.position`, `m.brand`, `m.followers`, and the whole changes `contract` and `nil`.
+- A batch is checked before anything is written: a bad key, a word where a number goes, an unknown position or a contract for a man with no club fails the batch and changes nothing. A number is held to its range (`range`).
+
+## What it does not do
+
+- It does not edit coaches, staff, clubs or schools (players only, Cain 2026-12-17).
+- It does not lock a number against growth or decline.
+- It does not check the cap, roster limits, NIL budgets or eligibility for the edit.
+
+## Where the knobs are
+
+- `world/editor.rs`: `range` (each field's lowest and highest number), `TRAIT_KEYS`.
+- `attributes.rs`: `RATING_BOUND` (150), the top a skill, ceiling or limit can be set to.
+
+## Related pages
+
+- [sandbox.md](sandbox.md)
+- [ratings.md](ratings.md)
+- [development.md](development.md)
+- [progression.md](progression.md)
+- [saves.md](saves.md)

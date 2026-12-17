@@ -34,6 +34,7 @@ pub mod lane_coaching;
 pub mod lane_core;
 pub mod lane_data;
 pub mod lane_draftroom;
+pub mod lane_editor;
 pub mod lane_evaluate;
 pub mod lane_faces;
 pub mod lane_favors;
@@ -578,6 +579,7 @@ impl Game {
                     lane_coaching::call,
                     lane_hiring::call,
                     lane_logos::call,
+                    lane_editor::call,
                     lane_help::call,
                     lane_paths::call,
                     lane_film::call,
