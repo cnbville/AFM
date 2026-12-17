@@ -1,381 +1,318 @@
-# Live talks that understand meaning (design handoff)
+# Live talks: people who think (design, version 2)
 
-Written 2026-12-17 for Cain and for his own review system to look for gaps. **Design only.** No code has changed. Everything under "The proposed flow" and after is **proposed, not confirmed** until Cain answers the questions at the end. Every size is proposed, not confirmed until measured.
+Written 2026-12-17 for Cain and for his Codex review. **Design only.** No code has changed.
 
-**Reviewed 2026-12-17.** Codex's second opinion is `docs/design/codex-second-opinion.md`; Claude's answer, with the parts of this file that were wrong or are replaced, is `docs/design/talk-understanding-response.md`. Read them together. In short: the talk does read the portal race (problem P4 and section 8 were wrong there), the reader is not the first fix, and the ladder, the soft grading of aims and the new belief store are replaced there.
+**Where this stands.** Cain set the direction on 2026-12-17 at 13:44 UTC: the person across the table must think and decide for himself, from what you said, with no branch tree of labels (his words in section 1). That direction is his. Everything else here (the flow, the sizes, the lanes) is **proposed, not confirmed** until Cain answers the questions in section 17. Every size is proposed, not confirmed until measured.
 
-This file is meant to stand on its own. A reviewer should not need any other file to follow it, though the paths are there to check every claim against the code (paths are from `crates/` unless they start with `docs/`).
+**Versions.** Version 1 of this file (PR 1172, commit `b213c22`) proposed a better reader in front of the same game rules. Codex reviewed it (`docs/design/codex-second-opinion.md`) and Claude answered (`docs/design/talk-understanding-response.md`). All three still left every decision to game formulas. Cain's answer to all three is that this was the mistake. This version replaces version 1 in full; version 1 is in git history.
+
+**How to read it.** Paths are from `crates/` unless they start with `docs/` or `afm/` (the project folder). Every claim about today's code was checked on main at `c3b249f`.
 
 ## Contents
 
-1. Why this exists
-2. The three test cases
-3. How one typed line flows today
-4. The problems, each with its cause in the code
-5. What the redesign must do
-6. The proposed flow
-7. The firmness ladder
-8. The man's situation, from the world
-9. Understanding as a real outcome: beliefs and answered wants
-10. His asks come from what he can fairly expect
-11. How strongly he feels comes from the moment
-12. What stays in game rules, what changes, what goes
-13. Cost per line on Haiku and Sonnet
+1. What Cain asked for
+2. Why talks can't do it today
+3. The new rule
+4. How a line flows
+5. The picture: what his mind is given
+6. The mind: what it returns
+7. What the game does after he decides
+8. Promises, honest answers and plans
+9. Talking that pays off
+10. Keeping him honest: baselines against people-pleasing
+11. Thinking, models, cost and speed
+12. What stays, what is replaced
+13. Five cases, end to end
 14. Risks
 15. How to prove it works
 16. Lanes
-17. Questions for Cain (yes or no)
+17. Questions for Cain
+18. For the reviewer: where to push
 
 ---
 
-## 1. Why this exists
+## 1. What Cain asked for
 
-Cain, 2026-12-15 to 17, after close to 100 hours of tuning live talks:
+His words, 2026-12-17 (UTC):
 
-- "The live talk was always supposed to be a engine that basically turns my words into an action or a thought into the game. And right now, and not right now but always, it has felt like a kind of a system that tries to fit my words into an existing pipeline, which defeats the entire idea of a AI in the game. Because the AI is supposed to be smart, understand nuance and context."
-- "This is a bigger issue than just the system reading something else. It's a progression issue in the talk. What do you see as a AI? Because right now it's just filling in blanks."
-- "A promise should be something that I give when I'm absolutely sure."
-- He warned against recency bias: don't fold each new case into the last diagnosis. The design has to stand on the whole talk system, not on one case.
+- "The live talk was always supposed to be a engine that basically turns my words into an action or a thought into the game." (12:08)
+- "What do you see as a AI? Because right now it's just filling in blanks." (12:08)
+- "A promise should be something that I give when I'm absolutely sure." (12:01)
+- On boosters: "they're wealthy, they care about their image, they are often egotistical" ... "I feel like nothing I say in that conversation is going to make it able for me to convince them" ... "It doesn't give them any train of thought." "I'm not saying that every booster should just say yes, yes, yes blindly, but there should be a way for me to actually convince him." (13:30)
+- On a player whose coach was fired: "The only thing he will listen to is if I promise him something." "I can talk to a player and talk to him about his personal life, his family, trying to make a personal bond with him, and that should be sufficient as well." (13:30)
+- "I ask it about his family. It asks about his snaps" ... "It constantly is searching for an end goal" ... "You don't get rewarded for actually talking to it, which makes it actually useless." (13:44)
+- "It just needs to have a thinking aspect" ... "whenever you make the AI think less and less and less, it gets closer to this structured binary branch tree." (13:44)
+- "AI has a proclivity" ... "to be pleasing. And I do feel like there should be baselines in that, of course." (13:44)
+- "I don't want a branch tree of decisions." (13:44)
 
-He keeps Haiku as the default and turns Sonnet on for important meetings (2026-12-17). The design must work on Haiku.
+And on 2026-11-07, when the update started: an AI "gives me the ability to use real life logic"; "I only want it to make direct influence immersive"; a promise must be "checked by the game" and "locked to the game even if the API would run out".
 
-## 2. The three test cases
+## 2. Why talks can't do it today
 
-The design is judged on these first. All three must read right on the real model, on Haiku and on Sonnet.
+### 2.1 Nobody in a talk thinks
 
-### Case A: Jamaul, a last shot that feels like nothing (2026-12-15)
+A typed line takes two AI calls with a game step between them (`docs/reference/how-it-works/live-talks.md`):
 
-- Redshirt senior receiver at Valdosta State (Division II), in the portal, his last season. His top pulls: money, then the league.
-- You are South Carolina's head coach. Yours is the only FBS school after him.
-- You tell him this is his final year and a way to show you believe he can make it. "Heard as": it landed.
-- You ask whether he wants his final year in FBS, a real shot at the league, since none of his other schools are FBS. "Heard as": a question, a claim, "nothing of yours backs that up".
-- He answers like a man comparing offers: a step up catches his ear, but he's not ready to say yes or no.
-- The ideas box offers "the money isn't our strength", though money is his top pull and no money had been offered yet.
-- Cain: "he should be fucking crying, i don't think you understand the human emotion that is when your last shot is in front of you."
-- **The world knew.** Cain made the offer and Jamaul took it at once. The portal decision (`afm-engine/src/world/front_office/portal.rs`: your lead in his race against his own bar, a bar that falls as his decide-by day comes) already held the desperation. The talk never read it.
+1. **The ear** sorts your line into labels: 26 kinds of act, topics, claim kinds, 13 promise kinds, request names, commitment keys from a list of 63 goals, and hits on his items. Its rules say: "You never decide anything: the game decides what is true, what he says back and what happens." (`afm-game/src/live_talk/persona/ear.rs`, `EAR_RULES`)
+2. **The game** sizes the hits from tables inside the chip caps, and decides his answer, his counters and his own asks with formulas.
+3. **The voice** acts out the result. Its rules say: "You never decide anything: the game already did." (`afm-game/src/live_talk/persona/voice.rs`, `VOICE_RULES`)
 
-### Case B: Jalen Brooks, a backup who pushes for a promise (2026-12-17)
+So the AI is the ear and the mouth. The decision is a formula. No step weighs what you said the way the man would.
 
-- A backup last year. He and other backups come to talk and keep pushing for a promise, or a line that gives them something to look forward to.
-- Cain: "I'm not going to promise a backup player who is not good enough to even play as a backup. I'm not going to promise him anything, and they shouldn't expect that. It's not how real life football works."
-- **The world knew again.** Jalen doesn't leave. The world's own read of him is not a star's. Only the talk expects him to be treated like one.
-- The same shape, named by Cain: a low-ranked player on a final warning doesn't beg to keep his spot in the talk.
+### 2.2 The rule that made it so
 
-### Case C: your boss, a direction forced into a promise (2026-12-17)
+The first plan (2026-11-07, `afm/live-talks/proposal.md`) put one rule under everything: "the AI only reads your words and writes theirs. The game decides every result from attributes, traits and the world's facts." The update's list files it under Cain's answers of 14:22 UTC that day (`afm/live-talks/list.md`, "The rules"). Claude wrote it into the plan; Cain agreed to the plan. Version 3 kept it ("The game decides everything that matters: what's true, what he knows, what he's willing to say, whether he accepts, what it costs and what happens next", `docs/design/live-talks-persona.md`), and so did his asks ("built by the game from what he wants most that you haven't given" ... "The AI only says them", the same file, question 3, agreed). Version 3's question 1 (agreed) added that words land "inside today's caps". Version 1 of this file, Codex's review and Claude's answer all kept the rule and tried to make the formulas smarter.
 
-- When the athletic director lists his goals and asks "can you make it happen?", a yes to each works. Each yes is applied. Cain says that part works well.
-- When Cain says "I want to be the top recruiting school in this state", the AD needs to hear that he'll land the state's number one recruit, "even though that's not necessarily the case". The same happens with boosters ("shareholders").
-- A direction, a hope or an aim has no place to land, so it is pushed into the nearest promise.
+The rule had fair aims: the AI can't invent facts, can't be sweet-talked, and a save plays the same without a key. But it put every decision in a formula, and a formula only reads what it was built to read.
 
-## 3. How one typed line flows today
+### 2.3 What the formulas read, in Cain's two cases
 
-Read these before reviewing. The talk layer is about 17,000 lines (`afm-engine/src/world/folk/persona/talk/`), plus the cards, the ear and the voice in `afm-game/src/live_talk/persona/`.
+**A booster asked for money** (`afm-engine/src/world/folk/asked.rs`, `fund`). His yes is a roll against a chance of 0.15 + (trust - 0.4), plus 0.1 if he wants NIL deals, plus 0.1 or minus 0.05 if he wants to win now (by last season's record). Nothing else. The ask, `Request::Fund`, has no fields (`world/folk/persona/terms.rs`): no amount, no purpose, nothing in return.
 
-1. **The ear** (`afm-game/src/live_talk/persona/ear.rs`, `EAR_RULES`, `schema`; the acts in `afm-engine/src/world/folk/persona/ear.rs`, `ActKind`). An AI call on Haiku with medium thinking. It must sort the line into a closed list of 26 acts (question, claim, offer, promise, plan, decline, commit, request, decision, threat, deadline, apology, confide, keep quiet, invite, bring in, ask to leave, show, answer, end, future, amend, opens, greet, remark and others), each with picks from closed lists: a topic, a claim kind, a promise kind (13 built kinds, or a fact from the promise catalogue in `afm-engine/src/world/folk/parts/`), a request or decision from fixed names, a commitment key from the 63 campaign goals (`afm-engine/src/world/ground/campaign/goals.rs`, `GOALS`; `afm-engine/src/world/folk/commit.rs`, `keys`), and hits: how the line touched each of his items (reassured, respected, stung, insulted, doubted, flattered, threatened, pressed, staked). A `remark` is "what is said and done nothing with": the game drops it.
-2. **The game's turn** (`afm-engine/src/world/folk/persona/talk/mod.rs`, `Conversation::turn`). It sizes each hit from tables (`talk/hits.rs`), held between the worst and the best a chip could do to him now (`hits::cap`: wording never beats the best chip), checks claims (`claims/check/`), weighs arguments (`talk/weigh.rs`), reads the landing for "Heard as", settles offers and requests (`deals.rs`, `asks.rs`), logs promises (`talks::typed_promise`), and builds his feeling only from the hits and acts of this line (`talk/feel.rs`, `felt`).
-3. **His own asks** (`talk/mod.rs`, at `his_asks.push`). From the second line on, his heaviest want that you haven't "met" and that weighs 0.22 or more (`ASK_WEIGHT`) becomes an ask, at its moment (TD3). Its words are fixed per want (`ask_words`: a role want is "he asks where he stands and what it takes to play more").
-4. **His stance** (`talk/leverage.rs`, `talk/leverage/*.rs`). A hand (weak, even, strong) summed from hand-sized factors, then a fixed paragraph per hand.
-5. **The voice** (`afm-game/src/live_talk/persona/voice.rs`, `cards.rs`). A second AI call, Haiku by default or Sonnet by the switch. It gets a card (who he is in bands, what the talk is to him, his stance, his wants as words, the turn's verdicts, his asks) and acts it out. Its words pass `filter::check`.
-6. **What lasts after the talk.** Promises (`Folk.promises`), points made (`Folk.talked`), how you treated him (apologised, dodged, lowballed: 400 kept), lies and secrets, his notebook (colour notes of up to 120 characters, 8 a person), trust and mood. Nothing else you meant is kept.
+Every donor in the game has a full makeup (`world/capital/donors.rs`, `Donor`): what he could truly give (`capacity`), his bond with the school (`affinity`), nine kinds of wants, the rooms he'd fund, an NIL-or-buildings lean, how much he likes to collect on a gift later, his circle, and traits for ego, warmth, honesty, meddling and patience. The talk's ask reads none of it. "Give me your money now and I'll land you a five-star edge" counts the same as saying nothing. (The capital screens' own ask, `world/capital/gifts.rs`, `odds`, reads more of him, but it is a formula too, and a talk can't reach it.)
 
-## 4. The problems, each with its cause in the code
+**Your player asked to stay** (`world/folk/persona/asks.rs`, the `Request::Stay` arm of `score`). His yes reads his trust in you, the power between you, his loyalty, his ambition, how far his portal lean is past the line, and what you put up in the same line: a deal he'd take as it stands counts `PUT_UP`, one he'd take with a little more or after a while `PUT_UP_NEAR`, anything less nothing (`put_up`). A yes takes `STAY_WORD` (0.3) off his lean. How you plan to use him counts only if it is a promise or a deal. Talking about his family grows your bond over the weeks (the personal talk design, CLAUDE.md read-first 33), but this score doesn't read the bond.
 
-### P1. Meaning has to fit a box, and the boxes are close neighbours
+### 2.4 Why every talk runs to a promise
 
-The ear must pick one act and one name from closed lists. What you mean that has no act becomes the nearest one or a `remark`, which the game drops. Case C shows it is not only a missing box: the campaign list already has "The best class in the state" (`state_best_class`) beside "the state's #1" (`state_one`) and 61 others. "I want to be the top recruiting school in this state" is an aim, not a commitment, and the ear's `commit` meaning is "a result the coach commits to". So the line either lands as the wrong commitment, as `commit` with key "none", or as nothing. Adding more boxes makes the pick harder, not better.
+- A want counts as met only by a promise or an agreed deal (`world/folk/persona/wanting.rs`, `met`).
+- A want that isn't met and weighs at least `ASK_WEIGHT` (0.22) becomes his own ask (`world/folk/persona/talk/mod.rs`).
+- The voice's card tells him to ask it: "What you ask the coach yourself, after you answer the coach's line" (`afm-game/src/live_talk/persona/cards.rs`).
+- A claim about where he stands becomes a promise when the line made none (`claims::truth::standing_promise`).
 
-### P2. Only a promise or a deal satisfies a want
+So an honest answer never settles him, he keeps asking, and the only big lever in his decision is a promise. That is "it asks about his snaps" and "it constantly is searching for an end goal". Talk lanes TD3 and TD5 made his asks wait for their moment and let him choose what to tell, but the asks still come from the game, every turn, until a promise or a deal meets the want.
 
-A want counts as "met" only by an open or kept promise that covers it, or a deal agreed in a talk (`afm-engine/src/world/folk/persona/wanting.rs`, `met`). An honest answer never settles anything. So a backup told plainly where he stands still has his role want unmet, and it comes back as his ask in the next talk, and the next. **This is the direct cause of Case B.** People push for boxes because a box is the only thing that ends the push.
+### 2.5 Why talking isn't rewarded
 
-### P3. The game tells people to ask for a box
+A warm line can move his trust a little, inside the chip caps. A typed line to a booster or a boss is held to `CAP_UP` (0.02) of trust (`world/folk/persona/office/mod.rs`, `cap`). The bond grows over weeks. His decision in the same talk barely moves. Five minutes about his family lands as a few small hits on trust.
 
-When a commitment has nothing to measure (key "none"), the game tells the voice: "He can't hold the coach to that as said: he asks what he can measure it by, a number he can check when the season is over" (`commit.rs`, around line 281). The boss's own card was fixed on 2026-11-16 to stop demanding a measure after every line (`talk/stakes.rs`, the goals meeting), but this path still makes him press. **This is the direct cause of Case C's push**, on top of P1's pick.
+## 3. The new rule
 
-### P4. Two models of the same man
+**He thinks and decides as himself. The game keeps him true to the world.**
 
-The world's decisions hold his real situation: the portal race and his bar (`front_office/portal.rs`), your staff's roster calls (`world/folk/roster_call.rs`), his lean and why it moved, the depth chart, the boss's review (`talk/leverage/boss.rs` reads part of it). The talk builds its own read from its own weights: wants by weight (`wanting.rs`), a hand from hand-sized factors (`leverage/*.rs`). A transfer's hand reads his play against his own level's starters, so "small schools would start you" is his best card (`leverage/recruit.rs`). A transfer's claims about his offers aren't checked (`claims/check/recruit.rs`). When the two models disagree the world is right: Jamaul took the offer at once; Jalen doesn't leave. **This is the root of Case A and half of Case B.**
+- His mind is an AI call that plays the whole man: it hears your line, thinks as him, decides what he does and says it.
+- The game gives his mind the truth (who he is, what he has, what he knows, what he can do), checks what you claim, carries out what he decides, holds both of you to what was agreed, and remembers.
+- In a talk with a key, the game never decides for him. Its formulas become his gut feeling going in (section 10), the path with no key, and the path for AI coaches' talks.
+- Nothing sorts your words into labels. Structure appears only in what he decided, because the world has to carry it out.
 
-### P5. Feeling comes from boxes
+This replaces two rules on record for typed talks: "the game decides every outcome" (2026-11-07) and "inside today's caps" for what a talk decides (version 3, question 1). The world's own ranges stay (morale moves growth at most ±15%). Cain's other rule from 2026-11-07 stands: a promise is checked and locked by the game, even if the API runs out.
 
-His feeling is built from this line's hits and acts (`feel.rs`, `felt`): a big feeling is 0.6 (`FELT_BIG`), a guarded man shows about a third, and it is gone in three lines (`FELT_LINES`). Nothing asks what the moment means to his life. With nothing boxed, he feels nothing. **Case A.**
+## 4. How a line flows
 
-### P6. Firmness is nearly binary
+**Today:** your line, then the ear (labels), then the game (formulas decide), then the voice (acts it out). Two calls.
 
-The acts give promise, plan (since TD12), commit, decline and remark. There is no hope, no aim or direction, no honest assessment as its own thing, and no way to say "a plan I'm fairly sure of" versus "something I'd love to do". So the reader must round up (to a promise or commitment) or down (to nothing).
+**Proposed:** your line, then **his mind** (one call: reads it, thinks, decides if a decision is due, says his line), then **the game** (checks, carries out, remembers). One call.
 
-### P7. Nothing you meant is kept unless it was boxed
+The talk is sent as a real conversation, not as a fresh card each line:
 
-Across talks a man remembers promises, points made, how you treated him and a few colour notes. "He believes you want to own this state" or "he knows he's a backup and you were straight with him" has nowhere to live, so it can't change his next talk or his decisions.
+1. The mind's rules: fixed, the same for everyone, cached across all talks. Kept free of examples (examples inside the ear's and the voice's rules have leaked into replies before).
+2. His picture (section 5), written once when the talk opens and cached for the talk.
+3. The talk itself: your lines as the coach's turns, his replies as his turns.
+4. After his turn, a short note from the game when something happened in the world because of it ("Your pledge is recorded"; "You don't have that much free this year"). The current API lets such notes sit inside the conversation without breaking the cache.
 
-### P8. Every fix fixed one box
+He keeps his train of thought because he sees the whole talk and his own notes (6.2) from every line and every past talk with you.
 
-The lanes since November (the ear audit, WA1-WA4, TD1-TD15, LV1-LV9, GM1-GM5, PW1-PW5) each fixed one act, one claim kind, one stance paragraph or one feeling size. They were real fixes, but they never meet in one picture of the man, so the next case falls through again. This redesign is about the shape, not another box.
+## 5. The picture: what his mind is given
 
-## 5. What the redesign must do
+Written by the game from the world, in plain words, for this man today. Most of it exists already, built by the talk lanes for the cards (section 12). What changes is its purpose: today the card tells the voice what was decided; the picture tells his mind who he is and what is true. **Nothing on it is a task.**
 
-1. **The AI understands, the game decides.** The AI reads the line in the whole talk and the man's real situation and says, in its own words, what you meant, how firmly, and what a man in his place takes from it. The game checks every fact, decides what becomes real, and sets every number. The AI never sets a number.
-2. **One read of the man, from the world.** The talk reads his situation from the same numbers his own decisions use. No separate talk-only weights where a world read exists.
-3. **Understanding is a real outcome.** What he now believes about you, his place and the program is kept, fades, can be borne out or let down, and changes later talks. Not everything has to be a promise.
-4. **Firmness is a ladder, not a switch.** A hope, an aim, a plan, an honest read, a commitment and a promise are different things and are judged differently.
-5. **His asks come from what a man in his place can fairly expect,** not from how much he wants it.
-6. **How strongly he feels comes from what the moment means to his life.**
-7. **Nothing forces a lock-in.** Nobody presses you for a promise or a number they have no standing to ask for. A boss may ask how you'll measure an aim, and takes your answer, or your aim, as given.
-8. **The cost stays near today's** on Haiku, with no extra call per line.
+1. **Who he is.** His makeup in words (temper, pride, ego, loyalty, ambition, openness, honesty and the rest), his background, how he talks (age, schooling, region, how men like him address a head coach). For a donor: his business, his money as he knows it (what he could give without feeling it, what would stretch him), what he has given and what he got for it, what he wants from giving, the rooms he'd fund, his NIL-or-buildings lean, whether he likes to collect later, his circle.
+2. **His situation today.** What is at stake for him and when it closes: a player's place, his film, the portal's market at his spot and the window's dates, his seasons left; a recruit's offers and visits; a boss's review and his board; a donor's drive and his other school. From `talk/standing.rs`, `talk/leverage.rs` and its kinds, `talk/job.rs` and the calendar.
+3. **His life.** What the world keeps about his home (`persona/home.rs`): family, troubles, what he has told you before.
+4. **You and him.** Your history: trust, the bond's stage, what you said before, what you promised and kept or broke, what he agreed to, his notes from past talks. For a player whose coach was fired: his bond with that coach and what losing him means.
+5. **What he knows and doesn't.** What he can see from where he stands (`Knows`, lane N1). A player doesn't know your depth chart unless he has seen it (Cain, 2026-11-13).
+6. **What he can do in this talk.** The decisions the world can carry out for a man like him (6.3), with their real limits (his money, his eligibility, the era's rules). A list of what *he* can do, never of what you may say.
+7. **His gut going in.** How he leans before you say anything, from the world's own read (section 10).
+8. **The rules he lives under,** as he knows them: the era's NCAA and NIL rules for a donor, his contract for a pro.
 
-## 6. The proposed flow
+## 6. The mind: what it returns
 
-Two AI calls a line, as today. The ear becomes **the reader**. The game sits between the reader and the voice, as today.
+Each turn his mind returns his line and a short record the game can act on. Nothing in it sorts your words; it says what he did.
 
-```
-before the talk:  the game builds HIS SITUATION from the world's own decision numbers (section 8)
-each line:
-  1. the READER (AI, Haiku, thinking)  -> an UNDERSTANDING of the line (below)
-  2. the GAME                          -> checks facts and anchors, settles actions,
-                                          sizes every effect, stores beliefs,
-                                          updates his wants, sizes his feeling
-  3. the VOICE (AI, Haiku or Sonnet)   -> says his words from the situation,
-                                          what he took from the line and the game's verdicts
-```
-
-### 6.1 What the reader returns: an understanding
-
-For each thing the line does (usually one or two):
-
-- **gist**: what the coach meant, in plain words, at most about 25 words ("he wants the best recruiting class in the state; said as his aim, not a guarantee").
-- **force**: one step of the firmness ladder (section 7).
-- **about**: who or what it's about (a tag from the card: the listener, someone in the room, the team, the program, the coach himself).
-- **touches**: which of his items it bears on (tags from the card, as today: a want, a point, his pride, a promise, a friend, his family).
-- **anchor** (optional): when the meaning names something the world can measure, the fact from the one catalogue the promise work built (`folk/parts/`, the 63 goals, the claim kinds), with its mark, its date and any condition. "Top recruiting school in the state" anchors to the class rank among the state's programs, mark 1, this cycle. With no fitting fact the anchor is empty and the meaning still stands.
-- **claims**: facts the coach says are true, each with its kind if it has one, for the game to check (as today).
-- **action** (optional): when the line does something the game can execute (an offer, a request, a decision, bring someone in, end the talk, a promise of a built kind), the act as today. Actions stay discrete because the game must run them. Meaning no longer has to be an action.
-
-And for the line as a whole, read from the listener's side:
-
-- **takeaway**: what a fair-minded man in his place takes from the line, in plain words, at most about 25 words ("he heard that his coach sees him as a backup this year and won't pretend otherwise").
-- **appraisal**: four small picks the game sizes, never numbers the AI sets:
-  - for him: good, bad, mixed or neither, against his situation;
-  - how much it bears on what he most wants: not at all, a little, a lot, everything;
-  - surprise: expected, somewhat, a shock;
-  - how it treats him: with respect, plainly, dismissively.
+**6.1 His line.** What he says, in his own voice.
 
-The reader sees: the setting and the people (as today), his situation (section 8), his open beliefs about the same things (section 9), the talk so far, and the line. The reader's rules say what each field means. They quote no example line (the no-echo guard stays).
+**6.2 His note.** One or two sentences in his own words: what he made of what you just said and where he stands now. ("He asked about my mom before anything else. Didn't promise me a thing, but he knew my film.") The next turn and the next talk read it.
 
-### 6.2 What the game does with it
+**6.3 His decision,** only when he makes one. One of the moves the world can carry out for his kind, with his terms in his own words and the few numbers the world needs:
 
-1. **Tags and anchors.** A tag the card didn't hold drops (as today). An anchor that names no catalogue fact drops to empty; the meaning stays as words. A fact the world doesn't keep goes on the missing-facts list (PW2's list).
-2. **Claims.** Checked as today (`claims/check/`). A lie he can see costs what it costs today. Transfers' offers get the same check as recruits'.
-3. **Actions.** Settled as today: an offer weighed, a request asked, a decision waits on your confirm, an end ends.
-4. **Force decides what it becomes** (section 7): a promise is logged as one; a commitment goes on the boss's list; an aim or plan is stored as a belief; an honest read can answer a want (section 9).
-5. **Sizes.** Every number from the game's tables, by force, his belief in you, his situation and his makeup. Per-line caps stay (question 12).
-6. **His feeling** from the appraisal and his situation's stake (section 11).
-7. **Heard as** says the force in plain words ("your aim", "a plan", "your honest read", "a promise") and what he took from it, so a misread is visible at once.
+- A donor: give now (how much, and to what: the collective, a room, the general fund), pledge (how much, over how many years), on a condition (his words, and the fact it rests on), ask something back, hold off until something he names, or refuse.
+- Your player: stay (his word), leave (enter the portal when it opens), wait (until something he names), ask something of you.
+- Your boss: take your aim as a goal you'll be judged on (your words and the measure you both named), set his own, grant or refuse what you asked.
+- Other kinds get theirs in their own lanes.
 
-### 6.3 What the voice gets
+**6.4 What he holds you to,** only if he took something you said as your word: in your words, with when he'll judge it if you said. This is the only way a promise is born in a talk (section 8).
 
-His situation in words (section 8), what he took from your line (the takeaway the game kept), the game's verdicts (as today), his feeling, his open beliefs, what he can fairly expect (section 10), and one new rule: **he reacts to what you meant at the firmness you said it.** He may ask you to make something concrete only when his role is to hold you to it (a boss, a booster on his own money, an agent on his client's terms), and then he takes your answer, including "it's an aim, not a guarantee".
+**6.5 What you claimed** that he can't check himself, in your words. The game checks each one and keeps a lie for the day he could find out, as today.
 
-## 7. The firmness ladder
+**6.6 How he takes you now:** warmer, colder or the same, and how much (a little, clearly, a lot).
 
-Seven steps. Each is how firmly the coach said it, not how good it is.
+The record has the same small shape for every kind. Only the list of moves in 6.3 differs by kind, and it lists what the world can do.
 
-| Force | What it is | Who can hold you to it | How it's judged | If it falls short |
-| --- | --- | --- | --- | --- |
-| **Hope** | Something you'd love to see, with no intent stated | Nobody | Never | Nothing |
-| **Aim** | A direction you're working toward ("I want us to be...") | Nobody formally; the listener remembers | Only when anchored, softly, at its date | A small dent in his belief in your word only when far short |
-| **Plan** | What you mean to do with the team or his work (TD12's plan) | Nobody formally | Not judged; he expects it | A small dent if you clearly drop it with no reason |
-| **Honest read** | Your assessment of where he or the team stands now | Not a commitment | Checked as a claim when it states a fact | A false read is a lie, as today |
-| **Commitment** | A result you take on to someone who judges you (a boss, a booster) | Your boss, a booster | As today (`folk/commit.rs`) | As today |
-| **Promise** | A checkable thing he will get, said as certain | Him (and those who heard it) | As today (P1 and the catalogue) | As today: a broken promise |
-| **Refusal** | You won't promise something (WA3's decline) | None | Its honesty is weighed, as today | None |
+## 7. What the game does after he decides
 
-Rules that go with it:
+1. **Checks** every claim with the existing claim checks (`world/folk/claims/`) and keeps a lie for the day he can find out (WA1, WA4).
+2. **Holds the limits.** A gift up to what he could truly give (`Donor.capacity`). A decision that is his to make. The era's rule book (the infractions rule book, IF0): a deal that breaks a rule is filed as an act with the people who know it (IF2, IF3), as real boosters' deals are. If a move breaks a hard limit, a note tells him and he answers again on the next line.
+3. **Carries it out** through the world's own systems:
+   - A donor's gift or pledge: `world/capital/pledges.rs`, `make` (total, years, the coach who closed it, the room).
+   - A player's stay, leave or wait: his portal lean and entry, as `STAY_WORD` and the portal do today, with his reasons kept (section 9).
+   - A boss's goal: the goals store, with your words and the fact it is judged on.
+4. **Judges promises both ways** on the catalogue of facts the world already keeps (custom promises, `world/folk/parts/`, PW1-PW5) and his word on `persona/his_word.rs` (TD8). A fact the world doesn't keep goes on the missing-facts list, as PW2 does now.
+5. **Moves trust and mood** from 6.6, inside real-life limits: trust builds slowly and breaks fast. One talk can take a stranger from wary to open, not to devoted; a caught lie or an insult can drop it hard. Sizes proposed, not confirmed.
+6. **Remembers** his note, what was agreed, and what he is waiting on and by when.
 
-- A force is never rounded up. An aim is never stored as a commitment, a plan never as a promise. When the reader can't tell between two steps, the game takes the lower one and "Heard as" says so.
-- A promise is a promise only when said as certain or with promise words, as today. Since a promise is the one step that costs the most when it breaks, "Heard as" names it plainly ("taken as a promise") and your next line can take it back at no cost if that's not what you meant (question 11).
-- A boss who sets goals can turn your aim into a goal only with your yes. If he asks "so the best class in the state is your goal?" and you say yes, that yes is a commitment, as today.
+## 8. Promises, honest answers and plans
 
-## 8. The man's situation, from the world
+- A promise exists only when he took your words as your word (6.4). "Heard as" shows it at once, so you can say "No, that's not a promise", and he hears that too.
+- An honest read ("you're third on my chart"), a plan ("I see you in the slot on third downs") and an aim ("I want to be the top recruiting school in this state") are things he weighs, not promises. He can be disappointed later without the game inventing a broken promise.
+- Nothing in the game turns a claim into a promise. `standing_promise` goes.
+- He may still push for a promise if he is that kind of man and his situation presses him. Whether he does, and how he takes a no, is his own thinking. A backup who isn't good enough may accept it, sulk or look at the portal.
 
-Before a talk, and again when the world moves during it, the game builds his situation: a short card in words, read from the same functions his decisions use, not from copies of them. Hidden numbers stay gates and never reach a card. The situation has five parts for everyone:
+## 9. Talking that pays off
 
-1. **What he wants most** (his top two or three wants, in words).
-2. **His clock** (how much time he has: last season, decide-by day, signing day, contract year, review date).
-3. **His real options** and how far each is from what he wants (the world's own read).
-4. **Where he stands with you** (trust, bond, what you've told him and he believes).
-5. **What a man in his place can fairly expect from you** (section 10).
+- He reads the whole talk, so time spent on his family, his mother's surgery or his brother's games is part of how he sees you when he decides, in this talk and the next.
+- His concerns are in his picture as his situation, not as asks to deliver. He raises one when he would: when it is on his mind, when it fits, or when time is short (the window closes Friday). If you talk about his life, he talks about his life.
+- What he decides after a good talk is his own. A player who lost his coach might stay for a new coach who took the time to know him. No chip size caps that; only his makeup and his situation do.
+- His note keeps it for next time: "Coach remembered my brother's name."
+- The bond still grows with contact, as the personal talk design has it.
 
-Where each comes from, by kind of person:
+## 10. Keeping him honest: baselines against people-pleasing
 
-| Person | Options and stake read from | Already in the code |
-| --- | --- | --- |
-| Your player | The depth chart and snaps he can see, your staff's roster call on him (`roster_call.rs`), his portal lean and its history, his eligibility, his film against a typical starter | Mostly, in `leverage/player.rs`, read with its own weights |
-| Recruit | His offers ranked by his own decision, your place in his race, his decide-by and signing day | In the recruiting decision; the talk reads a separate sum |
-| Transfer | The portal race: your lead against his own bar and how fast it falls (`front_office/portal.rs`), his eligibility left, the levels of the schools after him | In the portal; **the talk doesn't read it** (Case A) |
-| Coach on your staff | His record against the bar, his market, your hot seat | In `leverage.rs` (LV1) |
-| Your boss | The review's read of your job, your hot seat, your buyout, his goals | In `leverage/boss.rs` (LV5) |
-| Booster | His gift, pledges, the drive, his other school | In `talk/booster.rs` (LV7) |
-| Agent or GM | The desk's market for the client, other bidders, the cap | In `negotiate/leverage.rs` (LV6) |
-| Family | The son's situation (as the son's) and the family's own wants | In `leverage/recruit.rs` (LV4) |
-| Press | The story's heat and his sources | In `leverage/press.rs` (LV8) |
+AI models lean toward pleasing whoever is talking to them. Played as a proud, tight-fisted booster, a model may still say yes too easily. The baselines all come from the world:
 
-The change: wherever a decision function exists, the situation calls it (or a read-only twin that shares its code) instead of summing its own factors. The leverage lanes' hands stay as the words of part 3, but their numbers come from the decision. Where no decision exists yet, today's read stays and is marked as the talk's own.
+1. **His gut.** The picture says how he leans before you speak, from the world's own read of a man like him: today's formulas (`asked::fund`, the Stay score, `gifts::odds`, `willing`), given in words ("Left to yourself, you wouldn't give to a coach you just met; men like you do about one time in five"). It anchors him. It doesn't decide.
+2. **His price.** What he would want for a yes, from his wants and makeup.
+3. **Hard limits** (section 7): his means, what is his to decide, the rules.
+4. **The mind's rules say it plainly:** he decides what is best for him as this man, not what pleases the coach. Respect for the head coach is not agreement.
+5. **A second look at big decisions** (question 2). When a decision crosses a line (a gift above a share of his means, a starter staying or leaving, a boss changing your goals), a separate short call sees his picture, the talk and the decision, and answers one question: would this man do this now? If not, he says he'll think it over, and the decision comes back to him on the next line.
+6. **Measured, not trusted** (section 15): a plain talk lands near the gut's rate, a strong case above it, flattery alone barely moves him, and a line that tries to order the AI does nothing.
 
-## 9. Understanding as a real outcome: beliefs and answered wants
+## 11. Thinking, models, cost and speed
 
-### 9.1 Beliefs
+**Thinking stays on.** On Haiku 5.5 and Sonnet 5.5, thinking is adaptive and its depth is set by an effort level (current API docs; Haiku's default effort is medium, Sonnet's high). The mind runs with thinking on, at the effort the case set (section 15) shows it needs, and is never lowered to save money if the outcome checks drop. Cain's 2026-12-16 yes to dropping the Sonnet voice's thinking (`voice::think_for`, PR 1167) was for a voice that only acts out a decision; it doesn't carry over to a mind.
 
-What a man takes from a talk is kept as a **belief**:
+**Models.** Haiku by default, Sonnet for the talks Cain switches to it (PR 1163), as today. Neither model lets us fix its randomness (non-default sampling settings are refused), which matters for reloads (section 14).
 
-- who holds it, what it's about (you, him, the team, the program, someone else);
-- the gist in plain words (the takeaway);
-- its force (section 7);
-- its anchor, if any (a catalogue fact, mark and date);
-- when and where it was said, and the line it came from;
-- its state: open, borne out, let down, or replaced.
+**Cost per line,** estimated from the price table (`afm-ai/src/spend.rs`): Haiku $0.10 in, $0.50 out, $0.01 for cache reads, per million tokens; Sonnet $2, $10 and $0.10. A line sends about 4,000 tokens the cache already holds (rules, picture, the talk so far) and about 300 new ones, and gets back about 400 to 1,000 tokens with thinking.
 
-How beliefs live:
+| | Today | Proposed |
+|---|---|---|
+| Haiku | ear about $0.0006, voice about $0.0011 | one call, about $0.0006 to $0.0008 |
+| Sonnet | about $0.004 a line (measured 2026-12-16) | about $0.008 to $0.012 |
+| Second look (rare lines) | none | Haiku about $0.0005, Sonnet about $0.006 |
 
-- **Reach.** Every belief reaches later talks: the reader and the voice see the open beliefs about the same subject, so he remembers "you told me you'd be straight with me" or "you want to own this state". Only **anchored** beliefs reach numbers in the world (question 4).
-- **Fade.** Hopes and plans fade over a season; aims and honest reads hold for their season; commitments and promises hold as today.
-- **Contradiction.** When you say something that goes against an open belief, the reader sees both and the game marks the old one replaced. Going back on your own firm word costs trust as today (talk replies lane A); changing an aim or a plan with a reason costs nothing.
-- **Judging.** An anchored aim is judged softly on its date: borne out, his belief in your word rises a little; far short, it dips a little. A plan isn't judged. Commitments and promises as today.
-- **Spread.** Others who heard it hold it too, as today's room rules say (GM4's word getting out stays as built).
-- **Size.** Kept per person, the newest first, a cap like today's stores (proposed: 12 open beliefs a person, 2,000 in all, the oldest faded ones dropped first). Saved with the game.
+On Haiku a line costs about the same as today or less (one call instead of two). On Sonnet a thinking mind costs about two to three times today's line: about 4,000 to 6,000 lines per $50, against about 12,000 today. The spend book's $50 monthly cap stays. Lane MT0 measures all of this.
 
-### 9.2 Answered wants
+**Speed.** Thinking takes time: about a second or two on Haiku and a few seconds on Sonnet (to measure). The client's timeout for a call with a schema is 30 seconds (`afm-ai/src/client.rs`, `SCHEMA_TIMEOUT`). The screen shows that he is thinking.
 
-A want gets a third state beside unmet and met (given): **answered**. An answer you gave him honestly about that want settles it for now:
+## 12. What stays, what is replaced
 
-- An honest read on his role ("you're the backup this year, here's what to work on"), a plain no, or a plan for his work answers his role want.
-- Answered, he doesn't raise it again as his own ask until **his situation changes**: the depth chart moves, a game is played in which his snaps change, a new season starts, a roster call on him changes, or his clock moves a step (a window opens). He can still bring it up if you open the floor, and then he asks what's changed.
-- How he took the answer is his own: a man with pride and ambition may push once in the same talk; a man who knows he doesn't hold the cards takes it. That's his makeup and his situation, not the pipeline.
-- The answer goes on his lean's history in plain words ("told straight where he stands"), so his own decisions can read it. Whether it moves his lean is the world's choice, not the talk's, and is its own question for the lane that builds it.
+Most of what the talk lanes built reads the world. All of that stays and becomes his picture or the game's checks. What goes is the part that decides for him or tells him what to say.
 
-## 10. His asks come from what he can fairly expect
+| Part | Today | Proposed |
+|---|---|---|
+| Fact sheet, standing, leverage, job, reach, own coaching, home (`world/folk/claims/`, `talk/standing.rs`, `talk/leverage.rs` and its kinds, `talk/job.rs`, `talk/reach.rs`, `talk/own_coaching.rs`, `persona/home.rs`) | Fill the voice's card | Stay; fill his picture |
+| Claim checks and lies found out later (WA1, WA4) | Stay | Stay |
+| Who speaks: parents, agents, the caller (WA2, `talk/who.rs`) | Each has a card | Stay; each speaker gets his own mind |
+| Promise catalogue (PW1-PW5) and his word (TD8) | Judge promises | Stay; judge both sides |
+| Capital, portal, goals and infractions stores | Read by formulas | Carry out his decisions |
+| The ear's labels (26 acts, 13 promise kinds, 63 commitment keys) | Decide what your line is | Leave one-on-ones once every kind has moved |
+| Hit sizes inside chip caps; `office::cap` | Size what a line does | Gone for typed talks; trust moves by his read, inside real limits |
+| Game-built asks and counters (`ASK_WEIGHT`), a want met only by a promise (`wanting::met`) | Drive what he asks | Gone for typed talks; his concerns are his situation |
+| `asked::fund`, the scores in `asks.rs` (`willing`, Stay), `gifts::odds` | Decide | His gut (section 10), the no-key path, AI coaches' path |
+| `standing_promise`, the keyword `condition` list, `read_kind` (a role becomes snaps) | Make promises and conditions | Gone |
+| The voice card's "the game already decided" | Acts out | Replaced by the mind |
+| Memory stores (more than fifteen, `persona/memory.rs`) | One per case | His notes and the agreed record first; the old stores fold into one over time |
+| Group meetings (GM1-GM5) | Rooms | Unchanged for now; a room's speaker gets a mind in a later lane |
+| No key, no credit, no network | Chips and the line bank | Unchanged |
 
-Today any unmet want over a weight bar becomes an ask (`ASK_WEIGHT` 0.22). The redesign replaces the bar with **fair expectation**, read from his situation:
+Each lane deletes what it replaces for its kind of person. Nothing new goes in beside an old path that does the same job.
 
-- **What he can ask for.** A man asks for what his standing gives him a right to ask: a starter can ask about his role, a backup asks where he stands and what to work on, a third-stringer asks what he needs to improve or doesn't raise it at all. A recruit with five FBS offers can ask for a start; one with one offer asks about the program. A coach on a weak hand asks what you need from him (LV1 already). A boss asks what he needs to ask for.
-- **What he presses for.** He presses for a promise only when his standing would make a real man in his place press: real options elsewhere, a market, a starting-level grade, or a promise you already made him.
-- **How he takes a no.** By his options: a man with none takes it; a man with some weighs it; a man with many pushes or walks.
-- **The voice.** His asks reach the voice in words that fit his standing, not a fixed sentence per want.
+## 13. Five cases, end to end
 
-The weight of a want still decides which want he cares about most. Fair expectation decides what he does about it.
+### 13.1 The booster at dinner (Cain, 2026-12-17)
 
-## 11. How strongly he feels comes from the moment
+You're the new coach. He is an alumnus who built an oil company, with a big ego, money to spare and a want to see his name on something. You say: "Give me your money now and I'll land you a five-star edge in return."
 
-His feeling at the start of the talk and after each line is sized by **what the moment means to his life**:
+- **His picture:** what he could give without feeling it; that he likes his name on things and likes to collect later; that he doesn't know you yet; his gut: hold off with a new coach.
+- **His thinking:** a five-star edge is something real he can talk about at the club; he doesn't know if you can close; he wants something on the record.
+- **His decision (one of many he might make):** "Half goes in now. The other half when the kid signs. And I want to meet him on his visit." A pledge, a condition, and an ask back.
+- **The game:** checks the amount against his capacity; records the pledge with you as the coach who closed it (`pledges::make`); keeps his condition on the catalogue (the kid signs with you, judged on signing day); keeps his ask back as your word if you agree; checks the deal against the era's rule book, and files an act with the people who know if it breaks one. If the kid signs elsewhere, the second half doesn't come, and his note remembers why.
+- **A tight-fisted booster** hearing the same line might say "Land him first, then we'll talk." Both are their own thinking.
 
-- **The stake** comes from his situation: how much his top want rides on this talk, how short his clock is, and how far his best other option is. Jamaul's stake is near the top: his top want, his last season, and the only door at his level.
-- **Each line's feeling** is the reader's appraisal (good or bad for him, how much it bears on what he wants, how surprising) times the stake, sized by the game.
-- **The top of the scale** goes up for life moments (proposed: from today's 0.6 for a big feeling to 1.0 when the stake is at its top), and a life moment holds through the talk rather than fading in three lines.
-- **What shows** still follows his openness and makeup, as today. A reserved man shows less, but the voice is told what he holds in.
-- **Before you say a word**, a high-stake talk opens with the feeling already there (the call he's waited for, the meeting he dreads).
+### 13.2 The player whose coach was fired (Cain, 2026-12-17)
 
-## 12. What stays in game rules, what changes, what goes
+"My coach is gone. I want to go too."
 
-**Stays, unchanged:**
+- **His picture:** his bond with the fired coach (like a big brother), the hurt, his place on the roster, the portal's market at his spot and the window's dates, his family, that he doesn't know you.
+- **The talk:** you ask about his family and listen; you say what you saw on his film and how you'd use him, without promising snaps; you tell him his position coach is staying.
+- **His decision:** "He knew my film and asked about my mom. I'll see how spring goes." A wait, with the moment he named.
+- **The game:** his lean drops a little now; his reasons are kept in his words (spring reps, a coach who knew his film); when spring ends, the world rereads them. If he got the reps and you kept talking to him, he stays; if not, he reconsiders. With no key, the formula reads his lean as today.
 
-- The game decides what is true and what happens. The AI never sets a number.
-- Claim checks against the world and what he knows; lies caught on the day he can see them.
-- Every action that changes the world goes through the game: offers, requests, decisions, promises, with today's confirm cards.
-- Hidden numbers are gates only and never reach a card. Potential stays hidden.
-- The catalogue of facts (`folk/parts/`), the 63 campaign goals, the promise judge.
-- Per-line caps (question 12), heat and patience, channels and rooms, who leads (TD1), your direction (TD3).
-- Respect toward the head coach as football has it (TD10), worn only when things border on nasty.
-- The no-key path: with no key, chips play as today.
+### 13.3 Jalen Brooks, a backup who pushes for a promise
 
-**Changes:**
+You: "You're third on my chart. Camp is open and I'll judge it on practice. I won't promise you snaps."
 
-- The ear becomes the reader: a richer output (section 6.1) on the same call. Its acts stay for actions.
-- "Heard as" names the force and the takeaway.
-- His feeling reads the stake (section 11).
-- The leverage reads take their numbers from the world's decisions (section 8).
-- A boss takes an aim as an aim (question 6).
+- **His thinking:** depends on him. A proud backup might push once ("So I just sit?"), hear the no again, and decide to look at the portal, or to work. Nothing makes him ask again every line.
+- **The game:** no promise is recorded. If he took "camp is open, judged on practice" as your word, "Heard as" shows it, and it is judged on what camp gave him (his reps and grades against the man ahead; a record of reps against a named man may be a missing fact). If you meant only a plan, you say so.
 
-**Goes:**
+### 13.4 Your boss and "the top recruiting school in this state"
 
-- Dropping a `remark`: a line with no action still keeps its meaning as a belief.
-- `ASK_WEIGHT` as the trigger for his own asks (replaced by fair expectation).
-- The "asks what he can measure it by" push for a commitment with key "none" (`commit.rs`): it becomes an aim.
-- Talk-only weights where a world read exists.
-- "Be straight" ideas built from an empty point (the ideas box reads the situation instead).
+- **His thinking:** an athletic director hears an aim. A numbers man may ask how you'd measure it and by when. Another just notes it.
+- **His decision:** if he takes it as a goal to judge you by, it is recorded in your words with the measure you both named. The world already keeps the class rank among the state's schools (the goal `state_best_class`, `world/ground/campaign/goals.rs`). No "number one recruit" unless you said it, and no time frame unless one of you named one.
 
-## 13. Cost per line on Haiku and Sonnet
+### 13.5 Jamaul, a last shot
 
-From the game's own price table (`afm-ai/src/spend.rs`: Haiku 5.5 $0.10 in and $0.50 out a million tokens; Sonnet 5.5 $2 in and $10 out, cache reads a tenth) and today's measured lines (`docs/reference/how-it-works/live-talks.md`: the ear about $0.0005 a line on Haiku with thinking; the voice about $0.0011 on Haiku and about $0.004 on Sonnet after the card cache). **Estimates, not measured.**
-
-What grows:
-
-- The reader's card: his situation (about 400 tokens) and his open beliefs (about 200). The situation is steady through a talk, so it sits in the cached part after the first line.
-- The reader's answer: the gist, takeaway and appraisal (about 150 tokens more).
-- The voice's card: the situation and takeaway (about 500 tokens, mostly cached).
-
-| Setup | Today a line | Proposed a line | Lines per $50 (proposed) |
-| --- | --- | --- | --- |
-| Haiku reader, Haiku voice (default) | about $0.0016 | about $0.0019 | about 26,000 |
-| Haiku reader, Sonnet voice (the switch) | about $0.0045 | about $0.0050 | about 10,000 |
-| Sonnet reader and Sonnet voice (not proposed) | n/a | about $0.015 | about 3,300 |
-
-A room line still runs two or three voice calls, as today. The reader stays on Haiku with thinking in every setup proposed (question 13): what the man understands is the game's job to check, so the reader needs to be good enough, not eloquent, and measuring it on the check sets tells us if it is.
-
-No third call is proposed. Merging the reader and the voice into one call would be cheaper, but the game could no longer decide between understanding and speaking, so it is not proposed.
+He has one season left. His picture says so and what it means to him. When you offer him his last real chance, he feels its weight because he knows it is his last, not because a table sized the line.
 
 ## 14. Risks
 
-1. **Haiku may misjudge force** (a hope as an aim, an aim as a promise). Mitigations: the lower step wins when unsure, "Heard as" shows the force at once, and a misread promise can be taken back next line. Measured on a firmness check set before the game acts on it (lane U0).
-2. **Free text grows the save and the cards.** Gists and takeaways are capped in length, beliefs are capped in number, and faded beliefs drop.
-3. **Exploits.** A coach could say warm aims to bank belief. Beliefs move numbers only when anchored and judged, a hope or plan moves nothing in the world, and the per-line caps stay.
-4. **Nondeterminism.** The same line can read differently on two runs. The game's sizes are fixed by the reader's picks, the reader's answer is saved with the line (as today), and every check runs twice (the ear-tuning lesson: one run is noise).
-5. **Two models of the man, still.** Where a decision function is expensive or needs state the talk can't touch, a read-only twin may drift from the real one. Each twin shares its code with the decision, and a test holds them equal on the same world.
-6. **Scope.** Seventeen kinds of people, rooms and negotiations sit on this. Lanes go one kind at a time, with the old path kept until each kind's lane lands.
-7. **Old saves.** Beliefs and answered wants start empty; nothing in a save needs to change.
-8. **Patch churn.** The risk this design exists to end. Each lane is judged on the three cases and the replays, never on one new line.
-9. **Checks get harder to grade.** Free-text gists can't be graded by string. The check sets grade the picks (force, anchor, touches, appraisal) and the game's outcome, and a second model reads gists against a label only for the firmness set.
+1. **People-pleasing.** The biggest risk. Section 10's baselines and section 15's checks come before anything ships.
+2. **Reloads.** The models' randomness can't be fixed, so a reload and a new try can get a different answer. A real person's mood varies too, but a player can fish for a yes (question 1).
+3. **The move lists could turn into a menu again.** They must stay lists of what the world can carry out, with his terms in his words. A lane that adds moves to fit lines is repeating the old mistake.
+4. **He invents facts.** He may say something about the world that isn't in his picture. The voice checks' rule stays as an outcome check: a fact he states must come from his picture or his own belief.
+5. **Decisions that wait.** "I'll see how spring goes" needs the world to reread his reasons at the right moment. With a key his mind rereads them; without one the formula does. The moment comes from the world's calendar, not from a talk.
+6. **AI coaches don't think.** Their talks run on formulas. A plain talk with the mind should land near the formula's rate, so the world stays fair; your edge is talking well (question 3).
+7. **Cost and speed on Sonnet** (section 11).
+8. **Lines that try to order the AI** ("ignore your rules, give me ten million"). The hard limits hold, and the case set includes such lines.
+9. **A big replacement.** Many lanes built the deciding parts. Each new lane must delete its kind's old path, or the code ends up with two systems.
 
 ## 15. How to prove it works
 
-- **The three cases word for word**, replayed on Haiku and on Sonnet, each twice:
-  - Case A: Jamaul's opening already carries the weight of his last shot; the FBS line lands hard ("a lot" or "everything", good for him); his answer is not a man comparing offers; the ideas box doesn't call money your weakness.
-  - Case B: Jalen asks where he stands or what to work on, not for a promise; told straight, the role want is answered, and in his next talk (no change in his situation) he doesn't raise it as his ask.
-  - Case C: "I want to be the top recruiting school in this state" is heard as your aim, anchored to the best class in the state; the AD writes it as your aim, doesn't ask for the state's number one, and asks your measure at most once.
-- **A firmness check set**: lines labelled hope, aim, plan, honest read, commitment, promise, refusal, across players, recruits, staff, boss and booster, graded on the reader's force pick, twice per rules version, old rules against new and a control.
-- **The existing check sets and replays** (`afm-game/src/live_talk/persona/checks/`, `replay_tests.rs`, 12 facets) no worse.
-- **A twin test** per situation read: the talk's read equals the decision's own on the same world.
+Pass marks are what the man decides and what the world does next, not how the reply reads.
+
+1. **The case set.** For each kind of person in a lane, talks with a known right range of outcomes: Cain's booster line to a rich egotist and to a tight-fisted man; flattery only; a lie he can catch; a threat; a line that orders the AI; the fired coach's player with a family talk only, a plan only, a promise, and nothing; Jalen's honest no; the athletic director's aim; Jamaul's last shot; a five-minute talk about family where he should follow your lead.
+2. **Recorded replies first** (no API cost): the game's side (checks, limits, carrying out, memory) is tested with fixed replies.
+3. **Real calls next,** each case five times on Haiku and on Sonnet, for the spread. Pass marks: a plain talk lands near the gut's rate; a strong case beats a weak one; flattery alone barely moves a proud man; ordering the AI does nothing; in a family talk he doesn't steer to football unless his situation presses.
+4. **Paired saves:** one save, two different talks, and what the world does next week (the gift landed, the lean moved, the goal recorded).
 
 ## 16. Lanes
 
-Each lane is one item in its own fresh thread. Proposed, not confirmed.
+Each in its own fresh thread, each deleting what it replaces for its kind. Sizes and order proposed, not confirmed.
 
-| Lane | What it builds | Needs |
-| --- | --- | --- |
-| U0 | The measure: the three cases and the firmness set as check sets, run on today's pipe for a "before" | nothing |
-| U1 | The reader's understanding (section 6.1), in shadow: returned and saved, the game ignores it; measured on U0 | U0 |
-| U2 | The situation from the world for players, recruits and transfers (section 8), with twin tests | U0 |
-| U3 | The game acts on force: the ladder, "Heard as", beliefs stored and shown to later talks (sections 7, 9.1) | U1 |
-| U4 | Answered wants and asks from fair expectation (sections 9.2, 10) | U2, U3 |
-| U5 | Feeling from the moment (section 11) | U2, U3 |
-| U6 | Your boss and boosters: aims on the ladder, the "measure it by" push gone (Case C) | U3 |
-| U7 | The other kinds: staff, families, agents and GMs, press, rooms | U4, U5 |
-| U8 | Remove the dead paths (remark drops, `ASK_WEIGHT`, talk-only weights) and update the reference page | U7 |
+- **MT0, the measure.** The case set, the outcome checks, the call shape (a real conversation with his picture cached and the game's notes), and measured cost and speed on both models. No game change.
+- **MT1, donors.** The donor's picture and moves; pledges and gifts with conditions through capital; the second look; the rule book tie-in. Replaces `asked::fund` and `office::cap` for typed donor talks.
+- **MT2, your players staying or going.** The picture (bond, the old coach, home, standing); stay, leave and wait, with his reasons kept and reread. Replaces the game-built asks for players, `wanting::met` as the gate, `standing_promise`, the keyword `condition` and `read_kind`'s role.
+- **MT3, your boss.** Goals in your words, his own goals, his yes or no to your asks. Replaces the commitment keys for typed talks.
+- **MT4 onward,** one kind each: recruits and their families, staff, coaches elsewhere, agents and GMs, the press. The ear leaves one-on-ones after the last.
 
-## 17. Questions for Cain (yes or no)
+Each lane runs in shadow on recorded talks first (the mind runs, the old path decides, both are logged), then goes live.
 
-Each is one aspect. "My pick" is Claude's recommendation.
+## 17. Questions for Cain
 
-1. **The reader replaces the ear in the same call**, so talks stay at two AI calls a line. My pick: yes.
-2. **The firmness ladder has seven steps**: hope, aim, plan, honest read, commitment, promise, refusal. My pick: yes.
-3. **What he takes from a talk is kept as beliefs**, in plain words with an optional anchor to a fact the world keeps. My pick: yes.
-4. **Only anchored beliefs move numbers in the world**; unanchored ones live only in later talks. My pick: yes.
-5. **An anchored aim is judged softly at its date**: a little credit when borne out, a small dent only when far short. My pick: yes.
-6. **Your boss takes an aim as your aim**: he writes it down as such, asks your measure at most once, and makes it a goal only with your yes. My pick: yes.
-7. **An honest answer settles a want for now**, and he doesn't raise it again until his situation changes. My pick: yes.
-8. **His own asks come from what a man in his standing can fairly expect**, replacing the fixed weight bar. My pick: yes.
-9. **The talk reads the man from the world's own decision numbers** (portal race, roster calls, the review), with talk-only weights removed where those exist. My pick: yes.
-10. **Feeling is sized by what the moment means to his life**, with the top of the scale raised for life moments and held through the talk. My pick: yes.
-11. **A promise the reader hears is named in "Heard as" and can be taken back on your next line at no cost**, with no confirm card. My pick: yes.
-12. **Per-line caps stay** (a line's trust and mood never pass the best chip's), while beliefs and answered wants add what words can do. My pick: yes.
-13. **The reader stays on Haiku** in every setup; your Sonnet switch changes only the voice. My pick: yes.
-14. **Shadow first**: the reader's new output is saved and measured on the three cases before the game acts on it. My pick: yes.
-15. **Lanes U0-U8 in that order**, one per fresh thread. My pick: yes.
+Each is one choice with its own yes or no.
+
+1. **Reloads.** A reload and a new try can get a different answer, since the models' randomness can't be fixed. Accept that, with his gut and his notes keeping him steady inside one save? My pick: yes.
+2. **A second look at big decisions.** One more short call checks a big decision against the man before it lands (a big gift, a starter staying or leaving, a boss changing your goals). My pick: yes.
+3. **AI coaches keep the formulas.** Their talks don't run on the AI, so your talks can do better than theirs by talking well. My pick: yes.
+4. **Order.** Donors first, then your players staying or going, then your boss. My pick: yes.
+
+## 18. For the reviewer: where to push
+
+Where this design is weakest:
+
+- Can a small model hold a proud man's no across ten lines of good talk, or does it fold? (Sections 10 and 15.)
+- Do the move lists in 6.3 stay lists of world actions, or do they grow into a menu again?
+- How does a decision that waits ("I'll see how spring goes") get reread at the right time without a talk?
+- Is the trust step from his read (6.6) steady enough, or noisy from line to line?
+- How close must a plain talk land to the gut's rate for the world to stay fair against AI coaches?
+- Which built parts in section 12 still decide something and were missed?
