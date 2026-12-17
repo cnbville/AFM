@@ -93,6 +93,6 @@ fn smoke(to: &std::path::Path, out: &std::path::Path) {
     for _ in 0..3 {
         g.call("day", &json!({})).unwrap_or_else(|e| panic!("day: {e}"));
     }
-    let w = g.wm().expect("world");
-    println!("smoke: career started and played three days, today {}", w.today);
+    let st = g.call("status", &json!({})).unwrap_or_else(|e| panic!("status: {e}"));
+    println!("smoke: career started and played three days, status {st}");
 }
