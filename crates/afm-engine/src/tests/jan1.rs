@@ -118,8 +118,23 @@ fn a_college_job_on_jan1_fills_two_days_staff_first_with_an_interim_on_the_sidel
     // Both days busy, at their own hours, the staff before the roster.
     let v = scenes_of(&w);
     let day = |k: i32| v.iter().filter(|s| s.date == d0.add(k)).count();
-    assert!(day(0) >= 5 && day(1) >= 7, "both days busy: {} and {}", day(0), day(1));
-    assert!(v.iter().all(|s| s.date >= d0 && s.date <= d0.add(3)), "two days, the last boosters a little later");
+    assert!(day(0) >= 5 && day(1) >= 4, "both days busy: {} and {}", day(0), day(1));
+    // The roster's day is not the whole fortnight's: the captains, the
+    // boosters, the press, the tour and the plan come after it, and no day
+    // holds more than a dozen (spread out, Cain 2026-12-18).
+    assert!(v.iter().all(|s| s.date >= d0 && s.date <= d0.add(6)), "the first week");
+    assert!((0..=6).all(|k| day(k) <= 12), "no day piles up: {:?}", (0..=6).map(day).collect::<Vec<_>>());
+    let boosters: Vec<Date> = v.iter().filter(|s| s.kind == Kind::Booster).map(|s| s.date).collect();
+    let evenings: Vec<Date> =
+        v.iter().filter(|s| s.kind == Kind::Booster && at(s).1 >= 17 * 60).map(|s| s.date).collect();
+    assert!(boosters.iter().all(|d| *d >= d0.add(2)), "boosters from the third day: {boosters:?}");
+    let mut dinner = evenings.clone();
+    dinner.dedup();
+    assert_eq!(dinner.len(), evenings.len(), "never two boosters in an evening");
+    for k in [Kind::Media, Kind::Tour, Kind::Plan] {
+        let s = v.iter().find(|s| s.kind == k).unwrap();
+        assert!(s.date >= d0.add(3), "{} waits for the roster's days", s.title);
+    }
     let first = v.iter().find(|s| s.kind == Kind::HireReaction).unwrap();
     assert_eq!(at(first), (d0, 7 * 60));
     let press = v.iter().find(|s| s.kind == Kind::PressIntro).unwrap();
@@ -131,7 +146,11 @@ fn a_college_job_on_jan1_fills_two_days_staff_first_with_an_interim_on_the_sidel
     let last_staff = staff.iter().map(|s| at(s)).max().unwrap();
     for s in v.iter().filter(|s| matches!(s.kind, Kind::FlightRisks | Kind::Recruiting | Kind::Leaders)) {
         assert!(at(s) > last_staff, "{} after the staff calls", s.title);
-        assert_eq!(s.date, d0.add(1), "{} on day two", s.title);
+        if s.kind == Kind::Leaders {
+            assert!(s.date >= d0.add(1) && s.date <= d0.add(3), "{} over the roster days", s.title);
+        } else {
+            assert_eq!(s.date, d0.add(1), "{} on day two", s.title);
+        }
     }
     let times: Vec<(Date, u16)> = v.iter().map(at).collect();
     assert!(times.windows(2).all(|x| x[0] <= x[1]), "the takeover's meetings are in order: {times:?}");
@@ -156,6 +175,13 @@ fn a_college_job_on_jan1_fills_two_days_staff_first_with_an_interim_on_the_sidel
     // December signees whose coach is gone may ask out; one let go.
     let asks: Vec<Scene> = w.folk.scenes.iter().filter(|s| s.kind == Kind::SigneeRelease).cloned().collect();
     assert_eq!(asks.len(), tk.asked_out.len());
+    // Two calls a night, the rest on the nights after (spread out, Cain
+    // 2026-12-18), and none past signing day.
+    for s in &asks {
+        let night = asks.iter().filter(|x| x.date == s.date).count();
+        assert!(night <= 2 || s.date == w.dates.signing_day.add(-1), "{night} calls on {:?}", s.date);
+        assert!(s.date < w.dates.signing_day, "before signing day");
+    }
     if let Some(s) = asks.first() {
         let i = w.people.iter().position(|x| x.player.id == s.a as u32).unwrap();
         assert_eq!(w.people[i].cal.signed.map(|x| x.program), Some(p), "he is still your signee");
