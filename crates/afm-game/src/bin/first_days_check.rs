@@ -52,7 +52,7 @@ fn main() {
     )
     .expect("start");
     let begin = g.world.as_ref().unwrap().today;
-    println!("{} at {}, started {}", "college", job["name"].as_str().unwrap_or(""), begin.0);
+    println!("college at {}, started {}", job["name"].as_str().unwrap_or(""), begin.0);
     let mut seen: BTreeSet<u32> = BTreeSet::new();
     // (offset of its date, minute, kind, title, filed on day k)
     let mut rows: Vec<(i32, u16, String, String, i32)> = Vec::new();
