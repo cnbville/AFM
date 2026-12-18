@@ -8,6 +8,10 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1042 (18 Dec, shipped): no game change
+**TLDR:** Nothing new in the game in this version, so there is no need to update for the game's sake.
+- Docs and tooling merged too, no game change: Finish a world in segments (PR #1197).
+
 ## 0.2.1041 (18 Dec, shipped): live talk mind: the core (MT0), nothing a player sees (PR #1194), live talk mind MT2: your players talk with their own mind (PR #1195), live talk mind MT1: donors talk with their own mind (PR #1196)
 **TLDR:** 3 changes ship together. Live talk mind: the core (MT0), nothing a player sees Your college players now think for themselves when you talk with them. They decide to stay, leave or wait from what you actually said, and the decision holds. Plus 1 more below.
 - Live talk mind: the core (MT0), nothing a player sees (PR #1194): no summary in the PR
