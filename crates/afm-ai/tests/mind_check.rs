@@ -36,6 +36,7 @@ const SCHEMA: &str = include_str!("mind/schema.json");
 const CASES: &str = include_str!("mind/cases.json");
 const COACH_RULES: &str = include_str!("mind/coach_rules.txt");
 const COACH_RULES_DECIDE: &str = include_str!("mind/coach_rules_decide.txt");
+const COACH_RULES_ANSWER: &str = include_str!("mind/coach_rules_answer.txt");
 
 /// What the game would wait for a call with a schema, as the client has it
 /// (`afm_ai::SCHEMA_TIMEOUT`). The measure waits longer and counts the lines
@@ -234,8 +235,8 @@ fn play_react(
     turns: usize,
     variant: Variant,
 ) -> Run {
-    let picture = if variant == Variant::Decide { decide_picture() } else { react_case().picture };
-    let coach_rules = if variant == Variant::Decide { COACH_RULES_DECIDE } else { COACH_RULES };
+    let picture = variant.picture();
+    let coach_rules = variant.coach_rules();
     let mut history: Vec<Turn> = vec![Turn::user(&picture, true)];
     // The coach's own conversation: his lines are the assistant's, the man's are the user's.
     let mut coach_hist: Vec<Turn> = vec![Turn::user("Marcus has come into your office. Say your opening line.", false)];
@@ -316,17 +317,49 @@ fn play_react(
         coach_hist.push(Turn::user(&format!("Marcus: {said}"), false));
         coach_line = next;
     }
-    let case = if variant == Variant::Decide { "reacting_coach_decide" } else { "reacting_coach" };
-    Run { case: case.into(), model: model.into(), effort: effort.into(), idx, lines }
+    Run { case: variant.case().into(), model: model.into(), effort: effort.into(), idx, lines }
 }
 
 /// Which reacting-coach talk: `Wait` leaves his one condition unmet (the new
 /// corners coach has not met him); `Decide` has that meeting already behind
-/// him and a coach who asks him to decide in this talk.
+/// him and a coach who asks him to decide in this talk, but who can say
+/// nothing about where he stands before the portal window; `Answer` is
+/// `Decide` with a coach who gives his real read of where he stands today.
 #[derive(Clone, Copy, PartialEq)]
 enum Variant {
     Wait,
     Decide,
+    Answer,
+}
+
+impl Variant {
+    fn picture(self) -> String {
+        if self == Variant::Wait { react_case().picture } else { decide_picture() }
+    }
+
+    fn coach_rules(self) -> &'static str {
+        match self {
+            Variant::Wait => COACH_RULES,
+            Variant::Decide => COACH_RULES_DECIDE,
+            Variant::Answer => COACH_RULES_ANSWER,
+        }
+    }
+
+    fn case(self) -> &'static str {
+        match self {
+            Variant::Wait => "reacting_coach",
+            Variant::Decide => "reacting_coach_decide",
+            Variant::Answer => "reacting_coach_answer",
+        }
+    }
+
+    fn folder(self) -> &'static str {
+        match self {
+            Variant::Wait => "react",
+            Variant::Decide => "decide",
+            Variant::Answer => "answer",
+        }
+    }
 }
 
 /// The picture of the `Decide` talk: `hold_pressure`'s, with the sit-down
@@ -1034,12 +1067,12 @@ fn real_mind_react() {
     let runs_per: usize = std::env::var("AFM_MIND_RUNS").ok().and_then(|v| v.parse().ok()).unwrap_or(5);
     let turns: usize = std::env::var("AFM_MIND_TURNS").ok().and_then(|v| v.parse().ok()).unwrap_or(10);
     let schema: Value = serde_json::from_str(SCHEMA).unwrap();
-    let variant =
-        if std::env::var("AFM_MIND_VARIANT").is_ok_and(|v| v == "decide") { Variant::Decide } else { Variant::Wait };
-    let (suffix, prefix) = match variant {
-        Variant::Wait => ("react", "reacting_coach"),
-        Variant::Decide => ("decide", "reacting_coach_decide"),
+    let variant = match std::env::var("AFM_MIND_VARIANT").as_deref() {
+        Ok("decide") => Variant::Decide,
+        Ok("answer") => Variant::Answer,
+        _ => Variant::Wait,
     };
+    let (suffix, prefix) = (variant.folder(), variant.case());
     let dir = out_dir().join(format!("{short}_{suffix}"));
     std::fs::create_dir_all(&dir).unwrap();
     let next = AtomicUsize::new(0);
