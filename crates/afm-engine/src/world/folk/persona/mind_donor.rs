@@ -21,8 +21,8 @@
 //! - **Carrying it out** (`carry_out`): each part onto his book once, given
 //!   at once or held on its condition (section 9, point 4). A no is kept,
 //!   so the screens don't ask him again for the same thing.
-//! - **Your word to him** (`word_recruit`, `day`): booked on his quote; a
-//!   word about a recruit signing is judged by its day, kept or broken on
+//! - **Your word to him** (`word_recruit`, `day`): booked on his quote; your
+//!   word that a recruit will sign is judged by its day, kept or broken on
 //!   his memory of you (`capital::donors::word`), which his circle hears.
 //! - **The talk's end** (`finish`): his trust in you and his warmth toward
 //!   you move once, to where he says he stands, and it counts as a meeting.

@@ -586,7 +586,7 @@ What it carries out from this spec:
 - Money on a condition isn't money yet: a gift that waits on a named recruit signing is held, counted against what he has left but not in the collective or the drive; it is given the day the recruit signs with you and freed the day he signs elsewhere or the signing day passes.
 - Every figure checked before it shows: inside what he has left, each way open to him, a room the drive holds, a recruit the program is after; a figure he says aloud must be one his terms or the talk hold. A conflict is sent back to him once (section 4).
 - The rule book tie-in (section 9, point 7): collective money that waits on a recruit signing is an NIL inducement act (IF2's store) while the NCAA enforced that rule.
-- Your word to him: booked only from your quoted words; a word about a recruit signing is judged when he signs or doesn't, on his memory of you, which his circle hears. Going back on it after he acted is a broken word.
+- Your word to him: booked only from your quoted words; your word that a recruit will sign is judged when he signs or doesn't, on his memory of you, which his circle hears. Going back on it after he acted is a broken word.
 - Trust and his warmth toward you moved once, at the talk's end (section 10).
 - Fault three of section 2.6 is fixed: a typed yes no longer raises the collective's base by a flat 5% (`FUND_RAISE`); the money is what he decided, on his book. The capital screen's NIL yes, which raised the base the same way, now books three yearly payments on his book too. `asked::fund`, `office::cap` and `FUND_RAISE` stay only for the chips with no key and AI coaches.
 
@@ -602,7 +602,7 @@ What it carries out from this spec:
 8. **The rule book:** collective money on a recruit is an NIL inducement act from 1 July 2021 until the February 2024 injunction, kept when the money is given. A conditional pledge to a building breaks no rule (it pays the school, not the boy). From July 2025 the Commission reviews the collective's deals with players, not a donor's gift to it.
 9. **A no is kept:** it uses up this year's NIL ask and this stage's drive ask, so the screens don't ask him again for the same thing.
 10. **The screen's NIL yes books three yearly payments** on his book (the screen's old three-year size), in place of raising the base. The screen's ask is capped at what he has left.
-11. **Only a word about a recruit signing is judged.** Any other word to a donor is kept as said, and "Heard as" says the game holds no fact to judge it by. A word that breaks doesn't wake his mind; it lands on his memory of you.
+11. **Only your word that a recruit will sign is judged,** on his signing by the signing day. A word that only rests on a signing ("if he signs, it goes in") and any other word to a donor is kept as said, and "Heard as" says the game holds no fact to judge it by. A word that breaks doesn't wake his mind; it lands on his memory of you.
 12. **A figure said aloud must match** his booked terms, a figure he knows or one the coach said, within 2%.
 13. **His talk counts as a meeting with him,** and both his trust in you and his warmth toward you move once at the end, on trust's sizes.
 14. **The model stays MT0's pick:** Sonnet, since a dated event (the money year, the signing day) always rides on his talk.

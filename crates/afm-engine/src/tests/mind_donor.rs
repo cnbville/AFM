@@ -245,7 +245,7 @@ fn your_word_about_a_recruit_is_judged_when_he_signs() {
             coach_word: Some(CoachWord {
                 quote: format!("You have my word, {name} signs with us."),
                 terms: String::new(),
-                condition: "recruit_signs".into(),
+                condition: "none".into(),
                 recruit: Some(name.clone()),
             }),
             ..Record::default()

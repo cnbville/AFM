@@ -98,7 +98,8 @@ impl Kind {
 }
 
 /// The record's form for a kind: a donor's decision carries his money part
-/// by part, and the coach's word to him names the recruit it is about.
+/// by part, and the coach's word to him names the recruit he gave his word
+/// will sign, if that is his word.
 pub fn schema_for(kind: Kind) -> Value {
     let mut v = schema();
     if kind == Kind::Donor {
@@ -115,10 +116,10 @@ pub fn schema_for(kind: Kind) -> Value {
         d["properties"]["money"] = json!({"type": "array", "items": part});
         d["required"].as_array_mut().expect("required").push(json!("money"));
         v["properties"]["coach_word"]["anyOf"][0] = json!({"type": "object", "additionalProperties": false,
-            "required": ["quote", "terms", "condition", "recruit"],
+            "required": ["quote", "terms", "condition", "will_sign"],
             "properties": {"quote": {"type": "string"}, "terms": {"type": "string"},
-                "condition": {"type": "string", "enum": ["none", "recruit_signs", "unclear"]},
-                "recruit": nullable_str}});
+                "condition": {"type": "string", "enum": ["none", "if_recruit_signs", "unclear"]},
+                "will_sign": nullable_str}});
     }
     v
 }
@@ -320,7 +321,9 @@ pub fn parse(v: &Value) -> Option<Record> {
             condition: Some(text(w, "condition"))
                 .filter(|c| CONDITIONS.contains(&c.as_str()))
                 .unwrap_or_else(|| "none".into()),
-            recruit: opt_text(w, "recruit"),
+            // A donor's record: the recruit the coach gave his word will
+            // sign (lane MT1).
+            recruit: opt_text(w, "will_sign"),
         })
         .filter(|w| !w.quote.is_empty());
     let s = v.get("standing").cloned().unwrap_or(Value::Null);

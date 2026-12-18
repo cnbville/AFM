@@ -189,6 +189,29 @@ fn money_past_his_means_goes_back_to_him_once() {
 }
 
 #[test]
+fn only_your_word_that_a_recruit_will_sign_is_judged_on_his_signing() {
+    let (mut g, f, sid, _, _, recruit) = game("word");
+    // Agreeing to his terms ("if he signs, it goes in") is a word that
+    // rests on the signing, not a word that he signs: kept as said.
+    let terms = "If he signs with us, it goes in. If he doesn't, it stays yours.";
+    let mut r = record("Good. Plain terms.", Value::Null, ("same", "none"));
+    r["coach_word"] = json!({"quote": terms, "terms": "", "condition": "if_recruit_signs", "will_sign": null});
+    push(&f, &r);
+    let v = say(&mut g, sid, terms);
+    assert!(v["heard"].as_str().unwrap().contains("the game holds no fact to judge it by"), "{v}");
+    // Your word that he signs is judged on his signing.
+    let line = format!("You have my word, {recruit} signs with us.");
+    let mut r = record("I'll hold you to that.", Value::Null, ("higher", "a little"));
+    r["coach_word"] = json!({"quote": line, "terms": "", "condition": "none", "will_sign": recruit});
+    push(&f, &r);
+    let v = say(&mut g, sid, &line);
+    assert!(v["heard"].as_str().unwrap().contains(&format!("The game judges it on {recruit} signing")), "{v}");
+    let w = g.world.as_ref().unwrap();
+    let words = &w.folk.live.persona.minds.words;
+    assert_eq!(words.iter().filter(|x| x.recruit.is_some()).count(), 1);
+}
+
+#[test]
 fn his_trust_and_warmth_move_once_at_the_talks_end() {
     let (mut g, f, sid, _, id, _) = game("end");
     let w = g.world.as_ref().unwrap();
@@ -232,6 +255,8 @@ fn real_donor_mind() {
         "I can't promise you he signs. But if you can help the collective, it helps us keep and land players like him."
             .to_string(),
         "What would you be comfortable doing this year?".to_string(),
+        "Fair. $250,000 into the collective would close the gap at his spot. I can't tell you who else is on him, that stays in our building.".to_string(),
+        "That works on our end. If he signs with us, it goes in. If he doesn't, it stays yours.".to_string(),
     ];
     for l in &lines {
         let t = ok(&mut g, "people_say", json!({ "id": sid, "text": l }))["ticket"].as_u64().unwrap();

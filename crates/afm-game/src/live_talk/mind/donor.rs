@@ -300,7 +300,7 @@ pub fn picture(w: &World, him: Them, opening: &[String]) -> Picture {
             .into(),
     );
     money.push(
-        "When the coach gives you his word that a recruit will sign, coach_word names that recruit; its condition is recruit_signs.".into(),
+        "Coach_word's will_sign names a recruit only when the coach gives you his word that this recruit will sign with the program; otherwise it is null. A word that only depends on a recruit signing, as in what happens if he signs, has will_sign null and its condition is if_recruit_signs.".into(),
     );
 
     Picture {
