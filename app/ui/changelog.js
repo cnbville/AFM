@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1030", date: "18 Dec", title: "Show what each practice gave back on its day and 2 more",
+    notes: [
+      "Ending a talk properly no longer leaves a red \"still your call\" reminder you can't get rid of, and you can now clear anything from the list of what needs you.",
+      "A signee asking out, a star's ask, a second opinion or a booster's test now ends with the talk: what you said is your answer.",
+      "Every item under Continue and in the inbox's Needs you has a × to dismiss it.",
+      "Dismissing a meeting hands it to your staff, after asking you first.",
+      "Old reminders from before this can be cleared the same way.",
+      "Your scouting staff can now search the profile databases for kids nobody has ranked, so a raw, unranked prospect with the right size no longer slips past you.",
+    ],
+  },
+  {
     v: "0.2.1026", date: "17 Dec", title: "Show busy sign on menu changes and right-click items",
     notes: [
       "Menus and right-click items now show a busy sign while the game works on your pick, so you know it took.",
