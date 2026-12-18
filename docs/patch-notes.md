@@ -8,8 +8,17 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
-## 0.2.1036 (18 Dec, shipped): in-game editor (PR #1184), live talk mind: first measure on Haiku and Sonnet (MT0, measure only) (PR #1187), big NIL offers win recruits: money read against his lifetime money, no limit on the top offer (PR #1186), and 3 more
-**TLDR:** 6 changes ship together. You can now type over any number on any player, for your own tests: a 99 speed receiver, a raised ceiling, a new contract. Turn it on in Settings. Live talk mind: first measure on Haiku and Sonnet (MT0, measure only) Plus 4 more below.
+## 0.2.1036 (18 Dec, shipped): editor: a padlock on one skill holds it at its number (PR #1191)
+**TLDR:** The in-game editor can now lock a skill, so an edited number stays put through growth, decline and injuries.
+- A Lock button sits on every skill row of the Editor tab. (PR #1191)
+- A locked skill is put back to its number after every step of the clock. (PR #1191)
+- Its ceiling and limit never sit under it. (PR #1191)
+- Lock and unlock show in the edit log, each with an Undo. (PR #1191)
+- The lock is saved with your career. (PR #1191)
+- Look at: A player's Editor tab, the Padlock column. (PR #1191)
+
+## 0.2.1035 (18 Dec, shipped): in-game editor (PR #1184), live talk mind: first measure on Haiku and Sonnet (MT0, measure only) (PR #1187), big NIL offers win recruits: money read against his lifetime money, no limit on the top offer (PR #1186), and 2 more
+**TLDR:** 5 changes ship together. You can now type over any number on any player, for your own tests: a 99 speed receiver, a raised ceiling, a new contract. Turn it on in Settings. Live talk mind: first measure on Haiku and Sonnet (MT0, measure only) Plus 3 more below.
 - In-game editor (PR #1184): You can now type over any number on any player, for your own tests: a 99 speed receiver, a raised ceiling, a new contract. Turn it on in Settings.
 - A new In-game editor switch in Settings gives every player an Editor tab. (PR #1184)
 - Change skills, ceilings and limits, hidden traits, personality, tendencies, body, position, age, contract and NIL. (PR #1184)
@@ -27,12 +36,6 @@ The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-wri
 - A strong coach covers for a weaker one beside him, so the better of the two counts most. (PR #1190)
 - Hiring a coach with a strong record helps at his position from the day he arrives. (PR #1190)
 - Live talk mind: reacting-coach test (MT0, measure only) (PR #1188): no summary in the PR
-- Editor: a padlock on one skill holds it at its number (PR #1191): The in-game editor can now lock a skill, so an edited number stays put through growth, decline and injuries.
-- A Lock button sits on every skill row of the Editor tab. (PR #1191)
-- A locked skill is put back to its number after every step of the clock. (PR #1191)
-- Its ceiling and limit never sit under it. (PR #1191)
-- Lock and unlock show in the edit log, each with an Undo. (PR #1191)
-- The lock is saved with your career. (PR #1191)
 - Look at: Settings, In-game editor, then open any player's Editor tab. (PR #1184) offer a 2-star you believe in several times his usual NIL and watch his list. (PR #1186) a recruit's reasons on his file, before and after you hire a new position coach. (PR #1190)
 - Docs and tooling merged too, no game change: Docs: the new NIL money rules over one cycle (PR #1189).
 

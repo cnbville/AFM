@@ -17,7 +17,18 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
-    v: "0.2.1036", date: "18 Dec", title: "Editor: a padlock on one skill holds it at its number and 3 more",
+    v: "0.2.1036", date: "18 Dec", title: "Editor: a padlock on one skill holds it at its number",
+    notes: [
+      "The in-game editor can now lock a skill, so an edited number stays put through growth, decline and injuries.",
+      "A Lock button sits on every skill row of the Editor tab.",
+      "A locked skill is put back to its number after every step of the clock.",
+      "Its ceiling and limit never sit under it.",
+      "Lock and unlock show in the edit log, each with an Undo.",
+      "The lock is saved with your career.",
+    ],
+  },
+  {
+    v: "0.2.1035", date: "18 Dec", title: "Recruits read the room they join: position coach and coordinator (RW1) and 2 more",
     notes: [
       "You can now type over any number on any player, for your own tests: a 99 speed receiver, a raised ceiling, a new contract. Turn it on in Settings.",
       "A new In-game editor switch in Settings gives every player an Editor tab.",
