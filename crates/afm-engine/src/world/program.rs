@@ -424,6 +424,12 @@ pub struct Program {
     /// development part of its appeal.
     #[serde(default)]
     pub room: [f32; super::coach::GROUP_COUNT],
+    /// Its pro pipeline and its head coach as a recruit reads them, each a
+    /// gap against the level's typical program from -1 to 1 (recruit
+    /// weights lane RW2, `dev_gap`), read after each season, the day after
+    /// each draft and when its head coach comes or goes.
+    #[serde(default)]
+    pub dev_gap: [f32; 2],
 }
 
 /// A school single-season record (A40).
@@ -790,6 +796,7 @@ pub fn program_from_row(id: usize, row: &CollegeRow, season: i32, seed: u32, rng
         pro_day: 0.0,
         developer: [0.0; super::coach::GROUP_COUNT],
         room: [0.0; super::coach::GROUP_COUNT],
+        dev_gap: [0.0; 2],
     };
     p.prestige = prestige_of(&p, 10.0, 0.5);
     p

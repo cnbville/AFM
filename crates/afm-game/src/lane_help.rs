@@ -1055,7 +1055,7 @@ fn program_reads(w: &World, home: usize, prog: usize) -> [f64; 6] {
             / 4.0,
         g(GradeCat::PlayingTime),
         g(GradeCat::Academics),
-        (g(GradeCat::ProPipeline) + g(GradeCat::CoachPrestige)) / 2.0,
+        afm_engine::world::dev_gap::base(pr),
         g(GradeCat::Nil),
     ]
 }
