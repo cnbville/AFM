@@ -55,6 +55,7 @@ pub mod home;
 pub mod manner;
 pub mod meetings;
 pub mod memory;
+pub mod mind;
 pub mod negotiate;
 pub mod room;
 pub mod talk;

@@ -30,6 +30,7 @@ pub mod demo;
 pub mod filter;
 pub mod key;
 pub mod links;
+pub mod mind;
 pub mod persona;
 pub mod say;
 pub mod tickets;

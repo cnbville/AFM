@@ -2,7 +2,7 @@
 
 Written 2026-12-17 for Cain. **Design only.** No code has changed.
 
-**Where this stands.** Cain set the direction on 2026-12-17 at 13:44 UTC: the person across the table must think and decide for himself, from what you said, with no branch tree of labels (his words in section 1). That direction is his. This is the final proposal: version 2, with what Codex's final review got right and what Claude corrects in it. **Cain answered it the same day** ("agreed on 7" at 18:16 UTC, then "all 7" at 18:48 UTC): the six questions in section 21 are agreed as picked there, and the faults in section 2.6 are fixed with the build, not earlier. The flow and the lanes stand as written. Every size is **proposed, not confirmed** until measured. Nothing is built.
+**Where this stands.** Cain set the direction on 2026-12-17 at 13:44 UTC: the person across the table must think and decide for himself, from what you said, with no branch tree of labels (his words in section 1). That direction is his. This is the final proposal: version 2, with what Codex's final review got right and what Claude corrects in it. **Cain answered it the same day** ("agreed on 7" at 18:16 UTC, then "all 7" at 18:48 UTC): the six questions in section 21 are agreed as picked there, and the faults in section 2.6 are fixed with the build, not earlier. The flow and the lanes stand as written. Every size is **proposed, not confirmed** until measured. **MT0 is built** (the measure, `docs/trials/live-talk-mind-mt0.md`, and the core, section 23, 2026-12-18); no talk runs on it yet.
 
 **Versions.**
 
@@ -38,6 +38,7 @@ Written 2026-12-17 for Cain. **Design only.** No code has changed.
 20. Agreed rules this changes
 21. Questions for Cain
 22. What changed from version 2, and where the reviews stand
+23. MT0's core, built
 
 ---
 
@@ -504,3 +505,34 @@ Each is one choice with its own yes or no. **Cain agreed to all six on 2026-12-1
 | Does anything justify a second model in the first build? | No. Question 2. |
 
 **What all the earlier papers had wrong.** Version 1, Codex's first review and Claude's answer kept every decision in game formulas. Codex withdrew that in its final review, as Claude did in version 2.
+
+## 23. MT0's core, built (2026-12-18)
+
+Built on the night of 2026-12-17/18 under Cain's proxy for the agreed talk design ("you get the proxy... if you have to choose, always choose realism"). Nothing a player sees changed: no talk runs on it until MT2. How it works, with every function: `docs/reference/how-it-works/live-talks.md`, "The talk mind's core". The world's side is `afm-engine`'s `world/folk/persona/mind.rs` (the moves, the checks, the book in `Memory.minds`); the call is `afm-game`'s `live_talk/mind/`.
+
+What it carries from the MT0 measure:
+
+- A wait is how a yes arrives in a first meeting, so the book carries it: what he waits to see, the event, the last day, a wake once at whichever comes first, and the call that lets him think again on that day.
+- His picture gives dates, never durations: today, the window's open and close, and each event with its key.
+- A wait that runs past the window is caught and told to him ("the window closes on Saturday 16 January 2027; waiting until spring means you pass on it"); he answers once more.
+- "Refuse" is a decision only where the world acts on it; anywhere else his no is his line.
+- The coach's word is booked once, on a quote checked against the coach's own lines.
+- A name he was never given (after a title, the measure's "Coach Hollis") is caught.
+
+**Picks made for Cain under the proxy, each proposed, not confirmed:**
+
+1. **Sonnet for every talk with a deadline.** When a window or a dated event rides on the talk, the mind plays on Sonnet whatever voice you picked; otherwise on the voice you picked. Why: the measure's Haiku set its wait past the window in 5 of 10 talks and Sonnet read the close right in 8 of 10. Cost: about $0.005 a line against Haiku's $0.0002.
+2. **Thinking at each model's own default.** Haiku at medium, Sonnet at high, up to 8,000 tokens a line, as measured (no line was cut off in 1,500 calls).
+3. **He may knowingly pass on a window.** A wait past the window's close is booked only when he says he is passing on it; a real player can choose to sit this window out.
+4. **A wait with no last day ends at the window's close**, or at the event's day when there is no window.
+5. **Names are checked after a title only** (Coach, Mr, Mrs, Ms, Miss, Dr, Pastor, Reverend, Father). Bare first names are not checked: a real man names his brother or his position coach, and a check on every capital word would stop honest lines. The measure's invented names were all titled ("Coach Hollis", "Coach Harmon", "Coach Harris") but one ("Jaylen").
+6. **After the one more try**, a decision that still fails is not done and says why, and his line still shows; a line that still can't be shown (a made-up name or number) books nothing, so you can say yours again.
+7. **A late reply keeps its line, not its decision**, when a newer turn of his was already booked.
+8. **The game's notes sit in the coach's turn**, as `[From the game]` lines before his line, so the talk stays one turn each way and the cache holds.
+9. **A quote needs at least two words** to be a promise.
+10. **What counts as acting on your word**, so taking it back is going back on it: he stayed, gave, gave each year, pledged or took your aim as his goal after you gave it.
+11. **How much is kept:** his last 8 notes a man; a turn's line 400 days (decisions, words and notes stay).
+12. **Trust's sizes:** one move a talk, up 0.02, 0.05 or 0.08 for "a little", "clearly" or "a lot" (on the 0 to 1 trust), slowed past 0.5 so near the top it barely rises; down 0.03, 0.08 or 0.15.
+
+What MT0 leaves to the lanes: each kind's picture from the world, the portal's day reading the booked decision, the promise ledger judging the coach's word, the waits woken on the calendar, and removing the old deciders for that kind (MT2 for your players, MT1 for donors).
+
