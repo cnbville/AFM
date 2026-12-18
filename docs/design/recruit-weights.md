@@ -51,3 +51,24 @@ Sizes not named above are proposed, not confirmed.
 - **Coordinators in the pick index** come from the coaches' stints, not a new field on each player, so a world built before this lane reads its coordinators' records at once.
 
 The same reasons feed the portal (`portal_reasons`), your staff's case (`folk/case.rs`), the pitch's tiers in talks and the race page: each lane checks them.
+
+## RW2 built (2026-12-18)
+
+`world/dev_gap.rs`; how it works in `docs/reference/how-it-works/recruiting.md`, "The pipeline and the head coach as gaps". The root cause: the two grades are ranks inside the division (`staff::update_programs` spreads every division 55 to 99 by order), so a gap's size never reached the recruit, and where nobody is drafted the ranks spread schools by the order they were listed. What the build picked (proposed, not confirmed, until RW4 measures it):
+
+- **The pipeline**: the pro pipeline grade's own raw read (round-weighted picks of the last four drafts, a new head coach's own counting half, the trophy hall's lift) as picks a year. **The head coach**: his standing as his school's level reads his résumé, the same input the coaches' grade ranked. Half each.
+- **Read against whom.** Each program against its level's mean, in the level's spread; 2 spreads either way is the end of the scale (as the room he joins reads its men). 12 picks a year against a typical 3 is most of the scale, 4 against 3 a sliver. Past the end the very top schools read alike, so piling up picks pulls no further ahead (no hoarding).
+- **How much it moves.** The typical program reads 0.77 (where the ranks put the middle), the end of the scale 0.4 either way (the ranks' half range was 0.22). Between the top and the typical program that is about one spread of a recruit's own feel for a campus at a typical development weight.
+- **When.** After each season's grades, the day after each draft, the whole level when a college head coach comes or goes, and once on loading an older file.
+- **What stays.** The grades still rank and still show on the screens; only the decision's development part reads the gaps (recruits, transfers, your staff's case, the help's "why he chose").
+
+**The guard, measured** (`dev_gap_check play` on the seed 421 world, played on the stand-in to the day after the February 2027 signing day; one run an arm, so a school or two either way is noise):
+
+| | Ranks (before) | Gaps at 0.22 | Gaps at 0.4 (built) | Real, 2018-2026 |
+|---|---|---|---|---|
+| Schools with a five-star, class of 2027 | 22 | 24 | 26 | 13-25 (recent 15-21) |
+| Top 10 classes' share of the blue chips | 40.5% | 41.5% | 41.0% | 34-45% |
+| Top 25 classes' share | 73.0% | 71.4% | 69.6% | 60-78% |
+| The biggest class's blue chips | Penn State 29 | Penn State 28 | Penn State 29 | 14-25 |
+
+Real from 247Sports' classes in `data/real-world/college_recruiting_classes.csv`. The bigger gap concentrates nothing: the world spreads five-stars a little wider than Cain's 15 to 17 in every arm, and one program over the real top class in every arm, before this lane too.

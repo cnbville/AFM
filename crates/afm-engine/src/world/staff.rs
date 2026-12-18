@@ -408,8 +408,11 @@ pub(crate) fn hire(w: &mut World, coach: usize, employer: Employer, role: Role) 
                 Role::DefensiveCoordinator => prog.dc = Some(coach),
                 Role::PositionCoach(g) => prog.position_coaches[g as usize] = Some(coach),
             }
-            // A recruit reads the new man on his own record (lane RW1).
+            // A recruit reads the new man on his own record (lanes RW1, RW2).
             super::room_read::staff_changed(w, p);
+            if role == Role::HeadCoach {
+                super::dev_gap::head_changed(w, p);
+            }
         }
         Employer::Nfl(t) => {
             let team = &mut w.nfl[t];
@@ -542,6 +545,7 @@ pub(crate) fn leave(w: &mut World, coach: usize, why: &'static str) {
             }
             super::room_read::staff_changed(w, p);
             if job.role == Role::HeadCoach {
+                super::dev_gap::head_changed(w, p);
                 // His searches for assistants end with him: the next head
                 // coach picks his own staff, and the open seats wait for him
                 // (Cain 2026-12-09; `waits_for_head`, `open_his_seats`).
@@ -4520,6 +4524,8 @@ pub(crate) fn update_programs(w: &mut World, results: &[super::season::TeamResul
 
     let today = w.today;
     super::following::day(w, today);
+    // The pipeline and the head coach as gaps against the level (lane RW2).
+    super::dev_gap::after_season(w);
 
     // --- NIL collectives and their warnings -------------------------------------------
     // The fever lifts the collective's money too, once the drives live

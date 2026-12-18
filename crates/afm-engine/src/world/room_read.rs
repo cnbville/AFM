@@ -263,6 +263,8 @@ pub(crate) fn staff_changed(w: &mut World, j: usize) {
 /// The day after the draft: every level's typical men and every room.
 pub(crate) fn after_draft(w: &mut World) {
     refresh(w);
+    // The pipeline's new picks (lane RW2).
+    crate::world::dev_gap::refresh(w);
 }
 
 /// A world from before this lane reads every room once.
