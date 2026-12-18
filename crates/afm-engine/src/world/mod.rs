@@ -30,6 +30,7 @@ pub mod data;
 pub mod deals;
 pub mod decisions;
 pub mod desk;
+pub mod dev_gap;
 pub mod developer;
 pub(crate) mod early_entry;
 pub mod editor;
@@ -1068,6 +1069,11 @@ pub struct World {
     /// (lane RW1, `room_read::Norm`), read the day after each draft.
     #[serde(default)]
     pub(crate) room_norms: room_read::Norms,
+    /// The version of the programs' pipeline and head coach reads
+    /// (`dev_gap::DEV_GAP_REV`): a file saved before lane RW2 reads 0 and
+    /// reads every program once when it loads.
+    #[serde(default)]
+    pub(crate) dev_gap_rev: u8,
     /// Each job's typical college player read in that job's fit table, in
     /// each coaching system (S3; by job since lane SF11, so a file from
     /// before it reads none here and works them out on load).
@@ -1872,6 +1878,7 @@ impl World {
             developer_rev: developer::DEVELOPER_REV,
             room_rev: room_read::ROOM_REV,
             room_norms: Default::default(),
+            dev_gap_rev: dev_gap::DEV_GAP_REV,
             system_norms: Default::default(),
             recruiting_log: RecruitingLog::default(),
             next_person: 1,
