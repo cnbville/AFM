@@ -1,0 +1,80 @@
+name: Finish a world
+# Carries a half-built world on in segments, for a world whose finish job ran
+# out of its six hours (2026-12-18: seeds 652 and 653 lost theirs, the
+# remaining seasons need about 7 to 8 hours). Takes the half-world artifact
+# of a Build a world run (or of an earlier run of this workflow), resumes it
+# with a pause after `pause` minutes at a season's end, and either hands the
+# new half on as this run's `half-world` artifact (run it again with this run's
+# id) or publishes the finished world as publish-world.sh does. Needs the
+# WORLDS_TOKEN secret.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "The run whose half-world artifact to carry on"
+        required: true
+      tools_run_id:
+        description: "The Build a world run that made the world-tools artifact"
+        required: true
+      seed:
+        description: "Seed"
+        required: true
+      years:
+        description: "Years of history"
+        default: "30"
+      pause:
+        description: "Minutes after which it stops again at a season's end"
+        default: "300"
+jobs:
+  finish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    outputs:
+      half: ${{ steps.go.outputs.half }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make room
+        run: .github/scripts/make-room.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: world-tools
+          path: tools
+          run-id: ${{ inputs.tools_run_id }}
+          github-token: ${{ github.token }}
+      - run: chmod +x tools/*
+      - uses: actions/download-artifact@v4
+        with:
+          name: half-world
+          path: out
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+      - name: Carry it on
+        id: go
+        env:
+          AFM_WORLD_LOG: "off"
+          AFM_PAUSE_AFTER: ${{ inputs.pause }}
+        run: |
+          ls -la out/ && du -sh out/*
+          tools/afm_world resume out/*.afmworld.half
+          ls -la out/ && du -sh out/* && df -h / /mnt
+          if ls out/*.afmworld.half > /dev/null 2>&1; then echo "half=yes" >> "$GITHUB_OUTPUT"; fi
+      - name: Keep the new half
+        if: steps.go.outputs.half == 'yes'
+        uses: actions/upload-artifact@v4
+        with:
+          name: half-world
+          path: |
+            out/*.afmworld.half
+            out/*.afmdata.part/
+          retention-days: 3
+          compression-level: 0
+          if-no-files-found: error
+      - name: Publish it on the worlds page
+        if: steps.go.outputs.half != 'yes'
+        env:
+          GH_TOKEN: ${{ secrets.WORLDS_TOKEN }}
+          SEED: ${{ inputs.seed }}
+          YEARS: ${{ inputs.years }}
+          STOP: jan1
+          SHA: ${{ github.sha }}
+        run: .github/scripts/publish-world.sh
