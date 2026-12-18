@@ -57,13 +57,19 @@ pub fn hurt_in(w: &World, g: &crate::world::seat::SeatGame, id: u32) -> bool {
 }
 
 /// His practice groups, newest first: (the week's day, his group).
+/// The long record of work (`SeatTraining::worked`, lane MT2) first; a
+/// save from before it reads the last four weeks it kept.
 pub fn weeks(w: &World, id: u32) -> Vec<(Date, u8)> {
-    w.training
-        .groups
+    let t = &w.training;
+    let long = t.worked.iter().map(|x| x.0).collect::<Vec<_>>();
+    t.worked
         .iter()
-        .rev()
+        .chain(t.groups.iter().filter(|x| !long.contains(&x.0)))
         .filter(|x| x.0 <= w.today)
         .filter_map(|x| x.1.iter().find(|y| y.0 == id).map(|y| (x.0, y.1)))
+        .collect::<std::collections::BTreeMap<Date, u8>>()
+        .into_iter()
+        .rev()
         .collect()
 }
 

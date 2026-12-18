@@ -124,7 +124,11 @@ fn the_coachs_word_needs_his_own_words_and_is_booked_once() {
     let f = frame(Date::ymd(2027, 1, 3));
     let word = |q: &str| Record {
         line: "Alright.".into(),
-        coach_word: Some(CoachWord { quote: q.into(), terms: "first-group reps in camp".into() }),
+        coach_word: Some(CoachWord {
+            quote: q.into(),
+            terms: "first-group reps in camp".into(),
+            condition: String::new(),
+        }),
         ..Record::default()
     };
     // Words the coach never said: no promise.
@@ -188,7 +192,11 @@ fn taking_a_word_back_costs_only_after_he_acted_on_it() {
     let f = frame(Date::ymd(2027, 1, 3));
     let mut m = Minds::default();
     let word = Record {
-        coach_word: Some(CoachWord { quote: "You'll get first-group reps in camp".into(), terms: "reps".into() }),
+        coach_word: Some(CoachWord {
+            quote: "You'll get first-group reps in camp".into(),
+            terms: "reps".into(),
+            condition: String::new(),
+        }),
         ..Record::default()
     };
     m.book(&f, Source::Talk { scene: 1, line: 0 }, 1, &check(&f, &word));
@@ -203,6 +211,14 @@ fn taking_a_word_back_costs_only_after_he_acted_on_it() {
 fn a_name_he_was_never_given_is_caught() {
     let f = frame(Date::ymd(2027, 1, 3));
     let r = Record { line: "Coach Hollis back home told me to trust Coach Pruitt.".into(), ..Record::default() };
+    assert_eq!(check(&f, &r).conflicts, vec![Conflict::Name("Hollis".into())]);
+    // A title that ends a sentence or a clause has no name after it; a
+    // short form keeps its own full stop (lane MT2).
+    for line in ["Alright, Coach. I'm staying.", "Yes, Coach, Monday works.", "Thanks, Coach! See you."] {
+        let r = Record { line: line.into(), ..Record::default() };
+        assert!(check(&f, &r).conflicts.is_empty(), "{line}");
+    }
+    let r = Record { line: "Dr. Hollis cleared me.".into(), ..Record::default() };
     assert_eq!(check(&f, &r).conflicts, vec![Conflict::Name("Hollis".into())]);
 }
 

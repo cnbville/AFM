@@ -174,6 +174,11 @@ impl Game {
         if let Some(w) = self.world.as_mut() {
             w.typed_talks = typed;
         }
+        // A player thinking something over: his call read back before the
+        // days play on (talk understanding, lane MT2).
+        if autosave::plays_days(cmd) {
+            live_talk::mind::player::wakes(self);
+        }
         let mut r = self.run(cmd, args);
         // The lines a screen showed you are heard: the same moment keeps
         // its words all day, and the next game day reaches for new ones

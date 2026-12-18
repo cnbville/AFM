@@ -2987,6 +2987,12 @@ pub fn end(w: &mut World, id: u32) {
         summary.extend(super::after_meeting::typed(w, id, &s));
     }
     match Facet::of(&s) {
+        // A talk his own mind played (lane MT2): trust and mood move once,
+        // to where he says he stands, never by the old per-line sums.
+        _ if s.kind == SceneKind::OneOnOne && super::mind_player::ran(w, id) => {
+            let pid = s.a as u32;
+            super::mind_player::finish(w, &mut s, pid);
+        }
         _ if s.kind == SceneKind::OneOnOne => {
             let pid = s.a as u32;
             // Something personal landed: one more week of contact with you

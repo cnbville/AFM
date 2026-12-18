@@ -724,6 +724,19 @@ impl Leverage {
     /// record as it stands (or yours, as he reads it), the reasons that
     /// count most each way, and how he carries himself.
     pub fn card(&self, m: &Makeup) -> Vec<String> {
+        let mut out = self.facts();
+        let stance = self.stance(m);
+        if !stance.is_empty() {
+            out.push(stance);
+        }
+        out
+    }
+
+    /// The card's facts without how he carries himself: what rides on it
+    /// and who decides, the records and the reasons each way. A mind's
+    /// picture takes these and never the stance (talk understanding,
+    /// section 5: nothing on it tells him how to carry himself).
+    pub fn facts(&self) -> Vec<String> {
         let mut out = Vec::new();
         let judges = self.judges();
         let who = match self.decides {
@@ -777,10 +790,6 @@ impl Leverage {
         }
         if !bad.is_empty() {
             out.push(format!("What works against you: {}", words(&bad)));
-        }
-        let stance = self.stance(m);
-        if !stance.is_empty() {
-            out.push(stance);
         }
         out
     }

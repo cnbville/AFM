@@ -47,6 +47,13 @@ pub struct Ai {
     /// Your one-on-ones play as v3 talks (lane N4); off, they play lane 9's
     /// reader and writer. On by default.
     pub persona_talks: bool,
+    /// Your players' one-on-ones play on his own mind (lane MT2,
+    /// `mind::player`). On by default and on the browser's fake; off on the
+    /// tests' fake, so the old route's tests keep running as the comparison
+    /// group (talk understanding, section 18).
+    pub minds: bool,
+    /// What the minds' talks keep while the game runs.
+    pub mind: super::mind::player::MindTalks,
     /// The model that speaks for the person across from you (Cain
     /// 2026-12-15: a switch to compare Haiku and Sonnet in the same save).
     /// Kept in the game folder, not in a save, so it holds across saves and
@@ -129,6 +136,8 @@ impl Ai {
             waiting: Default::default(),
             persona: Default::default(),
             persona_talks: true,
+            minds: true,
+            mind: Default::default(),
             voice: Voice::load(home),
         }
     }
@@ -182,6 +191,7 @@ impl Ai {
     pub fn use_fake(&mut self, fake: Arc<Fake>) {
         self.fake = Some(fake);
         self.browser = false;
+        self.minds = false;
         self.spend = Arc::new(Mutex::new(Spend::open(self.home.join("ai-spend-fake.json"))));
         self.rebuild();
     }
@@ -191,6 +201,7 @@ impl Ai {
         let f = Arc::new(Fake::for_browser());
         self.use_fake(f.clone());
         self.browser = true;
+        self.minds = true;
         f
     }
 
@@ -198,6 +209,7 @@ impl Ai {
     /// proxy), for the ignored replay tests only.
     #[cfg(test)]
     pub fn use_real_for_tests(&mut self, real: Arc<dyn afm_ai::Model>) {
+        self.minds = false;
         self.fake = None;
         self.generation += 1;
         self.client = Some(Client::new(real, self.spend.clone()));

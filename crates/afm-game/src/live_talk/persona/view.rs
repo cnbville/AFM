@@ -122,7 +122,10 @@ pub fn flag(g: &Game, v: &mut Value) {
         t["wrap_ask"] = json!(true);
     }
     // What waits on your say-so stays on the page until you answer it.
-    let pending = g.ai.persona.pending(s.id);
+    let mut pending = g.ai.persona.pending(s.id);
+    // Your word he holds you to, in a talk his own mind played (lane MT2):
+    // stand by it or take it back.
+    pending.extend(crate::live_talk::mind::player::confirm_items(g, s.id));
     if !pending.is_empty() {
         t["confirm"] = json!(pending);
     }
