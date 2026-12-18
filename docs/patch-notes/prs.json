@@ -2261,6 +2261,29 @@
   "title": "Editor: a padlock on one skill holds it at its number",
   "tldr": "The in-game editor can now lock a skill, so an edited number stays put through growth, decline and injuries."
  },
+ "1192": {
+  "auto": false,
+  "bullets": [],
+  "h": "84fa6d48d7f0",
+  "look": "",
+  "players": false,
+  "title": "Live talk mind: the stay cases, run (MT0 measure, no game change)",
+  "tldr": ""
+ },
+ "1193": {
+  "auto": false,
+  "bullets": [
+   "A school sending a dozen players a year to the draft reads far ahead of one sending three; one sending four reads only a little ahead.",
+   "A great head coach's résumé counts for more against a weak one's.",
+   "The very top schools read alike, so no single program pulls every star.",
+   "A new head coach is read on his résumé the day he is hired."
+  ],
+  "h": "99c0ee6db3a0",
+  "look": "a recruit's reasons on his file when a top program and a mid-level school both offer.",
+  "players": true,
+  "title": "Recruits read real gaps between schools' pipelines and head coaches (RW2)",
+  "tldr": "Recruits now see how far apart schools really are at sending players to the pros and in their head coaches, so a true NFL factory stands out."
+ },
  "318": {
   "auto": true,
   "bullets": [],

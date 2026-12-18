@@ -8,6 +8,16 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1038 (18 Dec, shipped): live talk mind: the stay cases, run (MT0 measure, no game change) (PR #1192), recruits read real gaps between schools' pipelines and head coaches (RW2) (PR #1193)
+**TLDR:** 2 changes ship together. Live talk mind: the stay cases, run (MT0 measure, no game change) Recruits now see how far apart schools really are at sending players to the pros and in their head coaches, so a true NFL factory stands out.
+- Live talk mind: the stay cases, run (MT0 measure, no game change) (PR #1192): no summary in the PR
+- Recruits read real gaps between schools' pipelines and head coaches (RW2) (PR #1193): Recruits now see how far apart schools really are at sending players to the pros and in their head coaches, so a true NFL factory stands out.
+- A school sending a dozen players a year to the draft reads far ahead of one sending three; one sending four reads only a little ahead. (PR #1193)
+- A great head coach's résumé counts for more against a weak one's. (PR #1193)
+- The very top schools read alike, so no single program pulls every star. (PR #1193)
+- A new head coach is read on his résumé the day he is hired. (PR #1193)
+- Look at: a recruit's reasons on his file when a top program and a mid-level school both offer. (PR #1193)
+
 ## 0.2.1036 (18 Dec, shipped): editor: a padlock on one skill holds it at its number (PR #1191)
 **TLDR:** The in-game editor can now lock a skill, so an edited number stays put through growth, decline and injuries.
 - A Lock button sits on every skill row of the Editor tab. (PR #1191)

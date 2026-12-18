@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1038", date: "18 Dec", title: "Recruits read real gaps between schools' pipelines and head coaches (RW2)",
+    notes: [
+      "Recruits now see how far apart schools really are at sending players to the pros and in their head coaches, so a true NFL factory stands out.",
+      "A school sending a dozen players a year to the draft reads far ahead of one sending three; one sending four reads only a little ahead.",
+      "A great head coach's résumé counts for more against a weak one's.",
+      "The very top schools read alike, so no single program pulls every star.",
+      "A new head coach is read on his résumé the day he is hired.",
+    ],
+  },
+  {
     v: "0.2.1036", date: "18 Dec", title: "Editor: a padlock on one skill holds it at its number",
     notes: [
       "The in-game editor can now lock a skill, so an edited number stays put through growth, decline and injuries.",
