@@ -15,7 +15,8 @@
 //! one), `h.*` hidden game traits, `k.0`-`k.6` knacks, `p.*` and `t.*`
 //! personality, `n.<i>` tendencies, `b.*` the body he grows into, `x.age`,
 //! `m.*` money and fame; `x.position`, `contract` and `nil` are whole
-//! changes. `docs/reference/how-it-works/editor.md`.
+//! changes. `lock` puts a padlock on one skill: `keep_locks` puts it back
+//! after every step of the clock. `docs/reference/how-it-works/editor.md`.
 
 use super::World;
 use crate::attributes::{Attr, Category, MIN_RATING, RATING_BOUND};
@@ -42,6 +43,21 @@ pub struct Editor {
     /// The next edit's number.
     #[serde(default)]
     pub next: u32,
+    /// Skills with a padlock: put back to their number after every step of
+    /// the clock (`keep_locks`).
+    #[serde(default)]
+    pub locks: Vec<Lock>,
+}
+
+/// One padlocked skill of one player.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Lock {
+    /// His player id.
+    pub id: u32,
+    /// The skill's key (`speed`).
+    pub key: String,
+    /// The number he is held at.
+    pub value: f64,
 }
 
 /// One edit of one player: what changed, with each value before and after.
@@ -277,7 +293,16 @@ fn write(w: &mut World, i: usize, s: Slot, v: f64) {
     let today = w.today;
     let p = &mut w.people[i];
     match s {
-        Slot::Attr(a) => p.player.attributes.set(a, v),
+        Slot::Attr(a) => {
+            p.player.attributes.set(a, v);
+            // An edit or an undo of a padlocked skill moves the padlock with it.
+            let (id, now) = (p.player.id, p.player.attributes.get(a));
+            if let Some(l) =
+                w.career.as_mut().and_then(|k| k.editor.locks.iter_mut().find(|l| l.id == id && l.key == a.key()))
+            {
+                l.value = now;
+            }
+        }
         Slot::Ceil(a) => p.player.ceilings.set(a, v),
         Slot::Limit(a) => {
             progression::set_limit(&mut p.player, a, v);
@@ -448,6 +473,7 @@ pub fn view(w: &World, id: u32) -> Result<Value, String> {
     let i = person_of(w, id)?;
     let p = &w.people[i];
     let pl = &p.player;
+    let locks: Vec<&Lock> = w.career.iter().flat_map(|k| k.editor.locks.iter()).filter(|l| l.id == id).collect();
     // Skills, with each one's ceiling and (for 17 of them) limit.
     let skills: Vec<Value> = Attr::ALL
         .iter()
@@ -461,6 +487,7 @@ pub fn view(w: &World, id: u32) -> Result<Value, String> {
                 "now": r2(pl.attributes.get(a)),
                 "ceil": r2(pl.ceilings.get(a)),
                 "limit": lim.then(|| r2(read(w, i, Slot::Limit(a)))),
+                "locked": locks.iter().any(|l| l.key == k),
             })
         })
         .collect();
@@ -636,6 +663,95 @@ pub fn apply(w: &mut World, id: u32, edits: &[(String, Value)], keep: bool) -> R
     Ok(edit)
 }
 
+/// Puts a padlock on one skill of one player, or takes it off. A locked
+/// skill is put back to the number it has now after every step of the clock,
+/// and its ceiling and limit never sit under it, so growth, decline,
+/// training and injuries can't move it. Locking is one logged edit with its
+/// own Undo.
+pub fn lock(w: &mut World, id: u32, skill: &str, on: bool) -> Result<Edit, String> {
+    if !w.editor_on() {
+        return Err("Turn the editor on in Settings first.".into());
+    }
+    let i = person_of(w, id)?;
+    let a = attr_of(skill).ok_or_else(|| format!("No skill called {skill}."))?;
+    let held = w.career.as_ref().and_then(|k| k.editor.locks.iter().find(|l| l.id == id && l.key == skill)).cloned();
+    let label = format!("Padlock: {}", a.label());
+    let mut changes: Vec<Change> = Vec::new();
+    match (on, held) {
+        (true, Some(_)) => return Err("That skill is already locked.".into()),
+        (false, None) => return Err("That skill is not locked.".into()),
+        (true, None) => {
+            let now = read(w, i, Slot::Attr(a));
+            // Nothing under it: the ceiling and the limit rise to the number.
+            let ceil = read(w, i, Slot::Ceil(a));
+            if ceil < now {
+                put(w, i, Slot::Ceil(a), &format!("c.{skill}"), ceil, now, &mut changes);
+            }
+            if progression::limited_index(a).is_some() {
+                let lim = read(w, i, Slot::Limit(a));
+                if lim + 1e-9 < now {
+                    put(w, i, Slot::Limit(a), &format!("l.{skill}"), lim, now, &mut changes);
+                }
+            }
+            let k = w.career.as_mut().ok_or("Start a career first.")?;
+            k.editor.locks.push(Lock { id, key: skill.into(), value: now });
+            changes.push(Change {
+                key: format!("z.{skill}"),
+                label,
+                old: Value::Null,
+                new: json!(now),
+                from: "open".into(),
+                to: format!("locked at {}", num_text(Slot::Attr(a), now)),
+            });
+        }
+        (false, Some(l)) => {
+            let k = w.career.as_mut().ok_or("Start a career first.")?;
+            k.editor.locks.retain(|x| !(x.id == id && x.key == skill));
+            changes.push(Change {
+                key: format!("z.{skill}"),
+                label,
+                old: json!(l.value),
+                new: Value::Null,
+                from: format!("locked at {}", num_text(Slot::Attr(a), l.value)),
+                to: "open".into(),
+            });
+        }
+    }
+    let today = w.today;
+    let name = w.people[i].name.clone();
+    let k = w.career.as_mut().ok_or("Start a career first.")?;
+    let n = k.editor.next + 1;
+    k.editor.next = n;
+    let edit = Edit { n, date: today, id, name, changes, undone: false };
+    k.editor.log.push(edit.clone());
+    Ok(edit)
+}
+
+/// Puts every padlocked skill back to its number, and its ceiling and limit
+/// at or above it. The clock calls it after every step and every day's end,
+/// so nothing that moves a rating (growth, decline, training, injuries) holds
+/// past the step. A career with no padlock pays one check.
+pub(crate) fn keep_locks(w: &mut World) {
+    let Some(k) = w.career.as_ref() else { return };
+    if k.editor.locks.is_empty() {
+        return;
+    }
+    let locks = k.editor.locks.clone();
+    for l in &locks {
+        let (Ok(i), Some(a)) = (person_of(w, l.id), attr_of(&l.key)) else { continue };
+        let pl = &mut w.people[i].player;
+        if (pl.attributes.get(a) - l.value).abs() > 1e-9 {
+            pl.attributes.set(a, l.value);
+        }
+        if pl.ceilings.get(a) < l.value {
+            pl.ceilings.set(a, l.value);
+        }
+        if progression::limited_index(a).is_some() && progression::limit(pl, a).is_some_and(|x| x + 1e-9 < l.value) {
+            progression::set_limit(pl, a, l.value);
+        }
+    }
+}
+
 /// Writes one slot and logs it. A limit is logged as its own part so the
 /// undo gives back exactly what was there.
 fn put(w: &mut World, i: usize, s: Slot, key: &str, old: f64, new: f64, out: &mut Vec<Change>) {
@@ -756,6 +872,16 @@ pub fn undo(w: &mut World, n: u32) -> Result<String, String> {
                 }
             }
             "nil" => w.people[i].cal.more.nil_deal = serde_json::from_value(c.old.clone()).unwrap_or(None),
+            key if key.starts_with("z.") => {
+                // A padlock goes back to open, or to the number it held.
+                let skill = &key[2..];
+                if let Some(k) = w.career.as_mut() {
+                    k.editor.locks.retain(|x| !(x.id == edit.id && x.key == skill));
+                    if let Some(v) = c.old.as_f64() {
+                        k.editor.locks.push(Lock { id: edit.id, key: skill.into(), value: v });
+                    }
+                }
+            }
             key => {
                 if let (Some(s), Some(v)) = (parse(key), c.old.as_f64()) {
                     write(w, i, s, v);

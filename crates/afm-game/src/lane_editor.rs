@@ -5,7 +5,8 @@
 //! Commands: `editor` (is it on, since when), `editor_set {on}`,
 //! `editor_view {id}` (a player's fields), `editor_apply {id, edits, keep}`
 //! (`edits` is an object of field key to value; `keep` leaves a skill's
-//! ceiling and limit alone), `editor_undo {n}` and `editor_log {id?}`.
+//! ceiling and limit alone), `editor_lock {id, skill, on}` (a padlock on one
+//! skill), `editor_undo {n}` and `editor_log {id?}`.
 
 use crate::{Game, Reply};
 use afm_engine::world::World;
@@ -64,6 +65,18 @@ fn run(w: &mut World, cmd: &str, args: &Value) -> Reply {
                 .collect();
             let keep = args.get("keep").and_then(Value::as_bool).unwrap_or(false);
             let e = editor::apply(w, id, &edits, keep)?;
+            Ok(json!({
+                "edit": e.n,
+                "changes": e.changes.iter().map(|c| json!({ "label": c.label, "from": c.from, "to": c.to })).collect::<Vec<_>>(),
+                "view": editor::view(w, id)?,
+                "log": editor::log(w, Some(id)),
+            }))
+        }
+        "editor_lock" => {
+            let id = id_of(args)?;
+            let skill = args.get("skill").and_then(Value::as_str).ok_or("Missing skill.")?;
+            let on = args.get("on").and_then(Value::as_bool).unwrap_or(true);
+            let e = editor::lock(w, id, skill, on)?;
             Ok(json!({
                 "edit": e.n,
                 "changes": e.changes.iter().map(|c| json!({ "label": c.label, "from": c.from, "to": c.to })).collect::<Vec<_>>(),
@@ -131,9 +144,20 @@ mod tests {
         assert_eq!(r["log"].as_array().unwrap().len(), 1);
         assert_eq!(r["view"]["skills"].as_array().unwrap().iter().find(|s| s["key"] == "speed").unwrap()["now"], 99.0);
 
+        // A padlock on one skill: its own edit, shown on the view and the log.
+        let l = run(&mut w, "editor_lock", &json!({ "id": id, "skill": "speed", "on": true })).unwrap();
+        let sp = |v: &serde_json::Value| {
+            v["view"]["skills"].as_array().unwrap().iter().find(|s| s["key"] == "speed").unwrap()["locked"].clone()
+        };
+        assert_eq!(sp(&l), true);
+        assert_eq!(l["log"].as_array().unwrap().len(), 2);
+        let o = run(&mut w, "editor_lock", &json!({ "id": id, "skill": "speed", "on": false })).unwrap();
+        assert_eq!(sp(&o), false);
+        assert!(run(&mut w, "editor_lock", &json!({ "id": id, "skill": "nope", "on": true })).is_err());
+
         let n = r["edit"].as_u64().unwrap();
         let u = run(&mut w, "editor_undo", &json!({ "n": n, "id": id })).unwrap();
-        assert_eq!(u["log"][0]["undone"], true);
+        assert_eq!(u["log"].as_array().unwrap().iter().filter(|e| e["undone"] == true).count(), 1);
         assert!(w.career.as_ref().unwrap().editor.since.is_some(), "the career stays marked");
     }
 }
