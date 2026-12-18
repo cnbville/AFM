@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1041", date: "18 Dec", title: "Live talk mind MT1: donors talk with their own mind and 1 more",
+    notes: [
+      "Your college players now think for themselves when you talk with them. They decide to stay, leave or wait from what you actually said, and the decision holds.",
+      "A player weighs your words as himself, not as a checklist, and answers in his own voice.",
+      "What he decides carries into the transfer portal: a stay holds for the window, a wait comes back at a real moment like the spring game.",
+      "A promise is only made from your own words, shown right away, and you can take it back.",
+      "A promised chance in practice is judged on the reps he actually got.",
+      "When you sit down with one of your boosters, he now thinks for himself: he weighs what you ask, names his own terms and his money lands exactly as he said it.",
+    ],
+  },
+  {
     v: "0.2.1038", date: "18 Dec", title: "Recruits read real gaps between schools' pipelines and head coaches (RW2)",
     notes: [
       "Recruits now see how far apart schools really are at sending players to the pros and in their head coaches, so a true NFL factory stands out.",

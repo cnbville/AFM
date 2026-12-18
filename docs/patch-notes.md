@@ -8,6 +8,21 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1041 (18 Dec, shipped): live talk mind: the core (MT0), nothing a player sees (PR #1194), live talk mind MT2: your players talk with their own mind (PR #1195), live talk mind MT1: donors talk with their own mind (PR #1196)
+**TLDR:** 3 changes ship together. Live talk mind: the core (MT0), nothing a player sees Your college players now think for themselves when you talk with them. They decide to stay, leave or wait from what you actually said, and the decision holds. Plus 1 more below.
+- Live talk mind: the core (MT0), nothing a player sees (PR #1194): no summary in the PR
+- Live talk mind MT2: your players talk with their own mind (PR #1195): Your college players now think for themselves when you talk with them. They decide to stay, leave or wait from what you actually said, and the decision holds.
+- A player weighs your words as himself, not as a checklist, and answers in his own voice. (PR #1195)
+- What he decides carries into the transfer portal: a stay holds for the window, a wait comes back at a real moment like the spring game. (PR #1195)
+- A promise is only made from your own words, shown right away, and you can take it back. (PR #1195)
+- A promised chance in practice is judged on the reps he actually got. (PR #1195)
+- Live talk mind MT1: donors talk with their own mind (PR #1196): When you sit down with one of your boosters, he now thinks for himself: he weighs what you ask, names his own terms and his money lands exactly as he said it.
+- A booster holds his money until you make a real case, and can tie it to a recruit signing with you. (PR #1196)
+- Money that waits on a recruit only reaches your collective if the kid signs; if he goes elsewhere, it stays the booster's. (PR #1196)
+- What he gives in a talk and what you ask for on the Capital screens come from the same pocket, so nobody gives twice. (PR #1196)
+- Give a booster your word that a recruit will sign, and he remembers whether it held. (PR #1196)
+- Look at: a talk with one of your college players during spring practice, with a key set. (PR #1195) call a sit-down with a booster and ask him to help the collective for a recruit you're chasing. (PR #1196)
+
 ## 0.2.1038 (18 Dec, shipped): live talk mind: the stay cases, run (MT0 measure, no game change) (PR #1192), recruits read real gaps between schools' pipelines and head coaches (RW2) (PR #1193)
 **TLDR:** 2 changes ship together. Live talk mind: the stay cases, run (MT0 measure, no game change) Recruits now see how far apart schools really are at sending players to the pros and in their head coaches, so a true NFL factory stands out.
 - Live talk mind: the stay cases, run (MT0 measure, no game change) (PR #1192): no summary in the PR

@@ -2284,6 +2284,43 @@
   "title": "Recruits read real gaps between schools' pipelines and head coaches (RW2)",
   "tldr": "Recruits now see how far apart schools really are at sending players to the pros and in their head coaches, so a true NFL factory stands out."
  },
+ "1194": {
+  "auto": false,
+  "bullets": [],
+  "h": "fc7f6b980501",
+  "look": "",
+  "players": false,
+  "title": "Live talk mind: the core (MT0), nothing a player sees",
+  "tldr": ""
+ },
+ "1195": {
+  "auto": false,
+  "bullets": [
+   "A player weighs your words as himself, not as a checklist, and answers in his own voice.",
+   "What he decides carries into the transfer portal: a stay holds for the window, a wait comes back at a real moment like the spring game.",
+   "A promise is only made from your own words, shown right away, and you can take it back.",
+   "A promised chance in practice is judged on the reps he actually got."
+  ],
+  "h": "0dcc53fbb431",
+  "look": "a talk with one of your college players during spring practice, with a key set.",
+  "players": true,
+  "title": "Live talk mind MT2: your players talk with their own mind",
+  "tldr": "Your college players now think for themselves when you talk with them. They decide to stay, leave or wait from what you actually said, and the decision holds."
+ },
+ "1196": {
+  "auto": false,
+  "bullets": [
+   "A booster holds his money until you make a real case, and can tie it to a recruit signing with you.",
+   "Money that waits on a recruit only reaches your collective if the kid signs; if he goes elsewhere, it stays the booster's.",
+   "What he gives in a talk and what you ask for on the Capital screens come from the same pocket, so nobody gives twice.",
+   "Give a booster your word that a recruit will sign, and he remembers whether it held."
+  ],
+  "h": "9a73e62dae83",
+  "look": "call a sit-down with a booster and ask him to help the collective for a recruit you're chasing.",
+  "players": true,
+  "title": "Live talk mind MT1: donors talk with their own mind",
+  "tldr": "When you sit down with one of your boosters, he now thinks for himself: he weighs what you ask, names his own terms and his money lands exactly as he said it."
+ },
  "318": {
   "auto": true,
   "bullets": [],
