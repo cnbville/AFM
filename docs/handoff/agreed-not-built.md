@@ -227,6 +227,18 @@ Agreed 2026-12-17 (thread "Balance what recruits weigh besides money", `docs/des
 | RW5 | The file grades a coach on round-weighted picks in the last 10 drafts per season at the spot | RW1 |
 | RW6 | Home on the screen shows all of home, without crowding it | RW3 |
 
+## 12b. The summer start (SS1-SS5)
+
+Agreed 2026-12-18 (thread "Design the summer-start rebrand", `docs/design/summer-start.md`, decisions section 55).
+
+| Lane | What it does | After |
+|---|---|---|
+| SS1 | The summer 2025 world: `afm_dated`'s start day in mid-July, the Dated worlds workflow, new seeds (a world run, cost asked first) | Nothing |
+| SS2 | The summer takeover: the old coach's summer exit, your interim job and the November decision, held jobs only after the head job empties, the window by the rule of the day for everyone, the job's season label, the spread fortnight, AI summer exits | SS1's small test world |
+| SS3 | Ground waits: the lock page, your staff works your ground under it, Ground's calls to your coordinator, the carousel warning on the Staff screen; opens the day after signing day | SS2 |
+| SS4 | Planned moves: player cuts and coach releases, the list, the reminders, places after planned exits, the carousel's read of a planned release | Nothing |
+| SS5 | The summer test world in the screen tests' cache and its first-morning check | SS1 |
+
 ## 13. Leftovers inside designs marked built
 
 Each was agreed with its design and is written only as a "Not built" note.

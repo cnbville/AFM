@@ -694,6 +694,12 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 - **The rule now, for typed talks with a key:** "He thinks and decides as himself. The game keeps him true to the world." One AI call a line plays the whole man. The game gives him facts only, checks what he decides before it shows and books it once. What he decided stands until something real changes. A promise is born only from your own quoted words. The agreed rules this changes are in the spec's section 20 and in the table below.
 - **Proposed, not confirmed:** every size. **Not built:** lanes MT0, MT2, MT1, then Cain plays both, MT3, MT4 onward, each in its own thread.
 
+## 55. The summer start (thread "Design the summer-start rebrand", 2026-12-18)
+
+- **Asked (Cain, 2026-12-18, 19:15 UTC):** "every single time the first few months are overwhelming. Or not even the first few months, it's the first few days." "start off the first season in like summer camp ... you've basically already have your coaches locked in ... your portal stuff, your previous recruitment stuff." "having gameplay start in the summer camp of 2025, then postponing the first possible ground until the first of January, or after the first season ends." 19:18 UTC: "cut a player in advance ... cut after season or cut at a certain date ... unless I take him off ... also something that I should be able to do with coaches."
+- **Agreed (Cain, 2026-12-18, 23:43 UTC, "agreed to all"):** all thirteen items in `docs/design/summer-start.md`, section 6: the first season 2025 and the first winter 1 January 2026; you arrive as the interim head coach, the athletic director deciding in late November; the start in mid-July, three weeks before fall camp; the NFL seat keeps its winter start; the 1 January start stays an option; Ground opens the day after national signing day; the lock page shows the date and what your staff has built; assistant careers keep Ground open; a planned cut is told by his position coach unless you switch on "tell him myself"; planned moves are kept from the player; planned moves warn 7 days ahead and on the morning without stopping Continue; AI programs lose head coaches in summer at the real rate; the 2026 coaching-change window rule (hires 2 January to 30 June) for every program.
+- **Proposed, not confirmed:** every size. **Not built:** lanes SS1-SS5, each in its own thread; SS1 needs new world seeds (a world run, cost asked first).
+
 ## Superseded decisions
 
 | Old | Replaced by | When |
