@@ -111,12 +111,7 @@ fn quoted(q: &str) -> String {
 
 /// What he waits to see, as part of a sentence: no capital, no stop.
 fn clause(x: &str) -> String {
-    let x = x.trim().trim_end_matches(['.', '!', '?', ';', ',']);
-    let mut c = x.chars();
-    match c.next() {
-        Some(f) if !x.starts_with("I ") && !x.starts_with("I'") => f.to_lowercase().chain(c).collect(),
-        _ => x.to_string(),
-    }
+    afm_engine::text::lower_first(x.trim().trim_end_matches(['.', '!', '?', ';', ',']))
 }
 
 fn sentence(x: &str) -> String {
@@ -154,9 +149,7 @@ pub fn picture(w: &World, id: u32, opening: &[String]) -> Picture {
     // The world's lines about him are in the third person.
     life.push("In these lines \"he\" is you.".to_string());
     if !wh.mood.trim().is_empty() {
-        let mut c = wh.mood.trim().chars();
-        let mood: String = c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default();
-        life.push(sentence(&mood));
+        life.push(sentence(&afm_engine::text::upper_first(wh.mood.trim())));
     }
     for b in bits {
         match b.layer {
