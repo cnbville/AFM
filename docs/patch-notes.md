@@ -8,6 +8,34 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1036 (18 Dec, shipped): in-game editor (PR #1184), live talk mind: first measure on Haiku and Sonnet (MT0, measure only) (PR #1187), big NIL offers win recruits: money read against his lifetime money, no limit on the top offer (PR #1186), and 3 more
+**TLDR:** 6 changes ship together. You can now type over any number on any player, for your own tests: a 99 speed receiver, a raised ceiling, a new contract. Turn it on in Settings. Live talk mind: first measure on Haiku and Sonnet (MT0, measure only) Plus 4 more below.
+- In-game editor (PR #1184): You can now type over any number on any player, for your own tests: a 99 speed receiver, a raised ceiling, a new contract. Turn it on in Settings.
+- A new In-game editor switch in Settings gives every player an Editor tab. (PR #1184)
+- Change skills, ceilings and limits, hidden traits, personality, tendencies, body, position, age, contract and NIL. (PR #1184)
+- A skill you raise lifts its ceiling and limit too, so he isn't pulled back down. (PR #1184)
+- Every edit is logged and can be undone; a career that used the editor is marked "Edited". (PR #1184)
+- Live talk mind: first measure on Haiku and Sonnet (MT0, measure only) (PR #1187): no summary in the PR
+- Big NIL offers win recruits: money read against his lifetime money, no limit on the top offer (PR #1186): Money talks now. Offer a recruit a clear multiple of what other schools offer and he'll usually pick you on the spot. There's no ceiling on how much more money helps.
+- Every dollar you add keeps raising a recruit's interest. Nothing caps it. (PR #1186)
+- Twice the best other offer usually makes you his first choice. Five times nearly always does. (PR #1186)
+- A sum counts against what he and his family have and what his rating says he'll earn, so $250K means a lot to a low-rated kid from a poor family. (PR #1186)
+- Even a kid who ranks money low feels a clear multiple of the field. (PR #1186)
+- Smaller programs still get some pushback from kids who like other schools more. (PR #1186)
+- Recruits read the room they join: position coach and coordinator (RW1) (PR #1190): Recruits now weigh the coaches they would actually play for. A great position coach or coordinator helps you land players at his spot, and a weak one costs you there.
+- Each recruit and transfer reads his position coach and his side's coordinator on their own records: draft picks and how their players grew. (PR #1190)
+- A strong coach covers for a weaker one beside him, so the better of the two counts most. (PR #1190)
+- Hiring a coach with a strong record helps at his position from the day he arrives. (PR #1190)
+- Live talk mind: reacting-coach test (MT0, measure only) (PR #1188): no summary in the PR
+- Editor: a padlock on one skill holds it at its number (PR #1191): The in-game editor can now lock a skill, so an edited number stays put through growth, decline and injuries.
+- A Lock button sits on every skill row of the Editor tab. (PR #1191)
+- A locked skill is put back to its number after every step of the clock. (PR #1191)
+- Its ceiling and limit never sit under it. (PR #1191)
+- Lock and unlock show in the edit log, each with an Undo. (PR #1191)
+- The lock is saved with your career. (PR #1191)
+- Look at: Settings, In-game editor, then open any player's Editor tab. (PR #1184) offer a 2-star you believe in several times his usual NIL and watch his list. (PR #1186) a recruit's reasons on his file, before and after you hire a new position coach. (PR #1190)
+- Docs and tooling merged too, no game change: Docs: the new NIL money rules over one cycle (PR #1189).
+
 ## 0.2.1030 (18 Dec, shipped): ended talks leave no dead "still your call" line; dismiss any row of what needs you (PR #1169), find recruits: a database sweep, a staff job that finds the kids nobody ranked (PR #1177), show what each practice gave back on its day (PR #1173), and 1 more
 **TLDR:** 4 changes ship together. Ending a talk properly no longer leaves a red "still your call" reminder you can't get rid of, and you can now clear anything from the list of what needs you. Your scouting staff can now search the profile databases for kids nobody has ranked, so a raw, unranked prospect with the right size no longer slips past you. Plus 2 more below.
 - Ended talks leave no dead "still your call" line; dismiss any row of what needs you (PR #1169): Ending a talk properly no longer leaves a red "still your call" reminder you can't get rid of, and you can now clear anything from the list of what needs you.

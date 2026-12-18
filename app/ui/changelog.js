@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1036", date: "18 Dec", title: "Editor: a padlock on one skill holds it at its number and 3 more",
+    notes: [
+      "You can now type over any number on any player, for your own tests: a 99 speed receiver, a raised ceiling, a new contract. Turn it on in Settings.",
+      "A new In-game editor switch in Settings gives every player an Editor tab.",
+      "Change skills, ceilings and limits, hidden traits, personality, tendencies, body, position, age, contract and NIL.",
+      "A skill you raise lifts its ceiling and limit too, so he isn't pulled back down.",
+      "Every edit is logged and can be undone; a career that used the editor is marked \"Edited\".",
+      "Money talks now. Offer a recruit a clear multiple of what other schools offer and he'll usually pick you on the spot. There's no ceiling on how much more money helps.",
+    ],
+  },
+  {
     v: "0.2.1030", date: "18 Dec", title: "Show what each practice gave back on its day and 2 more",
     notes: [
       "Ending a talk properly no longer leaves a red \"still your call\" reminder you can't get rid of, and you can now clear anything from the list of what needs you.",
