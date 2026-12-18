@@ -27,6 +27,7 @@ fn frame(today: Date) -> Frame {
         }),
         names: vec!["Coach Pruitt".into(), "Marcus Hill".into()],
         coach_lines: vec!["Sit down, Marcus.".into(), "You'll get first-group reps in camp, every day of it.".into()],
+        means: None,
     }
 }
 
@@ -44,6 +45,7 @@ fn wait(to_see: &str, event: Option<&str>, last: Option<&str>, passes: bool) -> 
                 last_day: last.map(String::from),
                 passes_window: passes,
             }),
+            money: Vec::new(),
         }),
         ..Record::default()
     }
@@ -128,6 +130,7 @@ fn the_coachs_word_needs_his_own_words_and_is_booked_once() {
             quote: q.into(),
             terms: "first-group reps in camp".into(),
             condition: String::new(),
+            recruit: None,
         }),
         ..Record::default()
     };
@@ -196,6 +199,7 @@ fn taking_a_word_back_costs_only_after_he_acted_on_it() {
             quote: "You'll get first-group reps in camp".into(),
             terms: "reps".into(),
             condition: String::new(),
+            recruit: None,
         }),
         ..Record::default()
     };

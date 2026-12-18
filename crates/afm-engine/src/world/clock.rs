@@ -679,6 +679,8 @@ fn office(w: &mut World, d: Date, y: &YearDates) {
     // no longer yours reopens what he decided, before the portal's day
     // reads it.
     super::folk::persona::mind_player::day(w);
+    // Your words to donors about a recruit signing, judged (lane MT1).
+    super::folk::persona::mind_donor::day(w);
     // Your players who talked to you first decide on their day.
     if !w.portal_intents.is_empty() {
         recruiting::intents_day(w);

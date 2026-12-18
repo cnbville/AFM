@@ -2986,6 +2986,15 @@ pub fn end(w: &mut World, id: u32) {
     if carries {
         summary.extend(super::after_meeting::typed(w, id, &s));
     }
+    // A talk a donor's own mind played (lane MT1): his trust and his
+    // warmth toward you move once, to where he says he stands, and the
+    // meeting closes as it would.
+    if s.kind != SceneKind::OneOnOne
+        && super::mind_donor::ran(w, id)
+        && let Some(him) = super::office::across(w, &s)
+    {
+        super::mind_donor::finish(w, id, him);
+    }
     match Facet::of(&s) {
         // A talk his own mind played (lane MT2): trust and mood move once,
         // to where he says he stands, never by the old per-line sums.

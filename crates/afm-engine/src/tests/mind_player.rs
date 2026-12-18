@@ -54,6 +54,7 @@ fn frame_of(w: &World, id: u32) -> Frame {
         window: win,
         names: Vec::new(),
         coach_lines: vec!["I need to know where your head is, son.".into(), "You have my word on that.".into()],
+        means: None,
     }
 }
 
@@ -62,7 +63,13 @@ fn decide(w: &mut World, id: u32, mv: &str, wait: Option<WaitFor>) -> u32 {
     let rec = Record {
         line: "Alright, Coach.".into(),
         note: "I made up my mind.".into(),
-        decision: Some(Decided { mv: mv.into(), terms: String::new(), reason: "the coach was straight".into(), wait }),
+        decision: Some(Decided {
+            mv: mv.into(),
+            terms: String::new(),
+            reason: "the coach was straight".into(),
+            wait,
+            money: Vec::new(),
+        }),
         ..Record::default()
     };
     let c = check(&f, &rec);
@@ -201,6 +208,7 @@ fn a_word_of_yours_that_broke_reopens_what_he_decided() {
                 quote: "You have my word on that.".into(),
                 terms: String::new(),
                 condition: String::new(),
+                recruit: None,
             }),
             ..Record::default()
         };

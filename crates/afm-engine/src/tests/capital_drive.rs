@@ -215,11 +215,17 @@ fn you_ask_donor_by_donor_for_the_building_or_nil() {
     let you = w.career.as_ref().unwrap().coach as u32;
     assert!(w.capital.donor(a).unwrap().bond(you).is_some_and(|b| b.met >= 2));
     // NIL from a NIL-minded donor, once a year.
-    let before = w.programs[mine].collective.base;
+    // A yes is his own money on his book (lane MT1): the first of three
+    // years into this money year's collective now.
+    let before = w.programs[mine].collective.budget;
     let (ans, _) = gifts::ask(&mut w, mine, a, Side::Nil, false).unwrap();
     match ans {
-        Answer::Nil(x) => assert!((w.programs[mine].collective.base - before - x).abs() < 1.0),
-        Answer::No => assert_eq!(w.programs[mine].collective.base, before),
+        Answer::Nil(x) => {
+            assert!((w.programs[mine].collective.budget - before - x).abs() < 1.0);
+            let g = w.capital.book.iter().find(|g| g.donor == a).expect("on his book");
+            assert_eq!((g.part.years, g.paid_years), (3, 1));
+        }
+        Answer::No => assert_eq!(w.programs[mine].collective.budget, before),
         other => panic!("{other:?}"),
     }
     assert!(gifts::ask(&mut w, mine, a, Side::Nil, false).is_err());
