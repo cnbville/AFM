@@ -8593,6 +8593,12 @@ pub(crate) fn intent_of(w: &World, id: u32) -> Option<(Date, f64)> {
 /// The lean event of a man who asked to leave and stayed after his talk.
 pub(crate) const STAYED: &str = "decided to stay after talking it over";
 
+/// Talks a day for the men who ask to see you about the portal beyond a
+/// window's opening day, whose own six hours are `portal_day::HOURS` (Cain
+/// 2026-12-18, "agreed to all", from a first week of 38 such talks at six a
+/// night; proposed, not confirmed).
+const ASKS_A_DAY_AFTER: usize = 3;
+
 /// Your program, when you are its head coach.
 fn talks_first(w: &World) -> Option<usize> {
     fo::program(w)
@@ -8601,7 +8607,8 @@ fn talks_first(w: &World) -> Option<usize> {
 /// Your players who want to leave ask to see you before they enter (Cain
 /// 2026-10-28: "players should contact me"). Up to six talks a day, the
 /// best first; one already on your calendar counts. Each decides the day
-/// after his talk at the earliest. Proposed, not confirmed: six a day.
+/// after his talk at the earliest. Proposed, not confirmed: six a day on a
+/// window's opening day (its six hours), [`ASKS_A_DAY_AFTER`] a day after.
 fn ask_first(w: &mut World, mut list: Vec<(usize, Date, i32, Why, f64)>) {
     // On a window's opening day every one of your men asks today, so the six
     // hours go to the men who mean most to the team (a starter before a
@@ -8637,7 +8644,14 @@ fn ask_first(w: &mut World, mut list: Vec<(usize, Date, i32, Why, f64)>) {
         let talk = match booked {
             Some(d) => d,
             None => {
-                let d = today.add(k as i32 / 6);
+                // The opening day's six hours first, then a few a day
+                // (spread out, Cain 2026-12-18).
+                let day = if hours {
+                    k.checked_sub(super::portal_day::HOURS.len()).map_or(0, |x| 1 + x / ASKS_A_DAY_AFTER)
+                } else {
+                    k / ASKS_A_DAY_AFTER
+                };
+                let d = today.add(day as i32);
                 let hour = (hours && k < super::portal_day::HOURS.len()).then(|| super::portal_day::HOURS[k]);
                 super::folk::talks::portal_ask(w, i, d, hour);
                 d
