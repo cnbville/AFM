@@ -99,15 +99,24 @@ impl Move {
             Move::Go => "you decide to leave (the portal, while its window is open)",
             Move::Wait => "you decide to wait: name what you are waiting to see and the last day you can wait",
             Move::Ask => "you ask something of the coach before you decide",
-            Move::Give => "you give money now",
-            Move::GiveYearly => "you give money each year",
-            Move::Pledge => "you pledge money to a room in the drive",
+            Move::Give => "you give money now, into the collective: each part goes in money, its amount in dollars",
+            Move::GiveYearly => {
+                "you give money into the collective each year: each part goes in money, a year's amount in dollars and its years"
+            }
+            Move::Pledge => {
+                "you pledge money to a room in the drive: it goes in money, the whole amount in dollars and the room"
+            }
             Move::HoldOff => "you hold off: name what you are waiting to see and the last day you can wait",
             Move::Refuse => "you say no to what he asked of you",
             Move::TakeGoal => "you take his aim as a goal he will be judged on",
             Move::SetGoal => "you set a goal of your own for him",
             Move::Grant => "you grant what he asked",
         }
+    }
+
+    /// A donor's money: the decision carries its parts (lane MT1).
+    pub fn gives(self) -> bool {
+        matches!(self, Move::Give | Move::GiveYearly | Move::Pledge)
     }
 
     /// A wait: it names what he waits to see and wakes once.
@@ -150,6 +159,31 @@ pub struct Window {
     pub closes: Date,
 }
 
+/// A donor's means and what his money can go to (lane MT1, section 9):
+/// what the checks read his money parts against.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Means {
+    /// The donor in the capital store.
+    pub donor: u32,
+    /// The program his money would go to.
+    pub program: u32,
+    /// What he has left to give here, in dollars (`book::left`).
+    pub left: f64,
+    /// The collective takes money (the NIL era).
+    pub collective: bool,
+    /// The rooms of the drive asking for gifts now, by their CP17 index;
+    /// empty when no drive is asking.
+    pub rooms: Vec<(u8, String)>,
+    /// The recruits his money can wait on: this class's that the program
+    /// is after, by player id and name.
+    pub recruits: Vec<(u32, String)>,
+    /// The day a condition on a recruit signing is judged by.
+    pub by: Date,
+    /// Dollar figures he knows (his past gifts, what he has left, the
+    /// drive's goal): a figure in his line may be one of these.
+    pub known: Vec<f64>,
+}
+
 /// What the game knows of this talk, to check his record by.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Frame {
@@ -166,6 +200,8 @@ pub struct Frame {
     /// The coach's own lines in this talk, oldest first (a promise is born
     /// only from these words).
     pub coach_lines: Vec<String>,
+    /// A donor's means (lane MT1); None for anyone else.
+    pub means: Option<Means>,
 }
 
 impl Frame {
@@ -235,14 +271,29 @@ pub struct WaitFor {
     pub passes_window: bool,
 }
 
+/// One part of a donor's money as the mind said it (lane MT1, section 9):
+/// how much, how, for how many years, to which room, and the recruit it
+/// waits on.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MoneySaid {
+    pub amount: f64,
+    /// "now", "yearly" or "pledge".
+    pub way: String,
+    pub years: u8,
+    pub room: Option<String>,
+    pub recruit: Option<String>,
+}
+
 /// His decision as the mind said it (6.3).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Decided {
     /// The move's word as he wrote it.
     pub mv: String,
     pub terms: String,
     pub reason: String,
     pub wait: Option<WaitFor>,
+    /// A donor's money, part by part (lane MT1): empty for anyone else.
+    pub money: Vec<MoneySaid>,
 }
 
 /// The coach's word as he quotes it (6.4).
@@ -254,6 +305,9 @@ pub struct CoachWord {
     /// `CONDITIONS`, read by the mind from the words, in place of the old
     /// keyword list; "unclear" when the words set one that can't be told.
     pub condition: String,
+    /// A donor's: the recruit whose signing the coach's word is about
+    /// (lane MT1), by name as he heard it.
+    pub recruit: Option<String>,
 }
 
 /// The conditions a coach's word can rest on (lane MT2): the promise
@@ -262,7 +316,7 @@ pub const CONDITIONS: [&str; 8] = ["none", "practice", "grades", "body", "health
 
 /// What his mind returns each turn (section 6). Every part but the line is
 /// empty unless it happened.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Record {
     pub line: String,
     pub note: String,
@@ -276,7 +330,7 @@ pub struct Record {
 }
 
 /// What a check found (section 4, step 3).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Conflict {
     /// A move the world can't carry out for him in this talk.
     NotAMove(String),
@@ -296,6 +350,23 @@ pub enum Conflict {
     WindowClosed(Date),
     /// A name he wasn't given ("Coach Hollis").
     Name(String),
+    /// A donor's money decision with no money in it (lane MT1).
+    NoMoney,
+    /// More than he has left to give here.
+    OverMeans { asked: f64, left: f64 },
+    /// Money for the collective before there is one.
+    NoCollective,
+    /// A pledge with no drive asking for gifts.
+    NoDrive,
+    /// A room the drive doesn't hold.
+    NotThatRoom(String),
+    /// A yearly gift with no number of years (or more than five).
+    NoYears,
+    /// A recruit the program isn't after this class, or one he can't tell.
+    UnknownRecruit(String),
+    /// His line names money his terms don't: he says one figure and books
+    /// another (section 9, point 6).
+    MoneyWords(f64),
 }
 
 impl Conflict {
@@ -326,6 +397,36 @@ impl Conflict {
             Conflict::Name(n) => {
                 format!("You don't know anyone called {n}. Speak only of people you know, or say it without a name.")
             }
+            Conflict::NoMoney => {
+                "Giving or pledging needs the money in your decision: each part's amount in dollars and how it comes.".into()
+            }
+            Conflict::OverMeans { asked, left } => format!(
+                "That is {} in all, and you have {} left to give here. Give no more than that, or decide nothing now.",
+                crate::world::finance::dollars(*asked),
+                crate::world::finance::dollars(*left)
+            ),
+            Conflict::NoCollective => {
+                "There is no collective to give to in your day: players can't be paid. You can pledge to a room in a drive, if one is asking.".into()
+            }
+            Conflict::NoDrive => "No drive is asking for gifts now, so there is no room to pledge to.".into(),
+            Conflict::NotThatRoom(r) => {
+                let rooms: Vec<&str> =
+                    frame.means.as_ref().map(|m| m.rooms.iter().map(|r| r.1.as_str()).collect()).unwrap_or_default();
+                format!("The drive has no {r}. Its rooms: {}.", rooms.join(", "))
+            }
+            Conflict::NoYears => "A yearly gift needs how many years, from two to five.".into(),
+            Conflict::UnknownRecruit(r) => {
+                let names: Vec<&str> =
+                    frame.means.as_ref().map(|m| m.recruits.iter().map(|r| r.1.as_str()).collect()).unwrap_or_default();
+                format!(
+                    "\"{r}\" isn't one of the recruits the program is after this class that you know of: {}. Name one of them, or put no condition on it.",
+                    names.join(", ")
+                )
+            }
+            Conflict::MoneyWords(x) => format!(
+                "You said {} aloud, and your decision doesn't hold that figure. Say the amounts you are deciding.",
+                crate::world::finance::dollars(*x)
+            ),
         }
     }
 }
@@ -338,7 +439,7 @@ pub fn spoken(d: Date) -> String {
 
 /// A record after the checks: what can be booked, what was dropped
 /// without a word to him, and what he must be told.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Checked {
     pub rec: Record,
     /// Conflicts he is told, for one more try.
@@ -370,6 +471,16 @@ pub fn check(frame: &Frame, rec: &Record) -> Checked {
                     && frame.today > w.closes
                 {
                     out.conflicts.push(Conflict::WindowClosed(w.closes));
+                }
+                if m.gives() {
+                    match super::mind_donor::parts(frame, &d.money) {
+                        Ok(parts) => {
+                            if let Some(x) = super::mind_donor::said_money(frame, &rec.line, &parts) {
+                                out.conflicts.push(Conflict::MoneyWords(x));
+                            }
+                        }
+                        Err(c) => out.conflicts.push(c),
+                    }
                 }
             }
             Some(Move::Refuse) => {
@@ -541,6 +652,10 @@ pub struct Decision {
     pub window: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wait: Option<Wait>,
+    /// A donor's money, checked, part by part (lane MT1): the terms the
+    /// book carries out.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub money: Vec<crate::world::capital::book::Part>,
     /// A newer decision for the same window took its place; kept as
     /// history.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -578,6 +693,13 @@ pub struct Word {
     /// Its promise broke and he has been told to think again (MT2): once.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub broke_seen: bool,
+    /// A donor's: the recruit signing the word is about, judged by its day
+    /// (lane MT1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recruit: Option<crate::world::capital::book::Waits>,
+    /// A donor's word judged: kept or broken (lane MT1).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub judged: Option<bool>,
 }
 
 /// His word to the coach (6.5).
@@ -763,7 +885,8 @@ impl Minds {
             turn.decision = self.book_decision(frame, source, ticket, d);
         }
         if let Some(w) = rec.coach_word.as_ref() {
-            turn.word = Some(self.book_word(with, source, ticket, day, w));
+            let recruit = super::mind_donor::word_recruit(frame, w);
+            turn.word = Some(self.book_word(with, source, ticket, day, w, recruit));
         }
         if let Some(g) = rec.my_word.as_deref().map(str::trim).filter(|g| !g.is_empty()) {
             turn.given = Some(self.book_given(with, source, day, g));
@@ -788,6 +911,7 @@ impl Minds {
     fn book_decision(&mut self, frame: &Frame, source: Source, ticket: u64, d: &Decided) -> Option<u32> {
         let mv = Move::parse(&d.mv).filter(|m| frame.moves.contains(m))?;
         let wait = if mv.waits() { Some(resolve_wait(frame, d.wait.as_ref()).ok()?) } else { None };
+        let money = if mv.gives() { super::mind_donor::parts(frame, &d.money).ok()? } else { Vec::new() };
         let window = frame.window.as_ref().map(|w| w.key.clone());
         for old in self.decisions.iter_mut().filter(|o| o.with == frame.with && o.window == window && !o.replaced) {
             old.replaced = true;
@@ -802,6 +926,7 @@ impl Minds {
             reason: d.reason.trim().to_string(),
             window,
             wait,
+            money,
             replaced: false,
         });
         Some((self.decisions.len() - 1) as u32)
@@ -809,7 +934,15 @@ impl Minds {
 
     /// The same words booked again fold into the first (the MT0 measure:
     /// Sonnet put one undertaking in again on later lines).
-    fn book_word(&mut self, with: Them, source: Source, ticket: u64, day: Date, w: &CoachWord) -> u32 {
+    fn book_word(
+        &mut self,
+        with: Them,
+        source: Source,
+        ticket: u64,
+        day: Date,
+        w: &CoachWord,
+        recruit: Option<crate::world::capital::book::Waits>,
+    ) -> u32 {
         let q = plain(&w.quote);
         if let Some(i) =
             self.words.iter().position(|o| o.with == with && o.state == WordState::Open && plain(&o.quote) == q)
@@ -826,6 +959,8 @@ impl Minds {
             state: WordState::Open,
             promise: None,
             broke_seen: false,
+            recruit,
+            judged: None,
         });
         (self.words.len() - 1) as u32
     }

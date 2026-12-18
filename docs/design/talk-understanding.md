@@ -574,3 +574,38 @@ A fault in MT0's name check, found by MT2's tests, is fixed: a title that ends a
 Replayed on the real model (Sonnet, twice, a few cents; `real_player_mind`): a sophomore backup tackle at a new head coach's first spring, four lines each. Both times he asked where he stands, took "win it in spring, start the opener" as your word (booked once, on the ledger as a starting job judged on his practice weeks), and when asked to commit he waited with his own reason until the window's last day, set against the spring game; his notes carry the doubt ("'competing' isn't a promise"). The replay found three wording faults in his picture and "Heard as", fixed: your history with him said twice, his mood in the third person among the "you" lines, and a word he restated shown again on a later line.
 
 What is left for later lanes: his choice to come and see you after he thinks again, a lost job and a real offer as changes that reopen his decision, the coaching-change carousel's window, "that's not a promise" in words, and whether something personal landed in a talk (the old route's extra week of contact). Cain plays MT2 and MT1 before MT3.
+
+## 25. MT1, donors on the mind, built (2026-12-18)
+
+Built on the night of 2026-12-17/18 under Cain's proxy for the agreed talk design. A typed sit-down or booster meeting with one of your college's boosters who is a donor is now one call to his own mind, on the same steps as your players' (section 24). How it works, with every function: `docs/reference/how-it-works/live-talks.md`, "Donors on the mind". The world's side is `afm-engine`'s `world/capital/book.rs` (his book) and `world/folk/persona/mind_donor.rs`; the game's `live_talk/mind/donor.rs`.
+
+What it carries out from this spec:
+
+- His picture from the world, facts only (section 5): who he is (his business, his gift, his old school, old or new money, his makeup and how he talks), his hand with the program, the collective's money this year, the drive and its rooms, the recruits of the coming class the program is after, the words between you and what he decided before, the rules of the era, and his own book with what he has left.
+- One book a donor (section 9): every gift in real terms (an amount, now, yearly for 2 to 5 years, or a pledge to a room), tied to the man, never his seat. The talks and the capital screens read and write the same book, so the same money can't be asked for twice.
+- Money on a condition isn't money yet: a gift that waits on a named recruit signing is held, counted against what he has left but not in the collective or the drive; it is given the day the recruit signs with you and freed the day he signs elsewhere or the signing day passes.
+- Every figure checked before it shows: inside what he has left, each way open to him, a room the drive holds, a recruit the program is after; a figure he says aloud must be one his terms or the talk hold. A conflict is sent back to him once (section 4).
+- The rule book tie-in (section 9, point 7): collective money that waits on a recruit signing is an NIL inducement act (IF2's store) while the NCAA enforced that rule.
+- Your word to him: booked only from your quoted words; a word about a recruit signing is judged when he signs or doesn't, on his memory of you, which his circle hears. Going back on it after he acted is a broken word.
+- Trust and his warmth toward you moved once, at the talk's end (section 10).
+- Fault three of section 2.6 is fixed: a typed yes no longer raises the collective's base by a flat 5% (`FUND_RAISE`); the money is what he decided, on his book. The capital screen's NIL yes, which raised the base the same way, now books three yearly payments on his book too. `asked::fund`, `office::cap` and `FUND_RAISE` stay only for the chips with no key and AI coaches.
+
+**Picks made for Cain under the proxy, each proposed, not confirmed:**
+
+1. **College boosters with a donor record only.** A booster of your college talking with you as head coach, who is a donor in the capital store. High school boosters and NFL owners keep the old route until their lanes.
+2. **Sit-downs and booster meetings play on his mind;** the takeover's locker room test keeps its own route (it is a test of you, with its own picks).
+3. **What he has left is five years' giving:** his true capacity at this school's share, less what he gave, owes or holds on a condition here in the last 5 years. His picture tells him the figure rounded to two digits, as his own and private.
+4. **Collective money goes into this money year's budget.** A yearly gift pays its first year now and each later year on 1 July. Yearly gifts run 2 to 5 years; pledges are paid over 5 years at most.
+5. **Giving to the collective opens in July 2021** (NIL). Before it, he can only pledge to a drive's room, hold off or say no.
+6. **A pledge with no room named goes to his first room in the drive,** as the screens' ask picks it.
+7. **A condition is a named recruit signing by the next February signing day** (an early signing counts). The recruits his money can wait on are the program's best 12 of the coming class it offered, hosted or holds the commitment of.
+8. **The rule book:** collective money on a recruit is an NIL inducement act from 1 July 2021 until the February 2024 injunction, kept when the money is given. A conditional pledge to a building breaks no rule (it pays the school, not the boy). From July 2025 the Commission reviews the collective's deals with players, not a donor's gift to it.
+9. **A no is kept:** it uses up this year's NIL ask and this stage's drive ask, so the screens don't ask him again for the same thing.
+10. **The screen's NIL yes books three yearly payments** on his book (the screen's old three-year size), in place of raising the base. The screen's ask is capped at what he has left.
+11. **Only a word about a recruit signing is judged.** Any other word to a donor is kept as said, and "Heard as" says the game holds no fact to judge it by. A word that breaks doesn't wake his mind; it lands on his memory of you.
+12. **A figure said aloud must match** his booked terms, a figure he knows or one the coach said, within 2%.
+13. **His talk counts as a meeting with him,** and both his trust in you and his warmth toward you move once at the end, on trust's sizes.
+14. **The model stays MT0's pick:** Sonnet, since a dated event (the money year, the signing day) always rides on his talk.
+15. **His yearly giving on the old booster card isn't on his picture;** his own book is (fault four of section 2.6's money side).
+
+What is left for later lanes: high school boosters and NFL owners, a donor coming to you on his own after he thinks again, conditions other than a recruit signing (a win total, a hire), and the drive's own asks moving to talks. Cain plays MT2 and MT1 before MT3.

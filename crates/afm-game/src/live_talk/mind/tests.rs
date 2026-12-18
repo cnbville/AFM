@@ -33,6 +33,7 @@ fn frame(today: Date, coach: &[&str]) -> Frame {
         }),
         names: vec!["Coach Pruitt".into()],
         coach_lines: coach.iter().map(|s| s.to_string()).collect(),
+        means: None,
     }
 }
 

@@ -47,6 +47,7 @@
 //! rumors from your own donors (CP30), and the press's facilities pecking
 //! order of every conference each July (CP31). News and text only.
 
+pub mod book;
 pub mod ceremony;
 pub mod donors;
 pub mod drive;
@@ -109,6 +110,12 @@ pub struct Capital {
     pub moments: Vec<Moment>,
     /// The catches gifts carried (CP10).
     pub catches: Vec<Catch>,
+    /// The donors' book (live talks with people who think, lane MT1): the
+    /// money each gives your program outside a pledge's own record, with
+    /// what rests on a condition (`book`). Empty until a talk or a screen
+    /// ask puts money in it, and an empty book is never written.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub book: Vec<book::Gift>,
     /// Rumors of rivals' drives your donors passed on (lane C5, CP30), the
     /// last four years.
     pub rumors: Vec<Rumor>,
@@ -204,6 +211,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
         race::pecking(w);
     }
     pledges::day(w, d);
+    book::day(w, d);
     fever::day(w, d);
     if live(w) {
         gifts::catches(w, d);

@@ -21,13 +21,14 @@
 
 use afm_ai::{Client, Cut, Failure, Request, Turn};
 use afm_engine::world::folk::persona::mind::{
-    By, CONDITIONS, CameAcross, Checked, CoachWord, Conflict, Decided, Dir, Frame, Minds, Record, Source, Standing,
-    WaitFor, check, spoken,
+    By, CONDITIONS, CameAcross, Checked, CoachWord, Conflict, Decided, Dir, Frame, Minds, MoneySaid, Record, Source,
+    Standing, WaitFor, check, spoken,
 };
 use serde_json::{Value, json};
 
 use crate::live_talk::filter;
 
+pub mod donor;
 pub mod player;
 
 #[cfg(test)]
@@ -80,6 +81,47 @@ Private things in your picture stay yours unless you would choose to tell them. 
 A turn that starts with [From the game] is not the coach speaking. It tells you something that happened, a date, or a fact your last answer got wrong; take it as true. When it says a day you were waiting for has come or something changed, and there is no coach line, think again as this man: your line is what you say or do now, or empty if you do nothing yet.
 
 Each turn, return the record as JSON. Your line is what you say aloud. Your note is private: one or two sentences in your own words on what you made of what he said and where you stand. Decision is null unless you actually make one this turn; its move is one of the decisions your picture says you can make here, and nothing else. Saying no in conversation, or not answering, is your line, not a decision. A wait names what you are waiting to see, the key of the date it comes on if it is one of the dates you know, and the last day you can wait as year-month-day. If you wait past the day a window you know closes, you are passing on that window, and passes_window says so. Coach_word is null unless the coach has given you his word, as described above, and then it holds his exact words, and its condition is what his own words make it depend on (none if nothing; unclear if his words set a condition you can't tell). My_word is null unless you give the coach your own word on something. Standing compares where you stand with the coach now to where you stood when the conversation began. Motive is null unless a reason of your own for what you do has formed. Came across describes the coach's own manner in his latest line, or is all calm and told when there is none.";
+
+/// Whose mind a talk plays: the record's form differs (a donor's decision
+/// carries his money, lane MT1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Player,
+    Donor,
+}
+
+impl Kind {
+    /// A frame with a donor's means is a donor's talk.
+    pub fn of(frame: &Frame) -> Kind {
+        if frame.means.is_some() { Kind::Donor } else { Kind::Player }
+    }
+}
+
+/// The record's form for a kind: a donor's decision carries his money part
+/// by part, and the coach's word to him names the recruit it is about.
+pub fn schema_for(kind: Kind) -> Value {
+    let mut v = schema();
+    if kind == Kind::Donor {
+        let nullable_str = json!({"anyOf": [{"type": "string"}, {"type": "null"}]});
+        let part = json!({"type": "object", "additionalProperties": false,
+            "required": ["amount", "way", "years", "room", "recruit"],
+            "properties": {
+                "amount": {"type": "number"},
+                "way": {"type": "string", "enum": ["now", "yearly", "pledge"]},
+                "years": {"type": "integer"},
+                "room": nullable_str,
+                "recruit": nullable_str}});
+        let d = &mut v["properties"]["decision"]["anyOf"][0];
+        d["properties"]["money"] = json!({"type": "array", "items": part});
+        d["required"].as_array_mut().expect("required").push(json!("money"));
+        v["properties"]["coach_word"]["anyOf"][0] = json!({"type": "object", "additionalProperties": false,
+            "required": ["quote", "terms", "condition", "recruit"],
+            "properties": {"quote": {"type": "string"}, "terms": {"type": "string"},
+                "condition": {"type": "string", "enum": ["none", "recruit_signs", "unclear"]},
+                "recruit": nullable_str}});
+    }
+    v
+}
 
 /// The record's form (section 6).
 pub fn schema() -> Value {
@@ -210,6 +252,11 @@ fn coach_turn(notes: &[String], line: &str) -> String {
 /// talk so far as turns, the game's notes and your line as the newest turn,
 /// cached at its end so the next line reads the whole talk from the cache.
 pub fn request(picture: &str, talk: &[Exchange], notes: &[String], line: &str, model: &str) -> Request {
+    request_for(Kind::Player, picture, talk, notes, line, model)
+}
+
+/// `request` for a kind's record.
+pub fn request_for(kind: Kind, picture: &str, talk: &[Exchange], notes: &[String], line: &str, model: &str) -> Request {
     let mut history = vec![Turn::user(picture, true)];
     for x in talk {
         history.push(Turn::user(&coach_turn(&x.notes, &x.coach), false));
@@ -218,7 +265,7 @@ pub fn request(picture: &str, talk: &[Exchange], notes: &[String], line: &str, m
     let user = coach_turn(notes, line);
     Request::new(MIND, MIND_RULES, &user)
         .model(model)
-        .schema(schema())
+        .schema(schema_for(kind))
         .think(think_for(model))
         .max_tokens(MIND_TOKENS)
         .history(history)
@@ -247,6 +294,22 @@ pub fn parse(v: &Value) -> Option<Record> {
             last_day: opt_text(w, "last_day"),
             passes_window: w.get("passes_window").and_then(Value::as_bool).unwrap_or(false),
         }),
+        money: d
+            .get("money")
+            .and_then(Value::as_array)
+            .map(|a| {
+                a.iter()
+                    .filter(|m| m.is_object())
+                    .map(|m| MoneySaid {
+                        amount: m.get("amount").and_then(Value::as_f64).unwrap_or(0.0),
+                        way: text(m, "way"),
+                        years: m.get("years").and_then(Value::as_u64).unwrap_or(0).min(255) as u8,
+                        room: opt_text(m, "room"),
+                        recruit: opt_text(m, "recruit"),
+                    })
+                    .collect()
+            })
+            .unwrap_or_default(),
     });
     let coach_word = v
         .get("coach_word")
@@ -257,6 +320,7 @@ pub fn parse(v: &Value) -> Option<Record> {
             condition: Some(text(w, "condition"))
                 .filter(|c| CONDITIONS.contains(&c.as_str()))
                 .unwrap_or_else(|| "none".into()),
+            recruit: opt_text(w, "recruit"),
         })
         .filter(|w| !w.quote.is_empty());
     let s = v.get("standing").cloned().unwrap_or(Value::Null);
@@ -343,11 +407,23 @@ impl Ready {
 /// Everything his line's words are checked against: his picture, the
 /// coach's lines and the game's notes. A number he says must be one of
 /// theirs (the reply filter).
-fn allowed(picture: &str, frame: &Frame, notes: &[String]) -> String {
+fn allowed(picture: &str, frame: &Frame, notes: &[String], rec: &Record) -> String {
     let mut out = picture.to_string();
     for l in frame.coach_lines.iter().chain(notes) {
         out.push('\n');
         out.push_str(l);
+    }
+    // A donor's money: the figures he decides may be said aloud, as
+    // digits, thousands or millions (`mind_donor::said_money` checks they
+    // match what he books).
+    let mut figures: Vec<f64> = frame.means.iter().flat_map(|m| m.known.iter().copied()).collect();
+    for m in rec.decision.iter().flat_map(|d| d.money.iter()) {
+        let all = if m.way == "yearly" { m.amount * m.years.max(1) as f64 } else { m.amount };
+        figures.extend([m.amount, all]);
+    }
+    for a in figures {
+        let (k, m) = (a / 1e3, a / 1e6);
+        out.push_str(&format!("\n{} {} {m:.1} {m:.2} {}", a.round() as u64, k.round() as u64, m.round() as u64));
     }
     out
 }
@@ -358,7 +434,7 @@ fn problems(frame: &Frame, picture: &str, notes: &[String], rec: &Record, wake: 
     let checked = check(frame, rec);
     let mut told: Vec<String> = checked.conflicts.iter().map(|c| c.told(frame)).collect();
     if !(wake && rec.line.trim().is_empty())
-        && let Err(d) = filter::check(&rec.line, &allowed(picture, frame, notes))
+        && let Err(d) = filter::check(&rec.line, &allowed(picture, frame, notes, rec))
     {
         told.push(match d {
             filter::Dropped::Number(n) => format!("You said {n}, a number you don't know. Say it without it."),
@@ -383,7 +459,7 @@ pub fn turn(
     model: &str,
 ) -> Outcome {
     let pic = picture.text(frame);
-    let req = request(&pic, talk, notes, line, model);
+    let req = request_for(Kind::of(frame), &pic, talk, notes, line, model);
     run(client, frame, &pic, req, notes, false)
 }
 
@@ -393,17 +469,22 @@ pub fn turn(
 /// game's word, so he starts from what he had decided.
 pub fn wake(client: &Client, frame: &Frame, picture: &Picture, came: &[String], model: &str) -> Outcome {
     let pic = picture.text(frame);
-    let req = wake_request(&pic, came, model);
+    let req = wake_request_for(Kind::of(frame), &pic, came, model);
     run(client, frame, &pic, req, came, true)
 }
 
 /// The call for a man thinking again outside a talk: his picture, cached,
 /// and the game's word on what came.
 pub fn wake_request(pic: &str, came: &[String], model: &str) -> Request {
+    wake_request_for(Kind::Player, pic, came, model)
+}
+
+/// `wake_request` for a kind's record.
+pub fn wake_request_for(kind: Kind, pic: &str, came: &[String], model: &str) -> Request {
     let user = came.iter().map(|c| format!("[From the game] {}", c.trim())).collect::<Vec<_>>().join("\n");
     Request::new(MIND, MIND_RULES, &user)
         .model(model)
-        .schema(schema())
+        .schema(schema_for(kind))
         .think(think_for(model))
         .max_tokens(MIND_TOKENS)
         .history(vec![Turn::user(pic, true)])

@@ -57,6 +57,7 @@ pub mod meetings;
 pub mod memory;
 pub mod mind;
 // Your players on the mind (lane MT2).
+pub mod mind_donor;
 pub mod mind_player;
 pub mod negotiate;
 pub mod room;

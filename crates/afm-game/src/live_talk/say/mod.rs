@@ -338,6 +338,11 @@ pub fn people_say(g: &mut Game, args: &Value) -> Reply {
     if super::mind::player::plays(g, s) {
         return super::mind::player::say(g, id, text);
     }
+    // A booster of your college who is a donor plays on his own mind
+    // (lane MT1).
+    if let Some(him) = super::mind::donor::plays(g, s) {
+        return super::mind::player::say_with(g, id, text, him);
+    }
     // Your one-on-ones play as live talks v3 (lane N4).
     if super::persona::talk::plays(g, s) {
         return super::persona::talk::say(g, id, text);

@@ -94,7 +94,7 @@ pub fn moves(w: &World, i: usize, window: Option<&Window>) -> Vec<Move> {
 }
 
 /// A date's key for the mind: its words, short ("spring_practice_opens").
-fn key_of(what: &str) -> String {
+pub(crate) fn key_of(what: &str) -> String {
     let words: Vec<String> = what
         .split(|c: char| !c.is_ascii_alphanumeric())
         .filter(|x| !x.is_empty() && !matches!(*x, "the" | "a" | "for" | "to" | "with"))
@@ -284,6 +284,11 @@ pub fn take_back(w: &mut World, word: usize) -> Option<(WordState, Option<String
         (WordState::WentBack, Some(k)) => talks::break_now(w, k),
         _ => None,
     };
+    // Going back on your word to a donor is a broken word on his memory of
+    // you, which his circle hears (lane MT1).
+    if st == WordState::WentBack {
+        super::mind_donor::went_back(w, word);
+    }
     Some((st, line))
 }
 
@@ -307,6 +312,8 @@ pub fn day(w: &mut World) {
         .filter(|(_, d)| !d.replaced)
         .filter(|(_, d)| match d.with {
             Them::Player(id) => folk::person(w, id).is_none_or(|i| prog.is_none() || w.people[i].college != prog),
+            // A donor no longer in his seat at your college (lane MT1).
+            Them::Cast(..) => !super::mind_donor::still(w, d.with),
             _ => false,
         })
         .map(|x| x.0)

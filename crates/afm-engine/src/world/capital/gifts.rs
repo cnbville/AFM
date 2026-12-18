@@ -131,7 +131,7 @@ pub fn expected(w: &World, p: usize, d: &Donor, rooms: u16, coach: Option<u32>, 
 }
 
 /// Years a pledge is paid over: three to five, more for a bigger gift.
-fn years_for(amount: f64, capacity: f64) -> u8 {
+pub(crate) fn years_for(amount: f64, capacity: f64) -> u8 {
     if amount >= 0.5 * capacity {
         5
     } else if amount >= 0.2 * capacity {
@@ -444,7 +444,13 @@ pub fn ask(w: &mut World, p: usize, donor: u32, side: Side, push: bool) -> Resul
     if super::draw(w, 25, key) >= o.chance {
         return Ok((Answer::No, format!("{} says not now.", d.name)));
     }
-    let amount = o.share * d.capacity;
+    // What he has left here (the donors' book, lane MT1): money he gave,
+    // owes or holds on a condition in a talk counts, so the same money
+    // can't be asked for twice.
+    let amount = (o.share * d.capacity).min(super::book::left(w, donor, p as u32));
+    if amount < 1_000.0 {
+        return Ok((Answer::No, pro.say(&format!("{} has given what he can for now.", d.name))));
+    }
     match side {
         Side::Building => {
             let room = d.rooms.iter().copied().find(|&r| rooms & (1u16 << r) != 0);
@@ -453,9 +459,12 @@ pub fn ask(w: &mut World, p: usize, donor: u32, side: Side, push: bool) -> Resul
             Ok((Answer::Pledged(id), words))
         }
         Side::Nil => {
+            // A third of it a year for three years, on his book: the first
+            // year now, each later one on the money year's day.
             let yearly = amount / 3.0;
-            let c = &mut w.programs[p].collective;
-            c.base += yearly;
+            let part =
+                super::book::Part { amount: yearly, way: super::book::Way::Yearly, years: 3, room: None, waits: None };
+            super::book::add(w, donor, p as u32, part, Some(you), super::book::From::Screen);
             let words =
                 format!("{} puts {} a year into the collective.", d.name, crate::world::finance::dollars(yearly));
             Ok((Answer::Nil(yearly), words))
