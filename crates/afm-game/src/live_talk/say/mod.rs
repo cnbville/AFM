@@ -334,6 +334,10 @@ pub fn people_say(g: &mut Game, args: &Value) -> Reply {
     if afm_engine::world::folk::persona::talk::store::is_over(w, id) {
         return Err(super::persona::talk::OVER.into());
     }
+    // Your college players' one-on-ones play on his own mind (lane MT2).
+    if super::mind::player::plays(g, s) {
+        return super::mind::player::say(g, id, text);
+    }
     // Your one-on-ones play as live talks v3 (lane N4).
     if super::persona::talk::plays(g, s) {
         return super::persona::talk::say(g, id, text);

@@ -553,6 +553,12 @@ pub struct SeatTraining {
     /// no group. The last `GROUP_WEEKS` weeks.
     #[serde(default)]
     pub groups: Vec<(Date, Vec<(u32, u8)>)>,
+    /// The same weeks kept long (lane MT2, `docs/design/talk-understanding.md`
+    /// section 7, point 6): each practice week's day and every man's group,
+    /// the last `WORK_WEEKS`, so a promise of work with the ones is judged
+    /// on the work he got through its whole window, not the last four weeks.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub worked: Vec<(Date, Vec<(u32, u8)>)>,
     /// Your NFL club's practice risk from your own week, set by your week
     /// and read by the clubs' practice injuries (0 when there's none).
     #[serde(skip)]
@@ -1288,6 +1294,9 @@ pub const GROUP_TWOS: u8 = 1;
 pub const GROUP_APART: u8 = 2;
 /// Practice weeks of groups kept (what his place reads: his last two).
 pub const GROUP_WEEKS: usize = 4;
+/// Practice weeks kept for the record of work (lane MT2): two years, longer
+/// than any promise's window. Proposed, not confirmed.
+pub const WORK_WEEKS: usize = 104;
 /// From this roster size the young players outside the two-deep work
 /// apart; below it they practise with the twos (`practice::run`).
 pub const APART_ROSTER: usize = 70;
@@ -1309,6 +1318,11 @@ fn record_groups(w: &mut World, st: &SeatTeam, roles: &HashMap<usize, Role>, d: 
         })
         .collect();
     g.sort_unstable();
+    let long = &mut w.training.worked;
+    long.retain(|x| x.0 != d);
+    long.push((d, g.clone()));
+    let n = long.len().saturating_sub(WORK_WEEKS);
+    long.drain(..n);
     let gs = &mut w.training.groups;
     gs.retain(|x| x.0 != d);
     gs.push((d, g));

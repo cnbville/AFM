@@ -39,6 +39,7 @@ Written 2026-12-17 for Cain. **Design only.** No code has changed.
 21. Questions for Cain
 22. What changed from version 2, and where the reviews stand
 23. MT0's core, built
+24. MT2, your players on the mind, built
 
 ---
 
@@ -536,3 +537,40 @@ What it carries from the MT0 measure:
 
 What MT0 leaves to the lanes: each kind's picture from the world, the portal's day reading the booked decision, the promise ledger judging the coach's word, the waits woken on the calendar, and removing the old deciders for that kind (MT2 for your players, MT1 for donors).
 
+## 24. MT2, your players on the mind, built (2026-12-18)
+
+Built on the night of 2026-12-17/18 under Cain's proxy for the agreed talk design ("you get the proxy... if you have to choose, always choose realism"). A typed one-on-one with one of your college players is now one call to his own mind. How it works, with every function: `docs/reference/how-it-works/live-talks.md`, "Your players on the mind". The world's side is `afm-engine`'s `world/folk/persona/mind_player.rs`; the game's `live_talk/mind/player.rs`.
+
+What it carries out from this spec:
+
+- His picture from the world, facts only (section 5): his bond, the old coach, home, standing, his hand without the stance, the window's dates and his team's calendar.
+- Stay, go and wait booked and read by the portal's day (section 8). Fault one of section 2.6 is fixed: a stay holds through the window whatever his lean.
+- A wait wakes once and he thinks again by one call outside a talk (question 5); with no key the formulas answer from what he decided.
+- Your word only from your quoted words, onto the promise ledger in the unit you said, shown at once and yours to take back (section 7).
+- The practice record a promised chance needs. Fault two of section 2.6 is fixed: a promise that rests on practice is judged on his weeks of work.
+- Trust and mood moved once, at the talk's end (section 10).
+- The old deciders are off this route (section 15): the game-built asks, `wanting::met` as the gate, `standing_promise`, the keyword `condition` list, `read_kind`'s role-to-snaps and the manner table no longer touch a typed talk with your college player. Their code stays for the no-key path, AI coaches, rooms and the kinds still to move.
+
+**Picks made for Cain under the proxy, each proposed, not confirmed:**
+
+1. **Your college players first.** Only a one-on-one with one of your college players runs on the mind. Your players at a high school or NFL seat keep the old route until their own lane: the window, the portal and the eligibility facts are college's.
+2. **The run-up is 30 days.** His decision is for the portal window open now, or one opening within 30 days, when real players settle whether they're entering. Outside it he can only ask something of you.
+3. **A go enters on the portal's day by the real process,** no earlier than the window's first day, and is filed under playing time on the portal's books (the world keeps one reason a man; his own reason is in his note).
+4. **A wait holds his portal day** until the day after it wakes, never past the close. A wait he says passes on the window is a stay for this window.
+5. **While his one call is out, his day is held a day at a time,** while the window is open. The call starts after any command and is read back on the next; Continue's second gear stops while one is due ("A player of yours is thinking something over"). A call that fails leaves the formulas to answer. Why: an outage must never stop the calendar or invent a decision (section 8, point 5).
+6. **What reopens his decision:** a word of yours on the ledger that broke, and his leaving your program. A job he loses or a real offer reaching him are not wired yet (no event is booked for them today).
+7. **Your word is read onto the ledger by the ear, on your quoted words alone.** One more call, only when there is a new word. The ear keeps reading the kind, the unit, the date and the fact, because those are the ledger's own terms; the condition is read by his mind from your words (a new field on his record, one of none, practice, grades, body, health, conduct, stat or unclear) in place of the keyword list.
+8. **A condition he can't tell keeps your word as said, off the ledger,** and "Heard as" says so (section 7, point 5: it never guesses).
+9. **A role in words isn't judged.** "You'll be part of the rotation" with no snaps or share is kept as said; with a number it is that usage, in your unit.
+10. **Taking it back is a card on each word you gave in this talk:** Do it stands by it, Not that takes it back. Before he acted on it, it's gone from the ledger; after, it is going back on your word. He hears it with your next line. Typing "that's not a promise" in words is not read yet.
+11. **His mood moves once at the end** with trust's sizes (up 0.02, 0.05, 0.08; down 0.03, 0.08, 0.15).
+12. **The practice record is kept two years** (104 weeks). A promise on practice needs his healthy weeks since you said it; without the block's grades it is kept when your staff had him with the first group half his weeks or more.
+13. **His picture holds every layer of his life,** the deeper ones marked his to tell or not, his last 4 notes, and how he talks (his habits as facts of his speech).
+14. **The mind is on in the game and the browser's fake, off on the tests' fake,** so the old route's tests run as the comparison group (section 18, "Fairness").
+15. **The model stays MT0's pick:** Sonnet whenever a dated event rides on the talk. A player's team calendar nearly always has one, so in practice his talks run on Sonnet (about $0.005 a line against Haiku's $0.0002).
+
+A fault in MT0's name check, found by MT2's tests, is fixed: a title that ends a sentence ("Alright, Coach. I'm staying.") read the next word as an invented name, so every such line went to one more try and then booked nothing.
+
+Replayed on the real model (Sonnet, twice, a few cents; `real_player_mind`): a sophomore backup tackle at a new head coach's first spring, four lines each. Both times he asked where he stands, took "win it in spring, start the opener" as your word (booked once, on the ledger as a starting job judged on his practice weeks), and when asked to commit he waited with his own reason until the window's last day, set against the spring game; his notes carry the doubt ("'competing' isn't a promise"). The replay found three wording faults in his picture and "Heard as", fixed: your history with him said twice, his mood in the third person among the "you" lines, and a word he restated shown again on a later line.
+
+What is left for later lanes: his choice to come and see you after he thinks again, a lost job and a real offer as changes that reopen his decision, the coaching-change carousel's window, "that's not a promise" in words, and whether something personal landed in a talk (the old route's extra week of contact). Cain plays MT2 and MT1 before MT3.

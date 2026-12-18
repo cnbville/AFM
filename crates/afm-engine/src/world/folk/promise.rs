@@ -1201,17 +1201,32 @@ pub fn cond_met(w: &World, i: usize, p: &Promise, games: &[seen::Game]) -> Optio
             Some(if t.stat.lower() { v <= t.bar as f64 } else { v >= t.bar as f64 })
         }
         Cond::Practice => {
+            // He has to have had the work to earn it (lane MT2, section 2.6
+            // of the talk design: the old read passed him with nobody ahead
+            // and fell back on the two men's overall): his healthy weeks in
+            // a practice group since you said it. None of them yet, and
+            // nothing can be told.
+            let id = q.player.id;
+            let worked: Vec<u8> = seen::weeks(w, id)
+                .into_iter()
+                .filter(|x| x.0 >= p.made && !seen::hurt_on(w, id, x.0))
+                .map(|x| x.1)
+                .collect();
+            if worked.is_empty() {
+                return None;
+            }
             // Your staff's call: his work in practice against the man he
-            // has to pass (the block's grades, else what they see of him).
+            // has to pass (the block's grades), else where your staff put
+            // him in practice: with the ones half his weeks or more.
             let grade = |id: u32| {
                 w.training.grades.iter().find(|x| x.0 == id).filter(|x| x.2 > 0).map(|x| (x.1 / x.2 as f32) as f64)
             };
             let other = t.ahead.or_else(|| seen::ahead(w, i).first().copied());
             let Some(o) = other.and_then(|o| super::person(w, o)) else { return Some(true) };
-            let (a, b) = (grade(q.player.id), grade(w.people[o].player.id));
-            Some(match (a, b) {
+            let ones = worked.iter().filter(|g| **g == crate::training::seat::GROUP_ONES).count();
+            Some(match (grade(id), grade(w.people[o].player.id)) {
                 (Some(a), Some(b)) => a >= b,
-                _ => q.player.overall() >= w.people[o].player.overall(),
+                _ => ones * 2 >= worked.len(),
             })
         }
         Cond::Conduct => {

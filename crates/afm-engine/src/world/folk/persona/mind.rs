@@ -250,7 +250,15 @@ pub struct Decided {
 pub struct CoachWord {
     pub quote: String,
     pub terms: String,
+    /// What the coach's own words make it depend on (lane MT2): one of
+    /// `CONDITIONS`, read by the mind from the words, in place of the old
+    /// keyword list; "unclear" when the words set one that can't be told.
+    pub condition: String,
 }
+
+/// The conditions a coach's word can rest on (lane MT2): the promise
+/// ledger's (`promise::Cond`) by their keys, "none" and "unclear".
+pub const CONDITIONS: [&str; 8] = ["none", "practice", "grades", "body", "health", "conduct", "stat", "unclear"];
 
 /// What his mind returns each turn (section 6). Every part but the line is
 /// empty unless it happened.
@@ -483,6 +491,14 @@ fn unknown_names(line: &str, frame: &Frame) -> Vec<String> {
     let words: Vec<&str> = line.split_whitespace().collect();
     let mut out = Vec::new();
     for pair in words.windows(2) {
+        // A title ends a sentence or a clause ("Alright, Coach. I'm
+        // staying."): what follows isn't a name. Only the short forms take
+        // their own full stop ("Mr. Hollis").
+        let tail = &pair[0][pair[0].trim_end_matches(|c: char| !c.is_alphanumeric()).len()..];
+        let short = matches!(plain(pair[0]).as_str(), "mr" | "mrs" | "ms" | "dr");
+        if !tail.is_empty() && !(short && tail == ".") {
+            continue;
+        }
         let title = plain(pair[0]);
         let name = pair[1].trim_matches(|c: char| !c.is_alphanumeric());
         let capital = name.chars().next().is_some_and(char::is_uppercase);
@@ -554,6 +570,14 @@ pub struct Word {
     pub terms: String,
     #[serde(default)]
     pub state: WordState,
+    /// The promise on the ledger it was read onto (lane MT2): the day it
+    /// was made and its place then (`mind_player::word_promise`). None for
+    /// a word the world can't judge (it went on the missing-facts list).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub promise: Option<(Date, u32)>,
+    /// Its promise broke and he has been told to think again (MT2): once.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub broke_seen: bool,
 }
 
 /// His word to the coach (6.5).
@@ -587,6 +611,11 @@ pub struct Turn {
     pub ticket: u64,
     pub day: Date,
     pub line: String,
+    /// The coach's line it answered (lane MT2): the talk so far is sent
+    /// again from the book, so a reload reads the same talk. Empty for a
+    /// wake.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub coach: String,
     #[serde(default)]
     pub standing: Standing,
     #[serde(default)]
@@ -624,6 +653,12 @@ pub struct Minds {
     pub given: Vec<Given>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<Note>,
+    /// A man who thinks again outside a talk and waits on his one AI call
+    /// (lane MT2, section 8, point 4): his decision and what came, in the
+    /// game's words. Only while the game has a key; with none the formulas
+    /// answer and this stays empty.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub pending: Vec<(u32, String)>,
 }
 
 fn is_zero(n: &u64) -> bool {
@@ -664,6 +699,7 @@ impl Minds {
             && self.words.is_empty()
             && self.given.is_empty()
             && self.notes.is_empty()
+            && self.pending.is_empty()
     }
 
     /// A ticket for a call about to be sent: later tickets are newer.
@@ -709,6 +745,12 @@ impl Minds {
             ticket,
             day,
             line: rec.line.clone(),
+            coach: frame
+                .coach_lines
+                .last()
+                .filter(|_| matches!(source, Source::Talk { .. }))
+                .cloned()
+                .unwrap_or_default(),
             standing: rec.standing,
             came_across: rec.came_across,
             claims: rec.claims.iter().map(|c| c.trim().to_string()).filter(|c| !c.is_empty()).collect(),
@@ -782,6 +824,8 @@ impl Minds {
             quote: w.quote.trim().to_string(),
             terms: w.terms.trim().to_string(),
             state: WordState::Open,
+            promise: None,
+            broke_seen: false,
         });
         (self.words.len() - 1) as u32
     }

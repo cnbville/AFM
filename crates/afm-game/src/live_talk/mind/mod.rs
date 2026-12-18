@@ -16,18 +16,19 @@
 //! or a refusal books nothing either, and you can say the line again.
 //! Booking is the caller's, once, through `Minds::book`.
 //!
-//! No talk runs on it yet: MT2 (your players) and MT1 (donors) build each
-//! kind's picture and wire the book to the world. Sizes are proposed, not
-//! confirmed.
+//! Your players' one-on-ones run on it (lane MT2, `player`); donors come
+//! with MT1. Sizes are proposed, not confirmed.
 
 use afm_ai::{Client, Cut, Failure, Request, Turn};
 use afm_engine::world::folk::persona::mind::{
-    By, CameAcross, Checked, CoachWord, Conflict, Decided, Dir, Frame, Minds, Record, Source, Standing, WaitFor, check,
-    spoken,
+    By, CONDITIONS, CameAcross, Checked, CoachWord, Conflict, Decided, Dir, Frame, Minds, Record, Source, Standing,
+    WaitFor, check, spoken,
 };
 use serde_json::{Value, json};
 
 use crate::live_talk::filter;
+
+pub mod player;
 
 #[cfg(test)]
 mod tests;
@@ -78,7 +79,7 @@ Private things in your picture stay yours unless you would choose to tell them. 
 
 A turn that starts with [From the game] is not the coach speaking. It tells you something that happened, a date, or a fact your last answer got wrong; take it as true. When it says a day you were waiting for has come or something changed, and there is no coach line, think again as this man: your line is what you say or do now, or empty if you do nothing yet.
 
-Each turn, return the record as JSON. Your line is what you say aloud. Your note is private: one or two sentences in your own words on what you made of what he said and where you stand. Decision is null unless you actually make one this turn; its move is one of the decisions your picture says you can make here, and nothing else. Saying no in conversation, or not answering, is your line, not a decision. A wait names what you are waiting to see, the key of the date it comes on if it is one of the dates you know, and the last day you can wait as year-month-day. If you wait past the day a window you know closes, you are passing on that window, and passes_window says so. Coach_word is null unless the coach has given you his word, as described above, and then it holds his exact words. My_word is null unless you give the coach your own word on something. Standing compares where you stand with the coach now to where you stood when the conversation began. Motive is null unless a reason of your own for what you do has formed. Came across describes the coach's own manner in his latest line, or is all calm and told when there is none.";
+Each turn, return the record as JSON. Your line is what you say aloud. Your note is private: one or two sentences in your own words on what you made of what he said and where you stand. Decision is null unless you actually make one this turn; its move is one of the decisions your picture says you can make here, and nothing else. Saying no in conversation, or not answering, is your line, not a decision. A wait names what you are waiting to see, the key of the date it comes on if it is one of the dates you know, and the last day you can wait as year-month-day. If you wait past the day a window you know closes, you are passing on that window, and passes_window says so. Coach_word is null unless the coach has given you his word, as described above, and then it holds his exact words, and its condition is what his own words make it depend on (none if nothing; unclear if his words set a condition you can't tell). My_word is null unless you give the coach your own word on something. Standing compares where you stand with the coach now to where you stood when the conversation began. Motive is null unless a reason of your own for what you do has formed. Came across describes the coach's own manner in his latest line, or is all calm and told when there is none.";
 
 /// The record's form (section 6).
 pub fn schema() -> Value {
@@ -109,8 +110,9 @@ pub fn schema() -> Value {
                         {"type": "null"}]}}},
                 {"type": "null"}]},
             "coach_word": {"anyOf": [
-                {"type": "object", "additionalProperties": false, "required": ["quote", "terms"],
-                 "properties": {"quote": {"type": "string"}, "terms": {"type": "string"}}},
+                {"type": "object", "additionalProperties": false, "required": ["quote", "terms", "condition"],
+                 "properties": {"quote": {"type": "string"}, "terms": {"type": "string"},
+                    "condition": {"type": "string", "enum": CONDITIONS}}},
                 {"type": "null"}]},
             "my_word": nullable_str,
             "claims": {"type": "array", "items": {"type": "string"}},
@@ -249,7 +251,13 @@ pub fn parse(v: &Value) -> Option<Record> {
     let coach_word = v
         .get("coach_word")
         .filter(|w| w.is_object())
-        .map(|w| CoachWord { quote: text(w, "quote"), terms: text(w, "terms") })
+        .map(|w| CoachWord {
+            quote: text(w, "quote"),
+            terms: text(w, "terms"),
+            condition: Some(text(w, "condition"))
+                .filter(|c| CONDITIONS.contains(&c.as_str()))
+                .unwrap_or_else(|| "none".into()),
+        })
         .filter(|w| !w.quote.is_empty());
     let s = v.get("standing").cloned().unwrap_or(Value::Null);
     let dir = |k: &str| match text(&s, k).as_str() {
@@ -385,14 +393,20 @@ pub fn turn(
 /// game's word, so he starts from what he had decided.
 pub fn wake(client: &Client, frame: &Frame, picture: &Picture, came: &[String], model: &str) -> Outcome {
     let pic = picture.text(frame);
+    let req = wake_request(&pic, came, model);
+    run(client, frame, &pic, req, came, true)
+}
+
+/// The call for a man thinking again outside a talk: his picture, cached,
+/// and the game's word on what came.
+pub fn wake_request(pic: &str, came: &[String], model: &str) -> Request {
     let user = came.iter().map(|c| format!("[From the game] {}", c.trim())).collect::<Vec<_>>().join("\n");
-    let req = Request::new(MIND, MIND_RULES, &user)
+    Request::new(MIND, MIND_RULES, &user)
         .model(model)
         .schema(schema())
         .think(think_for(model))
         .max_tokens(MIND_TOKENS)
-        .history(vec![Turn::user(&pic, true)]);
-    run(client, frame, &pic, req, came, true)
+        .history(vec![Turn::user(pic, true)])
 }
 
 /// What the game tells a man who waited, on the day it wakes: what he
@@ -418,34 +432,43 @@ pub fn woken(minds: &Minds, frame: &Frame, decision: u32, since: &[String]) -> V
     out
 }
 
-fn run(client: &Client, frame: &Frame, pic: &str, req: Request, notes: &[String], wake: bool) -> Outcome {
-    let (mut calls, mut nano) = (0u8, 0u64);
-    let mut ask = |req: &Request| -> Result<Value, String> {
-        calls += 1;
-        let r = client.call(req).map_err(|f: Failure| f.kind().to_string())?;
-        nano += r.nano;
-        r.json.ok_or_else(|| "no record".to_string())
-    };
-    let first = match ask(&req) {
-        Ok(v) => v,
-        Err(why) => return Outcome::Failed(why),
-    };
-    let Some(rec) = parse(&first) else { return Outcome::Failed("not the record".into()) };
+/// What his first reply came to: checked and ready, one more try to send
+/// (he is told the exact conflict), or nothing.
+pub enum Look {
+    Ready(Box<Ready>),
+    Again(Request),
+    Failed(String),
+}
+
+/// The first reply's checks (section 4, steps 2 and 3): ready, or the one
+/// more try with the conflict told.
+pub fn first_look(
+    frame: &Frame,
+    pic: &str,
+    notes: &[String],
+    wake: bool,
+    req: &Request,
+    first: Value,
+    nano: u64,
+) -> Look {
+    let Some(rec) = parse(&first) else { return Look::Failed("not the record".into()) };
     let (checked, told) = problems(frame, pic, notes, &rec, wake);
     if told.is_empty() {
-        return Outcome::Ready(Box::new(Ready { checked, his: first, not_done: None, repaired: false, calls, nano }));
+        return Look::Ready(Box::new(Ready { checked, his: first, not_done: None, repaired: false, calls: 1, nano }));
     }
-    // He is told the exact conflict and answers once more.
     let mut again = req.clone();
     again.history.push(Turn::user(&again.user, false));
     again.history.push(Turn::assistant(&first.to_string()));
     let fix = told.iter().map(|t| format!("[From the game] {t}")).collect::<Vec<_>>().join("\n");
     again.user = format!("{fix}\nAnswer the coach's last line again.");
     again.cuts.clear();
-    let second = match ask(&again) {
-        Ok(v) => v,
-        Err(why) => return Outcome::Failed(why),
-    };
+    Look::Again(again)
+}
+
+/// The second reply's checks (section 4, step 4): a decision that still
+/// fails is not done and says why; a line that still can't be shown books
+/// nothing.
+pub fn second_look(frame: &Frame, pic: &str, notes: &[String], wake: bool, second: Value, nano: u64) -> Outcome {
     let Some(rec) = parse(&second) else { return Outcome::Failed("not the record".into()) };
     let (mut checked, told) = problems(frame, pic, notes, &rec, wake);
     let line_bad =
@@ -458,5 +481,24 @@ fn run(client: &Client, frame: &Frame, pic: &str, req: Request, notes: &[String]
         checked.conflicts.iter().map(|c| c.told(frame)).collect::<Vec<_>>().join(" ")
     });
     checked.conflicts.clear();
-    Outcome::Ready(Box::new(Ready { checked, his: second, not_done, repaired: true, calls, nano }))
+    Outcome::Ready(Box::new(Ready { checked, his: second, not_done, repaired: true, calls: 2, nano }))
+}
+
+fn run(client: &Client, frame: &Frame, pic: &str, req: Request, notes: &[String], wake: bool) -> Outcome {
+    let ask = |req: &Request| -> Result<(Value, u64), String> {
+        let r = client.call(req).map_err(|f: Failure| f.kind().to_string())?;
+        Ok((r.json.ok_or_else(|| "no record".to_string())?, r.nano))
+    };
+    let (first, nano) = match ask(&req) {
+        Ok(v) => v,
+        Err(why) => return Outcome::Failed(why),
+    };
+    match first_look(frame, pic, notes, wake, &req, first, nano) {
+        Look::Ready(r) => Outcome::Ready(r),
+        Look::Failed(why) => Outcome::Failed(why),
+        Look::Again(again) => match ask(&again) {
+            Ok((second, more)) => second_look(frame, pic, notes, wake, second, nano + more),
+            Err(why) => Outcome::Failed(why),
+        },
+    }
 }

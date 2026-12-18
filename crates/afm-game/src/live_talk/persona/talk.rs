@@ -170,7 +170,7 @@ impl Waits {
             })
             .collect()
     }
-    fn remember(&mut self, scene: u32, words: &str, heard: &str, marks: &[Value]) {
+    pub(crate) fn remember(&mut self, scene: u32, words: &str, heard: &str, marks: &[Value]) {
         if self.said.len() >= KEEP_SCENES && !self.said.contains_key(&scene) {
             self.said.pop_first();
         }
@@ -230,7 +230,7 @@ pub fn say(g: &mut Game, id: u32, text: String) -> Reply {
 /// decision to bench him (it waits on your confirm); anything else touches
 /// nothing. It lets the page's marks and confirm cards be checked in the
 /// browser with no key.
-fn stand_in(card: &super::EarCard) -> Value {
+pub(crate) fn stand_in(card: &super::EarCard) -> Value {
     let line = card.line.to_lowercase();
     let mut acts = Vec::new();
     let act = |kind: &str, what: &str, topic: &str, when: &str| {

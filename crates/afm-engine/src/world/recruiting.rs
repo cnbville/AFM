@@ -8,6 +8,7 @@ use rayon::prelude::*;
 
 use super::background::Decider;
 use super::data::{DIVISION_COUNT, Division};
+use super::folk::persona::mind_player::Call as MindCall;
 use super::front_office as fo;
 use super::news::count;
 use super::program::{GradeCat, Program, record_impact};
@@ -8513,6 +8514,12 @@ impl Intent {
     pub(crate) fn id(&self) -> u32 {
         self.id
     }
+
+    /// The day he enters, or decides.
+    #[cfg(test)]
+    pub(crate) fn enters(&self) -> Date {
+        self.enters
+    }
 }
 
 /// When his talk with you is and the day he decides (`portal_day`).
@@ -8609,6 +8616,14 @@ fn ask_first(w: &mut World, mut list: Vec<(usize, Date, i32, Why, f64)>) {
     } else {
         list.sort_by_key(|x| (x.1, super::portal_day::worth(w, x.0), x.0));
     }
+    // A man who told you he's staying through this window (lane MT2) has
+    // nothing to ask you about; one who decided to go is already on his way.
+    list.retain(|x| {
+        !matches!(
+            super::folk::persona::mind_player::call(w, w.people[x.0].player.id),
+            Some(MindCall::Stay | MindCall::Go)
+        )
+    });
     for (k, (i, entered_on, decide_in, why, bar)) in list.into_iter().enumerate() {
         let id = w.people[i].player.id;
         let Some(program) = w.people[i].college else { continue };
@@ -8632,6 +8647,35 @@ fn ask_first(w: &mut World, mut list: Vec<(usize, Date, i32, Why, f64)>) {
         w.portal_intents.push(Intent { id, program, talk, enters, decide_in, why, bar, entered: entered_on });
     }
 }
+
+/// A man of yours whose own mind decided to go in a talk (lane MT2): he
+/// enters on his day by the real process, as a man who asked to see you
+/// does (`intents_day`). His reason in the books is playing time, the
+/// common one; his own words are on his decision. Proposed, not confirmed.
+pub(crate) fn mind_go(w: &mut World, i: usize, enters: Date) {
+    let id = w.people[i].player.id;
+    if let Some(t) = w.portal_intents.iter_mut().find(|t| t.is(id)) {
+        t.enters = t.enters.min(enters).max(w.today.add(1));
+        return;
+    }
+    let Some(program) = w.people[i].college else { return };
+    let today = w.today;
+    let bar = w.people[i].cal.lean - 0.01;
+    w.portal_intents.push(Intent {
+        id,
+        program,
+        talk: today,
+        enters,
+        decide_in: MIND_DECIDE_IN,
+        why: Why::PlayingTime,
+        bar,
+        entered: enters,
+    });
+}
+
+/// The days a man who went in on his own decision takes to pick a school:
+/// the middle of `portal_open`'s 3 to 25. Proposed, not confirmed.
+const MIND_DECIDE_IN: i32 = 14;
 
 /// Your players' decisions on their day (after their talk with you): in,
 /// or staying.
@@ -8670,7 +8714,19 @@ pub(crate) fn intents_day(w: &mut World) {
         }
         let p = &w.people[i];
         let link = super::folk::player_link(w, i);
-        if p.cal.lean > t.bar {
+        // What he decided in a talk his own mind played (lane MT2) stands:
+        // his lean answers only when he decided nothing for this window,
+        // or what he decided lapsed.
+        let go = match super::folk::persona::mind_player::call(w, t.id) {
+            Some(MindCall::Stay) => false,
+            Some(MindCall::Go) => true,
+            Some(MindCall::Hold(until)) => {
+                w.portal_intents.push(Intent { enters: until, ..t });
+                continue;
+            }
+            None => p.cal.lean > t.bar,
+        };
+        if go {
             let read = reads.iter().position(|x| x.0 == t.id).map(|k| reads.swap_remove(k).1);
             if let Some(e) = enter_portal(w, i, t.program, today, today.add(t.decide_in), t.why, read) {
                 w.calendar.post(e);

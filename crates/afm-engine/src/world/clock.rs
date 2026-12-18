@@ -675,6 +675,10 @@ fn office(w: &mut World, d: Date, y: &YearDates) {
         recruiting::portal_open(w, PortalWindow::CoachChange, close);
         w.window_programs.clear();
     }
+    // The minds' calendar (lane MT2): waits wake, a broken word or a man
+    // no longer yours reopens what he decided, before the portal's day
+    // reads it.
+    super::folk::persona::mind_player::day(w);
     // Your players who talked to you first decide on their day.
     if !w.portal_intents.is_empty() {
         recruiting::intents_day(w);

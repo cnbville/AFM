@@ -276,6 +276,9 @@ pub fn leg(w: &mut World, start: &Start, each_stop: &mut dyn FnMut(&mut World)) 
 /// The second gear: plays stop by stop, as Continue does, and stands at the
 /// first stop where something is yours. Stops at once when your war room
 /// holds the clock, and after `MOST_DAYS` with nothing.
+/// The gear's stop while a player of yours thinks something over.
+pub const THINKING: &str = "A player of yours is thinking something over.";
+
 pub fn run(w: &mut World, each_stop: &mut dyn FnMut(&mut World)) -> Stop {
     let start = Start::new(w);
     let mut passed = 0;
@@ -284,6 +287,12 @@ pub fn run(w: &mut World, each_stop: &mut dyn FnMut(&mut World)) -> Stop {
         let why = leg(w, &start, each_stop);
         if !why.is_empty() {
             return Stop { why, passed };
+        }
+        // A player of yours thinking something over waits on his one call
+        // (talk understanding, lane MT2): the gear stops so the game can
+        // make it before his day plays on.
+        if w.typed_talks && !w.folk.live.persona.minds.pending.is_empty() {
+            return Stop { why: vec![THINKING.to_string()], passed };
         }
         // The clock always moves unless something holds it (`here` names
         // the war room); this only guards the loop.
