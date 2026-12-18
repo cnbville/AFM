@@ -276,6 +276,11 @@ pub struct Memory {
     /// its fact (`his_word`).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub words: Vec<super::his_word::Word>,
+    /// The minds' book (live talks with people who think, lane MT0): each
+    /// turn his mind took, his notes, his decisions and waits, the coach's
+    /// word on his quoted words and his own (`mind::Minds`).
+    #[serde(skip_serializing_if = "super::mind::Minds::is_empty")]
+    pub minds: super::mind::Minds,
 }
 
 /// A round of haggling kept (talk replies item 15).
@@ -334,5 +339,6 @@ impl Memory {
             && self.ready.is_empty()
             && self.shared.is_empty()
             && self.draft.is_empty()
+            && self.minds.is_empty()
     }
 }

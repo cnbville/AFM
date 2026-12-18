@@ -46,7 +46,7 @@ Agreed 2026-12-17 (Cain: "all 7"; decisions section 54, `docs/design/talk-unders
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| MT0 | The measure and the core: one call a line that plays the whole man, what he returns, checked and booked once, and the tests, with cost and speed measured on Haiku and Sonnet. Nothing a player can see | Not started | Nothing |
+| MT0 | The measure and the core: one call a line that plays the whole man, what he returns, checked and booked once, and the tests, with cost and speed measured on Haiku and Sonnet. Nothing a player can see | Built 2026-12-18 (measure PRs 1187, 1188, 1192; the core, spec section 23) | Nothing |
 | MT2 | Your players, one on one: promises only on your quoted words; stay, go and wait booked and read by the portal's day; the record of practice work a promised chance needs. It fixes the stay word undone the next day and the practice promise judged without the work | Not started | MT0 |
 | MT1 | Donors: one book per donor, real terms, money on a condition not counted until it is met, the capital screens on the same book. It fixes a booster's money in a talk having no terms | Not started | MT2 |
 | Cain plays both | A doubtful donor who changes the deal, and an angry player who stays for a chance he can really lose | His hour | MT1 |
