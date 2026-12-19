@@ -17,6 +17,15 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1045", date: "19 Dec", title: "Recruit weights RW3: home ties follow each recruit's home want",
+    notes: [
+      "Recruits who don't care much about home no longer feel a strong hidden pull to their home state or the team they grew up cheering for.",
+      "A recruit's pull to stay in his state now follows how much he and his family care about home.",
+      "The same goes for the school he grew up rooting for.",
+      "Families who want him close lean home more than before; kids who put home last lean far less.",
+    ],
+  },
+  {
     v: "0.2.1044", date: "19 Dec", title: "Portal talks: three a day after the opening day",
     notes: [
       "The players who want to talk about the portal no longer all line up at once: after the opening day they come three a day.",

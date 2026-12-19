@@ -8,6 +8,13 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1045 (19 Dec, shipped): recruit weights RW3: home ties follow each recruit's home want (PR #1203)
+**TLDR:** Recruits who don't care much about home no longer feel a strong hidden pull to their home state or the team they grew up cheering for.
+- A recruit's pull to stay in his state now follows how much he and his family care about home. (PR #1203)
+- The same goes for the school he grew up rooting for. (PR #1203)
+- Families who want him close lean home more than before; kids who put home last lean far less. (PR #1203)
+- Look at: a recruit who lists home last on his file, and where he ends up. (PR #1203)
+
 ## 0.2.1044 (19 Dec, shipped): portal talks: three a day after the opening day (PR #1202)
 **TLDR:** The players who want to talk about the portal no longer all line up at once: after the opening day they come three a day.
 - The opening day keeps its six talks at their hours. (PR #1202)

@@ -2375,6 +2375,19 @@
   "title": "Portal talks: three a day after the opening day",
   "tldr": "The players who want to talk about the portal no longer all line up at once: after the opening day they come three a day."
  },
+ "1203": {
+  "auto": false,
+  "bullets": [
+   "A recruit's pull to stay in his state now follows how much he and his family care about home.",
+   "The same goes for the school he grew up rooting for.",
+   "Families who want him close lean home more than before; kids who put home last lean far less."
+  ],
+  "h": "dc89b4e858f5",
+  "look": "a recruit who lists home last on his file, and where he ends up.",
+  "players": true,
+  "title": "Recruit weights RW3: home ties follow each recruit's home want",
+  "tldr": "Recruits who don't care much about home no longer feel a strong hidden pull to their home state or the team they grew up cheering for."
+ },
  "318": {
   "auto": true,
   "bullets": [],
