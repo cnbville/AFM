@@ -8,6 +8,9 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1051 (19 Dec, shipped): player talks on the mind: the least guidance that keeps them alive (PR #1211)
+**TLDR:** Player talks on the mind: the least guidance that keeps them alive
+
 ## 0.2.1050 (19 Dec, shipped): bring player talks on the mind back to life (PR #1210)
 **TLDR:** Your players talk like people again in one-on-ones: they answer what you say, react to praise and news, and ask you things back.
 - A greeting gets a greeting, not a question about his role. (PR #1210)
