@@ -424,21 +424,24 @@ function sbDepthPage(x, cur) {
   const cf = sbClass();
   const plates = x.slots.map((s, i) => sbPlate(s, i, i === sel, items[i], !!(x.base || x.package), cf)).join("");
   const s = x.slots[sel];
+  const field = sbAnimated() && sbCamera() !== "Board" ? sbDepthField.render(x, sel, cf, sbCamera() === "Overhead") : null;
+  const links = gotoLine([["Squad", "roster"], ["Needs map", "needs"], ["Training", "training"], ["Game day", "gameday"], ["Schedule", "schedule"]]);
   const head = pageHead({
     kicker: `${esc(x.level)} · ${esc(x.form_label)}`,
     title: `<span class="sb-crest">${mark(x.team, 40)}</span>Depth Chart`,
-    sub: (x.head ? "Your staff's order where you leave it, yours where you set it. Click a spot for the man and the depth behind him." : "The head coach sets what isn't yours. Click a spot for the man and the depth behind him.")
+    sub: field ? "" : (x.head ? "Your staff's order where you leave it, yours where you set it. Click a spot for the man and the depth behind him." : "The head coach sets what isn't yours. Click a spot for the man and the depth behind him.")
       + " Drag a man onto a spot to put him there, or drag one spot onto another to swap them.",
-    goto: gotoLine([["Squad", "roster"], ["Needs map", "needs"], ["Training", "training"], ["Game day", "gameday"], ["Schedule", "schedule"]]),
+    actions: field ? links : "",
+    goto: field ? "" : links,
   });
   const next = x.plan ? `<span><span class="sb-lbl">Fall ${x.plan.fall}</span> <small>Your plan</small></span>` : x.next ? `<span><span class="sb-lbl">Next game</span> ${x.next.home ? "vs" : "at"} ${teamChip(x.next.opp, 18)} <small>${esc(x.next.date || "")}${x.next.in != null ? ` · ${sbPlural(x.next.in, "day")}` : ""}</small></span>` : `<span class="sb-dim">No game ahead this season.</span>`;
   const last = x.last_game ? `<span><span class="sb-lbl">Last game</span> ${esc(x.last_game.opp)} <small>${x.last_game.score[0]}-${x.last_game.score[1]} · ${esc(x.last_game.date)}</small></span>` : "";
   const actions = x.yours ? `<button class="st-btn small glass" data-act="sbreset" data-form="${esc(x.form)}"${x.plan ? ` data-plan="${x.plan.offset}"` : ""}>${x.plan ? "Reset this year to my chart" : "Give it back to the staff"}</button>` : "";
   const native = sbField(x.level, LOS, YD, def ? null : LOS - 10 * YD) + plates;
-  const field = sbAnimated() && sbCamera() !== "Board" ? sbDepthField.render(x, sel, cf, sbCamera() === "Overhead") : null;
+  const hint = field && !last && !actions ? `<small>${x.head ? "" : "The head coach sets the other units. "}Select a spot to inspect it. Drag a player to change the order.</small>` : "";
   const stage = `<div class="sb-stage" data-form="${esc(x.form)}" data-plan="${x.plan ? x.plan.offset : 0}" role="group" aria-label="${esc(x.form_label)} on the field">${native}${field?.pitch || ""}</div>${field?.order || ""}`;
   return `<div class="film sb"><div class="pad sb-pad">${head}${sbDcTabs(cur, x)}
-    <div class="sb-dc sb-dc-needs"><div class="sb-dc-main"><div class="sb-next">${next}${last}${actions ? `<span class="sb-act">${actions}</span>` : ""}</div>${stage}${sbClassRow(x)}${x.plan ? "" : hpDcFoot(x) + sbUnits(x.units, cf)}</div>
+    <div class="sb-dc sb-dc-needs"><div class="sb-dc-main"><div class="sb-next">${next}${last}${hint}${actions ? `<span class="sb-act">${actions}</span>` : ""}</div>${stage}${sbClassRow(x)}${x.plan ? "" : hpDcFoot(x) + sbUnits(x.units, cf)}</div>
     <aside class="sb-side">${s ? sbSpotPanel(x, s, sel) : stEmpty("", "No spots on this formation.")}</aside></div></div></div>`;
 }
 function sbSpotPanel(x, s, k) {

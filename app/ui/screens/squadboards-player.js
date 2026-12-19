@@ -342,11 +342,18 @@ Object.assign(CORE_MORE, {
   sbspot: (el) => { keep("sbdc:" + sbCurForm(), { k: 0 }).k = Number(el.dataset.k); sbLocal(el); },
   sbform: (el) => { keep("sbform", {})[el.dataset.tab] = el.dataset.v; refresh(el); },
   sbdcview: (el) => {
+    const justCamera = sbAnimated() && sbCamera() !== "Board" && el.dataset.v !== "Board";
     keep("sbdcview", { v: "Broadcast" }).v = el.dataset.v;
     if (el.dataset.v === "Board" || (el.dataset.v === "Overhead" && !sbAnimated())) keep("sbplan", { y: 0 }).y = 0;
+    if (justCamera) return sbLocal(el);
     refresh(el);
   },
-  sbclass: (el) => { S.route.args = S.route.args || {}; S.route.args.sbc = el.dataset.v === "ALL" ? undefined : el.dataset.v; refresh(el); },
+  sbclass: (el) => {
+    S.route.args = S.route.args || {};
+    S.route.args.sbc = el.dataset.v === "ALL" ? undefined : el.dataset.v;
+    if (sbAnimated()) return sbLocal(el);
+    refresh(el);
+  },
   sbplan: (el) => { keep("sbplan", { y: 0 }).y = Number(el.dataset.v) || 0; refresh(el); },
   sbup: async (el) => {
     const tab = keep("trboard", { t: "Offense" }).t;
