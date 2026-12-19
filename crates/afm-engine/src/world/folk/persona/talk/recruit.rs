@@ -46,7 +46,7 @@ use super::super::ear::{Act, HisAsk, Hit, How, Item, Landing, Reading, Sized, Tu
 use super::super::makeup;
 use super::super::room::{Channel, Place, Present, Room, Seat};
 use super::super::stores;
-use super::super::terms::{Give, Offer, Request, Valuing, Weighed};
+use super::super::terms::{Counter, Give, Offer, Request, Valuing, Weighed};
 use super::super::wants::{Want, WantKind, Willing};
 use super::store::Open;
 use super::{DEALS, hits};
@@ -664,7 +664,11 @@ pub fn willing(w: &World, s: &Scene, r: &Request) -> Option<(Willing, String)> {
         Request::Commit => Some(if ready(w, &x) {
             (Willing::Yes, "He's ready: he commits to you.".into())
         } else if !offered(w, &x) {
-            (Willing::No, "He'd need your offer before he could commit.".into())
+            // A bare "commit" with no offer out (recruit negotiation, item
+            // 10): what he'd need, in his terms, the offer first.
+            let mut out = vec!["He'd need your offer before he could commit.".to_string()];
+            out.extend(path_words(w, s, &x, &Offer::default(), false));
+            (Willing::No, out.join(" "))
         } else if !x.transfer && front_office::college::race_ready(w, x.j, x.id) {
             // His yes waits for a place in your class (`class_room`).
             (
@@ -672,7 +676,9 @@ pub fn willing(w: &World, s: &Scene, r: &Request) -> Option<(Willing, String)> {
                 "He'd say yes, but your class has no place for him yet: the commitments you hold and your offers above him on your board fill it.".into(),
             )
         } else {
-            (Willing::No, "He isn't ready to commit: he wants to see his other schools through.".into())
+            // What would get him there, said plainly (items 5 and 8), in
+            // place of "he wants to see his other schools through".
+            (Willing::No, path_words(w, s, &x, &standing_offer(w, &x), true).join(" "))
         }),
         Request::ShutDown if !committed_here(w, &x) => {
             Some((Willing::No, "He hasn't committed to you: there's nothing to shut down for you.".into()))
@@ -698,6 +704,171 @@ fn committed_here(w: &World, x: &With) -> bool {
 /// Whether he'd commit to you today, by the desk's own rule.
 pub fn ready(w: &World, x: &With) -> bool {
     if x.transfer { front_office::portal::ready(w, x.id) } else { front_office::college::commit_ready(w, x.j, x.id) }
+}
+
+/// The offer he holds from you today, as a deal: your money (none named:
+/// nothing but the scholarship).
+pub fn standing_offer(w: &World, x: &With) -> Offer {
+    let money = if x.transfer {
+        front_office::portal::offered_money(w, x.id)
+    } else {
+        front_office::college::money_from(w, x.j, x.i)
+    };
+    Offer { gives: money.filter(|m| *m > 0.0).map(Give::Money).into_iter().collect(), ..Offer::default() }
+}
+
+/// Where your offer stands with him today, as your staff reads it (recruit
+/// negotiation, item 1): None before your offer is out.
+pub fn stands(w: &World, x: &With) -> Option<front_office::offer_read::Shown> {
+    if !offered(w, x) {
+        return None;
+    }
+    if x.transfer { front_office::portal::read_shown(w, x.i) } else { front_office::college::hs_read(w, x.i) }
+}
+
+/// Where an offer you just made would stand, as your staff reads it, for
+/// its confirm card.
+pub fn offer_stands(w: &World, him: Them, o: &Offer) -> Option<front_office::offer_read::Shown> {
+    let (i, r) = deals::offer_stands(w, him, o)?;
+    Some(front_office::offer_read::shown(w, i, &r))
+}
+
+/// The offer you left with his family that they haven't answered yet, in
+/// its words (recruit negotiation, item 3).
+pub fn left_with(w: &World, him: Them) -> Option<String> {
+    let today = w.today;
+    w.folk.live.persona.owed.iter().find(|o| o.with == him && o.by > today).map(|o| folk::plain(&o.offer.words))
+}
+
+/// What a recruit's offer card shows beside the offer (items 1 and 3): your
+/// staff's read of where it would stand, and the offer it replaces.
+pub fn card_read(w: &World, him: Them, o: &Offer) -> Option<(front_office::offer_read::Shown, Option<String>)> {
+    let shown = offer_stands(w, him, o)?;
+    Some((shown, left_with(w, him)))
+}
+
+/// How much he says about what would get him to commit (item 5): more each
+/// time it comes up in the talk, sooner for an open man (openness 1.15 and
+/// up starts a step on), later for a guarded one (under 0.9 a step back).
+fn path_level(w: &World, s: &Scene, x: &With) -> i32 {
+    let told = super::store::open(w, s.id).map_or(0, |o| o.path_told) as i32;
+    let voice = if decides_himself(w, x) { Them::Player(x.id) } else { family_voice(w, x).0 };
+    let open = super::super::home::openness(w, voice);
+    let base = if open >= 1.15 {
+        1
+    } else if open < 0.9 {
+        -1
+    } else {
+        0
+    };
+    told + base
+}
+
+/// What would get him to commit to you today, in his terms and honestly
+/// (recruit negotiation, items 5 and 8): he wasn't planning to commit yet
+/// and says so; the cheapest things first (a visit, a real chance to play),
+/// money only when money is what's missing, and his number only once he's
+/// said the rest (`path_level`), never below it. `asked` when you asked him
+/// to commit: he answers that.
+pub fn path_words(w: &World, s: &Scene, x: &With, o: &Offer, asked: bool) -> Vec<String> {
+    let Some(path) = deals::commit_path(w, Them::Player(x.id), o) else { return Vec::new() };
+    if path.read.commits() {
+        return vec!["That's what he needed: on that he'd commit to you today.".into()];
+    }
+    let level = path_level(w, s, x);
+    let next = path.read.next.map(|k| w.program_name(k).to_string());
+    let leads = path.read.leads(deals::RECRUIT_MARGIN);
+    let mut out = Vec::new();
+    match (leads, &next) {
+        (true, _) => out.push(
+            if asked {
+                "He's honest with you: he wasn't planning to commit yet, but most of what you've put in front of him sounds good, and you're ahead for him."
+            } else {
+                "He's honest with you: he wasn't planning to commit now, but most of what you've put in front of him sounds good, and it puts you ahead for him."
+            }
+            .into(),
+        ),
+        (false, Some(n)) => out.push(format!("He's honest with you: right now {n} is ahead for him.")),
+        (false, None) => {}
+    }
+    if level < 0 {
+        out.push("He doesn't say more than that yet: the door stays open.".into());
+        return out;
+    }
+    if path.visit {
+        out.push(if x.transfer {
+            "He wants to see the campus first.".into()
+        } else {
+            "They want to see the campus first: an official visit.".into()
+        });
+    }
+    if path.role {
+        out.push("He'd want to know he gets a real chance to play early.".into());
+    }
+    if path.money_short {
+        match path.money {
+            Some(m) if level >= 1 => out.push(format!(
+                "If you can make sure he's financially okay, about {} a year, he'd commit to you.",
+                super::super::terms::money_words(m)
+            )),
+            Some(_) => out.push("If you can make sure he's financially okay, he'd be ready to commit.".into()),
+            None => {}
+        }
+    }
+    if !path.reachable {
+        out.push(match &next {
+            Some(n) => format!("Nothing more you could add would settle it today: he wants to hear {n} out first."),
+            None => "Nothing more you could add would settle it today: he wants to see his recruitment through.".into(),
+        });
+    }
+    out
+}
+
+/// What he named that you can say yes to (recruit negotiation, item 5): a
+/// real role and the figure he said would get him there, on the table as
+/// his counter, so "okay, we'll do it" is an offer of them. None when he
+/// named neither.
+fn path_counter(w: &World, s: &Scene, x: &With, o: &Offer) -> Option<Counter> {
+    let path = deals::commit_path(w, Them::Player(x.id), o)?;
+    let level = path_level(w, s, x);
+    if path.read.commits() || level < 0 {
+        return None;
+    }
+    let mut c = Counter::default();
+    if path.role {
+        c.gives.push(Give::Role(1));
+        c.asks.push(Give::Role(1).words());
+    }
+    if let Some(m) = path.money.filter(|_| level >= 1) {
+        c.gives.push(Give::Money(m));
+        c.asks.push(format!("{} a year in NIL", super::super::terms::money_words(m)));
+    }
+    (!c.gives.is_empty()).then_some(c)
+}
+
+/// Whether a recruit is committed to your program now.
+pub fn committed_to_you(w: &World, him: Them) -> bool {
+    let Them::Player(id) = him else { return false };
+    let (Some(i), Some(j)) = (folk::person(w, id), front_office::program(w)) else { return false };
+    w.people[i].cal.commit.is_some_and(|c| c.0 == j)
+}
+
+/// Your offer would make him commit to you today: on your confirm, the
+/// desk takes his commitment (`board_check`, a transfer's `portal::check`).
+pub fn commit_on_offer(w: &mut World, him: Them) -> Option<String> {
+    let Them::Player(id) = him else { return None };
+    let i = folk::person(w, id)?;
+    if front_office::offer_read::is_transfer(w, i) {
+        front_office::portal::check(w, id)
+    } else {
+        let j = front_office::program(w)?;
+        if !front_office::college::commit_ready(w, j, id) {
+            return front_office::college::race_ready(w, j, id).then(|| {
+                "He'd commit, but your class has no place for him yet: the commitments you hold and your offers above him on your board fill it.".into()
+            });
+        }
+        front_office::college::board_check(w, j, id)
+    }
 }
 
 /// Runs a request the recruiting desk owns, once he agreed: commit runs
@@ -796,6 +967,9 @@ pub fn real(w: &mut World, him: Them, a: &Agreement) -> Vec<String> {
     }
     for g in &a.left {
         match g {
+            // A promise of his role in the deal goes on his case as the
+            // chips' promise does (recruit negotiation: the read counted it).
+            Give::Role(_) | Give::NoRedshirt => out.extend(role_pledge(w, i, transfer, g)),
             Give::Scholarship(Some(b)) => out.push(say(front_office::college::offer(w, *b))),
             Give::StaffJob(_) => out.push("A job for his coach is set on the hiring screen.".into()),
             Give::EarlyEnrol => out.push("Early enrolment is his to choose when he signs.".into()),
@@ -817,6 +991,32 @@ pub fn real(w: &mut World, him: Them, a: &Agreement) -> Vec<String> {
     out
 }
 
+/// A role in a recruit's deal made a promise on his case (`pledge::make`,
+/// a transfer's `portal::promise`). None when one is there already.
+fn role_pledge(w: &mut World, i: usize, transfer: bool, g: &Give) -> Option<String> {
+    let id = w.people[i].player.id;
+    let start = matches!(g, Give::Role(0));
+    if transfer {
+        front_office::portal::promise(w, id, if start { 0 } else { 1 })?;
+        return Some(format!(
+            "You promised him {}. It's checked once he's yours.",
+            if start { "a starting job" } else { "a real role" }
+        ));
+    }
+    let j = front_office::program(w)?;
+    let k = match g {
+        Give::Role(0) => pledge::Kind::Start,
+        Give::NoRedshirt => pledge::Kind::NoRedshirt,
+        _ => pledge::Kind::Role,
+    };
+    let ear = crate::world::folk::pulls::deciding_ear(w, i);
+    let sheet = claims::recruit(w, i, j, ear);
+    let room = sheet.get(claims::Kind::Room).and_then(|p| p.proof).map_or(0.5, |p| p.strength as f64);
+    pledge::make(w, i, j, k, ear, room)?;
+    let pos = w.people[i].player.position;
+    Some(format!("You promised {}. It's checked once he's yours.", k.words(pos)))
+}
+
 /// The game's turn for a recruit's talk, on top of lane N4's (`turn`
 /// calls this once it has played the acts): his asks with gives, a
 /// family's "let me think" waiting on your confirm, and what the desk
@@ -832,6 +1032,55 @@ pub fn turn(w: &World, s: &Scene, reading: &Reading, t: &mut Turn) {
             t.confirm.push(super::super::ear::Confirm::Offer(o.clone()));
         }
     }
+    // Where his answer leaves you (recruit negotiation, items 2, 5 and 6):
+    // an offer that is his number to commit is a same-day yes; one that
+    // leads his list short of it keeps the talk open, and he says honestly
+    // what would get him there. Asked to commit, his answer said it already
+    // (`willing`).
+    let asked = t.asked.iter().any(|(r, wl, _)| *r == Request::Commit && *wl == Willing::No);
+    let took =
+        t.weighed.iter().rev().find(|(_, wd)| matches!(wd, Weighed::Yes | Weighed::Later(_))).map(|x| x.0.clone());
+    // "What would it take for you to commit?" is answered as the ask is,
+    // with what would get him there on the offer he holds (item 5).
+    let asks_path = !asked
+        && took.is_none()
+        && offered(w, &x)
+        && reading
+            .acts
+            .iter()
+            .any(|a| matches!(a, Act::Question { words, .. } if words.to_lowercase().contains("commit")));
+    if asks_path {
+        t.say.released.extend(path_words(w, s, &x, &standing_offer(w, &x), false));
+        t.path_told = true;
+    }
+    // What he names goes on the table, so a yes to it is an offer of it.
+    if t.counter.is_none() && (asked || asks_path) {
+        t.counter = path_counter(w, s, &x, &standing_offer(w, &x));
+    }
+    if let Some(o) = took
+        && let Some(path) = deals::commit_path(w, him, &o)
+    {
+        t.led |= path.read.leads(deals::RECRUIT_MARGIN);
+        if path.read.commits() {
+            if asked {
+                // He'd commit on the offer in the same line: no "not ready".
+                if let Some((_, no)) = willing(w, s, &Request::Commit) {
+                    t.say.released.retain(|x| *x != no);
+                }
+                if let Some(k) = t.say.released.iter().position(|x| x == "He won't do that.") {
+                    t.say.released.remove(k);
+                }
+            }
+            t.say.released.push("That's what he needed, nothing more: on that offer he'd commit to you today, once you confirm it, and he tells you so now.".into());
+        } else if !asked {
+            t.say.released.extend(path_words(w, s, &x, &o, false));
+            t.path_told = true;
+            if t.counter.is_none() {
+                t.counter = path_counter(w, s, &x, &o);
+            }
+        }
+    }
+    t.path_told |= asked;
     for act in &reading.acts {
         if let Act::Invite(super::super::ear::Invite::Visit) = act {
             match visit_day(w, &x) {
@@ -947,6 +1196,15 @@ pub fn apply(w: &mut World, id: u32, t: &Turn, promises: &[PromiseRead], wants: 
 /// talk came to, and a transfer's file.
 pub fn end(w: &mut World, s: &mut Scene) {
     let d = s.f[0];
+    // Your offer led his list in this talk: it ends warmly whatever it is to
+    // his number, and you keep the credit for it (recruit negotiation, item
+    // 6). Nothing you held back costs you.
+    if super::store::open(w, s.id).is_some_and(|o| o.led) {
+        s.outcome.push(
+            "He's grateful: your offer is ahead of the others for him. He isn't committing today, and the door is open."
+                .into(),
+        );
+    }
     pitch::end_typed(w, s, d);
 }
 
@@ -958,6 +1216,7 @@ pub fn day(w: &mut World, d: Date) {
     if w.folk.live.persona.owed.is_empty() {
         return;
     }
+    rivals(w, d);
     let due = deals::due_where(w, &DEALS, deals::is_recruit);
     for (o, wd) in due {
         let Them::Player(id) = o.with else { continue };
@@ -967,7 +1226,10 @@ pub fn day(w: &mut World, d: Date) {
         let text = match wd {
             Weighed::Yes => {
                 let a = deals::agree(w, &DEALS, o.with, &o.offer);
-                let done = real(w, o.with, &a);
+                let mut done = real(w, o.with, &a);
+                // With their say had, the offer may be his number now: he
+                // commits that day (recruit negotiation, item 5).
+                done.extend(commit_on_offer(w, o.with));
                 format!("{name}'s family called back: yes to your offer ({offer}). {}", done.join(" "))
             }
             Weighed::Counter(c) => {
@@ -977,5 +1239,67 @@ pub fn day(w: &mut World, d: Date) {
             _ => format!("{name}'s family called back: no to your offer ({offer})."),
         };
         folk::post_mine(w, d, Loudness::Small, true, "A family's answer on your offer", &text);
+    }
+}
+
+/// A rival who moves while his family weighs your offer (recruit
+/// negotiation, item 4): a new school ahead of the one you left it against,
+/// or that school meaning `deals::RIVAL_MOVE` more to him, is a call to you
+/// before their answer's day, once, with your staff's read of where you
+/// stand now. A raise you made on the desk since replaces the number they
+/// weigh (item 3).
+fn rivals(w: &mut World, d: Date) {
+    let owed: Vec<(usize, super::super::memory::Owed)> = w
+        .folk
+        .live
+        .persona
+        .owed
+        .iter()
+        .enumerate()
+        .filter(|(_, o)| o.by > d && deals::is_recruit(w, o.with))
+        .map(|(k, o)| (k, o.clone()))
+        .collect();
+    let Some(j) = front_office::program(w) else { return };
+    for (k, o) in owed {
+        let Them::Player(id) = o.with else { continue };
+        let Some(i) = folk::person(w, id) else { continue };
+        // Your desk's number, if you raised it there since.
+        let x = if front_office::offer_read::is_transfer(w, i) {
+            front_office::portal::offered_money(w, id)
+        } else {
+            front_office::college::money_from(w, j, i)
+        };
+        let had = o.offer.gives.iter().find_map(|g| if let Give::Money(m) = g { Some(*m) } else { None });
+        if let Some(x) = x
+            && had.is_some_and(|m| x > m)
+            && let Some(e) = w.folk.live.persona.owed.get_mut(k)
+        {
+            for g in e.offer.gives.iter_mut() {
+                if let Give::Money(m) = g {
+                    *m = x;
+                }
+            }
+        }
+        if o.warned {
+            continue;
+        }
+        let Some((was, then)) = o.next else { continue };
+        let Some((now, mean)) = deals::rival_now(w, i, j) else { continue };
+        if now == was && mean < then + deals::RIVAL_MOVE {
+            continue;
+        }
+        if let Some(e) = w.folk.live.persona.owed.get_mut(k) {
+            e.warned = true;
+        }
+        let name = w.people[i].name.clone();
+        let school = w.program_name(now).to_string();
+        let read = offer_stands(w, o.with, &o.offer);
+        let text = format!(
+            "{name}'s family called: {school} {} while they weigh your offer. Their answer still comes by {}.{}",
+            if now == was { "came back stronger" } else { "came in strong" },
+            date_text(o.by),
+            read.map_or(String::new(), |r| format!(" Your staff's read now: {}.", r.words))
+        );
+        folk::post_mine(w, d, Loudness::Small, true, "A rival moved on a recruit you're waiting on", &text);
     }
 }

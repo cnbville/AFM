@@ -303,3 +303,8 @@ st-table.cv-dt { --st-table-zebra: transparent; }
 /* Your word (custom promises PW1): the builder and its card. */
 .overlay .box.ask.cv-word { width: min(520px, calc(100vw - 48px)); max-height: calc(100vh - 64px); overflow: auto; }
 .cv-word-f { display: grid; gap: 10px; }
+/* Where a recruit's offer would stand, on its card (recruit negotiation, item 1). */
+.cv-stand-read { display: grid; gap: 4px; }
+.cv-stand-read .sub { color: var(--fg2); font-size: 12.5px; }
+.cv-stand-read .sub.cv-good { color: var(--good); }
+.cv-stand-read .sub.cv-bad { color: var(--live); }

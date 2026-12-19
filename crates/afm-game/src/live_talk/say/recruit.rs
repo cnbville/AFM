@@ -138,7 +138,16 @@ pub fn talk_block(w: &World, s: &Scene) -> Option<Value> {
         } else {
             "Strongest first, from what he's asked about and how he took your points."
         };
-        t["right"] = json!([{ "k": "rank", "label": "What pulls him", "note": "From your file · words only, no numbers", "items": reads, "text": text }]);
+        let mut right = vec![
+            json!({ "k": "rank", "label": "What pulls him", "note": "From your file · words only, no numbers", "items": reads, "text": text }),
+        ];
+        // Where your offer stands (recruit negotiation, item 1): your
+        // staff's read as words and a bar, never a number.
+        if let Some(r) = facet::stands(w, &x) {
+            right.push(json!({ "k": "bars", "label": "Where your offer stands", "note": "Your staff's read",
+                "sub": r.words, "items": [{ "l": "To commit today", "pct": (r.meter * 20.0).round() / 20.0 }] }));
+        }
+        t["right"] = json!(right);
     } else if hs_call::is_call(s.kind) {
         let about = ["his football", "his grades", "his character"][s.c.clamp(0, 2) as usize];
         t["right"] = json!([{ "k": "text", "label": "What he asked", "text": format!("About {about}."),

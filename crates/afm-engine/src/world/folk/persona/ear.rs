@@ -589,6 +589,11 @@ impl Landing {
 /// The game's turn (5.3).
 #[derive(Clone, Debug, Default)]
 pub struct Turn {
+    /// A recruit told you what would get him to commit (recruit
+    /// negotiation, item 5): the talk keeps the count.
+    pub path_told: bool,
+    /// Your offer led a recruit's list this line (item 6).
+    pub led: bool,
     /// Season review points a coach gave this turn (`talk::review_page`):
     /// the talk keeps the count, so a push gives the next ones.
     pub reviewed: u8,

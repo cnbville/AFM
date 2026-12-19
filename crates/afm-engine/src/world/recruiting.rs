@@ -10398,6 +10398,14 @@ pub(crate) fn portal_race(w: &World, i: usize) -> Vec<(usize, f64)> {
     portal_ranked(w, i, None).into_iter().map(|r| (r.0, r.1)).collect()
 }
 
+/// [`portal_race`] with program `j`'s money at `nil` (None: its offer as
+/// it stands), each entry (program, what it means to him, its money): the
+/// commit read of a transfer's offer (recruit negotiation, item 9), weighed
+/// as his decision weighs it.
+pub(crate) fn portal_race_at(w: &World, i: usize, j: usize, nil: Option<f64>) -> Vec<(usize, f64, f64)> {
+    portal_ranked(w, i, nil.map(|x| (j, x))).into_iter().map(|r| (r.0, r.1, r.2)).collect()
+}
+
 /// [`portal_race`] with each program's money and the role he'd have. `swap`
 /// (trial tooling only, `debug::portal_race_with`): one program's money
 /// replaced by another figure, weighed as its own would be (his utility
@@ -12686,6 +12694,24 @@ pub(crate) const GAME_DAY_PULL: f64 = 0.004;
 /// The facilities grade's own term in a recruit's name part (`six_parts`).
 pub(crate) const FACILITIES_GRADE: f64 = 0.1;
 
+/// What school `j`'s official visit adds to recruit `i`'s appeal: the
+/// weekend on campus, hosted by its athletic director's raises for travel
+/// and visits (people topic 12), its locker room (Capital lane C2, CP17),
+/// the tour you chose for him (lane C4, CP20; none chosen adds none) and
+/// dinner at your house, your partner with his family (coach life CL6,
+/// answer 4). The commit read prices a visit he hasn't taken with it
+/// (recruit negotiation, item 5).
+pub(crate) fn official_lift(w: &World, i: usize, j: usize) -> f64 {
+    let prog = &w.programs[j];
+    let id = w.people[i].player.id;
+    OFFICIAL_PULL
+        * (1.0
+            + super::folk::staffing::recruit_bonus(w, j)
+            + super::capital::rooms::visit_lift(prog)
+            + super::capital::tour::lift(w, id, j)
+            + super::folk::program_family::dinner_share(w, id, j))
+}
+
 /// [`appeal`] with the money on his list read already ([`money_field`]).
 fn appeal_in(w: &World, i: usize, j: usize, nil: f64, field: &TopTwo) -> f64 {
     let p = &w.people[i];
@@ -12714,18 +12740,7 @@ fn appeal_in(w: &World, i: usize, j: usize, nil: f64, field: &TopTwo) -> f64 {
     // the tour you chose for him (lane C4, CP20; none chosen adds none).
     let unofficial = p.cal.visits.iter().filter(|v| v.0 == j && v.2 == super::Visit::Unofficial).count().min(5) as f64;
     u += GAME_DAY_PULL * (contact + unofficial.min(contact) * super::capital::rooms::game_day_lift(prog))
-        + if official {
-            OFFICIAL_PULL
-                * (1.0
-                    + super::folk::staffing::recruit_bonus(w, j)
-                    + super::capital::rooms::visit_lift(prog)
-                    + super::capital::tour::lift(w, p.player.id, j)
-                    // Dinner at your house, your partner with his family
-                    // (coach life CL6, answer 4).
-                    + super::folk::program_family::dinner_share(w, p.player.id, j))
-        } else {
-            0.0
-        };
+        + if official { official_lift(w, i, j) } else { 0.0 };
     // What the head coach said in the living room (lane 14, D7).
     u += super::folk::dialogue::home_talk(p, j);
     if let Some(k) = p.cal.early_offers.iter().position(|o| o.0 == j) {
