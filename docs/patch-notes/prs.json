@@ -2415,6 +2415,20 @@
   "title": "Recruit weights RW5: the file grades coaches on recent picks a season",
   "tldr": "A recruit's file now grades your position coach and coordinator on what they have done lately, so a coach who just sent a first-rounder to the league reads as the selling point he is."
  },
+ "1207": {
+  "auto": false,
+  "bullets": [
+   "The start panel opens on Summer 2025, three weeks before fall camp.",
+   "Picking a start your world can't give switches to a world in your library that gives it.",
+   "Summer 2025 worlds count as full worlds and are recommended first.",
+   "Summer worlds carry a SUMMER 2025 tag in the world list."
+  ],
+  "h": "a4283f5e91a4",
+  "look": "the World step of a new career.",
+  "players": true,
+  "title": "World step: Summer 2025 is the default start",
+  "tldr": "New careers now start in the summer of 2025 by default, so your first winter comes with a season of your own behind you. The 1 January and 9 February starts are still there."
+ },
  "318": {
   "auto": true,
   "bullets": [],
