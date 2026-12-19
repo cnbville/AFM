@@ -37,12 +37,20 @@ use crate::Game;
 /// 2.6 million were to Donte's 3.1.
 static ASK: Mutex<f64> = Mutex::new(0.0);
 
+/// A recruit's numbers in the commit replay (recruit negotiation): money a
+/// year that leads his list short of his number, and his number.
+static NUMS: Mutex<(f64, f64)> = Mutex::new((0.0, 0.0));
+
 fn sized(line: &str) -> String {
     let ask = *ASK.lock().unwrap();
     let mut out = line.to_string();
     for (k, x) in [("{a70}", 0.7), ("{a75}", 0.75), ("{a85}", 0.85), ("{a90}", 0.9), ("{a95}", 0.95)] {
         let n = (ask * x / 10_000.0).round() * 10_000.0;
         out = out.replace(k, &afm_engine::world::folk::persona::terms::money_words(n).replace('$', ""));
+    }
+    let (mid, commit) = *NUMS.lock().unwrap();
+    for (k, n) in [("{mid}", mid), ("{commit}", commit)] {
+        out = out.replace(k, &afm_engine::world::folk::persona::terms::money_words(n));
     }
     out
 }
@@ -295,6 +303,12 @@ fn script(facet: &str) -> &'static str {
         }
         // A coach of yours asked about his own coaching (talk direction TD6):
         // his weak spot, his best, then a jab at it.
+        // Recruit negotiation (2026-12-19): an offer ahead of his other
+        // school short of his number, the ask to commit, what it would
+        // take, then his number; each offer confirmed.
+        "commit_work" => {
+            "We'd love to have you here. We're offering you a scholarship and {mid} a year in NIL.|Would you commit to us today?|What would it take for you to commit?|Okay. We'll make it {commit} a year.|Great, thank you."
+        }
         "own_coaching" => {
             "Got a minute? Be honest with me: what's the one thing you need to get better at as a coach?|And what are you best at?|What would your players say about you?|Thanks, good talk."
         }
@@ -442,6 +456,21 @@ fn open(facet: &str) -> Option<(Game, u32)> {
         }
         "recruit_call" => {
             let (g, _, sid, ..) = rt::recruit_talk("replay-call", Kind::RecruitCall, Decider::Himself);
+            Some((g, sid))
+        }
+        "commit_work" => {
+            let (mut w, mine) = super::offer_flow_tests::world();
+            let (i, n) = *super::offer_flow_tests::candidates(&mut w, mine, None).first()?;
+            let mid = ((n.lead + n.commit) / 2.0 / 5_000.0).round() * 5_000.0;
+            *NUMS.lock().unwrap() = (mid.max(n.lead), n.commit);
+            println!(
+                "  [setup] {} ({:?} decides): leads at {:.0}, commits at {:.0}",
+                w.people[i].name,
+                w.people[i].family().decider,
+                n.lead,
+                n.commit
+            );
+            let (g, _, sid) = super::offer_flow_tests::talk_with(w, mine, i, Kind::RecruitCall, "replay-commit");
             Some((g, sid))
         }
         "evelyn" | "wright" => {
@@ -833,6 +862,7 @@ const FACETS: &[&str] = &[
     "donte_haggle",
     "word",
     "own_coaching",
+    "commit_work",
 ];
 
 #[test]

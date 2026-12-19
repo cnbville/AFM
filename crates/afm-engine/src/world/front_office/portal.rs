@@ -36,7 +36,7 @@ const BAR: f64 = 0.06;
 
 /// With nobody else after him, he weighs your offer against waiting for
 /// one (proposed, not confirmed).
-const ALONE: f64 = 0.08;
+pub(crate) const ALONE: f64 = 0.08;
 
 /// How a campus felt to him on his visit, in appeal points (his own draw
 /// for each school, keyed by the day he entered).
@@ -104,15 +104,15 @@ pub fn lead(race: &[(usize, f64)], j: usize, alone: f64) -> Option<f64> {
 /// Your staff's read of where you stand with him against his bar: 0 far
 /// off, 1 there (the screens' meter; the numbers stay in the engine).
 pub fn meter(w: &World, i: usize) -> Option<f64> {
+    read_shown(w, i).map(|x| x.meter)
+}
+
+/// Your staff's read of where your offer stands with him today, in words
+/// and as the meter (recruit negotiation, items 1 and 9).
+pub fn read_shown(w: &World, i: usize) -> Option<super::offer_read::Shown> {
     let j = program(w)?;
-    let race = rec::portal_race(w, i);
-    let k = race.iter().position(|r| r.0 == j)?;
-    let b = bar(w, i).max(1e-6);
-    let gap = match lead(&race, j, ALONE) {
-        Some(l) => l,
-        None => race[k].1 - race[0].1,
-    };
-    Some(((gap + b) / (2.0 * b)).clamp(0.0, 1.0))
+    let r = super::offer_read::read(w, i, j, None, 0.0)?;
+    Some(super::offer_read::shown(w, i, &r))
 }
 
 /// The race as your staff reads it: every program after him, best first.
@@ -339,6 +339,13 @@ pub(crate) fn check(w: &mut World, id: u32) -> Option<String> {
 /// Whether your offer is out to a transfer (lane N5a).
 pub(crate) fn offered_to(w: &World, id: u32) -> bool {
     target(w, id).is_some_and(|t| t.offered.is_some())
+}
+
+/// Your money a year in your offer to a transfer (both pots), None with
+/// no number named (recruit negotiation, the talk's standing offer).
+pub(crate) fn offered_money(w: &World, id: u32) -> Option<f64> {
+    let t = target(w, id).filter(|t| t.offered.is_some())?;
+    (t.nil.is_some() || t.nil_coll.is_some()).then(|| t.nil.unwrap_or(0.0) + t.nil_coll.unwrap_or(0.0))
 }
 
 /// Whether a transfer told you yes (lane N5a).

@@ -145,6 +145,9 @@ struct Waiting {
     /// Each item's line as first drawn, read against the world then (a
     /// redraw has no world to read).
     words: Vec<String>,
+    /// Each item's read beside it, as first drawn (a recruit's offer: where
+    /// it would stand).
+    stands: Vec<Option<Value>>,
     born: Instant,
 }
 
@@ -164,8 +167,12 @@ impl Waits {
                 w.items.iter().enumerate().filter_map(move |(k, c)| {
                     let c = c.as_ref()?;
                     let text = w.words.get(k).cloned().unwrap_or_else(|| confirm_words(c));
-                    Some(json!({ "cmd": "talk_confirm", "args": { "id": w.scene, "ticket": ticket, "k": k },
-                        "text": text }))
+                    let mut v = json!({ "cmd": "talk_confirm", "args": { "id": w.scene, "ticket": ticket, "k": k },
+                        "text": text });
+                    if let Some(Some(r)) = w.stands.get(k) {
+                        v["stand"] = r.clone();
+                    }
+                    Some(v)
                 })
             })
             .collect()
@@ -685,14 +692,45 @@ fn waits(g: &mut Game, id: u32, room: &Room, t: &Turn) -> Vec<Value> {
             _ => confirm_words(c),
         })
         .collect();
+    // A recruit's offer shows your staff's read of where it would stand,
+    // and the offer it replaces (recruit negotiation, items 1 and 3).
+    let reads: Vec<Option<Value>> = t
+        .confirm
+        .iter()
+        .map(|c| match (c, f) {
+            (Confirm::Offer(o), Some((w, s))) if talk::recruit::is_recruit(s.kind) => {
+                talk::recruit::card_read(w, him, o).map(|(r, was)| {
+                    let mut v = json!({ "words": r.words, "tone": r.tone, "m": (r.meter * 20.0).round() / 20.0 });
+                    if let Some(was) = was {
+                        v["replaces"] = json!(format!("Replaces the offer his family is weighing: {was}"));
+                    }
+                    v
+                })
+            }
+            _ => None,
+        })
+        .collect();
     let list: Vec<Value> = words
         .iter()
         .enumerate()
-        .map(|(k, text)| json!({ "cmd": "talk_confirm", "args": { "id": id, "ticket": ticket, "k": k }, "text": text }))
+        .map(|(k, text)| {
+            let mut v = json!({ "cmd": "talk_confirm", "args": { "id": id, "ticket": ticket, "k": k }, "text": text });
+            if let Some(Some(r)) = reads.get(k) {
+                v["stand"] = r.clone();
+            }
+            v
+        })
         .collect();
     g.ai.persona.map.insert(
         ticket,
-        Waiting { scene: id, him, items: t.confirm.iter().cloned().map(Some).collect(), words, born: Instant::now() },
+        Waiting {
+            scene: id,
+            him,
+            items: t.confirm.iter().cloned().map(Some).collect(),
+            words,
+            stands: reads,
+            born: Instant::now(),
+        },
     );
     list
 }
@@ -833,18 +871,39 @@ fn run(w: &mut World, scene: u32, him: Them, c: &Confirm) -> Vec<String> {
         // answer on their day; a yes is made real on the recruiting desk.
         Confirm::Offer(o) if recruit.is_some() => match talk::DEALS.weigh(w, him, o) {
             Weighed::Later(by) => {
+                // A raise while they decide replaces the first number
+                // (recruit negotiation, item 3).
+                let replaced = talk::recruit::left_with(w, him);
                 deals::offered(w, him, o, &Weighed::Later(by));
-                vec![format!(
+                let by = w.folk.live.persona.owed.iter().find(|x| x.with == him).map_or(by, |x| x.by);
+                let mut out = vec![format!(
                     "You leave it with them: {}. Their answer comes by {}.",
                     folk::plain(&o.words),
                     afm_engine::calendar::date_words(by)
-                )]
+                )];
+                if let Some(was) = replaced {
+                    out.push(format!("It replaces the offer you left with them before ({was})."));
+                }
+                out
             }
             Weighed::Yes => {
                 let a = deals::agree(w, &talk::DEALS, him, o);
                 let mut out = vec![format!("Agreed: {}.", folk::plain(&o.words))];
                 out.extend(a.done.iter().cloned());
                 out.extend(talk::recruit::real(w, him, &a));
+                // His number to commit today: he commits on your confirm
+                // (recruit negotiation, items 2 and 5).
+                out.extend(talk::recruit::commit_on_offer(w, him));
+                // Committed (on the money's own check or here), he has
+                // nothing left to get back to you on.
+                if talk::recruit::committed_to_you(w, him) {
+                    for x in &mut out {
+                        if let Some(k) = x.find(" He'll get back to you by ") {
+                            let end = x[k + 1..].find(". ").map_or(x.len(), |e| k + 1 + e + 1);
+                            x.replace_range(k..end, "");
+                        }
+                    }
+                }
                 out
             }
             _ => vec!["They've thought better of it: it's off the table.".into()],
@@ -1025,6 +1084,10 @@ mod dodge_tests;
 #[cfg(test)]
 #[path = "leverage_recruit_tests.rs"]
 mod leverage_recruit_tests;
+
+#[cfg(test)]
+#[path = "offer_flow_tests.rs"]
+mod offer_flow_tests;
 
 #[cfg(test)]
 #[path = "speaker_tests.rs"]

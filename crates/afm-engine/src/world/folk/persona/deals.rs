@@ -40,6 +40,7 @@ use crate::world::folk::promise::{self, Terms};
 use crate::world::folk::talks::{self, PromiseKind};
 use crate::world::folk::usage::{self, Usage};
 use crate::world::folk::{Team, case};
+use crate::world::front_office::offer_read::{self, Band, OfferRead};
 use crate::world::{Stage, World};
 
 /// A college player leaning past this is a leaver (`talks.rs` reads the
@@ -659,6 +660,10 @@ impl Deals<'_> {
             Who::Other => self.other(w, him, &wants, offer),
         };
         match verdict {
+            // A recruit's yes on an offer that is his number to commit today
+            // comes the same day (recruit negotiation, item 2): only an
+            // offer short of it is one his family talks over.
+            Weighed::Yes if may_wait && matches!(who, Who::Recruit(i, j) if commits_on(w, i, j, offer)) => Weighed::Yes,
             Weighed::Yes if may_wait => takes_time(w, who, offer).map_or(Weighed::Yes, Weighed::Later),
             v => v,
         }
@@ -715,35 +720,40 @@ impl Deals<'_> {
         }
     }
 
-    /// A recruit: your appeal with the deal against his best other school.
+    /// A recruit: your appeal with the deal against his best other school
+    /// (`offer_read`, recruit negotiation): yes when it leads his list (a
+    /// sole offer always does: nobody else is after him), whether or not
+    /// it is his number to commit today; a lowball only far under a real
+    /// rival's money while you're behind; else his counter, the money that
+    /// would put you in front.
     fn recruit(&self, w: &World, i: usize, j: usize, wants: &[Want], offer: &Offer) -> Weighed {
         let who = Who::Recruit(i, j);
         let p = &w.people[i];
         if p.cal.signed.is_some_and(|s| s.program != j) {
             return Weighed::No;
         }
-        let best = best_school(w, i, j);
-        let lift = self.recruit_lift(w, who, offer);
-        let yours = |money: Option<f64>| crate::world::recruiting::appeal(w, i, j, money) + lift;
+        let lift = recruit_lift(w, who, offer);
+        let read = |m: Option<f64>| offer_read::read(w, i, j, m, lift);
         let money = offer_money(offer);
-        let mine = yours(money);
-        let Some((other, bar)) = best else { return Weighed::Yes };
+        let Some(r) = read(money) else { return Weighed::No };
         // A pressing deadline moves his bar: down for a modest kid, up for
         // a big ego.
         let squeeze = if pressing(w, offer) { DEADLINE_APPEAL * z(w, i, Trait::Ego) } else { 0.0 };
-        let bar = bar + RECRUIT_MARGIN + squeeze;
-        if mine >= bar {
+        let margin = RECRUIT_MARGIN + squeeze;
+        if r.leads(margin) {
             return Weighed::Yes;
         }
         // A money number far under his best school's, when money matters
-        // to his camp.
+        // to his camp: only ever with a real rival, and only while you're
+        // behind (the rest of your school counts first).
         let money_care = crate::world::folk::claims::group_cares(p, crate::world::folk::pulls::deciding_ear(w, i))
             [Group::Money as usize];
-        if let Some(x) = money {
-            let theirs = crate::world::recruiting::offer_money(w, other, i);
-            if money_care >= 1.0 && theirs > 0.0 && x < RECRUIT_LOWBALL * theirs {
-                return Weighed::Lowball;
-            }
+        if let Some(x) = money
+            && money_care >= 1.0
+            && r.next_money > 0.0
+            && x < RECRUIT_LOWBALL * r.next_money
+        {
+            return Weighed::Lowball;
         }
         // The money that would close it, up to the most the market would
         // pay him: the best top bid of the schools that want him, yours
@@ -752,22 +762,15 @@ impl Deals<'_> {
         // closes the gap. A true point about his film or his place
         // (negotiation item 7) takes your own bid out of the cap: his
         // other offers' read of him is the market's.
-        let theirs = p
-            .cal
-            .offers
-            .iter()
-            .filter(|&&k| k != j)
-            .map(|&k| crate::world::recruiting::recruit_top(w, k, i))
-            .fold(0.0, f64::max);
-        let own_top = crate::world::recruiting::recruit_top(w, j, i);
         let landed = super::negotiate::points::recruit_landed(w, p.player.id) || offer.argued > 0.0;
-        let top = if landed && theirs > 0.0 { theirs } else { theirs.max(own_top) };
+        let top = market_top(w, i, j, landed);
         let base = money.unwrap_or_else(|| crate::world::recruiting::offer_money(w, j, i)).min(top);
-        let need = if yours(Some(top)) >= bar && money_care > 0.0 {
+        let leads_at = |m: f64| read(Some(m)).is_some_and(|r| r.leads(margin));
+        let need = if money_care > 0.0 && leads_at(top) {
             let (mut lo, mut hi) = (base, top);
             for _ in 0..24 {
                 let mid = 0.5 * (lo + hi);
-                if yours(Some(mid)) >= bar { hi = mid } else { lo = mid }
+                if leads_at(mid) { hi = mid } else { lo = mid }
             }
             let ask = (hi / 1000.0).ceil() * 1000.0;
             Some(anchored(w, Them::Player(p.player.id), ask).max(ask).min(top.max(ask)))
@@ -778,27 +781,6 @@ impl Deals<'_> {
             Some(c) if need.is_some() || c.gives.iter().all(|g| !matches!(g, Give::Money(_))) => Weighed::Counter(c),
             _ => Weighed::No,
         }
-    }
-
-    /// What a recruit's non-money gives add to your appeal: each as a case
-    /// point by how much his camp cares, capped as a case is.
-    fn recruit_lift(&self, w: &World, who: Who, offer: &Offer) -> f64 {
-        let Who::Recruit(i, _) = who else { return 0.0 };
-        let care = crate::world::folk::claims::group_cares(&w.people[i], crate::world::folk::pulls::deciding_ear(w, i));
-        let group = |k: WantKind| match k {
-            WantKind::Role => Some(Group::PlayingTime),
-            WantKind::Academics | WantKind::Development => Some(Group::School),
-            WantKind::Place => Some(Group::Home),
-            WantKind::Family | WantKind::Friends => Some(Group::People),
-            WantKind::Career | WantKind::Name => Some(Group::League),
-            WantKind::Winning => Some(Group::Winning),
-            _ => None,
-        };
-        let lift: f64 = met(w, who, offer, money_bar(w, who))
-            .iter()
-            .filter_map(|(k, x)| group(*k).map(|g| GIVE_APPEAL * care[g as usize] as f64 * x))
-            .sum();
-        lift.min(case::CASE_TOP as f64)
     }
 
     /// Your own player: what the deal takes off his lean to leave.
@@ -873,6 +855,182 @@ impl Deals<'_> {
             counter_for(w, Who::Other, wants, offer, None).map_or(Weighed::No, Weighed::Counter)
         }
     }
+}
+
+/// The most the market would pay a recruit or a transfer, his number's
+/// top: a recruit's best top bid among the schools that want him, yours
+/// too unless a true point about him has landed (then his other offers'
+/// read of him is the market's); a transfer's best money in his race.
+fn market_top(w: &World, i: usize, j: usize, landed: bool) -> f64 {
+    let p = &w.people[i];
+    if offer_read::is_transfer(w, i) {
+        let race = crate::world::recruiting::portal_race_at(w, i, j, None);
+        let theirs = race.iter().filter(|r| r.0 != j).map(|r| r.2).fold(0.0, f64::max);
+        let own = race.iter().find(|r| r.0 == j).map_or(0.0, |r| r.2);
+        return if landed && theirs > 0.0 { theirs } else { theirs.max(own) };
+    }
+    let theirs = p
+        .cal
+        .offers
+        .iter()
+        .filter(|&&k| k != j)
+        .map(|&k| crate::world::recruiting::recruit_top(w, k, i))
+        .fold(0.0, f64::max);
+    let own_top = crate::world::recruiting::recruit_top(w, j, i);
+    if landed && theirs > 0.0 { theirs } else { theirs.max(own_top) }
+}
+
+/// Where an offer stands with a recruit or a transfer you recruit, its
+/// gives counted (`offer_read`): None for anyone else, or a transfer whose
+/// race you aren't in.
+pub fn offer_stands(w: &World, him: Them, offer: &Offer) -> Option<(usize, OfferRead)> {
+    let who = who(w, him);
+    let Who::Recruit(i, j) = who else { return None };
+    let lift = recruit_lift(w, who, offer);
+    offer_read::read(w, i, j, offer_money(offer), lift).map(|r| (i, r))
+}
+
+/// Whether an offer is his number to commit to you today.
+fn commits_on(w: &World, i: usize, j: usize, offer: &Offer) -> bool {
+    let lift = recruit_lift(w, Who::Recruit(i, j), offer);
+    offer_read::read(w, i, j, offer_money(offer), lift).is_some_and(|r| r.commits())
+}
+
+/// A raise past this much a year rounds his number up to this step; under
+/// it, to `SMALL_STEP`. Proposed, not confirmed.
+pub const BIG_MONEY: f64 = 100_000.0;
+pub const BIG_STEP: f64 = 25_000.0;
+pub const SMALL_STEP: f64 = 5_000.0;
+
+/// What would bring a recruit to commit to you today (recruit negotiation,
+/// item 5), as the game weighs it: the cheapest things first, an official
+/// visit he hasn't taken, then a promise he'll play early when playing
+/// time weighs with his camp, and money only when those leave him short
+/// and money weighs at all. His number is the least money that does it
+/// with those, rounded up, never below it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CommitPath {
+    /// Where the offer stands now.
+    pub read: OfferRead,
+    /// Your staff's band for it.
+    pub band: Band,
+    /// An official visit would help, and one is open to him.
+    pub visit: bool,
+    /// A promise he'll play early would help.
+    pub role: bool,
+    /// Money is part of what's missing.
+    pub money_short: bool,
+    /// His number with the visit and the promise, rounded up (None: money
+    /// isn't missing, or no money up to his position's top would do it).
+    pub money: Option<f64>,
+    /// What's named gets him there.
+    pub reachable: bool,
+}
+
+/// [`CommitPath`] for an offer (`Offer::default()` for none): None for
+/// anyone but a recruit or a transfer you recruit.
+pub fn commit_path(w: &World, him: Them, offer: &Offer) -> Option<CommitPath> {
+    let who = who(w, him);
+    let Who::Recruit(i, j) = who else { return None };
+    let p = &w.people[i];
+    let lift = recruit_lift(w, who, offer);
+    let money = offer_money(offer);
+    let read = offer_read::read(w, i, j, money, lift)?;
+    let (band, _) = offer_read::staff_read(w, i, &read);
+    let mut path =
+        CommitPath { read, band, visit: false, role: false, money_short: false, money: None, reachable: true };
+    if read.commits() {
+        return Some(path);
+    }
+    let transfer = read.transfer;
+    let care = crate::world::folk::claims::group_cares(p, crate::world::folk::pulls::deciding_ear(w, i));
+    let reaches = |m: Option<f64>, extra: f64| offer_read::read(w, i, j, m, lift + extra).is_some_and(|r| r.commits());
+    let mut extra = 0.0;
+    // His official visit, while one is open to him.
+    let visited = if transfer {
+        crate::world::front_office::portal::visit_dates(
+            w,
+            p.player.id,
+            crate::world::front_office::college::VisitKind::Official,
+        )
+        .is_empty()
+    } else {
+        p.cal.visits.iter().any(|v| v.0 == j && v.2 == crate::world::Visit::Official)
+            || crate::world::front_office::college::visit_dates(
+                w,
+                p.player.id,
+                crate::world::front_office::college::VisitKind::Official,
+            )
+            .is_empty()
+    };
+    if !visited {
+        path.visit = true;
+        extra += if transfer {
+            crate::world::recruiting::OFFICIAL_PULL
+        } else {
+            crate::world::recruiting::official_lift(w, i, j)
+        };
+        if reaches(money, extra) {
+            return Some(path);
+        }
+    }
+    // A promise he'll play early, when playing time weighs with his camp and
+    // none is on his case yet.
+    let promised = offer.gives.iter().any(|g| matches!(g, Give::Role(_) | Give::NoRedshirt))
+        || (!transfer && crate::world::folk::case::of(p, j).is_some_and(|c| c.promise != 0));
+    if care[Group::PlayingTime as usize] > 0.0 && !promised {
+        let mut more = offer.clone();
+        more.gives.push(Give::Role(1));
+        let add = recruit_lift(w, who, &more) - lift;
+        if add > 1e-4 {
+            path.role = true;
+            extra += add;
+            if reaches(money, extra) {
+                return Some(path);
+            }
+        }
+    }
+    // Money, last, when it weighs with his camp at all (the NIL era only).
+    if care[Group::Money as usize] <= 0.0 || !crate::world::ncaa::nil_era(w.year) {
+        path.reachable = false;
+        return Some(path);
+    }
+    path.money_short = true;
+    let cap = crate::world::ncaa::position_nil_max(p.player.position);
+    let from = money.unwrap_or(0.0);
+    if from >= cap || !reaches(Some(cap), extra) {
+        path.reachable = false;
+        return Some(path);
+    }
+    let (mut lo, mut hi) = (from, cap);
+    for _ in 0..24 {
+        let mid = 0.5 * (lo + hi);
+        if reaches(Some(mid), extra) { hi = mid } else { lo = mid }
+    }
+    let step = if hi >= BIG_MONEY { BIG_STEP } else { SMALL_STEP };
+    path.money = Some(((hi / step).ceil() * step).min(cap.max(hi)));
+    Some(path)
+}
+
+/// What a recruit's non-money gives add to your appeal: each as a case
+/// point by how much his camp cares, capped as a case is.
+fn recruit_lift(w: &World, who: Who, offer: &Offer) -> f64 {
+    let Who::Recruit(i, _) = who else { return 0.0 };
+    let care = crate::world::folk::claims::group_cares(&w.people[i], crate::world::folk::pulls::deciding_ear(w, i));
+    let group = |k: WantKind| match k {
+        WantKind::Role => Some(Group::PlayingTime),
+        WantKind::Academics | WantKind::Development => Some(Group::School),
+        WantKind::Place => Some(Group::Home),
+        WantKind::Family | WantKind::Friends => Some(Group::People),
+        WantKind::Career | WantKind::Name => Some(Group::League),
+        WantKind::Winning => Some(Group::Winning),
+        _ => None,
+    };
+    let lift: f64 = met(w, who, offer, money_bar(w, who))
+        .iter()
+        .filter_map(|(k, x)| group(*k).map(|g| GIVE_APPEAL * care[g as usize] as f64 * x))
+        .sum();
+    lift.min(case::CASE_TOP as f64)
 }
 
 /// The best other school on his list, with its appeal: the schools that
@@ -1018,6 +1176,11 @@ fn upset_on_the_day(w: &mut World, him: Them, offer: &Offer, weighed: &Weighed) 
 /// an answer he owes you when he took time.
 pub fn offered(w: &mut World, him: Them, offer: &Offer, weighed: &Weighed) {
     upset_on_the_day(w, him, offer, weighed);
+    // A recruit's best other school now, to hear of a rival's move.
+    let next = match (weighed, who(w, him)) {
+        (Weighed::Later(_), Who::Recruit(i, j)) => rival_now(w, i, j),
+        _ => None,
+    };
     // A round of haggling kept (talk replies item 15).
     super::office::deals::haggled(w, him, offer, weighed);
     own_haggled(w, him, offer, weighed);
@@ -1030,10 +1193,28 @@ pub fn offered(w: &mut World, him: Them, offer: &Offer, weighed: &Weighed) {
         }
     }
     if let Weighed::Later(by) = weighed {
+        // A raise while they decide replaces the first number, and keeps
+        // the day they said they'd answer by (recruit negotiation, item 3).
+        let by = m.owed.iter().find(|o| o.with == him && o.by > today).map_or(*by, |o| o.by.min(*by));
         m.owed.retain(|o| o.with != him);
-        m.owed.push(Owed { with: him, made: today, by: *by, offer: offer.clone() });
+        m.owed.push(Owed { with: him, made: today, by, offer: offer.clone(), next, warned: false });
     }
 }
+
+/// A recruit's best other school today and what it means to him (his
+/// race without you).
+pub fn rival_now(w: &World, i: usize, j: usize) -> Option<(usize, f64)> {
+    if offer_read::is_transfer(w, i) {
+        let race = crate::world::recruiting::portal_race_at(w, i, j, None);
+        return race.iter().filter(|r| r.0 != j).map(|r| (r.0, r.1)).max_by(|x, y| x.1.total_cmp(&y.1));
+    }
+    best_school(w, i, j)
+}
+
+/// A rival moved when its school is a new one, or it means this much more
+/// to him in appeal points than when you left your offer with his family
+/// (about half an official visit). Proposed, not confirmed.
+pub const RIVAL_MOVE: f64 = 0.01;
 
 /// The answers owed today: each weighed again now, with his decider's or
 /// his agent's say had, and taken off the list.
