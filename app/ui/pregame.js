@@ -51,22 +51,55 @@ function onlineInfo(o) {
   const yt = /(\d+) years? of history/.exec(t);
   const years = n[3] ? +n[3] : yt ? +yt[1] : 30;
   const g = /\(game ([0-9a-f]+)\)/.exec(t);
-  return { name: plainName(+n[1], years, !!n[4]), start: +n[1], seed: n[2], years, game: g ? g[1] : "", jan: /-jan\d{4}/.test(o.name) };
+  return { name: plainName(+n[1], years, !!n[4]), start: +n[1], seed: n[2], years, game: g ? g[1] : "", jan: /-jan\d{4}/.test(o.name), summer: SUMMER_NAME.test(o.name) };
 }
-// A whole world is the standard 30 years of history; a shorter one is a test.
-const FULL_YEARS = 30;
+// A whole world's history starts in 1996: 30 years before a 2026 world's
+// first season, 29 before a summer 2025 world's (summer start lane SS1). A
+// world whose history starts later is a test.
+const FIRST_HISTORY = 1996;
 const worldYears = (x) => { const w = x && x.card && x.card.world, m = x && x.meta; return w ? w.history_years : m ? m.history_years : 0; };
-// The world to take: the newest full world in the library that opens in this
-// game (its header reads), real names first, else the newest full one on the
-// worlds page.
-function recommended(worlds, online) {
+const isFull = (x) => !!(x && x.meta && x.meta.start_year - worldYears(x) <= FIRST_HISTORY);
+const isFullOnline = (i) => !!(i.start && i.start - i.years <= FIRST_HISTORY);
+// The summer start (Cain 2026-12-18, summer-start.md question 5, the
+// default): a world played on to three weeks before fall camp of its first
+// season, which `afm_dated takeover` names `...-takeover`.
+const SUMMER_NAME = /-takeover$/;
+const isSummerWorld = (x) => !!(x && SUMMER_NAME.test(x.name || ""));
+// Which start a library world gives: summer (the summer start), jan1 (it
+// stands on 1 January), feb9 (the morning after the Super Bowl, which can
+// also play on to 1 January), or dated (a test world played on to another
+// day: a career starts that morning).
+function startKind(x) {
+  if (!x) return null;
+  if (isSummerWorld(x)) return "summer";
+  if (isJan1World(x)) return "jan1";
+  const d = worldDay(x);
+  return !d || d.m === 2 ? "feb9" : "dated";
+}
+const newestFirst = (list) => {
   const stamp = (x) => String((x.meta && x.meta.written) || "").replace(" UTC", "");
-  const full = worlds.filter((x) => x.meta && worldYears(x) >= FULL_YEARS).sort((a, b) => stamp(b).localeCompare(stamp(a)));
-  const real = (x) => !(x.card && x.card.world && x.card.world.names === "fictional");
-  const mine = full.find(real) || full[0];
+  return list.slice().sort((a, b) => stamp(b).localeCompare(stamp(a)));
+};
+const realNames = (x) => !(x.card && x.card.world && x.card.world.names === "fictional");
+// The newest full world in the library of these start kinds, real names first.
+function libraryWorld(worlds, kinds) {
+  const list = newestFirst(worlds.filter((x) => isFull(x) && kinds.includes(startKind(x))));
+  return list.find(realNames) || list[0] || null;
+}
+// The world to take: the summer start first (it is the default), from the
+// library, else from the worlds page; then the newest full world for the
+// 1 January start, in the library, else on the worlds page. A world in the
+// library is one that opens in this game (its header reads).
+function recommended(worlds, online) {
+  const up = (online || []).filter((o) => isFullOnline(onlineInfo(o)));
+  const summer = libraryWorld(worlds, ["summer"]);
+  if (summer) return { path: summer.path };
+  const upSummer = up.find((o) => onlineInfo(o).summer);
+  if (upSummer) return { tag: upSummer.tag };
+  const mine = libraryWorld(worlds, ["jan1", "feb9"]);
   if (mine) return { path: mine.path };
-  const up = (online || []).find((o) => onlineInfo(o).years >= FULL_YEARS);
-  return up ? { tag: up.tag } : null;
+  const other = up.find((o) => !/-(spring|summer|season)$/.test(o.name || ""));
+  return other ? { tag: other.tag } : null;
 }
 // The Jan 1 start (Cain 2026-11-08): a world stands on Jan 1 (built so or
 // played on), or on the morning after the Super Bowl. A file's day is ISO.
@@ -366,7 +399,7 @@ async function stepWorld(st) {
     const w = x.card && x.card.world, m = x.meta || {};
     const jan = isJan1World(x);
     const base = jan ? worlds.find((o) => x.name === `${o.name}-jan${(worldYear(o) || 0) + 1}`) : null;
-    const tag = (rec && rec.path === x.path ? recTag : "") + (jan ? ` <span class="pg-tag">${base ? "PLAYED ON" : "1 JAN"}</span>` : "");
+    const tag = (rec && rec.path === x.path ? recTag : "") + (isSummerWorld(x) ? ` <span class="pg-tag">SUMMER ${worldYear(x) || ""}</span>` : jan ? ` <span class="pg-tag">${base ? "PLAYED ON" : "1 JAN"}</span>` : "");
     const detail = [w ? `Stands on ${w.starts}` : m.world_date ? `Stands on ${dateText(m.world_date)}` : "", m.seed != null ? `seed ${m.seed}` : "", m.commit ? `game ${String(m.commit).slice(0, 7)}` : "", size(x.mb), m.written ? `built ${builtText(m.written)}` : ""].filter(Boolean).join(" · ");
     return `<tr data-pg="pick-world" data-path="${esc(x.path)}" class="${x.path === st.world ? "on" : ""}">
       <td><b>${esc(worldName(x))}</b>${tag}<span class="pg-sub">${esc(detail)}</span></td><td><span class="pg-nb">${esc(w ? `${w.first}-${w.last}` : m.history_years ? yrs(m.history_years) : "")}</span></td>
@@ -378,7 +411,7 @@ async function stepWorld(st) {
     const i = onlineInfo(o);
     const what = o.newer ? "A newer build of a world in your library, made by the current game: downloading it replaces yours (your saves keep their own copy)." : "Ready-built on the worlds page: download it into your library.";
     const detail = [i.start ? `seed ${i.seed}` : "", i.game ? `game ${i.game}` : "", size(o.mb), o.date ? `built ${builtText(o.date)}` : ""].filter(Boolean).join(" · ");
-    const tag = (rec && rec.tag === o.tag ? recTag : "") + ` <span class="pg-tag">${o.newer ? "NEWER BUILD" : "ONLINE"}</span>` + (i.jan ? ' <span class="pg-tag">1 JAN</span>' : "");
+    const tag = (rec && rec.tag === o.tag ? recTag : "") + ` <span class="pg-tag">${o.newer ? "NEWER BUILD" : "ONLINE"}</span>` + (i.summer ? ` <span class="pg-tag">SUMMER ${i.start}</span>` : i.jan ? ' <span class="pg-tag">1 JAN</span>' : "");
     const seasons = i.start && i.years ? `${i.start - i.years}-${i.start - 1}` : "";
     rows.push(`<tr><td><b>${esc(i.name)}</b>${tag}<span class="pg-sub">${esc(detail)}</span></td><td><span class="pg-nb">${esc(seasons)}</span></td><td colspan="2" class="pg-dim">${what}</td><td class="num"><button class="pg-btn s" data-pg="download" data-tag="${esc(o.tag)}">${o.newer ? "Update" : "Download"}</button></td></tr>`);
   }
@@ -391,28 +424,53 @@ async function stepWorld(st) {
   const progress = job ? buildPanel(job) : "";
   const offline = !PG.online && PG.offline ? stEmpty(`title="${esc(PG.offline)}"`, "The worlds to download can't be listed right now, so only the worlds on this computer show.") : "";
   const names = wc ? wc.names : st.world === "test" && S.status && S.status.names ? String(S.status.names).toLowerCase() : "real";
-  // When you start (the Jan 1 start): Jan 1, the day before the January
-  // portal, or the morning after the Super Bowl.
-  st.start ??= "jan1";
-  const selJan = isJan1World(sel), twin = sel && !selJan ? jan1Twin(worlds, sel) : null;
+  // When you start: summer 2025 (the default, Cain 2026-12-18), 1 January,
+  // the day before the January portal, or the morning after the Super Bowl.
+  // A card for a start this world can't give takes the library's world that
+  // gives it, when there is one.
+  st.start ??= "summer";
+  const kind = st.world === "test" ? null : startKind(sel);
+  const start = startFor(st, sel);
+  const twin = kind === "feb9" ? jan1Twin(worlds, sel) : null;
   const yr = worldYear(sel);
-  const janDay = selJan ? (wc ? wc.starts : jan1Text(yr || 2027)) : yr ? jan1Text(yr + 1) : "1 January";
-  const start = st.world === "test" || !sel ? null : selJan ? "jan1" : st.start;
-  const playOn = !!(sel && !selJan && start === "jan1" && !twin);
-  const janNote = selJan ? "This world stands on 1 January: every career from it starts that morning."
+  const selDay = wc ? wc.starts : sel && sel.meta ? dateText(sel.meta.world_date) : "";
+  const summerLib = kind === "summer" ? sel : libraryWorld(worlds, ["summer"]);
+  const summerUp = summerLib ? null : online.find((o) => onlineInfo(o).summer && isFullOnline(onlineInfo(o)));
+  const janLib = kind === "jan1" || kind === "feb9" ? sel : libraryWorld(worlds, ["jan1", "feb9"]);
+  const janLibJan = !!janLib && startKind(janLib) === "jan1";
+  const janYear = janLib ? (janLibJan ? worldYear(janLib) : (worldYear(janLib) || 2026) + 1) : 2026;
+  const janDay = !janLib ? "1 January" : janLibJan ? (janLib === sel && wc ? wc.starts : jan1Text(janYear)) : jan1Text(janYear);
+  const summerYear = summerLib ? worldYear(summerLib) : summerUp ? onlineInfo(summerUp).start : 2025;
+  const playOn = kind === "feb9" && start === "jan1" && !twin;
+  const summerNote = kind === "summer" ? `This world stands on ${selDay}: every career from it starts that morning.`
+    : summerLib ? `Takes ${worldTitle(summerLib)} (seed ${summerLib.meta.seed}) from your library.`
+    : summerUp ? "Download the summer world in the list above first."
+    : "Your library has no summer world yet.";
+  const janNote = kind === "jan1" ? "This world stands on 1 January: every career from it starts that morning."
     : twin ? `Played on once already: your career starts at once from ${worldTitle(twin)}, ${janDay}.`
-    : `This world plays on to ${janDay} once, about 10 to 15 minutes, and stays in your library as its own world.`;
+    : kind === "feb9" ? `This world plays on to ${janDay} once, about 10 to 15 minutes, and stays in your library as its own world.`
+    : janLib ? `Takes ${worldTitle(janLib)} (seed ${janLib.meta.seed}) from your library${janLibJan ? "" : ` and plays it on to ${janDay} once, about 10 to 15 minutes`}.`
+    : "Your library has no world for it yet.";
+  const card = (v, on, title, text, note, opts = {}) => `<button class="pg-startc ${on ? "on" : ""}" data-pg="pick-start" data-v="${v}"${opts.path ? ` data-path="${esc(opts.path)}"` : ""} aria-pressed="${on}" ${opts.off ? "disabled" : ""}><b>${esc(title)}</b>
+          <span>${esc(text)}</span>
+          <em>${esc(note)}</em></button>`;
+  const cards = kind === "dated"
+    ? card("here", true, `${selDay} · as the world stands`, "A test world played on to a day of its own, to try the game past January. You take the job that morning.", "Every career from this world starts that morning.")
+    : [
+      card("summer", start === "summer", `Summer ${summerYear} · before fall camp`,
+        `The head coach is gone after spring ball, and you take over in mid-July, three weeks before fall camp, with the roster set for the season. Two weeks of welcome meetings, then camp and the ${summerYear} season are yours, so your first winter comes with a season of your own behind you.`,
+        summerNote, { off: !summerLib, path: kind !== "summer" && summerLib ? summerLib.path : "" }),
+      card("jan1", start === "jan1", "1 January · before the portal",
+        "You take the job the day before the January window. 1 and 2 January are your welcome meetings: keep or let go the old staff, hire yours, meet the team, then the flight risks, your signees and the portal. A team still in the playoff plays its last games under an interim; you run everything else.",
+        janNote, { off: !janLib, path: janLib && janLib !== sel ? janLib.path : "" }),
+      card("feb9", start === "feb9", "9 February · after signing day",
+        "The morning after the Super Bowl. The class is signed and the January window is shut: you start from the roster the last staff left. Your meetings spread over two weeks.",
+        kind === "feb9" ? "Starts at once on this world." : kind === "jan1" ? "This world is past it." : "Pick a world that stands after signing day.", { off: kind !== "feb9" }),
+    ].join("");
   const startPanel = start ? `<div class="pg-panel pg-start"><div class="pg-ph"><span>When you start</span></div>
-      <div class="pg-starts">
-        <button class="pg-startc ${start === "jan1" ? "on" : ""}" data-pg="pick-start" data-v="jan1" aria-pressed="${start === "jan1"}"><b>1 January · before the portal</b>
-          <span>You take the job the day before the January window. 1 and 2 January are your welcome meetings: keep or let go the old staff, hire yours, meet the team, then the flight risks, your signees and the portal. A team still in the playoff plays its last games under an interim; you run everything else.</span>
-          <em>${esc(janNote)}</em></button>
-        <button class="pg-startc ${start === "feb9" ? "on" : ""}" data-pg="pick-start" data-v="feb9" aria-pressed="${start === "feb9"}" ${selJan ? "disabled" : ""}><b>9 February · after signing day</b>
-          <span>The morning after the Super Bowl. The class is signed and the January window is shut: you start from the roster the last staff left. Your meetings spread over two weeks.</span>
-          <em>${selJan ? "This world is past it." : "Starts at once on this world."}</em></button>
-      </div></div>` : "";
-  const startsOn = start === "jan1" ? janDay : wc ? wc.starts : sel && sel.meta ? dateText(sel.meta.world_date) : "";
-  const firstSeason = start === "jan1" ? (selJan ? yr : (yr || 2026) + 1) : yr;
+      <div class="pg-starts">${cards}</div></div>` : "";
+  const startsOn = start === "jan1" ? janDay : selDay;
+  const firstSeason = start === "jan1" ? (kind === "jan1" ? yr : (yr || 2026) + 1) : yr;
   const body = `<div class="pg-body"><div class="pg-col">
       <div class="pg-panel"><div class="pg-ph"><span>World library <small>· ${worlds.length} world${worlds.length === 1 ? "" : "s"}</small></span>
         <span class="pg-acts">${isMac() ? '<button class="pg-btn s" data-pg="import">Import a world folder…</button><button class="pg-btn s" data-pg="import" data-file="1">Import a world file…</button>' : '<button class="pg-btn s" data-pg="import">Import from a path…</button>'}<button class="pg-btn s" data-pg="build">Build a new world</button></span></div>
@@ -433,7 +491,8 @@ async function stepWorld(st) {
         <div class="pg-kv"><span>World</span><span>${esc(st.world === "test" ? "Test world" : sel ? `${worldTitle(sel)} · seed ${sel.meta ? sel.meta.seed : ""}` : "-")}</span><span>Names</span><span>${names === "real" ? "Real names" : "Fictional names"}</span>
         ${start ? `<span>You start</span><span>${esc(startsOn)}</span><span>Your first season</span><span>${esc(firstSeason || "")}</span>` : ""}
         <span>You</span><span class="pg-dim">step 2</span><span>Background</span><span class="pg-dim">step 3</span><span>Job</span><span class="pg-dim">step 6</span></div>
-        ${start === "jan1" ? '<p class="pg-note">A college team still in the playoff on 1 January plays its last games under an interim head coach. You run everything else from day one.</p>' : ""}</div>
+        ${start === "jan1" ? '<p class="pg-note">A college team still in the playoff on 1 January plays its last games under an interim head coach. You run everything else from day one.</p>' : ""}
+        ${start === "summer" && yr ? `<p class="pg-note">Your first winter is 1 January ${yr + 1}, with the ${yr} season behind you.</p>` : ""}</div>
     </aside></div>`;
   return setupPage(st, {
     title: "Choose your world",
@@ -1297,6 +1356,15 @@ async function stepGround(st) {
 }
 
 // ---------- actions ----------
+// The start a world gives for your pick (stepWorld's cards): a summer world
+// gives only the summer start, a Jan 1 world only 1 January, a world after
+// signing day 1 January (played on) or 9 February, a dated test world its
+// own morning. None for the test world.
+function startFor(st, sel) {
+  const kind = st.world === "test" ? null : startKind(sel);
+  if (kind === "feb9") return st.start === "feb9" ? "feb9" : "jan1";
+  return kind === "dated" ? "here" : kind;
+}
 // Leaving the World step (Next or a step chip). The Jan 1 start on a world
 // that stands on Feb 9 takes its Jan 1 twin when the library has it, else
 // plays it on once first and goes on when that is done (watchBuild).
@@ -1313,7 +1381,7 @@ async function worldForStart(st) {
   }
   const wl = (PG.lib && PG.lib.worlds) || [];
   const sel = wl.find((x) => x.path === st.world);
-  if (sel && !isJan1World(sel) && (st.start ?? "jan1") === "jan1") {
+  if (sel && startKind(sel) === "feb9" && startFor(st, sel) === "jan1") {
     const twin = jan1Twin(wl, sel);
     if (twin) st.world = twin.path;
     else {
@@ -1488,7 +1556,7 @@ document.addEventListener("click", async (ev) => {
         break;
       }
       case "pick-world": st.world = d.path; render(); break;
-      case "pick-start": st.start = d.v; render(); break;
+      case "pick-start": st.start = d.v; if (d.path) st.world = d.path; render(); break;
       case "delete-world": {
         const w = st && PG.lib && PG.lib.worlds.find((x) => x.path === st.world);
         if (!w) break;

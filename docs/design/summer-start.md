@@ -1,6 +1,6 @@
 # The summer start (the rebrand patch)
 
-Design only, 2026-12-18 with Cain (thread "Design the summer-start rebrand"). Cain agreed to all thirteen questions on 2026-12-18 (section 6). Sizes the build picks are proposed, not confirmed. SS1 built 2026-12-19 (section 7); the rest not built. Cain is still adding start changes, so this file may grow.
+Design only, 2026-12-18 with Cain (thread "Design the summer-start rebrand"). Cain agreed to all thirteen questions on 2026-12-18 (section 6). Sizes the build picks are proposed, not confirmed. SS1 built 2026-12-19 (section 7), and the World step's Summer 2025 default the same day (section 8); the rest not built. Cain is still adding start changes, so this file may grow.
 
 ## Cain's words
 
@@ -108,4 +108,12 @@ What item 2 adds to the build: the interim tag on your job, the athletic directo
 - **The start day.** `afm_dated <world> takeover <out>` plays it on with the game's own day step to `fall_camp` minus 21 days (`TAKEOVER_LEAD`, question 3) and writes `world-2025-seed<N>-29y-takeover.afmworld` with its card and tallies.
 - **On GitHub.** Build a world has a `start` input; Dated worlds has the `takeover` kind, and its smoke job builds a small 2025 world for it.
 - **Seeds.** 653, 659 and 661, new (proposed, not confirmed).
-- **Left for later lanes.** The old coach still holds the job on the start day (SS2 makes his exit). The World step's "Summer 2025" default (question 5) is not built: the World step reads a 29-year world as a test world (`app/ui/pregame.js`, `FULL_YEARS`).
+- **Left for later lanes.** The old coach still holds the job on the start day (SS2 makes his exit).
+
+## 8. The World step's Summer 2025 default (question 5, built 2026-12-19)
+
+- **The default.** The World step's "When you start" panel opens on "Summer 2025 · before fall camp", beside "1 January · before the portal" and "9 February · after signing day" (`app/ui/pregame.js`, `stepWorld`).
+- **Which world gives which start.** A summer world (`afm_dated takeover`'s `...-takeover` file, SUMMER 2025 in the list) gives only the summer start, a 1 January world only 1 January, a world after signing day 1 January (played on once) or 9 February (`startKind`, `startFor`). A card for a start the picked world can't give takes the library's newest full world that gives it (`libraryWorld`), real names first; with none, it says so, or that the summer world on the worlds page needs downloading. A dated test world (spring, fall camp, week 1) shows only its own morning.
+- **Career worlds, not test worlds.** A world is full when its history starts in 1996 (`FIRST_HISTORY`), so the 29-year summer worlds count as the 30-year 2026 ones do. The recommended world is a summer world first (library, then the worlds page), then the newest full world for 1 January.
+- **Left for later lanes.** The summer card's words describe the takeover as SS2 will make it; until SS2, the old staff's seats follow today's rules (gap 1).
+
