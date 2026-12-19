@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1050", date: "19 Dec", title: "Bring player talks on the mind back to life",
+    notes: [
+      "Your players talk like people again in one-on-ones: they answer what you say, react to praise and news, and ask you things back.",
+      "A greeting gets a greeting, not a question about his role.",
+      "Praise for his family, news about starting or a hard word now lands, and you hear it in his answer.",
+      "Ask about his life and he stays on his life.",
+      "Quiet players still say little, but they answer you properly.",
+    ],
+  },
+  {
     v: "0.2.1048", date: "19 Dec", title: "World step: Summer 2025 is the default start",
     notes: [
       "New careers now start in the summer of 2025 by default, so your first winter comes with a season of your own behind you. The 1 January and 9 February starts are still there.",
