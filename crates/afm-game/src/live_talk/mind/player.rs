@@ -93,7 +93,7 @@ fn yours(w: &World, id: u32) -> bool {
 /// window, the names in his picture and your lines so far.
 pub fn frame(w: &World, id: u32, coach_lines: Vec<String>) -> Frame {
     let window = mp::portal_window(w);
-    let moves = folk::person(w, id).map_or_else(|| vec![Move::Ask], |i| mp::moves(w, i, window.as_ref()));
+    let moves = folk::person(w, id).map_or_else(Vec::new, |i| mp::moves(w, i, window.as_ref()));
     Frame {
         with: Them::Player(id),
         today: w.today,
@@ -143,8 +143,21 @@ pub fn picture(w: &World, id: u32, opening: &[String]) -> Picture {
     who_lines.extend(speech::habits(w, him, &you).into_iter().map(|x| format!("How you talk: {x}")));
     // His situation today: how he feels, where he stands, his hand.
     let mut sit = standing::words(w, him);
-    if let Some(l) = leverage::read(w, None, him) {
-        sit.extend(l.facts());
+    // His whole hand while his place is on the line or a window is his to
+    // act in; otherwise where he stands, with no case for a negotiation.
+    let deciding = mp::portal_window(w).is_some() && folk::person(w, id).is_some_and(|i| mp::can_move(w, i));
+    let lev = leverage::read(w, None, him);
+    let hand = deciding || lev.as_ref().is_some_and(|l| l.on_the_line);
+    if let Some(l) = lev.as_ref() {
+        sit.extend(l.picture_facts(deciding));
+    }
+    // A captain knows he is one; with his whole hand it is among the
+    // reasons each way.
+    let captain = folk::person(w, id)
+        .zip(folk::Team::seat(w))
+        .is_some_and(|(i, t)| afm_engine::world::folk::takeover::captains_of(w, t).contains(&i));
+    if captain && !hand {
+        sit.push("You're a captain: the room listens to you.".to_string());
     }
     if !opening.is_empty() {
         sit.push(format!("How this conversation began:\n{}", opening.join("\n")));
