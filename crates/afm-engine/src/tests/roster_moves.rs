@@ -20,7 +20,7 @@ fn your_program(w: &World) -> usize {
 
 #[test]
 fn a_walk_on_goes_on_scholarship_by_your_word() {
-    let mut w = seat("college");
+    let mut w = seat("scholarship");
     let p = your_program(&w);
     w.add_class_aged(19);
     let i = kids(&w, 1)[0];
@@ -49,7 +49,7 @@ fn a_walk_on_goes_on_scholarship_by_your_word() {
 
 #[test]
 fn your_tryout_brings_students_out_once_a_season() {
-    let mut w = seat("college");
+    let mut w = seat("scholarship");
     let p = your_program(&w);
     // Outside the window: no tryout.
     let (from, to) = walk_ons::window(&w);
@@ -97,7 +97,7 @@ fn your_tryout_brings_students_out_once_a_season() {
 
 #[test]
 fn an_unsigned_senior_still_looking_stays_recruitable() {
-    let mut w = seat("college");
+    let mut w = seat("scholarship");
     w.add_class_aged(18);
     let i = kids(&w, 1)[0];
     let sign_year = crate::world::recruiting::next_class(&w);
@@ -114,7 +114,7 @@ fn an_unsigned_senior_still_looking_stays_recruitable() {
 
 #[test]
 fn portal_entrants_follow_their_places_through_the_compact() {
-    let mut w = seat("college");
+    let mut w = seat("scholarship");
     w.portal_pending = vec![2, 5, 9];
     // 2 is dropped, 5 moves to 4, 9 to 7.
     let mut map: Vec<Option<usize>> = (0..12).map(Some).collect();
@@ -127,7 +127,7 @@ fn portal_entrants_follow_their_places_through_the_compact() {
 
 #[test]
 fn a_walk_on_role_counts_only_from_a_season_here() {
-    let mut w = seat("college");
+    let mut w = seat("scholarship");
     let p = your_program(&w);
     w.add_class_aged(19);
     let i = kids(&w, 1)[0];

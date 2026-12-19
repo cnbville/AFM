@@ -11,7 +11,7 @@ use crate::world::{Stage, World};
 
 /// Two of your players: one with seasons left, one about to be out.
 fn two_men() -> (World, usize, usize) {
-    let mut w = seat("college");
+    let mut w = seat("scholarship");
     let j = w.seat.and_then(|s| s.program).unwrap();
     w.add_class_aged(19);
     let year = w.year;

@@ -9,7 +9,7 @@ use super::legacy;
 
 /// A college seat with a roster small enough that the class has room.
 fn seat() -> (World, usize) {
-    let mut w = legacy::seat("college");
+    let mut w = legacy::seat("scholarship");
     let mine = w.seat.and_then(|s| s.program).unwrap();
     w.add_class_aged(19);
     w.programs[mine].roster.truncate(20);

@@ -13,7 +13,7 @@ use crate::world::{Stage, World};
 
 /// A player of yours with a fall camp lean: `role`, `seasons` played.
 fn yours(role: PlayingTime, seasons: u32) -> (World, usize) {
-    let mut w = seat("college");
+    let mut w = seat("scholarship");
     let p = w.seat.and_then(|s| s.program).unwrap();
     w.add_class_aged(19);
     let year = w.year;
