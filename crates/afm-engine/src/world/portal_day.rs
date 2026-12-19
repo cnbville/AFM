@@ -13,9 +13,9 @@
 //! Handing a talk to his position coach is the meeting's own hand-off.
 //!
 //! Real life: a head coach cannot see thirty-six men in a day, and the
-//! hours are the limit: who you see first is the decision. Six talks a day
-//! is `ask_first`'s own number, and the hours below were agreed by Cain
-//! (2026-12-03). The windows come from each era's rule book
+//! hours are the limit: who you see first is the decision. Six talks on the
+//! opening day is `ask_first`'s own number (three a day after it, Cain
+//! 2026-12-18), and the hours below were agreed by Cain (2026-12-03). The windows come from each era's rule book
 //! (`calendar::rules`); the eras with no window (before 2018, 2018-21's
 //! open portal) have no opening day. The AI's staffs run the day through
 //! the same functions: every one of their players decides on his own day

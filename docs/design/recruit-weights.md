@@ -73,6 +73,17 @@ The same reasons feed the portal (`portal_reasons`), your staff's case (`folk/ca
 
 Real from 247Sports' classes in `data/real-world/college_recruiting_classes.csv`. The bigger gap concentrates nothing: the world spreads five-stars a little wider than Cain's 15 to 17 in every arm, and one program over the real top class in every arm, before this lane too.
 
+## RW3 built (2026-12-18)
+
+`recruiting::home_ties`; how it works in `docs/reference/how-it-works/recruiting.md`, "Home ties". The root cause: the stay-home lean and the childhood team were added at full size for every boy, read only through how much home still pulls him as offers come in (`home_weight`), never through how much home matters to him. What the build picked under Cain's night proxy (proposed, not confirmed, until RW4 measures it):
+
+- **What scales them.** His decider's home want, the same want distance reads, with a family crisis's +0.15, over the typical decider's (0.152). The lean and the team are drawn as before (`World::draw_home_ties`); only what he carries of them changes.
+- **The curve.** Linear, as distance is: home last (about 0.05) carries a third, home first (0.25 and up) about 1.6 times or more. No cap: a family that wants him close and is rooted at home really does keep him there.
+- **The class as a whole.** The typical want is the class's mean, so the class carries the same ties on average and RW4 refits from today's shares. A rooted family (a parent deciding) leans both ways, so the in-state pull may rise a little; RW4 reads it.
+- **Transfers** read their own want the same way (their own wants average 0.127, so 0.83 of today's ties).
+- **Your coordinator's map** reads the typical kid's lean as he carries it (`ground/staff/pull.rs`).
+- **Screens.** The ties still sit in "the rest" of the reasons; RW6 puts them on the screen.
+
 ## RW5 built (2026-12-19)
 
 `claims/program.rs` (`position_coach`, `coordinator`, `seat_record`, the new point `Kind::Coordinator`), `world/room_read.rs` (`drafted`, `file_read`, `picks_read`); how it works in `docs/reference/how-it-works/recruiting.md`, "The file's coach grade". The root cause: the file graded the position coach on a flat count of every pick he ever coached at the spot plus a little a season, so a first-rounder and a seventh-rounder counted the same and a 20-year man piled up points; the coordinator had no line. Built under Cain's night proxy. What the build picked (proposed, not confirmed):

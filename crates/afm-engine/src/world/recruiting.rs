@@ -3494,8 +3494,26 @@ pub(crate) fn campus_miles(place: (f64, f64), prog: &Program) -> f64 {
 }
 
 /// How much a recruit leans toward the school he grew up cheering for
-/// (fix list 2.3). Proposed, not confirmed.
+/// (fix list 2.3), for a kid whose home want is typical ([`home_ties`]).
+/// Proposed, not confirmed.
 const CHILDHOOD_LEAN: f64 = 0.18;
+
+/// How much of his stay-home lean and his childhood team a recruit carries
+/// (recruit weights lane RW3, `docs/design/recruit-weights.md`, item 3):
+/// his decider's home want, with a family crisis's pull, against the
+/// typical decider's. Both ties are sized for the typical kid, so a kid who
+/// puts home last (about 0.05, a third of typical) carries a third of
+/// either, the family that wants him close (0.25 and up) nearly twice, and
+/// the class as a whole the same as before. Linear, as distance reads the
+/// same want. Proposed, not confirmed; lane RW4 refits home's sizes.
+pub(crate) fn home_ties(home_want: f64) -> f64 {
+    home_want.max(0.0) / TYPICAL_HOME_WANT
+}
+
+/// The typical decider's home want (`background::generate_family`: the
+/// kid's own share, about 0.127 on average, and a parent, grandparent or
+/// handler's agenda on top; 0.152 over 400,000 draws).
+const TYPICAL_HOME_WANT: f64 = 0.152;
 
 /// Where a recruit's read of a program's name stops growing (dynasty item
 /// 8, Cain 2026-10-29): every program at or above 85% of the old leader's
@@ -3719,12 +3737,14 @@ fn utility_fit(
     u += prog.pro_day as f64 * (0.6 + wants.development + path_w);
     // His own pull to stay in his state, and the team he grew up with
     // (fix list 2.2, 2.3; the lean is proposed, not confirmed), both fading
-    // as the country courts him (minor bug 89).
+    // as the country courts him (minor bug 89) and both as big as home is
+    // to whoever decides (lane RW3, [`home_ties`]).
+    let ties = home * home_ties(close_w);
     if prog.state == p.home_state {
-        u += home * p.stay_home;
+        u += ties * p.stay_home;
     }
     if p.childhood_team.map(usize::from) == Some(prog.id) {
-        u += home * CHILDHOOD_LEAN;
+        u += ties * CHILDHOOD_LEAN;
     }
     if p.family.older_brother_at == Some(prog.id) {
         u += if p.family.follows_brother { 0.15 } else { -0.05 };
@@ -8593,6 +8613,12 @@ pub(crate) fn intent_of(w: &World, id: u32) -> Option<(Date, f64)> {
 /// The lean event of a man who asked to leave and stayed after his talk.
 pub(crate) const STAYED: &str = "decided to stay after talking it over";
 
+/// Talks a day for the men who ask to see you about the portal beyond a
+/// window's opening day, whose own six hours are `portal_day::HOURS` (Cain
+/// 2026-12-18, "agreed to all", from a first week of 38 such talks at six a
+/// night; proposed, not confirmed).
+const ASKS_A_DAY_AFTER: usize = 3;
+
 /// Your program, when you are its head coach.
 fn talks_first(w: &World) -> Option<usize> {
     fo::program(w)
@@ -8601,7 +8627,8 @@ fn talks_first(w: &World) -> Option<usize> {
 /// Your players who want to leave ask to see you before they enter (Cain
 /// 2026-10-28: "players should contact me"). Up to six talks a day, the
 /// best first; one already on your calendar counts. Each decides the day
-/// after his talk at the earliest. Proposed, not confirmed: six a day.
+/// after his talk at the earliest. Proposed, not confirmed: six a day on a
+/// window's opening day (its six hours), [`ASKS_A_DAY_AFTER`] a day after.
 fn ask_first(w: &mut World, mut list: Vec<(usize, Date, i32, Why, f64)>) {
     // On a window's opening day every one of your men asks today, so the six
     // hours go to the men who mean most to the team (a starter before a
@@ -8637,7 +8664,14 @@ fn ask_first(w: &mut World, mut list: Vec<(usize, Date, i32, Why, f64)>) {
         let talk = match booked {
             Some(d) => d,
             None => {
-                let d = today.add(k as i32 / 6);
+                // The opening day's six hours first, then a few a day
+                // (spread out, Cain 2026-12-18).
+                let day = if hours {
+                    k.checked_sub(super::portal_day::HOURS.len()).map_or(0, |x| 1 + x / ASKS_A_DAY_AFTER)
+                } else {
+                    k / ASKS_A_DAY_AFTER
+                };
+                let d = today.add(day as i32);
                 let hour = (hours && k < super::portal_day::HOURS.len()).then(|| super::portal_day::HOURS[k]);
                 super::folk::talks::portal_ask(w, i, d, hour);
                 d
@@ -13458,6 +13492,49 @@ mod tests {
         // A school or town the tables lack reads his state's center.
         let center = home_place(&[], 0, fl);
         assert_eq!(center, (geo::STATE_CENTERS[fl].1, geo::STATE_CENTERS[fl].2));
+    }
+
+    /// Lane RW3: the stay-home lean and the childhood team are as big as
+    /// home is to whoever decides. A kid who puts home last carries about a
+    /// third of the typical kid's ties, a family that wants him close more
+    /// than the typical one, and the typical kid what he always did.
+    #[test]
+    fn home_ties_follow_his_home_want() {
+        let mut w = World::empty(super::super::WorldOptions { scale: 0.001, history_years: 0, ..Default::default() });
+        w.add_class_aged(17);
+        let i = (0..w.people.len())
+            .find(|&i| {
+                let p = &w.people[i];
+                p.stage == Stage::HighSchool
+                    && p.bg.story.is_empty()
+                    && w.programs.iter().any(|q| q.division == Division::FBS && q.state == p.home_state)
+            })
+            .expect("a recruit with an FBS school in his state");
+        let j =
+            w.programs.iter().position(|q| q.division == Division::FBS && q.state == w.people[i].home_state).unwrap();
+        let fits = super::super::systems::fits(&w.people[i].player, w.people[i].player.position, &w.system_norms);
+        let base = w.people[i].family.decider_wants;
+        // What the ties add at a home want: his appeal with them against
+        // the same kid with neither.
+        let ties = |w: &mut World, want: f64| {
+            let wants = super::super::background::Wants { close_to_home: want, ..base };
+            let u = |w: &World| {
+                utility_fit(&fits, &w.high_schools, &w.people[i], &wants, &w.programs[j], w.year, 0.0, 0.5, 1.0)
+            };
+            w.people[i].stay_home = 0.3;
+            w.people[i].childhood_team = Some(u16::try_from(j).unwrap());
+            let with = u(w);
+            w.people[i].stay_home = 0.0;
+            w.people[i].childhood_team = None;
+            with - u(w)
+        };
+        let full = 0.3 + CHILDHOOD_LEAN;
+        let typical = ties(&mut w, TYPICAL_HOME_WANT);
+        assert!((typical - full).abs() < 1e-9, "the typical kid's ties are their whole size: {typical}");
+        let last = ties(&mut w, 0.05);
+        assert!(last < 0.4 * full, "home last carries little of either: {last}");
+        let close = ties(&mut w, 0.25);
+        assert!(close > 1.5 * full, "a family that wants him close carries more: {close}");
     }
 
     /// Minor bug 256: the academies and the strict academic schools read the

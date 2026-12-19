@@ -1,6 +1,6 @@
 # The summer start (the rebrand patch)
 
-Design only, 2026-12-18 with Cain. Nothing here is built. Every item below is proposed, not confirmed, until Cain answers it in the thread "Design the summer-start rebrand". Cain is still adding start changes, so this file grows.
+Design only, 2026-12-18 with Cain (thread "Design the summer-start rebrand"). Cain agreed to all thirteen questions on 2026-12-18 (section 6). Sizes the build picks are proposed, not confirmed. Not built. Cain is still adding start changes, so this file may grow.
 
 ## Cain's words
 
@@ -69,19 +69,35 @@ These follow from logic or realism, so they are not questions. Impact in bracket
 10. **Planned moves and the roster count** (medium). The House limit and scholarships count a planned exit until it lands. The roster page and the recruiting board show places "after planned exits", so you can recruit into them, as real staffs plan.
 11. **Planned coach releases and the carousel** (medium). If another school hires a man you planned to let go, the plan drops with a line, and nothing is owed. If he is courted first, the warning says you planned to let him go, so you can let him leave for nothing.
 
-## 4. Gaps in today's systems (fix now or later is Cain's call)
+## 4. Gaps in today's systems (Cain: fix in the build, items 12 and 13)
 
 - **AI programs never lose a head coach in summer** (low). Firings happen only at the December review (`world/staff.rs`, `college_review`). Real FBS loses about one a year between spring ball and the season. Raised in the thread.
 - **The window rule from 2026 for the AI side** (medium). AI programs' late window runs to fall camp (`late_window_due`); the real rule ends hires' windows on 30 June. Raised in the thread with gap 2.
 
-## 5. Lanes (proposed, not confirmed)
+## 5. Lanes (agreed with the design, 2026-12-18)
 
 - **SS1, the summer world:** the start day in `afm_dated`, the workflow, and new seeds (a world run, cost asked first).
-- **SS2, the summer takeover:** the old coach's exit and its reason, gap 1, gap 2, gap 6, the fortnight's spread, and the setup page's line on why you're there.
+- **SS2, the summer takeover:** the old coach's exit and its reason, your interim job and the athletic director's November decision (item 2), gap 1, gap 2, gap 6, the fortnight's spread, AI summer exits at the real rate (item 12), the 2026 window rule for everyone (item 13), and the setup page's line on why you're there.
 - **SS3, Ground waits:** the lock page, your staff's ground under the lock, gaps 3 to 5.
 - **SS4, planned moves:** players and coaches, the list, the reminders, gaps 10 and 11.
 - **SS5, tests:** the summer test world and its first-morning check.
 
-## 6. Questions
+## 6. Questions and Cain's answers
 
-The questions and Cain's answers are in the thread; each answer is written here when it comes.
+Cain agreed to all thirteen on 2026-12-18 at 23:43 UTC ("agreed to all"). Every size the build picks stays proposed, not confirmed.
+
+1. **The first season is 2025 and the first winter is 1 January 2026.** The world's history ends with spring ball 2025.
+2. **You arrive as the interim head coach.** That is the real norm for a summer takeover. The athletic director decides in late November from your season, the room and the donors, and he may hire someone else, as with Fickell and Withers (Braun and Luke got the job).
+3. **You start in mid-July, three weeks before fall camp.** The welcome fortnight ends as the players report, and the first team meeting is on report day.
+4. **The NFL seat keeps its winter start.** NFL head coaches are not hired in summer.
+5. **The 1 January start stays available** on the World step, beside "Summer 2025", which is the default.
+6. **Ground opens the day after national signing day** in early February, when its campaign starts with the February meeting.
+7. **The lock page shows the date Ground opens and what your staff has built so far** (people met, areas worked), with the map dimmed behind it and no ticking countdown.
+8. **Assistant careers keep Ground open**, since recruiting on the road is an assistant's job and his start has no takeover.
+9. **When a planned cut lands, his position coach tells him** and you get a line. A "tell him myself" switch on the plan makes it a meeting of yours.
+10. **A planned move is kept from the player until it lands.** Your staff knows, so its roster meetings stop flagging him; he doesn't, so his mood doesn't move early.
+11. **Planned moves warn you without stopping you:** a line in the inbox 7 days ahead and on the morning it lands, Continue not stopped. A plan that would break a promise warns when you file it.
+12. **AI programs lose a head coach between spring ball and the season at the real rate** (about one a year at FBS), fixed in the build (lane SS2).
+13. **AI programs' coaching-change windows follow the real rule from 2026** (a hire's window only between 2 January and 30 June), fixed in the build with the same fix for your own hire (lane SS2).
+
+What item 2 adds to the build: the interim tag on your job, the athletic director's November decision read through the built review, and recruits and players reading an interim coach's security through the systems that read a coach's standing today. It goes in lane SS2.

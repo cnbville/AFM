@@ -634,6 +634,17 @@ fn plays_on(w: &World, team: Team, d: Date) -> bool {
     }
 }
 
+/// The college winter rush's spread (spread out, Cain 2026-12-18; each
+/// proposed, not confirmed): the captains come over this many mornings from
+/// the second day, the boosters one a day from this day, and the press, the
+/// tour and the plan fall on these days. Day 0 stays the staff's and the
+/// hiring's, the second day the roster's reports.
+const CAPTAIN_DAYS: i32 = 3;
+const BOOSTERS_FROM: i32 = 2;
+const MEDIA_DAY: i32 = 3;
+const TOUR_DAY: i32 = 4;
+const PLAN_DAY: i32 = 5;
+
 /// The winter rush's meetings (Cain 2026-11-08): (day from the first,
 /// your local minute, kind, subject, title, place). Day one is your staff
 /// and the room: the athletic director's goals, then each holdover
@@ -720,11 +731,15 @@ fn rush_schedule(w: &World, team: Team, first: Date) -> Vec<(i32, u16, Kind, u64
             ));
             v.push((1, h(7, 0), Kind::Trainer, 0, "The trainer's report".into(), "The training room".into()));
             v.push((1, h(8, 0), Kind::FlightRisks, 0, "Who might leave".into(), "Your office".into()));
-            // The captains come by one at a time between 9:30 and 11.
+            // The captains come by one at a time, a few a morning over the
+            // roster days (spread out, Cain 2026-12-18), 9:30 on, half an
+            // hour apart.
             let caps = one_by_one(w, team, false);
-            let step = slot(caps.len());
+            let mornings = (caps.len() as i32).min(CAPTAIN_DAYS);
+            let a_day = (caps.len() as i32 + mornings - 1) / mornings.max(1);
             for (k, (a, title)) in caps.into_iter().enumerate() {
-                v.push((1, h(9, 30) + step * k as u16, Kind::Leaders, a, title, "Your office, one at a time".into()));
+                let (day, nth) = (1 + k as i32 / a_day, k as i32 % a_day);
+                v.push((day, h(9, 30) + 30 * nth as u16, Kind::Leaders, a, title, "Your office, one at a time".into()));
             }
             v.push((
                 1,
@@ -734,14 +749,13 @@ fn rush_schedule(w: &World, team: Team, first: Date) -> Vec<(i32, u16, Kind, u64
                 "Commits who wobble".into(),
                 "The recruiting office, phones out".into(),
             ));
+            // One booster a day from the third day, the first over lunch and
+            // the rest at dinner, never two in an evening (spread out, Cain
+            // 2026-12-18).
             let n = cast::slots(w, team, Role::Booster).min(5);
             for k in 0..n {
-                let (day, m) = match k {
-                    0 => (1, h(12, 30)),
-                    1 | 2 => (1, h(19, 0)),
-                    _ => (k as i32 - 1, h(19, 0)),
-                };
-                v.push((day, m, Kind::Booster, k as u64, String::new(), String::new()));
+                let m = if k == 0 { h(12, 30) } else { h(19, 0) };
+                v.push((BOOSTERS_FROM + k as i32, m, Kind::Booster, k as u64, String::new(), String::new()));
             }
             v.push((
                 1,
@@ -751,10 +765,18 @@ fn rush_schedule(w: &World, team: Team, first: Date) -> Vec<(i32, u16, Kind, u64
                 "The academic and conduct report".into(),
                 "The academic center".into(),
             ));
-            v.push((1, h(15, 0), Kind::Media, 0, "The beat reporters".into(), "The communications office".into()));
-            v.push((1, h(16, 0), Kind::Tour, 0, format!("The tour of {name}"), format!("Around {town}")));
+            // The press, the tour and the plan come after the roster's days.
             v.push((
-                1,
+                MEDIA_DAY,
+                h(15, 0),
+                Kind::Media,
+                0,
+                "The beat reporters".into(),
+                "The communications office".into(),
+            ));
+            v.push((TOUR_DAY, h(16, 0), Kind::Tour, 0, format!("The tour of {name}"), format!("Around {town}")));
+            v.push((
+                PLAN_DAY,
                 h(17, 0),
                 Kind::Plan,
                 0,
@@ -3191,8 +3213,13 @@ fn recruiting_calls(w: &mut World, team: Team, all_you: bool) -> usize {
 // let him go, make your pitch on a visit, or hold him to his signing
 // (proposed, not confirmed).
 
-/// Files a call from each of your signees who asks out, in the evening of
-/// `day` (four a night, from 8:30), and keeps their names in the takeover.
+/// Calls from signees who ask out a night (spread out, Cain 2026-12-18:
+/// four a night before; proposed, not confirmed).
+const SIGNEE_CALLS_A_NIGHT: usize = 2;
+
+/// Files a call from each of your signees who asks out, from the evening of
+/// `day` ([`SIGNEE_CALLS_A_NIGHT`] a night, from 8:30), and keeps their
+/// names in the takeover.
 fn signee_calls(w: &mut World, p: usize, day: Date) {
     let d = w.today;
     // Only a head coach's arrival runs it (`begin`), with this cycle's
@@ -3213,17 +3240,23 @@ fn signee_calls(w: &mut World, p: usize, day: Date) {
     let mut ids = Vec::new();
     let mut who = Vec::new();
     w.folk.hush = true;
-    for (k, &i) in asks.iter().enumerate() {
+    // Two calls a night, the rest on the nights after; what is left at the
+    // last night before signing day all rings that night.
+    let last = w.dates.signing_day.add(-1).max(day);
+    let (mut night, mut on_night) = (day, 0usize);
+    for &i in asks.iter() {
+        if on_night == SIGNEE_CALLS_A_NIGHT && night < last {
+            night = night.add(1);
+            on_night = 0;
+        }
         let id = w.people[i].player.id;
-        let mut s = Scene::new(
-            Kind::SigneeRelease,
-            day.add((k / 4) as i32),
-            format!("{} asks to be let out of his signing", w.people[i].name),
-        );
+        let mut s =
+            Scene::new(Kind::SigneeRelease, night, format!("{} asks to be let out of his signing", w.people[i].name));
         s.place = "A call, his family on the line".into();
         s.a = id as u64;
         s.team = Some(Team::College(p));
-        s.minute = Some(20 * 60 + 30 + 30 * (k % 4) as u16);
+        s.minute = Some(20 * 60 + 30 + 30 * on_night as u16);
+        on_night += 1;
         s.who.push(Who::Player(id));
         ids.push(scene::add(w, s));
         who.push(id);
