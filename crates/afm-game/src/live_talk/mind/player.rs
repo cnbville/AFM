@@ -208,8 +208,10 @@ pub fn picture(w: &World, id: u32, opening: &[String]) -> Picture {
 
 /// The rules he lives under, as a college player knows them.
 fn rules(w: &World, id: u32) -> String {
+    // How he pays for school is his own fact, on his situation
+    // (`standing::words`), never assumed here.
     let mut out = vec![
-        "You are on scholarship at your school; your head coach decides who plays.".to_string(),
+        "Your head coach decides who plays.".to_string(),
         "Transferring is your own decision: you enter your name in the transfer portal during a window, and once it is in other schools may contact you."
             .to_string(),
     ];
