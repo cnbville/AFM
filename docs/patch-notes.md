@@ -8,6 +8,14 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1046 (19 Dec, shipped): recruit weights RW5: the file grades coaches on recent picks a season (PR #1205)
+**TLDR:** A recruit's file now grades your position coach and coordinator on what they have done lately, so a coach who just sent a first-rounder to the league reads as the selling point he is.
+- Your position coach is graded on his draft picks in the last ten drafts for each season he has coached the spot, with first-rounders counting most. (PR #1205)
+- The coordinator of the recruit's side of the ball gets a line of his own, graded the same way. (PR #1205)
+- Each line shows how many of his players were drafted, over how many seasons, and the best of them. (PR #1205)
+- A coach in his first season reads as new to the job instead of as weak. (PR #1205)
+- Look at: a recruit's file, The people. (PR #1205)
+
 ## 0.2.1045 (19 Dec, shipped): recruit weights RW3: home ties follow each recruit's home want (PR #1203)
 **TLDR:** Recruits who don't care much about home no longer feel a strong hidden pull to their home state or the team they grew up cheering for.
 - A recruit's pull to stay in his state now follows how much he and his family care about home. (PR #1203)

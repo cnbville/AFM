@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1046", date: "19 Dec", title: "Recruit weights RW5: the file grades coaches on recent picks a season",
+    notes: [
+      "A recruit's file now grades your position coach and coordinator on what they have done lately, so a coach who just sent a first-rounder to the league reads as the selling point he is.",
+      "Your position coach is graded on his draft picks in the last ten drafts for each season he has coached the spot, with first-rounders counting most.",
+      "The coordinator of the recruit's side of the ball gets a line of his own, graded the same way.",
+      "Each line shows how many of his players were drafted, over how many seasons, and the best of them.",
+      "A coach in his first season reads as new to the job instead of as weak.",
+    ],
+  },
+  {
     v: "0.2.1045", date: "19 Dec", title: "Recruit weights RW3: home ties follow each recruit's home want",
     notes: [
       "Recruits who don't care much about home no longer feel a strong hidden pull to their home state or the team they grew up cheering for.",
