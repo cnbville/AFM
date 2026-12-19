@@ -287,7 +287,16 @@ function cvConfirm(s, T, b) {
   if (!list.length) return ask;
   // What you said you'd do comes before the goodbye's End, so a decision is made
   // (or dropped) before the talk is left: End first left the move undone.
-  return list.map((c, i) => `<div class="cv-confirm"><p>${cvT(c.text)}</p><div class="cv-acts"><button type="button" class="st-btn small glass" data-act="cvconfirm" data-i="${i}" data-id="${s.id}" data-yes="0">Not that</button><button type="button" class="st-btn small primary" data-act="cvconfirm" data-i="${i}" data-id="${s.id}" data-yes="1">Do it</button></div></div>`).join("") + ask;
+  return list.map((c, i) => `<div class="cv-confirm"><p>${cvT(c.text)}</p>${cvStandRead(c.stand)}<div class="cv-acts"><button type="button" class="st-btn small glass" data-act="cvconfirm" data-i="${i}" data-id="${s.id}" data-yes="0">Not that</button><button type="button" class="st-btn small primary" data-act="cvconfirm" data-i="${i}" data-id="${s.id}" data-yes="1">Do it</button></div></div>`).join("") + ask;
+}
+
+// Where a recruit's offer would stand, beside it on its card (recruit negotiation, item 1):
+// your staff's read in words and a bar to what he needs to commit today, never a number,
+// and the offer it replaces while his family weighs that one (item 3).
+function cvStandRead(r) {
+  if (!r) return "";
+  const tone = r.tone === "good" ? "good" : r.tone === "bad" ? "bad" : "warn";
+  return `<div class="cv-stand-read" title="Your staff's read of where this offer would stand with him. Fill the bar and he commits today."><div class="st-meter thin"><span>To commit today</span><span class="t"><i style="width:${Math.round(100 * (r.m || 0))}%"></i></span><b></b></div><small class="sub cv-${tone}">${esc(r.words)}</small>${r.replaces ? `<small class="sub">${esc(r.replaces)}</small>` : ""}</div>`;
 }
 
 // ---------- the right column ----------

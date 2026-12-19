@@ -140,6 +140,14 @@ pub struct Open {
     /// direction lane TD5, item 10): your next line is heard as the answer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub asked_back: Option<AskedBack>,
+    /// How many lines so far a recruit told you what would get him to
+    /// commit (recruit negotiation, item 5): he says more each time.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub path_told: u8,
+    /// Your offer led his list in this talk: it ends warmly however it
+    /// stands with his number (item 6).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub led: bool,
 }
 
 /// What a man asks you back, by what it's about (talk direction lane TD5,
@@ -254,6 +262,8 @@ impl Open {
             loud: Default::default(),
             felt: None,
             asked_back: None,
+            path_told: 0,
+            led: false,
         }
     }
 
@@ -376,6 +386,10 @@ pub fn advance(w: &mut World, scene: u32, room: &Room, t: &Turn, said: &Said, po
     o.past_lead |= t.past_lead;
     o.direction = t.direction.clone();
     o.lines = o.lines.saturating_add(1);
+    if t.path_told {
+        o.path_told = o.path_told.saturating_add(1);
+    }
+    o.led |= t.led;
     if boiled.is_some() {
         o.boiled = boiled;
     }

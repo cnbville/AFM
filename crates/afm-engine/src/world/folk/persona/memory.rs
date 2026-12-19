@@ -170,6 +170,14 @@ pub struct Owed {
     pub made: Date,
     pub by: Date,
     pub offer: Offer,
+    /// A recruit's best other school when you left it with his family, and
+    /// what it meant to him then (recruit negotiation, item 4): a rival who
+    /// moves before their answer is a call to you.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next: Option<(usize, f64)>,
+    /// You've heard about a rival's move already.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub warned: bool,
 }
 
 /// The first number you put on the table with him (section 11, anchors):

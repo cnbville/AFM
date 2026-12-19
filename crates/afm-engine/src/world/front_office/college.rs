@@ -4299,17 +4299,21 @@ pub fn hs_bar(w: &World, i: usize) -> f64 {
 
 /// With no other school after him, he weighs your offer against waiting
 /// for one (proposed, not confirmed).
-const HS_ALONE: f64 = 0.06;
+pub(crate) const HS_ALONE: f64 = 0.06;
 
 /// Your staff's read of where you stand against a recruit's bar: 0 far
 /// off, 1 there (the screens' meter).
 pub fn hs_meter(w: &World, i: usize) -> Option<f64> {
+    hs_read(w, i).map(|x| x.meter)
+}
+
+/// Your staff's read of where your offer stands with a recruit today, in
+/// words and as the meter (recruit negotiation, item 1;
+/// `offer_read::shown`).
+pub fn hs_read(w: &World, i: usize) -> Option<super::offer_read::Shown> {
     let j = super::program(w)?;
-    let race = race_at(w, i);
-    let k = race.iter().position(|r| r.0 == j)?;
-    let b = hs_bar(w, i).max(1e-6);
-    let gap = super::portal::lead(&race, j, HS_ALONE).unwrap_or(race[k].1 - race[0].1);
-    Some(((gap + b) / (2.0 * b)).clamp(0.0, 1.0))
+    let r = super::offer_read::read(w, i, j, None, 0.0)?;
+    Some(super::offer_read::shown(w, i, &r))
 }
 
 /// Each morning: the recruits holding your offer who now clear their bar.
@@ -4398,8 +4402,9 @@ pub(crate) fn race_ready(w: &World, j: usize, id: u32) -> bool {
     {
         return false;
     }
-    let race = race_at(w, i);
-    super::portal::lead(&race, j, HS_ALONE).is_some_and(|lead| lead >= hs_bar(w, i))
+    // His lead for you against his bar, a sole offer's against waiting for
+    // another (recruit negotiation, `offer_read`).
+    super::offer_read::read(w, i, j, None, 0.0).is_some_and(|r| r.commits())
 }
 
 /// Whether a yes from each recruit holding your offer has a place in the

@@ -527,6 +527,9 @@ fn sources(w: &World, him: Them, who: Them, open: &Open, t: &Turn, wants: &[Want
         match (wd, top) {
             (Weighed::Yes, Some(k)) => out.push(on_want(Emotion::Glad, k, 0.8, Some(0.6))),
             (Weighed::Counter(_), Some(k)) => out.push(on_want(Emotion::Glad, k, 0.5, Some(0.5))),
+            // An offer his family talks over is good news too (recruit
+            // negotiation, item 6): nothing about it hurts.
+            (Weighed::Later(_), Some(k)) => out.push(on_want(Emotion::Glad, k, 0.6, Some(0.5))),
             (Weighed::Lowball, _) => {
                 let wt = super::hits::weight(w, who, &Item::Pride, wants).unwrap_or(0.8);
                 out.push(Source {

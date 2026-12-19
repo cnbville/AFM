@@ -1040,7 +1040,10 @@ impl Resolving for Conversation<'_> {
                                     .released
                                     .push(if room_ask { "They won't do that." } else { "He won't do that." }.into());
                             }
-                            if open.refused_before(r) {
+                            // Asking a recruit again to commit costs you
+                            // nothing (recruit negotiation, item 6): he
+                            // answers it again, as honestly.
+                            if open.refused_before(r) && !desk {
                                 t.patience.0 -= feel::ASKED_AGAIN;
                             }
                         }
@@ -2003,13 +2006,21 @@ impl Resolving for Conversation<'_> {
         keep_points(w, &s, him, t);
         // What an offer leaves behind (lane N3): your first number, an
         // answer he owes you.
+        // An offer already left with his family stays with them until you
+        // confirm a new one (recruit negotiation, item 3).
+        let left_with: Vec<super::memory::Owed> = if facet == Facet::Recruit {
+            w.folk.live.persona.owed.iter().filter(|o| o.with == him).cloned().collect()
+        } else {
+            Vec::new()
+        };
         for (o, wd) in &t.weighed {
             super::deals::offered(w, him, o, wd);
         }
         // A recruit's family that takes time waits on your confirm to leave
-        // the offer with them (question 4): nothing is owed until you do.
+        // the offer with them (question 4): nothing new is owed until you do.
         if facet == Facet::Recruit && t.weighed.iter().any(|(_, x)| matches!(x, Weighed::Later(_))) {
             w.folk.live.persona.owed.retain(|o| o.with != him);
+            w.folk.live.persona.owed.extend(left_with);
         }
         // Lane 10's costs for a claim he catches now, and a lie he can see
         // only on a day.
