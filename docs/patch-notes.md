@@ -8,6 +8,15 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1050 (19 Dec, shipped): bring player talks on the mind back to life (PR #1210)
+**TLDR:** Your players talk like people again in one-on-ones: they answer what you say, react to praise and news, and ask you things back.
+- A greeting gets a greeting, not a question about his role. (PR #1210)
+- Praise for his family, news about starting or a hard word now lands, and you hear it in his answer. (PR #1210)
+- Ask about his life and he stays on his life. (PR #1210)
+- Quiet players still say little, but they answer you properly. (PR #1210)
+- Look at: a one-on-one with one of your players, starting with small talk. (PR #1210)
+- Docs and tooling merged too, no game change: Add the style handoff file for the outside design team (PR #1209).
+
 ## 0.2.1049 (19 Dec, shipped): summer start SS1: the 2025 world and the mid-July start day (PR #1206)
 **TLDR:** Summer start SS1: the 2025 world and the mid-July start day
 

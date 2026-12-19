@@ -70,6 +70,12 @@ fn every_board(g: &mut Game, level: &str) -> Vec<Value> {
             assert_eq!(v["form"], f["key"], "{level}");
             for s in v["slots"].as_array().unwrap() {
                 assert_eq!(s["picks"].as_array().map(Vec::len), Some(3), "{level}: three deep at {}", s["slot"]);
+                assert!(s["plan_change"].is_null());
+                for p in s["picks"].as_array().unwrap().iter().filter(|v| v.is_object()) {
+                    let inches = p["height_in"].as_f64().unwrap();
+                    let pounds = p["weight_lb"].as_i64().unwrap();
+                    assert_eq!(p["size"], format!("{} · {pounds}", afm_engine::body::height_text(inches)));
+                }
             }
         }
     }
@@ -566,6 +572,9 @@ fn plan_ahead(g: &mut Game, rows: &[Value]) {
         assert!(v["units"].as_array().unwrap().is_empty() && v["next"].is_null(), "no games or unit cards in a plan");
         let mut seen = std::collections::HashSet::new();
         for s in v["slots"].as_array().unwrap() {
+            let change = &s["plan_change"];
+            assert_eq!(change["status"] == "Open", s["picks"][0].is_null());
+            assert!(change["status"].is_string());
             for p in s["picks"].as_array().unwrap().iter().filter(|p| p.is_object()) {
                 let id = p["id"].as_u64().unwrap();
                 assert!(seen.insert(id), "{id} is planned twice in fall +{off}");
@@ -809,9 +818,14 @@ fn the_boards_at_every_seat() {
     // A college head coach, a game into the season.
     let job = ok(&mut g, "jobs", json!({ "level": "college" }))["jobs"][0]["ref"].clone();
     start(&mut g, job);
-    // Continue stops for the day's news too: step until a game is kept.
+    // Continue stops for the day's news too: step until a game is kept,
+    // and past any games an interim still coaches (your boards don't reach
+    // his games: `seat_interim`).
     let mut steps = 0;
-    while ok(&mut g, "games", json!({}))["games"].as_array().unwrap().is_empty() && steps < 400 {
+    while (ok(&mut g, "games", json!({}))["games"].as_array().unwrap().is_empty()
+        || g.world.as_ref().unwrap().seat_interim().is_some())
+        && steps < 400
+    {
         ok(&mut g, "day", json!({}));
         steps += 1;
     }

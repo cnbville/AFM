@@ -1,6 +1,6 @@
 # The summer start (the rebrand patch)
 
-Design only, 2026-12-18 with Cain (thread "Design the summer-start rebrand"). Cain agreed to all thirteen questions on 2026-12-18 (section 6). Sizes the build picks are proposed, not confirmed. SS1 built 2026-12-19 (section 7), and the World step's Summer 2025 default the same day (section 8); the rest not built. Cain is still adding start changes, so this file may grow.
+Design only, 2026-12-18 with Cain (thread "Design the summer-start rebrand"). Cain agreed to all thirteen questions on 2026-12-18 (section 6). Sizes the build picks are proposed, not confirmed. SS1 built 2026-12-19 (section 7), the World step's Summer 2025 default the same day (section 8), and part of SS2 the same day (section 9); the rest not built. Cain is still adding start changes, so this file may grow.
 
 ## Cain's words
 
@@ -91,7 +91,7 @@ Cain agreed to all thirteen on 2026-12-18 at 23:43 UTC ("agreed to all"). Every 
 3. **You start in mid-July, three weeks before fall camp.** The welcome fortnight ends as the players report, and the first team meeting is on report day.
 4. **The NFL seat keeps its winter start.** NFL head coaches are not hired in summer.
 5. **The 1 January start stays available** on the World step, beside "Summer 2025", which is the default.
-6. **Ground opens the day after national signing day** in early February, when its campaign starts with the February meeting.
+6. **Ground opens on January 16** of the first winter after a July college head coach start. Its first full visit on or after that date plays the opening once per career. The February campaign meeting stays on its own date.
 7. **The lock page shows the date Ground opens and what your staff has built so far** (people met, areas worked), with the map dimmed behind it and no ticking countdown.
 8. **Assistant careers keep Ground open**, since recruiting on the road is an assistant's job and his start has no takeover.
 9. **When a planned cut lands, his position coach tells him** and you get a line. A "tell him myself" switch on the plan makes it a meeting of yours.
@@ -115,5 +115,33 @@ What item 2 adds to the build: the interim tag on your job, the athletic directo
 - **The default.** The World step's "When you start" panel opens on "Summer 2025 · before fall camp", beside "1 January · before the portal" and "9 February · after signing day" (`app/ui/pregame.js`, `stepWorld`).
 - **Which world gives which start.** A summer world (`afm_dated takeover`'s `...-takeover` file, SUMMER 2025 in the list) gives only the summer start, a 1 January world only 1 January, a world after signing day 1 January (played on once) or 9 February (`startKind`, `startFor`). A card for a start the picked world can't give takes the library's newest full world that gives it (`libraryWorld`), real names first; with none, it says so, or that the summer world on the worlds page needs downloading. A dated test world (spring, fall camp, week 1) shows only its own morning.
 - **Career worlds, not test worlds.** A world is full when its history starts in 1996 (`FIRST_HISTORY`), so the 29-year summer worlds count as the 30-year 2026 ones do. The recommended world is a summer world first (library, then the worlds page), then the newest full world for 1 January.
-- **Left for later lanes.** The summer card's words describe the takeover as SS2 will make it; until SS2, the old staff's seats follow today's rules (gap 1).
+- **Left for later lanes.** The summer card's words describe the takeover as SS2 will make it. The old staff's seats follow gap 1 since SS2's first part (section 10).
 
+## 9. The planned NIL cut (thread "Plan a quiet NIL cut before the portal", 2026-12-19)
+
+Asked by Cain 2026-12-19: a backup quarterback on $2.5M; he won't cut the man but wants the money off his books at once to spend on recruits, then the player told before the portal. He took the cap's risk on himself ("my responsibility to stay under the limit"). Cain said "yes to all" the same day to the ten items below. It joins lane SS4's planned moves (2d, items 9 to 11). Sizes are proposed, not confirmed.
+
+Facts it rests on: the FBS window opens Friday 2 January 2026 and closes 16 January (`calendar/anchors.rs`, `january_window`; from the 2026 season it opens on the first weekday on or after 2 January for ten days). Today `front_office::college::set_deal` frees the budget at once, the player answers by the next section stop and the stay read already uses the number for next July (`stay_read.rs`, `next_year_pay`), so the backlash is immediate. A raise or offer past what is left is refused (`Budget::fits`). A multi-year guaranteed deal can be raised, never lowered.
+
+1. **What it sets.** His deal for next July, a number you choose per pot (revenue share and collective), $0 by default.
+2. **Your money.** The budget reads him at the new number from the day you file; recruit and portal offers spend the freed room at once.
+3. **When he is told.** The day after his team's last game, never later than 26 December (a week before the window); a playoff team's player is told on 26 December.
+4. **What he knows until then.** His own reads (mood, portal lean, the stay read) keep his old deal; your staff and roster meetings see the new one.
+5. **Who tells him.** His position coach, with a line to you; a "tell him myself" switch makes it your meeting (item 9 above).
+6. **His reaction.** `deal_reaction` fires when he is told, not before. A promise he holds (usage, school pay) warns when you file the plan and the morning before he is told.
+7. **Staying under the limit.** You can never spend money that is not on the books. Taking the plan off needs the room back, the same test as a raise; if it is spent you are refused and shown where it went. A guaranteed multi-year deal can't be planned down.
+8. **Teammates** hear only through him, one hop on the grapevine, after he is told.
+9. **His agent and family** are told the day he is, not earlier, unless a leak.
+10. **Leaks.** Your staff who know (position coach, NIL desk, director) keep it by their loyalty (`persona/stores.rs`, `test_secret`); each week it can get out. If it does he and his family hear early, his reaction fires then and he trusts you a little less ("heard it from someone else").
+
+## 10. SS2's first part built (2026-12-19)
+
+The thread's brief was gap 1, gap 2 with question 13, and question 12. Sizes proposed, not confirmed.
+
+- **Gap 1, the staff you inherit.** A start from this football year's spring practice to the end of its regular season is no season's change (`staff::after_spring_ball`): every man on the staff stays as a holdover, the winter's hires included, and only the old coach's searches end (`held_for_you`). A winter start (1 January, 9 February) holds the jobs filled since the last season as before.
+- **The old coach's exit.** A college head coach you replace between the spring game and fall camp leaves for a summer exit's reason (`summer_why`, the AI's mix below), with the news and the commits' reopen chance; a man fired for cause or who walked away is owed no buyout.
+- **Gap 2 and question 13, the window by the rule of its day.** One function reads the window a head coach hired today opens (`staff::hire_window_days`), by the rule of the hire's own cycle: the windows era's 30 days through the 2024 season's offseason, so a July 2025 hire gets 30 days five days after the hire; from the 2026 cycle 15 days, only for a hire between 2 January and 30 June (On3, "New details emerge on rules surrounding transfer portal during coaching changes", October 2025). Your takeover's window, every AI hire's late window and the carousel's December window read it, so from the 2026 cycle the carousel opens no December window, every head change waits for its hire, and a hire on any other day (a 1 January career start too) leaves his players to the January window.
+- **Question 12, AI summer exits.** From the day after the spring game to six days before fall camp each college head coach has one keyed day and a chance of 1 in 130 (`SUMMER_EXIT`), more for a poor sport. Why: fired for cause, resigned, retired, his health or his family, with weights in `summer_why` and the reference. The staff's best coordinator is the interim head coach for the season (`programs[p].sideline`, kept through fall camp while the head job is empty), the news names him, and the search decides after the regular season, so fall camp's forced searches leave it alone. In the windows era his players' window opens five days after the change; from 2026 they wait for the hire. All levels at the same rate.
+- **Gap 6, checked.** A July hire's job reads `since` the cycle before and `first` the season he coaches, as any offseason hire's, so tenure and the review count from 2025 (`tests/summer_takeover.rs`).
+- **Not built yet (the rest of SS2).** Your interim job and the athletic director's November decision (question 2), the welcome fortnight's spread (gap 9) and the setup page's line on why you're there.
+- **Tests.** `crates/afm-engine/src/tests/summer_takeover.rs`.

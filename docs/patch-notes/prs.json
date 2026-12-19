@@ -2438,6 +2438,29 @@
   "title": "World step: Summer 2025 is the default start",
   "tldr": "New careers now start in the summer of 2025 by default, so your first winter comes with a season of your own behind you. The 1 January and 9 February starts are still there."
  },
+ "1209": {
+  "auto": false,
+  "bullets": [],
+  "h": "25f68e2e7d8b",
+  "look": "",
+  "players": false,
+  "title": "Add the style handoff file for the outside design team",
+  "tldr": ""
+ },
+ "1210": {
+  "auto": false,
+  "bullets": [
+   "A greeting gets a greeting, not a question about his role.",
+   "Praise for his family, news about starting or a hard word now lands, and you hear it in his answer.",
+   "Ask about his life and he stays on his life.",
+   "Quiet players still say little, but they answer you properly."
+  ],
+  "h": "de1140d3b2da",
+  "look": "a one-on-one with one of your players, starting with small talk.",
+  "players": true,
+  "title": "Bring player talks on the mind back to life",
+  "tldr": "Your players talk like people again in one-on-ones: they answer what you say, react to praise and news, and ask you things back."
+ },
  "318": {
   "auto": true,
   "bullets": [],

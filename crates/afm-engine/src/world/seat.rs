@@ -1342,6 +1342,7 @@ impl World {
             save_name: String::new(),
             my_stars: Default::default(),
             dismissed: Vec::new(),
+            ground_revealed: !matches!(start, Start::Head(Job::College(_))) || today.month() != 7,
         });
         let home = employer.and_then(|e| super::front_office::market::state_of(self, e));
         if let Some(c) = self.career.as_mut() {
@@ -1552,6 +1553,10 @@ pub struct Career {
     /// empty.
     #[serde(default)]
     pub dismissed: Vec<(u8, u64, Date)>,
+    /// Once per career, including saves made on or after the first January 16.
+    /// Older July saves can still see the reveal. Other starts bypass it.
+    #[serde(default)]
+    pub ground_revealed: bool,
 }
 
 /// One player's kept attribute middles, oldest season first.

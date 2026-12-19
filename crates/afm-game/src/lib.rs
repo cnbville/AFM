@@ -45,6 +45,7 @@ pub mod lane_gameday;
 pub mod lane_gameplan;
 pub mod lane_ground;
 pub mod lane_ground_people;
+pub mod lane_ground_winter;
 pub mod lane_groundstaff;
 pub mod lane_groundweek;
 pub mod lane_groundzero;
@@ -147,6 +148,9 @@ impl Game {
     /// Runs one command. Unknown commands and bad arguments come back as
     /// errors in plain words.
     pub fn call(&mut self, cmd: &str, args: &Value) -> Reply {
+        if let Some(w) = self.world.as_ref() {
+            lane_ground_winter::guard(w, cmd)?;
+        }
         // A big action asks first (lane A1): without your yes it comes
         // back with its consequence, and nothing has happened.
         if let Some(no) = big::gate(self.world.as_ref(), cmd, args) {
@@ -594,6 +598,7 @@ impl Game {
                     lane_groundzero::call,
                     lane_ground_people::call,
                     lane_favors::call,
+                    lane_ground_winter::call,
                     lane_ground::call,
                     lane_groundweek::call,
                     lane_groundstaff::call,

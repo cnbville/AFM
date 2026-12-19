@@ -91,7 +91,7 @@ fn open_window(w: &mut World, win: (Date, Date)) {
 fn his_window_runs_from_a_month_before_it_opens_to_its_close() {
     let (w, i, _, win) = backup(mp::LEAD_DAYS + 5);
     assert!(mp::portal_window(&w).is_none(), "a month and more out, nothing to decide");
-    assert_eq!(mp::moves(&w, i, None), vec![Move::Ask]);
+    assert!(mp::moves(&w, i, None).is_empty(), "outside a window nothing waits on a decision");
     let (w, i, _, _) = backup(10);
     let got = mp::portal_window(&w).expect("in the run-up");
     assert_eq!((got.opens, got.closes), win);

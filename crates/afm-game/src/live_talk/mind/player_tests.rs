@@ -169,6 +169,29 @@ fn a_line_to_your_player_is_one_call_to_his_mind_and_his_stay_is_booked_once() {
     assert_eq!(trust(&g, him), 0.55);
 }
 
+/// With his window open to him his picture carries his whole hand: what
+/// rides on the talk and what he can decide. Far from a window nothing is
+/// on the line, so it says what is at stake for him on the team, his
+/// record and nothing to decide, with no case for a negotiation (Cain
+/// 2026-12-19: "still way too goal oriented").
+#[test]
+fn far_from_a_window_his_picture_is_no_negotiation_brief() {
+    let (w, him) = world();
+    let pic = super::picture_text(&w, him);
+    assert!(pic.contains("What rides on this for you:"), "{pic}");
+    assert!(pic.contains("stay:"), "{pic}");
+    let (mut w, him) = world();
+    w.today = w.today.add(-mp::LEAD_DAYS - 30);
+    assert!(mp::portal_window(&w).is_none());
+    let pic = super::picture_text(&w, him);
+    assert!(pic.contains("What's at stake for you on this team: your role and your snaps"), "{pic}");
+    assert!(pic.contains("Your record here, as it stands:"), "{pic}");
+    for brief in ["What rides on this", "What you have going for you", "What works against you", "before you decide"] {
+        assert!(!pic.contains(brief), "{brief} on his picture:\n{pic}");
+    }
+    assert!(pic.contains("Nothing here needs deciding."), "{pic}");
+}
+
 #[test]
 fn the_talk_is_sent_again_from_the_book_with_his_answers() {
     let (mut g, f, him) = game("history");

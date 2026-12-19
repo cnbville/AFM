@@ -856,6 +856,8 @@ pub fn status(w: &World) -> Value {
         "stories_need": crate::lane_storylines::need_count(w),
         // A team in its year before the first game (lane 10, SK68).
         "ground": crate::lane_groundzero::status(w),
+        "ground_winter": crate::lane_ground_winter::phase(w),
+        "ground_retention": w.ground.staff.courted.iter().any(|offer| offer.state == 0),
         // The interim coaching your team's last games (the Jan 1 start).
         "interim": interim(w),
     })

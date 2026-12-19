@@ -10,8 +10,9 @@
 //! in place of the model's own. `AFM_REPLAY_MIND=1` plays your college
 //! players' one-on-ones on their own minds (lane MT2), as the game does;
 //! `AFM_REPLAY_MIND_RULES=<file>` sends that file as the mind's rules,
-//! `AFM_REPLAY_MIND_MODEL` plays it on that model and `AFM_REPLAY_PICTURE=1`
-//! prints his picture.
+//! `AFM_REPLAY_MIND_MODEL` plays it on that model, `AFM_REPLAY_PICTURE=1`
+//! prints his picture and `AFM_REPLAY_PICTURE_EDIT=<file>` changes it by
+//! the file's `from => to` lines.
 //! Ignored,
 //! so CI never runs it:
 //! `AFM_AI_KEY="$AFM_LINEBANK_KEY" cargo test --release -p afm-game replay_ -- --ignored --nocapture --test-threads 1`
@@ -68,6 +69,17 @@ impl Model for Kept {
             if let Ok(m) = std::env::var("AFM_REPLAY_MIND_MODEL") {
                 req.think = Some(crate::live_talk::mind::think_for(&m).to_string());
                 req.model = m;
+            }
+            // His picture changed by hand, with no rebuild: each line of the
+            // file is `from => to` (`\n` for a new line, `to` may be empty).
+            if let Ok(f) = std::env::var("AFM_REPLAY_PICTURE_EDIT")
+                && let Some(t) = req.history.first_mut()
+            {
+                for l in std::fs::read_to_string(f).expect("the edits file").lines() {
+                    if let Some((a, b)) = l.split_once(" => ") {
+                        t.text = t.text.replace(&a.replace("\\n", "\n"), &b.replace("\\n", "\n"));
+                    }
+                }
             }
             if std::env::var("AFM_REPLAY_PICTURE").is_ok_and(|v| v == "1")
                 && let Some(t) = req.history.first()
