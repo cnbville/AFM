@@ -203,15 +203,14 @@ pub(crate) fn rush_week(w: &World) -> Option<Date> {
 }
 
 /// T-B: your hire opens the coaching-change transfer window for your
-/// players (15 days, starting five days after the hire, from 2025; 30 days
-/// in the 2022-24 windows era) and pushes the "his head coach is gone" lean.
+/// players by the rule in force on the day you're hired (summer start gap
+/// 2): 30 days in the 2022-24 windows era, which a hire in July 2025 still
+/// falls under; from the 2026 cycle 15 days, and only for a hire between 2
+/// January and 30 June (a 1 January hire's players use the January window
+/// that opens the next day). Five days after the hire. It also pushes the
+/// "his head coach is gone" lean.
 fn coach_change_window(w: &mut World, p: usize, d0: Date, old: Option<usize>) {
-    let rule = w.rules.transfer;
-    let days = match rule {
-        crate::calendar::rules::TransferRule::Windows => Some(30),
-        crate::calendar::rules::TransferRule::January => Some(15),
-        _ => None,
-    };
+    let days = crate::world::staff::hire_window_days(w);
     // Your window replaces the late one your predecessor's exit scheduled
     // before the career was set (minor bug 88).
     w.late_windows.retain(|x| x.0 != p);

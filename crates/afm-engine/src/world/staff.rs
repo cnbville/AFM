@@ -463,19 +463,33 @@ pub(crate) fn hire(w: &mut World, coach: usize, employer: Employer, role: Role) 
     // your seat has moved (`takeover::later_window`): a career's first job
     // opens its own (`takeover::begin`; you are no one's hire yet then).
     let mut yours = None;
+    // From the 2026 cycle only a hire made between 2 January and 30 June
+    // gives one (`hire_window_days`): the players of a later hire use the
+    // January window.
     if role == Role::HeadCoach
         && let Employer::College(p) = employer
         && let Some(k) = w.late_windows.iter().position(|x| x.0 == p && x.1.is_none())
     {
-        use crate::calendar::rules::TransferRule;
-        let days = if w.changes.rules(cycle_year(w)).transfer == TransferRule::Windows { 30 } else { 15 };
         let open = w.today.add(5);
-        if market::is_you(w, coach) {
-            w.late_windows.remove(k);
-            yours = Some((p, open, open.add(days - 1)));
-        } else {
-            w.late_windows[k].1 = Some((open, open.add(days - 1)));
+        match hire_window_days(w) {
+            None => {
+                w.late_windows.remove(k);
+            }
+            Some(days) if market::is_you(w, coach) => {
+                w.late_windows.remove(k);
+                yours = Some((p, open, open.add(days - 1)));
+            }
+            Some(days) => w.late_windows[k].1 = Some((open, open.add(days - 1))),
         }
+    }
+    // A head coach hired before the season starts coaches its games: the
+    // interim named at a summer exit (`summer_exits`) steps back. One hired
+    // during the season leaves its last games to the interim.
+    if role == Role::HeadCoach
+        && let Employer::College(p) = employer
+        && !w.college.as_ref().is_some_and(|cs| cs.started && !cs.finished)
+    {
+        w.programs[p].sideline = None;
     }
     // Your seat follows your job; anyone else's hire may be news to you.
     if market::is_you(w, coach) {
@@ -555,8 +569,12 @@ pub(crate) fn leave(w: &mut World, coach: usize, why: &'static str) {
                 // His players lean toward the portal the day he goes, and a
                 // departure after the cycle's window opened gets its own
                 // (minor bug 88). A second change in a cycle moves no one again.
+                // From the 2026 cycle a second change waits for its own
+                // hire's day too (`hire_window_days`).
                 if !again {
                     super::college::coach_gone(w, p, coach);
+                    late_window_due(w, p);
+                } else if w.changes.rules(cycle_year(w)).transfer == crate::calendar::rules::TransferRule::January {
                     late_window_due(w, p);
                 }
                 // His team still has games this season: a coach retiring or
@@ -1830,6 +1848,14 @@ pub(crate) fn schedule_search(w: &mut World, o: Opening) {
     w.searches.push(Search { opening: o, decide_on });
 }
 
+/// A head search at a program whose interim coaches the season (a summer
+/// exit's): fall camp's forced decisions leave it to its own day.
+fn interim_search(w: &World, o: Opening) -> bool {
+    matches!(o.employer, Employer::College(p) if o.role == Role::HeadCoach
+        && w.programs[p].head_coach.is_none()
+        && w.programs[p].sideline.is_some())
+}
+
 /// The searches that decide today (part D 18), best jobs first. With
 /// `force` every search still open decides now (fall camp: no team starts a
 /// season without a staff).
@@ -1839,8 +1865,11 @@ pub(crate) fn college_searches_day(w: &mut World, force: bool) {
     while !w.searches.is_empty() && rounds < 50 {
         rounds += 1;
         let today = w.today;
-        let (mut due, later): (Vec<Search>, Vec<Search>) =
-            std::mem::take(&mut w.searches).into_iter().partition(|s| force || s.decide_on <= today);
+        // A head search after a summer exit waits for its own day even at
+        // fall camp: its interim coaches the games (`summer_exits`).
+        let (mut due, later): (Vec<Search>, Vec<Search>) = std::mem::take(&mut w.searches)
+            .into_iter()
+            .partition(|s| s.decide_on <= today || (force && !interim_search(w, s.opening)));
         w.searches = later;
         if due.is_empty() {
             return;
@@ -3076,6 +3105,173 @@ pub(crate) fn in_season_firings(w: &mut World) {
     midseason::college_assistants(w, &gone);
 }
 
+/// A college head coach's chance of leaving between spring ball and the
+/// season (summer start question 12): real FBS loses about one a year in
+/// that stretch (Petrino 2012, Briles 2016, Stoops and Freeze 2017,
+/// Fitzgerald 2023 among them), one program in about 130. The same rate at
+/// every level (proposed, not confirmed).
+pub(crate) const SUMMER_EXIT: f64 = 1.0 / 130.0;
+
+/// Summer exits (summer start, lane SS2): each day from the spring game to
+/// a week before fall camp, the head coaches whose keyed day it is may
+/// leave, mostly fired for cause after a scandal, else a resignation, a
+/// retirement, his health or his family (`summer_why`). The athletic
+/// director names the staff's best coordinator the interim head coach for
+/// the season, and the search waits for the regular season's end, as real
+/// summer exits went (Fickell, Withers, Cubit, Luke, Braun). A man whose
+/// makeup is a poor sport is likelier to go for cause.
+pub(crate) fn summer_exits(w: &mut World) {
+    if !w.recording {
+        return;
+    }
+    let y = &w.dates;
+    let (first, last) = (y.spring_game.add(1), y.fall_camp.add(-6));
+    let d = w.today;
+    if d < first || d > last {
+        return;
+    }
+    let span = first.days_to(last) + 1;
+    let seed = w.options.seed as u64 ^ 0x5E3E_0000_0000 ^ ((w.year as u64) << 20);
+    let mut gone = Vec::new();
+    for p in 0..w.programs.len() {
+        let Some(c) = w.programs[p].head_coach else { continue };
+        if !w.programs[p].plays(w.year) || market::is_you(w, c) || w.programs[p].sideline.is_some() {
+            continue;
+        }
+        let day = (super::season::key_uniform(seed ^ 1, p as u64) * span as f64) as i32;
+        if first.add(day) != d {
+            continue;
+        }
+        let chance = SUMMER_EXIT * (0.45 + 0.55 * cause_lean(w, c));
+        if super::season::key_uniform(seed ^ 2, ((p as u64) << 24) ^ c as u64) < chance {
+            gone.push((p, c));
+        }
+    }
+    for (p, c) in gone {
+        let why = summer_why(w, c);
+        if market::spared(w, c, why) {
+            continue;
+        }
+        let interim = interim(w, p);
+        summer_leave(w, p, c, why, interim);
+        w.programs[p].sideline = interim;
+        let prestige = employer_prestige(w, Employer::College(p));
+        let opening = Opening { employer: Employer::College(p), role: Role::HeadCoach, prestige };
+        match interim {
+            Some(_)
+                if !w
+                    .searches
+                    .iter()
+                    .any(|s| s.opening.employer == opening.employer && s.opening.role == Role::HeadCoach) =>
+            {
+                let decide_on = w.dates.fbs_regular_end.add(w.rng.int(1, 12));
+                w.searches.push(Search { opening, decide_on });
+            }
+            Some(_) => {}
+            None => schedule_search(w, opening),
+        }
+        // In the windows era the change opens his players' window at once
+        // (the rule of the day: 30 days from the change); from the 2026
+        // cycle they wait for the hire, and a hire after 30 June opens none.
+        if let Some(days) = hire_window_days(w)
+            && let Some(k) = w.late_windows.iter().position(|x| x.0 == p && x.1.is_none())
+            && w.changes.rules(cycle_year(w)).transfer == crate::calendar::rules::TransferRule::Windows
+        {
+            let open = w.today.add(5);
+            w.late_windows[k].1 = Some((open, open.add(days - 1)));
+        }
+    }
+}
+
+/// How much a head coach's makeup leans toward an exit for cause, around 1:
+/// a poor sport twice the typical man's, a fine one a third of it.
+fn cause_lean(w: &World, c: usize) -> f64 {
+    clamp(1.0 + 0.15 * (10.0 - w.coaches[c].sportsmanship), 0.35, 2.0)
+}
+
+/// Why a head coach leaves in the summer (summer start, lane SS2), from the
+/// real mix: most were fired or resigned after a scandal (Tressel, Davis,
+/// Petrino, Beckman, Briles, Freeze, Fitzgerald), a few retired (Stoops) or
+/// stepped away for their health or family; an older man retires more
+/// often, a poor sport goes for cause more often (proposed, not confirmed).
+pub(crate) fn summer_why(w: &World, c: usize) -> &'static str {
+    let co = &w.coaches[c];
+    let lean = cause_lean(w, c);
+    let old = if co.age >= 63 { 3.0 } else { 1.0 };
+    let mix = [
+        (SUMMER_FOR_CAUSE, 0.5 * lean),
+        (SUMMER_RESIGNED, 0.22 * lean),
+        (SUMMER_RETIRED, 0.1 * old),
+        (SUMMER_HEALTH, 0.1 * if co.age >= 55 { 1.5 } else { 1.0 }),
+        (SUMMER_FAMILY, 0.08),
+    ];
+    let total: f64 = mix.iter().map(|x| x.1).sum();
+    let seed = w.options.seed as u64 ^ 0x5E3F_0000_0000 ^ ((w.year as u64) << 20);
+    let mut r = super::season::key_uniform(seed, c as u64) * total;
+    for (why, wt) in mix {
+        if r < wt {
+            return why;
+        }
+        r -= wt;
+    }
+    SUMMER_FAMILY
+}
+
+/// The summer exits' reasons, as a stint's end reads.
+pub(crate) const SUMMER_FOR_CAUSE: &str = "fired for cause";
+pub(crate) const SUMMER_RESIGNED: &str = "resigned";
+pub(crate) const SUMMER_RETIRED: &str = "retired";
+pub(crate) const SUMMER_HEALTH: &str = super::folk::you::STEPPED_AWAY;
+pub(crate) const SUMMER_FAMILY: &str = "stepped away for his family";
+
+/// A summer exit itself: the job ends for its reason (a man fired for cause
+/// or who walked away is owed no buyout; a plain firing's lands on the
+/// books), the news says why and names the interim, and the commits weigh
+/// reopening as after any change.
+fn summer_leave(w: &mut World, p: usize, c: usize, why: &'static str, interim: Option<usize>) {
+    if why != "fired" {
+        w.coaches[c].contract = None;
+    }
+    let tenure = w.year - w.coaches[c].job.map_or(w.year, |j| j.since);
+    leave(w, c, why);
+    if why.starts_with("fired") {
+        w.coaches[c].recent.clear();
+    }
+    if why == SUMMER_RETIRED {
+        w.coaches[c].retired = true;
+    }
+    let name = w.programs[p].name(w.options.names).to_string();
+    let coach_name = w.coaches[c].name.clone();
+    let seasons = news::count(tenure.max(1) as u64, "season");
+    let lead = match why {
+        SUMMER_FOR_CAUSE => {
+            format!("{name} fires head coach {coach_name} for cause after {seasons}, weeks before fall camp.")
+        }
+        SUMMER_RESIGNED => format!("{name} head coach {coach_name} resigns after {seasons}, weeks before fall camp."),
+        SUMMER_RETIRED => format!("{name} head coach {coach_name} retires after {seasons}, weeks before fall camp."),
+        SUMMER_HEALTH => format!("{name} head coach {coach_name} steps away for his health, weeks before fall camp."),
+        SUMMER_FAMILY => {
+            format!("{name} head coach {coach_name} steps away to be with his family, weeks before fall camp.")
+        }
+        _ => format!("{name} and head coach {coach_name} part ways after {seasons}."),
+    };
+    let rest = match interim {
+        Some(i) => {
+            let role = w.coaches[i].job.map_or("assistant".to_string(), |j| j.role.name().to_string());
+            format!(" {} ({role}) is the interim head coach for the season.", w.coaches[i].name)
+        }
+        None => String::new(),
+    };
+    let kind = if why.starts_with("fired") { NewsKind::CoachFired } else { NewsKind::CoachLeft };
+    let named: Vec<usize> = std::iter::once(c).chain(interim).collect();
+    college_news(w, p, &named, kind, format!("{lead}{rest}"));
+    if w.recording {
+        let line = format!("Head coach {coach_name} {why} in the summer.");
+        w.programs[p].story.push((w.year, line));
+    }
+    super::recruiting::decommit_after_firing(w, p);
+}
+
 /// The NFL's firings during the season (realism audit items 7 and 8): the
 /// Mondays after week 4 through the next-to-last week (`midseason::nfl_week`).
 pub(crate) fn nfl_in_season(w: &mut World) {
@@ -3222,16 +3418,44 @@ pub(crate) fn interim(w: &World, p: usize) -> Option<usize> {
 /// opened (five days after the Sunday after rivalry week): his program gets
 /// a window of its own, five days after its new hire, in the eras that have
 /// these windows (minor bug 88). Your own hire opens yours (takeover T-B).
+///
+/// From the 2026 cycle (the 2025 season's offseason) there is no window for
+/// the cycle's carousel: every head coach change waits for its hire, and
+/// the hire's date decides whether it opens one (`hire_window_days`).
 fn late_window_due(w: &mut World, p: usize) {
     use crate::calendar::rules::TransferRule;
     let cy = cycle_year(w);
-    if !matches!(w.changes.rules(cy).transfer, TransferRule::Windows | TransferRule::January) {
-        return;
-    }
-    let dates = if w.dates.season == cy { Some(&w.dates) } else { w.prev_dates.as_ref().filter(|y| y.season == cy) };
-    let opened = dates.is_some_and(|y| w.today > y.fbs_regular_end.add(6));
-    if opened && !w.late_windows.iter().any(|x| x.0 == p) {
+    let due = match w.changes.rules(cy).transfer {
+        TransferRule::Windows => {
+            let dates =
+                if w.dates.season == cy { Some(&w.dates) } else { w.prev_dates.as_ref().filter(|y| y.season == cy) };
+            dates.is_some_and(|y| w.today > y.fbs_regular_end.add(6))
+        }
+        TransferRule::January => true,
+        _ => false,
+    };
+    if due && !w.late_windows.iter().any(|x| x.0 == p) {
         w.late_windows.push((p, None));
+    }
+}
+
+/// The days of the coaching-change window a head coach hired today opens
+/// for his players, by the rule in force on the hire's day (summer start
+/// gap 2 and question 13): 30 in the windows era (seasons 2022-2024, so a
+/// hire in July 2025 still falls under it); from the 2026 cycle 15, and
+/// only for a hire made between 2 January and 30 June (the NCAA's guidance
+/// of October 2025: a hire on 25 November waits for the January window);
+/// none before the windows.
+pub(crate) fn hire_window_days(w: &World) -> Option<i32> {
+    use crate::calendar::rules::TransferRule;
+    match w.changes.rules(cycle_year(w)).transfer {
+        TransferRule::Windows => Some(30),
+        TransferRule::January => {
+            let (d, y) = (w.today, w.today.year());
+            use crate::calendar::Date;
+            (d >= Date::ymd(y, 1, 2) && d <= Date::ymd(y, 6, 30)).then_some(15)
+        }
+        TransferRule::Permission | TransferRule::OpenPortal => None,
     }
 }
 
@@ -4700,6 +4924,12 @@ fn joined_since_the_season(w: &World, c: usize, e: Employer) -> bool {
 /// you decide on them. A college or NFL team: a high school's coordinators
 /// move on at your start anyway, and the other leagues aren't hired into
 /// this way.
+///
+/// A start after spring ball (the summer start, `docs/design/summer-start.md`
+/// gap 1) is no season's change: the head job empties the day you arrive,
+/// and the men the old coach hired in the winter coached spring ball with
+/// the players, so they are the holdovers you keep or let go, as at any
+/// takeover. Only his searches end.
 fn held_for_you(w: &mut World, e: Employer) {
     let roles: Vec<Role> = match e {
         Employer::College(_) => college_roles().collect(),
@@ -4707,6 +4937,9 @@ fn held_for_you(w: &mut World, e: Employer) {
         _ => return,
     };
     w.searches.retain(|s| s.opening.employer != e);
+    if after_spring_ball(w) {
+        return;
+    }
     // The assistants first, so an interim for games still to play is one of
     // the men who coached them.
     for role in roles.into_iter().rev() {
@@ -4717,6 +4950,14 @@ fn held_for_you(w: &mut World, e: Employer) {
         leave(w, c, if role == Role::HeadCoach { REPLACED_BEFORE_A_GAME } else { LET_GO_FOR_YOU });
         w.folk.staff.deals.retain(|d| d.coach != c);
     }
+}
+
+/// Whether today falls between the start of this football year's spring
+/// practice and the end of its regular season: a head coach change then is
+/// no change between seasons, so the staff hired in the winter has already
+/// coached the players (`held_for_you`).
+pub(crate) fn after_spring_ball(w: &World) -> bool {
+    w.today >= w.dates.spring_practice.0 && w.today <= w.dates.fbs_regular_end
 }
 
 /// You take a head coaching job (section 8, topic 2): the coach you replace
@@ -4751,7 +4992,19 @@ pub fn take_seat_as(w: &mut World, you: &super::seat::You, employer: Option<Empl
         if role == Role::HeadCoach {
             credit_before_takeover(w, e, c);
         }
-        leave(w, c, if role == Role::HeadCoach { "fired" } else { "let go by the new staff" });
+        // A college head coach who leaves between spring ball and the season
+        // goes for a summer exit's reason (summer start, lane SS2): the
+        // press and his buyout read it.
+        let summer = role == Role::HeadCoach
+            && matches!(e, Employer::College(_))
+            && w.today > w.dates.spring_game
+            && w.today < w.dates.fall_camp;
+        if let (true, Employer::College(p)) = (summer, e) {
+            let why = summer_why(w, c);
+            summer_leave(w, p, c, why, None);
+        } else {
+            leave(w, c, if role == Role::HeadCoach { "fired" } else { "let go by the new staff" });
+        }
     }
     let id = w.coaches.len();
     let mut c = generate_coach(id, you.name.clone(), you.ethnicity, tier, you.age, &mut w.rng);
