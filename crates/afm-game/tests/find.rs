@@ -193,7 +193,21 @@ fn a_college_staff_searches_a_class() {
                 same += usize::from(v == truth);
             }
         }
+        // All of home sits under "Close to home": the miles, and his state
+        // and the team he grew up with where they hold (lane RW6); his ties
+        // no longer repeat the last two.
+        for b in page["reasons"][0]["by"].as_array().unwrap() {
+            let (score, fact) = (b["score"].as_f64().unwrap(), b["fact"].as_str().unwrap());
+            assert!((0.0..=100.0).contains(&score) && fact.contains("from home"), "his home: {b}");
+            let j = b["id"].as_u64().unwrap() as usize;
+            assert_eq!(fact.contains(", in his state"), w.programs[j].state == p.home_state, "{fact}");
+            if fact.contains("grew up a fan") {
+                assert_eq!(p.childhood_team.map(usize::from), Some(j), "only his own team: {fact}");
+            }
+        }
         for b in page["reasons"][6]["by"].as_array().unwrap() {
+            let fact = b["fact"].as_str().unwrap();
+            assert!(!fact.contains("in-state") && !fact.contains("grew up a fan"), "home is not repeated: {fact}");
             let score = b["score"].as_f64().unwrap();
             assert!(score % 5.0 == 0.0 && (0.0..=100.0).contains(&score), "his ties: {b}");
         }

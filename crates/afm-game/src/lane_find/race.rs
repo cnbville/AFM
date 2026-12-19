@@ -336,7 +336,7 @@ pub fn page(w: &World, args: &Value) -> Reply {
                 .enumerate()
                 .map(|(s, &j)| {
                     let fact = match k {
-                        0 => format!("{:.0} {} from home", you_mi(j), if you_mi(j).round_ties_even() == 1.0 { "mile" } else { "miles" }),
+                        0 => home_words(w, i, j, known, you_mi(j)),
                         1 => format!("{} {}{} with a year left", ahead[s], p.player.position.name(), if ahead[s] == 1 { "" } else { "s" }),
                         2 if ncaa::nil_era(w.year) => format!("{} a year", dollars(nil_of(j))),
                         2 => "no NIL before 2021".to_string(),
@@ -347,11 +347,16 @@ pub fn page(w: &World, args: &Value) -> Reply {
                         ),
                         4 => format!("{} name, title chances {:.0}", w.programs[j].division.name(), grade(j, GradeCat::TitleChances)),
                         5 => format!("academics {:.0}", grade(j, GradeCat::Academics)),
-                        _ => ties_words(w, i, j, known),
+                        _ => ties_words(w, i, j),
                     };
-                    // His ties score only the ones anyone can see (never his
-                    // own feel for a school).
-                    let score = if k == 6 { ties_score(w, i, j, known) } else { parts[s][k].1 };
+                    // His ties and home score only the ones anyone can see
+                    // (never his own feel for a school, nor the size of his
+                    // stay-home lean).
+                    let score = match k {
+                        0 => home_score(w, i, j, known, parts[s][0].1),
+                        6 => ties_score(w, i, j),
+                        _ => parts[s][k].1,
+                    };
                     json!({ "id": j, "score": (score * 100.0).round(), "fact": fact })
                 })
                 .collect();
@@ -452,9 +457,52 @@ pub fn page(w: &World, args: &Value) -> Reply {
     }))
 }
 
-/// His ties to a school, in words: the ones anyone can see, and the team
-/// he grew up a fan of once your staff has talked with him.
-fn ties_words(w: &World, i: usize, j: usize, known: bool) -> String {
+/// How much each of home's three pulls counts in the reason "Close to
+/// home" (recruit weights lane RW6): the miles at the typical decider's home
+/// want (0.152, `recruiting::TYPICAL_HOME_WANT`), his state at the typical
+/// stay-home lean of a kid who has one (0.14) and the team he grew up with
+/// at its lean (0.18), as shares of their sum. The real sizes are his own
+/// and hidden (the lean is drawn per boy), so the screen reads the typical
+/// size and his state and team only as facts; his home want already sits in
+/// the reason's weight, which lane RW3 made scale all three. Proposed, not
+/// confirmed.
+const HOME_MILES: f64 = 0.32;
+const HOME_STATE: f64 = 0.30;
+const HOME_FAN: f64 = 0.38;
+
+/// Whether the school is in his state, and whether he grew up a fan of it
+/// (known only once your staff has talked with him).
+fn home_ties(w: &World, i: usize, j: usize, known: bool) -> (bool, bool) {
+    let p = &w.people[i];
+    (w.programs[j].state == p.home_state, known && p.childhood_team.map(usize::from) == Some(j))
+}
+
+/// All of home at a school as a score from 0 to 1: how close it is (the
+/// engine's `close`) and the two ties anyone can read, his state and, once
+/// known, the team he grew up with.
+fn home_score(w: &World, i: usize, j: usize, known: bool, close: f64) -> f64 {
+    let (state, fan) = home_ties(w, i, j, known);
+    HOME_MILES * close + if state { HOME_STATE } else { 0.0 } + if fan { HOME_FAN } else { 0.0 }
+}
+
+/// All of home at a school in one short line: the miles, then his state and
+/// the team he grew up with where they hold.
+fn home_words(w: &World, i: usize, j: usize, known: bool, miles: f64) -> String {
+    let (state, fan) = home_ties(w, i, j, known);
+    let mut s = format!("{miles:.0} {} from home", if miles.round_ties_even() == 1.0 { "mile" } else { "miles" });
+    if state {
+        s.push_str(", in his state");
+    }
+    if fan {
+        s.push_str(", grew up a fan");
+    }
+    s
+}
+
+/// His ties to a school, in words: the ones anyone can see. Home's own
+/// (his state, the team he grew up a fan of) read under "Close to home"
+/// ([`home_words`]), so they are not counted twice.
+fn ties_words(w: &World, i: usize, j: usize) -> String {
     let p = &w.people[i];
     let mut v: Vec<String> = Vec::new();
     if p.cal.signed.is_some_and(|s| s.program == j) {
@@ -465,14 +513,8 @@ fn ties_words(w: &World, i: usize, j: usize, known: bool) -> String {
     if p.cal.visits.iter().any(|x| x.0 == j && x.2 == Visit::Official && x.1 <= w.today) {
         v.push("official visit".into());
     }
-    if known && p.childhood_team.map(usize::from) == Some(j) {
-        v.push("grew up a fan".into());
-    }
     if p.family().older_brother_at == Some(j) {
         v.push("his brother played there".into());
-    }
-    if w.programs[j].state == p.home_state {
-        v.push("in-state".into());
     }
     if w.programs[j].hs_pipeline.contains_key(&p.hs) {
         v.push("his school's pipeline".into());
@@ -483,9 +525,9 @@ fn ties_words(w: &World, i: usize, j: usize, known: bool) -> String {
 /// His ties to a school as a score from 0 to 1, built only from what
 /// `ties_words` names (proposed, not confirmed: 0.1 to start; signed is
 /// 1; committed 0.35, an official visit taken 0.15, each unofficial 0.05 up
-/// to two, a fan 0.15, a brother 0.15, in-state 0.1, his school's pipeline
-/// 0.1).
-fn ties_score(w: &World, i: usize, j: usize, known: bool) -> f64 {
+/// to two, a brother 0.15, his school's pipeline 0.1; his state and the team
+/// he grew up with moved to [`home_score`]).
+fn ties_score(w: &World, i: usize, j: usize) -> f64 {
     let p = &w.people[i];
     if p.cal.signed.is_some_and(|s| s.program == j) {
         return 1.0;
@@ -499,14 +541,8 @@ fn ties_score(w: &World, i: usize, j: usize, known: bool) -> f64 {
         x += 0.15;
     }
     x += 0.05 * past(Visit::Unofficial).min(2) as f64;
-    if known && p.childhood_team.map(usize::from) == Some(j) {
-        x += 0.15;
-    }
     if p.family().older_brother_at == Some(j) {
         x += 0.15;
-    }
-    if w.programs[j].state == p.home_state {
-        x += 0.1;
     }
     if w.programs[j].hs_pipeline.contains_key(&p.hs) {
         x += 0.1;
@@ -558,7 +594,7 @@ fn decides_read(w: &World, i: usize, own: bool, known: bool) -> Option<DecidesRe
 fn move_words(k: usize, seat_hs: bool) -> &'static str {
     if seat_hs {
         return match k {
-            0 => "Nothing: the miles stay",
+            0 => "Nothing: where he is from stays",
             1 => "Each staff's depth chart at his position",
             2 => "The collectives' numbers",
             3 => "Who coaches his position there",
@@ -568,7 +604,7 @@ fn move_words(k: usize, seat_hs: bool) -> &'static str {
         };
     }
     match k {
-        0 => "A home visit; the miles stay",
+        0 => "A home visit; where he is from stays",
         1 => "Show him your depth chart on a visit",
         2 => "Your NIL promise on his file",
         3 => "Your position coach's calls",

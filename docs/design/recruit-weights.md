@@ -94,3 +94,12 @@ Real from 247Sports' classes in `data/real-world/college_recruiting_classes.csv`
 - **The coordinator's line** sits in the people group beside the position coach's, graded against the coordinator at his other top schools. None for a specialist. It is the catalogue's last kind so saved picks keep their places.
 - **Its own talk words** when the line bank has none for it (no bank parts written; the plain words name his side and his drafted men).
 
+## RW6 built (2026-12-19)
+
+`lane_find/race.rs`, `home_words`, `home_score`; how it works in `docs/reference/how-it-works/recruiting.md`, "Home on the race page". A UI lane: nothing in the engine changed. What the build picked under Cain's night proxy (proposed, not confirmed):
+
+- **One reason for all of home.** "Close to home" on the race page's "What he weighs" now carries distance, his state and the team he grew up with, in one short line ("112 miles from home, in his state, grew up a fan"). No new row, no new block of text: the reason that was only miles says all of home.
+- **Its score.** The miles' closeness at 0.32, his state at 0.30 and the childhood team at 0.38, the typical sizes of the three pulls (0.152, 0.14, 0.18) as shares of their sum. His own stay-home lean is hidden and not shown; his home want is already the reason's weight, the same want RW3 scales both ties by.
+- **No double count.** "His ties and feel" drops "in-state" and "grew up a fan"; a brother, visits, a commitment and his school's pipeline stay there.
+- **The team he grew up with** shows only once your staff has talked with him, as before.
+- **Not done:** the transfer's "Where you stand" reads the engine's seven reasons, where his state and team sit under "Ties and the staffs' work". Moving them takes the engine's split (`six_parts`); raised to Cain.
