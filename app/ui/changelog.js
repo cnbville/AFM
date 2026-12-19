@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1052", date: "19 Dec", title: "Rive scenes: runtime, slot and call-back bridge, Home test scene behind a Settings switch",
+    notes: [
+      "There is a new switch in Settings for animated scenes. Turn it on and Home shows a small test scene that follows your date, the hour and the weather over your town.",
+      "Settings, Look, has an \"Animated scenes\" switch, off by default.",
+      "The test scene on Home shows a Jeep that runs its wipers when it is raining where you coach.",
+      "The sky behind it changes with the hour of your day.",
+      "A scene only draws while you can see it, so it costs nothing when you scroll away or switch windows.",
+    ],
+  },
+  {
     v: "0.2.1050", date: "19 Dec", title: "Bring player talks on the mind back to life",
     notes: [
       "Your players talk like people again in one-on-ones: they answer what you say, react to praise and news, and ask you things back.",

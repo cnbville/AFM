@@ -8,6 +8,14 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1052 (19 Dec, shipped): rive scenes: runtime, slot and call-back bridge, Home test scene behind a Settings switch (PR #1199)
+**TLDR:** There is a new switch in Settings for animated scenes. Turn it on and Home shows a small test scene that follows your date, the hour and the weather over your town.
+- Settings, Look, has an "Animated scenes" switch, off by default. (PR #1199)
+- The test scene on Home shows a Jeep that runs its wipers when it is raining where you coach. (PR #1199)
+- The sky behind it changes with the hour of your day. (PR #1199)
+- A scene only draws while you can see it, so it costs nothing when you scroll away or switch windows. (PR #1199)
+- Look at: turn on Animated scenes in Settings, then open Home. (PR #1199)
+
 ## 0.2.1051 (19 Dec, shipped): player talks on the mind: the least guidance that keeps them alive (PR #1211)
 **TLDR:** Player talks on the mind: the least guidance that keeps them alive
 
