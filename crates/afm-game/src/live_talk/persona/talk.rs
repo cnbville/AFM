@@ -756,8 +756,9 @@ pub fn hold(
         .enumerate()
         .map(|(k, text)| json!({ "cmd": "talk_confirm", "args": { "id": id, "ticket": ticket, "k": k }, "text": text }))
         .collect();
+    let stands = vec![None; actions.len()];
     let items = actions.into_iter().map(|a| Some(Confirm::Action(a))).collect();
-    g.ai.persona.map.insert(ticket, Waiting { scene: id, him, items, words, born: Instant::now() });
+    g.ai.persona.map.insert(ticket, Waiting { scene: id, him, items, words, stands, born: Instant::now() });
     (ticket, list)
 }
 
