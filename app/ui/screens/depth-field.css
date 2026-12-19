@@ -1,0 +1,155 @@
+/* The existing field stays usable until Rive has drawn its first frame.
+   The pitch keeps exactly the artboard ratio, including during loading. */
+.df-pitch { position: absolute; top: 0; left: 0; width: 100%; aspect-ratio: 1922 / 818; opacity: 0; pointer-events: none; }
+/* Broadcast stays a night game in both themes. E6 uses coral for the position. */
+.df-pitch {
+  --df-ivory: #f4f5f7;
+  --df-muted: #d4d7dd;
+  --df-gold: #f1be48;
+  --df-warn: #f0a35e;
+  --df-position: #ff9184;
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+.df-pitch.ready { opacity: 1; pointer-events: auto; }
+.df-pitch :is(.df-stage, .topField, .lineup, .df-yards) { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.df-pitch .zone { position: absolute; top: 17.2%; left: 0; width: 100%; height: 4%; display: grid; place-items: center; text-transform: uppercase; letter-spacing: .3em; font-size: 1.75cqw; font-weight: 900; line-height: 1; color: var(--df-ivory); transform: scaleY(.75); opacity: .84; }
+.df-pitch .df-yards { fill: var(--df-ivory); opacity: .65; mix-blend-mode: screen; }
+.df-pitch .df-yards text { font-size: 100px; font-weight: 900; font-stretch: 76%; font-variant-numeric: tabular-nums; letter-spacing: 0; text-anchor: middle; text-rendering: geometricPrecision; }
+.df-pitch .topField { opacity: 0; }
+.df-pitch.aerial .topField { opacity: 1; }
+.df-pitch.aerial :is(.zone,.df-yards) { opacity: 0; }
+html:not(.calm) .df-pitch :is(.zone,.df-yards,.topField) { transition: opacity 200ms ease; }
+.df-pitch .human { position: absolute; transform: translateX(-50%); width: var(--size); height: var(--size); text-align: center; line-height: 1; z-index: 3; cursor: pointer; }
+.df-pitch.ready .human:not(.outgoing) { pointer-events: auto; }
+.df-pitch .human[data-drag], .df-order [data-drag] { cursor: grab; }
+.df-pitch .df-athlete.sb-no .caption, .df-order .df-cell.sb-no { opacity: .4; }
+.df-pitch .df-athlete.sb-over, .df-order .df-cell.sb-over { outline: 2px solid var(--sb-gold); outline-offset: -2px; background: var(--sb-gold-bg); }
+
+/* E6. Keep the two identity lines anchored to the athlete. Selection
+   adds a staff read above them without moving the name or hit target. */
+.df-pitch .caption {
+  --ink: var(--df-ivory);
+  position: absolute;
+  bottom: calc(100% + .5cqw);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .17em;
+  width: max-content;
+  max-width: 10.6cqw;
+  color: var(--ink);
+  font: 600 min(1.6cqw,20px)/1 var(--font-sans);
+  letter-spacing: -.025em;
+  white-space: nowrap;
+  text-shadow: 0 .7px 1.4px #06120cd6;
+  -webkit-font-smoothing: antialiased;
+}
+.df-pitch .line .caption {bottom: calc(100% + .3cqw); max-width: 8.15cqw}
+/* Keep the line's names level as the center and guards step forward. */
+.df-pitch:not(.aerial) .line.guard .caption {bottom: calc(100% + .02cqw)}
+.df-pitch:not(.aerial) .line.center .caption {bottom: calc(100% - .3cqw)}
+.df-pitch:not(.aerial) :is([data-position="SLOT"],[data-position^="TE"]) .caption {bottom: calc(87% + .5cqw)}
+.df-pitch .dense .caption {font-size: min(1.48cqw,19px); max-width: 8.75cqw}
+.df-pitch.aerial .caption {bottom: 97%}
+.df-pitch .human:is(.selected,:hover) .caption {--ink: var(--df-gold)}
+.df-pitch .vacant .caption {--ink: var(--df-warn)}
+.df-pitch .surname, .df-pitch .df-role {position: relative}
+.df-pitch .surname {max-width: 100%; text-overflow: ellipsis; overflow: hidden}
+.df-pitch .caption::before, .df-pitch .smalltype::before {
+  content: "";
+  position: absolute;
+  inset: -.07em -.34em;
+  background: #08120790;
+  filter: blur(.29em);
+  z-index: -1;
+  pointer-events: none;
+}
+.df-pitch .caption:has(.df-role)::before {bottom: 45%}
+.df-pitch .df-role, .df-pitch.aerial .lineup .df-marker {color: var(--df-position)}
+.df-pitch .df-role {
+  align-self: flex-start;
+  left: 50%;
+  font-size: .765em;
+  font-weight: 700;
+  letter-spacing: .045em;
+  transform: translateX(-50%) perspective(3.27em) rotateX(28deg);
+}
+.df-pitch .df-role::before {
+  content: "";
+  position: absolute;
+  inset: -.1em -.29em;
+  background: #02080273;
+  filter: blur(.24em);
+  z-index: -1;
+  pointer-events: none;
+}
+.df-pitch .smalltype {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(100% + .38em);
+  display: flex;
+  gap: .44em;
+  align-items: baseline;
+  color: var(--df-muted);
+  font-size: .67em;
+  font-weight: 500;
+  letter-spacing: -.015em;
+  font-variant-numeric: tabular-nums;
+}
+.df-pitch .smalltype b {font-size: 1.045em; font-weight: 600; color: var(--ink); letter-spacing: -.025em}
+.df-pitch .future {font-weight: 600}
+.df-pitch .future.Signed {color: var(--df-ivory)}
+.df-pitch .future.Promoted {color: var(--df-gold)}
+.df-pitch .future.Returning {color: var(--df-muted)}
+.df-pitch .human.right .caption, .df-pitch .human.left .caption { left: 88%; bottom: 50%; transform: translateY(50%); max-width: 13cqw; }
+.df-pitch .human.left .caption { left: auto; right: 88%; }
+.df-pitch .jersey { position: absolute; top: 27%; left: 49%; font-size: calc(var(--size)*.18); font-weight: 900; font-stretch: 68%; line-height: 1; text-shadow: 0 1px 2px #1a0000; transform: translate(-50%,-50%) scaleY(.90); font-variant-numeric: tabular-nums; }
+.df-pitch .wide .jersey { top: 23.8%; left: 51%; }
+.df-pitch .line .jersey { font-size: calc(var(--size)*.20); }
+.df-pitch .selected{z-index:4}
+.df-pitch .jersey{color:var(--df-ivory);pointer-events:none}
+.df-pitch .line .jersey{top:25%;left:50%}
+.df-pitch .line.guard .jersey{top:29%}
+.df-pitch .line.center .jersey{top:31.5%}
+.df-pitch .pass .jersey{left:49%;top:23.7%;font-size:calc(var(--size)*.18)}
+.df-pitch:not(.aerial) .pass.back .jersey{top:24.4%;font-size:calc(var(--size)*.16)}
+.df-pitch:not(.aerial) .pass.back .caption{left:82%}
+.df-pitch .run .jersey{top:34.5%;left:49.25%;font-size:calc(var(--size)*.16)}
+.df-pitch .wide .jersey{font-size:calc(var(--size)*.162)}
+.df-pitch .wide.flip .jersey{left:49%}
+.df-pitch.aerial .human .jersey{font-size:clamp(11px,1.58cqw,20px);top:50%;left:50%;transform:translate(-50%,-50%);font-stretch:82%}
+.df-pitch .human.vacant::after{content:"+";display:grid;place-items:center;position:absolute;inset:24%;border:1.5px dashed var(--df-gold);border-radius:50%;font-weight:600;color:var(--df-gold);background:#13170bb0}
+.df-pitch .human.vacant .jersey{display:none}
+.df-pitch .human:focus-visible{outline:2px solid var(--df-gold);border-radius:4px;outline-offset:1px}
+.df-pitch .human.outgoing { pointer-events: none; }
+.df-pitch .df-tag { margin-left: .25em; font-size: .75em; padding: 1px; }
+
+.df-pitch.aerial .human .df-marker { font-size: 1.2cqw; }
+
+/* Two compact groups, numbered in the same order as the game board. */
+.df-order { display: none; grid-template-columns: repeat(auto-fit, minmax(min(345px, 100%), 1fr)); gap: 6px 16px; font-variant-numeric: tabular-nums; }
+.sb-stage:has(> .df-pitch.ready) + .df-order { display: grid; }
+.df-order > div { min-width: 0; }
+.df-order .df-row { display: grid; grid-template-columns: minmax(60px, .56fr) repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--sb-line); align-items: stretch; }
+.df-order .df-row[data-act] { font-size: clamp(11px, .81vw, 13px); cursor: pointer; }
+.df-order .df-row[data-act]:hover { background: var(--sb-hover); }
+.df-order .df-row.on { background: var(--sb-gold-bg); box-shadow: inset 2px 0 var(--sb-gold); }
+.df-order .df-row.head > span { padding: 2px 5px 5px; font-size: 10px; }
+.df-order .df-row button { display: flex; gap: 3px; align-items: center; background: none; border: 0; padding: 0 5px; color: var(--sb-text3); font: inherit; font-size: .9em; font-weight: 750; cursor: pointer; }
+.df-order .df-row.on button { color: var(--sb-gold); }
+.df-order .df-cell { min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 3px; padding: 4px 5px; color: var(--sb-text2); line-height: 1.25; }
+.df-order .df-cell + .df-cell { border-left: 1px solid var(--sb-line); }
+.df-order .df-cell > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.df-order .df-cell .link { color: inherit; font: inherit; }
+.df-order .df-cell .link:hover { color: var(--sb-gold); text-decoration: underline; }
+.df-order .df-cell[data-n="1"] { color: var(--sb-text); font-weight: 650; }
+.df-order .df-cell b { font-size: .94em; font-weight: 560; color: var(--sb-text3); white-space: nowrap; }
+.df-order .df-cell.dim { opacity: .42; }
+.df-order .df-leaving { grid-column: 1 / -1; color: var(--sb-text3); font-size: 12px; }
+.df-order .df-leaving b { color: var(--sb-bad); margin-right: 6px; }
+.df-order .df-by { flex-shrink: 0; width: 15px; height: 15px; border-radius: 3px; font-size: 9px; }
+.df-order .df-tag { margin-left: 2px; padding: 1px; }
