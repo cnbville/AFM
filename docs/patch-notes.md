@@ -8,6 +8,16 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1043 (19 Dec, shipped): spread the first days' talks over the first week (PR #1200)
+**TLDR:** Your first days at a new college job are no longer one wall of meetings: the captains, boosters, press, tour and plan come across the first week.
+- The captains come by over three mornings, a couple at a time. (PR #1200)
+- Boosters come one a day instead of three in one evening. (PR #1200)
+- The beat reporters, the tour and the first weeks' plan wait until the roster's days are done. (PR #1200)
+- Signees who ask to be let out call two a night. (PR #1200)
+- Add Codex review for claw covering high school and portal recruiting
+- Look at: your second morning after taking a job on 1 January. (PR #1200)
+- Docs and tooling merged too, no game change: Design: the summer start, Ground's lock and planned moves (PR #1198).
+
 ## 0.2.1042 (18 Dec, shipped): no game change
 **TLDR:** Nothing new in the game in this version, so there is no need to update for the game's sake.
 - Docs and tooling merged too, no game change: Finish a world in segments (PR #1197).

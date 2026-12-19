@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1043", date: "19 Dec", title: "Spread the first days' talks over the first week",
+    notes: [
+      "Your first days at a new college job are no longer one wall of meetings: the captains, boosters, press, tour and plan come across the first week.",
+      "The captains come by over three mornings, a couple at a time.",
+      "Boosters come one a day instead of three in one evening.",
+      "The beat reporters, the tour and the first weeks' plan wait until the roster's days are done.",
+      "Signees who ask to be let out call two a night.",
+    ],
+  },
+  {
     v: "0.2.1041", date: "18 Dec", title: "Live talk mind MT1: donors talk with their own mind and 1 more",
     notes: [
       "Your college players now think for themselves when you talk with them. They decide to stay, leave or wait from what you actually said, and the decision holds.",
