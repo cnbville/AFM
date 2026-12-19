@@ -39,8 +39,13 @@ fn you() -> You {
 /// The tiny world with your career at a college, a backup of yours, and
 /// today five days before a portal window opens.
 fn world() -> (World, u32) {
+    world_at(|_| true)
+}
+
+/// The same at the first FBS program `pick` takes.
+fn world_at(pick: impl Fn(&str) -> bool) -> (World, u32) {
     let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, ..Default::default() });
-    let job = Job::College(w.programs.iter().position(|p| p.division == Division::FBS).unwrap());
+    let job = Job::College(w.programs.iter().position(|p| p.division == Division::FBS && pick(&p.real_name)).unwrap());
     w.start_career(&you(), job, 7);
     let p = w.seat.and_then(|s| s.program).unwrap();
     let today = w.today;
@@ -465,6 +470,87 @@ fn with_the_mind_off_your_players_talk_on_the_old_route() {
 }
 
 /// One talk on the real model, printed (ignored; a few cents). Probe the
+/// A walk-on knows he is one, on his mind's picture and on every card
+/// that says where he stands (his own and his family's), and a man on
+/// scholarship knows that (Cain 2026-12-19: a senior walk-on offered a
+/// scholarship answered "I'm already on scholarship").
+#[test]
+fn a_walk_on_knows_he_pays_his_own_way() {
+    use afm_engine::world::folk::persona::talk::standing;
+    // At a service academy nobody is a walk-on: the academy pays every
+    // cadet's way, and his card says so.
+    let (mut w, him) = world_at(|n| n == "Air Force");
+    let i = w.people.iter().position(|p| p.player.id == him).unwrap();
+    w.people[i].walk_on = true;
+    let pic = super::picture_text(&w, him);
+    assert!(pic.contains("You're a cadet: the academy pays your way"), "{pic}");
+    assert!(!pic.contains("walk-on"), "{pic}");
+    let (mut w, him) = world_at(|n| n == "South Carolina");
+    let i = w.people.iter().position(|p| p.player.id == him).unwrap();
+    w.people[i].walk_on = true;
+    let pic = super::picture_text(&w, him);
+    assert!(pic.contains("You're a walk-on: no athletic scholarship, you pay your own way"), "{pic}");
+    assert!(!pic.contains("on scholarship at your school"), "{pic}");
+    assert!(!pic.contains("on an athletic scholarship"), "{pic}");
+    let card = standing::words(&w, Them::Player(him)).join("\n");
+    assert!(card.contains("You're a walk-on"), "{card}");
+    let kin = standing::words(&w, Them::Kin(him, 0)).join("\n");
+    assert!(kin.contains("is a walk-on: no athletic scholarship, he pays his own way"), "{kin}");
+    w.people[i].walk_on = false;
+    let pic = super::picture_text(&w, him);
+    assert!(pic.contains("You're on an athletic scholarship"), "{pic}");
+    assert!(!pic.contains("walk-on:"), "{pic}");
+}
+
+/// The walk-on talk replayed on the real model: a senior walk-on hears the
+/// coach is thinking of putting him on scholarship. Run with
+/// `AFM_AI_KEY="$AFM_LINEBANK_KEY" AFM_AI_PROXY=1 cargo test -p afm-game --lib real_walk_on_mind -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn real_walk_on_mind() {
+    use afm_ai::{Key, Real};
+    let raw = std::env::var("AFM_AI_KEY").unwrap_or_default();
+    if raw.trim().is_empty() {
+        println!("skipped: AFM_AI_KEY is empty");
+        return;
+    }
+    let real = Real::new(Key::parse(&raw).expect("an Anthropic key")).with_timeout(Duration::from_secs(90));
+    let real = if std::env::var("AFM_AI_PROXY").is_ok_and(|v| v == "1") { real.with_proxy_from_env() } else { real };
+    let (mut g, _, _) = game("real-walk-on");
+    let (mut w, him) = world_at(|n| n == "South Carolina");
+    let i = w.people.iter().position(|p| p.player.id == him).unwrap();
+    let year = w.year;
+    let q = &mut w.people[i];
+    q.walk_on = true;
+    q.class_of = year - 4;
+    q.college_seasons = 3;
+    g.world = Some(w);
+    g.ai.use_real_for_tests(Arc::new(real));
+    g.ai.minds = true;
+    let id = talk(&mut g, him);
+    let lines = [
+        "How are you doing son",
+        "I know i just came in but the staff speaks highly of you, i'm considering giving you a scholarship for your last season. How does that sound ?",
+    ];
+    for l in lines {
+        let t = ok(&mut g, "people_say", json!({ "id": id, "text": l }))["ticket"].as_u64().unwrap();
+        let start = Instant::now();
+        let v = loop {
+            let v = ok(&mut g, "ai_poll", json!({ "ticket": t }));
+            if v["state"] != "wait" || start.elapsed() > Duration::from_secs(120) {
+                break v;
+            }
+            std::thread::sleep(Duration::from_millis(100));
+        };
+        let s = g.world.as_ref().unwrap().folk.scenes.iter().find(|s| s.id == id).unwrap().clone();
+        println!("\nCOACH: {l}\nHIM:   {}", s.lines.last().map(|x| x.text.clone()).unwrap_or_default());
+        if v["state"] != "done" {
+            println!("state: {v}");
+        }
+    }
+    println!("\nPICTURE:\n{}", super::picture_text(g.world.as_ref().unwrap(), him));
+}
+
 /// key first. Run with
 /// `AFM_AI_KEY="$AFM_LINEBANK_KEY" AFM_AI_PROXY=1 cargo test -p afm-game --lib real_player_mind -- --ignored --nocapture`.
 #[test]

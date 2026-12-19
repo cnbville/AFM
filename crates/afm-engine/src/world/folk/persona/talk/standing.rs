@@ -257,6 +257,9 @@ fn player(w: &World, i: usize, v: Voice) -> Vec<String> {
             if !school.is_empty() {
                 out.push(format!("{} a {class} at {school}", v.are()));
             }
+            // How he pays for school (Cain 2026-12-19: a senior walk-on
+            // offered a scholarship answered "I'm already on scholarship").
+            out.extend(aid_words(w, i, v));
             let after = seasons_after(w, i);
             match road {
                 Road::DraftBound if p.stage == Stage::Declared => out.push(format!(
@@ -402,6 +405,55 @@ fn player(w: &World, i: usize, v: Voice) -> Vec<String> {
         out.push(format!("{} hurt right now, out about {} week{}", v.are(), weeks, if weeks == 1 { "" } else { "s" }));
     }
     out
+}
+
+/// How a college player pays for school, as he knows it: on an athletic
+/// scholarship, a walk-on paying his own way (a designated one of the
+/// House settlement outside the roster limit while he does), a service
+/// academy's cadet, or at a school that gives no athletic aid. None away
+/// from a college roster.
+fn aid_words(w: &World, i: usize, v: Voice) -> Option<String> {
+    let p = &w.people[i];
+    let prog = w.programs.get(p.college?)?;
+    if p.stage != Stage::College {
+        return None;
+    }
+    // A service academy pays every cadet's way, football or not, for his
+    // years of service after: nobody there is on a scholarship or a walk-on.
+    if crate::world::program::SERVICE_ACADEMIES.contains(&prog.real_name.as_str()) {
+        let who = if prog.real_name == "Navy" { "midshipman" } else { "cadet" };
+        return Some(format!(
+            "{} a {who}: the academy pays {} way, as it pays every {who}'s, for {} years of service after, so nobody on the team is on an athletic scholarship",
+            v.are(),
+            v.your(),
+            v.your()
+        ));
+    }
+    let athletic = prog.division != crate::world::data::Division::D3
+        && crate::world::ncaa::aid(prog, w.dates.season) == crate::world::ncaa::Aid::Athletic;
+    if !athletic {
+        return Some(format!(
+            "{} school gives no athletic scholarships, so nobody on the team is on one",
+            upper_first(v.your())
+        ));
+    }
+    if !p.walk_on {
+        return Some(format!("{} on an athletic scholarship", v.are()));
+    }
+    let mut x = format!(
+        "{} a walk-on: no athletic scholarship, {} own way through school. A head coach can put a walk-on on scholarship any day",
+        v.are(),
+        if v == Voice::You { "you pay your" } else { "he pays his" }
+    );
+    if p.designated {
+        x.push_str(&format!(
+            ". {} one of the school's designated walk-ons under the House settlement: while {} own way {} no place under the roster limit",
+            v.are(),
+            if v == Voice::You { "you pay your" } else { "he pays his" },
+            if v == Voice::You { "you take" } else { "he takes" }
+        ));
+    }
+    Some(x)
 }
 
 // ---------------------------------------------------------------------------
