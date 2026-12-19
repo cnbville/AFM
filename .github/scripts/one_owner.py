@@ -117,6 +117,7 @@ OWNERS = {
     "screens/notebook.css": ["nb-", "notebook"],
     "screens/people.css": ["l5-", "pp-"],
     "screens/pointerdrag.css": ["pd-"],
+    "screens/rive.css": ["rvs", "rvs-"],
     "screens/portalday.css": ["pdy-"],
     "screens/pulls.css": ["pl", "pl-"],
     "screens/quickfilter.css": ["qf", "qf-"],

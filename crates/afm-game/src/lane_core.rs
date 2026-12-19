@@ -23,6 +23,7 @@ pub mod moves;
 pub mod needs;
 pub mod pages;
 pub mod people;
+pub mod sky;
 pub mod tables;
 pub mod team_page;
 pub mod team_page_hs;
@@ -164,6 +165,8 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         ),
         // Pages.
         "dashboard" => Ok(pages::dashboard(w)),
+        // The date, your local hour and the weather over your town: the Rive scenes' feed.
+        "sky" => Ok(sky::sky(w)),
         // The You page and Home's strip (coach life CS1): your readings,
         // your nights, your people; "go home tonight" is lane CL1's.
         "life_page" => Ok(life::page(w)),
