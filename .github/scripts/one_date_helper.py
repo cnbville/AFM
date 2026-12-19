@@ -37,6 +37,7 @@ import sys
 FOLDERS = ["app/ui"]
 KINDS = (".js", ".html")
 HELPER = "app/ui/dates.js"
+# app/ui/vendor/ (the Rive runtime) is third-party code kept as published.
 SKIP = {HELPER, "app/ui/changelog.js", "app/ui/screens/views/three.min.js"}
 
 HOW = "write a date with app/ui/dates.js (dayText, shortText, dateWords, clockText ...) or send it from the game in its form"
@@ -82,7 +83,7 @@ def files_of(root):
                 for name in names:
                     found.append(os.path.relpath(os.path.join(dirpath, name), root).replace(os.sep, "/"))
         found.sort()
-    return [f for f in found if f.endswith(KINDS) and f not in SKIP]
+    return [f for f in found if f.endswith(KINDS) and f not in SKIP and "/vendor/" not in f]
 
 
 def code_lines(text):

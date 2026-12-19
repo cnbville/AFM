@@ -118,6 +118,7 @@ fn main() {
                     Some("js") => "text/javascript",
                     Some("svg") => "image/svg+xml",
                     Some("woff2") => "font/woff2",
+                    Some("wasm") => "application/wasm",
                     Some("ttf") => "font/ttf",
                     Some("png") => "image/png",
                     Some("jpg" | "jpeg") => "image/jpeg",

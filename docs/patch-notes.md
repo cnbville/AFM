@@ -8,6 +8,17 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1049 (19 Dec, shipped): summer start SS1: the 2025 world and the mid-July start day (PR #1206)
+**TLDR:** Summer start SS1: the 2025 world and the mid-July start day
+
+## 0.2.1048 (19 Dec, shipped): world step: Summer 2025 is the default start (PR #1207)
+**TLDR:** New careers now start in the summer of 2025 by default, so your first winter comes with a season of your own behind you. The 1 January and 9 February starts are still there.
+- The start panel opens on Summer 2025, three weeks before fall camp. (PR #1207)
+- Picking a start your world can't give switches to a world in your library that gives it. (PR #1207)
+- Summer 2025 worlds count as full worlds and are recommended first. (PR #1207)
+- Summer worlds carry a SUMMER 2025 tag in the world list. (PR #1207)
+- Look at: the World step of a new career. (PR #1207)
+
 ## 0.2.1047 (19 Dec, shipped): recruit weights RW6: all of home under Close to home on the race page (PR #1204)
 **TLDR:** A recruit's "Close to home" reason now shows all of home in one short line: the miles, whether the school is in his state and whether he grew up a fan of it.
 - "Close to home" names the miles, his state and the team he grew up cheering for (PR #1204)

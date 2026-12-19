@@ -406,6 +406,15 @@ const PS_TABS = ["Quality", "Jobs and hand-offs", "Contracts", "Hiring", "Coache
 screens.people_staff = async (a) => {
   const x = await api("people_staff");
   if (x.none) return `<div class="pad">${pageHead({ title: "Your staff" })}${stEmpty("", "You need a job first.")}</div>`;
+  // A summer coach still answers December offers while Ground is locked.
+  let retention = "";
+  if (S.status?.ground_winter === "locked" && (S.status.ground_retention || GS.said)) {
+    const man = a?.man ?? a?.id;
+    const offer = await api("ground_carousel", man == null ? {} : {man:Number(man)});
+    GS.faces = [];
+    if (GS.said) { retention = `<div class="gs-said">${esc(GS.said)}</div>`; GS.said = ""; }
+    if (offer?.courted?.state === "waiting") retention += `<div class="gs">${gsWarning(offer)}</div>`;
+  }
   // The office's old tab names still open where they lived.
   const was = { "Your staff": "Contracts", "Support staff": "Contracts" }[a && a.tab];
   const tab = tabOf("pstab", PS_TABS, was ? { ...a, tab: was } : a);
@@ -457,7 +466,7 @@ screens.people_staff = async (a) => {
     body = await hrWatch();
   }
   const act = `${linkTo("people", {}, "Meetings ›")}<button class="st-btn small primary" data-act="tab" data-key="pstab" data-t="Hiring">Find a coach</button>`;
-  return `<div class="pad sl rr">${pageHead({ kicker: `${rich(x.team.link)}${S.status && S.status.today ? ` · ${esc(S.status.today)}` : ""}`, title: "Your staff", actions: act, goto: gotoFor("people_staff", a, x) })}${tabs("pstab", PS_TABS, tab)}<div class="tabbody">${body}</div></div>`;
+  return `<div class="pad sl rr">${pageHead({ kicker: `${rich(x.team.link)}${S.status && S.status.today ? ` · ${esc(S.status.today)}` : ""}`, title: "Your staff", actions: act, goto: gotoFor("people_staff", a, x) })}${retention}${tabs("pstab", PS_TABS, tab)}<div class="tabbody">${body}</div></div>`;
 };
 GOTO.people_staff = () => [["People", "people"], ["Network", "people", { tab: "Network" }], ["Your profile", "you"]];
 {

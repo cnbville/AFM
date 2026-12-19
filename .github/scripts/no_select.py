@@ -101,7 +101,8 @@ def files_of(root):
                 for name in names:
                     found.append(os.path.relpath(os.path.join(dirpath, name), root).replace(os.sep, "/"))
         found.sort()
-    return [f for f in found if f.endswith(KINDS)]
+    # Third-party code kept as published (app/ui/vendor/: the Rive runtime) is not ours to restyle.
+    return [f for f in found if f.endswith(KINDS) and "/vendor/" not in f]
 
 
 def read(root, rel):

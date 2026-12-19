@@ -808,7 +808,11 @@ async function drawBeside(fresh, from) {
     loadingClock(body, Date.now() - LOADING_AFTER);
   }, LOADING_AFTER);
   try {
-    const html = await screens[b.screen](b.args);
+    // A side preview shouldn't spend the one-time opening, or call a
+    // locked school directly. Open full keeps the requested destination.
+    const html = S.status?.ground_winter && groundWinter.handles(b.screen)
+      ? groundWinter.beside(S.status.ground_winter)
+      : await screens[b.screen](b.args);
     if (S.beside !== b) return;
     el.querySelector(".beside-title").textContent = S.title || CRUMBS[b.screen] || b.screen;
     body.innerHTML = html;
@@ -1904,6 +1908,8 @@ function afterRender() {
   if (typeof cvFit === "function") cvFit();
   // The depth strip and the four steps on the recruiting pages (depthview.js).
   if (typeof dvAfter === "function") dvAfter();
+  // The Rive scenes a page asks for start, move or stop (screens/rive.js).
+  if (typeof rvAfter === "function") rvAfter();
   // Big moments waiting from before this page loaded (a save, a reload).
   if (S.status && S.status.reveals > 0 && !document.querySelector(".reveal-room")) { const n = S.status.reveals; S.status.reveals = 0; showReveals(n); }
   if (r.screen === "home") homeWire();
@@ -3054,7 +3060,8 @@ screens.settings = async () => {
   return `<div class="pad">${pageHead({ title: "Settings" })}<div class="grid2"><div class="panel"><h2>Look</h2>
     ${row("Theme", "Showtime dark, or light for daytime", seg("theme", [["", "Dark"], ["light", "Light"]], prefs.theme || ""))}
     ${row("Text size", `${Math.round((Number(prefs.textSize) || 1) * 100)}%`, `<input type="range" min="0.9" max="1.3" step="0.05" value="${Number(prefs.textSize) || 1}" data-act="textsize" aria-label="Text size">`)}
-    ${row("Motion", "Reduced motion stops the hero carousel and the letter's rise", seg("motion", [["", "Like the system"], ["full", "Full"], ["reduce", "Reduced"]], prefs.motion || ""))}</div>
+    ${row("Motion", "Reduced motion stops the hero carousel and the letter's rise", seg("motion", [["", "Like the system"], ["full", "Full"], ["reduce", "Reduced"]], prefs.motion || ""))}
+    ${row("Animated scenes", "A test scene on Home, drawn from today's date and weather. It draws only while you can see it", stToggle(`data-act="set" data-k="rive" data-v="${prefs.rive === "on" ? "" : "on"}" aria-label="Animated scenes"`, prefs.rive === "on"))}</div>
     <div class="panel"><h2>Reading</h2>
     ${row("Hover cards", "A card when you rest on a name", stToggle(`data-act="set" data-k="hover" data-v="${prefs.hover === "off" ? "" : "off"}" aria-label="Hover cards"`, prefs.hover !== "off"))}
     ${row("Hover delay", "How long to rest first", seg("hoverDelay", [["250", "Quick"], ["", "Normal"], ["900", "Slow"]], prefs.hoverDelay || ""))}</div></div>
