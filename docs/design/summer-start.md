@@ -1,6 +1,6 @@
 # The summer start (the rebrand patch)
 
-Design only, 2026-12-18 with Cain (thread "Design the summer-start rebrand"). Cain agreed to all thirteen questions on 2026-12-18 (section 6). Sizes the build picks are proposed, not confirmed. Not built. Cain is still adding start changes, so this file may grow.
+Design only, 2026-12-18 with Cain (thread "Design the summer-start rebrand"). Cain agreed to all thirteen questions on 2026-12-18 (section 6). Sizes the build picks are proposed, not confirmed. SS1 built 2026-12-19 (section 7), and the World step's Summer 2025 default the same day (section 8); the rest not built. Cain is still adding start changes, so this file may grow.
 
 ## Cain's words
 
@@ -101,6 +101,14 @@ Cain agreed to all thirteen on 2026-12-18 at 23:43 UTC ("agreed to all"). Every 
 13. **AI programs' coaching-change windows follow the real rule from 2026** (a hire's window only between 2 January and 30 June), fixed in the build with the same fix for your own hire (lane SS2).
 
 What item 2 adds to the build: the interim tag on your job, the athletic director's November decision read through the built review, and recruits and players reading an interim coach's security through the systems that read a coach's standing today. It goes in lane SS2.
+
+## 7. SS1 built (2026-12-19)
+
+- **The world's first season.** `afm_world` reads `AFM_START` (default 2026) into `WorldOptions::start_year` (`jobs::build_world_in_parts`, `world_name_from`). A summer world is `AFM_START=2025`, 29 years of history (1996 on, as a 2026 world's 30), `AFM_STOP=jan1`: it stands on 1 January 2025 with the 2025 season to play.
+- **The start day.** `afm_dated <world> takeover <out>` plays it on with the game's own day step to `fall_camp` minus 21 days (`TAKEOVER_LEAD`, question 3) and writes `world-2025-seed<N>-29y-takeover.afmworld` with its card and tallies.
+- **On GitHub.** Build a world has a `start` input; Dated worlds has the `takeover` kind, and its smoke job builds a small 2025 world for it.
+- **Seeds.** 653, 659 and 661, new (proposed, not confirmed).
+- **Left for later lanes.** The old coach still holds the job on the start day (SS2 makes his exit).
 
 ## 8. The World step's Summer 2025 default (question 5, built 2026-12-19)
 
