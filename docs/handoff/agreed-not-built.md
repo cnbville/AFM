@@ -234,7 +234,7 @@ Agreed 2026-12-18 (thread "Design the summer-start rebrand", `docs/design/summer
 |---|---|---|
 | SS2 | The summer takeover: the old coach's summer exit, your interim job and the November decision, held jobs only after the head job empties, the window by the rule of the day for everyone, the job's season label, the spread fortnight, AI summer exits | SS1's small test world |
 | SS3 | Ground waits: the lock page, your staff works your ground under it, Ground's calls to your coordinator, the carousel warning on the Staff screen; opens the day after signing day | SS2 |
-| SS4 | Planned moves: player cuts and coach releases, the list, the reminders, places after planned exits, the carousel's read of a planned release | Nothing |
+| SS4 | Planned moves: player cuts and coach releases, the list, the reminders, places after planned exits, the carousel's read of a planned release, and the planned NIL cut (spec section 9, agreed 2026-12-19) | Nothing |
 | SS5 | The summer test world in the screen tests' cache and its first-morning check | SS1 |
 
 ## 13. Leftovers inside designs marked built
