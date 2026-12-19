@@ -1083,7 +1083,12 @@ pub fn care(w: &World, to: PromiseTo, p: &Part) -> f64 {
     let PromiseTo::Player(id) = to else { return 1.0 };
     let wants = crate::world::folk::persona::wanting::raw(w, Them::Player(id));
     let top = wants.iter().map(|x| x.1).fold(0.0f32, f32::max).max(1e-3);
-    let want = entry(p.fact).want;
+    // Put on scholarship touches a walk-on's own want for one (walk-on gap
+    // W3); keeping one is a scholarship man's security.
+    let walk_on = p.fact == Fact::Scholarship
+        && crate::world::folk::person(w, id)
+            .is_some_and(|i| crate::world::folk::persona::talk::standing::pays_own_way(w, i));
+    let want = if walk_on { WantKind::Scholarship } else { entry(p.fact).want };
     let mine = wants.iter().filter(|x| x.0 == want).map(|x| x.1).fold(0.0f32, f32::max) / top;
     let mut k = 0.7 + 0.6 * mine as f64;
     if let About::Coach(c) = p.about {

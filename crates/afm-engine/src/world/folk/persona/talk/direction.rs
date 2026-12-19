@@ -137,7 +137,7 @@ pub fn of_want(k: WantKind) -> Subject {
         | WantKind::Winning
         | WantKind::Players
         | WantKind::Kids => Subject::Football,
-        WantKind::Money | WantKind::Security | WantKind::Fee | WantKind::Club => Subject::Money,
+        WantKind::Money | WantKind::Security | WantKind::Fee | WantKind::Club | WantKind::Scholarship => Subject::Money,
         WantKind::Career | WantKind::Draft | WantKind::Loyalty | WantKind::Name => Subject::Future,
         WantKind::Family | WantKind::Friends | WantKind::Place | WantKind::Time => Subject::Him,
         WantKind::Academics => Subject::School,

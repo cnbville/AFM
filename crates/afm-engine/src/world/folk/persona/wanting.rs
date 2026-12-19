@@ -116,6 +116,10 @@ pub fn raw_in(w: &World, him: Them, job_at_stake: Option<bool>) -> Vec<(WantKind
                             // and one more run with his teammates.
                             out.push((WantKind::Role, 0.08 * (1.0 + z(m.ambition)).max(0.0)));
                             out.push((WantKind::Winning, 0.08 + 0.3 * o.prestige as f32));
+                            // A walk-on still pays for his last year.
+                            if let Some(x) = scholarship(w, i, &m) {
+                                out.push((WantKind::Scholarship, 0.5 * x));
+                            }
                         }
                         out.push((WantKind::Loyalty, 0.04 * (1.0 + z(m.loyalty)).max(0.0)));
                         out.push((WantKind::Friends, 0.015 * friends * (1.0 + z(m.loyalty)).max(0.0)));
@@ -128,6 +132,9 @@ pub fn raw_in(w: &World, him: Them, job_at_stake: Option<bool>) -> Vec<(WantKind
                         out.push((WantKind::Friends, 0.025 * friends * (1.0 + z(m.loyalty)).max(0.0)));
                         if kind == Kind::Transfer {
                             out.push((WantKind::Role, 0.15));
+                        }
+                        if let Some(x) = scholarship(w, i, &m) {
+                            out.push((WantKind::Scholarship, x));
                         }
                         // Free to declare: the draft weighs by his drive,
                         // and more once the scouts' word says early.
@@ -313,6 +320,63 @@ pub fn raw_in(w: &World, him: Them, job_at_stake: Option<bool>) -> Vec<(WantKind
     finish(out)
 }
 
+/// How much a walk-on paying his own way wants a scholarship (walk-on gap
+/// W3), before his other wants are summed with it: the more his family's
+/// money is stretched and the more he and they weigh money, the more it
+/// weighs; his drive adds a little, since it also says he belongs. None for
+/// anyone with nothing to earn (`standing::pays_own_way`). Sizes proposed,
+/// not confirmed.
+pub fn scholarship(w: &World, i: usize, m: &Makeup) -> Option<f32> {
+    if !super::talk::standing::pays_own_way(w, i) {
+        return None;
+    }
+    let p = &w.people[i];
+    let tight = (1.0 - p.bg.money).clamp(0.0, 1.0) as f32;
+    Some((0.15 + 0.25 * tight + 0.2 * p.family.own_wants.money as f32 + 0.05 * z(m.ambition)).max(0.05))
+}
+
+/// How often a walk-on who wants a scholarship asks for one himself, on a
+/// typical walk-on's day (Cain 2026-12-19: "walk on players are
+/// notoriously timid"). Most never ask: they earn it and wait to be told.
+pub const SCHOLARSHIP_ASK: f64 = 0.06;
+
+/// His nerve to ask: ego and the leadership to speak up most, his drive
+/// some, on a log scale so one bold man asks a few times as often and one
+/// shy man almost never.
+pub const NERVE_BEND: f64 = 2.0;
+
+/// The most often any walk-on raises it: even a bold one doesn't ask every
+/// talk.
+pub const SCHOLARSHIP_ASK_MOST: f64 = 0.35;
+
+/// The chance a walk-on raises a scholarship himself on a given day (walk-on
+/// gap W3): `SCHOLARSHIP_ASK` bent by his nerve (ego, leadership,
+/// ambition), twice as often once he has played his way into the two-deep
+/// here (he has a case), more when his family's money is tight, less when
+/// it isn't. 0 for anyone with nothing to earn. Sizes proposed, not
+/// confirmed.
+pub fn scholarship_nerve(w: &World, i: usize) -> f64 {
+    if !super::talk::standing::pays_own_way(w, i) {
+        return 0.0;
+    }
+    let p = &w.people[i];
+    let m = makeup::makeup(w, Them::Player(p.player.id));
+    let nerve = 1.2 * Makeup::z(m.ego) + 0.8 * Makeup::z(m.leadership) + 0.6 * Makeup::z(m.ambition);
+    let earned = p.college.is_some_and(|j| crate::world::front_office::walk_ons::in_two_deep(w, i, j));
+    let money = 0.6 + 0.8 * (1.0 - p.bg.money).clamp(0.0, 1.0);
+    let x = SCHOLARSHIP_ASK * (NERVE_BEND * nerve).exp() * if earned { 2.0 } else { 1.0 } * money;
+    x.min(SCHOLARSHIP_ASK_MOST)
+}
+
+/// Whether he has the nerve to raise a scholarship himself today: one roll
+/// a day for him, so every talk and card that day agrees. Given the floor
+/// ("anything on your mind?") he is twice as likely to say it.
+pub fn raises_scholarship(w: &World, i: usize, given_floor: bool) -> bool {
+    let p = scholarship_nerve(w, i) * if given_floor { 2.0 } else { 1.0 };
+    p > 0.0
+        && crate::world::folk::roll(w, 0x5C40_1A00_0000 ^ w.people[i].player.id as u64, w.today.0 as u64) < p.min(1.0)
+}
+
 /// Whether you've already given a want (question 3): an open or kept P1
 /// promise to him that covers it, or a deal agreed in a talk. One closed
 /// with nothing to judge (`Promise::quiet`) gives him nothing.
@@ -345,7 +409,9 @@ pub fn met(w: &World, him: Them, k: WantKind) -> bool {
         a.with == him
             && match a.offer.kind {
                 DealKind::Nil | DealKind::Contract | DealKind::Restructure => k == WantKind::Money,
-                DealKind::Scholarship => matches!(k, WantKind::Role | WantKind::Academics | WantKind::Players),
+                DealKind::Scholarship => {
+                    matches!(k, WantKind::Role | WantKind::Academics | WantKind::Players | WantKind::Scholarship)
+                }
                 DealKind::Staff => matches!(k, WantKind::Career | WantKind::Money),
                 DealKind::Booster => matches!(k, WantKind::Booster(_)),
                 DealKind::Favour => k == WantKind::Kids,
@@ -389,5 +455,6 @@ pub fn want_words(k: WantKind) -> &'static str {
         WantKind::Draft => "the NFL draft: going as high as he can",
         WantKind::Players => "his best players recruited as part of the hire",
         WantKind::Time => "time with you",
+        WantKind::Scholarship => "a scholarship: school paid for, and the word he's earned it",
     }
 }
