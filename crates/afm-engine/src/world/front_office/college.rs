@@ -3300,6 +3300,10 @@ pub(crate) fn fit(left: f64, unlimited: bool, rows: &[(Priced, f64, f64)]) -> Ve
 /// a year (in two pots; before, one deal), each left as it is when None.
 /// The deal stands every money year until you change it (`fill_deals`).
 pub fn set_deal(w: &mut World, id: u32, school: Option<f64>, coll: Option<f64>) -> Result<String, String> {
+    // A service academy makes no deals at all (`academy_nil`).
+    if let Some(j) = super::program(w) {
+        academy_nil(w, j)?;
+    }
     // A man out of eligibility has no payday to set: a $0 is what he has
     // already, and nobody answers it.
     if let Some(text) = no_payday(w, id, school, coll)? {
@@ -4794,7 +4798,8 @@ mod tests {
         for age in [17, 16, 15] {
             w.add_class_aged(age);
         }
-        let j = w.programs.iter().position(|p| p.division == Division::FBS).unwrap();
+        // A scholarship school: the service academies give none.
+        let j = w.programs.iter().position(|p| p.division == Division::FBS && !ncaa::service_academy(p)).unwrap();
         if career {
             w.start_career(&you(), Job::College(j), 7);
         }
@@ -5104,7 +5109,10 @@ mod tests {
     fn scholarships_are_guaranteed_at_power_programs_from_2015() {
         let (w, _) = world(false);
         let fbs = |power: bool| {
-            w.programs.iter().find(|p| p.division == Division::FBS && p.power_conference(2015) == power).unwrap()
+            w.programs
+                .iter()
+                .find(|p| p.division == Division::FBS && p.power_conference(2015) == power && !ncaa::service_academy(p))
+                .unwrap()
         };
         assert!(!ncaa::aid_kept(fbs(true), 2014) && ncaa::aid_kept(fbs(true), 2015));
         assert!(!ncaa::aid_kept(fbs(false), 2015));

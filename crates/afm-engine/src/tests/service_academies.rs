@@ -62,6 +62,7 @@ fn an_academys_books_carry_no_scholarships_and_no_revenue_share() {
             p.division == Division::FBS && !ncaa::service_academy(p) && ncaa::aid(p, 2026) == Aid::Athletic
         })
         .unwrap();
+    fin::open(&mut w);
     for j in [navy, other] {
         fin::open_year(&mut w, j, 2026);
     }

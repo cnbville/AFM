@@ -30,7 +30,14 @@ pub(crate) fn seat(level: &str) -> World {
                 .max_by_key(|&t| w.clubs[t].roster.len())
                 .unwrap(),
         ),
-        "college" => Job::College(w.programs.iter().position(|p| p.division == Division::FBS).unwrap()),
+        // A scholarship school: the service academies give no athletic aid
+        // and no NIL.
+        "college" => Job::College(
+            w.programs
+                .iter()
+                .position(|p| p.division == Division::FBS && !crate::world::ncaa::service_academy(p))
+                .unwrap(),
+        ),
         _ => Job::HighSchool(w.high_schools.iter().position(|h| w.states[h.state].code == "TX").unwrap_or(0)),
     };
     w.start_career(&you(), job, 7);
