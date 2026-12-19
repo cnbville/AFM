@@ -310,6 +310,11 @@ fn script(facet: &str) -> &'static str {
         "lampkins_work" => {
             "How are you feeling about where you're at?|I'm putting you on a release project this winter|And i want a focus on your route breaks this week|We'll move you to slot, you'll be our starting slot"
         }
+        // A walk-on told he's on scholarship, then a project (walk-on gap
+        // W1: the game's actions on your word, on his own mind).
+        "walk_on_work" => {
+            "How are you feeling about where you're at?|You've earned it. I'm putting you on scholarship, starting this term.|And I'm starting you on a release project this winter"
+        }
         "donte_haggle" => {
             "Thanks for coming in. What would it take to get you here?|Okay give me a ball-park|How does {a75} sound ?|I can go to {a85}|{a90}, that's as far as I can go right now|Alright, {a95}. Deal?"
         }
@@ -643,7 +648,7 @@ fn open(facet: &str) -> Option<(Game, u32)> {
             ok(&mut g, "people_scene", json!({ "id": sid }));
             Some((g, sid))
         }
-        "sanders" | "lampkins" | "lampkins_work" => {
+        "sanders" | "lampkins" | "lampkins_work" | "walk_on_work" => {
             use afm_engine::world::folk::talks::{Promise, PromiseKind, PromiseTo};
             let (mut g, _, him) = game(&format!("replay-{facet}"), true);
             {
@@ -662,6 +667,7 @@ fn open(facet: &str) -> Option<(Game, u32)> {
                     w.folk.promises.push(pr);
                 } else {
                     p.player.position = afm_engine::positions::Position::WR;
+                    p.walk_on = *facet == *"walk_on_work";
                 }
                 println!(
                     "  [setup] you and the coach: {}",
@@ -871,6 +877,7 @@ const FACETS: &[&str] = &[
     "finley",
     "mom",
     "lampkins_work",
+    "walk_on_work",
     "donte_haggle",
     "word",
     "own_coaching",

@@ -322,6 +322,11 @@ pub struct Record {
     pub note: String,
     pub decision: Option<Decided>,
     pub coach_word: Option<CoachWord>,
+    /// The coach's own words in his latest line saying he is doing
+    /// something about him himself (walk-on gap W1, 2026-12-19): the game
+    /// reads them for its own actions (a scholarship, a project, a move)
+    /// and holds each for the coach's confirm. Quoted, or none.
+    pub coach_does: Option<String>,
     pub my_word: Option<String>,
     pub claims: Vec<String>,
     pub standing: Standing,
@@ -495,6 +500,13 @@ pub fn check(frame: &Frame, rec: &Record) -> Checked {
     {
         out.rec.coach_word = None;
         out.no_quote = true;
+    }
+    // What the coach does is read from his latest line only, so a line
+    // already acted on isn't read again.
+    if let Some(d) = rec.coach_does.as_ref()
+        && !quoted(d, frame.coach_lines.last().map(std::slice::from_ref).unwrap_or_default())
+    {
+        out.rec.coach_does = None;
     }
     for n in unknown_names(&rec.line, frame) {
         out.conflicts.push(Conflict::Name(n));
