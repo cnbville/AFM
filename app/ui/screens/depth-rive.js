@@ -40,26 +40,38 @@ RV_SCENES.depth = (() => {
     }
     ctx.putImageData(pixels, 0, 0);
     const png = await new Promise((ok) => canvas.toBlob(ok, "image/png"));
+    canvas.width = canvas.height = 0;
     return new Uint8Array(await png.arrayBuffer());
   }
+  // Cache only the two immutable local files (6.37 MiB) with the page.
+  // WebKit can retain another response buffer on each visit otherwise.
+  let files;
+  async function readAsset(path) {
+    const response = await fetch(path);
+    if (!response.ok) throw Error("Missing " + path);
+    return response.arrayBuffer();
+  }
   async function assets(m) {
-    const response = await fetch("scenes/depth-line.png");
-    if (!response.ok) throw Error("Missing blocking pose");
-    const line = new Uint8Array(await response.arrayBuffer());
+    files ||= Promise.all([readAsset(m.def.file), readAsset("scenes/depth-line.png")])
+      .catch((e) => { files = null; throw e; });
+    const [buffer, pose] = await files;
+    const line = new Uint8Array(pose);
     const color = parseInt(m.host.dataset.kit.slice(1), 16);
     const pending = [];
     function loader(asset, bytes) {
       if (!asset.isImage || !["Linemen", "Skill positions"].includes(asset.name)) return false;
-      const original = asset.name === "Linemen" ? line : new Uint8Array(bytes);
-      if (color === 0x73000a || typeof createImageBitmap !== "function") asset.decode(original);
-      else {
-        pending.push(uniform(original, color).then((kit) => {
-          if (RIVE.live[m.name] === m) asset.decode(kit);
-        }));
+      if (color === 0x73000a || typeof createImageBitmap !== "function") {
+        if (asset.name !== "Linemen") return false;
+        asset.decode(line);
+        return true;
       }
+      const original = asset.name === "Linemen" ? line : new Uint8Array(bytes);
+      pending.push(uniform(original, color).then((kit) => {
+        if (RIVE.live[m.name] === m) asset.decode(kit);
+      }));
       return true;
     }
-    return { loader, ready: () => Promise.all(pending) };
+    return { buffer, loader, ready: () => Promise.all(pending) };
   }
 
   function prepare(m) {
@@ -71,9 +83,13 @@ RV_SCENES.depth = (() => {
       sub.number("visibility").value = 0;
       if (!m.vm.replaceViewModel("sub", sub)) throw Error("Missing substitution component");
     }
+    // Validate even the inactive slots. An empty spot may only receive
+    // visibility and selection until the next personnel change.
+    for (const [path, type] of slots) {
+      if (!m.vm[type](path)) throw Error("Missing Formation property " + path);
+    }
     m.entries = new Map();
     m.color = parseInt("ff" + m.host.dataset.kit.slice(1), 16);
-    m.rive.resizeDrawingSurfaceToCanvas(m.def.pixelRatio);
   }
 
   // The Rive transform and the native name/number share a single foot
@@ -109,13 +125,16 @@ RV_SCENES.depth = (() => {
       m.host.removeAttribute("inert");
     };
     if (m.painted) return show();
-    if (m.probe) return;
-    const ctx = document.createElement("canvas").getContext("2d");
+    if (m.probe || !m.visible) return;
+    const sample = document.createElement("canvas");
+    sample.width = sample.height = 1;
+    const ctx = sample.getContext("2d", { willReadFrequently: true });
     let tries = 0;
     function inspect() {
-      if (RIVE.live[m.name] !== m) return;
+      m.probe = 0;
+      if (RIVE.live[m.name] !== m || !m.visible) return;
       try {
-        if (m.seen && !document.hidden && m.canvas.width && m.canvas.height) {
+        if (m.canvas.width && m.canvas.height) {
           ctx.drawImage(m.canvas, m.canvas.width * 0.3, m.canvas.height * 0.8, 1, 1, 0, 0, 1, 1);
           const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
           if (a > 180 && g > r && g > b && g > 18) {
@@ -133,11 +152,13 @@ RV_SCENES.depth = (() => {
   function present(m) {
     if (!m.entries) prepare(m);
     cancelAnimationFrame(m.motion);
+    m.motion = 0;
+    m.finish = null;
     const layer = m.host.querySelector(".lineup");
     layer.querySelector(".outgoing")?.remove();
     const overhead = m.host.classList.contains("aerial");
     const previous = m.entries;
-    const animate = previous.size && m.painted && !document.documentElement.classList.contains("calm");
+    const animate = previous.size && m.visible && m.painted && !document.documentElement.classList.contains("calm");
     const entries = m.entries = new Map();
     const jobs = [];
     for (const [index, el] of Array.from(layer.children).entries()) {
@@ -168,6 +189,7 @@ RV_SCENES.depth = (() => {
     const duration = !moving ? 0 : handoff ? 320 : 230;
     const start = performance.now();
     function draw(time) {
+      m.motion = 0;
       if (RIVE.live[m.name] !== m) return;
       try {
         const u = duration ? Math.min(1, Math.max(0, (time - start) / duration)) : 1;
@@ -183,20 +205,33 @@ RV_SCENES.depth = (() => {
         RIVE.feed = { ...RIVE.feed, depth: frame };
         rvPush(m);
         if (m.missing.size) throw Error("Incomplete Formation bindings");
-        if (u < 1) m.motion = requestAnimationFrame(draw);
+        if (u < 1 && m.visible) m.motion = requestAnimationFrame(draw);
+        else m.finish = null;
         reveal(m);
       } catch (e) { rvFail(m, e); }
     }
+    if (moving) m.finish = () => draw(start + duration);
     draw(start);
   }
 
+  // The runtime pauses its canvas. Pause the HTML transition and first-paint
+  // check too. On return, show the latest lineup without replaying old moves.
+  function visibility(m, visible) {
+    if (!visible) {
+      cancelAnimationFrame(m.motion);
+      cancelAnimationFrame(m.probe);
+      m.motion = m.probe = 0;
+    } else if (m.finish) m.finish();
+    else reveal(m);
+  }
+
   function dispose(m) {
-    cancelAnimationFrame(m.motion);
-    cancelAnimationFrame(m.probe);
+    visibility(m, false);
+    m.finish = null;
     m.host.classList.remove("ready");
     m.host.setAttribute("inert", "");
     if (RIVE.feed) delete RIVE.feed.depth;
   }
   return { file: "scenes/Formation.riv", artboard: "Formation", stateMachine: "Field",
-    viewModel: true, pixelRatio: 2, slots, out: {}, assets, present, dispose };
+    viewModel: true, nativeControls: true, pixelRatio: 2, slots, out: {}, assets, present, visibility, dispose };
 })();

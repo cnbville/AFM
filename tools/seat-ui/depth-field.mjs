@@ -11,6 +11,31 @@ const { layout, scene } = runInNewContext(parts.join("\n") +
   "\n;({layout:sbDepthField.layout,scene:RV_SCENES.depth})", { RV_SCENES: {} });
 assert.equal(scene.slots.length, 1 + 12 * 14);
 assert.equal(new Set(scene.slots.map((s) => s[0])).size, scene.slots.length);
+// Keep the names in the handoff contract and the feed in lockstep. Each
+// Athlete path expands into the same set of typed leaf properties.
+const doc = readFileSync(new URL("../../docs/reference/how-it-works/rive.md", import.meta.url), "utf8");
+const contract = doc.split("### Depth Chart binding contract")[1]?.split("\n## ")[0];
+assert.ok(contract, "Depth Chart contract is missing");
+const paths = Array.from(contract.matchAll(/^\| (\d+) \| `(\w+)` \| (\d+) \| (\d+) \|$/gm));
+const properties = Array.from(contract.matchAll(/^\| `(\w+)` \| (boolean|color|number) \|/gm));
+assert.equal(paths.length, 12);
+assert.equal(properties.length, 15);
+const bindings = new Map(scene.slots.map(([key, type, read]) => [key, { type, read }]));
+const [root, ...fields] = properties;
+assert.equal(root[1], "overhead");
+assert.equal(bindings.get(root[1]).type, root[2]);
+assert.equal(bindings.get(root[1]).read({ depth: { overhead: true } }), true);
+const players = paths.map(([, i]) => Object.fromEntries(fields.map(([, k]) => [k, i + "/" + k])));
+for (const [, index, name] of paths) {
+  for (const [, suffix, type] of fields) {
+    const key = name + "/" + suffix;
+    const binding = bindings.get(key);
+    assert.equal(binding?.type, type, key);
+    assert.equal(binding.read({ depth: { players } }), index + "/" + suffix, key);
+  }
+}
+assert.deepEqual(Object.keys(scene.out), []);
+
 async function get(form, offset = 0) {
   const response = await fetch(base + "/api/sb_depth", { method: "POST",
     headers: { "Content-Type": "application/json" }, body: JSON.stringify({ form, offset }) });

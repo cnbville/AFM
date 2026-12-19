@@ -142,7 +142,7 @@ function rvStart(host) {
     }
     return;
   }
-  m = RIVE.live[name] = { name, def, host, canvas: document.createElement("canvas"), missing: new Set(), last: {}, seen: true, inputs: {}, vm: null, rive: null, calmUntil: 0 };
+  m = RIVE.live[name] = { name, def, host, canvas: document.createElement("canvas"), missing: new Set(), last: {}, seen: !def.visibility, visible: false, inputs: {}, vm: null, rive: null, calmUntil: 0 };
   m.canvas.className = "rvs-canvas";
   m.canvas.setAttribute("aria-hidden", "true");
   rvAttach(m, host);
@@ -171,13 +171,14 @@ async function rvOpen(m, lib) {
   if (RIVE.live[m.name] !== m) return;
   return new Promise((ok, no) => {
     m.rive = new lib.Rive({
-      src: d.file,
+      ...(assets?.buffer ? { buffer: assets.buffer } : { src: d.file }),
       enableRiveAssetCDN: false,
       assetLoader: assets?.loader,
       canvas: m.canvas,
       artboard: d.artboard,
       stateMachine: d.stateMachine,
-      autoplay: true,
+      autoplay: !d.visibility,
+      shouldDisableRiveListeners: !!d.nativeControls,
       autoBind: !!d.viewModel,
       useOffscreenRenderer: true, // one WebGL context for every scene
       automaticallyHandleEvents: false, // a file never opens a link by itself
@@ -197,10 +198,12 @@ async function rvOpen(m, lib) {
       const t = m.vm && m.vm.trigger(key);
       if (t) t.on(() => rvOut(m, key));
     }
-    m.io = new IntersectionObserver((es) => { m.seen = es[es.length - 1].isIntersecting; rvGate(m); }, { threshold: 0.01 });
-    m.ro = new ResizeObserver(() => {
-      if (RIVE.live[m.name] === m) r.resizeDrawingSurfaceToCanvas(d.pixelRatio || Math.min(window.devicePixelRatio || 1, 2));
-    });
+    m.io = new IntersectionObserver((es) => {
+      const last = es[es.length - 1];
+      m.seen = last.isIntersecting && last.intersectionRatio >= 0.01;
+      rvGate(m);
+    }, { threshold: 0.01 });
+    m.ro = new ResizeObserver(() => rvSize(m));
     rvAttach(m, m.host);
     rvWatch();
     rvNote(m, "");
@@ -247,15 +250,35 @@ function rvPush(m) {
 }
 
 // ---------- draw only when it can be seen ----------
+// Moving the canvas into a redrawn screen fires the observer even if the
+// size is unchanged. Rive's resize reallocates the surface and draws a frame.
+function rvSize(m) {
+  if (!m.visible || !m.ready || RIVE.live[m.name] !== m) return;
+  const { width, height } = m.canvas.getBoundingClientRect();
+  const ratio = m.def.pixelRatio || Math.min(window.devicePixelRatio || 1, 2);
+  if (!width || !height) return;
+  if (m.canvas.width === Math.floor(width * ratio) && m.canvas.height === Math.floor(height * ratio)) return;
+  m.rive.resizeDrawingSurfaceToCanvas(ratio);
+}
+
 function rvGate(m) {
-  if (!m.rive) return;
+  if (!m.ready || RIVE.live[m.name] !== m) return;
+  const visible = m.seen && !document.hidden && m.host.isConnected;
+  const changed = visible !== m.visible;
+  m.visible = visible;
+  // A scene that loaded out of view still needs its first reduced-motion frame.
+  if (visible && changed) {
+    m.calmUntil = performance.now() + 1500;
+    rvSize(m);
+  }
   const calm = document.documentElement.classList.contains("calm");
-  const run = m.seen && !document.hidden && (!calm || performance.now() < m.calmUntil);
-  if (run && m.rive.isPaused) m.rive.play();
-  else if (!run && !m.rive.isPaused) m.rive.pause();
-  if (run && calm) {
-    clearTimeout(m.calmT);
-    m.calmT = setTimeout(() => rvGate(m), Math.max(50, m.calmUntil - performance.now() + 20));
+  const run = visible && (!calm || performance.now() < m.calmUntil);
+  if (run && !m.rive.isPlaying) m.rive.play();
+  else if (!run && m.rive.isPlaying) m.rive.pause();
+  clearTimeout(m.calmT);
+  if (run && calm) m.calmT = setTimeout(() => rvGate(m), Math.max(50, m.calmUntil - performance.now() + 20));
+  if (changed && m.def.visibility) {
+    try { m.def.visibility(m, visible); } catch (e) { rvFail(m, e); }
   }
 }
 function rvWatch() {
@@ -291,5 +314,5 @@ function rvFail(m, e) {
 function rvStats(name) {
   const m = RIVE.live[name];
   if (!m) return null;
-  return { running: !!m.rive && !m.rive.isPaused, viewModel: !!m.vm, missing: [...m.missing], size: [m.canvas.width, m.canvas.height] };
+  return { running: !!m.ready && m.rive.isPlaying, viewModel: !!m.vm, missing: [...m.missing], size: [m.canvas.width, m.canvas.height] };
 }
