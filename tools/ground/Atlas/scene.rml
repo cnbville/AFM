@@ -1,0 +1,52 @@
+<Rive version="1" kind="fragment">
+  <ScriptAsset name="Geography" file="Geography.luau" isModule="true" id="0:79"/>
+  <ScriptAsset name="Relief" file="Relief.luau" id="0:80"/>
+  <Artboard styleId="0:6" width="1000" height="680" clip="true" name="Atlas" viewModelId="0:100" viewModelInstanceId="0:101" defaultStateMachineId="0:20" id="0:1">
+    <LayoutComponentStyle name="Atlas style" id="0:6"/>
+    <ScriptedDrawable name="School grounds" scriptAssetId="0:80" id="0:8">
+      <ScriptInputNumber name="visits" propertyValue="4"><DataBindContext sourcePathIds="0:100-0:102" propertyKey="243"/></ScriptInputNumber>
+      <ScriptInputNumber name="opening"><DataBindContext sourcePathIds="0:100-0:103" propertyKey="243"/></ScriptInputNumber>
+      <ScriptInputNumber name="yaw"><DataBindContext sourcePathIds="0:100-0:104" propertyKey="243"/></ScriptInputNumber>
+      <ScriptInputNumber name="pitch"><DataBindContext sourcePathIds="0:100-0:105" propertyKey="243"/></ScriptInputNumber>
+      <ScriptInputNumber name="pick" propertyValue="4"><DataBindContext sourcePathIds="0:100-0:106" propertyKey="243"/></ScriptInputNumber>
+      <ScriptInputNumber name="lift" propertyValue="1"><DataBindContext sourcePathIds="0:100-0:107" propertyKey="243"/></ScriptInputNumber>
+      <ScriptInputNumber name="zoom"><DataBindContext sourcePathIds="0:100-0:108" propertyKey="243"/></ScriptInputNumber>
+      <ScriptInputNumber name="light"><DataBindContext sourcePathIds="0:100-0:109" propertyKey="243"/></ScriptInputNumber>
+      <ScriptInputNumber name="studio" propertyValue="1"><DataBindContext sourcePathIds="0:100-0:110" propertyKey="243"/></ScriptInputNumber>
+      <ScriptInputString name="geometry"><DataBindContext sourcePathIds="0:100-0:111" propertyKey="246"/></ScriptInputString>
+    </ScriptedDrawable>
+
+    <StateMachine name="Ground" id="0:20">
+      <StateMachineLayer name="Table">
+        <EntryState><StateTransition stateToId="0:21"/></EntryState>
+        <AnyState y="110"/><ExitState y="220"/>
+        <AnimationState x="220" animationId="0:25" id="0:21"/>
+      </StateMachineLayer>
+    </StateMachine>
+    <LinearAnimation name="At rest" duration="60" fps="60" id="0:25"/>
+  </Artboard>
+  <ViewModel name="AtlasData" defaultInstanceId="0:101" id="0:100">
+    <ViewModelPropertyNumber name="visits" id="0:102"/>
+    <ViewModelPropertyNumber name="opening" id="0:103"/>
+    <ViewModelPropertyNumber name="yaw" id="0:104"/>
+    <ViewModelPropertyNumber name="pitch" id="0:105"/>
+    <ViewModelPropertyNumber name="pick" id="0:106"/>
+    <ViewModelPropertyNumber name="lift" id="0:107"/>
+    <ViewModelPropertyNumber name="zoom" id="0:108"/>
+    <ViewModelPropertyNumber name="light" id="0:109"/>
+    <ViewModelPropertyNumber name="studio" id="0:110"/>
+    <ViewModelPropertyString name="geometry" id="0:111"/>
+    <ViewModelInstance name="Preview" id="0:101">
+      <ViewModelInstanceNumber viewModelPropertyId="0:102" propertyValue="4"/>
+      <ViewModelInstanceNumber viewModelPropertyId="0:103"/>
+      <ViewModelInstanceNumber viewModelPropertyId="0:104"/>
+      <ViewModelInstanceNumber viewModelPropertyId="0:105"/>
+      <ViewModelInstanceNumber viewModelPropertyId="0:106" propertyValue="4"/>
+      <ViewModelInstanceNumber viewModelPropertyId="0:107" propertyValue="1"/>
+      <ViewModelInstanceNumber viewModelPropertyId="0:108"/>
+      <ViewModelInstanceNumber viewModelPropertyId="0:109"/>
+      <ViewModelInstanceNumber viewModelPropertyId="0:110" propertyValue="1"/>
+      <ViewModelInstanceString viewModelPropertyId="0:111"/>
+    </ViewModelInstance>
+  </ViewModel>
+</Rive>

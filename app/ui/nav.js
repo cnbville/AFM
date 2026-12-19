@@ -311,6 +311,9 @@ function navHtml() {
   if (here !== NAV_OPEN.here) { NAV_OPEN.here = here; NAV_OPEN.fold = null; }
   const line = (n) => `<button class="nav" data-nav="${n.go}" aria-current="${S.route.screen === n.go}">${icon(navBySeat(n.icon))}<span>${esc(navLabel(n))}</span>${navQuietHtml(n)}${navBadgeHtml(navBadge(n))}</button>`;
   return vis.map((g) => {
+    if (g.key === "ground" && S.status?.ground_winter === "locked") {
+      return `<div class="navgrp" data-sec="ground"><button class="nav" data-nav="ground" aria-current="${groundWinter.handles(S.route.screen)}" title="Ground opens 16 January">${icon("groundLock")}<span>The Ground</span><small>16 Jan</small></button></div>`;
+    }
     if (g.key === "daily") return `<div class="navgrp" data-sec="daily">${g.items.map(line).join("")}</div>`;
     const open = (g.key === here && NAV_OPEN.fold !== here) || g.key === NAV_OPEN.peek;
     // A closed section names what is in it on hover and carries its

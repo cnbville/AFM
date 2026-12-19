@@ -103,6 +103,7 @@ OWNERS = {
     "screens/groundstaff.css": ["gk", "gk-", "gs", "gs-"],
     "screens/groundvisit.css": ["gv-"],
     "screens/groundweek.css": ["gw", "gw-"],
+    "screens/groundwinter.css": ["grw-"],
     "screens/groundzero.css": ["gz", "gz-"],
     "screens/handbook.css": ["hb8", "hb8-"],
     "screens/handoff.css": ["ho", "ho-"],

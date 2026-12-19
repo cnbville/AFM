@@ -808,7 +808,11 @@ async function drawBeside(fresh, from) {
     loadingClock(body, Date.now() - LOADING_AFTER);
   }, LOADING_AFTER);
   try {
-    const html = await screens[b.screen](b.args);
+    // A side preview shouldn't spend the one-time opening, or call a
+    // locked school directly. Open full keeps the requested destination.
+    const html = S.status?.ground_winter && groundWinter.handles(b.screen)
+      ? groundWinter.beside(S.status.ground_winter)
+      : await screens[b.screen](b.args);
     if (S.beside !== b) return;
     el.querySelector(".beside-title").textContent = S.title || CRUMBS[b.screen] || b.screen;
     body.innerHTML = html;
