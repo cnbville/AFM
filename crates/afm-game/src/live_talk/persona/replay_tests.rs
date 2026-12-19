@@ -7,7 +7,12 @@
 //! `AFM_REPLAY_USAGE=1` prints each voice call's tokens (fresh, read from
 //! the cache, written to it) and cost, and each talk's totals;
 //! `AFM_VOICE_THINK` (low, medium, off) puts that think on every voice call
-//! in place of the model's own. Ignored,
+//! in place of the model's own. `AFM_REPLAY_MIND=1` plays your college
+//! players' one-on-ones on their own minds (lane MT2), as the game does;
+//! `AFM_REPLAY_MIND_RULES=<file>` sends that file as the mind's rules,
+//! `AFM_REPLAY_MIND_MODEL` plays it on that model and `AFM_REPLAY_PICTURE=1`
+//! prints his picture.
+//! Ignored,
 //! so CI never runs it:
 //! `AFM_AI_KEY="$AFM_LINEBANK_KEY" cargo test --release -p afm-game replay_ -- --ignored --nocapture --test-threads 1`
 
@@ -54,7 +59,23 @@ struct Kept {
 
 impl Model for Kept {
     fn call(&self, req: &Request) -> Result<Reply, Failure> {
-        let req = &crate::live_talk::checks::real_voice_tests::think_as_asked(req);
+        let mut req = crate::live_talk::checks::real_voice_tests::think_as_asked(req);
+        if req.label == crate::live_talk::mind::MIND {
+            // A variant of the mind's rules, tried with no rebuild.
+            if let Ok(f) = std::env::var("AFM_REPLAY_MIND_RULES") {
+                req.rules = std::fs::read_to_string(f).expect("the rules file");
+            }
+            if let Ok(m) = std::env::var("AFM_REPLAY_MIND_MODEL") {
+                req.think = Some(crate::live_talk::mind::think_for(&m).to_string());
+                req.model = m;
+            }
+            if std::env::var("AFM_REPLAY_PICTURE").is_ok_and(|v| v == "1")
+                && let Some(t) = req.history.first()
+            {
+                println!("--- his picture ({}) ---\n{}", req.model, t.text);
+            }
+        }
+        let req = &req;
         let r = self.real.call(req);
         let said = match &r {
             Ok(x) => x.text.clone(),
@@ -841,6 +862,7 @@ fn replay_talks_on_the_real_model() {
             continue;
         };
         g.ai.use_real_for_tests(kept.clone());
+        g.ai.minds = std::env::var("AFM_REPLAY_MIND").is_ok_and(|v| v == "1");
         if !voice.is_empty() {
             ok(&mut g, "ai_voice_set", json!({ "voice": voice }));
         }

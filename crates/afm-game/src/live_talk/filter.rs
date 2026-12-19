@@ -62,12 +62,20 @@ pub enum Dropped {
     Meta(String),
 }
 
+/// Whether a reply holds a word: two letters in a row.
+fn said_a_word(t: &str) -> bool {
+    let c: Vec<char> = t.chars().collect();
+    c.windows(2).any(|w| w[0].is_alphabetic() && w[1].is_alphabetic())
+}
+
 /// The reply as the screen may show it, or why it was dropped. `card` is
 /// everything the writer was given (its card and your line): a number in
 /// the reply must be one of the card's.
 pub fn check(reply: &str, card: &str) -> Result<String, Dropped> {
     let t = reply.trim().trim_matches(|c| c == '"' || c == '\u{201c}' || c == '\u{201d}').trim();
-    if t.is_empty() {
+    // A reply with no word in it ("x", "...") says nothing (a Sonnet mind
+    // once returned "x" as his line on 2026-12-19).
+    if !said_a_word(t) {
         return Err(Dropped::Empty);
     }
     if t.chars().count() > MAX_CHARS {
@@ -597,6 +605,9 @@ mod tests {
     #[test]
     fn why_a_reply_is_dropped() {
         assert_eq!(check("   ", CARD), Err(Dropped::Empty));
+        assert_eq!(check("x", CARD), Err(Dropped::Empty));
+        assert_eq!(check("...", CARD), Err(Dropped::Empty));
+        assert!(check("Ok.", CARD).is_ok());
         assert_eq!(check(&"a".repeat(MAX_CHARS + 1), CARD), Err(Dropped::TooLong));
         assert_eq!(check("He has the overall edge.", CARD), Err(Dropped::Banned("overall".into())));
         assert_eq!(check("I had 3 picks.", CARD), Err(Dropped::Number("3".into())));
