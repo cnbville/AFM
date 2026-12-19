@@ -6,6 +6,10 @@ name: Dated worlds
 # plays it on with the game's own day step (`afm_dated`) and publishes the
 # result as a library world on the worlds page, where the game's World step
 # downloads it. Needs the WORLDS_TOKEN secret.
+#
+# takeover is the summer start's day (lane SS1, docs/design/summer-start.md):
+# three weeks before fall camp in 2025. Its Jan 1 world is a 2025 one: Build a
+# world with start 2025, years 29, stop jan1.
 on:
   workflow_dispatch:
     inputs:
@@ -13,7 +17,7 @@ on:
         description: "The worlds page release of a world that stops on Jan 1 (empty: only the small smoke check runs)"
         default: ""
       kinds:
-        description: "Which dates (space apart): spring summer season"
+        description: "Which dates (space apart): spring summer season takeover (takeover needs a 2025 Jan 1 world)"
         default: "spring summer season"
 jobs:
   tools:
@@ -46,7 +50,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        kind: [spring, summer, season]
+        kind: [spring, summer, season, takeover]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -59,6 +63,8 @@ jobs:
           AFM_STOP: jan1
           AFM_WORLD_LOG: "off"
           AFM_SMOKE: "1"
+          # The summer start plays a 2025 world on (lane SS1).
+          AFM_START: ${{ matrix.kind == 'takeover' && '2025' || '2026' }}
         run: |
           mkdir -p small out
           tools/afm_world 7 1 small 0.03
@@ -73,7 +79,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        kind: [spring, summer, season]
+        kind: [spring, summer, season, takeover]
     steps:
       - uses: actions/checkout@v4
       - name: Make room

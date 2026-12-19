@@ -4,6 +4,9 @@
 //! under 1 makes a smaller world for checks. `AFM_STOP=jan1` stops its last
 //! history season on Jan 1 of the start year, the day before the January
 //! portal (the Jan 1 start), instead of the morning after the Super Bowl.
+//! `AFM_START=<year>` sets the world's first season (default 2026): the
+//! summer start (lane SS1) builds a 2025 world with 29 years of history,
+//! stopped on Jan 1 2025, for `afm_dated takeover` to play on to July.
 //!
 //! With `AFM_PAUSE_AFTER=<minutes>` (over 0, and the world log off) the build stops
 //! at the first season's end after that many minutes and writes the world
@@ -80,7 +83,12 @@ fn main() {
         // AFM_STOP=jan1 stops the history on Jan 1 of the start year (the
         // Jan 1 start); empty or feb9 the morning after the Super Bowl.
         let jan1 = std::env::var("AFM_STOP").is_ok_and(|v| v.trim() == "jan1");
-        jobs::build_world_in_parts(&dir, seed, years, scale, jan1, pause)
+        // AFM_START=<year>: the world's first season (the summer start).
+        let start = std::env::var("AFM_START")
+            .ok()
+            .and_then(|v| v.trim().parse().ok())
+            .unwrap_or(afm_engine::world::WorldOptions::default().start_year);
+        jobs::build_world_in_parts(&dir, start, seed, years, scale, jan1, pause)
     };
     match part.unwrap_or_else(|e| panic!("{e}")) {
         Part::Done(to) => eprintln!("{} written in {:.0}s", to.display(), t.elapsed().as_secs_f64()),

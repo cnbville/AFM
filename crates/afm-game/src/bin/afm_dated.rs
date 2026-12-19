@@ -1,11 +1,16 @@
 //! Plays a Jan 1 world on to a camp or the season's start and writes it as a
 //! library world, so a career can start there (Cain 2026-12-17: "three
 //! saves", to test the game past January).
-//! `afm_dated <jan 1 world file> <spring|summer|season> <out folder>`
+//! `afm_dated <jan 1 world file> <spring|summer|season|takeover> <out folder>`
 //!
 //! spring: the first day of spring practice (first Monday of March);
 //! summer: the first day of fall camp (25 days before week 0); season: the
-//! Monday of week 1 (the first game week's prep). The world is opened as the
+//! Monday of week 1 (the first game week's prep); takeover: the summer
+//! start's day (lane SS1, `docs/design/summer-start.md`, question 3),
+//! three weeks before fall camp, in mid-July, so the welcome fortnight ends
+//! as the players report. A takeover world is a 2025 one (`afm_world` with
+//! `AFM_START=2025`, 29 years, stopped on Jan 1 2025), so the 2025 season is
+//! the career's first and its first winter is 1 January 2026. The world is opened as the
 //! game opens a library world (tallies beside it), played on with the
 //! game's own day step (every game on the engine, as a career's world plays
 //! them; no games fall before the season), and written as
@@ -17,12 +22,15 @@ use std::time::Instant;
 
 use afm_engine::calendar::{Date, YearDates};
 
+/// The summer start's day: days before fall camp (question 3, three weeks).
+const TAKEOVER_LEAD: i32 = 21;
+
 #[global_allocator]
 static ALLOC: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
-    let usage = "afm_dated <jan 1 world file> <spring|summer|season> <out folder>";
+    let usage = "afm_dated <jan 1 world file> <spring|summer|season|takeover> <out folder>";
     let src = PathBuf::from(a.get(1).expect(usage));
     let kind = a.get(2).expect(usage).as_str();
     let out = PathBuf::from(a.get(3).expect(usage));
@@ -34,6 +42,7 @@ fn main() {
         "spring" => d.spring_practice.0,
         "summer" => d.fall_camp,
         "season" => d.cfb_weeks[1].add(-5),
+        "takeover" => d.fall_camp.add(-TAKEOVER_LEAD),
         _ => panic!("{usage}"),
     };
     assert!(w.today <= target, "the world already stands past {target}");

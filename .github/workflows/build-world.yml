@@ -64,6 +64,9 @@ on:
       stop:
         description: "Where the world stops: jan1 (Jan 1 of the start year, the day before the January portal) or feb9 (the morning after the Super Bowl)"
         default: "jan1"
+      start:
+        description: "The world's first season: 2026, or 2025 for the summer start (29 years, then Dated worlds' takeover)"
+        default: "2026"
 jobs:
   # The world and star mix tools are compiled on a machine of their own, so
   # the world job's six hours go to the world (2026-11-01: a 30-year world
@@ -126,6 +129,7 @@ jobs:
           AFM_WORLD_LOG: ${{ inputs.log == 'no' && 'off' || 'on' }}
           AFM_PAUSE_AFTER: ${{ inputs.log == 'no' && inputs.pause || '' }}
           AFM_STOP: ${{ inputs.stop }}
+          AFM_START: ${{ inputs.start }}
         run: |
           tools/afm_world "${{ inputs.seed }}" "${{ inputs.years }}" out
           ls -la out/ && du -sh out/* && df -h / /mnt

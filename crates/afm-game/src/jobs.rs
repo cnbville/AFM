@@ -104,15 +104,20 @@ pub fn status(shared: &Shared) -> Value {
 
 /// A built world's name in the library.
 pub fn world_name(seed: u32, years: u32) -> String {
-    let start = WorldOptions::default().start_year;
+    world_name_from(WorldOptions::default().start_year, seed, years)
+}
+
+/// A built world's name when its first season is `start` (the summer start,
+/// lane SS1: `world-2025-...`, a world whose first season is 2025).
+pub fn world_name_from(start: i32, seed: u32, years: u32) -> String {
     if years == 30 { format!("world-{start}-seed{seed}") } else { format!("world-{start}-seed{seed}-{years}y") }
 }
 
 /// A world the builder makes: its seed and years, fictional, and stopped
 /// on Jan 1 or not.
-fn built_name(seed: u32, years: u32, fictional: bool, jan1: bool) -> String {
-    let name = world_name(seed, years) + if fictional { "-fictional" } else { "" };
-    if jan1 { jan1_name(&name, WorldOptions::default().start_year) } else { name }
+fn built_name(start: i32, seed: u32, years: u32, fictional: bool, jan1: bool) -> String {
+    let name = world_name_from(start, seed, years) + if fictional { "-fictional" } else { "" };
+    if jan1 { jan1_name(&name, start) } else { name }
 }
 
 /// A world's name once it stands on Jan 1 (built so, or played on from
@@ -149,7 +154,7 @@ pub fn build_world_file_named(
     jan1: bool,
     mut each: impl FnMut(u32, i32) -> bool,
 ) -> Result<PathBuf, String> {
-    let name = built_name(seed, years, fictional, jan1);
+    let name = built_name(WorldOptions::default().start_year, seed, years, fictional, jan1);
     let to = worlds.join(format!("{name}.afmworld"));
     let mut seasons = 0;
     let names = if fictional { NameMode::Fictional } else { NameMode::Real };
@@ -220,15 +225,17 @@ pub const HALF: &str = "afmworld.half";
 /// plays and cannot move machines).
 pub fn build_world_in_parts(
     worlds: &Path,
+    start: i32,
     seed: u32,
     years: u32,
     scale: f64,
     jan1: bool,
     mut pause: impl FnMut(&World) -> bool,
 ) -> Result<Part, String> {
-    let name = built_name(seed, years, false, jan1);
+    let name = built_name(start, seed, years, false, jan1);
     let to = worlds.join(format!("{name}.afmworld"));
-    let opts = WorldOptions { seed, history_years: years, scale, stop_jan1: jan1, ..Default::default() };
+    let opts =
+        WorldOptions { seed, history_years: years, scale, stop_jan1: jan1, start_year: start, ..Default::default() };
     let logged = crate::world_log::on();
     let (log_part, data_part, mut w) = begin(worlds, &name, opts)?;
     if !w.play_history(|w, _| !(pause(w) && !logged && w.history_left() > 0)) {
@@ -431,7 +438,7 @@ pub fn build_named(
     fictional: bool,
     jan1: bool,
 ) -> Result<String, String> {
-    let name = built_name(seed, years, fictional, jan1);
+    let name = built_name(WorldOptions::default().start_year, seed, years, fictional, jan1);
     start(shared, "build", &name, "Starting the history…")?;
     let (shared, worlds) = (shared.clone(), worlds.to_path_buf());
     std::thread::spawn(move || {
