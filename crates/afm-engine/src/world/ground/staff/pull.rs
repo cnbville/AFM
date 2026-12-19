@@ -127,14 +127,15 @@ pub fn read(w: &World, prog: usize) -> Read {
     let level = ai::class_of(p.division);
     let year = w.year;
     // The typical kid's wants (his decider's) and his pull to stay in his
-    // state, from the last four classes.
+    // state as his home want carries it (lane RW3), from the last four
+    // classes.
     let (mut sum, mut k) = ([0.0f64; 4], 0.0f64);
     for q in w.people.iter().filter(|q| q.class_of >= year - 3 && q.class_of <= year) {
         let x = &q.family.decider_wants;
         sum[0] += x.prestige;
         sum[1] += x.development;
         sum[2] += x.close_to_home;
-        sum[3] += q.stay_home;
+        sum[3] += q.stay_home * recruiting::home_ties(x.close_to_home);
         k += 1.0;
     }
     // Without people, the draws' own means (`background`, `World::add_class`).
