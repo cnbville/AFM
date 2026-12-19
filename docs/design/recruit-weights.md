@@ -84,3 +84,13 @@ Real from 247Sports' classes in `data/real-world/college_recruiting_classes.csv`
 - **Your coordinator's map** reads the typical kid's lean as he carries it (`ground/staff/pull.rs`).
 - **Screens.** The ties still sit in "the rest" of the reasons; RW6 puts them on the screen.
 
+## RW5 built (2026-12-19)
+
+`claims/program.rs` (`position_coach`, `coordinator`, `seat_record`, the new point `Kind::Coordinator`), `world/room_read.rs` (`drafted`, `file_read`, `picks_read`); how it works in `docs/reference/how-it-works/recruiting.md`, "The file's coach grade". The root cause: the file graded the position coach on a flat count of every pick he ever coached at the spot plus a little a season, so a first-rounder and a seventh-rounder counted the same and a 20-year man piled up points; the coordinator had no line. Built under Cain's night proxy. What the build picked (proposed, not confirmed):
+
+- **The same read as the decision.** Each man's round-weighted picks from his seat in the last ten drafts per season he held it, shrunk toward typical by RW1's 2 seasons and read against the level's holders today (2 spreads the end of the scale): RW1's own records, so the file can't drift from what the recruit weighs.
+- **Picks only.** The file grades the picks half; the growth half stays in the decision, since the line names picks and a grade that moved on something the line doesn't show would read as wrong.
+- **What the line shows.** Men drafted from the seat in those drafts, his seasons in it and the best of them, in digits; "new to the job" before his first season. The talks keep his lifetime picks and years for their words.
+- **The coordinator's line** sits in the people group beside the position coach's, graded against the coordinator at his other top schools. None for a specialist. It is the catalogue's last kind so saved picks keep their places.
+- **Its own talk words** when the line bank has none for it (no bank parts written; the plain words name his side and his drafted men).
+

@@ -209,12 +209,16 @@ pub(crate) fn yours_words(p: &Point, spot: &str) -> Option<String> {
             Some("long") => format!("A settled staff: {}", t("seasons")),
             _ => format!("Your head coach, {}", t("seasons")),
         },
-        Kind::PositionCoach => {
+        Kind::PositionCoach | Kind::Coordinator => {
+            let who = if p.kind == Kind::PositionCoach { t("pc") } else { t("coord") };
             let best =
                 p.get("best").map(|b| format!(", best {b} ({})", round_line(&t("best_round")))).unwrap_or_default();
-            let drafted =
-                if n("picks") == 0 { "none drafted yet".to_string() } else { format!("{} drafted", n("picks")) };
-            format!("{}, your {}: {drafted}{best}", t("pc"), t("title"))
+            let record = match (n("in_seat"), n("drafted")) {
+                (0, _) => "new to the job".to_string(),
+                (s, 0) => format!("none drafted in {}", many(s, "season", "seasons")),
+                (s, d) => format!("{d} drafted in {}{best}", many(s, "season", "seasons")),
+            };
+            format!("{who}, your {}: {record}", t("title"))
         }
         Kind::HsCoachTie => format!("A pipeline from {}", t("hs")),
         Kind::YourWord => match p.check("record") {
