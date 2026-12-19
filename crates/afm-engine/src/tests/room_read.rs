@@ -244,3 +244,81 @@ fn a_great_db_coach_lifts_a_dbs_room_and_a_spotty_lb_coach_sinks_a_linebackers()
     assert!(w.programs[prog].room[Group::LB as usize] < -0.3, "{:?}", w.programs[prog].room);
     assert_eq!(w.room_rev, room_read::ROOM_REV);
 }
+
+/// Lane RW5: the file grades a coach as the decision reads him. A DB coach
+/// with two picks in five seasons, one a first-rounder, grades above a
+/// 20-year man with six late picks in the last ten drafts, and both above
+/// a man who sent nobody; the file names his drafted men, his seasons and
+/// his best, and the coordinator of the kid's side gets a line of his own.
+#[test]
+fn the_file_grades_a_coach_on_his_recent_picks_a_season() {
+    use crate::world::folk::claims::{self, Ear, Kind};
+    let mut w = seat("nfl");
+    let year = w.year;
+    let prog = staffed(&w);
+    let fbs: Vec<usize> = (0..w.programs.len()).filter(|&j| w.programs[j].division == Division::FBS).collect();
+    let other = *fbs
+        .iter()
+        .find(|&&j| j != prog && w.programs[j].position_coaches[Group::DB as usize].is_some())
+        .expect("a second FBS school with a DB coach");
+    // Every DB coach five seasons in the seat, with no other DB stints.
+    for &j in &fbs {
+        if let Some(c) = w.programs[j].position_coaches[Group::DB as usize] {
+            let first = if j == other { year - 19 } else { year - 5 };
+            w.coaches[c].job = Some(Job {
+                employer: Employer::College(j),
+                role: Role::PositionCoach(Group::DB),
+                since: first - 1,
+                first,
+            });
+            w.coaches[c].history.retain(|s| s.role != Role::PositionCoach(Group::DB));
+        }
+    }
+    let jackson = w.programs[prog].position_coaches[Group::DB as usize].unwrap();
+    let veteran = w.programs[other].position_coaches[Group::DB as usize].unwrap();
+    let his = pros_from(&mut w, prog, Position::CB, 2, &[], Some(jackson));
+    let vets = pros_from(&mut w, other, Position::CB, 6, &his, Some(veteran));
+    let all: Vec<usize> = his.iter().chain(&vets).copied().collect();
+    only_drafted(&mut w, &all);
+    draft(&mut w, his[0], year - 1, 1);
+    draft(&mut w, his[1], year - 2, 5);
+    for (k, &i) in vets.iter().enumerate() {
+        draft(&mut w, i, year - 1 - k as i32, 6);
+    }
+    room_read::refresh(&mut w);
+    let ix = Alumni::get(&w);
+    let db = room_read::Seat::Room(Group::DB);
+    let read = |c: usize| room_read::file_read(&w, &ix, c, db, Division::FBS);
+    let nobody = (0..w.programs.len())
+        .filter_map(|j| w.programs[j].position_coaches[Group::DB as usize])
+        .find(|&c| c != jackson && c != veteran)
+        .unwrap();
+    // The tiny world's few DB coaches sit close together, so both men with
+    // picks may read at the top; the sizes are read on a real spread below.
+    assert!(read(jackson) >= read(veteran), "{} {}", read(jackson), read(veteran));
+    assert!(read(veteran) > read(nobody), "{} {}", read(veteran), read(nobody));
+    let typical = room_read::Norm { picks: 0.4, picks_sd: 0.3, growth: 0.0, growth_sd: 0.0 };
+    let (j, v, none) = (
+        room_read::picks_read(&typical, 4.0, 5.0),
+        room_read::picks_read(&typical, 6.0, 10.0),
+        room_read::picks_read(&typical, 0.0, 5.0),
+    );
+    assert!(j > v && v > 0.0 && none < 0.0, "{j} {v} {none}");
+
+    // The file's lines for a corner: his position coach, then the
+    // defensive coordinator, each with his record in the last ten drafts.
+    let kid = recruit(&mut w, &all);
+    w.people[kid].player.position = Position::CB;
+    let sheet = claims::recruit(&w, kid, prog, Ear::Himself);
+    let pc = sheet.get(Kind::PositionCoach).expect("a position coach line");
+    assert_eq!(pc.get("drafted"), Some("2"));
+    assert_eq!(pc.get("firsts"), Some("1"));
+    assert_eq!(pc.get("best_round"), Some("first"));
+    assert!(pc.get("in_seat").and_then(|s| s.parse::<i32>().ok()).is_some_and(|s| (4..=5).contains(&s)));
+    assert!(pc.proof.is_some_and(|p| p.strength > 0.5), "{:?}", pc.proof);
+    let dc = sheet.get(Kind::Coordinator).expect("a coordinator line");
+    assert_eq!(dc.get("side"), Some("defense"));
+    // A kicker has no side's coordinator to read.
+    w.people[kid].player.position = Position::K;
+    assert!(claims::recruit(&w, kid, prog, Ear::Himself).get(Kind::Coordinator).is_none());
+}

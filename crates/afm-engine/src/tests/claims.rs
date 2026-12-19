@@ -142,7 +142,7 @@ fn the_catalogue_keys_are_unique_and_saved_by_key() {
         assert!(Kind::of_group(g).count() >= 3, "{} has too few points", g.name());
         assert_eq!(Group::from_key(g.key()), Some(g));
     }
-    assert_eq!(Group::ALL.iter().map(|&g| Kind::of_group(g).count()).sum::<usize>(), 33);
+    assert_eq!(Group::ALL.iter().map(|&g| Kind::of_group(g).count()).sum::<usize>(), 34);
     assert!(Kind::Arrest.is_trouble() && !Kind::BigGame.is_trouble() && Kind::Death.is_life());
 }
 

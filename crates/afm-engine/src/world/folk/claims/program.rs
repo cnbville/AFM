@@ -24,6 +24,7 @@ use crate::world::background::{Decider, FamilyStructure, Wants};
 use crate::world::coach::Group as Room;
 use crate::world::folk::{Team, facts};
 use crate::world::program::GradeCat;
+use crate::world::room_read::{self, Seat};
 use crate::world::{Person, Stage, World, recruiting as rec};
 use std::sync::Arc;
 
@@ -165,7 +166,7 @@ pub(crate) fn cares(p: &Person, ear: Ear) -> [f32; 7] {
 type Fact = fn(&Ctx, usize) -> Option<(f32, Point)>;
 
 /// Every point a program can make, in the catalogue's order.
-const FACTS: [(Kind, Fact); 33] = [
+const FACTS: [(Kind, Fact); 34] = [
     (Kind::Room, room),
     (Kind::Role, role),
     (Kind::QbRivals, qb_rivals),
@@ -184,6 +185,7 @@ const FACTS: [(Kind, Fact); 33] = [
     (Kind::Brother, brother),
     (Kind::Tenure, tenure),
     (Kind::PositionCoach, position_coach),
+    (Kind::Coordinator, coordinator),
     (Kind::HsCoachTie, hs_coach_tie),
     (Kind::YourWord, your_word),
     (Kind::WhyLeft, why_left),
@@ -658,24 +660,68 @@ fn tenure(c: &Ctx, j: usize) -> Option<(f32, Point)> {
 }
 
 /// The position coach he'd have, and that man's record: the draft picks
-/// he coached at this spot.
+/// he coached at this spot. Graded as the decision reads him (lane RW5):
+/// his round-weighted picks from the spot in the last ten drafts per
+/// season he coached it, against the typical man in the job at his level
+/// (`room_read::file_read`).
 fn position_coach(c: &Ctx, j: usize) -> Option<(f32, Point)> {
     let w = c.w;
     let g = Room::of(c.pos);
-    let pc = w.programs[j].position_coaches[g as usize]?;
+    let pc = room_read::holder(w, j, Seat::Room(g))?;
     let years = w.coaches[pc].job.map_or(0, |x| (w.dates.season - x.first_season() + 1).max(0));
-    let picks: Vec<_> =
-        c.ix.coached(pc).filter(|a| a.position_coach == Some(pc) && Room::of(a.position) == g).collect();
-    let mut pt = Point::new(Kind::PositionCoach)
+    let picks = c.ix.coached(pc).filter(|a| a.position_coach == Some(pc) && Room::of(a.position) == g).count();
+    let pt = Point::new(Kind::PositionCoach)
         .text("pc", format!("Coach {}", super::player::last_name(&w.coaches[pc].name)))
         .text("title", g.coach_title())
         .count("years", years as i64)
-        .count("picks", picks.len() as i64)
+        .count("picks", picks as i64)
         .refer(Ref::Coach(pc));
-    if let Some(a) = picks.iter().min_by_key(|a| a.pick) {
+    Some(seat_record(c, j, pc, Seat::Room(g), pt))
+}
+
+/// The coordinator of his side of the ball, and that man's record: the
+/// men of his side drafted in the last ten drafts, graded by the same rule
+/// as his position coach (lane RW5). None for a specialist, or with the
+/// seat empty.
+fn coordinator(c: &Ctx, j: usize) -> Option<(f32, Point)> {
+    let w = c.w;
+    let g = Room::of(c.pos);
+    if g == Room::Specialists {
+        return None;
+    }
+    let seat = Seat::Side(g.offense());
+    let oc = room_read::holder(w, j, seat)?;
+    let years = w.coaches[oc].job.map_or(0, |x| (w.dates.season - x.first_season() + 1).max(0));
+    let (title, side) =
+        if g.offense() { ("offensive coordinator", "offense") } else { ("defensive coordinator", "defense") };
+    let pt = Point::new(Kind::Coordinator)
+        .text("coord", format!("Coach {}", super::player::last_name(&w.coaches[oc].name)))
+        .text("title", title)
+        .text("side", side)
+        .count("years", years as i64)
+        .refer(Ref::Coach(oc));
+    Some(seat_record(c, j, oc, seat, pt))
+}
+
+/// A coach's record in his seat as the file shows and grades it (lane
+/// RW5): the men drafted from it in the last ten drafts, the seasons he
+/// held it in those years, the best of them; its size his picks read
+/// against the typical holder at the school's level, 0.5 typical.
+fn seat_record(c: &Ctx, j: usize, coach: usize, seat: Seat, pt: Point) -> (f32, Point) {
+    let w = c.w;
+    let y = room_read::drafts_through(w);
+    let men: Vec<_> = room_read::drafted(&c.ix, coach, seat, y).collect();
+    let seasons = room_read::seasons(w, coach, seat, y) as u32;
+    let mut pt = pt
+        .count("drafted", men.len() as i64)
+        .count("firsts", men.iter().filter(|a| a.round == 1).count() as i64)
+        .count("in_seat", seasons as i64)
+        .text("in_seat_words", words::counted(seasons, "season"));
+    if let Some(a) = men.iter().min_by_key(|a| (a.round, a.pick)) {
         pt = pt.text("best", a.name.clone()).text("best_round", words::round_word(a.round as u32));
     }
-    Some((unit(0.3 + 0.1 * picks.len() as f64 + 0.03 * years.min(8) as f64), pt))
+    let read = room_read::file_read(w, &c.ix, coach, seat, w.programs[j].division);
+    (unit(0.5 + 0.5 * read), pt)
 }
 
 /// Your tie with his high school coach: the pipeline from his school.

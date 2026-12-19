@@ -432,6 +432,11 @@ catalogue! {
     NextGame "next_game" Team, Shared Day 0, 0.4;
     /// Starters out hurt.
     StartersOut "starters_out" Team, Shared Now 0, 0.5;
+
+    // ----- Your points to a recruit, added after the catalogue's first
+    // build (kept last so every saved pick's place still reads).
+    /// The coordinator of his side and that man's record (lane RW5).
+    Coordinator "coordinator" Pitch(Group::People), Yours Now 0, 0.5;
 }
 
 impl Kind {
