@@ -17,6 +17,15 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1044", date: "19 Dec", title: "Portal talks: three a day after the opening day",
+    notes: [
+      "The players who want to talk about the portal no longer all line up at once: after the opening day they come three a day.",
+      "The opening day keeps its six talks at their hours.",
+      "After it, three men a day ask to see you instead of six.",
+      "Each man decides the day after his talk, so the window still runs its course.",
+    ],
+  },
+  {
     v: "0.2.1043", date: "19 Dec", title: "Spread the first days' talks over the first week",
     notes: [
       "Your first days at a new college job are no longer one wall of meetings: the captains, boosters, press, tour and plan come across the first week.",
