@@ -1,6 +1,6 @@
 # The summer start (the rebrand patch)
 
-Design only, 2026-12-18 with Cain (thread "Design the summer-start rebrand"). Cain agreed to all thirteen questions on 2026-12-18 (section 6). Sizes the build picks are proposed, not confirmed. SS1 built 2026-12-19 (section 7), and the World step's Summer 2025 default the same day (section 8); the rest not built. Cain is still adding start changes, so this file may grow.
+Design only, 2026-12-18 with Cain (thread "Design the summer-start rebrand"). Cain agreed to all thirteen questions on 2026-12-18 (section 6). Sizes the build picks are proposed, not confirmed. SS1 built 2026-12-19 (section 7), the World step's Summer 2025 default the same day (section 8), and part of SS2 the same day (section 9); the rest not built. Cain is still adding start changes, so this file may grow.
 
 ## Cain's words
 
@@ -115,7 +115,7 @@ What item 2 adds to the build: the interim tag on your job, the athletic directo
 - **The default.** The World step's "When you start" panel opens on "Summer 2025 · before fall camp", beside "1 January · before the portal" and "9 February · after signing day" (`app/ui/pregame.js`, `stepWorld`).
 - **Which world gives which start.** A summer world (`afm_dated takeover`'s `...-takeover` file, SUMMER 2025 in the list) gives only the summer start, a 1 January world only 1 January, a world after signing day 1 January (played on once) or 9 February (`startKind`, `startFor`). A card for a start the picked world can't give takes the library's newest full world that gives it (`libraryWorld`), real names first; with none, it says so, or that the summer world on the worlds page needs downloading. A dated test world (spring, fall camp, week 1) shows only its own morning.
 - **Career worlds, not test worlds.** A world is full when its history starts in 1996 (`FIRST_HISTORY`), so the 29-year summer worlds count as the 30-year 2026 ones do. The recommended world is a summer world first (library, then the worlds page), then the newest full world for 1 January.
-- **Left for later lanes.** The summer card's words describe the takeover as SS2 will make it; until SS2, the old staff's seats follow today's rules (gap 1).
+- **Left for later lanes.** The summer card's words describe the takeover as SS2 will make it. The old staff's seats follow gap 1 since SS2's first part (section 10).
 
 ## 9. The planned NIL cut (thread "Plan a quiet NIL cut before the portal", 2026-12-19)
 
@@ -133,3 +133,15 @@ Facts it rests on: the FBS window opens Friday 2 January 2026 and closes 16 Janu
 8. **Teammates** hear only through him, one hop on the grapevine, after he is told.
 9. **His agent and family** are told the day he is, not earlier, unless a leak.
 10. **Leaks.** Your staff who know (position coach, NIL desk, director) keep it by their loyalty (`persona/stores.rs`, `test_secret`); each week it can get out. If it does he and his family hear early, his reaction fires then and he trusts you a little less ("heard it from someone else").
+
+## 10. SS2's first part built (2026-12-19)
+
+The thread's brief was gap 1, gap 2 with question 13, and question 12. Sizes proposed, not confirmed.
+
+- **Gap 1, the staff you inherit.** A start from this football year's spring practice to the end of its regular season is no season's change (`staff::after_spring_ball`): every man on the staff stays as a holdover, the winter's hires included, and only the old coach's searches end (`held_for_you`). A winter start (1 January, 9 February) holds the jobs filled since the last season as before.
+- **The old coach's exit.** A college head coach you replace between the spring game and fall camp leaves for a summer exit's reason (`summer_why`, the AI's mix below), with the news and the commits' reopen chance; a man fired for cause or who walked away is owed no buyout.
+- **Gap 2 and question 13, the window by the rule of its day.** One function reads the window a head coach hired today opens (`staff::hire_window_days`), by the rule of the hire's own cycle: the windows era's 30 days through the 2024 season's offseason, so a July 2025 hire gets 30 days five days after the hire; from the 2026 cycle 15 days, only for a hire between 2 January and 30 June (On3, "New details emerge on rules surrounding transfer portal during coaching changes", October 2025). Your takeover's window, every AI hire's late window and the carousel's December window read it, so from the 2026 cycle the carousel opens no December window, every head change waits for its hire, and a hire on any other day (a 1 January career start too) leaves his players to the January window.
+- **Question 12, AI summer exits.** From the day after the spring game to six days before fall camp each college head coach has one keyed day and a chance of 1 in 130 (`SUMMER_EXIT`), more for a poor sport. Why: fired for cause, resigned, retired, his health or his family, with weights in `summer_why` and the reference. The staff's best coordinator is the interim head coach for the season (`programs[p].sideline`, kept through fall camp while the head job is empty), the news names him, and the search decides after the regular season, so fall camp's forced searches leave it alone. In the windows era his players' window opens five days after the change; from 2026 they wait for the hire. All levels at the same rate.
+- **Gap 6, checked.** A July hire's job reads `since` the cycle before and `first` the season he coaches, as any offseason hire's, so tenure and the review count from 2025 (`tests/summer_takeover.rs`).
+- **Not built yet (the rest of SS2).** Your interim job and the athletic director's November decision (question 2), the welcome fortnight's spread (gap 9) and the setup page's line on why you're there.
+- **Tests.** `crates/afm-engine/src/tests/summer_takeover.rs`.

@@ -818,9 +818,14 @@ fn the_boards_at_every_seat() {
     // A college head coach, a game into the season.
     let job = ok(&mut g, "jobs", json!({ "level": "college" }))["jobs"][0]["ref"].clone();
     start(&mut g, job);
-    // Continue stops for the day's news too: step until a game is kept.
+    // Continue stops for the day's news too: step until a game is kept,
+    // and past any games an interim still coaches (your boards don't reach
+    // his games: `seat_interim`).
     let mut steps = 0;
-    while ok(&mut g, "games", json!({}))["games"].as_array().unwrap().is_empty() && steps < 400 {
+    while (ok(&mut g, "games", json!({}))["games"].as_array().unwrap().is_empty()
+        || g.world.as_ref().unwrap().seat_interim().is_some())
+        && steps < 400
+    {
         ok(&mut g, "day", json!({}));
         steps += 1;
     }

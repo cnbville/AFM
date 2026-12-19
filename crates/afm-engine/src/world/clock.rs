@@ -789,13 +789,10 @@ fn afternoon(w: &mut World, d: Date, y: &YearDates) {
         // (`college::coach_gone`, minor bug 88).
         timed("carousel college", || staff::carousel(w, staff::Scope::College));
         // A head coach change opens its own transfer window five days later
-        // (T3): 30 days long in the windows era (2022-2024), 15 days from 2025 on.
-        let days = match w.changes.rules(w.year).transfer {
-            TransferRule::Windows => Some(30),
-            TransferRule::January => Some(15),
-            _ => None,
-        };
-        if let Some(days) = days {
+        // (T3): 30 days long in the windows era (2022-2024). From the 2026
+        // cycle a hire made now opens none (`staff::hire_window_days`): its
+        // players use the January window.
+        if let Some(days) = staff::hire_window_days(w) {
             // Counted with its first day (minor bug B15).
             w.coach_window = Some((d.add(5), d.add(4 + days)));
         }
@@ -848,6 +845,11 @@ fn sunday_polls(w: &mut World, d: Date, y: &YearDates) {
 fn later(w: &mut World, d: Date, y: &YearDates) {
     // College coaching searches decide on their own days (part D 18); at
     // fall camp any still open decide at once.
+    // Head coaches who leave between spring ball and the season (summer
+    // start, lane SS2), before the day's searches.
+    if d > y.spring_game && d < y.fall_camp {
+        staff::summer_exits(w);
+    }
     if !w.searches.is_empty() {
         timed("searches", || staff::college_searches_day(w, d == y.fall_camp));
     }
