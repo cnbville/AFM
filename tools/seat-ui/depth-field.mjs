@@ -36,6 +36,40 @@ for (const [, index, name] of paths) {
 }
 assert.deepEqual(Object.keys(scene.out), []);
 
+// Changing boards recreates the scene. The same kit should reuse decoded
+// images, and a late callback must never touch a discarded scene.
+{
+  const live = {}, requests = [];
+  let decoded = 0;
+  const depth = runInNewContext(parts[1] + "\n;RV_SCENES.depth", {
+    RV_SCENES: {}, RIVE: { live },
+    fetch: async (url) => {
+      requests.push(url);
+      return { ok: true, arrayBuffer: async () => Uint8Array.of(42).buffer };
+    },
+    window: { rive: { decodeImage: async (data) => ({ id: ++decoded, first: data[0] }) } },
+  });
+  async function mount(discard) {
+    const active = live.depth = { name: "depth", def: depth, host: { dataset: { kit: "#73000a" } } };
+    const assets = await depth.assets(active);
+    const images = {};
+    for (const name of ["Stadium", "Linemen", "Skill positions"]) {
+      const target = { name, isImage: true, setRenderImage: (img) => { images[name] = img; } };
+      assert.equal(assets.loader(target, Uint8Array.of(7)), true);
+    }
+    if (discard) delete live.depth;
+    await assets.ready();
+    return images;
+  }
+  assert.deepEqual(await mount(true), {});
+  const first = await mount(false);
+  assert.equal(first.Linemen.first, 42);
+  assert.equal(first.Stadium.first, 7);
+  assert.deepEqual(await mount(false), first);
+  assert.equal(decoded, 3);
+  assert.deepEqual(requests, [depth.file, "scenes/depth-line.png"]);
+}
+
 async function get(form, offset = 0) {
   const response = await fetch(base + "/api/sb_depth", { method: "POST",
     headers: { "Content-Type": "application/json" }, body: JSON.stringify({ form, offset }) });

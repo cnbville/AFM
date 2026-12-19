@@ -51,6 +51,27 @@ RV_SCENES.depth = (() => {
     if (!response.ok) throw Error("Missing " + path);
     return response.arrayBuffer();
   }
+  // Decoding an image creates a browser object URL. Reuse the three
+  // decoded textures on remount. Keep only the most recent uniform color.
+  const textures = new Map();
+  function texture(name, bytes, color) {
+    const last = textures.get(name);
+    if (last?.color === color) return last.image;
+    if (last) last.image.then((img) => img.unref(), () => {});
+    // Rive lends us the embedded bytes only for the loader callback.
+    const source = new Uint8Array(bytes);
+    const image = (async () => {
+      const data = color === null ? source : await uniform(source, color);
+      const img = await window.rive.decodeImage(data);
+      try { await img.decoded; } catch (e) { img.unref(); throw e; }
+      return img;
+    })();
+    textures.set(name, { color, image });
+    image.catch(() => {
+      if (textures.get(name)?.image === image) textures.delete(name);
+    });
+    return image;
+  }
   async function assets(m) {
     files ||= Promise.all([readAsset(m.def.file), readAsset("scenes/depth-line.png")])
       .catch((e) => { files = null; throw e; });
@@ -59,15 +80,10 @@ RV_SCENES.depth = (() => {
     const color = parseInt(m.host.dataset.kit.slice(1), 16);
     const pending = [];
     function loader(asset, bytes) {
-      if (!asset.isImage || !["Linemen", "Skill positions"].includes(asset.name)) return false;
-      if (color === 0x73000a || typeof createImageBitmap !== "function") {
-        if (asset.name !== "Linemen") return false;
-        asset.decode(line);
-        return true;
-      }
-      const original = asset.name === "Linemen" ? line : new Uint8Array(bytes);
-      pending.push(uniform(original, color).then((kit) => {
-        if (RIVE.live[m.name] === m) asset.decode(kit);
+      if (!asset.isImage || !["Stadium", "Linemen", "Skill positions"].includes(asset.name)) return false;
+      const tint = asset.name === "Stadium" || color === 0x73000a || typeof createImageBitmap !== "function" ? null : color;
+      pending.push(texture(asset.name, asset.name === "Linemen" ? line : bytes, tint).then((img) => {
+        if (RIVE.live[m.name] === m) asset.setRenderImage(img);
       }));
       return true;
     }
