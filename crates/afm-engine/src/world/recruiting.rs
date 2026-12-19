@@ -2428,9 +2428,10 @@ fn tryout_sticks(d: Division) -> f64 {
 /// Fall camp (topic 5): walk-ons who played their way into the two-deep go
 /// on scholarship where one is free (5.4), and a few students make a team
 /// at an open tryout, the best of the state's new graduates who never
-/// signed (5.5). Division III and the leagues without athletic aid (the Ivy
-/// League, the Pioneer League, the Patriot League before 2013: `ncaa::aid`)
-/// give none, so their walk-ons stay as they are.
+/// signed (5.5). Division III, the service academies and the leagues
+/// without athletic aid (the Ivy League, the Pioneer League, the Patriot
+/// League before 2013: `ncaa::aid`) give none, so their walk-ons stay as
+/// they are.
 pub(crate) fn camp_walk_ons(w: &mut World) {
     let season = w.year;
     w.rebuild_rosters();
@@ -3267,7 +3268,7 @@ pub(crate) fn recruiting_stars(p: &Person) -> u8 {
 /// What a walk-on spot costs a recruit: his family's tuition, as at the
 /// Pioneer League schools, which give no athletic aid. Schools that give
 /// none anyway (`ncaa::aid`, the season he would arrive) cost no tuition
-/// extra. Out of state tuition costs about 1.77 times as much (a public
+/// extra, and a service academy pays every cadet's way, walk-on or not. Out of state tuition costs about 1.77 times as much (a public
 /// four-year school's full cost, $44,090 against $24,920 in state, College
 /// Board 2024-25), so walk-ons are mostly local (fix list 5.2; private
 /// schools charge everyone the same, not modeled).
@@ -3719,11 +3720,12 @@ fn utility_fit(
     // No athletic scholarships the season he would arrive (`ncaa::aid`): the
     // Pioneer League gives none (the family pays), the Ivy League and the
     // Patriot League before 2013 only need-based aid. A scholarship offer
-    // elsewhere usually wins.
+    // elsewhere usually wins. A service academy pays his whole way, so his
+    // family pays nothing there either.
     match super::ncaa::aid(prog, year + 1) {
         super::ncaa::Aid::None => u -= 0.8 * (1.0 - 0.6 * p.bg.money),
         super::ncaa::Aid::NeedBased => u -= 0.4,
-        super::ncaa::Aid::Athletic => {}
+        super::ncaa::Aid::Athletic | super::ncaa::Aid::Academy => {}
     }
     // Teammates and older kids from his school already there: a pipeline school feels familiar.
     if let Some(&(v, _)) = prog.hs_pipeline.get(&p.hs) {

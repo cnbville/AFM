@@ -223,7 +223,7 @@ pub fn off_campus_recruiters(prog: &crate::world::program::Program, d: Date) -> 
 /// Army, Navy and Air Force: the NCAA gives the service academies more
 /// evaluation days.
 pub fn service_academy(prog: &crate::world::program::Program) -> bool {
-    matches!(prog.real_name.as_str(), "Army" | "Navy" | "Air Force")
+    crate::world::ncaa::service_academy(prog)
 }
 
 /// Adds a look for your seat (deduplicated by day, kind and person): false

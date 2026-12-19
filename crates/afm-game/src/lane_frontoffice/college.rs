@@ -906,13 +906,17 @@ fn class_plan(w: &World, j: usize) -> Value {
         Division::JUCO => "NJCAA",
         _ => "NCAA",
     };
+    // Division III, the service academies and the leagues without athletic
+    // aid give none (`ncaa::no_aid_words`), whatever their division.
+    let no_aid = ncaa::no_aid_words(&w.programs[j], o.sign_year);
     let aid = match div {
-        Division::D3 => "none",
+        _ if no_aid.is_some() => "none",
         Division::D2 | Division::NAIA => "shared",
         Division::FCS if !o.whole_roster => "shared",
         _ => "heads",
     };
     let equiv = match div {
+        _ if no_aid.is_some() => None,
         Division::D2 => Some(36),
         Division::NAIA => Some(24),
         Division::FCS if !o.whole_roster => Some(if o.sign_year < 1994 { 70 } else { 63 }),
@@ -923,8 +927,9 @@ fn class_plan(w: &World, j: usize) -> Value {
         "yearly": yearly,
         "body": body,
         "aid": aid,
+        "aid_why": no_aid,
         "equiv": equiv,
-        "aid_max": (div == Division::FCS && !o.whole_roster).then_some(o.limit),
+        "aid_max": (div == Division::FCS && !o.whole_roster && aid == "shared").then_some(o.limit),
         "rank": rank,
         "rank_of": of,
         "slots": o.slots,

@@ -29,10 +29,28 @@ pub fn nil_era(year: i32) -> bool {
     year >= NIL_START
 }
 
+/// The service academies (Army, Navy, Air Force): the academy pays every
+/// cadet's and midshipman's way, football or not, for his years of service
+/// after, so none of them gives an athletic scholarship (`Aid::Academy`).
+/// Their players are federal service members: the government ethics rules
+/// bar them from NIL money, and the academies stayed out of the House
+/// settlement (no revenue sharing, and the old roster and scholarship
+/// structure; Yahoo Sports, "We are a unicorn", 2025).
+pub fn service_academy(prog: &Program) -> bool {
+    super::program::SERVICE_ACADEMIES.contains(&prog.real_name.as_str())
+}
+
+/// Whether a program's players may take NIL money in a year's offseason:
+/// from July 2021 everywhere but the service academies (`service_academy`).
+pub fn nil_open(prog: &Program, year: i32) -> bool {
+    nil_era(year) && !service_academy(prog)
+}
+
 // --- Roster and signing limits (11.4) ------------------------------------------------
 
 /// FCS programs that stayed out of the House settlement (SI, July 15, 2025;
-/// Saint Francis is not in the world). They keep the old scholarship rules.
+/// Saint Francis is not in the world). They keep the old scholarship rules,
+/// as the service academies do (`opted_out`).
 const FCS_OPTED_OUT: [&str; 35] = [
     "Eastern Washington",
     "Idaho",
@@ -76,7 +94,8 @@ const FCS_OPTED_OUT: [&str; 35] = [
 /// walk-ons yet, so its rosters are the scholarship players.
 /// - FBS: 95 scholarships until 1991, 85 from 1992 (the 1991 convention),
 ///   and 25 initial counters a year. From 2025 the House settlement's
-///   105-man roster, every player may be on scholarship, no yearly cap.
+///   105-man roster, every player may be on scholarship, no yearly cap; the
+///   service academies stayed out and keep the old structure (`opted_out`).
 /// - FCS: 63 equivalencies over at most 85 players on aid, 30 initial
 ///   counters a year (Bylaw 15.5.6.2; 63 since 1994, 70 before). From 2025
 ///   the programs that opted in follow the FBS rule; the rest keep the old one.
@@ -85,7 +104,7 @@ const FCS_OPTED_OUT: [&str; 35] = [
 /// - JUCO: the NJCAA's 85 scholarships.
 pub fn scholarship_rules(d: Division, season: i32, opted_out: bool) -> (usize, Option<usize>) {
     match d {
-        Division::FBS if season >= HOUSE_START => (105, None),
+        Division::FBS if season >= HOUSE_START && !opted_out => (105, None),
         // The yearly cap before 1992 isn't in the sources; only the spin-up
         // years use it.
         Division::FBS if season < 1992 => (95, Some(25)),
@@ -110,8 +129,7 @@ pub fn roster_limits(prog: &Program, season: i32) -> (usize, usize) {
     if !prog.plays(season) && !prog.plays(season + 1) {
         return (0, 0);
     }
-    let opted_out = prog.division == Division::FCS && FCS_OPTED_OUT.contains(&prog.real_name.as_str());
-    let (limit, yearly) = scholarship_rules(prog.division, season, opted_out);
+    let (limit, yearly) = scholarship_rules(prog.division, season, opted_out(prog));
     let cut = prog.era.cut_in(season) as usize;
     // Where the NCAA sets no yearly cap (the House limit from 2025, Division
     // II, the NAIA, Division III, junior colleges) nothing caps a class: the
@@ -128,8 +146,19 @@ pub fn roster_limits(prog: &Program, season: i32) -> (usize, usize) {
 /// that stayed out, D2 and junior colleges) the limit counts players on
 /// aid, and walk-ons sit outside it.
 pub fn whole_roster_limit(prog: &Program, season: i32) -> bool {
-    let opted_out = prog.division == Division::FCS && FCS_OPTED_OUT.contains(&prog.real_name.as_str());
-    season >= HOUSE_START && (prog.division == Division::FBS || (prog.division == Division::FCS && !opted_out))
+    season >= HOUSE_START && matches!(prog.division, Division::FBS | Division::FCS) && !opted_out(prog)
+}
+
+/// A Division I program that stayed out of the House settlement: the FCS
+/// programs that didn't opt in (`FCS_OPTED_OUT`) and the service academies
+/// (`service_academy`), which can't pay their players. They keep the old
+/// scholarship and roster rules and share no revenue.
+pub fn opted_out(prog: &Program) -> bool {
+    match prog.division {
+        Division::FBS => service_academy(prog),
+        Division::FCS => FCS_OPTED_OUT.contains(&prog.real_name.as_str()),
+        _ => false,
+    }
 }
 
 /// What a program's football players get to pay for school beyond what any
@@ -139,6 +168,11 @@ pub fn whole_roster_limit(prog: &Program, season: i32) -> bool {
 pub enum Aid {
     /// Athletic scholarships, the NCAA's limits.
     Athletic,
+    /// A service academy (`service_academy`): the academy pays every
+    /// cadet's way, tuition, room, board and a monthly pay, for his years of
+    /// service after. Nobody is on an athletic scholarship and nobody's
+    /// family pays.
+    Academy,
     /// Need-based aid only, the same as any student's: the Ivy League; the
     /// Colonial League from 1986 and the Patriot League (its name from 1990)
     /// until the 2012 season, Fordham until 2009 and Georgetown always.
@@ -156,6 +190,9 @@ pub enum Aid {
 /// Georgetown never has. The Patriot League's football associates (Richmond
 /// from 2025, Villanova and William & Mary from 2026) keep theirs.
 pub fn aid(prog: &Program, season: i32) -> Aid {
+    if service_academy(prog) {
+        return Aid::Academy;
+    }
     match prog.conference.as_str() {
         "PFL" | "MAAC" => Aid::None,
         "Ivy" | "Colonial League" => Aid::NeedBased,
@@ -175,9 +212,31 @@ pub fn aid(prog: &Program, season: i32) -> Aid {
 /// renewed or not each year (multi-year awards allowed from 2012); from
 /// 2015-16 the power conferences' autonomy rule bars reducing or cancelling
 /// it for athletic reasons. Everywhere else it still ends with the school
-/// year, and Division III gives no athletic aid at all.
+/// year, and Division III gives no athletic aid at all. A service academy's
+/// cadet keeps his paid way off the team as on it: it never came from
+/// football (`Aid::Academy`).
 pub fn aid_kept(prog: &Program, season: i32) -> bool {
-    season >= 2015 && prog.division == Division::FBS && prog.power_conference(season)
+    aid(prog, season) == Aid::Academy
+        || (season >= 2015 && prog.division == Division::FBS && prog.power_conference(season))
+}
+
+/// Why a program gives no athletic scholarships in a season, in the staff's
+/// words for the screens, or None where it gives them (`aid`; Division III
+/// gives none at all).
+pub fn no_aid_words(prog: &Program, season: i32) -> Option<String> {
+    if prog.division == Division::D3 {
+        return Some("Division III gives no athletic aid".into());
+    }
+    match aid(prog, season) {
+        Aid::Athletic => None,
+        Aid::Academy => Some(format!(
+            "{} gives no athletic scholarships: the academy pays every {}'s way, football or not",
+            prog.real_name,
+            if prog.real_name == "Navy" { "midshipman" } else { "cadet" }
+        )),
+        Aid::NeedBased => Some(format!("{} gives no athletic scholarships, only need-based aid", prog.real_name)),
+        Aid::None => Some(format!("{} gives no athletic scholarships: the family pays", prog.real_name)),
+    }
 }
 
 // --- NIL money (11.5, 11.7, 11.8) ---------------------------------------------------------
@@ -221,13 +280,14 @@ pub fn revenue_cap(season: i32) -> Option<f64> {
 }
 
 /// Whether a school shares revenue with its athletes that year: every FBS
-/// school from 2025, and from 2026 the FCS programs that opted into the
-/// House settlement (item 4); below FCS none.
+/// school from 2025 but the service academies, which stayed out
+/// (`opted_out`), and from 2026 the FCS programs that opted into the House
+/// settlement (item 4); below FCS none.
 pub fn shares_revenue(prog: &Program, year: i32) -> bool {
     revenue_cap(year).is_some()
         && match prog.division {
-            Division::FBS => true,
-            Division::FCS => year > HOUSE_START && !FCS_OPTED_OUT.contains(&prog.real_name.as_str()),
+            Division::FBS => !opted_out(prog),
+            Division::FCS => year > HOUSE_START && !opted_out(prog),
             _ => false,
         }
 }
@@ -294,6 +354,9 @@ pub fn share_room(prog: &Program, year: i32) -> f64 {
 /// market as it stood that year, plus revenue sharing. None before July
 /// 2021.
 pub fn nil_budget(prog: &Program, year: i32, earned: f64) -> f64 {
+    if !nil_open(prog, year) {
+        return 0.0;
+    }
     nil_market(year) * super::program::third_party(prog, year) + revenue_share(prog, year, earned)
 }
 

@@ -357,8 +357,14 @@ fn priority(w: &World, p: usize, year: i32) -> f64 {
 }
 
 /// Football scholarships by level (equivalencies counted as full ones).
-fn football_aid(d: Division) -> f64 {
-    match d {
+/// A school under its league's own rule gives none (`ncaa::aid`): the Ivy
+/// League's need-based aid and the Pioneer League's none, and a service
+/// academy, where the government pays every cadet's way.
+fn football_aid(prog: &crate::world::program::Program, year: i32) -> f64 {
+    if crate::world::ncaa::aid(prog, year) != crate::world::ncaa::Aid::Athletic {
+        return 0.0;
+    }
+    match prog.division {
         Division::FBS => 85.0,
         Division::FCS => 63.0,
         Division::D2 => 36.0,
@@ -505,8 +511,11 @@ pub fn open_year(w: &mut World, p: usize, year: i32) {
     b.l[RECRUITING] = (earned * recruit_share * push * raised) as f32;
     b.l[TRAVEL] = (travel * idx) as f32;
     let coa = 48_000.0 * data::hs_index(year);
-    b.l[SCHOLARSHIPS] = (football_aid(prog.division) * coa * 3.2) as f32;
+    b.l[SCHOLARSHIPS] = (football_aid(prog, year) * coa * 3.2) as f32;
+    // A school that stayed out of the House settlement shares nothing
+    // (`ncaa::shares_revenue`: the service academies).
     let opt = match t {
+        _ if !crate::world::ncaa::shares_revenue(prog, year) => 0.0,
         0 => 0.95,
         1 => 0.25 + 0.3 * fans,
         _ => 0.0,
