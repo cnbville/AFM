@@ -8,6 +8,9 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1049 (19 Dec, shipped): summer start SS1: the 2025 world and the mid-July start day (PR #1206)
+**TLDR:** Summer start SS1: the 2025 world and the mid-July start day
+
 ## 0.2.1048 (19 Dec, shipped): world step: Summer 2025 is the default start (PR #1207)
 **TLDR:** New careers now start in the summer of 2025 by default, so your first winter comes with a season of your own behind you. The 1 January and 9 February starts are still there.
 - The start panel opens on Summer 2025, three weeks before fall camp. (PR #1207)
