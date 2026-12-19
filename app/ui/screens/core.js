@@ -3057,7 +3057,7 @@ screens.settings = async () => {
     ${row("Theme", "Showtime dark, or light for daytime", seg("theme", [["", "Dark"], ["light", "Light"]], prefs.theme || ""))}
     ${row("Text size", `${Math.round((Number(prefs.textSize) || 1) * 100)}%`, `<input type="range" min="0.9" max="1.3" step="0.05" value="${Number(prefs.textSize) || 1}" data-act="textsize" aria-label="Text size">`)}
     ${row("Motion", "Reduced motion stops the hero carousel and the letter's rise", seg("motion", [["", "Like the system"], ["full", "Full"], ["reduce", "Reduced"]], prefs.motion || ""))}
-    ${row("Animated scenes", "A test scene on Home, drawn from today's date and weather. It draws only while you can see it", stToggle(`data-act="set" data-k="rive" data-v="${prefs.rive === "on" ? "" : "on"}" aria-label="Animated scenes"`, prefs.rive === "on"))}</div>
+    ${row("Animated scenes", "The Depth Chart formation and Home weather scene. Scenes run only while visible.", stToggle(`data-act="set" data-k="rive" data-v="${prefs.rive === "on" ? "" : "on"}" aria-label="Animated scenes"`, prefs.rive === "on"))}</div>
     <div class="panel"><h2>Reading</h2>
     ${row("Hover cards", "A card when you rest on a name", stToggle(`data-act="set" data-k="hover" data-v="${prefs.hover === "off" ? "" : "off"}" aria-label="Hover cards"`, prefs.hover !== "off"))}
     ${row("Hover delay", "How long to rest first", seg("hoverDelay", [["250", "Quick"], ["", "Normal"], ["900", "Slow"]], prefs.hoverDelay || ""))}</div></div>

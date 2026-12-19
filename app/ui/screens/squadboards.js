@@ -187,21 +187,27 @@ const SB_FORM_OF = {
 };
 const SB_FORM_LABEL = Object.fromEntries(Object.entries(SB_FORM_OF).map(([label, [, f]]) => [f, label]));
 const SB_DEF_FORMS = ["defense", "nickel", "dime", "goal_line_d", "punt_return"];
+const sbAnimated = () => typeof sbDepthField !== "undefined" && typeof rvOn === "function" && rvOn() && !!RV_SCENES.depth;
+function sbCamera() {
+  const view = keep("sbdcview", { v: "Broadcast" }).v;
+  return view === "Board" && !sbAnimated() ? "Overhead" : view;
+}
 function sbDcTabs(cur, x) {
   const t = tabs("trboard", SB_DC_ALL, cur, "inline");
-  const view = keep("sbdcview", { v: "Broadcast" }).v;
+  const view = sbCamera();
   let extra = "";
   if (SB_DC_TABS.includes(cur) && x) {
     const tab = x.tabs.find((q) => q.label === cur);
     const forms = tab ? tab.forms : [];
     const formSw = forms.length > 1 ? stSwitch('aria-label="Formation"', forms.map((f) => [f.key, esc(f.label)]), x.form, (v) => `data-act="sbform" data-tab="${esc(cur)}" data-v="${esc(v)}"`) : "";
-    extra = `<span class="sb-tabx">${formSw}${stSwitch('aria-label="View"', ["Broadcast", "Overhead"], view, { act: "sbdcview" })}</span>`;
+    const views = sbAnimated() && !x.plan ? ["Broadcast", "Overhead", "Board"] : ["Broadcast", "Overhead"];
+    extra = `<span class="sb-tabx">${formSw}${stSwitch('aria-label="View"', views, view, { act: "sbdcview" })}</span>`;
   }
   // Plan ahead (Cain, 2026-11-13): the same board for the next three falls, a
   // private plan of who starts when you recruit. Base boards, broadcast view.
   let plan = "";
   const byPos = cur === "By position";
-  if ((SB_DC_TABS.includes(cur) || byPos) && x && x.plan_falls && (view === "Broadcast" || byPos)) {
+  if ((SB_DC_TABS.includes(cur) || byPos) && x && x.plan_falls && (view === "Broadcast" || (sbAnimated() && view === "Overhead") || byPos || x.plan)) {
     const y = x.plan ? x.plan.offset : 0;
     plan = `<div class="sb-planrow"><span class="sb-lbl">Plan ahead</span>${stSwitch('aria-label="Plan ahead"', x.plan_falls.map((f, i) => (i === 0 ? [0, "Now", { badge: f }] : [i, esc(f)])), y, { act: "sbplan" })}<span class="sb-plan-priv"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Your private plan. Nothing in the game reads it.</span></div>`;
   }
@@ -261,7 +267,7 @@ screens.depth = async (a) => {
     k.t = cur;
     return html;
   }
-  if (keep("sbdcview", { v: "Broadcast" }).v === "Overhead" && !x.plan) {
+  if ((sbCamera() === "Board" || (sbCamera() === "Overhead" && !sbAnimated())) && !x.plan) {
     // The flat drag-and-drop board of this formation, under the stadium's tabs.
     const label = SB_FORM_LABEL[x.form] || "Offense";
     k.t = label;
@@ -355,6 +361,10 @@ Object.assign(CORE_MORE, {
 // own, so a man can be picked up from any of them and dropped into a backup
 // slot as well as a starter's (playtest bug 16). `bk` says whether this
 // formation keeps its backups: the special units keep only their first men.
+function sbCell(s, k, n, m, bk) {
+  return ` data-cell="1" data-k="${k}" data-n="${n}" data-slot="${esc(s.slot)}" data-spos="${esc(s.pos)}"${bk ? "" : ' data-bk="0"'}` +
+    (m ? ` data-pid="${m.id}" data-mpos="${esc(m.pos)}" data-name="${esc(m.name)}"${s.controls ? ' data-drag="1"' : ""}` : "");
+}
 function sbPlate(s, k, sel, pos, bk, cf) {
   const p = s.picks[0];
   // The class filter (Cain, 2026-11-14): a spot with none of that class steps
@@ -364,8 +374,7 @@ function sbPlate(s, k, sel, pos, bk, cf) {
   const rd = (m) => (m && m.read ? `<b class="sb-prr"${rrAttrs({ p: m.id, k: "ovr" }, m.read[0], m.read[1])}>${rpair(m.read)}</b>` : "");
   // What makes a place a drop target (n: 1 the starter, 2 and 3 behind him),
   // and the man in it something to pick up.
-  const cell = (n, m) => ` data-cell="1" data-k="${k}" data-n="${n}" data-slot="${esc(s.slot)}" data-spos="${esc(s.pos)}"${bk ? "" : ' data-bk="0"'}` +
-    (m ? ` data-pid="${m.id}" data-mpos="${esc(m.pos)}" data-name="${esc(m.name)}"${s.controls ? ' data-drag="1"' : ""}` : "");
+  const cell = (n, m) => sbCell(s, k, n, m, bk);
   const back = s.picks.slice(1).map((b, i) => `<span class="sb-pb ${s.controls ? "" : "sb-lock"} ${hit(b) ? "sb-cf-hit" : ""}"${cell(i + 2, b)}><i>${i + 2}</i>${b && b.star ? `<span class="sb-pbs"><span>${esc(b.last)}</span>${sbStar(b)}</span>` : `<span>${b ? esc(b.last) : '<span class="sb-dim">Nobody</span>'}</span>`}${rd(b)}</span>`).join("");
   const tag = p && p.health === "out" ? '<span class="sb-tag bad">OUT</span>' : p && p.health === "limited" ? '<span class="sb-tag warn">Q</span>' : "";
   // Not a <button>: a button can't be dragged in every webview. Picked up with
@@ -425,7 +434,9 @@ function sbDepthPage(x, cur) {
   const next = x.plan ? `<span><span class="sb-lbl">Fall ${x.plan.fall}</span> <small>Your plan</small></span>` : x.next ? `<span><span class="sb-lbl">Next game</span> ${x.next.home ? "vs" : "at"} ${teamChip(x.next.opp, 18)} <small>${esc(x.next.date || "")}${x.next.in != null ? ` · ${sbPlural(x.next.in, "day")}` : ""}</small></span>` : `<span class="sb-dim">No game ahead this season.</span>`;
   const last = x.last_game ? `<span><span class="sb-lbl">Last game</span> ${esc(x.last_game.opp)} <small>${x.last_game.score[0]}-${x.last_game.score[1]} · ${esc(x.last_game.date)}</small></span>` : "";
   const actions = x.yours ? `<button class="st-btn small glass" data-act="sbreset" data-form="${esc(x.form)}"${x.plan ? ` data-plan="${x.plan.offset}"` : ""}>${x.plan ? "Reset this year to my chart" : "Give it back to the staff"}</button>` : "";
-  const stage = `<div class="sb-stage" data-form="${esc(x.form)}" data-plan="${x.plan ? x.plan.offset : 0}" role="group" aria-label="${esc(x.form_label)} on the field">${sbField(x.level, LOS, YD, def ? null : LOS - 10 * YD)}${plates}</div>`;
+  const native = sbField(x.level, LOS, YD, def ? null : LOS - 10 * YD) + plates;
+  const field = sbAnimated() && sbCamera() !== "Board" ? sbDepthField.render(x, sel, cf, sbCamera() === "Overhead") : null;
+  const stage = `<div class="sb-stage" data-form="${esc(x.form)}" data-plan="${x.plan ? x.plan.offset : 0}" role="group" aria-label="${esc(x.form_label)} on the field">${native}${field?.pitch || ""}</div>${field?.order || ""}`;
   return `<div class="film sb"><div class="pad sb-pad">${head}${sbDcTabs(cur, x)}
     <div class="sb-dc sb-dc-needs"><div class="sb-dc-main"><div class="sb-next">${next}${last}${actions ? `<span class="sb-act">${actions}</span>` : ""}</div>${stage}${sbClassRow(x)}${x.plan ? "" : hpDcFoot(x) + sbUnits(x.units, cf)}</div>
     <aside class="sb-side">${s ? sbSpotPanel(x, s, sel) : stEmpty("", "No spots on this formation.")}</aside></div></div></div>`;
@@ -745,7 +756,7 @@ pdragKind({
 });
 // A spot is a button for the keyboard too (Enter or Space).
 document.addEventListener("keydown", (ev) => {
-  const el = ev.target.closest && ev.target.closest(".sb-plate[role=button]");
+  const el = ev.target.closest && ev.target.closest(".sb-plate[role=button], .df-pitch .human[role=button]");
   if (!el || ev.target !== el || (ev.key !== "Enter" && ev.key !== " ")) return;
   ev.preventDefault();
   el.click();

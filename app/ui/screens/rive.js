@@ -130,10 +130,16 @@ function rvStart(host) {
   const name = host.dataset.rive, def = RV_SCENES[name];
   if (!def) return;
   let m = RIVE.live[name];
+  if (m && m.host.dataset.kit !== host.dataset.kit) {
+    rvStop(name);
+    m = null;
+  }
   if (m) {
     // The same scene on a page drawn again: it keeps running, its canvas moves.
     rvAttach(m, host);
-    rvPush(m);
+    if (m.ready) {
+      try { rvPresent(m); } catch (e) { rvFail(m, e); }
+    }
     return;
   }
   m = RIVE.live[name] = { name, def, host, canvas: document.createElement("canvas"), missing: new Set(), last: {}, seen: true, inputs: {}, vm: null, rive: null, calmUntil: 0 };
@@ -153,11 +159,21 @@ function rvAttach(m, host) {
   if (m.note) rvNote(m, m.note);
 }
 
-function rvOpen(m, lib) {
+// A scene with moving HTML hit targets can present its own frames via rvPush.
+function rvPresent(m) {
+  if (m.def.present) m.def.present(m);
+  else rvPush(m);
+}
+
+async function rvOpen(m, lib) {
   const d = m.def;
+  const assets = d.assets ? await d.assets(m) : null;
+  if (RIVE.live[m.name] !== m) return;
   return new Promise((ok, no) => {
     m.rive = new lib.Rive({
       src: d.file,
+      enableRiveAssetCDN: false,
+      assetLoader: assets?.loader,
       canvas: m.canvas,
       artboard: d.artboard,
       stateMachine: d.stateMachine,
@@ -169,8 +185,9 @@ function rvOpen(m, lib) {
       onLoad: ok,
       onLoadError: (e) => no(new Error((e && e.data) || "the scene file did not load")),
     });
-  }).then(() => {
-    if (RIVE.live[m.name] !== m) { m.rive.cleanup(); return; }
+  }).then(async () => {
+    if (assets) await assets.ready();
+    if (RIVE.live[m.name] !== m) return;
     const r = m.rive;
     for (const i of (d.stateMachine && r.stateMachineInputs(d.stateMachine)) || []) m.inputs[i.name] = i;
     m.vm = r.viewModelInstance || null;
@@ -181,11 +198,14 @@ function rvOpen(m, lib) {
       if (t) t.on(() => rvOut(m, key));
     }
     m.io = new IntersectionObserver((es) => { m.seen = es[es.length - 1].isIntersecting; rvGate(m); }, { threshold: 0.01 });
-    m.ro = new ResizeObserver(() => { r.resizeDrawingSurfaceToCanvas(Math.min(window.devicePixelRatio || 1, 2)); });
+    m.ro = new ResizeObserver(() => {
+      if (RIVE.live[m.name] === m) r.resizeDrawingSurfaceToCanvas(d.pixelRatio || Math.min(window.devicePixelRatio || 1, 2));
+    });
     rvAttach(m, m.host);
     rvWatch();
     rvNote(m, "");
-    rvPush(m);
+    m.ready = true;
+    rvPresent(m);
     rvGate(m);
   });
 }
@@ -248,6 +268,7 @@ function rvStop(name) {
   const m = RIVE.live[name];
   if (!m) return;
   delete RIVE.live[name];
+  if (m.def.dispose) m.def.dispose(m);
   clearTimeout(m.calmT);
   if (m.io) m.io.disconnect();
   if (m.ro) m.ro.disconnect();
@@ -256,13 +277,13 @@ function rvStop(name) {
 }
 
 function rvFail(m, e) {
+  if (RIVE.live[m.name] !== m) return;
+  rvStop(m.name);
   console.warn("scene off:", e);
   const gone = /WebGL|wasm|WebAssembly|vendor/i.test(String(e && e.message));
   if (gone) RIVE.broken = String(e.message); // no WebGL2 or no runtime: scenes stay off this session
   m.note = gone ? "Animated scenes can't run on this computer. Turn them off in Settings." : "This scene's file did not load.";
   rvNote(m, m.note);
-  if (m.rive) { try { m.rive.cleanup(); } catch (x) { /* already gone */ } m.rive = null; }
-  m.canvas.remove();
 }
 
 // What the scene is doing, for the check page and for measuring: frames drawn

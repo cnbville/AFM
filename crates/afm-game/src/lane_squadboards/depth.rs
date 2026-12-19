@@ -201,6 +201,8 @@ pub(super) fn man(w: &World, t: TeamRef, i: usize, num: Option<u8>) -> Value {
         "id": p.player.id, "name": p.name, "first": first, "last": last, "num": num,
         "pos": pos.name(), "class": views::class_text(w, p), "spent": crate::views::spent(w, p), "class_full": class_full(w, p), "grp": grp_key(w, i, 0),
         "size": format!("{} · {:.0}", views::ft_in(b.height), b.weight), "home": views::hometown(w, p),
+        // Same precision as the public size label, for the formation renderer.
+        "height_in": (b.height * 8.0).round() / 8.0, "weight_lb": b.weight.round_ties_even() as i32,
         "read": read.json(), "health": h, "health_why": why,
         "ready": readiness(w, i, read, m.as_ref()),
     })
@@ -404,6 +406,8 @@ fn view_in(w: &World, args: &Value, planned: Option<(&crate::depth_plan::Plan, i
     let (tab, tab_label, forms) = TABS[ti];
     let (form, form_label) = forms[fi];
     let (mut spots, mut yours) = spots(w, t, form)?;
+    // Keep only the public starter IDs to describe how a private fall differs.
+    let active: Vec<_> = spots.iter().map(|s| s.ids[0]).collect();
     let ctx = match planned {
         Some((plan, offset)) => {
             if !super::plan::planned_form(form) {
@@ -474,8 +478,25 @@ fn view_in(w: &World, args: &Value, planned: Option<(&crate::depth_plan::Plan, i
                 "note": coach_note(w, t, &men, grade),
             })
         });
+        let change = ctx.as_ref().map(|(offset, _)| {
+            let status = match men[0] {
+                None => "Open",
+                Some(i) if !roster.contains(&i) => match super::plan::incoming(w, i) {
+                    Some(true) => "Signed",
+                    _ => "Committed",
+                },
+                Some(_) if active[k] == s.ids[0] => "Returning",
+                Some(_) if active.contains(&s.ids[0]) => "Moved",
+                Some(_) => "Promoted",
+            };
+            let leaving = idx(active[k])
+                .filter(|&i| super::plan::avail(w, t, i, *offset, &roster) == super::plan::Avail::Gone)
+                .map(|i| &w.people[i].name);
+            json!({ "status": status, "leaving": leaving })
+        });
         slots.push(json!({
             "k": k, "slot": s.slot, "pos": s.pos.name(), "pos_full": spot_words(&s.slot, s.pos),
+            "plan_change": change,
             "x": s.x, "y": s.y, "controls": s.controls, "picks": picks, "detail": detail,
             "by": why["by"].clone(), "why": why,
             "group": starters_words(w, t, s.pos),

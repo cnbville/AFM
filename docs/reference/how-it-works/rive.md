@@ -1,8 +1,6 @@
 # Rive scenes: how it works today
 
-Checked against main at 6a2c498 on 2026-12-18 (Rive lane R1, built on that commit before it merged).
-
-A scene is a Rive file (`.riv`) a screen draws, fed by the game. The rule: the game decides, Rive only draws what the game says. Built so far: the runtime, the bridge, and one test scene on Home behind a Settings switch. No engine code changed; the one new game command is a read.
+AFM supplies the data and handles the decisions. The local Rive runtime draws the Depth Chart formation and the Home weather example when animated scenes are enabled.
 
 ## Quick answers
 
@@ -45,6 +43,16 @@ A seat with no town (a league the weather table doesn't cover) sends no weather:
 ## The game command
 
 `sky` (`crates/afm-game/src/lane_core.rs`, `lane_core/sky.rs`): `{ month, day, hour, minute, weekday, season, weather }` for your seat; `weather` is `{ place, temp, wind, rain, snow, lightning, severe }` or null. It reads `w.local_now()` and `calendar::weather::weather_in` for the seat's town (a college program's city, a high school's town, an NFL club's city) and writes nothing. It is in the `screens_twice` list (`crates/afm-game/tests/screens_twice.rs`).
+
+## Depth Chart
+
+Turn on **Settings → Look → Animated scenes**, then open **Squad → Depth Chart**. Broadcast and Overhead use the same Formation scene. Board opens the existing flat editor. The original stadium remains available while the file loads, if the renderer fails, when the switch is off or when a formation has no matching layout.
+
+- `screens/depth-field.js` projects AFM's ordered slots into the 1922 × 818 field and draws native labels and three-deep rows. Repeated positions are identified by their slot index. A new package needs matching anchors before it can use this field.
+- `screens/depth-rive.js` registers `RV_SCENES.depth`. The `Formation` artboard runs `Field`. Its `overhead` flag and twelve Athlete instances expose 169 bindings. Eleven places carry the lineup. The extra `sub` carries a departing player during a single substitution. Movement follows AFM player IDs across redraws.
+- `sb_depth` supplies staff ranges, controls, health, classes, roster order, and height and weight at the precision of the existing size label. A planned slot also has `plan_change.status` and an optional departing starter in `plan_change.leaving`. AFM still owns eligibility, recruiting, injuries, moves, and private plans. No save format changes.
+- Selection, staff cards and pointer drops use the existing squadboard handlers. Their HTML targets follow the same positions as the Rive artwork. The file has no outbound commands. The bridge's optional `assets`, `present` and `dispose` hooks handle local textures, synchronized frames and cleanup on navigation. It renders the field at 2× for small stances.
+- Run `node tools/seat-ui/depth-field.mjs` with a coaching career open in `afm_play`. Set `AFM_URL` if the server uses a different port. This reads each available package and private fall and checks the projection in both cameras. In the actual screen, `rvStats("depth")` should report a bound view model and an empty missing list. Check a class filter, a player change, a formation switch and reduced motion. Switching to Board should release the scene.
 
 ## Checking a scene
 

@@ -156,6 +156,9 @@
 .sb-plate.empty { background: rgba(60, 24, 12, .85); }
 /* Above showtime's ".st button { font: inherit }", which would undo the size. */
 .sb-stage .sb-plate { font-size: 1.25cqw; }
+.sb-stage:has(> .df-pitch.ready) { aspect-ratio: 1922 / 818; border-radius: 12px; }
+.sb-stage:has(> .df-pitch.ready) > :not(.df-pitch),
+.sb-stage:has(> .df-pitch.ready)::after { display: none; }
 .sb-pt { display: flex; align-items: center; gap: .45em; height: 2.1em; }
 .sb-pn { flex: none; width: 1.7em; height: 1.7em; border-radius: 50%; background: linear-gradient(140deg, var(--accent), var(--accent-2)); display: flex; align-items: center; justify-content: center; font-size: 1.05em; font-weight: 800; font-stretch: 75%; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .5); }
 .sb-ps { flex: 1; min-width: 0; font-size: .85em; font-weight: 800; letter-spacing: .02em; color: #f1be48; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
