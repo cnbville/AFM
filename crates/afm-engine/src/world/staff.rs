@@ -3403,11 +3403,17 @@ fn credit_before_takeover(w: &mut World, e: Employer, c: usize) {
 
 /// The interim head coach: the staff's best-regarded coordinator, else its
 /// best-regarded position coach; never a man out on his doctor's orders
-/// (coach life CL7).
+/// (coach life CL7). With games of the season still to play, only a man who
+/// coached that season: one hired in December for next season (by the new
+/// head coach or the athletic director) never takes the bowl, so a staff
+/// with nobody left from its season has no interim and its head coach
+/// coaches the games left.
 pub(crate) fn interim(w: &World, p: usize) -> Option<usize> {
     let prog = &w.programs[p];
+    let season = w.college.as_ref().filter(|cs| cs.started && !cs.finished).map(|cs| cs.year);
+    let coached = |c: usize| season.is_none_or(|y| w.coaches[c].job.is_some_and(|j| j.first_season() <= y));
     let best = |list: &mut dyn Iterator<Item = usize>| {
-        list.filter(|&c| !super::folk::you::away(w, c))
+        list.filter(|&c| !super::folk::you::away(w, c) && coached(c))
             .max_by(|&a, &b| w.coaches[a].reputation.total_cmp(&w.coaches[b].reputation))
     };
     best(&mut [prog.oc, prog.dc].into_iter().flatten())
