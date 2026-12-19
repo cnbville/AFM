@@ -91,7 +91,7 @@ Cain agreed to all thirteen on 2026-12-18 at 23:43 UTC ("agreed to all"). Every 
 3. **You start in mid-July, three weeks before fall camp.** The welcome fortnight ends as the players report, and the first team meeting is on report day.
 4. **The NFL seat keeps its winter start.** NFL head coaches are not hired in summer.
 5. **The 1 January start stays available** on the World step, beside "Summer 2025", which is the default.
-6. **Ground opens the day after national signing day** in early February, when its campaign starts with the February meeting.
+6. **Ground opens on January 16** of the first winter after a July college head coach start. Its first full visit on or after that date plays the opening once per career. The February campaign meeting stays on its own date.
 7. **The lock page shows the date Ground opens and what your staff has built so far** (people met, areas worked), with the map dimmed behind it and no ticking countdown.
 8. **Assistant careers keep Ground open**, since recruiting on the road is an assistant's job and his start has no takeover.
 9. **When a planned cut lands, his position coach tells him** and you get a line. A "tell him myself" switch on the plan makes it a meeting of yours.

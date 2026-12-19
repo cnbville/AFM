@@ -59,6 +59,27 @@ A seat with no town (a league the weather table doesn't cover) sends no weather:
 - `app/ui/screens/rive.js`, `rvOpen`: the layout (`Fit.Cover`), the renderer, the device pixel ratio cap of 2 in the resize observer.
 - `app/ui/screens/rive.css`: the box's size (200 px tall) and the sky colours by hour.
 
+## Ground
+
+`RV_SCENES.ground` loads `app/ui/scenes/Atlas.riv` on demand. The artboard is `Atlas`, the state machine is `Ground` and the default view model is `AtlasData`. AFM supplies the following properties through the map host's feed.
+
+| Property | Type | Drawing input |
+|---|---|---|
+| `geometry` | string | Team RGB, campus point and home area index, then the pin and outlines for each area. See [the map format](../../../tools/ground/README.md). |
+| `studio` | number | Always 0 in AFM. The editor uses 1 for its sample drawing. |
+| `visits` | number | Route progress in drawing order. The fractional part traces the current route. |
+| `opening` | number | Stadium opening progress from 0 to 1. |
+| `yaw` | number | Map rotation in radians. |
+| `pitch` | number | Offset to the camera's vertical projection. |
+| `pick` | number | Selected area, numbered from 1, or 0 for no selection. |
+| `lift` | number | Elevation of the selected area from 0 to 1. |
+| `zoom` | number | Inspection progress from 0 to 1. |
+| `light` | number | 1 for the light theme, 0 for dark. |
+
+There are no outgoing triggers or events. AFM decides eligibility and timing, draws the labels and records completion through `ground_revealed`. A hidden or offscreen map pauses the playhead. Leaving during playback keeps the opening available. Turning off Animated scenes or requesting reduced motion shows the still report and opens Ground directly when eligible.
+
+Check `rvStats("ground")` while the map is mounted. A loaded map has a view model and no missing properties. It also stops drawing when idle. Replay or drag the map to resume drawing.
+
 ## Related pages
 
 - [sidebar.md](sidebar.md), [clock.md](clock.md) (the clock the hour is read from), [saves.md](saves.md) (`prefs` are the browser's, not the save's).
