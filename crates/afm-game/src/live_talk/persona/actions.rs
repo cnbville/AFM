@@ -436,15 +436,8 @@ fn duty(w: &World, value: &str) -> Result<Action, String> {
 /// confirm with its card; each one that can't is said to him and noted
 /// under his line. The man across hears what you're doing.
 pub fn said(w: &World, er: &EarReply, keys: &EarKeys, t: &mut Turn, notes: &mut Vec<String>) {
-    let across = keys.people.first().map(|x| x.1);
-    for a in er.acts.iter().filter(|a| a.act == ActKind::Do) {
-        let key = keyed(a.what.trim(), &a.words, &a.value);
-        if !ROWS.iter().any(|r| r.0 == key) {
-            continue;
-        }
-        let about = player_id(w, keys, a.about.as_deref());
-        let on_him = about.is_some_and(|(id, _)| across == Some(Them::Player(id)));
-        match check(w, key, about, &a.value, on_him) {
+    for x in read(w, er, keys) {
+        match x {
             Ok(x) => {
                 if t.confirm.iter().any(|c| matches!(c, Confirm::Action(y) if y.steps == x.steps)) {
                     continue;
@@ -454,13 +447,39 @@ pub fn said(w: &World, er: &EarReply, keys: &EarKeys, t: &mut Turn, notes: &mut 
                 t.settled.push(format!("open: {what}"));
                 t.confirm.push(Confirm::Action(x));
             }
-            Err(why) => {
+            Err((words, why)) => {
                 t.say.released.push(format!("The game can't do that today: {why}"));
                 notes.push(format!("Can't do that now: {why}"));
-                t.settled.push(format!("couldn't: {}", folk::plain(&a.words)));
+                t.settled.push(format!("couldn't: {}", folk::plain(&words)));
             }
         }
     }
+}
+
+/// The ear's `do` acts in a reply, each read against the screens' rules:
+/// the confirm card's action, or the act's words and why it can't run
+/// today. Both routes read your line's actions here: the old route on
+/// every line, a talk his own mind plays on your quoted word
+/// (`live_talk::mind::player`).
+pub fn read(w: &World, er: &EarReply, keys: &EarKeys) -> Vec<Result<Action, (String, String)>> {
+    let across = keys.people.first().map(|x| x.1);
+    let mut out: Vec<Result<Action, (String, String)>> = Vec::new();
+    for a in er.acts.iter().filter(|a| a.act == ActKind::Do) {
+        let key = keyed(a.what.trim(), &a.words, &a.value);
+        if !ROWS.iter().any(|r| r.0 == key) {
+            continue;
+        }
+        let about = player_id(w, keys, a.about.as_deref());
+        let on_him = about.is_some_and(|(id, _)| across == Some(Them::Player(id)));
+        let x = check(w, key, about, &a.value, on_him).map_err(|why| (a.words.clone(), why));
+        if let Ok(x) = &x
+            && out.iter().any(|y| matches!(y, Ok(y) if y.steps == x.steps))
+        {
+            continue;
+        }
+        out.push(x);
+    }
+    out
 }
 
 /// The action's key, or the one its words name when the ear left it out
@@ -487,7 +506,7 @@ fn keyed<'a>(what: &'a str, words: &str, value: &str) -> &'a str {
 
 /// A card's question as a plain phrase ("start a release project for
 /// Lampkins").
-fn card_short(card: &str) -> String {
+pub fn card_short(card: &str) -> String {
     let q = card.split('?').next().unwrap_or(card).trim();
     afm_engine::text::lower_first(q)
 }

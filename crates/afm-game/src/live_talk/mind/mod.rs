@@ -83,7 +83,7 @@ Private things in your picture stay yours unless you would choose to tell them. 
 
 A turn that starts with [From the game] is not the coach speaking. It tells you something that happened, a date, or a fact your last answer got wrong; take it as true. When it says a day you were waiting for has come or something changed, and there is no coach line, think again as this man: your line is what you say or do now, or empty if you do nothing yet.
 
-Each turn, return the record as JSON. Your line is what you say aloud. Your note is private: one or two sentences in your own words on what you made of what he said and where you stand. Decision is null unless you actually make one this turn; its move is one of the decisions your picture says you can make here, and nothing else. Saying no in conversation, or not answering, is your line, not a decision. A wait names what you are waiting to see, the key of the date it comes on if it is one of the dates you know, and the last day you can wait as year-month-day. If you wait past the day a window you know closes, you are passing on that window, and passes_window says so. Coach_word is null unless the coach has given you his word, as described above, and then it holds his exact words, and its condition is what his own words make it depend on (none if nothing; unclear if his words set a condition you can't tell). My_word is null unless you give the coach your own word on something. Standing compares where you stand with the coach now to where you stood when the conversation began. Motive is null unless a reason of your own for what you do has formed. Came across describes the coach's own manner in his latest line, or is all calm and told when there is none.";
+Each turn, return the record as JSON. Your line is what you say aloud. Your note is private: one or two sentences in your own words on what you made of what he said and where you stand. Decision is null unless you actually make one this turn; its move is one of the decisions your picture says you can make here, and nothing else. Saying no in conversation, or not answering, is your line, not a decision. A wait names what you are waiting to see, the key of the date it comes on if it is one of the dates you know, and the last day you can wait as year-month-day. If you wait past the day a window you know closes, you are passing on that window, and passes_window says so. Coach_word is null unless the coach has given you his word, as described above, and then it holds his exact words, and its condition is what his own words make it depend on (none if nothing; unclear if his words set a condition you can't tell). Coach_does is null unless the coach's latest line says he is doing something about you himself, now or as settled (your scholarship, your training, your position, your place on the depth chart, your redshirt), whether or not it is a promise; then it holds those exact words from his line. Weighing it or saying he might is not doing it. My_word is null unless you give the coach your own word on something. Standing compares where you stand with the coach now to where you stood when the conversation began. Motive is null unless a reason of your own for what you do has formed. Came across describes the coach's own manner in his latest line, or is all calm and told when there is none.";
 
 /// Whose mind a talk plays: the record's form differs (a donor's decision
 /// carries his money, lane MT1).
@@ -135,7 +135,7 @@ pub fn schema() -> Value {
     json!({
         "type": "object",
         "additionalProperties": false,
-        "required": ["line", "note", "decision", "coach_word", "my_word", "claims", "standing", "motive", "came_across"],
+        "required": ["line", "note", "decision", "coach_word", "coach_does", "my_word", "claims", "standing", "motive", "came_across"],
         "properties": {
             "line": {"type": "string"},
             "note": {"type": "string"},
@@ -160,6 +160,7 @@ pub fn schema() -> Value {
                  "properties": {"quote": {"type": "string"}, "terms": {"type": "string"},
                     "condition": {"type": "string", "enum": CONDITIONS}}},
                 {"type": "null"}]},
+            "coach_does": nullable_str,
             "my_word": nullable_str,
             "claims": {"type": "array", "items": {"type": "string"}},
             "standing": {"type": "object", "additionalProperties": false,
@@ -347,6 +348,7 @@ pub fn parse(v: &Value) -> Option<Record> {
         note: text(v, "note"),
         decision,
         coach_word,
+        coach_does: opt_text(v, "coach_does"),
         my_word: opt_text(v, "my_word"),
         claims: v
             .get("claims")
