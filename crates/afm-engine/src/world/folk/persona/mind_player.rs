@@ -88,9 +88,12 @@ pub fn can_move(w: &World, i: usize) -> bool {
 }
 
 /// What he can decide in a talk with you (6.3): stay, go, wait or ask in
-/// the run-up to a window and through it; only ask outside one.
+/// the run-up to a window and through it. Outside one nothing waits on a
+/// decision, so his picture says nothing here needs deciding: "ask
+/// something of the coach before you decide" with nothing to decide made
+/// every talk a talk he had to get something out of (2026-12-19).
 pub fn moves(w: &World, i: usize, window: Option<&Window>) -> Vec<Move> {
-    if window.is_some() && can_move(w, i) { PLAYER_MOVES.to_vec() } else { vec![Move::Ask] }
+    if window.is_some() && can_move(w, i) { PLAYER_MOVES.to_vec() } else { Vec::new() }
 }
 
 /// A date's key for the mind: its words, short ("spring_practice_opens").

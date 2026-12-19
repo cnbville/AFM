@@ -687,9 +687,18 @@ fn draft_slots(w: &World, prog: usize, monday: Date) -> Vec<Slot> {
     // before a home game (CP13).
     v.extend(crate::world::capital::week::slots(w, prog, monday));
     v.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.date.cmp(&b.1.date)));
-    let n = v.len().min(YOURS.1);
-    for (k, (_, s)) in v.iter_mut().enumerate() {
-        s.yours = k < n;
+    // Keep the coordinator's real travel and calls running. Only the
+    // Ground appointments before the opening date go to him. Capital
+    // shares this planner, and the week can straddle January 16.
+    let first = super::super::first_winter(w);
+    let mut left = YOURS.1;
+    for (_, s) in &mut v {
+        let delegated =
+            first.is_some_and(|opens| s.date < opens) && !matches!(s.kind, SlotKind::Donor | SlotKind::DonorRoom);
+        s.yours = !delegated && left > 0;
+        if s.yours {
+            left -= 1;
+        }
     }
     let mut out: Vec<Slot> = v.into_iter().map(|x| x.1).collect();
     out.sort_by_key(|s| (s.date, s.minute));

@@ -737,6 +737,23 @@ impl Leverage {
     /// picture takes these and never the stance (talk understanding,
     /// section 5: nothing on it tells him how to carry himself).
     pub fn facts(&self) -> Vec<String> {
+        self.facts_as(true)
+    }
+
+    /// The facts for his own mind's picture (talk understanding, section
+    /// 5). While the stake is on the line now, or a decision of his is open
+    /// (`deciding`: a transfer window he can act in), the whole hand: what rides
+    /// on the talk, the records, the reasons each way. Otherwise what is at
+    /// stake for him on the team and his record, and not the reasons each
+    /// way: a talk with nothing on the line isn't a negotiation, and
+    /// briefed like one he turned a greeting toward his place (2026-12-19,
+    /// Cain: "way too goal oriented"; replayed, the greeting went to his
+    /// place in 4 of 5 talks with the brief and 0 of 12 without it).
+    pub fn picture_facts(&self, deciding: bool) -> Vec<String> {
+        self.facts_as(self.on_the_line || deciding)
+    }
+
+    fn facts_as(&self, about_the_talk: bool) -> Vec<String> {
         let mut out = Vec::new();
         let judges = self.judges();
         let who = match self.decides {
@@ -751,6 +768,8 @@ impl Leverage {
         // A family's stake names who in it decides (lane LV4).
         if recruit::is_family(self) {
             out.push(format!("What rides on this for your family: {}", self.stake));
+        } else if !about_the_talk {
+            out.push(format!("What's at stake for you on this team: {}, and {who}", self.stake));
         } else {
             let rides = if judges { "What rides on this" } else { "What rides on this for you" };
             out.push(format!("{rides}: {}, and {who}", self.stake));
@@ -778,6 +797,9 @@ impl Leverage {
         }
         if !his.is_empty() {
             out.push(format!("His record here, as you read it: {}", his.join("; ")));
+        }
+        if !about_the_talk {
+            return out;
         }
         let reason = |x: &&Factor| x.part != Part::Case && x.part != Part::YourCase;
         let mut good: Vec<&Factor> = self.factors.iter().filter(reason).filter(|x| x.by > 0.0).collect();

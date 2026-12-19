@@ -226,6 +226,17 @@ Agreed 2026-12-17 (thread "Balance what recruits weigh besides money", `docs/des
 | RW4 | One full-size world on the National reach check (about 5 hours, cost agreed) and home refit to the real marks | RW1-RW3 |
 | RW6 | Home on the screen shows all of home, without crowding it | RW3 |
 
+## 12a2. The room at his spot, read against him (RR1-RR4)
+
+Agreed 2026-12-19 (thread "Review Codex's recruit reasons audit", `docs/design/room-read.md`, "agree to all").
+
+| Lane | What it does | After |
+|---|---|---|
+| RR1 | One public room read at his spot, against him: the fact sheet, promises, honesty checks, AI promises, quarterback rivals (items 1-4, 6) | Nothing |
+| RR2 | The decision reads the same room: early race, race page, staff case, signing day, portal ranking, with his competitiveness (items 5, 7, 8; measured in RW4's run) | RR1 |
+| RR3 | Portal usage promise keeps its doubt, the family-pressure check on real offers, the transfer's reason kept to decision day (items 9-11) | Nothing |
+| RR4 | Codex A4-A8: the staff file's evidence, the advice and the loss messages (item 12) | RR1-RR3 |
+
 ## 12b. The summer start (SS1-SS5)
 
 Agreed 2026-12-18 (thread "Design the summer-start rebrand", `docs/design/summer-start.md`, decisions section 55).
@@ -234,7 +245,7 @@ Agreed 2026-12-18 (thread "Design the summer-start rebrand", `docs/design/summer
 |---|---|---|
 | SS2 | The summer takeover: the old coach's summer exit, your interim job and the November decision, held jobs only after the head job empties, the window by the rule of the day for everyone, the job's season label, the spread fortnight, AI summer exits | SS1's small test world |
 | SS3 | Ground waits: the lock page, your staff works your ground under it, Ground's calls to your coordinator, the carousel warning on the Staff screen; opens the day after signing day | SS2 |
-| SS4 | Planned moves: player cuts and coach releases, the list, the reminders, places after planned exits, the carousel's read of a planned release | Nothing |
+| SS4 | Planned moves: player cuts and coach releases, the list, the reminders, places after planned exits, the carousel's read of a planned release, and the planned NIL cut (spec section 9, agreed 2026-12-19) | Nothing |
 | SS5 | The summer test world in the screen tests' cache and its first-morning check | SS1 |
 
 ## 13. Leftovers inside designs marked built

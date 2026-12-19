@@ -365,8 +365,12 @@ pub(crate) fn start(w: &mut World) {
     if w.college.as_ref().is_none_or(|c| c.started) {
         return;
     }
+    // A summer exit's interim keeps the games until the hire after the
+    // regular season (`staff::summer_exits`).
     for prog in w.programs.iter_mut() {
-        prog.sideline = None;
+        if prog.head_coach.is_some() {
+            prog.sideline = None;
+        }
     }
     let who: Vec<bool> = w.people.iter().map(|p| p.stage == Stage::College).collect();
     season::reconsider_positions(w, &who);

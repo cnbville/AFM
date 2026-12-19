@@ -90,8 +90,13 @@ fn a_jan1_world_stands_on_new_years_morning() {
 fn a_college_job_on_jan1_fills_two_days_staff_first_with_an_interim_on_the_sideline() {
     let mut w = fresh();
     let d0 = w.today;
+    // A team still playing with a man left who coached its season (a staff
+    // the December hires replaced whole has no interim: `staff::interim`).
     let p = (0..w.programs.len())
-        .find(|&p| w.college_fixtures(Some(p)).iter().any(|f| f.score.is_none() && !f.cancelled && f.date >= d0))
+        .find(|&p| {
+            w.college_fixtures(Some(p)).iter().any(|f| f.score.is_none() && !f.cancelled && f.date >= d0)
+                && crate::world::staff::interim(&w, p).is_some()
+        })
         .expect("a team still playing");
     let game = w.college_fixtures(Some(p)).into_iter().find(|f| f.score.is_none() && !f.cancelled).unwrap();
     let had_interim = w.programs[p].sideline.is_some();

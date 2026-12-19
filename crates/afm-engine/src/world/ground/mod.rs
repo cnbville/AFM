@@ -73,6 +73,20 @@ pub use standing::Level;
 
 use crate::calendar::Date;
 
+/// A summer head coach inherits the coordinator's work in the first
+/// winter. This is a career date, independent of the current season.
+pub fn first_winter(w: &crate::world::World) -> Option<Date> {
+    let c = w.career.as_ref()?;
+    if w.ground.off || c.started.month() != 7 || c.role.is_some() || campaign::seat(w).is_none() {
+        return None;
+    }
+    Some(Date::ymd(c.started.year() + 1, 1, 16))
+}
+
+pub fn staff_only(w: &crate::world::World, day: Date) -> bool {
+    first_winter(w).is_some_and(|opens| day < opens)
+}
+
 /// The ground store on `World.ground`.
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
