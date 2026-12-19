@@ -946,6 +946,7 @@ pub fn commit_path(w: &World, him: Them, offer: &Offer) -> Option<CommitPath> {
     let care = crate::world::folk::claims::group_cares(p, crate::world::folk::pulls::deciding_ear(w, i));
     let reaches = |m: Option<f64>, extra: f64| offer_read::read(w, i, j, m, lift + extra).is_some_and(|r| r.commits());
     let mut extra = 0.0;
+    let (mut visit_add, mut role_add) = (0.0, 0.0);
     // His official visit, while one is open to him.
     let visited = if transfer {
         crate::world::front_office::portal::visit_dates(
@@ -965,11 +966,12 @@ pub fn commit_path(w: &World, him: Them, offer: &Offer) -> Option<CommitPath> {
     };
     if !visited {
         path.visit = true;
-        extra += if transfer {
+        visit_add = if transfer {
             crate::world::recruiting::OFFICIAL_PULL
         } else {
             crate::world::recruiting::official_lift(w, i, j)
         };
+        extra += visit_add;
         if reaches(money, extra) {
             return Some(path);
         }
@@ -984,6 +986,7 @@ pub fn commit_path(w: &World, him: Them, offer: &Offer) -> Option<CommitPath> {
         let add = recruit_lift(w, who, &more) - lift;
         if add > 1e-4 {
             path.role = true;
+            role_add = add;
             extra += add;
             if reaches(money, extra) {
                 return Some(path);
@@ -1008,7 +1011,17 @@ pub fn commit_path(w: &World, him: Them, offer: &Offer) -> Option<CommitPath> {
         if reaches(Some(mid), extra) { hi = mid } else { lo = mid }
     }
     let step = if hi >= BIG_MONEY { BIG_STEP } else { SMALL_STEP };
-    path.money = Some(((hi / step).ceil() * step).min(cap.max(hi)));
+    let m = ((hi / step).ceil() * step).min(cap.max(hi));
+    path.money = Some(m);
+    // His figure rounded up may cover the visit or the role on its own:
+    // then he doesn't ask for them.
+    if path.visit && reaches(Some(m), extra - visit_add) {
+        path.visit = false;
+        extra -= visit_add;
+    }
+    if path.role && reaches(Some(m), extra - role_add) {
+        path.role = false;
+    }
     Some(path)
 }
 
