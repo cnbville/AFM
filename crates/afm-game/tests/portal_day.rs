@@ -220,10 +220,16 @@ fn holiday_mode_passes_the_opening_day() {
             break;
         }
         assert!(k < 3, "the holiday played through the opening day: {r}");
-        // Back early only for a huge moment, never for a decision coming
-        // due (a talk it should have handed on).
+        // Back early only for a huge moment or a letter of yours coming due
+        // (nobody can answer it for you), never for a talk it should have
+        // handed on.
         let why = r["why"][0]["text"].as_str().unwrap_or("");
-        assert!(!why.contains("If you don't"), "back early for a decision: {r}");
+        if why.contains("If you don't") {
+            let letter = r["status"]["pinned"].as_array().is_some_and(|v| {
+                v.iter().any(|p| p["mail"].is_string() && p["text"].as_str().is_some_and(|t| why.starts_with(t)))
+            });
+            assert!(letter, "back early for a decision: {r}");
+        }
     }
     let w = world(&g);
     // The talks it passed were handed to the position coaches at their

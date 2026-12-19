@@ -425,7 +425,7 @@ pub fn in_season(w: &World, d: Date) -> bool {
 /// evening first.
 pub(crate) fn after_road(w: &mut World, d: Date) {
     let Some(prog) = week::seat_program(w) else { return };
-    if w.ground.off || week::off_now(w) {
+    if w.ground.off || week::off_now(w) || super::staff_only(w, d) {
         return;
     }
     calls::night(w, prog, d);

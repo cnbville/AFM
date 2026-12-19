@@ -1104,13 +1104,18 @@ async function render(scroll) {
     // A screen this seat doesn't have opens Home in its place.
     if (!screens[r.screen]) { r.screen = "home"; r.args = {}; return render(); }
     S.title = null;
-    const html = await screens[r.screen](r.args);
+    if (r.screen === "groundstaff" && S.status.ground_winter === "locked" && S.status.ground_retention) {
+      moveRoute("groundstaff", "people_staff", r.args);
+    }
+    const winter = S.status.ground_winter && groundWinter.handles(r.screen) ? await groundWinter.page(r) : null;
+    const html = winter ? winter.html : await screens[r.screen](r.args);
     // A newer screen was asked for while this one loaded: it draws instead.
     if (n !== S.drawn) return;
     r.title = S.title || CRUMBS[r.screen] || r.screen;
     const keepY = scroll ?? null;
     drawFrame(html, crumbHtml());
     S.shown = r;
+    if (winter) winter.mount();
     // The page beside stays where you scrolled it while the screen draws again.
     if (S.beside) drawBeside();
     if (typeof afterRender === "function") afterRender();

@@ -700,6 +700,8 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 - **Agreed (Cain, 2026-12-18, 23:43 UTC, "agreed to all"):** all thirteen items in `docs/design/summer-start.md`, section 6: the first season 2025 and the first winter 1 January 2026; you arrive as the interim head coach, the athletic director deciding in late November; the start in mid-July, three weeks before fall camp; the NFL seat keeps its winter start; the 1 January start stays an option; Ground opens the day after national signing day; the lock page shows the date and what your staff has built; assistant careers keep Ground open; a planned cut is told by his position coach unless you switch on "tell him myself"; planned moves are kept from the player; planned moves warn 7 days ahead and on the morning without stopping Continue; AI programs lose head coaches in summer at the real rate; the 2026 coaching-change window rule (hires 2 January to 30 June) for every program.
 - **Proposed, not confirmed:** every size. **Not built:** lanes SS1-SS5, each in its own thread; SS1 needs new world seeds (a world run, cost asked first).
 
+- **The planned NIL cut (thread "Plan a quiet NIL cut before the portal", Cain, 2026-12-19, "yes to all"):** a planned move that sets next July's deal (per pot, $0 default), frees your budget at once and tells the player the day after his team's last game and no later than 26 December; ten items in `docs/design/summer-start.md`, section 9; built in lane SS4. Sizes proposed, not confirmed.
+
 ## Superseded decisions
 
 | Old | Replaced by | When |
