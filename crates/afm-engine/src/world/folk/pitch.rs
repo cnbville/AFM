@@ -659,6 +659,17 @@ fn claim_words(pt: &Point, tier: Tier) -> String {
             }
             x
         }
+        Kind::Coordinator => {
+            let mut x = format!("{} runs our {}", g("coord"), g("side"));
+            match opt("drafted") {
+                0 => x.push_str(", and he'll coach you hard."),
+                d => x.push_str(&format!(". {d} of his players went to the league in the last ten drafts.")),
+            }
+            if let (Some(b), Some(r)) = (pt.get("best"), pt.get("best_round")) {
+                x.push_str(&format!(" {b} went in the {r} round."));
+            }
+            x
+        }
         Kind::HsCoachTie => match pt.get("hs_coach") {
             Some(c) => format!("{c} and I go back. {} kids do well here.", g("hs")),
             None => format!("{} kids do well here.", g("hs")),

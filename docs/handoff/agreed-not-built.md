@@ -224,7 +224,6 @@ Agreed 2026-12-17 (thread "Balance what recruits weigh besides money", `docs/des
 |---|---|---|
 | RW3 | The stay-home lean and the childhood team scale with how much he wants home | Nothing |
 | RW4 | One full-size world on the National reach check (about 5 hours, cost agreed) and home refit to the real marks | RW1-RW3 |
-| RW5 | The file grades a coach on round-weighted picks in the last 10 drafts per season at the spot | RW1 |
 | RW6 | Home on the screen shows all of home, without crowding it | RW3 |
 
 ## 13. Leftovers inside designs marked built

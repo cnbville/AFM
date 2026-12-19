@@ -103,13 +103,13 @@ pub struct Norm {
 pub type Norms = Vec<[Norm; GROUP_COUNT + 2]>;
 
 /// The last draft held: this year's once its last day is past.
-fn drafts_through(w: &World) -> i32 {
+pub(crate) fn drafts_through(w: &World) -> i32 {
     if w.today >= w.dates.draft[2].date { w.year } else { w.year - 1 }
 }
 
 /// The college seasons coach `c` held a seat in the ten seasons before the
 /// drafts up to `y` (`PICK_YEARS`), at any program.
-fn seasons(w: &World, c: usize, seat: Seat, y: i32) -> f64 {
+pub(crate) fn seasons(w: &World, c: usize, seat: Seat, y: i32) -> f64 {
     let (lo, hi) = (y - PICK_YEARS, y - 1);
     let coach = &w.coaches[c];
     let role = seat.role();
@@ -124,22 +124,20 @@ fn seasons(w: &World, c: usize, seat: Seat, y: i32) -> f64 {
     n as f64
 }
 
+/// The men coach `c` sent to the draft from the seat in the ten drafts up
+/// to `y`.
+pub(crate) fn drafted<'a>(ix: &'a Index, c: usize, seat: Seat, y: i32) -> Box<dyn Iterator<Item = &'a Alum> + 'a> {
+    let fresh = move |a: &&Alum| a.year <= y && a.year > y - PICK_YEARS && seat.covers(Group::of(a.position));
+    match seat {
+        Seat::Room(_) => Box::new(ix.coached(c).filter(fresh).filter(move |a| a.position_coach == Some(c))),
+        Seat::Side(_) => Box::new(ix.coordinated(c).filter(fresh)),
+    }
+}
+
 /// Coach `c`'s round-weighted picks from the seat in the ten drafts up to
 /// `y`.
 fn picks(ix: &Index, c: usize, seat: Seat, y: i32) -> f64 {
-    let fresh = |a: &&Alum| a.year <= y && a.year > y - PICK_YEARS;
-    let weight = |a: &Alum| crate::world::fortunes::pick_weight(a.round as u32);
-    match seat {
-        Seat::Room(_) => ix
-            .coached(c)
-            .filter(fresh)
-            .filter(|a| a.position_coach == Some(c) && seat.covers(Group::of(a.position)))
-            .map(weight)
-            .sum(),
-        Seat::Side(_) => {
-            ix.coordinated(c).filter(fresh).filter(|a| seat.covers(Group::of(a.position))).map(weight).sum()
-        }
-    }
+    drafted(ix, c, seat, y).map(|a| crate::world::fortunes::pick_weight(a.round as u32)).sum()
 }
 
 /// How coach `c`'s players grew in the seat: his group's record for a
@@ -162,7 +160,7 @@ fn record(w: &World, ix: &Index, c: usize, seat: Seat, y: i32) -> (f64, f64, f64
 }
 
 /// The man in a seat at program `j` now.
-fn holder(w: &World, j: usize, seat: Seat) -> Option<usize> {
+pub(crate) fn holder(w: &World, j: usize, seat: Seat) -> Option<usize> {
     let p = &w.programs[j];
     match seat {
         Seat::Room(g) => p.position_coaches[g as usize],
@@ -172,19 +170,46 @@ fn holder(w: &World, j: usize, seat: Seat) -> Option<usize> {
     .filter(|&c| w.coaches[c].job.is_some_and(|jb| jb.employer == Employer::College(j) && jb.role == seat.role()))
 }
 
+/// His picks a season in a seat, shrunk toward his level's typical man by
+/// [`PRIOR_SEASONS`], in the level's spread (standard deviations); none
+/// where nobody at the level is drafted.
+fn picks_z(n: &Norm, weight: f64, seasons: f64) -> Option<f64> {
+    let rate = (weight + PRIOR_SEASONS * n.picks as f64) / (seasons + PRIOR_SEASONS);
+    z(rate, n.picks, n.picks_sd)
+}
+
+fn z(v: f64, mean: f32, sd: f32) -> Option<f64> {
+    if sd > 1e-4 { Some((v - mean as f64) / sd as f64) } else { None }
+}
+
 /// A man's read in a seat against his level's typical man, -1 to 1: his
 /// picks a season (shrunk toward typical by [`PRIOR_SEASONS`]) and his
 /// players' growth, each in the level's spreads, half and half. A level
 /// where nobody sends men to the draft reads growth alone.
 fn man_read(n: &Norm, (weight, seasons, grown): (f64, f64, f64)) -> f64 {
-    let rate = (weight + PRIOR_SEASONS * n.picks as f64) / (seasons + PRIOR_SEASONS);
-    let z = |v: f64, mean: f32, sd: f32| if sd > 1e-4 { Some((v - mean as f64) / sd as f64) } else { None };
     let parts: Vec<f64> =
-        [z(rate, n.picks, n.picks_sd), z(grown, n.growth, n.growth_sd)].into_iter().flatten().collect();
+        [picks_z(n, weight, seasons), z(grown, n.growth, n.growth_sd)].into_iter().flatten().collect();
     if parts.is_empty() {
         return 0.0;
     }
     (parts.iter().sum::<f64>() / parts.len() as f64 / SCALE_SDS).clamp(-1.0, 1.0)
+}
+
+/// The picks half of a man's read on its own, -1 to 1, as the recruit's
+/// file grades him (lane RW5): round-weighted picks from the seat in the
+/// last ten drafts per season he held it, against the typical holder at
+/// his level. 0 (typical) where the level has no spread to read.
+pub fn picks_read(n: &Norm, weight: f64, seasons: f64) -> f64 {
+    picks_z(n, weight, seasons).map_or(0.0, |z| (z / SCALE_SDS).clamp(-1.0, 1.0))
+}
+
+/// Coach `c`'s picks read in a seat at level `d` today (lane RW5), on the
+/// norms of the last refresh.
+pub(crate) fn file_read(w: &World, ix: &Index, c: usize, seat: Seat, d: Division) -> f64 {
+    let Some(level) = Division::ALL.iter().position(|&x| x == d) else { return 0.0 };
+    let Some(norms) = w.room_norms.get(level) else { return 0.0 };
+    let y = drafts_through(w);
+    picks_read(&norms[seat.slot()], picks(ix, c, seat, y), seasons(w, c, seat, y))
 }
 
 /// The room at one group: the position coach and the coordinator of the
