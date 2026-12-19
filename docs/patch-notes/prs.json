@@ -2388,6 +2388,19 @@
   "title": "Recruit weights RW3: home ties follow each recruit's home want",
   "tldr": "Recruits who don't care much about home no longer feel a strong hidden pull to their home state or the team they grew up cheering for."
  },
+ "1204": {
+  "auto": false,
+  "bullets": [
+   "\"Close to home\" names the miles, his state and the team he grew up cheering for",
+   "The score counts all three, so a hometown school reads as close as it really is to him",
+   "\"His ties and feel\" no longer repeats his state or his team"
+  ],
+  "h": "685b1a61205a",
+  "look": "a recruit's race page, \"What he weighs\", the Close to home reason.",
+  "players": true,
+  "title": "Recruit weights RW6: all of home under Close to home on the race page",
+  "tldr": "A recruit's \"Close to home\" reason now shows all of home in one short line: the miles, whether the school is in his state and whether he grew up a fan of it."
+ },
  "1205": {
   "auto": false,
   "bullets": [

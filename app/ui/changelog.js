@@ -17,6 +17,15 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1047", date: "19 Dec", title: "Recruit weights RW6: all of home under Close to home on the race page",
+    notes: [
+      "A recruit's \"Close to home\" reason now shows all of home in one short line: the miles, whether the school is in his state and whether he grew up a fan of it.",
+      "\"Close to home\" names the miles, his state and the team he grew up cheering for",
+      "The score counts all three, so a hometown school reads as close as it really is to him",
+      "\"His ties and feel\" no longer repeats his state or his team",
+    ],
+  },
+  {
     v: "0.2.1046", date: "19 Dec", title: "Recruit weights RW5: the file grades coaches on recent picks a season",
     notes: [
       "A recruit's file now grades your position coach and coordinator on what they have done lately, so a coach who just sent a first-rounder to the league reads as the selling point he is.",

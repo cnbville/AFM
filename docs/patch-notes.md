@@ -8,6 +8,13 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1047 (19 Dec, shipped): recruit weights RW6: all of home under Close to home on the race page (PR #1204)
+**TLDR:** A recruit's "Close to home" reason now shows all of home in one short line: the miles, whether the school is in his state and whether he grew up a fan of it.
+- "Close to home" names the miles, his state and the team he grew up cheering for (PR #1204)
+- The score counts all three, so a hometown school reads as close as it really is to him (PR #1204)
+- "His ties and feel" no longer repeats his state or his team (PR #1204)
+- Look at: a recruit's race page, "What he weighs", the Close to home reason. (PR #1204)
+
 ## 0.2.1046 (19 Dec, shipped): recruit weights RW5: the file grades coaches on recent picks a season (PR #1205)
 **TLDR:** A recruit's file now grades your position coach and coordinator on what they have done lately, so a coach who just sent a first-rounder to the league reads as the selling point he is.
 - Your position coach is graded on his draft picks in the last ten drafts for each season he has coached the spot, with first-rounders counting most. (PR #1205)
