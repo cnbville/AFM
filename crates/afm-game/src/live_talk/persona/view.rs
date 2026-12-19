@@ -239,6 +239,7 @@ fn want_idea(w: &World, him: Them, read: &after::After) -> Option<String> {
         WantKind::Career => "Where do you want to be in a few years?".into(),
         WantKind::Scheme => "How much say do you want in what we run?".into(),
         WantKind::Draft => "What are you hearing about the draft?".into(),
+        WantKind::Scholarship => "How are you managing, paying your own way?".into(),
         _ => return None,
     })
 }

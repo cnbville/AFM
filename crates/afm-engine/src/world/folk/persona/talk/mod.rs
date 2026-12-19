@@ -1570,6 +1570,12 @@ impl Resolving for Conversation<'_> {
                         && !open.raised(x.kind)
                         && !asked_about(reading, &open, x.kind)
                         && his_moment(x)
+                        // A walk-on keeps his scholarship to himself unless
+                        // he has the nerve today (walk-on gap W3).
+                        && (x.kind != WantKind::Scholarship
+                            || super::makeup::index(w, him).is_some_and(|i| {
+                                super::wanting::raises_scholarship(w, i, open_floor)
+                            }))
                 })
             && (line >= 1 || open_floor)
             // One ask at a time: with his last ask still on the table he
@@ -2856,6 +2862,7 @@ fn want_topics(k: WantKind) -> &'static [Topic] {
         WantKind::Role => &[Topic::Wants, Topic::Job],
         WantKind::Draft => &[Topic::Market, Topic::ScoutFile],
         WantKind::Players => &[Topic::Recruiting],
+        WantKind::Scholarship => &[Topic::Money, Topic::Market],
         _ => &[],
     }
 }
@@ -2891,6 +2898,7 @@ fn ask_topic(k: WantKind) -> Option<Topic> {
         WantKind::Career => Topic::Jobs,
         WantKind::Goals => Topic::Goals,
         WantKind::Draft => Topic::Market,
+        WantKind::Scholarship => Topic::Money,
         _ => return None,
     })
 }
@@ -2950,6 +2958,7 @@ pub fn ask_words(k: WantKind) -> String {
         WantKind::Draft => "he asks what you're hearing about him from the NFL scouts",
         WantKind::Players => "he asks whether his best players would be recruited as part of the hire",
         WantKind::Time => "he asks when he'll see you next",
+        WantKind::Scholarship => "he works up to asking, carefully, what it would take to be put on scholarship",
     }
     .into()
 }

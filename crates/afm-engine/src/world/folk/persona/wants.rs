@@ -107,6 +107,9 @@ pub enum WantKind {
     Players,
     /// Time with you (the person you're seeing, coach life lane CL3).
     Time,
+    /// An athletic scholarship: a walk-on paying his own way (walk-on gap
+    /// W3, `wanting::scholarship`).
+    Scholarship,
 }
 
 /// One of his wants today and how much it weighs for him, 0-1. An engine

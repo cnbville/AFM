@@ -116,6 +116,7 @@ pub fn you_want_as(k: WantKind, staff: bool, boss: bool) -> String {
         WantKind::Draft => "the NFL draft: going as high as you can, and what the scouts hear about you".into(),
         WantKind::Players => "your best players recruited as part of the hire".into(),
         WantKind::Time => "time with the coach: nights together, and plans that hold".into(),
+        WantKind::Scholarship => "a scholarship: school paid for, and the word you've earned it".into(),
     }
 }
 
@@ -132,6 +133,7 @@ pub fn family_wants_as(k: WantKind) -> String {
         WantKind::Friends => "his friends and teammates".into(),
         WantKind::Draft => "the NFL draft for him: going as high as he can".into(),
         WantKind::Family => "what's best for your family".into(),
+        WantKind::Scholarship => "a scholarship for him, so school is paid for".into(),
         k => you_want_as(k, false, false),
     }
 }
