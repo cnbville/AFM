@@ -267,7 +267,13 @@ The picks taken in the build, all proposed, not confirmed:
 
 ### Measured on seed 677, scale 0.02, 30 years, stand-in games
 
-MEASURE_PLACEHOLDER
+Built on the branch (main 75d55f4 with PB1) with `bar_check world new 0.02 30 677`, then read twice: with the log, and with `none`, from the world file alone. The full output is in the project folder at `afm/program-bar/bar-check-seed677-pb1.md`. One small world on the stand-in, so the shape is the finding.
+
+- **The world file keeps the postseason.** Read from the file alone, the four-team and twelve-team eras' ladders are the log's to the season: every bowl, title game and playoff round the log holds is in the rows now. The NFL's division titles are the rule's share in every era (a quarter of the clubs from 2002, 6 of 29 before).
+- **The ladder as the store prices it** (each era's seasons averaged): in the four-team era a bowl 0.85, a winning season 1.00, 10 wins 2.78, a conference title 3.68, the playoff 5.01, the title game 6.01, the title 7.01; in the twelve-team era the playoff 3.49, the quarterfinals 4.08, the title 7.08, the rule's own shares. The twelve-team era's title game (5.08) and bowl (0.99) read the thin postseason PB0 found from 2023 (raised there, not fixed here).
+- **The bars after 2025.** FBS power programs: middle 1.52, a quarter of them over 2.16, the highest 4.52 (Alabama); Group of 5: middle 1.18, the highest 3.49. A real title contender's bar sits about 5 to 6 (Clemson 2019-2021 in the real replay), so the world's top bars sit a rung lower: the world's power programs reach 10 and 11 wins less often than real (PB0's first read), which is what the bar reads. NFL clubs: 0.41 to 2.82, middle 1.32 (the playoffs are worth 1.4 to 1.3). High schools in this world sit low (a quarter at 0) because a scale-0.02 world's states have so few schools a class that most of them make the playoffs, so the playoffs are worth almost nothing there; a full-size world's brackets read as real.
+- **It moves as designed.** The world's James Madison: a title season in 2021 (5.52) lifts a 0.47 bar to 2.34, a 3.70 season to 2.67, then three seasons under it bring it back to 1.38. LSU's two 5.01 seasons in 2018 and 2019 lift its bar to 3.62, and five seasons of bowls bring it back to 2.0.
+- **No result changes.** The same seed built at scale 0.01 with 3 years of history on main and on the branch gives the same seasons, record by record (`bar_check world new 0.01 3 677` on each: every FBS ladder, firing table and replayed path the same, and the high schools' and NFL's shares the same; only the new columns differ), as it should: the store only reads..
 
 ## Lanes (agreed 2026-12-20)
 
