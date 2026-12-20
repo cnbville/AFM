@@ -8,19 +8,21 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
-## 0.2.1062 (20 Dec, shipped): player talks on the mind: he knows his season and your record, so he weighs what you argue (PR #1223), stop treating the service academies as scholarship schools (PR #1221)
-**TLDR:** 2 changes ship together. Your players now know their own numbers and your record when you talk to them, so a true argument lands and a padded one gets called out. Army, Navy and Air Force now work like the real academies: the academy pays every cadet's way, so there are no football scholarships, no NIL deals and no revenue sharing there.
-- Player talks on the mind: he knows his season and your record, so he weighs what you argue (PR #1223): Your players now know their own numbers and your record when you talk to them, so a true argument lands and a padded one gets called out.
-- Tell a player what he did this season and he knows whether you're right. (PR #1223)
-- Inflate his numbers and he'll correct you, and trust you a little less. (PR #1223)
-- He knows your team's record, its titles and its draft picks, and how young players have been used at his spot. (PR #1223)
-- He can now quote his own stats back to you. (PR #1223)
-- Stop treating the service academies as scholarship schools (PR #1221): Army, Navy and Air Force now work like the real academies: the academy pays every cadet's way, so there are no football scholarships, no NIL deals and no revenue sharing there.
+## 0.2.1062 (20 Dec, shipped): stop treating the service academies as scholarship schools (PR #1221)
+**TLDR:** Army, Navy and Air Force now work like the real academies: the academy pays every cadet's way, so there are no football scholarships, no NIL deals and no revenue sharing there.
 - At a service academy you can't put a walk-on on scholarship: every player's way is already paid. (PR #1221)
 - Academy players take no NIL money, and the academies share no revenue, as service members can't be paid. Talks there never put NIL money on the table. (PR #1221)
 - The academies keep the old roster rules, outside the 105-man limit. (PR #1221)
 - The scholarship screens give your school's real reason when it gives no athletic aid. (PR #1221)
-- Look at: a one-on-one with one of your players, citing his season. (PR #1223) take a job at Navy and open the Walk-ons and NIL screens. (PR #1221)
+- Look at: take a job at Navy and open the Walk-ons and NIL screens. (PR #1221)
+
+## 0.2.1061 (20 Dec, shipped): player talks on the mind: he knows his season and your record, so he weighs what you argue (PR #1223)
+**TLDR:** Your players now know their own numbers and your record when you talk to them, so a true argument lands and a padded one gets called out.
+- Tell a player what he did this season and he knows whether you're right. (PR #1223)
+- Inflate his numbers and he'll correct you, and trust you a little less. (PR #1223)
+- He knows your team's record, its titles and its draft picks, and how young players have been used at his spot. (PR #1223)
+- He can now quote his own stats back to you. (PR #1223)
+- Look at: a one-on-one with one of your players, citing his season. (PR #1223)
 - Docs and tooling merged too, no game change: Talk arguments spec: only WA5 is left (PR #1222).
 
 ## 0.2.1060 (20 Dec, shipped): player talks on the mind: what you say you're doing about him runs after one confirm (PR #1219)

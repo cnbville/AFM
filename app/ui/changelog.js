@@ -17,14 +17,23 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
-    v: "0.2.1062", date: "20 Dec", title: "Stop treating the service academies as scholarship schools and 1 more",
+    v: "0.2.1062", date: "20 Dec", title: "Stop treating the service academies as scholarship schools",
+    notes: [
+      "Army, Navy and Air Force now work like the real academies: the academy pays every cadet's way, so there are no football scholarships, no NIL deals and no revenue sharing there.",
+      "At a service academy you can't put a walk-on on scholarship: every player's way is already paid.",
+      "Academy players take no NIL money, and the academies share no revenue, as service members can't be paid. Talks there never put NIL money on the table.",
+      "The academies keep the old roster rules, outside the 105-man limit.",
+      "The scholarship screens give your school's real reason when it gives no athletic aid.",
+    ],
+  },
+  {
+    v: "0.2.1061", date: "20 Dec", title: "Player talks on the mind: he knows his season and your record, so he weighs what you argue",
     notes: [
       "Your players now know their own numbers and your record when you talk to them, so a true argument lands and a padded one gets called out.",
       "Tell a player what he did this season and he knows whether you're right.",
       "Inflate his numbers and he'll correct you, and trust you a little less.",
       "He knows your team's record, its titles and its draft picks, and how young players have been used at his spot.",
       "He can now quote his own stats back to you.",
-      "Army, Navy and Air Force now work like the real academies: the academy pays every cadet's way, so there are no football scholarships, no NIL deals and no revenue sharing there.",
     ],
   },
   {
