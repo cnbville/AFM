@@ -22,7 +22,7 @@
 I.gdlead = '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5M11 8v6M8 11h6"/>';
 CRUMBS.groundleads = "Leads";
 
-const GL = { id: null, ask: null, n: 0, pin: null };
+const GL = { id: null, ask: null, pin: null };
 const glIni = (name, size = 28) => `<span class="gl-ini" style="--s:${size}px">${esc((name || "?").split(/[\s,]+/).filter(Boolean).map((x) => x[0]).slice(0, 2).join("").toUpperCase())}</span>`;
 const glLast = (n) => { const w = (n || "").split(" ").filter(Boolean); while (w.length > 1 && /^(jr\.?|sr\.?|ii|iii|iv|v)$/i.test(w[w.length - 1])) w.pop(); return w[w.length - 1] || ""; };
 // A line he said, in quotes once (the engine's own line may carry them already).
@@ -47,7 +47,9 @@ function glYear(classOf, iso) {
 screens.groundleads = async (args) => {
   const list = await api("ground_leads", {});
   const rows = list.leads || [];
-  GL.n = rows.length;
+  // The sidebar's count is the status's (read each day); a drop or an
+  // offer here changes it before the next status, so the list sets it.
+  if (S.status) S.status.ground_leads = rows.length;
   // A link carries the lead once; picking another afterwards must stick.
   // A closed lead's card opens from a link or the closed list (its card
   // stays on his file).

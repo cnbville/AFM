@@ -23,7 +23,7 @@
 I.gdstaff = '<circle cx="9" cy="8" r="3"/><path d="M3.5 19c.5-3.5 2.7-5.5 5.5-5.5s5 2 5.5 5.5"/><circle cx="17" cy="9.5" r="2.3"/><path d="M16 14c2.4 0 4 1.5 4.5 4.5"/>';
 CRUMBS.groundstaff = "Your men";
 
-const GS = { faces: [], said: "", n: 0 };
+const GS = { faces: [], said: "" };
 const gsCap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 const gsIni = (name, size = 30, tone = "") => `<span class="gs-ini ${tone}" style="--s:${size}px">${esc((name || "?").split(/[\s,]+/).filter(Boolean).map((x) => x[0]).slice(0, 2).join("").toUpperCase())}</span>`;
 const gsPips = (n, of = 4, cls = "") => `<span class="gs-pips ${cls}" aria-hidden="true">${Array.from({ length: of }, (_, i) => `<i class="${i < n ? "on" : ""}"></i>`).join("")}</span>`;
@@ -56,7 +56,9 @@ screens.groundstaff = async (args) => {
     return `<div class="pad sl gs"><section class="gs-pb"><div class="gs-lab">Your men</div>${stEmpty("", esc(st.none))}</section></div>`;
   }
   GS.faces = [];
-  GS.n = st.courted.length;
+  // The sidebar's count is the status's; a counter or a let-go here
+  // changes it first, so the page sets it.
+  if (S.status) S.status.ground_courted = st.courted.length;
   // A link carries the man as `id` (the app's link arguments), a call as `man`.
   const want = args && (args.man != null || args.id != null) ? Number(args.man != null ? args.man : args.id) : null;
   const car = await api("ground_carousel", want != null ? { man: want } : {}).catch(() => null);

@@ -858,6 +858,11 @@ pub fn status(w: &World) -> Value {
         "ground": crate::lane_groundzero::status(w),
         "ground_winter": crate::lane_ground_winter::phase(w),
         "ground_retention": w.ground.staff.courted.iter().any(|offer| offer.state == 0),
+        // Ground's two sidebar counts, from the world each day, not from
+        // what their screens loaded last: your open leads and your men
+        // another school is after (Leads, Your men).
+        "ground_leads": crate::lane_leads::open_count(w),
+        "ground_courted": crate::lane_groundstaff::courted_count(w),
         // The interim coaching your team's last games (the Jan 1 start).
         "interim": interim(w),
     })
