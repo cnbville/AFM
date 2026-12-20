@@ -54,6 +54,16 @@ pub struct HsSeason {
     /// graduated seniors' attempts and carries.
     #[serde(default)]
     pub pass_share: Option<f32>,
+    /// Made its state's playoffs, the deepest round it reached in rounds
+    /// from the state final (0 the final, 1 the semifinals), and won or
+    /// shared its district (the program's bar, lane PB1). None and false
+    /// in a file from before it.
+    #[serde(default)]
+    pub playoffs: bool,
+    #[serde(default)]
+    pub reached: Option<u8>,
+    #[serde(default)]
+    pub district_title: bool,
 }
 
 /// A high school season's unit totals (C42), compact: engine games only.

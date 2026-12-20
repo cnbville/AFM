@@ -431,6 +431,7 @@ fn review_with(goals: &[GoalKind]) -> (World, u32, Scene, Team) {
         points: [0, 0],
         share: None,
         vacated: 0,
+        post: Default::default(),
     });
     // Picked for a bowl: a college's postseason goal is the bowl itself.
     if let Some(cs) = w.college.as_mut().filter(|c| c.year == year) {
