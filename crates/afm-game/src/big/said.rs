@@ -1498,7 +1498,9 @@ pub fn nil_set(w: &World, a: &Value) -> Option<Said> {
         return None;
     }
     let b = fc::budget(w, j);
-    if school.is_some_and(|x| !b.fits(x - s0)) || coll.is_some_and(|x| !b.fits_coll(x - c0)) {
+    if school.is_some_and(|x| x > s0 + 0.5 && !b.fits(x - s0))
+        || coll.is_some_and(|x| x > c0 + 0.5 && !b.fits_coll(x - c0))
+    {
         return None;
     }
     let pay = fc::payday(w);
@@ -1511,6 +1513,37 @@ pub fn nil_set(w: &World, a: &Value) -> Option<Said> {
         if s + c < s0 + c0 - 0.5 { "A cut lands with him today, before the money does." } else { "" },
         "You can change it until then.",
         "Set it",
+    )
+}
+
+/// A quiet NIL cut (summer start, section 9): next July's deal cut on the
+/// books today, the money free at once, and the man told when his season
+/// is over. Only who tells him changing asks nothing, nor a plan the desk
+/// would refuse (it says why).
+pub fn nil_quiet(w: &World, a: &Value) -> Option<Said> {
+    use afm_engine::world::front_office::quiet_cut;
+    let id = id(a)?;
+    let (school, coll) = (cash(a, "amount"), cash(a, "coll"));
+    if school.is_none() && coll.is_none() && quiet_cut::of(w, id).is_some() {
+        return None;
+    }
+    let q = quiet_cut::preview(w, id, school, coll).ok()?;
+    let i = folk::person(w, id)?;
+    let two = afm_engine::world::ncaa::two_pots(w.today);
+    let name = w.people[i].name.clone();
+    let myself = a.get("myself").and_then(Value::as_bool).or(quiet_cut::of(w, id).map(|x| x.myself)).unwrap_or(false);
+    let teller = if myself { "You tell him yourself" } else { "His position coach tells him" };
+    said(
+        format!("Cut {name}'s deal quietly to {}?", nil_words(two, q.to.0, q.to.1)),
+        format!(
+            "His deal for next July drops on your books today, from {} to {}: the money is yours for recruits and transfers now. He isn't told yet. {teller} on {} (the day after your last game, no later than a week before the winter window).",
+            money(q.was.0 + q.was.1),
+            money(q.to.0 + q.to.1),
+            afm_engine::calendar::date_text(q.on)
+        ),
+        "When he hears, he answers as he would any cut, and a deal well under his worth pushes him toward the portal. Your staff who know may let it slip first: then he hears it from someone else and trusts you a little less.",
+        "You can take it off until he's told, if the money is still on the books.",
+        if q.again { "Change the plan" } else { "Plan it" },
     )
 }
 

@@ -134,6 +134,14 @@ Facts it rests on: the FBS window opens Friday 2 January 2026 and closes 16 Janu
 9. **His agent and family** are told the day he is, not earlier, unless a leak.
 10. **Leaks.** Your staff who know (position coach, NIL desk, director) keep it by their loyalty (`persona/stores.rs`, `test_secret`); each week it can get out. If it does he and his family hear early, his reaction fires then and he trusts you a little less ("heard it from someone else").
 
+**Built 2026-12-20** on its own (Cain: "i want that pushed"), ahead of SS4: `world/front_office/quiet_cut.rs`, the NIL desk's Quiet cut column, the commands `nil_quiet` and `nil_quiet_off` with the game's question; how it works in `docs/reference/how-it-works/recruiting.md`, "A quiet NIL cut". The root cause: the desk held one number, read alike by your staff and by him, so a cut set in the fall was heard at once (`set_deal`'s answer and `next_year_pay` in the stay read). The plan keeps the number he knows beside the desk's. The build's picks, proposed, not confirmed:
+- A team's season is over when no game is left on its schedule and none can still come: after selection day, or under six wins before it.
+- A plan can be filed only once 1 July's payday has passed (a plan before it would cut a deal paid before he is told) and while his season is still on.
+- The personnel director and the NIL desk are drawn as your staff for the leak read; only the position coach is a stored coach.
+- Leaks: each Monday, 0.015 × each man's odds of not keeping a secret (`LEAK_WEEK`); a leak costs 0.04 trust (`LEAK_TRUST`).
+- Telling him yourself or by his coach changes who tells him and nothing else; no inbox line about a plan stops Continue.
+- Cut quietly takes the boxes you changed as the plan's numbers and the rest as $0.
+
 ## 10. SS2's first part built (2026-12-19)
 
 The thread's brief was gap 1, gap 2 with question 13, and question 12. Sizes proposed, not confirmed.

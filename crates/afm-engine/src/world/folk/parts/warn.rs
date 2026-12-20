@@ -113,3 +113,37 @@ pub fn breaks(w: &World, act: Act) -> Vec<String> {
     }
     out
 }
+
+/// The promises a cut in his NIL deal goes against (the quiet NIL cut,
+/// item 6), in words for its question and the morning-before line: a
+/// promise of his school pay may break, and every other promise he holds
+/// from you is named, since he'll weigh your word against the cut. At
+/// most four, then how many more.
+pub fn pay_cut(w: &World, id: u32) -> Vec<String> {
+    let Some(seat) = Team::seat(w) else { return Vec::new() };
+    let mine = |p: &&Promise| {
+        p.kept.is_none() && p.team.is_none_or(|t| t == seat) && matches!(p.to, PromiseTo::Player(x) if x == id)
+    };
+    let pay = |p: &Promise| {
+        p.kind == PromiseKind::Contract
+            || p.shape.as_deref().is_some_and(|s| s.parts.iter().any(|x| x.done.is_none() && x.fact == Fact::SchoolPay))
+    };
+    let hit: Vec<String> = w
+        .folk
+        .promises
+        .iter()
+        .filter(mine)
+        .map(|p| {
+            if pay(p) {
+                format!("It may break your word to {}: {}.", to_name(w, p), what(p))
+            } else {
+                format!("He holds your word: {}.", what(p))
+            }
+        })
+        .collect();
+    let mut out: Vec<String> = hit.iter().take(4).cloned().collect();
+    if hit.len() > 4 {
+        out.push(format!("And {} more promises.", hit.len() - 4));
+    }
+    out
+}

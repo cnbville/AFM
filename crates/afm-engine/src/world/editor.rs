@@ -660,6 +660,8 @@ pub fn apply(w: &mut World, id: u32, edits: &[(String, Value)], keep: bool) -> R
     k.editor.next = n;
     let edit = Edit { n, date: today, id, name, changes, undone: false };
     k.editor.log.push(edit.clone());
+    // Every reading kept for the day reads him again (`World::moment`).
+    w.people_edited += 1;
     Ok(edit)
 }
 
@@ -724,6 +726,8 @@ pub fn lock(w: &mut World, id: u32, skill: &str, on: bool) -> Result<Edit, Strin
     k.editor.next = n;
     let edit = Edit { n, date: today, id, name, changes, undone: false };
     k.editor.log.push(edit.clone());
+    // Every reading kept for the day reads him again (`World::moment`).
+    w.people_edited += 1;
     Ok(edit)
 }
 
@@ -893,6 +897,7 @@ pub fn undo(w: &mut World, n: u32) -> Result<String, String> {
     if let Some(e) = w.career.as_mut().and_then(|k| k.editor.log.iter_mut().find(|e| e.n == n)) {
         e.undone = true;
     }
+    w.people_edited += 1;
     Ok(format!("Put {name} back as he was before that edit."))
 }
 

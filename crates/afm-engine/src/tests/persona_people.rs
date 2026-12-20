@@ -445,3 +445,61 @@ fn an_urgent_ask_holds_continue_and_leaving_him_waiting_costs_trust() {
         assert!(!w.folk.scenes.iter().any(|s| s.a == pid as u64 && !s.done));
     }
 }
+
+/// A family about his playing time is answered from the list by your call
+/// back (`coming::call_family`); left a week with no call, they take it as
+/// being left waiting, as a man's own ask about his snaps does.
+#[test]
+fn a_familys_playing_time_ask_is_answered_by_your_call_and_costs_when_left() {
+    use crate::world::folk::persona::coming::{self, Come};
+    use crate::world::folk::scene;
+    let set = |w: &mut World, i: usize| {
+        let f = &mut w.people[i].family;
+        f.decider_wants.playing_time = 0.5;
+        f.parent_style = crate::world::background::ParentStyle::LoudAtGames;
+    };
+    let ask = |w: &World, pid: u32| {
+        w.folk.live.persona.asked.iter().find(|b| b.about == pid && b.why == Come::ParentTime).cloned()
+    };
+    // Left a week: once, and it costs the family's trust in you.
+    let (mut w, _, v) = room(1);
+    let (i, pid) = (v[0], id(&w, v[0]));
+    set(&mut w, i);
+    let fam = Them::Kin(pid, 0);
+    coming::day(&mut w);
+    let b = ask(&w, pid).expect("his family's ask is in the book");
+    assert!(!b.urgent && b.scene == 0, "it waits in the list: {b:?}");
+    let trust = makeup::trust(&w, fam);
+    w.folk.live.persona.asked.iter_mut().find(|b| b.about == pid).unwrap().since = w.today.add(-coming::WAIT_DAYS);
+    coming::day(&mut w);
+    assert!(makeup::trust(&w, fam) < trust - 0.015, "{trust} -> {}", makeup::trust(&w, fam));
+    assert!(stores::treated(&w, fam, 1).contains(&Treated::Ignored));
+    let left = makeup::trust(&w, fam);
+    coming::day(&mut w);
+    assert_eq!(makeup::trust(&w, fam), left, "the cost is paid once");
+    // Called back from the list: a call on your calendar, opened as yours.
+    let (mut w, _, v) = room(1);
+    let (i, pid) = (v[0], id(&w, v[0]));
+    set(&mut w, i);
+    coming::day(&mut w);
+    let sid = coming::call_family(&mut w, pid).expect("you can call them back");
+    assert_eq!(coming::call_family(&mut w, pid), Ok(sid), "a call open with them is the same call");
+    let s = w.folk.scenes.iter().find(|s| s.id == sid).unwrap();
+    assert!(s.kind == scene::Kind::ParentCall && !s.stops && s.a == pid as u64);
+    let a = coming::comes(&w).into_iter().find(|a| a.why == Come::ParentTime).unwrap();
+    assert_eq!(coming::open_meeting(&w, &a), Some(sid), "the list's card opens it");
+    w.folk.scenes.iter_mut().find(|s| s.id == sid).unwrap().done = true;
+    coming::day(&mut w);
+    assert!(ask(&w, pid).and_then(|b| b.done).is_some_and(|d| d.1), "you heard them");
+    let fam = Them::Kin(pid, 0);
+    let trust = makeup::trust(&w, fam);
+    w.today = w.today.add(coming::WAIT_DAYS);
+    coming::day(&mut w);
+    assert_eq!(makeup::trust(&w, fam), trust, "heard, it costs nothing");
+    // A son who isn't sitting has no family waiting.
+    let (mut w, _, v) = room(1);
+    let pid = id(&w, v[0]);
+    w.people[v[0]].last_role = Some(PlayingTime::Starter);
+    set(&mut w, v[0]);
+    assert!(coming::call_family(&mut w, pid).is_err());
+}

@@ -143,7 +143,7 @@ jobs:
       - name: Quick tests
         run: >-
           python3 .github/scripts/heavy_step.py --engine-built --
-          cargo test --workspace --lib --test national_class --test match_engine --test ab_direction --test fit_check --test fresh_load $ENGINE_LEAN --
+          cargo test --workspace --lib --test national_class --test match_engine --test ab_direction --test fit_check --test bar_check --test fresh_load $ENGINE_LEAN --
           --skip tests::world_log::
           --skip tests::tallies::
           --skip tests::split_build::

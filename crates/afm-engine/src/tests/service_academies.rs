@@ -110,3 +110,46 @@ fn an_academy_walk_on_cant_be_put_on_scholarship() {
     let err = fo::college::set_deal(&mut w, id, Some(10_000.0), None).unwrap_err();
     assert!(err.contains("service members"), "{err}");
 }
+
+/// The academy service years gap (agreed 2026-12-19): a recruit weighs the
+/// five years of service an academy asks after the degree. The years cost
+/// a boy who doesn't want that life and pull one called to it; the road to
+/// the pros they close costs a boy by his stars, less while the rule of the
+/// day lets graduates go on to play.
+#[test]
+fn recruits_weigh_the_service_years_after_an_academy() {
+    use crate::world::recruiting::{service_call, service_cost};
+    let mut w = empty();
+    w.add_class_aged(17);
+    let kids: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::HighSchool).collect();
+    assert!(kids.len() > 200, "a class to read");
+    // The call: most boys aren't drawn to serve, about one in eight is.
+    let calls: Vec<f64> = kids.iter().map(|&i| service_call(&w.people[i])).collect();
+    let called = calls.iter().filter(|&&c| c > 0.5).count() as f64 / calls.len() as f64;
+    assert!((0.06..0.22).contains(&called), "called {called:.3}");
+    // For the class on the whole the years cost more than they pull.
+    let cost = |i: usize, season: i32| {
+        let p = &w.people[i];
+        service_cost(p, &p.family.decider_wants, 0.0, season)
+    };
+    let mean = kids.iter().map(|&i| cost(i, 2027)).sum::<f64>() / kids.len() as f64;
+    assert!(mean > 0.05, "mean cost {mean:.3}");
+    // The same boy at four stars and at two: the pro road given up is his
+    // stars' to lose, and it costs less while the door to the pros is open
+    // (the 2019 memorandum's classes) than when two years come first.
+    let i = kids[0];
+    let mut p = w.people[i].clone();
+    let wants = p.family.decider_wants;
+    p.player.position = crate::positions::Position::WR;
+    p.stars = 4;
+    let four_shut = service_cost(&p, &wants, 0.0, 2024);
+    let four_open = service_cost(&p, &wants, 0.0, 2021);
+    p.stars = 2;
+    let two_shut = service_cost(&p, &wants, 0.0, 2024);
+    assert!(four_shut > two_shut + 0.1, "four {four_shut:.3} two {two_shut:.3}");
+    assert!(four_shut > four_open + 0.1, "shut {four_shut:.3} open {four_open:.3}");
+    assert!(ncaa::pro_door(2021) > ncaa::pro_door(2024) && ncaa::pro_door(2026) > ncaa::pro_door(2024));
+    // The staff's words for the academy say what he owes.
+    let navy = &w.programs[find(&w, "Navy")];
+    assert!(ncaa::no_aid_words(navy, 2026).unwrap().contains("5 years of service"));
+}

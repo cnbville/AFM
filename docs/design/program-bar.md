@@ -1,6 +1,6 @@
 # The program's bar and the hot seat
 
-Design, 2026-12-10. Cain agreed to the four questions and the lane order on 2026-12-20 ("agreed"). Not built. Every size here is proposed, not confirmed.
+Design, 2026-12-10. Cain agreed to the four questions and the lane order on 2026-12-20 ("agreed"). PB0 (the measure) built 2026-12-20; the rest not built. Every size here is proposed, not confirmed.
 
 ## Where it comes from
 
@@ -204,6 +204,47 @@ Each coordinator is judged on his own side of the ball:
 Position coaches are judged on their own room (the room's growth against its age group and the room's play) and sized on their own.
 
 It needed "the offer bar" lane first (`docs/handoff/agreed-not-built.md`, 10b), which frees the voluntary moves the old firings stood in for; that lane merged 2026-12-10 (`docs/trials/offer-bar.md`).
+
+## PB0, the measure (built 2026-12-20)
+
+`bar_check` (`crates/afm-tools/src/bar.rs`, `bin/bar_check.rs`; the command in `CLAUDE.md`) only reads; no world plays differently for it.
+
+- `bar_check real`: the real ladder by era and the bar replayed in Rust on `program_bar.json`'s ten real paths with the sizes above. It gives `program_bar.py`'s own marks, bars, heat and banks on every season to within 0.01 (`tests/bar_check.rs`), so PB1's engine code can be checked against the same paths.
+- `bar_check world <world file>`: the world file and the log beside it. Bowls, conference title games and playoff rounds come from the log's college games (`games-college`), since the world file keeps only wins, losses and titles. It prints each FBS milestone's share and worth by era beside real; the world's FBS firing tables in the shape of `coach_firings.json`, read the same way (the program's five seasons before as the stand-in bar); the bar replayed on the same ten programs with the world's own ladder; the NFL's ladder beside its playoff rule; the high schools' by state.
+- `bar_check world new [scale] [years] [seed]`: builds a world with its log first and keeps both in the temp folder.
+
+What the stores don't keep yet, so PB1's store has to: the NFL's division titles, high schools' playoff appearances, district titles and rounds below the last four, and every FBS postseason game in the world file itself (today only the log has them).
+
+### First read: seed 677, scale 0.02, 30 years, stand-in games
+
+The full output is in `docs/trials/bar-check-seed677.md`. One small world on the stand-in, so the shape is the finding, not the exact sizes.
+
+**The ladder.** In the four-team era (2014-2023, 1,290 team seasons) the world's shares sit near real: a bowl 0.80 against real 0.76, a winning season 0.95 against 0.90, the title game 2.81 against 2.72, a conference title 3.67 against 3.46, and the playoff's rungs exact by the rule. Big records are rarer than real: 10 wins 2.69 against 2.39 (15.5% of seasons, real 19%) and 11 wins 3.94 against 3.21 (6.5%, real 10.8%). The 2024-2025 seasons can't be read (see the gap below).
+
+**Who is forced out.** The world forces out 13.6% of FBS head coaches a season against real 9.4% (in season 5.8% against 4.3%). The misses run the way this design's problem list says:
+
+| Season | World | Real |
+|---|---|---|
+| Group of 5, under .25 | 42.7% | 19.5% |
+| Group of 5, .25-.40 | 32.9% | 18.3% |
+| Power, .25-.40 | 37.3% | 20.3% |
+| Power, .50-.60 | 4.6% | 11.8% |
+| Power, .60-.70 | 0.3% | 3.5% |
+| Program used to winning (.55-.70 before), season .50-.60 | 4.9% | 9.9% |
+| Program used to winning (.70+ before), season .60-.70 | 0 of 69 | 7.4% |
+| Year 2, all | 14.2% | 7.1% |
+| Year 6+, record under .40 | 67.0% | 28.6% |
+
+- Losing seasons cost the job about twice as often as real, and winning seasons at programs used to winning almost never do: the world judges the record, not the program's bar (problem 1).
+- Goodwill does nothing: seasons 0.1+ under the record after two good seasons are forced out at 32.9% (real 15.6%), after two bad ones 42.9% (real 36.4%) (problem 4).
+- Progress does nothing: a losing season 0.15+ better than the last 35.6% (real 14.5%), about the same 38.0% (real 24.8%) (problem 5).
+- No legacy shield: a long-time coach's bad season costs him two times out of three (real under one in three).
+- The world keeps fewer bad seasons: 3.4% of seasons are a coach kept after a season under .34 in his third year or later (real 8.6%).
+- Resignations are rare in the world (0.3% of seasons, real 1.6%); leaving for another job is a little high (8.0%, real 6.3%).
+
+These are PB2's targets. PB2 measures again with the same command.
+
+**A gap outside this lane (raised to Cain, not fixed here).** In both small worlds measured (seeds 677 and 679, scale 0.02) the FBS postseason thins out from 2023: bowls 36-38 a year to 2022, then 27, 8 and none in 2025; FBS conference title games 10 a year, then 7 in 2024 and none in 2025, with the power leagues' champions named without their games. Rosters are not empty (16 to 107 men at every program through December 2026), so it isn't the rankings' empty-roster filter. Not traced further here.
 
 ## Lanes (agreed 2026-12-20)
 
