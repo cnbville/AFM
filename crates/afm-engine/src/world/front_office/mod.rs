@@ -23,6 +23,7 @@ pub mod offer_read;
 pub mod places;
 pub mod portal;
 pub mod preview;
+pub mod quiet_cut;
 pub mod race;
 pub mod redshirt;
 pub mod report;

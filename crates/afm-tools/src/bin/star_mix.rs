@@ -16,7 +16,7 @@ use afm_engine::world::{Stage, World, WorldOptions};
 use std::collections::BTreeMap;
 
 /// A group of programs by conference and level.
-type Group = (&'static str, fn(&str, Division) -> bool);
+type Group = (&'static str, fn(&Program) -> bool);
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -44,14 +44,20 @@ fn main() {
     }
     println!("{:?}, year {}", w.today, w.year);
     let stars = |p: &afm_engine::world::Person| if p.player.position.is_specialist() { p.camp_stars } else { p.stars };
-    let groups: [Group; 5] = [
-        ("SEC", |c, _| c == "SEC"),
-        ("Big Ten", |c, _| c == "Big Ten"),
-        ("Big 12/ACC", |c, _| c == "Big 12" || c == "ACC"),
-        ("Group of 5", |c, d| {
-            d == Division::FBS && ["American", "AAC", "Mountain West", "Sun Belt", "MAC", "C-USA", "CUSA"].contains(&c)
+    let groups: [Group; 6] = [
+        ("SEC", |p| p.conference == "SEC"),
+        ("Big Ten", |p| p.conference == "Big Ten"),
+        ("Big 12/ACC", |p| p.conference == "Big 12" || p.conference == "ACC"),
+        ("Group of 5", |p| {
+            p.division == Division::FBS
+                && !afm_engine::world::ncaa::service_academy(p)
+                && ["American", "AAC", "Mountain West", "Sun Belt", "MAC", "C-USA", "CUSA"]
+                    .contains(&p.conference.as_str())
         }),
-        ("FCS", |_, d| d == Division::FCS),
+        // Army, Navy and Air Force, apart from the Group of 5 they play in:
+        // no athletic scholarships, five years of service after.
+        ("Academies", afm_engine::world::ncaa::service_academy),
+        ("FCS", |p| p.division == Division::FCS),
     ];
     // Per program: [5,4,3,2,0 stars], walk-ons, unrated scholarship players
     // from high school, squad, signed and not enrolled (of them early enrollees).
@@ -88,8 +94,7 @@ fn main() {
         "group", "5*", "4*", "3*", "2*", "0*", "walk-on", "unr.schol", "squad", "signed", "early"
     );
     for (name, f) in groups {
-        let teams: Vec<usize> =
-            (0..w.programs.len()).filter(|&j| f(&w.programs[j].conference, w.programs[j].division)).collect();
+        let teams: Vec<usize> = (0..w.programs.len()).filter(|&j| f(&w.programs[j])).collect();
         let n = teams.len().max(1) as f64;
         let avg = |k: usize| teams.iter().map(|&j| rows[j][k] as f64).sum::<f64>() / n;
         println!(
@@ -133,7 +138,7 @@ fn main() {
     println!("\nscholarship signees of the classes {}-{} a school (no specialists):", w.year - 4, w.year - 1);
     println!("{:<12} {:>5} {:>5} {:>5} {:>5} {:>5}", "group", "5*", "4*", "3*", "2*", "0*");
     for (name, f) in groups {
-        let teams = (0..w.programs.len()).filter(|&j| f(&w.programs[j].conference, w.programs[j].division)).count();
+        let teams = (0..w.programs.len()).filter(|&j| f(&w.programs[j])).count();
         let mut c = [0u32; 6];
         for p in &w.people {
             if p.class_of < w.year - 4
@@ -145,7 +150,7 @@ fn main() {
                 continue;
             }
             let Some(&j) = p.path.first() else { continue };
-            if f(&w.programs[j].conference, w.programs[j].division) {
+            if f(&w.programs[j]) {
                 c[stars(p).min(5) as usize] += 1;
             }
         }
@@ -174,7 +179,7 @@ fn main() {
                 continue;
             }
             let Some(&j) = p.path.first() else { continue };
-            if !f(&w.programs[j].conference, w.programs[j].division) {
+            if !f(&w.programs[j]) {
                 continue;
             }
             n += 1;
@@ -201,7 +206,7 @@ fn main() {
     println!("\nnewcomers and leavers a school a season, {}-{}:", w.year - 4, w.year - 1);
     println!("{:<12} {:>6} {:>6} {:>6} {:>6} {:>6}", "group", "hs sch", "hs w-o", "juco", "tr in", "tr out");
     for (name, f) in groups {
-        let teams = (0..w.programs.len()).filter(|&j| f(&w.programs[j].conference, w.programs[j].division)).count();
+        let teams = (0..w.programs.len()).filter(|&j| f(&w.programs[j])).count();
         let mut c = [0u32; 5];
         for p in &w.people {
             let mut seen: Vec<(usize, i32, i32)> = Vec::new();
@@ -212,7 +217,7 @@ fn main() {
                 }
             }
             for (k, &(j, first, last)) in seen.iter().enumerate() {
-                if !f(&w.programs[j].conference, w.programs[j].division) {
+                if !f(&w.programs[j]) {
                     continue;
                 }
                 if (w.year - 4..w.year).contains(&first) {
@@ -297,7 +302,7 @@ fn main() {
     let by_group: Vec<String> = groups
         .iter()
         .map(|(name, f)| {
-            let n = champs.values().filter(|c| f(&w.programs[c.0].conference, w.programs[c.0].division)).count();
+            let n = champs.values().filter(|c| f(&w.programs[c.0])).count();
             format!("{name} {n}")
         })
         .collect();

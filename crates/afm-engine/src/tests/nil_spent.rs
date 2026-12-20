@@ -113,3 +113,79 @@ fn the_nil_desks_years_left_never_counts_a_man_off_the_payroll() {
     assert_eq!(desk::payroll_seasons(&w, &w.people[done], j), 0);
     assert_eq!(desk::payroll_seasons(&w, &w.people[stays], j), allowed - 2);
 }
+
+#[test]
+fn a_man_in_his_last_season_is_off_next_julys_payroll_from_july_1() {
+    // Cain 2026-12-20: a player in his confirmed last season doesn't count
+    // against next year's NIL after July 1 of his final year. Before, the
+    // payroll turned at fall camp, so from July 1 to camp he still held
+    // next July's room.
+    let (mut w, stays, done) = two_men();
+    let j = w.seat.and_then(|s| s.program).unwrap();
+    let did = w.people[done].player.id;
+    let div = w.programs[j].division;
+    let allowed = crate::world::eligibility::seasons_allowed(w.year + 1, div);
+    // Going into his last season: his five-year clock ends with it, every
+    // season he may play but this one used, none pending until fall camp,
+    // no redshirt left under the old rules.
+    let last = crate::world::eligibility::seasons_allowed(w.year, div).min(allowed) - 1;
+    for (i, used, class) in [(done, last, w.year - 4), (stays, 1, w.year - 1)] {
+        let q = &mut w.people[i];
+        q.college_seasons = used;
+        q.class_of = class;
+        q.cal.count_pending = false;
+        q.redshirt_used = true;
+    }
+    w.played = 0;
+
+    // Until this July's payday he is paid for the season he plays.
+    w.today = w.dates.money_year.add(-1);
+    assert!(desk::on_payroll(&w, &w.people[done], j));
+    w.today = w.dates.money_year;
+    assert!(desk::on_payroll(&w, &w.people[done], j), "the payday itself pays his last season");
+    let before = desk::budget(&w, j);
+
+    // The day after, next July's payday pays a season he won't play.
+    w.today = w.dates.money_year.add(1);
+    assert!(w.today < w.dates.fall_camp);
+    assert_eq!(desk::payroll_seasons(&w, &w.people[done], j), 0);
+    assert!(desk::off_payroll(&w, &w.people[done], j));
+    assert_eq!(desk::payroll_seasons(&w, &w.people[stays], j), allowed - 2);
+    assert!(desk::on_payroll(&w, &w.people[stays], j));
+    let after = desk::budget(&w, j);
+    assert!((before.roster - after.roster - 200_000.0).abs() < 1.0, "{} -> {}", before.roster, after.roster);
+    assert!(!desk::next_year_pay(&w, j).contains_key(&did));
+
+    // At fall camp the engine counts his season and reads the same.
+    w.today = w.dates.fall_camp;
+    w.people[done].cal.count_pending = true;
+    w.people[stays].cal.count_pending = true;
+    assert_eq!(desk::payroll_seasons(&w, &w.people[done], j), 0);
+    assert_eq!(desk::payroll_seasons(&w, &w.people[stays], j), allowed - 2);
+
+    // Under the old rules a man with his redshirt still to use keeps his
+    // room until camp settles whether this season counts.
+    w.today = w.dates.money_year.add(1);
+    w.people[done].cal.count_pending = false;
+    if !crate::world::eligibility::five_in_five(w.year, div) && w.people[done].class_of + 4 > w.year {
+        w.people[done].redshirt_used = false;
+        assert!(desk::on_payroll(&w, &w.people[done], j));
+    }
+}
+
+#[test]
+fn no_money_promise_to_a_man_with_no_payday_left() {
+    // The school pays him at the next July payday (`Fact::SchoolPay`): a
+    // man of yours off that payroll gets no such promise (`catalogue::fits`).
+    use crate::world::folk::Team;
+    use crate::world::folk::parts::{Ctx, catalogue, catalogue::Fact};
+    use crate::world::folk::talks::PromiseTo;
+    let (mut w, stays, done) = two_men();
+    let j = w.seat.and_then(|s| s.program).unwrap();
+    let team = Team::College(j);
+    let ctx = |w: &World, i: usize| Ctx { to: PromiseTo::Player(w.people[i].player.id), family: false };
+    assert!(catalogue::fits(&w, &ctx(&w, done), team, Fact::SchoolPay));
+    spend(&mut w, done);
+    assert!(!catalogue::fits(&w, &ctx(&w, done), team, Fact::SchoolPay));
+    assert!(catalogue::fits(&w, &ctx(&w, stays), team, Fact::SchoolPay));
+}

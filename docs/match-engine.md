@@ -5665,11 +5665,20 @@ Sizes proposed, not confirmed.
 
 Edges' sacks a pressure are now at real; their sacks a snap pure sit at the band's edge. The edges' pressures left over come from the pure twin's slower forty and turn (with a heavier man's body reads held at the typical edge's weight they fall -0.09, inside the band): the same frame question as the value row, its own lane. The tackles can't fit both arms: the two-gap step moves pure and as recruited the same way, and 2.2 puts two of four rows in the band and the others at 0.5 and 2.1 times real (main: one in four).
 
-**Other levels** (no real slopes; per 42 lb, pure). FBS: edges' pressures -0.92 to -0.60 pts, sacks -0.28 to +0.01, sacks a pressure -2.3 to +2.3 (heavier college edges now finish a little more); tackles' pressures -1.16 to -1.03, sacks -0.28 to -0.26. High school: edges -0.36 to -0.24, -0.16 to -0.07, -2.6 to -0.3; tackles -0.58 to -0.54, -0.10 to -0.09.
+**Other levels** (no real slopes; per 42 lb, pure). FBS: edges' pressures -0.92 to -0.60 pts, sacks -0.28 to +0.01, sacks a pressure -2.3 to +2.3 (heavier college edges now finish a little more: checked below); tackles' pressures -1.16 to -1.03, sacks -0.28 to -0.26. High school: edges -0.36 to -0.24, -0.16 to -0.07, -2.6 to -0.3; tackles -0.58 to -0.54, -0.10 to -0.09.
 
 **League totals** (`match_check <level> 2000 3`, main then this lane): NFL sacks 2.77 to 2.92 a team game (real 2.41), pressure rate 0.275 to 0.283 (0.222), points 25.23 to 25.29; dropbacks without play action sacked 6.5% to 6.7% (7.3%), with play action 14.9% to 16.5% (6.6%). FBS sacks 2.44 to 2.55 (cfbfastR 2.00), points 26.62 to 26.14. High school sacks 2.25 to 2.34, points 21.76 to 21.40. The play action rush was already far over real and is the most of the sacks over real.
 
 **The freak tail** (`freak_check 10 86-89`, main then this lane): edges' sacks a pressure 26.2% to 27.3% (real 27.4%); the top 1% of edge sack seasons 42.0 to 39.5 sacks (real 17.5) and seasons of 20 or more 129 to 165 a 1,000 (real 2): the tail was far over real on main too.
+
+**Heavier college edges' finish, checked** (2026-12-20, `ab_check edge_weight fbs 4000 1` on main after this lane, with scratch rows split by how each pressure came; nothing in the engine changed). No public college source counts pressures (only PFF, paid; CFBD, cfbfastR and Sports Reference keep sacks), so the target is the NFL's real slope, the same act between a rusher and a passer: sacks a pressure -0.49 pts a 10 lb (-1.26 to +0.28). FBS pure is +0.57 (+0.47 to +0.67) a 10 lb, over that band, but it is not the finish:
+
+- Sacks a snap don't move with weight at FBS (+0.008 pts per 42 lb, -0.016 to +0.033), as real's (-0.03 a 10 lb). The ratio rises because a heavier edge's pressures fall (-0.62 pts a defense snap per 42 lb, real about flat), most of them hurries.
+- About 40% of the rise is quick throws: the share of his pressures on balls out under 2.5 s, which can't end in a sack, falls from 21.4% to 16.3%. On the dropbacks where the ball wasn't out by 2.5 s the slope is +1.43 per 42 lb (+0.34 a 10 lb, the band's edge); at the NFL it is -1.14.
+- Split by how he got there, a heavier edge finishes less after a won bull rush (-3.3) and after a won speed or finesse rep (-2.9); the rise is all in pressures without a won rep (13.1% to 17.5%), mostly men still on their block near the passer.
+- The bull rush walk (`EDGE_BULL_WALK`) is about a fifth of it: with it off the slope is +1.87 per 42 lb, and sacks a snap fall -0.17.
+
+So a cut on the finish would only move the sacks off real. What is left is the pressures a heavier man loses with the same ratings, at both levels (NFL -0.25 a 10 lb, real -0.02), the leftover named above. As recruited, FBS's heavier group (246 against 239 lb at the same overall) sacks more (+0.30 pts a rush snap), from the generator's draw: at the same overall it has more Hand Use (+5.1) and Motor (+5.6) and less speed (-8.3).
 
 ## Debug tools
 - `cargo run --release --bin tendency_check -- nfl|fbs|fcs|small|hs [games per arm] [seed] [spread|ends|fit|orders|levels|all|drift|centers] [keys]`: the tendency proofs; `drift` shows which tendency moves the league average (a comma list of keys runs one arm with those at the spread).
