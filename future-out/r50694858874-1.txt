@@ -1,0 +1,32 @@
+######## ROUND 1 23:57
+
+=== W1 FBS records by era (6+ games)
+
+>>> with ps as (select s.year y, s.wins w, s.losses l, coalesce(s.division, h._2, p.division) div from programs__seasons s join programs p on p._row = s._parent left join programs__history h on h._parent = s._parent and s.year between h._0 and h._1 where s.wins + s.losses >= 6) select case when y<=2013 then 'a_to2013' when y<=2023 then 'b_2014_23' else 'c_2024' end era, count(*) n, round(avg(w+l),2) games, round(avg(w>=9),3) w9, round(avg(w>=10),3) w10, round(avg(w>=11),3) w11, round(avg(w>=12),3) w12, round(avg(l=0),4) unbeaten, round(sqrt(avg(1.0*w/(w+l)*w/(w+l)) - avg(1.0*w/(w+l))*avg(1.0*w/(w+l))),3) ws_sd from ps where div='FBS' and y >= 2001 group by era
+era | n | games | w9 | w10 | w11 | w12 | unbeaten | ws_sd
+a_to2013 | 1555 | 12.15 | 0.259 | 0.167 | 0.108 | 0.053 | 0.0167 | 0.224
+b_2014_23 | 1298 | 12.71 | 0.278 | 0.194 | 0.115 | 0.066 | 0.01 | 0.215
+c_2024 | 270 | 12.39 | 0.27 | 0.152 | 0.089 | 0.033 | 0.0148 | 0.218
+
+=== W2 FBS wins histogram 2014-2025
+
+>>> with ps as (select s.year y, s.wins w, s.losses l, coalesce(s.division, h._2, p.division) div from programs__seasons s join programs p on p._row = s._parent left join programs__history h on h._parent = s._parent and s.year between h._0 and h._1 where s.wins + s.losses >= 6) select w, count(*) n from ps where div='FBS' and y >= 2014 group by w order by w
+w | n
+0 | 14
+1 | 35
+2 | 87
+3 | 119
+4 | 171
+5 | 199
+6 | 138
+7 | 180
+8 | 191
+9 | 141
+10 | 120
+11 | 78
+12 | 54
+13 | 22
+14 | 10
+15 | 8
+16 | 1
+######## END ROUND 1
