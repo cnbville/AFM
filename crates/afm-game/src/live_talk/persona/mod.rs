@@ -52,6 +52,9 @@ pub struct EarCard {
     pub seasons: String,
     /// You.
     pub coach: String,
+    /// How you talk, as they know you (ear purpose item 2,
+    /// `cards::coach_style`).
+    pub coach_style: String,
     /// The man across: name, role, class year.
     pub them: String,
     /// Everyone in the room and why, tagged p1, p2... (the man across is
@@ -360,6 +363,10 @@ pub struct EarReply {
     /// from an answer without it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub direction: Option<EarDirection>,
+    /// What the line is for (the ear reads a line's purpose, item 1): a
+    /// key of `purpose::Purpose`, empty from an answer without it.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub purpose: String,
 }
 
 /// The ear's read of where the line takes the talk: each a subject's word

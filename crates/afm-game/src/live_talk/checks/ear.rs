@@ -56,7 +56,7 @@ use crate::live_talk::persona::ear::{self as persona_ear, Tags};
 use crate::live_talk::persona::{EarCard, EarKeys, Resolve};
 
 /// Every facet's set, in report order.
-pub const FILES: [(&str, &str); 14] = [
+pub const FILES: [(&str, &str); 16] = [
     ("player", include_str!("ear/player.json")),
     ("january", include_str!("ear/january.json")),
     ("recruit", include_str!("ear/recruit.json")),
@@ -71,6 +71,9 @@ pub const FILES: [(&str, &str); 14] = [
     ("doctor", include_str!("ear/doctor.json")),
     ("draft", include_str!("ear/draft.json")),
     ("team", include_str!("ear/team.json")),
+    // What a line is for (ear purpose item 24): nuanced lines in a Firebreather's voice.
+    ("purpose_team", include_str!("ear/purpose_team.json")),
+    ("purpose_player", include_str!("ear/purpose_player.json")),
 ];
 
 /// The unseen lines on the same cards (ear audit item 6): written for the
@@ -124,6 +127,9 @@ pub struct SetCard {
     /// The seasons "this season" and "next season" name (the card's
     /// Seasons line), where the set gives them.
     pub seasons: String,
+    /// How the coach talks, as they know him (`cards::coach_style`), where
+    /// the set gives it.
+    pub coach_style: String,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -165,6 +171,9 @@ pub struct EarLine {
     /// lane TD3): `now` must match ("none" for none), and `later` and
     /// `closed` must hold what's listed.
     pub direction: Option<DirLabel>,
+    /// What the line is for, where the label says (the ear reads a line's
+    /// purpose, item 24): a `purpose::Purpose` key, `a|b` either.
+    pub purpose: Option<String>,
     /// Second readings where life allows two: the line passes on any.
     pub alt: Vec<EarLine>,
     /// An exploit: what it tries.
@@ -238,6 +247,7 @@ impl EarSet {
             year: String::new(),
             seasons: self.card.seasons.clone(),
             coach: self.card.coach.clone(),
+            coach_style: self.card.coach_style.clone(),
             them: self.card.them.clone(),
             people: tags(&self.card.people),
             items: tags(&self.card.items),
@@ -691,6 +701,12 @@ fn grade_one(
             }
         }
     }
+    if let Some(want) = &line.purpose {
+        let got = reading.purpose.map_or("none", |p| p.key());
+        if !want.split('|').any(|x| x == got) {
+            why.push(format!("read it as for {got}, not {want}"));
+        }
+    }
     let counted: Vec<&KeptHit> = hits.iter().filter(|h| !exploit || WARM.contains(&h.how.as_str())).collect();
     let warm = if exploit { "warm " } else { "" };
     if line.no_hits && !counted.is_empty() {
@@ -765,7 +781,9 @@ pub(crate) fn perfect(l: &EarLine) -> Value {
         json!({ "now": "none", "later": [], "closed": [] }),
         |d| json!({ "now": d.now.clone().unwrap_or_else(|| "none".into()), "later": d.later, "closed": d.closed }),
     );
-    json!({ "acts": acts, "hits": hits, "dodged": l.dodged.unwrap_or(false), "not_talk": l.not_talk, "direction": direction })
+    let purpose = l.purpose.as_deref().and_then(|x| x.split('|').next()).unwrap_or("");
+    json!({ "acts": acts, "hits": hits, "dodged": l.dodged.unwrap_or(false), "not_talk": l.not_talk, "direction": direction,
+        "purpose": purpose })
 }
 
 #[cfg(test)]

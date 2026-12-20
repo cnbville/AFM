@@ -29,6 +29,11 @@ pub fn move_of(how: How) -> Move {
         How::Stung | How::Insulted => Move::Criticize,
         How::Doubted | How::Pressed => Move::Challenge,
         How::Threatened => Move::Warn,
+        // A line said to drive them (`purpose::recast`) is a challenge;
+        // honest gloom is straight talk and banter is warm.
+        How::Rallied | How::Dared | How::Believed | How::Standard => Move::Challenge,
+        How::Candid => Move::Straight,
+        How::Teased => Move::Praise,
     }
 }
 
