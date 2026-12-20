@@ -265,8 +265,8 @@ fn numbers(w: &World, s: &Story, mut f: Fill) -> Fill {
     let n = s.nums;
     let Some(&kind) = K::ALL.get(s.kind as usize) else { return f };
     match kind {
-        K::BuyoutWatch if n[0] > 0 => f = f.set("money", format!("${} million", n[0])),
-        K::HotSeat if n[3] > 0 => f = f.set("money", format!("${} million", n[3])),
+        K::BuyoutWatch if n[0] > 0 => f = f.set("money", crate::numbers::money_said(n[0] as f64 * 1e6)),
+        K::HotSeat if n[3] > 0 => f = f.set("money", crate::numbers::money_said(n[3] as f64 * 1e6)),
         _ => {}
     }
     match kind {

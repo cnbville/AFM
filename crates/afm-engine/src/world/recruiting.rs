@@ -1864,8 +1864,9 @@ pub(crate) fn draft_step(w: &mut World, run: &mut DraftRun, seat: Option<usize>,
     } else if pv >= 2.0 {
         let save = (market_value(veteran_top5(pos), g) - rookie_cap_share(pick)) * 279.2;
         format!(
-            "{} is a premium position: on his rookie deal he would save about ${save:.0} million a year against a veteran of his grade",
-            crate::text::with_article(pos.name())
+            "{} is a premium position: on his rookie deal he would save about {} a year against a veteran of his grade",
+            crate::text::with_article(pos.name()),
+            crate::numbers::money_said(save * 1e6)
         )
     } else {
         "he was the best player left on their board".to_string()
@@ -8001,11 +8002,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                         if w.recording {
                             w.programs[j].era.offers.push((year, p.player.position, p.stars, nil));
                         }
-                        let amount = if nil >= 1.0e6 {
-                            format!("${:.1}M", nil / 1.0e6)
-                        } else {
-                            format!("${:.0}K", nil / 1.0e3)
-                        };
+                        let amount = crate::numbers::money(nil);
                         let why = if reach[j] { " in a big reach by a rising program" } else { "" };
                         let years = if term >= 2 {
                             format!(", guaranteed for {term} years (half the rest owed if he transfers)")
@@ -10895,8 +10892,7 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
             w.log.nil_buyout_money += buyout;
             fo::college::paid_buyout(w, j, w.people[i].player.id, buyout);
             let to_name = w.program_name(j).to_string();
-            let paid =
-                if buyout >= 1.0e6 { format!("${:.1}M", buyout / 1.0e6) } else { format!("${:.0}K", buyout / 1.0e3) };
+            let paid = crate::numbers::money(buyout);
             w.people[i].note(format!("{to_name} paid the {paid} buyout on his multi-year NIL deal."));
         }
         // NIL Go reviews the third party's part of the bid that won him

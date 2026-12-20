@@ -1211,11 +1211,11 @@ pub(crate) fn sign_offer(w: &mut World, i: usize, o: &Offer, d: Date, kind: mone
     let age = p.row_age();
     let years = o.years;
     p.note(format!(
-        "{} the {name} at {age} ({why}): {years} year{} at ${:.2}M a year, ${:.1}M guaranteed{}.",
+        "{} the {name} at {age} ({why}): {years} year{} at {} a year, {} guaranteed{}.",
         if was == Some(t) { "Re-signed with" } else { "Signed with" },
         if years == 1 { "" } else { "s" },
-        apy / 1e6,
-        gtd / 1e6,
+        crate::numbers::money(apy),
+        crate::numbers::money(gtd),
         if o.start { ", a starting job promised" } else { "" }
     ));
     if was != Some(t) {
@@ -1244,10 +1244,10 @@ pub(crate) fn sign_offer(w: &mut World, i: usize, o: &Offer, d: Date, kind: mone
         let who = super::describe(w, i);
         let loud = if apy > money::price_cap(year) * 0.1 { Loudness::Big } else { Loudness::Medium };
         let text = format!(
-            "{who} agrees to {}, ${:.1}M (${:.1}M guaranteed).",
+            "{who} agrees to {}, {} ({} guaranteed).",
             count(years, "year"),
-            apy * years as f64 / 1e6,
-            gtd / 1e6
+            crate::numbers::money(apy * years as f64),
+            crate::numbers::money(gtd)
         );
         post(w, d, Some(t), Some(i), loud, Kind::Signing, text);
     }
@@ -1802,7 +1802,10 @@ pub(crate) fn tags_and_tenders(w: &mut World, d: Date) {
             c.tags += 1;
             let age = p.row_age();
             let what = if kind == money::Kind::Franchise { "franchise" } else { "transition" };
-            p.note(format!("Given the {what} tag by the {name} at {age}: ${:.2}M for one year.", price / 1e6));
+            p.note(format!(
+                "Given the {what} tag by the {name} at {age}: {} for one year.",
+                crate::numbers::money(price)
+            ));
             let my = w.market.year_mut(year);
             if kind == money::Kind::Franchise {
                 my.tags += 1
@@ -1817,7 +1820,7 @@ pub(crate) fn tags_and_tenders(w: &mut World, d: Date) {
                 Some(i),
                 Loudness::Medium,
                 Kind::Signing,
-                format!("{who} gets the {what} tag (${:.1}M).", price / 1e6),
+                format!("{who} gets the {what} tag ({}).", crate::numbers::money(price)),
             );
             let (nm, pos) = (w.people[i].name.clone(), w.people[i].player.position.name());
             let why = format!("{}, a {pos} it would lose to free agency otherwise", fo::report::read_words(w, i));
@@ -1853,8 +1856,8 @@ pub(crate) fn tags_and_tenders(w: &mut World, d: Date) {
             let age = p.row_age();
             let name = w.nfl[t].name;
             p.note(format!(
-                "Tendered as a restricted free agent by the {name} at {age} ({tender:?}, ${:.2}M).",
-                price / 1e6
+                "Tendered as a restricted free agent by the {name} at {age} ({tender:?}, {}).",
+                crate::numbers::money(price)
             ));
             w.market.year_mut(year).tenders += 1;
             let (nm, pos) = (w.people[i].name.clone(), w.people[i].player.position.name());
@@ -2161,9 +2164,9 @@ pub(crate) fn set_option(w: &mut World, t: usize, i: usize, take: bool, price: f
     let p = &mut w.people[i];
     let age = p.row_age();
     p.note(format!(
-        "The {name} {} his fifth-year option at {age} (${:.2}M).",
+        "The {name} {} his fifth-year option at {age} ({}).",
         if take { "picked up" } else { "declined" },
-        price / 1e6
+        crate::numbers::money(price)
     ));
     let my = w.market.year_mut(year);
     if take { my.options_taken += 1 } else { my.options_declined += 1 }
@@ -2366,12 +2369,16 @@ pub(crate) fn extend(w: &mut World, i: usize, o: &Offer, d: Date) {
     let age = p.row_age();
     p.note(if tagged {
         format!(
-            "Signed a long-term deal with the {name} at {age}, replacing the tag: {} at ${:.2}M a year.",
+            "Signed a long-term deal with the {name} at {age}, replacing the tag: {} at {} a year.",
             count(o.years, "year"),
-            apy / 1e6
+            crate::numbers::money(apy)
         )
     } else {
-        format!("Extended by the {name} at {age}: {} at ${:.2}M a year.", count(o.years, "more year"), apy / 1e6)
+        format!(
+            "Extended by the {name} at {age}: {} at {} a year.",
+            count(o.years, "more year"),
+            crate::numbers::money(apy)
+        )
     });
     if apy > money::price_cap(year) * 0.06 {
         let who = super::describe(w, i);
@@ -2382,7 +2389,11 @@ pub(crate) fn extend(w: &mut World, i: usize, o: &Offer, d: Date) {
             Some(i),
             Loudness::Medium,
             Kind::Signing,
-            format!("{who} signs an extension: {}, ${:.1}M.", count(o.years, "year"), apy * o.years as f64 / 1e6),
+            format!(
+                "{who} signs an extension: {}, {}.",
+                count(o.years, "year"),
+                crate::numbers::money(apy * o.years as f64)
+            ),
         );
     }
     if w.logging() {
@@ -2448,11 +2459,11 @@ pub(crate) fn holdouts(w: &mut World, d: Date, report_day: bool) {
             c.hold = if out { Hold::Out } else { Hold::In };
             let row = p.row_age();
             p.note(format!(
-                "{} the {} camp at {row}, wanting a new deal (paid ${:.1}M against a market near ${:.1}M).",
+                "{} the {} camp at {row}, wanting a new deal (paid {} against a market near {}).",
                 if out { "Held out of" } else { "Held in at" },
                 super::possessive(name),
-                paid / 1e6,
-                market / 1e6
+                crate::numbers::money(paid),
+                crate::numbers::money(market)
             ));
             let my = w.market.year_mut(year);
             if out {
@@ -2705,11 +2716,11 @@ pub(crate) fn clear_room(
             let p = &mut w.people[i];
             let age = p.row_age();
             p.note(format!(
-                "Restructured at {age}: ${:.1}M of salary turned into bonus to clear cap room.",
-                saved / 1e6
+                "Restructured at {age}: {} of salary turned into bonus to clear cap room.",
+                crate::numbers::money(saved)
             ));
             if mine {
-                told.push((i, format!("restructured {} (${:.1}M of room)", p.name, saved / 1e6)));
+                told.push((i, format!("restructured {} ({} of room)", p.name, crate::numbers::money(saved))));
             }
             let nm = p.name.clone();
             fo::report::club(
@@ -2888,12 +2899,12 @@ fn let_go(
     if mine {
         let (dead, next) = k.dead_if_cut(year, d, designate);
         let name = &w.people[i].name;
-        let mut line = format!("released {name}, {kind} (${:.1}M saved", saved / 1e6);
+        let mut line = format!("released {name}, {kind} ({} saved", crate::numbers::money(saved));
         if dead >= 0.05e6 {
-            line += &format!(", ${:.1}M dead", dead / 1e6);
+            line += &format!(", {} dead", crate::numbers::money(dead));
         }
         if next >= 0.05e6 {
-            line += &format!(" and ${:.1}M next year after 1 June", next / 1e6);
+            line += &format!(" and {} next year after 1 June", crate::numbers::money(next));
         }
         line.push(')');
         told.push((i, line));
@@ -3298,8 +3309,8 @@ pub(crate) fn cash_floor(w: &mut World, d: Date) {
             Loudness::Small,
             Kind::News,
             format!(
-                "The {name} fell short of the cash spending floor for {from}-{year} and pay ${:.1}M to their players.",
-                short / 1e6
+                "The {name} fell short of the cash spending floor for {from}-{year} and pay {} to their players.",
+                crate::numbers::money(short)
             ),
         );
     }

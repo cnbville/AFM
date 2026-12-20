@@ -1191,8 +1191,8 @@ pub fn part_words(w: &World, to: PromiseTo, p: &Part) -> String {
             format!("the school pays him in the money year that starts {}", date_text(p.day.add(-1)))
         }
         Fact::SchoolPay => format!(
-            "the school pays him at least ${}k in the money year that starts {}",
-            ((p.n as f64) / 1000.0).round(),
+            "the school pays him at least {} in the money year that starts {}",
+            crate::numbers::money(p.n as f64),
             date_text(p.day.add(-1))
         ),
         Fact::Captain => "he's a captain when your room names them".into(),
