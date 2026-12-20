@@ -8,6 +8,25 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1055 (20 Dec, shipped): open Ground on 16 January for July college head coaches with an animated staff map (PR #1213), add the animated Depth Chart to AFM’s squad boards and private plans (PR #1212), summer start SS2, first part: the staff you inherit, the window by the rule of its day, AI summer exits (PR #1208)
+**TLDR:** 3 changes ship together. College head coaches starting in July can follow their staff's school visits through the fall and take over The Ground on 16 January. See your starting lineup on the field and compare all three strings at a glance. Turn on Animated scenes under Settings → Look to try it. Plus 1 more below.
+- Open Ground on 16 January for July college head coaches with an animated staff map (PR #1213): College head coaches starting in July can follow their staff's school visits through the fall and take over The Ground on 16 January.
+- See which coaches your staff have met and the areas they have covered. (PR #1213)
+- Explore the map and replay contacts in order. (PR #1213)
+- Turn on Animated scenes in Settings under Look to see the stadium open on your first visit from 16 January. (PR #1213)
+- Skip the opening or use reduced motion to go straight to your requested page. (PR #1213)
+- Add the animated Depth Chart to AFM’s squad boards and private plans (PR #1212): See your starting lineup on the field and compare all three strings at a glance. Turn on Animated scenes under Settings → Look to try it.
+- Switch between Broadcast and Overhead while keeping the same lineup in view. (PR #1212)
+- Select a position to see your staff’s assessment, the competition and who’s available. (PR #1212)
+- Follow players as they move between formations, or highlight a class to see where you’re young. (PR #1212)
+- Look ahead to see returning starters, promotions, recruits and openings in your private plan. (PR #1212)
+- Summer start SS2, first part: the staff you inherit, the window by the rule of its day, AI summer exits (PR #1208): Coaching changes now follow the real rules of their day. Some head coaches leave in the summer, and their players and staffs react the way real ones do.
+- Taking over after spring ball keeps the whole staff the old coach hired, ready for your keep-or-let-go meetings. (PR #1208)
+- From 2026, a new head coach's hire opens his players' transfer window only if he's hired between 2 January and 30 June. Other changes wait for the January window. (PR #1208)
+- A few head coaches leave every summer, mostly after a scandal. A coordinator coaches the season as interim, and the school hires after the regular season. (PR #1208)
+- Look at: Open The Ground during the fall, then return on 16 January. (PR #1213) Open Squad → Depth Chart, select a starter, then switch to next fall to see who could fill that spot. (PR #1212) the college news between April and August, and your players' transfer windows after a coaching change. (PR #1208)
+- Docs and tooling merged too, no game change: Docs: the planned NIL cut joins lane SS4 (PR #1214); Design: the room at his spot, read against him (RR1-RR4) (PR #1215).
+
 ## 0.2.1052 (19 Dec, shipped): rive scenes: runtime, slot and call-back bridge, Home test scene behind a Settings switch (PR #1199)
 **TLDR:** There is a new switch in Settings for animated scenes. Turn it on and Home shows a small test scene that follows your date, the hour and the weather over your town.
 - Settings, Look, has an "Animated scenes" switch, off by default. (PR #1199)
