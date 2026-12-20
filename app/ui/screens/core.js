@@ -1006,6 +1006,7 @@ async function runMove(m, who, at) {
     case "redshirt": return moveDo("redshirt_set", { id, on: m.on });
     case "cut": return moveDo("college_cut", { id });
     case "scholarship": return moveDo("college_scholarship", { id });
+    case "nil_deal": return fcNilDeal(id, who.name);
     case "portal": return go("portal_file", { id });
     case "pcall": {
       try {
@@ -1075,7 +1076,7 @@ async function depthStep(id, dir) {
 // The moves on a menu, in the order the game gives them.
 function moveItems(moves, who, at) {
   // After the menu's own click has closed it, so a choice it opens stays.
-  return moves.map((m) => ({ label: m.t + (["talk", "ask", "stay_go", "raise", "ir", "ir_back", "cut", "scholarship", "redshirt", "hire", "fire", "junior_hire"].includes(m.k) ? "…" : ""), run: () => setTimeout(() => runMove(m, who, at), 0) }));
+  return moves.map((m) => ({ label: m.t + (["talk", "ask", "stay_go", "raise", "ir", "ir_back", "cut", "scholarship", "redshirt", "hire", "fire", "junior_hire", "nil_deal"].includes(m.k) ? "…" : ""), run: () => setTimeout(() => runMove(m, who, at), 0) }));
 }
 // The hover card's three moves for the screen you're on (topic 17 rule 4).
 const PEEK_MOVES = {
