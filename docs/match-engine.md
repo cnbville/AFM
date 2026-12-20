@@ -5680,6 +5680,53 @@ Edges' sacks a pressure are now at real; their sacks a snap pure sit at the band
 
 So a cut on the finish would only move the sacks off real. What is left is the pressures a heavier man loses with the same ratings, at both levels (NFL -0.25 a 10 lb, real -0.02), the leftover named above. As recruited, FBS's heavier group (246 against 239 lb at the same overall) sacks more (+0.30 pts a rush snap), from the generator's draw: at the same overall it has more Hand Use (+5.1) and Motor (+5.6) and less speed (-8.3).
 
+## Heavier edges' pressures (the heavy edges lane, 2026-12-20)
+
+What the weight lane and the finish check left: at the same ratings a heavier edge lost pressures 12 times as fast as real heavier edges at the same draft slot (NFL -0.25 pts a defense snap a 10 lb, real -0.02, band -0.13 to +0.08), most of them hurries. Traced on `ab_check edge_weight nfl` (243 / 264 / 285 lb, pure) with scratch switches that held one weight read at a time at the typical edge's 264 lb (2,000 games an arm; per 42 lb, main -1.04 pts):
+
+| held at the typical edge's weight | pressures a defense snap, per 42 lb |
+|---|---|
+| nothing (main) | -1.04 |
+| his Dynamic Links (as weight moves them) | -0.60 |
+| Bend alone | -0.80 |
+| Get-off alone | -0.96 |
+| the race up the arc's pace (his top speed in it) | -0.84 |
+| his move pick (his mass in the power move, for the pick only) | -0.87 |
+| his burst and grip on the rush (`rush_feet`) | -0.97 |
+| his top speed when free on the rush | -1.01 |
+| all of them | -0.15 (in the band) |
+
+Two causes, each fixed where it starts (sizes proposed, not confirmed):
+
+- **Bend read his raw forty** (`links.rs`, `Part::SpeedForSize`). A link's speed part was his forty at his own weight against the position's combine, so 21 lb more at the same ratings, 0.07 s more forty, took Bend from an edge the way a slower man loses it. Bend now reads his speed for his size: his forty run at his position's mean combine weight, the way scouts read a big man's forty. Burner and Battering ram still read the raw forty (top speed and momentum are what they are). Bend's flexibility and balance parts are unchanged.
+- **The race up the arc ran at his own top speed** (`sim.rs`, `arc_speed`). The pair runs the arc together, at the rep's pace, the blocker's kick as much as the rusher's feet, and a faster rusher's edge is already in the rep (his Speed and Bend in the speed move). It now runs at the top speed of the typical man at his position and level, as tired as he is, as `EDGE_BULL_WALK` reads none.
+
+His move pick is left as it is: a heavier man picks the bull rush more, as real ones do. His burst on the rush keeps his own weight: reading every edge's feet at the typical edge's weight failed Cain's freak check in the edge lane (light edges out of the top seasons).
+
+**Results** (`ab_check <test> nfl 4000 1`, main then this lane; per 10 lb or 0.1 s, points of a defense snap; real from `ab_real.json`):
+
+| | main | this lane | real |
+|---|---|---|---|
+| edge pressures a 10 lb, pure | -0.25 | -0.13 | -0.02 (-0.13 to +0.08) |
+| edge sacks a 10 lb, pure | -0.07 | -0.03 | -0.03 (-0.06 to +0.01) |
+| edge hurries a 10 lb, pure | -0.10 | -0.05 | -0.01 (-0.06 to +0.03) |
+| edge sacks a pressure a 10 lb, pure | -0.08 | +0.15 | -0.49 (-1.26 to +0.28) |
+| edge pressures a 10 lb, as recruited | -0.48 | -0.29 | +0.01 (-0.11 to +0.12) |
+| edge sacks a pressure a 10 lb, as recruited | -0.24 | -0.01 | -0.62 (-1.42 to +0.18) |
+| edge pressures a 0.1 s faster forty, pure | +0.36 | +0.25 | +0.04 (-0.08 to +0.15) |
+| edge sacks a 0.1 s faster forty, pure | +0.16 | +0.12 | +0.03 (-0.01 to +0.06) |
+| edge pressures a 0.1 s faster forty, as recruited | +0.35 | +0.23 | +0.12 (+0.02 to +0.21) |
+
+Pure, the edge's pressures, sacks, hurries and sacks a pressure are all inside the real band now. As recruited (the generator's heavier man at the same overall, 16 points stronger and 10 slower) he still loses pressures, and an edge's forty still buys about 6 times the pressures real forties buy at the same draft slot (2 times as recruited): the speed rush's own price, left over.
+
+**Other levels** (2,000 games an arm, per 42 lb, pure, main then this lane). FBS: edges' pressures -0.62 to -0.51 pts, sacks flat (+0.01), sacks a pressure +2.3 to +2.0. High school: pressures -0.24 to -0.25, sacks -0.07 to -0.05, sacks a pressure -0.3 to +0.2 (flat). Defensive tackles (`dt_weight nfl`, per 10 lb): pressures -0.28 pure and -0.09 as recruited, sacks -0.12 and -0.05 (main -0.28, -0.11, -0.12, -0.06): Bend barely reaches them.
+
+**League totals** (`match_check <level> 2000 3`, main then this lane): NFL sacks 2.92 to 2.93 a team game (real 2.41), pressure rate 0.283 to 0.280 (0.222), points 25.29 to 25.07; FBS sacks 2.55 to 2.57, points 26.14 to 26.04; high school sacks 2.34 to 2.34, points 21.40 to 21.59.
+
+**The freak tail** (`freak_check 10 86-89`, main then this lane; real 2018-25 edges): light edges (under 250 lb) in the top 10% of pressure seasons against their share 1.31 to 0.91 (real 0.83), 290 lb or more 0.79 to 0.93; sacks a pressure 27.1% both (real 27.4%); the top 1% of sack seasons 42.5 to 40.0 sacks (real 17.5) and seasons of 20 or more 164 to 159 a 1,000 (real 2), the tail still far over real as on main. The 6-0, 240 lb freak still ranks with the best on every seed (his best season in the top 0.2% to 4.4%, main 0.3% to 6.9%).
+
+What else reads the cause: Bend is read for every position (a back's or receiver's tight turn at speed, `Agent::steer`), by college staffs and the services in a recruit's projected gifts (`links::gift`), by NFL clubs' grades and by your staff's read on the player page, so a heavier man with the same speed for his size now carries the same Bend everywhere.
+
 ## Debug tools
 - `cargo run --release --bin tendency_check -- nfl|fbs|fcs|small|hs [games per arm] [seed] [spread|ends|fit|orders|levels|all|drift|centers] [keys]`: the tendency proofs; `drift` shows which tendency moves the league average (a comma list of keys runs one arm with those at the spread).
 - `cargo run --release --bin match_check -- nfl|fbs|hs|cfl|arena|nfle|xfl2001|xfl|aaf|usfl1983|usfl|ufl2009|ufl [games] [seed] [pbp]`: averages against real data (the other leagues' books against their own real averages; `usfl` is the 2022 USFL); `pbp` prints the first game play by play with its whys. `AFM_ROSTERS=file.json` plays a trial's exported rosters (`python3 tools/rosters/export_rosters.py <raw dir> <out.json> [division]`, a college division (FBS by default) or NFL; the raw files must be unzipped), `AFM_DUMP=file.json` writes the synthetic teams, `AFM_AB_WORLD=<world file>` plays a world's 32 NFL clubs, or at `fbs` its FBS programs as its season played them on its own schedule (`AFM_CONF=1`: conference games; `AFM_TEAMS=<file>` keeps the teams, a world file takes a minute to read), `AFM_STARTERS=<points>` prints the teams' starters against the level's typical starter in every rating that far apart, `AFM_TYPICAL="OT,IOL;RB:Speed,weight"` moves those positions' men so their starters average him (`ALL` for every position), `AFM_FLAT="OT,IOL;RB!;STAFF;CHEM"` makes the teams alike in those parts (each group's starters at the league's mean, `!` every man there the mean, `STAFF` one team's staff for all, `STAFF7` team 7's, `CHEM` the mean chemistry; engine gaps item 25), `AFM_SEASONS=13` reads the games as seasons of that many (thousand-yard backs and receivers, the leaders, the Heisman voters' read), `AFM_DEFENDERS=13` the defenders' season lines against `data/real-world/defenders.json` (realism audit item 3: the nth best sack, tackle-for-loss and tackle season a year, the men over each mark, team leaders' shares, the top men with their rush lines, the rush and the run defense by a man's lead on the typical blocker, a team's tackles by rank, snap shares and who covers kicks; and for who makes the tackle: tackle credits by play and by how far it went, plays that end out of bounds and who is credited, credits a 100 snaps by position on runs and on dropbacks, a team game's tackles by the final margin, the kick units' men and tackles, and the defense's backs on the field by the offense's receivers and the down, by the call and by listed position, by team, with the pass rush by the call's backs, who fills each back's slot and each receiver's place, the staffs' nickel and dime habits and who is named to the corner jobs; and for the front seven's share: on designed runs by their yards and catches by the yards after them, who makes a tackle alone and who shares one by listed position, how the book writes the tackled plays, credits a 100 runs and the pairs on a shared run tackle, each with the real NFL line, and the debug counts of the candidate rules for a second man and of the front at a run's first contact), `AFM_RUNDIAG=1` adds the run diagnostic (lane SF3: who starts the tackle by his block at the hit, the line's edge against yards before contact, the backs' lasting spread; and lane SF9's read-out, whose run lengths sit beside the level's own real curve, `data/real-world/run_lengths.json`, the NFL's, FBS's or FCS's and none below, every other real column there being the NFL's and saying so), `AFM_GAPS=1` the engine gaps audit's counts (lane EG1: injuries by position, cause and body part against nflverse, the sideline and concussion checks; lane EG2: fumbles by how the ball came out, by nflverse's kinds with who came up with them, and each kind's rate by position) and the rule books and flags (lane EG5: each foul kind flagged, accepted, declined, its yards and first downs against real; safeties on the offense's foul; pass interference by air yards; ineligible downfield by call and where the lineman stood; kickoffs; free plays; throwaways and grounding; pre-snap fouls a snap by down; delays on fourth down; fouls before a kick's snap; the hard count; the defense's hit fouls by where), and `AFM_RECDIAG=1` the receivers' (lane SF4: wide receivers', tight ends' and backs' contested share, contested catch rate and drops against real, their true spreads between men, an inch of height against contested balls, separation's spread and its slope on Speed, drops' slope on Catching with the spread Catching alone gives them, and the forty's slopes of aDOT and of targets 20+ yards downfield). At `hs` it also prints the teams' lines and their kicks, returns and fumbles against MaxPreps' 2026 games, and `AFM_BUDGET=1` where a game's clock goes ("High school points a play").
