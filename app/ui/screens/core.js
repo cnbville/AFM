@@ -242,6 +242,75 @@ function playerIdOf(cols, rows) {
   if (!c) return null;
   return (r) => { const m = PLAYER_CELL.exec(String(c.f(r) || "")); return m ? Number(m[1]) : null; };
 }
+// Long lists, drawn in steps. A table of more than LAZY_FROM rows draws
+// LAZY_ROWS of them and the next LAZY_ROWS each time its box scrolls near the
+// end; its search runs over every row it holds (by each row's own text), so
+// a man far down the list is found and the count says the whole list's size.
+// Its text is what the row's cells say, run together as the table's own
+// search reads a row (`textContent`), so a row found here stays in view.
+const LAZY_FROM = 600;
+const LAZY_ROWS = 300;
+const LAZY = {};
+function lazyWords(q) {
+  return stMenuNorm(q || "").split(/\s+/).filter(Boolean);
+}
+// The rows that have every word (any order, any case, accents or not).
+function lazyFind(L, words) {
+  if (!L.text) {
+    const plain = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'" };
+    L.text = L.list.map((r) => stMenuNorm(L.build([r], null).html.replace(/<[^>]*>/g, "").replace(/&(?:amp|lt|gt|quot|#39);/g, (m) => plain[m])));
+  }
+  L.view = L.list.filter((_, i) => words.every((w) => L.text[i].includes(w)));
+  L.found = L.view.length;
+}
+// Draws the view's rows from the top up to `to` (the first draw), or on.
+function lazyDraw(L, to) {
+  const end = Math.min(L.view.length, to);
+  const made = L.build(L.view.slice(0, end), null);
+  L.drawn = end;
+  L.group = made.group;
+  L.html = L.view.length ? made.html : L.found != null ? `<tr class="st-empty"><td colspan="${L.span}">${stEmpty("", "Nothing matches this search.")}</td></tr>` : "";
+}
+function lazyMore(t) {
+  const L = LAZY[t.dataset.lazy];
+  if (!L || L.drawn >= L.view.length || !t._box || !t._table) return;
+  const box = t._box;
+  if (box.scrollHeight - box.scrollTop - box.clientHeight > 900) return;
+  const to = Math.min(L.view.length, L.drawn + LAZY_ROWS);
+  const made = L.build(L.view.slice(L.drawn, to), L.group);
+  L.drawn = to;
+  L.group = made.group;
+  t._table.tBodies[0].insertAdjacentHTML("beforeend", made.html);
+}
+// The scroll does not bubble: listen on the way down.
+document.addEventListener("scroll", (ev) => {
+  const box = ev.target;
+  if (!box || !box.classList || !box.classList.contains("st-table-box")) return;
+  const t = box.parentElement;
+  if (t && t.dataset && t.dataset.lazy != null) lazyMore(t);
+}, true);
+// A search in a long list: draw the rows that match, from the top.
+document.addEventListener("input", (ev) => {
+  const f = ev.target;
+  if (!f.classList || !f.classList.contains("st-table-find")) return;
+  const t = f.closest("st-table");
+  if (!t || !t._table || t.dataset.lazy == null) return;
+  const L = LAZY[t.dataset.lazy];
+  if (!L) return;
+  const words = lazyWords(f.value);
+  if (!words.length) {
+    if (L.found == null) return;
+    L.view = L.list;
+    L.found = null;
+    delete t.dataset.found;
+  } else {
+    lazyFind(L, words);
+    t.dataset.found = String(L.found);
+  }
+  lazyDraw(L, LAZY_ROWS);
+  t._table.tBodies[0].innerHTML = L.html;
+  if (t._box) t._box.scrollTop = 0;
+});
 function table(key, cols, rows, opts = {}) {
   // Every player table gets a ⋯ on each row (SC4) and ticks for the move
   // bar (SC5), unless it says otherwise.
@@ -272,29 +341,54 @@ function table(key, cols, rows, opts = {}) {
     : "";
   // A column that names a stat (h8) explains itself on hover (help.js).
   const head = pick + cols.map((c) => `<th data-sort="${key}|${c.k}" data-col="${esc(c.k)}" class="${c.l ? "l" : ""} ${c.div ? "div" : ""} ${s.k !== c.k && s.k2 === c.k ? "sort2" : ""}"${sorted(c)} ${c.h8 ? `data-h8="${esc(c.h8)}"` : `title="${esc((c.tip || c.t) + " · click to sort, shift-click for a second sort")}"`}>${esc(c.t)}</th>`).join("");
-  let body = "";
-  let lastGroup = null;
-  for (const r of list) {
-    if (opts.groupBy && !s.k) {
-      const g = opts.groupBy(r);
-      if (g !== lastGroup) {
-        body += `<tr class="group"><td colspan="${span}">${esc(g)}</td></tr>`;
-        lastGroup = g;
+  // A long list is drawn in steps (LAZY_ROWS at a time, more as the table
+  // scrolls) and its search runs over every row the screen holds, so a list
+  // of thousands neither stops at a cut nor fills the page's memory.
+  const lazy = list.length > LAZY_FROM;
+  const build = (items, prev) => {
+    let html = "";
+    let lastGroup = prev;
+    for (const r of items) {
+      if (opts.groupBy && !s.k) {
+        const g = opts.groupBy(r);
+        if (g !== lastGroup) {
+          html += `<tr class="group"><td colspan="${span}">${esc(g)}</td></tr>`;
+          lastGroup = g;
+        }
       }
+      const pid = opts.select ? opts.select(r) : null;
+      const pickCell = opts.select ? `<td class="tick"><input type="checkbox" data-act="pick" data-key="${esc(key)}" data-id="${pid}" ${st.picked.includes(pid) ? "checked" : ""} aria-label="Pick to compare"></td>` : "";
+      const chips = (r.listed ? '<i class="chipdot listed" title="On my list"></i>' : "") + (r.noted ? '<i class="chipdot noted" title="Has my note"></i>' : "");
+      html += `<tr class="${r.mine ? "mine" : ""} ${r.cls || ""}">${pickCell}${cols.map((c, i) => {
+        const inner = c.f ? c.f(r) : esc(num(r[c.k]));
+        const stat = c.stat ? ` data-stat="${esc(c.stat)}"` : "";
+        return `<td class="${c.l ? "l" : ""} ${c.div ? "div" : ""} ${c.wrap ? "wrap" : ""} ${c.stat ? "statcell" : ""}"${stat}>${inner}${i === 0 && chips ? " " + chips : ""}</td>`;
+      }).join("")}</tr>`;
     }
-    const pid = opts.select ? opts.select(r) : null;
-    const pickCell = opts.select ? `<td class="tick"><input type="checkbox" data-act="pick" data-key="${esc(key)}" data-id="${pid}" ${st.picked.includes(pid) ? "checked" : ""} aria-label="Pick to compare"></td>` : "";
-    const chips = (r.listed ? '<i class="chipdot listed" title="On my list"></i>' : "") + (r.noted ? '<i class="chipdot noted" title="Has my note"></i>' : "");
-    body += `<tr class="${r.mine ? "mine" : ""} ${r.cls || ""}">${pickCell}${cols.map((c, i) => {
-      const inner = c.f ? c.f(r) : esc(num(r[c.k]));
-      const stat = c.stat ? ` data-stat="${esc(c.stat)}"` : "";
-      return `<td class="${c.l ? "l" : ""} ${c.div ? "div" : ""} ${c.wrap ? "wrap" : ""} ${c.stat ? "statcell" : ""}"${stat}>${inner}${i === 0 && chips ? " " + chips : ""}</td>`;
-    }).join("")}</tr>`;
+    return { html, group: lastGroup };
+  };
+  let body = "";
+  let lazyAttrs = "";
+  if (lazy) {
+    const L = { list, view: list, build, drawn: 0, group: null, text: null, found: null, span };
+    // A table drawn again in the same step (a tick, an offer) keeps its place
+    // and its search: draw far enough down to hold the scroll it had.
+    const was = typeof stTableScrolls !== "undefined" ? stTableScrolls.get(key) : null;
+    const words = lazyWords(typeof stTableFinds !== "undefined" ? stTableFinds.get(key) : "");
+    if (words.length) lazyFind(L, words);
+    const need = was ? Math.ceil((was.top + 2400) / 30 / LAZY_ROWS) * LAZY_ROWS : 0;
+    lazyDraw(L, Math.max(LAZY_ROWS, need));
+    body = L.html;
+    LAZY[key] = L;
+    lazyAttrs = ` data-lazy="${esc(key)}" data-held="${list.length}"${L.found != null ? ` data-found="${L.found}"` : ""}`;
+  } else {
+    delete LAZY[key];
+    body = build(list, null).html;
   }
   const empty = stEmpty("", esc(rows.length ? "Nothing matches these filters." : opts.empty || "Nothing here yet."));
   const tools = opts.tools === false ? {} : tableTools(key, cols, st, rows, opts);
-  return `${stTable(`class="warm" data-key="${esc(key)}"`, `${groups}<tr>${head}</tr>`, body, {
-    pin: (opts.pin || 1) + (opts.select ? 1 : 0), hidden: st.hidden, empty, noun: opts.noun, total: opts.total,
+  return `${stTable(`class="warm" data-key="${esc(key)}"${lazyAttrs}`, `${groups}<tr>${head}</tr>`, body, {
+    pin: (opts.pin || 1) + (opts.select ? 1 : 0), hidden: st.hidden, empty: lazy ? undefined : empty, find: lazy ? true : undefined, noun: opts.noun, total: opts.total,
     cols: opts.tools === false ? undefined : true, tools: tools.start, end: tools.end,
   })}${pidOf ? moveBar(key, st.picked) : ""}`;
 }

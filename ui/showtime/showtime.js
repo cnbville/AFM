@@ -922,6 +922,13 @@ function stTableCountText(t, all, shown, searching) {
   const noun = (t.dataset.noun || "row|rows").split("|");
   const word = (k) => (k === 1 ? noun[0] : noun[1] || noun[0]);
   const n = (k) => Number(k).toLocaleString("en-US");
+  // A table that draws its rows in steps as it scrolls (data-held: every row
+  // the screen holds; data-found: the rows that match a search, among them
+  // all): the count is the screen's, not the rows drawn so far.
+  if (t.dataset.held != null) {
+    const held = Number(t.dataset.held);
+    return t.dataset.found != null ? `${n(Number(t.dataset.found))} of ${n(held)} ${word(held)}` : `${n(held)} ${word(held)}`;
+  }
   const total = t.dataset.total != null ? Number(t.dataset.total) : null;
   const cut = total != null && total > all;
   if (searching) return cut ? `${n(shown)} of the ${n(all)} shown` : `${n(shown)} of ${n(all)} ${word(all)}`;

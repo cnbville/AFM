@@ -532,7 +532,7 @@ pub(crate) fn market_view(w: &World) -> Value {
         },
         "states": w.states.iter().map(|s| json!({ "code": s.code, "name": market::state_name(&s.code) })).collect::<Vec<_>>(),
         "offers": offers,
-        "openings": open.into_iter().take(400).map(|x| x.1).collect::<Vec<_>>(),
+        "openings": open.into_iter().map(|x| x.1).collect::<Vec<_>>(),
         "applied": applied,
         "log": m.log.iter().rev().take(30).map(|(d, t)| json!({ "date": date_text(*d), "text": t })).collect::<Vec<_>>(),
         "cycle": cycle_words(w),
