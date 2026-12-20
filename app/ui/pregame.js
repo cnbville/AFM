@@ -1168,12 +1168,16 @@ function jobCell(j, k) {
 function jobFile(st, j) {
   if (!j) return `<aside class="pg-panel pg-jobfile">${stEmpty("", "Pick a job to read its file: last season, the coach you'd replace, your boss and what he expects.")}</aside>`;
   const c = j.coach;
-  const replace = c ? `${c.name}, ${c.record} in ${c.seasons} season${c.seasons === 1 ? "" : "s"}. He goes to the coaching market.` : "Nobody: the job is open.";
-  let kv = `<span>2025</span><span>${esc(j.record)}${j.playoffs ? " · " + esc(j.playoffs) : ""}</span>`;
+  // A summer takeover (summer start, question 2): why he is gone, and the
+  // job an interim's until the athletic director's call.
+  const gone = j.summer ? `He ${j.summer.why}.` : "He goes to the coaching market.";
+  const replace = c ? `${c.name}, ${c.record} in ${c.seasons} season${c.seasons === 1 ? "" : "s"}. ${gone}` : "Nobody: the job is open.";
+  let kv = `<span>${PG.opts.year - 1}</span><span>${esc(j.record)}${j.playoffs ? " · " + esc(j.playoffs) : ""}</span>`;
   if (st.level === "college") {
     kv += `<span>Stadium</span><span>${thousands(j.stadium)} seats</span><span>NIL budget</span><span>${j.nil ? money0(j.nil) + " a year" : "-"}</span>
       <span>Titles</span><span>${j.titles_text ? esc(j.titles_text) : j.titles ? `${j.titles} national` : "No national titles"}</span>
-      <span>You replace</span><span>${esc(replace)}</span><span>Your boss</span><span>${j.ad ? `${esc(j.ad.name)}, athletic director since ${j.ad.since}` : "The athletic director's job is open"}</span>`;
+      <span>You replace</span><span>${esc(replace)}</span><span>Your boss</span><span>${j.ad ? `${esc(j.ad.name)}, athletic director since ${j.ad.since}` : "The athletic director's job is open"}</span>
+      ${j.summer ? `<span>Your job</span><span>Interim head coach for the ${j.summer.season} season. After the regular season the athletic director decides from your season, the room and the donors whether the job is yours.</span>` : ""}`;
   } else if (st.level === "nfl") {
     kv += `<span>Super Bowls</span><span>${j.titles ? `${j.titles}, the last in ${j.last_title}` : "None yet"}</span><span>Cap room</span><span>${money(j.cap_room)} for ${esc(PG.opts.year)}</span>
       <span>You replace</span><span>${esc(replace)}</span><span>Your boss</span><span>The owner. In the NFL you are head coach and GM; ${esc(j.gm.name)} has run the personnel side since ${j.gm.since}.</span>`;
@@ -1299,7 +1303,7 @@ async function stepJob(st) {
     body,
     sum: assistant
       ? cur ? esc(role ? `${role.title} · ${cur.name}${cur.coach ? " · under " + cur.coach.name : ""}` : `${cur.name} · pick a job on the staff`) : "Pick a staff, then your job on it."
-      : cur ? esc(`${cur.name} · head coach · ${cur.expectation}`) : "Pick a job to take it.",
+      : cur ? esc(`${cur.name} · ${cur.summer ? "interim head coach" : "head coach"} · ${cur.expectation}`) : "Pick a job to take it.",
     next: "Take the job", nextOk: assistant ? !!role : !!cur,
   });
 }

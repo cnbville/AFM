@@ -250,7 +250,7 @@ pub fn likely_own_words(w: &World, i: usize, kind: PromiseKind, t: &Terms) -> St
 /// his words, the biggest cut first.
 pub fn shape_words(w: &World, i: usize, kind: PromiseKind, t: &Terms, backed: i8) -> String {
     let long = t.by == promise::By::NextSeason || kind == PromiseKind::Stay;
-    let hot = w.career.as_ref().is_some_and(|c| crate::world::staff::hot_seat::on(w, c.coach));
+    let hot = w.career.as_ref().is_some_and(|c| crate::world::staff::hot_seat::unsure(w, c.coach));
     let known = w.folk.mine.since.map_or(0, |d| d.days_to(w.today));
     let vague = t.ahead.is_none() && !t.dated && t.cond == Cond::None;
     if promise::promised_twice_known(w, i, kind) {
@@ -259,6 +259,8 @@ pub fn shape_words(w: &World, i: usize, kind: PromiseKind, t: &Terms, backed: i8
         "you backed it with a strength he knows he doesn't have".into()
     } else if t.fair == -1 {
         "the condition you put on it sounds like a setup".into()
+    } else if long && hot && w.career.as_ref().is_some_and(|c| crate::world::staff::interim::is_interim(w, c.coach)) {
+        "you're the interim, and he isn't sure you'll be here to keep it".into()
     } else if long && hot {
         "your seat is hot, and he isn't sure you'll be here to keep it".into()
     } else if vague && known < 90 && w.people[i].stage != Stage::HighSchool {
