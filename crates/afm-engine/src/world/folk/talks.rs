@@ -5137,7 +5137,7 @@ fn parent_open(w: &mut World, s: &mut Scene) {
     let complaint = fam.as_ref().map_or(claims::team_rooms::Complaint::Role, |x| x.complaint);
     s.b = complaint_code(complaint);
     let opens = if s.c == PARENT_CALL_BACK {
-        format!("You call {} back about {}.", who.to_lowercase(), player_link(w, i))
+        format!("You call {} back about {}.", crate::text::lower_first(who), player_link(w, i))
     } else {
         format!("{who} calls about {}.", player_link(w, i))
     };
