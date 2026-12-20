@@ -50,7 +50,7 @@ fn a_term_goes_to_blue_chips_and_top_transfers_from_two_pots() {
 
 #[test]
 fn he_weighs_the_guarantee_by_his_makeup() {
-    let mut w = super::legacy::seat("college");
+    let mut w = super::legacy::seat("scholarship");
     w.add_class_aged(17);
     let i = w.people.iter().position(|p| p.stage == Stage::HighSchool).expect("a recruit");
     let p = &mut w.people[i];
@@ -94,7 +94,7 @@ fn later_budgets_are_bound() {
 /// A college seat with money and a roster in two pots (as `nil.rs` builds
 /// it).
 fn college() -> (World, usize) {
-    let mut w = super::legacy::seat("college");
+    let mut w = super::legacy::seat("scholarship");
     w.today = Date::ymd(2025, 8, 1);
     for age in [15, 16, 17] {
         w.add_class_aged(age);

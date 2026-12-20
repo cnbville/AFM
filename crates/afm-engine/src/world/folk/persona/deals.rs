@@ -993,8 +993,9 @@ pub fn commit_path(w: &World, him: Them, offer: &Offer) -> Option<CommitPath> {
             }
         }
     }
-    // Money, last, when it weighs with his camp at all (the NIL era only).
-    if care[Group::Money as usize] <= 0.0 || !crate::world::ncaa::nil_era(w.year) {
+    // Money, last, when it weighs with his camp at all (the NIL era only,
+    // and never at a service academy: `ncaa::nil_open`).
+    if care[Group::Money as usize] <= 0.0 || !crate::world::ncaa::nil_open(&w.programs[j], w.year) {
         path.reachable = false;
         return Some(path);
     }

@@ -334,9 +334,12 @@ fn college(w: &World, j: usize) -> Reply {
     use afm_engine::world::data::Division;
     // FCS outside the House limit: 63 scholarships (70 before 1994) shared
     // among at most 85 players on aid (B6).
-    let fcs_shared = prog.division == Division::FCS && !whole;
+    // Division III, the service academies and the leagues without athletic
+    // aid give none (`ncaa::no_aid_words`).
+    let no_aid = ncaa::no_aid_words(prog, season);
+    let fcs_shared = prog.division == Division::FCS && !whole && no_aid.is_none();
     let aid = match prog.division {
-        Division::D3 => "none",
+        _ if no_aid.is_some() => "none",
         Division::D2 | Division::NAIA => "equivalency",
         Division::FCS if fcs_shared => "equivalency",
         _ => "heads",
@@ -379,6 +382,7 @@ fn college(w: &World, j: usize) -> Reply {
             "limit": limit,
             "signees": signees,
             "aid": aid,
+            "aidWhy": no_aid,
             "equiv": equiv,
             "onAid": if aid == "none" { 0 } else { places.aid },
             "counted": places.used,

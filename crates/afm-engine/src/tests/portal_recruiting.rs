@@ -14,7 +14,7 @@ use crate::world::{PortalEntry, Stage, World, recruiting};
 /// Your FBS program, and a good starter at another FBS program in the
 /// portal, deciding in ten days.
 fn entrant() -> (World, usize, usize) {
-    let mut w = seat("college");
+    let mut w = seat("scholarship");
     let mine = w.seat.and_then(|s| s.program).unwrap();
     w.add_class_aged(20);
     let i = enter(&mut w, mine, true);
@@ -148,7 +148,7 @@ fn his_bar_is_his_own() {
 
 #[test]
 fn a_recruit_your_offer_satisfies_commits_before_his_wave() {
-    let mut w = seat("college");
+    let mut w = seat("scholarship");
     let mine = w.seat.and_then(|s| s.program).unwrap();
     w.add_class_aged(17);
     let class = recruiting::next_class(&w);

@@ -153,7 +153,12 @@ fn a_line_on_the_trade_desk_calls_their_gm() {
 #[test]
 fn a_line_on_his_nil_promise_is_a_call_by_the_contact_rules() {
     let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, ..Default::default() });
-    let mine = w.programs.iter().position(|p| p.division == Division::FBS).unwrap();
+    // An FBS school that may pay NIL: the service academies can't.
+    let mine = w
+        .programs
+        .iter()
+        .position(|p| p.division == Division::FBS && !afm_engine::world::ncaa::service_academy(p))
+        .unwrap();
     w.start_career(&you(), Job::College(mine), 7);
     w.add_class_aged(17);
     let i = (0..w.people.len())

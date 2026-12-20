@@ -30,7 +30,16 @@ pub(crate) fn seat(level: &str) -> World {
                 .max_by_key(|&t| w.clubs[t].roster.len())
                 .unwrap(),
         ),
+        // The first FBS school (Air Force, a service academy).
         "college" => Job::College(w.programs.iter().position(|p| p.division == Division::FBS).unwrap()),
+        // The first FBS school that gives athletic scholarships and NIL
+        // money: the service academies give neither (`ncaa::aid`).
+        "scholarship" => Job::College(
+            w.programs
+                .iter()
+                .position(|p| p.division == Division::FBS && !crate::world::ncaa::service_academy(p))
+                .unwrap(),
+        ),
         _ => Job::HighSchool(w.high_schools.iter().position(|h| w.states[h.state].code == "TX").unwrap_or(0)),
     };
     w.start_career(&you(), job, 7);

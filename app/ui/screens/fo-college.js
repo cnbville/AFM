@@ -547,7 +547,7 @@ function fcPlan(x) {
   const limit = c.whole_roster
     ? `From 2025 the House settlement caps the whole roster at ${c.limit}, with no signee limit: room for ${c.room} more ${est}.`
     : `${c.yearly ? `The ${c.body} allows ${c.yearly} signees a year; ${c.signed} signed so far. ` : `The ${c.body} sets no yearly signing limit. `}${
-        c.aid === "none" ? `Division III gives no athletic aid; room for ${c.room} more ${est}.`
+        c.aid === "none" ? `${esc(c.aid_why || "Division III gives no athletic aid")}; room for ${c.room} more ${est}.`
         : c.aid === "shared" ? `${c.equiv} scholarships are shared out${c.aid_max ? ` among at most ${c.aid_max} players on aid` : ""}; room for ${c.room} more ${est}.`
         : `Your ${c.limit} scholarships leave room for ${c.room} ${est}.`}`;
   const duties = x.duties.list
@@ -904,7 +904,7 @@ screens.portal_desk = async () => {
 // desk's header (SC1).
 function fcAidTiles(sch) {
   if (!sch) return [];
-  const aid = sch.aid === "none" ? ["None", "Athletic aid (Division III)"] : [`${sch.onAid}${sch.limit ? "/" + sch.limit : ""}`, sch.aid === "equivalency" ? `On aid · ${sch.equiv} equivalencies` : "On scholarship"];
+  const aid = sch.aid === "none" ? ["None", sch.aidWhy ? "Athletic aid" : "Athletic aid (Division III)"] : [`${sch.onAid}${sch.limit ? "/" + sch.limit : ""}`, sch.aid === "equivalency" ? `On aid · ${sch.equiv} equivalencies` : "On scholarship"];
   return [aid, sch.whole ? [`${sch.places.n}/${sch.places.of}`, fcCap(sch.places.label)] : [String(sch.count.n), `On the roster · ${sch.walkOns} walk-ons`]];
 }
 screens.nil_desk = async () => {

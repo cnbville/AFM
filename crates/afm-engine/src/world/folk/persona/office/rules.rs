@@ -76,15 +76,18 @@ pub fn words(w: &World) -> Vec<String> {
     let period = crate::calendar::recruiting_period(&w.dates, w.today);
     v.push(format!("we're in a {} for recruiting", period.name()));
     let year = w.year;
-    v.push(if crate::world::ncaa::nil_era(year) {
+    let prog = &w.programs[p];
+    v.push(if crate::world::ncaa::nil_open(prog, year) {
         "players can be paid for their name, image and likeness, through the collective and their own deals".into()
+    } else if crate::world::ncaa::service_academy(prog) && crate::world::ncaa::nil_era(year) {
+        "our players are service members: federal ethics rules bar them from NIL money, and the academy pays their way"
+            .into()
     } else {
         "any payment to a recruit or his family is a violation, and so is a booster arranging one".into()
     });
-    if crate::world::ncaa::revenue_cap(w.dates.season).is_some() {
+    if crate::world::ncaa::shares_revenue(prog, w.dates.season) {
         v.push("the school shares revenue with players directly, up to the cap".into());
     }
-    let prog = &w.programs[p];
     let (limit, signees) = crate::world::ncaa::roster_limits(prog, w.dates.season);
     // A yearly signing cap only where the NCAA sets one (realism audit item
     // 13): under the House limit the roster limit is the only bound.

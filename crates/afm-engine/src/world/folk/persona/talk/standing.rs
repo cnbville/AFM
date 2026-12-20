@@ -420,7 +420,7 @@ fn aid_words(w: &World, i: usize, v: Voice) -> Option<String> {
     }
     // A service academy pays every cadet's way, football or not, for his
     // years of service after: nobody there is on a scholarship or a walk-on.
-    if crate::world::program::SERVICE_ACADEMIES.contains(&prog.real_name.as_str()) {
+    if crate::world::ncaa::aid(prog, w.dates.season) == crate::world::ncaa::Aid::Academy {
         let who = if prog.real_name == "Navy" { "midshipman" } else { "cadet" };
         return Some(format!(
             "{} a {who}: the academy pays {} way, as it pays every {who}'s, for {} years of service after, so nobody on the team is on an athletic scholarship",

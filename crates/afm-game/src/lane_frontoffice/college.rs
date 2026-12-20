@@ -664,7 +664,7 @@ fn reason(w: &World, j: usize, i: usize, rival: Option<usize>) -> String {
         if leans(PullGroup::Home) && miles_you + 150.0 < miles_them {
             return format!("Home is {miles_you:.0} miles from you: being the close school helps.");
         }
-        if ncaa::nil_era(w.year) && leans(PullGroup::Money) {
+        if ncaa::nil_open(&w.programs[j], w.year) && leans(PullGroup::Money) {
             let theirs = desk::usual_offer(w, r, p.player.id);
             let ours = desk::weighed_offer(w, j, p.player.id);
             if theirs > 1.4 * ours + 10_000.0 {
@@ -805,7 +805,8 @@ fn recruit_row(
     let s = desk::standing(p, j);
     let hs = p.hs;
     // The usual offer as you hand it out (in two pots the school's part; B18).
-    let (usual, usual_coll) = if ncaa::nil_era(w.year) { desk::usual_parts(w, j, p.player.id) } else { (0.0, 0.0) };
+    let (usual, usual_coll) =
+        if ncaa::nil_open(&w.programs[j], w.year) { desk::usual_parts(w, j, p.player.id) } else { (0.0, 0.0) };
     let next = next_step(w, p);
     let offers = views::offers_of(p).len();
     let mut v = json!({
@@ -906,13 +907,17 @@ fn class_plan(w: &World, j: usize) -> Value {
         Division::JUCO => "NJCAA",
         _ => "NCAA",
     };
+    // Division III, the service academies and the leagues without athletic
+    // aid give none (`ncaa::no_aid_words`), whatever their division.
+    let no_aid = ncaa::no_aid_words(&w.programs[j], o.sign_year);
     let aid = match div {
-        Division::D3 => "none",
+        _ if no_aid.is_some() => "none",
         Division::D2 | Division::NAIA => "shared",
         Division::FCS if !o.whole_roster => "shared",
         _ => "heads",
     };
     let equiv = match div {
+        _ if no_aid.is_some() => None,
         Division::D2 => Some(36),
         Division::NAIA => Some(24),
         Division::FCS if !o.whole_roster => Some(if o.sign_year < 1994 { 70 } else { 63 }),
@@ -923,8 +928,9 @@ fn class_plan(w: &World, j: usize) -> Value {
         "yearly": yearly,
         "body": body,
         "aid": aid,
+        "aid_why": no_aid,
         "equiv": equiv,
-        "aid_max": (div == Division::FCS && !o.whole_roster).then_some(o.limit),
+        "aid_max": (div == Division::FCS && !o.whole_roster && aid == "shared").then_some(o.limit),
         "rank": rank,
         "rank_of": of,
         "slots": o.slots,
@@ -1101,7 +1107,7 @@ fn board(w: &World, j: usize) -> Reply {
         "duties": duties(w, j),
         "rows": rows,
         "homes": homes,
-        "nil_era": ncaa::nil_era(w.year),
+        "nil_era": ncaa::nil_open(&w.programs[j], w.year),
         "budget": budget_json(w, j),
         "classes": [sign_year, sign_year + 1, sign_year + 2],
         "fresh": fresh_json(w),
@@ -1491,7 +1497,7 @@ fn file(w: &World, j: usize, args: &Value) -> Reply {
         views::eye_for(w, TeamRef::College(j), p.player.position),
         views::reader_key(w)
     ));
-    v["nil_era"] = json!(ncaa::nil_era(w.year));
+    v["nil_era"] = json!(ncaa::nil_open(&w.programs[j], w.year));
     v["board_yours"] = json!(w.front_office.owner(Duty::Board) == Owner::You);
     // Whether he can be recruited now: a player page shows your moves only then (minor bug 58).
     v["recruitable"] = json!(desk::recruitable(w, i).is_ok());
@@ -1745,8 +1751,8 @@ fn portal(w: &World, j: usize, args: &Value) -> Reply {
                 "coll": t.and_then(|t| t.nil_coll), "years": t.map_or(0, |t| t.years),
                 "contacted": t.is_some_and(|t| t.contacted.is_some()), "sits": sits,
                 "committed": t.is_some_and(|t| t.committed.is_some()),
-                "usual": if ncaa::nil_era(w.year) { pot / 40.0 } else { 0.0 },
-                "coll_usual": if ncaa::nil_era(w.year) { coll_pot / 40.0 } else { 0.0 },
+                "usual": if ncaa::nil_open(&w.programs[j], w.year) { pot / 40.0 } else { 0.0 },
+                "coll_usual": if ncaa::nil_open(&w.programs[j], w.year) { coll_pot / 40.0 } else { 0.0 },
             }),
         ));
     }
@@ -1889,7 +1895,7 @@ fn portal(w: &World, j: usize, args: &Value) -> Reply {
         "targets": targets,
         "talks": d.talks.len(),
         "yours": w.front_office.owner(Duty::Portal) == Owner::You,
-        "nil_era": ncaa::nil_era(w.year),
+        "nil_era": ncaa::nil_open(&w.programs[j], w.year),
         // Two pots from July 2025 (B18): a revenue share and a collective deal.
         "house": ncaa::two_pots(w.today),
         "budget": budget_json(w, j),
@@ -2125,8 +2131,8 @@ fn portal_file(w: &World, j: usize, args: &Value) -> Reply {
         "stand": t.filter(|t| shopping && t.offered.is_some() && t.committed.is_none()).and_then(|t| super::stand::panel(w, j, i, t)),
         "bar": meter.map(|m| { let (w2, tone) = bar_words(m); json!({ "m": (m * 100.0).round() / 100.0, "words": w2, "tone": tone }) }),
         "offered": t.is_some_and(|t| t.offered.is_some()), "nil": t.and_then(|t| t.nil), "coll": t.and_then(|t| t.nil_coll), "years": t.map_or(0, |t| t.years),
-        "usual": if ncaa::nil_era(w.year) { pot_total / 40.0 } else { 0.0 },
-        "coll_usual": if ncaa::nil_era(w.year) { coll_pot / 40.0 } else { 0.0 },
+        "usual": if ncaa::nil_open(&w.programs[j], w.year) { pot_total / 40.0 } else { 0.0 },
+        "coll_usual": if ncaa::nil_open(&w.programs[j], w.year) { coll_pot / 40.0 } else { 0.0 },
         "answer": desk::reaction(w, id, desk::MoneyKind::Portal).map(answer_json),
         "committed": t.and_then(|t| t.committed).map(day_text),
         "promise": t.and_then(|t| t.promise).map(|x| json!({ "words": promise_words(x.0), "date": day_text(x.1) })),
@@ -2135,7 +2141,7 @@ fn portal_file(w: &World, j: usize, args: &Value) -> Reply {
         "talks": talks, "visits": visits, "options": options,
         // What pulls him, as his file reads it (talk facts lane L7).
         "pulls": super::pulls::section(w, i),
-        "nil_era": ncaa::nil_era(w.year), "two_pots": ncaa::two_pots(today), "budget": budget_json(w, j),
+        "nil_era": ncaa::nil_open(&w.programs[j], w.year), "two_pots": ncaa::two_pots(today), "budget": budget_json(w, j),
         "portal_yours": w.front_office.owner(Duty::Portal) == Owner::You,
         // Your own film session on him (minor bug 353), as on a recruit's
         // file: its hours, or why not today, and whose tape it is.

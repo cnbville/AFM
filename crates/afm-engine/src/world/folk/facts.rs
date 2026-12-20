@@ -291,7 +291,9 @@ pub fn money_words(w: &World, team: Team) -> Vec<(String, String)> {
             if w.year >= 2021 {
                 v.push((
                     "NIL collective".into(),
-                    if prog.collective.budget > 0.0 {
+                    if !crate::world::ncaa::nil_open(prog, w.year) {
+                        "none: the players are service members, barred from NIL money".into()
+                    } else if prog.collective.budget > 0.0 {
                         format!("{} to spend on players this offseason", m(prog.collective.budget))
                     } else {
                         "next to nothing this offseason".into()

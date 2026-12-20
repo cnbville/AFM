@@ -2800,6 +2800,7 @@ pub fn set_promise(w: &mut World, id: u32, nil: Option<f64>, coll: Option<f64>) 
     if !ncaa::nil_era(w.today.year()) && !(w.today >= Date::ymd(ncaa::NIL_START, 7, 1)) {
         return Err("NIL deals are allowed from 1 July 2021.".into());
     }
+    academy_nil(w, j)?;
     let i = super::index_of(w, id).ok_or("No such player.")?;
     // Only your budget limits the numbers (minor bug 61).
     if nil.is_some_and(|x| x < 0.0) || coll.is_some_and(|x| x < 0.0) {
@@ -3299,6 +3300,10 @@ pub(crate) fn fit(left: f64, unlimited: bool, rows: &[(Priced, f64, f64)]) -> Ve
 /// a year (in two pots; before, one deal), each left as it is when None.
 /// The deal stands every money year until you change it (`fill_deals`).
 pub fn set_deal(w: &mut World, id: u32, school: Option<f64>, coll: Option<f64>) -> Result<String, String> {
+    // A service academy makes no deals at all (`academy_nil`).
+    if let Some(j) = super::program(w) {
+        academy_nil(w, j)?;
+    }
     // A man out of eligibility has no payday to set: a $0 is what he has
     // already, and nobody answers it.
     if let Some(text) = no_payday(w, id, school, coll)? {
@@ -3394,12 +3399,23 @@ fn no_payday(w: &mut World, id: u32, school: Option<f64>, coll: Option<f64>) -> 
     Ok(Some(format!("{name} has no eligibility left: he is off the payroll, and his money is free for your recruits.")))
 }
 
+/// A service academy's players are service members, barred from NIL money
+/// by the federal ethics rules (`ncaa::nil_open`), so your desk there
+/// makes no deals.
+fn academy_nil(w: &World, j: usize) -> Result<(), String> {
+    if ncaa::service_academy(&w.programs[j]) {
+        return Err("Your players are service members: federal ethics rules bar them from NIL money.".into());
+    }
+    Ok(())
+}
+
 /// Sets one deal: (program, his index).
 fn put_deal(w: &mut World, id: u32, school: Option<f64>, coll: Option<f64>) -> Result<(usize, usize), String> {
     let j = super::program(w).ok_or("You have no college job.")?;
     if !ncaa::nil_era(w.today.year()) && w.today < Date::ymd(ncaa::NIL_START, 6, 1) {
         return Err("NIL deals are allowed from 1 July 2021.".into());
     }
+    academy_nil(w, j)?;
     let i = super::index_of(w, id).ok_or("No such player.")?;
     if w.people[i].college != Some(j) || w.people[i].stage != Stage::College {
         return Err("He isn't on your roster.".into());
@@ -3890,6 +3906,9 @@ pub fn portal_offer(w: &mut World, id: u32, nil: Option<f64>, coll: Option<f64>)
     if (nil.is_some() || coll.is_some()) && !ncaa::nil_era(w.today.year()) {
         return Err("NIL deals are allowed from 1 July 2021.".into());
     }
+    if nil.is_some() || coll.is_some() {
+        academy_nil(w, j)?;
+    }
     let two = ncaa::two_pots(w.today);
     if coll.is_some() && !two {
         return Err("Before 1 July 2025 the collective's money is one pot: offer one number.".into());
@@ -4080,14 +4099,18 @@ pub fn cut_words(w: &World, id: u32) -> Result<String, String> {
     let limit = ncaa::roster_limits(prog, season).0;
     let whole = ncaa::whole_roster_limit(prog, season);
     let counts = rec::takes_a_place(p, whole, season);
-    let aid = if p.walk_on {
-        "He's a walk-on, with no scholarship to settle."
-    } else if prog.division == Division::D3 {
-        "Division III gives no athletic aid, so there's no scholarship to settle."
+    let none = ncaa::no_aid_words(prog, season);
+    let aid = if ncaa::aid(prog, season) == ncaa::Aid::Academy {
+        "The academy still pays his way: he stays at the academy, on the team or off it.".to_string()
+    } else if let Some(why) = none {
+        format!("{why}, so there's no scholarship to settle.")
+    } else if p.walk_on {
+        "He's a walk-on, with no scholarship to settle.".to_string()
     } else if ncaa::aid_kept(prog, season) {
         "His scholarship is guaranteed (the power conferences' 2015 rule): he keeps it while he stays in school."
+            .to_string()
     } else {
-        "You won't renew his scholarship: it ends with this school year."
+        "You won't renew his scholarship: it ends with this school year.".to_string()
     };
     let place = if !counts {
         String::new()
@@ -4775,7 +4798,8 @@ mod tests {
         for age in [17, 16, 15] {
             w.add_class_aged(age);
         }
-        let j = w.programs.iter().position(|p| p.division == Division::FBS).unwrap();
+        // A scholarship school: the service academies give none.
+        let j = w.programs.iter().position(|p| p.division == Division::FBS && !ncaa::service_academy(p)).unwrap();
         if career {
             w.start_career(&you(), Job::College(j), 7);
         }
@@ -5085,7 +5109,10 @@ mod tests {
     fn scholarships_are_guaranteed_at_power_programs_from_2015() {
         let (w, _) = world(false);
         let fbs = |power: bool| {
-            w.programs.iter().find(|p| p.division == Division::FBS && p.power_conference(2015) == power).unwrap()
+            w.programs
+                .iter()
+                .find(|p| p.division == Division::FBS && p.power_conference(2015) == power && !ncaa::service_academy(p))
+                .unwrap()
         };
         assert!(!ncaa::aid_kept(fbs(true), 2014) && ncaa::aid_kept(fbs(true), 2015));
         assert!(!ncaa::aid_kept(fbs(false), 2015));

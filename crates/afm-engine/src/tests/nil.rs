@@ -16,7 +16,7 @@ use crate::world::{Stage, World, ncaa};
 /// back to college). The seat's world sits early in 2025, before the House
 /// settlement; `house` moves it to August, with two pots.
 fn college(house: bool) -> (World, usize) {
-    let mut w = seat("college");
+    let mut w = seat("scholarship");
     assert!(!ncaa::two_pots(w.today), "{:?}", w.today);
     if house {
         w.today = Date::ymd(2025, 8, 1);
@@ -1385,7 +1385,7 @@ fn kept_medians_are_fresh() {
     use crate::player::{Level, PlayingTime as R};
     use crate::world::folk::Team;
     let bits = |m: &rec::Medians| m.iter().flatten().map(|x| x.to_bits()).collect::<Vec<_>>();
-    let mut w = seat("college");
+    let mut w = seat("scholarship");
     let j = crate::world::front_office::program(&w).expect("a college seat");
     // Starters with a college season on file, so the medians have bars.
     for (k, p) in w.people.iter_mut().filter(|p| p.stage == Stage::Pro).take(40).enumerate() {
@@ -1403,7 +1403,7 @@ fn kept_medians_are_fresh() {
     assert!(first.iter().any(|&b| !f64::from_bits(b).is_nan()), "the planted starters set bars");
     // Another world on the same thread reads its own medians while this
     // one is held.
-    let other = seat("college");
+    let other = seat("scholarship");
     {
         let _kept = rec::NilKept::new(&w);
         assert_eq!(bits(&rec::nil_medians(&other)), bits(&rec::fresh_medians(&other)));
@@ -1456,7 +1456,7 @@ fn kept_medians_are_fresh() {
 fn screen_reads_are_fresh() {
     use crate::player::{Level, PlayingTime as R};
     let bits = |m: &rec::Medians| m.iter().flatten().map(|x| x.to_bits()).collect::<Vec<_>>();
-    let mut w = seat("college");
+    let mut w = seat("scholarship");
     let j = crate::world::front_office::program(&w).expect("a college seat");
     for (k, p) in w.people.iter_mut().filter(|p| p.stage == Stage::Pro).take(40).enumerate() {
         let play = 50.0 + (k % 9) as f64 * 3.0;

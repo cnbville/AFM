@@ -71,11 +71,16 @@ fn world_at(pick: impl Fn(&str) -> bool) -> (World, u32) {
 }
 
 fn game(name: &str) -> (Game, Arc<Fake>, u32) {
+    game_at(name, |_| true)
+}
+
+/// The same at the first FBS program `pick` takes.
+fn game_at(name: &str, pick: impl Fn(&str) -> bool) -> (Game, Arc<Fake>, u32) {
     let p: PathBuf = std::env::temp_dir().join(format!("afm-mind-mt2-{}-{name}", std::process::id()));
     let _ = std::fs::remove_dir_all(&p);
     std::fs::create_dir_all(&p).unwrap();
     let mut g = Game::new(p);
-    let (w, him) = world();
+    let (w, him) = world_at(pick);
     g.world = Some(w);
     let f = Arc::new(Fake::new());
     g.ai.use_fake(f.clone());
@@ -265,7 +270,8 @@ fn walk_on(g: &mut Game, him: u32, yes: bool) {
 
 #[test]
 fn a_scholarship_said_on_your_word_is_given_after_one_confirm() {
-    let (mut g, f, him) = game("scholarship");
+    // A scholarship school: the service academies give none.
+    let (mut g, f, him) = game_at("scholarship", |n| !afm_engine::world::program::SERVICE_ACADEMIES.contains(&n));
     walk_on(&mut g, him, true);
     let id = talk(&mut g, him);
     let line = "You've earned it. I'm putting you on scholarship, starting this term.";

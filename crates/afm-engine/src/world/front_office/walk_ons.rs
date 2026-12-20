@@ -84,12 +84,11 @@ pub fn squad_room(w: &World, j: usize) -> (usize, usize, bool) {
 /// none. Under the House limit every place can carry aid.
 pub fn aid_room(w: &World, j: usize) -> Result<(usize, usize), String> {
     let prog = &w.programs[j];
-    if prog.division == Division::D3 {
-        return Err("Division III gives no athletic aid.".into());
-    }
     let season = w.dates.season;
-    if ncaa::aid(prog, season) != ncaa::Aid::Athletic {
-        return Err(format!("{} gives no athletic scholarships.", prog.real_name));
+    // Division III, the service academies and the leagues without athletic
+    // aid (`ncaa::aid`) have none to give.
+    if let Some(why) = ncaa::no_aid_words(prog, season) {
+        return Err(format!("{why}."));
     }
     let p = crate::world::counts::places_used(w, j, season);
     Ok((p.aid, p.limit))
