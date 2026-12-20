@@ -8,8 +8,16 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
-## 0.2.1060 (20 Dec, shipped): player talks: no negotiation brief when nothing is on the line (PR #1217), walk-ons know they're walk-ons in every talk (PR #1216), let recruits negotiate a commit live (PR #1218), and 2 more
-**TLDR:** 5 changes ship together. Your players talk to you like people in an ordinary one-on-one: a hello gets a hello, not a question about where they stand. Your walk-ons know they pay their own way, so putting one on scholarship lands the way it should. Plus 3 more below.
+## 0.2.1060 (20 Dec, shipped): player talks on the mind: what you say you're doing about him runs after one confirm (PR #1219)
+**TLDR:** Tell a player in a one-on-one that you're putting him on scholarship, or starting him on a project, and the game now offers to do it right there.
+- Saying you're doing something for a player (a scholarship for a walk-on, a project, a focus, a position move, a redshirt) brings one confirm card in the talk. (PR #1219)
+- Confirm it and it's done, and he hears that you followed through. (PR #1219)
+- Turn it down and your word to him still stands. (PR #1219)
+- If it can't be done today, you're told why, and so is he. (PR #1219)
+- Look at: a one-on-one with a walk-on. Tell him he's earned a scholarship. (PR #1219)
+
+## 0.2.1059 (20 Dec, shipped): player talks: no negotiation brief when nothing is on the line (PR #1217), walk-ons know they're walk-ons in every talk (PR #1216), let recruits negotiate a commit live (PR #1218), and 1 more
+**TLDR:** 4 changes ship together. Your players talk to you like people in an ordinary one-on-one: a hello gets a hello, not a question about where they stand. Your walk-ons know they pay their own way, so putting one on scholarship lands the way it should. Plus 2 more below.
 - Player talks: no negotiation brief when nothing is on the line (PR #1217): Your players talk to you like people in an ordinary one-on-one: a hello gets a hello, not a question about where they stand.
 - Small talk stays small talk until you bring up football. (PR #1217)
 - A player only presses about his role when it is really in play, like a transfer window or being told he's out of the plans. (PR #1217)
@@ -28,11 +36,6 @@ The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-wri
 - A walk-on paying his own way lists a scholarship among what he's after, more so when money is tight at home. (PR #1220)
 - He rarely asks for one himself; a bold one, or one who has played his way into the two-deep, asks more often, never every talk. (PR #1220)
 - Promising him a scholarship lands on what he really wants. (PR #1220)
-- Player talks on the mind: what you say you're doing about him runs after one confirm (PR #1219): Tell a player in a one-on-one that you're putting him on scholarship, or starting him on a project, and the game now offers to do it right there.
-- Saying you're doing something for a player (a scholarship for a walk-on, a project, a focus, a position move, a redshirt) brings one confirm card in the talk. (PR #1219)
-- Confirm it and it's done, and he hears that you followed through. (PR #1219)
-- Turn it down and your word to him still stands. (PR #1219)
-- If it can't be done today, you're told why, and so is he. (PR #1219)
 - Look at: a first one-on-one with one of your players in the offseason. (PR #1217) a one-on-one with one of your walk-ons where you bring up a scholarship. (PR #1216) offer a recruit money in a talk, then ask him what it would take to commit. (PR #1218)
 
 ## 0.2.1055 (20 Dec, shipped): open Ground on 16 January for July college head coaches with an animated staff map (PR #1213), add the animated Depth Chart to AFM’s squad boards and private plans (PR #1212), summer start SS2, first part: the staff you inherit, the window by the rule of its day, AI summer exits (PR #1208)

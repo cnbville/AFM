@@ -17,7 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
-    v: "0.2.1060", date: "20 Dec", title: "Player talks on the mind: what you say you're doing about him runs after one confirm and 4 more",
+    v: "0.2.1060", date: "20 Dec", title: "Player talks on the mind: what you say you're doing about him runs after one confirm",
+    notes: [
+      "Tell a player in a one-on-one that you're putting him on scholarship, or starting him on a project, and the game now offers to do it right there.",
+      "Saying you're doing something for a player (a scholarship for a walk-on, a project, a focus, a position move, a redshirt) brings one confirm card in the talk.",
+      "Confirm it and it's done, and he hears that you followed through.",
+      "Turn it down and your word to him still stands.",
+      "If it can't be done today, you're told why, and so is he.",
+    ],
+  },
+  {
+    v: "0.2.1059", date: "20 Dec", title: "Walk-ons want a scholarship and rarely ask for one and 3 more",
     notes: [
       "Your players talk to you like people in an ordinary one-on-one: a hello gets a hello, not a question about where they stand.",
       "Small talk stays small talk until you bring up football.",
