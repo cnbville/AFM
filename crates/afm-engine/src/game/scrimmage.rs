@@ -8805,6 +8805,27 @@ const FINISH_MARK: f64 = 60.0;
 const FINISH_OWN: f64 = 0.5;
 const BEND_REACH: f64 = 0.2;
 const ARM_REACH: f64 = 0.18;
+/// A rusher still on his block sacks the passer once he is past the
+/// blocker's shoulder (`THROUGH_W` of the rep's way to the shed), and only
+/// as far as he has won the rep: his reach (the base 1.2 yards, his finish
+/// and an edge's arm stab) grows from nothing there to all of it at the
+/// shed (`through_reach`), the blocker's hands still on him taking the
+/// rest. He had all of it from the threshold on, which mattered little
+/// while a won rep went at the passer at the pocket's give from 4 yards
+/// away (12% of edges' sacks came through a block, 2026-11-25). The race up
+/// the arc (lane D1) carries a winning pair to the passer's shoulder, so by
+/// 2026-12-20 39% of edges' sacks came through a block (48% of the 15 best
+/// rushers', 64% of edges over 295 lb, half of those on the long-armed
+/// stab), and the best rushers ran far up the sack ladder (NFL test league,
+/// the best season a year 37.6, real 19.4). With the reach by the rep 11%
+/// come through a block. Proposed, not confirmed.
+const THROUGH_W: f64 = 0.45;
+
+/// The share of his reach a man through his block has (`THROUGH_W`).
+fn through_reach(w: f64) -> f64 {
+    clamp((w - THROUGH_W) / (1.0 - THROUGH_W), 0.0, 1.0)
+}
+
 /// How far from the quarterback a second rusher, free or winning his
 /// block, shares the sack, in yards (bug 358). Real 10.8% of NFL sacks
 /// are shared (PFR 2018-25); 2.25 gives 10.8% on seeds 86-95, and the
@@ -8938,12 +8959,15 @@ fn sack_check(sim: &mut Sim, qb: usize, ps: &mut Pass, los: f64) {
         clamp(BEND_REACH * (a.a(Attr::Flexibility) - typ) / 10.0, -0.3, 0.6)
     };
     let arm_reach = |d: usize| edge_arm_reach(sim, d);
-    // (Within his reach on the square, `sq_lt`: the same answer for any
-    // reach.)
+    // A man through his block reaches only as far as he has won it
+    // (`THROUGH_W`, `through_reach`). (Within his reach on the square,
+    // `sq_lt`: the same answer for any reach.)
     let through = |d: usize| {
         let a = &sim.agents[d];
-        a.engaged.is_some_and(|k| sim.eng[k].pass && sim.eng[k].w > 0.45)
-            && sq_lt(a.pos.dist_sq(me), 1.2 + arm_reach(d) + finish(d))
+        a.engaged.is_some_and(|k| {
+            let e = &sim.eng[k];
+            e.pass && e.w > THROUGH_W && sq_lt(a.pos.dist_sq(me), through_reach(e.w) * (1.2 + arm_reach(d) + finish(d)))
+        })
     };
     let qv = sim.agents[qb].vel;
     // Closest approach over the last tick, as with tackles. It is worked
