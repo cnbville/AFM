@@ -43,7 +43,7 @@ fn hire(k: usize) -> Hire {
 /// the portal open, and the high schoolers nobody of yours has looked at
 /// (to make college players of) with the other FBS programs.
 pub(super) fn world(staff: usize) -> (World, usize, Vec<usize>, Vec<usize>) {
-    let mut w = seat("college");
+    let mut w = seat("scholarship");
     let mine = w.seat.and_then(|s| s.program).unwrap();
     w.add_class_aged(20);
     // Nobody at kicker for you, on the roster or coming.
@@ -401,7 +401,7 @@ fn measure_the_portal_tape_through_january() {
 /// recruitment, an earlier tape), else by the public's.
 #[test]
 fn the_tape_goes_by_your_staffs_read_where_it_has_one() {
-    let mut w = seat("college");
+    let mut w = seat("scholarship");
     let mine = w.seat.and_then(|s| s.program).unwrap();
     let i = (0..w.people.len())
         .find(|&i| !w.scouting.dept.looks.contains_key(&w.people[i].player.id))

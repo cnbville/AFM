@@ -1900,6 +1900,9 @@ fn portal(w: &World, j: usize, args: &Value) -> Reply {
         "house": ncaa::two_pots(w.today),
         "budget": budget_json(w, j),
         "duties": duties(w, j),
+        // A service academy takes no transfers: the screen says why its
+        // portal has nobody for you.
+        "closed": (!ncaa::takes_transfers(&w.programs[j])).then_some(desk::NO_TRANSFERS),
     }))
 }
 
