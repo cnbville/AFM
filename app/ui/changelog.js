@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1062", date: "20 Dec", title: "Stop treating the service academies as scholarship schools and 1 more",
+    notes: [
+      "Your players now know their own numbers and your record when you talk to them, so a true argument lands and a padded one gets called out.",
+      "Tell a player what he did this season and he knows whether you're right.",
+      "Inflate his numbers and he'll correct you, and trust you a little less.",
+      "He knows your team's record, its titles and its draft picks, and how young players have been used at his spot.",
+      "He can now quote his own stats back to you.",
+      "Army, Navy and Air Force now work like the real academies: the academy pays every cadet's way, so there are no football scholarships, no NIL deals and no revenue sharing there.",
+    ],
+  },
+  {
     v: "0.2.1060", date: "20 Dec", title: "Player talks on the mind: what you say you're doing about him runs after one confirm",
     notes: [
       "Tell a player in a one-on-one that you're putting him on scholarship, or starting him on a project, and the game now offers to do it right there.",
