@@ -159,7 +159,6 @@ fn recruits_weigh_the_service_years_after_an_academy() {
     assert!(ncaa::no_aid_words(navy, 2026).unwrap().contains("5 years of service"));
 }
 
-<<<<<<< HEAD
 /// Only a boy who has applied can sign with an academy: a nomination, the
 /// medical exam and the fitness test. Most boys with no call to serve never
 /// start the file; most of those drawn to serve do. Every other school can
@@ -188,7 +187,8 @@ fn an_academy_admits_only_boys_who_apply() {
         assert_eq!(can_admit(navy, p), academy_applicant(p));
         assert!(can_admit(other, p));
     }
-=======
+}
+
 /// A new college player at `prog`, his own person in the world.
 fn cadet(w: &mut World, prog: usize) -> usize {
     let mut p = w.people[0].clone();
@@ -278,5 +278,4 @@ fn reserve_places_go_in_pick_order() {
     let ohio = find(&w, "Ohio State");
     let other = cadet(&mut w, ohio);
     assert_eq!(crate::world::ncaa::service_years(&w, men.iter().copied(), other, 2024), 0);
->>>>>>> origin/main
 }
