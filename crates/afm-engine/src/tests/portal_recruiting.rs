@@ -610,24 +610,48 @@ fn the_service_academies_take_no_transfers() {
     assert!(w.programs.iter().filter(|p| !ncaa::service_academy(p)).all(ncaa::takes_transfers));
     // Several entrants, so a good one has suitors.
     let entrants: Vec<usize> = (0..6).map(|_| enter(&mut w, mine, true)).collect();
-    let mut wanted = 0;
+    // Each placed with a friend at Army and at a scholarship school (C16),
+    // a tie that skips a staff's depth read: only the door can stop it.
+    let army = academies.iter().copied().find(|&j| w.programs[j].real_name == "Army").unwrap();
+    let other = (0..w.programs.len())
+        .find(|&j| {
+            w.programs[j].division == Division::FBS
+                && ncaa::takes_transfers(&w.programs[j])
+                && entrants.iter().all(|&i| w.people[i].college != Some(j))
+        })
+        .unwrap();
+    let today = w.today;
+    for &i in &entrants {
+        let player = w.people[i].player.id;
+        for to in [army, other] {
+            w.folk.backchannel.placed.push(crate::world::folk::backchannel::Placed {
+                player,
+                to,
+                bond: 0.3,
+                made: today,
+            });
+        }
+    }
     for &i in &entrants {
         let race = recruiting::portal_race(&w, i);
-        wanted += race.len();
+        assert!(race.iter().any(|r| r.0 == other), "the scholarship school is in his race: {race:?}");
         assert!(race.iter().all(|r| !academies.contains(&r.0)), "an academy in a transfer's race: {race:?}");
     }
-    assert!(wanted > 0, "the entrants have suitors elsewhere");
     let id = w.people[entrants[0]].player.id;
     let no = |r: Result<String, String>| r.expect_err("an academy takes no transfers") == desk::NO_TRANSFERS;
     assert!(no(desk::portal_offer(&mut w, id, None, None)));
     assert!(no(portal::call(&mut w, id).map(|_| String::new())));
     assert!(w.front_office.college.portal.iter().all(|t| t.id != id), "no target was added");
     // A quiet word to a man not in the portal moves nothing.
-    let k = (0..w.people.len())
-        .find(|&k| {
-            w.people[k].stage == Stage::College && w.people[k].cal.portal.is_none() && w.people[k].college != Some(mine)
-        })
-        .unwrap();
+    let k = (0..w.people.len()).find(|&k| w.people[k].stage == Stage::HighSchool).unwrap();
+    {
+        let year = w.year;
+        let p = &mut w.people[k];
+        p.stage = Stage::College;
+        p.college = Some(other);
+        p.class_of = year - 2;
+        p.cal.lean = 0.05;
+    }
     let lean = w.people[k].cal.lean;
     let kid = w.people[k].player.id;
     assert!(no(desk::portal_contact(&mut w, kid)));
