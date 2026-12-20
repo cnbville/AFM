@@ -950,7 +950,16 @@ screens.nil_desk = async () => {
   const k1 = (v) => (v ? Math.round(v / 1000) : "");
   const box = (r, key, v) => `<label class="fc-moneyin small">$<input type="number" min="0" step="5" value="${k1(v)}" data-was="${k1(v)}" placeholder="none" data-fcin="${key}" data-id="${r.id}">k</label>`;
   // Nothing is sent while you type (Cain, 2026-11-08): Set, or Enter, sends the row.
-  const setBtn = (r) => `<button class="st-btn small primary fc-save" data-fc="dealset" data-id="${r.id}" data-fcsave hidden>Set</button>`;
+  const setBtn = (r) => `<button class="st-btn small primary fc-save" data-fc="dealset" data-id="${r.id}"${r.quiet && !r.quiet.told ? ' data-quiet="1"' : ""} data-fcsave hidden>Set</button>`;
+  // A quiet cut (summer start, section 9): next July's deal cut on your
+  // books today, kept from him until his season is over.
+  const quietCell = (r) => {
+    const q = r.quiet;
+    if (r.off || r.through) return '<span class="muted">-</span>';
+    if (q && q.told) return `<span class="st-pill ${q.leaked ? "fc-bad" : ""}" title="${esc(q.leaked ? "He heard it from someone else before your staff told him" : "He knows his deal for next year")}">${q.leaked ? "Heard early" : "Told"} ${esc(q.told)}</span>`;
+    if (q) return `<span class="fc-rowacts"><span class="st-pill gold" title="${esc(`He still thinks he makes ${money(q.was)}. ${q.myself ? "You tell him" : "His position coach tells him"} on ${q.on}.`)}">Tells him ${esc(q.on)}</span><button class="st-btn small glass" data-fc="quietme" data-id="${r.id}" data-on="${q.myself ? 0 : 1}">${q.myself ? "Let his coach tell him" : "Tell him myself"}</button><button class="st-btn small glass" data-fc="quietoff" data-id="${r.id}">Take off</button></span>`;
+    return pays(r) > 0 ? `<button class="st-btn small glass" data-fc="dealquiet" data-id="${r.id}" title="Cut his deal for next July on your books today, to the numbers in his boxes (blank or unchanged is $0), and tell him when your season is over">Cut quietly</button>` : '<span class="muted">-</span>';
+  };
   const going = (v) => (v ? `<span class="muted">${money(v)}</span>` : '<span class="muted">-</span>');
   const cols = [
     { k: "name", t: "Player", l: true, f: (r) => `${playerLink(r.id, r.name)}${r.inherited ? ' <span class="st-pill" title="The old staff\'s deal: it stands until you set your own number">Old staff\'s</span>' : ""}` },
@@ -976,6 +985,7 @@ screens.nil_desk = async () => {
     ...(two
       ? [{ k: "term", t: "Guaranteed", l: true, div: true, tip: "A multi-year deal: its money a year is his through that money year, you can raise it but not lower it, and if he transfers the new school pays you half of what is left. Pick years to offer him one on what he has now.", v: (r) => r.through || 0, f: (r) => (r.off ? '<span class="muted">-</span>' : r.through ? `<span class="st-pill good" title="${esc(`${money(r.guaranteed)} a year guaranteed`)}">Through ${r.through}-${String(r.through + 1).slice(2)}</span>` : fcTerm(r.id, 1, "Offer him a multi-year deal on the deal he has now")) }]
       : []),
+    { k: "quiet", t: "Quiet cut", l: true, div: true, tip: "Cut his deal for next July on your books today and tell him when your season is over, no later than a week before the winter window. He still thinks he makes his old deal until then; your staff who know may let it slip", v: (r) => (r.quiet ? (r.quiet.told ? 1 : 2) : 0), f: quietCell },
     { k: "answer", t: "His answer", l: true, div: true, tip: "His first word on the numbers you set", v: (r) => (r.answer ? r.answer.word : ""), f: (r) => (r.answer ? `<span class="st-pill ${FC_MOOD_TONE[r.answer.mood] || ""}" title="${esc(r.answer.text)}">${esc(r.answer.word)}</span>` : '<span class="muted">-</span>') },
   ];
   const groups = [
@@ -984,6 +994,7 @@ screens.nil_desk = async () => {
     { t: two ? "Revenue share" : "Your deal", who: two ? "you set it, the school pays" : "you set it, the collective pays", span: 2, div: true },
     ...(two ? [{ t: "Collective deal", who: "you set it, boosters pay, NIL Go reviews", span: 3, div: true }] : []),
     ...(two ? [{ t: "Term", span: 1, div: true }] : []),
+    { t: "Quiet cut", span: 1, div: true },
     { t: "His answer", span: 1, div: true },
   ];
   const parts = (p) => (two && p.coll ? ` <small class="sub">${money(p.school || 0)} + ${money(p.coll)} collective</small>` : "");
@@ -1004,7 +1015,7 @@ screens.nil_desk = async () => {
       <div class="fc-nilcard"><b>His own deals · for reference</b><span>Brand and ad money he earns himself. Not money you pay.</span></div></div>`;
   const buttons = `<div class="fc-acts"><button class="st-btn small glass" data-fc="nilusual">Fill blanks with the roster split</button><button class="st-btn small glass" data-fc="nilclear">Clear every deal</button></div>`;
   const old = x.rows.filter((r) => r.inherited).length;
-  const deal = `<p class="sub">${old ? `${fcPlural(old, "deal")} marked Old staff's ${old === 1 ? "is" : "are"} the old staff's: each player kept his market price or last year's pay, the higher, where it tops the roster split, and the rest are on the split. ` : ""}Every deal stands from one money year to the next until you change it, in thousands a year. A blank box pays nothing, and nobody who joins later gets money you didn't set. The roster split beside each box is only a guide; the market price is what a rival would pay to take him. Type a number and press Set or Enter. A player paid well under his worth hears about it, and the portal is a phone call away; each answers when you set his number. ${m(set)} set in all.</p>`;
+  const deal = `<p class="sub">${old ? `${fcPlural(old, "deal")} marked Old staff's ${old === 1 ? "is" : "are"} the old staff's: each player kept his market price or last year's pay, the higher, where it tops the roster split, and the rest are on the split. ` : ""}Every deal stands from one money year to the next until you change it, in thousands a year. A blank box pays nothing, and nobody who joins later gets money you didn't set. The roster split beside each box is only a guide; the market price is what a rival would pay to take him. Type a number and press Set or Enter. A player paid well under his worth hears about it, and the portal is a phone call away; each answers when you set his number. Cut quietly takes the money off your books today and tells him when your season is over. ${m(set)} set in all.</p>`;
   return `<div class="film">${fcHero({ label: `${teamLink(x.team)} · Money`, title: "NIL", line: `<span>${two ? "Revenue sharing and the collective" : "The collective"}${x.big_booster ? " · a big booster behind it" : ""}</span>`, sub: esc(x.trend_line), panel })}
   <div class="pad fc-pad">
     <div class="fc-bar"><div class="st-label">The roster's deals</div>${fcGoto([["roster", "Squad"], ["portal_desk", "Transfer portal"], ["recruit_board", "Recruiting board"], ["depth", "Depth chart"]])}</div>
@@ -1238,9 +1249,30 @@ document.addEventListener(
             const i = row.querySelector(`[data-fcin="${key}"]`);
             if (i && i.value !== i.dataset.was) a[arg] = i.value === "" ? 0 : Math.max(0, Number(i.value)) * 1000;
           }
-          if (a.amount != null || a.coll != null) await fcDo("nil_set", a);
+          // A quiet plan's boxes change the plan, both pots as they read.
+          if (d.quiet === "1") {
+            for (const [key, arg] of [["deal", "amount"], ["dcoll", "coll"]]) {
+              const i = row.querySelector(`[data-fcin="${key}"]`);
+              if (i) a[arg] = i.value === "" ? 0 : Math.max(0, Number(i.value)) * 1000;
+            }
+            await fcDo("nil_quiet", a);
+          } else if (a.amount != null || a.coll != null) await fcDo("nil_set", a);
           break;
         }
+        case "dealquiet": {
+          // The row's boxes you changed are the plan's numbers; the rest go to $0.
+          const row = el.closest("tr");
+          if (!row) break;
+          const a = { id };
+          for (const [key, arg] of [["deal", "amount"], ["dcoll", "coll"]]) {
+            const i = row.querySelector(`[data-fcin="${key}"]`);
+            if (i) a[arg] = i.value !== i.dataset.was && i.value !== "" ? Math.max(0, Number(i.value)) * 1000 : 0;
+          }
+          await fcDo("nil_quiet", a);
+          break;
+        }
+        case "quietme": await fcDo("nil_quiet", { id, myself: d.on === "1" }); break;
+        case "quietoff": await fcDo("nil_quiet_off", { id }); break;
         case "nilusual": await fcDo("nil_usual", {}); break;
         case "woaward": await fcDo("college_scholarship", { id }); break;
         case "wohold": await fcDo("tryout_hold", {}); break;

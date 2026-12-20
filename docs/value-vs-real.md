@@ -122,22 +122,38 @@ What an inch, 10 pounds or 0.1 s of forty is worth, points a game at the NFL. Th
 
 | What | Engine | Real | What moves in real play |
 | --- | --- | --- | --- |
-| A quarterback 0.1 s faster | -0.06 | +0.03 | scrambles +0.23, sacks -0.22; designed runs not split by speed |
-| A back 0.1 s faster | +0.40 | +0.10 | 0.13 yards a carry over expected (+0.18 at a designed run's yard) |
-| A back 10 lb heavier | -0.04 | -0.05 | +0.06 yards a carry after contact, -0.12 before it |
-| A slot receiver 10 lb heavier | -0.16 | -0.01 | yards after the catch about the same |
-| A corner 10 lb heavier | -0.12 | -0.01 | yards a target about the same, fewer missed tackles |
+| A quarterback 0.1 s faster | +0.08 | +0.03 | scrambles +0.25, sacks -0.22; designed runs not split by speed |
+| A back 0.1 s faster | +0.43 | +0.10 | 0.13 yards a carry over expected (+0.18 at a designed run's yard) |
+| A corner 0.1 s faster | +0.47 | +0.01 | yards a target about the same; the throws a faster corner takes away are not charted |
+| A back 10 lb heavier | -0.06 | -0.05 | +0.06 yards a carry after contact, -0.12 before it |
+| A slot receiver 10 lb heavier | -0.15 | -0.01 | yards after the catch about the same |
+| A corner 10 lb heavier | -0.13 | -0.01 | yards a target about the same, fewer missed tackles |
 | A Mike 10 lb heavier | -0.08 | -0.01 | fewer missed tackles; more run stops, not in points |
-| A defensive tackle 10 lb heavier | -0.09 | -0.04 | fewer pressures; what weight buys against the run has no free charting |
-| An edge 10 lb heavier | -0.00 | -0.00 | pressures the same; more run stops, not in points |
-| A quarterback an inch taller | +0.07 | -0.06 | middle-of-the-field completions slightly lower, batted balls the same |
+| A defensive tackle 10 lb heavier | -0.10 | -0.04 | fewer pressures; what weight buys against the run has no free charting |
+| An edge 10 lb heavier | -0.07 | -0.00 | pressures the same; more run stops, not in points |
+| A quarterback an inch taller | +0.11 | -0.06 | middle-of-the-field completions slightly lower, batted balls the same |
 | A slot receiver's arms an inch longer | +0.16 | -0.00 | deep catches the same; all catches lower, since longer arms are thrown deeper |
-| An X receiver's arms an inch longer | +0.11 | -0.00 | the same |
-| A corner's arms an inch longer | +0.04 | +0.03 | more breakups |
+| An X receiver's arms an inch longer | +0.15 | -0.00 | the same |
+| A corner's arms an inch longer | +0.05 | +0.03 | more breakups |
+
+Read again 2026-12-20 on the tables measured 2026-12-14 (before the pass rush lane, `docs/match-engine.md`, "Weight in the pass rush"); the corner's speed row is new.
+
+### Weight like for like
+
+The weight rows above don't compare the same men. The engine's row moves a man's weight and keeps his ratings, so his forty slows 0.033 s every 10 lb at every position (`body.rs`, `forty_weight`). The real row holds the draft slot, and real heavier men at the same slot don't run 0.033 s slower: a corner runs 0.021 s slower, a slot receiver 0.018, a back 0.031, a linebacker 0.044, an edge 0.051 and a defensive tackle 0.060 (`data/real-world/forty_weight.json`, the combine 2005-2025). So the table below gives the engine's heavier twin the forty real heavier men at his position run at the same slot, at his own forty's worth on the same table (0.1 s is 8 points of Speed and Acceleration). Their bench was checked too: real heavier men at the same slot bench within a third of a rep of what the twin benches, under 0.01 a game, so it is left out. Bands: the engine's two noises, the real slopes' 95%. From `python3 tools/value/vs_real.py`, its last table.
+
+| What | Engine, ratings held | His forty for 10 lb, engine / real at the same slot | Engine, like for like | Real | Verdict |
+| --- | --- | --- | --- | --- | --- |
+| A back 10 lb heavier | -0.06 | 0.033 s / 0.031 s | -0.05 ±0.02 | -0.05 ±0.07 | inside |
+| A slot receiver 10 lb heavier | -0.15 | 0.033 s / 0.018 s | -0.07 ±0.02 | -0.01 ±0.02 | costs more than real |
+| A corner 10 lb heavier | -0.13 | 0.033 s / 0.021 s | -0.08 ±0.02 | -0.01 ±0.03 | costs more than real |
+| A Mike 10 lb heavier | -0.08 | 0.033 s / 0.044 s | -0.10 ±0.02 | -0.01 ±0.03 | costs more than real |
+| A defensive tackle 10 lb heavier | -0.10 | 0.033 s / 0.060 s | -0.13 ±0.01 | -0.04 ±0.01 | costs more than real |
+| An edge 10 lb heavier | -0.07 | 0.033 s / 0.051 s | -0.11 ±0.01 | -0.00 ±0.02 | costs more than real |
 
 What it says:
 
-1. **Weight only slows a man in the engine.** Every extra pound slows his forty, and nothing pays it back: not holding the point, not the run stops, not the fewer missed tackles real heavier men make. A corner pays 0.12 a game for 10 pounds (real 0.01), a slot receiver 0.16 (0.01), a Mike 0.08 (0.01), a defensive tackle 0.09 (0.04 for the pressures he loses). At FBS: corner 0.08, slot 0.12, defensive tackle 0.08. Backs and edges are about real.
+1. **Weight, like for like.** Compared on the same men, a corner's 10 pounds cost 0.08 a game (0.13 with his ratings held; real 0.01), a slot receiver's 0.07 (0.15; real 0.01), and a back's are at real. What is left at the corner and the slot is speed, not weight: with his forty held a heavier corner costs nothing in the engine (`docs/trials/weight-lane-trace.md`), so the 0.08 is the 0.021 s real heavier corners do lose, at the engine's price for a corner's forty, 0.47 a game for 0.1 s where real charting shows 0.01 (a floor, since the throws a faster corner takes away are not charted). The Mike, the tackle and the edge cost more like for like, since real heavier men there are slower than the twin: the Mike's cost is his job placement (the heavy Mike lane), and the tackle's and the edge's rows are from tables measured before the pass rush lane, so they are read again once the nightly measures them.
 2. **A back's speed pays two to four times real.** 0.1 s of forty is worth 0.40 a game to an NFL back in the engine (FBS 0.35) and 0.10 to 0.18 in real play.
 3. **A quarterback's speed costs a little where real play is about even.** The scrambles a faster real passer adds about pay for the sacks he takes, and designed runs come on top. The engine charges 0.06 a game for 0.1 s at the NFL and 0.18 at FBS.
 4. **Size pays where real play shows nothing.** An inch on a quarterback is worth 0.07 a game in the engine, an inch of arm on a receiver 0.11 to 0.16. Real taller passers and longer-armed receivers do no better.
@@ -149,7 +165,7 @@ Each is its own engine lane (topic 6). None is built here; each waits for Cain's
 
 1. A quarterback's play under pressure pays nothing (the Composure entry, now with the real numbers and Pocket Presence). Built 2026-12-11 (the QB under pressure lane), with the real numbers read again.
 2. A defensive back's hands pay almost nothing.
-3. Weight only slows a man.
+3. Weight only slows a man (2026-12-20: compared like for like, section 5).
 4. A back's speed pays two to four times real.
 5. Size pays where real play shows nothing (a quarterback's height, a receiver's arms and height).
 6. A defensive back's tackling pays three times what real misses cost (a flag: real charting counts only misses).

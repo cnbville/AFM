@@ -467,7 +467,14 @@ pub fn fits(w: &World, c: &Ctx, team: Team, f: Fact) -> bool {
     match f {
         Fact::Starts | Fact::Snaps | Fact::Practice | Fact::Position | Fact::Roster | Fact::Season => ours,
         Fact::Usage => false,
-        Fact::Scholarship | Fact::SchoolPay | Fact::Graduates | Fact::Eligible => college && ours,
+        Fact::Scholarship | Fact::Graduates | Fact::Eligible => college && ours,
+        // The school pays him at the next July payday: one of yours with no
+        // season left by then is off that payroll (`on_payroll`), so no
+        // payday comes to hold you to.
+        Fact::SchoolPay => match team {
+            Team::College(j) if mine => crate::world::front_office::college::on_payroll(w, &w.people[i], j),
+            _ => college && recruit,
+        },
         Fact::Captain => mine,
         Fact::Clean => ours,
         Fact::Drafted => {

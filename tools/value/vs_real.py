@@ -3,7 +3,7 @@
 Reads the value tables (crates/afm-engine/data/value/: men.csv, inputs.csv and
 spreads.csv, the starters' spread from `fit_check worth-spread`) and the real
 files (data/real-world/value_real.json from scripts/value_real.py and
-ab_real.json), and prints three tables in markdown, all at the NFL:
+ab_real.json and forty_weight.json), and prints four tables in markdown, all at the NFL:
 
 1. Jobs: each job's worth to anyone (points a game above the man past the 53)
    as a share of the quarterback's, against the real market, the draft and
@@ -16,6 +16,10 @@ ab_real.json), and prints three tables in markdown, all at the NFL:
    all of them at once.
 3. Body: what an inch, 10 pounds or 0.1 s of forty is worth, real against
    the engine.
+4. Weight like for like: the engine's weight row keeps a man's ratings, the
+   real one his draft slot, so the engine's heavier twin is given the forty
+   real heavier men at his position run at the same slot (forty_weight.json),
+   at his own forty's worth.
 
 Usage: python3 tools/value/vs_real.py [repo root]
 """
@@ -155,6 +159,37 @@ scr_gain = -held("qb_forty__scramble_rate") * vol["dropbacks_a_team_game"] * (pt
 scr_yds = -held("qb_forty__yds_per_scramble") * 1.6 * YARD
 sacks = held("qb_forty__sack_rate") * vol["dropbacks_a_team_game"] * st["QB"]["sacks_under_pressure"]["worth_each"]
 rb_carries = st["RB"]["running"]["per_game"]
+def real_sum(terms):
+    """A real number made of held slopes times their weights a game: its value and its 95% half-band, the
+    slopes' bands added in quadrature."""
+    v = sum(c * held(k) for k, c in terms)
+    half = sum((c * (ab[k]["held"]["hi"] - ab[k]["held"]["lo"]) / 2) ** 2 for k, c in terms) ** 0.5
+    return v, half
+
+
+# The weight rows: the real side as held slopes times how often each comes up a game and its worth.
+WEIGHT_ROWS = [
+    ("A back 10 lb heavier", "RB1",
+     [("rb_wt__yaco_per_att", rb_carries * YARD), ("rb_wt__ybc_per_att", rb_carries * YARD)],
+     f"after contact {held('rb_wt__yaco_per_att'):+.3f}, before contact {held('rb_wt__ybc_per_att'):+.3f} yards a carry"),
+    ("A slot receiver 10 lb heavier", "SLOT", [("wr_wt__yac_per_rec", 3.8 * pts["yard_after_catch"])],
+     f"yards after the catch {held('wr_wt__yac_per_rec'):+.3f} a catch, inside the luck"),
+    ("A corner 10 lb heavier", "CB1",
+     [("cb_wt__yds_per_tgt", -st["CB"]["coverage_yards"]["per_game"] * YARD),
+      ("cb_wt__mtkl_pct", -st["CB"]["missed_tackles"]["per_game"] * st["CB"]["missed_tackles"]["worth_each"])],
+     f"yards a target {held('cb_wt__yds_per_tgt'):+.3f} (inside the luck), missed tackles {held('cb_wt__mtkl_pct'):+.4f} a try"),
+    ("A Mike 10 lb heavier", "MIKE",
+     [("lb_wt__yds_per_tgt", -st["LB"]["coverage_yards"]["per_game"] * YARD),
+      ("lb_wt__mtkl_pct", -st["LB"]["missed_tackles"]["per_game"] * st["LB"]["missed_tackles"]["worth_each"])],
+     f"run stops {held('lb_wt__rstop_per_snap'):+.4f} a snap not counted in points"),
+    ("A defensive tackle 10 lb heavier", "DT1",
+     [("dt_wt__prss_per_snap", st["DT"]["pressures"]["per_game"] * pts["pressure"])],
+     "pressures only; what weight buys against the run has no free charting"),
+    ("An edge 10 lb heavier", "EDGE1",
+     [("edge_wt__prss_per_snap", st["EDGE"]["pressures"]["per_game"] * pts["pressure"])],
+     f"pressures only; run stops {held('edge_wt__rstop_per_snap'):+.4f} a snap not counted"),
+]
+
 rows = [
     ("A quarterback 0.1 s faster", FORTY * (slope("QB1", "Speed") + slope("QB1", "Acceleration")),
      scr_gain + scr_yds + sacks,
@@ -163,26 +198,12 @@ rows = [
      -held("rb_forty__ryoe_per_att") * rb_carries * YARD,
      f"{-held('rb_forty__ryoe_per_att'):.3f} yards a carry over expected; "
      f"{-held('rb_forty__ryoe_per_att') * rb_carries * pts['yard_designed_run']:.2f} at a designed run's yard"),
-    ("A back 10 lb heavier", 10 * slope("RB1", "Weight"),
-     (held("rb_wt__yaco_per_att") + held("rb_wt__ybc_per_att")) * rb_carries * YARD,
-     f"after contact {held('rb_wt__yaco_per_att'):+.3f}, before contact {held('rb_wt__ybc_per_att'):+.3f} yards a carry"),
-    ("A slot receiver 10 lb heavier", 10 * slope("SLOT", "Weight"),
-     held("wr_wt__yac_per_rec") * 3.8 * pts["yard_after_catch"],
-     f"yards after the catch {held('wr_wt__yac_per_rec'):+.3f} a catch, inside the luck"),
-    ("A corner 10 lb heavier", 10 * slope("CB1", "Weight"),
-     -held("cb_wt__yds_per_tgt") * st["CB"]["coverage_yards"]["per_game"] * YARD
-     - held("cb_wt__mtkl_pct") * st["CB"]["missed_tackles"]["per_game"] * st["CB"]["missed_tackles"]["worth_each"],
-     f"yards a target {held('cb_wt__yds_per_tgt'):+.3f} (inside the luck), missed tackles {held('cb_wt__mtkl_pct'):+.4f} a try"),
-    ("A Mike 10 lb heavier", 10 * slope("MIKE", "Weight"),
-     -held("lb_wt__yds_per_tgt") * st["LB"]["coverage_yards"]["per_game"] * YARD
-     - held("lb_wt__mtkl_pct") * st["LB"]["missed_tackles"]["per_game"] * st["LB"]["missed_tackles"]["worth_each"],
-     f"run stops {held('lb_wt__rstop_per_snap'):+.4f} a snap not counted in points"),
-    ("A defensive tackle 10 lb heavier", 10 * slope("DT1", "Weight"),
-     held("dt_wt__prss_per_snap") * st["DT"]["pressures"]["per_game"] * pts["pressure"],
-     "pressures only; what weight buys against the run has no free charting"),
-    ("An edge 10 lb heavier", 10 * slope("EDGE1", "Weight"),
-     held("edge_wt__prss_per_snap") * st["EDGE"]["pressures"]["per_game"] * pts["pressure"],
-     f"pressures only; run stops {held('edge_wt__rstop_per_snap'):+.4f} a snap not counted"),
+    ("A corner 0.1 s faster", FORTY * (slope("CB1", "Speed") + slope("CB1", "Acceleration")),
+     held("cb_forty__yds_per_tgt") * st["CB"]["coverage_yards"]["per_game"] * YARD
+     + held("cb_forty__mtkl_pct") * st["CB"]["missed_tackles"]["per_game"] * st["CB"]["missed_tackles"]["worth_each"],
+     f"yards a target {-held('cb_forty__yds_per_tgt'):+.3f} (inside the luck); the throws a faster corner takes "
+     "away are not charted"),
+] + [(what, 10 * slope(role, "Weight"), real_sum(terms)[0], note) for what, role, terms, note in WEIGHT_ROWS] + [
     ("A quarterback an inch taller", slope("QB1", "Height"),
      held("qb_ht__mid_cmp_pct") * vol["middle_throws_a_team_game"] * pts["breakup"],
      f"middle-of-the-field completions {held('qb_ht__mid_cmp_pct'):+.4f}, batted balls {held('qb_ht__batted_per_att'):+.5f} a throw"),
@@ -202,3 +223,49 @@ print("| What | Engine | Real | Real, what moves |")
 print("| --- | --- | --- | --- |")
 for what, e, rv, note in rows:
     print(f"| {what} | {e:+.2f} | {rv:+.2f} | {note} |")
+
+# ---------------------------------------------------------------- 4. weight like for like
+# The weight row moves his weight and keeps his ratings, so his forty slows by the engine's 0.033 s every
+# 10 lb (body.rs, forty_weight). The real side holds the draft slot, and a real heavier man at the same slot
+# runs the forty data/real-world/forty_weight.json measures at his position. Like for like, the engine's row
+# gets the difference back at his own forty's worth: 0.1 s is 8.06 points of Speed and Acceleration, read on
+# the same table.
+fw = json.load(open(os.path.join(REAL, "forty_weight.json")))["groups"]
+
+
+def noise(role, inp):
+    return next(float(i["noise"]) for i in inputs if i["role"] == role and i["input"] == inp)
+
+
+def engine_forty_10lb(w):
+    """The engine's forty for 10 lb more around w at the same ratings (body.rs, forty_weight)."""
+    def f(x):
+        return 0.0033 * (max(x, 175.0) - 220.0)
+    return f(w + 5.0) - f(w - 5.0)
+
+
+print(f"\n## Weight like for like ({LEVEL}): points a game for 10 lb\n")
+print("The engine's row keeps his ratings; real heavier men at the same draft slot keep some of their speed. "
+      "Like for like gives the engine's heavier twin the forty real heavier men at his position run at the "
+      "same slot. Bands: the engine's two noises, the real slopes' 95%.\n")
+print("| What | Engine, ratings held | His forty for 10 lb, engine / real at the same slot | Engine, like for like | "
+      "Real | Verdict |")
+print("| --- | --- | --- | --- | --- | --- |")
+for what, role, terms, _ in WEIGHT_ROWS:
+    w = next(float(i["starter"]) for i in inputs if i["role"] == role and i["input"] == "Weight")
+    e_forty = engine_forty_10lb(w)
+    r_forty = fw[GROUP[role]]["held"]["b"]
+    forty_worth = FORTY * (slope(role, "Speed") + slope(role, "Acceleration"))
+    held_row = 10 * slope(role, "Weight")
+    like = held_row + (e_forty - r_forty) / 0.1 * forty_worth
+    e_half = 2 * ((10 * noise(role, "Weight")) ** 2 + ((e_forty - r_forty) / 0.1 * FORTY) ** 2
+                  * (noise(role, "Speed") ** 2 + noise(role, "Acceleration") ** 2)) ** 0.5
+    rv, r_half = real_sum(terms)
+    if like + e_half < rv - r_half:
+        verdict = "costs more than real"
+    elif like - e_half > rv + r_half:
+        verdict = "costs less than real"
+    else:
+        verdict = "inside"
+    print(f"| {what} | {held_row:+.2f} | {e_forty:.3f} s / {r_forty:.3f} s | {like:+.2f} ±{e_half:.2f} | "
+          f"{rv:+.2f} ±{r_half:.2f} | {verdict} |")
