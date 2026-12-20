@@ -38,8 +38,6 @@ const schOf = (el) => {
   return root ? SCH_PAGES.get(root.dataset.pk) || null : null;
 };
 const schRoot = (el) => (el && el.closest ? el.closest(".sch") : null);
-const schNum = (n) => Number(n || 0).toLocaleString("en-US");
-const schMoney = (n) => (n >= 1e6 ? `$${(Math.round(n / 1e4) / 100).toString()}M` : `$${Math.round(n / 1e3)}K`);
 // The opponent's record: going in and how he finished, or, while the season
 // runs, his record now (a game still to play has only that).
 const schOppRec = (r) => {
@@ -97,7 +95,7 @@ function schSummary(x) {
   return `<div class="sch-panel sch-sumonly">
     <div class="sch-ph"><span class="st-label">${x.season} in the book</span><span class="st-label">Game by game is kept for this season and last, and for your own seasons</span></div>
     <div class="sch-hero"><b>${esc(s.record)}</b><span>${s.coach ? `under ${esc(s.coach)}` : ""}</span></div>
-    <div class="sch-cells">${schCell("Points for", s.pf != null ? schNum(s.pf) : "-")}${schCell("Points against", s.pa != null ? schNum(s.pa) : "-")}${schCell("Title", s.title ? (x.level === "hs" ? "State champions" : x.level === "nfl" ? "Won the Super Bowl" : s.champs || "National champions") : s.conf_title ? "Conference champions" : "-")}</div>
+    <div class="sch-cells">${schCell("Points for", s.pf != null ? numText(s.pf) : "-")}${schCell("Points against", s.pa != null ? numText(s.pa) : "-")}${schCell("Title", s.title ? (x.level === "hs" ? "State champions" : x.level === "nfl" ? "Won the Super Bowl" : s.champs || "National champions") : s.conf_title ? "Conference champions" : "-")}</div>
   </div>`;
 }
 
@@ -122,7 +120,7 @@ function schShapes(x) {
       <div class="sch-hero"><b>${esc(t.overall)}</b><span>overall${t.league !== "0-0" ? ` · ${esc(t.league)} ${esc(leagueWord)}` : ""}</span></div>
       <div class="sch-cells">${t.cells.map(([k, v]) => schCell(k, v)).join("")}</div></div>
     <div class="sch-panel sch-sos"><div class="sch-ph"><span class="st-label">Strength of schedule</span></div>
-      ${sos ? `<div class="sch-hero"><b>${esc(sos.rank_text)}</b><span>hardest of ${schNum(sos.of)} · ${esc(sos.pool)}</span></div>
+      ${sos ? `<div class="sch-hero"><b>${esc(sos.rank_text)}</b><span>hardest of ${numText(sos.of)} · ${esc(sos.pool)}</span></div>
       <div class="sch-sosline">Opponents ${esc(sos.record)} (${esc(sos.pct)})</div>
       <div class="sch-bar"><i style="width:${sos.bar.toFixed(1)}%"></i></div><div class="sch-ticks"><span>Easiest</span><span>Hardest</span></div>
       <div class="sch-note">Opponents' records leave out their games against you.${x.season && x.rows.some((r) => r.kind === "game" && !r.played) ? " It moves as the season is played." : ""}</div>` : '<div class="sch-wait">Ranked once games are played.</div>'}</div>
@@ -171,8 +169,8 @@ function schTable(x) {
     const line = hs ? "" : `<td>${ln ? `<div class="sch-l1 num">${esc(ln.spread)} <span class="sch-dim">O/U ${ln.total}</span></div>${ln.against ? `<div class="sch-l2">${esc(ln.against)}</div>` : ""}` : '<span class="sch-dim">–</span>'}</td>`;
     const pct = r.crowd && r.seats ? r.crowd / r.seats : null;
     const crowd = r.crowd
-      ? `<div class="sch-l1 num">${schNum(r.crowd)}${pct != null ? ` <span class="sch-dim">· ${Math.round(pct * 100)}%</span>` : ""}</div>${pct != null ? `<div class="sch-bar thin ${pct > 1 ? "over" : ""}"><i style="width:${Math.min(100, pct * 100).toFixed(1)}%"></i></div><div class="sch-l2 num">of ${schNum(r.seats)}</div>` : `<div class="sch-l2">neutral site</div>`}`
-      : `<span class="sch-dim">${r.seats ? `${schNum(r.seats)} seats` : "–"}</span>`;
+      ? `<div class="sch-l1 num">${numText(r.crowd)}${pct != null ? ` <span class="sch-dim">· ${Math.round(pct * 100)}%</span>` : ""}</div>${pct != null ? `<div class="sch-bar thin ${pct > 1 ? "over" : ""}"><i style="width:${Math.min(100, pct * 100).toFixed(1)}%"></i></div><div class="sch-l2 num">of ${numText(r.seats)}</div>` : `<div class="sch-l2">neutral site</div>`}`
+      : `<span class="sch-dim">${r.seats ? `${numText(r.seats)} seats` : "–"}</span>`;
     const record = r.record ? `<div class="sch-l1 num">${esc(r.record)}</div><div class="sch-l2 num">${r.league_record ? `${esc(r.league_record)} ${esc(leagueWord)}` : "&nbsp;"}</div>` : "";
     const L = r.leaders || {};
     const lead = [];
@@ -250,7 +248,7 @@ function schGamePanel(r, x) {
   const over = r.played || !!called;
   return `<div class="st-label">${r.played ? "The game" : called ? esc(called) : "Coming up"}</div><h2>${head}</h2>
     <div class="sch-lede">${esc(r.date || "Date TBA")} · ${esc(r.stadium)}, ${esc(r.place)}</div>
-    <div class="sch-cells two">${schCell("Kickoff", `${esc(r.kick || "TBA")} · ${esc(r.tv || "TV TBA")}`)}${schCell("Weather", esc(r.weather || (over ? "–" : "At kickoff")))}${schCell("Crowd", r.crowd ? `${schNum(r.crowd)}${pct}` : "–")}${schCell("Rest", esc(r.rest ? r.rest.text : "–"))}${r.line ? schCell("Line", `${esc(r.line.spread)}, O/U ${r.line.total}`) : ""}${schCell(r.ranks && r.ranks[1] ? "Their rank" : "Their record", r.ranks && r.ranks[1] ? `No. ${r.ranks[1]}` : `${esc(r.opp_in)} going in`)}</div>
+    <div class="sch-cells two">${schCell("Kickoff", `${esc(r.kick || "TBA")} · ${esc(r.tv || "TV TBA")}`)}${schCell("Weather", esc(r.weather || (over ? "–" : "At kickoff")))}${schCell("Crowd", r.crowd ? `${numText(r.crowd)}${pct}` : "–")}${schCell("Rest", esc(r.rest ? r.rest.text : "–"))}${r.line ? schCell("Line", `${esc(r.line.spread)}, O/U ${r.line.total}`) : ""}${schCell(r.ranks && r.ranks[1] ? "Their rank" : "Their record", r.ranks && r.ranks[1] ? `No. ${r.ranks[1]}` : `${esc(r.opp_in)} going in`)}</div>
     ${leaders.length ? `<div class="sch-sec"><span class="st-label">Leaders</span>${leaders.map((l) => `<p>${l}</p>`).join("")}</div>` : r.played ? `<div class="sch-sec"><p class="sch-dim">${r.mine ? "The box score is no longer kept for this game." : "Box scores are kept for your own games."}</p></div>` : ""}
     ${r.why && r.why.length ? `<div class="sch-sec"><span class="st-label">Why it ${over ? "mattered" : "matters"}</span><p>${esc(r.why.join(", "))}</p></div>` : ""}
     <div class="sch-acts">${r.game != null ? linkTo("game", { index: r.game }, "Game page", "st-btn small") : ""}${linkTo("team", { kind: r.opp.ref.kind, id: r.opp.ref.id }, "Team page", "st-btn small glass")}${x.can_scout && !r.opp.mine ? `<button class="st-btn small glass" data-act="schscout" data-kind="${r.opp.ref.kind}" data-id="${r.opp.ref.id}">Scouting report</button>` : ""}</div>`;
@@ -264,7 +262,7 @@ async function schScoutPanel(root, kind, id) {
   const secs = (rep.sections || []).slice(0, 5).map((sec) => `<div class="sch-sec"><span class="st-label">${esc(sec.unit)} · ${esc(sec.title)}</span>${(sec.lines || []).slice(0, 3).map((l) => `<p>${esc(l.text)}${l.sure ? ` <span class="sch-dim">(${esc(l.sure)})</span>` : ""}</p>`).join("")}</div>`).join("");
   const none = !rep.games;
   schOpen(root, `<div class="st-label">Your scouting report</div><h2>${esc(s.team.name)}</h2>
-    <div class="sch-lede">${none ? "No film yet: your staff has no tape of them this season." : `From ${rep.games} tape${rep.games === 1 ? "" : "s"}, ${schNum(rep.snaps)} snaps${rep.thin ? " · a thin sample, so the reads are loose" : ""}`}</div>
+    <div class="sch-lede">${none ? "No film yet: your staff has no tape of them this season." : `From ${rep.games} tape${rep.games === 1 ? "" : "s"}, ${numText(rep.snaps)} snaps${rep.thin ? " · a thin sample, so the reads are loose" : ""}`}</div>
     ${rep.staff ? `<p class="sch-dim">${esc(rep.staff)}</p>` : ""}${secs}
     <div class="sch-acts">${s.next ? linkTo("gameday", {}, "Full report in game week", "st-btn small") : ""}${linkTo("team", { kind: s.team.ref.kind, id: s.team.ref.id }, "Team page", "st-btn small glass")}</div>`);
 }
@@ -286,7 +284,7 @@ function schFeePanel(r, x) {
   const f = r.fee;
   const how = f.how === "paid" ? `${esc(x.team.name)} paid ${esc(r.opp.name)}` : f.how === "received" ? `${esc(r.opp.name)} paid ${esc(x.team.name)}` : "The game's organisers paid each side";
   const kind = f.how === "neutral" ? "A neutral-site kickoff game." : "A one-off game: no return trip.";
-  return `<div class="st-label">Game contract</div><h2>${esc(r.opp.name)} · ${schMoney(f.amount)}</h2><div class="sch-lede">${kind}</div>
+  return `<div class="st-label">Game contract</div><h2>${esc(r.opp.name)} · ${money(f.amount)}</h2><div class="sch-lede">${kind}</div>
     <div class="sch-cells two">${schCell("Paid", how)}${schCell("Signed", f.signed ? String(f.signed) : "Booked late, at the going rate")}</div>
     <p class="sch-dim">Real one-off games pay about $300K-700K for an FCS visitor and $1-2M for a Group of 5 visitor; a Group of 5 host pays less. A neutral site pays each side a few million.</p>
     <div class="sch-acts">${linkTo("money", x.mine ? {} : { kind: x.team.ref.kind, id: x.team.ref.id }, "The books", "st-btn small glass")}</div>`;
@@ -294,7 +292,7 @@ function schFeePanel(r, x) {
 
 function schVenuePanel(r) {
   return `<div class="st-label">Stadium</div><h2>${esc(r.stadium)}</h2><div class="sch-lede">${esc(r.place)}</div>
-    <div class="sch-cells two">${schCell("Seats", r.seats ? schNum(r.seats) : "–")}${schCell("Roof", r.indoor ? "Indoors" : "Open air")}${schCell("Crowd", r.crowd ? schNum(r.crowd) : "–")}${schCell("Weather", esc(r.weather || "–"))}</div>`;
+    <div class="sch-cells two">${schCell("Seats", r.seats ? numText(r.seats) : "–")}${schCell("Roof", r.indoor ? "Indoors" : "Open air")}${schCell("Crowd", r.crowd ? numText(r.crowd) : "–")}${schCell("Weather", esc(r.weather || "–"))}</div>`;
 }
 
 function schTvPanel(r, x) {

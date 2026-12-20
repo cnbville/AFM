@@ -183,6 +183,12 @@ fn closed_json(w: &World, c: &Closed) -> Value {
 
 /// Your open leads, and the ones that closed in the last 30 days (each
 /// with why), newest first.
+/// How many open leads the Leads screen lists: the sidebar's count, read
+/// from the world so it is right before the screen is opened.
+pub fn open_count(w: &World) -> usize {
+    leads::open(w).into_iter().filter(|l| sc::place(w, l.kid).is_some()).count()
+}
+
 fn list(w: &World) -> Value {
     let rows: Vec<Value> = leads::open(w).into_iter().filter_map(|l| row(w, l)).collect();
     let d = w.today;
@@ -672,6 +678,9 @@ mod tests {
         let list = g.call("ground_leads", &json!({})).unwrap();
         let rows = list["leads"].as_array().unwrap();
         assert!(!rows.is_empty(), "a spring of work brings leads");
+        // The sidebar's Leads count is the status's, the list's own length
+        // before the screen is ever opened.
+        assert_eq!(g.call("status", &json!({})).unwrap()["ground_leads"].as_u64(), Some(rows.len() as u64));
         for r in rows.iter().take(25) {
             let id = r["kid"]["id"].as_u64().unwrap();
             let c = g.call("ground_lead", &json!({ "id": id })).unwrap();

@@ -4,6 +4,8 @@ Checked against main at 3033800 on 2026-12-02 (lane N1 of the seed 402 sanity ch
 
 Your life added as Your career's second tab (coach life lane CS1) over main 0813060 on 2026-12-08, before it merged.
 
+Leads' and Your men's counts from the status (sanity check L6) over main a5500a1 on 2026-12-20, before it merged.
+
 ## Quick answers
 
 - Where is the sidebar defined? In one table, `app/ui/nav.js`: `NAV_SECTIONS` (the sections in order), `NAV_WHEN` (what a line can ask of your career) and `NAV_SCREENS` (every screen the game has, one row each). No screen file adds to the sidebar; the frame draws the table (`app/ui/app.js`, `frame`, through `navHtml`).
@@ -12,7 +14,7 @@ Your life added as Your career's second tab (coach life lane CS1) over main 0813
 - Which sections are open? The list on top always. Of the rest, only the section you are in: your screen's own line, or on a page opened from a link (a player, a game) the line you came from since your last click in the sidebar (`navHere`). Every other section is closed.
 - How do I open a closed section? Click its name. It opens to look in, and opening another closes the one you opened before. Click an open section's name to close it, the one you are in included. A click on a screen in the sidebar, or a career opened, starts the sidebar short again (`navToggle`, `navRoot`; `app.js`, `go` with `root`).
 - Can a closed section hide something waiting for me? No. A closed section shows its lines' counts added up, or "Live", and names its lines when you hover its name (`navHtml`).
-- Which lines carry a count? Inbox (unread), This week (stories that need you), Leads (Ground's leads), Your men (Ground staff work waiting), Draft room ("Live" while the NFL draft is live from your chair) and CFL Draft ("Live") (`badge` on the row).
+- Which lines carry a count? Inbox (unread), This week (stories that need you), Leads (Ground's open leads), Your men (your men another school's search is waiting on), Draft room ("Live" while the NFL draft is live from your chair) and CFL Draft ("Live") (`badge` on the row). Leads and Your men read the game's status each day (`ground_leads`, `ground_courted`; `lane_leads::open_count`, `lane_groundstaff::courted_count`), so they are right before you open their screens; each screen sets its count again from what it loads, since a drop, an offer or a counter there changes it before the next status.
 - Who sees which line? Your seat is the kind of team you coach, "college", "nfl", "hs" or "other" (a club in another league), or "out": out of work, with no team (`app/ui/app.js`, `seatKind`). A row lists the seats with a team that see it; a row with none is every one of theirs. Out of work is a seat of its own and sees only the rows marked `out: true` (`navSeated`). A row may also ask one thing of your career (`when`): the head coach's chair, an assistant's, a build year, a league that drafts, the CFL, the NFL draft live (`NAV_WHEN`); a section's own `when` would hold for every line in it.
 - Why does a screen I know have no line? A screen another screen draws as a tab at your seat shows as a tab under that screen's line, not as a line of its own (`app/ui/screens/hosts.js`, `hostTabs`, `hostOf`; `navVisible`). At an NFL head coach's seat the Cap board is a tab of the Cap sheet; an NFL assistant has it as a line.
 - What does out of work show? Its own short list (lane N5): on top Job market, Inbox, This week, Calendar and My players; World with News, Standings, Your career and the Handbook; Data with the league's pages (Stat history, Player analytics, Situations, Leaderboards, Team leaderboards, Trends, Compare, Stat finder, History, Prospects, Draft and recruiting, Coaches, Glossary). Nothing about a team you don't have: Your team, the office, Ground, Scouting and Capital don't show, nor Your numbers, Next opponent, Team data and Money. Save and load are the sidebar's foot, as at every seat. The search finds the same lines, their tabs, Settings, Player finder, League money and Logos.
@@ -68,9 +70,19 @@ Cain agreed on 2026-12-01 that out of work is a seat of its own with a short lis
 - The list: the agreed Home, inbox, jobs, Your career, calendar, save and load, plus what works with no team and a coach between jobs reads in real life: This week, My players, News, Standings, the Handbook and the league's Data pages. The four Data pages about your own team and every team section stay out.
 - Home reads Job market out of work, since that is what it shows; the Job market line in World is for a coach with a job.
 
+## The Go to chips follow your seat
+
+Added over main a5500a1 on 2026-12-20 (UI lane L6), before it merged.
+
+- Each page's "Go to" line is a hand list (`GOTO` in `core.js`, and each screen's own line), but every chip asks the sidebar's table whether your seat has its screen before it draws (`gotoLine` through `navChip`, `nav.js`). Before (UI lane L6, 2026-12-20) every chip drew, so an NFL club's pages offered college desks' links, another league's club got a Standings chip that opened an empty page and out of work saw chips to a team's pages.
+- A seat has a line's screen when the line shows in its sidebar, the line's `seats`, `out` and `when` read as the sidebar reads them (`navHas`); a line a host draws as a tab counts. A tab's screen: when a host draws it for the seat (its part's `seats`). A page: at the seats its row lists, at every seat when it lists none. A screen with no row is left to its page.
+- A chip whose args name a team (`kind` and `id`) opens that team's page, which any seat reads, so it stays.
+- Where a seat does a job on a screen of its own the chip goes there (`NAV_STAND_IN`): another league's club opens its league's table for Standings (`leagues_mine`), and out of work the Job market chip opens Home, which is the job market.
+- The scouting, training and college desks' lines take five chips at most: they drop the chips a seat doesn't have before they count (`scGoto`, `trGoto`, `fcGoto`).
+
 ## Where the knobs are
 
-- `app/ui/nav.js`: `NAV_SECTIONS` (the sections and their order), `NAV_SCREENS` (which screens are on top, each line's section, seats, out of work's list, label and count), `NAV_WHEN` (the conditions), `navFind` (up to 8 screens).
+- `app/ui/nav.js`: `NAV_SECTIONS` (the sections and their order), `NAV_SCREENS` (which screens are on top, each line's section, seats, out of work's list, label and count), `NAV_WHEN` (the conditions), `navFind` (up to 8 screens), `NAV_STAND_IN` and `navHas` (which Go to chips a seat keeps, and where they go).
 - `app/ui/screens/hosts.js`: `HOSTS` (which screens are tabs of which, each tab's seats).
 - `app/ui/app.js`: `seatKind` (your seat, "out" with no team), `seatLevel` (the level you coach at, or look for work at), `screenFor` (out of work the job market opens Home).
 - `app/ui/app.css`: `.host-tabs` (the host's row), `.host-sub` (the second row) and `.subtabs` (the pills both second rows use).

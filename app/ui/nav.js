@@ -109,11 +109,11 @@ const NAV_SCREENS = [
   // ---------- Ground: the offseason game at a college ----------
   { go: "ground", label: "The map", icon: "gdmap", sec: "ground", seats: ["college"], also: ["Ground"] },
   { go: "groundweek", label: "The meeting", icon: "gdweek", sec: "ground", seats: ["college"] },
-  { go: "groundleads", label: "Leads", icon: "gdlead", sec: "ground", seats: ["college"], badge: () => GL.n },
+  { go: "groundleads", label: "Leads", icon: "gdlead", sec: "ground", seats: ["college"], badge: () => (S.status && S.status.ground_leads) || 0 },
   { go: "groundperson", label: "People", icon: "gdpeople", sec: "ground", seats: ["college"] },
   { go: "groundrival", label: "Rivals", icon: "gdrival", sec: "ground", seats: ["college"] },
   { go: "groundreport", label: "Ground report", icon: "gdreport", sec: "ground", seats: ["college"] },
-  { go: "groundstaff", label: "Your men", icon: "gdstaff", sec: "ground", seats: ["college"], when: "head", badge: () => GS.n },
+  { go: "groundstaff", label: "Your men", icon: "gdstaff", sec: "ground", seats: ["college"], when: "head", badge: () => (S.status && S.status.ground_courted) || 0 },
   // ---------- scouting ----------
   { go: "scouting", label: "Department", icon: "scout", sec: "scout", seats: ["nfl", "college", "other"], when: "drafts", also: ["Scouting", "Scouts"] },
   { go: "evaluate", label: () => evName(seatKind()), icon: "eye", sec: "scout", seats: ["nfl", "college", "hs", "other"], when: "drafts" },
@@ -247,6 +247,40 @@ const navWhen = (k) => !k || NAV_WHEN[k]();
 // a seat with a team sees every row its `seats` list names, or every row
 // that lists none.
 const navSeated = (n, seat) => (seat === "out" ? !!n.out : !n.seats || n.seats.includes(seat));
+
+// ---------- the Go to chips (UI lane L6) ----------
+// A page's Go to line is a hand list (`GOTO` and each screen's own), so it
+// asks this table which of its chips the seat has, as the sidebar does.
+// Where a seat does a job on a screen of its own, the chip goes there:
+// another league's club reads its league's table as its Standings, and out
+// of work the job market is your Home.
+const NAV_STAND_IN = { standings: { other: "leagues_mine" }, market: { out: "home" } };
+const navStandIn = (go) => (NAV_STAND_IN[go] && NAV_STAND_IN[go][seatKind()]) || go;
+// Does this seat have the screen? A line: when its row shows in the
+// sidebar (a line a host draws as a tab included). A tab: when a host draws
+// it for this seat. A page: at the seats it lists, every seat when it lists
+// none. A screen not in the table is left to its page.
+function navHas(go) {
+  const n = NAV_SCREENS.find((r) => r.go === go);
+  if (!n) return true;
+  const seat = seatKind();
+  if (n.tab) {
+    if (typeof HOSTS === "undefined") return true;
+    return Object.values(HOSTS).some((parts) => parts.some((p) => p.go === go && (!p.seats || p.seats.includes(seat))));
+  }
+  if (n.page) return !n.seats || navSeated(n, seat);
+  return navSeated(n, seat) && navWhen(n.when);
+}
+// A chip ([label, screen, args]) this seat can follow, on its own screen
+// for the job, or null. A chip that names a team (args kind and id) opens
+// that team's page, which any seat may read, as its links do.
+function navChip(item) {
+  if (!item) return null;
+  const [label, go, args] = item;
+  const to = navStandIn(go);
+  const team = args && args.kind != null && args.id != null;
+  return team || navHas(to) ? [label, to, args] : null;
+}
 
 // The sections this seat has, with the lines each shows, in table order.
 function navVisible() {

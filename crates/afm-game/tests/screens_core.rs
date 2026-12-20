@@ -39,6 +39,13 @@ fn the_desk_files_answers_and_clears_its_mail() {
     let mail = ok(&mut g, "mail", json!({}));
     let world = portal_mail(&mail);
     assert_eq!(mail["unread"], 2 + world, "{mail}");
+    // "Asking for you" answers: its count is the list's length, and an open
+    // urgent card or none comes with it.
+    let asking = ok(&mut g, "talk_asking", json!({}));
+    assert_eq!(mail["asking"], asking["items"].as_array().unwrap().len(), "{mail} {asking}");
+    for i in asking["items"].as_array().unwrap() {
+        assert!(i["id"].is_string() && i["name"].is_string() && i["text"].is_string(), "{i}");
+    }
     let welcome =
         mail["rows"].as_array().unwrap().iter().find(|r| r["head"] == "school").unwrap_or_else(|| panic!("{mail}"));
     let id = welcome["id"].as_str().unwrap().to_string();

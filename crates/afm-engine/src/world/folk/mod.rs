@@ -650,6 +650,9 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
                 takeover::day(w, d);
                 roster_call::day(w, d);
                 scene::day(w, d);
+                // After the sweep: who asked to see you, an urgent ask a
+                // meeting that waits for you (`coming::day`).
+                persona::coming::day(w);
             }
         }
         hour::AFTERNOON => {

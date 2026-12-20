@@ -133,18 +133,68 @@ pub fn team_name(w: &World, t: TeamRef) -> String {
     }
 }
 
+/// Each real school's and club's own letters (`data/real-world/team_abbreviations.csv`):
+/// every FBS, FCS, Division II and Division III school as ESPN writes it, NFL
+/// clubs as the league does, CFL and UFL clubs by their home.
+const ABBREVIATIONS_CSV: &str = include_str!("../../../data/real-world/team_abbreviations.csv");
+
+#[derive(Default)]
+struct Abbreviations {
+    college: std::collections::HashMap<&'static str, &'static str>,
+    club: std::collections::HashMap<&'static str, &'static str>,
+    city: std::collections::HashMap<&'static str, &'static str>,
+}
+
+static ABBREVIATIONS: std::sync::LazyLock<Abbreviations> = std::sync::LazyLock::new(|| {
+    let mut a = Abbreviations::default();
+    for line in ABBREVIATIONS_CSV.lines().skip(1) {
+        let mut f = line.split(',');
+        let (Some(kind), Some(name), Some(abbr)) = (f.next(), f.next(), f.next()) else { continue };
+        let map = match kind {
+            "college" => &mut a.college,
+            "club" => &mut a.club,
+            _ => &mut a.city,
+        };
+        map.insert(name, abbr);
+    }
+    a
+});
+
 /// A team's short name, the one every screen writes on a cap, a crest, a
-/// chart's foot or a button ("LOU", "OSU", "KC"). A club goes by its city
-/// (`franchise::split_name`): the first three letters of a one-word city
-/// ("DAL"), else its initials ("KC", "SF"), and New York's and Los
-/// Angeles' two clubs add their nickname's ("NYG", "LAR"). A school: a
-/// name in capitals stays as it is ("UCLA", "TCU",
-/// "UConn" as "UCONN"), and so does one of four letters or fewer ("IOWA");
-/// a State takes its initials and "SU" ("OSU", "SDSU", "NCSU") and an A&M
-/// its initials and "AMU" ("TAMU"); two words or more their initials
-/// ("ND", "BC", "SFA"); one word its first three letters ("LOU", "HOW",
-/// "ALA"). A state in brackets is left out ("Miami (FL)" is "MIA").
+/// chart's foot or a button ("LOU", "OSU", "KC"): its real letters where
+/// the data has them (`ABBREVIATIONS`), so Ohio State is "OSU", Oklahoma
+/// State "OKST" and Oregon State "ORST", Jacksonville "JAX" and St. Louis
+/// "STL". A club goes by its home's letters, and New York's and Los
+/// Angeles' clubs by their own ("NYG", "LAR"); a fictional club takes its
+/// real home's. A name the data doesn't have (an NAIA school, a junior
+/// college, a fictional school) takes the rule in `rule_short`.
 pub fn short_name(name: &str, club: bool) -> String {
+    let a = &*ABBREVIATIONS;
+    if club {
+        if let Some(s) = a.club.get(name) {
+            return (*s).to_string();
+        }
+        let (place, _) = afm_engine::world::franchise::split_name(name);
+        if let Some(s) = a.city.get(place) {
+            return (*s).to_string();
+        }
+    } else if let Some(s) = a.college.get(name) {
+        return (*s).to_string();
+    }
+    rule_short(name, club)
+}
+
+/// The short name by rule, for a team the data doesn't have. A club goes
+/// by its city (`franchise::split_name`): the first three letters of a
+/// one-word city ("DAL"), else its initials ("KC", "SF"), and New York's
+/// and Los Angeles' clubs add their nickname's ("NYG", "LAR"). A school: a
+/// name in capitals stays as it is ("UCLA", "TCU", "UConn" as "UCONN"),
+/// and so does one of four letters or fewer ("IOWA"); a State takes its
+/// initials and "SU" ("OSU", "SDSU", "NCSU") and an A&M its initials and
+/// "AMU" ("TAMU"); two words or more their initials ("ND", "BC", "SFA");
+/// one word its first three letters ("LOU", "HOW", "ALA"). A state in
+/// brackets is left out ("Miami (FL)" is "MIA").
+fn rule_short(name: &str, club: bool) -> String {
     let caps = |x: &str| x.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_uppercase();
     // A word in capitals gives all its letters ("NC", "UT", "A&M"), any
     // other its first.
@@ -858,6 +908,11 @@ pub fn status(w: &World) -> Value {
         "ground": crate::lane_groundzero::status(w),
         "ground_winter": crate::lane_ground_winter::phase(w),
         "ground_retention": w.ground.staff.courted.iter().any(|offer| offer.state == 0),
+        // Ground's two sidebar counts, from the world each day, not from
+        // what their screens loaded last: your open leads and your men
+        // another school is after (Leads, Your men).
+        "ground_leads": crate::lane_leads::open_count(w),
+        "ground_courted": crate::lane_groundstaff::courted_count(w),
         // The interim coaching your team's last games (the Jan 1 start).
         "interim": interim(w),
     })
@@ -3779,39 +3834,83 @@ mod season_tests {
 
 #[cfg(test)]
 mod short_name_tests {
-    use super::short_name;
+    use super::{rule_short, short_name};
+    use afm_engine::world::data::{COLLEGES, Division};
 
     #[test]
     fn every_screen_shortens_a_team_one_way() {
-        // Schools (the reveal's hats read "HOWA" for Howard before).
+        // Schools by their own letters: the three OSUs and two MSUs apart.
         for (name, short) in [
             ("Howard", "HOW"),
             ("Louisville", "LOU"),
             ("Alabama", "ALA"),
             ("Iowa", "IOWA"),
-            ("UCLA", "UCLA"),
-            ("UConn", "UCONN"),
+            ("UConn", "CONN"),
             ("Ohio State", "OSU"),
+            ("Oklahoma State", "OKST"),
+            ("Oregon State", "ORST"),
+            ("Michigan State", "MSU"),
+            ("Mississippi State", "MSST"),
             ("San Diego State", "SDSU"),
-            ("NC State", "NCSU"),
-            ("Texas A&M", "TAMU"),
-            ("Notre Dame", "ND"),
+            ("South Dakota State", "SDST"),
+            ("Texas A&M", "TA&M"),
             ("Miami (FL)", "MIA"),
-            ("Stephen F. Austin", "SFA"),
+            ("Miami (OH)", "M-OH"),
+            ("Chattanooga", "UTC"),
+            ("Grand Valley State", "GVSU"),
         ] {
             assert_eq!(short_name(name, false), short, "{name}");
         }
-        // Clubs by their city, a nickname of two words left off.
+        // Clubs by their home, New York's and Los Angeles' by their own,
+        // the old homes too.
         for (name, short) in [
             ("Dallas Cowboys", "DAL"),
             ("Kansas City Chiefs", "KC"),
-            ("San Francisco 49ers", "SF"),
+            ("Jacksonville Jaguars", "JAX"),
             ("New York Giants", "NYG"),
             ("Los Angeles Rams", "LAR"),
+            ("Los Angeles Raiders", "RAI"),
             ("Washington Football Team", "WAS"),
-            ("Winnipeg Blue Bombers", "WIN"),
+            ("St. Louis Rams", "STL"),
+            ("Winnipeg Blue Bombers", "WPG"),
+            ("Saskatchewan Roughriders", "SSK"),
+            ("Birmingham Stallions", "BHAM"),
         ] {
             assert_eq!(short_name(name, true), short, "{name}");
+        }
+        // A fictional club takes its real home's letters.
+        assert_eq!(short_name("Jacksonville Mariners", true), "JAX");
+        // The rule, for a team the data doesn't have.
+        for (name, short) in [
+            ("Taylor", "TAY"),
+            ("Hinds CC", "HCC"),
+            ("Ohio State", "OSU"),
+            ("Texas A&M", "TAMU"),
+            ("Notre Dame", "ND"),
+            ("Stephen F. Austin", "SFA"),
+        ] {
+            assert_eq!(rule_short(name, false), short, "{name}");
+        }
+        assert_eq!(short_name("New York Sentinels", true), "NYS");
+        assert_eq!(short_name("Orlando Apollos", true), "ORL");
+    }
+
+    /// Every school of the four NCAA divisions has its own letters, and
+    /// no two share them.
+    #[test]
+    fn every_ncaa_school_has_its_own_letters() {
+        let mut seen = std::collections::HashMap::new();
+        for c in COLLEGES.iter() {
+            if !matches!(c.division, Division::FBS | Division::FCS | Division::D2 | Division::D3) {
+                continue;
+            }
+            let s = super::ABBREVIATIONS
+                .college
+                .get(c.name.as_str())
+                .unwrap_or_else(|| panic!("{} has no letters", c.name));
+            if let Some(other) = seen.insert(*s, c.name.as_str()) {
+                panic!("{} and {} are both {s}", other, c.name);
+            }
         }
     }
 }

@@ -8,19 +8,61 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
-## 0.2.1062 (20 Dec, shipped): player talks on the mind: he knows his season and your record, so he weighs what you argue (PR #1223), stop treating the service academies as scholarship schools (PR #1221)
-**TLDR:** 2 changes ship together. Your players now know their own numbers and your record when you talk to them, so a true argument lands and a padded one gets called out. Army, Navy and Air Force now work like the real academies: the academy pays every cadet's way, so there are no football scholarships, no NIL deals and no revenue sharing there.
-- Player talks on the mind: he knows his season and your record, so he weighs what you argue (PR #1223): Your players now know their own numbers and your record when you talk to them, so a true argument lands and a padded one gets called out.
-- Tell a player what he did this season and he knows whether you're right. (PR #1223)
-- Inflate his numbers and he'll correct you, and trust you a little less. (PR #1223)
-- He knows your team's record, its titles and its draft picks, and how young players have been used at his spot. (PR #1223)
-- He can now quote his own stats back to you. (PR #1223)
-- Stop treating the service academies as scholarship schools (PR #1221): Army, Navy and Air Force now work like the real academies: the academy pays every cadet's way, so there are no football scholarships, no NIL deals and no revenue sharing there.
+## 0.2.1068 (20 Dec, shipped): show every row past the 400 cap (PR #1227), show who is asking for you in the Inbox (PR #1228), summer start SS2, part 2: your interim job, the AD's call, the summer welcome, the setup line (PR #1229)
+**TLDR:** 3 changes ship together. The transfer portal now lists every entrant, and a search finds anyone, not just the first 400. The Inbox now shows who is waiting on you: a buried player, a trade ask, a family crisis, an agent's deadline, a recruit with a rival's offer. Plus 1 more below.
+- Show every row past the 400 cap (PR #1227): The transfer portal now lists every entrant, and a search finds anyone, not just the first 400.
+- Every portal entrant is on the list, however many there are. (PR #1227)
+- Search checks the whole list and the count shows how many matched. (PR #1227)
+- The list loads more rows as you scroll, so it stays light on your Mac. (PR #1227)
+- The job market's open jobs have a Show more button. (PR #1227)
+- Show who is asking for you in the Inbox (PR #1228): The Inbox now shows who is waiting on you: a buried player, a trade ask, a family crisis, an agent's deadline, a recruit with a rival's offer.
+- A new "Asking for you" button appears in the Inbox when someone wants a word. (PR #1228)
+- Each person shows why, with urgent ones marked Now. (PR #1228)
+- Open the card to start the talk or jump to his page. (PR #1228)
+- Summer start SS2, part 2: your interim job, the AD's call, the summer welcome, the setup line (PR #1229): A summer start now makes you the interim head coach, coaching for the job. Win over the room, the donors and your athletic director, and after the regular season he decides whether the job is yours.
+- Taking a college job in the summer makes you the interim head coach for the season, and the job's file says why the old coach left. (PR #1229)
+- Recruits and players know you're the interim and ask whether you'll be there next year. (PR #1229)
+- After the regular season the athletic director decides from your season, the room and the donors: keep you on a full contract, or move on. (PR #1229)
+- The summer welcome meetings are spread out, and your first team meeting is on report day as the players arrive for fall camp. (PR #1229)
+- Look at: Front office, the portal, Entrants; type a name in the search. (PR #1227) the Inbox's top bar once a player's mood drops or an agent has a deadline. (PR #1228) the job file on the setup page in a summer 2025 world, then your first day's note. (PR #1229)
+- Docs and tooling merged too, no game change: Weight lane traced: the run side pays weight at real, the cost is the pass rush (PR #1233).
+
+## 0.2.1065 (20 Dec, shipped): sort any table by a click on a column's name (PR #1226)
+**TLDR:** Click any column's name in a table to sort by it, and click again to turn it round.
+- Numbers sort high to low first and names A to Z. (PR #1226)
+- A third click puts the rows back in the order they came in. (PR #1226)
+- Empty cells stay at the bottom, and groups sort inside themselves. (PR #1226)
+- The sort stays while you move around and the table redraws. (PR #1226)
+- Look at: your roster, a depth list or a schedule, and click a column's name. (PR #1226)
+
+## 0.2.1064 (20 Dec, shipped): recruit negotiation gaps: a lone transfer reads your money, his brother's offer, your budget (PR #1224), stop transfers into the service academies (PR #1225)
+**TLDR:** 2 changes ship together. Recruiting talks are more honest about what it takes. A transfer with no other offers now cares about your money, a kid can ask for his brother's offer, and nobody asks for money you don't have. Army, Navy and Air Force now work like the real academies: they take no transfers, so their rosters come from high school and the prep school.
+- Recruit negotiation gaps: a lone transfer reads your money, his brother's offer, your budget (PR #1224): Recruiting talks are more honest about what it takes. A transfer with no other offers now cares about your money, a kid can ask for his brother's offer, and nobody asks for money you don't have.
+- A transfer nobody else wants weighs your money against waiting for another offer, so a strong offer can get him to commit on the spot. (PR #1224)
+- A recruit can name an offer for his brother as part of what would get him to commit, and saying yes offers his brother. (PR #1224)
+- When his number is more than what's left in your NIL budget, he still says it, your staff tells you it's past your budget, and it doesn't go on the table. (PR #1224)
+- Once your offer gets him to commit, he no longer talks as if he's waiting for a visit. (PR #1224)
+- Stop transfers into the service academies (PR #1225): Army, Navy and Air Force now work like the real academies: they take no transfers, so their rosters come from high school and the prep school.
+- No transfer or junior college player lands at a service academy. (PR #1225)
+- Coaching an academy, the transfer portal says why it has nobody for you, and your staff won't tell you to bring in a man over a player. (PR #1225)
+- Players still transfer out of the academies, as they really do. (PR #1225)
+- Look at: a transfer in the portal with no other suitors, and ask him what it would take. (PR #1224) the Transfer portal desk at Navy. (PR #1225)
+
+## 0.2.1062 (20 Dec, shipped): stop treating the service academies as scholarship schools (PR #1221)
+**TLDR:** Army, Navy and Air Force now work like the real academies: the academy pays every cadet's way, so there are no football scholarships, no NIL deals and no revenue sharing there.
 - At a service academy you can't put a walk-on on scholarship: every player's way is already paid. (PR #1221)
 - Academy players take no NIL money, and the academies share no revenue, as service members can't be paid. Talks there never put NIL money on the table. (PR #1221)
 - The academies keep the old roster rules, outside the 105-man limit. (PR #1221)
 - The scholarship screens give your school's real reason when it gives no athletic aid. (PR #1221)
-- Look at: a one-on-one with one of your players, citing his season. (PR #1223) take a job at Navy and open the Walk-ons and NIL screens. (PR #1221)
+- Look at: take a job at Navy and open the Walk-ons and NIL screens. (PR #1221)
+
+## 0.2.1061 (20 Dec, shipped): player talks on the mind: he knows his season and your record, so he weighs what you argue (PR #1223)
+**TLDR:** Your players now know their own numbers and your record when you talk to them, so a true argument lands and a padded one gets called out.
+- Tell a player what he did this season and he knows whether you're right. (PR #1223)
+- Inflate his numbers and he'll correct you, and trust you a little less. (PR #1223)
+- He knows your team's record, its titles and its draft picks, and how young players have been used at his spot. (PR #1223)
+- He can now quote his own stats back to you. (PR #1223)
+- Look at: a one-on-one with one of your players, citing his season. (PR #1223)
 - Docs and tooling merged too, no game change: Talk arguments spec: only WA5 is left (PR #1222).
 
 ## 0.2.1060 (20 Dec, shipped): player talks on the mind: what you say you're doing about him runs after one confirm (PR #1219)

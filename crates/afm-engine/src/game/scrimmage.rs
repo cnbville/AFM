@@ -8739,19 +8739,18 @@ fn rush_feet(sim: &mut Sim, i: usize) -> (f64, f64) {
 ///   power rusher's long-arm stab. Pure arms add +0.68 pts of sacks a
 ///   pressure an inch (real +0.65), most for heavy men (real heavy +1.85,
 ///   light -0.15), and no pressures; short-armed men lose nothing.
-/// - Weight (bug 358): an edge's weight about the typical edge's, 0.07
-///   yards less reach every 10 lb over and more every 10 lb under, free or
-///   on his block. Real heavy edges finish less of their pressures (-0.49
-///   pts of sacks a pressure per 10 lb held; the engine was +0.53, so
-///   heavy power rushers ran away with the sack tail); now -0.41 pure
-///   (2,000 games an arm, seed 86). It touches no strength or force: a heavy
-///   freak still sheds and drives the pocket as before.
+/// - Weight: no read of its own. Bug 358 (2026-11-09) cut a heavy edge's
+///   reach by 0.07 yards every 10 lb (`WEIGHT_REACH`), when heavy power
+///   rushers finished +0.53 pts of sacks a pressure per 10 lb (real -0.49).
+///   The lanes since took that away on their own: with the cut, heavy edges
+///   finished -2.8 pts a 10 lb (5.5 times real) and without it -0.27, inside
+///   the real band (NFL, pure, 2,000 games an arm). Removed by the pass rush
+///   weight lane (2026-12-20).
 const FINISH_REACH: f64 = 0.2;
 const FINISH_MARK: f64 = 60.0;
 const FINISH_OWN: f64 = 0.5;
 const BEND_REACH: f64 = 0.2;
 const ARM_REACH: f64 = 0.18;
-const WEIGHT_REACH: f64 = 0.07;
 /// How far from the quarterback a second rusher, free or winning his
 /// block, shares the sack, in yards (bug 358). Real 10.8% of NFL sacks
 /// are shared (PFR 2018-25); 2.25 gives 10.8% on seeds 86-95, and the
@@ -8885,20 +8884,12 @@ fn sack_check(sim: &mut Sim, qb: usize, ps: &mut Pass, los: f64) {
         clamp(BEND_REACH * (a.a(Attr::Flexibility) - typ) / 10.0, -0.3, 0.6)
     };
     let arm_reach = |d: usize| edge_arm_reach(sim, d);
-    let weight_reach = |d: usize| {
-        let g = sim.player(d);
-        if g.position != Position::EDGE {
-            return 0.0;
-        }
-        let (_, tw, _) = super::synthetic::typical_body(sim.level, g.position);
-        -WEIGHT_REACH * (g.weight - tw) / 10.0
-    };
     // (Within his reach on the square, `sq_lt`: the same answer for any
     // reach.)
     let through = |d: usize| {
         let a = &sim.agents[d];
         a.engaged.is_some_and(|k| sim.eng[k].pass && sim.eng[k].w > 0.45)
-            && sq_lt(a.pos.dist_sq(me), 1.2 + arm_reach(d) + finish(d) + weight_reach(d))
+            && sq_lt(a.pos.dist_sq(me), 1.2 + arm_reach(d) + finish(d))
     };
     let qv = sim.agents[qb].vel;
     // Closest approach over the last tick, as with tackles. It is worked
@@ -8910,7 +8901,7 @@ fn sack_check(sim: &mut Sim, qb: usize, ps: &mut Pass, los: f64) {
         let rv = (a.vel - qv).scale(DT);
         // His reach, summed as it always was (each part reads only him,
         // his job and his level's typical man: no dice).
-        let reach = 1.25 + bend_reach(d) + finish(d) + weight_reach(d);
+        let reach = 1.25 + bend_reach(d) + finish(d);
         // More than his reach and 0.05 off on either axis beyond the tick's
         // own movement, he can't have come within it (the closest point is
         // `rel` less at most all of `rv`, `back` being 0 to 1): the same

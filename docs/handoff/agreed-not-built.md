@@ -110,7 +110,7 @@ Agreed 2026-12-08 ("don't ask what real life answers"), one entry per thread; re
 | L2 College structure | FBS champions concentrate over a decade; the Heisman and MVP go to quarterbacks half as often as real; quarterbacks as first picks | Prestige drift PR 935; Group of 5 spending #991 (the FCS with it) |
 | L4 Roster calls | A roster call doesn't read a position move, health or money; NFL staffs don't install by their roster's fit; a coach hired after last season reads as "one season" | #930, #917, spring releases #949, draft #979 |
 | L5 Talks | "I'll show you the film" fails on a call; "he gives you nothing" under a warm reply; no voicemail; a recruit's leverage reaches only his tone; a guarded recruit tells wants in a typed talk; booster lines name people who don't exist; the position coach in his room doesn't speak; the high school holdover room is empty; the old interview never names a candidate's scheme; a candidate takes less than his own number; a man who said he'll enter the portal reads at the base rate | Every question answered #925 |
-| L6 Screens | "Asking for you" shows nothing; columns can't be sorted; the 400-row cap; Ground's counts show late; Go to chips ignore your seat; agent desk names are plain; no one number helper; class clashes; team abbreviations | #916, #931, plans that land later #959 |
+| L6 Screens | the 400-row cap; Go to chips ignore your seat; agent desk names are plain; class clashes | #916, #931, plans that land later #959, Go to chips follow your seat #1234, team abbreviations #1242, one number helper #1241 |
 | L7 Memory and size | The autosave reads the whole world; resident memory 0.4 GB over the heap; retired careers kept whole | Bonds store #932; updates PR 940 |
 | L8 Money | A season's tape barely moves a college price; no revenue step when a media deal starts; an expansion club adds no revenue; House designations | NIL medians #924 |
 
@@ -152,7 +152,7 @@ Agreed 2026-12-06, topic 6: "fix the engine", each skill real football pays and 
 | Lane | What it fixes | Status | After |
 |---|---|---|---|
 | DB hands | A defensive back's hands pay almost nothing. Also needed before safeties and linebackers are placed by their hands (agreed 2026-12-09) | Not started | Nothing |
-| Weight | Weight only slows a man; it never holds the point or stops a run | Not started | Nothing |
+| Weight | Weight only slows a man; it never holds the point or stops a run | Traced, stopped 2026-12-20: the run side pays weight at real; the cost is the pass rush and the twin test's frame (`docs/trials/weight-lane-trace.md`) | Cain's pick of the three next lanes in the note |
 | Power Rush | An edge's Power Rush pays a quarter of his Finesse Rush | Not started | Nothing |
 | Anchor and Strength | A lineman's Anchor and Strength pay little | Not started | Nothing |
 | LB Play Recognition | A linebacker's Play Recognition pays little | Not started | Nothing |
@@ -183,16 +183,16 @@ Agreed 2026-12-10 (Cain: "agreed" to the five questions of `docs/trials/cl7-fami
 
 ## 10c. The program's bar and the hot seat (PB)
 
-Agreed 2026-12-10 (Cain: "agreed" to items A-C; decisions section 49). Spec `docs/design/program-bar.md`, four questions open there. One fresh thread each, in this order. PB5 replaces the "Coordinator turnover" fix in 10b (the trace is done, PR 988).
+Agreed 2026-12-10 (Cain: "agreed" to items A-C; decisions section 49). Spec `docs/design/program-bar.md`; its four questions agreed 2026-12-20 ("agreed"). One fresh thread each, in this order. PB5 replaces the "Coordinator turnover" fix in 10b (the trace is done, PR 988).
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| PB0 | `bar_check`: the ladder's shares from a world, the bar replayed on real paths, the world's firing tables beside `coach_firings.json` | Waiting on Cain (the spec's questions) | Nothing |
-| PB1 | The bar per program, club and school; the ladder by level and era; 40/20 moves; the drift toward the program's means; replayed through history | Waiting on Cain | PB0 |
-| PB2 | Goodwill, heat and the firing read at every level; the roster read both ways; progress in years 1-3 | Waiting on Cain | PB1 |
-| PB3 | The boss's preseason goals from the bar, the press, donors and recruits reading the heat, rewards on the bar | Waiting on Cain | PB2 |
-| PB4 | The in-season hot seat reads the season's pace against the bar and the bank | Waiting on Cain | PB2 |
-| PB5 | Coordinators on their own side's EPA against the roster, two seasons, no flat base; position coaches on their own room | Waiting on Cain | PB2 (both rewrite the reviews; the offer bar merged 2026-12-10) |
+| PB0 | `bar_check`: the ladder's shares from a world, the bar replayed on real paths, the world's firing tables beside `coach_firings.json` | Not started | Nothing |
+| PB1 | The bar per program, club and school; the ladder by level and era; 40/20 moves; the drift toward the program's means; replayed through history | Not started | PB0 |
+| PB2 | Goodwill, heat and the firing read at every level; the roster read both ways; progress in years 1-3 | Not started | PB1 |
+| PB3 | The boss's preseason goals from the bar, the press, donors and recruits reading the heat, rewards on the bar | Not started | PB2 |
+| PB4 | The in-season hot seat reads the season's pace against the bar and the bank | Not started | PB2 |
+| PB5 | Coordinators on their own side's EPA against the roster, two seasons, no flat base; position coaches on their own room | Not started | PB2 (both rewrite the reviews; the offer bar merged 2026-12-10) |
 
 ## 11. Draft and recruiting items
 

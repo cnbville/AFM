@@ -234,11 +234,11 @@ screens.area = async () => {
   const pros = x.alumni.filter((a) => a.level === "NFL").length;
   return `<div class="hero small"><div class="art"></div>${logoHero(x.school) || `<div class="st-outline">${esc(initials(x.school.name))}</div>`}<div class="copy">
       <div class="st-label" style="color:rgba(255,255,255,.7)">${esc(x.line)}${x.private ? " · private" : ""}</div><h1>${esc(x.school.name)}</h1>
-      <div class="meta"><span><b>${thousandsFs(x.enrollment)}</b> students</span><span>${esc(x.town)}, ${esc(x.state)}</span><span><b>${esc(x.record)}</b> all time</span><span><b>${x.titles}</b> state title${x.titles === 1 ? "" : "s"}</span></div></div></div>
+      <div class="meta"><span><b>${numText(x.enrollment)}</b> students</span><span>${esc(x.town)}, ${esc(x.state)}</span><span><b>${esc(x.record)}</b> all time</span><span><b>${x.titles}</b> state title${x.titles === 1 ? "" : "s"}</span></div></div></div>
     <div class="pad"><div class="grid2">
       <div style="display:grid;gap:18px;align-content:start">
         <div class="panel"><h2>The school</h2><dl class="kv">
-          <dt>Enrollment</dt><dd>${thousandsFs(x.enrollment)} students${x.private ? ", a private school" : ""}</dd>
+          <dt>Enrollment</dt><dd>${numText(x.enrollment)} students${x.private ? ", a private school" : ""}</dd>
           <dt>Classification</dt><dd>${esc(x.class)}</dd><dt>Playoffs</dt><dd>${esc(x.district)}</dd>
           <dt>Mascot</dt><dd>The ${esc(x.mascot)}</dd><dt>The program</dt><dd>${esc(x.prestige)}</dd>
           <dt>Weight room and staff</dt><dd>${esc(x.resources)}</dd><dt>The area</dt><dd>${esc(x.money)}, ${esc(x.safety).toLowerCase()}</dd>
@@ -255,13 +255,12 @@ screens.area = async () => {
       ${table("school-alumni", alumniCols, x.alumni, { groupBy: (r) => (["NFL", "Free agent", "Draft pool"].includes(r.level) ? r.level : "College · " + r.level), empty: "Nobody from the school is playing in college or the pros yet." })}</div>
     </div>`;
 };
-const thousandsFs = (v) => Number(v || 0).toLocaleString("en-US");
 
 // ---------- the job market ----------
 screens.market = async () => {
   const x = await api("market");
   if (!x) return `<div class="pad"><div class="h1">No career yet</div></div>`;
-  const f = keep("market", { show: "fits", q: "" });
+  const f = keep("market", { show: "fits", q: "", n: 250 });
   const i = x.interest;
   const offers = x.offers.map((o) => `<div class="fs-offer">
       <div class="fs-who">${mark(o.team, 40)}<div><b>${esc(o.role)}, ${teamLink(o.team)}</b><small>${esc(o.line)} · offered ${esc(o.made)} · answer by ${esc(o.until)}</small></div></div>
@@ -271,7 +270,8 @@ screens.market = async () => {
     </div>`).join("");
   const q = f.q.trim().toLowerCase();
   let open = x.openings.filter((o) => (f.show === "all" || o.fits || o.applied) && (!q || `${o.team.name} ${o.line} ${o.role}`.toLowerCase().includes(q)));
-  const rows = open.slice(0, 250).map((o) => `<tr><td class="l"><span class="teamcell">${mark(o.team, 22)} <span>${teamLink(o.team)}<br><small class="sub">${esc(o.line)}</small></span></span></td><td class="l">${esc(o.role)}</td><td class="l">${esc(o.pay)}</td><td class="l">${o.decides ? `Decides around ${esc(o.decides)}` : "Open now"}</td>
+  const cap = f.n || 250;
+  const rows = open.slice(0, cap).map((o) => `<tr><td class="l"><span class="teamcell">${mark(o.team, 22)} <span>${teamLink(o.team)}<br><small class="sub">${esc(o.line)}</small></span></span></td><td class="l">${esc(o.role)}</td><td class="l">${esc(o.pay)}</td><td class="l">${o.decides ? `Decides around ${esc(o.decides)}` : "Open now"}</td>
     <td class="l">${o.applied ? '<span class="st-pill good">Your name is in</span>' : `<button class="st-btn small glass" data-fs="apply" data-kind="${o.team.ref.kind}" data-id="${o.team.ref.id}" data-role="${o.role_key}">Put your name in</button>`}</td></tr>`).join("");
   const chk = (k, t) => `<label class="fs-check"><input type="checkbox" data-fs-int="${k}" ${i[k] ? "checked" : ""}> ${esc(t)}</label>`;
   // The states you'd move to: chips you can take off, and a list to add one.
@@ -296,9 +296,9 @@ screens.market = async () => {
       ${fam ? `<div class="panel"><h2>Your family <small>${esc(fam.mood)}</small></h2><dl class="kv"><dt>Home</dt><dd>${esc(fam.home || "")}${fam.since ? ` since ${fam.since}` : ""}${fam.moves ? ` · moved ${fam.moves} time${fam.moves === 1 ? "" : "s"}` : ""}</dd>${fam.status === "Married" && fam.spouse ? `<dt>Married to</dt><dd>${esc(fam.spouse)}</dd>` : fam.status ? `<dt>Status</dt><dd>${esc(fam.status)}</dd>` : ""}${fam.children.length ? `<dt>Children</dt><dd>${fam.children.map((c) => `${esc(c.name)}, ${c.age} <span class="sub">(${esc(c.school.toLowerCase())})</span>`).join("; ")}</dd>` : ""}</dl>${linkTo("life", {}, "Your life ›", "link")}</div>` : ""}
       <div class="panel"><h2>People who know you <small>a search calls them about you</small></h2><div class="items">${known || stEmpty("", "Nobody in the world's history yet: they come with every staff you join.")}</div>${(x.known || []).length > 6 ? '<a class="link sub" data-go="you">Everyone who knows you, on your profile</a>' : ""}</div>
     </div>
-    <div class="panel"><h2>Open jobs <small>${open.length} ${f.show === "all" ? "in all" : "of the kind you want"}${open.length > 250 ? ", the first 250 by standing" : ""}</small></h2>
+    <div class="panel"><h2>Open jobs <small>${open.length} ${f.show === "all" ? "in all" : "of the kind you want"}${open.length > cap ? `, the first ${cap} by standing` : ""}</small></h2>
       <div class="filters">${stSwitch('aria-label="Show"', [["fits", "What you'd take"], ["all", "Every opening"]], f.show, { fs: "show" })}<input class="fs-q" id="fs-q" value="${esc(f.q)}" placeholder="Find a team or a job"></div>
-      ${rows ? `${stTable("", `<tr><th class="l">Team</th><th class="l">Job</th><th class="l">Pays</th><th class="l">Search</th><th class="l"></th></tr>`, rows)}` : stEmpty("", none)}
+      ${rows ? `${stTable("", `<tr><th class="l">Team</th><th class="l">Job</th><th class="l">Pays</th><th class="l">Search</th><th class="l"></th></tr>`, rows)}${open.length > cap ? `<div class="st-actions"><button class="st-btn small glass" data-fs="more">Show ${numText(Math.min(250, open.length - cap))} more</button></div>` : ""}` : stEmpty("", none)}
     </div>
     ${x.applied.length || x.log.length ? `<div class="grid2">
       <div class="panel"><h2>Your market so far</h2><div class="items">${x.log.map((l) => `<div class="item"><span class="when">${esc(l.date)}</span><span>${esc(l.text)}</span></div>`).join("") || stEmpty("", "Nothing yet.")}</div></div>
@@ -333,6 +333,7 @@ document.addEventListener("click", async (ev) => {
           break;
         }
         case "show": S.keep.market.show = d.v; render(); break;
+        case "more": S.keep.market.n = (S.keep.market.n || 250) + 250; render(); break;
         case "floor": await api("market_interest", { college_floor: Number(d.v) }); render(top()); break;
         case "state-del": {
           const m = await api("market");

@@ -51,7 +51,6 @@ const fcTerm = (id, years, what) => `<label class="fc-moneyin" title="${esc(what
 const fcSum = (list, k) => list.reduce((a, r) => a + (r[k] || 0), 0);
 const fcIn = (n) => (n == null ? "" : n <= 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`);
 const fcPlural = (n, one, many) => `${n} ${n === 1 ? one : many || one + "s"}`;
-const fcFollow = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(n >= 1e7 ? 0 : 1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}K` : String(n));
 const fcCap = (s) => String(s || "").replace(/^./, (c) => c.toUpperCase());
 // A link to one of the desk's own screens (or any built screen), carrying its subject.
 function fcLink(screen, text, args = {}) {
@@ -63,7 +62,7 @@ function fcLink(screen, text, args = {}) {
 // those built, never the one you are on (screens topic 17, rule 5).
 function fcGoto(list) {
   const here = S.route.screen;
-  const items = list.filter(([s]) => screens[s] && s !== here).slice(0, 5);
+  const items = list.filter(([s, t, a]) => screens[s] && s !== here && navChip([t, s, a])).slice(0, 5);
   if (!items.length) return "";
   return gotoLine(items.map(([s, t, a]) => [t, s, a]));
 }
@@ -393,7 +392,7 @@ function fcFile(f, ctx, compact) {
         <h2>${playerLink(f.id, f.name, "Recruiting")}</h2>
         <div><b>${fcSchool(f)}</b><div class="fc-town">${esc(f.town)} · ${f.juco ? "Junior college" : `Class of ${f.class_of}`} · ${esc(f.cls)}</div></div>
         <div class="fc-pills"><span class="st-pill">${esc(f.pos)}</span><span class="st-pill">${f.stars ? `${f.stars}★ public` : "Unranked"}</span>${f.priority ? '<span class="st-pill gold">Your own time</span>' : ""}${fcStanding(f)}${fcCantSign(f.cant_sign)}</div>
-        <dl class="fc-idkv"><dt>Decides</dt><dd>${esc(f.decides)}</dd><dt>Transcript</dt><dd>${esc(f.gpa)} core GPA · ${esc(f.qualifies)}</dd><dt>From campus</dt><dd>${Math.round(f.miles)} miles</dd>${f.camera ? `<dt>On camera</dt><dd>${esc(f.camera)}${f.followers ? ` · ${fcFollow(f.followers)} followers` : ""}</dd>` : ""}</dl>
+        <dl class="fc-idkv"><dt>Decides</dt><dd>${esc(f.decides)}</dd><dt>Transcript</dt><dd>${esc(f.gpa)} core GPA · ${esc(f.qualifies)}</dd><dt>From campus</dt><dd>${Math.round(f.miles)} miles</dd>${f.camera ? `<dt>On camera</dt><dd>${esc(f.camera)}${f.followers ? ` · ${countShort(f.followers)} followers` : ""}</dd>` : ""}</dl>
         <div class="fc-meas"><b class="st-cond">${esc(f.ht)}</b><span>Height</span><b class="st-cond">${esc(f.wt)}</b><span>Weight, lbs</span><b class="st-cond">${f.offers}</b><span>${f.offers === 1 ? "Offer" : "Offers"}</span></div>
       </div></div>`;
   const mid = `<div class="fc-mid">
@@ -962,7 +961,7 @@ screens.nil_desk = async () => {
     { k: "read", t: "Read", v: (r) => mid(r.read), f: (r) => range(r.read, null, { p: r.id, k: "ovr" }) },
     { k: "now", t: "Paid last year", div: true, tip: "What his school and collective paid him last 1 July, his own deals apart", f: (r) => (r.now ? money(r.now) : '<span class="muted">-</span>') },
     { k: "brand", t: "His own deals", tip: "Brand and ad money he earns himself, apart from yours (a public estimate for the year)", v: (r) => r.brand || 0, f: (r) => (r.brand ? money(r.brand) : '<span class="muted">-</span>') },
-    { k: "followers", t: "Followers", tip: "Social media followers, every platform", v: (r) => r.followers || 0, f: (r) => (r.followers ? fcFollow(r.followers) : '<span class="muted">-</span>') },
+    { k: "followers", t: "Followers", tip: "Social media followers, every platform", v: (r) => r.followers || 0, f: (r) => (r.followers ? countShort(r.followers) : '<span class="muted">-</span>') },
     { k: "camera", t: "On camera", l: true, hide: true, tip: "His position coach's word for how he comes across in front of a camera", f: (r) => `<span class="sub">${esc(r.camera || "")}</span>` },
     { k: "market", t: "Market price", tip: "What a rival would pay a year to take him, both pots: the best top bid from a school where he would start or rotate, never past yours. Blank where no rival would play him", v: (r) => r.market || 0, f: (r) => (r.market ? `<b>${money(r.market)}</b>` : '<span class="muted">-</span>') },
     { k: "usual", t: "Roster split", div: true, tip: "The going rate: his share of your revenue share by role, play, stars and position, the split schools pay their rosters on 1 July. A star's market price can be far above it. Only a guide", f: (r) => going(r.usual) },

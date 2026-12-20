@@ -10,6 +10,7 @@
 //! `after_days` runs after the clock moves (Continue, a day, a holiday) to
 //! file the morning's mail.
 
+pub mod asking;
 pub mod desk;
 pub mod first_week;
 pub mod for_you;
@@ -80,13 +81,23 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
     let Some(w) = game.world.as_mut() else {
         return matches!(
             cmd,
-            "mail" | "letter" | "dashboard" | "profile" | "peek" | "find" | "leaders" | "finder" | "calendar_month"
+            "mail"
+                | "talk_asking"
+                | "letter"
+                | "dashboard"
+                | "profile"
+                | "peek"
+                | "find"
+                | "leaders"
+                | "finder"
+                | "calendar_month"
         )
         .then(|| Err("No world is loaded.".to_string()));
     };
     let r: Reply = match cmd {
         // The inbox and the desk.
         "mail" => Ok(desk::list(w, args)),
+        "talk_asking" => Ok(asking::page(w, args)),
         "letter" => id_arg(args).and_then(|id| desk::open(w, id)),
         "mail_set" => desk::set(w, args),
         "mail_answer" => (|| {

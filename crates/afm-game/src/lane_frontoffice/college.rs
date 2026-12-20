@@ -1757,8 +1757,10 @@ fn portal(w: &World, j: usize, args: &Value) -> Reply {
         ));
     }
     entrants.sort_by(|a, b| b.0.total_cmp(&a.0));
+    // Every entrant the filters keep goes to the screen (no cut at 400): the
+    // table draws them in steps as you scroll and searches all of them.
     let shown = entrants.len();
-    let entrants: Vec<Value> = entrants.into_iter().take(400).map(|e| e.1).collect();
+    let entrants: Vec<Value> = entrants.into_iter().map(|e| e.1).collect();
     // Your own roster, everyone on the books (`counts::roster`): who might
     // leave, in your staff's words, and the men whose college football is
     // over, who leave whatever you say.

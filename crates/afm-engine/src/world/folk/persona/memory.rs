@@ -289,6 +289,10 @@ pub struct Memory {
     /// word on his quoted words and his own (`mind::Minds`).
     #[serde(skip_serializing_if = "super::mind::Minds::is_empty")]
     pub minds: super::mind::Minds,
+    /// Who asked to see you and what came of it (`coming::day`): an urgent
+    /// ask's meeting, the day it was settled.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub asked: Vec<super::coming::Asked>,
 }
 
 /// A round of haggling kept (talk replies item 15).

@@ -209,7 +209,6 @@ const PRONOUN_HE = { he: "he", him: "him", his: "his", He: "He", His: "His", hes
 const PRONOUN_SHE = { he: "she", him: "her", his: "her", He: "She", His: "Her", hes: "she's", Hes: "She's", man: "woman", s: "s" };
 const PRONOUN_THEY = { he: "they", him: "them", his: "their", He: "They", His: "Their", hes: "they're", Hes: "They're", man: "people", s: "" };
 const pronoun = (x) => (x && x.they ? PRONOUN_THEY : x && x.she ? PRONOUN_SHE : PRONOUN_HE);
-const money = (v) => (v == null ? "" : (v < 0 ? "-" : "") + (Math.abs(v) >= 1e6 ? "$" + (Math.abs(v) / 1e6).toFixed(1) + "M" : "$" + Math.round(Math.abs(v) / 1e3) + "k"));
 // The most toasts on screen at once: the oldest goes first (4 is proposed,
 // not confirmed).
 const TOASTS_MAX = 4;
@@ -988,7 +987,7 @@ screens.depth = async () => {
     <div class="h1">Depth chart</div><p class="sub">The order your team plays on game day, as the staff will dress it: a player listed at another spot shows where they would use him too, as small schools play their best athletes both ways. Where you set an order, the engine plays yours. Where a row names a spot (LT, MIKE, FS), the man in that row plays it. Players in grey after the line aren't in the game-day list.</p>
     ${stTabs('aria-label="Positions"', x.positions.map((p) => [p.pos, `${p.pos}${p.set_by_you ? " ●" : ""}`, p.controls === false ? { attrs: 'style="opacity:.5"', tip: `${boss}'s call` } : {}]), cur.pos, (v) => `data-act="dpos" data-p="${esc(v)}"`)}
     <div class="panel warm"><h2>${esc(cur.pos)} <small>${cur.starters} start · ${cur.set_by_you ? "your order" : !ctl ? `${esc(boss)}'s call: your job covers ${esc(seat.controls)}` : seat && !seat.head ? `the staff's order · you propose it, ${esc(boss)} has the last word` : "the staff's order"}</small></h2>
-    ${stTable('data-key="depth"', '<tr><th class="l">#</th><th class="l">Name</th><th class="l">Listed at</th><th class="l">Class</th><th>Rating</th><th class="l">Status</th><th>Move</th></tr>', rows, { pin: 2, empty: stEmpty("", `Nobody on the roster plays ${esc(cur.pos)}. On game day the staff gives the job to the best fit they have.`) })}
+    ${stTable('data-key="depth"', '<tr><th class="l">#</th><th class="l">Name</th><th class="l">Listed at</th><th class="l">Class</th><th>Rating</th><th class="l">Status</th><th>Move</th></tr>', rows, { pin: 2, sort: false, empty: stEmpty("", `Nobody on the roster plays ${esc(cur.pos)}. On game day the staff gives the job to the best fit they have.`) })}
     <div style="display:flex;gap:10px">${cur.set_by_you ? '<button class="st-btn small glass" data-act="dreset">Give it back to the staff</button>' : ""}</div></div>
   </div></div>`;
 };
@@ -999,7 +998,7 @@ function schedLine(l) {
   const parts = [];
   if (l.spread) parts.push(`<b>${esc(l.spread)}</b> <span class="muted">O/U ${esc(l.total)}</span>`);
   if (l.against) parts.push(`<small class="muted">${esc(l.against)}</small>`);
-  if (l.crowd) parts.push(`<small class="muted" title="Attendance">${Number(l.crowd).toLocaleString()}</small>`);
+  if (l.crowd) parts.push(`<small class="muted" title="Attendance">${numText(l.crowd)}</small>`);
   return parts.join(" · ");
 }
 screens.schedule = async (a) => {
@@ -1041,7 +1040,7 @@ screens.game = async (a) => {
         lastQ = p.q;
         return `${sep}<tr><td class="l q">${p.q}</td><td class="l q">${esc(p.clock)}</td><td class="l q">${esc(p.off)}</td><td class="l q">${p.down ? `${p.down}&amp;${p.togo} ${esc(p.spot)}` : ""}</td><td class="l wrap">${esc(p.text)}</td><td class="l wrap why">${esc(p.call)}${p.why ? " · " + esc(p.why) : ""}</td></tr>`;
       })
-      .join(""), { pin: 2, noun: ["play", "plays"] })}</div>`;
+      .join(""), { pin: 2, sort: false, noun: ["play", "plays"] })}</div>`;
   }
   return `<div class="st-room" style="padding:30px 26px;border-radius:0 0 28px 28px"><i></i><i></i><i></i>
     <div class="st-label">${esc(g.date)}${g.overtime ? " · overtime" : ""}</div>

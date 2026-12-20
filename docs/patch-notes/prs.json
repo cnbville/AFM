@@ -2648,6 +2648,100 @@
   "title": "Player talks on the mind: he knows his season and your record, so he weighs what you argue",
   "tldr": "Your players now know their own numbers and your record when you talk to them, so a true argument lands and a padded one gets called out."
  },
+ "1224": {
+  "auto": false,
+  "bullets": [
+   "A transfer nobody else wants weighs your money against waiting for another offer, so a strong offer can get him to commit on the spot.",
+   "A recruit can name an offer for his brother as part of what would get him to commit, and saying yes offers his brother.",
+   "When his number is more than what's left in your NIL budget, he still says it, your staff tells you it's past your budget, and it doesn't go on the table.",
+   "Once your offer gets him to commit, he no longer talks as if he's waiting for a visit."
+  ],
+  "h": "507c2d00616d",
+  "look": "a transfer in the portal with no other suitors, and ask him what it would take.",
+  "players": true,
+  "title": "Recruit negotiation gaps: a lone transfer reads your money, his brother's offer, your budget",
+  "tldr": "Recruiting talks are more honest about what it takes. A transfer with no other offers now cares about your money, a kid can ask for his brother's offer, and nobody asks for money you don't have."
+ },
+ "1225": {
+  "auto": false,
+  "bullets": [
+   "No transfer or junior college player lands at a service academy.",
+   "Coaching an academy, the transfer portal says why it has nobody for you, and your staff won't tell you to bring in a man over a player.",
+   "Players still transfer out of the academies, as they really do."
+  ],
+  "h": "53bdf8eb274c",
+  "look": "the Transfer portal desk at Navy.",
+  "players": true,
+  "title": "Stop transfers into the service academies",
+  "tldr": "Army, Navy and Air Force now work like the real academies: they take no transfers, so their rosters come from high school and the prep school."
+ },
+ "1226": {
+  "auto": false,
+  "bullets": [
+   "Numbers sort high to low first and names A to Z.",
+   "A third click puts the rows back in the order they came in.",
+   "Empty cells stay at the bottom, and groups sort inside themselves.",
+   "The sort stays while you move around and the table redraws."
+  ],
+  "h": "365b779052d5",
+  "look": "your roster, a depth list or a schedule, and click a column's name.",
+  "players": true,
+  "title": "Sort any table by a click on a column's name",
+  "tldr": "Click any column's name in a table to sort by it, and click again to turn it round."
+ },
+ "1227": {
+  "auto": false,
+  "bullets": [
+   "Every portal entrant is on the list, however many there are.",
+   "Search checks the whole list and the count shows how many matched.",
+   "The list loads more rows as you scroll, so it stays light on your Mac.",
+   "The job market's open jobs have a Show more button."
+  ],
+  "h": "d2acdbf75fdc",
+  "look": "Front office, the portal, Entrants; type a name in the search.",
+  "players": true,
+  "title": "Show every row past the 400 cap",
+  "tldr": "The transfer portal now lists every entrant, and a search finds anyone, not just the first 400."
+ },
+ "1228": {
+  "auto": false,
+  "bullets": [
+   "A new \"Asking for you\" button appears in the Inbox when someone wants a word.",
+   "Each person shows why, with urgent ones marked Now.",
+   "Open the card to start the talk or jump to his page."
+  ],
+  "h": "4edd3393fd9f",
+  "look": "the Inbox's top bar once a player's mood drops or an agent has a deadline.",
+  "players": true,
+  "title": "Show who is asking for you in the Inbox",
+  "tldr": "The Inbox now shows who is waiting on you: a buried player, a trade ask, a family crisis, an agent's deadline, a recruit with a rival's offer."
+ },
+ "1229": {
+  "auto": false,
+  "bullets": [
+   "Taking a college job in the summer makes you the interim head coach for the season, and the job's file says why the old coach left.",
+   "Recruits and players know you're the interim and ask whether you'll be there next year.",
+   "After the regular season the athletic director decides from your season, the room and the donors: keep you on a full contract, or move on.",
+   "The summer welcome meetings are spread out, and your first team meeting is on report day as the players arrive for fall camp."
+  ],
+  "h": "7fdd646ceeae",
+  "look": "the job file on the setup page in a summer 2025 world, then your first day's note.",
+  "players": true,
+  "title": "Summer start SS2, part 2: your interim job, the AD's call, the summer welcome, the setup line",
+  "tldr": "A summer start now makes you the interim head coach, coaching for the job. Win over the room, the donors and your athletic director, and after the regular season he decides whether the job is yours."
+ },
+ "1233": {
+  "auto": true,
+  "bullets": [
+   "Attempt 1 (the run block's push read by both men's mass) barely moved yards a carry (4.650 to 4.610 on 4,000 NFL games) and nothing in a tackle's value, so it was taken out.",
+   "The cost is the pass rush: per 10 lb an edge's pressures fall 16 times as fast as real and his sacks a pressure 5.5 times; a tackle's 1.8 and 2.6 times. Neither comes from his forty (twin games with the forty held)."
+  ],
+  "h": "ba5081ae39d4",
+  "look": "",
+  "players": true,
+  "title": "Weight lane traced: the run side pays weight at real, the cost is the pass rush",
+  "tldr": "The value model's Weight lane, traced and stopped."
+ },
  "318": {
   "auto": true,
   "bullets": [],

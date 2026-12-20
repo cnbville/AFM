@@ -21,8 +21,6 @@ const size = (mb) => (mb >= 1000 ? (mb / 1000).toFixed(2) + " GB" : Math.max(1, 
 const yrs = (n) => `${n} year${n === 1 ? "" : "s"}`;
 // When a file was saved (savedText) and a world built (builtText) are
 // written by the one date helper, dates.js.
-const money0 = (v) => (v == null ? "" : v >= 1e6 ? "$" + (v / 1e6).toFixed(1) + "M" : v >= 1e3 ? "$" + Math.round(v / 1e3) + "k" : "$" + Math.round(v));
-const thousands = (v) => (v == null ? "" : Number(v).toLocaleString("en-US"));
 const isMac = () => !!(window.__TAURI__ && window.__TAURI__.core);
 // A <datalist>'s suggestions: names a text box offers as you type. Not a menu;
 // every menu is Showtime's, built by stMenu() (showtime.js).
@@ -1152,15 +1150,15 @@ function jobCell(j, k) {
     case "name": return `<td style="font-weight:600">${pgMark(j)}${esc(j.name)}</td>`;
     case "record": return `<td class="num">${esc(j.record)}</td>`;
     case "prestige": return `<td>${bar(j.prestige)}<span class="pg-dim">${esc(j.prestige_word)}</span></td>`;
-    case "stadium": return `<td class="num">${thousands(j.stadium)}</td>`;
-    case "nil": return `<td class="num">${j.nil ? money0(j.nil) : '<span class="pg-dim">-</span>'}</td>`;
+    case "stadium": return `<td class="num">${numText(j.stadium)}</td>`;
+    case "nil": return `<td class="num">${j.nil ? money(j.nil) : '<span class="pg-dim">-</span>'}</td>`;
     case "playoffs": return `<td class="pg-dim">${esc(j.playoffs || "Missed the playoffs")}</td>`;
     case "titles": return `<td class="num">${j.titles || '<span class="pg-dim">-</span>'}</td>`;
     case "cap_room": return `<td class="num">${money(j.cap_room)}</td>`;
     case "league": return `<td>${esc(j.league)}</td>`;
-    case "pay": return `<td class="num">${money0(j.pay)}</td>`;
+    case "pay": return `<td class="num">${money(j.pay)}</td>`;
     case "class": return `<td>${esc(j.class)}</td>`;
-    case "enrollment": return `<td class="num">${thousands(j.enrollment)}</td>`;
+    case "enrollment": return `<td class="num">${numText(j.enrollment)}</td>`;
     case "coach": return `<td class="pg-dim">${j.coach ? esc(j.coach.name) : "Open"}</td>`;
   }
   return "<td></td>";
@@ -1168,21 +1166,25 @@ function jobCell(j, k) {
 function jobFile(st, j) {
   if (!j) return `<aside class="pg-panel pg-jobfile">${stEmpty("", "Pick a job to read its file: last season, the coach you'd replace, your boss and what he expects.")}</aside>`;
   const c = j.coach;
-  const replace = c ? `${c.name}, ${c.record} in ${c.seasons} season${c.seasons === 1 ? "" : "s"}. He goes to the coaching market.` : "Nobody: the job is open.";
-  let kv = `<span>2025</span><span>${esc(j.record)}${j.playoffs ? " · " + esc(j.playoffs) : ""}</span>`;
+  // A summer takeover (summer start, question 2): why he is gone, and the
+  // job an interim's until the athletic director's call.
+  const gone = j.summer ? `He ${j.summer.why}.` : "He goes to the coaching market.";
+  const replace = c ? `${c.name}, ${c.record} in ${c.seasons} season${c.seasons === 1 ? "" : "s"}. ${gone}` : "Nobody: the job is open.";
+  let kv = `<span>${PG.opts.year - 1}</span><span>${esc(j.record)}${j.playoffs ? " · " + esc(j.playoffs) : ""}</span>`;
   if (st.level === "college") {
-    kv += `<span>Stadium</span><span>${thousands(j.stadium)} seats</span><span>NIL budget</span><span>${j.nil ? money0(j.nil) + " a year" : "-"}</span>
+    kv += `<span>Stadium</span><span>${numText(j.stadium)} seats</span><span>NIL budget</span><span>${j.nil ? money(j.nil) + " a year" : "-"}</span>
       <span>Titles</span><span>${j.titles_text ? esc(j.titles_text) : j.titles ? `${j.titles} national` : "No national titles"}</span>
-      <span>You replace</span><span>${esc(replace)}</span><span>Your boss</span><span>${j.ad ? `${esc(j.ad.name)}, athletic director since ${j.ad.since}` : "The athletic director's job is open"}</span>`;
+      <span>You replace</span><span>${esc(replace)}</span><span>Your boss</span><span>${j.ad ? `${esc(j.ad.name)}, athletic director since ${j.ad.since}` : "The athletic director's job is open"}</span>
+      ${j.summer ? `<span>Your job</span><span>Interim head coach for the ${j.summer.season} season. After the regular season the athletic director decides from your season, the room and the donors whether the job is yours.</span>` : ""}`;
   } else if (st.level === "nfl") {
     kv += `<span>Super Bowls</span><span>${j.titles ? `${j.titles}, the last in ${j.last_title}` : "None yet"}</span><span>Cap room</span><span>${money(j.cap_room)} for ${esc(PG.opts.year)}</span>
       <span>You replace</span><span>${esc(replace)}</span><span>Your boss</span><span>The owner. In the NFL you are head coach and GM; ${esc(j.gm.name)} has run the personnel side since ${j.gm.since}.</span>`;
   } else if (st.level === "other") {
     kv += `<span>League</span><span>${esc(j.league_name)}</span><span>Titles</span><span>${j.titles ? `${j.titles} ${esc(j.trophy || "")}${j.titles === 1 ? "" : "s"}, the last in ${j.last_title}` : "None yet"}</span>
-      <span>Pay</span><span>About ${money0(j.pay)} a year for the head coach</span>
+      <span>Pay</span><span>About ${money(j.pay)} a year for the head coach</span>
       <span>You replace</span><span>${esc(replace)}</span><span>Your boss</span><span>The owner and his general manager. The league office sets the roster rules and the salary cap; your players sign one-year and two-year deals.</span>`;
   } else {
-    kv += `<span>Class</span><span>${esc(j.class)} · ${thousands(j.enrollment)} students${j.private ? " · private" : ""}</span><span>State titles</span><span>${j.titles || "None"}</span>
+    kv += `<span>Class</span><span>${esc(j.class)} · ${numText(j.enrollment)} students${j.private ? " · private" : ""}</span><span>State titles</span><span>${j.titles || "None"}</span>
       <span>You replace</span><span>${esc(replace)}</span><span>Your boss</span><span>The principal and the school board; most high school head coaches also teach.</span>`;
   }
   kv += `<span>Expectation</span><span>${esc(j.expectation)}</span><span>The calendar</span><span>${esc(j.calendar)}</span>`;
@@ -1299,7 +1301,7 @@ async function stepJob(st) {
     body,
     sum: assistant
       ? cur ? esc(role ? `${role.title} · ${cur.name}${cur.coach ? " · under " + cur.coach.name : ""}` : `${cur.name} · pick a job on the staff`) : "Pick a staff, then your job on it."
-      : cur ? esc(`${cur.name} · head coach · ${cur.expectation}`) : "Pick a job to take it.",
+      : cur ? esc(`${cur.name} · ${cur.summer ? "interim head coach" : "head coach"} · ${cur.expectation}`) : "Pick a job to take it.",
     next: "Take the job", nextOk: assistant ? !!role : !!cur,
   });
 }
@@ -1334,8 +1336,8 @@ async function stepGround(st) {
     <input class="pg-search" id="pg-q" value="${esc(st.q)}" placeholder="Find a town, school or state" aria-label="Find a team" autocomplete="off">
     <div class="pg-flt" data-keep="flt">${flt}</div></nav>`;
   const cols = lv === "nfl" ? [["Club", (j) => `<td style="font-weight:600">${esc(j.name)}</td>`], ["Market", (j) => `<td>${esc(j.city)}, ${esc(j.state)}</td>`], ["People", (j) => `<td class="num">${j.metro.toFixed(1)} m</td>`], ["First season", (j) => `<td class="num">${j.first}</td>`]]
-    : lv === "hs" ? [["School", (j) => `<td style="font-weight:600">${esc(j.name)}</td>`], ["Splits the zone of", (j) => `<td>${esc(j.parent)}</td>`], ["Its students", (j) => `<td class="num">${thousands(j.enrollment)}</td>`], ["Young growth", (j) => `<td class="num">${j.growth}% a year</td>`]]
-    : [["School", (j) => `<td style="font-weight:600">${esc(j.name)}</td>`], ["Starts at", (j) => `<td>${esc(DIV_NAMES[j.division] || j.division)}</td>`], ["Where", (j) => `<td>${esc(j.city)}, ${esc(j.state)}</td>`], ["Students", (j) => `<td class="num">${thousands(j.enrollment)}</td>`], ["", (j) => `<td class="pg-dim">${j.restart ? "Bringing it back" : "First team"}</td>`]];
+    : lv === "hs" ? [["School", (j) => `<td style="font-weight:600">${esc(j.name)}</td>`], ["Splits the zone of", (j) => `<td>${esc(j.parent)}</td>`], ["Its students", (j) => `<td class="num">${numText(j.enrollment)}</td>`], ["Young growth", (j) => `<td class="num">${j.growth}% a year</td>`]]
+    : [["School", (j) => `<td style="font-weight:600">${esc(j.name)}</td>`], ["Starts at", (j) => `<td>${esc(DIV_NAMES[j.division] || j.division)}</td>`], ["Where", (j) => `<td>${esc(j.city)}, ${esc(j.state)}</td>`], ["Students", (j) => `<td class="num">${numText(j.enrollment)}</td>`], ["", (j) => `<td class="pg-dim">${j.restart ? "Bringing it back" : "First team"}</td>`]];
   const table = `<div class="pg-panel pg-jobtable"><div class="pg-ph"><span>${lv === "nfl" ? "Expansion markets" : lv === "hs" ? "Districts that could build" : "Colleges that could start football"} <small>· ${list.length}${list.length > shown.length ? ` · showing the first ${shown.length}` : ""}</small></span></div>
     ${shown.length ? stTable('class="pg-tbl dense" data-key="jobs"', `<tr>${cols.map(([t]) => `<th>${t}</th>`).join("")}</tr>`,
       shown.map((j) => `<tr data-pg="pick-job" data-kind="${j.ref.kind}" data-id="${j.ref.id}" class="${cur && cur.ref.id === j.ref.id ? "on" : ""}">${cols.map(([, f]) => f(j)).join("")}</tr>`).join(""), { text: true, find: false })
@@ -1343,7 +1345,7 @@ async function stepGround(st) {
   const file = !cur ? `<aside class="pg-panel pg-jobfile">${stEmpty("", "Pick a team to read its year ahead: what comes before the first game, and when.")}</aside>`
     : `<aside class="pg-panel pg-jobfile"><div class="pg-filehead"><div><b>${esc(cur.name)}</b><small>${esc(cur.line)}</small></div></div>
       <div class="pg-kv">${lv === "nfl" ? `<span>Market</span><span>${esc(cur.city)}, ${esc(cur.state)} · ${cur.metro.toFixed(1)} million people</span><span>Your boss</span><span>A new owner who paid the fee: he gives his club time. You are head coach and GM.</span><span>The roster</span><span>Nobody yet. The expansion draft, free agency and the draft build it.</span>`
-        : lv === "hs" ? `<span>Zone</span><span>About ${Math.round(cur.enrollment / cur.parent_enrollment * 100)}% of ${esc(cur.parent)}'s (${thousands(cur.parent_enrollment)} students)</span><span>Your boss</span><span>A new principal and the district's board.</span><span>The roster</span><span>The zone's freshmen and sophomores; the juniors who choose you; no seniors.</span>`
+        : lv === "hs" ? `<span>Zone</span><span>About ${Math.round(cur.enrollment / cur.parent_enrollment * 100)}% of ${esc(cur.parent)}'s (${numText(cur.parent_enrollment)} students)</span><span>Your boss</span><span>A new principal and the district's board.</span><span>The roster</span><span>The zone's freshmen and sophomores; the juniors who choose you; no seniors.</span>`
         : `<span>Starts at</span><span>${esc(DIV_NAMES[cur.division] || cur.division)}, as an independent</span><span>Your boss</span><span>The athletic director who sold the school on football.</span><span>The roster</span><span>Nobody yet. Tryouts, junior college finds and the first class build it.</span>`}</div>
       <div class="pg-grades-h">The year ahead</div><ol class="gz-steps">${cur.timeline.map((t) => `<li>${esc(t)}</li>`).join("")}</ol></aside>`;
   return setupPage(st, {

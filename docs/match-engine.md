@@ -1032,7 +1032,7 @@ What was wrong:
 What changed (`game/scrimmage.rs`, `game/flow.rs`, `crates/afm-tools`):
 
 - **Shared sacks.** The nearest other rusher within 2.25 yards of the quarterback when he goes down, free or winning his own pass block (w > 0.45), shares the sack, half to each (`SHARE_RADIUS`). The man who brings him down has the tackle and the second an assist, as the NFL and the NCAA keep it. 10.8% of sacks are shared (real 10.8%).
-- **An edge's weight in his reach.** An edge's reach to the quarterback, free or on his block, loses 0.07 yards every 10 lb over the typical edge and gains it every 10 lb under (`WEIGHT_REACH`). It reads no strength or force: a heavy man still sheds and drives the pocket as before.
+- **An edge's weight in his reach** (removed 2026-12-20 by the pass rush weight lane, "Weight in the pass rush"). An edge's reach to the quarterback, free or on his block, loses 0.07 yards every 10 lb over the typical edge and gains it every 10 lb under (`WEIGHT_REACH`). It reads no strength or force: a heavy man still sheds and drives the pocket as before.
 - **Edges rotate.** An edge's energy line is 0.90 and a coach gives up 600 rating points a unit of energy under it to spell him (`EDGE_LINE`, `EDGE_ALLOW`; DTs and every other spot unchanged). A user's own rotation plan (G15) still overrides it.
 - **One backup spells one starter** (every position; found in this lane's review). A tired starter sat whenever any fresh backup was within his allowance, even one already named to spell another starter, so one fresh edge sat both tired starters and the fourth edge played, outside the second starter's allowance. At 60 points a unit it almost never happened; at the edge's 600 it did on most such snaps (`pick`).
 - **Pocket feel.** A rusher winning his block within 3 yards weighs 1.0 (was 0.6) on the quarterback's feel for the pocket at full win (`POCKET_FEEL`), so he slides or gets rid of it a beat sooner.
@@ -5637,6 +5637,39 @@ On main the play action rush ran far over real on every down (below), so first a
 **Other levels** (`match_check fbs 3000 1`, `hs 2000 1`, main then the lane): the FBS test league's third downs go from 42.0% converted to 40.7% (cfbfastR 40.3%), sacks from 2.19 a team game to 2.39 (2.00) and points from 25.56 to 25.14 (26.97); the high school one's third downs from 41.7% to 40.2%, sacks from 1.92 to 2.09 (MaxPreps 1.08) and points from 23.16 to 22.90 (26.39). The real pass rate the rush reads is each level's own table (college's for college and high school). The coordinator's leans are the NFL's at every level, with no real college or high school count by down. CPOE stays inside a point (NFL +0.46), so the expected-completion model isn't refitted, and the band test passes (NFL 25.81 points, CPOE -0.70; FBS 25.81, CPOE +1.05).
 
 **What else it touches.** The same code runs at every level and in every league, in every game the world plays, so passers' lines, the sack ladders and third-down rates move with it. The value tables are measured again by the nightly check; the roster lean's weights, the fit scores, the call table and the analysts' models are not rebuilt (`GAPS.md`, "Tables measured before the even run block"). `match_check`'s `AFM_PLAYLOG` now also writes each play's blitz, man coverage, hit, pressure, time to throw, scramble, rushers and play action.
+
+## Weight in the pass rush (the pass rush weight lane, 2026-12-20)
+
+The weight trace (`docs/trials/weight-lane-trace.md`) found that the run side already pays weight at about real, and the cost sits in the pass rush: at the same ratings a heavier edge lost pressures and sacks many times faster than real heavier edges, and a heavier tackle about twice as fast. Three causes, each fixed where it starts (`game/scrimmage.rs`, `game/sim.rs`):
+
+- **The old weight cut on an edge's reach** (`WEIGHT_REACH`, bug 358). Sized when heavy power rushers finished too many sacks; the lanes since took that away on their own, so the cut alone made a heavy edge's pressures turn into sacks 5.5 times slower than real. Removed: an edge's reach to the passer reads no weight.
+- **An edge's bull rush stayed at the inside pace.** The four-man rush lane gave an edge's won speed or finesse rep the arc race to the passer, but a won bull rush from 4 to 5 yards wide still came at him at the pocket's give for an inside man (0.8 to 1.3 yards a second). Heavier and stronger edges pick the bull rush more, so they won more and got home less: on main 15 points more Power Rush either way cost an edge 1.45 pts of pressures a rush snap. Now a won bull rush walks the tackle back on top of the pocket's give, up to `EDGE_BULL_WALK` 1.3 yards a second at a full win (the arc race's pace for the typical NFL edge). It is won with power, so it reads no top speed. A double team or a fooled rusher gets none of it.
+- **The tackle's two-gap step was oversized** (`TWO_GAP`, bug 285). Sized at 2.7 when that gave real's slope; the lanes since made the first step worth more, so 2.7 gave 1.7 times real's pressures and 2.6 times its sacks. Now 2.2.
+
+Sizes proposed, not confirmed.
+
+**Results** (`ab_check edge_weight` and `dt_weight nfl 4000 1`, 243 to 285 lb edges and the same span for tackles; per 10 lb, points of a defense snap; pure keeps his ratings, as recruited is the generator's man at the same overall; real from `ab_real.json`):
+
+| per 10 lb | main | this lane | real |
+|---|---|---|---|
+| edge pressures, pure | -0.33 | -0.24 | -0.02 (-0.13 to +0.08) |
+| edge sacks, pure | -0.26 | -0.07 | -0.03 (-0.06 to +0.01) |
+| edge sacks a pressure, pure | -2.79 | -0.05 | -0.49 (-1.26 to +0.28) |
+| edge pressures, as recruited | -0.76 | -0.44 | +0.01 (-0.11 to +0.12) |
+| edge sacks, as recruited | -0.41 | -0.14 | -0.02 (-0.06 to +0.02) |
+| edge sacks a pressure, as recruited | -3.06 | -0.23 | -0.62 (-1.42 to +0.18) |
+| tackle pressures, pure | -0.38 | -0.28 | -0.22 (-0.29 to -0.14) |
+| tackle sacks, pure | -0.16 | -0.12 | -0.06 (-0.08 to -0.04) |
+| tackle pressures, as recruited | -0.22 | -0.11 | -0.21 (-0.29 to -0.13) |
+| tackle sacks, as recruited | -0.10 | -0.06 | -0.06 (-0.08 to -0.03) |
+
+Edges' sacks a pressure are now at real; their sacks a snap pure sit at the band's edge. The edges' pressures left over come from the pure twin's slower forty and turn (with a heavier man's body reads held at the typical edge's weight they fall -0.09, inside the band): the same frame question as the value row, its own lane. The tackles can't fit both arms: the two-gap step moves pure and as recruited the same way, and 2.2 puts two of four rows in the band and the others at 0.5 and 2.1 times real (main: one in four).
+
+**Other levels** (no real slopes; per 42 lb, pure). FBS: edges' pressures -0.92 to -0.60 pts, sacks -0.28 to +0.01, sacks a pressure -2.3 to +2.3 (heavier college edges now finish a little more); tackles' pressures -1.16 to -1.03, sacks -0.28 to -0.26. High school: edges -0.36 to -0.24, -0.16 to -0.07, -2.6 to -0.3; tackles -0.58 to -0.54, -0.10 to -0.09.
+
+**League totals** (`match_check <level> 2000 3`, main then this lane): NFL sacks 2.77 to 2.92 a team game (real 2.41), pressure rate 0.275 to 0.283 (0.222), points 25.23 to 25.29; dropbacks without play action sacked 6.5% to 6.7% (7.3%), with play action 14.9% to 16.5% (6.6%). FBS sacks 2.44 to 2.55 (cfbfastR 2.00), points 26.62 to 26.14. High school sacks 2.25 to 2.34, points 21.76 to 21.40. The play action rush was already far over real and is the most of the sacks over real.
+
+**The freak tail** (`freak_check 10 86-89`, main then this lane): edges' sacks a pressure 26.2% to 27.3% (real 27.4%); the top 1% of edge sack seasons 42.0 to 39.5 sacks (real 17.5) and seasons of 20 or more 129 to 165 a 1,000 (real 2): the tail was far over real on main too.
 
 ## Debug tools
 - `cargo run --release --bin tendency_check -- nfl|fbs|fcs|small|hs [games per arm] [seed] [spread|ends|fit|orders|levels|all|drift|centers] [keys]`: the tendency proofs; `drift` shows which tendency moves the league average (a comma list of keys runs one arm with those at the spread).

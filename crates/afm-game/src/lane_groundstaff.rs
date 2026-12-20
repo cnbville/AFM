@@ -218,6 +218,17 @@ fn rail_row(gm: &Game, w: &World, prog: usize, c: usize) -> Value {
     })
 }
 
+/// How many of your men another school's search is waiting on (Your men's
+/// sidebar count): the page's own `courted`, read from the world. A ground
+/// kept for another program (before `staff::ready` freshens it) counts none.
+pub fn courted_count(w: &World) -> usize {
+    let s = &w.ground.staff;
+    match staff::seat_program(w) {
+        Some(prog) if s.program == Some(prog as u32) => s.courted.iter().filter(|x| x.state == 0).count(),
+        _ => 0,
+    }
+}
+
 fn staff_view(g: &Game, w: &World) -> Reply {
     // Not a college seat: an answer (`none`), not a failure.
     let Some(prog) = staff::seat_program(w) else {
