@@ -27,7 +27,7 @@ fn level_word(l: Level) -> &'static str {
 
 /// What a season held, in a few words.
 fn what_happened(h: &afm_engine::player::SeasonRecord) -> String {
-    let mut v: Vec<String> = vec![views::role_words(h.playing_time).to_string()];
+    let mut v: Vec<String> = vec![views::row_role(h).to_string()];
     for e in h.events.iter() {
         let s = match e {
             E::GrowthSpurt => "a growth spurt",
