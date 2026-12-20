@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1065", date: "20 Dec", title: "Sort any table by a click on a column's name",
+    notes: [
+      "Click any column's name in a table to sort by it, and click again to turn it round.",
+      "Numbers sort high to low first and names A to Z.",
+      "A third click puts the rows back in the order they came in.",
+      "Empty cells stay at the bottom, and groups sort inside themselves.",
+      "The sort stays while you move around and the table redraws.",
+    ],
+  },
+  {
     v: "0.2.1064", date: "20 Dec", title: "Stop transfers into the service academies and 1 more",
     notes: [
       "Recruiting talks are more honest about what it takes. A transfer with no other offers now cares about your money, a kid can ask for his brother's offer, and nobody asks for money you don't have.",

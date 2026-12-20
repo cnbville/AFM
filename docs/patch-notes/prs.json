@@ -2675,6 +2675,20 @@
   "title": "Stop transfers into the service academies",
   "tldr": "Army, Navy and Air Force now work like the real academies: they take no transfers, so their rosters come from high school and the prep school."
  },
+ "1226": {
+  "auto": false,
+  "bullets": [
+   "Numbers sort high to low first and names A to Z.",
+   "A third click puts the rows back in the order they came in.",
+   "Empty cells stay at the bottom, and groups sort inside themselves.",
+   "The sort stays while you move around and the table redraws."
+  ],
+  "h": "365b779052d5",
+  "look": "your roster, a depth list or a schedule, and click a column's name.",
+  "players": true,
+  "title": "Sort any table by a click on a column's name",
+  "tldr": "Click any column's name in a table to sort by it, and click again to turn it round."
+ },
  "318": {
   "auto": true,
   "bullets": [],

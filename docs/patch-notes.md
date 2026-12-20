@@ -8,6 +8,14 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1065 (20 Dec, shipped): sort any table by a click on a column's name (PR #1226)
+**TLDR:** Click any column's name in a table to sort by it, and click again to turn it round.
+- Numbers sort high to low first and names A to Z. (PR #1226)
+- A third click puts the rows back in the order they came in. (PR #1226)
+- Empty cells stay at the bottom, and groups sort inside themselves. (PR #1226)
+- The sort stays while you move around and the table redraws. (PR #1226)
+- Look at: your roster, a depth list or a schedule, and click a column's name. (PR #1226)
+
 ## 0.2.1064 (20 Dec, shipped): recruit negotiation gaps: a lone transfer reads your money, his brother's offer, your budget (PR #1224), stop transfers into the service academies (PR #1225)
 **TLDR:** 2 changes ship together. Recruiting talks are more honest about what it takes. A transfer with no other offers now cares about your money, a kid can ask for his brother's offer, and nobody asks for money you don't have. Army, Navy and Air Force now work like the real academies: they take no transfers, so their rosters come from high school and the prep school.
 - Recruit negotiation gaps: a lone transfer reads your money, his brother's offer, your budget (PR #1224): Recruiting talks are more honest about what it takes. A transfer with no other offers now cares about your money, a kid can ask for his brother's offer, and nobody asks for money you don't have.
