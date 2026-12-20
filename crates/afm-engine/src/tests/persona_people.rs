@@ -400,3 +400,48 @@ fn a_family_crisis_he_hasnt_told_you_brings_him_to_your_door() {
     assert!(w.people[i].trust < trust);
     assert!(stores::treated(&w, a.who, 1).contains(&Treated::Ignored));
 }
+
+#[test]
+fn an_urgent_ask_holds_continue_and_leaving_him_waiting_costs_trust() {
+    use crate::world::folk::persona::coming;
+    use crate::world::folk::{handoff, scene};
+    let (mut w, _, v) = room(1);
+    let i = v[0];
+    let pid = id(&w, i);
+    let today = w.today;
+    w.folk.life.events.push(Happening { id: pid, event: Event::Death, date: today, told: false });
+    coming::day(&mut w);
+    let b = w.folk.live.persona.asked.iter().find(|b| b.about == pid).expect("his ask is in the book").clone();
+    assert!(b.urgent && b.scene != 0, "an urgent ask is a meeting");
+    let s = w.folk.scenes.iter().find(|s| s.id == b.scene).unwrap().clone();
+    assert!(s.stops && s.kind == scene::Kind::OneOnOne && !s.done, "it waits for you: Continue holds for it");
+    assert!(handoff::costs(&w, &s).iter().any(|c| c.contains("asked for you")), "its row says what handing it costs");
+    // The next morning he hasn't asked twice.
+    coming::day(&mut w);
+    assert_eq!(w.folk.scenes.iter().filter(|s| s.a == pid as u64 && !s.done).count(), 1);
+    // Talking to him from his page is the same meeting.
+    assert_eq!(talks::start_talk_on(&mut w, pid, talks::Topic::Subject(talks::Subject::Life)), Ok(b.scene));
+    // Handed to your staff, he was left waiting: once, and it costs more
+    // than his position coach's talk can give back.
+    let trust = w.people[i].trust;
+    scene::hand(&mut w, b.scene).unwrap();
+    assert!(stores::treated(&w, Them::Player(pid), 1).contains(&Treated::Ignored));
+    assert!(w.people[i].trust < trust - 0.015, "{} -> {}", trust, w.people[i].trust);
+    let left = w.people[i].trust;
+    coming::day(&mut w);
+    assert_eq!(w.people[i].trust, left, "the cost is paid once");
+    assert!(!w.folk.scenes.iter().any(|s| s.a == pid as u64 && !s.done), "he doesn't ask again the next day");
+    // A week on, if it still stands, he asks again.
+    w.today = w.today.add(coming::AGAIN_LEFT);
+    coming::day(&mut w);
+    if coming::comes(&w).iter().any(|a| a.about == pid && a.urgent) {
+        let again = w.folk.scenes.iter().find(|s| s.a == pid as u64 && !s.done).expect("he asks again").id;
+        // Held by you this time: no cost, and he doesn't ask again for a month.
+        w.folk.scenes.iter_mut().find(|s| s.id == again).unwrap().done = true;
+        let t = w.people[i].trust;
+        w.today = w.today.add(1);
+        coming::day(&mut w);
+        assert_eq!(w.people[i].trust, t);
+        assert!(!w.folk.scenes.iter().any(|s| s.a == pid as u64 && !s.done));
+    }
+}

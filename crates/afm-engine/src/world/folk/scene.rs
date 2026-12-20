@@ -1005,6 +1005,8 @@ pub fn hand_with(w: &mut World, id: u32, aim: Option<super::aim::Aim>) -> Result
     // staff played it.
     s.release_held();
     dispatch_hand(w, &mut s);
+    // He asked for you: handed on, he was left waiting.
+    super::persona::coming::handed(w, &mut s);
     s.done = true;
     s.picks.clear();
     clear_mark(w, &s);
