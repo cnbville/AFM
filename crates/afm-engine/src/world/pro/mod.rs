@@ -1804,10 +1804,10 @@ pub(crate) fn sign(w: &mut World, i: usize, t: usize, d: Date, apy: f64, years: 
     let age = p.row_age();
     let when = if d >= w.dates.cutdown.date { " in season" } else { "" };
     p.note(format!(
-        "Signed with the {name}{when} at {age}: {} year{} at ${:.2}M a year.",
+        "Signed with the {name}{when} at {age}: {} year{} at {} a year.",
         years.max(1),
         if years.max(1) == 1 { "" } else { "s" },
-        apy / 1e6
+        crate::numbers::money(apy)
     ));
     w.clubs[t].roster.push(i);
     // The stories there about his position hear it (sanity check J3).

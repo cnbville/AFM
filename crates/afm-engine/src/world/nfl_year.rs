@@ -1228,7 +1228,7 @@ fn dated_events(w: &mut World, d: Date, y: &YearDates) {
         // The cap began in 1994; 2010 was the one uncapped year after it.
         let cap = w.rules.salary_cap;
         let text = match cap {
-            Some(c) => Some(format!("The {season} salary cap is set at ${:.1} million.", c / 1.0e6)),
+            Some(c) => Some(format!("The {season} salary cap is set at {}.", crate::numbers::money_said(c))),
             None if season >= 1994 => Some(format!("The {season} league year has no salary cap.")),
             None => None,
         };

@@ -71,11 +71,9 @@ fn club(w: &World, t: Option<u64>) -> String {
     t.and_then(|t| w.nfl.get(t as usize)).map_or_else(|| "other club".into(), |c| c.name.to_string())
 }
 
-/// Money in the screens' words: $1.2M, $350k.
+/// Money in the screens' words: $1.2M, $350K.
 fn money(v: f64) -> String {
-    let a = v.abs();
-    let s = if a >= 1e6 { format!("${:.1}M", a / 1e6) } else { format!("${}k", (a / 1e3).round()) };
-    if v < 0.0 { format!("-{s}") } else { s }
+    afm_engine::numbers::money(v)
 }
 
 fn noun(n: usize, one: &str, many: &str) -> String {

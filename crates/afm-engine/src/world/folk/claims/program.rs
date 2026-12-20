@@ -371,16 +371,7 @@ fn scheme(c: &Ctx, j: usize) -> Option<(f32, Point)> {
 // ----- Money.
 
 fn dollars(x: f64) -> String {
-    let n = (x / 1000.0).round() as i64 * 1000;
-    let s = n.to_string();
-    let mut out = String::new();
-    for (k, ch) in s.chars().enumerate() {
-        if k > 0 && (s.len() - k).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(ch);
-    }
-    format!("${out}")
+    crate::numbers::money_said(x)
 }
 
 /// What a school's money for him is: a transfer's from the portal (for

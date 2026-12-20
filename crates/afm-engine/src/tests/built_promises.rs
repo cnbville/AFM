@@ -460,7 +460,7 @@ fn a_college_mans_money_promise_is_what_the_school_pays_him_next_season() {
     let part = built::part(&w, &pr).unwrap();
     assert_eq!(part.fact, Fact::SchoolPay);
     assert!((part.base - 100_000.0).abs() < 1.0 && (part.n - 110_000.0).abs() < 1.0, "{part:?}");
-    assert!(pr.words().contains("the school pays him at least $110k"), "{}", pr.words());
+    assert!(pr.words().contains("the school pays him at least $110K"), "{}", pr.words());
     assert!(!talks::kept(&w, &pr), "nothing to read before the money year");
 
     // On the day: a raise, the same pay, and a pay cut.

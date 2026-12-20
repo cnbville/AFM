@@ -77,7 +77,7 @@ pub fn jobs(w: &World, level: &str) -> Value {
                     "name": format!("{city} {nick}"),
                     "city": city, "state": state, "metro": metro,
                     "line": format!("Expansion club · {city}, {state}"),
-                    "sub": format!("{city}, {state} · {metro:.1} million people"),
+                    "sub": format!("{city}, {state} · {} people", afm_engine::numbers::count_short(metro * 1e6)),
                     "first": year + 1,
                     "timeline": [
                         format!("{year}: the owners' vote, a front office and a coaching staff; you scout every club all season"),

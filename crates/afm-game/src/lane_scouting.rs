@@ -1631,7 +1631,7 @@ fn board_pfa(w: &mut World, id: u32, args: &Value) -> Result<(), String> {
     if on {
         let spent: u32 = b.pfa.iter().map(|x| x.1).sum();
         if !free && (spent + bonus) as f64 > pool * 1.0001 {
-            return Err(format!("That's over your undrafted pool (${:.0}).", pool));
+            return Err(format!("That's over your undrafted pool ({}).", afm_engine::numbers::money_full(pool, 0)));
         }
         b.pfa.push((id, bonus, guarantee));
     }
