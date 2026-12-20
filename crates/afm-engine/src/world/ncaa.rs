@@ -34,8 +34,9 @@ pub fn nil_era(year: i32) -> bool {
 /// after, so none of them gives an athletic scholarship (`Aid::Academy`).
 /// Their players are federal service members: the government ethics rules
 /// bar them from NIL money, and the academies stayed out of the House
-/// settlement (no revenue sharing, and the old roster and scholarship
-/// structure; Yahoo Sports, "We are a unicorn", 2025).
+/// settlement (no revenue sharing; Yahoo Sports, "We are a unicorn", 2025).
+/// With no athletic aid none of their players is a counter, so no
+/// scholarship or roster limit binds them (`roster_limits`).
 pub fn service_academy(prog: &Program) -> bool {
     super::program::SERVICE_ACADEMIES.contains(&prog.real_name.as_str())
 }
@@ -138,8 +139,9 @@ const FCS_OPTED_OUT: [&str; 35] = [
 /// walk-ons yet, so its rosters are the scholarship players.
 /// - FBS: 95 scholarships until 1991, 85 from 1992 (the 1991 convention),
 ///   and 25 initial counters a year. From 2025 the House settlement's
-///   105-man roster, every player may be on scholarship, no yearly cap; the
-///   service academies stayed out and keep the old structure (`opted_out`).
+///   105-man roster, every player may be on scholarship, no yearly cap. The
+///   service academies give no athletic aid, so neither limit binds them
+///   (`roster_limits`, `ACADEMY_SQUAD`).
 /// - FCS: 63 equivalencies over at most 85 players on aid, 30 initial
 ///   counters a year (Bylaw 15.5.6.2; 63 since 1994, 70 before). From 2025
 ///   the programs that opted in follow the FBS rule; the rest keep the old one.
@@ -173,8 +175,19 @@ pub fn roster_limits(prog: &Program, season: i32) -> (usize, usize) {
     if !prog.plays(season) && !prog.plays(season + 1) {
         return (0, 0);
     }
-    let (limit, yearly) = scholarship_rules(prog.division, season, opted_out(prog));
     let cut = prog.era.cut_in(season) as usize;
+    // A service academy gives no athletic aid (`Aid::Academy`), so none of
+    // its players is a counter: the NCAA's 85 and its 25 a year never bound
+    // it, and the House limit doesn't either (it stayed out). Its squad is
+    // what it carries ([`ACADEMY_SQUAD`]), and the holes at each position
+    // decide the class, as below where no cap is set. Before 2026-12-20 the
+    // academies kept the 85 and the 25, so a class stopped near 40 with its
+    // walk-ons (real 66-68 freshmen a year at Army and Navy).
+    if service_academy(prog) {
+        let squad = ACADEMY_SQUAD.saturating_sub(cut);
+        return (squad, squad);
+    }
+    let (limit, yearly) = scholarship_rules(prog.division, season, opted_out(prog));
     // Where the NCAA sets no yearly cap (the House limit from 2025, Division
     // II, the NAIA, Division III, junior colleges) nothing caps a class: the
     // roster limit is the only bound, and the holes at each position decide
@@ -184,6 +197,13 @@ pub fn roster_limits(prog: &Program, season: i32) -> (usize, usize) {
     let yearly = yearly.unwrap_or(limit);
     (limit.saturating_sub(cut), yearly.saturating_sub(cut))
 }
+
+/// The squad a service academy carries, every class in (`roster_limits`):
+/// Army 190 and Navy 194 on ESPN's 2026 rosters, with 68 and 66 freshmen,
+/// 48 and 49 sophomores, 39 juniors each and 35 and 40 seniors (Air Force
+/// lists 130 with only 12 freshmen, its first-year cadets apart). Proposed,
+/// not confirmed.
+pub const ACADEMY_SQUAD: usize = 190;
 
 /// Whether a program's limit counts its whole roster, walk-ons included:
 /// the House settlement's roster limit. Before it (and at the FCS programs
@@ -195,8 +215,9 @@ pub fn whole_roster_limit(prog: &Program, season: i32) -> bool {
 
 /// A Division I program that stayed out of the House settlement: the FCS
 /// programs that didn't opt in (`FCS_OPTED_OUT`) and the service academies
-/// (`service_academy`), which can't pay their players. They keep the old
-/// scholarship and roster rules and share no revenue.
+/// (`service_academy`), which can't pay their players. They share no
+/// revenue; the FCS programs keep the old scholarship and roster rules, and
+/// the academies, with no counters, carry their own squad (`roster_limits`).
 pub fn opted_out(prog: &Program) -> bool {
     match prog.division {
         Division::FBS => service_academy(prog),

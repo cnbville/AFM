@@ -198,6 +198,74 @@ fn main() {
             summer
         );
     }
+    // The squad by class (seasons since his high school class): real
+    // (ESPN 2026) Army and Navy 67 freshmen, 48.5 sophomores, 39 juniors,
+    // 37.5 seniors; a Group of 5 school about 41, 20, 20, 29.
+    println!("\nsquad a school by seasons since his high school class (0 = freshman):");
+    println!("{:<12} {:>5} {:>5} {:>5} {:>5} {:>5}", "group", "0", "1", "2", "3", "4+");
+    for (name, f) in groups {
+        let teams = (0..w.programs.len()).filter(|&j| f(&w.programs[j])).count();
+        let mut c = [0u32; 5];
+        for p in &w.people {
+            if p.stage != Stage::College {
+                continue;
+            }
+            let Some(j) = p.college else { continue };
+            if f(&w.programs[j]) {
+                c[(w.year - p.class_of).clamp(0, 4) as usize] += 1;
+            }
+        }
+        let n = teams.max(1) as f64;
+        let a = |k: usize| c[k] as f64 / n;
+        println!("{:<12} {:>5.1} {:>5.1} {:>5.1} {:>5.1} {:>5.1}", name, a(0), a(1), a(2), a(3), a(4));
+    }
+    // The three-star signees' other offers (the academies' gap of PR 1230):
+    // n, offers a man, with another FBS offer (no academy), with a Power 4
+    // offer, with an FCS offer, the school's offer his only one.
+    println!(
+        "\nthree-star signees of the classes {}-{}: n, offers, other FBS, Power 4, FCS, only offer:",
+        w.year - 4,
+        w.year - 1
+    );
+    for (name, f) in groups {
+        let (mut n, mut offers, mut fbs, mut with, mut fcs, mut only) = (0u32, 0usize, 0u32, 0u32, 0u32, 0u32);
+        for p in &w.people {
+            if p.class_of < w.year - 4
+                || p.class_of > w.year - 1
+                || p.walk_on
+                || p.juco
+                || p.stars != 3
+                || p.player.position.is_specialist()
+            {
+                continue;
+            }
+            let Some(&j) = p.path.first() else { continue };
+            if !f(&w.programs[j]) {
+                continue;
+            }
+            n += 1;
+            offers += p.cal.offers.len();
+            let other = |o: usize| o != j;
+            fbs += p.cal.offers.iter().any(|&o| {
+                other(o)
+                    && w.programs[o].division == Division::FBS
+                    && !afm_engine::world::ncaa::service_academy(&w.programs[o])
+            }) as u32;
+            with += p.cal.offers.iter().any(|&o| other(o) && p4(o)) as u32;
+            fcs += p.cal.offers.iter().any(|&o| other(o) && w.programs[o].division == Division::FCS) as u32;
+            only += p.cal.offers.iter().all(|&o| o == j) as u32;
+        }
+        println!(
+            "{:<12} {:>5} {:>6.1} {:>5} {:>5} {:>5} {:>5}",
+            name,
+            n,
+            offers as f64 / n.max(1) as f64,
+            fbs,
+            with,
+            fcs,
+            only
+        );
+    }
     // Each school's newcomers and leavers a season over the last four
     // seasons, from the coaches they played under: high school signees on
     // scholarship and walk-ons, junior college players and transfers in,
