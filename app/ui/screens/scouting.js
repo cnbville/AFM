@@ -22,7 +22,7 @@ const scTeamOf = (kind, id, name) => ({ ref: { kind, id }, name });
 // The "Go to" line (screens topic 17): core's gotoLine, never the screen
 // you're on. Each screen also registers its map in GOTO below.
 function scGoto(list) {
-  return gotoLine(list.filter((x) => x && x[0] !== S.route.screen).slice(0, 5).map(([scr, label, args]) => [label, scr, args || {}]));
+  return gotoLine(list.filter((x) => x && x[0] !== S.route.screen && navChip([x[1], x[0], x[2]])).slice(0, 5).map(([scr, label, args]) => [label, scr, args || {}]));
 }
 function scHead(t, sub, goto, kicker) {
   return pageHead({ kicker: kicker || "", title: t, sub: sub || "", goto: goto || "" });
