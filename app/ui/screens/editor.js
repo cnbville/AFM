@@ -99,6 +99,12 @@ playerTab("Editor", { show: () => !!(S.status && S.status.editor), draw: editorT
 // ---------- what you typed ----------
 
 // Every number you changed on the tab, as the game takes it.
+// An edit, a padlock or an Undo changes what every screen reads of him
+// today: the truth kept for the day and the hover cards read again.
+function edtFresh() {
+  if (typeof TRUTH !== "undefined" && TRUTH.of) TRUTH.of.clear();
+  if (typeof peekForget === "function") peekForget();
+}
 function edtChanges(root) {
   const edits = {};
   root.querySelectorAll(".edt-in").forEach((i) => {
@@ -160,7 +166,7 @@ document.addEventListener("click", async (ev) => {
     try {
       const r = await api("editor_apply", { id, edits, keep: keep("edt:" + id, { keep: false }).keep });
       toast(`Saved: ${r.changes.map((c) => `${c.label} ${c.from} → ${c.to}`).slice(0, 3).join(", ")}${r.changes.length > 3 ? ` and ${r.changes.length - 3} more` : ""}.`);
-      TRUTH && TRUTH.of && TRUTH.of.delete(id);
+      edtFresh();
       refresh(b);
     } catch (e) { toast(e.message); }
   } else if (how === "lock" && root) {
@@ -169,13 +175,14 @@ document.addEventListener("click", async (ev) => {
     try {
       const r = await api("editor_lock", { id: Number(root.dataset.edtId), skill: b.dataset.skill, on });
       toast(`${r.changes[r.changes.length - 1].label}: ${r.changes[r.changes.length - 1].to}.`);
-      TRUTH && TRUTH.of && TRUTH.of.delete(Number(root.dataset.edtId));
+      edtFresh();
       refresh(b);
     } catch (e) { toast(e.message); }
   } else if (how === "undo") {
     try {
       const r = await api("editor_undo", { n: Number(b.dataset.n), id: Number(b.dataset.id) });
       toast(r.text);
+      edtFresh();
       refresh(b);
     } catch (e) { toast(e.message); }
   } else if (how === "toggle") {

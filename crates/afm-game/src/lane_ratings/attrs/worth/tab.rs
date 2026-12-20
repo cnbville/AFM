@@ -380,7 +380,7 @@ struct Ladder {
 
 fn ladder(w: &World, s: &Seat, r: &Ready, pick: &Pick, starters: usize) -> Option<Ladder> {
     static CACHE: Mutex<Option<HashMap<String, Option<Ladder>>>> = Mutex::new(None);
-    let key = format!("{}|{:?}|{:?}|{}|{}|{}", w.options.seed, w.today, s.lvl, r.role, r.pos.name(), pick_key(pick));
+    let key = format!("{}|{:?}|{:?}|{}|{}|{}", w.options.seed, w.moment(), s.lvl, r.role, r.pos.name(), pick_key(pick));
     {
         let g = CACHE.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(v) = g.as_ref().and_then(|m| m.get(&key)) {
