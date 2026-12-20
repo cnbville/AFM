@@ -2630,13 +2630,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 }
             };
             res.target = Some(sim.agents[tgt].id);
-            // The defender in coverage on the throw: the nearest one to the
-            // catch point, when he is close enough to be charged with it.
-            res.defender = (off_n..sim.agents.len())
-                .map(|k| (k, sim.agents[k].pos.dist(to)))
-                .filter(|&(_, d)| d < 4.0)
-                .min_by(|a, b| a.1.total_cmp(&b.1))
-                .map(|(k, _)| sim.agents[k].id);
+            res.defender = charged(&sim, off_n, tgt, to, los).map(|k| sim.agents[k].id);
             // Two spots. The ball's: where it came down, or for a ball batted
             // at the line where it was going. The target's: where the man it
             // was meant for stood as it came down, caught or not, which is
@@ -4114,6 +4108,43 @@ fn route_craft(sim: &Sim, d: usize, r: usize) -> (f64, f64) {
     }
     (rr, mc)
 }
+
+/// The defender charged with a throw, as the charters chart him (SIS for
+/// PFR: the man responsible in the coverage, not the nearest one): the man
+/// on the target in man coverage however far he trails; else the zone
+/// defender whose zone the ball came down in, the nearest of them where
+/// two zones meet; else the nearest defender within 4 yards of the catch
+/// point (a busted zone, a robber, a man who left his own). A beaten man
+/// used to drop out of the book once he trailed past 4 yards or a teammate
+/// was nearer, so a slow-turning linebacker looked thrown at less (the
+/// heavy Mike lane). Depth bands: an underneath zone holds a ball short of
+/// 15 yards past the line, a deep zone one past 10 (proposed, not
+/// confirmed).
+fn charged(sim: &Sim, off_n: usize, tgt: usize, to: V2, los: f64) -> Option<usize> {
+    let n = sim.agents.len();
+    if let Some(k) = (off_n..n).find(|&k| matches!(sim.agents[k].job, Job::Man { target, .. } if target == tgt)) {
+        return Some(k);
+    }
+    let depth = (to.x - los) * sim.goal;
+    let in_zone = |k: usize| match sim.agents[k].job {
+        Job::Zone { spot, deep, width, .. } => {
+            (to.y - spot.y).abs() <= width / 2.0 && if deep { depth >= ZONE_DEEP_FROM } else { depth < ZONE_UNDER_TO }
+        }
+        _ => false,
+    };
+    let nearest = |pool: &mut dyn Iterator<Item = usize>| {
+        pool.map(|k| (k, sim.agents[k].pos.dist(to))).min_by(|a, b| a.1.total_cmp(&b.1))
+    };
+    if let Some((k, _)) = nearest(&mut (off_n..n).filter(|&k| in_zone(k))) {
+        return Some(k);
+    }
+    nearest(&mut (off_n..n)).filter(|&(_, d)| d < 4.0).map(|(k, _)| k)
+}
+
+/// Yards past the line an underneath zone holds a throw to (`charged`).
+const ZONE_UNDER_TO: f64 = 15.0;
+/// Yards past the line a deep zone holds a throw from (`charged`).
+const ZONE_DEEP_FROM: f64 = 10.0;
 
 /// The defenders with a man at the snap, as player indices
 /// (`SnapResult::in_man`).

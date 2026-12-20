@@ -545,3 +545,53 @@ fn ai_staffs_call_and_sit_down_in_one_step_under_the_cap() {
     assert!(crate::calendar::contact::call_rule(&w.dates, Date::ymd(2019, 10, 2), 2021, true, &[]).is_err());
     let _ = Tier::Fair;
 }
+
+/// A recruit's call about a rival's offer that isn't urgent waits in the
+/// list: your call back answers it, and a week with no call or message
+/// costs his trust, as your own man's ask does.
+#[test]
+fn a_rival_offer_that_can_wait_costs_when_left_and_a_call_back_answers_it() {
+    use crate::world::folk::persona::{Them, makeup};
+    let setup = || {
+        let (mut w, mine, kids) = class(400);
+        let (i, _) = weighs_time(&mut w, &kids);
+        pressing(&mut w, i, mine, |w, k| {
+            let c = case::case_mut(w, i, mine);
+            (c.groups[0], c.made) = (0.002, 1);
+            let c = case::case_mut(w, i, k);
+            (c.groups[0], c.groups[1], c.made) = (0.02, 0.015, 3);
+        });
+        w.people[i].class_of += 1;
+        w.people[i].cal.late = false;
+        w.people[i].cal.commit_timing = Some(CommitTiming::Summer(4));
+        let id = w.people[i].player.id;
+        assert!(coming::comes(&w).iter().any(|a| a.why == Come::RivalOffer && a.about == id && !a.urgent));
+        coming::day(&mut w);
+        let b = w.folk.live.persona.asked.iter().find(|b| b.about == id).expect("his ask is in the book");
+        assert!(!b.urgent && b.scene == 0, "it waits in the list: {b:?}");
+        (w, id)
+    };
+    let back = |w: &mut World, id: u32| {
+        w.folk.live.persona.asked.iter_mut().find(|b| b.about == id).unwrap().since = w.today.add(-coming::WAIT_DAYS);
+    };
+    // Left a week with no call: it costs once.
+    let (mut w, id) = setup();
+    let him = Them::Player(id);
+    assert!(reach::call_rule(&w, id).is_ok(), "you may call him back");
+    let trust = makeup::trust(&w, him);
+    back(&mut w, id);
+    coming::day(&mut w);
+    assert!(makeup::trust(&w, him) < trust - 0.015, "{trust} -> {}", makeup::trust(&w, him));
+    let left = makeup::trust(&w, him);
+    coming::day(&mut w);
+    assert_eq!(makeup::trust(&w, him), left, "the cost is paid once");
+    // Called back: heard, no cost.
+    let (mut w, id) = setup();
+    let him = Them::Player(id);
+    let sid = reach::call(&mut w, id).expect("you may call him back");
+    w.folk.scenes.iter_mut().find(|s| s.id == sid).unwrap().done = true;
+    let trust = makeup::trust(&w, him);
+    back(&mut w, id);
+    coming::day(&mut w);
+    assert_eq!(makeup::trust(&w, him), trust, "your call answered him");
+}

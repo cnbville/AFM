@@ -351,7 +351,7 @@ fn clause(w: &World, to: PromiseTo, x: &Part, v: Voice) -> Option<String> {
             if x.n < 1000.0 {
                 format!("the school would pay {him} {when}")
             } else {
-                format!("the school would pay {him} at least ${},000 {when}", ((x.n as f64) / 1000.0).round())
+                format!("the school would pay {him} at least {} {when}", crate::numbers::money_said(x.n as f64))
             }
         }
         Fact::Captain => would(s, &format!("be a captain {win}")),

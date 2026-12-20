@@ -80,7 +80,7 @@ pub fn marks(pool: Pool) -> Vec<(String, f64)> {
 }
 
 fn thousands(n: u64) -> String {
-    if n >= 1000 { format!("{},{:03}", n / 1000, n % 1000) } else { n.to_string() }
+    crate::numbers::num(n as i64)
 }
 
 /// One group's anchors over its last `SCALE_SEASONS` seasons, oldest first,

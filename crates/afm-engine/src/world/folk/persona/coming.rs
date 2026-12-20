@@ -14,8 +14,10 @@
 //! one with him is already set, so Continue holds for it as for any
 //! meeting; handed to your staff, or left to the night's sweep, he takes
 //! it as being left waiting (`handed`). An ask that isn't urgent and that
-//! you can answer with a talk costs the same once it has waited a week
-//! with no talk. Every size here is Claude's (proposed, not confirmed).
+//! you can answer with a talk from the list (your man's snaps or contract,
+//! a call back to his family about his playing time or to a recruit with a
+//! rival's offer) costs the same once it has waited a week with no talk.
+//! Every size here is Claude's (proposed, not confirmed).
 
 use super::Them;
 use super::makeup;
@@ -310,9 +312,49 @@ fn heard_since(w: &World, a: &Approach, since: Date) -> bool {
 }
 
 /// An ask that isn't urgent which you answer with a talk you can open
-/// any day: your own man's snaps or contract.
-fn answerable(b: &Asked) -> bool {
-    matches!(b.who, Them::Player(_)) && matches!(b.why, Come::Snaps | Come::Pay)
+/// from the list: your own man's snaps or contract, a call back to his
+/// family about his playing time (`call_family`), a call back to a recruit
+/// with a rival's offer, on a day the contact rules let you call or write
+/// to him (`reach::call_rule`, `reach::message_rule`: under an NCAA case's
+/// ban on calls a message answers him, and a day nothing is allowed waits
+/// with no cost).
+fn answerable(w: &World, b: &Asked) -> bool {
+    match (b.who, b.why) {
+        (Them::Player(_), Come::Snaps | Come::Pay) | (Them::Kin(..), Come::ParentTime) => true,
+        (Them::Player(_), Come::RivalOffer) => {
+            reach::call_rule(w, b.about).is_ok() || reach::message_rule(w, b.about).is_ok()
+        }
+        _ => false,
+    }
+}
+
+/// The meeting already open (set or under way) that answers an ask: the
+/// Inbox card's "Take it now" for any ask, his family's call that rang
+/// today included.
+pub fn open_meeting(w: &World, a: &Approach) -> Option<u32> {
+    open_with(w, a)
+}
+
+/// You call his family back about his playing time from the list: a call
+/// on your calendar today, opened on its page (`talks`'s parent call, its
+/// opening said as your call back). A call with them already open is the
+/// same call.
+pub fn call_family(w: &mut World, id: u32) -> Result<u32, String> {
+    let a = comes(w)
+        .into_iter()
+        .find(|a| a.why == Come::ParentTime && a.about == id)
+        .ok_or("His family isn't waiting on a call from you.")?;
+    if let Some(sid) = open_with(w, &a) {
+        return Ok(sid);
+    }
+    let i = crate::world::folk::person(w, id).ok_or("No such player.")?;
+    let name = w.people[i].name.clone();
+    let mut s = Scene::new(Kind::ParentCall, w.today, format!("You call {name}'s family back"));
+    s.a = id as u64;
+    s.c = talks::PARENT_CALL_BACK;
+    s.stops = false;
+    s.place = "On the phone".into();
+    Ok(scene::add(w, s))
 }
 
 /// The meeting an urgent ask becomes: in your office after practice for
@@ -400,7 +442,7 @@ pub(crate) fn day(w: &mut World) {
     });
     let mut left = Vec::new();
     for b in book.iter_mut() {
-        if b.done.is_none() && b.scene == 0 && !b.urgent && answerable(b) && b.since.days_to(today) >= WAIT_DAYS {
+        if b.done.is_none() && b.scene == 0 && !b.urgent && answerable(w, b) && b.since.days_to(today) >= WAIT_DAYS {
             b.done = Some((today, false));
             left.push(b.approach());
         }

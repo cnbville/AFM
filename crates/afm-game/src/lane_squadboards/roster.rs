@@ -45,14 +45,7 @@ fn group_of(pos: Position) -> usize {
 
 /// Money in a few characters: $850K, $12.5M.
 pub(crate) fn short_money(d: f64) -> String {
-    if d >= 1_000_000.0 {
-        let m = d / 1_000_000.0;
-        if m >= 10.0 { format!("${m:.0}M") } else { format!("${m:.1}M") }
-    } else if d >= 1000.0 {
-        format!("${:.0}K", d / 1000.0)
-    } else {
-        format!("${d:.0}")
-    }
+    afm_engine::numbers::money(d)
 }
 
 /// His years as pips and words: high school's four grades, college's

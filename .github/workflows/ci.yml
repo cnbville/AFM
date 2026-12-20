@@ -143,7 +143,7 @@ jobs:
       - name: Quick tests
         run: >-
           python3 .github/scripts/heavy_step.py --engine-built --
-          cargo test --workspace --lib --test national_class --test match_engine --test ab_direction --test fit_check --test fresh_load $ENGINE_LEAN --
+          cargo test --workspace --lib --test national_class --test match_engine --test ab_direction --test fit_check --test bar_check --test fresh_load $ENGINE_LEAN --
           --skip tests::world_log::
           --skip tests::tallies::
           --skip tests::split_build::
@@ -256,6 +256,16 @@ jobs:
         run: |
           python3 .github/scripts/test_one_number_helper.py
           python3 .github/scripts/one_number_helper.py
+      # The game's own text (mail, news, notes, talk cards) writes figures
+      # through afm_engine::numbers, with the screens' rules: both helpers
+      # are held to crates/afm-engine/data/number_forms.json, and no lane in
+      # afm-engine or afm-game keeps a copy of its own (about thirty did,
+      # some writing "$1.25M", some stepping to "K" at $1,000).
+      - name: Every number in the game's text comes from its helper
+        run: |
+          node .github/scripts/number_forms.js
+          python3 .github/scripts/test_one_number_text.py
+          python3 .github/scripts/one_number_text.py
       # Our marks for a value nobody has agreed yet ("proposed, not
       # confirmed", "Claude's pick", "Cain's to change") stay in comments and
       # the docs: none in a screen's text or in a string the game's Rust can

@@ -507,7 +507,7 @@ pub fn owed(w: &World, c: usize) -> f64 {
 pub fn owed_words(w: &World, c: usize) -> String {
     let owed = owed(w, c);
     if owed > 0.0 {
-        format!("Letting him go costs about ${} of his deal.", facts::thousands((owed / 1000.0) as u32) + ",000")
+        format!("Letting him go costs about {} of his deal.", crate::numbers::money_said(owed))
     } else {
         "His deal is year to year.".into()
     }
@@ -563,11 +563,7 @@ pub fn fire(w: &mut World, c: usize, why: &'static str) -> String {
     let text = format!(
         "{name} is out as {}{}{}.",
         job.role.name(),
-        if owed > 0.0 {
-            format!("; you owe ${} of his deal", facts::thousands((owed / 1000.0) as u32) + ",000")
-        } else {
-            String::new()
-        },
+        if owed > 0.0 { format!("; you owe {} of his deal", crate::numbers::money_said(owed)) } else { String::new() },
         if hit >= 3 { format!(". {hit} of his players took it hard") } else { String::new() }
     );
     super::post_mine(w, w.today, Loudness::Small, false, "people: staff", &text);
@@ -1155,7 +1151,7 @@ pub fn raise(w: &mut World, c: usize, share: f64) -> Result<String, String> {
     let s = d.salary;
     w.folk.staff.raises.push((c, w.today));
     w.folk.mine.nudge(coach_key(c), 0.08);
-    Ok(format!("{} now makes ${} a year.", w.coaches[c].name, facts::thousands((s / 1000.0) as u32) + ",000"))
+    Ok(format!("{} now makes {} a year.", w.coaches[c].name, crate::numbers::money_said(s)))
 }
 
 /// Cuts a man's pay on his deal to `salary`: he took less to keep a job
@@ -1168,11 +1164,7 @@ pub fn cut(w: &mut World, c: usize, salary: f64) -> Result<String, String> {
     }
     d.salary = salary.round();
     let s = d.salary;
-    Ok(format!(
-        "{} takes less to stay: he now makes ${} a year.",
-        w.coaches[c].name,
-        facts::thousands((s / 1000.0) as u32) + ",000"
-    ))
+    Ok(format!("{} takes less to stay: he now makes {} a year.", w.coaches[c].name, crate::numbers::money_said(s)))
 }
 
 /// Raises a graduate assistant, analyst or quality-control coach above his
@@ -1187,7 +1179,7 @@ fn raise_junior(w: &mut World, c: usize, share: f64) -> Result<String, String> {
     st.junior_pay.push((c as u32, j.since, s));
     st.raises.push((c, w.today));
     w.folk.mine.nudge(coach_key(c), 0.08);
-    Ok(format!("{} now makes ${} a year.", w.coaches[c].name, facts::thousands((s / 1000.0) as u32) + ",000"))
+    Ok(format!("{} now makes {} a year.", w.coaches[c].name, crate::numbers::money_said(s)))
 }
 
 /// Opens the conversation when you let a coach go.
