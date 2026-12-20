@@ -9,7 +9,7 @@ use crate::world::coach::{Employer, Role};
 use crate::world::seat::Job;
 use crate::world::staff::{
     SUMMER_FAMILY, SUMMER_FOR_CAUSE, SUMMER_HEALTH, SUMMER_RESIGNED, SUMMER_RETIRED, college_searches_day, hire,
-    hire_window_days, holder, leave, searches, summer_exits,
+    hire_window_days, holder, leave, searches, summer_exit, summer_exits,
 };
 use crate::world::{World, WorldOptions};
 
@@ -249,4 +249,52 @@ fn the_athletic_director_decides_on_his_interim() {
         assert_eq!(holder(&w, Employer::College(p), Role::HeadCoach), Some(you), "the override keeps you");
     }
     assert!(kept > 0 && gone > 0, "kept {kept}, let go {gone}, mean chance {:.2}", sum / 24.0);
+}
+
+/// AI interims get the athletic director's call too: the day its head
+/// search comes due he keeps a summer exit's interim on the same keep
+/// chance as yours, or passes and the search goes outside without him.
+/// Before, an AI interim got the job only when every name outside said no.
+#[test]
+fn the_athletic_director_decides_on_ai_interims() {
+    let mut w = tiny(2030);
+    w.recording = true;
+    w.today = w.dates.spring_game.add(10);
+    let mut named = Vec::new();
+    for p in 0..w.programs.len() {
+        if named.len() == 40 {
+            break;
+        }
+        let Some(c) = w.programs[p].head_coach else { continue };
+        summer_exit(&mut w, p, c, SUMMER_RESIGNED);
+        if let Some(i) = w.programs[p].summer_interim {
+            assert_eq!(w.programs[p].sideline, Some(i), "the interim coaches the season");
+            named.push((p, i));
+        }
+    }
+    assert!(named.len() >= 20, "{} interims", named.len());
+    w.today = w.dates.fbs_regular_end.add(13);
+    college_searches_day(&mut w, false);
+    let (mut kept, mut passed) = (0, 0);
+    for &(p, i) in &named {
+        assert!(w.programs[p].summer_interim.is_none(), "the call is made once");
+        let name = w.programs[p].name(w.options.names).to_string();
+        let coach = w.coaches[i].name.clone();
+        if holder(&w, Employer::College(p), Role::HeadCoach) == Some(i) {
+            kept += 1;
+            let hired =
+                format!("{name} hires {coach} (promoted from his own staff: {})", crate::world::staff::interim::KEPT);
+            assert!(w.news.iter().any(|n| n.text.starts_with(&hired)), "no news of {coach}'s tag coming off");
+        } else if w.news.iter().any(|n| n.text.starts_with(&format!("{name} passes on interim head coach {coach}"))) {
+            // Passed over: the search went outside (and its new head coach
+            // may let him go with the other holdovers).
+            passed += 1;
+            assert!(holder(&w, Employer::College(p), Role::HeadCoach).is_some_and(|h| h != i), "the search hired");
+        } else {
+            // Hired away by an earlier search that day: no call to make.
+            let at = w.coaches[i].job.map(|j| j.employer);
+            assert!(at.is_some_and(|e| e != Employer::College(p)), "{coach} got no call");
+        }
+    }
+    assert!(kept > 0 && passed > 0, "kept {kept}, passed {passed}");
 }
