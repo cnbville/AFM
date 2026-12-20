@@ -574,7 +574,7 @@ pub fn shared(w: &World, room: &Room) -> Vec<Shared> {
     }
     // You, new: how you'll run things, and the money under a new staff.
     if let Some(fresh) = takeover_fresh(w, team) {
-        let money = matches!(team, Team::College(_)) && crate::world::ncaa::nil_era(w.year);
+        let money = matches!(team, Team::College(p) if w.programs.get(p).is_some_and(|pr| crate::world::ncaa::nil_open(pr, w.year)));
         let share = match team {
             Team::College(p) => w.programs.get(p).is_some_and(|pr| crate::world::ncaa::shares_revenue(pr, w.year)),
             _ => false,

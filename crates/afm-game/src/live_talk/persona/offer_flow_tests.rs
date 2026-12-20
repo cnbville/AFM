@@ -50,7 +50,12 @@ fn you() -> afm_engine::world::seat::You {
 /// A tiny world at an FBS college with this year's seniors.
 pub(super) fn world() -> (World, usize) {
     let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, ..Default::default() });
-    let mine = w.programs.iter().position(|p| p.division == Division::FBS).unwrap();
+    // An FBS school that may pay NIL: the service academies can't.
+    let mine = w
+        .programs
+        .iter()
+        .position(|p| p.division == Division::FBS && !afm_engine::world::ncaa::service_academy(p))
+        .unwrap();
     w.start_career(&you(), Job::College(mine), 7);
     w.add_class_aged(17);
     // Room in your NIL budget for any number he names (the tiny world's

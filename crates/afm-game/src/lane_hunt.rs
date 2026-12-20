@@ -232,7 +232,7 @@ fn bank(w: &World, h: &Hunt) -> Value {
                 "promise": t.and_then(|t| t.nil),
                 "promise_coll": t.and_then(|t| t.nil_coll),
                 "two_pots": afm_engine::world::ncaa::two_pots(w.today),
-                "nil_era": afm_engine::world::ncaa::nil_era(w.today.year()),
+                "nil_era": afm_engine::world::ncaa::nil_open(&w.programs[h.team], w.today.year()),
             })
         }
         Seat::Club => {

@@ -138,7 +138,7 @@ pub fn read(w: &World, s: Option<&Scene>, r: CastRef, term: u16) -> Option<Lever
     let pass = s.is_some_and(backers::is_pass_test);
     let club = r.role == Role::ClubPresident;
     let college = matches!(team, Team::College(_));
-    let nil = college && crate::world::ncaa::nil_era(w.year);
+    let nil = matches!(team, Team::College(p) if w.programs.get(p).is_some_and(|pr| crate::world::ncaa::nil_open(pr, w.year)));
     let donor = donors::of_booster(w, r, term).and_then(|id| w.capital.donor(id));
     let paid = donor.map_or(Paid::None, |d| paid(w, team, d.id, you));
     let rec = record(w, team, you);
