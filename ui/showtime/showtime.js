@@ -621,6 +621,10 @@ document.addEventListener("keydown", (ev) => {
 //            tools   the screen's own controls, at the start of the bar
 //            end     the screen's own controls, at the end of the bar
 //            empty   markup for the body when it has no rows
+//            sort    false for a table whose rows keep the order the screen
+//                    gives them (a depth chart). Every other table sorts by
+//                    a click on a column's name, by itself (see "The sort"
+//                    below), unless its screen sorts it (data-sort).
 //            hidden  the columns hidden now, when the screen keeps them
 //                    itself (in a saved view): the table tells it with an
 //                    "st-columns" event, { key, hidden }. Otherwise the table
@@ -631,8 +635,9 @@ document.addEventListener("keydown", (ev) => {
 // class="num" sits right).
 // More cell classes: "wrap" lets its words wrap, "div" draws a hairline
 // before it, "tick" is a narrow column of ticks, "sort2" marks a second sort.
-// A head that sorts carries data-sort and aria-sort; data-col names its
-// column for the picker. Row classes: "mine" (your own), "on" (the one
+// A head whose screen sorts carries data-sort and aria-sort; any other head
+// sorts by itself (data-v on a cell says what it sorts by when its words
+// don't). data-col names a column for the picker. Row classes: "mine" (your own), "on" (the one
 // picked), "kbd" (the keyboard's). A screen colours a row with --st-row, a
 // cell with --st-cell, draws in a cell with --st-fill (an image), marks a
 // row's left edge with --st-mark and sets the table's colours with the
@@ -673,6 +678,7 @@ function stTable(attrs, head, body, how) {
   let data = ` data-pin="${pin}"`;
   if (o.total != null) data += ` data-total="${Number(o.total) || 0}"`;
   if (o.noun) data += ` data-noun="${stMenuEsc([].concat(o.noun).join("|"))}"`;
+  if (o.sort === false) data += " data-nosort";
   if (o.hidden) data += ` data-hidden="${stMenuEsc(JSON.stringify(o.hidden))}"`;
   const bar = o.tools || o.end || count || pick
     ? `<div class="st-table-bar">${o.tools || ""}<span class="st-table-gap"></span>${count ? '<span class="st-table-count" aria-live="polite"></span>' : ""}${find ? '<input class="st-table-find" type="search" placeholder="Search" aria-label="Search the table" autocomplete="off" spellcheck="false">' : ""}${pick ? '<button type="button" class="st-table-pick" aria-haspopup="true" aria-expanded="false">Columns</button>' : ""}${o.end || ""}</div>`
@@ -725,8 +731,10 @@ function stTableWire(t) {
   t._watch = new MutationObserver(() => {
     stTableHide(t, t._hidden || []);
     stTableFilter(t);
+    if (t._sort) stTableSortApply(t);
   });
   for (const b of table.tBodies) t._watch.observe(b, { childList: true });
+  stTableSortWire(t);
   if (typeof ResizeObserver === "function") {
     t._size = new ResizeObserver(() => stTablePins(t));
     t._size.observe(table);
@@ -967,6 +975,195 @@ function stTableSetHidden(t, hidden) {
   stTablePins(t);
   t.dispatchEvent(new CustomEvent("st-columns", { bubbles: true, detail: { key: t._key, hidden: hidden.slice() } }));
 }
+
+// ---------- the sort ----------
+// A click on a column's name sorts the table by it (Cain, 2026-12-20: columns
+// couldn't be sorted). Numbers sort high to low first and words A to Z; a
+// second click turns it round and a third puts the rows back as the screen
+// drew them. Empty cells ("—") stay at the bottom either way. A group's rows
+// sort inside the group and a second line stays with its row. A cell sorts by
+// its data-v when it has one, else by its words. A table whose screen sorts
+// (a head with data-sort or data-pg), a table that is cut or comes in as it
+// scrolls ("big") and a table drawn with `sort: false` are left alone. The
+// sort is kept by the table's name while the page is open, so a table drawn
+// again (a tick, a new week) comes back sorted.
+const stTableSorts = new Map();
+const ST_SORT_COLLATOR = typeof Intl === "object" ? new Intl.Collator(undefined, { numeric: true, sensitivity: "base" }) : null;
+
+function stTableIsRow(tr) {
+  const c = tr.classList;
+  return !(c.contains("group") || c.contains("sub") || c.contains("st-empty") || c.contains("spacer"));
+}
+
+function stTableSortable(t) {
+  if (t.hasAttribute("data-nosort") || t.classList.contains("big")) return false;
+  const head = t._table.tHead;
+  if (!head || !head.rows.length) return false;
+  if (head.querySelector("[data-sort],[data-pg],[data-act],[data-go]")) return false;
+  let rows = 0;
+  for (const b of t._table.tBodies) for (const tr of b.rows) if (stTableIsRow(tr)) rows++;
+  if (rows < 2) return false;
+  if (t.dataset.total != null && Number(t.dataset.total) > rows) return false;
+  return true;
+}
+
+function stTableSortWire(t) {
+  t._sortCols = null;
+  t._sort = null;
+  if (!stTableSortable(t)) return;
+  const row = t._table.tHead.rows[t._table.tHead.rows.length - 1];
+  const cols = stTableColumns(t);
+  let any = false;
+  [...row.cells].forEach((th, i) => {
+    const c = cols[i];
+    if (!c || !c.name || c.span > 1 || th.classList.contains("tick") || th.querySelector("input,button,select,textarea")) return;
+    c.sort = true;
+    any = true;
+    th.setAttribute("data-st-sort", "");
+    th.tabIndex = 0;
+    if (!th.title) th.title = "Click to sort";
+  });
+  if (!any) return;
+  t._sortCols = cols;
+  const was = stTableSorts.get(t._key);
+  const c = was && cols.find((x) => x.sort && x.key === was.key);
+  if (c) {
+    t._sort = { key: c.key, step: was.step };
+    stTableSortApply(t);
+  }
+}
+
+// The number a cell's words are, or null: "1,240", "$2.4M", "+3.5", "62%",
+// "−4", "#7".
+function stTableNumber(s) {
+  const m = /^([-+]?(?:\d+\.?\d*|\.\d+))(%|[kKmMbB])?$/.exec(s.replace(/[,\s$#]/g, "").replace(/[\u2212\u2013]/g, "-"));
+  if (!m) return null;
+  const mul = { k: 1e3, m: 1e6, b: 1e9 }[(m[2] || "").toLowerCase()] || 1;
+  return Number(m[1]) * mul;
+}
+
+function stTableCellAt(tr, at) {
+  let x = 0;
+  for (const c of tr.cells) {
+    const span = Number(c.dataset.stSpan || c.colSpan) || 1;
+    if (at < x + span) return c;
+    x += span;
+  }
+  return null;
+}
+
+// What a row sorts by in a column: { n, s } with n a number or null, or null
+// for an empty cell.
+function stTableSortKey(tr, at) {
+  const c = stTableCellAt(tr, at);
+  if (!c) return null;
+  const s = String(c.dataset.v != null ? c.dataset.v : stTableWords(c)).replace(/\s+/g, " ").trim();
+  if (!s || /^(?:[-\u2013\u2014\u2212\u00b7?]+|n\/a|none)$/i.test(s)) return null;
+  return { n: stTableNumber(s), s };
+}
+
+// Sorts (or, with no sort set, restores) every body's rows.
+function stTableSortApply(t) {
+  const sort = t._sort;
+  const col = sort && t._sortCols.find((c) => c.key === sort.key);
+  if (col) stTableColNum(t, col);
+  for (const th of t._table.tHead.rows[t._table.tHead.rows.length - 1].cells) th.removeAttribute("aria-sort");
+  for (const body of t._table.tBodies) {
+    // Runs of plain rows between the group rows (and the rows that stay put),
+    // each row with the second lines under it.
+    const units = [];
+    let at = 0;
+    const order = [];
+    for (const tr of body.rows) {
+      if (tr._stI == null) tr._stI = at++;
+      if (tr.classList.contains("sub") && units.length && units[units.length - 1].tr) units[units.length - 1].subs.push(tr);
+      else if (stTableIsRow(tr)) units.push({ tr, subs: [] });
+      else units.push({ fixed: tr });
+    }
+    const runs = [];
+    let run = [];
+    for (const u of units) {
+      if (u.fixed) { if (run.length) runs.push(run); run = []; runs.push(u); }
+      else run.push(u);
+    }
+    if (run.length) runs.push(run);
+    for (const r of runs) {
+      if (r.fixed) { order.push(r.fixed); continue; }
+      if (col) stTableSortRun(r, col, sort.step);
+      else r.sort((a, b) => a.tr._stI - b.tr._stI);
+      for (const u of r) order.push(u.tr, ...u.subs);
+    }
+    body.append(...order);
+  }
+  if (col) {
+    const th = t._table.tHead.rows[t._table.tHead.rows.length - 1].cells[t._sortCols.indexOf(col)];
+    if (th) th.setAttribute("aria-sort", (col.num ? sort.step === 1 : sort.step === 2) ? "descending" : "ascending");
+  }
+  if (t._watch) t._watch.takeRecords();
+}
+
+function stTableSortRun(run, col, step) {
+  const at = col.at;
+  const keys = run.map((u) => stTableSortKey(u.tr, at));
+  const rows = run.map((u, i) => ({ u, k: keys[i] }));
+  // A column of numbers goes high to low first, a column of words A to Z.
+  const sign = (col.num ? -1 : 1) * (step === 2 ? -1 : 1);
+  rows.sort((a, b) => {
+    const x = a.k && (!col.num || a.k.n != null) ? a.k : null;
+    const y = b.k && (!col.num || b.k.n != null) ? b.k : null;
+    if (!x || !y) return x ? -1 : y ? 1 : a.u.tr._stI - b.u.tr._stI;
+    const d = col.num ? x.n - y.n : ST_SORT_COLLATOR ? ST_SORT_COLLATOR.compare(x.s, y.s) : x.s < y.s ? -1 : x.s > y.s ? 1 : 0;
+    return d ? sign * (d < 0 ? -1 : 1) : a.u.tr._stI - b.u.tr._stI;
+  });
+  run.splice(0, run.length, ...rows.map((r) => r.u));
+}
+
+// Whether a column is numbers: half or more of its filled cells are.
+function stTableColNum(t, c) {
+  if (c.num != null) return c.num;
+  let nn = 0;
+  let all = 0;
+  for (const b of t._table.tBodies) {
+    for (const tr of b.rows) {
+      if (!stTableIsRow(tr)) continue;
+      const k = stTableSortKey(tr, c.at);
+      if (k) {
+        all++;
+        if (k.n != null) nn++;
+      }
+    }
+  }
+  c.num = all > 0 && nn * 2 >= all;
+  return c.num;
+}
+
+function stTableSortClick(t, th) {
+  const i = [...th.parentElement.cells].indexOf(th);
+  const c = t._sortCols && t._sortCols[i];
+  if (!c || !c.sort) return;
+  const now = t._sort && t._sort.key === c.key ? t._sort.step : 0;
+  const step = now === 0 ? 1 : now === 1 ? 2 : 0;
+  t._sort = step ? { key: c.key, step } : null;
+  if (step) stTableSorts.set(t._key, { key: c.key, step });
+  else stTableSorts.delete(t._key);
+  stTableSortApply(t);
+  t.dispatchEvent(new CustomEvent("st-sort", { bubbles: true, detail: { key: t._key, column: c.key, step } }));
+}
+
+document.addEventListener("click", (ev) => {
+  const th = ev.target.closest && ev.target.closest("th[data-st-sort]");
+  const t = th && th.closest("st-table");
+  if (t && t._sortCols) stTableSortClick(t, th);
+});
+
+document.addEventListener("keydown", (ev) => {
+  if (ev.key !== "Enter" && ev.key !== " ") return;
+  const th = ev.target && ev.target.matches && ev.target.matches("th[data-st-sort]") ? ev.target : null;
+  const t = th && th.closest("st-table");
+  if (!t || !t._sortCols) return;
+  ev.preventDefault();
+  stTableSortClick(t, th);
+});
 
 // ---------- the column picker ----------
 // One open at a time, drawn on <body> under its button (or where the right
