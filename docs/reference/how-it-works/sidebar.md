@@ -4,7 +4,6 @@ Checked against main at 3033800 on 2026-12-02 (lane N1 of the seed 402 sanity ch
 
 Your life added as Your career's second tab (coach life lane CS1) over main 0813060 on 2026-12-08, before it merged.
 
-
 ## Quick answers
 
 - Where is the sidebar defined? In one table, `app/ui/nav.js`: `NAV_SECTIONS` (the sections in order), `NAV_WHEN` (what a line can ask of your career) and `NAV_SCREENS` (every screen the game has, one row each). No screen file adds to the sidebar; the frame draws the table (`app/ui/app.js`, `frame`, through `navHtml`).
