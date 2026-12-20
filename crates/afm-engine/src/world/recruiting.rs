@@ -6174,7 +6174,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
         })
         .collect();
     // Whose head coach is on the hot seat (`staff::hot_seat`).
-    let hot: Vec<bool> = (0..w.programs.len()).map(|p| super::staff::hot_seat::program_on(w, p)).collect();
+    let hot: Vec<bool> = (0..w.programs.len()).map(|p| super::staff::hot_seat::program_unsure(w, p)).collect();
     let programs = &w.programs;
     let schools = &w.high_schools;
     // S7a: the schools whose good players keep moving up to bigger

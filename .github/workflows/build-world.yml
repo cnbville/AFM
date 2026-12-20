@@ -21,8 +21,11 @@ name: Build a world
 # carries it on from there on a fresh machine, then publishes it as the
 # world job would (NB13, Cain 2026-11-04: a 30-year world ran 5 h 22 of a
 # job's six on 2026-11-01's code, and the next build's lanes add to every
-# game). The two halves give the same world as one unbroken build
-# (`tests::split_build`). A world with its log never stops: its log is
+# game). The finish itself can pause the same way: each finish machine stops
+# at a season's end after `finish_pause` minutes and hands its half to the
+# next, up to three machines (finish-segment.yml; 2026-12-19: seed 653's
+# finish needed more than a job's six hours). The halves give the same world
+# as one unbroken build (`tests::split_build`). A world with its log never stops: its log is
 # written as the history plays and cannot move machines.
 #
 # With stop set to jan1 (the default) the history's last season stops on
@@ -64,6 +67,12 @@ on:
       stop:
         description: "Where the world stops: jan1 (Jan 1 of the start year, the day before the January portal) or feb9 (the morning after the Super Bowl)"
         default: "jan1"
+      finish_pause:
+        description: "Minutes after which each finish machine stops at a season's end and the next carries on (a job may run 360; the last of three never stops)"
+        default: "270"
+      scale:
+        description: "World scale (1 is a full world; a small one is for testing the workflow)"
+        default: "1"
       start:
         description: "The world's first season: 2026, or 2025 for the summer start (29 years, then Dated worlds' takeover)"
         default: "2026"
@@ -131,7 +140,7 @@ jobs:
           AFM_STOP: ${{ inputs.stop }}
           AFM_START: ${{ inputs.start }}
         run: |
-          tools/afm_world "${{ inputs.seed }}" "${{ inputs.years }}" out
+          tools/afm_world "${{ inputs.seed }}" "${{ inputs.years }}" out "${{ inputs.scale }}"
           ls -la out/ && du -sh out/* && df -h / /mnt
           if ls out/*.afmworld.half > /dev/null 2>&1; then echo "half=yes" >> "$GITHUB_OUTPUT"; fi
       # A world stopped part way goes to the finish job: the half-built world
@@ -226,82 +235,60 @@ jobs:
             fi
             gh release upload "${{ inputs.check }}" ./"$b"* --repo cnbville/afm-worlds --clobber
           done
-  # A half-built world (pause, above) carried on to the end on a fresh
-  # machine, then published and checked as the world job would.
+  # A half-built world (pause, above) carried on to the end on fresh machines,
+  # then published and checked as the world job would. One machine's share is
+  # one segment (finish-segment.yml): it stops at a season's end after
+  # `finish_pause` minutes and hands its half to the next, so a finish that
+  # needs more than a job's six hours is carried over up to three machines
+  # (2026-12-19: seed 653's single finish job was cut off at six hours). The
+  # last segment never stops. A segment whose world is done publishes it, and
+  # the segments after it skip.
   finish:
     needs: world
     if: needs.world.outputs.half == 'yes'
-    runs-on: ubuntu-latest
-    timeout-minutes: 360
-    outputs:
-      tag: ${{ steps.publish.outputs.tag }}
-    steps:
-      - uses: actions/checkout@v4
-      - name: Make room
-        run: .github/scripts/make-room.sh
-      - uses: actions/download-artifact@v4
-        with:
-          name: world-tools
-          path: tools
-      - run: chmod +x tools/*
-      - uses: actions/download-artifact@v4
-        with:
-          name: half-world
-          path: out
-      - uses: dtolnay/rust-toolchain@stable
-        if: inputs.publish == 'no'
-      - uses: Swatinem/rust-cache@v2
-        if: inputs.publish == 'no'
-      - name: Finish the world
-        env:
-          AFM_WORLD_LOG: "off"
-        run: |
-          ls -la out/ && du -sh out/*
-          tools/afm_world resume out/*.afmworld.half
-          ls -la out/ && du -sh out/* && df -h / /mnt
-      - name: Publish it on the worlds page
-        id: publish
-        if: inputs.publish != 'no'
-        env:
-          GH_TOKEN: ${{ secrets.WORLDS_TOKEN }}
-          SEED: ${{ inputs.seed }}
-          YEARS: ${{ inputs.years }}
-          STOP: ${{ inputs.stop }}
-          SHA: ${{ github.sha }}
-        run: .github/scripts/publish-world.sh
-      - name: Build the book
-        if: inputs.publish == 'no'
-        continue-on-error: true
-        env:
-          AFM_COMMIT: ${{ github.sha }}
-        run: .github/scripts/build-book.sh
-      - name: Star mix check
-        continue-on-error: true
-        run: |
-          tools/star_mix out/*.afmworld | tee star_mix.txt
-          { echo '```'; cat star_mix.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        continue-on-error: true
-        with:
-          name: star-mix
-          path: star_mix.txt
-      - name: Support departments check
-        continue-on-error: true
-        run: |
-          tools/support_check out/*.afmworld market 6 | tee support.txt
-          { echo '```'; cat support.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        continue-on-error: true
-        with:
-          name: support-departments
-          path: support.txt
+    uses: ./.github/workflows/finish-segment.yml
+    secrets: inherit
+    with:
+      seed: ${{ inputs.seed }}
+      years: ${{ inputs.years }}
+      stop: ${{ inputs.stop }}
+      publish: ${{ inputs.publish }}
+      pause: ${{ inputs.finish_pause }}
+      in_artifact: half-world
+      out_artifact: half-world-2
+  finish2:
+    needs: finish
+    if: needs.finish.outputs.half == 'yes'
+    uses: ./.github/workflows/finish-segment.yml
+    secrets: inherit
+    with:
+      seed: ${{ inputs.seed }}
+      years: ${{ inputs.years }}
+      stop: ${{ inputs.stop }}
+      publish: ${{ inputs.publish }}
+      pause: ${{ inputs.finish_pause }}
+      in_artifact: half-world-2
+      out_artifact: half-world-3
+  finish3:
+    needs: finish2
+    if: needs.finish2.outputs.half == 'yes'
+    uses: ./.github/workflows/finish-segment.yml
+    secrets: inherit
+    with:
+      seed: ${{ inputs.seed }}
+      years: ${{ inputs.years }}
+      stop: ${{ inputs.stop }}
+      publish: ${{ inputs.publish }}
+      pause: "0"
+      in_artifact: half-world-3
+      out_artifact: half-world-4
   # The published world's book, on a machine of its own: the world and its
   # log come down from the worlds page, and the book goes up beside them
   # (name.afmbook.zst, in parts over 2 GB). The game downloads neither the
   # book nor the log. A book that fails never touches the world.
   book:
-    needs: [world, finish]
-    if: always() && (needs.world.outputs.tag != '' || needs.finish.outputs.tag != '')
+    needs: [world, finish, finish2, finish3]
+    if: always() && (needs.world.outputs.tag != '' || needs.finish.outputs.tag != '' || needs.finish2.outputs.tag != '' || needs.finish3.outputs.tag != '')
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
@@ -315,7 +302,7 @@ jobs:
       - name: Download the world and its log
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.world.outputs.tag || needs.finish.outputs.tag }}
+          TAG: ${{ needs.world.outputs.tag || needs.finish.outputs.tag || needs.finish2.outputs.tag || needs.finish3.outputs.tag }}
         run: |
           cd out
           gh release download "$TAG" --repo cnbville/afm-worlds --pattern '*.afmworld*' --pattern '*.afmlog.tar.*'
@@ -332,7 +319,7 @@ jobs:
       - name: Publish the book
         env:
           GH_TOKEN: ${{ secrets.WORLDS_TOKEN }}
-          TAG: ${{ needs.world.outputs.tag || needs.finish.outputs.tag }}
+          TAG: ${{ needs.world.outputs.tag || needs.finish.outputs.tag || needs.finish2.outputs.tag || needs.finish3.outputs.tag }}
         run: |
           cd out
           for b in *.afmbook.zst; do

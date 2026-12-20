@@ -1,0 +1,254 @@
+//! Your interim job (summer start lane SS2, question 2): a college head job
+//! taken between the spring game and fall camp is an interim's, as real
+//! summer takeovers were (Fickell at Ohio State 2011, Withers at North
+//! Carolina 2011, Cubit at Illinois 2015, Luke at Ole Miss 2017, Braun at
+//! Northwestern 2023). You coach the season on a deal that runs through it,
+//! and after the regular season the athletic director decides whether the
+//! job is yours, from your season, the room and the donors (`review`, in
+//! the carousel's review of every head coach). Braun, Luke and Cubit got
+//! the job; Fickell and Withers did not.
+//!
+//! Until he decides, your job past this season is in doubt, and the
+//! readers of a head coach's security read that as they read a hot seat
+//! (`hot_seat::unsure`): a recruit's "your job" and your years here, your
+//! players' question about next year, a long promise's doubt, the staff's
+//! win-now lean and your own pressure in a talk.
+//!
+//! Every size is proposed, not confirmed.
+
+use super::{Employer, Opening, Role, World, college_news, employer_prestige, hire_contract, leave, salary};
+use crate::rng::clamp;
+use crate::world::front_office::market;
+use crate::world::news::NewsKind;
+
+/// The athletic director's keep chance for an interim whose season met
+/// what the roster should have won, with the room, the donors and himself
+/// at the middle, at a middle program: about a third, near the real summer
+/// interims' 3 of 7 (Cubit, Luke, Braun kept; Fickell, Withers, and the
+/// one-season men Smith and Grobe not).
+pub(crate) const KEEP_BASE: f64 = 0.35;
+/// The keep chance's floor and ceiling: an interim who wins far past the
+/// roster is still not sure of it, and one who falls apart can still be
+/// kept by a school with nobody better in reach.
+const KEEP_FLOOR: f64 = 0.05;
+const KEEP_CAP: f64 = 0.9;
+/// An interim's pay through his season, against the program's offensive
+/// coordinator's: a promoted assistant's raise, as the NFL's interims are
+/// paid (`midseason::name_interim`), never past a head coach's.
+const INTERIM_PAY: f64 = 1.15;
+/// Why an interim is let go after his season, as his stint's end reads.
+pub(crate) const NOT_KEPT: &str = "not kept on after his interim spell";
+
+/// Whether a head job at `e` taken today is a summer takeover: a college
+/// head coach leaving between the spring game and fall camp (`take_seat_as`).
+pub fn summer_takeover(w: &World, e: Employer) -> bool {
+    matches!(e, Employer::College(_)) && w.today > w.dates.spring_game && w.today < w.dates.fall_camp
+}
+
+/// How the man you replace left, for the setup page's file and your first
+/// day's note: "was fired for cause after spring ball", from his stint's
+/// end (`summer_why`).
+pub fn why_words(why: &str) -> String {
+    use super::{SUMMER_FAMILY, SUMMER_FOR_CAUSE, SUMMER_HEALTH, SUMMER_RESIGNED, SUMMER_RETIRED};
+    match why {
+        SUMMER_FOR_CAUSE => "was fired for cause after spring ball".into(),
+        SUMMER_RESIGNED => "resigned after spring ball".into(),
+        SUMMER_RETIRED => "retired after spring ball".into(),
+        SUMMER_HEALTH => "stepped away for his health after spring ball".into(),
+        SUMMER_FAMILY => "stepped away to be with his family after spring ball".into(),
+        "fired" => "was fired after spring ball".into(),
+        other => format!("{other} after spring ball"),
+    }
+}
+
+/// Why the head coach of program `p` would be gone if you took the job
+/// today (the setup page's file): a summer exit's reason, keyed on the man
+/// (`summer_why`), so the file says what the takeover will do. None outside
+/// the summer or with nobody in the job.
+pub fn summer_why_for(w: &World, p: usize) -> Option<&'static str> {
+    let c = w.programs.get(p)?.head_coach?;
+    summer_takeover(w, Employer::College(p)).then(|| super::summer_why(w, c))
+}
+
+/// Whether coach `c` is you, as the interim head coach of the program you
+/// took in the summer, for the season you coach there.
+pub fn is_interim(w: &World, c: usize) -> bool {
+    let Some(k) = w.career.as_ref().filter(|k| k.coach == c) else { return false };
+    let Some((p, season)) = k.interim else { return false };
+    w.coaches.get(c).and_then(|x| x.job).is_some_and(|j| {
+        j.role == Role::HeadCoach && j.employer == Employer::College(p as usize) && j.first_season() == season
+    })
+}
+
+/// Your summer start as the interim (called when the career starts, once
+/// your seat is the job's): the tag on your career, a deal through the
+/// season at an interim's pay, and the news.
+pub(crate) fn start(w: &mut World, you: usize) {
+    let Some(job) = w.coaches[you].job else { return };
+    let Employer::College(p) = job.employer else { return };
+    if job.role != Role::HeadCoach {
+        return;
+    }
+    let season = job.first_season();
+    if let Some(k) = w.career.as_mut() {
+        k.interim = Some((p as u32, season));
+    }
+    let pay = salary(w, job.employer, Role::OffensiveCoordinator) * INTERIM_PAY;
+    if let Some(k) = w.coaches[you].contract.as_mut() {
+        k.through = season;
+        k.salary = k.salary.min(pay);
+    }
+    let name = w.programs[p].name(w.options.names).to_string();
+    let coach = w.coaches[you].name.clone();
+    college_news(
+        w,
+        p,
+        &[you],
+        NewsKind::CoachHired,
+        format!(
+            "{name} names {coach} interim head coach for the {season} season. The athletic director will decide on the job after the regular season."
+        ),
+    );
+}
+
+/// What the athletic director reads at the end of your season, each 0-1
+/// but `season`: wins over what the roster should have won a game.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Read {
+    pub season: f64,
+    pub win: f64,
+    /// Your players' trust in you, on average.
+    pub room: f64,
+    /// The boosters' trust in you, on average.
+    pub donors: f64,
+    /// His own trust in you.
+    pub ad: f64,
+    pub prestige: f64,
+    /// Still playing for the title.
+    pub contending: bool,
+}
+
+/// The keep chance (proposed, not confirmed): a season past the roster
+/// counts most, as Braun's 7-5 at a Northwestern picked for the bottom did;
+/// a room that backs him and the donors and the athletic director's own
+/// trust count too; a big program reaches for a big name (Ohio State hired
+/// Meyer over Fickell's 6-6).
+pub(crate) fn keep_chance(r: Read) -> f64 {
+    let mut k = KEEP_BASE
+        + 1.5 * r.season
+        + 0.5 * (r.win - 0.5)
+        + 0.5 * (r.room - 0.5)
+        + 0.3 * (r.donors - 0.5)
+        + 0.6 * (r.ad - 0.5)
+        - 0.3 * (r.prestige - 0.5);
+    if r.contending {
+        k += 0.2;
+    }
+    clamp(k, KEEP_FLOOR, KEEP_CAP)
+}
+
+/// The athletic director's read of your season, the room and the donors.
+pub(crate) fn read(w: &World, c: usize, p: usize) -> Read {
+    use crate::world::folk::{Team, boss, cast};
+    let team = Team::College(p);
+    let t = w.college.as_ref().and_then(|cs| cs.results.get(p).cloned());
+    let (season, win) = match &t {
+        Some(t) if t.games() > 0 => (t.vs_expectation(), t.wins as f64 / t.games() as f64),
+        _ => (w.coaches[c].recent.last().copied().unwrap_or(0.0), 0.5),
+    };
+    let you = c as u32;
+    let trusts: Vec<f64> =
+        team.roster(w).into_iter().filter(|&i| w.people[i].trust_in == you).map(|i| w.people[i].trust as f64).collect();
+    let room = if trusts.is_empty() { 0.5 } else { trusts.iter().sum::<f64>() / trusts.len() as f64 };
+    let boosters: Vec<f64> = cast::all(w, team, cast::Role::Booster)
+        .iter()
+        .map(|b| w.folk.mine.trust_of(b.key()).unwrap_or(0.5) as f64)
+        .collect();
+    let donors = if boosters.is_empty() { 0.5 } else { boosters.iter().sum::<f64>() / boosters.len() as f64 };
+    let field = w.rules.cfp_teams as usize;
+    let contending = w.college.as_ref().is_some_and(|cs| crate::world::college::still_contending(cs, p, field));
+    Read {
+        season,
+        win,
+        room,
+        donors,
+        ad: boss::trust(w, team) as f64,
+        prestige: w.programs[p].prestige_rel,
+        contending,
+    }
+}
+
+/// The athletic director's decision after your interim season (the
+/// carousel's review, the Sunday after rivalry week): the job is yours on a
+/// head coach's contract, or you are let go and his search opens. The
+/// no-fire override keeps you. Returns true when the review is done.
+pub(crate) fn review(w: &mut World, c: usize, p: usize, openings: &mut Vec<Opening>) -> bool {
+    if !is_interim(w, c) {
+        return false;
+    }
+    let r = read(w, c, p);
+    let keep = keep_chance(r);
+    // Keyed on the world's seed, which each career mixes with its own.
+    let seed = w.options.seed as u64 ^ 0x1E7E_1A11 ^ ((w.year as u64) << 32);
+    let roll = crate::world::season::key_uniform(seed, c as u64);
+    if let Some(k) = w.career.as_mut() {
+        k.interim = None;
+    }
+    let name = w.programs[p].name(w.options.names).to_string();
+    let coach = w.coaches[c].name.clone();
+    let record = w
+        .college
+        .as_ref()
+        .and_then(|cs| cs.results.get(p))
+        .map_or(String::new(), |t| format!(" after a {}-{} season", t.wins, t.losses));
+    if roll < keep || market::spared(w, c, NOT_KEPT) {
+        let since = w.coaches[c].job.map_or(w.year, |j| j.since);
+        let contract = hire_contract(w, c, p, since);
+        w.coaches[c].contract = Some(contract);
+        let through = contract.through;
+        college_news(
+            w,
+            p,
+            &[c],
+            NewsKind::CoachHired,
+            format!(
+                "{name} removes the interim tag{record}: {coach} is its head coach, signed through the {through} season."
+            ),
+        );
+        return true;
+    }
+    leave(w, c, NOT_KEPT);
+    let prestige = employer_prestige(w, Employer::College(p));
+    openings.push(Opening { employer: Employer::College(p), role: Role::HeadCoach, prestige });
+    college_news(
+        w,
+        p,
+        &[c],
+        NewsKind::CoachFired,
+        format!("{name} moves on from interim head coach {coach}{record}; the search for a head coach is on."),
+    );
+    crate::world::recruiting::decommit_after_firing(w, p);
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn even() -> Read {
+        Read { season: 0.0, win: 0.5, room: 0.5, donors: 0.5, ad: 0.5, prestige: 0.5, contending: false }
+    }
+
+    #[test]
+    fn the_keep_chance_reads_the_season_first() {
+        assert!((keep_chance(even()) - KEEP_BASE).abs() < 1e-9);
+        // Braun: well past a roster picked for the bottom, a room behind him.
+        let braun = Read { season: 0.3, win: 0.62, room: 0.7, prestige: 0.35, ..even() };
+        assert!(keep_chance(braun) > 0.8);
+        // Fickell: 6-6 where the roster should have won ten, at a giant.
+        let fickell = Read { season: -0.33, prestige: 0.95, ..even() };
+        assert!((keep_chance(fickell) - KEEP_FLOOR).abs() < 1e-9);
+        assert!(keep_chance(Read { room: 0.8, ..even() }) > keep_chance(Read { room: 0.3, ..even() }));
+        assert!(keep_chance(Read { donors: 0.8, ..even() }) > keep_chance(even()));
+    }
+}

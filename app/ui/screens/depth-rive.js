@@ -137,6 +137,9 @@ RV_SCENES.depth = (() => {
   // patch of turf at startup. The ordinary board stays usable on failure.
   function reveal(m) {
     const show = () => {
+      const now = performance.now();
+      m.tShown ||= now;
+      if (m.back) { m.tBack = Math.round(now - m.back); m.back = 0; }
       m.host.classList.add("ready");
       m.host.removeAttribute("inert");
     };
@@ -249,5 +252,5 @@ RV_SCENES.depth = (() => {
     if (RIVE.feed) delete RIVE.feed.depth;
   }
   return { file: "scenes/Formation.riv", artboard: "Formation", stateMachine: "Field",
-    viewModel: true, nativeControls: true, pixelRatio: 2, slots, out: {}, assets, present, visibility, dispose };
+    viewModel: true, nativeControls: true, pixelRatio: 2, park: 10 * 60 * 1000, slots, out: {}, assets, present, visibility, dispose };
 })();

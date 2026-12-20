@@ -1546,27 +1546,41 @@ fn with_bank_answers(w: &World, i: usize, p: &Point, mut q: Question) -> Questio
 }
 
 /// The question when your name is in a job story (your seat at a college
-/// on the hot seat): asked once a season.
+/// on the hot seat, or you the interim before the athletic director's
+/// call): asked once a season.
 pub fn job_question(w: &World, i: usize) -> Option<Question> {
     let Some(super::Team::College(j)) = super::Team::seat(w) else { return None };
     let k = w.programs.get(j)?.head_coach?;
-    if !crate::world::staff::hot_seat::on(w, k) {
+    if !crate::world::staff::hot_seat::unsure(w, k) {
         return None;
     }
     let id = w.people[i].player.id;
     if w.folk.talked.remembers(w.today, id, &Point::new(K::YourJob)) {
         return None;
     }
-    Some(with_bank_answers(w, i, &Point::new(K::YourJob), Question {
-        key: K::YourJob.key(),
-        fallback: "Can I ask you something, Coach? Everybody's saying you're on the hot seat. Are you going to be here next year?".into(),
-        answers: vec![
-            (Answer::Straight, "Honestly? It depends on how we finish. That's the business.".into(), HINT_STRAIGHT),
-            (Answer::Soften, "Don't worry about me. Worry about your game.".into(), "Easier to hear; he may hear more than you meant."),
-            (Answer::Promise, "I'm not going anywhere. I'll be here.".into(), "Logged: you stay a year."),
-            (Answer::Dodge, "That's not your concern.".into(), "He notices a dodge."),
-        ],
-    }))
+    Some(with_bank_answers(
+        w,
+        i,
+        &Point::new(K::YourJob),
+        Question {
+            key: K::YourJob.key(),
+            fallback: if crate::world::staff::interim::is_interim(w, k) {
+                "Can I ask you something, Coach? You're the interim. Are you going to be here next year?".into()
+            } else {
+                "Can I ask you something, Coach? Everybody's saying you're on the hot seat. Are you going to be here next year?".into()
+            },
+            answers: vec![
+                (Answer::Straight, "Honestly? It depends on how we finish. That's the business.".into(), HINT_STRAIGHT),
+                (
+                    Answer::Soften,
+                    "Don't worry about me. Worry about your game.".into(),
+                    "Easier to hear; he may hear more than you meant.",
+                ),
+                (Answer::Promise, "I'm not going anywhere. I'll be here.".into(), "Logged: you stay a year."),
+                (Answer::Dodge, "That's not your concern.".into(), "He notices a dodge."),
+            ],
+        },
+    ))
 }
 
 /// What an answer does: (trust, mood), before his trust colours it. A

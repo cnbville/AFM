@@ -116,7 +116,8 @@ function rvPanel(name, f) {
 function rvAfter() {
   const hosts = [...document.querySelectorAll("[data-rive]")];
   for (const name of Object.keys(RIVE.live)) {
-    if (!rvOn() || !hosts.some((h) => h.dataset.rive === name)) rvStop(name);
+    if (!rvOn()) rvStop(name);
+    else if (!hosts.some((h) => h.dataset.rive === name)) rvPark(name);
   }
   if (!rvOn()) return;
   for (const h of hosts) rvStart(h);
@@ -131,19 +132,22 @@ function rvStart(host) {
   const name = host.dataset.rive, def = RV_SCENES[name];
   if (!def) return;
   let m = RIVE.live[name];
-  if (m && m.host.dataset.kit !== host.dataset.kit) {
+  if (m && m.kit !== host.dataset.kit) {
     rvStop(name);
     m = null;
   }
   if (m) {
-    // The same scene on a page drawn again: it keeps running, its canvas moves.
+    // The same scene on a page drawn again, or one parked since you left: it keeps
+    // its loaded file and last frame, its canvas moves to the new host.
+    m.back = performance.now();
+    if (m.parked) { m.parked = false; clearTimeout(m.parkT); }
     rvAttach(m, host);
     if (m.ready) {
       try { rvPresent(m); } catch (e) { rvFail(m, e); }
     }
     return;
   }
-  m = RIVE.live[name] = { name, def, host, canvas: document.createElement("canvas"), missing: new Set(), last: {}, seen: !def.visibility, visible: false, inputs: {}, vm: null, rive: null, calmUntil: 0 };
+  m = RIVE.live[name] = { name, def, host, kit: host.dataset.kit, t0: performance.now(), canvas: document.createElement("canvas"), missing: new Set(), last: {}, seen: !def.visibility, visible: false, inputs: {}, vm: null, rive: null, calmUntil: 0 };
   m.canvas.className = "rvs-canvas";
   m.canvas.setAttribute("aria-hidden", "true");
   rvAttach(m, host);
@@ -209,6 +213,7 @@ async function rvOpen(m, lib) {
     rvWatch();
     rvNote(m, "");
     m.ready = true;
+    m.tLoaded = performance.now();
     rvPresent(m);
     rvGate(m);
   });
@@ -289,12 +294,33 @@ function rvWatch() {
   document.addEventListener("visibilitychange", () => { for (const m of Object.values(RIVE.live)) rvGate(m); });
 }
 
+// A scene that asks to be parked (`park`: milliseconds) is not torn down when you
+// leave its screen: loading the file and starting its renderer again is what made
+// coming back slow. It pauses, lets go of the old page and waits; if you do not
+// return in time it is released like any other.
+function rvPark(name) {
+  const m = RIVE.live[name];
+  if (!m) return;
+  if (!m.def.park || !m.ready) return rvStop(name);
+  if (m.parked) return;
+  m.parked = true;
+  m.seen = false;
+  if (m.io) m.io.disconnect();
+  if (m.ro) m.ro.disconnect();
+  m.canvas.remove(); // the canvas keeps its last frame, and lets the old page go
+  rvGate(m); // pauses the scene and the scene's own hooks
+  m.host = document.createElement("div"); // a stand-in, not the page that is gone
+  clearTimeout(m.parkT);
+  m.parkT = setTimeout(() => { if (RIVE.live[name] === m && m.parked) rvStop(name); }, m.def.park);
+}
+
 function rvStop(name) {
   const m = RIVE.live[name];
   if (!m) return;
   delete RIVE.live[name];
   if (m.def.dispose) m.def.dispose(m);
   clearTimeout(m.calmT);
+  clearTimeout(m.parkT);
   if (m.io) m.io.disconnect();
   if (m.ro) m.ro.disconnect();
   try { if (m.rive) m.rive.cleanup(); } catch (e) { /* already gone */ }
@@ -316,5 +342,8 @@ function rvFail(m, e) {
 function rvStats(name) {
   const m = RIVE.live[name];
   if (!m) return null;
-  return { running: !!m.ready && m.rive.isPlaying, viewModel: !!m.vm, missing: [...m.missing], size: [m.canvas.width, m.canvas.height] };
+  // ms: from the page asking to the file loaded, to the first picture shown, and
+  // the last time you came back to it (parked) to its picture shown again.
+  const ms = { load: m.tLoaded && Math.round(m.tLoaded - m.t0), shown: m.tShown && Math.round(m.tShown - m.t0), back: m.tBack };
+  return { running: !!m.ready && m.rive.isPlaying, parked: !!m.parked, viewModel: !!m.vm, missing: [...m.missing], size: [m.canvas.width, m.canvas.height], ms };
 }

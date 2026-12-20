@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1064", date: "20 Dec", title: "Stop transfers into the service academies and 1 more",
+    notes: [
+      "Recruiting talks are more honest about what it takes. A transfer with no other offers now cares about your money, a kid can ask for his brother's offer, and nobody asks for money you don't have.",
+      "A transfer nobody else wants weighs your money against waiting for another offer, so a strong offer can get him to commit on the spot.",
+      "A recruit can name an offer for his brother as part of what would get him to commit, and saying yes offers his brother.",
+      "When his number is more than what's left in your NIL budget, he still says it, your staff tells you it's past your budget, and it doesn't go on the table.",
+      "Once your offer gets him to commit, he no longer talks as if he's waiting for a visit.",
+      "Army, Navy and Air Force now work like the real academies: they take no transfers, so their rosters come from high school and the prep school.",
+    ],
+  },
+  {
     v: "0.2.1062", date: "20 Dec", title: "Stop treating the service academies as scholarship schools",
     notes: [
       "Army, Navy and Air Force now work like the real academies: the academy pays every cadet's way, so there are no football scholarships, no NIL deals and no revenue sharing there.",

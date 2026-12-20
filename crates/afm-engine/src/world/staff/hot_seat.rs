@@ -76,6 +76,22 @@ pub fn on(w: &World, c: usize) -> bool {
     seat(w, c).is_some()
 }
 
+/// Whether head coach `c`'s job past this season is in doubt: his seat is
+/// hot, or he is your interim head coach before the athletic director's
+/// call (summer start, question 2; `interim::is_interim`). What a
+/// coach's security reads (a recruit's "your job" and years here, a
+/// player's question about next year, a long promise's doubt, the staff's
+/// win-now lean), where the hot seat's own story and the boss's firings
+/// read `on`.
+pub fn unsure(w: &World, c: usize) -> bool {
+    on(w, c) || super::interim::is_interim(w, c)
+}
+
+/// Whether program `p`'s head coach's job past this season is in doubt.
+pub(crate) fn program_unsure(w: &World, p: usize) -> bool {
+    w.programs.get(p).and_then(|x| x.head_coach).is_some_and(|c| unsure(w, c))
+}
+
 /// The seat has been public long enough for his boss to act on it.
 pub(crate) fn ripe(w: &World, c: usize) -> bool {
     seat(w, c).is_some_and(|x| x.since.days_to(w.today) >= SEAT_NOTICE)
@@ -88,11 +104,12 @@ pub(crate) fn program_on(w: &World, p: usize) -> bool {
 
 /// How a head coach reads his own seat, 0 (safe) to 1: his last two
 /// seasons against what was expected (1.5 × the last and 0.7 × the one
-/// before, falling to -0.3), and 1 once it has gone hot in public. What he
+/// before, falling to -0.3), and 1 once it has gone hot in public or while
+/// he is an interim playing for the job (`unsure`). What he
 /// weighs an offer by (`staff::weigh_offer`) and what an AI man's week
 /// carries (`folk::coach_life`).
 pub(crate) fn feel(w: &World, c: usize) -> f64 {
-    if on(w, c) {
+    if unsure(w, c) {
         return 1.0;
     }
     let r = &w.coaches[c].recent;

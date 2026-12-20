@@ -646,6 +646,10 @@ fn claim_words(pt: &Point, tier: Tier) -> String {
             Some("long") => format!("I've been here {}. I'm not going anywhere.", g("seasons")),
             Some("new") => "I'm new here, and I'm building this around players like you.".into(),
             Some("hot") => "People talk about my job. I'm here to win now, and I need players like you.".into(),
+            Some("interim") => {
+                "I'm the interim head coach. I'm coaching for this job, and I want to build it with players like you."
+                    .into()
+            }
             _ => format!("I've been here {}, and we're just getting started.", g("seasons")),
         },
         Kind::PositionCoach => {

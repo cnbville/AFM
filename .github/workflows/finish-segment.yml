@@ -1,0 +1,134 @@
+name: Finish a world segment
+# One machine's share of a half-built world (called by Build a world's finish
+# jobs, chained one after another). It carries the half-world artifact on for
+# at most `pause` minutes, to the end of a season, and either hands the new
+# half on as its own artifact (`out_artifact`, which the next segment takes as
+# its `in_artifact`) or, when the history is done, publishes the world as the
+# world job would. A pause of 0 never stops, so the last segment in a chain
+# runs to the end. A job may run six hours and a 30-year world's finish may
+# need more (2026-12-19: seed 653's finish was cut off at six hours and a
+# relay finished it by hand), so the finish no longer has to fit one machine.
+# The segments give the same world as one unbroken build (`tests::split_build`
+# stops it twice, resumes from the written file and compares every store).
+# Needs the WORLDS_TOKEN secret (passed on with `secrets: inherit`).
+on:
+  workflow_call:
+    inputs:
+      seed:
+        type: string
+        required: true
+      years:
+        type: string
+        required: true
+      stop:
+        type: string
+        required: true
+      publish:
+        type: string
+        required: true
+      pause:
+        description: "Minutes after which this segment stops at a season's end (0: never)"
+        type: string
+        default: "0"
+      in_artifact:
+        description: "The half-world artifact of this run to carry on"
+        type: string
+        required: true
+      out_artifact:
+        description: "Where a new half goes if the world isn't done"
+        type: string
+        required: true
+    outputs:
+      half:
+        description: "yes when the world stopped again and its half was kept"
+        value: ${{ jobs.segment.outputs.half }}
+      tag:
+        description: "The worlds page release, when this segment published the world"
+        value: ${{ jobs.segment.outputs.tag }}
+jobs:
+  segment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    outputs:
+      half: ${{ steps.go.outputs.half }}
+      tag: ${{ steps.publish.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make room
+        run: .github/scripts/make-room.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: world-tools
+          path: tools
+      - run: chmod +x tools/*
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.in_artifact }}
+          path: out
+      # Only a check world's book (below) compiles anything here.
+      - uses: dtolnay/rust-toolchain@stable
+        if: inputs.publish == 'no'
+      - uses: Swatinem/rust-cache@v2
+        if: inputs.publish == 'no'
+      - name: Carry the world on
+        id: go
+        env:
+          AFM_WORLD_LOG: "off"
+          AFM_PAUSE_AFTER: ${{ inputs.pause }}
+        run: |
+          ls -la out/ && du -sh out/*
+          tools/afm_world resume out/*.afmworld.half
+          ls -la out/ && du -sh out/* && df -h / /mnt
+          if ls out/*.afmworld.half > /dev/null 2>&1; then echo "half=yes" >> "$GITHUB_OUTPUT"; fi
+      # Stopped again: the new half goes to the next segment.
+      - name: Keep the new half for the next segment
+        if: steps.go.outputs.half == 'yes'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.out_artifact }}
+          path: |
+            out/*.afmworld.half
+            out/*.afmdata.part/
+          retention-days: 2
+          compression-level: 0
+          if-no-files-found: error
+      - name: Publish it on the worlds page
+        id: publish
+        if: steps.go.outputs.half != 'yes' && inputs.publish != 'no'
+        env:
+          GH_TOKEN: ${{ secrets.WORLDS_TOKEN }}
+          SEED: ${{ inputs.seed }}
+          YEARS: ${{ inputs.years }}
+          STOP: ${{ inputs.stop }}
+          SHA: ${{ github.sha }}
+        run: .github/scripts/publish-world.sh
+      - name: Build the book
+        if: steps.go.outputs.half != 'yes' && inputs.publish == 'no'
+        continue-on-error: true
+        env:
+          AFM_COMMIT: ${{ github.sha }}
+        run: .github/scripts/build-book.sh
+      - name: Star mix check
+        if: steps.go.outputs.half != 'yes'
+        continue-on-error: true
+        run: |
+          tools/star_mix out/*.afmworld | tee star_mix.txt
+          { echo '```'; cat star_mix.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: steps.go.outputs.half != 'yes'
+        continue-on-error: true
+        with:
+          name: star-mix
+          path: star_mix.txt
+      - name: Support departments check
+        if: steps.go.outputs.half != 'yes'
+        continue-on-error: true
+        run: |
+          tools/support_check out/*.afmworld market 6 | tee support.txt
+          { echo '```'; cat support.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: steps.go.outputs.half != 'yes'
+        continue-on-error: true
+        with:
+          name: support-departments
+          path: support.txt

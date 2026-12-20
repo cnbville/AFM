@@ -155,6 +155,8 @@ pub fn begin(w: &mut World) {
             "You took the job at {}. The welcome meetings fill your first two days: the staff first, then the roster before the portal.",
             team.link(w)
         )
+    } else if let Some(text) = interim_note(w, team, old) {
+        text
     } else {
         format!("You took the job at {}. The first two weeks are meetings.", team.link(w))
     };
@@ -163,6 +165,26 @@ pub fn begin(w: &mut World) {
         None => text,
     };
     super::note(w, "you", "You".into(), text, None);
+}
+
+/// Your first day's note as the interim head coach of a summer takeover
+/// (summer start, question 2): why the job opened, the season it runs, the
+/// athletic director's call after it, and the meetings to report day.
+fn interim_note(w: &World, team: Team, old: Option<usize>) -> Option<String> {
+    let you = w.career.as_ref()?.coach;
+    if !crate::world::staff::interim::is_interim(w, you) {
+        return None;
+    }
+    let season = w.coaches[you].job?.first_season();
+    let why = old
+        .and_then(|o| w.coaches[o].history.last().map(|s| (o, s.ended)))
+        .map(|(o, why)| format!(" {} {}.", w.coaches[o].name, crate::world::staff::interim::why_words(why)))
+        .unwrap_or_default();
+    Some(format!(
+        "You took over at {} as the interim head coach for the {season} season.{why} The athletic director decides on the job after the regular season. Your welcome meetings run until the players report for fall camp on {}.",
+        team.link(w),
+        date_text(w.dates.fall_camp)
+    ))
 }
 
 /// The staff jobs open the day you start, in words ("the offensive
@@ -385,19 +407,27 @@ pub fn roles_around(team: Team) -> Vec<Role> {
 }
 
 /// The two weeks' meetings: (day offset, kind, its subject, title, place).
-fn schedule(w: &World, team: Team, _d0: Date) -> Vec<(i32, Kind, u64, String, String)> {
+fn schedule(w: &World, team: Team, d0: Date) -> Vec<(i32, Kind, u64, String, String)> {
     let mut v: Vec<(i32, Kind, u64, String, String)> = Vec::new();
     let name = team.name(w);
     let town = team.town(w);
     match team {
         Team::College(p) => {
             let building = football_building(w, p);
+            // A summer takeover's first team meeting is on report day, as
+            // the players come in for fall camp (summer start, question 3).
+            let summer = crate::world::staff::interim::summer_takeover(w, team.employer());
+            let meet = if summer { offset_to(d0, w.dates.fall_camp) } else { 0 };
             v.push((
-                0,
+                meet,
                 Kind::TeamMeeting,
                 0,
                 format!("Your first team meeting at {name}"),
-                format!("{building}, the team room, {}", clock(19 * 60 + 30)),
+                if summer {
+                    format!("{building}, the team room, report day, {}", clock(19 * 60 + 30))
+                } else {
+                    format!("{building}, the team room, {}", clock(19 * 60 + 30))
+                },
             ));
             v.push((
                 1,
@@ -449,9 +479,14 @@ fn schedule(w: &World, team: Team, _d0: Date) -> Vec<(i32, Kind, u64, String, St
                 "The state of the team".into(),
                 format!("{building}, the staff room, film on"),
             ));
-            // The captains come by one at a time (talk direction TD15).
-            for (a, title) in one_by_one(w, team, false) {
-                v.push((4, Kind::Leaders, a, title, "Your office, one at a time".into()));
+            // The captains come by one at a time (talk direction TD15), a
+            // few a day over the days from the fourth, as the winter rush
+            // spreads them (summer start gap 9).
+            let caps = one_by_one(w, team, false);
+            let days = (caps.len() as i32).min(CAPTAIN_DAYS);
+            let a_day = (caps.len() as i32 + days - 1) / days.max(1);
+            for (k, (a, title)) in caps.into_iter().enumerate() {
+                v.push((4 + k as i32 / a_day.max(1), Kind::Leaders, a, title, "Your office, one at a time".into()));
             }
             v.push((4, Kind::Trainer, 0, "The trainer's report".into(), "The training room".into()));
             v.push((5, Kind::Academic, 0, "The academic and conduct report".into(), "The academic center".into()));
@@ -620,6 +655,20 @@ fn schedule(w: &World, team: Team, _d0: Date) -> Vec<(i32, Kind, u64, String, St
         }
     }
     v
+}
+
+/// The arrival's day offset of `d` from `d0` (`day_at` counts days that
+/// aren't Sundays): the last such day on or before `d`.
+fn offset_to(d0: Date, d: Date) -> i32 {
+    let mut k = 0;
+    let mut x = d0;
+    while x < d {
+        x = x.add(1);
+        if x.weekday() != Weekday::Sun {
+            k += 1;
+        }
+    }
+    k
 }
 
 /// Whether your team plays on world day `d` (its game is the interim's).

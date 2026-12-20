@@ -740,7 +740,14 @@ pub fn jobs(w: &World, level: &str) -> Value {
                 .collect()
         }
         _ => {
-            let calendar = if w.today > d.signing_day {
+            let summer = w.today > d.spring_game && w.today < d.fall_camp;
+            let calendar = if summer {
+                format!(
+                    "Players report for fall camp {}; the first Saturday of the season is {}.",
+                    date_text(d.fall_camp),
+                    date_text(d.cfb_weeks.first().copied().unwrap_or(d.fall_camp.add(25)))
+                )
+            } else if w.today > d.signing_day {
                 format!("National signing day is done. Spring practice opens {}.", date_text(d.spring_practice.0))
             } else {
                 format!("National signing day is {}.", date_text(d.signing_day))
@@ -771,6 +778,14 @@ pub fn jobs(w: &World, level: &str) -> Value {
                     j["stadium"] = json!(p.stadium);
                     j["nil"] = json!(p.collective.budget.round());
                     j["coach"] = json!(coach(p.head_coach));
+                    // A summer takeover (summer start, question 2): why the
+                    // man you'd replace is gone, and the job an interim's.
+                    if let Some(why) = afm_engine::world::staff::interim::summer_why_for(w, p.id) {
+                        j["summer"] = json!({
+                            "why": afm_engine::world::staff::interim::why_words(why),
+                            "season": w.dates.season,
+                        });
+                    }
                     j["ad"] = json!(p.ad.as_ref().map(|a| json!({ "name": a.name, "since": a.since })));
                     j["expectation"] = json!(college_expectation(p.prestige_rel));
                     j["grades"] = json!(grades);

@@ -2648,6 +2648,33 @@
   "title": "Player talks on the mind: he knows his season and your record, so he weighs what you argue",
   "tldr": "Your players now know their own numbers and your record when you talk to them, so a true argument lands and a padded one gets called out."
  },
+ "1224": {
+  "auto": false,
+  "bullets": [
+   "A transfer nobody else wants weighs your money against waiting for another offer, so a strong offer can get him to commit on the spot.",
+   "A recruit can name an offer for his brother as part of what would get him to commit, and saying yes offers his brother.",
+   "When his number is more than what's left in your NIL budget, he still says it, your staff tells you it's past your budget, and it doesn't go on the table.",
+   "Once your offer gets him to commit, he no longer talks as if he's waiting for a visit."
+  ],
+  "h": "507c2d00616d",
+  "look": "a transfer in the portal with no other suitors, and ask him what it would take.",
+  "players": true,
+  "title": "Recruit negotiation gaps: a lone transfer reads your money, his brother's offer, your budget",
+  "tldr": "Recruiting talks are more honest about what it takes. A transfer with no other offers now cares about your money, a kid can ask for his brother's offer, and nobody asks for money you don't have."
+ },
+ "1225": {
+  "auto": false,
+  "bullets": [
+   "No transfer or junior college player lands at a service academy.",
+   "Coaching an academy, the transfer portal says why it has nobody for you, and your staff won't tell you to bring in a man over a player.",
+   "Players still transfer out of the academies, as they really do."
+  ],
+  "h": "53bdf8eb274c",
+  "look": "the Transfer portal desk at Navy.",
+  "players": true,
+  "title": "Stop transfers into the service academies",
+  "tldr": "Army, Navy and Air Force now work like the real academies: they take no transfers, so their rosters come from high school and the prep school."
+ },
  "318": {
   "auto": true,
   "bullets": [],
