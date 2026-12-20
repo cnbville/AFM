@@ -152,7 +152,7 @@ Agreed 2026-12-06, topic 6: "fix the engine", each skill real football pays and 
 | Lane | What it fixes | Status | After |
 |---|---|---|---|
 | DB hands | A defensive back's hands pay almost nothing. Also needed before safeties and linebackers are placed by their hands (agreed 2026-12-09) | Not started | Nothing |
-| Weight | Weight only slows a man; it never holds the point or stops a run | Not started | Nothing |
+| Weight | Weight only slows a man; it never holds the point or stops a run | Traced, stopped 2026-12-20: the run side pays weight at real; the cost is the pass rush and the twin test's frame (`docs/trials/weight-lane-trace.md`) | Cain's pick of the three next lanes in the note |
 | Power Rush | An edge's Power Rush pays a quarter of his Finesse Rush | Not started | Nothing |
 | Anchor and Strength | A lineman's Anchor and Strength pay little | Not started | Nothing |
 | LB Play Recognition | A linebacker's Play Recognition pays little | Not started | Nothing |
