@@ -905,9 +905,12 @@ pub const SMALL_STEP: f64 = 5_000.0;
 /// What would bring a recruit to commit to you today (recruit negotiation,
 /// item 5), as the game weighs it: the cheapest things first, an official
 /// visit he hasn't taken, then a promise he'll play early when playing
-/// time weighs with his camp, and money only when those leave him short
-/// and money weighs at all. His number is the least money that does it
-/// with those, rounded up, never below it.
+/// time weighs with his camp, then an offer for family of his good enough
+/// for one at your level when the people around him weigh with his camp
+/// (gap 2), and money only when those leave him short and money weighs at
+/// all. His number is the least money that does it with those, rounded up,
+/// never below it; one past what's left in your NIL budget is named as his
+/// and marked past it (gap 3).
 #[derive(Clone, Debug, PartialEq)]
 pub struct CommitPath {
     /// Where the offer stands now.
@@ -918,13 +921,50 @@ pub struct CommitPath {
     pub visit: bool,
     /// A promise he'll play early would help.
     pub role: bool,
+    /// An offer for this family member of his would help (his brother or
+    /// cousin, good enough for one at your level).
+    pub family: Option<u32>,
     /// Money is part of what's missing.
     pub money_short: bool,
-    /// His number with the visit and the promise, rounded up (None: money
-    /// isn't missing, or no money up to his position's top would do it).
+    /// His number with the visit, the promise and the family offer,
+    /// rounded up (None: money isn't missing, or no money up to his
+    /// position's top would do it).
     pub money: Option<f64>,
+    /// His number is more than the room left in your NIL budget
+    /// (`college::money_room`): he names it, but it isn't yours to offer.
+    pub past_budget: bool,
     /// What's named gets him there.
     pub reachable: bool,
+}
+
+/// A family member of recruit `i` (a brother or cousin: `ties::Kind::Family`)
+/// your program `j` could offer as part of his commitment: a high school or
+/// junior college recruit you may offer by the desk's rules, signed with
+/// nobody, without your offer yet, and good enough for one at your level
+/// (an offer from a school at your level or above, or the public stars your
+/// level signs: three at FBS, two below, proposed, not confirmed). The best
+/// of them by stars.
+pub fn family_to_offer(w: &World, i: usize, j: usize) -> Option<u32> {
+    use crate::world::folk::tips::rank;
+    let id = w.people[i].player.id;
+    let level = rank(w.programs[j].division);
+    let floor = if w.programs[j].division == crate::world::data::Division::FBS { 3 } else { 2 };
+    w.folk
+        .ties
+        .of_id(id)
+        .filter(|t| t.kind == crate::world::folk::ties::Kind::Family)
+        .map(|t| if t.a == id { t.b } else { t.a })
+        .filter(|&b| b != id && !crate::world::front_office::college::offered_here(w, b))
+        .filter_map(|b| crate::world::folk::person(w, b).map(|k| (b, k)))
+        .filter(|&(_, k)| {
+            let q = &w.people[k];
+            q.cal.signed.is_none()
+                && crate::world::front_office::college::recruitable(w, k).is_ok()
+                && (crate::world::recruiting::recruiting_stars(q) >= floor
+                    || q.cal.offers.iter().any(|&o| o != j && rank(w.programs[o].division) >= level))
+        })
+        .max_by_key(|&(b, k)| (crate::world::recruiting::recruiting_stars(&w.people[k]), std::cmp::Reverse(b)))
+        .map(|x| x.0)
 }
 
 /// [`CommitPath`] for an offer (`Offer::default()` for none): None for
@@ -937,8 +977,17 @@ pub fn commit_path(w: &World, him: Them, offer: &Offer) -> Option<CommitPath> {
     let money = offer_money(offer);
     let read = offer_read::read(w, i, j, money, lift)?;
     let (band, _) = offer_read::staff_read(w, i, &read);
-    let mut path =
-        CommitPath { read, band, visit: false, role: false, money_short: false, money: None, reachable: true };
+    let mut path = CommitPath {
+        read,
+        band,
+        visit: false,
+        role: false,
+        family: None,
+        money_short: false,
+        money: None,
+        past_budget: false,
+        reachable: true,
+    };
     if read.commits() {
         return Some(path);
     }
@@ -946,7 +995,7 @@ pub fn commit_path(w: &World, him: Them, offer: &Offer) -> Option<CommitPath> {
     let care = crate::world::folk::claims::group_cares(p, crate::world::folk::pulls::deciding_ear(w, i));
     let reaches = |m: Option<f64>, extra: f64| offer_read::read(w, i, j, m, lift + extra).is_some_and(|r| r.commits());
     let mut extra = 0.0;
-    let (mut visit_add, mut role_add) = (0.0, 0.0);
+    let (mut visit_add, mut role_add, mut family_add) = (0.0, 0.0, 0.0);
     // His official visit, while one is open to him.
     let visited = if transfer {
         crate::world::front_office::portal::visit_dates(
@@ -993,6 +1042,29 @@ pub fn commit_path(w: &World, him: Them, offer: &Offer) -> Option<CommitPath> {
             }
         }
     }
+    // An offer for his brother or cousin, when the people around him weigh
+    // with his camp (a package deal: the family gives in his wants) and one
+    // of them is good enough for an offer at your level. Before, the path
+    // never tried it, so a family-first kid was told money he barely weighs.
+    if care[Group::People as usize] > 0.0
+        && let Some(b) = family_to_offer(w, i, j)
+        && !offer.gives.contains(&Give::Scholarship(Some(b)))
+    {
+        let mut more = offer.clone();
+        more.gives.push(Give::Scholarship(Some(b)));
+        if path.role {
+            more.gives.push(Give::Role(1));
+        }
+        let add = recruit_lift(w, who, &more) - lift - role_add;
+        if add > 1e-4 {
+            path.family = Some(b);
+            family_add = add;
+            extra += add;
+            if reaches(money, extra) {
+                return Some(path);
+            }
+        }
+    }
     // Money, last, when it weighs with his camp at all (the NIL era only,
     // and never at a service academy: `ncaa::nil_open`).
     if care[Group::Money as usize] <= 0.0 || !crate::world::ncaa::nil_open(&w.programs[j], w.year) {
@@ -1006,22 +1078,33 @@ pub fn commit_path(w: &World, him: Them, offer: &Offer) -> Option<CommitPath> {
         path.reachable = false;
         return Some(path);
     }
-    let (mut lo, mut hi) = (from, cap);
+    // The room left in your NIL budget for him (gap 3): his number inside
+    // it when it can be, else his number named and marked past it. Before,
+    // the path named any figure and your confirm then hit the budget line.
+    let room = crate::world::front_office::college::money_room(w, p.player.id).unwrap_or(f64::INFINITY);
+    let within = room < cap && room > from && reaches(Some(room), extra);
+    path.past_budget = room < cap && !within;
+    let top = if within { room } else { cap };
+    let (mut lo, mut hi) = (from, top);
     for _ in 0..24 {
         let mid = 0.5 * (lo + hi);
         if reaches(Some(mid), extra) { hi = mid } else { lo = mid }
     }
     let step = if hi >= BIG_MONEY { BIG_STEP } else { SMALL_STEP };
-    let m = ((hi / step).ceil() * step).min(cap.max(hi));
+    let m = ((hi / step).ceil() * step).min(top.max(hi));
     path.money = Some(m);
-    // His figure rounded up may cover the visit or the role on its own:
-    // then he doesn't ask for them.
+    // His figure rounded up may cover the visit, the role or the family
+    // offer on its own: then he doesn't ask for them.
     if path.visit && reaches(Some(m), extra - visit_add) {
         path.visit = false;
         extra -= visit_add;
     }
     if path.role && reaches(Some(m), extra - role_add) {
         path.role = false;
+        extra -= role_add;
+    }
+    if path.family.is_some() && reaches(Some(m), extra - family_add) {
+        path.family = None;
     }
     Some(path)
 }

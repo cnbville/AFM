@@ -15,6 +15,9 @@
 //!   above it and what you've done that a visit or a promise adds. Before,
 //!   a sole offer's lead was the fixed number whatever you put in, so no
 //!   money and no visit could ever bring a kid with one offer to commit.
+//!   A transfer with nobody else after him is read the same way, against
+//!   what a school of your level usually offers a man like him in the
+//!   portal (`portal::ALONE` at `recruiting::portal_usual`).
 //! - **His bar**: how far he must lead before he commits to you on the spot
 //!   (`college::hs_bar`, a transfer's `portal::bar`). Clearing it is the
 //!   same-day yes; under it the talk stays open.
@@ -170,8 +173,17 @@ fn transfer(w: &World, i: usize, j: usize, money: Option<f64>, lift: f64) -> Opt
     let race = rec::portal_race_at(w, i, j, money);
     let mine = race.iter().find(|r| r.0 == j)?.1 + lift;
     let next = race.iter().filter(|r| r.0 != j).max_by(|x, y| x.1.total_cmp(&y.1).then(y.0.cmp(&x.0)));
+    // Alone: your offer against waiting in the portal for another one,
+    // what a school of your level usually offers a man like him there with
+    // the visit he took counted on your side, as a recruit's wait is read.
+    // Before, the lead was the fixed number whatever you put in, so your
+    // money never moved a transfer nobody else was after.
+    let lead = match next {
+        Some(n) => mine - n.1,
+        None => portal::ALONE + mine - rec::portal_wait(w, i, j)?,
+    };
     Some(OfferRead {
-        lead: next.map_or(portal::ALONE + lift, |n| mine - n.1),
+        lead,
         bar: portal::bar(w, i),
         next: next.map(|n| n.0),
         next_money: next.map_or(0.0, |n| n.2),

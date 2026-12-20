@@ -2852,6 +2852,29 @@ pub fn set_promise(w: &mut World, id: u32, nil: Option<f64>, coll: Option<f64>) 
     })
 }
 
+/// The most one yearly number for him from you could be today (recruit
+/// negotiation, gap 3): what is left in your NIL budget (the revenue share
+/// in two pots) with what you already hold out to him, which the new
+/// number replaces, and your hunt's money set aside for him, as
+/// `set_promise` and `portal_offer` check it. None with no college job or
+/// the budget lifted.
+pub fn money_room(w: &World, id: u32) -> Option<f64> {
+    let j = super::program(w)?;
+    let b = budget(w, j);
+    if b.unlimited {
+        return None;
+    }
+    let desk = &w.front_office.college;
+    let held = match desk.portal.iter().find(|t| t.id == id && !t.settled) {
+        Some(t) => t.nil.unwrap_or(0.0),
+        None => {
+            let cur = desk.board.iter().find(|t| t.id == id).and_then(promised).map_or(0.0, |x| x.0);
+            cur + if crate::world::hunt::is_yours(w, id) { b.hunt } else { 0.0 }
+        }
+    };
+    Some((b.left + held).max(0.0))
+}
+
 /// Your NIL money this year, and where it is going.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Budget {
