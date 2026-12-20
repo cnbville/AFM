@@ -151,6 +151,11 @@ pub(crate) fn kept_ctx(w: &World, div: Division) -> Arc<Ctx> {
     let deals = desk.deals.iter().chain(&desk.coll_deals).fold(0xCBF2_9CE4_8422_2325u64, |h, &(id, x)| {
         ((h ^ id as u64).wrapping_mul(0x100_0000_01B3) ^ x.to_bits()).wrapping_mul(0x100_0000_01B3)
     });
+    // A quiet cut kept from him reads his old deal (`next_year_pay`).
+    let deals = desk.quiet.iter().filter(|q| q.heard.is_none()).fold(deals, |h, q| {
+        ((h ^ q.id as u64 ^ 0x51).wrapping_mul(0x100_0000_01B3) ^ (q.was.0 + q.was.1).to_bits())
+            .wrapping_mul(0x100_0000_01B3)
+    });
     let world = std::ptr::from_ref(w) as usize;
     let key = (world, w.options.seed, w.today, w.played, w.people.len(), super::front_office::program(w), div, deals);
     let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());

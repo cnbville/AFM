@@ -338,6 +338,10 @@ pub struct CollegeDesk {
     /// for one (lane J7, `class_places::close_day`).
     #[serde(skip_serializing_if = "super::class_places::Book::is_empty")]
     pub class_places: super::class_places::Book,
+    /// Quiet NIL cuts (summer start, section 9): next July's deal cut on
+    /// the desk today, kept from him until his season is over.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub quiet: Vec<super::quiet_cut::Quiet>,
 }
 
 /// How long a new head coach's fresh start lasts, the day he takes over
@@ -722,12 +726,17 @@ pub fn without_deal(w: &World, j: usize) -> usize {
         .count()
 }
 
-/// Each of your players' money next year as July 1 will pay it (the stay
-/// read, 2026-11-18): his revenue share and his collective deal as NIL Go
-/// clears it, by id; a player with no deal is paid nothing. Empty when the
-/// desk doesn't pay program `j`.
+/// Each of your players' money next year as he knows it (the stay read,
+/// 2026-11-18): his revenue share and his collective deal as NIL Go clears
+/// it, by id, as July 1 will pay it, except a quiet cut not yet told,
+/// where he still knows his old deal (`quiet_cut::heard`); a player with
+/// no deal is paid nothing. Empty when the desk doesn't pay program `j`.
 pub fn next_year_pay(w: &World, j: usize) -> HashMap<u32, f64> {
-    let Some((school, coll)) = deals_now(w, j) else { return HashMap::new() };
+    let Some((mut school, mut coll)) = deals_now(w, j) else { return HashMap::new() };
+    for q in w.front_office.college.quiet.iter().filter(|q| q.heard.is_none()) {
+        school.insert(q.id, q.was.0);
+        coll.insert(q.id, q.was.1);
+    }
     let two = ncaa::two_pots(w.today);
     let medians = rec::nil_medians(w);
     let mut pay = HashMap::new();
@@ -1192,6 +1201,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
     super::chain::day(w, j, d);
     // Every arrival starts on what he signed for (every NIL dollar is yours).
     fill_deals(w);
+    super::quiet_cut::day(w, j, d);
     run_visits(w, j, d);
     scan_board(w, j, d);
     roll_class(w, j);
@@ -3349,6 +3359,10 @@ pub fn set_deal(w: &mut World, id: u32, school: Option<f64>, coll: Option<f64>) 
     if let Some(text) = no_payday(w, id, school, coll)? {
         return Ok(text);
     }
+    // A quiet cut is kept from him: a number set here would tell him.
+    if super::quiet_cut::of(w, id).is_some() {
+        return Err("His deal is on a quiet plan: change the plan's numbers, or take it off first.".into());
+    }
     let (j, i) = put_deal(w, id, school, coll)?;
     let (s, c) = deal_of(w, id).unwrap_or((0.0, 0.0));
     // He answers at once (N1); the money lands on July 1.
@@ -3372,6 +3386,10 @@ pub fn set_usual_deals(w: &mut World) -> Result<(usize, usize), String> {
     let two = ncaa::two_pots(w.today);
     let (mut filled, mut blank) = (0, 0);
     for (id, s, c, held) in splits(w, j) {
+        // A quiet cut's numbers are yours, the blank one too.
+        if super::quiet_cut::of(w, id).is_some() {
+            continue;
+        }
         let (have_s, have_c) = deal_of(w, id).unwrap_or((0.0, 0.0));
         if have_s <= 0.0 {
             blank += 1;
@@ -3450,7 +3468,12 @@ fn academy_nil(w: &World, j: usize) -> Result<(), String> {
 }
 
 /// Sets one deal: (program, his index).
-fn put_deal(w: &mut World, id: u32, school: Option<f64>, coll: Option<f64>) -> Result<(usize, usize), String> {
+pub(crate) fn put_deal(
+    w: &mut World,
+    id: u32,
+    school: Option<f64>,
+    coll: Option<f64>,
+) -> Result<(usize, usize), String> {
     let j = super::program(w).ok_or("You have no college job.")?;
     if !ncaa::nil_era(w.today.year()) && w.today < Date::ymd(ncaa::NIL_START, 6, 1) {
         return Err("NIL deals are allowed from 1 July 2021.".into());
@@ -3484,14 +3507,18 @@ fn put_deal(w: &mut World, id: u32, school: Option<f64>, coll: Option<f64>) -> R
     {
         return Err(format!("His deal is guaranteed through the {last} money year: you can raise it, not lower it."));
     }
+    // Only new money needs room: a cut always fits, even in a pot that is
+    // already over (a budget that shrank, or sandbox deals).
     let b = budget(w, j);
     if let Some(x) = school
+        && x > old_s + 0.5
         && !b.fits(x - old_s)
     {
         let what = if two { "revenue share" } else { "NIL budget" };
         return Err(format!("That's more than the {} left in your {what}.", dollars(b.left.max(0.0))));
     }
     if let Some(x) = coll
+        && x > old_c + 0.5
         && !b.fits_coll(x - old_c)
     {
         return Err(format!("That's more than the {} left in the collective.", dollars(b.coll_left.max(0.0))));
@@ -3608,7 +3635,7 @@ fn place_words(rank: usize) -> &'static str {
 
 /// Keeps his answer for the next section (the six-part day: he gets back
 /// to you soon, not at once and not the next day). Returns when.
-fn remember(w: &mut World, mut r: Reaction) -> String {
+pub(crate) fn remember(w: &mut World, mut r: Reaction) -> String {
     let (d, m) = w.next_section_stop();
     let due = crate::calendar::zone::moment(d, m);
     r.due = Some(due);
@@ -3829,7 +3856,7 @@ fn portal_reaction(w: &World, i: usize, j: usize, after: Option<(f64, f64)>) -> 
 /// money against what players like him are paid (the usual split) and
 /// what he made this year. It only reads: on July 1 a deal under half his
 /// worth (a worth of $25K or more) still grows his lean toward the portal.
-fn deal_reaction(w: &World, i: usize, j: usize, amount: f64, mine_coll: f64) -> Reaction {
+pub(crate) fn deal_reaction(w: &World, i: usize, j: usize, amount: f64, mine_coll: f64) -> Reaction {
     let p = &w.people[i];
     let id = p.player.id;
     let two = ncaa::two_pots(w.today);
