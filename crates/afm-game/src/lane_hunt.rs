@@ -75,7 +75,8 @@ fn class_words(w: &World, k: usize) -> String {
             _ => format!("Freshman, class of {}", p.class_of),
         },
         Stage::College => {
-            let y = ["Freshman", "Sophomore", "Junior", "Senior", "Fifth-year"][(p.college_seasons as usize).min(4)];
+            let y = ["Freshman", "Sophomore", "Junior", "Senior", "Fifth-year"]
+                [afm_engine::world::eligibility::class_now(w, p).0 as usize];
             format!("{y} in college")
         }
         Stage::Declared => "Declared for the draft".into(),

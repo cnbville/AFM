@@ -13,6 +13,7 @@
 
 pub mod analytics;
 pub mod background;
+pub mod bar;
 pub mod broadcast;
 pub mod buildings;
 pub mod capital;
@@ -1343,6 +1344,10 @@ pub struct World {
     /// IF1, `infractions`).
     #[serde(default)]
     pub infractions: infractions::Infractions,
+    /// Every program's, NFL club's and high school's bar and each level's
+    /// ladder of milestones (the program's bar, lane PB1, `bar`).
+    #[serde(default)]
+    pub bars: bar::Bars,
     /// Short lists beside the people list (speed lane SP3, `kept`): never
     /// saved, built on first read.
     #[serde(skip)]
@@ -1976,6 +1981,7 @@ impl World {
             ground: Default::default(),
             capital: Default::default(),
             infractions: Default::default(),
+            bars: Default::default(),
             kept: Default::default(),
         };
         // Every program's rooms from its number (Capital lane C2).

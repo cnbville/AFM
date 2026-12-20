@@ -2137,6 +2137,31 @@ fn play_round(w: &mut World, s: usize, r: usize, d: Date) {
     }
 }
 
+/// The schools that won or shared their district this season: the best
+/// district record among a district's schools that played district games
+/// (a tie shares the title, as co-champions do).
+fn district_champions(hs: &HsSeasonState, schools: &[usize]) -> HashSet<usize> {
+    let mut best: HashMap<u32, i64> = HashMap::new();
+    let rec =
+        |h: usize| hs.results.get(h).map(|r| (r.conf_wins + r.conf_losses, r.conf_wins as i64 - r.conf_losses as i64));
+    for &h in schools {
+        if let (Some(d), Some((games, r))) = (hs.district_of(h), rec(h))
+            && games > 0
+        {
+            let e = best.entry(d).or_insert(i64::MIN);
+            *e = (*e).max(r);
+        }
+    }
+    schools
+        .iter()
+        .copied()
+        .filter(|&h| match (hs.district_of(h), rec(h)) {
+            (Some(d), Some((games, r))) => games > 0 && best.get(&d) == Some(&r),
+            _ => false,
+        })
+        .collect()
+}
+
 /// A state's season ends with its finals: the season's book, coaches'
 /// records and reputations, all-state teams (A32) and the final poll.
 fn finish_state(w: &mut World, s: usize, d: Date) {
@@ -2177,13 +2202,15 @@ fn finish_state(w: &mut World, s: usize, d: Date) {
     let schools = w.states[s].schools.clone();
     // Each school's playoff run: wins and whether it reached the last four.
     let mut champs: HashMap<usize, String> = HashMap::new();
-    let mut runs: HashMap<usize, (u8, bool)> = HashMap::new();
+    let mut runs: HashMap<usize, (u8, bool, Option<u8>)> = HashMap::new();
     for b in w.hs_season.as_ref().unwrap().brackets.iter().filter(|b| b.state as usize == s) {
         champs.insert(b.champion as usize, b.label.clone());
         for (k, &t) in b.seeds.iter().enumerate() {
-            runs.insert(t as usize, (b.wins[k], b.semi[k]));
+            let reached = b.reach.get(k).copied().filter(|&r| r != u8::MAX);
+            runs.insert(t as usize, (b.wins[k], b.semi[k], reached));
         }
     }
+    let district_champs = district_champions(w.hs_season.as_ref().unwrap(), &schools);
     let sos = schedule_strength(w.hs_season.as_ref().unwrap(), &schools);
     for h in schools {
         let t = w.hs_season.as_ref().unwrap().results[h].clone();
@@ -2212,12 +2239,22 @@ fn finish_state(w: &mut World, s: usize, d: Date) {
             },
             sos: sos.get(&h).copied(),
             pass_share: crate::world::high_school::pass_share_of(t.totals.att as f64, t.totals.carries as f64),
+            playoffs: runs.contains_key(&h),
+            reached: runs.get(&h).and_then(|r| r.2),
+            district_title: district_champs.contains(&h),
         });
         if t.state_title {
             school.state_titles += 1;
         }
         if let Some(c) = school.coach {
             let stage = w.high_schools[h].prestige;
+            // An in-season firing's interim takes only his own games: the
+            // man he replaced was credited with his the day he went
+            // (`staff::midseason::hs_week`).
+            let t = match w.high_schools[h].fired_interim {
+                Some(f) if f.coach == c && f.season == year => super::staff::interim::own_games(&t, f),
+                _ => t.clone(),
+            };
             let coach = &mut w.coaches[c];
             coach.wins += t.wins;
             coach.losses += t.losses;
@@ -2242,6 +2279,8 @@ fn finish_state(w: &mut World, s: usize, d: Date) {
             );
         }
     }
+    // Each school's season against its bar (lane PB1).
+    super::bar::book_hs(w, s, year);
 }
 
 /// These schools' schedule strength this season (minor bug 362): each
