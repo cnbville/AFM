@@ -244,7 +244,7 @@ The full output is in `docs/trials/bar-check-seed677.md`. One small world on the
 
 These are PB2's targets. PB2 measures again with the same command.
 
-**A gap outside this lane (raised to Cain, not fixed here).** In both small worlds measured (seeds 677 and 679, scale 0.02) the FBS postseason thins out from 2023: bowls 36-38 a year to 2022, then 27, 8 and none in 2025; FBS conference title games 10 a year, then 7 in 2024 and none in 2025, with the power leagues' champions named without their games. Rosters are not empty (16 to 107 men at every program through December 2026), so it isn't the rankings' empty-roster filter. Not traced further here.
+**A gap outside this lane (raised to Cain, not fixed here).** In both small worlds measured (seeds 677 and 679, scale 0.02) the FBS postseason thins out from 2023: bowls 36-38 a year to 2022, then 27, 8 and none in 2025; FBS conference title games 10 a year, then 7 in 2024 and none in 2025, with the power leagues' champions named without their games. Rosters are not empty (16 to 107 men at every program through December 2026), so it isn't the rankings' empty-roster filter. Traced 2026-12-20: NCAA postseason bans (a banned program plays no title game, bowl or playoff) covering 126 of 140 FBS programs in 2025; the two causes and what is left are in `docs/design/infractions.md`, "Postseason bans and NIL cases".
 
 ## Lanes (agreed 2026-12-20)
 
