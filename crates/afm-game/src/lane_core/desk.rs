@@ -186,6 +186,7 @@ pub fn list(w: &World, args: &Value) -> Value {
         "saved": mails.iter().filter(|m| m.saved).count(),
         "keywords": KEYWORDS.iter().zip(counts).map(|(k, n)| json!({ "name": k, "count": n })).collect::<Vec<_>>(),
         "notes": notes_count(w),
+        "asking": super::asking::count(w),
     })
 }
 

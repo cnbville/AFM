@@ -653,7 +653,7 @@ screens.asking = async (a) => {
   const x = await api("talk_asking", { open: a.open ?? null });
   title("Asking for you");
   const list = (x.items || []).map((i) => `<button type="button" class="cv-ask-row ${i.urgent ? "hot" : ""} ${x.open && x.open.id === i.id ? "on" : ""}" data-act="cvopen" data-id="${esc(i.id)}"><span class="cv-ini">${esc(i.ini || cvIni(i.name))}</span><span><b>${esc(i.name)}</b><small>${esc(i.sub || "")}</small><span class="cv-ask-t">${cvT(i.text)}</span></span><em class="cv-ask-w">${i.tag ? `<i class="cv-tag ${i.urgent ? "hot" : ""}">${esc(i.tag)}</i>` : ""}<small>${esc(i.when || "")}</small></em></button>`).join("");
-  const left = `<div class="cv-h cv-bigh"><em>Asking for you</em></div><p class="cv-small">Urgent ones stop Continue. The rest wait, and remember how long you took.</p><div class="cv-asklist">${list || '<p class="cv-small">Nobody is waiting on you.</p>'}</div>`;
+  const left = `<div class="cv-h cv-bigh"><em>Asking for you</em></div><p class="cv-small">Urgent ones are marked Now. The rest wait here.</p><div class="cv-asklist">${list || '<p class="cv-small">Nobody is waiting on you.</p>'}</div>`;
   const o = x.open;
   let mid = `<p class="cv-narr cv-quiet">Pick someone to answer.</p>`;
   if (o) {
@@ -665,7 +665,7 @@ screens.asking = async (a) => {
     const r = o.reply || {};
     const quiet = o.quiet ? `<div class="cv-quiet-tag"><em class="cv-tag">${esc(o.quiet.tag)}</em><small>${esc(o.quiet.text)}</small></div>` : "";
     const key = "ask:" + o.id;
-    const box = aiFlag({ say: r.send ? { cmd: r.send.cmd, args: r.send.args, limit: 400 } : null }, "say", r.send ? null : { cmd: "people_say", args: {}, limit: 400 });
+    const box = r.send ? aiFlag({ say: { cmd: r.send.cmd, args: r.send.args, limit: 400 } }, "say", null) : null;
     mid = `<header class="cv-top"><div class="cv-ask-head"><span class="cv-ini big">${esc(o.ini || cvIni(o.name))}</span><div><h2 class="cv-title">${esc(o.name)}</h2><p class="cv-lede">${esc(o.sub || "")}</p></div></div>${quiet}</header>
       <div class="cv-log"><div>${days}</div></div>
       <div class="cv-comp">${box ? aiSayBox({ say: box }, key, { log: key, words: { title: r.label || "Text " + o.name.split(" ")[0], ph: r.ph || "Write it the way you'd text a recruit you want.", btn: "Send" } }) : ""}${r.note ? `<div class="cv-b3"><small>${esc(r.note)}</small>${r.call ? `<button type="button" class="st-btn small glass" data-act="cvdo" data-cmd="${esc(r.call.cmd)}" data-args='${esc(JSON.stringify(r.call.args || {}))}'>Call him instead</button>` : ""}</div>` : ""}</div>`;
@@ -676,16 +676,28 @@ screens.asking = async (a) => {
        <div class="cv-who big"><span class="cv-ini big">${esc(st.ini || cvIni(st.name))}</span><div><h2 class="cv-title">${esc(st.name)}</h2><p class="cv-small">${esc(st.sub || "")}</p></div></div>
        <p class="cv-bigq">${cvT(st.text)}</p>
        ${(st.know || []).length ? `<div class="cv-sec"><div class="cv-h"><em>What you know</em></div>${st.know.map((k) => `<p>${cvT(k.text)}</p>`).join("")}</div>` : ""}
-       ${(st.options || []).map((op) => `<button type="button" class="cv-bigbtn ${op.primary ? "pri" : ""}" data-act="cvdo" data-cmd="${esc(op.cmd)}" data-args='${esc(JSON.stringify(op.args || {}))}'>${esc(op.text)}</button>`).join("")}
+       ${(st.options || []).map((op) => op.go
+         ? `<button type="button" class="cv-bigbtn" data-act="cvgo" data-go="${esc(op.go)}" data-args='${esc(JSON.stringify(op.args || {}))}'>${esc(op.text)}</button>`
+         : `<button type="button" class="cv-bigbtn ${op.primary ? "pri" : ""}" data-act="${op.scene ? "cvscene" : "cvdo"}" data-cmd="${esc(op.cmd)}" data-args='${esc(JSON.stringify(op.args || {}))}'>${esc(op.text)}</button>`).join("")}
        ${st.warn ? `<p class="cv-warnbox">${cvT(st.warn)}</p>` : ""}
-       ${st.why ? `<div class="cv-sec"><div class="cv-h"><em>What stops Continue</em></div><p class="cv-small">${esc(st.why)}</p></div>` : ""}`
-    : `<div class="cv-h"><em>What stops Continue</em></div><p class="cv-small">A family crisis, a trade request, an agent's deadline, your boss asking for a meeting. Everything else waits in this list.</p>`;
+       ${st.why ? `<div class="cv-sec"><div class="cv-h"><em>Why now</em></div><p class="cv-small">${esc(st.why)}</p></div>` : ""}`
+    : `<div class="cv-h"><em>Nobody is pressing</em></div><p class="cv-small">A family crisis, a trade request, an agent's deadline and a player who asked about his future are marked Now. Everything else waits in this list.</p>`;
   return `<div class="cv st-room" style="--accent:${esc(colors[0])};--accent-2:${esc(colors[1] || colors[0])}"><i></i><i></i><i></i>
     <div class="cv-grid cv-grid-ask"><section class="cv-col st-glass cv-left">${left}</section><section class="cv-col st-glass cv-mid">${mid}</section><aside class="cv-col st-glass cv-right">${right}</aside></div></div>`;
 };
 CRUMBS.asking = "Asking for you";
 GOTO.asking = () => [["Inbox", "inbox"], ["People", "people"], ["Calendar", "calendar"]];
 Object.assign(CORE_MORE, {
+  // A button that opens a talk: go to the room it starts.
+  cvscene: async (el) => {
+    el.disabled = true;
+    try {
+      const r = await api(el.dataset.cmd, JSON.parse(el.dataset.args || "{}"));
+      if (r && r.scene != null) go("people_scene", { id: r.scene });
+      else refresh(el);
+    } catch (e) { toast(e.message); el.disabled = false; }
+  },
+  cvgo: (el) => { go(el.dataset.go, JSON.parse(el.dataset.args || "{}")); },
   cvopen: (el) => { go("asking", { open: Number(el.dataset.id) || el.dataset.id }); },
 });
 
