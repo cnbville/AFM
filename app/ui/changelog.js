@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1060", date: "20 Dec", title: "Player talks on the mind: what you say you're doing about him runs after one confirm and 4 more",
+    notes: [
+      "Your players talk to you like people in an ordinary one-on-one: a hello gets a hello, not a question about where they stand.",
+      "Small talk stays small talk until you bring up football.",
+      "A player only presses about his role when it is really in play, like a transfer window or being told he's out of the plans.",
+      "Ask about his life and he tells you about it.",
+      "Your walk-ons know they pay their own way, so putting one on scholarship lands the way it should.",
+      "A walk-on talks like a walk-on: he knows he has no scholarship, and an offer of one means something to him.",
+    ],
+  },
+  {
     v: "0.2.1055", date: "20 Dec", title: "Summer start SS2, first part: the staff you inherit, the window by the rule of its day, AI summer exits and 2 more",
     notes: [
       "College head coaches starting in July can follow their staff's school visits through the fall and take over The Ground on 16 January.",

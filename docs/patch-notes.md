@@ -8,6 +8,33 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1060 (20 Dec, shipped): player talks: no negotiation brief when nothing is on the line (PR #1217), walk-ons know they're walk-ons in every talk (PR #1216), let recruits negotiate a commit live (PR #1218), and 2 more
+**TLDR:** 5 changes ship together. Your players talk to you like people in an ordinary one-on-one: a hello gets a hello, not a question about where they stand. Your walk-ons know they pay their own way, so putting one on scholarship lands the way it should. Plus 3 more below.
+- Player talks: no negotiation brief when nothing is on the line (PR #1217): Your players talk to you like people in an ordinary one-on-one: a hello gets a hello, not a question about where they stand.
+- Small talk stays small talk until you bring up football. (PR #1217)
+- A player only presses about his role when it is really in play, like a transfer window or being told he's out of the plans. (PR #1217)
+- Ask about his life and he tells you about it. (PR #1217)
+- Walk-ons know they're walk-ons in every talk (PR #1216): Your walk-ons know they pay their own way, so putting one on scholarship lands the way it should.
+- A walk-on talks like a walk-on: he knows he has no scholarship, and an offer of one means something to him. (PR #1216)
+- Players on scholarship, service academy cadets and players at schools without athletic aid each know their own situation. (PR #1216)
+- Parents know it too when they talk about their son. (PR #1216)
+- Let recruits negotiate a commit live (PR #1218): Recruits now tell you where your offer stands and what it would take to get their commitment, and a strong enough offer gets a yes the same day.
+- Beside every offer in a talk, and on the confirm card, your staff reads where it stands: well short, in the mix, close, clearly ahead, or there. (PR #1218)
+- Offer enough and he commits the day you confirm it, even if his family has the final say. (PR #1218)
+- Short of that, he tells you honestly he wasn't planning to commit yet and what would get him there, like an official visit, a real role or a bit more money. (PR #1218)
+- Raising your offer while his family thinks it over replaces your first one, and they call you if another school comes back stronger. (PR #1218)
+- Stopping short costs you nothing: you keep the credit for being ahead, and a lone offer is never an insult. (PR #1218)
+- Walk-ons want a scholarship and rarely ask for one (PR #1220): Walk-ons now want a scholarship, and act like real walk-ons about it: most keep it to themselves and wait to be told.
+- A walk-on paying his own way lists a scholarship among what he's after, more so when money is tight at home. (PR #1220)
+- He rarely asks for one himself; a bold one, or one who has played his way into the two-deep, asks more often, never every talk. (PR #1220)
+- Promising him a scholarship lands on what he really wants. (PR #1220)
+- Player talks on the mind: what you say you're doing about him runs after one confirm (PR #1219): Tell a player in a one-on-one that you're putting him on scholarship, or starting him on a project, and the game now offers to do it right there.
+- Saying you're doing something for a player (a scholarship for a walk-on, a project, a focus, a position move, a redshirt) brings one confirm card in the talk. (PR #1219)
+- Confirm it and it's done, and he hears that you followed through. (PR #1219)
+- Turn it down and your word to him still stands. (PR #1219)
+- If it can't be done today, you're told why, and so is he. (PR #1219)
+- Look at: a first one-on-one with one of your players in the offseason. (PR #1217) a one-on-one with one of your walk-ons where you bring up a scholarship. (PR #1216) offer a recruit money in a talk, then ask him what it would take to commit. (PR #1218)
+
 ## 0.2.1055 (20 Dec, shipped): open Ground on 16 January for July college head coaches with an animated staff map (PR #1213), add the animated Depth Chart to AFM’s squad boards and private plans (PR #1212), summer start SS2, first part: the staff you inherit, the window by the rule of its day, AI summer exits (PR #1208)
 **TLDR:** 3 changes ship together. College head coaches starting in July can follow their staff's school visits through the fall and take over The Ground on 16 January. See your starting lineup on the field and compare all three strings at a glance. Turn on Animated scenes under Settings → Look to try it. Plus 1 more below.
 - Open Ground on 16 January for July college head coaches with an animated staff map (PR #1213): College head coaches starting in July can follow their staff's school visits through the fall and take over The Ground on 16 January.
