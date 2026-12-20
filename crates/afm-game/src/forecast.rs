@@ -19,11 +19,12 @@ use serde_json::{Value, json};
 
 use crate::{Game, Reply};
 
-/// What starts a new run: the career, the day and the roster.
+/// What starts a new run: the career, the day (and your edits that day,
+/// `World::moment`) and the roster.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Key {
     career: (u32, i32),
-    day: i32,
+    day: (i32, u64),
     roster: u64,
 }
 
@@ -46,7 +47,7 @@ fn key(w: &World) -> Option<Key> {
     for &i in forecast::roster_ids(w).iter() {
         h = (h ^ i as u64).wrapping_mul(0x100_0000_01b3);
     }
-    Some(Key { career: (c.seed, c.started.0), day: w.today.0, roster: h })
+    Some(Key { career: (c.seed, c.started.0), day: w.moment(), roster: h })
 }
 
 /// The inputs for your roster: your level's marks and his position's key
