@@ -13,6 +13,7 @@
 
 pub mod analytics;
 pub mod background;
+pub mod bar;
 pub mod broadcast;
 pub mod buildings;
 pub mod capital;
@@ -992,6 +993,13 @@ pub struct World {
     /// name indexes between stops (`World::rename`). Not saved.
     #[serde(skip)]
     pub names_changed: u64,
+    /// How many times you changed someone's numbers yourself between the
+    /// clock's steps (the in-game editor: an edit, a padlock, an undo):
+    /// what every reading kept for the day is keyed by beside the day
+    /// (`World::moment`), so the overall, the staff's reads, worth and the
+    /// boards see an edit at once. Not saved: a load starts a fresh game.
+    #[serde(skip)]
+    pub people_edited: u64,
     /// Your talks take typed lines now (a usable key with v3 talks on):
     /// the game sets it before each command, so a talk you lead holds his
     /// first words for his first answer (talk direction lane TD1,
@@ -1336,6 +1344,10 @@ pub struct World {
     /// IF1, `infractions`).
     #[serde(default)]
     pub infractions: infractions::Infractions,
+    /// Every program's, NFL club's and high school's bar and each level's
+    /// ladder of milestones (the program's bar, lane PB1, `bar`).
+    #[serde(default)]
+    pub bars: bar::Bars,
     /// Short lists beside the people list (speed lane SP3, `kept`): never
     /// saved, built on first read.
     #[serde(skip)]
@@ -1509,6 +1521,12 @@ pub struct CalendarLog {
     pub enlisted: u32,
     #[serde(default)]
     pub returned: u32,
+    /// Academy graduates drafted who serve before they play, and those who
+    /// came back from it to the pros (`ncaa::active_first`).
+    #[serde(default)]
+    pub service_picks: u32,
+    #[serde(default)]
+    pub service_returns: u32,
     #[serde(default)]
     pub moved_up_far: u32,
     /// College players through the year's development step, and those in
@@ -1885,6 +1903,7 @@ impl World {
             today: dates.start,
             played: 0,
             names_changed: 0,
+            people_edited: 0,
             typed_talks: false,
             live_coaches: Default::default(),
             paid_memo: Default::default(),
@@ -1962,6 +1981,7 @@ impl World {
             ground: Default::default(),
             capital: Default::default(),
             infractions: Default::default(),
+            bars: Default::default(),
             kept: Default::default(),
         };
         // Every program's rooms from its number (Capital lane C2).
@@ -2075,6 +2095,14 @@ impl World {
     pub(crate) fn rename(&mut self, i: usize, name: String) {
         self.people[i].name = name;
         self.names_changed += 1;
+    }
+
+    /// What a reading kept for the day is keyed by: the day, and how many
+    /// times you changed someone's numbers since the world began
+    /// (`people_edited`). The world's own steps only run as the day moves,
+    /// so between them only your edits change a man's numbers.
+    pub fn moment(&self) -> (i32, u64) {
+        (self.today.0, self.people_edited)
     }
 
     /// Memory tooling: the people list's spare capacity, then drops one

@@ -207,32 +207,33 @@ fn idx(st: &[Stat], key: &str) -> usize {
 
 // ------------------------------------------------------------------ arms
 
+/// Set a test's body number: a weight in the NFL's pounds is read at his
+/// own level (`Knob::AtLevel`), the test's typical value and its 1.5
+/// spreads either side giving the NFL's typical and spread. Heights, arms
+/// and drills stay the same numbers at every level (`table.rs`).
+fn set(part: Part, v: f64, vals: &[f64; 3]) -> Knob {
+    match part {
+        Part::Weight => Knob::AtLevel(part, v, vals[1], (vals[2] - vals[0]).abs() / 3.0),
+        _ => Knob::Set(part, v),
+    }
+}
+
 fn knobs_for(kind: &Kind, end: usize) -> Vec<Knob> {
     let r = [-15.0, 0.0, 15.0][end];
     let tv = [4.0, 10.5, 16.0][end];
     match kind {
-        Kind::Body { part, v, .. } => vec![Knob::Set(*part, v[end])],
+        Kind::Body { part, v, .. } => vec![set(*part, v[end], v)],
         Kind::Rating(attrs) => attrs.iter().map(|a| Knob::Rating(*a, r)).collect(),
         // One star against the league as drawn: the low arm changes nothing.
         Kind::Star(attrs) => attrs.iter().filter(|_| end == 2).map(|a| Knob::Rating(*a, r)).collect(),
         Kind::Tend(t) => vec![Knob::Tend(*t, tv)],
         Kind::Consistency => vec![Knob::Consistency(tv)],
         Kind::RatingTend(a, _) => vec![Knob::Rating(*a, r)],
-        Kind::Grid { part, v, .. } => vec![Knob::Set(*part, v[end])],
+        Kind::Grid { part, v, .. } => vec![set(*part, v[end], v)],
         Kind::Link(l) => vec![Knob::Link(*l, [0.0, 0.5, 1.0][end])],
         Kind::Craft(c) => vec![Knob::Craft(*c, [0.0, 0.5, 1.0][end])],
         Kind::Swap { .. } => Vec::new(),
     }
-}
-
-/// The groups' ranges for the as recruited arms: past one spread from the
-/// typical value on each side (the arms are 1.5 spreads out).
-fn recruit_ranges(v: [f64; 3]) -> [(f64, f64); 2] {
-    let side = |x: f64| {
-        let b = v[1] + (x - v[1]) / 1.5;
-        if x < v[1] { (f64::NEG_INFINITY, b) } else { (b, f64::INFINITY) }
-    };
-    [side(v[0]), side(v[2])]
 }
 
 /// Every arm a test plays (the shared baseline is played once for all).
@@ -247,9 +248,12 @@ pub fn arms(t: &Test, with_mine: bool) -> Vec<Arm> {
                 v.push(mk(l, vec![(w(), knobs_for(&t.kind, k))], mine));
             }
             if *recruit {
-                let rr = recruit_ranges(*vals);
-                v.push(mk("rec_lo", vec![(w(), vec![Knob::Recruit(*part, rr[0].0, rr[0].1)])], mine));
-                v.push(mk("rec_hi", vec![(w(), vec![Knob::Recruit(*part, rr[1].0, rr[1].1)])], mine));
+                // Each group is a sixth of the generator's men at his
+                // position, level and overall, at the end of the test's low
+                // or high arm (a forty's low arm is the slow end).
+                let up = vals[2] > vals[1];
+                v.push(mk("rec_lo", vec![(w(), vec![Knob::RecruitTail(*part, !up)])], mine));
+                v.push(mk("rec_hi", vec![(w(), vec![Knob::RecruitTail(*part, up)])], mine));
             }
             if let Some(td) = cross {
                 for (k, l) in [(0, "lo"), (2, "hi")] {
@@ -275,7 +279,7 @@ pub fn arms(t: &Test, with_mine: bool) -> Vec<Arm> {
                 for (j, &oj) in ov.iter().enumerate() {
                     v.push(mk(
                         &format!("g{i}{j}"),
-                        vec![(w(), vec![Knob::Set(*part, vi)]), (other.clone(), vec![Knob::Set(*opart, oj)])],
+                        vec![(w(), vec![set(*part, vi, vals)]), (other.clone(), vec![set(*opart, oj, ov)])],
                         false,
                     ));
                 }
@@ -825,7 +829,7 @@ pub fn report(cx: &Ctx, tr: &TestRun, base: Option<&Rows>, real: &Real) -> Out {
     if let Kind::Grid { v: mv, ov, opart, other, part: p, .. } = &t.kind {
         let _ = writeln!(
             md,
-            "Arms: his {:?} {} / {} / {} against the {:?} {:?} {} / {} / {}; {} games a cell.\n",
+            "Arms: his {:?} {} / {} / {} against the {:?} {:?} {} / {} / {}; {} games a cell.{}\n",
             p,
             p.show(mv[0]),
             p.show(mv[1]),
@@ -835,7 +839,12 @@ pub fn report(cx: &Ctx, tr: &TestRun, base: Option<&Rows>, real: &Real) -> Out {
             opart.show(ov[0]),
             opart.show(ov[1]),
             opart.show(ov[2]),
-            tr.games
+            tr.games,
+            if cx.level != Level::NFL && (*p == Part::Weight || *opart == Part::Weight) {
+                " Weights are the NFL's pounds, each read the same spreads from his level's typical man."
+            } else {
+                ""
+            }
         );
         let mut gj = Vec::new();
         for (k, key) in tr.keys.iter().enumerate() {

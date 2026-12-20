@@ -54,7 +54,7 @@ fn at(t: usize, ideal: &market::Ideal, apy: f64) -> Offer {
 fn season(w: &mut World, t: usize, wins: u32, losses: u32) {
     let year = w.year - 1;
     w.nfl_seasons.retain(|s| !(s.team == t && s.year == year));
-    let s = NflTeamSeason { year, team: t, wins, losses, ties: 0, coach: None, round: 0 };
+    let s = NflTeamSeason { year, team: t, wins, losses, ties: 0, coach: None, round: 0, division_title: false };
     w.nfl_seasons.push(s);
 }
 

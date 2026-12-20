@@ -5116,6 +5116,10 @@ pub fn parent_word(w: &World, i: usize) -> &'static str {
     }
 }
 
+/// A parent call you made from "Asking for you", returning the family's
+/// call about his playing time (`Scene.c`; `coming::call_family`).
+pub(crate) const PARENT_CALL_BACK: i64 = 1;
+
 fn parent_open(w: &mut World, s: &mut Scene) {
     let id = s.a as u32;
     let Some(i) = super::person(w, id) else {
@@ -5132,9 +5136,13 @@ fn parent_open(w: &mut World, s: &mut Scene) {
     let fam = claims::team_rooms::family(w, i);
     let complaint = fam.as_ref().map_or(claims::team_rooms::Complaint::Role, |x| x.complaint);
     s.b = complaint_code(complaint);
+    let opens = if s.c == PARENT_CALL_BACK {
+        format!("You call {} back about {}.", crate::text::lower_first(who), player_link(w, i))
+    } else {
+        format!("{who} calls about {}.", player_link(w, i))
+    };
     s.narrate(format!(
-        "{who} calls about {}. {}",
-        player_link(w, i),
+        "{opens} {}",
         match style {
             crate::world::background::ParentStyle::LoudAtGames => "You've heard this voice from the stands.",
             crate::world::background::ParentStyle::SocialMedia => "Your staff has already shown you the posts.",

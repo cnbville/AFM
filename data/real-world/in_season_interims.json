@@ -1,0 +1,635 @@
+{
+ "source": "FBS interims who coached games after an in-season firing or resignation, 2010-2025, and whether the school kept him: the in-season events of coach_firings.json (from Wikipedia's coaching changes tables), with each interim and outcome written from the public record by Claude on 2026-12-20 for staff/interim.rs (fired_keep_chance). The Wikipedia API was rate limited from the thread, so the names and outcomes were not checked against the pages again: a name or a case may be off, and the share (8 of 88) should be read as about 1 in 10. Left out: coaches who announced their exit and coached on (Nutt 2011, Phillips 2012, Beamer 2015, Pinkel 2015), firings after the last game, summer exits (Beckman 2015, Durkin 2018, in summer-start.md) and UAB 2025 (outcome not confirmed).",
+ "before_2010": [
+  {
+   "season": 2008,
+   "school": "Clemson",
+   "left": "Tommy Bowden",
+   "interim": "Dabo Swinney",
+   "kept": true
+  }
+ ],
+ "counts": {
+  "cases": 88,
+  "kept": 8,
+  "share": 0.091
+ },
+ "cases": [
+  {
+   "season": 2010,
+   "school": "Minnesota",
+   "left": "Tim Brewster",
+   "interim": "Jeff Horton",
+   "kept": false
+  },
+  {
+   "season": 2010,
+   "school": "North Texas",
+   "left": "Todd Dodge",
+   "interim": "Mike Canales",
+   "kept": false
+  },
+  {
+   "season": 2010,
+   "school": "Colorado",
+   "left": "Dan Hawkins",
+   "interim": "Brian Cabral",
+   "kept": false
+  },
+  {
+   "season": 2011,
+   "school": "New Mexico",
+   "left": "Mike Locksley",
+   "interim": "George Barlow",
+   "kept": false
+  },
+  {
+   "season": 2011,
+   "school": "Arizona",
+   "left": "Mike Stoops",
+   "interim": "Tim Kish",
+   "kept": false
+  },
+  {
+   "season": 2011,
+   "school": "Tulane",
+   "left": "Bob Toledo",
+   "interim": "Mark Hutson",
+   "kept": false
+  },
+  {
+   "season": 2011,
+   "school": "Penn State",
+   "left": "Joe Paterno",
+   "interim": "Tom Bradley",
+   "kept": false
+  },
+  {
+   "season": 2012,
+   "school": "Idaho",
+   "left": "Robb Akey",
+   "interim": "Jason Gesser",
+   "kept": false
+  },
+  {
+   "season": 2012,
+   "school": "Tennessee",
+   "left": "Derek Dooley",
+   "interim": "Jim Chaney",
+   "kept": false
+  },
+  {
+   "season": 2013,
+   "school": "USC",
+   "left": "Lane Kiffin",
+   "interim": "Ed Orgeron",
+   "kept": false
+  },
+  {
+   "season": 2013,
+   "school": "UConn",
+   "left": "Paul Pasqualoni",
+   "interim": "T. J. Weist",
+   "kept": false
+  },
+  {
+   "season": 2013,
+   "school": "Miami (OH)",
+   "left": "Don Treadwell",
+   "interim": "Mike Bath",
+   "kept": false
+  },
+  {
+   "season": 2013,
+   "school": "Florida Atlantic",
+   "left": "Carl Pelini",
+   "interim": "Brian Wright",
+   "kept": false
+  },
+  {
+   "season": 2013,
+   "school": "Eastern Michigan",
+   "left": "Ron English",
+   "interim": "Stan Parrish",
+   "kept": false
+  },
+  {
+   "season": 2014,
+   "school": "Buffalo",
+   "left": "Jeff Quinn",
+   "interim": "Alex Wood",
+   "kept": false
+  },
+  {
+   "season": 2014,
+   "school": "Kansas",
+   "left": "Charlie Weis",
+   "interim": "Clint Bowen",
+   "kept": false
+  },
+  {
+   "season": 2014,
+   "school": "SMU",
+   "left": "June Jones",
+   "interim": "Tom Mason",
+   "kept": false
+  },
+  {
+   "season": 2015,
+   "school": "Hawaii",
+   "left": "Norm Chow",
+   "interim": "Chris Naeole",
+   "kept": false
+  },
+  {
+   "season": 2015,
+   "school": "Louisiana-Monroe",
+   "left": "Todd Berry",
+   "interim": "John Mumford",
+   "kept": false
+  },
+  {
+   "season": 2015,
+   "school": "Maryland",
+   "left": "Randy Edsall",
+   "interim": "Mike Locksley",
+   "kept": false
+  },
+  {
+   "season": 2015,
+   "school": "Miami",
+   "left": "Al Golden",
+   "interim": "Larry Scott",
+   "kept": false
+  },
+  {
+   "season": 2015,
+   "school": "Minnesota",
+   "left": "Jerry Kill",
+   "interim": "Tracy Claeys",
+   "kept": true
+  },
+  {
+   "season": 2015,
+   "school": "North Texas",
+   "left": "Dan McCarney",
+   "interim": "Mike Canales",
+   "kept": false
+  },
+  {
+   "season": 2015,
+   "school": "South Carolina",
+   "left": "Steve Spurrier",
+   "interim": "Shawn Elliott",
+   "kept": false
+  },
+  {
+   "season": 2015,
+   "school": "UCF",
+   "left": "George O'Leary",
+   "interim": "Danny Barrett",
+   "kept": false
+  },
+  {
+   "season": 2015,
+   "school": "USC",
+   "left": "Steve Sarkisian",
+   "interim": "Clay Helton",
+   "kept": true
+  },
+  {
+   "season": 2016,
+   "school": "FIU",
+   "left": "Ron Turner",
+   "interim": "Ron Cooper",
+   "kept": false
+  },
+  {
+   "season": 2016,
+   "school": "Fresno State",
+   "left": "Tim DeRuyter",
+   "interim": "Eric Kiesau",
+   "kept": false
+  },
+  {
+   "season": 2016,
+   "school": "Georgia State",
+   "left": "Trent Miles",
+   "interim": "Tim Lappano",
+   "kept": false
+  },
+  {
+   "season": 2016,
+   "school": "LSU",
+   "left": "Les Miles",
+   "interim": "Ed Orgeron",
+   "kept": true
+  },
+  {
+   "season": 2016,
+   "school": "Purdue",
+   "left": "Darrell Hazell",
+   "interim": "Gerad Parker",
+   "kept": false
+  },
+  {
+   "season": 2017,
+   "school": "UTEP",
+   "left": "Sean Kugler",
+   "interim": "Mike Price",
+   "kept": false
+  },
+  {
+   "season": 2017,
+   "school": "Oregon State",
+   "left": "Gary Andersen",
+   "interim": "Cory Hall",
+   "kept": false
+  },
+  {
+   "season": 2017,
+   "school": "Georgia Southern",
+   "left": "Tyson Summers",
+   "interim": "Chad Lunsford",
+   "kept": true
+  },
+  {
+   "season": 2017,
+   "school": "Florida",
+   "left": "Jim McElwain",
+   "interim": "Randy Shannon",
+   "kept": false
+  },
+  {
+   "season": 2017,
+   "school": "Tennessee",
+   "left": "Butch Jones",
+   "interim": "Brady Hoke",
+   "kept": false
+  },
+  {
+   "season": 2017,
+   "school": "UCLA",
+   "left": "Jim Mora",
+   "interim": "Jedd Fisch",
+   "kept": false
+  },
+  {
+   "season": 2018,
+   "school": "Bowling Green",
+   "left": "Mike Jinks",
+   "interim": "Carl Pelini",
+   "kept": false
+  },
+  {
+   "season": 2018,
+   "school": "Louisville",
+   "left": "Bobby Petrino",
+   "interim": "Lorenzo Ward",
+   "kept": false
+  },
+  {
+   "season": 2018,
+   "school": "Colorado",
+   "left": "Mike MacIntyre",
+   "interim": "Klayton Adams",
+   "kept": false
+  },
+  {
+   "season": 2019,
+   "school": "Rutgers",
+   "left": "Chris Ash",
+   "interim": "Nunzio Campanile",
+   "kept": false
+  },
+  {
+   "season": 2019,
+   "school": "Florida State",
+   "left": "Willie Taggart",
+   "interim": "Odell Haggins",
+   "kept": false
+  },
+  {
+   "season": 2019,
+   "school": "Arkansas",
+   "left": "Chad Morris",
+   "interim": "Barry Lunney Jr.",
+   "kept": false
+  },
+  {
+   "season": 2020,
+   "school": "Southern Miss",
+   "left": "Jay Hopson",
+   "interim": "Scotty Walden",
+   "kept": false
+  },
+  {
+   "season": 2020,
+   "school": "Utah State",
+   "left": "Gary Andersen",
+   "interim": "Frank Maile",
+   "kept": false
+  },
+  {
+   "season": 2020,
+   "school": "South Carolina",
+   "left": "Will Muschamp",
+   "interim": "Mike Bobo",
+   "kept": false
+  },
+  {
+   "season": 2021,
+   "school": "UConn",
+   "left": "Randy Edsall",
+   "interim": "Lou Spanos",
+   "kept": false
+  },
+  {
+   "season": 2021,
+   "school": "USC",
+   "left": "Clay Helton",
+   "interim": "Donte Williams",
+   "kept": false
+  },
+  {
+   "season": 2021,
+   "school": "Georgia Southern",
+   "left": "Chad Lunsford",
+   "interim": "Kevin Whitley",
+   "kept": false
+  },
+  {
+   "season": 2021,
+   "school": "Washington State",
+   "left": "Nick Rolovich",
+   "interim": "Jake Dickert",
+   "kept": true
+  },
+  {
+   "season": 2021,
+   "school": "Texas Tech",
+   "left": "Matt Wells",
+   "interim": "Sonny Cumbie",
+   "kept": false
+  },
+  {
+   "season": 2021,
+   "school": "TCU",
+   "left": "Gary Patterson",
+   "interim": "Jerry Kill",
+   "kept": false
+  },
+  {
+   "season": 2021,
+   "school": "Akron",
+   "left": "Tom Arth",
+   "interim": "Oscar Rodriguez Jr.",
+   "kept": false
+  },
+  {
+   "season": 2021,
+   "school": "UMass",
+   "left": "Walt Bell",
+   "interim": "Alex Miller",
+   "kept": false
+  },
+  {
+   "season": 2021,
+   "school": "Washington",
+   "left": "Jimmy Lake",
+   "interim": "Bob Gregory",
+   "kept": false
+  },
+  {
+   "season": 2021,
+   "school": "Virginia Tech",
+   "left": "Justin Fuente",
+   "interim": "J. C. Price",
+   "kept": false
+  },
+  {
+   "season": 2021,
+   "school": "Florida",
+   "left": "Dan Mullen",
+   "interim": "Greg Knox",
+   "kept": false
+  },
+  {
+   "season": 2021,
+   "school": "Troy",
+   "left": "Chip Lindsey",
+   "interim": "Brandon Hall",
+   "kept": false
+  },
+  {
+   "season": 2022,
+   "school": "Nebraska",
+   "left": "Scott Frost",
+   "interim": "Mickey Joseph",
+   "kept": false
+  },
+  {
+   "season": 2022,
+   "school": "Arizona State",
+   "left": "Herm Edwards",
+   "interim": "Shaun Aguano",
+   "kept": false
+  },
+  {
+   "season": 2022,
+   "school": "Georgia Tech",
+   "left": "Geoff Collins",
+   "interim": "Brent Key",
+   "kept": true
+  },
+  {
+   "season": 2022,
+   "school": "Colorado",
+   "left": "Karl Dorrell",
+   "interim": "Mike Sanford",
+   "kept": false
+  },
+  {
+   "season": 2022,
+   "school": "Wisconsin",
+   "left": "Paul Chryst",
+   "interim": "Jim Leonhard",
+   "kept": false
+  },
+  {
+   "season": 2022,
+   "school": "Charlotte",
+   "left": "Will Healy",
+   "interim": "Pete Rossomando",
+   "kept": false
+  },
+  {
+   "season": 2022,
+   "school": "Auburn",
+   "left": "Bryan Harsin",
+   "interim": "Carnell Williams",
+   "kept": false
+  },
+  {
+   "season": 2022,
+   "school": "South Florida",
+   "left": "Jeff Scott",
+   "interim": "Daniel Da Prato",
+   "kept": false
+  },
+  {
+   "season": 2023,
+   "school": "Michigan State",
+   "left": "Mel Tucker",
+   "interim": "Harlon Barnett",
+   "kept": false
+  },
+  {
+   "season": 2023,
+   "school": "Texas A&M",
+   "left": "Jimbo Fisher",
+   "interim": "Elijah Robinson",
+   "kept": false
+  },
+  {
+   "season": 2023,
+   "school": "Boise State",
+   "left": "Andy Avalos",
+   "interim": "Spencer Danielson",
+   "kept": true
+  },
+  {
+   "season": 2023,
+   "school": "Mississippi State",
+   "left": "Zach Arnett",
+   "interim": "Greg Knox",
+   "kept": false
+  },
+  {
+   "season": 2023,
+   "school": "Syracuse",
+   "left": "Dino Babers",
+   "interim": "Nunzio Campanile",
+   "kept": false
+  },
+  {
+   "season": 2024,
+   "school": "East Carolina",
+   "left": "Mike Houston",
+   "interim": "Blake Harrell",
+   "kept": true
+  },
+  {
+   "season": 2024,
+   "school": "Southern Miss",
+   "left": "Will Hall",
+   "interim": "Jeff Harrell",
+   "kept": false
+  },
+  {
+   "season": 2024,
+   "school": "Rice",
+   "left": "Mike Bloomgren",
+   "interim": "Pete Alamar",
+   "kept": false
+  },
+  {
+   "season": 2024,
+   "school": "Kennesaw State",
+   "left": "Brian Bohannon",
+   "interim": "Joe Prince",
+   "kept": false
+  },
+  {
+   "season": 2024,
+   "school": "Temple",
+   "left": "Stan Drayton",
+   "interim": "Everett Withers",
+   "kept": false
+  },
+  {
+   "season": 2024,
+   "school": "Florida Atlantic",
+   "left": "Tom Herman",
+   "interim": "Chad Lunsford",
+   "kept": false
+  },
+  {
+   "season": 2024,
+   "school": "Charlotte",
+   "left": "Biff Poggi",
+   "interim": "Tim Brewster",
+   "kept": false
+  },
+  {
+   "season": 2025,
+   "school": "Virginia Tech",
+   "left": "Brent Pry",
+   "interim": "Philip Montgomery",
+   "kept": false
+  },
+  {
+   "season": 2025,
+   "school": "UCLA",
+   "left": "DeShaun Foster",
+   "interim": "Tim Skipper",
+   "kept": false
+  },
+  {
+   "season": 2025,
+   "school": "Oklahoma State",
+   "left": "Mike Gundy",
+   "interim": "Doug Meacham",
+   "kept": false
+  },
+  {
+   "season": 2025,
+   "school": "Arkansas",
+   "left": "Sam Pittman",
+   "interim": "Bobby Petrino",
+   "kept": false
+  },
+  {
+   "season": 2025,
+   "school": "Oregon State",
+   "left": "Trent Bray",
+   "interim": "Robb Akey",
+   "kept": false
+  },
+  {
+   "season": 2025,
+   "school": "Penn State",
+   "left": "James Franklin",
+   "interim": "Terry Smith",
+   "kept": false
+  },
+  {
+   "season": 2025,
+   "school": "Florida",
+   "left": "Billy Napier",
+   "interim": "Billy Gonzales",
+   "kept": false
+  },
+  {
+   "season": 2025,
+   "school": "Colorado State",
+   "left": "Jay Norvell",
+   "interim": "Tim Duffie",
+   "kept": false
+  },
+  {
+   "season": 2025,
+   "school": "LSU",
+   "left": "Brian Kelly",
+   "interim": "Frank Wilson",
+   "kept": false
+  },
+  {
+   "season": 2025,
+   "school": "Auburn",
+   "left": "Hugh Freeze",
+   "interim": "D. J. Durkin",
+   "kept": false
+  }
+ ]
+}

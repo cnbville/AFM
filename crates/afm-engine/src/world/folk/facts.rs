@@ -279,9 +279,7 @@ pub fn hire_grade(f: f64) -> &'static str {
 
 /// The money in words, by level.
 pub fn money_words(w: &World, team: Team) -> Vec<(String, String)> {
-    let m = |v: f64| {
-        if v >= 1e6 { format!("${:.1} million", v / 1e6) } else { format!("${}k", (v / 1e3).round()) }
-    };
+    let m = crate::numbers::money_said;
     match team {
         Team::College(p) => {
             let prog = &w.programs[p];
@@ -304,8 +302,8 @@ pub fn money_words(w: &World, team: Team) -> Vec<(String, String)> {
                 v.push((
                     "Revenue sharing".into(),
                     format!(
-                        "about ${:.1} million a year paid to players directly (House settlement)",
-                        crate::world::ncaa::revenue_cap(w.year).unwrap_or(0.0) / 1e6
+                        "about {} a year paid to players directly (House settlement)",
+                        m(crate::world::ncaa::revenue_cap(w.year).unwrap_or(0.0))
                     ),
                 ));
             }
@@ -408,15 +406,7 @@ pub fn facilities_words(w: &World, team: Team) -> String {
 
 /// Numbers with commas.
 pub fn thousands(n: u32) -> String {
-    let s = n.to_string();
-    let mut out = String::new();
-    for (k, c) in s.chars().enumerate() {
-        if k > 0 && (s.len() - k).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(c);
-    }
-    out
+    crate::numbers::num(n as i64)
 }
 
 /// What's due in the first months, by level (takeover item 21).
@@ -500,8 +490,10 @@ pub fn class_words(w: &World, i: usize) -> String {
             }
         }
         crate::world::Stage::College => {
-            let k = p.college_seasons;
-            let rs = if p.redshirt_used { "redshirt " } else { "" };
+            // His year in school, one back with a redshirt, as his roster
+            // lists it (`eligibility::class_now`).
+            let (k, rs) = crate::world::eligibility::class_now(w, p);
+            let rs = if rs { "redshirt " } else { "" };
             let c = match k {
                 0 => "freshman",
                 1 => "sophomore",
@@ -530,7 +522,14 @@ pub fn class_words(w: &World, i: usize) -> String {
 pub fn leaving(w: &World, i: usize) -> bool {
     let p = &w.people[i];
     match p.stage {
-        crate::world::Stage::College => p.college_seasons >= 3 && (p.redshirt_used || p.college_seasons >= 4),
+        // No season left once the first season not yet counted is played
+        // (`eligibility::seasons_after_played`, read against the next
+        // season's rules, as the portal and payday read it), however many
+        // years he has sat.
+        crate::world::Stage::College => {
+            use crate::world::eligibility as el;
+            el::seasons_after_played(p, el::division_of(p, &w.programs), el::next_season(w)) == 0
+        }
         crate::world::Stage::Pro => p
             .pro
             .as_ref()

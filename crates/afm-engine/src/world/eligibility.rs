@@ -65,6 +65,8 @@ pub const COVID_SEASON: i32 = 2020;
 pub enum AwayKind {
     Mission,
     Military,
+    /// An academy graduate's active duty before the pros (`ncaa::active_first`).
+    Service,
 }
 
 impl AwayKind {
@@ -72,6 +74,7 @@ impl AwayKind {
         match self {
             AwayKind::Mission => "a church mission",
             AwayKind::Military => "military service",
+            AwayKind::Service => "his active duty as an officer",
         }
     }
 }
@@ -86,6 +89,21 @@ pub struct Away {
     pub until: i16,
     /// The program holding his place (index into the world's programs).
     pub program: Option<u16>,
+    /// An academy graduate's NFL rights while he serves: the club that
+    /// drafted him holds them on its reserve/military list until his
+    /// active years are done.
+    #[serde(default)]
+    pub rights: Option<Rights>,
+}
+
+/// The NFL club holding a drafted academy graduate's rights while he serves,
+/// and the pick it spent on him.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Rights {
+    pub club: u16,
+    pub year: i16,
+    pub round: u8,
+    pub pick: u16,
 }
 
 /// A player's road through college: what moved his clock and why. Every
@@ -143,6 +161,23 @@ pub fn seasons_after(p: &Person, division: Division, season: i32) -> u32 {
     seasons_allowed(season + 1, division).saturating_sub(p.college_seasons + p.cal.count_pending as u32).min(clock)
 }
 
+/// Seasons he has left after `season` with `season` counted as played,
+/// whether or not the engine has counted it yet (`seasons_after` counts it
+/// only from fall camp, `cal.count_pending`). Next July's payday reads it
+/// from July 1 to fall camp (`front_office::college::payroll_seasons`).
+pub fn seasons_after_played(p: &Person, division: Division, season: i32) -> u32 {
+    let clock = (clock_last(p) - season).max(0) as u32;
+    seasons_allowed(season + 1, division).saturating_sub(p.college_seasons + 1).min(clock)
+}
+
+/// Whether `season`, not yet begun, will count against him once he is on
+/// the roster at fall camp: every season does under five-in-five
+/// (`five_in_five`), and under the old rules one does unless he takes a
+/// redshirt, so a man with his redshirt still to use is settled at camp.
+pub fn sure_to_count(p: &Person, division: Division, season: i32) -> bool {
+    five_in_five(season, division) || p.redshirt_used
+}
+
 /// The first season not yet counted against anyone's eligibility: this
 /// football year's until it is counted (January 2, or a January 1 career's
 /// first morning: `counted_on`), then the next. The football year itself
@@ -173,6 +208,49 @@ pub fn clock_last(p: &Person) -> i32 {
 /// counting years away.
 pub fn school_year(p: &Person, season: i32) -> i32 {
     season - p.class_of + 1 - p.roads.away_years as i32
+}
+
+/// The years he has been in school before `next` without a season of
+/// competition counting: a redshirt, a medical hardship, a year sat as a
+/// transfer, for grades or on suspension. `next` is the first season not
+/// yet counted (`next_season`), so `college_seasons` holds every season
+/// before it. The 2020 COVID year isn't one: nobody's counted.
+pub fn uncounted_years(p: &Person, next: i32) -> u32 {
+    let before = (school_year(p, next) - 1).max(0) as u32;
+    let covid = (p.roads.covid && next > COVID_SEASON) as u32;
+    before.saturating_sub(p.college_seasons + covid)
+}
+
+/// His class in `season` as a college roster lists it (Cain 2026-12-20: a
+/// man on campus his fourth year, in his last season, read "RS Fr"): his
+/// year in school, one back with a redshirt once he has had a year that
+/// didn't count (a redshirt freshman is in his second year, a redshirt
+/// senior his fifth). Returns the class from 0 (freshman) to 4 (a fifth
+/// year or more without a redshirt, or a sixth with one; rosters call both
+/// seniors) and whether he is a redshirt. `next` is the first season not
+/// yet counted (`next_season`). A season after `next` reads him as playing
+/// every year from now, except the one in play when he is sitting it under
+/// the old rules (a redshirt or a sit, counted as not played on January 2).
+/// Before, every screen read his class from the seasons he had used, so
+/// each year sat held him back another class: a redshirt year, a transfer
+/// sit and a year out for grades left a man at 22 a redshirt freshman.
+pub fn college_class(p: &Person, season: i32, next: i32, division: Division) -> (u32, bool) {
+    let year = school_year(p, season).max(1) as u32;
+    let sitting_now = season > next
+        && p.stage == Stage::College
+        && !five_in_five(next, division)
+        && (p.redshirt_used || p.cal.academic_sit)
+        && !p.cal.count_pending;
+    let rs = uncounted_years(p, next) > 0 || sitting_now;
+    ((year - 1).saturating_sub(rs as u32).min(4), rs)
+}
+
+/// His class today as his roster lists it (`college_class` for the next
+/// season not yet counted: the season in play until January 2 counts it,
+/// then the one to come).
+pub fn class_now(w: &super::World, p: &Person) -> (u32, bool) {
+    let next = next_season(w);
+    college_class(p, next, next, division_of(p, &w.programs))
 }
 
 /// Whether he has no college football left after `season` at `division`:
@@ -310,6 +388,7 @@ pub(crate) fn summer_roads(w: &mut super::World) {
     let today = w.today;
     // Coming home first: a held place becomes a signing, so enrolment takes him in.
     let mut walkers: Vec<usize> = Vec::new();
+    let mut officers: Vec<(usize, Option<Rights>)> = Vec::new();
     for (i, p) in w.people.iter_mut().enumerate() {
         if p.stage != Stage::Away {
             continue;
@@ -322,6 +401,12 @@ pub(crate) fn summer_roads(w: &mut super::World) {
             continue;
         }
         p.roads.away = None;
+        // An academy graduate done with his active years goes to the pros
+        // (`ncaa::active_first`), not back to college.
+        if a.kind == AwayKind::Service {
+            officers.push((i, a.rights));
+            continue;
+        }
         w.log.returned += 1;
         let age = p.row_age();
         match a.program.map(|c| c as usize).filter(|&c| w.programs[c].plays(year)) {
@@ -344,6 +429,9 @@ pub(crate) fn summer_roads(w: &mut super::World) {
                 walkers.push(i);
             }
         }
+    }
+    for (i, rights) in officers {
+        service_done(w, i, rights);
     }
     // Home without a place: he walks on at the best program in his home
     // state where he would make the two-deep's back half, as a 21- to
@@ -433,8 +521,12 @@ pub(crate) fn summer_roads(w: &mut super::World) {
         p.cal.signed = None;
         p.college = None;
         p.roads.away_years = p.roads.away_years.saturating_add(2);
-        p.roads.away =
-            Some(Away { kind: AwayKind::Mission, until: (year + 2) as i16, program: program.map(|c| c as u16) });
+        p.roads.away = Some(Away {
+            kind: AwayKind::Mission,
+            until: (year + 2) as i16,
+            program: program.map(|c| c as u16),
+            rights: None,
+        });
         w.log.missions += 1;
         let age = p.row_age();
         let name = program.map_or("", |c| w.programs[c].real_name.as_str());
@@ -455,13 +547,15 @@ pub(crate) fn summer_roads(w: &mut super::World) {
             // A Latter-day Saint nobody signed can still serve and walk on after.
             p.stage = Stage::Away;
             p.roads.away_years = p.roads.away_years.saturating_add(2);
-            p.roads.away = Some(Away { kind: AwayKind::Mission, until: (year + 2) as i16, program: None });
+            p.roads.away =
+                Some(Away { kind: AwayKind::Mission, until: (year + 2) as i16, program: None, rights: None });
             w.log.missions += 1;
             p.note(format!("Left at {age} on a two-year church mission, meaning to walk on when he got home."));
         } else if u < ENLIST * VETERAN_RETURNS {
             p.stage = Stage::Away;
             p.roads.away_years = p.roads.away_years.saturating_add(4);
-            p.roads.away = Some(Away { kind: AwayKind::Military, until: (year + 4) as i16, program: None });
+            p.roads.away =
+                Some(Away { kind: AwayKind::Military, until: (year + 4) as i16, program: None, rights: None });
             w.log.enlisted += 1;
             p.note(format!("Enlisted at {age} for a four-year term, meaning to play again after it."));
         } else if u < ENLIST {
@@ -469,6 +563,52 @@ pub(crate) fn summer_roads(w: &mut super::World) {
         }
     }
     w.rebuild_rosters();
+}
+
+/// The oldest an academy graduate done with his service tries the league
+/// as a free agent with no club holding his rights: a man past it has been
+/// away from the game too long for a club to look (proposed, not
+/// confirmed).
+const SERVICE_FA_AGE: u32 = 26;
+
+/// An academy graduate's active duty is done, at the summer roads: a man
+/// whose rights a club held signs his rookie deal with it on the reserve
+/// route; one nobody drafted tries the league as a free agent if he is
+/// young enough, or leaves football.
+fn service_done(w: &mut super::World, i: usize, rights: Option<Rights>) {
+    let age = w.people[i].row_age();
+    match rights {
+        Some(r) => {
+            super::pro::join_after_service(w, i, r);
+            let p = &mut w.people[i];
+            p.stage = Stage::Pro;
+            w.log.service_returns += 1;
+            let note = match p.pro.as_ref().and_then(|c| c.team) {
+                Some(t) => format!(
+                    "Done with his active duty at {age}, he moved to the reserve and signed his rookie deal with the {}, who had held his rights since {}.",
+                    w.nfl[t].name, r.year
+                ),
+                None => format!(
+                    "Done with his active duty at {age}, he moved to the reserve; the club that drafted him was gone, so he came to the league a free agent."
+                ),
+            };
+            w.people[i].note(note);
+        }
+        None if age <= SERVICE_FA_AGE => {
+            super::pro::join_street(w, i);
+            let p = &mut w.people[i];
+            p.stage = Stage::Pro;
+            w.log.service_returns += 1;
+            p.note(format!(
+                "Done with his active duty at {age}, he moved to the reserve and came to the league a free agent."
+            ));
+        }
+        None => {
+            let p = &mut w.people[i];
+            p.stage = Stage::Done;
+            p.note(format!("Done with his active duty at {age}, he stayed out of football."));
+        }
+    }
 }
 
 /// The morning `season` was counted against everyone's eligibility, once

@@ -35,6 +35,7 @@
 use super::Them;
 use super::ear::{Act, Hit, How, Item, Reading, Sized, Turn};
 use super::knows::Topic;
+use super::purpose::Purpose;
 use super::room::{Channel, Group, Room, Seat};
 use super::talk::feel::Feeling;
 use super::talk::store::Open;
@@ -1013,6 +1014,21 @@ fn way(how: Option<How>, v: f32) -> Way {
         (Some(How::Pressed), false) => w("put {} on notice", "feels the heat", "feel the heat"),
         // A recruit's hard truth (talk arguments lane WA3); no room hears one.
         (Some(How::Straight), _) => w("leveled with {}", "nods", "nod"),
+        // What the line was for (`purpose::recast`, item 20).
+        (Some(How::Rallied), true) => w("fired up {}", "is fired up", "are fired up"),
+        (Some(How::Rallied), false) => w("left {} flat", "doesn't catch the fire", "don't catch the fire"),
+        (Some(How::Dared), true) => w("got {} wanting to prove it", "wants to prove it", "want to prove it"),
+        (Some(How::Dared), false) => w("shook {}", "looks shaken", "look shaken"),
+        (Some(How::Believed), true) => w("got {} believing", "takes the challenge", "take the challenge"),
+        (Some(How::Believed), false) => w("weighed on {}", "feels the weight of it", "feel the weight of it"),
+        (Some(How::Standard), true) => w("got the bar across to {}", "takes the standard", "take the standard"),
+        (Some(How::Standard), false) => w("put {} on notice", "feels the heat", "feel the heat"),
+        (Some(How::Candid), true) => {
+            w("earned respect from {} for the honesty", "respects the honesty", "respect the honesty")
+        }
+        (Some(How::Candid), false) => w("sobered {}", "looks sobered", "look sobered"),
+        (Some(How::Teased), true) => w("got a grin out of {}", "grins", "grin"),
+        (Some(How::Teased), false) => w("didn't amuse {}", "isn't amused", "aren't amused"),
         (None, true) => w("landed with {}", "is with you", "are with you"),
         (None, false) => w("didn't land with {}", "isn't sold", "aren't sold"),
     }
@@ -1258,13 +1274,23 @@ pub fn tag(st: &Stand) -> Option<&'static str> {
             Some(How::Threatened) => "Rattled",
             Some(How::Stung) => "Stung",
             Some(How::Doubted) => "Bristling",
+            Some(How::Dared) => "Shaken",
+            Some(How::Candid) => "Sobered",
+            Some(How::Believed | How::Standard) => "Feeling the heat",
+            Some(How::Rallied) => "Flat",
+            Some(How::Teased) => "Not amused",
             _ if v < -0.03 => "Not buying it",
             _ => "Unsure",
         }
     } else {
         match how {
-            Some(How::Stung | How::Insulted | How::Doubted | How::Threatened) => "Fired up",
+            Some(How::Stung | How::Insulted | How::Doubted | How::Threatened | How::Rallied) => "Fired up",
             Some(How::Flattered) => "Pumped",
+            Some(How::Dared) => "Wants to prove it",
+            Some(How::Believed) => "Believing",
+            Some(How::Standard) => "Locked in",
+            Some(How::Candid) => "Respects it",
+            Some(How::Teased) => "Grinning",
             _ if v > 0.04 => "With you",
             _ => "Warming",
         }
@@ -1520,6 +1546,18 @@ fn him_words(how: Option<How>, v: f32) -> &'static str {
         (Some(How::Pressed), true) => "got through to him",
         (Some(How::Pressed), false) => "put him on notice",
         (Some(How::Straight), _) => "leveled with him",
+        (Some(How::Rallied), true) => "fired him up",
+        (Some(How::Rallied), false) => "left him flat",
+        (Some(How::Dared), true) => "got him wanting to prove it",
+        (Some(How::Dared), false) => "shook him",
+        (Some(How::Believed), true) => "got him believing",
+        (Some(How::Believed), false) => "weighed on him",
+        (Some(How::Standard), true) => "got the bar across to him",
+        (Some(How::Standard), false) => "put him on notice",
+        (Some(How::Candid), true) => "won his respect for the honesty",
+        (Some(How::Candid), false) => "sobered him",
+        (Some(How::Teased), true) => "got a grin out of him",
+        (Some(How::Teased), false) => "didn't amuse him",
         (None, true) => "landed with him",
         (None, false) => "didn't land with him",
     }
@@ -1634,7 +1672,15 @@ pub enum Call {
     Feeling,
     /// A yes ("you with me?", "are we clear?").
     Yes,
+    /// A no: a rally's or a dare's question that wants the past refused
+    /// (ear purpose item 5), answered as it was asked.
+    No,
 }
+
+/// Words in a rally's question that ask them to refuse something: its
+/// answer is a no.
+const NO_CALLS: &[&str] =
+    &["again", "let that", "let them", "keep losing", "settle", "accept", "okay with", "ok with", "used to"];
 
 const FEELING_CALLS: &[&str] = &[
     "how's everyone",
@@ -1699,7 +1745,13 @@ pub fn calls(words: &str, reading: &Reading) -> Option<Call> {
         matches!(a, Act::Question { topic: Topic::Mood, about, .. }
             if about.is_none_or(|x| x == all || Bloc::of(x).is_some()))
     });
-    if mood || FEELING_CALLS.iter().any(|c| last.contains(c)) {
+    // A rally or a dare asked as a question owes no answer (ear purpose
+    // item 5): the room is fired up or not, it doesn't say how it feels.
+    let stirring = matches!(reading.purpose, Some(Purpose::Rally | Purpose::Dare));
+    if stirring && end.ends_with('?') {
+        return Some(if NO_CALLS.iter().any(|c| last.contains(c)) { Call::No } else { Call::Yes });
+    }
+    if !stirring && (mood || FEELING_CALLS.iter().any(|c| last.contains(c))) {
         return Some(Call::Feeling);
     }
     let right = last == "right" || last.ends_with(", right") || last.ends_with(" right");
@@ -1735,6 +1787,31 @@ const YES_SOME: &[&str] = &[
     "A scattered \"Yes, Coach\" from the front rows. The back stays quiet.",
     "Some of them answer, \"Yes, Coach.\" Plenty don't.",
     "A few \"Yes sir\"s from the front. The back rows stay quiet.",
+];
+const RALLY_LOUD: &[&str] = &[
+    "The room gets loud. Somebody in the back yells, \"Let's go!\"",
+    "Fists on the tables. The whole room is up.",
+    "A roar from the back rows, and the front joins it.",
+];
+const RALLY_SOME: &[&str] = &[
+    "A few shouts from the front rows. The back stays quiet.",
+    "Some of them pound the tables. Plenty just sit there.",
+    "A couple of \"Let's go\"s from the front.",
+];
+const NO_LOUD: &[&str] = &[
+    "A loud \"No sir!\" from the whole room.",
+    "\"No sir!\" It comes back loud, from every row.",
+    "The room roars back: \"No sir!\"",
+];
+const NO_SOLID: &[&str] = &[
+    "\"No, Coach,\" from most of the room.",
+    "Most of the room answers together: \"No sir.\"",
+    "\"No sir,\" from most of them.",
+];
+const NO_SOME: &[&str] = &[
+    "A scattered \"No, Coach\" from the front rows. The back stays quiet.",
+    "Some of them answer, \"No sir.\" Plenty don't.",
+    "A few \"No sir\"s from the front. The back rows stay quiet.",
 ];
 const MUMBLES: &[&str] =
     &["A few mumbles. Nobody looks up.", "A low mumble, and not much else.", "Mumbles. A couple of shrugs."];
@@ -1804,8 +1881,11 @@ pub fn sounds(
     let line_heat = reading.manner.map_or(0.0, |m| m.heat);
     // A woman coach hears "Yes ma'am!" (`Pro::sir`, the one pronoun read).
     let sir = crate::world::pronoun::you(w).sir();
-    let said =
-        |opts: &[&str]| -> Vec<String> { opts.iter().map(|o| o.replace("Yes sir", &format!("Yes {sir}"))).collect() };
+    let said = |opts: &[&str]| -> Vec<String> {
+        opts.iter()
+            .map(|o| o.replace("Yes sir", &format!("Yes {sir}")).replace("No sir", &format!("No {sir}")))
+            .collect()
+    };
     let together = |opts: &[&str]| Sounds { lines: fresh(past, &said(opts)).into_iter().collect(), together: true };
     if reading.joke {
         return together(if with >= 0.75 && eager >= 0.25 {
@@ -1820,6 +1900,7 @@ pub fn sounds(
         let (loud, solid, some) = match c {
             Call::Feeling => (FEEL_LOUD, FEEL_SOLID, FEEL_SOME),
             Call::Yes => (YES_LOUD, YES_SOLID, YES_SOME),
+            Call::No => (NO_LOUD, NO_SOLID, NO_SOME),
         };
         return together(if eager >= 0.5 && line_heat.max(t.heat.0) >= CALL_HEAT {
             loud
@@ -1832,6 +1913,21 @@ pub fn sounds(
         } else {
             SILENT
         });
+    }
+    // A rally or a dare lifts a room that's with you into noise of its own
+    // (ear purpose item 20); a room that isn't stays to the one call.
+    if matches!(reading.purpose, Some(Purpose::Rally | Purpose::Dare)) {
+        // The noise is this line's: the men it lifted, in a room that's
+        // with you.
+        let lifted =
+            men.iter().filter(|&&i| way_of(&t.hits, Them::Player(w.people[i].player.id)).0 > 0.0).count() as f32 / n;
+        let hot = line_heat.max(t.heat.0) >= CALL_HEAT;
+        if lifted >= 0.5 && eager >= 0.5 && hot {
+            return together(RALLY_LOUD);
+        }
+        if lifted >= 0.3 && with >= 0.6 {
+            return together(RALLY_SOME);
+        }
     }
     // One short call at most: the man the line moved hardest who'd say it.
     let mut best: Option<(f32, bool, usize)> = None;
@@ -1943,6 +2039,15 @@ pub enum Sign {
     Captain,
     /// He hides it well: he gives you nothing, which is a read too.
     Nothing,
+    // What a warm man shows when the line was said to drive or tease them
+    // (the ear reads a line's purpose, item 20): a fired-up room shows
+    // it's fired up.
+    /// On the edge of his seat: a rally fired him up.
+    Amped,
+    /// Jaw set: he took the dare, the challenge or the bar.
+    JawSet,
+    /// Grinning: the banter landed.
+    Grinning,
 }
 
 /// Why a man shows what he shows (GM3). Never on the screen: the same sign
@@ -2113,6 +2218,16 @@ pub fn signs(
         } else {
             (Sign::Still, Cause::Meeting, 0.0)
         };
+        // A warm man shows what the line was for: fired up by a rally, his
+        // jaw set by a dare, a challenge or the bar, grinning at banter.
+        let sign = match (sign, how) {
+            (Sign::LeaningIn | Sign::Nodding, Some(How::Rallied)) if last > 0.0 => Sign::Amped,
+            (Sign::LeaningIn | Sign::Nodding, Some(How::Dared | How::Believed | How::Standard)) if last > 0.0 => {
+                Sign::JawSet
+            }
+            (Sign::LeaningIn | Sign::Nodding | Sign::Still, Some(How::Teased)) if last > 0.0 => Sign::Grinning,
+            (s, _) => s,
+        };
         let with = if sign == Sign::Captain { captain } else { None };
         let since = before.iter().find(|b| b.who == x && b.sign == sign && b.with == with).map_or(line, |b| b.since);
         out.push(Shown { who: x, sign, with, look: None, why, since, size, named });
@@ -2253,6 +2368,12 @@ pub fn standouts(
             (Sign::Nodding, true) => &["nods along.", "is nodding."],
             (Sign::Nodding, false) => &["keeps nodding."],
             (Sign::Nothing, _) => &["gives you nothing.", "keeps his face still."],
+            (Sign::Amped, true) => &["is on the edge of his seat.", "slaps the table."],
+            (Sign::Amped, false) => &["is still on the edge of his seat."],
+            (Sign::JawSet, true) => &["sets his jaw.", "stares right back at you."],
+            (Sign::JawSet, false) => &["still has his jaw set."],
+            (Sign::Grinning, true) => &["grins.", "laughs and shakes his head."],
+            (Sign::Grinning, false) => &["is still grinning."],
             (Sign::Captain | Sign::Still, _) => &[],
         };
         // A sign he holds is said once: the scene doesn't tell you on every
@@ -2265,7 +2386,8 @@ pub fn standouts(
         let kind = match s.sign {
             Sign::PhoneOut | Sign::HoodUp => 1.3,
             Sign::ArmsFolded | Sign::EyesDown => 1.0,
-            Sign::LeaningIn => 0.8,
+            Sign::LeaningIn | Sign::Amped | Sign::JawSet => 0.8,
+            Sign::Grinning => 0.6,
             Sign::Nothing => 0.6,
             Sign::Nodding => 0.4,
             Sign::Captain | Sign::Still => 0.0,
@@ -2330,6 +2452,9 @@ pub fn sign_words(w: &World, s: &Shown) -> Option<String> {
         Sign::PhoneOut => "On his phone".into(),
         Sign::Captain => format!("Watching {}", s.with.map(first).unwrap_or_else(|| "the captain".into())),
         Sign::Nothing => "Gives you nothing".into(),
+        Sign::Amped => "On the edge of his seat".into(),
+        Sign::JawSet => "Jaw set".into(),
+        Sign::Grinning => "Grinning".into(),
         Sign::Still => return None,
     })
 }
@@ -2375,6 +2500,9 @@ pub fn sign_card(w: &World, s: &Shown) -> Option<String> {
             format!("you've been watching {}", s.with.map(|c| folk::plain(&link_name(w, c))).unwrap_or_default())
         }
         Sign::Nothing => "you give the room nothing".to_string(),
+        Sign::Amped => "you're on the edge of your seat".to_string(),
+        Sign::JawSet => "your jaw is set".to_string(),
+        Sign::Grinning => "you're grinning".to_string(),
         Sign::Still => return None,
     };
     Some(format!(
@@ -2781,7 +2909,7 @@ pub fn old_staff_hits(w: &World, room: &Room, reading: &Reading) -> Vec<Hit> {
 
 /// Warm words or hard ones, by how the ear heard a line.
 fn warm(how: How) -> bool {
-    matches!(how, How::Reassured | How::Respected | How::Flattered | How::Staked)
+    matches!(how, How::Reassured | How::Respected | How::Flattered | How::Staked) || how.lifting()
 }
 
 /// Your staff's faces on a line (GM5): along the wall at a full team

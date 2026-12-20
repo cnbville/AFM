@@ -224,6 +224,42 @@ pub fn spread(w: &mut World, first: Them, what: Passed, about: Option<Them>, wor
     out
 }
 
+/// News about himself he passes on once he knows it (the quiet NIL cut,
+/// items 8 and 9): his family and his agent hear it the same day, and his
+/// teammates only from him, one hop, each by his makeup and their tie
+/// (`pass_odds`), one to three days later. Returns the rows it wrote.
+pub fn pass_on(w: &mut World, him: Them, words: &str) -> Vec<Heard> {
+    let today = w.today;
+    let m = makeup::makeup(w, him);
+    let salt = words.bytes().fold(0u64, |h, b| h.wrapping_mul(131).wrapping_add(b as u64));
+    let mut out = Vec::new();
+    for (to, tie) in listeners(w, him) {
+        let day = match to {
+            Them::Kin(..) | Them::Agent(_) => today,
+            _ => {
+                let u = roll(w, 0x9E74 ^ salt ^ makeup::key(him).rotate_left(7), makeup::key(to));
+                if u >= pass_odds(&m, Passed::Rumour, false, tie) {
+                    continue;
+                }
+                today.add(1 + (roll(w, 0x9E75 ^ salt, makeup::key(to)) * 3.0) as i32)
+            }
+        };
+        out.push(Heard {
+            from: him,
+            to,
+            what: Passed::Rumour,
+            day,
+            hops: 1,
+            about: Some(him),
+            words: shaded(words, 1, &who(w, him)),
+        });
+    }
+    let s = &mut w.folk.live.persona;
+    s.grapevine.extend(out.iter().cloned());
+    cap(&mut s.grapevine);
+    out
+}
+
 /// What has reached `him` by today.
 pub fn heard_by(w: &World, him: Them) -> Vec<&Heard> {
     w.folk.live.persona.grapevine.iter().filter(|h| h.to == him && h.day <= w.today).collect()

@@ -5630,7 +5630,7 @@ On main the play action rush ran far over real on every down (below), so first a
 
 **Drives** (the trace's `analyze.py` on the play log): drives that don't end the half score 44.2% of the time (main 45.2%, real 42.0%), a set of downs converts 69.8% (70.6%, real 67.4%), a team game has 2.87 touchdowns (2.92, 2.43) and 3.38 punts (3.21, 3.65). Most of it came with the calls and the rush (the first build: 44.1%); the passer's wait changed the shape of third down (checkdowns now rise with the distance, more sacks and throws past the sticks on third and long) but not the drives. What is left of the excess: the zones at the sticks (lane D4: a short catch on third and 7 or more converts 30% of the time, real 23%), the penalties and the fourth-down calls the trace found.
 
-**Why sacks now run over real.** The play action rush was already far over real on main and is untouched: four-man rushes behind a fake are pressured 44.6% of the time and sacked 12.7% (real 27.7% and 4.7%, nflverse 2023-25 with FTN and Next Gen Stats), so first down is sacked 8.2% of dropbacks (real 5.2%). Third down's sacks now come closer to real, so the total runs 10% over (2.66 a team game, real 2.41). Its own lane (`GAPS.md`, "The play action rush gets home twice as often as real").
+**Why sacks now run over real.** The play action rush was already far over real on main and is untouched: four-man rushes behind a fake are pressured 44.6% of the time and sacked 12.7% (real 27.7% and 4.7%, nflverse 2023-25 with FTN and Next Gen Stats), so first down is sacked 8.2% of dropbacks (real 5.2%). Third down's sacks now come closer to real, so the total runs 10% over (2.66 a team game, real 2.41). Its own lane, built 2026-12-20 ("Play action protection" below).
 
 **What is still short on third down.** A four-man rush on a straight dropback is pressured 22.0% of the time (real 33.6%) and sacked 6.4% (10.9%), and the passer still throws by 2.44 s (real 2.88 s): the four-man rush is short on straight dropbacks on every down (first down 14.3% pressured, real 20.4%), so the gap is the rush on straight dropbacks, not the down (`GAPS.md`). Checkdowns at short and medium distances run high (16% to 19%, real 9% to 10%): with the zones sitting at the same depths on every down, the man underneath is open early. Third-down completion is still 3 to 5 points over real, which lane D4's zones at the sticks are for.
 
@@ -5680,6 +5680,48 @@ Edges' sacks a pressure are now at real; their sacks a snap pure sit at the band
 
 So a cut on the finish would only move the sacks off real. What is left is the pressures a heavier man loses with the same ratings, at both levels (NFL -0.25 a 10 lb, real -0.02), the leftover named above. As recruited, FBS's heavier group (246 against 239 lb at the same overall) sacks more (+0.30 pts a rush snap), from the generator's draw: at the same overall it has more Hand Use (+5.1) and Motor (+5.6) and less speed (-8.3).
 
+**Read again at each level's own weights** (2026-12-20, `ab_check edge_weight fbs|hs 4000 1` on main 9926d0c plus the A/B tool's level-right weights; nothing in the engine changed). The as-recruited groups above were mixed: until 2026-12-20 they were fixed NFL ranges, which 91% of FBS heavy edges and every high school group couldn't fill, so those men kept the league's own man. The pure arms also set every man to the NFL's pounds (264 lb typical). Now both read his level's men at his position and overall (`Knob::RecruitTail`, `Knob::AtLevel`):
+
+- FBS pure: 228 / 242 / 256 lb. Per 28 lb: pressures a rush snap -0.85 pts (-0.97 to -0.73), a defense snap -0.40, sacks a defense snap -0.004 (no clear effect), sacks a pressure +1.26 (+0.82 to +1.71). A 10 lb: pressures -0.14 a defense snap and sacks a pressure +0.45, about the same as before; it now reads where FBS edges are.
+- FBS as recruited: 230 against 257 lb. The heavier group sacks more, +0.37 pts a rush snap (+0.31 to +0.43), on the same pressures (+0.05, no clear effect): power rush wins +3.6 pts, speed rush wins -1.0, sacks a pressure +3.0. At the same overall the generator gives it Strength +13.7, Lower Body +13.6, Balance +7.2 and Anticipation +4.8, against Speed -11.7, Anchor -6.4 and Agility -3.4. The Hand Use (+5.1) and Motor (+5.6) gaps above were the mix, not the draw.
+- High school pure: 184 / 197 / 210 lb (264 before). Per 26 lb: pressures a rush snap -0.33 pts (-0.46 to -0.19), sacks a defense snap -0.02 and sacks a pressure +0.20 (both no clear effect).
+- High school as recruited: 186 against 211 lb. Pressures a rush snap -0.20 pts (-0.33 to -0.08); sacks a defense snap +0.01 and sacks a pressure +0.23 (both no clear effect). The draw: Speed -11.0, Strength +8.8, Lower Body +8.6, Balance +4.1, Pursuit +3.5.
+
+## Play action protection (2026-12-20)
+
+On main a passer behind a run fake was sacked 16.5% of the time on the NFL test league (real 6.6%, nflverse with FTN 2024) and pressured 2.24 times as often as on a straight drop (real 1.19), so play action lost 0.006 expected points a dropback (real +0.149) and most of the league's sacks over real came from it. A trace of each pressure on four-man rushes (who was nearest, free or in a block and with whom, and each rusher's ground to the passer every half second) found two causes in the fake's protection, each fixed where it starts (`game/scrimmage.rs`). Sizes proposed, not confirmed.
+
+- **The half-slide's far side was paired a gap off** (`pa_protection`). Each far-side lineman took the man nearest his gap in turn from the center out, so with the far A gap empty the center took the 3-technique, the guard the end and the tackle nobody: an end beating a guard was the nearest man on 16.4% of four-man play action rushes (2.6% on a straight drop). Now the far side's gaps (each lineman's spot 0.7 yards away from the fake, `SLIDE_GAP`) are paired with the rushers there in order across the formation (`pair_in_order`, the standard protection's pairing), and the fake side's guard and tackle are paired with the down linemen over them the same way. Alone: play action sacked 16.5% to 14.2%.
+- **The line kicked back while the ends played the run** (the `Job::PassBlock` step, `SHOW_SET`). A rusher still fooled by the fake plays the run at the line (`fooled_until`), but his blocker took his vertical set against a man coming round the edge (`set_spot`) as on any drop, so the two never met and a bitten end stood unblocked beside the mesh when he read the pass; switching the fooled rusher's run play off cut play action's sacks from 14.2% to 11.1%, so the fake's hold was helping the rush. Now against a man still playing the run the lineman meets him at the line, half a yard off him toward the passer and never past his pass set's limit, and takes his vertical set once the man reads the pass: the firm set of real run-action protection. 0.2 and 0.5 yards gave the same sacks, 1.0 a tenth more. Not on the boot, whose line blocks the run away from the roll.
+
+**Results** (`match_check <level> 2000 3`, main e91554a then this lane; real NFL):
+
+| | main | this lane | real |
+|---|---|---|---|
+| NFL play action sacked | 16.5% | 11.1% | 6.6% |
+| NFL straight drop sacked | 6.7% | 6.8% | 7.3% |
+| NFL boots sacked | 6.8% | 6.9% | 5.7% |
+| NFL pressure, play action against none | 2.24 | 1.58 | 1.19 |
+| NFL EPA a dropback, play action | -0.006 | +0.124 | +0.149 |
+| NFL EPA a dropback, no play action | +0.085 | +0.092 | +0.031 |
+| NFL sacks a team game | 2.92 | 2.47 | 2.41 |
+| NFL pressure rate | 0.283 | 0.245 | 0.222 |
+| NFL points a team game | 25.29 | 26.05 | 22.51 |
+| FBS play action sacked | 12.4% | 9.9% | |
+| FBS straight drop sacked | 7.4% | 7.4% | |
+| FBS sacks a team game | 2.55 | 2.32 | 2.00 (cfbfastR) |
+| FBS points a team game | 26.14 | 26.75 | 27.0 |
+| High school play action sacked | 11.2% | 9.7% | |
+| High school straight drop sacked | 10.3% | 10.1% | |
+| High school sacks a team game | 2.34 | 2.22 | |
+| High school points a team game | 21.40 | 21.89 | 25.9 (MaxPreps) |
+
+On seed 1 the NFL goes 15.8% to 10.5% on play action and 2.86 to 2.39 sacks a team game. First down's four-man rushes outside the red zone (the cell D3 read; real nflverse 2023-25 with FTN and Next Gen Stats): behind a fake pressured 48.6% to 29.1% (real 27.7%) and sacked 15.6% to 8.0% (4.7%); straight 16.1% and 3.9% before and after (20.4% and 5.0%).
+
+**What is left.** Second by second a fake's rush now comes slower than a straight drop's (an end's ground to the passer at 2.5 s 4.4 yards against 3.9), but play action plays last longer (2.70 s to throw on first down against 2.19), so more of them meet the rush, and a pressure behind a fake becomes a sack 27% of the time (straight 24%, real 17% and 25%): the engine's passer throws the ball away under pressure 1.5% of the time on either, real passers far more, which long plays feel most (`GAPS.md`, "NFL and FBS passing run over real": throwaways a sixth of real). Points rise 0.5 to 0.8 a team game at every level as play action now gains what real play action does; NFL scoring was already over real (realism audit item 16). The call table's play-action rows, the roster lean's weights and the fit scores are not rebuilt; the value tables are measured again by the nightly check.
+
+**What else it touches.** The same protection runs at every level and in every league, in every game the world plays, so passers' sack lines, the edges' and tackles' sack ladders and the offensive linemen's pressures allowed move with it.
+
 ## Heavier edges' pressures (the heavy edges lane, 2026-12-20)
 
 What the weight lane and the finish check left: at the same ratings a heavier edge lost pressures 12 times as fast as real heavier edges at the same draft slot (NFL -0.25 pts a defense snap a 10 lb, real -0.02, band -0.13 to +0.08), most of them hurries. Traced on `ab_check edge_weight nfl` (243 / 264 / 285 lb, pure) with scratch switches that held one weight read at a time at the typical edge's 264 lb (2,000 games an arm; per 42 lb, main -1.04 pts):
@@ -5719,7 +5761,7 @@ His move pick is left as it is: a heavier man picks the bull rush more, as real 
 
 Pure, the edge's pressures, sacks, hurries and sacks a pressure are all inside the real band now. As recruited (the generator's heavier man at the same overall, 16 points stronger and 10 slower) he still loses pressures, and an edge's forty still buys about 6 times the pressures real forties buy at the same draft slot (2 times as recruited): the speed rush's own price, left over.
 
-**Other levels** (2,000 games an arm, per 42 lb, pure, main then this lane). FBS: edges' pressures -0.62 to -0.51 pts, sacks flat (+0.01), sacks a pressure +2.3 to +2.0. High school: pressures -0.24 to -0.25, sacks -0.07 to -0.05, sacks a pressure -0.3 to +0.2 (flat). Defensive tackles (`dt_weight nfl`, per 10 lb): pressures -0.28 pure and -0.09 as recruited, sacks -0.12 and -0.05 (main -0.28, -0.11, -0.12, -0.06): Bend barely reaches them.
+**Other levels** (2,000 games an arm, per 42 lb, pure, main then this lane, at the NFL's 243 / 264 / 285 lb before the A/B tool read each level's own weights). FBS: edges' pressures -0.62 to -0.51 pts, sacks flat (+0.01), sacks a pressure +2.3 to +2.0. High school: pressures -0.24 to -0.25, sacks -0.07 to -0.05, sacks a pressure -0.3 to +0.2 (flat). Defensive tackles (`dt_weight nfl`, per 10 lb): pressures -0.28 pure and -0.09 as recruited, sacks -0.12 and -0.05 (main -0.28, -0.11, -0.12, -0.06): Bend barely reaches them.
 
 **League totals** (`match_check <level> 2000 3`, main then this lane): NFL sacks 2.92 to 2.93 a team game (real 2.41), pressure rate 0.283 to 0.280 (0.222), points 25.29 to 25.07; FBS sacks 2.55 to 2.57, points 26.14 to 26.04; high school sacks 2.34 to 2.34, points 21.40 to 21.59.
 

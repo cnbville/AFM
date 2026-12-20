@@ -180,9 +180,10 @@ impl<'a> Reader<'a> {
         if *p == prog { v.clone() } else { scan(prog) }
     }
 
-    /// What one of your college players is paid: your deals with him.
+    /// What one of your college players is paid as he knows it: your deals
+    /// with him, his old deal while a quiet cut is kept from him.
     pub fn deal(&self, id: u32) -> f64 {
-        crate::world::front_office::college::deal_of(self.w, id).map_or(0.0, |d| d.0 + d.1)
+        crate::world::front_office::quiet_cut::heard(self.w, id).map_or(0.0, |d| d.0 + d.1)
     }
 }
 

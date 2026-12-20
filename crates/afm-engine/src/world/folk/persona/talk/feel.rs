@@ -106,6 +106,7 @@ fn stirs(him: Them, t: &Turn, caught: usize) -> Vec<Stir> {
             How::Doubted if h.hit.item == Item::HisWord => out.push(Stir::Dodged),
             How::Reassured if promise && h.trust > 0.0 => out.push(Stir::Apology),
             How::Reassured | How::Respected if h.trust > 0.0 => out.push(Stir::Respect),
+            how if how.lifting() && h.trust > 0.0 => out.push(Stir::Respect),
             _ => {}
         }
         if promise && matches!(h.hit.how, How::Insulted | How::Stung) {

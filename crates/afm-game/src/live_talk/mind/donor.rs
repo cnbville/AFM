@@ -58,22 +58,7 @@ pub fn frame(w: &World, him: Them, coach_lines: Vec<String>) -> Option<Frame> {
 
 /// Dollars as people say them: "$250,000", "$1.5 million".
 pub fn dollars(x: f64) -> String {
-    let x = x.max(0.0);
-    if x >= 1e6 {
-        let m = format!("{:.1}", x / 1e6);
-        format!("${} million", m.trim_end_matches(".0"))
-    } else {
-        let n = x.round() as u64;
-        let s = n.to_string();
-        let mut out = String::new();
-        for (k, c) in s.chars().enumerate() {
-            if k > 0 && (s.len() - k).is_multiple_of(3) {
-                out.push(',');
-            }
-            out.push(c);
-        }
-        format!("${out}")
-    }
+    afm_engine::numbers::money_said(x.max(0.0))
 }
 
 fn name_of(w: &World, id: u32) -> String {
@@ -237,6 +222,10 @@ pub fn picture(w: &World, him: Them, opening: &[String]) -> Picture {
     // Him and the coach: who the coach is, their history, his notes, the
     // words between them and what he decided before.
     let mut btw = vec![format!("The coach: {}.", cards::coach(w))];
+    let style = cards::coach_style(w, him, "you", "have");
+    if !style.is_empty() {
+        btw.push(format!("How the coach talks: {style}."));
+    }
     btw.extend(between::words(w, him));
     let mm = &w.folk.live.persona.minds;
     let mut notes: Vec<_> = mm.notes.iter().filter(|n| n.with == him).collect();

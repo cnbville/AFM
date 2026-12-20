@@ -831,6 +831,9 @@ pub fn profile(w: &World, id: u32) -> Result<Value, String> {
     // Every move that fits him for your seat (minor bugs 62-63).
     v["moves"] = json!(super::moves::player(w, id));
     v["career_story"] = json!(stories);
+    // What you changed on him by hand in the editor, for the note at the
+    // top of his page (`editor::touched`).
+    v["edited"] = afm_engine::world::editor::touched(w, id);
     v["initials"] = json!(p.name.split_whitespace().filter_map(|s| s.chars().next()).take(2).collect::<String>());
     v["colors"] = match team {
         Some(t) => json!(views::team_colors(w, t)),

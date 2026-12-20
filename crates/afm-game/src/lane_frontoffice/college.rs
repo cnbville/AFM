@@ -36,6 +36,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         "portal_call" => portal_call(game, args),
         "recruit_call" | "recruit_message" => recruit_reach(game, cmd, args),
         "nil_desk" => with(game, nil),
+        "nil_player" => with_args(game, args, nil_player),
         "walkons_desk" => with(game, walk_ons),
         "recruit_chain" => with(game, chain_view),
         "chain_sign" | "chain_decline" | "chain_sign_all" | "chain_back" => chain_act(game, cmd, args),
@@ -60,6 +61,8 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         | "portal_visit_cancel"
         | "keep_talk"
         | "nil_set"
+        | "nil_quiet"
+        | "nil_quiet_off"
         | "nil_term"
         | "nil_usual"
         | "nil_clear"
@@ -270,6 +273,16 @@ fn act(game: &mut Game, cmd: &str, args: &Value) -> Reply {
         "tryout_hold" => walk::hold_tryout(w)?,
         "tryout_keep" => walk::keep(w, id_arg(args)?)?,
         "nil_set" => desk::set_deal(w, id_arg(args)?, money_arg(args, "amount"), money_arg(args, "coll"))?,
+        // A quiet cut (summer start, section 9): next July's deal cut on the
+        // books today, kept from him until his season is over.
+        "nil_quiet" => afm_engine::world::front_office::quiet_cut::plan(
+            w,
+            id_arg(args)?,
+            money_arg(args, "amount"),
+            money_arg(args, "coll"),
+            args.get("myself").and_then(Value::as_bool),
+        )?,
+        "nil_quiet_off" => afm_engine::world::front_office::quiet_cut::take_off(w, id_arg(args)?)?,
         "nil_usual" => {
             let (n, blank) = desk::set_usual_deals(w)?;
             let noun = afm_engine::world::folk::noun;
@@ -2181,7 +2194,31 @@ fn budget_json(w: &World, j: usize) -> Value {
     })
 }
 
+/// One player's row of the NIL desk, for Change NIL on his page: the same
+/// numbers the desk shows him, with the pots' money left and the payday.
+fn nil_player(w: &World, j: usize, args: &Value) -> Reply {
+    let id = id_arg(args)?;
+    let mut x = nil(w, j)?;
+    let row = x["rows"]
+        .as_array()
+        .and_then(|r| r.iter().find(|r| r["id"].as_u64() == Some(id as u64)))
+        .cloned()
+        .ok_or("He isn't on your roster.")?;
+    if row["off"].as_bool() == Some(true) {
+        return Err("He has no eligibility left: no NIL payday comes for him.".into());
+    }
+    Ok(json!({
+        "row": row,
+        "house": x["house"].take(),
+        "era": x["era"].take(),
+        "year": x["year"].take(),
+        "pay_day": x["pay_day"].take(),
+        "budget": x["budget"].take(),
+    }))
+}
+
 fn nil(w: &World, j: usize) -> Reply {
+    use afm_engine::world::front_office::quiet_cut as quiet;
     let reader = views::reader_key(w);
     let d = &w.front_office.college;
     let year = desk::deals_year(w);
@@ -2215,6 +2252,13 @@ fn nil(w: &World, j: usize) -> Reply {
             "through": desk::contract_of(w, p.player.id).map(|c| c.0),
             "guaranteed": desk::contract_of(w, p.player.id).map(|c| c.1),
             "answer": desk::reaction(w, p.player.id, desk::MoneyKind::Deal).map(answer_json),
+            // A quiet cut (summer start, section 9): what he still thinks he
+            // makes, the day he is told and who tells him, or when he heard.
+            "quiet": quiet::any_of(w, p.player.id).map(|q| json!({
+                "was": q.was.0 + q.was.1, "to": q.to.0 + q.to.1, "myself": q.myself,
+                "told": q.heard.map(date_text), "leaked": q.leaked,
+                "on": q.heard.is_none().then(|| date_text(quiet::tell_on(w, j))),
+            })),
             // Last July's pay from the school and the collective, his own
             // brand deals apart (they have their own column).
             "now": p.nil_paid(), "stars": stars_of(p), "left": desk::payroll_seasons(w, p, j),
