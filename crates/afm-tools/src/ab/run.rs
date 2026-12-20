@@ -225,16 +225,6 @@ fn knobs_for(kind: &Kind, end: usize) -> Vec<Knob> {
     }
 }
 
-/// The groups' ranges for the as recruited arms: past one spread from the
-/// typical value on each side (the arms are 1.5 spreads out).
-fn recruit_ranges(v: [f64; 3]) -> [(f64, f64); 2] {
-    let side = |x: f64| {
-        let b = v[1] + (x - v[1]) / 1.5;
-        if x < v[1] { (f64::NEG_INFINITY, b) } else { (b, f64::INFINITY) }
-    };
-    [side(v[0]), side(v[2])]
-}
-
 /// Every arm a test plays (the shared baseline is played once for all).
 pub fn arms(t: &Test, with_mine: bool) -> Vec<Arm> {
     let mk = |label: &str, groups: Vec<(Who, Vec<Knob>)>, mine: bool| Arm { label: label.into(), groups, mine };
@@ -247,9 +237,12 @@ pub fn arms(t: &Test, with_mine: bool) -> Vec<Arm> {
                 v.push(mk(l, vec![(w(), knobs_for(&t.kind, k))], mine));
             }
             if *recruit {
-                let rr = recruit_ranges(*vals);
-                v.push(mk("rec_lo", vec![(w(), vec![Knob::Recruit(*part, rr[0].0, rr[0].1)])], mine));
-                v.push(mk("rec_hi", vec![(w(), vec![Knob::Recruit(*part, rr[1].0, rr[1].1)])], mine));
+                // Each group is a sixth of the generator's men at his
+                // position, level and overall, at the end of the test's low
+                // or high arm (a forty's low arm is the slow end).
+                let up = vals[2] > vals[1];
+                v.push(mk("rec_lo", vec![(w(), vec![Knob::RecruitTail(*part, !up)])], mine));
+                v.push(mk("rec_hi", vec![(w(), vec![Knob::RecruitTail(*part, up)])], mine));
             }
             if let Some(td) = cross {
                 for (k, l) in [(0, "lo"), (2, "hi")] {
