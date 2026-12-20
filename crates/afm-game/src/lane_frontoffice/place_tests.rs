@@ -39,8 +39,19 @@ fn home(name: &str) -> PathBuf {
 /// A tiny world with you at an FBS program and its desk set up, as the
 /// day you take the job: (the world, your program).
 fn college() -> (World, usize) {
+    college_at(false)
+}
+
+/// [`college`] at the first FBS school that takes transfers, when `takes`:
+/// the first FBS school is Air Force, and the service academies take none
+/// (`ncaa::takes_transfers`).
+fn college_at(takes: bool) -> (World, usize) {
     let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, ..Default::default() });
-    let mine = w.programs.iter().position(|p| p.division == Division::FBS).unwrap();
+    let mine = w
+        .programs
+        .iter()
+        .position(|p| p.division == Division::FBS && (!takes || afm_engine::world::ncaa::takes_transfers(p)))
+        .unwrap();
     w.start_career(&you(), Job::College(mine), 7);
     fc::ready(&mut w);
     (w, mine)
@@ -163,7 +174,7 @@ fn a_recruit_reads_the_same_place_on_the_board_and_in_his_file() {
 
 #[test]
 fn a_transfer_reads_the_same_place_on_the_portal_desk_and_in_his_file() {
-    let (mut w, mine) = college();
+    let (mut w, mine) = college_at(true);
     w.add_class_aged(20);
     let q = (0..w.programs.len()).find(|&q| q != mine && w.programs[q].division == Division::FBS).unwrap();
     let year = w.year;
