@@ -2254,6 +2254,14 @@ const POCKET_GIVE: f64 = 0.35;
 /// nflverse 2023-25 four-man rushes from the pocket). Sizes proposed, not
 /// confirmed.
 const ARC_PACE: f64 = 0.15;
+/// How fast an edge's won bull rush walks his blocker back toward the
+/// passer at a full win, yards a second, on top of the pocket's give (the
+/// pass rush weight lane, 2026-12-20): the arc race's pace for the NFL's
+/// typical edge (`ARC_PACE` of his 8.7 yards a second). With it an edge
+/// 42 lb heavier at the same ratings loses as many sacks as real heavier
+/// edges do and the dropbacks without play action are sacked at about
+/// real. Proposed, not confirmed.
+const EDGE_BULL_WALK: f64 = 1.3;
 const ARC_BEND: (f64, f64) = (0.5, 0.8);
 const ARC_PAST: (f64, f64) = (3.0, 2.0);
 
@@ -2262,10 +2270,13 @@ const ARC_PAST: (f64, f64) = (3.0, 2.0);
 /// two gaps and reads the run before he rushes, so he gets off later. His
 /// power rush still reads his mass like every rusher's, so he wins more bull
 /// rushes but gets home less (minor bug 285: real heavier tackles pressure
-/// 0.22 pts less a defense snap per 10 lb at the same draft slot; with this
-/// the engine gives -0.18 pure and -0.24 as recruited, and +0.18 pts of
-/// power wins a rush snap). Proposed, not confirmed.
-const TWO_GAP: f64 = 2.7;
+/// 0.22 pts less a defense snap per 10 lb at the same draft slot, and get
+/// 0.06 pts fewer sacks). Sized 2.7 when that gave -0.18 pure; the lanes
+/// since (the four-man rush's late win, the pocket, the QB under pressure)
+/// made the first step worth more, so 2.7 gave -0.38 and -0.16 (1.7 and 2.6
+/// times real). At 2.2: the pass rush weight lane's numbers in
+/// `docs/match-engine.md`. Proposed, not confirmed.
+const TWO_GAP: f64 = 2.2;
 
 /// The chance a linebacker past the line of scrimmage slips a climbing
 /// blocker, added to the whiff (bug 305: linebackers made 21% of first
@@ -4061,13 +4072,34 @@ impl<'a> Sim<'a> {
                     arc = Some(ARC_PACE * self.agents[d].vmax);
                 }
             }
+            // An edge's bull rush (the pass rush weight lane): as he wins it
+            // he walks his blocker back on top of the pocket's give, at the
+            // share of `EDGE_BULL_WALK` he has won (none at w 0, all of it at
+            // w 1), where the arc race carries only a speed or finesse rep.
+            // It is won with power, so it reads no top speed. Without it a
+            // bull rush won on the edge came at the passer at the inside
+            // rush's 0.8 to 1.3 yards a second from 4 to 5 yards wide, so the move a heavier or stronger edge picks more
+            // got home far less: 30 points more Power Rush cost an edge 0.82
+            // pts of pressures a defense snap, and 42 lb more 1.37 pts (real
+            // flat). A double team or a fooled rusher gets none of it.
+            let walk = if e.pass
+                && !fooled
+                && e.mv == Move::Power
+                && e.helper.is_none()
+                && matches!(self.agents[d].job, Job::Rush { contain, .. } if contain != 0.0)
+                && qb.is_some()
+            {
+                EDGE_BULL_WALK * w.max(0.0)
+            } else {
+                0.0
+            };
             let drive = if let Some(pace) = arc {
                 pace
             } else if e.pass {
                 // Bull rushes collapse the pocket; speed rushes bend the edge.
                 // The set gives ground the same whatever the move (item 22).
                 let power = if e.mv == Move::Power { 1.4 } else { 0.7 };
-                POCKET_GIVE + 0.65 * (w + 1.0) / 2.0 * power
+                POCKET_GIVE + 0.65 * (w + 1.0) / 2.0 * power + walk
             } else {
                 1.6 * w
             };

@@ -67,3 +67,5 @@ As recruited (the generator's men at the same overall) the tackle's pressures ar
 1. Weight in the pass rush: an edge's and a tackle's weight against real pressures and sacks (the reach cut, the burst, the power move's mass), checked on the freak tail at the NFL, FBS and high school.
 2. The value model's weight row against real like for like: real held slopes include the speed real heavier men keep at the same slot; the engine's twin keeps the ratings and slows him. Either compare the engine's "as recruited" row or move the twin's forty by the real slope at his position.
 3. A heavier Mike's job: why the placement takes a heavier linebacker out of coverage at the same ratings.
+
+Lane 1 built 2026-12-20 (Cain's yes the same day): `docs/match-engine.md`, "Weight in the pass rush".
