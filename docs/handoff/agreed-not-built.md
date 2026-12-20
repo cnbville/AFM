@@ -187,7 +187,6 @@ Agreed 2026-12-10 (Cain: "agreed" to items A-C; decisions section 49). Spec `doc
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| PB0 | `bar_check`: the ladder's shares from a world, the bar replayed on real paths, the world's firing tables beside `coach_firings.json` | Not started | Nothing |
 | PB1 | The bar per program, club and school; the ladder by level and era; 40/20 moves; the drift toward the program's means; replayed through history | Not started | PB0 |
 | PB2 | Goodwill, heat and the firing read at every level; the roster read both ways; progress in years 1-3 | Not started | PB1 |
 | PB3 | The boss's preseason goals from the bar, the press, donors and recruits reading the heat, rewards on the bar | Not started | PB2 |
