@@ -2130,7 +2130,7 @@ fn holdover_room(w: &mut World, s: &mut Scene, team: Team) {
                     a.since.to_string(),
                     a.subject.clone().map_or("walk-on coach".into(), |x| format!("teaches {x}")),
                     String::new(),
-                    format!("${} stipend", a.stipend),
+                    format!("{} stipend", crate::numbers::money(a.stipend as f64)),
                 ],
             });
         }
@@ -4582,7 +4582,7 @@ pub(crate) fn check_claims(w: &mut World) {
 }
 
 fn money(v: f64) -> String {
-    if v >= 1e6 { format!("${:.1} million", v / 1e6) } else { format!("${}k", (v / 1e3).round()) }
+    crate::numbers::money_said(v)
 }
 
 /// The takeover's day: the spring check.

@@ -262,21 +262,12 @@ fn word(n: usize) -> String {
 }
 
 fn thousands(n: u32) -> String {
-    let s = n.to_string();
-    let mut out = String::new();
-    for (i, c) in s.chars().enumerate() {
-        if i > 0 && (s.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(c);
-    }
-    out
+    afm_engine::numbers::num(n as i64)
 }
 
 /// Dollars in millions, the minus sign first: "-$14.2M".
 fn millions(x: f64) -> String {
-    let m = x / 1e6;
-    if m < 0.0 { format!("-${:.1}M", -m) } else { format!("${m:.1}M") }
+    afm_engine::numbers::money(x)
 }
 
 fn last_name(full: &str) -> String {

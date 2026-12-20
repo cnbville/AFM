@@ -60,7 +60,7 @@ impl Step {
             Step::Court => "in court".into(),
             Step::Appeal { games } => format!("appealing a {games}-game suspension"),
             Step::Grievance { games } => format!("grievance over a {games}-game team suspension"),
-            Step::FineAppeal { amount } => format!("appealing a ${} fine", super::facts::thousands(amount)),
+            Step::FineAppeal { amount } => format!("appealing a {} fine", crate::numbers::money_full(amount as f64, 0)),
             Step::Closed => "closed".into(),
         }
     }
@@ -327,7 +327,13 @@ fn step(w: &mut World, d: Date) {
             }
             Step::FineAppeal { amount } => {
                 if c.guilty {
-                    (None, Some(format!("{name}'s ${} fine was upheld on appeal.", super::facts::thousands(amount))))
+                    (
+                        None,
+                        Some(format!(
+                            "{name}'s {} fine was upheld on appeal.",
+                            crate::numbers::money_full(amount as f64, 0)
+                        )),
+                    )
                 } else {
                     if let Some(i) = super::person(w, c.id)
                         && let Some(pc) = w.people[i].pro.as_mut()

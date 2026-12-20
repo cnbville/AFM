@@ -3205,15 +3205,7 @@ pub struct HeismanRow {
 
 /// "2,190".
 fn thousands(n: u32) -> String {
-    let s = n.to_string();
-    let mut out = String::new();
-    for (k, c) in s.chars().enumerate() {
-        if k > 0 && (s.len() - k).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(c);
-    }
-    out
+    crate::numbers::num(n as i64)
 }
 
 /// A Heisman candidate as the voters read him.

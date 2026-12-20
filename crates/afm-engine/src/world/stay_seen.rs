@@ -140,12 +140,13 @@ fn sat_down(w: &World, i: usize, talk: Option<Date>) -> bool {
 /// walks every person, so no screen builds it twice while the clock
 /// stands; the world's own steps run only when the clock moves, so what it
 /// holds is fresh but for your own moves since, and those it reads live
-/// (his trust, his mood, your word). The world's own reads build theirs
+/// (his trust, his mood, your word); an editor's edit keys it again
+/// (`World::moment`). The world's own reads build theirs
 /// fresh, so no game ever reads a kept one. The key names the world too
 /// (its place in memory): two worlds open at once on the same seed and
 /// day, as tests running side by side are, never read each other's.
 pub(crate) fn kept_ctx(w: &World, div: Division) -> Arc<Ctx> {
-    type Key = (usize, u32, Date, u16, usize, Option<usize>, Division, u64);
+    type Key = (usize, u32, (i32, u64), u16, usize, Option<usize>, Division, u64);
     static KEPT: Mutex<Option<(Key, Arc<Ctx>)>> = Mutex::new(None);
     let desk = &w.front_office.college;
     let deals = desk.deals.iter().chain(&desk.coll_deals).fold(0xCBF2_9CE4_8422_2325u64, |h, &(id, x)| {
@@ -157,7 +158,8 @@ pub(crate) fn kept_ctx(w: &World, div: Division) -> Arc<Ctx> {
             .wrapping_mul(0x100_0000_01B3)
     });
     let world = std::ptr::from_ref(w) as usize;
-    let key = (world, w.options.seed, w.today, w.played, w.people.len(), super::front_office::program(w), div, deals);
+    let key =
+        (world, w.options.seed, w.moment(), w.played, w.people.len(), super::front_office::program(w), div, deals);
     let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
     if let Some((k, ctx)) = kept.as_ref()
         && *k == key

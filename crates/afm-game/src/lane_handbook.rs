@@ -626,8 +626,7 @@ fn you_line(w: &World) -> (String, String) {
 }
 
 fn money(d: f64) -> String {
-    let (sign, d) = if d < 0.0 { ("-", -d) } else { ("", d) };
-    if d >= 1.0e6 { format!("{sign}${:.1}M", d / 1.0e6) } else { format!("{sign}${:.0}K", d / 1000.0) }
+    afm_engine::numbers::money(d)
 }
 
 fn noun(n: usize, one: &str, many: &str) -> String {

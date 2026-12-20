@@ -58,22 +58,7 @@ pub fn frame(w: &World, him: Them, coach_lines: Vec<String>) -> Option<Frame> {
 
 /// Dollars as people say them: "$250,000", "$1.5 million".
 pub fn dollars(x: f64) -> String {
-    let x = x.max(0.0);
-    if x >= 1e6 {
-        let m = format!("{:.1}", x / 1e6);
-        format!("${} million", m.trim_end_matches(".0"))
-    } else {
-        let n = x.round() as u64;
-        let s = n.to_string();
-        let mut out = String::new();
-        for (k, c) in s.chars().enumerate() {
-            if k > 0 && (s.len() - k).is_multiple_of(3) {
-                out.push(',');
-            }
-            out.push(c);
-        }
-        format!("${out}")
-    }
+    afm_engine::numbers::money_said(x.max(0.0))
 }
 
 fn name_of(w: &World, id: u32) -> String {

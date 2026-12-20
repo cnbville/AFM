@@ -682,7 +682,7 @@ fn counter(w: &mut World, c: usize, role: Role, t: &Terms) -> Option<(f64, f32, 
     }
     let mut words = Vec::new();
     if raised {
-        words.push(format!("a raise to ${}", facts::thousands((pay / 1000.0) as u32) + ",000"));
+        words.push(format!("a raise to {}", crate::numbers::money_said(pay)));
     }
     if let Some(tt) = title {
         w.folk.hiring.titles.push((c, tt));
@@ -865,10 +865,7 @@ pub fn offer(w: &mut World, c: usize, role: Role, mut t: Terms) -> Result<String
         && let super::persona::haggle::Step::Counter(n) = haggle_step(&h, t.salary)
     {
         let name = co.name.clone();
-        let text = format!(
-            "{said}{name} wants more. He'd come for ${} a year.",
-            facts::thousands((n / 1000.0) as u32) + ",000"
-        );
+        let text = format!("{said}{name} wants more. He'd come for {} a year.", crate::numbers::money_said(n));
         let tk = talk_mut(w, c, role);
         tk.haggle = Some((n, h.walk));
         tk.gave = tk.gave.saturating_add(1);
@@ -952,9 +949,9 @@ fn after_no(w: &mut World, c: usize, role: Role, t: &Terms, text: String) -> Str
     tk.named = named.or(tk.named);
     let more = match (named, tk.need) {
         (_, Some(n)) => {
-            format!(" The next offer has to be closer: think ${}.", facts::thousands((n / 1000.0) as u32) + ",000")
+            format!(" The next offer has to be closer: think {}.", crate::numbers::money_said(n))
         }
-        (Some(s), None) => format!(" He'd come for ${} a year.", facts::thousands((s / 1000.0) as u32) + ",000"),
+        (Some(s), None) => format!(" He'd come for {} a year.", crate::numbers::money_said(s)),
         (None, None) => " It isn't about the money.".to_string(),
     };
     let warm = if tk.patience < 0.25 { " His patience is wearing thin." } else { "" };
@@ -1074,12 +1071,12 @@ fn hire_now(w: &mut World, c: usize, role: Role, t: &Terms) -> Result<String, St
         });
     }
     let text = format!(
-        "{} is your new {}: {} year{} at ${} a year.",
+        "{} is your new {}: {} year{} at {} a year.",
         co.name,
         role.name(),
         years,
         if years == 1 { "" } else { "s" },
-        facts::thousands((t.salary / 1000.0) as u32) + ",000"
+        crate::numbers::money_said(t.salary)
     );
     close(w, c, text.clone());
     super::post_mine(w, today, Loudness::Small, false, "people: staff", &text);
@@ -1317,7 +1314,7 @@ pub fn talk_words(w: &World, c: usize) -> Option<String> {
     if t.closed.is_some_and(|d| d.days_to(w.today) >= 45) {
         return None;
     }
-    let money = |x: f64| format!("${}", facts::thousands((x / 1000.0) as u32) + ",000");
+    let money = crate::numbers::money_said;
     let mut v = vec![format!("He asked about {}", money(t.ask))];
     if let Some(n) = t.named {
         v.push(format!("he'd come for {}", money(n)));
