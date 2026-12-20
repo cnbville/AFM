@@ -36,6 +36,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         "portal_call" => portal_call(game, args),
         "recruit_call" | "recruit_message" => recruit_reach(game, cmd, args),
         "nil_desk" => with(game, nil),
+        "nil_player" => with_args(game, args, nil_player),
         "walkons_desk" => with(game, walk_ons),
         "recruit_chain" => with(game, chain_view),
         "chain_sign" | "chain_decline" | "chain_sign_all" | "chain_back" => chain_act(game, cmd, args),
@@ -2191,6 +2192,29 @@ fn budget_json(w: &World, j: usize) -> Value {
         "coll_roster": b.coll_roster, "coll_recruits": b.coll_recruits, "coll_portal": b.coll_portal, "coll_left": b.coll_left,
         "total_text": dollars(b.total), "left_text": dollars(b.left),
     })
+}
+
+/// One player's row of the NIL desk, for Change NIL on his page: the same
+/// numbers the desk shows him, with the pots' money left and the payday.
+fn nil_player(w: &World, j: usize, args: &Value) -> Reply {
+    let id = id_arg(args)?;
+    let mut x = nil(w, j)?;
+    let row = x["rows"]
+        .as_array()
+        .and_then(|r| r.iter().find(|r| r["id"].as_u64() == Some(id as u64)))
+        .cloned()
+        .ok_or("He isn't on your roster.")?;
+    if row["off"].as_bool() == Some(true) {
+        return Err("He has no eligibility left: no NIL payday comes for him.".into());
+    }
+    Ok(json!({
+        "row": row,
+        "house": x["house"].take(),
+        "era": x["era"].take(),
+        "year": x["year"].take(),
+        "pay_day": x["pay_day"].take(),
+        "budget": x["budget"].take(),
+    }))
 }
 
 fn nil(w: &World, j: usize) -> Reply {

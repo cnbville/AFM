@@ -2763,6 +2763,20 @@
   "title": "Weight lane traced: the run side pays weight at real, the cost is the pass rush",
   "tldr": "The value model's Weight lane, traced and stopped."
  },
+ "1234": {
+  "auto": false,
+  "bullets": [
+   "An NFL club, a college, a high school and a club in another league each see only their own screens in the Go to line.",
+   "An assistant no longer gets links to the head coach's desks.",
+   "At a club in another league, Standings opens your league's table instead of an empty page.",
+   "Out of work, the links skip team screens you don't have, and Job market opens your Home."
+  ],
+  "h": "716f48e37713",
+  "look": "the Go to line on Schedule or Game pages at a club in another league.",
+  "players": true,
+  "title": "Go to chips follow your seat",
+  "tldr": "The \"Go to\" links under each screen's title now only offer screens your job actually has."
+ },
  "1235": {
   "auto": false,
   "bullets": [

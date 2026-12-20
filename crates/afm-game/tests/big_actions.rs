@@ -148,6 +148,34 @@ fn a_college_coach_is_asked_first_and_his_lists_undo() {
     let c = asked(&mut g, "nil_clear", json!({}));
     assert!(c["what"].as_str().unwrap().contains("1 Jul"), "{c}");
 
+    // Change NIL on his page (his More menu): the move shows only where the
+    // desk has boxes for him, reads his desk row and sends the desk's nil_set.
+    let (paid, off) = {
+        let w = g.world.as_ref().unwrap();
+        let j = w.seat.unwrap().program.unwrap();
+        let mine = |on: bool| {
+            w.programs[j]
+                .roster
+                .iter()
+                .map(|&i| &w.people[i])
+                .find(|p| p.stage == Stage::College && p.college == Some(j) && fc::on_payroll(w, p, j) == on)
+                .map(|p| p.player.id)
+        };
+        (mine(true).expect("a player on the payroll"), mine(false))
+    };
+    let has = |g: &mut Game, id: u32| {
+        ok(g, "moves", json!({ "id": id })).as_array().unwrap().iter().any(|m| m["k"] == "nil_deal")
+    };
+    assert!(has(&mut g, paid), "Change NIL for a man on the payroll");
+    let row = ok(&mut g, "nil_player", json!({ "id": paid }));
+    assert_eq!(row["row"]["id"].as_u64(), Some(paid as u64), "{row}");
+    assert!(row["budget"]["left"].is_number(), "{row}");
+    if let Some(off) = off {
+        assert!(!has(&mut g, off), "no Change NIL for a man off the payroll");
+        assert!(g.call("nil_player", &json!({ "id": off })).is_err());
+    }
+    assert!(!has(&mut g, a), "no Change NIL for a recruit");
+
     // The screens' reads and plans move nothing: the watch runs on each.
     for (cmd, args) in [
         ("status", json!({})),
@@ -156,6 +184,7 @@ fn a_college_coach_is_asked_first_and_his_lists_undo() {
         ("visits_desk", json!({})),
         ("portal_desk", json!({})),
         ("nil_desk", json!({})),
+        ("nil_player", json!({ "id": man })),
         ("people_staff", json!({})),
         ("people_agenda", json!({})),
         ("inbox", json!({})),

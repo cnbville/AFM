@@ -34,8 +34,8 @@ use crate::{Game, Reply};
 
 pub(crate) mod attrs;
 
-const COMMANDS: [&str; 7] =
-    ["rr_card", "rr_staff", "staff_quality", "staff_member", "coach_ratings", "attr_view", "worth_view"];
+const COMMANDS: [&str; 8] =
+    ["rr_card", "rr_staff", "staff_quality", "staff_member", "coach_ratings", "attr_view", "worth_view", "worth_low"];
 
 pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
     if !COMMANDS.contains(&cmd) {
@@ -68,6 +68,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         })(),
         "attr_view" => attrs::view(w, args),
         "worth_view" => attrs::worth_view(w, args),
+        "worth_low" => attrs::worth_low(w, args),
         "staff_quality" => Ok(quality(w)),
         "staff_member" => (|| {
             let m = sr::member(w, who()?).ok_or("No longer on your staff.")?;
