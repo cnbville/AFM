@@ -4050,17 +4050,6 @@ fn db_blitzer(sim: &mut Sim, s: &Snap, off_n: usize, slots: &[Option<DSlot>]) ->
     sim.rng.weighted(&[(DSlot::NCB, w_n), (DSlot::SS, w_s)])
 }
 
-/// The seconds a linebacker's weight adds to his turn in coverage over his
-/// level's typical linebacker (L2, bug 307); nothing for anyone else.
-fn lb_hips(sim: &Sim, d: usize) -> f64 {
-    let g = sim.player(d);
-    if g.position != crate::positions::Position::LB {
-        return 0.0;
-    }
-    let typ = super::synthetic::typical_body(sim.level, g.position).1;
-    clamp(0.1 * (g.weight - typ) / 10.0, -0.1, 0.15)
-}
-
 /// The flaws and tools in a man-to-man rep by the route's shape
 /// (individual practice), as points on the receiver's route running and
 /// the defender's man coverage: rounds his breaks on outs and comebacks,
@@ -4192,9 +4181,13 @@ fn man_job(sim: &Sim, d: usize, r: usize) -> Job {
         f64::NEG_INFINITY,
         0.75,
     );
-    // A heavy linebacker turns his hips late (L2, bug 307): real ones
-    // allow 0.9 pts more catches per 10 lb at the same draft slot.
-    let lag = lag + lb_hips(sim, d);
+    // His weight is not on his read: a heavier man turns and runs later
+    // through his body alone (`grip`, `cut` and the brake, fit to the
+    // combine's 3-cone and shuttle by weight), as every coverage man does.
+    // A linebacker's weight used to add a tenth of a second here every
+    // 10 lb as well (L2, bug 307), so a heavier Mike paid twice: 0.11
+    // points a game per 10 lb like for like, real 0.01 (the heavy Mike
+    // hips lane, `docs/match-engine.md`).
     let cushion = (da.pos.x - ra.pos.x).max(0.5);
     Job::Man { target: r, cushion, lag }
 }
@@ -9947,8 +9940,7 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
                 let pr_s = 0.6 * ts(Attr::ZoneCoverage) + 0.4 * ts(Attr::PlayRecognition);
                 // The route runner's stem and break against his read
                 // (`zone_stem`): a better one hides the break longer.
-                let lag = clamp(0.3 - 0.004 * (pr_s - 60.0) - ZONE_LAG * (pr - pr_s) + zone_stem(sim, i, r), 0.05, 0.6)
-                    + lb_hips(sim, i);
+                let lag = clamp(0.3 - 0.004 * (pr_s - 60.0) - ZONE_LAG * (pr - pr_s) + zone_stem(sim, i, r), 0.05, 0.6);
                 let n = trail.ticks;
                 let k = ((lag / DT).round() as usize).min(n.saturating_sub(1));
                 let (rp, rv) = if n > 0 { trail.at(n - 1 - k, r) } else { (sim.agents[r].pos, sim.agents[r].vel) };

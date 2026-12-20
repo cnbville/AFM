@@ -1726,6 +1726,11 @@ pub fn stats() -> Vec<Stat> {
         } else {
             Z
         }),
+        play!("def_yds_db", "yards a dropback allowed", Num, |r, c| if dropback(r) && c.my_def(r) && c.on(r) > 0.0 {
+            rc(r.yards, 1.0)
+        } else {
+            Z
+        }),
         play!("def_blitz", "blitz rate a dropback", Pct, |r, c| if dropback(r) && c.my_def(r) && c.on(r) > 0.0 {
             rc(bf(r.blitz), 1.0)
         } else {
