@@ -2122,7 +2122,8 @@ pub(crate) fn fifth_year_options(w: &mut World, d: Date) {
             let k = c.contract.as_ref()?;
             (k.kind == money::Kind::Rookie
                 && k.option.is_none()
-                && c.draft.is_some_and(|x| x.1 == 1 && x.0 == year - 3))
+                && c.draft.is_some_and(|x| x.1 == 1)
+                && c.deal_from() == Some(year - 3))
             .then_some((c.team?, i))
         })
         .collect();
@@ -2185,7 +2186,7 @@ pub(crate) fn option_price(w: &World, i: usize) -> f64 {
         // salaries; otherwise the 3rd to 25th. Every Pro Bowl counts here
         // (the CBA counts original-ballot ones).
         let played = p.pro.as_ref().is_some_and(|c| {
-            let from = c.draft.map_or(year - 2, |d| d.0);
+            let from = c.deal_from().unwrap_or(year - 2);
             let per = 64.0 * w.rules.nfl_games as f64;
             let shares: Vec<f64> = c
                 .seasons
@@ -2306,7 +2307,7 @@ pub(crate) fn extension_talks(w: &mut World, d: Date, deadline: bool) {
             why,
             fo::report::Door::to("fo_expiring", "Take contracts back for the next one"),
         );
-        let rookie = w.people[i].pro.as_ref().unwrap().draft.is_some_and(|x| x.0 >= year - 4);
+        let rookie = w.people[i].pro.as_ref().unwrap().deal_from().is_some_and(|y| y >= year - 4);
         let my = w.market.year_mut(year);
         if rookie {
             my.rookie_extensions += 1

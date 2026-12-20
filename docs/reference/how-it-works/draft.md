@@ -1,6 +1,6 @@
 # The NFL draft: how it works today
 
-Checked against main at 7933e49 with update 3 lane 7 on 2026-10-28, the hunt (next update lane 11) on 2026-10-30, L12's league fixes (minor bugs 97, 134) on dd2ece1 on 2026-10-30, and the pick times (minor bug 159) on 2026-10-31. The six-part day (player immersion I1) checked on 2026-11-05, before it merged to main. Early entry (the early entrants lane) checked on 2026-11-14. The CFL's scouts and drafts (SK77) checked over main 24d6db0 on 2026-11-15, before it merged. Live talks lane N5e (a leak told to one GM, your staff's smoke read, the rush's word of you) checked over main 149d810 on 2026-11-15, before it merged. Scheme fit on every board checked over main fe1a33e on 2026-11-15, before it merged. Role grading and the club's own candidates checked over main fe1a33e on 2026-11-15, before it merged. The one franchise chance (realism audit item 4) checked over main bbd4a30 on 2026-11-25, before it merged. The desks' draft grades and the look back three years on (developer's loop lane DL10) built over main 421159c on 2026-12-06, before it merged. The coaches' calls in the draft's needs (logic lane L4) built over main b745c35 on 2026-12-10, before it merged.
+Checked against main at 7933e49 with update 3 lane 7 on 2026-10-28, the hunt (next update lane 11) on 2026-10-30, L12's league fixes (minor bugs 97, 134) on dd2ece1 on 2026-10-30, and the pick times (minor bug 159) on 2026-10-31. The six-part day (player immersion I1) checked on 2026-11-05, before it merged to main. Early entry (the early entrants lane) checked on 2026-11-14. The CFL's scouts and drafts (SK77) checked over main 24d6db0 on 2026-11-15, before it merged. Live talks lane N5e (a leak told to one GM, your staff's smoke read, the rush's word of you) checked over main 149d810 on 2026-11-15, before it merged. Scheme fit on every board checked over main fe1a33e on 2026-11-15, before it merged. Role grading and the club's own candidates checked over main fe1a33e on 2026-11-15, before it merged. The one franchise chance (realism audit item 4) checked over main bbd4a30 on 2026-11-25, before it merged. The desks' draft grades and the look back three years on (developer's loop lane DL10) built over main 421159c on 2026-12-06, before it merged. The coaches' calls in the draft's needs (logic lane L4) built over main b745c35 on 2026-12-10, before it merged. Academy graduates who serve before they play (`ncaa::active_first`, `reserve_places`, `service_wait`; `recruiting::service_years`, `SERVICE_WAIT_COST`) built over main d2a92f2 on 2026-12-20, before it merged.
 
 ## Quick answers
 
@@ -16,6 +16,7 @@ Checked against main at 7933e49 with update 3 lane 7 on 2026-10-28, the hunt (ne
 - Do freak athletes go early? Yes: +2.0 grade points per full Dynamic Link once he has tested (1.0 on film) (`world/pro/scouts.rs`, `read`, `DRAFT_GIFT`).
 - Do small-school players get marked down? Yes: FCS -1, D2/JUCO -5, NAIA -6, D3 -7 grade points, and film reads 1.2× or 1.5× noisier (`world/pro/scouts.rs`, `competition_discount`, `read`).
 - Do red flags cost picks? -4 per suspension, -8 per dismissal in every grade; character worry costs up to a few more; very bad reads go on the do-not-draft list (`career.rs`, `PIPELINE.red_flag_discount`; `scouts.rs`, `board_from`).
+- Do service academy players go straight to the pros? Only when the rule of their draft year lets them. Otherwise a drafted graduate serves his active duty first while the club holds his rights, and clubs mark him down for the wait. See "Academy graduates" (`world/ncaa.rs`, `active_first`, `reserve_places`; `world/recruiting.rs`, `service_years`).
 - Who declares early? Each underclassman weighs the round he hears against his age, his degree, his family's need, the NIL pay he would give up, his position, a new head coach and his make-up, each a term on the log-odds of going; the mid-December advisory grade redraws it (`world/early_entry.rs`, `lean`; `world/recruiting.rs`, `draft_reads`, `advisory_grades`). See "The December read and declaring".
 - Are there draft-day trades? Yes, priced on each GM's chart (classic Jimmy Johnson or a flatter surplus chart), with a later pick this year or next year's (`world/pro/scouts.rs`, `trade_on_clock`; `world/pro/trades.rs`, `chart`).
 - How does the undrafted rush work? Each club calls the best left on its board (grade 50+) with a bonus pool; each player picks the best path to the 53 (`world/pro/scouts.rs`, `rush`).
@@ -187,6 +188,25 @@ Checked against main at 7933e49 with update 3 lane 7 on 2026-10-28, the hunt (ne
 - Round by percentile of that value: top 5% round 3, 10% round 4, 15% round 5, 25% round 6, 35% round 7; below, nothing.
 - Each gain cancels a loss of the same round (else a loss in a later round, else the latest loss in an earlier round). A club gets a pick for each loss left, at most four; the league keeps the best 32; short of 32, supplemental 7ths go in draft order.
 - Diversity picks (from 2021 drafts): a minority assistant hired away as a head coach (from 2020) earns his old club a pick in each of the next two drafts: round 3 if he was there more than two offseasons, else round 3, 4 or 5 by the club's place in the draft order (first third, middle, last) (`award_comp_picks`, `note_diversity_hire`).
+
+## Academy graduates
+
+A graduate of Army, Navy or Air Force is commissioned on graduating and owes five years of active duty (`ncaa::SERVICE_YEARS`). Whether he can play first depends on the rule of his draft year (`ncaa::active_first`, `reserve_places`, `service_wait`; sizes proposed, not confirmed):
+
+- Through the 2004 draft he serves his full five years first.
+- From 2005 (the Alternative Service Option, then the 2008 rule) he serves two years, then may move to the reserve and play.
+- In 2016 (the Defense Department's May 2016 policy, Keenan Reynolds' year) and in 2020-2022 (the November 2019 memorandum's deferral) he goes straight to the pros.
+- In 2017-2019 and 2023-2024 two years again (the April 2017 rescission, the FY2023 defense act).
+- From 2025 the defense acts' reserve route: up to 3 graduates an academy in 2025 and 5 a year from 2026 go straight to the Selected Reserve and play. The places go to his academy's men in the order they sign, picks first, then undrafted signings. Past the cap he serves two years. The real cap counts every sport, and the world plays only football, so football has all of it. The House's FY2027 bill would lift the cap; it isn't law in the world.
+
+What it does:
+
+- No academy underclassman declares early (`early_entry::lean`, `Why::Service`): past his second year a cadet who leaves owes his service or his schooling's cost. No academy man enters the supplemental draft (`scouting/supp.rs`, `eligible`).
+- On draft day every club's value of a man who would serve takes 4 board points off for each year he waits (`recruiting::SERVICE_WAIT_COST`, in `draft_value`; proposed, not confirmed), so two years cost him about two rounds and five years nearly the whole draft. The pick's reason says he owes the years, and he joins no depth chart yet.
+- A drafted man who serves goes to `Stage::Away` with `AwayKind::Service` until the summer his active years end; the club holds his rights (`eligibility::Rights`: club, draft year, round, pick). His screens read "Serving" and "the X hold his rights". He ages and rusts like any man away (`season.rs`, `Stage::Away`).
+- At the summer roads the year his service ends (`eligibility::summer_roads`, `service_done`) he signs his rookie deal with the club that held his rights at his pick's slot in that year's scale (`pro::join_after_service`). The draft stays on his record as it was; his deal's clock (the fifth-year option, rookie extensions) runs from the year he signed (`ProCareer::served`, `deal_from`). If the club is gone he comes as a free agent.
+- In the rush no club calls an academy man who would serve first. One graded 50 or more publicly (`SERVICE_FA_GRADE`) serves and, if he is 26 or younger when he is done (`SERVICE_FA_AGE`), comes to the league as a free agent (Brett Toth's road); the rest leave football at graduation.
+- The calendar log counts the drafted men who serve and those who come back (`service_picks`, `service_returns`).
 
 ## The supplemental draft
 

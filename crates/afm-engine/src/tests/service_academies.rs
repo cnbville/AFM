@@ -153,3 +153,94 @@ fn recruits_weigh_the_service_years_after_an_academy() {
     let navy = &w.programs[find(&w, "Navy")];
     assert!(ncaa::no_aid_words(navy, 2026).unwrap().contains("5 years of service"));
 }
+
+/// A new college player at `prog`, his own person in the world.
+fn cadet(w: &mut World, prog: usize) -> usize {
+    let mut p = w.people[0].clone();
+    p.stage = Stage::College;
+    p.college = Some(prog);
+    p.pro = None;
+    p.player.id = w.people.iter().map(|q| q.player.id).max().unwrap_or(0) + 1;
+    w.people.push(p);
+    w.people.len() - 1
+}
+
+/// The academy graduate's road to the pros by the rule of each draft: his
+/// full five years through 2004, two years from 2005, straight in 2016 and
+/// 2020-22, two again in 2023-24, and from 2025 the defense acts' reserve
+/// route with three places an academy, then five.
+#[test]
+fn academy_graduates_serve_by_the_rule_of_their_draft() {
+    assert_eq!(ncaa::active_first(2000), ncaa::SERVICE_YEARS);
+    for y in [2005, 2010, 2017, 2019, 2023, 2024] {
+        assert_eq!(ncaa::service_wait(y, 0), 2, "{y}");
+    }
+    for y in [2016, 2020, 2021, 2022] {
+        assert_eq!(ncaa::service_wait(y, 9), 0, "{y}");
+    }
+    assert_eq!((ncaa::service_wait(2025, 2), ncaa::service_wait(2025, 3)), (0, 2));
+    assert_eq!((ncaa::service_wait(2027, 4), ncaa::service_wait(2027, 5)), (0, 2));
+}
+
+/// No cadet leaves early for the draft: only a graduate is commissioned.
+#[test]
+fn academy_underclassmen_never_declare_early() {
+    let mut w = empty();
+    let navy = find(&w, "Navy");
+    let i = cadet(&mut w, navy);
+    let lean = crate::world::early_entry::lean(&w, &w.people[i], 1.0, w.year + 1);
+    assert_eq!(lean.chance, 0.0);
+}
+
+/// A drafted academy graduate who served comes back to the club that held
+/// his rights and signs his rookie deal there; the draft stays as it was,
+/// and his deal's clock starts the year he signs.
+#[test]
+fn a_drafted_officer_signs_with_his_club_when_his_service_ends() {
+    use crate::world::eligibility::{Away, AwayKind, Rights};
+    let mut w = empty();
+    let army = find(&w, "Army");
+    let t = (0..w.clubs.len()).find(|&t| crate::world::franchise::active_in(&w, t, w.year)).unwrap();
+    let i = cadet(&mut w, army);
+    let year = w.year;
+    let p = &mut w.people[i];
+    p.stage = Stage::Away;
+    let rights = Rights { club: t as u16, year: (year - 2) as i16, round: 4, pick: 120 };
+    p.roads.away = Some(Away { kind: AwayKind::Service, until: year as i16, program: None, rights: Some(rights) });
+    crate::world::eligibility::summer_roads(&mut w);
+    let p = &w.people[i];
+    assert_eq!(p.stage, Stage::Pro);
+    let c = p.pro.as_ref().expect("a pro career");
+    assert_eq!(c.team, Some(t));
+    assert_eq!(c.draft, Some((year - 2, 4, 120, t)));
+    assert_eq!(c.deal_from(), Some(year));
+    assert!(w.clubs[t].roster.contains(&i));
+    // One nobody drafted comes to the street if he is young enough.
+    let j = cadet(&mut w, army);
+    let q = &mut w.people[j];
+    q.stage = Stage::Away;
+    q.player.age = 24;
+    q.player.history.clear();
+    q.roads.away = Some(Away { kind: AwayKind::Service, until: year as i16, program: None, rights: None });
+    crate::world::eligibility::summer_roads(&mut w);
+    let q = &w.people[j];
+    assert_eq!(q.stage, Stage::Pro);
+    assert!(q.pro.as_ref().is_some_and(|c| c.team.is_none()));
+}
+
+/// A club takes points off an academy graduate's value for each year he
+/// would serve, and the reserve places go in pick order.
+#[test]
+fn reserve_places_go_in_pick_order() {
+    let mut w = empty();
+    let navy = find(&w, "Navy");
+    let men: Vec<usize> = (0..6).map(|_| cadet(&mut w, navy)).collect();
+    let last = men[5];
+    let years = crate::world::ncaa::service_years(&w, men[..5].iter().copied(), last, 2027);
+    assert_eq!(years, 2, "the sixth Navy man in 2027 serves first");
+    let years = crate::world::ncaa::service_years(&w, men[..4].iter().copied(), last, 2027);
+    assert_eq!(years, 0, "the fifth takes the last place");
+    let ohio = find(&w, "Ohio State");
+    let other = cadet(&mut w, ohio);
+    assert_eq!(crate::world::ncaa::service_years(&w, men.iter().copied(), other, 2024), 0);
+}

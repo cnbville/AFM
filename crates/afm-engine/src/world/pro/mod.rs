@@ -218,6 +218,15 @@ pub struct ProCareer {
     /// his winning goal), until he signs again.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub help_owed: Option<(i32, f32)>,
+    /// Years an academy graduate served between his draft and his rookie
+    /// deal (`ncaa::active_first`): his deal's clock (the fifth-year
+    /// option, rookie extensions) runs from the draft year plus these.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub served: u8,
+}
+
+fn is_zero(n: &u8) -> bool {
+    *n == 0
 }
 
 fn unset(d: &crate::calendar::Date) -> bool {
@@ -269,7 +278,14 @@ impl ProCareer {
             case: None,
             role_from: crate::calendar::Date(0),
             help_owed: None,
+            served: 0,
         }
+    }
+
+    /// The league year his rookie deal began: his draft year, after any
+    /// active duty he served first (`served`).
+    pub fn deal_from(&self) -> Option<i32> {
+        self.draft.map(|d| d.0 + i32::from(self.served))
     }
 
     /// On a team's books: the roster, practice squad or reserve lists.
@@ -977,6 +993,32 @@ pub(crate) fn join_drafted(w: &mut World, i: usize, t: usize, year: i32, pick: u
     if w.logging() {
         w.log_why(crate::world::wlog::why::transaction(w, i, "drafted", &format!("round {round}, pick {pick}")));
     }
+}
+
+/// An academy graduate done with his active duty signs his rookie deal with
+/// the club that drafted him and held his rights (`eligibility::Rights`),
+/// at his pick's slot in this year's scale; the draft stays on his record as
+/// it was. If the club is gone he is a free agent.
+pub(crate) fn join_after_service(w: &mut World, i: usize, r: super::eligibility::Rights) {
+    let year = w.year;
+    let t = r.club as usize;
+    if t < w.clubs.len() && super::franchise::active_in(w, t, year) {
+        join_drafted(w, i, t, year, u32::from(r.pick), u32::from(r.round));
+        let c = w.people[i].pro.as_mut().unwrap();
+        c.draft = Some((i32::from(r.year), u32::from(r.round), u32::from(r.pick), t));
+        c.served = (year - i32::from(r.year)).clamp(0, 255) as u8;
+    } else {
+        join_street(w, i);
+    }
+}
+
+/// A man coming to the league with no club: the street pool, where the
+/// market's weekly signings read him like any free agent.
+pub(crate) fn join_street(w: &mut World, i: usize) {
+    let year = w.year;
+    w.people[i].pro = Some(Box::new(ProCareer::new(None, Status::FreeAgent, year)));
+    w.kept.note_pro(i);
+    market::sign_agent(w, i);
 }
 
 /// An undrafted player's team in the rush: the team where he has the

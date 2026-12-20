@@ -65,6 +65,8 @@ pub const COVID_SEASON: i32 = 2020;
 pub enum AwayKind {
     Mission,
     Military,
+    /// An academy graduate's active duty before the pros (`ncaa::active_first`).
+    Service,
 }
 
 impl AwayKind {
@@ -72,6 +74,7 @@ impl AwayKind {
         match self {
             AwayKind::Mission => "a church mission",
             AwayKind::Military => "military service",
+            AwayKind::Service => "his active duty as an officer",
         }
     }
 }
@@ -86,6 +89,21 @@ pub struct Away {
     pub until: i16,
     /// The program holding his place (index into the world's programs).
     pub program: Option<u16>,
+    /// An academy graduate's NFL rights while he serves: the club that
+    /// drafted him holds them on its reserve/military list until his
+    /// active years are done.
+    #[serde(default)]
+    pub rights: Option<Rights>,
+}
+
+/// The NFL club holding a drafted academy graduate's rights while he serves,
+/// and the pick it spent on him.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Rights {
+    pub club: u16,
+    pub year: i16,
+    pub round: u8,
+    pub pick: u16,
 }
 
 /// A player's road through college: what moved his clock and why. Every
@@ -327,6 +345,7 @@ pub(crate) fn summer_roads(w: &mut super::World) {
     let today = w.today;
     // Coming home first: a held place becomes a signing, so enrolment takes him in.
     let mut walkers: Vec<usize> = Vec::new();
+    let mut officers: Vec<(usize, Option<Rights>)> = Vec::new();
     for (i, p) in w.people.iter_mut().enumerate() {
         if p.stage != Stage::Away {
             continue;
@@ -339,6 +358,12 @@ pub(crate) fn summer_roads(w: &mut super::World) {
             continue;
         }
         p.roads.away = None;
+        // An academy graduate done with his active years goes to the pros
+        // (`ncaa::active_first`), not back to college.
+        if a.kind == AwayKind::Service {
+            officers.push((i, a.rights));
+            continue;
+        }
         w.log.returned += 1;
         let age = p.row_age();
         match a.program.map(|c| c as usize).filter(|&c| w.programs[c].plays(year)) {
@@ -361,6 +386,9 @@ pub(crate) fn summer_roads(w: &mut super::World) {
                 walkers.push(i);
             }
         }
+    }
+    for (i, rights) in officers {
+        service_done(w, i, rights);
     }
     // Home without a place: he walks on at the best program in his home
     // state where he would make the two-deep's back half, as a 21- to
@@ -450,8 +478,12 @@ pub(crate) fn summer_roads(w: &mut super::World) {
         p.cal.signed = None;
         p.college = None;
         p.roads.away_years = p.roads.away_years.saturating_add(2);
-        p.roads.away =
-            Some(Away { kind: AwayKind::Mission, until: (year + 2) as i16, program: program.map(|c| c as u16) });
+        p.roads.away = Some(Away {
+            kind: AwayKind::Mission,
+            until: (year + 2) as i16,
+            program: program.map(|c| c as u16),
+            rights: None,
+        });
         w.log.missions += 1;
         let age = p.row_age();
         let name = program.map_or("", |c| w.programs[c].real_name.as_str());
@@ -472,13 +504,15 @@ pub(crate) fn summer_roads(w: &mut super::World) {
             // A Latter-day Saint nobody signed can still serve and walk on after.
             p.stage = Stage::Away;
             p.roads.away_years = p.roads.away_years.saturating_add(2);
-            p.roads.away = Some(Away { kind: AwayKind::Mission, until: (year + 2) as i16, program: None });
+            p.roads.away =
+                Some(Away { kind: AwayKind::Mission, until: (year + 2) as i16, program: None, rights: None });
             w.log.missions += 1;
             p.note(format!("Left at {age} on a two-year church mission, meaning to walk on when he got home."));
         } else if u < ENLIST * VETERAN_RETURNS {
             p.stage = Stage::Away;
             p.roads.away_years = p.roads.away_years.saturating_add(4);
-            p.roads.away = Some(Away { kind: AwayKind::Military, until: (year + 4) as i16, program: None });
+            p.roads.away =
+                Some(Away { kind: AwayKind::Military, until: (year + 4) as i16, program: None, rights: None });
             w.log.enlisted += 1;
             p.note(format!("Enlisted at {age} for a four-year term, meaning to play again after it."));
         } else if u < ENLIST {
@@ -486,6 +520,52 @@ pub(crate) fn summer_roads(w: &mut super::World) {
         }
     }
     w.rebuild_rosters();
+}
+
+/// The oldest an academy graduate done with his service tries the league
+/// as a free agent with no club holding his rights: a man past it has been
+/// away from the game too long for a club to look (proposed, not
+/// confirmed).
+const SERVICE_FA_AGE: u32 = 26;
+
+/// An academy graduate's active duty is done, at the summer roads: a man
+/// whose rights a club held signs his rookie deal with it on the reserve
+/// route; one nobody drafted tries the league as a free agent if he is
+/// young enough, or leaves football.
+fn service_done(w: &mut super::World, i: usize, rights: Option<Rights>) {
+    let age = w.people[i].row_age();
+    match rights {
+        Some(r) => {
+            super::pro::join_after_service(w, i, r);
+            let p = &mut w.people[i];
+            p.stage = Stage::Pro;
+            w.log.service_returns += 1;
+            let note = match p.pro.as_ref().and_then(|c| c.team) {
+                Some(t) => format!(
+                    "Done with his active duty at {age}, he moved to the reserve and signed his rookie deal with the {}, who had held his rights since {}.",
+                    w.nfl[t].name, r.year
+                ),
+                None => format!(
+                    "Done with his active duty at {age}, he moved to the reserve; the club that drafted him was gone, so he came to the league a free agent."
+                ),
+            };
+            w.people[i].note(note);
+        }
+        None if age <= SERVICE_FA_AGE => {
+            super::pro::join_street(w, i);
+            let p = &mut w.people[i];
+            p.stage = Stage::Pro;
+            w.log.service_returns += 1;
+            p.note(format!(
+                "Done with his active duty at {age}, he moved to the reserve and came to the league a free agent."
+            ));
+        }
+        None => {
+            let p = &mut w.people[i];
+            p.stage = Stage::Done;
+            p.note(format!("Done with his active duty at {age}, he stayed out of football."));
+        }
+    }
 }
 
 /// The morning `season` was counted against everyone's eligibility, once

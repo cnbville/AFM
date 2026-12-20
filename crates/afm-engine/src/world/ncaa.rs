@@ -69,6 +69,67 @@ pub fn pro_door(season: i32) -> f64 {
     }
 }
 
+/// Years of active duty an academy graduate who goes to the pros serves
+/// first, by the rule of his draft year, when no straight place to the
+/// reserve is open to him (`reserve_places`). Through the 2004 draft he
+/// owed his full five years. The 2005 Alternative Service Option let him
+/// go to the reserve after two, and two years stayed the rule after the
+/// 2008 reversal. The May 2016 policy let the class of 2016 go straight
+/// (Keenan Reynolds), until the April 2017 rescission put the two years
+/// back. The November 2019 memorandum's deferral sent the classes of 2020
+/// to 2022 straight on, until the FY2023 defense act (December 2022) put
+/// the two years back for the class of 2023. Sizes proposed, not
+/// confirmed.
+pub fn active_first(draft_year: i32) -> u8 {
+    match draft_year {
+        y if y <= 2004 => SERVICE_YEARS,
+        2016 | 2020..=2022 => 0,
+        _ => 2,
+    }
+}
+
+/// How many of an academy's graduates a year may go straight to the
+/// Selected Reserve to play pro sports, or None where no such route is
+/// written: the FY2025 defense act (December 2024, section 557) let the
+/// Secretary send up to three a year from each academy, and the FY2026 act
+/// (December 2025) up to five, with the full service owed when the sports
+/// career ends (CRS IN12718, July 2026). The cap counts every sport; the
+/// world plays only football, so football has all of it. The House's FY2027
+/// bill would lift the cap; until it is law the five stand.
+pub fn reserve_places(draft_year: i32) -> Option<u8> {
+    match draft_year {
+        2025 => Some(3),
+        y if y >= 2026 => Some(5),
+        _ => None,
+    }
+}
+
+/// Years an academy graduate signing a pro contract in `draft_year` serves
+/// before he plays, once `taken` men from his academy have already signed
+/// this year: none while a reserve place is open, else the year's rule.
+pub fn service_wait(draft_year: i32, taken: usize) -> u8 {
+    match reserve_places(draft_year) {
+        Some(n) if taken < n as usize => 0,
+        _ => active_first(draft_year),
+    }
+}
+
+/// The service academy a draft prospect played at, if he is a graduate of
+/// one (`service_academy`).
+pub fn academy_of(w: &World, i: usize) -> Option<usize> {
+    w.people[i].college.filter(|&c| service_academy(&w.programs[c]))
+}
+
+/// Years an academy graduate serves before he plays if he signs now, with
+/// `signed` this year's pro signings so far (each a man's index): the
+/// reserve places go to his academy's men in the order they sign
+/// (`service_wait`). 0 for everyone else.
+pub fn service_years(w: &World, signed: impl Iterator<Item = usize>, i: usize, draft_year: i32) -> u8 {
+    let Some(c) = academy_of(w, i) else { return 0 };
+    let taken = signed.filter(|&j| j != i && academy_of(w, j) == Some(c)).count();
+    service_wait(draft_year, taken)
+}
+
 /// Whether a program takes a player who has played college football
 /// somewhere else: a four-year transfer or a junior college mover. Every
 /// school does but the service academies (`service_academy`). An academy

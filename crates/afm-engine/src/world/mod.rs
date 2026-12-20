@@ -1509,6 +1509,12 @@ pub struct CalendarLog {
     pub enlisted: u32,
     #[serde(default)]
     pub returned: u32,
+    /// Academy graduates drafted who serve before they play, and those who
+    /// came back from it to the pros (`ncaa::active_first`).
+    #[serde(default)]
+    pub service_picks: u32,
+    #[serde(default)]
+    pub service_returns: u32,
     #[serde(default)]
     pub moved_up_far: u32,
     /// College players through the year's development step, and those in
