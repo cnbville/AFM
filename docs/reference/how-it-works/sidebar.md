@@ -4,7 +4,6 @@ Checked against main at 3033800 on 2026-12-02 (lane N1 of the seed 402 sanity ch
 
 Your life added as Your career's second tab (coach life lane CS1) over main 0813060 on 2026-12-08, before it merged.
 
-Go to chips that follow your seat (UI lane L6) added over main a5500a1 on 2026-12-20, before it merged.
 
 ## Quick answers
 
@@ -71,6 +70,8 @@ Cain agreed on 2026-12-01 that out of work is a seat of its own with a short lis
 - Home reads Job market out of work, since that is what it shows; the Job market line in World is for a coach with a job.
 
 ## The Go to chips follow your seat
+
+Added over main a5500a1 on 2026-12-20 (UI lane L6), before it merged.
 
 - Each page's "Go to" line is a hand list (`GOTO` in `core.js`, and each screen's own line), but every chip asks the sidebar's table whether your seat has its screen before it draws (`gotoLine` through `navChip`, `nav.js`). Before (UI lane L6, 2026-12-20) every chip drew, so an NFL club's pages offered college desks' links, another league's club got a Standings chip that opened an empty page and out of work saw chips to a team's pages.
 - A seat has a line's screen when the line shows in its sidebar, the line's `seats`, `out` and `when` read as the sidebar reads them (`navHas`); a line a host draws as a tab counts. A tab's screen: when a host draws it for the seat (its part's `seats`). A page: at the seats its row lists, at every seat when it lists none. A screen with no row is left to its page.
