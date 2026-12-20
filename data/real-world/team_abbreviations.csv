@@ -1,0 +1,723 @@
+kind,name,abbreviation,source_url
+college,Air Force,AFA,https://www.espn.com/college-football/standings/_/group/80
+college,Akron,AKR,https://www.espn.com/college-football/standings/_/group/80
+college,Alabama,ALA,https://www.espn.com/college-football/standings/_/group/80
+college,Appalachian State,APP,https://www.espn.com/college-football/standings/_/group/80
+college,Arizona,ARIZ,https://www.espn.com/college-football/standings/_/group/80
+college,Arizona State,ASU,https://www.espn.com/college-football/standings/_/group/80
+college,Arkansas,ARK,https://www.espn.com/college-football/standings/_/group/80
+college,Arkansas State,ARST,https://www.espn.com/college-football/standings/_/group/80
+college,Army,ARMY,https://www.espn.com/college-football/standings/_/group/80
+college,Auburn,AUB,https://www.espn.com/college-football/standings/_/group/80
+college,Ball State,BALL,https://www.espn.com/college-football/standings/_/group/80
+college,Baylor,BAY,https://www.espn.com/college-football/standings/_/group/80
+college,Boise State,BOIS,https://www.espn.com/college-football/standings/_/group/80
+college,Boston College,BC,https://www.espn.com/college-football/standings/_/group/80
+college,Bowling Green,BGSU,https://www.espn.com/college-football/standings/_/group/80
+college,Buffalo,BUFF,https://www.espn.com/college-football/standings/_/group/80
+college,BYU,BYU,https://www.espn.com/college-football/standings/_/group/80
+college,California,CAL,https://www.espn.com/college-football/standings/_/group/80
+college,Central Michigan,CMU,https://www.espn.com/college-football/standings/_/group/80
+college,Charlotte,CLT,https://www.espn.com/college-football/standings/_/group/80
+college,Cincinnati,CIN,https://www.espn.com/college-football/standings/_/group/80
+college,Clemson,CLEM,https://www.espn.com/college-football/standings/_/group/80
+college,Coastal Carolina,CCU,https://www.espn.com/college-football/standings/_/group/80
+college,Colorado,COLO,https://www.espn.com/college-football/standings/_/group/80
+college,Colorado State,CSU,https://www.espn.com/college-football/standings/_/group/80
+college,Delaware,DEL,https://www.espn.com/college-football/standings/_/group/80
+college,Duke,DUKE,https://www.espn.com/college-football/standings/_/group/80
+college,East Carolina,ECU,https://www.espn.com/college-football/standings/_/group/80
+college,Eastern Michigan,EMU,https://www.espn.com/college-football/standings/_/group/80
+college,Florida Atlantic,FAU,https://www.espn.com/college-football/standings/_/group/80
+college,FIU,FIU,https://www.espn.com/college-football/standings/_/group/80
+college,Florida,FLA,https://www.espn.com/college-football/standings/_/group/80
+college,Florida State,FSU,https://www.espn.com/college-football/standings/_/group/80
+college,Fresno State,FRES,https://www.espn.com/college-football/standings/_/group/80
+college,Georgia,UGA,https://www.espn.com/college-football/standings/_/group/80
+college,Georgia Southern,GASO,https://www.espn.com/college-football/standings/_/group/80
+college,Georgia State,GAST,https://www.espn.com/college-football/standings/_/group/80
+college,Georgia Tech,GT,https://www.espn.com/college-football/standings/_/group/80
+college,Hawaii,HAW,https://www.espn.com/college-football/standings/_/group/80
+college,Houston,HOU,https://www.espn.com/college-football/standings/_/group/80
+college,Illinois,ILL,https://www.espn.com/college-football/standings/_/group/80
+college,Indiana,IU,https://www.espn.com/college-football/standings/_/group/80
+college,Iowa,IOWA,https://www.espn.com/college-football/standings/_/group/80
+college,Iowa State,ISU,https://www.espn.com/college-football/standings/_/group/80
+college,Jacksonville State,JXST,https://www.espn.com/college-football/standings/_/group/80
+college,James Madison,JMU,https://www.espn.com/college-football/standings/_/group/80
+college,Kansas,KU,https://www.espn.com/college-football/standings/_/group/80
+college,Kansas State,KSU,https://www.espn.com/college-football/standings/_/group/80
+college,Kennesaw State,KENN,https://www.espn.com/college-football/standings/_/group/80
+college,Kent State,KENT,https://www.espn.com/college-football/standings/_/group/80
+college,Kentucky,UK,https://www.espn.com/college-football/standings/_/group/80
+college,Liberty,LIB,https://www.espn.com/college-football/standings/_/group/80
+college,Louisiana,UL,https://www.espn.com/college-football/standings/_/group/80
+college,Louisiana Tech,LT,https://www.espn.com/college-football/standings/_/group/80
+college,Louisville,LOU,https://www.espn.com/college-football/standings/_/group/80
+college,LSU,LSU,https://www.espn.com/college-football/standings/_/group/80
+college,Marshall,MRSH,https://www.espn.com/college-football/standings/_/group/80
+college,Maryland,MD,https://www.espn.com/college-football/standings/_/group/80
+college,Memphis,MEM,https://www.espn.com/college-football/standings/_/group/80
+college,Miami (FL),MIA,https://www.espn.com/college-football/standings/_/group/80
+college,Miami (OH),M-OH,https://www.espn.com/college-football/standings/_/group/80
+college,Michigan,MICH,https://www.espn.com/college-football/standings/_/group/80
+college,Michigan State,MSU,https://www.espn.com/college-football/standings/_/group/80
+college,Middle Tennessee,MTSU,https://www.espn.com/college-football/standings/_/group/80
+college,Minnesota,MINN,https://www.espn.com/college-football/standings/_/group/80
+college,Mississippi State,MSST,https://www.espn.com/college-football/standings/_/group/80
+college,Missouri,MIZ,https://www.espn.com/college-football/standings/_/group/80
+college,Missouri State,MOST,https://www.espn.com/college-football/standings/_/group/80
+college,Navy,NAVY,https://www.espn.com/college-football/standings/_/group/80
+college,NC State,NCSU,https://www.espn.com/college-football/standings/_/group/80
+college,Nebraska,NEB,https://www.espn.com/college-football/standings/_/group/80
+college,Nevada,NEV,https://www.espn.com/college-football/standings/_/group/80
+college,New Mexico,UNM,https://www.espn.com/college-football/standings/_/group/80
+college,New Mexico State,NMSU,https://www.espn.com/college-football/standings/_/group/80
+college,North Carolina,UNC,https://www.espn.com/college-football/standings/_/group/80
+college,North Dakota State,NDSU,https://www.espn.com/college-football/standings/_/group/80
+college,North Texas,UNT,https://www.espn.com/college-football/standings/_/group/80
+college,Northern Illinois,NIU,https://www.espn.com/college-football/standings/_/group/80
+college,Northwestern,NU,https://www.espn.com/college-football/standings/_/group/80
+college,Notre Dame,ND,https://www.espn.com/college-football/standings/_/group/80
+college,Ohio,OHIO,https://www.espn.com/college-football/standings/_/group/80
+college,Ohio State,OSU,https://www.espn.com/college-football/standings/_/group/80
+college,Oklahoma,OU,https://www.espn.com/college-football/standings/_/group/80
+college,Oklahoma State,OKST,https://www.espn.com/college-football/standings/_/group/80
+college,Old Dominion,ODU,https://www.espn.com/college-football/standings/_/group/80
+college,Ole Miss,MISS,https://www.espn.com/college-football/standings/_/group/80
+college,Oregon,ORE,https://www.espn.com/college-football/standings/_/group/80
+college,Oregon State,ORST,https://www.espn.com/college-football/standings/_/group/80
+college,Penn State,PSU,https://www.espn.com/college-football/standings/_/group/80
+college,Pittsburgh,PITT,https://www.espn.com/college-football/standings/_/group/80
+college,Purdue,PUR,https://www.espn.com/college-football/standings/_/group/80
+college,Rice,RICE,https://www.espn.com/college-football/standings/_/group/80
+college,Rutgers,RUTG,https://www.espn.com/college-football/standings/_/group/80
+college,Sacramento State,SAC,https://www.espn.com/college-football/standings/_/group/80
+college,Sam Houston,SHSU,https://www.espn.com/college-football/standings/_/group/80
+college,San Diego State,SDSU,https://www.espn.com/college-football/standings/_/group/80
+college,San Jose State,SJSU,https://www.espn.com/college-football/standings/_/group/80
+college,SMU,SMU,https://www.espn.com/college-football/standings/_/group/80
+college,South Alabama,USA,https://www.espn.com/college-football/standings/_/group/80
+college,South Carolina,SC,https://www.espn.com/college-football/standings/_/group/80
+college,South Florida,USF,https://www.espn.com/college-football/standings/_/group/80
+college,Southern Miss,USM,https://www.espn.com/college-football/standings/_/group/80
+college,Stanford,STAN,https://www.espn.com/college-football/standings/_/group/80
+college,Syracuse,SYR,https://www.espn.com/college-football/standings/_/group/80
+college,TCU,TCU,https://www.espn.com/college-football/standings/_/group/80
+college,Temple,TEM,https://www.espn.com/college-football/standings/_/group/80
+college,Tennessee,TENN,https://www.espn.com/college-football/standings/_/group/80
+college,Texas,TEX,https://www.espn.com/college-football/standings/_/group/80
+college,Texas A&M,TA&M,https://www.espn.com/college-football/standings/_/group/80
+college,Texas State,TXST,https://www.espn.com/college-football/standings/_/group/80
+college,Texas Tech,TTU,https://www.espn.com/college-football/standings/_/group/80
+college,Toledo,TOL,https://www.espn.com/college-football/standings/_/group/80
+college,Troy,TROY,https://www.espn.com/college-football/standings/_/group/80
+college,Tulane,TULN,https://www.espn.com/college-football/standings/_/group/80
+college,Tulsa,TLSA,https://www.espn.com/college-football/standings/_/group/80
+college,UAB,UAB,https://www.espn.com/college-football/standings/_/group/80
+college,UCF,UCF,https://www.espn.com/college-football/standings/_/group/80
+college,UCLA,UCLA,https://www.espn.com/college-football/standings/_/group/80
+college,UConn,CONN,https://www.espn.com/college-football/standings/_/group/80
+college,ULM,ULM,https://www.espn.com/college-football/standings/_/group/80
+college,UMass,MASS,https://www.espn.com/college-football/standings/_/group/80
+college,UNLV,UNLV,https://www.espn.com/college-football/standings/_/group/80
+college,USC,USC,https://www.espn.com/college-football/standings/_/group/80
+college,Utah,UTAH,https://www.espn.com/college-football/standings/_/group/80
+college,Utah State,USU,https://www.espn.com/college-football/standings/_/group/80
+college,UTEP,UTEP,https://www.espn.com/college-football/standings/_/group/80
+college,UTSA,UTSA,https://www.espn.com/college-football/standings/_/group/80
+college,Vanderbilt,VAN,https://www.espn.com/college-football/standings/_/group/80
+college,Virginia,UVA,https://www.espn.com/college-football/standings/_/group/80
+college,Virginia Tech,VT,https://www.espn.com/college-football/standings/_/group/80
+college,Wake Forest,WAKE,https://www.espn.com/college-football/standings/_/group/80
+college,Washington,WASH,https://www.espn.com/college-football/standings/_/group/80
+college,Washington State,WSU,https://www.espn.com/college-football/standings/_/group/80
+college,West Virginia,WVU,https://www.espn.com/college-football/standings/_/group/80
+college,Western Kentucky,WKU,https://www.espn.com/college-football/standings/_/group/80
+college,Western Michigan,WMU,https://www.espn.com/college-football/standings/_/group/80
+college,Wisconsin,WIS,https://www.espn.com/college-football/standings/_/group/80
+college,Wyoming,WYO,https://www.espn.com/college-football/standings/_/group/80
+college,Abilene Christian,ACU,https://www.espn.com/college-football/standings/_/group/81
+college,Alabama A&M,AAMU,https://www.espn.com/college-football/standings/_/group/81
+college,Alabama State,ALST,https://www.espn.com/college-football/standings/_/group/81
+college,Albany,ALB,https://www.espn.com/college-football/standings/_/group/81
+college,Alcorn State,ALCN,https://www.espn.com/college-football/standings/_/group/81
+college,Arkansas-Pine Bluff,UAPB,https://www.espn.com/college-football/standings/_/group/81
+college,Austin Peay,APSU,https://www.espn.com/college-football/standings/_/group/81
+college,Bethune-Cookman,BCU,https://www.espn.com/college-football/standings/_/group/81
+college,Brown,BRWN,https://www.espn.com/college-football/standings/_/group/81
+college,Bryant,BRY,https://www.espn.com/college-football/standings/_/group/81
+college,Bucknell,BUCK,https://www.espn.com/college-football/standings/_/group/81
+college,Butler,BTLR,https://www.espn.com/college-football/standings/_/group/81
+college,Cal Poly,CP,https://www.espn.com/college-football/standings/_/group/81
+college,Campbell,CAM,https://www.espn.com/college-football/standings/_/group/81
+college,Central Arkansas,CARK,https://www.espn.com/college-football/standings/_/group/81
+college,Central Connecticut,CCSU,https://www.espn.com/college-football/standings/_/group/81
+college,Charleston Southern,CHSO,https://www.espn.com/college-football/standings/_/group/81
+college,Chattanooga,UTC,https://www.espn.com/college-football/standings/_/group/81
+college,Chicago State,CHST,https://www.espn.com/college-football/standings/_/group/81
+college,The Citadel,CIT,https://www.espn.com/college-football/standings/_/group/81
+college,Colgate,COLG,https://www.espn.com/college-football/standings/_/group/81
+college,Columbia,COLU,https://www.espn.com/college-football/standings/_/group/81
+college,Cornell,COR,https://www.espn.com/college-football/standings/_/group/81
+college,Dartmouth,DART,https://www.espn.com/college-football/standings/_/group/81
+college,Davidson,DAV,https://www.espn.com/college-football/standings/_/group/81
+college,Dayton,DAY,https://www.espn.com/college-football/standings/_/group/81
+college,Delaware State,DSU,https://www.espn.com/college-football/standings/_/group/81
+college,Drake,DRKE,https://www.espn.com/college-football/standings/_/group/81
+college,Duquesne,DUQ,https://www.espn.com/college-football/standings/_/group/81
+college,East Tennessee State,ETSU,https://www.espn.com/college-football/standings/_/group/81
+college,East Texas A&M,ETAM,https://www.espn.com/college-football/standings/_/group/81
+college,Eastern Illinois,EIU,https://www.espn.com/college-football/standings/_/group/81
+college,Eastern Kentucky,EKU,https://www.espn.com/college-football/standings/_/group/81
+college,Eastern Washington,EWU,https://www.espn.com/college-football/standings/_/group/81
+college,Elon,ELON,https://www.espn.com/college-football/standings/_/group/81
+college,Florida A&M,FAMU,https://www.espn.com/college-football/standings/_/group/81
+college,Fordham,FOR,https://www.espn.com/college-football/standings/_/group/81
+college,Furman,FUR,https://www.espn.com/college-football/standings/_/group/81
+college,Gardner-Webb,GWEB,https://www.espn.com/college-football/standings/_/group/81
+college,Georgetown,GTWN,https://www.espn.com/college-football/standings/_/group/81
+college,Grambling State,GRAM,https://www.espn.com/college-football/standings/_/group/81
+college,Hampton,HAMP,https://www.espn.com/college-football/standings/_/group/81
+college,Harvard,HARV,https://www.espn.com/college-football/standings/_/group/81
+college,Holy Cross,HC,https://www.espn.com/college-football/standings/_/group/81
+college,Houston Christian,HCU,https://www.espn.com/college-football/standings/_/group/81
+college,Howard,HOW,https://www.espn.com/college-football/standings/_/group/81
+college,Idaho,IDHO,https://www.espn.com/college-football/standings/_/group/81
+college,Idaho State,IDST,https://www.espn.com/college-football/standings/_/group/81
+college,Illinois State,ILST,https://www.espn.com/college-football/standings/_/group/81
+college,Incarnate Word,UIW,https://www.espn.com/college-football/standings/_/group/81
+college,Indiana State,INST,https://www.espn.com/college-football/standings/_/group/81
+college,Jackson State,JKST,https://www.espn.com/college-football/standings/_/group/81
+college,Lafayette,LAF,https://www.espn.com/college-football/standings/_/group/81
+college,Lamar,LAM,https://www.espn.com/college-football/standings/_/group/81
+college,Lehigh,LEH,https://www.espn.com/college-football/standings/_/group/81
+college,Lindenwood,LIN,https://www.espn.com/college-football/standings/_/group/81
+college,LIU,LIU,https://www.espn.com/college-football/standings/_/group/81
+college,Maine,ME,https://www.espn.com/college-football/standings/_/group/81
+college,Marist,MRST,https://www.espn.com/college-football/standings/_/group/81
+college,McNeese,MCN,https://www.espn.com/college-football/standings/_/group/81
+college,Mercer,MER,https://www.espn.com/college-football/standings/_/group/81
+college,Merrimack,MRMK,https://www.espn.com/college-football/standings/_/group/81
+college,Mississippi Valley State,MVSU,https://www.espn.com/college-football/standings/_/group/81
+college,Monmouth,MONM,https://www.espn.com/college-football/standings/_/group/81
+college,Montana,MONT,https://www.espn.com/college-football/standings/_/group/81
+college,Montana State,MTST,https://www.espn.com/college-football/standings/_/group/81
+college,Morehead State,MORE,https://www.espn.com/college-football/standings/_/group/81
+college,Morgan State,MORG,https://www.espn.com/college-football/standings/_/group/81
+college,Murray State,MUR,https://www.espn.com/college-football/standings/_/group/81
+college,New Hampshire,UNH,https://www.espn.com/college-football/standings/_/group/81
+college,Nicholls,NICH,https://www.espn.com/college-football/standings/_/group/81
+college,Norfolk State,NORF,https://www.espn.com/college-football/standings/_/group/81
+college,North Alabama,UNA,https://www.espn.com/college-football/standings/_/group/81
+college,North Carolina A&T,NCAT,https://www.espn.com/college-football/standings/_/group/81
+college,North Carolina Central,NCCU,https://www.espn.com/college-football/standings/_/group/81
+college,North Dakota,UND,https://www.espn.com/college-football/standings/_/group/81
+college,Northern Arizona,NAU,https://www.espn.com/college-football/standings/_/group/81
+college,Northern Colorado,UNCO,https://www.espn.com/college-football/standings/_/group/81
+college,Northern Iowa,UNI,https://www.espn.com/college-football/standings/_/group/81
+college,Northwestern State,NWST,https://www.espn.com/college-football/standings/_/group/81
+college,Penn,PENN,https://www.espn.com/college-football/standings/_/group/81
+college,Portland State,PRST,https://www.espn.com/college-football/standings/_/group/81
+college,Prairie View A&M,PV,https://www.espn.com/college-football/standings/_/group/81
+college,Presbyterian,PRES,https://www.espn.com/college-football/standings/_/group/81
+college,Princeton,PRIN,https://www.espn.com/college-football/standings/_/group/81
+college,Rhode Island,URI,https://www.espn.com/college-football/standings/_/group/81
+college,Richmond,RICH,https://www.espn.com/college-football/standings/_/group/81
+college,Robert Morris,RMU,https://www.espn.com/college-football/standings/_/group/81
+college,Sacred Heart,SHU,https://www.espn.com/college-football/standings/_/group/81
+college,St. Thomas (MN),STMN,https://www.espn.com/college-football/standings/_/group/81
+college,Samford,SAM,https://www.espn.com/college-football/standings/_/group/81
+college,San Diego,USD,https://www.espn.com/college-football/standings/_/group/81
+college,South Carolina State,SCST,https://www.espn.com/college-football/standings/_/group/81
+college,South Dakota,SDAK,https://www.espn.com/college-football/standings/_/group/81
+college,South Dakota State,SDST,https://www.espn.com/college-football/standings/_/group/81
+college,Southeast Missouri State,SEMO,https://www.espn.com/college-football/standings/_/group/81
+college,Southeastern Louisiana,SELA,https://www.espn.com/college-football/standings/_/group/81
+college,Southern,SOU,https://www.espn.com/college-football/standings/_/group/81
+college,Southern Illinois,SIU,https://www.espn.com/college-football/standings/_/group/81
+college,Southern Utah,SUU,https://www.espn.com/college-football/standings/_/group/81
+college,Stephen F. Austin,SFA,https://www.espn.com/college-football/standings/_/group/81
+college,Stetson,STET,https://www.espn.com/college-football/standings/_/group/81
+college,Stonehill,STO,https://www.espn.com/college-football/standings/_/group/81
+college,Stony Brook,STBK,https://www.espn.com/college-football/standings/_/group/81
+college,Tarleton State,TAR,https://www.espn.com/college-football/standings/_/group/81
+college,Tennessee State,TNST,https://www.espn.com/college-football/standings/_/group/81
+college,Tennessee Tech,TNTC,https://www.espn.com/college-football/standings/_/group/81
+college,Texas Southern,TXSO,https://www.espn.com/college-football/standings/_/group/81
+college,Towson,TOW,https://www.espn.com/college-football/standings/_/group/81
+college,UC Davis,UCD,https://www.espn.com/college-football/standings/_/group/81
+college,UT Martin,UTM,https://www.espn.com/college-football/standings/_/group/81
+college,Utah Tech,UTU,https://www.espn.com/college-football/standings/_/group/81
+college,UTRGV,RGV,https://www.espn.com/college-football/standings/_/group/81
+college,Valparaiso,VAL,https://www.espn.com/college-football/standings/_/group/81
+college,Villanova,VILL,https://www.espn.com/college-football/standings/_/group/81
+college,VMI,VMI,https://www.espn.com/college-football/standings/_/group/81
+college,Wagner,WAG,https://www.espn.com/college-football/standings/_/group/81
+college,Weber State,WEB,https://www.espn.com/college-football/standings/_/group/81
+college,Western Carolina,WCU,https://www.espn.com/college-football/standings/_/group/81
+college,Western Illinois,WIU,https://www.espn.com/college-football/standings/_/group/81
+college,William & Mary,W&M,https://www.espn.com/college-football/standings/_/group/81
+college,Wofford,WOF,https://www.espn.com/college-football/standings/_/group/81
+college,Yale,YALE,https://www.espn.com/college-football/standings/_/group/81
+college,Youngstown State,YSU,https://www.espn.com/college-football/standings/_/group/81
+college,Mercyhurst,MERC,https://www.espn.com/college-football/standings/_/group/81
+college,New Haven,NH,https://www.espn.com/college-football/standings/_/group/81
+college,West Florida,UWF,https://www.espn.com/college-football/standings/_/group/81
+college,West Georgia,WES,https://www.espn.com/college-football/standings/_/group/81
+college,Adams State,ADSU,https://www.espn.com/college-football/standings/_/group/57
+college,Albany State,ABSU,https://www.espn.com/college-football/standings/_/group/57
+college,Allen,ALNU,https://www.espn.com/college-football/standings/_/group/57
+college,American International,AIC,https://www.espn.com/college-football/standings/_/group/57
+college,Anderson (SC),ANSC,https://www.espn.com/college-football/standings/_/group/57
+college,Angelo State,AGSU,https://www.espn.com/college-football/standings/_/group/57
+college,Arkansas Tech,ARTE,https://www.espn.com/college-football/standings/_/group/57
+college,Arkansas-Monticello,UAM,https://www.espn.com/college-football/standings/_/group/57
+college,Ashland,ASH,https://www.espn.com/college-football/standings/_/group/57
+college,Assumption,ASP,https://www.espn.com/college-football/standings/_/group/57
+college,Augustana (SD),AUSD,https://www.espn.com/college-football/standings/_/group/57
+college,Barton,BART,https://www.espn.com/college-football/standings/_/group/57
+college,Bemidji State,BST,https://www.espn.com/college-football/standings/_/group/57
+college,Benedict,BEN,https://www.espn.com/college-football/standings/_/group/57
+college,Bentley,BENT,https://www.espn.com/college-football/standings/_/group/57
+college,Black Hills State,BHSU,https://www.espn.com/college-football/standings/_/group/57
+college,Bluefield State,BLUS,https://www.espn.com/college-football/standings/_/group/57
+college,Bowie State,BOWE,https://www.espn.com/college-football/standings/_/group/57
+college,PennWest California,CAPA,https://www.espn.com/college-football/standings/_/group/57
+college,Carson-Newman,CN,https://www.espn.com/college-football/standings/_/group/57
+college,Catawba,CAT,https://www.espn.com/college-football/standings/_/group/57
+college,Central Missouri,UCM,https://www.espn.com/college-football/standings/_/group/57
+college,Central Oklahoma,UCO,https://www.espn.com/college-football/standings/_/group/57
+college,Central State (OH),CNSU,https://www.espn.com/college-football/standings/_/group/57
+college,Central Washington,CWAU,https://www.espn.com/college-football/standings/_/group/57
+college,Chadron State,CHAD,https://www.espn.com/college-football/standings/_/group/57
+college,Charleston (WV),UCWV,https://www.espn.com/college-football/standings/_/group/57
+college,Chowan,CWAN,https://www.espn.com/college-football/standings/_/group/57
+college,PennWest Clarion,CLRN,https://www.espn.com/college-football/standings/_/group/57
+college,Clark Atlanta,CKGA,https://www.espn.com/college-football/standings/_/group/57
+college,Colorado Mesa,COMU,https://www.espn.com/college-football/standings/_/group/57
+college,Colorado Mines,CMIN,https://www.espn.com/college-football/standings/_/group/57
+college,CSU Pueblo,CSUP,https://www.espn.com/college-football/standings/_/group/57
+college,Bloomsburg,BBU,https://www.espn.com/college-football/standings/_/group/57
+college,Lock Haven,LHU,https://www.espn.com/college-football/standings/_/group/57
+college,Concord,CONC,https://www.espn.com/college-football/standings/_/group/57
+college,Concordia-St. Paul,CSP,https://www.espn.com/college-football/standings/_/group/57
+college,Davenport,DVPT,https://www.espn.com/college-football/standings/_/group/57
+college,Delta State,DLST,https://www.espn.com/college-football/standings/_/group/57
+college,East Central,ECNU,https://www.espn.com/college-football/standings/_/group/57
+college,East Stroudsburg,ESU,https://www.espn.com/college-football/standings/_/group/57
+college,Eastern New Mexico,ENMU,https://www.espn.com/college-football/standings/_/group/57
+college,PennWest Edinboro,EDBR,https://www.espn.com/college-football/standings/_/group/57
+college,Edward Waters,EDW,https://www.espn.com/college-football/standings/_/group/57
+college,Elizabeth City State,ECSU,https://www.espn.com/college-football/standings/_/group/57
+college,Emory & Henry,EHC,https://www.espn.com/college-football/standings/_/group/57
+college,Emporia State,EMSU,https://www.espn.com/college-football/standings/_/group/57
+college,Erskine,ERSK,https://www.espn.com/college-football/standings/_/group/57
+college,Fairmont State,FMSU,https://www.espn.com/college-football/standings/_/group/57
+college,Fayetteville State,FAYU,https://www.espn.com/college-football/standings/_/group/57
+college,Ferris State,FRST,https://www.espn.com/college-football/standings/_/group/57
+college,Ferrum,FC,https://www.espn.com/college-football/standings/_/group/57
+college,Findlay,UF,https://www.espn.com/college-football/standings/_/group/57
+college,Fort Hays State,FHSU,https://www.espn.com/college-football/standings/_/group/57
+college,Fort Lewis,FLWC,https://www.espn.com/college-football/standings/_/group/57
+college,Fort Valley State,FVSU,https://www.espn.com/college-football/standings/_/group/57
+college,Franklin Pierce,FP,https://www.espn.com/college-football/standings/_/group/57
+college,Frostburg State,FSTU,https://www.espn.com/college-football/standings/_/group/57
+college,Gannon,GANN,https://www.espn.com/college-football/standings/_/group/57
+college,Glenville State,GVLS,https://www.espn.com/college-football/standings/_/group/57
+college,Grand Valley State,GVSU,https://www.espn.com/college-football/standings/_/group/57
+college,Harding,HARD,https://www.espn.com/college-football/standings/_/group/57
+college,Henderson State,HSTU,https://www.espn.com/college-football/standings/_/group/57
+college,Hillsdale,HLDL,https://www.espn.com/college-football/standings/_/group/57
+college,IUP,IUP,https://www.espn.com/college-football/standings/_/group/57
+college,Indianapolis,INDY,https://www.espn.com/college-football/standings/_/group/57
+college,Jamestown,UJ,https://www.espn.com/college-football/standings/_/group/57
+college,Johnson C. Smith,JCSU,https://www.espn.com/college-football/standings/_/group/57
+college,Kentucky State,KYSU,https://www.espn.com/college-football/standings/_/group/57
+college,Kentucky Wesleyan,KWC,https://www.espn.com/college-football/standings/_/group/57
+college,Kutztown,KUTZ,https://www.espn.com/college-football/standings/_/group/57
+college,Lake Erie,LKER,https://www.espn.com/college-football/standings/_/group/57
+college,Lane,LANE,https://www.espn.com/college-football/standings/_/group/57
+college,Lenoir-Rhyne,LENR,https://www.espn.com/college-football/standings/_/group/57
+college,Lincoln (MO),LNMO,https://www.espn.com/college-football/standings/_/group/57
+college,Lincoln (PA),LNPA,https://www.espn.com/college-football/standings/_/group/57
+college,Livingstone,LIV,https://www.espn.com/college-football/standings/_/group/57
+college,Mars Hill,MHU,https://www.espn.com/college-football/standings/_/group/57
+college,Mary,MARY,https://www.espn.com/college-football/standings/_/group/57
+college,McKendree,MCK,https://www.espn.com/college-football/standings/_/group/57
+college,Michigan Tech,MTU,https://www.espn.com/college-football/standings/_/group/57
+college,Midwestern State,MWSU,https://www.espn.com/college-football/standings/_/group/57
+college,Miles,MILE,https://www.espn.com/college-football/standings/_/group/57
+college,Millersville,MILL,https://www.espn.com/college-football/standings/_/group/57
+college,Minnesota Duluth,UMD,https://www.espn.com/college-football/standings/_/group/57
+college,Minnesota State,MNST,https://www.espn.com/college-football/standings/_/group/57
+college,Minnesota State Moorhead,MSUM,https://www.espn.com/college-football/standings/_/group/57
+college,Minot State,MINS,https://www.espn.com/college-football/standings/_/group/57
+college,Missouri S&T,MS&T,https://www.espn.com/college-football/standings/_/group/57
+college,Missouri Southern,MSSU,https://www.espn.com/college-football/standings/_/group/57
+college,Missouri Western,MOWE,https://www.espn.com/college-football/standings/_/group/57
+college,Morehouse,MRHO,https://www.espn.com/college-football/standings/_/group/57
+college,Nebraska-Kearney,NEBK,https://www.espn.com/college-football/standings/_/group/57
+college,New Mexico Highlands,NMHU,https://www.espn.com/college-football/standings/_/group/57
+college,Newberry,NBRY,https://www.espn.com/college-football/standings/_/group/57
+college,UNC Pembroke,UNCP,https://www.espn.com/college-football/standings/_/group/57
+college,North Greenville,NGU,https://www.espn.com/college-football/standings/_/group/57
+college,Northeastern State,NESU,https://www.espn.com/college-football/standings/_/group/57
+college,Northern Michigan,NMI,https://www.espn.com/college-football/standings/_/group/57
+college,Northern State,NSU,https://www.espn.com/college-football/standings/_/group/57
+college,Northwest Missouri State,MWMO,https://www.espn.com/college-football/standings/_/group/57
+college,Northwestern Oklahoma State,NWOK,https://www.espn.com/college-football/standings/_/group/57
+college,Northwood,NWD,https://www.espn.com/college-football/standings/_/group/57
+college,Ohio Dominican,OHDU,https://www.espn.com/college-football/standings/_/group/57
+college,Oklahoma Baptist,OKBU,https://www.espn.com/college-football/standings/_/group/57
+college,Ouachita Baptist,OBU,https://www.espn.com/college-football/standings/_/group/57
+college,Pace,PACE,https://www.espn.com/college-football/standings/_/group/57
+college,Pittsburg State,PTSU,https://www.espn.com/college-football/standings/_/group/57
+college,Post,POST,https://www.espn.com/college-football/standings/_/group/57
+college,Quincy,QUI,https://www.espn.com/college-football/standings/_/group/57
+college,Roosevelt,RSVT,https://www.espn.com/college-football/standings/_/group/57
+college,Saginaw Valley State,SVSU,https://www.espn.com/college-football/standings/_/group/57
+college,Saint Anselm,SANS,https://www.espn.com/college-football/standings/_/group/57
+college,Savannah State,SAV,https://www.espn.com/college-football/standings/_/group/57
+college,Seton Hill,SEHI,https://www.espn.com/college-football/standings/_/group/57
+college,Shaw,SHAW,https://www.espn.com/college-football/standings/_/group/57
+college,Shepherd,SHEP,https://www.espn.com/college-football/standings/_/group/57
+college,Shippensburg,SHIP,https://www.espn.com/college-football/standings/_/group/57
+college,Shorter,SHOU,https://www.espn.com/college-football/standings/_/group/57
+college,Sioux Falls,SFU,https://www.espn.com/college-football/standings/_/group/57
+college,Slippery Rock,SRU,https://www.espn.com/college-football/standings/_/group/57
+college,South Dakota Mines,SDMT,https://www.espn.com/college-football/standings/_/group/57
+college,Southeastern Oklahoma State,SEOK,https://www.espn.com/college-football/standings/_/group/57
+college,Southern Arkansas,SAR,https://www.espn.com/college-football/standings/_/group/57
+college,Southern Connecticut,SCTS,https://www.espn.com/college-football/standings/_/group/57
+college,Southern Nazarene,SNU,https://www.espn.com/college-football/standings/_/group/57
+college,Southwest Baptist,SWBU,https://www.espn.com/college-football/standings/_/group/57
+college,Southwest Minnesota State,SWMS,https://www.espn.com/college-football/standings/_/group/57
+college,Southwestern Oklahoma State,SOSU,https://www.espn.com/college-football/standings/_/group/57
+college,Sul Ross State,SRST,https://www.espn.com/college-football/standings/_/group/57
+college,Texas A&M-Kingsville,TAMK,https://www.espn.com/college-football/standings/_/group/57
+college,Thomas More,TMOR,https://www.espn.com/college-football/standings/_/group/57
+college,Tiffin,TIFF,https://www.espn.com/college-football/standings/_/group/57
+college,Truman,TRST,https://www.espn.com/college-football/standings/_/group/57
+college,Tusculum,TUSC,https://www.espn.com/college-football/standings/_/group/57
+college,Tuskegee,TUSK,https://www.espn.com/college-football/standings/_/group/57
+college,Upper Iowa,UIU,https://www.espn.com/college-football/standings/_/group/57
+college,UT Permian Basin,UTPB,https://www.espn.com/college-football/standings/_/group/57
+college,UVA Wise,UVAW,https://www.espn.com/college-football/standings/_/group/57
+college,Valdosta State,VALD,https://www.espn.com/college-football/standings/_/group/57
+college,Virginia State,VSU,https://www.espn.com/college-football/standings/_/group/57
+college,Virginia Union,VUU,https://www.espn.com/college-football/standings/_/group/57
+college,Walsh,WLSH,https://www.espn.com/college-football/standings/_/group/57
+college,Washburn,WSBN,https://www.espn.com/college-football/standings/_/group/57
+college,Wayne State (MI),WSMI,https://www.espn.com/college-football/standings/_/group/57
+college,Wayne State (NE),WSNE,https://www.espn.com/college-football/standings/_/group/57
+college,West Alabama,UWA,https://www.espn.com/college-football/standings/_/group/57
+college,West Chester,WCHT,https://www.espn.com/college-football/standings/_/group/57
+college,West Liberty,WLU,https://www.espn.com/college-football/standings/_/group/57
+college,West Texas A&M,WTAM,https://www.espn.com/college-football/standings/_/group/57
+college,West Virginia State,WVSU,https://www.espn.com/college-football/standings/_/group/57
+college,West Virginia Wesleyan,WVWC,https://www.espn.com/college-football/standings/_/group/57
+college,Western Colorado,WCOL,https://www.espn.com/college-football/standings/_/group/57
+college,Western New Mexico,WNMU,https://www.espn.com/college-football/standings/_/group/57
+college,Western Oregon,WORU,https://www.espn.com/college-football/standings/_/group/57
+college,Wheeling,WHLG,https://www.espn.com/college-football/standings/_/group/57
+college,William Jewell,WJC,https://www.espn.com/college-football/standings/_/group/57
+college,Wingate,WINU,https://www.espn.com/college-football/standings/_/group/57
+college,Winona State,WNST,https://www.espn.com/college-football/standings/_/group/57
+college,Winston-Salem State,WSSU,https://www.espn.com/college-football/standings/_/group/57
+college,Adrian,ADR,https://www.espn.com/college-football/standings/_/group/58
+college,Albion,ALBI,https://www.espn.com/college-football/standings/_/group/58
+college,Albright,ALBR,https://www.espn.com/college-football/standings/_/group/58
+college,Alfred,ALFR,https://www.espn.com/college-football/standings/_/group/58
+college,Alfred State,AFST,https://www.espn.com/college-football/standings/_/group/58
+college,Allegheny,ALLG,https://www.espn.com/college-football/standings/_/group/58
+college,Alma,ALMA,https://www.espn.com/college-football/standings/_/group/58
+college,Alvernia,ALVR,https://www.espn.com/college-football/standings/_/group/58
+college,Amherst,AMH,https://www.espn.com/college-football/standings/_/group/58
+college,Anderson (IN),ANIN,https://www.espn.com/college-football/standings/_/group/58
+college,Augsburg,AUGS,https://www.espn.com/college-football/standings/_/group/58
+college,Augustana (IL),AUGC,https://www.espn.com/college-football/standings/_/group/58
+college,Aurora,AUR,https://www.espn.com/college-football/standings/_/group/58
+college,Austin,AUS,https://www.espn.com/college-football/standings/_/group/58
+college,Averett,AVER,https://www.espn.com/college-football/standings/_/group/58
+college,Azusa Pacific,APU,https://www.espn.com/college-football/standings/_/group/58
+college,Baldwin Wallace,BW,https://www.espn.com/college-football/standings/_/group/58
+college,Bates,BATE,https://www.espn.com/college-football/standings/_/group/58
+college,Belhaven,BELH,https://www.espn.com/college-football/standings/_/group/58
+college,Beloit,BELO,https://www.espn.com/college-football/standings/_/group/58
+college,Benedictine (IL),BNIL,https://www.espn.com/college-football/standings/_/group/58
+college,Berry,BERR,https://www.espn.com/college-football/standings/_/group/58
+college,Bethany (WV),BCWV,https://www.espn.com/college-football/standings/_/group/58
+college,Bethel (MN),BUMN,https://www.espn.com/college-football/standings/_/group/58
+college,Bluffton,BLF,https://www.espn.com/college-football/standings/_/group/58
+college,Bowdoin,BOW,https://www.espn.com/college-football/standings/_/group/58
+college,Brevard,BRE,https://www.espn.com/college-football/standings/_/group/58
+college,Bridgewater (VA),BRI,https://www.espn.com/college-football/standings/_/group/58
+college,Bridgewater State,BRIS,https://www.espn.com/college-football/standings/_/group/58
+college,Brockport,BRO,https://www.espn.com/college-football/standings/_/group/58
+college,Buena Vista,BVU,https://www.espn.com/college-football/standings/_/group/58
+college,Buffalo State,BSU,https://www.espn.com/college-football/standings/_/group/58
+college,Cal Lutheran,CLU,https://www.espn.com/college-football/standings/_/group/58
+college,Calvin,CALU,https://www.espn.com/college-football/standings/_/group/58
+college,Capital,CAPU,https://www.espn.com/college-football/standings/_/group/58
+college,Carleton,CAR,https://www.espn.com/college-football/standings/_/group/58
+college,Carnegie Mellon,CGMU,https://www.espn.com/college-football/standings/_/group/58
+college,Carroll (WI),CRU,https://www.espn.com/college-football/standings/_/group/58
+college,Carthage,CCW,https://www.espn.com/college-football/standings/_/group/58
+college,Case Western Reserve,CWRU,https://www.espn.com/college-football/standings/_/group/58
+college,Catholic,CATH,https://www.espn.com/college-football/standings/_/group/58
+college,Centenary (LA),CTLA,https://www.espn.com/college-football/standings/_/group/58
+college,Central (IA),CNTC,https://www.espn.com/college-football/standings/_/group/58
+college,Centre,CCO,https://www.espn.com/college-football/standings/_/group/58
+college,Chapman,CHAP,https://www.espn.com/college-football/standings/_/group/58
+college,Chicago,CHI,https://www.espn.com/college-football/standings/_/group/58
+college,Christopher Newport,CNU,https://www.espn.com/college-football/standings/_/group/58
+college,Claremont-Mudd-Scripps,CMS,https://www.espn.com/college-football/standings/_/group/58
+college,Coast Guard,USCG,https://www.espn.com/college-football/standings/_/group/58
+college,Coe,COE,https://www.espn.com/college-football/standings/_/group/58
+college,Colby,CLBY,https://www.espn.com/college-football/standings/_/group/58
+college,TCNJ,TCNJ,https://www.espn.com/college-football/standings/_/group/58
+college,Concordia (IL),CUC,https://www.espn.com/college-football/standings/_/group/58
+college,Concordia-Moorhead,CCMN,https://www.espn.com/college-football/standings/_/group/58
+college,Concordia (WI),CUW,https://www.espn.com/college-football/standings/_/group/58
+college,Cornell (IA),CNIA,https://www.espn.com/college-football/standings/_/group/58
+college,Cortland,NYCL,https://www.espn.com/college-football/standings/_/group/58
+college,Crown,CRWN,https://www.espn.com/college-football/standings/_/group/58
+college,Curry,CC,https://www.espn.com/college-football/standings/_/group/58
+college,Dean,DEAN,https://www.espn.com/college-football/standings/_/group/58
+college,Delaware Valley,DVU,https://www.espn.com/college-football/standings/_/group/58
+college,Denison,DSN,https://www.espn.com/college-football/standings/_/group/58
+college,DePauw,DPU,https://www.espn.com/college-football/standings/_/group/58
+college,Dickinson,DKSN,https://www.espn.com/college-football/standings/_/group/58
+college,Dubuque,DBQ,https://www.espn.com/college-football/standings/_/group/58
+college,East Texas Baptist,ETBU,https://www.espn.com/college-football/standings/_/group/58
+college,Eastern (PA),EU,https://www.espn.com/college-football/standings/_/group/58
+college,Elmhurst,ELMH,https://www.espn.com/college-football/standings/_/group/58
+college,Endicott,ENDC,https://www.espn.com/college-football/standings/_/group/58
+college,Eureka,ERKA,https://www.espn.com/college-football/standings/_/group/58
+college,FDU-Florham,FDUF,https://www.espn.com/college-football/standings/_/group/58
+college,Fitchburg State,FBSU,https://www.espn.com/college-football/standings/_/group/58
+college,Framingham State,FRSU,https://www.espn.com/college-football/standings/_/group/58
+college,Franklin (IN),FRKL,https://www.espn.com/college-football/standings/_/group/58
+college,Franklin & Marshall,FMC,https://www.espn.com/college-football/standings/_/group/58
+college,Gallaudet,GLDT,https://www.espn.com/college-football/standings/_/group/58
+college,Geneva,GEN,https://www.espn.com/college-football/standings/_/group/58
+college,George Fox,GFU,https://www.espn.com/college-football/standings/_/group/58
+college,Gettysburg,GTYB,https://www.espn.com/college-football/standings/_/group/58
+college,Greensboro,GRNB,https://www.espn.com/college-football/standings/_/group/58
+college,Greenville (IL),GRNV,https://www.espn.com/college-football/standings/_/group/58
+college,Grinnell,GRNL,https://www.espn.com/college-football/standings/_/group/58
+college,Grove City,GRO,https://www.espn.com/college-football/standings/_/group/58
+college,Guilford,GLFD,https://www.espn.com/college-football/standings/_/group/58
+college,Gustavus Adolphus,GAC,https://www.espn.com/college-football/standings/_/group/58
+college,Hamilton,HAM,https://www.espn.com/college-football/standings/_/group/58
+college,Hamline,HMLN,https://www.espn.com/college-football/standings/_/group/58
+college,Hampden-Sydney,HSC,https://www.espn.com/college-football/standings/_/group/58
+college,Hanover,HNVR,https://www.espn.com/college-football/standings/_/group/58
+college,Hardin-Simmons,HSU,https://www.espn.com/college-football/standings/_/group/58
+college,Hartwick,HRTW,https://www.espn.com/college-football/standings/_/group/58
+college,Heidelberg,HDBG,https://www.espn.com/college-football/standings/_/group/58
+college,Hendrix,HDX,https://www.espn.com/college-football/standings/_/group/58
+college,Hilbert,HLBT,https://www.espn.com/college-football/standings/_/group/58
+college,Hiram,HIRM,https://www.espn.com/college-football/standings/_/group/58
+college,Hobart,HBRT,https://www.espn.com/college-football/standings/_/group/58
+college,Hope,HOPE,https://www.espn.com/college-football/standings/_/group/58
+college,Howard Payne,HWPU,https://www.espn.com/college-football/standings/_/group/58
+college,Huntingdon,HNTC,https://www.espn.com/college-football/standings/_/group/58
+college,Husson,HUSS,https://www.espn.com/college-football/standings/_/group/58
+college,Illinois College,ILLC,https://www.espn.com/college-football/standings/_/group/58
+college,Illinois Wesleyan,ILWU,https://www.espn.com/college-football/standings/_/group/58
+college,Ithaca,ITH,https://www.espn.com/college-football/standings/_/group/58
+college,John Carroll,JCU,https://www.espn.com/college-football/standings/_/group/58
+college,Johns Hopkins,JHU,https://www.espn.com/college-football/standings/_/group/58
+college,Juniata,JUN,https://www.espn.com/college-football/standings/_/group/58
+college,Kalamazoo,KALC,https://www.espn.com/college-football/standings/_/group/58
+college,Kean,KEAN,https://www.espn.com/college-football/standings/_/group/58
+college,Kenyon,KNY,https://www.espn.com/college-football/standings/_/group/58
+college,Keystone,KYSN,https://www.espn.com/college-football/standings/_/group/58
+college,King's (PA),KNGS,https://www.espn.com/college-football/standings/_/group/58
+college,Knox,KNOX,https://www.espn.com/college-football/standings/_/group/58
+college,La Verne,ULV,https://www.espn.com/college-football/standings/_/group/58
+college,LaGrange,LGC,https://www.espn.com/college-football/standings/_/group/58
+college,Lake Forest,LFC,https://www.espn.com/college-football/standings/_/group/58
+college,Lakeland,LKLD,https://www.espn.com/college-football/standings/_/group/58
+college,Lawrence,LAW,https://www.espn.com/college-football/standings/_/group/58
+college,Lebanon Valley,LVC,https://www.espn.com/college-football/standings/_/group/58
+college,Lewis & Clark,LC,https://www.espn.com/college-football/standings/_/group/58
+college,Linfield,LINF,https://www.espn.com/college-football/standings/_/group/58
+college,Loras,LOR,https://www.espn.com/college-football/standings/_/group/58
+college,Luther,LUTH,https://www.espn.com/college-football/standings/_/group/58
+college,Lycoming,LYCO,https://www.espn.com/college-football/standings/_/group/58
+college,Lyon,LYON,https://www.espn.com/college-football/standings/_/group/58
+college,Macalester,MAC,https://www.espn.com/college-football/standings/_/group/58
+college,Maine Maritime,UMMA,https://www.espn.com/college-football/standings/_/group/58
+college,Manchester,MNCH,https://www.espn.com/college-football/standings/_/group/58
+college,Marietta,MRTT,https://www.espn.com/college-football/standings/_/group/58
+college,Martin Luther,MLC,https://www.espn.com/college-football/standings/_/group/58
+college,Mary Hardin-Baylor,MHB,https://www.espn.com/college-football/standings/_/group/58
+college,Maryville (TN),MCTN,https://www.espn.com/college-football/standings/_/group/58
+college,UMass Dartmouth,MDAR,https://www.espn.com/college-football/standings/_/group/58
+college,Massachusetts Maritime,MMT,https://www.espn.com/college-football/standings/_/group/58
+college,McDaniel,MCD,https://www.espn.com/college-football/standings/_/group/58
+college,McMurry,MCM,https://www.espn.com/college-football/standings/_/group/58
+college,Merchant Marine,MMA,https://www.espn.com/college-football/standings/_/group/58
+college,Methodist,MU,https://www.espn.com/college-football/standings/_/group/58
+college,Middlebury,MIDB,https://www.espn.com/college-football/standings/_/group/58
+college,Millikin,MILK,https://www.espn.com/college-football/standings/_/group/58
+college,Millsaps,MLSP,https://www.espn.com/college-football/standings/_/group/58
+college,Minnesota Morris,MNMO,https://www.espn.com/college-football/standings/_/group/58
+college,Misericordia,MISE,https://www.espn.com/college-football/standings/_/group/58
+college,MIT,MIT,https://www.espn.com/college-football/standings/_/group/58
+college,Monmouth (IL),MNIL,https://www.espn.com/college-football/standings/_/group/58
+college,Montclair State,MCST,https://www.espn.com/college-football/standings/_/group/58
+college,Moravian,MOR,https://www.espn.com/college-football/standings/_/group/58
+college,Morrisville,NYMS,https://www.espn.com/college-football/standings/_/group/58
+college,Mount Union,UMU,https://www.espn.com/college-football/standings/_/group/58
+college,Mount St. Joseph,MSJ,https://www.espn.com/college-football/standings/_/group/58
+college,Muhlenberg,MUHL,https://www.espn.com/college-football/standings/_/group/58
+college,Muskingum,MSK,https://www.espn.com/college-football/standings/_/group/58
+college,Nebraska Wesleyan,NWU,https://www.espn.com/college-football/standings/_/group/58
+college,New England (ME),UNE,https://www.espn.com/college-football/standings/_/group/58
+college,New England College,NEC,https://www.espn.com/college-football/standings/_/group/58
+college,Nichols,NICC,https://www.espn.com/college-football/standings/_/group/58
+college,North Carolina Wesleyan,NCW,https://www.espn.com/college-football/standings/_/group/58
+college,North Central (IL),NCC,https://www.espn.com/college-football/standings/_/group/58
+college,North Park,NPU,https://www.espn.com/college-football/standings/_/group/58
+college,Northwestern (MN),UNW,https://www.espn.com/college-football/standings/_/group/58
+college,Norwich,NWCH,https://www.espn.com/college-football/standings/_/group/58
+college,Oberlin,OBE,https://www.espn.com/college-football/standings/_/group/58
+college,Ohio Northern,OHNU,https://www.espn.com/college-football/standings/_/group/58
+college,Ohio Wesleyan,OWU,https://www.espn.com/college-football/standings/_/group/58
+college,Olivet,UOO,https://www.espn.com/college-football/standings/_/group/58
+college,Otterbein,OTTB,https://www.espn.com/college-football/standings/_/group/58
+college,Pacific (OR),PCOR,https://www.espn.com/college-football/standings/_/group/58
+college,Pacific Lutheran,PCLT,https://www.espn.com/college-football/standings/_/group/58
+college,Plymouth State,PLYM,https://www.espn.com/college-football/standings/_/group/58
+college,Pomona-Pitzer,POPI,https://www.espn.com/college-football/standings/_/group/58
+college,Puget Sound,PUG,https://www.espn.com/college-football/standings/_/group/58
+college,Randolph-Macon,RMC,https://www.espn.com/college-football/standings/_/group/58
+college,Redlands,REDL,https://www.espn.com/college-football/standings/_/group/58
+college,Rhodes,RHDS,https://www.espn.com/college-football/standings/_/group/58
+college,Ripon,RIP,https://www.espn.com/college-football/standings/_/group/58
+college,Roanoke,ROAN,https://www.espn.com/college-football/standings/_/group/58
+college,Rochester,URNY,https://www.espn.com/college-football/standings/_/group/58
+college,Rockford,RFU,https://www.espn.com/college-football/standings/_/group/58
+college,Rose-Hulman,RHIT,https://www.espn.com/college-football/standings/_/group/58
+college,Rowan,ROW,https://www.espn.com/college-football/standings/_/group/58
+college,RPI,RPI,https://www.espn.com/college-football/standings/_/group/58
+college,Saint Francis (PA),SFPA,https://www.espn.com/college-football/standings/_/group/58
+college,St. John Fisher,STJF,https://www.espn.com/college-football/standings/_/group/58
+college,Saint John's (MN),STJM,https://www.espn.com/college-football/standings/_/group/58
+college,St. Lawrence,USL,https://www.espn.com/college-football/standings/_/group/58
+college,St. Norbert,STNC,https://www.espn.com/college-football/standings/_/group/58
+college,St. Olaf,OLAF,https://www.espn.com/college-football/standings/_/group/58
+college,St. Scholastica,CSS,https://www.espn.com/college-football/standings/_/group/58
+college,Saint Vincent,SVC,https://www.espn.com/college-football/standings/_/group/58
+college,Salisbury,SAL,https://www.espn.com/college-football/standings/_/group/58
+college,Salve Regina,SALV,https://www.espn.com/college-football/standings/_/group/58
+college,Schreiner,SCHR,https://www.espn.com/college-football/standings/_/group/58
+college,Sewanee,SEWA,https://www.espn.com/college-football/standings/_/group/58
+college,Shenandoah,SHEN,https://www.espn.com/college-football/standings/_/group/58
+college,Simpson (IA),SCIA,https://www.espn.com/college-football/standings/_/group/58
+college,Southern Virginia,SOVA,https://www.espn.com/college-football/standings/_/group/58
+college,Southwestern (TX),SWU,https://www.espn.com/college-football/standings/_/group/58
+college,Springfield,SPR,https://www.espn.com/college-football/standings/_/group/58
+college,Stevenson,STVS,https://www.espn.com/college-football/standings/_/group/58
+college,SUNY Maritime,NYMT,https://www.espn.com/college-football/standings/_/group/58
+college,Susquehanna,SUSQ,https://www.espn.com/college-football/standings/_/group/58
+college,Texas Lutheran,TXLU,https://www.espn.com/college-football/standings/_/group/58
+college,Thiel,THI,https://www.espn.com/college-football/standings/_/group/58
+college,Trine,TRNE,https://www.espn.com/college-football/standings/_/group/58
+college,Trinity (CT),TCCT,https://www.espn.com/college-football/standings/_/group/58
+college,Trinity (TX),TUTX,https://www.espn.com/college-football/standings/_/group/58
+college,Tufts,TUFT,https://www.espn.com/college-football/standings/_/group/58
+college,Union (NY),UNNY,https://www.espn.com/college-football/standings/_/group/58
+college,Ursinus,URSN,https://www.espn.com/college-football/standings/_/group/58
+college,Utica,UTIC,https://www.espn.com/college-football/standings/_/group/58
+college,Vermont State Castleton,VTSC,https://www.espn.com/college-football/standings/_/group/58
+college,Wabash,WAB,https://www.espn.com/college-football/standings/_/group/58
+college,Wartburg,WTBG,https://www.espn.com/college-football/standings/_/group/58
+college,Washington & Jefferson,W&J,https://www.espn.com/college-football/standings/_/group/58
+college,Washington and Lee,W&L,https://www.espn.com/college-football/standings/_/group/58
+college,WashU,WUMO,https://www.espn.com/college-football/standings/_/group/58
+college,Waynesburg,WAYN,https://www.espn.com/college-football/standings/_/group/58
+college,Wesleyan (CT),WSCT,https://www.espn.com/college-football/standings/_/group/58
+college,Western Connecticut,WCSU,https://www.espn.com/college-football/standings/_/group/58
+college,Western New England,WNE,https://www.espn.com/college-football/standings/_/group/58
+college,Westfield State,WFST,https://www.espn.com/college-football/standings/_/group/58
+college,Westminster (MO),WCMO,https://www.espn.com/college-football/standings/_/group/58
+college,Westminster (PA),WCPA,https://www.espn.com/college-football/standings/_/group/58
+college,Wheaton (IL),WCIL,https://www.espn.com/college-football/standings/_/group/58
+college,Whittier,WHTR,https://www.espn.com/college-football/standings/_/group/58
+college,Whitworth,WHIW,https://www.espn.com/college-football/standings/_/group/58
+college,Widener,WIDE,https://www.espn.com/college-football/standings/_/group/58
+college,Wilkes,WILK,https://www.espn.com/college-football/standings/_/group/58
+college,Willamette,WLMT,https://www.espn.com/college-football/standings/_/group/58
+college,William Paterson,WPU,https://www.espn.com/college-football/standings/_/group/58
+college,Williams,WLM,https://www.espn.com/college-football/standings/_/group/58
+college,Wilmington (OH),WCOH,https://www.espn.com/college-football/standings/_/group/58
+college,Wisconsin Lutheran,WLC,https://www.espn.com/college-football/standings/_/group/58
+college,Wisconsin-Eau Claire,UWEC,https://www.espn.com/college-football/standings/_/group/58
+college,Wisconsin-La Crosse,UWL,https://www.espn.com/college-football/standings/_/group/58
+college,Wisconsin-Oshkosh,UWO,https://www.espn.com/college-football/standings/_/group/58
+college,Wisconsin-Platteville,UWP,https://www.espn.com/college-football/standings/_/group/58
+college,Wisconsin-River Falls,UWRF,https://www.espn.com/college-football/standings/_/group/58
+college,Wisconsin-Stevens Point,UWSP,https://www.espn.com/college-football/standings/_/group/58
+college,Wisconsin-Stout,UWST,https://www.espn.com/college-football/standings/_/group/58
+college,Wisconsin-Whitewater,UWW,https://www.espn.com/college-football/standings/_/group/58
+college,Wittenberg,WITT,https://www.espn.com/college-football/standings/_/group/58
+college,Wooster,WOO,https://www.espn.com/college-football/standings/_/group/58
+college,WPI,WPI,https://www.espn.com/college-football/standings/_/group/58
+college,Worcester State,WORC,https://www.espn.com/college-football/standings/_/group/58
+club,Los Angeles Rams,LAR,https://www.nfl.com/teams/
+club,Los Angeles Chargers,LAC,https://www.nfl.com/teams/
+club,Los Angeles Raiders,RAI,https://www.pro-football-reference.com/teams/
+club,New York Giants,NYG,https://www.nfl.com/teams/
+club,New York Jets,NYJ,https://www.nfl.com/teams/
+city,Arizona,ARI,https://www.nfl.com/teams/
+city,Atlanta,ATL,https://www.nfl.com/teams/
+city,Baltimore,BAL,https://www.nfl.com/teams/
+city,Buffalo,BUF,https://www.nfl.com/teams/
+city,Carolina,CAR,https://www.nfl.com/teams/
+city,Chicago,CHI,https://www.nfl.com/teams/
+city,Cincinnati,CIN,https://www.nfl.com/teams/
+city,Cleveland,CLE,https://www.nfl.com/teams/
+city,Dallas,DAL,https://www.nfl.com/teams/
+city,Denver,DEN,https://www.nfl.com/teams/
+city,Detroit,DET,https://www.nfl.com/teams/
+city,Green Bay,GB,https://www.nfl.com/teams/
+city,Houston,HOU,https://www.nfl.com/teams/
+city,Indianapolis,IND,https://www.nfl.com/teams/
+city,Jacksonville,JAX,https://www.nfl.com/teams/
+city,Kansas City,KC,https://www.nfl.com/teams/
+city,Las Vegas,LV,https://www.nfl.com/teams/
+city,Miami,MIA,https://www.nfl.com/teams/
+city,Minnesota,MIN,https://www.nfl.com/teams/
+city,New England,NE,https://www.nfl.com/teams/
+city,New Orleans,NO,https://www.nfl.com/teams/
+city,Philadelphia,PHI,https://www.nfl.com/teams/
+city,Pittsburgh,PIT,https://www.nfl.com/teams/
+city,San Francisco,SF,https://www.nfl.com/teams/
+city,Seattle,SEA,https://www.nfl.com/teams/
+city,Tampa Bay,TB,https://www.nfl.com/teams/
+city,Tennessee,TEN,https://www.nfl.com/teams/
+city,Washington,WAS,https://www.nfl.com/teams/
+city,St. Louis,STL,https://www.pro-football-reference.com/teams/
+city,Phoenix,PHO,https://www.pro-football-reference.com/teams/
+city,Oakland,OAK,https://www.pro-football-reference.com/teams/
+city,San Diego,SD,https://www.pro-football-reference.com/teams/
+city,BC,BC,https://www.cfl.ca/standings/
+city,Calgary,CGY,https://www.cfl.ca/standings/
+city,Edmonton,EDM,https://www.cfl.ca/standings/
+city,Saskatchewan,SSK,https://www.cfl.ca/standings/
+city,Winnipeg,WPG,https://www.cfl.ca/standings/
+city,Hamilton,HAM,https://www.cfl.ca/standings/
+city,Toronto,TOR,https://www.cfl.ca/standings/
+city,Ottawa,OTT,https://www.cfl.ca/standings/
+city,Montreal,MTL,https://www.cfl.ca/standings/
+city,Birmingham,BHAM,https://www.theufl.com/teams
+city,Michigan,MICH,https://www.theufl.com/teams
+city,Arlington,ARL,https://www.theufl.com/teams
+city,DC,DC,https://www.theufl.com/teams
+city,San Antonio,SA,https://www.theufl.com/teams
+city,Memphis,MEM,https://www.theufl.com/teams

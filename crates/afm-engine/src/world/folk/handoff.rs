@@ -207,7 +207,12 @@ pub fn if_not(w: &World, s: &Scene) -> String {
 /// whose result his rating sizes (`if_not` names him). Cheap: no
 /// projection is run.
 pub fn costs(w: &World, s: &Scene) -> Vec<String> {
-    match s.kind {
+    // He asked for you: handed on, his trust drops (`coming::handed`).
+    let mut asked = Vec::new();
+    if super::persona::coming::holds_ask(w, s.id) {
+        asked.push("He asked for you: his trust in you drops.".to_string());
+    }
+    let mut v = match s.kind {
         Kind::OneOnOne | Kind::FlightRisks => Vec::new(),
         k if k.is_pitch() => Vec::new(),
         _ => fixed(w, s)
@@ -215,7 +220,9 @@ pub fn costs(w: &World, s: &Scene) -> Vec<String> {
             .iter()
             .map(|(name, d)| format!("{name} {}.", if *d < 0.0 { "drops" } else { "rises" }))
             .collect(),
-    }
+    };
+    v.extend(asked);
+    v
 }
 
 /// "Hand to wide receivers coach Davis" as "Wide receivers coach Davis

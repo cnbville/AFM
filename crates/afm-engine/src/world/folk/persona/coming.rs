@@ -8,19 +8,28 @@
 //! the inbox. Ignored, he remembers (`Treated::Ignored`) and it costs a
 //! little: a player's mood, anyone's trust.
 //!
-//! Reading changes nothing. Every size here is Claude's (proposed, not
-//! confirmed).
+//! Reading changes nothing. Each office hour `day` keeps the book of who
+//! asked (`Memory::asked`): an urgent ask becomes a meeting that waits for
+//! you (a one-on-one in your office, his call, his agent's call), unless
+//! one with him is already set, so Continue holds for it as for any
+//! meeting; handed to your staff, or left to the night's sweep, he takes
+//! it as being left waiting (`handed`). An ask that isn't urgent and that
+//! you can answer with a talk costs the same once it has waited a week
+//! with no talk. Every size here is Claude's (proposed, not confirmed).
 
 use super::Them;
 use super::makeup;
 use super::memory::Treated;
+use crate::calendar::Date;
 use crate::world::World;
 use crate::world::folk::Team;
 use crate::world::folk::claims::{self, Kind as Pk};
 use crate::world::folk::reach;
+use crate::world::folk::scene::{self, Kind, Scene, Who};
+use crate::world::folk::talks::{self, Subject, Topic};
 
 /// Why he comes to you.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Come {
     /// He lost his job or is buried, and he wants to talk about it.
     Snaps,
@@ -45,6 +54,9 @@ pub enum Come {
 pub struct Approach {
     pub who: Them,
     pub why: Come,
+    /// The man it is about: the player himself, his family's son, an
+    /// agent's client.
+    pub about: u32,
     /// It stops Continue.
     pub urgent: bool,
     /// What it's about, in words for your screen.
@@ -73,6 +85,7 @@ pub fn comes(w: &World) -> Vec<Approach> {
                     out.push(Approach {
                         who: Them::Player(id),
                         why: Come::Snaps,
+                        about: id,
                         urgent: false,
                         words: format!("{name} wants to talk about his snaps."),
                     });
@@ -80,24 +93,28 @@ pub fn comes(w: &World) -> Vec<Approach> {
                 Pk::WantsOut if pt.is("trade", "yes") => out.push(Approach {
                     who: Them::Player(id),
                     why: Come::TradeRequest,
+                    about: id,
                     urgent: true,
                     words: format!("{name} wants to be traded."),
                 }),
                 Pk::Pay if pt.is("gap", "big") && m.greed >= 12.0 => out.push(Approach {
                     who: Them::Player(id),
                     why: Come::Pay,
+                    about: id,
                     urgent: false,
                     words: format!("{name} wants to talk about his contract."),
                 }),
                 Pk::Portal if pt.is("asked", "yes") => out.push(Approach {
                     who: Them::Player(id),
                     why: Come::Future,
+                    about: id,
                     urgent: true,
                     words: format!("{name} asked to see you about his future."),
                 }),
                 Pk::Death | Pk::SickParent if !pt.known && p.trust >= 0.4 => out.push(Approach {
                     who: Them::Player(id),
                     why: Come::FamilyCrisis,
+                    about: id,
                     urgent: true,
                     words: format!("{name} needs a word. Something at home."),
                 }),
@@ -115,6 +132,7 @@ pub fn comes(w: &World) -> Vec<Approach> {
             out.push(Approach {
                 who: Them::Kin(id, 0),
                 why: Come::ParentTime,
+                about: id,
                 urgent: false,
                 words: format!("{name}'s family wants to talk about his playing time."),
             });
@@ -130,6 +148,7 @@ pub fn comes(w: &World) -> Vec<Approach> {
             out.push(Approach {
                 who: Them::Agent(a),
                 why: Come::AgentDeadline,
+                about: p.player.id,
                 urgent: true,
                 words: format!(
                     "{}'s agent has an offer from {} and needs your answer by {}.",
@@ -172,6 +191,7 @@ pub fn comes(w: &World) -> Vec<Approach> {
                 out.push(Approach {
                     who: Them::Player(p.player.id),
                     why: Come::RivalOffer,
+                    about: p.player.id,
                     urgent,
                     words: format!(
                         "{} says {} is pushing hard{soon}. Can you match it?",
@@ -207,4 +227,259 @@ pub fn ignored(w: &mut World, a: &Approach) {
     if let Them::Player(id) = a.who {
         crate::world::folk::talks::mood_event(w, id, crate::world::folk::talks::Reason::Talk, -cost);
     }
+}
+
+// ---------------------------------------------------------------------------
+// The book of who asked.
+
+/// Days after you talked it through before he asks again, if it still
+/// stands (proposed, not confirmed).
+pub const AGAIN_HEARD: i32 = 30;
+
+/// Days after you let it go before he asks again, if it still stands
+/// (proposed, not confirmed).
+pub const AGAIN_LEFT: i32 = 7;
+
+/// Days back a meeting with him you held counts as his word with you on
+/// an urgent ask that comes up now (the portal talk he asked for stands
+/// until he decides the day after; proposed, not confirmed).
+pub const HEARD_DAYS: i32 = 3;
+
+/// Days an ask that isn't urgent waits in your inbox, with no talk with
+/// him, before he takes it as being left waiting (proposed, not confirmed).
+pub const WAIT_DAYS: i32 = 7;
+
+/// One ask in the book (`Memory::asked`).
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Asked {
+    pub who: Them,
+    pub why: Come,
+    pub about: u32,
+    pub urgent: bool,
+    /// The day he asked.
+    pub since: Date,
+    /// The meeting that holds Continue for it, 0 for none.
+    pub scene: u32,
+    /// The day it was settled and whether you heard him yourself (else you
+    /// left him waiting): he asks again only after `AGAIN_HEARD` or
+    /// `AGAIN_LEFT` days.
+    pub done: Option<(Date, bool)>,
+}
+
+impl Asked {
+    fn approach(&self) -> Approach {
+        Approach { who: self.who, why: self.why, about: self.about, urgent: self.urgent, words: String::new() }
+    }
+    fn is(&self, a: &Approach) -> bool {
+        self.who == a.who && self.why == a.why
+    }
+}
+
+/// The scene kinds that answer an ask: a one-on-one with your own man, a
+/// recruit's call or visit, his agent's call.
+fn answers(a: &Approach, s: &Scene) -> bool {
+    if s.a != a.about as u64 {
+        return false;
+    }
+    match a.why {
+        Come::RivalOffer => s.kind.is_pitch(),
+        Come::AgentDeadline => s.kind == Kind::Negotiation,
+        Come::ParentTime => matches!(s.kind, Kind::Parents | Kind::ParentCall),
+        _ => s.kind == Kind::OneOnOne && !talks::is_check_in(s),
+    }
+}
+
+/// The meeting with him already open (set or under way) that answers it.
+fn open_with(w: &World, a: &Approach) -> Option<u32> {
+    w.folk.scenes.iter().find(|s| !s.done && answers(a, s)).map(|s| s.id)
+}
+
+/// A meeting that answers it, held by you, since `since`.
+fn held_since(w: &World, a: &Approach, since: Date) -> bool {
+    w.folk
+        .scenes
+        .iter()
+        .any(|s| s.done && s.handed.is_none() && answers(a, s) && s.born.map_or(s.date, |b| b.date) >= since)
+}
+
+/// Whether he has had his word with you since he asked: a meeting that
+/// answers it held by you, or (your own player) any talk with you.
+fn heard_since(w: &World, a: &Approach, since: Date) -> bool {
+    held_since(w, a, since)
+        || (matches!(a.who, Them::Player(_)) && w.folk.bonds.talked.get(&a.about).is_some_and(|&d| d >= since))
+}
+
+/// An ask that isn't urgent which you answer with a talk you can open
+/// any day: your own man's snaps or contract.
+fn answerable(b: &Asked) -> bool {
+    matches!(b.who, Them::Player(_)) && matches!(b.why, Come::Snaps | Come::Pay)
+}
+
+/// The meeting an urgent ask becomes: in your office after practice for
+/// your own man, his call for a recruit, his agent's call. None where no
+/// talk can hold it.
+fn file(w: &mut World, a: &Approach) -> Option<u32> {
+    let team = Team::seat(w)?;
+    let i = crate::world::folk::person(w, a.about)?;
+    let name = w.people[i].name.clone();
+    let first = name.split_whitespace().next().unwrap_or(&name).to_string();
+    let today = w.today;
+    let mut s = match (a.who, a.why) {
+        (Them::Player(_), Come::RivalOffer) => {
+            let Team::College(prog) = team else { return None };
+            let mut s = Scene::new(Kind::RecruitCall, today, format!("{name} calls"));
+            s.place = format!("On the phone with {first}");
+            s.b = prog as u64;
+            s
+        }
+        (Them::Agent(ag), Come::AgentDeadline) => {
+            crate::world::front_office::nfl::negotiable(w, i)?;
+            let agent = w.market.agents.get(ag).map_or_else(|| "His agent".to_string(), |x| x.name.clone());
+            let mut s = Scene::new(Kind::Negotiation, today, format!("{agent} calls about {name}"));
+            s.place = "On the phone".into();
+            s.b = super::negotiate::AGENT;
+            s.c = ag as i64;
+            s
+        }
+        (Them::Player(_), why) => {
+            if !team.roster(w).contains(&i) {
+                return None;
+            }
+            let (title, subject) = match why {
+                Come::TradeRequest => (format!("{name} wants to be traded"), Subject::Future),
+                Come::Future => (format!("{name} wants to talk about his future"), Subject::Future),
+                Come::FamilyCrisis => (format!("{name} needs a word: something at home"), Subject::Life),
+                Come::Pay => (format!("{name} wants to talk about his contract"), Subject::Money),
+                _ => (format!("{name} wants to talk about his snaps"), Subject::Role),
+            };
+            let mut s = Scene::new(Kind::OneOnOne, today, title);
+            s.b = Topic::Subject(subject).code();
+            s.place = match team {
+                Team::High(_) => "The coaches' office, after school".into(),
+                Team::Nfl(_) | Team::Other(_) => "Your office at the facility".into(),
+                Team::College(_) => "Your office in the football building".into(),
+            };
+            s
+        }
+        _ => return None,
+    };
+    s.a = a.about as u64;
+    s.stops = true;
+    s.who = vec![Who::Player(a.about)];
+    Some(scene::add(w, s))
+}
+
+/// Each office hour at your seat: the book of who asked kept with the
+/// world. A new urgent ask becomes a meeting that waits for you, or is held
+/// by the one with him already set; an ask he has had his word on, or that
+/// you let go, comes back only once its days have passed and it still
+/// stands; an answerable one left a week with no talk costs as being left
+/// waiting.
+pub(crate) fn day(w: &mut World) {
+    let list = comes(w);
+    let today = w.today;
+    let mut book = std::mem::take(&mut w.folk.live.persona.asked);
+    // What he came about no longer stands.
+    book.retain(|b| list.iter().any(|a| b.is(a)));
+    for b in book.iter_mut().filter(|b| b.done.is_none()) {
+        let a = b.approach();
+        if b.scene != 0 {
+            // Its meeting ended: held by you, or handed on (`handed` paid).
+            match w.folk.scenes.iter().find(|s| s.id == b.scene) {
+                Some(s) if s.done => b.done = Some((today, s.handed.is_none())),
+                Some(_) => {}
+                None => b.done = Some((today, true)),
+            }
+        } else if heard_since(w, &a, b.since) {
+            b.done = Some((today, true));
+        }
+    }
+    book.retain(|b| match b.done {
+        Some((d, heard)) => d.days_to(today) < if heard { AGAIN_HEARD } else { AGAIN_LEFT },
+        None => true,
+    });
+    let mut left = Vec::new();
+    for b in book.iter_mut() {
+        if b.done.is_none() && b.scene == 0 && !b.urgent && answerable(b) && b.since.days_to(today) >= WAIT_DAYS {
+            b.done = Some((today, false));
+            left.push(b.approach());
+        }
+    }
+    // Asks new today, and ones that turned urgent with no meeting yet.
+    let mut fresh = Vec::new();
+    for a in &list {
+        match book.iter_mut().find(|b| b.is(a)) {
+            Some(b) => {
+                if a.urgent && b.done.is_none() && b.scene == 0 {
+                    b.urgent = true;
+                    fresh.push(a.clone());
+                }
+            }
+            None => {
+                book.push(Asked {
+                    who: a.who,
+                    why: a.why,
+                    about: a.about,
+                    urgent: a.urgent,
+                    since: today,
+                    scene: 0,
+                    done: None,
+                });
+                if a.urgent {
+                    fresh.push(a.clone());
+                }
+            }
+        }
+    }
+    w.folk.live.persona.asked = book;
+    for a in &left {
+        ignored(w, a);
+    }
+    for a in &fresh {
+        // A meeting with him you held in the last days (the portal talk he
+        // asked for, the day before he decides) is his word with you
+        // already.
+        let heard = held_since(w, a, today.add(-HEARD_DAYS));
+        let open = open_with(w, a);
+        let id = if heard && open.is_none() { None } else { open.or_else(|| file(w, a)) };
+        if let Some(b) = w.folk.live.persona.asked.iter_mut().find(|b| b.is(a)) {
+            match id {
+                Some(id) => b.scene = id,
+                None if heard => b.done = Some((today, true)),
+                None => {}
+            }
+        }
+    }
+}
+
+/// The open meeting that holds an ask, for the Inbox's card.
+pub fn meeting(w: &World, a: &Approach) -> Option<u32> {
+    w.folk
+        .live
+        .persona
+        .asked
+        .iter()
+        .find(|b| b.is(a) && b.done.is_none() && b.scene != 0)
+        .map(|b| b.scene)
+        .filter(|id| w.folk.scenes.iter().any(|s| s.id == *id && !s.done))
+}
+
+/// Whether a meeting holds someone's ask of you (the cost line of the
+/// open-decisions list).
+pub fn holds_ask(w: &World, scene: u32) -> bool {
+    scene != 0 && w.folk.live.persona.asked.iter().any(|b| b.scene == scene && b.done.is_none())
+}
+
+/// A meeting that held someone's ask was handed to your staff, by you or
+/// by the night's sweep: he asked for you, so he takes it as being left
+/// waiting (`ignored`), once.
+pub(crate) fn handed(w: &mut World, s: &mut Scene) {
+    let today = w.today;
+    let Some(b) = w.folk.live.persona.asked.iter_mut().find(|b| b.scene == s.id && b.done.is_none()) else {
+        return;
+    };
+    b.done = Some((today, false));
+    let a = b.approach();
+    ignored(w, &a);
+    s.outcome.push("He asked for you, not your staff. He'll remember it.".into());
 }

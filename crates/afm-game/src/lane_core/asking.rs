@@ -2,7 +2,8 @@
 //! screen shows them. The engine reads the list from the world
 //! (`persona::coming::comes`: a buried player, a trade ask, the portal, a
 //! family crisis, a parent, an agent's deadline, a recruit with a rival's
-//! offer); this turns it into rows. Reading changes nothing.
+//! offer); this turns it into rows. Reading changes nothing. An urgent
+//! one is a meeting that holds Continue (`coming::day`), opened from here.
 
 use afm_engine::world::World;
 use afm_engine::world::folk::persona::Them;
@@ -100,6 +101,14 @@ pub fn page(w: &World, args: &Value) -> Value {
     let stops = at.and_then(|i| list.get(i)).map(|a| {
         let n = name(w, a);
         let mut options = Vec::new();
+        // An urgent ask is a meeting that waits for you (`coming::day`):
+        // his call or his agent's opens as it is; your own man's talk opens
+        // through the one-on-one below, which goes to the same meeting.
+        if let Some(sid) = coming::meeting(w, a)
+            && subject(a).is_none()
+        {
+            options.push(json!({ "text": "Take it now", "primary": true, "go": "people_scene", "args": { "id": sid } }));
+        }
         if let Some(s) = subject(a)
             && let Some(id) = player_id(a)
         {
@@ -115,7 +124,13 @@ pub fn page(w: &World, args: &Value) -> Value {
             "tag": if a.urgent { "Now" } else { "Waiting" },
             "kind": sub(a), "name": n, "ini": ini(&n), "sub": sub(a), "text": a.words,
             "options": options,
-            "why": if a.urgent { "This one can't wait. Take it up before you go on." } else { "" },
+            "why": if a.urgent {
+                "This one can't wait: Continue holds for it. Sent to your staff, he takes it as being left waiting."
+            } else if subject(a).is_some() {
+                "He waits on you. A week with no talk, he takes it as being left waiting."
+            } else {
+                ""
+            },
         })
     });
     json!({ "items": items, "open": open, "stops": stops })
