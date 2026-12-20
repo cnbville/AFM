@@ -440,6 +440,7 @@ fn aid_words(w: &World, i: usize, v: Voice) -> Option<String> {
     if !p.walk_on {
         return Some(format!("{} on an athletic scholarship", v.are()));
     }
+    debug_assert!(pays_own_way(w, i));
     let mut x = format!(
         "{} a walk-on: no athletic scholarship, {} own way through school. A head coach can put a walk-on on scholarship any day",
         v.are(),
@@ -453,7 +454,35 @@ fn aid_words(w: &World, i: usize, v: Voice) -> Option<String> {
             if v == Voice::You { "you take" } else { "he takes" }
         ));
     }
+    // What a scholarship means to him and whether he'd say so (walk-on gap
+    // W3): his own feeling, never told to his family's or agent's card.
+    let promised = super::super::wanting::met(
+        w,
+        super::super::Them::Player(p.player.id),
+        super::super::wants::WantKind::Scholarship,
+    );
+    if v == Voice::You && !promised {
+        x.push_str(". ");
+        x.push_str(if super::super::wanting::raises_scholarship(w, i, false) {
+            "A scholarship is on your mind, and today you've got the nerve to bring it up"
+        } else {
+            "You'd love to be put on one, but you keep that to yourself: a walk-on earns it and waits to be told"
+        });
+    }
     Some(x)
+}
+
+/// A college walk-on paying his own way at a school that gives athletic
+/// scholarships, so one is his to earn (walk-on gap W3). Not a service
+/// academy's cadet, nor anyone at a school with no athletic aid.
+pub fn pays_own_way(w: &World, i: usize) -> bool {
+    let p = &w.people[i];
+    let Some(prog) = p.college.and_then(|j| w.programs.get(j)) else { return false };
+    p.stage == Stage::College
+        && p.walk_on
+        && !crate::world::program::SERVICE_ACADEMIES.contains(&prog.real_name.as_str())
+        && prog.division != crate::world::data::Division::D3
+        && crate::world::ncaa::aid(prog, w.dates.season) == crate::world::ncaa::Aid::Athletic
 }
 
 // ---------------------------------------------------------------------------

@@ -158,6 +158,10 @@ impl Waits {
     pub fn len(&self) -> usize {
         self.map.len()
     }
+    /// Whether a ticket still holds anything that waits on your confirm.
+    pub fn holds(&self, ticket: u64) -> bool {
+        self.map.get(&ticket).is_some_and(|w| w.items.iter().any(Option::is_some))
+    }
     /// What waits on your confirm in a scene, as the page draws it.
     pub fn pending(&self, scene: u32) -> Vec<Value> {
         self.map
@@ -735,6 +739,29 @@ fn waits(g: &mut Game, id: u32, room: &Room, t: &Turn) -> Vec<Value> {
     list
 }
 
+/// Actions you said on your word in a talk his own mind plays (lane MT2,
+/// talks as a shortcut): kept by the line's ticket as the old route keeps
+/// its own, so `talk_confirm` runs them through the same screens'
+/// commands. The screen's list of them.
+pub fn hold(
+    g: &mut Game,
+    id: u32,
+    him: Them,
+    actions: Vec<afm_engine::world::folk::persona::ear::Action>,
+) -> (u64, Vec<Value>) {
+    let Some(ticket) = tickets::polling(g).filter(|_| !actions.is_empty()) else { return (0, Vec::new()) };
+    let words: Vec<String> = actions.iter().map(|a| a.card.clone()).collect();
+    let list = words
+        .iter()
+        .enumerate()
+        .map(|(k, text)| json!({ "cmd": "talk_confirm", "args": { "id": id, "ticket": ticket, "k": k }, "text": text }))
+        .collect();
+    let stands = vec![None; actions.len()];
+    let items = actions.into_iter().map(|a| Some(Confirm::Action(a))).collect();
+    g.ai.persona.map.insert(ticket, Waiting { scene: id, him, items, words, stands, born: Instant::now() });
+    (ticket, list)
+}
+
 fn confirm_words(c: &Confirm) -> String {
     match c {
         Confirm::Request(Ask::Other(x)) if x == talk::recruit::VISIT => "Set his official visit".into(),
@@ -800,6 +827,9 @@ pub fn confirm(g: &mut Game, args: &Value) -> Reply {
         } else {
             g.world.as_mut().and_then(|w| super::actions::dropped(w, &a)).into_iter().collect()
         };
+        // An action on your word in a talk his own mind plays: done, it is
+        // your word kept; turned down, your word stands as he holds it.
+        crate::live_talk::mind::player::acted(g, ticket, &a, yes);
         if let Some(s) = g.world.as_mut().and_then(|w| w.folk.scenes.iter_mut().find(|s| s.id == id)) {
             for l in lines {
                 s.narrate(l);

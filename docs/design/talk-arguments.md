@@ -1,6 +1,6 @@
 # Talks that weigh what you say
 
-Design, 2026-12-06 (thread "Find the root problem in recruit talks"). Cain agreed to the problem at 01:30 UTC and to all eight items at 13:39 UTC. Every size and the lanes are proposed, not confirmed. Lane WA1 (items 1 to 5 and the four fixes, for a recruit's talks) built 2026-12-09: what it chose and what it measured are in section 11. WA2 to WA5 not built.
+Design, 2026-12-06 (thread "Find the root problem in recruit talks"). Cain agreed to the problem at 01:30 UTC and to all eight items at 13:39 UTC. Every size and the lanes are proposed, not confirmed. Lane WA1 (items 1 to 5 and the four fixes, for a recruit's talks) built 2026-12-09: what it chose and what it measured are in section 11. WA2, WA3 and WA4 built since (below); WA5 not built.
 
 Lane WA4 (items 1 to 5 for your players, one on one and in a room of them) built 2026-12-10: what it chose is in section 12.
 

@@ -40,6 +40,7 @@ pub fn want_words(k: WantKind) -> &'static str {
         WantKind::Draft => "the draft",
         WantKind::Players => "his players coming with him",
         WantKind::Time => "time with you",
+        WantKind::Scholarship => "a scholarship",
     }
 }
 

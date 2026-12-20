@@ -612,3 +612,61 @@ fn a_line_about_spring_waits_for_spring() {
     w.today = camp.add(3);
     assert!(!Speaker::player(&w, i).has("precamp"));
 }
+
+/// A walk-on wants a scholarship but rarely asks for one himself (walk-on
+/// gap W3, Cain 2026-12-19: "walk on players are notoriously timid"): the
+/// want is on his list, a man on scholarship has none, and how often he
+/// raises it comes from his nerve, never every talk.
+#[test]
+fn a_walk_on_wants_a_scholarship_and_rarely_asks() {
+    use crate::player::Trait;
+    let (mut w, i) = player(2);
+    // A school that gives athletic scholarships, not a service academy.
+    let j = (0..w.programs.len())
+        .find(|&j| {
+            w.programs[j].division == crate::world::data::Division::FBS
+                && !crate::world::program::SERVICE_ACADEMIES.contains(&w.programs[j].real_name.as_str())
+        })
+        .unwrap();
+    w.people[i].college = Some(j);
+    w.people[i].bg.money = 0.5;
+    let him = Them::Player(w.people[i].player.id);
+    // On scholarship: nothing to earn, nothing to ask.
+    w.people[i].walk_on = false;
+    assert!(!standing::pays_own_way(&w, i));
+    assert!(wanting::raw(&w, him).iter().all(|x| x.0 != WantKind::Scholarship));
+    assert_eq!(wanting::scholarship_nerve(&w, i), 0.0);
+    // A walk-on: the want is real and weighs among his heaviest.
+    w.people[i].walk_on = true;
+    assert!(standing::pays_own_way(&w, i));
+    let wants = wanting::raw(&w, him);
+    let k = wants.iter().position(|x| x.0 == WantKind::Scholarship).expect("a walk-on wants a scholarship");
+    assert!(k <= 2, "{wants:?}");
+    // How often he raises it himself, over a year of days, by his nerve.
+    let share = |w: &mut World, nerve: f64| {
+        for t in [Trait::Ego, Trait::Leadership, Trait::Ambition] {
+            w.people[i].player.personality.traits.set(t, nerve);
+        }
+        let start = w.today;
+        let n = (0..365)
+            .filter(|&d| {
+                w.today = crate::calendar::Date(start.0 + d);
+                wanting::raises_scholarship(w, i, false)
+            })
+            .count();
+        w.today = start;
+        n as f64 / 365.0
+    };
+    let shy = share(&mut w, 5.0);
+    let typical = share(&mut w, 10.0);
+    let bold = share(&mut w, 16.0);
+    assert!(shy < 0.03, "shy {shy}");
+    assert!((0.02..0.12).contains(&typical), "typical {typical}");
+    assert!(bold > typical && bold <= wanting::SCHOLARSHIP_ASK_MOST + 0.06, "bold {bold}, typical {typical}");
+    // His own card says what he feels, on his nerve's day or not; his
+    // family's never does.
+    let card = standing::words(&w, him).join("\n");
+    assert!(card.contains("keep that to yourself") || card.contains("the nerve to bring it up"), "{card}");
+    let kin = standing::words(&w, Them::Kin(w.people[i].player.id, 0)).join("\n");
+    assert!(!kin.contains("nerve") && !kin.contains("to yourself"), "{kin}");
+}

@@ -568,6 +568,7 @@ fn felt(w: &World, me: Them, him: Them, t: &Turn) -> String {
             K::Draft => "the draft".into(),
             K::Players => "your players coming with you".into(),
             K::Time => format!("time with {}", c.him()),
+            K::Scholarship => "a scholarship: your school paid for".into(),
         }),
         About::Item(Item::Pride) if son => format!("how {} sees {}", c.he(), his.him()),
         About::Item(Item::Pride) => format!("how {} sees you", c.he()),

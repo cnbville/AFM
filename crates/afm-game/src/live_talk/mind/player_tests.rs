@@ -247,6 +247,133 @@ fn your_quoted_word_goes_on_the_ledger_and_is_yours_to_take_back_before_he_acts(
     assert!(last.user.contains("[From the game] The coach took back what he said"), "{}", last.user);
 }
 
+/// The ear's reply naming one of the game's actions on your quoted word.
+fn ear_do(f: &Fake, what: &str, value: &str, words: &str) {
+    let act = json!({ "act": "do", "topic": "none", "about": "", "claim": "none", "value": value,
+        "deal": "none", "what": what, "when": "", "words": words });
+    f.push(
+        EAR,
+        Ok(body(&json!({ "acts": [act], "hits": [], "dodged": false, "not_talk": false }).to_string(), 900, 80)),
+    );
+}
+
+fn walk_on(g: &mut Game, him: u32, yes: bool) {
+    let w = g.world.as_mut().unwrap();
+    let i = afm_engine::world::folk::person(w, him).unwrap();
+    w.people[i].walk_on = yes;
+}
+
+#[test]
+fn a_scholarship_said_on_your_word_is_given_after_one_confirm() {
+    let (mut g, f, him) = game("scholarship");
+    walk_on(&mut g, him, true);
+    let id = talk(&mut g, him);
+    let line = "You've earned it. I'm putting you on scholarship, starting this term.";
+    let word = json!({"quote": "I'm putting you on scholarship, starting this term.", "terms": "on scholarship this term", "condition": "none"});
+    push(
+        &f,
+        &record("Coach... thank you. That means everything to my family.", Value::Null, word, ("higher", "a lot")),
+    );
+    ear_do(&f, "scholarship", "", "I'm putting you on scholarship");
+    let v = say(&mut g, id, line);
+    assert_eq!(v["state"], "done", "{v}");
+    let heard = v["heard"].as_str().unwrap();
+    assert!(heard.contains("To do: put"), "{heard}");
+    assert!(!heard.contains("nothing in it it can judge"), "{heard}");
+    // One card: the action, its own words; the word's card waits on it.
+    let cards = v["confirm"].as_array().cloned().unwrap_or_default();
+    assert_eq!(cards.len(), 1, "{cards:?}");
+    assert_eq!(cards[0]["cmd"], "talk_confirm");
+    assert!(cards[0]["text"].as_str().unwrap().contains("on scholarship?"), "{cards:?}");
+    // The scene shows the same card when drawn again.
+    let scene = ok(&mut g, "people_scene", json!({ "id": id }));
+    assert_eq!(scene["talk"]["confirm"].as_array().map(Vec::len), Some(1), "{}", scene["talk"]["confirm"]);
+    // Do it: the screen's own command runs.
+    let mut args = cards[0]["args"].clone();
+    args["yes"] = json!(true);
+    let after = ok(&mut g, "talk_confirm", args);
+    let w = g.world.as_ref().unwrap();
+    let i = afm_engine::world::folk::person(w, him).unwrap();
+    assert!(!w.people[i].walk_on, "on scholarship now");
+    assert!(after["talk"]["confirm"].is_null(), "your word kept: nothing waits: {}", after["talk"]["confirm"]);
+    // He hears it with your next line.
+    push(&f, &record("I won't let you down.", Value::Null, Value::Null, ("same", "none")));
+    say(&mut g, id, "I know you won't.");
+    let last = f.asked().into_iter().rev().find(|r| r.label == MIND).unwrap();
+    assert!(last.user.contains("[From the game] The coach did what he said: put"), "{}", last.user);
+}
+
+#[test]
+fn what_you_say_youre_doing_runs_after_one_confirm_without_your_word() {
+    // The real model (2026-12-19) read "I'm starting you on a release
+    // project this winter" as no promise: the game reads what you're doing
+    // on its own.
+    let (mut g, f, him) = game("does");
+    let id = talk(&mut g, him);
+    let line = "I'm starting you on a strength program with our staff this week.";
+    let mut v = record("What does that look like, Coach?", Value::Null, Value::Null, ("same", "none"));
+    v["coach_does"] = json!("starting you on a strength program with our staff this week");
+    push(&f, &v);
+    ear_do(&f, "body_project", "strength", line);
+    let v = say(&mut g, id, line);
+    assert_eq!(v["state"], "done", "{v}");
+    let ear_ask = f.asked().into_iter().find(|r| r.label == EAR).expect("the ear read what you're doing");
+    assert!(ear_ask.user.contains("starting you on a strength program"), "{}", ear_ask.user);
+    let card = v["confirm"].as_array().and_then(|c| c.first()).cloned().expect("the action's card");
+    assert_eq!(card["cmd"], "talk_confirm", "{v}");
+    let mut args = card["args"].clone();
+    args["yes"] = json!(true);
+    ok(&mut g, "talk_confirm", args);
+    let w = g.world.as_ref().unwrap();
+    let i = afm_engine::world::folk::person(w, him).unwrap();
+    assert!(w.people[i].player.prog.body_project().is_some(), "the project runs");
+    // A line with nothing done about him calls no ear.
+    let asked = f.asked().len();
+    push(&f, &record("Got it.", Value::Null, Value::Null, ("same", "none")));
+    say(&mut g, id, "Good. Keep working.");
+    assert_eq!(f.asked().len(), asked + 1, "one call, his mind's");
+}
+
+#[test]
+fn an_action_that_cant_run_is_said_and_he_hears_why() {
+    let (mut g, f, him) = game("cant");
+    walk_on(&mut g, him, false);
+    let id = talk(&mut g, him);
+    let line = "I'm putting you on scholarship.";
+    let word = json!({"quote": line, "terms": "", "condition": "none"});
+    push(&f, &record("I'm already on scholarship, Coach.", Value::Null, word, ("same", "none")));
+    ear_do(&f, "scholarship", "", line);
+    let v = say(&mut g, id, line);
+    assert!(v["heard"].as_str().unwrap().contains("Can't do that now: He's on scholarship already."), "{v}");
+    assert!(v["confirm"].as_array().unwrap().iter().all(|c| c["cmd"] != "talk_confirm"), "{v}");
+    push(&f, &record("Okay.", Value::Null, Value::Null, ("same", "none")));
+    say(&mut g, id, "Right, my mistake.");
+    let last = f.asked().into_iter().rev().find(|r| r.label == MIND).unwrap();
+    assert!(last.user.contains("The coach can't do what he said today"), "{}", last.user);
+}
+
+#[test]
+fn work_you_said_and_turned_down_stays_your_word_on_the_ledger() {
+    let (mut g, f, him) = game("work");
+    let id = talk(&mut g, him);
+    let line = "I'm starting you on a strength program with our staff this week.";
+    let word = json!({"quote": line, "terms": "a strength program this week", "condition": "none"});
+    push(&f, &record("Good. I need it.", Value::Null, word, ("higher", "a little")));
+    ear_do(&f, "body_project", "strength", line);
+    let v = say(&mut g, id, line);
+    let card = v["confirm"].as_array().and_then(|c| c.first()).cloned().expect("the action's card");
+    assert_eq!(card["cmd"], "talk_confirm", "{v}");
+    let mut args = card["args"].clone();
+    args["yes"] = json!(false);
+    let after = ok(&mut g, "talk_confirm", args);
+    let w = g.world.as_ref().unwrap();
+    let k = mp::promise_of(w, 0).expect("your word stands on the ledger");
+    assert!(matches!(w.folk.promises[k].kind, afm_engine::world::folk::talks::PromiseKind::Work(1)));
+    // Its own card comes back: stand by it or take it back.
+    let back = after["talk"]["confirm"].as_array().cloned().unwrap_or_default();
+    assert!(back.iter().any(|c| c["cmd"] == "talk_take_back"), "{back:?}");
+}
+
 #[test]
 fn a_word_whose_condition_is_unclear_stays_off_the_ledger() {
     let (mut g, f, him) = game("unclear");

@@ -17,6 +17,27 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1055", date: "20 Dec", title: "Summer start SS2, first part: the staff you inherit, the window by the rule of its day, AI summer exits and 2 more",
+    notes: [
+      "College head coaches starting in July can follow their staff's school visits through the fall and take over The Ground on 16 January.",
+      "See which coaches your staff have met and the areas they have covered.",
+      "Explore the map and replay contacts in order.",
+      "Turn on Animated scenes in Settings under Look to see the stadium open on your first visit from 16 January.",
+      "Skip the opening or use reduced motion to go straight to your requested page.",
+      "See your starting lineup on the field and compare all three strings at a glance. Turn on Animated scenes under Settings → Look to try it.",
+    ],
+  },
+  {
+    v: "0.2.1052", date: "19 Dec", title: "Rive scenes: runtime, slot and call-back bridge, Home test scene behind a Settings switch",
+    notes: [
+      "There is a new switch in Settings for animated scenes. Turn it on and Home shows a small test scene that follows your date, the hour and the weather over your town.",
+      "Settings, Look, has an \"Animated scenes\" switch, off by default.",
+      "The test scene on Home shows a Jeep that runs its wipers when it is raining where you coach.",
+      "The sky behind it changes with the hour of your day.",
+      "A scene only draws while you can see it, so it costs nothing when you scroll away or switch windows.",
+    ],
+  },
+  {
     v: "0.2.1050", date: "19 Dec", title: "Bring player talks on the mind back to life",
     notes: [
       "Your players talk like people again in one-on-ones: they answer what you say, react to praise and news, and ask you things back.",
