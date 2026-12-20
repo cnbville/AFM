@@ -244,6 +244,12 @@ pub(super) fn worth_view(w: &World, args: &Value) -> Reply {
     worth::tab::view(w, args)
 }
 
+/// The note at the top of the player page: his lowest worths
+/// (`worth_low`, `worth/tab.rs`).
+pub(super) fn worth_low(w: &World, args: &Value) -> Reply {
+    worth::tab::low(w, args)
+}
+
 pub(super) fn view(w: &World, args: &Value) -> Reply {
     let id = args.get("id").and_then(Value::as_u64).ok_or("Missing id.")? as u32;
     let k = views::person_index(w, id).ok_or("That player is no longer in football.")?;

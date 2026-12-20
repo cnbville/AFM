@@ -8,6 +8,14 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1072 (20 Dec, shipped): go to chips follow your seat (PR #1234)
+**TLDR:** The "Go to" links under each screen's title now only offer screens your job actually has.
+- An NFL club, a college, a high school and a club in another league each see only their own screens in the Go to line. (PR #1234)
+- An assistant no longer gets links to the head coach's desks. (PR #1234)
+- At a club in another league, Standings opens your league's table instead of an empty page. (PR #1234)
+- Out of work, the links skip team screens you don't have, and Job market opens your Home. (PR #1234)
+- Look at: the Go to line on Schedule or Game pages at a club in another league. (PR #1234)
+
 ## 0.2.1071 (20 Dec, shipped): park the Depth Chart Rive scene so coming back is instant (PR #1232), show Ground's sidebar counts on time (PR #1235)
 **TLDR:** 2 changes ship together. Coming back to the Depth Chart from another screen now shows the animated field at once instead of after a few seconds. Ground's sidebar now shows how many leads you have and which of your coaches are being courted from the moment they change, without opening those pages first.
 - Park the Depth Chart Rive scene so coming back is instant (PR #1232): Coming back to the Depth Chart from another screen now shows the animated field at once instead of after a few seconds.

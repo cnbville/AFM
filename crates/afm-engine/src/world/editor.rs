@@ -924,3 +924,88 @@ pub fn log(w: &World, id: Option<u32>) -> Value {
         .collect();
     json!(rows)
 }
+
+/// What you have changed on one player by hand, for the note at the top of
+/// his page: the edits still standing, what kinds of number they touched,
+/// whether any touched how he develops, the latest changes and his
+/// padlocks. `Null` when nothing of yours stands on him.
+pub fn touched(w: &World, id: u32) -> Value {
+    let Some(k) = w.career.as_ref() else { return Value::Null };
+    let edits: Vec<&Edit> = k.editor.log.iter().filter(|e| e.id == id && !e.undone).collect();
+    let locks: Vec<&Lock> = k.editor.locks.iter().filter(|l| l.id == id).collect();
+    if edits.is_empty() && locks.is_empty() {
+        return Value::Null;
+    }
+    let mut kinds: Vec<&'static str> = Vec::new();
+    let mut development = !locks.is_empty();
+    for c in edits.iter().flat_map(|e| e.changes.iter()) {
+        let (kind, dev) = change_kind(&c.key);
+        development |= dev;
+        if !kinds.contains(&kind) {
+            kinds.push(kind);
+        }
+    }
+    // How he develops first, in the order the editor's page lists them.
+    kinds.sort_by_key(|k| KIND_ORDER.iter().position(|x| x == k).unwrap_or(KIND_ORDER.len()));
+    let changes: Vec<Value> = edits
+        .iter()
+        .rev()
+        .flat_map(|e| e.changes.iter().map(move |c| (e, c)))
+        .take(6)
+        .map(|(e, c)| json!({ "date": crate::calendar::short_text(e.date), "label": c.label, "from": c.from, "to": c.to }))
+        .collect();
+    let changed = edits.iter().map(|e| e.changes.len()).sum::<usize>();
+    json!({
+        "development": development,
+        "edits": edits.len(),
+        "changes_n": changed,
+        "first": edits.first().map(|e| crate::calendar::short_text(e.date)),
+        "last": edits.last().map(|e| crate::calendar::short_text(e.date)),
+        "kinds": kinds,
+        "changes": changes,
+        "locks": locks
+            .iter()
+            .filter_map(|l| attr_of(&l.key).map(|a| format!("{} at {}", a.label(), num_text(Slot::Attr(a), l.value))))
+            .collect::<Vec<_>>(),
+    })
+}
+
+/// The kinds of number in the order the note lists them.
+const KIND_ORDER: [&str; 13] = [
+    "skills",
+    "ceilings",
+    "limits",
+    "padlocks",
+    "development traits",
+    "knacks",
+    "makeup",
+    "body",
+    "age",
+    "personality",
+    "tendencies",
+    "position",
+    "money",
+];
+
+/// A change's kind for the note, and whether it touches how he develops
+/// (his skills, their ceilings and limits, the traits and knacks growth
+/// reads, his work ethic and coachability, his body and his age).
+fn change_kind(key: &str) -> (&'static str, bool) {
+    let head = key.split_once('.').map_or(key, |x| x.0);
+    match head {
+        "a" => ("skills", true),
+        "c" => ("ceilings", true),
+        "l" | "o" => ("limits", true),
+        "z" => ("padlocks", true),
+        "h" => ("development traits", true),
+        "k" => ("knacks", true),
+        "p" => ("makeup", true),
+        "b" => ("body", true),
+        "x" if key == "x.age" => ("age", true),
+        "x" => ("position", false),
+        "t" if key == "t.aptitude" => ("development traits", true),
+        "t" => ("personality", false),
+        "n" => ("tendencies", false),
+        _ => ("money", false),
+    }
+}

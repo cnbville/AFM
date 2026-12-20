@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1072", date: "20 Dec", title: "Go to chips follow your seat",
+    notes: [
+      "The \"Go to\" links under each screen's title now only offer screens your job actually has.",
+      "An NFL club, a college, a high school and a club in another league each see only their own screens in the Go to line.",
+      "An assistant no longer gets links to the head coach's desks.",
+      "At a club in another league, Standings opens your league's table instead of an empty page.",
+      "Out of work, the links skip team screens you don't have, and Job market opens your Home.",
+    ],
+  },
+  {
     v: "0.2.1071", date: "20 Dec", title: "Show Ground's sidebar counts on time and 1 more",
     notes: [
       "Coming back to the Depth Chart from another screen now shows the animated field at once instead of after a few seconds.",
