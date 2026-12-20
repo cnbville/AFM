@@ -23,6 +23,7 @@ pub(crate) mod hot_seat;
 pub mod interim;
 mod midseason;
 pub use midseason::SeatRead;
+#[cfg(test)]
 pub(crate) use midseason::hs_fire;
 pub(crate) mod pay;
 pub mod place;
