@@ -1,9 +1,12 @@
 //! Every position's tests (`afm/ab-tests/plan.md`, "Every position").
 //!
 //! Body values at the NFL are the plan's: about 1.5 spreads under and over
-//! the position's real combine mean (`data/real-world/combine_by_position.csv`);
-//! the same inches and pounds are used at every level, so a 6'2 corner is
-//! a 6'2 corner against high school receivers too. Ratings move 15 points;
+//! the position's real combine mean (`data/real-world/combine_by_position.csv`).
+//! Heights, arms and drills are the same numbers at every level, so a 6'2
+//! corner is a 6'2 corner against high school receivers too. Weights are
+//! read at his own level (`Knob::AtLevel`, since 2026-12-20): the same
+//! spreads from his level's typical man at his position and overall, so a
+//! high school edge is no longer set to 264 lb. Ratings move 15 points;
 //! tendencies go to 4 and 16. The exact numbers are Claude's picks,
 //! proposed, not confirmed.
 
@@ -280,9 +283,9 @@ fn swap(knows: bool) -> Kind {
             Knob::Rating(A::ZoneCoverage, -d),
         ]
     };
-    let mut ka = vec![Knob::Set(Part::Weight, 248.0), Knob::Set(Part::Forty, 4.68)];
+    let mut ka = vec![Knob::AtLevel(Part::Weight, 248.0, 237.0, 8.0), Knob::Set(Part::Forty, 4.68)];
     ka.extend(lean(6.0));
-    let mut kb = vec![Knob::Set(Part::Weight, 228.0), Knob::Set(Part::Forty, 4.56)];
+    let mut kb = vec![Knob::AtLevel(Part::Weight, 228.0, 237.0, 8.0), Knob::Set(Part::Forty, 4.56)];
     kb.extend(lean(-6.0));
     Kind::Swap { a: Spot::SAM, b: Spot::OLB, ka, kb, knows }
 }
@@ -310,9 +313,9 @@ fn ot_swap() -> Kind {
             Knob::Rating(A::LowerBody, -d),
         ]
     };
-    let mut ka = vec![Knob::Set(Part::Weight, 308.0)];
+    let mut ka = vec![Knob::AtLevel(Part::Weight, 308.0, 316.0, 41.0 / 3.0)];
     ka.extend(lean(6.0));
-    let mut kb = vec![Knob::Set(Part::Weight, 324.0)];
+    let mut kb = vec![Knob::AtLevel(Part::Weight, 324.0, 316.0, 41.0 / 3.0)];
     kb.extend(lean(-6.0));
     Kind::Swap { a: Spot::LT, b: Spot::RT, ka, kb, knows: false }
 }
@@ -324,9 +327,9 @@ fn ot_swap() -> Kind {
 fn c_swap() -> Kind {
     use Attr as A;
     let lean = |d: f64| vec![Knob::Rating(A::ShotgunSnap, d), Knob::Rating(A::Communication, d)];
-    let mut ka = vec![Knob::Set(Part::Weight, 302.0)];
+    let mut ka = vec![Knob::AtLevel(Part::Weight, 302.0, 311.0, 41.0 / 3.0)];
     ka.extend(lean(8.0));
-    let mut kb = vec![Knob::Set(Part::Weight, 318.0)];
+    let mut kb = vec![Knob::AtLevel(Part::Weight, 318.0, 311.0, 41.0 / 3.0)];
     kb.extend(lean(-8.0));
     Kind::Swap { a: Spot::C, b: Spot::G, ka, kb, knows: false }
 }

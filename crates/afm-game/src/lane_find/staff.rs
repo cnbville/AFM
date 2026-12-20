@@ -54,7 +54,7 @@ impl Read {
 }
 
 struct Cache {
-    key: (i32, u64, usize, u64),
+    key: CacheKey,
     reads: Arc<HashMap<u32, Read>>,
 }
 
@@ -64,7 +64,9 @@ static CACHE: Mutex<Option<Cache>> = Mutex::new(None);
 /// files hold, and who reads them (a club's head coach and coordinators are
 /// read by role, so a hire the same day re-reads; the doctors' rating and
 /// the world's seed, so another file never borrows these reads).
-pub(crate) fn cache_key(w: &World, staff: Staff) -> (i32, u64, usize, u64) {
+pub(crate) type CacheKey = ((i32, u64), u64, usize, u64);
+
+pub(crate) fn cache_key(w: &World, staff: Staff) -> CacheKey {
     let mut looks: usize = w.scouting.dept.looks.values().map(|v| v.len()).sum();
     if let Staff::Club(t) = staff
         && let Some(c) = w.clubs.get(t)
@@ -90,7 +92,7 @@ pub(crate) fn cache_key(w: &World, staff: Staff) -> (i32, u64, usize, u64) {
     };
     let medical = readers::medical_rating(w, staff) as u64;
     let seat = who ^ medical << 48 ^ (w.options.seed as u64).rotate_left(24) ^ (w.scouting.film.version as u64) << 52;
-    (w.today.0, readers::staff_key(staff) ^ (w.people.len() as u64) << 32, looks, seat)
+    (w.moment(), readers::staff_key(staff) ^ (w.people.len() as u64) << 32, looks, seat)
 }
 
 /// Whether your staff has a file on a player (a look by anyone of yours).

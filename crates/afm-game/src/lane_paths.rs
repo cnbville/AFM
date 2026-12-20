@@ -135,8 +135,13 @@ pub(crate) fn path(w: &World, k: usize) -> Option<Value> {
                     continue;
                 }
                 let Some(r) = road_of(w, i) else { continue };
-                let left = 4i32 - q.college_seasons as i32;
-                men.push((i, season + left.max(1) - 1, Box::new(move |y| grown(&r, y - season))));
+                // His last season from his eligibility and his clock, not
+                // four less the seasons he has used (a man who sat years
+                // would stay four more).
+                use afm_engine::world::eligibility as el;
+                let next = el::next_season(w);
+                let left = el::seasons_left(q, el::division_of(q, &w.programs), next) as i32;
+                men.push((i, next + left.max(1) - 1, Box::new(move |y| grown(&r, y - season))));
             }
             // Your commits ahead of him or with him (on your board).
             for i in w.front_office.college.board.iter().filter_map(|t| views::person_index(w, t.id)) {

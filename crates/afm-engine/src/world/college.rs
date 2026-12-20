@@ -1105,6 +1105,11 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
             cs.results[wi].conference_title = true;
             cs.results[wi].auto_bid = true;
         }
+        // What the postseason reached (the program's bar, lane PB1).
+        let from_end = matches!(kind, GameKind::Playoff(_) | GameKind::Title).then(|| rounds_from_final(cs, k));
+        for t in [home, away] {
+            cs.results[t].post.played(kind, from_end);
+        }
         let mut streak_in: Vec<(u32, usize, [bool; 3], [bool; 3])> = Vec::new();
         if let Some(r) = &r {
             let started = super::tally::games::starters(&r.stats);
@@ -1369,6 +1374,16 @@ fn academy_trophy(w: &mut World, k: usize) -> (String, String) {
         (None, None) => format!(" The academies split their games; {t} goes unclaimed."),
     };
     (String::new(), after)
+}
+
+/// A playoff or title game's rounds from the title game, from the rounds
+/// left in its bracket (0 the title game; a title game outside a bracket,
+/// the BCS's, is 0).
+fn rounds_from_final(cs: &CollegeSeason, k: usize) -> u8 {
+    cs.brackets
+        .iter()
+        .find(|b| b.pending.contains(&k))
+        .map_or(0, |b| (b.slots.len().trailing_zeros() as u8).saturating_sub(1))
 }
 
 /// A playoff game's round, from the rounds left in its bracket.
@@ -3205,15 +3220,7 @@ pub struct HeismanRow {
 
 /// "2,190".
 fn thousands(n: u32) -> String {
-    let s = n.to_string();
-    let mut out = String::new();
-    for (k, c) in s.chars().enumerate() {
-        if k > 0 && (s.len() - k).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(c);
-    }
-    out
+    crate::numbers::num(n as i64)
 }
 
 /// A Heisman candidate as the voters read him.
@@ -3598,6 +3605,7 @@ pub(crate) fn record_regular_season(w: &mut World) {
             points: t.points,
             share: None,
             vacated: 0,
+            post: t.post,
         });
         let locker = clamp(t.incidents as f64 / t.roster.max(1) as f64 * 8.0, 0.0, 1.0);
         let staff = staff_of(prog, head);
@@ -3767,6 +3775,7 @@ pub(crate) fn finish(w: &mut World) {
                 s.strength = t.strength;
                 s.totals = t.totals;
                 s.points = t.points;
+                s.post = t.post;
             }
             if t.conference_title {
                 prog.conference_titles += 1;
@@ -3812,6 +3821,8 @@ pub(crate) fn finish(w: &mut World) {
                 .link(crate::calendar::Link::Program(c as u32), &name),
             );
         }
+        // Each program's season against its bar (lane PB1).
+        super::bar::book_college(w, year);
     }
     if let Some(c) = champions[0] {
         let text = format!("{} wins the national title.", w.programs[c].real_name);

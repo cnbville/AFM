@@ -153,6 +153,7 @@ pub const TABLE: &[Big] = &[
     big("supp_bid", Kind::Roster, said::supp_bid),
     big("recruit_promise", Kind::Offer, said::recruit_promise),
     big("nil_set", Kind::Contract, said::nil_set),
+    big("nil_quiet", Kind::Contract, said::nil_quiet),
     big("nil_usual", Kind::Contract, said::nil_usual),
     big("nil_clear", Kind::Contract, said::nil_clear),
     big("nil_term", Kind::Contract, said::nil_term),
@@ -290,6 +291,16 @@ pub fn word(w: &World, cmd: &str, args: &Value) -> Vec<String> {
         _ => Vec::new(),
     };
     let mut out: Vec<String> = Vec::new();
+    // A quiet NIL cut names every promise he holds (summer start, section
+    // 9, item 6).
+    if cmd == "nil_quiet"
+        && let Some(id) = id
+        && (args.get("amount").is_some()
+            || args.get("coll").is_some()
+            || afm_engine::world::front_office::quiet_cut::of(w, id).is_none())
+    {
+        out.extend(warn::pay_cut(w, id));
+    }
     for a in acts {
         for line in warn::breaks(w, a) {
             if !out.contains(&line) {

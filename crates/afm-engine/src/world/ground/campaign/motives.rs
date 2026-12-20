@@ -320,5 +320,5 @@ pub fn held(w: &World, prog: usize) -> usize {
 }
 
 fn fmt_followers(n: u32) -> String {
-    if n >= 1_000_000 { format!("{:.1} million", n as f64 / 1e6) } else { format!("{},{:03}", n / 1000, n % 1000) }
+    crate::numbers::count_said(n as f64)
 }

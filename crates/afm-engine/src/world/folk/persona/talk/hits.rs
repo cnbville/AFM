@@ -82,6 +82,48 @@ fn base(w: &World, on: Them, how: How) -> (f32, f32) {
         // Straight with him (talk arguments lane WA3): set after the sizing
         // on a recruit's hard truth, so never sized here; no pull, no cost.
         How::Straight => (0.0, 0.0),
+        // What the line is for (`purpose::recast`). A rally lifts nearly
+        // everyone, a competitor most.
+        How::Rallied => (RALLY.0, RALLY.1 + 0.03 * comp),
+        // A dare: a competitor rises to it; a shaky man (low today) and a
+        // proud one take it as a knock.
+        How::Dared => {
+            let shaky = (-mood_now(w, on)).max(0.0);
+            (-0.01 + 0.02 * comp, -0.02 + 0.07 * comp - 0.02 * ego - 0.04 * shaky)
+        }
+        // Belief with a demand: most players take it well from their head
+        // coach; a big ego feels the demand a little.
+        How::Believed => (0.03 + 0.01 * prof, 0.02 + 0.03 * comp.max(0.0) - 0.02 * ego),
+        // The bar set: expected from a head coach and accepted by most, a
+        // pro and a competitor most.
+        How::Standard => (0.02 + 0.02 * prof, -0.01 + 0.03 * comp),
+        // Honest gloom: candor earns a little trust, belief dips a little,
+        // and a competitor takes it as a dare.
+        How::Candid => (CANDID.0 + 0.01 * prof, CANDID.1 + 0.04 * comp.max(0.0)),
+        // Banter: by your bond (the ear's closeness, `ear_you`, is already
+        // in `size`; banter needs it twice) and his makeup.
+        How::Teased => {
+            let close = match on {
+                Them::Player(id) => crate::world::folk::bonds::ear_you(w, id) / 0.3,
+                _ => 0.3,
+            };
+            (-0.01 + 0.03 * close - 0.02 * ego, 0.02 + 0.03 * close - 0.03 * ego - 0.02 * temper)
+        }
+    }
+}
+
+/// A rally's (trust, mood) for an average man on an item that weighs 1.
+/// Proposed, not confirmed.
+pub const RALLY: (f32, f32) = (0.02, 0.05);
+/// Honest gloom's (trust, mood) for an average man. Proposed, not
+/// confirmed.
+pub const CANDID: (f32, f32) = (0.02, -0.03);
+
+/// His mood today, -1 to 1 (none for anyone but a player).
+fn mood_now(w: &World, on: Them) -> f32 {
+    match on {
+        Them::Player(id) => folk::person(w, id).map_or(0.0, |i| w.people[i].mood),
+        _ => 0.0,
     }
 }
 
@@ -334,7 +376,7 @@ pub fn day(w: &World, open: &Open, line: u8, hits: &mut [Sized]) {
 }
 
 fn praise_how(how: How) -> bool {
-    matches!(how, How::Reassured | How::Respected | How::Flattered)
+    matches!(how, How::Reassured | How::Respected | How::Flattered) || how.lifting()
 }
 
 /// One line's own repeats, before the caps: of a man's stakes in one line

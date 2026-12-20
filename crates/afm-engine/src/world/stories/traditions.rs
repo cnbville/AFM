@@ -460,19 +460,11 @@ pub(crate) fn after_college_game(w: &mut World, k: usize, pre: f64) {
 }
 
 pub(crate) fn thousands(n: u32) -> String {
-    let s = n.to_string();
-    let mut out = String::new();
-    for (k, c) in s.chars().enumerate() {
-        if k > 0 && (s.len() - k).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(c);
-    }
-    out
+    crate::numbers::num(n as i64)
 }
 
 pub(crate) fn dollars(n: u32) -> String {
-    format!("${}", thousands(n))
+    crate::numbers::money_full(n as f64, 0)
 }
 
 // --- C3: the travelling pregame show ---------------------------------------------------------------

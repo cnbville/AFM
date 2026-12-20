@@ -21,7 +21,7 @@ These pages describe what the code does on `main`, not what the design docs plan
 | [staff-and-coaches.md](staff-and-coaches.md) | Coach and staff ratings, what each role affects, the ladder, hiring and firing, job security |
 | [clock.md](clock.md) | The six-part day: the day's steps in clock order, the sections and where Continue stops, live moments, your seat's time zone, when results and lines show, practice and meeting hours, the draft's three nights |
 | [dates.md](dates.md) | Dates and hours as text: the one helper in the calendar, its forms ("Wed 4 Mar", "4 March", "7:30 PM"), the year where it matters, talk days against today, the ISO data form the screens parse |
-| [numbers.md](numbers.md) | Numbers and money on the screens: the one helper (`app/ui/numbers.js`), its forms ("1,250", "$450K", "$12.5M", "45K"), missing values, and the check that keeps it one helper |
+| [numbers.md](numbers.md) | Numbers and money on the screens and in the game's own text: the two helpers (`app/ui/numbers.js`, `afm_engine::numbers`) held to one table of cases, their forms ("1,250", "$450K", "$12.5M", "$12.5 million", "45K"), missing values, and the checks that keep each one helper |
 | [team-short-names.md](team-short-names.md) | Team short names: each team's real letters from the data, the rule for the rest, clubs by home |
 | [text.md](text.md) | Capitals in joined text: the one helper that moves text between a line's start and its inside (`upper_first`, `lower_first`, `lower`, `line`), what counts as a name, and the check that keeps it one helper |
 | [training.md](training.md) | The practice week per level, time budgets, plans, who teaches, how training becomes growth |
@@ -30,6 +30,7 @@ These pages describe what the code does on `main`, not what the design docs plan
 | [infractions.md](infractions.md) | The infractions rule book: every rule by level and era (NCAA, the College Sports Commission, state associations, the NFL), who it binds, its level in each era, the NCAA's process by era, the pending changes, the real targets and `infractions_check` |
 | [nfl.md](nfl.md) | The living NFL: contracts, the cap, free agency, tags, trades, waivers, retirement, honors |
 | [college-postseason.md](college-postseason.md) | Conference champions and tiebreaks, title games and the Group of 6 opt-out, Selection Day, the playoff by era (12 teams to 2026, 24 from 2027), the scheduling standards, the money and what reads a playoff place |
+| [program-bar.md](program-bar.md) | The program's bar: each program's, NFL club's and high school's expectation, the ladder of milestones by level and season, the 40/20 move, the drift toward its means, what each season keeps of its postseason |
 | [inbox.md](inbox.md) | The inbox: where a message comes from, what makes it "Needs you", the college seat's writers (the portal, the recruiting trail, signing days, NIL answers, the trainers, the coaching carousel, polls, selection day, honors, NCAA letters, practice cases) |
 | [people.md](people.md) | Personality, morale, relationships, chemistry, talks, life off the field, media, fame and Aura, ethnicity by position and level |
 | [new-teams.md](new-teams.md) | NFL expansion and the expansion draft, colleges starting football and their build year, new high schools and their zones, ground zero starts |

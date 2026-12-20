@@ -205,11 +205,22 @@ HITS: which of his real items the line touched, and how. item is an item tag fro
 - reassured: it eases a worry of his or tells him a want of his is safe.
 - respected: it honours his standing, his work or his judgment, sincerely.
 - flattered: praise beyond the plain truth, or praise meant to win him over.
-- stung: it hurts him fairly: a criticism, a disappointment, a hard truth.
+- stung: it hurts him fairly: a criticism, a disappointment in him, a hard truth.
 - insulted: it attacks him or his pride with contempt.
 - doubted: it questions his ability, honesty or judgment.
 - threatened: it puts something of his at risk: his job, role, deal or standing. A promise or offer he can earn by doing something for the coach puts nothing of his at risk.
 - staked: the coach puts himself on the line for him, straight and personal (he's the coach's guy, the coach builds around him). Plain compliments are never staked.
+
+PURPOSE: what the line is for: the coach's aim with these words, one name from its list (the form gives each meaning). Read it the way people in football hear a head coach: football talk is loud, hard and often profane, and a hard word from a coach is usually said to drive his people, not to hurt them. The card's line on the coach says how he is known to talk; read his words in that voice. Name the purpose before the hits, and let it decide how they are read:
+- The coach's own anger, disgust or shame at a bad past (a losing season, a loss, how it felt to watch), said to the people who lived it, is rally, not a sting on them: he is calling them to something better, with or without saying that it ends. So is turning the outside's low opinion of them into fuel, and so is a question asked to stir them that wants no answer: that is no question act.
+- Questioning whether they have it in them and leaving them to show it is dare. A demand said with the coach's belief that they are better than they have shown is challenge. What is and isn't good enough here, said as the program's way, is standard. A hard truth about where things stand, said to level with them, is gloom.
+- Blame the coach takes on himself or puts on the coaches is own_it: it blames no player, and none of the coach's own staff on the card who weren't here for it.
+- What outsiders (the press, critics, rivals, other teams' fans) say about them, waved away, is brush_off: the coach stands on their side, and the line says nothing against them.
+- A friendly dig at the listener said for a laugh is tease; a laugh at nobody's expense here, or at the coach's own, is joke.
+- Sincere praise of what he really did is praise, however strong, slangy or profane its words: it respects him. Flattered is only praise beyond what he'd know is true, or praise used to win him over to something (sell).
+- A future he will earn by keeping up what he is doing, said to encourage him, is praise or challenge, never a promise act, unless the coach gives it as his word.
+- warn, console, apologize, inform, sell and ask are as their meanings say. When two fit, name the one the line ends on.
+The hits stay what the line touched and how it would feel taken plainly: a hard word on the listener is still stung or doubted, and the game sizes it by the purpose.
 
 MANNER: how the coach said the line, whatever it says, in five words, each from its list:
 - heat: calm, even, firm, hot or volcanic (how loud and intense).
@@ -670,7 +681,7 @@ fn form() -> Value {
     json!({
         "type": "object",
         "additionalProperties": false,
-        "required": ["acts", "hits", "dodged", "not_talk", "manner", "joke", "direction"],
+        "required": ["acts", "hits", "dodged", "not_talk", "manner", "joke", "direction", "purpose"],
         "properties": {
             "acts": {
                 "type": "array",
@@ -712,6 +723,7 @@ fn form() -> Value {
             "not_talk": { "type": "boolean" },
             "joke": { "type": "boolean" },
             "direction": direction_schema(),
+            "purpose": purpose_schema(),
             "manner": {
                 "type": "object",
                 "additionalProperties": false,
@@ -726,6 +738,15 @@ fn form() -> Value {
             }
         }
     })
+}
+
+/// The ear's form for what the line is for (the ear reads a line's
+/// purpose, item 1), from the game's own list.
+fn purpose_schema() -> Value {
+    use afm_engine::world::folk::persona::purpose::Purpose;
+    let keys: Vec<&str> = Purpose::ALL.iter().map(|p| p.key()).collect();
+    let meaning = Purpose::ALL.iter().map(|p| format!("{}: {}", p.key(), p.meaning())).collect::<Vec<_>>().join("; ");
+    listed(&keys, format!("what the line is for, the coach's aim with these words. {meaning}"))
 }
 
 /// The ear's form for where the line takes the talk (talk direction lane
@@ -1317,6 +1338,7 @@ impl Resolve for Tags {
             asks_of,
             joke: reply.joke,
             steer: reply.direction.as_ref().map(steer).unwrap_or_default(),
+            purpose: afm_engine::world::folk::persona::purpose::Purpose::of_key(&reply.purpose),
         }
     }
 }

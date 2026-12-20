@@ -140,6 +140,16 @@ pub fn view(w: &World) -> Reply {
         if character.is_some_and(|r| r >= 1.0) {
             flags.push("C");
         }
+        // An academy graduate who would serve his active duty before he
+        // plays (`ncaa::active_first`).
+        let serve = if gone.is_none() {
+            afm_engine::world::ncaa::service_years(w, run.picked.iter().map(|x| x.0), i, run.year)
+        } else {
+            0
+        };
+        if serve > 0 {
+            flags.push("S");
+        }
         let th = there(i);
         let mut r = row(w, i);
         r["rank"] = json!(k + 1);
@@ -150,6 +160,7 @@ pub fn view(w: &World) -> Reply {
         r["dnd"] = json!(b.is_dnd(id));
         r["fit"] = json!(gone.is_none() && top3.contains(p.player.position.name()));
         r["flags"] = json!(flags);
+        r["serve"] = json!(serve);
         r["character"] = json!(match character {
             Some(r) if r >= 1.0 => "Concern",
             Some(r) if r >= 0.5 => "Some questions",

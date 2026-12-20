@@ -1665,6 +1665,13 @@ pub(crate) fn full_draft(w: &World, slots: usize) -> usize {
 
 /// A club's value of a prospect at a pick (value, position worth, need,
 /// board grade), or None if it won't take him.
+/// Board points a club takes off an academy graduate for each year he would
+/// serve before he plays: a rookie deal runs four years, so two years away
+/// cost half of it, his sharpness and the chance he never comes back
+/// (Roger Staubach went in the 10th round, Caleb Campbell in the 7th).
+/// Proposed, not confirmed.
+pub const SERVICE_WAIT_COST: f64 = 4.0;
+
 pub(crate) fn draft_value(w: &World, run: &DraftRun, t: usize, i: usize, pick: u32) -> Option<(f64, f64, f64, f64)> {
     let round = run.board.get(pick as usize - 1).map_or(7, |s| s.1);
     let rf = match round {
@@ -1715,7 +1722,10 @@ pub(crate) fn draft_value(w: &World, run: &DraftRun, t: usize, i: usize, pick: u
     // franchise quarterback (`career::need`'s -8).
     let scarce =
         if pos == Position::QB && round <= 2 && need_here > -7.0 { qb_scarcity(w, run, b, i, g, rf) } else { 0.0 };
-    Some((g + pv + need - damp + hunt + scarce, pv + scarce, need, g))
+    // An academy graduate who would serve first (`service_years`).
+    let wait =
+        SERVICE_WAIT_COST * f64::from(super::ncaa::service_years(w, run.picked.iter().map(|x| x.0), i, run.year));
+    Some((g + pv + need - damp + hunt + scarce - wait, pv + scarce, need, g))
 }
 
 /// How much of the drop to the next quarterback a club without a franchise
@@ -1864,16 +1874,23 @@ pub(crate) fn draft_step(w: &mut World, run: &mut DraftRun, seat: Option<usize>,
     } else if pv >= 2.0 {
         let save = (market_value(veteran_top5(pos), g) - rookie_cap_share(pick)) * 279.2;
         format!(
-            "{} is a premium position: on his rookie deal he would save about ${save:.0} million a year against a veteran of his grade",
-            crate::text::with_article(pos.name())
+            "{} is a premium position: on his rookie deal he would save about {} a year against a veteran of his grade",
+            crate::text::with_article(pos.name()),
+            crate::numbers::money_said(save * 1e6)
         )
     } else {
         "he was the best player left on their board".to_string()
     };
     let rank = run.public_rank.get(&i).copied().unwrap_or(usize::MAX);
-    let why = format!("{why}; their board grade {g:.1}, public {public:.1} ({})", ordinal_rank(rank));
-    let player = &w.people[i].player;
-    w.nfl[t].depth[pos.index()].push(crate::league::Member::background(player.overall(), player.age));
+    let mut why = format!("{why}; their board grade {g:.1}, public {public:.1} ({})", ordinal_rank(rank));
+    // An academy graduate who serves first joins nobody's depth chart yet.
+    let serve = super::ncaa::service_years(w, run.picked.iter().map(|x| x.0), i, draft_year);
+    if serve > 0 {
+        why += &format!(", knowing he owes {serve} years of active duty first");
+    } else {
+        let player = &w.people[i].player;
+        w.nfl[t].depth[pos.index()].push(crate::league::Member::background(player.overall(), player.age));
+    }
     run.slides.push((i, rank, pick));
     run.picked.push((i, pick, t, why));
     run.next += 1;
@@ -1940,7 +1957,28 @@ pub(crate) fn draft_end(
     }
     // The undrafted rush (topic 12): each club calls the best left on its
     // own board with its bonus pool; each player picks his path.
-    let left: Vec<usize> = pool.iter().map(|x| x.0).collect();
+    // An academy graduate the rule of the year sends to serve first is
+    // nobody's call in the rush: no club signs a man for two years from
+    // now. While his academy has reserve places left, its best men left
+    // may sign (`ncaa::service_wait`), one place each.
+    let mut academy_taken: std::collections::HashMap<usize, usize> = std::collections::HashMap::new();
+    for x in &picked {
+        if let Some(c) = super::ncaa::academy_of(w, x.0) {
+            *academy_taken.entry(c).or_default() += 1;
+        }
+    }
+    let mut serving: std::collections::HashMap<usize, u8> = std::collections::HashMap::new();
+    for x in &pool {
+        let Some(c) = super::ncaa::academy_of(w, x.0) else { continue };
+        let taken = academy_taken.entry(c).or_default();
+        match super::ncaa::service_wait(draft_year, *taken) {
+            0 => *taken += 1,
+            n => {
+                serving.insert(x.0, n);
+            }
+        }
+    }
+    let left: Vec<usize> = pool.iter().map(|x| x.0).filter(|i| !serving.contains_key(i)).collect();
     let offers: Vec<(usize, super::pro::scouts::Offer)> = if w.clubs.is_empty() {
         let n = ((slots as f64 * PIPELINE.udfa_ratio).round() as usize).min(left.len());
         let cap = super::pro::money::price_cap(draft_year);
@@ -1985,13 +2023,14 @@ pub(crate) fn draft_end(
     }
     // Those nobody signed: a rookie minicamp tryout or two first (topic 12),
     // then the end of the road for most.
-    let unsigned: Vec<usize> = pool.iter().map(|x| x.0).filter(|i| !by_offer.contains_key(i)).collect();
+    let unsigned: Vec<usize> = left.iter().copied().filter(|i| !by_offer.contains_key(i)).collect();
     let tried = super::scouting::pro::minicamp_tryouts(w, &unsigned, &club_boards);
     let mut events: Vec<Event> = Vec::new();
-    for &(i, _) in pool.iter() {
+    for &(i, public) in pool.iter() {
         match by_offer.get(&i) {
-            Some(&o) => book_signing(w, i, None, Some(o), &board, draft_year, y.udfa_rush, &mut events),
+            Some(&o) => book_signing(w, i, None, Some(o), 0, &board, draft_year, y.udfa_rush, &mut events),
             None if tried.contains_key(&i) => {}
+            None if serving.contains_key(&i) => serve_undrafted(w, i, serving[&i], public, draft_year),
             None => {
                 let p = &mut w.people[i];
                 p.stage = Stage::Done;
@@ -2012,14 +2051,55 @@ pub(crate) fn draft_end(
     offers
 }
 
+/// A public grade that would have drawn an undrafted call: an academy
+/// graduate graded this high who must serve first may come back to the
+/// league as a free agent when his active years are done (Brett Toth,
+/// Army 2018, signed with the Eagles after his service). Below it, his
+/// football ends at graduation. Proposed, not confirmed.
+const SERVICE_FA_GRADE: f64 = 50.0;
+
+/// An academy graduate nobody drafted, who serves before he could sign
+/// (`ncaa::active_first`).
+fn serve_undrafted(w: &mut World, i: usize, years: u8, public: f64, draft_year: i32) {
+    let p = &mut w.people[i];
+    let age = p.row_age();
+    if public >= SERVICE_FA_GRADE {
+        p.stage = Stage::Away;
+        p.roads.away = Some(super::eligibility::Away {
+            kind: super::eligibility::AwayKind::Service,
+            until: (draft_year + i32::from(years)) as i16,
+            program: None,
+            rights: None,
+        });
+        p.note(format!(
+            "Went undrafted at {age} and was commissioned on graduating: he owes {years} years of active duty before a club can sign him."
+        ));
+    } else {
+        p.stage = Stage::Done;
+        p.note(format!("Went undrafted at {age} and was commissioned on graduating; his football career ended."));
+    }
+}
+
+/// Why an academy graduate could play at once in a draft year, for his note.
+fn straight_words(draft_year: i32) -> &'static str {
+    match draft_year {
+        2016 => "the Defense Department's 2016 policy let him",
+        2020..=2022 => "the 2019 presidential memorandum let him defer his service",
+        _ => "the defense act's reserve route had a place for him",
+    }
+}
+
 /// One signing on the books: a pick (`how`: pick, club, why) or an
-/// undrafted free agent (`offer`), at its minute `when`.
+/// undrafted free agent (`offer`), at its minute `when`. A pick out of a
+/// service academy who owes `serve` years of active duty first goes to
+/// serve, his rights held by the club that took him (`ncaa::active_first`).
 #[allow(clippy::too_many_arguments)]
 fn book_signing(
     w: &mut World,
     i: usize,
     how: Option<(u32, usize, String)>,
     offer: Option<super::pro::scouts::Offer>,
+    serve: u8,
     board: &[(usize, u32)],
     draft_year: i32,
     when: Moment,
@@ -2045,12 +2125,21 @@ fn book_signing(
     // An undrafted player signs where the rush took him.
     let udfa_team = offer.map(|o| o.team);
     let udfa_name = udfa_team.map_or("", |t| w.nfl[t].name);
+    let academy = super::ncaa::service_academy(&w.programs[c]);
+    let straight = straight_words(draft_year);
     let p = &mut w.people[i];
     p.stage = Stage::Pro;
     let age = p.row_age();
     match (how, round, team_name) {
         (Some((pk, _, why)), Some(r), Some(team)) => {
             p.note(format!("Drafted by the {team} in round {r} (pick {pk}) out of {school} at {age}: {why}."));
+            if serve > 0 {
+                p.note(format!(
+                    "Commissioned on graduating, he began {serve} years of active duty; the {team} hold his rights on their reserve/military list until he is free to play."
+                ));
+            } else if academy {
+                p.note(format!("Commissioned on graduating, he went straight to the reserve to play: {straight}."));
+            }
             let loud = match pk {
                 1 => Loudness::Huge,
                 2..=10 => Loudness::Big,
@@ -2071,7 +2160,12 @@ fn book_signing(
             }
             events.push(e);
         }
-        _ => p.note(format!("Signed with the {udfa_name} as an undrafted free agent out of {school} at {age}.")),
+        _ => {
+            p.note(format!("Signed with the {udfa_name} as an undrafted free agent out of {school} at {age}."));
+            if academy {
+                p.note(format!("Commissioned on graduating, he went straight to the reserve to play: {straight}."));
+            }
+        }
     }
     if w.recording {
         let mut a = Alumnus::from_person(p, draft_year, pick, false);
@@ -2079,6 +2173,22 @@ fn book_signing(
         w.alumni.push(a);
     }
     match (team_id, pick, round, udfa_team) {
+        (Some(t), Some(pk), Some(r), _) if serve > 0 => {
+            let p = &mut w.people[i];
+            p.stage = Stage::Away;
+            p.roads.away = Some(super::eligibility::Away {
+                kind: super::eligibility::AwayKind::Service,
+                until: (draft_year + i32::from(serve)) as i16,
+                program: None,
+                rights: Some(super::eligibility::Rights {
+                    club: t as u16,
+                    year: draft_year as i16,
+                    round: r as u8,
+                    pick: pk as u16,
+                }),
+            });
+            w.log.service_picks += 1;
+        }
         (Some(t), Some(pk), Some(r), _) => super::pro::join_drafted(w, i, t, draft_year, pk, r),
         (_, _, _, Some(t)) => {
             let o = offer.unwrap();
@@ -2132,10 +2242,20 @@ pub(crate) fn commit_picks(w: &mut World, run: &mut DraftRun) {
         );
     }
     let mut events: Vec<Event> = Vec::new();
-    let picks: Vec<(usize, u32, usize, String)> = run.picked.iter().filter(|x| x.1 > from).cloned().collect();
-    for (i, pk, t, why) in picks {
+    // Each pick with the years he serves first, read in pick order.
+    let picks: Vec<(usize, u32, usize, String, u8)> = run
+        .picked
+        .iter()
+        .enumerate()
+        .filter(|(_, x)| x.1 > from)
+        .map(|(k, x)| {
+            let serve = super::ncaa::service_years(w, run.picked[..k].iter().map(|y| y.0), x.0, draft_year);
+            (x.0, x.1, x.2, x.3.clone(), serve)
+        })
+        .collect();
+    for (i, pk, t, why, serve) in picks {
         let when = stamps.get(pk as usize - 1).copied().unwrap_or(y.draft[2]);
-        book_signing(w, i, Some((pk, t, why)), None, &run.board, draft_year, when, &mut events);
+        book_signing(w, i, Some((pk, t, why)), None, serve, &run.board, draft_year, when, &mut events);
     }
     for e in events {
         w.calendar.post(e);
@@ -8089,11 +8209,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                         if w.recording {
                             w.programs[j].era.offers.push((year, p.player.position, p.stars, nil));
                         }
-                        let amount = if nil >= 1.0e6 {
-                            format!("${:.1}M", nil / 1.0e6)
-                        } else {
-                            format!("${:.0}K", nil / 1.0e3)
-                        };
+                        let amount = crate::numbers::money(nil);
                         let why = if reach[j] { " in a big reach by a rising program" } else { "" };
                         let years = if term >= 2 {
                             format!(", guaranteed for {term} years (half the rest owed if he transfers)")
@@ -8235,6 +8351,16 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 let good = r.film >= all_mean_sd.0 + 2.2 * all_mean_sd.1;
                 if good && p.bg.gpa < 2.3 && p.rng.chance(0.25 + 0.4 * p.bg.money) {
                     p.stage = Stage::PrepSchool;
+                    // A prep school isn't a college, so his five-year clock
+                    // waits for his first college fall (Bylaw 12.8.1), as
+                    // `Roads::away_years` says; from 2026-27 the age-based
+                    // clock starts in the academic year after his 19th
+                    // birthday if that comes first.
+                    let fall = crate::calendar::Date::ymd(sign_year, 8, 31);
+                    let age_clock = sign_year >= super::eligibility::FIVE_IN_FIVE_FROM && p.age_on(fall) >= 19;
+                    if !age_clock {
+                        p.roads.away_years = p.roads.away_years.saturating_add(1);
+                    }
                     p.bg.gpa = clamp(p.bg.gpa + p.rng.range(0.1, 0.6), 0.0, 4.0);
                     let age = p.row_age();
                     p.note(match &fell_through {
@@ -10983,8 +11109,7 @@ pub(crate) fn portal_day(w: &mut World, force: bool) {
             w.log.nil_buyout_money += buyout;
             fo::college::paid_buyout(w, j, w.people[i].player.id, buyout);
             let to_name = w.program_name(j).to_string();
-            let paid =
-                if buyout >= 1.0e6 { format!("${:.1}M", buyout / 1.0e6) } else { format!("${:.0}K", buyout / 1.0e3) };
+            let paid = crate::numbers::money(buyout);
             w.people[i].note(format!("{to_name} paid the {paid} buyout on his multi-year NIL deal."));
         }
         // NIL Go reviews the third party's part of the bid that won him
