@@ -1,6 +1,6 @@
 # Value tables: how it works today
 
-Checked against main at 0cef59f on 2026-12-08 (value model lane VM3, "Build value model lane VM3"), with the nightly run added over it. The Attributes tab's worth and the engine's reads (value model step 6) checked over main 19b7e19 on 2026-12-13, before they merged. The Worth tab checked over main on 2026-12-14 (thread "Build the player Worth tab"), before it merged.
+Checked against main at 0cef59f on 2026-12-08 (value model lane VM3, "Build value model lane VM3"), with the nightly run added over it. The Attributes tab's worth and the engine's reads (value model step 6) checked over main 19b7e19 on 2026-12-13, before they merged. The Worth tab checked over main on 2026-12-14 (thread "Build the player Worth tab"), before it merged. The card at the top of the player page checked over main 5036657 on 2026-12-20, before it merged.
 
 The value tables say what every input the engine reads is worth, in team points a game, for each of the 24 starting jobs at each level (high school, FCS, FBS, the NFL), and what each job's typical starter is worth above the next man up. They are measured on the match engine (lane VM1, `docs/value-tables.md`) and set against real football (lane VM2, `docs/value-vs-real.md`). Nothing in the world reads them yet (step 2). The player page's Attributes tab shows them (step 6, below): words for everyone, exact numbers only under the sandbox's truth switch.
 
@@ -46,6 +46,16 @@ The player page's Worth tab, in the Profile group beside Attributes, for everyon
 - To your team: his worth over your own man behind him at the job (your depth chart, `views::depth`).
 - The room: your men at his position in depth order, each at the job his spot names (starters first, then the rest), with your read of his overall, his worth range and the ladder's word; a man from elsewhere joins at the bottom. A note names the pair closest in overall and furthest apart in worth.
 - Across positions: every starter of yours over his own next man up, largest first, and a note on who is hardest and easiest to replace.
+
+## The card at the top of the player page
+
+Every player page carries a small card at the top right of its hero (Cain 2026-12-20, mock-up B: "B but make the negative worths red"; `app/ui/screens/worth.js`, `pwvLowCard`; the game's `worth_low`, `worth/tab.rs`, `low`).
+
+- What does it list? The three skills in play at his job that are worth least against a typical starter there, in points a game, from your staff's reads: the same numbers as the Worth tab's "What sets him apart", lowest first, each with his read and the typical starter's number. A worth below zero is red.
+- Which job? The one the Worth tab opens on: his own in your room, else the one his spot names (`role_for`).
+- What about the truth switch? Under it the card shows the three lowest by his true ratings, which can be other skills (`truth`); the page's truth classes pick which list shows.
+- Is it slow? It reads only his job's own tables (`ready`), not the ladder over the level's starters, so it comes with the page (`screens.player`). Kickers, punters and snappers get no list.
+- What else is on it? A note when you have changed him by hand in the editor ([editor.md](editor.md), "Does his page say I edited him?").
 
 ## The nightly run, job by job
 

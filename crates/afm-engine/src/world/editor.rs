@@ -947,15 +947,15 @@ pub fn touched(w: &World, id: u32) -> Value {
         .rev()
         .flat_map(|e| e.changes.iter().map(move |c| (e, c)))
         .take(6)
-        .map(|(e, c)| json!({ "date": e.date.to_string(), "label": c.label, "from": c.from, "to": c.to }))
+        .map(|(e, c)| json!({ "date": crate::calendar::short_text(e.date), "label": c.label, "from": c.from, "to": c.to }))
         .collect();
     let changed = edits.iter().map(|e| e.changes.len()).sum::<usize>();
     json!({
         "development": development,
         "edits": edits.len(),
         "changes_n": changed,
-        "first": edits.first().map(|e| e.date.to_string()),
-        "last": edits.last().map(|e| e.date.to_string()),
+        "first": edits.first().map(|e| crate::calendar::short_text(e.date)),
+        "last": edits.last().map(|e| crate::calendar::short_text(e.date)),
         "kinds": kinds,
         "changes": changes,
         "locks": locks

@@ -612,7 +612,7 @@ fn role_for(w: &World, args: &Value, roles: &[String], k: usize, my_room: Option
 }
 
 /// How many skills the note at the top of his page names.
-const LOWEST: usize = 4;
+const LOWEST: usize = 3;
 
 /// The note at the top of the player page (`worth_low`, Cain 2026-12-20:
 /// "a small pop-up at the top profile page that tells me the lowest
@@ -627,7 +627,9 @@ pub(crate) fn low(w: &World, args: &Value) -> Reply {
     let p = &w.people[k];
     let pos = p.player.position;
     if pos.is_specialist() {
-        return Ok(json!({ "none": "The value tables measure the 24 jobs of the offense and defense, not the kickers, punters and snappers." }));
+        return Ok(
+            json!({ "none": "The value tables measure the 24 jobs of the offense and defense, not the kickers, punters and snappers." }),
+        );
     }
     let t = tables();
     let s = seat(w, k);
