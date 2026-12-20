@@ -1307,7 +1307,7 @@ fn jobs(w: &mut World) -> Value {
 }
 
 fn money(d: f64) -> String {
-    if d >= 1.0e6 { format!("${:.1}M a year", d / 1.0e6) } else { format!("${}K a year", (d / 1000.0).round()) }
+    format!("{} a year", afm_engine::numbers::money(d))
 }
 
 fn boss_title(w: &World, e: Employer) -> String {

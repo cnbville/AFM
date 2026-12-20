@@ -564,10 +564,7 @@ fn junior_facts(w: &World, c: usize, you: bool) -> Vec<String> {
         n => format!("{subject} {post} with the {} for {n} seasons", j.group.name()),
     }];
     if let Some(pay) = crate::world::folk::staffing::junior_salary(w, c) {
-        out.push(format!(
-            "{own} post is year to year and pays ${} a year",
-            facts::thousands((pay / 1000.0) as u32) + ",000"
-        ));
+        out.push(format!("{own} post is year to year and pays {} a year", crate::numbers::money_said(pay)));
     }
     out
 }

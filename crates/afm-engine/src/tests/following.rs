@@ -106,7 +106,7 @@ fn the_class_biggest_followings_make_big_and_huge_news() {
     assert!((w.people[kids[6]].spotlight - 0.5).abs() < 1e-6);
     assert!(w.people[kids[20]].spotlight < 0.01);
     assert_eq!(following::followers_words(412_400), "412,000 followers");
-    assert_eq!(following::followers_words(1_250_000), "1.2 million followers");
+    assert_eq!(following::followers_words(1_250_000), "1.3 million followers");
 }
 
 #[test]

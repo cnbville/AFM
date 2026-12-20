@@ -785,7 +785,7 @@ fn violation_open(w: &mut World, s: &mut Scene) {
             let fine = nfl_fine(w.year, kind) * (1.0 + prior as f64);
             s.pick(
                 501,
-                format!("Fine him (${}, the CBA schedule)", super::facts::thousands(fine as u32)),
+                format!("Fine him ({}, the CBA schedule)", crate::numbers::money_full(fine, 0)),
                 "Fine",
                 "firm",
                 &fit(Response::Fine, "The standard answer in the league; warning letters come first for small things."),
@@ -1158,7 +1158,7 @@ pub(crate) fn carry_out(
                 if let Some(c) = w.people[i].pro.as_mut() {
                     c.earnings = (c.earnings - fine / 1.0e6).max(0.0);
                 }
-                extra = format!(" (${})", super::facts::thousands(fine as u32));
+                extra = format!(" ({})", crate::numbers::money_full(fine, 0));
             }
         }
         Response::BenchStart => {
@@ -1995,9 +1995,9 @@ fn league_week(w: &mut World, d: Date) {
         if mine.contains(&f.id) {
             let text = if f.amount > 0 {
                 format!(
-                    "The league fined {} ${} for {}{}.",
+                    "The league fined {} {} for {}{}.",
                     w.people[i].name,
-                    super::facts::thousands(f.amount),
+                    crate::numbers::money_full(f.amount as f64, 0),
                     f.what,
                     if f.games > 0 { format!(" and suspended him {} game", f.games) } else { String::new() }
                 )

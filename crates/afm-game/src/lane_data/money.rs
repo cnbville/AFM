@@ -82,13 +82,7 @@ fn box_result(k: usize) -> (&'static str, usize) {
 }
 
 fn money_text(v: f64) -> String {
-    if v.abs() >= 1e6 {
-        format!("${:.1}M", v / 1e6)
-    } else if v.abs() >= 1e3 {
-        format!("${:.0}K", v / 1e3)
-    } else {
-        format!("${v:.0}")
-    }
+    afm_engine::numbers::money(v)
 }
 
 fn median(mut v: Vec<f64>) -> Option<f64> {

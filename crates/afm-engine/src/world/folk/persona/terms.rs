@@ -164,34 +164,21 @@ impl Give {
     }
 }
 
-/// A sum the way a deal is talked about: "$2.8 million", "$850,000",
-/// "$45,000" (talk replies item 4).
+/// A sum the way a deal's terms are said, to the dollar at the table's
+/// step: "$2,750,000", "$850,000", "$45,000" (talk replies item 4; the
+/// form is `numbers::money_full`).
 pub fn money_words(x: f64) -> String {
     let x = x.max(0.0);
-    if x >= 1_000_000.0 {
-        // To $50,000, the way it's said across the table ("2.75 million").
-        let k = (x / 50_000.0).round() as i64;
-        let (m, cents) = (k / 20, (k % 20) * 5);
-        if cents == 0 {
-            format!("${m} million")
-        } else if cents % 10 == 0 {
-            format!("${m}.{} million", cents / 10)
-        } else {
-            format!("${m}.{cents:02} million")
-        }
+    // To the step a deal is talked in across the table ($50,000 past a
+    // million, $10,000 past $100,000, else $1,000), every dollar of it.
+    let step = if x >= 1_000_000.0 {
+        50_000.0
+    } else if x >= 100_000.0 {
+        10_000.0
     } else {
-        let step = if x >= 100_000.0 { 10_000.0 } else { 1_000.0 };
-        let r = ((x / step).round() * step) as i64;
-        let s = r.to_string();
-        let mut out = String::new();
-        for (k, c) in s.chars().enumerate() {
-            if k > 0 && (s.len() - k).is_multiple_of(3) {
-                out.push(',');
-            }
-            out.push(c);
-        }
-        format!("${out}")
-    }
+        1_000.0
+    };
+    crate::numbers::money_full((x / step).round() * step, 0)
 }
 
 /// What a deal is for: what the game does with it once agreed (8.2).

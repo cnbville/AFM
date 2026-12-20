@@ -126,7 +126,7 @@ pub(crate) fn vote(w: &mut World, d: Date, rng: &mut Rng) {
 }
 
 fn money(x: f64) -> String {
-    if x >= 1.0e9 { format!("${:.1} billion", x / 1.0e9) } else { format!("${:.0} million", x / 1.0e6) }
+    crate::numbers::money_said(x)
 }
 
 /// Where a division's clubs play (their mean place).

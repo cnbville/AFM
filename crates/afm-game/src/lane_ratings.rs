@@ -195,7 +195,7 @@ fn national_rank_words(w: &World, m: &Marks, lo: u8, hi: u8, one: &str, class_of
 }
 
 fn group_thousands(n: u32) -> String {
-    if n >= 1000 { format!("{},{:03}", n / 1000, n % 1000) } else { n.to_string() }
+    afm_engine::numbers::num(n as i64)
 }
 
 fn round5(x: f64) -> u32 {
@@ -496,7 +496,7 @@ fn seasons_with(w: &World, m: &Member) -> i32 {
 }
 
 fn money(d: f64) -> String {
-    if d >= 1.0e6 { format!("${:.2}M", d / 1.0e6) } else { format!("${:.0}K", (d / 1000.0).round()) }
+    afm_engine::numbers::money(d)
 }
 
 fn hired_words(m: &Member) -> String {
