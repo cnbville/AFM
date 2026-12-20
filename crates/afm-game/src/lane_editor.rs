@@ -160,4 +160,40 @@ mod tests {
         assert_eq!(u["log"].as_array().unwrap().iter().filter(|e| e["undone"] == true).count(), 1);
         assert!(w.career.as_ref().unwrap().editor.since.is_some(), "the career stays marked");
     }
+
+    /// An edit reaches every read kept for the day at once: your staff's
+    /// overall of him moves the moment the edit lands, and Undo moves it
+    /// back, with no day played between (Cain 2026-12-20: "the game doesn't
+    /// seem to notice").
+    #[test]
+    fn an_edit_moves_the_reads_kept_for_the_day_at_once() {
+        let mut w = World::empty(WorldOptions {
+            seed: 4421,
+            scale: 0.001,
+            history_years: 0,
+            start_year: 2037,
+            ..Default::default()
+        });
+        let p = (0..w.programs.len()).find(|&p| w.programs[p].plays(w.year)).unwrap();
+        w.start_career(&you(), Job::College(p), 7);
+        w.add_class_aged(18);
+        let k = (0..w.people.len()).find(|&i| w.people[i].stage == Stage::HighSchool).expect("a boy");
+        // On your roster: your staff sees him at practice every day.
+        w.people[k].stage = Stage::College;
+        w.people[k].college = Some(p);
+        let id = w.people[k].player.id;
+        run(&mut w, "editor_set", &json!({ "on": true })).unwrap();
+
+        let mid = |w: &World| crate::reads::overall(w, k).mid().expect("your staff reads your own player");
+        let before = mid(&w);
+        let edits: serde_json::Map<String, serde_json::Value> =
+            afm_engine::attributes::Attr::ALL.iter().map(|a| (format!("a.{}", a.key()), json!(99))).collect();
+        let r = run(&mut w, "editor_apply", &json!({ "id": id, "edits": edits })).unwrap();
+        let after = mid(&w);
+        assert!(after > before + 10.0, "every skill at 99 lifts the overall the same day: {before} to {after}");
+
+        let n = r["edit"].as_u64().unwrap();
+        run(&mut w, "editor_undo", &json!({ "n": n, "id": id })).unwrap();
+        assert_eq!(mid(&w), before, "Undo puts the read back the same day");
+    }
 }

@@ -241,12 +241,8 @@ fn welcome(w: &mut World, c: usize, post: Post, g: Group, lead: String) -> Strin
     w.folk.mine.set_trust(coach_key(c), 0.6 + 0.2 * network::warmth(w, c));
     network::touch(w, c, 0.15);
     let pay = super::staffing::junior_salary(w, c).unwrap_or(0.0);
-    let text = format!(
-        "{lead} as a {} with the {}, at ${} a year.",
-        post.name(),
-        g.name(),
-        facts::thousands((pay / 1000.0) as u32) + ",000"
-    );
+    let text =
+        format!("{lead} as a {} with the {}, at {} a year.", post.name(), g.name(), crate::numbers::money_said(pay));
     super::post_mine(w, w.today, Loudness::Small, false, "people: staff", &text);
     text
 }

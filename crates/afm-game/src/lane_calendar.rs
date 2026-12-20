@@ -95,8 +95,7 @@ fn rel(n: i32) -> String {
 }
 
 fn money(x: f64) -> String {
-    let s = if x <= -0.05e6 { "-" } else { "" };
-    format!("{s}${:.1}M", x.abs() / 1e6)
+    afm_engine::numbers::money(x)
 }
 
 /// The football year a day belongs to (the day after one Super Bowl to the

@@ -384,14 +384,7 @@ pub fn commit_news(w: &World, i: usize) -> Option<crate::calendar::events::Loudn
 
 /// "412,000 followers", "1.2 million followers".
 pub fn followers_words(n: u32) -> String {
-    if n >= 1_000_000 {
-        format!("{:.1} million followers", n as f64 / 1e6)
-    } else if n >= 1_000 {
-        let k = (n as f64 / 1000.0).round() as u32;
-        if k >= 1000 { "1.0 million followers".into() } else { format!("{k},000 followers") }
-    } else {
-        format!("{n} followers")
-    }
+    format!("{} followers", crate::numbers::count_said(n as f64))
 }
 
 // --- Brand exposure (GR44) ---------------------------------------------------

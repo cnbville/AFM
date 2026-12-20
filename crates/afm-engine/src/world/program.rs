@@ -275,6 +275,18 @@ impl SeasonTotals {
     }
 }
 
+/// The interim named after an in-season firing (`Program::fired_interim`):
+/// the man, the season, and the team's wins, losses and expected wins the
+/// day he took the games.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct FiredInterim {
+    pub coach: usize,
+    pub season: i32,
+    pub wins: u32,
+    pub losses: u32,
+    pub expected: f64,
+}
+
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Program {
     pub id: usize,
@@ -364,6 +376,13 @@ pub struct Program {
     /// once a head coach is hired, or for any other interim.
     #[serde(default)]
     pub summer_interim: Option<usize>,
+    /// An in-season firing's interim head coach, with the record the team
+    /// had the day he took over, so the athletic director reads his own
+    /// games when the head search comes due (`staff::interim::ai_review`).
+    /// None once he has decided, once a head coach is hired, or for any
+    /// other interim.
+    #[serde(default)]
+    pub fired_interim: Option<FiredInterim>,
     /// The season the head coach last changed (fired, retired or left).
     pub hc_changed: i32,
     /// Recruiting class scores by signing year (0-100 points, top class 100).
@@ -780,6 +799,7 @@ pub fn program_from_row(id: usize, row: &CollegeRow, season: i32, seed: u32, rng
         ad: None,
         sideline: None,
         summer_interim: None,
+        fired_interim: None,
         hc_changed: i32::MIN,
         class_scores: Vec::new(),
         oc: None,

@@ -197,6 +197,11 @@ fn college_moves(w: &World, k: usize, j: usize, own: bool, out: &mut Vec<Value>)
         if p.stage == Stage::College && p.cal.draft_read.is_some() {
             out.push(mv("stay_go", "Stay or go for the draft"));
         }
+        // His NIL deal, set here as on the NIL desk (`fc::set_deal`): only
+        // where the desk would show his boxes.
+        if nil_deal_open(w, k, j) {
+            out.push(mv("nil_deal", "Change NIL"));
+        }
         if let Ok(r) = redshirt::read(w, id)
             && r.can.is_ok()
         {
@@ -279,6 +284,18 @@ fn college_moves(w: &World, k: usize, j: usize, own: bool, out: &mut Vec<Value>)
         out.push(mv("nil", "NIL promise"));
     }
     out.push(main(mv("file", "His recruit file")));
+}
+
+/// Whether the NIL desk shows boxes for your player at index `k` of
+/// program `j`: your desk pays the program, NIL is open, it isn't a
+/// service academy and he has a July payday left (`fc::on_payroll`).
+fn nil_deal_open(w: &World, k: usize, j: usize) -> bool {
+    use afm_engine::calendar::Date;
+    use afm_engine::world::ncaa;
+    fc::paying(w) == Some(j)
+        && (ncaa::nil_era(w.today.year()) || w.today >= Date::ymd(ncaa::NIL_START, 6, 1))
+        && !ncaa::service_academy(&w.programs[j])
+        && fc::on_payroll(w, &w.people[k], j)
 }
 
 fn school_moves(w: &World, k: usize, h: usize, own: bool, out: &mut Vec<Value>) {

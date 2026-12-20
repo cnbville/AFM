@@ -411,11 +411,7 @@ pub fn his_own(w: &World, c: &Cast) -> Vec<String> {
     }
     out.push(format!("you gave {}", yours(&b.gift)));
     if b.yearly > 0.0 {
-        let v = if b.yearly >= 1e6 {
-            format!("${:.1} million", b.yearly / 1e6)
-        } else {
-            format!("${}k", (b.yearly / 1e3).round())
-        };
+        let v = crate::numbers::money_said(b.yearly);
         out.push(format!(
             "you give the program about {v} a year, this year too: your own giving, which you know and say when asked"
         ));
