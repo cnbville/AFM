@@ -623,8 +623,11 @@ pub(crate) fn class_text(w: &World, p: &Person) -> String {
             }
         }
         Stage::College | Stage::Declared => {
-            let c = ["Fr", "So", "Jr", "Sr", "Sr"][(p.college_seasons as usize).min(4)];
-            if p.redshirt_used { format!("RS {c}") } else { c.to_string() }
+            // His year in school, one back with a redshirt
+            // (`eligibility::class_now`), not the seasons he has used.
+            let (y, rs) = afm_engine::world::eligibility::class_now(w, p);
+            let c = ["Fr", "So", "Jr", "Sr", "Sr"][y as usize];
+            if rs { format!("RS {c}") } else { c.to_string() }
         }
         Stage::Pro => {
             let y = p.pro.as_ref().map_or(0, |c| c.accrued);
@@ -785,6 +788,12 @@ pub(crate) fn role_words(r: PlayingTime) -> &'static str {
         PlayingTime::PracticeSquad => "Practice squad",
         PlayingTime::Unsigned => "Unsigned",
     }
+}
+
+/// A season row's role in words: high school has no redshirt, so a
+/// Redshirt there is a transfer's year sat out.
+pub(crate) fn row_role(h: &afm_engine::player::SeasonRecord) -> &'static str {
+    if h.level == Level::HS && h.playing_time == PlayingTime::Redshirt { "Sat out" } else { role_words(h.playing_time) }
 }
 
 pub(crate) fn person_index(w: &World, id: u32) -> Option<usize> {
@@ -2881,7 +2890,7 @@ pub fn player(w: &World, id: u32) -> Result<Value, String> {
                 "age": h.age,
                 "level": level_words(h.level),
                 "pos": h.position.name(),
-                "role": role_words(h.playing_time),
+                "role": row_role(h),
                 "missed": h.games_missed,
                 "team": team,
                 "events": h.events.iter().map(|e| e.name()).collect::<Vec<_>>(),

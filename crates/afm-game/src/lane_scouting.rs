@@ -315,9 +315,9 @@ fn class_words(w: &World, p: &Person) -> String {
             }
         }
         Stage::College => {
-            let n = p.college_seasons;
-            let y = ["Freshman", "Sophomore", "Junior", "Senior", "Fifth-year"][(n as usize).min(4)];
-            if p.redshirt_used && n > 0 { format!("{y} (RS)") } else { y.into() }
+            let (n, rs) = afm_engine::world::eligibility::class_now(w, p);
+            let y = ["Freshman", "Sophomore", "Junior", "Senior", "Fifth-year"][n as usize];
+            if rs { format!("{y} (RS)") } else { y.into() }
         }
         Stage::Declared => "Draft prospect".into(),
         Stage::Pro => {
