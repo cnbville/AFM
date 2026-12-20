@@ -6,6 +6,9 @@
 //! - `roster`: your own players (lane 9: snap share, touches).
 //! - `recruit`: a recruit or a transfer (lane 10: the depth chart he will
 //!   see, a NIL number at signing).
+//! - `known`: what your player knows of his season, his room, your team
+//!   and the program, in words for the talk mind's picture (WA4 on the
+//!   mind), read by `roster`'s readers so the two agree.
 //! - `money`: contract talks and trade calls (lane 7: your alternative at
 //!   his spot, his production, his age, his injuries, an off-field case,
 //!   other clubs' interest). It needs nothing from the sheet.
@@ -13,6 +16,7 @@
 //! Until a lane fills its file, every fact reads `Truth::Unknown` and counts
 //! for nothing, as a fact that isn't on the sheet does.
 
+pub mod known;
 pub mod money;
 pub mod recruit;
 pub mod roster;

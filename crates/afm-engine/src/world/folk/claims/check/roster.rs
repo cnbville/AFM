@@ -216,10 +216,11 @@ fn stat(w: &World, team: Team, id: u32, v: &str) -> Option<Truth> {
 /// What a stat fact is checked against: his totals, the games he played,
 /// and (where the books know it) the games he was there and healthy for
 /// with his starts in them.
-struct Season {
-    line: [f32; STAT_COUNT],
-    games: u32,
-    seen: Option<(u32, u32)>,
+pub(super) struct Season {
+    pub(super) line: [f32; STAT_COUNT],
+    pub(super) games: u32,
+    /// The games he was there and healthy for, and his starts in them.
+    pub(super) seen: Option<(u32, u32)>,
 }
 
 impl Season {
@@ -243,7 +244,7 @@ impl Season {
         Season { line, games, seen: (games == 0).then_some((0, 0)) }
     }
 
-    fn get(&self, k: Book) -> f64 {
+    pub(super) fn get(&self, k: Book) -> f64 {
         f64::from(self.line[k as usize])
     }
 }
@@ -264,6 +265,12 @@ fn last_game(w: &World, id: u32) -> Option<Season> {
 /// season for his team (history played without lines).
 fn season(w: &World, team: Team, i: usize, v: &str) -> Option<Season> {
     let s = if has(v, &LAST_SEASON) { w.season_now() - 1 } else { w.season_shown(team.level()) };
+    season_in(w, team, i, s)
+}
+
+/// His season `s` as the claim check reads it (`season`), for what he
+/// knows of it on the talk mind's picture (`known`).
+pub(super) fn season_in(w: &World, team: Team, i: usize, s: i32) -> Option<Season> {
     let id = w.people[i].player.id;
     let days = w.season_days(s);
     let gs = seen::games(w, id, days.start, days.end.add(-1), None);
