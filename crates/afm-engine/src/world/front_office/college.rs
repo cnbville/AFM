@@ -652,13 +652,17 @@ pub fn deals_now(w: &World, j: usize) -> Option<(Deals, Deals)> {
     Some((school, coll))
 }
 
-/// The label `college::no_season_left` reads for next July's payday:
-/// last season until fall camp, then the season in play (its season is
-/// pending from camp and counted on January 2, or a new career's first
-/// morning from 31 December). The AI's keep-him offers and market prices
-/// read the same (`nil_bid::market_all`).
+/// The season before the one the next July payday pays for (`payday`):
+/// last season until this July's payday, then the season in play. A July
+/// payday pays the season that follows it, so from July 1 to fall camp a
+/// man going into his last season has no payday left (Cain 2026-12-20:
+/// players in their confirmed last season don't count against the NIL
+/// after July 1 of their final year). Before, the read turned at fall
+/// camp, when the engine starts counting the season in play
+/// (`cal.count_pending`), so in those six weeks every such senior still
+/// held next July's room: his deal stayed in the budget and on the split.
 fn payday_label(w: &World) -> i32 {
-    if w.today < w.dates.fall_camp { w.year - 1 } else { w.year }
+    payday(w).date.year() - 1
 }
 
 /// Whether one of program `j`'s college players is on next July's payroll:
@@ -681,7 +685,16 @@ pub fn on_payroll(w: &World, p: &crate::world::Person, j: usize) -> bool {
 /// desk's "Yrs left" and the cap screen's read it, so a man out of
 /// eligibility never shows a year left beside "Off the payroll".
 pub fn payroll_seasons(w: &World, p: &crate::world::Person, j: usize) -> u32 {
-    crate::world::eligibility::seasons_after(p, w.programs[j].division, payday_label(w))
+    use crate::world::eligibility as el;
+    let (division, label) = (w.programs[j].division, payday_label(w));
+    // From July 1 to fall camp the season in play is not counted yet, but
+    // next July's payday comes after it: a season sure to count is read as
+    // played (`eligibility::sure_to_count`), as fall camp will count it.
+    if label == w.year && w.today < w.dates.fall_camp && !p.cal.count_pending && el::sure_to_count(p, division, label) {
+        el::seasons_after_played(p, division, label)
+    } else {
+        el::seasons_after(p, division, label)
+    }
 }
 
 /// One of program `j`'s college players with no season left: on its
