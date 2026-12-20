@@ -24,7 +24,7 @@ use crate::world::program::{NilTrend, ProgramSeason};
 /// The tiny college seat with its donors built: the world, your program
 /// and you.
 fn college() -> (World, usize, usize) {
-    let mut w = super::legacy::seat("college");
+    let mut w = super::legacy::seat("scholarship");
     let p = w.seat.and_then(|s| s.program).unwrap();
     let you = w.career.as_ref().unwrap().coach;
     if w.capital.year == 0 {
