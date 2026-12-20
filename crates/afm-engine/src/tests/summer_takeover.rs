@@ -385,3 +385,82 @@ fn an_in_season_interim_needs_a_run() {
     // A big program reaches higher on the same run.
     assert!(fired_keep_chance(Read { prestige: 0.95, ..danielson }) < fired_keep_chance(danielson));
 }
+
+/// A high school's in-season interim gets the principal's call on his own
+/// games when the school decides on the job after the season: one who wins
+/// out past what the team should have won is often kept, one who loses out
+/// rarely. The man he replaced is credited with his own games the day he
+/// goes. Before, the interim was hired as the head coach outright and kept
+/// through a new man's honeymoon nearly every time.
+#[test]
+fn the_principal_decides_on_high_school_interims() {
+    use crate::world::staff::interim::NOT_KEPT;
+    use crate::world::staff::{Scope, carousel, hs_fire};
+    let mut w = tiny(2030);
+    w.recording = true;
+    w.today = w.dates.fall_camp.add(60);
+    let mut hs = crate::world::hs_year::new_season(&w);
+    for r in hs.results.iter_mut() {
+        (r.wins, r.losses, r.expected) = (2, 2, 2.0);
+    }
+    w.hs_season = Some(hs);
+    // Up to sixty head coaches fired at 1-4, where the team should have won
+    // two and a half.
+    let mut named = Vec::new();
+    for s in 0..w.high_schools.len() {
+        if named.len() == 60 {
+            break;
+        }
+        let school = &w.high_schools[s];
+        let Some(hc) = school.coach else { continue };
+        if school.oc.is_none() && school.dc.is_none() {
+            continue;
+        }
+        let r = &mut w.hs_season.as_mut().unwrap().results[s];
+        (r.wins, r.losses, r.expected) = (1, 4, 2.5);
+        let (won, lost) = (w.coaches[hc].wins, w.coaches[hc].losses);
+        let Some(i) = hs_fire(&mut w, s, hc) else { continue };
+        assert_eq!(w.high_schools[s].coach, Some(i), "the interim coaches the games");
+        assert_eq!((w.coaches[hc].wins, w.coaches[hc].losses), (won + 1, lost + 4), "the fired man's games are his");
+        let f = w.high_schools[s].fired_interim.expect("an in-season interim is on record");
+        assert_eq!((f.coach, f.season, f.wins, f.losses), (i, w.year, 1, 4), "the record the day he took over");
+        named.push((s, i));
+    }
+    assert!(named.len() >= 30, "{} interims", named.len());
+    // Half win their five games where the team should have won two; half
+    // lose all five.
+    for (k, &(s, _)) in named.iter().enumerate() {
+        let r = &mut w.hs_season.as_mut().unwrap().results[s];
+        r.expected += 2.0;
+        if k % 2 == 0 { r.wins += 5 } else { r.losses += 5 }
+    }
+    w.today = crate::world::clock::hs_carousel_day(&w.dates);
+    carousel(&mut w, Scope::HighSchool);
+    let (mut won, mut lost) = ([0, 0], [0, 0]);
+    for (k, &(s, i)) in named.iter().enumerate() {
+        assert!(w.high_schools[s].fired_interim.is_none(), "the call is made once");
+        let tally = if k % 2 == 0 { &mut won } else { &mut lost };
+        if w.high_schools[s].coach == Some(i) {
+            tally[0] += 1;
+        } else if w.coaches[i].history.last().is_some_and(|x| x.ended == NOT_KEPT) {
+            tally[1] += 1;
+        }
+    }
+    assert!(won[0] > 2 * lost[0] && won[0] >= 5, "won out: kept {won:?}; lost out: kept {lost:?}");
+    assert!(won[1] > 0 && lost[1] > lost[0], "the call passes on men too: won {won:?}, lost {lost:?}");
+}
+
+/// A high school interim is kept more often than a college's on the same
+/// run, and less often at a powerhouse.
+#[test]
+fn a_high_school_interim_is_kept_more_often_than_a_colleges() {
+    use crate::world::staff::interim::{Read, fired_keep_chance, hs_keep_chance};
+    let even = Read { season: 0.0, win: 0.5, room: 0.5, donors: 0.5, ad: 0.5, prestige: 0.5, contending: false };
+    assert!(hs_keep_chance(even) > 2.0 * fired_keep_chance(even));
+    assert!(hs_keep_chance(Read { prestige: 0.9, ..even }) < hs_keep_chance(Read { prestige: 0.2, ..even }));
+    // Losing out reads near the floor.
+    let lost = Read { season: -0.25, win: 0.19, ..even };
+    assert!(hs_keep_chance(lost) < 0.06, "{}", hs_keep_chance(lost));
+    // A state title under him is a run.
+    assert!(hs_keep_chance(Read { contending: true, ..even }) > hs_keep_chance(even) + 0.15);
+}

@@ -211,20 +211,7 @@ pub(super) fn hs_week(w: &mut World) {
         if market::spared(w, hc, "fired during the season") || w.high_schools[s].coach != Some(hc) {
             continue;
         }
-        // A school with no coordinator to hand the team to waits for the
-        // season's end.
-        let school = &w.high_schools[s];
-        let Some(i) = [school.oc, school.dc]
-            .into_iter()
-            .flatten()
-            .filter(|&c| !market::is_you(w, c))
-            .max_by(|&a, &b| w.coaches[a].reputation.total_cmp(&w.coaches[b].reputation))
-        else {
-            continue;
-        };
-        leave(w, hc, "fired during the season");
-        leave(w, i, "named interim head coach");
-        hire(w, i, Employer::HighSchool(s), Role::HeadCoach);
+        hs_fire(w, s, hc);
     }
     for (s, role, a) in coords {
         let school = &w.high_schools[s];
@@ -233,6 +220,41 @@ pub(super) fn hs_week(w: &mut World) {
             leave(w, a, "fired during the season");
         }
     }
+}
+
+/// A high school fires head coach `hc` of school `s` in season: his
+/// better-regarded coordinator takes the games as interim head coach (never
+/// you), and the principal decides on him from those games after the season
+/// (`interim::hs_call`). The fired man's games are his: his record and his
+/// name take them now, as a college firing's do (`fire_in_season`), and the
+/// interim is credited only with his own when the season ends. A school
+/// with no coordinator to hand the team to waits for the season's end.
+/// Returns the interim.
+pub(crate) fn hs_fire(w: &mut World, s: usize, hc: usize) -> Option<usize> {
+    let school = &w.high_schools[s];
+    let i = [school.oc, school.dc]
+        .into_iter()
+        .flatten()
+        .filter(|&c| !market::is_you(w, c))
+        .max_by(|&a, &b| w.coaches[a].reputation.total_cmp(&w.coaches[b].reputation))?;
+    let t = w.hs_season.as_ref().and_then(|hs| hs.results.get(s)).cloned()?;
+    let seen = crate::world::coach::seen_at(crate::world::coach::CoachTier::HighSchool);
+    let coach = &mut w.coaches[hc];
+    coach.wins += t.wins;
+    coach.losses += t.losses;
+    coach.season_reputation(t.vs_expectation(), 0.0, true, seen);
+    leave(w, hc, "fired during the season");
+    w.coaches[hc].recent.clear();
+    leave(w, i, "named interim head coach");
+    hire(w, i, Employer::HighSchool(s), Role::HeadCoach);
+    w.high_schools[s].fired_interim = Some(crate::world::program::FiredInterim {
+        coach: i,
+        season: w.year,
+        wins: t.wins,
+        losses: t.losses,
+        expected: t.expected,
+    });
+    Some(i)
 }
 
 /// How an owner reads his head coach during the season (`seat_read`).

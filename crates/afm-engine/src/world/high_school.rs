@@ -126,6 +126,12 @@ pub struct HighSchool {
     /// half) or none.
     #[serde(default)]
     pub strength: Option<super::departments::Aide>,
+    /// An in-season firing's interim head coach, with the record the team
+    /// had the day he took over, so the principal reads his own games when
+    /// the job is decided after the season (`staff::interim::hs_call`).
+    /// None once the call is made, or for a head coach who wasn't one.
+    #[serde(default)]
+    pub fired_interim: Option<super::program::FiredInterim>,
 }
 
 impl HighSchool {
@@ -427,6 +433,7 @@ pub fn generate_state_schools(
             chain: Chain::new(prestige),
             trainer: None,
             strength: None,
+            fired_interim: None,
         });
     }
     // Classifications by enrollment, biggest first, as in most states.
