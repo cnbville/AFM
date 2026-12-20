@@ -62,7 +62,7 @@ pub fn player(w: &World, i: usize) -> Vec<String> {
             (x.games > 0).then(|| (x.games, format!("{}: {}", w.people[k].name, line_words(&x, pos))))
         })
         .collect();
-    mates.sort_by(|a, b| b.0.cmp(&a.0));
+    mates.sort_by_key(|m| std::cmp::Reverse(m.0));
     if !mates.is_empty() {
         let room: Vec<String> = mates.into_iter().take(ROOM_MATES).map(|x| x.1).collect();
         out.push(format!("The other {}s on your team in {shown}: {}.", spot(pos), room.join("; ")));

@@ -501,7 +501,7 @@ fn real_mind_weighs_his_season() {
                 s.lines.last().map(|x| x.text.clone()).unwrap_or_default()
             );
             println!("note: {:?}", m.notes.last().map(|n| n.words.clone()));
-            println!("claims: {:?} standing: {:?}", turn.map(|t| t.claims.clone()), turn.map(|t| t.standing.clone()));
+            println!("claims: {:?} standing: {:?}", turn.map(|t| t.claims.clone()), turn.map(|t| t.standing));
             if v["state"] != "done" {
                 println!("state: {v}");
             }
