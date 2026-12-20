@@ -362,8 +362,9 @@ st-table.big td{height:34px;box-sizing:border-box;padding-top:0;padding-bottom:0
 .st-table thead tr:nth-child(2) th{top:var(--st-head1,0px)}
 .st-table thead tr:not(:last-child) th{padding-bottom:2px;border-bottom:0;color:var(--st-table-fg2,var(--fg2));font-size:10px;letter-spacing:.08em;text-align:left}
 .st-table th small{font-weight:500;letter-spacing:0;text-transform:none}
-.st-table th[data-sort]{cursor:pointer;user-select:none;-webkit-user-select:none}
-.st-table th[data-sort]:hover{color:var(--st-table-fg,var(--fg))}
+.st-table th:is([data-sort],[data-st-sort]){cursor:pointer;user-select:none;-webkit-user-select:none}
+.st-table th:is([data-sort],[data-st-sort]):hover{color:var(--st-table-fg,var(--fg))}
+.st-table th[data-st-sort]:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .st-table th[aria-sort="descending"]::after{content:" ▾";color:var(--st-table-fg,var(--fg))}
 .st-table th[aria-sort="ascending"]::after{content:" ▴";color:var(--st-table-fg,var(--fg))}
 .st-table th.sort2::after{content:" ²";color:var(--st-table-fg2,var(--fg2))}
