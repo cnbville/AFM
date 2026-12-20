@@ -108,7 +108,7 @@ function qfApply(rows, st, fields) {
 // as 4.5, a whole count with its thousands.
 function qfFmt(f, n) {
   if (f.dp) return n.toFixed(f.dp);
-  return Number.isInteger(n) ? n.toLocaleString() : (Math.round(n * 10) / 10).toLocaleString();
+  return numText(n, Number.isInteger(n) ? 0 : 1);
 }
 function qfShow(f, r) {
   if (f.kind === "read") return range(qfRead(r, f), null, { p: r.id, k: f.key });

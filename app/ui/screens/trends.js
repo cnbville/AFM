@@ -109,7 +109,7 @@ function trFmtLike(sample) {
   if (/^[+-]/.test(s)) return (v) => `${v >= 0 ? "+" : ""}${v.toFixed(2)}`;
   if (/\.\d\d$/.test(s)) return (v) => v.toFixed(2);
   if (/\.\d$/.test(s)) return (v) => v.toFixed(1);
-  return (v) => (Math.abs(v) >= 100 ? Math.round(v).toLocaleString() : v.toFixed(1));
+  return (v) => (Math.abs(v) >= 100 ? numText(v) : v.toFixed(1));
 }
 
 // ---------- the number picker (up to three) ----------
@@ -357,7 +357,7 @@ screens.statfind = async (a) => {
   const say = sfSay(K, x);
   // Saved searches are checked again once a game day has passed.
   setTimeout(() => sfCheckSaved(), 0);
-  return `<div class="pad sl dt tnd sf">${pageHead({ kicker: "Data", title: "Stat finder", sub: "Every season, career, game or streak that meets your conditions, at any level and any year the game has kept.", goto: gotoLine([["Trends", "trends"], ["Compare", "dcompare"], ["Stat history", "stathist"]]) })}${aiAskBox(x.ask, ["analyst"], "statfind", { wrap: "panel", query: aiQueryStat, presets: [{ cmd: "ai_ask", args: { kind: "analyst" }, limit: 400 }] })}${dtSeg("sffind", SF_FINDS, K.find)}${aiSetFrom(filters + condBar, K)}<p class="sf-say">${esc(say)} <span class="muted">${x.total.toLocaleString()} found${x.total > x.rows.length ? `, the top ${x.rows.length} shown` : ""}.</span></p>${body}${saved}</div>`;
+  return `<div class="pad sl dt tnd sf">${pageHead({ kicker: "Data", title: "Stat finder", sub: "Every season, career, game or streak that meets your conditions, at any level and any year the game has kept.", goto: gotoLine([["Trends", "trends"], ["Compare", "dcompare"], ["Stat history", "stathist"]]) })}${aiAskBox(x.ask, ["analyst"], "statfind", { wrap: "panel", query: aiQueryStat, presets: [{ cmd: "ai_ask", args: { kind: "analyst" }, limit: 400 }] })}${dtSeg("sffind", SF_FINDS, K.find)}${aiSetFrom(filters + condBar, K)}<p class="sf-say">${esc(say)} <span class="muted">${numText(x.total)} found${x.total > x.rows.length ? `, the top ${x.rows.length} shown` : ""}.</span></p>${body}${saved}</div>`;
 };
 GOTO.statfind = () => [["Trends", "trends"], ["Compare", "dcompare"], ["Stat history", "stathist"]];
 
@@ -375,7 +375,7 @@ function sfSay(K, x) {
   if (K.class) who.push({ Fr: "freshmen", So: "sophomores", Jr: "juniors", Sr: "seniors", 5: "fifth years" }[K.class] || "");
   if (K.pos) who.push(K.pos);
   if (!K.class && !K.pos) who.push(K.find === "careers" ? "careers" : K.find === "games" ? "games" : K.find === "streaks" ? "streaks" : "seasons");
-  const conds = sfQuery(K).conds.map((c) => `${c.op === "<=" ? "at most " : ""}${Number(c.v).toLocaleString()} ${name(c.stat)}`);
+  const conds = sfQuery(K).conds.map((c) => `${c.op === "<=" ? "at most " : ""}${numText(c.v, Number.isInteger(Number(c.v)) ? 0 : 1)} ${name(c.stat)}`);
   const span = x.from === x.to ? `in ${x.from}` : `from ${x.from} to ${x.to}`;
   return `${who.join(" ")}${conds.length ? ` with ${conds.join(" and ")}` : ""}${K.find === "streaks" ? ` in ${K.min_len || 3}+ games in a row` : K.find === "games" && conds.length ? " in a game" : ""} ${span}.`;
 }
@@ -399,7 +399,7 @@ const sfRowKey = (r) => `${r.id}|${r.year ?? ""}|${r.extra && r.extra.date ? r.e
 function sfSavedPanel() {
   const list = prefs.statSearches || [];
   if (!list.length) return "";
-  return `<section class="panel dt-panel sf-saved"><h2>Saved searches</h2><ul>${list.map((s, i) => `<li><button class="link" data-act="sfload" data-i="${i}">${esc(s.name)}</button><small class="muted">${s.total != null ? `${s.total.toLocaleString()} found` : ""}${s.checked ? ` · checked ${esc(s.checked)}` : ""}</small>${s.fresh ? `<span class="tag" title="New matches since you last opened it">${s.fresh} new</span>` : ""}<button class="tbtn" data-act="sfforget" data-i="${i}" title="Forget this search">Forget</button></li>`).join("")}</ul><p class="muted small">Each saved search is checked again once a game day has passed; new matches since you last opened it are marked.</p></section>`;
+  return `<section class="panel dt-panel sf-saved"><h2>Saved searches</h2><ul>${list.map((s, i) => `<li><button class="link" data-act="sfload" data-i="${i}">${esc(s.name)}</button><small class="muted">${s.total != null ? `${numText(s.total)} found` : ""}${s.checked ? ` · checked ${esc(s.checked)}` : ""}</small>${s.fresh ? `<span class="tag" title="New matches since you last opened it">${s.fresh} new</span>` : ""}<button class="tbtn" data-act="sfforget" data-i="${i}" title="Forget this search">Forget</button></li>`).join("")}</ul><p class="muted small">Each saved search is checked again once a game day has passed; new matches since you last opened it are marked.</p></section>`;
 }
 let sfChecking = false;
 async function sfCheckSaved() {

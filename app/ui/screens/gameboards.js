@@ -27,13 +27,7 @@ Object.assign(CRUMBS, { capboard: "Where the money goes", locker: "Locker room",
 // ---------- shared ----------
 const bdNum = (v, d = 1) => (v == null || Number.isNaN(Number(v)) ? "—" : Number(v).toFixed(d));
 const bdPct = (a, b) => (b ? Math.round((100 * a) / b) : 0);
-function bdMoney(v) {
-  if (v == null) return "—";
-  const a = Math.abs(v), s = v < 0 ? "−" : "";
-  if (a >= 1e6) return `${s}$${(a / 1e6).toFixed(1)}M`;
-  if (a >= 1e3) return `${s}$${Math.round(a / 1e3)}K`;
-  return `${s}$${Math.round(a)}`;
-}
+const bdMoney = (v) => (v == null ? "—" : money(v));
 // A surname, past any Jr. or III.
 const bdSur = (n) => {
   const w = String(n || "").split(" ").filter(Boolean);
@@ -403,7 +397,7 @@ playerTab("Passing", {
       return `<button class="bd-rc${on ? " on" : ""}" data-act="bd-pick" data-k="${key}" data-f="r" data-v="${on ? "" : r.id}">
         <span class="bd-line2"><b class="${bdSur(r.name).length > 9 ? "bd-cond" : ""}" title="${esc(r.name)}">${esc(bdSur(r.name))}</b><small class="bd-dim">${esc(r.pos)}</small></span>
         <svg viewBox="0 0 125 66" aria-hidden="true">${grid}${dots}</svg>
-        <span class="bd-line2 bd-cond"><b>${r.c.length}/${r.a.length}</b><span>${r.a.filter((t) => t.td).length} TD</span></span><span class="bd-cond">${Math.round(r.y).toLocaleString()} ${Math.round(r.y) === 1 ? "yd" : "yds"}</span>
+        <span class="bd-line2 bd-cond"><b>${r.c.length}/${r.a.length}</b><span>${r.a.filter((t) => t.td).length} TD</span></span><span class="bd-cond">${numText(r.y)} ${Math.round(r.y) === 1 ? "yd" : "yds"}</span>
         <small class="bd-cond bd-dim">air ${Math.round(r.air)} · after the catch ${Math.round(r.yac)}</small></button>`;
     }).join("");
     // The detail: a receiver when one is picked, else the zone.
@@ -462,7 +456,7 @@ playerTab("Passing", {
       <div class="bd-cols3">
         <section class="bd-panel bd-pml">
           <div class="bd-card"><div class="bd-line2"><span class="st-label">Passing</span><span class="bd-dim">${esc(fname)}</span></div>
-            <div class="bd-hero"><b class="bd-cond bd-big">${T.length ? bdNum(yds / T.length) : "0.0"}</b><span class="bd-how"><span>yards a throw</span><span class="bd-dim"><b class="bd-cond">${Math.round(yds).toLocaleString()}</b> yards in all</span></span></div>${tot}</div>
+            <div class="bd-hero"><b class="bd-cond bd-big">${T.length ? bdNum(yds / T.length) : "0.0"}</b><span class="bd-how"><span>yards a throw</span><span class="bd-dim"><b class="bd-cond">${numText(yds)}</b> yards in all</span></span></div>${tot}</div>
           <div class="bd-line2"><span class="st-label">Who he threw to</span><span class="bd-dim">pick one for his throws</span></div>
           <div class="bd-rcs">${rcv || bdEmpty("No targets on film.")}</div>
         </section>

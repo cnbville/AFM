@@ -17,7 +17,7 @@ Paths are relative to `crates/afm-engine/src/` unless they start with `crates/` 
 - Why did the Ground report say "Invalid Date"? The engine sent "Wed 4 Mar 2026" where the screen's own helper handed it to the browser's `Date`. The report's verdict, date and start are ISO now (`crates/afm-game/src/lane_campaign.rs`, `report`), and the screen writes them with the one helper (`app/ui/screens/groundreport.js`). A screen handed anything but ISO shows what it got and says so in the console, never "Invalid Date" (`app/ui/dates.js`, `dateIn`).
 - Do the old helper names still work? Yes, as re-exports of the one helper: `views::date_text` (`crates/afm-game/src/views.rs`), `sections::day_text` (`world/sections.rs`), `claims::words::{date_words, when_words}` (`world/folk/claims/words.rs`), `zone::clock` (`calendar/zone.rs`), the Ground phone's and scenes' `clock` (`world/ground/week/phone.rs`, `world/ground/scenes/mod.rs`). `Date::pretty` ("Sat Sep 5, 2026") is gone; the weekday's names are `Weekday::name` and `Weekday::short` (`calendar/text.rs`).
 - How does a scene's hour get read back? A scene's place ends with its hour ("The team room, 7:30 PM"); `hour_in` reads it, and an older save's "7:30 p.m." too (`world/folk/scene.rs`, `hour_in`).
-- What is not here? The game clock in a quarter ("12:45") is not a date. Numbers ("1,250", "$4.2M") have no one helper yet, and the World Reader app keeps its own ISO dates (`GAPS.md`).
+- What is not here? The game clock in a quarter ("12:45") is not a date. Numbers ("1,250", "$4.2M") have their own helper on the screens, `app/ui/numbers.js` ([numbers.md](numbers.md)), and the World Reader app keeps its own ISO dates (`GAPS.md`).
 
 ## The forms
 

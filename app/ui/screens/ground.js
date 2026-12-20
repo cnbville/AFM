@@ -147,7 +147,7 @@ function gdDetail(x, d, a) {
     ? `<p class="grd-note">${esc(a.public)}</p><p class="grd-note dim">Fog: the public view shows here (rosters, stars, box scores). What its coaches say, and what the area is like, opens when you are Known with someone there. A school visit does it.</p>`
     : `<p class="grd-note">${esc(a.public)}${a.words.length ? ` ${esc(a.words.map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(". "))}.` : ""}</p>`;
   const who = d.fog
-    ? `<div class="grd-lab2">Biggest schools, by the public view</div><div class="grd-rows tight">${d.public.map((s) => `<div class="grd-row" data-go="groundschool" data-id="${s.school}">${gdIni(s.name, 26)}<div><b>${esc(s.name)}</b><small>${esc(s.town)} · ${s.enrollment.toLocaleString()} students</small></div><span class="grd-lv">Stranger <i><b></b><b></b><b></b></i></span></div>`).join("")}</div>`
+    ? `<div class="grd-lab2">Biggest schools, by the public view</div><div class="grd-rows tight">${d.public.map((s) => `<div class="grd-row" data-go="groundschool" data-id="${s.school}">${gdIni(s.name, 26)}<div><b>${esc(s.name)}</b><small>${esc(s.town)} · ${numText(s.enrollment)} students</small></div><span class="grd-lv">Stranger <i><b></b><b></b><b></b></i></span></div>`).join("")}</div>`
     : `<div class="grd-lab2">Who matters here</div><div class="grd-rows tight">${d.people.map((p) => `<div class="grd-row" data-go="groundperson" data-kind="${esc(p.who.kind)}" data-id="${p.who.id}">${gdIni(p.name, 26)}<div><b>${esc(p.name)}</b><small>${esc(p.role)}</small></div>${gdLv(p.level, p.level.n ? "you" : "")}</div>`).join("") || stEmpty("", "No head coaches on file here.")}</div>`;
   const cells = `<div class="grd-kv c3"><div><span>From campus</span><b>${esc(d.trip.replace(/^a /, "A "))}</b><small>${d.a_day} school${d.a_day === 1 ? "" : "s"} a day</small></div><div><span>Signed</span><b class="tn">${d.signed}</b><small>since ${x.season - 3}</small></div><div><span>Schools</span><b class="tn">${d.schools}</b><small>${d.heads} head coaches</small></div></div>`;
   return `<section class="grd-pb grd-detail"><div><div class="st-label">Selected area</div><h2 class="grd-h">${esc(d.name)}</h2><div class="grd-sub">${esc(d.nickname)}${d.codes && !d.nickname.includes(d.codes.split(",")[0]) ? ` · area code ${esc(d.codes)}` : ""} · ${esc(d.counties)}</div></div>
@@ -168,7 +168,7 @@ screens.groundschool = async (args) => {
   const moreMine = x.signees.length > 12 ? `<small class="dim">and ${x.signees.length - 12} more.</small>` : "";
   const legends = x.legends.length ? x.legends.map((p) => `<div class="grd-ssn">${esc(p.name)}<span class="dim">${esc(p.pos)} · ${esc(p.what)}</span></div>`).join("") : "";
   const facts = [
-    s.big ? "In the state's biggest classification" : "", s.private ? "Private" : "Public", `${s.enrollment.toLocaleString()} students`,
+    s.big ? "In the state's biggest classification" : "", s.private ? "Private" : "Public", `${numText(s.enrollment)} students`,
     s.state_titles ? `${s.state_titles} state title${s.state_titles === 1 ? "" : "s"}` : "", x.trip,
   ].filter(Boolean);
   const tape = `Season records back to ${x.first_season || "the start of this world"}. Film online (Hudl) from 2008: before it, a small school's tape was what its coach could send.`;

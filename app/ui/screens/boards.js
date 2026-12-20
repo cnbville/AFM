@@ -142,7 +142,7 @@ async function frMap() {
     }).join("");
   } else if (k.mode === "all") {
     const mv = Math.max(1, ...m.metros.map((x) => x.v));
-    marks = m.metros.map((x) => { const [cx, cy] = P(x.at); return `<circle class="frm-metro" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(2 + Math.sqrt(x.v / mv) * 16).toFixed(1)}"><title>${esc(x.name)}: ${frN(x.v)}</title></circle>`; }).join("");
+    marks = m.metros.map((x) => { const [cx, cy] = P(x.at); return `<circle class="frm-metro" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${(2 + Math.sqrt(x.v / mv) * 16).toFixed(1)}"><title>${esc(x.name)}: ${numText(x.v)}</title></circle>`; }).join("");
   } else if (k.mode === "rivals") {
     marks = m.campuses.map((c) => { const [x, y] = P(c.at); return `<rect class="frm-camp" x="${(x - 3.5).toFixed(1)}" y="${(y - 3.5).toFixed(1)}" width="7" height="7" rx="1.5"><title>${esc(c.name)}</title></rect>`; }).join("");
   }
@@ -179,29 +179,29 @@ async function frMap() {
     const n250 = D.filter((d) => d.mi <= 250).length, n500 = D.filter((d) => d.mi <= 500).length;
     const st = new Set(D.map((d) => d.st)).size;
     cells = [
-      ["On the board", frN(D.length), `in ${frPlural(st, "state")}`],
-      ["Within 250 miles", frN(n250), `${frmPct(n250, D.length)} of the board`],
-      ["Within 500 miles", frN(n500), `${frmPct(n500, D.length)} of the board`],
-      ["Commits within 500", `${c.filter((d) => d.mi <= 500).length} of ${c.length}`, far ? `farthest ${frN(Math.round(far.mi))} miles` : "no commits yet"],
+      ["On the board", numText(D.length), `in ${frPlural(st, "state")}`],
+      ["Within 250 miles", numText(n250), `${frmPct(n250, D.length)} of the board`],
+      ["Within 500 miles", numText(n500), `${frmPct(n500, D.length)} of the board`],
+      ["Commits within 500", `${c.filter((d) => d.mi <= 500).length} of ${c.length}`, far ? `farthest ${numText(Math.round(far.mi))} miles` : "no commits yet"],
     ];
   } else if (k.mode === "all") {
     const top3 = m.states.slice().sort((a, b) => b.all - a.all).slice(0, 3);
     const t3 = top3.reduce((a, s) => a + s.all, 0);
     const big = m.metros[0];
     cells = [
-      ["Prospects", frN(sum), `${m.floor >= 2 ? `${level}, ${m.floor} stars and up` : "a star or an offer"}`],
-      ["Within 500 miles", frN(m.all_near[1]), `${frmPct(m.all_near[1], sum)} of the class`],
-      [top3.map((s) => STATE_NAMES[s.code] || s.code).join(", "), frN(t3), `${frmPct(t3, sum)} of the class`],
-      ["Biggest metro", big ? frN(big.v) : "0", big ? esc(big.name) : "none"],
+      ["Prospects", numText(sum), `${m.floor >= 2 ? `${level}, ${m.floor} stars and up` : "a star or an offer"}`],
+      ["Within 500 miles", numText(m.all_near[1]), `${frmPct(m.all_near[1], sum)} of the class`],
+      [top3.map((s) => STATE_NAMES[s.code] || s.code).join(", "), numText(t3), `${frmPct(t3, sum)} of the class`],
+      ["Biggest metro", big ? numText(big.v) : "0", big ? esc(big.name) : "none"],
     ];
   } else {
     const topSt = m.states.slice().sort((a, b) => b.rivals - a.rivals)[0];
     const home = by[m.home];
     cells = [
-      ["Rival commits", frN(sum), `the other ${frPlural(m.rivals_n, "school")}`],
-      [topSt && topSt.rivals ? `From ${STATE_NAMES[topSt.code] || topSt.code}` : "Biggest state", topSt ? frN(topSt.rivals) : "0", topSt ? `${frmPct(topSt.rivals, sum)} of their classes` : ""],
-      ["Within your 500 miles", frN(m.rivals_near[1]), `${frmPct(m.rivals_near[1], sum)} of their classes`],
-      [`From ${STATE_NAMES[m.home] || m.home}`, frN(home ? home.rivals : 0), `${frPlural(home ? home.commits : 0, "man", "men")} of your class from there`],
+      ["Rival commits", numText(sum), `the other ${frPlural(m.rivals_n, "school")}`],
+      [topSt && topSt.rivals ? `From ${STATE_NAMES[topSt.code] || topSt.code}` : "Biggest state", topSt ? numText(topSt.rivals) : "0", topSt ? `${frmPct(topSt.rivals, sum)} of their classes` : ""],
+      ["Within your 500 miles", numText(m.rivals_near[1]), `${frmPct(m.rivals_near[1], sum)} of their classes`],
+      [`From ${STATE_NAMES[m.home] || m.home}`, numText(home ? home.rivals : 0), `${frPlural(home ? home.commits : 0, "man", "men")} of your class from there`],
     ];
   }
   // Your class so far.
@@ -232,7 +232,7 @@ async function frMap() {
     ["Leaning elsewhere", s.leaning, s.leaning ? "amber" : ""],
     [m.floor >= 2 ? `${level}-level prospects` : "Prospects with a star or offer", s.all],
     [`${m.conference} rivals' commits`, s.rivals],
-    [`From ${m.campus.city}`, s.main ? `${esc(s.main.town)}, ${frN(s.main.mi)} miles` : "—"],
+    [`From ${m.campus.city}`, s.main ? `${esc(s.main.town)}, ${numText(s.main.mi)} miles` : "—"],
   ].map(([t, v, tone]) => `<div class="frm-kv"><span class="fr-mute">${esc(t)}</span><b class="${tone ? "frm-" + tone : ""}">${v}</b></div>`).join("");
   const stateCard = `<div class="frm-state"><div class="fr-ph"><span class="fr-k">${esc(name)}${s.code === m.home ? " · home state" : ""}</span><span class="fr-mute">${s.coach ? `covered by ${coachLink(s.coach.id, s.coach.name)}` : "nobody covers it"}</span></div>
     ${kv}<div class="frm-kv"><span class="fr-mute">Recruited by</span>${pick || '<span class="fr-mute">no assistants</span>'}</div></div>`;
@@ -244,7 +244,7 @@ async function frMap() {
   return `<div class="fr frm">
     <section class="fr-panel frm-main">
       <div class="frm-head"><div><span class="frm-title">${esc(title)}</span><span class="fr-mute">${esc(sub)}</span></div>${modes}</div>
-      <div class="frm-total fr-mute">${frN(sum)} ${esc(unit)}${k.mode === "board" ? ` · ${frN(D.filter((d) => d.k === "c").length)} committed` : ""}</div>
+      <div class="frm-total fr-mute">${numText(sum)} ${esc(unit)}${k.mode === "board" ? ` · ${numText(D.filter((d) => d.k === "c").length)} committed` : ""}</div>
       <div class="frm-wrap">${svg}</div>
       ${legend}
       ${frmCells(cells)}
@@ -270,7 +270,7 @@ function frHsMap(x, lines) {
     const [cx, cy] = usProject(l.at[0], l.at[1], l.st);
     const c = FRM_STAGE[l.stage_key] || "n";
     const r = c === "c" ? 5 : c === "g" ? 4.2 : 3;
-    return `<rect class="frm-cc ${c}" x="${(cx - r).toFixed(1)}" y="${(cy - r).toFixed(1)}" width="${2 * r}" height="${2 * r}" rx="1.5" data-act="fr-hsst" data-v="${l.st}"><title>${esc(l.team.name)} · ${esc(l.stage)} · ${frN(l.mi)} miles</title></rect>`;
+    return `<rect class="frm-cc ${c}" x="${(cx - r).toFixed(1)}" y="${(cy - r).toFixed(1)}" width="${2 * r}" height="${2 * r}" rx="1.5" data-act="fr-hsst" data-v="${l.st}"><title>${esc(l.team.name)} · ${esc(l.stage)} · ${numText(l.mi)} miles</title></rect>`;
   }).join("");
   const svg = frmSvg({
     key: "h", act: "fr-hsst", sel: k.mapst || null, rings: [250, 500], marks,
@@ -285,15 +285,15 @@ function frHsMap(x, lines) {
   const far = lines.slice().sort((a, b) => b.mi - a.mi)[0];
   const offers = lines.filter((l) => /^(offer|commit)$/.test(l.stage_key));
   const cells = [
-    ["Colleges calling", frN(lines.length), `from ${frPlural(Object.keys(count).length, "state")}`],
-    ["Within 250 miles", frN(n250), `${frmPct(n250, lines.length)} of them`],
-    ["Within 500 miles", frN(n500), `${frmPct(n500, lines.length)} of them`],
-    ["Farthest", far ? `${frN(far.mi)} mi` : "—", far ? esc(far.team.name) : "nobody yet"],
+    ["Colleges calling", numText(lines.length), `from ${frPlural(Object.keys(count).length, "state")}`],
+    ["Within 250 miles", numText(n250), `${frmPct(n250, lines.length)} of them`],
+    ["Within 500 miles", numText(n500), `${frmPct(n500, lines.length)} of them`],
+    ["Farthest", far ? `${numText(far.mi)} mi` : "—", far ? esc(far.team.name) : "nobody yet"],
   ];
   const pickSt = k.mapst && count[k.mapst] ? k.mapst : null;
   const list = (pickSt ? st(pickSt) : offers.length ? offers : lines).slice().sort((a, b) => a.mi - b.mi).slice(0, 14);
   const side = `<div class="fr-panel"><div class="fr-ph"><span class="fr-k">${pickSt ? esc(STATE_NAMES[pickSt] || pickSt) : offers.length ? "The offers, nearest first" : "Nearest first"}</span>${pickSt ? '<button class="fr-chipbtn" data-act="fr-hsst" data-v="">Every state</button>' : ""}</div>
-    ${list.length ? `<div class="frm-tops">${list.map((l) => `<div class="frm-prow frm-cl"><span class="frm-pn">${teamLink(l.team)}<small class="fr-mute">${esc(l.level)} · ${l.about.map((p) => esc(p.name)).join(", ")}</small></span><span class="fr-num fr-mute">${frN(l.mi)} mi</span><span class="frm-pw">${/^(offer|commit)$/.test(l.stage_key) ? `<b>${esc(l.stage)}</b>` : esc(l.stage)}</span></div>`).join("")}</div>` : stEmpty("", "No college calls from there.")}</div>`;
+    ${list.length ? `<div class="frm-tops">${list.map((l) => `<div class="frm-prow frm-cl"><span class="frm-pn">${teamLink(l.team)}<small class="fr-mute">${esc(l.level)} · ${l.about.map((p) => esc(p.name)).join(", ")}</small></span><span class="fr-num fr-mute">${numText(l.mi)} mi</span><span class="frm-pw">${/^(offer|commit)$/.test(l.stage_key) ? `<b>${esc(l.stage)}</b>` : esc(l.stage)}</span></div>`).join("")}</div>` : stEmpty("", "No college calls from there.")}</div>`;
   const legend = `<div class="frm-key">${[["c", "Committed or signed"], ["g", "Offered"], ["v", "Visit"], ["n", "Camp invite or interest"]].map(([c, t]) => `<span><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><rect class="frm-cc ${c}" x="2" y="2" width="8" height="8" rx="1.5"/></svg>${t}</span>`).join("")}<span class="frm-ringkey"><i></i>250 and 500 miles from ${esc(home.town)}</span></div>`;
   return `<div class="frm frm-hs"><section class="fr-panel frm-main"><div class="frm-wrap">${svg}</div>${legend}${frmCells(cells)}</section><aside class="frm-side">${side}</aside></div>`;
 }
