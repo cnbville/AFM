@@ -3721,11 +3721,13 @@ fn utility_fit(
     // Pioneer League gives none (the family pays), the Ivy League and the
     // Patriot League before 2013 only need-based aid. A scholarship offer
     // elsewhere usually wins. A service academy pays his whole way, so his
-    // family pays nothing there either.
+    // family pays nothing there either, but he owes the years of service
+    // after ([`service_cost`]).
     match super::ncaa::aid(prog, year + 1) {
         super::ncaa::Aid::None => u -= 0.8 * (1.0 - 0.6 * p.bg.money),
         super::ncaa::Aid::NeedBased => u -= 0.4,
-        super::ncaa::Aid::Athletic | super::ncaa::Aid::Academy => {}
+        super::ncaa::Aid::Academy => u -= service_cost(p, wants, path_w, year + 1),
+        super::ncaa::Aid::Athletic => {}
     }
     // Teammates and older kids from his school already there: a pipeline school feels familiar.
     if let Some(&(v, _)) = prog.hs_pipeline.get(&p.hs) {
@@ -3762,6 +3764,50 @@ fn utility_fit(
     }
     u
 }
+
+/// What the years of service after a service academy cost a recruit who
+/// would arrive in `season`, in appeal points (`ncaa::SERVICE_YEARS`): the
+/// years in uniform themselves, a cost to a boy who doesn't want that life
+/// and a pull to one called to it ([`service_call`]), and the road to the
+/// pros the service closes for a boy with a real chance at it, by his
+/// stars ([`PRO_HOPE`]), the rule of the day (`ncaa::pro_door`) and how much
+/// whoever decides weighs development and the pro path, as the level's
+/// own term in [`utility_fit`] does. The development reason carries it on
+/// the screens ([`six_parts`]). Sizes proposed, not confirmed.
+pub(crate) fn service_cost(p: &Person, wants: &super::background::Wants, path_w: f64, season: i32) -> f64 {
+    let stars = if p.player.position.is_specialist() { p.camp_stars } else { p.stars };
+    let hope = PRO_HOPE[(stars as usize).min(5)];
+    let pro = SERVICE_PRO * hope * (1.0 - super::ncaa::pro_door(season)) * (0.5 + wants.development + path_w);
+    SERVICE_LIFE * (1.0 - 2.0 * service_call(p)) + pro
+}
+
+/// How much a boy is drawn to serve, 0-1: his own (the military life, a
+/// parent or grandparent who served, the career an officer's commission
+/// starts), drawn once from his id, a little higher with grit and with a
+/// family that has little (a paid way and a career after). At 0.5 the
+/// service years neither cost nor pull; about one recruit in eight is past
+/// it. Sizes proposed, not confirmed.
+pub(crate) fn service_call(p: &Person) -> f64 {
+    let z = super::key_normal(SERVICE_KEY, p.player.id as u64);
+    let grit = (p.bg.grit - 10.0) / 10.0;
+    clamp(CALL_MEAN + CALL_SD * z + 0.05 * grit + 0.05 * (0.5 - p.bg.money), 0.0, 1.0)
+}
+
+/// The years in uniform's cost to a boy with no call at all, and their pull
+/// to one fully called ([`service_cost`]).
+const SERVICE_LIFE: f64 = 0.4;
+/// The road to the pros given up, at a hope of 1 with every door shut.
+const SERVICE_PRO: f64 = 2.5;
+/// A boy's chance at the pros as his stars tell it (unrated to five stars):
+/// about half the five-stars drafted, a fifth of the four-stars, one in 20
+/// three-stars, fewer below (247Sports composite against the draft,
+/// 2010-2020 classes).
+const PRO_HOPE: [f64; 6] = [0.01, 0.01, 0.015, 0.05, 0.2, 0.5];
+/// [`service_call`]'s centre and spread.
+const CALL_MEAN: f64 = 0.25;
+const CALL_SD: f64 = 0.22;
+/// The key of [`service_call`]'s draw.
+const SERVICE_KEY: u64 = 0x5E2F_1CE5;
 
 /// How much more a 5-star leans to the very top programs (X1).
 const FIVE_STAR_PULL: f64 = 0.25;
@@ -12863,6 +12909,13 @@ fn six_parts(
     let playing = g(GradeCat::PlayingTime) * (0.6 + 0.4 * 0.6);
     let academics = g(GradeCat::Academics) * (0.5 + 0.5 * clamp((p.bg.gpa - 2.5) / 1.5, 0.0, 1.0));
     let development = super::dev_gap::development(p, prog);
+    // The service years after an academy, under development: the road
+    // after college ([`service_cost`]).
+    let service = if super::ncaa::aid(prog, w.year + 1) == super::ncaa::Aid::Academy {
+        service_cost(p, wants, path_w, w.year + 1)
+    } else {
+        0.0
+    };
     let brand = brand_of(prog);
     let lv = recruit_level(prog, w.year);
     let mut name = 1.6 * lv * (0.5 + wants.prestige + wants.development)
@@ -12877,7 +12930,7 @@ fn six_parts(
         (home * close_w * close, close),
         ((wants.playing_time + path_w) * playing, playing),
         (money_w * money * 1.5, money.min(1.0)),
-        ((wants.development + path_w) * development, development.clamp(0.0, 1.0)),
+        ((wants.development + path_w) * development - service, development.clamp(0.0, 1.0)),
         (name, (prestige + brand) / 2.0),
         (wants.academics * academics, g(GradeCat::Academics)),
     ]

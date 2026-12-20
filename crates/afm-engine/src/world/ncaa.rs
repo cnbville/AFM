@@ -40,6 +40,35 @@ pub fn service_academy(prog: &Program) -> bool {
     super::program::SERVICE_ACADEMIES.contains(&prog.real_name.as_str())
 }
 
+/// Years of active duty a service academy graduate owes once commissioned:
+/// five at all three (Army five active and three in the reserve, Navy and
+/// Air Force five active; a pilot owes ten from his wings). A cadet takes
+/// the obligation on at the start of his third year, so one who leaves
+/// before it owes nothing.
+pub const SERVICE_YEARS: u8 = 5;
+
+/// How much of the road to the pros an academy graduate good enough to
+/// play keeps under the rule of the day, 0-1, for a recruit who would
+/// arrive in `season` (he decides on the rule he knows that winter).
+/// Through the class of 2019 he served two years of active duty first
+/// (the 2005 rule; the 2016 exception for one graduate was taken back in
+/// 2017). The November 2019 presidential memorandum let him defer his
+/// service to play, for the classes arriving 2020 to 2022, until the
+/// FY2023 defense act (December 2022) put the two years back. The FY2025
+/// act (December 2024) lets each academy send up to three a year straight
+/// to the Selected Reserve, and the FY2026 act (December 2025) up to five,
+/// so the good ones go on but owe the reserve years after. Sizes proposed,
+/// not confirmed.
+pub fn pro_door(season: i32) -> f64 {
+    match season {
+        s if s <= 2019 => 0.35,
+        2020..=2022 => 0.85,
+        2023 | 2024 => 0.35,
+        2025 => 0.7,
+        _ => 0.75,
+    }
+}
+
 /// Whether a program takes a player who has played college football
 /// somewhere else: a four-year transfer or a junior college mover. Every
 /// school does but the service academies (`service_academy`). An academy
@@ -245,9 +274,10 @@ pub fn no_aid_words(prog: &Program, season: i32) -> Option<String> {
     match aid(prog, season) {
         Aid::Athletic => None,
         Aid::Academy => Some(format!(
-            "{} gives no athletic scholarships: the academy pays every {}'s way, football or not",
+            "{} gives no athletic scholarships: the academy pays every {}'s way, football or not, for {} years of service after",
             prog.real_name,
-            if prog.real_name == "Navy" { "midshipman" } else { "cadet" }
+            if prog.real_name == "Navy" { "midshipman" } else { "cadet" },
+            SERVICE_YEARS
         )),
         Aid::NeedBased => Some(format!("{} gives no athletic scholarships, only need-based aid", prog.real_name)),
         Aid::None => Some(format!("{} gives no athletic scholarships: the family pays", prog.real_name)),
