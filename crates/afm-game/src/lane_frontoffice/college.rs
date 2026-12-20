@@ -1757,7 +1757,7 @@ fn portal(w: &World, j: usize, args: &Value) -> Reply {
             json!({
                 "id": p.player.id, "name": p.name, "pos": p.player.position.name(), "stars": stars_of(p),
                 "from": brief(w, c), "division": w.programs[c].division.name(), "cls": views::class_text(w, p),
-                "left": seasons_ahead(w, p, mine_div), "role": p.last_role.map(views::role_words), "read": read.json(),
+                "left": seasons_ahead(w, p, mine_div), "role": afm_engine::world::eligibility::label_role(w, p).map(views::role_words), "read": read.json(),
                 "why": e.why, "entered": day_text(e.entered), "decide": day_text(e.decide_by),
                 "days": today.days_to(e.decide_by).max(0), "held": e.on_hold(), "open": e.open(today),
                 "offered": t.is_some_and(|t| t.offered.is_some()), "nil": t.and_then(|t| t.nil),
@@ -1803,7 +1803,7 @@ fn portal(w: &World, j: usize, args: &Value) -> Reply {
         let hold = st.as_ref().and_then(|x| x.holds.first().copied());
         roster.push(json!({
             "id": p.player.id, "name": p.name, "pos": p.player.position.name(), "cls": views::class_text(w, p),
-            "role": p.last_role.map(views::role_words), "read": reads::overall(w, i).json(), "yours": reads::mine(w, i).json(),
+            "role": afm_engine::world::eligibility::label_role(w, p).map(views::role_words), "read": reads::overall(w, i).json(), "yours": reads::mine(w, i).json(),
             "risk": risk, "tone": tone, "why": why, "hold": hold, "talk": talk.map(|t| json!({ "date": day_text(t.date), "answer": t.answer })),
             "in_portal": p.cal.portal.is_some(), "nil": p.nil_income, "stars": stars_of(p), "done": done,
             "rank": rank, "stay": st.as_ref().map(|x| crate::lane_people::stay_json(w, x)),
@@ -1829,7 +1829,7 @@ fn portal(w: &World, j: usize, args: &Value) -> Reply {
             json!({
                 "id": p.player.id, "name": p.name, "pos": p.player.position.name(), "from": brief(w, c),
                 "division": w.programs[c].division.name(), "cls": views::class_text(w, p), "stars": stars_of(p),
-                "role": p.last_role.map(views::role_words), "read": views::person_index(w, p.player.id).map_or(reads::Read::NotSeen, |k| reads::overall(w, k)).json(),
+                "role": afm_engine::world::eligibility::label_role(w, p).map(views::role_words), "read": views::person_index(w, p.player.id).map_or(reads::Read::NotSeen, |k| reads::overall(w, k)).json(),
                 "contacted": t.and_then(|t| t.contacted).map(day_text), "leaked": t.is_some_and(|t| t.leaked),
             }),
         ));
@@ -2126,7 +2126,7 @@ fn portal_file(w: &World, j: usize, args: &Value) -> Reply {
         "from": c.map(|c| brief(w, c)), "division": c.map(|c| w.programs[c].division.name()),
         "colors": c.map(|c| colors::college(&w.programs[c].real_name, c)),
         "cls": views::class_text(w, p), "left": seasons_ahead(w, p, w.programs[j].division),
-        "role": p.last_role.map(views::role_words), "town": views::hometown(w, p),
+        "role": afm_engine::world::eligibility::label_role(w, p).map(views::role_words), "town": views::hometown(w, p),
         "ht": afm_engine::body::height_text(afm_engine::body::body_now(&p.player).height),
         "wt": afm_engine::body::body_now(&p.player).weight.round(),
         "miles": geo::miles(p.home_state, w.programs[j].state).round(),
@@ -2242,7 +2242,7 @@ fn nil(w: &World, j: usize) -> Reply {
         let eye = views::eye_for(w, TeamRef::College(j), p.player.position);
         rows.push(json!({
             "id": p.player.id, "name": p.name, "pos": p.player.position.name(), "cls": views::class_text(w, p), "spent": crate::views::spent(w, p),
-            "role": p.last_role.map(views::role_words), "read": reads::overall(w, i).json(), "yours": reads::mine(w, i).json(),
+            "role": afm_engine::world::eligibility::label_role(w, p).map(views::role_words), "read": reads::overall(w, i).json(), "yours": reads::mine(w, i).json(),
             "usual": usual.get(&p.player.id).copied().unwrap_or(0.0), "deal": deals.get(&p.player.id).copied(),
             "coll_usual": own.get(&p.player.id).copied().unwrap_or(0.0),
             "coll": coll.get(&p.player.id).copied(),
