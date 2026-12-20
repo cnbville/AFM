@@ -483,9 +483,11 @@ pub(crate) fn hire(w: &mut World, coach: usize, employer: Employer, role: Role) 
     // during the season leaves its last games to the interim.
     if role == Role::HeadCoach
         && let Employer::College(p) = employer
-        && !w.college.as_ref().is_some_and(|cs| cs.started && !cs.finished)
     {
-        w.programs[p].sideline = None;
+        w.programs[p].summer_interim = None;
+        if !w.college.as_ref().is_some_and(|cs| cs.started && !cs.finished) {
+            w.programs[p].sideline = None;
+        }
     }
     // Your seat follows your job; anyone else's hire may be news to you.
     if market::is_you(w, coach) {
@@ -2061,8 +2063,15 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
         hire(w, c, o.employer, o.role);
         return;
     }
+    // A summer exit's interim: the athletic director decides on him first,
+    // from his season, as he does on yours (`interim::ai_review`). Kept, the
+    // tag comes off; passed over, the search goes outside without him.
+    let call = interim::ai_review(w, o, moved);
+    let kept = call.filter(|x| x.1).map(|x| x.0);
+    let passed = call.filter(|x| !x.1).map(|x| x.0);
     let fresh = w.coaches.len();
-    let mut candidates = candidate_pool(w, o, moved, buzz);
+    let mut candidates = if kept.is_some() { Vec::new() } else { candidate_pool(w, o, moved, buzz) };
+    candidates.retain(|&c| Some(c) != passed);
     // Nobody rehires the man the same employer let go this cycle or last.
     let cy = cycle_year(w);
     candidates.retain(|&c| {
@@ -2074,7 +2083,7 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
     let me = market::me(w);
     if let Some(m) = me {
         candidates.retain(|&c| c != m);
-        if !moved.contains(&m) && market::candidate(w, o.employer, o.role) {
+        if kept.is_none() && !moved.contains(&m) && market::candidate(w, o.employer, o.role) {
             candidates.push(m);
         }
     }
@@ -2313,8 +2322,8 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
         scored[k].1 += 1.0;
     }
     scored.sort_by(|a, b| b.1.total_cmp(&a.1));
-    let mut hired = None;
-    let mut why = String::new();
+    let mut hired = kept;
+    let mut why = if kept.is_some() { interim::KEPT.to_string() } else { String::new() };
     // A search works down its list: when the first names say no, the
     // school calls the next ones (proposed, not confirmed: 20 calls).
     // Each one weighs the offer his own way (11.13).
@@ -3159,37 +3168,44 @@ pub(crate) fn summer_exits(w: &mut World) {
     }
     for (p, c) in gone {
         let why = summer_why(w, c);
-        if market::spared(w, c, why) {
-            continue;
+        if !market::spared(w, c, why) {
+            summer_exit(w, p, c, why);
         }
-        let interim = interim(w, p);
-        summer_leave(w, p, c, why, interim);
-        w.programs[p].sideline = interim;
-        let prestige = employer_prestige(w, Employer::College(p));
-        let opening = Opening { employer: Employer::College(p), role: Role::HeadCoach, prestige };
-        match interim {
-            Some(_)
-                if !w
-                    .searches
-                    .iter()
-                    .any(|s| s.opening.employer == opening.employer && s.opening.role == Role::HeadCoach) =>
-            {
-                let decide_on = w.dates.fbs_regular_end.add(w.rng.int(1, 12));
-                w.searches.push(Search { opening, decide_on });
-            }
-            Some(_) => {}
-            None => schedule_search(w, opening),
-        }
-        // In the windows era the change opens his players' window at once
-        // (the rule of the day: 30 days from the change); from the 2026
-        // cycle they wait for the hire, and a hire after 30 June opens none.
-        if let Some(days) = hire_window_days(w)
-            && let Some(k) = w.late_windows.iter().position(|x| x.0 == p && x.1.is_none())
-            && w.changes.rules(cycle_year(w)).transfer == crate::calendar::rules::TransferRule::Windows
+    }
+}
+
+/// One summer exit: head coach `c` of program `p` leaves for `why`, the
+/// staff's best coordinator takes the season as the interim, and the head
+/// search waits for the regular season's end (`summer_exits`).
+pub(crate) fn summer_exit(w: &mut World, p: usize, c: usize, why: &'static str) {
+    let interim = interim(w, p);
+    summer_leave(w, p, c, why, interim);
+    w.programs[p].sideline = interim;
+    w.programs[p].summer_interim = interim;
+    let prestige = employer_prestige(w, Employer::College(p));
+    let opening = Opening { employer: Employer::College(p), role: Role::HeadCoach, prestige };
+    match interim {
+        Some(_)
+            if !w
+                .searches
+                .iter()
+                .any(|s| s.opening.employer == opening.employer && s.opening.role == Role::HeadCoach) =>
         {
-            let open = w.today.add(5);
-            w.late_windows[k].1 = Some((open, open.add(days - 1)));
+            let decide_on = w.dates.fbs_regular_end.add(w.rng.int(1, 12));
+            w.searches.push(Search { opening, decide_on });
         }
+        Some(_) => {}
+        None => schedule_search(w, opening),
+    }
+    // In the windows era the change opens his players' window at once
+    // (the rule of the day: 30 days from the change); from the 2026
+    // cycle they wait for the hire, and a hire after 30 June opens none.
+    if let Some(days) = hire_window_days(w)
+        && let Some(k) = w.late_windows.iter().position(|x| x.0 == p && x.1.is_none())
+        && w.changes.rules(cycle_year(w)).transfer == crate::calendar::rules::TransferRule::Windows
+    {
+        let open = w.today.add(5);
+        w.late_windows[k].1 = Some((open, open.add(days - 1)));
     }
 }
 

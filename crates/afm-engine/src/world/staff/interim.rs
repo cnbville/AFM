@@ -14,6 +14,10 @@
 //! players' question about next year, a long promise's doubt, the staff's
 //! win-now lean and your own pressure in a talk.
 //!
+//! An AI program's summer interim gets the same call on the same keep
+//! chance, the day its head search comes due (`ai_review`): kept, the tag
+//! comes off; passed over, the search goes outside without him.
+//!
 //! Every size is proposed, not confirmed.
 
 use super::{Employer, Opening, Role, World, college_news, employer_prestige, hire_contract, leave, salary};
@@ -147,15 +151,34 @@ pub(crate) fn keep_chance(r: Read) -> f64 {
     clamp(k, KEEP_FLOOR, KEEP_CAP)
 }
 
+/// The interim's season at `p`: wins over what the roster should have won
+/// a game, and his win share.
+fn season(w: &World, c: usize, p: usize) -> (f64, f64) {
+    let t = w.college.as_ref().and_then(|cs| cs.results.get(p).cloned());
+    match &t {
+        Some(t) if t.games() > 0 => (t.vs_expectation(), t.wins as f64 / t.games() as f64),
+        _ => (w.coaches[c].recent.last().copied().unwrap_or(0.0), 0.5),
+    }
+}
+
+/// Whether `p` still plays for the title.
+fn contending(w: &World, p: usize) -> bool {
+    let field = w.rules.cfp_teams as usize;
+    w.college.as_ref().is_some_and(|cs| crate::world::college::still_contending(cs, p, field))
+}
+
+/// The roll on the keep chance, keyed on the world's seed (which each
+/// career mixes with its own), the year and the man.
+fn roll(w: &World, c: usize) -> f64 {
+    let seed = w.options.seed as u64 ^ 0x1E7E_1A11 ^ ((w.year as u64) << 32);
+    crate::world::season::key_uniform(seed, c as u64)
+}
+
 /// The athletic director's read of your season, the room and the donors.
 pub(crate) fn read(w: &World, c: usize, p: usize) -> Read {
     use crate::world::folk::{Team, boss, cast};
     let team = Team::College(p);
-    let t = w.college.as_ref().and_then(|cs| cs.results.get(p).cloned());
-    let (season, win) = match &t {
-        Some(t) if t.games() > 0 => (t.vs_expectation(), t.wins as f64 / t.games() as f64),
-        _ => (w.coaches[c].recent.last().copied().unwrap_or(0.0), 0.5),
-    };
+    let (season, win) = season(w, c, p);
     let you = c as u32;
     let trusts: Vec<f64> =
         team.roster(w).into_iter().filter(|&i| w.people[i].trust_in == you).map(|i| w.people[i].trust as f64).collect();
@@ -165,8 +188,6 @@ pub(crate) fn read(w: &World, c: usize, p: usize) -> Read {
         .map(|b| w.folk.mine.trust_of(b.key()).unwrap_or(0.5) as f64)
         .collect();
     let donors = if boosters.is_empty() { 0.5 } else { boosters.iter().sum::<f64>() / boosters.len() as f64 };
-    let field = w.rules.cfp_teams as usize;
-    let contending = w.college.as_ref().is_some_and(|cs| crate::world::college::still_contending(cs, p, field));
     Read {
         season,
         win,
@@ -174,8 +195,79 @@ pub(crate) fn read(w: &World, c: usize, p: usize) -> Read {
         donors,
         ad: boss::trust(w, team) as f64,
         prestige: w.programs[p].prestige_rel,
-        contending,
+        contending: contending(w, p),
     }
+}
+
+/// Why an AI program's interim got the job, as its hire's news reads.
+pub(crate) const KEPT: &str = "the athletic director removed the interim tag after his season";
+
+/// The athletic director's read of an AI program's interim (`ai_review`),
+/// on the same parts as yours where the world keeps them for him: his
+/// season, read through the athletic director's judgement as his review of
+/// a head coach reads it (a read error of 0.02 to 0.1 of a season); the
+/// room's mood, which his makeup and the season moved; the donors and the
+/// athletic director's own trust at the middle, since the world keeps
+/// those only for you; the program's standing and the title chase as yours.
+pub(crate) fn ai_read(w: &World, c: usize, p: usize) -> Read {
+    let (season, win) = season(w, c, p);
+    let judgement = w.programs[p].ad.as_ref().map_or(10.0, |a| a.judgement);
+    let sd = clamp(0.06 - 0.003 * (judgement - 10.0), 0.02, 0.1);
+    let seed = w.options.seed as u64 ^ 0x1E7E_1A12 ^ ((w.year as u64) << 32);
+    let error = sd * crate::world::season::key_normal(seed, c as u64);
+    Read {
+        season: season + error,
+        win,
+        room: clamp((w.programs[p].team_mood as f64 + 1.0) / 2.0, 0.0, 1.0),
+        donors: 0.5,
+        ad: 0.5,
+        prestige: w.programs[p].prestige_rel,
+        contending: contending(w, p),
+    }
+}
+
+/// The athletic director's decision on an AI program's summer interim, the
+/// day its head search comes due (`fill_opening`): the same keep chance as
+/// yours on his read (`ai_read`), so a season past the roster, a room with
+/// him and a program that can't reach higher keep him, as Northwestern kept
+/// Braun; a big program reaches past a middling one, as Ohio State passed
+/// on Fickell. Returns the interim and whether he is kept, once; None when
+/// the program has no summer interim still on its staff to decide on (or
+/// he is you, or he has moved this cycle). Before, an AI interim got the
+/// job only when every name outside said no.
+pub(crate) fn ai_review(w: &mut World, o: Opening, moved: &std::collections::HashSet<usize>) -> Option<(usize, bool)> {
+    let Employer::College(p) = o.employer else { return None };
+    if o.role != Role::HeadCoach {
+        return None;
+    }
+    let c = w.programs[p].summer_interim.take()?;
+    let on_staff = w.coaches[c].job.is_some_and(|j| j.employer == o.employer && j.role != Role::HeadCoach);
+    if !on_staff
+        || w.programs[p].head_coach.is_some()
+        || moved.contains(&c)
+        || market::is_you(w, c)
+        || crate::world::folk::you::away(w, c)
+    {
+        return None;
+    }
+    let keep = roll(w, c) < keep_chance(ai_read(w, c, p));
+    if !keep {
+        let name = w.programs[p].name(w.options.names).to_string();
+        let coach = w.coaches[c].name.clone();
+        let record = w
+            .college
+            .as_ref()
+            .and_then(|cs| cs.results.get(p))
+            .map_or(String::new(), |t| format!(" after a {}-{} season", t.wins, t.losses));
+        college_news(
+            w,
+            p,
+            &[c],
+            NewsKind::CoachSeat,
+            format!("{name} passes on interim head coach {coach}{record}; the search for a head coach goes outside."),
+        );
+    }
+    Some((c, keep))
 }
 
 /// The athletic director's decision after your interim season (the
@@ -186,11 +278,8 @@ pub(crate) fn review(w: &mut World, c: usize, p: usize, openings: &mut Vec<Openi
     if !is_interim(w, c) {
         return false;
     }
-    let r = read(w, c, p);
-    let keep = keep_chance(r);
-    // Keyed on the world's seed, which each career mixes with its own.
-    let seed = w.options.seed as u64 ^ 0x1E7E_1A11 ^ ((w.year as u64) << 32);
-    let roll = crate::world::season::key_uniform(seed, c as u64);
+    let keep = keep_chance(read(w, c, p));
+    let roll = roll(w, c);
     if let Some(k) = w.career.as_mut() {
         k.interim = None;
     }

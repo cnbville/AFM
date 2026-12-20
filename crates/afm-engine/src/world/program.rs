@@ -358,6 +358,12 @@ pub struct Program {
     /// coach: an interim after a firing or departure, or a retiring coach
     /// who stays through his team's last game (part B 38, 45).
     pub sideline: Option<usize>,
+    /// A summer exit's interim head coach, named before the season, whom the
+    /// athletic director decides on when the head search comes due, as he
+    /// does on yours (`staff::interim::ai_review`). None once he has decided,
+    /// once a head coach is hired, or for any other interim.
+    #[serde(default)]
+    pub summer_interim: Option<usize>,
     /// The season the head coach last changed (fired, retired or left).
     pub hc_changed: i32,
     /// Recruiting class scores by signing year (0-100 points, top class 100).
@@ -773,6 +779,7 @@ pub fn program_from_row(id: usize, row: &CollegeRow, season: i32, seed: u32, rng
         head_coach: None,
         ad: None,
         sideline: None,
+        summer_interim: None,
         hc_changed: i32::MIN,
         class_scores: Vec::new(),
         oc: None,
