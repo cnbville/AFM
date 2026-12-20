@@ -17,6 +17,27 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1072", date: "20 Dec", title: "Go to chips follow your seat",
+    notes: [
+      "The \"Go to\" links under each screen's title now only offer screens your job actually has.",
+      "An NFL club, a college, a high school and a club in another league each see only their own screens in the Go to line.",
+      "An assistant no longer gets links to the head coach's desks.",
+      "At a club in another league, Standings opens your league's table instead of an empty page.",
+      "Out of work, the links skip team screens you don't have, and Job market opens your Home.",
+    ],
+  },
+  {
+    v: "0.2.1071", date: "20 Dec", title: "Show Ground's sidebar counts on time and 1 more",
+    notes: [
+      "Coming back to the Depth Chart from another screen now shows the animated field at once instead of after a few seconds.",
+      "The animated Depth Chart stays ready for ten minutes after you leave it.",
+      "Switching between Depth Chart and other screens no longer shows the plain stadium first.",
+      "Ground's sidebar now shows how many leads you have and which of your coaches are being courted from the moment they change, without opening those pages first.",
+      "The Leads count in the sidebar is right every day.",
+      "The Your men count shows as soon as another school goes after one of your coaches.",
+    ],
+  },
+  {
     v: "0.2.1068", date: "20 Dec", title: "Summer start SS2, part 2: your interim job, the AD's call, the summer welcome, the setup line and 2 more",
     notes: [
       "The transfer portal now lists every entrant, and a search finds anyone, not just the first 400.",

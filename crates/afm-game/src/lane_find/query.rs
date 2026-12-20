@@ -136,15 +136,7 @@ pub fn fmt_num(x: f64, dp: u8) -> String {
 
 /// 104318 -> "104,318" (minor bug 13).
 pub fn thousands(n: i64) -> String {
-    let s = n.unsigned_abs().to_string();
-    let mut out = String::new();
-    for (k, c) in s.chars().enumerate() {
-        if k > 0 && (s.len() - k).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(c);
-    }
-    if n < 0 { format!("-{out}") } else { out }
+    afm_engine::numbers::num(n)
 }
 
 /// A search's filters: groups joined by "and", each a list joined by "or".

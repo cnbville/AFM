@@ -373,12 +373,12 @@ fn team_reads(w: &World, t: TeamRef, own: bool) -> Vec<Vec<f32>> {
     by
 }
 
-type UnitKey = (u32, i32, i32, TeamRef, usize);
+type UnitKey = (u32, i32, (i32, u64), TeamRef, usize);
 
 /// The table for your team, kept for the day.
 pub(crate) fn unit_table(w: &World, t: TeamRef) -> std::sync::Arc<UnitTable> {
     static CACHE: Mutex<Option<(UnitKey, std::sync::Arc<UnitTable>)>> = Mutex::new(None);
-    let key: UnitKey = (w.options.seed, w.year, w.today.0, t, views::roster_people(w, t).len());
+    let key: UnitKey = (w.options.seed, w.year, w.moment(), t, views::roster_people(w, t).len());
     let mut g = CACHE.lock().unwrap_or_else(|e| e.into_inner());
     if let Some((k, v)) = g.as_ref()
         && *k == key

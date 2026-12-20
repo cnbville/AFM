@@ -298,6 +298,12 @@ pub enum Knob {
     /// Swap him for a player the generator draws at his position, with this
     /// body number inside the range, at his overall.
     Recruit(Part, f64, f64),
+    /// Swap him for a player the generator draws at his position, level and
+    /// overall from the low (`false`) or high (`true`) sixth of this body
+    /// number among such men: the as-recruited groups, read against his own
+    /// level rather than the NFL's pounds and inches. Panics when the pool
+    /// can't be filled, so a group never keeps the league's own man.
+    RecruitTail(Part, bool),
     /// List him at this job on his team's board (the depth order names the
     /// jobs, linebacker L1); the best such man at his own spot takes it.
     Board(Spot),
@@ -408,16 +414,76 @@ fn solve_shift(at: &mut Attributes, attrs: &[Attr], target: f64, f: &dyn Fn(&Att
 /// makes its players, keeping only men whose natural position is his, so
 /// each comes with whatever his body brings.
 fn recruit(gp: &GamePlayer, part: Part, lo: f64, hi: f64, level: Level) -> Option<Player> {
+    let seed = ((lo.max(-1e6) * 64.0) as i64 as u32).wrapping_mul(2_654_435_761);
+    let mut best: Option<(f64, Player)> = None;
+    draw_men(gp, part, level, seed, &mut |v, miss, p| {
+        if !(lo..=hi).contains(&v) {
+            return false;
+        }
+        if best.as_ref().is_none_or(|b| miss < b.0) {
+            best = Some((miss, p.clone()));
+        }
+        miss <= 1.0
+    });
+    best.map(|(_, p)| finish(p, gp, level))
+}
+
+/// Men in an as-recruited pool: the tail is its sixth, about one spread out
+/// as the old fixed ranges were (`recruit_ranges`).
+const TAIL_POOL: usize = 42;
+const TAIL_MEN: usize = TAIL_POOL / 6;
+/// How far from his overall a man in the pool may sit.
+const TAIL_MISS: f64 = 1.5;
+
+/// A drawn player at his position, level and overall from the low or high
+/// sixth of a body number among the generator's men there: 42 men within
+/// 1.5 points of his overall, ranked by the number, and the closest to his
+/// overall of the seven at that end. Until 2026-12-20 the groups were fixed
+/// NFL ranges (an edge over 278 lb), which college and high school men
+/// rarely reach, so 91% of FBS heavy edges and every high school group
+/// silently kept the league's own man.
+fn recruit_tail(gp: &GamePlayer, part: Part, high: bool, level: Level) -> Player {
+    let target = overall_for(gp.position, &gp.attrs);
+    let mut pool: Vec<(f64, f64, Player)> = Vec::new();
+    // One pool for both groups: the low group's men and the high group's
+    // are the two ends of the same 42.
+    let seed = 0x0000_7A11;
+    draw_men(gp, part, level, seed, &mut |v, miss, p| {
+        if miss <= TAIL_MISS {
+            pool.push((v, miss, p.clone()));
+        }
+        pool.len() >= TAIL_POOL
+    });
+    assert!(
+        pool.len() >= TAIL_POOL,
+        "ab_check: the as-recruited {} group for a {:?} at {level:?} (overall {target:.1}) can't be filled: \
+         {} of {TAIL_POOL} natural {:?}s within {TAIL_MISS} points of his overall in {DRAW_TRIES} draws",
+        if high { "high" } else { "low" },
+        gp.position,
+        pool.len(),
+        gp.position,
+    );
+    pool.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let tail = if high { &pool[TAIL_POOL - TAIL_MEN..] } else { &pool[..TAIL_MEN] };
+    let (_, _, p) = tail.iter().min_by(|a, b| a.1.total_cmp(&b.1)).expect("a tail");
+    finish(p.clone(), gp, level)
+}
+
+const DRAW_TRIES: u32 = 40_000;
+
+/// The generator's men at his position and level, aimed at his overall,
+/// each handed to `take` with his body number and his miss on the overall
+/// until it says stop.
+fn draw_men(gp: &GamePlayer, part: Part, level: Level, seed: u32, take: &mut dyn FnMut(f64, f64, &Player) -> bool) {
     let target = overall_for(gp.position, &gp.attrs);
     let share = match level {
         Level::HS => 0.86,
         Level::NFL => 1.0,
         _ => 0.95,
     };
-    let mut rng = Rng::new(gp.id ^ 0xAB0C_0000 ^ ((lo.max(-1e6) * 64.0) as i64 as u32).wrapping_mul(2_654_435_761));
+    let mut rng = Rng::new(gp.id ^ 0xAB0C_0000 ^ seed);
     let mut aim = target;
-    let mut best: Option<(f64, Player)> = None;
-    for k in 0..40_000u32 {
+    for k in 0..DRAW_TRIES {
         // His own id draws his body, so each try is a new man; the game
         // knows him by the old one's id.
         let cand = (gp.id.wrapping_mul(7919) ^ k.wrapping_mul(2_654_435_761) ^ 0x5EED_0000) & 0x7FFF_FFFF;
@@ -466,18 +532,15 @@ fn recruit(gp: &GamePlayer, part: Part, lo: f64, hi: f64, level: Level) -> Optio
             Part::Shuttle => Drills::of(&seen).expected().shuttle,
             Part::Bench => bench_of(p.attributes.get(Attr::Strength), b.weight, b.arm),
         };
-        if !(lo..=hi).contains(&v) {
-            continue;
-        }
-        let miss = (ov - target).abs();
-        if best.as_ref().is_none_or(|b| miss < b.0) {
-            best = Some((miss, p));
-        }
-        if miss <= 1.0 {
-            break;
+        if take(v, (ov - target).abs(), &p) {
+            return;
         }
     }
-    let (_, mut p) = best?;
+}
+
+/// A drawn man made ready to play in the old man's place: his level's
+/// tendencies, the old man's spot and id.
+fn finish(mut p: Player, gp: &GamePlayer, level: Level) -> Player {
     p.tend = afm_engine::tendencies::Tendencies::at_level(
         p.id,
         level,
@@ -488,7 +551,7 @@ fn recruit(gp: &GamePlayer, part: Part, lo: f64, hi: f64, level: Level) -> Optio
     );
     afm_engine::spots::set_spot(&mut p, gp.spot);
     p.id = gp.id;
-    Some(p)
+    p
 }
 
 /// One player changed by knobs, as an arm changes him (the freak check).
@@ -555,8 +618,13 @@ fn change(gp: &mut GamePlayer, person: &Player, knobs: &[Knob], level: Level) {
             Knob::Consistency(v) => gp.traits.consistency = v,
             Knob::Link(..) | Knob::Craft(..) | Knob::Board(_) => {}
             Knob::Knows(s) => gp.spots_played |= s.bit(),
-            Knob::Recruit(part, lo, hi) => {
-                if let Some(p) = recruit(gp, part, lo, hi, level) {
+            Knob::Recruit(..) | Knob::RecruitTail(..) => {
+                let drawn = match *k {
+                    Knob::Recruit(part, lo, hi) => recruit(gp, part, lo, hi, level),
+                    Knob::RecruitTail(part, high) => Some(recruit_tail(gp, part, high, level)),
+                    _ => None,
+                };
+                if let Some(p) = drawn {
                     let fresh = GamePlayer::from_player(&p, gp.knowledge, gp.experience);
                     gp.attrs = fresh.attrs;
                     gp.height = fresh.height;

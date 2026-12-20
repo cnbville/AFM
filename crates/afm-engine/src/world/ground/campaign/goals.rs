@@ -1751,13 +1751,7 @@ pub fn read(w: &World, prog: usize, a: &Aim, class: i32) -> Read {
 }
 
 fn thousands(n: u64) -> String {
-    if n >= 1_000_000 {
-        format!("{:.1} million", n as f64 / 1e6)
-    } else if n >= 1000 {
-        format!("{}K", n / 1000)
-    } else {
-        n.to_string()
-    }
+    crate::numbers::count_short(n as f64)
 }
 
 /// The program with the most in-state signees in a class.

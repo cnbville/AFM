@@ -1344,16 +1344,9 @@ pub struct Ahead {
     pub lines: Vec<AheadLine>,
 }
 
-/// Dollars in short words: "$1.45M", "$575K".
+/// Dollars in short words, the screens' form: "$1.4M", "$575K".
 pub fn money_words(x: f64) -> String {
-    if x >= 1.0e6 {
-        let m = (x / 1.0e4).round() / 100.0;
-        let t = format!("{m:.2}");
-        let t = t.trim_end_matches('0').trim_end_matches('.');
-        format!("${t}M")
-    } else {
-        format!("${:.0}K", (x / 1.0e3).round())
-    }
+    crate::numbers::money(x)
 }
 
 /// A college program's non-conference games under contract, season by
@@ -1653,8 +1646,8 @@ mod tests {
     }
 
     #[test]
-    fn money_reads_like_a_contract() {
-        assert_eq!(money_words(1_450_000.0), "$1.45M");
+    fn money_reads_like_the_screens() {
+        assert_eq!(money_words(1_450_000.0), "$1.4M");
         assert_eq!(money_words(1_600_000.0), "$1.6M");
         assert_eq!(money_words(575_000.0), "$575K");
     }

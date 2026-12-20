@@ -2927,8 +2927,8 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
         let seasons = news::count(tenure as u64, "season");
         let text = match why {
             "fired" if buyout >= 1.0e6 => format!(
-                "{name} fires head coach {coach_name} after {seasons}; the buyout is about ${:.1} million.",
-                buyout / 1.0e6
+                "{name} fires head coach {coach_name} after {seasons}; the buyout is about {}.",
+                crate::numbers::money_said(buyout)
             ),
             "fired" => format!("{name} fires head coach {coach_name} after {seasons}."),
             "not retained when his contract ran out" => {
@@ -3334,8 +3334,11 @@ fn fire_in_season(w: &mut World, p: usize, c: usize) {
         let role = w.coaches[i].job.map_or("assistant".to_string(), |j| j.role.name().to_string());
         format!("{} ({role})", w.coaches[i].name)
     });
-    let money =
-        if buyout >= 1.0e6 { format!(" The buyout is about ${:.1} million.", buyout / 1.0e6) } else { String::new() };
+    let money = if buyout >= 1.0e6 {
+        format!(" The buyout is about {}.", crate::numbers::money_said(buyout))
+    } else {
+        String::new()
+    };
     let named: Vec<usize> = std::iter::once(c).chain(w.programs[p].sideline).collect();
     college_news(
         w,

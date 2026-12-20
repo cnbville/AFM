@@ -743,15 +743,7 @@ fn relocate(w: &mut World, t: usize, city: &str, state: &str) {
 }
 
 fn thousands(n: u32) -> String {
-    let s = n.to_string();
-    let mut out = String::new();
-    for (i, ch) in s.chars().enumerate() {
-        if i > 0 && (s.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(ch);
-    }
-    out
+    crate::numbers::num(n as i64)
 }
 
 /// What the stadium draws for a game: demand from the fans' mood, the
