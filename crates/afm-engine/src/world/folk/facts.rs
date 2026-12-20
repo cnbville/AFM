@@ -532,11 +532,13 @@ pub fn class_words(w: &World, i: usize) -> String {
 pub fn leaving(w: &World, i: usize) -> bool {
     let p = &w.people[i];
     match p.stage {
-        // His last season to play (`eligibility::seasons_left` from the
-        // first season not yet counted), however many years he has sat.
+        // No season left once the first season not yet counted is played
+        // (`eligibility::seasons_after_played`, read against the next
+        // season's rules, as the portal and payday read it), however many
+        // years he has sat.
         crate::world::Stage::College => {
             use crate::world::eligibility as el;
-            el::seasons_left(p, el::division_of(p, &w.programs), el::next_season(w)) <= 1
+            el::seasons_after_played(p, el::division_of(p, &w.programs), el::next_season(w)) == 0
         }
         crate::world::Stage::Pro => p
             .pro
