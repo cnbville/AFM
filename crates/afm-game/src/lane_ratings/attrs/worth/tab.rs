@@ -596,6 +596,90 @@ fn pts(x: f64) -> String {
     format!("{}{:.1}", if x >= 0.0 { "+" } else { "−" }, x.abs())
 }
 
+/// The job he is read at: the one asked for, his own in your room, else
+/// the one his spot names.
+fn role_for(w: &World, args: &Value, roles: &[String], k: usize, my_room: Option<&Room>) -> String {
+    let at = my_room.and_then(|r| r.men.iter().position(|&m| m == k));
+    let asked = args.get("role").and_then(Value::as_str).filter(|r| roles.iter().any(|x| x == r));
+    match (asked, at, my_room) {
+        (Some(r), _, _) => r.to_string(),
+        (None, Some(i), Some(rm)) => rm.role[i].clone(),
+        _ => {
+            let r = super::role_of_spot(w.people[k].player.spot);
+            if roles.iter().any(|x| x == r) { r.to_string() } else { roles[0].clone() }
+        }
+    }
+}
+
+/// How many skills the note at the top of his page names.
+const LOWEST: usize = 4;
+
+/// The note at the top of the player page (`worth_low`, Cain 2026-12-20:
+/// "a small pop-up at the top profile page that tells me the lowest
+/// attribute worths"): the skills in play at his job that are worth least
+/// against a typical starter there, by your staff's reads, the same numbers
+/// as the Worth tab's "What sets him apart". Under the truth switch it also
+/// sends the lowest by his true ratings, which can be other skills. Only
+/// the job's own tables are read, so it is quick enough for every page.
+pub(crate) fn low(w: &World, args: &Value) -> Reply {
+    let id = args.get("id").and_then(Value::as_u64).ok_or("Missing id.")? as u32;
+    let k = views::person_index(w, id).ok_or("That player is no longer in football.")?;
+    let p = &w.people[k];
+    let pos = p.player.position;
+    if pos.is_specialist() {
+        return Ok(json!({ "none": "The value tables measure the 24 jobs of the offense and defense, not the kickers, punters and snappers." }));
+    }
+    let t = tables();
+    let s = seat(w, k);
+    let roles = roles_at(t, s.level, pos);
+    if roles.is_empty() {
+        return Ok(json!({ "none": "The value tables have no job for his position." }));
+    }
+    let pick = yours_pick(s.inst, offense(pos));
+    let my_room = s.team.map(|_| room(w, t, s.level, pos, &depth_ids(w)));
+    let role = role_for(w, args, &roles, k, my_room.as_ref());
+    let (job, _, _) = job_words(&role);
+    let r = ready(t, s.level, &role, &pick, pos);
+    let play = in_play(pos);
+    let starter = |a: Attr| r.attrs.iter().find(|y| y.0 == a).map_or(0.0, |y| y.1.starter);
+    let row = |a: Attr, his: f64, c: f64| {
+        json!({
+            "key": a.key(),
+            "label": a.label(),
+            "what": crate::lane_help::job_short(a, pos),
+            "his": his.round(),
+            "starter": starter(a).round(),
+            "pts": r2(c),
+        })
+    };
+    let read: Option<Vec<Value>> = r.read(w, k).map(|e| {
+        let mut v: Vec<&(Attr, f64, f64)> = e.parts.iter().filter(|x| play.contains(&x.0)).collect();
+        v.sort_by(|a, b| a.2.total_cmp(&b.2));
+        v.into_iter().take(LOWEST).map(|&(a, x, c)| row(a, x, c)).collect()
+    });
+    let truth = w.truth_on().then(|| {
+        let mut v: Vec<(Attr, f64, f64)> = r
+            .attrs
+            .iter()
+            .filter(|x| play.contains(&x.0))
+            .map(|&(a, i, _)| {
+                let x = p.player.attributes.get(a);
+                (a, x, curve(i, x, RATING_REACH))
+            })
+            .collect();
+        v.sort_by(|a, b| a.2.total_cmp(&b.2));
+        v.into_iter().take(LOWEST).map(|(a, x, c)| row(a, x, c)).collect::<Vec<_>>()
+    });
+    Ok(json!({
+        "id": id,
+        "job": job,
+        "role": role,
+        "level_words": level_words(s.level),
+        "low": read,
+        "truth": truth,
+    }))
+}
+
 pub(crate) fn view(w: &World, args: &Value) -> Reply {
     let id = args.get("id").and_then(Value::as_u64).ok_or("Missing id.")? as u32;
     let k = views::person_index(w, id).ok_or("That player is no longer in football.")?;
@@ -620,16 +704,7 @@ pub(crate) fn view(w: &World, args: &Value) -> Reply {
     // Your room at his position and his place in it.
     let depth = s.team.map(|_| depth_ids(w)).unwrap_or_default();
     let my_room = s.team.map(|_| room(w, t, s.level, pos, &depth));
-    let at = my_room.as_ref().and_then(|r| r.men.iter().position(|&m| m == k));
-    let asked = args.get("role").and_then(Value::as_str).filter(|r| roles.iter().any(|x| x == r));
-    let role = match (asked, at, &my_room) {
-        (Some(r), _, _) => r.to_string(),
-        (None, Some(i), Some(rm)) => rm.role[i].clone(),
-        _ => {
-            let r = super::role_of_spot(p.player.spot);
-            if roles.iter().any(|x| x == r) { r.to_string() } else { roles[0].clone() }
-        }
-    };
+    let role = role_for(w, args, &roles, k, my_room.as_ref());
     let (job, _, _) = job_words(&role);
     let r = cx.ready(&role, pos);
     let est = r.read(w, k);
