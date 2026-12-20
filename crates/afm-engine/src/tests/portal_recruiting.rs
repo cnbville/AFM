@@ -640,6 +640,9 @@ fn the_service_academies_take_no_transfers() {
     let id = w.people[entrants[0]].player.id;
     let no = |r: Result<String, String>| r.expect_err("an academy takes no transfers") == desk::NO_TRANSFERS;
     assert!(no(desk::portal_offer(&mut w, id, None, None)));
+    // Your staff spends no hours on the portal's tape there.
+    crate::world::scouting::portal_tape::day(&mut w, mine, today);
+    assert!(crate::world::scouting::portal_tape::board(&w).is_none());
     assert!(no(portal::call(&mut w, id).map(|_| String::new())));
     assert!(w.front_office.college.portal.iter().all(|t| t.id != id), "no target was added");
     // A quiet word to a man not in the portal moves nothing.

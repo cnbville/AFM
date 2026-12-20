@@ -202,7 +202,10 @@ pub fn board_on(w: &World, map: &Map, read: &dyn Fn(usize) -> Option<(u8, u8)>) 
 /// Your seat's board as the world draws it: your staff's file, fresh
 /// tables. None without a college seat.
 pub fn board(w: &World) -> Option<Board> {
-    let Some(Staff::Program(_)) = readers::seat_staff(w) else { return None };
+    let Some(Staff::Program(prog)) = readers::seat_staff(w) else { return None };
+    if !crate::world::ncaa::takes_transfers(&w.programs[prog]) {
+        return None;
+    }
     let map = needs::seat_map(w)?;
     let staff = readers::seat_staff(w)?;
     board_on(w, &map, &|i| needs::staff_read(w, staff, i).overall)
@@ -328,6 +331,11 @@ pub(crate) fn day(w: &mut World, prog: usize, d: Date) {
 
 /// One pass of the day's watching and the board drawn after it.
 fn pass(w: &mut World, prog: usize, d: Date, share: f64) {
+    // A service academy takes no transfers (`ncaa::takes_transfers`): its
+    // staff spends no hours on the portal's tape.
+    if !crate::world::ncaa::takes_transfers(&w.programs[prog]) {
+        return;
+    }
     let Some(map) = needs::seat_map(w) else { return };
     watch(w, prog, d, &map, share);
     let staff = Staff::Program(prog);
@@ -353,7 +361,10 @@ pub(crate) fn slice(w: &mut World, d: Date, share: f64) {
 /// the file as it stands (no looks are added).
 pub(crate) fn after_load(w: &mut World) {
     let Some(Staff::Program(prog)) = readers::seat_staff(w) else { return };
-    if w.portal_market.is_none() || w.scouting.dept.portal.program == Some(prog) {
+    if w.portal_market.is_none()
+        || w.scouting.dept.portal.program == Some(prog)
+        || !crate::world::ncaa::takes_transfers(&w.programs[prog])
+    {
         return;
     }
     if let Some(b) = board(w) {
