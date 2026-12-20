@@ -702,6 +702,12 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 
 - **The planned NIL cut (thread "Plan a quiet NIL cut before the portal", Cain, 2026-12-19, "yes to all"):** a planned move that sets next July's deal (per pot, $0 default), frees your budget at once and tells the player the day after his team's last game and no later than 26 December; ten items in `docs/design/summer-start.md`, section 9; built in lane SS4. Sizes proposed, not confirmed.
 
+## 56. The ear hears what a line is for (thread "Find why the team room turns negative", 2026-12-20)
+
+- **Asked (Cain, 2026-12-20, 18:52 UTC):** "I am a fire breather coach ... I'm motivating them that last season made me sick. That should be a sign of, oh shit, we're going to do this differently. And that is a nuance that I feel like the game doesn't pick up." 19:02 UTC: "do this with all types of nuanced talks, being gloom etc. I want a exhaustive read for the ear."
+- **Agreed (Cain, 2026-12-20, 20:01 UTC, "then continue"):** all 24 items in `docs/design/ear-purpose.md`: the ear reads each line's purpose (rally, dare, challenge with belief, a standard, honest gloom, own it, console, apologize, tease, joke, brush off outsiders, warn, inform, sell, ask) and the coach's style, on the team card and in the player's mind; each purpose lands by each man's makeup; the delivery fixes (effort fire isn't abuse, cursing about the work doesn't offend a room, a losing room wants change, your reputation from the first line); the room's own words; two bugs (a true point beside a sting, badge and words matching); game day reads the purpose; a check set run twice.
+- **Proposed, not confirmed:** every size. **Building:** lane EP1 (items 1-15, 20, 24); EP2 (16-19, 21-23) after it.
+
 ## Superseded decisions
 
 | Old | Replaced by | When |

@@ -143,6 +143,23 @@ pub fn seasons_after(p: &Person, division: Division, season: i32) -> u32 {
     seasons_allowed(season + 1, division).saturating_sub(p.college_seasons + p.cal.count_pending as u32).min(clock)
 }
 
+/// Seasons he has left after `season` with `season` counted as played,
+/// whether or not the engine has counted it yet (`seasons_after` counts it
+/// only from fall camp, `cal.count_pending`). Next July's payday reads it
+/// from July 1 to fall camp (`front_office::college::payroll_seasons`).
+pub fn seasons_after_played(p: &Person, division: Division, season: i32) -> u32 {
+    let clock = (clock_last(p) - season).max(0) as u32;
+    seasons_allowed(season + 1, division).saturating_sub(p.college_seasons + 1).min(clock)
+}
+
+/// Whether `season`, not yet begun, will count against him once he is on
+/// the roster at fall camp: every season does under five-in-five
+/// (`five_in_five`), and under the old rules one does unless he takes a
+/// redshirt, so a man with his redshirt still to use is settled at camp.
+pub fn sure_to_count(p: &Person, division: Division, season: i32) -> bool {
+    five_in_five(season, division) || p.redshirt_used
+}
+
 /// The first season not yet counted against anyone's eligibility: this
 /// football year's until it is counted (January 2, or a January 1 career's
 /// first morning: `counted_on`), then the next. The football year itself
