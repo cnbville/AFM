@@ -482,6 +482,13 @@ pub fn place(
             if p.cal.portal.is_none() && w.programs[prog].division != Division::JUCO {
                 return Err(format!("{name} isn't in the portal: nobody can call about him yet."));
             }
+            // A service academy takes no transfers (`ncaa::takes_transfers`).
+            if !crate::world::ncaa::takes_transfers(&w.programs[taker]) {
+                return Err(format!(
+                    "{} takes no transfers: {name} would start over as a first-year.",
+                    w.program_name(taker)
+                ));
+            }
             true
         }
         _ => return Err(format!("{name} isn't a kid anyone can place.")),

@@ -623,6 +623,7 @@ pub fn calls_by(
         Team::College(j) => fifth(w, j),
         _ => 2,
     };
+    let academy = matches!(team, Team::College(j) if !crate::world::ncaa::takes_transfers(&w.programs[j]));
     let captains: HashSet<usize> = match team {
         Team::College(j) => w.programs[j].captains.iter().copied().collect(),
         Team::Nfl(t) => w.clubs.get(t).map(|c| c.captains.iter().copied().collect()).unwrap_or_default(),
@@ -663,6 +664,9 @@ pub fn calls_by(
             // save before its first window, the NFL, high school) it is
             // neither thin nor clear.
             let market = match tier {
+                // A service academy takes no transfers (`ncaa::takes_transfers`):
+                // nobody in the portal can come in over him.
+                Some(_) if academy => 0.0,
                 Some(t) => {
                     let which = if job == Job::Starter { 0 } else { 1 };
                     match (w.folk.market.supply(t, pos, which), w.folk.market.share(t, fifth)) {
@@ -819,6 +823,9 @@ pub fn words(w: &World, c: &Call) -> String {
         _ => "before he's out of years",
     };
     let market = match team {
+        Team::College(j) if !crate::world::ncaa::takes_transfers(&w.programs[j]) => {
+            "We take no transfers here, so nobody comes in over him.".to_string()
+        }
         Team::College(_) if c.market < THIN => format!("The portal rarely has better {spot} than him."),
         Team::College(_) => {
             format!("We usually find {} {spot} better than him there.", how_many(c.market))

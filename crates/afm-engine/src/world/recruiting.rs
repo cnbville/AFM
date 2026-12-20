@@ -6264,8 +6264,9 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             let mut seen: Vec<(usize, f64, bool, Position)> = Vec::new();
             let mut worths = Worths::new();
             for c in &cands {
-                // A JUCO player moves up to a four-year school or nowhere.
-                if c.juco_mover && prog.division == Division::JUCO {
+                // A JUCO player moves up to a four-year school or nowhere,
+                // and never to a service academy (`ncaa::takes_transfers`).
+                if c.juco_mover && (prog.division == Division::JUCO || !super::ncaa::takes_transfers(prog)) {
                     continue;
                 }
                 // A staff always keeps its own commitments in view.
@@ -6435,7 +6436,9 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
         order.sort_by_key(|o| !w.people[o.person].cal.commit.is_some_and(|c| c.0 == j));
         for (n, o) in order.iter().enumerate() {
             let Some(&k) = k_of.get(&o.person) else { continue };
-            if pool[k].juco_mover && programs[j].division == Division::JUCO {
+            if pool[k].juco_mover
+                && (programs[j].division == Division::JUCO || !super::ncaa::takes_transfers(&programs[j]))
+            {
                 continue;
             }
             let p = &w.people[o.person];
@@ -9109,6 +9112,11 @@ fn follow(w: &mut World, a: usize, b: usize, coach: usize, assistant: bool) {
     if div_b == Division::JUCO || div_b as usize > div_a as usize {
         return;
     }
+    // Nobody follows a coach to a service academy: it takes no transfers
+    // (`ncaa::takes_transfers`), so the call to come along never comes.
+    if !super::ncaa::takes_transfers(&w.programs[b]) {
+        return;
+    }
     // Both sides as he can see them: no one's ratings (Cain 2026-12-12).
     let unproven = super::nil_bid::Unproven::read(w);
     let perf_of = |p: &Person| super::nil_bid::market_read(w, p, &unproven);
@@ -9910,6 +9918,12 @@ fn suitors(
     let mut out = (0..pn)
         .into_par_iter()
         .filter_map(|j| {
+            // The service academies take no transfers (`ncaa::takes_transfers`):
+            // no staff there calls him, yours included, and no tie, placement
+            // or old coach of his opens that door.
+            if !super::ncaa::takes_transfers(&wr.programs[j]) {
+                return None;
+            }
             let d = wr.programs[j].division;
             let bond = bonds.get(&(wr.people[i].player.id, j)).copied().unwrap_or(0.0);
             // Your offer (lane 10): your program has room for him if its

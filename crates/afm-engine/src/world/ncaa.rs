@@ -40,6 +40,21 @@ pub fn service_academy(prog: &Program) -> bool {
     super::program::SERVICE_ACADEMIES.contains(&prog.real_name.as_str())
 }
 
+/// Whether a program takes a player who has played college football
+/// somewhere else: a four-year transfer or a junior college mover. Every
+/// school does but the service academies (`service_academy`). An academy
+/// gives no transfer credit, so a man who comes in starts over as a
+/// first-year (a plebe at Army and Navy, a doolie at Air Force) through
+/// the summer's basic training, with the service years after; the three
+/// take none in football and fill their rosters from high school and
+/// their own prep schools (ESPN, "Army, Navy and the changing college
+/// landscape", 2022; Denver Gazette on Air Force's portal, January 2026).
+/// Their own players can still leave: a cadet who goes before his third
+/// year owes no service.
+pub fn takes_transfers(prog: &Program) -> bool {
+    !service_academy(prog)
+}
+
 /// Whether a program's players may take NIL money in a year's offseason:
 /// from July 2021 everywhere but the service academies (`service_academy`).
 pub fn nil_open(prog: &Program, year: i32) -> bool {

@@ -2432,6 +2432,10 @@ pub(crate) fn offer_by_chain(w: &mut World, j: usize, id: u32, why: String) -> R
 fn offer_at(w: &mut World, j: usize, id: u32, by: Source, why: Option<String>) -> Result<String, String> {
     let i = super::index_of(w, id).ok_or("No such player.")?;
     recruitable(w, i)?;
+    // A junior college mover has played college football: a transfer.
+    if w.people[i].stage == Stage::College {
+        no_transfers(w, j)?;
+    }
     let p = &w.people[i];
     if p.cal.signed.is_some_and(|s| s.program != j) {
         return Err(format!(
@@ -3884,6 +3888,7 @@ pub(crate) fn portal_target(w: &mut World, id: u32) -> Result<&mut PortalTarget,
     if p.college == Some(j) {
         return Err("He plays for you.".into());
     }
+    no_transfers(w, j)?;
     let from = p.college.unwrap_or(0);
     let today = w.today;
     let desk = &mut w.front_office.college;
@@ -3923,6 +3928,7 @@ pub fn portal_offer(w: &mut World, id: u32, nil: Option<f64>, coll: Option<f64>)
         return Err("He isn't in the portal: an offer before he enters is tampering. Reach out quietly instead.".into());
     }
     let j = super::program(w).ok_or("You have no college job.")?;
+    no_transfers(w, j)?;
     if said_yes(w, id) {
         return Err(SAID_YES.into());
     }
@@ -3975,6 +3981,20 @@ pub fn portal_offer(w: &mut World, id: u32, nil: Option<f64>, coll: Option<f64>)
     Ok(format!("Offer out to {name}. {said}{yes}"))
 }
 
+/// A service academy takes no transfers (`ncaa::takes_transfers`): a man
+/// who has played college football anywhere, junior college included,
+/// would start over as a first-year, so you can't call, offer or reach
+/// out to one there.
+pub(crate) fn no_transfers(w: &World, j: usize) -> Result<(), String> {
+    if ncaa::takes_transfers(&w.programs[j]) {
+        return Ok(());
+    }
+    Err(NO_TRANSFERS.into())
+}
+
+/// Why an academy can't work the portal, in its own words.
+pub const NO_TRANSFERS: &str = "The academy takes no transfers: every cadet starts here as a first-year, so a man who has played college football elsewhere would start over. Your roster comes from high school and the prep school.";
+
 /// He told you yes on the offer as it stands: it holds until he signs tonight.
 const SAID_YES: &str = "He's told you yes on this offer. He signs tonight.";
 
@@ -4011,6 +4031,7 @@ pub fn portal_forget(w: &mut World, id: u32) -> Result<String, String> {
 /// it. It can leak (proposed, not confirmed: one time in eight).
 pub fn portal_contact(w: &mut World, id: u32) -> Result<String, String> {
     let j = super::program(w).ok_or("You have no college job.")?;
+    no_transfers(w, j)?;
     let i = super::index_of(w, id).ok_or("No such player.")?;
     if w.people[i].cal.portal.is_some_and(|e| e.open(w.today)) {
         return Err("He's in the portal: you may call him openly.".into());
