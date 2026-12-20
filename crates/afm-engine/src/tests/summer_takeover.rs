@@ -150,3 +150,103 @@ fn ai_programs_lose_head_coaches_in_the_summer_with_an_interim_for_the_season() 
     let s = searches(&w).into_iter().find(|s| s.0 == Employer::College(p) && s.1 == Role::HeadCoach).unwrap();
     assert!(s.2 > w.dates.fbs_regular_end, "the search decides after the regular season");
 }
+
+/// A summer start in a tiny world: the first staffed program, three weeks
+/// before fall camp, with the career seed `seed`.
+fn summer_start(season: i32, seed: u32) -> (World, usize, usize) {
+    let mut w = tiny(season);
+    w.recording = true;
+    w.today = w.dates.fall_camp.add(-21);
+    let (p, _) = head_of(&w, &[]);
+    let you = w.start_career(&crate::tests::legacy::you(), Job::College(p), seed);
+    (w, p, you)
+}
+
+/// Question 2: a college head job taken in the summer is an interim's: a
+/// deal through the season, the job's security in doubt for the readers of
+/// it, the news, and the reason the man you replaced left on the setup
+/// page's file the same as the takeover's.
+#[test]
+fn a_summer_start_is_an_interims_job() {
+    let mut w = tiny(2025);
+    w.today = w.dates.fall_camp.add(-21);
+    let (p, old) = head_of(&w, &[]);
+    let said = crate::world::staff::interim::summer_why_for(&w, p).expect("a summer file");
+    w.recording = true;
+    let you = w.start_career(&crate::tests::legacy::you(), Job::College(p), 11);
+    let season = w.coaches[you].job.unwrap().first_season();
+    assert_eq!(w.career.as_ref().unwrap().interim, Some((p as u32, season)));
+    assert!(crate::world::staff::interim::is_interim(&w, you));
+    assert!(crate::world::staff::hot_seat::unsure(&w, you), "an interim's job is in doubt");
+    assert!(!crate::world::staff::hot_seat::on(&w, you), "but his seat isn't hot");
+    assert_eq!(w.coaches[you].contract.unwrap().through, season, "a deal through the season");
+    assert_eq!(w.coaches[old].history.last().unwrap().ended, said, "the file said why he left");
+    assert!(w.news.iter().any(|n| n.text.contains("interim head coach for the")), "the news names you");
+    // A winter start is a head coach's, not an interim's.
+    let mut w = tiny(2025);
+    w.today = w.dates.signing_day.add(3);
+    let (p, _) = head_of(&w, &[]);
+    assert!(crate::world::staff::interim::summer_why_for(&w, p).is_none());
+    let you = w.start_career(&crate::tests::legacy::you(), Job::College(p), 11);
+    assert!(!crate::world::staff::interim::is_interim(&w, you));
+    assert!(w.career.as_ref().unwrap().interim.is_none());
+}
+
+/// Gap 9 and question 3: the summer's welcome meetings spread as the
+/// winter rush's do, the captains a few a day, and the first team meeting
+/// is on report day.
+#[test]
+fn the_summer_welcome_spreads_to_report_day() {
+    use crate::world::folk::scene::Kind;
+    let (w, _, _) = summer_start(2025, 3);
+    let ids = w.folk.takeover.as_ref().unwrap().scenes.clone();
+    let scenes: Vec<_> = w.folk.scenes.iter().filter(|s| ids.contains(&s.id)).collect();
+    let meet = scenes.iter().find(|s| s.kind == Kind::TeamMeeting).expect("a team meeting");
+    let camp = w.dates.fall_camp;
+    assert!(meet.date <= camp && meet.date >= camp.add(-1), "first team meeting {:?}, camp {camp:?}", meet.date);
+    let caps: Vec<_> = scenes.iter().filter(|s| s.kind == Kind::Leaders).collect();
+    let most = caps.iter().map(|s| caps.iter().filter(|x| x.date == s.date).count()).max().unwrap_or(0);
+    assert!(caps.len() <= 3 || most < caps.len(), "{} captains, {most} on one day", caps.len());
+    assert!(most <= caps.len().div_ceil(3).max(1), "{most} captains on one day of {}", caps.len());
+    for s in &scenes {
+        assert!(s.date <= camp, "{:?} on {:?}, after report day", s.kind, s.date);
+    }
+}
+
+/// Question 2's call: after the regular season the athletic director keeps
+/// his interim on a head coach's contract or lets him go and opens the
+/// search; over career seeds both happen, and the no-fire override keeps you.
+#[test]
+fn the_athletic_director_decides_on_his_interim() {
+    use crate::world::staff::interim::{NOT_KEPT, review};
+    let (mut kept, mut gone, mut sum) = (0, 0, 0.0);
+    for seed in 0..24u32 {
+        let (mut w, p, you) = summer_start(2025, seed);
+        let season = w.coaches[you].job.unwrap().first_season();
+        w.today = w.dates.fbs_regular_end.add(1);
+        let mut openings = Vec::new();
+        let chance = crate::world::staff::interim::keep_chance(crate::world::staff::interim::read(&w, you, p));
+        assert!((0.05..=0.9).contains(&chance), "keep chance {chance}");
+        sum += chance;
+        assert!(review(&mut w, you, p, &mut openings));
+        assert!(w.career.as_ref().unwrap().interim.is_none(), "the call is made once");
+        assert!(!crate::world::staff::interim::is_interim(&w, you));
+        if holder(&w, Employer::College(p), Role::HeadCoach) == Some(you) {
+            kept += 1;
+            assert!(w.coaches[you].contract.unwrap().through > season, "a head coach's contract");
+            assert!(openings.is_empty());
+            assert!(w.news.iter().any(|n| n.text.contains("removes the interim tag")));
+        } else {
+            gone += 1;
+            assert_eq!(w.coaches[you].history.last().unwrap().ended, NOT_KEPT);
+            assert!(openings.iter().any(|o| o.employer == Employer::College(p) && o.role == Role::HeadCoach));
+        }
+        // The override keeps you.
+        let (mut w, p, you) = summer_start(2025, seed);
+        w.set_no_fire(true);
+        w.today = w.dates.fbs_regular_end.add(1);
+        review(&mut w, you, p, &mut Vec::new());
+        assert_eq!(holder(&w, Employer::College(p), Role::HeadCoach), Some(you), "the override keeps you");
+    }
+    assert!(kept > 0 && gone > 0, "kept {kept}, let go {gone}, mean chance {:.2}", sum / 24.0);
+}

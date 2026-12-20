@@ -20,6 +20,7 @@ use crate::rng::{Rng, clamp};
 use super::front_office::{market, school};
 
 pub(crate) mod hot_seat;
+pub mod interim;
 mod midseason;
 pub use midseason::SeatRead;
 pub(crate) mod pay;
@@ -430,12 +431,7 @@ pub(crate) fn hire(w: &mut World, coach: usize, employer: Employer, role: Role) 
     if role == Role::HeadCoach
         && let Employer::College(p) = employer
     {
-        let pay = salary(w, employer, role) * (0.8 + 0.4 * standing_at(w, coach, employer) / 20.0);
-        let contract = super::coach::Contract {
-            through: since + contract_years(w, p),
-            salary: pay,
-            buyout_share: buyout_share(w, p),
-        };
+        let contract = hire_contract(w, coach, p, since);
         w.coaches[coach].contract = Some(contract);
     }
     // An NFL head coach signs one too (realism audit item 6): five years,
@@ -506,6 +502,15 @@ pub(crate) fn hire(w: &mut World, coach: usize, employer: Employer, role: Role) 
     // The commits he recruited at his old school decide (talk direction
     // item 19).
     super::follow_recruiter::hired(w, coach, employer);
+}
+
+/// A college head coach's contract on his hire (trial 4 topic 4), from
+/// the season label he is hired under: paid by the job, a little more for
+/// a bigger name as the school sees him, for the program's usual length.
+pub(crate) fn hire_contract(w: &World, coach: usize, p: usize, since: i32) -> super::coach::Contract {
+    let employer = Employer::College(p);
+    let pay = salary(w, employer, Role::HeadCoach) * (0.8 + 0.4 * standing_at(w, coach, employer) / 20.0);
+    super::coach::Contract { through: since + contract_years(w, p), salary: pay, buyout_share: buyout_share(w, p) }
 }
 
 /// Ends a coach's current job and records the stint.
@@ -2731,6 +2736,11 @@ pub(crate) fn fire_share(buyout: f64, money: f64) -> f64 {
 ///   contract after a good year gets a new one; an expiring contract after a
 ///   poor year is not renewed.
 fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Vec<Opening>) {
+    // You as the interim head coach of a summer takeover: the athletic
+    // director decides on the job from your season (summer start, item 2).
+    if interim::review(w, c, p, openings) {
+        return;
+    }
     let year = w.year;
     let tenure = year - job.since;
     let field = w.rules.cfp_teams as usize;
@@ -4980,6 +4990,19 @@ pub fn take_seat(w: &mut World, you: &super::seat::You, employer: Employer) -> u
 /// The same for any start (lane 10): a head job, an assistant's job (the
 /// man who held it is let go into the market) or none at all.
 pub fn take_seat_as(w: &mut World, you: &super::seat::You, employer: Option<Employer>, role: Role) -> usize {
+    take_seat_with(w, you, employer, role, None)
+}
+
+/// The same, with the summer exit's reason for the man you replace already
+/// read (the career's start reads it before it mixes the world's seed, so
+/// the setup page's file and the takeover say the same).
+pub(crate) fn take_seat_with(
+    w: &mut World,
+    you: &super::seat::You,
+    employer: Option<Employer>,
+    role: Role,
+    exit: Option<&'static str>,
+) -> usize {
     let tier = match employer {
         Some(Employer::HighSchool(_)) => CoachTier::HighSchool,
         Some(Employer::College(p)) => tier_of(w.programs[p].division),
@@ -5001,12 +5024,9 @@ pub fn take_seat_as(w: &mut World, you: &super::seat::You, employer: Option<Empl
         // A college head coach who leaves between spring ball and the season
         // goes for a summer exit's reason (summer start, lane SS2): the
         // press and his buyout read it.
-        let summer = role == Role::HeadCoach
-            && matches!(e, Employer::College(_))
-            && w.today > w.dates.spring_game
-            && w.today < w.dates.fall_camp;
+        let summer = role == Role::HeadCoach && interim::summer_takeover(w, e);
         if let (true, Employer::College(p)) = (summer, e) {
-            let why = summer_why(w, c);
+            let why = exit.unwrap_or_else(|| summer_why(w, c));
             summer_leave(w, p, c, why, None);
         } else {
             leave(w, c, if role == Role::HeadCoach { "fired" } else { "let go by the new staff" });

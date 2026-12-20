@@ -1279,6 +1279,12 @@ impl World {
     ) -> usize {
         use super::coach::{Employer, Role};
         use crate::calendar::Level;
+        // Why the man you replace leaves, if it is the summer (read on the
+        // world's own seed, as the setup page's file read it).
+        let exit = match start {
+            Start::Head(Job::College(p)) => super::staff::interim::summer_why_for(self, p),
+            _ => None,
+        };
         // Fresh randomness: the world's own stream, the seed every keyed
         // draw reads, and every person's stream, each mixed with the career.
         self.options.seed ^= career_seed.rotate_left(13) ^ 0x5EA7_0001;
@@ -1297,7 +1303,7 @@ impl World {
             Job::Other(f) => Some(Employer::Other(f)),
             Job::Unemployed => None,
         };
-        let id = super::staff::take_seat_as(self, you, employer, role);
+        let id = super::staff::take_seat_with(self, you, employer, role, exit);
         self.seat = Some(match job {
             Job::HighSchool(s) => {
                 super::Seat { level: Level::HighSchool, nfl_team: None, program: Some(s), other: None }
@@ -1343,7 +1349,17 @@ impl World {
             my_stars: Default::default(),
             dismissed: Vec::new(),
             ground_revealed: !matches!(start, Start::Head(Job::College(_))) || today.month() != 7,
+            interim: None,
         });
+        // A college head job taken in the summer is an interim's (summer
+        // start, question 2): a deal through the season, and the athletic
+        // director's call after it.
+        if let (Start::Head(Job::College(_)), Some(e)) = (&start, employer)
+            && super::staff::interim::summer_takeover(self, e)
+            && super::staff::holder(self, e, Role::HeadCoach) == Some(id)
+        {
+            super::staff::interim::start(self, id);
+        }
         let home = employer.and_then(|e| super::front_office::market::state_of(self, e));
         if let Some(c) = self.career.as_mut() {
             c.family.state = home.or(Some(c.you.home_state));
@@ -1557,6 +1573,12 @@ pub struct Career {
     /// Older July saves can still see the reveal. Other starts bypass it.
     #[serde(default)]
     pub ground_revealed: bool,
+    /// The program and season you coach as its interim head coach (summer
+    /// start, question 2): a college head job taken between the spring
+    /// game and fall camp, until the athletic director decides after the
+    /// regular season (`staff::interim`).
+    #[serde(default)]
+    pub interim: Option<(u32, i32)>,
 }
 
 /// One player's kept attribute middles, oldest season first.
