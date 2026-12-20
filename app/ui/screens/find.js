@@ -20,11 +20,10 @@ GOTO.find_prospects = () => [["Draft board", "draftboard"], ["Pre-draft", "predr
 GOTO.hsside = () => [["Squad", "roster"], ["Recruiting", "recruiting"], ["Schedule", "schedule"], ["Calendar", "calendar"]];
 
 // ---------- small pieces ----------
-const frN = (n) => (n == null ? "" : Number(n).toLocaleString("en-US"));
 const frStars = (n, none = "Not ranked") => (n ? `<span class="fr-stars" title="${n} stars">${"★".repeat(n)}<i>${"★".repeat(Math.max(0, 5 - n))}</i></span>` : `<span class="fr-mute">${esc(none)}</span>`);
 const frMute = (t) => `<span class="fr-mute">${esc(t)}</span>`;
 const frWord = (t, tone) => `<span class="fr-word${tone ? " " + tone : ""}">${esc(t)}</span>`;
-const frPlural = (n, one, many) => `${frN(n)} ${n === 1 ? one : many || one + "s"}`;
+const frPlural = (n, one, many) => `${numText(n)} ${n === 1 ? one : many || one + "s"}`;
 const frSeat = (seat) => keep("fr-" + seat, { cls: null, level: null, pos: "ALL", place: "", q: "", filters: null, sure: "any", unseen: false, sort: null, dir: 1, page: 0, view: "table", cols: "overview", picked: [], cat: false, edit: null, x: null, y: null });
 function frRead(r, id) {
   return range(r || null, null, r ? { p: id, k: "ovr" } : null);
@@ -168,13 +167,13 @@ const FR_COLLEGE = {
     { t: "Officials", k: "officials", r: true, f: (r) => `<span class="fr-num">${r.officials} of 5</span>` },
     { t: "Visits to you", k: "visits_you", r: true, f: (r) => `<span class="fr-num">${r.visits_you}</span>` },
     { t: "Your camp", k: "camp", f: (r) => esc(r.camp) },
-    { t: "Followers", k: "followers", r: true, f: (r) => `<span class="fr-num">${frN(r.followers)}</span>` },
+    { t: "Followers", k: "followers", r: true, f: (r) => `<span class="fr-num">${numText(r.followers)}</span>` },
     { t: "NIL value", k: "nil", r: true, f: (r) => (r.nil != null ? `<span class="fr-num">${money(r.nil)}</span>` : frMute("—")) },
   ] },
   ties: { label: "Ties and your staff", cols: () => [
     { t: "Recruit", k: "name", f: frName },
     { t: "Pos", f: (r) => esc(r.pos) },
-    { t: "From campus", k: "miles", r: true, f: (r) => `<span class="fr-num">${frN(r.miles)} mi</span>${r.instate ? ` ${frWord("In-state")}` : ""}` },
+    { t: "From campus", k: "miles", r: true, f: (r) => `<span class="fr-num">${numText(r.miles)} mi</span>${r.instate ? ` ${frWord("In-state")}` : ""}` },
     { t: "Ties", k: "ties", f: (r) => (r.ties.length ? `<div class="fr-wrap">${esc(r.ties.join(" · "))}</div>` : frMute("None known")), wrap: true },
     { t: "Area recruiter", k: "area", f: (r) => (r.area ? coachLink(r.area.id, r.area.name) : frMute("Nobody yet")) },
     { t: "His bond with the kid", f: (r) => esc(r.bond) },
@@ -370,7 +369,7 @@ function frTable(x, st, views) {
   const all = x.rows.length > 0 && x.rows.every((r) => picked.has(r.id));
   const body = x.rows.map((r) => `<tr class="${picked.has(r.id) ? "on" : ""}"><td class="tick"><input type="checkbox" data-act="fr-tick" data-id="${r.id}" ${picked.has(r.id) ? "checked" : ""} aria-label="Tick ${esc(r.name)}"></td>${cols.map((c) => `<td class="${c.r ? "num" : ""}${c.wrap ? " wrap" : ""}">${c.f(r)}</td>`).join("")}</tr>`).join("");
   const from = x.page * 50 + 1, to = x.page * 50 + x.rows.length;
-  const pager = `<div class="fr-more"><span>${x.rows.length ? `${frN(from)}-${frN(to)} of ${esc(x.count_text)}` : "Nobody matches"} · 50 a page</span><span>${x.page > 0 ? '<button class="fr-chipbtn" data-act="fr-page" data-d="-1">Previous 50</button>' : ""}${x.page + 1 < x.pages ? `<button class="fr-chipbtn" data-act="fr-page" data-d="1">Next 50</button>` : ""}</span></div>`;
+  const pager = `<div class="fr-more"><span>${x.rows.length ? `${numText(from)}-${numText(to)} of ${esc(x.count_text)}` : "Nobody matches"} · 50 a page</span><span>${x.page > 0 ? '<button class="fr-chipbtn" data-act="fr-page" data-d="-1">Previous 50</button>' : ""}${x.page + 1 < x.pages ? `<button class="fr-chipbtn" data-act="fr-page" data-d="1">Next 50</button>` : ""}</span></div>`;
   const empty = stEmpty("", `Nobody matches. ${x.unseen && !x.unseen_on ? `${frPlural(x.unseen, "kid")} your staff hasn't seen would: switch "Not seen" to Include, or ` : ""}take a filter off.`);
   // The game pages the rows (50 at a time) and sorts them, and the room picks
   // its columns by view: the table's own search and picker stay off.
@@ -406,7 +405,7 @@ function frSweepBar(x) {
     : s.why || "Pick a position or a state, and a listed height or weight if you like, to sweep the database for kids your staff doesn't know.";
   const show = s.found ? `<button class="fr-chipbtn" data-act="fr-sweepshow" title="Only the kids a sweep found">Show the ${frPlural(s.found, "kid")} sweeps found</button>` : "";
   const lines = s.pending.map((p) => `<div class="fr-mini">Waiting for ${esc(p.monday)}: ${esc(p.words)}</div>`)
-    .concat(s.done.slice(0, 3).map((d) => `<div class="fr-mini">${esc(d.date)} · ${esc(d.words)}: ${d.found ? `${frPlural(d.found, "new name")}${d.new > d.found ? ` of ${frN(d.new)} you didn't have` : ""}` : "nobody new"}, ${frN(d.had)} of the ${frN(d.listed)} it lists you already had · ${esc(d.who)}</div>`)).join("");
+    .concat(s.done.slice(0, 3).map((d) => `<div class="fr-mini">${esc(d.date)} · ${esc(d.words)}: ${d.found ? `${frPlural(d.found, "new name")}${d.new > d.found ? ` of ${numText(d.new)} you didn't have` : ""}` : "nobody new"}, ${numText(d.had)} of the ${numText(d.listed)} it lists you already had · ${esc(d.who)}</div>`)).join("");
   return `<div class="fr-rbar fr-sweepbar"><span class="fr-k">Database</span>${ask}${show}<span class="fr-mute">${note}</span></div>${lines}`;
 }
 function frChart(x, st) {
@@ -423,10 +422,10 @@ function frChart(x, st) {
   const X = (v) => { const t = (v - x0) / (x1 - x0); return m.l + (c.x.lower ? 1 - t : t) * (W - m.l - m.r); };
   const Y = (v) => { const t = (v - y0) / (y1 - y0); return H - m.b - (c.y.lower ? 1 - t : t) * (H - m.t - m.b); };
   const ticks = (a, b) => [0, 1, 2, 3, 4, 5].map((i) => a + ((b - a) * i) / 5);
-  const fm = (v) => (Math.abs(v) >= 100 ? Math.round(v).toLocaleString("en-US") : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2));
+  const fm = (v) => (Math.abs(v) >= 100 ? numText(v) : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(2));
   const dots = pts.map((p) => `<g class="fr-pt${p.picked ? " on" : ""}"><a data-go="player" data-id="${p.id}"><circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="${p.picked ? 6 : 4.5}"><title>${esc(p.name)} · ${esc(p.pos)} · ${esc(p.xs)}, ${esc(p.ys)}</title></circle></a>${p.picked ? `<text x="${(X(p.x) + 9).toFixed(1)}" y="${(Y(p.y) + 4).toFixed(1)}">${esc(p.name)}</text>` : ""}</g>`).join("");
   return `<div class="fr-panel fr-chart"><div class="fr-row"><span class="fr-k">Across</span>${sel("fr-x", c.x.k)}<span class="fr-k">Up</span>${sel("fr-y", c.y.k)}
-    <span class="fr-mute fr-push">${frN(pts.length)} of the first ${frN(c.of)} by your sort${c.missing ? ` · ${frN(c.missing)} without both numbers` : ""}. Each dot opens the player; ticked players are gold and named.</span></div>
+    <span class="fr-mute fr-push">${numText(pts.length)} of the first ${numText(c.of)} by your sort${c.missing ? ` · ${numText(c.missing)} without both numbers` : ""}. Each dot opens the player; ticked players are gold and named.</span></div>
     <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(c.x.label)} against ${esc(c.y.label)}">
       ${ticks(x0, x1).map((t) => `<line class="g" x1="${X(t)}" x2="${X(t)}" y1="${m.t}" y2="${H - m.b}"/><text class="t" x="${X(t)}" y="${H - m.b + 16}" text-anchor="middle">${fm(t)}</text>`).join("")}
       ${ticks(y0, y1).map((t) => `<line class="g" x1="${m.l}" x2="${W - m.r}" y1="${Y(t)}" y2="${Y(t)}"/><text class="t" x="${m.l - 8}" y="${Y(t) + 4}" text-anchor="end">${fm(t)}</text>`).join("")}
@@ -460,7 +459,7 @@ function frFindHead(x, seat, kicker, title, sub, dist, cells, note) {
       <div class="fr-count"><b class="fr-num">${esc(x.count_text)}</b><span>${x.count === 1 ? what.replace("match", "matches").replace("prospects", "prospect").replace("recruits", "recruit") : what} · of ${esc(x.known_text)} ${knows}</span></div>
       <div class="fr-rule">Every filter reads what your ${seat === "nfl" ? "scouts" : "staff"} and the public know, never a true rating. ${seat === "nfl" ? "A prospect" : "A kid"} your ${seat === "nfl" ? "scouts haven't" : "staff hasn't"} seen reads "Not seen": include those or leave them out.</div></div>
     <div class="fr-panel"><div class="fr-ph"><span class="fr-k">${seat === "nfl" ? "By your board" : "By the composite"}</span><span class="fr-mute">of the ${esc(x.count_text)} ${x.count === 1 ? "match" : "matches"}</span></div>
-      <div class="fr-dist">${dist.map(([k, n]) => `<div><span class="fr-k">${esc(k)}</span><b class="fr-num">${frN(n)}</b><div class="fr-bar"><i style="width:${Math.max(3, (n / max) * 100)}%"></i></div></div>`).join("")}</div>
+      <div class="fr-dist">${dist.map(([k, n]) => `<div><span class="fr-k">${esc(k)}</span><b class="fr-num">${numText(n)}</b><div class="fr-bar"><i style="width:${Math.max(3, (n / max) * 100)}%"></i></div></div>`).join("")}</div>
       <div class="fr-cells">${cells.map(([k, v]) => `<div><span class="fr-k">${esc(k)}</span><span class="fr-v">${v}</span></div>`).join("")}</div>
       <div class="fr-mini">${note}</div></div></div>`;
 }
@@ -494,9 +493,9 @@ screens.recruit_find = async (a) => {
   const sub = `${esc(x.team.name)} · class of ${x.class} · ${esc(x.class_words)} · ${esc(x.update)}`;
   const cells = [
     ["Not seen yet", x.unseen ? `${esc(x.unseen_text)} <small>${x.unseen_on ? "included" : "left out"}</small>` : "None <small>left out</small>"],
-    [x.since ? `New since ${x.prev_since || x.since}` : "New", `${frN(x.sums.new)} <small>ranked for the first time</small>`],
-    ["On your board", `${frN(x.sums.board)} <small>of these</small>`],
-    ["Committed elsewhere", `${frN(x.sums.elsewhere)} <small>still shown</small>`],
+    [x.since ? `New since ${x.prev_since || x.since}` : "New", `${numText(x.sums.new)} <small>ranked for the first time</small>`],
+    ["On your board", `${numText(x.sums.board)} <small>of these</small>`],
+    ["Committed elsewhere", `${numText(x.sums.elsewhere)} <small>still shown</small>`],
   ];
   const note = `The services rank a class from its sophomore year. The younger classes move each winter, spring, summer and fall (next: ${esc(x.next_update)}, the ${esc(x.next_update_word)} update); the signing class moves with each commitment wave. Specialists carry the kicking camps' stars.`;
   const head = frFindHead(x, "college", `${teamLink(x.team)} · Recruiting`, "Find recruits", sub, x.dist, cells, note);
@@ -519,9 +518,9 @@ screens.find_prospects = async () => {
   const sub = `${esc(x.team.name)} · the ${x.class} draft${x.this_draft ? ` (${esc(x.draft_date)})` : ", a year out"} · the combine ${esc(x.combine.join("-"))}`;
   const cells = [
     ["Not seen yet", x.unseen ? `${esc(x.unseen_text)} <small>${x.unseen_on ? "included" : "left out"}</small>` : "None <small>left out</small>"],
-    ["All-star week", x.senior_bowl_done ? `${frN(x.sums.all_star)} <small>played in one</small>` : `${esc(x.senior_bowl)} <small>· ${frN(x.sums.all_star)} invited</small>`],
-    ["Combine invites", `${frN(x.sums.combine)} <small>of these</small>`],
-    ["Top-30 visits", `${frN(x.sums.visits)} of 30 <small>on your list</small>`],
+    ["All-star week", x.senior_bowl_done ? `${numText(x.sums.all_star)} <small>played in one</small>` : `${esc(x.senior_bowl)} <small>· ${numText(x.sums.all_star)} invited</small>`],
+    ["Combine invites", `${numText(x.sums.combine)} <small>of these</small>`],
+    ["Top-30 visits", `${numText(x.sums.visits)} of 30 <small>on your list</small>`],
   ];
   const note = x.combine_done
     ? "Testing shows the combine's numbers, or his pro day's once it is done; school numbers are marked self."
@@ -581,13 +580,13 @@ screens.colleges_calling = async (a = {}) => {
   const yourCalls = `<div class="fr-panel"><div class="fr-ph"><span class="fr-k">Your calls</span><span class="fr-mute">${x.calls.length}</span></div>${x.calls.length ? `<ul class="fr-list">${x.calls.map((c) => `<li><span>${esc(c.date)} · ${playerLink(c.player.id, c.player.name)} to ${c.to ? teamLink(c.to) : "every staff in your area"}: “${esc(c.said)}”</span><span>${c.settled ? (/right/.test(c.settled) ? esc(c.settled) : `<span class="fr-amber">${esc(c.settled)}</span>`) : "settled in two seasons"}</span></li>`).join("")}</ul>` : stEmpty("", "You haven't called anyone yet.")}</div>`;
   const s = x.sums;
   const cells = [
-    ["Offers", `${frN(s.offers)} <small>to ${frPlural(s.offered, "player")}</small>`],
-    ["Camp invites", frN(s.camps)],
+    ["Offers", `${numText(s.offers)} <small>to ${frPlural(s.offered, "player")}</small>`],
+    ["Camp invites", numText(s.camps)],
     ["Your credibility", `${esc(s.credit_word)} <small>· ${s.calls_settled ? `${s.calls_right} of ${s.calls_settled} call${s.calls_settled === 1 ? "" : "s"} right in 5 years` : "no call settled yet"}</small>`],
     ["Services' next update", esc(x.next_update)],
   ];
   const head = `<div class="fr-head"><div><div class="fr-k">${teamLink(x.team)} · Recruiting</div><h1 class="fr-h1">Colleges calling</h1><div class="fr-sub">${esc(x.team.name)} · head coach · ${esc(S.status && S.status.today ? S.status.today : "")} · ${esc(x.period)}</div>
-      <div class="fr-count"><b class="fr-num">${frN(x.lines.length)}</b><span>${x.lines.length === 1 ? "college" : "colleges"} calling about ${frPlural(Number(x.count), "of your players", "of your players")}</span></div>
+      <div class="fr-count"><b class="fr-num">${numText(x.lines.length)}</b><span>${x.lines.length === 1 ? "college" : "colleges"} calling about ${frPlural(Number(x.count), "of your players", "of your players")}</span></div>
       <div class="fr-rule">As a high school coach you don't search for recruits: colleges come to you. This is every college staff in touch about your players, what they want and how much they trust your word.</div></div>
     <div class="fr-panel"><div class="fr-ph"><span class="fr-k">This year</span></div><div class="fr-cells">${cells.map(([k2, v]) => `<div><span class="fr-k">${esc(k2)}</span><span class="fr-v">${v}</span></div>`).join("")}</div><div class="fr-mini">College staffs weigh what you tell them by how your past calls turned out.</div></div></div>`;
   return `<div class="pad fr">${head}${gotoFor("hsside")}<div class="fr-sect"><h2>Your players being recruited</h2><span class="fr-mute">Stars by service: ${esc(x.services.map((q) => q.name).join(" · "))}</span></div>${players}${calls}<div class="fr-foot">${yourCalls}</div></div>`;

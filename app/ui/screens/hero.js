@@ -19,7 +19,6 @@ const HERO = {
 
 // ---------- small helpers ----------
 const hf1 = (v) => v.toFixed(1);
-const hfmt = (n) => Number(n).toLocaleString("en-US");
 function hshade(hex, k) {
   const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || "").trim());
   if (!m) return "#3a3f48";
@@ -191,7 +190,7 @@ function slideA(s, W) {
     const bw = board.w * sc, bh = board.h * sc;
     boardHtml = `<div class="hr-board" style="left:${hf1(bx)}px;top:${hf1(by)}px;width:${hf1(bw)}px;height:${hf1(bh)}px;font-size:${hf1(Math.min(bh * 0.19, bw / 17))}px"><span>${esc(h.board[0])}</span><span>${esc(h.board[1])}</span></div>`;
   }
-  const avg = T.avg != null ? hfmt(T.avg) + (h.level === "nfl" ? "" : ` · ${T.fill}%`) : "-";
+  const avg = T.avg != null ? numText(T.avg) + (h.level === "nfl" ? "" : ` · ${T.fill}%`) : "-";
   const rival = A.rival ? `<div class="hr-rival">${linkTo("team", A.rival.ref, `<span class="hr-rc" style="background:${A.rival.colors[0]};box-shadow:inset -7px 0 0 ${A.rival.colors[1] || A.rival.colors[0]}"></span>`, "")}<span>${esc(A.rival.text)}</span></div>` : "";
   return `<svg class="hr-scene" viewBox="0 0 ${CAM.W} ${CAM.H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <defs>
@@ -220,7 +219,7 @@ function slideA(s, W) {
     <div class="hr-glass hr-lower">
       <div class="hr-lt">${heroCrest(h, c)}<div class="hr-ltn">${linkTo("team", s.go.args, esc(T.name), "")}<small>${esc([T.stadium, T.place].filter(Boolean).join(" · "))}</small></div><span class="hr-rec"><b>${esc(T.record)}</b><small>${esc(T.rec_label)}</small></span></div>
       <div class="hr-cells">
-        <div><b>${T.seats ? hfmt(T.seats) : "-"}</b><small>seats</small></div>
+        <div><b>${T.seats ? numText(T.seats) : "-"}</b><small>seats</small></div>
         <div><b>${avg}</b><small>${esc(T.avg_label || "no home crowd yet")}</small><i class="hr-crowd"><i style="width:${Math.min(100, T.fill || 0)}%;background:${(T.fill || 0) < 80 ? "#e0a73a" : "#f4f5f7"}"></i></i></div>
         <div><span>${esc(T.last_home || T.line2)}</span><small>${esc(T.last_home ? T.line2 : T.line3)}</small></div>
       </div>

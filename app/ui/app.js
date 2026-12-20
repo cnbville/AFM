@@ -209,7 +209,6 @@ const PRONOUN_HE = { he: "he", him: "him", his: "his", He: "He", His: "His", hes
 const PRONOUN_SHE = { he: "she", him: "her", his: "her", He: "She", His: "Her", hes: "she's", Hes: "She's", man: "woman", s: "s" };
 const PRONOUN_THEY = { he: "they", him: "them", his: "their", He: "They", His: "Their", hes: "they're", Hes: "They're", man: "people", s: "" };
 const pronoun = (x) => (x && x.they ? PRONOUN_THEY : x && x.she ? PRONOUN_SHE : PRONOUN_HE);
-const money = (v) => (v == null ? "" : (v < 0 ? "-" : "") + (Math.abs(v) >= 1e6 ? "$" + (Math.abs(v) / 1e6).toFixed(1) + "M" : "$" + Math.round(Math.abs(v) / 1e3) + "k"));
 // The most toasts on screen at once: the oldest goes first (4 is proposed,
 // not confirmed).
 const TOASTS_MAX = 4;
@@ -999,7 +998,7 @@ function schedLine(l) {
   const parts = [];
   if (l.spread) parts.push(`<b>${esc(l.spread)}</b> <span class="muted">O/U ${esc(l.total)}</span>`);
   if (l.against) parts.push(`<small class="muted">${esc(l.against)}</small>`);
-  if (l.crowd) parts.push(`<small class="muted" title="Attendance">${Number(l.crowd).toLocaleString()}</small>`);
+  if (l.crowd) parts.push(`<small class="muted" title="Attendance">${numText(l.crowd)}</small>`);
   return parts.join(" · ");
 }
 screens.schedule = async (a) => {

@@ -59,7 +59,7 @@ function gzNfl(x) {
   const taken = (x.taken || []).map((p) => `<li>${playerLink(p.id, p.name)} <small>${esc(p.pos)} · ${p.age}</small></li>`).join("");
   const side = `<section class="gz-panel"><div class="gz-ph"><b>${x.drafted ? "Your picks" : "Your queue"}</b><span>${x.drafted ? `${(x.taken || []).length} players` : "your staff takes the rest by grade"}</span></div>
     ${x.drafted ? `<ol class="gz-list">${taken}</ol>` : queue ? `<ol class="gz-list">${queue}</ol>` : stEmpty("", "Queue the players you want first.", "On draft day your picks follow this order; when it runs dry your staff picks by its grades.")}</section>
-    <section class="gz-panel"><div class="gz-ph"><b>The club</b></div><div class="gz-kv"><span>Fee</span><span>$${(x.fee / 1e9).toFixed(1)} billion to the other owners</span><span>Market</span><span>${x.metro.toFixed(1)} million people</span>${x.partner.length ? `<span>Joining with you</span><span>${x.partner.map((t) => teamLink(t)).join(", ")}</span>` : ""}<span>The rule</span><span>Each club protects its best and lists ${x.partner.length ? 6 : 5} open players; when one loses a player it pulls one more back.</span></div></section>`;
+    <section class="gz-panel"><div class="gz-ph"><b>The club</b></div><div class="gz-kv"><span>Fee</span><span>${money(x.fee)} to the other owners</span><span>Market</span><span>${x.metro.toFixed(1)} million people</span>${x.partner.length ? `<span>Joining with you</span><span>${x.partner.map((t) => teamLink(t)).join(", ")}</span>` : ""}<span>The rule</span><span>Each club protects its best and lists ${x.partner.length ? 6 : 5} open players; when one loses a player it pulls one more back.</span></div></section>`;
   return `<div class="gz-main">${open}<div class="gz-side">${side}</div></div>`;
 }
 

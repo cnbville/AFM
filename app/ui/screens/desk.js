@@ -336,12 +336,12 @@ screens.coachdata = async (a) => {
   title("Coaches", `${x.role_name || ""} · ${x.group || ""}`);
   const win = Number(x.window);
   const bar = dkPick(`${dtSeg("cdlevel", [["college", "College"], ["nfl", "NFL"], ["hs", "High school"]], level)}${dtSeg("cdrole", [["oc", "Offensive coordinators"], ["dc", "Defensive coordinators"], ["hc", "Head coaches"]], x.role)}${dtSeg("cdwin", [["1", "This season"], ["3", "3 seasons"], ["0", "Every season"]], String(win))}`);
-  const money = (v) => (v == null ? "–" : v >= 1e6 ? `$${(v / 1e6).toFixed(1)}M` : `$${Math.round(v / 1e3)}K`);
+  const cdMoney = (v) => (v == null ? "–" : money(v));
   const rows = (x.rows || []).map((r) => [
     `${r.coach != null ? coachLink(r.coach, r.name) : esc(r.name || "")}${r.mine ? ' <span class="tag soft">You</span>' : ""}`,
     dkTeam(r.team), r.since, `<b>${r.this}</b>`, `<b>${r.three}</b>`, `<b>${r.all}</b>`, r.talent ?? "–", r.rank ?? "–",
     r.over == null ? "–" : `<span class="${r.over >= 0 ? "td-up" : "td-dn"}">${r.over > 0 ? "+" : ""}${r.over}</span>`,
-    esc(r.tendency || ""), money(r.pay), r.through ?? "",
+    esc(r.tendency || ""), cdMoney(r.pay), r.through ?? "",
     `<span class="dk-spark">${(r.by_year || []).slice(-6).map(([y, p]) => `<i class="${dkTone(p)}" style="height:${Math.max(4, p)}%" title="${y}: ${p}"></i>`).join("")}</span>`,
   ]);
   const head = ["Coach", "Team", "Since", "This season", "3 seasons", "Career", "Talent rank", "Unit rank", "Over talent", "Tendency", "Pay", "Through", "By season"];
@@ -401,8 +401,7 @@ function mdTeam(x) {
     const W = 520, H = 220, pad = 28;
     const px = (v) => pad + ((v - lo) / Math.max(1, hi - lo)) * (W - 2 * pad);
     const py = (s) => H - pad - s * (H - 2 * pad);
-    const dots = S.dots.map((d) => `<circle cx="${px(d.money).toFixed(1)}" cy="${py(d.share).toFixed(1)}" r="${d.mine ? 6 : 4}" class="${d.mine ? "mine" : ""}"><title>${esc(d.team ? d.team.name : "")}: ${esc((d.money / 1e6).toFixed(1))}M, ${(100 * d.share).toFixed(0)}% wins</title></circle>`).join("");
-    const fm = (v) => `$${(v / 1e6).toFixed(v >= 1e7 ? 0 : 1)}M`;
+    const dots = S.dots.map((d) => `<circle cx="${px(d.money).toFixed(1)}" cy="${py(d.share).toFixed(1)}" r="${d.mine ? 6 : 4}" class="${d.mine ? "mine" : ""}"><title>${esc(d.team ? d.team.name : "")}: ${esc(money(d.money))}, ${(100 * d.share).toFixed(0)}% wins</title></circle>`).join("");
     scatter = tdPanel(`${college ? "Collective money" : "Player cash"} against wins, ${S.years[0]}-${S.years[S.years.length - 1]}`, `<svg class="dk-scatter" viewBox="0 0 ${W} ${H}" role="img"><line x1="${pad}" y1="${H - pad}" x2="${W - pad}" y2="${H - pad}"/><line x1="${pad}" y1="${pad}" x2="${pad}" y2="${H - pad}"/><text x="${pad}" y="${H - 8}">${fm(lo)}</text><text x="${W - pad}" y="${H - 8}" text-anchor="end">${fm(hi)}</text><text x="4" y="${pad}">100%</text><text x="4" y="${H - pad}">0%</text>${dots}</svg><p class="muted small">Each dot a team: its money a year against its share of games won${S.r != null ? `; correlation ${S.r}` : ""}.</p>`);
   }
   const V = x.value;
@@ -413,7 +412,7 @@ function mdTeam(x) {
 
 function mdHs(x) {
   const tiles = `<div class="st-tiles dk-st">${x.tiles.map((t) => `<div><small>${esc(t.label)}</small><b>${esc(String(t.value))}</b><small>${esc(t.sub)}</small></div>`).join("")}</div>`;
-  const usd = (v) => (v ? `$${Math.round(v).toLocaleString("en-US")}` : "–");
+  const usd = (v) => (v ? moneyFull(v) : "–");
   const part = (inc) => dkTable([inc ? "Money in" : "Money out", "Budget", "So far", `Rank of ${x.of}`], x.lines.filter((l) => l.income === inc).map((l) => [esc(l.name), usd(l.budget), `<b>${usd(l.books)}</b>`, l.rank ?? "–"]));
   return `${tiles}<div class="dk-grid">${tdPanel("Money in", part(true))}${tdPanel("Money out", part(false))}</div><p class="muted small">Ranked among ${esc(x.among)}'s schools by budget.</p>`;
 }

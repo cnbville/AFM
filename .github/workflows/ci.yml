@@ -246,6 +246,16 @@ jobs:
         run: |
           python3 .github/scripts/test_one_date_helper.py
           python3 .github/scripts/one_date_helper.py
+      # Every number and every sum of money on the screens comes from
+      # app/ui/numbers.js, in the game's one family of forms ("1,250",
+      # "$450K", "$12.5M"): no toLocaleString, no money or K/M/B of a
+      # screen's own (UI lane L6: 24 toLocaleString() calls in the computer's
+      # own format and eight money helpers, so one screen read "1.250" and
+      # the next "1,250").
+      - name: Every number comes from the one helper
+        run: |
+          python3 .github/scripts/test_one_number_helper.py
+          python3 .github/scripts/one_number_helper.py
       # Our marks for a value nobody has agreed yet ("proposed, not
       # confirmed", "Claude's pick", "Cain's to change") stay in comments and
       # the docs: none in a screen's text or in a string the game's Rust can

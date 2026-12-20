@@ -69,7 +69,7 @@ function hnBank(x, y) {
     return hnPanel("What you bank", "money and a place, kept for him", nil + hold);
   }
   if (x.seat === "nfl") {
-    const pts = (v) => (v == null ? "-" : Math.round(v).toLocaleString());
+    const pts = (v) => (v == null ? "-" : numText(v));
     return hnPanel("What you bank", `the ${b.draft} draft, on your GM's chart`, `<div class="hn-kv"><span>His place</span><span>${b.rank ? `No. ${b.rank} on the public's board` : "Not in the public's top 50"}</span>
       <span>Your first pick</span><span>${b.first ? `No. ${b.first}${b.projected ? " <small class=\"hn-dim\">on the standings so far</small>" : ""}` : "The order isn't set yet"}</span>
       <span>To be sure of him</span><span>${b.gap == null ? "-" : b.gap > 0 ? `${pts(b.gap)} points over your first pick` : "Your pick comes before his place"}</span>

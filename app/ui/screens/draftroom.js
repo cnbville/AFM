@@ -30,7 +30,6 @@ async function drBody(id) {
 const drOrd = (n) => { const s = ["th", "st", "nd", "rd"], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
 const drPct = (v) => (v == null ? "–" : Math.round(v) + "%");
 const drShort = (t) => esc(String((t && t.name) || "").split(" ").slice(-1)[0]);
-const drNum = (v) => Math.round(v).toLocaleString("en-US");
 
 CRUMBS.draftoutlook = "Draft outlook";
 CRUMBS.warroom = "Draft room";
@@ -198,7 +197,7 @@ function drCalls(w, dr) {
   const calls = dr.calls.map((c) => {
     const o = w.offers[c.k];
     const tot = c.give + c.get || 1;
-    return `<div class="dr-call"><div class="dr-call-h">${mark(c.from, 26)}<b>${esc(c.from.name)}, from ${c.their_pick}</b><span class="${c.get >= c.give ? "gold" : "dr-dim"}">${drNum(c.give)} for ${drNum(c.get)}</span></div>
+    return `<div class="dr-call"><div class="dr-call-h">${mark(c.from, 26)}<b>${esc(c.from.name)}, from ${c.their_pick}</b><span class="${c.get >= c.give ? "gold" : "dr-dim"}">${numText(c.give)} for ${numText(c.get)}</span></div>
       <span class="dr-dim">Our ${w.next} for ${o ? o.gets.map(esc).join(" and ") : "their pick"}</span>
       <span class="dr-split"><i style="width:${((c.give / tot) * 100).toFixed(1)}%"></i><i class="get" style="width:${((c.get / tot) * 100).toFixed(1)}%"></i></span>
       <p class="dr-note"><b>${esc(c.line.who)}:</b> ${esc(c.line.says)}</p>
