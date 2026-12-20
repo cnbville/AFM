@@ -30,8 +30,9 @@ use crate::{Game, Reply};
 #[cfg(test)]
 mod ledger_tests;
 
-const COMMANDS: [&str; 46] = [
+const COMMANDS: [&str; 47] = [
     "people_agenda",
+    "people_call_family",
     "people_sitdown",
     "people_reference",
     "people_expect",
@@ -259,6 +260,13 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
                 Some(picks) => json!({ "asks_first": false, "picks": picks }),
                 None => json!({ "asks_first": true, "picks": [] }),
             })
+        })(),
+        // Call his family back about his playing time, from "Asking for
+        // you" (`coming::call_family`).
+        "people_call_family" => (|| {
+            let id = num(args, "id")? as u32;
+            let sid = folk::persona::coming::call_family(w, id)?;
+            Ok(json!({ "scene": sid }))
         })(),
         "people_talk" => (|| {
             let id = num(args, "id")? as u32;
