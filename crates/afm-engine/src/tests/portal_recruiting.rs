@@ -540,3 +540,54 @@ fn a_transfer_doubts_your_promise_for_a_reason_he_can_see() {
         assert!(said.ends_with(&format!("You don't fully believe it yet: {why}")), "{said}");
     }
 }
+
+/// A transfer nobody else is after weighs your money against waiting in
+/// the portal for another offer (recruit negotiation, gap 1): at what a
+/// school of your level usually offers a man like him there he leads by
+/// the old fixed amount, more money leads by more and enough of it commits
+/// him, and a sole offer is never a lowball. Before, the lead was the fixed
+/// amount whatever you put in.
+#[test]
+fn a_transfer_nobody_else_wants_weighs_your_money_against_waiting() {
+    use crate::world::folk::persona::Them;
+    use crate::world::folk::persona::talk::DEALS;
+    use crate::world::folk::persona::terms::{Give, Offer, Valuing, Weighed};
+    use crate::world::front_office::offer_read;
+    let (mut w, mine, _) = entrant();
+    w.programs[mine].collective.budget = 50_000_000.0;
+    // Entrants nobody else calls: one-star backups.
+    let mut alone = None;
+    for _ in 0..60 {
+        let i = enter(&mut w, mine, false);
+        w.people[i].stars = 1;
+        w.people[i].camp_stars = 1;
+        let id = w.people[i].player.id;
+        if desk::portal_offer(&mut w, id, None, None).is_err() {
+            continue;
+        }
+        if offer_read::read(&w, i, mine, None, 0.0).is_some_and(|r| r.next.is_none()) {
+            alone = Some(i);
+            break;
+        }
+    }
+    let i = alone.expect("a one-star backup nobody else calls");
+    let id = w.people[i].player.id;
+    let read = |m: f64| offer_read::read(&w, i, mine, Some(m), 0.0).unwrap();
+    let (s, c) = recruiting::portal_usual(&w, mine, i);
+    let usual = s + c;
+    assert!(usual > 0.0, "your school would usually pay him something");
+    let at_usual = read(usual).lead;
+    assert!((at_usual - portal::ALONE).abs() < 1e-6, "at the usual money, the old lead: {at_usual}");
+    assert!(read(0.0).lead < at_usual, "no money leads by less than the usual");
+    assert!(read(4.0 * usual).lead > at_usual, "more money leads by more");
+    let top =
+        crate::world::ncaa::position_nil_max(w.people[i].player.position).min(desk::budget(&w, mine).left.max(0.0));
+    let commits = read(top).commits();
+    let wd = DEALS.weigh(&w, Them::Player(id), &Offer { gives: vec![Give::Money(1_000.0)], ..Offer::default() });
+    assert_ne!(wd, Weighed::Lowball, "a sole offer is never a lowball");
+    if commits {
+        desk::portal_offer(&mut w, id, Some(top), None).unwrap();
+        let t = w.front_office.college.portal.iter().find(|t| t.id == id).unwrap();
+        assert!(t.committed.is_some(), "money he can't get waiting decides him now");
+    }
+}

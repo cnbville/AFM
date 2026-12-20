@@ -35,7 +35,8 @@ const FEEL_SD: f64 = 0.035;
 const BAR: f64 = 0.06;
 
 /// With nobody else after him, he weighs your offer against waiting for
-/// one (proposed, not confirmed).
+/// one: his lead at the money a school of your level usually offers him
+/// (`offer_read`; proposed, not confirmed).
 pub(crate) const ALONE: f64 = 0.08;
 
 /// How a campus felt to him on his visit, in appeal points (his own draw
@@ -307,14 +308,14 @@ pub(crate) fn check(w: &mut World, id: u32) -> Option<String> {
         return None;
     }
     let reasons = rec::portal_reasons(w, i);
-    let race: Vec<(usize, f64)> = reasons.iter().map(|r| (r.program, r.total)).collect();
     // Where you stand, kept for the why if he picks someone else.
     let kept = stand_of(&reasons, j, w.today);
     if let Some(t) = target_mut(w, id) {
         t.stand = kept;
     }
-    let l = lead(&race, j, ALONE)?;
-    if l < bar(w, i) {
+    // The one read of where your offer stands (`offer_read`): alone, your
+    // money against his wait for another offer.
+    if !super::offer_read::read(w, i, j, None, 0.0)?.commits() {
         return None;
     }
     let today = w.today;
@@ -362,8 +363,7 @@ pub(crate) fn ready(w: &World, id: u32) -> bool {
     if t.offered.is_none() || t.committed.is_some() || !shopping(w, i) {
         return false;
     }
-    let race: Vec<(usize, f64)> = rec::portal_reasons(w, i).iter().map(|r| (r.program, r.total)).collect();
-    lead(&race, j, ALONE).is_some_and(|l| l >= bar(w, i))
+    super::offer_read::read(w, i, j, None, 0.0).is_some_and(|r| r.commits())
 }
 
 /// Each morning at the desk: the day's visits, then anyone your offer now
@@ -667,8 +667,21 @@ pub(crate) fn case_now(t: &super::college::PortalTarget) -> crate::world::folk::
 pub(crate) fn effort(t: &super::college::PortalTarget, raised: f64) -> f64 {
     let talks: f64 =
         if t.case.is_empty() { t.talks.iter().map(|x| x.lean as f64).sum() } else { t.case.total() as f64 };
-    let visit = t.feel.map_or(0.0, |f| VISIT_PULL * raised + f as f64);
-    talks + visit
+    talks + visit_of(t, raised)
+}
+
+/// Your official visit's pull with him as `effort` counts it: the visit's
+/// own pull, hosted better by `raised`, and how your campus felt to him.
+fn visit_of(t: &super::college::PortalTarget, raised: f64) -> f64 {
+    t.feel.map_or(0.0, |f| VISIT_PULL * raised + f as f64)
+}
+
+/// [`visit_of`] for an entrant you're after (0 with no visit taken): what
+/// your visit adds to your offer, for the read of his wait (`offer_read`).
+pub(crate) fn visit_pull(w: &World, id: u32) -> f64 {
+    let Some(j) = program(w) else { return 0.0 };
+    let raised = 1.0 + crate::world::folk::staffing::recruit_bonus(w, j);
+    w.front_office.college.portal.iter().find(|t| t.id == id && !t.settled).map_or(0.0, |t| visit_of(t, raised))
 }
 
 /// Whether your official visit with him happened.

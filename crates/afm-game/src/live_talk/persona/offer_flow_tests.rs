@@ -5,7 +5,11 @@
 //! below it; stopping short ends warmly and costs nothing; a raise while
 //! his family decides replaces the first number; a rival who moves is a
 //! call before their answer; a sole offer is never a lowball; a bare
-//! "commit" with no offer out lists what he'd need.
+//! "commit" with no offer out lists what he'd need. The gaps after it: a
+//! transfer nobody else wants weighs your money (an engine test), his
+//! brother's offer is on his path before money, a number past your budget
+//! is named but never on the table, and once he commits no visit stands
+//! between you.
 
 use std::sync::Arc;
 
@@ -217,6 +221,12 @@ fn his_number_in_a_talk_commits_him_on_your_confirm() {
     let (mut g, f, sid) = talk_with(w, mine, i, Kind::HomeVisit, "nego-commit");
     let v = say(&mut g, &f, sid, "We can do it.", ear(vec![offer_act(n.commit)], vec![]));
     assert!(voice_card(&f).contains("he'd commit to you today"), "{}", voice_card(&f));
+    // Gap 4: nothing else stands between you, a visit least of all.
+    let card = voice_card(&f);
+    assert!(
+        card.contains("nothing else stands between you") || card.contains("not after his official visit"),
+        "{card}"
+    );
     let c = v["confirm"].as_array().and_then(|c| c.first()).cloned().expect("the offer waits on your confirm");
     assert!(c["stand"]["words"].as_str().is_some_and(|x| x.starts_with("There")), "{c}");
     let r = ok(&mut g, c["cmd"].as_str().unwrap(), c["args"].clone());
@@ -356,4 +366,127 @@ fn a_bare_commit_with_no_offer_lists_what_he_needs() {
     assert_eq!(wl, Willing::No);
     assert!(words.starts_with("He'd need your offer before he could commit."), "{words}");
     assert!(words.len() > "He'd need your offer before he could commit.".len(), "and what else: {words}");
+}
+
+/// Recruit `i`'s brother as the world keeps one (`ties::Kind::Family`): a
+/// younger kid in the world's high schools, good enough for an offer at
+/// your level (three stars). His id.
+fn brother_of(w: &mut World, i: usize) -> u32 {
+    use afm_engine::world::folk::ties::{Kind as TieKind, Tie, Ties};
+    let year = w.people[i].class_of;
+    if !w.people.iter().any(|p| p.stage == Stage::HighSchool && p.class_of == year + 1) {
+        w.add_class_aged(16);
+    }
+    let k = (0..w.people.len())
+        .find(|&k| k != i && w.people[k].stage == Stage::HighSchool && w.people[k].class_of == year + 1)
+        .expect("a junior");
+    w.people[k].stars = 3;
+    w.people[k].camp_stars = 3;
+    let (a, b) = (w.people[i].player.id, w.people[k].player.id);
+    let mut list = w.folk.ties.list.clone();
+    list.push(Tie { a, b, kind: TieKind::Family, strength: 90, since: w.year as i16, together: false });
+    let mut ties = Ties::default();
+    ties.list = list;
+    ties.drawn = w.folk.ties.drawn;
+    w.folk.ties = ties;
+    b
+}
+
+/// Gap 2: a kid with a brother good enough for your offer names the
+/// brother's offer in what would get him there, before money, so he asks
+/// for less money with it; a yes to it puts the brother's offer on the
+/// table and your confirm offers him.
+#[test]
+fn a_brothers_offer_is_on_his_path_before_money() {
+    let (mut w, mine) = world();
+    let found = candidates(&mut w, mine, Some(Decider::Himself));
+    // Each senior with a brother: the brother's offer is on his path, or
+    // the figure he'd name anyway already covers it (then he doesn't ask).
+    let mut on_path = None;
+    for &(i, n) in &found {
+        let him = Them::Player(w.people[i].player.id);
+        let short = money(n.lead);
+        let before = deals::commit_path(&w, him, &short).expect("a path");
+        assert_eq!(before.family, None, "no brother, no family offer");
+        let b = brother_of(&mut w, i);
+        assert_eq!(deals::family_to_offer(&w, i, mine), Some(b), "his brother is good enough for your offer");
+        let after = deals::commit_path(&w, him, &short).expect("a path");
+        if let (Some(x), Some(y)) = (after.money, before.money) {
+            assert!(x <= y, "with his brother's offer he needs no more money: {x} {y}");
+        }
+        assert!(after.family.is_none() || after.family == Some(b), "{after:?}");
+        if after.family == Some(b) {
+            on_path = Some((i, n, b));
+            break;
+        }
+    }
+    println!("seniors weighed: {}", found.len());
+    let Some((i, n, b)) = on_path else {
+        panic!("a senior whose brother's offer is on his path, of {}", found.len());
+    };
+    // On the talk: he names his brother, and a yes to it offers him.
+    let name = {
+        let k = afm_engine::world::folk::person(&w, b).unwrap();
+        w.people[k].name.clone()
+    };
+    let (mut g, f, sid) = talk_with(w, mine, i, Kind::RecruitCall, "nego-brother");
+    say(&mut g, &f, sid, "Here's our offer.", ear(vec![offer_act(n.lead)], vec![]));
+    let mut named = false;
+    for _ in 0..3 {
+        say(&mut g, &f, sid, "So will you commit?", ear(vec![act("request", "commit", "", "")], vec![]));
+        if voice_card(&f).contains(&name) {
+            named = true;
+            break;
+        }
+    }
+    assert!(named, "he names his brother: {}", voice_card(&f));
+    let v = say(&mut g, &f, sid, "Okay, we'll do that.", ear(vec![act("answer", "accept", "", "")], vec![]));
+    let c = v["confirm"].as_array().and_then(|c| c.first()).cloned().expect("a yes to what he named");
+    ok(&mut g, c["cmd"].as_str().unwrap(), c["args"].clone());
+    let w = g.world.as_ref().unwrap();
+    let k = afm_engine::world::folk::person(w, b).unwrap();
+    assert!(w.people[k].cal.offers.contains(&mine), "your confirm offered his brother: {c}");
+}
+
+/// Gap 3: his number past what's left in your NIL budget is named as his,
+/// marked past it, said plainly in your staff's note and never put on the
+/// table as his counter.
+#[test]
+fn a_number_past_your_budget_is_named_but_not_on_the_table() {
+    let (mut w, mine) = world();
+    let found = candidates(&mut w, mine, Some(Decider::Himself));
+    let Some(&(i, n)) = found.first() else {
+        println!("no senior who decides himself money can win in this world");
+        return;
+    };
+    let id = w.people[i].player.id;
+    let him = Them::Player(id);
+    // Leave about a quarter of his number in your budget.
+    let target = 0.25 * n.commit;
+    for _ in 0..4 {
+        let over = fc::budget(&w, mine).left - target;
+        let c = &mut w.programs[mine].collective;
+        c.budget = (c.budget - over).max(0.0);
+        if c.school > 0.0 {
+            c.school = (c.school - over).max(0.0);
+        }
+    }
+    let room = fc::money_room(&w, id).expect("a budget");
+    assert!(room < 0.5 * n.commit, "room {room} against {n:?}");
+    let path = deals::commit_path(&w, him, &Offer::default()).expect("a path");
+    assert!(path.past_budget, "{path:?}");
+    assert!(path.money.is_some_and(|m| m > room), "his number is his own: {path:?}");
+    let (mut g, f, sid) = talk_with(w, mine, i, Kind::RecruitCall, "nego-budget");
+    let mut noted = false;
+    for _ in 0..3 {
+        let v = say(&mut g, &f, sid, "So will you commit?", ear(vec![act("request", "commit", "", "")], vec![]));
+        if v.to_string().contains("past the") {
+            noted = true;
+            break;
+        }
+    }
+    assert!(noted, "your staff says it's past your budget");
+    let v = say(&mut g, &f, sid, "Okay, we'll do that.", ear(vec![act("answer", "accept", "", "")], vec![]));
+    let money_on = v["confirm"].as_array().is_some_and(|c| c.iter().any(|c| c["text"].to_string().contains("a year")));
+    assert!(!money_on, "no figure you can't pay goes on the table: {v}");
 }

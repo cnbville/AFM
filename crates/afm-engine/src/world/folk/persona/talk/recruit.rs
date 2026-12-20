@@ -805,6 +805,12 @@ pub fn path_words(w: &World, s: &Scene, x: &With, o: &Offer, asked: bool) -> Vec
     if path.role {
         out.push("He'd want to know he gets a real chance to play early.".into());
     }
+    if let Some(b) = path.family.and_then(|b| folk::person(w, b)) {
+        out.push(format!(
+            "Family matters most to him: he'd want {}, family of his, offered a scholarship too.",
+            w.people[b].name
+        ));
+    }
     if path.money_short {
         match path.money {
             Some(m) if level >= 1 => out.push(format!(
@@ -839,11 +845,59 @@ fn path_counter(w: &World, s: &Scene, x: &With, o: &Offer) -> Option<Counter> {
         c.gives.push(Give::Role(1));
         c.asks.push(Give::Role(1).words());
     }
-    if let Some(m) = path.money.filter(|_| level >= 1) {
+    if let Some(b) = path.family
+        && let Some(k) = folk::person(w, b)
+    {
+        c.gives.push(Give::Scholarship(Some(b)));
+        c.asks.push(format!("a scholarship offer for {}", w.people[k].name));
+    }
+    // A figure past your budget is his to name, never yours on the table.
+    if let Some(m) = path.money.filter(|_| level >= 1 && !path.past_budget) {
         c.gives.push(Give::Money(m));
         c.asks.push(format!("{} a year in NIL", super::super::terms::money_words(m)));
     }
     (!c.gives.is_empty()).then_some(c)
+}
+
+/// Your staff's note when the figure he named is past what's left in your
+/// NIL budget (gap 3): said plainly, under his line, never his words.
+fn budget_note(w: &World, s: &Scene, x: &With, o: &Offer) -> Option<String> {
+    let path = deals::commit_path(w, Them::Player(x.id), o)?;
+    let m = path.money.filter(|_| path.past_budget && path_level(w, s, x) >= 1)?;
+    let room = front_office::college::money_room(w, x.id).unwrap_or(0.0);
+    Some(format!(
+        "His number, {} a year, is past the {} left in your NIL budget: it isn't yours to offer unless you free money first.",
+        super::super::terms::money_words(m),
+        super::super::terms::money_words(room)
+    ))
+}
+
+/// He commits on this offer: the visit no longer stands between you (gap
+/// 4). Before, the voice still saw "they want to see the campus first"
+/// from earlier in the talk, or an official visit set, and had him say
+/// he'd commit after the visit while the game took his commitment today.
+fn commit_words(w: &World, x: &With) -> String {
+    let base = "That's what he needed, nothing more: on that offer he'd commit to you today, once you confirm it, and he tells you so now.";
+    use front_office::college::{VisitKind, VisitState};
+    let desk = &w.front_office.college;
+    let set = if x.transfer {
+        desk.portal
+            .iter()
+            .filter(|t| t.id == x.id && !t.settled)
+            .flat_map(|t| t.visits.iter())
+            .any(|v| v.kind == VisitKind::Official && v.state == VisitState::Set)
+    } else {
+        desk.visits
+            .iter()
+            .any(|v| v.id == x.id && v.kind == VisitKind::Official && v.state == VisitState::Set && v.date >= w.today)
+    };
+    if set {
+        format!(
+            "{base} He commits now, not after his official visit: the visit can still go ahead as a committed player's."
+        )
+    } else {
+        format!("{base} He doesn't need a visit or more time first: nothing else stands between you.")
+    }
 }
 
 /// Whether a recruit is committed to your program now.
@@ -1071,14 +1125,17 @@ pub fn turn(w: &World, s: &Scene, reading: &Reading, t: &mut Turn) {
                     t.say.released.remove(k);
                 }
             }
-            t.say.released.push("That's what he needed, nothing more: on that offer he'd commit to you today, once you confirm it, and he tells you so now.".into());
+            t.say.released.push(commit_words(w, &x));
         } else if !asked {
             t.say.released.extend(path_words(w, s, &x, &o, false));
             t.path_told = true;
             if t.counter.is_none() {
                 t.counter = path_counter(w, s, &x, &o);
             }
+            t.notes.extend(budget_note(w, s, &x, &o));
         }
+    } else if asked || asks_path {
+        t.notes.extend(budget_note(w, s, &x, &standing_offer(w, &x)));
     }
     t.path_told |= asked;
     for act in &reading.acts {

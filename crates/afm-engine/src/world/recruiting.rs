@@ -10368,13 +10368,53 @@ fn finalist_visits(
             break;
         }
         let (j, _, nil, role, ..) = ranked[k];
-        let before = yours.filter(|y| y.0 == j).map(|y| y.1);
-        ranked[k].1 += fo::portal::VISIT_PULL
-            + fo::portal::feel(w, i, j, e.entered)
-            + super::folk::dialogue::staff_campus(w, i, j, role, nil, before.as_ref());
+        ranked[k].1 += finalist_lift(w, i, j, e, role, nil, yours);
         hosts.push((j, days[n]));
     }
     hosts
+}
+
+/// What a finalist's campus visit adds to what program `j` means to him:
+/// the visit's pull, how the campus felt and the staff's sit-down that ends
+/// it (your case with him when `j` is yours).
+fn finalist_lift(
+    w: &World,
+    i: usize,
+    j: usize,
+    e: &super::PortalEntry,
+    role: PlayingTime,
+    nil: f64,
+    yours: Option<(usize, super::folk::case::Case)>,
+) -> f64 {
+    let before = yours.filter(|y| y.0 == j).map(|y| y.1);
+    fo::portal::VISIT_PULL
+        + fo::portal::feel(w, i, j, e.entered)
+        + super::folk::dialogue::staff_campus(w, i, j, role, nil, before.as_ref())
+}
+
+/// What waiting in the portal for another offer is worth to a transfer
+/// with only program `j` after him (recruit negotiation, gap 1): what `j`
+/// would mean to him at the money a school of its level usually offers a
+/// man like him there (`portal_usual`), less the campus visit he took with
+/// it (the visit is `j`'s, not his wait's), as a recruit's wait is read
+/// against `usual_nil_offer`. None when `j` isn't in his race.
+pub(crate) fn portal_wait(w: &World, i: usize, j: usize) -> Option<f64> {
+    let (school, coll) = portal_usual(w, j, i);
+    let usual = (school + coll) * rich(j);
+    let (ranked, hosts) = portal_ranked_hosts(w, i, Some((j, usual)));
+    let r = ranked.iter().find(|r| r.0 == j)?;
+    let mut wait = r.1;
+    let p = &w.people[i];
+    if hosts.iter().any(|h| h.0 == j)
+        && let Some(e) = p.cal.portal
+    {
+        let pwant = fo::college::portal_wants(w);
+        wait -= finalist_lift(w, i, j, &e, r.3, r.2, your_case(pwant.as_ref(), p.player.id));
+    }
+    if fo::program(w) == Some(j) {
+        wait -= fo::portal::visit_pull(w, p.player.id);
+    }
+    Some(wait)
 }
 
 /// Your program and your case with an entrant you called, for the sit-down
