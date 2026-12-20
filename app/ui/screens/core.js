@@ -701,7 +701,7 @@ async function bigFill(key) {
   if (total > end) html += `<tr class="spacer" style="height:${(total - end) * rowH}px"><td colspan="${cols.length}"></td></tr>`;
   box.querySelector("tbody").innerHTML = total ? html : `<tr class="st-empty"><td colspan="${cols.length}">${stEmpty("", esc(B.empty || "Nothing matches."))}</td></tr>`;
   const foot = document.querySelector(`[data-bigfoot="${key}"]`);
-  if (foot) foot.textContent = total ? `${total.toLocaleString()} row${total === 1 ? "" : "s"} · the game sorts them all` : "";
+  if (foot) foot.textContent = total ? `${numText(total)} row${total === 1 ? "" : "s"} · the game sorts them all` : "";
 }
 function bigWire() {
   for (const part of document.querySelectorAll("[data-big]")) {
@@ -2270,7 +2270,7 @@ function readCard(p) {
   const truth = t ? `<div class="rc-tier truth-only" title="His true overall at ${esc(p.pos)} today, and his potential: his overall there if every skill reached its ceiling (sandbox)">${Math.round(t.ovr)} now, potential ${rnum(Math.round(t.pot))}</div>` : "";
   return `<div class="readcard"><div class="rc-top"><div><div class="st-label">${esc(label)}</div><div class="rc-tier${t ? " truth-hide" : ""}">${pot ? esc(pot.tier) : p.ovr ? "Rated, not projected" : "Not scouted"}</div>${truth}</div>${standing(p.level_rating, p.id, { big: true })}</div>
     ${pot ? `<p class="sub">${mine ? "You're" : "Staff"} ${esc(words(pot.sure))}.${pot.hints && pot.hints.length ? " " + pot.hints.map(esc).join(". ") + "." : ""}${staffLine}</p>` : `<p class="sub">${p.ovr ? "Your staff rates what he is now; nobody has projected what he could become." : "Nobody on your staff has seen him. Only his measurables and public profile are known."}</p>`}
-    <div class="kv"><dt>Rating now</dt><dd>${range(p.ovr, who.toLowerCase(), { p: p.id, k: "ovr" })}</dd><dt>Your own read</dt><dd>${yourRange(p.yours, p.yours_looks, { p: p.id, k: "ovr" })}</dd><dt>Mood</dt><dd>${esc(p.mood)}</dd><dt>Status</dt><dd>${esc(p.status || "Available")}</dd>${p.born ? `<dt>Born</dt><dd>${esc(p.born)} <small class="sub">(${p.age})</small></dd>` : ""}${p.on_camera ? `<dt>On camera</dt><dd>${esc(p.on_camera)}</dd>` : ""}${p.followers ? `<dt>Followers</dt><dd>${fans(p.followers)}</dd>` : ""}${p.hs_nil ? hsNil(p.hs_nil) : p.brand ? `<dt>Ads and deals</dt><dd>${money(p.brand)} <small class="sub">a year, reported</small></dd>` : ""}</div></div>`;
+    <div class="kv"><dt>Rating now</dt><dd>${range(p.ovr, who.toLowerCase(), { p: p.id, k: "ovr" })}</dd><dt>Your own read</dt><dd>${yourRange(p.yours, p.yours_looks, { p: p.id, k: "ovr" })}</dd><dt>Mood</dt><dd>${esc(p.mood)}</dd><dt>Status</dt><dd>${esc(p.status || "Available")}</dd>${p.born ? `<dt>Born</dt><dd>${esc(p.born)} <small class="sub">(${p.age})</small></dd>` : ""}${p.on_camera ? `<dt>On camera</dt><dd>${esc(p.on_camera)}</dd>` : ""}${p.followers ? `<dt>Followers</dt><dd>${countShort(p.followers)}</dd>` : ""}${p.hs_nil ? hsNil(p.hs_nil) : p.brand ? `<dt>Ads and deals</dt><dd>${money(p.brand)} <small class="sub">a year, reported</small></dd>` : ""}</div></div>`;
 }
 // The truth switch (Cain, 2026-12-13): his size now in the hero becomes
 // his grown size, and the Overview leads with everything hidden about him.
@@ -2314,8 +2314,7 @@ function truthPanel(p) {
 // A high schooler's NIL line (N3): his deals a year and who pays, then his
 // school's state rule, its note on hover.
 function hsNil(n) {
-  const usd = (v) => (v >= 1e4 ? money(v) : "$" + Math.round(v).toLocaleString());
-  const deals = n.money ? `${usd(n.money)} <small class="sub">a year, reported · ${esc(n.kinds)}</small>` : `<span class="muted">${n.open ? "No deals" : "None"}</span>`;
+  const deals = n.money ? `${money(n.money)} <small class="sub">a year, reported · ${esc(n.kinds)}</small>` : `<span class="muted">${n.open ? "No deals" : "None"}</span>`;
   return `<dt>NIL deals</dt><dd>${deals}<br><small class="sub" title="${esc(n.note)}">${esc(n.rule)}</small></dd>`;
 }
 // His next five seasons (the truth switch, Cain 2026-12-13): about 200
@@ -2342,7 +2341,6 @@ function forecastPanel(p) {
   const rows = f.seasons.map((x) => ({ ...x, cls: x.gone ? "muted" : "" }));
   return `<div class="panel truth-only">${head}${table("pfore", cols, rows, { sort: null, tools: false, moves: false })}<p class="sub">Now ${f.now.overall} overall. Each copy grows by the role his own rating would earn, not by real snaps. Weekly practice, real injuries and trouble, a move up a level and the teammates and marks around him aren't played forward.</p></div>`;
 }
-const fans = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e4 ? Math.round(n / 1e3) + "k" : n.toLocaleString());
 const PT = {
   Overview: (p) => {
     const last = p.seasons.filter((s) => s.level !== "NFL playoffs").pop();
@@ -2906,7 +2904,7 @@ screens.team = async (a) => {
   const books = pro ? tpNflBooks(t) : t.ref.kind === "college" ? tpCollegeBooks(t) : "";
   const hs = t.ref.kind === "hs";
   return `<div class="hero tp-hero" style="--c1:${t.colors[0]};--c2:${t.colors[1] || t.colors[0]}"><div class="art"></div>${(typeof logoHero === "function" && logoHero(t)) || `<div class="st-outline">${esc(initials(t.name))}</div>`}<div class="copy"><div class="st-label">${esc(level)}</div><h1>${esc(t.name)}</h1>
-    <div class="meta"><span><b>${esc(t.record)}</b> ${esc(t.record_note || "this season")}</span>${t.place ? `<span>${esc(t.place)}</span>` : ""}${t.prestige ? `<span>${esc(t.prestige)}</span>` : ""}${t.coach ? `<span>Head coach ${coachLink(t.coach.id, t.coach.name)}</span>` : ""}${t.stadium ? `<span>${Number(t.stadium).toLocaleString()} seats</span>` : ""}</div>
+    <div class="meta"><span><b>${esc(t.record)}</b> ${esc(t.record_note || "this season")}</span>${t.place ? `<span>${esc(t.place)}</span>` : ""}${t.prestige ? `<span>${esc(t.prestige)}</span>` : ""}${t.coach ? `<span>Head coach ${coachLink(t.coach.id, t.coach.name)}</span>` : ""}${t.stadium ? `<span>${numText(t.stadium)} seats</span>` : ""}</div>
     <div class="st-actions">${logoChange(t)}</div></div></div>
     <div class="pad">${gotoFor("team", a, t)}${tpTiles(t)}<div class="grid2"><div class="col">${hs ? tpHsProspects(t) + tpHsClasses(t) : tpKeys(t)}${tpUnits(t)}${tpComing(t)}${hs ? tpHsRest(t) : ""}<div class="panel"><h2>Lately <small>the last 60 days</small></h2>${news}</div>${leaders}<div class="panel"><h2>Every season</h2>${seasons}</div></div>
     <div class="col">${hs ? tpHsTiles(t) : ""}${tpBars(t)}${hs ? tpHsPlaces(t) + tpHsCoach(t) : books}${tpTable(t)}${rivals}</div></div></div>`;
@@ -3047,7 +3045,7 @@ screens.myplayers = async () => {
 const SCOPES = [["fbs", "FBS"], ["fcs", "FCS"], ["d2", "Division II"], ["d3", "Division III"], ["naia", "NAIA"], ["juco", "Junior college"], ["college", "All college"], ["nfl", "NFL"], ["hs", "High school"]];
 // One position each (Cain 2026-11-14: never lump jobs that differ).
 const POS_GROUPS = ["QB", "RB", "WR", "TE", "OT", "IOL", "EDGE", "DT", "LB", "CB", "S", "K", "P"];
-const fmtCell = (v, d) => (v == null ? "" : typeof v === "number" ? (d ? v.toFixed(d) : Math.round(v).toLocaleString()) : esc(v));
+const fmtCell = (v, d) => (v == null ? "" : typeof v === "number" ? numText(v, d) : esc(v));
 screens.leaders = async (a) => {
   const L = keep("leaders", { per: "total" });
   if (a.sort) { S.keep["sort:leaders"] = { k: a.sort, dir: -1 }; delete a.sort; }

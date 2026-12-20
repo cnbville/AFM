@@ -368,7 +368,7 @@ function lgControls(p, x) {
     return `<div class="lgy-ctl lgy-feed">${e.feeders.map((f) => {
       const left = opts.filter(([k]) => !f[k]);
       return `<div class="lgy-fd"><span><b>${esc(f.name)}</b><small>${esc(f.coach)}</small></span>${left.length ? stMenu(`data-lgchange="lgfeeder" data-name="${esc(f.name)}" aria-label="Give ${esc(f.name)}"`, [["", "Give…"], ...left], "") : '<span class="lgy-good small">All of it</span>'}</div>`;
-    }).join("")}<span class="sub small">The booster club has ${esc(Math.round(e.boosters || 0).toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }))}.</span></div>`;
+    }).join("")}<span class="sub small">The booster club has ${moneyFull(e.boosters || 0)}.</span></div>`;
   }
   return "";
 }

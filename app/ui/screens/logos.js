@@ -152,7 +152,7 @@ CRUMBS.logos_pack = "Logo pack";
 const LGR = { review: null };
 
 const lgMB = (b) => (b >= 1 << 20 ? `${(b / (1 << 20)).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
-const lgPlural = (n, w) => `${n.toLocaleString()} ${w}${n === 1 ? "" : "s"}`;
+const lgPlural = (n, w) => `${numText(n)} ${w}${n === 1 ? "" : "s"}`;
 
 screens.logos = async () => {
   title("Logos");
@@ -164,7 +164,7 @@ screens.logos = async () => {
     ? st.packs.map((p) => `<div class="lgo-pack">
         <div class="lgo-stack">${p.sample.map((id) => logoImg({ id })).join("")}</div>
         <div class="lgo-pack-copy"><b>${esc(p.name)}</b><small>Installed ${esc(p.installed)} · ${lgPlural(p.pictures, "picture")} · ${lgMB(p.bytes)}</small>
-          <div class="lgo-cells"><div><span class="st-label">Teams</span><b>${p.teams.toLocaleString()}</b></div><div><span class="st-label">Competitions</span><b>${p.comps}</b></div></div></div>
+          <div class="lgo-cells"><div><span class="st-label">Teams</span><b>${numText(p.teams)}</b></div><div><span class="st-label">Competitions</span><b>${p.comps}</b></div></div></div>
         <div class="lgo-pack-acts"><button class="st-btn small" data-lgact="check" data-pack="${esc(p.id)}">Check matches</button><button class="st-btn small ghost" data-lgact="remove" data-pack="${esc(p.id)}" data-name="${esc(p.name)}">Remove</button></div>
       </div>`).join("")
     : stEmpty("", "No logo pack yet.", "Every team shows its drawn mark until you install one.");
@@ -208,7 +208,7 @@ function lgReviewHtml() {
         .join("")}`)}${rows.length > shown.length ? `<button class="st-btn small" data-lgact="more">Show ${Math.min(200, rows.length - shown.length)} more of ${rows.length - shown.length}</button>` : ""}`
     : stEmpty("", "Nothing here.");
   return `<div class="pad lgo">${pageHead({ kicker: "Settings · Logos · install", title: esc(R.name), sub: `${lgPlural(R.rows.length, "picture")} found. Nothing is kept until you press "Use these logos".${R.notes.length ? " " + esc(R.notes.join(". ")) + "." : ""}` })}
-    <div class="lgo-sum"><div><span class="st-label">Teams</span><b>${teams.toLocaleString()}</b></div><div><span class="st-label">Unsure</span><b>${n("unsure")}</b></div><div><span class="st-label">No match</span><b>${n("none")}</b></div><div><span class="st-label">Spare</span><b>${n("spare")}</b><small>other pictures of a team that has one</small></div></div>
+    <div class="lgo-sum"><div><span class="st-label">Teams</span><b>${numText(teams)}</b></div><div><span class="st-label">Unsure</span><b>${n("unsure")}</b></div><div><span class="st-label">No match</span><b>${n("none")}</b></div><div><span class="st-label">Spare</span><b>${n("spare")}</b><small>other pictures of a team that has one</small></div></div>
     ${stTabs('class="lgo-tabrow" aria-label="Logos"', LGR_TABS.map(([k, t]) => [k, t, { badge: n(k) }]), R.tab, (k) => `data-lgact="tab" data-tab="${k}"`)}
     ${body}
     <div class="lgo-foot"><button class="st-btn primary" data-lgact="apply">Use these logos</button><button class="st-btn ghost" data-lgact="cancel">Cancel</button><span class="muted">Remove takes a whole pack out again.</span></div></div>`;

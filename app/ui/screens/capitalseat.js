@@ -51,8 +51,8 @@ function cpsBond(x) {
   const b = x.bond;
   const day = dateText(b.day_iso);
   const what = b.package === "new"
-    ? `A new stadium for ${b.seats.toLocaleString("en-US")}, with a turf field and a field house under the stands.`
-    : `New stands, lights and a new turf field, for about ${b.seats.toLocaleString("en-US")}.`;
+    ? `A new stadium for ${numText(b.seats)}, with a turf field and a field house under the stands.`
+    : `New stands, lights and a new turf field, for about ${numText(b.seats)}.`;
   const shared = b.shared_with.length ? ` Both schools would play there: you and ${cpsList(b.shared_with)}.` : "";
   const top = `<div><div class="cps-k">${b.yes != null ? "The vote" : "Bond night"} · ${esc(day)} · ${esc(x.town)}</div><h2>${esc(capCap(b.name))}</h2><p class="cps-dim">${esc(what)}${esc(shared)}</p></div>`;
   if (b.yes != null) {

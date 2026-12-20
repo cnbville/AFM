@@ -37,7 +37,6 @@ const soPct = (v) => (v == null ? "" : String(v.toFixed(3)).replace(/^0/, ""));
 const soPlural = (n, one, many) => `${n} ${n === 1 ? one : many || one + "s"}`;
 const soEmpty = (t) => stEmpty("", esc(t));
 const soPanel = (h, body, sub) => `<section class="panel"><h2>${h}${sub ? ` <small>${sub}</small>` : ""}</h2>${body}</section>`;
-const soMoney = (n) => (n >= 1e6 ? `$${(n / 1e6).toFixed(n % 1e6 ? 2 : 0)}M` : n >= 1000 ? `$${Math.round(n / 1000)}K` : `$${n}`);
 
 // Each shelf's object, drawn in line (C6).
 const SO_GLYPH = {
@@ -413,14 +412,14 @@ function soHonors(b) {
 
 function soStormings(b) {
   const p = b.policy;
-  const policy = p ? (p.fines ? `<p>The ${esc(p.conference)} fines a school that lets its fans on the field: <b>${soMoney(p.fines[0])}</b> the first time, <b>${soMoney(p.fines[1])}</b> the second, <b>${soMoney(p.fines[2])}</b> after that${p.from ? ` (policy since ${p.from})` : ""}. The home school pays, whoever won.</p>` : `<p>The ${esc(p.conference)} has no storming fine this season.</p>`) : "";
+  const policy = p ? (p.fines ? `<p>The ${esc(p.conference)} fines a school that lets its fans on the field: <b>${money(p.fines[0])}</b> the first time, <b>${money(p.fines[1])}</b> the second, <b>${money(p.fines[2])}</b> after that${p.from ? ` (policy since ${p.from})` : ""}. The home school pays, whoever won.</p>` : `<p>The ${esc(p.conference)} has no storming fine this season.</p>`) : "";
   const rows = b.rows.length
     ? table("sostorm", [
       { k: "date", t: "Date", l: true, v: (s) => s.year },
       { k: "team", t: "Fans of", l: true, f: (s) => soTeam(s.team), v: (s) => s.team.name },
       { k: "opp", t: "Beat", l: true, f: (s) => soTeam(s.opp), v: (s) => s.opp.name },
       { k: "score", t: "Score", f: (s) => `${s.score[0]}-${s.score[1]}`, v: (s) => s.score[0] - s.score[1] },
-      { k: "fine", t: "Fine", f: (s) => (s.fine ? soMoney(s.fine) : '<span class="muted">-</span>') },
+      { k: "fine", t: "Fine", f: (s) => (s.fine ? money(s.fine) : '<span class="muted">-</span>') },
     ], b.rows, { tools: false, pin: 2 })
     : soEmpty("No field stormed yet. It takes an upset at home over a ranked team.");
   return `${policy ? soPanel("The rule", policy) : ""}${soPanel("Fields stormed", rows)}`;
@@ -442,7 +441,7 @@ function soCelebrations(b) {
 }
 
 function soParades(b) {
-  const rows = b.rows.length ? `<div class="items">${b.rows.map((p) => `<div class="item ${p.mine ? "huge" : ""}"><span class="when">${p.year}</span><span>${soTeam(p.team)} <small class="muted">${p.crowd ? `about ${p.crowd.toLocaleString()} on the route` : ""}</small></span></div>`).join("")}</div>` : soEmpty("No parade yet. Win the last game of a season and the city throws one.");
+  const rows = b.rows.length ? `<div class="items">${b.rows.map((p) => `<div class="item ${p.mine ? "huge" : ""}"><span class="when">${p.year}</span><span>${soTeam(p.team)} <small class="muted">${p.crowd ? `about ${numText(p.crowd)} on the route` : ""}</small></span></div>`).join("")}</div>` : soEmpty("No parade yet. Win the last game of a season and the city throws one.");
   const rings = b.rings.length ? `<div class="items">${b.rings.map((r) => `<div class="item"><span class="when">${esc(r.date)}</span><span>${rich(r.text)}</span></div>`).join("")}</div>` : soEmpty("Your rings go here.");
   return `<div class="grid2"><div class="col">${soPanel("Parades", rows)}</div><div class="col">${soPanel("Your rings", rings)}</div></div>`;
 }
