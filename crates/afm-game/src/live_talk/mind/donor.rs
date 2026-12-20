@@ -222,6 +222,10 @@ pub fn picture(w: &World, him: Them, opening: &[String]) -> Picture {
     // Him and the coach: who the coach is, their history, his notes, the
     // words between them and what he decided before.
     let mut btw = vec![format!("The coach: {}.", cards::coach(w))];
+    let style = cards::coach_style(w, him, "you", "have");
+    if !style.is_empty() {
+        btw.push(format!("How the coach talks: {style}."));
+    }
     btw.extend(between::words(w, him));
     let mm = &w.folk.live.persona.minds;
     let mut notes: Vec<_> = mm.notes.iter().filter(|n| n.with == him).collect();

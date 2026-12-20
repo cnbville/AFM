@@ -359,6 +359,7 @@ fn season_terms_read_the_record() {
             points: [pts, 280],
             share: None,
             vacated: 0,
+            post: Default::default(),
         });
     }
     let last = facts::seasons(&w, team, 1).pop().expect("a finished season");

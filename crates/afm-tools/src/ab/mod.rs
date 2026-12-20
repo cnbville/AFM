@@ -285,6 +285,14 @@ impl Part {
 pub enum Knob {
     /// Set a body number or drill.
     Set(Part, f64),
+    /// Set a body number given in the NFL's numbers, read at his own level:
+    /// at the NFL this number; at any other level his level's typical man
+    /// at his position and overall plus as many of that level's spreads as
+    /// the number sits from the NFL's typical (`typ`) in the NFL's spread
+    /// (`spread`). So a 285 lb edge (1.5 spreads over 264) is an FBS edge
+    /// 1.5 spreads over the FBS edges like him, not a 285 lb boy. The
+    /// level's men are the as-recruited pool (`tail_pool`).
+    AtLevel(Part, f64, f64, f64),
     /// Add points to his own rating.
     Rating(Attr, f64),
     /// Set a tendency.
@@ -443,10 +451,21 @@ const TAIL_MISS: f64 = 1.5;
 /// rarely reach, so 91% of FBS heavy edges and every high school group
 /// silently kept the league's own man.
 fn recruit_tail(gp: &GamePlayer, part: Part, high: bool, level: Level) -> Player {
+    let mut pool = tail_pool(gp, part, high, level);
+    pool.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let tail = if high { &pool[TAIL_POOL - TAIL_MEN..] } else { &pool[..TAIL_MEN] };
+    let (_, _, p) = tail.iter().min_by(|a, b| a.1.total_cmp(&b.1)).expect("a tail");
+    finish(p.clone(), gp, level)
+}
+
+/// The as-recruited pool: 42 of the generator's natural men at his
+/// position and level within 1.5 points of his overall, each with his body
+/// number and his miss on the overall. One pool for both groups and for
+/// `Knob::AtLevel`, so the pure arms and the drawn groups read against the
+/// same men. Panics when it can't be filled.
+fn tail_pool(gp: &GamePlayer, part: Part, high: bool, level: Level) -> Vec<(f64, f64, Player)> {
     let target = overall_for(gp.position, &gp.attrs);
     let mut pool: Vec<(f64, f64, Player)> = Vec::new();
-    // One pool for both groups: the low group's men and the high group's
-    // are the two ends of the same 42.
     let seed = 0x0000_7A11;
     draw_men(gp, part, level, seed, &mut |v, miss, p| {
         if miss <= TAIL_MISS {
@@ -463,10 +482,35 @@ fn recruit_tail(gp: &GamePlayer, part: Part, high: bool, level: Level) -> Player
         pool.len(),
         gp.position,
     );
-    pool.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let tail = if high { &pool[TAIL_POOL - TAIL_MEN..] } else { &pool[..TAIL_MEN] };
-    let (_, _, p) = tail.iter().min_by(|a, b| a.1.total_cmp(&b.1)).expect("a tail");
-    finish(p.clone(), gp, level)
+    pool
+}
+
+/// His level's typical man for a body number and its spread (the mean and
+/// standard deviation over his as-recruited pool), kept for each man so an
+/// arm's three values and a grid's nine cells draw his pool once.
+fn level_body(gp: &GamePlayer, part: Part, level: Level) -> (f64, f64) {
+    type Key = (u32, Level, u8, u64);
+    static SEEN: std::sync::OnceLock<std::sync::Mutex<HashMap<Key, (f64, f64)>>> = std::sync::OnceLock::new();
+    let key = (gp.id, level, part as u8, overall_for(gp.position, &gp.attrs).to_bits());
+    let seen = SEEN.get_or_init(Default::default);
+    if let Some(&m) = seen.lock().expect("level body").get(&key) {
+        return m;
+    }
+    let pool = tail_pool(gp, part, false, level);
+    let n = pool.len() as f64;
+    let mean = pool.iter().map(|x| x.0).sum::<f64>() / n;
+    let sd = (pool.iter().map(|x| (x.0 - mean).powi(2)).sum::<f64>() / (n - 1.0)).sqrt();
+    seen.lock().expect("level body").insert(key, (mean, sd));
+    (mean, sd)
+}
+
+/// A number in the NFL's terms read at his level (`Knob::AtLevel`).
+fn at_level(gp: &GamePlayer, part: Part, v: f64, typ: f64, spread: f64, level: Level) -> f64 {
+    if level == Level::NFL {
+        return v;
+    }
+    let (mean, sd) = level_body(gp, part, level);
+    mean + (v - typ) / spread * sd
 }
 
 const DRAW_TRIES: u32 = 40_000;
@@ -568,7 +612,12 @@ fn change(gp: &mut GamePlayer, person: &Player, knobs: &[Knob], level: Level) {
     let mut again = false;
     let mut q = person.clone();
     for k in knobs {
+        let k = &match *k {
+            Knob::AtLevel(part, v, typ, spread) => Knob::Set(part, at_level(gp, part, v, typ, spread, level)),
+            ref k => k.clone(),
+        };
         match *k {
+            Knob::AtLevel(..) => unreachable!("read as a Set above"),
             Knob::Set(part, v) => {
                 again = true;
                 match part {

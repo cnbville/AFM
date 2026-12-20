@@ -407,7 +407,7 @@ fn a_line_to_the_team_reaches_every_man_in_the_room() {
 
 /// Your team with `n` more men on it, half receivers and half linebackers,
 /// for a team talk on the fake (group meetings GM1).
-fn team_game(name: &str, n: usize) -> (Game, Arc<Fake>, Vec<u32>) {
+pub(super) fn team_game(name: &str, n: usize) -> (Game, Arc<Fake>, Vec<u32>) {
     use afm_engine::positions::Position;
     let (mut g, f, _) = game(name, true);
     let w = g.world.as_mut().unwrap();

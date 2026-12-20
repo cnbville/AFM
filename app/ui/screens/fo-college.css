@@ -249,3 +249,6 @@
 .fc-sstaff { margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: var(--fill-1); box-shadow: inset 3px 0 0 var(--gold); font-size: 13.5px; line-height: 1.5; }
 .fc-sstaff p { margin: 0 0 4px; }
 .fc-sstaff p:last-child { margin: 0; }
+/* Change NIL from a player's page: his pots side by side. */
+.fc-nilbox { display: flex; flex-wrap: wrap; gap: 10px 18px; }
+.fc-nilbox .fc-moneyin input { width: 96px; }

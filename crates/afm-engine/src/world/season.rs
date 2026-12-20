@@ -51,6 +51,9 @@ pub(crate) struct TeamResult {
     /// team page's seasons; `totals` counts engine games only).
     #[serde(default)]
     pub points: [u32; 2],
+    /// What its postseason reached so far (the program's bar, lane PB1).
+    #[serde(default)]
+    pub post: super::program::Post,
 }
 
 impl TeamResult {

@@ -2098,7 +2098,20 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                             // the line from the rusher to the launch point
                             // and lets him come (`set_spot`).
                             let arc = matches!(sim.agents[d].job, Job::Rush { contain, .. } if contain != 0.0);
+                            // The run-action set on a play fake: against a
+                            // man still playing the run he is shown
+                            // (`fooled_until`) the lineman meets him at the
+                            // line, `SHOW_SET` off him toward the passer, as
+                            // a real line shows the run with a firm set, and
+                            // takes his vertical set only once the man reads
+                            // the pass. He used to kick back to his set point
+                            // while the end played the run at the line, so a
+                            // bitten end was never met and stood unblocked
+                            // beside the mesh when he read the pass.
+                            let shows = pass.as_ref().is_some_and(|p| p.fake.is_some() && p.concept.drop != Drop::Boot)
+                                && t < sim.agents[d].fooled_until;
                             if arc
+                                && !shows
                                 && is_line(sim.agents[i].label)
                                 && let Some(p) = pass.as_ref()
                                 && let Some(spot) = set_spot(los, p.drop_to, dp)
@@ -2111,7 +2124,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                                 }
                                 continue;
                             }
-                            let spot = dp + (q - dp).norm().scale(1.0) + dv.scale(0.15);
+                            let spot = dp + (q - dp).norm().scale(if shows { SHOW_SET } else { 1.0 }) + dv.scale(0.15);
                             let set = los - PASS_SET;
                             let spot = v2(spot.x.min(set), spot.y);
                             let want = dv.scale(0.8) + (spot - me).scale(3.0);
@@ -4428,11 +4441,12 @@ fn late_help(sim: &mut Sim, off_n: usize) {
 /// The play fake's protection when the back stays in (scheme-fit item 3):
 /// a half-slide, the way real staffs build it so that the back's fake path
 /// leads to his block. The guard and tackle on the side he fakes to block
-/// the down linemen over them, each man taken by the nearer of the two
-/// from the outside in, so the tackle has the end and the back never does;
-/// the center and the far guard and tackle slide a gap away from the fake
-/// and take the rushers there. The back has the first rusher left on his
-/// side from the center out (`Fake::man`), and blocks him if he comes.
+/// the down linemen over them, paired in order across the formation, so
+/// the tackle has the end and the back never does; the center and the far
+/// guard and tackle each have the gap away from the fake and take the
+/// rushers there in order (an empty gap leaves its man to help). The back
+/// has the first rusher left on his side from the center out
+/// (`Fake::man`), and blocks him if he comes.
 /// Tight ends kept in take what is left, and anyone left after that is the
 /// quarterback's hot. The standard protection never counted the back, who
 /// was faking: every six- and seven-man play-action call was a blocker
@@ -4457,40 +4471,43 @@ fn pa_protection(
         })
         .collect();
     let mut taken = vec![false; n];
-    let mut has = vec![false; off_n];
-    let give = |sim: &mut Sim, taken: &mut [bool], has: &mut [bool], b: usize, r: usize| {
+    let give = |sim: &mut Sim, taken: &mut [bool], b: usize, r: usize| {
         taken[r] = true;
-        has[b] = true;
         sim.agents[b].job = Job::PassBlock { target: Some(r) };
     };
-    // The man side: the down linemen over the guard and tackle, outside in.
+    // The man side: the guard and tackle on the fake side take the down
+    // linemen over them, paired in order across the formation as the
+    // standard protection pairs them (`pair_in_order`).
+    let ys = |sim: &Sim, v: &[usize]| v.iter().map(|&i| sim.agents[i].pos.y).collect::<Vec<f64>>();
+    let mut man_line: Vec<usize> = line.iter().copied().filter(|&b| side(sim, b) > MAN_SIDE).collect();
+    man_line.sort_by(|&a, &b| sim.agents[a].pos.y.total_cmp(&sim.agents[b].pos.y));
     let mut down: Vec<usize> =
         rushers.iter().copied().filter(|&r| slots[r].is_some_and(|d| d.is_line()) && side(sim, r) > MAN_SIDE).collect();
-    down.sort_by(|&a, &b| side(sim, b).total_cmp(&side(sim, a)));
-    for r in down {
-        let ry = sim.agents[r].pos.y;
-        if let Some(b) = line
-            .iter()
-            .copied()
-            .filter(|&b| side(sim, b) > MAN_SIDE && !has[b])
-            .min_by(|&a, &b| (sim.agents[a].pos.y - ry).abs().total_cmp(&(sim.agents[b].pos.y - ry).abs()))
-        {
-            give(sim, &mut taken, &mut has, b, r);
+    down.sort_by(|&a, &b| sim.agents[a].pos.y.total_cmp(&sim.agents[b].pos.y));
+    let pairs = pair_in_order(&ys(sim, &man_line), &ys(sim, &down), None, ball_y);
+    for (k, &b) in man_line.iter().enumerate() {
+        if let Some(j) = pairs[k] {
+            give(sim, &mut taken, b, down[j]);
         }
     }
-    // The slide side: from the center out, each takes the man a gap away
-    // from the fake.
+    // The slide side: from the center out, each has the gap away from the
+    // fake, a gap past his own spot, and the rushers there are paired with
+    // those gaps in order, nobody crossing a teammate. Each lineman used to
+    // take the nearest man to his gap in turn from the center out, so with
+    // the away A gap empty the center took the 3-technique in the B gap,
+    // the guard the end and the tackle nobody: 16% of the NFL test
+    // league's four-man play action rushes were pressured by an end beating
+    // a guard (2.6% on a straight drop), and play action was sacked 16.5%
+    // of the time (real 6.6%).
     let mut slide: Vec<usize> = line.iter().copied().filter(|&b| side(sim, b) <= MAN_SIDE).collect();
-    slide.sort_by(|&a, &b| side(sim, b).total_cmp(&side(sim, a)));
-    for b in slide {
-        let aim = sim.agents[b].pos.y - SLIDE_GAP * fdir;
-        if let Some(r) = rushers
-            .iter()
-            .copied()
-            .filter(|&r| !taken[r] && side(sim, r) <= MAN_SIDE && (sim.agents[r].pos.y - aim).abs() < PRO_REACH)
-            .min_by(|&x, &y| (sim.agents[x].pos.y - aim).abs().total_cmp(&(sim.agents[y].pos.y - aim).abs()))
-        {
-            give(sim, &mut taken, &mut has, b, r);
+    slide.sort_by(|&a, &b| sim.agents[a].pos.y.total_cmp(&sim.agents[b].pos.y));
+    let mut away: Vec<usize> = rushers.iter().copied().filter(|&r| !taken[r] && side(sim, r) <= MAN_SIDE).collect();
+    away.sort_by(|&a, &b| sim.agents[a].pos.y.total_cmp(&sim.agents[b].pos.y));
+    let gaps: Vec<f64> = slide.iter().map(|&b| sim.agents[b].pos.y - SLIDE_GAP * fdir).collect();
+    let pairs = pair_in_order(&gaps, &ys(sim, &away), Some(PRO_REACH), ball_y);
+    for (k, &b) in slide.iter().enumerate() {
+        if let Some(j) = pairs[k] {
+            give(sim, &mut taken, b, away[j]);
         }
     }
     // The back: the first man left on his side, from the center out.
@@ -4818,6 +4835,12 @@ fn line_work(sim: &Sim, i: usize, pass: Option<&Pass>, off_n: usize, los: f64, b
 /// (proposed, not confirmed).
 const SHOW_SHORT: f64 = 0.8;
 const SHOW_PACE: f64 = 0.9;
+
+/// How far off a man playing the run on a play fake a lineman with him
+/// meets him (the run-action set), toward the passer: half the yard of his
+/// mirror on a straight drop (proposed, not confirmed; 0.2 and 0.5 gave
+/// the NFL test league the same sacks, 1.0 a tenth more on play action).
+const SHOW_SET: f64 = 0.5;
 
 fn is_line(label: &str) -> bool {
     matches!(label, "LT" | "LG" | "C" | "RG" | "RT")

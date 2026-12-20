@@ -60,6 +60,7 @@ pub mod mind;
 pub mod mind_donor;
 pub mod mind_player;
 pub mod negotiate;
+pub mod purpose;
 pub mod room;
 pub mod talk;
 pub mod terms;

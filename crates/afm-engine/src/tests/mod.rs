@@ -186,6 +186,7 @@ mod praise;
 mod press_leverage;
 mod private_talk;
 mod pro_role;
+mod program_bar;
 mod program_family;
 mod progression;
 mod promise_heard;

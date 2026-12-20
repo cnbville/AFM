@@ -271,6 +271,11 @@ pub fn size(w: &World, s: &Scene, h: &super::super::ear::Hit, wants: &[Want], op
         // A doubt on his things is a question (lane LV3); a straight answer
         // (`honest::read`) makes no pull and costs no trust.
         How::Doubted | How::Pressed | How::Straight => (0.0, 0.0),
+        // A line's purpose (`purpose::recast`) on a recruit: a rally, the
+        // bar or belief in him is half a pitch on what it touched; a dare,
+        // honest gloom or banter pulls nothing and costs nothing.
+        How::Rallied | How::Believed | How::Standard => (0.0, pt.map_or(0.0, |p| 0.5 * p.lean)),
+        How::Dared | How::Candid | How::Teased => (0.0, 0.0),
         How::Stung => (-0.02 * ear * eager(w, &x), if grouped { 0.5 * floor } else { 0.0 }),
         How::Insulted => (-(0.07 + 0.04 * ego) * ear, if grouped { floor } else { 0.0 }),
         How::Threatened => (-(0.05 + 0.03 * temper) * ear, if grouped { floor } else { 0.0 }),
@@ -407,7 +412,8 @@ pub fn landing(w: &World, s: &Scene, room: &Room, reading: &Reading, hits: &[Siz
     let here = |who: Them| on_case(&x, who) && room.present.iter().any(|p| p.who == who);
     // What the line put to him as a point: warm words or flattery on
     // something your case can make a point of.
-    let warm = |how: How| matches!(how, How::Reassured | How::Respected | How::Staked | How::Flattered);
+    let warm =
+        |how: How| matches!(how, How::Reassured | How::Respected | How::Staked | How::Flattered) || how.lifting();
     let named: Vec<&Hit> = reading.hits.iter().filter(|h| here(h.on) && on_point(&h.item) && warm(h.how)).collect();
     let mine: Vec<&Sized> = hits.iter().filter(|h| on_case(&x, h.hit.on)).collect();
     // Nothing on him or his family touched nothing of his, and nor does
