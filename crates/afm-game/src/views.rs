@@ -632,7 +632,9 @@ pub(crate) fn class_text(w: &World, p: &Person) -> String {
         }
         Stage::Done => "Retired".into(),
         Stage::Away => match p.roads.away.map(|a| a.kind) {
-            Some(afm_engine::world::eligibility::AwayKind::Military) => "Serving".into(),
+            Some(
+                afm_engine::world::eligibility::AwayKind::Military | afm_engine::world::eligibility::AwayKind::Service,
+            ) => "Serving".into(),
             _ => "On mission".into(),
         },
         Stage::CflPool => match w.others.pool.get(&p.player.id) {
@@ -1533,8 +1535,11 @@ pub(crate) fn where_now(w: &World, p: &Person) -> String {
         Stage::Done => "Out of football".into(),
         Stage::Away => match p.roads.away {
             Some(a) => {
-                let held =
-                    a.program.map(|c| format!(", {} holds his place", w.program_name(c as usize))).unwrap_or_default();
+                let held = match (a.program, a.rights) {
+                    (Some(c), _) => format!(", {} holds his place", w.program_name(c as usize)),
+                    (None, Some(r)) => format!(", the {} hold his rights", w.nfl[r.club as usize].name),
+                    _ => String::new(),
+                };
                 format!("Away on {} until the summer of {}{held}", a.kind.name(), a.until)
             }
             None => "Away from football".into(),

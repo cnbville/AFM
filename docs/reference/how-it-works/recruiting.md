@@ -6,7 +6,7 @@ The quiet NIL cut (summer start, section 9: `world/front_office/quiet_cut.rs`) b
 
 The recruit negotiation gaps (a transfer's sole offer read against his wait, `recruiting::portal_wait`; his family's offer on the path, `deals::family_to_offer`; the path inside your NIL budget, `college::money_room`; the commit line with no visit between you, `talk/recruit.rs`, `commit_words`) built over main 26030a6 on 2026-12-20, before it merged.
 
-The service years after an academy in a recruit's choice (`recruiting::service_cost`, `service_call`, `ncaa::pro_door`, `SERVICE_YEARS`) built over main acb10ef on 2026-12-20, before it merged.
+Academy graduates serving before the pros at the draft (`ncaa::active_first`; the draft page, "Academy graduates") built over main d2a92f2 on 2026-12-20, before it merged. The service years after an academy in a recruit's choice (`recruiting::service_cost`, `service_call`, `ncaa::pro_door`, `SERVICE_YEARS`) built over main acb10ef on 2026-12-20, before it merged.
 
 The service academies taking no transfers (`ncaa::takes_transfers`, read by the portal's suitors, a coach's followers, your portal desk, Ground's favors, the junior college movers' offers and the staff's roster calls) built over main 6727263 on 2026-12-20, before it merged.
 
