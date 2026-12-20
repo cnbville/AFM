@@ -109,11 +109,11 @@ const NAV_SCREENS = [
   // ---------- Ground: the offseason game at a college ----------
   { go: "ground", label: "The map", icon: "gdmap", sec: "ground", seats: ["college"], also: ["Ground"] },
   { go: "groundweek", label: "The meeting", icon: "gdweek", sec: "ground", seats: ["college"] },
-  { go: "groundleads", label: "Leads", icon: "gdlead", sec: "ground", seats: ["college"], badge: () => GL.n },
+  { go: "groundleads", label: "Leads", icon: "gdlead", sec: "ground", seats: ["college"], badge: () => (S.status && S.status.ground_leads) || 0 },
   { go: "groundperson", label: "People", icon: "gdpeople", sec: "ground", seats: ["college"] },
   { go: "groundrival", label: "Rivals", icon: "gdrival", sec: "ground", seats: ["college"] },
   { go: "groundreport", label: "Ground report", icon: "gdreport", sec: "ground", seats: ["college"] },
-  { go: "groundstaff", label: "Your men", icon: "gdstaff", sec: "ground", seats: ["college"], when: "head", badge: () => GS.n },
+  { go: "groundstaff", label: "Your men", icon: "gdstaff", sec: "ground", seats: ["college"], when: "head", badge: () => (S.status && S.status.ground_courted) || 0 },
   // ---------- scouting ----------
   { go: "scouting", label: "Department", icon: "scout", sec: "scout", seats: ["nfl", "college", "other"], when: "drafts", also: ["Scouting", "Scouts"] },
   { go: "evaluate", label: () => evName(seatKind()), icon: "eye", sec: "scout", seats: ["nfl", "college", "hs", "other"], when: "drafts" },
