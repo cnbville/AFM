@@ -1006,6 +1006,7 @@ async function runMove(m, who, at) {
     case "redshirt": return moveDo("redshirt_set", { id, on: m.on });
     case "cut": return moveDo("college_cut", { id });
     case "scholarship": return moveDo("college_scholarship", { id });
+    case "nil_deal": return fcNilDeal(id, who.name);
     case "portal": return go("portal_file", { id });
     case "pcall": {
       try {
@@ -1075,7 +1076,7 @@ async function depthStep(id, dir) {
 // The moves on a menu, in the order the game gives them.
 function moveItems(moves, who, at) {
   // After the menu's own click has closed it, so a choice it opens stays.
-  return moves.map((m) => ({ label: m.t + (["talk", "ask", "stay_go", "raise", "ir", "ir_back", "cut", "scholarship", "redshirt", "hire", "fire", "junior_hire"].includes(m.k) ? "…" : ""), run: () => setTimeout(() => runMove(m, who, at), 0) }));
+  return moves.map((m) => ({ label: m.t + (["talk", "ask", "stay_go", "raise", "ir", "ir_back", "cut", "scholarship", "redshirt", "hire", "fire", "junior_hire", "nil_deal"].includes(m.k) ? "…" : ""), run: () => setTimeout(() => runMove(m, who, at), 0) }));
 }
 // The hover card's three moves for the screen you're on (topic 17 rule 4).
 const PEEK_MOVES = {
@@ -2461,7 +2462,8 @@ function playerTabBar(groups, cur) {
 // AL · Prattville"): say it's the high school.
 const hsName = (n) => (/\b(High|Academy|School|Prep|Institute|Catholic|Christian|Military)\b/i.test(n) ? n : `${n} High`);
 screens.player = async (a) => {
-  const p = await api("profile", { id: a.id });
+  // His lowest worths for the card in the hero come with the page (worth.js).
+  const [p, low] = await Promise.all([api("profile", { id: a.id }), api("worth_low", { id: a.id }).catch(() => null)]);
   // The truth switch: the page brings his truth, so his ranges draw it at once.
   if (p.truth) { truthFresh(); TRUTH.of.set(p.id, p.truth); }
   const c = p.colors || ["#2a2f3a", "#111"];
@@ -2480,7 +2482,7 @@ screens.player = async (a) => {
       <div class="st-label"><span class="pos" title="${esc(posHist || p.pos)}">${esc(p.pos)}</span> · ${clsOf(p)} · ${p.team ? logoIn(p.team) + teamA(p.team) : esc(p.where)}</div>
       <h1>${esc(p.name)}${p.nick ? ` <span class="pnick" title="The name he goes by">“${esc(p.nick)}”</span>` : ""}</h1>
       <div class="meta"><span>Age <b>${p.age}</b></span><span${p.truth ? ' class="truth-hide"' : ""}><b>${esc(p.ht)}</b>, <b>${p.wt}</b> lb</span>${truthSize(p)}<span>${esc(p.home)}</span>${p.high_school ? `<span>${p.high_school_id != null ? `<a class="link team" data-go="team" data-kind="hs" data-id="${p.high_school_id}">${esc(hsName(p.high_school))}</a>` : esc(hsName(p.high_school))}</span>` : ""}${p.national ? `<span>${esc(p.national)} <span class="muted">U Sports, Canada</span></span>` : ""}${p.stars ? `<span>${stars(p.stars)}</span>` : ""}${p.status ? `<span class="st-pill live">${esc(p.status)}</span>` : ""}${lr}</div>${joinLine(p.joining)}${myRate(p)}
-      <div class="st-actions">${heroMoves(p, listBtn)}${l7Stake(p)}${typeof l11Hunt === "function" ? l11Hunt(p) : ""}${truthToggle()}</div></div></div></div>
+      <div class="st-actions">${heroMoves(p, listBtn)}${l7Stake(p)}${typeof l11Hunt === "function" ? l11Hunt(p) : ""}${truthToggle()}</div></div>${typeof pwvLowCard === "function" ? pwvLowCard(p, low, groups) : ""}</div></div>
     <div class="pad" data-hpos="${esc(p.pos)}">${gotoFor("player", a, p)}${playerTabBar(groups, tab)}<div class="tabbody">${body}</div></div>`;
 };
 // When he can sign with your team and his first day with it, or the first

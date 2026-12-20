@@ -258,6 +258,7 @@ pub fn ear(w: &World, s: &Scene, room: &Room, parts: &Parts, line: &str) -> (Ear
     };
     let Some(him) = talk::across(room) else { return (c, keys) };
     c.them = person(w, him);
+    c.coach_style = coach_style(w, him, "he", "has");
     c.year = talk::year::words(w, him);
     if Team::seat(w).is_some() {
         let (now, next) = folk::promise::seasons_named(w);
@@ -476,9 +477,31 @@ fn landed(w: &World, me: Them, him: Them, t: &Turn, wants: &[afm_engine::world::
             How::Threatened => format!("it feels like a threat{on}"),
             How::Pressed => format!("{} presses you{on}, and your own numbers back {}", c.he(), c.him()),
             How::Straight => format!("{} level{} with you{on}", c.he(), c.s()),
+            // What the line was for (`purpose::recast`).
+            How::Rallied if good => format!("{} fire{} you up{on}", c.he(), c.s()),
+            How::Rallied => format!(
+                "{} tr{} to fire you up{on}, and it leaves you flat",
+                c.he(),
+                if c.s().is_empty() { "y" } else { "ies" }
+            ),
+            How::Dared if good => format!("{} dare{} you{on}, and you want to prove it", c.he(), c.s()),
+            How::Dared => format!("{} dare{} you{on}, and it shakes you", c.he(), c.s()),
+            How::Believed if good => format!("{} believe{} in you and want{} more{on}", c.he(), c.s(), c.s()),
+            How::Believed => format!("{} want{} more from you{on}, and it weighs on you", c.he(), c.s()),
+            How::Standard if good => format!("{} set{} the bar{on}, and you take it", c.he(), c.s()),
+            How::Standard => format!("{} set{} the bar{on}, and you feel the heat", c.he(), c.s()),
+            How::Candid if good => format!("{} level{} with you{on}, and you respect the honesty", c.he(), c.s()),
+            How::Candid => format!("{} level{} with you{on}, and it sobers you", c.he(), c.s()),
+            How::Teased if good => format!("{} tease{} you{on}, and it's funny", c.he(), c.s()),
+            How::Teased => format!("{} tease{} you{on}, and you don't find it funny", c.he(), c.s()),
         }
     };
     let mut parts: Vec<String> = Vec::new();
+    // What the line was for, as he heard it (the ear reads a line's
+    // purpose, item 20): a fact of the talk, never an order.
+    if let Some(p) = t.purpose.filter(|p| p.heard().is_some()) {
+        parts.push(p.for_voice().to_string());
+    }
     let hits: Vec<&Sized> = t.hits.iter().filter(his).collect();
     let pressed = |h: &&&Sized| h.hit.how == How::Pressed;
     if let Some(h) = hits.iter().filter(|h| size(h) > 0.0 && !pressed(h)).max_by(|a, b| size(a).total_cmp(&size(b))) {
@@ -1136,6 +1159,32 @@ fn coach_read(w: &World, him: Them) -> String {
     }
 }
 
+/// How the coach talks, as the people across know it (ear purpose item 2):
+/// his manner's words and what they mean, by reputation while what they
+/// have seen of him is thin, then by what they have seen and heard. A
+/// fact on the card, no guidance. Empty with no read and no reputation.
+pub(crate) fn coach_style(w: &World, him: Them, who: &str, has: &str) -> String {
+    use afm_engine::world::folk::persona::manner::{self, Prototype};
+    let about = |p: Prototype| p.about().replace("Tells.", "tells more than asks.").to_lowercase();
+    let seen = manner::seen_of(w, him).filter(|s| s.weight >= 1.0);
+    let (first, words, own) = match seen {
+        Some(s) => {
+            let (a, _) = manner::prototypes(&s.manner, None);
+            (a, manner::words_for(&s.manner, None), s.own)
+        }
+        None => match manner::start_pick(w) {
+            Some(p) => (p, manner::words_for(&p.center(), None), 0.0),
+            None => return String::new(),
+        },
+    };
+    let how = format!("talks as {words} ({})", about(first).trim_end_matches('.'));
+    if own < 2.0 {
+        format!("known by reputation: {how}")
+    } else {
+        format!("from what {who} {has} seen and heard of the coach: {how}")
+    }
+}
+
 impl EarCard {
     /// The ear's text: the card, the talk so far and your line.
     pub fn text(&self, today: &str) -> String {
@@ -1148,6 +1197,9 @@ impl EarCard {
             out.push_str(&format!("Seasons: {}.\n", self.seasons));
         }
         out.push_str(&format!("Coach: {}.\n", self.coach));
+        if !self.coach_style.is_empty() {
+            out.push_str(&format!("How the coach talks: {}.\n", self.coach_style));
+        }
         if !self.them.is_empty() {
             out.push_str(&format!("Across from the coach: {}.\n", self.them));
         }
@@ -1557,6 +1609,11 @@ pub fn heard(w: &World, room: &Room, t: &Turn) -> String {
     let me = t.speaker.filter(|(x, _)| *x != him && !crowd::plays(room)).map_or(him, |x| x.0);
     let pro = pronoun::of(w, me);
     let mut parts: Vec<String> = Vec::new();
+    // What the line was for (the ear reads a line's purpose, item 20):
+    // "a rally", "a dare", "a tease" ahead of how it went over.
+    if let Some(p) = t.purpose.and_then(|p| p.heard()) {
+        parts.push(p.into());
+    }
     if !t.told.is_empty() {
         parts.push(if t.told.len() == 1 { "a question".into() } else { format!("{} questions", t.told.len()) });
     }
@@ -1713,8 +1770,16 @@ pub fn heard(w: &World, room: &Room, t: &Turn) -> String {
     let worst = hits.iter().filter(|h| size(h) < 0.0 && !pressed(h)).min_by(|a, b| size(a).total_cmp(&size(b)));
     for h in best.into_iter().chain(fair).chain(worst) {
         // A challenge his own numbers back (leverage lane LV1).
+        use afm_engine::world::folk::persona::ear::How;
         let how = match h.hit.how {
-            afm_engine::world::folk::persona::ear::How::Pressed => "a fair challenge".to_string(),
+            How::Pressed => "a fair challenge".to_string(),
+            // What the line was for, landing on him (item 20).
+            How::Rallied => "fired up".into(),
+            How::Dared => "dared".into(),
+            How::Believed => "challenged with belief".into(),
+            How::Standard => "held to the bar".into(),
+            How::Candid => "leveled with".into(),
+            How::Teased => "teased".into(),
             x => format!("{x:?}").to_lowercase(),
         };
         parts.push(format!("{how} on {}", items::short(w, him, &h.hit.item)));

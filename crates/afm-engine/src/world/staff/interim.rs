@@ -18,12 +18,24 @@
 //! chance, the day its head search comes due (`ai_review`): kept, the tag
 //! comes off; passed over, the search goes outside without him.
 //!
+//! An interim named after an in-season firing gets the same call on a keep
+//! chance of his own (`fired_keep_chance`): he takes over a team already
+//! losing, coaches a handful of games, and the athletic director fired his
+//! boss to start over, so he is read on his own games and kept far less
+//! often. Real FBS kept about 1 in 10 from 2010 to 2025 (Claeys at
+//! Minnesota and Helton at USC 2015, Orgeron at LSU 2016, Lunsford at
+//! Georgia Southern 2017, Dickert at Washington State 2021, Key at Georgia
+//! Tech 2022, Danielson at Boise State 2023, Harrell at East Carolina 2024,
+//! as Swinney at Clemson 2008 before them), each after a run past what the
+//! team had shown.
+//!
 //! Every size is proposed, not confirmed.
 
 use super::{Employer, Opening, Role, World, college_news, employer_prestige, hire_contract, leave, salary};
 use crate::rng::clamp;
 use crate::world::front_office::market;
 use crate::world::news::NewsKind;
+use crate::world::program::FiredInterim;
 
 /// The athletic director's keep chance for an interim whose season met
 /// what the roster should have won, with the room, the donors and himself
@@ -42,6 +54,26 @@ const KEEP_CAP: f64 = 0.9;
 const INTERIM_PAY: f64 = 1.15;
 /// Why an interim is let go after his season, as his stint's end reads.
 pub(crate) const NOT_KEPT: &str = "not kept on after his interim spell";
+/// The keep chance for an in-season firing's interim whose games met what
+/// the team should have won, with everything else at the middle (proposed,
+/// not confirmed): almost nothing, since an athletic director who fires in
+/// season is starting over, so only a run past the roster gets him the job.
+/// On a rough draw of the world's in-season firings (losing teams, one to
+/// seven games left), the chance averages about 0.1, the real share: 8 of
+/// the 88 FBS interims named after an in-season firing or resignation from
+/// 2010 to 2025 were kept (`data/real-world/in_season_interims.json`).
+const FIRED_BASE: f64 = 0.02;
+/// Its floor: an interim who loses out after his boss's firing is almost
+/// never kept, and none with a game or two left was (Dooley's Tennessee
+/// 2012, Mora's UCLA 2017, Mullen's Florida 2021, Fisher's Texas A&M and
+/// Babers's Syracuse 2023).
+const FIRED_FLOOR: f64 = 0.02;
+/// How many games an athletic director reads an interim's run against: his
+/// games over what the team should have won, and his win share's distance
+/// from even, count at games / (games + 3), so one game is a quarter of a
+/// read and six two thirds (proposed, not confirmed). Danielson's 3-0 and a
+/// conference title at Boise State read as a run; one game read as noise.
+const FIRED_GAMES: f64 = 3.0;
 
 /// Whether a head job at `e` taken today is a summer takeover: a college
 /// head coach leaving between the spring game and fall camp (`take_seat_as`).
@@ -138,7 +170,18 @@ pub(crate) struct Read {
 /// trust count too; a big program reaches for a big name (Ohio State hired
 /// Meyer over Fickell's 6-6).
 pub(crate) fn keep_chance(r: Read) -> f64 {
-    let mut k = KEEP_BASE
+    chance(r, KEEP_BASE, KEEP_FLOOR)
+}
+
+/// The keep chance for an in-season firing's interim (proposed, not
+/// confirmed): the same parts as a summer interim's on his own games
+/// (`fired_read`), from a base near nothing (`FIRED_BASE`).
+pub(crate) fn fired_keep_chance(r: Read) -> f64 {
+    chance(r, FIRED_BASE, FIRED_FLOOR)
+}
+
+fn chance(r: Read, base: f64, floor: f64) -> f64 {
+    let mut k = base
         + 1.5 * r.season
         + 0.5 * (r.win - 0.5)
         + 0.5 * (r.room - 0.5)
@@ -148,7 +191,7 @@ pub(crate) fn keep_chance(r: Read) -> f64 {
     if r.contending {
         k += 0.2;
     }
-    clamp(k, KEEP_FLOOR, KEEP_CAP)
+    clamp(k, floor, KEEP_CAP)
 }
 
 /// The interim's season at `p`: wins over what the roster should have won
@@ -211,12 +254,8 @@ pub(crate) const KEPT: &str = "the athletic director removed the interim tag aft
 /// those only for you; the program's standing and the title chase as yours.
 pub(crate) fn ai_read(w: &World, c: usize, p: usize) -> Read {
     let (season, win) = season(w, c, p);
-    let judgement = w.programs[p].ad.as_ref().map_or(10.0, |a| a.judgement);
-    let sd = clamp(0.06 - 0.003 * (judgement - 10.0), 0.02, 0.1);
-    let seed = w.options.seed as u64 ^ 0x1E7E_1A12 ^ ((w.year as u64) << 32);
-    let error = sd * crate::world::season::key_normal(seed, c as u64);
     Read {
-        season: season + error,
+        season: season + read_error(w, c, p),
         win,
         room: clamp((w.programs[p].team_mood as f64 + 1.0) / 2.0, 0.0, 1.0),
         donors: 0.5,
@@ -226,6 +265,33 @@ pub(crate) fn ai_read(w: &World, c: usize, p: usize) -> Read {
     }
 }
 
+/// The athletic director's error reading an AI interim's season: 0.02 to
+/// 0.1 of a season by his judgement, as his review of a head coach reads.
+fn read_error(w: &World, c: usize, p: usize) -> f64 {
+    let judgement = w.programs[p].ad.as_ref().map_or(10.0, |a| a.judgement);
+    let sd = clamp(0.06 - 0.003 * (judgement - 10.0), 0.02, 0.1);
+    let seed = w.options.seed as u64 ^ 0x1E7E_1A12 ^ ((w.year as u64) << 32);
+    sd * crate::world::season::key_normal(seed, c as u64)
+}
+
+/// The athletic director's read of an in-season firing's interim: his own
+/// games since he took over (`FiredInterim`), his games over what the team
+/// should have won and his win share each counted at games / (games + 3)
+/// (`FIRED_GAMES`), through the same judgement as a summer interim's read;
+/// the room, the program and the title chase as `ai_read`. Also returns his
+/// record as the interim.
+fn fired_read(w: &World, f: FiredInterim, p: usize) -> (Read, u32, u32) {
+    let mut r = ai_read(w, f.coach, p);
+    let Some(t) = w.college.as_ref().and_then(|cs| cs.results.get(p)) else { return (r, 0, 0) };
+    let (wins, losses) = (t.wins.saturating_sub(f.wins), t.losses.saturating_sub(f.losses));
+    let games = (wins + losses) as f64;
+    let shown = games / (games + FIRED_GAMES);
+    let own = if games > 0.0 { (wins as f64 - (t.expected - f.expected)) / games } else { 0.0 };
+    r.season = own * shown + read_error(w, f.coach, p);
+    r.win = if games > 0.0 { 0.5 + (wins as f64 / games - 0.5) * shown } else { 0.5 };
+    (r, wins, losses)
+}
+
 /// The athletic director's decision on an AI program's summer interim, the
 /// day its head search comes due (`fill_opening`): the same keep chance as
 /// yours on his read (`ai_read`), so a season past the roster, a room with
@@ -233,14 +299,23 @@ pub(crate) fn ai_read(w: &World, c: usize, p: usize) -> Read {
 /// Braun; a big program reaches past a middling one, as Ohio State passed
 /// on Fickell. Returns the interim and whether he is kept, once; None when
 /// the program has no summer interim still on its staff to decide on (or
-/// he is you, or he has moved this cycle). Before, an AI interim got the
-/// job only when every name outside said no.
+/// he is you, or he has moved this cycle). An in-season firing's interim
+/// gets the call on his own games and keep chance (`fired_read`,
+/// `fired_keep_chance`). Before, an AI interim got the job only when every
+/// name outside said no.
 pub(crate) fn ai_review(w: &mut World, o: Opening, moved: &std::collections::HashSet<usize>) -> Option<(usize, bool)> {
     let Employer::College(p) = o.employer else { return None };
     if o.role != Role::HeadCoach {
         return None;
     }
-    let c = w.programs[p].summer_interim.take()?;
+    // A summer exit's interim, else an in-season firing's from this season.
+    let fired = w.programs[p].fired_interim.take();
+    let season = w.college.as_ref().map(|cs| cs.year);
+    let (c, fired) = match (w.programs[p].summer_interim.take(), fired) {
+        (Some(c), _) => (c, None),
+        (None, Some(f)) if Some(f.season) == season => (f.coach, Some(f)),
+        _ => return None,
+    };
     let on_staff = w.coaches[c].job.is_some_and(|j| j.employer == o.employer && j.role != Role::HeadCoach);
     if !on_staff
         || w.programs[p].head_coach.is_some()
@@ -250,15 +325,24 @@ pub(crate) fn ai_review(w: &mut World, o: Opening, moved: &std::collections::Has
     {
         return None;
     }
-    let keep = roll(w, c) < keep_chance(ai_read(w, c, p));
+    let (chance, record) = match fired {
+        Some(f) => {
+            let (r, wins, losses) = fired_read(w, f, p);
+            (fired_keep_chance(r), format!(" after going {wins}-{losses} in his games as the interim"))
+        }
+        None => {
+            let record = w
+                .college
+                .as_ref()
+                .and_then(|cs| cs.results.get(p))
+                .map_or(String::new(), |t| format!(" after a {}-{} season", t.wins, t.losses));
+            (keep_chance(ai_read(w, c, p)), record)
+        }
+    };
+    let keep = roll(w, c) < chance;
     if !keep {
         let name = w.programs[p].name(w.options.names).to_string();
         let coach = w.coaches[c].name.clone();
-        let record = w
-            .college
-            .as_ref()
-            .and_then(|cs| cs.results.get(p))
-            .map_or(String::new(), |t| format!(" after a {}-{} season", t.wins, t.losses));
         college_news(
             w,
             p,

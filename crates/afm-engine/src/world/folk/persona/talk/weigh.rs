@@ -47,7 +47,7 @@ const TRUSTS: (f32, f32) = (0.7, 0.45);
 const OPEN_WANTS: usize = 2;
 
 fn warm(how: How) -> bool {
-    matches!(how, How::Reassured | How::Respected | How::Staked | How::Flattered)
+    matches!(how, How::Reassured | How::Respected | How::Staked | How::Flattered) || how.lifting()
 }
 
 /// Each argument in a recruit's line, before the caps: its verdict, and the

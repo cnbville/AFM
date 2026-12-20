@@ -139,7 +139,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
 // --- small words --------------------------------------------------------------------------
 
 fn money_k(k: u32) -> String {
-    if k >= 1000 { format!("${:.2}M", k as f64 / 1000.0) } else { format!("${k}k") }
+    afm_engine::numbers::money(k as f64 * 1000.0)
 }
 
 fn record(held: u32, high: u32, low: u32) -> Value {
@@ -439,7 +439,7 @@ fn nfl_desk(w: &World, t: usize) -> Value {
         "staff": staff,
         "service": {
             "now": svc.key(), "words": svc.words(), "next": o.service_next.map(|s| s.words()),
-            "fee": format!("${:.0}k a year", own::service_fee(w.year) / 1000.0),
+            "fee": format!("{} a year", afm_engine::numbers::money(own::service_fee(w.year))),
             "options": options,
         },
         "analytics": {

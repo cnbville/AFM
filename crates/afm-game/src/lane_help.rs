@@ -668,15 +668,7 @@ fn count_words(n: u32) -> String {
 }
 
 fn thousands(n: u32) -> String {
-    let s = n.to_string();
-    let mut out = String::new();
-    for (k, c) in s.chars().enumerate() {
-        if k > 0 && (s.len() - k).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(c);
-    }
-    out
+    afm_engine::numbers::num(n as i64)
 }
 
 fn join_and(v: &[String]) -> String {

@@ -252,3 +252,30 @@ fn a_padlock_holds_through_a_year_of_the_clock_and_is_saved_with_the_career() {
 fn man(w: &World, id: u32) -> &crate::player::Player {
     &w.people.iter().find(|p| p.player.id == id).expect("still in the world").player
 }
+
+#[test]
+fn the_note_on_his_page_says_what_you_changed_and_forgets_it_once_undone() {
+    let (mut w, _, id) = boy();
+    w.set_editor(true);
+    assert!(editor::touched(&w, id).is_null(), "nothing of yours on him yet");
+    // A tendency alone is an edit, but not of how he develops.
+    editor::apply(&mut w, id, &edits(&[("n.0", json!(20.0))]), false).unwrap();
+    let v = editor::touched(&w, id);
+    assert_eq!(v["development"], json!(false));
+    assert_eq!(v["kinds"], json!(["tendencies"]));
+    editor::apply(&mut w, id, &edits(&[("a.speed", json!(99.0))]), false).unwrap();
+    editor::lock(&mut w, id, "speed", true).unwrap();
+    let v = editor::touched(&w, id);
+    assert_eq!(v["development"], json!(true), "a skill and a padlock are his development");
+    assert_eq!(v["edits"], json!(3));
+    assert_eq!(v["kinds"][0], json!("skills"), "how he develops comes first");
+    assert_eq!(v["locks"].as_array().unwrap().len(), 1);
+    assert!(v["changes"][0]["label"].as_str().unwrap().starts_with("Padlock"), "newest first");
+    // Undone edits and an opened padlock leave nothing behind.
+    editor::lock(&mut w, id, "speed", false).unwrap();
+    let n: Vec<u32> = w.career.as_ref().unwrap().editor.log.iter().map(|e| e.n).collect();
+    for e in n.into_iter().rev() {
+        editor::undo(&mut w, e).unwrap();
+    }
+    assert!(editor::touched(&w, id).is_null(), "every edit undone: no note");
+}

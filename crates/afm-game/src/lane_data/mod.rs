@@ -336,13 +336,5 @@ pub(crate) fn fmt_num(v: f64) -> String {
 }
 
 fn format_thousands(n: i64) -> String {
-    let s = n.unsigned_abs().to_string();
-    let mut out = String::new();
-    for (i, c) in s.chars().enumerate() {
-        if i > 0 && (s.len() - i).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(c);
-    }
-    if n < 0 { format!("-{out}") } else { out }
+    afm_engine::numbers::num(n)
 }

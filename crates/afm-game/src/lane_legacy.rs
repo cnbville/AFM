@@ -232,15 +232,7 @@ fn hall_json(w: &World, level: Level) -> Value {
 }
 
 fn thousands(n: usize) -> String {
-    let s = n.to_string();
-    let mut out = String::new();
-    for (k, ch) in s.chars().enumerate() {
-        if k > 0 && (s.len() - k).is_multiple_of(3) {
-            out.push(',');
-        }
-        out.push(ch);
-    }
-    out
+    afm_engine::numbers::num(n as i64)
 }
 
 fn ordinal(n: u32) -> String {

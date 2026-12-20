@@ -292,3 +292,46 @@ fn the_unlock_is_on_the_play_log_and_the_lines() {
     assert!(doubles >= 30, "only {doubles} double teams in 12 games");
     assert!(chips > 0, "no chips in 12 games");
 }
+
+/// A throw is charged to the man responsible in the coverage, as the
+/// charters chart it: in man coverage the man on the target however far
+/// he trails, so a beaten defender stays in the book (the heavy Mike lane:
+/// a slow-turning linebacker dropped out of it past 4 yards and looked
+/// thrown at less). Nearly every man-coverage throw to a receiver has its
+/// man; the rest are a bust's free man found by the nearest defender.
+#[test]
+fn a_throw_is_charged_to_the_man_on_him() {
+    let teams = synthetic_league(Level::NFL, 32, 11);
+    let (mut man, mut man_charged, mut far) = (0, 0, 0);
+    for g in 0..40 {
+        let h = (g * 7) % 32;
+        let a = (g * 13 + 5) % 32;
+        let a = if a == h { (a + 1) % 32 } else { a };
+        let res = quick_game(&teams[h], &teams[a], Level::NFL, 11_000_003 + g as u64);
+        let roster = [&teams[h], &teams[a]].map(|t| t.players.iter().map(|p| p.id).collect::<HashSet<u32>>());
+        for r in &res.stats.plays {
+            if r.nullified || r.kind != crate::game::stats::PlayType::Pass || r.throw_away || r.target.is_none() {
+                continue;
+            }
+            let home_off = roster[0].contains(&r.passer.unwrap_or(u32::MAX));
+            let def = if home_off { &roster[1] } else { &roster[0] };
+            if let Some(d) = r.defender {
+                assert!(def.contains(&d), "a throw charged to a man of the offense");
+            }
+            if r.coverage_man && r.pbu.is_none() {
+                man += 1;
+                if r.defender.is_some() {
+                    man_charged += 1;
+                    if r.separation > 4.0 {
+                        far += 1;
+                    }
+                }
+            }
+        }
+    }
+    let share = man_charged as f64 / man as f64;
+    eprintln!("man-coverage throws {man}, charged {share:.3}, charged past 4 yards of separation {far}");
+    assert!(man > 300, "{man} man-coverage throws");
+    assert!(share > 0.9, "man-coverage throws charged {share:.3}");
+    assert!(far > 0, "a man who trails past 4 yards is still charged");
+}

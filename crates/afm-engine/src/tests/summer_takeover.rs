@@ -298,3 +298,90 @@ fn the_athletic_director_decides_on_ai_interims() {
     }
     assert!(kept > 0 && passed > 0, "kept {kept}, passed {passed}");
 }
+
+/// An interim named after an in-season firing gets the athletic director's
+/// call on his own games and a keep chance of his own: one who wins out
+/// past what the team should have won is often kept, as Danielson was at
+/// Boise State in 2023; one who loses out almost never is. Before, he got
+/// the job only when every name outside said no.
+#[test]
+fn the_athletic_director_decides_on_in_season_interims() {
+    use crate::world::data::Division;
+    use crate::world::staff::fire_in_season;
+    let mut w = tiny(2030);
+    w.recording = true;
+    w.today = w.dates.fall_camp.add(60);
+    let mut cs = crate::world::college::new_season(&w);
+    cs.games.clear();
+    cs.started = true;
+    let year = cs.year;
+    for r in cs.results.iter_mut() {
+        (r.wins, r.losses, r.expected) = (3, 3, 3.0);
+    }
+    w.college = Some(cs);
+    // Forty FBS head coaches fired at 1-6, where the roster should have won
+    // three and a half.
+    let mut named = Vec::new();
+    for p in 0..w.programs.len() {
+        if named.len() == 40 {
+            break;
+        }
+        if w.programs[p].division != Division::FBS || w.programs[p].sideline.is_some() {
+            continue;
+        }
+        let Some(c) = w.programs[p].head_coach else { continue };
+        let r = &mut w.college.as_mut().unwrap().results[p];
+        (r.wins, r.losses, r.expected) = (1, 6, 3.5);
+        fire_in_season(&mut w, p, c);
+        let f = w.programs[p].fired_interim.expect("an in-season interim is on record");
+        assert_eq!(w.programs[p].sideline, Some(f.coach), "the interim coaches the games");
+        assert_eq!((f.season, f.wins, f.losses), (year, 1, 6), "the record the day he took over");
+        named.push((p, f.coach));
+    }
+    assert!(named.len() >= 30, "{} interims", named.len());
+    // Half win their five games where the team should have won two; half
+    // lose all five.
+    for (k, &(p, _)) in named.iter().enumerate() {
+        let r = &mut w.college.as_mut().unwrap().results[p];
+        r.expected += 2.0;
+        if k % 2 == 0 { r.wins += 5 } else { r.losses += 5 }
+    }
+    w.today = w.dates.fbs_regular_end.add(13);
+    college_searches_day(&mut w, false);
+    let (mut won, mut lost) = ([0, 0], [0, 0]);
+    for (k, &(p, i)) in named.iter().enumerate() {
+        assert!(w.programs[p].fired_interim.is_none(), "the call is made once");
+        let name = w.programs[p].name(w.options.names).to_string();
+        let coach = w.coaches[i].name.clone();
+        let tally = if k % 2 == 0 { &mut won } else { &mut lost };
+        if holder(&w, Employer::College(p), Role::HeadCoach) == Some(i) {
+            tally[0] += 1;
+            let hired =
+                format!("{name} hires {coach} (promoted from his own staff: {})", crate::world::staff::interim::KEPT);
+            assert!(w.news.iter().any(|n| n.text.starts_with(&hired)), "no news of {coach}'s tag coming off");
+        } else if w.news.iter().any(|n| n.text.starts_with(&format!("{name} passes on interim head coach {coach}"))) {
+            tally[1] += 1;
+            let own = if k % 2 == 0 { "5-0" } else { "0-5" };
+            let line =
+                format!("{name} passes on interim head coach {coach} after going {own} in his games as the interim");
+            assert!(w.news.iter().any(|n| n.text.starts_with(&line)), "the news reads his own games");
+        }
+    }
+    assert!(won[0] > 2 * lost[0] && won[0] >= 5, "won out: kept {won:?}; lost out: kept {lost:?}");
+    assert!(lost[0] <= 3, "an interim who loses out is almost never kept: {lost:?}");
+}
+
+/// The in-season keep chance sits far under a summer interim's at the same
+/// read, and only a run past the roster lifts it.
+#[test]
+fn an_in_season_interim_needs_a_run() {
+    use crate::world::staff::interim::{Read, fired_keep_chance, keep_chance};
+    let even = Read { season: 0.0, win: 0.5, room: 0.5, donors: 0.5, ad: 0.5, prestige: 0.5, contending: false };
+    assert!(fired_keep_chance(even) < 0.05 && keep_chance(even) > 0.3);
+    // Danielson: three wins where the team should have won 1.8, read at
+    // 3 / (3 + 3) of the games, and a conference title's room.
+    let danielson = Read { season: 0.2, win: 0.75, room: 0.65, prestige: 0.45, ..even };
+    assert!(fired_keep_chance(danielson) > 0.4, "{}", fired_keep_chance(danielson));
+    // A big program reaches higher on the same run.
+    assert!(fired_keep_chance(Read { prestige: 0.95, ..danielson }) < fired_keep_chance(danielson));
+}

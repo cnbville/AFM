@@ -8,6 +8,26 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1072 (20 Dec, shipped): go to chips follow your seat (PR #1234)
+**TLDR:** The "Go to" links under each screen's title now only offer screens your job actually has.
+- An NFL club, a college, a high school and a club in another league each see only their own screens in the Go to line. (PR #1234)
+- An assistant no longer gets links to the head coach's desks. (PR #1234)
+- At a club in another league, Standings opens your league's table instead of an empty page. (PR #1234)
+- Out of work, the links skip team screens you don't have, and Job market opens your Home. (PR #1234)
+- Look at: the Go to line on Schedule or Game pages at a club in another league. (PR #1234)
+
+## 0.2.1071 (20 Dec, shipped): park the Depth Chart Rive scene so coming back is instant (PR #1232), show Ground's sidebar counts on time (PR #1235)
+**TLDR:** 2 changes ship together. Coming back to the Depth Chart from another screen now shows the animated field at once instead of after a few seconds. Ground's sidebar now shows how many leads you have and which of your coaches are being courted from the moment they change, without opening those pages first.
+- Park the Depth Chart Rive scene so coming back is instant (PR #1232): Coming back to the Depth Chart from another screen now shows the animated field at once instead of after a few seconds.
+- The animated Depth Chart stays ready for ten minutes after you leave it. (PR #1232)
+- Switching between Depth Chart and other screens no longer shows the plain stadium first. (PR #1232)
+- Show Ground's sidebar counts on time (PR #1235): Ground's sidebar now shows how many leads you have and which of your coaches are being courted from the moment they change, without opening those pages first.
+- The Leads count in the sidebar is right every day. (PR #1235)
+- The Your men count shows as soon as another school goes after one of your coaches. (PR #1235)
+- Both counts update straight away when you drop a lead, make an offer or counter for a coach. (PR #1235)
+- Look at: open the Depth Chart, go to another screen and come back. (PR #1232) the Ground section of the sidebar after a few days of Continue. (PR #1235)
+- Docs and tooling merged too, no game change: Let the Build a world finish job pause and hand off (PR #1231); Program's bar: record Cain's yes to the four questions (PR #1236).
+
 ## 0.2.1068 (20 Dec, shipped): show every row past the 400 cap (PR #1227), show who is asking for you in the Inbox (PR #1228), summer start SS2, part 2: your interim job, the AD's call, the summer welcome, the setup line (PR #1229)
 **TLDR:** 3 changes ship together. The transfer portal now lists every entrant, and a search finds anyone, not just the first 400. The Inbox now shows who is waiting on you: a buried player, a trade ask, a family crisis, an agent's deadline, a recruit with a rival's offer. Plus 1 more below.
 - Show every row past the 400 cap (PR #1227): The transfer portal now lists every entrant, and a search finds anyone, not just the first 400.

@@ -3,7 +3,9 @@
 //! (`persona::coming::comes`: a buried player, a trade ask, the portal, a
 //! family crisis, a parent, an agent's deadline, a recruit with a rival's
 //! offer); this turns it into rows. Reading changes nothing. An urgent
-//! one is a meeting that holds Continue (`coming::day`), opened from here.
+//! one is a meeting that holds Continue (`coming::day`), opened from here;
+//! the rest you answer from here too: a talk with your own man, a call back
+//! to his family or to a recruit.
 
 use afm_engine::world::World;
 use afm_engine::world::folk::persona::Them;
@@ -104,7 +106,10 @@ pub fn page(w: &World, args: &Value) -> Value {
         // An urgent ask is a meeting that waits for you (`coming::day`):
         // his call or his agent's opens as it is; your own man's talk opens
         // through the one-on-one below, which goes to the same meeting.
-        if let Some(sid) = coming::meeting(w, a)
+        // A family's call that rang today, or a call you set, opens as it
+        // is (`coming::open_meeting`).
+        let set = coming::meeting(w, a).or_else(|| coming::open_meeting(w, a));
+        if let Some(sid) = set
             && subject(a).is_none()
         {
             options.push(json!({ "text": "Take it now", "primary": true, "go": "people_scene", "args": { "id": sid } }));
@@ -113,6 +118,19 @@ pub fn page(w: &World, args: &Value) -> Value {
             && let Some(id) = player_id(a)
         {
             options.push(json!({ "text": "Talk to him now", "primary": true, "cmd": "people_talk", "args": { "id": id, "subject": s }, "scene": true }));
+        }
+        // Calls you return from here: his family about his playing time
+        // (`coming::call_family`), a recruit by the contact rules
+        // (`recruit_call`, `recruit_message`).
+        if set.is_none() {
+            match (a.why, player_id(a)) {
+                (Come::ParentTime, Some(id)) => options.push(json!({ "text": "Call his family back", "primary": true, "cmd": "people_call_family", "args": { "id": id }, "scene": true })),
+                (Come::RivalOffer, Some(id)) => {
+                    options.push(json!({ "text": "Call him back", "primary": true, "cmd": "recruit_call", "args": { "id": id }, "scene": true }));
+                    options.push(json!({ "text": "Write to him", "cmd": "recruit_message", "args": { "id": id }, "scene": true }));
+                }
+                _ => {}
+            }
         }
         let go = match (a.why, player_id(a)) {
             (Come::RivalOffer, Some(id)) => Some(json!({ "text": "Open his recruiting file", "go": "player", "args": { "id": id, "tab": "Recruiting" } })),
@@ -129,7 +147,11 @@ pub fn page(w: &World, args: &Value) -> Value {
             } else if subject(a).is_some() {
                 "He waits on you. A week with no talk, he takes it as being left waiting."
             } else {
-                ""
+                match a.why {
+                    Come::ParentTime => "His family waits on your call. A week with no call, they take it as being left waiting.",
+                    Come::RivalOffer => "He waits on you. A week with no call or message, he takes it as being left waiting.",
+                    _ => "",
+                }
             },
         })
     });

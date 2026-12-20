@@ -601,8 +601,8 @@ pub(crate) fn settle_injury(w: &mut World, t: usize, i: usize) {
     let p = &mut w.people[i];
     let age = p.row_age();
     p.note(format!(
-        "Released by the {name} at {age} with an injury settlement (${:.0}K for about {} {}).",
-        owed / 1e3,
+        "Released by the {name} at {age} with an injury settlement ({} for about {} {}).",
+        crate::numbers::money(owed),
         weeks as u32,
         crate::world::folk::noun(weeks as u32, "week")
     ));

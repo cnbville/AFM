@@ -34,8 +34,8 @@ use crate::{Game, Reply};
 
 pub(crate) mod attrs;
 
-const COMMANDS: [&str; 7] =
-    ["rr_card", "rr_staff", "staff_quality", "staff_member", "coach_ratings", "attr_view", "worth_view"];
+const COMMANDS: [&str; 8] =
+    ["rr_card", "rr_staff", "staff_quality", "staff_member", "coach_ratings", "attr_view", "worth_view", "worth_low"];
 
 pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
     if !COMMANDS.contains(&cmd) {
@@ -68,6 +68,7 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
         })(),
         "attr_view" => attrs::view(w, args),
         "worth_view" => attrs::worth_view(w, args),
+        "worth_low" => attrs::worth_low(w, args),
         "staff_quality" => Ok(quality(w)),
         "staff_member" => (|| {
             let m = sr::member(w, who()?).ok_or("No longer on your staff.")?;
@@ -155,12 +156,12 @@ pub(crate) fn who_phrase(w: &World, m: &Marks, k: usize, at: Position) -> String
     }
 }
 
-type Key = (u32, i32, usize, Pool, Position, Rated);
+type Key = (u32, (i32, u64), usize, Pool, Position, Rated);
 
 /// The season's marks for a pool, read once and kept.
 pub(crate) fn marks_cached(w: &World, pool: Pool, pos: Position, rated: Rated) -> Option<Marks> {
     static CACHE: Mutex<Option<HashMap<Key, Option<Marks>>>> = Mutex::new(None);
-    let key: Key = (w.options.seed, w.year, w.people.len() / 4096, pool, pos, rated);
+    let key: Key = (w.options.seed, (w.year, w.people_edited), w.people.len() / 4096, pool, pos, rated);
     let mut g = CACHE.lock().unwrap_or_else(|e| e.into_inner());
     let map = g.get_or_insert_with(HashMap::new);
     // A new season or another world: read again.
@@ -195,7 +196,7 @@ fn national_rank_words(w: &World, m: &Marks, lo: u8, hi: u8, one: &str, class_of
 }
 
 fn group_thousands(n: u32) -> String {
-    if n >= 1000 { format!("{},{:03}", n / 1000, n % 1000) } else { n.to_string() }
+    afm_engine::numbers::num(n as i64)
 }
 
 fn round5(x: f64) -> u32 {
@@ -496,7 +497,7 @@ fn seasons_with(w: &World, m: &Member) -> i32 {
 }
 
 fn money(d: f64) -> String {
-    if d >= 1.0e6 { format!("${:.2}M", d / 1.0e6) } else { format!("${:.0}K", (d / 1000.0).round()) }
+    afm_engine::numbers::money(d)
 }
 
 fn hired_words(m: &Member) -> String {

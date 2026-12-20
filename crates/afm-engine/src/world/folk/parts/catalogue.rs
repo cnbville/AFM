@@ -467,7 +467,14 @@ pub fn fits(w: &World, c: &Ctx, team: Team, f: Fact) -> bool {
     match f {
         Fact::Starts | Fact::Snaps | Fact::Practice | Fact::Position | Fact::Roster | Fact::Season => ours,
         Fact::Usage => false,
-        Fact::Scholarship | Fact::SchoolPay | Fact::Graduates | Fact::Eligible => college && ours,
+        Fact::Scholarship | Fact::Graduates | Fact::Eligible => college && ours,
+        // The school pays him at the next July payday: one of yours with no
+        // season left by then is off that payroll (`on_payroll`), so no
+        // payday comes to hold you to.
+        Fact::SchoolPay => match team {
+            Team::College(j) if mine => crate::world::front_office::college::on_payroll(w, &w.people[i], j),
+            _ => college && recruit,
+        },
         Fact::Captain => mine,
         Fact::Clean => ours,
         Fact::Drafted => {
@@ -1191,8 +1198,8 @@ pub fn part_words(w: &World, to: PromiseTo, p: &Part) -> String {
             format!("the school pays him in the money year that starts {}", date_text(p.day.add(-1)))
         }
         Fact::SchoolPay => format!(
-            "the school pays him at least ${}k in the money year that starts {}",
-            ((p.n as f64) / 1000.0).round(),
+            "the school pays him at least {} in the money year that starts {}",
+            crate::numbers::money(p.n as f64),
             date_text(p.day.add(-1))
         ),
         Fact::Captain => "he's a captain when your room names them".into(),
