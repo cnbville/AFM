@@ -8,6 +8,25 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1068 (20 Dec, shipped): show every row past the 400 cap (PR #1227), show who is asking for you in the Inbox (PR #1228), summer start SS2, part 2: your interim job, the AD's call, the summer welcome, the setup line (PR #1229)
+**TLDR:** 3 changes ship together. The transfer portal now lists every entrant, and a search finds anyone, not just the first 400. The Inbox now shows who is waiting on you: a buried player, a trade ask, a family crisis, an agent's deadline, a recruit with a rival's offer. Plus 1 more below.
+- Show every row past the 400 cap (PR #1227): The transfer portal now lists every entrant, and a search finds anyone, not just the first 400.
+- Every portal entrant is on the list, however many there are. (PR #1227)
+- Search checks the whole list and the count shows how many matched. (PR #1227)
+- The list loads more rows as you scroll, so it stays light on your Mac. (PR #1227)
+- The job market's open jobs have a Show more button. (PR #1227)
+- Show who is asking for you in the Inbox (PR #1228): The Inbox now shows who is waiting on you: a buried player, a trade ask, a family crisis, an agent's deadline, a recruit with a rival's offer.
+- A new "Asking for you" button appears in the Inbox when someone wants a word. (PR #1228)
+- Each person shows why, with urgent ones marked Now. (PR #1228)
+- Open the card to start the talk or jump to his page. (PR #1228)
+- Summer start SS2, part 2: your interim job, the AD's call, the summer welcome, the setup line (PR #1229): A summer start now makes you the interim head coach, coaching for the job. Win over the room, the donors and your athletic director, and after the regular season he decides whether the job is yours.
+- Taking a college job in the summer makes you the interim head coach for the season, and the job's file says why the old coach left. (PR #1229)
+- Recruits and players know you're the interim and ask whether you'll be there next year. (PR #1229)
+- After the regular season the athletic director decides from your season, the room and the donors: keep you on a full contract, or move on. (PR #1229)
+- The summer welcome meetings are spread out, and your first team meeting is on report day as the players arrive for fall camp. (PR #1229)
+- Look at: Front office, the portal, Entrants; type a name in the search. (PR #1227) the Inbox's top bar once a player's mood drops or an agent has a deadline. (PR #1228) the job file on the setup page in a summer 2025 world, then your first day's note. (PR #1229)
+- Docs and tooling merged too, no game change: Weight lane traced: the run side pays weight at real, the cost is the pass rush (PR #1233).
+
 ## 0.2.1065 (20 Dec, shipped): sort any table by a click on a column's name (PR #1226)
 **TLDR:** Click any column's name in a table to sort by it, and click again to turn it round.
 - Numbers sort high to low first and names A to Z. (PR #1226)

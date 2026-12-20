@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1068", date: "20 Dec", title: "Summer start SS2, part 2: your interim job, the AD's call, the summer welcome, the setup line and 2 more",
+    notes: [
+      "The transfer portal now lists every entrant, and a search finds anyone, not just the first 400.",
+      "Every portal entrant is on the list, however many there are.",
+      "Search checks the whole list and the count shows how many matched.",
+      "The list loads more rows as you scroll, so it stays light on your Mac.",
+      "The job market's open jobs have a Show more button.",
+      "The Inbox now shows who is waiting on you: a buried player, a trade ask, a family crisis, an agent's deadline, a recruit with a rival's offer.",
+    ],
+  },
+  {
     v: "0.2.1065", date: "20 Dec", title: "Sort any table by a click on a column's name",
     notes: [
       "Click any column's name in a table to sort by it, and click again to turn it round.",
