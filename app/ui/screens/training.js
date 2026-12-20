@@ -33,7 +33,7 @@ async function trDo(cmd, args, said) {
   }
 }
 function trGoto(list) {
-  return gotoLine(list.filter((x) => x && x[1] !== S.route.screen).slice(0, 5));
+  return gotoLine(list.filter((x) => x && x[1] !== S.route.screen && navChip(x)).slice(0, 5));
 }
 const trSel = (act, opts, cur, attrs = "") => stMenu(`data-act="${act}" ${attrs}`, opts, cur);
 const trDot = (s) => `<span class="dot ${s === "out" ? "bad" : s === "limited" ? "warn" : "good"}"></span>`;

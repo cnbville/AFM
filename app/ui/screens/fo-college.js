@@ -63,7 +63,7 @@ function fcLink(screen, text, args = {}) {
 // those built, never the one you are on (screens topic 17, rule 5).
 function fcGoto(list) {
   const here = S.route.screen;
-  const items = list.filter(([s]) => screens[s] && s !== here).slice(0, 5);
+  const items = list.filter(([s, t, a]) => screens[s] && s !== here && navChip([t, s, a])).slice(0, 5);
   if (!items.length) return "";
   return gotoLine(items.map(([s, t, a]) => [t, s, a]));
 }

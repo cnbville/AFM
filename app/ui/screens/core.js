@@ -118,8 +118,10 @@ const stars = (n) => (n ? `<span class="stars" title="${n}-star recruit">${"★"
 
 // ---------- page heads and the "Go to" line (L2) ----------
 const GOTO = {};
+// Each chip asks the sidebar's table whether your seat has its screen
+// (nav.js, navChip): a chip to a screen you don't have goes.
 function gotoLine(items) {
-  const list = (items || []).filter(Boolean);
+  const list = (items || []).map(navChip).filter(Boolean);
   if (!list.length) return "";
   return `<nav class="goto" aria-label="Go to"><span class="st-label">Go to</span>${list.map(([label, scr, args]) => linkTo(scr, args || {}, esc(label), "gochip")).join("")}</nav>`;
 }

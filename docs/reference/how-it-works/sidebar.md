@@ -4,6 +4,8 @@ Checked against main at 3033800 on 2026-12-02 (lane N1 of the seed 402 sanity ch
 
 Your life added as Your career's second tab (coach life lane CS1) over main 0813060 on 2026-12-08, before it merged.
 
+Go to chips that follow your seat (UI lane L6) added over main a5500a1 on 2026-12-20, before it merged.
+
 ## Quick answers
 
 - Where is the sidebar defined? In one table, `app/ui/nav.js`: `NAV_SECTIONS` (the sections in order), `NAV_WHEN` (what a line can ask of your career) and `NAV_SCREENS` (every screen the game has, one row each). No screen file adds to the sidebar; the frame draws the table (`app/ui/app.js`, `frame`, through `navHtml`).
@@ -68,9 +70,17 @@ Cain agreed on 2026-12-01 that out of work is a seat of its own with a short lis
 - The list: the agreed Home, inbox, jobs, Your career, calendar, save and load, plus what works with no team and a coach between jobs reads in real life: This week, My players, News, Standings, the Handbook and the league's Data pages. The four Data pages about your own team and every team section stay out.
 - Home reads Job market out of work, since that is what it shows; the Job market line in World is for a coach with a job.
 
+## The Go to chips follow your seat
+
+- Each page's "Go to" line is a hand list (`GOTO` in `core.js`, and each screen's own line), but every chip asks the sidebar's table whether your seat has its screen before it draws (`gotoLine` through `navChip`, `nav.js`). Before (UI lane L6, 2026-12-20) every chip drew, so an NFL club's pages offered college desks' links, another league's club got a Standings chip that opened an empty page and out of work saw chips to a team's pages.
+- A seat has a line's screen when the line shows in its sidebar, the line's `seats`, `out` and `when` read as the sidebar reads them (`navHas`); a line a host draws as a tab counts. A tab's screen: when a host draws it for the seat (its part's `seats`). A page: at the seats its row lists, at every seat when it lists none. A screen with no row is left to its page.
+- A chip whose args name a team (`kind` and `id`) opens that team's page, which any seat reads, so it stays.
+- Where a seat does a job on a screen of its own the chip goes there (`NAV_STAND_IN`): another league's club opens its league's table for Standings (`leagues_mine`), and out of work the Job market chip opens Home, which is the job market.
+- The scouting, training and college desks' lines take five chips at most: they drop the chips a seat doesn't have before they count (`scGoto`, `trGoto`, `fcGoto`).
+
 ## Where the knobs are
 
-- `app/ui/nav.js`: `NAV_SECTIONS` (the sections and their order), `NAV_SCREENS` (which screens are on top, each line's section, seats, out of work's list, label and count), `NAV_WHEN` (the conditions), `navFind` (up to 8 screens).
+- `app/ui/nav.js`: `NAV_SECTIONS` (the sections and their order), `NAV_SCREENS` (which screens are on top, each line's section, seats, out of work's list, label and count), `NAV_WHEN` (the conditions), `navFind` (up to 8 screens), `NAV_STAND_IN` and `navHas` (which Go to chips a seat keeps, and where they go).
 - `app/ui/screens/hosts.js`: `HOSTS` (which screens are tabs of which, each tab's seats).
 - `app/ui/app.js`: `seatKind` (your seat, "out" with no team), `seatLevel` (the level you coach at, or look for work at), `screenFor` (out of work the job market opens Home).
 - `app/ui/app.css`: `.host-tabs` (the host's row), `.host-sub` (the second row) and `.subtabs` (the pills both second rows use).
