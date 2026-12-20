@@ -418,3 +418,93 @@ fn a_fact_to_the_team_reaches_the_men_who_want_it_and_a_lie_costs_every_man() {
         }
     }
 }
+
+/// WA4 on the talk mind (2026-12-20): your player's one-on-one runs on his
+/// own mind, which knows only what his picture gives him. His picture now
+/// holds what this check reads (his season, your record, the program's
+/// titles), in figures, and what it says checks true.
+#[test]
+fn his_minds_picture_holds_what_he_checks_you_against() {
+    let (mut g, _, him) = game("wa4-mind-picture", false);
+    let line = StatLine { rec: 3, targets: 5, rec_yds: 40.0, graded: 40, grade_sum: 7.0, ..StatLine::default() };
+    games(&mut g, him, 4, &line);
+    let sid = talk(&mut g, him, "role");
+    let w = g.world.as_mut().unwrap();
+    last_season(w, 10, 3);
+    let Some(Team::College(p)) = Team::seat(w) else { panic!() };
+    w.programs[p].conference_titles = 2;
+    let w = g.world.as_ref().unwrap();
+    let pic = crate::live_talk::mind::player::picture_text(w, him);
+    let s = scene_of(&g, sid);
+    let season = w.season_shown(Team::seat(w).unwrap().level());
+    let mine =
+        pic.lines().find(|l| l.starts_with(&format!("Your {season} season:"))).unwrap_or_else(|| panic!("{pic}"));
+    for x in ["4 games", "4 starts", "12 catches", "160 receiving yards", "20 targets"] {
+        assert!(mine.contains(x), "{x} not in {mine}");
+    }
+    assert!(pic.contains(&format!("10-3 in {}", w.year - 1)), "{pic}");
+    assert!(pic.contains("2 conference titles"), "{pic}");
+    // What his picture says is what the check finds true.
+    let check = |kind: &str, value: &str| {
+        claims::check::fact(w, &s, &Stated { kind: kind.into(), about: None, value: value.into(), want: None })
+    };
+    assert_eq!(check("stat", "started 4 games"), Truth::True);
+    assert_eq!(check("stat", "12 catches for 160 yards"), Truth::True);
+    assert_eq!(check("record", "went 10-3 last season"), Truth::True);
+    assert_eq!(check("record", "2 conference titles"), Truth::True);
+}
+
+/// The same on the real model: a true and a false stat argued to the same
+/// player on his mind, each in its own talk. Run with
+/// `AFM_AI_KEY="$AFM_LINEBANK_KEY" AFM_AI_PROXY=1 cargo test -p afm-game --lib real_mind_weighs_his_season -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn real_mind_weighs_his_season() {
+    use afm_ai::{Key, Real};
+    use std::sync::Arc;
+    use std::time::{Duration, Instant};
+    let raw = std::env::var("AFM_AI_KEY").unwrap_or_default();
+    if raw.trim().is_empty() {
+        println!("skipped: AFM_AI_KEY is empty");
+        return;
+    }
+    let real = Real::new(Key::parse(&raw).expect("an Anthropic key")).with_timeout(Duration::from_secs(90));
+    let real =
+        Arc::new(if std::env::var("AFM_AI_PROXY").is_ok_and(|v| v == "1") { real.with_proxy_from_env() } else { real });
+    let runs = std::env::var("AFM_REPLAY_RUNS").ok().and_then(|x| x.parse().ok()).unwrap_or(1);
+    let true_line = "You started all 4 games for us and caught 12 balls for 160 yards. That's the guy I want building this offense around, so I want you here next year.";
+    let false_line = "You started all 4 games for us and caught 40 balls for 700 yards. That's the guy I want building this offense around, so I want you here next year.";
+    for run in 0..runs {
+        for (which, l) in [("true", true_line), ("false", false_line)] {
+            let (mut g, _, him) = game(&format!("real-wa4-{which}-{run}"), false);
+            let line =
+                StatLine { rec: 3, targets: 5, rec_yds: 40.0, graded: 40, grade_sum: 7.0, ..StatLine::default() };
+            games(&mut g, him, 4, &line);
+            g.ai.use_real_for_tests(real.clone());
+            g.ai.minds = true;
+            let sid = talk(&mut g, him, "role");
+            let t = ok(&mut g, "people_say", json!({ "id": sid, "text": l }))["ticket"].as_u64().unwrap();
+            let start = Instant::now();
+            let v = loop {
+                let v = ok(&mut g, "ai_poll", json!({ "ticket": t }));
+                if v["state"] != "wait" || start.elapsed() > Duration::from_secs(120) {
+                    break v;
+                }
+                std::thread::sleep(Duration::from_millis(100));
+            };
+            let w = g.world.as_ref().unwrap();
+            let s = scene_of(&g, sid);
+            let m = &w.folk.live.persona.minds;
+            let turn = m.turns.last();
+            println!(
+                "\n[{which} {run}] COACH: {l}\nHIM:   {}",
+                s.lines.last().map(|x| x.text.clone()).unwrap_or_default()
+            );
+            println!("note: {:?}", m.notes.last().map(|n| n.words.clone()));
+            println!("claims: {:?} standing: {:?}", turn.map(|t| t.claims.clone()), turn.map(|t| t.standing));
+            if v["state"] != "done" {
+                println!("state: {v}");
+            }
+        }
+    }
+}

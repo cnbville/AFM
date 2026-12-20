@@ -165,6 +165,12 @@ pub fn picture(w: &World, id: u32, opening: &[String]) -> Picture {
     if captain && !hand {
         sit.push("You're a captain: the room listens to you.".to_string());
     }
+    // What he knows of his season, his room, your team and the program
+    // (talk arguments WA4 on the mind): the facts your claims are checked
+    // against, so he weighs them himself.
+    if let Some(i) = folk::person(w, id) {
+        sit.extend(afm_engine::world::folk::claims::check::known::player(w, i));
+    }
     if !opening.is_empty() {
         sit.push(format!("How this conversation began:\n{}", opening.join("\n")));
     }

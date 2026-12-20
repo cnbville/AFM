@@ -456,7 +456,6 @@ pub(super) fn young_at(
     except: Option<usize>,
     v: &str,
 ) -> Option<Truth> {
-    use crate::player::PlayingTime as T;
     let last = w.programs[j].seasons.last()?.year;
     // Who plays young men is the head coach's call. Last season's box
     // scores say how the staff before him did it, not how he will: a new
@@ -466,20 +465,7 @@ pub(super) fn young_at(
     if !his_record(w, j, last) && !past_named(v) {
         return None;
     }
-    let young: Vec<usize> = w.programs[j]
-        .roster
-        .iter()
-        .copied()
-        .filter(|&k| {
-            let q = &w.people[k];
-            Some(k) != except
-                && q.player.position == pos
-                && matches!(crate::world::eligibility::school_year(q, last), 1 | 2)
-        })
-        .collect();
-    let role = |k: &usize| w.people[*k].last_role;
-    let started = young.iter().filter(|k| role(k) == Some(T::Starter)).count();
-    let played = young.iter().filter(|k| matches!(role(k), Some(T::Starter | T::Rotation))).count();
+    let (_, young, started, played) = young_record(w, j, pos, except)?;
     let t = tokens(v);
     let waits = [
         "wait their turn",
@@ -498,10 +484,38 @@ pub(super) fn young_at(
         let real = if t.iter().any(|x| x.starts_with("start")) { started } else { played };
         return Some(truth(n as usize <= real));
     }
-    if young.is_empty() {
+    if young == 0 {
         return None;
     }
     Some(truth(played > 0))
+}
+
+/// The program's last season with young men at a spot: the season, its
+/// freshmen and sophomores there (leaving out `except`), how many of them
+/// started and how many played.
+pub(super) fn young_record(
+    w: &World,
+    j: usize,
+    pos: crate::positions::Position,
+    except: Option<usize>,
+) -> Option<(i32, usize, usize, usize)> {
+    use crate::player::PlayingTime as T;
+    let last = w.programs[j].seasons.last()?.year;
+    let young: Vec<usize> = w.programs[j]
+        .roster
+        .iter()
+        .copied()
+        .filter(|&k| {
+            let q = &w.people[k];
+            Some(k) != except
+                && q.player.position == pos
+                && matches!(crate::world::eligibility::school_year(q, last), 1 | 2)
+        })
+        .collect();
+    let role = |k: &usize| w.people[*k].last_role;
+    let started = young.iter().filter(|k| role(k) == Some(T::Starter)).count();
+    let played = young.iter().filter(|k| matches!(role(k), Some(T::Starter | T::Rotation))).count();
+    Some((last, young.len(), started, played))
 }
 
 /// Whether the program's head coach ran its season `last`: hired before
