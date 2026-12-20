@@ -731,8 +731,14 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         let focus = clamp(1.6 - 0.06 * conc, 0.4, 1.6);
         a.r[Attr::FootballIq.index()] = (a.r[Attr::FootballIq.index()] - load * focus).max(1.0);
     }
-    let def_spots =
-        if s.fake_punt.is_some() { return_spots(s, &agents, &role_of) } else { align_defense(s, &agents, &role_of) };
+    // The travelling corner (C1) is decided before the defense lines up,
+    // so he lines up on the man he takes.
+    let travel = s.fake_punt.is_none() && travels(s, &agents, rng);
+    let def_spots = if s.fake_punt.is_some() {
+        return_spots(s, &agents, &role_of)
+    } else {
+        align_defense(s, &agents, &role_of, travel)
+    };
     for (k, &(d, p)) in s.defense.iter().enumerate() {
         let gp = super::sim::hampered(&s.teams[1][p], s.hurt[1][p]);
         let spot = def_spots[k];
@@ -1274,7 +1280,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 }
                 sim.fake = Some(b);
             }
-            assign_defense(&mut sim, s, off_n, &slot_of, &role_of, true);
+            assign_defense(&mut sim, s, off_n, &slot_of, &role_of, true, travel);
             if s.call.hail {
                 hail_defense(&mut sim, off_n);
             }
@@ -1518,7 +1524,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                     };
                 }
             }
-            assign_defense(&mut sim, s, off_n, &slot_of, &role_of, false);
+            assign_defense(&mut sim, s, off_n, &slot_of, &role_of, false, travel);
             sim.gap_run = match rc {
                 RunConcept::InsideZone
                 | RunConcept::OutsideZone
@@ -3179,7 +3185,42 @@ fn ss_depth(s: &Snap, di: usize) -> f64 {
     8.1 + 0.9 * j
 }
 
-fn align_defense(s: &Snap, agents: &[Agent], roles: &[Option<ORole>]) -> Vec<V2> {
+/// The travelling corner (C1): against a deep threat he fears, the
+/// coordinator puts his better deep corner on that man's side in man
+/// coverage, the faster and taller of his two outside corners, as often as
+/// he fears the burner (proposed, not confirmed). It is decided before the
+/// defense lines up (`align_defense`), so the two corners swap sides before
+/// the snap and each lines up across from his man. It used to be decided
+/// as the jobs were handed out at the snap, after the corners had lined up
+/// on their own sides, so each started across the field from his man: his
+/// man was 6 or more yards from him at the throw three times as often, on
+/// a hitch or a screen as much as deep, and a defense that travelled
+/// played worse than one that never did (`docs/trials/corner-speed-trace.md`).
+fn travels(s: &Snap, offense: &[Agent], rng: &mut Rng) -> bool {
+    if !s.dcall.coverage.is_man() || s.tac.fear <= 0.0 {
+        return false;
+    }
+    let by = s.ball_y;
+    // His deep speed as the agent he will be: his top speed, a little less
+    // tired (`Agent::new`), and his height.
+    let deep = |d: DSlot| {
+        s.defense.iter().find(|x| x.0 == d).map(|&(_, p)| {
+            let gp = super::sim::hampered(&s.teams[1][p], s.hurt[1][p]);
+            let tired = 1.0 - s.energy[1][p];
+            gp.top_speed() * (1.0 - 0.08 * tired) + 0.08 * s.teams[1][p].height
+        })
+    };
+    let burner_side = offense.iter().find(|a| s.tac.burner == Some(a.p)).map(|a| if a.pos.y > by { 1.0 } else { -1.0 });
+    match (deep(DSlot::CBL), deep(DSlot::CBR), burner_side) {
+        (Some(l), Some(r), Some(bs)) => {
+            let better = if l >= r { 1.0 } else { -1.0 };
+            better != bs && rng.chance(s.tac.fear.min(1.0))
+        }
+        _ => false,
+    }
+}
+
+fn align_defense(s: &Snap, agents: &[Agent], roles: &[Option<ORole>], travel: bool) -> Vec<V2> {
     let los = s.los;
     let by = s.ball_y;
     let st = s.call.formation.strength;
@@ -3306,6 +3347,10 @@ fn align_defense(s: &Snap, agents: &[Agent], roles: &[Option<ORole>]) -> Vec<V2>
                 DSlot::Sam => v2(los + 4.5, by + st * 3.8),
                 DSlot::Mike => v2(los + 4.8, by + st * 0.6),
                 DSlot::Will => v2(los + 4.5, by - st * 2.8),
+                // A travelling corner lines up across from the man he takes
+                // (`travels`).
+                DSlot::CBL if travel => wide(&right, 0, -1.0),
+                DSlot::CBR if travel => wide(&left, 0, 1.0),
                 DSlot::CBL => wide(&left, 0, 1.0),
                 DSlot::CBR => wide(&right, 0, -1.0),
                 DSlot::NCB => {
@@ -3457,6 +3502,7 @@ fn assign_defense(
     slots: &[Option<DSlot>],
     roles: &[Option<ORole>],
     _pass: bool,
+    travel: bool,
 ) {
     let los = s.los;
     let by = s.ball_y;
@@ -3537,28 +3583,6 @@ fn assign_defense(
     let hook = |side: f64| zone(v2(los + 10.0, by + side * 4.5), false, 9.0);
     let middle = zone(v2(los + 10.5, by), false, 9.0);
 
-    // Against a deep threat he fears, the coordinator puts his better deep
-    // corner on that man's side in man coverage (C1): the faster and taller
-    // of his two outside corners, read as his staff sees them (proposed,
-    // not confirmed: as often as he fears the burner).
-    let travel = cov.is_man() && s.tac.fear > 0.0 && {
-        let deep = |d: DSlot| {
-            (off_n..n).find(|&i| slots[i] == Some(d)).map(|i| {
-                let g = &s.teams[1][sim.agents[i].p];
-                sim.agents[i].vmax0 + 0.08 * g.height
-            })
-        };
-        let burner_side = (0..off_n)
-            .find(|&i| s.tac.burner == Some(sim.agents[i].p))
-            .map(|i| if sim.agents[i].pos.y > by { 1.0 } else { -1.0 });
-        match (deep(DSlot::CBL), deep(DSlot::CBR), burner_side) {
-            (Some(l), Some(r), Some(bs)) => {
-                let better = if l >= r { 1.0 } else { -1.0 };
-                better != bs && sim.rng.chance(s.tac.fear.min(1.0))
-            }
-            _ => false,
-        }
-    };
     let flip = if travel { -1.0 } else { 1.0 };
     let cb_side = |d: DSlot| flip * if d == DSlot::CBL { 1.0 } else { -1.0 };
     // How far out the widest man on the line stands on each side of the
