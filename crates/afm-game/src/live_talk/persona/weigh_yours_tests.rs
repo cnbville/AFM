@@ -419,6 +419,47 @@ fn a_fact_to_the_team_reaches_the_men_who_want_it_and_a_lie_costs_every_man() {
     }
 }
 
+/// The ear's purpose, item 21: a sting on the whole room beside a true
+/// point doesn't stop the point. The 2-10 record argued for winning still
+/// reaches each man who wants to win, on his own want, beside the sting.
+#[test]
+fn a_true_point_beside_a_sting_on_the_room_still_reaches_the_men_who_want_it() {
+    let (mut g, f, _) = game("ep2-sting-beside", true);
+    let f = f.unwrap();
+    fill(g.world.as_mut().unwrap(), 8);
+    last_season(g.world.as_mut().unwrap(), 2, 10);
+    let sid = ok(&mut g, "people_team_talk", json!({}))["scene"].as_u64().unwrap() as u32;
+    ok(&mut g, "people_scene", json!({ "id": sid }));
+    let tag = {
+        let w = g.world.as_ref().unwrap();
+        let s = scene_of(&g, sid);
+        let room = super::room_of(w, &s);
+        let (c, _) = super::super::group::ear(w, &s, &room, &super::parts(), "");
+        c.items.iter().find(|i| i.text.starts_with("what they want:")).expect("the room's wants").tag.clone()
+    };
+    f.push(
+        EAR,
+        Ok(ear(
+            vec![argued("record", "went 2-10 last season", &tag)],
+            vec![json!({"on": "p0", "item": "c0", "how": "stung"})],
+            false,
+        )),
+    );
+    f.push(VOICE, Ok(voice("We hear you, Coach.", "")));
+    f.push(VOICE, Ok(voice("Yeah.", "")));
+    let v = say(&mut g, sid, "Seeing y'all go 2-10 last year made me sick.");
+    assert_eq!(v["state"], "done", "{v}");
+    let heard = v["heard"].as_str().unwrap_or_default().to_string();
+    let w = g.world.as_ref().unwrap();
+    let open = store::open(w, sid).expect("the talk is open");
+    let on_wants = open.hits.iter().filter(|h| matches!(h.0, Them::Player(_)) && matches!(h.1, Item::Want(_))).count();
+    let on_room = open.hits.iter().filter(|h| matches!(h.0, Them::Player(_)) && h.1 == Item::Room).count();
+    assert!(on_wants > 0, "the point reaches the men who want to win: {heard}");
+    assert!(on_room > 0, "the sting stays on the room");
+    assert!(heard.contains("a true argument the room knows"), "{heard}");
+    assert!(!heard.contains("reached nobody"), "{heard}");
+}
+
 /// WA4 on the talk mind (2026-12-20): your player's one-on-one runs on his
 /// own mind, which knows only what his picture gives him. His picture now
 /// holds what this check reads (his season, your record, the program's

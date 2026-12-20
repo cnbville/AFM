@@ -1595,6 +1595,35 @@ pub fn take_words(w: &World, hits: &[Sized], who: Them, first: Them) -> String {
     )
 }
 
+/// The first man's own take, for his voice card (the ear's purpose, item
+/// 22): what the line did to him, which is what his badge on the room list
+/// shows. He speaks from it even when he answers for the room, so a man
+/// shown as "Stung" doesn't say "Hell yeah, Coach".
+pub fn own_take(hits: &[Sized], who: Them) -> String {
+    let (v, how) = way_of(hits, who);
+    let felt = him_words(how, v).replace(" him", " you").replace(" his ", " your ");
+    let mine = if v.abs() <= MOVED {
+        "you don't feel much either way"
+    } else if v > 0.0 {
+        "you're with the coach on it"
+    } else {
+        "you don't like it"
+    };
+    format!(
+        "Your own take on the coach's line: it {felt}, and {mine}. Your words and your tone come from that take, even when you speak for the room: a man it stung doesn't cheer it, and a man it fired up doesn't sulk"
+    )
+}
+
+/// Whether how he took your delivery agrees with his whole take on the
+/// line (item 22): a delivery he liked inside a line that stung him isn't
+/// his answer, nor the other way round.
+pub fn manner_agrees(hits: &[Sized], who: Them, delivery: Option<How>) -> bool {
+    let (v, _) = way_of(hits, who);
+    let Some(d) = delivery else { return true };
+    let liked = matches!(d, How::Respected | How::Reassured);
+    v.abs() <= MOVED || liked == (v > 0.0)
+}
+
 /// The second man, said plainly when his voice fails (GM1): his own take,
 /// never a claim on what the first man said.
 pub fn second_words(w: &World, hits: &[Sized], who: Them) -> String {
