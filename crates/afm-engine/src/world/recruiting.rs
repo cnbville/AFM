@@ -2941,7 +2941,7 @@ fn gone(
         super::eligibility::seasons_allowed(sign_year + 1, d),
         bars,
         DraftRead::Guess,
-        Some(read.portal_era).filter(|_| free(sign_year + 1)),
+        free(sign_year + 1).then_some(read.portal_era),
         false,
     );
     (next, 1.0 - (1.0 - next) * (1.0 - after))
