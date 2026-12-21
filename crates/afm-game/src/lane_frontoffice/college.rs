@@ -1100,14 +1100,23 @@ fn board(w: &World, j: usize) -> Reply {
             list.push((i, t));
         }
     }
-    // A yes needs a place in the class and one at his position; a
-    // commitment you hold keeps his (`class_room`, the rule your staff's
-    // daily commitments keep too).
+    // A yes needs a place in the class and one at his position, taken by
+    // commitments only; a commitment you hold keeps his (`class_room`, the
+    // rule your staff's daily commitments keep too). Without one, why: the
+    // class is full ("Past the class") or his position is.
     let room = desk::class_room(w, j);
+    let left = counts::places_left(w, j);
     let rows: Vec<Value> = list
         .iter()
         .enumerate()
-        .map(|(k, &(i, t))| recruit_row(w, j, i, &ranks, Some(t), Some(k), room.get(&t.id).copied()))
+        .map(|(k, &(i, t))| {
+            let fits = room.get(&t.id).copied();
+            let mut v = recruit_row(w, j, i, &ranks, Some(t), Some(k), fits);
+            if fits == Some(false) {
+                v["past"] = json!(desk::no_place(&left, w.people[i].player.position).map(|n| n.key()));
+            }
+            v
+        })
         .collect();
     let plan = class_plan(w, j);
     let homes: Vec<Value> = home_weekends(w, j);
