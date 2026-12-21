@@ -305,8 +305,9 @@ pub(crate) fn boarding_freshmen(w: &mut World) {
     for (i, t, _, _) in moves {
         let to_name = w.school_name(t).to_string();
         let resources = w.high_schools[t].resources;
+        let today = w.today;
         let p = &mut w.people[i];
-        p.hs = t;
+        p.move_school(t, today);
         p.bg.school_resources = resources;
         p.sit_out = 0.0;
         let age = p.player.age;
