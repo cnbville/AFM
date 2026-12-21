@@ -162,7 +162,7 @@ pub(crate) fn home_visit_set(w: &mut World, id: u32, j: usize, d: Date) {
     s.place = format!("The {} family's living room, {}", last_name(&name), w.high_schools[w.people[i].hs].town.clone());
     s.a = id as u64;
     s.b = j as u64;
-    s.who = vec![Who::Player(id), Who::Group(decider_words(&w.people[i]).to_string())];
+    s.who = vec![Who::Player(id), Who::Group(decider_words(w, i).to_string())];
     scene::add(w, s);
 }
 
@@ -180,13 +180,17 @@ fn last_name(n: &str) -> &str {
 }
 
 /// Who decides in his family, in words.
-pub(crate) fn decider_words(p: &crate::world::Person) -> &'static str {
+pub(crate) fn decider_words(w: &World, i: usize) -> &'static str {
     use crate::world::background::{Decider, FamilyStructure};
+    let p = &w.people[i];
     match p.family.decider {
         Decider::Himself => "He decides himself",
         Decider::Grandparent => "His grandmother",
         Decider::Handler => "His trainer",
         Decider::Parent => match p.family.structure {
+            // The one family read the talk's own cards use (`pronoun::family`),
+            // so a single father's call isn't filed as his mother's.
+            FamilyStructure::SingleParent if crate::world::folk::persona::home::single_dad(w, i) => "His father",
             FamilyStructure::SingleParent => "His mother",
             FamilyStructure::Grandparents => "His grandmother",
             FamilyStructure::Foster => "His guardian",

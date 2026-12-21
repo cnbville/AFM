@@ -9,6 +9,7 @@ These pages describe what the code does on `main`, not what the design docs plan
 | Page | Covers |
 |---|---|
 | [ratings.md](ratings.md) | The 67 attributes and 5 hidden traits, scales, position ratings and fit, level-relative ratings, ranges on screen |
+| [ab-tests.md](ab-tests.md) | The A/B tests (`ab_check`): pure arms, the as-recruited groups, the drafted lens at the NFL and the rule that body leans are sized on drafted men at the same draft slot |
 | [body.md](body.md) | Height, weight, arms, hands, body growth by age, the weight room, the combine and the forty, speed "for his size" |
 | [development.md](development.md) | Potential, ceilings, growth by age, slumps and breakouts, coaching × coachability, ageing |
 | [progression.md](progression.md) | The split ceiling: each technique skill's limit from body and makeup, the hidden knacks, everyday room closing, breakouts that close room, skill projects and AI staffs' bets, the trims |
@@ -35,6 +36,7 @@ These pages describe what the code does on `main`, not what the design docs plan
 | [people.md](people.md) | Personality, morale, relationships, chemistry, talks, life off the field, media, fame and Aura, ethnicity by position and level |
 | [new-teams.md](new-teams.md) | NFL expansion and the expansion draft, colleges starting football and their build year, new high schools and their zones, ground zero starts |
 | [saves.md](saves.md) | Save and world files: what is in them, the two formats, how saving and loading use every core |
+| [people-scan.md](people-scan.md) | The people's scan table: the small row a person the screens' walks read first, kept exact on every change, which commands use it, a screen's hold on the paid lines |
 | [editor.md](editor.md) | The in-game editor: type over any number on any player (skills, ceilings, limits, hidden traits, personality, tendencies, body, position, contract, NIL) for your own tests, logged with Undo |
 | [sandbox.md](sandbox.md) | Sandbox mode: the test switch that lifts your own limits (film, your week, staff, NIL, money, recruiting rules, rosters, the cap, practice, no-fire) and the jump to a date |
 | [logos.md](logos.md) | Logo packs you install: matching pictures to teams, eras, your own logo per save, where logos show, the jerseys |

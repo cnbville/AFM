@@ -68,11 +68,23 @@ pub struct Installed {
     pub def_known: f64,
     /// Who installed each (offense, front, shell); None before the first.
     pub by: [Option<usize>; 3],
+    /// Each side's last changes of playbook, for what each man knows of it
+    /// (`playbook::years`); none in a file from before them.
+    #[serde(default)]
+    pub changes: super::playbook::Changes,
 }
 
 impl Default for Installed {
     fn default() -> Self {
-        Installed { off: 0, front: 0, shell: 0, off_known: 1.0, def_known: 1.0, by: [None; 3] }
+        Installed {
+            off: 0,
+            front: 0,
+            shell: 0,
+            off_known: 1.0,
+            def_known: 1.0,
+            by: [None; 3],
+            changes: Default::default(),
+        }
     }
 }
 
@@ -786,13 +798,11 @@ pub(crate) fn spring_install(w: &mut World) {
         // all but decides the system, a lean tips a close call.
         let guide = super::guide::program_guidelines(w, prog);
         let mine = call.filter(|_| w.seat_program(prog.id));
-        // A year on: last spring's new playbook is known by now.
-        let mut known: [f64; 2] = [1.0, 1.0];
+        let old = inst;
         for (kind, caller) in [(Kind::Offense, prog.oc), (Kind::Front, prog.dc), (Kind::Shell, prog.dc)]
             .map(|(k, c)| (k, c.or(prog.head_coach)))
         {
             let Some(c) = caller else { continue };
-            let cur = inst.slot(kind) - kind.range().start;
             // What you said at the meeting goes in as you said it; else the
             // caller weighs it.
             let pick = match mine.and_then(|m| m[kind as usize]) {
@@ -802,10 +812,6 @@ pub(crate) fn spring_install(w: &mut World) {
                     None => continue,
                 },
             };
-            let side = if kind == Kind::Offense { 0 } else { 1 };
-            if inst.by[kind as usize].is_some() && pick != cur {
-                known[side] = known[side].min(overlap(kind, cur, pick));
-            }
             match kind {
                 Kind::Offense => inst.off = pick,
                 Kind::Front => inst.front = pick,
@@ -813,8 +819,10 @@ pub(crate) fn spring_install(w: &mut World) {
             }
             inst.by[kind as usize] = Some(c);
         }
-        inst.off_known = known[0];
-        inst.def_known = known[1];
+        // What carries over of each side's playbook (S5): a year on, last
+        // spring's new one is known by now; a new system as far as it
+        // shares the old, a new caller's words new (`playbook::carry`).
+        super::playbook::record(w, &old, &mut inst, super::coach::Employer::College(prog.id), w.year);
         plans.push((prog.id, inst));
     }
     let mut mix = [0u32; 11];
@@ -958,8 +966,8 @@ pub(crate) fn program_value(w: &World, prog: &super::program::Program) -> [f64; 
 }
 
 /// An NFL staff's systems for the year (section 5): each coordinator runs
-/// the system he knows best; a new caller's playbook is known as far as it
-/// shares the old one (S5). Proposed, not confirmed: NFL staffs don't weigh
+/// the system he knows best; what of the playbook carries over is put on
+/// it by `playbook::record` (S5). Proposed, not confirmed: NFL staffs don't weigh
 /// the roster's fit as college staffs do in spring.
 pub(crate) fn nfl_install(
     w: &World,
@@ -968,7 +976,6 @@ pub(crate) fn nfl_install(
     dc: Option<usize>,
     guide: &crate::game::guide::Guidelines,
 ) -> Installed {
-    let mut known: [f64; 2] = [1.0, 1.0];
     for (kind, caller) in [(Kind::Offense, oc), (Kind::Front, dc), (Kind::Shell, dc)] {
         let Some(c) = caller else { continue };
         let r = kind.range();
@@ -977,11 +984,6 @@ pub(crate) fn nfl_install(
         let val = |s: usize| know[s] + super::guide::nfl_bonus(guide, kind, s - r.start);
         let Some(best) = r.clone().max_by(|&a, &b| val(a).total_cmp(&val(b))) else { continue };
         let pick = best - r.start;
-        let cur = inst.slot(kind) - r.start;
-        let side = if kind == Kind::Offense { 0 } else { 1 };
-        if inst.by[kind as usize].is_some() && pick != cur {
-            known[side] = known[side].min(overlap(kind, cur, pick));
-        }
         match kind {
             Kind::Offense => inst.off = pick,
             Kind::Front => inst.front = pick,
@@ -989,7 +991,5 @@ pub(crate) fn nfl_install(
         }
         inst.by[kind as usize] = Some(c);
     }
-    inst.off_known = known[0];
-    inst.def_known = known[1];
     inst
 }

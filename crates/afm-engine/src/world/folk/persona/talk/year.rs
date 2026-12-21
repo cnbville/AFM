@@ -349,6 +349,7 @@ pub fn words(w: &World, him: Them) -> String {
     let Some(side) = side_of(w, him) else { return String::new() };
     let ys = years(w, side);
     let Some(now) = now_words(w, side, &ys) else { return String::new() };
+    let now = format!("{}{now}", whose_team(w, him, side));
     let all = ahead(w, him);
     let mut next: Vec<&Ahead> = all.iter().take(AHEAD).collect();
     if !next.iter().any(|a| a.field)
@@ -361,6 +362,37 @@ pub fn words(w: &World, him: Them) -> String {
     }
     let list: Vec<String> = next.iter().map(|a| format!("{} on {}", a.what, date_words(a.date))).collect();
     format!("{now}. Coming up: {}", list.join("; "))
+}
+
+/// Whose team's year it is, when it isn't the coach's: a recruit's high
+/// school, a transfer's college, said to him or to his family ("Your son's
+/// high school team, Muskego: "). Before this a recruit's mother read her
+/// son's high school calendar as the coach's team's and spoke of "our
+/// colours" (Cain 2026-12-20, Fuad Hoover's mother).
+fn whose_team(w: &World, him: Them, side: Side) -> String {
+    if seat_side(w) == Some(side) {
+        return String::new();
+    }
+    let whose = match him {
+        Them::Kin(id, k) => match folk::person(w, id) {
+            Some(i) => {
+                let son = super::channels::son_word(w, i, k);
+                if son.starts_with("your ") { format!("{}'s", upper_first(son)) } else { "His".into() }
+            }
+            None => return String::new(),
+        },
+        Them::Player(_) => "Your".into(),
+        _ => return String::new(),
+    };
+    match side {
+        Side::High(h) if h < w.high_schools.len() => {
+            format!("{whose} high school team, {}, not the coach's: ", w.school_name(h))
+        }
+        Side::College(c) if c < w.programs.len() => {
+            format!("{whose} college team, {}, not the coach's: ", w.program_name(c))
+        }
+        _ => String::new(),
+    }
 }
 
 /// Who the words are about: the man himself, or a parent's son.
@@ -449,6 +481,15 @@ fn last_season(w: &World, i: usize, who: Who, last: i32) -> Option<String> {
             format!("{} finished the {last} season as a backup, not a starter", who.subj_cap())
         });
     }
+    // His high school team by name: "he started" alone read as a start for
+    // the coach's team (Cain 2026-12-20, a junior's mother: "since he
+    // already started last year").
+    let team = match p.stage {
+        Stage::HighSchool | Stage::PrepSchool if p.hs < w.high_schools.len() => {
+            format!(" for {}, {} high school team", w.school_name(p.hs), if who == Who::You { "your" } else { "his" })
+        }
+        _ => String::new(),
+    };
     let did = match p.last_role? {
         crate::world::PlayingTime::Starter => "started".to_string(),
         crate::world::PlayingTime::Rotation => "played in the rotation, not as a starter".into(),
@@ -459,7 +500,7 @@ fn last_season(w: &World, i: usize, who: Who, last: i32) -> Option<String> {
         }
         crate::world::PlayingTime::Unsigned => return None,
     };
-    Some(format!("In the {last} season {} {did}", who.subj()))
+    Some(format!("In the {last} season {} {did}{team}", who.subj()))
 }
 
 /// When his place for the coming season gets set, by his level's year.

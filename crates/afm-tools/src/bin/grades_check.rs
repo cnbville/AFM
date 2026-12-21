@@ -39,7 +39,51 @@ fn main() {
     terms(&w);
     rosters(&w);
     yearly(&w);
+    careers(&w);
     high_school(&w);
+}
+
+/// Falls each man has been ruled out of for grades over his college
+/// career (sanity gap from PR 1250: one man sat three), read from his
+/// notes: the spring check's final word and summer school's, less a
+/// ruling he left his school on, plus a first junior college fall sat in
+/// class. Then what followed: he left for a junior college or left
+/// football, and a few men ruled out twice with their notes.
+fn careers(w: &World) {
+    let ruled = |n: &str| {
+        n.starts_with("Academically ineligible for the fall at") || n.starts_with("Still short after summer school at")
+    };
+    let mut by = [0u32; 4];
+    let (mut juco, mut gone, mut men) = (0u32, 0u32, 0u32);
+    for p in w.people.iter().filter(|p| !p.path.is_empty()) {
+        men += 1;
+        // Falls he really sat: each ruling, less the ones he left his
+        // school on, plus a first junior college fall sat in class.
+        let left = p.notes.iter().filter(|n| n.contains("for grades and")).count();
+        let juco_sat = p.notes.iter().filter(|n| n.contains("He sits his first fall there")).count();
+        let n = (p.notes.iter().filter(|n| ruled(n)).count() + juco_sat).saturating_sub(left);
+        by[n.min(3)] += 1;
+        juco += p.notes.iter().filter(|n| n.contains("for grades and enrolled at")).count() as u32;
+        gone += p.notes.iter().filter(|n| n.contains("for grades and walked away from football")).count() as u32;
+    }
+    let sat: u32 = by[1..].iter().sum();
+    println!("\n## Falls sat for grades over a career ({men} men who reached college, still in the world)");
+    println!(
+        "none {}  once {}  twice {}  three or more {}  | of the {sat} who sat: twice or more {:.1}%",
+        by[0],
+        by[1],
+        by[2],
+        by[3],
+        100.0 * (by[2] + by[3]) as f64 / sat.max(1) as f64
+    );
+    println!("left their school for grades: to a junior college {juco}, out of football {gone}");
+    let grade = |n: &str| ruled(n) || n.contains("for grades and") || n.starts_with("Summer school got him");
+    for p in w.people.iter().filter(|p| p.notes.iter().filter(|n| ruled(n)).count() >= 2).take(4) {
+        println!("  {}:", p.name);
+        for n in p.notes.iter().filter(|n| grade(n) || n.starts_with("Entered the portal") || n.starts_with("Signed")) {
+            println!("    {n}");
+        }
+    }
 }
 
 /// Shares and means of a list.

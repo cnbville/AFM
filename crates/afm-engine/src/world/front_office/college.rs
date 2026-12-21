@@ -1258,7 +1258,15 @@ pub fn seed(w: &mut World, j: usize) {
     let today = w.today;
     let next = rec::next_class(w);
     let mut found: Vec<(u8, u8, Date, u32)> = Vec::new();
-    for p in w.people.iter() {
+    // A recruit of the class signing next or younger, signed, committed or
+    // offered here (an offer of either kind shows on his row).
+    let rows = w.people_where(|r| {
+        use crate::world::scan::Row;
+        r.recruit_stage()
+            && r.class_of >= next
+            && (Row::is(r.signed, j) || Row::is(r.commit, j) || r.has(Row::HAS_OFFERS))
+    });
+    for (_, p) in rows {
         // The class signing next and the younger ones; a class that has
         // signed is the roster's now.
         if !matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) || p.class_of < next {
