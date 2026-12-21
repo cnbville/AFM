@@ -102,8 +102,11 @@ fn a_prep_school_year_is_not_a_year_in_college() {
     assert_eq!(crate::world::eligibility::clock_last(&p), 2029);
 }
 
-fn world_with(p: Person, start_year: i32) -> (World, Person) {
-    let w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year, ..Default::default() });
+fn world_with(mut p: Person, year: i32) -> (World, Person) {
+    let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: year, ..Default::default() });
+    // The season in play, and a Division I program (no program reads FBS).
+    w.year = year;
+    p.college = None;
     (w, p)
 }
 
