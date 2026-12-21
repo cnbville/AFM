@@ -1366,6 +1366,7 @@ pub fn held(w: &mut World, held: &[Them]) -> (Vec<Them>, Vec<Them>) {
             s.a = u64::from(id);
             s.b = held_topic(w, i).code();
             s.place = "Your office".into();
+            s.his_ask = true;
             folk::scene::add(w, s);
         }
         coming.push(*x);

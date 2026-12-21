@@ -488,6 +488,15 @@ pub struct Scene {
     /// for its moment as a one-on-one's does, not for your first line.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub held_own: bool,
+    /// He asked for this talk himself (Cain 2026-12-21: "Kaden Wilson wants
+    /// a word after the meeting" opened as if you had called him in): a
+    /// player who came to your door with his own ask, an agent who rang
+    /// about his deadline. Set where the meeting is filed for his ask
+    /// (`coming::file`, `crowd::held`, `talks::portal_ask`,
+    /// `talks::promise_asks`), read by who leads the talk
+    /// (`lead::asked`), his opening line and his mind's picture.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub his_ask: bool,
     /// What a typed line carried beyond its pick (live talks), set by `say`
     /// for the one answer it lands on and cleared right after. Never saved.
     #[serde(skip)]
@@ -524,6 +533,7 @@ impl Scene {
             aim: None,
             held: Vec::new(),
             held_own: false,
+            his_ask: false,
             heard: None,
         }
     }
