@@ -3550,13 +3550,17 @@ fn assign_defense(
         ],
     };
     // Send him (the promises on usage): the man you promised blitzes come
-    // in place of the coordinator's pick from his group.
+    // in place of the coordinator's pick from his group. Simulated
+    // pressure's one creeper is a linebacker or a back by the snap
+    // (`SIM_DB`), so there the promised man is the creeper whichever group
+    // the pick came from.
     let slot_of = |p: Option<usize>| {
         p.and_then(|p| (off_n..sim.agents.len()).find(|&k| sim.agents[k].p == p)).and_then(|k| slots[k])
     };
+    let creeper = s.dcall.pressure == Pressure::Simulated;
     if let Some(me) = slot_of(s.tac.keep.send)
         && !blitzers.contains(&me)
-        && let Some(k) = blitzers.iter().position(|b| b.is_lb() == me.is_lb() && b.is_db() == me.is_db())
+        && let Some(k) = blitzers.iter().position(|b| creeper || (b.is_lb() == me.is_lb() && b.is_db() == me.is_db()))
     {
         blitzers[k] = me;
     }
