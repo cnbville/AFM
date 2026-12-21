@@ -454,8 +454,98 @@ fn recruit_tail(gp: &GamePlayer, part: Part, high: bool, level: Level) -> Player
     let mut pool = tail_pool(gp, part, high, level);
     pool.sort_by(|a, b| a.0.total_cmp(&b.0));
     let tail = if high { &pool[TAIL_POOL - TAIL_MEN..] } else { &pool[..TAIL_MEN] };
+    if lens(level) == Lens::Drafted {
+        // Each league man takes one of the seven by his own id, so a team's
+        // men at one overall aren't all the same drafted man, then his
+        // skills are moved together to the league man's overall.
+        let mut p = tail[gp.id as usize % TAIL_MEN].2.clone();
+        to_overall(&mut p, overall_for(gp.position, &gp.attrs));
+        return finish(p, gp, level);
+    }
     let (_, _, p) = tail.iter().min_by(|a, b| a.1.total_cmp(&b.1)).expect("a tail");
     finish(p.clone(), gp, level)
+}
+
+/// Where the as-recruited groups' men come from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lens {
+    /// Drafted men as they were on draft day (the career sim's classes):
+    /// the lens the real combine and the real charting slopes are read at
+    /// (`data/real-world/forty_weight.json`, `bench_weight.json`,
+    /// `ab_real.json`'s "held"). The NFL's default.
+    Drafted,
+    /// The generator's boys at 14, read at their ceilings: what the draw
+    /// gives before the years to the level move it. College and high
+    /// school, and the NFL with `AFM_AB_LENS=boys`. Never size a body lean
+    /// on it (`docs/reference/how-it-works/ab-tests.md`, "The lens").
+    Boys,
+}
+
+/// The as-recruited lens at a level.
+pub fn lens(level: Level) -> Lens {
+    if level != Level::NFL || std::env::var("AFM_AB_LENS").is_ok_and(|v| v == "boys") {
+        Lens::Boys
+    } else {
+        Lens::Drafted
+    }
+}
+
+/// Classes of 250,000 the drafted lens grows (`AFM_AB_CLASSES`): 16 give
+/// about 300 linebackers and 2,000 drafted men of all spots, in about two
+/// and a half minutes on 4 cores, once a run.
+const DRAFT_CLASSES: u32 = 16;
+const DRAFT_CLASS_SIZE: usize = 250_000;
+
+/// The drafted men of the lens's classes as they were on draft day, by
+/// position (`career::simulate_cohort`, as `bench_check` grows them).
+fn drafted(pos: Position) -> &'static [Player] {
+    static MEN: std::sync::OnceLock<HashMap<Position, Vec<Player>>> = std::sync::OnceLock::new();
+    let men = MEN.get_or_init(|| {
+        let classes: u32 = std::env::var("AFM_AB_CLASSES").ok().and_then(|s| s.parse().ok()).unwrap_or(DRAFT_CLASSES);
+        let t0 = std::time::Instant::now();
+        let mut by: HashMap<Position, Vec<Player>> = HashMap::new();
+        for c in 0..classes {
+            let class = afm_engine::career::simulate_cohort(afm_engine::career::CohortOptions::new(
+                DRAFT_CLASS_SIZE,
+                format!("ab-drafted-{c}").as_str(),
+            ));
+            for r in class.records.into_iter().filter(|r| r.draft_pick.is_some()) {
+                let p = r.at_draft.map_or(r.player, |b| *b);
+                by.entry(p.position).or_default().push(p);
+            }
+        }
+        eprintln!(
+            "ab_check: drafted lens, {classes} classes of {DRAFT_CLASS_SIZE}: {} drafted men [{:.0} s]",
+            by.values().map(Vec::len).sum::<usize>(),
+            t0.elapsed().as_secs_f64()
+        );
+        by
+    });
+    men.get(&pos).map_or(&[], Vec::as_slice)
+}
+
+/// The drafted lens's pool: the 42 drafted men at his position nearest his
+/// overall, each with his body number on draft day and his miss on the
+/// overall. Near the top of the league, where few men are drafted at his
+/// overall, the nearest are the best drafted men there: still men of one
+/// draft slot, and `to_overall` closes the rest.
+fn drafted_pool(gp: &GamePlayer, part: Part) -> Vec<(f64, f64, Player)> {
+    let target = overall_for(gp.position, &gp.attrs);
+    let mut near: Vec<(f64, &Player)> =
+        drafted(gp.position).iter().map(|p| ((overall_for(gp.position, &p.attributes) - target).abs(), p)).collect();
+    near.sort_by(|a, b| a.0.total_cmp(&b.0));
+    near.into_iter().take(TAIL_POOL).map(|(miss, p)| (body_number(p, p.id, part), miss, p.clone())).collect()
+}
+
+/// His skills moved together (speed and burst kept, as the generator holds
+/// a body lean, `athlete::hold_overall`) to an overall at his position.
+fn to_overall(p: &mut Player, target: f64) {
+    let pos = p.position;
+    let skills: Vec<Attr> = Attr::ALL
+        .into_iter()
+        .filter(|&a| afm_engine::positions::weight(pos, a) > 0.0 && !matches!(a, Attr::Speed | Attr::Acceleration))
+        .collect();
+    solve_shift(&mut p.attributes, &skills, target, &|x| overall_for(pos, x));
 }
 
 /// The as-recruited pool: 42 of the generator's natural men at his
@@ -465,6 +555,16 @@ fn recruit_tail(gp: &GamePlayer, part: Part, high: bool, level: Level) -> Player
 /// same men. Panics when it can't be filled.
 fn tail_pool(gp: &GamePlayer, part: Part, high: bool, level: Level) -> Vec<(f64, f64, Player)> {
     let target = overall_for(gp.position, &gp.attrs);
+    if lens(level) == Lens::Drafted {
+        let pool = drafted_pool(gp, part);
+        assert!(
+            pool.len() >= TAIL_POOL,
+            "ab_check: the drafted lens has {} {:?}s, under {TAIL_POOL}: raise AFM_AB_CLASSES",
+            pool.len(),
+            gp.position
+        );
+        return pool;
+    }
     let mut pool: Vec<(f64, f64, Player)> = Vec::new();
     let seed = 0x0000_7A11;
     draw_men(gp, part, level, seed, &mut |v, miss, p| {
@@ -563,22 +663,27 @@ fn draw_men(gp: &GamePlayer, part: Part, level: Level, seed: u32, take: &mut dyn
         // his own id, a college man could play pounds outside his band (an
         // FBS defensive tackle drawn at 270-274 lb played at 292). A grown
         // man's offset has faded, so the NFL's draws are the same either way.
-        let mut seen = p.clone();
-        seen.id = gp.id;
-        let b = body_now(&seen);
-        let v = match part {
-            Part::Height => b.height,
-            Part::Weight => b.weight,
-            Part::Arm => b.arm,
-            Part::Forty => afm_engine::links::forty(&p.attributes, b.weight),
-            Part::Split => afm_engine::links::ten_split(&p.attributes, b.weight),
-            Part::Cone => Drills::of(&seen).expected().cone,
-            Part::Shuttle => Drills::of(&seen).expected().shuttle,
-            Part::Bench => bench_of(p.attributes.get(Attr::Strength), b.weight, b.arm),
-        };
+        let v = body_number(&p, gp.id, part);
         if take(v, (ov - target).abs(), &p) {
             return;
         }
+    }
+}
+
+/// A man's body number or drill as he will play under the id `id`.
+fn body_number(p: &Player, id: u32, part: Part) -> f64 {
+    let mut seen = p.clone();
+    seen.id = id;
+    let b = body_now(&seen);
+    match part {
+        Part::Height => b.height,
+        Part::Weight => b.weight,
+        Part::Arm => b.arm,
+        Part::Forty => afm_engine::links::forty(&p.attributes, b.weight),
+        Part::Split => afm_engine::links::ten_split(&p.attributes, b.weight),
+        Part::Cone => Drills::of(&seen).expected().cone,
+        Part::Shuttle => Drills::of(&seen).expected().shuttle,
+        Part::Bench => bench_of(p.attributes.get(Attr::Strength), b.weight, b.arm),
     }
 }
 
