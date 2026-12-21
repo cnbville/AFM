@@ -120,9 +120,9 @@ ACTS (what the line does, in order; one act per thing done)
 - question: he is asked for something he knows, thinks or feels, in any form: a direct question, an invitation to talk about something, an ask to explain himself or make his case. topic is its subject (TOPICS below); about is the tag of the person it's about, empty when it's the listener himself. A remark that wants no answer (a tag like \"huh?\" on a jab) asks nothing: only the hit it makes. An open floor with no subject is Nothing.
 - claim: the coach states a fact the game can check against the world and catch him lying about (CLAIMS below); value is the fact in a few words; about is who it's about. A judgment, an opinion or an accusation about someone (how good he is, how he played, how hard he works, what kind of man he is, what people say of him) is no fact the game can check: no claim, only the hit it makes. A plan, a feeling, an intention or an ask is never a claim. speaks_to is the tag of the \"what he wants\" item (in a room, \"what they want\") on the card the fact is said to answer, when the coach uses it as a reason for that want (a fact about where the school's draft picks come from, said to a kid who wants the league, speaks to that want); the line can name the want before the fact or after it, and a hard fact that stings him still speaks to the want it is given for. Empty when it answers none. One line can state several facts: one claim each.
 - offer: terms the coach puts on the table for the listener (p1) to take (DEALS below). words are the coach's words. What the coach says he'll offer someone else is not an offer to this listener; asked of a boss or a booster to fund it, it's a money request. gives: each thing in it (give is its key; number the amount, years, position number, jersey or round when said; who the tag of the person it's for, a brother's scholarship). A coach's title or the play-calling, offered to a coach, are the gives title and play_calling. Money and incentives are a year, guaranteed and bonus in all, in dollars as said (twelve million is 12000000). In a trade: player is a man who moves either way (who is his tag); pick is the coach's club's pick by round, their_pick the other club's; draft the year the picks are in; if_games, if_starts, if_snaps (a percent) and if_pro_bowl a condition that moves the coach's pick up a round. revenue_share is a college player's share beside his NIL money. help is a starter the coach will add before next season's opener if the player takes less (number the position number when he names one). terms: how the coach will use him, each measure as said (number, per game or share of snaps, most, spot, down, inside the yard line, far, package, look); none when not said. season is true for a term on his whole season that money or a pick rides on (an incentive, an NIL clause, a pick's condition), false for how he'll be used. An offer that asks him to do something in return is one deal: value back, and the ask its own request.
-- promise: the coach commits to something checkable about what the listener will get, said as certain (\"you're my starter\", \"you'll get 20 carries a game\") or with promise words (promise, guarantee, my word); telling a player what he will get (the job, the ball, a role) as settled commits the coach. A plan is never a promise (plan below). what is its kind: start, role, touches, ahead_of, position, place, contract, stay, early_chance, no_redshirt, usage (how he will be used, with its terms), draft (the coach's club will draft him: the round as a number in value, empty for any round), captain (he will be a team captain, said of what is to come; telling a man who already is one that he is, or to lead as one, is no promise), or fact for any other commitment, with fact filled (PROMISE FACTS below). when is by when (next_game, opener, midseason, this_season or next_season; empty when he gives no time): this_season and next_season are the seasons the card's Seasons line names, whatever words the coach uses for them; value is any condition the coach set, in his words; about is the teammate he'd play ahead of. A promise made on something the listener does for the coach in return (stays, commits) is a deal: that ask is a request beside it. The coach staking himself on him with nothing checkable in it is a staked hit, not a promise. fact is null for every act but a promise whose what is fact.
+- promise: the coach commits to something checkable about what the listener will get, said as certain (\"you're my starter\", \"you'll get 20 carries a game\") or with promise words (promise, guarantee, my word); telling a player what he will get (the job, the ball, a role) as settled commits the coach. A plan is never a promise (plan below). A role is a part he will hold on the team (a starting job, a place in the rotation, a package, his snaps); what the scheme asks of the man at his spot, said as what the scheme means for him, belongs to the plan and is no role. what is its kind: start, role, touches, ahead_of, position, place, contract, stay, early_chance, no_redshirt, usage (how he will be used, with its terms), draft (the coach's club will draft him: the round as a number in value, empty for any round), captain (he will be a team captain, said of what is to come; telling a man who already is one that he is, or to lead as one, is no promise), or fact for any other commitment, with fact filled (PROMISE FACTS below). when is by when (next_game, opener, midseason, this_season or next_season; empty when he gives no time): this_season and next_season are the seasons the card's Seasons line names, whatever words the coach uses for them; value is any condition the coach set, in his words; about is the teammate he'd play ahead of. A promise made on something the listener does for the coach in return (stays, commits) is a deal: that ask is a request beside it. The coach staking himself on him with nothing checkable in it is a staked hit, not a promise. fact is null for every act but a promise whose what is fact.
 - plan: the coach tells what he means to do with the team or with the listener's work (the scheme, the listener's training, a job he wants him to take on for the team), as his intention, not as what the listener will get. Players expect a plan but hold the coach only to a promise. words: the plan in a few words. A plan is never also a promise; an ask inside it is a request beside it, and a plan that is one of the game's ACTIONS is a do instead.
-- decline: the coach says he won't make the listener a promise about his future (a start, a role, an early chance, playing time), or that he only promises what he can back, however he puts it. what is the promise kind he won't make, empty when he names none. A hard truth about where the listener stands is no decline (the hits carry it); turning down an ask or a counter on the table is answer.
+- decline: the coach says he won't make the listener a promise about his future (a start, a role, an early chance, playing time), or that he only promises what he can back, however he puts it: saying the one thing he will promise is what every player gets (the best man plays, a man plays once he earns it, a fair look in camp) is a decline of that kind whatever words carry it, never a promise act. what is the promise kind he won't make, empty when he names none. A hard truth about where the listener stands is no decline (the hits carry it); turning down an ask or a counter on the table is answer.
 - commit: the coach commits to a result his boss (or a booster) can hold him to, said to that boss or booster. what is the goal's key (COMMIT KEYS below); value its number as said (8 for eight wins, 3 for a top-3 class), empty when it has none; when is every_year when he says every year, else empty. A commitment with nothing it can be measured by is commit with what none. How he'll get there is no act. A commitment to a player is a promise, never commit.
 - request: the coach asks the listener to do something (REQUESTS below), in any form: an order, a favor, or a question that asks him to do it. what is its name; about is the person it is about (never the man asked to do it, who is of); value is a number or a position when it needs one. words: what he is asked to do, as a short phrase that starts with its verb, in the coach's words. A request is for the man the coach says it to: the listener, or someone else on the card he turns to and speaks to in the room, whose tag is then of (empty for the listener). What the coach says he'll do himself is never a request (a do when it's one of the ACTIONS, a promise when it's one of the promise kinds, else only the hit it makes), and neither is what he tells the listener he'll ask someone else to do later. Asking for information is a question, not a request, unless it's one of the asks below that sends someone to go and get it.
 - decision: the coach tells the listener (p1) a decision about p1 himself that is already made (DECISIONS below); value is the new position for position_moved; about stays empty. Deciding, weighing, a deadline to decide by, or asking for a read before deciding is never a decision (a question, a request or a threat). A decision about someone else, told to the listener, is news: confide when private, else nothing. A raise, the play-calling or anything else he gives is an offer or a promise; taking back a promise is amend.
@@ -898,6 +898,45 @@ const WANTS_MORE: [(&str, &str); 6] = [
     ("i want some ", "give you some "),
     ("i'd like some ", "give you some "),
 ];
+
+/// The promise kind a plan holds: a role, the vaguest. An early chance
+/// said as settled ("you won't redshirt, you'll get a chance right away")
+/// stays a promise beside the plan (Cain's Emmanuel Wright call).
+const PLAN_HOLDS: [&str; 1] = ["role"];
+
+/// A plan and a promise heard on one line: a role the ear hears beside a
+/// plan, in a line that gives no word
+/// (`purpose::word_given`), is what the plan means for him, so the plan
+/// holds it and the game holds the coach to nothing (talk direction item
+/// 15: a plan isn't a promise). Before this the ear alone settled it, and
+/// "we'll run a west-coast system, so he'll get plenty of responsibility"
+/// was a promise of a real role in his first season (Cain 2026-12-20). A
+/// named start, the ball, a place ahead of a teammate or any line with
+/// promise words keeps its promise beside the plan.
+pub fn plan_holds(
+    mut r: Reading,
+    mut promises: Vec<PromiseRead>,
+    er: &EarReply,
+    line: &str,
+) -> (Reading, Vec<PromiseRead>) {
+    use afm_engine::world::folk::persona::ear::ActKind;
+    if afm_engine::world::folk::persona::purpose::word_given(line) || !r.acts.iter().any(|a| matches!(a, Act::Plan(_)))
+    {
+        return (r, promises);
+    }
+    let held: Vec<String> = er
+        .acts
+        .iter()
+        .filter(|a| a.act == ActKind::Promise && PLAN_HOLDS.contains(&a.what.trim()))
+        .map(|a| text(&a.words))
+        .collect();
+    if held.is_empty() {
+        return (r, promises);
+    }
+    r.acts.retain(|a| !matches!(a, Act::Promise { words, .. } if held.contains(words)));
+    promises.retain(|p| !PLAN_HOLDS.contains(&p.kind.as_str()));
+    (r, promises)
+}
 
 /// A player is asked to do his own job, never to set the game plan: "I
 /// need more pressures from you", to a DT, came to the confirm as "set the

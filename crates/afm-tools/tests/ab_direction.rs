@@ -14,7 +14,10 @@
 //! points against real, and its contested catches are not clear on this
 //! seed. A heavy back's row is his yards after contact: since minor bug 279
 //! his weight no longer costs him the first tackler's whiff, so his yards
-//! before contact fall only 0.04 a 10 lb (z 1.4 here, real 0.12). A heavy
+//! before contact fall only 0.04 a 10 lb (z 1.4 here, real 0.12). His
+//! yards after contact rise clearly (+0.16 at 1,500 games on this seed, z
+//! 9.9, after the escape lane), but at 150 games the row sat from z 0.3 to
+//! 5.4 across seeds 1 to 9, so it plays 600 games (z 4.7). A heavy
 //! defensive tackle's row is his run blocks shed: his power-rush wins rise
 //! as clearly as before (+0.63 and +0.73 pts high against low on main at
 //! 4,000 games on seeds 7 and 86, +0.69 and +0.67 after the edge lane), but
@@ -27,7 +30,6 @@ use afm_tools::ab::run::direction;
 /// (test, stat, expected sign of high minus low).
 const LIST: &[(&str, &str, f64)] = &[
     ("qb_speed", "qb_scr", 1.0),
-    ("rb_weight", "rb_yaco", 1.0),
     ("ot_feet", "blk_lost_speed", -1.0),
     ("iol_weight", "blk_run_won", 1.0),
     ("dt_weight", "dl_run_shed", 1.0),
@@ -39,9 +41,16 @@ const LIST: &[(&str, &str, f64)] = &[
 
 const GAMES: usize = 150;
 
+/// Rows whose effect is clear but small against a back's spread of runs,
+/// played on more games.
+const LONG: &[(&str, &str, f64)] = &[("rb_weight", "rb_yaco", 1.0)];
+
+const LONG_GAMES: usize = 600;
+
 #[test]
 fn headline_effects_keep_their_direction() {
-    let rows = direction(Level::NFL, GAMES, 7, LIST);
+    let mut rows = direction(Level::NFL, GAMES, 7, LIST);
+    rows.extend(direction(Level::NFL, LONG_GAMES, 7, LONG));
     let mut bad = Vec::new();
     for (id, key, d, want) in &rows {
         let z = d.d / d.se;
