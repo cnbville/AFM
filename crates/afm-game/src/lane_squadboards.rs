@@ -330,7 +330,9 @@ pub(crate) fn readiness(w: &World, i: usize, read: Read, m: Option<&Marks>) -> &
     if health(w, i).0 == "out" {
         return "Out";
     }
-    if p.stage == Stage::College && p.last_role == Some(afm_engine::player::PlayingTime::Redshirt) {
+    if p.stage == Stage::College
+        && afm_engine::world::eligibility::label_role(w, p) == Some(afm_engine::player::PlayingTime::Redshirt)
+    {
         return "Redshirt";
     }
     match (mid(read), m) {

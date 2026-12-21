@@ -8407,12 +8407,18 @@ fn signed_paid(w: &World) -> Vec<u16> {
 }
 
 /// Signees arrive on campus (T3): January enrollees for the spring semester
-/// and spring practice, everyone else for summer school in June.
-pub(crate) fn enroll(w: &mut World, early: bool) {
+/// and spring practice, everyone else for summer school in June. A senior
+/// still in school waits for his state's last day (`hs_year::school_out`):
+/// he stays on his high school's roster until then, and the day after it
+/// (`clock::late_enroll_day`) he comes. Returns how many came.
+pub(crate) fn enroll(w: &mut World, early: bool) -> u32 {
     let mut n = 0;
     for i in 0..w.people.len() {
         let Some(s) = w.people[i].cal.signed else { continue };
         if early && !s.early_enrollee {
+            continue;
+        }
+        if !early && !super::hs_year::school_out(w, &w.people[i]) {
             continue;
         }
         let name = w.program_name(s.program).to_string();
@@ -8441,6 +8447,9 @@ pub(crate) fn enroll(w: &mut World, early: bool) {
     }
     if early {
         w.log.early_enrollees += n;
+    }
+    if n == 0 && !early {
+        return 0;
     }
     w.rebuild_rosters();
     // Your signees start on what they signed for (every NIL dollar is yours).
@@ -8505,6 +8514,7 @@ pub(crate) fn enroll(w: &mut World, early: bool) {
             }
         }
     }
+    n
 }
 
 // --- The transfer portal (T3) ---------------------------------------------------------
