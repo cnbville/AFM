@@ -680,8 +680,11 @@ function stTable(attrs, head, body, how) {
   if (o.noun) data += ` data-noun="${stMenuEsc([].concat(o.noun).join("|"))}"`;
   if (o.sort === false) data += " data-nosort";
   if (o.hidden) data += ` data-hidden="${stMenuEsc(JSON.stringify(o.hidden))}"`;
-  const bar = o.tools || o.end || count || pick
-    ? `<div class="st-table-bar">${o.tools || ""}<span class="st-table-gap"></span>${count ? '<span class="st-table-count" aria-live="polite"></span>' : ""}${find ? '<input class="st-table-find" type="search" placeholder="Search" aria-label="Search the table" autocomplete="off" spellcheck="false">' : ""}${pick ? '<button type="button" class="st-table-pick" aria-haspopup="true" aria-expanded="false">Columns</button>' : ""}${o.end || ""}</div>`
+  // A wide table also gets two arrows that scroll it sideways (shown only
+  // while it overflows), for a mouse with no sideways wheel.
+  const pan = cols >= ST_TABLE_COLS;
+  const bar = o.tools || o.end || count || pick || pan
+    ? `<div class="st-table-bar">${o.tools || ""}<span class="st-table-gap"></span>${pan ? '<span class="st-table-pan" hidden><button type="button" class="st-table-panb" data-pan="-1" aria-label="Scroll the table left" title="Scroll the table left">\u2039</button><button type="button" class="st-table-panb" data-pan="1" aria-label="Scroll the table right" title="Scroll the table right">\u203a</button></span>' : ""}${count ? '<span class="st-table-count" aria-live="polite"></span>' : ""}${find ? '<input class="st-table-find" type="search" placeholder="Search" aria-label="Search the table" autocomplete="off" spellcheck="false">' : ""}${pick ? '<button type="button" class="st-table-pick" aria-haspopup="true" aria-expanded="false">Columns</button>' : ""}${o.end || ""}</div>`
     : "";
   const rowsHtml = rows || !o.empty ? String(body || "") : `<tr class="st-empty"><td colspan="${Math.max(1, cols)}">${o.empty}</td></tr>`;
   return `<st-table ${stPartAttrs(o.text ? "st-table st-table-text" : "st-table", attrs)}${data}>${bar}<div class="st-table-box"><table>${head ? `<thead>${head}</thead>` : ""}<tbody>${rowsHtml}</tbody>${o.foot ? `<tfoot>${o.foot}</tfoot>` : ""}</table>${find ? '<p class="st-table-none" hidden>Nothing matches this search.</p>' : ""}</div></st-table>`;
@@ -738,6 +741,7 @@ function stTableWire(t) {
   if (typeof ResizeObserver === "function") {
     t._size = new ResizeObserver(() => stTablePins(t));
     t._size.observe(table);
+    t._size.observe(box);
   }
 }
 
@@ -950,6 +954,8 @@ function stTablePins(t) {
   if (!table) return;
   const head = table.tHead;
   if (head && head.rows.length > 1) t.style.setProperty("--st-head1", head.rows[0].offsetHeight + "px");
+  const panel = t.querySelector(":scope > .st-table-bar > .st-table-pan");
+  if (panel) panel.hidden = !(t._box.scrollWidth > t._box.clientWidth + 2);
   const pin = Number(t.dataset.pin || 0);
   if (pin < 2) return;
   const row = [...table.rows].find((r) => r.cells.length >= pin && ![...r.cells].some((c) => c.colSpan > 1 || c.dataset.stSpan));
@@ -1267,6 +1273,16 @@ document.addEventListener("click", (ev) => {
   ev.preventDefault();
   if (stTablePickNow && stTablePickNow.t === t) stTablePickClose();
   else stTablePickOpen(t, b);
+});
+
+// The arrows beside a wide table's tools scroll it sideways by most of its width.
+document.addEventListener("click", (ev) => {
+  const b = ev.target.closest && ev.target.closest(".st-table-panb");
+  if (!b) return;
+  const t = b.closest("st-table");
+  if (!t || !t._box) return;
+  ev.preventDefault();
+  t._box.scrollBy({ left: Number(b.dataset.pan) * Math.max(120, t._box.clientWidth * 0.7), behavior: "smooth" });
 });
 
 // A right click on a column's name opens the picker there.

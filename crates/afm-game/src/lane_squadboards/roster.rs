@@ -54,8 +54,7 @@ fn years(w: &World, i: usize) -> Value {
     let p = &w.people[i];
     match p.stage {
         Stage::HighSchool | Stage::PrepSchool => {
-            let seniors = if w.today < w.dates.hs_school_start { w.year } else { w.year + 1 };
-            let grade = 4 - (p.class_of - seniors).clamp(0, 3);
+            let grade = afm_engine::world::hs_year::grade(w, p) - 8;
             json!({ "n": 4, "done": grade, "words": class_full(w, p), "left": format!("Class of {}", p.class_of) })
         }
         Stage::College => {
