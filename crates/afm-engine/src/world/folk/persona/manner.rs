@@ -539,6 +539,27 @@ pub struct Setting {
     pub family: bool,
     /// The game this week was lost.
     pub lost: bool,
+    /// How badly the team's last finished season went, 0 (a .500 season or
+    /// better) to 1 (one win in ten or fewer): a losing room wants change
+    /// (the ear's purpose, item 18).
+    pub losing: f32,
+}
+
+/// How badly a season went for `losing`: 0 at .500 or better, 1 at a
+/// .100 record or worse (2-10 reads 0.83, 5-7 0.21). Proposed, not
+/// confirmed.
+pub fn losing_of(wins: u32, losses: u32) -> f32 {
+    let n = wins + losses;
+    if n == 0 {
+        return 0.0;
+    }
+    ((0.5 - wins as f32 / n as f32) / 0.4).clamp(0.0, 1.0)
+}
+
+/// Your team's last finished season, as `losing`.
+fn losing_room(w: &World) -> f32 {
+    let Some(t) = Team::seat(w) else { return 0.0 };
+    crate::world::folk::facts::seasons(w, t, 1).last().map_or(0.0, |s| losing_of(s.wins, s.losses))
 }
 
 pub fn setting(w: &World, room: &Room) -> Setting {
@@ -547,7 +568,10 @@ pub fn setting(w: &World, room: &Room) -> Setting {
     let others = room.present.iter().filter(|p| !matches!(p.seat, Seat::Across | Seat::Decider | Seat::Family)).count();
     let public = matches!(room.channel, Channel::Group(_)) || others > 0;
     let lost = Team::seat(w).and_then(|t| crate::world::folk::facts::fresh_game(w, t)).is_some_and(|g| !g.0);
-    Setting { public, family, lost }
+    // Only your own men are in the room that lost (a recruit, a family or a
+    // coach elsewhere didn't play those games).
+    let mine = room.present.iter().any(|p| matches!(makeup::kind(w, p.who), Kind::Player));
+    Setting { public, family, lost, losing: if mine { losing_room(w) } else { 0.0 } }
 }
 
 /// How he took your manner, for the voice (section 7) and the store.
@@ -621,6 +645,25 @@ impl TookAs {
     }
 }
 
+/// How far a line is aimed at the man himself, 0 (at the work, the
+/// opponent, the moment) to 1 (at him): the harm path's share (item 16).
+/// The ear's "work" reads 0, its "man" 1.
+pub fn at_man(aim: f32) -> f32 {
+    ((aim - AIM[1].1) / (AIM[2].1 - AIM[1].1)).clamp(0.0, 1.0)
+}
+
+/// How far a line is aimed out, past the work, 0 to 1: the ear's "out"
+/// reads 1, "work" 0.
+pub fn aimed_out(aim: f32) -> f32 {
+    ((AIM[1].1 - aim) / (AIM[1].1 - AIM[0].1)).clamp(0.0, 1.0)
+}
+
+/// How much a losing room's want for change adds to a man's want for a
+/// hard coach, at a 1-in-10 season and fire aimed out (item 18): a man
+/// who shrugs at heat (0) takes it like a competitor would (0.6).
+/// Proposed, not confirmed.
+pub const CHANGE_LIFT: f32 = 0.6;
+
 /// One line's landing on one man: trust and mood, how he took it, and the
 /// chance it becomes a complaint.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -638,25 +681,34 @@ pub struct Took {
 /// AI side runs the same rules.
 ///
 /// - Heat aimed out reads as passion to almost everyone; more to a man who
-///   wants it hard.
-/// - Aimed at the man, it reads as abuse to most, unless the relationship
-///   carries it (`buffer`: trust, the care he has seen, time together)
-///   and he wants it hard: then it's tough love.
+///   wants it hard. After a losing season more of the room wants it
+///   (`Setting.losing`, the ear's purpose item 18): fire at losing and at
+///   rivals lifts men who don't usually want a hard coach.
+/// - Harsh and demanding about the work is no abuse (item 16): only heat
+///   aimed at the man himself (`at_man`) runs the harm path. There it
+///   reads as abuse to most, unless the relationship carries it
+///   (`buffer`: trust, the care he has seen, time together) and he wants
+///   it hard: then it's tough love.
 /// - Shown up in public stings a proud man and a professional more; a
 ///   veteran pushes back; a shaky man shuts down.
 /// - Care lands most on the shaky and after a loss; asking lands most on
 ///   the professionals and the veterans.
 /// - Cursing in front of his family lands badly; a man who doesn't swear
-///   minds it aimed at him; in the NFL language is normal.
+///   minds it aimed at him, never at the work or the opponent (item 17);
+///   in the NFL language is normal.
 /// - Wear (section 6): heat at his usual level loses its punch; a calm
 ///   coach's rare explosion lands hardest.
 pub fn land(m: &Manner, e: &Wants, buffer: f32, usual_heat: Option<f32>, set: &Setting) -> Took {
     let punch = usual_heat.map_or(1.0, |u| (1.0 + 1.2 * (m.heat - u)).clamp(0.4, 1.6));
     let passion = m.heat * (1.0 - m.aim);
-    let fit = (0.6 + 0.4 * e.hard).max(0.1);
+    // A losing room wants change: fire aimed out (at losing, at a rival)
+    // reads as the change to men who don't usually want it hard.
+    let hard = (e.hard + CHANGE_LIFT * set.losing * aimed_out(m.aim)).min(1.0);
+    let fit = (0.6 + 0.4 * hard).max(0.1);
     let mut mood = 0.035 * passion * punch * fit;
-    let mut trust = 0.008 * passion * e.hard.max(0.0);
-    let at = m.aim * (0.35 + 0.65 * m.heat) * (1.0 - 0.7 * m.care);
+    let mut trust = 0.008 * passion * hard.max(0.0);
+    let man = at_man(m.aim);
+    let at = man * (0.35 + 0.65 * m.heat) * (1.0 - 0.7 * m.care);
     let love = (buffer * (0.4 + 0.6 * e.hard.max(0.0))).clamp(0.0, 1.0);
     let (mut harm, mut tough) = (0.0, 0.0);
     if at > 0.1 {
@@ -687,8 +739,8 @@ pub fn land(m: &Manner, e: &Wants, buffer: f32, usual_heat: Option<f32>, set: &S
     if set.family {
         offended += 0.9 * m.profane;
     }
-    if !e.swears && m.aim > 0.3 {
-        offended += 0.3 * m.profane;
+    if !e.swears {
+        offended += 0.3 * m.profane * man;
     }
     if e.nfl {
         offended *= 0.3;
@@ -720,7 +772,7 @@ pub fn land(m: &Manner, e: &Wants, buffer: f32, usual_heat: Option<f32>, set: &S
         }
     } else if tough > 0.15 {
         TookAs::ToughLove
-    } else if passion > 0.45 && e.hard > 0.0 {
+    } else if passion > 0.45 && hard > 0.0 {
         TookAs::FiredUp
     } else if passion > 0.45 {
         TookAs::Flat
@@ -747,10 +799,25 @@ pub fn buffer(w: &World, him: Them) -> f32 {
 }
 
 /// One line on one man in the room, from the world.
+///
+/// What he expects of your heat is what he has of you, your reputation
+/// included (the ear's purpose, item 19): a man who knows you as a
+/// Firebreather expects the heat from your first line, and a known calm
+/// coach's outburst lands as rare.
 pub fn took(w: &World, him: Them, m: &Manner, set: &Setting) -> Took {
     let e = wants(w, him);
-    let usual = seen_of(w, him).filter(|s| s.own >= 2.0).map(|s| s.manner.heat);
-    land(m, &e, buffer(w, him), usual, set)
+    land(m, &e, buffer(w, him), usual_heat(w, him), set)
+}
+
+/// The weight of what he has of you before he expects your usual heat:
+/// your reputation from your profile is worth `START_WEIGHT`, so it counts
+/// from the first line. Proposed, not confirmed.
+pub const USUAL_WEIGHT: f32 = 1.0;
+
+/// The heat he expects from you: what he saw, what he heard and your
+/// reputation, once it is thick enough (`USUAL_WEIGHT`).
+pub fn usual_heat(w: &World, him: Them) -> Option<f32> {
+    seen_of(w, him).filter(|s| s.weight >= USUAL_WEIGHT).map(|s| s.manner.heat)
 }
 
 // --- Writing it down (section 2) ----------------------------------------
