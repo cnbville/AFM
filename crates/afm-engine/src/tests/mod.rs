@@ -223,6 +223,7 @@ mod scoreboard;
 mod scouting;
 mod search_interest;
 mod service_academies;
+mod speed_size;
 mod split_build;
 mod staff_knows_nil;
 mod staff_report;

@@ -1,11 +1,27 @@
 {
  "source": "nflverse combine release (combine.csv) and players.csv, combine classes 2005-2025, combine forties only",
  "made_by": "scripts/forty_weight.py",
- "use": "the forty real heavier men run at the same draft slot, by position, so the value tables' weight row (ratings held) is set against real like for like (tools/value/vs_real.py, docs/value-vs-real.md section 5)",
+ "use": "the forty real heavier men run at the same draft slot, by position, so the value tables' weight row (ratings held) is set against real like for like (tools/value/vs_real.py, docs/value-vs-real.md section 5), and the generator's speed for size inside a position is sized on it (crates/afm-engine/src/athlete.rs, SPEED_FOR_SIZE, read by bench_check)",
  "unit": "seconds of forty per +10 lb",
  "held": "weight plus log(overall pick), undrafted = pick 260 with an undrafted dummy, plus combine-year dummies, as ab_real.json holds the slot",
  "engine": "0.033 s per 10 lb at every position from 175 lb, ratings held (crates/afm-engine/src/body.rs, forty_weight)",
  "groups": {
+  "QB": {
+   "held": {
+    "b": 0.0531,
+    "lo": 0.034,
+    "hi": 0.0722
+   },
+   "raw": {
+    "b": 0.0422,
+    "lo": 0.0235,
+    "hi": 0.0608
+   },
+   "n": 309,
+   "drafted": 178,
+   "mean_weight": 222.4,
+   "mean_forty": 4.815
+  },
   "RB": {
    "held": {
     "b": 0.0308,
@@ -53,6 +69,38 @@
    "drafted": 242,
    "mean_weight": 251.4,
    "mean_forty": 4.742
+  },
+  "OT": {
+   "held": {
+    "b": 0.0581,
+    "lo": 0.0446,
+    "hi": 0.0716
+   },
+   "raw": {
+    "b": 0.0525,
+    "lo": 0.0384,
+    "hi": 0.0667
+   },
+   "n": 397,
+   "drafted": 281,
+   "mean_weight": 314.8,
+   "mean_forty": 5.21
+  },
+  "IOL": {
+   "held": {
+    "b": 0.055,
+    "lo": 0.044,
+    "hi": 0.066
+   },
+   "raw": {
+    "b": 0.0493,
+    "lo": 0.0381,
+    "hi": 0.0604
+   },
+   "n": 625,
+   "drafted": 397,
+   "mean_weight": 311.0,
+   "mean_forty": 5.244
   },
   "CB": {
    "held": {
