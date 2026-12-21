@@ -156,3 +156,31 @@ fn a_2020_camp_redshirt_gets_his_redshirt_back() {
     settle_covid_year(&mut p);
     assert!(p.redshirt_used, "his 2019 redshirt stays used");
 }
+
+#[test]
+fn the_camp_chart_holds_back_a_young_man_by_his_class_not_his_seasons_played() {
+    use crate::world::season::young_block;
+    let block = |p: &Person, season: i32| young_block(college_class(p, season, season, FBS).0, 0.5);
+    let (freshman, sophomore) = (young_block(0, 0.5), young_block(1, 0.5));
+    assert!(freshman > sophomore && sophomore > 0.0);
+    // A true freshman and a redshirt freshman: the freshman's block.
+    let mut p = man();
+    p.class_of = 2025;
+    assert_eq!(block(&p, 2025), freshman);
+    p.redshirt_used = true;
+    assert_eq!(block(&p, 2026), freshman, "a redshirt freshman");
+    // A redshirt, a transfer's sit and a year out for grades, no season
+    // played: in his fourth year he is a redshirt junior, not held back as
+    // a true freshman by his seasons played (0).
+    p.class_of = 2022;
+    p.college_seasons = 0;
+    assert_eq!(block(&p, 2025), 0.0);
+    // Two years sat, one played: his fourth year, a redshirt junior.
+    p.college_seasons = 1;
+    assert_eq!(block(&p, 2025), 0.0);
+    // A freshman of 2020, which counted for nobody, is a sophomore in 2021.
+    let mut q = man();
+    q.class_of = 2020;
+    q.roads.covid = true;
+    assert_eq!(block(&q, 2021), sophomore);
+}
