@@ -1473,6 +1473,13 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
 /// slumps and breakouts included), its preseason strength, and its
 /// off-field incidents.
 pub(crate) fn team_strength(roster: &[usize], people: &[super::Person]) -> (f64, f64, u32) {
+    let (sum, pre, n, incidents) = starters(roster, people);
+    if n == 0.0 { (30.0, 30.0, incidents) } else { (sum / n, pre / n, incidents) }
+}
+
+/// A roster's starters as they play this season and as they started it,
+/// summed, with their count and the roster's off-field incidents.
+fn starters(roster: &[usize], people: &[super::Person]) -> (f64, f64, f64, u32) {
     let mut sum = 0.0;
     let mut pre = 0.0;
     let mut n = 0.0;
@@ -1493,17 +1500,44 @@ pub(crate) fn team_strength(roster: &[usize], people: &[super::Person]) -> (f64,
         sum += p.last_performance.get().unwrap_or(camp);
         n += 1.0;
     }
-    if n == 0.0 { (30.0, 30.0, incidents) } else { (sum / n, pre / n, incidents) }
+    (sum, pre, n, incidents)
 }
 
 /// Every program's season record so far, with its strength (game
 /// management turns talent into wins).
 pub(crate) fn college_results(w: &World) -> Vec<TeamResult> {
     let people = &w.people;
+    let lineups: Vec<(f64, f64, f64, u32)> = w.programs.par_iter().map(|p| starters(&p.roster, people)).collect();
+    // Each division's typical starter, as it plays and as it started, and
+    // how many starters its teams field, over the programs that dress a team.
+    let mut typical = [(0.0, 0.0, 0.0, 0.0); super::data::DIVISION_COUNT];
+    for (p, &(sum, pre, n, _)) in w.programs.iter().zip(&lineups) {
+        if n > 0.0 && p.roster.len() >= DRESS {
+            let t = &mut typical[p.division as usize];
+            *t = (t.0 + sum, t.1 + pre, t.2 + n, t.3 + 1.0);
+        }
+    }
     w.programs
-        .par_iter()
-        .map(|p| {
-            let (strength, preseason, incidents) = team_strength(&p.roster, people);
+        .iter()
+        .zip(&lineups)
+        .map(|(p, &(sum, pre, n, incidents))| {
+            let (strength, preseason) = match typical[p.division as usize] {
+                // A program short of a team once history is recorded still
+                // plays its games (`college::sits_out`): the starters it
+                // hasn't got stand in at its division's typical starter, as
+                // in a small world, whose sample leaves the lower levels'
+                // rosters thin (their other men aren't drawn), or a team
+                // short of men. Before recorded history such a program sits.
+                (all, all_pre, count, teams)
+                    if w.recording && p.roster.len() < DRESS && teams > 0.0 && n < count / teams =>
+                {
+                    let lineup = count / teams;
+                    let fill = lineup - n;
+                    ((sum + fill * all / count) / lineup, (pre + fill * all_pre / count) / lineup)
+                }
+                _ if n == 0.0 => (30.0, 30.0),
+                _ => (sum / n, pre / n),
+            };
             let gm = p.head_coach.map_or(0.0, |c| (w.coaches[c].ability().game_management - 10.0) * 0.12);
             TeamResult {
                 strength: strength + gm,
@@ -1515,6 +1549,9 @@ pub(crate) fn college_results(w: &World) -> Vec<TeamResult> {
         })
         .collect()
 }
+
+/// The men a college team needs to dress (22: one side of the ball each).
+pub(crate) const DRESS: usize = 22;
 
 /// Trial tooling: each FBS starting lineup by position, rated as `strength`
 /// rates it, with depth, experience, kicker and the coordinators' calling.
