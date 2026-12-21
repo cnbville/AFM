@@ -1,6 +1,6 @@
 # Recruiting: how it works today
 
-
+Offers hold no places in the class, only commitments do (`front_office::college::class_room`) built over main 970d959 on 2026-12-21, before it merged.
 
 A senior comes to campus after his own state's last day of school (`recruiting::enroll`, `hs_year::school_out`) built over main a8326b4 on 2026-12-21, before it merged. Late arrivals read on the Calendar, the tryout's room and the joining lines: built over main 401b50a on 2026-12-21.
 
