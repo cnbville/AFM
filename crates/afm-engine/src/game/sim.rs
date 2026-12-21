@@ -3682,6 +3682,27 @@ impl<'a> Sim<'a> {
             }
     }
 
+    /// The top speed the race up the arc runs at (`ARC_PACE`): the typical
+    /// man's at his position and level, as tired as he is (the heavy edges
+    /// lane, 2026-12-20).
+    /// The pair runs it together at the rep's pace, the blocker's kick as
+    /// much as the rusher's feet, and a faster rusher's edge is in the rep
+    /// itself (his Speed and Bend in the speed move). At his own top speed a
+    /// heavier edge at the same ratings ran it slower and lost a fifth of the
+    /// pressures he lost (NFL -0.25 pts a 10 lb, real -0.02), and an edge's
+    /// forty bought 9 times the pressures real forties buy at the same draft
+    /// slot. As `EDGE_BULL_WALK` reads none. Proposed, not confirmed.
+    fn arc_speed(&self, d: usize) -> f64 {
+        let g = self.player(d);
+        let (_, tw, _) = super::synthetic::typical_body(self.level, g.position);
+        let typ = |x: Attr| super::synthetic::typical(self.level, g.position, x);
+        let (s, a) = (typ(Attr::Speed), typ(Attr::Acceleration));
+        let forty = 5.56 - 0.0124 * (0.75 * s + 0.25 * a) + crate::body::forty_weight(tw);
+        let top = crate::body::top_speed(forty, crate::body::sprint_tau(a, tw, 0.0, forty));
+        // His own state today (tired, a Burner's gain) on the typical man.
+        top * self.agents[d].vmax / g.top_speed()
+    }
+
     /// How well a defender plays off a run block, on the rating scale:
     /// stack (hands and anchor), read, then shed, on the same body the
     /// blocker brings (`block_base`'s run block: 0.14 Lower Body, 0.06
@@ -4069,7 +4090,7 @@ impl<'a> Sim<'a> {
                 let land = v2(qp.x - self.goal * deep, qp.y + side * wide);
                 if (dp.x - land.x) * self.goal > 0.3 {
                     dir = (land - dp).norm();
-                    arc = Some(ARC_PACE * self.agents[d].vmax);
+                    arc = Some(ARC_PACE * self.arc_speed(d));
                 }
             }
             // An edge's bull rush (the pass rush weight lane): as he wins it

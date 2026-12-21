@@ -33,6 +33,7 @@ use std::collections::HashSet;
 use super::folk::Team;
 use super::folk::persona::talk::standing::{Road, road};
 use super::front_office::college::ClassOutlook;
+use super::scan::Row;
 use super::{Person, Stage, World, ncaa};
 use crate::positions::{POSITION_COUNT, Position};
 
@@ -455,12 +456,12 @@ pub fn places_next(w: &World, j: usize, season: i32) -> Places {
     let signed = w.kept_signees(j).into_iter().filter(|&i| signee_place(w, &w.people[i], season) == Some(j)).count();
     // The commitments: one look at each man's commitment first, on all
     // cores, so the walk of everyone stays cheap.
-    let committed = w
-        .people
-        .par_iter()
-        .with_min_len(4096)
-        .filter(|p| p.cal.commit.is_some_and(|c| c.0 == j) && commit_place(w, p, season) == Some(j))
-        .count();
+    let takes = |p: &Person| p.cal.commit.is_some_and(|c| c.0 == j) && commit_place(w, p, season) == Some(j);
+    let committed = if super::scan::in_use() {
+        w.people_where(|r| Row::is(r.commit, j)).filter(|(_, p)| takes(p)).count()
+    } else {
+        w.people.par_iter().with_min_len(4096).filter(|p| takes(p)).count()
+    };
     Places {
         season,
         of: PlacesFor::NextFall,
@@ -690,7 +691,8 @@ pub fn class(w: &World, j: usize, year: i32) -> Class {
         early: 0,
     };
     let board = board_offers(w, j);
-    for p in &w.people {
+    let next = next_fall(w);
+    for (_, p) in w.people_where(|r| in_class_row(r, j) || offer_row(r, j, &board, year, next)) {
         let k = p.player.position.index();
         if let Some((at, walk_on)) = in_class(w, p, j, year) {
             let row = if walk_on { &mut c.walk_on[k] } else { &mut c.aid[k] };
@@ -706,7 +708,24 @@ pub fn class(w: &World, j: usize, year: i32) -> Class {
 /// The people in program `j`'s class of `year` (`in_class`), with where
 /// each stands and whether he walks on, in people order.
 pub fn class_members(w: &World, j: usize, year: i32) -> Vec<(usize, InClass, bool)> {
-    w.people.iter().enumerate().filter_map(|(i, p)| in_class(w, p, j, year).map(|x| (i, x.0, x.1))).collect()
+    w.people_where(|r| in_class_row(r, j)).filter_map(|(i, p)| in_class(w, p, j, year).map(|x| (i, x.0, x.1))).collect()
+}
+
+/// What a man's scan row shows if he may be in program `j`'s class
+/// (`in_class`): signed, committed or at college there. The scan table
+/// reads it before asking the man himself (`World::people_where`).
+fn in_class_row(r: &Row, j: usize) -> bool {
+    Row::is(r.signed, j) || Row::is(r.commit, j) || Row::is(r.college, j)
+}
+
+/// What a man's scan row shows if he may hold an offer out to the class
+/// arriving in `year` (`offer_out` and `arrives`; `next` is next fall's).
+fn offer_row(r: &Row, j: usize, board: &HashSet<u32>, year: i32, next: i32) -> bool {
+    (r.has(Row::HAS_OFFERS) || board.contains(&r.id))
+        && (r.recruit_stage() || (r.stage == Stage::College && r.has(Row::JUCO)))
+        && r.signed == Row::NONE
+        && !Row::is(r.commit, j)
+        && r.arrives(next) == year
 }
 
 /// The recruits of program `j`'s class of `year` who hold its offer and
@@ -716,9 +735,8 @@ pub fn class_members(w: &World, j: usize, year: i32) -> Vec<(usize, InClass, boo
 /// the same men.
 pub fn offers_out(w: &World, j: usize, year: i32) -> Vec<usize> {
     let board = board_offers(w, j);
-    w.people
-        .iter()
-        .enumerate()
+    let next = next_fall(w);
+    w.people_where(|r| offer_row(r, j, &board, year, next))
         .filter(|(_, p)| offer_out(p, j, &board) && arrives(w, p) == year)
         .map(|(i, _)| i)
         .collect()

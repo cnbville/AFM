@@ -316,7 +316,9 @@ impl<'a> Ctx<'a> {
         let mut m = self.mates.borrow_mut();
         let map = m.get_or_insert_with(|| {
             let mut map: HashMap<usize, Vec<u32>> = HashMap::new();
-            for q in &self.w.people {
+            use afm_engine::world::scan::Row;
+            let rows = self.w.people_where(|r| r.recruit_stage() && (Row::is(r.commit, j) || Row::is(r.signed, j)));
+            for (_, q) in rows {
                 if matches!(q.stage, Stage::HighSchool | Stage::PrepSchool)
                     && (q.cal.commit.is_some_and(|c| c.0 == j) || q.cal.signed.is_some_and(|s| s.program == j))
                 {

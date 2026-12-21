@@ -2516,9 +2516,10 @@ pub fn call_defense_memo(
                 w *= 1.6;
             }
             // Two deep safeties against a burner (S10d), as teams played
-            // Tyreek Hill's Dolphins in 2023.
+            // Tyreek Hill's Dolphins in 2023, at the real lean's size
+            // (`SHELL_FEAR`).
             if cov.high() == 2 {
-                w *= 1.0 + 0.8 * mem.plan.fear;
+                w *= 1.0 + SHELL_FEAR * mem.plan.fear;
             }
             if personnel == DefPersonnel::GoalLine && !cov.is_man() {
                 w *= 0.3;
@@ -2980,6 +2981,20 @@ fn pick_front(
 /// How much better than our tackles (rating points, as the staff sees
 /// it) a rusher must be before the plan slides to him (A8, Claude's pick).
 const HELP_GAP: f64 = 3.0;
+
+/// How far a defense leans to two deep safeties against the receiver its
+/// corners can't run with: two-high shells × (1 + `SHELL_FEAR` × fear)
+/// (`Plan::fear`, `make_plan`). Real defenses barely move: FTN's charting,
+/// 2023-25, gives two-high on 39.9% of dropbacks and 0.7 percentage
+/// points more for each 0.1 s the fastest receiver on the field is faster,
+/// with both teams' seasons held (95% -0.15 to +1.5;
+/// `data/real-world/cb_speed.json`, `shell_by_fastest_receiver`). Measured
+/// on twin NFL games (seed 161, the typical team's X receiver 0.2 s apart,
+/// 3,000 pairs): 0.3 gives 0.70 percentage points a 0.1 s, the guess
+/// of 0.8 it replaces 2.0; the typical team's first corner 0.2 s apart
+/// (6,000 pairs), 0.62 (0.8: 1.73). Fitted on the NFL, the one level with
+/// charted shells.
+pub const SHELL_FEAR: f64 = 0.3;
 
 /// A staff's matchup plan (topic 5.4), made at the start of the game from
 /// what its scouts see of the other team's starters: rating estimates with
