@@ -2248,6 +2248,13 @@ fn finish_state(w: &mut World, s: usize, d: Date) {
         }
         if let Some(c) = school.coach {
             let stage = w.high_schools[h].prestige;
+            // An in-season firing's interim takes only his own games: the
+            // man he replaced was credited with his the day he went
+            // (`staff::midseason::hs_week`).
+            let t = match w.high_schools[h].fired_interim {
+                Some(f) if f.coach == c && f.season == year => super::staff::interim::own_games(&t, f),
+                _ => t.clone(),
+            };
             let coach = &mut w.coaches[c];
             coach.wins += t.wins;
             coach.losses += t.losses;

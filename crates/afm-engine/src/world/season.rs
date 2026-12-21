@@ -377,6 +377,22 @@ pub(crate) fn hs_roles(w: &World, schools: &[usize]) -> Vec<(usize, PlayingTime)
         .collect()
 }
 
+/// How far a staff sets a young man back on its chart (points of his
+/// overall), by his class as his roster lists it (`eligibility::college_class`):
+/// a freshman, true or redshirt, most, a sophomore half as much, more at a
+/// bigger program. His class reads his year in school, one back with a
+/// redshirt, so a man who sat years (a redshirt, a transfer's sit, a year
+/// out for grades, the 2020 season that counted for nobody) is an
+/// upperclassman here as on the roster. Before, it read his seasons played,
+/// so each year sat held him back like a true freshman.
+pub(crate) fn young_block(class: u32, prestige: f64) -> f64 {
+    match class {
+        0 => 4.0 + 6.0 * prestige,
+        1 => 2.0 + 3.0 * prestige,
+        _ => 0.0,
+    }
+}
+
 /// Depth charts at every college program. Young players must beat the
 /// upperclassmen ahead of them.
 pub(crate) fn college_roles(w: &World) -> Vec<(usize, PlayingTime)> {
@@ -397,16 +413,14 @@ pub(crate) fn program_chart(
     let year = w.year as u64;
     let seed = w.options.seed as u64;
     let people = &w.people;
+    let next = super::eligibility::next_season(w);
     let mut entries: Vec<(usize, Position, f64)> = prog
         .roster
         .iter()
         .map(|&i| {
             let p = &people[i];
-            let blocked = match p.college_seasons {
-                0 => 4.0 + 6.0 * prog.prestige,
-                1 => 2.0 + 3.0 * prog.prestige,
-                _ => 0.0,
-            };
+            let (class, _) = super::eligibility::college_class(p, next, next, prog.division);
+            let blocked = young_block(class, prog.prestige);
             // An AI head coach rates a man he's close to a little
             // higher, inside his read's noise (coach and player
             // bonds, section 8: the coach's guy).

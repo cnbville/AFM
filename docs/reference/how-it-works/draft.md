@@ -191,7 +191,7 @@ Checked against main at 7933e49 with update 3 lane 7 on 2026-10-28, the hunt (ne
 
 ## Academy graduates
 
-A graduate of Army, Navy or Air Force is commissioned on graduating and owes five years of active duty (`ncaa::SERVICE_YEARS`). Whether he can play first depends on the rule of his draft year (`ncaa::active_first`, `reserve_places`, `service_wait`; sizes proposed, not confirmed):
+A graduate of Army, Navy or Air Force is commissioned on graduating and owes five years of active duty (`ncaa::SERVICE_YEARS`). Whether he can play first depends on the rule of his draft year (`ncaa::active_first`, `reserve_places`, `service_wait`; sizes proposed, not confirmed). Recruits weigh the same rule as it stood on their signing day (`ncaa::pro_door`, the recruiting page):
 
 - Through the 2004 draft he serves his full five years first.
 - From 2005 (the Alternative Service Option, then the 2008 rule) he serves two years, then may move to the reserve and play.
