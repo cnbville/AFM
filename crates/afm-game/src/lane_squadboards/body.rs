@@ -279,8 +279,8 @@ fn target_pool(w: &World, i: usize, key: &str) -> Option<(String, Arc<Vec<Member
     let p = &w.people[i];
     let pos = p.player.position;
     let (_, many) = crate::lane_ratings::pos_words(pos);
-    let seniors = if w.today < w.dates.hs_school_start { w.year } else { w.year + 1 };
     let st = w.high_schools.get(p.hs).map(|s| s.state);
+    let seniors = afm_engine::world::hs_year::seniors(w, st);
     let tag = match key {
         "senior" => format!("sr{}-{seniors}", st.unwrap_or(usize::MAX)),
         "combine" => "draft".to_string(),

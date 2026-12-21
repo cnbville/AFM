@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1084", date: "21 Dec", title: "One number helper for the game's own text and 2 more",
+    notes: [
+      "Families and recruits who ask for you can now be answered right from Asking for you, and they notice if you leave them hanging.",
+      "A family asking about their son's playing time gets a \"Call his family back\" button.",
+      "A recruit who calls about a rival's offer gets \"Call him back\" or \"Write to him\".",
+      "If you let either wait a week without a call, their trust in you drops a little, just like your own players.",
+      "A call that already rang can be taken straight from the card.",
+      "Edits in the player editor now show everywhere the moment you save them.",
+    ],
+  },
+  {
     v: "0.2.1081", date: "21 Dec", title: "Cut a player's NIL quietly, told when the season is over and 7 more",
     notes: [
       "Other schools' interim head coaches now get a real shot at the job, just like yours: the athletic director weighs their season before looking outside.",
