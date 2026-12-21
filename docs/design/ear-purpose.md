@@ -84,4 +84,4 @@ These already work and stay as they are: sarcasm (read as the criticism it is), 
 
 The mind routes (player and donor talks on their own minds) don't use the ear, the delivery table or the room hand-out. Only item 3 touches them. Both lanes replay the mind's facets and personal talk on the real model before merging.
 
-EP1 built 2026-12-20 (PR 1262). EP2 built 2026-12-20: how it works in `docs/reference/how-it-works/live-talks.md`, "Delivery, the room's true point and game day". Sizes proposed, not confirmed: `CHANGE_LIFT` 0.6 and the losing scale (0 at .500, 1 at .100), `USUAL_WEIGHT` 1.0, and the moves each purpose takes on game day.
+EP1 built 2026-12-20 (PR 1262). EP2 built 2026-12-20: how it works in `docs/reference/how-it-works/live-talks.md`, "Delivery, the room's true point and game day". Sizes proposed, not confirmed: `CHANGE_LIFT` 0.6 and the losing scale (0 at .500, 1 at .100), `USUAL_WEIGHT` 1.0, and the moves each purpose takes on game day. Item 18 reaches AI coaches too (2026-12-21): an AI head coach's season on his men (`manner::ai_fit`, the camp read and the bond's fit) reads his own team's last finished season the same way (`losing_team`).

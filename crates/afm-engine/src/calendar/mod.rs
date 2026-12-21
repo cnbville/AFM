@@ -138,6 +138,38 @@ mod tests {
     use super::*;
 
     #[test]
+    fn grades_move_up_after_each_states_last_day_of_school() {
+        use anchors::{hs_seniors, hs_year_end};
+        // Every state has its day, from late May to late June.
+        for (code, _) in data::HS_YEAR_END {
+            let end = hs_year_end(Some(code), 2026);
+            assert!(end >= Date::ymd(2026, 5, 20) && end <= Date::ymd(2026, 6, 30), "{code}: {end:?}");
+            // Seniors on the last day, rising seniors the day after.
+            assert_eq!(hs_seniors(end, Some(code)), 2026, "{code}");
+            assert_eq!(hs_seniors(end.add(1), Some(code)), 2027, "{code}");
+            assert_eq!(hs_seniors(Date::ymd(2026, 11, 1), Some(code)), 2027, "{code}");
+            assert_eq!(hs_seniors(Date::ymd(2027, 1, 15), Some(code)), 2027, "{code}");
+        }
+        assert_eq!(hs_year_end(Some("GA"), 2026), Date::ymd(2026, 5, 22));
+        assert_eq!(hs_year_end(Some("NY"), 2026), Date::ymd(2026, 6, 26));
+        // A July start (the summer start) sees the turned grades on its first day.
+        assert_eq!(hs_seniors(Date::ymd(2025, 7, 8), Some("SC")), 2026);
+        // The new freshman class comes after every state's year has ended,
+        // so it is never read as a class still to come.
+        for year in 1996..=2045 {
+            let y = YearDates::new(year);
+            let earliest = data::HS_CALENDARS
+                .iter()
+                .map(|c| crate::world::hs_year::state_season_dates(c.state, year).0)
+                .min()
+                .unwrap();
+            let class_day = crate::world::hs_year::class_day(y.hs_school_start, earliest);
+            let latest = data::HS_YEAR_END.iter().map(|(c, _)| hs_year_end(Some(c), year)).max().unwrap();
+            assert!(class_day > latest, "{year}: {class_day:?} before {latest:?}");
+        }
+    }
+
+    #[test]
     fn recruiting_periods_follow_the_2025_26_calendar() {
         let y = YearDates::new(2026);
         assert_eq!(recruiting_period(&y, Date::ymd(2026, 3, 10)), Period::Quiet);

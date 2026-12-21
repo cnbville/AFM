@@ -25,6 +25,7 @@
 
 pub mod between;
 pub mod booster;
+pub mod call_about;
 pub mod channels;
 pub mod direction;
 pub mod everyone;
@@ -1548,6 +1549,19 @@ impl Resolving for Conversation<'_> {
         };
         // On a call, one ask of his own unless you give him the floor (the
         // spec's size): a sit-down has room for more, one at a time.
+        // On his family's call about one change, a want it doesn't touch
+        // waits until the coach takes the talk there or gives them the
+        // floor, and money comes up only when it's really at stake
+        // (`call_about`). Before it the call was theirs, so their heaviest
+        // want came up from the first line whatever the call was about.
+        let about = s.and_then(|sc| call_about::of(w, sc));
+        let on_call = |x: &Want| {
+            about.is_none_or(|a| {
+                a.touches(x.kind)
+                    || (x.kind != WantKind::Money
+                        && (open_floor || t.direction.now == Some(direction::of_want(x.kind))))
+            })
+        };
         let call = matches!(
             room.channel,
             super::room::Channel::Phone
@@ -1573,6 +1587,7 @@ impl Resolving for Conversation<'_> {
                         && !open.raised(x.kind)
                         && !asked_about(reading, &open, x.kind)
                         && his_moment(x)
+                        && on_call(x)
                         // A walk-on keeps his scholarship to himself unless
                         // he has the nerve today (walk-on gap W3).
                         && (x.kind != WantKind::Scholarship
