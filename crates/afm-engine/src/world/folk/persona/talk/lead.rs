@@ -121,6 +121,11 @@ pub const FORMAL: [SceneKind; 7] = [
 /// network trip, your family's moments).
 pub fn asked(w: &World, s: &Scene) -> Option<Asked> {
     use SceneKind as K;
+    // He asked for it himself (`Scene::his_ask`), whatever the kind: the
+    // player at your door, the recruit or the agent who rang you.
+    if s.his_ask {
+        return Some(Asked::Him);
+    }
     Some(match s.kind {
         // You called him in, called him or went to see him.
         K::Holdover
@@ -183,9 +188,11 @@ pub fn asked(w: &World, s: &Scene) -> Option<Asked> {
     })
 }
 
-/// A one-on-one he asked for: he means to enter the portal and came to
-/// tell you, as the meeting opened (`talks::one_on_one_open`). A man whose
-/// college career ends this year has no portal to tell you about.
+/// A one-on-one he asked for without the meeting saying so: he means to
+/// enter the portal and came to tell you, as the meeting opened
+/// (`talks::one_on_one_open`). A man whose college career ends this year
+/// has no portal to tell you about. A meeting filed for his ask says so
+/// itself (`Scene::his_ask`).
 fn he_asked(w: &World, s: &Scene) -> bool {
     let id = s.a as u32;
     let Some(i) = crate::world::folk::person(w, id) else { return false };

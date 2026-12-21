@@ -82,7 +82,7 @@ The game's "76 at the draft" is 0.5 mph under the map's 80 at 22. Inside the noi
 Not built, not asked for. For Cain's later call:
 
 1. If the 43.4 turns out to be too low for elite seniors (camp data with a real gun would say), the high school end of the map moves up and the 54 rating becomes a 58 or 60 on it. The curve gets narrower, not wider.
-2. If the engine's ball speed is meant to track real mph, 0.13 yards a second a point would be about 0.21 on this map (0.435 mph a point is 0.21 yards a second), which also moves every passing window. That is an engine retune with its own measuring pass (`fit_check`, `match_check`) and is Cain's call.
+2. If the engine's ball speed is meant to track real mph, 0.13 yards a second a point would be about 0.21 on this map (0.435 mph a point is 0.21 yards a second), which also moves every passing window. That is an engine retune with its own measuring pass (`fit_check`, `match_check`) and is Cain's call. Built 2026-12-21 at the map's slope (`ball_speed`; results in `docs/match-engine.md`, "Ball speed by Arm Strength, on the real map").
 3. A real distance table (yards by age and level) would settle the other half of Arm Strength, the longest throw, which the engine sets at half a yard a point. Nothing was found.
 
 ## Sources
