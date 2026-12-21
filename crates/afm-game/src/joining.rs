@@ -110,7 +110,15 @@ fn signee(w: &World, p: &Person) -> Option<Line> {
     if let Some(s) = p.cal.signed {
         // He enrolls on the next enrollment day: January's if he chose to
         // enroll early and it is still ahead, else the summer's.
-        let summer = next_summer(w);
+        // A senior still in school comes the day after his state's last day
+        // of school, which can be after the first Monday of June
+        // (`hs_year::arrival_day`), and still ahead when that Monday is past.
+        let own = hs_year::arrival_day(w, p, YearDates::new(p.class_of).summer_enrollment);
+        let summer = if p.stage == Stage::HighSchool && w.today <= own && own.year() <= w.year + 1 {
+            own
+        } else {
+            next_summer(w)
+        };
         let first = if s.early_enrollee && w.today <= w.dates.early_enrollment && w.dates.early_enrollment < summer {
             Line::new(head(s.program), w.dates.early_enrollment).why("early enrollee")
         } else {
@@ -173,7 +181,8 @@ fn recruit(w: &World, p: &Person, early_ok: bool, head: &str) -> Option<Line> {
                 .can(format!("can sign from {}", date_text(winter.signing_day))),
         );
     }
-    let june = Line::new(head, summer.summer_enrollment).why("summer enrollment");
+    // His first day is his own state's, when its school year ends later.
+    let june = Line::new(head, hs_year::arrival_day(w, p, summer.summer_enrollment)).why("summer enrollment");
     match winter.early_signing.filter(|&e| early_ok && today <= e.add(2)) {
         Some(e) => {
             let can = if today >= e {
