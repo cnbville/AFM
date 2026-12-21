@@ -3530,7 +3530,14 @@ fn assign_defense(
     // Who rushes (topic 3): the line, plus blitzers.
     let mut blitzers: Vec<DSlot> = match s.dcall.pressure {
         Pressure::Four => vec![],
-        Pressure::LbBlitz | Pressure::Simulated => vec![lb_blitzer(sim, s, off_n, slots)],
+        Pressure::LbBlitz => vec![lb_blitzer(sim, s, off_n, slots)],
+        Pressure::Simulated => {
+            if sim.rng.chance(SIM_DB) {
+                vec![db_blitzer(sim, s, off_n, slots)]
+            } else {
+                vec![lb_blitzer(sim, s, off_n, slots)]
+            }
+        }
         Pressure::DbBlitz => vec![db_blitzer(sim, s, off_n, slots)],
         Pressure::DoubleA => {
             vec![DSlot::Mike, if slots.contains(&Some(DSlot::Will)) { DSlot::Will } else { DSlot::Sam }]
@@ -4065,6 +4072,23 @@ fn lb_blitzer(sim: &mut Sim, s: &Snap, off_n: usize, slots: &[Option<DSlot>]) ->
     sim.rng.weighted(&men)
 }
 
+/// The strong safety's share of the back blitzes (the inside rushers and blitzers lane):
+/// the strong safety at `SS_BLITZ` times the nickel's weight, a man of the
+/// same body. Real NFL safeties blitz 3.12 times a team game and corners
+/// 1.40 (Pro Football Reference 2018-24, by PFF's position, the nickel among
+/// the corners); the nickel went about three times as often as the strong
+/// safety (0.35), so the NFL test league's safeties blitzed 1.09 times a
+/// team game and its corners 1.00. At 1.2, with the blitz calls' mix
+/// (`calling::BLITZ_LB`, `BLITZ_DB`) and the creeper (`SIM_DB`), 3.20 and
+/// 1.36. Proposed, not confirmed.
+const SS_BLITZ: f64 = 1.2;
+
+/// The man a simulated pressure sends in the place of the end who drops:
+/// a defensive back (the creeper off the nickel or a safety) on `SIM_DB` of
+/// them, else a linebacker. It always sent a linebacker. Proposed, not
+/// confirmed.
+const SIM_DB: f64 = 0.5;
+
 /// Which back the coordinator sends on a back blitz (C1): the nickel, else
 /// the strong safety, as before; with a nickel on the field, his body
 /// against the strong safety's (real corners blitz 20% less an inch of
@@ -4080,10 +4104,10 @@ fn db_blitzer(sim: &mut Sim, s: &Snap, off_n: usize, slots: &[Option<DSlot>]) ->
         let (th, tw, _) = super::synthetic::typical_body(sim.level, g.position);
         0.22 * (g.weight - tw) / 10.0 - 0.2 * (g.height - th)
     };
-    // The nickel goes about three times as often as the strong safety
-    // (weights 0.22 per 10 lb and -0.2 an inch; proposed, not confirmed).
+    // Each by his body (weights 0.22 per 10 lb and -0.2 an inch; proposed,
+    // not confirmed), the strong safety at `SS_BLITZ` of the nickel.
     let w_n = body(n).exp();
-    let w_s = 0.35 * body(ss).exp();
+    let w_s = SS_BLITZ * body(ss).exp();
     sim.rng.weighted(&[(DSlot::NCB, w_n), (DSlot::SS, w_s)])
 }
 
