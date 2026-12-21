@@ -207,6 +207,88 @@ pub(super) fn andreas(name: &str, fbs: bool) -> (Game, Arc<Fake>, u32, usize, us
     (g, f, sid, i, mine)
 }
 
+/// Fuad Hoover's mother's call (Cain 2026-12-20): a high school junior
+/// tackle who started for his school last season, whose single mother
+/// decides, calls after an assistant on your staff (Coach Hall) left. A
+/// tackle who started for you last season (Cameron Glover) is on your
+/// roster: (the game, the talk, his place, your program).
+pub(super) fn fuad(name: &str) -> (Game, u32, usize, usize) {
+    use afm_engine::calendar::{Date, Link};
+    use afm_engine::player::PlayingTime;
+    use afm_engine::positions::Position;
+    use afm_engine::world::background::FamilyStructure;
+    use afm_engine::world::folk::claims::{Group, Kind as Point};
+    use afm_engine::world::news::{Channel, NewsItem, NewsKind};
+    let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, ..Default::default() });
+    let mine = w.programs.iter().position(|p| p.division == Division::FBS).unwrap();
+    w.start_career(&you(), Job::College(mine), 7);
+    w.add_class_aged(16);
+    let kids: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::HighSchool).collect();
+    let i = kids
+        .iter()
+        .copied()
+        .filter(|&i| w.people[i].family().decider == Decider::Parent)
+        .max_by_key(|&i| (w.people[i].class_of, std::cmp::Reverse(i)))
+        .expect("a recruit whose parent decides");
+    {
+        let p = &mut w.people[i];
+        p.name = "Fuad Hoover".into();
+        p.player.position = Position::OT;
+        p.family_mut().structure = FamilyStructure::SingleParent;
+        p.last_role = Some(PlayingTime::Starter);
+        p.cal.commit = None;
+    }
+    let id = w.people[i].player.id;
+    fc::add(&mut w, id).unwrap();
+    fc::offer(&mut w, id).unwrap();
+    // A tackle who started for you last season.
+    let last = w.year - 1;
+    if let Some(&k) = kids.iter().find(|&&k| k != i && w.people[k].class_of != w.people[i].class_of) {
+        let q = &mut w.people[k];
+        q.name = "Cameron Glover".into();
+        q.stage = Stage::College;
+        q.college = Some(mine);
+        q.class_of = last;
+        q.college_seasons = 1;
+        q.last_role = Some(PlayingTime::Starter);
+        q.player.position = Position::OT;
+        w.programs[mine].roster.push(k);
+    }
+    // An assistant on your staff, named Hall, left two days ago.
+    let today = w.today;
+    let hall =
+        w.programs[mine].oc.or(w.programs[mine].dc).or(w.programs[mine].head_coach).expect("a coach on your staff");
+    w.coaches[hall].name = "Marcus Hall".into();
+    let text = "Marcus Hall left the staff.".to_string();
+    let item = NewsItem {
+        date: Some(Date(today.0 - 2)),
+        at: None,
+        year: w.year,
+        kind: NewsKind::CoachLeft,
+        channel: Channel::News,
+        program: Some(mine),
+        text,
+        refs: Vec::new(),
+    }
+    .link(Link::Coach(hall as u32), "Marcus Hall");
+    w.news.push(item);
+    let mut s = Scene::new(Kind::FamilyCall, today, "Fuad's mother calls".to_string());
+    s.stops = true;
+    s.place = "A call from Fuad's mother".into();
+    s.a = id as u64;
+    s.b = mine as u64;
+    s.f[2] = Point::ALL.iter().position(|&k| k == Point::CoachLeft).unwrap() as f32;
+    s.f[3] = Group::People as u8 as f32;
+    s.who = vec![Who::Player(id), Who::Group("His mother".into())];
+    let sid = scene::add(&mut w, s);
+    let mut g = Game::new(home(name));
+    g.world = Some(w);
+    let f = Arc::new(Fake::new());
+    g.ai.use_fake(f);
+    g.call("people_scene", &json!({ "id": sid })).unwrap();
+    (g, sid, i, mine)
+}
+
 pub(super) fn ok(g: &mut Game, cmd: &str, args: Value) -> Value {
     g.call(cmd, &args).unwrap_or_else(|e| panic!("{cmd}: {e}"))
 }

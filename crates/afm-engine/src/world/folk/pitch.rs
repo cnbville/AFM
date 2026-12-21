@@ -1326,7 +1326,7 @@ fn next_beat(w: &mut World, s: &mut Scene, t: &Talk, mut st: St) {
             let name = if t.transfer || w.people[t.i].family.decider == Decider::Himself {
                 first(&w.people[t.i].name)
             } else {
-                dialogue::decider_words(&w.people[t.i]).to_string()
+                dialogue::decider_words(w, t.i).to_string()
             };
             s.narrate(format!("{name} {} the floor to you.", verb(&name, "leaves", "leave")));
         }
@@ -1965,7 +1965,7 @@ pub(crate) fn open(w: &mut World, s: &mut Scene) {
         match p.family.decider {
             Decider::Himself => format!("{kid} and his family sit across from you. He does the talking."),
             _ => {
-                let d = dialogue::decider_words(p);
+                let d = dialogue::decider_words(w, t.i);
                 format!("{kid} sits beside {}. {d} {} the talking.", crate::text::lower(d), verb(d, "does", "do"))
             }
         }
@@ -2370,7 +2370,7 @@ pub(crate) fn hand_pitch(w: &World, s: &Scene) -> Option<HandPitch> {
 /// living room and a transfer's talks, which say it as before).
 fn setting_words(w: &World, t: &Talk, kid: &str, change: Option<&str>) -> Option<String> {
     let p = &w.people[t.i];
-    let d = dialogue::decider_words(p);
+    let d = dialogue::decider_words(w, t.i);
     Some(match t.scene {
         Scenes::RecruitCall => format!("{kid} picks up. Your staff has kept his number warm."),
         Scenes::RecruitMessage => {

@@ -194,7 +194,7 @@ pub(crate) fn official_talk(w: &mut World, id: u32, j: usize, d: Date) {
     s.a = id as u64;
     s.b = j as u64;
     s.stops = true;
-    s.who = vec![Who::Player(id), Who::Group(super::dialogue::decider_words(&w.people[i]).to_string())];
+    s.who = vec![Who::Player(id), Who::Group(super::dialogue::decider_words(w, i).to_string())];
     scene::add(w, s);
 }
 
@@ -327,7 +327,7 @@ pub(crate) fn day(w: &mut World, j: usize, d: Date) {
         let pressing = urgent(w, i, j);
         log(w, id, FAMILY);
         let name = w.people[i].name.clone();
-        let who = super::dialogue::decider_words(&w.people[i]).to_string();
+        let who = super::dialogue::decider_words(w, i).to_string();
         let first = first_of(&name).to_string();
         let caller =
             if who == "He decides himself" { name.clone() } else { who.replacen("His ", &format!("{first}'s "), 1) };

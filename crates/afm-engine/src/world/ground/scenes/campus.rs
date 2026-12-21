@@ -363,7 +363,7 @@ fn sit(w: &mut World, prog: usize, s: &mut Scene, st: &mut State, me: Option<usi
     super::touch(w, prog, st, me, fam, Contact::Campus, 1.0, d);
     let wants = people::wants(w, fam);
     let top = wants.get(1).copied().unwrap_or("the truth");
-    let who = folk::dialogue::decider_words(&w.people[i]).to_string();
+    let who = folk::dialogue::decider_words(w, i).to_string();
     let q = question(top);
     let speaker = format!("His {who}");
     s.them(&speaker, q, None);

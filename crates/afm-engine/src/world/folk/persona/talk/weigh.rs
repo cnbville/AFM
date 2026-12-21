@@ -276,8 +276,24 @@ pub fn words(w: &World, s: &Scene, wants: &[Want], trust: f32, pitched: bool, so
     if !out.is_empty() {
         let case = if x.transfer { portal::case_of(w, x.id).copied() } else { case::of(&w.people[x.i], x.j).copied() };
         let cares = pitch::typed_cares(w, s).unwrap_or([1.0; 7]);
-        let mut open: Vec<Group> =
-            Group::ALL.into_iter().filter(|g| case.is_none_or(|c| c.groups[*g as usize] <= 0.0)).collect();
+        // A want the coach has spoken to in this talk is answered, whatever
+        // the answer: he knows where it stands, so it is no longer what he
+        // wants to hear about next. Before this a straight "he earns it in
+        // camp" left playing time open on every line, and the family asked
+        // it again and again (Cain 2026-12-20: "nothing is ever enough, no
+        // matter what i say").
+        let answered: Vec<Group> = super::store::open(w, s.id)
+            .map(|o| o.hits.iter().map(|(on, item, _)| (*on, item.clone())).collect::<Vec<_>>())
+            .unwrap_or_default()
+            .into_iter()
+            .chain(t.hits.iter().map(|h| (h.hit.on, h.hit.item.clone())))
+            .filter(|(on, _)| recruit::on_case(&x, *on))
+            .filter_map(|(_, item)| recruit::group_for(&item, wants))
+            .collect();
+        let mut open: Vec<Group> = Group::ALL
+            .into_iter()
+            .filter(|g| case.is_none_or(|c| c.groups[*g as usize] <= 0.0) && !answered.contains(g))
+            .collect();
         open.sort_by(|a, b| cares[*b as usize].total_cmp(&cares[*a as usize]));
         let named: Vec<String> = open.into_iter().take(OPEN_WANTS).map(|g| group_words(g, son)).collect();
         if !named.is_empty() {
