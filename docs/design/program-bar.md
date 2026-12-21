@@ -175,7 +175,7 @@ Progress counts fully in year one, two thirds in year two, a third in year three
 
 ### 4. The bar shown to you (agreed item A)
 
-Before each season your boss gives you the bar as goals with a reason, in words, never a number ("We've won the league three years running. This group should be in the playoff."). The goals are the next rungs of the ladder from where the bar sits: one he expects, one that would be a good year, one that would be special. Your boss's goals (L3, `draft_goals`) read the bar in place of the last three years' win share.
+Before each season your boss gives you the bar as goals with a reason, in words, never a number ("We've won the league three years running. This group should be in the playoff."). The goals are the next rungs of the ladder from where the bar sits: one he expects, one that would be a good year, one that would be special. Your boss's goals (L3, `draft_goals`) read the bar in place of the last three years' win share. Since 2026-12-21 a new coach's first three seasons read the team he took over (`boss::build_years`, real FBS climbs 2005-2025, in `docs/reference/how-it-works/people.md`, "The season's wins goal"): PB3 keeps them, with the bar in place of the four seasons before as the program's own level (proposed, not confirmed).
 
 **A dominant program always has a next step.** The ladder's top is the national title, and a bar near the top asks for the playoff's later rounds and titles. Above the field, people also read the things beyond the record that real boards and fans talk about: the rival, an unbeaten season, the top recruiting class, players drafted in the first round, the NFL's view of your program. They feed the heat only a little and the rewards a lot.
 
