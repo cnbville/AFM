@@ -184,7 +184,7 @@ pub fn read(w: &World, j: usize) -> Parts {
     let o = rec::class_outlook(w, j);
     let whole = o.whole_roster;
     let mut signed = Vec::new();
-    for p in &w.people {
+    for (_, p) in w.people_where(|r| crate::world::scan::Row::is(r.signed, j)) {
         if let Some(s) = rec::signed_ahead(p)
             && s.program == j
             && counts::signee_takes_a_place(p, s.walk_on, whole)
