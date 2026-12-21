@@ -154,8 +154,9 @@ pub struct Measure {
 
 /// One year of Division I football at the NCAA (lane IF9's measure): the
 /// leads on a Level I or II break that reached the NCAA, the investigations
-/// opened (every case but a Level III letter sent in weeks) and those of
-/// them closed with nothing proven, the Level III letters and the Level I
+/// opened (every case but a Level III letter sent in weeks), those of
+/// them closed with nothing proven and those that ended at Level III, the
+/// Level III letters and the Level I
 /// and II decisions that year (Level I apart), the show-cause orders in
 /// them, and the FBS programs out of that season's postseason.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -164,6 +165,8 @@ pub struct YearRow {
     pub leads: usize,
     pub opened: usize,
     pub closed: usize,
+    /// Investigations that ended in a Level III (or secondary) finding.
+    pub third: usize,
     pub letters: usize,
     pub decided: usize,
     pub level_one: usize,
@@ -352,6 +355,7 @@ fn years_of(w: &World) -> Vec<YearRow> {
             } else {
                 rows[k].opened += 1;
                 rows[k].closed += (s.stage == Stage::Closed) as usize;
+                rows[k].third += (minor && s.stage == Stage::Decided) as usize;
             }
         }
         if s.stage == Stage::Decided
@@ -916,13 +920,13 @@ pub fn world_text(m: &Measure, r: &serde_json::Value) -> String {
     );
     let _ = writeln!(
         s,
-        "\n## Division I football at the NCAA by year (lane IF9)\n\n| year | leads (Level I or II breaks, to the NCAA) | investigations opened | closed, nothing proven | Level III letters | Level I and II decided | Level I | show-causes | FBS programs banned |\n|---|---|---|---|---|---|---|---|---|"
+        "\n## Division I football at the NCAA by year (lane IF9)\n\n| year | leads (Level I or II breaks, to the NCAA) | investigations opened | closed, nothing proven | ended at Level III | Level III letters | Level I and II decided | Level I | show-causes | FBS programs banned |\n|---|---|---|---|---|---|---|---|---|---|"
     );
     for r in &m.years {
         let _ = writeln!(
             s,
-            "| {} | {} | {} | {} | {} | {} | {} | {} | {} |",
-            r.year, r.leads, r.opened, r.closed, r.letters, r.decided, r.level_one, r.show_causes, r.banned
+            "| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |",
+            r.year, r.leads, r.opened, r.closed, r.third, r.letters, r.decided, r.level_one, r.show_causes, r.banned
         );
     }
     let _ = writeln!(s, "\n## Beside real");
@@ -1011,12 +1015,23 @@ pub fn world_text(m: &Measure, r: &serde_json::Value) -> String {
         m.show_cause_by_level[0],
         m.show_cause_by_level[1]
     );
-    let opened = (m.stages[4] + m.stages[5]) as f64;
+    let sum = |g: &dyn Fn(&YearRow) -> usize| m.years.iter().map(g).sum::<usize>() as f64;
+    let (opened, closed, third) = (sum(&|r| r.opened), sum(&|r| r.closed), sum(&|r| r.third));
     let _ = writeln!(
         s,
-        "- investigations closed with nothing proven: world {:.0}%, real {:.0}% of Division I cases (2025, every sport, some sent on as Level III)",
-        if opened > 0.0 { 100.0 * m.stages[5] as f64 / opened } else { 0.0 },
+        "- investigations closed without Level I or II allegations: world {:.0}% in Division I football ({:.0}% nothing proven, {:.0}% sent on as Level III), real {:.0}% of Division I cases (2025, every sport)",
+        if opened > 0.0 { 100.0 * (closed + third) / opened } else { 0.0 },
+        if opened > 0.0 { 100.0 * closed / opened } else { 0.0 },
+        if opened > 0.0 { 100.0 * third / opened } else { 0.0 },
         100.0 * f(c25, &["d1_cases_closed_without_allegations"]) / f(c25, &["d1_cases_opened"]).max(1.0)
+    );
+    let span = m.years.iter().filter(|r| r.opened + r.letters > 0).count().max(1) as f64;
+    let _ = writeln!(
+        s,
+        "- Division I football a year: world {:.1} investigations opened, {:.1} Level I and II decisions, {:.1} FBS programs banned a season; real about 7 to 13 investigations (football's 9% to 17% of Division I's 75, 2025), 6 to 7 decisions in all divisions (2023-25), about 1 ban",
+        opened / span,
+        sum(&|r| r.decided) / span,
+        sum(&|r| r.banned) / span
     );
     let _ = writeln!(
         s,

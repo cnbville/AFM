@@ -225,10 +225,14 @@ fn head_knew(a: &Act) -> f64 {
 
 /// The chance the man closest to it on the staff (a paid recruit's
 /// position coach) knew, when he didn't do it (proposed, not confirmed):
-/// half when money reached his recruit.
+/// half when money reached his recruit, a player's own act as rarely as the
+/// head coach.
 fn staff_knew(a: &Act) -> f64 {
-    match a.rule {
-        R::RecruitInducement | R::UnclearedDeal => 0.5,
+    match (a.rule, a.by) {
+        (R::RecruitInducement | R::UnclearedDeal, _) => 0.5,
+        // A player's own bet or sale is kept from his coaches as from the
+        // head coach (Ohio State's 2010 sales reached one staff member).
+        (_, Party::Player(_)) => 0.05,
         _ => 0.3,
     }
 }
@@ -695,32 +699,34 @@ pub fn taken_up(w: &World, n: usize, l: &Lead) -> bool {
 /// to agree on the allegations).
 const INQUIRY_DAYS: i32 = 365;
 
-/// The places with an investigation on today: a lead on a Level I or II
-/// break a body took up (to the body, a rival, the press, a record or the
-/// law, or the school's own report, `Lead::to_body`) starts one for a year, and the
-/// leads it turns up don't stretch it; or a case opened there in the last
-/// two years and not yet decided. A Level III slip is handled on paper, with
-/// nobody interviewed.
-fn investigated(w: &World, today: Date) -> HashSet<Org> {
-    let mut start: HashMap<Org, Date> = HashMap::new();
+/// The men an investigation is asking about today, by place: a lead on a
+/// Level I or II break a body took up (to the body, a rival, the press, a
+/// record or the law, or the school's own report, `Lead::to_body`) starts
+/// one for a year, and the leads it turns up don't stretch it; or a case
+/// opened there in the last two years and not yet decided. Investigators
+/// ask about the men in its allegations, the one who did each act and the
+/// staff member who set it up, not every break anyone at the place ever
+/// made: the interviews cover the matter in hand (Bylaw 19.2.3's duty to
+/// cooperate is to answer about it). A Level III slip is handled on paper,
+/// with nobody interviewed.
+fn investigated(w: &World, today: Date) -> HashMap<Org, Vec<Party>> {
+    let mut start: HashMap<Org, (Date, Vec<Party>)> = HashMap::new();
     for (n, l) in w.infractions.leads.iter().enumerate() {
         if !l.to_body() || l.day > today {
             continue;
         }
         let a = &w.infractions.acts[l.act as usize];
-        if super::office::level_three(a) {
+        if super::office::level_three(a) || !taken_up(w, n, l) {
             continue;
         }
-        let at = a.at;
-        if start.get(&at).is_some_and(|s| s.days_to(l.day) <= INQUIRY_DAYS) {
-            continue;
+        let e = start.entry(a.at).or_insert((l.day, Vec::new()));
+        if e.0.days_to(l.day) > INQUIRY_DAYS {
+            *e = (l.day, Vec::new());
         }
-        if taken_up(w, n, l) {
-            start.insert(at, l.day);
-        }
+        asked(&mut e.1, a);
     }
-    let mut s: HashSet<Org> =
-        start.into_iter().filter(|(_, d)| d.days_to(today) <= INQUIRY_DAYS).map(|(o, _)| o).collect();
+    let mut s: HashMap<Org, Vec<Party>> =
+        start.into_iter().filter(|(_, (d, _))| d.days_to(today) <= INQUIRY_DAYS).map(|(o, (_, v))| (o, v)).collect();
     for c in &w.infractions.cases {
         let on = c.steps.as_ref().map_or(!c.ruled, |x| {
             matches!(
@@ -729,10 +735,28 @@ fn investigated(w: &World, today: Date) -> HashSet<Org> {
             )
         });
         if on && c.opened.is_some_and(|d| d.days_to(today) <= 730) {
-            s.insert(c.at);
+            let v = s.entry(c.at).or_default();
+            for &k in &c.acts {
+                asked(v, &w.infractions.acts[k as usize]);
+            }
         }
     }
     s
+}
+
+/// The men an act puts in an investigation's questions.
+fn asked(v: &mut Vec<Party>, a: &Act) {
+    for p in [Some(a.by), a.staff.map(Party::Coach)].into_iter().flatten() {
+        if !v.contains(&p) {
+            v.push(p);
+        }
+    }
+}
+
+/// Whether an investigation asks about an act: one is on at its place and
+/// asks about the man who did it or the staff member who set it up.
+fn exposed(under: &HashMap<Org, Vec<Party>>, a: &Act) -> bool {
+    under.get(&a.at).is_some_and(|v| v.contains(&a.by) || a.staff.is_some_and(|c| v.contains(&Party::Coach(c))))
 }
 
 /// Places that went after other men's players themselves in the last two
@@ -818,7 +842,7 @@ pub(crate) fn month(w: &mut World) {
                 found.push((k as u32, c, None));
                 continue;
             }
-            let exposed = under.contains(&a.at);
+            let exposed = exposed(&under, a);
             let run = run_years(a);
             let rival_glass = a.against.is_some_and(|o| glass.contains(&o));
             for (p, part) in knowers(a) {

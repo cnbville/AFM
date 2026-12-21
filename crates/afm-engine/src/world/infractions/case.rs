@@ -277,6 +277,20 @@ fn strength(l: &Lead) -> f64 {
 
 /// The interviews: one more knower who can still be asked corroborates.
 const INTERVIEWS: f64 = 0.3;
+/// Tampering before the reasonable-person standard (item 15) is charged
+/// only on direct proof: the man who did it, a record or the school's own
+/// report. A transfer's, a rival's or a story's word that he was called
+/// early is circumstantial and counts half (proposed, not confirmed; the
+/// NCAA proposed the standard in 2025 because tampering was so seldom
+/// provable).
+const CIRCUMSTANTIAL: f64 = 0.5;
+
+fn circumstantial(w: &World, a: &Act, l: &Lead) -> bool {
+    matches!(a.rule, R::Tampering)
+        && !super::passed(w, Pending::ReasonablePerson, w.today)
+        && !matches!(l.channel, Channel::Office | Channel::Paper | Channel::Law | Channel::Enforcement)
+        && l.part != Some(Part::Did)
+}
 /// The reasonable-person standard (item 15): tampering charged on
 /// circumstantial evidence, half the doubt gone.
 const REASONABLE: f64 = 0.5;
@@ -483,10 +497,13 @@ fn intake(w: &mut World, n: usize) {
     // Investigators pull on the thread: the same man's other breaks at the
     // program that the body can still charge come in with it (a booster's
     // every payment inside the limit, as the old booster case took them).
-    let (by, today) = (a.by, w.today);
+    // A collective is many men: its thread is the staff member who set the
+    // deal up, not every deal it ever paid.
+    let (by, staff, today) = (a.by, a.staff, w.today);
     for (k, x) in w.infractions.acts.iter().enumerate() {
         let k = k as u32;
         if x.by == by
+            && (!matches!(by, Party::Collective(_)) || x.staff == staff)
             && x.at == Org::Program(j)
             && x.case.is_none()
             && !acts.contains(&k)
@@ -583,18 +600,22 @@ fn proven(w: &World, k: u32) -> bool {
 /// for tampering once it passed.
 pub(crate) fn sure(w: &World, k: u32) -> f64 {
     let a = &w.infractions.acts[k as usize];
-    let mut e: f64 = w
-        .infractions
-        .leads
-        .iter()
-        .filter(|l| l.act == k)
-        .map(strength)
-        .fold(0.0, |acc, s| 1.0 - (1.0 - acc) * (1.0 - s));
-    // An act with no lead of its own was pulled in on the thread (the same
-    // man's other breaks at the place): nothing on paper and nobody who came
-    // forward, so only the interviews below can prove it. The NCAA has no
-    // subpoena and charges only what someone with first-hand knowledge or a
-    // record backs (the 84% of 2025's Division I cases closed without
+    let mut e = on_record(w, k);
+    // What a cover-up hid comes out with it: the record or the man that
+    // shows the lie shows what it was told to hide.
+    if let Some(c) = a.case {
+        for &x in &w.infractions.cases[c as usize].acts {
+            if w.infractions.acts[x as usize].covers == Some(k) {
+                let s = on_record(w, x);
+                e = 1.0 - (1.0 - e) * (1.0 - s);
+            }
+        }
+    }
+    // Any other act with no lead of its own was pulled in on the thread (the
+    // same man's other breaks at the place): nothing on paper and nobody who
+    // came forward, so only the interviews below can prove it. The NCAA has
+    // no subpoena and charges only what someone with first-hand knowledge or
+    // a record backs (the 84% of 2025's Division I cases closed without
     // allegations).
     match a.case.and_then(|c| super::yours::heard(w, c)) {
         Some(y) => e = super::yours::sure(w, y, k, e),
@@ -607,11 +628,28 @@ pub(crate) fn sure(w: &World, k: u32) -> f64 {
     e
 }
 
-/// Drops the acts that can't be proven from a case: they stay out, in no
-/// case. What is left.
+/// What the act's own leads prove, each lead by its strength, a
+/// circumstantial one at half.
+fn on_record(w: &World, k: u32) -> f64 {
+    let a = &w.infractions.acts[k as usize];
+    w.infractions
+        .leads
+        .iter()
+        .filter(|l| l.act == k)
+        .map(|l| strength(l) * if circumstantial(w, a, l) { CIRCUMSTANTIAL } else { 1.0 })
+        .fold(0.0, |acc, s| 1.0 - (1.0 - acc) * (1.0 - s))
+}
+
+/// Drops the acts that can't be proven from a case, and those its body no
+/// longer charges (the NCAA stopped its NIL recruiting cases with the
+/// February 2024 injunction, open ones too): they stay out, in no case.
+/// What is left.
 fn keep_proven(w: &mut World, c: u32) -> Vec<u32> {
     let acts = w.infractions.cases[c as usize].acts.clone();
-    let (keep, drop): (Vec<u32>, Vec<u32>) = acts.into_iter().partition(|&k| proven(w, k));
+    let today = w.today;
+    let (keep, drop): (Vec<u32>, Vec<u32>) = acts
+        .into_iter()
+        .partition(|&k| super::knowers::pursued(&w.infractions.acts[k as usize], today) && proven(w, k));
     for k in drop {
         w.infractions.acts[k as usize].case = None;
     }
@@ -1406,11 +1444,8 @@ fn letter(w: &mut World, c: u32) {
         }
     }
     // A player's own break: the reinstatement staff holds him out.
-    let own: Vec<(u32, Weight)> = acts
-        .iter()
-        .filter(|&&k| reinstatement(&w.infractions.acts[k as usize]))
-        .map(|&k| (k, Weight::Minor))
-        .collect();
+    let own: Vec<(u32, Weight)> =
+        acts.iter().filter(|&&k| reinstatement(&w.infractions.acts[k as usize])).map(|&k| (k, Weight::Minor)).collect();
     v.extend(sit_out(w, j, &own));
     {
         let s = steps_mut(w, c);
