@@ -2080,10 +2080,10 @@ fn oversell(w: &World, team: Team, c: usize) -> Option<(usize, String)> {
     // A redshirt's class already says he sat last year: "a redshirt
     // freshman and was a redshirt last year" said it twice (Cain
     // 2026-11-17).
-    let last = if p.last_role == Some(PlayingTime::Redshirt) {
+    let last = if crate::world::eligibility::label_role(w, p) == Some(PlayingTime::Redshirt) {
         String::new()
     } else {
-        format!(" and was {} last year", facts::role_words(p.last_role))
+        format!(" and was {} last year", facts::role_words(crate::world::eligibility::label_role(w, p)))
     };
     let text = format!(
         "And {} is ready. {} is {}{last}, but you watch him in practice and he's a starter. He's going to surprise people.",
@@ -2425,7 +2425,7 @@ fn staff_report(w: &mut World, s: &mut Scene, team: Team) {
                     pos.name().into(),
                     player_link(w, i),
                     facts::class_words(w, i),
-                    facts::role_words(p.last_role).into(),
+                    facts::role_words(crate::world::eligibility::label_role(w, p)).into(),
                     if facts::leaving(w, i) { "yes".into() } else { String::new() },
                 ],
             });
@@ -3030,7 +3030,7 @@ fn flight_risks(w: &mut World, s: &mut Scene, team: Team) {
             cells: vec![
                 player_link(w, *i),
                 p.player.position.name().into(),
-                facts::role_words(p.last_role).into(),
+                facts::role_words(crate::world::eligibility::label_role(w, p)).into(),
                 why.clone(),
             ],
         });
