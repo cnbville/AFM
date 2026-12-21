@@ -141,6 +141,12 @@ fn everyone_who_held_back_comes_over_three_days_and_the_rest_go_to_their_coach()
         .collect();
     days.sort();
     assert_eq!(days, vec![1, 1, 2, 2, 3], "five come, over three days");
+    // Before its day each one already names the man coming (Cain
+    // 2026-12-20: the page for a later one-on-one showed nobody).
+    for s in w.folk.scenes.iter().filter(|s| s.kind == Kind::OneOnOne && !s.done && s.date > today) {
+        assert!(s.who.is_empty(), "the room fills only as it opens");
+        assert_eq!(crate::world::folk::scene::across(&w, s), vec![crate::world::folk::scene::Who::Player(s.a as u32)]);
+    }
     let all = outcome(&w, sid);
     assert!(all.contains("want a word with you over the next few days"), "{all}");
     assert!(all.contains("2 more looked like they had something on their mind."), "{all}");
