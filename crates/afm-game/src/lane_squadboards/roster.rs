@@ -65,14 +65,14 @@ fn years(w: &World, i: usize) -> Value {
             // January 1 career's first morning), not after the Super Bowl.
             let next = eligibility::next_season(w);
             let left = eligibility::seasons_left(p, eligibility::division_of(p, &w.programs), next) as i32;
-            let done = (w.year - p.class_of + 1).clamp(1, 5);
+            let done = eligibility::school_year(p, next).clamp(1, 5);
             let words = match left {
                 0 => "No eligibility left".to_string(),
                 1 if next == w.year => "This season left".to_string(),
                 1 => "One season left".to_string(),
                 n => format!("{n} seasons left"),
             };
-            json!({ "n": 5, "done": done, "words": class_full(w, p), "left": words, "redshirt": p.redshirt_used, "spent": left == 0 })
+            json!({ "n": 5, "done": done, "words": class_full(w, p), "left": words, "redshirt": eligibility::class_now(w, p).1, "spent": left == 0 })
         }
         _ => {
             let k = p.pro.as_ref().and_then(|c| c.contract.as_ref());

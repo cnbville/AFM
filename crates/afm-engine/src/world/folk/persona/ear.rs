@@ -540,6 +540,10 @@ pub struct Argued {
     pub moved: Moved,
     /// Its point among the turn's hits, when it can make one.
     pub hit: Option<usize>,
+    /// Said to a room of your players: how many men the point reached
+    /// (none for a line to one man). "Heard as" says when it reached
+    /// nobody (the ear's purpose, item 21).
+    pub reached: Option<u16>,
 }
 
 /// An argument's verdict, as he can see it (talk arguments item 2). A false

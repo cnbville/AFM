@@ -120,6 +120,22 @@ fn the_purpose_reshapes_the_hits_before_the_room_shares_them() {
         "only the old staff's men are hit: {:?}",
         r.hits
     );
+    // A joke at his own expense, owning it and an apology go at no
+    // listener, whatever aim the ear heard (EP2, item 16).
+    use afm_engine::world::folk::persona::manner::{AIM, Manner};
+    for p in [Purpose::Joke, Purpose::OwnIt, Purpose::Apologize] {
+        let at = Reading {
+            manner: Some(Manner::from_words("even", "clean", "man", "neutral", "tell")),
+            ..read(p, Vec::new())
+        };
+        let r = purpose::recast(w, &room, "I know I'm not much to look at.", at);
+        assert!(r.manner.unwrap().aim <= AIM[1].1, "{p:?}");
+    }
+    let tease = Reading {
+        manner: Some(Manner::from_words("even", "clean", "man", "neutral", "tell")),
+        ..read(Purpose::Tease, Vec::new())
+    };
+    assert_eq!(purpose::recast(w, &room, "x", tease).manner.unwrap().aim, AIM[2].1, "a tease is at him");
     // With no purpose, nothing changes.
     let plain = Reading { hits: vec![hit(ROOM, Item::Room, How::Stung)], ..Reading::default() };
     assert_eq!(purpose::recast(w, &room, "x", plain.clone()), plain);
