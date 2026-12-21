@@ -899,20 +899,136 @@ const WANTS_MORE: [(&str, &str); 6] = [
     ("i'd like some ", "give you some "),
 ];
 
-/// The promise kind a plan holds: a role, the vaguest. An early chance
-/// said as settled ("you won't redshirt, you'll get a chance right away")
-/// stays a promise beside the plan (Cain's Emmanuel Wright call).
+/// The promise kind a plan holds wherever it is said in the line: a role,
+/// the vaguest ("we'll run a west-coast system, so he'll get plenty of
+/// responsibility"). Every other kind is the plan's only when it is said
+/// as intention (`intended`).
 const PLAN_HOLDS: [&str; 1] = ["role"];
 
-/// A plan and a promise heard on one line: a role the ear hears beside a
-/// plan, in a line that gives no word
-/// (`purpose::word_given`), is what the plan means for him, so the plan
-/// holds it and the game holds the coach to nothing (talk direction item
-/// 15: a plan isn't a promise). Before this the ear alone settled it, and
-/// "we'll run a west-coast system, so he'll get plenty of responsibility"
-/// was a promise of a real role in his first season (Cain 2026-12-20). A
-/// named start, the ball, a place ahead of a teammate or any line with
-/// promise words keeps its promise beside the plan.
+/// Words that say what follows is the coach's intention or how he sees the
+/// man, not what he will get: a promise is said as certain (the ear's own
+/// rule), so a commitment under these is a plan. Matched as whole words.
+/// Proposed, not confirmed.
+pub const INTENT: [&str; 31] = [
+    "i see you as",
+    "i saw you as",
+    "we see you as",
+    "we saw you as",
+    "see you as",
+    "seeing you as",
+    "view you as",
+    "think of you as",
+    "thinking of you as",
+    "envision",
+    "the plan is",
+    "my plan is",
+    "our plan is",
+    "plan to",
+    "planning",
+    "considering",
+    "thinking about",
+    "hope",
+    "hoping",
+    "hopefully",
+    "i'd like to",
+    "we'd like to",
+    "would like to",
+    "the idea is",
+    "the goal is",
+    "potentially",
+    "possibly",
+    "could",
+    "might",
+    "maybe",
+    "projecting",
+];
+
+/// Words that say a commitment as settled: "you'll start", "you won't
+/// redshirt", "it'll not be to redshirt". Matched as whole words.
+/// Proposed, not confirmed.
+pub const SETTLED: [&str; 17] = [
+    "you'll",
+    "you will",
+    "you won't",
+    "you're going to",
+    "you are going to",
+    "you're gonna",
+    "he'll",
+    "he will",
+    "he won't",
+    "it'll",
+    "it will",
+    "it won't",
+    "you're my",
+    "you are my",
+    "you're our",
+    "you are our",
+    "won't",
+];
+
+/// A line in plain lower-case words, spaced at both ends, for whole-word
+/// matching.
+fn spaced(t: &str) -> String {
+    let l: String = t
+        .to_lowercase()
+        .replace(['\u{2019}', '`'], "'")
+        .chars()
+        .map(|c| if c.is_alphanumeric() || c == '\'' { c } else { ' ' })
+        .collect();
+    format!(" {} ", l.split_whitespace().collect::<Vec<_>>().join(" "))
+}
+
+fn has(spaced: &str, list: &[&str]) -> bool {
+    list.iter().any(|x| spaced.contains(&format!(" {x} ")))
+}
+
+/// Whether a promise the ear heard is said as the coach's intention, not
+/// as certain. Its own words decide first: intention in them makes it a
+/// plan, a settled "you'll" keeps it a promise. Else the sentences of the
+/// line it is drawn from decide: it is intention only when every one of
+/// them is said under intention ("i saw you as my second running back this
+/// year and then a starter next year if you progress well"). A promise the
+/// game can't find in the line stays the ear's.
+pub fn intended(promise: &str, line: &str) -> bool {
+    let own = spaced(promise);
+    if has(&own, &INTENT) {
+        return true;
+    }
+    if has(&own, &SETTLED) {
+        return false;
+    }
+    // The promise's own content words, to find the sentences it is drawn
+    // from.
+    const FILLER: [&str; 14] = [
+        "your", "you'd", "you're", "that", "this", "then", "with", "will", "have", "just", "from", "they", "them",
+        "when",
+    ];
+    let words: Vec<&str> = own.split_whitespace().filter(|x| x.len() >= 4 && !FILLER.contains(x)).collect();
+    if words.is_empty() {
+        return false;
+    }
+    let drawn: Vec<String> = line
+        .split(['.', '!', '?', ';', '\n'])
+        .map(spaced)
+        .filter(|s| words.iter().any(|x| s.contains(&format!(" {x} "))))
+        .collect();
+    !drawn.is_empty() && drawn.iter().all(|s| has(s, &INTENT))
+}
+
+/// A plan and a promise heard on one line (talk direction item 15: a plan
+/// isn't a promise, and a promise is said as certain or with promise
+/// words). The ear can hear both on the same words, or a promise in words
+/// said as intention; the game settles which one each promise is. In a
+/// line that gives no word (`purpose::word_given`), a role heard beside a
+/// plan is what the plan means for him (`PLAN_HOLDS`), and any promise said
+/// as intention (`intended`) is a plan, with or without a plan beside it:
+/// he keeps it as what you told him and the game holds the coach to
+/// nothing. Before 2026-12-20 the ear alone settled it, and "we'll run a
+/// west-coast system, so he'll get plenty of responsibility" was a promise
+/// of a real role; before 2026-12-21 "I saw you as my second running back
+/// this year and then a starter next year if you progress well" held the
+/// coach to a start. A settled start, the ball, a place ahead of a
+/// teammate or any line with promise words keeps its promise.
 pub fn plan_holds(
     mut r: Reading,
     mut promises: Vec<PromiseRead>,
@@ -920,21 +1036,43 @@ pub fn plan_holds(
     line: &str,
 ) -> (Reading, Vec<PromiseRead>) {
     use afm_engine::world::folk::persona::ear::ActKind;
-    if afm_engine::world::folk::persona::purpose::word_given(line) || !r.acts.iter().any(|a| matches!(a, Act::Plan(_)))
-    {
+    if afm_engine::world::folk::persona::purpose::word_given(line) {
         return (r, promises);
     }
-    let held: Vec<String> = er
+    let planned = r.acts.iter().any(|a| matches!(a, Act::Plan(_)));
+    let role = |a: &EarAct| PLAN_HOLDS.contains(&a.what.trim());
+    let held: Vec<&EarAct> = er
         .acts
         .iter()
-        .filter(|a| a.act == ActKind::Promise && PLAN_HOLDS.contains(&a.what.trim()))
-        .map(|a| text(&a.words))
+        .filter(|a| a.act == ActKind::Promise)
+        .filter(|a| (planned && role(a)) || intended(&a.words, line))
         .collect();
     if held.is_empty() {
         return (r, promises);
     }
-    r.acts.retain(|a| !matches!(a, Act::Promise { words, .. } if held.contains(words)));
-    promises.retain(|p| !PLAN_HOLDS.contains(&p.kind.as_str()));
+    let words: Vec<String> = held.iter().map(|a| text(&a.words)).collect();
+    r.acts.retain(|a| !matches!(a, Act::Promise { words: w, .. } if words.contains(w)));
+    for a in &held {
+        let kind = a.what.trim();
+        if let Some(i) =
+            promises.iter().position(|p| p.kind == kind && (role(a) || p.condition_words == text(&a.value)))
+        {
+            promises.remove(i);
+        }
+    }
+    // What the plan holds for him is part of the plan: he expects it, and
+    // it is never judged. A role said beside a plan is already in it.
+    for m in held.iter().filter(|a| !(planned && role(a))).map(|a| text(&a.words)) {
+        if m.trim().is_empty() {
+            continue;
+        }
+        match r.acts.iter_mut().find_map(|a| if let Act::Plan(p) = a { Some(p) } else { None }) {
+            Some(p) if p.to_lowercase().contains(&m.to_lowercase()) => {}
+            Some(p) if p.trim().is_empty() => *p = m,
+            Some(p) => *p = format!("{p}, then {m}"),
+            None => r.acts.push(Act::Plan(m)),
+        }
+    }
     (r, promises)
 }
 
