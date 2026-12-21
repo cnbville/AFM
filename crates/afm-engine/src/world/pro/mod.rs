@@ -825,6 +825,7 @@ fn veteran(w: &mut World, pos: Position, rating: f64, age: u32, seed: u32) -> Pe
         visibility: 0.0,
         sit_out: 0.0,
         hs_transfers: 0,
+        hs_since: 0,
         last_role: None,
         hs_lines: Vec::new(),
         reps: None,
@@ -1552,6 +1553,7 @@ pub(crate) fn league_year(w: &mut World, d: Date) {
         if let Some(pick) = call.filter(|_| mine) {
             inst = super::systems::with_call(old, inst, pick, [oc, dc, dc]);
         }
+        super::playbook::record(w, &old, &mut inst, super::coach::Employer::Nfl(t), w.year);
         if mine {
             super::folk::install_meet::installed(w, old, inst, call.is_some());
         }

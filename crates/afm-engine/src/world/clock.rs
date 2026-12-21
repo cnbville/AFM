@@ -515,6 +515,10 @@ fn dawn(w: &mut World, d: Date, y: &YearDates) {
         // sits for grades.
         let short = super::grades::summer(w);
         w.log.spring_ineligible += short;
+        // Who leaves for grades rather than sit again (`grades::ruled_out`).
+        let (juco, done) = super::grades::ruled_out(w);
+        w.log.grades_to_juco += juco;
+        w.log.grades_left += done;
         timed("college start", || college::start(w));
         college::lean_checkpoint(w, college::LeanCheck::FallCamp);
     }
@@ -614,6 +618,12 @@ fn office(w: &mut World, d: Date, y: &YearDates) {
         super::eligibility::summer_roads(w);
         recruiting::enroll(w, false);
         // The freshmen are on campus: the entrants still shopping see them.
+        recruiting::refresh_market(w);
+    }
+    // A senior in a state whose school year ends after that Monday (New
+    // York, late June) comes the day after his last day of school, and
+    // stays on his high school's roster until then.
+    if hs_year::late_enroll_day(d, y.summer_enrollment) && recruiting::enroll(w, false) > 0 {
         recruiting::refresh_market(w);
     }
     if d == hs_transfer_day(y) {

@@ -1815,8 +1815,8 @@ pub(crate) fn your_calls(w: &World, who: Option<usize>, base: f64, adaptation: f
 }
 
 /// A college team for the match engine: its players and its staff's calling.
-/// The systems are the ones the staff installed this spring (S3); a new
-/// playbook is known only as far as it shares the old one (S5).
+/// The systems are the ones the staff installed this spring (S3); each man
+/// knows the playbook by his years in it (`playbook::years`, S5).
 /// How a player comes into a game (dialogue D4): his mood, and how much
 /// he believes his head coach: your players their trust in you, everyone
 /// else by his coach's way with people (proposed, not confirmed).
@@ -1866,11 +1866,11 @@ pub(crate) fn game_team(w: &World, prog: &super::program::Program) -> Option<Gam
         .map(|&i| &w.people[i])
         .filter(|p| p.stage == Stage::College && !super::folk::rules::sitting(w, p.player.id, w.today))
         .map(|p| {
-            // This season counts as one (settled when it ends).
-            let seasons = (p.college_seasons + p.cal.count_pending as u32) as f64;
+            // His years in this playbook (`playbook::years`: his years on
+            // the roster, the years before a new staff's playbook or a new
+            // system at what carried over), this season counting as one.
             let experience = p.college_snaps as f64 / SEASON_SNAPS as f64;
-            let side = if super::systems::offense(p.player.position) { inst.off_known } else { inst.def_known };
-            let know = clamp(0.78 + 0.05 * seasons, 0.0, 0.95) * (0.8 + 0.2 * side);
+            let know = super::playbook::known(super::playbook::years(w, p, w.year), 1.0, 0.78, 0.05, 0.95);
             let mut g = GamePlayer::from_player(&p.player, know, experience);
             (g.mood, g.belief) = game_mind(p, seat, rel);
             bond_mind(w, p.player.id, head, &mut g);

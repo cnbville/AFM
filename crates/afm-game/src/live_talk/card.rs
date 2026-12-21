@@ -98,7 +98,14 @@ pub fn person(w: &World, who: &Who) -> String {
         Who::Player(id) => match folk::person(w, *id) {
             Some(i) => {
                 let p = &w.people[i];
-                format!("{}, {}, {}", p.name, p.player.position.name(), facts::class_words(w, i))
+                // A high schooler's class said as one: "OT, junior" read as a
+                // college junior (Cain 2026-12-20).
+                let level = match p.stage {
+                    afm_engine::world::Stage::HighSchool => "high school ",
+                    afm_engine::world::Stage::PrepSchool => "prep school ",
+                    _ => "",
+                };
+                format!("{}, {}, {level}{}", p.name, p.player.position.name(), facts::class_words(w, i))
             }
             None => "a former player".into(),
         },
