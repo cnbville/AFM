@@ -1709,7 +1709,12 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
     let kick_play = matches!(r.kind, PlayType::Punt | PlayType::Kickoff | PlayType::FieldGoal | PlayType::ExtraPoint);
     let offense =
         matches!(pos, Position::QB | Position::RB | Position::WR | Position::TE | Position::OT | Position::IOL);
-    let tackle_try = r.tackled_by().contains(&me) || r.missed_tackles.iter().any(|x| x.0 == me);
+    // His try at the tackle: credited, missed, or in the fight with the
+    // carrier without the credit (a third man, a carrier who fell forward or
+    // got out of bounds), where the engine reads his Tackling and lower body
+    // in the hold (`PlayRecord::fought`, `game::sim`'s `fight_tick`).
+    let tackle_try =
+        r.tackled_by().contains(&me) || r.missed_tackles.iter().any(|x| x.0 == me) || r.fought.contains(&me);
     // He broke down or squared up in front of the man he took for the ball
     // carrier (`PlayRecord::broke_down`): the engine reads his tackling in
     // his feet there (`game::sim`, `pursue_cap`: half Agility, then Tackling
@@ -2076,7 +2081,7 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             if r.pbu == Some(me) || r.interceptor == Some(me) || r.separation < 0.7 {
                 v.push(ContestedCatch);
             }
-            if r.tackled_by().contains(&me) {
+            if tackle_try {
                 v.extend([Tackling, LowerBody]);
             } else if broke {
                 v.push(Tackling);
@@ -2084,6 +2089,12 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             // After the catch: his chase.
             if r.complete || r.tackled_by().contains(&me) {
                 v.push(Pursuit);
+            }
+            // A block he took on after the catch: his start, the stack and
+            // shed and its moves (`engage`, `shed_power`).
+            if c.engaged {
+                v.extend([Anticipation, BlockShedding, Anchor, FinesseRush, PowerRush]);
+                v.extend(body);
             }
             if motor {
                 v.push(Motor);
