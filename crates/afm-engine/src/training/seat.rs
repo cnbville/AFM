@@ -1543,7 +1543,12 @@ fn team_effects(w: &mut World, st: &SeatTeam, pw: &PlannedWeek) {
     t.bonds = (t.bonds + (0.01 * tb / 60.0) as f32).clamp(-0.15, 0.25);
     let room = clamp(0.004 * tb / 60.0, -0.01, 0.015) as f32;
     let grind = if mats > 2 { -0.02 * (mats - 2) as f32 } else { 0.0 };
-    for &i in &st.roster {
+    let years: Vec<(i32, bool)> = st
+        .roster
+        .iter()
+        .map(|&i| (crate::world::grades::year_now(w, &w.people[i]), crate::world::grades::first_term(w, &w.people[i])))
+        .collect();
+    for (k, &i) in st.roster.iter().enumerate() {
         let id = w.people[i].player.id;
         if grind < 0.0 {
             crate::world::folk::talks::mood_event(w, id, crate::world::folk::talks::Reason::Practice, grind);
@@ -1551,7 +1556,7 @@ fn team_effects(w: &mut World, st: &SeatTeam, pw: &PlannedWeek) {
         let p = &mut w.people[i];
         p.mood = (p.mood + room).clamp(-1.0, 1.0);
         // The same men the practice screen lists, by his transcript.
-        if hall != 0.0 && study_flag(st.tier, crate::world::grades::gpa(p), p.college_seasons) {
+        if hall != 0.0 && study_flag(st.tier, crate::world::grades::gpa(p), years[k].0, years[k].1) {
             p.bg.gpa = clamp(p.bg.gpa + 0.003 * hall, 0.0, 4.0);
         }
     }
@@ -1560,22 +1565,27 @@ fn team_effects(w: &mut World, st: &SeatTeam, pw: &PlannedWeek) {
 /// The level's real academic eligibility line (update 3, F12): a high
 /// schooler's 2.0; in college the NCAA's, the freshman's 2.3 core average,
 /// then progress toward a degree at 90%, 95% and 100% of a 2.0 (1.8, 1.9,
-/// 2.0). Study hall and the practice screen flag the players under it,
-/// and every college player in his first season.
-pub fn eligibility_line(tier: Tier, college_seasons: u32) -> f64 {
-    match (tier, college_seasons) {
+/// 2.0) in his second, third and later years. `year` is his year in school
+/// in the academic year in progress (`grades::year_now`, 1 for a first-year
+/// man): the NCAA reads years enrolled, so a year he sat (a redshirt, a
+/// transfer's sit) moves him on as a year he played does. Before, it read
+/// his seasons played, so a redshirt sophomore met a freshman's line. Study
+/// hall and the practice screen flag the players under it, and every
+/// college player in his first term.
+pub fn eligibility_line(tier: Tier, year: i32) -> f64 {
+    match (tier, year) {
         (Tier::High, _) => 2.0,
-        (_, 0) => 2.3,
-        (_, 1) => 1.8,
-        (_, 2) => 1.9,
+        (_, ..=1) => 2.3,
+        (_, 2) => 1.8,
+        (_, 3) => 1.9,
         _ => 2.0,
     }
 }
 
-/// Whether study hall flags him (update 3, F12; TR14).
-pub fn study_flag(tier: Tier, gpa: f64, college_seasons: u32) -> bool {
-    tier != Tier::Pro
-        && (gpa < eligibility_line(tier, college_seasons) || (tier == Tier::College && college_seasons == 0))
+/// Whether study hall flags him (update 3, F12; TR14): under his line, or a
+/// college man in his first term on campus (`grades::first_term`).
+pub fn study_flag(tier: Tier, gpa: f64, year: i32, first_term: bool) -> bool {
+    tier != Tier::Pro && (gpa < eligibility_line(tier, year) || (tier == Tier::College && first_term))
 }
 
 /// A week's minutes in the periods `f` picks.
@@ -1662,8 +1672,7 @@ pub fn prep_detail(
     let r = against(&x, &n, &parts(&pw.neutral, Role::Starter, camp));
     let years = match st.tier {
         Tier::High => p.player.age.saturating_sub(14),
-        Tier::College => p.college_seasons,
-        Tier::Pro => p.pro.as_ref().map_or(0, |c| c.seasons.len() as u32),
+        Tier::College | Tier::Pro => crate::world::eligibility::years_on_team(p, st.frame.season),
     };
     (read(&p.player, &r, x.game, x.test, x.days, status, st.tier, st.frame.season, years, key), x, n)
 }

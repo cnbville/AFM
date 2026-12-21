@@ -197,12 +197,19 @@ impl Bloc {
             Bloc::Backups => !seen::starter(w, i),
             Bloc::Seniors => match p.stage {
                 Stage::Pro => p.pro.as_ref().is_some_and(|c| c.seasons.len() >= 4),
-                Stage::College => p.college_seasons >= 3,
+                // His class as his roster lists it (a redshirt junior in
+                // his fourth year is a junior, not a senior), not seasons played.
+                Stage::College => crate::world::eligibility::class_now(w, p).0 >= 3,
                 _ => crate::world::front_office::school::grade(w, p.class_of) == 12,
             },
             Bloc::Newcomers => match p.stage {
                 Stage::Pro => p.pro.as_ref().is_none_or(|c| c.seasons.is_empty()),
-                Stage::College => p.college_seasons == 0,
+                // New to the program: a freshman or a transfer in his first
+                // year on the roster; a fifth year with one season played
+                // isn't.
+                Stage::College => {
+                    crate::world::eligibility::years_on_team(p, crate::world::eligibility::next_season(w)) == 0
+                }
                 _ => crate::world::front_office::school::grade(w, p.class_of) == 9,
             },
             Bloc::Offense => g.offense(),
