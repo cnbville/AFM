@@ -400,3 +400,52 @@ fn your_reputation_counts_from_the_first_line() {
     let expected = land(&destroy(), &competitor(), 0.5, Some(fire), &set);
     assert!(rare.mood > expected.mood, "{rare:?} {expected:?}");
 }
+
+#[test]
+fn an_ai_coachs_fire_lifts_a_losing_room_as_yours_does() {
+    // Item 18 at the source: a season of an AI coach's fire aimed at losing
+    // and the rivals lands better on his men after a losing season, as your
+    // lines do in your own room.
+    let (mut w, id) = player();
+    let you = w.career.as_ref().unwrap().coach;
+    let i = w.people.iter().position(|p| p.player.id == id).unwrap();
+    let out = |m: &Manner| m.heat * manner::aimed_out(m.aim);
+    let (k, c) = w
+        .programs
+        .iter()
+        .enumerate()
+        .filter_map(|(k, p)| p.head_coach.map(|c| (k, c)))
+        .filter(|&(_, c)| c != you)
+        .max_by(|a, b| out(&manner::ai(&w, a.1)).total_cmp(&out(&manner::ai(&w, b.1))))
+        .unwrap();
+    assert!(out(&manner::ai(&w, c)) > 0.05, "{:?}", manner::ai(&w, c));
+    // His team's last finished season, a year before any live results.
+    let year = w.year - 5;
+    let mut fit_after = |wins: u32, losses: u32| {
+        w.programs[k].seasons = vec![crate::world::program::ProgramSeason {
+            year,
+            wins,
+            losses,
+            conference_title: false,
+            national_title: false,
+            coach: Some(c),
+            strength: 0.0,
+            totals: Default::default(),
+            conference_won: None,
+            conference: None,
+            division: None,
+            points: [0, 0],
+            share: None,
+            vacated: 0,
+            post: Default::default(),
+        }];
+        let t = crate::world::folk::Team::College(k);
+        let losing = manner::losing_team(&w, t);
+        (losing, manner::ai_fit(&w, Some(c), i))
+    };
+    let (won, after_win) = fit_after(13, 1);
+    let (lost, after_loss) = fit_after(1, 13);
+    assert_eq!(won, 0.0);
+    assert!(lost > 0.9, "{lost}");
+    assert!(after_loss > after_win, "losing room {after_loss} against a winning one {after_win}");
+}

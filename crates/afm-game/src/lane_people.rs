@@ -624,15 +624,26 @@ fn promise_facts(w: &World, c: &folk::parts::Ctx) -> Value {
 fn scene(w: &mut World, id: u32) -> Reply {
     // A meeting set for a later day stays closed until its day.
     let future = w.folk.scenes.iter().find(|s| s.id == id).is_some_and(|s| s.date > w.today && !s.opened);
-    let s = if future { w.folk.scenes.iter().find(|s| s.id == id).cloned() } else { folk::scene::open(w, id) }
+    let mut s = if future { w.folk.scenes.iter().find(|s| s.id == id).cloned() } else { folk::scene::open(w, id) }
         .ok_or("No such meeting.")?;
+    // Before its day a meeting names who it's with from the calendar, so
+    // the page shows the man and your staff's read on him to prepare with.
+    if future {
+        s.who = folk::scene::across(w, &s);
+    }
     let mut v = scene_brief(w, &s);
     v["future"] = json!(future);
     // The talk a story meeting's private answer opened (J9): the screen goes to it.
     v["opens"] = json!(afm_engine::world::storylines::private::opened_by(w, s.id));
     v["lines"] = if future {
         let at = if s.place.is_empty() { String::new() } else { format!(", {}", s.place) };
-        json!([{ "by": 0, "name": "", "text": format!("Set for {}{at}. Your staff has it on the calendar; it opens that morning.", date_text(s.date)), "tell": null }])
+        let mut lines = vec![
+            json!({ "by": 0, "name": "", "text": format!("Set for {}{at}. Your staff has it on the calendar; it opens that morning.", date_text(s.date)), "tell": null }),
+        ];
+        if let Some(about) = future_about(w, &s) {
+            lines.push(json!({ "by": 0, "name": "", "text": about, "tell": null }));
+        }
+        json!(lines)
     } else {
         json!(s.lines)
     };
@@ -726,6 +737,23 @@ fn scene(w: &mut World, id: u32) -> Reply {
         .next();
     v["next"] = next.unwrap_or(Value::Null);
     Ok(v)
+}
+
+/// What a one-on-one set for a later day is about, as your staff hears it:
+/// the subject he comes in with, named as its chip is on the talk page
+/// ("Stuck behind Marcus"), else the subject's own name.
+fn future_about(w: &World, s: &Scene) -> Option<String> {
+    if s.kind != Kind::OneOnOne || talks::is_check_in(s) {
+        return None;
+    }
+    let id = s.a as u32;
+    folk::person(w, id)?;
+    let topic = afm_engine::world::folk::talk_points::Topic::of(s.b);
+    let name = talks::subjects_for(w, id)
+        .into_iter()
+        .find(|(key, _)| *key == topic.key())
+        .map_or_else(|| upper_first(topic.subject().name()), |(_, name)| name);
+    Some(format!("What it's about, as your staff hears it: {name}."))
 }
 
 /// Your staff's read of where he stands on staying (sanity check J1), for

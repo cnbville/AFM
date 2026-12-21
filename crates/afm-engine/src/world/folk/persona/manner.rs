@@ -556,10 +556,15 @@ pub fn losing_of(wins: u32, losses: u32) -> f32 {
     ((0.5 - wins as f32 / n as f32) / 0.4).clamp(0.0, 1.0)
 }
 
+/// A team's last finished season, as `losing`: the room that lost, read
+/// the same for your team and an AI coach's (item 18).
+pub fn losing_team(w: &World, t: Team) -> f32 {
+    crate::world::folk::facts::seasons(w, t, 1).last().map_or(0.0, |s| losing_of(s.wins, s.losses))
+}
+
 /// Your team's last finished season, as `losing`.
 fn losing_room(w: &World) -> f32 {
-    let Some(t) = Team::seat(w) else { return 0.0 };
-    crate::world::folk::facts::seasons(w, t, 1).last().map_or(0.0, |s| losing_of(s.wins, s.losses))
+    Team::seat(w).map_or(0.0, |t| losing_team(w, t))
 }
 
 pub fn setting(w: &World, room: &Room) -> Setting {
@@ -1145,7 +1150,9 @@ pub const AI_SEASON: f32 = 1.0;
 
 /// An AI coach's manner on one of his players over a season (the camp
 /// read, `people::read`): a trust change. Your own players get yours line
-/// by line, so it's 0 for you.
+/// by line, so it's 0 for you. After a losing season his fire aimed at
+/// losing and the rivals lifts more of his room, as yours does
+/// (`Setting.losing` from his team's last finished season, item 18).
 pub fn ai_fit(w: &World, coach: Option<usize>, i: usize) -> f64 {
     let Some(c) = coach else { return 0.0 };
     if w.career.as_ref().is_some_and(|k| k.coach == c) {
@@ -1156,7 +1163,8 @@ pub fn ai_fit(w: &World, coach: Option<usize>, i: usize) -> f64 {
     // A new head coach meets him at the camp read's fresh start, not at
     // what he had with the last one.
     let trust = if p.trust_in == c as u32 { p.trust } else { crate::world::people::fresh_trust(p) };
-    let t = land(&m, &player_wants(p), trust, Some(m.heat), &Setting::default());
+    let losing = crate::world::folk::facts::team_of_coach(w, c).map_or(0.0, |t| losing_team(w, t));
+    let t = land(&m, &player_wants(p), trust, Some(m.heat), &Setting { losing, ..Setting::default() });
     f64::from(AI_SEASON * t.trust)
 }
 

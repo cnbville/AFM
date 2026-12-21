@@ -3006,6 +3006,27 @@ pub fn grade_of(w: &World, class_of: i32, state: Option<usize>) -> u32 {
     (12 - (class_of - seniors(w, state)).clamp(0, 3)) as u32
 }
 
+/// Whether a high school senior's school year is over today, so a college
+/// can take him (summer enrollment): after his state's last day of school.
+/// Anyone not in a high school is free to come.
+pub fn school_out(w: &World, p: &super::Person) -> bool {
+    if p.stage != Stage::HighSchool {
+        return true;
+    }
+    let code = state_of(w, p).and_then(|s| w.states.get(s)).map(|s| s.code.as_str());
+    w.today > crate::calendar::anchors::hs_year_end(code, w.today.year())
+}
+
+/// The days after summer enrollment on which a state's school year has just
+/// ended, so its seniors who signed can come to campus (`recruiting::enroll`).
+pub fn late_enroll_day(d: Date, enrollment: Date) -> bool {
+    d > enrollment
+        && d.month() == 6
+        && crate::calendar::data::HS_YEAR_END
+            .iter()
+            .any(|(c, _)| crate::calendar::anchors::hs_year_end(Some(c), d.year()).add(1) == d)
+}
+
 /// Whether a state's school year is out for the summer today: after its
 /// last day and before its school starts, when the grades are rising ones.
 pub fn summer(w: &World, state: Option<usize>) -> bool {
