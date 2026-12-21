@@ -619,7 +619,12 @@ pub(crate) fn sure(w: &World, k: u32) -> f64 {
     // allegations).
     match a.case.and_then(|c| super::yours::heard(w, c)) {
         Some(y) => e = super::yours::sure(w, y, k, e),
-        None if super::knowers::knowers(a).len() >= 2 => e += (1.0 - e) * INTERVIEWS,
+        // The men asked about tampering, other than the one who did it,
+        // can only say what they saw or heard: circumstantial too.
+        None if super::knowers::knowers(a).len() >= 2 => {
+            let half = matches!(a.rule, R::Tampering) && !super::passed(w, Pending::ReasonablePerson, w.today);
+            e += (1.0 - e) * INTERVIEWS * if half { CIRCUMSTANTIAL } else { 1.0 };
+        }
         None => {}
     }
     if matches!(a.rule, R::Tampering) && super::passed(w, Pending::ReasonablePerson, w.today) {

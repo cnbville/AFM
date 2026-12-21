@@ -333,7 +333,9 @@ fn years_of(w: &World) -> Vec<YearRow> {
     };
     for l in &w.infractions.leads {
         let a = &w.infractions.acts[l.act as usize];
-        if l.to_body() && d1(a.at) && book::rule(a.rule).weight != Weight::Minor
+        if l.to_body()
+            && d1(a.at)
+            && book::rule(a.rule).weight != Weight::Minor
             && let Some(k) = row(l.day.year())
         {
             rows[k].leads += 1;
@@ -1039,10 +1041,9 @@ pub fn world_text(m: &Measure, r: &serde_json::Value) -> String {
         m.days_to_letter,
         f(&r["ncaa"]["annual_2024_25"]["level_iii"], &["days_avg"])
     );
-    let after = m.cases.iter().filter(|c| c.year >= 2025).count();
     let _ = writeln!(
         s,
-        "\nWhy: the built cases still come only from payments to recruits (a donor's since lane IF2). Cash nearly stops when NIL starts (July 2021) and comes back at half from July 2025, so {after} cases come from 2025 on; real enforcement kept deciding about the same number a year, with tampering, betting and NIL in place of booster cash. Since lane IF3 a payment comes out through the men who know of it (or the press, the law, a rival) and the NCAA's case opens on a lead that holds up; the other acts come out as leads. Since lane IF4 a lead to a school's compliance office reaches the NCAA only when the school reports it (a Level III slip right away, a bigger break when the head coach says so), and the offices find slips themselves. Since lane IF5 every lead the NCAA or the Commission takes up runs as a case: a Level III letter in weeks, or an investigation that closes or brings a notice, a path and a decision with its level, class and penalties."
+        "\nWhy: every rule broken is an act from the people the world keeps (lane IF2), each comes out through the men who know of it or the paper trail, the press, the law and a rival (IF3) and a school's office (IF4), and the NCAA runs each lead it takes up as a case (IF5). Since IF9 a body takes up about one outside lead in five, as the NCAA does; an investigation asks only about the men in it; an act pulled in on the thread needs proof of its own, and what a cover-up hid comes out with it; a player's own benefit or bet that no staff member knew of goes to reinstatement, not a case; a head coach seldom reports a break that landed him a player; and the NCAA's NIL recruiting cases stop at the February 2024 injunction. What is left over real comes mostly from the NIL and portal years' tampering and NIL deals set up by staff."
     );
     s
 }
