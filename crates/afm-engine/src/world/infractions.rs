@@ -303,6 +303,12 @@ pub struct Act {
     /// brought him (lane IF4).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub covers: Option<u32>,
+    /// It went through a go-between, off the school's phones and books: a
+    /// collective, an agent, a trainer or a former teammate (a transfer
+    /// reached before the portal). No record or compliance office of the
+    /// school's shows it; only someone in it can.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub go_between: bool,
 }
 
 impl Act {
@@ -329,6 +335,7 @@ impl Act {
             through: None,
             knew: Vec::new(),
             covers: None,
+            go_between: false,
         }
     }
 }
@@ -663,6 +670,7 @@ pub(crate) fn ensure(w: &mut World) {
                             through: None,
                             knew: Vec::new(),
                             covers: None,
+                            go_between: false,
                         },
                     )
                 })
