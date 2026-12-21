@@ -400,6 +400,11 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
             && let Some(him) = cards::answering(&room, &t)
         {
             vc.room = room_words(r, him);
+            // He speaks from his own take, the one his badge shows (the
+            // ear's purpose, item 22).
+            if matches!(him, Them::Player(_)) {
+                vc.room.push(crowd::own_take(&t.hits, him));
+            }
         }
         // One of your coaches asked by name answers for himself, never with
         // his own job or wants in front of his players (GM5).
