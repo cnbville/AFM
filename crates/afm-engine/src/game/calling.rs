@@ -1864,6 +1864,17 @@ fn concept_share(
     own(&fits).or_else(|| own(&|_| true)).unwrap_or(0.0)
 }
 
+/// The boot's lean among the play-action calls (the escape lane, 2026-12-21;
+/// proposed, not confirmed). Real offenses move the pocket by design: on
+/// FTN's charting (NFL 2023-25, screens and RPOs left out) a play-action
+/// passer ends out of the pocket on 32.8% of his dropbacks and a passer
+/// with no fake on 15.9%, so about a fifth of play action is a boot or a
+/// naked roll ((0.328 - 0.159) / (1 - 0.159)), a quarter under center
+/// (37.5% out) and an eighth from the gun (26.6%), the gun's half below.
+/// The boot drew 6.5% of the play action on the NFL test league; 3.5 times
+/// its weight draws 19%.
+const BOOT_CALL: f64 = 3.5;
+
 /// Each pass concept's weight on this snap, before `weigh` draws from them.
 /// It draws nothing and reads only the staff, memory, situation, context,
 /// the formation's backfield, set and (for designs, and on third and
@@ -1940,8 +1951,11 @@ fn concept_weights(
                 }
             }
             // The boot rolls from under center more than from the gun.
-            if f.backfield == Backfield::Shotgun && name == "play-action boot" {
-                w *= 0.5;
+            if name == "play-action boot" {
+                w *= BOOT_CALL;
+                if f.backfield == Backfield::Shotgun {
+                    w *= 0.5;
+                }
             }
             if red {
                 if pc.depth == PassDepth::Deep {

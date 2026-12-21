@@ -17,6 +17,15 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1100", date: "21 Dec", title: "The depth chart reads a sat year as a year in school",
+    notes: [
+      "Players who sat out years are no longer held back on the depth chart like true freshmen.",
+      "A player who redshirted, sat as a transfer or sat for grades is ranked by his real year in school.",
+      "True freshmen and redshirt freshmen are still eased in as before.",
+      "Players whose 2020 freshman season didn't count are treated as sophomores the next year.",
+    ],
+  },
+  {
     v: "0.2.1099", date: "21 Dec", title: "Ear purpose EP2: delivery, the room's true point, game day by purpose and 12 more",
     notes: [
       "Coverage stats now charge the defender who was responsible, so a beaten linebacker or corner shows up in his own numbers.",
