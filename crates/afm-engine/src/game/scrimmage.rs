@@ -5672,7 +5672,7 @@ fn hail_throw(
     let longest = longest_throw(sim.level, arm);
     let p = if q.dist(spot) > longest { q + (spot - q).norm().scale(longest) } else { spot };
     let r = rec.iter().copied().min_by(|&a, &b| sim.agents[a].pos.dist(p).total_cmp(&sim.agents[b].pos.dist(p)))?;
-    let speed = 16.5 + 0.13 * arm;
+    let speed = ball_speed(arm);
     let dist = q.dist(p);
     let flight = 0.28 + dist / (speed * (1.0 - 0.005 * (dist - 20.0).max(0.0)));
     let out = throw(sim, ps, qb, r, p, flight, pressure, s);
@@ -7921,6 +7921,21 @@ fn free_near(sim: &Sim, me: V2, side: f64) -> bool {
     })
 }
 
+/// The ball's speed out of his hand, yards a second, from his Arm
+/// Strength: the real throw speed map (`docs/research/throw-speed.md`), a
+/// straight line through the elite high school senior's 43.4 mph at 54 and
+/// the NFL passer's 54.3 mph at 79, so 2.3 points a mph and a 99 about 63
+/// mph (the combine's record is 62). It was 16.5 + 0.13 a point, 6.6 mph
+/// across those 25 points where the real step is 11, so the NFL end was
+/// right and an elite high school arm threw about 5 mph too fast.
+const BALL_MPH_AT_54: f64 = 43.4;
+const BALL_POINTS_A_MPH: f64 = 2.3;
+const MPH_A_YARD_A_SECOND: f64 = 2.045;
+
+fn ball_speed(arm: f64) -> f64 {
+    (BALL_MPH_AT_54 + (arm - 54.0) / BALL_POINTS_A_MPH) / MPH_A_YARD_A_SECOND
+}
+
 /// How open a receiver will be when the ball gets there: the gap the
 /// nearest defender can't close in the time the ball is in the air, and
 /// any defender sitting in the throwing lane.
@@ -7928,7 +7943,7 @@ fn window(sim: &Sim, qb: usize, r: usize) -> (f64, V2, f64) {
     let q = sim.agents[qb].pos;
     let ra = &sim.agents[r];
     let power = sim.agents[qb].a(Attr::ArmStrength);
-    let speed = 16.5 + 0.13 * power;
+    let speed = ball_speed(power);
     let mut p = ra.pos;
     let mut flight = 0.0;
     // The look-ahead's spots go in this thread's buffer from the last call
