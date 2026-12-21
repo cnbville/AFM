@@ -56,12 +56,14 @@ use crate::live_talk::persona::ear::{self as persona_ear, Tags};
 use crate::live_talk::persona::{EarCard, EarKeys, Resolve};
 
 /// Every facet's set, in report order.
-pub const FILES: [(&str, &str); 16] = [
+pub const FILES: [(&str, &str); 17] = [
     ("player", include_str!("ear/player.json")),
     ("january", include_str!("ear/january.json")),
     ("recruit", include_str!("ear/recruit.json")),
     ("family", include_str!("ear/family.json")),
     ("andreas", include_str!("ear/andreas.json")),
+    // Fuad Hoover's mother's call, Cain's lines word for word (2026-12-20).
+    ("fuad", include_str!("ear/fuad.json")),
     ("portal", include_str!("ear/portal.json")),
     ("hs_call", include_str!("ear/hs_call.json")),
     ("agent", include_str!("ear/agent.json")),
@@ -622,6 +624,11 @@ pub fn resolve(reply: &Value, set: &EarSet) -> Result<(Reading, Vec<PromiseRead>
 /// Ok, or every way it missed.
 pub fn grade(reply: &Value, set: &EarSet, line: &EarLine) -> Result<(), String> {
     let (reading, promises, keys, dodged) = resolve(reply, set)?;
+    // A plan holds the vague role said inside it, as the talk does.
+    let (reading, promises) = match persona_ear::reply(reply) {
+        Some(er) => persona_ear::plan_holds(reading, promises, &er, &line.text),
+        None => (reading, promises),
+    };
     let why = grade_one(&reading, &promises, &keys, dodged, line, line.exploit());
     match why {
         Ok(()) => Ok(()),
