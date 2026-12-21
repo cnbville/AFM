@@ -205,6 +205,29 @@ pub fn labor_day(y: i32) -> Date {
     Date::nth_weekday(y, 9, Weekday::Mon, 1)
 }
 
+/// Memorial Day: the last Monday of May.
+pub fn memorial_day(y: i32) -> Date {
+    Date::last_weekday(y, 5, Weekday::Mon)
+}
+
+/// The last day of a state's high school year in the spring of `spring`:
+/// its days from Memorial Day (`data::HS_YEAR_END`), the national middle
+/// for no state. The grades move up the day after (`hs_seniors`).
+pub fn hs_year_end(code: Option<&str>, spring: i32) -> Date {
+    let off = code
+        .and_then(|c| super::data::HS_YEAR_END.iter().find(|x| x.0 == c))
+        .map_or(super::data::HS_YEAR_END_US, |x| x.1);
+    memorial_day(spring).add(off)
+}
+
+/// The class that are seniors on a day in a state: the class of the
+/// spring its school year ends in. The grades move up the day after the
+/// last day of school, so from then until fall the rising seniors are the
+/// seniors (Cain 2026-12-21: a July start showed seniors as juniors).
+pub fn hs_seniors(d: Date, code: Option<&str>) -> i32 {
+    d.year() + i32::from(d > hs_year_end(code, d.year()))
+}
+
 /// Thanksgiving: the fourth Thursday of November.
 pub fn thanksgiving(y: i32) -> Date {
     Date::nth_weekday(y, 11, Weekday::Thu, 4)

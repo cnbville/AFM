@@ -150,9 +150,9 @@ pub fn ids(w: &World, j: usize, spec: &Spec) -> Vec<u32> {
     f.matches.iter().map(|&i| w.people[i].player.id).collect()
 }
 
-/// A class in this school year's words.
+/// A class in this school year's words, across the country.
 pub fn class_words(w: &World, class_of: i32) -> &'static str {
-    let seniors = if w.today < w.dates.hs_school_start { w.year } else { w.year + 1 };
+    let seniors = afm_engine::world::hs_year::seniors(w, None);
     match class_of - seniors {
         ..=0 => "seniors",
         1 => "juniors",

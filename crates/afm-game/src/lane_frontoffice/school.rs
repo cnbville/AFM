@@ -328,7 +328,7 @@ fn squads(w: &World) -> Result<Value, String> {
             .map(|&(i, _)| {
                 let p = &w.people[i];
                 let mut v = crate::views::row(w, i, t, true, reader);
-                let grade = school::grade(w, p.class_of);
+                let grade = school::grade(w, p);
                 v["grade"] = json!(grade);
                 v["moved"] = json!(by_staff(i).is_some_and(|s| s != sq));
                 // Whose move: yours, or your staff's while it had the squads
@@ -459,7 +459,7 @@ fn player(w: &World, id: u32) -> Result<Value, String> {
     let sq = school::squads(w).into_iter().find(|x| x.0 == i).map_or(Squad::Varsity, |x| x.1);
     let staff = school::staff_squads(w, h).into_iter().find(|x| x.0 == i).map(|x| x.1);
     let (jv, fr) = school::fields(w, h);
-    let grade = school::grade(w, p.class_of);
+    let grade = school::grade(w, p);
     let st = &w.states[w.high_schools[h].state];
     let out = p.cal.hs_grade_out;
     // His transcript's GPA, as a college recruiter reads it too.
@@ -567,7 +567,7 @@ fn area(w: &World) -> Result<Value, String> {
                 .iter()
                 .filter(|&&i| w.people[i].stage == Stage::HighSchool && !f.youth && school::feeder_of(w, h, i) == Some(k))
                 .take(80)
-                .map(|&i| json!({ "id": w.people[i].player.id, "name": w.people[i].name, "pos": w.people[i].player.position.name(), "grade": school::grade(w, w.people[i].class_of) }))
+                .map(|&i| json!({ "id": w.people[i].player.id, "name": w.people[i].name, "pos": w.people[i].player.position.name(), "grade": school::grade(w, &w.people[i]) }))
                 .collect();
             let eighth = (f.boys as f64 * if f.youth { 0.5 } else { 0.48 }).round();
             // What you've given a feeder middle school (your system's chase,

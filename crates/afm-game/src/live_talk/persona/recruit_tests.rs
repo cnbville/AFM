@@ -842,6 +842,13 @@ fn a_senior_in_the_fall_is_a_senior() {
     w.today = w.dates.hs_school_start.add(-90);
     w.people[i].class_of = w.year;
     assert_eq!(facts::class_words(&w, i), "senior");
+    // July, after every state's last day of school: next spring's class are
+    // the seniors already (Cain 2026-12-21, a July start).
+    w.today = afm_engine::calendar::Date::ymd(w.year, 7, 8);
+    w.people[i].class_of = w.year + 1;
+    assert_eq!(facts::class_words(&w, i), "senior");
+    w.people[i].class_of = w.year + 2;
+    assert_eq!(facts::class_words(&w, i), "junior");
 }
 
 #[test]

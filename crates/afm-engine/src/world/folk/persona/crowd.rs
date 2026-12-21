@@ -198,12 +198,12 @@ impl Bloc {
             Bloc::Seniors => match p.stage {
                 Stage::Pro => p.pro.as_ref().is_some_and(|c| c.seasons.len() >= 4),
                 Stage::College => p.college_seasons >= 3,
-                _ => crate::world::front_office::school::grade(w, p.class_of) == 12,
+                _ => crate::world::front_office::school::grade(w, p) == 12,
             },
             Bloc::Newcomers => match p.stage {
                 Stage::Pro => p.pro.as_ref().is_none_or(|c| c.seasons.is_empty()),
                 Stage::College => p.college_seasons == 0,
-                _ => crate::world::front_office::school::grade(w, p.class_of) == 9,
+                _ => crate::world::front_office::school::grade(w, p) == 9,
             },
             Bloc::Offense => g.offense(),
             Bloc::Defense => matches!(g, Pos::DL | Pos::LB | Pos::DB),
@@ -1366,6 +1366,7 @@ pub fn held(w: &mut World, held: &[Them]) -> (Vec<Them>, Vec<Them>) {
             s.a = u64::from(id);
             s.b = held_topic(w, i).code();
             s.place = "Your office".into();
+            s.his_ask = true;
             folk::scene::add(w, s);
         }
         coming.push(*x);
@@ -2584,7 +2585,7 @@ fn could_leave(w: &World, x: Them) -> bool {
             .and_then(|c| w.programs.get(c))
             .is_some_and(|pr| !crate::world::eligibility::exhausted_after(p, pr.division, w.year)),
         Stage::Pro => false,
-        _ => crate::world::front_office::school::grade(w, p.class_of) < 12,
+        _ => crate::world::front_office::school::grade(w, p) < 12,
     }
 }
 
