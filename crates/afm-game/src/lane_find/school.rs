@@ -127,9 +127,10 @@ fn recent(w: &World, prog: usize, p: &afm_engine::world::Person, salt: u64) -> (
     (d, how)
 }
 
-/// Whether his senior year has begun (1 August before he graduates).
+/// Whether he is a senior: from the day after his state's last day of
+/// school the spring before he graduates (`hs_year::grade`).
 fn senior_year(w: &World, p: &afm_engine::world::Person) -> bool {
-    w.today >= Date::ymd(p.class_of - 1, 8, 1)
+    afm_engine::world::hs_year::grade(w, p) == 12
 }
 
 /// What a staff wants now, in the words its coach would use.
@@ -184,7 +185,7 @@ fn touches(w: &World, i: usize, promoted: bool) -> Vec<Touch> {
     let id = p.player.id;
     let senior = senior_year(w, p);
     // Years to his graduation: 0 a senior, 1 a junior, 2 a sophomore.
-    let years = p.class_of - services::school_year_end(w.today);
+    let years = 12 - afm_engine::world::hs_year::grade(w, p) as i32;
     let mut out: Vec<Touch> = Vec::new();
     let mut put =
         |prog: usize, stage: Stage2, date: Date, how: &'static str| match out.iter_mut().find(|t| t.prog == prog) {

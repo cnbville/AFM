@@ -197,13 +197,20 @@ impl Bloc {
             Bloc::Backups => !seen::starter(w, i),
             Bloc::Seniors => match p.stage {
                 Stage::Pro => p.pro.as_ref().is_some_and(|c| c.seasons.len() >= 4),
-                Stage::College => p.college_seasons >= 3,
-                _ => crate::world::front_office::school::grade(w, p.class_of) == 12,
+                // His class as his roster lists it (a redshirt junior in
+                // his fourth year is a junior, not a senior), not seasons played.
+                Stage::College => crate::world::eligibility::class_now(w, p).0 >= 3,
+                _ => crate::world::front_office::school::grade(w, p) == 12,
             },
             Bloc::Newcomers => match p.stage {
                 Stage::Pro => p.pro.as_ref().is_none_or(|c| c.seasons.is_empty()),
-                Stage::College => p.college_seasons == 0,
-                _ => crate::world::front_office::school::grade(w, p.class_of) == 9,
+                // New to the program: a freshman or a transfer in his first
+                // year on the roster; a fifth year with one season played
+                // isn't.
+                Stage::College => {
+                    crate::world::eligibility::years_on_team(p, crate::world::eligibility::next_season(w)) == 0
+                }
+                _ => crate::world::front_office::school::grade(w, p) == 9,
             },
             Bloc::Offense => g.offense(),
             Bloc::Defense => matches!(g, Pos::DL | Pos::LB | Pos::DB),
@@ -1366,6 +1373,7 @@ pub fn held(w: &mut World, held: &[Them]) -> (Vec<Them>, Vec<Them>) {
             s.a = u64::from(id);
             s.b = held_topic(w, i).code();
             s.place = "Your office".into();
+            s.his_ask = true;
             folk::scene::add(w, s);
         }
         coming.push(*x);
@@ -2584,7 +2592,7 @@ fn could_leave(w: &World, x: Them) -> bool {
             .and_then(|c| w.programs.get(c))
             .is_some_and(|pr| !crate::world::eligibility::exhausted_after(p, pr.division, w.year)),
         Stage::Pro => false,
-        _ => crate::world::front_office::school::grade(w, p.class_of) < 12,
+        _ => crate::world::front_office::school::grade(w, p) < 12,
     }
 }
 

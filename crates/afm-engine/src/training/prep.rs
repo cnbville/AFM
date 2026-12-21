@@ -335,7 +335,10 @@ pub fn word_of(score: f64) -> u8 {
 }
 
 /// His week's prep from the parts against the neutral week (`r`, from
-/// `against`). `years` is his seasons in this system; `key` the week's key
+/// `against`). `years` is his years in this system: his football years on
+/// this team (`eligibility::years_on_team`, a year he practised and sat
+/// counting, a transfer starting again) or a high schooler's years past 14;
+/// `key` the week's key
 /// (the same in the view and the Monday pass).
 #[allow(clippy::too_many_arguments)]
 pub fn read(

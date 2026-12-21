@@ -598,7 +598,10 @@ pub(crate) fn seasons(w: &World, k: usize) -> Vec<Value> {
         }
         let h = skip.map(|s| rows[s + i]);
         let line = match h {
-            Some(h) if h.playing_time == afm_engine::player::PlayingTime::Redshirt => {
+            Some(h)
+                if h.playing_time == afm_engine::player::PlayingTime::Redshirt
+                    && !afm_engine::world::eligibility::five_in_five(year, division) =>
+            {
                 "Redshirt year: practiced, no games"
             }
             Some(h) if h.games_missed > 0 => "Did not play: hurt",

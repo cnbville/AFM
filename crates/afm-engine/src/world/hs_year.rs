@@ -2983,6 +2983,58 @@ fn state_all_stars(w: &mut World, d: Date) {
     }
 }
 
+/// The class that are seniors today in a state (none: the country's
+/// middle day): the grades move up the day after the state's last day of
+/// school (`anchors::hs_year_end`). Every screen and talk reads a high
+/// schooler's grade here.
+pub fn seniors(w: &World, state: Option<usize>) -> i32 {
+    crate::calendar::anchors::hs_seniors(w.today, state.and_then(|s| w.states.get(s)).map(|s| s.code.as_str()))
+}
+
+/// The state a high schooler's school is in.
+pub fn state_of(w: &World, p: &super::Person) -> Option<usize> {
+    w.high_schools.get(p.hs).map(|s| s.state)
+}
+
+/// His grade today, 9 to 12, by his school's state.
+pub fn grade(w: &World, p: &super::Person) -> u32 {
+    grade_of(w, p.class_of, state_of(w, p))
+}
+
+/// A class's grade today in a state, 9 to 12.
+pub fn grade_of(w: &World, class_of: i32, state: Option<usize>) -> u32 {
+    (12 - (class_of - seniors(w, state)).clamp(0, 3)) as u32
+}
+
+/// Whether a high school senior's school year is over today, so a college
+/// can take him (summer enrollment): after his state's last day of school.
+/// Anyone not in a high school is free to come.
+pub fn school_out(w: &World, p: &super::Person) -> bool {
+    if p.stage != Stage::HighSchool {
+        return true;
+    }
+    let code = state_of(w, p).and_then(|s| w.states.get(s)).map(|s| s.code.as_str());
+    w.today > crate::calendar::anchors::hs_year_end(code, w.today.year())
+}
+
+/// The days after summer enrollment on which a state's school year has just
+/// ended, so its seniors who signed can come to campus (`recruiting::enroll`).
+pub fn late_enroll_day(d: Date, enrollment: Date) -> bool {
+    d > enrollment
+        && d.month() == 6
+        && crate::calendar::data::HS_YEAR_END
+            .iter()
+            .any(|(c, _)| crate::calendar::anchors::hs_year_end(Some(c), d.year()).add(1) == d)
+}
+
+/// Whether a state's school year is out for the summer today: after its
+/// last day and before its school starts, when the grades are rising ones.
+pub fn summer(w: &World, state: Option<usize>) -> bool {
+    let code = state.and_then(|s| w.states.get(s)).map(|s| s.code.as_str());
+    let end = crate::calendar::anchors::hs_year_end(code, w.today.year());
+    w.today > end && w.today < w.dates.hs_school_start
+}
+
 /// The day a year's new class joins the high school rosters: the school
 /// year's start, or ten days before the earliest state's first game when
 /// that is sooner. One rule for the season (`new_season`) and for the

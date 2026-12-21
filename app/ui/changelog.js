@@ -17,6 +17,28 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1099", date: "21 Dec", title: "Ear purpose EP2: delivery, the room's true point, game day by purpose and 12 more",
+    notes: [
+      "Coverage stats now charge the defender who was responsible, so a beaten linebacker or corner shows up in his own numbers.",
+      "A throw goes to the man covering that receiver, even when he trails far behind.",
+      "In zone, the throw goes to the defender whose area it landed in.",
+      "Heavier linebackers no longer look like they're avoided in coverage.",
+      "Linebackers' targets now match real NFL rates.",
+      "Every player page now shows his weakest skills at his job at a glance, and tells you when you've changed him in the editor.",
+    ],
+  },
+  {
+    v: "0.2.1084", date: "21 Dec", title: "One number helper for the game's own text and 2 more",
+    notes: [
+      "Families and recruits who ask for you can now be answered right from Asking for you, and they notice if you leave them hanging.",
+      "A family asking about their son's playing time gets a \"Call his family back\" button.",
+      "A recruit who calls about a rival's offer gets \"Call him back\" or \"Write to him\".",
+      "If you let either wait a week without a call, their trust in you drops a little, just like your own players.",
+      "A call that already rang can be taken straight from the card.",
+      "Edits in the player editor now show everywhere the moment you save them.",
+    ],
+  },
+  {
     v: "0.2.1081", date: "21 Dec", title: "Cut a player's NIL quietly, told when the season is over and 7 more",
     notes: [
       "Other schools' interim head coaches now get a real shot at the job, just like yours: the athletic director weighs their season before looking outside.",

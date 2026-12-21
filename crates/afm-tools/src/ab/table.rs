@@ -2,11 +2,11 @@
 //!
 //! Body values at the NFL are the plan's: about 1.5 spreads under and over
 //! the position's real combine mean (`data/real-world/combine_by_position.csv`).
-//! Heights, arms and drills are the same numbers at every level, so a 6'2
-//! corner is a 6'2 corner against high school receivers too. Weights are
-//! read at his own level (`Knob::AtLevel`, since 2026-12-20): the same
-//! spreads from his level's typical man at his position and overall, so a
-//! high school edge is no longer set to 264 lb. Ratings move 15 points;
+//! Every body number and drill (weight, height, arms, forty, split, cone,
+//! shuttle, bench) is read at his own level (`Knob::AtLevel`, weights since
+//! 2026-12-20, the rest since 2026-12-21): the same spreads from his level's
+//! typical man at his position and overall, so a high school edge is no
+//! longer set to 264 lb or a 6'4 corner's reach. Ratings move 15 points;
 //! tendencies go to 4 and 16. The exact numbers are Claude's picks,
 //! proposed, not confirmed.
 
@@ -93,6 +93,7 @@ const LB_BODY: &[&str] = &[
     "def_run_succ",
     "def_cmp",
     "def_epa_db",
+    "def_yds_db",
     "def_blitz",
 ];
 /// The same rows for each job, Mike, Sam and Will, with the body of the
@@ -283,9 +284,9 @@ fn swap(knows: bool) -> Kind {
             Knob::Rating(A::ZoneCoverage, -d),
         ]
     };
-    let mut ka = vec![Knob::AtLevel(Part::Weight, 248.0, 237.0, 8.0), Knob::Set(Part::Forty, 4.68)];
+    let mut ka = vec![Knob::AtLevel(Part::Weight, 248.0, 237.0, 8.0), Knob::AtLevel(Part::Forty, 4.68, 4.62, 0.13)];
     ka.extend(lean(6.0));
-    let mut kb = vec![Knob::AtLevel(Part::Weight, 228.0, 237.0, 8.0), Knob::Set(Part::Forty, 4.56)];
+    let mut kb = vec![Knob::AtLevel(Part::Weight, 228.0, 237.0, 8.0), Knob::AtLevel(Part::Forty, 4.56, 4.62, 0.13)];
     kb.extend(lean(-6.0));
     Kind::Swap { a: Spot::SAM, b: Spot::OLB, ka, kb, knows }
 }

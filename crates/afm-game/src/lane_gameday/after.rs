@@ -204,7 +204,7 @@ fn trainers(w: &World, g: &SeatGame, me: TeamRef) -> Value {
             id,
             name: p.name.clone(),
             pos: p.player.position.name(),
-            role: p.last_role.map_or("", views::role_words),
+            role: afm_engine::world::eligibility::label_role(w, p).map_or("", views::role_words),
             starter: p.last_role == Some(PlayingTime::Starter),
             game,
             what,
