@@ -153,6 +153,9 @@
 .fc-ib:disabled { opacity: .35; cursor: default; }
 .fc-ib:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .fc-place { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.fc-grip { cursor: grab; color: var(--fg3); font-size: 16px; line-height: 1; padding: 4px 3px; border-radius: 6px; }
+.fc-grip:hover { color: var(--fg); background: var(--fill-1); }
+.fc-drop { --st-row: color-mix(in oklab, var(--accent) 28%, transparent); }
 .fc-place .link { min-width: 22px; text-align: right; margin-right: 2px; }
 .fc-ib.on { color: var(--gold); background: color-mix(in oklab, var(--gold) 16%, transparent); }
 .fc-search { border: 1px solid var(--hair); background: var(--fill-1); color: var(--fg); border-radius: 999px; padding: 6px 14px; font: inherit; font-size: 12.5px; width: 180px; outline: none; }

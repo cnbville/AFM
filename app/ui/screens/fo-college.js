@@ -443,6 +443,7 @@ function fcActions(f) {
       b.push(`<button class="st-btn small glass" data-fc="prio" data-id="${f.id}" data-on="${f.priority ? 0 : 1}">${f.priority ? "Leave him to his position coach" : "Give him your own time"}</button>`);
       if (f.place > 1) b.push(`<button class="st-btn small glass" data-fc="move" data-id="${f.id}" data-to="${f.place - 2}" title="Up one place">Up one</button>`);
       b.push(`<button class="st-btn small glass" data-fc="move" data-id="${f.id}" data-to="${f.place}" title="Down one place">Down one</button>`);
+      b.push(`<button class="st-btn small glass" data-fc="moveto" data-id="${f.id}" data-place="${f.place}" title="Send him to any place on the board at once">Move to a rank…</button>`);
       if (!f.offered) b.push(`<button class="st-btn small glass" data-fc="remove" data-id="${f.id}">Take off the board</button>`);
     } else b.push(`<button class="st-btn small glass" data-fc="add" data-id="${f.id}">Add to your board</button>`);
   }
@@ -500,7 +501,8 @@ function fcPlaceCell(r, yours) {
   if (!yours) return n;
   const up = `<button type="button" class="fc-ib" data-fc="move" data-dir="up" data-id="${r.id}" data-to="${Math.max(0, r.place - 2)}" title="Up one place" aria-label="Move ${esc(r.name)} up one place"${r.place <= 1 ? " disabled" : ""}>▲</button>`;
   const down = `<button type="button" class="fc-ib" data-fc="move" data-dir="down" data-id="${r.id}" data-to="${r.place}" title="Down one place" aria-label="Move ${esc(r.name)} down one place">▼</button>`;
-  return `<span class="fc-place" data-fcrow="${r.id}" data-place="${r.place}" data-prio="${r.priority ? 1 : 0}" data-name="${esc(r.name)}">${n}${up}${down}</span>`;
+  const grip = `<span class="fc-grip" data-drag data-fcdrag="${r.id}" data-name="${esc(r.name)}" title="Drag him to a new place" aria-hidden="true">⠿</span>`;
+  return `<span class="fc-place" data-fcrow="${r.id}" data-place="${r.place}" data-prio="${r.priority ? 1 : 0}" data-name="${esc(r.name)}">${grip}${n}${up}${down}</span>`;
 }
 
 // The full board: everyone, your order or by position, every column a coach reads.
@@ -1206,6 +1208,7 @@ document.addEventListener(
           break;
         }
         case "prio": await fcDo("recruit_priority", { id, on: d.on === "1" }); break;
+        case "moveto": await fcMoveTo(id, Number(d.place)); break;
         case "move": {
           await fcDo("recruit_move", { id, to: Number(d.to) });
           // The board is drawn again: his arrow is back under the keys.
@@ -1303,6 +1306,31 @@ document.addEventListener(
   },
   true,
 );
+// Any rank at once: he goes to the place you type and those below move down.
+async function fcMoveTo(id, place) {
+  const v = await ask("Move him on your board", { value: place ? String(place) : "", ok: "Move", note: "The rank he should have; 1 is the top. Everyone below him moves down one." });
+  const to = Math.floor(Number(String(v || "").replace(/[^0-9]/g, "")));
+  if (!(to >= 1)) return;
+  await fcDo("recruit_move", { id, to: to - 1 }, `Moved to No. ${to}.`);
+}
+// Drag the grip beside a recruit's number onto another row: he takes that
+// row's place (pointerdrag.js scrolls the table when the mouse nears its edge).
+pdragKind({
+  source: ".fc-grip[data-drag]",
+  target: 'st-table[data-key="fcboard"] tbody tr',
+  over: "fc-drop",
+  nowhere: "Nothing changed: drop him on another recruit's row to give him that place.",
+  payload: (el) => ({ id: Number(el.dataset.fcdrag), name: el.dataset.name || "" }),
+  why: (tr, d) => {
+    const cell = tr.querySelector("[data-fcrow]");
+    if (!cell) return "Drop him on another recruit's row to give him that place.";
+    return Number(cell.dataset.fcrow) === d.id ? "He is already there." : null;
+  },
+  drop: async (tr, d) => {
+    const place = Number(tr.querySelector("[data-fcrow]").dataset.place);
+    await fcDo("recruit_move", { id: d.id, to: place - 1 }, `${d.name || "He"} moved to No. ${place}.`);
+  },
+});
 // The board's keys: on a row's ▲ or ▼ the arrow keys move him a place.
 document.addEventListener("keydown", (ev) => {
   if (ev.key !== "ArrowUp" && ev.key !== "ArrowDown") return;
@@ -1327,6 +1355,7 @@ document.addEventListener("contextmenu", (ev) => {
     ...(place > 1 ? [{ label: "Move up one place", run: to(Math.max(0, place - 2)) }, { label: "Move to the top", run: to(0) }] : []),
     { label: "Move down one place", run: to(place) },
     { label: "Move to the bottom", run: to(99999) },
+    { label: "Move to a rank…", run: () => fcMoveTo(id, place) },
     "-",
     cell.dataset.prio === "1"
       ? { label: "Leave him to his position coach", run: () => fcDo("recruit_priority", { id, on: false }) }
