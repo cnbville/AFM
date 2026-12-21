@@ -461,7 +461,7 @@ fn read_parts(path: &Path, f: &mut impl Read) -> std::io::Result<World> {
         seasons.set_len(n_seasons);
     }
     let mut w = world;
-    w.people = people;
+    w.people = people.into();
     w.alumni = alumni_v;
     w.news = news_v;
     w.stats.seasons = seasons;
