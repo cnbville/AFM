@@ -3017,6 +3017,43 @@ pub fn school_out(w: &World, p: &super::Person) -> bool {
     w.today > crate::calendar::anchors::hs_year_end(code, w.today.year())
 }
 
+/// The day a signed man comes to campus for summer school, whatever day
+/// it is: summer enrollment (`enrollment`, the first Monday of June) for
+/// everyone, except a senior still in high school, who comes the day after
+/// his state's last day of school when that is later (New York, up to the
+/// end of June). `recruiting::enroll` and `late_enroll_day` bring him on
+/// the same day; every screen that says when he joins reads this.
+pub fn arrival_day(w: &World, p: &super::Person, enrollment: Date) -> Date {
+    if p.stage != Stage::HighSchool {
+        return enrollment;
+    }
+    let code = state_of(w, p).and_then(|s| w.states.get(s)).map(|s| s.code.as_str());
+    crate::calendar::anchors::hs_year_end(code, enrollment.year()).add(1).max(enrollment)
+}
+
+/// The men program `j` has signed who are still in high school and come to
+/// campus after the first Monday of June, each with his day: the freshmen
+/// the roster, the tryout's room and the Calendar's "Freshmen arrive" wait
+/// for. Early enrollees are on campus already. Sorted by day.
+pub fn late_arrivals(w: &World, j: usize) -> Vec<(usize, Date)> {
+    let mut v: Vec<(usize, Date)> = w
+        .kept_signees(j)
+        .into_iter()
+        .filter_map(|i| {
+            let p = &w.people[i];
+            let s = p.cal.signed?;
+            if s.program != j || p.stage != Stage::HighSchool {
+                return None;
+            }
+            let monday = crate::calendar::YearDates::new(p.class_of).summer_enrollment;
+            let day = arrival_day(w, p, monday);
+            (day > monday).then_some((i, day))
+        })
+        .collect();
+    v.sort_by_key(|&(i, d)| (d, i));
+    v
+}
+
 /// The days after summer enrollment on which a state's school year has just
 /// ended, so its seniors who signed can come to campus (`recruiting::enroll`).
 pub fn late_enroll_day(d: Date, enrollment: Date) -> bool {
