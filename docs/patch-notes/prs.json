@@ -3259,6 +3259,19 @@
   "title": "Ear purpose EP2: delivery, the room's true point, game day by purpose",
   "tldr": "Your locker room speeches now land the way you mean them. A fired-up rally after a bad season fires the room up, harsh words about effort aren't taken as abuse, and pregame and halftime talks read what you were going for."
  },
+ "1274": {
+  "auto": false,
+  "bullets": [
+   "A heavier edge no longer loses his bend around the corner just for carrying more weight; bend reads his speed for his size.",
+   "The race around the edge runs at the rep's pace, so a heavy rusher's speed rush isn't slowed twice.",
+   "Light speed rushers still win their share of the big seasons."
+  ],
+  "h": "1b8c82a1c91a",
+  "look": "your heaviest edge rusher's pressures and sacks over a season.",
+  "players": true,
+  "title": "Stop heavy edges losing pressures",
+  "tldr": "Big, powerful edge rushers now get after the quarterback as often as lighter ones with the same skills, like real heavy edges do."
+ },
  "1275": {
   "auto": false,
   "bullets": [
@@ -3333,6 +3346,34 @@
   "players": true,
   "title": "Keep a family's call on what it's about",
   "tldr": "When a family calls about a change at your school, they now stay on what it means for their son and don't jump to money."
+ },
+ "1281": {
+  "auto": false,
+  "bullets": [
+   "Parents know their son is still in high school and when he'd get to college, and talk about his high school team as his, not yours.",
+   "Telling them your scheme or that the best player plays is heard as your plan or an honest no-promise, not as a promise of a role.",
+   "Once you've answered something, they stop asking it again on every line.",
+   "A call from a single father now says his father called, and the call's first line reads right (\"His parents call you\")."
+  ],
+  "h": "74b8693fbaee",
+  "look": "a family call from a high school recruit after a coach leaves your staff.",
+  "players": true,
+  "title": "Family calls that know he's in high school, and answers that settle",
+  "tldr": "Recruits' families now talk like families of a high school kid, and a straight answer settles the question."
+ },
+ "1282": {
+  "auto": false,
+  "bullets": [
+   "A player on academic probation who has another bad spring is suspended by the university.",
+   "A player ruled out a second time for grades leaves the program.",
+   "Most who leave go to a junior college near home to rebuild their grades; some quit football.",
+   "A first-time ruling still means he stays and sits the fall."
+  ],
+  "h": "b8423f1d28db",
+  "look": "your academic report and your news at fall camp.",
+  "players": true,
+  "title": "Academic sits as rare as real: suspension and a second ruling end his time",
+  "tldr": "Players who fail out of class now face what real players do: a suspension or a second year out ends their time at your school."
  },
  "1283": {
   "auto": false,
@@ -3449,6 +3490,75 @@
   "title": "Heavy linebackers in coverage: traced to the measuring lens, no fix owed",
   "tldr": "Docs only: the trace of the gap from PR 1284 (heavier linebackers at the same overall carried Flexibility +8.8 and Contested Catch +6.0 over 12 lb and allowed 1.75 points fewer catches per 10 lb than real)."
  },
+ "1294": {
+  "auto": false,
+  "bullets": [
+   "A passer who feels the rush now looks for a way out as soon as he looks to step up, not after.",
+   "Once out, he looks to throw first and runs only when the play is dead or the grass is open.",
+   "Play-action bootlegs are called about a fifth of the time, like real offenses.",
+   "More balls are thrown away on the run instead of taking a sack."
+  ],
+  "h": "b92258f2299a",
+  "look": "the play log's out-of-pocket throws and your quarterback's throwaways.",
+  "players": true,
+  "title": "Let passers escape the pocket like real",
+  "tldr": "Quarterbacks now get out of a collapsing pocket like real ones, and bootlegs show up as often as they do on Sundays."
+ },
+ "1295": {
+  "auto": false,
+  "bullets": [
+   "A season is read against the program's own bar, not just wins and losses.",
+   "Good seasons build goodwill that pays for a bad year before the heat starts.",
+   "Titles, a big win over a ranked team and beating your rival make a firing less likely.",
+   "Coaches in their first two seasons, and coaches who are clearly improving, get real patience.",
+   "Firings after the season now happen about as often as in real college football."
+  ],
+  "h": "ff449ff5a258",
+  "look": "the coaching changes after a season, and which coaches survive a bad year.",
+  "players": true,
+  "title": "Program's bar PB2: goodwill, heat and the firing read",
+  "tldr": "Bosses now judge head coaches against what their program expects, and the goodwill you bank in good years buys you time in a bad one."
+ },
+ "1296": {
+  "auto": false,
+  "bullets": [
+   "Ball speed follows arm strength on real throw-speed data from high school to the NFL.",
+   "High school and small college passers throw slower balls, so defenders close more windows on them.",
+   "A strong arm is worth more than before at every level.",
+   "NFL passing plays as before."
+  ],
+  "h": "baebdd3a1e64",
+  "look": "a high school quarterback's deep throws next to a college starter's.",
+  "players": true,
+  "title": "Ball speed follows Arm Strength on the real throw speed map",
+  "tldr": "A quarterback's arm now sets how fast his ball travels the way real radar guns read it, so a big arm stands out more and a young passer's throws hang in the air like a teenager's."
+ },
+ "1297": {
+  "auto": false,
+  "bullets": [
+   "A recruit holding your offer who is ready to say yes commits when your class and his position still have places, however many offers sit above him on your board.",
+   "\"Past the class\" shows only when your commitments fill the class.",
+   "A new \"Full at\" pill says when the class has room but his position is full in your staff's plan.",
+   "When two recruits say yes on the same morning for the last place, your board's order still decides."
+  ],
+  "h": "28bafccec0d8",
+  "look": "your recruiting board's offers column and the \"A yes waits for a place\" letter.",
+  "players": true,
+  "title": "Offers hold no places in the class, only commitments do",
+  "tldr": "Your class's places now fill with commitments, not offers, so a recruit who wants to commit can when your class has room."
+ },
+ "1298": {
+  "auto": false,
+  "bullets": [
+   "Season rows on the player page follow the same no-redshirt rule as the rest of the game.",
+   "Real sits and old-rule redshirts keep their word."
+  ],
+  "h": "e84ef4712c63",
+  "look": "a player's season history on his page, 2026 onward.",
+  "players": true,
+  "title": "Season history rows: a Division I redshirt row from 2026 reads Backup",
+  "tldr": "A man's season history no longer calls his Division I years since 2026 \"Redshirt\" when he was just held off the travel squad."
+ },
  "1300": {
   "auto": true,
   "bullets": [],
@@ -3457,6 +3567,32 @@
   "players": true,
   "title": "Heavy men's speed gap: traced to talent setting pounds (note)",
   "tldr": "Docs only: docs/trials/speed-for-size-trace.md, the trace of the gap PR 1293 left (a 10 lb heavier linebacker is about 25 speed points slower at 14 at the same overall but 1 point slower among drafted men)."
+ },
+ "1302": {
+  "auto": false,
+  "bullets": [
+   "Heavier linemen and tight ends are a little less agile and less bendy than lighter men at their spot.",
+   "Their 3-cone and shuttle times slow with weight as much as real prospects' do.",
+   "A light, quick tackle or a twitchy undersized defensive tackle is a real type you'll find on the board."
+  ],
+  "h": "6867974a3150",
+  "look": "compare the 3-cone of your heaviest and lightest linemen on the draft board.",
+  "players": true,
+  "title": "Stop heavier men being drawn quicker and bendier inside a position",
+  "tldr": "Bigger men now move like bigger men: a heavier tackle or defensive tackle runs slower agility drills and bends less than a lighter one at his spot, as at the real combine."
+ },
+ "1303": {
+  "auto": false,
+  "bullets": [
+   "After a losing season, fire aimed at losing and rivals from a coach new to the room fires up more of it.",
+   "The head coach who coached that losing season finds his fire wears thin: fewer men are lifted, even the ones who like a hard coach.",
+   "Other teams' coaches follow the same rule with their own rooms."
+  ],
+  "h": "405f1227c333",
+  "look": "your first team meeting after a losing season, then the same speech a year on if your own season went badly.",
+  "players": true,
+  "title": "Give the losing-room lift only to a new coach",
+  "tldr": "A room that just lost wants change. A new coach's fire about hating losing lifts it; the coach who went 2-10 gets less patience for the same speech."
  },
  "1305": {
   "auto": false,
@@ -3479,6 +3615,51 @@
   "players": true,
   "title": "Trace the long loading screens on the 8 GB Mac",
   "tldr": "A trace of the long loading screens on Cain's 8 GB Mac (docs/trials/loading-screens-8gb.md): his slow-calls log, the same screens measured on a summer world, and the cause."
+ },
+ "1309": {
+  "auto": false,
+  "bullets": [
+   "The \"Freshmen arrive\" bar runs to your last late arrival.",
+   "Your open tryout counts signed seniors still in school, so your roster doesn't overfill.",
+   "A signee's \"joins\" date uses his own state's last day of school."
+  ],
+  "h": "5d4a75ec11bf",
+  "look": "Calendar, Walk-ons, a New York signee's joining line.",
+  "players": true,
+  "title": "Count late-arriving freshmen on campus the day they arrive",
+  "tldr": "Seniors from states where school runs late now show up on your Calendar and tryout room on the day they really arrive."
+ },
+ "1313": {
+  "auto": false,
+  "bullets": [
+   "A new coordinator who brings a new system leaves your veterans knowing only what the two systems share, and they win the rest back over the next seasons.",
+   "A new coordinator who keeps the system still brings his own calls and words; a coach promoted from your staff keeps them.",
+   "A high school transfer has to learn his new school's playbook, and a high school's new head coach brings his own.",
+   "Freshmen no longer pay for a change of playbook: everyone learns the new one from the same start."
+  ],
+  "h": "374ef4172d4a",
+  "look": "a team with a new staff, its veterans' mistakes in the first season.",
+  "players": true,
+  "title": "Knowledge follows the playbook, not the program",
+  "tldr": "Players now learn the playbook itself. A new staff's playbook is new to your veterans, and a transfer, at any level, starts again at his new school."
+ },
+ "1314": {
+  "auto": false,
+  "bullets": [],
+  "h": "9a06ff4f4ba5",
+  "look": "",
+  "players": false,
+  "title": "Trace the catch's read of a linebacker's change of direction",
+  "tldr": ""
+ },
+ "1316": {
+  "auto": false,
+  "bullets": [],
+  "h": "351440432c31",
+  "look": "",
+  "players": false,
+  "title": "ab_check: size NFL body leans on drafted men at the same slot",
+  "tldr": ""
  },
  "318": {
   "auto": true,
