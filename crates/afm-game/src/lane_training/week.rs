@@ -1256,7 +1256,14 @@ pub(super) fn wheres(w: &World, st: &SeatTeam, pw: &PlannedWeek) -> Value {
             let &i = by_id.get(&id)?;
             let p = &w.people[i];
             let how = match st.tier {
-                Tier::College if p.college_seasons == 0 => "Freshman",
+                Tier::College
+                    if afm_engine::world::eligibility::school_year(
+                        p,
+                        afm_engine::world::eligibility::next_season(w),
+                    ) <= 1 =>
+                {
+                    "Freshman"
+                }
                 Tier::College => "Transfer",
                 Tier::Pro if p.pro.as_ref().is_some_and(|c| c.seasons.is_empty()) => "Rookie",
                 Tier::Pro => "Signed",
