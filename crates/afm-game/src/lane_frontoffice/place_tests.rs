@@ -173,7 +173,15 @@ fn a_recruit_reads_the_same_place_on_the_board_and_in_his_file() {
 fn a_transfer_reads_the_same_place_on_the_portal_desk_and_in_his_file() {
     let (mut w, mine) = college_at(true);
     w.add_class_aged(20);
-    let q = (0..w.programs.len()).find(|&q| q != mine && w.programs[q].division == Division::FBS).unwrap();
+    // Not at a service academy: a third-year cadet owes his service and no
+    // window takes him (`ncaa::service_owed`).
+    let q = (0..w.programs.len())
+        .find(|&q| {
+            q != mine
+                && w.programs[q].division == Division::FBS
+                && !afm_engine::world::ncaa::service_academy(&w.programs[q])
+        })
+        .unwrap();
     let year = w.year;
     // A backup at another FBS program who wants out: the window takes him
     // on its first day, and he decides in ten days.

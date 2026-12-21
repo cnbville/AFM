@@ -48,6 +48,22 @@ pub fn service_academy(prog: &Program) -> bool {
 /// before it owes nothing.
 pub const SERVICE_YEARS: u8 = 5;
 
+/// Whether a cadet or midshipman at a service academy has taken on his
+/// service obligation in the football year `season`: from the first day
+/// of his third year (Army's affirmation at the start of Cow year, Navy's
+/// and Air Force's at the start of the second-class year), leaving costs
+/// him active enlisted service or paying back his schooling, so he stays.
+/// Before it, after plebe year or his second, he may resign and owe
+/// nothing (`season::academy_leave`), and he may enter the transfer
+/// portal like anyone. Every portal entry path and every staff's read of
+/// who leaves read it here.
+pub fn service_owed(prog: &Program, p: &super::Person, season: i32) -> bool {
+    service_academy(prog) && season - p.class_of >= FREE_YEARS
+}
+
+/// The years at an academy before the obligation: the first and second.
+pub const FREE_YEARS: i32 = 2;
+
 /// How much of the road to the pros an academy graduate good enough to
 /// play keeps, 0-1, for a recruit who would arrive in `season`. He decides
 /// on the rule he knows that winter: the draft's own rule (`service_wait`)

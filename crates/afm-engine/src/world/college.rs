@@ -4529,6 +4529,15 @@ pub(crate) fn lean_checkpoint(w: &mut World, check: LeanCheck) {
                 if div == Division::JUCO {
                     return;
                 }
+                // A cadet starting his third year owes his service
+                // (`ncaa::service_owed`): no window can take him, so the
+                // portal is off his mind and last year's lean goes.
+                if super::ncaa::service_owed(&programs[c], p, year) {
+                    if p.cal.lean != 0.0 {
+                        p.cal.lean = 0.0;
+                    }
+                    return;
+                }
                 // A starter has a small lean of his own (part B 8), about a
                 // third of a rotation player's, so a coaching change, a
                 // missed bowl or a blue-chip signed at his spot can move him.
