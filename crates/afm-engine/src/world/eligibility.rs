@@ -210,6 +210,36 @@ pub fn school_year(p: &Person, season: i32) -> i32 {
     season - p.class_of + 1 - p.roads.away_years as i32
 }
 
+/// The football years he has been on his team before `season`: on his
+/// college's roster (a year he practised and didn't play counts: a
+/// redshirt, a transfer's sit, a year out for grades), or seasons with his
+/// NFL club. A transfer starts again at his new school. What he knows of
+/// his team's playbook reads it, and whether he is new to the room; his
+/// eligibility reads his seasons played (`college_seasons`) and his class
+/// his year in school (`college_class`).
+pub fn years_on_team(p: &Person, season: i32) -> u32 {
+    match p.stage {
+        Stage::College => {
+            let Some(c) = p.college else { return 0 };
+            let mut years: Vec<i32> =
+                p.college_staff.iter().filter(|s| s.1 == c && s.0 < season).map(|s| s.0).collect();
+            years.dedup();
+            years.len() as u32
+        }
+        Stage::Pro => p.pro.as_ref().map_or(0, |c| {
+            let mut years: Vec<i32> = c
+                .seasons
+                .iter()
+                .filter(|s| s.team.is_some() && s.team == c.team && s.year < season)
+                .map(|s| s.year)
+                .collect();
+            years.dedup();
+            years.len() as u32
+        }),
+        _ => 0,
+    }
+}
+
 /// The years he has been in school before `next` without a season of
 /// competition counting: a redshirt, a medical hardship, a year sat as a
 /// transfer, for grades or on suspension. `next` is the first season not
