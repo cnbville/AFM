@@ -522,6 +522,12 @@ pub(crate) fn monday(w: &mut World, d: Date) {
     }
     // The strength staffs' testing days (TR5) on the same key as yours.
     let test_key = super::seat::seat_seed(w, d) ^ 0x7E57;
+    // His years in his team's playbook (`playbook::years`), read before
+    // the people are taken to work on.
+    let book_years: Vec<f32> = {
+        let ww: &World = w;
+        ww.people.par_iter().map(|p| crate::world::playbook::years(ww, p, ww.year) as f32).collect()
+    };
     let (people, programs, schools) = (&mut w.people, &w.programs, &w.high_schools);
     let others_hurt = &w.training.others_hurt;
     let n_progs = programs.len();
@@ -596,11 +602,12 @@ pub(crate) fn monday(w: &mut World, d: Date) {
             // rusting or winning back his reading and technique.
             match tw {
                 Some(tw) if !tw.prep.none => {
-                    let (tier, years) = match p.stage {
-                        Stage::HighSchool | Stage::PrepSchool => (Tier::High, p.player.age.saturating_sub(14)),
-                        Stage::College => (Tier::College, crate::world::eligibility::years_on_team(p, frame.season)),
-                        _ => (Tier::Pro, crate::world::eligibility::years_on_team(p, frame.season)),
+                    let tier = match p.stage {
+                        Stage::HighSchool | Stage::PrepSchool => Tier::High,
+                        Stage::College => Tier::College,
+                        _ => Tier::Pro,
                     };
+                    let years = book_years[i] as f64;
                     use super::prep::Status;
                     let status = if out {
                         Status::Out
