@@ -93,7 +93,12 @@ pub fn words(w: &World) -> Vec<String> {
     // 13): under the House limit the roster limit is the only bound.
     let capped = !crate::world::ncaa::whole_roster_limit(prog, w.dates.season)
         && crate::world::ncaa::scholarship_rules(prog.division, w.dates.season, true).1.is_some();
-    if limit > 0 && capped {
+    if crate::world::ncaa::service_academy(prog) {
+        v.push(
+            "nobody here is on athletic aid, so no scholarship or roster limit counts our players; the squad is what we carry"
+                .into(),
+        );
+    } else if limit > 0 && capped {
         v.push(format!("our roster limit is {limit}, and we can add {signees} new signees"));
     } else if limit > 0 {
         v.push(format!("our roster limit is {limit}"));

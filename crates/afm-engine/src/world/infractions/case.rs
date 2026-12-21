@@ -277,6 +277,20 @@ fn strength(l: &Lead) -> f64 {
 
 /// The interviews: one more knower who can still be asked corroborates.
 const INTERVIEWS: f64 = 0.3;
+/// Tampering before the reasonable-person standard (item 15) is charged
+/// only on direct proof: the man who did it, a record or the school's own
+/// report. A transfer's, a rival's or a story's word that he was called
+/// early is circumstantial and counts half (proposed, not confirmed; the
+/// NCAA proposed the standard in 2025 because tampering was so seldom
+/// provable).
+const CIRCUMSTANTIAL: f64 = 0.5;
+
+fn circumstantial(w: &World, a: &Act, l: &Lead) -> bool {
+    matches!(a.rule, R::Tampering)
+        && !super::passed(w, Pending::ReasonablePerson, w.today)
+        && !matches!(l.channel, Channel::Office | Channel::Paper | Channel::Law | Channel::Enforcement)
+        && l.part != Some(Part::Did)
+}
 /// The reasonable-person standard (item 15): tampering charged on
 /// circumstantial evidence, half the doubt gone.
 const REASONABLE: f64 = 0.5;
@@ -483,10 +497,13 @@ fn intake(w: &mut World, n: usize) {
     // Investigators pull on the thread: the same man's other breaks at the
     // program that the body can still charge come in with it (a booster's
     // every payment inside the limit, as the old booster case took them).
-    let (by, today) = (a.by, w.today);
+    // A collective is many men: its thread is the staff member who set the
+    // deal up, not every deal it ever paid.
+    let (by, staff, today) = (a.by, a.staff, w.today);
     for (k, x) in w.infractions.acts.iter().enumerate() {
         let k = k as u32;
         if x.by == by
+            && (!matches!(by, Party::Collective(_)) || x.staff == staff)
             && x.at == Org::Program(j)
             && x.case.is_none()
             && !acts.contains(&k)
@@ -583,20 +600,31 @@ fn proven(w: &World, k: u32) -> bool {
 /// for tampering once it passed.
 pub(crate) fn sure(w: &World, k: u32) -> f64 {
     let a = &w.infractions.acts[k as usize];
-    let mut e: f64 = w
-        .infractions
-        .leads
-        .iter()
-        .filter(|l| l.act == k)
-        .map(strength)
-        .fold(0.0, |acc, s| 1.0 - (1.0 - acc) * (1.0 - s));
-    if e == 0.0 {
-        // Referred or found with no lead of its own: the case's channel.
-        e = 0.85;
+    let mut e = on_record(w, k);
+    // What a cover-up hid comes out with it: the record or the man that
+    // shows the lie shows what it was told to hide.
+    if let Some(c) = a.case {
+        for &x in &w.infractions.cases[c as usize].acts {
+            if w.infractions.acts[x as usize].covers == Some(k) {
+                let s = on_record(w, x);
+                e = 1.0 - (1.0 - e) * (1.0 - s);
+            }
+        }
     }
+    // Any other act with no lead of its own was pulled in on the thread (the
+    // same man's other breaks at the place): nothing on paper and nobody who
+    // came forward, so only the interviews below can prove it. The NCAA has
+    // no subpoena and charges only what someone with first-hand knowledge or
+    // a record backs (the 84% of 2025's Division I cases closed without
+    // allegations).
     match a.case.and_then(|c| super::yours::heard(w, c)) {
         Some(y) => e = super::yours::sure(w, y, k, e),
-        None if super::knowers::knowers(a).len() >= 2 => e += (1.0 - e) * INTERVIEWS,
+        // The men asked about tampering, other than the one who did it,
+        // can only say what they saw or heard: circumstantial too.
+        None if super::knowers::knowers(a).len() >= 2 => {
+            let half = matches!(a.rule, R::Tampering) && !super::passed(w, Pending::ReasonablePerson, w.today);
+            e += (1.0 - e) * INTERVIEWS * if half { CIRCUMSTANTIAL } else { 1.0 };
+        }
         None => {}
     }
     if matches!(a.rule, R::Tampering) && super::passed(w, Pending::ReasonablePerson, w.today) {
@@ -605,11 +633,41 @@ pub(crate) fn sure(w: &World, k: u32) -> f64 {
     e
 }
 
-/// Drops the acts that can't be proven from a case: they stay out, in no
-/// case. What is left.
+/// What the act's own leads prove, each lead by its strength, a
+/// circumstantial one at half.
+fn on_record(w: &World, k: u32) -> f64 {
+    let a = &w.infractions.acts[k as usize];
+    w.infractions
+        .leads
+        .iter()
+        .filter(|l| l.act == k)
+        .map(|l| strength(l) * if circumstantial(w, a, l) { CIRCUMSTANTIAL } else { 1.0 })
+        .fold(0.0, |acc, s| 1.0 - (1.0 - acc) * (1.0 - s))
+}
+
+/// Drops the acts that can't be proven from a case, and those its body no
+/// longer charges (the NCAA stopped its NIL recruiting cases with the
+/// February 2024 injunction, open ones too): they stay out, in no case.
+/// What is left.
 fn keep_proven(w: &mut World, c: u32) -> Vec<u32> {
     let acts = w.infractions.cases[c as usize].acts.clone();
-    let (keep, drop): (Vec<u32>, Vec<u32>) = acts.into_iter().partition(|&k| proven(w, k));
+    let today = w.today;
+    let (keep, drop): (Vec<u32>, Vec<u32>) = acts
+        .into_iter()
+        .partition(|&k| super::knowers::pursued(&w.infractions.acts[k as usize], today) && proven(w, k));
+    for k in drop {
+        w.infractions.acts[k as usize].case = None;
+    }
+    w.infractions.cases[c as usize].acts = keep.clone();
+    keep
+}
+
+/// Drops the acts its body no longer charges from a case. What is left.
+fn drop_stopped(w: &mut World, c: u32) -> Vec<u32> {
+    let acts = w.infractions.cases[c as usize].acts.clone();
+    let today = w.today;
+    let (keep, drop): (Vec<u32>, Vec<u32>) =
+        acts.into_iter().partition(|&k| super::knowers::pursued(&w.infractions.acts[k as usize], today));
     for k in drop {
         w.infractions.acts[k as usize].case = None;
     }
@@ -712,10 +770,21 @@ fn choose_path(w: &World, c: u32) -> Path {
 fn level(w: &World, k: u32, case: &[u32]) -> Weight {
     let a = &w.infractions.acts[k as usize];
     let r = book::rule(a.rule);
-    if !a.willful {
-        return r.weight;
+    if super::office::reinstatement(a) {
+        return Weight::Minor;
     }
     let up = factors_on(w, a, k, case);
+    if !a.willful {
+        // Inadvertent and no more than a minimal advantage is Level III
+        // (Bylaw 19.1.3); more than minimal (the money or a pattern) keeps
+        // the rule's own weight.
+        let more = up.iter().any(|f| matches!(f, book::Factor::Money | book::Factor::Pattern));
+        return match r.weight {
+            x if more => x,
+            Weight::Serious => Weight::Middle,
+            _ => Weight::Minor,
+        };
+    }
     let n = r.up.iter().filter(|&&f| f != book::Factor::Intent && up.contains(&f)).count();
     match r.weight {
         Weight::Minor if n >= 1 => Weight::Middle,
@@ -820,7 +889,13 @@ fn decide(w: &mut World, c: u32) {
         super::yours::cleared(w, c);
         return;
     }
-    let acts = w.infractions.cases[c as usize].acts.clone();
+    // A break its body stopped charging after the notice is dropped too
+    // (the NCAA's NIL recruiting cases at the February 2024 injunction).
+    let acts = drop_stopped(w, c);
+    if acts.is_empty() {
+        closed(w, c);
+        return;
+    }
     let process = book::process(today);
     let levels: Vec<(u32, Weight)> = acts.iter().map(|&k| (k, level(w, k, &acts))).collect();
     let serious = levels.iter().filter(|x| x.1 == Weight::Serious).count();
@@ -1191,6 +1266,27 @@ fn penalties(
         }
     }
     // The men still at the program sit out and repay.
+    v.extend(sit_out(w, j, levels));
+    // A booster or collective in it is cut off.
+    if acts.iter().any(|&k| {
+        matches!(w.infractions.acts[k as usize].by, Party::Booster(_) | Party::Donor(_) | Party::Collective(_))
+    }) {
+        v.push(Penalty::Disassociation);
+    }
+    if fines > 0.0
+        && let Some(d) = w.finance.college.get_mut(j)
+    {
+        d.now.l[fin::OTHER_COSTS] += fines as f32;
+    }
+    v
+}
+
+use crate::world::finance::college as fin;
+
+/// The men a case's acts name who are still at the program sit out and
+/// repay.
+fn sit_out(w: &mut World, j: usize, levels: &[(u32, Weight)]) -> Vec<Penalty> {
+    let mut v = Vec::new();
     for &(k, _) in levels {
         if let Some((id, games)) = player_sits(w, k)
             && let Some(i) = crate::world::folk::person(w, id)
@@ -1207,21 +1303,8 @@ fn penalties(
             v.push(Penalty::Ineligible { player: id, games, through });
         }
     }
-    // A booster or collective in it is cut off.
-    if acts.iter().any(|&k| {
-        matches!(w.infractions.acts[k as usize].by, Party::Booster(_) | Party::Donor(_) | Party::Collective(_))
-    }) {
-        v.push(Penalty::Disassociation);
-    }
-    if fines > 0.0
-        && let Some(d) = w.finance.college.get_mut(j)
-    {
-        d.now.l[fin::OTHER_COSTS] += fines as f32;
-    }
     v
 }
-
-use crate::world::finance::college as fin;
 
 /// A man's games out under the reinstatement guidelines (proposed, not
 /// confirmed): a bet on college games 30% of a season; money or benefits
@@ -1368,6 +1451,13 @@ fn letter(w: &mut World, c: u32) {
             d.now.l[fin::OTHER_COSTS] += fine as f32;
         }
     }
+    // A player's own break: the reinstatement staff holds him out.
+    let own: Vec<(u32, Weight)> = acts
+        .iter()
+        .filter(|&&k| super::office::reinstatement(&w.infractions.acts[k as usize]))
+        .map(|&k| (k, Weight::Minor))
+        .collect();
+    v.extend(sit_out(w, j, &own));
     {
         let s = steps_mut(w, c);
         s.stage = Stage::Decided;

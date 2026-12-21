@@ -1086,7 +1086,10 @@ pub(crate) fn c20_answer(w: &mut World, s: &mut Scene, code: u32) {
         role.name()
     );
     news(w, Level::Recruiting, text, Some(j));
-    if follows && w.people[i].cal.commit.is_none_or(|x| x.0 != j) {
+    if follows
+        && w.people[i].cal.commit.is_none_or(|x| x.0 != j)
+        && crate::world::recruiting::can_admit(&w.programs[j], &w.people[i])
+    {
         if !w.people[i].cal.offers.contains(&j) {
             w.people[i].cal.offers.push(j);
         }

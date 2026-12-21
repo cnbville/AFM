@@ -17,6 +17,16 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1128", date: "21 Dec", title: "Fast slow screens: read the people through a small scan table",
+    notes: [
+      "Home, the recruiting desks, the cap board, Find and squad needs open much faster, most of all on Macs with 8 GB of memory.",
+      "These screens no longer read every person in the world to answer one question.",
+      "The legacy strip, cap board and squad needs read about a tenth of what they did.",
+      "Home, the recruiting board, the portal desk and Find read about half.",
+      "Every number on every screen is the same as before.",
+    ],
+  },
+  {
     v: "0.2.1127", date: "21 Dec", title: "Stop heavy edges losing pressures and 2 more",
     notes: [
       "A room that just lost wants change. A new coach's fire about hating losing lifts it; the coach who went 2-10 gets less patience for the same speech.",

@@ -363,7 +363,7 @@ fn snaps(w: &mut World, t: TeamKey, stats: &GameStats, side: usize) {
     if let Some(i) = crate::world::storylines::pi(w, starter) {
         let p = &w.people[i];
         let young = match t {
-            TeamKey::College(_) => p.college_seasons == 0,
+            TeamKey::College(_) => crate::world::eligibility::years_done(w, p) == 0,
             TeamKey::Nfl(_) => p.pro.as_ref().is_some_and(|c| c.first_year == year),
             TeamKey::Hs(_) => p.class_of - year >= 3,
             TeamKey::Other(_) => false,
