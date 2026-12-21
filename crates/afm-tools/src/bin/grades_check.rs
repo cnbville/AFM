@@ -39,7 +39,41 @@ fn main() {
     terms(&w);
     rosters(&w);
     yearly(&w);
+    careers(&w);
     high_school(&w);
+}
+
+/// Falls each man has been ruled out of for grades over his college
+/// career (sanity gap from PR 1250: one man sat three), read from his
+/// notes: the spring check's final word, summer school's, and a first
+/// junior college fall sat after leaving for grades. What followed his
+/// first ruling: he stayed, left for a junior college or left football.
+fn careers(w: &World) {
+    let ruled = |n: &str| {
+        n.starts_with("Academically ineligible for the fall at")
+            || n.starts_with("Still short after summer school at")
+            || n.contains("He sits his first fall there")
+    };
+    let mut by = [0u32; 4];
+    let (mut juco, mut gone, mut men) = (0u32, 0u32, 0u32);
+    for p in w.people.iter().filter(|p| !p.path.is_empty()) {
+        men += 1;
+        let n = p.notes.iter().filter(|n| ruled(n)).count();
+        by[n.min(3)] += 1;
+        juco += p.notes.iter().filter(|n| n.contains("for grades and enrolled at")).count() as u32;
+        gone += p.notes.iter().filter(|n| n.contains("for grades and walked away from football")).count() as u32;
+    }
+    let sat: u32 = by[1..].iter().sum();
+    println!("\n## Falls ruled out for grades over a career ({men} men who reached college, still in the world)");
+    println!(
+        "none {}  once {}  twice {}  three or more {}  | of the {sat} ruled out: twice or more {:.1}%",
+        by[0],
+        by[1],
+        by[2],
+        by[3],
+        100.0 * (by[2] + by[3]) as f64 / sat.max(1) as f64
+    );
+    println!("left their school for grades: to a junior college {juco}, out of football {gone}");
 }
 
 /// Shares and means of a list.

@@ -1493,6 +1493,12 @@ pub struct CalendarLog {
     pub sit_out_transfers: u32,
     pub spring_ineligible: u32,
     pub fall_ineligible: u32,
+    /// Men out for the fall for grades who left their school for a junior
+    /// college, and those who left football (`grades::ruled_out`).
+    #[serde(default)]
+    pub grades_to_juco: u32,
+    #[serde(default)]
+    pub grades_left: u32,
     pub combine_invites: u32,
     pub all_star_invites: u32,
     /// College all-star invitations turned down (part C 5).

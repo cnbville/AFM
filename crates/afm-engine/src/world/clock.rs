@@ -515,6 +515,10 @@ fn dawn(w: &mut World, d: Date, y: &YearDates) {
         // sits for grades.
         let short = super::grades::summer(w);
         w.log.spring_ineligible += short;
+        // Who leaves for grades rather than sit again (`grades::ruled_out`).
+        let (juco, done) = super::grades::ruled_out(w);
+        w.log.grades_to_juco += juco;
+        w.log.grades_left += done;
         timed("college start", || college::start(w));
         college::lean_checkpoint(w, college::LeanCheck::FallCamp);
     }
