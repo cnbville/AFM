@@ -74,7 +74,7 @@ fn man(w: &World, p: &Person) -> Value {
         "pos": p.player.position.name(),
         "class": views::class_text(w, p),
         "stars": p.stars,
-        "role": p.last_role.map(views::role_words),
+        "role": afm_engine::world::eligibility::label_role(w, p).map(views::role_words),
         "school": p.college.map(|c| w.program_name(c).to_string()),
     })
 }

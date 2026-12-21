@@ -5364,6 +5364,27 @@ Why: a better route runner now gets more room against zone at every spot, and hi
 
 The leagues (`match_check`, 8,000 games on seed 1, main then the lane): NFL points 26.99 to 27.22 a team game (real 22.51), yards an attempt 7.58 to 7.65, completions 67.6% to 67.8%, picks 0.718 to 0.711; FBS points 27.09 to 27.15, yards an attempt 8.06 to 8.08; high school 23.59 to 23.64 and 7.61 to 7.65. Separation by depth holds (NFL 0-9 air yards 3.91 to 3.93, 10-19 2.67 to 2.70, 20+ 2.73 to 2.80). The read is even for the typical pair, so the league moves only through the spread between men. Most of the NFL's +0.22 is the route runner's read (+0.15 with the deep man's old speed read kept; the speed read alone moved -0.02). Likely why it lifts the league rather than cancels: the feed and the passer's reads go to the open man, so a better route runner's gain is thrown to more than a poorer one's loss (not traced). NFL points already run 20% over real on the test league; that is the scoring lane's, not this one's.
 
+## A heavy linebacker's turn in coverage is his body's (the heavy Mike hips lane, 2026-12-20)
+
+The gap (from the heavy Mike lane, PR 1254): a Mike 10 lb heavier cost his team 0.10 points a game like for like (his forty slowed by the real 0.044 s that heavier linebackers at the same draft slot run), real 0.01 (`docs/value-vs-real.md`, "Weight like for like").
+
+**Root cause.** A linebacker's weight was counted twice in coverage. His body already turns and runs later when he is heavier: his grip, his cut and his brake all read his weight (`game/roster.rs`, `accel`, `cut`; `body.rs`, `grip`), fit to the combine's 3-cone and shuttle by weight, as for every coverage man. On top of that `lb_hips` (L2, bug 307) added 0.1 s to his read in man and in zone for every 10 lb over the level's typical linebacker. A read delay is his eyes, not his hips: he played where the route was a beat ago all route long, so he trailed and gave up yards after the catch. It was sized when the book charged a throw to the nearest defender, before PR 1254. Corners, safeties and edges dropping into coverage never had it: their turn was already their body's alone.
+
+**The body alone is at least real.** Real linebackers at the same draft slot (nflverse combine 2005-2025, weight plus log pick and year, as `forty_weight.json`) run the 3-cone 0.041 s slower every 10 lb (band 0.019 to 0.062) and the shuttle 0.031 (0.017 to 0.045). The engine's heavier twin at the same ratings runs them 0.062 and 0.039 slower. So no extra turn cost is owed on top; the delay is gone (`game/scrimmage.rs`, `man_job` and the zone read).
+
+**Measured.** The Mike alone, on the typical NFL team in the West Coast Cover 3 4-3 (`fit_check` twin arms, 226 against 246 lb around his 236, 8,000 games an arm, seed 161), per 10 lb, before > after:
+
+| | Like for like (forty +0.044 s) | The engine's forty (+0.033 s) | Forty held |
+|---|---|---|---|
+| points allowed a game | +0.11 > +0.03 (real +0.01 ±0.03) | +0.13 > +0.03 | -0.05 > +0.02 (noise) |
+| team EPA a dropback | +0.007 > +0.000 | +0.009 > +0.002 | +0.004 > +0.004 |
+| catch rate on him | +1.0 > +0.3 pts (real +0.9, band +0.1 to +1.7) | +0.5 > +0.4 | +0.8 > +0.1 |
+| yards a target on him | +0.28 > +0.00 (real +0.11, band -0.02 to +0.23) | +0.30 > +0.07 | +0.28 > +0.04 |
+
+Noise: about ±0.05 points, ±0.004 EPA, ±0.4 pts of catches and ±0.08 yards a target per 10 lb. Every linebacker on every team (`ab_check lb_weight`, 225 / 237 / 249 lb, 4,000 games an arm, seed 1, pure), per 10 lb: at the NFL catch rate allowed +0.39 > +0.20 pts, yards a target +0.18 > +0.07, yards after the catch +0.14 > +0.04 (real +0.10), the team's EPA a dropback +0.012 > +0.008; at FBS the team's EPA a dropback +0.008 > +0.003 and yards a target +0.08 > +0.07; in high school +0.006 > +0.005. His blitzes (+1.2 pts a dropback per 10 lb), missed tackles and run stops did not move. The leagues (`match_check`, 4,000 games on seed 1, before > after): NFL points 24.74 > 24.84 a team game, completions 20.43 > 20.53; FBS points 25.16 > 25.26, completions 18.18 > 18.26, inside a game's noise.
+
+What is left: the catch rate on a heavier Mike rises about a third of real's +0.9 pts at the same slot, though his body changes direction more slowly than real's. Likely, not traced: the catch reads a coverage man's read far more than his feet, so a linebacker's change of direction barely moves the catches on him (a gap of its own). The value tables are measured again on the nightly run, since the games changed.
+
 ## Kick return blocks as a battle, traced (realism audit item 11, 2026-12-11)
 
 The ask: make the block in space on kick units a real battle, so kickoff returns spread as real ones do (nflverse 2025: 26.0 yards, sd 8.7, 13.6% under 20 yards, 4.2% of 40 or more, quantiles 16/19/22/25/29/33/38/56 at 5/10/25/50/75/90/95/99%), with FBS and high school checked. Two attempts, no fix landed, so the engine is unchanged. Every run is `match_check` on 1,000 games of seed 1 against main 42256fa on the same games; the trial code, its knobs and every run's output are in the project folder at `afm/kick-return-blocks/`.
@@ -5793,6 +5814,38 @@ The separation rows before this lane are main's own read (the defender nearest t
 **What is left.** Wide receivers are still about 0.65 yards too open, almost all of it on short throws against zone (0-5 air yards about 5.3 yards, real about 3.3), where the underneath zone defender is about 5 yards from the receiver when the ball is thrown (`GAPS.md`, "Receivers are open by a yard too much on short throws"). A corner's speed is still worth about 6.5 times real: his targets fall with his speed (-0.31 a game for 0.2 s), likely the passer's window reading his true closing speed, not traced. Sizes proposed, not confirmed.
 
 **What else it touches.** The same engine runs at every level, so receivers' and corners' lines move a little, CPOE and YAC over expected read the refitted models (the Data section, the stat book, the tape's throw rows and growth from results' throw evidence, `expected_completion_at`), and the value tables measure again on the nightly run.
+
+## Sacks through a block (the top rushers' sack seasons, 2026-12-20)
+
+On main the NFL test league's best sack season a year was 37.6 (real 19.4) and the 10th best 19.0 (12.0), with 8.7 men a year at 20 or more (real 0.2) and a team's sack leader holding 37% of its sacks (real 25%). The league's total sat at real (2.41 a team game), but edges had 1.55 (ends and edges listed as linebackers 1.27) and everyone else less than real. Measured on `match_check nfl 2720 1` with `AFM_DEFENDERS=17` and `AFM_BLITZ=1`, and a scratch trace of every sack (who, his body, free or still on his block, his move, how near the passer he was against his reach); sizes proposed, not confirmed.
+
+**The cause.** A rusher still on his block can drag the passer down once he is past the blocker's shoulder (w above 0.45 of the rep's way to the shed), and he did it with all of a free man's reach: 1.2 yards, his finish and an edge's long-armed stab, whatever the rep. That mattered little while a won rep went at the passer at the pocket's give from 4 yards away: on 2026-11-25 12% of edges' sacks came through a block. The race up the arc (lane D1, 2026-12-10) carries a winning pair to a landmark just behind the passer's shoulder, so the same reach now reached him on most won reps: 39% of edges' sacks came through a block, 48% of the 15 best rushers' and 64% of edges over 295 lb, half of those only on the stab (read by his weight up to three times). The best rushers win the most reps, so the excess went to them. Taking the stab away alone moved the best season a year only to 30.2, and a flatter rep curve for the pass rush (`BLOCK_BEND` 12) moved the bottom of the ladder little: the reach was the cause.
+
+**The fix** (`game/scrimmage.rs`, `sack_check`, `THROUGH_W`, `through_reach`). A man through his block reaches only as far as he has won it: nothing at the shoulder (w 0.45), all of his reach at the shed (w 1), in a straight line between, the blocker's hands still on him taking the rest. 11% of edges' sacks now come through a block. A square root (more reach early in the win) gave 17% and nearly the same ladder.
+
+**Results** (NFL test league, 2,720 games on seed 1, ten seasons of 17 games with the same men and nobody hurt; FBS and high school test leagues 3,000 games, seasons of 13, 32 teams, so their nth best is among 32 teams, not FBS's 134):
+
+| | main | this lane | real |
+|---|---|---|---|
+| NFL sacks: the nth best a year (1, 2, 3, 5, 10) | 37.6, 30.3, 27.5, 24.1, 19.0 | 26.9, 23.3, 20.9, 17.2, 14.1 | 19.4, 16.5, 15.8, 14.5, 12.0 |
+| NFL sacks: the nth best a year (25, 50, 100, 200) | 12.7, 7.8, 4.0, 1.2 | 9.8, 6.6, 3.4, 1.1 | 9.0, 6.6, 4.2, 2.0 |
+| NFL men a year with 10, 12, 15, 20 sacks | 37.0, 28.1, 17.9, 8.7 | 25.0, 16.3, 8.3, 2.8 | 19.2, 9.8, 3.8, 0.2 |
+| NFL a team's sack leader: share, count | 0.371, 15.0 | 0.346, 11.4 | 0.253, 10.3 |
+| NFL sacks a team game: edges, tackles, linebackers | 1.55, 0.48, 0.28 | 1.17, 0.45, 0.25 | 1.27, 0.52, 0.36 |
+| NFL sacks a team game, all | 2.41 | 1.97 | 2.41 |
+| NFL sacked: four-man rushes, five, blitzes | 5.4%, 9.6%, 11.7% | 4.2%, 8.1%, 10.3% | 6.0%, 8.1%, 8.3% |
+| NFL points a team game | 25.06 | 25.71 | 22.51 |
+| FBS sacks: the best, 2nd, 3rd, 5th, 10th a year | 22.2, 19.3, 17.9, 14.7, 11.9 | 19.3, 16.2, 14.2, 12.6, 10.3 | (FBS's 134 teams) 15.8, 15.5, 14.2, 12.2, 10.8 |
+| FBS sacks a team game; points | 2.30; 25.62 | 2.06; 25.79 | 2.09 (ESPN's boxes), 2.00 (cfbfastR); 27.0 |
+| High school sacks: the best a year; a team game; points | 24.9; 2.07; 22.88 | 19.9; 1.89; 23.15 | 25.9 points (MaxPreps) |
+
+Over main with the throwaway lane (PR 1271, which reads the sack coming and throws it away), on the same games: NFL sacks the nth best a year 25.1, 21.6, 20.0, 17.2, 13.7 (1, 2, 3, 5, 10) and 9.4, 6.0, 3.2, 1.0 (25, 50, 100, 200); men a year with 10, 12, 15, 20 sacks 22.4, 13.7, 7.7, 2.4; a team's sack leader 0.341, 10.8; sacks a team game 1.89 (line 1.55, linebackers 0.27, backs 0.07); points 25.70. FBS sacks a team game 1.99, the best a year 17.4 and the 10th 10.2; points 25.78.
+
+The freak check (`freak_check 10 86-89`, four NFL test leagues of ten seasons with a 6-0, 240 lb edge of top Strength, Agility and Finesse Rush): edges' sacks a defense snap 1.27% to 0.96% (real 0.94%), the top 1% of edge sack seasons 34.0 to 27.0 (real 17.5) and the median 6.5 to 5.0 (4.0), seasons of 20 or more 99 to 44 a 1,000 (real 2). The freak still rushes with the best: his best season in the top 0.1% to 5.0% of edge seasons in every league (0.1% to 6.3% on main). Nothing is capped.
+
+**What is left.** The top of the NFL ladder is still over real (26.9 against 19.4 for the best season a year), while edges' sacks a team game are now a little under real: what is left there is the spread between men, not the reach (`GAPS.md`, "The best NFL sack seasons run over real"). The league's sacks are now under real at the NFL (1.97 a team game, 1.89 with the throwaways; the excess through a block had filled the gap), and what is missing is everyone else's: tackles, linebackers' and backs' blitzes that get home (linebackers sacked 2.8 times a 100 rushes, real 5.0 a 100 blitzes) and the late sack of a passer who holds the ball (four-man rushes have the ball out at 2.39 s, real 2.75; `GAPS.md`, "NFL sacks", "The four-man rush", "Sacks and tackles for loss a team game are short"). The world's NFL clubs have slower passers than the test league's and took more sacks on main, so read them at the next world measure. FBS is now at real.
+
+**What else it touches.** Every level and league, every game the world plays: passers' sack lines, the edges' and tackles' sack ladders and awards that read them, linemen's sacks allowed, and the strip sacks that come with sacks. The value tables are measured again by the nightly check; the call table, the roster lean's weights and the fit scores are not rebuilt.
 
 ## Debug tools
 - `cargo run --release --bin tendency_check -- nfl|fbs|fcs|small|hs [games per arm] [seed] [spread|ends|fit|orders|levels|all|drift|centers] [keys]`: the tendency proofs; `drift` shows which tendency moves the league average (a comma list of keys runs one arm with those at the spread).

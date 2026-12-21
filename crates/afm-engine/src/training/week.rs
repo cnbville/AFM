@@ -598,8 +598,8 @@ pub(crate) fn monday(w: &mut World, d: Date) {
                 Some(tw) if !tw.prep.none => {
                     let (tier, years) = match p.stage {
                         Stage::HighSchool | Stage::PrepSchool => (Tier::High, p.player.age.saturating_sub(14)),
-                        Stage::College => (Tier::College, p.college_seasons),
-                        _ => (Tier::Pro, p.pro.as_ref().map_or(0, |c| c.seasons.len() as u32)),
+                        Stage::College => (Tier::College, crate::world::eligibility::years_on_team(p, frame.season)),
+                        _ => (Tier::Pro, crate::world::eligibility::years_on_team(p, frame.season)),
                     };
                     use super::prep::Status;
                     let status = if out {

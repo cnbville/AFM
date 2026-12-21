@@ -4134,6 +4134,7 @@ pub(crate) fn settle_eligibility(w: &mut World) {
         // gained a year (the NCAA's blanket waiver for fall athletes).
         if season == el::COVID_SEASON {
             p.cal.count_pending = false;
+            el::settle_covid_year(p);
             if !p.roads.covid {
                 p.roads.covid = true;
                 p.roads.clock_bonus = p.roads.clock_bonus.saturating_add(1);
