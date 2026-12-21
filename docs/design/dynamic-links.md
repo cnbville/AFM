@@ -44,7 +44,7 @@ How it started, in Cain's words:
 | 7 | Big man who moves | Weight, acceleration, agility, judged among linemen | Pass sets against speed, pulling and reaching the second level; on defense, shooting gaps and splitting double teams | Tristan Wirfs: 4.85 at 320 lb; Aaron Donald: 4.68 at 285 lb |
 | 8 | Anchor | Weight, strength, balance | The bull rush and double teams, on both sides; short-yardage push | A 340 lb nose tackle |
 | 9 | Get-off | Acceleration, jumping power | The first step off the snap | Scouts time the 10-yard split and the broad jump |
-| 10 | Bend | Flexibility, balance, speed | Dipping under the tackle's hands around the corner without slowing; a tight turn at speed | Von Miller |
+| 10 | Bend | Flexibility, balance, speed (speed for his size: his forty at his position's mean weight, since the heavy edges lane, 2026-12-20) | Dipping under the tackle's hands around the corner without slowing; a tight turn at speed | Von Miller |
 | 11 | Lungs | Stamina, recovery | Staying fresh late in drives and games, fewer breaks, the fourth quarter | Every-down players |
 | 12 | Pocket frame | A quarterback's height, weight, hand size | Seeing over the line, fewer batted passes, shrugging off arm tackles in the pocket | Ben Roethlisberger, Josh Allen |
 

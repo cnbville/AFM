@@ -1334,9 +1334,7 @@ fn drafted(w: &World, me: TeamRef) -> Vec<(i32, u32, u32, usize, usize)> {
     if !matches!(me, TeamRef::College(_) | TeamRef::Nfl(_)) {
         return Vec::new();
     }
-    w.people
-        .iter()
-        .enumerate()
+    w.people_where(|r| r.has(afm_engine::world::scan::Row::DRAFTED))
         .filter_map(|(k, x)| {
             let d = x.pro.as_ref()?.draft?;
             let mine = match me {

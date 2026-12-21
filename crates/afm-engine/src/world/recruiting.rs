@@ -11392,6 +11392,13 @@ thread_local! {
 /// world leaves the outer one's value in place.
 pub struct NilKept<'a> {
     owner: bool,
+    /// A screen's hold keeps every program's paid line and bids too
+    /// (`PaidScope`) for the whole screen, not one recruit's read: the
+    /// recruiting board and Find priced each man's rival offers by reading
+    /// every rival's class plan again for each man (Cain's long loading
+    /// screens, 2026-12-21). The same values: the world can't change while
+    /// it is open.
+    _paid: Option<PaidScope<'a>>,
     _world: std::marker::PhantomData<&'a World>,
     // Stays on the thread that made it: the value is that thread's.
     _here: std::marker::PhantomData<*const ()>,
@@ -11423,7 +11430,8 @@ impl<'a> NilKept<'a> {
                 true
             }
         });
-        NilKept { owner, _world: std::marker::PhantomData, _here: std::marker::PhantomData }
+        let _paid = screen.then(|| PaidScope::open(w));
+        NilKept { owner, _paid, _world: std::marker::PhantomData, _here: std::marker::PhantomData }
     }
 }
 
@@ -11446,6 +11454,23 @@ pub(crate) fn screen_read(w: &World) -> bool {
 /// list's order: from the kept lists under a screen's hold, else a walk of
 /// everyone. The same men either way.
 pub(crate) fn college_men(w: &World, programs: &[usize]) -> Vec<usize> {
+    if super::scan::in_use() {
+        // The scan table's rows (`World::people_where`): the same men, in
+        // the people list's order, without reading each one.
+        let mut on = vec![false; w.programs.len()];
+        for &j in programs {
+            on[j] = true;
+        }
+        return w
+            .people_where(|r| {
+                r.stage == Stage::College && r.college().is_some_and(|j| on.get(j).copied().unwrap_or(false))
+            })
+            .filter(|(_, p)| {
+                p.stage == Stage::College && p.college.is_some_and(|j| on.get(j).copied().unwrap_or(false))
+            })
+            .map(|(i, _)| i)
+            .collect();
+    }
     if screen_read(w) {
         let kept = w.kept_college(programs);
         #[cfg(test)]
@@ -11492,7 +11517,9 @@ pub(crate) fn nil_medians(w: &World) -> Medians {
             m
         }
         Some((a, screen, None)) if a == at => {
-            let m = if screen { screen_medians(w) } else { fresh_medians(w) };
+            // With the scan table on, the fresh walk reads only the rows'
+            // starters: the same men as the kept lists give, fewer read.
+            let m = if screen && !super::scan::in_use() { screen_medians(w) } else { fresh_medians(w) };
             KEPT.with(|k| k.set(Some((at, screen, Some(m)))));
             m
         }
@@ -11518,7 +11545,7 @@ fn screen_medians(w: &World) -> Medians {
 
 /// [`nil_medians`] worked out from the people: one walk over everyone.
 pub(crate) fn fresh_medians(w: &World) -> Medians {
-    medians_of(w, w.people.iter())
+    medians_of(w, w.people_where(|r| r.starter_who_played()).map(|(_, p)| p))
 }
 
 /// [`nil_medians`] from `men` (everyone, or everyone at the college stage).
@@ -11552,8 +11579,8 @@ fn medians_of<'a>(w: &World, men: impl Iterator<Item = &'a Person>) -> Medians {
 /// as a star (2026-11-17, Cain "yes" to 2a). FCS and below read their own
 /// division as it is (no lift).
 pub(crate) fn bid_lifts(w: &World) -> super::nil_bid::Lifts {
-    if !screen_read(w) {
-        return lifts_of(w, w.people.iter());
+    if !screen_read(w) || super::scan::in_use() {
+        return lifts_of(w, w.people_where(|r| r.starter_who_played()).map(|(_, p)| p));
     }
     // A screen's read: only the FBS programs' college players, the men
     // the walk's test takes, in its order.
@@ -13455,9 +13482,7 @@ pub(crate) fn class_outlook(w: &World, j: usize) -> ClassOutlook {
     let read = RosterRead::today(w, sign_year);
     let prog = &w.programs[j];
     let signed: Vec<usize> = w
-        .people
-        .iter()
-        .enumerate()
+        .people_where(|r| super::scan::Row::is(r.signed, j))
         .filter(|(_, p)| signed_ahead(p).is_some_and(|s| s.program == j))
         .map(|(i, _)| i)
         .collect();

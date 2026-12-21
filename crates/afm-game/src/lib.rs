@@ -117,6 +117,22 @@ pub struct Game {
 
 pub type Reply = Result<Value, String>;
 
+/// The commands after which the people's scan table is built at once
+/// (`Game::call`): a world opened or a career started, while its people
+/// are still in memory. After days play it is brought up to date too.
+const TABLE_FRESH: &[&str] = &[
+    "open_world",
+    "load",
+    "import_world",
+    "download_world",
+    "build_world",
+    "build_world_file",
+    "start_career",
+    "start_career_seat",
+    "sandbox_jump",
+    "play_on",
+];
+
 impl Game {
     pub fn new(home: PathBuf) -> Game {
         for d in ["worlds", "saves", "bugs"] {
@@ -183,7 +199,25 @@ impl Game {
         if autosave::plays_days(cmd) {
             live_talk::mind::player::wakes(self);
         }
+        // Screens and your own moves read the people through the scan table
+        // (`world/scan.rs`; Cain's long loading screens, 2026-12-21): a
+        // walk that asks one field of everyone reads the small rows and only
+        // the men they let through. Commands that play time or build a world
+        // walk as the world does, so their own changes never rebuild the
+        // table between two walks. A speed switch: every walk finds the same
+        // men either way.
+        let table = (!big::TIME.contains(&cmd)).then(afm_engine::world::scan::Use::on);
         let mut r = self.run(cmd, args);
+        // After the days play or a world opens, the table is brought up to
+        // date while the people are still in memory, so the next screen
+        // reads only the rows. What follows the command (the guided week,
+        // the talks' boxes, the forecasts) reads the table too.
+        if (autosave::plays_days(cmd) || TABLE_FRESH.contains(&cmd))
+            && let Some(w) = self.world.as_ref()
+        {
+            w.people.scan();
+        }
+        let _scan = table.unwrap_or_else(afm_engine::world::scan::Use::on);
         // The lines a screen showed you are heard: the same moment keeps
         // its words all day, and the next game day reaches for new ones
         // (minor bug 314).
