@@ -1577,8 +1577,12 @@ fn your_eye_catches_the_men_around_him_less_often_than_him() {
             tries[m.near as usize] += m.cues.len();
         }
     }
+    // Each catch counts at how near he was on the snap it came from (its
+    // key): the same man can be the man faced on one snap and the field on
+    // the next.
     for c in catches.iter().filter(|c| c.id != on && c.key != 0) {
         let k = (s.snaps.iter())
+            .filter(|sn| session::snap_key(&w, &s, sn) == c.key)
             .find_map(|sn| {
                 sn.around.iter().find(|m| m.id == c.id && m.cues.iter().any(|a| a.index() == c.attr as usize))
             })
