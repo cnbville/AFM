@@ -250,15 +250,18 @@ fn rules(w: &World, id: u32) -> String {
     out.join("\n")
 }
 
-/// The game's lines before your first typed line: how the talk began.
+/// The game's lines before your first typed line: how the talk began,
+/// after who asked for it when he did (`Scene::his_ask`): the scene's
+/// narration says "He asked", which reads as the coach in his picture.
 fn opening(s: &Scene, first_typed: usize) -> Vec<String> {
-    s.lines[..first_typed.min(s.lines.len())]
-        .iter()
-        .map(|l| match l.by {
+    let asked = s.his_ask.then(|| "[You asked the coach for this meeting. He didn't call you in.]".to_string());
+    asked
+        .into_iter()
+        .chain(s.lines[..first_typed.min(s.lines.len())].iter().map(|l| match l.by {
             0 => format!("[{}]", folk::plain(&l.text)),
             1 => format!("Coach: {}", folk::plain(&l.text)),
             _ => format!("You: {}", folk::plain(&l.text)),
-        })
+        }))
         .collect()
 }
 

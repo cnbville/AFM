@@ -8,6 +8,15 @@ use crate::world::seat::{Job, You};
 use crate::world::staff::{Scope, carousel};
 use crate::world::{World, WorldOptions};
 
+/// A bar of 3 a season under it: the review reads the season against the
+/// program's or club's bar (lane PB2), so the bad season is booked as heat.
+fn bar_of(books: &mut Vec<crate::world::bar::Book>, id: usize) {
+    if books.len() <= id {
+        books.resize(id + 1, Default::default());
+    }
+    books[id].bar = Some(3.0);
+}
+
 fn you() -> You {
     let teaching = vec![12.0; crate::world::coach::GROUP_COUNT];
     serde_json::from_value(serde_json::json!({
@@ -53,18 +62,31 @@ fn both_ways(make: impl Fn() -> (World, usize), scope: Scope) {
 
 #[test]
 fn an_nfl_owner_would_fire_you_but_the_override_keeps_you() {
-    // Four seasons in, two without a win, an impatient owner: the firing
-    // chance is 0.9 (this seed's roll fires).
+    // Four seasons in, a 2-15 season a club's bar of 3 above, two without a
+    // win, an impatient owner (this seed's roll fires).
     both_ways(
         || {
             let mut w = tiny();
             let t = (0..w.clubs.len()).find(|&t| crate::world::franchise::active(t, w.year)).unwrap();
             let c = w.start_career(&you(), Job::Nfl(t), 7);
             let year = w.year;
-            w.coaches[c].job.as_mut().unwrap().since = year - 4;
+            let j = w.coaches[c].job.as_mut().unwrap();
+            j.since = year - 4;
+            j.first = year - 3;
             w.coaches[c].recent = vec![-0.4, -0.4];
             w.nfl[t].win_share = vec![0.0, 0.0];
             w.clubs[t].office.owner.patience = 0.0;
+            w.nfl_seasons.push(crate::world::nfl_year::NflTeamSeason {
+                year,
+                team: t,
+                wins: 2,
+                losses: 15,
+                ties: 0,
+                coach: Some(c),
+                round: 0,
+                division_title: false,
+            });
+            bar_of(&mut w.bars.nfl, t);
             assert_eq!(w.coaches[c].job.unwrap().employer, Employer::Nfl(t));
             (w, c)
         },
@@ -74,8 +96,8 @@ fn an_nfl_owner_would_fire_you_but_the_override_keeps_you() {
 
 #[test]
 fn a_college_that_lets_your_deal_run_out_keeps_you_under_the_override() {
-    // Six seasons in, two bad ones and a deal that ends this year: not
-    // retained, if the AD doesn't fire him first.
+    // Six seasons in, a 2-10 season under the program's bar and a deal that
+    // ends this year: not retained, if the AD doesn't fire him first.
     both_ways(
         || {
             let mut w = tiny();
@@ -84,12 +106,16 @@ fn a_college_that_lets_your_deal_run_out_keeps_you_under_the_override() {
                 .unwrap();
             let c = w.start_career(&you(), Job::College(p), 7);
             let year = w.year;
-            w.coaches[c].job.as_mut().unwrap().since = year - 6;
+            let j = w.coaches[c].job.as_mut().unwrap();
+            j.since = year - 6;
+            j.first = year - 5;
             w.coaches[c].recent = vec![-0.5, -0.5];
             w.coaches[c].prove_it = None;
             if let Some(k) = w.coaches[c].contract.as_mut() {
                 k.through = year;
             }
+            w.programs[p].seasons.push(super::program_heat::season(year, 2, 10, c, Default::default()));
+            bar_of(&mut w.bars.college, p);
             (w, c)
         },
         Scope::College,
