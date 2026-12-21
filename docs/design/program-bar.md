@@ -1,6 +1,6 @@
 # The program's bar and the hot seat
 
-Design, 2026-12-10. Cain agreed to the four questions and the lane order on 2026-12-20 ("agreed"). PB0 (the measure) built 2026-12-20; the rest not built. Every size here is proposed, not confirmed.
+Design, 2026-12-10. Cain agreed to the four questions and the lane order on 2026-12-20 ("agreed"). PB0 (the measure) and PB1 (the bar) built 2026-12-20, PB2 (goodwill, heat and the firing read) 2026-12-21; the rest not built. Every size here is proposed, not confirmed.
 
 ## Where it comes from
 
@@ -283,7 +283,7 @@ Each in its own fresh thread, in this order:
 |---|---|
 | PB0 | `bar_check`: the ladder's shares by level and era from a world's results, the bar replayed on real paths (the scripts here) and the world's firing tables beside `coach_firings.json` |
 | PB1 | Built 2026-12-20. The bar: one store per program, club and school; the ladder by level and era from the rule book (the 24-team playoff in 2027, the end of the power title games); moving 40/20; the means drift; replayed through the 30 years of history so 2026 starts with lived bars |
-| PB2 | Goodwill, heat and the firing read at every level, the roster read both ways and progress in years 1-3; replaces the core of `college_review`, `nfl_firing` and `hs_review` |
+| PB2 | Built 2026-12-21. Goodwill, heat and the firing read at every level, the roster read both ways and progress in years 1-3; replaces the core of `college_review`, `nfl_firing` and `hs_review` |
 | PB3 | What you see and what it pays: the boss's preseason goals with their reason, the press and stories, donors and recruits reading the heat, rewards on the bar |
 | PB4 | In season: the hot seat reads the pace against the bar and the bank |
 | PB5 | Coordinators and position coaches judged on their own side (the offer bar lane it waited on merged 2026-12-10) |

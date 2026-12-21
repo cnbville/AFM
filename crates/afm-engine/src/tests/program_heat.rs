@@ -1,0 +1,107 @@
+//! The program's bar lane PB2: goodwill, heat and the firing read.
+
+use crate::world::bar::{self, Rung};
+use crate::world::data::Division;
+use crate::world::program::{Post, ProgramSeason};
+use crate::world::staff::review::{self, Read};
+use crate::world::{World, WorldOptions};
+
+fn season(year: i32, wins: u32, losses: u32, coach: usize, post: Post) -> ProgramSeason {
+    ProgramSeason {
+        year,
+        wins,
+        losses,
+        conference_title: false,
+        national_title: false,
+        coach: Some(coach),
+        strength: 0.0,
+        totals: Default::default(),
+        conference_won: None,
+        conference: None,
+        division: Some(Division::FBS),
+        points: [0, 0],
+        share: None,
+        vacated: 0,
+        post,
+    }
+}
+
+#[test]
+fn the_bank_pays_a_shortfall_first_and_keeps_two_thirds_a_year() {
+    // Under the bar: the bank covers what it can, the rest is heat.
+    let (heat, bank) = bar::judged(3.0, 1.0, 1.5);
+    assert!((heat - 0.5).abs() < 1e-12 && bank.abs() < 1e-12, "{heat} {bank}");
+    // Over it: no heat, and the bank keeps two thirds and adds the gap.
+    let (heat, bank) = bar::judged(2.0, 0.6, 3.0);
+    assert_eq!(heat, 0.0);
+    assert!((bank - (0.4 + 1.0)).abs() < 1e-12, "{bank}");
+}
+
+#[test]
+fn each_coach_banks_his_own_run_and_a_new_coach_starts_empty() {
+    let mut w = World::empty(WorldOptions { scale: 0.004, ..Default::default() });
+    let fbs: Vec<usize> = (0..w.programs.len()).filter(|&p| w.programs[p].division == Division::FBS).collect();
+    let p = fbs[0];
+    // Coach 1 wins big three seasons running, then coach 2 takes over.
+    for (year, coach, wins) in [(2020, 1, 6), (2021, 1, 11), (2022, 1, 11), (2023, 2, 4)] {
+        for (k, &q) in fbs.iter().enumerate() {
+            let s = if q == p {
+                season(year, wins, 12 - wins, coach, Post { bowl: wins >= 6, ..Default::default() })
+            } else {
+                season(year, 4 + (k as u32 % 5), 8 - (k as u32 % 5), 100 + k, Post::default())
+            };
+            w.programs[q].seasons.push(s);
+        }
+        bar::book_college(&mut w, year);
+    }
+    let book = &w.bars.college[p];
+    let m = |y: i32| *book.seasons.iter().find(|m| m.year == y).unwrap();
+    // The first season set the bar: no heat, no bank.
+    assert_eq!(m(2020).heat, None);
+    assert!(m(2021).bank > 0.0 && m(2022).bank > m(2021).bank * 0.5);
+    // Coach 1's bank stood before 2023; coach 2 starts with none.
+    assert!((book.standing(1, 2023).bank - f64::from(m(2022).bank)).abs() < 1e-6);
+    assert_eq!(book.standing(2, 2023).bank, 0.0);
+    // Coach 2's 4-8 under the bar is all heat.
+    let h = f64::from(m(2023).heat.unwrap());
+    let bar = f64::from(m(2023).bar.unwrap());
+    assert!((h - (bar - f64::from(m(2023).mark))).abs() < 1e-5, "{h} {bar}");
+    // The season not yet booked reads today's bar and the last season's bank.
+    assert_eq!(book.standing(2, 2024).bar, book.bar.map(f64::from));
+    assert!((book.standing(2, 2024).bank - f64::from(m(2023).bank)).abs() < 1e-6);
+}
+
+#[test]
+fn a_season_is_bowl_eligible_at_the_review() {
+    let six = season(2025, 6, 6, 1, Post::default());
+    assert!(review::reached_college_so_far(&six).contains(&Rung::Bowl));
+    let five = season(2025, 5, 7, 1, Post::default());
+    assert!(!review::reached_college_so_far(&five).contains(&Rung::Bowl));
+}
+
+#[test]
+fn the_firing_read_follows_the_real_fit() {
+    let base = Read { season_no: 4, ..Read::default() };
+    // No heat, nothing else: the fit's intercept.
+    let p0 = base.chance(0.0);
+    assert!((p0 - 1.0 / (1.0 + (-review::INTERCEPT).exp())).abs() < 1e-12);
+    let hot = Read { read: 1.0, ..base };
+    let hotter = Read { read: 2.0, ..base };
+    assert!(hot.chance(0.0) > 3.0 * p0);
+    // Heat past a rung adds little.
+    assert!(hotter.chance(0.0) - hot.chance(0.0) < 0.5 * (hot.chance(0.0) - p0));
+    // A first season is all but safe, a second about half as exposed.
+    assert!(Read { season_no: 1, ..hot }.chance(0.0) < 0.15 * hot.chance(0.0));
+    let second = Read { season_no: 2, ..hot }.chance(0.0);
+    assert!(second < 0.55 * hot.chance(0.0) && second > 0.25 * hot.chance(0.0));
+    // A new owner gives no first-season grace.
+    assert!((Read { season_no: 1, fresh: 1.0, ..hot }.chance(0.0) - hot.chance(0.0)).abs() < 1e-12);
+    // Titles here, a ranked win and the rival game shield him.
+    assert!(Read { legacy: 1.0, ..hot }.chance(0.0) < 0.35 * hot.chance(0.0));
+    assert!(Read { beat_ranked: true, ..hot }.chance(0.0) < hot.chance(0.0));
+    assert!(Read { rival: Some(true), ..hot }.chance(0.0) < hot.chance(0.0));
+    // Progress counts in his first three seasons only.
+    let early = Read { season_no: 3, gain: 0.3, seen: 1.0, ..hot };
+    assert!(early.chance(0.0) < Read { season_no: 3, ..hot }.chance(0.0));
+    assert_eq!(Read { gain: 0.3, seen: 1.0, ..hot }.chance(0.0), hot.chance(0.0));
+}

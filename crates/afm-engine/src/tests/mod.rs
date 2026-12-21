@@ -188,6 +188,7 @@ mod private_talk;
 mod pro_role;
 mod program_bar;
 mod program_family;
+mod program_heat;
 mod progression;
 mod promise_heard;
 mod promise_lines;
