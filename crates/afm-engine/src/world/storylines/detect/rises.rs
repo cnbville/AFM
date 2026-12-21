@@ -442,7 +442,7 @@ pub(crate) fn college(w: &mut World) {
             if r.rank <= band(r.pos, COLLEGE_WALK_ON) {
                 opens.push((K::WalkOnStar, *r));
             }
-        } else if p.college_seasons == 0 {
+        } else if crate::world::eligibility::years_done(w, p) == 0 {
             if r.rank <= band(r.pos, COLLEGE_FRESHMAN) {
                 opens.push((K::FreshmanStar, *r));
             }

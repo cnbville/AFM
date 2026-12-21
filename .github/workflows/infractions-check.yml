@@ -1,0 +1,61 @@
+name: Infractions check
+# The infractions world measure (lane IF9, docs/design/infractions.md, "The
+# measure"): one world on the stand-in with its history, read by
+# `infractions_check world` beside the real counts in
+# data/real-world/infractions.json, with Division I football at the NCAA
+# year by year. A full-size world (scale 1.0) of 16 years takes about 2 to 3
+# hours on one machine; a thread's container restarts too often to hold it.
+# It runs by hand (Actions, Infractions check, Run workflow), or on a push to
+# any branch but main that changes .github/infractions-check/run.txt (one
+# line: scale, years of history and seed, split by spaces). The read is in
+# the run's summary and log; the rows (acts, leads, cases) in its artifact.
+on:
+  workflow_dispatch:
+    inputs:
+      scale:
+        description: "World scale"
+        default: "1.0"
+      years:
+        description: "Years of history"
+        default: "16"
+      seed:
+        description: "Seed (a new one: see the seeds taken in project memory)"
+        default: "691"
+  push:
+    branches-ignore: [main]
+    paths: [".github/infractions-check/run.txt"]
+jobs:
+  world:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make room
+        run: .github/scripts/make-room.sh
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Compile
+        run: cargo build --release --bin infractions_check
+      - name: The world
+        env:
+          IN_SCALE: ${{ inputs.scale }}
+          IN_YEARS: ${{ inputs.years }}
+          IN_SEED: ${{ inputs.seed }}
+        run: |
+          if [ -n "$IN_SEED" ]; then
+            set -- "$IN_SCALE" "$IN_YEARS" "$IN_SEED"
+          else
+            set -- $(head -n 1 .github/infractions-check/run.txt)
+          fi
+          echo "scale $1, $2 years, seed $3"
+          mkdir -p rows
+          AFM_ROWS=rows ./target/release/infractions_check world new "$1" "$2" "$3" 2>&1 | tee infractions-check.txt
+          { echo '```'; cat infractions-check.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: infractions-check
+          path: |
+            infractions-check.txt
+            rows/
+          retention-days: 14

@@ -1258,7 +1258,15 @@ pub fn seed(w: &mut World, j: usize) {
     let today = w.today;
     let next = rec::next_class(w);
     let mut found: Vec<(u8, u8, Date, u32)> = Vec::new();
-    for p in w.people.iter() {
+    // A recruit of the class signing next or younger, signed, committed or
+    // offered here (an offer of either kind shows on his row).
+    let rows = w.people_where(|r| {
+        use crate::world::scan::Row;
+        r.recruit_stage()
+            && r.class_of >= next
+            && (Row::is(r.signed, j) || Row::is(r.commit, j) || r.has(Row::HAS_OFFERS))
+    });
+    for (_, p) in rows {
         // The class signing next and the younger ones; a class that has
         // signed is the roster's now.
         if !matches!(p.stage, Stage::HighSchool | Stage::PrepSchool) || p.class_of < next {
@@ -2458,6 +2466,9 @@ fn offer_at(w: &mut World, j: usize, id: u32, by: Source, why: Option<String>) -
     // A junior college mover has played college football: a transfer.
     if w.people[i].stage == Stage::College {
         no_transfers(w, j)?;
+    }
+    if !crate::world::recruiting::can_admit(&w.programs[j], &w.people[i]) {
+        return Err(NO_FILE.into());
     }
     let p = &w.people[i];
     if p.cal.signed.is_some_and(|s| s.program != j) {
@@ -4031,6 +4042,10 @@ pub(crate) fn no_transfers(w: &World, j: usize) -> Result<(), String> {
     }
     Err(NO_TRANSFERS.into())
 }
+
+/// Why an academy can't offer a boy who hasn't applied
+/// (`recruiting::can_admit`), in its own words.
+pub const NO_FILE: &str = "He hasn't applied to the academy: no nomination, no medical exam, no candidate file. The appointment is the academy's, so without a file there is nothing to offer him.";
 
 /// Why an academy can't work the portal, in its own words.
 pub const NO_TRANSFERS: &str = "The academy takes no transfers: every cadet starts here as a first-year, so a man who has played college football elsewhere would start over. Your roster comes from high school and the prep school.";

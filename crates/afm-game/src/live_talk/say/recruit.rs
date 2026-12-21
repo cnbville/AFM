@@ -266,7 +266,11 @@ mod tests {
     fn call(name: &str) -> (Game, Arc<Fake>, u32, usize, usize) {
         let mut w =
             World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, ..Default::default() });
-        let mine = w.programs.iter().position(|p| p.division == Division::FBS).unwrap();
+        let mine = w
+            .programs
+            .iter()
+            .position(|p| p.division == Division::FBS && !afm_engine::world::ncaa::service_academy(p))
+            .unwrap(); // an academy offers only to boys who apply
         w.start_career(&you(), Job::College(mine), 7);
         w.add_class_aged(17);
         // A senior: the high school class that signs next.

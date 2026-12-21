@@ -200,7 +200,9 @@ fn college(y: &YearDates, rules: &RuleBook, out: &mut Vec<Hit>) {
         y.summer_enrollment,
         "Summer enrollment",
         K::Rec,
-        "All remaining signees join the roster today. Players leaving for a mission or service come off it.",
+        "All remaining signees whose high school year is over join the roster today. A signed senior from a state \
+         whose school year ends later (New York, up to the end of June) joins the day after his last day of \
+         school. Players leaving for a mission or service come off it.",
     ));
     out.push(Hit::under(
         y.fall_camp,
@@ -256,12 +258,16 @@ fn high(y: &YearDates, hs: Option<&Hs>, out: &mut Vec<Hit>) {
         K::Rec,
         "Signed seniors who chose to enroll early leave your roster today.",
     ));
-    out.push(Hit::own(
-        y.summer_enrollment,
-        "Seniors enroll",
-        K::Rec,
-        "Every other signed senior leaves your roster today.",
-    ));
+    // A senior leaves the day after his state's last day of school, and not
+    // before summer enrollment (`hs_year::arrival_day`).
+    let (day, who) = match hs {
+        Some(h) if h.year_end.add(1) > y.summer_enrollment => (
+            h.year_end.add(1),
+            "Every other signed senior leaves your roster today, the day after your state's last day of school.",
+        ),
+        _ => (y.summer_enrollment, "Every other signed senior leaves your roster today."),
+    };
+    out.push(Hit::own(day, "Seniors enroll", K::Rec, who));
 }
 
 /// The eligibility-day sentence, with the rule of the season just played.

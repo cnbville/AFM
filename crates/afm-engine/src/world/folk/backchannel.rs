@@ -1086,7 +1086,10 @@ pub(crate) fn c20_answer(w: &mut World, s: &mut Scene, code: u32) {
         role.name()
     );
     news(w, Level::Recruiting, text, Some(j));
-    if follows && w.people[i].cal.commit.is_none_or(|x| x.0 != j) {
+    if follows
+        && w.people[i].cal.commit.is_none_or(|x| x.0 != j)
+        && crate::world::recruiting::can_admit(&w.programs[j], &w.people[i])
+    {
         if !w.people[i].cal.offers.contains(&j) {
             w.people[i].cal.offers.push(j);
         }
@@ -1251,6 +1254,7 @@ fn c18_answer(w: &mut World, s: &mut Scene, code: u32) {
     let state = w.high_schools[h].state;
     let rule = w.states[state].transfer;
     let ruled = roll(w, 0x510, id as u64) < 0.4;
+    let today = w.today;
     {
         let p = &mut w.people[i];
         p.sit_out = if ruled {
@@ -1261,7 +1265,7 @@ fn c18_answer(w: &mut World, s: &mut Scene, code: u32) {
             rule.sit_out
         };
         p.hs_transfers = p.hs_transfers.saturating_add(1);
-        p.hs = h;
+        p.move_school(h, today);
         let age = p.player.age;
         p.note(format!("At {age}, steered by his trainer, he transferred from {from_name} to {to_name}."));
         w.note_talent(i);

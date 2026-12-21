@@ -235,6 +235,9 @@ pub fn push(w: &mut World, id: u32, case: &str) -> Result<String, String> {
     if q.cal.offers.contains(&prog) || q.cal.early_offers.iter().any(|o| o.0 == prog) {
         return Err("He has your offer already.".into());
     }
+    if !crate::world::recruiting::can_admit(&w.programs[prog], q) {
+        return Err(crate::world::front_office::college::NO_FILE.into());
+    }
     let area = w.high_schools.get(q.hs).map(|s| s.ground_area);
     let mine = super::beats::his_areas(w, prog, you).unwrap_or_default();
     let g = Group::of(q.player.position);

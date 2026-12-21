@@ -175,6 +175,8 @@ fn he_believes_it_by_where_he_stands_in_the_room() {
     assert!(lead >= 0.9 && last <= 0.5, "leader {lead}, last {last}");
     // A first-year can't be voted at college.
     w.people[v[5]].college_seasons = 0;
+    w.people[v[5]].class_of = crate::world::eligibility::next_season(&w);
+    w.people[v[5]].roads.away_years = 0;
     assert!(captain::likely(&w, v[5]) <= 0.35 + 1e-9);
     // Under a coach who picks his own, the coach can give it.
     let (w, _, v) = room(12, true);

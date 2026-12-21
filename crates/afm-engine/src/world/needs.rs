@@ -534,9 +534,11 @@ pub fn map(w: &World, team: Team, tools: &Tools) -> Map {
     let mut people: Vec<(usize, bool)> =
         crate::world::counts::roster(w, team).into_iter().map(|i| (i, false)).collect();
     if let Team::College(c) = team {
-        for (i, _) in
-            w.people.iter().enumerate().filter(|(_, p)| matches!(p.stage, Stage::HighSchool | Stage::PrepSchool))
-        {
+        use crate::world::scan::Row;
+        let rows = w.people_where(|r| {
+            r.recruit_stage() && (Row::is(r.signed, c) || Row::is(r.commit, c)) && r.class_of <= f0 + 2
+        });
+        for (i, _) in rows.filter(|(_, p)| matches!(p.stage, Stage::HighSchool | Stage::PrepSchool)) {
             if is_commit(w, c, i) && w.people[i].class_of <= f0 + 2 {
                 people.push((i, true));
             }

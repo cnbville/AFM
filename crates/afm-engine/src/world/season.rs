@@ -955,6 +955,29 @@ pub(crate) fn project_notes(w: &mut World, news: Vec<(u32, crate::progression::N
     }
 }
 
+/// The chance a cadet leaves a service academy at this fall camp, before
+/// his obligation starts with his third year (`ncaa::SERVICE_YEARS`): after
+/// plebe year and after his second, the two years a cadet may resign and
+/// owe nothing. Plebe summer, the plebe year's regimen and the academic
+/// load send home most of those not drawn to the life, so the chance is
+/// bigger the weaker his call to serve (`recruiting::service_call`).
+/// Real (ESPN's 2026 rosters, Army and Navy together): 67 freshmen a
+/// team, 48.5 sophomores, 39 juniors and 37.5 seniors, so about 28% of a
+/// class gone after its first year, 20% after its second and few later,
+/// every reason in. Sizes proposed, not confirmed.
+pub(crate) fn academy_leave(p: &super::Person, season: i32) -> f64 {
+    let base = match season - p.class_of {
+        1 => ACADEMY_LEAVE[0],
+        2 => ACADEMY_LEAVE[1],
+        _ => return 0.0,
+    };
+    base * crate::rng::clamp(1.6 - 2.0 * super::recruiting::service_call(p), 0.2, 1.6)
+}
+
+/// [`academy_leave`] at a call to serve of 0.3, after the first year and
+/// after the second.
+const ACADEMY_LEAVE: [f64; 2] = [0.3, 0.18];
+
 pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
     // Each college player gets this season's row in `college_staff` below:
     // the kept lists of rows start again (`kept`).
@@ -1415,6 +1438,19 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
             p.note(format!("Walked away from football at {age}."));
             p.stage = Stage::Done;
         }
+        // A cadet who finds the academy isn't for him goes before his
+        // service obligation starts with his third year (`academy_leave`).
+        if p.stage == Stage::College
+            && let Some(j) = p.college
+            && super::ncaa::service_academy(&programs[j])
+        {
+            let chance = academy_leave(p, year as i32);
+            if chance > 0.0 && p.rng.chance(chance) {
+                let age = p.player.age - 1;
+                p.note(format!("Left {} at {age}, before his service obligation.", programs[j].real_name));
+                p.stage = Stage::Done;
+            }
+        }
     });
     // A healing major injury's rehab loss comes back at his next step.
     for id in rehab_due.into_inner().unwrap() {
@@ -1473,6 +1509,13 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
 /// slumps and breakouts included), its preseason strength, and its
 /// off-field incidents.
 pub(crate) fn team_strength(roster: &[usize], people: &[super::Person]) -> (f64, f64, u32) {
+    let (sum, pre, n, incidents) = starters(roster, people);
+    if n == 0.0 { (30.0, 30.0, incidents) } else { (sum / n, pre / n, incidents) }
+}
+
+/// A roster's starters as they play this season and as they started it,
+/// summed, with their count and the roster's off-field incidents.
+fn starters(roster: &[usize], people: &[super::Person]) -> (f64, f64, f64, u32) {
     let mut sum = 0.0;
     let mut pre = 0.0;
     let mut n = 0.0;
@@ -1493,17 +1536,44 @@ pub(crate) fn team_strength(roster: &[usize], people: &[super::Person]) -> (f64,
         sum += p.last_performance.get().unwrap_or(camp);
         n += 1.0;
     }
-    if n == 0.0 { (30.0, 30.0, incidents) } else { (sum / n, pre / n, incidents) }
+    (sum, pre, n, incidents)
 }
 
 /// Every program's season record so far, with its strength (game
 /// management turns talent into wins).
 pub(crate) fn college_results(w: &World) -> Vec<TeamResult> {
     let people = &w.people;
+    let lineups: Vec<(f64, f64, f64, u32)> = w.programs.par_iter().map(|p| starters(&p.roster, people)).collect();
+    // Each division's typical starter, as it plays and as it started, and
+    // how many starters its teams field, over the programs that dress a team.
+    let mut typical = [(0.0, 0.0, 0.0, 0.0); super::data::DIVISION_COUNT];
+    for (p, &(sum, pre, n, _)) in w.programs.iter().zip(&lineups) {
+        if n > 0.0 && p.roster.len() >= DRESS {
+            let t = &mut typical[p.division as usize];
+            *t = (t.0 + sum, t.1 + pre, t.2 + n, t.3 + 1.0);
+        }
+    }
     w.programs
-        .par_iter()
-        .map(|p| {
-            let (strength, preseason, incidents) = team_strength(&p.roster, people);
+        .iter()
+        .zip(&lineups)
+        .map(|(p, &(sum, pre, n, incidents))| {
+            let (strength, preseason) = match typical[p.division as usize] {
+                // A program short of a team once history is recorded still
+                // plays its games (`college::sits_out`): the starters it
+                // hasn't got stand in at its division's typical starter, as
+                // in a small world, whose sample leaves the lower levels'
+                // rosters thin (their other men aren't drawn), or a team
+                // short of men. Before recorded history such a program sits.
+                (all, all_pre, count, teams)
+                    if w.recording && p.roster.len() < DRESS && teams > 0.0 && n < count / teams =>
+                {
+                    let lineup = count / teams;
+                    let fill = lineup - n;
+                    ((sum + fill * all / count) / lineup, (pre + fill * all_pre / count) / lineup)
+                }
+                _ if n == 0.0 => (30.0, 30.0),
+                _ => (sum / n, pre / n),
+            };
             let gm = p.head_coach.map_or(0.0, |c| (w.coaches[c].ability().game_management - 10.0) * 0.12);
             TeamResult {
                 strength: strength + gm,
@@ -1515,6 +1585,9 @@ pub(crate) fn college_results(w: &World) -> Vec<TeamResult> {
         })
         .collect()
 }
+
+/// The men a college team needs to dress (22: one side of the ball each).
+pub(crate) const DRESS: usize = 22;
 
 /// Trial tooling: each FBS starting lineup by position, rated as `strength`
 /// rates it, with depth, experience, kicker and the coordinators' calling.
@@ -1778,8 +1851,8 @@ pub(crate) fn your_calls(w: &World, who: Option<usize>, base: f64, adaptation: f
 }
 
 /// A college team for the match engine: its players and its staff's calling.
-/// The systems are the ones the staff installed this spring (S3); a new
-/// playbook is known only as far as it shares the old one (S5).
+/// The systems are the ones the staff installed this spring (S3); each man
+/// knows the playbook by his years in it (`playbook::years`, S5).
 /// How a player comes into a game (dialogue D4): his mood, and how much
 /// he believes his head coach: your players their trust in you, everyone
 /// else by his coach's way with people (proposed, not confirmed).
@@ -1829,11 +1902,11 @@ pub(crate) fn game_team(w: &World, prog: &super::program::Program) -> Option<Gam
         .map(|&i| &w.people[i])
         .filter(|p| p.stage == Stage::College && !super::folk::rules::sitting(w, p.player.id, w.today))
         .map(|p| {
-            // This season counts as one (settled when it ends).
-            let seasons = (p.college_seasons + p.cal.count_pending as u32) as f64;
+            // His years in this playbook (`playbook::years`: his years on
+            // the roster, the years before a new staff's playbook or a new
+            // system at what carried over), this season counting as one.
             let experience = p.college_snaps as f64 / SEASON_SNAPS as f64;
-            let side = if super::systems::offense(p.player.position) { inst.off_known } else { inst.def_known };
-            let know = clamp(0.78 + 0.05 * seasons, 0.0, 0.95) * (0.8 + 0.2 * side);
+            let know = super::playbook::known(super::playbook::years(w, p, w.year), 1.0, 0.78, 0.05, 0.95);
             let mut g = GamePlayer::from_player(&p.player, know, experience);
             (g.mood, g.belief) = game_mind(p, seat, rel);
             bond_mind(w, p.player.id, head, &mut g);

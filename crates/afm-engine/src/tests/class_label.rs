@@ -184,3 +184,56 @@ fn the_camp_chart_holds_back_a_young_man_by_his_class_not_his_seasons_played() {
     q.roads.covid = true;
     assert_eq!(block(&q, 2021), sophomore);
 }
+
+fn row(level: crate::player::Level, role: PlayingTime) -> crate::player::SeasonRecord {
+    use crate::player::{DepthLabel, OptF64, OptIdx};
+    crate::player::SeasonRecord {
+        position: crate::positions::Position::WR,
+        age: 19,
+        level,
+        playing_time: role,
+        overall_start: 60.0,
+        overall: 60.0,
+        potential: 60.0,
+        performance: OptF64::NONE,
+        level_rating: None,
+        level_rating_end: None,
+        coaching: 10.0,
+        events: Default::default(),
+        games_missed: 0,
+        adjustment: OptF64::NONE,
+        spring_gain: OptF64::NONE,
+        spring_open: OptF64::NONE,
+        team: OptIdx::NONE,
+        depth: DepthLabel::NONE,
+        situation: OptF64::NONE,
+        results: OptF64::NONE,
+    }
+}
+
+#[test]
+fn a_season_row_reads_its_own_seasons_rule() {
+    use crate::player::Level;
+    use crate::world::eligibility::label_row_role;
+    let mut p = man();
+    p.player.history = vec![
+        row(Level::FBS, PlayingTime::Redshirt),
+        row(Level::FBS, PlayingTime::Redshirt),
+        row(Level::FCS, PlayingTime::Redshirt),
+        row(Level::SmallCollege, PlayingTime::Redshirt),
+        row(Level::FBS, PlayingTime::Starter),
+    ];
+    // 2025 is the old rule's last year: a redshirt is a redshirt.
+    assert_eq!(label_row_role(&p, 0, 2025), PlayingTime::Redshirt);
+    // From 2026 Division I's redshirt row is a man held off the travel squad.
+    assert_eq!(label_row_role(&p, 1, 2026), PlayingTime::Backup);
+    assert_eq!(label_row_role(&p, 2, 2027), PlayingTime::Backup);
+    // Below Division I, and any other role, read as written.
+    assert_eq!(label_row_role(&p, 3, 2027), PlayingTime::Redshirt);
+    assert_eq!(label_row_role(&p, 4, 2027), PlayingTime::Starter);
+    // His latest row keeps the word while a real sit is on his card.
+    p.player.history.truncate(2);
+    p.cal.academic_sit = true;
+    assert_eq!(label_row_role(&p, 1, 2026), PlayingTime::Redshirt);
+    assert_eq!(label_row_role(&p, 0, 2026), PlayingTime::Backup, "an earlier row can't be told from a held-off man");
+}

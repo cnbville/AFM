@@ -19,6 +19,7 @@ use crate::player::PlayingTime;
 use crate::positions::Position;
 use crate::world::coach::{Employer, Role};
 use crate::world::data::Division;
+use crate::world::eligibility::years_done;
 use crate::world::stories::TeamKey;
 use crate::world::storylines::tell::record_now;
 use crate::world::storylines::{Spot, close, fact, open_id, pi, subj, tcode};
@@ -279,7 +280,7 @@ fn incumbent(w: &World, t: TeamKey, qbs: &[usize]) -> usize {
     {
         return i;
     }
-    if let Some(&i) = qbs.iter().find(|&&i| started(w, i) && w.people[i].college_seasons > 0) {
+    if let Some(&i) = qbs.iter().find(|&&i| started(w, i) && years_done(w, &w.people[i]) > 0) {
         return i;
     }
     qbs[0]
@@ -523,7 +524,7 @@ fn college_start(w: &mut World, t: TeamKey) {
                 comebacks.push(i);
             }
         }
-        if p.stars == 5 && p.college_seasons == 2 && p.last_role != Some(PlayingTime::Starter) {
+        if p.stars == 5 && years_done(w, p) == 2 && p.last_role != Some(PlayingTime::Starter) {
             busts.push(i);
         }
     }
@@ -566,7 +567,7 @@ fn final_seasons_college(w: &mut World, teams: &[TeamKey]) {
         }
         for i in super::roster(w, t) {
             let q = &w.people[i];
-            if q.college_seasons >= 3 && q.last_role == Some(PlayingTime::Starter) && !q.player.position.is_specialist()
+            if years_done(w, q) >= 3 && q.last_role == Some(PlayingTime::Starter) && !q.player.position.is_specialist()
             {
                 v.push((ovr(w, i), i, t));
             }
@@ -975,7 +976,7 @@ fn qb_controversy(w: &mut World, t: TeamKey) {
     let Some(b) = qbs.iter().copied().filter(|&j| j != i).max_by(|&a, &b| ovr(w, a).total_cmp(&ovr(w, b))) else {
         return;
     };
-    let close_behind = ovr(w, b) >= ovr(w, i) - 3.0 || (w.people[b].stars >= 4 && w.people[b].college_seasons <= 1);
+    let close_behind = ovr(w, b) >= ovr(w, i) - 3.0 || (w.people[b].stars >= 4 && years_done(w, &w.people[b]) <= 1);
     if !close_behind || hurt(w, pid(w, b)) {
         return;
     }
@@ -1732,7 +1733,7 @@ fn last_home_game(w: &mut World, t: TeamKey, date: Date) {
     let senior = |w: &World, i: usize| {
         let p = &w.people[i];
         match t {
-            TeamKey::College(_) => p.college_seasons >= 3,
+            TeamKey::College(_) => years_done(w, p) >= 3,
             TeamKey::Hs(_) => p.class_of == year + 1,
             _ => false,
         }
@@ -2251,7 +2252,7 @@ fn declarations(w: &mut World, y: &crate::calendar::YearDates) {
         for &i in &p.roster {
             let q = &w.people[i];
             if q.stage == Stage::College
-                && (2..=3).contains(&q.college_seasons)
+                && (2..=3).contains(&years_done(w, q))
                 && q.cal.draft_read.is_some_and(|r| r.round <= 2)
             {
                 opens.push(i);
