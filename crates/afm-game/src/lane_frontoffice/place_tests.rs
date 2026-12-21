@@ -37,14 +37,10 @@ fn home(name: &str) -> PathBuf {
 }
 
 /// A tiny world with you at an FBS program and its desk set up, as the
-/// day you take the job: (the world, your program).
-fn college() -> (World, usize) {
-    college_at(false)
-}
-
-/// [`college`] at the first FBS school that takes transfers, when `takes`:
-/// the first FBS school is Air Force, and the service academies take none
-/// (`ncaa::takes_transfers`).
+/// day you take the job: (the world, your program). The first FBS school
+/// is Air Force; when `takes`, the first that takes transfers and offers
+/// anyone instead (the service academies take none and offer only boys
+/// who apply: `ncaa::takes_transfers`, `recruiting::academy_applicant`).
 fn college_at(takes: bool) -> (World, usize) {
     let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, ..Default::default() });
     let mine = w
@@ -97,7 +93,8 @@ fn planted(w: &World, race: &[(usize, f64)], j: usize, r: &Value) {
 
 #[test]
 fn a_recruit_reads_the_same_place_on_the_board_and_in_his_file() {
-    let (mut w, mine) = college();
+    // A school that offers anyone: an academy offers only to boys who apply.
+    let (mut w, mine) = college_at(true);
     w.add_class_aged(17);
     let i = (0..w.people.len())
         .filter(|&i| w.people[i].stage == Stage::HighSchool)

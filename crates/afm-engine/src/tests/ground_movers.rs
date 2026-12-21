@@ -107,6 +107,7 @@ fn a_mover_is_read_against_the_class_he_signs_beside_and_his_lead_stays_open() {
     assert!(!movers::mover(&w, &w.people[i]));
     assert_eq!(leads::end_of(&w, prog, &w.people[i], d).map(|c| c.why), Some(End::Left));
     w.people[i].college_seasons = 2;
+    w.people[i].class_of = w.dates.season - 2;
     assert_eq!(movers::year_words(&w, &w.people[i]), Some("sophomore"));
     // A four-year college's player isn't a mover.
     let other = (0..w.programs.len()).find(|&p| w.programs[p].division == Division::FBS && p != prog).unwrap();

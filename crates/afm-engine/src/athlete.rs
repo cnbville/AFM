@@ -14,7 +14,7 @@
 //! At a spot that suits him less, he is worse: a kid with a quarterback's arm
 //! stuck at safety, or a safety's eye wasted at receiver.
 
-use crate::attributes::{ATTRIBUTE_PROFILES, Attr, Attributes, MIN_RATING, RATING_BOUND};
+use crate::attributes::{ATTRIBUTE_PROFILES, Attr, AttributeGroup, Attributes, MIN_RATING, RATING_BOUND};
 use crate::body::{Body, combine_size};
 use crate::player::Player;
 use crate::positions::{POSITION_COUNT, Position, elite_shape_value, overall_for, weight};
@@ -336,6 +336,110 @@ static FRAME_MEANS: LazyLock<[[f64; 3]; POSITION_COUNT]> = LazyLock::new(|| {
     std::array::from_fn(|k| sum[k].map(|s| if n[k] > 0.0 { s / n[k] } else { 0.0 }))
 });
 
+/// Whether a leaning is the boy's own, with no body in it: every skill and
+/// mental leaning but a kicking or punting leg, which comes with a kicker's
+/// or punter's body (item 7).
+fn own_leaning(a: Attr) -> bool {
+    ATTRIBUTE_PROFILES[a.index()].group != crate::attributes::AttributeGroup::Physical
+        && !matches!(a, Attr::KickPower | Attr::PuntPower)
+}
+
+/// The frame's tilt on each leaning among the boys whose best spot is each
+/// position: the frame's mean height and weight there and each leaning's
+/// slopes on them (two-predictor least squares on 60,000 boys).
+struct Tilt {
+    mean: (f64, f64),
+    slope: [(f64, f64); crate::attributes::ATTRIBUTE_COUNT],
+    /// The slopes of what his frame puts in the physical ratings the spot
+    /// counts, besides speed, burst and strength, as overall points of his
+    /// shape (`frame_physicals`).
+    body: (f64, f64),
+}
+
+/// The physical ratings his spot counts whose frame part is his frame's
+/// own: speed and burst come in `speed_base`, strength for his size in
+/// `strength_for_size`, and his feet and bend for his size in
+/// `feet_for_size` (each turned about his spot's mean, `FRAME_PARTS`).
+fn frame_physical(natural: Position, a: Attr) -> bool {
+    weight(natural, a) > 0.0
+        && ATTRIBUTE_PROFILES[a.index()].group == AttributeGroup::Physical
+        && !matches!(a, Attr::Speed | Attr::Acceleration | Attr::Strength | Attr::LowerBody)
+        && !FRAME_PARTS.contains(&a)
+}
+
+static FRAME_TILT: LazyLock<Vec<Tilt>> = LazyLock::new(|| {
+    let mut rng = Rng::new("athlete-frame-tilt");
+    let mut rows: Vec<Vec<(f64, f64, Attributes)>> = (0..POSITION_COUNT).map(|_| Vec::new()).collect();
+    for _ in 0..60_000 {
+        let (shape, frame, _, _, _) = draw_shape(&mut rng);
+        let k = best_fit(&shape, frame).0.index();
+        rows[k].push((frame.0, frame.1, shape));
+    }
+    rows.iter()
+        .enumerate()
+        .map(|(k, r)| {
+            let n = r.len().max(1) as f64;
+            let (mh, mw) = (r.iter().map(|x| x.0).sum::<f64>() / n, r.iter().map(|x| x.1).sum::<f64>() / n);
+            let (mut hh, mut ww, mut hw) = (0.0, 0.0, 0.0);
+            for &(h, w, _) in r {
+                hh += (h - mh) * (h - mh);
+                ww += (w - mw) * (w - mw);
+                hw += (h - mh) * (w - mw);
+            }
+            let det = hh * ww - hw * hw;
+            let slope = std::array::from_fn(|i| {
+                let a = Attr::ALL[i];
+                if r.len() < 200 || det <= 0.0 || !own_leaning(a) {
+                    return (0.0, 0.0);
+                }
+                let my = r.iter().map(|x| x.2.get(a)).sum::<f64>() / n;
+                let (mut hy, mut wy) = (0.0, 0.0);
+                for (h, w, s) in r {
+                    hy += (h - mh) * (s.get(a) - my);
+                    wy += (w - mw) * (s.get(a) - my);
+                }
+                ((hy * ww - wy * hw) / det, (wy * hh - hy * hw) / det)
+            });
+            let pos = Position::ALL[k];
+            let phys = |s: &Attributes| {
+                Attr::ALL.iter().filter(|&&a| frame_physical(pos, a)).map(|&a| weight(pos, a) * s.get(a)).sum::<f64>()
+            };
+            let body = if r.len() < 200 || det <= 0.0 {
+                (0.0, 0.0)
+            } else {
+                let my = r.iter().map(|x| phys(&x.2)).sum::<f64>() / n;
+                let (mut hy, mut wy) = (0.0, 0.0);
+                for (h, w, s) in r {
+                    hy += (h - mh) * (phys(s) - my);
+                    wy += (w - mw) * (phys(s) - my);
+                }
+                ((hy * ww - wy * hw) / det, (wy * hh - hy * hw) / det)
+            };
+            Tilt { mean: (mh, mw), slope, body }
+        })
+        .collect()
+});
+
+/// His leanings are his own (`draw_shape`), but the spot that suits him
+/// reads them beside his frame, so among the boys at one spot a heavier
+/// frame came with the leanings that keep a heavier man off the next
+/// heavier spot: an edge built like a tackle stays an edge only if he
+/// anchors and sheds less and drops and reads more than a tackle's skills
+/// would have him, a light one only if he covers less than a linebacker.
+/// At the same overall the generator gave a 27 lb heavier FBS edge 6.4
+/// less Anchor and 3.6 more Zone Coverage, backwards from real football,
+/// where the heavier end is the run defender and the lighter the one who
+/// drops. The tilt each spot's frame put on each leaning is taken back, so
+/// inside his spot his leanings say nothing of his frame; the spot each
+/// boy suits and each spot's mean leanings are as drawn.
+fn untilt(shape: &mut Attributes, natural: Position, (fh, fw): (f64, f64)) {
+    let t = &FRAME_TILT[natural.index()];
+    let (dh, dw) = (fh - t.mean.0, fw - t.mean.1);
+    for (i, &(bh, bw)) in t.slope.iter().enumerate() {
+        shape.add(Attr::ALL[i], -(bh * dh + bw * dw));
+    }
+}
+
 /// How much one standard deviation of talent is worth in rating points
 /// (`player::talent_from_z`, below its tail).
 const TALENT_SD: f64 = 6.5;
@@ -506,6 +610,7 @@ pub(crate) fn create(rng: &mut Rng, talent: f64) -> (Attributes, Body, Position,
     for i in [1, 2] {
         shape.add(FRAME_PARTS[i], means[i] - frame_parts[i]);
     }
+    untilt(&mut shape, natural, (fh, fw));
     // Talent is his overall at his best spot. The skills that spot needs rise
     // together, each about his talent as his leanings say.
     // Everything else scales with talent the way his leanings say.
@@ -537,6 +642,19 @@ pub(crate) fn create(rng: &mut Rng, talent: f64) -> (Attributes, Body, Position,
         };
         base.set(a, v);
     }
+    // What his frame takes off his overall against his spot's typical
+    // frame, in his speed and burst and in his other physical ratings, is
+    // made up where his body plays (`body_make_up`); the rest, his own roll
+    // and the thin top, by every skill alike below.
+    if speed_share < 1.0 {
+        let t = &FRAME_TILT[natural.index()];
+        let (mix0, lead0) = speed_base(t.mean, natural);
+        let slower = weight(natural, Attr::Speed) * ((mix0 - mix) - 0.25 * (lead0 - lead))
+            + weight(natural, Attr::Acceleration) * ((mix0 - mix) + 0.75 * (lead0 - lead));
+        let (dh, dw) = (fh - t.mean.0, fw - t.mean.1);
+        let framed = spread * (t.body.0 * dh + t.body.1 * dw);
+        body_make_up(&mut base, natural, slower - framed);
+    }
     // His skills make up what his speed doesn't, so his overall there is his
     // talent, read after the thin top (a key past the knee counts for less,
     // so an elite's skills carry a little more to make it up).
@@ -559,8 +677,8 @@ pub(crate) fn create(rng: &mut Rng, talent: f64) -> (Attributes, Body, Position,
     // proposal D, linebacker L3; Cain's yes 2026-11-07): a heavier man leans
     // to hitting (and a slower linebacker too), a lighter or faster one to
     // range and coverage, at the same overall.
-    body_lean(&mut base, natural, talent, fw, roll, speed_share);
-    strength_for_size(&mut base, natural, talent, fw, speed_share);
+    body_lean(&mut base, natural, talent, fw, roll);
+    strength_for_size(&mut base, natural, talent, fw);
     feet_for_size(&mut base, natural, talent, fw);
     let mut ceilings = Attributes::default();
     let mut strength_noise = 0.0;
@@ -608,9 +726,6 @@ pub(crate) fn create(rng: &mut Rng, talent: f64) -> (Attributes, Body, Position,
     }
     let (height, weight) = fitted_size(natural, fh, fw, talent);
     let body = Body::grown(natural, height, weight, rng);
-    if natural == Position::EDGE {
-        edge_lean(&mut ceilings, body.height);
-    }
     thin_tops(&mut ceilings);
     (ceilings, body, natural, compete)
 }
@@ -670,38 +785,6 @@ pub fn thin_tops(c: &mut Attributes) {
     }
 }
 
-/// Bug 330: a tall edge's skills stop trading rush for coverage and
-/// recognition. At the same overall the generator gave 6-5½ edges about 1.2
-/// points an inch more Zone Coverage, Play Recognition, Pursuit and
-/// Anticipation and 0.6 to 1.1 less Hand Use, Finesse Rush and Power Rush
-/// than 6-2 ones, so tall edges rushed worse as recruited (-0.46 pts of
-/// pressures a snap an inch, real raw +0.02); long arms the same through
-/// their height. `EDGE_TALL_LEAN` points an inch over the combine's height
-/// move back, the edge overall kept: as recruited, height now costs -0.16
-/// pts of pressures a snap an inch and arms -0.06 (4,000 games a test, with
-/// the edge lane's rush; main -0.46 and -0.26, real raw flat). The spread is untouched, so rare bodies with rare skills still
-/// come out (proposed, not confirmed).
-const EDGE_TALL_LEAN: f64 = 1.4;
-
-fn edge_lean(c: &mut Attributes, height: f64) {
-    let (hm, _, _, _) = combine_size(Position::EDGE);
-    let x = EDGE_TALL_LEAN * (height - hm);
-    if x == 0.0 {
-        return;
-    }
-    let from =
-        [(Attr::ZoneCoverage, 1.0), (Attr::PlayRecognition, 1.0), (Attr::Pursuit, 1.0), (Attr::Anticipation, 0.9)];
-    let to = [(Attr::HandUse, 1.0), (Attr::FinesseRush, 0.85), (Attr::PowerRush, 0.55)];
-    let wf: f64 = from.iter().map(|&(a, f)| f * weight(Position::EDGE, a)).sum();
-    let wt: f64 = to.iter().map(|&(a, f)| f * weight(Position::EDGE, a)).sum();
-    for (a, f) in from {
-        c.set(a, clamp(c.get(a) - f * x, MIN_RATING, RATING_BOUND));
-    }
-    for (a, f) in to {
-        c.set(a, clamp(c.get(a) + f * x * wf / wt, MIN_RATING, RATING_BOUND));
-    }
-}
-
 /// A linebacker plays near the combine's weight (bug 310): a frame far off
 /// it carries less of the gap, so a heavy, slow linebacker isn't a
 /// defensive end's body.
@@ -720,22 +803,30 @@ fn lb_weight(natural: Position, w: f64) -> f64 {
 const LB_WEIGHT_SPREAD: f64 = 0.5;
 
 /// Rating points moved from range to hitting per ten pounds over the
-/// combine's weight: safeties 2, linebackers 3, and 1.5 more per sd of a
+/// combine's weight: safeties 0.73, linebackers 1.33, and 1.5 more per sd of a
 /// linebacker's speed roll under the mean (D, L3). Proposed, not confirmed:
 /// sized so the generator's heavy and slow men match the real raw slopes on
 /// run tackles, stops and catch rate allowed. Since the strength draw lane
 /// (2026-12-20) the hitting side is the tackling and the punch, not the
 /// strength pair: a heavier man's strength comes from `STRENGTH_FOR_SIZE`,
-/// sized on the real combine's bench.
-const LEAN_S: f64 = 2.0;
-const LEAN_LB: f64 = 3.0;
+/// sized on the real combine's bench. Were 2 and 3 until the frame's tilt
+/// on the leanings came off (`untilt`, 2026-12-20): that tilt had worked
+/// against the lean (a heavy safety had to out-cover a linebacker to stay
+/// a safety), so the lean was sized on top of it; then 1.2 and 2, until
+/// his body's make-up went on what a heavier man wins with
+/// (`body_make_up`, 2026-12-21), which moves part of the trade itself.
+/// 0.73 and 1.33 keep the net trade from range to hitting the sizes were
+/// fitted on: Tackling less Zone Coverage at the same overall, a 10 lb
+/// heavier safety 2.22 points (fitted 2.23), a linebacker 3.82 (3.81).
+const LEAN_S: f64 = 0.73;
+const LEAN_LB: f64 = 1.33;
 const LEAN_LB_SLOW: f64 = 1.5;
 
 /// The body-to-leaning tie at safety and linebacker (D, L3): rating points
 /// moved from range to hitting per ten pounds over the combine's weight at
 /// his position (and per sd of speed roll under the mean at linebacker),
 /// with his overall there kept at his talent.
-fn body_lean(base: &mut Attributes, natural: Position, talent: f64, fw: f64, roll: f64, speed_share: f64) {
+fn body_lean(base: &mut Attributes, natural: Position, talent: f64, fw: f64, roll: f64) {
     let (hit, range): (&[Attr], &[Attr]) = match natural {
         Position::S => (&[Attr::Tackling, Attr::Physicality], &[Attr::ZoneCoverage, Attr::ManCoverage, Attr::Pursuit]),
         Position::LB => {
@@ -756,7 +847,7 @@ fn body_lean(base: &mut Attributes, natural: Position, talent: f64, fw: f64, rol
     for &a in range {
         base.add(a, -x);
     }
-    hold_overall(base, natural, talent, speed_share);
+    hold_overall(base, natural, talent);
 }
 
 /// Strength and lower-body rating points a man has for 10 lb over his
@@ -785,7 +876,7 @@ pub const STRENGTH_FOR_SIZE: [f64; POSITION_COUNT] =
 
 /// His strength for his size at his spot (`STRENGTH_FOR_SIZE`), by the
 /// weight his spot's program puts him at, his overall there kept.
-fn strength_for_size(base: &mut Attributes, natural: Position, talent: f64, fw: f64, speed_share: f64) {
+fn strength_for_size(base: &mut Attributes, natural: Position, talent: f64, fw: f64) {
     let k = STRENGTH_FOR_SIZE[natural.index()];
     if k == 0.0 {
         return;
@@ -794,7 +885,7 @@ fn strength_for_size(base: &mut Attributes, natural: Position, talent: f64, fw: 
     let x = k * (w - combine_size(natural).2) / 10.0;
     base.add(Attr::Strength, x);
     base.add(Attr::LowerBody, x);
-    hold_overall(base, natural, talent, speed_share);
+    hold_overall(base, natural, talent);
 }
 
 /// Agility points a man has for 10 lb over his spot's combine weight, at
@@ -841,29 +932,59 @@ fn feet_for_size(base: &mut Attributes, natural: Position, talent: f64, fw: f64)
     let z = (fitted_size(natural, 0.0, fw, talent).1 - combine_size(natural).2) / 10.0;
     base.add(Attr::Agility, ka * z);
     base.add(Attr::Flexibility, kf * z);
-    // His skills make up what his feet and bend moved, not his strength
-    // (`strength_for_size` sets that) or the two just moved.
-    let skip = [Attr::Speed, Attr::Acceleration, Attr::Strength, Attr::LowerBody, Attr::Agility, Attr::Flexibility];
-    let rest: f64 = Attr::ALL.iter().filter(|a| !skip.contains(a)).map(|&a| weight(natural, a)).sum();
-    if rest > 0.0 {
-        let short = (talent - overall_for(natural, base)) / rest;
-        for a in Attr::ALL {
-            if weight(natural, a) > 0.0 && !skip.contains(&a) {
-                base.add(a, short);
-            }
-        }
-    }
+    // His skills make up what his feet and bend moved, on the technique his
+    // body plays with (`body_make_up`).
+    hold_overall(base, natural, talent);
 }
 
 /// His skills make up what a body lean moved, so his overall at his spot
-/// stays his talent.
-fn hold_overall(base: &mut Attributes, natural: Position, talent: f64, speed_share: f64) {
-    if speed_share < 1.0 {
-        let short = (talent - overall_for(natural, base)) / (1.0 - speed_share);
-        for a in Attr::ALL {
-            if weight(natural, a) > 0.0 && !matches!(a, Attr::Speed | Attr::Acceleration) {
-                base.add(a, short);
-            }
+/// stays his talent (`body_make_up`).
+fn hold_overall(base: &mut Attributes, natural: Position, talent: f64) {
+    body_make_up(base, natural, talent - overall_for(natural, base));
+}
+
+/// The skills that run on quickness and range: covering, chasing, the
+/// finesse rush, routes and the release, making men miss, blocking in
+/// space. A heavier, slower man at a spot is not the better cover man or
+/// route runner for it.
+fn range_skill(a: Attr) -> bool {
+    use Attr::*;
+    matches!(
+        a,
+        ZoneCoverage | ManCoverage | Pursuit | FinesseRush | RouteRunning | Release | Elusiveness | BlockingInSpace
+    )
+}
+
+/// Overall points his body costs him (or gives him) at his spot, made up
+/// on the technique his body plays with (the make-up lane, 2026-12-21):
+/// every technical skill his spot counts but the quickness and range ones
+/// (`range_skill`), none on his mind or his body. A man heavier and slower
+/// than his spot's typical man is held at his talent by what a heavier man
+/// wins with, the power rush, the shed, the anchor, the run block, the
+/// tackle, the press, the contested ball, his hands; a lighter, faster one
+/// carries less of them. Before, the make-up went on every rating his spot
+/// counts alike, so a 10 lb heavier edge drew 0.17 more Zone Coverage, 0.24
+/// more Finesse Rush, 0.25 more Pursuit and Motor and 0.23 more
+/// Flexibility at the same overall, and a heavier tight end 0.36 more
+/// Route Running; now the edge draws about 0.75 more Power Rush, Block
+/// Shedding, Anchor, Hand Use and Tackling and nothing more of the rest,
+/// the tight end 0.85 more Run Blocking, Pass Blocking and Catching
+/// (`weight_skills`). Real heavier men at one spot at the same draft slot stop
+/// more runs at the line (edges +3% a 10 lb, linebackers +4%, safeties
+/// +13%), miss fewer tackles (linebackers -6%, corners -5%) and give up
+/// more catches in coverage (linebackers +1.2%) (`ab_real.json`, held at
+/// the pick).
+fn body_make_up(base: &mut Attributes, natural: Position, points: f64) {
+    let plays = |a: Attr| {
+        weight(natural, a) > 0.0 && ATTRIBUTE_PROFILES[a.index()].group == AttributeGroup::Technical && !range_skill(a)
+    };
+    let total: f64 = Attr::ALL.iter().filter(|&&a| plays(a)).map(|&a| weight(natural, a)).sum();
+    if total <= 0.0 {
+        return;
+    }
+    for a in Attr::ALL {
+        if plays(a) {
+            base.add(a, points / total);
         }
     }
 }

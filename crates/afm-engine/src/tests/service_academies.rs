@@ -3,7 +3,8 @@
 //! scholarship, nobody's family pays, and a walk-on can't be "put on
 //! scholarship"; its players are service members, barred from NIL money;
 //! and the academies stayed out of the House settlement, so they share no
-//! revenue and keep the old scholarship and roster structure.
+//! revenue; and with no athletic aid nobody is a counter, so no
+//! scholarship limit binds them and only boys who apply can sign there.
 
 use crate::world::data::Division;
 use crate::world::finance::college as fin;
@@ -32,10 +33,14 @@ fn academies_give_no_athletic_aid_and_stay_out_of_the_house_settlement() {
             assert!(ncaa::aid_kept(prog, season), "{name} {season}");
         }
         assert!(ncaa::opted_out(prog));
-        // The old structure under the House settlement: no 105-man whole
-        // roster, the 85 and the 25 a year, no revenue share, no NIL.
+        // Outside the House settlement: no 105-man whole roster, no revenue
+        // share, no NIL. With no athletic aid nobody is a counter, so neither
+        // the 85 nor the 25 a year binds them, in any era: the academy's own
+        // squad does.
         assert!(!ncaa::whole_roster_limit(prog, 2025) && !ncaa::whole_roster_limit(prog, 2030));
-        assert_eq!(ncaa::roster_limits(prog, 2026), (85, 25), "{name}");
+        for season in [2010, 2024, 2026] {
+            assert_eq!(ncaa::roster_limits(prog, season), (ncaa::ACADEMY_SQUAD, ncaa::ACADEMY_SQUAD), "{name}");
+        }
         assert!(!ncaa::shares_revenue(prog, 2026));
         assert_eq!(ncaa::revenue_share(prog, 2026, 60.0e6), 0.0);
         assert!(!ncaa::nil_open(prog, 2026) && !ncaa::nil_open(prog, 2021));
@@ -168,6 +173,36 @@ fn recruits_weigh_the_service_years_after_an_academy() {
     // The staff's words for the academy say what he owes.
     let navy = &w.programs[find(&w, "Navy")];
     assert!(ncaa::no_aid_words(navy, 2026).unwrap().contains("5 years of service"));
+}
+
+/// Only a boy who has applied can sign with an academy: a nomination, the
+/// medical exam and the fitness test. Most boys with no call to serve never
+/// start the file; most of those drawn to serve do. Every other school can
+/// admit anyone.
+#[test]
+fn an_academy_admits_only_boys_who_apply() {
+    use crate::world::recruiting::{academy_applicant, can_admit, service_call};
+    let mut w = empty();
+    w.add_class_aged(17);
+    let kids: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::HighSchool).collect();
+    let share = |f: &dyn Fn(f64) -> bool| {
+        let pick: Vec<usize> = kids.iter().copied().filter(|&i| f(service_call(&w.people[i]))).collect();
+        pick.iter().filter(|&&i| academy_applicant(&w.people[i])).count() as f64 / pick.len().max(1) as f64
+    };
+    let cold = share(&|c| c < 0.1);
+    let called = share(&|c| c > 0.5);
+    let all = share(&|_| true);
+    assert_eq!(cold, 0.0, "no call, no file");
+    assert!(called > 0.75, "called {called:.3}");
+    assert!((0.15..0.5).contains(&all), "all {all:.3}");
+    let navy = &w.programs[find(&w, "Navy")];
+    let other =
+        w.programs.iter().find(|p| p.division == Division::FBS && !ncaa::service_academy(p) && p.plays(2026)).unwrap();
+    for &i in &kids {
+        let p = &w.people[i];
+        assert_eq!(can_admit(navy, p), academy_applicant(p));
+        assert!(can_admit(other, p));
+    }
 }
 
 /// A new college player at `prog`, his own person in the world.

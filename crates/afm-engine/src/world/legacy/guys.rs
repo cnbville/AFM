@@ -404,7 +404,7 @@ fn now_next(w: &World, i: usize, g: &Guy) -> (String, String) {
         Stage::College => {
             let school = p.college.map_or(String::new(), |c| w.program_name(c).to_string());
             let left = 4u32.saturating_sub(p.college_seasons);
-            let next = if p.cal.draft_read.is_some() && p.college_seasons >= 3 {
+            let next = if p.cal.draft_read.is_some() && crate::world::eligibility::years_done(w, p) >= 3 {
                 "The draft in April".to_string()
             } else if left <= 1 {
                 "His last season".to_string()
@@ -414,7 +414,7 @@ fn now_next(w: &World, i: usize, g: &Guy) -> (String, String) {
             let now = match p.last_role {
                 Some(crate::world::PlayingTime::Redshirt) => format!("{school}, redshirt"),
                 Some(crate::world::PlayingTime::Starter) => school,
-                _ if p.college_seasons == 0 => format!("{school}, freshman"),
+                _ if crate::world::eligibility::years_done(w, p) == 0 => format!("{school}, freshman"),
                 _ => format!("{school}, backup"),
             };
             (now, next)
