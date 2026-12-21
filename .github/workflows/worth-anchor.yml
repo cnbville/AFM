@@ -1,0 +1,43 @@
+name: Worth anchor (scratch)
+# Scratch measure for the thread "Size value tables on a world's real starters":
+# the value tables' typical starter against published worlds' own men, job by
+# job (`worth_anchor_check`). Runs on a push to its own branch only; never merged.
+on:
+  push:
+    branches: [claude/worth-anchor-measure]
+permissions:
+  contents: write
+jobs:
+  read:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make room
+        run: .github/scripts/make-room.sh
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Compile the tool
+        run: cargo build --release -p afm-game --bin worth_anchor_check
+      - name: Read the worlds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p anchor-out
+          for TAG in world-2025-seed661-29y-takeover-d7eed0c world-2026-seed421-jan2026-b745c35; do
+            rm -rf out/w && mkdir -p out/w && cd out/w
+            gh release download "$TAG" --repo cnbville/afm-worlds --pattern '*.afmworld*' || { cd -; echo "no $TAG"; continue; }
+            f=$(ls | sed -n 's/\(.*\.afmworld\)\.[0-9]*$/\1/p' | head -1)
+            if [ -n "$f" ]; then cat "$f".[0-9][0-9][0-9] > "$f" && rm "$f".[0-9][0-9][0-9]; fi
+            w=$(realpath "$(ls *.afmworld | head -1)")
+            cd - >/dev/null
+            target/release/worth_anchor_check "$w" > "anchor-out/$TAG.csv" 2> "anchor-out/$TAG.err" || true
+            cat "anchor-out/$TAG.err"; cat "anchor-out/$TAG.csv"
+          done
+      - name: Keep the output on the branch
+        run: |
+          git config user.name worth-anchor && git config user.email worth-anchor@users.noreply.github.com
+          git add anchor-out && git commit -q -m "Worth anchor: run ${GITHUB_RUN_ID} output [skip ci]" || exit 0
+          for i in 1 2 3 4; do git pull -q --rebase origin claude/worth-anchor-measure && git push -q origin HEAD:claude/worth-anchor-measure && break; sleep 5; done
