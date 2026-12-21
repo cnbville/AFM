@@ -85,7 +85,7 @@ fn real_agility_weight(drill: &str, pos: Position) -> Option<(f64, f64, f64)> {
         serde_json::from_str(include_str!("../../../../data/real-world/agility_weight.json"))
             .expect("agility_weight.json")
     });
-    let g = &REAL["groups"][drill][format!("{pos:?}")]["held"];
+    let g = &REAL["groups"][format!("{pos:?}")][drill]["held"];
     Some((g["b"].as_f64()?, g["lo"].as_f64()?, g["hi"].as_f64()?))
 }
 

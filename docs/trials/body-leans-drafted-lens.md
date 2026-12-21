@@ -8,7 +8,7 @@ All runs on main at bafba04 with PRs 1268 (no `lb_hips`), 1284 (the frame tilt) 
 
 - `ab_check`'s NFL as-recruited groups are drafted men as they were on draft day, from 32 career-sim classes of 250,000 (`ab::Lens::Drafted`): the 240 nearest the league man's overall at his position, a sixth at each end by the body number, his skills moved together to the league man's overall. Rows are checked against real at the same draft slot (`held`), not the raw slope. College and high school keep the boys (`Lens::Boys`), and so does the NFL with `AFM_AB_LENS=boys`.
 - `AFM_AB_DRAFT_SEED` grows another draft, so a row's own lens noise can be read; `AFM_AB_DRAFTED` keeps a draft on disk.
-- `bench_check` reads the bench at the same slot with its standard error, and the 3-cone and short shuttle by weight at the same slot against a new real file, `data/real-world/agility_weight.json` (nflverse combine 2005-2025).
+- `bench_check` reads the bench at the same slot with its standard error, and the 3-cone and short shuttle by weight at the same slot against real at the slot (`data/real-world/agility_weight.json`, the file PR 1302 fits the generator's agility on).
 - The rule is on `docs/reference/how-it-works/ab-tests.md`: size every body-to-skill or body-to-drill fit on drafted men at the same draft slot, never on boys at 14.
 
 ## The leans, re-checked
@@ -22,7 +22,6 @@ Per 10 lb inside the position, drafted men, against real at the same slot.
 | Strength for size (`STRENGTH_FOR_SIZE`, PR 1263) | `bench_check`, bench at the same slot | QB 1.03, RB 1.18, WR 1.23, TE 0.46, OT 0.66, IOL 0.60, EDGE 0.69, DT 0.84, LB 1.42, CB 1.21, S 1.34 reps (se 0.08 to 0.23) | 0.79 raw, 0.89, 1.12, 0.44, 0.43, 0.41, 0.78, 0.58, 0.89, 1.05, 1.79 | Sized at the same overall (LB 1.12 there); at the slot all in the band but linebackers (+0.53, about 2.2 joint errors). One more point of `STRENGTH_FOR_SIZE` at every spot moved linebackers by +0.04 reps, so the knob can't reach it: not refit. |
 | Frame tilt (`FRAME_TILT`, PR 1284) | – | – | – | Takes the selection's tilt off boys' leanings inside a spot; it is sized to zero on the generator's own boys, not against a real slope, so the lens doesn't apply. Its lean changes are the two rows above. |
 | Speed for size (`SPEED_FOR_SIZE`, PR 1287) | `bench_check`, forty at the same slot | QB 0.059, RB 0.030, WR 0.021, TE 0.063, OT 0.056, IOL 0.060, EDGE 0.051, DT 0.052, LB 0.036, CB 0.024, S 0.010 s | 0.053, 0.031, 0.018, 0.069, 0.058, 0.055, 0.051, 0.060 [0.053, 0.068], 0.044 [0.035, 0.053], 0.021, 0.007 | Already sized on this lens. All in the band; defensive tackles a hair under it, inside the engine's own error. Kept. |
-| 3-cone and shuttle by weight (PR 1268's note) | `bench_check`, at the same slot | 3-cone OT 0.044, IOL 0.052, DT 0.035, TE 0.037, LB 0.009, WR 0.051; EDGE 0.054, RB 0.048, QB 0.056, CB 0.030, S 0.032 s | 0.114, 0.099, 0.103, 0.079, 0.037, 0.031; 0.068, 0.042, 0.062, 0.016, 0.026 | Never fitted. The engine's drill adds 0.062 s a 10 lb at every spot, but the drafted men's agility comes out heavier at the line and lighter at receiver, so heavy linemen, tight ends and linebackers run the 3-cone too quick for their size and receivers too slow; corners, safeties, backs, quarterbacks and edges sit in the band. The shuttle reads the same. Its own lane: agility for size by spot, as speed for size. |
 
 ## Why the safety rows move with the men
 
@@ -30,6 +29,5 @@ A safety group is about 40 men drawn once, and drafted safeties at one overall a
 
 ## Left
 
-- The 3-cone and shuttle by weight at the line, tight end, linebacker and receiver (above).
 - Linebackers bench 0.5 reps a 10 lb more than real at the same slot, and the draw's strength for size barely reaches it; where the tie comes from (growth, the weight program or who is drafted) isn't traced.
 - A lens that reads every drafted man's weight in the games, not two tails, would size the safety lean; the tails can't.

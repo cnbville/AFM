@@ -1,26 +1,24 @@
-"""How much slower real heavier men run the 3-cone and the short shuttle at the same draft slot, by position.
+"""How much slower real heavier men run the 3-cone and the short shuttle inside a position (the
+bend and balance by size lane, 2026-12-21).
 
-The engine's drills add the same time for each 10 lb at every position
-(crates/afm-engine/src/body.rs, Drills::means: 3-cone 0.062 s, shuttle
-0.039 s), and the generator's agility draws know nothing of size inside a
-spot, so the drafted men's drills by weight come out of the two together.
-This script measures the real ones like for like, read by bench_check
-against the drafted men's.
+The generator draws a man's Flexibility, Balance and Agility partly from his frame's likeness to
+each position's elite shape (crates/afm-engine/src/athlete.rs), so inside a position a heavier man
+came out with a heavier spot's bend and feet, as strength did before the strength draw lane. The
+3-cone reads his bend (Flexibility), feet and burst, the shuttle his feet and burst
+(crates/afm-engine/src/body.rs, Drills), each with his weight on its own. This script measures the
+real slopes the generator is set on: each drill regressed on weight inside each position group, raw
+and with the draft slot held as bench_weight.py and ab_real.json hold it (log of the overall pick,
+undrafted = pick 260 with an undrafted dummy, plus combine-year dummies). Combine classes 2005-2025,
+one row a man with the drill, 95% bands robust (HC1).
 
-For each position group: the drill regressed on weight, with the draft slot
-held as ab_real.json holds it (log of the overall pick, undrafted = pick 260
-with an undrafted dummy) and a dummy for each combine year. Combine classes
-2005-2025, combine runs only, one row a man, 95% bands robust (HC1). "raw" is
-weight alone. Position groups as ab_real.json reads them: PFF's position
-from players.csv, then Next Gen Stats', then the roster's, then the combine's.
+Position groups as ab_real.json reads them: PFF's position from players.csv, then Next Gen Stats',
+then the roster's, then the combine's.
 
 Reads nflverse release files (https://github.com/nflverse/nflverse-data/releases):
-combine/combine.csv and players/players.csv, downloaded with curl into DIR when
-missing.
+combine/combine.csv and players/players.csv, downloaded with curl into DIR when missing.
 
 Usage: python3 agility_weight.py [DIR] [OUT]
-  DIR defaults to /tmp/claude-0/abt/nflverse (ab_real.py's), OUT to
-  ../agility_weight.json next to this script.
+  DIR defaults to /tmp/claude-0/abt/nflverse, OUT to ../agility_weight.json next to this script.
 """
 import json
 import os
@@ -37,7 +35,7 @@ os.makedirs(D, exist_ok=True)
 BASE = "https://github.com/nflverse/nflverse-data/releases/download"
 FIRST, LAST = 2005, 2025
 UNDRAFTED = 260
-GROUPS = ["QB", "RB", "WR", "TE", "OT", "IOL", "CB", "S", "LB", "EDGE", "DT"]
+GROUPS = ["QB", "RB", "WR", "TE", "OT", "IOL", "EDGE", "DT", "LB", "CB", "S"]
 
 
 def fetch(tag, name):
@@ -70,47 +68,50 @@ c["undrafted"] = c.draft_ovr.isna().astype(float)
 c = c[c.wt.notna() & c.season.between(FIRST, LAST)]
 
 
-def fit(d, held, drill):
-    cols = [np.ones(len(d)), d.wt.to_numpy(float) / 10.0]
-    if held:
-        cols += [np.log(d.slot.to_numpy(float)), d.undrafted.to_numpy(float)]
-        cols += [(d.season == s).to_numpy(float) for s in sorted(d.season.unique())[1:]]
+def ols(y, cols):
     X = np.column_stack(cols)
-    y = d[drill].to_numpy(float)
     A = np.linalg.pinv(X.T @ X)
     b = A @ (X.T @ y)
     e = y - X @ b
     n, k = X.shape
     cov = A @ ((X * (e ** 2)[:, None]).T @ X) @ A * (n / (n - k))
     se = float(np.sqrt(cov[1, 1]))
-    return {"b": round(float(b[1]), 4), "lo": round(float(b[1] - 1.96 * se), 4),
-            "hi": round(float(b[1] + 1.96 * se), 4)}
+    return {"b": round(float(b[1]), 3), "lo": round(float(b[1] - 1.96 * se), 3),
+            "hi": round(float(b[1] + 1.96 * se), 3)}
+
+
+def slot_cols(d):
+    cols = [np.log(d.slot.to_numpy(float)), d.undrafted.to_numpy(float)]
+    return cols + [(d.season == s).to_numpy(float) for s in sorted(d.season.unique())[1:]]
 
 
 groups = {}
-for drill in ["cone", "shuttle"]:
-    groups[drill] = {}
-    for g in GROUPS:
+for g in GROUPS:
+    one_group = {}
+    for drill in ["cone", "shuttle"]:
         d = c[(c.group == g) & c[drill].notna()]
-        groups[drill][g] = {"held": fit(d, True, drill), "raw": fit(d, False, drill), "n": int(len(d)),
-                            "drafted": int((d.undrafted == 0).sum()), "mean_weight": round(float(d.wt.mean()), 1),
-                            "mean": round(float(d[drill].mean()), 3)}
+        one = np.ones(len(d))
+        w = d.wt.to_numpy(float) / 10.0
+        y = d[drill].to_numpy(float)
+        one_group[drill] = {"raw": ols(y, [one, w]), "held": ols(y, [one, w] + slot_cols(d)), "n": int(len(d)),
+                            "mean_weight": round(float(d.wt.mean()), 1), "sd_weight": round(float(d.wt.std()), 1),
+                            "mean": round(float(d[drill].mean()), 3), "sd": round(float(d[drill].std()), 3)}
+    groups[g] = one_group
 
 out = {"source": f"nflverse combine release (combine.csv) and players.csv, combine classes {FIRST}-{LAST}, "
-                 "combine runs only",
-       "made_by": "data/real-world/scripts/agility_weight.py",
-       "use": "the 3-cone and short shuttle real heavier men run at the same draft slot, by position, read "
-              "against the drafted men's by bench_check",
+                 "men with each drill",
+       "made_by": "scripts/agility_weight.py",
+       "use": "how much slower real heavier men run the 3-cone and the 20-yard shuttle inside a position, raw and "
+              "at the same draft slot, so the generator's bend and feet by size are set against real "
+              "(agility_check)",
        "unit": "seconds per +10 lb",
        "held": "weight plus log(overall pick), undrafted = pick 260 with an undrafted dummy, plus combine-year "
                "dummies, as ab_real.json holds the slot",
-       "engine": "3-cone 0.062 s and shuttle 0.039 s per 10 lb at every position, ratings held "
-                 "(crates/afm-engine/src/body.rs, Drills::means)",
        "groups": groups}
 with open(OUT, "w") as f:
     json.dump(out, f, indent=1)
     f.write("\n")
-for drill, gs in groups.items():
-    for g, v in gs.items():
-        print(f"{drill:7} {g:5} n {v['n']:4}  held {v['held']['b']:+.4f} ({v['held']['lo']:+.4f} to "
-              f"{v['held']['hi']:+.4f})  raw {v['raw']['b']:+.4f}")
+for g, v in groups.items():
+    for drill, x in v.items():
+        print(f"{g:5} {drill:8} n {x['n']:4}  raw {x['raw']['b']:+.3f} ({x['raw']['lo']:+.3f} to {x['raw']['hi']:+.3f})"
+              f"  held {x['held']['b']:+.3f} ({x['held']['lo']:+.3f} to {x['held']['hi']:+.3f})  wt {x['mean_weight']}/{x['sd_weight']}  {x['mean']}/{x['sd']}")

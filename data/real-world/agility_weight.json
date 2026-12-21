@@ -1,365 +1,404 @@
 {
- "source": "nflverse combine release (combine.csv) and players.csv, combine classes 2005-2025, combine runs only",
- "made_by": "data/real-world/scripts/agility_weight.py",
- "use": "the 3-cone and short shuttle real heavier men run at the same draft slot, by position, read against the drafted men's by bench_check",
+ "source": "nflverse combine release (combine.csv) and players.csv, combine classes 2005-2025, men with each drill",
+ "made_by": "scripts/agility_weight.py",
+ "use": "how much slower real heavier men run the 3-cone and the 20-yard shuttle inside a position, raw and at the same draft slot, so the generator's bend and feet by size are set against real (agility_check)",
  "unit": "seconds per +10 lb",
  "held": "weight plus log(overall pick), undrafted = pick 260 with an undrafted dummy, plus combine-year dummies, as ab_real.json holds the slot",
- "engine": "3-cone 0.062 s and shuttle 0.039 s per 10 lb at every position, ratings held (crates/afm-engine/src/body.rs, Drills::means)",
  "groups": {
-  "cone": {
-   "QB": {
-    "held": {
-     "b": 0.0619,
-     "lo": 0.0271,
-     "hi": 0.0967
-    },
+  "QB": {
+   "cone": {
     "raw": {
-     "b": 0.0422,
-     "lo": 0.0075,
-     "hi": 0.0769
+     "b": 0.042,
+     "lo": 0.008,
+     "hi": 0.077
+    },
+    "held": {
+     "b": 0.062,
+     "lo": 0.027,
+     "hi": 0.097
     },
     "n": 264,
-    "drafted": 146,
     "mean_weight": 221.9,
-    "mean": 7.127
+    "sd_weight": 10.0,
+    "mean": 7.127,
+    "sd": 0.227
    },
-   "RB": {
-    "held": {
-     "b": 0.0417,
-     "lo": 0.0274,
+   "shuttle": {
+    "raw": {
+     "b": 0.035,
+     "lo": 0.014,
      "hi": 0.056
     },
+    "held": {
+     "b": 0.05,
+     "lo": 0.029,
+     "hi": 0.071
+    },
+    "n": 269,
+    "mean_weight": 221.8,
+    "sd_weight": 10.1,
+    "mean": 4.343,
+    "sd": 0.163
+   }
+  },
+  "RB": {
+   "cone": {
     "raw": {
-     "b": 0.0379,
-     "lo": 0.0228,
+     "b": 0.038,
+     "lo": 0.023,
      "hi": 0.053
     },
-    "n": 327,
-    "drafted": 198,
-    "mean_weight": 214.0,
-    "mean": 7.059
-   },
-   "WR": {
     "held": {
-     "b": 0.0308,
-     "lo": 0.02,
-     "hi": 0.0415
+     "b": 0.042,
+     "lo": 0.027,
+     "hi": 0.056
     },
+    "n": 327,
+    "mean_weight": 214.0,
+    "sd_weight": 14.0,
+    "mean": 7.059,
+    "sd": 0.198
+   },
+   "shuttle": {
     "raw": {
-     "b": 0.0298,
-     "lo": 0.0184,
-     "hi": 0.0411
+     "b": 0.021,
+     "lo": 0.009,
+     "hi": 0.034
+    },
+    "held": {
+     "b": 0.033,
+     "lo": 0.022,
+     "hi": 0.043
+    },
+    "n": 344,
+    "mean_weight": 214.2,
+    "sd_weight": 13.7,
+    "mean": 4.282,
+    "sd": 0.156
+   }
+  },
+  "WR": {
+   "cone": {
+    "raw": {
+     "b": 0.03,
+     "lo": 0.018,
+     "hi": 0.041
+    },
+    "held": {
+     "b": 0.031,
+     "lo": 0.02,
+     "hi": 0.042
     },
     "n": 575,
-    "drafted": 329,
     "mean_weight": 201.4,
-    "mean": 6.967
+    "sd_weight": 15.3,
+    "mean": 6.967,
+    "sd": 0.21
    },
-   "TE": {
-    "held": {
-     "b": 0.0787,
-     "lo": 0.0584,
-     "hi": 0.0989
-    },
+   "shuttle": {
     "raw": {
-     "b": 0.0738,
-     "lo": 0.0508,
-     "hi": 0.0969
+     "b": 0.021,
+     "lo": 0.011,
+     "hi": 0.03
+    },
+    "held": {
+     "b": 0.019,
+     "lo": 0.011,
+     "hi": 0.028
+    },
+    "n": 598,
+    "mean_weight": 201.5,
+    "sd_weight": 15.1,
+    "mean": 4.253,
+    "sd": 0.152
+   }
+  },
+  "TE": {
+   "cone": {
+    "raw": {
+     "b": 0.074,
+     "lo": 0.051,
+     "hi": 0.097
+    },
+    "held": {
+     "b": 0.079,
+     "lo": 0.058,
+     "hi": 0.099
     },
     "n": 267,
-    "drafted": 172,
     "mean_weight": 251.8,
-    "mean": 7.152
+    "sd_weight": 13.5,
+    "mean": 7.152,
+    "sd": 0.228
    },
-   "OT": {
+   "shuttle": {
+    "raw": {
+     "b": 0.043,
+     "lo": 0.022,
+     "hi": 0.063
+    },
     "held": {
-     "b": 0.1144,
-     "lo": 0.0907,
+     "b": 0.052,
+     "lo": 0.034,
+     "hi": 0.069
+    },
+    "n": 274,
+    "mean_weight": 251.5,
+    "sd_weight": 13.2,
+    "mean": 4.371,
+    "sd": 0.163
+   }
+  },
+  "OT": {
+   "cone": {
+    "raw": {
+     "b": 0.104,
+     "lo": 0.075,
+     "hi": 0.133
+    },
+    "held": {
+     "b": 0.114,
+     "lo": 0.091,
      "hi": 0.138
     },
-    "raw": {
-     "b": 0.1041,
-     "lo": 0.0753,
-     "hi": 0.1329
-    },
     "n": 267,
-    "drafted": 195,
     "mean_weight": 314.2,
-    "mean": 7.805
+    "sd_weight": 12.7,
+    "mean": 7.805,
+    "sd": 0.304
    },
-   "IOL": {
+   "shuttle": {
+    "raw": {
+     "b": 0.062,
+     "lo": 0.039,
+     "hi": 0.086
+    },
+    "held": {
+     "b": 0.074,
+     "lo": 0.055,
+     "hi": 0.092
+    },
+    "n": 276,
+    "mean_weight": 314.2,
+    "sd_weight": 12.6,
+    "mean": 4.759,
+    "sd": 0.198
+   }
+  },
+  "IOL": {
+   "cone": {
+    "raw": {
+     "b": 0.095,
+     "lo": 0.076,
+     "hi": 0.114
+    },
     "held": {
      "b": 0.099,
      "lo": 0.081,
-     "hi": 0.1169
-    },
-    "raw": {
-     "b": 0.0948,
-     "lo": 0.0759,
-     "hi": 0.1137
+     "hi": 0.117
     },
     "n": 496,
-    "drafted": 317,
     "mean_weight": 310.4,
-    "mean": 7.791
+    "sd_weight": 11.8,
+    "mean": 7.791,
+    "sd": 0.295
    },
-   "CB": {
-    "held": {
-     "b": 0.0161,
-     "lo": -0.0036,
-     "hi": 0.0358
-    },
-    "raw": {
-     "b": 0.0063,
-     "lo": -0.0153,
-     "hi": 0.028
-    },
-    "n": 394,
-    "drafted": 262,
-    "mean_weight": 193.7,
-    "mean": 6.94
-   },
-   "S": {
-    "held": {
-     "b": 0.0255,
-     "lo": -0.0042,
-     "hi": 0.0553
-    },
-    "raw": {
-     "b": 0.0138,
-     "lo": -0.0167,
-     "hi": 0.0444
-    },
-    "n": 267,
-    "drafted": 182,
-    "mean_weight": 204.8,
-    "mean": 6.986
-   },
-   "LB": {
-    "held": {
-     "b": 0.0368,
-     "lo": 0.0096,
-     "hi": 0.0641
-    },
-    "raw": {
-     "b": 0.0236,
-     "lo": -0.0055,
-     "hi": 0.0528
-    },
-    "n": 401,
-    "drafted": 269,
-    "mean_weight": 238.0,
-    "mean": 7.144
-   },
-   "EDGE": {
-    "held": {
-     "b": 0.0678,
-     "lo": 0.0488,
-     "hi": 0.0869
-    },
-    "raw": {
-     "b": 0.0748,
-     "lo": 0.0545,
-     "hi": 0.0951
-    },
-    "n": 372,
-    "drafted": 267,
-    "mean_weight": 261.8,
-    "mean": 7.249
-   },
-   "DT": {
-    "held": {
-     "b": 0.1032,
-     "lo": 0.0905,
-     "hi": 0.1159
-    },
-    "raw": {
-     "b": 0.0986,
-     "lo": 0.0841,
-     "hi": 0.1131
-    },
-    "n": 352,
-    "drafted": 252,
-    "mean_weight": 303.9,
-    "mean": 7.658
-   }
-  },
-  "shuttle": {
-   "QB": {
-    "held": {
-     "b": 0.0502,
-     "lo": 0.0295,
-     "hi": 0.0708
-    },
-    "raw": {
-     "b": 0.035,
-     "lo": 0.0137,
-     "hi": 0.0562
-    },
-    "n": 269,
-    "drafted": 147,
-    "mean_weight": 221.8,
-    "mean": 4.343
-   },
-   "RB": {
-    "held": {
-     "b": 0.0327,
-     "lo": 0.022,
-     "hi": 0.0435
-    },
-    "raw": {
-     "b": 0.0213,
-     "lo": 0.009,
-     "hi": 0.0335
-    },
-    "n": 344,
-    "drafted": 205,
-    "mean_weight": 214.2,
-    "mean": 4.282
-   },
-   "WR": {
-    "held": {
-     "b": 0.0193,
-     "lo": 0.0111,
-     "hi": 0.0276
-    },
-    "raw": {
-     "b": 0.0206,
-     "lo": 0.0113,
-     "hi": 0.0299
-    },
-    "n": 598,
-    "drafted": 343,
-    "mean_weight": 201.5,
-    "mean": 4.253
-   },
-   "TE": {
-    "held": {
-     "b": 0.0516,
-     "lo": 0.0339,
-     "hi": 0.0693
-    },
-    "raw": {
-     "b": 0.0428,
-     "lo": 0.0224,
-     "hi": 0.0633
-    },
-    "n": 274,
-    "drafted": 179,
-    "mean_weight": 251.5,
-    "mean": 4.371
-   },
-   "OT": {
-    "held": {
-     "b": 0.0737,
-     "lo": 0.055,
-     "hi": 0.0925
-    },
-    "raw": {
-     "b": 0.0624,
-     "lo": 0.0386,
-     "hi": 0.0861
-    },
-    "n": 276,
-    "drafted": 204,
-    "mean_weight": 314.2,
-    "mean": 4.759
-   },
-   "IOL": {
-    "held": {
-     "b": 0.066,
-     "lo": 0.0519,
-     "hi": 0.0802
-    },
+   "shuttle": {
     "raw": {
      "b": 0.061,
-     "lo": 0.0448,
-     "hi": 0.0772
+     "lo": 0.045,
+     "hi": 0.077
+    },
+    "held": {
+     "b": 0.066,
+     "lo": 0.052,
+     "hi": 0.08
     },
     "n": 513,
-    "drafted": 328,
     "mean_weight": 310.7,
-    "mean": 4.739
-   },
-   "CB": {
-    "held": {
-     "b": 0.0128,
-     "lo": -0.0004,
-     "hi": 0.026
-    },
+    "sd_weight": 12.0,
+    "mean": 4.739,
+    "sd": 0.195
+   }
+  },
+  "EDGE": {
+   "cone": {
     "raw": {
-     "b": 0.0074,
-     "lo": -0.0077,
-     "hi": 0.0224
+     "b": 0.075,
+     "lo": 0.055,
+     "hi": 0.095
     },
-    "n": 419,
-    "drafted": 278,
-    "mean_weight": 193.7,
-    "mean": 4.191
-   },
-   "S": {
     "held": {
-     "b": 0.0195,
-     "lo": 0.0006,
-     "hi": 0.0385
+     "b": 0.068,
+     "lo": 0.049,
+     "hi": 0.087
     },
-    "raw": {
-     "b": 0.0058,
-     "lo": -0.0122,
-     "hi": 0.0239
-    },
-    "n": 274,
-    "drafted": 183,
-    "mean_weight": 204.4,
-    "mean": 4.215
+    "n": 372,
+    "mean_weight": 261.8,
+    "sd_weight": 14.8,
+    "mean": 7.249,
+    "sd": 0.265
    },
-   "LB": {
-    "held": {
-     "b": 0.0238,
-     "lo": 0.0094,
-     "hi": 0.0382
-    },
+   "shuttle": {
     "raw": {
-     "b": 0.015,
-     "lo": -0.0024,
-     "hi": 0.0324
+     "b": 0.037,
+     "lo": 0.027,
+     "hi": 0.048
     },
-    "n": 416,
-    "drafted": 278,
-    "mean_weight": 237.8,
-    "mean": 4.31
-   },
-   "EDGE": {
     "held": {
-     "b": 0.0402,
-     "lo": 0.0299,
-     "hi": 0.0505
-    },
-    "raw": {
-     "b": 0.0375,
-     "lo": 0.0266,
-     "hi": 0.0484
+     "b": 0.04,
+     "lo": 0.03,
+     "hi": 0.051
     },
     "n": 378,
-    "drafted": 272,
     "mean_weight": 261.4,
-    "mean": 4.413
-   },
-   "DT": {
+    "sd_weight": 14.8,
+    "mean": 4.413,
+    "sd": 0.167
+   }
+  },
+  "DT": {
+   "cone": {
+    "raw": {
+     "b": 0.099,
+     "lo": 0.084,
+     "hi": 0.113
+    },
     "held": {
-     "b": 0.0601,
-     "lo": 0.0511,
+     "b": 0.103,
+     "lo": 0.091,
+     "hi": 0.116
+    },
+    "n": 352,
+    "mean_weight": 303.9,
+    "sd_weight": 17.0,
+    "mean": 7.658,
+    "sd": 0.3
+   },
+   "shuttle": {
+    "raw": {
+     "b": 0.055,
+     "lo": 0.045,
+     "hi": 0.066
+    },
+    "held": {
+     "b": 0.06,
+     "lo": 0.051,
      "hi": 0.069
     },
-    "raw": {
-     "b": 0.0554,
-     "lo": 0.0451,
-     "hi": 0.0657
-    },
     "n": 364,
-    "drafted": 261,
     "mean_weight": 304.0,
-    "mean": 4.651
+    "sd_weight": 17.2,
+    "mean": 4.651,
+    "sd": 0.198
+   }
+  },
+  "LB": {
+   "cone": {
+    "raw": {
+     "b": 0.024,
+     "lo": -0.006,
+     "hi": 0.053
+    },
+    "held": {
+     "b": 0.037,
+     "lo": 0.01,
+     "hi": 0.064
+    },
+    "n": 401,
+    "mean_weight": 238.0,
+    "sd_weight": 11.3,
+    "mean": 7.144,
+    "sd": 0.216
+   },
+   "shuttle": {
+    "raw": {
+     "b": 0.015,
+     "lo": -0.002,
+     "hi": 0.032
+    },
+    "held": {
+     "b": 0.024,
+     "lo": 0.009,
+     "hi": 0.038
+    },
+    "n": 416,
+    "mean_weight": 237.8,
+    "sd_weight": 11.4,
+    "mean": 4.31,
+    "sd": 0.158
+   }
+  },
+  "CB": {
+   "cone": {
+    "raw": {
+     "b": 0.006,
+     "lo": -0.015,
+     "hi": 0.028
+    },
+    "held": {
+     "b": 0.016,
+     "lo": -0.004,
+     "hi": 0.036
+    },
+    "n": 394,
+    "mean_weight": 193.7,
+    "sd_weight": 9.6,
+    "mean": 6.94,
+    "sd": 0.202
+   },
+   "shuttle": {
+    "raw": {
+     "b": 0.007,
+     "lo": -0.008,
+     "hi": 0.022
+    },
+    "held": {
+     "b": 0.013,
+     "lo": -0.0,
+     "hi": 0.026
+    },
+    "n": 419,
+    "mean_weight": 193.7,
+    "sd_weight": 9.8,
+    "mean": 4.191,
+    "sd": 0.152
+   }
+  },
+  "S": {
+   "cone": {
+    "raw": {
+     "b": 0.014,
+     "lo": -0.017,
+     "hi": 0.044
+    },
+    "held": {
+     "b": 0.026,
+     "lo": -0.004,
+     "hi": 0.055
+    },
+    "n": 267,
+    "mean_weight": 204.8,
+    "sd_weight": 9.4,
+    "mean": 6.986,
+    "sd": 0.22
+   },
+   "shuttle": {
+    "raw": {
+     "b": 0.006,
+     "lo": -0.012,
+     "hi": 0.024
+    },
+    "held": {
+     "b": 0.02,
+     "lo": 0.001,
+     "hi": 0.038
+    },
+    "n": 274,
+    "mean_weight": 204.4,
+    "sd_weight": 9.5,
+    "mean": 4.215,
+    "sd": 0.139
    }
   }
  }
