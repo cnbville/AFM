@@ -688,7 +688,9 @@ fn evidence(w: &World, m: &Member) -> Vec<Value> {
                     p.name,
                     afm_engine::text::lower(views::role_words(x.2)),
                     x.1,
-                    afm_engine::text::lower(p.last_role.map_or("—", views::role_words))
+                    afm_engine::text::lower(
+                        afm_engine::world::eligibility::label_role(w, p).map_or("—", views::role_words)
+                    )
                 )
             })
             .collect();
@@ -824,7 +826,7 @@ fn ratings_page(w: &World, m: &Member) -> Value {
                 "from": mid(then),
                 "to": mid(now),
                 "then": afm_engine::text::lower(views::role_words(role)),
-                "now": afm_engine::text::lower(p.last_role.map_or("—", views::role_words)),
+                "now": afm_engine::text::lower(afm_engine::world::eligibility::label_role(w, p).map_or("—", views::role_words)),
                 "year": year,
             }))
         })

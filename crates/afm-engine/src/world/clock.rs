@@ -620,6 +620,12 @@ fn office(w: &mut World, d: Date, y: &YearDates) {
         // The freshmen are on campus: the entrants still shopping see them.
         recruiting::refresh_market(w);
     }
+    // A senior in a state whose school year ends after that Monday (New
+    // York, late June) comes the day after his last day of school, and
+    // stays on his high school's roster until then.
+    if hs_year::late_enroll_day(d, y.summer_enrollment) && recruiting::enroll(w, false) > 0 {
+        recruiting::refresh_market(w);
+    }
     if d == hs_transfer_day(y) {
         hs_nil_states(w);
         // The chain reaction (Ground GR21): schools climb or fall on their
