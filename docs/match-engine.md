@@ -5781,6 +5781,28 @@ A pressure-free pocket keeps its throwaways at about real: the new ones come wit
 
 **What else it touches.** The same passer runs at every level and in every league, so passers' sack lines and incompletions, the rushers' sack ladders and the linemen's sacks allowed move a little with it.
 
+## Ball speed by Arm Strength, on the real map (2026-12-21)
+
+The ball's speed out of the passer's hand rose only 0.13 yards a second an Arm Strength point (16.5 + 0.13 × Arm). That is 6.6 mph across 54 to 79, where the real step from an elite high school senior (43.4 mph) to the NFL passer (54.3 mph) is 11 (`docs/research/throw-speed.md`). The NFL end was right and every arm below it threw too fast: a typical high school starter's 44 mph, about 7 mph over the map.
+
+Now the ball's speed is the research map read backwards: (43.4 + (Arm - 54) / 2.3) mph, 0.213 yards a second a point (`game/scrimmage.rs`, `ball_speed`; the window's flight and the Hail Mary both read it). The test leagues' typical starters throw 36.8 mph in high school (was 44.0), 47.1 in FBS (50.3) and 57.7 in the NFL (56.9). A slower ball spends longer in the air, so the defender closes more of the window and the passer takes shorter, surer throws.
+
+Measured with `match_check` on 4,000 games a level, seed 7, old and new on the same games over main 616bd4c (before the sacks through a block lane below) (each level against its own real; high school against MaxPreps' 2026 team lines):
+
+| level | points (real) | completion (real) | yards an attempt (real) | picks a game (real) | sacks a game (real) |
+|---|---|---|---|---|---|
+| NFL | 25.78 to 25.80 (22.51) | 65.6% to 65.8% (64.5%) | 7.58 to 7.57 (7.05) | 0.64 to 0.63 (0.76) | 2.35 to 2.36 (2.41) |
+| FBS | 26.53 to 25.68 (26.97) | 61.5% to 62.2% (60.6%) | 7.71 to 7.57 (7.29) | 0.55 to 0.58 (0.80) | 2.17 to 2.26 (2.00) |
+| FCS | 27.20 to 26.23 (26.27) | 60.9% to 62.0% (59.4%) | 7.64 to 7.48 (7.04) | 0.50 to 0.55 (0.83) | 2.20 to 2.31 (1.83) |
+| small college | 27.42 to 26.08 (26.43) | 60.7% to 61.9% | 7.58 to 7.33 | 0.50 to 0.55 | 2.24 to 2.44 |
+| high school | 23.78 to 22.42 (26.39) | 58.0% to 59.6% (56.3%) | 7.19 to 6.73 (7.85) | 0.32 to 0.41 | 2.04 to 2.27 (1.08) |
+
+- The NFL plays as before: its passers sat where the old line and the map cross.
+- FCS and the small colleges score at real now; FBS a point under it. Yards an attempt and picks move toward real at every college level; completions and sacks move a little away (shorter throws, a passer who holds it a few hundredths longer: time to throw 2.46 to 2.48 at FBS, 2.53 to 2.58 in high school).
+- High school passing falls further under real (7.19 to 6.73 yards a pass, MaxPreps 7.85; 1.12 touchdown passes a team game, 1.28 before). The old fast ball had been hiding part of that gap. The rest is not the ball: high school completes more than real (59.6% against 56.3%) on throws shorter than real, and its runs and points a play were short before this lane too ("High school points a play" above). Not re-masked here.
+- The match engine test bands (`tests/match_engine.rs`, NFL 160 games seed 3 and FBS 160 seed 5) stay inside on the new ball: NFL 26.2 points, 64.6%, CPOE -0.4, 7.81 a throw; FBS 24.7, 61.3%, CPOE +1.1, 7.52.
+- A strong arm is worth more than before at every level, since 10 points are now 2.1 yards a second, not 1.3. The value tables measure it again on their next night.
+
 ## Sacks through a block (the top rushers' sack seasons, 2026-12-20)
 
 On main the NFL test league's best sack season a year was 37.6 (real 19.4) and the 10th best 19.0 (12.0), with 8.7 men a year at 20 or more (real 0.2) and a team's sack leader holding 37% of its sacks (real 25%). The league's total sat at real (2.41 a team game), but edges had 1.55 (ends and edges listed as linebackers 1.27) and everyone else less than real. Measured on `match_check nfl 2720 1` with `AFM_DEFENDERS=17` and `AFM_BLITZ=1`, and a scratch trace of every sack (who, his body, free or still on his block, his move, how near the passer he was against his reach); sizes proposed, not confirmed.
