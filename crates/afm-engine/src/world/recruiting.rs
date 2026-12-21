@@ -3888,7 +3888,8 @@ fn utility_fit(
 /// What the years of service after a service academy cost a recruit who
 /// would arrive in `season`, in appeal points (`ncaa::SERVICE_YEARS`): the
 /// years in uniform themselves, a cost to a boy who doesn't want that life
-/// and a pull to one called to it ([`service_call`]), and the road to the
+/// and a pull to one called to it ([`service_call`]), the academy years
+/// before them ([`ACADEMY_LIFE`]), and the road to the
 /// pros the service closes for a boy with a real chance at it, by his
 /// stars ([`PRO_HOPE`]), the rule of the day (`ncaa::pro_door`) and how much
 /// whoever decides weighs development and the pro path, as the level's
@@ -3899,21 +3900,19 @@ pub(crate) fn service_cost(p: &Person, wants: &super::background::Wants, path_w:
     let hope = PRO_HOPE[(stars as usize).min(5)];
     let pro = SERVICE_PRO * hope * (1.0 - super::ncaa::pro_door(season)) * (0.5 + wants.development + path_w);
     let call = service_call(p);
-    SERVICE_LIFE * (1.0 - 2.0 * call) + academy_life() * (1.0 - call) + pro
+    SERVICE_LIFE * (1.0 - 2.0 * call) + ACADEMY_LIFE * (1.0 - call) + pro
 }
 
-/// The academy years themselves, before any service, at no call to serve
-/// ([`service_cost`]): plebe summer and the plebe year's regimen, the
+/// [`service_cost`]'s academy years themselves, before any service, at no
+/// call to serve: plebe summer and the plebe year's regimen, the
 /// military training and the full academic load beside football, a
 /// summer of training each year, no ordinary college life, and for many a
 /// year at the prep school first. A boy called to serve can serve from any
 /// school through ROTC, so the call only shrinks this cost, it never turns
-/// it into a pull. Sizes proposed, not confirmed.
-fn academy_life() -> f64 {
-    std::env::var("AFM_ACADEMY_LIFE").ok().and_then(|v| v.parse().ok()).unwrap_or(ACADEMY_LIFE)
-}
-
-/// [`academy_life`]'s size.
+/// it into a pull. Measured on a seed 673 world (2026-12-21, `star_mix
+/// build 673 5 0.25`): at 0.5 the academies sign 1.35% of the country's
+/// three-stars (real about 1.4%, some 25 of 1,800 a year); at 0 2.9%, at
+/// 1.0 0.96% with smaller classes. Size proposed, not confirmed.
 const ACADEMY_LIFE: f64 = 0.5;
 
 /// How much a boy is drawn to serve, 0-1: his own (the military life, a
