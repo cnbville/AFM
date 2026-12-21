@@ -136,8 +136,8 @@ fn coach_panel(w: &World, h: usize) -> Value {
 /// Where its players went: the colleges its last classes signed with, the
 /// players a year it sends on, and every man of its own who reached the NFL.
 fn placement(w: &World, h: usize, me: Option<TeamRef>) -> Value {
-    // The senior class is this year's until the school year turns in August.
-    let seniors = if w.today < w.dates.hs_school_start { w.year } else { w.year + 1 };
+    // The senior class is this year's until the school's last day of the year.
+    let seniors = afm_engine::world::hs_year::seniors(w, w.high_schools.get(h).map(|s| s.state));
     let mine = match me {
         Some(TeamRef::College(p)) => Some(p),
         _ => None,

@@ -92,7 +92,7 @@ pub fn projection(w: &World, i: usize) -> Option<f64> {
     // His frame as listed, against his spot at his class's age.
     let (ht, wt) = super::file::listed(&q.player);
     let (th, tw, _) = typical_body(Level::HS, pos);
-    let seniors = if w.today < w.dates.hs_school_start { w.year } else { w.year + 1 };
+    let seniors = crate::world::hs_year::seniors(w, crate::world::hs_year::state_of(w, q));
     let years_short = (q.class_of - seniors).clamp(0, 3) as f64;
     let over = ht - (th - GROW_PER_YEAR * years_short);
     s += (FRAME_PER_INCH * over).clamp(-1.0, 2.0);

@@ -8,6 +8,25 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1084 (21 Dec, shipped): let family and recruit asks be answered from Asking for you (PR #1245), make editor changes reach the game at once (PR #1252), one number helper for the game's own text (PR #1244)
+**TLDR:** 3 changes ship together. Families and recruits who ask for you can now be answered right from Asking for you, and they notice if you leave them hanging. Edits in the player editor now show everywhere the moment you save them. Plus 1 more below.
+- Let family and recruit asks be answered from Asking for you (PR #1245): Families and recruits who ask for you can now be answered right from Asking for you, and they notice if you leave them hanging.
+- A family asking about their son's playing time gets a "Call his family back" button. (PR #1245)
+- A recruit who calls about a rival's offer gets "Call him back" or "Write to him". (PR #1245)
+- If you let either wait a week without a call, their trust in you drops a little, just like your own players. (PR #1245)
+- A call that already rang can be taken straight from the card. (PR #1245)
+- Make editor changes reach the game at once (PR #1252): Edits in the player editor now show everywhere the moment you save them.
+- His overall and every skill read move as soon as you save an edit, a padlock or an Undo. (PR #1252)
+- The Worth tab, the squad boards and the five-season forecast read the edited player straight away. (PR #1252)
+- No need to play a day for the game to notice. (PR #1252)
+- One number helper for the game's own text (PR #1244): Money and counts read the same everywhere: a contract in your mail now looks exactly like it does on the cap sheet.
+- Mail, news and notes write money the way the screens do: "$8,500", "$450K", "$12.5M". (PR #1244)
+- No more "$1.25M" next to "$1.3M" for the same deal, and no more "$5K" where the screens show "$5,000". (PR #1244)
+- People in talks still say money in words, at the same sizes: "$450,000", "$12.5 million". (PR #1244)
+- Offers and fines in a talk are said to the dollar. (PR #1244)
+- Look at: Inbox, Asking for you. (PR #1245) edit a player's skills, then open his Overview and Worth tabs. (PR #1252) a free-agent signing in your news and the same player's cap row. (PR #1244)
+- Docs and tooling merged too, no game change: Ear purpose spec: the ear hears what a line is for (PR #1255); Research: what PFF data could do for AFM, and what its terms allow (PR #1257); Program's bar PB0: the bar_check measure (PR #1248).
+
 ## 0.2.1081 (21 Dec, shipped): give AI summer interims the athletic director's keep call (PR #1237), stop weight punishing the pass rush (PR #1238), urgent asks stop Continue, and leaving someone waiting costs his trust (PR #1240), and 6 more
 **TLDR:** 9 changes ship together. Other schools' interim head coaches now get a real shot at the job, just like yours: the athletic director weighs their season before looking outside. Big, strong pass rushers now get home like real ones do. A heavy bull-rushing end walks the tackle back into the quarterback instead of stalling outside. Plus 7 more below.
 - Give AI summer interims the athletic director's keep call (PR #1237): Other schools' interim head coaches now get a real shot at the job, just like yours: the athletic director weighs their season before looking outside.
