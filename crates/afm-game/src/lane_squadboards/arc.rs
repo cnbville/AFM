@@ -26,8 +26,9 @@ fn level_word(l: Level) -> &'static str {
 }
 
 /// What a season held, in a few words.
-fn what_happened(h: &afm_engine::player::SeasonRecord) -> String {
-    let mut v: Vec<String> = vec![views::row_role(h).to_string()];
+fn what_happened(w: &World, p: &afm_engine::world::Person, k: usize) -> String {
+    let h = &p.player.history[k];
+    let mut v: Vec<String> = vec![views::row_role(w, p, k).to_string()];
     for e in h.events.iter() {
         let s = match e {
             E::GrowthSpurt => "a growth spurt",
@@ -275,7 +276,7 @@ pub(crate) fn view(w: &World, id: u32) -> Reply {
             "keys": kr.map(|r| r.keys.iter().map(|x| pair_json([x[1], x[2]])).collect::<Vec<_>>()),
             "games": stat.and_then(|s| s["games"].as_u64()),
             "line": stat.and_then(|s| s["line"].as_str()),
-            "what": what_happened(h),
+            "what": what_happened(w, p, k),
             // The badge from the read your staff kept that season (minor
             // bug 49), never his hidden rating, with where it stood then.
             "level_rating": kr.and_then(|r| {
