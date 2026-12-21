@@ -321,12 +321,13 @@ fn ear_step(id: u32, at: usize, words: String, keys: super::EarKeys) -> Next {
         let (reading, wrap_ask) = ear::ask_wrap(reading, &words);
         let reading =
             if matches!(talk::across(&room), Some(Them::Player(_))) { ear::own_work(reading) } else { reading };
-        let mut promises = tags.promises(&er, &keys);
+        let promises = tags.promises(&er, &keys);
         // What the line is for decides how its content lands (the ear reads
         // a line's purpose, items 4 to 15): a sting said to rally is a lift,
         // a dare is a dare, a future he earns said to encourage him is no
         // promise unless you give your word.
         let reading = afm_engine::world::folk::persona::purpose::recast(w, &room, &words, reading);
+        let (reading, mut promises) = ear::plan_holds(reading, promises, &er, &words);
         if reading.purpose.is_some_and(|p| p.encourages())
             && !afm_engine::world::folk::persona::purpose::word_given(&words)
         {
@@ -1137,6 +1138,10 @@ mod leverage_recruit_tests;
 #[cfg(test)]
 #[path = "offer_flow_tests.rs"]
 mod offer_flow_tests;
+
+#[cfg(test)]
+#[path = "call_about_tests.rs"]
+mod call_about_tests;
 
 #[cfg(test)]
 #[path = "speaker_tests.rs"]

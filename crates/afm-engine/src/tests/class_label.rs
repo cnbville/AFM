@@ -6,8 +6,9 @@
 //! class. It reads his year in school now, one back with a redshirt
 //! (`eligibility::college_class`), and a prep school year waits on his clock.
 
+use crate::player::PlayingTime;
 use crate::world::data::Division;
-use crate::world::eligibility::{college_class, uncounted_years};
+use crate::world::eligibility::{college_class, label_role, settle_covid_year, uncounted_years};
 use crate::world::{Person, Stage, World, WorldOptions};
 
 fn man() -> Person {
@@ -101,6 +102,61 @@ fn a_prep_school_year_is_not_a_year_in_college() {
     assert_eq!(crate::world::eligibility::clock_last(&p), 2029);
 }
 
+fn world_with(mut p: Person, year: i32) -> (World, Person) {
+    let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: year, ..Default::default() });
+    // The season in play, and a Division I program (no program reads FBS).
+    w.year = year;
+    p.college = None;
+    (w, p)
+}
+
+#[test]
+fn division_one_has_no_redshirt_label_from_2026() {
+    // The chart's redshirt in a five-in-five season is a man held off the
+    // travel squad: a backup. A real sit keeps the word.
+    let mut p = man();
+    p.class_of = 2026;
+    p.last_role = Some(PlayingTime::Redshirt);
+    let (w, mut p) = world_with(p, 2026);
+    assert_eq!(label_role(&w, &p), Some(PlayingTime::Backup));
+    p.cal.academic_sit = true;
+    assert_eq!(label_role(&w, &p), Some(PlayingTime::Redshirt), "a grades sit is still a sit");
+    p.cal.academic_sit = false;
+    p.cal.sitting_transfer = true;
+    assert_eq!(label_role(&w, &p), Some(PlayingTime::Redshirt), "so is a transfer's");
+    p.cal.sitting_transfer = false;
+    p.redshirt_used = true;
+    assert_eq!(label_role(&w, &p), Some(PlayingTime::Redshirt), "a redshirt kept from the old rules");
+    // Before 2026 a camp redshirt is a redshirt.
+    p.redshirt_used = false;
+    let (w, p) = world_with(p, 2025);
+    assert_eq!(label_role(&w, &p), Some(PlayingTime::Redshirt));
+}
+
+#[test]
+fn a_2020_camp_redshirt_gets_his_redshirt_back() {
+    // 2020 counted for nobody, so a redshirt taken in its fall camp was no
+    // redshirt year used. A redshirt from 2019, a grades sit and a man who
+    // played keep their flags.
+    let mut p = man();
+    p.class_of = 2020;
+    p.last_role = Some(PlayingTime::Redshirt);
+    p.redshirt_used = true;
+    settle_covid_year(&mut p);
+    assert!(!p.redshirt_used);
+    let mut p = man();
+    p.last_role = Some(PlayingTime::Redshirt);
+    p.redshirt_used = true;
+    p.cal.academic_sit = true;
+    settle_covid_year(&mut p);
+    assert!(p.redshirt_used, "a grades sit was not a redshirt choice");
+    let mut p = man();
+    p.last_role = Some(PlayingTime::Rotation);
+    p.redshirt_used = true;
+    settle_covid_year(&mut p);
+    assert!(p.redshirt_used, "his 2019 redshirt stays used");
+}
+
 #[test]
 fn the_camp_chart_holds_back_a_young_man_by_his_class_not_his_seasons_played() {
     use crate::world::season::young_block;
@@ -127,4 +183,57 @@ fn the_camp_chart_holds_back_a_young_man_by_his_class_not_his_seasons_played() {
     q.class_of = 2020;
     q.roads.covid = true;
     assert_eq!(block(&q, 2021), sophomore);
+}
+
+fn row(level: crate::player::Level, role: PlayingTime) -> crate::player::SeasonRecord {
+    use crate::player::{DepthLabel, OptF64, OptIdx};
+    crate::player::SeasonRecord {
+        position: crate::positions::Position::WR,
+        age: 19,
+        level,
+        playing_time: role,
+        overall_start: 60.0,
+        overall: 60.0,
+        potential: 60.0,
+        performance: OptF64::NONE,
+        level_rating: None,
+        level_rating_end: None,
+        coaching: 10.0,
+        events: Default::default(),
+        games_missed: 0,
+        adjustment: OptF64::NONE,
+        spring_gain: OptF64::NONE,
+        spring_open: OptF64::NONE,
+        team: OptIdx::NONE,
+        depth: DepthLabel::NONE,
+        situation: OptF64::NONE,
+        results: OptF64::NONE,
+    }
+}
+
+#[test]
+fn a_season_row_reads_its_own_seasons_rule() {
+    use crate::player::Level;
+    use crate::world::eligibility::label_row_role;
+    let mut p = man();
+    p.player.history = vec![
+        row(Level::FBS, PlayingTime::Redshirt),
+        row(Level::FBS, PlayingTime::Redshirt),
+        row(Level::FCS, PlayingTime::Redshirt),
+        row(Level::SmallCollege, PlayingTime::Redshirt),
+        row(Level::FBS, PlayingTime::Starter),
+    ];
+    // 2025 is the old rule's last year: a redshirt is a redshirt.
+    assert_eq!(label_row_role(&p, 0, 2025), PlayingTime::Redshirt);
+    // From 2026 Division I's redshirt row is a man held off the travel squad.
+    assert_eq!(label_row_role(&p, 1, 2026), PlayingTime::Backup);
+    assert_eq!(label_row_role(&p, 2, 2027), PlayingTime::Backup);
+    // Below Division I, and any other role, read as written.
+    assert_eq!(label_row_role(&p, 3, 2027), PlayingTime::Redshirt);
+    assert_eq!(label_row_role(&p, 4, 2027), PlayingTime::Starter);
+    // His latest row keeps the word while a real sit is on his card.
+    p.player.history.truncate(2);
+    p.cal.academic_sit = true;
+    assert_eq!(label_row_role(&p, 1, 2026), PlayingTime::Redshirt);
+    assert_eq!(label_row_role(&p, 0, 2026), PlayingTime::Backup, "an earlier row can't be told from a held-off man");
 }

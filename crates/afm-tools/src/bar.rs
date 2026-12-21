@@ -35,6 +35,8 @@ use serde_json::{Map, Value as J, json};
 pub const REAL_FIRINGS: &str = include_str!("../../../data/real-world/coach_firings.json");
 /// The real ladder and the bar replayed on real paths (`scripts/program_bar.py`).
 pub const REAL_BAR: &str = include_str!("../../../data/real-world/program_bar.json");
+/// The real firings against the bar's heat (`scripts/coach_heat.py`).
+pub const REAL_HEAT: &str = include_str!("../../../data/real-world/coach_heat.json");
 
 pub fn real_firings() -> J {
     serde_json::from_str(REAL_FIRINGS).expect("coach_firings.json parses")
@@ -44,11 +46,9 @@ pub fn real_bar() -> J {
     serde_json::from_str(REAL_BAR).expect("program_bar.json parses")
 }
 
-/// The bar's moves, the engine's own (`world::bar`, lane PB1).
-pub use afm_engine::world::bar::{DOWN, UP};
-/// The goodwill bank keeps this much of itself a year (proposed, not
-/// confirmed).
-pub const KEEP: f64 = 2.0 / 3.0;
+/// The bar's moves and the goodwill bank's keep, the engine's own
+/// (`world::bar`, lanes PB1 and PB2).
+pub use afm_engine::world::bar::{DOWN, KEEP, UP};
 
 // ------------------------------------------------------------------ the bar
 
@@ -81,11 +81,8 @@ impl Bar {
     /// mark and 20% toward a worse one.
     pub fn season(&mut self, mark: f64) -> Step {
         let bar = self.bar.unwrap_or(mark);
-        let gap = mark - bar;
-        let short = (-gap).max(0.0);
-        let paid = self.bank.min(short);
-        let heat = short - paid;
-        self.bank = KEEP * (self.bank - paid) + gap.max(0.0);
+        let (heat, bank) = afm_engine::world::bar::judged(bar, self.bank, mark);
+        self.bank = bank;
         self.bar = Some(afm_engine::world::bar::moved(Some(bar), mark));
         Step { mark, bar_before: bar, heat, bank_after: self.bank }
     }
@@ -1046,11 +1043,113 @@ pub fn world_text(w: &World, post: Option<&Posts>) -> String {
     t += "\n";
     t += &world_paths_text(w, &seasons, &real_b, with_post);
     t += "\n";
+    t += &heat_text(w, &rows);
+    t += "\n";
+    t += &forced_text(w);
+    t += "\n";
     t += &nfl_text(w);
     t += "\n";
     t += &hs_text(w);
     t += "\n";
     t += &stored_text(w, &seasons);
+    t
+}
+
+/// The heat bands of `coach_heat.json`.
+const HEAT_BANDS: [(f64, f64, &str); 7] = [
+    (-1.0, 1e-9, "0"),
+    (1e-9, 0.5, "0-0.5"),
+    (0.5, 1.0, "0.5-1"),
+    (1.0, 1.5, "1-1.5"),
+    (1.5, 2.0, "1.5-2"),
+    (2.0, 2.5, "2-2.5"),
+    (2.5, 99.0, "2.5+"),
+];
+
+/// The world's FBS seasons by the heat the stored bar booked for their
+/// coach (lane PB2), beside the real ones in `coach_heat.json`: share forced
+/// out by heat, from his third season and in his first two.
+pub fn heat_text(w: &World, rows: &[FireRow]) -> String {
+    let real: J = serde_json::from_str(REAL_HEAT).expect("coach_heat.json");
+    let mut t = String::new();
+    let _ = writeln!(t, "## Forced out by heat (lane PB2)\n");
+    let _ = writeln!(
+        t,
+        "The heat is the season's shortfall under the program's bar its coach's goodwill bank didn't cover, as \
+         the world's bar booked it after the season (`World::bars`); real from `coach_heat.json` (CFBD and \
+         Wikipedia, 2010-2025). A season counts from the program's fourth season with a bar."
+    );
+    let heat = |r: &FireRow| -> Option<f64> {
+        let b = w.bars.college.get(r.program)?;
+        let i = b.seasons.iter().position(|m| m.year == r.year)?;
+        (i >= 3).then(|| b.seasons[i].heat.map(f64::from)).flatten()
+    };
+    let with: Vec<(&FireRow, f64)> = rows.iter().filter_map(|r| heat(r).map(|h| (r, h))).collect();
+    let table = |name: &str, keep: &dyn Fn(i32) -> bool, real: &J| {
+        let mut t = String::new();
+        let _ = writeln!(t, "\n### {name}\n");
+        let _ = writeln!(t, "| Heat | World | Real |");
+        let _ = writeln!(t, "|---|---|---|");
+        for (lo, hi, band) in HEAT_BANDS {
+            let part: Vec<&FireRow> =
+                with.iter().filter(|(r, h)| (lo..hi).contains(h) && r.tenure.is_some_and(keep)).map(|x| x.0).collect();
+            let _ = writeln!(t, "| {band} | {} | {} |", cell(&rate(&part)), cell(&real[band]));
+        }
+        t
+    };
+    t += &table("Third season on", &|k| k >= 3, &real["by_heat_season_3_on"]);
+    t += &table("First season", &|k| k == 1, &real["by_heat_and_season"]["1"]);
+    t += &table("Second season", &|k| k == 2, &real["by_heat_and_season"]["2"]);
+    let all: Vec<&FireRow> = with.iter().map(|x| x.0).collect();
+    let _ = writeln!(t, "\nAll seasons read: {}.", cell(&rate(&all)));
+    t
+}
+
+/// Head coaches forced out a season at every level: each head coach's
+/// seasons in the job and the stints that ended forced out (fired, not
+/// retained, not renewed), counted over the world's last 25 seasons.
+pub fn forced_text(w: &World) -> String {
+    let mut t = String::new();
+    let _ = writeln!(t, "## Head coaches forced out a season, by level\n");
+    let last = w.year - 1;
+    let first = last - 24;
+    let mut count: BTreeMap<&'static str, (u32, u32)> = BTreeMap::new();
+    let level = |e: Employer| -> Option<&'static str> {
+        Some(match e {
+            Employer::College(p) => match w.programs[p].division {
+                Division::FBS => "1 FBS",
+                Division::FCS => "2 FCS",
+                _ => "3 Smaller colleges",
+            },
+            Employer::Nfl(_) => "4 NFL",
+            Employer::HighSchool(_) => "5 High school",
+            Employer::Other(_) => return None,
+        })
+    };
+    for c in &w.coaches {
+        let stints = c.history.iter().map(|s| (s.employer, s.role, s.from, Some(s.to), s.ended));
+        let now = c.job.iter().map(|j| (j.employer, j.role, j.since, None, ""));
+        for (e, role, from, to, ended) in stints.chain(now) {
+            let Some(l) = level(e).filter(|_| role == Role::HeadCoach) else { continue };
+            let hi = to.unwrap_or(last).min(last);
+            let lo = (from + 1).max(first);
+            if hi < lo {
+                continue;
+            }
+            let x = count.entry(l).or_default();
+            x.0 += (hi - lo + 1) as u32;
+            if to.is_some_and(|y| y <= last && y >= first) && out_of(ended) == Some(Out::Forced) {
+                x.1 += 1;
+            }
+        }
+    }
+    let _ = writeln!(t, "Seasons {first}-{last}. Real FBS 9.4% (`coach_firings.json`, in season included).\n");
+    let _ = writeln!(t, "| Level | Head coach seasons | Forced out | A season |");
+    let _ = writeln!(t, "|---|---|---|---|");
+    for (l, (n, k)) in count {
+        let share = if n > 0 { 100.0 * f64::from(k) / f64::from(n) } else { 0.0 };
+        let _ = writeln!(t, "| {} | {n} | {k} | {share:.1}% |", &l[2..]);
+    }
     t
 }
 

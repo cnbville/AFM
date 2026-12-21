@@ -206,7 +206,7 @@ pub(crate) fn dinners(w: &mut World, d: Date, j: usize, kids: &[usize]) {
         let s = share(warmth, home, family_say(p.family.decider));
         kept.push(Dinner { kid: p.player.id, program: j as u32, day: d, share: s });
         let fam = p.name.split_whitespace().last().unwrap_or("his").to_string();
-        let who = crate::text::lower(super::dialogue::decider_words(p));
+        let who = crate::text::lower(super::dialogue::decider_words(w, i));
         let how = if s >= 0.15 {
             format!("{who} stayed late, and they're still talking about it")
         } else if s >= 0.03 {
@@ -714,8 +714,9 @@ pub(crate) fn moved(w: &mut World, d: Date, e: Employer) {
     w.high_schools[from].roster.retain(|&x| x != i);
     w.high_schools[to].roster.push(i);
     let state = w.high_schools[to].state;
+    let today = w.today;
     let p = &mut w.people[i];
-    p.hs = to;
+    p.move_school(to, today);
     p.home_state = state;
     p.sit_out = 0.0;
     p.note(format!("His family moved for his father's job: he left {from_name} for {to_name}."));

@@ -93,6 +93,7 @@ const LB_BODY: &[&str] = &[
     "def_run_succ",
     "def_cmp",
     "def_epa_db",
+    "def_yds_db",
     "def_blitz",
 ];
 /// The same rows for each job, Mike, Sam and Will, with the body of the
@@ -903,6 +904,14 @@ pub fn all() -> Vec<Test> {
             .real(lb_real!("forty"))
             .sign(-1.0)
             .headline(),
+        // A linebacker's change of direction alone (the catch's read of his
+        // feet, 2026-12-21): his 3-cone a standard deviation either side of
+        // the combine's linebackers (7.13 s, sd 0.22), nothing else moved.
+        t("lb_cone", "lb", "Agility and acceleration (3-cone 7.35 / 7.13 / 6.91)", lb, body(Cone, [7.35, 7.13, 6.91]))
+            .chain(&["cv_cmp", "cv_ypt", "cv_yac", "cv_back_cmp", "cv_te_cmp", "tk_far", "def_epa_db"])
+            .chain(LB_BODY)
+            .chain(LB_JOBS)
+            .sign(-1.0),
         t("lb_height", "lb", "Height (5'11 / 6'1.5 / 6'3.5)", lb, body(Height, [71.0, 73.5, 75.5]))
             .chain(&["cv_te_cmp", "cv_cmp", "cv_cont"])
             .chain(LB_BODY)

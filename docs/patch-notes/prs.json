@@ -2897,6 +2897,34 @@
   "title": "Compare heavy corners with real like for like",
   "tldr": ""
  },
+ "1244": {
+  "auto": false,
+  "bullets": [
+   "Mail, news and notes write money the way the screens do: \"$8,500\", \"$450K\", \"$12.5M\".",
+   "No more \"$1.25M\" next to \"$1.3M\" for the same deal, and no more \"$5K\" where the screens show \"$5,000\".",
+   "People in talks still say money in words, at the same sizes: \"$450,000\", \"$12.5 million\".",
+   "Offers and fines in a talk are said to the dollar."
+  ],
+  "h": "4977a2a69381",
+  "look": "a free-agent signing in your news and the same player's cap row.",
+  "players": true,
+  "title": "One number helper for the game's own text",
+  "tldr": "Money and counts read the same everywhere: a contract in your mail now looks exactly like it does on the cap sheet."
+ },
+ "1245": {
+  "auto": false,
+  "bullets": [
+   "A family asking about their son's playing time gets a \"Call his family back\" button.",
+   "A recruit who calls about a rival's offer gets \"Call him back\" or \"Write to him\".",
+   "If you let either wait a week without a call, their trust in you drops a little, just like your own players.",
+   "A call that already rang can be taken straight from the card."
+  ],
+  "h": "c030b6ec5a84",
+  "look": "Inbox, Asking for you.",
+  "players": true,
+  "title": "Let family and recruit asks be answered from Asking for you",
+  "tldr": "Families and recruits who ask for you can now be answered right from Asking for you, and they notice if you leave them hanging."
+ },
  "1246": {
   "auto": false,
   "bullets": [
@@ -2909,6 +2937,28 @@
   "players": true,
   "title": "Free a last-season senior's NIL room from July 1",
   "tldr": "From July 1, a player going into his last college season no longer ties up next year's NIL money, so it's free for recruits and transfers right away."
+ },
+ "1247": {
+  "auto": false,
+  "bullets": [
+   "Change NIL is in the More menu on a player's page, and on the right-click menu and the ⋯ at the end of his row.",
+   "It shows his market price, the roster split, what he was paid last year and how much money you have left.",
+   "It works the same as the NIL desk: same checks, same confirm, and he answers the same way."
+  ],
+  "h": "18c6b8b6921c",
+  "look": "one of your players' page, More, Change NIL.",
+  "players": true,
+  "title": "Add Change NIL to the player page's More menu",
+  "tldr": "You can change a player's NIL deal right from his page, without going to the NIL desk and finding him."
+ },
+ "1248": {
+  "auto": false,
+  "bullets": [],
+  "h": "7e3835e4f5c1",
+  "look": "",
+  "players": false,
+  "title": "Program's bar PB0: the bar_check measure",
+  "tldr": ""
  },
  "1249": {
   "auto": false,
@@ -2925,6 +2975,20 @@
   "title": "Cut a player's NIL quietly, told when the season is over",
   "tldr": "You can now cut a player's NIL deal quietly: the money is yours to spend on recruits today, and he hears about it when your season is over, before the portal opens."
  },
+ "1250": {
+  "auto": false,
+  "bullets": [
+   "Class labels count years in school, with RS once a season didn't count.",
+   "Talks and scouting files use the same class.",
+   "A prep school year no longer costs a player a year of his eligibility clock.",
+   "A high schooler's transfer year sat out says so on his career rows."
+  ],
+  "h": "6d39b82b3f3b",
+  "look": "the Squad's class column for older players who sat a year.",
+  "players": true,
+  "title": "Class years from his year in school; a prep year off the clock",
+  "tldr": "A player's class now matches how long he has been on campus, so a fifth-year man who sat a couple of seasons reads as a redshirt senior, not a redshirt freshman."
+ },
  "1251": {
   "auto": true,
   "bullets": [
@@ -2936,6 +3000,485 @@
   "players": true,
   "title": "Check heavier college edges' sack finish",
   "tldr": "Checks the gap PR 1238 left: heavier FBS edges turn pressures into sacks more often."
+ },
+ "1252": {
+  "auto": false,
+  "bullets": [
+   "His overall and every skill read move as soon as you save an edit, a padlock or an Undo.",
+   "The Worth tab, the squad boards and the five-season forecast read the edited player straight away.",
+   "No need to play a day for the game to notice."
+  ],
+  "h": "485525628930",
+  "look": "edit a player's skills, then open his Overview and Worth tabs.",
+  "players": true,
+  "title": "Make editor changes reach the game at once",
+  "tldr": "Edits in the player editor now show everywhere the moment you save them."
+ },
+ "1253": {
+  "auto": false,
+  "bullets": [
+   "A small card at the top of the player page lists the three skills worth least at his job, in points a game against a typical starter.",
+   "Worths below zero show in red.",
+   "With the truth switch on, it lists his true weakest skills.",
+   "A gold note appears when you've edited his development by hand, with the latest changes and a link to the Editor tab."
+  ],
+  "h": "d6e1f53bef80",
+  "look": "any of your starters' pages.",
+  "players": true,
+  "title": "Show a player's lowest worths and your hand edits at the top of his page",
+  "tldr": "Every player page now shows his weakest skills at his job at a glance, and tells you when you've changed him in the editor."
+ },
+ "1254": {
+  "auto": false,
+  "bullets": [
+   "A throw goes to the man covering that receiver, even when he trails far behind.",
+   "In zone, the throw goes to the defender whose area it landed in.",
+   "Heavier linebackers no longer look like they're avoided in coverage.",
+   "Linebackers' targets now match real NFL rates."
+  ],
+  "h": "0b62ec2a3687",
+  "look": "a linebacker's targets and completions allowed on his season page.",
+  "players": true,
+  "title": "Charge a throw to the man responsible in the coverage (heavy Mike lane)",
+  "tldr": "Coverage stats now charge the defender who was responsible, so a beaten linebacker or corner shows up in his own numbers."
+ },
+ "1255": {
+  "auto": true,
+  "bullets": [],
+  "h": "16569cad691c",
+  "look": "",
+  "players": true,
+  "title": "Ear purpose spec: the ear hears what a line is for",
+  "tldr": "The spec for \"the ear hears what a line is for\": the 24 items Cain agreed on 2026-12-20, from his Firebreather first team meeting at South Carolina, where hype about the 2-10 season was heard as a sting on all 114 men."
+ },
+ "1256": {
+  "auto": false,
+  "bullets": [
+   "Passers are sacked far less often on play action, close to real football.",
+   "Linemen meet a defender who bites on the run fake at the line instead of drifting back away from him.",
+   "The slide protection behind a fake now gives every lineman the right man.",
+   "Play action is once again one of the best plays you can call."
+  ],
+  "h": "8ae30d06c792",
+  "look": "a few play action shots on first down, and your quarterback's sacks over a season.",
+  "players": true,
+  "title": "Stop play action getting the passer sacked",
+  "tldr": "Play action now works like it does on Sundays. The line shows the run and picks up the ends who bite on the fake, so your quarterback gets time to hit the shot behind it."
+ },
+ "1257": {
+  "auto": false,
+  "bullets": [],
+  "h": "35db0c4ac091",
+  "look": "",
+  "players": false,
+  "title": "Research: what PFF data could do for AFM, and what its terms allow",
+  "tldr": "_Generated by Claude Code_"
+ },
+ "1258": {
+  "auto": false,
+  "bullets": [
+   "In most years an academy graduate serves two years of active duty before he can play, and clubs draft him later for it.",
+   "From 2025 a few graduates an academy each year can go straight to the reserve and play at once.",
+   "The club that drafted him holds his rights and signs him when his service is done.",
+   "Academy players never leave school early for the draft."
+  ],
+  "h": "3644115567f4",
+  "look": "the S flag on your war room's board.",
+  "players": true,
+  "title": "Make drafted academy graduates serve before they play, by each era's rule",
+  "tldr": "Army, Navy and Air Force stars now follow the real service rules of their era on the way to the NFL. Draft one and you may hold his rights for two years while he serves."
+ },
+ "1259": {
+  "auto": false,
+  "bullets": [],
+  "h": "fbbb269df6e0",
+  "look": "",
+  "players": false,
+  "title": "ab_check: as-recruited groups read the level's own men",
+  "tldr": ""
+ },
+ "1260": {
+  "auto": false,
+  "bullets": [
+   "After a firing during the season, the athletic director weighs the interim's own games before the search goes outside.",
+   "A run well past what the team was doing can win him the job. Most interims are still passed over, as in real football.",
+   "When a school passes on its interim, the news gives his record in his own games."
+  ],
+  "h": "26c7de8e8b04",
+  "look": "the news after a firing during the season, and who gets the head job in December.",
+  "players": true,
+  "title": "Give in-season interims their own keep chance",
+  "tldr": "An interim coach who takes over after a firing during the season can now earn the job with a strong finish, just like real schools do now and then."
+ },
+ "1261": {
+  "auto": false,
+  "bullets": [],
+  "h": "dd300ae79e91",
+  "look": "",
+  "players": false,
+  "title": "Program's bar PB1: the bar store and the ladder by level and season",
+  "tldr": ""
+ },
+ "1262": {
+  "auto": false,
+  "bullets": [
+   "A rally about a bad season lifts the room instead of stinging it, and a rhetorical \"do you want to feel that again?\" gets a loud \"No sir!\".",
+   "Dares, the bar you set, honest gloom, owning the blame, comfort and teasing each land their own way, man by man.",
+   "Praise in players' slang counts as real praise, and \"keep this up and you'll start\" is encouragement, not a promise, unless you give your word.",
+   "Players know how you talk, first by reputation and then from what they've seen.",
+   "Heard as, the badges, body language and the room's sounds show each kind of line."
+  ],
+  "h": "ca38745c79b7",
+  "look": "your first team meeting as a Firebreather.",
+  "players": true,
+  "title": "Ear purpose EP1: the ear hears what a line is for",
+  "tldr": "Your players now hear what you mean, not only what you say. A fired-up speech about last season fires the room up, and honest words, dares and banter each land their own way."
+ },
+ "1263": {
+  "auto": false,
+  "bullets": [
+   "A heavier edge, tackle or tight end is about as strong for his size as real ones: his extra weight helps, but it doesn't also bring a stronger man.",
+   "Heavier receivers, corners and safeties still come out a little stronger, as real ones do.",
+   "Bench press numbers by weight at each position now match the real combine."
+  ],
+  "h": "b19cea5bbad5",
+  "look": "a recruiting class's heavy and light edge rushers and their Strength and bench.",
+  "players": true,
+  "title": "Stop heavier men being drawn too strong inside a position",
+  "tldr": "Bigger players are no longer automatically much stronger. Strength for size now follows what real players show at the combine."
+ },
+ "1264": {
+  "auto": false,
+  "bullets": [],
+  "h": "856642024c74",
+  "look": "",
+  "players": false,
+  "title": "Read A/B test weights at each level's own men",
+  "tldr": ""
+ },
+ "1265": {
+  "auto": false,
+  "bullets": [
+   "Shadowing a fast receiver in man coverage now helps the defense, as it should, instead of leaving receivers open on short throws.",
+   "Fast corners are no longer overvalued for that reason.",
+   "Man coverage gives up a little less across the league."
+  ],
+  "h": "8dc93ac97ccd",
+  "look": "a game against a team with a burner receiver, and where your top corner lines up on man downs.",
+  "players": true,
+  "title": "The travelling corner lines up on the man he takes",
+  "tldr": "When a coordinator sends his best corner to shadow a speedster, that corner now lines up across from him before the snap instead of sprinting over from the other side."
+ },
+ "1266": {
+  "auto": false,
+  "bullets": [
+   "A player's \"wants a word\" shows the player, his mood and your staff's read on him.",
+   "A one-on-one says what he wants to talk about, as your staff hears it.",
+   "Any meeting about one player or coach names him before it opens."
+  ],
+  "h": "85781bcdffcb",
+  "look": "open a \"wants a word after the meeting\" from the inbox before its day.",
+  "players": true,
+  "title": "Name the man and his subject on a meeting set for a later day",
+  "tldr": "A meeting set for a later day now shows who it's with and what it's about, so you can prepare or hand it off before the day."
+ },
+ "1267": {
+  "auto": false,
+  "bullets": [
+   "An interim who wins past what the team should have won is often kept; one who loses out is usually let go and the job opens.",
+   "Small schools keep their interim more often; powerhouses look outside more.",
+   "A fired coach's record now keeps his own games, and the interim's shows only his."
+  ],
+  "h": "f49c48ed78c1",
+  "look": "high school coaching changes in January after a fall firing.",
+  "players": true,
+  "title": "Give high school in-season interims the principal's keep call",
+  "tldr": "A high school coach who takes over after a fall firing now has to earn the job: after the season the school decides on him from the games he coached."
+ },
+ "1268": {
+  "auto": false,
+  "bullets": [
+   "A linebacker's weight slows his turn and run in coverage through his body only, like every other defender.",
+   "Heavier middle linebackers give up about as many extra yards in coverage as real ones do.",
+   "Big linebackers keep their edge against the run."
+  ],
+  "h": "61d2f86c4628",
+  "look": "a heavy middle linebacker's yards allowed in coverage on his season page.",
+  "players": true,
+  "title": "Drop the heavy linebacker's extra hip delay in coverage",
+  "tldr": "Heavier linebackers now cover like their bodies say, so a big thumper in the middle no longer gets torched just for his weight."
+ },
+ "1269": {
+  "auto": false,
+  "bullets": [
+   "NCAA postseason bans are now kept for the worst cases, as in real life.",
+   "NIL deals in 2021-24 bring a case only when a coach set the deal up, and those cases are Level II.",
+   "Conference title games and playoff fields fill with the teams that earned them again."
+  ],
+  "h": "6eec8dbbdea1",
+  "look": "a recent season's bowl list and the conference champions on a new world.",
+  "players": true,
+  "title": "Stop postseason bans emptying the college postseason",
+  "tldr": "College football's postseason is back: bowls, conference title games and the playoff no longer empty out from 2023."
+ },
+ "1270": {
+  "auto": false,
+  "bullets": [],
+  "h": "472d08f70bc2",
+  "look": "",
+  "players": false,
+  "title": "Let recruits read the academy draft rule at its source",
+  "tldr": ""
+ },
+ "1271": {
+  "auto": false,
+  "bullets": [
+   "A passer who feels the rush closing in, with nobody open, gets rid of the ball before he goes down.",
+   "Pocket Presence decides how early he sees it coming.",
+   "Decisions still decides whether he throws it away or hangs on too long.",
+   "Fewer drive-killing sacks, a few more incompletions, and grounding called a little more often."
+  ],
+  "h": "48443eb3f77e",
+  "look": "your quarterback's sacks and throwaways in a game where the other team blitzes a lot.",
+  "players": true,
+  "title": "Make passers throw the ball away when the sack is coming",
+  "tldr": "Quarterbacks now see the sack coming and throw the ball away, so a smart passer under pressure saves a down instead of losing yards."
+ },
+ "1272": {
+  "auto": false,
+  "bullets": [
+   "Being hard on effort or cursing about the work no longer hurts players the way going at them personally does.",
+   "After a losing season, more of the room wants a coach who brings the fire.",
+   "Players know your reputation from the first meeting, so a known firebrand's heat is expected and a calm coach's outburst hits harder.",
+   "The player who answers you in a meeting now talks the way his reaction shows, and a true point still counts even when the line stung.",
+   "Typed pregame and halftime speeches read a rally or a dare as a challenge, not as criticism."
+  ],
+  "h": "199584310338",
+  "look": "your first team meeting after a losing season, and a typed pregame speech.",
+  "players": true,
+  "title": "Ear purpose EP2: delivery, the room's true point, game day by purpose",
+  "tldr": "Your locker room speeches now land the way you mean them. A fired-up rally after a bad season fires the room up, harsh words about effort aren't taken as abuse, and pregame and halftime talks read what you were going for."
+ },
+ "1275": {
+  "auto": false,
+  "bullets": [
+   "A Division I backup who is off the travel squad reads \"Backup\", not \"Redshirt\", from 2026.",
+   "Real sits (grades, transfer year) still read as sits.",
+   "A 2020 redshirt can still take his redshirt year.",
+   "New arrivals list transfers as \"Transfer\"."
+  ],
+  "h": "b8ce3f94747f",
+  "look": "the roster's role column and the training page's new arrivals.",
+  "players": true,
+  "title": "Redshirt labels: no Division I redshirt from 2026, 2020 flag, arrivals",
+  "tldr": "Players who don't play at Division I are no longer called redshirts from 2026, and arrivals who transferred are no longer called freshmen."
+ },
+ "1276": {
+  "auto": false,
+  "bullets": [
+   "A rusher still fighting his blocker can only drag the quarterback down once he has truly beaten him.",
+   "Elite edges still lead the league, but 20-sack seasons are rare again.",
+   "A team's sacks spread across its rushers more like real defenses."
+  ],
+  "h": "dcf3145ff115",
+  "look": "the sack leaders in the league's stats after a season.",
+  "players": true,
+  "title": "Sacks through a block: a man still on his block reaches only as far as he has won the rep",
+  "tldr": "Pass rushers' sack totals now look like real seasons: the league's best rushers have big years without running away with 30 or more sacks."
+ },
+ "1277": {
+  "auto": false,
+  "bullets": [
+   "A family calls about a departed coach only if he coached their son's room, the boy committed to the old staff, or the old head coach hosted his visit or came to their home.",
+   "Families of kids your new staff recruited no longer call about a man they never knew.",
+   "Families who trusted the man who left still call."
+  ],
+  "h": "7d0ddfb8804f",
+  "look": "your first morning in a new college job.",
+  "players": true,
+  "title": "Only a family tied to the coach who left calls about it",
+  "tldr": "When a coach leaves, only the families whose boy was tied to him call you now, so a new job's first morning isn't a wall of calls."
+ },
+ "1278": {
+  "auto": false,
+  "bullets": [],
+  "h": "44efe4eb6bbd",
+  "look": "",
+  "players": false,
+  "title": "ab_check: set heights, arms and drills read at each level's own men",
+  "tldr": "_Generated by Claude Code_"
+ },
+ "1279": {
+  "auto": false,
+  "bullets": [
+   "A player who redshirted, sat as a transfer or sat for grades is ranked by his real year in school.",
+   "True freshmen and redshirt freshmen are still eased in as before.",
+   "Players whose 2020 freshman season didn't count are treated as sophomores the next year."
+  ],
+  "h": "2db0c79e66ab",
+  "look": "an older player with a redshirt and a sit year on your depth chart before fall camp.",
+  "players": true,
+  "title": "The depth chart reads a sat year as a year in school",
+  "tldr": "Players who sat out years are no longer held back on the depth chart like true freshmen."
+ },
+ "1280": {
+  "auto": false,
+  "bullets": [
+   "A call about a coach leaving is about who coaches him now, whether his offer and his place still stand, and the people around him.",
+   "Money comes up only when your offer includes NIL money or the call is about another school's offer.",
+   "Anything else waits until you bring it up or ask what else is on their mind."
+  ],
+  "h": "c70574e8518a",
+  "look": "the family calls on your first days in a new job.",
+  "players": true,
+  "title": "Keep a family's call on what it's about",
+  "tldr": "When a family calls about a change at your school, they now stay on what it means for their son and don't jump to money."
+ },
+ "1283": {
+  "auto": false,
+  "bullets": [
+   "Every screen and conversation agrees on a high schooler's grade.",
+   "Grades move up the day after each state's last day of school, from late May in the South to late June in New York.",
+   "The Calendar shows your state's last day of school.",
+   "Incoming freshmen no longer show up as a far-off class."
+  ],
+  "h": "a53b9553d26a",
+  "look": "your Squad's year column in July.",
+  "players": true,
+  "title": "Move high school grades up at each state's school year's end",
+  "tldr": "High school grades now move up when school lets out for the summer, so a summer career sees next year's seniors as seniors from its first day."
+ },
+ "1285": {
+  "auto": false,
+  "bullets": [],
+  "h": "beaeb0217f28",
+  "look": "",
+  "players": false,
+  "title": "Research: real throw speed by age and level",
+  "tldr": ""
+ },
+ "1286": {
+  "auto": false,
+  "bullets": [
+   "After a losing season, an AI head coach whose fire is aimed at losing and rivals lands better with his players over the year.",
+   "His players' trust in him and their bond with him grow a little faster than after a winning season.",
+   "The same rule your own team meeting lines use."
+  ],
+  "h": "23a62790437f",
+  "look": "the trust and moods on a struggling rival's roster under a fiery coach.",
+  "players": true,
+  "title": "Let an AI coach's fire lift a losing room, as yours does",
+  "tldr": "Other coaches' fire now works on a losing team the way yours does: a fiery coach taking over a bad team lifts his players more."
+ },
+ "1288": {
+  "auto": false,
+  "bullets": [
+   "A redshirt or a transfer who sat no longer settles for a freshman's role, so a man buried behind the chart feels it.",
+   "Study hall flags men by their year in school, and only true first-semester students as first semester.",
+   "A redshirt learns your playbook while he sits; a transfer has to learn it fresh.",
+   "In team meetings, the seniors and the newcomers are the men the roster says they are."
+  ],
+  "h": "c8b79be2e2df",
+  "look": "Training's study hall list and the newcomers in your next team meeting.",
+  "players": true,
+  "title": "Read years in school and years on the team, not seasons played",
+  "tldr": "Players who sat a year are read as the upperclassmen they are: they expect real roles, meet the right grades line, know your playbook, and sit with the veterans in team meetings."
+ },
+ "1289": {
+  "auto": false,
+  "bullets": [
+   "Drag a recruit by the grip beside his number to any place on the Full board, or type the rank you want",
+   "Up and down arrows next to each recruit's place on the Full board",
+   "Right-click a recruit's row to move him to the top, bottom or one place",
+   "Up and down arrow keys move the recruit you have focused",
+   "Wide tables show left and right scroll arrows and a scrollbar you can always see"
+  ],
+  "h": "ca12fb0ea240",
+  "look": "Recruiting, Full board.",
+  "players": true,
+  "title": "Keep the recruiting board's move arrows in view",
+  "tldr": "You can now reorder your recruiting board with any mouse: drag a recruit to his new place or type a rank, and the move arrows sit beside his number."
+ },
+ "1290": {
+  "auto": false,
+  "bullets": [
+   "A player who asked to see you no longer says you called him in.",
+   "He opens with his own ask, in his own words, and leads the talk.",
+   "The same holds for a man who held back at a team meeting, one who wants to talk about your promise and one thinking about the portal."
+  ],
+  "h": "a759fd9775a0",
+  "look": "the next \"wants a word after the meeting\" on your calendar.",
+  "players": true,
+  "title": "A meeting he asked for opens as his",
+  "tldr": "When a player asks you for a word, the talk now opens as his: he thanks you for the time and tells you what he came about."
+ },
+ "1291": {
+  "auto": false,
+  "bullets": [
+   "The services' classes move up when school lets out, not on 1 August",
+   "July's update ranks rising juniors on the full list",
+   "Rising sophomores get a first short list in July"
+  ],
+  "h": "b3caaf3b86f5",
+  "look": "Find, the services' class lists after the July update",
+  "players": true,
+  "title": "Rank the rising class when the country lets out",
+  "tldr": "The recruiting services now rank the rising class in early summer, when real services do, so rising juniors show their full list by July and the youngest class gets a first look sooner."
+ },
+ "1292": {
+  "auto": false,
+  "bullets": [
+   "A signed senior now joins his college the day after his state's last day of school",
+   "New York's seniors no longer vanish from their high school team in early June"
+  ],
+  "h": "dfcc92086cdf",
+  "look": "a New York high school roster in the first weeks of June.",
+  "players": true,
+  "title": "Keep seniors on high school rosters until their school year ends",
+  "tldr": "Seniors in states whose school year ends late stay on their high school's roster until their last day of school."
+ },
+ "1293": {
+  "auto": true,
+  "bullets": [
+   "Boys at 14 at the same overall: forty +0.31 s, Speed -25, catch rate allowed +2.85 pts (real raw +0.69). Before PR 1287 it was +3.49, and before PR 1284 it was -1.75 (the gap as reported). It's the same lens read on…",
+   "Position moves don't explain the gap between the two lenses: 592 of the 608 drafted linebackers were linebackers at 14."
+  ],
+  "h": "7c9559145f5e",
+  "look": "",
+  "players": true,
+  "title": "Heavy linebackers in coverage: traced to the measuring lens, no fix owed",
+  "tldr": "Docs only: the trace of the gap from PR 1284 (heavier linebackers at the same overall carried Flexibility +8.8 and Contested Catch +6.0 over 12 lb and allowed 1.75 points fewer catches per 10 lb than real)."
+ },
+ "1300": {
+  "auto": true,
+  "bullets": [],
+  "h": "30b3a1542d77",
+  "look": "",
+  "players": true,
+  "title": "Heavy men's speed gap: traced to talent setting pounds (note)",
+  "tldr": "Docs only: docs/trials/speed-for-size-trace.md, the trace of the gap PR 1293 left (a 10 lb heavier linebacker is about 25 speed points slower at 14 at the same overall but 1 point slower among drafted men)."
+ },
+ "1305": {
+  "auto": false,
+  "bullets": [
+   "A new coach's win goal follows how real teams climb back from a bad year, over three seasons.",
+   "After those three seasons, or when you take over a team at its usual level, his usual goals return.",
+   "His reason for the goal names the team you took over."
+  ],
+  "h": "7b66feceace4",
+  "look": "the season's goals meeting in your first summer after a losing year.",
+  "players": true,
+  "title": "Give a new head coach build years in the boss's wins goal",
+  "tldr": "Your boss now gives a new head coach time to build. Take over a losing team and his first-year win goal fits the team you inherited, not the program's better years before it."
+ },
+ "1308": {
+  "auto": true,
+  "bullets": [],
+  "h": "0415d57e54ee",
+  "look": "",
+  "players": true,
+  "title": "Trace the long loading screens on the 8 GB Mac",
+  "tldr": "A trace of the long loading screens on Cain's 8 GB Mac (docs/trials/loading-screens-8gb.md): his slow-calls log, the same screens measured on a summer world, and the cause."
  },
  "318": {
   "auto": true,

@@ -1363,7 +1363,9 @@ pub(crate) fn camp_install(w: &mut World) {
         ),
         None => (1.0, 1.0),
     };
-    (new.off_known, new.def_known) = (off, def);
+    // Each side's change goes in its history, for what each boy knows of
+    // the playbook in the seasons after (`playbook::years`).
+    super::playbook::put(&old.unwrap_or_default(), &mut new, [off, def], season);
     w.plans.hs_install = Some((season, new));
     super::folk::install_meet::installed(w, old.unwrap_or(new), new, call.is_some());
 }
@@ -1407,9 +1409,12 @@ pub(crate) fn squad_team(
             let p = &w.people[i].player;
             let years = p.age.saturating_sub(14) as f64;
             let head = if feeders.is_empty() { 0.0 } else { super::legacy::hs::head_start(w, &feeders, h, i) };
-            let side =
-                stored.map_or(1.0, |s| if super::systems::offense(p.position) { s.off_known } else { s.def_known });
-            let know = clamp(0.72 + 0.04 * years + head, 0.0, 0.9) * (0.8 + 0.2 * side);
+            // His years in this school's playbook (`playbook::years`: since
+            // he came, the years before its head coach or your new system
+            // at what carried over); his years of football are his
+            // experience wherever he played them.
+            let book = super::playbook::years(w, &w.people[i], season);
+            let know = super::playbook::known(book, 0.0, 0.72 + head, 0.04, 0.9);
             let mut g = GamePlayer::from_player(p, know, 0.7 * years);
             (g.mood, g.belief) = season::game_mind(&w.people[i], seat_mind, rel_mind);
             season::bond_mind(w, w.people[i].player.id, w.high_schools[h].coach, &mut g);
@@ -2981,6 +2986,95 @@ fn state_all_stars(w: &mut World, d: Date) {
         let text = format!("{} states hold their high school all-star games.", states_played.len());
         w.calendar.post(Event::new(d, Level::HighSchool, Kind::Game, Loudness::Small, text));
     }
+}
+
+/// The class that are seniors today in a state (none: the country's
+/// middle day): the grades move up the day after the state's last day of
+/// school (`anchors::hs_year_end`). Every screen and talk reads a high
+/// schooler's grade here.
+pub fn seniors(w: &World, state: Option<usize>) -> i32 {
+    crate::calendar::anchors::hs_seniors(w.today, state.and_then(|s| w.states.get(s)).map(|s| s.code.as_str()))
+}
+
+/// The state a high schooler's school is in.
+pub fn state_of(w: &World, p: &super::Person) -> Option<usize> {
+    w.high_schools.get(p.hs).map(|s| s.state)
+}
+
+/// His grade today, 9 to 12, by his school's state.
+pub fn grade(w: &World, p: &super::Person) -> u32 {
+    grade_of(w, p.class_of, state_of(w, p))
+}
+
+/// A class's grade today in a state, 9 to 12.
+pub fn grade_of(w: &World, class_of: i32, state: Option<usize>) -> u32 {
+    (12 - (class_of - seniors(w, state)).clamp(0, 3)) as u32
+}
+
+/// Whether a high school senior's school year is over today, so a college
+/// can take him (summer enrollment): after his state's last day of school.
+/// Anyone not in a high school is free to come.
+pub fn school_out(w: &World, p: &super::Person) -> bool {
+    if p.stage != Stage::HighSchool {
+        return true;
+    }
+    let code = state_of(w, p).and_then(|s| w.states.get(s)).map(|s| s.code.as_str());
+    w.today > crate::calendar::anchors::hs_year_end(code, w.today.year())
+}
+
+/// The day a signed man comes to campus for summer school, whatever day
+/// it is: summer enrollment (`enrollment`, the first Monday of June) for
+/// everyone, except a senior still in high school, who comes the day after
+/// his state's last day of school when that is later (New York, up to the
+/// end of June). `recruiting::enroll` and `late_enroll_day` bring him on
+/// the same day; every screen that says when he joins reads this.
+pub fn arrival_day(w: &World, p: &super::Person, enrollment: Date) -> Date {
+    if p.stage != Stage::HighSchool {
+        return enrollment;
+    }
+    let code = state_of(w, p).and_then(|s| w.states.get(s)).map(|s| s.code.as_str());
+    crate::calendar::anchors::hs_year_end(code, enrollment.year()).add(1).max(enrollment)
+}
+
+/// The men program `j` has signed who are still in high school and come to
+/// campus after the first Monday of June, each with his day: the freshmen
+/// the roster, the tryout's room and the Calendar's "Freshmen arrive" wait
+/// for. Early enrollees are on campus already. Sorted by day.
+pub fn late_arrivals(w: &World, j: usize) -> Vec<(usize, Date)> {
+    let mut v: Vec<(usize, Date)> = w
+        .kept_signees(j)
+        .into_iter()
+        .filter_map(|i| {
+            let p = &w.people[i];
+            let s = p.cal.signed?;
+            if s.program != j || p.stage != Stage::HighSchool {
+                return None;
+            }
+            let monday = crate::calendar::YearDates::new(p.class_of).summer_enrollment;
+            let day = arrival_day(w, p, monday);
+            (day > monday).then_some((i, day))
+        })
+        .collect();
+    v.sort_by_key(|&(i, d)| (d, i));
+    v
+}
+
+/// The days after summer enrollment on which a state's school year has just
+/// ended, so its seniors who signed can come to campus (`recruiting::enroll`).
+pub fn late_enroll_day(d: Date, enrollment: Date) -> bool {
+    d > enrollment
+        && d.month() == 6
+        && crate::calendar::data::HS_YEAR_END
+            .iter()
+            .any(|(c, _)| crate::calendar::anchors::hs_year_end(Some(c), d.year()).add(1) == d)
+}
+
+/// Whether a state's school year is out for the summer today: after its
+/// last day and before its school starts, when the grades are rising ones.
+pub fn summer(w: &World, state: Option<usize>) -> bool {
+    let code = state.and_then(|s| w.states.get(s)).map(|s| s.code.as_str());
+    let end = crate::calendar::anchors::hs_year_end(code, w.today.year());
+    w.today > end && w.today < w.dates.hs_school_start
 }
 
 /// The day a year's new class joins the high school rosters: the school

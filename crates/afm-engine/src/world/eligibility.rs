@@ -210,6 +210,36 @@ pub fn school_year(p: &Person, season: i32) -> i32 {
     season - p.class_of + 1 - p.roads.away_years as i32
 }
 
+/// The football years he has been on his team before `season`: on his
+/// college's roster (a year he practised and didn't play counts: a
+/// redshirt, a transfer's sit, a year out for grades), or seasons with his
+/// NFL club. A transfer starts again at his new school. What he knows of
+/// his team's playbook reads it, and whether he is new to the room; his
+/// eligibility reads his seasons played (`college_seasons`) and his class
+/// his year in school (`college_class`).
+pub fn years_on_team(p: &Person, season: i32) -> u32 {
+    match p.stage {
+        Stage::College => {
+            let Some(c) = p.college else { return 0 };
+            let mut years: Vec<i32> =
+                p.college_staff.iter().filter(|s| s.1 == c && s.0 < season).map(|s| s.0).collect();
+            years.dedup();
+            years.len() as u32
+        }
+        Stage::Pro => p.pro.as_ref().map_or(0, |c| {
+            let mut years: Vec<i32> = c
+                .seasons
+                .iter()
+                .filter(|s| s.team.is_some() && s.team == c.team && s.year < season)
+                .map(|s| s.year)
+                .collect();
+            years.dedup();
+            years.len() as u32
+        }),
+        _ => 0,
+    }
+}
+
 /// The years he has been in school before `next` without a season of
 /// competition counting: a redshirt, a medical hardship, a year sat as a
 /// transfer, for grades or on suspension. `next` is the first season not
@@ -251,6 +281,67 @@ pub fn college_class(p: &Person, season: i32, next: i32, division: Division) -> 
 pub fn class_now(w: &super::World, p: &Person) -> (u32, bool) {
     let next = next_season(w);
     college_class(p, next, next, division_of(p, &w.programs))
+}
+
+/// His depth chart role as a label reads it. From 2026 Division I has no
+/// redshirts (five years to play five): the chart's "redshirt" there is only a
+/// man held off the travel squad, a backup, and every year he is on the
+/// roster counts. A man who really sat (a redshirt kept from the old rules,
+/// a grades sit, a transfer's sit) keeps the word. Only labels read it: the
+/// chart's own role still decides growth and the travel squad.
+pub fn label_role(w: &super::World, p: &Person) -> Option<crate::player::PlayingTime> {
+    use crate::player::PlayingTime;
+    match p.last_role {
+        Some(PlayingTime::Redshirt)
+            if p.stage == Stage::College
+                && !p.redshirt_used
+                && !p.cal.academic_sit
+                && !p.cal.sitting_transfer
+                && !p.cal.transfer_sit
+                && five_in_five(next_season(w), division_of(p, &w.programs)) =>
+        {
+            Some(PlayingTime::Backup)
+        }
+        r => r,
+    }
+}
+
+/// The role on the `k`th row of his season history as a label reads it,
+/// the row's own season in hand (the rows keep none: `record_season` counts
+/// it back from his birth date). The same rule as `label_role`: from 2026 a
+/// Division I row's "redshirt" is only a man held off the travel squad, a
+/// backup. A row can't say whether that year was a real sit, so only his
+/// latest row keeps the word, and only while a grades or transfer sit is
+/// still on his card.
+pub fn label_row_role(p: &Person, k: usize, season: i32) -> crate::player::PlayingTime {
+    use crate::player::{Level, PlayingTime};
+    let h = &p.player.history[k];
+    let division = match h.level {
+        Level::FBS => Division::FBS,
+        Level::FCS => Division::FCS,
+        _ => return h.playing_time,
+    };
+    let real_sit =
+        k + 1 == p.player.history.len() && (p.cal.academic_sit || p.cal.sitting_transfer || p.cal.transfer_sit);
+    if h.playing_time == PlayingTime::Redshirt && five_in_five(season, division) && !real_sit {
+        PlayingTime::Backup
+    } else {
+        h.playing_time
+    }
+}
+
+/// Settles the 2020 season for a college man: it counted for nobody and gave
+/// every clock a year. A camp redshirt of 2020 (the chart's redshirt, set at
+/// fall camp, no grades sit) hadn't used his redshirt either, so the flag
+/// goes back to unused: he can still take it in 2021.
+pub(crate) fn settle_covid_year(p: &mut Person) {
+    let camp_redshirt = p.last_role == Some(crate::player::PlayingTime::Redshirt)
+        && p.redshirt_used
+        && !p.cal.academic_sit
+        && !p.cal.sitting_transfer;
+    if camp_redshirt {
+        p.redshirt_used = false;
+    }
 }
 
 /// Whether he has no college football left after `season` at `division`:

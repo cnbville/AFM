@@ -27,6 +27,10 @@ fn not(v: &&bool) -> bool {
 fn zero(v: &&u8) -> bool {
     **v == 0
 }
+/// Written only when it is set.
+fn zero16(v: &&i16) -> bool {
+    **v == 0
+}
 
 pub(crate) mod file {
     use super::super::*;
@@ -65,6 +69,8 @@ pub(crate) mod file {
         /// `transfers` (moved over on reading).
         #[serde(default)]
         pub(crate) hs_transfers: u8,
+        #[serde(default)]
+        pub(crate) hs_since: i16,
         pub(crate) steered: bool,
         pub(crate) nil_income: f64,
         pub(crate) pending_dip: Option<f64>,
@@ -207,6 +213,8 @@ pub(crate) mod view {
         pub(crate) sit_out: &'a f64,
         #[serde(skip_serializing_if = "super::zero")]
         pub(crate) hs_transfers: &'a u8,
+        #[serde(skip_serializing_if = "super::zero16")]
+        pub(crate) hs_since: &'a i16,
         pub(crate) steered: &'a bool,
         pub(crate) nil_income: &'a f64,
         pub(crate) pending_dip: &'a Option<f64>,
@@ -327,6 +335,7 @@ impl From<file::Person> for Person {
             redshirt_used,
             sit_out,
             hs_transfers,
+            hs_since,
             steered,
             nil_income,
             pending_dip,
@@ -390,6 +399,7 @@ impl From<file::Person> for Person {
             visibility,
             sit_out,
             hs_transfers,
+            hs_since,
             last_role,
             hs_lines,
             reps,
@@ -456,6 +466,7 @@ impl Person {
             visibility,
             sit_out,
             hs_transfers,
+            hs_since,
             last_role,
             hs_lines,
             reps,
@@ -519,6 +530,7 @@ impl Person {
             redshirt_used,
             sit_out,
             hs_transfers,
+            hs_since,
             steered,
             nil_income,
             pending_dip,

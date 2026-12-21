@@ -360,10 +360,26 @@ fn dates_lanes(w: &World, level: CalLevel, team: usize, y: &YearDates, page: Opt
                     .kv("Rounds", "7 over three days")
                     .kv("Declare by", span_text(y.declare_deadline, y.declare_deadline)),
             );
-            out.push(
-                Phase::new(1, y.summer_enrollment, y.summer_enrollment, "Freshmen arrive")
-                    .kv("Early enrollees", format!("since {}", span_text(Date::ymd(s, 1, 10), Date::ymd(s, 1, 10)))),
-            );
+            // Your signed seniors still in school come the day after their
+            // state's last day of school (`hs_year::late_arrivals`): the bar
+            // runs to the last of them while they are still to come.
+            let late =
+                if s == w.dates.season { afm_engine::world::hs_year::late_arrivals(w, team) } else { Vec::new() };
+            let last = late.last().map_or(y.summer_enrollment, |&(_, d)| d);
+            let mut arrive = Phase::new(1, y.summer_enrollment, last, "Freshmen arrive")
+                .kv("Early enrollees", format!("since {}", span_text(Date::ymd(s, 1, 10), Date::ymd(s, 1, 10))));
+            if !late.is_empty() {
+                arrive = arrive.kv("On campus", span_text(y.summer_enrollment, y.summer_enrollment)).kv(
+                    "Still in school",
+                    format!(
+                        "{} signed {}, the last on {}",
+                        late.len(),
+                        afm_engine::world::folk::noun(late.len(), "senior"),
+                        span_text(last, last)
+                    ),
+                );
+            }
+            out.push(arrive);
             out.push(
                 Phase::new(1, y.portal_open, y.portal_close, "Transfer portal")
                     .kv("Window", format!("{} days", y.portal_open.days_to(y.portal_close) + 1))
