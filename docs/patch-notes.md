@@ -8,6 +8,23 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1127 (21 Dec, shipped): give the losing-room lift only to a new coach (PR #1303), count late-arriving freshmen on campus the day they arrive (PR #1309), stop heavy edges losing pressures (PR #1274)
+**TLDR:** 3 changes ship together. A room that just lost wants change. A new coach's fire about hating losing lifts it; the coach who went 2-10 gets less patience for the same speech. Seniors from states where school runs late now show up on your Calendar and tryout room on the day they really arrive. Plus 1 more below.
+- Give the losing-room lift only to a new coach (PR #1303): A room that just lost wants change. A new coach's fire about hating losing lifts it; the coach who went 2-10 gets less patience for the same speech.
+- After a losing season, fire aimed at losing and rivals from a coach new to the room fires up more of it. (PR #1303)
+- The head coach who coached that losing season finds his fire wears thin: fewer men are lifted, even the ones who like a hard coach. (PR #1303)
+- Other teams' coaches follow the same rule with their own rooms. (PR #1303)
+- Count late-arriving freshmen on campus the day they arrive (PR #1309): Seniors from states where school runs late now show up on your Calendar and tryout room on the day they really arrive.
+- The "Freshmen arrive" bar runs to your last late arrival. (PR #1309)
+- Your open tryout counts signed seniors still in school, so your roster doesn't overfill. (PR #1309)
+- A signee's "joins" date uses his own state's last day of school. (PR #1309)
+- Stop heavy edges losing pressures (PR #1274): Big, powerful edge rushers now get after the quarterback as often as lighter ones with the same skills, like real heavy edges do.
+- A heavier edge no longer loses his bend around the corner just for carrying more weight; bend reads his speed for his size. (PR #1274)
+- The race around the edge runs at the rep's pace, so a heavy rusher's speed rush isn't slowed twice. (PR #1274)
+- Light speed rushers still win their share of the big seasons. (PR #1274)
+- Look at: your first team meeting after a losing season, then the same speech a year on if your own season went badly. (PR #1303) Calendar, Walk-ons, a New York signee's joining line. (PR #1309) your heaviest edge rusher's pressures and sacks over a season. (PR #1274)
+- Docs and tooling merged too, no game change: ab_check: size NFL body leans on drafted men at the same slot (PR #1316).
+
 ## 0.2.1124 (21 Dec, shipped): ball speed follows Arm Strength on the real throw speed map (PR #1296), program's bar PB2: goodwill, heat and the firing read (PR #1295), offers hold no places in the class, only commitments do (PR #1297), and 6 more
 **TLDR:** 9 changes ship together. A quarterback's arm now sets how fast his ball travels the way real radar guns read it, so a big arm stands out more and a young passer's throws hang in the air like a teenager's. Bosses now judge head coaches against what their program expects, and the goodwill you bank in good years buys you time in a bad one. Plus 7 more below.
 - Ball speed follows Arm Strength on the real throw speed map (PR #1296): A quarterback's arm now sets how fast his ball travels the way real radar guns read it, so a big arm stands out more and a young passer's throws hang in the air like a teenager's.
