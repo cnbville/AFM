@@ -732,6 +732,22 @@ pub(crate) fn subject_player(s: &Scene) -> Option<u32> {
     (one && s.a <= u32::MAX as u64).then_some(s.a as u32)
 }
 
+/// Who a meeting is with before it opens: the man it is about, as the
+/// calendar knows him. A meeting names who's across only as its opener
+/// writes its first lines (`begin`), so a meeting set for a later day had
+/// nobody in it: a player's "wants a word after the meeting" showed no man
+/// and no read on him until its morning (Cain 2026-12-20). The page for a
+/// later meeting reads this; the opener still fills the room on the day.
+pub fn across(w: &World, s: &Scene) -> Vec<Who> {
+    if !s.who.is_empty() {
+        return s.who.clone();
+    }
+    if let Some(id) = subject_player(s) {
+        return vec![Who::Player(id)];
+    }
+    subject_coach(w, s).map(|c| vec![Who::Coach(c)]).unwrap_or_default()
+}
+
 /// Clears the calendar's "waiting on you" mark for a scene once it is held
 /// or handed, and the "still your call" lines an earlier talk about the
 /// same coach left: this meeting decided him.
