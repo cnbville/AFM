@@ -103,6 +103,8 @@ fn run(game: &mut Game, cmd: &str, args: &Value) -> Reply {
         saved::opened(w, k as usize);
     }
     let w: &World = w;
+    // One hold for the searches' NIL and paid reads (the desks' own).
+    let _kept = afm_engine::world::NilKept::screen(w);
     match cmd {
         "find_recruits" => college::find(w, college_seat(w)?, args),
         "find_prospects" => nfl::find(w, nfl_seat(w)?, args),
