@@ -181,8 +181,14 @@ pub fn stakes(w: &World, s: &Scene, him: Them, wants: &[Want]) -> Vec<String> {
     // A candidate's wants read against the job he's up for (talk direction
     // item 12): what this job gives him, never his job today.
     let job = super::job::of_them(w, him);
+    // On his family's call about one change, only the wants it touches:
+    // the rest wait until the coach brings them up (`call_about`). Before
+    // it the family's heaviest wants sat here whatever the call was about,
+    // so a call about a coach leaving turned to the money.
+    let about = super::call_about::of(w, s);
     let named: Vec<String> = wants
         .iter()
+        .filter(|x| about.is_none_or(|a| a.touches(x.kind)))
         .take(MAX_WANTS)
         .map(|x| {
             // Only a coach calls plays: your trainer's career is a bigger
@@ -454,8 +460,10 @@ fn college_call(w: &World, s: &Scene) -> Option<String> {
 /// never said, and the call opened on "we need some answers" about nothing.
 fn family_call(w: &World, s: &Scene) -> Option<String> {
     let what = folk::pitch::family_change(w, s)?;
+    // The call stays on its subject (`call_about`): what the change means
+    // for him. Anything else waits for the coach to bring it up.
     Some(format!(
-        "Your side called the coach, about {what}. You want to hear from him where that leaves you before you decide anything"
+        "Your side called the coach, about {what}. You want to hear from him where that leaves you before you decide anything. That is what this call is about: you keep to it and what it means for him, and anything else waits until the coach brings it up or asks what else is on your mind"
     ))
 }
 
