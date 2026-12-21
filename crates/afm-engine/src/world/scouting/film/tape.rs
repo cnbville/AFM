@@ -2080,6 +2080,8 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             if r.pbu == Some(me) || r.interceptor == Some(me) || r.separation < 0.7 {
                 v.push(ContestedCatch);
             }
+            // His tackle, made or missed: the tackle fight reads his
+            // tackling and his legs either way (`game::sim`, the fight).
             if tackle_try {
                 v.extend([Tackling, LowerBody]);
             } else if broke {
@@ -2088,6 +2090,12 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             // After the catch: his chase.
             if r.complete || r.tackled_by().contains(&me) {
                 v.push(Pursuit);
+            }
+            // A block he took on after the catch: his start, the stack and
+            // shed and its moves (`engage`, `shed_power`).
+            if c.engaged {
+                v.extend([Anticipation, BlockShedding, Anchor, FinesseRush, PowerRush]);
+                v.extend(body);
             }
             if motor {
                 v.push(Motor);
