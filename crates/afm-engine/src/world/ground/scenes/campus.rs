@@ -363,9 +363,13 @@ fn sit(w: &mut World, prog: usize, s: &mut Scene, st: &mut State, me: Option<usi
     super::touch(w, prog, st, me, fam, Contact::Campus, 1.0, d);
     let wants = people::wants(w, fam);
     let top = wants.get(1).copied().unwrap_or("the truth");
-    let who = folk::dialogue::decider_words(w, i).to_string();
     let q = question(top);
-    let speaker = format!("His {who}");
+    // `decider_words` already says "His mother" ("His His mother" before),
+    // and a boy who decides himself still has a family at the table.
+    let speaker = match w.people[i].family.decider {
+        crate::world::background::Decider::Himself => "His family".to_string(),
+        _ => folk::dialogue::decider_words(w, i).to_string(),
+    };
     s.them(&speaker, q, None);
     let you = folk::scene::your_name(w);
     s.you(&you, "I'll answer that myself, and I'll tell you the same thing in a year.");

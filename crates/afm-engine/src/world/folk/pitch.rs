@@ -311,6 +311,17 @@ fn verb(who: &str, one: &'static str, many: &'static str) -> &'static str {
     if who == "His parents" { many } else { one }
 }
 
+/// The pronoun for whoever decides for him (`dialogue::decider_words`):
+/// "They" for his parents, and for a guardian or trainer the game draws no
+/// sex for.
+fn caller_pronoun(who: &str) -> &'static str {
+    match who {
+        "His mother" | "His grandmother" => "She",
+        "His father" => "He",
+        _ => "They",
+    }
+}
+
 /// The name on his side's lines.
 /// Who says his side's lines, by the name a typed talk gives the same
 /// person (`persona::talk::channels::name`): the opening read "Him: That
@@ -2386,10 +2397,21 @@ fn setting_words(w: &World, t: &Talk, kid: &str, change: Option<&str>) -> Option
             (Decider::Himself, None) => {
                 format!("{kid} calls you. Something changed, and he wants to hear it from you.")
             }
+            // "His parents calls you" read wrong: the verb and the pronoun
+            // follow who calls (`verb`, `caller_pronoun`).
             (_, Some(c)) => {
-                format!("{d} calls you about {kid}, after {c}. They want to hear from you what it means for him.")
+                let (calls, they) = (verb(d, "calls", "call"), caller_pronoun(d));
+                let wants = if they == "They" { "want" } else { "wants" };
+                format!(
+                    "{d} {calls} you about {kid}, after {c}. {they} {wants} to hear from you what it means for him."
+                )
             }
-            (_, None) => format!("{d} calls you about {kid}. Something changed, and they want to hear it from you."),
+            (_, None) => {
+                let they = caller_pronoun(d);
+                let wants = if they == "They" { "want" } else { "wants" };
+                let (calls, they) = (verb(d, "calls", "call"), crate::text::lower(they));
+                format!("{d} {calls} you about {kid}. Something changed, and {they} {wants} to hear it from you.")
+            }
         },
         Scenes::OfficialTalk => match p.family.decider {
             Decider::Himself => format!(
@@ -3070,4 +3092,23 @@ pub fn end_typed(w: &mut World, s: &mut Scene, delta: f32) {
 fn typed_made(w: &World, t: &Talk, g: Group) -> bool {
     let case = if t.transfer { portal::case_of(w, t.id) } else { case::of(&w.people[t.i], t.j) };
     case.is_some_and(|c| c.has(g))
+}
+
+#[cfg(test)]
+mod tests {
+    /// "His parents calls you" (Cain 2026-12-20, from PR 1280): the verb and
+    /// the pronoun follow whoever decides for him.
+    #[test]
+    fn the_family_call_agrees_with_who_calls() {
+        let said = |d: &str| {
+            let they = super::caller_pronoun(d);
+            let wants = if they == "They" { "want" } else { "wants" };
+            format!("{d} {} you. {they} {wants} to hear it.", super::verb(d, "calls", "call"))
+        };
+        assert_eq!(said("His parents"), "His parents call you. They want to hear it.");
+        assert_eq!(said("His mother"), "His mother calls you. She wants to hear it.");
+        assert_eq!(said("His grandmother"), "His grandmother calls you. She wants to hear it.");
+        assert_eq!(said("His father"), "His father calls you. He wants to hear it.");
+        assert_eq!(said("His guardian"), "His guardian calls you. They want to hear it.");
+    }
 }

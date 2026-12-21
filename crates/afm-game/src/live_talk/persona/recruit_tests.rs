@@ -27,7 +27,7 @@ use serde_json::{Value, json};
 use super::super::{ear::EAR, voice::VOICE};
 use crate::Game;
 
-fn you() -> You {
+pub(super) fn you() -> You {
     let teaching = vec![12.0; afm_engine::world::coach::GROUP_COUNT];
     serde_json::from_value(json!({
         "name": "Test Coach", "age": 45, "ethnicity": "White", "home_state": 0, "ex_pro": false, "reputation": 60.0,
