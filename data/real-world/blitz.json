@@ -102,5 +102,44 @@
    "sacks_a_pressure": 0.248
   }
  },
- "sacks_a_team_game_all_rows": 2.406
+ "sacks_a_team_game_all_rows": 2.406,
+ "by_pff_position": {
+  "note": "PFF's position by alignment (nflverse players.pff_position): edges ED, interior DI, off-ball linebackers LB, corners CB, safeties S; sacks, pressures, knockdowns (hits that aren't sacks) and blitzes a team game, 2018-24.",
+  "team_games": 3712,
+  "edges": {
+   "sacks_a_team_game": 1.235,
+   "pressures_a_team_game": 4.552,
+   "knockdowns_a_team_game": 1.417,
+   "blitzes_a_team_game": 4.354,
+   "sacks_a_pressure": 0.271
+  },
+  "interior": {
+   "sacks_a_team_game": 0.683,
+   "pressures_a_team_game": 2.76,
+   "knockdowns_a_team_game": 0.967,
+   "blitzes_a_team_game": 0.06,
+   "sacks_a_pressure": 0.247
+  },
+  "linebackers": {
+   "sacks_a_team_game": 0.287,
+   "pressures_a_team_game": 0.99,
+   "knockdowns_a_team_game": 0.319,
+   "blitzes_a_team_game": 6.503,
+   "sacks_a_pressure": 0.29
+  },
+  "corners": {
+   "sacks_a_team_game": 0.065,
+   "pressures_a_team_game": 0.239,
+   "knockdowns_a_team_game": 0.071,
+   "blitzes_a_team_game": 1.403,
+   "sacks_a_pressure": 0.271
+  },
+  "safeties": {
+   "sacks_a_team_game": 0.121,
+   "pressures_a_team_game": 0.484,
+   "knockdowns_a_team_game": 0.147,
+   "blitzes_a_team_game": 3.124,
+   "sacks_a_pressure": 0.251
+  }
+ }
 }
