@@ -54,8 +54,14 @@ pub enum Why {
         money: f64,
         expired: bool,
         contending: bool,
+        /// The firing read in heat and the program's bar before the season
+        /// (lane PB2), the season's mark so far, his goodwill bank before it
+        /// and the heat it left.
         read: f64,
         bar: f64,
+        mark: f64,
+        bank: f64,
+        heat: f64,
         fire_chance: f64,
         outcome: &'static str,
     },
