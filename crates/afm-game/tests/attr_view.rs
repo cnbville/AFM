@@ -175,6 +175,15 @@ fn the_attributes_page_data() {
         let tab = ok(&mut g, "worth_view", json!({ "id": q, "role": "QB1" }));
         let (a, b) = (wv["pts"].as_f64().unwrap(), tab["pts"].as_f64().unwrap());
         assert!((a - b).abs() < 0.02, "Attributes {a} against Worth {b}");
+        // A single skill reads against the world's own typical starter on
+        // both the Worth tab and the card at the top of the page: the same
+        // skill shows the same starter's number on each.
+        let low = ok(&mut g, "worth_low", json!({ "id": q, "role": "QB1" }));
+        for r in low["truth"].as_array().into_iter().flatten().chain(low["low"].as_array().into_iter().flatten()) {
+            if let Some(e) = tab["apart"].as_array().into_iter().flatten().find(|e| e["key"] == r["key"]) {
+                assert_eq!(e["starter"], r["starter"], "{}: Worth tab {e} against the card {r}", r["key"]);
+            }
+        }
         let v = ok(&mut g, "attr_view", json!({ "id": q, "sys_offense": "AirRaid" }));
         assert_eq!(v["worth"]["systems"][0]["picked"], "AirRaid");
         ok(&mut g, "sandbox_switch", json!({ "key": "truth", "on": false }));
