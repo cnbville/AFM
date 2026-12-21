@@ -82,32 +82,33 @@ fn real_bench_weight(pos: Position) -> Option<(f64, f64)> {
 /// The least-squares slope of `y` on `x` (per 10 units of `x`) with the
 /// columns in `held` held: the normal equations, solved by elimination.
 fn slope_held(y: &[f64], x: &[f64], held: &[&[f64]]) -> f64 {
-    let n = y.len();
     let k = 2 + held.len();
-    let col = |j: usize, i: usize| match j {
-        0 => 1.0,
-        1 => x[i],
-        _ => held[j - 2][i],
-    };
+    let rows: Vec<Vec<f64>> = (0..y.len())
+        .map(|i| {
+            let mut r = vec![1.0, x[i]];
+            r.extend(held.iter().map(|h| h[i]));
+            r
+        })
+        .collect();
     let mut a = vec![vec![0.0; k + 1]; k];
-    for i in 0..n {
-        for r in 0..k {
-            for c in 0..k {
-                a[r][c] += col(r, i) * col(c, i);
+    for (row, &yi) in rows.iter().zip(y) {
+        for (ar, &ri) in a.iter_mut().zip(row) {
+            for (arc, &ci) in ar.iter_mut().zip(row) {
+                *arc += ri * ci;
             }
-            a[r][k] += col(r, i) * y[i];
+            ar[k] += ri * yi;
         }
     }
     for p in 0..k {
-        let piv = a[p][p];
-        if piv.abs() < 1e-12 {
+        let pivot = a[p].clone();
+        if pivot[p].abs() < 1e-12 {
             return f64::NAN;
         }
-        for r in 0..k {
+        for (r, row) in a.iter_mut().enumerate() {
             if r != p {
-                let f = a[r][p] / piv;
-                for c in p..=k {
-                    a[r][c] -= f * a[p][c];
+                let f = row[p] / pivot[p];
+                for (v, &q) in row.iter_mut().zip(&pivot).skip(p) {
+                    *v -= f * q;
                 }
             }
         }
