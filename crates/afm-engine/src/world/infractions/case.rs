@@ -590,10 +590,12 @@ pub(crate) fn sure(w: &World, k: u32) -> f64 {
         .filter(|l| l.act == k)
         .map(strength)
         .fold(0.0, |acc, s| 1.0 - (1.0 - acc) * (1.0 - s));
-    if e == 0.0 {
-        // Referred or found with no lead of its own: the case's channel.
-        e = 0.85;
-    }
+    // An act with no lead of its own was pulled in on the thread (the same
+    // man's other breaks at the place): nothing on paper and nobody who came
+    // forward, so only the interviews below can prove it. The NCAA has no
+    // subpoena and charges only what someone with first-hand knowledge or a
+    // record backs (the 84% of 2025's Division I cases closed without
+    // allegations).
     match a.case.and_then(|c| super::yours::heard(w, c)) {
         Some(y) => e = super::yours::sure(w, y, k, e),
         None if super::knowers::knowers(a).len() >= 2 => e += (1.0 - e) * INTERVIEWS,
@@ -712,16 +714,43 @@ fn choose_path(w: &World, c: u32) -> Path {
 fn level(w: &World, k: u32, case: &[u32]) -> Weight {
     let a = &w.infractions.acts[k as usize];
     let r = book::rule(a.rule);
-    if !a.willful {
-        return r.weight;
+    if reinstatement(a) {
+        return Weight::Minor;
     }
     let up = factors_on(w, a, k, case);
+    if !a.willful {
+        // Inadvertent and no more than a minimal advantage is Level III
+        // (Bylaw 19.1.3); more than minimal (the money or a pattern) keeps
+        // the rule's own weight.
+        let more = up.iter().any(|f| matches!(f, book::Factor::Money | book::Factor::Pattern));
+        return match r.weight {
+            x if more => x,
+            Weight::Serious => Weight::Middle,
+            _ => Weight::Minor,
+        };
+    }
     let n = r.up.iter().filter(|&&f| f != book::Factor::Intent && up.contains(&f)).count();
     match r.weight {
         Weight::Minor if n >= 1 => Weight::Middle,
         Weight::Middle if n >= 2 => Weight::Serious,
         x => x,
     }
+}
+
+/// A player's own benefit, bet or agent's money that nobody on the staff
+/// knew of is the reinstatement staff's matter, not a case against the
+/// school: he is held out and repays (`player_sits`), and the school's part
+/// is a Level III report. A staff member who knew makes it the school's
+/// (Ohio State 2011, where the head coach knew of the players' sales).
+fn reinstatement(a: &Act) -> bool {
+    let staff = |p: &Party| match *p {
+        Party::Coach(c) => Some(c) == a.head || Some(c) == a.staff,
+        Party::Aide(..) | Party::You => true,
+        _ => false,
+    };
+    matches!(a.by, Party::Player(_))
+        && matches!(a.rule, R::ExtraBenefit | R::Betting | R::AgentBenefits)
+        && !super::knowers::knowers(a).iter().any(|(p, part)| *part == Part::Knew && staff(p))
 }
 
 /// The rule book's factors present on an act.
@@ -1191,6 +1220,27 @@ fn penalties(
         }
     }
     // The men still at the program sit out and repay.
+    v.extend(sit_out(w, j, levels));
+    // A booster or collective in it is cut off.
+    if acts.iter().any(|&k| {
+        matches!(w.infractions.acts[k as usize].by, Party::Booster(_) | Party::Donor(_) | Party::Collective(_))
+    }) {
+        v.push(Penalty::Disassociation);
+    }
+    if fines > 0.0
+        && let Some(d) = w.finance.college.get_mut(j)
+    {
+        d.now.l[fin::OTHER_COSTS] += fines as f32;
+    }
+    v
+}
+
+use crate::world::finance::college as fin;
+
+/// The men a case's acts name who are still at the program sit out and
+/// repay.
+fn sit_out(w: &mut World, j: usize, levels: &[(u32, Weight)]) -> Vec<Penalty> {
+    let mut v = Vec::new();
     for &(k, _) in levels {
         if let Some((id, games)) = player_sits(w, k)
             && let Some(i) = crate::world::folk::person(w, id)
@@ -1207,21 +1257,8 @@ fn penalties(
             v.push(Penalty::Ineligible { player: id, games, through });
         }
     }
-    // A booster or collective in it is cut off.
-    if acts.iter().any(|&k| {
-        matches!(w.infractions.acts[k as usize].by, Party::Booster(_) | Party::Donor(_) | Party::Collective(_))
-    }) {
-        v.push(Penalty::Disassociation);
-    }
-    if fines > 0.0
-        && let Some(d) = w.finance.college.get_mut(j)
-    {
-        d.now.l[fin::OTHER_COSTS] += fines as f32;
-    }
     v
 }
-
-use crate::world::finance::college as fin;
 
 /// A man's games out under the reinstatement guidelines (proposed, not
 /// confirmed): a bet on college games 30% of a season; money or benefits
@@ -1368,6 +1405,13 @@ fn letter(w: &mut World, c: u32) {
             d.now.l[fin::OTHER_COSTS] += fine as f32;
         }
     }
+    // A player's own break: the reinstatement staff holds him out.
+    let own: Vec<(u32, Weight)> = acts
+        .iter()
+        .filter(|&&k| reinstatement(&w.infractions.acts[k as usize]))
+        .map(|&k| (k, Weight::Minor))
+        .collect();
+    v.extend(sit_out(w, j, &own));
     {
         let s = steps_mut(w, c);
         s.stage = Stage::Decided;
