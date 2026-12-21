@@ -113,9 +113,7 @@ fn program(w: &World) -> Option<usize> {
 /// then their read.
 pub fn state_top(w: &World, state: usize, class: i32, n: usize) -> Vec<usize> {
     let mut v: Vec<(u8, f64, u32, usize)> = w
-        .people
-        .iter()
-        .enumerate()
+        .people_where(|r| usize::from(r.home_state) == state && r.class_of == class && r.stars >= 3)
         .filter(|(_, p)| p.home_state == state && p.class_of == class && p.stars >= 3)
         .map(|(i, p)| (p.stars, p.cal.service_read.get().unwrap_or(0.0), p.player.id, i))
         .collect();
@@ -283,7 +281,11 @@ fn brand_vs(w: &World, p: usize, target: String) -> Option<Brand> {
 /// leaders for a group (program, picks).
 pub fn position_counts(w: &World, g: Group, year: i32) -> Vec<(usize, u32)> {
     let mut by: std::collections::HashMap<usize, u32> = std::collections::HashMap::new();
-    for p in &w.people {
+    let rows = w.people_where(|r| {
+        let y = i32::from(r.drafted);
+        r.has(crate::world::scan::Row::DRAFTED) && y >= year - 9 && y <= year && Group::of(r.position) == g
+    });
+    for (_, p) in rows {
         let Some(pro) = p.pro.as_ref() else { continue };
         let Some((y, _, _, _)) = pro.draft else { continue };
         if y < year - 9 || y > year || Group::of(p.player.position) != g {

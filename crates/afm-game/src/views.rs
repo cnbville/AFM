@@ -792,8 +792,16 @@ pub(crate) fn role_words(r: PlayingTime) -> &'static str {
 
 /// A season row's role in words: high school has no redshirt, so a
 /// Redshirt there is a transfer's year sat out.
-pub(crate) fn row_role(h: &afm_engine::player::SeasonRecord) -> &'static str {
-    if h.level == Level::HS && h.playing_time == PlayingTime::Redshirt { "Sat out" } else { role_words(h.playing_time) }
+///
+/// The `k`th row of his record, read at its own season: from 2026 a
+/// Division I row's redshirt is a backup (`eligibility::label_row_role`).
+pub(crate) fn row_role(w: &World, p: &Person, k: usize) -> &'static str {
+    let h = &p.player.history[k];
+    if h.level == Level::HS && h.playing_time == PlayingTime::Redshirt {
+        return "Sat out";
+    }
+    let season = crate::lane_squadboards::arc::record_season(w, p, k);
+    role_words(afm_engine::world::eligibility::label_row_role(p, k, season))
 }
 
 pub(crate) fn person_index(w: &World, id: u32) -> Option<usize> {
@@ -2877,7 +2885,8 @@ pub fn player(w: &World, id: u32) -> Result<Value, String> {
         .player
         .history
         .iter()
-        .map(|h| {
+        .enumerate()
+        .map(|(n, h)| {
             let team = match h.level {
                 Level::HS => w.high_schools.get(p.hs).map(|s| w.school_name(s.id).to_string()),
                 // A pro season with no club: unsigned all year.
@@ -2893,7 +2902,7 @@ pub fn player(w: &World, id: u32) -> Result<Value, String> {
                 "age": h.age,
                 "level": level_words(h.level),
                 "pos": h.position.name(),
-                "role": row_role(h),
+                "role": row_role(w, p, n),
                 "missed": h.games_missed,
                 "team": team,
                 "events": h.events.iter().map(|e| e.name()).collect::<Vec<_>>(),

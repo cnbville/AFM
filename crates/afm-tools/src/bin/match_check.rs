@@ -1715,6 +1715,7 @@ fn main() {
                 && !p.call.contains("screen")
                 && !p.call.contains("RPO")
             {
+                *m.entry(if p.play_action { "pa_out" } else { "npa_out" }).or_default() += p.out_of_pocket as u8 as f64;
                 let keys: [&'static str; 9] = if p.play_action {
                     ["pa_db", "pa_epa", "pa_sack", "pa_prs", "pa_scr", "pa_att", "pa_ttt", "pa_pyds", "pa_air"]
                 } else {
@@ -2587,6 +2588,10 @@ fn main() {
     row("  play action throws 0-9 air yards", g("pa_ay1") / pat, Some(0.448));
     row("  play action throws 10-19 air yards", g("pa_ay2") / pat, Some(0.265));
     row("  play action throws 20+ air yards", g("pa_ay3") / pat, Some(0.139));
+    // Out of the pocket as FTN charts it (NFL 2023-25, regular seasons,
+    // screens and RPOs left out): play action 32.8%, no fake 15.9%.
+    row("  out of the pocket, play action", g("pa_out") / pa, Some(0.328));
+    row("  out of the pocket, no play action", g("npa_out") / npa, Some(0.159));
     row("  scrambles, play action", g("pa_scr") / pa, Some(0.070));
     row("  scrambles, no play action", g("npa_scr") / npa, Some(0.054));
     // Where the quarterback lines up (FTN, NFL 2022-25).
@@ -6663,6 +6668,23 @@ fn blitz_read(
         f(&g["linebackers"]["sacks_a_team_game"]),
         f(&g["backs"]["sacks_a_team_game"]),
         f(&bz["sacks_a_team_game_all_rows"]),
+    );
+    // By PFF's position, where a man lines up, as the engine's groups go
+    // (the inside rushers and blitzers lane): a 3-4 end is interior.
+    let pp = &bz["by_pff_position"];
+    let row = |k: &str| {
+        format!(
+            "{} {:.3} sacks, {:.2} blitzes, {:.3} pressures and {:.3} knockdowns",
+            k,
+            f(&pp[k]["sacks_a_team_game"]),
+            f(&pp[k]["blitzes_a_team_game"]),
+            f(&pp[k]["pressures_a_team_game"]),
+            f(&pp[k]["knockdowns_a_team_game"])
+        )
+    };
+    println!(
+        "    real NFL 2018-24 a team game by PFF's position: {}",
+        ["edges", "interior", "linebackers", "corners", "safeties"].map(row).join("; ")
     );
     println!(
         "an edge nobody touched, by the offense's call (share of edge rushes on it): screens {:.3} of {:.2} a team game, RPOs {:.3} of {:.2}, boots {:.3} of {:.2}, other play action {:.3} of {:.2}, straight drops {:.3} of {:.2}",

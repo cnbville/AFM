@@ -335,7 +335,10 @@ pub fn word_of(score: f64) -> u8 {
 }
 
 /// His week's prep from the parts against the neutral week (`r`, from
-/// `against`). `years` is his seasons in this system; `key` the week's key
+/// `against`). `years` is his years in this system: his football years on
+/// this team in its playbook (`playbook::years`: a year he practised and
+/// sat counting, a transfer starting again, the years before a new
+/// playbook at what carried over); `key` the week's key
 /// (the same in the view and the Monday pass).
 #[allow(clippy::too_many_arguments)]
 pub fn read(
@@ -347,7 +350,7 @@ pub fn read(
     status: Status,
     tier: Tier,
     season: i32,
-    years: u32,
+    years: f64,
     key: u64,
 ) -> Prep {
     // A player at another sport is there by agreement: his staff reads his
@@ -372,8 +375,8 @@ pub fn read(
     // An install too full to take in (TR36): his capacity against this
     // week's new plays.
     let iq = p.attributes.get(Attr::FootballIq);
-    let cap = 1.15 + 0.008 * (iq - iq_norm(tier)) + 0.04 * years.min(3) as f64
-        - if status == Status::New { 0.2 } else { 0.0 };
+    let cap =
+        1.15 + 0.008 * (iq - iq_norm(tier)) + 0.04 * years.min(3.0) - if status == Status::New { 0.2 } else { 0.0 };
     let took = clamp(cap / r[6].max(0.5), 0.4, 1.0);
     let (score, body) = if game {
         let reps = r[0] * field * kept;

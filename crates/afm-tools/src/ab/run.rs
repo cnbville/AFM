@@ -764,14 +764,26 @@ pub fn report(cx: &Ctx, tr: &TestRun, base: Option<&Rows>, real: &Real) -> Out {
             (Some(a), Some(b), Some((_, u))) => (b - a) / u,
             _ => 1.0,
         };
+        // Drafted men matched on overall read against real men at the same
+        // draft slot; the boys at 14 only ever had the raw slope beside them
+        // (`ab::Lens`).
+        let drafted = crate::ab::lens(cx.level) == crate::ab::Lens::Drafted;
         let _ = writeln!(
             md,
-            "\nAs recruited: the generator's players at the position, matched on overall, {} against {}:\n",
+            "\nAs recruited: {}, matched on overall, {} against {}:\n",
+            if drafted {
+                "drafted men at the position as on draft day"
+            } else {
+                "the generator's boys at 14 at the position, at their ceilings (not a lens to size a body lean on)"
+            },
             arm_value("low group", rl.x, part),
             arm_value("high group", rh.x, part)
         );
-        let _ =
-            writeln!(md, "| Stat | Low group | High group | High − low (95% band) | Check against real (raw slope) |");
+        let _ = writeln!(
+            md,
+            "| Stat | Low group | High group | High − low (95% band) | Check against real ({}) |",
+            if drafted { "held at the draft slot" } else { "raw slope" }
+        );
         let _ = writeln!(md, "|---|---|---|---|---|");
         let mut rj = Vec::new();
         for (k, key) in tr.keys.iter().enumerate() {
@@ -779,8 +791,12 @@ pub fn report(cx: &Ctx, tr: &TestRun, base: Option<&Rows>, real: &Real) -> Out {
             let d = diff(&rh.rows, &rl.rows, k, s.value);
             let mut checks = Vec::new();
             for (_, rk) in t.real.iter().filter(|r| r.0 == *key && r.1.contains("__")) {
-                if let Some((raw, _)) = real.slope(rk) {
-                    checks.push(slope_verdict(&d, dx, raw, "raw"));
+                if let Some((raw, held)) = real.slope(rk) {
+                    checks.push(if drafted {
+                        slope_verdict(&d, dx, held, "held")
+                    } else {
+                        slope_verdict(&d, dx, raw, "raw")
+                    });
                 }
             }
             for c in checks.iter().filter(|c| c.miss) {
