@@ -2076,7 +2076,9 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             if r.pbu == Some(me) || r.interceptor == Some(me) || r.separation < 0.7 {
                 v.push(ContestedCatch);
             }
-            if r.tackled_by().contains(&me) {
+            // His tackle, made or missed: the tackle fight reads his
+            // tackling and his legs either way (`game::sim`, the fight).
+            if tackle_try {
                 v.extend([Tackling, LowerBody]);
             } else if broke {
                 v.push(Tackling);
