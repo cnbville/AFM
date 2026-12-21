@@ -2308,6 +2308,18 @@ fn taken(w: &World, him: Them, c: &store::OnTable) -> Offer {
     }
     o.terms.extend(c.terms.iter().cloned());
     let asks = c.asks.join(", ");
+    // His number or years in place of yours: your words name what you
+    // offered, so the deal is said from its terms ("$980,000 a year, 2
+    // years"), never "How does 800,000 sound, with $980,000 a year".
+    let replaced = c.gives.iter().any(|g| matches!(g, Give::Money(_) | Give::Years(_)));
+    if replaced {
+        let mut parts: Vec<String> = o.gives.iter().map(Give::words).collect();
+        parts.extend(o.terms.iter().map(|u| if u.season { crate::world::folk::terms::words(u) } else { u.words() }));
+        parts.retain(|x| !x.is_empty());
+        o.words = parts.join(", ");
+        o.kind = super::deals::kind_of(w, him, &o);
+        return o;
+    }
     o.words = match (o.words.trim().is_empty(), asks.is_empty()) {
         (true, _) => asks,
         (false, true) => o.words.clone(),
@@ -2656,14 +2668,19 @@ fn his_number(w: &World, him: Them, topic: Topic, act: &Act) -> Option<String> {
     if !asks_money {
         return None;
     }
-    let named = folk::hiring::talk(w, c).and_then(|t| t.named);
-    let ask = named.unwrap_or_else(|| folk::hiring::ask(w, c, role));
+    // One number for the whole talk (`hiring::number`): the one he last
+    // named, which he stands by, else where his haggling opens.
+    let (ask, named) = folk::hiring::number(w, c, role);
+    let words = super::terms::money_words;
+    if named {
+        return Some(format!("He gives you the number he already named: {} a year.", words(ask)));
+    }
     let m = super::makeup::makeup(w, him);
     let cagey = 0.5 * super::makeup::Makeup::z(m.greed) - 0.5 * super::makeup::Makeup::z(m.warmth)
         + if trust_of(w, him) < 0.3 { 0.3 } else { 0.0 };
-    let words = super::terms::money_words;
     Some(if cagey >= CAGEY {
-        let floor = (folk::hiring::pay_now(w, c) * 1.05).max(ask * 0.9);
+        // A floor is never over the number he'd open at.
+        let floor = (folk::hiring::pay_now(w, c) * 1.05).max(ask * 0.9).min(ask);
         if super::makeup::Makeup::z(m.ego) > 0.2 {
             format!("He won't give you an exact number, but he gives you his floor: not under {} a year.", words(floor))
         } else {

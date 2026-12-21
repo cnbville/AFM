@@ -171,12 +171,35 @@ pub fn haggle_step(h: &Haggle, salary: f64) -> super::persona::haggle::Step {
     super::persona::haggle::said(h.now, h.walk, h.gave, h.pace, salary)
 }
 
-/// Keeps a round of haggling: his new number on these terms.
-pub fn haggled(w: &mut World, c: usize, role: Role, t: &Terms, number: f64) {
+/// Keeps a round of haggling: his new number on these terms (`number`,
+/// what the terms are worth to him in all) and the salary he said for it
+/// (`said`, less what your goals are worth to him), so a question after
+/// it hears the number he just named (`number`).
+pub fn haggled(w: &mut World, c: usize, role: Role, t: &Terms, number: f64, said: f64) {
     let Some(h) = haggle(w, c, role, t) else { return };
     let tk = talk_mut(w, c, role);
     tk.haggle = Some((number, h.walk));
     tk.gave = tk.gave.saturating_add(1);
+    tk.named = Some(said);
+}
+
+/// His number for this job in these talks, the one every reader says (a
+/// question on his money in a talk, the counters, the talks' summary):
+/// the salary he last named in them, else where his haggling opens (his
+/// ask and what moving his family costs him, `haggle`), as it's said
+/// across the table. The bool is true once he has named it. Before, a
+/// question read his bare ask and a counter the haggle, so his number
+/// went up between lines.
+pub fn number(w: &World, c: usize, role: Role) -> (f64, bool) {
+    let open = talk(w, c).filter(|k| k.closed.is_none() && k.role == super::staffing::role_code(role));
+    if let Some(n) = open.and_then(|k| k.named) {
+        return (n, true);
+    }
+    let plain = Terms { salary: 0.0, years: 2, promises: 0, clauses: Vec::new() };
+    let n = haggle(w, c, role, &plain)
+        .map(|h| super::persona::haggle::round_said(h.now, h.walk))
+        .unwrap_or_else(|| ask(w, c, role));
+    (n, false)
 }
 
 /// What each week he waited after his interview takes off his patience,
@@ -868,6 +891,7 @@ pub fn offer(w: &mut World, c: usize, role: Role, mut t: Terms) -> Result<String
         let text = format!("{said}{name} wants more. He'd come for {} a year.", crate::numbers::money_said(n));
         let tk = talk_mut(w, c, role);
         tk.haggle = Some((n, h.walk));
+        tk.named = Some(n);
         tk.gave = tk.gave.saturating_add(1);
         tk.rounds += 1;
         tk.patience -= 0.04;

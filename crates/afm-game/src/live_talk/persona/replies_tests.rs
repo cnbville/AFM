@@ -5,6 +5,7 @@
 //! whole talk and "Heard as".
 
 use afm_engine::world::folk::persona::talk::store;
+use afm_engine::world::folk::persona::terms::Give;
 use afm_engine::world::folk::talks::{Promise, PromiseKind, PromiseTo};
 use afm_engine::world::folk::{Team, hiring, staffing};
 use serde_json::{Value, json};
@@ -116,12 +117,25 @@ fn his_counter_names_his_number_and_a_yes_makes_it_your_offer() {
     offer["gives"] = json!([{ "give": "money", "number": (ask * 0.75).round() }]);
     line(&mut g, &f, id, ear(vec![offer], vec![], false), "That's short.", "How does that sound?");
     let card = last_voice(&f);
-    assert!(card.contains("he names his number: $") && card.contains(" a year over "), "{card}");
-    assert!(store::open(g.world.as_ref().unwrap(), id).and_then(|o| o.counter.clone()).is_some(), "on the table");
-    // The ear's card shows it, and a yes to it is your offer on his terms.
+    let counter = store::open(g.world.as_ref().unwrap(), id).and_then(|o| o.counter.clone()).expect("on the table");
+    let said =
+        counter.gives.iter().find_map(|x| if let Give::Money(n) = x { Some(*n) } else { None }).expect("his number");
+    let his = Give::Money(said).words();
+    assert!(card.contains(&his) && card.contains(" years"), "{card}");
+    // Asked for a ballpark after it, he gives the number he just named,
+    // never his opening ask (one number for the whole talk).
+    let mut q = act("question", "", "Money", "");
+    q["words"] = json!("give me a ballpark");
+    line(&mut g, &f, id, ear(vec![q], vec![], false), "Like I said.", "Okay give me a ball-park");
+    let card = last_voice(&f);
+    assert!(card.contains(&format!("the number he already named: {his}")), "{card}");
+    // The ear's card shows it, and a yes to it is your offer on his terms,
+    // said from its terms and not from your words with your old number.
     let v = line(&mut g, &f, id, ear(vec![act("answer", "accept", "none", "")], vec![], false), "Deal.", "Done.");
     let confirm = v["confirm"].as_array().cloned().unwrap_or_default();
     assert!(!confirm.is_empty(), "the deal waits on your confirm: {v}");
+    let shown = Value::Array(confirm).to_string();
+    assert!(shown.contains(&his) && !shown.contains("How does"), "{shown}");
     let ear_card = f.asked().into_iter().rev().find(|r| r.label == EAR).map(|r| r.user).unwrap();
     assert!(ear_card.contains("his counter: "), "{ear_card}");
 }

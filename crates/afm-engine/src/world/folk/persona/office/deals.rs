@@ -173,11 +173,10 @@ pub fn weigh(w: &World, him: Them, o: &Offer) -> Option<Weighed> {
             };
             Some(match number {
                 Some(s) => Weighed::Counter(Counter {
-                    asks: vec![format!(
-                        "he names his number: {} a year over {} years to take the job",
-                        super::super::terms::money_words(s - worth),
-                        t.years
-                    )],
+                    // His terms as they'd go in the deal ("$980,000 a
+                    // year", "2 years"): the confirm card and the voice
+                    // read them as terms, not as a line about him.
+                    asks: vec![Give::Money(s - worth).words(), Give::Years(t.years).words()],
                     gives: vec![Give::Money(s - worth), Give::Years(t.years)],
                     terms: Vec::new(),
                     why: None,
@@ -211,7 +210,7 @@ pub fn haggled(w: &mut World, him: Them, o: &Offer, wd: &Weighed) {
         return;
     };
     let worth = weighed_terms(w, c, role, o).salary - terms(w, c, role, o).salary;
-    hiring::haggled(w, c, role, &terms(w, c, role, o), n + worth);
+    hiring::haggled(w, c, role, &terms(w, c, role, o), n + worth, n);
 }
 
 /// An offer to your boss that isn't your extension: he doesn't weigh it as
