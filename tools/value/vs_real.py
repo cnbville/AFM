@@ -45,6 +45,7 @@ inputs = [i for i in table("inputs.csv") if i["level"] == LEVEL]
 spread = {(s["position"], s["input"]): float(s["sd"]) for s in table("spreads.csv") if s["level"] == LEVEL}
 real = json.load(open(os.path.join(REAL, "value_real.json")))
 ab = json.load(open(os.path.join(REAL, "ab_real.json")))["slopes"]
+cb_speed = json.load(open(os.path.join(REAL, "cb_speed.json")))
 YARD = real["points"]["yard"]
 TOLERANCE = 0.2
 
@@ -190,6 +191,10 @@ WEIGHT_ROWS = [
      f"pressures only; run stops {held('edge_wt__rstop_per_snap'):+.4f} a snap not counted"),
 ]
 
+cb_db = cb_speed["slopes_per_0.1s_slower"]["yds_per_db"]["held"]
+cb_tgt = cb_speed["slopes_per_0.1s_slower"]["tgt_per_db"]["held"]
+cb_dbs = cb_speed["means"]["corner_dropbacks_a_team_game_per_man"]
+
 rows = [
     ("A quarterback 0.1 s faster", FORTY * (slope("QB1", "Speed") + slope("QB1", "Acceleration")),
      scr_gain + scr_yds + sacks,
@@ -198,11 +203,14 @@ rows = [
      -held("rb_forty__ryoe_per_att") * rb_carries * YARD,
      f"{-held('rb_forty__ryoe_per_att'):.3f} yards a carry over expected; "
      f"{-held('rb_forty__ryoe_per_att') * rb_carries * pts['yard_designed_run']:.2f} at a designed run's yard"),
+    # Yards a dropback he is on the field, so the throws a faster corner
+    # takes away count (cb_speed.json, from scripts/cb_speed_real.py).
     ("A corner 0.1 s faster", FORTY * (slope("CB1", "Speed") + slope("CB1", "Acceleration")),
-     held("cb_forty__yds_per_tgt") * st["CB"]["coverage_yards"]["per_game"] * YARD
+     cb_db["b"] * cb_dbs * YARD
      + held("cb_forty__mtkl_pct") * st["CB"]["missed_tackles"]["per_game"] * st["CB"]["missed_tackles"]["worth_each"],
-     f"yards a target {-held('cb_forty__yds_per_tgt'):+.3f} (inside the luck); the throws a faster corner takes "
-     "away are not charted"),
+     f"yards a dropback he is on the field {-cb_db['b']:+.3f} (95% {-cb_db['hi']:+.3f} to {-cb_db['lo']:+.3f}), "
+     f"so at most {cb_db['hi'] * cb_dbs * YARD:+.2f} a game counting the throws he takes away; "
+     f"targets a dropback {-cb_tgt['b']:+.4f}"),
 ] + [(what, 10 * slope(role, "Weight"), real_sum(terms)[0], note) for what, role, terms, note in WEIGHT_ROWS] + [
     ("A quarterback an inch taller", slope("QB1", "Height"),
      held("qb_ht__mid_cmp_pct") * vol["middle_throws_a_team_game"] * pts["breakup"],

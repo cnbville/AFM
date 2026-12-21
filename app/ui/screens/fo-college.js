@@ -443,6 +443,7 @@ function fcActions(f) {
       b.push(`<button class="st-btn small glass" data-fc="prio" data-id="${f.id}" data-on="${f.priority ? 0 : 1}">${f.priority ? "Leave him to his position coach" : "Give him your own time"}</button>`);
       if (f.place > 1) b.push(`<button class="st-btn small glass" data-fc="move" data-id="${f.id}" data-to="${f.place - 2}" title="Up one place">Up one</button>`);
       b.push(`<button class="st-btn small glass" data-fc="move" data-id="${f.id}" data-to="${f.place}" title="Down one place">Down one</button>`);
+      b.push(`<button class="st-btn small glass" data-fc="moveto" data-id="${f.id}" data-place="${f.place}" title="Send him to any place on the board at once">Move to a rank…</button>`);
       if (!f.offered) b.push(`<button class="st-btn small glass" data-fc="remove" data-id="${f.id}">Take off the board</button>`);
     } else b.push(`<button class="st-btn small glass" data-fc="add" data-id="${f.id}">Add to your board</button>`);
   }
@@ -493,6 +494,17 @@ function fcVisitPlanner(f) {
   return `<div class="fc-block"><div class="fc-h"><span class="st-label">Plan a visit</span><small class="sub">on the NCAA's calendar</small></div>${staffLine}<div class="fc-vopts">${rows}</div></div>`;
 }
 
+// A board row's place with its ▲ ▼ (when the board is yours). The span names
+// the recruit so the right-click menu and the arrow keys find him.
+function fcPlaceCell(r, yours) {
+  const n = fcLink("recruit_file", String(r.place), { id: r.id });
+  if (!yours) return n;
+  const up = `<button type="button" class="fc-ib" data-fc="move" data-dir="up" data-id="${r.id}" data-to="${Math.max(0, r.place - 2)}" title="Up one place" aria-label="Move ${esc(r.name)} up one place"${r.place <= 1 ? " disabled" : ""}>▲</button>`;
+  const down = `<button type="button" class="fc-ib" data-fc="move" data-dir="down" data-id="${r.id}" data-to="${r.place}" title="Down one place" aria-label="Move ${esc(r.name)} down one place">▼</button>`;
+  const grip = `<span class="fc-grip" data-drag data-fcdrag="${r.id}" data-name="${esc(r.name)}" title="Drag him to a new place" aria-hidden="true">⠿</span>`;
+  return `<span class="fc-place" data-fcrow="${r.id}" data-place="${r.place}" data-prio="${r.priority ? 1 : 0}" data-name="${esc(r.name)}">${grip}${n}${up}${down}</span>`;
+}
+
 // The full board: everyone, your order or by position, every column a coach reads.
 function fcBoardTable(x, k, yours) {
   const year = x.class.year;
@@ -507,7 +519,10 @@ function fcBoardTable(x, k, yours) {
   else if (k.offers === "pulled") rows = rows.filter((r) => r.pulled && !r.offered);
   const posOpts = [["ALL", "All"], ...x.class.by_pos.map((p) => [p.pos, p.pos])].filter(([v]) => v === "ALL" || x.rows.some((r) => r.pos === v));
   const cols = [
-    { k: "place", t: "#", tip: "Your order: commitments first, then this order decides who can commit when the class fills", f: (r) => fcLink("recruit_file", String(r.place), { id: r.id }) },
+    // The order and its ▲ ▼ sit in the pinned first column, so they stay in
+    // view however far the table is scrolled sideways (Cain, 2026-12-21: the
+    // buttons were at the far right and a mouse can't scroll there).
+    { k: "place", t: "#", tip: "Your order: commitments first, then this order decides who can commit when the class fills. ▲ ▼ move him a place; right-click a row for more.", f: (r) => fcPlaceCell(r, yours) },
     { k: "name", t: "Recruit", l: true, f: (r) => `${playerLink(r.id, r.name, "Recruiting")}${r.priority ? ' <span class="fc-yourtime" title="You give him your own time">●</span>' : ""}` },
     { k: "pos", t: "Pos", l: true },
     { k: "cls", t: "Class", l: true, v: (r) => r.class_of },
@@ -526,7 +541,7 @@ function fcBoardTable(x, k, yours) {
     ...(yours
       ? [{ k: "act", t: "", l: true, v: () => 0, f: (r) => {
           const closed = ["signed", "enrolled", "signed_elsewhere", "gone"].includes(r.standing);
-          return `<span class="fc-rowacts"><button class="fc-ib" data-fc="move" data-id="${r.id}" data-to="${Math.max(0, r.place - 2)}" title="Up one place">▲</button><button class="fc-ib" data-fc="move" data-id="${r.id}" data-to="${r.place}" title="Down one place">▼</button><button class="fc-ib ${r.priority ? "on" : ""}" data-fc="prio" data-id="${r.id}" data-on="${r.priority ? 0 : 1}" title="${r.priority ? "Leave him to his position coach" : "Give him your own time"}">●</button>${closed ? "" : r.offered ? `<button class="st-btn small glass" data-fc="pull" data-id="${r.id}"${r.free_pull ? ' data-free="1" title="The old staff\'s offer: free to pull in your fresh start"' : ""}>Pull</button>` : `<button class="st-btn small primary" data-fc="offer" data-id="${r.id}">Offer</button>`}</span>`;
+          return `<span class="fc-rowacts"><button class="fc-ib ${r.priority ? "on" : ""}" data-fc="prio" data-id="${r.id}" data-on="${r.priority ? 0 : 1}" title="${r.priority ? "Leave him to his position coach" : "Give him your own time"}">●</button>${closed ? "" : r.offered ? `<button class="st-btn small glass" data-fc="pull" data-id="${r.id}"${r.free_pull ? ' data-free="1" title="The old staff\'s offer: free to pull in your fresh start"' : ""}>Pull</button>` : `<button class="st-btn small primary" data-fc="offer" data-id="${r.id}">Offer</button>`}</span>`;
         } }]
       : []),
   ];
@@ -1193,7 +1208,14 @@ document.addEventListener(
           break;
         }
         case "prio": await fcDo("recruit_priority", { id, on: d.on === "1" }); break;
-        case "move": await fcDo("recruit_move", { id, to: Number(d.to) }); break;
+        case "moveto": await fcMoveTo(id, Number(d.place)); break;
+        case "move": {
+          await fcDo("recruit_move", { id, to: Number(d.to) });
+          // The board is drawn again: his arrow is back under the keys.
+          const again = document.querySelector(`[data-fcrow="${id}"] [data-dir="${d.dir}"]:not([disabled])`) || document.querySelector(`[data-fcrow="${id}"] .fc-ib:not([disabled])`);
+          if (again && d.dir) again.focus();
+          break;
+        }
         case "promise": {
           // Both boxes go together: a blank one is no money in that pot.
           const row = el.closest(".fc-nilrow");
@@ -1284,6 +1306,63 @@ document.addEventListener(
   },
   true,
 );
+// Any rank at once: he goes to the place you type and those below move down.
+async function fcMoveTo(id, place) {
+  const v = await ask("Move him on your board", { value: place ? String(place) : "", ok: "Move", note: "The rank he should have; 1 is the top. Everyone below him moves down one." });
+  const to = Math.floor(Number(String(v || "").replace(/[^0-9]/g, "")));
+  if (!(to >= 1)) return;
+  await fcDo("recruit_move", { id, to: to - 1 }, `Moved to No. ${to}.`);
+}
+// Drag the grip beside a recruit's number onto another row: he takes that
+// row's place (pointerdrag.js scrolls the table when the mouse nears its edge).
+pdragKind({
+  source: ".fc-grip[data-drag]",
+  target: 'st-table[data-key="fcboard"] tbody tr',
+  over: "fc-drop",
+  nowhere: "Nothing changed: drop him on another recruit's row to give him that place.",
+  payload: (el) => ({ id: Number(el.dataset.fcdrag), name: el.dataset.name || "" }),
+  why: (tr, d) => {
+    const cell = tr.querySelector("[data-fcrow]");
+    if (!cell) return "Drop him on another recruit's row to give him that place.";
+    return Number(cell.dataset.fcrow) === d.id ? "He is already there." : null;
+  },
+  drop: async (tr, d) => {
+    const place = Number(tr.querySelector("[data-fcrow]").dataset.place);
+    await fcDo("recruit_move", { id: d.id, to: place - 1 }, `${d.name || "He"} moved to No. ${place}.`);
+  },
+});
+// The board's keys: on a row's ▲ or ▼ the arrow keys move him a place.
+document.addEventListener("keydown", (ev) => {
+  if (ev.key !== "ArrowUp" && ev.key !== "ArrowDown") return;
+  if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
+  const cell = ev.target.closest && ev.target.closest(".fc-place");
+  if (!cell) return;
+  ev.preventDefault();
+  const b = cell.querySelector(`[data-dir="${ev.key === "ArrowUp" ? "up" : "down"}"]`);
+  if (b && !b.disabled) b.click();
+});
+// Right-click a board row: the same moves as the arrows, and more.
+document.addEventListener("contextmenu", (ev) => {
+  if (ev.defaultPrevented) return;
+  const tr = ev.target.closest && ev.target.closest("tr");
+  const cell = tr && tr.querySelector("[data-fcrow]");
+  if (!cell || !tr.closest('st-table[data-key="fcboard"]')) return;
+  const id = Number(cell.dataset.fcrow), place = Number(cell.dataset.place), name = cell.dataset.name;
+  const to = (n, text) => () => fcDo("recruit_move", { id, to: n }, text);
+  const items = [
+    { label: "Open his file", run: () => go("recruit_file", { id }) },
+    "-",
+    ...(place > 1 ? [{ label: "Move up one place", run: to(Math.max(0, place - 2)) }, { label: "Move to the top", run: to(0) }] : []),
+    { label: "Move down one place", run: to(place) },
+    { label: "Move to the bottom", run: to(99999) },
+    { label: "Move to a rank…", run: () => fcMoveTo(id, place) },
+    "-",
+    cell.dataset.prio === "1"
+      ? { label: "Leave him to his position coach", run: () => fcDo("recruit_priority", { id, on: false }) }
+      : { label: "Give him your own time", run: () => fcDo("recruit_priority", { id, on: true }) },
+  ];
+  ctxMenu({ preventDefault() { ev.preventDefault(); }, clientX: ev.clientX, clientY: ev.clientY, target: ev.target }, items);
+});
 // Enter in a money box presses its button: Promise, Set or the portal offer.
 document.addEventListener("keydown", (ev) => {
   const key = ev.key === "Enter" && ev.target.dataset && ev.target.dataset.fcin;

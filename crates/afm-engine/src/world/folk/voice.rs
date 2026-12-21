@@ -692,6 +692,15 @@ impl Speaker {
             }
             // No class year for a man whose playing days are behind him.
             crate::world::Stage::Done | crate::world::Stage::Away => {}
+            // A high schooler's grade by his state's school year.
+            crate::world::Stage::HighSchool | crate::world::Stage::PrepSchool => {
+                tags.push(match crate::world::hs_year::grade(w, p) {
+                    12 => "senior",
+                    11 => "junior",
+                    10 => "sophomore",
+                    _ => "freshman",
+                });
+            }
             _ => {
                 let fall = if w.today.month() >= 7 { w.today.year() } else { w.today.year() - 1 };
                 tags.push(match p.class_of - fall {
