@@ -11,9 +11,11 @@
 //!   (`lane_help::job_line`) and how often the engine read it and how often
 //!   10 more points changed something in how one of his snaps played out
 //!   (`engine_reads.csv`, the nightly's `fit_check worth-engine-reads`).
-//! - His whole worth at the job: the typical starter's worth above a typical
-//!   backup there, plus each input's worth over his gap to the typical
-//!   starter, in the picked systems.
+//! - His whole worth at the job: the tables' typical starter's worth above
+//!   their typical backup, plus each input's worth over his gap to that
+//!   starter, in the picked systems, read over the level's own next man up
+//!   in the world, with the words against its own typical starter
+//!   (`tab::world_anchor`), as the Worth tab reads.
 //! - With a second player: the gap in worth at the first man's job, skill
 //!   by skill.
 //!
@@ -469,7 +471,12 @@ pub(super) fn view(
     let pick = Pick::of(args, offense, inst);
     let job = Job { t, level, role: role.clone(), pick: &pick };
     let truth = w.truth_on();
+    // Over the world's own men (`tab::world_anchor`): the tables measure on
+    // a rig built at the level's typical ratings, and every number and word
+    // here reads over the level's own next man up, with its own typical
+    // starter for "a typical starter", as the Worth tab does.
     let typical = job.typical();
+    let (zero, start) = tab::world_anchor(w, k, t, &role, &pick, pos);
 
     // The skills: the job's worth of 10 points at the typical starter, for
     // the words; his own along his true rating, under the truth switch.
@@ -506,8 +513,9 @@ pub(super) fn view(
 
     // His whole worth: words from the read that judges his bars, the
     // number from his true ratings.
-    let by_read = typical + over_typical(&job, &|a| mids.get(a.index()).copied().flatten(), None);
-    let true_worth = truth.then(|| typical + over_typical(&job, &|a| Some(p.attributes.get(a)), Some(body_of(w, k))));
+    let by_read = typical - zero + over_typical(&job, &|a| mids.get(a.index()).copied().flatten(), None);
+    let true_worth =
+        truth.then(|| typical - zero + over_typical(&job, &|a| Some(p.attributes.get(a)), Some(body_of(w, k))));
     let body: Vec<Value> = if truth {
         body_of(w, k)
             .iter()
@@ -543,7 +551,9 @@ pub(super) fn view(
                 }
                 let j = Job { t, level, role: role.clone(), pick: &alt };
                 let his = truth.then(|| {
-                    round2(j.typical() + over_typical(&j, &|a| Some(p.attributes.get(a)), Some(body_of(w, k))))
+                    // Each system over its own next man up, as on the Worth tab.
+                    let (z, _) = tab::world_anchor(w, k, t, &role, &alt, pos);
+                    round2(j.typical() - z + over_typical(&j, &|a| Some(p.attributes.get(a)), Some(body_of(w, k))))
                 });
                 let label = if yours == Some(*key) { format!("{name} (yours)") } else { name.to_string() };
                 opts.push(json!({ "key": key, "label": label, "pts": his }));
@@ -555,9 +565,10 @@ pub(super) fn view(
     // Compare: the second man at the first man's job, skill by skill.
     let compare = with.map(|(ok, wmids)| {
         let q = &w.people[ok].player;
-        let read_gap = by_read - (typical + over_typical(&job, &|a| wmids.get(a.index()).copied().flatten(), None));
+        let read_gap =
+            by_read - (typical - zero + over_typical(&job, &|a| wmids.get(a.index()).copied().flatten(), None));
         let word = {
-            let r = if typical > 0.0 { read_gap.abs() / typical } else { 0.0 };
+            let r = if start > 0.0 { read_gap.abs() / start } else { 0.0 };
             if r >= GAP_LOT {
                 "A lot"
             } else if r >= GAP_SOME {
@@ -602,9 +613,9 @@ pub(super) fn view(
         "roles": roles.iter().map(|m| json!({ "key": m.role, "label": role_words(&m.role) })).collect::<Vec<_>>(),
         "systems": systems,
         "truth": truth,
-        "word": man_word(by_read, typical),
+        "word": man_word(by_read, start),
         "pts": true_worth.map(round2),
-        "typical": truth.then(|| round2(typical)),
+        "typical": truth.then(|| round2(start)),
         "body": body,
         "skills": skills,
         "compare": compare,

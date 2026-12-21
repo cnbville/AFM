@@ -170,6 +170,11 @@ fn the_attributes_page_data() {
         assert!(wv["pts"].as_f64().is_some() && wv["typical"].as_f64().unwrap() > 0.0, "{wv}");
         assert!(wv["skills"][Attr::ShortAccuracy.key()]["ten"].as_f64().is_some());
         assert!(wv["compare"]["net"].as_f64().is_some());
+        // Both tabs read over the world's own next man up: the same man at the
+        // same job is worth the same on each.
+        let tab = ok(&mut g, "worth_view", json!({ "id": q, "role": "QB1" }));
+        let (a, b) = (wv["pts"].as_f64().unwrap(), tab["pts"].as_f64().unwrap());
+        assert!((a - b).abs() < 0.02, "Attributes {a} against Worth {b}");
         let v = ok(&mut g, "attr_view", json!({ "id": q, "sys_offense": "AirRaid" }));
         assert_eq!(v["worth"]["systems"][0]["picked"], "AirRaid");
         ok(&mut g, "sandbox_switch", json!({ "key": "truth", "on": false }));

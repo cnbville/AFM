@@ -246,6 +246,12 @@ pub(super) fn worth_view(w: &World, args: &Value) -> Reply {
 
 /// The note at the top of the player page: his lowest worths
 /// (`worth_low`, `worth/tab.rs`).
+/// The value tables' anchors against the world's own men, job by job
+/// (`worth_anchor_check`).
+pub(crate) fn worth_anchors(w: &World) -> String {
+    worth::tab::anchors_report(w)
+}
+
 pub(super) fn worth_low(w: &World, args: &Value) -> Reply {
     worth::tab::low(w, args)
 }
