@@ -457,8 +457,9 @@ fn recruit_tail(gp: &GamePlayer, part: Part, high: bool, level: Level) -> Player
         // Each league man takes one of the tail's men by his own id, so a
         // group is many drafted men rather than a few, then his skills are
         // moved together to the league man's overall.
-        let tail = if high { &pool[DRAFT_POOL - DRAFT_TAIL..] } else { &pool[..DRAFT_TAIL] };
-        let mut p = tail[(gp.id as usize).wrapping_mul(2_654_435_761) % DRAFT_TAIL].2.clone();
+        let n = pool.len() / 6;
+        let tail = if high { &pool[pool.len() - n..] } else { &pool[..n] };
+        let mut p = tail[(gp.id as usize).wrapping_mul(2_654_435_761) % n].2.clone();
         to_overall(&mut p, overall_for(gp.position, &gp.attrs));
         return finish(p, gp, level);
     }
@@ -467,12 +468,18 @@ fn recruit_tail(gp: &GamePlayer, part: Part, high: bool, level: Level) -> Player
     finish(p.clone(), gp, level)
 }
 
-/// The drafted lens's pool and its tails (a sixth each). Larger than the
-/// boys' 42: a group's men are drawn once, so with seven a group's skills
-/// at one overall swung by 5 points from who the seven were, a swing the
-/// games' bands don't show.
-const DRAFT_POOL: usize = 120;
-const DRAFT_TAIL: usize = DRAFT_POOL / 6;
+/// The drafted lens's pool at most, and never more than half the drafted
+/// men at the position; its tails are a sixth each. Larger than the boys'
+/// 42: a group's men are drawn once, so with seven a group's skills at one
+/// overall swung by 5 points or more from who the seven were, and with 20
+/// a safety's run tackles a snap still changed sign between two drafts.
+const DRAFT_POOL: usize = 240;
+
+/// The pool's size for a position: up to `DRAFT_POOL`, half its drafted
+/// men at most, a multiple of six.
+fn draft_pool_size(pos: Position) -> usize {
+    (DRAFT_POOL.min(drafted(pos).len() / 2) / 6) * 6
+}
 
 /// Where the as-recruited groups' men come from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -498,10 +505,16 @@ pub fn lens(level: Level) -> Lens {
     }
 }
 
-/// Classes of 250,000 the drafted lens grows (`AFM_AB_CLASSES`): 16 give
-/// about 300 linebackers and 2,000 drafted men of all spots, in about two
-/// and a half minutes on 4 cores, once a run.
-const DRAFT_CLASSES: u32 = 16;
+/// Classes of 250,000 the drafted lens grows (`AFM_AB_CLASSES`): 32 give
+/// about 8,200 drafted men, 610 linebackers and 310 tight ends, in about 12
+/// minutes on 4 cores. `AFM_AB_DRAFTED=<file>` keeps them: read when the
+/// file is there and was grown with the same classes and draft, written
+/// when it isn't (a file from another build of the generator is the old
+/// draw: delete it after any change to the player draw).
+/// `AFM_AB_DRAFT_SEED` grows other classes: a group is a few dozen men
+/// drawn once, so a row's move between two drafts is the lens's own noise,
+/// which the games' bands don't hold.
+const DRAFT_CLASSES: u32 = 32;
 const DRAFT_CLASS_SIZE: usize = 250_000;
 
 /// The drafted men of the lens's classes as they were on draft day, by
@@ -510,30 +523,52 @@ fn drafted(pos: Position) -> &'static [Player] {
     static MEN: std::sync::OnceLock<HashMap<Position, Vec<Player>>> = std::sync::OnceLock::new();
     let men = MEN.get_or_init(|| {
         let classes: u32 = std::env::var("AFM_AB_CLASSES").ok().and_then(|s| s.parse().ok()).unwrap_or(DRAFT_CLASSES);
+        let draft_seed: u32 = std::env::var("AFM_AB_DRAFT_SEED").ok().and_then(|s| s.parse().ok()).unwrap_or(1);
+        let file = std::env::var("AFM_AB_DRAFTED").ok();
         let t0 = std::time::Instant::now();
-        let mut by: HashMap<Position, Vec<Player>> = HashMap::new();
-        for c in 0..classes {
-            let class = afm_engine::career::simulate_cohort(afm_engine::career::CohortOptions::new(
-                DRAFT_CLASS_SIZE,
-                format!("ab-drafted-{c}").as_str(),
-            ));
-            for r in class.records.into_iter().filter(|r| r.draft_pick.is_some()) {
-                let p = r.at_draft.map_or(r.player, |b| *b);
-                by.entry(p.position).or_default().push(p);
-            }
+        let kept: Option<Vec<Player>> = file.as_ref().and_then(|f| {
+            let bytes = std::fs::read(f).ok()?;
+            let (c, d, men): (u32, u32, Vec<Player>) = rmp_serde::from_slice(&bytes).ok()?;
+            (c == classes && d == draft_seed).then_some(men)
+        });
+        let read = kept.is_some();
+        let all = kept.unwrap_or_else(|| {
+            (0..classes)
+                .flat_map(|c| {
+                    let class = afm_engine::career::simulate_cohort(afm_engine::career::CohortOptions::new(
+                        DRAFT_CLASS_SIZE,
+                        format!("ab-drafted-{draft_seed}-{c}").as_str(),
+                    ));
+                    class
+                        .records
+                        .into_iter()
+                        .filter(|r| r.draft_pick.is_some())
+                        .map(|r| r.at_draft.map_or(r.player, |b| *b))
+                        .collect::<Vec<_>>()
+                })
+                .collect()
+        });
+        if let (Some(f), false) = (&file, read) {
+            let bytes = rmp_serde::to_vec(&(classes, draft_seed, &all)).expect("pack the drafted men");
+            std::fs::write(f, bytes).expect("write AFM_AB_DRAFTED");
         }
         eprintln!(
-            "ab_check: drafted lens, {classes} classes of {DRAFT_CLASS_SIZE}: {} drafted men [{:.0} s]",
-            by.values().map(Vec::len).sum::<usize>(),
+            "ab_check: drafted lens, {classes} classes of {DRAFT_CLASS_SIZE}, draft {draft_seed}: {} drafted men, {} [{:.0} s]",
+            all.len(),
+            if read { "read from AFM_AB_DRAFTED" } else { "grown" },
             t0.elapsed().as_secs_f64()
         );
+        let mut by: HashMap<Position, Vec<Player>> = HashMap::new();
+        for p in all {
+            by.entry(p.position).or_default().push(p);
+        }
         by
     });
     men.get(&pos).map_or(&[], Vec::as_slice)
 }
 
-/// The drafted lens's pool: the 120 drafted men at his position nearest his
-/// overall, each with his body number on draft day and his miss on the
+/// The drafted lens's pool: the drafted men at his position nearest his
+/// overall (`draft_pool_size`, up to 240), each with his body number on draft day and his miss on the
 /// overall. Near the top of the league, where few men are drafted at his
 /// overall, the nearest are the best drafted men there: still men of one
 /// draft slot, and `to_overall` closes the rest.
@@ -542,7 +577,10 @@ fn drafted_pool(gp: &GamePlayer, part: Part) -> Vec<(f64, f64, Player)> {
     let mut near: Vec<(f64, &Player)> =
         drafted(gp.position).iter().map(|p| ((overall_for(gp.position, &p.attributes) - target).abs(), p)).collect();
     near.sort_by(|a, b| a.0.total_cmp(&b.0));
-    near.into_iter().take(DRAFT_POOL).map(|(miss, p)| (body_number(p, p.id, part), miss, p.clone())).collect()
+    near.into_iter()
+        .take(draft_pool_size(gp.position))
+        .map(|(miss, p)| (body_number(p, p.id, part), miss, p.clone()))
+        .collect()
 }
 
 /// His skills moved together (speed and burst kept, as the generator holds
@@ -566,8 +604,8 @@ fn tail_pool(gp: &GamePlayer, part: Part, high: bool, level: Level) -> Vec<(f64,
     if lens(level) == Lens::Drafted {
         let pool = drafted_pool(gp, part);
         assert!(
-            pool.len() >= DRAFT_POOL,
-            "ab_check: the drafted lens has {} {:?}s, under {DRAFT_POOL}: raise AFM_AB_CLASSES",
+            pool.len() >= TAIL_POOL,
+            "ab_check: the drafted lens's pool has {} {:?}s, under {TAIL_POOL}: raise AFM_AB_CLASSES",
             pool.len(),
             gp.position
         );
@@ -1953,6 +1991,11 @@ pub fn stats() -> Vec<Stat> {
         }),
         play!("def_epa_db", "EPA a dropback allowed", Num, |r, c| if dropback(r) && c.my_def(r) && c.on(r) > 0.0 {
             rc(r.epa, 1.0)
+        } else {
+            Z
+        }),
+        play!("def_yds_db", "yards a dropback allowed", Num, |r, c| if dropback(r) && c.my_def(r) && c.on(r) > 0.0 {
+            rc(r.yards, 1.0)
         } else {
             Z
         }),

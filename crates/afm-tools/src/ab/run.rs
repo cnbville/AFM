@@ -792,7 +792,11 @@ pub fn report(cx: &Ctx, tr: &TestRun, base: Option<&Rows>, real: &Real) -> Out {
             let mut checks = Vec::new();
             for (_, rk) in t.real.iter().filter(|r| r.0 == *key && r.1.contains("__")) {
                 if let Some((raw, held)) = real.slope(rk) {
-                    checks.push(if drafted { slope_verdict(&d, dx, held, "held") } else { slope_verdict(&d, dx, raw, "raw") });
+                    checks.push(if drafted {
+                        slope_verdict(&d, dx, held, "held")
+                    } else {
+                        slope_verdict(&d, dx, raw, "raw")
+                    });
                 }
             }
             for c in checks.iter().filter(|c| c.miss) {

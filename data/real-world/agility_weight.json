@@ -1,0 +1,366 @@
+{
+ "source": "nflverse combine release (combine.csv) and players.csv, combine classes 2005-2025, combine runs only",
+ "made_by": "data/real-world/scripts/agility_weight.py",
+ "use": "the 3-cone and short shuttle real heavier men run at the same draft slot, by position, read against the drafted men's by bench_check",
+ "unit": "seconds per +10 lb",
+ "held": "weight plus log(overall pick), undrafted = pick 260 with an undrafted dummy, plus combine-year dummies, as ab_real.json holds the slot",
+ "engine": "3-cone 0.062 s and shuttle 0.039 s per 10 lb at every position, ratings held (crates/afm-engine/src/body.rs, Drills::means)",
+ "groups": {
+  "cone": {
+   "QB": {
+    "held": {
+     "b": 0.0619,
+     "lo": 0.0271,
+     "hi": 0.0967
+    },
+    "raw": {
+     "b": 0.0422,
+     "lo": 0.0075,
+     "hi": 0.0769
+    },
+    "n": 264,
+    "drafted": 146,
+    "mean_weight": 221.9,
+    "mean": 7.127
+   },
+   "RB": {
+    "held": {
+     "b": 0.0417,
+     "lo": 0.0274,
+     "hi": 0.056
+    },
+    "raw": {
+     "b": 0.0379,
+     "lo": 0.0228,
+     "hi": 0.053
+    },
+    "n": 327,
+    "drafted": 198,
+    "mean_weight": 214.0,
+    "mean": 7.059
+   },
+   "WR": {
+    "held": {
+     "b": 0.0308,
+     "lo": 0.02,
+     "hi": 0.0415
+    },
+    "raw": {
+     "b": 0.0298,
+     "lo": 0.0184,
+     "hi": 0.0411
+    },
+    "n": 575,
+    "drafted": 329,
+    "mean_weight": 201.4,
+    "mean": 6.967
+   },
+   "TE": {
+    "held": {
+     "b": 0.0787,
+     "lo": 0.0584,
+     "hi": 0.0989
+    },
+    "raw": {
+     "b": 0.0738,
+     "lo": 0.0508,
+     "hi": 0.0969
+    },
+    "n": 267,
+    "drafted": 172,
+    "mean_weight": 251.8,
+    "mean": 7.152
+   },
+   "OT": {
+    "held": {
+     "b": 0.1144,
+     "lo": 0.0907,
+     "hi": 0.138
+    },
+    "raw": {
+     "b": 0.1041,
+     "lo": 0.0753,
+     "hi": 0.1329
+    },
+    "n": 267,
+    "drafted": 195,
+    "mean_weight": 314.2,
+    "mean": 7.805
+   },
+   "IOL": {
+    "held": {
+     "b": 0.099,
+     "lo": 0.081,
+     "hi": 0.1169
+    },
+    "raw": {
+     "b": 0.0948,
+     "lo": 0.0759,
+     "hi": 0.1137
+    },
+    "n": 496,
+    "drafted": 317,
+    "mean_weight": 310.4,
+    "mean": 7.791
+   },
+   "CB": {
+    "held": {
+     "b": 0.0161,
+     "lo": -0.0036,
+     "hi": 0.0358
+    },
+    "raw": {
+     "b": 0.0063,
+     "lo": -0.0153,
+     "hi": 0.028
+    },
+    "n": 394,
+    "drafted": 262,
+    "mean_weight": 193.7,
+    "mean": 6.94
+   },
+   "S": {
+    "held": {
+     "b": 0.0255,
+     "lo": -0.0042,
+     "hi": 0.0553
+    },
+    "raw": {
+     "b": 0.0138,
+     "lo": -0.0167,
+     "hi": 0.0444
+    },
+    "n": 267,
+    "drafted": 182,
+    "mean_weight": 204.8,
+    "mean": 6.986
+   },
+   "LB": {
+    "held": {
+     "b": 0.0368,
+     "lo": 0.0096,
+     "hi": 0.0641
+    },
+    "raw": {
+     "b": 0.0236,
+     "lo": -0.0055,
+     "hi": 0.0528
+    },
+    "n": 401,
+    "drafted": 269,
+    "mean_weight": 238.0,
+    "mean": 7.144
+   },
+   "EDGE": {
+    "held": {
+     "b": 0.0678,
+     "lo": 0.0488,
+     "hi": 0.0869
+    },
+    "raw": {
+     "b": 0.0748,
+     "lo": 0.0545,
+     "hi": 0.0951
+    },
+    "n": 372,
+    "drafted": 267,
+    "mean_weight": 261.8,
+    "mean": 7.249
+   },
+   "DT": {
+    "held": {
+     "b": 0.1032,
+     "lo": 0.0905,
+     "hi": 0.1159
+    },
+    "raw": {
+     "b": 0.0986,
+     "lo": 0.0841,
+     "hi": 0.1131
+    },
+    "n": 352,
+    "drafted": 252,
+    "mean_weight": 303.9,
+    "mean": 7.658
+   }
+  },
+  "shuttle": {
+   "QB": {
+    "held": {
+     "b": 0.0502,
+     "lo": 0.0295,
+     "hi": 0.0708
+    },
+    "raw": {
+     "b": 0.035,
+     "lo": 0.0137,
+     "hi": 0.0562
+    },
+    "n": 269,
+    "drafted": 147,
+    "mean_weight": 221.8,
+    "mean": 4.343
+   },
+   "RB": {
+    "held": {
+     "b": 0.0327,
+     "lo": 0.022,
+     "hi": 0.0435
+    },
+    "raw": {
+     "b": 0.0213,
+     "lo": 0.009,
+     "hi": 0.0335
+    },
+    "n": 344,
+    "drafted": 205,
+    "mean_weight": 214.2,
+    "mean": 4.282
+   },
+   "WR": {
+    "held": {
+     "b": 0.0193,
+     "lo": 0.0111,
+     "hi": 0.0276
+    },
+    "raw": {
+     "b": 0.0206,
+     "lo": 0.0113,
+     "hi": 0.0299
+    },
+    "n": 598,
+    "drafted": 343,
+    "mean_weight": 201.5,
+    "mean": 4.253
+   },
+   "TE": {
+    "held": {
+     "b": 0.0516,
+     "lo": 0.0339,
+     "hi": 0.0693
+    },
+    "raw": {
+     "b": 0.0428,
+     "lo": 0.0224,
+     "hi": 0.0633
+    },
+    "n": 274,
+    "drafted": 179,
+    "mean_weight": 251.5,
+    "mean": 4.371
+   },
+   "OT": {
+    "held": {
+     "b": 0.0737,
+     "lo": 0.055,
+     "hi": 0.0925
+    },
+    "raw": {
+     "b": 0.0624,
+     "lo": 0.0386,
+     "hi": 0.0861
+    },
+    "n": 276,
+    "drafted": 204,
+    "mean_weight": 314.2,
+    "mean": 4.759
+   },
+   "IOL": {
+    "held": {
+     "b": 0.066,
+     "lo": 0.0519,
+     "hi": 0.0802
+    },
+    "raw": {
+     "b": 0.061,
+     "lo": 0.0448,
+     "hi": 0.0772
+    },
+    "n": 513,
+    "drafted": 328,
+    "mean_weight": 310.7,
+    "mean": 4.739
+   },
+   "CB": {
+    "held": {
+     "b": 0.0128,
+     "lo": -0.0004,
+     "hi": 0.026
+    },
+    "raw": {
+     "b": 0.0074,
+     "lo": -0.0077,
+     "hi": 0.0224
+    },
+    "n": 419,
+    "drafted": 278,
+    "mean_weight": 193.7,
+    "mean": 4.191
+   },
+   "S": {
+    "held": {
+     "b": 0.0195,
+     "lo": 0.0006,
+     "hi": 0.0385
+    },
+    "raw": {
+     "b": 0.0058,
+     "lo": -0.0122,
+     "hi": 0.0239
+    },
+    "n": 274,
+    "drafted": 183,
+    "mean_weight": 204.4,
+    "mean": 4.215
+   },
+   "LB": {
+    "held": {
+     "b": 0.0238,
+     "lo": 0.0094,
+     "hi": 0.0382
+    },
+    "raw": {
+     "b": 0.015,
+     "lo": -0.0024,
+     "hi": 0.0324
+    },
+    "n": 416,
+    "drafted": 278,
+    "mean_weight": 237.8,
+    "mean": 4.31
+   },
+   "EDGE": {
+    "held": {
+     "b": 0.0402,
+     "lo": 0.0299,
+     "hi": 0.0505
+    },
+    "raw": {
+     "b": 0.0375,
+     "lo": 0.0266,
+     "hi": 0.0484
+    },
+    "n": 378,
+    "drafted": 272,
+    "mean_weight": 261.4,
+    "mean": 4.413
+   },
+   "DT": {
+    "held": {
+     "b": 0.0601,
+     "lo": 0.0511,
+     "hi": 0.069
+    },
+    "raw": {
+     "b": 0.0554,
+     "lo": 0.0451,
+     "hi": 0.0657
+    },
+    "n": 364,
+    "drafted": 261,
+    "mean_weight": 304.0,
+    "mean": 4.651
+   }
+  }
+ }
+}
