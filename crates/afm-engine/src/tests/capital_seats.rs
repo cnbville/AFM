@@ -201,6 +201,7 @@ fn leverage_follows_the_record_and_the_offers() {
         ties: 0,
         coach: None,
         round,
+        division_title: false,
     };
     w.nfl_seasons.push(row(3, 14, 0));
     let (lose, words) = nfl::leverage(&w, t);

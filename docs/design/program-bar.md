@@ -244,7 +244,36 @@ The full output is in `docs/trials/bar-check-seed677.md`. One small world on the
 
 These are PB2's targets. PB2 measures again with the same command.
 
-**A gap outside this lane (raised to Cain, not fixed here).** In both small worlds measured (seeds 677 and 679, scale 0.02) the FBS postseason thins out from 2023: bowls 36-38 a year to 2022, then 27, 8 and none in 2025; FBS conference title games 10 a year, then 7 in 2024 and none in 2025, with the power leagues' champions named without their games. Rosters are not empty (16 to 107 men at every program through December 2026), so it isn't the rankings' empty-roster filter. Not traced further here.
+**A gap outside this lane (raised to Cain, not fixed here).** In both small worlds measured (seeds 677 and 679, scale 0.02) the FBS postseason thins out from 2023: bowls 36-38 a year to 2022, then 27, 8 and none in 2025; FBS conference title games 10 a year, then 7 in 2024 and none in 2025, with the power leagues' champions named without their games. Rosters are not empty (16 to 107 men at every program through December 2026), so it isn't the rankings' empty-roster filter. Traced 2026-12-20: NCAA postseason bans (a banned program plays no title game, bowl or playoff) covering 126 of 140 FBS programs in 2025; the two causes and what is left are in `docs/design/infractions.md`, "Postseason bans and NIL cases".
+
+## PB1, the bar (built 2026-12-20)
+
+The store, the ladder and the bar for every program, NFL club and high school (`world/bar.rs`; how it works in `docs/reference/how-it-works/program-bar.md`). Nothing reads it to decide anything yet, so no result changes: lanes PB2-PB5 read it.
+
+- **What the world file keeps now.** Each college season's postseason (`ProgramSeason.post`: a bowl, the conference title game, the deepest playoff round, from its own games as they are played), each NFL season's division title (`NflTeamSeason.division_title`), and each high school season's playoffs, deepest round and district title (`HsSeason.playoffs`, `reached`, `district_title`). So the measure no longer needs the world log for the postseason.
+- **The ladder.** Each college division, the NFL and each state's high schools keep their own counts a season. A season's mark is its rarest milestone's worth at its level that season, -log2 of the share of the level's team seasons of six games or more that reached it.
+- **The bar.** It moves 40% toward a better mark and 20% toward a worse one, then drifts 10% toward its means. The first season on record sets it. The history books every season, so a career starts with 30 years of lived bars; an older file replays them from the seasons it keeps on load.
+
+The picks taken in the build, all proposed, not confirmed:
+
+1. **Which share prices a milestone.** A milestone the rule book sets the number of (the playoffs and each round, the title, conference title games, conference, division and district titles) reads this season's share alone, so the 24-team playoff and the end of the Power 4 title games re-price the ladder the season they start, with no stand-in table. A milestone the results decide (a bowl, a winning season, 9, 10 and 11 wins) reads its level's last ten seasons, so one odd year doesn't move it much. Why: the rule's own share is exact in its first season, and ten seasons hold about 1,300 FBS team seasons for the rest.
+2. **Rounds.** Reaching a round counts every round before it, so a bye team counts in the round it skipped, as the design's 12-team ladder reads it (the quarterfinal is 8 of the field, byes included).
+3. **The means.** For each program, the level's other programs this season, each by its average mark over its last five seasons, weighed by a bell on how near its name is (`Program.tradition`, the name a recruit reads, which carries `program::lived`; 0.08 wide) and its money (the log of its athletic budget in today's dollars, 0.3 wide), and a program in another conference that season at a quarter weight. A high school reads its state's schools the same way, its own classification full and the others at a quarter, by prestige and resources (0.1 wide). Every NFL club reads the whole league alike: under the cap and shared revenue the clubs' means are one, so the drift is the parity pull. Why: "programs with the same money, conference and name" read as a smooth average, not hard groups that a 12-team conference would leave thin.
+4. **The first season.** Its mark sets the bar, with no drift. Thirty years of history wash out where it starts.
+5. **A high school's district title.** The best district record in the district among schools that played district games; schools tied on it share it, as co-champions do.
+6. **A bowl below the FBS.** Any postseason game past the conference's own counts as the bowl rung, so at the FCS and below it is mostly the playoffs.
+7. **The NFL's rungs.** A winning season, a division title, the playoffs, the wild card round, the divisional round (byes included), the conference final, the Super Bowl and the title.
+8. **An older file.** Its bars are replayed on load from what it kept: a file from before PB1 kept no postseason games, so those rungs count as none in its ladders until its next seasons are booked.
+
+### Measured on seed 677, scale 0.02, 30 years, stand-in games
+
+Built on the branch (main 75d55f4 with PB1) with `bar_check world new 0.02 30 677`, then read twice: with the log, and with `none`, from the world file alone. The full output is in the project folder at `afm/program-bar/bar-check-seed677-pb1.md`. One small world on the stand-in, so the shape is the finding.
+
+- **The world file keeps the postseason.** Read from the file alone, the four-team and twelve-team eras' ladders are the log's to the season: every bowl, title game and playoff round the log holds is in the rows now. The NFL's division titles are the rule's share in every era (a quarter of the clubs from 2002, 6 of 29 before).
+- **The ladder as the store prices it** (each era's seasons averaged): in the four-team era a bowl 0.85, a winning season 1.00, 10 wins 2.78, a conference title 3.68, the playoff 5.01, the title game 6.01, the title 7.01; in the twelve-team era the playoff 3.49, the quarterfinals 4.08, the title 7.08, the rule's own shares. The twelve-team era's title game (5.08) and bowl (0.99) read the thin postseason PB0 found from 2023 (raised there, not fixed here).
+- **The bars after 2025.** FBS power programs: middle 1.52, a quarter of them over 2.16, the highest 4.52 (Alabama); Group of 5: middle 1.18, the highest 3.49. A real title contender's bar sits about 5 to 6 (Clemson 2019-2021 in the real replay), so the world's top bars sit a rung lower: the world's power programs reach 10 and 11 wins less often than real (PB0's first read), which is what the bar reads. NFL clubs: 0.41 to 2.82, middle 1.32 (the playoffs are worth 1.4 to 1.3). High schools in this world sit low (a quarter at 0) because a scale-0.02 world's states have so few schools a class that most of them make the playoffs, so the playoffs are worth almost nothing there; a full-size world's brackets read as real.
+- **It moves as designed.** The world's James Madison: a title season in 2021 (5.52) lifts a 0.47 bar to 2.34, a 3.70 season to 2.67, then three seasons under it bring it back to 1.38. LSU's two 5.01 seasons in 2018 and 2019 lift its bar to 3.62, and five seasons of bowls bring it back to 2.0.
+- **No result changes.** The same seed built at scale 0.01 with 3 years of history on main and on the branch gives the same seasons, record by record (`bar_check world new 0.01 3 677` on each: every FBS ladder, firing table and replayed path the same, and the high schools' and NFL's shares the same; only the new columns differ), as it should: the store only reads.
 
 ## Lanes (agreed 2026-12-20)
 
@@ -253,7 +282,7 @@ Each in its own fresh thread, in this order:
 | Lane | What it builds |
 |---|---|
 | PB0 | `bar_check`: the ladder's shares by level and era from a world's results, the bar replayed on real paths (the scripts here) and the world's firing tables beside `coach_firings.json` |
-| PB1 | The bar: one store per program, club and school; the ladder by level and era from the rule book (the 24-team playoff in 2027, the end of the power title games); moving 40/20; the means drift; replayed through the 30 years of history so 2026 starts with lived bars |
+| PB1 | Built 2026-12-20. The bar: one store per program, club and school; the ladder by level and era from the rule book (the 24-team playoff in 2027, the end of the power title games); moving 40/20; the means drift; replayed through the 30 years of history so 2026 starts with lived bars |
 | PB2 | Goodwill, heat and the firing read at every level, the roster read both ways and progress in years 1-3; replaces the core of `college_review`, `nfl_firing` and `hs_review` |
 | PB3 | What you see and what it pays: the boss's preseason goals with their reason, the press and stories, donors and recruits reading the heat, rewards on the bar |
 | PB4 | In season: the hot seat reads the pace against the bar and the bank |

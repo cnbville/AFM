@@ -48,7 +48,12 @@ pub fn eligible(w: &World) -> Vec<usize> {
             let p = &w.people[i];
             let lost = p.cal.fall_ineligible
                 || p.player.history.last().is_some_and(|s| s.events.has(crate::player::DevelopmentEvent::Dismissed));
-            p.stage == Stage::College && lost && w.year - p.class_of >= 3 && p.player.overall() >= bar
+            p.stage == Stage::College
+                && lost
+                && w.year - p.class_of >= 3
+                && p.player.overall() >= bar
+                // A cadet who loses his football is still a cadet.
+                && !p.college.is_some_and(|c| crate::world::ncaa::service_academy(&w.programs[c]))
         })
         .collect()
 }

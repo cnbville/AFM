@@ -54,6 +54,7 @@ fn college(nth: i32, seasons: &[(u32, u32, f64)]) -> (World, usize, usize) {
             points: [0, 0],
             share: None,
             vacated: 0,
+            post: Default::default(),
         });
         w.coaches[c].recent.push(vs);
     }

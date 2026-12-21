@@ -492,6 +492,7 @@ fn intake(w: &mut World, n: usize) {
             && !acts.contains(&k)
             && matches!(book::rule(x.rule).body, Body::Ncaa | Body::Commission)
             && in_time(x, today)
+            && super::knowers::pursued(x, today)
         {
             acts.push(k);
         }
@@ -949,7 +950,8 @@ fn decide(w: &mut World, c: u32) {
         Class::Standard
     };
     let repeat = f.contains(&Factor::Repeat);
-    let penalties = penalties(w, c, j, level_one, class, exemplary, repeat, hc_charged, &levels, &played);
+    let worst = f.contains(&Factor::LackOfControl) || f.contains(&Factor::CoverUp);
+    let penalties = penalties(w, c, j, level_one, class, exemplary, repeat, worst, hc_charged, &levels, &played);
     {
         let s = steps_mut(w, c);
         s.stage = Stage::Decided;
@@ -1034,6 +1036,7 @@ fn penalties(
     class: Class,
     exemplary: bool,
     repeat: bool,
+    worst: bool,
     hc_charged: bool,
     levels: &[(u32, Weight)],
     played: &[(u32, Vec<i32>)],
@@ -1090,10 +1093,15 @@ fn penalties(
             }
         }
     }
-    // The postseason: always at Level I-Aggravated; at Level I otherwise only
-    // without exemplary cooperation (from August 2024) or in a repeat case;
-    // since July 2025 a fine of the lost postseason money.
-    let ban_years = if level_one {
+    // The postseason: the committee keeps a ban for the worst Level I cases,
+    // a program that lost control of its football (lack of institutional
+    // control, USC 2010 and Ole Miss 2017) or hid it (Ohio State 2011), and
+    // even then exemplary cooperation lifts it from August 2024 unless the
+    // case is aggravated or a repeat. Without either it bans none, however
+    // aggravated: Tennessee 2023 and Michigan 2025 (both I-Aggravated) kept
+    // their postseasons, and the annual reports count one ban in 15 Level I
+    // decisions in 2023-25. Since July 2025 a fine of the lost money.
+    let ban_years = if level_one && worst {
         let may = class == Class::Aggravated || repeat || !(exemplary && process.cooperation_lifts_ban);
         if may { pick(w, c, 0x4, r.postseason).round() as u32 } else { 0 }
     } else {
