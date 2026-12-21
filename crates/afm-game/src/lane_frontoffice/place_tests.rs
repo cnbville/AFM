@@ -37,14 +37,10 @@ fn home(name: &str) -> PathBuf {
 }
 
 /// A tiny world with you at an FBS program and its desk set up, as the
-/// day you take the job: (the world, your program).
-fn college() -> (World, usize) {
-    college_at(false)
-}
-
-/// [`college`] at the first FBS school that takes transfers, when `takes`:
-/// the first FBS school is Air Force, and the service academies take none
-/// (`ncaa::takes_transfers`).
+/// day you take the job: (the world, your program). The first FBS school
+/// is Air Force; when `takes`, the first that takes transfers and offers
+/// anyone instead (the service academies take none and offer only boys
+/// who apply: `ncaa::takes_transfers`, `recruiting::academy_applicant`).
 fn college_at(takes: bool) -> (World, usize) {
     let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, ..Default::default() });
     let mine = w
