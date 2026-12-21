@@ -69,3 +69,7 @@ League: `match_check nfl 4000`, seed 1. The man coverages went from above real t
 - **Receivers are about a yard more open than real** (3.9 yards at the catch, Next Gen Stats 2.9).
 - **The two-high answer to a burner** is about two and a half times real's: 1.3 fewer two-high calls a game when the corner is 0.2 s faster, where real offenses with a receiver 0.2 s faster see about 0.5 more (0.7 percentage points of about 35 dropbacks for 0.1 s). A rough read: the engine's moves the corner, real's the receiver.
 - **League passing fell** to 204.9 yards a team game (real 218.6) once the travelling defense lined up right.
+
+## Next lane: separation from speed (2026-12-21)
+
+Thread "Bring receiver separation from speed to real" took the burner's cushion out after all: on the receiver's side it was the whole speed premium against man (an X 0.2 s faster gained 0.48 yards of separation on man throws under 10 air yards, 0.09 without it; real about none). It moved the corner's price only a little (0.31 to 0.26 a game for 0.1 s on its twins). Separation is now kept as Next Gen Stats keeps it, to the defender nearest the receiver: wide receivers 3.53 yards (real 2.88). What is left and the numbers are in `docs/match-engine.md`, "Separation from speed".
