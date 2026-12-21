@@ -5364,6 +5364,27 @@ Why: a better route runner now gets more room against zone at every spot, and hi
 
 The leagues (`match_check`, 8,000 games on seed 1, main then the lane): NFL points 26.99 to 27.22 a team game (real 22.51), yards an attempt 7.58 to 7.65, completions 67.6% to 67.8%, picks 0.718 to 0.711; FBS points 27.09 to 27.15, yards an attempt 8.06 to 8.08; high school 23.59 to 23.64 and 7.61 to 7.65. Separation by depth holds (NFL 0-9 air yards 3.91 to 3.93, 10-19 2.67 to 2.70, 20+ 2.73 to 2.80). The read is even for the typical pair, so the league moves only through the spread between men. Most of the NFL's +0.22 is the route runner's read (+0.15 with the deep man's old speed read kept; the speed read alone moved -0.02). Likely why it lifts the league rather than cancels: the feed and the passer's reads go to the open man, so a better route runner's gain is thrown to more than a poorer one's loss (not traced). NFL points already run 20% over real on the test league; that is the scoring lane's, not this one's.
 
+## A heavy linebacker's turn in coverage is his body's (the heavy Mike hips lane, 2026-12-20)
+
+The gap (from the heavy Mike lane, PR 1254): a Mike 10 lb heavier cost his team 0.10 points a game like for like (his forty slowed by the real 0.044 s that heavier linebackers at the same draft slot run), real 0.01 (`docs/value-vs-real.md`, "Weight like for like").
+
+**Root cause.** A linebacker's weight was counted twice in coverage. His body already turns and runs later when he is heavier: his grip, his cut and his brake all read his weight (`game/roster.rs`, `accel`, `cut`; `body.rs`, `grip`), fit to the combine's 3-cone and shuttle by weight, as for every coverage man. On top of that `lb_hips` (L2, bug 307) added 0.1 s to his read in man and in zone for every 10 lb over the level's typical linebacker. A read delay is his eyes, not his hips: he played where the route was a beat ago all route long, so he trailed and gave up yards after the catch. It was sized when the book charged a throw to the nearest defender, before PR 1254. Corners, safeties and edges dropping into coverage never had it: their turn was already their body's alone.
+
+**The body alone is at least real.** Real linebackers at the same draft slot (nflverse combine 2005-2025, weight plus log pick and year, as `forty_weight.json`) run the 3-cone 0.041 s slower every 10 lb (band 0.019 to 0.062) and the shuttle 0.031 (0.017 to 0.045). The engine's heavier twin at the same ratings runs them 0.062 and 0.039 slower. So no extra turn cost is owed on top; the delay is gone (`game/scrimmage.rs`, `man_job` and the zone read).
+
+**Measured.** The Mike alone, on the typical NFL team in the West Coast Cover 3 4-3 (`fit_check` twin arms, 226 against 246 lb around his 236, 8,000 games an arm, seed 161), per 10 lb, before > after:
+
+| | Like for like (forty +0.044 s) | The engine's forty (+0.033 s) | Forty held |
+|---|---|---|---|
+| points allowed a game | +0.11 > +0.03 (real +0.01 ±0.03) | +0.13 > +0.03 | -0.05 > +0.02 (noise) |
+| team EPA a dropback | +0.007 > +0.000 | +0.009 > +0.002 | +0.004 > +0.004 |
+| catch rate on him | +1.0 > +0.3 pts (real +0.9, band +0.1 to +1.7) | +0.5 > +0.4 | +0.8 > +0.1 |
+| yards a target on him | +0.28 > +0.00 (real +0.11, band -0.02 to +0.23) | +0.30 > +0.07 | +0.28 > +0.04 |
+
+Noise: about ±0.05 points, ±0.004 EPA, ±0.4 pts of catches and ±0.08 yards a target per 10 lb. Every linebacker on every team (`ab_check lb_weight`, 225 / 237 / 249 lb, 4,000 games an arm, seed 1, pure), per 10 lb: at the NFL catch rate allowed +0.39 > +0.20 pts, yards a target +0.18 > +0.07, yards after the catch +0.14 > +0.04 (real +0.10), the team's EPA a dropback +0.012 > +0.008; at FBS the team's EPA a dropback +0.008 > +0.003 and yards a target +0.08 > +0.07; in high school +0.006 > +0.005. His blitzes (+1.2 pts a dropback per 10 lb), missed tackles and run stops did not move. The leagues (`match_check`, 4,000 games on seed 1, before > after): NFL points 24.74 > 24.84 a team game, completions 20.43 > 20.53; FBS points 25.16 > 25.26, completions 18.18 > 18.26, inside a game's noise.
+
+What is left: the catch rate on a heavier Mike rises about a third of real's +0.9 pts at the same slot, though his body changes direction more slowly than real's. Likely, not traced: the catch reads a coverage man's read far more than his feet, so a linebacker's change of direction barely moves the catches on him (a gap of its own). The value tables are measured again on the nightly run, since the games changed.
+
 ## Kick return blocks as a battle, traced (realism audit item 11, 2026-12-11)
 
 The ask: make the block in space on kick units a real battle, so kickoff returns spread as real ones do (nflverse 2025: 26.0 yards, sd 8.7, 13.6% under 20 yards, 4.2% of 40 or more, quantiles 16/19/22/25/29/33/38/56 at 5/10/25/50/75/90/95/99%), with FBS and high school checked. Two attempts, no fix landed, so the engine is unchanged. Every run is `match_check` on 1,000 games of seed 1 against main 42256fa on the same games; the trial code, its knobs and every run's output are in the project folder at `afm/kick-return-blocks/`.
