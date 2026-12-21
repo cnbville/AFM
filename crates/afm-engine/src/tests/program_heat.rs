@@ -6,7 +6,7 @@ use crate::world::program::{Post, ProgramSeason};
 use crate::world::staff::review::{self, Read};
 use crate::world::{World, WorldOptions};
 
-fn season(year: i32, wins: u32, losses: u32, coach: usize, post: Post) -> ProgramSeason {
+pub(super) fn season(year: i32, wins: u32, losses: u32, coach: usize, post: Post) -> ProgramSeason {
     ProgramSeason {
         year,
         wins,
