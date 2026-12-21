@@ -1051,6 +1051,40 @@ pub(crate) fn reschedule(w: &mut World, id: u32, date: Date, minute: Option<u16>
     }
 }
 
+/// Whether a meeting set for a later day can be moved up to today: one
+/// that is about one man (a player or a coach) and hasn't opened, so you
+/// can call him in now the way a real coach would (Cain 2026-12-21: a
+/// player's "wants a word after the meeting" opened only on its morning,
+/// and Talk on his page led to the same locked meeting). A check-in is
+/// held where you are the day it is made, never set ahead.
+pub fn can_move_up(w: &World, s: &Scene) -> bool {
+    !s.done
+        && !s.opened
+        && s.date > w.today
+        && !super::talks::is_check_in(s)
+        && matches!(across(w, s).as_slice(), [Who::Player(_) | Who::Coach(_)])
+}
+
+/// Calls a man in today for a meeting set for a later day. The meeting is
+/// the same one: its title, what it is about, who asked for it and why stay
+/// as they were, and only its day moves (its calendar line with it, its hour
+/// to the day's first stop). It costs what it would have cost on its day.
+pub fn move_up(w: &mut World, id: u32) -> Result<(), String> {
+    let s = w.folk.scenes.iter().find(|s| s.id == id).ok_or("No such meeting.")?;
+    if s.done {
+        return Err("That meeting is over.".into());
+    }
+    if s.opened || s.date <= w.today {
+        return Err("That meeting is open already.".into());
+    }
+    if !can_move_up(w, s) {
+        return Err("That meeting can't be moved up.".into());
+    }
+    let today = w.today;
+    reschedule(w, id, today, None);
+    Ok(())
+}
+
 /// Sets how loud a meeting's calendar line is (an arrest of a starter is a
 /// huge moment of yours, hands-on J19, so a holiday comes back for it).
 pub(crate) fn loud(w: &mut World, id: u32, loud: Loudness) {
