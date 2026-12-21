@@ -672,19 +672,19 @@ pub(crate) fn pursued(a: &Act, today: Date) -> bool {
 
 /// How often a body takes a lead up, by where it came from (proposed, not
 /// confirmed; the investigation itself is lane IF5's): the school's own
-/// report nearly always, a record or the law most times, the man who did it
-/// or gained by it telling it first-hand more often than not; a man who only
-/// heard of it, a story with no source or a rival's complaint seldom. Most
-/// leads die: 348 in 2025, 75 Division I cases opened, 12 with allegations,
-/// across every sport.
+/// report nearly always; from outside the school about one in five, the
+/// NCAA's own rate (2025: 348 leads, 75 Division I cases opened, a fifth of
+/// them self-reports, so about 60 of some 330 outside leads), a record or
+/// the law twice that, the man who did it or gained by it telling it
+/// first-hand a little more, a man who only heard of it, a story with no
+/// source or a rival's complaint less.
 pub fn holds(l: &Lead) -> f64 {
     match (l.channel, l.part) {
         (Channel::Office, _) => 0.9,
-        (Channel::Paper | Channel::Law, _) => 0.75,
-        (_, Some(Part::Did | Part::Gained)) => 0.6,
-        (Channel::Rival, _) => 0.15,
-        (Channel::Press, None) => 0.3,
-        _ => 0.25,
+        (Channel::Paper | Channel::Law, _) => 0.4,
+        (_, Some(Part::Did | Part::Gained)) => 0.3,
+        (Channel::Rival, _) => 0.08,
+        _ => 0.12,
     }
 }
 
