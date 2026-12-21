@@ -890,7 +890,12 @@ pub fn value(ctx: &Ctx, i: usize, k: &str) -> Val {
         }
         "age_draft" => Val::N(age_at_draft(ctx, i)),
         "early" => flag(early_entrant(ctx, i)),
-        "fifth" => flag(p.redshirt_used && p.college_seasons >= 4),
+        // A fifth year or more in school (`eligibility::school_year`).
+        "fifth" => flag(
+            p.stage == Stage::College
+                && afm_engine::world::eligibility::school_year(p, afm_engine::world::eligibility::next_season(ctx.w))
+                    >= 5,
+        ),
         "starts" => Val::N(
             p.player
                 .history

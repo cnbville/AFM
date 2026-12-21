@@ -149,6 +149,22 @@ fn recruits_weigh_the_service_years_after_an_academy() {
     assert!(four_shut > two_shut + 0.1, "four {four_shut:.3} two {two_shut:.3}");
     assert!(four_shut > four_open + 0.1, "shut {four_shut:.3} open {four_open:.3}");
     assert!(ncaa::pro_door(2021) > ncaa::pro_door(2024) && ncaa::pro_door(2026) > ncaa::pro_door(2024));
+    // The door is the draft's own rule as it stood on his signing day: the
+    // more active years first, the less of the road he keeps (five through
+    // 2004, two after); the class of 2016 signed before the May 2016
+    // policy and the class of 2017 before its rescission.
+    for season in 1996..2030 {
+        let draft = ncaa::known_draft(season);
+        if ncaa::reserve_places(draft).is_none() {
+            let other = if ncaa::active_first(draft) == 2 { 2021 } else { 2010 };
+            let (a, b) = (ncaa::active_first(draft), ncaa::active_first(ncaa::known_draft(other)));
+            assert_eq!(a.cmp(&b).reverse(), ncaa::pro_door(season).total_cmp(&ncaa::pro_door(other)), "{season}");
+        }
+    }
+    assert!(ncaa::pro_door(2003) < ncaa::pro_door(2010));
+    assert_eq!(ncaa::pro_door(2016), ncaa::pro_door(2015));
+    assert_eq!(ncaa::pro_door(2017), ncaa::pro_door(2021));
+    assert_eq!(ncaa::pro_door(2018), ncaa::pro_door(2024));
     // The staff's words for the academy say what he owes.
     let navy = &w.programs[find(&w, "Navy")];
     assert!(ncaa::no_aid_words(navy, 2026).unwrap().contains("5 years of service"));

@@ -8309,6 +8309,16 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 let good = r.film >= all_mean_sd.0 + 2.2 * all_mean_sd.1;
                 if good && p.bg.gpa < 2.3 && p.rng.chance(0.25 + 0.4 * p.bg.money) {
                     p.stage = Stage::PrepSchool;
+                    // A prep school isn't a college, so his five-year clock
+                    // waits for his first college fall (Bylaw 12.8.1), as
+                    // `Roads::away_years` says; from 2026-27 the age-based
+                    // clock starts in the academic year after his 19th
+                    // birthday if that comes first.
+                    let fall = crate::calendar::Date::ymd(sign_year, 8, 31);
+                    let age_clock = sign_year >= super::eligibility::FIVE_IN_FIVE_FROM && p.age_on(fall) >= 19;
+                    if !age_clock {
+                        p.roads.away_years = p.roads.away_years.saturating_add(1);
+                    }
                     p.bg.gpa = clamp(p.bg.gpa + p.rng.range(0.1, 0.6), 0.0, 4.0);
                     let age = p.row_age();
                     p.note(match &fell_through {

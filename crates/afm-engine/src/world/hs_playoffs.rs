@@ -506,6 +506,11 @@ pub(crate) struct Bracket {
     /// Reached the last four, by seed.
     pub semi: Vec<bool>,
     pub champion: u32,
+    /// The deepest round each seed reached, in rounds from the state final
+    /// (0 the final, 1 the semifinals; the program's bar, lane PB1). Empty
+    /// in a file from before it.
+    #[serde(default)]
+    pub reach: Vec<u8>,
 }
 
 /// Round robin pairings of a pool of four (indexes into the pool).
@@ -549,7 +554,7 @@ impl Bracket {
             let size = 1usize << rounds_for(n);
             bracket_order(size).into_iter().map(|k| seeds.get(k).copied().unwrap_or(NONE)).collect()
         };
-        Bracket {
+        let mut b = Bracket {
             state: state as u16,
             label,
             slots,
@@ -560,6 +565,24 @@ impl Bracket {
             semi: vec![n <= 4; n],
             champion: if n == 1 { seeds[0] } else { NONE },
             seeds,
+            // A pool of eight plays down to the semifinals.
+            reach: vec![if pools { 2 } else { u8::MAX }; n],
+        };
+        b.reached();
+        b
+    }
+
+    /// Notes the round the teams in this round's slots reached.
+    fn reached(&mut self) {
+        if self.reach.len() != self.seeds.len() || self.slots.is_empty() {
+            return;
+        }
+        let at = (self.slots.len().trailing_zeros() as u8).saturating_sub(1);
+        for t in self.slots.clone() {
+            let k = self.seed_of(t);
+            if let Some(r) = self.reach.get_mut(k) {
+                *r = (*r).min(at);
+            }
         }
     }
 
@@ -620,6 +643,7 @@ impl Bracket {
             let at = |v: &[usize], i: usize| v.get(i).map_or(NONE, |&k| self.seeds[k]);
             self.slots = vec![at(&a, 0), at(&b, 1), at(&b, 0), at(&a, 1)];
             self.pool.clear();
+            self.reached();
             for t in self.slots.clone() {
                 let k = self.seed_of(t);
                 if k < self.semi.len() {
@@ -647,6 +671,7 @@ impl Bracket {
             })
             .collect();
         self.slots = next;
+        self.reached();
         if self.slots.len() <= 4 {
             for t in self.slots.clone() {
                 let k = self.seed_of(t);
