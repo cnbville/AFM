@@ -77,3 +77,25 @@ fn the_study_hall_line_reads_his_year_in_school() {
     assert!(!study_flag(Tier::Pro, 0.5, 1, true));
     assert_eq!(eligibility_line(Tier::High, 4), 2.0);
 }
+
+#[test]
+fn a_redshirt_sophomore_reads_as_a_second_year_man_everywhere() {
+    // Class of 2025, redshirted in 2025 and sat a year: one season played
+    // in the season in play, which is his second year in school, not his first. Lines,
+    // tips and storylines read `years_done`; `college_seasons` stays for
+    // eligibility.
+    let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2026, ..Default::default() });
+    w.add_class_aged(19);
+    let mut p = w.people.pop().expect("a boy");
+    p.stage = Stage::College;
+    let season = crate::world::eligibility::next_season(&w);
+    p.class_of = season - 1;
+    p.redshirt_used = true;
+    p.college_seasons = 0;
+    p.cal.count_pending = false;
+    p.roads = Default::default();
+    assert_eq!(crate::world::eligibility::years_done(&w, &p), 1, "a second-year man isn't a freshman");
+    // A true first-year man is.
+    p.class_of = season;
+    assert_eq!(crate::world::eligibility::years_done(&w, &p), 0);
+}
