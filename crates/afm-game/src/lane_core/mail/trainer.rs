@@ -129,7 +129,7 @@ pub(super) fn report(pen: &mut Pen, d: Date, game: Option<Date>) {
                 m.table.push(vec![
                     links::player(p.player.id, &p.name),
                     p.player.position.name().into(),
-                    p.last_role.map_or("", views::role_words).into(),
+                    afm_engine::world::eligibility::label_role(w, p).map_or("", views::role_words).into(),
                     what(h),
                     out_words(days),
                     date_text(h.until),

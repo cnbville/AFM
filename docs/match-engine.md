@@ -5759,13 +5759,14 @@ A pressure-free pocket keeps its throwaways at about real: the new ones come wit
 **What is left.** Out of the pocket he throws it away on 13% to 15% of his throws (real 17.5%), but only 4% of the league's dropbacks get out of it (real 18.8%), so most of the throwaways still missing come with them (`GAPS.md`, "Few passers get out of the pocket"). In the pocket he is still sacked a little more than real once pressured, with the book's narrower pressure. High school points, already under real, fall 0.2 with the throwaways. The match engine test's bands hold (its NFL and FBS games). The value tables are measured again by the nightly check; the call table, the roster lean's weights and the fit scores are not rebuilt.
 
 **What else it touches.** The same passer runs at every level and in every league, so passers' sack lines and incompletions, the rushers' sack ladders and the linemen's sacks allowed move a little with it.
+
 ## Ball speed by Arm Strength, on the real map (2026-12-21)
 
 The ball's speed out of the passer's hand rose only 0.13 yards a second an Arm Strength point (16.5 + 0.13 × Arm). That is 6.6 mph across 54 to 79, where the real step from an elite high school senior (43.4 mph) to the NFL passer (54.3 mph) is 11 (`docs/research/throw-speed.md`). The NFL end was right and every arm below it threw too fast: a typical high school starter's 44 mph, about 7 mph over the map.
 
 Now the ball's speed is the research map read backwards: (43.4 + (Arm - 54) / 2.3) mph, 0.213 yards a second a point (`game/scrimmage.rs`, `ball_speed`; the window's flight and the Hail Mary both read it). The test leagues' typical starters throw 36.8 mph in high school (was 44.0), 47.1 in FBS (50.3) and 57.7 in the NFL (56.9). A slower ball spends longer in the air, so the defender closes more of the window and the passer takes shorter, surer throws.
 
-Measured with `match_check` on 4,000 games a level, seed 7, old and new on the same games (each level against its own real; high school against MaxPreps' 2026 team lines):
+Measured with `match_check` on 4,000 games a level, seed 7, old and new on the same games over main 616bd4c (before the sacks through a block lane below) (each level against its own real; high school against MaxPreps' 2026 team lines):
 
 | level | points (real) | completion (real) | yards an attempt (real) | picks a game (real) | sacks a game (real) |
 |---|---|---|---|---|---|
@@ -5780,6 +5781,38 @@ Measured with `match_check` on 4,000 games a level, seed 7, old and new on the s
 - High school passing falls further under real (7.19 to 6.73 yards a pass, MaxPreps 7.85; 1.12 touchdown passes a team game, 1.28 before). The old fast ball had been hiding part of that gap. The rest is not the ball: high school completes more than real (59.6% against 56.3%) on throws shorter than real, and its runs and points a play were short before this lane too ("High school points a play" above). Not re-masked here.
 - The match engine test bands (`tests/match_engine.rs`, NFL 160 games seed 3 and FBS 160 seed 5) stay inside on the new ball: NFL 26.2 points, 64.6%, CPOE -0.4, 7.81 a throw; FBS 24.7, 61.3%, CPOE +1.1, 7.52.
 - A strong arm is worth more than before at every level, since 10 points are now 2.1 yards a second, not 1.3. The value tables measure it again on their next night.
+
+## Sacks through a block (the top rushers' sack seasons, 2026-12-20)
+
+On main the NFL test league's best sack season a year was 37.6 (real 19.4) and the 10th best 19.0 (12.0), with 8.7 men a year at 20 or more (real 0.2) and a team's sack leader holding 37% of its sacks (real 25%). The league's total sat at real (2.41 a team game), but edges had 1.55 (ends and edges listed as linebackers 1.27) and everyone else less than real. Measured on `match_check nfl 2720 1` with `AFM_DEFENDERS=17` and `AFM_BLITZ=1`, and a scratch trace of every sack (who, his body, free or still on his block, his move, how near the passer he was against his reach); sizes proposed, not confirmed.
+
+**The cause.** A rusher still on his block can drag the passer down once he is past the blocker's shoulder (w above 0.45 of the rep's way to the shed), and he did it with all of a free man's reach: 1.2 yards, his finish and an edge's long-armed stab, whatever the rep. That mattered little while a won rep went at the passer at the pocket's give from 4 yards away: on 2026-11-25 12% of edges' sacks came through a block. The race up the arc (lane D1, 2026-12-10) carries a winning pair to a landmark just behind the passer's shoulder, so the same reach now reached him on most won reps: 39% of edges' sacks came through a block, 48% of the 15 best rushers' and 64% of edges over 295 lb, half of those only on the stab (read by his weight up to three times). The best rushers win the most reps, so the excess went to them. Taking the stab away alone moved the best season a year only to 30.2, and a flatter rep curve for the pass rush (`BLOCK_BEND` 12) moved the bottom of the ladder little: the reach was the cause.
+
+**The fix** (`game/scrimmage.rs`, `sack_check`, `THROUGH_W`, `through_reach`). A man through his block reaches only as far as he has won it: nothing at the shoulder (w 0.45), all of his reach at the shed (w 1), in a straight line between, the blocker's hands still on him taking the rest. 11% of edges' sacks now come through a block. A square root (more reach early in the win) gave 17% and nearly the same ladder.
+
+**Results** (NFL test league, 2,720 games on seed 1, ten seasons of 17 games with the same men and nobody hurt; FBS and high school test leagues 3,000 games, seasons of 13, 32 teams, so their nth best is among 32 teams, not FBS's 134):
+
+| | main | this lane | real |
+|---|---|---|---|
+| NFL sacks: the nth best a year (1, 2, 3, 5, 10) | 37.6, 30.3, 27.5, 24.1, 19.0 | 26.9, 23.3, 20.9, 17.2, 14.1 | 19.4, 16.5, 15.8, 14.5, 12.0 |
+| NFL sacks: the nth best a year (25, 50, 100, 200) | 12.7, 7.8, 4.0, 1.2 | 9.8, 6.6, 3.4, 1.1 | 9.0, 6.6, 4.2, 2.0 |
+| NFL men a year with 10, 12, 15, 20 sacks | 37.0, 28.1, 17.9, 8.7 | 25.0, 16.3, 8.3, 2.8 | 19.2, 9.8, 3.8, 0.2 |
+| NFL a team's sack leader: share, count | 0.371, 15.0 | 0.346, 11.4 | 0.253, 10.3 |
+| NFL sacks a team game: edges, tackles, linebackers | 1.55, 0.48, 0.28 | 1.17, 0.45, 0.25 | 1.27, 0.52, 0.36 |
+| NFL sacks a team game, all | 2.41 | 1.97 | 2.41 |
+| NFL sacked: four-man rushes, five, blitzes | 5.4%, 9.6%, 11.7% | 4.2%, 8.1%, 10.3% | 6.0%, 8.1%, 8.3% |
+| NFL points a team game | 25.06 | 25.71 | 22.51 |
+| FBS sacks: the best, 2nd, 3rd, 5th, 10th a year | 22.2, 19.3, 17.9, 14.7, 11.9 | 19.3, 16.2, 14.2, 12.6, 10.3 | (FBS's 134 teams) 15.8, 15.5, 14.2, 12.2, 10.8 |
+| FBS sacks a team game; points | 2.30; 25.62 | 2.06; 25.79 | 2.09 (ESPN's boxes), 2.00 (cfbfastR); 27.0 |
+| High school sacks: the best a year; a team game; points | 24.9; 2.07; 22.88 | 19.9; 1.89; 23.15 | 25.9 points (MaxPreps) |
+
+Over main with the throwaway lane (PR 1271, which reads the sack coming and throws it away), on the same games: NFL sacks the nth best a year 25.1, 21.6, 20.0, 17.2, 13.7 (1, 2, 3, 5, 10) and 9.4, 6.0, 3.2, 1.0 (25, 50, 100, 200); men a year with 10, 12, 15, 20 sacks 22.4, 13.7, 7.7, 2.4; a team's sack leader 0.341, 10.8; sacks a team game 1.89 (line 1.55, linebackers 0.27, backs 0.07); points 25.70. FBS sacks a team game 1.99, the best a year 17.4 and the 10th 10.2; points 25.78.
+
+The freak check (`freak_check 10 86-89`, four NFL test leagues of ten seasons with a 6-0, 240 lb edge of top Strength, Agility and Finesse Rush): edges' sacks a defense snap 1.27% to 0.96% (real 0.94%), the top 1% of edge sack seasons 34.0 to 27.0 (real 17.5) and the median 6.5 to 5.0 (4.0), seasons of 20 or more 99 to 44 a 1,000 (real 2). The freak still rushes with the best: his best season in the top 0.1% to 5.0% of edge seasons in every league (0.1% to 6.3% on main). Nothing is capped.
+
+**What is left.** The top of the NFL ladder is still over real (26.9 against 19.4 for the best season a year), while edges' sacks a team game are now a little under real: what is left there is the spread between men, not the reach (`GAPS.md`, "The best NFL sack seasons run over real"). The league's sacks are now under real at the NFL (1.97 a team game, 1.89 with the throwaways; the excess through a block had filled the gap), and what is missing is everyone else's: tackles, linebackers' and backs' blitzes that get home (linebackers sacked 2.8 times a 100 rushes, real 5.0 a 100 blitzes) and the late sack of a passer who holds the ball (four-man rushes have the ball out at 2.39 s, real 2.75; `GAPS.md`, "NFL sacks", "The four-man rush", "Sacks and tackles for loss a team game are short"). The world's NFL clubs have slower passers than the test league's and took more sacks on main, so read them at the next world measure. FBS is now at real.
+
+**What else it touches.** Every level and league, every game the world plays: passers' sack lines, the edges' and tackles' sack ladders and awards that read them, linemen's sacks allowed, and the strip sacks that come with sacks. The value tables are measured again by the nightly check; the call table, the roster lean's weights and the fit scores are not rebuilt.
 
 ## Debug tools
 - `cargo run --release --bin tendency_check -- nfl|fbs|fcs|small|hs [games per arm] [seed] [spread|ends|fit|orders|levels|all|drift|centers] [keys]`: the tendency proofs; `drift` shows which tendency moves the league average (a comma list of keys runs one arm with those at the spread).

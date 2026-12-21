@@ -623,7 +623,7 @@ impl World {
         else {
             return Vec::new();
         };
-        let seniors = if self.today < self.dates.hs_school_start { self.year } else { self.year + 1 };
+        let seniors = super::hs_year::seniors(self, self.high_schools.get(h).map(|s| s.state));
         self.high_schools.get(h).map_or(Vec::new(), |school| {
             school
                 .roster

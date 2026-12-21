@@ -4517,9 +4517,9 @@ pub(crate) fn early_offers(w: &mut World, d: Date, class_of: i32, most: f64, sca
         let new: Vec<usize> = fits.iter().take(want - have).map(|f| f.1).collect();
         let Some(&top) = new.first() else { continue };
         let (name, pos, age) = (p.name.clone(), p.player.position, p.row_age());
-        // His grade in the school year the day falls in (it ends in May).
-        let school_year_end = d.year() + (d.month() >= 8) as i32;
-        let grade = match class_of - school_year_end {
+        // His grade on the day, by his state's school year.
+        let state = w.high_schools.get(p.hs).map(|s| w.states[s.state].code.as_str());
+        let grade = match class_of - crate::calendar::anchors::hs_seniors(d, state) {
             2.. => "sophomore",
             1 => "junior",
             _ => "senior",
