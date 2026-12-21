@@ -1,6 +1,6 @@
 # The program's bar: how it works today
 
-Checked against main at 75d55f4 on 2026-12-20 (lane PB1, before it merged).
+Checked against main at 75d55f4 on 2026-12-20 (lane PB1, before it merged). The stand-in's game luck checked over main ce75ac0 on 2026-12-21, before it merged.
 
 What a program's, an NFL club's or a high school's people expect a season to reach (`docs/design/program-bar.md`). Lane PB1 keeps the bar; nothing reads it to decide anything yet (goodwill, heat and the firing read are lane PB2, what you see is PB3, the in-season pace PB4, coordinators PB5), so it changes no result. Every size here is proposed, not confirmed.
 
@@ -10,6 +10,7 @@ What a program's, an NFL club's or a high school's people expect a season to rea
 - Whose is it? The program's. A new coach inherits it (`world/bar.rs`, `Book`).
 - What is a season's mark? The worth of the rarest milestone it reached (`bar::mark`).
 - What is a milestone worth? -log2 of the share of its level's team seasons (six games or more) that reached it (`Bars::worths`).
+- Does a world played on the stand-in price the ladder like the game's worlds? Near it: a stand-in college game is won at `win_chance` on the starters' rating gap with `COLLEGE_SPREAD` 2.5 (`world/season.rs`), sized so FBS win shares spread as real (0.214 apart in 2014-2023); a scale-0.02 world still has fewer 10 and 11 win seasons than real, since a program with under 22 men plays no game (`world/college.rs`) and FBS teams lose those wins (`docs/design/program-bar.md`, "The stand-in's game luck").
 - Which share? A milestone the rule book sets the number of (the playoffs and each round, the title, title games, conference, division and district titles) reads this season's share; one the results decide (a bowl, a winning season, 9, 10 and 11 wins) reads its level's last ten seasons (`Rung::open`, `OPEN_SEASONS`).
 - So does the 24-team playoff re-price the ladder? Yes, the season it starts: the playoff's share is this season's field over its teams. So does the end of the Power 4 title games in 2027 (`Bars::worths`).
 - Which levels have their own ladder? Each college division, the NFL and each state's high schools (`bar::Level`).

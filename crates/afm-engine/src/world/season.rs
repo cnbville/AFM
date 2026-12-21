@@ -1553,10 +1553,15 @@ pub(crate) fn record_lineups(w: &mut World) {
     }
 }
 
-/// How much a gap in starters' average rating decides a college game. At 3.5,
-/// a team 5 points better wins about 4 in 5 (proposed, not confirmed; the
-/// match engine in section 3 replaces this stand-in).
-pub(crate) const COLLEGE_SPREAD: f64 = 3.5;
+/// How much a gap in starters' average rating decides a college game, on
+/// the stand-in (a world played without the match engine) and in the reads
+/// that weigh a game before it is played. At 2.5 a team 5 points better wins
+/// about 7 in 8. Sized on real FBS records (CFBD 2014-2023: teams' win shares
+/// spread 0.214 apart, 20.3% of seasons with 10 wins or more): at the old 3.5
+/// the seed 677 stand-in world's spread 0.196 with 13.4% at 10 wins, at 2.5
+/// 0.214 with 16.7%. The engine's own worlds sit at real (seeds 421, 431 and
+/// 451: 0.215-0.219, 18.6-19.4%). Proposed, not confirmed.
+pub(crate) const COLLEGE_SPREAD: f64 = 2.5;
 
 pub(crate) fn win_chance(a: f64, b: f64, spread: f64, home: f64) -> f64 {
     1.0 / (1.0 + (-(a - b + home) / spread).exp())

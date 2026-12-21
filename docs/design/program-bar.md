@@ -275,6 +275,17 @@ Built on the branch (main 75d55f4 with PB1) with `bar_check world new 0.02 30 67
 - **It moves as designed.** The world's James Madison: a title season in 2021 (5.52) lifts a 0.47 bar to 2.34, a 3.70 season to 2.67, then three seasons under it bring it back to 1.38. LSU's two 5.01 seasons in 2018 and 2019 lift its bar to 3.62, and five seasons of bowls bring it back to 2.0.
 - **No result changes.** The same seed built at scale 0.01 with 3 years of history on main and on the branch gives the same seasons, record by record (`bar_check world new 0.01 3 677` on each: every FBS ladder, firing table and replayed path the same, and the high schools' and NFL's shares the same; only the new columns differ), as it should: the store only reads.
 
+### The stand-in's game luck, sized on real records (2026-12-21)
+
+PB1's read found the world's 10 and 11 win seasons rarer than real, so its top bars sat about a rung low. Traced:
+
+- **The game's own worlds are at real.** The three full engine worlds (seeds 421, 431 and 451, main b745c35) in 2014-2023: 10 wins or more in 18.6-19.4% of FBS seasons (real 20.3%, CFBD), 11 or more 11.5-11.8% (11.6%), teams' win shares 0.215-0.219 apart (0.214), 12.71 games a season (12.75).
+- **The narrow spread was the stand-in's.** `bar_check world new` plays its history on the stand-in, where a college game is a coin weighted by the starters' rating gap at `COLLEGE_SPREAD` (`world/season.rs`). At its old, never-sized 3.5 the luck was too wide for the world's FBS spread of team strength (5 rating points): win shares 0.196 apart, 10 wins 13.4%, 11 wins 6.9%. Replaying the world's own 2024-2025 games at each size put real's regular-season spread (0.222) at about 2.5.
+- **Built: 2.5.** A team 5 points better wins about 7 in 8 (4 in 5 before). The seed 677 world rebuilt on it, 2014-2023: win shares 0.214 apart (real 0.214), 9 wins 27.3% (29.4%), 10 wins 16.7% (20.3%), 11 wins 7.8% (11.6%); the ladder's 10 wins worth 2.58 (real 2.39), 11 wins 3.68 (3.21). Proposed, not confirmed. On engine worlds the same constant weighs a conference title game a team might decline and the pregame stories' read, so those now read a favourite as the engine plays him.
+- **What is left in a small stand-in world.** At scale 0.02 a program with under 22 men plays no game (`college.rs`, the spin-up's empty-roster check), and a fifth of FBS teams lose a regular-season game that way each season, nearly always against a thin lower-division opponent they would beat: 12.49 games a season against real 12.75. That and a thin top (unbeaten seasons 0.2% against real 0.4%) keep 11 wins short there. The world's top bars are one draw: 4.14 after 2025 on the rebuilt world (4.52 before).
+
+Raw output, the replay tool and the real scripts are in the project folder at `afm/program-bar/win-spread/`.
+
 ## Lanes (agreed 2026-12-20)
 
 Each in its own fresh thread, in this order:
