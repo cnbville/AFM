@@ -207,15 +207,12 @@ fn idx(st: &[Stat], key: &str) -> usize {
 
 // ------------------------------------------------------------------ arms
 
-/// Set a test's body number: a weight in the NFL's pounds is read at his
-/// own level (`Knob::AtLevel`), the test's typical value and its 1.5
-/// spreads either side giving the NFL's typical and spread. Heights, arms
-/// and drills stay the same numbers at every level (`table.rs`).
+/// Set a test's body number: every body number and drill (weight, height,
+/// arms, forty, split, cone, shuttle, bench) is given in the NFL's numbers
+/// and read at his own level (`Knob::AtLevel`), the test's typical value
+/// and its 1.5 spreads either side giving the NFL's typical and spread.
 fn set(part: Part, v: f64, vals: &[f64; 3]) -> Knob {
-    match part {
-        Part::Weight => Knob::AtLevel(part, v, vals[1], (vals[2] - vals[0]).abs() / 3.0),
-        _ => Knob::Set(part, v),
-    }
+    Knob::AtLevel(part, v, vals[1], (vals[2] - vals[0]).abs() / 3.0)
 }
 
 fn knobs_for(kind: &Kind, end: usize) -> Vec<Knob> {
@@ -840,8 +837,8 @@ pub fn report(cx: &Ctx, tr: &TestRun, base: Option<&Rows>, real: &Real) -> Out {
             opart.show(ov[1]),
             opart.show(ov[2]),
             tr.games,
-            if cx.level != Level::NFL && (*p == Part::Weight || *opart == Part::Weight) {
-                " Weights are the NFL's pounds, each read the same spreads from his level's typical man."
+            if cx.level != Level::NFL {
+                " Every number is the NFL's, each read the same spreads from his level's typical man."
             } else {
                 ""
             }
