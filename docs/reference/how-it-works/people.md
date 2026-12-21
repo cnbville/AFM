@@ -156,7 +156,7 @@ Paths are relative to `crates/afm-engine/src/`. Nearly every size here is marked
   - Target = weighted mean x 1.6. Mood = 0.3 x old + 0.7 x target x swing, where swing = 0.75 + 0.04 x (10 - stability), clamped 0.5-1.1. Then 70% of the faded dated reasons are added back (`world/folk/talks.rs`, `reapply`).
 - **Role part**: role value (starter 1, rotation 0.6, redshirt 0.35, backup/squad 0.2) minus what he expects, x (0.8 + 0.4 x ambition) (`world/people.rs`, `role_value`, `expected`).
   - He expects to start if his self-view ≥ the team's last starter at his spot, to rotate if within 4, else 0.25. Self-view = overall + 4 x ego z (if positive) + 1.5 x ambition z (`self_view`).
-  - College freshmen under 4 stars expect 0.3 less, as do NFL rookies from round 3 on or undrafted.
+  - College men in their first year in school under 4 stars expect 0.3 less, as do NFL rookies from round 3 on or undrafted. The year is his year in school (`eligibility::school_year` at the season in play), not his seasons played: before 2026-12-21 a redshirt or a man who sat a transfer's year kept a freshman's low bar, so a role that would have stung him read as more than he expected and kept him from the portal.
   - NFL players whose role meets what they expect get +0.2. High schoolers get +0.2 flat, with no ambition factor.
 - **Money part** (NFL only): pay / worth - 1, clamped -1 to 0.5. Worth is the market price for his ladder rank. Rookie-scale, undrafted, future and squad deals count as fair until 3 accrued seasons. Tenders always count as fair (`world/people.rs`, `pay_and_worth`).
 - **Winning part**: last season's 2 x win% - 1 (college and NFL; 0 in high school). **Life part**: 0.5 x (stability - 10)/10.

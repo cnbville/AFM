@@ -1302,9 +1302,11 @@ pub(super) fn wheres(w: &World, st: &SeatTeam, pw: &PlannedWeek) -> Value {
             .filter_map(|&i| {
                 let p = &w.people[i];
                 let gpa = file::gpa(p);
-                let line = eligibility_line(st.tier, p.college_seasons);
+                let year = afm_engine::world::grades::year_now(w, p);
+                let first = afm_engine::world::grades::first_term(w, p);
+                let line = eligibility_line(st.tier, year);
                 let low = gpa < line;
-                study_flag(st.tier, gpa, p.college_seasons).then(|| {
+                study_flag(st.tier, gpa, year, first).then(|| {
                     (
                         gpa,
                         json!({
@@ -1327,7 +1329,7 @@ pub(super) fn wheres(w: &World, st: &SeatTeam, pw: &PlannedWeek) -> Value {
         "flagged": flagged,
         "line": match st.tier {
             Tier::High => format!("under a {:.1} GPA", eligibility_line(Tier::High, 0)),
-            _ => "under the NCAA line (2.3 as a freshman, then 1.8, 1.9, 2.0), or first semester".to_string(),
+            _ => "under the NCAA line by year in school (2.3 as a freshman, then 1.8, 1.9, 2.0), or first semester".to_string(),
         },
         "tier": match st.tier { Tier::High => "hs", Tier::College => "college", Tier::Pro => "nfl" },
     })
