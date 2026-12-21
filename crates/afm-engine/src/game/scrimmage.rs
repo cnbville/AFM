@@ -6216,6 +6216,20 @@ const GIVE_UP_IQ: f64 = 0.25;
 /// passer's scale about his level's typical starter (0.003 from 0 before).
 const THROW_AWAY_DECIDE: f64 = 0.004;
 
+/// Seeing the sack coming (the throwaway lane, 2026-12-20; proposed, not
+/// confirmed): he gets rid of a dead play once the first man who can bring
+/// him down (a free rusher he sees or feels, or one through his block) will
+/// be on him within `AWAY_SEE` seconds for his level's typical starter,
+/// `AWAY_SEE_PP` sooner a 10 points of Pocket Presence over his. A man
+/// still on his block can drag him down once he is this far through it
+/// (`sack_check`'s `through`). It read a rusher 2.2 yards off, and a free
+/// man closing at full speed stops the flick from about 4 yards
+/// (`flicked`), so in 94% of the sacks on a pressured pocket on the NFL
+/// test league he never had a moment to throw it away.
+const AWAY_SEE: f64 = 0.35;
+const AWAY_SEE_PP: f64 = 0.2;
+const THROUGH_W: f64 = 0.45;
+
 /// Intentional grounding (EG5): the share of throwaways inside the pocket a
 /// typical starter gets nowhere near a receiver, 2% fewer a point of sense
 /// above him (proposed, not confirmed: with the crew's eye it flags 9.5% of
@@ -6774,6 +6788,8 @@ struct Rusher {
     vel: V2,
     top: f64,
     free: bool,
+    /// How far he is winning his block (1 for a free man).
+    w: f64,
 }
 
 /// The pocket lane (2026-12-08; every size proposed, not confirmed). How
@@ -7065,7 +7081,7 @@ fn quarterback(
                 pressure += (4.5 - dist) / 4.5;
             }
             if seen && n_rush < POCKET_MEN {
-                rushers[n_rush] = Rusher { pos: a.pos, vel: a.vel, top: a.vmax, free: true };
+                rushers[n_rush] = Rusher { pos: a.pos, vel: a.vel, top: a.vmax, free: true, w: 1.0 };
                 n_rush += 1;
             }
             if seen {
@@ -7079,7 +7095,13 @@ fn quarterback(
         } else if winning > 0.0 && dist < 3.0 {
             pressure += POCKET_FEEL * winning * (3.0 - dist) / 3.0;
             if n_rush < POCKET_MEN {
-                rushers[n_rush] = Rusher { pos: a.pos, vel: a.vel, top: a.vmax, free: false };
+                rushers[n_rush] = Rusher {
+                    pos: a.pos,
+                    vel: a.vel,
+                    top: a.vmax,
+                    free: false,
+                    w: a.engaged.map_or(0.0, |k| sim.eng[k].w),
+                };
                 n_rush += 1;
             }
         }
@@ -7766,9 +7788,19 @@ fn quarterback(
         ps.extend = Some((side, t));
         return None;
     }
-    let imminent = nearest < 2.2 && pressure > 0.4 || urgent;
+    // The sack coming (the throwaway lane): when the first man who can
+    // bring him down will be on him, as he reads the rush for his move in
+    // the pocket, against how soon he sees it coming (his feel).
+    let on_him = rushers[..n_rush]
+        .iter()
+        .filter(|r| r.free || r.w > THROUGH_W)
+        .map(|r| rush_eta(r, me))
+        .fold(f64::INFINITY, f64::min);
+    let see = clamp(AWAY_SEE + AWAY_SEE_PP * (feel - ts_feel) / 10.0, 0.1, 1.5);
+    let dead = on_him < see;
+    let imminent = urgent || dead;
     let away = ps.give_up && (outside || !flicked)
-        || (over || pressure > 0.6)
+        || (over || dead)
             && (outside || !flicked)
             && (imminent || t > clock_out + 0.5)
             && sim.rng.chance(
@@ -8942,7 +8974,7 @@ fn sack_check(sim: &mut Sim, qb: usize, ps: &mut Pass, los: f64) {
     // reach.)
     let through = |d: usize| {
         let a = &sim.agents[d];
-        a.engaged.is_some_and(|k| sim.eng[k].pass && sim.eng[k].w > 0.45)
+        a.engaged.is_some_and(|k| sim.eng[k].pass && sim.eng[k].w > THROUGH_W)
             && sq_lt(a.pos.dist_sq(me), 1.2 + arm_reach(d) + finish(d))
     };
     let qv = sim.agents[qb].vel;
