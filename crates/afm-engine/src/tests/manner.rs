@@ -380,6 +380,29 @@ fn a_losing_room_wants_the_fire() {
 }
 
 #[test]
+fn the_coach_who_lost_gets_less_patience_for_his_fire() {
+    // Item 18, the coach who lost: the room that went 2-10 wants change
+    // from him too. His fire at losing lifts nobody new, and even a man
+    // who wants it hard takes it less well than he would have after a
+    // .500 season.
+    let middle = Wants { hard: -0.1, swears: true, ..Wants::default() };
+    let plain = Setting { public: true, ..Setting::default() };
+    let new = Setting { losing: manner::losing_of(2, 10), ..plain };
+    let same = Setting { lost_it: true, ..new };
+    assert_eq!(land(&destroy(), &middle, 0.3, None, &same).as_, TookAs::Flat);
+    let fresh = land(&destroy(), &competitor(), 0.3, None, &new);
+    let even = land(&destroy(), &competitor(), 0.3, None, &plain);
+    let worn = land(&destroy(), &competitor(), 0.3, None, &same);
+    assert!(fresh.mood >= even.mood && even.mood > worn.mood, "{fresh:?} {even:?} {worn:?}");
+    assert!(even.trust > worn.trust, "{even:?} {worn:?}");
+    // A winning season leaves him nothing to answer for.
+    let won = Setting { lost_it: true, ..plain };
+    assert_eq!(land(&destroy(), &competitor(), 0.3, None, &won), even);
+    // Fire at the man runs its own path, the same either way.
+    assert_eq!(land(&soft(), &middle, 0.3, None, &same).trust, land(&soft(), &middle, 0.3, None, &plain).trust);
+}
+
+#[test]
 fn your_reputation_counts_from_the_first_line() {
     // Item 19: a man who knows you by reputation expects your heat before
     // his own talks with you.
@@ -404,8 +427,9 @@ fn your_reputation_counts_from_the_first_line() {
 #[test]
 fn an_ai_coachs_fire_lifts_a_losing_room_as_yours_does() {
     // Item 18 at the source: a season of an AI coach's fire aimed at losing
-    // and the rivals lands better on his men after a losing season, as your
-    // lines do in your own room.
+    // and the rivals lands better on his men after a losing season if he is
+    // new there, and worse if he coached it, as your lines do in your own
+    // room.
     let (mut w, id) = player();
     let you = w.career.as_ref().unwrap().coach;
     let i = w.people.iter().position(|p| p.player.id == id).unwrap();
@@ -421,14 +445,15 @@ fn an_ai_coachs_fire_lifts_a_losing_room_as_yours_does() {
     assert!(out(&manner::ai(&w, c)) > 0.05, "{:?}", manner::ai(&w, c));
     // His team's last finished season, a year before any live results.
     let year = w.year - 5;
-    let mut fit_after = |wins: u32, losses: u32| {
+    let other = (0..w.coaches.len()).find(|&x| x != c && x != you).unwrap();
+    let mut fit_after = |wins: u32, losses: u32, coach: usize| {
         w.programs[k].seasons = vec![crate::world::program::ProgramSeason {
             year,
             wins,
             losses,
             conference_title: false,
             national_title: false,
-            coach: Some(c),
+            coach: Some(coach),
             strength: 0.0,
             totals: Default::default(),
             conference_won: None,
@@ -440,12 +465,20 @@ fn an_ai_coachs_fire_lifts_a_losing_room_as_yours_does() {
             post: Default::default(),
         }];
         let t = crate::world::folk::Team::College(k);
-        let losing = manner::losing_team(&w, t);
-        (losing, manner::ai_fit(&w, Some(c), i))
+        (manner::losing_team(&w, t, c), manner::ai_fit(&w, Some(c), i))
     };
-    let (won, after_win) = fit_after(13, 1);
-    let (lost, after_loss) = fit_after(1, 13);
+    let ((won, _), after_win) = fit_after(13, 1, other);
+    let ((lost, his), after_loss) = fit_after(1, 13, other);
     assert_eq!(won, 0.0);
-    assert!(lost > 0.9, "{lost}");
+    assert!(lost > 0.9 && !his, "{lost}");
     assert!(after_loss > after_win, "losing room {after_loss} against a winning one {after_win}");
+    // The man who went 1-13 himself: the room has heard it.
+    let ((_, his), after_his_loss) = fit_after(1, 13, c);
+    assert!(his);
+    let ((_, _), after_his_win) = fit_after(13, 1, c);
+    assert!(after_his_loss < after_loss, "his own losing room {after_his_loss} against a new coach's {after_loss}");
+    assert!(
+        after_his_loss <= after_his_win,
+        "his own losing room {after_his_loss} against his winning one {after_his_win}"
+    );
 }
