@@ -17,6 +17,28 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1084", date: "21 Dec", title: "One number helper for the game's own text and 2 more",
+    notes: [
+      "Families and recruits who ask for you can now be answered right from Asking for you, and they notice if you leave them hanging.",
+      "A family asking about their son's playing time gets a \"Call his family back\" button.",
+      "A recruit who calls about a rival's offer gets \"Call him back\" or \"Write to him\".",
+      "If you let either wait a week without a call, their trust in you drops a little, just like your own players.",
+      "A call that already rang can be taken straight from the card.",
+      "Edits in the player editor now show everywhere the moment you save them.",
+    ],
+  },
+  {
+    v: "0.2.1081", date: "21 Dec", title: "Cut a player's NIL quietly, told when the season is over and 7 more",
+    notes: [
+      "Other schools' interim head coaches now get a real shot at the job, just like yours: the athletic director weighs their season before looking outside.",
+      "When a coach leaves a school over the summer, the interim who coaches that season can now win the job on his results.",
+      "A season well past what the roster should have won makes keeping him likely. A big program still reaches for a bigger name.",
+      "The news says when a school removes the interim tag, and when it passes on its interim.",
+      "Big, strong pass rushers now get home like real ones do. A heavy bull-rushing end walks the tackle back into the quarterback instead of stalling outside.",
+      "Heavier defensive ends no longer lose most of their sacks just for their weight.",
+    ],
+  },
+  {
     v: "0.2.1072", date: "20 Dec", title: "Go to chips follow your seat",
     notes: [
       "The \"Go to\" links under each screen's title now only offer screens your job actually has.",

@@ -285,7 +285,7 @@ impl Part {
 pub enum Knob {
     /// Set a body number or drill.
     Set(Part, f64),
-    /// Set a body number given in the NFL's numbers, read at his own level:
+    /// Set a body number or drill given in the NFL's numbers, read at his own level:
     /// at the NFL this number; at any other level his level's typical man
     /// at his position and overall plus as many of that level's spreads as
     /// the number sits from the NFL's typical (`typ`) in the NFL's spread

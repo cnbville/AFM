@@ -29,21 +29,6 @@ const glLast = (n) => { const w = (n || "").split(" ").filter(Boolean); while (w
 const glQuote = (t) => `\u201C${String(t || "").replace(/^["\u201C]+|["\u201D"]+$/g, "")}\u201D`;
 const glWord = (n) => ["no", "one", "two", "three", "four", "five", "six"][n] ?? String(n);
 
-// "rising junior, class of 2028": a class's year in school from the date.
-function glYear(classOf, iso) {
-  const p = isoParts(iso);
-  if (!p) return `class of ${classOf}`;
-  // The school year ends in the spring: from August he counts toward the next one.
-  const end = p.y + (p.m >= 8 ? 1 : 0);
-  const left = classOf - end;
-  const names = ["senior", "junior", "sophomore", "freshman"];
-  const summer = p.m === 6 || p.m === 7;
-  if (left < 0 || left > 4) return `class of ${classOf}`;
-  const k = summer ? left - 1 : left;
-  if (k < 0) return `class of ${classOf}`;
-  return `${summer ? "rising " : ""}${names[Math.min(k, 3)]}, class of ${classOf}`;
-}
-
 screens.groundleads = async (args) => {
   const list = await api("ground_leads", {});
   const rows = list.leads || [];
@@ -121,7 +106,7 @@ function glLeft(x) {
   const offers = all.length ? `${all.length} ${all.length === 1 ? "offer" : "offers"}` : "None";
   const offerLine = all.length ? all.slice(0, 3).join(", ") + (all.length > 3 ? ` and ${all.length - 3} more` : "") : "public";
   const face = `<section class="gl-pb gl-id"><div class="gl-face big" data-face="${k.id}">${glIni(k.name, 96)}<div class="gl-over"><div class="gl-lab">Lead${l ? ` · since ${esc(shortText(l.since_iso))}` : ""}</div><div class="gl-name">${esc(k.name)}</div></div></div>
-    <div class="gl-dim">${esc(k.pos)} · ${esc(k.school)} · ${esc(glYear(k.class_of, x.today))}</div>
+    <div class="gl-dim">${esc(k.pos)} · ${esc(k.school)} · ${esc(k.year_words || `class of ${k.class_of}`)}</div>
     ${chips ? `<div class="gl-tags">${chips}</div>` : ""}
     <div class="gl-kv"><div><span>The services</span><b>${sv.rated ? `${sv.stars} ${sv.stars === 1 ? "star" : "stars"}` : "Not rated"}</b><small>${sv.rated ? "rated" : `the ${esc(sv.next.season)} update is ${esc(shortText(sv.next.date))}`}</small></div>
       <div><span>Offers</span><b>${esc(offers)}</b><small>${esc(offerLine)}</small></div></div></section>`;
