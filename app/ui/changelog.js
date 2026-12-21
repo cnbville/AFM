@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1124", date: "21 Dec", title: "Academic sits as rare as real: suspension and a second ruling end his time and 8 more",
+    notes: [
+      "A quarterback's arm now sets how fast his ball travels the way real radar guns read it, so a big arm stands out more and a young passer's throws hang in the air like a teenager's.",
+      "Ball speed follows arm strength on real throw-speed data from high school to the NFL.",
+      "High school and small college passers throw slower balls, so defenders close more windows on them.",
+      "A strong arm is worth more than before at every level.",
+      "NFL passing plays as before.",
+      "Bosses now judge head coaches against what their program expects, and the goodwill you bank in good years buys you time in a bad one.",
+    ],
+  },
+  {
     v: "0.2.1115", date: "21 Dec", title: "Give a new head coach build years in the boss's wins goal and 14 more",
     notes: [
       "When a coach leaves, only the families whose boy was tied to him call you now, so a new job's first morning isn't a wall of calls.",
