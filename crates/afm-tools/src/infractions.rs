@@ -148,6 +148,30 @@ pub struct Measure {
     pub warnings: usize,
     pub referrals: usize,
     pub commission_rulings: usize,
+    /// Lane IF9: Division I football (FBS and FCS) at the NCAA, year by year.
+    pub years: Vec<YearRow>,
+}
+
+/// One year of Division I football at the NCAA (lane IF9's measure): the
+/// leads on a Level I or II break that reached the NCAA, the investigations
+/// opened (every case but a Level III letter sent in weeks), those of
+/// them closed with nothing proven and those that ended at Level III, the
+/// Level III letters and the Level I
+/// and II decisions that year (Level I apart), the show-cause orders in
+/// them, and the FBS programs out of that season's postseason.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct YearRow {
+    pub year: i32,
+    pub leads: usize,
+    pub opened: usize,
+    pub closed: usize,
+    /// Investigations that ended in a Level III (or secondary) finding.
+    pub third: usize,
+    pub letters: usize,
+    pub decided: usize,
+    pub level_one: usize,
+    pub show_causes: usize,
+    pub banned: usize,
 }
 
 /// Where an NCAA case at the college desks stands.
@@ -290,8 +314,81 @@ pub fn measure(w: &World) -> Measure {
         acts: w.infractions.acts.len(),
         acts_out: w.infractions.acts.iter().filter(|a| a.out.is_some()).count(),
         all_cases: w.infractions.cases.len(),
+        years: years_of(w),
         ..desks_of(w)
     }
+}
+
+/// Lane IF9's rows: Division I football at the NCAA, year by year.
+fn years_of(w: &World) -> Vec<YearRow> {
+    use afm_engine::calendar::infractions::{Grade, Weight};
+    use afm_engine::world::infractions::case::Stage;
+    let first = w.options.start_year - w.options.history_years as i32;
+    let mut rows: Vec<YearRow> = (first..=w.year).map(|year| YearRow { year, ..Default::default() }).collect();
+    let d1 = |o: inf::Org| matches!(o, inf::Org::Program(j) if matches!(w.programs[j].division, Division::FBS | Division::FCS));
+    let n = rows.len();
+    let row = |y: i32| {
+        let k = y - first;
+        (k >= 0 && (k as usize) < n).then_some(k as usize)
+    };
+    for l in &w.infractions.leads {
+        let a = &w.infractions.acts[l.act as usize];
+        if l.to_body()
+            && d1(a.at)
+            && book::rule(a.rule).weight != Weight::Minor
+            && let Some(k) = row(l.day.year())
+        {
+            rows[k].leads += 1;
+        }
+    }
+    let mut banned: Vec<(i32, usize)> = Vec::new();
+    for c in &w.infractions.cases {
+        if c.forum != inf::Forum::Rules(Body::Ncaa) || !d1(c.at) {
+            continue;
+        }
+        let Some(s) = c.steps.as_ref() else { continue };
+        let minor = matches!(s.grade, Some(Grade::LevelIII | Grade::Secondary));
+        let letter = minor && c.opened.zip(c.decided).is_some_and(|(o, d)| o.days_to(d) <= 40);
+        if let Some(o) = c.opened
+            && let Some(k) = row(o.year())
+        {
+            if letter {
+                rows[k].letters += 1;
+            } else {
+                rows[k].opened += 1;
+                rows[k].closed += (s.stage == Stage::Closed) as usize;
+                rows[k].third += (minor && s.stage == Stage::Decided) as usize;
+            }
+        }
+        if s.stage == Stage::Decided
+            && !minor
+            && let Some(d) = c.decided
+            && let Some(k) = row(d.year())
+        {
+            rows[k].decided += 1;
+            rows[k].level_one += matches!(s.grade, Some(Grade::LevelI | Grade::Major)) as usize;
+            rows[k].show_causes += c.penalties.iter().filter(|p| matches!(p, inf::Penalty::ShowCause { .. })).count();
+        }
+        if let inf::Org::Program(j) = c.at
+            && w.programs[j].division == Division::FBS
+        {
+            for p in &c.penalties {
+                if let inf::Penalty::Postseason { years, until } = *p {
+                    for y in (until - years as i32 + 1)..=until {
+                        banned.push((y, j));
+                    }
+                }
+            }
+        }
+    }
+    banned.sort();
+    banned.dedup();
+    for (y, _) in banned {
+        if let Some(k) = row(y) {
+            rows[k].banned += 1;
+        }
+    }
+    rows
 }
 
 /// Lane IF5's rows: the college desks' cases.
@@ -823,6 +920,17 @@ pub fn world_text(m: &Measure, r: &serde_json::Value) -> String {
         "- the Commission: {} warning letters, {} referred to the NCAA, {} rulings of its own",
         m.warnings, m.referrals, m.commission_rulings
     );
+    let _ = writeln!(
+        s,
+        "\n## Division I football at the NCAA by year (lane IF9)\n\n| year | leads (Level I or II breaks, to the NCAA) | investigations opened | closed, nothing proven | ended at Level III | Level III letters | Level I and II decided | Level I | show-causes | FBS programs banned |\n|---|---|---|---|---|---|---|---|---|---|"
+    );
+    for r in &m.years {
+        let _ = writeln!(
+            s,
+            "| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |",
+            r.year, r.leads, r.opened, r.closed, r.third, r.letters, r.decided, r.level_one, r.show_causes, r.banned
+        );
+    }
     let _ = writeln!(s, "\n## Beside real");
     let fb = &r["ncaa"]["football_cases_a_year"];
     let real_fb = (f(fb, &["2023-24"]) + f(fb, &["2024-25"])) / 2.0;
@@ -909,12 +1017,23 @@ pub fn world_text(m: &Measure, r: &serde_json::Value) -> String {
         m.show_cause_by_level[0],
         m.show_cause_by_level[1]
     );
-    let opened = (m.stages[4] + m.stages[5]) as f64;
+    let sum = |g: &dyn Fn(&YearRow) -> usize| m.years.iter().map(g).sum::<usize>() as f64;
+    let (opened, closed, third) = (sum(&|r| r.opened), sum(&|r| r.closed), sum(&|r| r.third));
     let _ = writeln!(
         s,
-        "- investigations closed with nothing proven: world {:.0}%, real {:.0}% of Division I cases (2025, every sport, some sent on as Level III)",
-        if opened > 0.0 { 100.0 * m.stages[5] as f64 / opened } else { 0.0 },
+        "- investigations closed without Level I or II allegations: world {:.0}% in Division I football ({:.0}% nothing proven, {:.0}% sent on as Level III), real {:.0}% of Division I cases (2025, every sport)",
+        if opened > 0.0 { 100.0 * (closed + third) / opened } else { 0.0 },
+        if opened > 0.0 { 100.0 * closed / opened } else { 0.0 },
+        if opened > 0.0 { 100.0 * third / opened } else { 0.0 },
         100.0 * f(c25, &["d1_cases_closed_without_allegations"]) / f(c25, &["d1_cases_opened"]).max(1.0)
+    );
+    let span = m.years.iter().filter(|r| r.opened + r.letters > 0).count().max(1) as f64;
+    let _ = writeln!(
+        s,
+        "- Division I football a year: world {:.1} investigations opened, {:.1} Level I and II decisions, {:.1} FBS programs banned a season; real about 7 to 13 investigations (football's 9% to 17% of Division I's 75, 2025), 6 to 7 decisions in all divisions (2023-25), about 1 ban",
+        opened / span,
+        sum(&|r| r.decided) / span,
+        sum(&|r| r.banned) / span
     );
     let _ = writeln!(
         s,
@@ -922,10 +1041,107 @@ pub fn world_text(m: &Measure, r: &serde_json::Value) -> String {
         m.days_to_letter,
         f(&r["ncaa"]["annual_2024_25"]["level_iii"], &["days_avg"])
     );
-    let after = m.cases.iter().filter(|c| c.year >= 2025).count();
     let _ = writeln!(
         s,
-        "\nWhy: the built cases still come only from payments to recruits (a donor's since lane IF2). Cash nearly stops when NIL starts (July 2021) and comes back at half from July 2025, so {after} cases come from 2025 on; real enforcement kept deciding about the same number a year, with tampering, betting and NIL in place of booster cash. Since lane IF3 a payment comes out through the men who know of it (or the press, the law, a rival) and the NCAA's case opens on a lead that holds up; the other acts come out as leads. Since lane IF4 a lead to a school's compliance office reaches the NCAA only when the school reports it (a Level III slip right away, a bigger break when the head coach says so), and the offices find slips themselves. Since lane IF5 every lead the NCAA or the Commission takes up runs as a case: a Level III letter in weeks, or an investigation that closes or brings a notice, a path and a decision with its level, class and penalties."
+        "\nWhy: every rule broken is an act from the people the world keeps (lane IF2), each comes out through the men who know of it or the paper trail, the press, the law and a rival (IF3) and a school's office (IF4), and the NCAA runs each lead it takes up as a case (IF5). Since IF9 a body takes up about one outside lead in five, as the NCAA does; an investigation asks only about the men in it; an act pulled in on the thread needs proof of its own, and what a cover-up hid comes out with it; a player's own benefit or bet that no staff member knew of goes to reinstatement, not a case; a head coach seldom reports a break that landed him a player; and the NCAA's NIL recruiting cases stop at the February 2024 injunction. What is left over real comes mostly from the NIL and portal years' tampering and NIL deals set up by staff."
     );
     s
+}
+
+/// Every act, lead and case of a world as CSV rows in `dir` (lane IF9's
+/// measure: `acts.csv`, `leads.csv`, `cases.csv`), for reading by year,
+/// division and kind outside the tool. Only reads.
+pub fn write_rows(w: &World, dir: &std::path::Path) -> std::io::Result<()> {
+    use afm_engine::world::infractions::knowers;
+    std::fs::create_dir_all(dir)?;
+    let div = |o: inf::Org| match o {
+        inf::Org::Program(j) => format!("{:?}", w.programs[j].division),
+        inf::Org::Club(_) => "NFL".into(),
+        inf::Org::School(_) => "HS".into(),
+    };
+    let place = |o: inf::Org| match o {
+        inf::Org::Program(j) | inf::Org::Club(j) => j as i64,
+        inf::Org::School(j) => j as i64,
+    };
+    let date = |d: Option<Date>| d.map(|d| d.to_string()).unwrap_or_default();
+    let mut s = String::from(
+        "act,rule,weight,year,date,div,place,by,willful,dollars,head,staff,knowers,out,case,goes_on,covers\n",
+    );
+    for (k, a) in w.infractions.acts.iter().enumerate() {
+        let by = format!("{:?}", a.by);
+        let by = by.split(['(', ' ', '{']).next().unwrap_or("");
+        let _ = writeln!(
+            s,
+            "{k},{:?},{:?},{},{},{},{},{by},{},{:.0},{},{},{},{},{},{},{}",
+            a.rule,
+            book::rule(a.rule).weight,
+            a.year,
+            date(a.date),
+            div(a.at),
+            place(a.at),
+            a.willful as u8,
+            a.dollars,
+            a.head.is_some() as u8,
+            a.staff.is_some() as u8,
+            knowers::knowers(a).len(),
+            a.out.map(|c| format!("{c:?}")).unwrap_or_default(),
+            a.case.map(|c| c as i64).unwrap_or(-1),
+            a.goes_on as u8,
+            a.covers.map(|c| c as i64).unwrap_or(-1),
+        );
+    }
+    std::fs::write(dir.join("acts.csv"), s)?;
+    let mut s = String::from("lead,act,day,channel,part,teller,to_body,taken_up,office\n");
+    for (n, l) in w.infractions.leads.iter().enumerate() {
+        let t = l.teller.map(|p| {
+            let p = format!("{p:?}");
+            p.split(['(', ' ', '{']).next().unwrap_or("").to_string()
+        });
+        let _ = writeln!(
+            s,
+            "{n},{},{},{:?},{},{},{},{},{}",
+            l.act,
+            l.day,
+            l.channel,
+            l.part.map(|p| format!("{p:?}")).unwrap_or_default(),
+            t.unwrap_or_default(),
+            l.to_body() as u8,
+            knowers::taken_up(w, n, l) as u8,
+            l.office.map(|v| format!("{v:?}")).unwrap_or_default(),
+        );
+    }
+    std::fs::write(dir.join("leads.csv"), s)?;
+    let mut s = String::from(
+        "case,forum,div,place,year,opened,decided,ruled,channel,acts,stage,grade,class,path,charges,ban_years,ban_until,show_causes,yours\n",
+    );
+    for (c, x) in w.infractions.cases.iter().enumerate() {
+        let st = x.steps.as_ref();
+        let ban = x.penalties.iter().find_map(|p| match p {
+            inf::Penalty::Postseason { years, until } => Some((*years, *until)),
+            _ => None,
+        });
+        let _ = writeln!(
+            s,
+            "{c},{:?},{},{},{},{},{},{},{:?},{},{},{},{},{},{},{},{},{},{}",
+            x.forum,
+            div(x.at),
+            place(x.at),
+            x.year,
+            date(x.opened),
+            date(x.decided),
+            x.ruled as u8,
+            x.channel,
+            x.acts.len(),
+            st.map(|s| format!("{:?}", s.stage)).unwrap_or_default(),
+            st.and_then(|s| s.grade).map(|g| format!("{g:?}")).unwrap_or_default(),
+            st.and_then(|s| s.class).map(|g| format!("{g:?}")).unwrap_or_default(),
+            st.and_then(|s| s.path).map(|g| format!("{g:?}")).unwrap_or_default(),
+            st.map(|s| s.charges.iter().map(|r| format!("{r:?}")).collect::<Vec<_>>().join("+")).unwrap_or_default(),
+            ban.map_or(0, |b| b.0),
+            ban.map_or(-1, |b| b.1 as i64),
+            x.penalties.iter().filter(|p| matches!(p, inf::Penalty::ShowCause { .. })).count(),
+            x.yours as u8,
+        );
+    }
+    std::fs::write(dir.join("cases.csv"), s)
 }

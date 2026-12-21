@@ -95,10 +95,16 @@ fn money(m: f64) -> Offer {
 /// numbers when money first leads his list and first makes him commit,
 /// with the lead short of the commit (so there is room between them).
 pub(super) fn candidates(w: &mut World, mine: usize, decider: Option<Decider>) -> Vec<(usize, Numbers)> {
-    let rival = w.programs.iter().position(|p| p.division == Division::FBS && !std::ptr::eq(p, &w.programs[mine]));
-    let rival = rival.filter(|&k| k != mine).unwrap_or_else(|| {
-        (0..w.programs.len()).find(|&k| k != mine && w.programs[k].division == Division::FBS).unwrap()
-    });
+    // The rival is the FBS school with the smallest name that offers
+    // anyone (an academy offers only to boys who apply), so your offer can
+    // lead his list.
+    let rival = (0..w.programs.len())
+        .filter(|&k| {
+            let p = &w.programs[k];
+            k != mine && p.division == Division::FBS && !afm_engine::world::ncaa::service_academy(p)
+        })
+        .min_by(|&a, &b| w.programs[a].prestige.total_cmp(&w.programs[b].prestige))
+        .unwrap();
     let year = w.people.iter().filter(|p| p.stage == Stage::HighSchool).map(|p| p.class_of).min().unwrap();
     let kids: Vec<usize> = (0..w.people.len())
         .filter(|&i| {

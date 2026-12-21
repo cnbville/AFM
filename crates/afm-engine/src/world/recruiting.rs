@@ -305,8 +305,9 @@ pub(crate) fn boarding_freshmen(w: &mut World) {
     for (i, t, _, _) in moves {
         let to_name = w.school_name(t).to_string();
         let resources = w.high_schools[t].resources;
+        let today = w.today;
         let p = &mut w.people[i];
-        p.hs = t;
+        p.move_school(t, today);
         p.bg.school_resources = resources;
         p.sit_out = 0.0;
         let age = p.player.age;
@@ -3888,7 +3889,8 @@ fn utility_fit(
 /// What the years of service after a service academy cost a recruit who
 /// would arrive in `season`, in appeal points (`ncaa::SERVICE_YEARS`): the
 /// years in uniform themselves, a cost to a boy who doesn't want that life
-/// and a pull to one called to it ([`service_call`]), and the road to the
+/// and a pull to one called to it ([`service_call`]), the academy years
+/// before them ([`ACADEMY_LIFE`]), and the road to the
 /// pros the service closes for a boy with a real chance at it, by his
 /// stars ([`PRO_HOPE`]), the rule of the day (`ncaa::pro_door`) and how much
 /// whoever decides weighs development and the pro path, as the level's
@@ -3898,8 +3900,21 @@ pub(crate) fn service_cost(p: &Person, wants: &super::background::Wants, path_w:
     let stars = if p.player.position.is_specialist() { p.camp_stars } else { p.stars };
     let hope = PRO_HOPE[(stars as usize).min(5)];
     let pro = SERVICE_PRO * hope * (1.0 - super::ncaa::pro_door(season)) * (0.5 + wants.development + path_w);
-    SERVICE_LIFE * (1.0 - 2.0 * service_call(p)) + pro
+    let call = service_call(p);
+    SERVICE_LIFE * (1.0 - 2.0 * call) + ACADEMY_LIFE * (1.0 - call) + pro
 }
+
+/// [`service_cost`]'s academy years themselves, before any service, at no
+/// call to serve: plebe summer and the plebe year's regimen, the
+/// military training and the full academic load beside football, a
+/// summer of training each year, no ordinary college life, and for many a
+/// year at the prep school first. A boy called to serve can serve from any
+/// school through ROTC, so the call only shrinks this cost, it never turns
+/// it into a pull. Measured on a seed 673 world (2026-12-21, `star_mix
+/// build 673 5 0.25`): at 0.5 the academies sign 1.35% of the country's
+/// three-stars (real about 1.4%, some 25 of 1,800 a year); at 0 2.9%, at
+/// 1.0 0.96% with smaller classes. Size proposed, not confirmed.
+const ACADEMY_LIFE: f64 = 0.5;
 
 /// How much a boy is drawn to serve, 0-1: his own (the military life, a
 /// parent or grandparent who served, the career an officer's commission
@@ -3912,6 +3927,39 @@ pub(crate) fn service_call(p: &Person) -> f64 {
     let grit = (p.bg.grit - 10.0) / 10.0;
     clamp(CALL_MEAN + CALL_SD * z + 0.05 * grit + 0.05 * (0.5 - p.bg.money), 0.0, 1.0)
 }
+
+/// Whether a boy has applied to the service academies: a nomination (from
+/// his member of Congress, a senator or the vice president), the medical
+/// exam and the fitness test, the file every appointee needs by his senior
+/// fall. A recruited athlete is pushed to apply, but a boy with no wish to
+/// serve doesn't start the file, and the medical exam stops some who do
+/// (asthma, eyesight, an old injury; waivers save most). Drawn once from
+/// his id by his call to serve ([`service_call`]): none below
+/// `APPLY_FROM`, every one past `APPLY_FULL`, `MEDICAL_PASS` of them
+/// through the exam. Sizes proposed, not confirmed.
+pub(crate) fn academy_applicant(p: &Person) -> bool {
+    let apply = clamp((service_call(p) - APPLY_FROM) / (APPLY_FULL - APPLY_FROM), 0.0, 1.0);
+    key_uniform(APPLY_KEY, p.player.id as u64) < apply * MEDICAL_PASS
+}
+
+/// Whether a program can admit a boy as a recruit: anyone at a school that
+/// gives athletic aid or none, and at a service academy only a boy who has
+/// applied ([`academy_applicant`]). An academy's coaches recruit him and
+/// push the file, but the appointment is the academy's: no file, no
+/// letter, whatever his talent (before 2026-12-20 an academy offered every
+/// boy it could read, so its national admissions list held every rated kid
+/// over its grade bar, and a three-star with no other FBS offer took it).
+pub(crate) fn can_admit(prog: &Program, p: &Person) -> bool {
+    !super::ncaa::service_academy(prog) || academy_applicant(p)
+}
+
+/// [`academy_applicant`]'s sizes: the call to serve where boys start to
+/// apply and where all of them do, and the share through the medical exam.
+const APPLY_FROM: f64 = 0.1;
+const APPLY_FULL: f64 = 0.5;
+const MEDICAL_PASS: f64 = 0.85;
+/// The key of [`academy_applicant`]'s draw.
+const APPLY_KEY: u64 = 0xA9_911C;
 
 /// The years in uniform's cost to a boy with no call at all, and their pull
 /// to one fully called ([`service_cost`]).
@@ -4501,7 +4549,7 @@ pub(crate) fn early_offers(w: &mut World, d: Date, class_of: i32, most: f64, sca
         let id = p.player.id as u64;
         let mut fits: Vec<(f64, usize)> = pct
             .iter()
-            .filter(|(j, _)| !p.cal.early_offers.iter().any(|o| o.0 == *j))
+            .filter(|(j, _)| !p.cal.early_offers.iter().any(|o| o.0 == *j) && can_admit(&w.programs[*j], p))
             .map(|&(j, pj)| {
                 let prog = &w.programs[j];
                 let close = closeness(home_miles(&w.high_schools, p, prog));
@@ -6292,6 +6340,8 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
         committed: Option<usize>,
         /// Someone has offered him (public news, lane G9).
         offered: bool,
+        /// He has applied to the service academies (`academy_applicant`).
+        applicant: bool,
         /// His fit to each system (S6).
         fit: [f64; 11],
         /// His S5 speed floor: 3 for the fastest 1 in 100 timed at his
@@ -6334,6 +6384,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 juco_mover: r.juco_mover,
                 committed: p.cal.commit.map(|x| x.0),
                 offered: !p.cal.early_offers.is_empty() || !p.cal.offers.is_empty() || p.cal.commit.is_some(),
+                applicant: academy_applicant(p),
                 fit: super::systems::fits(&p.player, p.player.position, &w.system_norms),
                 fast: floors.get(&r.person).copied().unwrap_or(0),
             }
@@ -6427,6 +6478,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             // Its own region, where it reads every recruit (minor bug 246).
             let region = super::program::region(prog);
             let academic = super::program::academic_reach(prog);
+            let academy = super::ncaa::service_academy(prog);
             let mut seen: Vec<(usize, f64, bool, Position)> = Vec::new();
             let mut worths = Worths::new();
             for c in &cands {
@@ -6437,6 +6489,11 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 }
                 // A staff always keeps its own commitments in view.
                 let ours = c.committed == Some(prog.id);
+                // A service academy can take only a boy who has applied
+                // (`can_admit`).
+                if academy && !c.applicant && !ours {
+                    continue;
+                }
                 // Staffs don't waste offers on blue-chips far above their level.
                 if !ours
                     && ((matches!(prog.division, Division::D2 | Division::NAIA | Division::D3) && c.stars >= 4)
@@ -6609,7 +6666,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             }
             let p = &w.people[o.person];
             let elig = eligibility_gpa(pool[k].gpa, p.cal.test_score, sign_year);
-            if ncaa_tier(programs[j].division, elig) == Eligibility::NonQualifier {
+            if ncaa_tier(programs[j].division, elig) == Eligibility::NonQualifier || !can_admit(&programs[j], p) {
                 continue;
             }
             let special = pool[k].gpa < programs[j].admissions_bar;
@@ -11391,6 +11448,13 @@ thread_local! {
 /// world leaves the outer one's value in place.
 pub struct NilKept<'a> {
     owner: bool,
+    /// A screen's hold keeps every program's paid line and bids too
+    /// (`PaidScope`) for the whole screen, not one recruit's read: the
+    /// recruiting board and Find priced each man's rival offers by reading
+    /// every rival's class plan again for each man (Cain's long loading
+    /// screens, 2026-12-21). The same values: the world can't change while
+    /// it is open.
+    _paid: Option<PaidScope<'a>>,
     _world: std::marker::PhantomData<&'a World>,
     // Stays on the thread that made it: the value is that thread's.
     _here: std::marker::PhantomData<*const ()>,
@@ -11422,7 +11486,8 @@ impl<'a> NilKept<'a> {
                 true
             }
         });
-        NilKept { owner, _world: std::marker::PhantomData, _here: std::marker::PhantomData }
+        let _paid = screen.then(|| PaidScope::open(w));
+        NilKept { owner, _paid, _world: std::marker::PhantomData, _here: std::marker::PhantomData }
     }
 }
 
@@ -11445,6 +11510,23 @@ pub(crate) fn screen_read(w: &World) -> bool {
 /// list's order: from the kept lists under a screen's hold, else a walk of
 /// everyone. The same men either way.
 pub(crate) fn college_men(w: &World, programs: &[usize]) -> Vec<usize> {
+    if super::scan::in_use() {
+        // The scan table's rows (`World::people_where`): the same men, in
+        // the people list's order, without reading each one.
+        let mut on = vec![false; w.programs.len()];
+        for &j in programs {
+            on[j] = true;
+        }
+        return w
+            .people_where(|r| {
+                r.stage == Stage::College && r.college().is_some_and(|j| on.get(j).copied().unwrap_or(false))
+            })
+            .filter(|(_, p)| {
+                p.stage == Stage::College && p.college.is_some_and(|j| on.get(j).copied().unwrap_or(false))
+            })
+            .map(|(i, _)| i)
+            .collect();
+    }
     if screen_read(w) {
         let kept = w.kept_college(programs);
         #[cfg(test)]
@@ -11491,7 +11573,9 @@ pub(crate) fn nil_medians(w: &World) -> Medians {
             m
         }
         Some((a, screen, None)) if a == at => {
-            let m = if screen { screen_medians(w) } else { fresh_medians(w) };
+            // With the scan table on, the fresh walk reads only the rows'
+            // starters: the same men as the kept lists give, fewer read.
+            let m = if screen && !super::scan::in_use() { screen_medians(w) } else { fresh_medians(w) };
             KEPT.with(|k| k.set(Some((at, screen, Some(m)))));
             m
         }
@@ -11517,7 +11601,7 @@ fn screen_medians(w: &World) -> Medians {
 
 /// [`nil_medians`] worked out from the people: one walk over everyone.
 pub(crate) fn fresh_medians(w: &World) -> Medians {
-    medians_of(w, w.people.iter())
+    medians_of(w, w.people_where(|r| r.starter_who_played()).map(|(_, p)| p))
 }
 
 /// [`nil_medians`] from `men` (everyone, or everyone at the college stage).
@@ -11551,8 +11635,8 @@ fn medians_of<'a>(w: &World, men: impl Iterator<Item = &'a Person>) -> Medians {
 /// as a star (2026-11-17, Cain "yes" to 2a). FCS and below read their own
 /// division as it is (no lift).
 pub(crate) fn bid_lifts(w: &World) -> super::nil_bid::Lifts {
-    if !screen_read(w) {
-        return lifts_of(w, w.people.iter());
+    if !screen_read(w) || super::scan::in_use() {
+        return lifts_of(w, w.people_where(|r| r.starter_who_played()).map(|(_, p)| p));
     }
     // A screen's read: only the FBS programs' college players, the men
     // the walk's test takes, in its order.
@@ -13454,9 +13538,7 @@ pub(crate) fn class_outlook(w: &World, j: usize) -> ClassOutlook {
     let read = RosterRead::today(w, sign_year);
     let prog = &w.programs[j];
     let signed: Vec<usize> = w
-        .people
-        .iter()
-        .enumerate()
+        .people_where(|r| super::scan::Row::is(r.signed, j))
         .filter(|(_, p)| signed_ahead(p).is_some_and(|s| s.program == j))
         .map(|(i, _)| i)
         .collect();

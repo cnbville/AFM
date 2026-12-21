@@ -110,7 +110,7 @@ fn main() {
     weigh("alumni: notes", &mut w, &|w| w.alumni.iter_mut().for_each(|a| a.notes = Vec::new()));
     weigh("alumni: players", &mut w, &|w| w.alumni.iter_mut().for_each(|a| a.player = None));
     weigh("alumni: pro careers", &mut w, &|w| w.alumni.iter_mut().for_each(|a| a.pro = None));
-    weigh("people (the rest)", &mut w, &|w| w.people = Vec::new());
+    weigh("people (the rest)", &mut w, &|w| w.people = Default::default());
     weigh("alumni (the rest)", &mut w, &|w| w.alumni = Vec::new());
     weigh("coaches", &mut w, &|w| w.coaches = Vec::new());
     weigh("high schools", &mut w, &|w| w.high_schools = Vec::new());

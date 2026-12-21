@@ -100,7 +100,11 @@ pub(crate) fn year_words(w: &World, p: &Person) -> Option<&'static str> {
     match p.stage {
         Stage::PrepSchool => Some("post-grad"),
         Stage::College if p.college.and_then(|c| w.programs.get(c)).is_some_and(|c| c.division == Division::JUCO) => {
-            Some(if p.college_seasons + p.cal.count_pending as u32 >= 2 { "sophomore" } else { "freshman" })
+            Some(if super::super::eligibility::years_done(w, p) + p.cal.count_pending as u32 >= 2 {
+                "sophomore"
+            } else {
+                "freshman"
+            })
         }
         _ => None,
     }

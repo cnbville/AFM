@@ -171,7 +171,9 @@ pub(crate) fn hired(w: &mut World, coach: usize, employer: Employer) {
             continue;
         }
         let stars = w.people[i].stars;
-        let near = follow_to(w, from, to, stars);
+        // A service academy takes only a boy who has applied (`can_admit`).
+        let near = follow_to(w, from, to, stars)
+            .filter(|&q| crate::world::recruiting::can_admit(&w.programs[q], &w.people[i]));
         let follows =
             near.is_some() && crate::world::front_office::key(w, 0x7D9_0002 ^ day.0 as u64, pair) < FOLLOW + push;
         let age = w.people[i].row_age();

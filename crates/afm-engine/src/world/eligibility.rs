@@ -210,6 +210,16 @@ pub fn school_year(p: &Person, season: i32) -> i32 {
     season - p.class_of + 1 - p.roads.away_years as i32
 }
 
+/// The years in school he has behind him as of the season in play (or the
+/// one to come once it's counted): `school_year` less one, never below 0.
+/// It is the "freshman", "sophomore" and "senior" of every line, tip and
+/// storyline, so a redshirt or a man who sat for grades is read by the
+/// years he has been enrolled, not the seasons he has played
+/// (`college_seasons` is for eligibility only).
+pub fn years_done(w: &super::World, p: &Person) -> u32 {
+    (school_year(p, next_season(w)) - 1).max(0) as u32
+}
+
 /// The football years he has been on his team before `season`: on his
 /// college's roster (a year he practised and didn't play counts: a
 /// redshirt, a transfer's sit, a year out for grades), or seasons with his
@@ -303,6 +313,30 @@ pub fn label_role(w: &super::World, p: &Person) -> Option<crate::player::Playing
             Some(PlayingTime::Backup)
         }
         r => r,
+    }
+}
+
+/// The role on the `k`th row of his season history as a label reads it,
+/// the row's own season in hand (the rows keep none: `record_season` counts
+/// it back from his birth date). The same rule as `label_role`: from 2026 a
+/// Division I row's "redshirt" is only a man held off the travel squad, a
+/// backup. A row can't say whether that year was a real sit, so only his
+/// latest row keeps the word, and only while a grades or transfer sit is
+/// still on his card.
+pub fn label_row_role(p: &Person, k: usize, season: i32) -> crate::player::PlayingTime {
+    use crate::player::{Level, PlayingTime};
+    let h = &p.player.history[k];
+    let division = match h.level {
+        Level::FBS => Division::FBS,
+        Level::FCS => Division::FCS,
+        _ => return h.playing_time,
+    };
+    let real_sit =
+        k + 1 == p.player.history.len() && (p.cal.academic_sit || p.cal.sitting_transfer || p.cal.transfer_sit);
+    if h.playing_time == PlayingTime::Redshirt && five_in_five(season, division) && !real_sit {
+        PlayingTime::Backup
+    } else {
+        h.playing_time
     }
 }
 

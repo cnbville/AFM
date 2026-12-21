@@ -226,7 +226,7 @@ pub(crate) fn record(w: &mut World, class_of: i32, d: Date) {
             p.class_of == class_of
                 && p.stars > 0
                 && (matches!(p.stage, Stage::HighSchool | Stage::PrepSchool)
-                    || (p.stage == Stage::College && p.college_seasons == 0))
+                    || (p.stage == Stage::College && super::super::eligibility::years_done(w, p) == 0))
         })
         .map(|p| (p.stars, p.cal.service_read.get().unwrap_or(0.0), p.player.id))
         .collect();

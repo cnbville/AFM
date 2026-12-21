@@ -17,6 +17,58 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1128", date: "21 Dec", title: "Fast slow screens: read the people through a small scan table",
+    notes: [
+      "Home, the recruiting desks, the cap board, Find and squad needs open much faster, most of all on Macs with 8 GB of memory.",
+      "These screens no longer read every person in the world to answer one question.",
+      "The legacy strip, cap board and squad needs read about a tenth of what they did.",
+      "Home, the recruiting board, the portal desk and Find read about half.",
+      "Every number on every screen is the same as before.",
+    ],
+  },
+  {
+    v: "0.2.1127", date: "21 Dec", title: "Stop heavy edges losing pressures and 2 more",
+    notes: [
+      "A room that just lost wants change. A new coach's fire about hating losing lifts it; the coach who went 2-10 gets less patience for the same speech.",
+      "After a losing season, fire aimed at losing and rivals from a coach new to the room fires up more of it.",
+      "The head coach who coached that losing season finds his fire wears thin: fewer men are lifted, even the ones who like a hard coach.",
+      "Other teams' coaches follow the same rule with their own rooms.",
+      "Seniors from states where school runs late now show up on your Calendar and tryout room on the day they really arrive.",
+      "The \"Freshmen arrive\" bar runs to your last late arrival.",
+    ],
+  },
+  {
+    v: "0.2.1124", date: "21 Dec", title: "Academic sits as rare as real: suspension and a second ruling end his time and 8 more",
+    notes: [
+      "A quarterback's arm now sets how fast his ball travels the way real radar guns read it, so a big arm stands out more and a young passer's throws hang in the air like a teenager's.",
+      "Ball speed follows arm strength on real throw-speed data from high school to the NFL.",
+      "High school and small college passers throw slower balls, so defenders close more windows on them.",
+      "A strong arm is worth more than before at every level.",
+      "NFL passing plays as before.",
+      "Bosses now judge head coaches against what their program expects, and the goodwill you bank in good years buys you time in a bad one.",
+    ],
+  },
+  {
+    v: "0.2.1115", date: "21 Dec", title: "Give a new head coach build years in the boss's wins goal and 14 more",
+    notes: [
+      "When a coach leaves, only the families whose boy was tied to him call you now, so a new job's first morning isn't a wall of calls.",
+      "A family calls about a departed coach only if he coached their son's room, the boy committed to the old staff, or the old head coach hosted his visit or came to their home.",
+      "Families of kids your new staff recruited no longer call about a man they never knew.",
+      "Families who trusted the man who left still call.",
+      "When a family calls about a change at your school, they now stay on what it means for their son and don't jump to money.",
+      "A call about a coach leaving is about who coaches him now, whether his offer and his place still stand, and the people around him.",
+    ],
+  },
+  {
+    v: "0.2.1100", date: "21 Dec", title: "The depth chart reads a sat year as a year in school",
+    notes: [
+      "Players who sat out years are no longer held back on the depth chart like true freshmen.",
+      "A player who redshirted, sat as a transfer or sat for grades is ranked by his real year in school.",
+      "True freshmen and redshirt freshmen are still eased in as before.",
+      "Players whose 2020 freshman season didn't count are treated as sophomores the next year.",
+    ],
+  },
+  {
     v: "0.2.1099", date: "21 Dec", title: "Ear purpose EP2: delivery, the room's true point, game day by purpose and 12 more",
     notes: [
       "Coverage stats now charge the defender who was responsible, so a beaten linebacker or corner shows up in his own numbers.",
