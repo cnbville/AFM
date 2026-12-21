@@ -5689,8 +5689,8 @@ fn hail_throw(
     let longest = longest_throw(sim.level, arm);
     let p = if q.dist(spot) > longest { q + (spot - q).norm().scale(longest) } else { spot };
     let r = rec.iter().copied().min_by(|&a, &b| sim.agents[a].pos.dist(p).total_cmp(&sim.agents[b].pos.dist(p)))?;
-    let speed = ball_speed(arm);
     let dist = q.dist(p);
+    let speed = ball_speed(arm, dist);
     let flight = 0.28 + dist / (speed * (1.0 - 0.005 * (dist - 20.0).max(0.0)));
     let out = throw(sim, ps, qb, r, p, flight, pressure, s);
     // Everyone goes up for it: the other receivers run to where the ball
@@ -6660,6 +6660,20 @@ fn ball_cover(sim: &Sim, d: usize) -> f64 {
 fn ball_read(sim: &Sim, d: usize, r: usize) -> f64 {
     (0.21 + 0.004 * (100.0 - sim.agents[d].a(Attr::PlayRecognition)) - ball_cover(sim, d) + zone_turn(sim, d, r))
         .max(0.05)
+}
+
+/// When his level's typical starter at a defender's position breaks on a
+/// throw he sees, on average (`ball_read` at the typical man's Play
+/// Recognition, his coverage, route and passer reads all typical): what a
+/// typical or poorer passer allows each defender in his window (the high
+/// school passing depth lane, 2026-12-21). It was 0.3 s at every level,
+/// about the NFL's typical defender (0.27 to 0.29 s), so a high school
+/// passer saw every defender break as an NFL man would, where his own
+/// level's take 0.45 to 0.46 s (FBS 0.35 to 0.37), and saw his windows
+/// tighter than they were.
+fn typical_break(sim: &Sim, d: usize) -> f64 {
+    let ts = super::synthetic::typical_starter(sim.level, sim.player(d).position, Attr::PlayRecognition);
+    0.21 + 0.004 * (100.0 - ts)
 }
 
 /// When a defender who sees a throw to `r` breaks on it, on average,
@@ -7948,9 +7962,21 @@ fn free_near(sim: &Sim, me: V2, side: f64) -> bool {
 const BALL_MPH_AT_54: f64 = 43.4;
 const BALL_POINTS_A_MPH: f64 = 2.3;
 const MPH_A_YARD_A_SECOND: f64 = 2.045;
+/// Gravity, yards a second squared. A ball `d` yards from the passer
+/// needs at least the square root of gravity times `d` out of his hand
+/// (the throw at 45 degrees with no air), so a ball reaches every spot he
+/// is let throw to (the high school passing depth lane, 2026-12-21): on
+/// the map the typical high school starter's 36.8 mph carries 30 yards at
+/// most, where his range is 42 (25 + 0.45 a point of arm, `window`) and his
+/// longest throw 52 (`longest_throw`).
+/// Every throw the map's speed can carry keeps it, so only his long balls
+/// come out faster: past 30 yards from him in high school, 49 at FBS and
+/// 74 in the NFL (proposed, not confirmed).
+const GRAVITY_YARDS: f64 = 9.81 / 0.9144;
 
-fn ball_speed(arm: f64) -> f64 {
-    (BALL_MPH_AT_54 + (arm - 54.0) / BALL_POINTS_A_MPH) / MPH_A_YARD_A_SECOND
+fn ball_speed(arm: f64, dist: f64) -> f64 {
+    let map = (BALL_MPH_AT_54 + (arm - 54.0) / BALL_POINTS_A_MPH) / MPH_A_YARD_A_SECOND;
+    map.max((GRAVITY_YARDS * dist).sqrt())
 }
 
 /// How open a receiver will be when the ball gets there: the gap the
@@ -7960,7 +7986,6 @@ fn window(sim: &Sim, qb: usize, r: usize) -> (f64, V2, f64) {
     let q = sim.agents[qb].pos;
     let ra = &sim.agents[r];
     let power = sim.agents[qb].a(Attr::ArmStrength);
-    let speed = ball_speed(power);
     let mut p = ra.pos;
     let mut flight = 0.0;
     // The look-ahead's spots go in this thread's buffer from the last call
@@ -7968,7 +7993,7 @@ fn window(sim: &Sim, qb: usize, r: usize) -> (f64, V2, f64) {
     let mut ahead = Predict::new(sim, r, PREDICT_SPOTS.take());
     for _ in 0..3 {
         let dist = q.dist(p);
-        flight = 0.28 + dist / (speed * (1.0 - 0.005 * (dist - 20.0).max(0.0)));
+        flight = 0.28 + dist / (ball_speed(power, dist) * (1.0 - 0.005 * (dist - 20.0).max(0.0)));
         p = ahead.at(flight);
     }
     PREDICT_SPOTS.set(ahead.spots);
@@ -7994,6 +8019,7 @@ fn window(sim: &Sim, qb: usize, r: usize) -> (f64, V2, f64) {
             let k = (a.pos - q).dot(seg) / seg.dot(seg).max(1e-6);
             (0.15..1.0).contains(&k) && (q + seg.scale(k)).dist(a.pos) < LURK_NEAR
         };
+        let typ = typical_break(sim, d);
         let (react, pace) = if on_him {
             (0.0, 1.0)
         } else if watching && misread < 0.0 && !lurking(a) {
@@ -8001,9 +8027,9 @@ fn window(sim: &Sim, qb: usize, r: usize) -> (f64, V2, f64) {
             // man's read of him too (`ball_break`), even one who breaks
             // before the ball is out.
             let sharp = (-10.0 * misread / READ_SHARP).min(1.0);
-            (0.3 + (ball_break(sim, qb, d, r) - 0.3) * sharp, 0.95)
+            (typ + (ball_break(sim, qb, d, r) - typ) * sharp, 0.95)
         } else {
-            ((0.3 + if watching { MISREAD_EYES * misread } else { 0.0 }).max(0.0), 0.95)
+            ((typ + if watching { MISREAD_EYES * misread } else { 0.0 }).max(0.0), 0.95)
         };
         // How far he can get there: he reacts, then speeds up from what
         // he is doing now (a man running away has to stop first).
