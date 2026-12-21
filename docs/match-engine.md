@@ -5880,6 +5880,35 @@ The separation rows before this lane are main's own read (the defender nearest t
 **What is left.** Wide receivers are still about 0.65 yards too open, almost all of it on short throws against zone (0-5 air yards about 5.3 yards, real about 3.3), where the underneath zone defender is about 5 yards from the receiver when the ball is thrown (`GAPS.md`, "Receivers are open by a yard too much on short throws"). The spread is too wide at both ends: on the new measure 21% of targets are under a yard (Next Gen Stats' tight windows, 15.2% of the league's), so `match_check`'s contested share, which counts throws under a yard, now reads wide receivers at 22.7% of targets (FTN's charted contested balls 17.0%); the catch itself doesn't read the record, so no game changed with it. A corner's speed is still worth about 6.5 times real: his targets fall with his speed (-0.31 a game for 0.2 s), likely the passer's window reading his true closing speed, not traced. Sizes proposed, not confirmed.
 
 **What else it touches.** The same engine runs at every level, so receivers' and corners' lines move a little, CPOE and YAC over expected read the refitted models (the Data section, the stat book, the tape's throw rows and growth from results' throw evidence, `expected_completion_at`), and the value tables measure again on the nightly run.
+## Short throws against zone (the short zone lane, 2026-12-21)
+
+After the separation-from-speed lane above, wide receivers were still about 0.6 yards more open at the catch than Next Gen Stats shows (3.48 against 2.88 on NFL seed 1), most of it on throws under 5 air yards against zone (5.35 yards; about 3.3 real, Next Gen Stats seasons split by each man's depths). A scratch trace of every target (where each defender stood when the ball left, his job, the call, the drop) found the defender who could make the play was simply too far away when the ball was thrown. He closed at a real pace once he broke on it (about 2.7 yards in the ball's 0.95 s), but he started 10 yards from the catch point on average, 12 to 15 on hitches and quick outs. Against Cover 2 and Tampa 2, where the corner owns the flat, short throws were already about real (3.4 and 3.5 yards); against Cover 3, Cover 3 match and Cover 4 they ran 6.3 to 6.6.
+
+- **The cause: two zone defenders ignored what the offense showed them.** The curl-flat defender's landmark sat 10 yards from the ball whatever the receivers did (`assign_defense`, `curl_flat`), so on the wide side of the field, or against a wide split, he stood 10 or more yards inside the outside receiver: 19 to 20 yards from the sideline against hitches caught 9 yards from it. His area (12 yards wide) stopped short of the outside man's hitch and quick out, so nobody underneath played them. And a deep-third or quarters corner ran to his landmark 16 yards deep on every dropback with no vertical in his area: on quick throws, made about 2 s after the snap, he was still bailing at 15 yards and 2 to 3 yards a second, where real corners are coached to read the quick drop and sit on the short throws in front of them.
+- **The fix** (`game/scrimmage.rs`). The curl-flat landmark is read off the widest receiver on his side, 3 yards inside him (`CURL_INSIDE`), never tighter to the ball than the old 10 yards (`CURL_OFF`) and never within 6 yards of the sideline (`CURL_EDGE`). An outside deep man (a deep third or a quarter outside the hashes, `QUICK_WIDE`) who reads a quick drop, 0.3 s after he reads pass (`QUICK_SEEN`), stops bailing at 9 yards past the line (`QUICK_SIT`, `quick_read`); a vertical in his area is still carried with its cushion. Sizes proposed, not confirmed.
+- Tried and dropped: a slower pedal for a deep man with no vertical in his area (0.6 and 0.75 of his top speed) moved nothing past the quick-drop read.
+
+**Results** (`AFM_RECDIAG=1 match_check <level> <games> <seed>`, main a9ea1d0 then the lane on the same games; separation and its splits from the lane's scratch trace; real NFL 2021-25 or Next Gen Stats 2018-25 unless marked):
+
+| | NFL seed 1, 2,000 games | NFL seed 2, 2,000 | real |
+|---|---|---|---|
+| wide receivers' separation | 3.48, 3.22 | 3.65, 3.40 | 2.88 |
+| tight ends' separation | 3.24, 3.30 | 3.36, 3.46 | 3.27 |
+| wide receivers against zone, under 5 air yards | 5.35, 4.62 | 5.56, 4.88 | about 3.3 (every coverage) |
+| the same, 5-9 air yards | 3.71, 3.20 | 3.87, 3.41 | about 3.0 (every coverage, 0-9) |
+| under 5 air yards by call: Cover 3, Cover 4, Cover 2 | 6.61, 6.26, 3.36 to 5.57, 5.27, 3.14 | | |
+| wide receivers' targets under a yard | 25.4%, 27.0% | 23.1%, 24.2% | 15.2% (tight windows) |
+| pass yards a team game | 225.3, 219.2 | 241.1, 239.0 | 218.6 |
+| completion | 64.7%, 64.3% | 65.4%, 65.2% | 64.5% |
+| yards an attempt | 7.29, 7.16 | 7.68, 7.60 | 7.05 |
+| interceptions a team game | 0.71, 0.72 | 0.66, 0.66 | 0.76 |
+| points a team game | 25.83, 25.31 | 27.52, 27.16 | 22.51 |
+
+FBS (2,000 games, seed 1): wide receivers 3.37 to 3.26 yards apart, pass yards a team game 211.4 to 205.1, completion 60.5% to 60.2% (cfbfastR 60.6%), points 25.06 to 24.83 (26.97). High school (1,000 games, seed 1): wide receivers 3.21 to 3.17, pass yards 118.4 to 117.2, points 22.40 to 22.26 (MaxPreps 25.9): high school barely moves. The match engine band test passes: NFL 26.17 points, 64.5%, CPOE +0.5, 7.53 a throw; FBS 26.24, 59.8%, CPOE -0.4, 7.44.
+
+**What is left.** Wide receivers are still about 0.35 yards too open (3.22 to 3.40 against 2.88), and short throws against Cover 3 and Cover 4 still run about 2 yards more open than against Cover 2. The corner reads the quick drop only once he has already bailed to 10 or 11 yards (11.7 deep at the release on quick outs), and the curl-flat still walls the deepest route in his area, so a sit or flat under him comes open. The spread stays too wide at the tight end too: more targets under a yard than real, while the mean is high. Tight ends gain 0.06 to 0.10 yards, since the curl-flat now plays wider of the seams and hooks they work.
+
+**What else it touches.** The same coverage plays at every level and in every league, so receivers', corners' and underneath defenders' lines move a little, CPOE and YAC over expected read the models fitted on the old separation, and the value tables measure again on their next nightly run.
 ## The passer's window reads a typical defender's speed (a corner's speed, 2026-12-21)
 
 After the separation lane (above) a corner's Speed and Acceleration were still worth far more than real tracking allows, and his own targets fell with his speed, where real faster corners are thrown at as often (`data/real-world/cb_speed.json`: +0.0025 targets a dropback a 0.1 s of forty faster, 95% -0.0019 to +0.0068; deeper, +0.34 air yards a target, and 0.15 yards less after the catch).
