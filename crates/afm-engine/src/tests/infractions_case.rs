@@ -126,11 +126,15 @@ fn head_coach_case(w: &mut World, from: Date) -> (usize, usize, u32) {
             Channel::Paper,
             None,
         );
-        assert_eq!(w.infractions.cases[c as usize].acts.len(), 2, "the cover-up brings the act it hid");
+        // The lie first, then what it hid (a lead not taken up leaves an
+        // earlier try's pair for the thread to bring in too).
+        let acts = &w.infractions.cases[c as usize].acts;
+        let pay = w.infractions.acts[acts[0] as usize].covers.expect("the lie");
+        assert_eq!(acts[1], pay, "the cover-up brings the act it hid");
         assert_eq!(steps(w, c).stage, Stage::Investigation);
         let start = w.today;
         run(w, start.add(1_300));
-        if steps(w, c).stage == Stage::Decided && w.infractions.cases[c as usize].acts.len() == 2 {
+        if steps(w, c).stage == Stage::Decided && w.infractions.cases[c as usize].acts.contains(&pay) {
             return (j, h, c);
         }
         assert!(n < 40, "a record proves it most times");
