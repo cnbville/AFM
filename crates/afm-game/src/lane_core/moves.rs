@@ -304,7 +304,7 @@ fn school_moves(w: &World, k: usize, h: usize, own: bool, out: &mut Vec<Value>) 
     }
     let p = &w.people[k];
     let (jv, fr) = school::fields(w, h);
-    let grade = school::grade(w, p.class_of);
+    let grade = school::grade(w, p);
     let now = school::squads(w).into_iter().find(|x| x.0 == k).map(|x| x.1);
     for to in school::Squad::ALL {
         let fits = match to {

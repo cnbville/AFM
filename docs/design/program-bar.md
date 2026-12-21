@@ -1,6 +1,6 @@
 # The program's bar and the hot seat
 
-Design, 2026-12-10. Cain agreed to the four questions and the lane order on 2026-12-20 ("agreed"). PB0 (the measure) built 2026-12-20; the rest not built. Every size here is proposed, not confirmed.
+Design, 2026-12-10. Cain agreed to the four questions and the lane order on 2026-12-20 ("agreed"). PB0 (the measure) and PB1 (the bar) built 2026-12-20, PB2 (goodwill, heat and the firing read) 2026-12-21; the rest not built. Every size here is proposed, not confirmed.
 
 ## Where it comes from
 
@@ -175,7 +175,7 @@ Progress counts fully in year one, two thirds in year two, a third in year three
 
 ### 4. The bar shown to you (agreed item A)
 
-Before each season your boss gives you the bar as goals with a reason, in words, never a number ("We've won the league three years running. This group should be in the playoff."). The goals are the next rungs of the ladder from where the bar sits: one he expects, one that would be a good year, one that would be special. Your boss's goals (L3, `draft_goals`) read the bar in place of the last three years' win share.
+Before each season your boss gives you the bar as goals with a reason, in words, never a number ("We've won the league three years running. This group should be in the playoff."). The goals are the next rungs of the ladder from where the bar sits: one he expects, one that would be a good year, one that would be special. Your boss's goals (L3, `draft_goals`) read the bar in place of the last three years' win share. Since 2026-12-21 a new coach's first three seasons read the team he took over (`boss::build_years`, real FBS climbs 2005-2025, in `docs/reference/how-it-works/people.md`, "The season's wins goal"): PB3 keeps them, with the bar in place of the four seasons before as the program's own level (proposed, not confirmed).
 
 **A dominant program always has a next step.** The ladder's top is the national title, and a bar near the top asks for the playoff's later rounds and titles. Above the field, people also read the things beyond the record that real boards and fans talk about: the rival, an unbeaten season, the top recruiting class, players drafted in the first round, the NFL's view of your program. They feed the heat only a little and the rewards a lot.
 
@@ -244,7 +244,7 @@ The full output is in `docs/trials/bar-check-seed677.md`. One small world on the
 
 These are PB2's targets. PB2 measures again with the same command.
 
-**A gap outside this lane (raised to Cain, not fixed here).** In both small worlds measured (seeds 677 and 679, scale 0.02) the FBS postseason thins out from 2023: bowls 36-38 a year to 2022, then 27, 8 and none in 2025; FBS conference title games 10 a year, then 7 in 2024 and none in 2025, with the power leagues' champions named without their games. Rosters are not empty (16 to 107 men at every program through December 2026), so it isn't the rankings' empty-roster filter. Not traced further here.
+**A gap outside this lane (raised to Cain, not fixed here).** In both small worlds measured (seeds 677 and 679, scale 0.02) the FBS postseason thins out from 2023: bowls 36-38 a year to 2022, then 27, 8 and none in 2025; FBS conference title games 10 a year, then 7 in 2024 and none in 2025, with the power leagues' champions named without their games. Rosters are not empty (16 to 107 men at every program through December 2026), so it isn't the rankings' empty-roster filter. Traced 2026-12-20: NCAA postseason bans (a banned program plays no title game, bowl or playoff) covering 126 of 140 FBS programs in 2025; the two causes and what is left are in `docs/design/infractions.md`, "Postseason bans and NIL cases".
 
 ## PB1, the bar (built 2026-12-20)
 
@@ -275,7 +275,50 @@ Built on the branch (main 75d55f4 with PB1) with `bar_check world new 0.02 30 67
 - **It moves as designed.** The world's James Madison: a title season in 2021 (5.52) lifts a 0.47 bar to 2.34, a 3.70 season to 2.67, then three seasons under it bring it back to 1.38. LSU's two 5.01 seasons in 2018 and 2019 lift its bar to 3.62, and five seasons of bowls bring it back to 2.0.
 - **No result changes.** The same seed built at scale 0.01 with 3 years of history on main and on the branch gives the same seasons, record by record (`bar_check world new 0.01 3 677` on each: every FBS ladder, firing table and replayed path the same, and the high schools' and NFL's shares the same; only the new columns differ), as it should: the store only reads.
 
-### The stand-in's game luck, sized on real records (2026-12-21)
+## PB2, goodwill, heat and the firing read (built 2026-12-21)
+
+The college review after the regular season, the NFL's Black Monday and the high school review after the state finals read the bar now (`world/staff/review.rs`; how it works in `docs/reference/how-it-works/program-bar.md`, "The firing read"). The old reads (the record against prestige with patience, the NFL's wins against the owner's mark, the high school's last two seasons) are gone; the interim's own call, prove-it deals, firings for cause, the buyout and the boss's hurry stay.
+
+- **Goodwill.** Each head coach keeps a bank with his program on the bar's store. A season over the bar adds what it beat the bar by; a season under it is paid from the bank first. The bank keeps two thirds a year. A new coach starts at zero. The world file keeps each season's coach, heat and bank; an older file replays them on load.
+- **Heat** is the shortfall the bank didn't cover. The review reads it with the roster both ways (winning more than his roster should takes heat off, a stacked roster that loses adds it), the boss's and the stories' push, and the boss's error.
+- **The firing read** is a logistic fit to real FBS head coaches still in the job after the regular season, 2010-2025 (`data/real-world/coach_heat.json`, `fit_after_the_season`, 1,690 seasons, 85 forced out; from `scripts/coach_heat.py` on Wikipedia's coaching changes and CFBD's schedules): heat, his first and second season, titles here (legacy, which makes a firing rarer and never takes heat away), a regular-season win over a ranked team, two or more ranked losses with no ranked win, the rivalry game won or lost, and progress in seasons 1-3.
+
+What real firings say (`coach_heat.json`, every forced exit, season 3 on): no heat 4.3% forced out, heat 0.5-2 about 28%, a bank that covered part of a shortfall of a rung or more 5% against 36% with none, heat of a rung or more with a national title here 11%, one conference title 19%, none 39%; a coach in seasons 1-3 with heat who improved his win share by 0.15 or more 0 of 47 against 14.5%.
+
+The picks taken in the build, all proposed, not confirmed:
+
+1. **After the season, not with it.** The engine reads the fit without the in-season firings, since the review comes after them; the in-season firings stay the hot seat's (lane PB4).
+2. **The mark at the review.** The college review comes before the bowls, so the season's mark there counts a bowl for a bowl-eligible team (six wins and a winning record) and the playoffs as they stand; the bar books the full season after the bowls.
+3. **The ladder before the season.** The review prices the season on the latest ladder from before it, since this season's isn't booked yet.
+4. **The roster both ways** at 1.5 rungs a share of the season won over or under what the roster should have won (`ROSTER`), the boss's and the stories' push at 4 rungs a share of a season (`SHARE_HEAT`, since .500 to .750 is about one rung), and the boss's error at 2 rungs a share of the old spread (`ERROR_HEAT`).
+5. **Progress a boss sees** besides the record (the margin a game, close losses against blowouts, his classes, the roster against the one he inherited) at -0.6 (`PROGRESS_SEEN`), beside the fit's own win-share gain.
+6. **Legacy fades** 5% a year to half (`LEGACY_FADE`, `LEGACY_FLOOR`).
+7. **A new athletic director** in his first three seasons who didn't hire him fires 1.3 times as readily (`NEW_AD`).
+8. **The other levels** are sized on the world so each keeps its old rate: the NFL on the fit shifted +0.75 (`NFL_SHIFT`), high schools +1.0 (`HS_SHIFT`), the FCS at 0.79 of the FBS's chance and smaller colleges at 1.15 (`FCS_SHARE`, `LOWER_SHARE`; their bars carry less heat). There is no real table for these levels in the repo.
+9. **The expired deal** (a coach at the end of his deal) is not renewed once the read passes 0.12 (`EXPIRED_READ`).
+
+### Measured on seed 677, scale 0.02, 30 years, stand-in games
+
+Main (ce75ac0) and the branch built with `bar_check world new 0.02 30 677`. The full outputs are in the project folder at `afm/program-bar/bar-check-seed677-pb2.md` and `bar-check-seed677-pb2-main.md`. One small world on the stand-in, so the shape is the finding.
+
+| | Main | PB2 | Real |
+|---|---|---|---|
+| FBS forced out a season | 13.4% | 12.7% | 9.4% |
+| FBS in season | 5.4% | 7.5% | 4.3% |
+| FBS after the season | 8.0% | 5.3% | 5.2% |
+| FCS | 15.3% | 10.3% | none in the repo |
+| Smaller colleges | 7.7% | 4.5% | none in the repo |
+| NFL | 18.5% | 15.5% | none in the repo |
+| High schools | 1.4% | 1.5% | none in the repo |
+
+FBS seasons from the third on, forced out by heat (world main / PB2 / real): no heat 5.0% / 3.6% / 4.3%, 0-0.5 25.4% / 25.0% / 16.3%, 0.5-1 37.9% / 34.5% / 27.3%, 1-1.5 39.7% / 31.2% / 28.4%, 1.5-2 30.3% / 21.6% / 27.8%. First seasons stay near real (0.5% to 5% a band, real 0% to 8%).
+
+- **After the season the FBS is at real**: 5.3% against 5.2%, down from main's 8.0%, and the heat bands from 1 up sit near real's.
+- **In season it rose** to 7.5% (real 4.3%): a coach kept on a chance of 0.2 or more carries the hot seat into the next season (`hot_seat::SEAT_CARRY`), and the real fit keeps many more coaches with heat at a chance of 0.25 to 0.35 than the old read did, so more seats carry into a season whose in-season chance was sized on the old read. That is lane PB4's to read against the bar and the bank, and with it the low-heat bands (0-1), where most of the world's extra firings are in-season ones.
+- **The NFL** came out at 15.5% against main's 18.5% (124 against 148 forced out in 799 seasons; the first try, at a shift of 1.0, gave 21.2%). One small world, so the shift stays at 0.75 for the world measure.
+- **The FCS and the smaller colleges** fire less than before (10.3% against 15.3%, 4.5% against 7.7%), about in proportion to the FBS's own drop after the season (to two thirds), as sized.
+
+## The stand-in's game luck, sized on real records (2026-12-21)
 
 PB1's read found the world's 10 and 11 win seasons rarer than real, so its top bars sat about a rung low. Traced:
 
@@ -283,6 +326,8 @@ PB1's read found the world's 10 and 11 win seasons rarer than real, so its top b
 - **The narrow spread was the stand-in's.** `bar_check world new` plays its history on the stand-in, where a college game is a coin weighted by the starters' rating gap at `COLLEGE_SPREAD` (`world/season.rs`). At its old, never-sized 3.5 the luck was too wide for the world's FBS spread of team strength (5 rating points): win shares 0.196 apart, 10 wins 13.4%, 11 wins 6.9%. Replaying the world's own 2024-2025 games at each size put real's regular-season spread (0.222) at about 2.5.
 - **Built: 2.5.** A team 5 points better wins about 7 in 8 (4 in 5 before). The seed 677 world rebuilt on it, 2014-2023: win shares 0.214 apart (real 0.214), 9 wins 27.3% (29.4%), 10 wins 16.7% (20.3%), 11 wins 7.8% (11.6%); the ladder's 10 wins worth 2.58 (real 2.39), 11 wins 3.68 (3.21). Proposed, not confirmed. On engine worlds the same constant weighs a conference title game a team might decline and the pregame stories' read, so those now read a favourite as the engine plays him.
 - **What is left in a small stand-in world.** At scale 0.02 a program with under 22 men plays no game (`college.rs`, the spin-up's empty-roster check), and a fifth of FBS teams lose a regular-season game that way each season, nearly always against a thin lower-division opponent they would beat: 12.49 games a season against real 12.75. That and a thin top (unbeaten seasons 0.2% against real 0.4%) keep 11 wins short there. The world's top bars are one draw: 4.14 after 2025 on the rebuilt world (4.52 before).
+
+PB2's measure above ran on the old 3.5, so its stand-in reads (the FCS's and smaller colleges' shares of the FBS's chance, sized to keep their old rates) read worlds whose college records now spread wider; the NFL's stand-in is its own and didn't change.
 
 Raw output, the replay tool and the real scripts are in the project folder at `afm/program-bar/win-spread/`.
 
@@ -294,7 +339,7 @@ Each in its own fresh thread, in this order:
 |---|---|
 | PB0 | `bar_check`: the ladder's shares by level and era from a world's results, the bar replayed on real paths (the scripts here) and the world's firing tables beside `coach_firings.json` |
 | PB1 | Built 2026-12-20. The bar: one store per program, club and school; the ladder by level and era from the rule book (the 24-team playoff in 2027, the end of the power title games); moving 40/20; the means drift; replayed through the 30 years of history so 2026 starts with lived bars |
-| PB2 | Goodwill, heat and the firing read at every level, the roster read both ways and progress in years 1-3; replaces the core of `college_review`, `nfl_firing` and `hs_review` |
+| PB2 | Built 2026-12-21. Goodwill, heat and the firing read at every level, the roster read both ways and progress in years 1-3; replaces the core of `college_review`, `nfl_firing` and `hs_review` |
 | PB3 | What you see and what it pays: the boss's preseason goals with their reason, the press and stories, donors and recruits reading the heat, rewards on the bar |
 | PB4 | In season: the hot seat reads the pace against the bar and the bank |
 | PB5 | Coordinators and position coaches judged on their own side (the offer bar lane it waited on merged 2026-12-10) |

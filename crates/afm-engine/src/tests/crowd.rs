@@ -1239,3 +1239,23 @@ fn your_staff_stand_along_the_wall_and_wear_a_line_about_the_old_coach() {
     let v = crowd::voices(&w, w.folk.scenes.iter().find(|s| s.id == sid), &room, &ask, &open);
     assert_eq!(v.first, Some(Them::Coach(c)));
 }
+
+/// The ear's purpose, item 22: the man who answers speaks from his own
+/// take, the one his badge shows. A line that stung him reads as stung on
+/// his card, and a delivery he liked inside it isn't his answer.
+#[test]
+fn the_man_who_answers_speaks_from_the_take_his_badge_shows() {
+    let him = Them::Player(7);
+    let fire =
+        Sized { hit: Hit { on: him, item: Item::Manner, how: How::Respected }, trust: 0.0, mood: 0.02, faded: false };
+    let hits = vec![one(him, How::Stung, -0.06), fire];
+    let take = crowd::own_take(&hits, him);
+    assert!(take.contains("stung you") && take.contains("you don't like it"), "{take}");
+    assert!(!take.contains(" him"), "his own card speaks to him: {take}");
+    assert!(!crowd::manner_agrees(&hits, him, Some(How::Respected)), "fired up by the delivery, stung by the line");
+    assert!(crowd::manner_agrees(&hits, him, Some(How::Stung)));
+    let warm = vec![one(him, How::Rallied, 0.05)];
+    assert!(crowd::own_take(&warm, him).contains("fired you up"));
+    assert!(crowd::manner_agrees(&warm, him, Some(How::Respected)));
+    assert!(crowd::manner_agrees(&warm, him, None));
+}

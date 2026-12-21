@@ -296,8 +296,14 @@ pub(crate) fn draft_goals(w: &World, team: Team) -> Vec<GoalKind> {
     };
     let b = boss(w, team);
     let mut v = Vec::new();
-    // Wins: a little above the last three years' average, by his patience.
-    let bar = (avg_wp + 0.08 - 0.01 * (b.patience - 10.0)).clamp(0.25, 0.85);
+    // Wins: a little above the last three years' average, by his patience;
+    // in your first three seasons no more than a team like the one you took
+    // over wins by then (`build_years`).
+    let mut bar = avg_wp + 0.08 - 0.01 * (b.patience - 10.0);
+    if let Some(g) = build_years(w, team) {
+        bar = bar.min(g.share - 0.01 * (b.patience - 10.0));
+    }
+    let bar = bar.clamp(0.25, 0.85);
     let need = (bar * games).round() as u8;
     match level {
         Level::Nfl => {
@@ -353,6 +359,78 @@ pub(crate) fn draft_goals(w: &World, team: Team) -> Vec<GoalKind> {
     }
     v.truncate(5);
     v
+}
+
+/// What a team wins `k` seasons after one it finished at a win share of
+/// `last`, with `prior` its average over the (up to four) seasons before
+/// that: `[constant, last, prior]` for one, two and three seasons on. Fitted
+/// on every FBS season 2005-2025 with 6+ games (CFBD's schedules,
+/// sportsdataverse `cfb_schedules`; 2,211, 2,078 and 1,947 seasons, 0.18 to
+/// 0.20 of a season's share off either way). Teams after a coach was forced
+/// out win the same (185 changes in `coach_firings.json`: a team at 0.25 or
+/// under won 0.34, 0.40 and 0.46 in the new coach's first three seasons,
+/// every team at 0.25 or under 0.35 the next season).
+const BUILD_AHEAD: [[f64; 3]; 3] = [[0.177, 0.421, 0.242], [0.241, 0.192, 0.347], [0.264, 0.146, 0.347]];
+
+/// The seasons a boss gives a new head coach to build (`BUILD_AHEAD`'s
+/// three; after them his own record is the read).
+pub(crate) const BUILD_SEASONS: u32 = 3;
+
+/// Your build years at a team: which of your first seasons as its head
+/// coach the goals are for, the team you took over and what a team like
+/// it wins by then.
+#[derive(Clone, Debug)]
+pub(crate) struct Build {
+    /// Your season as head coach here: 1, 2 or 3.
+    pub season: u32,
+    /// The team's last season before yours.
+    pub took: facts::Season,
+    /// The win share a team like that reaches by this season: the real
+    /// path from the record you took over (`BUILD_AHEAD`), or one season on
+    /// from your own last record when that asks more.
+    pub share: f64,
+}
+
+/// Your first three seasons as head coach of `team` when the team you took
+/// over had fallen below its four seasons before (none after, none for a
+/// team with no season before yours or one you took over at its level): a boss judges a new coach on how
+/// far he has brought the team he took over, the way real teams climb back,
+/// not on the program's last three years (proposed, not confirmed).
+pub(crate) fn build_years(w: &World, team: Team) -> Option<Build> {
+    let you = w.career.as_ref().map(|c| c.coach)?;
+    // Another league's seasons keep no head coach, so none reads as yours.
+    if matches!(team, Team::Other(_)) {
+        return None;
+    }
+    let season = goal_season(w, team);
+    let all: Vec<facts::Season> =
+        facts::seasons(w, team, usize::MAX).into_iter().filter(|s| s.year < season && s.wins + s.losses > 0).collect();
+    let mine = all.iter().rev().take_while(|s| s.coach == Some(you)).count();
+    let k = mine as u32 + 1;
+    if k > BUILD_SEASONS {
+        return None;
+    }
+    let before = &all[..all.len() - mine];
+    let took = before.last()?.clone();
+    let share = |s: &facts::Season| s.wins as f64 / (s.wins + s.losses).max(1) as f64;
+    let prior: Vec<f64> = before.iter().rev().skip(1).take(4).map(share).collect();
+    let prior = if prior.is_empty() { share(&took) } else { prior.iter().sum::<f64>() / prior.len() as f64 };
+    // A team you took over at its own level or above is no build: his
+    // usual read stands.
+    if share(&took) >= prior {
+        return None;
+    }
+    let ahead = |k: usize, last: f64| {
+        let c = BUILD_AHEAD[k];
+        c[0] + c[1] * last + c[2] * prior
+    };
+    let mut path = ahead(k as usize - 1, share(&took));
+    // You've already brought it further than the path: one season on from
+    // your own last record.
+    if let Some(last) = all.last().filter(|_| mine > 0) {
+        path = path.max(ahead(0, share(last)));
+    }
+    Some(Build { season: k, took, share: path })
 }
 
 /// The season the goals are for: the next one before kickoff.
@@ -592,9 +670,20 @@ pub(crate) fn why_goal(w: &World, team: Team, g: GoalKind) -> String {
 fn why_goal_words(w: &World, team: Team, g: GoalKind) -> String {
     let last = facts::seasons(w, team, 1);
     match g {
-        GoalKind::Wins(_) => {
-            last.last().map_or("The fans expect it.".into(), |s| format!("Last year was {}.", facts::season_words(s)))
-        }
+        GoalKind::Wins(_) => match build_years(w, team) {
+            // A build year: the reason is the team you took over.
+            Some(g) if g.took.losses > g.took.wins => {
+                let took = facts::season_words(&g.took);
+                match g.season {
+                    1 => format!("You took over a team that went {took}. This year I want it competitive."),
+                    2 => format!("Year two of the build, from {took}. I want to see it climbing."),
+                    _ => format!("Year three, from {took}. By now it should look like your team."),
+                }
+            }
+            _ => last
+                .last()
+                .map_or("The fans expect it.".into(), |s| format!("Last year was {}.", facts::season_words(s))),
+        },
         GoalKind::Postseason => "The money and the fans follow the postseason.".into(),
         GoalKind::Title => "This program measures itself in titles.".into(),
         GoalKind::BeatRival => {

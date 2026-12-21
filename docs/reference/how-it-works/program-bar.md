@@ -1,8 +1,8 @@
 # The program's bar: how it works today
 
-Checked against main at 75d55f4 on 2026-12-20 (lane PB1, before it merged). The stand-in's game luck checked over main ce75ac0 on 2026-12-21, before it merged.
+Checked against main at ce75ac0 on 2026-12-21 (lane PB2, before it merged). The stand-in's game luck checked over main ce75ac0 on 2026-12-21, before it merged.
 
-What a program's, an NFL club's or a high school's people expect a season to reach (`docs/design/program-bar.md`). Lane PB1 keeps the bar; nothing reads it to decide anything yet (goodwill, heat and the firing read are lane PB2, what you see is PB3, the in-season pace PB4, coordinators PB5), so it changes no result. Every size here is proposed, not confirmed.
+What a program's, an NFL club's or a high school's people expect a season to reach (`docs/design/program-bar.md`). Lane PB1 keeps the bar; lane PB2 keeps each head coach's goodwill bank and the heat, and the reviews after the season read them to fire or keep him (what you see is PB3, the in-season pace PB4, coordinators PB5). Every size here is proposed, not confirmed, except the firing read's, which are a fit to real firings.
 
 ## Quick answers
 
@@ -19,7 +19,10 @@ What a program's, an NFL club's or a high school's people expect a season to rea
 - When is it booked? College: when the postseason ends (`college::finish`, `bar::book_college`). NFL: after the Super Bowl (`nfl_year.rs`, `bar::book_nfl`). High school: each state's finals (`hs_year::finish_state`, `bar::book_hs`).
 - Does 2026 start with lived bars? Yes: the history books every season, so a new world's bars have 30 years behind them.
 - An older world file? Its bars are replayed on load from the seasons it keeps (`bar::after_load`, called in `save::read_world`). A file from before PB1 kept no postseason, so its bowls, title games and playoff rounds, NFL division titles and high school playoffs, district titles and rounds count as none there.
-- How is it measured? `bar_check world <file>` prints the store beside the measure's own ladder (`crates/afm-tools/src/bar.rs`, `stored_text`).
+- How is it measured? `bar_check world <file>` prints the store beside the measure's own ladder (`crates/afm-tools/src/bar.rs`, `stored_text`), the world's FBS firings by heat beside the real ones (`heat_text`) and head coaches forced out a season at every level (`forced_text`).
+- What is goodwill? Each head coach's bank with his program: a season above the bar adds how far above; one under it draws on the bank first; the bank keeps two thirds of itself a year (`bar::judged`, `KEEP`). It is booked with the season, on the coach the season is credited to (`Marked.coach`, `Marked.bank`), so a new coach starts empty, and so does one who left and came back.
+- What is heat? The shortfall under the bar the bank didn't cover (`Marked.heat`), the same for every coach at that program and bar.
+- What reads it? The reviews after the season: the college athletic director's (`staff::college_review`), the NFL owner's on Black Monday (`staff::nfl_firing`) and the high school principal's (`staff::hs_review`), through `staff/review.rs`. See "The firing read" below.
 
 ## What each season keeps
 
@@ -48,15 +51,28 @@ Each season (`book_level`):
 
 Booking a season again (a reload, the replay) takes the earlier booking off first (`Book::unbook`), so it is booked once.
 
+## The firing read (lane PB2)
+
+`world/staff/review.rs`. The review reads the season against the bar, then the boss's chance to make a change.
+
+1. **The season so far.** College reviews come the Sunday after rivalry week, before the bowls: the season's mark reads what it has reached by then, a bowl once it is eligible (six wins and no losing record, `reached_college_so_far`), on the ladder as it stood after last season (`worths_before`). The NFL reads Black Monday's: a winning season, the division and the playoff field. A high school's season is booked by the state finals, so its review on 20 January reads the booked mark.
+2. **The heat** at the program's bar before the season and his bank (`Book::standing`, `bar::judged`).
+3. **The read** (`Read::settle`): the heat, less 1.5 heat a share of the season won over the roster's expectation (`ROSTER`: a thin roster that wins lowers it, a stacked one that loses raises it), plus the boss's other reads kept in season shares at 4 heat a share (`SHARE_HEAT`: your boss's trust and goals, the public bar you set, the stories around him, a new NFL owner), plus the athletic director's read error (`ERROR_HEAT` 2 heat a share of his judgement's 0.02-0.1). Never under 0.
+4. **The chance** (`Read::chance`), a logistic on real FBS head coaches still in the job after the regular season, 2010-2025 (`data/real-world/coach_heat.json`, `fit_after_the_season`, from `scripts/coach_heat.py`): −2.976 (`INTERCEPT`), +1.992 × (1 − e^(−read / 0.4)) (`HEAT`, `HEAT_SCALE`), −2.728 in his first season and −1.247 in his second (`SEASON_1`, `SEASON_2`; a new NFL owner lifts them by his sweep, `fresh`), −1.702 × legacy (`LEGACY`: a national title here counts 2, a conference title 1, before this season, each fading 5% a year to half, capped at 2, over 2; the NFL counts Super Bowl titles 2 and appearances 1, high schools state titles 2), −0.859 for a regular-season win over a team in the AP poll the week of the game (`BEAT_RANKED`), +0.201 for two or more ranked losses and no ranked win (`RANKED_LOSSES`), −0.451 for winning the rivalry game (the last one played) and −0.024 for losing it (`RIVAL_WON`, `RIVAL_LOST`), and progress in seasons 1-3 at weights 1, 2/3 and 1/3: −0.326 × his win share's gain over last season (held to 0.3, over 0.3; `PROGRESS`) and −0.6 × the mean of what else a boss sees (`PROGRESS_SEEN`: the margin a game against last season's over 10 points, close losses against blowouts, his classes against the three before him and the roster against the one he inherited).
+5. **The boss.** College: × the athletic director's hurry (`hot_seat::ad_hurry`), × 1.3 for a new athletic director in his first three seasons who didn't hire him (`NEW_AD`), × the level (FBS 1, FCS 0.79, smaller colleges 1.15, sized on a world so each level keeps its old rate against the FBS: the smaller colleges' bars carry less heat; `level_share`), × the buyout factor (as before), at most 0.85, none while still playing for a title. NFL: the fit shifted by +0.75 (`NFL_SHIFT`), × the owner's hurry, at most 0.9. High school: the fit shifted by +1.0 (`HS_SHIFT`), at most 0.85, none after a state title.
+6. The prove-it year, the for-cause review, an expiring deal not renewed (now from a read of 0.12, `EXPIRED_READ`) and a kept coach's seat carried into next season (`hot_seat::carry`) work as before.
+
+Real FBS head coaches after the regular season (`coach_heat.json`, third season on, all forced out, in season included): 4.3% at no heat, 16% at 0-0.5, 27% at 0.5-1, 28% at 1-1.5 and 1.5-2. A coach whose bank covered part of a shortfall of 1 or more: 5%; with an empty bank 36%. Heat 1 or more with a national title or two conference titles here 11%, none 39%. Seasons 1-3 at heat 0.5 or more: 0 of 47 improving by 0.15 were forced out, 14.5% of the rest.
+
 ## What it does not read yet
 
-- No firing, review, goal, press line, donor or recruit reads the bar or its marks (PB2-PB5).
-- Coaches' goodwill banks are not kept (PB2). `bar_check`'s own replay keeps one to size them.
-- The big games (record against ranked teams and the rival) are PB2's.
+- No goal, press line, donor or recruit reads the bar, its marks or the heat (PB3); the in-season hot seat still reads the season's pace on its own (PB4); coordinators are still judged on the team's record (PB5).
+- Progress doesn't read who stayed (his starters and young players who didn't enter the portal) or his young players' growth against their age group; the roster against the one he inherited stands in for growth.
 
 ## Where the knobs are
 
-- `world/bar.rs`: `UP` 0.4, `DOWN` 0.2, `MEANS` 0.1, `OPEN_SEASONS` 10, `PEER_SEASONS` 5, `MIN_GAMES` 6, `NAME_SPREAD` 0.08, `MONEY_SPREAD` 0.3, `HS_MONEY_SPREAD` 0.1, `OTHER_CONFERENCE` 0.25 (all proposed, not confirmed).
+- `world/bar.rs`: `UP` 0.4, `DOWN` 0.2, `MEANS` 0.1, `OPEN_SEASONS` 10, `PEER_SEASONS` 5, `MIN_GAMES` 6, `NAME_SPREAD` 0.08, `MONEY_SPREAD` 0.3, `HS_MONEY_SPREAD` 0.1, `OTHER_CONFERENCE` 0.25, `KEEP` 2/3 (all proposed, not confirmed).
+- `world/staff/review.rs`: the fit's `INTERCEPT`, `HEAT`, `HEAT_SCALE`, `SEASON_1`, `SEASON_2`, `LEGACY`, `BEAT_RANKED`, `RANKED_LOSSES`, `RIVAL_LOST`, `RIVAL_WON`, `PROGRESS` (from `coach_heat.json`); `PROGRESS_SEEN` −0.6, `ROSTER` 1.5, `SHARE_HEAT` 4, `ERROR_HEAT` 2, `EXPIRED_READ` 0.12, `LEGACY_FADE` 0.95, `LEGACY_FLOOR` 0.5, `NFL_SHIFT` 0.75, `HS_SHIFT` 1, `FCS_SHARE` 0.79, `LOWER_SHARE` 1.15, `NEW_AD` 1.3 (proposed, not confirmed).
 
 ## Related pages
 

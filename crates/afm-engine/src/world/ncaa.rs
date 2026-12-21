@@ -48,26 +48,54 @@ pub fn service_academy(prog: &Program) -> bool {
 pub const SERVICE_YEARS: u8 = 5;
 
 /// How much of the road to the pros an academy graduate good enough to
-/// play keeps under the rule of the day, 0-1, for a recruit who would
-/// arrive in `season` (he decides on the rule he knows that winter).
-/// Through the class of 2019 he served two years of active duty first
-/// (the 2005 rule; the 2016 exception for one graduate was taken back in
-/// 2017). The November 2019 presidential memorandum let him defer his
-/// service to play, for the classes arriving 2020 to 2022, until the
-/// FY2023 defense act (December 2022) put the two years back. The FY2025
-/// act (December 2024) lets each academy send up to three a year straight
-/// to the Selected Reserve, and the FY2026 act (December 2025) up to five,
-/// so the good ones go on but owe the reserve years after. Sizes proposed,
-/// not confirmed.
+/// play keeps, 0-1, for a recruit who would arrive in `season`. He decides
+/// on the rule he knows that winter: the draft's own rule (`service_wait`)
+/// for the draft whose rule stood on his signing day (`known_draft`). Each
+/// active year he would serve first costs him a share of the road
+/// ([`DOOR_KEEP`]), and where the defense acts open places to the Selected
+/// Reserve he counts on one by how many there are ([`RESERVE_DOUBT`]). A
+/// man who goes straight on still owes his service when his career ends,
+/// so even an open door keeps only [`DOOR_OPEN`]. Sizes proposed, not
+/// confirmed.
 pub fn pro_door(season: i32) -> f64 {
-    match season {
-        s if s <= 2019 => 0.35,
-        2020..=2022 => 0.85,
-        2023 | 2024 => 0.35,
-        2025 => 0.7,
-        _ => 0.75,
+    let draft = known_draft(season);
+    let door = |years: u8| DOOR_OPEN * DOOR_KEEP.powi(i32::from(years));
+    let shut = door(service_wait(draft, usize::MAX));
+    match reserve_places(draft) {
+        Some(n) => {
+            let place = f64::from(n) / (f64::from(n) + RESERVE_DOUBT);
+            place * door(service_wait(draft, 0)) + (1.0 - place) * shut
+        }
+        None => shut,
     }
 }
+
+/// The draft whose rule stood on the signing day of the class arriving in
+/// `season`: that spring's own, since each change but two was written
+/// before its class signed (the November 2019 memorandum, the FY2023,
+/// FY2025 and FY2026 defense acts each in December). The May 2016 policy
+/// came after the class of 2016 signed, and its April 2017 rescission
+/// after the class of 2017 did, so each of those classes knew the year
+/// before's rule.
+pub fn known_draft(season: i32) -> i32 {
+    match season {
+        2016 | 2017 => season - 1,
+        _ => season,
+    }
+}
+
+/// The share of the road to the pros a graduate who goes straight on
+/// keeps ([`pro_door`]): his service waits, but is still owed when his
+/// career ends.
+const DOOR_OPEN: f64 = 0.85;
+/// The share of the road each year of active duty served first leaves
+/// him: two years leave about 0.35 of it, five years under a tenth.
+const DOOR_KEEP: f64 = 0.64;
+/// How far a recruit trusts a reserve place to come to him: with `n`
+/// places an academy a year he counts on one at n / (n + this), since
+/// each is "up to" and his service's Secretary approves it man by man
+/// (three places about 0.7, five about 0.8).
+const RESERVE_DOUBT: f64 = 1.3;
 
 /// Years of active duty an academy graduate who goes to the pros serves
 /// first, by the rule of his draft year, when no straight place to the

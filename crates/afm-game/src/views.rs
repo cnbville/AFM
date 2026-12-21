@@ -611,11 +611,9 @@ pub(crate) fn reader_key(w: &World) -> u64 {
 pub(crate) fn class_text(w: &World, p: &Person) -> String {
     match p.stage {
         Stage::HighSchool | Stage::PrepSchool => {
-            // The football year turns after the Super Bowl, the school year
-            // in August: until then this year's graduating class are the seniors.
-            let seniors = if w.today < w.dates.hs_school_start { w.year } else { w.year + 1 };
-            let grade = 12 - (p.class_of - seniors).clamp(0, 3);
-            match grade {
+            // The grade moves up the day after his state's last day of
+            // school (`hs_year::seniors`), not with the football year.
+            match afm_engine::world::hs_year::grade(w, p) {
                 12 => "Sr".into(),
                 11 => "Jr".into(),
                 10 => "So".into(),
@@ -623,8 +621,11 @@ pub(crate) fn class_text(w: &World, p: &Person) -> String {
             }
         }
         Stage::College | Stage::Declared => {
-            let c = ["Fr", "So", "Jr", "Sr", "Sr"][(p.college_seasons as usize).min(4)];
-            if p.redshirt_used { format!("RS {c}") } else { c.to_string() }
+            // His year in school, one back with a redshirt
+            // (`eligibility::class_now`), not the seasons he has used.
+            let (y, rs) = afm_engine::world::eligibility::class_now(w, p);
+            let c = ["Fr", "So", "Jr", "Sr", "Sr"][y as usize];
+            if rs { format!("RS {c}") } else { c.to_string() }
         }
         Stage::Pro => {
             let y = p.pro.as_ref().map_or(0, |c| c.accrued);
@@ -787,6 +788,12 @@ pub(crate) fn role_words(r: PlayingTime) -> &'static str {
         PlayingTime::PracticeSquad => "Practice squad",
         PlayingTime::Unsigned => "Unsigned",
     }
+}
+
+/// A season row's role in words: high school has no redshirt, so a
+/// Redshirt there is a transfer's year sat out.
+pub(crate) fn row_role(h: &afm_engine::player::SeasonRecord) -> &'static str {
+    if h.level == Level::HS && h.playing_time == PlayingTime::Redshirt { "Sat out" } else { role_words(h.playing_time) }
 }
 
 pub(crate) fn person_index(w: &World, id: u32) -> Option<usize> {
@@ -2886,7 +2893,7 @@ pub fn player(w: &World, id: u32) -> Result<Value, String> {
                 "age": h.age,
                 "level": level_words(h.level),
                 "pos": h.position.name(),
-                "role": role_words(h.playing_time),
+                "role": row_role(h),
                 "missed": h.games_missed,
                 "team": team,
                 "events": h.events.iter().map(|e| e.name()).collect::<Vec<_>>(),

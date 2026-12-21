@@ -68,14 +68,15 @@ fn why_key(why: u8) -> &'static str {
 fn class_words(w: &World, k: usize) -> String {
     let p = &w.people[k];
     match p.stage {
-        Stage::HighSchool | Stage::PrepSchool => match p.class_of - w.dates.season {
-            ..=1 => format!("Senior, class of {}", p.class_of),
-            2 => format!("Junior, class of {}", p.class_of),
-            3 => format!("Sophomore, class of {}", p.class_of),
+        Stage::HighSchool | Stage::PrepSchool => match afm_engine::world::hs_year::grade(w, p) {
+            12 => format!("Senior, class of {}", p.class_of),
+            11 => format!("Junior, class of {}", p.class_of),
+            10 => format!("Sophomore, class of {}", p.class_of),
             _ => format!("Freshman, class of {}", p.class_of),
         },
         Stage::College => {
-            let y = ["Freshman", "Sophomore", "Junior", "Senior", "Fifth-year"][(p.college_seasons as usize).min(4)];
+            let y = ["Freshman", "Sophomore", "Junior", "Senior", "Fifth-year"]
+                [afm_engine::world::eligibility::class_now(w, p).0 as usize];
             format!("{y} in college")
         }
         Stage::Declared => "Declared for the draft".into(),

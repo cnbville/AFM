@@ -52,9 +52,9 @@ pub(super) fn letters(pen: &mut Pen, from: Date, to: Date) {
             ),
             0 => "Our staff's estimate is that the class has no place left. Your staff takes no commitment past the class, so each yes waits and his offer stands.".to_string(),
             l => format!(
-                "Our staff's estimate is {l} {} left, and the men above them on your board take {}. Your staff takes no commitment past the class, so each yes waits and his offer stands.",
+                "Our staff's estimate is {l} {} left in the class, but none at {}: the commitments you hold there fill our plan at the position. An offer holds no place; a commitment does. Your staff takes no commitment past the plan, so each yes waits and his offer stands.",
                 if l == 1 { "place" } else { "places" },
-                if l == 1 { "it" } else { "them" }
+                if n == 1 { "his position" } else { "their positions" }
             ),
         });
         // What took the places: the latest lines up to this day, newest first.
@@ -77,7 +77,7 @@ pub(super) fn letters(pen: &mut Pen, from: Date, to: Date) {
             m.body.extend(took);
         }
         m.body.push(
-            "What you can do: [[s:recruit_board|open your board]] and pull an offer above him or move him up, free a place on the roster with a cut, or wait for a man above him to sign elsewhere. The estimate moves as men decide to leave."
+            "What you can do: [[s:recruit_board|open your board]] and tell a commitment there is no place by pulling his offer, free a place on the roster with a cut, or wait for a commitment to leave. The estimate moves as men decide to leave. When a place opens, your board's order decides who takes it."
                 .to_string(),
         );
         m.keys |= RECRUITING;

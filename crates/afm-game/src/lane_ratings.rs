@@ -110,9 +110,10 @@ pub(crate) fn pos_words(p: Position) -> (&'static str, &'static str) {
     }
 }
 
-/// A graduating class in words this school year: "seniors", "juniors".
-fn grade_words(w: &World, class_of: i32) -> String {
-    let seniors = if w.today < w.dates.hs_school_start { w.year } else { w.year + 1 };
+/// A graduating class in words this school year in a state (none: across
+/// the country): "seniors", "juniors".
+fn grade_words(w: &World, class_of: i32, state: Option<usize>) -> String {
+    let seniors = afm_engine::world::hs_year::seniors(w, state);
     match class_of - seniors {
         0 => "seniors".into(),
         1 => "juniors".into(),
@@ -130,7 +131,7 @@ pub(crate) fn pool_words(w: &World, pool: Pool, school: Option<usize>) -> String
         Pool::College(1) => "FCS".into(),
         Pool::College(_) => "small-college".into(),
         Pool::Hs { state, class, grade } => {
-            let g = grade_words(w, grade);
+            let g = grade_words(w, grade, state);
             match (state, class, school) {
                 (Some(s), Some(_), Some(h)) => {
                     format!("{} {} {g}", views::state_name(&w.states[s].code), views::hs_class(w, h))
@@ -687,7 +688,9 @@ fn evidence(w: &World, m: &Member) -> Vec<Value> {
                     p.name,
                     afm_engine::text::lower(views::role_words(x.2)),
                     x.1,
-                    afm_engine::text::lower(p.last_role.map_or("—", views::role_words))
+                    afm_engine::text::lower(
+                        afm_engine::world::eligibility::label_role(w, p).map_or("—", views::role_words)
+                    )
                 )
             })
             .collect();
@@ -823,7 +826,7 @@ fn ratings_page(w: &World, m: &Member) -> Value {
                 "from": mid(then),
                 "to": mid(now),
                 "then": afm_engine::text::lower(views::role_words(role)),
-                "now": afm_engine::text::lower(p.last_role.map_or("—", views::role_words)),
+                "now": afm_engine::text::lower(afm_engine::world::eligibility::label_role(w, p).map_or("—", views::role_words)),
                 "year": year,
             }))
         })

@@ -813,9 +813,8 @@ pub fn your_school(w: &World) -> Option<usize> {
 }
 
 /// His grade, 9-12, today.
-pub fn grade(w: &World, class_of: i32) -> u32 {
-    let seniors = if w.today < w.dates.hs_school_start { w.year } else { w.year + 1 };
-    (12 - (class_of - seniors).clamp(0, 3)) as u32
+pub fn grade(w: &World, p: &crate::world::Person) -> u32 {
+    crate::world::hs_year::grade(w, p)
 }
 
 /// Which teams a school fields (proposed, not confirmed: JV from about 450
@@ -862,7 +861,7 @@ pub fn staff_squads(w: &World, h: usize) -> Vec<(usize, Squad)> {
         .map(|(k, &i)| {
             let p = &w.people[i];
             let need = crate::game::roster::starters(p.player.position).max(1);
-            let up = match grade(w, p.class_of) {
+            let up = match grade(w, p) {
                 12 => true,
                 11 => rank[k] < 3 * need,
                 10 => rank[k] < 2 * need,
@@ -870,7 +869,7 @@ pub fn staff_squads(w: &World, h: usize) -> Vec<(usize, Squad)> {
             };
             let squad = if up {
                 Squad::Varsity
-            } else if fr && grade(w, p.class_of) == 9 {
+            } else if fr && grade(w, p) == 9 {
                 Squad::Freshman
             } else if jv {
                 Squad::Jv
@@ -890,7 +889,7 @@ pub fn staff_squads(w: &World, h: usize) -> Vec<(usize, Squad)> {
                 break;
             }
             let p = &w.people[out[k].0];
-            if grade(w, p.class_of) < 12 && rank[k] >= crate::game::roster::starters(p.player.position) {
+            if grade(w, p) < 12 && rank[k] >= crate::game::roster::starters(p.player.position) {
                 out[k].1 = Squad::Jv;
                 extra -= 1;
             }
@@ -972,7 +971,7 @@ pub fn set_squad(w: &mut World, id: u32, to: Squad) -> Result<String, String> {
     let i =
         super::index_of(w, id).filter(|i| w.high_schools[h].roster.contains(i)).ok_or("He isn't on your roster.")?;
     let p = &w.people[i];
-    let g = grade(w, p.class_of);
+    let g = grade(w, p);
     let (jv, fr) = fields(w, h);
     let name = p.name.clone();
     match to {
@@ -1210,12 +1209,11 @@ fn ready_to_move_up(w: &mut World, h: usize, d: Date) {
         v.sort_by(|a, b| b.total_cmp(a));
         let bar = v.get(need - 1).copied().unwrap_or(f64::MIN);
         if staff_read(w, i) >= bar {
-            let to =
-                if now == Squad::Freshman && fields(w, h).0 && grade(w, w.people[i].class_of) == 9 && v.len() >= need {
-                    Squad::Jv
-                } else {
-                    Squad::Varsity
-                };
+            let to = if now == Squad::Freshman && fields(w, h).0 && grade(w, &w.people[i]) == 9 && v.len() >= need {
+                Squad::Jv
+            } else {
+                Squad::Varsity
+            };
             let why = format!(
                 "{} games on the {} tape: he is as good as the {} in the varsity's two-deep at {}.",
                 l.games,
@@ -1285,7 +1283,7 @@ fn call_ups(w: &mut World, d: Date) {
     let sq = squads(w);
     let mut jv: Vec<(f64, usize)> = sq
         .iter()
-        .filter(|x| x.1 == Squad::Jv && grade(w, w.people[x.0].class_of) >= 10)
+        .filter(|x| x.1 == Squad::Jv && grade(w, &w.people[x.0]) >= 10)
         .filter(|x| {
             w.front_office.owner(Duty::Squads) == Owner::You
                 || !w.front_office.school.mine.contains(&w.people[x.0].player.id)

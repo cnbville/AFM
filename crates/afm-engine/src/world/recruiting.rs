@@ -4517,9 +4517,9 @@ pub(crate) fn early_offers(w: &mut World, d: Date, class_of: i32, most: f64, sca
         let new: Vec<usize> = fits.iter().take(want - have).map(|f| f.1).collect();
         let Some(&top) = new.first() else { continue };
         let (name, pos, age) = (p.name.clone(), p.player.position, p.row_age());
-        // His grade in the school year the day falls in (it ends in May).
-        let school_year_end = d.year() + (d.month() >= 8) as i32;
-        let grade = match class_of - school_year_end {
+        // His grade on the day, by his state's school year.
+        let state = w.high_schools.get(p.hs).map(|s| w.states[s.state].code.as_str());
+        let grade = match class_of - crate::calendar::anchors::hs_seniors(d, state) {
             2.. => "sophomore",
             1 => "junior",
             _ => "senior",
@@ -8309,6 +8309,16 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 let good = r.film >= all_mean_sd.0 + 2.2 * all_mean_sd.1;
                 if good && p.bg.gpa < 2.3 && p.rng.chance(0.25 + 0.4 * p.bg.money) {
                     p.stage = Stage::PrepSchool;
+                    // A prep school isn't a college, so his five-year clock
+                    // waits for his first college fall (Bylaw 12.8.1), as
+                    // `Roads::away_years` says; from 2026-27 the age-based
+                    // clock starts in the academic year after his 19th
+                    // birthday if that comes first.
+                    let fall = crate::calendar::Date::ymd(sign_year, 8, 31);
+                    let age_clock = sign_year >= super::eligibility::FIVE_IN_FIVE_FROM && p.age_on(fall) >= 19;
+                    if !age_clock {
+                        p.roads.away_years = p.roads.away_years.saturating_add(1);
+                    }
                     p.bg.gpa = clamp(p.bg.gpa + p.rng.range(0.1, 0.6), 0.0, 4.0);
                     let age = p.row_age();
                     p.note(match &fell_through {
@@ -8397,12 +8407,18 @@ fn signed_paid(w: &World) -> Vec<u16> {
 }
 
 /// Signees arrive on campus (T3): January enrollees for the spring semester
-/// and spring practice, everyone else for summer school in June.
-pub(crate) fn enroll(w: &mut World, early: bool) {
+/// and spring practice, everyone else for summer school in June. A senior
+/// still in school waits for his state's last day (`hs_year::school_out`):
+/// he stays on his high school's roster until then, and the day after it
+/// (`clock::late_enroll_day`) he comes. Returns how many came.
+pub(crate) fn enroll(w: &mut World, early: bool) -> u32 {
     let mut n = 0;
     for i in 0..w.people.len() {
         let Some(s) = w.people[i].cal.signed else { continue };
         if early && !s.early_enrollee {
+            continue;
+        }
+        if !early && !super::hs_year::school_out(w, &w.people[i]) {
             continue;
         }
         let name = w.program_name(s.program).to_string();
@@ -8431,6 +8447,9 @@ pub(crate) fn enroll(w: &mut World, early: bool) {
     }
     if early {
         w.log.early_enrollees += n;
+    }
+    if n == 0 && !early {
+        return 0;
     }
     w.rebuild_rosters();
     // Your signees start on what they signed for (every NIL dollar is yours).
@@ -8495,6 +8514,7 @@ pub(crate) fn enroll(w: &mut World, early: bool) {
             }
         }
     }
+    n
 }
 
 // --- The transfer portal (T3) ---------------------------------------------------------
