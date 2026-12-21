@@ -8,6 +8,24 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1131 (21 Dec, shipped): size the two-high lean against a burner on real charting (PR #1304), send safeties and corners on blitzes as real coordinators do (PR #1311), make high school passes reach real depth (PR #1318)
+**TLDR:** 3 changes ship together. Defenses respect a speedy receiver the way real ones do: a little more two-deep help, not a whole new game plan. Defensive coordinators now send safeties and nickel corners on blitzes as often as real NFL staffs, not only linebackers. Plus 1 more below.
+- Size the two-high lean against a burner on real charting (PR #1304): Defenses respect a speedy receiver the way real ones do: a little more two-deep help, not a whole new game plan.
+- A team with a burner no longer pushes every defense into two deep safeties snap after snap. (PR #1304)
+- Your own slow corners draw a small, real-sized lean to two-high, not a big one. (PR #1304)
+- Coverage mixes against fast receivers now match real charting. (PR #1304)
+- Send safeties and corners on blitzes as real coordinators do (PR #1311): Defensive coordinators now send safeties and nickel corners on blitzes as often as real NFL staffs, not only linebackers.
+- Safeties blitz about three times as often as before, at the real NFL rate. (PR #1311)
+- Simulated pressures sometimes send a back off the nickel or a safety instead of a linebacker. (PR #1311)
+- Linebackers blitz a little less, so the total number of blitzers stays the same. (PR #1311)
+- Safeties' and corners' sack and pressure lines look more like real ones. (PR #1311)
+- Make high school passes reach real depth (PR #1318): High school quarterbacks now take real shots down the field, and defenders read throws at their own level's speed.
+- High school defenders no longer break on the ball like NFL defenders, so passers see the windows that are really there. (PR #1318)
+- A deep throw always gets enough on it to reach the receiver. (PR #1318)
+- High school passing gains a little more a throw and completes a little less, closer to real varsity games. (PR #1318)
+- College and pro passing barely change. (PR #1318)
+- Look at: the coverage calls against your fastest receiver in a game's play log. (PR #1304) a strong safety's pressures and sacks over a season. (PR #1311) a high school game's deep shots and its passing line. (PR #1318)
+
 ## 0.2.1128 (21 Dec, shipped): fast slow screens: read the people through a small scan table (PR #1317)
 **TLDR:** Home, the recruiting desks, the cap board, Find and squad needs open much faster, most of all on Macs with 8 GB of memory.
 - These screens no longer read every person in the world to answer one question. (PR #1317)
