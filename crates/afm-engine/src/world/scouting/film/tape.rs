@@ -2076,7 +2076,10 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             if r.pbu == Some(me) || r.interceptor == Some(me) || r.separation < 0.7 {
                 v.push(ContestedCatch);
             }
-            if r.tackled_by().contains(&me) {
+            // His try at the catch, made or missed: the fight reads his
+            // tackling and his lower body either way (`Sim`'s fight and the
+            // broken tackle), as on every other job.
+            if tackle_try {
                 v.extend([Tackling, LowerBody]);
             } else if broke {
                 v.push(Tackling);
