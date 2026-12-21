@@ -3661,6 +3661,20 @@
   "title": "ab_check: size NFL body leans on drafted men at the same slot",
   "tldr": ""
  },
+ "1317": {
+  "auto": false,
+  "bullets": [
+   "These screens no longer read every person in the world to answer one question.",
+   "The legacy strip, cap board and squad needs read about a tenth of what they did.",
+   "Home, the recruiting board, the portal desk and Find read about half.",
+   "Every number on every screen is the same as before."
+  ],
+  "h": "bc8487a194db",
+  "look": "Home and the recruiting board after a Continue.",
+  "players": true,
+  "title": "Fast slow screens: read the people through a small scan table",
+  "tldr": "Home, the recruiting desks, the cap board, Find and squad needs open much faster, most of all on Macs with 8 GB of memory."
+ },
  "318": {
   "auto": true,
   "bullets": [],

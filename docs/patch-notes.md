@@ -8,6 +8,14 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1128 (21 Dec, shipped): fast slow screens: read the people through a small scan table (PR #1317)
+**TLDR:** Home, the recruiting desks, the cap board, Find and squad needs open much faster, most of all on Macs with 8 GB of memory.
+- These screens no longer read every person in the world to answer one question. (PR #1317)
+- The legacy strip, cap board and squad needs read about a tenth of what they did. (PR #1317)
+- Home, the recruiting board, the portal desk and Find read about half. (PR #1317)
+- Every number on every screen is the same as before. (PR #1317)
+- Look at: Home and the recruiting board after a Continue. (PR #1317)
+
 ## 0.2.1127 (21 Dec, shipped): give the losing-room lift only to a new coach (PR #1303), count late-arriving freshmen on campus the day they arrive (PR #1309), stop heavy edges losing pressures (PR #1274)
 **TLDR:** 3 changes ship together. A room that just lost wants change. A new coach's fire about hating losing lifts it; the coach who went 2-10 gets less patience for the same speech. Seniors from states where school runs late now show up on your Calendar and tryout room on the day they really arrive. Plus 1 more below.
 - Give the losing-room lift only to a new coach (PR #1303): A room that just lost wants change. A new coach's fire about hating losing lifts it; the coach who went 2-10 gets less patience for the same speech.
