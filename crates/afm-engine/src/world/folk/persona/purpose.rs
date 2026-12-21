@@ -305,6 +305,16 @@ pub fn recast(w: &World, room: &Room, words: &str, mut r: Reading) -> Reading {
             h.how = How::Respected;
         }
     }
+    // A joke at nobody's expense or the coach's own, owning it and an
+    // apology are about the coach: whatever aim the ear heard, none of it
+    // goes at the listener, so the delivery runs no harm path (the ear's
+    // purpose, item 16: "I know I'm not much to look at" read as aimed at
+    // the man stung the linebackers).
+    if matches!(p, Purpose::Joke | Purpose::OwnIt | Purpose::Apologize)
+        && let Some(m) = r.manner.as_mut()
+    {
+        m.aim = m.aim.min(super::manner::AIM[1].1);
+    }
     match p {
         // A question in a rally or a dare wants no answer (item 5: "do you
         // want to feel like last November again?").

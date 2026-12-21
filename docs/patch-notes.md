@@ -8,6 +8,68 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1084 (21 Dec, shipped): let family and recruit asks be answered from Asking for you (PR #1245), make editor changes reach the game at once (PR #1252), one number helper for the game's own text (PR #1244)
+**TLDR:** 3 changes ship together. Families and recruits who ask for you can now be answered right from Asking for you, and they notice if you leave them hanging. Edits in the player editor now show everywhere the moment you save them. Plus 1 more below.
+- Let family and recruit asks be answered from Asking for you (PR #1245): Families and recruits who ask for you can now be answered right from Asking for you, and they notice if you leave them hanging.
+- A family asking about their son's playing time gets a "Call his family back" button. (PR #1245)
+- A recruit who calls about a rival's offer gets "Call him back" or "Write to him". (PR #1245)
+- If you let either wait a week without a call, their trust in you drops a little, just like your own players. (PR #1245)
+- A call that already rang can be taken straight from the card. (PR #1245)
+- Make editor changes reach the game at once (PR #1252): Edits in the player editor now show everywhere the moment you save them.
+- His overall and every skill read move as soon as you save an edit, a padlock or an Undo. (PR #1252)
+- The Worth tab, the squad boards and the five-season forecast read the edited player straight away. (PR #1252)
+- No need to play a day for the game to notice. (PR #1252)
+- One number helper for the game's own text (PR #1244): Money and counts read the same everywhere: a contract in your mail now looks exactly like it does on the cap sheet.
+- Mail, news and notes write money the way the screens do: "$8,500", "$450K", "$12.5M". (PR #1244)
+- No more "$1.25M" next to "$1.3M" for the same deal, and no more "$5K" where the screens show "$5,000". (PR #1244)
+- People in talks still say money in words, at the same sizes: "$450,000", "$12.5 million". (PR #1244)
+- Offers and fines in a talk are said to the dollar. (PR #1244)
+- Look at: Inbox, Asking for you. (PR #1245) edit a player's skills, then open his Overview and Worth tabs. (PR #1252) a free-agent signing in your news and the same player's cap row. (PR #1244)
+- Docs and tooling merged too, no game change: Ear purpose spec: the ear hears what a line is for (PR #1255); Research: what PFF data could do for AFM, and what its terms allow (PR #1257); Program's bar PB0: the bar_check measure (PR #1248).
+
+## 0.2.1081 (21 Dec, shipped): give AI summer interims the athletic director's keep call (PR #1237), stop weight punishing the pass rush (PR #1238), urgent asks stop Continue, and leaving someone waiting costs his trust (PR #1240), and 6 more
+**TLDR:** 9 changes ship together. Other schools' interim head coaches now get a real shot at the job, just like yours: the athletic director weighs their season before looking outside. Big, strong pass rushers now get home like real ones do. A heavy bull-rushing end walks the tackle back into the quarterback instead of stalling outside. Plus 7 more below.
+- Give AI summer interims the athletic director's keep call (PR #1237): Other schools' interim head coaches now get a real shot at the job, just like yours: the athletic director weighs their season before looking outside.
+- When a coach leaves a school over the summer, the interim who coaches that season can now win the job on his results. (PR #1237)
+- A season well past what the roster should have won makes keeping him likely. A big program still reaches for a bigger name. (PR #1237)
+- The news says when a school removes the interim tag, and when it passes on its interim. (PR #1237)
+- Stop weight punishing the pass rush (PR #1238): Big, strong pass rushers now get home like real ones do. A heavy bull-rushing end walks the tackle back into the quarterback instead of stalling outside.
+- Heavier defensive ends no longer lose most of their sacks just for their weight. (PR #1238)
+- A won bull rush off the edge now drives the tackle into the pocket. (PR #1238)
+- Heavier defensive tackles lose pressures at about the real rate, not twice it. (PR #1238)
+- Urgent asks stop Continue, and leaving someone waiting costs his trust (PR #1240): When someone needs you now, the game stops and waits for you. Leave a player who asked for you to your staff and he notices.
+- A player who wants a trade, asks about his future or has trouble at home now stops Continue with a meeting in your office. (PR #1240)
+- A recruit close to deciding with a rival pushing hard calls you, and an agent with another club's offer on the clock calls too. (PR #1240)
+- Sending someone else, or letting the day end, costs a little of his trust, and his row says so before you choose. (PR #1240)
+- A player who wants to talk about his snaps or his contract notices if a week goes by with no talk. (PR #1240)
+- Teams go by their real letters on every screen (PR #1242): Teams now wear their real letters everywhere, so Ohio State, Oklahoma State and Oregon State no longer all read "OSU".
+- Every college in the four NCAA divisions shows the letters ESPN uses, and no two share them. (PR #1242)
+- NFL clubs show the league's own letters, old homes too, like St. Louis and Oakland. (PR #1242)
+- CFL and UFL clubs show their real letters, like Winnipeg and Birmingham. (PR #1242)
+- One number helper for the screens (PR #1241): Numbers and money now read the same on every screen, whatever your Mac's number format.
+- Counts always read "1,250", never "1.250" on one screen and "1,250" on the next. (PR #1241)
+- Money has one short form everywhere: "$8,500", "$450K", "$12.5M", "$1.25B". (PR #1241)
+- Budgets and accounts to the dollar read "$1,250,000". (PR #1241)
+- Followers read "45K" and "1.2M" on every page. (PR #1241)
+- Compare heavy corners with real like for like (PR #1243): no summary in the PR
+- Free a last-season senior's NIL room from July 1 (PR #1246): From July 1, a player going into his last college season no longer ties up next year's NIL money, so it's free for recruits and transfers right away.
+- A senior in his final season shows "Off the payroll" from July 2, not from fall camp. (PR #1246)
+- His deal no longer counts against next year's budget in those summer weeks. (PR #1246)
+- You can't promise next year's school pay to a man who won't be there for it. (PR #1246)
+- Make recruits weigh the service years after an academy (PR #1230): Recruits now weigh the five years of service that Army, Navy and Air Force ask after graduation, so the academies land the boys who want that life, not the blue chips with NFL dreams.
+- A kid who is drawn to serve leans toward the academies; most kids see the service as a cost. (PR #1230)
+- The better a recruit's pro chances, the more the service years weigh on him, and less in years when the rules let academy graduates go pro right away. (PR #1230)
+- The service years show up in a recruit's reasons under coaching and development. (PR #1230)
+- Cut a player's NIL quietly, told when the season is over (PR #1249): You can now cut a player's NIL deal quietly: the money is yours to spend on recruits today, and he hears about it when your season is over, before the portal opens.
+- A new "Cut quietly" button on the NIL desk sets his deal for next July, $0 unless you type a number. (PR #1249)
+- His position coach tells him the day after your last game, never later than a week before the winter window, or you can tell him yourself in a meeting. (PR #1249)
+- Until then he still thinks he makes his old deal, so his mood and his portal thinking don't move early. (PR #1249)
+- Your staff who know might let it slip. If they do, he hears early and trusts you a little less. (PR #1249)
+- You can take the plan off until he's told, as long as the money is still on the books. (PR #1249)
+- Move the QB arm strength study to Codex Researches/QB/Armstrength.md
+- Look at: the coaching news in late November and early December. (PR #1237) your heaviest defensive end's pressures and sacks over a few games. (PR #1238) the Inbox's Asking for you, then press Continue with an urgent one waiting. (PR #1240)
+- Docs and tooling merged too, no game change: Agreed list: Go to chips follow your seat built (PR #1239); Research QB arm strength, medium accuracy and raw prospects in AFM; Check heavier college edges' sack finish (PR #1251).
+
 ## 0.2.1072 (20 Dec, shipped): go to chips follow your seat (PR #1234)
 **TLDR:** The "Go to" links under each screen's title now only offer screens your job actually has.
 - An NFL club, a college, a high school and a club in another league each see only their own screens in the Go to line. (PR #1234)

@@ -120,6 +120,21 @@ fn noticed(w: &World, id: u32) -> Value {
     Value::Array(v)
 }
 
+/// "rising junior, class of 2028": his grade by his state's school year,
+/// "rising" between its last day of school and the first day of fall.
+fn year_words(w: &World, i: usize) -> String {
+    use afm_engine::world::hs_year;
+    let p = &w.people[i];
+    let state = hs_year::state_of(w, p);
+    let left = p.class_of - hs_year::seniors(w, state);
+    if !(0..4).contains(&left) {
+        return format!("class of {}", p.class_of);
+    }
+    let name = ["senior", "junior", "sophomore", "freshman"][left as usize];
+    let rising = if hs_year::summer(w, state) { "rising " } else { "" };
+    format!("{rising}{name}, class of {}", p.class_of)
+}
+
 fn kid(w: &World, i: usize) -> Value {
     let p = &w.people[i];
     json!({
@@ -127,6 +142,7 @@ fn kid(w: &World, i: usize) -> Value {
         "name": p.name,
         "pos": p.player.position.name(),
         "class_of": p.class_of,
+        "year_words": year_words(w, i),
         "school": w.school_name(p.hs),
         "school_id": p.hs,
         "state": p.home_state,

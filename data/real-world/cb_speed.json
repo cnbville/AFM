@@ -1,0 +1,211 @@
+{
+ "source": "nflverse play-by-play and participation 2018-2025 (regular season dropbacks), PFR advanced defense, nflverse combine and players",
+ "made_by": "data/real-world/scripts/cb_speed_real.py",
+ "use": "a corner's forty in coverage counting the throws he takes away (docs/value-vs-real.md, 'A corner's speed'); real numbers to check the engine, never in-game tuning",
+ "sample": {
+  "corner_seasons": 503,
+  "players": 162,
+  "min_dropbacks": 300,
+  "dropbacks_on_field": 240109
+ },
+ "means": {
+  "targets_a_dropback": 0.1534,
+  "yards_a_target_corners": 7.307,
+  "yards_a_target_league": 7.406,
+  "corner_dropbacks_a_team_game_per_man": 28.08
+ },
+ "slopes_per_0.1s_slower": {
+  "tgt_per_db": {
+   "raw": {
+    "b": -0.00154,
+    "lo": -0.00552,
+    "hi": 0.00245,
+    "n": 503,
+    "mean": 0.15339
+   },
+   "held": {
+    "b": -0.00246,
+    "lo": -0.00678,
+    "hi": 0.00187,
+    "n": 503,
+    "mean": 0.15339
+   }
+  },
+  "yds_per_db": {
+   "raw": {
+    "b": 0.00036,
+    "lo": -0.02981,
+    "hi": 0.03054,
+    "n": 503,
+    "mean": 1.12078
+   },
+   "held": {
+    "b": -0.01378,
+    "lo": -0.05114,
+    "hi": 0.02357,
+    "n": 503,
+    "mean": 1.12078
+   }
+  },
+  "yds_per_tgt": {
+   "raw": {
+    "b": 0.07066,
+    "lo": -0.04523,
+    "hi": 0.18656,
+    "n": 499,
+    "mean": 7.3041
+   },
+   "held": {
+    "b": 0.01937,
+    "lo": -0.12035,
+    "hi": 0.1591,
+    "n": 499,
+    "mean": 7.3041
+   }
+  },
+  "cmp_per_tgt": {
+   "raw": {
+    "b": 0.01117,
+    "lo": 0.00321,
+    "hi": 0.01912,
+    "n": 499,
+    "mean": 0.60476
+   },
+   "held": {
+    "b": 0.00521,
+    "lo": -0.00342,
+    "hi": 0.01383,
+    "n": 499,
+    "mean": 0.60476
+   }
+  },
+  "yac_per_cmp": {
+   "raw": {
+    "b": 0.14618,
+    "lo": 0.04029,
+    "hi": 0.25208,
+    "n": 496,
+    "mean": 4.27113
+   },
+   "held": {
+    "b": 0.14587,
+    "lo": 0.01641,
+    "hi": 0.27534,
+    "n": 496,
+    "mean": 4.27113
+   }
+  },
+  "dadot_": {
+   "raw": {
+    "b": -0.40021,
+    "lo": -0.60506,
+    "hi": -0.19536,
+    "n": 499,
+    "mean": 10.3773
+   },
+   "held": {
+    "b": -0.3411,
+    "lo": -0.58419,
+    "hi": -0.09802,
+    "n": 499,
+    "mean": 10.3773
+   }
+  },
+  "tgt_per_db__2023_on_man_held": {
+   "b": -0.00782,
+   "lo": -0.01698,
+   "hi": 0.00135,
+   "n": 185,
+   "mean": 0.14825
+  },
+  "yds_per_db__2023_on_man_held": {
+   "b": -0.06152,
+   "lo": -0.14734,
+   "hi": 0.0243,
+   "n": 185,
+   "mean": 1.07748
+  }
+ },
+ "team_yards_a_dropback_per_0.1s_slower": {
+  "throw_gone": -0.01378,
+  "throw_elsewhere": 0.00322
+ },
+ "shell_by_fastest_receiver": {
+  "dropbacks": 57749,
+  "two_high_share": 0.399,
+  "per_0.1s_slower_fastest_receiver": {
+   "defense_season_held": {
+    "b": -0.00801,
+    "lo": -0.01632,
+    "hi": 0.0003
+   },
+   "defense_and_offense_season_held": {
+    "b": -0.00683,
+    "lo": -0.01513,
+    "hi": 0.00147
+   }
+  },
+  "by_forty": [
+   {
+    "forty": "4.2-4.33",
+    "dropbacks": 4179,
+    "two_high": 0.4226
+   },
+   {
+    "forty": "4.33-4.4",
+    "dropbacks": 22753,
+    "two_high": 0.4007
+   },
+   {
+    "forty": "4.4-4.47",
+    "dropbacks": 17185,
+    "two_high": 0.3878
+   },
+   {
+    "forty": "4.47-4.8",
+    "dropbacks": 13632,
+    "two_high": 0.4032
+   }
+  ]
+ },
+ "cushion_by_receiver_forty": {
+  "receiver_seasons": 567,
+  "by_forty": [
+   {
+    "forty": "4.2-4.35",
+    "seasons": 64,
+    "cushion": 5.951,
+    "separation": 2.888
+   },
+   {
+    "forty": "4.35-4.42",
+    "seasons": 96,
+    "cushion": 6.244,
+    "separation": 2.892
+   },
+   {
+    "forty": "4.42-4.5",
+    "seasons": 175,
+    "cushion": 6.023,
+    "separation": 2.874
+   },
+   {
+    "forty": "4.5-4.58",
+    "seasons": 143,
+    "cushion": 5.846,
+    "separation": 2.823
+   },
+   {
+    "forty": "4.58-4.8",
+    "seasons": 89,
+    "cushion": 6.061,
+    "separation": 2.912
+   }
+  ]
+ },
+ "notes": [
+  "Slopes are per +0.1 s of forty (slower). 'held' holds the draft slot and the season.",
+  "PFR's coverage target is the charter's call on who was responsible; zone targets are shared out the same way.",
+  "No alignment in the free files: slot and outside corners are pooled."
+ ]
+}

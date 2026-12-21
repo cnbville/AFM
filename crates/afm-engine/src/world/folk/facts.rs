@@ -506,7 +506,7 @@ pub fn class_words(w: &World, i: usize) -> String {
         // that graduates next spring (Cain 2026-11-22: a senior on a call
         // in November said "I'm a junior").
         _ => {
-            let g = crate::world::front_office::school::grade(w, p.class_of);
+            let g = crate::world::front_office::school::grade(w, p);
             match g {
                 9 => "freshman".into(),
                 10 => "sophomore".into(),
@@ -534,7 +534,7 @@ pub fn leaving(w: &World, i: usize) -> bool {
             .pro
             .as_ref()
             .is_some_and(|c| c.contract.as_ref().is_none_or(|k| k.years.last().is_none_or(|y| y.year <= w.year))),
-        _ => crate::world::front_office::school::grade(w, p.class_of) == 12,
+        _ => crate::world::front_office::school::grade(w, p) == 12,
     }
 }
 

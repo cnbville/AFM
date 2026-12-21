@@ -2248,6 +2248,13 @@ fn finish_state(w: &mut World, s: usize, d: Date) {
         }
         if let Some(c) = school.coach {
             let stage = w.high_schools[h].prestige;
+            // An in-season firing's interim takes only his own games: the
+            // man he replaced was credited with his the day he went
+            // (`staff::midseason::hs_week`).
+            let t = match w.high_schools[h].fired_interim {
+                Some(f) if f.coach == c && f.season == year => super::staff::interim::own_games(&t, f),
+                _ => t.clone(),
+            };
             let coach = &mut w.coaches[c];
             coach.wins += t.wins;
             coach.losses += t.losses;
@@ -2974,6 +2981,37 @@ fn state_all_stars(w: &mut World, d: Date) {
         let text = format!("{} states hold their high school all-star games.", states_played.len());
         w.calendar.post(Event::new(d, Level::HighSchool, Kind::Game, Loudness::Small, text));
     }
+}
+
+/// The class that are seniors today in a state (none: the country's
+/// middle day): the grades move up the day after the state's last day of
+/// school (`anchors::hs_year_end`). Every screen and talk reads a high
+/// schooler's grade here.
+pub fn seniors(w: &World, state: Option<usize>) -> i32 {
+    crate::calendar::anchors::hs_seniors(w.today, state.and_then(|s| w.states.get(s)).map(|s| s.code.as_str()))
+}
+
+/// The state a high schooler's school is in.
+pub fn state_of(w: &World, p: &super::Person) -> Option<usize> {
+    w.high_schools.get(p.hs).map(|s| s.state)
+}
+
+/// His grade today, 9 to 12, by his school's state.
+pub fn grade(w: &World, p: &super::Person) -> u32 {
+    grade_of(w, p.class_of, state_of(w, p))
+}
+
+/// A class's grade today in a state, 9 to 12.
+pub fn grade_of(w: &World, class_of: i32, state: Option<usize>) -> u32 {
+    (12 - (class_of - seniors(w, state)).clamp(0, 3)) as u32
+}
+
+/// Whether a state's school year is out for the summer today: after its
+/// last day and before its school starts, when the grades are rising ones.
+pub fn summer(w: &World, state: Option<usize>) -> bool {
+    let code = state.and_then(|s| w.states.get(s)).map(|s| s.code.as_str());
+    let end = crate::calendar::anchors::hs_year_end(code, w.today.year());
+    w.today > end && w.today < w.dates.hs_school_start
 }
 
 /// The day a year's new class joins the high school rosters: the school

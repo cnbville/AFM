@@ -235,6 +235,11 @@ fn script(facet: &str) -> &'static str {
         "andreas" | "andreas_fbs" => {
             "I say, quality determines if you play, not age. If you play well camp, you will get a chance|Sounds to me like you're lacking trust that Andreas is ready. I'm promising you a far shot, but you're unranked, i'm the only FBS school that's promising him a spot. I want him at our school but i'm not going to make promises i can't keep|If you rather have your son play for an FCS team instead of an FBS team where's he promised a real change. That's fine by me"
         }
+        // Cain's two lines to Myshawn Brown's father, who called about
+        // Coach Hall leaving the staff, word for word (2026-12-20).
+        "coach_left" => {
+            "Grit, the squad went 2-10 but i saw a drive and willingness. And when you see that grit, you just know this is a town and a city worth fighting for|I'm changing the schemes into becoming the most physical sides of the ball. Offense will morph into a pro-style west-coast and defense will run a 4-3, man zone press."
+        }
         // You are the high school coach: the college coach called you.
         "hs_call" => {
             "Hey Coach, good to hear from you. He'll qualify, his grades are fine.|He's a great kid. Shows up early, takes coaching, never a problem.|What's your staff thinking about him?|Thanks for calling, let me know if you need anything else."
@@ -496,6 +501,10 @@ fn open(facet: &str) -> Option<(Game, u32)> {
         }
         "andreas" | "andreas_fbs" => {
             let (g, _, sid, ..) = rt::andreas(&format!("replay-{facet}"), facet == "andreas_fbs");
+            Some((g, sid))
+        }
+        "coach_left" => {
+            let (g, _, sid, _) = super::call_about_tests::coach_left("replay-coach-left");
             Some((g, sid))
         }
         "hs_call" => {
@@ -868,6 +877,7 @@ const FACETS: &[&str] = &[
     "wright",
     "andreas",
     "andreas_fbs",
+    "coach_left",
     "hs_call",
     "sanders",
     "lampkins",
