@@ -786,13 +786,13 @@ fn play_games(w: &mut World, date: Date, now: impl Fn(&Game) -> bool) {
         }
         idx.retain(|&x| x != k);
     }
-    // A program with no players yet (the spin-up before history) plays no games.
+    // A program that can't dress a team in the spin-up plays no games.
     let empty: Vec<usize> = idx
         .iter()
         .copied()
         .filter(|&k| {
             let g = &w.college.as_ref().unwrap().games[k];
-            w.programs[g.home].roster.len() < 22 || w.programs[g.away].roster.len() < 22
+            sits_out(w, g.home) || sits_out(w, g.away)
         })
         .collect();
     for &k in &empty {
@@ -1698,15 +1698,23 @@ pub(crate) fn day_stakes(w: &mut World, date: Date) {
     let idx: Vec<usize> = (0..cs.games.len())
         .filter(|&k| {
             let g = &cs.games[k];
-            g.date == date
-                && g.played.is_none()
-                && w.programs[g.home].roster.len() >= 22
-                && w.programs[g.away].roster.len() >= 22
+            g.date == date && g.played.is_none() && !sits_out(w, g.home) && !sits_out(w, g.away)
         })
         .collect();
     if !idx.is_empty() {
         stakes_for_day(w, &idx);
     }
+}
+
+/// A program that plays none of its games today: one that can't dress a
+/// team (22 men) in the spin-up before recorded history, while every
+/// roster is still filling. Once history is recorded every scheduled game
+/// is played: a program short of men, as most lower-division programs are
+/// in a small world (its other men aren't drawn), plays on the stand-in with
+/// its missing starters at its division's typical starter
+/// (`season::college_results`).
+pub(crate) fn sits_out(w: &World, p: usize) -> bool {
+    !w.recording && w.programs[p].roster.len() < season::DRESS
 }
 
 fn stakes_for_day(w: &mut World, idx: &[usize]) {
@@ -4521,6 +4529,15 @@ pub(crate) fn lean_checkpoint(w: &mut World, check: LeanCheck) {
                 if div == Division::JUCO {
                     return;
                 }
+                // A cadet starting his third year owes his service
+                // (`ncaa::service_owed`): no window can take him, so the
+                // portal is off his mind and last year's lean goes.
+                if super::ncaa::service_owed(&programs[c], p, year) {
+                    if p.cal.lean != 0.0 {
+                        p.cal.lean = 0.0;
+                    }
+                    return;
+                }
                 // A starter has a small lean of his own (part B 8), about a
                 // third of a rotation player's, so a coaching change, a
                 // missed bowl or a blue-chip signed at his spot can move him.
@@ -5293,6 +5310,50 @@ mod tests {
             assert!((9..=16).contains(&h) && h + a == 33, "{h} hosts {a}");
             assert!(g.site.is_none(), "on campus");
             assert_eq!(g.kind, GameKind::Playoff(1));
+        }
+    }
+
+    /// A program short of a team plays its games once history is recorded,
+    /// its missing starters at its division's typical starter (a small
+    /// world's lower divisions); in the spin-up it sits, as every roster is
+    /// still filling. A division with no full team reads its own men.
+    #[test]
+    fn a_thin_program_plays_once_history_is_recorded() {
+        let mut w = crate::tests::legacy::seat("college");
+        w.add_class_aged(19);
+        let men: Vec<usize> = (0..w.people.len())
+            .filter(|&i| w.people[i].stage == Stage::HighSchool && !w.people[i].player.position.is_specialist())
+            .collect();
+        let mut men = men.into_iter();
+        let fcs: Vec<usize> = w.programs.iter().filter(|p| p.division == Division::FCS).map(|p| p.id).collect();
+        let d3 = w.programs.iter().position(|p| p.division == Division::D3).unwrap();
+        for p in w.programs.iter_mut().filter(|p| matches!(p.division, Division::FCS | Division::D3)) {
+            p.roster.clear();
+        }
+        let (full, thin, empty) = ([fcs[0], fcs[1]], fcs[2], fcs[3]);
+        for (p, n) in [(full[0], 22), (full[1], 22), (thin, 5), (d3, 4)] {
+            for i in men.by_ref().take(n) {
+                let q = &mut w.people[i];
+                (q.stage, q.college, q.last_role) = (Stage::College, Some(p), Some(PlayingTime::Starter));
+                w.programs[p].roster.push(i);
+            }
+        }
+        let own = |w: &World, p: usize| season::team_strength(&w.programs[p].roster, &w.people).0;
+        w.recording = false;
+        assert!(sits_out(&w, thin) && sits_out(&w, empty) && !sits_out(&w, full[0]), "the spin-up");
+        let before = season::college_results(&w);
+        w.recording = true;
+        assert!(!sits_out(&w, thin) && !sits_out(&w, empty) && !sits_out(&w, d3), "recorded history");
+        let after = season::college_results(&w);
+        // Before recording each reads its own starters (and the coach's
+        // game management, the same in both).
+        let typical = (own(&w, full[0]) + own(&w, full[1])) / 2.0;
+        let gm = |p: usize, mine: f64| before[p].strength - mine;
+        let filled = (5.0 * own(&w, thin) + 17.0 * typical) / 22.0;
+        assert!((after[thin].strength - gm(thin, own(&w, thin)) - filled).abs() < 1e-9);
+        assert!((after[empty].strength - gm(empty, 30.0) - typical).abs() < 1e-9);
+        for p in [full[0], full[1], d3] {
+            assert_eq!(after[p].strength, before[p].strength, "a full team, or no full team in its division");
         }
     }
 }

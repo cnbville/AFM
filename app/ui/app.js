@@ -367,7 +367,7 @@ function rrAttrs(ctx, lo, hi) {
 // ---------- the truth switch (sandbox) ----------
 // Cain, 2026-12-13: one switch turns every read of a player into the truth
 // and its confirmed limits, and back, with no lag. While the sandbox's
-// truth switch is lifted (S.status.truth), every range that knows whose it
+// truth switch is lifted (S.status.truth_switch), every range that knows whose it
 // is (ctx {p, k}) carries the truth beside the read: drawn at once when the
 // day's truth of him is kept here, else filled in a moment after the screen
 // draws (truthFill, one `sandbox_truth` call for every player on screen).
@@ -376,7 +376,7 @@ function rrAttrs(ctx, lo, hi) {
 // a swap (`truthSwap`) with its truth (`truth-on`) shows the truth in place
 // of the read. Whether it shows is kept on this computer (truthShown).
 const TRUTH = { day: null, of: new Map(), asking: new Set() };
-const truthOn = () => !!(S.status && S.status.truth);
+const truthOn = () => !!(S.status && S.status.truth_switch);
 let truthShown = (() => { try { return localStorage.getItem("afm.truth") === "1"; } catch { return false; } })();
 function truthPaint() {
   if (document.body) document.body.classList.toggle("truth", truthOn() && truthShown);
@@ -487,7 +487,7 @@ async function truthFlip() {
     if (!(await sure("See the truth?", "Every read of a player shows the truth: exact ratings, his ceilings and limits, his knacks, aptitude, bloom and grown size. It lifts the sandbox's See the truth switch, so this career is marked as a sandbox career, on its saves too, even after you turn it off. The world and the AI never see it.", "Show the truth"))) return;
     try {
       const r = await api("sandbox_switch", { key: "truth", on: true });
-      if (S.status) { S.status.sandbox = r.on; S.status.truth = r.truth; }
+      if (S.status) { S.status.sandbox = r.on; S.status.truth_switch = r.truth_switch; }
     } catch (e) { toast(e.message); return; }
     truthShown = true;
   } else truthShown = !truthShown;
@@ -731,7 +731,7 @@ function frame(content, crumb) {
   const next = st.next && st.next[0];
   return `<div class="frame">
     <aside class="side">
-      <div class="brand">${me ? mark(me) : '<span class="st-mark">AFM</span>'}<div><b>${esc(me ? me.name : "AFM")}</b><small>${esc(st.you ? "Coach " + st.you : "American Football Manager")}</small>${st.sandbox ? '<button class="st-pill gold sbx-badge" data-nav="settings" title="Sandbox mode is on: your own limits are lifted (Settings)">Sandbox</button>' : ""}${st.editor ? '<button class="st-pill gold sbx-badge" data-nav="settings" title="The in-game editor is on: players have an Editor tab (Settings)">Editor</button>' : ""}${st.truth ? truthToggle("side") : ""}</div></div>
+      <div class="brand">${me ? mark(me) : '<span class="st-mark">AFM</span>'}<div><b>${esc(me ? me.name : "AFM")}</b><small>${esc(st.you ? "Coach " + st.you : "American Football Manager")}</small>${st.sandbox ? '<button class="st-pill gold sbx-badge" data-nav="settings" title="Sandbox mode is on: your own limits are lifted (Settings)">Sandbox</button>' : ""}${st.editor ? '<button class="st-pill gold sbx-badge" data-nav="settings" title="The in-game editor is on: players have an Editor tab (Settings)">Editor</button>' : ""}${st.truth_switch ? truthToggle("side") : ""}</div></div>
       <nav class="navs">${navHtml()}</nav>
       <div class="autosave" id="autosave" aria-live="polite">${autosaveHtml()}</div>
       <div class="foot">

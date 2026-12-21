@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1131", date: "21 Dec", title: "Make high school passes reach real depth and 2 more",
+    notes: [
+      "Defenses respect a speedy receiver the way real ones do: a little more two-deep help, not a whole new game plan.",
+      "A team with a burner no longer pushes every defense into two deep safeties snap after snap.",
+      "Your own slow corners draw a small, real-sized lean to two-high, not a big one.",
+      "Coverage mixes against fast receivers now match real charting.",
+      "Defensive coordinators now send safeties and nickel corners on blitzes as often as real NFL staffs, not only linebackers.",
+      "Safeties blitz about three times as often as before, at the real NFL rate.",
+    ],
+  },
+  {
     v: "0.2.1128", date: "21 Dec", title: "Fast slow screens: read the people through a small scan table",
     notes: [
       "Home, the recruiting desks, the cap board, Find and squad needs open much faster, most of all on Macs with 8 GB of memory.",

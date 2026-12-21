@@ -219,12 +219,12 @@ mod tests {
         assert!(super::many(&w, &json!({ "ids": [id] })).as_object().unwrap().is_empty());
         let page = crate::lane_core::pages::profile(&w, id).unwrap();
         assert!(page["truth"].is_null(), "no truth on a normal career's page");
-        assert_eq!(crate::views::status(&w)["truth"], false);
+        assert_eq!(crate::views::status(&w)["truth_switch"], false);
 
         // Lifted: the career is a sandbox career and every read has its truth.
         w.set_sandbox_switch(Switch::Truth, true);
         assert!(w.career.as_ref().unwrap().sandbox.since.is_some(), "marked as a sandbox career");
-        assert_eq!(crate::views::status(&w)["truth"], true);
+        assert_eq!(crate::views::status(&w)["truth_switch"], true);
         let t = super::brief(&w, k);
         let pl = &w.people[k].player;
         assert!((t["ovr"].as_f64().unwrap() - pl.overall()).abs() <= 0.05, "{t}");

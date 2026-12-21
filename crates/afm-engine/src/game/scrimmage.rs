@@ -8132,12 +8132,13 @@ fn window(sim: &Sim, qb: usize, r: usize) -> (f64, V2, f64) {
         // a top speed his slowest drift (-2) can't beat, as in every play: a
         // negative or NaN flight, a top speed under -2 and a NaN bound all
         // fail the test, and he is worked out.
-        let most = a.vmax * (flight - tau) + pace * (a.vmax * tau).max(0.0);
-        let far = flight - tau >= 0.0 && a.vmax >= -2.0 && dist - most > w.min(8.0);
+        let (vmax, sprint) = read_pace(sim, d);
+        let most = vmax * (flight - tau) + pace * (vmax * tau).max(0.0);
+        let far = flight - tau >= 0.0 && vmax >= -2.0 && dist - most > w.min(8.0);
         if !far {
-            let v0 = clamp(a.vel.dot((p - a.pos).norm()), -2.0, a.vmax);
+            let v0 = clamp(a.vel.dot((p - a.pos).norm()), -2.0, vmax);
             let drift = v0 * (flight - tau).max(0.0);
-            let close = drift + pace * (a.vmax * tau - (a.vmax - v0) * a.tau * (1.0 - (-tau / a.tau).exp())).max(0.0);
+            let close = drift + pace * (vmax * tau - (vmax - v0) * sprint * (1.0 - (-tau / sprint).exp())).max(0.0);
             let gap = dist - close;
             w = w.min(gap);
         }
@@ -8163,6 +8164,29 @@ fn window(sim: &Sim, qb: usize, r: usize) -> (f64, V2, f64) {
         w = w.min(-3.0);
     }
     (w.min(8.0), p, flight)
+}
+
+/// The top speed and sprint time a passer reads a defender at in his
+/// window (`window`): the typical starter's at his position and level, as
+/// tired as he is. He sees where the man is, his leverage and how he is
+/// moving now, not how fast this corner can still close once the ball is
+/// up, so a defender's own speed shows at the catch point (`catch_point`),
+/// not in the throws he takes away. Real passers throw at faster corners as
+/// often as at slower ones (+0.0025 targets a dropback a 0.1 s of forty
+/// faster, 95% -0.0019 to +0.0068; nflverse 2018-25 participation,
+/// `data/real-world/cb_speed.json`), deeper and with less after the catch;
+/// reading his true closing speed, the engine's passers threw 9% less at a
+/// corner 0.2 s faster and 22% less deep (the corner speed lane,
+/// 2026-12-21; proposed, not confirmed).
+fn read_pace(sim: &Sim, d: usize) -> (f64, f64) {
+    let a = &sim.agents[d];
+    let pos = sim.player(d).position;
+    let ts = |x: Attr| super::synthetic::typical_starter(sim.level, pos, x);
+    let weight = super::synthetic::typical_body(sim.level, pos).1;
+    let forty =
+        5.56 - 0.0124 * (0.75 * ts(Attr::Speed) + 0.25 * ts(Attr::Acceleration)) + crate::body::forty_weight(weight);
+    let tau = crate::body::sprint_tau(ts(Attr::Acceleration), weight, 0.0, forty);
+    (crate::body::top_speed(forty, tau) * (1.0 - 0.08 * a.tired), tau * (1.0 + 0.1 * a.tired))
 }
 
 /// His highest reach at the catch point, inches off the ground (D1): his

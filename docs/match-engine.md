@@ -5909,6 +5909,46 @@ FBS (2,000 games, seed 1): wide receivers 3.37 to 3.26 yards apart, pass yards a
 **What is left.** Wide receivers are still about 0.35 yards too open (3.22 to 3.40 against 2.88), and short throws against Cover 3 and Cover 4 still run about 2 yards more open than against Cover 2. The corner reads the quick drop only once he has already bailed to 10 or 11 yards (11.7 deep at the release on quick outs), and the curl-flat still walls the deepest route in his area, so a sit or flat under him comes open. The spread stays too wide at the tight end too: more targets under a yard than real, while the mean is high. Tight ends gain 0.06 to 0.10 yards, since the curl-flat now plays wider of the seams and hooks they work.
 
 **What else it touches.** The same coverage plays at every level and in every league, so receivers', corners' and underneath defenders' lines move a little, CPOE and YAC over expected read the models fitted on the old separation, and the value tables measure again on their next nightly run.
+## The passer's window reads a typical defender's speed (a corner's speed, 2026-12-21)
+
+After the separation lane (above) a corner's Speed and Acceleration were still worth far more than real tracking allows, and his own targets fell with his speed, where real faster corners are thrown at as often (`data/real-world/cb_speed.json`: +0.0025 targets a dropback a 0.1 s of forty faster, 95% -0.0019 to +0.0068; deeper, +0.34 air yards a target, and 0.15 yards less after the catch).
+
+- **The cause.** The passer's window (`window`) worked out how much of the gap each defender could close in the ball's flight from that defender's own top speed and sprint. So he saw a fast corner's man as covered and a slow corner's man as open before the race was run, and threw away from the fast one: on twin games his targets fell 9% for 0.2 s of forty and his deep targets 22%, at the same separation, completion and yards a throw. Real passers read where a man is, his leverage and how he is moving, not his forty.
+- **The fix** (`game/scrimmage.rs`, `read_pace`). In the window each defender closes at the typical starter's top speed and sprint at his position and level, as tired as he is. His own speed still plays in full at the catch point (`catch_point`) and after it, so a fast corner wins his races there: in breakups, in the yards after the catch and in the tackle.
+
+**Results** (twins: the NFL typical team's first corner, Speed and Acceleration +8 against -8, about 0.2 s of forty, the same 20,000 games on seed 161; FBS 10,000 on seed 151; main a9ea1d0, then this lane; a game unless marked):
+
+| | before | this lane | real (for 0.2 s) |
+|---|---|---|---|
+| NFL points allowed | -0.81 (se 0.08) | -0.32 (0.08) | |
+| NFL dropbacks' EPA | -0.48 | -0.30 | |
+| NFL runs' EPA | -0.26 | -0.12 | |
+| NFL his targets | -0.29 of 3.2 | -0.05 | about none (+0.18, 95% -0.14 to +0.50) |
+| NFL his deep targets (20+ air yards) | -0.11 of 0.50 | -0.03 | |
+| NFL yards after the catch on his catches, a catch | -0.16 | -0.25 | -0.29 |
+| NFL yards a dropback he is on the field | -0.105 | -0.058 | +0.03 (-0.05 to +0.10) |
+| FBS points allowed | -0.44 (0.13) | -0.35 (0.13) | |
+| FBS his targets | -0.30 of 3.5 | -0.06 | |
+| FBS his air yards a target | -0.25 | +0.21 | deeper (+0.68 for the NFL) |
+
+So a corner 0.1 s faster is worth 0.16 points a game at the NFL (0.41 before; at most 0.04 counting yards a dropback in real play). In yards a dropback the engine now sits just past the edge of real's band (-0.058 against -0.047); the rest of the points are the extra sacks behind his coverage (+0.06 a game) and his run stops (his tackles +0.22 a game, runs' EPA -0.12), which real charting doesn't count.
+
+Leagues (`AFM_RECDIAG=1 match_check <level> <games> 1`, NFL 4,000, FBS 2,000, high school 1,000, before and after):
+
+| | before | this lane | real |
+|---|---|---|---|
+| NFL points a team game | 25.77 | 25.61 | 22.51 |
+| NFL pass yards | 223.9 | 222.1 | 218.6 |
+| NFL completion | 64.7% | 64.6% | 64.5% |
+| NFL interceptions | 0.711 | 0.714 | 0.756 |
+| NFL wide receivers' separation | 3.77 | 3.78 | 2.88 |
+| FBS points | 25.06 | 25.10 | 26.97 (cfbfastR) |
+| FBS pass yards | 211.4 | 209.0 | |
+| FBS interceptions | 0.657 | 0.682 | |
+| High school points | 22.40 | 22.61 | 25.9 (MaxPreps) |
+| High school pass yards | 118.4 | 119.1 | |
+
+**What is left.** The faster corner's defense still calls two-high less (-0.47 calls a game for 0.2 s, the shell lean at real's size, `SHELL_FEAR`), and in the engine its two-high shells give up more than its single-high ones, since the league plays too much two-high ("The two-high lean, sized on real" in `docs/trials/corner-speed-trace.md`). Sizes proposed, not confirmed.
 
 ## Getting out of the pocket (the escape lane, 2026-12-21)
 

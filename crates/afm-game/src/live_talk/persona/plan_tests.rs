@@ -156,3 +156,90 @@ fn a_role_said_inside_a_plan_is_the_plan() {
     let h = heard(&v);
     assert!(h.split("; ").any(|p| p.starts_with("a promise")), "{h}");
 }
+
+/// A start the ear hears beside a plan, said as how you see him and not as
+/// settled, is the plan (the gap "a plan and a promise heard on the same
+/// words": Cain's 1 January talk with Anthony Cox, "I saw you as my second
+/// running back this year and then a starter next year if you progress
+/// well", held him to a start). He keeps the whole ladder as what you told
+/// him; said as settled or as your word, the start is a promise.
+#[test]
+fn a_start_said_as_how_you_see_him_is_the_plan() {
+    let (mut g, f, him) = game("plan-holds-start", true);
+    let f = f.unwrap();
+    let id = talk(&mut g, him, "role");
+    let promises = g.world.as_ref().unwrap().folk.promises.len();
+    let mut plan = act("plan", "", "", "");
+    plan["words"] = "second running back this year".into();
+    let mut start = act("promise", "start", "", "");
+    start["when"] = "next_season".into();
+    start["value"] = "if you progress well".into();
+    start["words"] = "a starter next year".into();
+    let v = line(
+        &mut g,
+        &f,
+        id,
+        ear(vec![plan.clone(), start.clone()], vec![], false),
+        "You mean that, Coach?",
+        "Well we have to because it's obviously close to the portal and i saw you as my second running back \
+         this year and then a starter next year if you progress well.",
+    );
+    let h = heard(&v);
+    assert!(h.contains("a plan"), "{h}");
+    assert!(!h.split("; ").any(|p| p.starts_with("a promise")), "{h}");
+    assert_eq!(g.world.as_ref().unwrap().folk.promises.len(), promises, "nothing on his promise ledger");
+    let s = settled(&g, id);
+    assert!(
+        s.iter().any(|x| x.contains("second running back this year, then a starter next year")),
+        "he keeps the whole ladder: {s:?}"
+    );
+    // Said as settled, the start is a promise beside the plan.
+    let mut settled_start = start.clone();
+    settled_start["words"] = "you'll start next year".into();
+    let v = line(
+        &mut g,
+        &f,
+        id,
+        ear(vec![plan.clone(), settled_start], vec![], false),
+        "Good.",
+        "You're my second back this year, and you'll start next year if you progress well.",
+    );
+    assert!(heard(&v).split("; ").any(|p| p.starts_with("a promise")), "{}", heard(&v));
+}
+
+/// With no plan beside it, a commitment said as intention is still no
+/// promise: "I'm heavily considering playing you as a true freshman" is
+/// what you mean to do. A settled clause in the same line keeps its own
+/// promise (Cain's Emmanuel Wright call: "it'll not be to redshirt").
+#[test]
+fn intention_is_no_promise_and_a_settled_clause_is() {
+    use super::super::ear::intended;
+    let wright = "At QB, you'd face SEC talent every single week and i'm heavily considering to play you as a \
+                  true freshman. Ofcourse you'd still have to proof yourself but when you go our school, it'll \
+                  not be to redshirt.";
+    assert!(intended("play you as a true freshman", wright));
+    assert!(!intended("it'll not be to redshirt", wright));
+    assert!(!intended("no redshirt", wright), "a clause said as settled");
+    assert!(!intended("play you as a true freshman, no redshirt", wright), "drawn from a settled sentence too");
+    assert!(!intended("", wright), "a promise the game can't find stays the ear's");
+    assert!(!intended("you're my starter", "I see you as a leader. You're my starter."));
+
+    let (mut g, f, him) = game("intent-no-plan", true);
+    let f = f.unwrap();
+    let id = talk(&mut g, him, "role");
+    let promises = g.world.as_ref().unwrap().folk.promises.len();
+    let mut early = act("promise", "early_chance", "", "");
+    early["words"] = "play you as a true freshman".into();
+    let v = line(
+        &mut g,
+        &f,
+        id,
+        ear(vec![early], vec![], false),
+        "I'd like that.",
+        "I'm heavily considering playing you as a true freshman.",
+    );
+    let h = heard(&v);
+    assert!(h.contains("a plan") && !h.split("; ").any(|p| p.starts_with("a promise")), "{h}");
+    assert_eq!(g.world.as_ref().unwrap().folk.promises.len(), promises);
+    assert!(settled(&g, id).iter().any(|x| x.contains("his plan: play you as a true freshman")));
+}

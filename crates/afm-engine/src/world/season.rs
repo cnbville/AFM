@@ -966,9 +966,12 @@ pub(crate) fn project_notes(w: &mut World, news: Vec<(u32, crate::progression::N
 /// class gone after its first year, 20% after its second and few later,
 /// every reason in. Sizes proposed, not confirmed.
 pub(crate) fn academy_leave(p: &super::Person, season: i32) -> f64 {
+    // At this fall camp he starts his year `season - class_of + 1`; this
+    // camp, before his third year's classes, is the last day he may go
+    // owing nothing (`ncaa::service_owed`).
     let base = match season - p.class_of {
         1 => ACADEMY_LEAVE[0],
-        2 => ACADEMY_LEAVE[1],
+        y if y == super::ncaa::FREE_YEARS => ACADEMY_LEAVE[1],
         _ => return 0.0,
     };
     base * crate::rng::clamp(1.6 - 2.0 * super::recruiting::service_call(p), 0.2, 1.6)
@@ -1509,6 +1512,13 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
 /// slumps and breakouts included), its preseason strength, and its
 /// off-field incidents.
 pub(crate) fn team_strength(roster: &[usize], people: &[super::Person]) -> (f64, f64, u32) {
+    let (sum, pre, n, incidents) = starters(roster, people);
+    if n == 0.0 { (30.0, 30.0, incidents) } else { (sum / n, pre / n, incidents) }
+}
+
+/// A roster's starters as they play this season and as they started it,
+/// summed, with their count and the roster's off-field incidents.
+fn starters(roster: &[usize], people: &[super::Person]) -> (f64, f64, f64, u32) {
     let mut sum = 0.0;
     let mut pre = 0.0;
     let mut n = 0.0;
@@ -1529,17 +1539,44 @@ pub(crate) fn team_strength(roster: &[usize], people: &[super::Person]) -> (f64,
         sum += p.last_performance.get().unwrap_or(camp);
         n += 1.0;
     }
-    if n == 0.0 { (30.0, 30.0, incidents) } else { (sum / n, pre / n, incidents) }
+    (sum, pre, n, incidents)
 }
 
 /// Every program's season record so far, with its strength (game
 /// management turns talent into wins).
 pub(crate) fn college_results(w: &World) -> Vec<TeamResult> {
     let people = &w.people;
+    let lineups: Vec<(f64, f64, f64, u32)> = w.programs.par_iter().map(|p| starters(&p.roster, people)).collect();
+    // Each division's typical starter, as it plays and as it started, and
+    // how many starters its teams field, over the programs that dress a team.
+    let mut typical = [(0.0, 0.0, 0.0, 0.0); super::data::DIVISION_COUNT];
+    for (p, &(sum, pre, n, _)) in w.programs.iter().zip(&lineups) {
+        if n > 0.0 && p.roster.len() >= DRESS {
+            let t = &mut typical[p.division as usize];
+            *t = (t.0 + sum, t.1 + pre, t.2 + n, t.3 + 1.0);
+        }
+    }
     w.programs
-        .par_iter()
-        .map(|p| {
-            let (strength, preseason, incidents) = team_strength(&p.roster, people);
+        .iter()
+        .zip(&lineups)
+        .map(|(p, &(sum, pre, n, incidents))| {
+            let (strength, preseason) = match typical[p.division as usize] {
+                // A program short of a team once history is recorded still
+                // plays its games (`college::sits_out`): the starters it
+                // hasn't got stand in at its division's typical starter, as
+                // in a small world, whose sample leaves the lower levels'
+                // rosters thin (their other men aren't drawn), or a team
+                // short of men. Before recorded history such a program sits.
+                (all, all_pre, count, teams)
+                    if w.recording && p.roster.len() < DRESS && teams > 0.0 && n < count / teams =>
+                {
+                    let lineup = count / teams;
+                    let fill = lineup - n;
+                    ((sum + fill * all / count) / lineup, (pre + fill * all_pre / count) / lineup)
+                }
+                _ if n == 0.0 => (30.0, 30.0),
+                _ => (sum / n, pre / n),
+            };
             let gm = p.head_coach.map_or(0.0, |c| (w.coaches[c].ability().game_management - 10.0) * 0.12);
             TeamResult {
                 strength: strength + gm,
@@ -1551,6 +1588,9 @@ pub(crate) fn college_results(w: &World) -> Vec<TeamResult> {
         })
         .collect()
 }
+
+/// The men a college team needs to dress (22: one side of the ball each).
+pub(crate) const DRESS: usize = 22;
 
 /// Trial tooling: each FBS starting lineup by position, rated as `strength`
 /// rates it, with depth, experience, kicker and the coordinators' calling.
@@ -1603,10 +1643,15 @@ pub(crate) fn record_lineups(w: &mut World) {
     }
 }
 
-/// How much a gap in starters' average rating decides a college game. At 3.5,
-/// a team 5 points better wins about 4 in 5 (proposed, not confirmed; the
-/// match engine in section 3 replaces this stand-in).
-pub(crate) const COLLEGE_SPREAD: f64 = 3.5;
+/// How much a gap in starters' average rating decides a college game, on
+/// the stand-in (a world played without the match engine) and in the reads
+/// that weigh a game before it is played. At 2.5 a team 5 points better wins
+/// about 7 in 8. Sized on real FBS records (CFBD 2014-2023: teams' win shares
+/// spread 0.214 apart, 20.3% of seasons with 10 wins or more): at the old 3.5
+/// the seed 677 stand-in world's spread 0.196 with 13.4% at 10 wins, at 2.5
+/// 0.214 with 16.7%. The engine's own worlds sit at real (seeds 421, 431 and
+/// 451: 0.215-0.219, 18.6-19.4%). Proposed, not confirmed.
+pub(crate) const COLLEGE_SPREAD: f64 = 2.5;
 
 pub(crate) fn win_chance(a: f64, b: f64, spread: f64, home: f64) -> f64 {
     1.0 / (1.0 + (-(a - b + home) / spread).exp())

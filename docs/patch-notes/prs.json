@@ -3594,6 +3594,19 @@
   "title": "Give the losing-room lift only to a new coach",
   "tldr": "A room that just lost wants change. A new coach's fire about hating losing lifts it; the coach who went 2-10 gets less patience for the same speech."
  },
+ "1304": {
+  "auto": false,
+  "bullets": [
+   "A team with a burner no longer pushes every defense into two deep safeties snap after snap.",
+   "Your own slow corners draw a small, real-sized lean to two-high, not a big one.",
+   "Coverage mixes against fast receivers now match real charting."
+  ],
+  "h": "51d555efd6a0",
+  "look": "the coverage calls against your fastest receiver in a game's play log.",
+  "players": true,
+  "title": "Size the two-high lean against a burner on real charting",
+  "tldr": "Defenses respect a speedy receiver the way real ones do: a little more two-deep help, not a whole new game plan."
+ },
  "1305": {
   "auto": false,
   "bullets": [
@@ -3628,6 +3641,20 @@
   "players": true,
   "title": "Count late-arriving freshmen on campus the day they arrive",
   "tldr": "Seniors from states where school runs late now show up on your Calendar and tryout room on the day they really arrive."
+ },
+ "1311": {
+  "auto": false,
+  "bullets": [
+   "Safeties blitz about three times as often as before, at the real NFL rate.",
+   "Simulated pressures sometimes send a back off the nickel or a safety instead of a linebacker.",
+   "Linebackers blitz a little less, so the total number of blitzers stays the same.",
+   "Safeties' and corners' sack and pressure lines look more like real ones."
+  ],
+  "h": "421b75144a14",
+  "look": "a strong safety's pressures and sacks over a season.",
+  "players": true,
+  "title": "Send safeties and corners on blitzes as real coordinators do",
+  "tldr": "Defensive coordinators now send safeties and nickel corners on blitzes as often as real NFL staffs, not only linebackers."
  },
  "1313": {
   "auto": false,
@@ -3674,6 +3701,20 @@
   "players": true,
   "title": "Fast slow screens: read the people through a small scan table",
   "tldr": "Home, the recruiting desks, the cap board, Find and squad needs open much faster, most of all on Macs with 8 GB of memory."
+ },
+ "1318": {
+  "auto": false,
+  "bullets": [
+   "High school defenders no longer break on the ball like NFL defenders, so passers see the windows that are really there.",
+   "A deep throw always gets enough on it to reach the receiver.",
+   "High school passing gains a little more a throw and completes a little less, closer to real varsity games.",
+   "College and pro passing barely change."
+  ],
+  "h": "aee6a5f97fe2",
+  "look": "a high school game's deep shots and its passing line.",
+  "players": true,
+  "title": "Make high school passes reach real depth",
+  "tldr": "High school quarterbacks now take real shots down the field, and defenders read throws at their own level's speed."
  },
  "318": {
   "auto": true,

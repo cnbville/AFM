@@ -538,17 +538,17 @@ fn a_college_career_plays_through_its_first_games() {
                     && r["s"].as_str().is_some_and(|s| s.contains("transfer between schools"))),
             "{day}"
         );
-        let start = afm_engine::calendar::YearDates::new(year).hs_school_start;
-        let (_, m, d) = start.parts();
-        let day = ok(&mut g, "calendar_board", json!({ "day": format!("{year:04}-{m:02}-{d:02}") }));
-        assert!(
-            day["day"]["rows"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .any(|r| r["k"] == "n" && r["t"].as_str().is_some_and(|t| t.contains("grade moves up a year"))),
-            "{day}"
-        );
+        // Grades move up the day after your state's last day of school
+        // (`anchors::hs_year_end`, between mid-May and June), and that day
+        // says so.
+        let year_end = (0..60).map(|k| afm_engine::calendar::Date::ymd(year, 5, 10).add(k)).find(|d| {
+            let (_, m, dd) = d.parts();
+            let day = ok(&mut g, "calendar_board", json!({ "day": format!("{year:04}-{m:02}-{dd:02}") }));
+            day["day"]["rows"].as_array().unwrap().iter().any(|r| {
+                r["t"] == "Last day of school" && r["s"].as_str().is_some_and(|s| s.contains("grade moves up a year"))
+            })
+        });
+        assert!(year_end.is_some(), "the last day of school says every grade moves up");
     }
     let sched = ok(&mut g, "schedule", json!({}));
     assert!(sched["rows"].as_array().unwrap().iter().any(|x| x["result"]["us"].is_number()), "{sched}");
