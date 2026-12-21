@@ -216,6 +216,7 @@ mod roster_moves;
 mod rule_books;
 mod sandbox;
 mod save;
+mod scan;
 mod schedule;
 mod schedule_share;
 mod school_choice;

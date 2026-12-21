@@ -1008,7 +1008,11 @@ fn class_rank(w: &World, j: usize, sign_year: i32) -> (Option<u32>, usize) {
 pub(crate) fn class_ranks(w: &World, j: usize, sign_year: i32) -> (Option<u32>, usize, Option<u32>, usize) {
     let div = w.programs[j].division;
     let mut by: HashMap<usize, Vec<f64>> = HashMap::new();
-    for p in w.people.iter() {
+    let rows = w.people_where(|r| {
+        use afm_engine::world::scan::Row;
+        r.class_of == sign_year && !r.position.is_specialist() && (r.signed != Row::NONE || r.commit != Row::NONE)
+    });
+    for (_, p) in rows {
         if p.class_of != sign_year || p.player.position.is_specialist() {
             continue;
         }
@@ -1722,7 +1726,8 @@ fn portal(w: &World, j: usize, args: &Value) -> Reply {
     let coll_pot = if b.two_pots { b.collective } else { 0.0 };
     let mut entrants: Vec<(f64, Value)> = Vec::new();
     let mut in_portal = 0;
-    for p in w.people.iter() {
+    let movers = w.people_where(|r| r.stage == Stage::College && r.has(afm_engine::world::scan::Row::PORTAL));
+    for (_, p) in movers {
         let Some(e) = p.cal.portal else { continue };
         if p.stage != Stage::College || e.on_hold() {
             continue;
@@ -1818,7 +1823,11 @@ fn portal(w: &World, j: usize, args: &Value) -> Reply {
     });
     // Players elsewhere with whispers about them: a quiet word is possible.
     let mut whispers: Vec<(u8, Value)> = Vec::new();
-    for p in w.people.iter() {
+    let quiet = w.people_where(|r| {
+        use afm_engine::world::scan::Row;
+        r.stage == Stage::College && !r.has(Row::PORTAL) && r.has(Row::WHISPERED) && !Row::is(r.college, j)
+    });
+    for (_, p) in quiet {
         if p.stage != Stage::College || p.cal.portal.is_some() || !p.cal.whispered || p.college == Some(j) {
             continue;
         }

@@ -100,6 +100,7 @@ pub mod records;
 pub(crate) mod recruiting;
 pub mod road_marks;
 pub mod sandbox;
+pub mod scan;
 pub mod schedule;
 pub mod schedule_share;
 pub mod school_choice;
@@ -949,8 +950,9 @@ pub struct World {
     pub programs: Vec<Program>,
     pub coaches: Vec<Coach>,
     /// People, alumni and news are their own parts in a save (`save.rs`).
-    #[serde(serialize_with = "crate::save::in_parts")]
-    pub people: Vec<Person>,
+    /// Saved in its own parts (`scan::People` serializes through
+    /// `save::in_parts`), with its scan table beside it (`scan.rs`).
+    pub people: scan::People,
     #[serde(serialize_with = "crate::save::in_parts")]
     pub alumni: Vec<Alumnus>,
     #[serde(serialize_with = "crate::save::in_parts")]
@@ -1866,7 +1868,7 @@ impl World {
             high_schools,
             programs,
             coaches: Vec::new(),
-            people: Vec::new(),
+            people: Default::default(),
             alumni: Vec::new(),
             news: Vec::new(),
             signing_classes: Vec::new(),

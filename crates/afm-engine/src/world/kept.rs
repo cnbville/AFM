@@ -52,6 +52,7 @@ use crate::calendar::Date;
 
 use super::World;
 use super::desk::KEEP_DAYS;
+use super::scan::Row;
 
 /// Days kept before the oldest day the inbox writes about (its 30 days).
 const DAYS_MARGIN: i32 = 7;
@@ -306,7 +307,10 @@ impl World {
         let mut g = self.kept.pros.lock().unwrap_or_else(|e| e.into_inner());
         let v = g.get_or_insert_with(Pros::default);
         let n = self.people.len();
-        v.men.extend((v.seen..n).filter(|&i| self.people[i].pro.is_some()).map(|i| i as u32));
+        match self.scan_rows() {
+            Some(s) => v.men.extend((v.seen..n).filter(|&i| s.rows()[i].has(Row::PRO)).map(|i| i as u32)),
+            None => v.men.extend((v.seen..n).filter(|&i| self.people[i].pro.is_some()).map(|i| i as u32)),
+        }
         v.seen = n;
         v.men.sort_unstable();
         v.men.dedup();
@@ -338,15 +342,29 @@ impl World {
         if c.by_program.len() < room {
             c.by_program.resize_with(room, Vec::new);
         }
-        for i in c.seen..n {
-            let p = &self.people[i];
-            if p.stage == super::Stage::College
-                && let Some(j) = p.college
-            {
-                if c.by_program.len() <= j {
-                    c.by_program.resize_with(j + 1, Vec::new);
+        // The scan table's rows when walks read it: the same men, without
+        // reading each one (`world/scan.rs`).
+        let seen = c.seen;
+        let mut note = |i: usize, j: usize| {
+            if c.by_program.len() <= j {
+                c.by_program.resize_with(j + 1, Vec::new);
+            }
+            c.by_program[j].push(i as u32);
+        };
+        if let Some(s) = self.scan_rows() {
+            for (i, r) in s.rows().iter().enumerate().skip(seen) {
+                if r.stage == super::Stage::College && r.college != Row::NONE {
+                    note(i, usize::from(r.college));
                 }
-                c.by_program[j].push(i as u32);
+            }
+        } else {
+            for i in seen..n {
+                let p = &self.people[i];
+                if p.stage == super::Stage::College
+                    && let Some(j) = p.college
+                {
+                    note(i, j);
+                }
             }
         }
         c.seen = n;
@@ -373,12 +391,24 @@ impl World {
         let mut g = self.kept.signees.lock().unwrap_or_else(|e| e.into_inner());
         let v = g.get_or_insert_with(Signees::default);
         let n = self.people.len();
-        for (i, p) in self.people.iter().enumerate().skip(v.seen) {
-            if let Some(s) = p.cal.signed {
-                if v.by_program.len() <= s.program {
-                    v.by_program.resize_with(s.program + 1, Vec::new);
+        let seen = v.seen;
+        let mut note = |i: usize, j: usize| {
+            if v.by_program.len() <= j {
+                v.by_program.resize_with(j + 1, Vec::new);
+            }
+            v.by_program[j].push(i as u32);
+        };
+        if let Some(s) = self.scan_rows() {
+            for (i, r) in s.rows().iter().enumerate().skip(seen) {
+                if r.signed != Row::NONE {
+                    note(i, usize::from(r.signed));
                 }
-                v.by_program[s.program].push(i as u32);
+            }
+        } else {
+            for (i, p) in self.people.iter().enumerate().skip(seen) {
+                if let Some(s) = p.cal.signed {
+                    note(i, s.program);
+                }
             }
         }
         v.seen = n;
