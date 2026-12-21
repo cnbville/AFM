@@ -6843,7 +6843,11 @@ const EDGE_WIDE: f64 = 2.0;
 const BREAK_AT: f64 = 0.45;
 const BREAK_LEAN: f64 = 0.5;
 /// He breaks out only to a side where he gets outside the tackle box this
-/// long before the rush can get there, seconds.
+/// long before the rush can get there, seconds, and takes it over a move in
+/// the pocket when he gets there with more time to spare than the move's
+/// spot would leave him (`pocket_move`; the escape lane, 2026-12-21: 0.1 s
+/// and -0.1 s moved the passers out of the pocket by under half a point of
+/// the dropbacks, so it stays).
 const ESCAPE_MIN: f64 = 0.3;
 const ESCAPE_PACE: f64 = 0.95;
 const ESCAPE_TIME: f64 = 0.6;
@@ -6894,10 +6898,11 @@ fn rush_eta(r: &Rusher, p: V2) -> f64 {
 /// up under a man coming from outside or behind him (the edge's arc carries
 /// him past) and slides away from a man coming at him from in front (up the
 /// middle). When the rush would be on him at that spot as soon as he got
-/// there (`BREAK_AT`), he takes the other move; when it would be on him at
-/// both, he breaks out of the pocket to an open side (`ps.extend`), and with
-/// none open he sets up where he is. Returns the spot and his pace, or
-/// `None` to set up where he is.
+/// there (`BREAK_AT`), he takes the other move. He breaks out of the pocket
+/// to an open side (`ps.extend`) when getting outside it buys him more time
+/// than the move he would make, or when neither move buys him any; with no
+/// side open and no move he sets up where he is. Returns the spot and his
+/// pace, or `None` to set up where he is.
 fn pocket_move(
     sim: &mut Sim,
     ps: &mut Pass,
@@ -6962,19 +6967,18 @@ fn pocket_move(
             break;
         }
     }
-    let Some((p, kind)) = pick else {
-        // His throw under way (`commit`), he finishes it where he is
-        // (lane D2): he used to break out in the middle of it and let it go
-        // on the run with the man he fled at his back.
-        if ps.commit.is_some() {
-            return None;
-        }
-        // No spot in the pocket buys him time: out of it, away from the
-        // first man or the other way, to a side nobody shuts and where he
-        // gets outside the tackle box before the rush can get there
-        // (`ESCAPE_MIN`). Too late for that, he stays.
-        let fast = (sim.agents[qb].vmax * ESCAPE_PACE).max(1.0);
-        let mut out: Option<(f64, f64)> = None;
+    // His throw under way (`commit`), he finishes it where he is (lane D2):
+    // he used to break out in the middle of it and let it go on the run
+    // with the man he fled at his back.
+    if ps.commit.is_some() && pick.is_none() {
+        return None;
+    }
+    // The way out: away from the first man or the other way, to a side
+    // nobody shuts and where he gets outside the tackle box before the rush
+    // can get there (`ESCAPE_MIN`).
+    let fast = (sim.agents[qb].vmax * ESCAPE_PACE).max(1.0);
+    let mut out: Option<(f64, f64)> = None;
+    if ps.commit.is_none() {
         for side in [away, -away] {
             if free_near(sim, me, side) {
                 continue;
@@ -6985,17 +6989,28 @@ fn pocket_move(
                 out = Some((m, side));
             }
         }
-        if let Some((_, side)) = out {
-            ps.extend = Some((side, t));
-            ps.escape_until = t + ESCAPE_TIME;
-            ps.dodge = None;
-            ps.moves |= 2;
-            pocket_count(2);
-            eyes_roll(sim, ps, qb);
-        } else {
-            ps.dodge = None;
-            ps.eyes_down = false;
-        }
+    }
+    // He takes the way out when it buys him more time than the move in the
+    // pocket would, as well as when no move buys him any.
+    // It used to be only the last of these: he broke out once neither the
+    // step up nor the slide bought him time, and by then the rush had shut
+    // the way out, so on the NFL test league he was outside the pocket on
+    // 4.5% of dropbacks (real 18.8%, FTN 2023-25) and 43% of the sacks in
+    // the pocket under pressure came with both sides shut.
+    let out = out.filter(|o| pick.is_none_or(|(p, _)| o.0 > margin(p)));
+    if let Some((_, side)) = out {
+        ps.extend = Some((side, t));
+        ps.escape_until = t + ESCAPE_TIME;
+        ps.dodge = None;
+        ps.moves |= 2;
+        pocket_count(2);
+        eyes_roll(sim, ps, qb);
+        return None;
+    }
+    // No spot in the pocket buys him time and no side is open: he stays.
+    let Some((p, kind)) = pick else {
+        ps.dodge = None;
+        ps.eyes_down = false;
         return None;
     };
     if ps.dodge.is_none() {
@@ -7774,7 +7789,13 @@ fn quarterback(
     // used to run that readily 1.2 s after he broke out whatever was in
     // front of him, and at a third of it before.
     let leaves = (1.0 + 1.2 * sim.lean(qb, Tend::Scramble)).max(0.1);
-    let grass = ps.extend.is_some() && run_on(sim, qb);
+    // Open grass counts once he has got away (the escape lane, 2026-12-21):
+    // flat out in the burst his eyes are downfield and no man has had time
+    // to come open on the drill. It counted from the break-out, so once he
+    // broke out under the rush more often, 86% to 94% of his runs out of
+    // the pocket began within a second of it and he ran on 52% of his
+    // dropbacks out there (real 25.6%, FTN 2023-25).
+    let grass = ps.extend.is_some() && !bursting && run_on(sim, qb);
     let ready = ps.give_up || grass || ps.extend.is_some() && over_run && !urgent;
     let want_run = (over_run || pressure > 0.5 || grass)
         && lane

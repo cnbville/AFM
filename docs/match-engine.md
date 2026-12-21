@@ -5780,6 +5780,52 @@ A pressure-free pocket keeps its throwaways at about real: the new ones come wit
 **What is left.** Out of the pocket he throws it away on 13% to 15% of his throws (real 17.5%), but only 4% of the league's dropbacks get out of it (real 18.8%), so most of the throwaways still missing come with them (`GAPS.md`, "Few passers get out of the pocket"). In the pocket he is still sacked a little more than real once pressured, with the book's narrower pressure. High school points, already under real, fall 0.2 with the throwaways. The match engine test's bands hold (its NFL and FBS games). The value tables are measured again by the nightly check; the call table, the roster lean's weights and the fit scores are not rebuilt.
 
 **What else it touches.** The same passer runs at every level and in every league, so passers' sack lines and incompletions, the rushers' sack ladders and the linemen's sacks allowed move a little with it.
+## Getting out of the pocket (the escape lane, 2026-12-21)
+
+The ask: `GAPS.md`'s "Few passers get out of the pocket" (high), raised again by the throwaway lane: out of the pocket the NFL test league threw it away 0.09 times a team game (real 0.83), because few passers ever got there. Trace the cause and size the escapes, scrambles and rollouts against real. Measured with `match_check <level> <games> <seed>` and `AFM_GAPS=1` on main 616bd4c and on the lane, against nflverse's 2023-25 regular seasons with FTN's charting and Next Gen Stats' pressure (60,543 dropbacks). Every size is proposed, not confirmed.
+
+**The real shape** (FTN 2023-25; screens and RPOs apart): a passer is out of the pocket on 18.8% of dropbacks, 10.7% pressured (36% of the pressured dropbacks) and 8.1% not. Play action is out on 32.8% of its dropbacks (7.2% of all of them; 37.5% under center, 26.6% from the gun), a dropback with no fake on 15.9%. Out of the pocket he runs on 25.6% of them, is sacked on 8.7% and throws it away on 17.5% of his throws; with no pressure 34% of them are runs, with pressure 19.5%.
+
+**What was wrong** (a scratch trace of each pressured dropback's pocket, how it ended and why it didn't break out):
+- **The way out came last.** Under the rush he weighed the step up and the slide first and looked for a way out only once neither bought him time (`pocket_move`), and by then the rush had shut it: 60% of the sacks in the pocket under pressure had come to that point, and on 43% of them both sides were shut (a free man near, 42%, or no time to get outside the box, 47%). He was out of the pocket on 4.5% of dropbacks, 3.4% pressured (real 10.7%).
+- **The boot was a rare call.** It is one concept among the play-action calls and drew 6.5% of them (1.6% of dropbacks), where about a fifth of real play action is a boot or a naked roll ((0.328 - 0.159) / (1 - 0.159), play action's out-of-pocket share over a straight drop's).
+- **Open grass ended the escape at once.** Out of the pocket, open grass in front of him made him run three times as readily from the moment he broke out (`run_on`, `RUN_READY`), while his eyes were downfield in the burst and no man had come open on the drill. With the way out weighed earlier, 86% to 94% of his runs out of the pocket began within a second of the break-out, and he ran on 52% of his dropbacks out there (real 25.6%).
+
+**What changed** (`game/scrimmage.rs`, `pocket_move`, `quarterback`; `game/calling.rs`, `concept_weights`, `BOOT_CALL`):
+- He takes the way out when it leaves him more time to spare than the move in the pocket would, as well as when no move buys him any. The way out is the one he had (a side with no free man near where he gets outside the box 0.3 s before the rush, `ESCAPE_MIN`); 0.1 s and -0.1 s there moved the share out of the pocket by under half a point, so it stays. Not once his throw is under way.
+- Open grass counts for the run once the break-out's 0.6 s burst is done (`bursting`).
+- The boot's weight among the play-action calls is 3.5 times what it was (`BOOT_CALL`; the gun's half stays): it draws 19% of the NFL test league's play action.
+- `match_check` prints play action's and the straight drop's share out of the pocket against FTN's.
+
+**Results** (main 616bd4c, then the lane; real NFL 2023-25 unless marked):
+
+| | NFL seed 3, 2,000 games | NFL seed 1, 2,976 | real |
+|---|---|---|---|
+| out of the pocket, of dropbacks | 4.5%, 10.6% | 4.7%, 10.2% | 18.8% |
+| pressured and out of it | 3.4%, 7.7% | 3.5%, 7.6% | 10.7% |
+| pressured in the pocket | 20.9%, 18.2% | 20.5%, 17.9% | 19.3% |
+| pressured in the pocket, sacked | 30.5%, 33.0% | 30.4%, 32.7% | 25.7% |
+| play action out of the pocket | not read, 25.9% | not read, 25.3% | 32.8% |
+| no play action out of the pocket | not read, 7.6% | not read, 7.4% | 15.9% |
+| boots, of play action | 6.5%, 19.3% | 5.9%, 18.0% | about 20% |
+| out of the pocket: sacked, scrambled | 2.8%, 54.8%; 2.7%, 26.6% | 2.2%, 59.0%; 2.5%, 30.3% | 8.7%, 25.6% |
+| out of the pocket, EPA a dropback | 0.216, 0.284 | 0.287, 0.331 | 0.016 |
+| scrambles a team game | 0.90, 1.02 | 1.02, 1.13 | 1.95 |
+| throwaways a team game, in the pocket, out of it | 0.58, 0.09; 0.65, 0.25 | 0.59, 0.10; 0.67, 0.23 | 0.55, 0.83 |
+| sacks a team game | 2.31, 2.26 | 2.30, 2.23 | 2.41 |
+| sacks a pressure (the book's) | 0.262, 0.236 | 0.259, 0.235 | 0.283 (PFR) |
+| interceptions a team game | 0.690, 0.626 | 0.727, 0.685 | 0.756 |
+| yards an attempt | 7.67, 7.68 | 7.40, 7.42 | 7.05 |
+| points a team game | 26.09, 25.93 | 25.34, 25.72 | 22.51 |
+
+The other levels (2,000 games, seed 1; main, then the lane): FBS out of the pocket 4.8% to 9.8% of dropbacks, scrambling on 59% to 32% of them, scrambles 0.98 to 1.08 a team game (real about 2.7, no college charting), sacks 2.21 to 2.04 (cfbfastR 2.00) and points 25.78 to 25.90 (26.97); high school out of the pocket 5.4% to 9.9%, scrambling on 50% to 30% of them, scrambles 0.63 to 0.69, sacks 2.01 to 1.84 and points 23.16 to 23.10 (MaxPreps 25.9). The band test passes (NFL 26.61 points, CPOE +1.2; FBS 26.94, +1.0).
+
+**What is left.**
+- **The clean pocket left when the coverage holds.** Out of the pocket with no pressure is 8.1% of real dropbacks, a third of them runs, and the lane's passers get there on about 3% (most of them boots): he throws by a median 2.3 s (real 2.5) and after 3.94 s on 1.6% of dropbacks (9.6%), so in a clean pocket he seldom runs out of time to throw. It is why the scrambles are still half of real while the share of runs out of the pocket is real, and why the straight drop is out of the pocket half as often as real.
+- **The drill is too kind.** Out of the pocket he is sacked 2.5% to 2.7% of the time (real 8.7%; 3.7% pressured, real 15.2%) and gains 0.28 to 0.33 expected points a dropback (real 0.02). With twice the dropbacks out there, that is part of why sacks a pressure fall (0.262 to 0.236), and the pressured passer left in the pocket is sacked more (33%, real 25.7%): the ones who stay are the ones with no way out.
+- Throwaways in the pocket rise a little over real (0.65 to 0.67, real 0.55) and out of it stay a third of real (0.25, real 0.83).
+
+**What else it touches.** The same passer and the same calls run at every level and in every league, so passers' scrambles, sacks and throwaways, rushers' sack lines, the boot's share of the calls and the value tables (measured again on their next nightly run) all move a little with it.
 
 ## Ball speed by Arm Strength, on the real map (2026-12-21)
 
