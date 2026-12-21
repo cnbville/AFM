@@ -955,6 +955,29 @@ pub(crate) fn project_notes(w: &mut World, news: Vec<(u32, crate::progression::N
     }
 }
 
+/// The chance a cadet leaves a service academy at this fall camp, before
+/// his obligation starts with his third year (`ncaa::SERVICE_YEARS`): after
+/// plebe year and after his second, the two years a cadet may resign and
+/// owe nothing. Plebe summer, the plebe year's regimen and the academic
+/// load send home most of those not drawn to the life, so the chance is
+/// bigger the weaker his call to serve (`recruiting::service_call`).
+/// Real (ESPN's 2026 rosters, Army and Navy together): 67 freshmen a
+/// team, 48.5 sophomores, 39 juniors and 37.5 seniors, so about 28% of a
+/// class gone after its first year, 20% after its second and few later,
+/// every reason in. Sizes proposed, not confirmed.
+pub(crate) fn academy_leave(p: &super::Person, season: i32) -> f64 {
+    let base = match season - p.class_of {
+        1 => ACADEMY_LEAVE[0],
+        2 => ACADEMY_LEAVE[1],
+        _ => return 0.0,
+    };
+    base * crate::rng::clamp(1.6 - 2.0 * super::recruiting::service_call(p), 0.2, 1.6)
+}
+
+/// [`academy_leave`] at a call to serve of 0.3, after the first year and
+/// after the second.
+const ACADEMY_LEAVE: [f64; 2] = [0.3, 0.18];
+
 pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
     // Each college player gets this season's row in `college_staff` below:
     // the kept lists of rows start again (`kept`).
@@ -1414,6 +1437,19 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
             let age = p.player.age - 1;
             p.note(format!("Walked away from football at {age}."));
             p.stage = Stage::Done;
+        }
+        // A cadet who finds the academy isn't for him goes before his
+        // service obligation starts with his third year (`academy_leave`).
+        if p.stage == Stage::College
+            && let Some(j) = p.college
+            && super::ncaa::service_academy(&programs[j])
+        {
+            let chance = academy_leave(p, year as i32);
+            if chance > 0.0 && p.rng.chance(chance) {
+                let age = p.player.age - 1;
+                p.note(format!("Left {} at {age}, before his service obligation.", programs[j].real_name));
+                p.stage = Stage::Done;
+            }
         }
     });
     // A healing major injury's rehab loss comes back at his next step.
