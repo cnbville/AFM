@@ -2345,6 +2345,19 @@ pub struct DefCtx {
     pub fit: super::roster_fit::DefFit,
 }
 
+/// The weights of a linebacker blitz and a defensive back blitz among the
+/// coordinator's blitz calls (the inside rushers and blitzers lane; the
+/// double-A 1, simulated pressure and the fire zone as before). Real NFL
+/// linebackers blitz 6.50 times a team game, safeties 3.12 and corners 1.40
+/// (Pro Football Reference 2018-24 by PFF's position, `bltz`): two in five of
+/// the blitzers who aren't on the line are backs. At 4 and 2 the NFL test
+/// league sent linebackers 8.77 times a team game and backs 2.09 (one in
+/// five); at 2.5 and 3.5, with the creeper (`scrimmage::SIM_DB`) and the
+/// safety's share (`SS_BLITZ`), 6.34 and 4.56, with the five-man and six-man
+/// rush shares unchanged. Proposed, not confirmed.
+const BLITZ_LB: f64 = 2.5;
+const BLITZ_DB: f64 = 3.5;
+
 /// The defensive call.
 pub fn call_defense(
     staff: &Staff,
@@ -2626,8 +2639,8 @@ pub fn call_defense_memo(
         weigh(
             rng,
             &[
-                (Pressure::LbBlitz, 4.0),
-                (Pressure::DbBlitz, 2.0),
+                (Pressure::LbBlitz, BLITZ_LB),
+                (Pressure::DbBlitz, BLITZ_DB),
                 (Pressure::DoubleA, 1.0),
                 (Pressure::Simulated, if c.skill > 9.0 { 2.0 } else { 0.5 }),
                 // A fire zone plays three-deep, three-under behind it.

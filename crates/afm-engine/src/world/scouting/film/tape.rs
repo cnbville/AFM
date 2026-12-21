@@ -1709,7 +1709,11 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
     let kick_play = matches!(r.kind, PlayType::Punt | PlayType::Kickoff | PlayType::FieldGoal | PlayType::ExtraPoint);
     let offense =
         matches!(pos, Position::QB | Position::RB | Position::WR | Position::TE | Position::OT | Position::IOL);
-    let tackle_try = r.tackled_by().contains(&me) || r.missed_tackles.iter().any(|x| x.0 == me);
+    // In on the tackle, a miss, or in the fight on the carrier whoever
+    // finished it (`PlayRecord::fought`): the fight reads his Tackling and
+    // Lower Body Strength (`game::sim`, `fight_tick`).
+    let tackle_try =
+        r.tackled_by().contains(&me) || r.missed_tackles.iter().any(|x| x.0 == me) || r.fought.contains(&me);
     // He broke down or squared up in front of the man he took for the ball
     // carrier (`PlayRecord::broke_down`): the engine reads his tackling in
     // his feet there (`game::sim`, `pursue_cap`: half Agility, then Tackling
@@ -2076,9 +2080,6 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             if r.pbu == Some(me) || r.interceptor == Some(me) || r.separation < 0.7 {
                 v.push(ContestedCatch);
             }
-            // His try at the catch, made or missed: the fight reads his
-            // tackling and his lower body either way (`Sim`'s fight and the
-            // broken tackle), as on every other job.
             if tackle_try {
                 v.extend([Tackling, LowerBody]);
             } else if broke {

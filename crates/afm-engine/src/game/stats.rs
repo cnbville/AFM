@@ -152,6 +152,10 @@ pub struct PlayRecord {
     /// never written (`film::tape`, `Notes::motor`).
     #[serde(skip)]
     pub motor: Vec<u32>,
+    /// Every defender in a tackle fight on the carrier, on plays that keep
+    /// frames only; never written (`film::tape`, `Notes::fought`).
+    #[serde(skip)]
+    pub fought: Vec<u32>,
     /// Reps a flaw or tool was in play (individual practice topic 4.4, the
     /// tape tags): (player, craft, -1 lost the rep, 0 in play, +1 won it).
     /// Read when the game ends, never stored (a game log or save stays the
@@ -399,6 +403,7 @@ impl PlayRecord {
             chased: Vec::new(),
             doubled: Vec::new(),
             motor: Vec::new(),
+            fought: Vec::new(),
             craft: Vec::new(),
             busts: Vec::new(),
             freelance: Vec::new(),
