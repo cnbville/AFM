@@ -16,6 +16,7 @@ use crate::world::folk::persona::office;
 use crate::world::folk::persona::room::{Channel, Place, Present, Room, Seat};
 use crate::world::folk::persona::speech::{self, Call};
 use crate::world::folk::persona::talk::lead::{self, Asked, Leads, Power};
+use crate::world::folk::persona::talk::leverage::{self, Hand};
 use crate::world::folk::persona::{Them, makeup};
 use crate::world::folk::rules::{RuleKind, Violation};
 use crate::world::folk::scene::{self, Kind, Scene};
@@ -24,11 +25,16 @@ use crate::world::{Stage, World};
 
 /// Your college program with one level-headed sophomore backup on it.
 fn one_man() -> (World, usize) {
+    man_at(0)
+}
+
+/// As `one_man`, made of the class's `k`th high schooler.
+fn man_at(k: usize) -> (World, usize) {
     let mut w = seat("college");
     let p = w.seat.and_then(|s| s.program).unwrap();
     w.add_class_aged(19);
     let year = w.year;
-    let i = (0..w.people.len()).find(|&i| w.people[i].stage == Stage::HighSchool).unwrap();
+    let i = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::HighSchool).nth(k).unwrap();
     let q = &mut w.people[i];
     q.stage = Stage::College;
     q.college = Some(p);
@@ -140,10 +146,22 @@ fn the_boss_leads_his_own_meeting() {
 
 #[test]
 fn a_man_with_less_power_keeps_his_edge() {
-    let (w, i) = one_man();
+    // A backup with no strong hand: the first of the class the draw makes
+    // one (his spot's market or his friends can make any one boy's strong).
+    let talk = |w: &World, i: usize| {
+        let mut s = Scene::new(Kind::OneOnOne, w.today, "A talk");
+        s.a = w.people[i].player.id as u64;
+        s
+    };
+    let (w, i) = (0..40)
+        .map(man_at)
+        .find(|(w, i)| {
+            let him = Them::Player(w.people[*i].player.id);
+            leverage::read(w, Some(&talk(w, *i)), him).is_none_or(|l| l.hand != Hand::Strong)
+        })
+        .expect("a backup with no strong hand");
     let him = Them::Player(w.people[i].player.id);
-    let mut s = Scene::new(Kind::OneOnOne, w.today, "A talk");
-    s.a = w.people[i].player.id as u64;
+    let s = talk(&w, i);
     let l = lead::read(&w, &s, &across(him, Place::Office), him).expect("a read");
     assert_eq!(l.power, Power::Less, "your player, with no strong hand");
     let card = l.card().join(" | ");
