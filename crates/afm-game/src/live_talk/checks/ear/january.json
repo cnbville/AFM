@@ -59,15 +59,10 @@
    "text": "Well we have to because it's obviously close to the portal and i saw you as my second running back this year and then a starter next year if you progress well.",
    "acts": [
     {
-     "act": "promise",
-     "what": "start",
-     "when": "next_season"
+     "act": "plan"
     }
    ],
    "may": [
-    {
-     "act": "plan"
-    },
     {
      "act": "claim"
     }
