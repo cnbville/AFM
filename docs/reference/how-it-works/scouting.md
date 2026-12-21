@@ -1,6 +1,6 @@
 # Scouting: how it works today
 
-A cover man's block after the catch on the tape: his start, the shed, both rushes and the body (`tape.rs`, `cues_of`, the engine's `engage` and `shed_power`), added over main 38bd9f4 on 2026-12-21. A tackle try already reads the fight he was in without the credit (`PlayRecord::fought`, from the high school passing depth lane), which fixed the cover corner's row that the pocket escape and ball speed lanes tipped together; with the block shown, his lower body shows on 92% of the FBS snaps it changes (`tape_check fbs 16 11`), not about half.
+A cover man's block after the catch on the tape: his start, the shed, both rushes and the body (`tape.rs`, `cues_of`, the engine's `engage` and `shed_power`), added over main 38bd9f4 on 2026-12-21. A tackle try already reads the fight he was in without the credit (`PlayRecord::fought`, from the high school passing depth lane), which fixed the cover corner's row that the pocket escape and ball speed lanes tipped together; with the block shown, his lower body shows on 91% of the FBS snaps it changes (`tape_check fbs 16 11`), not about half.
 
 Staff film study lands the same day (`dept.rs`, `ask_now`) added over main 748edec on 2026-12-13, before it merged.
 
