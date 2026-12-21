@@ -1434,6 +1434,11 @@ pub struct Notes {
     /// tapes): the tape shows his effort from it.
     #[serde(skip)]
     pub motor: Vec<u32>,
+    /// Every defender in a tackle fight on the carrier (`fight_tick`), on
+    /// plays that keep frames only (film tapes): the fight reads his
+    /// Tackling and Lower Body Strength whoever finishes it.
+    #[serde(skip)]
+    pub fought: Vec<u32>,
     pub busts: Vec<u32>,
     /// Reps a flaw or tool was in play (individual practice topic 4.4):
     /// (player, craft, -1 lost the rep, 0 in play, +1 won it).
@@ -5154,6 +5159,14 @@ impl<'a> Sim<'a> {
             + (r.mass - 215.0) / 300.0;
         let mut hazard = 0.0;
         let mut hold = 0.0;
+        if self.record.is_some() {
+            for &i in &self.fight {
+                let id = self.agents[i].id;
+                if !self.notes.fought.contains(&id) {
+                    self.notes.fought.push(id);
+                }
+            }
+        }
         for &i in &self.fight {
             let d = &self.agents[i];
             // The thumper (Battering ram on defense): five tackling points.
