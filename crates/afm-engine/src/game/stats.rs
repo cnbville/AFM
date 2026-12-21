@@ -976,21 +976,21 @@ pub fn fg_band(d: f64) -> usize {
 /// weights read CPOE -4.4 to -2.6, and pressured throws 10 to 11 points
 /// over what they complete), and 2026-12-21 when separation became the
 /// yards to the defender nearest the receiver, as Next Gen Stats keeps it,
-/// and a burner lost his extra cushion (the old weights read CPOE +0.3 to
-/// +2.0).
+/// and a burner lost his extra cushion, over the ball speed lane (the old
+/// weights read CPOE -0.2 to +2.0).
 // Fitted weights: a refit can land one near a named constant.
 #[allow(clippy::approx_constant)]
 pub const XCOMP: [[f64; XCOMP_TERMS]; 5] = [
-    // High school: 22,497 throws, 59.9% complete.
-    [0.7275, 0.2135, 0.1311, -0.3603, -0.7002, -1.2983, -1.4554, -1.1072, -0.7074, -0.2062, -0.0159, -0.5117],
-    // FBS: 35,200 throws, 62.2%.
-    [0.9660, 0.1528, 0.0766, -0.3462, -0.7668, -1.1744, -1.4791, -1.5459, -0.9611, -0.4411, -0.2764, -0.4896],
-    // FCS: 34,283 throws, 61.9%.
-    [0.8838, 0.1703, 0.1651, -0.2964, -0.7599, -1.2334, -1.4113, -1.6466, -0.8281, -0.3585, -0.2707, -0.4902],
-    // Small colleges: 33,149 throws, 62.2%.
-    [0.8965, 0.1912, 0.1301, -0.3498, -0.7653, -1.2742, -1.4631, -1.6195, -0.7673, -0.2889, -0.1456, -0.5254],
-    // NFL: 37,385 throws, 66.6%.
-    [1.4013, -0.0959, -0.0921, -0.6313, -0.9465, -1.0171, -1.4001, -1.3730, -1.4034, -0.7838, -0.5090, -0.3749],
+    // High school: 21,685 throws, 61.2% complete.
+    [0.8331, 0.1951, 0.1292, -0.3973, -0.6985, -1.3415, -1.4241, -1.3710, -0.8497, -0.3981, -0.1553, -0.3369],
+    // FBS: 34,630 throws, 63.4%.
+    [1.0010, 0.2426, 0.1256, -0.4132, -0.6677, -1.1786, -1.4290, -1.2965, -1.0269, -0.5900, -0.3179, -0.4031],
+    // FCS: 33,163 throws, 63.0%.
+    [0.9839, 0.1717, 0.1077, -0.4386, -0.7736, -1.4014, -1.5543, -1.6463, -0.9383, -0.3681, -0.1853, -0.4113],
+    // Small colleges: 32,344 throws, 63.7%.
+    [0.9607, 0.1902, 0.1137, -0.3851, -0.7848, -1.2901, -1.4100, -1.2803, -0.8823, -0.4332, -0.1349, -0.3750],
+    // NFL: 37,864 throws, 66.2%.
+    [1.3465, -0.0329, -0.0384, -0.5411, -0.8294, -0.9295, -1.4416, -1.3407, -1.4549, -0.8422, -0.5481, -0.3573],
 ];
 
 /// How many terms the expected-completion model reads.
