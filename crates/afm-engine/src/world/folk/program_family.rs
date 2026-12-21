@@ -714,8 +714,9 @@ pub(crate) fn moved(w: &mut World, d: Date, e: Employer) {
     w.high_schools[from].roster.retain(|&x| x != i);
     w.high_schools[to].roster.push(i);
     let state = w.high_schools[to].state;
+    let today = w.today;
     let p = &mut w.people[i];
-    p.hs = to;
+    p.move_school(to, today);
     p.home_state = state;
     p.sit_out = 0.0;
     p.note(format!("His family moved for his father's job: he left {from_name} for {to_name}."));

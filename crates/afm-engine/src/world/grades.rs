@@ -74,6 +74,10 @@ pub struct Term {
     /// What left him short for this fall at the spring check, after summer
     /// school (`SHORT_*`); 0 when nothing did.
     pub short: u8,
+    /// The falls he has been ruled out of for grades on this record
+    /// (`ruled_out`): a second ruling ends his time at his school.
+    #[serde(default)]
+    pub sits: u8,
 }
 
 impl Term {
@@ -92,8 +96,24 @@ pub const SHORT_YEAR: u8 = 2;
 pub const SHORT_GPA: u8 = 4;
 /// Behind the degree's pace, 24 hours a year (summer school can fix it).
 pub const SHORT_PACE: u8 = 8;
+/// Academically suspended by his university after the spring term
+/// (`suspended`): out of school, so nothing in summer fixes it.
+pub const SHORT_SUSPENDED: u8 = 16;
 /// What summer school can fix.
 const FIXABLE: u8 = SHORT_GPA | SHORT_PACE;
+/// Every four-year school's own academic standing (not the NCAA's): a
+/// cumulative GPA under this puts a student on probation, and a term under
+/// it while on probation, with the cumulative still under it, suspends him.
+const GOOD_STANDING: f64 = 2.0;
+/// A man who leaves his school for grades goes to a junior college to play
+/// on and rebuild his transcript with chance (love of the game / 20) to
+/// this power, about one in two; the rest leave football (proposed, not
+/// confirmed).
+const JUCO_POW: f64 = 1.0;
+/// A four-year transfer plays his first junior college fall when his
+/// transcript stands at this (the NJCAA's 1.75 after a full-time term, read
+/// on the cumulative GPA he brings).
+const NJCAA_LINE: f64 = 1.75;
 
 /// Hours a class.
 const HOURS: u8 = 3;
@@ -339,6 +359,21 @@ pub(crate) fn verdict(p: &Person, t: &Term, season: i32, had_fall: bool, summer:
     s
 }
 
+/// His university's own standing after the spring term (every four-year
+/// school's rule, not the NCAA's): on probation since the fall, his
+/// cumulative GPA under 2.0 after it, a spring term under 2.0 with the
+/// cumulative still under 2.0 suspends him from school. A spring term of 2.0
+/// or better keeps him enrolled on probation. `t` is his record with the
+/// spring term on it.
+pub(crate) fn suspended(t: &Term) -> bool {
+    let (tried, took) = (t.tried as f64, t.took as f64);
+    if t.kind != TermKind::Spring || tried <= took {
+        return false;
+    }
+    let before = (t.cum as f64 * tried - t.gpa as f64 * took) / (tried - took);
+    before < GOOD_STANDING && (t.gpa as f64) < GOOD_STANDING && (t.cum as f64) < GOOD_STANDING
+}
+
 /// The hours toward his degree he needs by next fall.
 fn pace_need(p: &Person, t: &Term, season: i32) -> u16 {
     let on_record = super::eligibility::school_year(p, season) - t.first as i32 + 1;
@@ -360,6 +395,12 @@ fn reasons(p: &Person, t: &Term, short: u8, season: i32) -> String {
     }
     if short & SHORT_PACE != 0 {
         v.push(format!("{} hours toward his degree, under the {} he needs", t.total, pace_need(p, t, season)));
+    }
+    if short & SHORT_SUSPENDED != 0 {
+        v.push(format!(
+            "suspended by the university: a {:.2} spring term on academic probation, his GPA still under 2.0",
+            t.gpa
+        ));
     }
     v.join(", ")
 }
@@ -453,7 +494,10 @@ pub(crate) fn spring_check(w: &mut World) -> u32 {
             if juco {
                 return 0;
             }
-            let short = verdict(p, &t, season, had_fall, false);
+            let mut short = verdict(p, &t, season, had_fall, false);
+            if had_fall && !p.cal.graduated && suspended(&t) {
+                short |= SHORT_SUSPENDED;
+            }
             t.short = short;
             p.cal.term = Some(t);
             if short == 0 {
@@ -532,6 +576,132 @@ pub(crate) fn summer(w: &mut World) -> u32 {
             }
         })
         .sum()
+}
+
+/// Fall camp, once summer school is done: every man still out for the fall
+/// for grades. Real men rarely sit for grades twice at one school: one his
+/// university has suspended (`suspended`) can't enroll, and a man ruled
+/// out a second time on his record has used up his school's patience (it
+/// may cancel his aid once he renders himself ineligible, NCAA Bylaw
+/// 15.3.4.1). Either leaves: to a junior college to play on and rebuild his
+/// transcript by his love of the game and the seasons he has left there,
+/// or out of football. Everyone else ruled out stays and sits the fall.
+/// Junior college players answer to their own rules. Returns the men who
+/// left for a junior college and those who left football; the season step
+/// that follows reads who sits.
+pub(crate) fn ruled_out(w: &mut World) -> (u32, u32) {
+    let season = w.year;
+    let seed = term_seed(w, season - 1, TermKind::Summer) ^ 0x0BAD_0000;
+    let out: Vec<usize> = (0..w.people.len())
+        .filter(|&i| {
+            let p = &w.people[i];
+            p.stage == Stage::College
+                && p.cal.spring_ineligible
+                && p.college.is_some_and(|c| w.programs[c].division != Division::JUCO)
+        })
+        .collect();
+    let mut room: Vec<isize> = w
+        .programs
+        .iter()
+        .map(|prog| {
+            if prog.division == Division::JUCO && prog.plays(season) {
+                super::ncaa::roster_limits(prog, season).0 as isize - prog.roster.len() as isize
+            } else {
+                0
+            }
+        })
+        .collect();
+    let (mut juco, mut done) = (0, 0);
+    let mut events = Vec::new();
+    for i in out {
+        let Some(c) = w.people[i].college else { continue };
+        let Some(mut t) = w.people[i].cal.term else { continue };
+        t.sits = t.sits.saturating_add(1);
+        w.people[i].cal.term = Some(t);
+        let suspended = t.short & SHORT_SUSPENDED != 0;
+        if !suspended && t.sits < 2 {
+            continue;
+        }
+        let p = &w.people[i];
+        let id = p.player.id;
+        let love = (p.player.personality.love_of_game / 20.0).clamp(0.0, 1.0);
+        let left = !super::college::no_season_left(p, Division::JUCO, season - 1);
+        let go = left && key_uniform(seed, id as u64) < love.powf(JUCO_POW);
+        // The junior college nearest home with room: one in his home state
+        // first, then the one whose region reaches him most.
+        let home = p.home_state;
+        let to = go
+            .then(|| {
+                (0..w.programs.len()).filter(|&j| room[j] > 0).max_by(|&a, &b| {
+                    let key = |j: usize| {
+                        let q = &w.programs[j];
+                        (u8::from(q.state == home), q.footprint.get(home).copied().unwrap_or(0.0))
+                    };
+                    let (ka, kb) = (key(a), key(b));
+                    ka.0.cmp(&kb.0).then(ka.1.total_cmp(&kb.1)).then(b.cmp(&a))
+                })
+            })
+            .flatten();
+        super::front_office::college::drop_deals(w, id);
+        let from = w.program_name(c).to_string();
+        let why = if suspended {
+            "after the university suspended him for grades"
+        } else {
+            "after a second year ruled out for grades"
+        };
+        let loud = w.people[i].stars >= 4 || w.people[i].last_role == Some(crate::player::PlayingTime::Starter);
+        let to_name = to.map(|j| w.program_name(j).to_string());
+        let p = &mut w.people[i];
+        let age = p.row_age();
+        p.cal.nil_deal = None;
+        p.cal.nil_keep = None;
+        p.nil_income = p.brand as f64;
+        let text = match (to, to_name) {
+            (Some(j), Some(to_name)) => {
+                room[j] -= 1;
+                p.college = Some(j);
+                p.path.push(j);
+                p.transfers += 1;
+                p.juco = true;
+                // He plays his first fall there if the transcript he brings
+                // meets the NJCAA's line; otherwise he sits it in class.
+                p.cal.spring_ineligible = (t.cum as f64) < NJCAA_LINE;
+                let sits = if p.cal.spring_ineligible { " He sits his first fall there in class." } else { "" };
+                p.note(format!(
+                    "Left {from} at {age} {why} and enrolled at {to_name} (JUCO) to rebuild his grades.{sits}"
+                ));
+                juco += 1;
+                w.kept.note_college(i, j);
+                format!("{} ({}) leaves {from} {why} and enrolls at {to_name}.", p.name, p.player.position)
+            }
+            _ => {
+                p.cal.spring_ineligible = false;
+                p.stage = Stage::Done;
+                p.note(format!("Left {from} at {age} {why} and walked away from football."));
+                done += 1;
+                format!("{} ({}) leaves {from} {why}.", p.name, p.player.position)
+            }
+        };
+        if loud || w.seat_program(c) {
+            let p = &w.people[i];
+            let e = crate::calendar::Event::new(
+                w.today,
+                crate::calendar::Level::College,
+                crate::calendar::Kind::Academic,
+                crate::calendar::Loudness::Small,
+                text,
+            )
+            .program(c)
+            .person(p.player.id, &p.name)
+            .school_link(c, &w.programs[c].real_name);
+            events.push(e);
+        }
+    }
+    for e in events {
+        w.calendar.post(e);
+    }
+    w.rebuild_rosters();
+    (juco, done)
 }
 
 /// The men your grades rule holds, sorted (TD13).

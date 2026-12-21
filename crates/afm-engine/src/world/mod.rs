@@ -89,6 +89,7 @@ pub mod people;
 mod person_form;
 pub mod plan_back;
 pub mod plans;
+pub mod playbook;
 pub(crate) mod polls;
 pub mod portal_day;
 pub(crate) mod portal_room;
@@ -323,6 +324,11 @@ pub struct Person {
     /// Kept apart from his college transfers (`Later::transfers`), which the
     /// portal, his bonds and the talks read.
     pub hs_transfers: u8,
+    /// The first season he played or will play at his high school, set
+    /// when he moves to one (`Person::move_school`); 0 for a boy there since
+    /// he was 14, and in a file from before it. What he knows of its
+    /// playbook reads it (`playbook::school_years`).
+    pub hs_since: i16,
     pub last_role: Option<PlayingTime>,
     /// His high school seasons' stat lines, from the seasons played on the
     /// match engine (section 8, choice 2).
@@ -700,6 +706,13 @@ impl PersonCal {
 }
 
 impl Person {
+    /// He moves to high school `h` on `today`: his first season there is
+    /// the fall of that calendar year (a January move plays the coming
+    /// fall), so his years in its playbook start then.
+    pub(crate) fn move_school(&mut self, h: usize, today: crate::calendar::Date) {
+        self.hs = h;
+        self.hs_since = today.year() as i16;
+    }
     /// His cut, while he is still at the program that cut him: off its
     /// roster, out of its games and waiting for the next transfer window.
     pub fn cut_here(&self) -> Option<CollegeCut> {
@@ -1493,6 +1506,12 @@ pub struct CalendarLog {
     pub sit_out_transfers: u32,
     pub spring_ineligible: u32,
     pub fall_ineligible: u32,
+    /// Men out for the fall for grades who left their school for a junior
+    /// college, and those who left football (`grades::ruled_out`).
+    #[serde(default)]
+    pub grades_to_juco: u32,
+    #[serde(default)]
+    pub grades_left: u32,
     pub combine_invites: u32,
     pub all_star_invites: u32,
     /// College all-star invitations turned down (part C 5).
@@ -2831,6 +2850,7 @@ fn new_kid(
         visibility: 0.0,
         sit_out: 0.0,
         hs_transfers: 0,
+        hs_since: 0,
         last_role: None,
         hs_lines: Vec::new(),
         reps: None,

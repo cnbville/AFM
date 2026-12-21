@@ -206,8 +206,9 @@ fn sat(sit: f64, code: &str) -> String {
 /// the rule gives him, a clean slate there, his note.
 pub(crate) fn enroll(w: &mut World, i: usize, to: usize, sit: f64, line: String) {
     let resources = w.high_schools[to].resources;
+    let today = w.today;
     let p = &mut w.people[i];
-    p.hs = to;
+    p.move_school(to, today);
     p.bg.school_resources = resources;
     p.sit_out = sit;
     p.hs_transfers = p.hs_transfers.saturating_add(1);
