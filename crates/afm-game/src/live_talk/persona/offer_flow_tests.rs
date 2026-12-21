@@ -95,10 +95,11 @@ fn money(m: f64) -> Offer {
 /// numbers when money first leads his list and first makes him commit,
 /// with the lead short of the commit (so there is room between them).
 pub(super) fn candidates(w: &mut World, mine: usize, decider: Option<Decider>) -> Vec<(usize, Numbers)> {
-    let rival = w.programs.iter().position(|p| p.division == Division::FBS && !std::ptr::eq(p, &w.programs[mine]));
-    let rival = rival.filter(|&k| k != mine).unwrap_or_else(|| {
-        (0..w.programs.len()).find(|&k| k != mine && w.programs[k].division == Division::FBS).unwrap()
-    });
+    // A rival that offers anyone: an academy offers only to boys who apply.
+    let open = |p: &afm_engine::world::program::Program| {
+        p.division == Division::FBS && !afm_engine::world::ncaa::service_academy(p)
+    };
+    let rival = (0..w.programs.len()).find(|&k| k != mine && open(&w.programs[k])).unwrap();
     let year = w.people.iter().filter(|p| p.stage == Stage::HighSchool).map(|p| p.class_of).min().unwrap();
     let kids: Vec<usize> = (0..w.people.len())
         .filter(|&i| {

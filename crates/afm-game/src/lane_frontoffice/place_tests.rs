@@ -97,7 +97,8 @@ fn planted(w: &World, race: &[(usize, f64)], j: usize, r: &Value) {
 
 #[test]
 fn a_recruit_reads_the_same_place_on_the_board_and_in_his_file() {
-    let (mut w, mine) = college();
+    // A school that offers anyone: an academy offers only to boys who apply.
+    let (mut w, mine) = college_at(true);
     w.add_class_aged(17);
     let i = (0..w.people.len())
         .filter(|&i| w.people[i].stage == Stage::HighSchool)
