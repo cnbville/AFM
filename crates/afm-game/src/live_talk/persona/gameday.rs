@@ -119,8 +119,11 @@ fn how_of(s: &str) -> Option<How> {
     serde_json::from_value(json!(s)).ok()
 }
 
-/// The touches a reading names, on the card's real items only.
+/// The touches a reading names, on the card's real items only, each as
+/// the line's purpose has it land (the ear's purpose, item 23: a rally's
+/// sting on a man is a lift, comfort blames nobody).
 pub fn touched(items: &[ItemTag], v: &Value) -> Vec<(u32, How, Item)> {
+    let purpose = crate::live_talk::say::rooms::purpose_of(v);
     v.get("hits")
         .and_then(Value::as_array)
         .into_iter()
@@ -129,6 +132,10 @@ pub fn touched(items: &[ItemTag], v: &Value) -> Vec<(u32, How, Item)> {
         .filter_map(|h| {
             let tag = h.get("item").and_then(Value::as_str)?;
             let how = how_of(h.get("how").and_then(Value::as_str)?)?;
+            let how = match purpose {
+                Some(p) => speech::how_by_purpose(how, p)?,
+                None => how,
+            };
             let (id, item) = items.iter().find(|(t, _)| t == tag)?.1.clone();
             Some((id, how, item))
         })

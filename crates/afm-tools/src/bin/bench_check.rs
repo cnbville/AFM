@@ -13,6 +13,13 @@
 //! strength, upper and lower, and combine bench by position, and the
 //! class's 35+ and 40+ benchers against a real draft.
 //!
+//! Then the weight tables (the strength draw lane, 2026-12-20): inside each
+//! position, the strength a man has for 10 lb among the top 3% at 18, and
+//! the combine reps and strength among the drafted men, raw and at the same
+//! overall, against the real combine's reps (`data/real-world/bench_weight.json`,
+//! raw and at the same draft slot). Sizing `athlete::STRENGTH_FOR_SIZE`
+//! takes 32 classes (about 5 minutes on 4 cores).
+//!
 //! `bench_check [boys] [seed] [class size] [classes]`
 
 use afm_engine::attributes::Attr;
@@ -35,6 +42,35 @@ struct Row {
     st22: f64,
     combine: f64,
     potential: f64,
+    ovr18: f64,
+}
+
+/// The slope of `y` on `x` (per 10 units of `x`), with `z` held when given:
+/// ordinary least squares with one or two predictors.
+fn slope(y: &[f64], x: &[f64], z: Option<&[f64]>) -> f64 {
+    let n = y.len().max(1) as f64;
+    let m = |v: &[f64]| v.iter().sum::<f64>() / n;
+    let (my, mx) = (m(y), m(x));
+    let cov = |a: &[f64], ma: f64, b: &[f64], mb: f64| a.iter().zip(b).map(|(p, q)| (p - ma) * (q - mb)).sum::<f64>();
+    let (sxx, sxy) = (cov(x, mx, x, mx), cov(x, mx, y, my));
+    10.0 * match z {
+        None => sxy / sxx,
+        Some(z) => {
+            let mz = m(z);
+            let (szz, sxz, szy) = (cov(z, mz, z, mz), cov(x, mx, z, mz), cov(z, mz, y, my));
+            (sxy * szz - szy * sxz) / (sxx * szz - sxz * sxz)
+        }
+    }
+}
+
+/// The real combine's reps per 10 lb inside a position, raw and at the same
+/// draft slot (`data/real-world/bench_weight.json`).
+fn real_bench_weight(pos: Position) -> Option<(f64, f64)> {
+    static REAL: std::sync::LazyLock<serde_json::Value> = std::sync::LazyLock::new(|| {
+        serde_json::from_str(include_str!("../../../../data/real-world/bench_weight.json")).expect("bench_weight.json")
+    });
+    let g = &REAL["groups"][format!("{pos:?}")];
+    Some((g["raw"]["b"].as_f64()?, g["held"]["b"].as_f64()?))
 }
 
 fn main() {
@@ -56,10 +92,14 @@ fn main() {
                 };
                 develop_season(&mut p, &ctx, &mut rng);
                 if p.age == 18 {
-                    at18 = Some((afm_engine::training::seat::test_row(&p, 18), p.attributes.get(Attr::Strength)));
+                    at18 = Some((
+                        afm_engine::training::seat::test_row(&p, 18),
+                        p.attributes.get(Attr::Strength),
+                        p.overall(),
+                    ));
                 }
             }
-            let (t18, st18) = at18.unwrap();
+            let (t18, st18, ovr18) = at18.unwrap();
             let t22 = afm_engine::training::seat::test_row(&p, 22);
             let combine = afm_engine::body::combine(&p, &mut Rng::new(id ^ 0xC0B)).bench;
             Row {
@@ -74,6 +114,7 @@ fn main() {
                 st22: p.attributes.get(Attr::Strength),
                 combine,
                 potential: afm_engine::debug::potential(&p),
+                ovr18,
             }
         })
         .collect();
@@ -136,6 +177,31 @@ fn main() {
             p99
         );
     }
+    println!("\nInside a position, strength points per 10 lb at 18 (the top 3% by potential), raw and at the");
+    println!("same overall");
+    println!("{:<5} {:>5}  {:>9} {:>9}", "pos", "n", "str raw", "at ovr");
+    for pos in Position::ALL {
+        if pos.is_specialist() {
+            continue;
+        }
+        let all: Vec<&Row> = rows.iter().filter(|r| r.pos == pos).collect();
+        if all.len() < 50 {
+            continue;
+        }
+        let mut ps: Vec<f64> = all.iter().map(|r| r.potential).collect();
+        ps.sort_by(|a, b| a.total_cmp(b));
+        let q = ps[ps.len() * 97 / 100];
+        let g: Vec<&Row> = all.iter().copied().filter(|r| r.potential >= q).collect();
+        let f = |k: fn(&Row) -> f64| g.iter().map(|r| k(r)).collect::<Vec<f64>>();
+        let (w, st, o) = (f(|r| r.wt18), f(|r| r.st18), f(|r| r.ovr18));
+        println!(
+            "{:<5} {:>5}  {:>+9.2} {:>+9.2}",
+            format!("{pos:?}"),
+            g.len(),
+            slope(&st, &w, None),
+            slope(&st, &w, Some(&o))
+        );
+    }
     println!(
         "the top 1% by potential ({top_n} men, about a draft's share): 35+ reps {thirty_five}, 40+ {forty_plus} (real a draft: 3.4 and 0.7 of 257)"
     );
@@ -186,6 +252,39 @@ fn main() {
             sd(&b),
             afm_engine::body::combine_bench_mean(pos),
             p99
+        );
+    }
+    println!("\nInside a position, per 10 lb among the drafted: combine bench and strength, raw and at the same");
+    println!("overall; real combine bench raw / at the same slot");
+    println!(
+        "{:<5} {:>4}  {:>9} {:>9}  {:>9} {:>9}  {:>9}  {:>13}",
+        "pos", "n", "bench raw", "at ovr", "str raw", "at ovr", "wt m/sd", "real raw/held"
+    );
+    for pos in Position::ALL {
+        if pos.is_specialist() {
+            continue;
+        }
+        let g: Vec<&afm_engine::player::Player> = drafted.iter().filter(|p| p.position == pos).collect();
+        if g.len() < 20 {
+            continue;
+        }
+        let w: Vec<f64> = g.iter().map(|p| p.body.weight).collect();
+        let o: Vec<f64> = g.iter().map(|p| p.overall()).collect();
+        let st: Vec<f64> = g.iter().map(|p| p.attributes.get(Attr::Strength)).collect();
+        let b: Vec<f64> = g.iter().map(|p| afm_engine::body::combine(p, &mut Rng::new(p.id ^ 0xC0B)).bench).collect();
+        let (rr, rh) = real_bench_weight(pos).unwrap_or((f64::NAN, f64::NAN));
+        println!(
+            "{:<5} {:>4}  {:>+9.2} {:>+9.2}  {:>+9.2} {:>+9.2}  {:>4.0}/{:<4.1}  {:>+6.2}/{:<+6.2}",
+            format!("{pos:?}"),
+            g.len(),
+            slope(&b, &w, None),
+            slope(&b, &w, Some(&o)),
+            slope(&st, &w, None),
+            slope(&st, &w, Some(&o)),
+            mean(&w),
+            sd(&w),
+            rr,
+            rh
         );
     }
     let per = 257.0 / drafted.len().max(1) as f64;
