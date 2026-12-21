@@ -49,6 +49,7 @@ mod editor;
 mod faces;
 mod facilities;
 mod fans;
+mod feet_size;
 mod finder;
 mod floor;
 mod follow_recruiter;
