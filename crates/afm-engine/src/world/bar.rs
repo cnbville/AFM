@@ -166,13 +166,59 @@ pub struct Rungs {
 }
 
 /// One season against the bar: its mark, the bar before it and the means
-/// the bar drifted toward (none for the season that set it).
+/// the bar drifted toward (none for the season that set it); the head
+/// coach the season is credited to, the heat it left him (the shortfall his
+/// goodwill bank didn't cover; none for the season that set the bar) and
+/// his bank after it (lane PB2).
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Marked {
     pub year: i32,
     pub mark: f32,
     pub bar: Option<f32>,
     pub means: Option<f32>,
+    #[serde(default)]
+    pub coach: Option<u32>,
+    #[serde(default)]
+    pub heat: Option<f32>,
+    #[serde(default)]
+    pub bank: f32,
+}
+
+/// The goodwill bank keeps this share of itself a year (lane PB2; proposed,
+/// not confirmed): a season's credit is mostly gone in three.
+pub const KEEP: f64 = 2.0 / 3.0;
+
+/// A season against the bar for its coach: a season above it adds how far
+/// above it was to his bank; one under it draws on the bank first, and only
+/// what the bank can't cover is heat. The bank keeps two thirds of itself a
+/// year. Returns the heat and the bank after.
+pub fn judged(bar: f64, bank: f64, mark: f64) -> (f64, f64) {
+    let gap = mark - bar;
+    let short = (-gap).max(0.0);
+    let paid = bank.min(short);
+    (short - paid, KEEP * (bank - paid) + gap.max(0.0))
+}
+
+/// Where a coach stands with his program before season `year`: the bar
+/// and his goodwill bank. A season already booked reads its own bar before
+/// it; the bank is the one his run here built (empty for a new coach, and
+/// for a coach who left and came back).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Standing {
+    pub bar: Option<f64>,
+    pub bank: f64,
+}
+
+impl Book {
+    pub fn standing(&self, coach: usize, year: i32) -> Standing {
+        let n = self.seasons.len();
+        let (bar, before) = match self.seasons.last() {
+            Some(m) if m.year == year => (m.bar.map(f64::from), n.checked_sub(2).map(|i| self.seasons[i])),
+            _ => (self.bar.map(f64::from), self.seasons.last().copied()),
+        };
+        let bank = before.filter(|m| m.coach == Some(coach as u32)).map_or(0.0, |m| f64::from(m.bank));
+        Standing { bar, bank }
+    }
 }
 
 /// A program's, club's or school's bar today and its seasons against it.
@@ -365,6 +411,7 @@ fn rounds(out: &mut Vec<Rung>, deepest: Option<u8>) {
 /// its peer group with its name and money (for the means).
 struct Row {
     id: usize,
+    coach: Option<usize>,
     reached: Vec<Rung>,
     games: u32,
     group: u64,
@@ -392,7 +439,16 @@ fn book_level(w: &mut World, level: Level, which: Which, year: i32, rows: Vec<Ro
     for (r, &m) in rows.iter().zip(&marks) {
         let b = &mut books[r.id];
         b.unbook(year);
-        b.seasons.push(Marked { year, mark: m as f32, bar: b.bar, means: None });
+        let coach = r.coach.map(|c| c as u32);
+        let bank = b.seasons.last().filter(|x| coach.is_some() && x.coach == coach).map_or(0.0, |x| f64::from(x.bank));
+        let (heat, bank) = match b.bar {
+            Some(bar) => {
+                let (h, k) = judged(f64::from(bar), bank, m);
+                (Some(h as f32), k as f32)
+            }
+            None => (None, 0.0),
+        };
+        b.seasons.push(Marked { year, mark: m as f32, bar: b.bar, means: None, coach, heat, bank });
     }
     let recent: Vec<Option<f64>> = rows.iter().map(|r| books[r.id].recent(PEER_SEASONS)).collect();
     for (i, r) in rows.iter().enumerate() {
@@ -435,6 +491,7 @@ pub(crate) fn book_college(w: &mut World, year: i32) {
             let conf = s.conference.as_deref().unwrap_or(&p.conference);
             rows.push(Row {
                 id,
+                coach: s.coach,
                 reached: reached_college(s),
                 games: s.wins + s.vacated + s.losses,
                 group: group_key(conf),
@@ -454,6 +511,7 @@ pub(crate) fn book_nfl(w: &mut World, year: i32) {
         .filter(|s| s.year == year && s.wins + s.losses + s.ties > 0)
         .map(|s| Row {
             id: s.team,
+            coach: s.coach,
             reached: reached_nfl(s),
             games: s.wins + s.losses + s.ties,
             group: 0,
@@ -476,6 +534,7 @@ pub(crate) fn book_hs(w: &mut World, state: usize, year: i32) {
             let s = school.seasons.iter().rev().find(|s| s.year == year)?;
             (s.wins + s.losses > 0).then(|| Row {
                 id: h,
+                coach: s.coach,
                 reached: reached_hs(s),
                 games: s.wins + s.losses,
                 group: u64::from(school.classification),
@@ -491,9 +550,14 @@ pub(crate) fn book_hs(w: &mut World, state: usize, year: i32) {
 /// what the file kept: the postseason's games for a file from before lane
 /// PB1 count as none, so their rungs drop out of its ladders).
 pub(crate) fn after_load(w: &mut World) {
-    if !w.bars.ladder.is_empty() {
+    // A file from lane PB1 kept the bars but not the coach each season was
+    // credited to, so its goodwill banks are booked again from its seasons.
+    let coached =
+        w.bars.college.iter().chain(&w.bars.nfl).chain(&w.bars.hs).any(|b| b.seasons.iter().any(|m| m.coach.is_some()));
+    if !w.bars.ladder.is_empty() && coached {
         return;
     }
+    w.bars = Bars::default();
     let mut years: HashMap<i32, [bool; 3]> = HashMap::new();
     for p in &w.programs {
         for s in &p.seasons {
