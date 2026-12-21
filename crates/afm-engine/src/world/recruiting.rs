@@ -3898,8 +3898,23 @@ pub(crate) fn service_cost(p: &Person, wants: &super::background::Wants, path_w:
     let stars = if p.player.position.is_specialist() { p.camp_stars } else { p.stars };
     let hope = PRO_HOPE[(stars as usize).min(5)];
     let pro = SERVICE_PRO * hope * (1.0 - super::ncaa::pro_door(season)) * (0.5 + wants.development + path_w);
-    SERVICE_LIFE * (1.0 - 2.0 * service_call(p)) + pro
+    let call = service_call(p);
+    SERVICE_LIFE * (1.0 - 2.0 * call) + academy_life() * (1.0 - call) + pro
 }
+
+/// The academy years themselves, before any service, at no call to serve
+/// ([`service_cost`]): plebe summer and the plebe year's regimen, the
+/// military training and the full academic load beside football, a
+/// summer of training each year, no ordinary college life, and for many a
+/// year at the prep school first. A boy called to serve can serve from any
+/// school through ROTC, so the call only shrinks this cost, it never turns
+/// it into a pull. Sizes proposed, not confirmed.
+fn academy_life() -> f64 {
+    std::env::var("AFM_ACADEMY_LIFE").ok().and_then(|v| v.parse().ok()).unwrap_or(ACADEMY_LIFE)
+}
+
+/// [`academy_life`]'s size.
+const ACADEMY_LIFE: f64 = 0.5;
 
 /// How much a boy is drawn to serve, 0-1: his own (the military life, a
 /// parent or grandparent who served, the career an officer's commission

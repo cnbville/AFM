@@ -51,7 +51,11 @@ pub(super) fn home(name: &str) -> PathBuf {
 /// your program).
 pub(super) fn recruit_talk(name: &str, kind: Kind, decider: Decider) -> (Game, Arc<Fake>, u32, usize, u32, usize) {
     let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, ..Default::default() });
-    let mine = w.programs.iter().position(|p| p.division == Division::FBS).unwrap();
+    let mine = w
+        .programs
+        .iter()
+        .position(|p| p.division == Division::FBS && !afm_engine::world::ncaa::service_academy(p))
+        .unwrap(); // an academy offers only to boys who apply
     w.start_career(&you(), Job::College(mine), 7);
     w.add_class_aged(17);
     let i = (0..w.people.len())
@@ -125,7 +129,11 @@ pub(super) fn andreas(name: &str, fbs: bool) -> (Game, Arc<Fake>, u32, usize, us
     use afm_engine::world::folk::claims::{Group, Kind as Point};
     use afm_engine::world::program::{ProgramSeason, SeasonTotals};
     let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, ..Default::default() });
-    let mine = w.programs.iter().position(|p| p.division == Division::FBS).unwrap();
+    let mine = w
+        .programs
+        .iter()
+        .position(|p| p.division == Division::FBS && !afm_engine::world::ncaa::service_academy(p))
+        .unwrap(); // an academy offers only to boys who apply
     w.start_career(&you(), Job::College(mine), 7);
     w.add_class_aged(17);
     let kids: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::HighSchool).collect();
@@ -448,7 +456,11 @@ pub(super) fn college_call(name: &str, below: f64) -> (Game, Arc<Fake>, u32, u32
     let h = w.people[i].hs;
     w.start_career(&you(), Job::HighSchool(h), 7);
     let id = w.people[i].player.id;
-    let j = w.programs.iter().position(|p| p.division == Division::FBS).unwrap();
+    let j = w
+        .programs
+        .iter()
+        .position(|p| p.division == Division::FBS && !afm_engine::world::ncaa::service_academy(p))
+        .unwrap(); // an academy offers only to boys who apply
     let mut s = Scene::new(Kind::CollegeCall, w.today, "A college calls".to_string());
     s.a = id as u64;
     s.b = j as u64;

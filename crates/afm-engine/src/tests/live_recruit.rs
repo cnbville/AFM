@@ -20,10 +20,11 @@ const POINT: std::ops::Range<u32> = 7100..7300;
 const PROMISE_MENU: u32 = 7520;
 const PROMISE_START: u32 = 731;
 
-/// Your program and `n` high school seniors of the class signing next,
+/// Your program (one that gives scholarships: an academy offers only to
+/// boys who apply) and `n` high school seniors of the class signing next,
 /// each on your board with your offer out.
 fn class(n: usize) -> (World, usize, Vec<usize>) {
-    let mut w = seat("college");
+    let mut w = seat("scholarship");
     let mine = w.seat.and_then(|s| s.program).unwrap();
     w.add_class_aged(17);
     let next = recruiting::next_class(&w);

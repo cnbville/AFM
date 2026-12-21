@@ -266,6 +266,45 @@ fn main() {
             only
         );
     }
+    // Why the academies' three-stars with a Power 4 offer chose them: the
+    // seven reasons at the academy less at his best Power 4 offer, read
+    // today (close, playing time, money, development, name, academics, rest).
+    let mut gap = [0.0f64; 7];
+    let mut gn = 0u32;
+    for (i, p) in w.people.iter().enumerate() {
+        if p.class_of < w.year - 4 || p.class_of > w.year - 1 || p.walk_on || p.stars != 3 {
+            continue;
+        }
+        let Some(&j) = p.path.first() else { continue };
+        if !afm_engine::world::ncaa::service_academy(&w.programs[j]) {
+            continue;
+        }
+        let r = afm_engine::world::front_office::college::reasons(&w, i, j);
+        let best = p
+            .cal
+            .offers
+            .iter()
+            .filter(|&&o| o != j && p4(o))
+            .map(|&o| afm_engine::world::front_office::college::reasons(&w, i, o))
+            .max_by(|a, b| a.iter().map(|x| x.0).sum::<f64>().total_cmp(&b.iter().map(|x| x.0).sum::<f64>()));
+        if let Some(b) = best {
+            gn += 1;
+            for k in 0..7 {
+                gap[k] += r[k].0 - b[k].0;
+            }
+        }
+    }
+    let g = |k: usize| gap[k] / gn.max(1) as f64;
+    println!(
+        "\nacademy three-stars with a Power 4 offer ({gn}), academy less Power 4: close {:.2} play {:.2} money {:.2} dev {:.2} name {:.2} acad {:.2} rest {:.2}",
+        g(0),
+        g(1),
+        g(2),
+        g(3),
+        g(4),
+        g(5),
+        g(6)
+    );
     // Each school's newcomers and leavers a season over the last four
     // seasons, from the coaches they played under: high school signees on
     // scholarship and walk-ons, junior college players and transfers in,
