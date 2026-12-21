@@ -4087,17 +4087,6 @@ fn db_blitzer(sim: &mut Sim, s: &Snap, off_n: usize, slots: &[Option<DSlot>]) ->
     sim.rng.weighted(&[(DSlot::NCB, w_n), (DSlot::SS, w_s)])
 }
 
-/// The seconds a linebacker's weight adds to his turn in coverage over his
-/// level's typical linebacker (L2, bug 307); nothing for anyone else.
-fn lb_hips(sim: &Sim, d: usize) -> f64 {
-    let g = sim.player(d);
-    if g.position != crate::positions::Position::LB {
-        return 0.0;
-    }
-    let typ = super::synthetic::typical_body(sim.level, g.position).1;
-    clamp(0.1 * (g.weight - typ) / 10.0, -0.1, 0.15)
-}
-
 /// The flaws and tools in a man-to-man rep by the route's shape
 /// (individual practice), as points on the receiver's route running and
 /// the defender's man coverage: rounds his breaks on outs and comebacks,
@@ -4229,9 +4218,13 @@ fn man_job(sim: &Sim, d: usize, r: usize) -> Job {
         f64::NEG_INFINITY,
         0.75,
     );
-    // A heavy linebacker turns his hips late (L2, bug 307): real ones
-    // allow 0.9 pts more catches per 10 lb at the same draft slot.
-    let lag = lag + lb_hips(sim, d);
+    // His weight is not on his read: a heavier man turns and runs later
+    // through his body alone (`grip`, `cut` and the brake, fit to the
+    // combine's 3-cone and shuttle by weight), as every coverage man does.
+    // A linebacker's weight used to add a tenth of a second here every
+    // 10 lb as well (L2, bug 307), so a heavier Mike paid twice: 0.11
+    // points a game per 10 lb like for like, real 0.01 (the heavy Mike
+    // hips lane, `docs/match-engine.md`).
     let cushion = (da.pos.x - ra.pos.x).max(0.5);
     Job::Man { target: r, cushion, lag }
 }
@@ -5696,7 +5689,7 @@ fn hail_throw(
     let longest = longest_throw(sim.level, arm);
     let p = if q.dist(spot) > longest { q + (spot - q).norm().scale(longest) } else { spot };
     let r = rec.iter().copied().min_by(|&a, &b| sim.agents[a].pos.dist(p).total_cmp(&sim.agents[b].pos.dist(p)))?;
-    let speed = 16.5 + 0.13 * arm;
+    let speed = ball_speed(arm);
     let dist = q.dist(p);
     let flight = 0.28 + dist / (speed * (1.0 - 0.005 * (dist - 20.0).max(0.0)));
     let out = throw(sim, ps, qb, r, p, flight, pressure, s);
@@ -6850,7 +6843,11 @@ const EDGE_WIDE: f64 = 2.0;
 const BREAK_AT: f64 = 0.45;
 const BREAK_LEAN: f64 = 0.5;
 /// He breaks out only to a side where he gets outside the tackle box this
-/// long before the rush can get there, seconds.
+/// long before the rush can get there, seconds, and takes it over a move in
+/// the pocket when he gets there with more time to spare than the move's
+/// spot would leave him (`pocket_move`; the escape lane, 2026-12-21: 0.1 s
+/// and -0.1 s moved the passers out of the pocket by under half a point of
+/// the dropbacks, so it stays).
 const ESCAPE_MIN: f64 = 0.3;
 const ESCAPE_PACE: f64 = 0.95;
 const ESCAPE_TIME: f64 = 0.6;
@@ -6901,10 +6898,11 @@ fn rush_eta(r: &Rusher, p: V2) -> f64 {
 /// up under a man coming from outside or behind him (the edge's arc carries
 /// him past) and slides away from a man coming at him from in front (up the
 /// middle). When the rush would be on him at that spot as soon as he got
-/// there (`BREAK_AT`), he takes the other move; when it would be on him at
-/// both, he breaks out of the pocket to an open side (`ps.extend`), and with
-/// none open he sets up where he is. Returns the spot and his pace, or
-/// `None` to set up where he is.
+/// there (`BREAK_AT`), he takes the other move. He breaks out of the pocket
+/// to an open side (`ps.extend`) when getting outside it buys him more time
+/// than the move he would make, or when neither move buys him any; with no
+/// side open and no move he sets up where he is. Returns the spot and his
+/// pace, or `None` to set up where he is.
 fn pocket_move(
     sim: &mut Sim,
     ps: &mut Pass,
@@ -6969,19 +6967,18 @@ fn pocket_move(
             break;
         }
     }
-    let Some((p, kind)) = pick else {
-        // His throw under way (`commit`), he finishes it where he is
-        // (lane D2): he used to break out in the middle of it and let it go
-        // on the run with the man he fled at his back.
-        if ps.commit.is_some() {
-            return None;
-        }
-        // No spot in the pocket buys him time: out of it, away from the
-        // first man or the other way, to a side nobody shuts and where he
-        // gets outside the tackle box before the rush can get there
-        // (`ESCAPE_MIN`). Too late for that, he stays.
-        let fast = (sim.agents[qb].vmax * ESCAPE_PACE).max(1.0);
-        let mut out: Option<(f64, f64)> = None;
+    // His throw under way (`commit`), he finishes it where he is (lane D2):
+    // he used to break out in the middle of it and let it go on the run
+    // with the man he fled at his back.
+    if ps.commit.is_some() && pick.is_none() {
+        return None;
+    }
+    // The way out: away from the first man or the other way, to a side
+    // nobody shuts and where he gets outside the tackle box before the rush
+    // can get there (`ESCAPE_MIN`).
+    let fast = (sim.agents[qb].vmax * ESCAPE_PACE).max(1.0);
+    let mut out: Option<(f64, f64)> = None;
+    if ps.commit.is_none() {
         for side in [away, -away] {
             if free_near(sim, me, side) {
                 continue;
@@ -6992,17 +6989,28 @@ fn pocket_move(
                 out = Some((m, side));
             }
         }
-        if let Some((_, side)) = out {
-            ps.extend = Some((side, t));
-            ps.escape_until = t + ESCAPE_TIME;
-            ps.dodge = None;
-            ps.moves |= 2;
-            pocket_count(2);
-            eyes_roll(sim, ps, qb);
-        } else {
-            ps.dodge = None;
-            ps.eyes_down = false;
-        }
+    }
+    // He takes the way out when it buys him more time than the move in the
+    // pocket would, as well as when no move buys him any.
+    // It used to be only the last of these: he broke out once neither the
+    // step up nor the slide bought him time, and by then the rush had shut
+    // the way out, so on the NFL test league he was outside the pocket on
+    // 4.5% of dropbacks (real 18.8%, FTN 2023-25) and 43% of the sacks in
+    // the pocket under pressure came with both sides shut.
+    let out = out.filter(|o| pick.is_none_or(|(p, _)| o.0 > margin(p)));
+    if let Some((_, side)) = out {
+        ps.extend = Some((side, t));
+        ps.escape_until = t + ESCAPE_TIME;
+        ps.dodge = None;
+        ps.moves |= 2;
+        pocket_count(2);
+        eyes_roll(sim, ps, qb);
+        return None;
+    }
+    // No spot in the pocket buys him time and no side is open: he stays.
+    let Some((p, kind)) = pick else {
+        ps.dodge = None;
+        ps.eyes_down = false;
         return None;
     };
     if ps.dodge.is_none() {
@@ -7781,7 +7789,13 @@ fn quarterback(
     // used to run that readily 1.2 s after he broke out whatever was in
     // front of him, and at a third of it before.
     let leaves = (1.0 + 1.2 * sim.lean(qb, Tend::Scramble)).max(0.1);
-    let grass = ps.extend.is_some() && run_on(sim, qb);
+    // Open grass counts once he has got away (the escape lane, 2026-12-21):
+    // flat out in the burst his eyes are downfield and no man has had time
+    // to come open on the drill. It counted from the break-out, so once he
+    // broke out under the rush more often, 86% to 94% of his runs out of
+    // the pocket began within a second of it and he ran on 52% of his
+    // dropbacks out there (real 25.6%, FTN 2023-25).
+    let grass = ps.extend.is_some() && !bursting && run_on(sim, qb);
     let ready = ps.give_up || grass || ps.extend.is_some() && over_run && !urgent;
     let want_run = (over_run || pressure > 0.5 || grass)
         && lane
@@ -7945,6 +7959,21 @@ fn free_near(sim: &Sim, me: V2, side: f64) -> bool {
     })
 }
 
+/// The ball's speed out of his hand, yards a second, from his Arm
+/// Strength: the real throw speed map (`docs/research/throw-speed.md`), a
+/// straight line through the elite high school senior's 43.4 mph at 54 and
+/// the NFL passer's 54.3 mph at 79, so 2.3 points a mph and a 99 about 63
+/// mph (the combine's record is 62). It was 16.5 + 0.13 a point, 6.6 mph
+/// across those 25 points where the real step is 11, so the NFL end was
+/// right and an elite high school arm threw about 5 mph too fast.
+const BALL_MPH_AT_54: f64 = 43.4;
+const BALL_POINTS_A_MPH: f64 = 2.3;
+const MPH_A_YARD_A_SECOND: f64 = 2.045;
+
+fn ball_speed(arm: f64) -> f64 {
+    (BALL_MPH_AT_54 + (arm - 54.0) / BALL_POINTS_A_MPH) / MPH_A_YARD_A_SECOND
+}
+
 /// How open a receiver will be when the ball gets there: the gap the
 /// nearest defender can't close in the time the ball is in the air, and
 /// any defender sitting in the throwing lane.
@@ -7952,7 +7981,7 @@ fn window(sim: &Sim, qb: usize, r: usize) -> (f64, V2, f64) {
     let q = sim.agents[qb].pos;
     let ra = &sim.agents[r];
     let power = sim.agents[qb].a(Attr::ArmStrength);
-    let speed = 16.5 + 0.13 * power;
+    let speed = ball_speed(power);
     let mut p = ra.pos;
     let mut flight = 0.0;
     // The look-ahead's spots go in this thread's buffer from the last call
@@ -8861,6 +8890,26 @@ const FINISH_MARK: f64 = 60.0;
 const FINISH_OWN: f64 = 0.5;
 const BEND_REACH: f64 = 0.2;
 const ARM_REACH: f64 = 0.18;
+/// The share of his reach a man through his block has: a rusher still on
+/// his block sacks the passer once he is past the blocker's shoulder
+/// (`THROUGH_W` of the rep's way to the shed), and only
+/// as far as he has won the rep: his reach (the base 1.2 yards, his finish
+/// and an edge's arm stab) grows from nothing there to all of it at the
+/// shed (`through_reach`), the blocker's hands still on him taking the
+/// rest. He had all of it from the threshold on, which mattered little
+/// while a won rep went at the passer at the pocket's give from 4 yards
+/// away (12% of edges' sacks came through a block, 2026-11-25). The race up
+/// the arc (lane D1) carries a winning pair to the passer's shoulder, so by
+/// 2026-12-20 39% of edges' sacks came through a block (48% of the 15 best
+/// rushers', 64% of edges over 295 lb, half of those on the long-armed
+/// stab), and the best rushers ran far up the sack ladder (NFL test league,
+/// the best season a year 37.6, real 19.4). With the reach by the rep 11%
+/// come through a block (`THROUGH_W` is the throwaway's read of the same
+/// threshold). Proposed, not confirmed.
+fn through_reach(w: f64) -> f64 {
+    clamp((w - THROUGH_W) / (1.0 - THROUGH_W), 0.0, 1.0)
+}
+
 /// How far from the quarterback a second rusher, free or winning his
 /// block, shares the sack, in yards (bug 358). Real 10.8% of NFL sacks
 /// are shared (PFR 2018-25); 2.25 gives 10.8% on seeds 86-95, and the
@@ -8994,12 +9043,15 @@ fn sack_check(sim: &mut Sim, qb: usize, ps: &mut Pass, los: f64) {
         clamp(BEND_REACH * (a.a(Attr::Flexibility) - typ) / 10.0, -0.3, 0.6)
     };
     let arm_reach = |d: usize| edge_arm_reach(sim, d);
-    // (Within his reach on the square, `sq_lt`: the same answer for any
-    // reach.)
+    // A man through his block reaches only as far as he has won it
+    // (`THROUGH_W`, `through_reach`). (Within his reach on the square,
+    // `sq_lt`: the same answer for any reach.)
     let through = |d: usize| {
         let a = &sim.agents[d];
-        a.engaged.is_some_and(|k| sim.eng[k].pass && sim.eng[k].w > THROUGH_W)
-            && sq_lt(a.pos.dist_sq(me), 1.2 + arm_reach(d) + finish(d))
+        a.engaged.is_some_and(|k| {
+            let e = &sim.eng[k];
+            e.pass && e.w > THROUGH_W && sq_lt(a.pos.dist_sq(me), through_reach(e.w) * (1.2 + arm_reach(d) + finish(d)))
+        })
     };
     let qv = sim.agents[qb].vel;
     // Closest approach over the last tick, as with tackles. It is worked
@@ -10026,8 +10078,7 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
                 let pr_s = 0.6 * ts(Attr::ZoneCoverage) + 0.4 * ts(Attr::PlayRecognition);
                 // The route runner's stem and break against his read
                 // (`zone_stem`): a better one hides the break longer.
-                let lag = clamp(0.3 - 0.004 * (pr_s - 60.0) - ZONE_LAG * (pr - pr_s) + zone_stem(sim, i, r), 0.05, 0.6)
-                    + lb_hips(sim, i);
+                let lag = clamp(0.3 - 0.004 * (pr_s - 60.0) - ZONE_LAG * (pr - pr_s) + zone_stem(sim, i, r), 0.05, 0.6);
                 let n = trail.ticks;
                 let k = ((lag / DT).round() as usize).min(n.saturating_sub(1));
                 let (rp, rv) = if n > 0 { trail.at(n - 1 - k, r) } else { (sim.agents[r].pos, sim.agents[r].vel) };

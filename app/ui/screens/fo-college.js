@@ -148,7 +148,7 @@ function fcCantSign(why) {
   return why ? `<span class="st-pill gold" title="${esc(why)}">Can't sign yet</span>` : "";
 }
 // Your offer's state on the board: when it went out and whether the class
-// has room to take his yes (commitments first, then your order).
+// has room to take his yes (only commitments take places).
 function fcOfferCell(r) {
   if (r.standing === "signed" || r.standing === "enrolled") return '<span class="muted">Signed</span>';
   const line = r.cant_sign ? ` ${fcCantSign(r.cant_sign)}` : "";
@@ -156,7 +156,12 @@ function fcOfferCell(r) {
     const who = r.by && r.by !== "You" ? ` <small class="sub" title="${esc(r.why || "")}">· ${esc(r.by)}</small>` : "";
     // A commitment your class has no place for (J16): yours to settle.
     const none = r.no_place ? ' <span class="st-pill gold" title="Your class is over its places, and he is among the last of your commitments on your board. Make room, or tell him yourself while he has time; left to signing day, your recruiting coordinator tells him.">No place in the class</span>' : "";
-    const room = r.committable === false ? ' <span class="st-pill gold" title="Your commitments and the offers above him on your board fill the class\'s places, in the class or at his position: his yes waits until a place opens, and your staff won\'t take it before.">Past the class</span>' : "";
+    // A yes with no place (`class_room`): commitments fill the class, or
+    // his position in your staff's plan; an offer holds none.
+    const room = r.committable !== false ? ""
+      : r.past === "position"
+        ? ` <span class="st-pill gold" title="Your class has places left, but the commitments you hold at ${esc(r.pos)} fill your staff's plan there: his yes waits until a place at his position opens, and your staff won't take it before. An offer holds no place; a commitment does.">Full at ${esc(r.pos)}</span>`
+        : ' <span class="st-pill gold" title="The commitments you hold fill the class\'s places: his yes waits until a place opens, and your staff won\'t take it before. An offer holds no place; a commitment does.">Past the class</span>';
     return `<span>Offered ${esc(r.offered_on || "")}</span>${who}${room}${none}${line}`;
   }
   if (r.pulled) return `<span class="muted">Pulled ${esc(r.pulled)}</span>${line}`;
@@ -226,7 +231,7 @@ function fcPlaceLedger(c, most, sum) {
   const p = c.places;
   if (!p || (!p.lines.length && !p.over && !p.waiting.length)) return "";
   const wait = p.waiting.length
-    ? `<p class="fc-pl-wait"><b>${fcPlural(p.waiting.length, "yes waits", "yeses wait")} for a place:</b> ${p.waiting.map((w) => `${playerLink(w.id, w.name)} <small class="sub">${esc(w.pos)} · since ${esc(w.since)}</small>`).join(", ")}. Your staff takes no yes past the class; a place opens when a man above him signs elsewhere, you pull an offer above him or move him up, or you free one with a cut.</p>`
+    ? `<p class="fc-pl-wait"><b>${fcPlural(p.waiting.length, "yes waits", "yeses wait")} for a place:</b> ${p.waiting.map((w) => `${playerLink(w.id, w.name)} <small class="sub">${esc(w.pos)} · since ${esc(w.since)}</small>`).join(", ")}. Your staff takes no yes once the class or his position is full of commitments; a place opens when a commitment leaves, you tell one there is no place by pulling his offer, or you free one with a cut, and your board's order decides who takes it.</p>`
     : "";
   const over = p.over ? `<p class="fc-pl-wait"><b>The class is ${fcPlural(p.over, "place")} over:</b> ${fcPlural(p.over, "commitment")} more than your staff reckons it has places for, so the count above reads 0.</p>` : "";
   const parts = sum
