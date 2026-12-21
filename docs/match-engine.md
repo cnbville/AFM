@@ -5680,6 +5680,13 @@ Edges' sacks a pressure are now at real; their sacks a snap pure sit at the band
 
 So a cut on the finish would only move the sacks off real. What is left is the pressures a heavier man loses with the same ratings, at both levels (NFL -0.25 a 10 lb, real -0.02), the leftover named above. As recruited, FBS's heavier group (246 against 239 lb at the same overall) sacks more (+0.30 pts a rush snap), from the generator's draw: at the same overall it has more Hand Use (+5.1) and Motor (+5.6) and less speed (-8.3).
 
+**Read again at each level's own weights** (2026-12-20, `ab_check edge_weight fbs|hs 4000 1` on main 9926d0c plus the A/B tool's level-right weights; nothing in the engine changed). The as-recruited groups above were mixed: until 2026-12-20 they were fixed NFL ranges, which 91% of FBS heavy edges and every high school group couldn't fill, so those men kept the league's own man. The pure arms also set every man to the NFL's pounds (264 lb typical). Now both read his level's men at his position and overall (`Knob::RecruitTail`, `Knob::AtLevel`):
+
+- FBS pure: 228 / 242 / 256 lb. Per 28 lb: pressures a rush snap -0.85 pts (-0.97 to -0.73), a defense snap -0.40, sacks a defense snap -0.004 (no clear effect), sacks a pressure +1.26 (+0.82 to +1.71). A 10 lb: pressures -0.14 a defense snap and sacks a pressure +0.45, about the same as before; it now reads where FBS edges are.
+- FBS as recruited: 230 against 257 lb. The heavier group sacks more, +0.37 pts a rush snap (+0.31 to +0.43), on the same pressures (+0.05, no clear effect): power rush wins +3.6 pts, speed rush wins -1.0, sacks a pressure +3.0. At the same overall the generator gives it Strength +13.7, Lower Body +13.6, Balance +7.2 and Anticipation +4.8, against Speed -11.7, Anchor -6.4 and Agility -3.4. The Hand Use (+5.1) and Motor (+5.6) gaps above were the mix, not the draw.
+- High school pure: 184 / 197 / 210 lb (264 before). Per 26 lb: pressures a rush snap -0.33 pts (-0.46 to -0.19), sacks a defense snap -0.02 and sacks a pressure +0.20 (both no clear effect).
+- High school as recruited: 186 against 211 lb. Pressures a rush snap -0.20 pts (-0.33 to -0.08); sacks a defense snap +0.01 and sacks a pressure +0.23 (both no clear effect). The draw: Speed -11.0, Strength +8.8, Lower Body +8.6, Balance +4.1, Pursuit +3.5.
+
 ## Play action protection (2026-12-20)
 
 On main a passer behind a run fake was sacked 16.5% of the time on the NFL test league (real 6.6%, nflverse with FTN 2024) and pressured 2.24 times as often as on a straight drop (real 1.19), so play action lost 0.006 expected points a dropback (real +0.149) and most of the league's sacks over real came from it. A trace of each pressure on four-man rushes (who was nearest, free or in a block and with whom, and each rusher's ground to the passer every half second) found two causes in the fake's protection, each fixed where it starts (`game/scrimmage.rs`). Sizes proposed, not confirmed.
@@ -5714,6 +5721,43 @@ On seed 1 the NFL goes 15.8% to 10.5% on play action and 2.86 to 2.39 sacks a te
 **What is left.** Second by second a fake's rush now comes slower than a straight drop's (an end's ground to the passer at 2.5 s 4.4 yards against 3.9), but play action plays last longer (2.70 s to throw on first down against 2.19), so more of them meet the rush, and a pressure behind a fake becomes a sack 27% of the time (straight 24%, real 17% and 25%): the engine's passer throws the ball away under pressure 1.5% of the time on either, real passers far more, which long plays feel most (`GAPS.md`, "NFL and FBS passing run over real": throwaways a sixth of real). Points rise 0.5 to 0.8 a team game at every level as play action now gains what real play action does; NFL scoring was already over real (realism audit item 16). The call table's play-action rows, the roster lean's weights and the fit scores are not rebuilt; the value tables are measured again by the nightly check.
 
 **What else it touches.** The same protection runs at every level and in every league, in every game the world plays, so passers' sack lines, the edges' and tackles' sack ladders and the offensive linemen's pressures allowed move with it.
+## Throwing it away when the sack is coming (2026-12-20)
+
+On main the NFL test league's passers threw the ball away 0.31 times a team game from the pocket (real 0.55, FTN 2022-24) and on 1.4% of their throws when pressured in the pocket (real 6.2%, FTN and Next Gen Stats 2023-25), and 32.1% of those pressured dropbacks ended in a sack (real 25.7% on Next Gen Stats' wider pressure). A trace of every pressured pocket dropback (which of the throwaway's checks held on each tenth of a second) found that on 94% of the sacks there was never a tick he could throw it away. Sizes proposed, not confirmed.
+
+- **The cause.** Inside the pocket the throwaway waited for a rusher within 2.2 yards (with pressure over 0.4), or pressure over 0.6, while a free rusher who will reach him in half his release stops the flick (`flicked`, minor bug 138). A free man closing at full speed does that from about 4 yards, so the two never overlapped: by the time the rush read as "on him" he could no longer get it off, and he held it and went down. A man winning his block barely registered on the old read at all.
+- **The fix** (`game/scrimmage.rs`, `quarterback`). He reads when the first man who can bring him down will be on him, with the read his move in the pocket already uses (`rush_eta`): a free rusher he sees or feels, or one far enough through his block to drag him down (`THROUGH_W`, 0.45, the sack's own mark, now named). When that is within 0.35 s for his level's typical starter, 0.2 s sooner a 10 points of Pocket Presence over his (`AWAY_SEE`, `AWAY_SEE_PP`), the play is dead to him: with nobody worth the throw he gets rid of it at the throwaway's old chance a tenth of a second, read from his Decisions (`THROW_AWAY_DECIDE`), so a poor decider still holds it and takes some of those sacks. The old distance reads are gone; keeping them beside the new one changed nothing (2,000 NFL games: the same throwaways and sacks to the second decimal). On the play action branch 0.3, 0.35, 0.4, 0.6 and 0.8 s gave 0.51, 0.59, 0.71, 1.54 and 2.31 throwaways a team game from the pocket.
+
+**Results** (`match_check <level> 2000 3` with `AFM_GAPS=1 AFM_QBPRESS=1`; main 16e9a7a, then this lane; real NFL 2021-25 unless marked):
+
+| | before | this lane | real |
+|---|---|---|---|
+| NFL throwaways a team game, in the pocket | 0.31 | 0.58 | 0.55 |
+| NFL throwaways a team game, out of it | 0.09 | 0.09 | 0.83 |
+| NFL pressured in the pocket: sacked | 32.1% | 30.5% | 25.7% |
+| NFL pressured in the pocket: thrown away, of throws | 1.4% | 4.4% | 6.2% |
+| NFL throwaways inside the 5, of throws | 3.5% | 4.3% | 7.8% |
+| NFL sacks a team game | 2.44 | 2.31 | 2.41 |
+| NFL sacks a pressure (the book's pressure) | 0.275 | 0.262 | 0.283 (PFR) |
+| NFL grounding flagged a team game | 0.029 | 0.051 | 0.080 |
+| NFL completion | 65.8% | 65.1% | 64.5% |
+| NFL EPA a dropback | 0.120 | 0.116 | 0.029 |
+| NFL points a team game | 26.26 | 26.09 | 22.51 |
+| FBS throwaways a team game, in the pocket | 0.36 | 0.64 | |
+| FBS sacks a team game | 2.33 | 2.23 | 2.00 (cfbfastR) |
+| FBS completion | 61.2% | 60.9% | 60.6% |
+| FBS points a team game | 26.79 | 26.90 | 26.97 |
+| High school throwaways a team game, in the pocket | 0.34 | 0.60 | |
+| High school sacks a team game | 2.21 | 2.10 | |
+| High school completion | 58.4% | 57.4% | |
+| High school points a team game | 21.73 | 21.49 | 25.9 (MaxPreps) |
+
+A pressure-free pocket keeps its throwaways at about real: the new ones come with a man about to get him, some before the book counts a pressure (a free man 4 yards off). Pocket Presence's worth under pressure is about where it was (a 10 points over the typical starter takes 0.057 off his sacks a pressure, 0.055 before).
+
+**What is left.** Out of the pocket he throws it away on 13% to 15% of his throws (real 17.5%), but only 4% of the league's dropbacks get out of it (real 18.8%), so most of the throwaways still missing come with them (`GAPS.md`, "Few passers get out of the pocket"). In the pocket he is still sacked a little more than real once pressured, with the book's narrower pressure. High school points, already under real, fall 0.2 with the throwaways. The match engine test's bands hold (its NFL and FBS games). The value tables are measured again by the nightly check; the call table, the roster lean's weights and the fit scores are not rebuilt.
+
+**What else it touches.** The same passer runs at every level and in every league, so passers' sack lines and incompletions, the rushers' sack ladders and the linemen's sacks allowed move a little with it.
+
 ## Sacks through a block (the top rushers' sack seasons, 2026-12-20)
 
 On main the NFL test league's best sack season a year was 37.6 (real 19.4) and the 10th best 19.0 (12.0), with 8.7 men a year at 20 or more (real 0.2) and a team's sack leader holding 37% of its sacks (real 25%). The league's total sat at real (2.41 a team game), but edges had 1.55 (ends and edges listed as linebackers 1.27) and everyone else less than real. Measured on `match_check nfl 2720 1` with `AFM_DEFENDERS=17` and `AFM_BLITZ=1`, and a scratch trace of every sack (who, his body, free or still on his block, his move, how near the passer he was against his reach); sizes proposed, not confirmed.

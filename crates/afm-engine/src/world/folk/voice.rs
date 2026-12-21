@@ -583,7 +583,8 @@ impl Speaker {
         // fourth year or his last isn't green, whatever his age ("I know
         // I'm green", said by a senior, the talks audit of 2026-11-16).
         let late_in_college = matches!(p.stage, crate::world::Stage::College | crate::world::Stage::Declared)
-            && (p.college_seasons >= 3 || super::persona::talk::standing::road(w, i).college_ends());
+            && (crate::world::eligibility::class_now(w, p).0 >= 3
+                || super::persona::talk::standing::road(w, i).college_ends());
         if age < 23 && !late_in_college {
             tags.push("young");
         }
@@ -671,13 +672,15 @@ impl Speaker {
                 if super::persona::talk::standing::road(w, i).college_ends() {
                     tags.push("lastyear");
                 }
-                if p.college_seasons == 0 {
+                // His class as his roster lists it (`eligibility::class_now`).
+                let (class, rs) = crate::world::eligibility::class_now(w, p);
+                if class == 0 {
                     tags.push("freshman");
                 }
-                if p.college_seasons >= 3 {
+                if class >= 3 {
                     tags.push("senior");
                 }
-                if p.redshirt_used {
+                if rs {
                     tags.push("redshirt");
                 }
                 if p.transfers > 0 {

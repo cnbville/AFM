@@ -6216,6 +6216,20 @@ const GIVE_UP_IQ: f64 = 0.25;
 /// passer's scale about his level's typical starter (0.003 from 0 before).
 const THROW_AWAY_DECIDE: f64 = 0.004;
 
+/// Seeing the sack coming (the throwaway lane, 2026-12-20; proposed, not
+/// confirmed): he gets rid of a dead play once the first man who can bring
+/// him down (a free rusher he sees or feels, or one through his block) will
+/// be on him within `AWAY_SEE` seconds for his level's typical starter,
+/// `AWAY_SEE_PP` sooner a 10 points of Pocket Presence over his. A man
+/// still on his block can drag him down once he is this far through it
+/// (`sack_check`'s `through`). It read a rusher 2.2 yards off, and a free
+/// man closing at full speed stops the flick from about 4 yards
+/// (`flicked`), so in 94% of the sacks on a pressured pocket on the NFL
+/// test league he never had a moment to throw it away.
+const AWAY_SEE: f64 = 0.35;
+const AWAY_SEE_PP: f64 = 0.2;
+const THROUGH_W: f64 = 0.45;
+
 /// Intentional grounding (EG5): the share of throwaways inside the pocket a
 /// typical starter gets nowhere near a receiver, 2% fewer a point of sense
 /// above him (proposed, not confirmed: with the crew's eye it flags 9.5% of
@@ -6774,6 +6788,8 @@ struct Rusher {
     vel: V2,
     top: f64,
     free: bool,
+    /// How far he is winning his block (1 for a free man).
+    w: f64,
 }
 
 /// The pocket lane (2026-12-08; every size proposed, not confirmed). How
@@ -7065,7 +7081,7 @@ fn quarterback(
                 pressure += (4.5 - dist) / 4.5;
             }
             if seen && n_rush < POCKET_MEN {
-                rushers[n_rush] = Rusher { pos: a.pos, vel: a.vel, top: a.vmax, free: true };
+                rushers[n_rush] = Rusher { pos: a.pos, vel: a.vel, top: a.vmax, free: true, w: 1.0 };
                 n_rush += 1;
             }
             if seen {
@@ -7079,7 +7095,13 @@ fn quarterback(
         } else if winning > 0.0 && dist < 3.0 {
             pressure += POCKET_FEEL * winning * (3.0 - dist) / 3.0;
             if n_rush < POCKET_MEN {
-                rushers[n_rush] = Rusher { pos: a.pos, vel: a.vel, top: a.vmax, free: false };
+                rushers[n_rush] = Rusher {
+                    pos: a.pos,
+                    vel: a.vel,
+                    top: a.vmax,
+                    free: false,
+                    w: a.engaged.map_or(0.0, |k| sim.eng[k].w),
+                };
                 n_rush += 1;
             }
         }
@@ -7766,9 +7788,19 @@ fn quarterback(
         ps.extend = Some((side, t));
         return None;
     }
-    let imminent = nearest < 2.2 && pressure > 0.4 || urgent;
+    // The sack coming (the throwaway lane): when the first man who can
+    // bring him down will be on him, as he reads the rush for his move in
+    // the pocket, against how soon he sees it coming (his feel).
+    let on_him = rushers[..n_rush]
+        .iter()
+        .filter(|r| r.free || r.w > THROUGH_W)
+        .map(|r| rush_eta(r, me))
+        .fold(f64::INFINITY, f64::min);
+    let see = clamp(AWAY_SEE + AWAY_SEE_PP * (feel - ts_feel) / 10.0, 0.1, 1.5);
+    let dead = on_him < see;
+    let imminent = urgent || dead;
     let away = ps.give_up && (outside || !flicked)
-        || (over || pressure > 0.6)
+        || (over || dead)
             && (outside || !flicked)
             && (imminent || t > clock_out + 0.5)
             && sim.rng.chance(
@@ -8805,8 +8837,9 @@ const FINISH_MARK: f64 = 60.0;
 const FINISH_OWN: f64 = 0.5;
 const BEND_REACH: f64 = 0.2;
 const ARM_REACH: f64 = 0.18;
-/// A rusher still on his block sacks the passer once he is past the
-/// blocker's shoulder (`THROUGH_W` of the rep's way to the shed), and only
+/// The share of his reach a man through his block has: a rusher still on
+/// his block sacks the passer once he is past the blocker's shoulder
+/// (`THROUGH_W` of the rep's way to the shed), and only
 /// as far as he has won the rep: his reach (the base 1.2 yards, his finish
 /// and an edge's arm stab) grows from nothing there to all of it at the
 /// shed (`through_reach`), the blocker's hands still on him taking the
@@ -8818,10 +8851,8 @@ const ARM_REACH: f64 = 0.18;
 /// rushers', 64% of edges over 295 lb, half of those on the long-armed
 /// stab), and the best rushers ran far up the sack ladder (NFL test league,
 /// the best season a year 37.6, real 19.4). With the reach by the rep 11%
-/// come through a block. Proposed, not confirmed.
-const THROUGH_W: f64 = 0.45;
-
-/// The share of his reach a man through his block has (`THROUGH_W`).
+/// come through a block (`THROUGH_W` is the throwaway's read of the same
+/// threshold). Proposed, not confirmed.
 fn through_reach(w: f64) -> f64 {
     clamp((w - THROUGH_W) / (1.0 - THROUGH_W), 0.0, 1.0)
 }

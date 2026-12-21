@@ -23,6 +23,8 @@ pub(crate) mod hot_seat;
 pub mod interim;
 mod midseason;
 pub use midseason::SeatRead;
+#[cfg(test)]
+pub(crate) use midseason::hs_fire;
 pub(crate) mod pay;
 pub mod place;
 
@@ -2668,6 +2670,11 @@ fn hs_review(w: &mut World, c: usize, s: usize, tenure: i32, openings: &mut Vec<
             // Renewed: the school has backed you, and the fall's talk is over.
             hot_seat::carry(w, c, Employer::HighSchool(s), 0.0, false);
         }
+        return;
+    }
+    // An in-season firing's interim: the principal decides on him from his
+    // own games (`interim::hs_call`).
+    if interim::hs_call(w, c, s, openings) {
         return;
     }
     let coach = &w.coaches[c];
