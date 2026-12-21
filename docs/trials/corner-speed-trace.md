@@ -94,3 +94,7 @@ Percentage points of dropbacks in brackets. The corner twin's points allowed for
 League, `match_check`, seed 1 (NFL 4,000 games, FBS 2,000): NFL points 24.85 to 24.59, pass yards 214.8 to 212.7, two-high 48.8% to 47.4% of dropbacks; FBS points 25.40 to 25.31, two-high 47.8% to 45.9%.
 
 **Left.** The league's two-high share sits above real at every lean: 47.4% of NFL dropbacks, where FTN charts 39.9% (2023-25) and the 2025 mix 43.1% (Cover 2 22.9%, Cover 4 10.1%, Cover 6 5.4%, 2-man 4.7%, `engine_targets.json`). That comes from the coordinators' own shell mixes and the situation's leans, not from the burner.
+
+## The passer's window (2026-12-21)
+
+Thread "Bring a corner's speed value to real", over main a9ea1d0. His targets kept falling with his speed because the passer's window (`window`) read each defender's own top speed and sprint, so a fast corner's man looked covered before the race was run. The window now reads the typical starter's at his position (`read_pace`), and his speed plays at the catch. On 20,000 NFL twin pairs (seed 161) the price fell from 0.41 to 0.16 points a game for 0.1 s, his targets went from -0.29 a game to -0.05 for 0.2 s (real about none) and his deep targets from -0.11 to -0.03. What is left and the league numbers are in `docs/match-engine.md`, "The passer's window reads a typical defender's speed".
