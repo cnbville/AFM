@@ -979,20 +979,23 @@ pub fn fg_band(d: f64) -> usize {
 /// points), and 2026-12-10 with the four-man rush lane D1 (a rusher on his
 /// block gets to the passer late and a hit as he throws spoils it; the old
 /// weights read CPOE -4.4 to -2.6, and pressured throws 10 to 11 points
-/// over what they complete).
+/// over what they complete), and 2026-12-21 when separation became the
+/// yards to the defender nearest the receiver, as Next Gen Stats keeps it,
+/// and a burner lost his extra cushion, over the ball speed lane (the old
+/// weights read CPOE -0.2 to +2.0).
 // Fitted weights: a refit can land one near a named constant.
 #[allow(clippy::approx_constant)]
 pub const XCOMP: [[f64; XCOMP_TERMS]; 5] = [
-    // High school: 24,167 throws, 58.0% complete.
-    [0.7092, 0.1656, 0.0480, -0.3982, -0.7296, -1.3981, -1.6637, -1.4109, -0.5045, -0.0269, 0.0449, -0.6818],
-    // FBS: 37,294 throws, 62.0%.
-    [0.9726, 0.0944, 0.0880, -0.4032, -0.7754, -1.3205, -1.6190, -1.7573, -0.8438, -0.2721, -0.0631, -0.6350],
-    // FCS: 36,027 throws, 61.1%.
-    [0.9316, 0.1187, 0.0733, -0.3508, -0.8028, -1.3456, -1.6801, -1.8218, -0.8372, -0.2925, -0.1110, -0.6578],
-    // Small colleges: 35,289 throws, 60.3%.
-    [0.8654, 0.1225, 0.1221, -0.3824, -0.8338, -1.3844, -1.7046, -1.8056, -0.7489, -0.1885, -0.0222, -0.6896],
-    // NFL: 38,637 throws, 66.5%.
-    [1.3721, -0.0967, -0.1059, -0.6107, -0.9508, -1.1233, -1.5351, -1.4687, -1.3359, -0.6715, -0.4416, -0.4875],
+    // High school: 21,685 throws, 61.2% complete.
+    [0.8331, 0.1951, 0.1292, -0.3973, -0.6985, -1.3415, -1.4241, -1.3710, -0.8497, -0.3981, -0.1553, -0.3369],
+    // FBS: 34,630 throws, 63.4%.
+    [1.0010, 0.2426, 0.1256, -0.4132, -0.6677, -1.1786, -1.4290, -1.2965, -1.0269, -0.5900, -0.3179, -0.4031],
+    // FCS: 33,163 throws, 63.0%.
+    [0.9839, 0.1717, 0.1077, -0.4386, -0.7736, -1.4014, -1.5543, -1.6463, -0.9383, -0.3681, -0.1853, -0.4113],
+    // Small colleges: 32,344 throws, 63.7%.
+    [0.9607, 0.1902, 0.1137, -0.3851, -0.7848, -1.2901, -1.4100, -1.2803, -0.8823, -0.4332, -0.1349, -0.3750],
+    // NFL: 37,864 throws, 66.2%.
+    [1.3465, -0.0329, -0.0384, -0.5411, -0.8294, -0.9295, -1.4416, -1.3407, -1.4549, -0.8422, -0.5481, -0.3573],
 ];
 
 /// How many terms the expected-completion model reads.

@@ -5846,6 +5846,40 @@ A pressure-free pocket keeps its throwaways at about real: the new ones come wit
 **What is left.** Out of the pocket he throws it away on 13% to 15% of his throws (real 17.5%), but only 4% of the league's dropbacks get out of it (real 18.8%), so most of the throwaways still missing come with them (`GAPS.md`, "Few passers get out of the pocket"). In the pocket he is still sacked a little more than real once pressured, with the book's narrower pressure. High school points, already under real, fall 0.2 with the throwaways. The match engine test's bands hold (its NFL and FBS games). The value tables are measured again by the nightly check; the call table, the roster lean's weights and the fit scores are not rebuilt.
 
 **What else it touches.** The same passer runs at every level and in every league, so passers' sack lines and incompletions, the rushers' sack ladders and the linemen's sacks allowed move a little with it.
+## Separation from speed (2026-12-21)
+
+After the travelling corner lane (PR 1265, `docs/trials/corner-speed-trace.md`) a fast receiver still came open far more than real ones do, so a corner's speed was still worth about 8 times the most real tracking allows, and receivers read about a yard more open at the catch than Next Gen Stats shows. Real first (Next Gen Stats 2018-25 joined to nflverse play-by-play, participation and the combine): a wide receiver's forty buys no separation against man at the same depth (-0.17 ± 0.10 yards a 0.1 s faster, 2023-25) and a little against zone (+0.23 ± 0.09); across men at the same air yards, +0.10 yards a 0.1 s (se 0.016). In the engine, twin games that moved one X's Speed and Acceleration by 8 (about 0.2 s of forty) on the same seeds (NFL seed 161, 10,000 pairs) gave him +0.48 yards against man on throws under 10 air yards and nothing against zone.
+
+- **The cause.** The corner gave a burner the defense feared up to 3 yards more cushion, 6 in press man (a bail to soft press, S10a), so every short route of a fast man came open against man: the speed premium was the cushion, not the race. Next Gen Stats' cushion is the same for burners as for anyone (5.95 yards at a 4.20-4.35 forty, 6.02 at 4.42-4.50, `data/real-world/cb_speed.json`). Capping the defender's chase and the route's pace first (attempt 1) moved nothing, which is how the cushion was found.
+- **The fix** (`game/scrimmage.rs`, `align_defense`). A known burner gets the cushion anyone gets, outside and in the slot. The defense still answers him with what it really uses: the single-high safety's lean and depth, the two-high shell, the travelling corner and the bracket.
+- **Separation as Next Gen Stats keeps it** (`catch_point`). The play log's separation is now the yards to the defender nearest the receiver as the ball comes down, not to the defender nearest the ball. The old read ran 0.27 yards wide for wide receivers and 0.5 to 0.7 on throws past 10 yards, where the man nearest the spot is a safety coming over while the corner is on the receiver's hip. It only records: no game changes with it. The expected-completion, YAC and rush models (`XCOMP`, `XYAC`, `XRUSH`) were fitted again on it (the old weights read CPOE +0.3 to +2.0; `XRUSH` had drifted 0.2 to 0.4 yards a carry short with the run lanes since 2026-12-08).
+
+**Results** (twins on NFL seed 161, 10,000 pairs; leagues `AFM_RECDIAG=1 match_check <level> <games> 1`, NFL 4,000, FBS 2,000, high school 1,000; main 970d959, then this lane; real NFL 2021-25 or Next Gen Stats 2018-25 unless marked):
+
+| | before | this lane | real |
+|---|---|---|---|
+| X Speed and Acceleration +8: separation against man, under 10 air yards | +0.48 | +0.09 | about none |
+| the same against man, every depth | +0.33 | +0.08 | none (-0.17 ± 0.10 a 0.1 s faster) |
+| a corner's Speed and Acceleration: points allowed a game, a 0.1 s of forty | 0.31 | 0.26 | 0.04 at most |
+| NFL wide receivers' separation | 3.78 | 3.53 | 2.88 |
+| NFL tight ends' separation | 3.65 | 3.36 | 3.27 |
+| NFL separation by air yards: under 0 / 0-9 / 10-19 / 20+ | 4.85 / 3.78 / 2.64 / 2.67 | 4.67 / 3.64 / 2.32 / 2.18 | 6.5 / 3.0 / 2.0 / 1.9 (wide receivers) |
+| NFL pass yards a team game | 214.8 | 214.4 | 218.6 |
+| NFL completion | 65.2% | 65.0% | 64.5% |
+| NFL interceptions a team game | 0.70 | 0.73 | 0.76 |
+| NFL points a team game | 24.85 | 24.98 | 22.51 |
+| NFL Cover 1 robber, EPA a target | +0.208 | +0.144 | |
+| FBS pass yards a team game | 209.1 | 209.2 | |
+| FBS completion | 60.8% | 61.1% | 60.6% (cfbfastR) |
+| FBS points a team game | 25.40 | 25.39 | 26.97 (cfbfastR) |
+| High school pass yards a team game | 124.3 | 122.7 | |
+| High school points a team game | 22.91 | 23.07 | 25.9 (MaxPreps) |
+
+The separation rows before this lane are main's own read (the defender nearest the ball): about 0.27 yards of the wide receivers' drop is the new measure, the rest the cushion. League passing barely moves: the burner's cushion was a small share of all throws, and the play log's measure changes no game. Pass yards on these seeds sit 1.9% under real at the NFL, not 6%. Over main 9fcd417 (with the sacks-through-a-block and heavy linebacker lanes) the same NFL run reads 217.4 pass yards a team game (real 218.6), 64.6% complete, 25.24 points, and wide receivers 3.64 yards apart, tight ends 3.48; over main 21ab3e2 (with the pocket escape and ball speed lanes) 222.8 pass yards, 64.7%, 25.74 points, wide receivers 3.70, tight ends 3.68. The models were fitted again on that last tree.
+
+**What is left.** Wide receivers are still about 0.65 yards too open, almost all of it on short throws against zone (0-5 air yards about 5.3 yards, real about 3.3), where the underneath zone defender is about 5 yards from the receiver when the ball is thrown (`GAPS.md`, "Receivers are open by a yard too much on short throws"). The spread is too wide at both ends: on the new measure 21% of targets are under a yard (Next Gen Stats' tight windows, 15.2% of the league's), so `match_check`'s contested share, which counts throws under a yard, now reads wide receivers at 22.7% of targets (FTN's charted contested balls 17.0%); the catch itself doesn't read the record, so no game changed with it. A corner's speed is still worth about 6.5 times real: his targets fall with his speed (-0.31 a game for 0.2 s), likely the passer's window reading his true closing speed, not traced. Sizes proposed, not confirmed.
+
+**What else it touches.** The same engine runs at every level, so receivers' and corners' lines move a little, CPOE and YAC over expected read the refitted models (the Data section, the stat book, the tape's throw rows and growth from results' throw evidence, `expected_completion_at`), and the value tables measure again on the nightly run.
 ## Getting out of the pocket (the escape lane, 2026-12-21)
 
 The ask: `GAPS.md`'s "Few passers get out of the pocket" (high), raised again by the throwaway lane: out of the pocket the NFL test league threw it away 0.09 times a team game (real 0.83), because few passers ever got there. Trace the cause and size the escapes, scrambles and rollouts against real. Measured with `match_check <level> <games> <seed>` and `AFM_GAPS=1` on main 616bd4c and on the lane, against nflverse's 2023-25 regular seasons with FTN's charting and Next Gen Stats' pressure (60,543 dropbacks). Every size is proposed, not confirmed.
