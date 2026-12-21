@@ -117,3 +117,42 @@ fn the_ear_knows_a_plan_and_a_short_reply() {
     assert!(EAR_RULES.contains("SHORT REPLIES") && EAR_RULES.contains("A plan is never a promise"));
     assert!(!EAR_RULES.contains("telling a player what he will get (the job, the ball, a role) commits the coach."));
 }
+
+/// A vague role the ear hears beside a plan is the plan's, unless the coach
+/// gives his word (Cain 2026-12-20: "we'll be running a west-coast system,
+/// so he'll get plenty of responsibility" was heard as "a promise; a plan"
+/// and held him to a real role).
+#[test]
+fn a_role_said_inside_a_plan_is_the_plan() {
+    let (mut g, f, him) = game("plan-holds-role", true);
+    let f = f.unwrap();
+    let id = talk(&mut g, him, "role");
+    let promises = g.world.as_ref().unwrap().folk.promises.len();
+    let mut plan = act("plan", "", "", "");
+    plan["words"] = "We'll be running a west-coast system".into();
+    let mut role = act("promise", "role", "", "");
+    role["words"] = "you'll get plenty of responsibility".into();
+    let v = line(
+        &mut g,
+        &f,
+        id,
+        ear(vec![plan.clone(), role.clone()], vec![], false),
+        "That suits me.",
+        "We'll be running a west-coast system, so you'll get plenty of responsibility.",
+    );
+    let h = heard(&v);
+    assert!(h.contains("a plan"), "{h}");
+    assert!(!h.split("; ").any(|p| p.starts_with("a promise")), "{h}");
+    assert_eq!(g.world.as_ref().unwrap().folk.promises.len(), promises, "nothing on his promise ledger");
+    // Said as his word, the role is a promise beside the plan.
+    let v = line(
+        &mut g,
+        &f,
+        id,
+        ear(vec![plan, role], vec![], false),
+        "I'll hold you to that.",
+        "We'll be running a west-coast system, and I promise you'll get plenty of responsibility.",
+    );
+    let h = heard(&v);
+    assert!(h.split("; ").any(|p| p.starts_with("a promise")), "{h}");
+}

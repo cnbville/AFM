@@ -178,6 +178,7 @@ mod pipeline;
 mod placement;
 mod plan_back;
 mod play_action_leftovers;
+mod playbook_years;
 mod playing_time_grade;
 mod polls;
 mod portal_day;

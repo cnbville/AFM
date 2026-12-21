@@ -15,8 +15,8 @@
 //!
 //! Then the weight tables (the strength draw lane, 2026-12-20): inside each
 //! position, the strength a man has for 10 lb among the top 3% at 18, and
-//! the combine reps and strength among the drafted men, raw and at the same
-//! overall, against the real combine's reps (`data/real-world/bench_weight.json`,
+//! the combine reps and strength among the drafted men, raw, at the same
+//! overall and at the same draft slot, against the real combine's reps (`data/real-world/bench_weight.json`,
 //! raw and at the same draft slot). Sizing `athlete::STRENGTH_FOR_SIZE`
 //! takes 32 classes (about 5 minutes on 4 cores).
 //!
@@ -66,6 +66,71 @@ fn slope(y: &[f64], x: &[f64], z: Option<&[f64]>) -> f64 {
             let (szz, sxz, szy) = (cov(z, mz, z, mz), cov(x, mx, z, mz), cov(z, mz, y, my));
             (sxy * szz - szy * sxz) / (sxx * szz - sxz * sxz)
         }
+    }
+}
+
+/// The standard error of `slope(y, x, Some(z))` (per 10 units of `x`):
+/// the residual spread over the part of `x` that `z` doesn't carry.
+fn slope_se(y: &[f64], x: &[f64], z: &[f64]) -> f64 {
+    let n = y.len() as f64;
+    let m = |v: &[f64]| v.iter().sum::<f64>() / n;
+    let (my, mx, mz) = (m(y), m(x), m(z));
+    let cov = |a: &[f64], ma: f64, b: &[f64], mb: f64| a.iter().zip(b).map(|(p, q)| (p - ma) * (q - mb)).sum::<f64>();
+    let (sxx, szz, sxz, sxy, szy) =
+        (cov(x, mx, x, mx), cov(z, mz, z, mz), cov(x, mx, z, mz), cov(x, mx, y, my), cov(z, mz, y, my));
+    let det = sxx * szz - sxz * sxz;
+    let (bx, bz) = ((sxy * szz - szy * sxz) / det, (szy * sxx - sxy * sxz) / det);
+    let rss: f64 = (0..y.len()).map(|i| ((y[i] - my) - bx * (x[i] - mx) - bz * (z[i] - mz)).powi(2)).sum();
+    10.0 * (rss / (n - 3.0) * szz / det).sqrt()
+}
+
+/// The real combine's 3-cone and short shuttle per 10 lb inside a position at
+/// the same draft slot, with its band (`data/real-world/agility_weight.json`).
+fn real_agility_weight(drill: &str, pos: Position) -> Option<(f64, f64, f64)> {
+    static REAL: std::sync::LazyLock<serde_json::Value> = std::sync::LazyLock::new(|| {
+        serde_json::from_str(include_str!("../../../../data/real-world/agility_weight.json"))
+            .expect("agility_weight.json")
+    });
+    let g = &REAL["groups"][format!("{pos:?}")][drill]["held"];
+    Some((g["b"].as_f64()?, g["lo"].as_f64()?, g["hi"].as_f64()?))
+}
+
+/// The 3-cone and short shuttle by weight inside each position among the
+/// drafted, before the day's noise (`body::Drills::expected`): per 10 lb at
+/// the same draft slot (log of the pick, as the real is held), with its
+/// standard error, against the real combine's at the same slot.
+fn agility_table(drafted: &[afm_engine::player::Player], picks: &[f64]) {
+    println!("\nInside a position, the 3-cone and short shuttle per 10 lb among the drafted at the same slot");
+    println!("(se); real combine at the same slot (95% band)");
+    println!("{:<5} {:>4}  {:>15} {:>24}  {:>15} {:>24}", "pos", "n", "cone", "real", "shuttle", "real");
+    for pos in Position::ALL {
+        if pos.is_specialist() {
+            continue;
+        }
+        let idx: Vec<usize> = (0..drafted.len()).filter(|&i| drafted[i].position == pos).collect();
+        if idx.len() < 20 {
+            continue;
+        }
+        let w: Vec<f64> = idx.iter().map(|&i| drafted[i].body.weight).collect();
+        let lp: Vec<f64> = idx.iter().map(|&i| picks[i].max(1.0).ln()).collect();
+        let e: Vec<afm_engine::body::Combine> =
+            idx.iter().map(|&i| afm_engine::body::Drills::of(&drafted[i]).expected()).collect();
+        let cone: Vec<f64> = e.iter().map(|c| c.cone).collect();
+        let shuttle: Vec<f64> = e.iter().map(|c| c.shuttle).collect();
+        let real = |d: &str| {
+            real_agility_weight(d, pos).map_or("–".to_string(), |(b, lo, hi)| format!("{b:+.4} ({lo:+.4}, {hi:+.4})"))
+        };
+        println!(
+            "{:<5} {:>4}  {:>+8.4} ({:.4}) {:>24}  {:>+8.4} ({:.4}) {:>24}",
+            format!("{pos:?}"),
+            idx.len(),
+            slope(&cone, &w, Some(&lp)),
+            slope_se(&cone, &w, &lp),
+            real("cone"),
+            slope(&shuttle, &w, Some(&lp)),
+            slope_se(&shuttle, &w, &lp),
+            real("shuttle")
+        );
     }
 }
 
@@ -357,31 +422,36 @@ fn main() {
             p99
         );
     }
-    println!("\nInside a position, per 10 lb among the drafted: combine bench and strength, raw and at the same");
-    println!("overall; real combine bench raw / at the same slot");
+    println!("\nInside a position, per 10 lb among the drafted: combine bench raw, at the same overall and at");
+    println!("the same slot (log of the pick, as the real is held), strength raw and at the same overall; real");
+    println!("combine bench raw / at the same slot");
     println!(
-        "{:<5} {:>4}  {:>9} {:>9}  {:>9} {:>9}  {:>9}  {:>13}",
-        "pos", "n", "bench raw", "at ovr", "str raw", "at ovr", "wt m/sd", "real raw/held"
+        "{:<5} {:>4}  {:>9} {:>9} {:>13}  {:>9} {:>9}  {:>9}  {:>13}",
+        "pos", "n", "bench raw", "at ovr", "at slot (se)", "str raw", "at ovr", "wt m/sd", "real raw/held"
     );
     for pos in Position::ALL {
         if pos.is_specialist() {
             continue;
         }
-        let g: Vec<&afm_engine::player::Player> = drafted.iter().filter(|p| p.position == pos).collect();
+        let idx: Vec<usize> = (0..drafted.len()).filter(|&i| drafted[i].position == pos).collect();
+        let g: Vec<&afm_engine::player::Player> = idx.iter().map(|&i| &drafted[i]).collect();
         if g.len() < 20 {
             continue;
         }
         let w: Vec<f64> = g.iter().map(|p| p.body.weight).collect();
         let o: Vec<f64> = g.iter().map(|p| p.overall()).collect();
+        let lp: Vec<f64> = idx.iter().map(|&i| picks[i].max(1.0).ln()).collect();
         let st: Vec<f64> = g.iter().map(|p| p.attributes.get(Attr::Strength)).collect();
         let b: Vec<f64> = g.iter().map(|p| afm_engine::body::combine(p, &mut Rng::new(p.id ^ 0xC0B)).bench).collect();
         let (rr, rh) = real_bench_weight(pos).unwrap_or((f64::NAN, f64::NAN));
         println!(
-            "{:<5} {:>4}  {:>+9.2} {:>+9.2}  {:>+9.2} {:>+9.2}  {:>4.0}/{:<4.1}  {:>+6.2}/{:<+6.2}",
+            "{:<5} {:>4}  {:>+9.2} {:>+9.2} {:>+7.2} ({:.2})  {:>+9.2} {:>+9.2}  {:>4.0}/{:<4.1}  {:>+6.2}/{:<+6.2}",
             format!("{pos:?}"),
             g.len(),
             slope(&b, &w, None),
             slope(&b, &w, Some(&o)),
+            slope(&b, &w, Some(&lp)),
+            slope_se(&b, &w, &lp),
             slope(&st, &w, None),
             slope(&st, &w, Some(&o)),
             mean(&w),
@@ -391,6 +461,7 @@ fn main() {
         );
     }
     forty_table(&drafted, &picks);
+    agility_table(&drafted, &picks);
     let per = 257.0 / drafted.len().max(1) as f64;
     println!(
         "35+ reps {c35} ({:.1} a 257-man draft), 40+ {c40} ({:.1}); real 3.4 and 0.7",

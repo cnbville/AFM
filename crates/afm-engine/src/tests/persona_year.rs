@@ -123,3 +123,61 @@ fn staff_and_bosses_live_on_your_teams_year_and_the_nfl_has_its_own() {
     assert!(words.contains("the NFL combine") || words.contains("the new league year"), "{words}");
     assert!(words.contains("the offseason program starts") || words.contains("OTAs start"), "{words}");
 }
+
+/// A high school recruit's card says it is high school, whose team it is
+/// and when he'd get to college (Cain 2026-12-20, Fuad Hoover's mother: a
+/// "junior at Muskego" who "started last season" read as a college junior
+/// who'd started for the coach, facing his depth chart "this fall", and her
+/// son's high school calendar read as the coach's team's, "our colours").
+#[test]
+fn a_recruits_card_names_his_high_school_and_when_hed_get_to_college() {
+    let mut w = seat("college");
+    w.add_class_aged(16);
+    let i = (0..w.people.len()).find(|&i| w.people[i].stage == Stage::HighSchool).unwrap();
+    w.people[i].last_role = Some(PlayingTime::Starter);
+    let id = w.people[i].player.id;
+    let school = w.school_name(w.people[i].hs).to_string();
+    let mom = Them::Kin(id, 0);
+    let words = standing::words(&w, mom).join(". ");
+    assert!(words.contains("a high school ") && words.contains(&school), "{words}");
+    assert!(words.contains(&format!("first college season would be the {} season", w.people[i].class_of)), "{words}");
+    if words.contains("season he started") {
+        assert!(words.contains(&format!("he started for {school}, his high school team")), "{words}");
+    }
+    let year_words = year::words(&w, mom);
+    assert!(
+        year_words.is_empty()
+            || year_words.starts_with(&format!("Your son's high school team, {school}, not the coach's")),
+        "{year_words}"
+    );
+    // His own card says "your", and your own player's says nothing.
+    let his = year::words(&w, Them::Player(id));
+    assert!(his.is_empty() || his.starts_with("Your high school team"), "{his}");
+    let (w2, j) = player();
+    let mine = year::words(&w2, Them::Player(w2.people[j].player.id));
+    assert!(!mine.contains("not the coach's"), "{mine}");
+}
+
+/// A single father's call is filed as his, the way the talk's cards name
+/// him (`pronoun::family`): the title said "his mother called" and his
+/// father spoke (Cain 2026-12-20, Myshawn Brown's call).
+#[test]
+fn a_single_fathers_call_is_filed_as_his() {
+    use crate::world::background::{Decider, FamilyStructure};
+    let mut w = seat("college");
+    w.add_class_aged(17);
+    let kids: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::HighSchool).collect();
+    for &i in &kids {
+        let f = w.people[i].family_mut();
+        f.decider = Decider::Parent;
+        f.structure = FamilyStructure::SingleParent;
+    }
+    let mut seen = [false; 2];
+    for &i in &kids {
+        let card = crate::world::pronoun::family(&w, i, 0).0;
+        let filed = crate::world::folk::dialogue::decider_words(&w, i);
+        assert_eq!(filed, if card == "father" { "His father" } else { "His mother" }, "kid {i}");
+        seen[(card == "father") as usize] = true;
+    }
+    assert!(seen[1], "a single father among {} kids", kids.len());
+}

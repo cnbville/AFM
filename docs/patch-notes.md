@@ -8,6 +8,14 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1100 (21 Dec, shipped): the depth chart reads a sat year as a year in school (PR #1279)
+**TLDR:** Players who sat out years are no longer held back on the depth chart like true freshmen.
+- A player who redshirted, sat as a transfer or sat for grades is ranked by his real year in school. (PR #1279)
+- True freshmen and redshirt freshmen are still eased in as before. (PR #1279)
+- Players whose 2020 freshman season didn't count are treated as sophomores the next year. (PR #1279)
+- Look at: an older player with a redshirt and a sit year on your depth chart before fall camp. (PR #1279)
+- Docs and tooling merged too, no game change: ab_check: set heights, arms and drills read at each level's own men (PR #1278).
+
 ## 0.2.1099 (21 Dec, shipped): charge a throw to the man responsible in the coverage (heavy Mike lane) (PR #1254), show a player's lowest worths and your hand edits at the top of his page (PR #1253), give in-season interims their own keep chance (PR #1260), and 12 more
 **TLDR:** 15 changes ship together. Coverage stats now charge the defender who was responsible, so a beaten linebacker or corner shows up in his own numbers. Every player page now shows his weakest skills at his job at a glance, and tells you when you've changed him in the editor. Plus 13 more below.
 - Charge a throw to the man responsible in the coverage (heavy Mike lane) (PR #1254): Coverage stats now charge the defender who was responsible, so a beaten linebacker or corner shows up in his own numbers.
