@@ -2901,7 +2901,21 @@ fn transfer_out(p: &Person, portal: Option<f64>, told: bool) -> f64 {
 ///
 /// `told`: his staff told him he isn't in the plans before the window
 /// (your roster meeting, `roster_call::told_ids`), so he is likely gone.
-fn gone(p: &Person, d: Division, sign_year: i32, bars: Option<(f64, f64)>, read: RosterRead, told: bool) -> (f64, f64) {
+///
+/// A cadet who will owe his service by a window (`ncaa::service_owed`)
+/// can't leave through it; the class plan counted academy juniors as
+/// transfer risks before 2026-12-21.
+fn gone(
+    p: &Person,
+    prog: &Program,
+    sign_year: i32,
+    bars: Option<(f64, f64)>,
+    read: RosterRead,
+    told: bool,
+) -> (f64, f64) {
+    let d = prog.division;
+    // The window before the fall of `sign_year` belongs to the season before.
+    let free = |sign: i32| !super::ncaa::service_owed(prog, p, sign - 1);
     let seasons = p.college_seasons + read.pending(p);
     // By February the entrants have left; those still here are staying.
     // (They used to keep a December read's 3% change of mind, about one
@@ -2916,8 +2930,8 @@ fn gone(p: &Person, d: Division, sign_year: i32, bars: Option<(f64, f64)>, read:
         super::eligibility::seasons_allowed(sign_year, d),
         bars,
         if settled { DraftRead::Settled } else { p.cal.declare_plan.map_or(DraftRead::Guess, DraftRead::Plan) },
-        read.portal_ahead(),
-        told,
+        read.portal_ahead().filter(|_| free(sign_year)),
+        told && free(sign_year),
     );
     let after = leaving(
         p,
@@ -2927,7 +2941,7 @@ fn gone(p: &Person, d: Division, sign_year: i32, bars: Option<(f64, f64)>, read:
         super::eligibility::seasons_allowed(sign_year + 1, d),
         bars,
         DraftRead::Guess,
-        Some(read.portal_era),
+        Some(read.portal_era).filter(|_| free(sign_year + 1)),
         false,
     );
     (next, 1.0 - (1.0 - next) * (1.0 - after))
@@ -2961,7 +2975,7 @@ pub(crate) fn signed_ahead(p: &Person) -> Option<super::Signed> {
 /// count him (`counted_rosters`).
 fn expected(
     p: &Person,
-    division: Division,
+    prog: &Program,
     sign_year: i32,
     bars: Option<(f64, f64)>,
     read: RosterRead,
@@ -2970,7 +2984,7 @@ fn expected(
     if p.stage != Stage::College || p.cal.portal.is_some() || signed_ahead(p).is_some() {
         return None;
     }
-    Some(gone(p, division, sign_year, bars, read, told.binary_search(&p.player.id).is_ok()))
+    Some(gone(p, prog, sign_year, bars, read, told.binary_search(&p.player.id).is_ok()))
 }
 
 /// Each man on program `j`'s roster the class plan counts as taking a place
@@ -2989,7 +3003,7 @@ pub(crate) fn class_chances(w: &World, j: usize) -> Vec<(u32, f64)> {
         .iter()
         .filter_map(|&i| {
             let p = &w.people[i];
-            let (next, _) = expected(p, prog.division, sign_year, w.draft_bars, read, &told)?;
+            let (next, _) = expected(p, prog, sign_year, w.draft_bars, read, &told)?;
             takes_a_place(p, whole_roster, sign_year).then_some((p.player.id, 1.0 - next))
         })
         .collect()
@@ -3026,7 +3040,7 @@ fn class_plan(
     let mut out = [0.0; POSITION_COUNT];
     for &i in &prog.roster {
         let p = &people[i];
-        let Some((next, two)) = expected(p, prog.division, sign_year, bars, read, told) else { continue };
+        let Some((next, two)) = expected(p, prog, sign_year, bars, read, told) else { continue };
         let (k, wo) = (p.player.position.index(), p.walk_on as usize);
         now[k][wo] += 1.0 - next;
         stay[k][wo] += 1.0 - two;
@@ -9528,6 +9542,7 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
             p.cal.portal.is_none()
                 && p.cut_here().is_none()
                 && div != Division::JUCO
+                && !super::ncaa::service_owed(&wr.programs[c], p, label)
                 && p.cal.declare_plan != Some(true)
                 && wr.programs[c].plays(label + 1)
                 && !super::college::no_season_left(p, div, label)
@@ -9573,6 +9588,14 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
             continue;
         }
         let Some(c) = p.college else { continue };
+        // A cadet in his third year or later owes his service: leaving now
+        // means enlisted service or paying back his schooling, so no window
+        // takes him, whatever his lean, his role or a cut from the team
+        // (`ncaa::service_owed`). Before 2026-12-21 the portal drew about 19
+        // cadets a year from each academy, juniors and seniors among them.
+        if super::ncaa::service_owed(&w.programs[c], p, label) {
+            continue;
+        }
         // Your own hire opens a window for your program alone (takeover
         // T-B): only that program's players, whatever the year's coach list
         // says.
@@ -9775,6 +9798,7 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
                 || p.cal.lean <= 0.0
                 || p.cal.declare_plan == Some(true)
                 || p.college.is_some_and(|c| super::college::no_season_left(p, w.programs[c].division, label))
+                || p.college.is_some_and(|c| super::ncaa::service_owed(&w.programs[c], p, label))
             {
                 continue;
             }
@@ -12604,7 +12628,7 @@ impl PaidLine {
             if p.stage != Stage::College || p.cal.portal.is_some() || signed_ahead(p).is_some() {
                 continue;
             }
-            let back = 1.0 - gone(p, prog.division, sign_year, bars, read, told.binary_search(&p.player.id).is_ok()).0;
+            let back = 1.0 - gone(p, prog, sign_year, bars, read, told.binary_search(&p.player.id).is_ok()).0;
             july += back;
             if !p.walk_on && back > 0.0 {
                 men.push(man(p, back));
@@ -13605,7 +13629,6 @@ mod tests {
     fn your_class_plan_counts_who_leaves_from_today() {
         let mut w = crate::tests::legacy::seat("college");
         let mine = w.seat.and_then(|s| s.program).unwrap();
-        let div = w.programs[mine].division;
         w.add_class_aged(19);
         let year = w.year;
         let pool: Vec<usize> =
@@ -13636,7 +13659,8 @@ mod tests {
         w.today = Date::ymd(year + 1, 1, 1);
         assert_eq!(next_class(&w), sign);
         let read = RosterRead::today(&w, sign);
-        let go = |w: &World, i: usize, told: bool| gone(&w.people[i], div, sign, w.draft_bars, read, told).0;
+        let go =
+            |w: &World, i: usize, told: bool| gone(&w.people[i], &w.programs[mine], sign, w.draft_bars, read, told).0;
         assert_eq!(go(&w, senior, false), 1.0, "his fifth season, just played, is his last");
         assert!(go(&w, declarer, false) > 0.89, "he means to declare by the January deadline");
         let base = go(&w, backup, false);
@@ -13682,7 +13706,11 @@ mod tests {
         q.cal.count_pending = false;
         let read = RosterRead::today(&w, next);
         assert_eq!(read.played, Played::Ahead);
-        assert_eq!(gone(&w.people[senior], div, next, w.draft_bars, read, false).0, 1.0, "his fifth season is to come");
+        assert_eq!(
+            gone(&w.people[senior], &w.programs[mine], next, w.draft_bars, read, false).0,
+            1.0,
+            "his fifth season is to come"
+        );
     }
 
     /// The January room (Cain 2026-12-10): before the winter window a class

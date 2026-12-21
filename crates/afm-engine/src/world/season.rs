@@ -966,9 +966,12 @@ pub(crate) fn project_notes(w: &mut World, news: Vec<(u32, crate::progression::N
 /// class gone after its first year, 20% after its second and few later,
 /// every reason in. Sizes proposed, not confirmed.
 pub(crate) fn academy_leave(p: &super::Person, season: i32) -> f64 {
+    // At this fall camp he starts his year `season - class_of + 1`; this
+    // camp, before his third year's classes, is the last day he may go
+    // owing nothing (`ncaa::service_owed`).
     let base = match season - p.class_of {
         1 => ACADEMY_LEAVE[0],
-        2 => ACADEMY_LEAVE[1],
+        y if y == super::ncaa::FREE_YEARS => ACADEMY_LEAVE[1],
         _ => return 0.0,
     };
     base * crate::rng::clamp(1.6 - 2.0 * super::recruiting::service_call(p), 0.2, 1.6)

@@ -295,3 +295,40 @@ fn reserve_places_go_in_pick_order() {
     let other = cadet(&mut w, ohio);
     assert_eq!(crate::world::ncaa::service_years(&w, men.iter().copied(), other, 2024), 0);
 }
+
+/// A cadet takes on his service obligation with his third year
+/// (`ncaa::service_owed`): no transfer window takes him from then on,
+/// however much he wants to go, while a second-year may still leave.
+/// Before 2026-12-21 the portal drew about 19 cadets a year from each
+/// academy, juniors and seniors among them.
+#[test]
+fn a_cadet_who_owes_his_service_stays_out_of_the_portal() {
+    let mut w = crate::tests::legacy::seat("college");
+    let mine = w.seat.and_then(|s| s.program).unwrap();
+    assert!(ncaa::service_academy(&w.programs[mine]), "the college seat is an academy");
+    w.add_class_aged(19);
+    let year = w.year;
+    let pool: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::HighSchool).take(3).collect();
+    // His year at the academy in the season the winter window follows.
+    for (&i, at) in pool.iter().zip([2, 3, 4]) {
+        let q = &mut w.people[i];
+        q.stage = Stage::College;
+        q.college = Some(mine);
+        q.class_of = year + 1 - at;
+        q.college_seasons = at as u32;
+        q.last_role = Some(crate::player::PlayingTime::Backup);
+        q.cal.lean = 5.0;
+        w.programs[mine].roster.push(i);
+    }
+    assert!(!ncaa::service_owed(&w.programs[mine], &w.people[pool[0]], year));
+    assert!(ncaa::service_owed(&w.programs[mine], &w.people[pool[1]], year));
+    let close = w.today.add(15);
+    crate::world::recruiting::portal_open(&mut w, crate::world::clock::PortalWindow::Winter, close);
+    let going = |w: &World, i: usize| {
+        let id = w.people[i].player.id;
+        w.people[i].cal.portal.is_some() || w.portal_intents.iter().any(|t| t.is(id))
+    };
+    assert!(going(&w, pool[0]), "a second-year may still leave owing nothing");
+    assert!(!going(&w, pool[1]), "a third-year owes his service");
+    assert!(!going(&w, pool[2]), "so does a fourth-year");
+}
