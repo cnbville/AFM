@@ -377,7 +377,7 @@ fn weigh(w: &mut World) {
     ] {
         take(s, w, &|w| w.memory_drop_store(s));
     }
-    take("people (the rest)", w, &|w| w.people = Vec::new());
+    take("people (the rest)", w, &|w| w.people = Default::default());
     take("alumni", w, &|w| w.alumni = Vec::new());
     take("coaches", w, &|w| w.coaches = Vec::new());
     take("high schools", w, &|w| w.high_schools = Vec::new());

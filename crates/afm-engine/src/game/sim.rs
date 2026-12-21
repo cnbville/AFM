@@ -1434,10 +1434,9 @@ pub struct Notes {
     /// tapes): the tape shows his effort from it.
     #[serde(skip)]
     pub motor: Vec<u32>,
-    /// Every man who was in the fight with the ball carrier (`fight_tick`:
-    /// his Tackling and his lower body in the hold, and alone his grip),
-    /// credited with the tackle or not; on plays that keep frames only
-    /// (film tapes): the tape shows his tackle from it.
+    /// Every defender in a tackle fight on the carrier (`fight_tick`), on
+    /// plays that keep frames only (film tapes): the fight reads his
+    /// Tackling and Lower Body Strength whoever finishes it.
     #[serde(skip)]
     pub fought: Vec<u32>,
     pub busts: Vec<u32>,

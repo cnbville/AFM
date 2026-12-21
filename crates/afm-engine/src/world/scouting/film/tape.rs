@@ -1709,10 +1709,9 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
     let kick_play = matches!(r.kind, PlayType::Punt | PlayType::Kickoff | PlayType::FieldGoal | PlayType::ExtraPoint);
     let offense =
         matches!(pos, Position::QB | Position::RB | Position::WR | Position::TE | Position::OT | Position::IOL);
-    // His try at the tackle: credited, missed, or in the fight with the
-    // carrier without the credit (a third man, a carrier who fell forward or
-    // got out of bounds), where the engine reads his Tackling and lower body
-    // in the hold (`PlayRecord::fought`, `game::sim`'s `fight_tick`).
+    // In on the tackle, a miss, or in the fight on the carrier whoever
+    // finished it (`PlayRecord::fought`): the fight reads his Tackling and
+    // Lower Body Strength (`game::sim`, `fight_tick`).
     let tackle_try =
         r.tackled_by().contains(&me) || r.missed_tackles.iter().any(|x| x.0 == me) || r.fought.contains(&me);
     // He broke down or squared up in front of the man he took for the ball

@@ -152,9 +152,8 @@ pub struct PlayRecord {
     /// never written (`film::tape`, `Notes::motor`).
     #[serde(skip)]
     pub motor: Vec<u32>,
-    /// Who was in the fight with the ball carrier, credited with the tackle
-    /// or not, on plays that keep frames only; never written (`film::tape`,
-    /// `Notes::fought`).
+    /// Every defender in a tackle fight on the carrier, on plays that keep
+    /// frames only; never written (`film::tape`, `Notes::fought`).
     #[serde(skip)]
     pub fought: Vec<u32>,
     /// Reps a flaw or tool was in play (individual practice topic 4.4, the

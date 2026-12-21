@@ -1,6 +1,6 @@
 # Scouting: how it works today
 
-A tackle try on the tape is a tackle credited to him, one he missed, or the fight with the carrier he was in without the credit (`PlayRecord::fought`, kept on filmed plays only, `Sim::fight_tick`: the engine reads his tackling and lower body in the hold, and alone his grip), in every job; a cover man's try shows his tackling and lower body, and a block he took after the catch his shed and body. Added over main 0e14abf on 2026-12-21, after the pocket escape lane and the ball speed lane merged and their games together tipped `tape_check fbs 16 11`'s cover corner row (lower body changed 24% of his snaps and showed on 44% of them: the tape showed it only on a tackle credited to him).
+A cover man's block after the catch on the tape: his start, the shed, both rushes and the body (`tape.rs`, `cues_of`, the engine's `engage` and `shed_power`), added over main 38bd9f4 on 2026-12-21. A tackle try already reads the fight he was in without the credit (`PlayRecord::fought`, from the high school passing depth lane), which fixed the cover corner's row that the pocket escape and ball speed lanes tipped together; with the block shown, his lower body shows on 92% of the FBS snaps it changes (`tape_check fbs 16 11`), not about half.
 
 Staff film study lands the same day (`dept.rs`, `ask_now`) added over main 748edec on 2026-12-13, before it merged.
 

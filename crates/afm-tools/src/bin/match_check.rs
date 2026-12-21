@@ -6669,6 +6669,23 @@ fn blitz_read(
         f(&g["backs"]["sacks_a_team_game"]),
         f(&bz["sacks_a_team_game_all_rows"]),
     );
+    // By PFF's position, where a man lines up, as the engine's groups go
+    // (the inside rushers and blitzers lane): a 3-4 end is interior.
+    let pp = &bz["by_pff_position"];
+    let row = |k: &str| {
+        format!(
+            "{} {:.3} sacks, {:.2} blitzes, {:.3} pressures and {:.3} knockdowns",
+            k,
+            f(&pp[k]["sacks_a_team_game"]),
+            f(&pp[k]["blitzes_a_team_game"]),
+            f(&pp[k]["pressures_a_team_game"]),
+            f(&pp[k]["knockdowns_a_team_game"])
+        )
+    };
+    println!(
+        "    real NFL 2018-24 a team game by PFF's position: {}",
+        ["edges", "interior", "linebackers", "corners", "safeties"].map(row).join("; ")
+    );
     println!(
         "an edge nobody touched, by the offense's call (share of edge rushes on it): screens {:.3} of {:.2} a team game, RPOs {:.3} of {:.2}, boots {:.3} of {:.2}, other play action {:.3} of {:.2}, straight drops {:.3} of {:.2}",
         edge_calls[0][1] / edge_calls[0][0].max(1.0),
