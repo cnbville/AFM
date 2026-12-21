@@ -8,6 +8,75 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1115 (21 Dec, shipped): only a family tied to the coach who left calls about it (PR #1277), keep a family's call on what it's about (PR #1280), move high school grades up at each state's school year's end (PR #1283), and 12 more
+**TLDR:** 15 changes ship together. When a coach leaves, only the families whose boy was tied to him call you now, so a new job's first morning isn't a wall of calls. When a family calls about a change at your school, they now stay on what it means for their son and don't jump to money. Plus 13 more below.
+- Only a family tied to the coach who left calls about it (PR #1277): When a coach leaves, only the families whose boy was tied to him call you now, so a new job's first morning isn't a wall of calls.
+- A family calls about a departed coach only if he coached their son's room, the boy committed to the old staff, or the old head coach hosted his visit or came to their home. (PR #1277)
+- Families of kids your new staff recruited no longer call about a man they never knew. (PR #1277)
+- Families who trusted the man who left still call. (PR #1277)
+- Keep a family's call on what it's about (PR #1280): When a family calls about a change at your school, they now stay on what it means for their son and don't jump to money.
+- A call about a coach leaving is about who coaches him now, whether his offer and his place still stand, and the people around him. (PR #1280)
+- Money comes up only when your offer includes NIL money or the call is about another school's offer. (PR #1280)
+- Anything else waits until you bring it up or ask what else is on their mind. (PR #1280)
+- Move high school grades up at each state's school year's end (PR #1283): High school grades now move up when school lets out for the summer, so a summer career sees next year's seniors as seniors from its first day.
+- Every screen and conversation agrees on a high schooler's grade. (PR #1283)
+- Grades move up the day after each state's last day of school, from late May in the South to late June in New York. (PR #1283)
+- The Calendar shows your state's last day of school. (PR #1283)
+- Incoming freshmen no longer show up as a far-off class. (PR #1283)
+- Keep the recruiting board's move arrows in view (PR #1289): You can now reorder your recruiting board with any mouse: drag a recruit to his new place or type a rank, and the move arrows sit beside his number.
+- Drag a recruit by the grip beside his number to any place on the Full board, or type the rank you want (PR #1289)
+- Up and down arrows next to each recruit's place on the Full board (PR #1289)
+- Right-click a recruit's row to move him to the top, bottom or one place (PR #1289)
+- Up and down arrow keys move the recruit you have focused (PR #1289)
+- Wide tables show left and right scroll arrows and a scrollbar you can always see (PR #1289)
+- The travelling corner lines up on the man he takes (PR #1265): When a coordinator sends his best corner to shadow a speedster, that corner now lines up across from him before the snap instead of sprinting over from the other side.
+- Shadowing a fast receiver in man coverage now helps the defense, as it should, instead of leaving receivers open on short throws. (PR #1265)
+- Fast corners are no longer overvalued for that reason. (PR #1265)
+- Man coverage gives up a little less across the league. (PR #1265)
+- Redshirt labels: no Division I redshirt from 2026, 2020 flag, arrivals (PR #1275): Players who don't play at Division I are no longer called redshirts from 2026, and arrivals who transferred are no longer called freshmen.
+- A Division I backup who is off the travel squad reads "Backup", not "Redshirt", from 2026. (PR #1275)
+- Real sits (grades, transfer year) still read as sits. (PR #1275)
+- A 2020 redshirt can still take his redshirt year. (PR #1275)
+- New arrivals list transfers as "Transfer". (PR #1275)
+- Let an AI coach's fire lift a losing room, as yours does (PR #1286): Other coaches' fire now works on a losing team the way yours does: a fiery coach taking over a bad team lifts his players more.
+- After a losing season, an AI head coach whose fire is aimed at losing and rivals lands better with his players over the year. (PR #1286)
+- His players' trust in him and their bond with him grow a little faster than after a winning season. (PR #1286)
+- The same rule your own team meeting lines use. (PR #1286)
+- Name the man and his subject on a meeting set for a later day (PR #1266): A meeting set for a later day now shows who it's with and what it's about, so you can prepare or hand it off before the day.
+- A player's "wants a word" shows the player, his mood and your staff's read on him. (PR #1266)
+- A one-on-one says what he wants to talk about, as your staff hears it. (PR #1266)
+- Any meeting about one player or coach names him before it opens. (PR #1266)
+- Rank the rising class when the country lets out (PR #1291): The recruiting services now rank the rising class in early summer, when real services do, so rising juniors show their full list by July and the youngest class gets a first look sooner.
+- The services' classes move up when school lets out, not on 1 August (PR #1291)
+- July's update ranks rising juniors on the full list (PR #1291)
+- Rising sophomores get a first short list in July (PR #1291)
+- Sacks through a block: a man still on his block reaches only as far as he has won the rep (PR #1276): Pass rushers' sack totals now look like real seasons: the league's best rushers have big years without running away with 30 or more sacks.
+- A rusher still fighting his blocker can only drag the quarterback down once he has truly beaten him. (PR #1276)
+- Elite edges still lead the league, but 20-sack seasons are rare again. (PR #1276)
+- A team's sacks spread across its rushers more like real defenses. (PR #1276)
+- Keep seniors on high school rosters until their school year ends (PR #1292): Seniors in states whose school year ends late stay on their high school's roster until their last day of school.
+- A signed senior now joins his college the day after his state's last day of school (PR #1292)
+- New York's seniors no longer vanish from their high school team in early June (PR #1292)
+- A meeting he asked for opens as his (PR #1290): When a player asks you for a word, the talk now opens as his: he thanks you for the time and tells you what he came about.
+- A player who asked to see you no longer says you called him in. (PR #1290)
+- He opens with his own ask, in his own words, and leads the talk. (PR #1290)
+- The same holds for a man who held back at a team meeting, one who wants to talk about your promise and one thinking about the portal. (PR #1290)
+- Read years in school and years on the team, not seasons played (PR #1288): Players who sat a year are read as the upperclassmen they are: they expect real roles, meet the right grades line, know your playbook, and sit with the veterans in team meetings.
+- A redshirt or a transfer who sat no longer settles for a freshman's role, so a man buried behind the chart feels it. (PR #1288)
+- Study hall flags men by their year in school, and only true first-semester students as first semester. (PR #1288)
+- A redshirt learns your playbook while he sits; a transfer has to learn it fresh. (PR #1288)
+- In team meetings, the seniors and the newcomers are the men the roster says they are. (PR #1288)
+- Drop the heavy linebacker's extra hip delay in coverage (PR #1268): Heavier linebackers now cover like their bodies say, so a big thumper in the middle no longer gets torched just for his weight.
+- A linebacker's weight slows his turn and run in coverage through his body only, like every other defender. (PR #1268)
+- Heavier middle linebackers give up about as many extra yards in coverage as real ones do. (PR #1268)
+- Big linebackers keep their edge against the run. (PR #1268)
+- Give a new head coach build years in the boss's wins goal (PR #1305): Your boss now gives a new head coach time to build. Take over a losing team and his first-year win goal fits the team you inherited, not the program's better years before it.
+- A new coach's win goal follows how real teams climb back from a bad year, over three seasons. (PR #1305)
+- After those three seasons, or when you take over a team at its usual level, his usual goals return. (PR #1305)
+- His reason for the goal names the team you took over. (PR #1305)
+- Look at: your first morning in a new college job. (PR #1277) the family calls on your first days in a new job. (PR #1280) your Squad's year column in July. (PR #1283)
+- Docs and tooling merged too, no game change: Research: real throw speed by age and level (PR #1285); Heavy linebackers in coverage: traced to the measuring lens, no fix owed (PR #1293); Heavy men's speed gap: traced to talent setting pounds (note) (PR #1300); Trace the long loading screens on the 8 GB Mac (PR #1308).
+
 ## 0.2.1100 (21 Dec, shipped): the depth chart reads a sat year as a year in school (PR #1279)
 **TLDR:** Players who sat out years are no longer held back on the depth chart like true freshmen.
 - A player who redshirted, sat as a transfer or sat for grades is ranked by his real year in school. (PR #1279)

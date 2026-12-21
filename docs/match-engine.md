@@ -5756,6 +5756,60 @@ On seed 1 the NFL goes 15.8% to 10.5% on play action and 2.86 to 2.39 sacks a te
 **What is left.** Second by second a fake's rush now comes slower than a straight drop's (an end's ground to the passer at 2.5 s 4.4 yards against 3.9), but play action plays last longer (2.70 s to throw on first down against 2.19), so more of them meet the rush, and a pressure behind a fake becomes a sack 27% of the time (straight 24%, real 17% and 25%): the engine's passer throws the ball away under pressure 1.5% of the time on either, real passers far more, which long plays feel most (`GAPS.md`, "NFL and FBS passing run over real": throwaways a sixth of real). Points rise 0.5 to 0.8 a team game at every level as play action now gains what real play action does; NFL scoring was already over real (realism audit item 16). The call table's play-action rows, the roster lean's weights and the fit scores are not rebuilt; the value tables are measured again by the nightly check.
 
 **What else it touches.** The same protection runs at every level and in every league, in every game the world plays, so passers' sack lines, the edges' and tackles' sack ladders and the offensive linemen's pressures allowed move with it.
+
+## Heavier edges' pressures (the heavy edges lane, 2026-12-20)
+
+What the weight lane and the finish check left: at the same ratings a heavier edge lost pressures 12 times as fast as real heavier edges at the same draft slot (NFL -0.25 pts a defense snap a 10 lb, real -0.02, band -0.13 to +0.08), most of them hurries. Traced on `ab_check edge_weight nfl` (243 / 264 / 285 lb, pure) with scratch switches that held one weight read at a time at the typical edge's 264 lb (2,000 games an arm; per 42 lb, main -1.04 pts):
+
+| held at the typical edge's weight | pressures a defense snap, per 42 lb |
+|---|---|
+| nothing (main) | -1.04 |
+| his Dynamic Links (as weight moves them) | -0.60 |
+| Bend alone | -0.80 |
+| Get-off alone | -0.96 |
+| the race up the arc's pace (his top speed in it) | -0.84 |
+| his move pick (his mass in the power move, for the pick only) | -0.87 |
+| his burst and grip on the rush (`rush_feet`) | -0.97 |
+| his top speed when free on the rush | -1.01 |
+| all of them | -0.15 (in the band) |
+
+Two causes, each fixed where it starts (sizes proposed, not confirmed):
+
+- **Bend read his raw forty** (`links.rs`, `Part::SpeedForSize`). A link's speed part was his forty at his own weight against the position's combine, so 21 lb more at the same ratings, 0.07 s more forty, took Bend from an edge the way a slower man loses it. Bend now reads his speed for his size: his forty run at his position's mean combine weight, the way scouts read a big man's forty. Burner and Battering ram still read the raw forty (top speed and momentum are what they are). Bend's flexibility and balance parts are unchanged.
+- **The race up the arc ran at his own top speed** (`sim.rs`, `arc_speed`). The pair runs the arc together, at the rep's pace, the blocker's kick as much as the rusher's feet, and a faster rusher's edge is already in the rep (his Speed and Bend in the speed move). It now runs at the top speed of the typical man at his position and level, as tired as he is, as `EDGE_BULL_WALK` reads none.
+
+His move pick is left as it is: a heavier man picks the bull rush more, as real ones do. His burst on the rush keeps his own weight: reading every edge's feet at the typical edge's weight failed Cain's freak check in the edge lane (light edges out of the top seasons).
+
+**Results** (`ab_check <test> nfl 4000 1`, main then this lane; per 10 lb or 0.1 s, points of a defense snap; real from `ab_real.json`):
+
+| | main | this lane | real |
+|---|---|---|---|
+| edge pressures a 10 lb, pure | -0.25 | -0.13 | -0.02 (-0.13 to +0.08) |
+| edge sacks a 10 lb, pure | -0.07 | -0.03 | -0.03 (-0.06 to +0.01) |
+| edge hurries a 10 lb, pure | -0.10 | -0.05 | -0.01 (-0.06 to +0.03) |
+| edge sacks a pressure a 10 lb, pure | -0.08 | +0.15 | -0.49 (-1.26 to +0.28) |
+| edge pressures a 10 lb, as recruited | -0.48 | -0.29 | +0.01 (-0.11 to +0.12) |
+| edge sacks a pressure a 10 lb, as recruited | -0.24 | -0.01 | -0.62 (-1.42 to +0.18) |
+| edge pressures a 0.1 s faster forty, pure | +0.36 | +0.25 | +0.04 (-0.08 to +0.15) |
+| edge sacks a 0.1 s faster forty, pure | +0.16 | +0.12 | +0.03 (-0.01 to +0.06) |
+| edge pressures a 0.1 s faster forty, as recruited | +0.35 | +0.23 | +0.12 (+0.02 to +0.21) |
+
+Pure, the edge's pressures, sacks, hurries and sacks a pressure are all inside the real band now. As recruited (the generator's heavier man at the same overall, 16 points stronger and 10 slower) he still loses pressures, and an edge's forty still buys about 6 times the pressures real forties buy at the same draft slot (2 times as recruited): the speed rush's own price, left over.
+
+**Over today's main** (16cf2e6: play action protection and the A/B tool's own weights at each level; 2,000 games an arm, main then this lane, per 10 lb). NFL pure: pressures -0.27 to -0.16 (just outside the band's -0.13 end), sacks -0.07 (outside the band) to -0.035 (inside), sacks a pressure -0.05 to +0.11. NFL as recruited (256 against 283 lb): pressures -0.37 to -0.19. FBS pure at its own 228 / 242 / 256 lb: pressures -0.14 to -0.10, sacks flat both, sacks a pressure +0.45 to +0.34 (FBS has no public pressure count; the NFL's real is the target).
+
+**Over main 82c48c2** (also the heavier men's draw fix, which stopped the generator drawing heavier men too strong inside a position; this lane, 16,000 games an arm, per 10 lb). NFL pure: pressures -0.15 (just outside the band's -0.13 end), sacks -0.03 and sacks a pressure +0.13 (both inside). NFL as recruited (256 against 282 lb): pressures -0.07, inside the real band now; sacks +0.03 (at the band's edge); sacks a pressure +0.79 (real -0.62, over: the heavier recruited man finishes more of his pressures).
+
+**Over main 21ab3e2** (also sacks through a block and passers escaping the pocket; this lane, 16,000 games an arm, per 10 lb). NFL pure: pressures -0.14 (just outside the band's -0.13 end), sacks -0.05, hurries -0.07, sacks a pressure -0.49 (real -0.49). As recruited (256 against 282 lb): pressures -0.07, sacks -0.04, hurries -0.04, sacks a pressure -0.51, every one inside the real band.
+
+**Other levels** (2,000 games an arm, per 42 lb, pure, main then this lane, at the NFL's 243 / 264 / 285 lb before the A/B tool read each level's own weights). FBS: edges' pressures -0.62 to -0.51 pts, sacks flat (+0.01), sacks a pressure +2.3 to +2.0. High school: pressures -0.24 to -0.25, sacks -0.07 to -0.05, sacks a pressure -0.3 to +0.2 (flat). Defensive tackles (`dt_weight nfl`, per 10 lb): pressures -0.28 pure and -0.09 as recruited, sacks -0.12 and -0.05 (main -0.28, -0.11, -0.12, -0.06): Bend barely reaches them.
+
+**League totals** (`match_check <level> 2000 3`, main then this lane): NFL sacks 2.92 to 2.93 a team game (real 2.41), pressure rate 0.283 to 0.280 (0.222), points 25.29 to 25.07; FBS sacks 2.55 to 2.57, points 26.14 to 26.04; high school sacks 2.34 to 2.34, points 21.40 to 21.59.
+
+**The freak tail** (`freak_check 10 86-89`, main then this lane; real 2018-25 edges): light edges (under 250 lb) in the top 10% of pressure seasons against their share 1.31 to 0.91 (real 0.83), 290 lb or more 0.79 to 0.93; sacks a pressure 27.1% both (real 27.4%); the top 1% of sack seasons 42.5 to 40.0 sacks (real 17.5) and seasons of 20 or more 164 to 159 a 1,000 (real 2), the tail still far over real as on main. The 6-0, 240 lb freak still ranks with the best on every seed (his best season in the top 0.2% to 4.4%, main 0.3% to 6.9%).
+
+What else reads the cause: Bend is read for every position (a back's or receiver's tight turn at speed, `Agent::steer`), by college staffs and the services in a recruit's projected gifts (`links::gift`), by NFL clubs' grades and by your staff's read on the player page, so a heavier man with the same speed for his size now carries the same Bend everywhere.
+
 ## Throwing it away when the sack is coming (2026-12-20)
 
 On main the NFL test league's passers threw the ball away 0.31 times a team game from the pocket (real 0.55, FTN 2022-24) and on 1.4% of their throws when pressured in the pocket (real 6.2%, FTN and Next Gen Stats 2023-25), and 32.1% of those pressured dropbacks ended in a sack (real 25.7% on Next Gen Stats' wider pressure). A trace of every pressured pocket dropback (which of the throwaway's checks held on each tenth of a second) found that on 94% of the sacks there was never a tick he could throw it away. Sizes proposed, not confirmed.

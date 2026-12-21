@@ -59,6 +59,10 @@ pub enum Part {
     Hand,
     /// The forty.
     Speed,
+    /// Speed for his size: his forty run at his position's mean weight
+    /// (`Part::Speed` read without his weight's cost), as scouts read a big
+    /// man's forty for his weight.
+    SpeedForSize,
     Acceleration,
     Agility,
     Balance,
@@ -172,7 +176,13 @@ impl Link {
             Link::BigMover => &[Weight, Acceleration, Agility],
             Link::Anchor => &[Weight, Lower, Balance],
             Link::GetOff => &[Acceleration, Explosion],
-            Link::Bend => &[Flexibility, Balance, Speed],
+            // Bend reads his speed for his size (the heavy edges lane,
+            // 2026-12-20): read off his raw forty, 21 lb more at the same
+            // ratings took Bend from an edge the way a slower man loses it,
+            // a quarter of the pressures a heavier edge lost (NFL -0.25 pts a
+            // 10 lb, real -0.02). Real heavier edges at the same draft slot
+            // run slower and pressure no less.
+            Link::Bend => &[Flexibility, Balance, SpeedForSize],
             Link::Lungs => &[Stamina, Recovery],
             Link::PocketFrame => &[Height, Weight, Hand],
         }
@@ -428,6 +438,7 @@ pub fn part_z(part: Part, pos: Position, b: &Body, attrs: &Attributes, recovery:
         Part::Wingspan => z(b.wingspan, c.wing),
         Part::Hand => z(b.hand, c.hand),
         Part::Speed => -z(forty(attrs, b.weight), c.forty),
+        Part::SpeedForSize => -z(forty(attrs, c.wt.0), c.forty),
         Part::Explosion => z(broad(attrs, b.weight), c.broad),
         Part::Acceleration => norm_z(pos, Attr::Acceleration, attrs.get(Attr::Acceleration)),
         Part::Agility => norm_z(pos, Attr::Agility, attrs.get(Attr::Agility)),
