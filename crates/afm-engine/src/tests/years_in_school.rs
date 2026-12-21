@@ -92,6 +92,7 @@ fn a_redshirt_sophomore_reads_as_a_second_year_man_everywhere() {
     p.redshirt_used = true;
     p.college_seasons = 0;
     p.cal.count_pending = false;
+    p.roads = Default::default();
     assert_eq!(
         crate::world::eligibility::years_done(&w, &p),
         school_year(&p, crate::world::eligibility::next_season(&w)) as u32 - 1
