@@ -222,6 +222,7 @@ mod school_choice;
 mod scoreboard;
 mod scouting;
 mod search_interest;
+mod senior_enrollment;
 mod service_academies;
 mod split_build;
 mod staff_knows_nil;
@@ -263,6 +264,7 @@ mod win_chance;
 mod word_asks;
 mod world;
 mod world_log;
+mod years_in_school;
 mod you_life;
 mod your_people;
 

@@ -159,6 +159,20 @@ pub fn academic_season(w: &World) -> i32 {
     if w.today < w.dates.fall_camp { w.year - 1 } else { w.year }
 }
 
+/// His year in school in the academic year in progress (1 for a first-year
+/// man, 0 for an early enrollee's spring before his first fall): the years
+/// he has been enrolled, whatever he played, as the NCAA's progress rules
+/// read them.
+pub fn year_now(w: &World, p: &Person) -> i32 {
+    super::eligibility::school_year(p, academic_season(w))
+}
+
+/// Whether a college man is in his first term on campus: no term on his
+/// record yet, in his first year.
+pub fn first_term(w: &World, p: &Person) -> bool {
+    p.stage == Stage::College && p.cal.term.is_none() && year_now(w, p) <= 1
+}
+
 /// A program's academic support for one student, 0-1: the academic center
 /// (Capital lane C2, CP19) and the academic staff's read for him (support
 /// departments), as the season step reads it.

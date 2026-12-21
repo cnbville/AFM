@@ -7154,3 +7154,75 @@ Have teams been calling about me? I'd like to know who. ~ college lastyear
 I'm not ready to be done here, but I know the league is next. ~ college lastyear loyal
 I'm going to the league, Coach. I want to go as high as I can. ~ college lastyear ego
 I don't know how the draft works, honestly. Can you walk me through it? ~ college lastyear humble
+
+# A player who asked to see you with his own ask (Cain 2026-12-21: "Kaden
+# Wilson wants a word after the meeting" opened as if you had called him
+# in; `Scene::his_ask`). Two parts said as one line: thanks for your time in
+# his mood (talk.open.came.sour/good/flat), then what he came about in his
+# own words (talk.came.<subject>). He asked for the meeting, so no line
+# assumes you called him in, and none asks "is this about...".
+@key talk.open.came.flat
+Coach, you got a minute?
+Thanks for seeing me, Coach.
+Appreciate you making the time.
+Coach. Thanks for having me in.
+I won't take long, Coach.
+Thanks for fitting me in, Coach.
+
+@key talk.open.came.good
+Coach! Thanks for making time.
+Hey, Coach. Appreciate you seeing me.
+Good to see you, Coach. Thanks for fitting me in.
+Coach, thanks for having me up.
+Hey, Coach. Won't keep you long.
+
+@key talk.open.came.sour
+Coach. Thanks for seeing me.
+I need a minute, Coach.
+Can we talk, Coach? It's been on me.
+I'll be honest, I almost didn't ask.
+Coach. I needed to say something.
+
+@key talk.came.role
+I wanted to ask where I stand.
+I want to talk about my spot.
+I've got questions about the depth chart.
+I want to know what I have to do to get on the field.
+
+@key talk.came.usage
+I want to talk about how I'm being used.
+I've been wondering about my snaps.
+I wanted to ask about my reps.
+
+@key talk.came.money
+I wanted to talk about money.
+It's about money, Coach.
+My people have questions about my deal. ~ nfl
+I've got questions about my NIL. ~ college nil
+
+@key talk.came.behavior
+I wanted to clear something up.
+It's about what happened. I wanted to come to you myself.
+
+@key talk.came.life
+It's something at home.
+Something's going on with my family.
+It's not football. It's home.
+
+@key talk.came.team
+It's about the room.
+I wanted to talk about the team.
+There's some stuff going on with the guys.
+
+@key talk.came.future
+It's about my future here.
+I've been thinking about next year.
+I want to talk about where I'm headed.
+
+@key talk.came.friend
+It's about him leaving.
+I'm still not right about him being gone.
+
+@key talk.came.draft
+It's about the draft.
+I've been thinking about the league.
