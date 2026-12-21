@@ -14,7 +14,11 @@
 //! points against real, and its contested catches are not clear on this
 //! seed. A heavy back's row is his yards after contact: since minor bug 279
 //! his weight no longer costs him the first tackler's whiff, so his yards
-//! before contact fall only 0.04 a 10 lb (z 1.4 here, real 0.12). A heavy
+//! before contact fall only 0.04 a 10 lb (z 1.4 here, real 0.12). His yards
+//! after contact are +0.18 to +0.19 high against low on 2,000 games (main and
+//! the heavy edges lane, 2026-12-21, in the real band), about 4 noises at 150
+//! games, so a reshuffle of the games sat him at z 1.8 on 150: the check
+//! plays 300 games (z 4.3 on this seed). A heavy
 //! defensive tackle's row is his run blocks shed: his power-rush wins rise
 //! as clearly as before (+0.63 and +0.73 pts high against low on main at
 //! 4,000 games on seeds 7 and 86, +0.69 and +0.67 after the edge lane), but
@@ -37,7 +41,7 @@ const LIST: &[(&str, &str, f64)] = &[
     ("k_power", "k_50_share", 1.0),
 ];
 
-const GAMES: usize = 150;
+const GAMES: usize = 300;
 
 #[test]
 fn headline_effects_keep_their_direction() {
