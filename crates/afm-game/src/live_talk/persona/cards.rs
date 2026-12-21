@@ -1137,9 +1137,16 @@ fn shared_words(w: &World, him: Them, yours: bool) -> Vec<String> {
 
 /// How he took your manner on this line (coach voice, section 7), for him
 /// to answer in kind.
+/// In a room he answers from his whole take on the line (the ear's
+/// purpose, item 22): a delivery he liked inside a line that stung him is
+/// left off, so the voice doesn't cheer what his badge shows stung him.
 fn manner_words(w: &World, room: &Room, t: &Turn, him: Them) -> String {
     let family = afm_engine::world::folk::persona::manner::setting(w, room).family;
-    t.manner.iter().find(|x| x.0 == him).map(|x| x.1.as_.voice(family).to_string()).unwrap_or_default()
+    let Some(took) = t.manner.iter().find(|x| x.0 == him).map(|x| x.1.as_) else { return String::new() };
+    if crowd::plays(room) && !crowd::manner_agrees(&t.hits, him, took.how()) {
+        return String::new();
+    }
+    took.voice(family).to_string()
 }
 
 /// How you come across to him (coach voice, section 2): by what he has
@@ -1654,6 +1661,13 @@ pub fn heard(w: &World, room: &Room, t: &Turn) -> String {
     let yours = matches!(room.channel, Channel::Group(Group::Team | Group::Position(_) | Group::Council));
     for a in &t.argued {
         use afm_engine::world::folk::persona::ear::Verdict;
+        // A true point that reached no man in the room (none holds the
+        // want, or each was stung on it) says so (the ear's purpose, item
+        // 21).
+        if yours && a.reached == Some(0) && matches!(a.verdict, Verdict::Known | Verdict::Made) {
+            parts.push("a true argument that reached nobody in the room".into());
+            continue;
+        }
         parts.push(pro.say(match (a.verdict, yours) {
             (Verdict::Known, false) => "a true argument he knows",
             (Verdict::Known, true) => "a true argument the room knows",

@@ -382,8 +382,12 @@ pub const RULES: &[Rule] = &[
         cite: "Interim NIL policy (July 1, 2021) and the May 2022 booster guidance",
         what: "A collective's or booster's NIL deal used to land a recruit or a transfer. Enforcement stopped with the February 23, 2024 injunction (Tennessee and Virginia against the NCAA); from July 1, 2025 the Commission's rules take its place.",
         binds: SCHOOL | STAFF | BOOSTER | COLLECTIVE | RECRUIT,
+        // Both real decisions were Level II whatever the money, the deals'
+        // number and whoever set it up (Miami's head coach in 2023, Florida
+        // State's assistant in 2024): only a head coach's part hidden by a
+        // cover-up moves it to Level I.
         weight: Weight::Middle,
-        up: &[Money, Intent, Pattern, HeadCoach],
+        up: &[HeadCoach, CoverUp],
         from: (2021, 7, 1),
         until: Some((2025, 7, 1)),
         unenforced_from: Some((2024, 2, 23)),

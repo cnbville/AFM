@@ -139,6 +139,7 @@ pub fn open(w: &mut World, parent: usize, opens: i32, rng: &mut Rng) -> usize {
         chain: crate::world::high_school::Chain::new(prestige),
         trainer: None,
         strength: None,
+        fired_interim: None,
     });
     w.high_schools[parent].enrollment = p.enrollment - enrollment;
     w.states[p.state].schools.push(id);

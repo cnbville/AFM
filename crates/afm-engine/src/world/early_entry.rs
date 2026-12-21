@@ -48,6 +48,10 @@ pub(crate) enum Why {
     Nil,
     Young,
     Loyal,
+    /// A cadet or midshipman: leaving after his second year he owes his
+    /// service or his schooling's cost, and only a graduate is
+    /// commissioned and can play on the reserve route.
+    Service,
 }
 
 impl Why {
@@ -56,7 +60,9 @@ impl Why {
     }
     pub(crate) fn from_code(c: u8) -> Option<Why> {
         use Why::*;
-        [Slot, Age, Degree, Family, Coach, Position, Drive, Nil, Young, Loyal].get(c.checked_sub(1)? as usize).copied()
+        [Slot, Age, Degree, Family, Coach, Position, Drive, Nil, Young, Loyal, Service]
+            .get(c.checked_sub(1)? as usize)
+            .copied()
     }
     /// The reason as the end of a sentence about him.
     pub(crate) fn text(self) -> &'static str {
@@ -71,6 +77,7 @@ impl Why {
             Why::Nil => "the NIL money he would give up",
             Why::Young => "how much better another year could make him",
             Why::Loyal => "his ties to the program",
+            Why::Service => "what he owes the academy",
         }
     }
 }
@@ -219,6 +226,12 @@ fn parts(f: &Facts) -> Vec<(f64, Why)> {
 /// `round` is where he hears he will go: the December read, then the
 /// advisory committee's grade or his agent's word.
 pub(crate) fn lean(w: &World, p: &Person, round: f64, draft_year: i32) -> Lean {
+    // No academy underclassman leaves early: past his second year a cadet
+    // who leaves owes enlisted service or his schooling's cost, and only a
+    // graduate is commissioned and may take the reserve route.
+    if p.college.is_some_and(|c| super::ncaa::service_academy(&w.programs[c])) {
+        return Lean { chance: 0.0, why: Why::Service };
+    }
     let f = facts(w, p, round, draft_year);
     #[cfg(feature = "debug")]
     dump(p, &f, draft_year);

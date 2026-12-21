@@ -29,6 +29,16 @@
 //! as Swinney at Clemson 2008 before them), each after a run past what the
 //! team had shown.
 //!
+//! A high school's in-season interim gets the call too, on his own games,
+//! when the school decides on the job after the season (`hs_call`, in the
+//! high school carousel's review in January): the principal and athletic
+//! director post the job, a committee interviews, and the principal's pick
+//! goes to the superintendent and the board, as in most districts. The
+//! interim is a teacher in the building who knows the boys, and a high
+//! school's posting draws a local pool, so he is kept more often than a
+//! college's, most at a small school and least at a powerhouse that
+//! recruits the state's best coordinators (`HS_FIRED_BASE`).
+//!
 //! Every size is proposed, not confirmed.
 
 use super::{Employer, Opening, Role, World, college_news, employer_prestige, hire_contract, leave, salary};
@@ -36,6 +46,7 @@ use crate::rng::clamp;
 use crate::world::front_office::market;
 use crate::world::news::NewsKind;
 use crate::world::program::FiredInterim;
+use crate::world::season::TeamResult;
 
 /// The athletic director's keep chance for an interim whose season met
 /// what the roster should have won, with the room, the donors and himself
@@ -74,6 +85,21 @@ const FIRED_FLOOR: f64 = 0.02;
 /// read and six two thirds (proposed, not confirmed). Danielson's 3-0 and a
 /// conference title at Boise State read as a run; one game read as noise.
 const FIRED_GAMES: f64 = 3.0;
+/// A high school in-season interim's keep chance whose own games met what
+/// the team should have won, at a middle school (proposed, not confirmed):
+/// about twice a college's share for the same run (`FIRED_BASE`), since he
+/// teaches in the building, the posting draws a local pool and a small
+/// school has few men who want the job; a bigger school reaches outside
+/// (the prestige part of `chance`). No real count of high school interims
+/// kept was found: districts post and fill the job without a central record.
+const HS_FIRED_BASE: f64 = 0.2;
+/// Its floor: one who loses out is rarely kept, if more often than at a
+/// college, where nobody near would take a small school's job.
+const HS_FIRED_FLOOR: f64 = 0.03;
+/// The principal's error reading his interim's games: the middle of a
+/// college athletic director's (`read_error`), since the world keeps no
+/// principal's judgement.
+const HS_READ_ERROR: f64 = 0.06;
 
 /// Whether a head job at `e` taken today is a summer takeover: a college
 /// head coach leaving between the spring game and fall camp (`take_seat_as`).
@@ -180,6 +206,13 @@ pub(crate) fn fired_keep_chance(r: Read) -> f64 {
     chance(r, FIRED_BASE, FIRED_FLOOR)
 }
 
+/// The keep chance for a high school's in-season interim (proposed, not
+/// confirmed): the same parts on his own games (`hs_read`), from
+/// `HS_FIRED_BASE`.
+pub(crate) fn hs_keep_chance(r: Read) -> f64 {
+    chance(r, HS_FIRED_BASE, HS_FIRED_FLOOR)
+}
+
 fn chance(r: Read, base: f64, floor: f64) -> f64 {
     let mut k = base
         + 1.5 * r.season
@@ -283,13 +316,71 @@ fn read_error(w: &World, c: usize, p: usize) -> f64 {
 fn fired_read(w: &World, f: FiredInterim, p: usize) -> (Read, u32, u32) {
     let mut r = ai_read(w, f.coach, p);
     let Some(t) = w.college.as_ref().and_then(|cs| cs.results.get(p)) else { return (r, 0, 0) };
-    let (wins, losses) = (t.wins.saturating_sub(f.wins), t.losses.saturating_sub(f.losses));
-    let games = (wins + losses) as f64;
+    let own = own_games(t, f);
+    (r.season, r.win) = shown(&own);
+    r.season += read_error(w, f.coach, p);
+    (r, own.wins, own.losses)
+}
+
+/// An in-season interim's own games: the team's season less what it had
+/// the day he took over (`FiredInterim`), the season's titles his.
+pub(crate) fn own_games(t: &TeamResult, f: FiredInterim) -> TeamResult {
+    let mut own = t.clone();
+    own.wins = t.wins.saturating_sub(f.wins);
+    own.losses = t.losses.saturating_sub(f.losses);
+    own.expected = (t.expected - f.expected).max(0.0);
+    own
+}
+
+/// An interim's own games as a read: his games over what the team should
+/// have won and his win share's distance from even, each counted at
+/// games / (games + 3) (`FIRED_GAMES`).
+fn shown(own: &TeamResult) -> (f64, f64) {
+    let games = own.games() as f64;
+    if games == 0.0 {
+        return (0.0, 0.5);
+    }
     let shown = games / (games + FIRED_GAMES);
-    let own = if games > 0.0 { (wins as f64 - (t.expected - f.expected)) / games } else { 0.0 };
-    r.season = own * shown + read_error(w, f.coach, p);
-    r.win = if games > 0.0 { 0.5 + (wins as f64 / games - 0.5) * shown } else { 0.5 };
-    (r, wins, losses)
+    (own.vs_expectation() * shown, 0.5 + (own.win_pct() - 0.5) * shown)
+}
+
+/// The principal's read of a high school's in-season interim: his own games
+/// as `fired_read` reads a college's, through a middling judgement
+/// (`HS_READ_ERROR`); the room, the booster club and the principal's own
+/// trust at the middle, since the world keeps them only for you; the
+/// school's standing; a state title won under him as a run no school
+/// passes over lightly. Also returns his record as the interim.
+fn hs_read(w: &World, f: FiredInterim, s: usize) -> (Read, u32, u32) {
+    let prestige = w.high_schools[s].prestige;
+    let mut r = Read { season: 0.0, win: 0.5, room: 0.5, donors: 0.5, ad: 0.5, prestige, contending: false };
+    let Some(t) = w.hs_season.as_ref().and_then(|hs| hs.results.get(s)) else { return (r, 0, 0) };
+    let own = own_games(t, f);
+    (r.season, r.win) = shown(&own);
+    let seed = w.options.seed as u64 ^ 0x1E7E_1A13 ^ ((w.year as u64) << 32);
+    r.season += HS_READ_ERROR * crate::world::season::key_normal(seed, f.coach as u64);
+    r.contending = own.state_title;
+    (r, own.wins, own.losses)
+}
+
+/// The high school's decision on its in-season interim, in the carousel's
+/// review of its head coach after the season (`hs_review`): kept, he starts
+/// next season as the head coach; passed over, he goes and the job opens.
+/// True when coach `c` was this season's in-season interim at `s` (the
+/// caller's review is done). The call is made once.
+pub(crate) fn hs_call(w: &mut World, c: usize, s: usize, openings: &mut Vec<Opening>) -> bool {
+    let Some(f) = w.high_schools[s].fired_interim.take() else { return false };
+    if f.coach != c || f.season != w.year || market::is_you(w, c) {
+        return false;
+    }
+    let (r, _, _) = hs_read(w, f, s);
+    if roll(w, c) < hs_keep_chance(r) {
+        return true;
+    }
+    leave(w, c, NOT_KEPT);
+    w.coaches[c].recent.clear();
+    let prestige = employer_prestige(w, Employer::HighSchool(s));
+    openings.push(Opening { employer: Employer::HighSchool(s), role: Role::HeadCoach, prestige });
+    true
 }
 
 /// The athletic director's decision on an AI program's summer interim, the
