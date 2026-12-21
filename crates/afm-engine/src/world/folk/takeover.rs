@@ -1399,6 +1399,9 @@ fn team_meeting_open(w: &mut World, s: &mut Scene, team: Team) {
             Sign::LeaningIn => "sits in the front row, leaning forward",
             Sign::Nodding => "sits in the front row and gives you a nod as you come in",
             Sign::Nothing => "sits in the front row. You can't read him",
+            Sign::Amped => "sits in the front row, on the edge of his seat",
+            Sign::JawSet => "sits in the front row, jaw set",
+            Sign::Grinning => "sits in the front row, grinning",
             Sign::Still | Sign::Captain => "sits in the front row, still, waiting on you",
         };
         s.narrate(format!("{} {sits}. Everyone else watches him as much as you.", player_link(w, c)));
@@ -2127,7 +2130,7 @@ fn holdover_room(w: &mut World, s: &mut Scene, team: Team) {
                     a.since.to_string(),
                     a.subject.clone().map_or("walk-on coach".into(), |x| format!("teaches {x}")),
                     String::new(),
-                    format!("${} stipend", a.stipend),
+                    format!("{} stipend", crate::numbers::money(a.stipend as f64)),
                 ],
             });
         }
@@ -4579,7 +4582,7 @@ pub(crate) fn check_claims(w: &mut World) {
 }
 
 fn money(v: f64) -> String {
-    if v >= 1e6 { format!("${:.1} million", v / 1e6) } else { format!("${}k", (v / 1e3).round()) }
+    crate::numbers::money_said(v)
 }
 
 /// The takeover's day: the spring check.

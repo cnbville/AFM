@@ -1,0 +1,251 @@
+{
+ "source": "nflverse combine release (combine.csv) and players.csv, combine classes 2005-2025, men with a combine bench",
+ "made_by": "scripts/bench_weight.py",
+ "use": "the reps at 225 real heavier men bench inside a position, raw and at the same draft slot, so the generator's strength draw is set against real (bench_check's weight table)",
+ "unit": "reps at 225 per +10 lb; lb_per_log_pick is pounds per unit of log(overall pick), drafted men",
+ "held": "weight plus log(overall pick), undrafted = pick 260 with an undrafted dummy, plus combine-year dummies, as ab_real.json holds the slot",
+ "groups": {
+  "QB": {
+   "raw": {
+    "b": 0.785,
+    "lo": -1.398,
+    "hi": 2.968
+   },
+   "held": {
+    "b": 6.755,
+    "lo": -5.194,
+    "hi": 18.703
+   },
+   "n": 18,
+   "mean_weight": 224.0,
+   "sd_weight": 8.2,
+   "mean_bench": 19.39,
+   "sd_bench": 4.09,
+   "lb_per_log_pick": {
+    "b": -0.876,
+    "lo": -1.837,
+    "hi": 0.085
+   }
+  },
+  "RB": {
+   "raw": {
+    "b": 0.896,
+    "lo": 0.583,
+    "hi": 1.208
+   },
+   "held": {
+    "b": 0.892,
+    "lo": 0.574,
+    "hi": 1.21
+   },
+   "n": 443,
+   "mean_weight": 214.0,
+   "sd_weight": 13.5,
+   "mean_bench": 19.58,
+   "sd_bench": 4.39,
+   "lb_per_log_pick": {
+    "b": -1.45,
+    "lo": -2.842,
+    "hi": -0.058
+   }
+  },
+  "WR": {
+   "raw": {
+    "b": 1.129,
+    "lo": 0.884,
+    "hi": 1.374
+   },
+   "held": {
+    "b": 1.117,
+    "lo": 0.871,
+    "hi": 1.364
+   },
+   "n": 533,
+   "mean_weight": 203.5,
+   "sd_weight": 14.5,
+   "mean_bench": 14.58,
+   "sd_bench": 4.19,
+   "lb_per_log_pick": {
+    "b": -1.847,
+    "lo": -3.231,
+    "hi": -0.464
+   }
+  },
+  "TE": {
+   "raw": {
+    "b": 0.588,
+    "lo": 0.226,
+    "hi": 0.95
+   },
+   "held": {
+    "b": 0.439,
+    "lo": 0.083,
+    "hi": 0.795
+   },
+   "n": 293,
+   "mean_weight": 252.0,
+   "sd_weight": 12.8,
+   "mean_bench": 20.43,
+   "sd_bench": 4.32,
+   "lb_per_log_pick": {
+    "b": -0.497,
+    "lo": -2.161,
+    "hi": 1.167
+   }
+  },
+  "OT": {
+   "raw": {
+    "b": 0.439,
+    "lo": 0.054,
+    "hi": 0.824
+   },
+   "held": {
+    "b": 0.429,
+    "lo": 0.049,
+    "hi": 0.809
+   },
+   "n": 277,
+   "mean_weight": 314.8,
+   "sd_weight": 14.0,
+   "mean_bench": 24.31,
+   "sd_bench": 4.68,
+   "lb_per_log_pick": {
+    "b": -0.43,
+    "lo": -1.528,
+    "hi": 0.668
+   }
+  },
+  "IOL": {
+   "raw": {
+    "b": 0.474,
+    "lo": 0.051,
+    "hi": 0.896
+   },
+   "held": {
+    "b": 0.407,
+    "lo": -0.018,
+    "hi": 0.833
+   },
+   "n": 489,
+   "mean_weight": 310.6,
+   "sd_weight": 12.9,
+   "mean_bench": 25.81,
+   "sd_bench": 5.4,
+   "lb_per_log_pick": {
+    "b": -0.89,
+    "lo": -1.945,
+    "hi": 0.165
+   }
+  },
+  "EDGE": {
+   "raw": {
+    "b": 0.81,
+    "lo": 0.495,
+    "hi": 1.124
+   },
+   "held": {
+    "b": 0.776,
+    "lo": 0.466,
+    "hi": 1.087
+   },
+   "n": 439,
+   "mean_weight": 261.1,
+   "sd_weight": 14.5,
+   "mean_bench": 23.29,
+   "sd_bench": 4.71,
+   "lb_per_log_pick": {
+    "b": -1.246,
+    "lo": -2.372,
+    "hi": -0.12
+   }
+  },
+  "DT": {
+   "raw": {
+    "b": 0.688,
+    "lo": 0.386,
+    "hi": 0.99
+   },
+   "held": {
+    "b": 0.579,
+    "lo": 0.286,
+    "hi": 0.872
+   },
+   "n": 415,
+   "mean_weight": 303.1,
+   "sd_weight": 17.1,
+   "mean_bench": 27.27,
+   "sd_bench": 5.32,
+   "lb_per_log_pick": {
+    "b": -0.293,
+    "lo": -2.046,
+    "hi": 1.461
+   }
+  },
+  "LB": {
+   "raw": {
+    "b": 1.085,
+    "lo": 0.727,
+    "hi": 1.442
+   },
+   "held": {
+    "b": 0.893,
+    "lo": 0.557,
+    "hi": 1.228
+   },
+   "n": 508,
+   "mean_weight": 238.0,
+   "sd_weight": 10.7,
+   "mean_bench": 21.9,
+   "sd_bench": 4.59,
+   "lb_per_log_pick": {
+    "b": -0.956,
+    "lo": -2.36,
+    "hi": 0.447
+   }
+  },
+  "CB": {
+   "raw": {
+    "b": 1.083,
+    "lo": 0.742,
+    "hi": 1.424
+   },
+   "held": {
+    "b": 1.054,
+    "lo": 0.709,
+    "hi": 1.4
+   },
+   "n": 528,
+   "mean_weight": 194.3,
+   "sd_weight": 9.9,
+   "mean_bench": 14.77,
+   "sd_bench": 4.04,
+   "lb_per_log_pick": {
+    "b": -0.039,
+    "lo": -0.959,
+    "hi": 0.881
+   }
+  },
+  "S": {
+   "raw": {
+    "b": 1.695,
+    "lo": 1.267,
+    "hi": 2.123
+   },
+   "held": {
+    "b": 1.794,
+    "lo": 1.361,
+    "hi": 2.228
+   },
+   "n": 369,
+   "mean_weight": 205.0,
+   "sd_weight": 9.5,
+   "mean_bench": 16.75,
+   "sd_bench": 4.27,
+   "lb_per_log_pick": {
+    "b": -0.811,
+    "lo": -2.125,
+    "hi": 0.503
+   }
+  }
+ }
+}

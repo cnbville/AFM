@@ -453,16 +453,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
 
 /// Money in words: "$12.4M", "$850K".
 pub fn dollars(x: f64) -> String {
-    // The sign goes before the dollar sign: -$14.2M, not $-14.2M (minor bug 38).
-    let s = if x < 0.0 && x.abs() >= 0.5 { "-" } else { "" };
-    let x = x.abs();
-    if x >= 1e6 {
-        format!("{s}${:.1}M", x / 1e6)
-    } else if x >= 1e3 {
-        format!("{s}${:.0}K", x / 1e3)
-    } else {
-        format!("{s}${x:.0}")
-    }
+    crate::numbers::money(x)
 }
 
 /// A person's place in `people` from his id (people move when the world

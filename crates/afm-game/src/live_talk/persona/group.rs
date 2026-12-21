@@ -45,6 +45,7 @@ pub fn ear(w: &World, s: &Scene, room: &Room, parts: &Parts, line: &str) -> (Ear
     let mut c = EarCard {
         setting: cards::setting(w, s, room),
         coach: cards::coach(w),
+        coach_style: cards::coach_style(w, ROOM, "they", "have"),
         them: format!(
             "{}: everyone hears every line. p0 is the whole room and c0 a line meant for all of them. The groups \
              in the room are tagged too: a line to one group (\"Defense, ...\", \"Seniors, ...\") is a hit on that \

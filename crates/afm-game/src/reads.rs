@@ -138,7 +138,7 @@ impl Judging {
     }
 }
 
-type Key = (i32, u64, usize, u64);
+type Key = crate::lane_find::staff::CacheKey;
 type Kept = (Key, HashMap<u32, Arc<Seen>>);
 static CACHE: Mutex<Option<Kept>> = Mutex::new(None);
 

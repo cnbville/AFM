@@ -116,3 +116,42 @@ document.addEventListener("change", (ev) => {
   keep("pwv:" + t.dataset.id, {}).role = t.value;
   refresh(t);
 });
+
+/*
+ * The card at the top right of every player page (Cain 2026-12-20, mock-up
+ * B: "B but make the negative worths red"): the skills worth least at his
+ * job against a typical starter there, from `worth_low` (your staff's
+ * reads; the lowest by his true ratings under the truth switch), and a
+ * note when you have changed him by hand in the editor (`p.edited`,
+ * `editor::touched`).
+ */
+function pwvLowRows(rows) {
+  return rows
+    .map((r) => `<div class="pwv-lowr" title="${esc(r.what ? `At this job the engine reads it for: ${r.what}.` : "")}"><span>${esc(r.label)}</span><small>his ${r.his} · typical ${r.starter}</small><b class="${r.pts < 0 ? "neg" : ""}">${pwvF2(r.pts)}</b></div>`)
+    .join("");
+}
+function pwvEdited(e, groups) {
+  if (!e) return "";
+  const has = (t) => groups.some((g) => g.tabs.some((x) => x.name === t));
+  const head = e.development ? "You changed his development by hand." : "You edited him by hand.";
+  const shown = e.changes.slice(0, 3).map((c) => `${c.label} ${c.from} → ${c.to}`);
+  const more = e.changes_n > shown.length ? `, and ${e.changes_n - shown.length} more` : "";
+  const edits = e.edits ? `${e.edits} edit${e.edits === 1 ? "" : "s"}${e.first ? ` since ${e.first}` : ""}` : "";
+  const what = shown.length ? `${edits}: ${shown.join(", ")}${more}.` : "";
+  const locks = e.locks.length ? ` Padlocked: ${e.locks.join(", ")}.` : "";
+  const go = has("Editor") ? ` <a class="link" data-act="tab" data-key="ptab" data-t="Editor" data-v="tab">Editor tab</a>` : "";
+  return `<div class="pwv-lowe"><i aria-hidden="true"></i><span><b>${esc(head)}</b> ${esc(what + locks)}${go}</span></div>`;
+}
+function pwvLowCard(p, x, groups) {
+  const edited = pwvEdited(p.edited, groups);
+  const rows = x && !x.none ? x.low : null;
+  if (!edited && !(x && !x.none)) return "";
+  const go = groups.some((g) => g.tabs.some((t) => t.name === "Worth")) ? ` <a class="link" data-act="tab" data-key="ptab" data-t="Worth" data-v="tab">Worth tab</a>` : "";
+  let body = "";
+  if (x && !x.none) {
+    const read = rows && rows.length ? pwvLowRows(rows) : `<p class="pwv-lown">Nobody of yours has read the skills this job counts.</p>`;
+    const truth = x.truth ? `<div class="truth-only">${pwvLowRows(x.truth)}</div>` : "";
+    body = `<div class="pwv-lowh"><b>Lowest worths at ${esc(x.job)}</b><small>pts a game${go}</small></div><div class="${x.truth ? "truth-hide" : ""}">${read}</div>${truth}`;
+  }
+  return `<aside class="pwv-low" aria-label="His lowest worths">${body}${edited}</aside>`;
+}

@@ -1681,8 +1681,13 @@ mod tests {
         }
         // A world with no history has no college class to draft: the oldest
         // high schoolers declare, and the draft runs at a size with picks in
-        // every round (this world's own scale holds a single pick).
-        let c = w.programs.iter().position(|p| p.division == super::Division::FBS).unwrap();
+        // every round (this world's own scale holds a single pick). Their
+        // school is a scholarship one: an academy's drafted men serve first.
+        let c = w
+            .programs
+            .iter()
+            .position(|p| p.division == super::Division::FBS && !crate::world::ncaa::service_academy(p))
+            .unwrap();
         w.add_class_aged(17);
         let mut kids: Vec<usize> =
             (0..w.people.len()).filter(|&i| w.people[i].stage == super::super::Stage::HighSchool).collect();

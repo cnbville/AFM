@@ -30,8 +30,9 @@ use crate::{Game, Reply};
 #[cfg(test)]
 mod ledger_tests;
 
-const COMMANDS: [&str; 46] = [
+const COMMANDS: [&str; 47] = [
     "people_agenda",
+    "people_call_family",
     "people_sitdown",
     "people_reference",
     "people_expect",
@@ -259,6 +260,13 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
                 Some(picks) => json!({ "asks_first": false, "picks": picks }),
                 None => json!({ "asks_first": true, "picks": [] }),
             })
+        })(),
+        // Call his family back about his playing time, from "Asking for
+        // you" (`coming::call_family`).
+        "people_call_family" => (|| {
+            let id = num(args, "id")? as u32;
+            let sid = folk::persona::coming::call_family(w, id)?;
+            Ok(json!({ "scene": sid }))
         })(),
         "people_talk" => (|| {
             let id = num(args, "id")? as u32;
@@ -492,13 +500,7 @@ fn level_key(l: Level) -> &'static str {
 }
 
 pub(crate) fn money(d: f64) -> String {
-    if d >= 1.0e6 {
-        format!("${:.2}M", d / 1.0e6)
-    } else if d >= 1.0e3 {
-        format!("${:.0}K", d / 1.0e3)
-    } else {
-        format!("${d:.0}")
-    }
+    afm_engine::numbers::money(d)
 }
 
 /// Trust in words (players, staff and the people around you).
@@ -1588,7 +1590,7 @@ fn league(w: &World) -> Value {
                 "who": folk::person(w, f.id).map_or_else(|| "A former player".to_string(), |i| folk::player_link(w, i)),
                 "level": level_key(f.level),
                 "what": f.what,
-                "amount": if f.amount > 0 { Some(format!("${}", facts::thousands(f.amount))) } else { None },
+                "amount": if f.amount > 0 { Some(afm_engine::numbers::money_full(f.amount as f64, 0)) } else { None },
                 "games": f.games,
                 "appealed": f.appealed,
                 "reduced": f.reduced,

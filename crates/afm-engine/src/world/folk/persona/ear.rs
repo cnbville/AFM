@@ -310,6 +310,49 @@ pub enum How {
     /// 8, `talk::honest`). Set by the game, never by the ear: it is the
     /// chip's "be straight", no pull and no trust lost.
     Straight,
+    // What a line is for, landing on him (the ear reads a line's purpose,
+    // items 4 to 15, `purpose::recast`). Set by the game from the line's
+    // purpose, never by the ear: the ear's sting or doubt on a line said
+    // to rally, dare, challenge, set the bar, level or tease becomes the
+    // purpose's own landing, sized by his makeup (`hits::base`).
+    /// A call to something better: a bad past used to fire the room up
+    /// ("watching that 2-10 made me sick"), or the outside's doubt turned
+    /// into fuel ("nobody thinks we can win six. Good."). A lift.
+    Rallied,
+    /// A dare ("maybe some of you aren't tough enough; we'll find out"):
+    /// a competitor rises to it, a shaky or proud man sinks.
+    Dared,
+    /// A challenge said with belief ("I know you're better than that, I
+    /// expect more"): most players take it well from their head coach.
+    Believed,
+    /// The bar set ("that's not good enough, not here"): expected from a
+    /// head coach and accepted by most.
+    Standard,
+    /// Honest gloom ("this roster isn't ready, it could be a long year"):
+    /// candor earns a little trust, belief dips a little, and a competitor
+    /// takes it as a dare.
+    Candid,
+    /// Banter at his expense ("nice haircut, did your little brother do
+    /// it?"): it lands by your bond and his makeup.
+    Teased,
+}
+
+impl How {
+    /// The landings a line's purpose sets (`purpose::recast`): the ear
+    /// never names them.
+    pub const PURPOSED: [How; 6] = [How::Rallied, How::Dared, How::Believed, How::Standard, How::Candid, How::Teased];
+
+    /// Said to lift him (a rally, belief, the bar): warm words wherever
+    /// the game asks whether a line was warm, though each man sizes it.
+    pub fn lifting(self) -> bool {
+        matches!(self, How::Rallied | How::Believed | How::Standard)
+    }
+
+    /// A hard word said to lift him: a rally, a dare, belief with a
+    /// demand, the bar set, or honest gloom.
+    pub fn driving(self) -> bool {
+        matches!(self, How::Rallied | How::Dared | How::Believed | How::Standard | How::Candid)
+    }
 }
 
 /// One hit: which real item, how, and on whom in the room.
@@ -356,6 +399,12 @@ pub struct Reading {
     /// a question and sets the talk's course at once.
     #[serde(skip_serializing_if = "super::talk::direction::Steer::is_empty")]
     pub steer: super::talk::direction::Steer,
+    /// What the line is for (the ear reads a line's purpose, item 1): to
+    /// rally, dare, challenge, set the bar, level, own it, console, tease
+    /// and the rest. It decides how the line's content lands, man by man
+    /// (`purpose::recast`). None from a reading saved before it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub purpose: Option<super::purpose::Purpose>,
 }
 
 /// A hit as the game sized it, from how much the item weighs for him and
@@ -491,6 +540,10 @@ pub struct Argued {
     pub moved: Moved,
     /// Its point among the turn's hits, when it can make one.
     pub hit: Option<usize>,
+    /// Said to a room of your players: how many men the point reached
+    /// (none for a line to one man). "Heard as" says when it reached
+    /// nobody (the ear's purpose, item 21).
+    pub reached: Option<u16>,
 }
 
 /// An argument's verdict, as he can see it (talk arguments item 2). A false
@@ -723,6 +776,9 @@ pub struct Turn {
     /// when no counter or room question was on the table (talk direction
     /// item 25): "Heard as" names it.
     pub replied: Option<bool>,
+    /// What the line was for (the ear reads a line's purpose, item 20):
+    /// "Heard as" and the voice say it.
+    pub purpose: Option<super::purpose::Purpose>,
 }
 
 /// The game's side of a line (lane N4).

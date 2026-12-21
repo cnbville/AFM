@@ -545,3 +545,125 @@ fn ai_staffs_call_and_sit_down_in_one_step_under_the_cap() {
     assert!(crate::calendar::contact::call_rule(&w.dates, Date::ymd(2019, 10, 2), 2021, true, &[]).is_err());
     let _ = Tier::Fair;
 }
+
+/// A recruit's call about a rival's offer that isn't urgent waits in the
+/// list: your call back answers it, and a week with no call or message
+/// costs his trust, as your own man's ask does.
+#[test]
+fn a_rival_offer_that_can_wait_costs_when_left_and_a_call_back_answers_it() {
+    use crate::world::folk::persona::{Them, makeup};
+    let setup = || {
+        let (mut w, mine, kids) = class(400);
+        let (i, _) = weighs_time(&mut w, &kids);
+        pressing(&mut w, i, mine, |w, k| {
+            let c = case::case_mut(w, i, mine);
+            (c.groups[0], c.made) = (0.002, 1);
+            let c = case::case_mut(w, i, k);
+            (c.groups[0], c.groups[1], c.made) = (0.02, 0.015, 3);
+        });
+        w.people[i].class_of += 1;
+        w.people[i].cal.late = false;
+        w.people[i].cal.commit_timing = Some(CommitTiming::Summer(4));
+        let id = w.people[i].player.id;
+        assert!(coming::comes(&w).iter().any(|a| a.why == Come::RivalOffer && a.about == id && !a.urgent));
+        coming::day(&mut w);
+        let b = w.folk.live.persona.asked.iter().find(|b| b.about == id).expect("his ask is in the book");
+        assert!(!b.urgent && b.scene == 0, "it waits in the list: {b:?}");
+        (w, id)
+    };
+    let back = |w: &mut World, id: u32| {
+        w.folk.live.persona.asked.iter_mut().find(|b| b.about == id).unwrap().since = w.today.add(-coming::WAIT_DAYS);
+    };
+    // Left a week with no call: it costs once.
+    let (mut w, id) = setup();
+    let him = Them::Player(id);
+    assert!(reach::call_rule(&w, id).is_ok(), "you may call him back");
+    let trust = makeup::trust(&w, him);
+    back(&mut w, id);
+    coming::day(&mut w);
+    assert!(makeup::trust(&w, him) < trust - 0.015, "{trust} -> {}", makeup::trust(&w, him));
+    let left = makeup::trust(&w, him);
+    coming::day(&mut w);
+    assert_eq!(makeup::trust(&w, him), left, "the cost is paid once");
+    // Called back: heard, no cost.
+    let (mut w, id) = setup();
+    let him = Them::Player(id);
+    let sid = reach::call(&mut w, id).expect("you may call him back");
+    w.folk.scenes.iter_mut().find(|s| s.id == sid).unwrap().done = true;
+    let trust = makeup::trust(&w, him);
+    back(&mut w, id);
+    coming::day(&mut w);
+    assert_eq!(makeup::trust(&w, him), trust, "your call answered him");
+}
+
+/// A coach who left your program is news to a family only when their boy
+/// is tied to him (Cain's gap, 2026-12-20): a kid the new staff offered
+/// has nothing to call about; one who gave the old staff his word, took
+/// the old head coach's official visit, or would play in the man's room
+/// does.
+#[test]
+fn only_a_family_tied_to_the_coach_who_left_calls_about_it() {
+    use crate::world::coach::{Employer, Group as Room, Role, Stint};
+    use crate::world::news::{Channel, NewsItem, NewsKind};
+    let (mut w, mine, kids) = class(400);
+    let i = *kids
+        .iter()
+        .find(|&&i| claims::group_cares(&w.people[i], Ear::Decider)[Group::People as usize] >= reach::FAMILY_CARE + 0.1)
+        .expect("a family that weighs the people");
+    let id = w.people[i].player.id;
+    fc::add(&mut w, id).unwrap();
+    fc::offer(&mut w, id).unwrap();
+    let today = w.today;
+    // The old head coach: a man of another program, his last stint the
+    // head job here, gone today.
+    let k = (0..w.coaches.len())
+        .find(|&k| w.coaches[k].job.is_some_and(|j| j.employer != Employer::College(mine)) && !w.coaches[k].retired)
+        .expect("a coach elsewhere");
+    let stint = |role| Stint {
+        employer: Employer::College(mine),
+        role,
+        from: today.year() - 4,
+        to: today.year(),
+        wins: 0,
+        losses: 0,
+        titles: 0,
+        ended: Default::default(),
+    };
+    w.coaches[k].history.push(stint(Role::HeadCoach));
+    let name = w.coaches[k].name.clone();
+    let item = NewsItem {
+        date: Some(today),
+        at: None,
+        year: w.year,
+        kind: NewsKind::CoachLeft,
+        channel: Channel::News,
+        program: Some(mine),
+        text: format!("Head coach {name} leaves."),
+        refs: Vec::new(),
+    }
+    .link(crate::calendar::Link::Coach(k as u32), &name);
+    w.news.push(item);
+    let calls = |w: &World| reach::family_reason(w, i, mine).is_some_and(|x| x.0 == Kind::CoachLeft);
+    let sheet = claims::recruit(&w, i, mine, Ear::Decider);
+    assert!(sheet.get(Kind::CoachLeft).is_some(), "the news is on his sheet");
+    assert!(!calls(&w), "a kid the old head coach never recruited has nothing to call about");
+    // He gave the old staff his word before the man left: they call.
+    w.people[i].cal.commit = Some((mine, today.add(-30), false));
+    assert!(calls(&w), "a commit to the old staff calls");
+    // A word given after he left is to the new staff.
+    w.people[i].cal.commit = Some((mine, today.add(1), false));
+    assert!(!reach::tied_to_left(&w, i, mine, k, today));
+    w.people[i].cal.commit = None;
+    // The old head coach hosted his official visit.
+    w.people[i].cal.visits.push((mine, today.add(-60), crate::world::Visit::Official));
+    assert!(reach::tied_to_left(&w, i, mine, k, today), "the head coach who hosted his visit");
+    w.people[i].cal.visits.clear();
+    assert!(!reach::tied_to_left(&w, i, mine, k, today));
+    // The man coached the room he'd join.
+    let room = Room::of(w.people[i].player.position);
+    w.coaches[k].history.last_mut().unwrap().role = Role::PositionCoach(room);
+    assert!(reach::tied_to_left(&w, i, mine, k, today), "his position coach");
+    let other = Room::ALL.into_iter().find(|&g| g != room && g != Room::Specialists && g.offense() != room.offense());
+    w.coaches[k].history.last_mut().unwrap().role = Role::PositionCoach(other.unwrap());
+    assert!(!reach::tied_to_left(&w, i, mine, k, today), "another room's coach");
+}

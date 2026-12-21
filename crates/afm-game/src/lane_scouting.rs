@@ -315,9 +315,9 @@ fn class_words(w: &World, p: &Person) -> String {
             }
         }
         Stage::College => {
-            let n = p.college_seasons;
-            let y = ["Freshman", "Sophomore", "Junior", "Senior", "Fifth-year"][(n as usize).min(4)];
-            if p.redshirt_used && n > 0 { format!("{y} (RS)") } else { y.into() }
+            let (n, rs) = afm_engine::world::eligibility::class_now(w, p);
+            let y = ["Freshman", "Sophomore", "Junior", "Senior", "Fifth-year"][n as usize];
+            if rs { format!("{y} (RS)") } else { y.into() }
         }
         Stage::Declared => "Draft prospect".into(),
         Stage::Pro => {
@@ -1631,7 +1631,7 @@ fn board_pfa(w: &mut World, id: u32, args: &Value) -> Result<(), String> {
     if on {
         let spent: u32 = b.pfa.iter().map(|x| x.1).sum();
         if !free && (spent + bonus) as f64 > pool * 1.0001 {
-            return Err(format!("That's over your undrafted pool (${:.0}).", pool));
+            return Err(format!("That's over your undrafted pool ({}).", afm_engine::numbers::money_full(pool, 0)));
         }
         b.pfa.push((id, bonus, guarantee));
     }

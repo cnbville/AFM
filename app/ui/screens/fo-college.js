@@ -1330,3 +1330,44 @@ document.addEventListener("change", (ev) => {
   }
   // The money boxes send nothing on their own: Set, Change or Enter does.
 });
+
+// Change NIL from a player's page (his More menu): only his deal, with the
+// numbers the NIL desk shows on his row, sent through the desk's own
+// nil_set, so its rules, its money left and its confirm are the same.
+async function fcNilDeal(id, name) {
+  let x;
+  try { x = await api("nil_player", { id }); } catch (e) { toast(e.message || String(e)); return; }
+  const r = x.row, b = x.budget, two = x.house;
+  const m = (v) => (v ? money(v) : '<span class="muted">-</span>');
+  const k1 = (v) => (v ? Math.round(v / 1000) : "");
+  const box = (key, label, v) => `<label class="fc-moneyin"><span class="fc-pot">${esc(label)}</span>$<input type="number" min="0" step="5" value="${k1(v)}" placeholder="none" name="${key}">k</label>`;
+  const left = two ? `${money(b.left)} revenue share and ${money(b.coll_left)} collective left` : `${money(b.left)} left`;
+  const held = r.through ? `<small class="sub">Guaranteed through ${r.through}-${String(r.through + 1).slice(2)} at ${money(r.guaranteed)} a year: you can raise it but not lower it.</small>` : "";
+  const facts = `<dl class="kv">
+    <dt>Paid last year</dt><dd>${m(r.now)}</dd>
+    <dt>His own deals</dt><dd>${m(r.brand)}</dd>
+    <dt>Market price</dt><dd>${r.market ? `<b>${money(r.market)}</b>` : m(0)}</dd>
+    <dt>Roster split</dt><dd>${m(r.usual)}${two ? ` <small class="sub">revenue share</small>` : ""}</dd>
+    ${two ? `<dt>Collective split</dt><dd>${m(r.coll_usual)} <small class="sub">as NIL Go clears it</small></dd>` : ""}
+  </dl>`;
+  const html = `<b>Change NIL: ${esc(name || r.name)}</b>
+    <small class="sub">${esc(r.pos)} · ${esc(r.cls)}${r.role ? ` · ${esc(r.role)}` : ""}. In thousands a year, paid ${esc(x.pay_day)}; the deal stands every money year until you change it. A blank box pays nothing.</small>
+    ${facts}
+    <div class="fc-nilbox">${box("amount", two ? "Revenue share" : "Your deal", r.deal)}${two ? box("coll", "Collective", r.coll) : ""}</div>
+    <small class="sub">${left} this money year.</small>${held}${fcAnswer(r.answer)}`;
+  const was = { amount: k1(r.deal), coll: k1(r.coll) };
+  const { f, answer } = dialog(html, "Set", (f) => {
+    const a = { id };
+    for (const k of two ? ["amount", "coll"] : ["amount"]) {
+      const v = f.elements[k].value;
+      if (String(v) !== String(was[k])) a[k] = v === "" ? 0 : Math.max(0, Number(v)) * 1000;
+    }
+    return a;
+  });
+  f.elements.amount.focus();
+  f.elements.amount.select();
+  const a = await answer;
+  if (!a) return;
+  if (a.amount == null && a.coll == null) { toast("Nothing changed."); return; }
+  await moveDo("nil_set", a);
+}

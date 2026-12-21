@@ -2098,7 +2098,20 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                             // the line from the rusher to the launch point
                             // and lets him come (`set_spot`).
                             let arc = matches!(sim.agents[d].job, Job::Rush { contain, .. } if contain != 0.0);
+                            // The run-action set on a play fake: against a
+                            // man still playing the run he is shown
+                            // (`fooled_until`) the lineman meets him at the
+                            // line, `SHOW_SET` off him toward the passer, as
+                            // a real line shows the run with a firm set, and
+                            // takes his vertical set only once the man reads
+                            // the pass. He used to kick back to his set point
+                            // while the end played the run at the line, so a
+                            // bitten end was never met and stood unblocked
+                            // beside the mesh when he read the pass.
+                            let shows = pass.as_ref().is_some_and(|p| p.fake.is_some() && p.concept.drop != Drop::Boot)
+                                && t < sim.agents[d].fooled_until;
                             if arc
+                                && !shows
                                 && is_line(sim.agents[i].label)
                                 && let Some(p) = pass.as_ref()
                                 && let Some(spot) = set_spot(los, p.drop_to, dp)
@@ -2111,7 +2124,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                                 }
                                 continue;
                             }
-                            let spot = dp + (q - dp).norm().scale(1.0) + dv.scale(0.15);
+                            let spot = dp + (q - dp).norm().scale(if shows { SHOW_SET } else { 1.0 }) + dv.scale(0.15);
                             let set = los - PASS_SET;
                             let spot = v2(spot.x.min(set), spot.y);
                             let want = dv.scale(0.8) + (spot - me).scale(3.0);
@@ -2617,13 +2630,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 }
             };
             res.target = Some(sim.agents[tgt].id);
-            // The defender in coverage on the throw: the nearest one to the
-            // catch point, when he is close enough to be charged with it.
-            res.defender = (off_n..sim.agents.len())
-                .map(|k| (k, sim.agents[k].pos.dist(to)))
-                .filter(|&(_, d)| d < 4.0)
-                .min_by(|a, b| a.1.total_cmp(&b.1))
-                .map(|(k, _)| sim.agents[k].id);
+            res.defender = charged(&sim, off_n, tgt, to, los).map(|k| sim.agents[k].id);
             // Two spots. The ball's: where it came down, or for a ball batted
             // at the line where it was going. The target's: where the man it
             // was meant for stood as it came down, caught or not, which is
@@ -4102,6 +4109,43 @@ fn route_craft(sim: &Sim, d: usize, r: usize) -> (f64, f64) {
     (rr, mc)
 }
 
+/// The defender charged with a throw, as the charters chart him (SIS for
+/// PFR: the man responsible in the coverage, not the nearest one): the man
+/// on the target in man coverage however far he trails; else the zone
+/// defender whose zone the ball came down in, the nearest of them where
+/// two zones meet; else the nearest defender within 4 yards of the catch
+/// point (a busted zone, a robber, a man who left his own). A beaten man
+/// used to drop out of the book once he trailed past 4 yards or a teammate
+/// was nearer, so a slow-turning linebacker looked thrown at less (the
+/// heavy Mike lane). Depth bands: an underneath zone holds a ball short of
+/// 15 yards past the line, a deep zone one past 10 (proposed, not
+/// confirmed).
+fn charged(sim: &Sim, off_n: usize, tgt: usize, to: V2, los: f64) -> Option<usize> {
+    let n = sim.agents.len();
+    if let Some(k) = (off_n..n).find(|&k| matches!(sim.agents[k].job, Job::Man { target, .. } if target == tgt)) {
+        return Some(k);
+    }
+    let depth = (to.x - los) * sim.goal;
+    let in_zone = |k: usize| match sim.agents[k].job {
+        Job::Zone { spot, deep, width, .. } => {
+            (to.y - spot.y).abs() <= width / 2.0 && if deep { depth >= ZONE_DEEP_FROM } else { depth < ZONE_UNDER_TO }
+        }
+        _ => false,
+    };
+    let nearest = |pool: &mut dyn Iterator<Item = usize>| {
+        pool.map(|k| (k, sim.agents[k].pos.dist(to))).min_by(|a, b| a.1.total_cmp(&b.1))
+    };
+    if let Some((k, _)) = nearest(&mut (off_n..n).filter(|&k| in_zone(k))) {
+        return Some(k);
+    }
+    nearest(&mut (off_n..n)).filter(|&(_, d)| d < 4.0).map(|(k, _)| k)
+}
+
+/// Yards past the line an underneath zone holds a throw to (`charged`).
+const ZONE_UNDER_TO: f64 = 15.0;
+/// Yards past the line a deep zone holds a throw from (`charged`).
+const ZONE_DEEP_FROM: f64 = 10.0;
+
 /// The defenders with a man at the snap, as player indices
 /// (`SnapResult::in_man`).
 fn in_man(sim: &Sim, off_n: usize) -> Vec<usize> {
@@ -4404,11 +4448,12 @@ fn late_help(sim: &mut Sim, off_n: usize) {
 /// The play fake's protection when the back stays in (scheme-fit item 3):
 /// a half-slide, the way real staffs build it so that the back's fake path
 /// leads to his block. The guard and tackle on the side he fakes to block
-/// the down linemen over them, each man taken by the nearer of the two
-/// from the outside in, so the tackle has the end and the back never does;
-/// the center and the far guard and tackle slide a gap away from the fake
-/// and take the rushers there. The back has the first rusher left on his
-/// side from the center out (`Fake::man`), and blocks him if he comes.
+/// the down linemen over them, paired in order across the formation, so
+/// the tackle has the end and the back never does; the center and the far
+/// guard and tackle each have the gap away from the fake and take the
+/// rushers there in order (an empty gap leaves its man to help). The back
+/// has the first rusher left on his side from the center out
+/// (`Fake::man`), and blocks him if he comes.
 /// Tight ends kept in take what is left, and anyone left after that is the
 /// quarterback's hot. The standard protection never counted the back, who
 /// was faking: every six- and seven-man play-action call was a blocker
@@ -4433,40 +4478,43 @@ fn pa_protection(
         })
         .collect();
     let mut taken = vec![false; n];
-    let mut has = vec![false; off_n];
-    let give = |sim: &mut Sim, taken: &mut [bool], has: &mut [bool], b: usize, r: usize| {
+    let give = |sim: &mut Sim, taken: &mut [bool], b: usize, r: usize| {
         taken[r] = true;
-        has[b] = true;
         sim.agents[b].job = Job::PassBlock { target: Some(r) };
     };
-    // The man side: the down linemen over the guard and tackle, outside in.
+    // The man side: the guard and tackle on the fake side take the down
+    // linemen over them, paired in order across the formation as the
+    // standard protection pairs them (`pair_in_order`).
+    let ys = |sim: &Sim, v: &[usize]| v.iter().map(|&i| sim.agents[i].pos.y).collect::<Vec<f64>>();
+    let mut man_line: Vec<usize> = line.iter().copied().filter(|&b| side(sim, b) > MAN_SIDE).collect();
+    man_line.sort_by(|&a, &b| sim.agents[a].pos.y.total_cmp(&sim.agents[b].pos.y));
     let mut down: Vec<usize> =
         rushers.iter().copied().filter(|&r| slots[r].is_some_and(|d| d.is_line()) && side(sim, r) > MAN_SIDE).collect();
-    down.sort_by(|&a, &b| side(sim, b).total_cmp(&side(sim, a)));
-    for r in down {
-        let ry = sim.agents[r].pos.y;
-        if let Some(b) = line
-            .iter()
-            .copied()
-            .filter(|&b| side(sim, b) > MAN_SIDE && !has[b])
-            .min_by(|&a, &b| (sim.agents[a].pos.y - ry).abs().total_cmp(&(sim.agents[b].pos.y - ry).abs()))
-        {
-            give(sim, &mut taken, &mut has, b, r);
+    down.sort_by(|&a, &b| sim.agents[a].pos.y.total_cmp(&sim.agents[b].pos.y));
+    let pairs = pair_in_order(&ys(sim, &man_line), &ys(sim, &down), None, ball_y);
+    for (k, &b) in man_line.iter().enumerate() {
+        if let Some(j) = pairs[k] {
+            give(sim, &mut taken, b, down[j]);
         }
     }
-    // The slide side: from the center out, each takes the man a gap away
-    // from the fake.
+    // The slide side: from the center out, each has the gap away from the
+    // fake, a gap past his own spot, and the rushers there are paired with
+    // those gaps in order, nobody crossing a teammate. Each lineman used to
+    // take the nearest man to his gap in turn from the center out, so with
+    // the away A gap empty the center took the 3-technique in the B gap,
+    // the guard the end and the tackle nobody: 16% of the NFL test
+    // league's four-man play action rushes were pressured by an end beating
+    // a guard (2.6% on a straight drop), and play action was sacked 16.5%
+    // of the time (real 6.6%).
     let mut slide: Vec<usize> = line.iter().copied().filter(|&b| side(sim, b) <= MAN_SIDE).collect();
-    slide.sort_by(|&a, &b| side(sim, b).total_cmp(&side(sim, a)));
-    for b in slide {
-        let aim = sim.agents[b].pos.y - SLIDE_GAP * fdir;
-        if let Some(r) = rushers
-            .iter()
-            .copied()
-            .filter(|&r| !taken[r] && side(sim, r) <= MAN_SIDE && (sim.agents[r].pos.y - aim).abs() < PRO_REACH)
-            .min_by(|&x, &y| (sim.agents[x].pos.y - aim).abs().total_cmp(&(sim.agents[y].pos.y - aim).abs()))
-        {
-            give(sim, &mut taken, &mut has, b, r);
+    slide.sort_by(|&a, &b| sim.agents[a].pos.y.total_cmp(&sim.agents[b].pos.y));
+    let mut away: Vec<usize> = rushers.iter().copied().filter(|&r| !taken[r] && side(sim, r) <= MAN_SIDE).collect();
+    away.sort_by(|&a, &b| sim.agents[a].pos.y.total_cmp(&sim.agents[b].pos.y));
+    let gaps: Vec<f64> = slide.iter().map(|&b| sim.agents[b].pos.y - SLIDE_GAP * fdir).collect();
+    let pairs = pair_in_order(&gaps, &ys(sim, &away), Some(PRO_REACH), ball_y);
+    for (k, &b) in slide.iter().enumerate() {
+        if let Some(j) = pairs[k] {
+            give(sim, &mut taken, b, away[j]);
         }
     }
     // The back: the first man left on his side, from the center out.
@@ -4794,6 +4842,12 @@ fn line_work(sim: &Sim, i: usize, pass: Option<&Pass>, off_n: usize, los: f64, b
 /// (proposed, not confirmed).
 const SHOW_SHORT: f64 = 0.8;
 const SHOW_PACE: f64 = 0.9;
+
+/// How far off a man playing the run on a play fake a lineman with him
+/// meets him (the run-action set), toward the passer: half the yard of his
+/// mirror on a straight drop (proposed, not confirmed; 0.2 and 0.5 gave
+/// the NFL test league the same sacks, 1.0 a tenth more on play action).
+const SHOW_SET: f64 = 0.5;
 
 fn is_line(label: &str) -> bool {
     matches!(label, "LT" | "LG" | "C" | "RG" | "RT")
@@ -6162,6 +6216,20 @@ const GIVE_UP_IQ: f64 = 0.25;
 /// passer's scale about his level's typical starter (0.003 from 0 before).
 const THROW_AWAY_DECIDE: f64 = 0.004;
 
+/// Seeing the sack coming (the throwaway lane, 2026-12-20; proposed, not
+/// confirmed): he gets rid of a dead play once the first man who can bring
+/// him down (a free rusher he sees or feels, or one through his block) will
+/// be on him within `AWAY_SEE` seconds for his level's typical starter,
+/// `AWAY_SEE_PP` sooner a 10 points of Pocket Presence over his. A man
+/// still on his block can drag him down once he is this far through it
+/// (`sack_check`'s `through`). It read a rusher 2.2 yards off, and a free
+/// man closing at full speed stops the flick from about 4 yards
+/// (`flicked`), so in 94% of the sacks on a pressured pocket on the NFL
+/// test league he never had a moment to throw it away.
+const AWAY_SEE: f64 = 0.35;
+const AWAY_SEE_PP: f64 = 0.2;
+const THROUGH_W: f64 = 0.45;
+
 /// Intentional grounding (EG5): the share of throwaways inside the pocket a
 /// typical starter gets nowhere near a receiver, 2% fewer a point of sense
 /// above him (proposed, not confirmed: with the crew's eye it flags 9.5% of
@@ -6720,6 +6788,8 @@ struct Rusher {
     vel: V2,
     top: f64,
     free: bool,
+    /// How far he is winning his block (1 for a free man).
+    w: f64,
 }
 
 /// The pocket lane (2026-12-08; every size proposed, not confirmed). How
@@ -7011,7 +7081,7 @@ fn quarterback(
                 pressure += (4.5 - dist) / 4.5;
             }
             if seen && n_rush < POCKET_MEN {
-                rushers[n_rush] = Rusher { pos: a.pos, vel: a.vel, top: a.vmax, free: true };
+                rushers[n_rush] = Rusher { pos: a.pos, vel: a.vel, top: a.vmax, free: true, w: 1.0 };
                 n_rush += 1;
             }
             if seen {
@@ -7025,7 +7095,13 @@ fn quarterback(
         } else if winning > 0.0 && dist < 3.0 {
             pressure += POCKET_FEEL * winning * (3.0 - dist) / 3.0;
             if n_rush < POCKET_MEN {
-                rushers[n_rush] = Rusher { pos: a.pos, vel: a.vel, top: a.vmax, free: false };
+                rushers[n_rush] = Rusher {
+                    pos: a.pos,
+                    vel: a.vel,
+                    top: a.vmax,
+                    free: false,
+                    w: a.engaged.map_or(0.0, |k| sim.eng[k].w),
+                };
                 n_rush += 1;
             }
         }
@@ -7712,9 +7788,19 @@ fn quarterback(
         ps.extend = Some((side, t));
         return None;
     }
-    let imminent = nearest < 2.2 && pressure > 0.4 || urgent;
+    // The sack coming (the throwaway lane): when the first man who can
+    // bring him down will be on him, as he reads the rush for his move in
+    // the pocket, against how soon he sees it coming (his feel).
+    let on_him = rushers[..n_rush]
+        .iter()
+        .filter(|r| r.free || r.w > THROUGH_W)
+        .map(|r| rush_eta(r, me))
+        .fold(f64::INFINITY, f64::min);
+    let see = clamp(AWAY_SEE + AWAY_SEE_PP * (feel - ts_feel) / 10.0, 0.1, 1.5);
+    let dead = on_him < see;
+    let imminent = urgent || dead;
     let away = ps.give_up && (outside || !flicked)
-        || (over || pressure > 0.6)
+        || (over || dead)
             && (outside || !flicked)
             && (imminent || t > clock_out + 0.5)
             && sim.rng.chance(
@@ -8888,7 +8974,7 @@ fn sack_check(sim: &mut Sim, qb: usize, ps: &mut Pass, los: f64) {
     // reach.)
     let through = |d: usize| {
         let a = &sim.agents[d];
-        a.engaged.is_some_and(|k| sim.eng[k].pass && sim.eng[k].w > 0.45)
+        a.engaged.is_some_and(|k| sim.eng[k].pass && sim.eng[k].w > THROUGH_W)
             && sq_lt(a.pos.dist_sq(me), 1.2 + arm_reach(d) + finish(d))
     };
     let qv = sim.agents[qb].vel;

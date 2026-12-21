@@ -1531,7 +1531,7 @@ pub fn tag(w: &mut World, id: u32, what: &str) -> Result<String, String> {
         "exclusive" => "exclusive franchise",
         _ => "franchise",
     };
-    p.note(format!("Given the {label} tag by the {name} at {age}: ${:.2}M for one year.", price / 1e6));
+    p.note(format!("Given the {label} tag by the {name} at {age}: {} for one year.", crate::numbers::money(price)));
     if what == "exclusive" {
         w.front_office.nfl.exclusive.push((id, year));
     }
@@ -1549,7 +1549,7 @@ pub fn tag(w: &mut World, id: u32, what: &str) -> Result<String, String> {
         Some(i),
         crate::calendar::Loudness::Medium,
         crate::calendar::Kind::Signing,
-        format!("{who} gets the {label} tag (${:.1}M).", price / 1e6),
+        format!("{who} gets the {label} tag ({}).", crate::numbers::money(price)),
     );
     let text = format!("Tagged {pname} ({label}, {} for one year).", super::dollars(price));
     super::note(w, text.clone(), Some(id));
@@ -1624,7 +1624,7 @@ pub fn tender(w: &mut World, id: u32, level: &str) -> Result<String, String> {
     c.contract = Some(deal);
     c.rfa = rfa;
     let age = p.row_age();
-    p.note(format!("Given {text} by the {name} at {age} (${:.2}M).", deal_price / 1e6));
+    p.note(format!("Given {text} by the {name} at {age} ({}).", crate::numbers::money(deal_price)));
     if rfa.is_some() {
         w.market.year_mut(year).tenders += 1;
     }

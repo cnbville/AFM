@@ -23,6 +23,8 @@ pub(crate) mod hot_seat;
 pub mod interim;
 mod midseason;
 pub use midseason::SeatRead;
+#[cfg(test)]
+pub(crate) use midseason::hs_fire;
 pub(crate) mod pay;
 pub mod place;
 
@@ -485,6 +487,7 @@ pub(crate) fn hire(w: &mut World, coach: usize, employer: Employer, role: Role) 
         && let Employer::College(p) = employer
     {
         w.programs[p].summer_interim = None;
+        w.programs[p].fired_interim = None;
         if !w.college.as_ref().is_some_and(|cs| cs.started && !cs.finished) {
             w.programs[p].sideline = None;
         }
@@ -2063,9 +2066,10 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
         hire(w, c, o.employer, o.role);
         return;
     }
-    // A summer exit's interim: the athletic director decides on him first,
-    // from his season, as he does on yours (`interim::ai_review`). Kept, the
-    // tag comes off; passed over, the search goes outside without him.
+    // A summer exit's interim or an in-season firing's: the athletic
+    // director decides on him first, from his games, as he does on yours
+    // (`interim::ai_review`). Kept, the tag comes off; passed over, the
+    // search goes outside without him.
     let call = interim::ai_review(w, o, moved);
     let kept = call.filter(|x| x.1).map(|x| x.0);
     let passed = call.filter(|x| !x.1).map(|x| x.0);
@@ -2668,6 +2672,11 @@ fn hs_review(w: &mut World, c: usize, s: usize, tenure: i32, openings: &mut Vec<
         }
         return;
     }
+    // An in-season firing's interim: the principal decides on him from his
+    // own games (`interim::hs_call`).
+    if interim::hs_call(w, c, s, openings) {
+        return;
+    }
     let coach = &w.coaches[c];
     let n = coach.recent.len();
     let last = if n >= 1 { coach.recent[n - 1] } else { 0.0 };
@@ -2927,8 +2936,8 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
         let seasons = news::count(tenure as u64, "season");
         let text = match why {
             "fired" if buyout >= 1.0e6 => format!(
-                "{name} fires head coach {coach_name} after {seasons}; the buyout is about ${:.1} million.",
-                buyout / 1.0e6
+                "{name} fires head coach {coach_name} after {seasons}; the buyout is about {}.",
+                crate::numbers::money_said(buyout)
             ),
             "fired" => format!("{name} fires head coach {coach_name} after {seasons}."),
             "not retained when his contract ran out" => {
@@ -3310,7 +3319,7 @@ pub(crate) fn hs_in_season(w: &mut World) {
     midseason::hs_week(w);
 }
 
-fn fire_in_season(w: &mut World, p: usize, c: usize) {
+pub(crate) fn fire_in_season(w: &mut World, p: usize, c: usize) {
     let year = w.year;
     let cs = w.college.as_mut().unwrap();
     let t = cs.results[p].clone();
@@ -3326,6 +3335,16 @@ fn fire_in_season(w: &mut World, p: usize, c: usize) {
     let buyout = coach.contract.map_or(0.0, |k| k.buyout(year));
     leave(w, c, "fired during the season");
     w.coaches[c].recent.clear();
+    // His interim coaches the rest of the season, and the athletic director
+    // decides on him from those games when the search comes due
+    // (`interim::ai_review`).
+    w.programs[p].fired_interim = w.programs[p].sideline.map(|i| program::FiredInterim {
+        coach: i,
+        season: year,
+        wins: t.wins,
+        losses: t.losses,
+        expected: t.expected,
+    });
     let prestige = employer_prestige(w, Employer::College(p));
     schedule_search(w, Opening { employer: Employer::College(p), role: Role::HeadCoach, prestige });
     let name = w.programs[p].name(w.options.names).to_string();
@@ -3334,8 +3353,11 @@ fn fire_in_season(w: &mut World, p: usize, c: usize) {
         let role = w.coaches[i].job.map_or("assistant".to_string(), |j| j.role.name().to_string());
         format!("{} ({role})", w.coaches[i].name)
     });
-    let money =
-        if buyout >= 1.0e6 { format!(" The buyout is about ${:.1} million.", buyout / 1.0e6) } else { String::new() };
+    let money = if buyout >= 1.0e6 {
+        format!(" The buyout is about {}.", crate::numbers::money_said(buyout))
+    } else {
+        String::new()
+    };
     let named: Vec<usize> = std::iter::once(c).chain(w.programs[p].sideline).collect();
     college_news(
         w,

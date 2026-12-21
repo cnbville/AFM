@@ -661,7 +661,13 @@ fn nil_own(w: &World, i: usize, about: Option<Them>, m: &Makeup, s: &Stand) -> V
         v.push(k(Topic::Nil, about, from, eye(m, s), format!("schools that talked money: {}", money.join(", "))));
     }
     if p.nil_income > 0.0 {
-        v.push(k(Topic::Nil, about, from, eye(m, s), format!("makes about ${:.0} a year in NIL", p.nil_income)));
+        v.push(k(
+            Topic::Nil,
+            about,
+            from,
+            eye(m, s),
+            format!("makes about {} a year in NIL", crate::numbers::money_said(p.nil_income)),
+        ));
     }
     v
 }
@@ -823,11 +829,11 @@ fn market(w: &World, him: Them, i: usize, about: Option<Them>, m: &Makeup, s: &S
             continue;
         };
         let words = format!(
-            "{} offered {} years at ${:.1}M a year, ${:.1}M guaranteed, open till {}",
+            "{} offered {} years at {} a year, {} guaranteed, open till {}",
             w.nfl_team_name(pd.offer.team),
             pd.offer.years,
-            pd.offer.apy / 1e6,
-            pd.offer.gtd / 1e6,
+            crate::numbers::money_said(pd.offer.apy),
+            crate::numbers::money_said(pd.offer.gtd),
             claims::words::date_words(pd.until)
         );
         let mut kn = k(Topic::Market, about, from, eye(m, s), words);

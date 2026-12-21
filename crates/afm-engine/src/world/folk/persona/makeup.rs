@@ -479,7 +479,9 @@ pub fn stage_words(w: &World, i: usize) -> &'static str {
     let p = &w.people[i];
     match p.stage {
         Stage::HighSchool | Stage::PrepSchool => "a high school player",
-        Stage::College | Stage::Declared => match p.college_seasons {
+        // His year in school, not the seasons he has used: a man who sat
+        // two years isn't young (`eligibility::class_now`).
+        Stage::College | Stage::Declared => match crate::world::eligibility::class_now(w, p).0 {
             0 | 1 => "a young college player",
             2 | 3 => "a college veteran",
             _ => "a fifth-year college player",

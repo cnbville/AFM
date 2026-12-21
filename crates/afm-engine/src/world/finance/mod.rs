@@ -250,17 +250,7 @@ pub(crate) fn story(w: &World, level: Level, loud: Loudness, text: String) -> Ev
 
 /// Money in words: "$1.2 million", "$480,000", "$3.4 billion".
 pub fn dollars(v: f64) -> String {
-    let a = v.abs();
-    let s = if a >= 1.0e9 {
-        format!("${:.2} billion", a / 1.0e9)
-    } else if a >= 1.0e6 {
-        format!("${:.1} million", a / 1.0e6)
-    } else if a >= 1.0e4 {
-        format!("${},000", (a / 1000.0).round() as i64)
-    } else {
-        format!("${}", a.round() as i64)
-    };
-    if v < 0.0 { format!("-{s}") } else { s }
+    crate::numbers::money_said(v)
 }
 
 /// The inverse of the standard normal (Acklam), for turning a win chance
