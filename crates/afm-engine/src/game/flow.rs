@@ -30,13 +30,16 @@ use crate::spots::{self, Spot, best_order, fill_in};
 /// The defense's plan keeping a usage promise (`roster::Keep`; proposed,
 /// not confirmed): a four-man rush becomes a stunt with the man promised
 /// to be freed up 42 in 100 times, and a blitz with the man promised to be
-/// sent on 33 in 100 four-man calls: enough that a game gives him 1 in 4
+/// sent on half the four-man calls: enough that a game gives him 1 in 4
 /// (the agreed floor) in 3 of every 4 games (`tests/usage.rs`; on 2,000
-/// games of its teams 90% for the freed man and 83% for the sent one,
-/// 2026-12-08). Deep calls lean half again as much toward the man promised
-/// shots.
+/// games of its teams 90% for the freed man, 2026-12-08; on its 200 games
+/// 89% for the sent linebacker, 2026-12-21). It was 33 in 100 until the
+/// inside rushers and blitzers lane: coordinators call fewer linebacker
+/// blitzes now (`calling::BLITZ_LB`), and the plan's own lean makes up his
+/// share (66% of games kept at 33). Deep calls lean half again as much
+/// toward the man promised shots.
 pub const FREE_UP: f64 = 0.42;
-pub const SEND: f64 = 0.33;
+pub const SEND: f64 = 0.5;
 pub const SHOTS_LEAN: f64 = 0.5;
 
 /// The calls' lean for the rest of the plan's settings (lane N2; proposed,
@@ -3301,6 +3304,7 @@ impl<'a> Game<'a> {
         r.chased = kr.notes.chased.clone();
         r.doubled = kr.notes.doubled.clone();
         r.motor = kr.notes.motor.clone();
+        r.fought = kr.notes.fought.clone();
         // On a return the returning team is side 0 and the kicking team side 1.
         self.apply_injuries(&mut kr.notes, [rec, team]);
         r.injuries = kr.notes.injuries.clone();
@@ -3860,6 +3864,7 @@ impl<'a> Game<'a> {
         r.chased = b.notes.chased.clone();
         r.doubled = b.notes.doubled.clone();
         r.motor = b.notes.motor.clone();
+        r.fought = b.notes.fought.clone();
         r.recovered = b.by;
         if r.kind != PlayType::Punt {
             r.return_yards = b.ran;
@@ -5700,6 +5705,7 @@ impl<'a> Game<'a> {
         r.chased = kr.notes.chased.clone();
         r.doubled = kr.notes.doubled.clone();
         r.motor = kr.notes.motor.clone();
+        r.fought = kr.notes.fought.clone();
         self.apply_injuries(&mut kr.notes, [d, o]);
         r.injuries = kr.notes.injuries.clone();
         r.tend = kr.notes.tend;
@@ -7734,6 +7740,7 @@ impl<'a> Game<'a> {
         r.chased = res.notes.chased.clone();
         r.doubled = res.notes.doubled.clone();
         r.motor = res.notes.motor.clone();
+        r.fought = res.notes.fought.clone();
         // A sack with no rusher on the quarterback (he went down in the
         // pocket to a tackle) goes to the man who tackled him.
         r.sackers = if res.notes.sackers.is_empty() && res.result == R::Sack {
