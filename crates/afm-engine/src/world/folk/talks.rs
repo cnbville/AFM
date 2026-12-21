@@ -1877,27 +1877,35 @@ fn one_on_one_open(w: &mut World, s: &mut Scene) {
     // A man whose college career ends this year has no transfer to tell
     // you about (`talk::standing`): his meeting is never the portal's.
     let asked = asked_to_leave(w, id) && !super::persona::talk::standing::road(w, i).college_ends();
+    // He came to you with his own ask (`Scene::his_ask`), not the portal:
+    // he opens with what he came about, never as a man you called in.
+    let came = s.his_ask && !asked;
     // An exit meeting opens on why he is on your list (lane L9).
     let exit = s.c & EXIT != 0;
     // He raises what weighs on him himself (talk facts lane L4): an open
     // case every time, else his top point when it weighs on him. One you
     // don't know (trouble at home he hasn't told you) he raises if he opens
     // up to you.
-    let lead = tp::leads(&sheet)
-        .filter(|p| Topic::Point(p.kind) != topic && (!(asked || exit) || p.kind == PointKind::Arrest));
+    // A man who came about something keeps to it: what weighs on him most
+    // only when it is what he came about.
+    let lead = tp::leads(&sheet).filter(|p| {
+        Topic::Point(p.kind) != topic
+            && (!(asked || exit) || p.kind == PointKind::Arrest)
+            && (!came || p.kind == PointKind::Arrest || tp::subject_of(p.kind) == topic.subject())
+    });
     // His own business in a talk you called (talk direction lane TD3,
     // item 6): in a talk you can type in, he waits for you to open it, and
     // says it at his moment (`talk::held_moment`).
     let mut his_own = false;
     if let Some((k, known)) = lead.map(|p| (p.kind, p.known)) {
         if known {
-            his_own = !(asked || exit);
+            his_own = !(asked || exit || came);
             topic = Topic::Point(k);
         } else if k.is_life() && opens_up(w, i, s.id, topic.subject() == Subject::Life) {
             super::life::tell(w, id, super::life::event_of(k));
             sheet = claims::player(w, i);
             if sheet.known().any(|p| p.kind == k) {
-                his_own = !(asked || exit);
+                his_own = !(asked || exit || came);
                 topic = Topic::Point(k);
             }
         }
@@ -1924,7 +1932,7 @@ fn one_on_one_open(w: &mut World, s: &mut Scene) {
         // talks audit, 2026-11-16).
         "He sits down across from you."
     };
-    if asked {
+    if asked || came {
         s.narrate("He asked for this meeting.");
     }
     if exit {
@@ -1960,11 +1968,22 @@ fn one_on_one_open(w: &mut World, s: &mut Scene) {
     // before any business (personal talk, first meetings; Cain
     // 2026-11-17: "this ruins all personal feeling"): unless he asked for
     // the meeting, it's an exit meeting, or a point weighs on him.
-    let meet = !asked && !exit && point.is_none() && super::persona::home::first_meeting(w, id);
+    let meet = !asked && !came && !exit && point.is_none() && super::persona::home::first_meeting(w, id);
+    // His future when his college career ends this year is the draft,
+    // not the portal or next season (Cain 2026-11-16; `talk::standing`).
+    let about = if subject == Subject::Future && super::persona::talk::standing::road(w, i).college_ends() {
+        "draft"
+    } else {
+        subject.key()
+    };
     let keys = if meet {
         vec![format!("talk.open.meet.{tone}")]
     } else if asked && point.is_none() {
         vec![format!("talk.open.portal.{tone}")]
+    } else if came && point.is_none() {
+        // He came to you: thanks for the time in his mood, then what he
+        // came about, in his own words (never "is this about...").
+        vec![format!("talk.open.came.{tone}"), format!("talk.came.{about}")]
     } else if good {
         // Good news: no subject line fits it ("Is this about where I'm at
         // on the depth chart?"), so his greeting alone.
@@ -1972,13 +1991,6 @@ fn one_on_one_open(w: &mut World, s: &mut Scene) {
     } else if subject == Subject::Friend && tone == "good" {
         vec!["talk.open.friend".to_string()]
     } else {
-        // His future when his college career ends this year is the draft,
-        // not the portal or next season (Cain 2026-11-16; `talk::standing`).
-        let about = if subject == Subject::Future && super::persona::talk::standing::road(w, i).college_ends() {
-            "draft"
-        } else {
-            subject.key()
-        };
         vec![format!("talk.open.{tone}"), format!("talk.open.{about}")]
     };
     let keys: Vec<&str> = keys.iter().map(String::as_str).collect();
@@ -1995,7 +2007,7 @@ fn one_on_one_open(w: &mut World, s: &mut Scene) {
         f.set("old", n.clone());
         f.set("old_last", n.split_whitespace().last().unwrap_or(n).to_string());
     }
-    let exit_key = leaving.key().filter(|_| exit && point.is_none() && !asked);
+    let exit_key = leaving.key().filter(|_| exit && point.is_none() && !asked && !came);
     let line = match (&point, stance, exit_key) {
         (Some(p), Some(st), _) => {
             // A promise that slipped or broke: his own words on what it was
@@ -2023,6 +2035,7 @@ fn one_on_one_open(w: &mut World, s: &mut Scene) {
         (true, true) => {
             "Coach, I wanted you to hear it from me first. I'm thinking about putting my name in the portal.".into()
         }
+        (true, false) if came && point.is_none() => came_fallback(about),
         (true, false) if good => "Coach. You wanted to see me?".into(),
         (true, false) => open_fallback(subject, mood),
     };
@@ -2039,7 +2052,7 @@ fn one_on_one_open(w: &mut World, s: &mut Scene) {
     // if you're staying when your name is in a job story, else once a year
     // for your word on a fact he wants and doubts (custom promises lane
     // PW4: his position coach staying, nobody else at his spot).
-    let free = !(asked || meet || point.as_ref().is_some_and(|p| p.kind.is_trouble() || p.kind.is_life()));
+    let free = !(asked || came || meet || point.as_ref().is_some_and(|p| p.kind.is_trouble() || p.kind.is_life()));
     let mut word = None;
     let mut q = point.as_ref().and_then(|p| tp::question(w, i, p)).map(|q| (q, false));
     if q.is_none() && free {
@@ -2300,6 +2313,24 @@ pub fn change_topic(w: &mut World, id: u32, topic: Topic) -> Result<(), String> 
 fn point_open(pen: &mut super::voice::Pen, p: &Point, st: Stance, good: bool, spk: &Speaker, f: &Facts) -> String {
     let own = pen.line(&[&format!("talk.point.open.{}.{}", p.kind.key(), st.key())], spk, f);
     if own.is_empty() && good { pen.line(&[&format!("talk.point.open.good.{}", st.key())], spk, f) } else { own }
+}
+
+/// His opening when he came to you and the bank has none: his own ask,
+/// never a guess at why you called him.
+fn came_fallback(about: &str) -> String {
+    let what = match about {
+        "role" => "where I stand on the depth chart",
+        "usage" => "how I'm being used",
+        "money" => "money",
+        "behavior" => "what happened",
+        "life" => "something at home",
+        "team" => "the team",
+        "future" => "my future",
+        "draft" => "the draft",
+        "friend" => "him leaving",
+        _ => "something that's been on me",
+    };
+    format!("Thanks for seeing me, Coach. I wanted to talk about {what}.")
 }
 
 fn open_fallback(subject: Subject, mood: f32) -> String {
@@ -4467,6 +4498,7 @@ pub(crate) fn promise_asks(w: &mut World, i: usize, d: Date) {
     s.b = Topic::Point(PointKind::PromiseOpen).code();
     s.place = "Your office".into();
     s.stops = false;
+    s.his_ask = true;
     scene::add(w, s);
 }
 
@@ -5780,6 +5812,7 @@ pub(crate) fn portal_ask(w: &mut World, i: usize, d: Date, hour: Option<u16>) {
     s.a = w.people[i].player.id as u64;
     s.b = Subject::Future as u64;
     s.place = "Your office".into();
+    s.his_ask = true;
     scene::add(w, s);
 }
 

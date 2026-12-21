@@ -141,6 +141,12 @@ fn everyone_who_held_back_comes_over_three_days_and_the_rest_go_to_their_coach()
         .collect();
     days.sort();
     assert_eq!(days, vec![1, 1, 2, 2, 3], "five come, over three days");
+    // Before its day each one already names the man coming (Cain
+    // 2026-12-20: the page for a later one-on-one showed nobody).
+    for s in w.folk.scenes.iter().filter(|s| s.kind == Kind::OneOnOne && !s.done && s.date > today) {
+        assert!(s.who.is_empty(), "the room fills only as it opens");
+        assert_eq!(crate::world::folk::scene::across(&w, s), vec![crate::world::folk::scene::Who::Player(s.a as u32)]);
+    }
     let all = outcome(&w, sid);
     assert!(all.contains("want a word with you over the next few days"), "{all}");
     assert!(all.contains("2 more looked like they had something on their mind."), "{all}");
@@ -156,6 +162,51 @@ fn everyone_who_held_back_comes_over_three_days_and_the_rest_go_to_their_coach()
     let note = note.expect("a position coach's note");
     assert_eq!(note.date, today.add(1));
     assert!(note.body[0].contains("came to me after the meeting"), "{:?}", note.body);
+}
+
+/// A man who held back and asked for a word opens as the one who asked
+/// (Cain 2026-12-21: "Kaden Wilson wants a word after the meeting" opened
+/// with him saying you called him in): he leads, the meeting says he
+/// asked for it, and his first words are his own ask, said at once.
+#[test]
+fn a_man_who_asked_for_a_word_opens_with_his_own_ask() {
+    use crate::world::folk::persona::talk::lead::{self, Asked};
+    let (mut w, ids) = team(4);
+    let sid = meeting(&mut w, Kind::TeamMeeting);
+    took(&mut w, sid, &[]);
+    if let Some(o) = w.folk.live.persona.open.iter_mut().find(|o| o.scene == sid) {
+        o.held_back = ids[1..4].iter().map(|&id| Them::Player(id)).collect();
+    }
+    talk::end(&mut w, sid);
+    let ids: Vec<u32> = w
+        .folk
+        .scenes
+        .iter()
+        .filter(|s| s.kind == Kind::OneOnOne && !s.done && s.title.contains("wants a word after the meeting"))
+        .map(|s| s.id)
+        .collect();
+    assert!(!ids.is_empty(), "someone asked for a word");
+    w.typed_talks = true;
+    for id in ids {
+        let s = w.folk.scenes.iter().find(|s| s.id == id).unwrap();
+        assert!(s.his_ask, "filed as his ask");
+        assert_eq!(lead::asked(&w, s), Some(Asked::Him), "he asked for it");
+        let s = scene::open(&mut w, id).expect("it opens");
+        let all: Vec<&str> = s.lines.iter().map(|l| l.text.as_str()).collect();
+        assert!(all.iter().any(|x| x.contains("He asked for this meeting.")), "{all:?}");
+        assert!(s.held.is_empty(), "he says what he came about at once: {:?}", s.held);
+        let said = all.join(" ");
+        for called in [
+            "You wanted",
+            "You needed me",
+            "They said come see you",
+            "Is this about",
+            "I got the message",
+            "you called me",
+        ] {
+            assert!(!said.contains(called), "{called}: {said}");
+        }
+    }
 }
 
 #[test]

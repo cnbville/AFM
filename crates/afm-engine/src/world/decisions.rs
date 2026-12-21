@@ -497,8 +497,8 @@ fn nil_payday(w: &World, v: &mut Vec<Decision>) {
 }
 
 /// A recruit ready to say yes whose yes waits for a place in your class
-/// (lane J7, `class_places`): your staff takes no commitment past the class
-/// (Cain 2026-12-01), so he stays on your board with his offer standing
+/// (lane J7, `class_places`): your staff takes no commitment once the class
+/// or his position is full of commitments (Cain 2026-12-01), so he stays on your board with his offer standing
 /// until a place opens. One entry for each man, from the day he began to
 /// wait. Nothing lapses with it, so it holds no day.
 fn class_places(w: &World, v: &mut Vec<Decision>) {
@@ -506,22 +506,23 @@ fn class_places(w: &World, v: &mut Vec<Decision>) {
     if waiting.is_empty() {
         return;
     }
+    let Some(j) = super::front_office::program(w) else { return };
+    let left = super::counts::places_left(w, j);
     let ids: Vec<u32> = waiting.iter().map(|x| x.0).collect();
     let at = super::front_office::indices(w, &ids);
     for (id, since) in waiting {
         let Some(&i) = at.get(&id) else { continue };
         let p = &w.people[i];
+        let pos = p.player.position;
+        let why = super::front_office::college::no_place(&left, pos)
+            .map_or_else(|| "your class has no place for him".to_string(), |n| n.words(pos));
         v.push(Decision {
             source: Source::ClassPlace(id),
             kind: "A yes waits for a place",
-            what: format!(
-                "{} ({}) would say yes, and your class has no place for him",
-                p.name,
-                p.player.position.name()
-            ),
+            what: format!("{} ({}) would say yes, but {why}", p.name, pos.name()),
             since,
             by: None,
-            if_not: "He stays on your board and his offer stands. Your staff takes no yes past the class: a place opens when a man above him signs elsewhere, you pull an offer above him, or you move him up. Your staff's estimate of the places moves as men decide to leave.".to_string(),
+            if_not: "He stays on your board and his offer stands. Your staff takes no yes once the class or his position is full of commitments: a place opens when a commitment you hold leaves, you tell one there is no place by pulling his offer, or your staff's estimate moves as men decide to leave. When a place opens, your board's order decides who takes it.".to_string(),
             cost: String::new(),
             holds: false,
             costs: false,
