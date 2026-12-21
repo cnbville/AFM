@@ -25,16 +25,16 @@ use crate::world::{Stage, World};
 
 /// Your college program with one level-headed sophomore backup on it.
 fn one_man() -> (World, usize) {
-    nth_man(0)
+    man_at(0)
 }
 
-/// As `one_man`, from the nth high schooler of the class.
-fn nth_man(n: usize) -> (World, usize) {
+/// As `one_man`, made of the class's `k`th high schooler.
+fn man_at(k: usize) -> (World, usize) {
     let mut w = seat("college");
     let p = w.seat.and_then(|s| s.program).unwrap();
     w.add_class_aged(19);
     let year = w.year;
-    let i = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::HighSchool).nth(n).unwrap();
+    let i = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::HighSchool).nth(k).unwrap();
     let q = &mut w.people[i];
     q.stage = Stage::College;
     q.college = Some(p);
@@ -146,21 +146,20 @@ fn the_boss_leads_his_own_meeting() {
 
 #[test]
 fn a_man_with_less_power_keeps_his_edge() {
-    // A player with no strong hand: the first of the class who, set up as
-    // `one_man` sets him, holds none (his hand reads his body and play, so
-    // which boy that is follows the generator).
+    // A backup with no strong hand: the first of the class the draw makes
+    // one (his spot's market or his friends can make any one boy's strong).
     let talk = |w: &World, i: usize| {
         let mut s = Scene::new(Kind::OneOnOne, w.today, "A talk");
         s.a = w.people[i].player.id as u64;
         s
     };
     let (w, i) = (0..40)
-        .map(nth_man)
+        .map(man_at)
         .find(|(w, i)| {
             let him = Them::Player(w.people[*i].player.id);
-            leverage::read(w, Some(&talk(w, *i)), him).is_some_and(|l| l.hand != Hand::Strong)
+            leverage::read(w, Some(&talk(w, *i)), him).is_none_or(|l| l.hand != Hand::Strong)
         })
-        .expect("a man with no strong hand");
+        .expect("a backup with no strong hand");
     let him = Them::Player(w.people[i].player.id);
     let s = talk(&w, i);
     let l = lead::read(&w, &s, &across(him, Place::Office), him).expect("a read");

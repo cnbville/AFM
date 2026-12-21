@@ -3259,6 +3259,19 @@
   "title": "Ear purpose EP2: delivery, the room's true point, game day by purpose",
   "tldr": "Your locker room speeches now land the way you mean them. A fired-up rally after a bad season fires the room up, harsh words about effort aren't taken as abuse, and pregame and halftime talks read what you were going for."
  },
+ "1274": {
+  "auto": false,
+  "bullets": [
+   "A heavier edge no longer loses his bend around the corner just for carrying more weight; bend reads his speed for his size.",
+   "The race around the edge runs at the rep's pace, so a heavy rusher's speed rush isn't slowed twice.",
+   "Light speed rushers still win their share of the big seasons."
+  ],
+  "h": "1b8c82a1c91a",
+  "look": "your heaviest edge rusher's pressures and sacks over a season.",
+  "players": true,
+  "title": "Stop heavy edges losing pressures",
+  "tldr": "Big, powerful edge rushers now get after the quarterback as often as lighter ones with the same skills, like real heavy edges do."
+ },
  "1275": {
   "auto": false,
   "bullets": [
@@ -3568,6 +3581,19 @@
   "title": "Stop heavier men being drawn quicker and bendier inside a position",
   "tldr": "Bigger men now move like bigger men: a heavier tackle or defensive tackle runs slower agility drills and bends less than a lighter one at his spot, as at the real combine."
  },
+ "1303": {
+  "auto": false,
+  "bullets": [
+   "After a losing season, fire aimed at losing and rivals from a coach new to the room fires up more of it.",
+   "The head coach who coached that losing season finds his fire wears thin: fewer men are lifted, even the ones who like a hard coach.",
+   "Other teams' coaches follow the same rule with their own rooms."
+  ],
+  "h": "405f1227c333",
+  "look": "your first team meeting after a losing season, then the same speech a year on if your own season went badly.",
+  "players": true,
+  "title": "Give the losing-room lift only to a new coach",
+  "tldr": "A room that just lost wants change. A new coach's fire about hating losing lifts it; the coach who went 2-10 gets less patience for the same speech."
+ },
  "1305": {
   "auto": false,
   "bullets": [
@@ -3590,6 +3616,19 @@
   "title": "Trace the long loading screens on the 8 GB Mac",
   "tldr": "A trace of the long loading screens on Cain's 8 GB Mac (docs/trials/loading-screens-8gb.md): his slow-calls log, the same screens measured on a summer world, and the cause."
  },
+ "1309": {
+  "auto": false,
+  "bullets": [
+   "The \"Freshmen arrive\" bar runs to your last late arrival.",
+   "Your open tryout counts signed seniors still in school, so your roster doesn't overfill.",
+   "A signee's \"joins\" date uses his own state's last day of school."
+  ],
+  "h": "5d4a75ec11bf",
+  "look": "Calendar, Walk-ons, a New York signee's joining line.",
+  "players": true,
+  "title": "Count late-arriving freshmen on campus the day they arrive",
+  "tldr": "Seniors from states where school runs late now show up on your Calendar and tryout room on the day they really arrive."
+ },
  "1313": {
   "auto": false,
   "bullets": [
@@ -3611,6 +3650,15 @@
   "look": "",
   "players": false,
   "title": "Trace the catch's read of a linebacker's change of direction",
+  "tldr": ""
+ },
+ "1316": {
+  "auto": false,
+  "bullets": [],
+  "h": "351440432c31",
+  "look": "",
+  "players": false,
+  "title": "ab_check: size NFL body leans on drafted men at the same slot",
   "tldr": ""
  },
  "318": {
