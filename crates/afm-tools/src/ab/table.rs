@@ -93,6 +93,7 @@ const LB_BODY: &[&str] = &[
     "def_run_succ",
     "def_cmp",
     "def_epa_db",
+    "def_yds_db",
     "def_blitz",
 ];
 /// The same rows for each job, Mike, Sam and Will, with the body of the

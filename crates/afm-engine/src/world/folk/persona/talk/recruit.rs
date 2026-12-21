@@ -677,10 +677,7 @@ pub fn willing(w: &World, s: &Scene, r: &Request) -> Option<(Willing, String)> {
             (Willing::No, out.join(" "))
         } else if !x.transfer && front_office::college::race_ready(w, x.j, x.id) {
             // His yes waits for a place in your class (`class_room`).
-            (
-                Willing::No,
-                "He'd say yes, but your class has no place for him yet: the commitments you hold and your offers above him on your board fill it.".into(),
-            )
+            (Willing::No, waits_words(w, x.j, x.id, "say yes"))
         } else {
             // What would get him there, said plainly (items 5 and 8), in
             // place of "he wants to see his other schools through".
@@ -913,6 +910,16 @@ pub fn committed_to_you(w: &World, him: Them) -> bool {
     w.people[i].cal.commit.is_some_and(|c| c.0 == j)
 }
 
+/// A yes that waits for a place in your class, in your staff's words: the
+/// class full of commitments, or his position (`college::no_place_for`).
+fn waits_words(w: &World, j: usize, id: u32, act: &str) -> String {
+    let why = front_office::index_of(w, id).and_then(|i| {
+        let pos = w.people[i].player.position;
+        front_office::college::no_place_for(w, j, id).map(|n| n.words(pos))
+    });
+    format!("He'd {act}, but {}.", why.unwrap_or_else(|| "your class has no place for him yet".to_string()))
+}
+
 /// Your offer would make him commit to you today: on your confirm, the
 /// desk takes his commitment (`board_check`, a transfer's `portal::check`).
 pub fn commit_on_offer(w: &mut World, him: Them) -> Option<String> {
@@ -923,9 +930,7 @@ pub fn commit_on_offer(w: &mut World, him: Them) -> Option<String> {
     } else {
         let j = front_office::program(w)?;
         if !front_office::college::commit_ready(w, j, id) {
-            return front_office::college::race_ready(w, j, id).then(|| {
-                "He'd commit, but your class has no place for him yet: the commitments you hold and your offers above him on your board fill it.".into()
-            });
+            return front_office::college::race_ready(w, j, id).then(|| waits_words(w, j, id, "commit"));
         }
         front_office::college::board_check(w, j, id)
     }
