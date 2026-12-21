@@ -15,8 +15,8 @@
 //!
 //! Then the weight tables (the strength draw lane, 2026-12-20): inside each
 //! position, the strength a man has for 10 lb among the top 3% at 18, and
-//! the combine reps and strength among the drafted men, raw and at the same
-//! overall, against the real combine's reps (`data/real-world/bench_weight.json`,
+//! the combine reps and strength among the drafted men, raw, at the same
+//! overall and at the same draft slot, against the real combine's reps (`data/real-world/bench_weight.json`,
 //! raw and at the same draft slot). Sizing `athlete::STRENGTH_FOR_SIZE`
 //! takes 32 classes (about 5 minutes on 4 cores).
 //!
@@ -207,17 +207,16 @@ fn main() {
     );
     let size: usize = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(250_000);
     let classes: u32 = args.get(4).and_then(|s| s.parse().ok()).unwrap_or(4);
-    let drafted: Vec<afm_engine::player::Player> = (0..classes)
+    let (drafted, picks): (Vec<afm_engine::player::Player>, Vec<f64>) = (0..classes)
         .flat_map(|c| {
             let class = simulate_cohort(CohortOptions::new(size, format!("bench{seed}-{c}").as_str()));
             class
                 .records
                 .into_iter()
-                .filter(|r| r.draft_pick.is_some())
-                .map(|r| r.at_draft.map_or(r.player, |b| *b))
+                .filter_map(|r| Some((r.at_draft.map_or(r.player, |b| *b), r.draft_pick? as f64)))
                 .collect::<Vec<_>>()
         })
-        .collect();
+        .unzip();
     println!("\n{classes} classes of {size}: {} drafted", drafted.len());
     println!(
         "{:<5} {:>4}  {:>11}  {:>11}  {:>16}  {:>5}",
@@ -254,31 +253,35 @@ fn main() {
             p99
         );
     }
-    println!("\nInside a position, per 10 lb among the drafted: combine bench and strength, raw and at the same");
-    println!("overall; real combine bench raw / at the same slot");
+    println!("\nInside a position, per 10 lb among the drafted: combine bench raw, at the same overall and at");
+    println!("the same slot (log of the pick, as the real is held), strength raw and at the same overall; real");
+    println!("combine bench raw / at the same slot");
     println!(
-        "{:<5} {:>4}  {:>9} {:>9}  {:>9} {:>9}  {:>9}  {:>13}",
-        "pos", "n", "bench raw", "at ovr", "str raw", "at ovr", "wt m/sd", "real raw/held"
+        "{:<5} {:>4}  {:>9} {:>9} {:>9}  {:>9} {:>9}  {:>9}  {:>13}",
+        "pos", "n", "bench raw", "at ovr", "at slot", "str raw", "at ovr", "wt m/sd", "real raw/held"
     );
     for pos in Position::ALL {
         if pos.is_specialist() {
             continue;
         }
-        let g: Vec<&afm_engine::player::Player> = drafted.iter().filter(|p| p.position == pos).collect();
+        let idx: Vec<usize> = (0..drafted.len()).filter(|&i| drafted[i].position == pos).collect();
+        let g: Vec<&afm_engine::player::Player> = idx.iter().map(|&i| &drafted[i]).collect();
         if g.len() < 20 {
             continue;
         }
         let w: Vec<f64> = g.iter().map(|p| p.body.weight).collect();
         let o: Vec<f64> = g.iter().map(|p| p.overall()).collect();
+        let lp: Vec<f64> = idx.iter().map(|&i| picks[i].max(1.0).ln()).collect();
         let st: Vec<f64> = g.iter().map(|p| p.attributes.get(Attr::Strength)).collect();
         let b: Vec<f64> = g.iter().map(|p| afm_engine::body::combine(p, &mut Rng::new(p.id ^ 0xC0B)).bench).collect();
         let (rr, rh) = real_bench_weight(pos).unwrap_or((f64::NAN, f64::NAN));
         println!(
-            "{:<5} {:>4}  {:>+9.2} {:>+9.2}  {:>+9.2} {:>+9.2}  {:>4.0}/{:<4.1}  {:>+6.2}/{:<+6.2}",
+            "{:<5} {:>4}  {:>+9.2} {:>+9.2} {:>+9.2}  {:>+9.2} {:>+9.2}  {:>4.0}/{:<4.1}  {:>+6.2}/{:<+6.2}",
             format!("{pos:?}"),
             g.len(),
             slope(&b, &w, None),
             slope(&b, &w, Some(&o)),
+            slope(&b, &w, Some(&lp)),
             slope(&st, &w, None),
             slope(&st, &w, Some(&o)),
             mean(&w),

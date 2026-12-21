@@ -453,18 +453,26 @@ const TAIL_MISS: f64 = 1.5;
 fn recruit_tail(gp: &GamePlayer, part: Part, high: bool, level: Level) -> Player {
     let mut pool = tail_pool(gp, part, high, level);
     pool.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let tail = if high { &pool[TAIL_POOL - TAIL_MEN..] } else { &pool[..TAIL_MEN] };
     if lens(level) == Lens::Drafted {
-        // Each league man takes one of the seven by his own id, so a team's
-        // men at one overall aren't all the same drafted man, then his
-        // skills are moved together to the league man's overall.
-        let mut p = tail[gp.id as usize % TAIL_MEN].2.clone();
+        // Each league man takes one of the tail's men by his own id, so a
+        // group is many drafted men rather than a few, then his skills are
+        // moved together to the league man's overall.
+        let tail = if high { &pool[DRAFT_POOL - DRAFT_TAIL..] } else { &pool[..DRAFT_TAIL] };
+        let mut p = tail[(gp.id as usize).wrapping_mul(2_654_435_761) % DRAFT_TAIL].2.clone();
         to_overall(&mut p, overall_for(gp.position, &gp.attrs));
         return finish(p, gp, level);
     }
+    let tail = if high { &pool[TAIL_POOL - TAIL_MEN..] } else { &pool[..TAIL_MEN] };
     let (_, _, p) = tail.iter().min_by(|a, b| a.1.total_cmp(&b.1)).expect("a tail");
     finish(p.clone(), gp, level)
 }
+
+/// The drafted lens's pool and its tails (a sixth each). Larger than the
+/// boys' 42: a group's men are drawn once, so with seven a group's skills
+/// at one overall swung by 5 points from who the seven were, a swing the
+/// games' bands don't show.
+const DRAFT_POOL: usize = 120;
+const DRAFT_TAIL: usize = DRAFT_POOL / 6;
 
 /// Where the as-recruited groups' men come from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -524,7 +532,7 @@ fn drafted(pos: Position) -> &'static [Player] {
     men.get(&pos).map_or(&[], Vec::as_slice)
 }
 
-/// The drafted lens's pool: the 42 drafted men at his position nearest his
+/// The drafted lens's pool: the 120 drafted men at his position nearest his
 /// overall, each with his body number on draft day and his miss on the
 /// overall. Near the top of the league, where few men are drafted at his
 /// overall, the nearest are the best drafted men there: still men of one
@@ -534,7 +542,7 @@ fn drafted_pool(gp: &GamePlayer, part: Part) -> Vec<(f64, f64, Player)> {
     let mut near: Vec<(f64, &Player)> =
         drafted(gp.position).iter().map(|p| ((overall_for(gp.position, &p.attributes) - target).abs(), p)).collect();
     near.sort_by(|a, b| a.0.total_cmp(&b.0));
-    near.into_iter().take(TAIL_POOL).map(|(miss, p)| (body_number(p, p.id, part), miss, p.clone())).collect()
+    near.into_iter().take(DRAFT_POOL).map(|(miss, p)| (body_number(p, p.id, part), miss, p.clone())).collect()
 }
 
 /// His skills moved together (speed and burst kept, as the generator holds
@@ -558,8 +566,8 @@ fn tail_pool(gp: &GamePlayer, part: Part, high: bool, level: Level) -> Vec<(f64,
     if lens(level) == Lens::Drafted {
         let pool = drafted_pool(gp, part);
         assert!(
-            pool.len() >= TAIL_POOL,
-            "ab_check: the drafted lens has {} {:?}s, under {TAIL_POOL}: raise AFM_AB_CLASSES",
+            pool.len() >= DRAFT_POOL,
+            "ab_check: the drafted lens has {} {:?}s, under {DRAFT_POOL}: raise AFM_AB_CLASSES",
             pool.len(),
             gp.position
         );
