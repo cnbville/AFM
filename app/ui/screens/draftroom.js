@@ -116,7 +116,8 @@ function drCard(c, view, at, sel) {
   const there = c.there;
   const dim = gone ? "gone" : (view === "needs" && !c.fit) || (view === "likely" && there != null && there < 50) ? "dim" : "";
   const limb = !gone && c.limb > 0;
-  const flags = c.flags.map((f) => `<b class="dr-flag ${f === "V" ? "" : "warn"}" title="${f === "V" ? "Top-30 visit" : f === "M" ? "Medical flag" : "Character flag"}">${f}</b>`).join("");
+  const flagTitle = (f) => f === "V" ? "Top-30 visit" : f === "M" ? "Medical flag" : f === "S" ? `Owes ${c.serve} years of active duty before he can play; you hold his rights` : "Character flag";
+  const flags = c.flags.map((f) => `<b class="dr-flag ${f === "V" ? "" : "warn"}" title="${flagTitle(f)}">${f}</b>`).join("");
   const foot = gone
     ? `<span class="dr-cf"><span>Pick ${c.gone.pick} · ${drShort(c.gone.team)}</span></span>`
     : at

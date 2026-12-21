@@ -655,9 +655,15 @@ pub const HORIZON: i32 = 8;
 
 /// Whether a body can still take an act up today: not after its rule's
 /// enforcement stopped (NIL in recruiting from the February 2024
-/// injunction).
-fn pursued(rule: R, today: Date) -> bool {
-    book::rule(rule).unenforced_from.is_none_or(|u| today < day(u))
+/// injunction). A collective's own NIL deal tied to a signing is taken up
+/// only when a staff member set it up: the NCAA charged both of its real NIL
+/// cases on the staff's part (Miami 2023, Florida State 2024) and none on a
+/// collective's deal alone, though nearly every deal of 2021-24 was one. A
+/// booster's money held on a named recruit signing, asked for in a talk with
+/// the head coach, has the staff's part in it.
+pub(crate) fn pursued(a: &Act, today: Date) -> bool {
+    book::rule(a.rule).unenforced_from.is_none_or(|u| today < day(u))
+        && (a.rule != R::NilInducement || a.staff.is_some() || !matches!(a.by, Party::Collective(_)))
 }
 
 /// How often a body takes a lead up, by where it came from (proposed, not
@@ -765,7 +771,7 @@ fn live(a: &Act, today: Date) -> bool {
         && (a.by != Party::You || matches!(a.at, Org::Program(_)))
         && d <= today
         && a.through.unwrap_or(d).year() + HORIZON >= today.year()
-        && pursued(a.rule, today)
+        && pursued(a, today)
 }
 
 /// An act that came out this month: its place in the store, where, and who

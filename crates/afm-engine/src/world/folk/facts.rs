@@ -490,8 +490,10 @@ pub fn class_words(w: &World, i: usize) -> String {
             }
         }
         crate::world::Stage::College => {
-            let k = p.college_seasons;
-            let rs = if p.redshirt_used { "redshirt " } else { "" };
+            // His year in school, one back with a redshirt, as his roster
+            // lists it (`eligibility::class_now`).
+            let (k, rs) = crate::world::eligibility::class_now(w, p);
+            let rs = if rs { "redshirt " } else { "" };
             let c = match k {
                 0 => "freshman",
                 1 => "sophomore",
@@ -520,7 +522,14 @@ pub fn class_words(w: &World, i: usize) -> String {
 pub fn leaving(w: &World, i: usize) -> bool {
     let p = &w.people[i];
     match p.stage {
-        crate::world::Stage::College => p.college_seasons >= 3 && (p.redshirt_used || p.college_seasons >= 4),
+        // No season left once the first season not yet counted is played
+        // (`eligibility::seasons_after_played`, read against the next
+        // season's rules, as the portal and payday read it), however many
+        // years he has sat.
+        crate::world::Stage::College => {
+            use crate::world::eligibility as el;
+            el::seasons_after_played(p, el::division_of(p, &w.programs), el::next_season(w)) == 0
+        }
         crate::world::Stage::Pro => p
             .pro
             .as_ref()

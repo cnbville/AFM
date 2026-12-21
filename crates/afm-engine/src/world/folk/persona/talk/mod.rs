@@ -268,7 +268,7 @@ impl Conversation<'_> {
 
 impl Resolving for Conversation<'_> {
     fn turn(&self, w: &World, room: &Room, reading: &Reading) -> Turn {
-        let mut t = Turn::default();
+        let mut t = Turn { purpose: reading.purpose, ..Turn::default() };
         let Some(him) = across(room) else { return t };
         let mut open =
             store::open(w, self.said.scene).cloned().unwrap_or_else(|| store::Open::new(self.said.scene, room));

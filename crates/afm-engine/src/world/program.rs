@@ -224,6 +224,41 @@ pub struct ProgramSeason {
     /// games stay played, the wins come off the record.
     #[serde(default)]
     pub vacated: u32,
+    /// What its postseason reached (the program's bar, lane PB1): none in
+    /// a file from before it, where only the log kept the games.
+    #[serde(default)]
+    pub post: Post,
+}
+
+/// What a college season's postseason reached (the program's bar, lane
+/// PB1): a bowl or any game past its conference's own (a playoff game
+/// counts), its conference's title game, and the deepest playoff round it
+/// played in, counted in rounds from the title game (0 the title game, 1
+/// the semifinals, 2 the quarterfinals). A bye's round counts once the team
+/// plays the next one. The national title is the season's own flag.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Post {
+    pub bowl: bool,
+    pub title_game: bool,
+    pub playoff: Option<u8>,
+}
+
+impl Post {
+    /// A postseason game of `kind` played, `from_end` rounds from the title
+    /// game for a playoff or title game.
+    pub fn played(&mut self, kind: super::schedule::GameKind, from_end: Option<u8>) {
+        use super::schedule::GameKind as K;
+        match kind {
+            K::Regular => {}
+            K::ConferenceTitle => self.title_game = true,
+            K::Bowl(_) | K::Celebration => self.bowl = true,
+            K::Playoff(_) | K::Title => {
+                self.bowl = true;
+                let r = from_end.unwrap_or(0);
+                self.playoff = Some(self.playoff.map_or(r, |x| x.min(r)));
+            }
+        }
+    }
 }
 
 /// A team's season totals from its engine games.
@@ -273,6 +308,18 @@ impl SeasonTotals {
         self.epa_allowed += opp.epa;
         self.plays_allowed += opp.plays;
     }
+}
+
+/// The interim named after an in-season firing (`Program::fired_interim`):
+/// the man, the season, and the team's wins, losses and expected wins the
+/// day he took the games.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct FiredInterim {
+    pub coach: usize,
+    pub season: i32,
+    pub wins: u32,
+    pub losses: u32,
+    pub expected: f64,
 }
 
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
@@ -364,6 +411,13 @@ pub struct Program {
     /// once a head coach is hired, or for any other interim.
     #[serde(default)]
     pub summer_interim: Option<usize>,
+    /// An in-season firing's interim head coach, with the record the team
+    /// had the day he took over, so the athletic director reads his own
+    /// games when the head search comes due (`staff::interim::ai_review`).
+    /// None once he has decided, once a head coach is hired, or for any
+    /// other interim.
+    #[serde(default)]
+    pub fired_interim: Option<FiredInterim>,
     /// The season the head coach last changed (fired, retired or left).
     pub hc_changed: i32,
     /// Recruiting class scores by signing year (0-100 points, top class 100).
@@ -780,6 +834,7 @@ pub fn program_from_row(id: usize, row: &CollegeRow, season: i32, seed: u32, rng
         ad: None,
         sideline: None,
         summer_interim: None,
+        fired_interim: None,
         hc_changed: i32::MIN,
         class_scores: Vec::new(),
         oc: None,

@@ -135,12 +135,10 @@ pub(super) fn class_in(w: &World, i: usize, fall: i32) -> String {
             ["Sr", "Jr", "So", "Fr"][(p.class_of - fall - 1).clamp(0, 3) as usize].to_string()
         }
         Stage::HighSchool | Stage::PrepSchool | Stage::College => {
-            let y = (fall - p.class_of).clamp(0, 4) as usize;
-            if p.redshirt_used && y > 0 {
-                ["Fr", "RS Fr", "RS So", "RS Jr", "RS Sr"][y].to_string()
-            } else {
-                ["Fr", "So", "Jr", "Sr", "Sr"][y].to_string()
-            }
+            use afm_engine::world::eligibility as el;
+            let (y, rs) = el::college_class(p, fall, el::next_season(w), el::division_of(p, &w.programs));
+            let c = ["Fr", "So", "Jr", "Sr", "Sr"][y as usize];
+            if rs { format!("RS {c}") } else { c.to_string() }
         }
         _ => format!("age {}", p.player.age as i32 + (fall - w.year)),
     }

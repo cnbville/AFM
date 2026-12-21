@@ -73,6 +73,7 @@ fn room() -> (World, u32, u32) {
         division: None,
         points: [0, 0],
         vacated: 0,
+        post: Default::default(),
         share: None,
     });
     let today = w.today;
