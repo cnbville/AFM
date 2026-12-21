@@ -1670,10 +1670,7 @@ pub fn prep_detail(
     let x = parts(&mine, role, camp);
     let n = parts(&pw.neutral, role, camp);
     let r = against(&x, &n, &parts(&pw.neutral, Role::Starter, camp));
-    let years = match st.tier {
-        Tier::High => p.player.age.saturating_sub(14),
-        Tier::College | Tier::Pro => crate::world::eligibility::years_on_team(p, st.frame.season),
-    };
+    let years = crate::world::playbook::years(w, p, st.frame.season);
     (read(&p.player, &r, x.game, x.test, x.days, status, st.tier, st.frame.season, years, key), x, n)
 }
 

@@ -208,14 +208,15 @@ fn build_side(w: &World, t: usize, list: Vec<(usize, bool)>) -> Option<Side> {
     for &(i, starter) in &list {
         let p = &w.people[i];
         let Some(c) = p.pro.as_ref() else { continue };
-        // Seasons in this playbook: with this team, this one counted.
-        let here = c.seasons.iter().filter(|s| s.team == Some(t)).count() as f64;
-        let side = if super::super::systems::offense(p.player.position) { inst.off_known } else { inst.def_known };
+        // Seasons in this playbook (`playbook::years`): with this team,
+        // the years before a new staff's playbook or a new system at what
+        // carried over, this one counted.
+        let here = crate::world::playbook::years(w, p, w.year);
         // Rust (topic 1.2): a player back from a long layoff is off his game
         // until he has a few games in (proposed, not confirmed: up to 10%
         // of what he knows, gone within three games).
         let rust = 1.0 - 0.1 * (1.0 - c.sharpness);
-        let know = clamp(0.82 + 0.05 * here, 0.0, 0.97) * (0.8 + 0.2 * side) * rust;
+        let know = crate::world::playbook::known(here, 1.0, 0.82, 0.05, 0.97) * rust;
         let experience =
             p.college_snaps as f64 / crate::world::season::SEASON_SNAPS as f64 + pro_snaps(p) / NFL_SEASON_SNAPS as f64;
         let mut g = GamePlayer::from_player(&p.player, know, experience);

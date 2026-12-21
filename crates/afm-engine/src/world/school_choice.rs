@@ -238,8 +238,9 @@ pub(crate) fn choose(w: &mut World, start: usize) -> usize {
         let name = w.school_name(to).to_string();
         let resources = w.high_schools[to].resources;
         let private = w.high_schools[to].private;
+        let today = w.today;
         let p = &mut w.people[i];
-        p.hs = to;
+        p.move_school(to, today);
         p.bg.school_resources = resources;
         p.note(if moved {
             format!("{year}: his family moved into {name}'s zone for football; he would have gone to {zone}")
