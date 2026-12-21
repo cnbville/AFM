@@ -1857,7 +1857,7 @@ pub fn film_kind(w: &World, i: usize) -> super::super::Kind {
 
 /// Which snap this is, the same whenever it is watched: its game's label,
 /// the season and the play's number. Never 0 (0 is a look in person).
-fn snap_key(w: &World, s: &Session, snap: &Snap) -> u64 {
+pub(crate) fn snap_key(w: &World, s: &Session, snap: &Snap) -> u64 {
     key_of(w, &s.games, snap)
 }
 
