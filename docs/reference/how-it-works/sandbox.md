@@ -62,7 +62,7 @@ Each switch has a key (saved by name, so a save never fails over one), a label, 
 ## Commands
 
 - `sandbox`: on, the mark, each switch with whether it is lifted, today and the jump's limit (`crates/afm-game/src/lane_core.rs`, `sandbox`).
-- `sandbox_set {on}`, `sandbox_switch {key, on}` (lifting one turns sandbox mode on), `sandbox_jump {until: "YYYY-MM-DD"}` or `{days}`. Both answer with `truth`, whether the truth switch is lifted; `status` carries it too.
+- `sandbox_set {on}`, `sandbox_switch {key, on}` (lifting one turns sandbox mode on), `sandbox_jump {until: "YYYY-MM-DD"}` or `{days}`. Both answer with `truth_switch`, whether the truth switch is lifted; `status` carries it too.
 - `sandbox_truth {ids}`: each player's truth by id (`truth::brief`: `ovr`, `pot`, `at` by position, `a` by attribute key as now, ceiling and limit, `tend` by place), empty while the truth switch is down.
 - `no_fire` and `no_fire_set {on}` still work: they are the no-fire switch.
 

@@ -3242,7 +3242,7 @@ const CORE_MORE = {
     if (on && !(await sure("Turn on sandbox mode?", "It lifts your own limits for testing; the AI and the world keep the real rules. This career is marked as a sandbox career, on its saves too, even after you turn it off.", "Turn it on"))) return;
     try {
       const r = await api("sandbox_set", { on });
-      if (S.status) { S.status.sandbox = r.on; S.status.truth = r.truth; }
+      if (S.status) { S.status.sandbox = r.on; S.status.truth_switch = r.truth_switch; }
       toast(on ? "Sandbox mode on: your limits are lifted." : "Sandbox mode off: the real limits are back.");
       refresh(el);
     } catch (e) { toast(e.message); }
@@ -3255,7 +3255,7 @@ const CORE_MORE = {
     if (on && off && !(await sure("Turn on sandbox mode?", "Lifting a switch turns sandbox mode on. It lifts your own limits for testing; the AI and the world keep the real rules. This career is marked as a sandbox career, on its saves too, even after you turn it off.", "Turn it on"))) return;
     try {
       const r = await api("sandbox_switch", { key: el.dataset.key, on });
-      if (S.status) { S.status.sandbox = r.on; S.status.truth = r.truth; }
+      if (S.status) { S.status.sandbox = r.on; S.status.truth_switch = r.truth_switch; }
       refresh(el);
     } catch (e) { toast(e.message); }
   },
