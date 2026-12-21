@@ -611,11 +611,9 @@ pub(crate) fn reader_key(w: &World) -> u64 {
 pub(crate) fn class_text(w: &World, p: &Person) -> String {
     match p.stage {
         Stage::HighSchool | Stage::PrepSchool => {
-            // The football year turns after the Super Bowl, the school year
-            // in August: until then this year's graduating class are the seniors.
-            let seniors = if w.today < w.dates.hs_school_start { w.year } else { w.year + 1 };
-            let grade = 12 - (p.class_of - seniors).clamp(0, 3);
-            match grade {
+            // The grade moves up the day after his state's last day of
+            // school (`hs_year::seniors`), not with the football year.
+            match afm_engine::world::hs_year::grade(w, p) {
                 12 => "Sr".into(),
                 11 => "Jr".into(),
                 10 => "So".into(),

@@ -14,6 +14,7 @@ Research done on the old Claude account in its last week (from 2026-10-14), so t
 | 8. Scheme sequencing | [sequencing.md](sequencing.md) | Section 12: direction set-ups, play action and the run game, predictability, upsets by spread, coverages, Big Data Bowl terms, the series library | Done 2026-11-24 |
 | 9. The 24-team College Football Playoff (2027 on) | [cfp-24-team.md](cfp-24-team.md) | Calendar, college postseason, conference title games, schedules, money | Done 2026-12-10 (Cain answered both questions; details proposed, not confirmed) |
 | 10. What PFF data could do, and what its terms allow | [pff-brainstorm.md](pff-brainstorm.md) | Every lane stalled for per-man or college charting; the PFF Pro question | Done 2026-12-20 (four questions for Cain) |
+| 11. Real throw speed by age and level, and a velocity-to-rating map for Arm Strength | [throw-speed.md](throw-speed.md) | QB Arm Strength curve (54 elite high school, 76 draft, 79 peak), `game/scrimmage.rs` ball speed | Done 2026-12-21 (curve not too wide; sources thin, nothing for ages 14 to 16; map proposed, not confirmed) |
 
 Each figure is labelled **[published]** (someone else's study or official source, linked), **[computed]** (Claude's arithmetic on raw real data, dataset named, script in `data/real-world/scripts/`) or **[estimated]** (Claude's judgment or model, such as an upper limit). Engine targets and proposals are Claude's reading, not data.
 

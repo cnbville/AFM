@@ -253,6 +253,43 @@ pub fn class_now(w: &super::World, p: &Person) -> (u32, bool) {
     college_class(p, next, next, division_of(p, &w.programs))
 }
 
+/// His depth chart role as a label reads it. From 2026 Division I has no
+/// redshirts (five years to play five): the chart's "redshirt" there is only a
+/// man held off the travel squad, a backup, and every year he is on the
+/// roster counts. A man who really sat (a redshirt kept from the old rules,
+/// a grades sit, a transfer's sit) keeps the word. Only labels read it: the
+/// chart's own role still decides growth and the travel squad.
+pub fn label_role(w: &super::World, p: &Person) -> Option<crate::player::PlayingTime> {
+    use crate::player::PlayingTime;
+    match p.last_role {
+        Some(PlayingTime::Redshirt)
+            if p.stage == Stage::College
+                && !p.redshirt_used
+                && !p.cal.academic_sit
+                && !p.cal.sitting_transfer
+                && !p.cal.transfer_sit
+                && five_in_five(next_season(w), division_of(p, &w.programs)) =>
+        {
+            Some(PlayingTime::Backup)
+        }
+        r => r,
+    }
+}
+
+/// Settles the 2020 season for a college man: it counted for nobody and gave
+/// every clock a year. A camp redshirt of 2020 (the chart's redshirt, set at
+/// fall camp, no grades sit) hadn't used his redshirt either, so the flag
+/// goes back to unused: he can still take it in 2021.
+pub(crate) fn settle_covid_year(p: &mut Person) {
+    let camp_redshirt = p.last_role == Some(crate::player::PlayingTime::Redshirt)
+        && p.redshirt_used
+        && !p.cal.academic_sit
+        && !p.cal.sitting_transfer;
+    if camp_redshirt {
+        p.redshirt_used = false;
+    }
+}
+
 /// Whether he has no college football left after `season` at `division`:
 /// his seasons are used up, or his clock has run out.
 pub fn exhausted_after(p: &Person, division: Division, season: i32) -> bool {
