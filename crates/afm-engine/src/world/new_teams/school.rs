@@ -241,8 +241,9 @@ pub(crate) fn class_day(w: &mut World) -> bool {
             let old = w.high_schools[p.hs].name.clone();
             if u < chance {
                 moved += 1;
+                let today = w.today;
                 let p = &mut w.people[i];
-                p.hs = new;
+                p.move_school(new, today);
                 p.note(format!("{year}: zoned to the new {name}; moved from {old}"));
                 w.note_talent(i);
             } else if chance > 0.0 {

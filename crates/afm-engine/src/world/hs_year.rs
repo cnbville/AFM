@@ -1363,7 +1363,9 @@ pub(crate) fn camp_install(w: &mut World) {
         ),
         None => (1.0, 1.0),
     };
-    (new.off_known, new.def_known) = (off, def);
+    // Each side's change goes in its history, for what each boy knows of
+    // the playbook in the seasons after (`playbook::years`).
+    super::playbook::put(&old.unwrap_or_default(), &mut new, [off, def], season);
     w.plans.hs_install = Some((season, new));
     super::folk::install_meet::installed(w, old.unwrap_or(new), new, call.is_some());
 }
@@ -1407,9 +1409,12 @@ pub(crate) fn squad_team(
             let p = &w.people[i].player;
             let years = p.age.saturating_sub(14) as f64;
             let head = if feeders.is_empty() { 0.0 } else { super::legacy::hs::head_start(w, &feeders, h, i) };
-            let side =
-                stored.map_or(1.0, |s| if super::systems::offense(p.position) { s.off_known } else { s.def_known });
-            let know = clamp(0.72 + 0.04 * years + head, 0.0, 0.9) * (0.8 + 0.2 * side);
+            // His years in this school's playbook (`playbook::years`: since
+            // he came, the years before its head coach or your new system
+            // at what carried over); his years of football are his
+            // experience wherever he played them.
+            let book = super::playbook::years(w, &w.people[i], season);
+            let know = super::playbook::known(book, 0.0, 0.72 + head, 0.04, 0.9);
             let mut g = GamePlayer::from_player(p, know, 0.7 * years);
             (g.mood, g.belief) = season::game_mind(&w.people[i], seat_mind, rel_mind);
             season::bond_mind(w, w.people[i].player.id, w.high_schools[h].coach, &mut g);

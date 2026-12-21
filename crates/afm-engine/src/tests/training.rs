@@ -527,7 +527,8 @@ fn an_average_week_leaves_the_two_deep_prepared() {
         let mut f = Vec::new();
         for (k, p) in players.iter().enumerate() {
             let role = if k % 2 == 0 { Role::Starter } else { Role::Backup };
-            let x = read(p, &pw.r[role as usize], pw.game, pw.test, pw.days, Status::Full, Tier::College, 2024, 2, key);
+            let x =
+                read(p, &pw.r[role as usize], pw.game, pw.test, pw.days, Status::Full, Tier::College, 2024, 2.0, key);
             n[x.word as usize] += 1;
             f.push(game_factor(x.word));
         }
