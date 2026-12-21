@@ -10,7 +10,7 @@ A heavy linebacker's turn in coverage as his body's alone (the heavy Mike hips l
 
 The four-man rush wins late (lane D1: the race up the arc, a rusher on his block hitting the passer as he throws, the hit spoiling the throw) checked over main bc14a96 on 2026-12-11 (with the jam at the line, blocks in space and the fastest receiver deep), before it merged.
 
-Ball speed by Arm Strength on the real throw speed map (`ball_speed`) checked over main 616bd4c on 2026-12-21, before it merged. High school passing depth (the window allows each defender his level's typical break, `typical_break`; a ball reaches its spot, `GRAVITY_YARDS`) checked over main 7214c78 on 2026-12-21, before it merged.
+Ball speed by Arm Strength on the real throw speed map (`ball_speed`) checked over main 616bd4c on 2026-12-21, before it merged. High school passing depth (the window allows each defender his level's typical break, `typical_break`; a ball reaches its spot, `GRAVITY_YARDS`) checked over main d46b7f8 on 2026-12-21, before it merged.
 
 The defender charged with a throw (the heavy Mike lane: the man responsible in the coverage, not the nearest within 4 yards) checked over main 5036657 on 2026-12-20, before it merged.
 

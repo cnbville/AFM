@@ -5905,24 +5905,24 @@ The freak check (`freak_check 10 86-89`, four NFL test leagues of ten seasons wi
 
 ## High school passing depth: the defender's break and a ball that reaches its spot (2026-12-21)
 
-After the ball speed lane, high school passers threw 6.61 yards a pass (MaxPreps 7.85) and completed 59.4% (56.3%) on the high school test league: too many throws, too short. Only 6.1% of targets went 20+ yards (FBS 9.7%, the NFL 10.8%) and go, fade and seam routes drew 2.8% of targets (FBS 5.1%). Counting each read's window against what the passer needs (a throwaway count, seed 7, 2,000 games a level): on a read 15+ yards down the field the window a high school passer saw averaged -3.43 yards (FBS -2.72, the NFL -2.14) and it was open enough for him 5.4% of the time (FBS 12.5%, the NFL 15.2%). Two causes in the window, both fixed where they start (`game/scrimmage.rs`, `window`):
+After the ball speed lane (over main 7214c78), high school passers threw 6.61 yards a pass (MaxPreps 7.85) and completed 59.4% (56.3%) on the high school test league: too many throws, too short. Only 6.1% of targets went 20+ yards (FBS 9.7%, the NFL 10.8%) and go, fade and seam routes drew 2.8% of targets (FBS 5.1%). Counting each read's window against what the passer needs (a throwaway count, seed 7, 2,000 games a level): on a read 15+ yards down the field the window a high school passer saw averaged -3.43 yards (FBS -2.72, the NFL -2.14) and it was open enough for him 5.4% of the time (FBS 12.5%, the NFL 15.2%). Two causes in the window, both fixed where they start (`game/scrimmage.rs`, `window`):
 
 - **The defender's break, read as an NFL man's.** A typical or poorer passer allowed every defender who sees the throw 0.3 s to break on it. That is the NFL's typical defender (0.27 to 0.29 s by `ball_read` at his Play Recognition). A defender really breaks at 0.16 + 0.004 × (100 - Play Recognition) + a tenth of luck, so high school's typical corner, safety and linebacker take 0.45 to 0.46 s and FBS's 0.35 to 0.37. The high school passer saw his windows about a yard tighter than they were. Now he allows each defender his level's typical starter's break at his position (`typical_break`); a better reader still blends in the man's own (`READ_SHARP`).
 - **A ball too slow to get there.** On the throw speed map the typical high school starter's ball is 36.8 mph, 18 yards a second. Thrown at 45 degrees with no air that carries 30 yards at most, but he may throw to a spot 42 yards from him (25 + 0.45 × Arm) and his longest throw is 52 (`longest_throw`), which real varsity passers reach. So the engine flew balls the map's speed can't carry, slowly, and every deep window closed. Now a throw `d` yards from him comes out at least at the speed that reaches it, the square root of gravity times `d` (`ball_speed`, `GRAVITY_YARDS`). Every throw the map's speed carries keeps it: only throws past 30 yards from the passer change in high school, past 49 at FBS and 74 in the NFL. The map is a combine-style best throw on a thin source (`docs/research/throw-speed.md`); this keeps it and makes it consistent with the range the engine already gives the arm. Proposed, not confirmed.
 
-Measured with `match_check` on 4,000 games a level, seed 7, over main 7214c78 on the same games (high school against MaxPreps' 2026 team lines):
+Measured with `match_check` on 4,000 games a level, seed 7, over main d46b7f8 on the same games (high school against MaxPreps' 2026 team lines):
 
 | | high school | FBS | NFL |
 |---|---|---|---|
-| points a team game (real) | 22.68 to 22.86 (26.39) | 25.31 to 25.63 (26.97) | 25.58 to 25.48 (22.51) |
-| completion (real) | 59.4% to 58.7% (56.3%) | 61.6% to 61.4% (60.6%) | 64.9% to 65.0% (64.5%) |
-| yards a pass (real) | 6.61 to 6.72 (7.85) | 7.36 to 7.40 (7.29) | 7.32 to 7.30 (7.05) |
-| air yards a target | 6.49 to 7.13 | 7.82 to 7.98 | 8.46 to 8.43 |
-| targets 20+ yards, their completion | 6.1% at 28.6% to 7.3% at 29.0% | 9.7% at 31.9% to 9.9% at 31.7% | 10.8% at 40.7% to 10.8% at 40.8% |
-| sacks a dropback | 9.1% to 8.4% | 6.5% to 6.3% | 5.6% to 5.6% |
-| winners: yards a pass, completion (real) | 8.02, 64.8% to 8.16, 64.2% (9.93, 63.0%) | | |
-| losers: yards a pass, completion (real) | 5.32, 54.4% to 5.46, 53.8% (6.14, 50.8%) | | |
+| points a team game (real) | 22.76 to 23.19 (26.39) | 25.89 to 26.01 (26.97) | 25.87 to 25.89 (22.51) |
+| completion (real) | 59.1% to 58.3% (56.3%) | 61.3% to 61.2% (60.6%) | 65.0% to 65.1% (64.5%) |
+| yards a pass (real) | 6.65 to 6.75 (7.85) | 7.40 to 7.43 (7.29) | 7.38 to 7.38 (7.05) |
+| air yards a target | 6.42 to 7.06 | 7.73 to 7.91 | 8.35 to 8.32 |
+| targets 20+ yards, their completion | 5.8% at 29.3% to 7.1% at 29.5% | 9.4% at 31.1% to 9.7% at 31.3% | 10.6% at 40.3% to 10.6% at 40.4% |
+| sacks a dropback | 8.2% to 7.7% | 5.7% to 5.6% | 5.2% to 5.3% |
+| winners: yards a pass, completion (real) | 8.10, 64.7% to 8.15, 63.8% (9.93, 63.0%) | | |
+| losers: yards a pass, completion (real) | 5.36, 54.1% to 5.50, 53.4% (6.14, 50.8%) | | |
 
-Each fix alone in high school: the break 6.69 yards a pass and 59.1%, the ball 6.70 and 58.8%. A ball 7 mph faster on every throw (a throwaway arm) gave 7.04 and 57.9%: the map's speed on the short and middle throws is the biggest part of what is left in the window, and it rests on the research's thin high school source.
+Each fix alone in high school, over main 7214c78 (6.61 and 59.4% before): the break 6.69 yards a pass and 59.1%, the ball 6.70 and 58.8%. A ball 7 mph faster on every throw (a throwaway arm) gave 7.04 and 57.9%: the map's speed on the short and middle throws is the biggest part of what is left in the window, and it rests on the research's thin high school source.
 
-**What is left.** High school throws still come up 1.1 yards a pass short, and the short yards aren't only the passing: runs gain 4.94 a carry with sacks in (MaxPreps 5.99) and the game 0.44 points a play (0.58), while the winners score their margin by running 53 plays a game (real 46), not on 8.3 yards a play (engine 6.8). Not traced here (the stop rule): the long-play wall the college and pro runs share, a test league whose high school starters are drawn at 42 ± 4.5 overall when the player model's high school seniors run 32 to 49 and its five-stars 63, and high school defenses playing two-high zone on 51% of dropbacks (FBS 42%), since a high school coordinator reads too little to lean off his family's base mix.
+**What is left.** High school throws still come up 1.1 yards a pass short, and the short yards aren't only the passing: runs gain 4.98 a carry with sacks in (MaxPreps 5.99) and the game 0.45 points a play (0.58), while the winners score their margin by running 54 plays a game (real 46), not on 8.3 yards a play (engine 6.9). Not traced here (the stop rule): the long-play wall the college and pro runs share, a test league whose high school starters are drawn at 42 ± 4.5 overall when the player model's high school seniors run 32 to 49 and its five-stars 63, and high school defenses playing two-high zone on 51% of dropbacks (FBS 42%), since a high school coordinator reads too little to lean off his family's base mix.
