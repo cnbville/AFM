@@ -4087,17 +4087,6 @@ fn db_blitzer(sim: &mut Sim, s: &Snap, off_n: usize, slots: &[Option<DSlot>]) ->
     sim.rng.weighted(&[(DSlot::NCB, w_n), (DSlot::SS, w_s)])
 }
 
-/// The seconds a linebacker's weight adds to his turn in coverage over his
-/// level's typical linebacker (L2, bug 307); nothing for anyone else.
-fn lb_hips(sim: &Sim, d: usize) -> f64 {
-    let g = sim.player(d);
-    if g.position != crate::positions::Position::LB {
-        return 0.0;
-    }
-    let typ = super::synthetic::typical_body(sim.level, g.position).1;
-    clamp(0.1 * (g.weight - typ) / 10.0, -0.1, 0.15)
-}
-
 /// The flaws and tools in a man-to-man rep by the route's shape
 /// (individual practice), as points on the receiver's route running and
 /// the defender's man coverage: rounds his breaks on outs and comebacks,
@@ -4229,9 +4218,13 @@ fn man_job(sim: &Sim, d: usize, r: usize) -> Job {
         f64::NEG_INFINITY,
         0.75,
     );
-    // A heavy linebacker turns his hips late (L2, bug 307): real ones
-    // allow 0.9 pts more catches per 10 lb at the same draft slot.
-    let lag = lag + lb_hips(sim, d);
+    // His weight is not on his read: a heavier man turns and runs later
+    // through his body alone (`grip`, `cut` and the brake, fit to the
+    // combine's 3-cone and shuttle by weight), as every coverage man does.
+    // A linebacker's weight used to add a tenth of a second here every
+    // 10 lb as well (L2, bug 307), so a heavier Mike paid twice: 0.11
+    // points a game per 10 lb like for like, real 0.01 (the heavy Mike
+    // hips lane, `docs/match-engine.md`).
     let cushion = (da.pos.x - ra.pos.x).max(0.5);
     Job::Man { target: r, cushion, lag }
 }
@@ -8861,6 +8854,26 @@ const FINISH_MARK: f64 = 60.0;
 const FINISH_OWN: f64 = 0.5;
 const BEND_REACH: f64 = 0.2;
 const ARM_REACH: f64 = 0.18;
+/// The share of his reach a man through his block has: a rusher still on
+/// his block sacks the passer once he is past the blocker's shoulder
+/// (`THROUGH_W` of the rep's way to the shed), and only
+/// as far as he has won the rep: his reach (the base 1.2 yards, his finish
+/// and an edge's arm stab) grows from nothing there to all of it at the
+/// shed (`through_reach`), the blocker's hands still on him taking the
+/// rest. He had all of it from the threshold on, which mattered little
+/// while a won rep went at the passer at the pocket's give from 4 yards
+/// away (12% of edges' sacks came through a block, 2026-11-25). The race up
+/// the arc (lane D1) carries a winning pair to the passer's shoulder, so by
+/// 2026-12-20 39% of edges' sacks came through a block (48% of the 15 best
+/// rushers', 64% of edges over 295 lb, half of those on the long-armed
+/// stab), and the best rushers ran far up the sack ladder (NFL test league,
+/// the best season a year 37.6, real 19.4). With the reach by the rep 11%
+/// come through a block (`THROUGH_W` is the throwaway's read of the same
+/// threshold). Proposed, not confirmed.
+fn through_reach(w: f64) -> f64 {
+    clamp((w - THROUGH_W) / (1.0 - THROUGH_W), 0.0, 1.0)
+}
+
 /// How far from the quarterback a second rusher, free or winning his
 /// block, shares the sack, in yards (bug 358). Real 10.8% of NFL sacks
 /// are shared (PFR 2018-25); 2.25 gives 10.8% on seeds 86-95, and the
@@ -8994,12 +9007,15 @@ fn sack_check(sim: &mut Sim, qb: usize, ps: &mut Pass, los: f64) {
         clamp(BEND_REACH * (a.a(Attr::Flexibility) - typ) / 10.0, -0.3, 0.6)
     };
     let arm_reach = |d: usize| edge_arm_reach(sim, d);
-    // (Within his reach on the square, `sq_lt`: the same answer for any
-    // reach.)
+    // A man through his block reaches only as far as he has won it
+    // (`THROUGH_W`, `through_reach`). (Within his reach on the square,
+    // `sq_lt`: the same answer for any reach.)
     let through = |d: usize| {
         let a = &sim.agents[d];
-        a.engaged.is_some_and(|k| sim.eng[k].pass && sim.eng[k].w > THROUGH_W)
-            && sq_lt(a.pos.dist_sq(me), 1.2 + arm_reach(d) + finish(d))
+        a.engaged.is_some_and(|k| {
+            let e = &sim.eng[k];
+            e.pass && e.w > THROUGH_W && sq_lt(a.pos.dist_sq(me), through_reach(e.w) * (1.2 + arm_reach(d) + finish(d)))
+        })
     };
     let qv = sim.agents[qb].vel;
     // Closest approach over the last tick, as with tackles. It is worked
@@ -10026,8 +10042,7 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
                 let pr_s = 0.6 * ts(Attr::ZoneCoverage) + 0.4 * ts(Attr::PlayRecognition);
                 // The route runner's stem and break against his read
                 // (`zone_stem`): a better one hides the break longer.
-                let lag = clamp(0.3 - 0.004 * (pr_s - 60.0) - ZONE_LAG * (pr - pr_s) + zone_stem(sim, i, r), 0.05, 0.6)
-                    + lb_hips(sim, i);
+                let lag = clamp(0.3 - 0.004 * (pr_s - 60.0) - ZONE_LAG * (pr - pr_s) + zone_stem(sim, i, r), 0.05, 0.6);
                 let n = trail.ticks;
                 let k = ((lag / DT).round() as usize).min(n.saturating_sub(1));
                 let (rp, rv) = if n > 0 { trail.at(n - 1 - k, r) } else { (sim.agents[r].pos, sim.agents[r].vel) };

@@ -1051,11 +1051,15 @@ pub(crate) fn college_camp_mood(w: &mut World, roles: &[(usize, PlayingTime)]) {
         let motivation = coach.map_or(10.0, |c| w.coaches[c].ability().motivation);
         let room = w.programs[k].team_mood as f64;
         let mut colds = std::collections::HashMap::new();
+        let next = super::eligibility::next_season(w);
         for &i in &roster {
             let Some(&role) = role_of.get(&i) else { continue };
             let (close, cold) = bond_parts(w, &roster, coach, i, &mut colds);
             let p = &w.people[i];
-            let first = p.college_seasons == 0;
+            // A first-year man under four stars knows he is earning his
+            // place: his first year in school, not his seasons played, so a
+            // redshirt or a man who sat as a transfer expects his role.
+            let first = super::eligibility::school_year(p, next) <= 1;
             let exp =
                 expected(self_view(p), bars[p.player.position.index()]) - if first && p.stars < 4 { 0.3 } else { 0.0 };
             let amb = p.player.personality.traits.z(Trait::Ambition);
