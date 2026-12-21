@@ -4516,16 +4516,21 @@ pub(crate) fn race_ready(w: &World, j: usize, id: u32) -> bool {
 
 /// Whether a yes from each recruit holding your offer has a place in the
 /// class signing next, by player id: the board's "Past the class", and the
-/// rule your staff's daily commitments keep (Cain 2026-12-01, the sanity
-/// check's class places). The class's places still open
-/// (`counts::places_left`: your staff's plan less the commitments you
-/// hold, on your board or not) go to your open offers down your board's
-/// order, in the class and at his position; a recruit past them waits for
-/// a place (one above him signs elsewhere, you pull an offer above him or
-/// move him up your board), and his offer stands. A commitment you hold
-/// keeps his place. One committed elsewhere who would flip needs a place
-/// as an open one does, and holds none for those below him. Recruits of
-/// another class, the signed and the gone are not in it.
+/// rule your staff's daily commitments keep (Cain 2026-12-01: your staff
+/// stop taking commitments once the class is full). A place is taken by a
+/// commitment, never by an offer: the class's places still open
+/// (`counts::places_left`: your staff's plan less the commitments you hold,
+/// on your board or not) take the first yeses, in the class and at his
+/// position, as every AI staff's do (`recruiting`, "the first to say yes
+/// take them"). More offers out than places is how recruiting works. A
+/// recruit has no place when the class is full of commitments or his
+/// position is (`no_place`); his yes waits until a place opens (a
+/// commitment you hold leaves, you pull one's offer, or your staff's
+/// estimate moves as men decide to leave), and his offer stands. When
+/// several say yes on one morning, your board's order decides who takes the
+/// last places (`board_bar`). A commitment you hold keeps his place. One
+/// committed elsewhere who would flip needs a place as an open one does.
+/// Recruits of another class, the signed and the gone are not in it.
 pub fn class_room(w: &World, j: usize) -> HashMap<u32, bool> {
     let left = crate::world::counts::places_left(w, j);
     let live: Vec<u32> = w
@@ -4538,30 +4543,72 @@ pub fn class_room(w: &World, j: usize) -> HashMap<u32, bool> {
         .collect();
     let at = super::indices(w, &live);
     let mut room = HashMap::new();
-    let mut above = 0usize;
-    let mut above_at = [0usize; crate::positions::POSITION_COUNT];
     for id in live {
         let Some(&i) = at.get(&id) else { continue };
         let p = &w.people[i];
         if p.class_of != left.year {
             continue;
         }
-        let k = p.player.position.index();
         match standing(p, j) {
             Standing::CommittedHere => {
                 room.insert(id, true);
             }
-            s @ (Standing::Open | Standing::CommittedElsewhere) => {
-                room.insert(id, above < left.open && above_at[k] < left.at[k]);
-                if s == Standing::Open {
-                    above += 1;
-                    above_at[k] += 1;
-                }
+            Standing::Open | Standing::CommittedElsewhere => {
+                room.insert(id, no_place(&left, p.player.position).is_none());
             }
             _ => {}
         }
     }
     room
+}
+
+/// Why a yes has no place in the class signing next (`class_room`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NoPlace {
+    /// The commitments you hold fill the class's places.
+    Class,
+    /// The class has places, but the commitments you hold at his position
+    /// fill your staff's plan there.
+    Position,
+}
+
+impl NoPlace {
+    /// The board's key for the pill.
+    pub fn key(self) -> &'static str {
+        match self {
+            NoPlace::Class => "class",
+            NoPlace::Position => "position",
+        }
+    }
+
+    /// Your staff's words for a yes that waits.
+    pub fn words(self, pos: Position) -> String {
+        match self {
+            NoPlace::Class => "your class has no place for him yet: the commitments you hold fill it".to_string(),
+            NoPlace::Position => format!(
+                "your class has no place for him yet at {}: the commitments you hold there fill your staff's plan at the position",
+                pos.name()
+            ),
+        }
+    }
+}
+
+/// Whether a yes at `pos` has a place among the places left (`class_room`).
+pub fn no_place(left: &crate::world::counts::PlacesLeft, pos: Position) -> Option<NoPlace> {
+    if left.open == 0 {
+        Some(NoPlace::Class)
+    } else if left.at[pos.index()] == 0 {
+        Some(NoPlace::Position)
+    } else {
+        None
+    }
+}
+
+/// Why a recruit holding your offer has no place in the class today, or
+/// None when he has one (`class_room`).
+pub fn no_place_for(w: &World, j: usize, id: u32) -> Option<NoPlace> {
+    let i = super::index_of(w, id)?;
+    no_place(&crate::world::counts::places_left(w, j), w.people[i].player.position)
 }
 
 /// What program `j` means to a recruit today, in `race`'s units (your own
@@ -5078,13 +5125,13 @@ mod tests {
         assert!(short_of_line(&w, j, i).is_some());
     }
 
-    /// Class places (Cain 2026-12-01, the sanity check's O4): your open
-    /// offers take the class's places left (`counts::places_left`) down
-    /// your board's order, in the class and at his spot. A recruit past
-    /// them would say yes, but the board reads "Past the class" and
-    /// neither your offer nor the morning's check takes his commitment;
-    /// when a place opens (you pull a commitment's offer), the first past
-    /// it commits the next morning.
+    /// Class places (Cain 2026-12-01, the sanity check's O4): the first
+    /// yeses take the class's places left (`counts::places_left`), in the
+    /// class and at his spot; an offer holds none. Once the commitments
+    /// fill his spot, a recruit who would say yes reads "full at his
+    /// position" and neither your offer nor the morning's check takes his
+    /// commitment; when a place opens (you pull a commitment's offer), the
+    /// first in your board's order commits the next morning.
     #[test]
     fn a_yes_waits_for_a_place_in_the_class() {
         let (mut w, j) = world(true);
@@ -5138,6 +5185,62 @@ mod tests {
         board_bar(&mut w, j);
         assert!(here(&w, men[room]), "a place opened for him");
         assert!(!here(&w, men[room + 1]));
+    }
+
+    /// "Past the class" with places left (Cain 2026-12-21: "how can i be
+    /// getting Past the class notifications while simultanouisly having 13
+    /// places left?"): an offer holds no place. With more offers out than
+    /// places and no commitment yet, every one of them has a place for his
+    /// yes, as at every AI school; only commitments fill the class.
+    #[test]
+    fn offers_out_hold_no_places() {
+        let (mut w, j) = world(true);
+        w.front_office.fill_board = false;
+        let class = rec::next_class(&w);
+        let left = crate::world::counts::places_left(&w, j);
+        let pos = Position::ALL.into_iter().filter(|p| !p.is_specialist()).max_by_key(|p| left.at[p.index()]).unwrap();
+        assert!(left.at[pos.index()] >= 1 && left.open >= 1, "a place to fill at {pos:?}: {left:?}");
+        let many = left.open.max(left.at[pos.index()]) + 3;
+        let men: Vec<usize> = (0..w.people.len())
+            .filter(|&i| {
+                let p = &w.people[i];
+                p.stage == Stage::HighSchool && p.class_of == class && p.cal.commit.is_none() && p.cal.signed.is_none()
+            })
+            .take(many)
+            .collect();
+        assert_eq!(men.len(), many);
+        let today = w.today;
+        for &i in &men {
+            w.people[i].player.position = pos;
+            let id = w.people[i].player.id;
+            w.front_office.college.board.push(Target {
+                id,
+                added: today,
+                by: Source::Inherited,
+                offered: Some(today),
+                pulled: None,
+                priority: false,
+                nil: None,
+                nil_coll: None,
+                years: 0,
+                why: None,
+                seen: Standing::Open,
+            });
+        }
+        let fits = class_room(&w, j);
+        for &i in &men {
+            let id = w.people[i].player.id;
+            assert_eq!(fits.get(&id), Some(&true), "an offer above him holds no place");
+            assert_eq!(no_place_for(&w, j, id), None);
+        }
+        // The words a full class and a full position give.
+        let full = crate::world::counts::PlacesLeft { open: 0, ..left };
+        assert_eq!(no_place(&full, pos), Some(NoPlace::Class));
+        let mut at = left.at;
+        at[pos.index()] = 0;
+        let spot = crate::world::counts::PlacesLeft { at, ..left };
+        assert_eq!(no_place(&spot, pos), Some(NoPlace::Position));
+        assert!(NoPlace::Position.words(pos).contains(pos.name()));
     }
 
     #[test]
