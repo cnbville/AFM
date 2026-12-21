@@ -407,6 +407,7 @@ fn file(w: &mut World, a: &Approach) -> Option<u32> {
     };
     s.a = a.about as u64;
     s.stops = true;
+    s.his_ask = true;
     s.who = vec![Who::Player(a.about)];
     Some(scene::add(w, s))
 }
