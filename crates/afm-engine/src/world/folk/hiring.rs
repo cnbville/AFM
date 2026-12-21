@@ -1339,10 +1339,15 @@ pub fn talk_words(w: &World, c: usize) -> Option<String> {
         return None;
     }
     let money = crate::numbers::money_said;
-    let mut v = vec![format!("He asked about {}", money(t.ask))];
-    if let Some(n) = t.named {
-        v.push(format!("he'd come for {}", money(n)));
-    }
+    // The one number the talk itself says (`number`): once he has named a
+    // salary, that one, else where his haggling opens, which counts what
+    // moving his family costs him. A closed talk keeps what he named.
+    let (n, named) = match t.named {
+        Some(n) => (n, true),
+        None => number(w, c, super::staffing::role_from(t.role)),
+    };
+    let mut v =
+        vec![if named { format!("He'd come for {}", money(n)) } else { format!("He asked about {}", money(n)) }];
     if let Some(n) = t.need {
         v.push(format!("your next offer has to reach about {}", money(n)));
     }
