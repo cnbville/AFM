@@ -2089,6 +2089,12 @@ fn cues_of(me: u32, pos: Position, role: Role, r: &PlayRecord, c: Ctx) -> Vec<At
             if r.complete || r.tackled_by().contains(&me) {
                 v.push(Pursuit);
             }
+            // A block he took on after the catch: his start, the stack and
+            // shed and its moves (`engage`, `shed_power`).
+            if c.engaged {
+                v.extend([Anticipation, BlockShedding, Anchor, FinesseRush, PowerRush]);
+                v.extend(body);
+            }
             if motor {
                 v.push(Motor);
             }
