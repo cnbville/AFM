@@ -31,15 +31,22 @@ fn to_game_morning(g: &mut Game) {
 }
 
 /// Continue to your kickoff (the six-part day: the sections before it are
-/// game morning, and the game plays in its kickoff's section).
+/// game morning, and the game plays in its kickoff's section). Each press
+/// stops at the day's next section or at a meeting that rings before it,
+/// so how many presses it takes is the day's own; the kickoff must come
+/// without the day playing on past your game.
 fn to_kickoff(g: &mut Game) {
-    for _ in 0..8 {
-        if ok(g, "gameday_now", json!({}))["at_kick"] == json!(true) {
+    let mut stops = Vec::new();
+    for _ in 0..40 {
+        let now = ok(g, "gameday_now", json!({}));
+        if now["at_kick"] == json!(true) {
             return;
         }
-        ok(g, "continue", json!({ "staff": true }));
+        assert_eq!(now["today"], true, "the day played on past the kickoff: {stops:#?}");
+        let c = ok(g, "continue", json!({ "staff": true }));
+        stops.push(format!("{} | {} | {}", c["card"]["stop"], c["card"]["now"], c["card"]["here"]["place"]));
     }
-    panic!("never reached the kickoff");
+    panic!("never reached the kickoff: {stops:#?}");
 }
 
 /// What the morning builds is what the day plays.
@@ -83,6 +90,27 @@ fn check_morning_after(g: &mut Game, score: &[i64], ran: &str) -> Value {
             })
             .map(|s| format!("{} {} {} | {} | {} | {}", s["q"], s["clock"], s["dd"], s["text"], s["call"], s["why"]))
             .collect()
+    };
+    // A game you called snap by snap is yours, but for a fake punt or
+    // field goal: the staff runs the kicking game (your plan leaves fakes
+    // to it, `Game::fake_punt`'s rule 0), and the unit lined up against a
+    // fake plays it with no call of yours. Every other snap of the
+    // staff's is a miss.
+    let ran = if ran == "you" {
+        let fakes = page["snaps"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|s| {
+                let bit = if s["team"].as_u64() == Some(mine as u64) { 1 } else { 2 };
+                s["yours"].as_u64().unwrap_or(0) & bit == 0
+            })
+            .filter(|s| s["why"].as_str().is_some_and(|w| w.starts_with("a fake ")))
+            .count() as u64;
+        assert_eq!(x["calls"]["staff"]["snaps"].as_u64(), Some(fakes), "{}: {:#?}", x["calls"], staff_snaps());
+        if fakes > 0 { "both" } else { "you" }
+    } else {
+        ran
     };
     assert_eq!(x["ran"], ran, "{}: {:#?}", x["calls"], staff_snaps());
     assert_eq!(x["calls"], page["calls"], "your calls as the game page counts them");

@@ -269,7 +269,7 @@ fn sandbox(w: &World) -> Value {
         "on": b.is_some_and(|b| b.on),
         "since": b.and_then(|b| b.since).map(crate::views::date_text),
         "switches": switches,
-        "truth": w.truth_on(),
+        "truth_switch": w.truth_on(),
         "today": w.today.to_string(),
         "jump_max": JUMP_MAX,
     })

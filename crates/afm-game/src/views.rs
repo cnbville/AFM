@@ -896,7 +896,7 @@ pub fn status(w: &World) -> Value {
         "editor": w.editor_on(),
         // The truth switch is lifted: screens carry the truth beside every
         // read, and the player page's Truth switch shows it (`truth.rs`).
-        "truth": w.truth_on(),
+        "truth_switch": w.truth_on(),
         "seat": crate::lane_frontoffice::setup::seat_json(w),
         "next": next,
         // What needs you (the open-decisions list): the pinned row under
