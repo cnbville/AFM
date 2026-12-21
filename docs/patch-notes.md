@@ -8,8 +8,11 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
-## 0.2.1139 (21 Dec, shipped): bring receiver separation from speed to real (PR #1315), stop a player's build tilting his skills inside his position (PR #1284), tape: a cover man's block after the catch shows his shed and body (PR #1319), and 5 more
-**TLDR:** 8 changes ship together. Fast receivers no longer get free room on every short route, so speed wins where it really does: deep, and against a defense that has to respect it. A player's size no longer quietly decides his technique. Heavy and light players at the same position now come out with the same kind of skills. Plus 6 more below.
+## 0.2.1139 (21 Dec, shipped): let thin college programs play their games in small worlds (PR #1312)
+**TLDR:** Let thin college programs play their games in small worlds
+
+## 0.2.1138 (21 Dec, shipped): bring receiver separation from speed to real (PR #1315), stop a player's build tilting his skills inside his position (PR #1284), tape: a cover man's block after the catch shows his shed and body (PR #1319), and 4 more
+**TLDR:** 7 changes ship together. Fast receivers no longer get free room on every short route, so speed wins where it really does: deep, and against a defense that has to respect it. A player's size no longer quietly decides his technique. Heavy and light players at the same position now come out with the same kind of skills. Plus 5 more below.
 - Bring receiver separation from speed to real (PR #1315): Fast receivers no longer get free room on every short route, so speed wins where it really does: deep, and against a defense that has to respect it.
 - Corners no longer back off a known burner on every snap; defenses answer him with safeties, the shell and the travelling corner. (PR #1315)
 - A fast receiver's short routes against man come open about as often as anyone's. (PR #1315)
@@ -39,7 +42,6 @@ The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-wri
 - An academy can only offer a boy who has applied, with a nomination and a medical exam. (PR #1273)
 - Recruits weigh the academy years themselves (plebe summer, the regimen, the academic load), not just the service after. (PR #1273)
 - Some cadets leave after plebe year, as real ones do. (PR #1273)
-- Let thin college programs play their games in small worlds (PR #1312): no summary in the PR
 - Value tables measured again: FBS, FCS, NFL, HS on engine a0dfa62 [skip ci]
 - Look at: a burner's targets and separation by depth on his player page against a man-heavy defense. (PR #1315) a recruiting class's heavy and light edge rushers and tight ends, and their skills side by side. (PR #1284) the film of a corner on a screen or a catch in front of him. (PR #1319)
 

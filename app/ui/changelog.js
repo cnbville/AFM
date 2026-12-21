@@ -17,7 +17,7 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
-    v: "0.2.1139", date: "21 Dec", title: "Bring the academies' recruiting classes to real and 6 more",
+    v: "0.2.1138", date: "21 Dec", title: "Bring the academies' recruiting classes to real and 6 more",
     notes: [
       "Fast receivers no longer get free room on every short route, so speed wins where it really does: deep, and against a defense that has to respect it.",
       "Corners no longer back off a known burner on every snap; defenses answer him with safeties, the shell and the travelling corner.",
