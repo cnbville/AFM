@@ -67,5 +67,26 @@ League: `match_check nfl 4000`, seed 1. The man coverages went from above real t
 
 - **A corner's speed still pays about 0.32 a game for 0.1 s, real at most 0.04.** His own targets still fall 0.2 a game with 0.2 s of speed, where real faster corners are thrown at as often. The man defender's chase reads his speed against the receiver's on every route, and the receiver's separation by speed is four times real (0.17 yards for 0.1 s against 0.04), so the same mirror overpays both men.
 - **Receivers are about a yard more open than real** (3.9 yards at the catch, Next Gen Stats 2.9).
-- **The two-high answer to a burner** is about two and a half times real's: 1.3 fewer two-high calls a game when the corner is 0.2 s faster, where real offenses with a receiver 0.2 s faster see about 0.5 more (0.7 percentage points of about 35 dropbacks for 0.1 s). A rough read: the engine's moves the corner, real's the receiver.
+- **The two-high answer to a burner** was about two and a half times real's: 1.3 fewer two-high calls a game when the corner is 0.2 s faster, where real offenses with a receiver 0.2 s faster see about 0.5 more (0.7 percentage points of about 35 dropbacks for 0.1 s). Sized on real on 2026-12-21 (below, "The two-high lean, sized on real").
 - **League passing fell** to 204.9 yards a team game (real 218.6) once the travelling defense lined up right.
+
+## The two-high lean, sized on real (2026-12-21)
+
+Thread "Stop defenses over-rotating against burners", over main 970d959.
+
+**Cause.** The whole answer comes from one lean in the coverage call: two-high shells × (1 + 0.8 × fear), where fear rises from 0 when the fastest receiver is 2 points of deep speed past the corners to 1 at 10 (`make_plan`). The 0.8 was a guess ("as teams played Tyreek Hill's Dolphins"), never sized on charting. With the lean off, the corner twin moves two-high by +0.08 a game (z 0.6) and man coverage by -0.05: nothing else in the call reads his speed.
+
+**Fix.** `calling::SHELL_FEAR` = 0.3, the same lean at real's size. The shape stays: only a receiver clearly faster than the corners draws it, as in real, where the 4.2-4.33 receivers see 42.3% two-high and the rest 38.8% to 40.3%.
+
+Twin games on the NFL typical team, seed 161, Speed and Acceleration ±8 (0.2 s), two-high calls a game:
+
+| Who is faster | 0.8 | 0.3 | Real |
+| --- | --- | --- | --- |
+| His X receiver, two-high against him (3,000 pairs) | +1.37 (2.0 points a 0.1 s) | +0.48 (0.70) | 0.7 (95% -0.15 to +1.5) |
+| His first corner, two-high by his defense (0.8: 3,000; 0.3: 6,000) | -1.25 (1.73) | -0.45 (0.62) | about 0.7 the other way |
+
+Percentage points of dropbacks in brackets. The corner twin's points allowed for 0.2 s: -0.82 with 0.8 (3,000 pairs, se 0.21), -0.71 with 0.3 (6,000, se 0.14), -0.46 with the lean off (3,000). The bigger lean played the slow corner's defense into shells that cost it points, so a little of the corner's price was this lean; most of it is the chase above.
+
+League, `match_check`, seed 1 (NFL 4,000 games, FBS 2,000): NFL points 24.85 to 24.59, pass yards 214.8 to 212.7, two-high 48.8% to 47.4% of dropbacks; FBS points 25.40 to 25.31, two-high 47.8% to 45.9%.
+
+**Left.** The league's two-high share sits above real at every lean: 47.4% of NFL dropbacks, where FTN charts 39.9% (2023-25) and the 2025 mix 43.1% (Cover 2 22.9%, Cover 4 10.1%, Cover 6 5.4%, 2-man 4.7%, `engine_targets.json`). That comes from the coordinators' own shell mixes and the situation's leans, not from the burner.
