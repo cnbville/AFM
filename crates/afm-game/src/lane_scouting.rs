@@ -305,15 +305,12 @@ fn team_ref_of(w: &World, p: &Person) -> Option<TeamRef> {
 
 fn class_words(w: &World, p: &Person) -> String {
     match p.stage {
-        Stage::HighSchool | Stage::PrepSchool => {
-            let left = p.class_of - w.dates.season;
-            match left {
-                ..=1 => "Senior".into(),
-                2 => "Junior".into(),
-                3 => "Sophomore".into(),
-                _ => "Freshman".into(),
-            }
-        }
+        Stage::HighSchool | Stage::PrepSchool => match afm_engine::world::hs_year::grade(w, p) {
+            12 => "Senior".into(),
+            11 => "Junior".into(),
+            10 => "Sophomore".into(),
+            _ => "Freshman".into(),
+        },
         Stage::College => {
             let (n, rs) = afm_engine::world::eligibility::class_now(w, p);
             let y = ["Freshman", "Sophomore", "Junior", "Senior", "Fifth-year"][n as usize];
