@@ -162,7 +162,7 @@ fn main() {
         }
     }
     let mut v: Vec<_> = by_role.into_iter().collect();
-    v.sort_by_key(|x| std::cmp::Reverse(x.1));
+    v.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
     let shares: Vec<String> =
         v.iter().map(|(k, n)| format!("{k} {:.1}%", 100.0 * *n as f64 / fbs_all.max(1) as f64)).collect();
     println!("FBS entrants by role ({fbs_all}): {}", shares.join(", "));
@@ -272,7 +272,7 @@ fn main() {
         }
         println!("mean after your hire: {:.1}", total as f64 / pick.len().max(1) as f64);
         let mut v: Vec<_> = whys.into_iter().collect();
-        v.sort_by_key(|x| std::cmp::Reverse(x.1));
+        v.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
         println!("reasons by role: {v:?}");
         println!(
             "young starters who left: {} of {} ({:.1}%)",

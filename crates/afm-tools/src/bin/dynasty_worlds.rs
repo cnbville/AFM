@@ -50,7 +50,7 @@ fn main() {
         *total.entry(*p).or_default() += 1;
     }
     let mut t: Vec<(usize, u32)> = total.into_iter().collect();
-    t.sort_by_key(|b| std::cmp::Reverse(b.1));
+    t.sort_by_key(|b| (std::cmp::Reverse(b.1), b.0));
     println!(
         "\nTitles: {}",
         t.iter().map(|(p, n)| format!("{} {n}", w.programs[*p].real_name)).collect::<Vec<_>>().join(", ")
@@ -65,7 +65,7 @@ fn main() {
         for p in &win {
             *c.entry(*p).or_default() += 1;
         }
-        let (p, n) = c.iter().max_by_key(|x| x.1).map(|(p, n)| (*p, *n)).unwrap();
+        let (p, n) = c.iter().max_by_key(|x| (*x.1, std::cmp::Reverse(*x.0))).map(|(p, n)| (*p, *n)).unwrap();
         if n > most.0 {
             most = (n, w.programs[p].real_name.clone(), s);
         }

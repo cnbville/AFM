@@ -6376,7 +6376,7 @@ fn qb_runs_read(
     }
     println!("{line}");
     let mut cs: Vec<(&&str, &[f64; 4])> = calls.iter().collect();
-    cs.sort_by(|a, b| b.1[0].total_cmp(&a.1[0]));
+    cs.sort_by(|a, b| b.1[0].total_cmp(&a.1[0]).then(a.0.cmp(b.0)));
     let mut line = String::from(
         "  the run calls a team game (the quarterback's share of the carries, his yards a carry; everyone's yards a carry)",
     );
@@ -6745,7 +6745,7 @@ fn blitz_read(
     }
     if !free_names.is_empty() {
         let mut v: Vec<(String, [u32; 3])> = free_names.into_iter().collect();
-        v.sort_by(|a, b| b.1[1].cmp(&a.1[1]));
+        v.sort_by(|a, b| b.1[1].cmp(&a.1[1]).then(a.0.cmp(&b.0)));
         println!(
             "  blitzers nobody had, by the rush call and the offense's call: blitzers | free | his sacks when free"
         );
@@ -6879,7 +6879,7 @@ fn blitz_read(
     );
     if !edge_names.is_empty() {
         let mut v: Vec<(&String, &u32)> = edge_names.iter().collect();
-        v.sort_by(|a, b| b.1.cmp(a.1));
+        v.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
         for (name, n) in v.iter().take(40) {
             println!("    {n:6} {name}");
         }
@@ -11920,7 +11920,7 @@ fn doubles_read(
     for (w, key) in [(0usize, "edges"), (1, "interior")] {
         let mut v: Vec<(&(usize, u32), &Cell)> =
             men.iter().filter(|(k, c)| c.n >= min && who[k.0].get(&k.1).is_some_and(|x| x.0 == w)).collect();
-        v.sort_by(|a, b| (b.1.dbl / b.1.n).total_cmp(&(a.1.dbl / a.1.n)));
+        v.sort_by(|a, b| (b.1.dbl / b.1.n).total_cmp(&(a.1.dbl / a.1.n)).then(a.0.cmp(b.0)));
         println!("  {} ({} men)", GROUPS[w], v.len());
         for (i, (k, c)) in v.iter().take(8).enumerate() {
             println!(
