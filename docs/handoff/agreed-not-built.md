@@ -98,7 +98,7 @@ Agreed 2026-12-09, one lane at a time (decisions section 44, `docs/design/infrac
 | IF7 | High school associations | Not started | IF6 (built) |
 | IF8 | The NFL league office | Not started | IF7 |
 | IF9 | History and the world measure | Not started (cost yes given 2026-12-09, "when due") | IF8 |
-| IS1-IS3 | The screens | Not started | The lanes they show |
+| IS2-IS3 | The screens (IS1, Compliance, built 2026-12-22 for the college seat) | Not started | The lanes they show |
 
 ## 7. Logic and screen lanes L1-L8: entries left
 

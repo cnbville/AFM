@@ -140,6 +140,7 @@ pub const TABLE: &[Big] = &[
     big("eval_let_go", Kind::Staff, said::eval_let_go),
     big("eval_review_close", Kind::Staff, said::eval_review_close),
     big("market_accept", Kind::Staff, said::market_accept),
+    big("compliance_back", Kind::Staff, said::compliance_back),
     // Plans that land later: filed today, made on a day of their own (the
     // wire's close, a deadline, the cutdown, Tuesday's moves, the
     // supplemental draft, 1 July's NIL payday, a recruit's signing). They
