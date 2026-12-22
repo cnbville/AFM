@@ -152,3 +152,19 @@ fn an_empty_world_prints() {
     let text = bar::world_text(&w, None);
     assert!(text.contains("## The FBS ladder") && text.contains("## The NFL ladder"));
 }
+
+#[test]
+fn the_real_firings_below_the_fbs_read_whole() {
+    let real = bar::real_lower();
+    for (div, lo, hi) in [("fcs", 0.05, 0.1), ("d2", 0.02, 0.08), ("naia", 0.01, 0.06), ("d3", 0.005, 0.04)] {
+        let d = &real["divisions"][div];
+        let share = d["forced_share"].as_f64().unwrap();
+        assert!((lo..hi).contains(&share), "{div}: {share}");
+        let (i, a) = (d["in_season_share"].as_f64().unwrap(), d["after_share"].as_f64().unwrap());
+        assert!((i + a - share).abs() < 0.001, "{div}: in season and after add up");
+        assert!(d["listed_share"].as_f64().unwrap() > 0.1, "{div}: the pages read are whole");
+    }
+    let w = World::empty(WorldOptions { seed: 677, scale: 0.02, history_years: 0, ..Default::default() });
+    let text = bar::forced_text(&w);
+    assert!(text.contains("| In season | After it | Real |"), "{text}");
+}

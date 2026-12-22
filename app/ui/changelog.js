@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1153", date: "22 Dec", title: "Count a coach's titles and goodwill here once in the vote of confidence and 6 more",
+    notes: [
+      "A coach's page now shows the same asking number he names in the talk, including what moving his family costs him.",
+      "The hiring summary no longer shows a lower number than he says across the table.",
+      "Once he has named a salary, the summary says he'd come for that.",
+      "Zone defenses now cover the short game the way real ones do, so quick hitches and outs against Cover 3 and quarters are no longer free yards.",
+      "The curl-flat defender lines up off the outside receiver instead of a fixed spot from the ball.",
+      "Corners in deep zones read a quick drop and sit on the short throws in front of them.",
+    ],
+  },
+  {
     v: "0.2.1146", date: "22 Dec", title: "Read worth over the world's own men on both player tabs",
     notes: [
       "A player's worth now reads the same on the Attributes and Worth tabs, measured against the real starters and backups in your world.",

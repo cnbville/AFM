@@ -197,6 +197,10 @@ fn his_family_calls_about_a_commitment_at_his_spot_and_opens_on_it() {
         w.today = w.today.add(1);
     }
     let sid = w.folk.scenes.iter().find(|s| s.kind == Scenes::FamilyCall && s.a == id as u64).expect("they call").id;
+    // A call about a commitment at his spot is not about money, and you've
+    // named none to him: money stays off the card.
+    let call = w.folk.scenes.iter().find(|x| x.id == sid).unwrap();
+    assert!(reach::money_off_the_call(&w, call), "money stays off a call about a commitment");
     let s = scene::open(&mut w, sid).unwrap();
     let name = w.people[other].name.clone();
     assert!(s.lines.iter().any(|l| l.by == 2 && l.text.contains(&name)), "they open on what changed: {:?}", s.lines);
