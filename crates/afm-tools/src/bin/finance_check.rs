@@ -625,7 +625,7 @@ fn lines_report(w: &World) {
         100.0 * c.2
     );
     let mut ats: Vec<(&usize, &[u16; 3])> = w.finance.ats.iter().collect();
-    ats.sort_by_key(|x| std::cmp::Reverse(x.1[0] + x.1[1]));
+    ats.sort_by_key(|x| (std::cmp::Reverse(x.1[0] + x.1[1]), x.0));
     for (coach, r) in ats.iter().take(5) {
         println!("  coach {coach}: {}-{}-{} against the spread", r[0], r[1], r[2]);
     }

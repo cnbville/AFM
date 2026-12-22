@@ -416,6 +416,20 @@ pub(crate) struct Read {
 /// of his film and what he'll be (lane DL1's two reads), a projection only
 /// with a true reason to give. None when it doesn't clear the floor.
 pub(crate) fn sort_one(w: &World, s: &Personnel, i: usize, look: Look, level: u8, played: &[f64]) -> Option<Read> {
+    read_one(w, Eye { key: s.key, judge: s.judge, potential: s.potential }, i, look, level, played)
+}
+
+/// The eye that reads a kid: whose it is, and how well he judges what a kid
+/// is and what he'll be (1-20).
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Eye {
+    pub key: u64,
+    pub judge: f64,
+    pub potential: f64,
+}
+
+/// `sort_one` by anyone's eye (your position coaches at camp, `camp`).
+pub(crate) fn read_one(w: &World, s: Eye, i: usize, look: Look, level: u8, played: &[f64]) -> Option<Read> {
     let q = &w.people[i];
     let id = q.player.id as u64;
     let key = s.key ^ SALT;

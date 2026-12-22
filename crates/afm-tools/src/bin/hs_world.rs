@@ -30,7 +30,7 @@ use afm_engine::rng::Rng;
 use afm_engine::world::front_office::school::{Squad, staff_squads};
 use afm_engine::world::high_school::HighSchool;
 use afm_engine::world::{Stage, World};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 /// Enrollment bands at Texas's UIL 2024-26 cutoffs for its 11-player
 /// public schools (2A to 6A; `GAPS.md`, "Each state's schools are drawn
@@ -368,7 +368,7 @@ fn last_season(w: &World, varsity: &[usize]) {
     let games: f64 = rows.iter().map(|r| r.3).sum();
     let pts = rows.iter().map(|r| r.2 * r.3).sum::<f64>() / games;
     // Inside each state's class: each school about its group's mean.
-    let mut groups: HashMap<(usize, u32), Vec<f64>> = HashMap::new();
+    let mut groups: BTreeMap<(usize, u32), Vec<f64>> = BTreeMap::new();
     for r in &rows {
         let s = &w.high_schools[r.0];
         groups.entry((s.state, s.classification)).or_default().push(r.1);
@@ -472,7 +472,7 @@ fn what_wins(w: &World) {
         ];
         rows.push((h, v));
     }
-    let mut groups: HashMap<(usize, u32), Vec<usize>> = HashMap::new();
+    let mut groups: BTreeMap<(usize, u32), Vec<usize>> = BTreeMap::new();
     for (r, (h, _)) in rows.iter().enumerate() {
         let s = &w.high_schools[*h];
         groups.entry((s.state, s.classification)).or_default().push(r);

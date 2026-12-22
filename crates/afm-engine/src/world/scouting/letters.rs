@@ -103,6 +103,11 @@ pub(crate) fn day(w: &mut World, d: Date) {
     // Keep the ones landing today: the reader's own lag on that look.
     let mut by_reader: Vec<(u32, Vec<(u32, Kind)>)> = Vec::new();
     for (who, id, kind, date) in due {
+        // A camp's walk-ups are in the camp's own letter (`camp`, NR9); a
+        // report is written on the kids you work.
+        if kind == Kind::Camp && !super::camp::matters(w, id) {
+            continue;
+        }
         let Some(i) = super::place(w, id) else { continue };
         let g = crate::world::coach::Group::of(w.people[i].player.position) as usize;
         let Some(r) = readers::reader(w, staff, who, g) else { continue };

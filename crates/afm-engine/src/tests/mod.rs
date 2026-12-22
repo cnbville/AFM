@@ -323,3 +323,4 @@ pub fn prospects(n: usize, seed: &str, talent_z: f64) -> Vec<Player> {
         })
         .collect()
 }
+mod your_camp;

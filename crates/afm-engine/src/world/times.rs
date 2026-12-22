@@ -540,10 +540,16 @@ pub(crate) fn national_invited(w: &World, y: i32) -> Vec<(usize, f64)> {
 /// confirmed): a few for a recruit colleges already want, about one for a
 /// kid a little known, and less when the family can't pay. Rising seniors
 /// go most.
-fn camps_wanted(p: &Person, age: f64) -> f64 {
+pub(crate) fn camps_wanted(p: &Person, age: f64) -> f64 {
     let offered = !p.cal.offers.is_empty() || !p.cal.early_offers.is_empty();
     let want = 0.2 + 2.0 * p.visibility.clamp(0.0, 1.0) + if offered { 1.0 } else { 0.0 } + 0.3 * p.stars as f64;
     want * age * (0.3 + 0.7 * p.bg.money)
+}
+
+/// The June camps a kid who may go to them goes to, on average: none for a
+/// kicker or a kid too young.
+pub(crate) fn june_camps(p: &Person, year: i32) -> Option<f64> {
+    camp_age(p, year).map(|age| camps_wanted(p, age))
 }
 
 /// The colleges' June camps (S6d): every June day some kids go to a camp,
