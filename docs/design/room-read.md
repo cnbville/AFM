@@ -62,21 +62,21 @@ Cain's case now: a far better five-star in a room with 8 receivers staying has n
 - **A man in the portal counts as leaving**, as signing day already read him.
 - **Quarterbacks' rivals changed on signing day too**, not only on the fact sheet: item 6 names both, and two reads of one thing is the fault this lane fixes. So quarterbacks' signing results move a little in a world.
 
-**Measured** on a small world (seed 733, scale 0.05, 3 years, stand-in games):
+**Measured** on small worlds (seed 733, scale 0.05, 3 years, stand-in games), one before and three after as the sizes were set:
 
-- *The sizes.* FBS men's first college season shows about what their last high school film did (-1.6 with no stars to about 0 at four stars, spread 4.7). A year adds 3.0 after the first season and 2.0 after the second, spread 5. The first guesses (a lift of 2 to 4.5, a year worth 1) were replaced with these.
-- *The rooms* a class reads at every FBS school, with the sized read:
+- *The sizes.* FBS men's first college season shows about what their last high school film did (-1.2 with no stars to 0.6 at four stars, spread 4.7). A year adds 3.1 after the first season and 2.0 after the second, spread 5. The first guesses (a lift of 2 to 4.5, a year worth 1) were replaced with these.
+- *The rooms* a class reads at every FBS school, on the final code (this small class has 12 four-stars and one five-star, so read the top two rows as a direction):
 
 | Stars | Men staying | Ahead of him | Odds of a start | Clear | Shut |
 |---|---|---|---|---|---|
-| 5 | 5.5 | 0.3 | 0.86 | 77% | 7% |
-| 4 | 6.7 | 1.1 | 0.68 | 56% | 27% |
-| 3 | 6.3 | 2.8 | 0.33 | 20% | 65% |
-| 2 | 6.2 | 3.2 | 0.23 | 12% | 76% |
+| 5 | 6.5 | 0.2 | 0.91 | 86% | 1% |
+| 4 | 6.1 | 1.8 | 0.48 | 32% | 44% |
+| 3 | 6.1 | 2.5 | 0.36 | 22% | 60% |
+| 2 | 6.2 | 3.5 | 0.21 | 11% | 76% |
 
-  The headcount gave all four the same room (about 0.3 of 1).
-- *AI staffs' playing-time promises to recruits* read about the same: 2,440 made before, 2,450 after, believed at 0.72 when said (0.69 before). The portal's size didn't move.
-- After that world, one step was taken out: a man's play and a recruit's film are now read at the room's own level, with no discount between them, so a Division III room is not read 7 points weak. It lifts an FBS walk-on who hasn't played by about 2 points.
-- Blue-chip quarterbacks are too few at this scale (5 to 7 a world) to read stacking. RW4's full-size run reads it.
+  The headcount gave all four the same room (0.27 to 0.30 of 1).
+- *The level.* The second world showed small-college rooms reading up to 7 points weak against a recruit's film, because only the men's play was discounted for its level. Both are now read at the room's own level, with a step only for a man who played his last season somewhere else.
+- *AI staffs' playing-time promises to recruits* read about the same: 2,440 made before, 2,571 after, believed at 0.73 when said (0.69 before). The portal's size didn't move.
+- Blue-chip quarterbacks are too few at this scale (2 to 8 a world) to read stacking. RW4's full-size run reads it.
 
 RR2 can start: the early race, the race page, the staff's case, signing day and the portal ranking still read the older two.
