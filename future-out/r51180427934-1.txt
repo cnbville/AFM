@@ -1,0 +1,109 @@
+######## ROUND 1 22:46
+
+=== S01 tables and columns
+
+>>> select name, rows, substr(columns,1,900) c from catalog where name glob 'programs*' or name glob 'high_schools*' or name glob 'stats__books*' or name glob 'stats__h*' or name glob 'nfl_book*' or name glob 'finance*' or name glob 'changes*' or name glob 'rules*' or name glob 'new_teams*' or name in ('news','calendar__history','nfl_champions','nfl_seasons','nfl','clubs','realign')
+Error: in prepare, no such column: name
+  select name, rows, substr(columns,1,900) c from catalog where name glob 'progr
+         ^--- error here
+
+=== S02 the catalog's own columns
+
+>>> select * from catalog limit 3
+tbl | source | parent | rows | ncols | cols | what
+alumni | world file |  | 27954 | 142 | ["_row","x_potential","name","ethnicity","home_state","high_school","colleges","stars","camp_stars","year","position","overall","potential","juco","left_football","class_of","born","visibility","steered","background_summary","notes","gpa_at_signing","player__id","player__position","player__age","player__attributes","player__ceilings","player__original_potential","player__bloom","player__longevity","player__injury_proneness","player__wear","player__personality__work_ethic","player__personality__coachability","player__personality__competitiveness","player__personality__love_of_game","player__personality__traits__ambition","player__personality__traits__loyalty","player__personality__traits__greed","player__personality__traits__temper","player__personality__traits__ego","player__personality__traits__leadership","player__personality__traits__professionalism","player__personality__traits__adaptability","player__personality__traits__aura","player__personality__traits__aptitude","player__body__height","player__body__weight","player__body__arm","player__body__hand","player__body__wingspan","player__body__frame_weight","player__body__left_handed","player__body__left_footed","player__spot","player__spots_played","player__game__consistency","player__game__temperament","player__game__recovery","player__tend__v","player__tend__was","player__tend__contact_dip","player__train__year__age","player__train__year__flags","player__train__year__coach","player__train__year__snaps","player__train__year__morale","player__train__year__physical","player__train__year__form","player__train__year__pcoach","player__train__year__form_tested","player__train__covered","player__train__due","player__train__bloom4","player__train__pos","player__train__load","player__train__grade","player__train__prep","player__train__rust","player__grow","player__craft__drawn","player__craft__lvl","player__prog__drawn","player__prog__knack","player__prog__over","player__prog__project","player__prog__project_years","player__prog__project_lift","player__prog__clicks","player__prog__yours","player__prog__pending","player__prog__body","player__prog__body_years","player__prog__body_used","player__prog__body_lbs","player__prog__body_yours","player__prog__project_on","player__prog__staff","pick","nfl_team","pro__status","pro__accrued","pro__credited","pro__draft","pro__first_year","pro__earnings","pro__agent","pro__sharpness","pro__weeks_unsigned","pro__out_weeks","pro__out_days","pro__pup","pro__ir_out","pro__teams","pro__alumnus","pro__paid","pro__new_team","pro__ps_seasons","pro__tags","pro__preseason","pro__trust","pro__hold","pro__wants_out","pro__expired","pro__on_waivers","pro__ipp","pro__spring_snaps","pro__suspended","pro__exempt","pro__role_from","pro__former","pro__ideal__apy","pro__ideal__gtd","pro__ideal__years","pro__ideal__start","pro__ideal__opened","pro__case__kind","pro__case__day","pro__case__games","pro__case__again","pro__ideal__best","pro__promise"] | everyone kept after leaving: drafted, undrafted pros and 4-5 stars who quit
+alumni__college_staff | world file | alumni | 126273 | 7 | ["_row","_parent","_i","_0","_1","_2","_3"] | college_staff of each alumni row (_parent is the alumni row)
+alumni__player__craft__items | world file | alumni | 160224 | 8 | ["_row","_parent","_i","code","sev","prac","was","wk"] | items of each alumni__player__craft row (_parent is the alumni__player__craft row)
+
+=== T01 national titles by division: seasons, champions, different champions, most by one, repeats
+
+>>> with ps as (select s._parent p, s.year y, coalesce(s.division, h._2, q.division) d, s.national_title nt, s.losses l, coalesce(q.real_name,q.fictional_name) n from programs__seasons s join programs q on q._row=s._parent left join programs__history h on h._parent=s._parent and s.year between h._0 and h._1), c as (select * from ps where nt and nt<>0), k as (select d, p, n, count(*) t from c group by d,p) select c.d, count(distinct y) seasons, count(*) titles, count(distinct c.p) champs, (select max(t) from k where k.d=c.d) most, (select n from k where k.d=c.d order by t desc limit 1) who, sum(l=0) unbeaten, sum(exists(select 1 from c b where b.d=c.d and b.p=c.p and b.y=c.y-1)) repeats from c group by c.d
+d | seasons | titles | champs | most | who | unbeaten | repeats
+D2 | 29 | 29 | 13 | 9 | West Texas A&M | 10 | 4
+D3 | 29 | 29 | 20 | 4 | Salisbury | 15 | 2
+FBS | 29 | 29 | 9 | 9 | Miami (FL) | 25 | 12
+FCS | 29 | 29 | 19 | 6 | Georgia Southern | 5 | 4
+JUCO | 29 | 29 | 16 | 4 | Navarro | 25 | 2
+NAIA | 29 | 29 | 13 | 6 | St. Thomas (FL) | 5 | 4
+
+=== T02 champions by division and year
+
+>>> with ps as (select s.year y, coalesce(s.division, h._2, q.division) d, s.national_title nt, s.wins w, s.losses l, coalesce(q.real_name,q.fictional_name) n, coalesce(s.conference, h._3, q.conference) c from programs__seasons s join programs q on q._row=s._parent left join programs__history h on h._parent=s._parent and s.year between h._0 and h._1) select d, group_concat(y||' '||n||' '||w||'-'||l||' '||c, '; ') from (select * from ps where nt and nt<>0 order by d,y) group by d
+d | group_concat(y||' '||n||' '||w||'-'||l||' '||c, '; ')
+D2 | 1996 West Georgia 15-0 GSC; 1997 Minnesota Duluth 15-0 NSIC; 1998 Emporia State 14-2 MIAA; 1999 Emporia State 13-3 MIAA; 2000 Colorado Mesa 13-2 RMAC; 2001 Minnesota Duluth 15-0 NSIC; 2002 West Texas A&M 14-1 LSC; 2003 Slippery Rock 14-1 PSAC; 2004 Presbyterian 15-0 SAC; 2005 West Georgia 14-1 GSC; 2006 West Texas A&M 14-1 LSC; 2007 West Georgia 15-0 GSC; 2008 Wingate 14-1 SAC; 2009 West Texas A&M 15-0 LSC; 2010 West Texas A&M 14-1 LSC; 2011 West Texas A&M 13-2 LSC; 2012 Lindenwood 15-0 MIAA; 2013 West Georgia 14-1 GSC; 2014 Utah Tech 14-1 GNAC; 2015 West Georgia 15-0 GSC; 2016 Henderson State 14-1 GAC; 2017 Utah Tech 15-0 RMAC; 2018 West Texas A&M 14-1 LSC; 2019 Livingstone 14-1 CIAA; 2020 West Texas A&M 15-1 LSC; 2021 Lindenwood 14-2 GLVC; 2022 West Texas A&M 15-0 LSC; 2023 West Texas A&M 14-2 LSC; 2024 Shorter 14-1 GSC
+D3 | 1996 Sul Ross State 13-1 ASC; 1997 Augustana (IL) 14-0 CCIW; 1998 LaGrange 13-1 USA South; 1999 Salisbury 13-1 NJAC; 2000 McMurry 14-1 ASC; 2001 Illinois Wesleyan 14-0 CCIW; 2002 Alma 14-0 Michigan IAA; 2003 Brevard 13-1 USA South; 2004 Salisbury 13-1 NJAC; 2005 Salisbury 15-0 NJAC; 2006 Union (NY) 15-0 Liberty; 2007 Maine Maritime 15-0 CNE; 2008 Puget Sound 15-0 NWC; 2009 Maine Maritime 14-1 CNE; 2010 Puget Sound 15-0 NWC; 2011 Montclair State 13-2 NJAC; 2012 Wilkes 14-1 Landmark; 2013 Puget Sound 15-0 NWC; 2014 Baldwin Wallace 15-0 OAC; 2015 Salisbury 14-1 NJAC; 2016 Wartburg 15-0 ARC; 2017 Wheaton (IL) 14-1 CCIW; 2018 Southwestern (TX) 13-2 SAA; 2019 North Carolina Wesleyan 15-0 USA South; 2020 Wheaton (IL) 15-0 CCIW; 2021 Wheaton (IL) 15-0 CCIW; 2022 Johns Hopkins 14-1 Centennial; 2023 William Paterson 15-0 NJAC; 2024 Wheaton (IL) 13-2 CCIW
+FBS | 1996 Miami (FL) 12-0 Big East; 1997 Miami (FL) 12-0 Big East; 1998 Georgia 13-0 SEC; 1999 Georgia 13-0 SEC; 2000 Georgia 13-0 SEC; 2001 Maryland 12-0 ACC; 2002 Ohio State 12-0 Big Ten; 2003 Florida State 12-0 ACC; 2004 Maryland 12-0 ACC; 2005 Miami (FL) 13-0 ACC; 2006 Miami (FL) 14-0 ACC; 2007 Ohio State 13-0 Big Ten; 2008 Florida State 14-0 ACC; 2009 Florida State 14-0 ACC; 2010 South Carolina 13-1 SEC; 2011 Florida State 14-0 ACC; 2012 South Carolina 14-0 SEC; 2013 Auburn 14-0 SEC; 2014 Texas Tech 14-0 Big 12; 2015 Texas Tech 14-0 Big 12; 2016 Miami (FL) 14-1 ACC; 2017 Miami (FL) 15-0 ACC; 2018 Miami (FL) 15-0 ACC; 2019 Miami (FL) 15-0 ACC; 2020 Miami (FL) 15-0 ACC; 2021 USC 14-1 Pac-12; 2022 USC 14-1 Pac-12; 2023 Florida State 15-0 ACC; 2024 Florida State 16-0 ACC
+FCS | 1996 Tennessee State 14-1 Ohio Valley; 1997 Delaware 12-3 Atlantic 10; 1998 William & Mary 14-1 Atlantic 10; 1999 The Citadel 15-0 SoCon; 2000 Georgia Southern 14-1 SoCon; 2001 Liberty 14-1 Independent; 2002 Georgia Southern 11-4 SoCon; 2003 Georgia Southern 14-1 SoCon; 2004 Georgia Southern 13-2 SoCon; 2005 Maine 11-4 Atlantic 10; 2006 Texas State 11-4 Southland; 2007 Furman 12-3 SoCon; 2008 Georgia Southern 14-1 SoCon; 2009 Georgia Southern 12-3 SoCon; 2010 Jacksonville State 15-0 Ohio Valley; 2011 Texas State 14-1 Independent; 2012 Jacksonville State 14-1 Ohio Valley; 2013 Weber State 13-3 Big Sky; 2014 Coastal Carolina 14-1 Big South; 2015 Georgetown 13-2 Patriot; 2016 Kennesaw State 13-2 Big South; 2017 Sam Houston 15-0 Southland; 2018 Northern Arizona 14-1 Big Sky; 2019 Kennesaw State 15-0 Big South; 2020 Kennesaw State 14-1 Big South; 2021 North Carolina A&T 14-1 Big South; 2022 Richmond 11-5 CAA; 2023 The Citadel 15-0 SoCon; 2024 UC Davis 14-1 Big Sky
+JUCO | 1996 Navarro 10-0 SWJCFC; 1997 Georgia Military 10-0 Independent; 1998 Georgia Military 10-0 Independent; 1999 Georgia Military 10-0 Independent; 2000 San Bernardino Valley 10-0 SCFA National Central; 2001 Victor Valley 10-0 SCFA American Metro; 2002 Compton 10-0 SCFA American Metro; 2003 Blinn 9-1 SWJCFC; 2004 West LA 10-0 SCFA American Metro; 2005 Navarro 10-0 SWJCFC; 2006 West LA 9-1 SCFA American Metro; 2007 Navarro 10-0 SWJCFC; 2008 Shasta 10-0 NCFC Golden Coast; 2009 Georgia Military 10-0 Independent; 2010 M State Fergus Falls 10-0 MCAC; 2011 Fresno City 10-0 NCFC Valley; 2012 Blinn 10-0 SWJCFC; 2013 Compton 9-1 SCFA American Metro; 2014 Gavilan 10-0 NCFC Golden Coast; 2015 Navarro 10-0 SWJCFC; 2016 Cerritos 10-0 SCFA National Central; 2017 West LA 10-0 SCFA American Metro; 2018 San Joaquin Delta 10-0 NCFC Pacific 7; 2019 Kilgore 10-0 SWJCFC; 2020 Tyler JC 10-0 SWJCFC; 2021 Kilgore 10-1 SWJCFC; 2022 Cerritos 11-0 SCFA National Central; 2023 Pasadena City 11-0 SCFA American Pacific; 2024 Cerritos 11-0 SCFA National Central
+NAIA | 1996 Keiser 12-2 Sun; 1997 St. Thomas (FL) 14-0 Sun; 1998 Wayland Baptist 13-1 Sooner; 1999 Bethel (TN) 14-0 Mid-South; 2000 St. Thomas (FL) 13-1 Sun; 2001 Bethel (TN) 12-2 Mid-South; 2002 Southeastern (FL) 12-2 Sun; 2003 Southeastern (FL) 13-1 Sun; 2004 Montana Tech 13-1 Frontier; 2005 Florida Memorial 13-1 Sun; 2006 Nelson 14-0 Sooner; 2007 Webber International 12-2 Sun; 2008 Nelson 13-1 Sooner; 2009 Olivet Nazarene 11-3 Mid-States; 2010 Wayland Baptist 13-1 Sooner; 2011 St. Thomas (FL) 13-1 Sun; 2012 Southeastern (FL) 13-1 Sun; 2013 Louisiana Christian 12-2 Sooner; 2014 St. Thomas (FL) 13-1 Sun; 2015 St. Thomas (FL) 14-0 Sun; 2016 St. Thomas (FL) 13-1 Sun; 2017 Southeastern (FL) 13-1 Sun; 2018 Wayland Baptist 14-0 Sooner; 2019 Florida Memorial 11-3 Sun; 2020 Florida Memorial 12-2 Sun; 2021 Wayland Baptist 13-1 Sooner; 2022 Keiser 13-1 Sun; 2023 Cumberland (TN) 12-3 Mid-South; 2024 Warner 11-3 Sun
+
+=== T03 season to season hold by division (margin a game r at lags 1,2,5,10)
+
+>>> with ps as (select s._parent p, s.year y, (s.totals__points_for-s.totals__points_against)*1.0/s.totals__games m, coalesce(s.division,h._2,q.division) d from programs__seasons s join programs q on q._row=s._parent left join programs__history h on h._parent=s._parent and s.year between h._0 and h._1 where s.totals__games>=7), pr as (select a.d, a.m m1, b.m m2, b.y-a.y lag from ps a join ps b on a.p=b.p and b.y-a.y in (1,2,5,10) and a.d=b.d where a.y>=2000) select d, lag, count(*) n, round((avg(m1*m2)-avg(m1)*avg(m2))/sqrt((avg(m1*m1)-avg(m1)*avg(m1))*(avg(m2*m2)-avg(m2)*avg(m2))),3) r from pr group by d,lag order by d,lag
+d | lag | n | r
+D2 | 1 | 3945 | 0.519
+D2 | 2 | 3757 | 0.37
+D2 | 5 | 3215 | 0.23
+D2 | 10 | 2381 | 0.175
+D3 | 1 | 6144 | 0.552
+D3 | 2 | 5896 | 0.403
+D3 | 5 | 5155 | 0.279
+D3 | 10 | 3925 | 0.2
+FBS | 1 | 3098 | 0.696
+FBS | 2 | 2962 | 0.579
+FBS | 5 | 2565 | 0.465
+FBS | 10 | 1915 | 0.368
+FCS | 1 | 3102 | 0.545
+FCS | 2 | 2939 | 0.427
+FCS | 5 | 2486 | 0.344
+FCS | 10 | 1804 | 0.301
+JUCO | 1 | 2811 | 0.435
+JUCO | 2 | 2699 | 0.357
+JUCO | 5 | 2362 | 0.27
+JUCO | 10 | 1799 | 0.171
+NAIA | 1 | 2442 | 0.585
+NAIA | 2 | 2339 | 0.456
+NAIA | 5 | 2039 | 0.358
+NAIA | 10 | 1542 | 0.221
+
+=== T04 programs and leagues by division and year from the seasons kept
+
+>>> with ps as (select s.year y, s._parent p, coalesce(s.division,h._2,q.division) d, coalesce(s.conference,h._3,q.conference) c from programs__seasons s join programs q on q._row=s._parent left join programs__history h on h._parent=s._parent and s.year between h._0 and h._1) select y, d, count(*) n, count(distinct c) leagues, sum(c like '%ndependent%') indep from ps where y in (1996,2005,2015,2020,2024,2025) or y>2025 group by y,d order by d,y
+y | d | n | leagues | indep
+1996 | D2 | 157 | 19 | 6
+2005 | D2 | 157 | 19 | 3
+2015 | D2 | 159 | 18 | 2
+2020 | D2 | 161 | 18 | 1
+2024 | D2 | 161 | 16 | 1
+2025 | D2 | 161 | 17 | 1
+1996 | D3 | 248 | 31 | 1
+2005 | D3 | 246 | 30 | 1
+2015 | D3 | 246 | 30 | 1
+2020 | D3 | 246 | 30 | 1
+2024 | D3 | 244 | 30 | 1
+2025 | D3 | 243 | 30 | 1
+1996 | FBS | 111 | 11 | 11
+2005 | FBS | 119 | 12 | 4
+2015 | FBS | 128 | 11 | 3
+2020 | FBS | 130 | 11 | 6
+2024 | FBS | 134 | 11 | 3
+2025 | FBS | 136 | 11 | 2
+1996 | FCS | 118 | 14 | 14
+2005 | FCS | 121 | 16 | 1
+2015 | FCS | 126 | 14 | 1
+2020 | FCS | 128 | 14 | 3
+2024 | FCS | 130 | 14 | 2
+2025 | FCS | 130 | 14 | 2
+1996 | JUCO | 113 | 16 | 9
+2005 | JUCO | 113 | 16 | 9
+2015 | JUCO | 113 | 16 | 9
+2020 | JUCO | 113 | 16 | 9
+2024 | JUCO | 113 | 16 | 9
+2025 | JUCO | 113 | 16 | 9
+1996 | NAIA | 107 | 13 | 6
+2005 | NAIA | 99 | 12 | 2
+2015 | NAIA | 97 | 10 | 2
+2020 | NAIA | 97 | 10 | 2
+2024 | NAIA | 96 | 10 | 2
+2025 | NAIA | 96 | 10 | 2
+######## END ROUND 1
