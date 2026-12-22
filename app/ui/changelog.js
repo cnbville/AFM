@@ -17,6 +17,144 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1153", date: "22 Dec", title: "Count a coach's titles and goodwill here once in the vote of confidence and 6 more",
+    notes: [
+      "A coach's page now shows the same asking number he names in the talk, including what moving his family costs him.",
+      "The hiring summary no longer shows a lower number than he says across the table.",
+      "Once he has named a salary, the summary says he'd come for that.",
+      "Zone defenses now cover the short game the way real ones do, so quick hitches and outs against Cover 3 and quarters are no longer free yards.",
+      "The curl-flat defender lines up off the outside receiver instead of a fixed spot from the ball.",
+      "Corners in deep zones read a quick drop and sit on the short throws in front of them.",
+    ],
+  },
+  {
+    v: "0.2.1146", date: "22 Dec", title: "Read worth over the world's own men on both player tabs",
+    notes: [
+      "A player's worth now reads the same on the Attributes and Worth tabs, measured against the real starters and backups in your world.",
+      "The Attributes tab's worth is now over your level's own next man up, as the Worth tab is.",
+      "\"A typical starter\" in the worth words means a typical starter in your world, not a test team.",
+      "Each system in the Attributes tab's worth menu reads over that system's own next man up.",
+    ],
+  },
+  {
+    v: "0.2.1145", date: "22 Dec", title: "Read a defender's closing speed as a typical starter's in the passer's window and 4 more",
+    notes: [
+      "When you tell a player how you see his future, he now hears it as your plan, not a promise you'll be held to.",
+      "\"I see you as a starter next year if you progress\" is a plan he expects, not a promise on his file.",
+      "Words like \"considering\", \"the plan is\" or \"hopefully\" keep a line a plan.",
+      "Say it as settled (\"you'll start\") or give your word, and it's still a promise.",
+      "The whole plan stays with him for the rest of the talk.",
+      "A coach you're hiring now sticks to one number through the whole talk.",
+    ],
+  },
+  {
+    v: "0.2.1138", date: "21 Dec", title: "Bring the academies' recruiting classes to real and 6 more",
+    notes: [
+      "Fast receivers no longer get free room on every short route, so speed wins where it really does: deep, and against a defense that has to respect it.",
+      "Corners no longer back off a known burner on every snap; defenses answer him with safeties, the shell and the travelling corner.",
+      "A fast receiver's short routes against man come open about as often as anyone's.",
+      "Separation on the stat pages now counts the yards to the defender nearest the receiver, as the NFL's tracking does.",
+      "Completion and yards-after-catch expectations are fitted again to match.",
+      "A player's size no longer quietly decides his technique. Heavy and light players at the same position now come out with the same kind of skills.",
+    ],
+  },
+  {
+    v: "0.2.1131", date: "21 Dec", title: "Make high school passes reach real depth and 2 more",
+    notes: [
+      "Defenses respect a speedy receiver the way real ones do: a little more two-deep help, not a whole new game plan.",
+      "A team with a burner no longer pushes every defense into two deep safeties snap after snap.",
+      "Your own slow corners draw a small, real-sized lean to two-high, not a big one.",
+      "Coverage mixes against fast receivers now match real charting.",
+      "Defensive coordinators now send safeties and nickel corners on blitzes as often as real NFL staffs, not only linebackers.",
+      "Safeties blitz about three times as often as before, at the real NFL rate.",
+    ],
+  },
+  {
+    v: "0.2.1128", date: "21 Dec", title: "Fast slow screens: read the people through a small scan table",
+    notes: [
+      "Home, the recruiting desks, the cap board, Find and squad needs open much faster, most of all on Macs with 8 GB of memory.",
+      "These screens no longer read every person in the world to answer one question.",
+      "The legacy strip, cap board and squad needs read about a tenth of what they did.",
+      "Home, the recruiting board, the portal desk and Find read about half.",
+      "Every number on every screen is the same as before.",
+    ],
+  },
+  {
+    v: "0.2.1127", date: "21 Dec", title: "Stop heavy edges losing pressures and 2 more",
+    notes: [
+      "A room that just lost wants change. A new coach's fire about hating losing lifts it; the coach who went 2-10 gets less patience for the same speech.",
+      "After a losing season, fire aimed at losing and rivals from a coach new to the room fires up more of it.",
+      "The head coach who coached that losing season finds his fire wears thin: fewer men are lifted, even the ones who like a hard coach.",
+      "Other teams' coaches follow the same rule with their own rooms.",
+      "Seniors from states where school runs late now show up on your Calendar and tryout room on the day they really arrive.",
+      "The \"Freshmen arrive\" bar runs to your last late arrival.",
+    ],
+  },
+  {
+    v: "0.2.1124", date: "21 Dec", title: "Academic sits as rare as real: suspension and a second ruling end his time and 8 more",
+    notes: [
+      "A quarterback's arm now sets how fast his ball travels the way real radar guns read it, so a big arm stands out more and a young passer's throws hang in the air like a teenager's.",
+      "Ball speed follows arm strength on real throw-speed data from high school to the NFL.",
+      "High school and small college passers throw slower balls, so defenders close more windows on them.",
+      "A strong arm is worth more than before at every level.",
+      "NFL passing plays as before.",
+      "Bosses now judge head coaches against what their program expects, and the goodwill you bank in good years buys you time in a bad one.",
+    ],
+  },
+  {
+    v: "0.2.1115", date: "21 Dec", title: "Give a new head coach build years in the boss's wins goal and 14 more",
+    notes: [
+      "When a coach leaves, only the families whose boy was tied to him call you now, so a new job's first morning isn't a wall of calls.",
+      "A family calls about a departed coach only if he coached their son's room, the boy committed to the old staff, or the old head coach hosted his visit or came to their home.",
+      "Families of kids your new staff recruited no longer call about a man they never knew.",
+      "Families who trusted the man who left still call.",
+      "When a family calls about a change at your school, they now stay on what it means for their son and don't jump to money.",
+      "A call about a coach leaving is about who coaches him now, whether his offer and his place still stand, and the people around him.",
+    ],
+  },
+  {
+    v: "0.2.1100", date: "21 Dec", title: "The depth chart reads a sat year as a year in school",
+    notes: [
+      "Players who sat out years are no longer held back on the depth chart like true freshmen.",
+      "A player who redshirted, sat as a transfer or sat for grades is ranked by his real year in school.",
+      "True freshmen and redshirt freshmen are still eased in as before.",
+      "Players whose 2020 freshman season didn't count are treated as sophomores the next year.",
+    ],
+  },
+  {
+    v: "0.2.1099", date: "21 Dec", title: "Ear purpose EP2: delivery, the room's true point, game day by purpose and 12 more",
+    notes: [
+      "Coverage stats now charge the defender who was responsible, so a beaten linebacker or corner shows up in his own numbers.",
+      "A throw goes to the man covering that receiver, even when he trails far behind.",
+      "In zone, the throw goes to the defender whose area it landed in.",
+      "Heavier linebackers no longer look like they're avoided in coverage.",
+      "Linebackers' targets now match real NFL rates.",
+      "Every player page now shows his weakest skills at his job at a glance, and tells you when you've changed him in the editor.",
+    ],
+  },
+  {
+    v: "0.2.1084", date: "21 Dec", title: "One number helper for the game's own text and 2 more",
+    notes: [
+      "Families and recruits who ask for you can now be answered right from Asking for you, and they notice if you leave them hanging.",
+      "A family asking about their son's playing time gets a \"Call his family back\" button.",
+      "A recruit who calls about a rival's offer gets \"Call him back\" or \"Write to him\".",
+      "If you let either wait a week without a call, their trust in you drops a little, just like your own players.",
+      "A call that already rang can be taken straight from the card.",
+      "Edits in the player editor now show everywhere the moment you save them.",
+    ],
+  },
+  {
+    v: "0.2.1081", date: "21 Dec", title: "Cut a player's NIL quietly, told when the season is over and 7 more",
+    notes: [
+      "Other schools' interim head coaches now get a real shot at the job, just like yours: the athletic director weighs their season before looking outside.",
+      "When a coach leaves a school over the summer, the interim who coaches that season can now win the job on his results.",
+      "A season well past what the roster should have won makes keeping him likely. A big program still reaches for a bigger name.",
+      "The news says when a school removes the interim tag, and when it passes on its interim.",
+      "Big, strong pass rushers now get home like real ones do. A heavy bull-rushing end walks the tackle back into the quarterback instead of stalling outside.",
+      "Heavier defensive ends no longer lose most of their sacks just for their weight.",
+    ],
+  },
+  {
     v: "0.2.1072", date: "20 Dec", title: "Go to chips follow your seat",
     notes: [
       "The \"Go to\" links under each screen's title now only offer screens your job actually has.",

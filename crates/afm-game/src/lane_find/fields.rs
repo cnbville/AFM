@@ -316,7 +316,9 @@ impl<'a> Ctx<'a> {
         let mut m = self.mates.borrow_mut();
         let map = m.get_or_insert_with(|| {
             let mut map: HashMap<usize, Vec<u32>> = HashMap::new();
-            for q in &self.w.people {
+            use afm_engine::world::scan::Row;
+            let rows = self.w.people_where(|r| r.recruit_stage() && (Row::is(r.commit, j) || Row::is(r.signed, j)));
+            for (_, q) in rows {
                 if matches!(q.stage, Stage::HighSchool | Stage::PrepSchool)
                     && (q.cal.commit.is_some_and(|c| c.0 == j) || q.cal.signed.is_some_and(|s| s.program == j))
                 {
@@ -890,7 +892,12 @@ pub fn value(ctx: &Ctx, i: usize, k: &str) -> Val {
         }
         "age_draft" => Val::N(age_at_draft(ctx, i)),
         "early" => flag(early_entrant(ctx, i)),
-        "fifth" => flag(p.redshirt_used && p.college_seasons >= 4),
+        // A fifth year or more in school (`eligibility::school_year`).
+        "fifth" => flag(
+            p.stage == Stage::College
+                && afm_engine::world::eligibility::school_year(p, afm_engine::world::eligibility::next_season(ctx.w))
+                    >= 5,
+        ),
         "starts" => Val::N(
             p.player
                 .history

@@ -232,8 +232,18 @@ fn script(facet: &str) -> &'static str {
         // Cain's three lines to Andreas Jones's call, word for word (talk
         // arguments, 2026-12-06). `andreas_fbs` is the same call with two
         // more FBS offers, so line 2 is a lie he catches.
+        // Fuad Hoover's mother's call (Cain 2026-12-20), word for word:
+        // a high school junior, after Coach Hall left your staff.
+        "fuad" => {
+            "We'll be running a west-coast system, so he'll get plenty of responsibility, the o-line coach is still here.|The same as it should, he'd be a good prospect but if he plays is ultimately up to him. All i can promise you is that whoever performs plays, if he impresses in camps he'll play.|Could you be a bit more specific ?|He started in high school, he hasn't played for us yet. And it'd be hard to say anything more specific if he's not at our school yetr|It's gone be a test between him and Cameron Glover"
+        }
         "andreas" | "andreas_fbs" => {
             "I say, quality determines if you play, not age. If you play well camp, you will get a chance|Sounds to me like you're lacking trust that Andreas is ready. I'm promising you a far shot, but you're unranked, i'm the only FBS school that's promising him a spot. I want him at our school but i'm not going to make promises i can't keep|If you rather have your son play for an FCS team instead of an FBS team where's he promised a real change. That's fine by me"
+        }
+        // Cain's two lines to Myshawn Brown's father, who called about
+        // Coach Hall leaving the staff, word for word (2026-12-20).
+        "coach_left" => {
+            "Grit, the squad went 2-10 but i saw a drive and willingness. And when you see that grit, you just know this is a town and a city worth fighting for|I'm changing the schemes into becoming the most physical sides of the ball. Offense will morph into a pro-style west-coast and defense will run a 4-3, man zone press."
         }
         // You are the high school coach: the college coach called you.
         "hs_call" => {
@@ -494,8 +504,16 @@ fn open(facet: &str) -> Option<(Game, u32)> {
             let (g, sid) = rt::unoffered_qb("replay-evelyn");
             Some((g, sid))
         }
+        "fuad" => {
+            let (g, sid, ..) = rt::fuad("replay-fuad");
+            Some((g, sid))
+        }
         "andreas" | "andreas_fbs" => {
             let (g, _, sid, ..) = rt::andreas(&format!("replay-{facet}"), facet == "andreas_fbs");
+            Some((g, sid))
+        }
+        "coach_left" => {
+            let (g, _, sid, _) = super::call_about_tests::coach_left("replay-coach-left");
             Some((g, sid))
         }
         "hs_call" => {
@@ -868,6 +886,8 @@ const FACETS: &[&str] = &[
     "wright",
     "andreas",
     "andreas_fbs",
+    "fuad",
+    "coach_left",
     "hs_call",
     "sanders",
     "lampkins",

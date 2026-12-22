@@ -669,7 +669,21 @@ impl Market {
             }
         };
         if screen {
-            let men = super::recruiting::college_men(w, &rivals);
+            let men: Vec<usize> = if super::scan::in_use() {
+                // The rivals' college men with a season's play, from the
+                // scan table's rows: the men `fill` takes, fewer read.
+                let mut on = vec![false; pn];
+                for &r in &rivals {
+                    on[r] = true;
+                }
+                w.people_where(|r| {
+                    r.college_man() && r.has(super::scan::Row::PLAYED) && r.college().is_some_and(|j| on[j])
+                })
+                .map(|(i, _)| i)
+                .collect()
+            } else {
+                super::recruiting::college_men(w, &rivals)
+            };
             fill(&mut depth, &mut men.into_iter().map(|i| &w.people[i]));
             #[cfg(test)]
             {
@@ -685,7 +699,11 @@ impl Market {
                 }
             }
         } else {
-            fill(&mut depth, &mut w.people.iter());
+            // Only a college man with a season's play goes in (`fill`).
+            fill(
+                &mut depth,
+                &mut w.people_where(|r| r.college_man() && r.has(super::scan::Row::PLAYED)).map(|(_, p)| p),
+            );
         }
         Market { depth, rivals, medians: super::recruiting::nil_medians(w), lifts: super::recruiting::bid_lifts(w) }
     }

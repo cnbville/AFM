@@ -139,6 +139,7 @@ pub fn open(w: &mut World, parent: usize, opens: i32, rng: &mut Rng) -> usize {
         chain: crate::world::high_school::Chain::new(prestige),
         trainer: None,
         strength: None,
+        fired_interim: None,
     });
     w.high_schools[parent].enrollment = p.enrollment - enrollment;
     w.states[p.state].schools.push(id);
@@ -240,8 +241,9 @@ pub(crate) fn class_day(w: &mut World) -> bool {
             let old = w.high_schools[p.hs].name.clone();
             if u < chance {
                 moved += 1;
+                let today = w.today;
                 let p = &mut w.people[i];
-                p.hs = new;
+                p.move_school(new, today);
                 p.note(format!("{year}: zoned to the new {name}; moved from {old}"));
                 w.note_talent(i);
             } else if chance > 0.0 {

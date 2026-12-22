@@ -28,7 +28,7 @@
 //! cooperation and head coach responsibility (lane IF5). Every size is
 //! proposed, not confirmed.
 
-use super::{Act, Aide, Channel, Knower, Lead, Org, Part, Party, Verdict};
+use super::{Act, Aide, Channel, Gain, Knower, Lead, Org, Part, Party, Verdict};
 use crate::calendar::infractions::{self as book, RuleId as R, Weight};
 use crate::rng::{Rng, clamp};
 use crate::world::World;
@@ -350,8 +350,9 @@ pub fn teach(w: &World, who: Who) -> f64 {
 /// the man who owns up and the paper trail, about seven in ten inside a
 /// year); of what's meant, what its logs and forms show: a player played
 /// before he was certified, hours and staff roles on the forms, calls and
-/// visits on the logs, NIL deals it reviews (2021-25); cash, tampering, a
-/// scheme off campus or an agent's money seldom. At an NFL club the cap
+/// visits on the logs; cash, a coach's own early call to another school's
+/// player, a scheme off campus or an agent's money seldom; a staff member's
+/// NIL arrangement or tampering through a go-between never (2021-25). At an NFL club the cap
 /// office's own review catches a payroll error.
 pub const SLIP: f64 = 0.5;
 
@@ -362,10 +363,17 @@ fn base(a: &Act) -> f64 {
     if !a.willful {
         return SLIP;
     }
+    // What went off the books the office never sees: a collective's deal
+    // shows the collective, not the coach who set it up, and a go-between's
+    // calls are on no phone it logs. It hears of them only when someone in
+    // it tells.
+    if a.go_between {
+        return 0.0;
+    }
     match a.rule {
         R::IneligiblePlayer => 0.3,
         R::CountableHours | R::StaffLimits => 0.1,
-        R::NilInducement => 0.1,
+        R::NilInducement => 0.0,
         R::ImpermissibleContact => 0.08,
         R::UnclearedDeal | R::CapEvasion => 0.05,
         R::ExtraBenefit => 0.04,
@@ -406,6 +414,12 @@ const GREED: f64 = 0.8;
 const HOT: f64 = 0.6;
 /// No head coach to ask (a vacancy): the athletic director reports.
 const NO_HEAD: f64 = 0.95;
+/// A break that landed the program a man, a signing or a transfer, costs it
+/// the man as well as the penalty, so he reports it at a fifth of the odds
+/// (proposed, not confirmed: self-reports are a fifth of the NCAA's cases,
+/// 2025, and most of them are slips and staff benefits, not recruiting
+/// wins).
+const LANDED: f64 = 0.2;
 
 /// The head coach's part in an act: his own, as a knower, or none.
 fn his_part(a: &Act, hc: usize) -> Option<Part> {
@@ -419,13 +433,14 @@ fn his_part(a: &Act, hc: usize) -> Option<Part> {
 /// The chance a head coach reports it.
 pub fn reports(w: &World, a: &Act, hc: Option<usize>) -> f64 {
     let Some(hc) = hc else { return NO_HEAD };
-    let staff = matches!(a.by, Party::Coach(c) if c != hc) || matches!(a.by, Party::Aide(..));
+    let staff = matches!(a.by, Party::Coach(c) if c != hc) || matches!(a.by, Party::Aide(..)) || a.staff.is_some();
     let p = reports_by_part(his_part(a, hc), staff);
     let m: Makeup = makeup::makeup(w, Them::Coach(hc));
     let hot = if crate::world::staff::hot_seat::on(w, hc) { HOT } else { 1.0 };
     let odds = p / (1.0 - p)
         * (HONEST * Makeup::z(m.honesty) + PRO * Makeup::z(m.professionalism) - GREED * Makeup::z(m.greed)).exp()
-        * hot;
+        * hot
+        * if matches!(a.gained, Gain::Signed | Gain::Moved) { LANDED } else { 1.0 };
     odds / (1.0 + odds)
 }
 
@@ -516,8 +531,26 @@ fn sit_on(w: &mut World, k: usize, hc: Option<usize>) {
 
 /// A Level III slip: a minor rule, or anything nobody meant (an
 /// inadvertent, isolated, minimal break; a small benefit given by mistake).
+/// A player's own matter is handled the same way, reported at once and
+/// never investigated (`reinstatement`).
 pub fn level_three(a: &Act) -> bool {
-    !a.willful || book::rule(a.rule).weight == Weight::Minor
+    !a.willful || book::rule(a.rule).weight == Weight::Minor || reinstatement(a)
+}
+
+/// A player's own benefit, bet or agent's money that nobody on the staff
+/// knew of is the reinstatement staff's matter, not a case against the
+/// school: he is held out and repays (`player_sits`), and the school's part
+/// is a Level III report. A staff member who knew makes it the school's
+/// (Ohio State 2011, where the head coach knew of the players' sales).
+pub fn reinstatement(a: &Act) -> bool {
+    let staff = |p: &Party| match *p {
+        Party::Coach(c) => Some(c) == a.head || Some(c) == a.staff,
+        Party::Aide(..) | Party::You => true,
+        _ => false,
+    };
+    matches!(a.by, Party::Player(_))
+        && matches!(a.rule, R::ExtraBenefit | R::Betting | R::AgentBenefits)
+        && !super::knowers::knowers(a).iter().any(|(p, part)| *part == Part::Knew && staff(p))
 }
 
 /// Whether a lead reached a body: every channel but the office, and the

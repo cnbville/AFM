@@ -123,6 +123,15 @@ pub struct NflTeamSeason {
     /// 0 out of the playoffs; the round it went out in, 1 wild card to 4
     /// the Super Bowl; 5 the champion.
     pub round: u32,
+    /// Won its division (the program's bar, lane PB1); false in a file
+    /// from before it.
+    #[serde(default)]
+    pub division_title: bool,
+    /// Its offense's and defense's reads against what their men should
+    /// produce (lane PB5, `staff::side_read`): none for a season mostly on
+    /// the stand-in and in an older file.
+    #[serde(default)]
+    pub sides: Option<[f32; 2]>,
 }
 
 /// A game's place on the calendar (T1.2, T2): the kickoff in Eastern time,
@@ -2710,6 +2719,15 @@ fn black_monday(w: &mut World, d: Date) {
     // the season and gets the games since you took it (you, with no
     // interim); the man you replaced got his the day he left.
     let took = w.nfl_takeover();
+    // The division winners: each conference's first seeds, one a division.
+    let (_, seeds) = field(w, &s);
+    let divisions = |c: usize| {
+        let mut d: Vec<usize> = (0..n).filter(|&t| s.conf[t] == c).map(|t| s.div[t]).collect();
+        d.sort_unstable();
+        d.dedup();
+        d.len()
+    };
+    let per_conf = [divisions(0), divisions(1)];
     // The season's book, under the coach of most of its games.
     for t in (0..n).filter(|&t| s.active[t]) {
         let coach = w.nfl_book_coach(t);
@@ -2721,8 +2739,12 @@ fn black_monday(w: &mut World, d: Date) {
             ties: s.ties[t],
             coach,
             round: 0,
+            division_title: seeds.get(t).copied().flatten().is_some_and(|k| k <= per_conf[s.conf[t].min(1)]),
+            sides: None,
         });
     }
+    // Each side read against its men, for the coordinators' reviews.
+    super::staff::side_read::nfl(w);
     for t in (0..n).filter(|&t| s.active[t]) {
         let games = (s.wins[t] + s.losses[t] + s.ties[t]).max(1);
         let share = (s.wins[t] as f64 + 0.5 * s.ties[t] as f64) / games as f64;
@@ -2834,7 +2856,10 @@ fn play_round(w: &mut World, round: u32, d: Date) {
     for r in w.nfl_seasons.iter_mut().rev().take_while(|r| r.year == s.year) {
         r.round = s.out_round.get(r.team).copied().unwrap_or(0);
     }
+    let year = s.year;
     *w.nfl_season.as_mut().unwrap() = s;
+    // Each club's season against its bar (lane PB1).
+    super::bar::book_nfl(w, year);
     w.log.nfl_games += 1;
     super_bowl_book(w, champ, loser, d);
 }

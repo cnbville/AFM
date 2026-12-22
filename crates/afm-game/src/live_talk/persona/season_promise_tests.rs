@@ -62,12 +62,16 @@ fn next_year_in_january_is_the_season_after_the_coming_one() {
     let id = talk(&mut g, him, "role");
     let mut plan = act("plan", "", "", "");
     plan["words"] = "second running back this year".into();
+    // Said as settled, so a promise (said as how you see him, the same
+    // words are a plan: `plan_tests::a_start_said_as_how_you_see_him_is_the_plan`).
+    let mut next = start("next_season", "if you progress well");
+    next["words"] = "you'll be a starter next year".into();
     let v = line(
         &mut g,
         &f,
         id,
-        ear(vec![plan, start("next_season", "if you progress well")], vec![], false),
-        "I saw you as my second running back this year and then a starter next year if you progress well.",
+        ear(vec![plan, next], vec![], false),
+        "You're my second running back this year, and you'll be a starter next year if you progress well.",
     );
     // The card names the seasons by year.
     let card = last(&f, EAR);

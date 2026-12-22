@@ -51,6 +51,9 @@ pub(crate) struct TeamResult {
     /// team page's seasons; `totals` counts engine games only).
     #[serde(default)]
     pub points: [u32; 2],
+    /// What its postseason reached so far (the program's bar, lane PB1).
+    #[serde(default)]
+    pub post: super::program::Post,
 }
 
 impl TeamResult {
@@ -374,6 +377,22 @@ pub(crate) fn hs_roles(w: &World, schools: &[usize]) -> Vec<(usize, PlayingTime)
         .collect()
 }
 
+/// How far a staff sets a young man back on its chart (points of his
+/// overall), by his class as his roster lists it (`eligibility::college_class`):
+/// a freshman, true or redshirt, most, a sophomore half as much, more at a
+/// bigger program. His class reads his year in school, one back with a
+/// redshirt, so a man who sat years (a redshirt, a transfer's sit, a year
+/// out for grades, the 2020 season that counted for nobody) is an
+/// upperclassman here as on the roster. Before, it read his seasons played,
+/// so each year sat held him back like a true freshman.
+pub(crate) fn young_block(class: u32, prestige: f64) -> f64 {
+    match class {
+        0 => 4.0 + 6.0 * prestige,
+        1 => 2.0 + 3.0 * prestige,
+        _ => 0.0,
+    }
+}
+
 /// Depth charts at every college program. Young players must beat the
 /// upperclassmen ahead of them.
 pub(crate) fn college_roles(w: &World) -> Vec<(usize, PlayingTime)> {
@@ -394,16 +413,14 @@ pub(crate) fn program_chart(
     let year = w.year as u64;
     let seed = w.options.seed as u64;
     let people = &w.people;
+    let next = super::eligibility::next_season(w);
     let mut entries: Vec<(usize, Position, f64)> = prog
         .roster
         .iter()
         .map(|&i| {
             let p = &people[i];
-            let blocked = match p.college_seasons {
-                0 => 4.0 + 6.0 * prog.prestige,
-                1 => 2.0 + 3.0 * prog.prestige,
-                _ => 0.0,
-            };
+            let (class, _) = super::eligibility::college_class(p, next, next, prog.division);
+            let blocked = young_block(class, prog.prestige);
             // An AI head coach rates a man he's close to a little
             // higher, inside his read's noise (coach and player
             // bonds, section 8: the coach's guy).
@@ -938,6 +955,50 @@ pub(crate) fn project_notes(w: &mut World, news: Vec<(u32, crate::progression::N
     }
 }
 
+/// The chance a cadet leaves a service academy at this fall camp, before
+/// his obligation starts with his third year (`ncaa::SERVICE_YEARS`): after
+/// plebe year and after his second, the two years a cadet may resign and
+/// owe nothing. Plebe summer, the plebe year's regimen and the academic
+/// load send home most of those not drawn to the life, so the chance is
+/// bigger the weaker his call to serve (`recruiting::service_call`).
+/// Real (ESPN's 2026 rosters, Army and Navy together): 67 freshmen a
+/// team, 48.5 sophomores, 39 juniors and 37.5 seniors, so about 28% of a
+/// class gone after its first year, 20% after its second and few later,
+/// every reason in. Sizes proposed, not confirmed.
+///
+/// That total is one decision with two roads. The portal is the road for a
+/// cadet who wants to play on elsewhere, and its windows drew him this
+/// cycle at `lean x era` (`recruiting::portal_open`, the lean as it stood
+/// when the cycle closed, `cycle_lean`, at the cycle's `era`); a cadet
+/// still here at fall camp is one those draws passed over. So the chance
+/// here is what is left of his total once the portal had its share,
+/// `(total - portal) / (1 - portal)`, and his leaving counts once
+/// (before 2026-12-21 the portal drew on top of a total that already held
+/// every reason to go). A coaching change or a buried backup's lean moves
+/// how he goes more than whether; only a portal draw past his whole total
+/// leaves nothing here.
+pub(crate) fn academy_leave(p: &super::Person, season: i32, cycle_lean: f64, era: f64) -> f64 {
+    // At this fall camp he starts his year `season - class_of + 1`; this
+    // camp, before his third year's classes, is the last day he may go
+    // owing nothing (`ncaa::service_owed`).
+    let base = match season - p.class_of {
+        1 => ACADEMY_LEAVE[0],
+        y if y == super::ncaa::FREE_YEARS => ACADEMY_LEAVE[1],
+        _ => return 0.0,
+    };
+    let total = base * super::ncaa::leave_weight(p);
+    let portal = (cycle_lean.max(0.0) * era).min(1.0);
+    if portal >= total { 0.0 } else { (total - portal) / (1.0 - portal) }
+}
+
+/// [`academy_leave`]'s total for the typical cadet (`ncaa::leave_weight`
+/// 1), after the first year and after the second: the real rosters' 28%
+/// and 20%. Until 2026-12-21 they were 0.3 and 0.18 at a call to serve of
+/// 0.3, but only boys who apply become cadets and the typical cadet's call
+/// is about 0.54, so a class lost about a quarter less than real once the
+/// portal no longer made up the rest.
+const ACADEMY_LEAVE: [f64; 2] = [0.28, 0.20];
+
 pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
     // Each college player gets this season's row in `college_staff` below:
     // the kept lists of rows start again (`kept`).
@@ -1069,11 +1130,20 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
             .map(|i| if role_of[i].is_some() { super::folk::bonds::coachability_lift(world, i) } else { 0.0 })
             .collect()
     };
+    // The era of the portal cycle that closes at this fall camp, the one a
+    // cadet's portal draws ran at (`academy_leave`).
+    let academy_era = {
+        let label = year as i32 - 1;
+        super::recruiting::era_factor(label, w.changes.rules(label).transfer)
+    };
     let (people, schools, programs, coaches) = (&mut w.people, &w.high_schools, &w.programs, &w.coaches);
     let capital = &w.capital;
     people.par_iter_mut().zip(role_of.par_iter()).enumerate().for_each(|(i, (p, role))| {
         let Some(role) = *role else { return };
         p.incident = false;
+        // The cycle's lean, kept for a cadet's decision below (`academy_leave`)
+        // before the new season clears it.
+        let cycle_lean = p.cal.lean;
         p.cal.season_reset();
         // A college part left blank by a write of nothing goes (memory diet).
         p.later.tidy();
@@ -1398,6 +1468,19 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
             p.note(format!("Walked away from football at {age}."));
             p.stage = Stage::Done;
         }
+        // A cadet who finds the academy isn't for him goes before his
+        // service obligation starts with his third year (`academy_leave`).
+        if p.stage == Stage::College
+            && let Some(j) = p.college
+            && super::ncaa::service_academy(&programs[j])
+        {
+            let chance = academy_leave(p, year as i32, cycle_lean, academy_era);
+            if chance > 0.0 && p.rng.chance(chance) {
+                let age = p.player.age - 1;
+                p.note(format!("Left {} at {age}, before his service obligation.", programs[j].real_name));
+                p.stage = Stage::Done;
+            }
+        }
     });
     // A healing major injury's rehab loss comes back at his next step.
     for id in rehab_due.into_inner().unwrap() {
@@ -1456,6 +1539,13 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
 /// slumps and breakouts included), its preseason strength, and its
 /// off-field incidents.
 pub(crate) fn team_strength(roster: &[usize], people: &[super::Person]) -> (f64, f64, u32) {
+    let (sum, pre, n, incidents) = starters(roster, people);
+    if n == 0.0 { (30.0, 30.0, incidents) } else { (sum / n, pre / n, incidents) }
+}
+
+/// A roster's starters as they play this season and as they started it,
+/// summed, with their count and the roster's off-field incidents.
+fn starters(roster: &[usize], people: &[super::Person]) -> (f64, f64, f64, u32) {
     let mut sum = 0.0;
     let mut pre = 0.0;
     let mut n = 0.0;
@@ -1476,17 +1566,44 @@ pub(crate) fn team_strength(roster: &[usize], people: &[super::Person]) -> (f64,
         sum += p.last_performance.get().unwrap_or(camp);
         n += 1.0;
     }
-    if n == 0.0 { (30.0, 30.0, incidents) } else { (sum / n, pre / n, incidents) }
+    (sum, pre, n, incidents)
 }
 
 /// Every program's season record so far, with its strength (game
 /// management turns talent into wins).
 pub(crate) fn college_results(w: &World) -> Vec<TeamResult> {
     let people = &w.people;
+    let lineups: Vec<(f64, f64, f64, u32)> = w.programs.par_iter().map(|p| starters(&p.roster, people)).collect();
+    // Each division's typical starter, as it plays and as it started, and
+    // how many starters its teams field, over the programs that dress a team.
+    let mut typical = [(0.0, 0.0, 0.0, 0.0); super::data::DIVISION_COUNT];
+    for (p, &(sum, pre, n, _)) in w.programs.iter().zip(&lineups) {
+        if n > 0.0 && p.roster.len() >= DRESS {
+            let t = &mut typical[p.division as usize];
+            *t = (t.0 + sum, t.1 + pre, t.2 + n, t.3 + 1.0);
+        }
+    }
     w.programs
-        .par_iter()
-        .map(|p| {
-            let (strength, preseason, incidents) = team_strength(&p.roster, people);
+        .iter()
+        .zip(&lineups)
+        .map(|(p, &(sum, pre, n, incidents))| {
+            let (strength, preseason) = match typical[p.division as usize] {
+                // A program short of a team once history is recorded still
+                // plays its games (`college::sits_out`): the starters it
+                // hasn't got stand in at its division's typical starter, as
+                // in a small world, whose sample leaves the lower levels'
+                // rosters thin (their other men aren't drawn), or a team
+                // short of men. Before recorded history such a program sits.
+                (all, all_pre, count, teams)
+                    if w.recording && p.roster.len() < DRESS && teams > 0.0 && n < count / teams =>
+                {
+                    let lineup = count / teams;
+                    let fill = lineup - n;
+                    ((sum + fill * all / count) / lineup, (pre + fill * all_pre / count) / lineup)
+                }
+                _ if n == 0.0 => (30.0, 30.0),
+                _ => (sum / n, pre / n),
+            };
             let gm = p.head_coach.map_or(0.0, |c| (w.coaches[c].ability().game_management - 10.0) * 0.12);
             TeamResult {
                 strength: strength + gm,
@@ -1498,6 +1615,9 @@ pub(crate) fn college_results(w: &World) -> Vec<TeamResult> {
         })
         .collect()
 }
+
+/// The men a college team needs to dress (22: one side of the ball each).
+pub(crate) const DRESS: usize = 22;
 
 /// Trial tooling: each FBS starting lineup by position, rated as `strength`
 /// rates it, with depth, experience, kicker and the coordinators' calling.
@@ -1550,10 +1670,15 @@ pub(crate) fn record_lineups(w: &mut World) {
     }
 }
 
-/// How much a gap in starters' average rating decides a college game. At 3.5,
-/// a team 5 points better wins about 4 in 5 (proposed, not confirmed; the
-/// match engine in section 3 replaces this stand-in).
-pub(crate) const COLLEGE_SPREAD: f64 = 3.5;
+/// How much a gap in starters' average rating decides a college game, on
+/// the stand-in (a world played without the match engine) and in the reads
+/// that weigh a game before it is played. At 2.5 a team 5 points better wins
+/// about 7 in 8. Sized on real FBS records (CFBD 2014-2023: teams' win shares
+/// spread 0.214 apart, 20.3% of seasons with 10 wins or more): at the old 3.5
+/// the seed 677 stand-in world's spread 0.196 with 13.4% at 10 wins, at 2.5
+/// 0.214 with 16.7%. The engine's own worlds sit at real (seeds 421, 431 and
+/// 451: 0.215-0.219, 18.6-19.4%). Proposed, not confirmed.
+pub(crate) const COLLEGE_SPREAD: f64 = 2.5;
 
 pub(crate) fn win_chance(a: f64, b: f64, spread: f64, home: f64) -> f64 {
     1.0 / (1.0 + (-(a - b + home) / spread).exp())
@@ -1761,8 +1886,8 @@ pub(crate) fn your_calls(w: &World, who: Option<usize>, base: f64, adaptation: f
 }
 
 /// A college team for the match engine: its players and its staff's calling.
-/// The systems are the ones the staff installed this spring (S3); a new
-/// playbook is known only as far as it shares the old one (S5).
+/// The systems are the ones the staff installed this spring (S3); each man
+/// knows the playbook by his years in it (`playbook::years`, S5).
 /// How a player comes into a game (dialogue D4): his mood, and how much
 /// he believes his head coach: your players their trust in you, everyone
 /// else by his coach's way with people (proposed, not confirmed).
@@ -1812,11 +1937,11 @@ pub(crate) fn game_team(w: &World, prog: &super::program::Program) -> Option<Gam
         .map(|&i| &w.people[i])
         .filter(|p| p.stage == Stage::College && !super::folk::rules::sitting(w, p.player.id, w.today))
         .map(|p| {
-            // This season counts as one (settled when it ends).
-            let seasons = (p.college_seasons + p.cal.count_pending as u32) as f64;
+            // His years in this playbook (`playbook::years`: his years on
+            // the roster, the years before a new staff's playbook or a new
+            // system at what carried over), this season counting as one.
             let experience = p.college_snaps as f64 / SEASON_SNAPS as f64;
-            let side = if super::systems::offense(p.player.position) { inst.off_known } else { inst.def_known };
-            let know = clamp(0.78 + 0.05 * seasons, 0.0, 0.95) * (0.8 + 0.2 * side);
+            let know = super::playbook::known(super::playbook::years(w, p, w.year), 1.0, 0.78, 0.05, 0.95);
             let mut g = GamePlayer::from_player(&p.player, know, experience);
             (g.mood, g.belief) = game_mind(p, seat, rel);
             bond_mind(w, p.player.id, head, &mut g);

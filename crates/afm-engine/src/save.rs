@@ -352,6 +352,9 @@ pub fn read_world(path: &Path) -> std::io::Result<World> {
     // A file from before the one store for infractions (lane IF1): the
     // built pieces' own lists move into it.
     crate::world::infractions::ensure(&mut w);
+    // A file from before the program's bar (lane PB1): its bars replayed
+    // from the seasons it keeps.
+    crate::world::bar::after_load(&mut w);
     // A file from before the House designation was stored keeps its rule.
     crate::world::counts::designations_after_load(&mut w);
     // A file from before the measured fit (lane SF11): each job's norms.
@@ -458,7 +461,7 @@ fn read_parts(path: &Path, f: &mut impl Read) -> std::io::Result<World> {
         seasons.set_len(n_seasons);
     }
     let mut w = world;
-    w.people = people;
+    w.people = people.into();
     w.alumni = alumni_v;
     w.news = news_v;
     w.stats.seasons = seasons;

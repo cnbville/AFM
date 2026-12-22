@@ -25,6 +25,7 @@
 
 pub mod between;
 pub mod booster;
+pub mod call_about;
 pub mod channels;
 pub mod direction;
 pub mod everyone;
@@ -1548,6 +1549,19 @@ impl Resolving for Conversation<'_> {
         };
         // On a call, one ask of his own unless you give him the floor (the
         // spec's size): a sit-down has room for more, one at a time.
+        // On his family's call about one change, a want it doesn't touch
+        // waits until the coach takes the talk there or gives them the
+        // floor, and money comes up only when it's really at stake
+        // (`call_about`). Before it the call was theirs, so their heaviest
+        // want came up from the first line whatever the call was about.
+        let about = s.and_then(|sc| call_about::of(w, sc));
+        let on_call = |x: &Want| {
+            about.is_none_or(|a| {
+                a.touches(x.kind)
+                    || (x.kind != WantKind::Money
+                        && (open_floor || t.direction.now == Some(direction::of_want(x.kind))))
+            })
+        };
         let call = matches!(
             room.channel,
             super::room::Channel::Phone
@@ -1573,6 +1587,7 @@ impl Resolving for Conversation<'_> {
                         && !open.raised(x.kind)
                         && !asked_about(reading, &open, x.kind)
                         && his_moment(x)
+                        && on_call(x)
                         // A walk-on keeps his scholarship to himself unless
                         // he has the nerve today (walk-on gap W3).
                         && (x.kind != WantKind::Scholarship
@@ -2293,6 +2308,18 @@ fn taken(w: &World, him: Them, c: &store::OnTable) -> Offer {
     }
     o.terms.extend(c.terms.iter().cloned());
     let asks = c.asks.join(", ");
+    // His number or years in place of yours: your words name what you
+    // offered, so the deal is said from its terms ("$980,000 a year, 2
+    // years"), never "How does 800,000 sound, with $980,000 a year".
+    let replaced = c.gives.iter().any(|g| matches!(g, Give::Money(_) | Give::Years(_)));
+    if replaced {
+        let mut parts: Vec<String> = o.gives.iter().map(Give::words).collect();
+        parts.extend(o.terms.iter().map(|u| if u.season { crate::world::folk::terms::words(u) } else { u.words() }));
+        parts.retain(|x| !x.is_empty());
+        o.words = parts.join(", ");
+        o.kind = super::deals::kind_of(w, him, &o);
+        return o;
+    }
     o.words = match (o.words.trim().is_empty(), asks.is_empty()) {
         (true, _) => asks,
         (false, true) => o.words.clone(),
@@ -2641,14 +2668,19 @@ fn his_number(w: &World, him: Them, topic: Topic, act: &Act) -> Option<String> {
     if !asks_money {
         return None;
     }
-    let named = folk::hiring::talk(w, c).and_then(|t| t.named);
-    let ask = named.unwrap_or_else(|| folk::hiring::ask(w, c, role));
+    // One number for the whole talk (`hiring::number`): the one he last
+    // named, which he stands by, else where his haggling opens.
+    let (ask, named) = folk::hiring::number(w, c, role);
+    let words = super::terms::money_words;
+    if named {
+        return Some(format!("He gives you the number he already named: {} a year.", words(ask)));
+    }
     let m = super::makeup::makeup(w, him);
     let cagey = 0.5 * super::makeup::Makeup::z(m.greed) - 0.5 * super::makeup::Makeup::z(m.warmth)
         + if trust_of(w, him) < 0.3 { 0.3 } else { 0.0 };
-    let words = super::terms::money_words;
     Some(if cagey >= CAGEY {
-        let floor = (folk::hiring::pay_now(w, c) * 1.05).max(ask * 0.9);
+        // A floor is never over the number he'd open at.
+        let floor = (folk::hiring::pay_now(w, c) * 1.05).max(ask * 0.9).min(ask);
         if super::makeup::Makeup::z(m.ego) > 0.2 {
             format!("He won't give you an exact number, but he gives you his floor: not under {} a year.", words(floor))
         } else {

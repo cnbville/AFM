@@ -121,7 +121,7 @@ fn cursing_in_front_of_his_family_lands_badly_and_the_nfl_is_used_to_it() {
     // doesn't.
     let quiet = Wants { hard: 0.2, swears: false, ..Wants::default() };
     let nfl = Wants { nfl: true, ..quiet };
-    let at = line("firm", "profane", "work", "neutral", "tell");
+    let at = line("firm", "profane", "man", "neutral", "tell");
     assert!(
         land(&at, &nfl, 0.5, None, &Setting::default()).trust > land(&at, &quiet, 0.5, None, &Setting::default()).trust
     );
@@ -312,4 +312,174 @@ fn a_blank_start_gives_recruits_nothing_and_a_new_coach_meets_a_fresh_trust() {
     w.people[i].trust = 1.0;
     let high = manner::ai_fit(&w, Some(c), i);
     assert_eq!(low, high, "the last coach's trust doesn't carry to a new one");
+}
+
+/// "Run to the ball, every fucking snap. That's the standard." Hot and
+/// profane, aimed at the work.
+fn effort() -> Manner {
+    line("hot", "profane", "work", "neutral", "tell")
+}
+
+#[test]
+fn harsh_and_demanding_about_effort_is_no_abuse() {
+    // Item 16: only heat aimed at the man runs the harm path. A shaky man
+    // with nothing between you takes effort-aimed fire flat, never as abuse.
+    let set = Setting { public: true, ..Setting::default() };
+    let t = land(&effort(), &shaky(), 0.0, None, &set);
+    assert_eq!(t.abuse, 0.0, "{t:?}");
+    assert!(!matches!(t.as_, TookAs::Hurt | TookAs::ShutDown | TookAs::PushesBack), "{t:?}");
+    assert!(t.trust >= 0.0, "{t:?}");
+    // The same heat at the man still runs it, softened by the bond.
+    let raw = land(&soft(), &shaky(), 0.0, None, &set);
+    let bonded = land(&soft(), &shaky(), 0.9, None, &set);
+    assert!(raw.abuse > 0.0 && raw.trust < bonded.trust, "{raw:?} {bonded:?}");
+    assert_eq!(manner::at_man(manner::AIM[1].1), 0.0);
+    assert_eq!(manner::at_man(manner::AIM[2].1), 1.0);
+}
+
+#[test]
+fn cursing_about_the_work_offends_nobody_in_a_team_room() {
+    // Item 17: a man who doesn't swear minds cursing aimed at him, or in
+    // front of his family, never cursing about the work or the opponent.
+    let quiet = Wants { hard: 0.2, swears: false, ..Wants::default() };
+    let room = Setting { public: true, ..Setting::default() };
+    let clean = line("hot", "clean", "work", "neutral", "tell");
+    let cursed = land(&effort(), &quiet, 0.5, None, &room);
+    assert_ne!(cursed.as_, TookAs::Language, "{cursed:?}");
+    assert!((cursed.trust - land(&clean, &quiet, 0.5, None, &room).trust).abs() < 1e-6);
+    let out = land(&destroy(), &quiet, 0.5, None, &room);
+    assert_ne!(out.as_, TookAs::Language);
+    // At the man it still offends him; in front of his family anywhere.
+    let at = line("firm", "profane", "man", "neutral", "tell");
+    assert!(
+        land(&at, &quiet, 0.5, None, &room).trust < land(&at, &Wants { swears: true, ..quiet }, 0.5, None, &room).trust
+    );
+    let home = Setting { family: true, ..Setting::default() };
+    assert_eq!(land(&effort(), &quiet, 0.5, None, &home).as_, TookAs::Language);
+}
+
+#[test]
+fn a_losing_room_wants_the_fire() {
+    // Item 18: after a 2-10 season, fire aimed at losing and the rivals
+    // lifts men who don't usually want a hard coach.
+    let middle = Wants { hard: -0.1, swears: true, ..Wants::default() };
+    let plain = Setting { public: true, ..Setting::default() };
+    let losing = Setting { losing: manner::losing_of(2, 10), ..plain };
+    assert!((losing.losing - 0.833).abs() < 0.01);
+    assert_eq!(manner::losing_of(6, 6), 0.0);
+    assert_eq!(manner::losing_of(0, 0), 0.0);
+    let calm = land(&destroy(), &middle, 0.3, None, &plain);
+    let hungry = land(&destroy(), &middle, 0.3, None, &losing);
+    assert_eq!(calm.as_, TookAs::Flat);
+    assert_eq!(hungry.as_, TookAs::FiredUp);
+    assert!(hungry.mood > calm.mood && hungry.trust >= calm.trust, "{calm:?} {hungry:?}");
+    // Not the shakiest men, and not fire at the man.
+    let s = land(&destroy(), &shaky(), 0.3, None, &losing);
+    assert_eq!(s.as_, TookAs::Flat);
+    assert_eq!(land(&soft(), &middle, 0.3, None, &losing).trust, land(&soft(), &middle, 0.3, None, &plain).trust);
+}
+
+#[test]
+fn the_coach_who_lost_gets_less_patience_for_his_fire() {
+    // Item 18, the coach who lost: the room that went 2-10 wants change
+    // from him too. His fire at losing lifts nobody new, and even a man
+    // who wants it hard takes it less well than he would have after a
+    // .500 season.
+    let middle = Wants { hard: -0.1, swears: true, ..Wants::default() };
+    let plain = Setting { public: true, ..Setting::default() };
+    let new = Setting { losing: manner::losing_of(2, 10), ..plain };
+    let same = Setting { lost_it: true, ..new };
+    assert_eq!(land(&destroy(), &middle, 0.3, None, &same).as_, TookAs::Flat);
+    let fresh = land(&destroy(), &competitor(), 0.3, None, &new);
+    let even = land(&destroy(), &competitor(), 0.3, None, &plain);
+    let worn = land(&destroy(), &competitor(), 0.3, None, &same);
+    assert!(fresh.mood >= even.mood && even.mood > worn.mood, "{fresh:?} {even:?} {worn:?}");
+    assert!(even.trust > worn.trust, "{even:?} {worn:?}");
+    // A winning season leaves him nothing to answer for.
+    let won = Setting { lost_it: true, ..plain };
+    assert_eq!(land(&destroy(), &competitor(), 0.3, None, &won), even);
+    // Fire at the man runs its own path, the same either way.
+    assert_eq!(land(&soft(), &middle, 0.3, None, &same).trust, land(&soft(), &middle, 0.3, None, &plain).trust);
+}
+
+#[test]
+fn your_reputation_counts_from_the_first_line() {
+    // Item 19: a man who knows you by reputation expects your heat before
+    // his own talks with you.
+    let (mut w, id) = player();
+    let him = Them::Player(id);
+    assert_eq!(manner::usual_heat(&w, him), None, "a blank start: nothing expected");
+    w.career.as_mut().unwrap().you.profile.manner = "firebreather".into();
+    let fire = manner::usual_heat(&w, him).expect("known by reputation");
+    assert!(fire > 0.7, "{fire}");
+    assert_eq!(manner::seen_of(&w, him).unwrap().own, 0.0);
+    w.career.as_mut().unwrap().you.profile.manner = "professor".into();
+    let calm = manner::usual_heat(&w, him).unwrap();
+    assert!(calm < 0.2);
+    // A known calm coach's outburst lands as rare; the Firebreather's heat
+    // is expected.
+    let set = Setting::default();
+    let rare = land(&destroy(), &competitor(), 0.5, Some(calm), &set);
+    let expected = land(&destroy(), &competitor(), 0.5, Some(fire), &set);
+    assert!(rare.mood > expected.mood, "{rare:?} {expected:?}");
+}
+
+#[test]
+fn an_ai_coachs_fire_lifts_a_losing_room_as_yours_does() {
+    // Item 18 at the source: a season of an AI coach's fire aimed at losing
+    // and the rivals lands better on his men after a losing season if he is
+    // new there, and worse if he coached it, as your lines do in your own
+    // room.
+    let (mut w, id) = player();
+    let you = w.career.as_ref().unwrap().coach;
+    let i = w.people.iter().position(|p| p.player.id == id).unwrap();
+    let out = |m: &Manner| m.heat * manner::aimed_out(m.aim);
+    let (k, c) = w
+        .programs
+        .iter()
+        .enumerate()
+        .filter_map(|(k, p)| p.head_coach.map(|c| (k, c)))
+        .filter(|&(_, c)| c != you)
+        .max_by(|a, b| out(&manner::ai(&w, a.1)).total_cmp(&out(&manner::ai(&w, b.1))))
+        .unwrap();
+    assert!(out(&manner::ai(&w, c)) > 0.05, "{:?}", manner::ai(&w, c));
+    // His team's last finished season, a year before any live results.
+    let year = w.year - 5;
+    let other = (0..w.coaches.len()).find(|&x| x != c && x != you).unwrap();
+    let mut fit_after = |wins: u32, losses: u32, coach: usize| {
+        w.programs[k].seasons = vec![crate::world::program::ProgramSeason {
+            year,
+            wins,
+            losses,
+            conference_title: false,
+            national_title: false,
+            coach: Some(coach),
+            strength: 0.0,
+            totals: Default::default(),
+            conference_won: None,
+            conference: None,
+            division: None,
+            points: [0, 0],
+            share: None,
+            vacated: 0,
+            post: Default::default(),
+            sides: None,
+        }];
+        let t = crate::world::folk::Team::College(k);
+        (manner::losing_team(&w, t, c), manner::ai_fit(&w, Some(c), i))
+    };
+    let ((won, _), after_win) = fit_after(13, 1, other);
+    let ((lost, his), after_loss) = fit_after(1, 13, other);
+    assert_eq!(won, 0.0);
+    assert!(lost > 0.9 && !his, "{lost}");
+    assert!(after_loss > after_win, "losing room {after_loss} against a winning one {after_win}");
+    // The man who went 1-13 himself: the room has heard it.
+    let ((_, his), after_his_loss) = fit_after(1, 13, c);
+    assert!(his);
+    let ((_, _), after_his_win) = fit_after(13, 1, c);
+    assert!(after_his_loss < after_loss, "his own losing room {after_his_loss} against a new coach's {after_loss}");
+    assert!(
+        after_his_loss <= after_his_win,
+        "his own losing room {after_his_loss} against his winning one {after_his_win}"
+    );
 }

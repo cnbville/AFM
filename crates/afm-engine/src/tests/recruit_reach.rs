@@ -27,9 +27,10 @@ const GROUP: std::ops::Range<u32> = 7500..7507;
 const LEAVE: u32 = 719;
 const PROMISE_MENU: u32 = 7520;
 
-/// Your FBS program and `n` high school seniors of the class signing next.
+/// Your FBS program (one that gives scholarships: an academy offers only
+/// to boys who apply) and `n` high school seniors of the class signing next.
 fn class(n: usize) -> (World, usize, Vec<usize>) {
-    let mut w = seat("college");
+    let mut w = seat("scholarship");
     let mine = w.seat.and_then(|s| s.program).unwrap();
     w.add_class_aged(17);
     let next = recruiting::next_class(&w);
@@ -196,6 +197,10 @@ fn his_family_calls_about_a_commitment_at_his_spot_and_opens_on_it() {
         w.today = w.today.add(1);
     }
     let sid = w.folk.scenes.iter().find(|s| s.kind == Scenes::FamilyCall && s.a == id as u64).expect("they call").id;
+    // A call about a commitment at his spot is not about money, and you've
+    // named none to him: money stays off the card.
+    let call = w.folk.scenes.iter().find(|x| x.id == sid).unwrap();
+    assert!(reach::money_off_the_call(&w, call), "money stays off a call about a commitment");
     let s = scene::open(&mut w, sid).unwrap();
     let name = w.people[other].name.clone();
     assert!(s.lines.iter().any(|l| l.by == 2 && l.text.contains(&name)), "they open on what changed: {:?}", s.lines);
@@ -596,33 +601,74 @@ fn a_rival_offer_that_can_wait_costs_when_left_and_a_call_back_answers_it() {
     assert_eq!(makeup::trust(&w, him), trust, "your call answered him");
 }
 
-/// A coach leaving is a call for the families close to him (Cain,
-/// 2026-12-22: every offered kid's family called on his first morning about
-/// a coach most had never dealt with): the head coach's, his position
-/// coach's, and the families in the state he recruits.
+/// A coach who left your program is news to a family only when their boy
+/// is tied to him (Cain's gap, 2026-12-20): a kid the new staff offered
+/// has nothing to call about; one who gave the old staff his word, took
+/// the old head coach's official visit, or would play in the man's room
+/// does.
 #[test]
-fn a_coach_leaving_is_a_call_for_the_families_close_to_him() {
-    let (w0, mine, kids) = class(60);
-    let mut w = w0;
-    let i = kids[0];
-    let pos = crate::world::coach::Group::of(w.people[i].player.position);
-    let state = w.people[i].home_state;
-    let left = |k: usize| claims::Point::new(Kind::CoachLeft).text("coach", "Coach X").refer(claims::Ref::Coach(k));
-    let staff = w.programs[mine].position_coaches;
-    // His position coach: close.
-    let pc = staff[pos as usize].expect("a position coach for his group");
-    assert!(reach::close_to_leaver(&w, i, mine, &left(pc)), "his own position coach");
-    // The head coach: close.
-    let hc = w.programs[mine].head_coach.unwrap();
-    assert!(reach::close_to_leaver(&w, i, mine, &left(hc)), "the head coach");
-    // Another group's coach from another state: not close.
-    let other = (0..staff.len())
-        .filter(|&g| g != pos as usize)
-        .filter_map(|g| staff[g])
-        .find(|&k| w.coaches[k].home_state != Some(state))
-        .expect("another group's coach from elsewhere");
-    assert!(!reach::close_to_leaver(&w, i, mine, &left(other)), "a stranger's family doesn't call");
-    // The same man recruiting his state: close.
-    w.coaches[other].home_state = Some(state);
-    assert!(reach::close_to_leaver(&w, i, mine, &left(other)), "the man who recruits his state");
+fn only_a_family_tied_to_the_coach_who_left_calls_about_it() {
+    use crate::world::coach::{Employer, Group as Room, Role, Stint};
+    use crate::world::news::{Channel, NewsItem, NewsKind};
+    let (mut w, mine, kids) = class(400);
+    let i = *kids
+        .iter()
+        .find(|&&i| claims::group_cares(&w.people[i], Ear::Decider)[Group::People as usize] >= reach::FAMILY_CARE + 0.1)
+        .expect("a family that weighs the people");
+    let id = w.people[i].player.id;
+    fc::add(&mut w, id).unwrap();
+    fc::offer(&mut w, id).unwrap();
+    let today = w.today;
+    // The old head coach: a man of another program, his last stint the
+    // head job here, gone today.
+    let k = (0..w.coaches.len())
+        .find(|&k| w.coaches[k].job.is_some_and(|j| j.employer != Employer::College(mine)) && !w.coaches[k].retired)
+        .expect("a coach elsewhere");
+    let stint = |role| Stint {
+        employer: Employer::College(mine),
+        role,
+        from: today.year() - 4,
+        to: today.year(),
+        wins: 0,
+        losses: 0,
+        titles: 0,
+        ended: Default::default(),
+    };
+    w.coaches[k].history.push(stint(Role::HeadCoach));
+    let name = w.coaches[k].name.clone();
+    let item = NewsItem {
+        date: Some(today),
+        at: None,
+        year: w.year,
+        kind: NewsKind::CoachLeft,
+        channel: Channel::News,
+        program: Some(mine),
+        text: format!("Head coach {name} leaves."),
+        refs: Vec::new(),
+    }
+    .link(crate::calendar::Link::Coach(k as u32), &name);
+    w.news.push(item);
+    let calls = |w: &World| reach::family_reason(w, i, mine).is_some_and(|x| x.0 == Kind::CoachLeft);
+    let sheet = claims::recruit(&w, i, mine, Ear::Decider);
+    assert!(sheet.get(Kind::CoachLeft).is_some(), "the news is on his sheet");
+    assert!(!calls(&w), "a kid the old head coach never recruited has nothing to call about");
+    // He gave the old staff his word before the man left: they call.
+    w.people[i].cal.commit = Some((mine, today.add(-30), false));
+    assert!(calls(&w), "a commit to the old staff calls");
+    // A word given after he left is to the new staff.
+    w.people[i].cal.commit = Some((mine, today.add(1), false));
+    assert!(!reach::tied_to_left(&w, i, mine, k, today));
+    w.people[i].cal.commit = None;
+    // The old head coach hosted his official visit.
+    w.people[i].cal.visits.push((mine, today.add(-60), crate::world::Visit::Official));
+    assert!(reach::tied_to_left(&w, i, mine, k, today), "the head coach who hosted his visit");
+    w.people[i].cal.visits.clear();
+    assert!(!reach::tied_to_left(&w, i, mine, k, today));
+    // The man coached the room he'd join.
+    let room = Room::of(w.people[i].player.position);
+    w.coaches[k].history.last_mut().unwrap().role = Role::PositionCoach(room);
+    assert!(reach::tied_to_left(&w, i, mine, k, today), "his position coach");
+    let other = Room::ALL.into_iter().find(|&g| g != room && g != Room::Specialists && g.offense() != room.offense());
+    w.coaches[k].history.last_mut().unwrap().role = Role::PositionCoach(other.unwrap());
+    assert!(!reach::tied_to_left(&w, i, mine, k, today), "another room's coach");
 }

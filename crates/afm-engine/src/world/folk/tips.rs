@@ -430,8 +430,8 @@ fn recruit(p: &crate::world::Person, season: i32) -> bool {
         && p.cal.signed.is_none()
 }
 
-fn draft_pool(p: &crate::world::Person) -> bool {
-    p.stage == Stage::College && p.college_seasons >= 2
+fn draft_pool(w: &World, p: &crate::world::Person) -> bool {
+    p.stage == Stage::College && crate::world::eligibility::years_done(w, p) >= 2
 }
 
 /// A kid he could send you, with his reads: his film today and, for a
@@ -462,11 +462,11 @@ fn pool(w: &World, f: &From, nfl: bool, key: u64) -> Vec<Cand> {
     let played = crate::world::recruiting::hs_played(w);
     for (i, p) in w.people.iter().enumerate() {
         let ok = if nfl {
-            draft_pool(p)
+            draft_pool(w, p)
                 && match f.src {
                     Src::College(c) => p.college == Some(c),
                     Src::Scout => p.college.is_some_and(|c| Some(w.programs[c].state) == f.area),
-                    Src::Agent => p.college_seasons >= 3,
+                    Src::Agent => crate::world::eligibility::years_done(w, p) >= 3,
                     _ => false,
                 }
         } else {
@@ -531,7 +531,7 @@ fn percentile(w: &World, i: usize, read: f64) -> f64 {
             below += (value(q, &played) < read) as usize;
         }
     } else {
-        for q in w.people.iter().filter(|q| draft_pool(q)) {
+        for q in w.people.iter().filter(|q| draft_pool(w, q)) {
             n += 1;
             below += (value(q, &played) < read) as usize;
         }
@@ -783,7 +783,7 @@ pub(crate) fn settle(w: &mut World, d: Date) {
             // A man away on a mission or a military term hasn't shown his
             // road yet.
             let shown = pro
-                || p.college_seasons >= 2
+                || crate::world::eligibility::years_done(w, p) >= 2
                 || !matches!(p.stage, Stage::HighSchool | Stage::PrepSchool | Stage::College | Stage::Away);
             if !shown && !old {
                 None

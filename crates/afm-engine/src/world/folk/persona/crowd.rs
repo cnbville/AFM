@@ -197,13 +197,20 @@ impl Bloc {
             Bloc::Backups => !seen::starter(w, i),
             Bloc::Seniors => match p.stage {
                 Stage::Pro => p.pro.as_ref().is_some_and(|c| c.seasons.len() >= 4),
-                Stage::College => p.college_seasons >= 3,
-                _ => crate::world::front_office::school::grade(w, p.class_of) == 12,
+                // His class as his roster lists it (a redshirt junior in
+                // his fourth year is a junior, not a senior), not seasons played.
+                Stage::College => crate::world::eligibility::class_now(w, p).0 >= 3,
+                _ => crate::world::front_office::school::grade(w, p) == 12,
             },
             Bloc::Newcomers => match p.stage {
                 Stage::Pro => p.pro.as_ref().is_none_or(|c| c.seasons.is_empty()),
-                Stage::College => p.college_seasons == 0,
-                _ => crate::world::front_office::school::grade(w, p.class_of) == 9,
+                // New to the program: a freshman or a transfer in his first
+                // year on the roster; a fifth year with one season played
+                // isn't.
+                Stage::College => {
+                    crate::world::eligibility::years_on_team(p, crate::world::eligibility::next_season(w)) == 0
+                }
+                _ => crate::world::front_office::school::grade(w, p) == 9,
             },
             Bloc::Offense => g.offense(),
             Bloc::Defense => matches!(g, Pos::DL | Pos::LB | Pos::DB),
@@ -1366,6 +1373,7 @@ pub fn held(w: &mut World, held: &[Them]) -> (Vec<Them>, Vec<Them>) {
             s.a = u64::from(id);
             s.b = held_topic(w, i).code();
             s.place = "Your office".into();
+            s.his_ask = true;
             folk::scene::add(w, s);
         }
         coming.push(*x);
@@ -1593,6 +1601,35 @@ pub fn take_words(w: &World, hits: &[Sized], who: Them, first: Them) -> String {
     format!(
         "He heard the coach's line{as_one} and it {felt}: {mine}. He speaks right after {first}, for himself, briefly, in front of everyone: he backs {first} up if {first}'s words match his own take, and says his own piece if they don't"
     )
+}
+
+/// The first man's own take, for his voice card (the ear's purpose, item
+/// 22): what the line did to him, which is what his badge on the room list
+/// shows. He speaks from it even when he answers for the room, so a man
+/// shown as "Stung" doesn't say "Hell yeah, Coach".
+pub fn own_take(hits: &[Sized], who: Them) -> String {
+    let (v, how) = way_of(hits, who);
+    let felt = him_words(how, v).replace(" him", " you").replace(" his ", " your ");
+    let mine = if v.abs() <= MOVED {
+        "you don't feel much either way"
+    } else if v > 0.0 {
+        "you're with the coach on it"
+    } else {
+        "you don't like it"
+    };
+    format!(
+        "Your own take on the coach's line: it {felt}, and {mine}. Your words and your tone come from that take, even when you speak for the room: a man it stung doesn't cheer it, and a man it fired up doesn't sulk"
+    )
+}
+
+/// Whether how he took your delivery agrees with his whole take on the
+/// line (item 22): a delivery he liked inside a line that stung him isn't
+/// his answer, nor the other way round.
+pub fn manner_agrees(hits: &[Sized], who: Them, delivery: Option<How>) -> bool {
+    let (v, _) = way_of(hits, who);
+    let Some(d) = delivery else { return true };
+    let liked = matches!(d, How::Respected | How::Reassured);
+    v.abs() <= MOVED || liked == (v > 0.0)
 }
 
 /// The second man, said plainly when his voice fails (GM1): his own take,
@@ -2555,7 +2592,7 @@ fn could_leave(w: &World, x: Them) -> bool {
             .and_then(|c| w.programs.get(c))
             .is_some_and(|pr| !crate::world::eligibility::exhausted_after(p, pr.division, w.year)),
         Stage::Pro => false,
-        _ => crate::world::front_office::school::grade(w, p.class_of) < 12,
+        _ => crate::world::front_office::school::grade(w, p) < 12,
     }
 }
 

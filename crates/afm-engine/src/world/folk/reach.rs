@@ -14,7 +14,8 @@
 //!   contact for your staff's read of his interest (`Desk.reach`).
 //! - **His family calls you** (whoever decides for him) when an event on
 //!   his fact sheet touches a group they weigh at `FAMILY_CARE` or more:
-//!   his position coach or your head coach gone, a commitment, signee or
+//!   his position coach or your head coach gone (only when he is tied to
+//!   the man, `tied_to_left`), a commitment, signee or
 //!   transfer at his spot, your job in the news, another offer from a school
 //!   ahead of you. One or two exchanges, their question first. No change,
 //!   no call. They call once his recruiting is open, from June 15 after his
@@ -194,7 +195,7 @@ pub(crate) fn official_talk(w: &mut World, id: u32, j: usize, d: Date) {
     s.a = id as u64;
     s.b = j as u64;
     s.stops = true;
-    s.who = vec![Who::Player(id), Who::Group(super::dialogue::decider_words(&w.people[i]).to_string())];
+    s.who = vec![Who::Player(id), Who::Group(super::dialogue::decider_words(w, i).to_string())];
     scene::add(w, s);
 }
 
@@ -267,34 +268,57 @@ pub fn urgent(w: &World, i: usize, j: usize) -> bool {
     (mine - best).abs() <= fc::hs_bar(w, i)
 }
 
-/// Whether the coach who left was close to this kid, so his family calls
-/// about it (Cain, 2026-12-22: every offered kid's family called on his
-/// first morning about a coach most had never dealt with): the head coach
-/// (he sells every kid on the board), the position coach for his group, or
-/// the man who recruits his state (his home state). A point that names no
-/// coach on the staff reads as close. Sizes proposed, not confirmed.
-pub(crate) fn close_to_leaver(w: &World, i: usize, j: usize, pt: &claims::Point) -> bool {
-    use crate::world::coach::{Employer, Role};
-    let Some(k) = pt.refs.iter().find_map(|r| match r {
+/// The coach a "coach left" point is about, with the day he left (today
+/// when the point has none).
+fn left_coach(pt: &claims::Point, today: Date) -> Option<(usize, Date)> {
+    pt.get("coach")?;
+    let k = pt.refs.iter().find_map(|r| match r {
         claims::Ref::Coach(k) => Some(*k),
         _ => None,
-    }) else {
-        return true;
-    };
-    let Some(c) = w.coaches.get(k) else { return true };
-    // His role at this school: the job he holds now, else the stint that
-    // just ended there.
+    })?;
+    Some((k, pt.day.unwrap_or(today)))
+}
+
+/// Whether a recruit is tied to coach `k`, who left program `j` on `day`,
+/// so his family calls you about it (Cain's gap, 2026-12-20): only the
+/// kids a coaching change touches call, as in real life, not every family
+/// holding your offer. He is tied when the man coached the room he'd join
+/// (his position coach, or the coordinator of his side: `room_read`'s
+/// room), when he gave his word to the old staff before the man left (a
+/// head coach closes on every commit: `follow_recruiter`), when the man
+/// was the head coach who hosted his official visit or sat in his living
+/// room before he left, or when the family trusts the man himself (his
+/// Ground standing with them at Trusted or better, the tie a recruiter
+/// builds). Every other family has nothing to call about: the new staff's
+/// own kids never knew him. The portal reads a player's tie the same way
+/// (`takeover::tie_to_old`).
+pub(crate) fn tied_to_left(w: &World, i: usize, j: usize, k: usize, day: Date) -> bool {
+    use crate::world::coach::{Employer, Group as Room, Role};
+    use crate::world::ground::people::{Holder, family_of};
+    use crate::world::ground::standing::{self, Level};
+    let (Some(p), Some(c)) = (w.people.get(i), w.coaches.get(k)) else { return false };
+    let here = Employer::College(j);
     let role = c
         .job
-        .filter(|jb| jb.employer == Employer::College(j))
-        .map(|jb| jb.role)
-        .or_else(|| c.history.iter().rev().find(|s| s.employer == Employer::College(j)).map(|s| s.role));
-    let p = &w.people[i];
-    match role {
-        Some(Role::HeadCoach) | None => true,
-        Some(Role::PositionCoach(g)) if g == crate::world::coach::Group::of(p.player.position) => true,
-        _ => c.home_state == Some(p.home_state),
-    }
+        .filter(|x| x.employer == here)
+        .map(|x| x.role)
+        .or_else(|| c.history.iter().rev().find(|s| s.employer == here).map(|s| s.role));
+    let room = Room::of(p.player.position);
+    let coached_room = match role {
+        Some(Role::PositionCoach(g)) => g == room,
+        Some(Role::OffensiveCoordinator) => room != Room::Specialists && room.offense(),
+        Some(Role::DefensiveCoordinator) => room != Room::Specialists && !room.offense(),
+        _ => false,
+    };
+    let his_word = p.cal.commit.is_some_and(|x| x.0 == j && x.1 <= day);
+    let hosted = role == Some(Role::HeadCoach)
+        && p.cal.visits.iter().any(|v| {
+            v.0 == j && v.1 <= day && matches!(v.2, crate::world::Visit::Official | crate::world::Visit::Home)
+        });
+    coached_room
+        || his_word
+        || hosted
+        || standing::points(w, family_of(w, i), Holder::Coach(k as u32)) >= Level::Trusted.floor()
 }
 
 /// Whether money stays off a family's call card (Cain, 2026-12-22: families
@@ -325,8 +349,9 @@ pub(crate) fn family_reason(w: &World, i: usize, j: usize) -> Option<(Point, Gro
         .iter()
         .filter(|pt| pt.known && pt.kind.family() == Family::Event)
         .filter(|pt| !talked_through(w, p.player.id, pt))
-        .filter(|pt| pt.kind != Point::CoachLeft || pt.get("coach").is_some())
-        .filter(|pt| pt.kind != Point::CoachLeft || close_to_leaver(w, i, j, pt))
+        .filter(|pt| {
+            pt.kind != Point::CoachLeft || left_coach(pt, w.today).is_some_and(|(k, d)| tied_to_left(w, i, j, k, d))
+        })
         .filter(|pt| {
             // Another offer matters from a school ahead of you on his list.
             pt.kind != Point::NewOffer
@@ -373,7 +398,7 @@ pub(crate) fn day(w: &mut World, j: usize, d: Date) {
         let pressing = urgent(w, i, j);
         log(w, id, FAMILY);
         let name = w.people[i].name.clone();
-        let who = super::dialogue::decider_words(&w.people[i]).to_string();
+        let who = super::dialogue::decider_words(w, i).to_string();
         let first = first_of(&name).to_string();
         let caller =
             if who == "He decides himself" { name.clone() } else { who.replacen("His ", &format!("{first}'s "), 1) };

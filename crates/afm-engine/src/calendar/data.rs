@@ -229,6 +229,71 @@ pub enum GradeCheck {
     Semester,
 }
 
+/// Each state's last day of the high school year, in days after Memorial
+/// Day (2026: Friday May 22 is -3, Friday June 26 is 32), read from its
+/// largest districts' 2025-26 calendars. The South and the Mountain West
+/// end the week before Memorial Day or just after it, the Northeast and the
+/// Pacific Northwest in mid to late June, New York City last (June 26,
+/// 2026). Districts in a state differ by a week or two; this is the state's
+/// typical day.
+pub const HS_YEAR_END: [(&str, i32); 51] = [
+    ("AL", -3),
+    ("AK", -3),
+    ("AZ", -3),
+    ("AR", 3),
+    ("CA", 17),
+    ("CO", 3),
+    ("CT", 21),
+    ("DE", 18),
+    ("DC", 23),
+    ("FL", 9),
+    ("GA", -3),
+    ("HI", 4),
+    ("ID", 4),
+    ("IL", 11),
+    ("IN", 3),
+    ("IA", 4),
+    ("KS", -3),
+    ("KY", 3),
+    ("LA", -3),
+    ("ME", 18),
+    ("MD", 22),
+    ("MA", 23),
+    ("MI", 17),
+    ("MN", 10),
+    ("MS", -3),
+    ("MO", 3),
+    ("MT", 10),
+    ("NE", -3),
+    ("NV", -3),
+    ("NH", 18),
+    ("NJ", 24),
+    ("NM", 2),
+    ("NY", 32),
+    ("NC", 17),
+    ("ND", 3),
+    ("OH", 4),
+    ("OK", -3),
+    ("OR", 18),
+    ("PA", 18),
+    ("RI", 23),
+    ("SC", 4),
+    ("SD", -3),
+    ("TN", -3),
+    ("TX", 3),
+    ("UT", 4),
+    ("VT", 23),
+    ("VA", 18),
+    ("WA", 23),
+    ("WV", 11),
+    ("WI", 11),
+    ("WY", 4),
+];
+
+/// The middle state's last day (the Friday after Memorial Day), for a read
+/// with no state: a class across the country.
+pub const HS_YEAR_END_US: i32 = 4;
+
 /// One state's 2026 high school calendar.
 pub struct HsCalendar {
     pub state: &'static str,

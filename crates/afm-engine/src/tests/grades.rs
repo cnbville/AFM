@@ -7,7 +7,7 @@
 
 use super::legacy::seat;
 use crate::world::folk::Team;
-use crate::world::grades::{self, SHORT_GPA, SHORT_PACE, SHORT_TERM, SHORT_YEAR, Term, TermKind};
+use crate::world::grades::{self, SHORT_GPA, SHORT_PACE, SHORT_SUSPENDED, SHORT_TERM, SHORT_YEAR, Term, TermKind};
 use crate::world::{Stage, World};
 
 /// Puts `n` boys of a new class on your college roster, in their `year`th
@@ -47,6 +47,7 @@ fn good(season: i32) -> Term {
         short: 0,
         cum: 3.2,
         tried: 39,
+        sits: 0,
     }
 }
 
@@ -148,6 +149,7 @@ fn the_ncaa_term_rules_decide_who_is_short() {
         short: 0,
         cum: 3.0,
         tried: 54,
+        sits: 0,
     };
     let under = |t: Term| Term { cum: 1.85, ..t };
     let p = &w.people[men[0]];
@@ -190,6 +192,7 @@ fn under_six_hours_in_the_fall_sits_him_until_the_spring() {
             short: 0,
             cum: 2.0,
             tried: 39,
+            sits: 0,
         });
     }
     let playing = vec![false; w.programs.len()];
@@ -224,6 +227,7 @@ fn summer_school_fixes_the_gpa_and_the_pace_only() {
         short,
         cum,
         tried: 54,
+        sits: 0,
     };
     for &i in pace.iter().chain(&lift).chain(&far).chain(&hours) {
         let p = &mut w.people[i];
@@ -252,4 +256,91 @@ fn summer_school_fixes_the_gpa_and_the_pace_only() {
     assert!(w.people[hours[0]].cal.spring_ineligible);
     assert!(w.people[hours[0]].cal.term.is_some_and(|t| t.kind == TermKind::Spring));
     assert_eq!(still as usize, 10 + (10 - paced) + (10 - lifted));
+}
+
+/// His university's own standing: on probation since the fall (his GPA
+/// under 2.0 before the spring), a spring term under 2.0 with the GPA still
+/// under 2.0 suspends him; a good spring keeps him enrolled on probation,
+/// and a man in good standing before the spring is only put on probation.
+#[test]
+fn the_university_suspends_a_man_on_probation_after_a_bad_spring() {
+    let spring = |gpa: f32, cum: f32| Term {
+        season: 2025,
+        kind: TermKind::Spring,
+        gpa,
+        took: 15,
+        passed: 12,
+        year: 24,
+        total: 54,
+        first: 1,
+        short: 0,
+        cum,
+        tried: 54,
+        sits: 0,
+    };
+    // 39 hours at 1.80 before, a 1.40 spring: 1.69 on 54.
+    assert!(grades::suspended(&spring(1.4, 1.69)));
+    // A 2.3 spring after the same fall: still under 2.0, on probation.
+    assert!(!grades::suspended(&spring(2.3, 1.94)));
+    // In good standing (2.20) before a 1.40 spring: on probation now.
+    assert!(!grades::suspended(&spring(1.4, 1.98)));
+    // A record that starts with this spring has no standing before it.
+    assert!(!grades::suspended(&Term { tried: 15, ..spring(1.4, 1.4) }));
+}
+
+/// Real men rarely sit for grades twice at one school: a man his
+/// university suspended, or one ruled out a second time, leaves his school
+/// at fall camp, for a junior college or out of football; a first ruling
+/// in good standing stays and sits.
+#[test]
+fn a_second_ruling_or_a_suspension_ends_his_time_at_his_school() {
+    let mut w = seat("college");
+    let s = w.year - 1;
+    let first = fill(&mut w, 10, 2, 2.4);
+    let again = fill(&mut w, 10, 2, 2.4);
+    let gone = fill(&mut w, 10, 2, 1.6);
+    let record = |short: u8, cum: f32, sits: u8| Term {
+        season: s as i16,
+        kind: TermKind::Spring,
+        gpa: 1.5,
+        took: 15,
+        passed: 3,
+        year: 15,
+        total: 42,
+        first: 1,
+        short,
+        cum,
+        tried: 54,
+        sits,
+    };
+    let j = w.people[first[0]].college;
+    for (v, t) in [(&first, record(SHORT_TERM, 2.4, 0)), (&again, record(SHORT_TERM, 2.4, 1))] {
+        for &i in v.iter() {
+            w.people[i].cal.term = Some(t);
+            w.people[i].cal.spring_ineligible = true;
+        }
+    }
+    for &i in &gone {
+        w.people[i].cal.term = Some(record(SHORT_TERM | SHORT_SUSPENDED, 1.6, 0));
+        w.people[i].cal.spring_ineligible = true;
+    }
+    let (juco, done) = grades::ruled_out(&mut w);
+    assert_eq!((juco + done) as usize, again.len() + gone.len());
+    for &i in &first {
+        let p = &w.people[i];
+        assert!(p.stage == Stage::College && p.college == j && p.cal.spring_ineligible, "a first ruling sits");
+        assert_eq!(p.cal.term.map(|t| t.sits), Some(1));
+    }
+    for &i in again.iter().chain(&gone) {
+        let p = &w.people[i];
+        let at_juco = p.stage == Stage::College
+            && p.college.is_some_and(|c| w.programs[c].division == crate::world::data::Division::JUCO);
+        assert!(at_juco || p.stage == Stage::Done, "{:?} {:?}", p.stage, p.college);
+        assert!(p.notes.iter().any(|n| n.contains("for grades and")), "{:?}", p.notes);
+        // At a junior college he plays his first fall on a 1.75 or better.
+        if at_juco {
+            assert_eq!(p.cal.spring_ineligible, p.cal.term.is_some_and(|t| t.cum < 1.75));
+        }
+        assert!(!w.programs[j.unwrap()].roster.contains(&i));
+    }
 }

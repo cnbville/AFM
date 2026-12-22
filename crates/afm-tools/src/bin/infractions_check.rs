@@ -10,6 +10,10 @@
 //!                                         builds a small world first (stand-in games;
 //!                                         defaults 0.02, 30, 467; ask Cain before a
 //!                                         run, it is a world build)
+//!
+//! `AFM_ROWS=<dir>` also writes every act, lead and case as CSV rows
+//! (`acts.csv`, `leads.csv`, `cases.csv`; lane IF9); `AFM_SAVE=<file>` writes
+//! the world a `world new` built, to read again with `world <file>`.
 
 use afm_engine::calendar::Date;
 use afm_engine::world::{World, WorldOptions};
@@ -26,6 +30,12 @@ fn main() {
         "real" => print!("{}", inf::real_text(&inf::real())),
         "world" => {
             let w = world(&args[1..]);
+            if let Ok(path) = std::env::var("AFM_SAVE") {
+                afm_engine::save::write_world(&w, std::path::Path::new(&path), "", "", None).expect("the world file");
+            }
+            if let Ok(dir) = std::env::var("AFM_ROWS") {
+                inf::write_rows(&w, std::path::Path::new(&dir)).expect("the rows");
+            }
             let real = inf::real();
             print!("{}\n{}", inf::world_text(&inf::measure(&w), &real), inf::real_text(&real));
         }

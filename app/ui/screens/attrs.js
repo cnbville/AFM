@@ -167,7 +167,7 @@ function attrWorthCard(a, p, st) {
   if (wv.roles && wv.roles.length > 1) menus.push(stMenu(`class="small" data-atw="role" aria-label="Job"`, wv.roles.map((r) => [r.key, r.label]), wv.role));
   for (const k of wv.systems || []) menus.push(stMenu(`class="small" data-atw="sys_${esc(k.kind)}" aria-label="${esc(k.label)}"`, k.options.map((x) => [x.key, x.pts == null ? x.label : `${x.label} · ${attrPts(x.pts)}`]), k.picked));
   const job = (wv.role_words || "").toLowerCase();
-  const exact = wv.pts == null ? "" : `<div class="at-wvpts truth-only"><b>${attrPts(wv.pts)}</b> points a game above a typical backup at ${esc(job)}<span class="sm">a typical starter there: ${attrPts(wv.typical)}</span></div>`;
+  const exact = wv.pts == null ? "" : `<div class="at-wvpts truth-only"><b>${attrPts(wv.pts)}</b> points a game over the next man up at ${esc(job)}<span class="sm">a typical starter there: ${attrPts(wv.typical)}</span></div>`;
   const body = wv.body && wv.body.length ? `<div class="at-wvbody truth-only">${wv.body.map((b) => `<span>${esc(b.label)} <b>${attrPts(b.ten)}</b></span>`).join("")}</div>` : "";
   let cmp = "";
   if (st.with && wv.compare) {

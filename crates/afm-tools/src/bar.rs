@@ -26,6 +26,7 @@ use std::fmt::Write;
 use std::path::Path;
 
 use afm_engine::world::World;
+use afm_engine::world::bar::{Level as BarLevel, RUNG_COUNT, Rung};
 use afm_engine::world::coach::{Employer, Role};
 use afm_engine::world::data::Division;
 use serde_json::{Map, Value as J, json};
@@ -34,6 +35,8 @@ use serde_json::{Map, Value as J, json};
 pub const REAL_FIRINGS: &str = include_str!("../../../data/real-world/coach_firings.json");
 /// The real ladder and the bar replayed on real paths (`scripts/program_bar.py`).
 pub const REAL_BAR: &str = include_str!("../../../data/real-world/program_bar.json");
+/// The real firings against the bar's heat (`scripts/coach_heat.py`).
+pub const REAL_HEAT: &str = include_str!("../../../data/real-world/coach_heat.json");
 
 pub fn real_firings() -> J {
     serde_json::from_str(REAL_FIRINGS).expect("coach_firings.json parses")
@@ -43,14 +46,9 @@ pub fn real_bar() -> J {
     serde_json::from_str(REAL_BAR).expect("program_bar.json parses")
 }
 
-/// The bar moves this share of the way toward a better mark (proposed,
-/// not confirmed).
-pub const UP: f64 = 0.4;
-/// And this share toward a worse one (proposed, not confirmed).
-pub const DOWN: f64 = 0.2;
-/// The goodwill bank keeps this much of itself a year (proposed, not
-/// confirmed).
-pub const KEEP: f64 = 2.0 / 3.0;
+/// The bar's moves and the goodwill bank's keep, the engine's own
+/// (`world::bar`, lanes PB1 and PB2).
+pub use afm_engine::world::bar::{DOWN, KEEP, UP};
 
 // ------------------------------------------------------------------ the bar
 
@@ -75,10 +73,7 @@ impl Bar {
     /// A season before the judging starts (the warm-up years): the first
     /// sets the bar, the rest move it; the bank stays empty.
     pub fn warm(&mut self, mark: f64) {
-        self.bar = Some(match self.bar {
-            None => mark,
-            Some(b) => b + if mark > b { UP } else { DOWN } * (mark - b),
-        });
+        self.bar = Some(afm_engine::world::bar::moved(self.bar, mark));
     }
 
     /// A season judged: a season above the bar fills the bank, one under
@@ -86,12 +81,9 @@ impl Bar {
     /// mark and 20% toward a worse one.
     pub fn season(&mut self, mark: f64) -> Step {
         let bar = self.bar.unwrap_or(mark);
-        let gap = mark - bar;
-        let short = (-gap).max(0.0);
-        let paid = self.bank.min(short);
-        let heat = short - paid;
-        self.bank = KEEP * (self.bank - paid) + gap.max(0.0);
-        self.bar = Some(bar + if gap > 0.0 { UP } else { DOWN } * gap);
+        let (heat, bank) = afm_engine::world::bar::judged(bar, self.bank, mark);
+        self.bank = bank;
+        self.bar = Some(afm_engine::world::bar::moved(Some(bar), mark));
         Step { mark, bar_before: bar, heat, bank_after: self.bank }
     }
 }
@@ -328,6 +320,7 @@ pub type Posts = (HashMap<(i32, usize), Post>, Vec<i32>);
 /// only the seasons whose title game it holds.
 pub fn fbs_seasons(w: &World, post: Option<&Posts>) -> Vec<FbsSeason> {
     let mut out = Vec::new();
+    let stored = stored_years(w);
     for p in &w.programs {
         for s in &p.seasons {
             if s.division.unwrap_or(p.division) != Division::FBS || s.wins + s.vacated + s.losses < 6 {
@@ -337,6 +330,9 @@ pub fn fbs_seasons(w: &World, post: Option<&Posts>) -> Vec<FbsSeason> {
                 continue;
             }
             let conf = s.conference.as_deref().unwrap_or(&p.conference);
+            // Without the log, a season the bar store booked kept its
+            // postseason in the world file itself (lane PB1).
+            let kept = (post.is_none() && stored.contains(&s.year)).then(|| kept_post(s));
             out.push(FbsSeason {
                 program: p.id,
                 year: s.year,
@@ -345,12 +341,28 @@ pub fn fbs_seasons(w: &World, post: Option<&Posts>) -> Vec<FbsSeason> {
                 power: power(conf, &p.real_name, s.year),
                 conference_title: s.conference_title,
                 national_title: s.national_title,
-                post: post.map(|(m, _)| m.get(&(s.year, p.id)).copied().unwrap_or_default()),
+                post: post.map(|(m, _)| m.get(&(s.year, p.id)).copied().unwrap_or_default()).or(kept),
                 coach: s.coach,
             });
         }
     }
     out
+}
+
+/// The FBS seasons whose postseason the world file keeps (the bar store
+/// booked them, lane PB1).
+pub fn stored_years(w: &World) -> std::collections::BTreeSet<i32> {
+    w.bars.ladder.iter().filter(|r| r.level == BarLevel::College(Division::FBS)).map(|r| r.year).collect()
+}
+
+/// A season's postseason as the world file keeps it, in this measure's terms.
+pub fn kept_post(s: &afm_engine::world::program::ProgramSeason) -> Post {
+    Post {
+        bowl: s.post.bowl,
+        title_game: s.post.title_game,
+        stage: s.post.playoff.map(|r| 4 - r.min(4)),
+        champion: s.national_title,
+    }
 }
 
 /// The world's ladder: by era, the team seasons and each milestone's count.
@@ -423,8 +435,8 @@ pub fn ladder_text(w: &World, seasons: &[FbsSeason], with_log: bool, real: &J) -
     if !with_log {
         let _ = writeln!(
             t,
-            "\nNo world log was read, so the postseason's milestones (a bowl, the title game, the playoff's rounds) \
-             are missing: the world file keeps only wins, losses and titles."
+            "\nNo world log was read and the world file keeps no postseason (a file from before lane PB1), so the \
+             postseason's milestones (a bowl, the title game, the playoff's rounds) are missing."
         );
     }
     for (era, words) in ERA_NAMES {
@@ -459,8 +471,8 @@ pub fn nfl_text(w: &World) -> String {
     let _ = writeln!(t, "## The NFL ladder\n");
     let _ = writeln!(
         t,
-        "From the world's NFL book (`nfl_seasons`). The world keeps no division titles, so that rung (8 of 32 since \
-         2002) can't be read yet: lane PB1's store has to keep it. The real winning-season share isn't in the repo."
+        "From the world's NFL book (`nfl_seasons`), division titles from lane PB1 on (a file from before it keeps \
+         none). The real winning-season share isn't in the repo."
     );
     let eras: [(&str, i32, i32); 3] = [
         ("before 2002", i32::MIN, 2001),
@@ -506,6 +518,19 @@ pub fn nfl_text(w: &World) -> String {
         let _ = writeln!(t, "|---|---|---|---|---|");
         let win = rows.iter().filter(|s| s.wins > s.losses).count() as f64 / n;
         let _ = writeln!(t, "| a winning season | {:.1}% | {:.2} | - | - |", 100.0 * win, -win.log2());
+        let div = rows.iter().filter(|s| s.division_title).count() as f64 / n;
+        if div > 0.0 {
+            let rule =
+                by_year.iter().map(|(&y, &teams)| (if y >= 2002 { 8.0f64 } else { 6.0 }).min(teams)).sum::<f64>() / n;
+            let _ = writeln!(
+                t,
+                "| a division title | {:.1}% | {:.2} | {:.1}% | {:.2} |",
+                100.0 * div,
+                -div.log2(),
+                100.0 * rule,
+                -rule.log2()
+            );
+        }
         for (rung, k) in rungs {
             let share = rows.iter().filter(|s| s.round >= k).count() as f64 / n;
             let r = rule(k);
@@ -527,35 +552,42 @@ pub fn hs_text(w: &World) -> String {
     let _ = writeln!(t, "## The high school ladder, {first}-{last}\n");
     let _ = writeln!(
         t,
-        "From each school's seasons (`HighSchool.seasons`, six games or more). The world keeps no playoff \
-         appearance, district title or the rounds below the last four, so those rungs can't be read yet: lane \
-         PB1's store has to keep them. Each state's real field sizes are in `hs_playoff_formats.csv`, which the \
-         world's brackets follow."
+        "From each school's seasons (`HighSchool.seasons`, six games or more). The playoffs, district titles and \
+         the quarterfinals are kept from lane PB1 on (a file from before it shows none). Each state's real field \
+         sizes are in `hs_playoff_formats.csv`, which the world's brackets follow."
     );
-    let mut by: BTreeMap<usize, [u32; 5]> = BTreeMap::new();
+    let mut by: BTreeMap<usize, [u32; 8]> = BTreeMap::new();
     for h in &w.high_schools {
         for s in h.seasons.iter().filter(|s| s.year >= first && s.wins + s.losses >= 6) {
             let e = by.entry(h.state).or_default();
             e[0] += 1;
             e[1] += u32::from(s.wins > s.losses);
-            e[2] += u32::from(s.playoff_wins > 0);
-            e[3] += u32::from(s.semifinal);
-            e[4] += u32::from(s.state_title);
+            e[2] += u32::from(s.playoffs);
+            e[3] += u32::from(s.district_title);
+            e[4] += u32::from(s.playoff_wins > 0);
+            e[5] += u32::from(s.reached.is_some_and(|r| r <= 2));
+            e[6] += u32::from(s.semifinal);
+            e[7] += u32::from(s.state_title);
         }
     }
-    let all = by.values().fold([0u32; 5], |mut a, x| {
+    let all = by.values().fold([0u32; 8], |mut a, x| {
         for (sum, v) in a.iter_mut().zip(x) {
             *sum += v;
         }
         a
     });
-    let _ = writeln!(t, "\n| State | Seasons | Winning | A playoff win | Last four | State title | Title's worth |");
-    let _ = writeln!(t, "|---|---|---|---|---|---|---|");
-    let row = |t: &mut String, name: &str, x: &[u32; 5]| {
+    let _ = writeln!(
+        t,
+        "\n| State | Seasons | Winning | Playoffs | District title | A playoff win | Last eight | Last four | State \
+         title | Title's worth |"
+    );
+    let _ = writeln!(t, "|---|---|---|---|---|---|---|---|---|---|");
+    let row = |t: &mut String, name: &str, x: &[u32; 8]| {
         let n = f64::from(x[0].max(1));
         let pct = |k: usize| format!("{:.1}%", 100.0 * f64::from(x[k]) / n);
-        let worth = if x[4] > 0 { format!("{:.2}", -(f64::from(x[4]) / n).log2()) } else { "-".into() };
-        let _ = writeln!(t, "| {name} | {} | {} | {} | {} | {} | {worth} |", x[0], pct(1), pct(2), pct(3), pct(4));
+        let worth = if x[7] > 0 { format!("{:.2}", -(f64::from(x[7]) / n).log2()) } else { "-".into() };
+        let cells: Vec<String> = (1..8).map(pct).collect();
+        let _ = writeln!(t, "| {name} | {} | {} | {worth} |", x[0], cells.join(" | "));
     };
     row(&mut t, "all", &all);
     for (s, x) in &by {
@@ -1003,16 +1035,292 @@ pub fn world_text(w: &World, post: Option<&Posts>) -> String {
     let seasons = fbs_seasons(w, post);
     let rows = fire_rows(w, &seasons);
     let mut t = String::new();
-    let _ = writeln!(t, "# The program's bar: the world beside real (lane PB0)\n");
-    t += &ladder_text(w, &seasons, post.is_some(), &real_b);
+    let _ = writeln!(t, "# The program's bar: the world beside real (lanes PB0 and PB1)\n");
+    let with_post = post.is_some() || !stored_years(w).is_empty();
+    t += &ladder_text(w, &seasons, with_post, &real_b);
     t += "\n";
     t += &fire_text(&rows, &real_f);
     t += "\n";
-    t += &world_paths_text(w, &seasons, &real_b, post.is_some());
+    t += &world_paths_text(w, &seasons, &real_b, with_post);
+    t += "\n";
+    t += &heat_text(w, &rows);
+    t += "\n";
+    t += &forced_text(w);
     t += "\n";
     t += &nfl_text(w);
     t += "\n";
     t += &hs_text(w);
+    t += "\n";
+    t += &coordinator_text(w);
+    t += "\n";
+    t += &stored_text(w, &seasons);
+    t
+}
+
+/// Why a coordinator's job ended, as the turnover trace groups it.
+fn coord_why(ended: &str) -> &'static str {
+    match ended {
+        "let go by the head coach" => "let go by a kept head coach",
+        "fired" => "let go by a kept head coach",
+        "let go by the new staff" | "let go by the new head coach" | "let go to make room" => "let go by the new staff",
+        "fired during the season" => "fired during the season",
+        "left for another job" | "hired by a college" | "promoted" => "left for another job",
+        e if e.contains("retired") || e.contains("stepped away") || e.contains("health") => "retired",
+        _ => "other",
+    }
+}
+
+const COORD_WHYS: [&str; 6] = [
+    "let go by a kept head coach",
+    "left for another job",
+    "let go by the new staff",
+    "fired during the season",
+    "retired",
+    "other",
+];
+
+/// FBS and NFL coordinator jobs that ended, as a share of the seats a
+/// season, by why (lane PB5, beside `docs/trials/coordinator-turnover.md`),
+/// and the FBS men let go by a kept head coach by their side's read
+/// (`ProgramSeason::sides`) and the season's win share.
+pub fn coordinator_text(w: &World) -> String {
+    let mut t = String::new();
+    let _ = writeln!(t, "## Coordinators (lane PB5)\n");
+    let fbs_seats = |y: i32| -> f64 {
+        2.0 * w
+            .programs
+            .iter()
+            .filter(|p| p.seasons.iter().any(|s| s.year == y && s.division.unwrap_or(p.division) == Division::FBS))
+            .count() as f64
+    };
+    let nfl_seats = |y: i32| 2.0 * w.nfl_seasons.iter().filter(|s| s.year == y).count() as f64;
+    // (level, decade label) -> why -> count; seats by decade.
+    let mut ends: BTreeMap<(&str, &str), BTreeMap<&str, u32>> = BTreeMap::new();
+    let mut seats: BTreeMap<(&str, &str), f64> = BTreeMap::new();
+    let era = |y: i32| match y {
+        ..=2005 => None,
+        2006..=2015 => Some("2006-15"),
+        2016..=2025 => Some("2016-25"),
+        _ => Some("2026 on"),
+    };
+    let years: std::collections::BTreeSet<i32> =
+        w.programs.iter().flat_map(|p| p.seasons.iter().map(|s| s.year)).collect();
+    let last = years.iter().max().copied().unwrap_or(0);
+    for &y in years.iter().filter(|&&y| y < last) {
+        if let Some(e) = era(y) {
+            *seats.entry(("FBS", e)).or_default() += fbs_seats(y);
+            *seats.entry(("NFL", e)).or_default() += nfl_seats(y);
+        }
+    }
+    // Let go by a kept head coach, FBS: by side read band and win share.
+    let bands: [(f32, f32, &str); 5] = [
+        (-99.0, -1.5, "under -1.5"),
+        (-1.5, -0.5, "-1.5 to -0.5"),
+        (-0.5, 0.5, "-0.5 to 0.5"),
+        (0.5, 1.5, "0.5 to 1.5"),
+        (1.5, 99.0, "over 1.5"),
+    ];
+    let mut by_band: BTreeMap<&str, (u32, u32)> = BTreeMap::new();
+    let mut by_share: BTreeMap<u32, (u32, u32)> = BTreeMap::new();
+    for co in &w.coaches {
+        for s in &co.history {
+            if !matches!(s.role, Role::OffensiveCoordinator | Role::DefensiveCoordinator) {
+                continue;
+            }
+            let Some(e) = era(s.to).filter(|_| s.to < last) else { continue };
+            let level = match s.employer {
+                Employer::College(p)
+                    if w.programs[p]
+                        .seasons
+                        .iter()
+                        .any(|x| x.year == s.to && x.division.unwrap_or(w.programs[p].division) == Division::FBS) =>
+                {
+                    "FBS"
+                }
+                Employer::Nfl(_) => "NFL",
+                _ => continue,
+            };
+            *ends.entry((level, e)).or_default().entry(coord_why(s.ended)).or_default() += 1;
+        }
+    }
+    // Every FBS coordinator season, 2016 on, with its program's season: let
+    // go by a kept head coach or not.
+    for co in &w.coaches {
+        let spans = co.history.iter().map(|s| (s.employer, s.role, s.from, s.to, Some(s.ended.to_string())));
+        let now = co.job.map(|j| (j.employer, j.role, j.since, last, None));
+        for (emp, role, from, to, ended) in spans.chain(now) {
+            let side = match role {
+                Role::OffensiveCoordinator => 0,
+                Role::DefensiveCoordinator => 1,
+                _ => continue,
+            };
+            let Employer::College(p) = emp else { continue };
+            for y in (from + 1).max(2016)..=to.min(last - 1) {
+                let Some(ps) = w.programs[p].seasons.iter().find(|x| x.year == y) else { continue };
+                if ps.division.unwrap_or(w.programs[p].division) != Division::FBS {
+                    continue;
+                }
+                let cut = y == to && ended.as_deref() == Some("let go by the head coach");
+                let ended_here = y == to && ended.is_some();
+                // Seasons whose head coach was replaced end for other reasons.
+                if ended_here && !cut && ended.as_deref().is_some_and(|e| e.contains("new")) {
+                    continue;
+                }
+                let band = match ps.sides {
+                    Some(v) => bands.iter().find(|b| v[side] >= b.0 && v[side] < b.1).map_or("none", |b| b.2),
+                    None => "none",
+                };
+                let e = by_band.entry(band).or_default();
+                e.0 += 1;
+                e.1 += u32::from(cut);
+                let wp = ps.wins as f64 / f64::from((ps.wins + ps.losses).max(1));
+                let k = ((wp * 10.0).floor() as u32).clamp(2, 8);
+                let e = by_share.entry(k).or_default();
+                e.0 += 1;
+                e.1 += u32::from(cut);
+            }
+        }
+    }
+    for level in ["FBS", "NFL"] {
+        let _ = writeln!(t, "{level} coordinator jobs that ended, a share of the seats a season:\n");
+        let _ = writeln!(t, "| Why | 2006-15 | 2016-25 | 2026 on |\n|---|---|---|---|");
+        let mut total = [0.0f64; 3];
+        for why in COORD_WHYS {
+            let mut row = format!("| {why} |");
+            for (k, e) in ["2006-15", "2016-25", "2026 on"].iter().enumerate() {
+                let n = ends.get(&(level, *e)).and_then(|m| m.get(why)).copied().unwrap_or(0) as f64;
+                let d = seats.get(&(level, *e)).copied().unwrap_or(0.0);
+                total[k] += n;
+                row += &if d > 0.0 { format!(" {:.1}% |", 100.0 * n / d) } else { " - |".to_string() };
+            }
+            let _ = writeln!(t, "{row}");
+        }
+        let mut row = "| **All** |".to_string();
+        for (k, e) in ["2006-15", "2016-25", "2026 on"].iter().enumerate() {
+            let d = seats.get(&(level, *e)).copied().unwrap_or(0.0);
+            row += &if d > 0.0 { format!(" **{:.1}%** |", 100.0 * total[k] / d) } else { " - |".to_string() };
+        }
+        let _ = writeln!(t, "{row}\n");
+    }
+    let _ = writeln!(
+        t,
+        "Real: FBS about 40% of seats a season, about 10% let go by a head coach who stays (`docs/trials/coordinator-turnover.md`, an estimate); NFL 36 of 64 coordinator seats changed in the 2026 cycle with 10 new head coaches (CBS, Fox).\n"
+    );
+    let _ = writeln!(t, "FBS coordinator seasons from 2016, let go by a kept head coach, by his side's read:\n");
+    let _ = writeln!(t, "| Side read | Seasons | Let go |\n|---|---|---|");
+    for b in bands.iter().map(|b| b.2).chain(["none"]) {
+        if let Some(&(n, c)) = by_band.get(b) {
+            let _ = writeln!(t, "| {b} | {n} | {:.1}% |", 100.0 * f64::from(c) / f64::from(n.max(1)));
+        }
+    }
+    let _ = writeln!(t, "\nThe same by the season's win share:\n");
+    let _ = writeln!(t, "| Win share | Seasons | Let go |\n|---|---|---|");
+    for (k, (n, c)) in &by_share {
+        let label = match k {
+            2 => "0-29%".to_string(),
+            8 => "80%+".to_string(),
+            k => format!("{}-{}%", k * 10, k * 10 + 9),
+        };
+        let _ = writeln!(t, "| {label} | {n} | {:.1}% |", 100.0 * f64::from(*c) / f64::from((*n).max(1)));
+    }
+    t
+}
+
+/// The heat bands of `coach_heat.json`.
+const HEAT_BANDS: [(f64, f64, &str); 7] = [
+    (-1.0, 1e-9, "0"),
+    (1e-9, 0.5, "0-0.5"),
+    (0.5, 1.0, "0.5-1"),
+    (1.0, 1.5, "1-1.5"),
+    (1.5, 2.0, "1.5-2"),
+    (2.0, 2.5, "2-2.5"),
+    (2.5, 99.0, "2.5+"),
+];
+
+/// The world's FBS seasons by the heat the stored bar booked for their
+/// coach (lane PB2), beside the real ones in `coach_heat.json`: share forced
+/// out by heat, from his third season and in his first two.
+pub fn heat_text(w: &World, rows: &[FireRow]) -> String {
+    let real: J = serde_json::from_str(REAL_HEAT).expect("coach_heat.json");
+    let mut t = String::new();
+    let _ = writeln!(t, "## Forced out by heat (lane PB2)\n");
+    let _ = writeln!(
+        t,
+        "The heat is the season's shortfall under the program's bar its coach's goodwill bank didn't cover, as \
+         the world's bar booked it after the season (`World::bars`); real from `coach_heat.json` (CFBD and \
+         Wikipedia, 2010-2025). A season counts from the program's fourth season with a bar."
+    );
+    let heat = |r: &FireRow| -> Option<f64> {
+        let b = w.bars.college.get(r.program)?;
+        let i = b.seasons.iter().position(|m| m.year == r.year)?;
+        (i >= 3).then(|| b.seasons[i].heat.map(f64::from)).flatten()
+    };
+    let with: Vec<(&FireRow, f64)> = rows.iter().filter_map(|r| heat(r).map(|h| (r, h))).collect();
+    let table = |name: &str, keep: &dyn Fn(i32) -> bool, real: &J| {
+        let mut t = String::new();
+        let _ = writeln!(t, "\n### {name}\n");
+        let _ = writeln!(t, "| Heat | World | Real |");
+        let _ = writeln!(t, "|---|---|---|");
+        for (lo, hi, band) in HEAT_BANDS {
+            let part: Vec<&FireRow> =
+                with.iter().filter(|(r, h)| (lo..hi).contains(h) && r.tenure.is_some_and(keep)).map(|x| x.0).collect();
+            let _ = writeln!(t, "| {band} | {} | {} |", cell(&rate(&part)), cell(&real[band]));
+        }
+        t
+    };
+    t += &table("Third season on", &|k| k >= 3, &real["by_heat_season_3_on"]);
+    t += &table("First season", &|k| k == 1, &real["by_heat_and_season"]["1"]);
+    t += &table("Second season", &|k| k == 2, &real["by_heat_and_season"]["2"]);
+    let all: Vec<&FireRow> = with.iter().map(|x| x.0).collect();
+    let _ = writeln!(t, "\nAll seasons read: {}.", cell(&rate(&all)));
+    t
+}
+
+/// Head coaches forced out a season at every level: each head coach's
+/// seasons in the job and the stints that ended forced out (fired, not
+/// retained, not renewed), counted over the world's last 25 seasons.
+pub fn forced_text(w: &World) -> String {
+    let mut t = String::new();
+    let _ = writeln!(t, "## Head coaches forced out a season, by level\n");
+    let last = w.year - 1;
+    let first = last - 24;
+    let mut count: BTreeMap<&'static str, (u32, u32)> = BTreeMap::new();
+    let level = |e: Employer| -> Option<&'static str> {
+        Some(match e {
+            Employer::College(p) => match w.programs[p].division {
+                Division::FBS => "1 FBS",
+                Division::FCS => "2 FCS",
+                _ => "3 Smaller colleges",
+            },
+            Employer::Nfl(_) => "4 NFL",
+            Employer::HighSchool(_) => "5 High school",
+            Employer::Other(_) => return None,
+        })
+    };
+    for c in &w.coaches {
+        let stints = c.history.iter().map(|s| (s.employer, s.role, s.from, Some(s.to), s.ended));
+        let now = c.job.iter().map(|j| (j.employer, j.role, j.since, None, ""));
+        for (e, role, from, to, ended) in stints.chain(now) {
+            let Some(l) = level(e).filter(|_| role == Role::HeadCoach) else { continue };
+            let hi = to.unwrap_or(last).min(last);
+            let lo = (from + 1).max(first);
+            if hi < lo {
+                continue;
+            }
+            let x = count.entry(l).or_default();
+            x.0 += (hi - lo + 1) as u32;
+            if to.is_some_and(|y| y <= last && y >= first) && out_of(ended) == Some(Out::Forced) {
+                x.1 += 1;
+            }
+        }
+    }
+    let _ = writeln!(t, "Seasons {first}-{last}. Real FBS 9.4% (`coach_firings.json`, in season included).\n");
+    let _ = writeln!(t, "| Level | Head coach seasons | Forced out | A season |");
+    let _ = writeln!(t, "|---|---|---|---|");
+    for (l, (n, k)) in count {
+        let share = if n > 0 { 100.0 * f64::from(k) / f64::from(n) } else { 0.0 };
+        let _ = writeln!(t, "| {} | {n} | {k} | {share:.1}% |", &l[2..]);
+    }
     t
 }
 
@@ -1033,5 +1341,139 @@ pub fn real_text() -> String {
     }
     t += "\n";
     t += &real_paths_text(&real);
+    t
+}
+
+// ------------------------------------------------------------ the bar store
+
+/// A share of a sorted list.
+fn quantile(v: &[f64], q: f64) -> f64 {
+    if v.is_empty() {
+        return f64::NAN;
+    }
+    v[((v.len() - 1) as f64 * q).round() as usize]
+}
+
+/// Each era's FBS rung worths as the world's own store prices them, its
+/// seasons averaged.
+type EraWorths = BTreeMap<&'static str, ([f64; RUNG_COUNT], [u32; RUNG_COUNT])>;
+
+/// What the world's own bar store keeps (lane PB1): each level's ladder as
+/// the world prices it, the bars today, and the bars of the ten real paths'
+/// programs season by season.
+pub fn stored_text(w: &World, seasons: &[FbsSeason]) -> String {
+    let mut t = String::new();
+    let _ = writeln!(t, "## The world's own bars (lane PB1)\n");
+    if w.bars.ladder.is_empty() {
+        let _ = writeln!(t, "The world keeps no bars (a file from before lane PB1 with no seasons to replay).");
+        return t;
+    }
+    let _ = writeln!(
+        t,
+        "From `World::bars`: each season's mark is its rarest milestone's worth at its level that season (a rule \
+         rung's share this season, a results rung's over the level's last ten seasons), the bar moves {:.0}% toward \
+         a better mark and {:.0}% toward a worse one, then drifts {:.0}% toward its means (proposed, not confirmed).",
+        100.0 * UP,
+        100.0 * DOWN,
+        100.0 * afm_engine::world::bar::MEANS
+    );
+    let fbs = BarLevel::College(Division::FBS);
+    let mut by_era: EraWorths = BTreeMap::new();
+    for r in w.bars.ladder.iter().filter(|r| r.level == fbs) {
+        let e = by_era.entry(fbs_era(r.year)).or_insert(([0.0; RUNG_COUNT], [0; RUNG_COUNT]));
+        for (i, x) in w.bars.worths(fbs, r.year).iter().enumerate() {
+            if let Some(x) = x {
+                e.0[i] += x;
+                e.1[i] += 1;
+            }
+        }
+    }
+    let eras: Vec<(&str, &str)> = ERA_NAMES.iter().copied().filter(|(e, _)| by_era.contains_key(e)).collect();
+    let _ = writeln!(t, "\n### The FBS ladder as the world prices it (each era's seasons averaged)\n");
+    let heads: Vec<&str> = eras.iter().map(|(_, n)| *n).collect();
+    let _ = writeln!(t, "| Rung | {} |", heads.join(" | "));
+    let _ = writeln!(t, "|---|{}", "---|".repeat(eras.len()));
+    for i in 0..RUNG_COUNT {
+        let r = Rung::of(i);
+        let cells: Vec<String> = eras
+            .iter()
+            .map(|(e, _)| {
+                let (sum, n) = &by_era[e];
+                if n[i] > 0 { format!("{:.2}", sum[i] / f64::from(n[i])) } else { "-".into() }
+            })
+            .collect();
+        if matches!(r, Rung::DivisionTitle | Rung::DistrictTitle) || cells.iter().all(|c| c == "-") {
+            continue;
+        }
+        let _ = writeln!(t, "| {} | {} |", r.words(), cells.join(" | "));
+    }
+    // The bars today.
+    let last = w.bars.ladder.iter().filter(|r| r.level == fbs).map(|r| r.year).max().unwrap_or(0);
+    let now: Vec<&FbsSeason> = seasons.iter().filter(|s| s.year == last).collect();
+    let bar_of = |p: usize| w.bars.college.get(p).and_then(|b| b.bar).map(f64::from);
+    let mut tiers: BTreeMap<&str, Vec<f64>> = BTreeMap::new();
+    for s in &now {
+        if let Some(b) = bar_of(s.program) {
+            tiers.entry(if s.power { "power" } else { "group of 5" }).or_default().push(b);
+        }
+    }
+    let _ = writeln!(t, "\n### FBS bars after {last}\n");
+    let _ = writeln!(t, "| Tier | Programs | Lowest | Quarter | Middle | Three quarters | Highest |");
+    let _ = writeln!(t, "|---|---|---|---|---|---|---|");
+    for (tier, v) in tiers.iter_mut() {
+        v.sort_by(f64::total_cmp);
+        let q: Vec<String> = [0.0, 0.25, 0.5, 0.75, 1.0].iter().map(|&x| format!("{:.2}", quantile(v, x))).collect();
+        let _ = writeln!(t, "| {tier} | {} | {} |", v.len(), q.join(" | "));
+    }
+    let mut best: Vec<(f64, &str)> =
+        now.iter().filter_map(|s| Some((bar_of(s.program)?, w.programs[s.program].real_name.as_str()))).collect();
+    best.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let top: Vec<String> = best.iter().take(10).map(|(b, n)| format!("{n} {b:.2}")).collect();
+    let _ = writeln!(t, "\nThe ten highest: {}.", top.join(", "));
+    // The real paths' programs.
+    let _ = writeln!(t, "\n### The real paths' programs, as the world keeps them\n");
+    let _ = writeln!(t, "Each season is mark / bar before / means, the last ten seasons, then the bar today.\n");
+    let real = real_bar();
+    let names: Vec<String> = real["paths"].as_object().map(|m| m.keys().cloned().collect()).unwrap_or_default();
+    let f = |x: Option<f32>| x.map_or("-".into(), |x| format!("{x:.2}"));
+    for name in names {
+        let Some(p) = w.programs.iter().find(|p| p.real_name == name) else { continue };
+        let Some(b) = w.bars.college.get(p.id) else { continue };
+        let k = b.seasons.len().saturating_sub(10);
+        let line: Vec<String> = b.seasons[k..]
+            .iter()
+            .map(|m| format!("{:02} {:.2}/{}/{}", m.year % 100, m.mark, f(m.bar), f(m.means)))
+            .collect();
+        let _ = writeln!(t, "- **{name}** (bar {}): {}", f(b.bar), line.join(", "));
+    }
+    // The NFL and high schools.
+    let sorted = |v: Vec<f64>| {
+        let mut v = v;
+        v.sort_by(f64::total_cmp);
+        v
+    };
+    let nfl = sorted(w.bars.nfl.iter().filter_map(|b| b.bar.map(f64::from)).collect());
+    if !nfl.is_empty() {
+        let _ = writeln!(
+            t,
+            "\nNFL clubs' bars today: {} clubs, lowest {:.2}, middle {:.2}, highest {:.2}.",
+            nfl.len(),
+            quantile(&nfl, 0.0),
+            quantile(&nfl, 0.5),
+            quantile(&nfl, 1.0)
+        );
+    }
+    let hs = sorted(w.bars.hs.iter().filter_map(|b| b.bar.map(f64::from)).collect());
+    if !hs.is_empty() {
+        let _ = writeln!(
+            t,
+            "\nHigh schools' bars today: {} schools, quarter {:.2}, middle {:.2}, three quarters {:.2}, highest {:.2}.",
+            hs.len(),
+            quantile(&hs, 0.25),
+            quantile(&hs, 0.5),
+            quantile(&hs, 0.75),
+            quantile(&hs, 1.0)
+        );
+    }
     t
 }

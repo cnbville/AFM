@@ -106,7 +106,7 @@ pub fn arguments(w: &World, s: &Scene, acts: &[Act], wants: &[Want], open: &Open
                 t.hits.push(sz);
             }
         }
-        t.argued.push(Argued { fact: st.clone(), want: k, verdict, moved: Moved::Nothing, hit });
+        t.argued.push(Argued { fact: st.clone(), want: k, verdict, moved: Moved::Nothing, hit, reached: None });
     }
 }
 
@@ -276,8 +276,24 @@ pub fn words(w: &World, s: &Scene, wants: &[Want], trust: f32, pitched: bool, so
     if !out.is_empty() {
         let case = if x.transfer { portal::case_of(w, x.id).copied() } else { case::of(&w.people[x.i], x.j).copied() };
         let cares = pitch::typed_cares(w, s).unwrap_or([1.0; 7]);
-        let mut open: Vec<Group> =
-            Group::ALL.into_iter().filter(|g| case.is_none_or(|c| c.groups[*g as usize] <= 0.0)).collect();
+        // A want the coach has spoken to in this talk is answered, whatever
+        // the answer: he knows where it stands, so it is no longer what he
+        // wants to hear about next. Before this a straight "he earns it in
+        // camp" left playing time open on every line, and the family asked
+        // it again and again (Cain 2026-12-20: "nothing is ever enough, no
+        // matter what i say").
+        let answered: Vec<Group> = super::store::open(w, s.id)
+            .map(|o| o.hits.iter().map(|(on, item, _)| (*on, item.clone())).collect::<Vec<_>>())
+            .unwrap_or_default()
+            .into_iter()
+            .chain(t.hits.iter().map(|h| (h.hit.on, h.hit.item.clone())))
+            .filter(|(on, _)| recruit::on_case(&x, *on))
+            .filter_map(|(_, item)| recruit::group_for(&item, wants))
+            .collect();
+        let mut open: Vec<Group> = Group::ALL
+            .into_iter()
+            .filter(|g| case.is_none_or(|c| c.groups[*g as usize] <= 0.0) && !answered.contains(g))
+            .collect();
         open.sort_by(|a, b| cares[*b as usize].total_cmp(&cares[*a as usize]));
         let named: Vec<String> = open.into_iter().take(OPEN_WANTS).map(|g| group_words(g, son)).collect();
         if !named.is_empty() {
@@ -464,7 +480,7 @@ pub fn player(w: &World, him: Them, acts: &[Act], wants: &[Want], open: &Open, f
                 gone.push(j);
             }
         }
-        t.argued.push(Argued { fact: st.clone(), want: k, verdict, moved: Moved::Nothing, hit });
+        t.argued.push(Argued { fact: st.clone(), want: k, verdict, moved: Moved::Nothing, hit, reached: None });
     }
     drop_marked(t, &gone, &mut []);
 }
@@ -474,7 +490,8 @@ pub fn player(w: &World, him: Them, acts: &[Act], wants: &[Want], open: &Open, f
 /// place in. Every man who holds that want takes the point on his own want,
 /// at his own weight as one of the room (`ROOM_WEIGHT`), in place of the
 /// room's warm words to him on that line; a man the line stung or
-/// challenged takes it as the ear heard it. A lie costs every man who heard
+/// challenged on that same want takes it as the ear heard it, and a man
+/// stung on the room beside it takes both. A lie costs every man who heard
 /// it (`talk::turn`) and the line's warm words reassure nobody.
 /// Returns each argument's reached hits, in `Turn::argued`'s order.
 #[allow(clippy::too_many_arguments)]
@@ -525,7 +542,14 @@ pub fn room(
             }
             // A man who doesn't hold the want hears only the words.
             let Some(&Item::Want(kx)) = his.as_ref() else { continue };
-            if t.hits[from..ear_end].iter().any(|h| to_him(h) && !wording(h.hit.how) && h.hit.how != How::Staked) {
+            // A sting on that same want of his is the claim said against it
+            // (leverage weighs it). A sting on the room or his group beside
+            // it leaves the true point standing on his want (the ear's
+            // purpose, item 21: "made me sick" stung the room, and the 2-10
+            // record argued for winning reached nobody).
+            if t.hits[from..ear_end].iter().any(|h| {
+                h.hit.on == x && his.as_ref() == Some(&h.hit.item) && !wording(h.hit.how) && h.hit.how != How::Staked
+            }) {
                 continue;
             }
             // One line, one point on a man's want.
@@ -562,8 +586,16 @@ pub fn room(
         if verdict == Verdict::Known && again {
             verdict = Verdict::Made;
         }
+        let n = u16::try_from(mine.len()).unwrap_or(u16::MAX);
         reached.push(mine);
-        t.argued.push(Argued { fact: st.clone(), want: k, verdict, moved: Moved::Nothing, hit: None });
+        t.argued.push(Argued {
+            fact: st.clone(),
+            want: k,
+            verdict,
+            moved: Moved::Nothing,
+            hit: None,
+            reached: Some(n),
+        });
     }
     drop_marked(t, &gone, &mut reached);
     reached
@@ -651,7 +683,9 @@ pub fn room_words(rw: &[(WantKind, f32)], men: usize, reached: &[Vec<usize>], t:
         let on = rw.get(a.want as usize).map(|x| room_want_words(x.0)).unwrap_or_default();
         let head = format!("The coach argued to the room \"{fact}\", for {on}");
         let many = match reached.get(n).map_or(0, Vec::len) {
-            0 => "nobody here wants that, so it moves nobody".to_string(),
+            // Nobody holds the want, or the line stung each man who does
+            // on it.
+            0 => "it reaches nobody here".to_string(),
             r => {
                 let moved = match a.moved {
                     Moved::ALot => "it moves them a lot",

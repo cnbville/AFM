@@ -1,0 +1,430 @@
+{
+ "source": "Wikipedia FBS coaching changes 2010-2025 x sportsdataverse cfb_schedules (CFBD); scripts/coach_heat.py",
+ "sizes": {
+  "up": 0.4,
+  "down": 0.2,
+  "bank_keeps": 0.667,
+  "note": "the bar's proposed sizes, not confirmed"
+ },
+ "seasons": 1992,
+ "with_tenure": 1774,
+ "by_heat": {
+  "0": {
+   "seasons": 830,
+   "forced": 28,
+   "rate": 0.034
+  },
+  "0-0.5": {
+   "seasons": 345,
+   "forced": 36,
+   "rate": 0.104
+  },
+  "0.5-1": {
+   "seasons": 279,
+   "forced": 49,
+   "rate": 0.176
+  },
+  "1-1.5": {
+   "seasons": 177,
+   "forced": 33,
+   "rate": 0.186
+  },
+  "1.5-2": {
+   "seasons": 96,
+   "forced": 16,
+   "rate": 0.167
+  },
+  "2-2.5": {
+   "seasons": 28,
+   "forced": 4,
+   "rate": 0.143
+  },
+  "2.5+": {
+   "seasons": 19,
+   "forced": 3,
+   "rate": 0.158
+  }
+ },
+ "by_heat_season_3_on": {
+  "0": {
+   "seasons": 599,
+   "forced": 26,
+   "rate": 0.043
+  },
+  "0-0.5": {
+   "seasons": 202,
+   "forced": 33,
+   "rate": 0.163
+  },
+  "0.5-1": {
+   "seasons": 150,
+   "forced": 41,
+   "rate": 0.273
+  },
+  "1-1.5": {
+   "seasons": 95,
+   "forced": 27,
+   "rate": 0.284
+  },
+  "1.5-2": {
+   "seasons": 54,
+   "forced": 15,
+   "rate": 0.278
+  },
+  "2-2.5": {
+   "seasons": 13,
+   "forced": 2,
+   "rate": 0.154
+  },
+  "2.5+": {
+   "seasons": 7,
+   "forced": 0,
+   "rate": 0.0
+  }
+ },
+ "by_heat_and_season": {
+  "1": {
+   "0": {
+    "seasons": 101,
+    "forced": 1,
+    "rate": 0.01
+   },
+   "0-0.5": {
+    "seasons": 70,
+    "forced": 0,
+    "rate": 0.0
+   },
+   "0.5-1": {
+    "seasons": 72,
+    "forced": 0,
+    "rate": 0.0
+   },
+   "1-1.5": {
+    "seasons": 55,
+    "forced": 1,
+    "rate": 0.018
+   },
+   "1.5-2": {
+    "seasons": 25,
+    "forced": 1,
+    "rate": 0.04
+   },
+   "2-2.5": {
+    "seasons": 12,
+    "forced": 1,
+    "rate": 0.083
+   },
+   "2.5+": {
+    "seasons": 8,
+    "forced": 0,
+    "rate": 0.0
+   }
+  },
+  "2": {
+   "0": {
+    "seasons": 130,
+    "forced": 1,
+    "rate": 0.008
+   },
+   "0-0.5": {
+    "seasons": 73,
+    "forced": 3,
+    "rate": 0.041
+   },
+   "0.5-1": {
+    "seasons": 57,
+    "forced": 8,
+    "rate": 0.14
+   },
+   "1-1.5": {
+    "seasons": 27,
+    "forced": 5,
+    "rate": 0.185
+   },
+   "1.5-2": {
+    "seasons": 17,
+    "forced": 0,
+    "rate": 0.0
+   },
+   "2-2.5": {
+    "seasons": 3,
+    "forced": 1,
+    "rate": 0.333
+   },
+   "2.5+": {
+    "seasons": 4,
+    "forced": 3,
+    "rate": 0.75
+   }
+  },
+  "3": {
+   "0": {
+    "seasons": 322,
+    "forced": 14,
+    "rate": 0.043
+   },
+   "0-0.5": {
+    "seasons": 109,
+    "forced": 13,
+    "rate": 0.119
+   },
+   "0.5-1": {
+    "seasons": 82,
+    "forced": 19,
+    "rate": 0.232
+   },
+   "1-1.5": {
+    "seasons": 50,
+    "forced": 15,
+    "rate": 0.3
+   },
+   "1.5-2": {
+    "seasons": 31,
+    "forced": 6,
+    "rate": 0.194
+   },
+   "2-2.5": {
+    "seasons": 6,
+    "forced": 1,
+    "rate": 0.167
+   },
+   "2.5+": {
+    "seasons": 5,
+    "forced": 0,
+    "rate": 0.0
+   }
+  },
+  "4": {
+   "0": {
+    "seasons": 277,
+    "forced": 12,
+    "rate": 0.043
+   },
+   "0-0.5": {
+    "seasons": 93,
+    "forced": 20,
+    "rate": 0.215
+   },
+   "0.5-1": {
+    "seasons": 68,
+    "forced": 22,
+    "rate": 0.324
+   },
+   "1-1.5": {
+    "seasons": 45,
+    "forced": 12,
+    "rate": 0.267
+   },
+   "1.5-2": {
+    "seasons": 23,
+    "forced": 9,
+    "rate": 0.391
+   },
+   "2-2.5": {
+    "seasons": 7,
+    "forced": 1,
+    "rate": 0.143
+   },
+   "2.5+": {
+    "seasons": 2,
+    "forced": 0,
+    "rate": 0.0
+   }
+  }
+ },
+ "progress_seasons_1_to_3": {
+  "heat_0.5+_and_0.15+_better_than_last_season": {
+   "seasons": 47,
+   "forced": 0,
+   "rate": 0.0
+  },
+  "heat_0.5+_and_about_the_same": {
+   "seasons": 214,
+   "forced": 31,
+   "rate": 0.145
+  },
+  "heat_0.5+_and_0.15+_worse": {
+   "seasons": 187,
+   "forced": 27,
+   "rate": 0.144
+  }
+ },
+ "big_games_season_3_on": {
+  "heat_1+_beat_a_ranked_team": {
+   "seasons": 60,
+   "forced": 13,
+   "rate": 0.217
+  },
+  "heat_1+_no_ranked_win_two_or_more_ranked_losses": {
+   "seasons": 62,
+   "forced": 18,
+   "rate": 0.29
+  },
+  "heat_1+_no_ranked_games": {
+   "seasons": 17,
+   "forced": 5,
+   "rate": 0.294
+  },
+  "heat_under_1_beat_a_ranked_team": {
+   "seasons": 94,
+   "forced": 10,
+   "rate": 0.106
+  },
+  "heat_under_1_no_ranked_win_two_or_more_ranked_losses": {
+   "seasons": 116,
+   "forced": 32,
+   "rate": 0.276
+  },
+  "heat_1+_won_the_rival_game": {
+   "seasons": 35,
+   "forced": 7,
+   "rate": 0.2
+  },
+  "heat_1+_lost_the_rival_game": {
+   "seasons": 55,
+   "forced": 17,
+   "rate": 0.309
+  },
+  "heat_under_1_won_the_rival_game": {
+   "seasons": 84,
+   "forced": 10,
+   "rate": 0.119
+  },
+  "heat_under_1_lost_the_rival_game": {
+   "seasons": 125,
+   "forced": 30,
+   "rate": 0.24
+  }
+ },
+ "legacy_season_3_on": {
+  "heat_1+_a_national_title_or_two_conference_titles_here": {
+   "seasons": 53,
+   "forced": 6,
+   "rate": 0.113
+  },
+  "heat_1+_one_conference_title_here": {
+   "seasons": 37,
+   "forced": 7,
+   "rate": 0.189
+  },
+  "heat_1+_none": {
+   "seasons": 79,
+   "forced": 31,
+   "rate": 0.392
+  }
+ },
+ "bank_season_3_on": {
+  "heat_shortfall_1+_bank_covered_some": {
+   "seasons": 150,
+   "forced": 7,
+   "rate": 0.047
+  },
+  "heat_shortfall_1+_bank_empty": {
+   "seasons": 139,
+   "forced": 41,
+   "rate": 0.295
+  }
+ },
+ "fit": {
+  "note": "logistic: forced out on 1 - exp(-heat / 0.4), seasons 1 and 2 in the job, legacy (a national title counts 2, a conference title 1, capped at 2, over 2), beat a ranked team, two or more ranked losses and no ranked win, lost or won the rival game, progress (win share gain on last season, held to 0.3, over 0.3, weighed 1, 2/3, 1/3 in seasons 1-3); ridge 0.5",
+  "seasons": 1774,
+  "forced": 169,
+  "intercept": -2.398,
+  "coefficients": {
+   "heat": 2.035,
+   "season_1": -3.178,
+   "season_2": -1.23,
+   "legacy": -1.498,
+   "beat_ranked": -0.754,
+   "ranked_losses_no_win": 0.206,
+   "rival_lost": 0.15,
+   "rival_won": -0.45,
+   "progress": -0.348
+  },
+  "standard_errors": {
+   "intercept": 0.196,
+   "heat": 0.242,
+   "season_1": 0.44,
+   "season_2": 0.253,
+   "legacy": 0.33,
+   "beat_ranked": 0.25,
+   "ranked_losses_no_win": 0.208,
+   "rival_lost": 0.205,
+   "rival_won": 0.262,
+   "progress": 0.387
+  },
+  "predicted_forced": 169.0
+ },
+ "fit_after_the_season": {
+  "note": "logistic: forced out on 1 - exp(-heat / 0.4), seasons 1 and 2 in the job, legacy (a national title counts 2, a conference title 1, capped at 2, over 2), beat a ranked team, two or more ranked losses and no ranked win, lost or won the rival game, progress (win share gain on last season, held to 0.3, over 0.3, weighed 1, 2/3, 1/3 in seasons 1-3); ridge 0.5",
+  "seasons": 1690,
+  "forced": 85,
+  "intercept": -2.976,
+  "coefficients": {
+   "heat": 1.992,
+   "season_1": -2.728,
+   "season_2": -1.247,
+   "legacy": -1.702,
+   "beat_ranked": -0.859,
+   "ranked_losses_no_win": 0.201,
+   "rival_lost": -0.024,
+   "rival_won": -0.451,
+   "progress": -0.326
+  },
+  "standard_errors": {
+   "intercept": 0.262,
+   "heat": 0.322,
+   "season_1": 0.496,
+   "season_2": 0.34,
+   "legacy": 0.463,
+   "beat_ranked": 0.345,
+   "ranked_losses_no_win": 0.269,
+   "rival_lost": 0.272,
+   "rival_won": 0.342,
+   "progress": 0.48
+  },
+  "predicted_forced": 85.0
+ },
+ "last_chance": {
+  "note": "the season after a coach five seasons or more in the job was kept through one under the bar; forced out after the regular season; the term is fitted on top of fit_after_the_season with its sizes held",
+  "term": {
+   "down_year_heat_times_this_heat": 0.977,
+   "standard_error": 0.605
+  },
+  "kept_after_heat_0.5+_then_heat_0.12+": {
+   "seasons": 26,
+   "forced": 6,
+   "rate": 0.231,
+   "shipped_fit": 0.119,
+   "with_the_term": 0.21
+  },
+  "kept_after_heat_0.5+_then_under_0.12": {
+   "seasons": 15,
+   "forced": 0,
+   "rate": 0.0,
+   "shipped_fit": 0.024,
+   "with_the_term": 0.025
+  },
+  "kept_after_heat_1+_then_heat_0.12+": {
+   "seasons": 11,
+   "forced": 2,
+   "rate": 0.182,
+   "shipped_fit": 0.106,
+   "with_the_term": 0.197
+  },
+  "short_0.5+_covered_by_goodwill_or_titles_then_heat_0.12+": {
+   "seasons": 48,
+   "forced": 4,
+   "rate": 0.083,
+   "shipped_fit": 0.117,
+   "with_the_term": 0.162
+  },
+  "three_seasons_in_kept_after_heat_0.5+_then_heat_0.12+": {
+   "seasons": 59,
+   "forced": 9,
+   "rate": 0.153,
+   "shipped_fit": 0.129,
+   "with_the_term": 0.169
+  }
+ }
+}

@@ -126,10 +126,15 @@ pub fn next_update(d: Date) -> (Date, &'static str) {
     update_days(d.year()).into_iter().find(|u| u.0 > d).unwrap_or(update_days(d.year() + 1)[0])
 }
 
-/// The spring a school year ends in: a day from August on belongs to the
-/// year that ends next spring.
+/// The spring the services' school year ends in: the services read the
+/// country as one, so the class moves up the day after the country's middle
+/// last day of school (the Friday after Memorial Day, `anchors::hs_seniors`
+/// with no state), not on 1 August. From then the rising seniors are the
+/// seniors, the rising juniors the juniors and the rising sophomores the
+/// sophomores, so the summer update ranks them as real services do in June
+/// and July (247Sports re-ranked its 2027 class in early June 2026).
 pub fn school_year_end(d: Date) -> i32 {
-    d.year() + i32::from(d.month() >= 8)
+    crate::calendar::anchors::hs_seniors(d, None)
 }
 
 /// How far down each star tier the services' lists reach for a class this
@@ -141,8 +146,10 @@ pub fn school_year_end(d: Date) -> i32 {
 pub fn reach(class_of: i32, d: Date) -> [f64; 4] {
     match class_of - school_year_end(d) {
         ..=1 => [1.0, 1.0, 0.7, 0.25],
-        // A sophomore class after its spring and summer.
-        2 if (5..=7).contains(&d.month()) => [1.0, 0.9, 0.5, 0.1],
+        // A sophomore class after its spring evaluation period (12 May,
+        // before the school year turns): in the summer the same class is
+        // the rising juniors and carries the junior list above.
+        2 if d.month() == 5 => [1.0, 0.9, 0.5, 0.1],
         _ => [0.6, 0.6, 0.25, 0.0],
     }
 }
@@ -219,7 +226,7 @@ pub(crate) fn record(w: &mut World, class_of: i32, d: Date) {
             p.class_of == class_of
                 && p.stars > 0
                 && (matches!(p.stage, Stage::HighSchool | Stage::PrepSchool)
-                    || (p.stage == Stage::College && p.college_seasons == 0))
+                    || (p.stage == Stage::College && super::super::eligibility::years_done(w, p) == 0))
         })
         .map(|p| (p.stars, p.cal.service_read.get().unwrap_or(0.0), p.player.id))
         .collect();
@@ -645,9 +652,24 @@ mod tests {
     }
 
     #[test]
-    fn a_school_year_turns_in_august() {
-        assert_eq!(school_year_end(Date::ymd(2026, 7, 31)), 2026);
-        assert_eq!(school_year_end(Date::ymd(2026, 8, 1)), 2027);
+    fn a_school_year_turns_when_the_country_lets_out() {
+        // The country's middle day is the Friday after Memorial Day (29 May 2026).
+        assert_eq!(school_year_end(Date::ymd(2026, 5, 12)), 2026, "the spring update ranks sophomores");
+        assert_eq!(school_year_end(Date::ymd(2026, 5, 29)), 2026);
+        assert_eq!(school_year_end(Date::ymd(2026, 5, 30)), 2027);
+        assert_eq!(school_year_end(Date::ymd(2026, 7, 14)), 2027, "the summer update ranks the rising class");
+        assert_eq!(school_year_end(Date::ymd(2027, 1, 21)), 2027);
+    }
+
+    #[test]
+    fn the_summer_update_moves_every_class_up_a_year() {
+        // 2028 are sophomores on 12 May 2026 and rising juniors on 14 July.
+        let spring = reach(2028, Date::ymd(2026, 5, 12));
+        let summer = reach(2028, Date::ymd(2026, 7, 14));
+        assert_eq!(spring, [1.0, 0.9, 0.5, 0.1]);
+        assert_eq!(summer, [1.0, 1.0, 0.7, 0.25]);
+        // 2029, rising sophomores, get a first short list in July.
+        assert_eq!(reach(2029, Date::ymd(2026, 7, 14)), [0.6, 0.6, 0.25, 0.0]);
     }
 
     #[test]

@@ -1385,6 +1385,19 @@ fn main() {
     // Passing by the coverage called: [dropbacks, dropback EPA, sacks,
     // targets, target EPA, completions].
     let mut cov_pass = std::collections::BTreeMap::<String, [f64; 6]>::new();
+    // Dropbacks by shell (one-high with Cover 0, two-high) and situation
+    // (mid, second or later and 8+ to go, 2 or less to go): [dropbacks, EPA,
+    // yards, 20+ gains, sacks].
+    let mut by_shell = [[[0.0f64; 5]; 3]; 2];
+    // With AFM_SHELL: by shell [dropbacks, throws, completions, air yards,
+    // yards after catches, throws 20+ in the air, 20+ gains off a 20+ throw,
+    // 20+ gains off a shorter one, scrambles, 20+ scrambles, interceptions].
+    let mut shell_more = [[0.0f64; 11]; 2];
+    // With AFM_SHELL, by coverage as FTN charts it (Tampa 2 with Cover 2,
+    // Cover 3 match with Cover 3, Cover 1 robber with Cover 1):
+    // [dropbacks, throws, completions, air yards, throws 20+ in the air,
+    // 20+ gains, EPA, separation on 20+ throws].
+    let mut cov_more = std::collections::BTreeMap::<&'static str, [f64; 8]>::new();
     let mut cov_route = std::collections::BTreeMap::<(String, usize), [f64; 3]>::new();
     let mut by_box = [[0.0f64; 2]; 3];
     let mut pts = Vec::new();
@@ -1530,6 +1543,59 @@ fn main() {
             let dropback = matches!(p.kind, PlayType::Pass | PlayType::Sack | PlayType::Scramble);
             if dropback {
                 let cv = p.defense_call.split(',').next().unwrap_or("").to_string();
+                let two = matches!(cv.as_str(), "Cover 2" | "Tampa 2" | "Cover 4" | "2-man" | "Cover 6");
+                let sit = if p.down >= 2 && p.togo >= 8.0 {
+                    1
+                } else if p.togo <= 2.0 {
+                    2
+                } else {
+                    0
+                };
+                let e = &mut by_shell[two as usize][sit];
+                e[0] += 1.0;
+                e[1] += p.epa;
+                e[2] += p.yards;
+                e[3] += (p.yards >= 20.0) as u8 as f64;
+                e[4] += (p.kind == PlayType::Sack) as u8 as f64;
+                let e = &mut shell_more[two as usize];
+                e[0] += 1.0;
+                if p.kind == PlayType::Pass && !p.throw_away {
+                    e[1] += 1.0;
+                    e[2] += p.complete as u8 as f64;
+                    e[3] += p.air_yards;
+                    e[4] += if p.complete { p.yac } else { 0.0 };
+                    e[5] += (p.air_yards >= 20.0) as u8 as f64;
+                    e[6] += (p.air_yards >= 20.0 && p.yards >= 20.0) as u8 as f64;
+                    e[7] += (p.air_yards < 20.0 && p.yards >= 20.0) as u8 as f64;
+                    e[10] += p.interception as u8 as f64;
+                }
+                if p.kind == PlayType::Scramble {
+                    e[8] += 1.0;
+                    e[9] += (p.yards >= 20.0) as u8 as f64;
+                }
+                let ftn = match cv.as_str() {
+                    "Cover 0" => Some("COVER_0"),
+                    "Cover 1" | "Cover 1 robber" => Some("COVER_1"),
+                    "Cover 2" | "Tampa 2" => Some("COVER_2"),
+                    "2-man" => Some("2_MAN"),
+                    "Cover 3" | "Cover 3 match" => Some("COVER_3"),
+                    "Cover 4" => Some("COVER_4"),
+                    "Cover 6" => Some("COVER_6"),
+                    _ => None,
+                };
+                if let Some(k) = ftn {
+                    let e = cov_more.entry(k).or_insert([0.0; 8]);
+                    e[0] += 1.0;
+                    e[5] += (p.yards >= 20.0) as u8 as f64;
+                    e[6] += p.epa;
+                    if p.kind == PlayType::Pass && !p.throw_away {
+                        e[1] += 1.0;
+                        e[2] += p.complete as u8 as f64;
+                        e[3] += p.air_yards;
+                        e[4] += (p.air_yards >= 20.0) as u8 as f64;
+                        e[7] += if p.air_yards >= 20.0 { p.separation } else { 0.0 };
+                    }
+                }
                 let e = cov_pass.entry(cv).or_insert([0.0; 6]);
                 e[0] += 1.0;
                 e[1] += p.epa;
@@ -1715,6 +1781,7 @@ fn main() {
                 && !p.call.contains("screen")
                 && !p.call.contains("RPO")
             {
+                *m.entry(if p.play_action { "pa_out" } else { "npa_out" }).or_default() += p.out_of_pocket as u8 as f64;
                 let keys: [&'static str; 9] = if p.play_action {
                     ["pa_db", "pa_epa", "pa_sack", "pa_prs", "pa_scr", "pa_att", "pa_ttt", "pa_pyds", "pa_air"]
                 } else {
@@ -2587,6 +2654,10 @@ fn main() {
     row("  play action throws 0-9 air yards", g("pa_ay1") / pat, Some(0.448));
     row("  play action throws 10-19 air yards", g("pa_ay2") / pat, Some(0.265));
     row("  play action throws 20+ air yards", g("pa_ay3") / pat, Some(0.139));
+    // Out of the pocket as FTN charts it (NFL 2023-25, regular seasons,
+    // screens and RPOs left out): play action 32.8%, no fake 15.9%.
+    row("  out of the pocket, play action", g("pa_out") / pa, Some(0.328));
+    row("  out of the pocket, no play action", g("npa_out") / npa, Some(0.159));
     row("  scrambles, play action", g("pa_scr") / pa, Some(0.070));
     row("  scrambles, no play action", g("npa_scr") / npa, Some(0.054));
     // Where the quarterback lines up (FTN, NFL 2022-25).
@@ -2759,6 +2830,100 @@ fn main() {
             real_tgt(k).map_or("  -   ".to_string(), |r| format!("{r:+.3}")),
             v[5] / v[3].max(1.0)
         );
+    }
+    // Real NFL 2022-25 (`data/real-world/shells.json`: nflverse play-by-play
+    // with participation's FTN coverage, regular seasons, spikes out):
+    // two-high (Cover 2, 4, 6, 2-man) on 41.5% of the dropbacks charted
+    // one-high or two-high, 47.7% on second or later and 8+ to go, 39.9% in
+    // the middle downs, 24.9% with 2 or less; EPA a dropback 0.036 two-high
+    // and 0.056 one-high, yards 6.27 and 6.49, 20+ gains 7.1% and 9.2%,
+    // sacks 5.0% each.
+    println!("dropbacks by shell           two-high share (real)  EPA two/one  yards two/one  20+ two/one");
+    for (k, name, real) in [(0, "middle downs", 0.399), (1, "2nd+ and 8+", 0.477), (2, "2 or less", 0.249)] {
+        let (t, o) = (by_shell[1][k], by_shell[0][k]);
+        println!(
+            "  {:<26} {:.3} ({:.3})        {:+.3}/{:+.3}   {:.2}/{:.2}      {:.3}/{:.3}",
+            name,
+            t[0] / (t[0] + o[0]).max(1.0),
+            real,
+            t[1] / t[0].max(1.0),
+            o[1] / o[0].max(1.0),
+            t[2] / t[0].max(1.0),
+            o[2] / o[0].max(1.0),
+            t[3] / t[0].max(1.0),
+            o[3] / o[0].max(1.0)
+        );
+    }
+    let sum = |two: usize| (0..3).fold([0.0f64; 5], |a, k| std::array::from_fn(|i| a[i] + by_shell[two][k][i]));
+    let (t, o) = (sum(1), sum(0));
+    println!(
+        "  {:<26} {:.3} (0.415)        {:+.3}/{:+.3}   {:.2}/{:.2}      {:.3}/{:.3}   sacks {:.3}/{:.3} (real 0.050/0.050)",
+        "all",
+        t[0] / (t[0] + o[0]).max(1.0),
+        t[1] / t[0].max(1.0),
+        o[1] / o[0].max(1.0),
+        t[2] / t[0].max(1.0),
+        o[2] / o[0].max(1.0),
+        t[3] / t[0].max(1.0),
+        o[3] / o[0].max(1.0),
+        t[4] / t[0].max(1.0),
+        o[4] / o[0].max(1.0)
+    );
+    println!("  real EPA two/one +0.036/+0.056, yards 6.27/6.49, 20+ 0.071/0.092");
+    if std::env::var("AFM_SHELL").is_ok() {
+        // Real (`shells.json`, throws with an air yard charted): one-high
+        // throws 0.908 a dropback, catch 0.624, air 8.20, after the catch
+        // 5.31, 20+ in the air 0.125 of throws, 20+ gains a dropback off
+        // those 0.040 and off shorter ones 0.050, scrambles 0.038 (20+
+        // 0.0024), picks 0.0218 a throw; two-high 0.906, 0.682, 7.07, 5.03,
+        // 0.101, 0.034, 0.035, 0.042 (0.0013), 0.0231.
+        for (k, name) in [(0, "one-high"), (1, "two-high")] {
+            let e = shell_more[k];
+            let th = e[1].max(1.0);
+            println!(
+                "  {name}: throws {:.3} a dropback, catch {:.3}, air {:.2}, after the catch {:.2}, 20+ in the air {:.3}, 20+ off those {:.4} and off shorter {:.4} a dropback, scrambles {:.3} (20+ {:.4}), picks {:.4}",
+                e[1] / e[0].max(1.0),
+                e[2] / th,
+                e[3] / th,
+                e[4] / e[2].max(1.0),
+                e[5] / th,
+                e[6] / e[0].max(1.0),
+                e[7] / e[0].max(1.0),
+                e[8] / e[0].max(1.0),
+                e[9] / e[0].max(1.0),
+                e[10] / th
+            );
+        }
+    }
+    if std::env::var("AFM_SHELL").is_ok() {
+        // Real by FTN's coverage (`shells.json`, `by_coverage`).
+        let sh: Value = serde_json::from_str(include_str!("../../../../data/real-world/shells.json")).unwrap();
+        let rc = &sh["by_coverage"];
+        println!(
+            "  by coverage: dropbacks, throws a dropback, catch, air, 20+ in the air, separation on those, 20+ gains a dropback, EPA (real after each)"
+        );
+        for (k, e) in &cov_more {
+            let r = &rc[*k];
+            let f = |n: &str| r[n].as_f64().unwrap_or(f64::NAN);
+            let th = e[1].max(1.0);
+            println!(
+                "  {k:<8} {:>6.0}  {:.3} {:.3}  {:.3} {:.3}  {:5.2} {:5.2}  {:.3} {:.3}  {:.2}  {:.3} {:.3}  {:+.3} {:+.3}",
+                e[0],
+                e[1] / e[0].max(1.0),
+                f("throws"),
+                e[2] / th,
+                f("catch"),
+                e[3] / th,
+                f("air_yards"),
+                e[4] / th,
+                f("throws_20_plus_air"),
+                e[7] / e[4].max(1.0),
+                e[5] / e[0].max(1.0),
+                f("gains_20_plus"),
+                e[6] / e[0].max(1.0),
+                f("epa")
+            );
+        }
     }
     if std::env::var("AFM_COVROUTE").is_ok() {
         let et: Value = serde_json::from_str(include_str!("../../../../data/real-world/engine_targets.json")).unwrap();
@@ -6663,6 +6828,23 @@ fn blitz_read(
         f(&g["linebackers"]["sacks_a_team_game"]),
         f(&g["backs"]["sacks_a_team_game"]),
         f(&bz["sacks_a_team_game_all_rows"]),
+    );
+    // By PFF's position, where a man lines up, as the engine's groups go
+    // (the inside rushers and blitzers lane): a 3-4 end is interior.
+    let pp = &bz["by_pff_position"];
+    let row = |k: &str| {
+        format!(
+            "{} {:.3} sacks, {:.2} blitzes, {:.3} pressures and {:.3} knockdowns",
+            k,
+            f(&pp[k]["sacks_a_team_game"]),
+            f(&pp[k]["blitzes_a_team_game"]),
+            f(&pp[k]["pressures_a_team_game"]),
+            f(&pp[k]["knockdowns_a_team_game"])
+        )
+    };
+    println!(
+        "    real NFL 2018-24 a team game by PFF's position: {}",
+        ["edges", "interior", "linebackers", "corners", "safeties"].map(row).join("; ")
     );
     println!(
         "an edge nobody touched, by the offense's call (share of edge rushes on it): screens {:.3} of {:.2} a team game, RPOs {:.3} of {:.2}, boots {:.3} of {:.2}, other play action {:.3} of {:.2}, straight drops {:.3} of {:.2}",

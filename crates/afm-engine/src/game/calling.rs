@@ -1864,6 +1864,17 @@ fn concept_share(
     own(&fits).or_else(|| own(&|_| true)).unwrap_or(0.0)
 }
 
+/// The boot's lean among the play-action calls (the escape lane, 2026-12-21;
+/// proposed, not confirmed). Real offenses move the pocket by design: on
+/// FTN's charting (NFL 2023-25, screens and RPOs left out) a play-action
+/// passer ends out of the pocket on 32.8% of his dropbacks and a passer
+/// with no fake on 15.9%, so about a fifth of play action is a boot or a
+/// naked roll ((0.328 - 0.159) / (1 - 0.159)), a quarter under center
+/// (37.5% out) and an eighth from the gun (26.6%), the gun's half below.
+/// The boot drew 6.5% of the play action on the NFL test league; 3.5 times
+/// its weight draws 19%.
+const BOOT_CALL: f64 = 3.5;
+
 /// Each pass concept's weight on this snap, before `weigh` draws from them.
 /// It draws nothing and reads only the staff, memory, situation, context,
 /// the formation's backfield, set and (for designs, and on third and
@@ -1940,8 +1951,11 @@ fn concept_weights(
                 }
             }
             // The boot rolls from under center more than from the gun.
-            if f.backfield == Backfield::Shotgun && name == "play-action boot" {
-                w *= 0.5;
+            if name == "play-action boot" {
+                w *= BOOT_CALL;
+                if f.backfield == Backfield::Shotgun {
+                    w *= 0.5;
+                }
             }
             if red {
                 if pc.depth == PassDepth::Deep {
@@ -2253,56 +2267,67 @@ fn coverage_values(mem: &Memory, sharp: f64) -> [f64; COVERAGE_COUNT] {
 
 /// A defensive coordinator's family of coverages: how often he calls each.
 /// The robber and pattern-matched Cover 3 are the modern versions of each
-/// family's single-high calls (proposed, not confirmed shares).
+/// family's single-high calls. Sized on real calls (the two-high lane,
+/// 2026-12-21): the four families' guessed weights played the NFL test
+/// league in two-high on 47.1% of dropbacks, Cover 2 and Tampa 2 on 24.5%
+/// and Cover 3 on 18.2%, where real defenses play two-high on 41.5%, Cover 2
+/// (Tampa 2 charted with it) on 19.1% and Cover 3 on 24.6% of the dropbacks
+/// charted one-high or two-high (`data/real-world/shells.json`, nflverse
+/// with FTN's coverage, 2022-25). Each family's Cover 3 and Cover 3 match
+/// were scaled by 1.45, Cover 6 by 1.29, Cover 2, Tampa 2 and 2-man by 0.73,
+/// so every family keeps its own lean and the league's mix is real's: 40.2%
+/// two-high, Cover 2 and Tampa 2 18.4%, Cover 3 25.8%. Cover 0 stays above
+/// real (7.0% against 4.1%) for the red zone and short yardage leans sized
+/// on it. Proposed, not confirmed.
 pub fn shell_mix(shell: Shell) -> [(Coverage, f64); COVERAGE_COUNT] {
     match shell {
         Shell::Cover3 => [
-            (Coverage::Cover3, 26.0),
-            (Coverage::Cover3Match, 16.0),
+            (Coverage::Cover3, 38.0),
+            (Coverage::Cover3Match, 23.0),
             (Coverage::Cover1, 15.0),
             (Coverage::Cover1Robber, 5.0),
             (Coverage::Cover4, 10.0),
-            (Coverage::Cover2, 9.0),
-            (Coverage::Cover6, 6.0),
-            (Coverage::Cover2Man, 4.0),
+            (Coverage::Cover2, 7.0),
+            (Coverage::Cover6, 8.0),
+            (Coverage::Cover2Man, 3.0),
             (Coverage::Cover0, 4.0),
-            (Coverage::Tampa2, 5.0),
+            (Coverage::Tampa2, 4.0),
         ],
         Shell::Quarters => [
-            (Coverage::Cover3, 10.0),
-            (Coverage::Cover3Match, 8.0),
+            (Coverage::Cover3, 14.0),
+            (Coverage::Cover3Match, 12.0),
             (Coverage::Cover1, 10.0),
             (Coverage::Cover1Robber, 4.0),
             (Coverage::Cover4, 30.0),
-            (Coverage::Cover2, 12.0),
-            (Coverage::Cover6, 14.0),
-            (Coverage::Cover2Man, 5.0),
+            (Coverage::Cover2, 9.0),
+            (Coverage::Cover6, 18.0),
+            (Coverage::Cover2Man, 4.0),
             (Coverage::Cover0, 3.0),
-            (Coverage::Tampa2, 4.0),
+            (Coverage::Tampa2, 3.0),
         ],
         Shell::ManPressure => [
-            (Coverage::Cover3, 14.0),
-            (Coverage::Cover3Match, 8.0),
+            (Coverage::Cover3, 20.0),
+            (Coverage::Cover3Match, 12.0),
             (Coverage::Cover1, 26.0),
             (Coverage::Cover1Robber, 12.0),
             (Coverage::Cover4, 8.0),
-            (Coverage::Cover2, 6.0),
-            (Coverage::Cover6, 4.0),
-            (Coverage::Cover2Man, 10.0),
+            (Coverage::Cover2, 4.0),
+            (Coverage::Cover6, 5.0),
+            (Coverage::Cover2Man, 7.0),
             (Coverage::Cover0, 9.0),
-            (Coverage::Tampa2, 3.0),
+            (Coverage::Tampa2, 2.0),
         ],
         Shell::Cover2 => [
-            (Coverage::Cover3, 14.0),
-            (Coverage::Cover3Match, 6.0),
+            (Coverage::Cover3, 20.0),
+            (Coverage::Cover3Match, 9.0),
             (Coverage::Cover1, 9.0),
             (Coverage::Cover1Robber, 3.0),
             (Coverage::Cover4, 10.0),
-            (Coverage::Cover2, 28.0),
-            (Coverage::Cover6, 8.0),
-            (Coverage::Cover2Man, 6.0),
+            (Coverage::Cover2, 21.0),
+            (Coverage::Cover6, 10.0),
+            (Coverage::Cover2Man, 4.0),
             (Coverage::Cover0, 2.0),
-            (Coverage::Tampa2, 14.0),
+            (Coverage::Tampa2, 10.0),
         ],
     }
 }
@@ -2330,6 +2355,19 @@ pub struct DefCtx {
     #[serde(skip)]
     pub fit: super::roster_fit::DefFit,
 }
+
+/// The weights of a linebacker blitz and a defensive back blitz among the
+/// coordinator's blitz calls (the inside rushers and blitzers lane; the
+/// double-A 1, simulated pressure and the fire zone as before). Real NFL
+/// linebackers blitz 6.50 times a team game, safeties 3.12 and corners 1.40
+/// (Pro Football Reference 2018-24 by PFF's position, `bltz`): two in five of
+/// the blitzers who aren't on the line are backs. At 4 and 2 the NFL test
+/// league sent linebackers 8.77 times a team game and backs 2.09 (one in
+/// five); at 2.5 and 3.5, with the creeper (`scrimmage::SIM_DB`) and the
+/// safety's share (`SS_BLITZ`), 6.34 and 4.56, with the five-man and six-man
+/// rush shares unchanged. Proposed, not confirmed.
+const BLITZ_LB: f64 = 2.5;
+const BLITZ_DB: f64 = 3.5;
 
 /// The defensive call.
 pub fn call_defense(
@@ -2489,9 +2527,10 @@ pub fn call_defense_memo(
                 w *= 1.6;
             }
             // Two deep safeties against a burner (S10d), as teams played
-            // Tyreek Hill's Dolphins in 2023.
+            // Tyreek Hill's Dolphins in 2023, at the real lean's size
+            // (`SHELL_FEAR`).
             if cov.high() == 2 {
-                w *= 1.0 + 0.8 * mem.plan.fear;
+                w *= 1.0 + SHELL_FEAR * mem.plan.fear;
             }
             if personnel == DefPersonnel::GoalLine && !cov.is_man() {
                 w *= 0.3;
@@ -2611,8 +2650,8 @@ pub fn call_defense_memo(
         weigh(
             rng,
             &[
-                (Pressure::LbBlitz, 4.0),
-                (Pressure::DbBlitz, 2.0),
+                (Pressure::LbBlitz, BLITZ_LB),
+                (Pressure::DbBlitz, BLITZ_DB),
                 (Pressure::DoubleA, 1.0),
                 (Pressure::Simulated, if c.skill > 9.0 { 2.0 } else { 0.5 }),
                 // A fire zone plays three-deep, three-under behind it.
@@ -2953,6 +2992,20 @@ fn pick_front(
 /// How much better than our tackles (rating points, as the staff sees
 /// it) a rusher must be before the plan slides to him (A8, Claude's pick).
 const HELP_GAP: f64 = 3.0;
+
+/// How far a defense leans to two deep safeties against the receiver its
+/// corners can't run with: two-high shells × (1 + `SHELL_FEAR` × fear)
+/// (`Plan::fear`, `make_plan`). Real defenses barely move: FTN's charting,
+/// 2023-25, gives two-high on 39.9% of dropbacks and 0.7 percentage
+/// points more for each 0.1 s the fastest receiver on the field is faster,
+/// with both teams' seasons held (95% -0.15 to +1.5;
+/// `data/real-world/cb_speed.json`, `shell_by_fastest_receiver`). Measured
+/// on twin NFL games (seed 161, the typical team's X receiver 0.2 s apart,
+/// 3,000 pairs): 0.3 gives 0.70 percentage points a 0.1 s, the guess
+/// of 0.8 it replaces 2.0; the typical team's first corner 0.2 s apart
+/// (6,000 pairs), 0.62 (0.8: 1.73). Fitted on the NFL, the one level with
+/// charted shells.
+pub const SHELL_FEAR: f64 = 0.3;
 
 /// A staff's matchup plan (topic 5.4), made at the start of the game from
 /// what its scouts see of the other team's starters: rating estimates with

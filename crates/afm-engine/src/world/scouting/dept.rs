@@ -310,7 +310,35 @@ pub fn watch(w: &World, prog: usize) -> Vec<usize> {
     // recruit's coach in place of footprint and pipelines.
     let mut ground = crate::world::ground::leads::Board::of(w, prog);
     let mut scored: Vec<(f64, usize)> = Vec::new();
-    for (i, q) in w.people.iter().enumerate() {
+    // What a man's scan row must show for him to be scored below
+    // (`World::people_where`): a recruit of the next two classes who may be
+    // ours (an offer, a visit, a commitment or a signing), or else your
+    // lead, three stars or, without Ground, a near home.
+    use crate::world::scan::Row;
+    let rows: Vec<usize> = {
+        let g = ground.as_ref();
+        w.people_where(|r| {
+            let maybe_ours =
+                r.has(Row::HAS_OFFERS) || r.has(Row::VISITS) || Row::is(r.commit, prog) || Row::is(r.signed, prog);
+            let pull = match g {
+                // A lead that isn't at or under nothing (as below: NaN passes).
+                Some(g) => {
+                    !matches!(
+                        g.lead(r.id).partial_cmp(&0.0),
+                        Some(std::cmp::Ordering::Less | std::cmp::Ordering::Equal)
+                    ) || r.stars >= 3
+                }
+                None => {
+                    let s = usize::from(r.home_state).min(50);
+                    r.stars >= 3 || p.footprint[s] + 0.5 * p.pipeline[s] > 0.6
+                }
+            };
+            r.recruit_stage() && r.class_of > season && r.class_of <= season + 2 && (maybe_ours || pull)
+        })
+        .map(|(i, _)| i)
+        .collect()
+    };
+    for (i, q) in rows.into_iter().map(|i| (i, &w.people[i])) {
         let recruit = matches!(q.stage, Stage::HighSchool | Stage::PrepSchool)
             && q.class_of > season
             && q.class_of <= season + 2

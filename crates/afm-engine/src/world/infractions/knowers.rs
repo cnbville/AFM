@@ -225,10 +225,14 @@ fn head_knew(a: &Act) -> f64 {
 
 /// The chance the man closest to it on the staff (a paid recruit's
 /// position coach) knew, when he didn't do it (proposed, not confirmed):
-/// half when money reached his recruit.
+/// half when money reached his recruit, a player's own act as rarely as the
+/// head coach.
 fn staff_knew(a: &Act) -> f64 {
-    match a.rule {
-        R::RecruitInducement | R::UnclearedDeal => 0.5,
+    match (a.rule, a.by) {
+        (R::RecruitInducement | R::UnclearedDeal, _) => 0.5,
+        // A player's own bet or sale is kept from his coaches as from the
+        // head coach (Ohio State's 2010 sales reached one staff member).
+        (_, Party::Player(_)) => 0.05,
         _ => 0.3,
     }
 }
@@ -611,6 +615,8 @@ pub fn channel(a: &Act, part: Part, tie: Tie, exposed: bool, u: f64) -> Channel 
 /// confirmed). The eligibility audit, a contract the league reviews, a
 /// betting monitor's alert, the Commission's audits, call logs, a post
 /// online; a ghost transfer from February 2026 is on the portal's record.
+/// What went off the books (a staff member's NIL arrangement, tampering
+/// through a go-between) leaves the school's paper trail nothing.
 pub fn eyes(w: &World, a: &Act, today: Date) -> [f64; 4] {
     let bets = super::acts::legal_bets(today);
     let big = a.dollars >= 50_000.0;
@@ -619,11 +625,17 @@ pub fn eyes(w: &World, a: &Act, today: Date) -> [f64; 4] {
     match a.rule {
         R::RecruitInducement => [0.0, if big && fbs { 0.02 } else { 0.005 }, if big { 0.003 } else { 0.0 }, 0.0],
         R::ExtraBenefit => [0.03, 0.005, 0.0, 0.0],
-        R::NilInducement => [0.05, 0.0, 0.0, 0.0],
+        // The deal's paperwork names the collective, not the coach who set
+        // it up: only someone in it shows his part (Florida State, 2024:
+        // the transfer he met with).
+        R::NilInducement => [0.0; 4],
         R::UnclearedDeal => [0.2, 0.02, 0.0, 0.0],
         R::CapEvasion => [0.2, 0.02, 0.0, 0.0],
         R::AgentBenefits => [0.02, 0.02, 0.005, 0.0],
         R::ImpermissibleContact => [if a.willful { 0.05 } else { 0.1 }, 0.0, 0.0, 0.0],
+        // A go-between's calls are on no log the school or the NCAA can
+        // read; only the story is left.
+        R::Tampering if a.go_between => [0.0, 0.01, 0.0, 0.0],
         R::Tampering => [0.02, 0.01, 0.0, 0.0],
         R::GhostTransfer if a.date.is_some_and(|d| book::rule(R::GhostTransfer).in_force(d)) => [1.0, 0.0, 0.0, 0.0],
         R::StaffLimits => [0.1, 0.0, 0.0, 0.0],
@@ -655,26 +667,32 @@ pub const HORIZON: i32 = 8;
 
 /// Whether a body can still take an act up today: not after its rule's
 /// enforcement stopped (NIL in recruiting from the February 2024
-/// injunction).
-fn pursued(rule: R, today: Date) -> bool {
-    book::rule(rule).unenforced_from.is_none_or(|u| today < day(u))
+/// injunction). A collective's own NIL deal tied to a signing is taken up
+/// only when a staff member set it up: the NCAA charged both of its real NIL
+/// cases on the staff's part (Miami 2023, Florida State 2024) and none on a
+/// collective's deal alone, though nearly every deal of 2021-24 was one. A
+/// booster's money held on a named recruit signing, asked for in a talk with
+/// the head coach, has the staff's part in it.
+pub(crate) fn pursued(a: &Act, today: Date) -> bool {
+    book::rule(a.rule).unenforced_from.is_none_or(|u| today < day(u))
+        && (a.rule != R::NilInducement || a.staff.is_some() || !matches!(a.by, Party::Collective(_)))
 }
 
 /// How often a body takes a lead up, by where it came from (proposed, not
 /// confirmed; the investigation itself is lane IF5's): the school's own
-/// report nearly always, a record or the law most times, the man who did it
-/// or gained by it telling it first-hand more often than not; a man who only
-/// heard of it, a story with no source or a rival's complaint seldom. Most
-/// leads die: 348 in 2025, 75 Division I cases opened, 12 with allegations,
-/// across every sport.
+/// report nearly always; from outside the school about one in five, the
+/// NCAA's own rate (2025: 348 leads, 75 Division I cases opened, a fifth of
+/// them self-reports, so about 60 of some 330 outside leads), a record or
+/// the law twice that, the man who did it or gained by it telling it
+/// first-hand a little more, a man who only heard of it, a story with no
+/// source or a rival's complaint less.
 pub fn holds(l: &Lead) -> f64 {
     match (l.channel, l.part) {
         (Channel::Office, _) => 0.9,
-        (Channel::Paper | Channel::Law, _) => 0.75,
-        (_, Some(Part::Did | Part::Gained)) => 0.6,
-        (Channel::Rival, _) => 0.15,
-        (Channel::Press, None) => 0.3,
-        _ => 0.25,
+        (Channel::Paper | Channel::Law, _) => 0.4,
+        (_, Some(Part::Did | Part::Gained)) => 0.3,
+        (Channel::Rival, _) => 0.08,
+        _ => 0.12,
     }
 }
 
@@ -689,32 +707,34 @@ pub fn taken_up(w: &World, n: usize, l: &Lead) -> bool {
 /// to agree on the allegations).
 const INQUIRY_DAYS: i32 = 365;
 
-/// The places with an investigation on today: a lead on a Level I or II
-/// break a body took up (to the body, a rival, the press, a record or the
-/// law, or the school's own report, `Lead::to_body`) starts one for a year, and the
-/// leads it turns up don't stretch it; or a case opened there in the last
-/// two years and not yet decided. A Level III slip is handled on paper, with
-/// nobody interviewed.
-fn investigated(w: &World, today: Date) -> HashSet<Org> {
-    let mut start: HashMap<Org, Date> = HashMap::new();
+/// The men an investigation is asking about today, by place: a lead on a
+/// Level I or II break a body took up (to the body, a rival, the press, a
+/// record or the law, or the school's own report, `Lead::to_body`) starts
+/// one for a year, and the leads it turns up don't stretch it; or a case
+/// opened there in the last two years and not yet decided. Investigators
+/// ask about the men in its allegations, the one who did each act and the
+/// staff member who set it up, not every break anyone at the place ever
+/// made: the interviews cover the matter in hand (Bylaw 19.2.3's duty to
+/// cooperate is to answer about it). A Level III slip is handled on paper,
+/// with nobody interviewed.
+fn investigated(w: &World, today: Date) -> HashMap<Org, Vec<Party>> {
+    let mut start: HashMap<Org, (Date, Vec<Party>)> = HashMap::new();
     for (n, l) in w.infractions.leads.iter().enumerate() {
         if !l.to_body() || l.day > today {
             continue;
         }
         let a = &w.infractions.acts[l.act as usize];
-        if super::office::level_three(a) {
+        if super::office::level_three(a) || !taken_up(w, n, l) {
             continue;
         }
-        let at = a.at;
-        if start.get(&at).is_some_and(|s| s.days_to(l.day) <= INQUIRY_DAYS) {
-            continue;
+        let e = start.entry(a.at).or_insert((l.day, Vec::new()));
+        if e.0.days_to(l.day) > INQUIRY_DAYS {
+            *e = (l.day, Vec::new());
         }
-        if taken_up(w, n, l) {
-            start.insert(at, l.day);
-        }
+        asked(&mut e.1, a);
     }
-    let mut s: HashSet<Org> =
-        start.into_iter().filter(|(_, d)| d.days_to(today) <= INQUIRY_DAYS).map(|(o, _)| o).collect();
+    let mut s: HashMap<Org, Vec<Party>> =
+        start.into_iter().filter(|(_, (d, _))| d.days_to(today) <= INQUIRY_DAYS).map(|(o, (_, v))| (o, v)).collect();
     for c in &w.infractions.cases {
         let on = c.steps.as_ref().map_or(!c.ruled, |x| {
             matches!(
@@ -723,10 +743,28 @@ fn investigated(w: &World, today: Date) -> HashSet<Org> {
             )
         });
         if on && c.opened.is_some_and(|d| d.days_to(today) <= 730) {
-            s.insert(c.at);
+            let v = s.entry(c.at).or_default();
+            for &k in &c.acts {
+                asked(v, &w.infractions.acts[k as usize]);
+            }
         }
     }
     s
+}
+
+/// The men an act puts in an investigation's questions.
+fn asked(v: &mut Vec<Party>, a: &Act) {
+    for p in [Some(a.by), a.staff.map(Party::Coach)].into_iter().flatten() {
+        if !v.contains(&p) {
+            v.push(p);
+        }
+    }
+}
+
+/// Whether an investigation asks about an act: one is on at its place and
+/// asks about the man who did it or the staff member who set it up.
+fn exposed(under: &HashMap<Org, Vec<Party>>, a: &Act) -> bool {
+    under.get(&a.at).is_some_and(|v| v.contains(&a.by) || a.staff.is_some_and(|c| v.contains(&Party::Coach(c))))
 }
 
 /// Places that went after other men's players themselves in the last two
@@ -765,7 +803,7 @@ fn live(a: &Act, today: Date) -> bool {
         && (a.by != Party::You || matches!(a.at, Org::Program(_)))
         && d <= today
         && a.through.unwrap_or(d).year() + HORIZON >= today.year()
-        && pursued(a.rule, today)
+        && pursued(a, today)
 }
 
 /// An act that came out this month: its place in the store, where, and who
@@ -812,7 +850,7 @@ pub(crate) fn month(w: &mut World) {
                 found.push((k as u32, c, None));
                 continue;
             }
-            let exposed = under.contains(&a.at);
+            let exposed = exposed(&under, a);
             let run = run_years(a);
             let rival_glass = a.against.is_some_and(|o| glass.contains(&o));
             for (p, part) in knowers(a) {

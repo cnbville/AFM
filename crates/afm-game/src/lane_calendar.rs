@@ -1101,7 +1101,11 @@ fn roster_notes(w: &World, me: Option<TeamRef>, lv: Lv, from: Date, to: Date, ys
                     .map(|s| afm_engine::world::hs_year::state_season_dates(&s.code, yr).0)
                     .min()
                     .unwrap_or(y.hs_school_start);
-                notes::Hs { first_game, class_day: afm_engine::world::hs_year::class_day(y.hs_school_start, earliest) }
+                notes::Hs {
+                    first_game,
+                    class_day: afm_engine::world::hs_year::class_day(y.hs_school_start, earliest),
+                    year_end: afm_engine::calendar::anchors::hs_year_end(Some(&st.code), y.season),
+                }
             }),
             _ => None,
         };

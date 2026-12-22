@@ -598,7 +598,10 @@ pub(crate) fn seasons(w: &World, k: usize) -> Vec<Value> {
         }
         let h = skip.map(|s| rows[s + i]);
         let line = match h {
-            Some(h) if h.playing_time == afm_engine::player::PlayingTime::Redshirt => {
+            Some(h)
+                if h.playing_time == afm_engine::player::PlayingTime::Redshirt
+                    && !afm_engine::world::eligibility::five_in_five(year, division) =>
+            {
                 "Redshirt year: practiced, no games"
             }
             Some(h) if h.games_missed > 0 => "Did not play: hurt",
@@ -810,8 +813,12 @@ pub fn profile(w: &World, id: u32) -> Result<Value, String> {
     v["nick"] = json!(w.nickname_of(id));
     v["level_rating"] = level_rating(w, k);
     // The truth behind his reads, only while the truth switch is lifted:
-    // the page holds both, so its Truth switch flips with no new call.
-    v["truth"] = crate::truth::full(w, k);
+    // the page holds both, so its Truth switch flips with no new call. A
+    // normal career's page carries no truth key at all.
+    let truth = crate::truth::full(w, k);
+    if !truth.is_null() {
+        v["truth"] = truth;
+    }
     // When he can sign with your team and his first day with it (Cain, 2026-11-15).
     v["joining"] = json!(crate::joining::line(w, id));
     v["measurables"] = json!(measurables(w, k));

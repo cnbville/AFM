@@ -1051,11 +1051,15 @@ pub(crate) fn college_camp_mood(w: &mut World, roles: &[(usize, PlayingTime)]) {
         let motivation = coach.map_or(10.0, |c| w.coaches[c].ability().motivation);
         let room = w.programs[k].team_mood as f64;
         let mut colds = std::collections::HashMap::new();
+        let next = super::eligibility::next_season(w);
         for &i in &roster {
             let Some(&role) = role_of.get(&i) else { continue };
             let (close, cold) = bond_parts(w, &roster, coach, i, &mut colds);
             let p = &w.people[i];
-            let first = p.college_seasons == 0;
+            // A first-year man under four stars knows he is earning his
+            // place: his first year in school, not his seasons played, so a
+            // redshirt or a man who sat as a transfer expects his role.
+            let first = super::eligibility::school_year(p, next) <= 1;
             let exp =
                 expected(self_view(p), bars[p.player.position.index()]) - if first && p.stars < 4 { 0.3 } else { 0.0 };
             let amb = p.player.personality.traits.z(Trait::Ambition);
@@ -1311,7 +1315,9 @@ fn role_standing(role: Option<PlayingTime>) -> f64 {
 fn room_base(w: &World, room: Room, i: usize) -> f64 {
     let p = &w.people[i];
     let years = match room {
-        Room::College(_) => p.college_seasons as f64,
+        // Years in school, not seasons played: a redshirt sophomore has
+        // been in the room two years, as the roster lists him.
+        Room::College(_) => (super::eligibility::school_year(p, super::eligibility::next_season(w)) - 1).max(0) as f64,
         Room::Club(t) => p.pro.as_ref().map_or(0.0, |c| c.seasons.iter().filter(|s| s.team == Some(t)).count() as f64),
     };
     // A kicker's or snapper's rating isn't a room's standing: the
@@ -1323,9 +1329,13 @@ fn room_base(w: &World, room: Room, i: usize) -> f64 {
 }
 
 /// A college team doesn't make a first-year player a captain (unless the
-/// room is tiny).
+/// room is tiny). First-year is his year in school (a second-year redshirt
+/// can be voted, a transfer's first year here isn't his first in school),
+/// not seasons played.
 fn votable(w: &World, room: Room, size: usize, i: usize) -> bool {
-    !matches!(room, Room::College(_)) || w.people[i].college_seasons > 0 || size < 8
+    !matches!(room, Room::College(_))
+        || super::eligibility::school_year(&w.people[i], super::eligibility::next_season(w)) > 1
+        || size < 8
 }
 
 /// His vote before the noise: a room's (leadership, a little ego, three
@@ -1861,4 +1871,35 @@ pub(crate) fn amateur_kind(rng: &mut Rng, college: bool, nil: bool) -> &'static 
         u -= s;
     }
     mix[0].0
+}
+
+#[cfg(test)]
+mod captain_years_tests {
+    use super::*;
+    use crate::world::WorldOptions;
+    use crate::world::eligibility::next_season;
+
+    /// The room can vote a man in his second year in school though he has
+    /// played no season (a redshirt), and not a first-year man; a tiny room
+    /// votes anyone.
+    #[test]
+    fn a_second_year_redshirt_can_be_captain_and_a_first_year_cannot() {
+        let mut w =
+            World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2026, ..Default::default() });
+        w.add_class_aged(19);
+        w.add_class_aged(19);
+        let (a, b) = (w.people.len() - 1, w.people.len() - 2);
+        let season = next_season(&w);
+        for (i, class) in [(a, season - 1), (b, season)] {
+            let p = &mut w.people[i];
+            p.stage = Stage::College;
+            p.class_of = class;
+            p.college_seasons = 0;
+            p.redshirt_used = i == a;
+        }
+        let room = Room::College(0);
+        assert!(votable(&w, room, 100, a), "second year in school, no season played");
+        assert!(!votable(&w, room, 100, b), "first year in school");
+        assert!(votable(&w, room, 7, b), "a tiny room votes anyone");
+    }
 }

@@ -23,8 +23,12 @@ pub(crate) mod hot_seat;
 pub mod interim;
 mod midseason;
 pub use midseason::SeatRead;
+#[cfg(test)]
+pub(crate) use midseason::hs_fire;
 pub(crate) mod pay;
 pub mod place;
+pub(crate) mod review;
+pub(crate) mod side_read;
 
 /// The coaches the hiring searches walk (world speed lane): those not
 /// retired when the list was last taken, and every coach added since. A
@@ -795,41 +799,15 @@ fn rung(role: Role) -> f64 {
     }
 }
 
-/// A loyal coach who won here (note 1): five or more seasons, no history of
-/// leaving for other jobs (or a loyal nature), and a title in his last eight
-/// seasons here or a long winning record.
-fn earned_patience(w: &World, c: usize, p: usize, tenure: i32) -> bool {
+/// A coach who has stayed (note 1): five or more seasons here and no
+/// history of leaving for other jobs (or a loyal nature). Whether he won
+/// here is not read on its own: his titles here and his goodwill bank are
+/// already in the firing read, and the vote of confidence reads what they
+/// bought him there (`review::Read::without_goodwill`).
+fn stayed(w: &World, c: usize, tenure: i32) -> bool {
     let coach = &w.coaches[c];
-    if tenure < 5 {
-        return false;
-    }
     let chased = coach.history.iter().filter(|s| s.ended == "left for another job").count();
-    let loyal = chased == 0 || (chased == 1 && coach.personality.loyalty >= 13.0);
-    let recent: Vec<_> = w.programs[p].seasons.iter().rev().take(8).filter(|s| s.coach == Some(c)).collect();
-    let title = recent.iter().any(|s| s.conference_title || s.national_title);
-    let games = coach.wins + coach.losses;
-    let winning = games >= 50 && coach.wins as f64 / games as f64 >= 0.7;
-    loyal && (title || winning)
-}
-
-/// How good the coach's excuse is for the bad stretch, 0-1: the roster lost
-/// many players to the draft, or the depth chart is young. (Injuries to a star
-/// quarterback count once section 3 models injuries.)
-fn excuse(w: &World, p: usize) -> f64 {
-    let year = w.year;
-    let picks = w.programs[p].draft_picks.iter().filter(|(y, _)| *y == year).count() as f64;
-    let (mut young, mut starters) = (0.0, 0.0);
-    for &i in &w.programs[p].roster {
-        let person = &w.people[i];
-        if person.last_role == Some(PlayingTime::Starter) {
-            starters += 1.0;
-            if person.college_seasons <= 2 {
-                young += 1.0;
-            }
-        }
-    }
-    let young_share = if starters > 0.0 { young / starters } else { 0.0 };
-    clamp(((picks - 3.0) / 5.0).max((young_share - 0.35) / 0.3), 0.0, 1.0)
+    tenure >= 5 && (chased == 0 || (chased == 1 && coach.personality.loyalty >= 13.0))
 }
 
 fn college_news(w: &mut World, p: usize, coaches: &[usize], kind: NewsKind, text: String) {
@@ -1529,11 +1507,15 @@ fn departure_news(w: &mut World, c: usize, job: Job, o: Opening, why: &str) {
     }
 }
 
-/// NFL owners judge wins (11.12): a losing season or two costs most head
-/// coaches their job by the third year, a coach who beat what his roster
-/// should do gets some slack, and a patient owner waits longer. A coach who
-/// keeps his job often fires a coordinator after a losing year. Proposed, not
-/// confirmed; sized for about 6-8 openings a year (real 2015-2025 about 7).
+/// NFL owners judge the season against the club's bar (lane PB2,
+/// `staff/review.rs`): the heat the coach's goodwill bank doesn't cover,
+/// what he had, his season in the job and his Super Bowls here, on the
+/// college fit shifted for the NFL (`review::NFL_SHIFT`), times the owner's
+/// hurry; a new owner gives the coach he found no first-season grace. A
+/// coach who keeps his job judges each coordinator on his own side, and his
+/// own heat on the bar falls on the weaker one (lane PB5, `side_read`).
+/// Proposed, not confirmed; sized for about 6-8 openings a year (real
+/// 2015-2025 about 7).
 fn nfl_firing(w: &mut World, c: usize, t: usize, tenure: i32, openings: &mut Vec<Opening>) {
     // An interim head coach from the season is kept or moved on from
     // (realism audit item 7).
@@ -1543,26 +1525,22 @@ fn nfl_firing(w: &mut World, c: usize, t: usize, tenure: i32, openings: &mut Vec
     let ws = &w.nfl[t].win_share;
     let n = ws.len();
     let last = if n >= 1 { ws[n - 1] } else { 0.5 };
-    let before = if n >= 2 { ws[n - 2] } else { 0.5 };
-    let vs = w.coaches[c].recent.last().copied().unwrap_or(0.0);
-    let mut badness = 1.6 * (0.5 - last) + 0.6 * (0.5 - before) - 0.5 * vs;
     // The public bar you set (`folk::boss::public_bar`), in win shares.
+    let mut push = 0.0;
     if market::is_you(w, c) {
-        badness += 1.6 * super::folk::boss::public_bar(w, tenure);
+        push += 1.6 * super::folk::boss::public_bar(w, tenure);
     }
     // A new owner did not hire the coach he found (logic lane L1): in his
     // first two seasons he reads him harder and gives him no grace.
     let first = w.coaches[c].job.map_or(w.year, |j| j.first_season());
     let fresh = super::pro::owners::not_his(w, t, w.year, first);
-    badness += super::pro::owners::NOT_HIS * fresh;
+    push += super::pro::owners::NOT_HIS * fresh;
+    // The season against the club's bar (lane PB2, `staff/review.rs`).
+    let Some(job) = w.coaches[c].job else { return };
+    let mut judged = review::nfl(w, c, t, job, push);
+    judged.fresh = fresh;
     let hurry = hot_seat::owner_hurry(w, t);
-    let leash: f64 = match tenure {
-        0 => 0.0,
-        1 => 0.3,
-        2 => 0.7,
-        _ => 1.0,
-    };
-    let p = clamp((badness - 0.1) * 3.2 * hurry, 0.0, 0.9) * leash.max(fresh);
+    let p = clamp(judged.chance(review::NFL_SHIFT) * hurry, 0.0, 0.9);
     if w.rng.chance(p) {
         if market::spared(w, c, "fired") {
             return;
@@ -1598,12 +1576,27 @@ fn nfl_firing(w: &mut World, c: usize, t: usize, tenure: i32, openings: &mut Vec
         // next season on the hot seat, in public.
         hot_seat::carry(w, c, Employer::Nfl(t), p, false);
         pay::nfl_kept(w, c, last);
+        // His coordinators, each on his own side (lane PB5, `side_read`).
+        let hot = hot_seat::on(w, c);
+        let eye = side_read::eye_spread(w.coaches[c].evaluation());
+        let head_first = job.first_season();
+        let loyalty = w.coaches[c].personality.loyalty;
         for role in [Role::OffensiveCoordinator, Role::DefensiveCoordinator] {
-            let p = clamp((0.42 - last) * 1.5, 0.0, 0.35);
-            if let Some(a) = nfl_slot(&w.nfl[t], role)
-                && w.rng.chance(p)
-                && !market::spared(w, a, "fired")
-            {
+            let Some(a) = nfl_slot(&w.nfl[t], role) else { continue };
+            let Some(theirs) = w.coaches[a].job.filter(|j| w.year - j.since >= 1) else { continue };
+            let side = side_read::side_of(role).unwrap_or(0);
+            let first = theirs.first_season();
+            let reads: Vec<f64> = w
+                .nfl_seasons
+                .iter()
+                .filter(|x| x.team == t && x.year >= first)
+                .filter_map(|x| x.sides.map(|v| f64::from(v[side])))
+                .collect();
+            let seen = side_read::two_seasons(&reads).map(|r| r + w.rng.normal(0.0, eye));
+            let ties =
+                side_read::Ties { holdover: first < head_first, his_tree: w.coaches[a].mentor == Some(c), loyalty };
+            let p = clamp(side_read::let_go(seen, judged.read, hot, ties), 0.0, 0.6);
+            if w.rng.chance(p) && !market::spared(w, a, "fired") {
                 leave(w, a, "fired");
                 openings.push(Opening { employer: Employer::Nfl(t), role, prestige: 1.0 });
             }
@@ -2652,8 +2645,9 @@ fn could_bring(w: &World, p: usize, role: Role) -> f64 {
     *v
 }
 
-/// A high school's principal and boosters judge the coach on his record
-/// against expectation, with recency bias and three or four seasons' grace.
+/// A high school's principal and boosters judge the coach's season against
+/// the school's bar (lane PB2, `staff/review.rs`), with a state title never
+/// read as a failure.
 fn hs_review(w: &mut World, c: usize, s: usize, tenure: i32, openings: &mut Vec<Opening>) {
     // Your own school decides on the people you answer to: the principal's
     // and the athletic director's trust, built through the year.
@@ -2670,25 +2664,22 @@ fn hs_review(w: &mut World, c: usize, s: usize, tenure: i32, openings: &mut Vec<
         }
         return;
     }
-    let coach = &w.coaches[c];
-    let n = coach.recent.len();
-    let last = if n >= 1 { coach.recent[n - 1] } else { 0.0 };
-    let before = if n >= 2 { coach.recent[n - 2] } else { 0.0 };
-    let mut badness = -(1.5 * last + 0.7 * before) + super::storylines::effects::review_push(w, c);
+    // An in-season firing's interim: the principal decides on him from his
+    // own games (`interim::hs_call`).
+    if interim::hs_call(w, c, s, openings) {
+        return;
+    }
+    // The season against the school's bar (lane PB2, `staff/review.rs`),
+    // with the stories around him in season shares.
+    let Some(job) = w.coaches[c].job else { return };
+    let push = super::storylines::effects::review_push(w, c);
+    let judged = review::hs(w, c, s, job, push);
+    let mut p = judged.chance(review::HS_SHIFT).min(0.85);
     // A state title is the season a school hopes for: whatever the
     // expectation, the principal doesn't read it as a failure (minor bug 129).
     if w.high_schools[s].seasons.last().is_some_and(|x| x.state_title && x.coach == Some(c)) {
-        badness = badness.min(0.0);
+        p = 0.0;
     }
-    let prestige = w.high_schools[s].prestige;
-    let mut p_fire = clamp((badness - 0.06) * (2.0 + 4.0 * prestige), 0.0, 0.85);
-    p_fire *= match tenure {
-        0 | 1 => 0.1,
-        2 => 0.4,
-        3 => 0.75,
-        _ => 1.0,
-    };
-    let p = 0.5 * p_fire;
     if !w.rng.chance(p) {
         // Kept: after a close call he starts the next season on the hot seat.
         hot_seat::carry(w, c, Employer::HighSchool(s), p, false);
@@ -2725,27 +2716,38 @@ pub(crate) fn fire_share(buyout: f64, money: f64) -> f64 {
 }
 
 /// The athletic director's review of his head coach after the regular
-/// season (trial 4 topic 4). Proposed, not confirmed, in its sizes:
-/// - He reads the last two seasons against what the roster should have won
-///   (weights 1.5 and 0.7, his seasons here only), through his own judgement
-///   (a read error of 0.02-0.1 of a season).
-/// - Direction counts in years 1-3 (less after): the roster's strength
-///   against the one he inherited (4 rating points is a full swing) and his
-///   recruiting classes against the three before him (25% better is a full
-///   swing), worth up to 0.1 of a season.
-/// - From year 3 the fans push: a record under 40% weighs more at a big program.
-/// - The bar: 0.06 of a season under, lower at a big program and with an
-///   impatient AD, lower again for a new AD who did not hire him.
-/// - A honeymoon: after year 1 only a collapse (0.35 under) can end it, and
-///   rarely; after year 2 only a collapse (0.22 under); year 3 three quarters.
-/// - FBS boards fire at `FBS_FIRE` of that, FCS boards half as quick,
-///   smaller colleges about a third.
-/// - The buyout: a school fires less readily when the buyout is a big share
-///   of its athletic budget and boosters' money.
+/// season (trial 4 topic 4; lane PB2 of `docs/design/program-bar.md`).
+/// Proposed, not confirmed, except where a size comes from the real fit:
+/// - The season against the program's bar (`staff/review.rs`): the heat his
+///   goodwill bank doesn't cover, what he had (his wins over the roster's
+///   expectation), his season in the job, his titles here, the big games and
+///   his progress in years 1-3, through the AD's own read error (0.02-0.1
+///   of a season), on the logistic fit to real FBS athletic directors after
+///   the regular season (`data/real-world/coach_heat.json`).
+/// - Direction is part of progress: the roster's strength against the one
+///   he inherited (4 rating points is a full swing) and his recruiting
+///   classes against the three before him (25% better is a full swing).
+/// - The AD's hurry (his patience), a new AD who did not hire him, the
+///   level (FCS 0.79, smaller colleges 1.15 of the FBS) and the buyout: a
+///   school fires less readily when the buyout is a big share of its
+///   athletic budget and boosters' money.
 /// - Nobody fires a coach whose team still plays for a title.
-/// - Loyal winners get a prove-it year (note 1); a coach near the end of his
-///   contract after a good year gets a new one; an expiring contract after a
-///   poor year is not renewed.
+/// - A coach who stayed (five seasons or more, rarely left a job) and whom
+///   his titles and goodwill here kept, after a season under the bar
+///   without them, gets a vote of confidence and a prove-it year (note 1):
+///   the next review reads the down year's heat on top of the season's
+///   (`review::PROVE_IT`, fitted on real FBS coaches kept after a hot
+///   season), so a second season under the bar is a real risk, not a
+///   sure firing. It comes out of the coaches
+///   the fit keeps, so his record here counts once. A coach near the end
+///   of his contract after a good year gets a new one.
+/// - A deal that runs out is the same call as a firing, read through the
+///   same fit with nothing owed (the buyout is 0, so the boss's full
+///   chance): the fit's firings include the real deals not renewed
+///   (`coach_heat.py` counts them as forced out), and a kept coach is
+///   renewed, as real schools extend the coaches they keep rather than
+///   carry a lame duck (FBS 2010-2025: one head coach of 188 forced out was
+///   a deal not renewed, Doc Holliday at Marshall after the 2020 season).
 fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Vec<Opening>) {
     // You as the interim head coach of a summer takeover: the athletic
     // director decides on the job from your season (summer start, item 2).
@@ -2757,10 +2759,8 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
     let field = w.rules.cfp_teams as usize;
     let contending = w.college.as_ref().is_some_and(|cs| super::college::still_contending(cs, p, field));
     let prog = &w.programs[p];
-    let prestige = prog.prestige;
     let division = prog.division;
-    let (judgement, patience, ad_since) =
-        prog.ad.as_ref().map_or((10.0, 10.0, i32::MIN), |a| (a.judgement, a.patience, a.since));
+    let (judgement, ad_since) = prog.ad.as_ref().map_or((10.0, i32::MIN), |a| (a.judgement, a.since));
     let coach = &w.coaches[c];
     let n = coach.recent.len();
     let here = (tenure.max(0) as usize).min(n);
@@ -2789,55 +2789,49 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
     let direction = 0.5 * roster_dir + 0.5 * class_dir;
     let (buyout, money) = fire_cost(w, p, c, year);
     let expired = coach.contract.is_some_and(|k| k.through <= year);
+    // The athletic director's own read error, in season shares.
     let sd = clamp(0.06 - 0.003 * (judgement - 10.0), 0.02, 0.1);
-    let mut read = -(1.5 * last + 0.7 * before) + w.rng.normal(0.0, sd);
-    // Your own boss's trust in you and last year's goals (section 6).
-    read += super::folk::boss::review_push(w, c);
-    // The public bar you set, in seasons' shares at the last season's weight:
-    // the same season reads worse after a promise (`folk::boss::public_bar`).
+    let error = review::ERROR_HEAT * w.rng.normal(0.0, sd);
+    // Your own boss's trust in you and last year's goals (section 6), the
+    // public bar you set (the same season reads worse after a promise,
+    // `folk::boss::public_bar`, at the last season's weight) and the
+    // stories around him (S4), in season shares.
+    let mut push = super::folk::boss::review_push(w, c) + super::storylines::effects::review_push(w, c);
     if market::is_you(w, c) {
-        read += 1.5 * super::folk::boss::public_bar(w, tenure);
+        push += 1.5 * super::folk::boss::public_bar(w, tenure);
     }
-    // The stories around him (S4): a hot seat the fans believe in, and a
-    // volatile job's patience for a coach hired into it.
-    read += super::storylines::effects::review_push(w, c);
-    read -= if tenure <= 3 { 0.1 } else { 0.04 } * direction;
-    if tenure >= 3 {
-        read += (0.3 + 0.5 * prestige) * (0.4 - wp2).max(0.0);
+    // The season against the program's bar (lane PB2): the heat his
+    // goodwill bank doesn't cover, what he had, his season in the job, his
+    // titles here, the big games and his progress, read as the real
+    // athletic directors did (`staff/review.rs`).
+    let mut judged = review::college(w, c, p, job, push, error, direction);
+    // His prove-it year (note 1): the season he was backed after weighs on
+    // this one's read (`review::PROVE_IT`), through the same fit.
+    let proving_now = w.coaches[c].prove_it == Some(year - 1);
+    if proving_now {
+        let before = w.bars.college.get(p).and_then(|b| b.heat_of(c, year - 1)).unwrap_or(0.0);
+        judged.pressed = 1.0 - (-before.max(0.0) / review::HEAT_SCALE).exp();
     }
-    let mut bar = 0.06 + 0.012 * (patience - 10.0) - 0.04 * (prestige - 0.5);
+    let read = judged.read;
+    let bar = judged.bar.unwrap_or(0.0);
+    let mut boss = review::level_share(division) * hot_seat::ad_hurry(w, p);
     if ad_since > job.since && year - ad_since <= 3 {
-        bar -= 0.03;
+        boss *= review::NEW_AD;
     }
-    let mut p_fire = clamp((read - bar) * (2.0 + 4.0 * prestige), 0.0, 0.85);
-    p_fire = match tenure {
-        ..=1 => {
-            if read > 0.35 {
-                0.1
-            } else {
-                0.0
-            }
-        }
-        2 => {
-            if read > 0.22 {
-                0.5 * p_fire
-            } else {
-                0.0
-            }
-        }
-        3 => 0.75 * p_fire,
-        _ => p_fire,
-    };
-    p_fire *= match division {
-        Division::FBS => FBS_FIRE,
-        Division::FCS => 0.5,
-        _ => 0.35,
-    };
-    p_fire *= clamp(1.2 - fire_share(buyout, money), 0.15, 1.0);
-    if contending {
-        p_fire = 0.0;
-    }
-    // A "prove it" year: a third bad season ends it; a good one clears it.
+    boss *= clamp(1.2 - fire_share(buyout, money), 0.15, 1.0);
+    let chance = |r: &review::Read| if contending { 0.0 } else { (r.chance(0.0) * boss).min(0.85) };
+    let p_fire = chance(&judged);
+    // The same season with nothing built here (no titles, an empty bank):
+    // the share between the two is the coaches his record with this
+    // program kept (the vote of confidence below).
+    let bare = judged.without_goodwill();
+    let p_bare = chance(&bare).max(p_fire);
+    // A "prove it" year ends at this review either way: the fit reads it
+    // with the down year's pressure on it, so a season under the bar is a
+    // real risk (real FBS: about one in four of the coaches kept after a
+    // hot season went after a second one) and one at or over it all but
+    // clears him. The bar, not the record alone: 7-5 can cost him where
+    // the bar is a playoff and save him where it is a bowl now and then.
     let mut fire = false;
     let mut why = "fired";
     // An outside review of how he treats his players (coach voice, AI
@@ -2847,22 +2841,26 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
         why = "fired for cause";
         w.coaches[c].contract = None;
     }
-    match w.coaches[c].prove_it {
-        Some(granted) if granted == year - 1 => {
-            if !contending && (wp_last < 0.5 || (last < -0.08 && wp_last < 0.65)) {
-                fire = true;
+    w.coaches[c].prove_it = None;
+    if !fire {
+        // One draw: under the fit's chance he is fired. Between it and the
+        // chance he would have had with nothing built here, it was his
+        // titles and goodwill with this program that kept him, so a coach
+        // who stayed gets an extension and a vote of confidence with a
+        // prove-it year (note 1). The vote comes out of the coaches the fit
+        // keeps, never out of those it fires, so his record here counts
+        // once; and only after a season under the bar without that record.
+        let roll = w.rng.next();
+        if roll < p_fire {
+            fire = true;
+            if proving_now {
                 why = "fired after his prove-it year";
+            } else if expired {
+                // His deal ran out: the school's call not to renew it is the
+                // same call as a firing, with nothing owed.
+                why = "not retained when his contract ran out";
             }
-            w.coaches[c].prove_it = None;
-        }
-        Some(_) => w.coaches[c].prove_it = None,
-        None => {}
-    }
-    if !fire && w.rng.chance(p_fire) {
-        fire = true;
-        if earned_patience(w, c, p, tenure) && w.rng.chance(0.6 + 0.35 * excuse(w, p)) {
-            // Loyal, proven coaches get an extension instead (note 1).
-            fire = false;
+        } else if roll < p_bare && bare.read >= review::UNDER_READ && stayed(w, c, tenure) {
             w.coaches[c].prove_it = Some(year);
             let name = w.programs[p].name(w.options.names).to_string();
             let coach_name = w.coaches[c].name.clone();
@@ -2872,14 +2870,10 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
                 &[c],
                 NewsKind::CoachExtended,
                 format!(
-                    "{name} gives head coach {coach_name} a contract extension and a vote of confidence after two tough seasons."
+                    "{name} backs head coach {coach_name} with a vote of confidence after a down year: next season is his to turn it around."
                 ),
             );
         }
-    }
-    if !fire && expired && read >= 0.03 && !contending {
-        fire = true;
-        why = "not retained when his contract ran out";
     }
     if w.logging() {
         let outcome = match () {
@@ -2904,6 +2898,9 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
             contending,
             read,
             bar,
+            mark: judged.mark,
+            bank: judged.bank,
+            heat: judged.heat,
             fire_chance: p_fire,
             outcome,
         });
@@ -2957,19 +2954,27 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
         && w.programs[p].fields_games(year)
         && !market::is_you(w, c)
     {
-        let hot = hot_seat::on(w, c);
-        staff_review(w, p, last + 0.5 * before, hot, openings);
+        staff_review(w, p, c, last + 0.5 * before, read, openings);
     }
     // A new contract: after a good year with two seasons or fewer left, or
     // when it runs out; and a hot name the market prices well over his pay
     // is extended early, before someone comes calling (realism audit item
     // 6: Smart's 2022 and 2024 deals). The new pay is his market read, at
     // least 5% more, never past what the school can pay.
+    //
+    // His standing decides the deal: after a season under the program's
+    // bar (the read past what his goodwill here covered) a school extends
+    // only a deal that runs out, by a year or two at the same pay so he
+    // isn't a lame duck, and holds back the early extension a good record
+    // would have brought (`kept_term`).
     let Some(k) = w.coaches[c].contract else { return };
     let good = last > 0.03 || wp_last >= 0.6 || title;
-    if (k.through - year <= 2 && good) || expired || (good && pay::underpaid(w, c, k.salary)) {
-        let through = (year + contract_years(w, p)).max(k.through);
-        let salary = if good { pay::renewed(w, c, k.salary, 1.05) } else { k.salary };
+    let under = read >= review::UNDER_READ;
+    let early = good && !under && (k.through - year <= 2 || pay::underpaid(w, c, k.salary));
+    if early || expired {
+        let full = contract_years(w, p);
+        let through = if under { year + kept_term(read, full) } else { (year + full).max(k.through) };
+        let salary = if good && !under { pay::renewed(w, c, k.salary, 1.05) } else { k.salary };
         let raise = salary / k.salary.max(1.0);
         w.coaches[c].contract = Some(super::coach::Contract { through, salary, ..k });
         if division == Division::FBS && raise > 1.0 {
@@ -2986,31 +2991,32 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
     }
 }
 
-/// How often a head coach who keeps his job lets an assistant go after an
-/// ordinary season, FBS and FCS (minor bug 263). Real: 570 FBS on-field
+/// How often a head coach who keeps his job lets a position coach go after
+/// an ordinary season, FBS and FCS (minor bug 263; coordinators are judged
+/// on their own side since lane PB5, `side_read`). Real: 570 FBS on-field
 /// staff changes in the 2021-22 cycle (247Sports via FootballScoop) among
 /// some 1,470 posts, about 40% a year, against 15-17% when only new head
 /// coaches, retirements and moves up changed staffs. Sized with the chains
 /// it starts so FBS on-field turnover lands near the real 40% (proposed,
-/// not confirmed: the base, the coordinators' extra exposure, the season
-/// and hot-seat reads; FCS takes the FBS rate, no data). The cap of four
+/// not confirmed: the base and the season read; FCS takes the FBS rate, no data). The cap of four
 /// a year is gone (realism audit item 12, Cain 2026-11-15). In 30-year worlds at 0.1, FBS on-field hires a season in
 /// 2016-25: 357 (24%) at 0.09 (seed 69), 494 (34%) at 0.2 (seed 71, before
 /// playoff teams were left out), 519 (35%) at 0.3 (seed 73), against 529 in
 /// 247Sports' 2023-24 audit and 550 in CBS Sports' 2024-25 (all with the old
 /// cap of four a year). A bad season is already at the 60% per man.
 const STAFF_TURN: f64 = 0.3;
-const STAFF_TURN_COORDINATOR: f64 = 1.4;
 
-/// A kept head coach's look at his staff after the season (minor bug 263):
-/// a season under what was expected costs assistants their jobs, the
-/// coordinators most, and a head coach on the hot seat fires his
-/// coordinators to save his own job (A6: the "change the staff, keep the
-/// coach" offseason). Within a staff the weaker men go first: a
-/// coordinator read on his side of the ball, a position coach on his room's
-/// teaching. A man in his first season stays.
-fn staff_review(w: &mut World, p: usize, form: f64, hot: bool, openings: &mut Vec<Opening>) {
+/// A kept head coach's look at his staff after the season (minor bug 263).
+/// Each coordinator is judged on his own side of the ball (lane PB5,
+/// `staff::side_read`): his side's read against what its men should do over
+/// his last two seasons, seen through the head coach's eye, the head
+/// coach's heat on the program's bar falling on the weaker side, his hot
+/// seat, and who the man is to him. A position coach is read as before: a
+/// season under what was expected costs him, the weaker teachers first. A
+/// man in his first season stays.
+fn staff_review(w: &mut World, p: usize, head: usize, form: f64, heat: f64, openings: &mut Vec<Opening>) {
     let year = w.year;
+    let hot = hot_seat::on(w, head);
     let quality = |w: &World, a: usize, role: Role| -> f64 {
         let c = &w.coaches[a];
         match role {
@@ -3027,6 +3033,9 @@ fn staff_review(w: &mut World, p: usize, form: f64, hot: bool, openings: &mut Ve
     }
     let mean = staff.iter().map(|&(r, a)| quality(w, a, r)).sum::<f64>() / staff.len() as f64;
     let season = clamp((-6.0 * form).exp(), 0.4, 3.0);
+    let head_first = w.coaches[head].job.map_or(year, |j| j.first_season());
+    let eye = side_read::eye_spread(w.coaches[head].evaluation());
+    let loyalty = w.coaches[head].personality.loyalty;
     // Every man is weighed; when more are marked than he lets go in a year,
     // the weakest go first.
     let mut marked: Vec<(Role, usize, f64)> = Vec::new();
@@ -3035,14 +3044,27 @@ fn staff_review(w: &mut World, p: usize, form: f64, hot: bool, openings: &mut Ve
         if year - job.since < 1 {
             continue;
         }
-        let coordinator = matches!(role, Role::OffensiveCoordinator | Role::DefensiveCoordinator);
-        let seat = if hot && coordinator { 1.6 } else { 1.0 };
         // Your August verdict at the assistant seat (Ground lane G10).
-        let weak = clamp((-0.15 * (quality(w, a, role) - mean)).exp(), 0.5, 2.0)
-            * super::ground::staff::desk::review_factor(w, a);
-        let rate = STAFF_TURN * if coordinator { STAFF_TURN_COORDINATOR } else { 1.0 } * season * seat * weak;
-        if w.rng.chance(clamp(rate, 0.0, 0.6)) {
-            marked.push((role, a, weak));
+        let desk = super::ground::staff::desk::review_factor(w, a);
+        let (chance, order) = if let Some(side) = side_read::side_of(role) {
+            let first = job.first_season();
+            let reads: Vec<f64> = w.programs[p]
+                .seasons
+                .iter()
+                .filter(|x| x.year >= first && x.year <= year)
+                .filter_map(|x| x.sides.map(|v| f64::from(v[side])))
+                .collect();
+            let seen = side_read::two_seasons(&reads).map(|r| r + w.rng.normal(0.0, eye));
+            let ties =
+                side_read::Ties { holdover: first < head_first, his_tree: w.coaches[a].mentor == Some(head), loyalty };
+            let chance = side_read::let_go(seen, heat, hot, ties) * desk;
+            (chance, -seen.unwrap_or(0.0))
+        } else {
+            let weak = clamp((-0.15 * (quality(w, a, role) - mean)).exp(), 0.5, 2.0) * desk;
+            (STAFF_TURN * season * weak, weak)
+        };
+        if w.rng.chance(clamp(chance, 0.0, 0.6)) {
+            marked.push((role, a, order));
         }
     }
     // However many are marked go (realism audit item 12, Cain 2026-11-15:
@@ -3554,6 +3576,27 @@ fn first_season(w: &World, e: Employer, since: i32) -> i32 {
     };
     if during { since } else { since + 1 }
 }
+
+/// The seasons a kept college head coach's new deal runs after a season
+/// under the program's bar, from the read past his goodwill here: the
+/// coming season and one more, or two more when the read sits low on the
+/// fit's bend (under 0.5, a read of about 0.28 or less; proposed, not
+/// confirmed), never past the program's usual term. Real schools add a
+/// year or two to a coach they keep through a down year rather than carry
+/// a lame duck or hand him a full new deal: Arizona gave Mike Stoops two
+/// more years after a 6-16 start (2005-06), Stony Brook extended Chuck
+/// Priore at the end of his last contract year, the program's worst season
+/// (2022); and the customary one-year extension is withheld after a down
+/// year with the pay kept (Wisconsin, Luke Fickell after 4-8 in 2025).
+pub(crate) fn kept_term(read: f64, full: i32) -> i32 {
+    let hot = 1.0 - (-read.max(0.0) / review::HEAT_SCALE).exp();
+    let added = if hot < KEPT_HOT { 2 } else { 1 };
+    (1 + added).min(full.max(1))
+}
+
+/// Where a kept coach's read past his goodwill turns his new deal from two
+/// added seasons to one, on the fit's bend (proposed, not confirmed).
+const KEPT_HOT: f64 = 0.5;
 
 /// A head coach's contract length in seasons (proposed, not confirmed, from
 /// real contracts): six at the biggest FBS programs, five at most of the

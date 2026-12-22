@@ -8,6 +8,15 @@ use crate::world::seat::{Job, You};
 use crate::world::staff::{Scope, carousel};
 use crate::world::{World, WorldOptions};
 
+/// A bar of 3 a season under it: the review reads the season against the
+/// program's or club's bar (lane PB2), so the bad season is booked as heat.
+fn bar_of(books: &mut Vec<crate::world::bar::Book>, id: usize) {
+    if books.len() <= id {
+        books.resize(id + 1, Default::default());
+    }
+    books[id].bar = Some(3.0);
+}
+
 fn you() -> You {
     let teaching = vec![12.0; crate::world::coach::GROUP_COUNT];
     serde_json::from_value(serde_json::json!({
@@ -51,47 +60,133 @@ fn both_ways(make: impl Fn() -> (World, usize), scope: Scope) {
     assert!(!k.no_fire && k.no_fire_since == since);
 }
 
+fn tiny_seeded(seed: u32) -> World {
+    World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, seed, ..Default::default() })
+}
+
 #[test]
 fn an_nfl_owner_would_fire_you_but_the_override_keeps_you() {
-    // Four seasons in, two without a win, an impatient owner: the firing
-    // chance is 0.9 (this seed's roll fires).
-    both_ways(
-        || {
-            let mut w = tiny();
+    // Four seasons in, a 2-15 season a club's bar of 3 above, two without a
+    // win, an impatient owner. The owner's call is a roll (at most 0.9), so
+    // the test takes the first world seed whose roll fires, whatever else in
+    // the carousel draws from the world's stream before it.
+    let make = |seed: u32| {
+        move || {
+            let mut w = tiny_seeded(seed);
             let t = (0..w.clubs.len()).find(|&t| crate::world::franchise::active(t, w.year)).unwrap();
             let c = w.start_career(&you(), Job::Nfl(t), 7);
             let year = w.year;
-            w.coaches[c].job.as_mut().unwrap().since = year - 4;
+            let j = w.coaches[c].job.as_mut().unwrap();
+            j.since = year - 4;
+            j.first = year - 3;
             w.coaches[c].recent = vec![-0.4, -0.4];
             w.nfl[t].win_share = vec![0.0, 0.0];
             w.clubs[t].office.owner.patience = 0.0;
+            w.nfl_seasons.push(crate::world::nfl_year::NflTeamSeason {
+                year,
+                team: t,
+                wins: 2,
+                losses: 15,
+                ties: 0,
+                coach: Some(c),
+                round: 0,
+                division_title: false,
+                sides: None,
+            });
+            bar_of(&mut w.bars.nfl, t);
             assert_eq!(w.coaches[c].job.unwrap().employer, Employer::Nfl(t));
             (w, c)
-        },
-        Scope::NflFirings,
-    );
+        }
+    };
+    let seed = (0..64)
+        .find(|&s| {
+            let (mut w, c) = make(s)();
+            carousel(&mut w, Scope::NflFirings);
+            w.coaches[c].job.is_none()
+        })
+        .expect("a seed whose owner fires");
+    both_ways(make(seed), Scope::NflFirings);
+}
+
+/// Six seasons in, a 2-10 season under the program's bar and a deal that
+/// ends this year, with the review's dice drawn from `seed`.
+fn deal_runs_out(seed: u32) -> (World, usize) {
+    let mut w = tiny();
+    let p = (0..w.programs.len()).find(|&p| w.programs[p].plays(w.year) && w.programs[p].plays(w.year + 1)).unwrap();
+    let c = w.start_career(&you(), Job::College(p), 7);
+    let year = w.year;
+    let j = w.coaches[c].job.as_mut().unwrap();
+    j.since = year - 6;
+    j.first = year - 5;
+    w.coaches[c].recent = vec![-0.5, -0.5];
+    w.coaches[c].prove_it = None;
+    if let Some(k) = w.coaches[c].contract.as_mut() {
+        k.through = year;
+    }
+    w.programs[p].seasons.push(super::program_heat::season(year, 2, 10, c, Default::default()));
+    bar_of(&mut w.bars.college, p);
+    w.rng = crate::rng::Rng::new(seed);
+    (w, c)
+}
+
+/// The review's end on one draw: the reason if the job ended (none if he
+/// was kept), his deal's last season, the season reviewed and his pay
+/// before and after.
+fn deal_outcome(seed: u32) -> (Option<&'static str>, i32, i32, (f64, f64)) {
+    let (mut w, c) = deal_runs_out(seed);
+    let year = w.year;
+    let pay = w.coaches[c].contract.map_or(0.0, |k| k.salary);
+    carousel(&mut w, Scope::College);
+    let why = w.coaches[c].job.is_none().then(|| w.coaches[c].history.last().map(|s| s.ended).unwrap());
+    let k = w.coaches[c].contract;
+    (why, k.map_or(0, |k| k.through), year, (pay, k.map_or(0.0, |k| k.salary)))
 }
 
 #[test]
 fn a_college_that_lets_your_deal_run_out_keeps_you_under_the_override() {
-    // Six seasons in, two bad ones and a deal that ends this year: not
-    // retained, if the AD doesn't fire him first.
-    both_ways(
-        || {
-            let mut w = tiny();
-            let p = (0..w.programs.len())
-                .find(|&p| w.programs[p].plays(w.year) && w.programs[p].plays(w.year + 1))
-                .unwrap();
-            let c = w.start_career(&you(), Job::College(p), 7);
-            let year = w.year;
-            w.coaches[c].job.as_mut().unwrap().since = year - 6;
-            w.coaches[c].recent = vec![-0.5, -0.5];
-            w.coaches[c].prove_it = None;
-            if let Some(k) = w.coaches[c].contract.as_mut() {
-                k.through = year;
+    // A deal that runs out is read through the firing fit, so take a draw
+    // where the school lets it go.
+    let seed = (0..200)
+        .find(|&s| deal_outcome(s).0 == Some("not retained when his contract ran out"))
+        .expect("some draw lets a 2-10 coach's deal run out");
+    both_ways(|| deal_runs_out(seed), Scope::College);
+}
+
+#[test]
+fn a_deal_that_runs_out_after_a_down_year_is_the_fits_call() {
+    // Real FBS schools extend the head coaches they keep and fire the rest
+    // (one of 188 forced out, 2010-2025, was a deal not renewed): an
+    // expiring deal after a season under the bar is not a sure end. The
+    // same draw decides as for a firing, and a kept coach is renewed.
+    let (mut gone, mut kept) = (0, 0);
+    for s in 0..40 {
+        match deal_outcome(s) {
+            (Some(why), _, _, _) => {
+                assert_eq!(why, "not retained when his contract ran out", "seed {s}");
+                gone += 1;
             }
-            (w, c)
-        },
-        Scope::College,
-    );
+            (None, through, year, (before, after)) => {
+                // Kept through a down year: a year or two past the coming
+                // season, not a full new deal, at the same pay.
+                assert!(
+                    through == year + 2 || through == year + 3,
+                    "seed {s}: kept with a deal through {through} in {year}"
+                );
+                assert_eq!(before, after, "seed {s}: the pay is held");
+                kept += 1;
+            }
+        }
+    }
+    assert!(gone > 0 && kept > 0, "both ends happen: {gone} let go, {kept} renewed");
+}
+
+#[test]
+fn a_kept_coachs_new_term_follows_his_read() {
+    use crate::world::staff::kept_term;
+    // Just under the bar: two seasons added past the coming one.
+    assert_eq!(kept_term(0.12, 6), 3);
+    // Deep under it, kept anyway: one more past the coming season.
+    assert_eq!(kept_term(1.0, 6), 2);
+    // Never past the program's usual term (a junior college's two).
+    assert_eq!(kept_term(0.12, 2), 2);
 }

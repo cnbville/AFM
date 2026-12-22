@@ -34,6 +34,8 @@ fn season(year: i32, wins: u32, losses: u32, title: bool) -> ProgramSeason {
         points: [0, 0],
         share: None,
         vacated: 0,
+        post: Default::default(),
+        sides: None,
     }
 }
 

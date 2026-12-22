@@ -175,7 +175,12 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
             args.get("text").and_then(Value::as_str).unwrap_or(""),
         ),
         // Pages.
-        "dashboard" => Ok(pages::dashboard(w)),
+        "dashboard" => {
+            // One hold for the page's NIL and paid reads (the desks' own).
+            let w: &World = w;
+            let _kept = afm_engine::world::NilKept::screen(w);
+            Ok(pages::dashboard(w))
+        }
         // The date, your local hour and the weather over your town: the Rive scenes' feed.
         "sky" => Ok(sky::sky(w)),
         // The You page and Home's strip (coach life CS1): your readings,
@@ -264,7 +269,7 @@ fn sandbox(w: &World) -> Value {
         "on": b.is_some_and(|b| b.on),
         "since": b.and_then(|b| b.since).map(crate::views::date_text),
         "switches": switches,
-        "truth": w.truth_on(),
+        "truth_switch": w.truth_on(),
         "today": w.today.to_string(),
         "jump_max": JUMP_MAX,
     })

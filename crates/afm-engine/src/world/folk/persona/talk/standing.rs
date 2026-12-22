@@ -230,11 +230,20 @@ fn player(w: &World, i: usize, v: Voice) -> Vec<String> {
     match road {
         Road::HighSchool => {
             let school = w.high_schools.get(p.hs).map(|_| w.school_name(p.hs).to_string()).unwrap_or_default();
+            // A high school class said as one, and when he'd get to college:
+            // "a junior at Muskego" read as a college junior who faces the
+            // coach's depth chart this fall (Cain 2026-12-20).
             out.push(if school.is_empty() {
                 format!("{} a high school {class}", v.are())
             } else {
-                format!("{} a {class} at {school}", v.are())
+                format!("{} a high school {class} at {school}", v.are())
             });
+            out.push(format!(
+                "{} first college season would be the {} season, after {} finishes high school",
+                upper_first(v.your()),
+                p.class_of,
+                v.subj()
+            ));
             if let Some(s) = &p.cal.signed {
                 out.push(format!("{} signed with {}", v.subj_cap(), w.program_name(s.program)));
             } else {

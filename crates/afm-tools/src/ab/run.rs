@@ -207,18 +207,26 @@ fn idx(st: &[Stat], key: &str) -> usize {
 
 // ------------------------------------------------------------------ arms
 
+/// Set a test's body number: every body number and drill (weight, height,
+/// arms, forty, split, cone, shuttle, bench) is given in the NFL's numbers
+/// and read at his own level (`Knob::AtLevel`), the test's typical value
+/// and its 1.5 spreads either side giving the NFL's typical and spread.
+fn set(part: Part, v: f64, vals: &[f64; 3]) -> Knob {
+    Knob::AtLevel(part, v, vals[1], (vals[2] - vals[0]).abs() / 3.0)
+}
+
 fn knobs_for(kind: &Kind, end: usize) -> Vec<Knob> {
     let r = [-15.0, 0.0, 15.0][end];
     let tv = [4.0, 10.5, 16.0][end];
     match kind {
-        Kind::Body { part, v, .. } => vec![Knob::Set(*part, v[end])],
+        Kind::Body { part, v, .. } => vec![set(*part, v[end], v)],
         Kind::Rating(attrs) => attrs.iter().map(|a| Knob::Rating(*a, r)).collect(),
         // One star against the league as drawn: the low arm changes nothing.
         Kind::Star(attrs) => attrs.iter().filter(|_| end == 2).map(|a| Knob::Rating(*a, r)).collect(),
         Kind::Tend(t) => vec![Knob::Tend(*t, tv)],
         Kind::Consistency => vec![Knob::Consistency(tv)],
         Kind::RatingTend(a, _) => vec![Knob::Rating(*a, r)],
-        Kind::Grid { part, v, .. } => vec![Knob::Set(*part, v[end])],
+        Kind::Grid { part, v, .. } => vec![set(*part, v[end], v)],
         Kind::Link(l) => vec![Knob::Link(*l, [0.0, 0.5, 1.0][end])],
         Kind::Craft(c) => vec![Knob::Craft(*c, [0.0, 0.5, 1.0][end])],
         Kind::Swap { .. } => Vec::new(),
@@ -268,7 +276,7 @@ pub fn arms(t: &Test, with_mine: bool) -> Vec<Arm> {
                 for (j, &oj) in ov.iter().enumerate() {
                     v.push(mk(
                         &format!("g{i}{j}"),
-                        vec![(w(), vec![Knob::Set(*part, vi)]), (other.clone(), vec![Knob::Set(*opart, oj)])],
+                        vec![(w(), vec![set(*part, vi, vals)]), (other.clone(), vec![set(*opart, oj, ov)])],
                         false,
                     ));
                 }
@@ -756,14 +764,26 @@ pub fn report(cx: &Ctx, tr: &TestRun, base: Option<&Rows>, real: &Real) -> Out {
             (Some(a), Some(b), Some((_, u))) => (b - a) / u,
             _ => 1.0,
         };
+        // Drafted men matched on overall read against real men at the same
+        // draft slot; the boys at 14 only ever had the raw slope beside them
+        // (`ab::Lens`).
+        let drafted = crate::ab::lens(cx.level) == crate::ab::Lens::Drafted;
         let _ = writeln!(
             md,
-            "\nAs recruited: the generator's players at the position, matched on overall, {} against {}:\n",
+            "\nAs recruited: {}, matched on overall, {} against {}:\n",
+            if drafted {
+                "drafted men at the position as on draft day"
+            } else {
+                "the generator's boys at 14 at the position, at their ceilings (not a lens to size a body lean on)"
+            },
             arm_value("low group", rl.x, part),
             arm_value("high group", rh.x, part)
         );
-        let _ =
-            writeln!(md, "| Stat | Low group | High group | High − low (95% band) | Check against real (raw slope) |");
+        let _ = writeln!(
+            md,
+            "| Stat | Low group | High group | High − low (95% band) | Check against real ({}) |",
+            if drafted { "held at the draft slot" } else { "raw slope" }
+        );
         let _ = writeln!(md, "|---|---|---|---|---|");
         let mut rj = Vec::new();
         for (k, key) in tr.keys.iter().enumerate() {
@@ -771,8 +791,12 @@ pub fn report(cx: &Ctx, tr: &TestRun, base: Option<&Rows>, real: &Real) -> Out {
             let d = diff(&rh.rows, &rl.rows, k, s.value);
             let mut checks = Vec::new();
             for (_, rk) in t.real.iter().filter(|r| r.0 == *key && r.1.contains("__")) {
-                if let Some((raw, _)) = real.slope(rk) {
-                    checks.push(slope_verdict(&d, dx, raw, "raw"));
+                if let Some((raw, held)) = real.slope(rk) {
+                    checks.push(if drafted {
+                        slope_verdict(&d, dx, held, "held")
+                    } else {
+                        slope_verdict(&d, dx, raw, "raw")
+                    });
                 }
             }
             for c in checks.iter().filter(|c| c.miss) {
@@ -818,7 +842,7 @@ pub fn report(cx: &Ctx, tr: &TestRun, base: Option<&Rows>, real: &Real) -> Out {
     if let Kind::Grid { v: mv, ov, opart, other, part: p, .. } = &t.kind {
         let _ = writeln!(
             md,
-            "Arms: his {:?} {} / {} / {} against the {:?} {:?} {} / {} / {}; {} games a cell.\n",
+            "Arms: his {:?} {} / {} / {} against the {:?} {:?} {} / {} / {}; {} games a cell.{}\n",
             p,
             p.show(mv[0]),
             p.show(mv[1]),
@@ -828,7 +852,12 @@ pub fn report(cx: &Ctx, tr: &TestRun, base: Option<&Rows>, real: &Real) -> Out {
             opart.show(ov[0]),
             opart.show(ov[1]),
             opart.show(ov[2]),
-            tr.games
+            tr.games,
+            if cx.level != Level::NFL {
+                " Every number is the NFL's, each read the same spreads from his level's typical man."
+            } else {
+                ""
+            }
         );
         let mut gj = Vec::new();
         for (k, key) in tr.keys.iter().enumerate() {

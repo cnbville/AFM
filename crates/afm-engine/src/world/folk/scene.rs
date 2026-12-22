@@ -488,6 +488,15 @@ pub struct Scene {
     /// for its moment as a one-on-one's does, not for your first line.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub held_own: bool,
+    /// He asked for this talk himself (Cain 2026-12-21: "Kaden Wilson wants
+    /// a word after the meeting" opened as if you had called him in): a
+    /// player who came to your door with his own ask, an agent who rang
+    /// about his deadline. Set where the meeting is filed for his ask
+    /// (`coming::file`, `crowd::held`, `talks::portal_ask`,
+    /// `talks::promise_asks`), read by who leads the talk
+    /// (`lead::asked`), his opening line and his mind's picture.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub his_ask: bool,
     /// What a typed line carried beyond its pick (live talks), set by `say`
     /// for the one answer it lands on and cleared right after. Never saved.
     #[serde(skip)]
@@ -524,6 +533,7 @@ impl Scene {
             aim: None,
             held: Vec::new(),
             held_own: false,
+            his_ask: false,
             heard: None,
         }
     }
@@ -730,6 +740,22 @@ pub(crate) fn subject_player(s: &Scene) -> Option<u32> {
     let one =
         matches!(s.kind, Kind::OneOnOne | Kind::ParentCall | Kind::Discipline | Kind::SecondOpinion | Kind::StarPower);
     (one && s.a <= u32::MAX as u64).then_some(s.a as u32)
+}
+
+/// Who a meeting is with before it opens: the man it is about, as the
+/// calendar knows him. A meeting names who's across only as its opener
+/// writes its first lines (`begin`), so a meeting set for a later day had
+/// nobody in it: a player's "wants a word after the meeting" showed no man
+/// and no read on him until its morning (Cain 2026-12-20). The page for a
+/// later meeting reads this; the opener still fills the room on the day.
+pub fn across(w: &World, s: &Scene) -> Vec<Who> {
+    if !s.who.is_empty() {
+        return s.who.clone();
+    }
+    if let Some(id) = subject_player(s) {
+        return vec![Who::Player(id)];
+    }
+    subject_coach(w, s).map(|c| vec![Who::Coach(c)]).unwrap_or_default()
 }
 
 /// Clears the calendar's "waiting on you" mark for a scene once it is held
@@ -1033,6 +1059,40 @@ pub(crate) fn reschedule(w: &mut World, id: u32, date: Date, minute: Option<u16>
     if s.stops {
         super::post_mine(w, date, Loudness::Medium, true, CAL_RULE, &text);
     }
+}
+
+/// Whether a meeting set for a later day can be moved up to today: one
+/// that is about one man (a player or a coach) and hasn't opened, so you
+/// can call him in now the way a real coach would (Cain 2026-12-21: a
+/// player's "wants a word after the meeting" opened only on its morning,
+/// and Talk on his page led to the same locked meeting). A check-in is
+/// held where you are the day it is made, never set ahead.
+pub fn can_move_up(w: &World, s: &Scene) -> bool {
+    !s.done
+        && !s.opened
+        && s.date > w.today
+        && !super::talks::is_check_in(s)
+        && matches!(across(w, s).as_slice(), [Who::Player(_) | Who::Coach(_)])
+}
+
+/// Calls a man in today for a meeting set for a later day. The meeting is
+/// the same one: its title, what it is about, who asked for it and why stay
+/// as they were, and only its day moves (its calendar line with it, its hour
+/// to the day's first stop). It costs what it would have cost on its day.
+pub fn move_up(w: &mut World, id: u32) -> Result<(), String> {
+    let s = w.folk.scenes.iter().find(|s| s.id == id).ok_or("No such meeting.")?;
+    if s.done {
+        return Err("That meeting is over.".into());
+    }
+    if s.opened || s.date <= w.today {
+        return Err("That meeting is open already.".into());
+    }
+    if !can_move_up(w, s) {
+        return Err("That meeting can't be moved up.".into());
+    }
+    let today = w.today;
+    reschedule(w, id, today, None);
+    Ok(())
 }
 
 /// Sets how loud a meeting's calendar line is (an arrest of a starter is a

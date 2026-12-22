@@ -73,11 +73,29 @@ pub fn squad_room(w: &World, j: usize) -> (usize, usize, bool) {
     // The roster's places this season (`counts::places_used`): the places
     // used under the House limit, else every man on the squad.
     let p = crate::world::counts::places_used(w, j, w.dates.season);
+    // The signed seniors whose school year isn't over are not on campus on
+    // the first Monday but hold their places (`coming_late`).
+    let (men, places) = coming_late(w, j);
     if p.whole {
-        (p.used, p.limit, true)
+        (p.used + places, p.limit, true)
     } else {
-        (p.men, (rec::level_roster(prog.division) * SQUAD_OVER).round() as usize, false)
+        (p.men + men, (rec::level_roster(prog.division) * SQUAD_OVER).round() as usize, false)
     }
+}
+
+/// Your signed seniors still in school on the days after summer enrollment,
+/// who arrive on their state's last day of school (`hs_year::late_arrivals`):
+/// how many, and how many of them take a place under the limit. A tryout
+/// and a walk-on's scholarship count them in the room, so the squad doesn't
+/// run over when they come.
+pub fn coming_late(w: &World, j: usize) -> (usize, usize) {
+    let season = w.dates.season;
+    let (mut men, mut places) = (0, 0);
+    for (i, _) in crate::world::hs_year::late_arrivals(w, j) {
+        men += 1;
+        places += usize::from(crate::world::counts::signee_place(w, &w.people[i], season) == Some(j));
+    }
+    (men, places)
 }
 
 /// The scholarships: (on aid, the limit), or the reason your school gives
@@ -288,10 +306,15 @@ pub fn keep(w: &mut World, id: u32) -> Result<String, String> {
     }
     let (n, cap, whole) = squad_room(w, j);
     if n >= cap {
+        let late = match coming_late(w, j).0 {
+            0 => String::new(),
+            1 => ", counting a signed senior who arrives when his school year ends".to_string(),
+            k => format!(", counting {k} signed seniors who arrive as their school years end"),
+        };
         return Err(if whole {
-            format!("Your roster is at the {cap}-player limit.")
+            format!("Your roster is at the {cap}-player limit{late}.")
         } else {
-            format!("Your squad is full at {n}: a staff carries about {cap} at most.")
+            format!("Your squad is full at {n}{late}: a staff carries about {cap} at most.")
         });
     }
     let i = index_of(w, id).ok_or("No such player.")?;

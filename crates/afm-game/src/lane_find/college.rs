@@ -14,6 +14,7 @@ use std::collections::HashSet;
 
 use afm_engine::world::data::Division;
 use afm_engine::world::front_office::college as desk;
+use afm_engine::world::scan::Row;
 use afm_engine::world::scouting::readers::Staff;
 use afm_engine::world::scouting::{file, public::DeskKind, services, sweep};
 use afm_engine::world::{Stage, World};
@@ -93,7 +94,19 @@ pub fn search<'a>(w: &'a World, j: usize, spec: &Spec) -> Found<'a> {
     let swept = sweep::swept(w);
     let pos = spec.pos.as_deref().and_then(fields::positions);
     let mut pool: Vec<usize> = Vec::new();
-    for (i, p) in w.people.iter().enumerate() {
+    // What each level's question needs a man's scan row to show
+    // (`World::people_where`): the same men, fewer read.
+    let rows = w.people_where(|r| match spec.level.as_str() {
+        "juco" => r.college_man() && r.has(Row::JUCO) && r.signed == Row::NONE,
+        "portal" => r.stage == Stage::College && r.has(Row::PORTAL) && !Row::is(r.college, j),
+        "late" => {
+            r.has(Row::LATE)
+                && r.signed == Row::NONE
+                && matches!(r.stage, Stage::HighSchool | Stage::PrepSchool | Stage::College)
+        }
+        _ => r.recruit_stage() && r.class_of == class && (r.signed == Row::NONE || Row::is(r.signed, j)),
+    });
+    for (i, p) in rows {
         let ok = match spec.level.as_str() {
             "juco" => {
                 p.stage == Stage::College
@@ -150,9 +163,9 @@ pub fn ids(w: &World, j: usize, spec: &Spec) -> Vec<u32> {
     f.matches.iter().map(|&i| w.people[i].player.id).collect()
 }
 
-/// A class in this school year's words.
+/// A class in this school year's words, across the country.
 pub fn class_words(w: &World, class_of: i32) -> &'static str {
-    let seniors = if w.today < w.dates.hs_school_start { w.year } else { w.year + 1 };
+    let seniors = afm_engine::world::hs_year::seniors(w, None);
     match class_of - seniors {
         ..=0 => "seniors",
         1 => "juniors",

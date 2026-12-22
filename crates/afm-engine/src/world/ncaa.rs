@@ -34,8 +34,9 @@ pub fn nil_era(year: i32) -> bool {
 /// after, so none of them gives an athletic scholarship (`Aid::Academy`).
 /// Their players are federal service members: the government ethics rules
 /// bar them from NIL money, and the academies stayed out of the House
-/// settlement (no revenue sharing, and the old roster and scholarship
-/// structure; Yahoo Sports, "We are a unicorn", 2025).
+/// settlement (no revenue sharing; Yahoo Sports, "We are a unicorn", 2025).
+/// With no athletic aid none of their players is a counter, so no
+/// scholarship or roster limit binds them (`roster_limits`).
 pub fn service_academy(prog: &Program) -> bool {
     super::program::SERVICE_ACADEMIES.contains(&prog.real_name.as_str())
 }
@@ -47,27 +48,102 @@ pub fn service_academy(prog: &Program) -> bool {
 /// before it owes nothing.
 pub const SERVICE_YEARS: u8 = 5;
 
+/// Whether a cadet or midshipman at a service academy has taken on his
+/// service obligation in the football year `season`: from the first day
+/// of his third year (Army's affirmation at the start of Cow year, Navy's
+/// and Air Force's at the start of the second-class year), leaving costs
+/// him active enlisted service or paying back his schooling, so he stays.
+/// Before it, after plebe year or his second, he may resign and owe
+/// nothing (`season::academy_leave`), and he may enter the transfer
+/// portal like anyone. Every portal entry path and every staff's read of
+/// who leaves read it here.
+pub fn service_owed(prog: &Program, p: &super::Person, season: i32) -> bool {
+    service_academy(prog) && season - p.class_of >= FREE_YEARS
+}
+
+/// The years at an academy before the obligation: the first and second.
+pub const FREE_YEARS: i32 = 2;
+
+/// How much more or less likely than the typical cadet a cadet is to
+/// resign in his first two years (`season::academy_leave`), by his call to
+/// serve (`recruiting::service_call`): plebe summer, the plebe year's
+/// regimen and the academic load send home most of those not drawn to the
+/// life. The weight is 1 at the typical cadet's call, `CADET_CALL`: only
+/// boys who apply become cadets (`recruiting::academy_applicant`), whose
+/// call averages 0.43, and more among those who pick an academy over their
+/// other offers (`recruiting::service_cost`).
+pub fn leave_weight(p: &super::Person) -> f64 {
+    let at = |call: f64| crate::rng::clamp(1.6 - 2.0 * call, 0.2, 1.6);
+    at(super::recruiting::service_call(p)) / at(CADET_CALL)
+}
+
+/// The typical cadet's call to serve ([`leave_weight`]): on a seed 701
+/// world the cadets' weight averaged 0.73 against a call of 0.45, so the
+/// typical cadet sits at 0.54. Proposed, not confirmed.
+pub const CADET_CALL: f64 = 0.54;
+
+/// How much of a scholarship player's lean toward the portal a cadet in his
+/// first two years carries (`college::lean_checkpoint`): leaving for
+/// playing time or a new coach costs him his appointment, the commission
+/// and a free schooling, so few go for football alone, and most who leave
+/// an academy resign for the life itself (`season::academy_leave`, whose
+/// total the portal's share comes out of). Real: the academies are the
+/// three least active FBS programs in the portal (Navy's 2024 cycle had
+/// four departures with new schools; Air Force's January 2026 window
+/// "minimal impact"), while about 28% of a class leaves after plebe year.
+/// Sized so the portal carries about a third of their leaving in the open
+/// portal era. Proposed, not confirmed.
+pub const ACADEMY_LEAN: f64 = 0.15;
+
 /// How much of the road to the pros an academy graduate good enough to
-/// play keeps under the rule of the day, 0-1, for a recruit who would
-/// arrive in `season` (he decides on the rule he knows that winter).
-/// Through the class of 2019 he served two years of active duty first
-/// (the 2005 rule; the 2016 exception for one graduate was taken back in
-/// 2017). The November 2019 presidential memorandum let him defer his
-/// service to play, for the classes arriving 2020 to 2022, until the
-/// FY2023 defense act (December 2022) put the two years back. The FY2025
-/// act (December 2024) lets each academy send up to three a year straight
-/// to the Selected Reserve, and the FY2026 act (December 2025) up to five,
-/// so the good ones go on but owe the reserve years after. Sizes proposed,
-/// not confirmed.
+/// play keeps, 0-1, for a recruit who would arrive in `season`. He decides
+/// on the rule he knows that winter: the draft's own rule (`service_wait`)
+/// for the draft whose rule stood on his signing day (`known_draft`). Each
+/// active year he would serve first costs him a share of the road
+/// ([`DOOR_KEEP`]), and where the defense acts open places to the Selected
+/// Reserve he counts on one by how many there are ([`RESERVE_DOUBT`]). A
+/// man who goes straight on still owes his service when his career ends,
+/// so even an open door keeps only [`DOOR_OPEN`]. Sizes proposed, not
+/// confirmed.
 pub fn pro_door(season: i32) -> f64 {
-    match season {
-        s if s <= 2019 => 0.35,
-        2020..=2022 => 0.85,
-        2023 | 2024 => 0.35,
-        2025 => 0.7,
-        _ => 0.75,
+    let draft = known_draft(season);
+    let door = |years: u8| DOOR_OPEN * DOOR_KEEP.powi(i32::from(years));
+    let shut = door(service_wait(draft, usize::MAX));
+    match reserve_places(draft) {
+        Some(n) => {
+            let place = f64::from(n) / (f64::from(n) + RESERVE_DOUBT);
+            place * door(service_wait(draft, 0)) + (1.0 - place) * shut
+        }
+        None => shut,
     }
 }
+
+/// The draft whose rule stood on the signing day of the class arriving in
+/// `season`: that spring's own, since each change but two was written
+/// before its class signed (the November 2019 memorandum, the FY2023,
+/// FY2025 and FY2026 defense acts each in December). The May 2016 policy
+/// came after the class of 2016 signed, and its April 2017 rescission
+/// after the class of 2017 did, so each of those classes knew the year
+/// before's rule.
+pub fn known_draft(season: i32) -> i32 {
+    match season {
+        2016 | 2017 => season - 1,
+        _ => season,
+    }
+}
+
+/// The share of the road to the pros a graduate who goes straight on
+/// keeps ([`pro_door`]): his service waits, but is still owed when his
+/// career ends.
+const DOOR_OPEN: f64 = 0.85;
+/// The share of the road each year of active duty served first leaves
+/// him: two years leave about 0.35 of it, five years under a tenth.
+const DOOR_KEEP: f64 = 0.64;
+/// How far a recruit trusts a reserve place to come to him: with `n`
+/// places an academy a year he counts on one at n / (n + this), since
+/// each is "up to" and his service's Secretary approves it man by man
+/// (three places about 0.7, five about 0.8).
+const RESERVE_DOUBT: f64 = 1.3;
 
 /// Years of active duty an academy graduate who goes to the pros serves
 /// first, by the rule of his draft year, when no straight place to the
@@ -199,8 +275,9 @@ const FCS_OPTED_OUT: [&str; 35] = [
 /// walk-ons yet, so its rosters are the scholarship players.
 /// - FBS: 95 scholarships until 1991, 85 from 1992 (the 1991 convention),
 ///   and 25 initial counters a year. From 2025 the House settlement's
-///   105-man roster, every player may be on scholarship, no yearly cap; the
-///   service academies stayed out and keep the old structure (`opted_out`).
+///   105-man roster, every player may be on scholarship, no yearly cap. The
+///   service academies give no athletic aid, so neither limit binds them
+///   (`roster_limits`, `ACADEMY_SQUAD`).
 /// - FCS: 63 equivalencies over at most 85 players on aid, 30 initial
 ///   counters a year (Bylaw 15.5.6.2; 63 since 1994, 70 before). From 2025
 ///   the programs that opted in follow the FBS rule; the rest keep the old one.
@@ -234,8 +311,19 @@ pub fn roster_limits(prog: &Program, season: i32) -> (usize, usize) {
     if !prog.plays(season) && !prog.plays(season + 1) {
         return (0, 0);
     }
-    let (limit, yearly) = scholarship_rules(prog.division, season, opted_out(prog));
     let cut = prog.era.cut_in(season) as usize;
+    // A service academy gives no athletic aid (`Aid::Academy`), so none of
+    // its players is a counter: the NCAA's 85 and its 25 a year never bound
+    // it, and the House limit doesn't either (it stayed out). Its squad is
+    // what it carries ([`ACADEMY_SQUAD`]), and the holes at each position
+    // decide the class, as below where no cap is set. Before 2026-12-20 the
+    // academies kept the 85 and the 25, so a class stopped near 40 with its
+    // walk-ons (real 66-68 freshmen a year at Army and Navy).
+    if service_academy(prog) {
+        let squad = ACADEMY_SQUAD.saturating_sub(cut);
+        return (squad, squad);
+    }
+    let (limit, yearly) = scholarship_rules(prog.division, season, opted_out(prog));
     // Where the NCAA sets no yearly cap (the House limit from 2025, Division
     // II, the NAIA, Division III, junior colleges) nothing caps a class: the
     // roster limit is the only bound, and the holes at each position decide
@@ -245,6 +333,13 @@ pub fn roster_limits(prog: &Program, season: i32) -> (usize, usize) {
     let yearly = yearly.unwrap_or(limit);
     (limit.saturating_sub(cut), yearly.saturating_sub(cut))
 }
+
+/// The squad a service academy carries, every class in (`roster_limits`):
+/// Army 190 and Navy 194 on ESPN's 2026 rosters, with 68 and 66 freshmen,
+/// 48 and 49 sophomores, 39 juniors each and 35 and 40 seniors (Air Force
+/// lists 130 with only 12 freshmen, its first-year cadets apart). Proposed,
+/// not confirmed.
+pub const ACADEMY_SQUAD: usize = 190;
 
 /// Whether a program's limit counts its whole roster, walk-ons included:
 /// the House settlement's roster limit. Before it (and at the FCS programs
@@ -256,8 +351,9 @@ pub fn whole_roster_limit(prog: &Program, season: i32) -> bool {
 
 /// A Division I program that stayed out of the House settlement: the FCS
 /// programs that didn't opt in (`FCS_OPTED_OUT`) and the service academies
-/// (`service_academy`), which can't pay their players. They keep the old
-/// scholarship and roster rules and share no revenue.
+/// (`service_academy`), which can't pay their players. They share no
+/// revenue; the FCS programs keep the old scholarship and roster rules, and
+/// the academies, with no counters, carry their own squad (`roster_limits`).
 pub fn opted_out(prog: &Program) -> bool {
     match prog.division {
         Division::FBS => service_academy(prog),
@@ -723,6 +819,7 @@ pub(crate) fn keep_payment(
             through: None,
             knew: Vec::new(),
             covers: None,
+            go_between: false,
         },
     )
 }

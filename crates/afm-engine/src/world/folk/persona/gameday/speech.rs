@@ -13,6 +13,7 @@
 use super::super::Them;
 use super::super::ear::{How, Item};
 use super::super::people::People;
+use super::super::purpose::Purpose;
 use super::super::talk::hits;
 use super::super::wants::Wanting;
 use crate::game::talk::{Move, Pick, Subject, Tilt, Tone};
@@ -34,6 +35,49 @@ pub fn move_of(how: How) -> Move {
         How::Rallied | How::Dared | How::Believed | How::Standard => Move::Challenge,
         How::Candid => Move::Straight,
         How::Teased => Move::Praise,
+    }
+}
+
+/// The room's move for a typed pregame or halftime line, by what it was
+/// said for (the ear's purpose, item 23): a rally, a dare, a challenge
+/// with belief, the bar or brushing off the outside is a challenge, never
+/// criticism, and a rally's question wants no answer; honest gloom,
+/// owning it and an apology are straight talk; comfort and praise are
+/// praise; a warning is a warning. A promise, listening, a captain and
+/// any move the purpose doesn't speak to stay the reader's.
+pub fn move_by_purpose(mv: Move, p: Purpose) -> Move {
+    use Purpose as P;
+    match (p, mv) {
+        (
+            P::Rally | P::Dare | P::Challenge | P::Standard | P::BrushOff,
+            Move::Criticize | Move::Straight | Move::Nothing,
+        ) => Move::Challenge,
+        (P::Rally | P::Dare, Move::Ask) => Move::Challenge,
+        (P::Gloom | P::OwnIt | P::Apologize, Move::Criticize | Move::Nothing) => Move::Straight,
+        (P::Console | P::Praise, Move::Criticize | Move::Nothing) => Move::Praise,
+        (P::Warn, Move::Nothing) => Move::Warn,
+        _ => mv,
+    }
+}
+
+/// How a typed speech's touch on one man's own thing lands, by what the
+/// line was said for, as `purpose::recast` reads a talk's (item 23): a
+/// sting or a doubt said to drive him takes the purpose's landing (a
+/// threat too, said to drive him), banter is a tease whatever the reader
+/// heard, comfort and owning it blame no player (none), and sincere praise
+/// isn't flattery.
+pub fn how_by_purpose(how: How, p: Purpose) -> Option<How> {
+    use Purpose as P;
+    if p == P::Tease && matches!(how, How::Reassured | How::Respected | How::Flattered | How::Insulted) {
+        return Some(How::Teased);
+    }
+    match (p, how) {
+        (P::Console, How::Stung | How::Doubted) => None,
+        (P::OwnIt, How::Stung | How::Doubted | How::Insulted | How::Threatened) => None,
+        (P::Praise | P::Challenge | P::Standard | P::Rally, How::Flattered) => Some(How::Respected),
+        (_, How::Stung | How::Doubted) => Some(p.landing().unwrap_or(how)),
+        (_, How::Threatened) if p.drives() => Some(p.landing().unwrap_or(how)),
+        _ => Some(how),
     }
 }
 

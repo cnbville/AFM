@@ -1,9 +1,12 @@
 //! Every position's tests (`afm/ab-tests/plan.md`, "Every position").
 //!
 //! Body values at the NFL are the plan's: about 1.5 spreads under and over
-//! the position's real combine mean (`data/real-world/combine_by_position.csv`);
-//! the same inches and pounds are used at every level, so a 6'2 corner is
-//! a 6'2 corner against high school receivers too. Ratings move 15 points;
+//! the position's real combine mean (`data/real-world/combine_by_position.csv`).
+//! Every body number and drill (weight, height, arms, forty, split, cone,
+//! shuttle, bench) is read at his own level (`Knob::AtLevel`, weights since
+//! 2026-12-20, the rest since 2026-12-21): the same spreads from his level's
+//! typical man at his position and overall, so a high school edge is no
+//! longer set to 264 lb or a 6'4 corner's reach. Ratings move 15 points;
 //! tendencies go to 4 and 16. The exact numbers are Claude's picks,
 //! proposed, not confirmed.
 
@@ -90,6 +93,7 @@ const LB_BODY: &[&str] = &[
     "def_run_succ",
     "def_cmp",
     "def_epa_db",
+    "def_yds_db",
     "def_blitz",
 ];
 /// The same rows for each job, Mike, Sam and Will, with the body of the
@@ -280,9 +284,9 @@ fn swap(knows: bool) -> Kind {
             Knob::Rating(A::ZoneCoverage, -d),
         ]
     };
-    let mut ka = vec![Knob::Set(Part::Weight, 248.0), Knob::Set(Part::Forty, 4.68)];
+    let mut ka = vec![Knob::AtLevel(Part::Weight, 248.0, 237.0, 8.0), Knob::AtLevel(Part::Forty, 4.68, 4.62, 0.13)];
     ka.extend(lean(6.0));
-    let mut kb = vec![Knob::Set(Part::Weight, 228.0), Knob::Set(Part::Forty, 4.56)];
+    let mut kb = vec![Knob::AtLevel(Part::Weight, 228.0, 237.0, 8.0), Knob::AtLevel(Part::Forty, 4.56, 4.62, 0.13)];
     kb.extend(lean(-6.0));
     Kind::Swap { a: Spot::SAM, b: Spot::OLB, ka, kb, knows }
 }
@@ -310,9 +314,9 @@ fn ot_swap() -> Kind {
             Knob::Rating(A::LowerBody, -d),
         ]
     };
-    let mut ka = vec![Knob::Set(Part::Weight, 308.0)];
+    let mut ka = vec![Knob::AtLevel(Part::Weight, 308.0, 316.0, 41.0 / 3.0)];
     ka.extend(lean(6.0));
-    let mut kb = vec![Knob::Set(Part::Weight, 324.0)];
+    let mut kb = vec![Knob::AtLevel(Part::Weight, 324.0, 316.0, 41.0 / 3.0)];
     kb.extend(lean(-6.0));
     Kind::Swap { a: Spot::LT, b: Spot::RT, ka, kb, knows: false }
 }
@@ -324,9 +328,9 @@ fn ot_swap() -> Kind {
 fn c_swap() -> Kind {
     use Attr as A;
     let lean = |d: f64| vec![Knob::Rating(A::ShotgunSnap, d), Knob::Rating(A::Communication, d)];
-    let mut ka = vec![Knob::Set(Part::Weight, 302.0)];
+    let mut ka = vec![Knob::AtLevel(Part::Weight, 302.0, 311.0, 41.0 / 3.0)];
     ka.extend(lean(8.0));
-    let mut kb = vec![Knob::Set(Part::Weight, 318.0)];
+    let mut kb = vec![Knob::AtLevel(Part::Weight, 318.0, 311.0, 41.0 / 3.0)];
     kb.extend(lean(-8.0));
     Kind::Swap { a: Spot::C, b: Spot::G, ka, kb, knows: false }
 }
@@ -900,6 +904,14 @@ pub fn all() -> Vec<Test> {
             .real(lb_real!("forty"))
             .sign(-1.0)
             .headline(),
+        // A linebacker's change of direction alone (the catch's read of his
+        // feet, 2026-12-21): his 3-cone a standard deviation either side of
+        // the combine's linebackers (7.13 s, sd 0.22), nothing else moved.
+        t("lb_cone", "lb", "Agility and acceleration (3-cone 7.35 / 7.13 / 6.91)", lb, body(Cone, [7.35, 7.13, 6.91]))
+            .chain(&["cv_cmp", "cv_ypt", "cv_yac", "cv_back_cmp", "cv_te_cmp", "tk_far", "def_epa_db"])
+            .chain(LB_BODY)
+            .chain(LB_JOBS)
+            .sign(-1.0),
         t("lb_height", "lb", "Height (5'11 / 6'1.5 / 6'3.5)", lb, body(Height, [71.0, 73.5, 75.5]))
             .chain(&["cv_te_cmp", "cv_cmp", "cv_cont"])
             .chain(LB_BODY)

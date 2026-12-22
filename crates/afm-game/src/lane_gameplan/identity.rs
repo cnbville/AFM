@@ -631,13 +631,29 @@ pub(super) fn view(w: &World) -> Reply {
     // ---- The coordinators.
     let mut coords: Vec<Value> = Vec::new();
     let mut seen: Vec<usize> = Vec::new();
+    // A coordinator's seat that stands empty (his head coach is still
+    // searching, or the men hired since the season left when you started):
+    // the plays are the head coach's until it is filled, whatever you set for
+    // your own calls, and the page says so instead of showing only you.
+    let (seat_oc, seat_dc) = plans::coordinators(w);
     for (c, offense) in [(oc, true), (dc, false)] {
         let Some(c) = c else { continue };
-        if seen.contains(&c) {
+        if (if offense { seat_oc } else { seat_dc }).is_none() && is_head {
+            let (word, side) = if offense { ("Offensive", "offense") } else { ("Defensive", "defense") };
+            coords.push(json!({
+                "id": Value::Null, "name": format!("No {} coordinator", side), "plain": format!("No {side} coordinator"),
+                "mood": "open seat", "warn": true, "role": format!("{word} coordinator"),
+                "agree": 0, "of": 0, "knows": format!("Nobody calls the {side} but you"),
+                "line": format!("You call the {side} until you hire a coordinator: your guidelines on it are yours to keep."),
+                "side": side, "yours": true, "open": true,
+            }));
+            continue;
+        }
+        let both = oc == dc && seat_oc.is_some() && seat_dc.is_some();
+        if both && seen.contains(&c) {
             continue;
         }
         seen.push(c);
-        let both = oc == dc;
         let co = &w.coaches[c];
         let keys: &[&str] = if both {
             &["front", "man", "pressure", "system", "personnel", "pace", "run"]

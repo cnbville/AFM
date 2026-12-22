@@ -908,7 +908,7 @@ What changed (`game/sim.rs`, `game/scrimmage.rs`, `body.rs`, `links.rs`, `athlet
 - **339, too few pressures ended in a sack.** Every rusher's reach in the sack check now adds a finish: 0.2 yard a 10 points of Tackling and Pursuit over 60, read half his own and half the typical man's (`FINISH_REACH`, `FINISH_MARK`, `FINISH_OWN`). Read on his own in full, the best finishers ran away with it (34 sacks a season). An NFL edge is about 74 in both, an FBS one 54 and a high school one 33, so the lower levels barely move.
 - **286, the 10-yard split drove an edge's pressures.** His get-off no longer reads raw Acceleration (`EDGE_BURST` 0; the typical edge's burst, plus 0.8 of his Finesse Rush and 0.2 of his Flexibility about the typical edge's), and his arc keeps a quarter of his raw speed and burst (`EDGE_ARC_LEGS`, was half). On a pass rush an edge slower off the mark than the typical edge builds up speed as the typical edge does; a quicker one keeps his own burst (`rush_feet`). His weight, turn and top speed stay his own: reading every edge's feet as the typical edge's brought the split row to +0.3 but failed the freak check (heavy edges took 35% of the top seasons, light ones none).
 - **328, the agility drills drove pressures too hard.** Agility's share of an edge's finesse move is 0.12 (was 0.25), the rest read as Finesse Rush and Hand Use about the typical edge's (`EDGE_FINESSE_AGILITY`). A 99 Agility man still beats a 90.
-- **330, the generator's tall edges rushed worse at the same overall.** It gave a 6-5½ edge about 1.2 points an inch more coverage and recognition and less rush craft than a 6-2 one. Now 1.4 points an inch over the combine's height move back from Zone Coverage, Play Recognition, Pursuit and Anticipation to Hand Use, Finesse Rush and Power Rush, the overall kept (`EDGE_TALL_LEAN`). The spread is untouched.
+- **330, the generator's tall edges rushed worse at the same overall.** It gave a 6-5½ edge about 1.2 points an inch more coverage and recognition and less rush craft than a 6-2 one. Now 1.4 points an inch over the combine's height move back from Zone Coverage, Play Recognition, Pursuit and Anticipation to Hand Use, Finesse Rush and Power Rush, the overall kept (`EDGE_TALL_LEAN`). The spread is untouched. Gone since the frame tilt lane (2026-12-20): the tall edge's lean was the spot choice's tilt on the leanings seen through height, now taken off at its source for every spot (`athlete.rs`, `untilt`; `docs/reference/how-it-works/body.md`).
 
 The freak check (`freak_check`, new): ten seasons of 32 synthetic NFL teams on combine bodies, every edge season with 200+ defense snaps, and one 6-0, 240 lb edge given 99 Strength, Agility and Finesse Rush (team 0's best edge, his other ratings his own). Seeds 82 and 83; main is c0bc6f9, after is this lane merged with dd9ac18 (real: 2018-25 edges, the top 9-10% of pressure seasons):
 
@@ -5364,6 +5364,39 @@ Why: a better route runner now gets more room against zone at every spot, and hi
 
 The leagues (`match_check`, 8,000 games on seed 1, main then the lane): NFL points 26.99 to 27.22 a team game (real 22.51), yards an attempt 7.58 to 7.65, completions 67.6% to 67.8%, picks 0.718 to 0.711; FBS points 27.09 to 27.15, yards an attempt 8.06 to 8.08; high school 23.59 to 23.64 and 7.61 to 7.65. Separation by depth holds (NFL 0-9 air yards 3.91 to 3.93, 10-19 2.67 to 2.70, 20+ 2.73 to 2.80). The read is even for the typical pair, so the league moves only through the spread between men. Most of the NFL's +0.22 is the route runner's read (+0.15 with the deep man's old speed read kept; the speed read alone moved -0.02). Likely why it lifts the league rather than cancels: the feed and the passer's reads go to the open man, so a better route runner's gain is thrown to more than a poorer one's loss (not traced). NFL points already run 20% over real on the test league; that is the scoring lane's, not this one's.
 
+## A heavy linebacker's turn in coverage is his body's (the heavy Mike hips lane, 2026-12-20)
+
+The gap (from the heavy Mike lane, PR 1254): a Mike 10 lb heavier cost his team 0.10 points a game like for like (his forty slowed by the real 0.044 s that heavier linebackers at the same draft slot run), real 0.01 (`docs/value-vs-real.md`, "Weight like for like").
+
+**Root cause.** A linebacker's weight was counted twice in coverage. His body already turns and runs later when he is heavier: his grip, his cut and his brake all read his weight (`game/roster.rs`, `accel`, `cut`; `body.rs`, `grip`), fit to the combine's 3-cone and shuttle by weight, as for every coverage man. On top of that `lb_hips` (L2, bug 307) added 0.1 s to his read in man and in zone for every 10 lb over the level's typical linebacker. A read delay is his eyes, not his hips: he played where the route was a beat ago all route long, so he trailed and gave up yards after the catch. It was sized when the book charged a throw to the nearest defender, before PR 1254. Corners, safeties and edges dropping into coverage never had it: their turn was already their body's alone.
+
+**The body alone is at least real.** Real linebackers at the same draft slot (nflverse combine 2005-2025, weight plus log pick and year, as `forty_weight.json`) run the 3-cone 0.041 s slower every 10 lb (band 0.019 to 0.062) and the shuttle 0.031 (0.017 to 0.045). The engine's heavier twin at the same ratings runs them 0.062 and 0.039 slower. So no extra turn cost is owed on top; the delay is gone (`game/scrimmage.rs`, `man_job` and the zone read).
+
+**Measured.** The Mike alone, on the typical NFL team in the West Coast Cover 3 4-3 (`fit_check` twin arms, 226 against 246 lb around his 236, 8,000 games an arm, seed 161), per 10 lb, before > after:
+
+| | Like for like (forty +0.044 s) | The engine's forty (+0.033 s) | Forty held |
+|---|---|---|---|
+| points allowed a game | +0.11 > +0.03 (real +0.01 ±0.03) | +0.13 > +0.03 | -0.05 > +0.02 (noise) |
+| team EPA a dropback | +0.007 > +0.000 | +0.009 > +0.002 | +0.004 > +0.004 |
+| catch rate on him | +1.0 > +0.3 pts (real +0.9, band +0.1 to +1.7) | +0.5 > +0.4 | +0.8 > +0.1 |
+| yards a target on him | +0.28 > +0.00 (real +0.11, band -0.02 to +0.23) | +0.30 > +0.07 | +0.28 > +0.04 |
+
+Noise: about ±0.05 points, ±0.004 EPA, ±0.4 pts of catches and ±0.08 yards a target per 10 lb. Every linebacker on every team (`ab_check lb_weight`, 225 / 237 / 249 lb, 4,000 games an arm, seed 1, pure), per 10 lb: at the NFL catch rate allowed +0.39 > +0.20 pts, yards a target +0.18 > +0.07, yards after the catch +0.14 > +0.04 (real +0.10), the team's EPA a dropback +0.012 > +0.008; at FBS the team's EPA a dropback +0.008 > +0.003 and yards a target +0.08 > +0.07; in high school +0.006 > +0.005. His blitzes (+1.2 pts a dropback per 10 lb), missed tackles and run stops did not move. The leagues (`match_check`, 4,000 games on seed 1, before > after): NFL points 24.74 > 24.84 a team game, completions 20.43 > 20.53; FBS points 25.16 > 25.26, completions 18.18 > 18.26, inside a game's noise.
+
+What is left: the catch rate on a heavier Mike rises about a third of real's +0.9 pts at the same slot, though his body changes direction more slowly than real's. Traced 2026-12-21 (the next section): it isn't his change of direction. The value tables are measured again on the nightly run, since the games changed.
+
+## A linebacker's change of direction at the catch, traced (2026-12-21)
+
+The ask (from the heavy Mike hips lane above): a heavier Mike's catch rate rises +0.3 pts every 10 lb like for like, real +0.9. The guess was that the catch barely reads how a linebacker changes direction. Traced, and it does read it at about real's size, so the engine is unchanged.
+
+**The engine.** A new A/B arm moves only a linebacker's 3-cone, a standard deviation either side of the combine's linebackers (7.13 s, sd 0.22; `ab_check lb_cone`, his Agility and Flexibility solved for the cone, nothing else moved, every linebacker on every team, 4,000 NFL games an arm, seed 1). Per 0.1 s slower: catch rate on him +0.24 pts (band +0.14 to +0.34), yards a target +0.10, yards after the catch +0.09, the team's EPA a dropback +0.007. His feet reach the catch through his place at the ball (`catch_point`: the nearest defender's distance, his breakup reach and the contest) and his man read (`man_job`, his Agility and Flexibility against the receiver's).
+
+**Real.** nflverse 2018-2025 (PFR advanced defense, linebackers with 200 or more defense snaps and 30 or more targets, the combine's drills, the draft slot and season held as in `ab_real.json`), per 0.1 s slower, completions allowed a target: 3-cone +0.50 pts (se 0.32, 206 seasons of 65 men), shuttle +0.69 (se 0.44), forty -0.49 (se 0.46). Per 10 lb: +0.90 (se 0.42) alone, and it stays with his drills held: +1.53 with the cone held (se 0.58), +1.24 with the shuttle, +1.08 with the forty, +1.46 with forty and cone, +0.78 with the depth of the targets on him. Yards a target and after the catch don't follow the cone (-0.02 and -0.05 per 0.1 s, se 0.07).
+
+**Why the gap isn't his feet.** Through the cone alone a heavier real linebacker gives up 0.041 s × 0.50 = about +0.2 pts every 10 lb, and the engine's heavier twin 0.062 s × 0.24 = about +0.15: the same small share. The rest of real's +0.9 comes with weight however fast he moves, so it is something weight carries that his drills don't. Likely, not traced: his job. Heavier linebackers play inside, in the hook zones and on the backs and tight ends, where throws are completed more; the draft slot doesn't hold that. The engine's twins and A/B arms keep each man in his job, so they read none of it; the world reads it only where coaches place heavier men at Mike (`GAPS.md`, "Weight only slows a man": the heavy Mike's placement). PFF's alignment counts (box against slot snaps by man) could check it. The engine's cone does carry more yards a target than real's (+0.10 against -0.02 ± 0.14), at the band's edge.
+
+The scratch real read, its output and the A/B run are in the project folder at `afm/lb-cone/`.
+
 ## Kick return blocks as a battle, traced (realism audit item 11, 2026-12-11)
 
 The ask: make the block in space on kick units a real battle, so kickoff returns spread as real ones do (nflverse 2025: 26.0 yards, sd 8.7, 13.6% under 20 yards, 4.2% of 40 or more, quantiles 16/19/22/25/29/33/38/56 at 5/10/25/50/75/90/95/99%), with FBS and high school checked. Two attempts, no fix landed, so the engine is unchanged. Every run is `match_check` on 1,000 games of seed 1 against main 42256fa on the same games; the trial code, its knobs and every run's output are in the project folder at `afm/kick-return-blocks/`.
@@ -5680,6 +5713,15 @@ Edges' sacks a pressure are now at real; their sacks a snap pure sit at the band
 
 So a cut on the finish would only move the sacks off real. What is left is the pressures a heavier man loses with the same ratings, at both levels (NFL -0.25 a 10 lb, real -0.02), the leftover named above. As recruited, FBS's heavier group (246 against 239 lb at the same overall) sacks more (+0.30 pts a rush snap), from the generator's draw: at the same overall it has more Hand Use (+5.1) and Motor (+5.6) and less speed (-8.3).
 
+**Read again at each level's own weights** (2026-12-20, `ab_check edge_weight fbs|hs 4000 1` on main 9926d0c plus the A/B tool's level-right weights; nothing in the engine changed). The as-recruited groups above were mixed: until 2026-12-20 they were fixed NFL ranges, which 91% of FBS heavy edges and every high school group couldn't fill, so those men kept the league's own man. The pure arms also set every man to the NFL's pounds (264 lb typical). Now both read his level's men at his position and overall (`Knob::RecruitTail`, `Knob::AtLevel`):
+
+- FBS pure: 228 / 242 / 256 lb. Per 28 lb: pressures a rush snap -0.85 pts (-0.97 to -0.73), a defense snap -0.40, sacks a defense snap -0.004 (no clear effect), sacks a pressure +1.26 (+0.82 to +1.71). A 10 lb: pressures -0.14 a defense snap and sacks a pressure +0.45, about the same as before; it now reads where FBS edges are.
+- FBS as recruited: 230 against 257 lb. The heavier group sacks more, +0.37 pts a rush snap (+0.31 to +0.43), on the same pressures (+0.05, no clear effect): power rush wins +3.6 pts, speed rush wins -1.0, sacks a pressure +3.0. At the same overall the generator gives it Strength +13.7, Lower Body +13.6, Balance +7.2 and Anticipation +4.8, against Speed -11.7, Anchor -6.4 and Agility -3.4. The Hand Use (+5.1) and Motor (+5.6) gaps above were the mix, not the draw.
+- High school pure: 184 / 197 / 210 lb (264 before). Per 26 lb: pressures a rush snap -0.33 pts (-0.46 to -0.19), sacks a defense snap -0.02 and sacks a pressure +0.20 (both no clear effect).
+- High school as recruited: 186 against 211 lb. Pressures a rush snap -0.20 pts (-0.33 to -0.08); sacks a defense snap +0.01 and sacks a pressure +0.23 (both no clear effect). The draw: Speed -11.0, Strength +8.8, Lower Body +8.6, Balance +4.1, Pursuit +3.5.
+
+**The A/B tool's other body numbers read at each level's own men too** (2026-12-21, `ab_check` only; nothing in the engine changed, no result changes at the NFL). Heights, arms and drills (forty, split, cone, shuttle, bench) in the pure arms, the matchup grids and the position swaps were the NFL's numbers at every level, so a high school corner's "typical" height was 5'11. Now every set body number is the NFL's number read as the same spreads from his level's typical man at his position and overall (`Knob::AtLevel`, `run.rs` `set`): a high school corner's three heights are 5'5 7/8 / 5'8 / 5'11 1/8. Results already published at FBS and high school for height, arm and drill tests were read at NFL marks: read them again with the next run.
+
 ## Play action protection (2026-12-20)
 
 On main a passer behind a run fake was sacked 16.5% of the time on the NFL test league (real 6.6%, nflverse with FTN 2024) and pressured 2.24 times as often as on a straight drop (real 1.19), so play action lost 0.006 expected points a dropback (real +0.149) and most of the league's sacks over real came from it. A trace of each pressure on four-man rushes (who was nearest, free or in a block and with whom, and each rusher's ground to the passer every half second) found two causes in the fake's protection, each fixed where it starts (`game/scrimmage.rs`). Sizes proposed, not confirmed.
@@ -5714,6 +5756,323 @@ On seed 1 the NFL goes 15.8% to 10.5% on play action and 2.86 to 2.39 sacks a te
 **What is left.** Second by second a fake's rush now comes slower than a straight drop's (an end's ground to the passer at 2.5 s 4.4 yards against 3.9), but play action plays last longer (2.70 s to throw on first down against 2.19), so more of them meet the rush, and a pressure behind a fake becomes a sack 27% of the time (straight 24%, real 17% and 25%): the engine's passer throws the ball away under pressure 1.5% of the time on either, real passers far more, which long plays feel most (`GAPS.md`, "NFL and FBS passing run over real": throwaways a sixth of real). Points rise 0.5 to 0.8 a team game at every level as play action now gains what real play action does; NFL scoring was already over real (realism audit item 16). The call table's play-action rows, the roster lean's weights and the fit scores are not rebuilt; the value tables are measured again by the nightly check.
 
 **What else it touches.** The same protection runs at every level and in every league, in every game the world plays, so passers' sack lines, the edges' and tackles' sack ladders and the offensive linemen's pressures allowed move with it.
+
+## Heavier edges' pressures (the heavy edges lane, 2026-12-20)
+
+What the weight lane and the finish check left: at the same ratings a heavier edge lost pressures 12 times as fast as real heavier edges at the same draft slot (NFL -0.25 pts a defense snap a 10 lb, real -0.02, band -0.13 to +0.08), most of them hurries. Traced on `ab_check edge_weight nfl` (243 / 264 / 285 lb, pure) with scratch switches that held one weight read at a time at the typical edge's 264 lb (2,000 games an arm; per 42 lb, main -1.04 pts):
+
+| held at the typical edge's weight | pressures a defense snap, per 42 lb |
+|---|---|
+| nothing (main) | -1.04 |
+| his Dynamic Links (as weight moves them) | -0.60 |
+| Bend alone | -0.80 |
+| Get-off alone | -0.96 |
+| the race up the arc's pace (his top speed in it) | -0.84 |
+| his move pick (his mass in the power move, for the pick only) | -0.87 |
+| his burst and grip on the rush (`rush_feet`) | -0.97 |
+| his top speed when free on the rush | -1.01 |
+| all of them | -0.15 (in the band) |
+
+Two causes, each fixed where it starts (sizes proposed, not confirmed):
+
+- **Bend read his raw forty** (`links.rs`, `Part::SpeedForSize`). A link's speed part was his forty at his own weight against the position's combine, so 21 lb more at the same ratings, 0.07 s more forty, took Bend from an edge the way a slower man loses it. Bend now reads his speed for his size: his forty run at his position's mean combine weight, the way scouts read a big man's forty. Burner and Battering ram still read the raw forty (top speed and momentum are what they are). Bend's flexibility and balance parts are unchanged.
+- **The race up the arc ran at his own top speed** (`sim.rs`, `arc_speed`). The pair runs the arc together, at the rep's pace, the blocker's kick as much as the rusher's feet, and a faster rusher's edge is already in the rep (his Speed and Bend in the speed move). It now runs at the top speed of the typical man at his position and level, as tired as he is, as `EDGE_BULL_WALK` reads none.
+
+His move pick is left as it is: a heavier man picks the bull rush more, as real ones do. His burst on the rush keeps his own weight: reading every edge's feet at the typical edge's weight failed Cain's freak check in the edge lane (light edges out of the top seasons).
+
+**Results** (`ab_check <test> nfl 4000 1`, main then this lane; per 10 lb or 0.1 s, points of a defense snap; real from `ab_real.json`):
+
+| | main | this lane | real |
+|---|---|---|---|
+| edge pressures a 10 lb, pure | -0.25 | -0.13 | -0.02 (-0.13 to +0.08) |
+| edge sacks a 10 lb, pure | -0.07 | -0.03 | -0.03 (-0.06 to +0.01) |
+| edge hurries a 10 lb, pure | -0.10 | -0.05 | -0.01 (-0.06 to +0.03) |
+| edge sacks a pressure a 10 lb, pure | -0.08 | +0.15 | -0.49 (-1.26 to +0.28) |
+| edge pressures a 10 lb, as recruited | -0.48 | -0.29 | +0.01 (-0.11 to +0.12) |
+| edge sacks a pressure a 10 lb, as recruited | -0.24 | -0.01 | -0.62 (-1.42 to +0.18) |
+| edge pressures a 0.1 s faster forty, pure | +0.36 | +0.25 | +0.04 (-0.08 to +0.15) |
+| edge sacks a 0.1 s faster forty, pure | +0.16 | +0.12 | +0.03 (-0.01 to +0.06) |
+| edge pressures a 0.1 s faster forty, as recruited | +0.35 | +0.23 | +0.12 (+0.02 to +0.21) |
+
+Pure, the edge's pressures, sacks, hurries and sacks a pressure are all inside the real band now. As recruited (the generator's heavier man at the same overall, 16 points stronger and 10 slower) he still loses pressures, and an edge's forty still buys about 6 times the pressures real forties buy at the same draft slot (2 times as recruited): the speed rush's own price, left over.
+
+**Over today's main** (16cf2e6: play action protection and the A/B tool's own weights at each level; 2,000 games an arm, main then this lane, per 10 lb). NFL pure: pressures -0.27 to -0.16 (just outside the band's -0.13 end), sacks -0.07 (outside the band) to -0.035 (inside), sacks a pressure -0.05 to +0.11. NFL as recruited (256 against 283 lb): pressures -0.37 to -0.19. FBS pure at its own 228 / 242 / 256 lb: pressures -0.14 to -0.10, sacks flat both, sacks a pressure +0.45 to +0.34 (FBS has no public pressure count; the NFL's real is the target).
+
+**Over main 82c48c2** (also the heavier men's draw fix, which stopped the generator drawing heavier men too strong inside a position; this lane, 16,000 games an arm, per 10 lb). NFL pure: pressures -0.15 (just outside the band's -0.13 end), sacks -0.03 and sacks a pressure +0.13 (both inside). NFL as recruited (256 against 282 lb): pressures -0.07, inside the real band now; sacks +0.03 (at the band's edge); sacks a pressure +0.79 (real -0.62, over: the heavier recruited man finishes more of his pressures).
+
+**Over main 21ab3e2** (also sacks through a block and passers escaping the pocket; this lane, 16,000 games an arm, per 10 lb). NFL pure: pressures -0.14 (just outside the band's -0.13 end), sacks -0.05, hurries -0.07, sacks a pressure -0.49 (real -0.49). As recruited (256 against 282 lb): pressures -0.07, sacks -0.04, hurries -0.04, sacks a pressure -0.51, every one inside the real band.
+
+**Other levels** (2,000 games an arm, per 42 lb, pure, main then this lane, at the NFL's 243 / 264 / 285 lb before the A/B tool read each level's own weights). FBS: edges' pressures -0.62 to -0.51 pts, sacks flat (+0.01), sacks a pressure +2.3 to +2.0. High school: pressures -0.24 to -0.25, sacks -0.07 to -0.05, sacks a pressure -0.3 to +0.2 (flat). Defensive tackles (`dt_weight nfl`, per 10 lb): pressures -0.28 pure and -0.09 as recruited, sacks -0.12 and -0.05 (main -0.28, -0.11, -0.12, -0.06): Bend barely reaches them.
+
+**League totals** (`match_check <level> 2000 3`, main then this lane): NFL sacks 2.92 to 2.93 a team game (real 2.41), pressure rate 0.283 to 0.280 (0.222), points 25.29 to 25.07; FBS sacks 2.55 to 2.57, points 26.14 to 26.04; high school sacks 2.34 to 2.34, points 21.40 to 21.59.
+
+**The freak tail** (`freak_check 10 86-89`, main then this lane; real 2018-25 edges): light edges (under 250 lb) in the top 10% of pressure seasons against their share 1.31 to 0.91 (real 0.83), 290 lb or more 0.79 to 0.93; sacks a pressure 27.1% both (real 27.4%); the top 1% of sack seasons 42.5 to 40.0 sacks (real 17.5) and seasons of 20 or more 164 to 159 a 1,000 (real 2), the tail still far over real as on main. The 6-0, 240 lb freak still ranks with the best on every seed (his best season in the top 0.2% to 4.4%, main 0.3% to 6.9%).
+
+What else reads the cause: Bend is read for every position (a back's or receiver's tight turn at speed, `Agent::steer`), by college staffs and the services in a recruit's projected gifts (`links::gift`), by NFL clubs' grades and by your staff's read on the player page, so a heavier man with the same speed for his size now carries the same Bend everywhere.
+
+## Throwing it away when the sack is coming (2026-12-20)
+
+On main the NFL test league's passers threw the ball away 0.31 times a team game from the pocket (real 0.55, FTN 2022-24) and on 1.4% of their throws when pressured in the pocket (real 6.2%, FTN and Next Gen Stats 2023-25), and 32.1% of those pressured dropbacks ended in a sack (real 25.7% on Next Gen Stats' wider pressure). A trace of every pressured pocket dropback (which of the throwaway's checks held on each tenth of a second) found that on 94% of the sacks there was never a tick he could throw it away. Sizes proposed, not confirmed.
+
+- **The cause.** Inside the pocket the throwaway waited for a rusher within 2.2 yards (with pressure over 0.4), or pressure over 0.6, while a free rusher who will reach him in half his release stops the flick (`flicked`, minor bug 138). A free man closing at full speed does that from about 4 yards, so the two never overlapped: by the time the rush read as "on him" he could no longer get it off, and he held it and went down. A man winning his block barely registered on the old read at all.
+- **The fix** (`game/scrimmage.rs`, `quarterback`). He reads when the first man who can bring him down will be on him, with the read his move in the pocket already uses (`rush_eta`): a free rusher he sees or feels, or one far enough through his block to drag him down (`THROUGH_W`, 0.45, the sack's own mark, now named). When that is within 0.35 s for his level's typical starter, 0.2 s sooner a 10 points of Pocket Presence over his (`AWAY_SEE`, `AWAY_SEE_PP`), the play is dead to him: with nobody worth the throw he gets rid of it at the throwaway's old chance a tenth of a second, read from his Decisions (`THROW_AWAY_DECIDE`), so a poor decider still holds it and takes some of those sacks. The old distance reads are gone; keeping them beside the new one changed nothing (2,000 NFL games: the same throwaways and sacks to the second decimal). On the play action branch 0.3, 0.35, 0.4, 0.6 and 0.8 s gave 0.51, 0.59, 0.71, 1.54 and 2.31 throwaways a team game from the pocket.
+
+**Results** (`match_check <level> 2000 3` with `AFM_GAPS=1 AFM_QBPRESS=1`; main 16e9a7a, then this lane; real NFL 2021-25 unless marked):
+
+| | before | this lane | real |
+|---|---|---|---|
+| NFL throwaways a team game, in the pocket | 0.31 | 0.58 | 0.55 |
+| NFL throwaways a team game, out of it | 0.09 | 0.09 | 0.83 |
+| NFL pressured in the pocket: sacked | 32.1% | 30.5% | 25.7% |
+| NFL pressured in the pocket: thrown away, of throws | 1.4% | 4.4% | 6.2% |
+| NFL throwaways inside the 5, of throws | 3.5% | 4.3% | 7.8% |
+| NFL sacks a team game | 2.44 | 2.31 | 2.41 |
+| NFL sacks a pressure (the book's pressure) | 0.275 | 0.262 | 0.283 (PFR) |
+| NFL grounding flagged a team game | 0.029 | 0.051 | 0.080 |
+| NFL completion | 65.8% | 65.1% | 64.5% |
+| NFL EPA a dropback | 0.120 | 0.116 | 0.029 |
+| NFL points a team game | 26.26 | 26.09 | 22.51 |
+| FBS throwaways a team game, in the pocket | 0.36 | 0.64 | |
+| FBS sacks a team game | 2.33 | 2.23 | 2.00 (cfbfastR) |
+| FBS completion | 61.2% | 60.9% | 60.6% |
+| FBS points a team game | 26.79 | 26.90 | 26.97 |
+| High school throwaways a team game, in the pocket | 0.34 | 0.60 | |
+| High school sacks a team game | 2.21 | 2.10 | |
+| High school completion | 58.4% | 57.4% | |
+| High school points a team game | 21.73 | 21.49 | 25.9 (MaxPreps) |
+
+A pressure-free pocket keeps its throwaways at about real: the new ones come with a man about to get him, some before the book counts a pressure (a free man 4 yards off). Pocket Presence's worth under pressure is about where it was (a 10 points over the typical starter takes 0.057 off his sacks a pressure, 0.055 before).
+
+**What is left.** Out of the pocket he throws it away on 13% to 15% of his throws (real 17.5%), but only 4% of the league's dropbacks get out of it (real 18.8%), so most of the throwaways still missing come with them (`GAPS.md`, "Few passers get out of the pocket"). In the pocket he is still sacked a little more than real once pressured, with the book's narrower pressure. High school points, already under real, fall 0.2 with the throwaways. The match engine test's bands hold (its NFL and FBS games). The value tables are measured again by the nightly check; the call table, the roster lean's weights and the fit scores are not rebuilt.
+
+**What else it touches.** The same passer runs at every level and in every league, so passers' sack lines and incompletions, the rushers' sack ladders and the linemen's sacks allowed move a little with it.
+## Separation from speed (2026-12-21)
+
+After the travelling corner lane (PR 1265, `docs/trials/corner-speed-trace.md`) a fast receiver still came open far more than real ones do, so a corner's speed was still worth about 8 times the most real tracking allows, and receivers read about a yard more open at the catch than Next Gen Stats shows. Real first (Next Gen Stats 2018-25 joined to nflverse play-by-play, participation and the combine): a wide receiver's forty buys no separation against man at the same depth (-0.17 ± 0.10 yards a 0.1 s faster, 2023-25) and a little against zone (+0.23 ± 0.09); across men at the same air yards, +0.10 yards a 0.1 s (se 0.016). In the engine, twin games that moved one X's Speed and Acceleration by 8 (about 0.2 s of forty) on the same seeds (NFL seed 161, 10,000 pairs) gave him +0.48 yards against man on throws under 10 air yards and nothing against zone.
+
+- **The cause.** The corner gave a burner the defense feared up to 3 yards more cushion, 6 in press man (a bail to soft press, S10a), so every short route of a fast man came open against man: the speed premium was the cushion, not the race. Next Gen Stats' cushion is the same for burners as for anyone (5.95 yards at a 4.20-4.35 forty, 6.02 at 4.42-4.50, `data/real-world/cb_speed.json`). Capping the defender's chase and the route's pace first (attempt 1) moved nothing, which is how the cushion was found.
+- **The fix** (`game/scrimmage.rs`, `align_defense`). A known burner gets the cushion anyone gets, outside and in the slot. The defense still answers him with what it really uses: the single-high safety's lean and depth, the two-high shell, the travelling corner and the bracket.
+- **Separation as Next Gen Stats keeps it** (`catch_point`). The play log's separation is now the yards to the defender nearest the receiver as the ball comes down, not to the defender nearest the ball. The old read ran 0.27 yards wide for wide receivers and 0.5 to 0.7 on throws past 10 yards, where the man nearest the spot is a safety coming over while the corner is on the receiver's hip. It only records: no game changes with it. The expected-completion, YAC and rush models (`XCOMP`, `XYAC`, `XRUSH`) were fitted again on it (the old weights read CPOE +0.3 to +2.0; `XRUSH` had drifted 0.2 to 0.4 yards a carry short with the run lanes since 2026-12-08).
+
+**Results** (twins on NFL seed 161, 10,000 pairs; leagues `AFM_RECDIAG=1 match_check <level> <games> 1`, NFL 4,000, FBS 2,000, high school 1,000; main 970d959, then this lane; real NFL 2021-25 or Next Gen Stats 2018-25 unless marked):
+
+| | before | this lane | real |
+|---|---|---|---|
+| X Speed and Acceleration +8: separation against man, under 10 air yards | +0.48 | +0.09 | about none |
+| the same against man, every depth | +0.33 | +0.08 | none (-0.17 ± 0.10 a 0.1 s faster) |
+| a corner's Speed and Acceleration: points allowed a game, a 0.1 s of forty | 0.31 | 0.26 | 0.04 at most |
+| NFL wide receivers' separation | 3.78 | 3.53 | 2.88 |
+| NFL tight ends' separation | 3.65 | 3.36 | 3.27 |
+| NFL separation by air yards: under 0 / 0-9 / 10-19 / 20+ | 4.85 / 3.78 / 2.64 / 2.67 | 4.67 / 3.64 / 2.32 / 2.18 | 6.5 / 3.0 / 2.0 / 1.9 (wide receivers) |
+| NFL pass yards a team game | 214.8 | 214.4 | 218.6 |
+| NFL completion | 65.2% | 65.0% | 64.5% |
+| NFL interceptions a team game | 0.70 | 0.73 | 0.76 |
+| NFL points a team game | 24.85 | 24.98 | 22.51 |
+| NFL Cover 1 robber, EPA a target | +0.208 | +0.144 | |
+| FBS pass yards a team game | 209.1 | 209.2 | |
+| FBS completion | 60.8% | 61.1% | 60.6% (cfbfastR) |
+| FBS points a team game | 25.40 | 25.39 | 26.97 (cfbfastR) |
+| High school pass yards a team game | 124.3 | 122.7 | |
+| High school points a team game | 22.91 | 23.07 | 25.9 (MaxPreps) |
+
+The separation rows before this lane are main's own read (the defender nearest the ball): about 0.27 yards of the wide receivers' drop is the new measure, the rest the cushion. League passing barely moves: the burner's cushion was a small share of all throws, and the play log's measure changes no game. Pass yards on these seeds sit 1.9% under real at the NFL, not 6%. Over main 9fcd417 (with the sacks-through-a-block and heavy linebacker lanes) the same NFL run reads 217.4 pass yards a team game (real 218.6), 64.6% complete, 25.24 points, and wide receivers 3.64 yards apart, tight ends 3.48; over main 21ab3e2 (with the pocket escape and ball speed lanes) 222.8 pass yards, 64.7%, 25.74 points, wide receivers 3.70, tight ends 3.68. The models were fitted again on that last tree.
+
+**What is left.** Wide receivers are still about 0.65 yards too open, almost all of it on short throws against zone (0-5 air yards about 5.3 yards, real about 3.3), where the underneath zone defender is about 5 yards from the receiver when the ball is thrown (`GAPS.md`, "Receivers are open by a yard too much on short throws"). The spread is too wide at both ends: on the new measure 21% of targets are under a yard (Next Gen Stats' tight windows, 15.2% of the league's), so `match_check`'s contested share, which counts throws under a yard, now reads wide receivers at 22.7% of targets (FTN's charted contested balls 17.0%); the catch itself doesn't read the record, so no game changed with it. A corner's speed is still worth about 6.5 times real: his targets fall with his speed (-0.31 a game for 0.2 s), likely the passer's window reading his true closing speed, not traced. Sizes proposed, not confirmed.
+
+**What else it touches.** The same engine runs at every level, so receivers' and corners' lines move a little, CPOE and YAC over expected read the refitted models (the Data section, the stat book, the tape's throw rows and growth from results' throw evidence, `expected_completion_at`), and the value tables measure again on the nightly run.
+## Short throws against zone (the short zone lane, 2026-12-21)
+
+After the separation-from-speed lane above, wide receivers were still about 0.6 yards more open at the catch than Next Gen Stats shows (3.48 against 2.88 on NFL seed 1), most of it on throws under 5 air yards against zone (5.35 yards; about 3.3 real, Next Gen Stats seasons split by each man's depths). A scratch trace of every target (where each defender stood when the ball left, his job, the call, the drop) found the defender who could make the play was simply too far away when the ball was thrown. He closed at a real pace once he broke on it (about 2.7 yards in the ball's 0.95 s), but he started 10 yards from the catch point on average, 12 to 15 on hitches and quick outs. Against Cover 2 and Tampa 2, where the corner owns the flat, short throws were already about real (3.4 and 3.5 yards); against Cover 3, Cover 3 match and Cover 4 they ran 6.3 to 6.6.
+
+- **The cause: two zone defenders ignored what the offense showed them.** The curl-flat defender's landmark sat 10 yards from the ball whatever the receivers did (`assign_defense`, `curl_flat`), so on the wide side of the field, or against a wide split, he stood 10 or more yards inside the outside receiver: 19 to 20 yards from the sideline against hitches caught 9 yards from it. His area (12 yards wide) stopped short of the outside man's hitch and quick out, so nobody underneath played them. And a deep-third or quarters corner ran to his landmark 16 yards deep on every dropback with no vertical in his area: on quick throws, made about 2 s after the snap, he was still bailing at 15 yards and 2 to 3 yards a second, where real corners are coached to read the quick drop and sit on the short throws in front of them.
+- **The fix** (`game/scrimmage.rs`). The curl-flat landmark is read off the widest receiver on his side, 3 yards inside him (`CURL_INSIDE`), never tighter to the ball than the old 10 yards (`CURL_OFF`) and never within 6 yards of the sideline (`CURL_EDGE`). An outside deep man (a deep third or a quarter outside the hashes, `QUICK_WIDE`) who reads a quick drop, 0.3 s after he reads pass (`QUICK_SEEN`), stops bailing at 9 yards past the line (`QUICK_SIT`, `quick_read`); a vertical in his area is still carried with its cushion. Sizes proposed, not confirmed.
+- Tried and dropped: a slower pedal for a deep man with no vertical in his area (0.6 and 0.75 of his top speed) moved nothing past the quick-drop read.
+
+**Results** (`AFM_RECDIAG=1 match_check <level> <games> <seed>`, main a9ea1d0 then the lane on the same games; separation and its splits from the lane's scratch trace; real NFL 2021-25 or Next Gen Stats 2018-25 unless marked):
+
+| | NFL seed 1, 2,000 games | NFL seed 2, 2,000 | real |
+|---|---|---|---|
+| wide receivers' separation | 3.48, 3.22 | 3.65, 3.40 | 2.88 |
+| tight ends' separation | 3.24, 3.30 | 3.36, 3.46 | 3.27 |
+| wide receivers against zone, under 5 air yards | 5.35, 4.62 | 5.56, 4.88 | about 3.3 (every coverage) |
+| the same, 5-9 air yards | 3.71, 3.20 | 3.87, 3.41 | about 3.0 (every coverage, 0-9) |
+| under 5 air yards by call: Cover 3, Cover 4, Cover 2 | 6.61, 6.26, 3.36 to 5.57, 5.27, 3.14 | | |
+| wide receivers' targets under a yard | 25.4%, 27.0% | 23.1%, 24.2% | 15.2% (tight windows) |
+| pass yards a team game | 225.3, 219.2 | 241.1, 239.0 | 218.6 |
+| completion | 64.7%, 64.3% | 65.4%, 65.2% | 64.5% |
+| yards an attempt | 7.29, 7.16 | 7.68, 7.60 | 7.05 |
+| interceptions a team game | 0.71, 0.72 | 0.66, 0.66 | 0.76 |
+| points a team game | 25.83, 25.31 | 27.52, 27.16 | 22.51 |
+
+FBS (2,000 games, seed 1): wide receivers 3.37 to 3.26 yards apart, pass yards a team game 211.4 to 205.1, completion 60.5% to 60.2% (cfbfastR 60.6%), points 25.06 to 24.83 (26.97). High school (1,000 games, seed 1): wide receivers 3.21 to 3.17, pass yards 118.4 to 117.2, points 22.40 to 22.26 (MaxPreps 25.9): high school barely moves. The match engine band test passes: NFL 26.17 points, 64.5%, CPOE +0.5, 7.53 a throw; FBS 26.24, 59.8%, CPOE -0.4, 7.44.
+
+**What is left.** Wide receivers are still about 0.35 yards too open (3.22 to 3.40 against 2.88), and short throws against Cover 3 and Cover 4 still run about 2 yards more open than against Cover 2. The corner reads the quick drop only once he has already bailed to 10 or 11 yards (11.7 deep at the release on quick outs), and the curl-flat still walls the deepest route in his area, so a sit or flat under him comes open. The spread stays too wide at the tight end too: more targets under a yard than real, while the mean is high. Tight ends gain 0.06 to 0.10 yards, since the curl-flat now plays wider of the seams and hooks they work.
+
+**What else it touches.** The same coverage plays at every level and in every league, so receivers', corners' and underneath defenders' lines move a little, CPOE and YAC over expected read the models fitted on the old separation, and the value tables measure again on their next nightly run.
+## The passer's window reads a typical defender's speed (a corner's speed, 2026-12-21)
+
+After the separation lane (above) a corner's Speed and Acceleration were still worth far more than real tracking allows, and his own targets fell with his speed, where real faster corners are thrown at as often (`data/real-world/cb_speed.json`: +0.0025 targets a dropback a 0.1 s of forty faster, 95% -0.0019 to +0.0068; deeper, +0.34 air yards a target, and 0.15 yards less after the catch).
+
+- **The cause.** The passer's window (`window`) worked out how much of the gap each defender could close in the ball's flight from that defender's own top speed and sprint. So he saw a fast corner's man as covered and a slow corner's man as open before the race was run, and threw away from the fast one: on twin games his targets fell 9% for 0.2 s of forty and his deep targets 22%, at the same separation, completion and yards a throw. Real passers read where a man is, his leverage and how he is moving, not his forty.
+- **The fix** (`game/scrimmage.rs`, `read_pace`). In the window each defender closes at the typical starter's top speed and sprint at his position and level, as tired as he is. His own speed still plays in full at the catch point (`catch_point`) and after it, so a fast corner wins his races there: in breakups, in the yards after the catch and in the tackle.
+
+**Results** (twins: the NFL typical team's first corner, Speed and Acceleration +8 against -8, about 0.2 s of forty, the same 20,000 games on seed 161; FBS 10,000 on seed 151; main a9ea1d0, then this lane; a game unless marked):
+
+| | before | this lane | real (for 0.2 s) |
+|---|---|---|---|
+| NFL points allowed | -0.81 (se 0.08) | -0.32 (0.08) | |
+| NFL dropbacks' EPA | -0.48 | -0.30 | |
+| NFL runs' EPA | -0.26 | -0.12 | |
+| NFL his targets | -0.29 of 3.2 | -0.05 | about none (+0.18, 95% -0.14 to +0.50) |
+| NFL his deep targets (20+ air yards) | -0.11 of 0.50 | -0.03 | |
+| NFL yards after the catch on his catches, a catch | -0.16 | -0.25 | -0.29 |
+| NFL yards a dropback he is on the field | -0.105 | -0.058 | +0.03 (-0.05 to +0.10) |
+| FBS points allowed | -0.44 (0.13) | -0.35 (0.13) | |
+| FBS his targets | -0.30 of 3.5 | -0.06 | |
+| FBS his air yards a target | -0.25 | +0.21 | deeper (+0.68 for the NFL) |
+
+So a corner 0.1 s faster is worth 0.16 points a game at the NFL (0.41 before; at most 0.04 counting yards a dropback in real play). In yards a dropback the engine now sits just past the edge of real's band (-0.058 against -0.047); the rest of the points are the extra sacks behind his coverage (+0.06 a game) and his run stops (his tackles +0.22 a game, runs' EPA -0.12), which real charting doesn't count.
+
+Leagues (`AFM_RECDIAG=1 match_check <level> <games> 1`, NFL 4,000, FBS 2,000, high school 1,000, before and after):
+
+| | before | this lane | real |
+|---|---|---|---|
+| NFL points a team game | 25.77 | 25.61 | 22.51 |
+| NFL pass yards | 223.9 | 222.1 | 218.6 |
+| NFL completion | 64.7% | 64.6% | 64.5% |
+| NFL interceptions | 0.711 | 0.714 | 0.756 |
+| NFL wide receivers' separation | 3.77 | 3.78 | 2.88 |
+| FBS points | 25.06 | 25.10 | 26.97 (cfbfastR) |
+| FBS pass yards | 211.4 | 209.0 | |
+| FBS interceptions | 0.657 | 0.682 | |
+| High school points | 22.40 | 22.61 | 25.9 (MaxPreps) |
+| High school pass yards | 118.4 | 119.1 | |
+
+**What is left.** The faster corner's defense still calls two-high less (-0.47 calls a game for 0.2 s, the shell lean at real's size, `SHELL_FEAR`), and in the engine its two-high shells give up more than its single-high ones, since the league plays too much two-high ("The two-high lean, sized on real" in `docs/trials/corner-speed-trace.md`). Sizes proposed, not confirmed.
+
+## Getting out of the pocket (the escape lane, 2026-12-21)
+
+The ask: `GAPS.md`'s "Few passers get out of the pocket" (high), raised again by the throwaway lane: out of the pocket the NFL test league threw it away 0.09 times a team game (real 0.83), because few passers ever got there. Trace the cause and size the escapes, scrambles and rollouts against real. Measured with `match_check <level> <games> <seed>` and `AFM_GAPS=1` on main 616bd4c and on the lane, against nflverse's 2023-25 regular seasons with FTN's charting and Next Gen Stats' pressure (60,543 dropbacks). Every size is proposed, not confirmed.
+
+**The real shape** (FTN 2023-25; screens and RPOs apart): a passer is out of the pocket on 18.8% of dropbacks, 10.7% pressured (36% of the pressured dropbacks) and 8.1% not. Play action is out on 32.8% of its dropbacks (7.2% of all of them; 37.5% under center, 26.6% from the gun), a dropback with no fake on 15.9%. Out of the pocket he runs on 25.6% of them, is sacked on 8.7% and throws it away on 17.5% of his throws; with no pressure 34% of them are runs, with pressure 19.5%.
+
+**What was wrong** (a scratch trace of each pressured dropback's pocket, how it ended and why it didn't break out):
+- **The way out came last.** Under the rush he weighed the step up and the slide first and looked for a way out only once neither bought him time (`pocket_move`), and by then the rush had shut it: 60% of the sacks in the pocket under pressure had come to that point, and on 43% of them both sides were shut (a free man near, 42%, or no time to get outside the box, 47%). He was out of the pocket on 4.5% of dropbacks, 3.4% pressured (real 10.7%).
+- **The boot was a rare call.** It is one concept among the play-action calls and drew 6.5% of them (1.6% of dropbacks), where about a fifth of real play action is a boot or a naked roll ((0.328 - 0.159) / (1 - 0.159), play action's out-of-pocket share over a straight drop's).
+- **Open grass ended the escape at once.** Out of the pocket, open grass in front of him made him run three times as readily from the moment he broke out (`run_on`, `RUN_READY`), while his eyes were downfield in the burst and no man had come open on the drill. With the way out weighed earlier, 86% to 94% of his runs out of the pocket began within a second of the break-out, and he ran on 52% of his dropbacks out there (real 25.6%).
+
+**What changed** (`game/scrimmage.rs`, `pocket_move`, `quarterback`; `game/calling.rs`, `concept_weights`, `BOOT_CALL`):
+- He takes the way out when it leaves him more time to spare than the move in the pocket would, as well as when no move buys him any. The way out is the one he had (a side with no free man near where he gets outside the box 0.3 s before the rush, `ESCAPE_MIN`); 0.1 s and -0.1 s there moved the share out of the pocket by under half a point, so it stays. Not once his throw is under way.
+- Open grass counts for the run once the break-out's 0.6 s burst is done (`bursting`).
+- The boot's weight among the play-action calls is 3.5 times what it was (`BOOT_CALL`; the gun's half stays): it draws 19% of the NFL test league's play action.
+- `match_check` prints play action's and the straight drop's share out of the pocket against FTN's.
+
+**Results** (main 616bd4c, then the lane; real NFL 2023-25 unless marked):
+
+| | NFL seed 3, 2,000 games | NFL seed 1, 2,976 | real |
+|---|---|---|---|
+| out of the pocket, of dropbacks | 4.5%, 10.6% | 4.7%, 10.2% | 18.8% |
+| pressured and out of it | 3.4%, 7.7% | 3.5%, 7.6% | 10.7% |
+| pressured in the pocket | 20.9%, 18.2% | 20.5%, 17.9% | 19.3% |
+| pressured in the pocket, sacked | 30.5%, 33.0% | 30.4%, 32.7% | 25.7% |
+| play action out of the pocket | not read, 25.9% | not read, 25.3% | 32.8% |
+| no play action out of the pocket | not read, 7.6% | not read, 7.4% | 15.9% |
+| boots, of play action | 6.5%, 19.3% | 5.9%, 18.0% | about 20% |
+| out of the pocket: sacked, scrambled | 2.8%, 54.8%; 2.7%, 26.6% | 2.2%, 59.0%; 2.5%, 30.3% | 8.7%, 25.6% |
+| out of the pocket, EPA a dropback | 0.216, 0.284 | 0.287, 0.331 | 0.016 |
+| scrambles a team game | 0.90, 1.02 | 1.02, 1.13 | 1.95 |
+| throwaways a team game, in the pocket, out of it | 0.58, 0.09; 0.65, 0.25 | 0.59, 0.10; 0.67, 0.23 | 0.55, 0.83 |
+| sacks a team game | 2.31, 2.26 | 2.30, 2.23 | 2.41 |
+| sacks a pressure (the book's) | 0.262, 0.236 | 0.259, 0.235 | 0.283 (PFR) |
+| interceptions a team game | 0.690, 0.626 | 0.727, 0.685 | 0.756 |
+| yards an attempt | 7.67, 7.68 | 7.40, 7.42 | 7.05 |
+| points a team game | 26.09, 25.93 | 25.34, 25.72 | 22.51 |
+
+The other levels (2,000 games, seed 1; main, then the lane): FBS out of the pocket 4.8% to 9.8% of dropbacks, scrambling on 59% to 32% of them, scrambles 0.98 to 1.08 a team game (real about 2.7, no college charting), sacks 2.21 to 2.04 (cfbfastR 2.00) and points 25.78 to 25.90 (26.97); high school out of the pocket 5.4% to 9.9%, scrambling on 50% to 30% of them, scrambles 0.63 to 0.69, sacks 2.01 to 1.84 and points 23.16 to 23.10 (MaxPreps 25.9). The band test passes (NFL 26.61 points, CPOE +1.2; FBS 26.94, +1.0).
+
+**What is left.**
+- **The clean pocket left when the coverage holds.** Out of the pocket with no pressure is 8.1% of real dropbacks, a third of them runs, and the lane's passers get there on about 3% (most of them boots): he throws by a median 2.3 s (real 2.5) and after 3.94 s on 1.6% of dropbacks (9.6%), so in a clean pocket he seldom runs out of time to throw. It is why the scrambles are still half of real while the share of runs out of the pocket is real, and why the straight drop is out of the pocket half as often as real.
+- **The drill is too kind.** Out of the pocket he is sacked 2.5% to 2.7% of the time (real 8.7%; 3.7% pressured, real 15.2%) and gains 0.28 to 0.33 expected points a dropback (real 0.02). With twice the dropbacks out there, that is part of why sacks a pressure fall (0.262 to 0.236), and the pressured passer left in the pocket is sacked more (33%, real 25.7%): the ones who stay are the ones with no way out.
+- Throwaways in the pocket rise a little over real (0.65 to 0.67, real 0.55) and out of it stay a third of real (0.25, real 0.83).
+
+**What else it touches.** The same passer and the same calls run at every level and in every league, so passers' scrambles, sacks and throwaways, rushers' sack lines, the boot's share of the calls and the value tables (measured again on their next nightly run) all move a little with it.
+
+## Ball speed by Arm Strength, on the real map (2026-12-21)
+
+The ball's speed out of the passer's hand rose only 0.13 yards a second an Arm Strength point (16.5 + 0.13 × Arm). That is 6.6 mph across 54 to 79, where the real step from an elite high school senior (43.4 mph) to the NFL passer (54.3 mph) is 11 (`docs/research/throw-speed.md`). The NFL end was right and every arm below it threw too fast: a typical high school starter's 44 mph, about 7 mph over the map.
+
+Now the ball's speed is the research map read backwards: (43.4 + (Arm - 54) / 2.3) mph, 0.213 yards a second a point (`game/scrimmage.rs`, `ball_speed`; the window's flight and the Hail Mary both read it). The test leagues' typical starters throw 36.8 mph in high school (was 44.0), 47.1 in FBS (50.3) and 57.7 in the NFL (56.9). A slower ball spends longer in the air, so the defender closes more of the window and the passer takes shorter, surer throws.
+
+Measured with `match_check` on 4,000 games a level, seed 7, old and new on the same games over main 616bd4c (before the sacks through a block lane below) (each level against its own real; high school against MaxPreps' 2026 team lines):
+
+| level | points (real) | completion (real) | yards an attempt (real) | picks a game (real) | sacks a game (real) |
+|---|---|---|---|---|---|
+| NFL | 25.78 to 25.80 (22.51) | 65.6% to 65.8% (64.5%) | 7.58 to 7.57 (7.05) | 0.64 to 0.63 (0.76) | 2.35 to 2.36 (2.41) |
+| FBS | 26.53 to 25.68 (26.97) | 61.5% to 62.2% (60.6%) | 7.71 to 7.57 (7.29) | 0.55 to 0.58 (0.80) | 2.17 to 2.26 (2.00) |
+| FCS | 27.20 to 26.23 (26.27) | 60.9% to 62.0% (59.4%) | 7.64 to 7.48 (7.04) | 0.50 to 0.55 (0.83) | 2.20 to 2.31 (1.83) |
+| small college | 27.42 to 26.08 (26.43) | 60.7% to 61.9% | 7.58 to 7.33 | 0.50 to 0.55 | 2.24 to 2.44 |
+| high school | 23.78 to 22.42 (26.39) | 58.0% to 59.6% (56.3%) | 7.19 to 6.73 (7.85) | 0.32 to 0.41 | 2.04 to 2.27 (1.08) |
+
+- The NFL plays as before: its passers sat where the old line and the map cross.
+- FCS and the small colleges score at real now; FBS a point under it. Yards an attempt and picks move toward real at every college level; completions and sacks move a little away (shorter throws, a passer who holds it a few hundredths longer: time to throw 2.46 to 2.48 at FBS, 2.53 to 2.58 in high school).
+- High school passing falls further under real (7.19 to 6.73 yards a pass, MaxPreps 7.85; 1.12 touchdown passes a team game, 1.28 before). The old fast ball had been hiding part of that gap. The rest is not the ball: high school completes more than real (59.6% against 56.3%) on throws shorter than real, and its runs and points a play were short before this lane too ("High school points a play" above). Not re-masked here.
+- The match engine test bands (`tests/match_engine.rs`, NFL 160 games seed 3 and FBS 160 seed 5) stay inside on the new ball: NFL 26.2 points, 64.6%, CPOE -0.4, 7.81 a throw; FBS 24.7, 61.3%, CPOE +1.1, 7.52.
+- A strong arm is worth more than before at every level, since 10 points are now 2.1 yards a second, not 1.3. The value tables measure it again on their next night.
+
+## Sacks through a block (the top rushers' sack seasons, 2026-12-20)
+
+On main the NFL test league's best sack season a year was 37.6 (real 19.4) and the 10th best 19.0 (12.0), with 8.7 men a year at 20 or more (real 0.2) and a team's sack leader holding 37% of its sacks (real 25%). The league's total sat at real (2.41 a team game), but edges had 1.55 (ends and edges listed as linebackers 1.27) and everyone else less than real. Measured on `match_check nfl 2720 1` with `AFM_DEFENDERS=17` and `AFM_BLITZ=1`, and a scratch trace of every sack (who, his body, free or still on his block, his move, how near the passer he was against his reach); sizes proposed, not confirmed.
+
+**The cause.** A rusher still on his block can drag the passer down once he is past the blocker's shoulder (w above 0.45 of the rep's way to the shed), and he did it with all of a free man's reach: 1.2 yards, his finish and an edge's long-armed stab, whatever the rep. That mattered little while a won rep went at the passer at the pocket's give from 4 yards away: on 2026-11-25 12% of edges' sacks came through a block. The race up the arc (lane D1, 2026-12-10) carries a winning pair to a landmark just behind the passer's shoulder, so the same reach now reached him on most won reps: 39% of edges' sacks came through a block, 48% of the 15 best rushers' and 64% of edges over 295 lb, half of those only on the stab (read by his weight up to three times). The best rushers win the most reps, so the excess went to them. Taking the stab away alone moved the best season a year only to 30.2, and a flatter rep curve for the pass rush (`BLOCK_BEND` 12) moved the bottom of the ladder little: the reach was the cause.
+
+**The fix** (`game/scrimmage.rs`, `sack_check`, `THROUGH_W`, `through_reach`). A man through his block reaches only as far as he has won it: nothing at the shoulder (w 0.45), all of his reach at the shed (w 1), in a straight line between, the blocker's hands still on him taking the rest. 11% of edges' sacks now come through a block. A square root (more reach early in the win) gave 17% and nearly the same ladder.
+
+**Results** (NFL test league, 2,720 games on seed 1, ten seasons of 17 games with the same men and nobody hurt; FBS and high school test leagues 3,000 games, seasons of 13, 32 teams, so their nth best is among 32 teams, not FBS's 134):
+
+| | main | this lane | real |
+|---|---|---|---|
+| NFL sacks: the nth best a year (1, 2, 3, 5, 10) | 37.6, 30.3, 27.5, 24.1, 19.0 | 26.9, 23.3, 20.9, 17.2, 14.1 | 19.4, 16.5, 15.8, 14.5, 12.0 |
+| NFL sacks: the nth best a year (25, 50, 100, 200) | 12.7, 7.8, 4.0, 1.2 | 9.8, 6.6, 3.4, 1.1 | 9.0, 6.6, 4.2, 2.0 |
+| NFL men a year with 10, 12, 15, 20 sacks | 37.0, 28.1, 17.9, 8.7 | 25.0, 16.3, 8.3, 2.8 | 19.2, 9.8, 3.8, 0.2 |
+| NFL a team's sack leader: share, count | 0.371, 15.0 | 0.346, 11.4 | 0.253, 10.3 |
+| NFL sacks a team game: edges, tackles, linebackers | 1.55, 0.48, 0.28 | 1.17, 0.45, 0.25 | 1.27, 0.52, 0.36 |
+| NFL sacks a team game, all | 2.41 | 1.97 | 2.41 |
+| NFL sacked: four-man rushes, five, blitzes | 5.4%, 9.6%, 11.7% | 4.2%, 8.1%, 10.3% | 6.0%, 8.1%, 8.3% |
+| NFL points a team game | 25.06 | 25.71 | 22.51 |
+| FBS sacks: the best, 2nd, 3rd, 5th, 10th a year | 22.2, 19.3, 17.9, 14.7, 11.9 | 19.3, 16.2, 14.2, 12.6, 10.3 | (FBS's 134 teams) 15.8, 15.5, 14.2, 12.2, 10.8 |
+| FBS sacks a team game; points | 2.30; 25.62 | 2.06; 25.79 | 2.09 (ESPN's boxes), 2.00 (cfbfastR); 27.0 |
+| High school sacks: the best a year; a team game; points | 24.9; 2.07; 22.88 | 19.9; 1.89; 23.15 | 25.9 points (MaxPreps) |
+
+Over main with the throwaway lane (PR 1271, which reads the sack coming and throws it away), on the same games: NFL sacks the nth best a year 25.1, 21.6, 20.0, 17.2, 13.7 (1, 2, 3, 5, 10) and 9.4, 6.0, 3.2, 1.0 (25, 50, 100, 200); men a year with 10, 12, 15, 20 sacks 22.4, 13.7, 7.7, 2.4; a team's sack leader 0.341, 10.8; sacks a team game 1.89 (line 1.55, linebackers 0.27, backs 0.07); points 25.70. FBS sacks a team game 1.99, the best a year 17.4 and the 10th 10.2; points 25.78.
+
+The freak check (`freak_check 10 86-89`, four NFL test leagues of ten seasons with a 6-0, 240 lb edge of top Strength, Agility and Finesse Rush): edges' sacks a defense snap 1.27% to 0.96% (real 0.94%), the top 1% of edge sack seasons 34.0 to 27.0 (real 17.5) and the median 6.5 to 5.0 (4.0), seasons of 20 or more 99 to 44 a 1,000 (real 2). The freak still rushes with the best: his best season in the top 0.1% to 5.0% of edge seasons in every league (0.1% to 6.3% on main). Nothing is capped.
+
+**What is left.** The top of the NFL ladder is still over real (26.9 against 19.4 for the best season a year), while edges' sacks a team game are now a little under real: what is left there is the spread between men, not the reach (`GAPS.md`, "The best NFL sack seasons run over real"). The league's sacks are now under real at the NFL (1.97 a team game, 1.89 with the throwaways; the excess through a block had filled the gap), and what is missing is everyone else's: tackles, linebackers' and backs' blitzes that get home (linebackers sacked 2.8 times a 100 rushes, real 5.0 a 100 blitzes) and the late sack of a passer who holds the ball (four-man rushes have the ball out at 2.39 s, real 2.75; `GAPS.md`, "NFL sacks", "The four-man rush", "Sacks and tackles for loss a team game are short"). The world's NFL clubs have slower passers than the test league's and took more sacks on main, so read them at the next world measure. FBS is now at real.
+
+**What else it touches.** Every level and league, every game the world plays: passers' sack lines, the edges' and tackles' sack ladders and awards that read them, linemen's sacks allowed, and the strip sacks that come with sacks. The value tables are measured again by the nightly check; the call table, the roster lean's weights and the fit scores are not rebuilt.
+
+## Who the coordinator sends, and where the missing sacks are (the inside rushers and blitzers, 2026-12-21)
+
+After the sacks through a block lane the NFL test league took 1.91 sacks a team game (real 2.41). Read by where a man lines up (PFF's position, which is how the engine's EDGE and DT go: a 3-4 end is interior, a 3-4 outside linebacker an edge; Pro Football Reference's advanced defense 2018-24, `data/real-world/blitz.json`, `by_pff_position`, from `tools/research/blitz_pff.py`), edges had 1.13 (real 1.24), interior men 0.44 (0.68), off-ball linebackers 0.23 (0.29), corners 0.03 (0.07) and safeties 0.03 (0.12). Measured on `match_check nfl 2720 1` with `AFM_DEFENDERS=17` and `AFM_BLITZ=1`, and a scratch trace of every dropback (each rusher, whether a blocker was set on him, whether the passer knew him as his hot, where he was when the ball came out, and every sack with its time); sizes proposed, not confirmed.
+
+**Who is sent.** Linebackers rushed 8.77 times a team game (real 6.50 blitzes), safeties 1.09 (3.12) and corners 1.00 (1.40): the total behind the line was real (10.9 against 11.0), the mix was not. The coordinator's blitz calls weighed a linebacker blitz 4 to a back blitz 2, the double-A and simulated pressure sent only linebackers, and the back sent was the nickel about three times in four. Now a linebacker blitz weighs 2.5 and a back blitz 3.5 (`calling.rs`, `BLITZ_LB`, `BLITZ_DB`; the five-man and six-man shares unchanged, 21.7% and 5.1%), simulated pressure sends a back on half of them (the creeper off the nickel or a safety, `scrimmage.rs`, `SIM_DB`) and the strong safety goes at 1.2 times the nickel's weight (`SS_BLITZ`, 0.35 before). Linebackers now rush 6.34 times a team game, safeties 3.20 and corners 1.36.
+
+| NFL test league, a team game (seed 1, 2,720 games) | before | this lane | real |
+|---|---|---|---|
+| rushes: linebackers, safeties, corners | 8.77, 1.09, 1.00 | 6.34, 3.20, 1.36 | 6.50, 3.12, 1.40 (blitzes) |
+| sacks: edges, interior, linebackers, corners, safeties | 1.13, 0.44, 0.23, 0.03, 0.03 | 1.12, 0.43, 0.20, 0.04, 0.07 | 1.24, 0.68, 0.29, 0.07, 0.12 |
+| sacks a 100 rushes: linebackers, corners, safeties | 2.63, 2.72, 2.42 | 3.11, 2.85, 2.12 | 4.41, 4.62, 3.88 (a 100 blitzes) |
+| sacks, all | 1.91 | 1.93 | 2.41 |
+| points | 25.12 | 25.53 | 22.51 |
+
+On seed 3 (2,000 games) sacks went 1.91 to 1.87 and points 25.62 to 25.80; FBS (3,000 games, seed 1) sacks 2.00 to 2.01 and points 25.56 to 25.25; high school sacks 1.83 to 1.88 and points 23.04 to 22.95. The best sack season a year stays 25.5 (real 19.4) and the 10th 13.9 (12.0). The match engine band test passes. A back blitz gives up more than a linebacker blitz on the test league (7.78 yards an attempt against 7.18), so the points rise a little on seed 1.
+
+**Where the rest are: the late sack.** Every group gets home less often a rush than real, by a like share (linebackers 0.7, safeties 0.55, corners 0.6, interior men about 0.75, edges about 0.9 of real), and the trace says why: the engine's sacks come early. Half of them come inside 2.5 s and 9.5% after 3.5 s, at 2.53 s on average, where Next Gen Stats puts the NFL's average time to sack above 4 s (4.52 over three weeks in 2016, its quickest edges near 3.9 s and a quick interior man at 4.3). The sack after 3.5 s needs a passer who still has the ball, and few do: 4.5% of the engine's throws come after 3.5 s against 16.3% of real dropbacks (nflverse participation 2023-24), and from the pocket at 2.0 to 2.5 s 87.5% are his first read (FTN 73.5%). Interior men and blitzers lose the most, since they get home late in real football: a guard's anchor gives late, and a blitz is picked up and wins later or the coverage holds. A free blitzer the passer knew as his hot makes a sack on 2.6% of those rushes (20% when he didn't know): the hot throw beats him, which is real. So what is left is the passing clock, coverage holding receivers long enough to make the passer wait, not the rush, and it is left in `GAPS.md` ("NFL sacks run a fifth under real"). Not built here.
+
+**Your plan's "send him".** With fewer linebacker blitzes called, your staff's plan to send a linebacker you promised blitzes kept the promise in 59% of the usage test's 200 games (the floor is 75%; `tests::usage`, `free_him_up_and_send_him_move_his_rushes`). Two causes: half of simulated pressure's creepers are backs now, and the man promised could only take a creeper's place from his own group; and the plan's lean (`flow::SEND`, a four-man call turned into his blitz) was sized when coordinators called more linebacker blitzes on their own. Now the promised man is the creeper on simulated pressure whichever group the pick came from (66% kept), and the lean is half the four-man calls, 33 in 100 before (89% kept; his blitzes 7.7% of his rushes without the plan, 35.3% with it). Only your games with that promise change: AI staffs never set a plan. Proposed, not confirmed.
+
+**What else it touches.** Every level and league's coordinator calls (the call weights are shared), the blitzers' and nickels' and safeties' pressure and sack lines and the awards that read them, a back's blitz in the Data section, the coverage behind a back blitz. The call table, the roster lean's weights and the fit scores are not rebuilt; the value tables are measured again by the nightly check.
+
 ## Debug tools
 - `cargo run --release --bin tendency_check -- nfl|fbs|fcs|small|hs [games per arm] [seed] [spread|ends|fit|orders|levels|all|drift|centers] [keys]`: the tendency proofs; `drift` shows which tendency moves the league average (a comma list of keys runs one arm with those at the spread).
 - `cargo run --release --bin match_check -- nfl|fbs|hs|cfl|arena|nfle|xfl2001|xfl|aaf|usfl1983|usfl|ufl2009|ufl [games] [seed] [pbp]`: averages against real data (the other leagues' books against their own real averages; `usfl` is the 2022 USFL); `pbp` prints the first game play by play with its whys. `AFM_ROSTERS=file.json` plays a trial's exported rosters (`python3 tools/rosters/export_rosters.py <raw dir> <out.json> [division]`, a college division (FBS by default) or NFL; the raw files must be unzipped), `AFM_DUMP=file.json` writes the synthetic teams, `AFM_AB_WORLD=<world file>` plays a world's 32 NFL clubs, or at `fbs` its FBS programs as its season played them on its own schedule (`AFM_CONF=1`: conference games; `AFM_TEAMS=<file>` keeps the teams, a world file takes a minute to read), `AFM_STARTERS=<points>` prints the teams' starters against the level's typical starter in every rating that far apart, `AFM_TYPICAL="OT,IOL;RB:Speed,weight"` moves those positions' men so their starters average him (`ALL` for every position), `AFM_FLAT="OT,IOL;RB!;STAFF;CHEM"` makes the teams alike in those parts (each group's starters at the league's mean, `!` every man there the mean, `STAFF` one team's staff for all, `STAFF7` team 7's, `CHEM` the mean chemistry; engine gaps item 25), `AFM_SEASONS=13` reads the games as seasons of that many (thousand-yard backs and receivers, the leaders, the Heisman voters' read), `AFM_DEFENDERS=13` the defenders' season lines against `data/real-world/defenders.json` (realism audit item 3: the nth best sack, tackle-for-loss and tackle season a year, the men over each mark, team leaders' shares, the top men with their rush lines, the rush and the run defense by a man's lead on the typical blocker, a team's tackles by rank, snap shares and who covers kicks; and for who makes the tackle: tackle credits by play and by how far it went, plays that end out of bounds and who is credited, credits a 100 snaps by position on runs and on dropbacks, a team game's tackles by the final margin, the kick units' men and tackles, and the defense's backs on the field by the offense's receivers and the down, by the call and by listed position, by team, with the pass rush by the call's backs, who fills each back's slot and each receiver's place, the staffs' nickel and dime habits and who is named to the corner jobs; and for the front seven's share: on designed runs by their yards and catches by the yards after them, who makes a tackle alone and who shares one by listed position, how the book writes the tackled plays, credits a 100 runs and the pairs on a shared run tackle, each with the real NFL line, and the debug counts of the candidate rules for a second man and of the front at a run's first contact), `AFM_RUNDIAG=1` adds the run diagnostic (lane SF3: who starts the tackle by his block at the hit, the line's edge against yards before contact, the backs' lasting spread; and lane SF9's read-out, whose run lengths sit beside the level's own real curve, `data/real-world/run_lengths.json`, the NFL's, FBS's or FCS's and none below, every other real column there being the NFL's and saying so), `AFM_GAPS=1` the engine gaps audit's counts (lane EG1: injuries by position, cause and body part against nflverse, the sideline and concussion checks; lane EG2: fumbles by how the ball came out, by nflverse's kinds with who came up with them, and each kind's rate by position) and the rule books and flags (lane EG5: each foul kind flagged, accepted, declined, its yards and first downs against real; safeties on the offense's foul; pass interference by air yards; ineligible downfield by call and where the lineman stood; kickoffs; free plays; throwaways and grounding; pre-snap fouls a snap by down; delays on fourth down; fouls before a kick's snap; the hard count; the defense's hit fouls by where), and `AFM_RECDIAG=1` the receivers' (lane SF4: wide receivers', tight ends' and backs' contested share, contested catch rate and drops against real, their true spreads between men, an inch of height against contested balls, separation's spread and its slope on Speed, drops' slope on Catching with the spread Catching alone gives them, and the forty's slopes of aDOT and of targets 20+ yards downfield). At `hs` it also prints the teams' lines and their kicks, returns and fumbles against MaxPreps' 2026 games, and `AFM_BUDGET=1` where a game's clock goes ("High school points a play").
@@ -5723,3 +6082,69 @@ On seed 1 the NFL goes 15.8% to 10.5% on play action and 2.86 to 2.39 sacks a te
 - `cargo run --release --bin garbage_check -- fbs|nfl|hs [games] [quality sd] [seed]`: garbage time against real play-by-play (who plays the 4th quarter by lead, run-out, 4th downs, sample why lines).
 - `cargo run --release --bin leagues_check -- <start year> <history years> [scale] [seed]`: the other leagues in a small world (college on the stand-in): every season's table, scoring against the real league, champions, rosters and Canadians, the CFL draft, the best passing lines and the coaches' seats.
 - `cargo run --release --bin play_trace -- <run|pass|N> [seed] [sweep]`: one snap traced tick by tick, or a sweep of seeds. `AFM_LEVEL=fbs|hs`, `AFM_COV=0-9`, `AFM_LOS=yards` and `AFM_BASE=1` set the level, coverage, spot and personnel; `AFM_PRESSURE=0-5` the pressure, `AFM_BF=uc|pistol|gun` the backfield and `AFM_FAKE=1` a run fake before the throw (scheme-fit item 3). The one-snap mode prints every agent; the sweep prints one line a seed (`AFM_TRACE=1` is `match_check`'s switch for the agent trace).
+
+## High school passing depth: the defender's break and a ball that reaches its spot (2026-12-21)
+
+After the ball speed lane (over main 7214c78), high school passers threw 6.61 yards a pass (MaxPreps 7.85) and completed 59.4% (56.3%) on the high school test league: too many throws, too short. Only 6.1% of targets went 20+ yards (FBS 9.7%, the NFL 10.8%) and go, fade and seam routes drew 2.8% of targets (FBS 5.1%). Counting each read's window against what the passer needs (a throwaway count, seed 7, 2,000 games a level): on a read 15+ yards down the field the window a high school passer saw averaged -3.43 yards (FBS -2.72, the NFL -2.14) and it was open enough for him 5.4% of the time (FBS 12.5%, the NFL 15.2%). Two causes in the window, both fixed where they start (`game/scrimmage.rs`, `window`):
+
+- **The defender's break, read as an NFL man's.** A typical or poorer passer allowed every defender who sees the throw 0.3 s to break on it. That is the NFL's typical defender (0.27 to 0.29 s by `ball_read` at his Play Recognition). A defender really breaks at 0.16 + 0.004 × (100 - Play Recognition) + a tenth of luck, so high school's typical corner, safety and linebacker take 0.45 to 0.46 s and FBS's 0.35 to 0.37. The high school passer saw his windows about a yard tighter than they were. Now he allows each defender his level's typical starter's break at his position (`typical_break`); a better reader still blends in the man's own (`READ_SHARP`).
+- **A ball too slow to get there.** On the throw speed map the typical high school starter's ball is 36.8 mph, 18 yards a second. Thrown at 45 degrees with no air that carries 30 yards at most, but he may throw to a spot 42 yards from him (25 + 0.45 × Arm) and his longest throw is 52 (`longest_throw`), which real varsity passers reach. So the engine flew balls the map's speed can't carry, slowly, and every deep window closed. Now a throw `d` yards from him comes out at least at the speed that reaches it, the square root of gravity times `d` (`ball_speed`, `GRAVITY_YARDS`). Every throw the map's speed carries keeps it: only throws past 30 yards from the passer change in high school, past 49 at FBS and 74 in the NFL. The map is a combine-style best throw on a thin source (`docs/research/throw-speed.md`); this keeps it and makes it consistent with the range the engine already gives the arm. Proposed, not confirmed.
+
+Measured with `match_check` on 4,000 games a level, seed 7, over main d46b7f8 on the same games (high school against MaxPreps' 2026 team lines):
+
+| | high school | FBS | NFL |
+|---|---|---|---|
+| points a team game (real) | 22.76 to 23.19 (26.39) | 25.89 to 26.01 (26.97) | 25.87 to 25.89 (22.51) |
+| completion (real) | 59.1% to 58.3% (56.3%) | 61.3% to 61.2% (60.6%) | 65.0% to 65.1% (64.5%) |
+| yards a pass (real) | 6.65 to 6.75 (7.85) | 7.40 to 7.43 (7.29) | 7.38 to 7.38 (7.05) |
+| air yards a target | 6.42 to 7.06 | 7.73 to 7.91 | 8.35 to 8.32 |
+| targets 20+ yards, their completion | 5.8% at 29.3% to 7.1% at 29.5% | 9.4% at 31.1% to 9.7% at 31.3% | 10.6% at 40.3% to 10.6% at 40.4% |
+| sacks a dropback | 8.2% to 7.7% | 5.7% to 5.6% | 5.2% to 5.3% |
+| winners: yards a pass, completion (real) | 8.10, 64.7% to 8.15, 63.8% (9.93, 63.0%) | | |
+| losers: yards a pass, completion (real) | 5.36, 54.1% to 5.50, 53.4% (6.14, 50.8%) | | |
+
+Each fix alone in high school, over main 7214c78 (6.61 and 59.4% before): the break 6.69 yards a pass and 59.1%, the ball 6.70 and 58.8%. A ball 7 mph faster on every throw (a throwaway arm) gave 7.04 and 57.9%: the map's speed on the short and middle throws is the biggest part of what is left in the window, and it rests on the research's thin high school source.
+
+**What is left.** High school throws still come up 1.1 yards a pass short, and the short yards aren't only the passing: runs gain 4.98 a carry with sacks in (MaxPreps 5.99) and the game 0.45 points a play (0.58), while the winners score their margin by running 54 plays a game (real 46), not on 8.3 yards a play (engine 6.9). Not traced here (the stop rule): the long-play wall the college and pro runs share, a test league whose high school starters are drawn at 42 ± 4.5 overall when the player model's high school seniors run 32 to 49 and its five-stars 63, and high school defenses playing two-high zone on 51% of dropbacks (FBS 42%), since a high school coordinator reads too little to lean off his family's base mix.
+
+## Two-high shells sized on real calls (2026-12-21)
+
+The ask: the NFL test league played two-high on 47% of dropbacks (real about 41%), and its two-high shells gave up more than its single-high ones, where real two-high gives up a little less and far fewer explosives. Real numbers are in `data/real-world/shells.json` (`scripts/shells_real.py`: nflverse play-by-play with participation's FTN coverage, 2022-25 regular seasons, 75,618 dropbacks charted one-high or two-high). `match_check` prints the shells by situation against it, and `AFM_SHELL=1` the throws behind them.
+
+**The real shape.** Two-high (Cover 2, 4, 6, 2-man) on 41.5% of those dropbacks: 39.9% in the middle downs, 47.7% on second or later and 8 or more to go, 24.9% with 2 or less. A dropback against two-high gains 6.27 yards at 0.036 EPA, against one-high 6.49 at 0.056; 20+ gains 7.1% and 9.2%; sacks 5.0% each. Against two-high the passer throws shorter (7.07 air yards, one-high 8.20), deep less (10.1% of throws 20+ in the air, 12.5%) and completes more (68.2%, 62.4%).
+
+**Cause 1, the call** (`game/calling.rs`, `shell_mix`). The four coordinators' families were guessed weights (Cover 3, quarters, man pressure, Cover 2, each a quarter of the test league), and they called Cover 2 and Tampa 2 on 24.5% of dropbacks (real Cover 2, Tampa 2 charted with it, 19.1%) and Cover 3 and Cover 3 match on 18.2% (real 24.6%). The situation's leans are about real's size (second and 8+ against the middle downs: odds × 1.5, real 1.37; 2 or less × 0.55, real 0.50), so the base was the cause. Each family's Cover 3 and Cover 3 match are now × 1.45, Cover 6 × 1.29, Cover 2, Tampa 2 and 2-man × 0.73, so every family keeps its lean and the league's mix is real's. Cover 0 stays at 7.0% (real 4.1%): its red zone and short-yardage leans were sized on it.
+
+**Results** (`AFM_SHELL=1 match_check <level> <games> 1`, NFL 4,000, FBS 2,000, high school 1,000, main b5dabcb and after):
+
+| | main | this lane | real (NFL) |
+|---|---|---|---|
+| NFL two-high, all dropbacks | 47.1% | 40.2% | 41.5% |
+| NFL middle downs / 2nd and 8+ / 2 or less | 45.0 / 56.9 / 26.8% | 38.3 / 49.0 / 22.8% | 39.9 / 47.7 / 24.9% |
+| NFL man share | 41.9% | 39.3% | 36.2% |
+| NFL EPA a dropback, two-high / one-high | +0.098 / +0.085 | +0.108 / +0.102 | +0.036 / +0.056 |
+| NFL yards a dropback, two / one | 6.52 / 5.93 | 6.53 / 6.09 | 6.27 / 6.49 |
+| NFL 20+ gains a dropback, two / one | 7.9% / 7.3% | 7.7% / 7.3% | 7.1% / 9.2% |
+| NFL points a team game | 25.61 | 25.94 | 22.51 |
+| NFL pass yards | 222.1 | 225.0 | 218.6 |
+| NFL completion | 64.6% | 64.8% | 64.5% |
+| FBS two-high | 45.8% | 38.8% | |
+| FBS points | 25.10 | 25.26 | 26.97 (cfbfastR) |
+| High school two-high | 49.9% | 44.4% | |
+| High school points | 22.61 | 22.44 | 25.9 (MaxPreps) |
+
+The league's mix is real's, and per dropback the two shells are now about even (+0.006 EPA apart, real -0.020). The points rose 0.33 a game because the engine's Cover 3 is its leakiest coverage (+0.20 EPA a dropback, real +0.10), and it is called more.
+
+**Cause 2, how the shells play, traced and not fixed.** The explosives still run the wrong way, from two places:
+- **Against Cover 2 and Tampa 2 the passer throws deep 1.6 times real's share** (16% of throws 20+ in the air, real 9.2%; air 9.7 yards, real 6.2), and the deep ball is open: 3.6 yards from the nearest man at the catch, the most of any coverage (Cover 3 2.1, Cover 4 2.2). At the throw the nearest deep man is 9.6 yards to the side of the aim point (Cover 3 5.6). On deep balls toward the sideline (the aim 0 to 6 yards in) he stands 15 yards in from the sideline, 13.5 yards off: with two verticals in his half the half safety splits them (`0.6 × their mean + 0.4 × the deepest`), and the inside one is the deepest early. One try, a half safety playing a lone vertical over the top from the inside (2 yards, in place of 0.65 of the way from his spot), moved nothing (16.2% deep), since the open ball comes off two verticals, not one; taken out. Their catch rate on those balls is real's (39.7%, real 37.6%): it is the volume.
+- **Against man (Cover 1, 2-man) the passer rarely throws deep and lives in the flat**: go, fade and seam 6.0% of Cover 1's targets (real 13.1%) and the flat, quick out and swing 38.2% (22.7%) at 73% caught, so one-high's 20+ gains are 7.3% of dropbacks (real 9.2%) and Cover 1 completes 66% (real 58%).
+
+Sizes proposed, not confirmed.
+
+**Cover 2's deep ball, traced again (2026-12-22, not fixed).** `AFM_SHELL=1 match_check nfl 4000 1` now also prints each coverage as FTN charts it (Tampa 2 with Cover 2, Cover 3 match with Cover 3, Cover 1 robber with Cover 1) beside `shells.json`'s `by_coverage`: throws a dropback, catch, air yards, throws 20+ in the air, the separation on those, 20+ gains a dropback and EPA. On main 1353610 Cover 2 throws 15.4% of its throws 20+ in the air (real 9.2%) at 9.41 air yards (6.23) and 63.5% caught (71.3%), and those deep balls come down 3.27 yards from the nearest defender (Cover 3 1.85, Cover 4 1.86, Cover 6 2.50). Traced at the throw on Cover 2's balls aimed 20+ yards from the passer: half go to within 12 yards of the sideline; at the throw (2.5 s) the receiver is 13.8 yards deep and 8.4 from the sideline and the half safety 19.7 deep and 15.4 from it, and the routes are the corner (24%), the dig (19%), the go (15%), the seam (13%), the out and the post (10% each) and the fade (5%). Against Cover 2 the corner route takes 6.3% of the targets (real 3.2%) and the hitch, curl and sit 16.6% at 64% caught (22.2% at 78%).
+
+Two defender-side tries, each a real coaching rule, moved nothing and were taken out:
+- The cloud corner reads #2: with his flat empty and #2 or #3 vertical he sinks to 14 yards under the widest vertical, giving up the hitch. Deep throws 15.4%, separation on them 3.26.
+- The half safety plays "as deep as the deepest, as wide as the widest": his width from the widest man still going deep, 2 yards inside him, not from the deepest route, which pulled him inside on a #2 who stems deep and breaks in. Deep throws 15.7%, separation 3.32. Both together 15.4%, 3.31.
+
+With the previous lane's lone-vertical try, three changes to where the deep and cloud defenders stand left the volume and the deep ball's separation where they were, so the cause is on the passer's side. Two leads, neither built: the engine's passer throws deeper against two-high than one-high (8.96 air yards against 7.72; real 7.07 against 8.20), so he doesn't take what a two-deep shell gives underneath; and a deep ball's separation stays at 3.3 yards whatever the defense does, which points at where he puts the ball (his lead on a sideline route, the aim clamped 1.5 yards from the sideline) more than at who covers it.

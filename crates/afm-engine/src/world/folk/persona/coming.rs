@@ -166,7 +166,12 @@ pub fn comes(w: &World) -> Vec<Approach> {
     // his decision is near and the race is close, as his family's calls
     // (`reach::calls_open`, `reach::urgent`; Cain, 2026-12-05).
     if let Team::College(prog) = team {
-        for (i, p) in w.people.iter().enumerate() {
+        let rows = w.people_where(|r| {
+            r.stage == crate::world::Stage::HighSchool
+                && r.has(crate::world::scan::Row::HAS_OFFERS)
+                && r.commit == crate::world::scan::Row::NONE
+        });
+        for (i, p) in rows {
             if !matches!(p.stage, crate::world::Stage::HighSchool)
                 || !p.cal.offers.contains(&prog)
                 || p.cal.commit.is_some()
@@ -407,6 +412,7 @@ fn file(w: &mut World, a: &Approach) -> Option<u32> {
     };
     s.a = a.about as u64;
     s.stops = true;
+    s.his_ask = true;
     s.who = vec![Who::Player(a.about)];
     Some(scene::add(w, s))
 }

@@ -124,7 +124,7 @@ What an inch, 10 pounds or 0.1 s of forty is worth, points a game at the NFL. Th
 | --- | --- | --- | --- |
 | A quarterback 0.1 s faster | +0.08 | +0.03 | scrambles +0.25, sacks -0.22; designed runs not split by speed |
 | A back 0.1 s faster | +0.43 | +0.10 | 0.13 yards a carry over expected (+0.18 at a designed run's yard) |
-| A corner 0.1 s faster | +0.47 | +0.01 | yards a target about the same; the throws a faster corner takes away are not charted |
+| A corner 0.1 s faster | +0.47 | -0.02 | yards a dropback he is on the field +0.014 (95% -0.024 to +0.051), so at most +0.04 a game counting the throws he takes away; targets a dropback +0.0025 |
 | A back 10 lb heavier | -0.06 | -0.05 | +0.06 yards a carry after contact, -0.12 before it |
 | A slot receiver 10 lb heavier | -0.15 | -0.01 | yards after the catch about the same |
 | A corner 10 lb heavier | -0.13 | -0.01 | yards a target about the same, fewer missed tackles |
@@ -136,7 +136,7 @@ What an inch, 10 pounds or 0.1 s of forty is worth, points a game at the NFL. Th
 | An X receiver's arms an inch longer | +0.15 | -0.00 | the same |
 | A corner's arms an inch longer | +0.05 | +0.03 | more breakups |
 
-Read again 2026-12-20 on the tables measured 2026-12-14 (before the pass rush lane, `docs/match-engine.md`, "Weight in the pass rush"); the corner's speed row is new.
+Read again 2026-12-20 on the tables measured 2026-12-14 (before the pass rush lane, `docs/match-engine.md`, "Weight in the pass rush"); the corner's speed row is new. The corner's speed row's real side was read again the same day by every dropback a corner is on the field, so the throws a faster corner takes away count (`data/real-world/cb_speed.json`): a faster corner is not thrown at less and gives up no fewer yards a dropback, at most 0.04 a game for 0.1 s. The engine's +0.47 is from before the travelling corner was fixed; on the same twin games it fell to about 0.32 (`docs/trials/corner-speed-trace.md`), and the nightly measure reads it again.
 
 ### Weight like for like
 
@@ -153,7 +153,7 @@ The weight rows above don't compare the same men. The engine's row moves a man's
 
 What it says:
 
-1. **Weight, like for like.** Compared on the same men, a corner's 10 pounds cost 0.08 a game (0.13 with his ratings held; real 0.01), a slot receiver's 0.07 (0.15; real 0.01), and a back's are at real. What is left at the corner and the slot is speed, not weight: with his forty held a heavier corner costs nothing in the engine (`docs/trials/weight-lane-trace.md`), so the 0.08 is the 0.021 s real heavier corners do lose, at the engine's price for a corner's forty, 0.47 a game for 0.1 s where real charting shows 0.01 (a floor, since the throws a faster corner takes away are not charted). The Mike, the tackle and the edge cost more like for like, since real heavier men there are slower than the twin: the Mike's cost is his job placement (the heavy Mike lane), and the tackle's and the edge's rows are from tables measured before the pass rush lane, so they are read again once the nightly measures them.
+1. **Weight, like for like.** Compared on the same men, a corner's 10 pounds cost 0.08 a game (0.13 with his ratings held; real 0.01), a slot receiver's 0.07 (0.15; real 0.01), and a back's are at real. What is left at the corner and the slot is speed, not weight: with his forty held a heavier corner costs nothing in the engine (`docs/trials/weight-lane-trace.md`), so the 0.08 is the 0.021 s real heavier corners do lose, at the engine's price for a corner's forty, 0.47 a game for 0.1 s (about 0.32 since the travelling corner was fixed) where real play shows at most 0.04, the throws a faster corner takes away counted (`docs/trials/corner-speed-trace.md`). The Mike, the tackle and the edge cost more like for like, since real heavier men there are slower than the twin: the Mike's cost is his job placement (the heavy Mike lane), and the tackle's and the edge's rows are from tables measured before the pass rush lane, so they are read again once the nightly measures them.
 2. **A back's speed pays two to four times real.** 0.1 s of forty is worth 0.40 a game to an NFL back in the engine (FBS 0.35) and 0.10 to 0.18 in real play.
 3. **A quarterback's speed costs a little where real play is about even.** The scrambles a faster real passer adds about pay for the sacks he takes, and designed runs come on top. The engine charges 0.06 a game for 0.1 s at the NFL and 0.18 at FBS.
 4. **Size pays where real play shows nothing.** An inch on a quarterback is worth 0.07 a game in the engine, an inch of arm on a receiver 0.11 to 0.16. Real taller passers and longer-armed receivers do no better.
@@ -185,7 +185,7 @@ Items 7 to 11 were one entry before (VM1's re-read of the skills every price rea
 
 - **Linemen's blocking man by man.** No free file charts pass blocking or run blocking by man (PFF's grades are not free and can't be reached from the cloud).
 - **The jam, run fits and communication.** Not charted in any free file.
-- **Throws a good corner takes away.** Real coverage counts only the balls thrown at a man.
+- **Throws a good corner takes away.** Real coverage counts only the balls thrown at a man. For a corner's speed this is now read through every dropback he is on the field (nflverse participation, `cb_speed.json`); for his coverage ratings there is still no free read.
 - **College and high school.** No free per-man charting below the NFL.
 - **Hand size** is never read by the engine (already in `GAPS.md`), so there is nothing to compare.
 

@@ -8,6 +8,406 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1153 (22 Dec, shipped): say his one number on the hiring talks' summary (PR #1332), close up receivers against short zone (PR #1323), judge a prove-it year on the program's bar (PR #1334), and 4 more
+**TLDR:** 7 changes ship together. A coach's page now shows the same asking number he names in the talk, including what moving his family costs him. Zone defenses now cover the short game the way real ones do, so quick hitches and outs against Cover 3 and quarters are no longer free yards. Plus 5 more below.
+- Say his one number on the hiring talks' summary (PR #1332): A coach's page now shows the same asking number he names in the talk, including what moving his family costs him.
+- The hiring summary no longer shows a lower number than he says across the table. (PR #1332)
+- Once he has named a salary, the summary says he'd come for that. (PR #1332)
+- Close up receivers against short zone (PR #1323): Zone defenses now cover the short game the way real ones do, so quick hitches and outs against Cover 3 and quarters are no longer free yards.
+- The curl-flat defender lines up off the outside receiver instead of a fixed spot from the ball. (PR #1323)
+- Corners in deep zones read a quick drop and sit on the short throws in front of them. (PR #1323)
+- Short completions against zone come with a defender closer to the catch, as on real tape. (PR #1323)
+- Judge a prove-it year on the program's bar (PR #1334): A head coach on a prove-it year is now judged by what his program expects, not by his record alone.
+- A 7-5 can end a prove-it year at a program that expects the playoff, and clear one at a program used to losing. (PR #1334)
+- The same read decides whether an expiring deal is renewed. (PR #1334)
+- Game plan: show an empty coordinator seat as open, not as a call you made (PR #1329): The game plan page now shows an empty coordinator seat as an open seat, and says you call that side until you hire one, instead of claiming you chose to call both sides.
+- An empty offensive or defensive coordinator seat shows as its own entry on the game plan's identity page. (PR #1329)
+- The page no longer says "You call both sides" when you set your calls to none. (PR #1329)
+- Let a meeting set for a later day be moved up to today (PR #1301): When a player asks for a word later in the week, you can now call him in today instead of waiting for his morning.
+- A meeting set for a later day shows a "Call him in today" button. (PR #1301)
+- It is the same meeting: same man, same subject, same reason he or you asked. (PR #1301)
+- Each skill against your world's own typical starter (PR #1335): A player's worth screens now compare each skill to the real starters in your world, so his strengths and weaknesses read true.
+- "What sets him apart" on the Worth tab compares each skill with the typical starter at his job in your own world. (PR #1335)
+- The note at the top of the player page lists his weakest skills against those same starters. (PR #1335)
+- Skills your staff hasn't seen count as a typical starter's in your world. (PR #1335)
+- The Attributes tab's worth word now counts his body too. (PR #1335)
+- Count a coach's titles and goodwill here once in the vote of confidence (PR #1339): Long-time head coaches who built something at their school are judged fairly: their titles and goodwill protect them once, not twice.
+- A legend who has a bad year is still far safer than a newcomer, by what he built at that school. (PR #1339)
+- A vote of confidence now goes to coaches kept by their record at that school, and their next season is the one that decides. (PR #1339)
+- A record won somewhere else no longer shields a coach at his new school. (PR #1339)
+- Look at: a coach's page while you're in talks with him for an out-of-state job. (PR #1332) your quick game against a Cover 3 team, and the separation numbers in the Data section. (PR #1323) the coaching carousel after a season where a big program's coach was on a prove-it year. (PR #1334)
+- Docs and tooling merged too, no game change: GAPS: remove the value tables' anchor entry (PR #1333); GAPS.md: a head coach is judged on his program now (PR #1337).
+
+## 0.2.1146 (22 Dec, shipped): read worth over the world's own men on both player tabs (PR #1328)
+**TLDR:** A player's worth now reads the same on the Attributes and Worth tabs, measured against the real starters and backups in your world.
+- The Attributes tab's worth is now over your level's own next man up, as the Worth tab is. (PR #1328)
+- "A typical starter" in the worth words means a typical starter in your world, not a test team. (PR #1328)
+- Each system in the Attributes tab's worth menu reads over that system's own next man up. (PR #1328)
+- Look at: a starter's Attributes and Worth tabs side by side with the truth switch on. (PR #1328)
+- Docs and tooling merged too, no game change: GAPS.md: a coach you're hiring has one number now (PR #1331); GAPS: a plan and a promise on the same words, built (PR #1330).
+
+## 0.2.1145 (22 Dec, shipped): fix main's red full tests: the truth switch's flag and the game day test (PR #1325), tell a plan apart from a promise in talks (PR #1326), give a coach you're hiring one asking number (PR #1327), and 3 more
+**TLDR:** 6 changes ship together. Fix main's red full tests: the truth switch's flag and the game day test When you tell a player how you see his future, he now hears it as your plan, not a promise you'll be held to. Plus 4 more below.
+- Fix main's red full tests: the truth switch's flag and the game day test (PR #1325): no summary in the PR
+- Tell a plan apart from a promise in talks (PR #1326): When you tell a player how you see his future, he now hears it as your plan, not a promise you'll be held to.
+- "I see you as a starter next year if you progress" is a plan he expects, not a promise on his file. (PR #1326)
+- Words like "considering", "the plan is" or "hopefully" keep a line a plan. (PR #1326)
+- Say it as settled ("you'll start") or give your word, and it's still a promise. (PR #1326)
+- The whole plan stays with him for the rest of the talk. (PR #1326)
+- Give a coach you're hiring one asking number (PR #1327): A coach you're hiring now sticks to one number through the whole talk.
+- Ask him for a ballpark after he counters and he gives you the number he just named, not a higher one. (PR #1327)
+- Saying yes to his counter shows the deal in its own terms on the confirm card. (PR #1327)
+- His first number already counts what moving his family costs him. (PR #1327)
+- Keep cadets who owe their service out of the portal (PR #1324): Cadets at Army, Navy and Air Force now stay once their service obligation starts, so academy squads keep their juniors and seniors.
+- From his third year a cadet owes his service, so he no longer enters the transfer portal. (PR #1324)
+- First- and second-year cadets can still leave or transfer, as real ones do. (PR #1324)
+- Academy staffs plan their classes knowing their upperclassmen are staying. (PR #1324)
+- Size the college stand-in's game luck on real FBS records (PR #1299): Pregame reads of college games now judge the favourite as the games really play out.
+- Pregame stories give a big college favourite odds closer to how he really wins. (PR #1299)
+- A team weighing whether to skip its conference title game now reads its chances the same way. (PR #1299)
+- Read a defender's closing speed as a typical starter's in the passer's window (PR #1321): Quarterbacks now challenge fast corners the way real ones do, so a corner's speed shows where it should: in the race for the ball.
+- Passers read the coverage they see, not a corner's forty time, so a fast corner gets tested as often as anyone. (PR #1321)
+- A fast corner wins his races at the catch: fewer yards after the catch and more tackles. (PR #1321)
+- A corner's speed is no longer overvalued against his coverage skills. (PR #1321)
+- Look at: a one-on-one where you tell a player where you see him next season. (PR #1326) an interview where you offer low, then ask for his ballpark. (PR #1327) an academy's roster by class. (PR #1324)
+- Docs and tooling merged too, no game change: CLAUDE.md: lane IF9 built (PR #1322).
+
+## 0.2.1139 (21 Dec, shipped): let thin college programs play their games in small worlds (PR #1312)
+**TLDR:** Let thin college programs play their games in small worlds
+
+## 0.2.1138 (21 Dec, shipped): bring receiver separation from speed to real (PR #1315), stop a player's build tilting his skills inside his position (PR #1284), tape: a cover man's block after the catch shows his shed and body (PR #1319), and 4 more
+**TLDR:** 7 changes ship together. Fast receivers no longer get free room on every short route, so speed wins where it really does: deep, and against a defense that has to respect it. A player's size no longer quietly decides his technique. Heavy and light players at the same position now come out with the same kind of skills. Plus 5 more below.
+- Bring receiver separation from speed to real (PR #1315): Fast receivers no longer get free room on every short route, so speed wins where it really does: deep, and against a defense that has to respect it.
+- Corners no longer back off a known burner on every snap; defenses answer him with safeties, the shell and the travelling corner. (PR #1315)
+- A fast receiver's short routes against man come open about as often as anyone's. (PR #1315)
+- Separation on the stat pages now counts the yards to the defender nearest the receiver, as the NFL's tracking does. (PR #1315)
+- Completion and yards-after-catch expectations are fitted again to match. (PR #1315)
+- Stop a player's build tilting his skills inside his position (PR #1284): A player's size no longer quietly decides his technique. Heavy and light players at the same position now come out with the same kind of skills.
+- Heavier edge rushers are no longer drawn as worse anchors and better zone droppers than lighter ones. (PR #1284)
+- Heavier tight ends are no longer drawn as better receivers and worse blockers just for their weight. (PR #1284)
+- Taller and heavier players at every position get their skills from their own gifts, not from their build. (PR #1284)
+- Tape: a cover man's block after the catch shows his shed and body (PR #1319): Film now shows how a cover man takes on a block after the catch.
+- A corner or safety blocked after the catch shows his shed, his hands and his lower body on the tape. (PR #1319)
+- IF9: bring the world's NCAA football cases to real (PR #1307): College football's rule breaking now gets caught and punished about as often as it really does, so far fewer programs sit out bowl season under NCAA bans.
+- Far fewer NCAA investigations and major cases across college football each year. (PR #1307)
+- A player's own extra benefit is handled by sitting him and having him repay, not by a case against his school. (PR #1307)
+- Investigations ask about the people involved, not the whole athletic department. (PR #1307)
+- Old NIL recruiting cases end with the 2024 court ruling, as they really did. (PR #1307)
+- Put a heavier man's overall where his body plays (PR #1306): A heavier player now earns his rating where heavier players really win: power, the shed, the anchor and the tackle.
+- A heavy defensive end is a run stopper with a power rush, not a better cover man. (PR #1306)
+- A heavy tight end is a better blocker, not a better route runner. (PR #1306)
+- A lighter man at the same rating carries more of his game in quickness and range. (PR #1306)
+- Read years in school, not seasons played, for the captain vote and class labels (PR #1310): A redshirt sophomore can now be voted a team captain, and stories, tips and legacy lines call him a sophomore, not a freshman.
+- Captain votes bar only men in their first year in school. (PR #1310)
+- A man's standing in the room counts the years he has been there. (PR #1310)
+- Freshman and sophomore wording reads his year in school. (PR #1310)
+- Bring the academies' recruiting classes to real (PR #1273): Army, Navy and Air Force now recruit like real service academies: big classes of boys who chose to serve.
+- The academies carry squads of their own size, with no scholarship limits, since nobody there is on athletic aid. (PR #1273)
+- An academy can only offer a boy who has applied, with a nomination and a medical exam. (PR #1273)
+- Recruits weigh the academy years themselves (plebe summer, the regimen, the academic load), not just the service after. (PR #1273)
+- Some cadets leave after plebe year, as real ones do. (PR #1273)
+- Value tables measured again: FBS, FCS, NFL, HS on engine a0dfa62 [skip ci]
+- Look at: a burner's targets and separation by depth on his player page against a man-heavy defense. (PR #1315) a recruiting class's heavy and light edge rushers and tight ends, and their skills side by side. (PR #1284) the film of a corner on a screen or a catch in front of him. (PR #1319)
+
+## 0.2.1131 (21 Dec, shipped): size the two-high lean against a burner on real charting (PR #1304), send safeties and corners on blitzes as real coordinators do (PR #1311), make high school passes reach real depth (PR #1318)
+**TLDR:** 3 changes ship together. Defenses respect a speedy receiver the way real ones do: a little more two-deep help, not a whole new game plan. Defensive coordinators now send safeties and nickel corners on blitzes as often as real NFL staffs, not only linebackers. Plus 1 more below.
+- Size the two-high lean against a burner on real charting (PR #1304): Defenses respect a speedy receiver the way real ones do: a little more two-deep help, not a whole new game plan.
+- A team with a burner no longer pushes every defense into two deep safeties snap after snap. (PR #1304)
+- Your own slow corners draw a small, real-sized lean to two-high, not a big one. (PR #1304)
+- Coverage mixes against fast receivers now match real charting. (PR #1304)
+- Send safeties and corners on blitzes as real coordinators do (PR #1311): Defensive coordinators now send safeties and nickel corners on blitzes as often as real NFL staffs, not only linebackers.
+- Safeties blitz about three times as often as before, at the real NFL rate. (PR #1311)
+- Simulated pressures sometimes send a back off the nickel or a safety instead of a linebacker. (PR #1311)
+- Linebackers blitz a little less, so the total number of blitzers stays the same. (PR #1311)
+- Safeties' and corners' sack and pressure lines look more like real ones. (PR #1311)
+- Make high school passes reach real depth (PR #1318): High school quarterbacks now take real shots down the field, and defenders read throws at their own level's speed.
+- High school defenders no longer break on the ball like NFL defenders, so passers see the windows that are really there. (PR #1318)
+- A deep throw always gets enough on it to reach the receiver. (PR #1318)
+- High school passing gains a little more a throw and completes a little less, closer to real varsity games. (PR #1318)
+- College and pro passing barely change. (PR #1318)
+- Look at: the coverage calls against your fastest receiver in a game's play log. (PR #1304) a strong safety's pressures and sacks over a season. (PR #1311) a high school game's deep shots and its passing line. (PR #1318)
+
+## 0.2.1128 (21 Dec, shipped): fast slow screens: read the people through a small scan table (PR #1317)
+**TLDR:** Home, the recruiting desks, the cap board, Find and squad needs open much faster, most of all on Macs with 8 GB of memory.
+- These screens no longer read every person in the world to answer one question. (PR #1317)
+- The legacy strip, cap board and squad needs read about a tenth of what they did. (PR #1317)
+- Home, the recruiting board, the portal desk and Find read about half. (PR #1317)
+- Every number on every screen is the same as before. (PR #1317)
+- Look at: Home and the recruiting board after a Continue. (PR #1317)
+
+## 0.2.1127 (21 Dec, shipped): give the losing-room lift only to a new coach (PR #1303), count late-arriving freshmen on campus the day they arrive (PR #1309), stop heavy edges losing pressures (PR #1274)
+**TLDR:** 3 changes ship together. A room that just lost wants change. A new coach's fire about hating losing lifts it; the coach who went 2-10 gets less patience for the same speech. Seniors from states where school runs late now show up on your Calendar and tryout room on the day they really arrive. Plus 1 more below.
+- Give the losing-room lift only to a new coach (PR #1303): A room that just lost wants change. A new coach's fire about hating losing lifts it; the coach who went 2-10 gets less patience for the same speech.
+- After a losing season, fire aimed at losing and rivals from a coach new to the room fires up more of it. (PR #1303)
+- The head coach who coached that losing season finds his fire wears thin: fewer men are lifted, even the ones who like a hard coach. (PR #1303)
+- Other teams' coaches follow the same rule with their own rooms. (PR #1303)
+- Count late-arriving freshmen on campus the day they arrive (PR #1309): Seniors from states where school runs late now show up on your Calendar and tryout room on the day they really arrive.
+- The "Freshmen arrive" bar runs to your last late arrival. (PR #1309)
+- Your open tryout counts signed seniors still in school, so your roster doesn't overfill. (PR #1309)
+- A signee's "joins" date uses his own state's last day of school. (PR #1309)
+- Stop heavy edges losing pressures (PR #1274): Big, powerful edge rushers now get after the quarterback as often as lighter ones with the same skills, like real heavy edges do.
+- A heavier edge no longer loses his bend around the corner just for carrying more weight; bend reads his speed for his size. (PR #1274)
+- The race around the edge runs at the rep's pace, so a heavy rusher's speed rush isn't slowed twice. (PR #1274)
+- Light speed rushers still win their share of the big seasons. (PR #1274)
+- Look at: your first team meeting after a losing season, then the same speech a year on if your own season went badly. (PR #1303) Calendar, Walk-ons, a New York signee's joining line. (PR #1309) your heaviest edge rusher's pressures and sacks over a season. (PR #1274)
+- Docs and tooling merged too, no game change: ab_check: size NFL body leans on drafted men at the same slot (PR #1316).
+
+## 0.2.1124 (21 Dec, shipped): ball speed follows Arm Strength on the real throw speed map (PR #1296), program's bar PB2: goodwill, heat and the firing read (PR #1295), offers hold no places in the class, only commitments do (PR #1297), and 6 more
+**TLDR:** 9 changes ship together. A quarterback's arm now sets how fast his ball travels the way real radar guns read it, so a big arm stands out more and a young passer's throws hang in the air like a teenager's. Bosses now judge head coaches against what their program expects, and the goodwill you bank in good years buys you time in a bad one. Plus 7 more below.
+- Ball speed follows Arm Strength on the real throw speed map (PR #1296): A quarterback's arm now sets how fast his ball travels the way real radar guns read it, so a big arm stands out more and a young passer's throws hang in the air like a teenager's.
+- Ball speed follows arm strength on real throw-speed data from high school to the NFL. (PR #1296)
+- High school and small college passers throw slower balls, so defenders close more windows on them. (PR #1296)
+- A strong arm is worth more than before at every level. (PR #1296)
+- NFL passing plays as before. (PR #1296)
+- Program's bar PB2: goodwill, heat and the firing read (PR #1295): Bosses now judge head coaches against what their program expects, and the goodwill you bank in good years buys you time in a bad one.
+- A season is read against the program's own bar, not just wins and losses. (PR #1295)
+- Good seasons build goodwill that pays for a bad year before the heat starts. (PR #1295)
+- Titles, a big win over a ranked team and beating your rival make a firing less likely. (PR #1295)
+- Coaches in their first two seasons, and coaches who are clearly improving, get real patience. (PR #1295)
+- Firings after the season now happen about as often as in real college football. (PR #1295)
+- Offers hold no places in the class, only commitments do (PR #1297): Your class's places now fill with commitments, not offers, so a recruit who wants to commit can when your class has room.
+- A recruit holding your offer who is ready to say yes commits when your class and his position still have places, however many offers sit above him on your board. (PR #1297)
+- "Past the class" shows only when your commitments fill the class. (PR #1297)
+- A new "Full at" pill says when the class has room but his position is full in your staff's plan. (PR #1297)
+- When two recruits say yes on the same morning for the last place, your board's order still decides. (PR #1297)
+- Let passers escape the pocket like real (PR #1294): Quarterbacks now get out of a collapsing pocket like real ones, and bootlegs show up as often as they do on Sundays.
+- A passer who feels the rush now looks for a way out as soon as he looks to step up, not after. (PR #1294)
+- Once out, he looks to throw first and runs only when the play is dead or the grass is open. (PR #1294)
+- Play-action bootlegs are called about a fifth of the time, like real offenses. (PR #1294)
+- More balls are thrown away on the run instead of taking a sack. (PR #1294)
+- Stop heavier men being drawn quicker and bendier inside a position (PR #1302): Bigger men now move like bigger men: a heavier tackle or defensive tackle runs slower agility drills and bends less than a lighter one at his spot, as at the real combine.
+- Heavier linemen and tight ends are a little less agile and less bendy than lighter men at their spot. (PR #1302)
+- Their 3-cone and shuttle times slow with weight as much as real prospects' do. (PR #1302)
+- A light, quick tackle or a twitchy undersized defensive tackle is a real type you'll find on the board. (PR #1302)
+- Family calls that know he's in high school, and answers that settle (PR #1281): Recruits' families now talk like families of a high school kid, and a straight answer settles the question.
+- Parents know their son is still in high school and when he'd get to college, and talk about his high school team as his, not yours. (PR #1281)
+- Telling them your scheme or that the best player plays is heard as your plan or an honest no-promise, not as a promise of a role. (PR #1281)
+- Once you've answered something, they stop asking it again on every line. (PR #1281)
+- A call from a single father now says his father called, and the call's first line reads right ("His parents call you"). (PR #1281)
+- Season history rows: a Division I redshirt row from 2026 reads Backup (PR #1298): A man's season history no longer calls his Division I years since 2026 "Redshirt" when he was just held off the travel squad.
+- Season rows on the player page follow the same no-redshirt rule as the rest of the game. (PR #1298)
+- Real sits and old-rule redshirts keep their word. (PR #1298)
+- Knowledge follows the playbook, not the program (PR #1313): Players now learn the playbook itself. A new staff's playbook is new to your veterans, and a transfer, at any level, starts again at his new school.
+- A new coordinator who brings a new system leaves your veterans knowing only what the two systems share, and they win the rest back over the next seasons. (PR #1313)
+- A new coordinator who keeps the system still brings his own calls and words; a coach promoted from your staff keeps them. (PR #1313)
+- A high school transfer has to learn his new school's playbook, and a high school's new head coach brings his own. (PR #1313)
+- Freshmen no longer pay for a change of playbook: everyone learns the new one from the same start. (PR #1313)
+- Academic sits as rare as real: suspension and a second ruling end his time (PR #1282): Players who fail out of class now face what real players do: a suspension or a second year out ends their time at your school.
+- A player on academic probation who has another bad spring is suspended by the university. (PR #1282)
+- A player ruled out a second time for grades leaves the program. (PR #1282)
+- Most who leave go to a junior college near home to rebuild their grades; some quit football. (PR #1282)
+- A first-time ruling still means he stays and sits the fall. (PR #1282)
+- Look at: a high school quarterback's deep throws next to a college starter's. (PR #1296) the coaching changes after a season, and which coaches survive a bad year. (PR #1295) your recruiting board's offers column and the "A yes waits for a place" letter. (PR #1297)
+- Docs and tooling merged too, no game change: Trace the catch's read of a linebacker's change of direction (PR #1314).
+
+## 0.2.1115 (21 Dec, shipped): only a family tied to the coach who left calls about it (PR #1277), keep a family's call on what it's about (PR #1280), move high school grades up at each state's school year's end (PR #1283), and 12 more
+**TLDR:** 15 changes ship together. When a coach leaves, only the families whose boy was tied to him call you now, so a new job's first morning isn't a wall of calls. When a family calls about a change at your school, they now stay on what it means for their son and don't jump to money. Plus 13 more below.
+- Only a family tied to the coach who left calls about it (PR #1277): When a coach leaves, only the families whose boy was tied to him call you now, so a new job's first morning isn't a wall of calls.
+- A family calls about a departed coach only if he coached their son's room, the boy committed to the old staff, or the old head coach hosted his visit or came to their home. (PR #1277)
+- Families of kids your new staff recruited no longer call about a man they never knew. (PR #1277)
+- Families who trusted the man who left still call. (PR #1277)
+- Keep a family's call on what it's about (PR #1280): When a family calls about a change at your school, they now stay on what it means for their son and don't jump to money.
+- A call about a coach leaving is about who coaches him now, whether his offer and his place still stand, and the people around him. (PR #1280)
+- Money comes up only when your offer includes NIL money or the call is about another school's offer. (PR #1280)
+- Anything else waits until you bring it up or ask what else is on their mind. (PR #1280)
+- Move high school grades up at each state's school year's end (PR #1283): High school grades now move up when school lets out for the summer, so a summer career sees next year's seniors as seniors from its first day.
+- Every screen and conversation agrees on a high schooler's grade. (PR #1283)
+- Grades move up the day after each state's last day of school, from late May in the South to late June in New York. (PR #1283)
+- The Calendar shows your state's last day of school. (PR #1283)
+- Incoming freshmen no longer show up as a far-off class. (PR #1283)
+- Keep the recruiting board's move arrows in view (PR #1289): You can now reorder your recruiting board with any mouse: drag a recruit to his new place or type a rank, and the move arrows sit beside his number.
+- Drag a recruit by the grip beside his number to any place on the Full board, or type the rank you want (PR #1289)
+- Up and down arrows next to each recruit's place on the Full board (PR #1289)
+- Right-click a recruit's row to move him to the top, bottom or one place (PR #1289)
+- Up and down arrow keys move the recruit you have focused (PR #1289)
+- Wide tables show left and right scroll arrows and a scrollbar you can always see (PR #1289)
+- The travelling corner lines up on the man he takes (PR #1265): When a coordinator sends his best corner to shadow a speedster, that corner now lines up across from him before the snap instead of sprinting over from the other side.
+- Shadowing a fast receiver in man coverage now helps the defense, as it should, instead of leaving receivers open on short throws. (PR #1265)
+- Fast corners are no longer overvalued for that reason. (PR #1265)
+- Man coverage gives up a little less across the league. (PR #1265)
+- Redshirt labels: no Division I redshirt from 2026, 2020 flag, arrivals (PR #1275): Players who don't play at Division I are no longer called redshirts from 2026, and arrivals who transferred are no longer called freshmen.
+- A Division I backup who is off the travel squad reads "Backup", not "Redshirt", from 2026. (PR #1275)
+- Real sits (grades, transfer year) still read as sits. (PR #1275)
+- A 2020 redshirt can still take his redshirt year. (PR #1275)
+- New arrivals list transfers as "Transfer". (PR #1275)
+- Let an AI coach's fire lift a losing room, as yours does (PR #1286): Other coaches' fire now works on a losing team the way yours does: a fiery coach taking over a bad team lifts his players more.
+- After a losing season, an AI head coach whose fire is aimed at losing and rivals lands better with his players over the year. (PR #1286)
+- His players' trust in him and their bond with him grow a little faster than after a winning season. (PR #1286)
+- The same rule your own team meeting lines use. (PR #1286)
+- Name the man and his subject on a meeting set for a later day (PR #1266): A meeting set for a later day now shows who it's with and what it's about, so you can prepare or hand it off before the day.
+- A player's "wants a word" shows the player, his mood and your staff's read on him. (PR #1266)
+- A one-on-one says what he wants to talk about, as your staff hears it. (PR #1266)
+- Any meeting about one player or coach names him before it opens. (PR #1266)
+- Rank the rising class when the country lets out (PR #1291): The recruiting services now rank the rising class in early summer, when real services do, so rising juniors show their full list by July and the youngest class gets a first look sooner.
+- The services' classes move up when school lets out, not on 1 August (PR #1291)
+- July's update ranks rising juniors on the full list (PR #1291)
+- Rising sophomores get a first short list in July (PR #1291)
+- Sacks through a block: a man still on his block reaches only as far as he has won the rep (PR #1276): Pass rushers' sack totals now look like real seasons: the league's best rushers have big years without running away with 30 or more sacks.
+- A rusher still fighting his blocker can only drag the quarterback down once he has truly beaten him. (PR #1276)
+- Elite edges still lead the league, but 20-sack seasons are rare again. (PR #1276)
+- A team's sacks spread across its rushers more like real defenses. (PR #1276)
+- Keep seniors on high school rosters until their school year ends (PR #1292): Seniors in states whose school year ends late stay on their high school's roster until their last day of school.
+- A signed senior now joins his college the day after his state's last day of school (PR #1292)
+- New York's seniors no longer vanish from their high school team in early June (PR #1292)
+- A meeting he asked for opens as his (PR #1290): When a player asks you for a word, the talk now opens as his: he thanks you for the time and tells you what he came about.
+- A player who asked to see you no longer says you called him in. (PR #1290)
+- He opens with his own ask, in his own words, and leads the talk. (PR #1290)
+- The same holds for a man who held back at a team meeting, one who wants to talk about your promise and one thinking about the portal. (PR #1290)
+- Read years in school and years on the team, not seasons played (PR #1288): Players who sat a year are read as the upperclassmen they are: they expect real roles, meet the right grades line, know your playbook, and sit with the veterans in team meetings.
+- A redshirt or a transfer who sat no longer settles for a freshman's role, so a man buried behind the chart feels it. (PR #1288)
+- Study hall flags men by their year in school, and only true first-semester students as first semester. (PR #1288)
+- A redshirt learns your playbook while he sits; a transfer has to learn it fresh. (PR #1288)
+- In team meetings, the seniors and the newcomers are the men the roster says they are. (PR #1288)
+- Drop the heavy linebacker's extra hip delay in coverage (PR #1268): Heavier linebackers now cover like their bodies say, so a big thumper in the middle no longer gets torched just for his weight.
+- A linebacker's weight slows his turn and run in coverage through his body only, like every other defender. (PR #1268)
+- Heavier middle linebackers give up about as many extra yards in coverage as real ones do. (PR #1268)
+- Big linebackers keep their edge against the run. (PR #1268)
+- Give a new head coach build years in the boss's wins goal (PR #1305): Your boss now gives a new head coach time to build. Take over a losing team and his first-year win goal fits the team you inherited, not the program's better years before it.
+- A new coach's win goal follows how real teams climb back from a bad year, over three seasons. (PR #1305)
+- After those three seasons, or when you take over a team at its usual level, his usual goals return. (PR #1305)
+- His reason for the goal names the team you took over. (PR #1305)
+- Look at: your first morning in a new college job. (PR #1277) the family calls on your first days in a new job. (PR #1280) your Squad's year column in July. (PR #1283)
+- Docs and tooling merged too, no game change: Research: real throw speed by age and level (PR #1285); Heavy linebackers in coverage: traced to the measuring lens, no fix owed (PR #1293); Heavy men's speed gap: traced to talent setting pounds (note) (PR #1300); Trace the long loading screens on the 8 GB Mac (PR #1308).
+
+## 0.2.1100 (21 Dec, shipped): the depth chart reads a sat year as a year in school (PR #1279)
+**TLDR:** Players who sat out years are no longer held back on the depth chart like true freshmen.
+- A player who redshirted, sat as a transfer or sat for grades is ranked by his real year in school. (PR #1279)
+- True freshmen and redshirt freshmen are still eased in as before. (PR #1279)
+- Players whose 2020 freshman season didn't count are treated as sophomores the next year. (PR #1279)
+- Look at: an older player with a redshirt and a sit year on your depth chart before fall camp. (PR #1279)
+- Docs and tooling merged too, no game change: ab_check: set heights, arms and drills read at each level's own men (PR #1278).
+
+## 0.2.1099 (21 Dec, shipped): charge a throw to the man responsible in the coverage (heavy Mike lane) (PR #1254), show a player's lowest worths and your hand edits at the top of his page (PR #1253), give in-season interims their own keep chance (PR #1260), and 12 more
+**TLDR:** 15 changes ship together. Coverage stats now charge the defender who was responsible, so a beaten linebacker or corner shows up in his own numbers. Every player page now shows his weakest skills at his job at a glance, and tells you when you've changed him in the editor. Plus 13 more below.
+- Charge a throw to the man responsible in the coverage (heavy Mike lane) (PR #1254): Coverage stats now charge the defender who was responsible, so a beaten linebacker or corner shows up in his own numbers.
+- A throw goes to the man covering that receiver, even when he trails far behind. (PR #1254)
+- In zone, the throw goes to the defender whose area it landed in. (PR #1254)
+- Heavier linebackers no longer look like they're avoided in coverage. (PR #1254)
+- Linebackers' targets now match real NFL rates. (PR #1254)
+- Show a player's lowest worths and your hand edits at the top of his page (PR #1253): Every player page now shows his weakest skills at his job at a glance, and tells you when you've changed him in the editor.
+- A small card at the top of the player page lists the three skills worth least at his job, in points a game against a typical starter. (PR #1253)
+- Worths below zero show in red. (PR #1253)
+- With the truth switch on, it lists his true weakest skills. (PR #1253)
+- A gold note appears when you've edited his development by hand, with the latest changes and a link to the Editor tab. (PR #1253)
+- Give in-season interims their own keep chance (PR #1260): An interim coach who takes over after a firing during the season can now earn the job with a strong finish, just like real schools do now and then.
+- After a firing during the season, the athletic director weighs the interim's own games before the search goes outside. (PR #1260)
+- A run well past what the team was doing can win him the job. Most interims are still passed over, as in real football. (PR #1260)
+- When a school passes on its interim, the news gives his record in his own games. (PR #1260)
+- Add Change NIL to the player page's More menu (PR #1247): You can change a player's NIL deal right from his page, without going to the NIL desk and finding him.
+- Change NIL is in the More menu on a player's page, and on the right-click menu and the ⋯ at the end of his row. (PR #1247)
+- It shows his market price, the roster split, what he was paid last year and how much money you have left. (PR #1247)
+- It works the same as the NIL desk: same checks, same confirm, and he answers the same way. (PR #1247)
+- Ear purpose EP1: the ear hears what a line is for (PR #1262): Your players now hear what you mean, not only what you say. A fired-up speech about last season fires the room up, and honest words, dares and banter each land their own way.
+- A rally about a bad season lifts the room instead of stinging it, and a rhetorical "do you want to feel that again?" gets a loud "No sir!". (PR #1262)
+- Dares, the bar you set, honest gloom, owning the blame, comfort and teasing each land their own way, man by man. (PR #1262)
+- Praise in players' slang counts as real praise, and "keep this up and you'll start" is encouragement, not a promise, unless you give your word. (PR #1262)
+- Players know how you talk, first by reputation and then from what they've seen. (PR #1262)
+- Heard as, the badges, body language and the room's sounds show each kind of line. (PR #1262)
+- Stop play action getting the passer sacked (PR #1256): Play action now works like it does on Sundays. The line shows the run and picks up the ends who bite on the fake, so your quarterback gets time to hit the shot behind it.
+- Passers are sacked far less often on play action, close to real football. (PR #1256)
+- Linemen meet a defender who bites on the run fake at the line instead of drifting back away from him. (PR #1256)
+- The slide protection behind a fake now gives every lineman the right man. (PR #1256)
+- Play action is once again one of the best plays you can call. (PR #1256)
+- Make drafted academy graduates serve before they play, by each era's rule (PR #1258): Army, Navy and Air Force stars now follow the real service rules of their era on the way to the NFL. Draft one and you may hold his rights for two years while he serves.
+- In most years an academy graduate serves two years of active duty before he can play, and clubs draft him later for it. (PR #1258)
+- From 2025 a few graduates an academy each year can go straight to the reserve and play at once. (PR #1258)
+- The club that drafted him holds his rights and signs him when his service is done. (PR #1258)
+- Academy players never leave school early for the draft. (PR #1258)
+- Program's bar PB1: the bar store and the ladder by level and season (PR #1261): no summary in the PR
+- Class years from his year in school; a prep year off the clock (PR #1250): A player's class now matches how long he has been on campus, so a fifth-year man who sat a couple of seasons reads as a redshirt senior, not a redshirt freshman.
+- Class labels count years in school, with RS once a season didn't count. (PR #1250)
+- Talks and scouting files use the same class. (PR #1250)
+- A prep school year no longer costs a player a year of his eligibility clock. (PR #1250)
+- A high schooler's transfer year sat out says so on his career rows. (PR #1250)
+- Give high school in-season interims the principal's keep call (PR #1267): A high school coach who takes over after a fall firing now has to earn the job: after the season the school decides on him from the games he coached.
+- An interim who wins past what the team should have won is often kept; one who loses out is usually let go and the job opens. (PR #1267)
+- Small schools keep their interim more often; powerhouses look outside more. (PR #1267)
+- A fired coach's record now keeps his own games, and the interim's shows only his. (PR #1267)
+- Make passers throw the ball away when the sack is coming (PR #1271): Quarterbacks now see the sack coming and throw the ball away, so a smart passer under pressure saves a down instead of losing yards.
+- A passer who feels the rush closing in, with nobody open, gets rid of the ball before he goes down. (PR #1271)
+- Pocket Presence decides how early he sees it coming. (PR #1271)
+- Decisions still decides whether he throws it away or hangs on too long. (PR #1271)
+- Fewer drive-killing sacks, a few more incompletions, and grounding called a little more often. (PR #1271)
+- Stop postseason bans emptying the college postseason (PR #1269): College football's postseason is back: bowls, conference title games and the playoff no longer empty out from 2023.
+- NCAA postseason bans are now kept for the worst cases, as in real life. (PR #1269)
+- NIL deals in 2021-24 bring a case only when a coach set the deal up, and those cases are Level II. (PR #1269)
+- Conference title games and playoff fields fill with the teams that earned them again. (PR #1269)
+- Let recruits read the academy draft rule at its source (PR #1270): no summary in the PR
+- Stop heavier men being drawn too strong inside a position (PR #1263): Bigger players are no longer automatically much stronger. Strength for size now follows what real players show at the combine.
+- A heavier edge, tackle or tight end is about as strong for his size as real ones: his extra weight helps, but it doesn't also bring a stronger man. (PR #1263)
+- Heavier receivers, corners and safeties still come out a little stronger, as real ones do. (PR #1263)
+- Bench press numbers by weight at each position now match the real combine. (PR #1263)
+- Ear purpose EP2: delivery, the room's true point, game day by purpose (PR #1272): Your locker room speeches now land the way you mean them. A fired-up rally after a bad season fires the room up, harsh words about effort aren't taken as abuse, and pregame and halftime talks read what you were going for.
+- Being hard on effort or cursing about the work no longer hurts players the way going at them personally does. (PR #1272)
+- After a losing season, more of the room wants a coach who brings the fire. (PR #1272)
+- Players know your reputation from the first meeting, so a known firebrand's heat is expected and a calm coach's outburst hits harder. (PR #1272)
+- The player who answers you in a meeting now talks the way his reaction shows, and a true point still counts even when the line stung. (PR #1272)
+- Typed pregame and halftime speeches read a rally or a dare as a challenge, not as criticism. (PR #1272)
+- Look at: a linebacker's targets and completions allowed on his season page. (PR #1254) any of your starters' pages. (PR #1253) the news after a firing during the season, and who gets the head job in December. (PR #1260)
+- Docs and tooling merged too, no game change: ab_check: as-recruited groups read the level's own men (PR #1259); Read A/B test weights at each level's own men (PR #1264).
+
+## 0.2.1084 (21 Dec, shipped): let family and recruit asks be answered from Asking for you (PR #1245), make editor changes reach the game at once (PR #1252), one number helper for the game's own text (PR #1244)
+**TLDR:** 3 changes ship together. Families and recruits who ask for you can now be answered right from Asking for you, and they notice if you leave them hanging. Edits in the player editor now show everywhere the moment you save them. Plus 1 more below.
+- Let family and recruit asks be answered from Asking for you (PR #1245): Families and recruits who ask for you can now be answered right from Asking for you, and they notice if you leave them hanging.
+- A family asking about their son's playing time gets a "Call his family back" button. (PR #1245)
+- A recruit who calls about a rival's offer gets "Call him back" or "Write to him". (PR #1245)
+- If you let either wait a week without a call, their trust in you drops a little, just like your own players. (PR #1245)
+- A call that already rang can be taken straight from the card. (PR #1245)
+- Make editor changes reach the game at once (PR #1252): Edits in the player editor now show everywhere the moment you save them.
+- His overall and every skill read move as soon as you save an edit, a padlock or an Undo. (PR #1252)
+- The Worth tab, the squad boards and the five-season forecast read the edited player straight away. (PR #1252)
+- No need to play a day for the game to notice. (PR #1252)
+- One number helper for the game's own text (PR #1244): Money and counts read the same everywhere: a contract in your mail now looks exactly like it does on the cap sheet.
+- Mail, news and notes write money the way the screens do: "$8,500", "$450K", "$12.5M". (PR #1244)
+- No more "$1.25M" next to "$1.3M" for the same deal, and no more "$5K" where the screens show "$5,000". (PR #1244)
+- People in talks still say money in words, at the same sizes: "$450,000", "$12.5 million". (PR #1244)
+- Offers and fines in a talk are said to the dollar. (PR #1244)
+- Look at: Inbox, Asking for you. (PR #1245) edit a player's skills, then open his Overview and Worth tabs. (PR #1252) a free-agent signing in your news and the same player's cap row. (PR #1244)
+- Docs and tooling merged too, no game change: Ear purpose spec: the ear hears what a line is for (PR #1255); Research: what PFF data could do for AFM, and what its terms allow (PR #1257); Program's bar PB0: the bar_check measure (PR #1248).
+
+## 0.2.1081 (21 Dec, shipped): give AI summer interims the athletic director's keep call (PR #1237), stop weight punishing the pass rush (PR #1238), urgent asks stop Continue, and leaving someone waiting costs his trust (PR #1240), and 6 more
+**TLDR:** 9 changes ship together. Other schools' interim head coaches now get a real shot at the job, just like yours: the athletic director weighs their season before looking outside. Big, strong pass rushers now get home like real ones do. A heavy bull-rushing end walks the tackle back into the quarterback instead of stalling outside. Plus 7 more below.
+- Give AI summer interims the athletic director's keep call (PR #1237): Other schools' interim head coaches now get a real shot at the job, just like yours: the athletic director weighs their season before looking outside.
+- When a coach leaves a school over the summer, the interim who coaches that season can now win the job on his results. (PR #1237)
+- A season well past what the roster should have won makes keeping him likely. A big program still reaches for a bigger name. (PR #1237)
+- The news says when a school removes the interim tag, and when it passes on its interim. (PR #1237)
+- Stop weight punishing the pass rush (PR #1238): Big, strong pass rushers now get home like real ones do. A heavy bull-rushing end walks the tackle back into the quarterback instead of stalling outside.
+- Heavier defensive ends no longer lose most of their sacks just for their weight. (PR #1238)
+- A won bull rush off the edge now drives the tackle into the pocket. (PR #1238)
+- Heavier defensive tackles lose pressures at about the real rate, not twice it. (PR #1238)
+- Urgent asks stop Continue, and leaving someone waiting costs his trust (PR #1240): When someone needs you now, the game stops and waits for you. Leave a player who asked for you to your staff and he notices.
+- A player who wants a trade, asks about his future or has trouble at home now stops Continue with a meeting in your office. (PR #1240)
+- A recruit close to deciding with a rival pushing hard calls you, and an agent with another club's offer on the clock calls too. (PR #1240)
+- Sending someone else, or letting the day end, costs a little of his trust, and his row says so before you choose. (PR #1240)
+- A player who wants to talk about his snaps or his contract notices if a week goes by with no talk. (PR #1240)
+- Teams go by their real letters on every screen (PR #1242): Teams now wear their real letters everywhere, so Ohio State, Oklahoma State and Oregon State no longer all read "OSU".
+- Every college in the four NCAA divisions shows the letters ESPN uses, and no two share them. (PR #1242)
+- NFL clubs show the league's own letters, old homes too, like St. Louis and Oakland. (PR #1242)
+- CFL and UFL clubs show their real letters, like Winnipeg and Birmingham. (PR #1242)
+- One number helper for the screens (PR #1241): Numbers and money now read the same on every screen, whatever your Mac's number format.
+- Counts always read "1,250", never "1.250" on one screen and "1,250" on the next. (PR #1241)
+- Money has one short form everywhere: "$8,500", "$450K", "$12.5M", "$1.25B". (PR #1241)
+- Budgets and accounts to the dollar read "$1,250,000". (PR #1241)
+- Followers read "45K" and "1.2M" on every page. (PR #1241)
+- Compare heavy corners with real like for like (PR #1243): no summary in the PR
+- Free a last-season senior's NIL room from July 1 (PR #1246): From July 1, a player going into his last college season no longer ties up next year's NIL money, so it's free for recruits and transfers right away.
+- A senior in his final season shows "Off the payroll" from July 2, not from fall camp. (PR #1246)
+- His deal no longer counts against next year's budget in those summer weeks. (PR #1246)
+- You can't promise next year's school pay to a man who won't be there for it. (PR #1246)
+- Make recruits weigh the service years after an academy (PR #1230): Recruits now weigh the five years of service that Army, Navy and Air Force ask after graduation, so the academies land the boys who want that life, not the blue chips with NFL dreams.
+- A kid who is drawn to serve leans toward the academies; most kids see the service as a cost. (PR #1230)
+- The better a recruit's pro chances, the more the service years weigh on him, and less in years when the rules let academy graduates go pro right away. (PR #1230)
+- The service years show up in a recruit's reasons under coaching and development. (PR #1230)
+- Cut a player's NIL quietly, told when the season is over (PR #1249): You can now cut a player's NIL deal quietly: the money is yours to spend on recruits today, and he hears about it when your season is over, before the portal opens.
+- A new "Cut quietly" button on the NIL desk sets his deal for next July, $0 unless you type a number. (PR #1249)
+- His position coach tells him the day after your last game, never later than a week before the winter window, or you can tell him yourself in a meeting. (PR #1249)
+- Until then he still thinks he makes his old deal, so his mood and his portal thinking don't move early. (PR #1249)
+- Your staff who know might let it slip. If they do, he hears early and trusts you a little less. (PR #1249)
+- You can take the plan off until he's told, as long as the money is still on the books. (PR #1249)
+- Move the QB arm strength study to Codex Researches/QB/Armstrength.md
+- Look at: the coaching news in late November and early December. (PR #1237) your heaviest defensive end's pressures and sacks over a few games. (PR #1238) the Inbox's Asking for you, then press Continue with an urgent one waiting. (PR #1240)
+- Docs and tooling merged too, no game change: Agreed list: Go to chips follow your seat built (PR #1239); Research QB arm strength, medium accuracy and raw prospects in AFM; Check heavier college edges' sack finish (PR #1251).
+
 ## 0.2.1072 (20 Dec, shipped): go to chips follow your seat (PR #1234)
 **TLDR:** The "Go to" links under each screen's title now only offer screens your job actually has.
 - An NFL club, a college, a high school and a club in another league each see only their own screens in the Go to line. (PR #1234)

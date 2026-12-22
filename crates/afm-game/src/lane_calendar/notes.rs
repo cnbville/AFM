@@ -17,7 +17,7 @@
 //! where the date had none (`title` Some: it shows in the month cell too).
 //! The month cells and the Ahead list are otherwise unchanged.
 
-use afm_engine::calendar::anchors::eligibility_day;
+use afm_engine::calendar::anchors::{eligibility_day, hs_year_end};
 use afm_engine::calendar::{Date, Moment, RuleBook, YearDates};
 use afm_engine::world::data::Division;
 use afm_engine::world::eligibility as el;
@@ -60,6 +60,8 @@ pub(super) struct Hs {
     pub first_game: Date,
     /// The day the new class joins the rosters (the earliest state decides).
     pub class_day: Date,
+    /// Your state's last day of school (`anchors::hs_year_end`).
+    pub year_end: Date,
 }
 
 /// Every note of a football year at a level, with its date.
@@ -198,7 +200,9 @@ fn college(y: &YearDates, rules: &RuleBook, out: &mut Vec<Hit>) {
         y.summer_enrollment,
         "Summer enrollment",
         K::Rec,
-        "All remaining signees join the roster today. Players leaving for a mission or service come off it.",
+        "All remaining signees whose high school year is over join the roster today. A signed senior from a state \
+         whose school year ends later (New York, up to the end of June) joins the day after his last day of \
+         school. Players leaving for a mission or service come off it.",
     ));
     out.push(Hit::under(
         y.fall_camp,
@@ -208,7 +212,16 @@ fn college(y: &YearDates, rules: &RuleBook, out: &mut Vec<Hit>) {
 }
 
 fn high(y: &YearDates, hs: Option<&Hs>, out: &mut Vec<Hit>) {
-    out.push(Hit::under(y.hs_school_start, "Every player's grade moves up a year today. Nobody joins or leaves."));
+    // The grades move up the day after the last day of school, your
+    // state's (the country's middle day without one).
+    let year_end = hs.map_or_else(|| hs_year_end(None, y.season), |h| h.year_end);
+    out.push(Hit::own(
+        year_end,
+        "Last day of school",
+        K::World,
+        "School is out for the summer. From tomorrow every player's grade moves up a year: the juniors are the \
+         seniors now. Nobody joins or leaves.",
+    ));
     if let Some(hs) = hs {
         out.push(Hit::own(
             hs.class_day,
@@ -245,12 +258,16 @@ fn high(y: &YearDates, hs: Option<&Hs>, out: &mut Vec<Hit>) {
         K::Rec,
         "Signed seniors who chose to enroll early leave your roster today.",
     ));
-    out.push(Hit::own(
-        y.summer_enrollment,
-        "Seniors enroll",
-        K::Rec,
-        "Every other signed senior leaves your roster today.",
-    ));
+    // A senior leaves the day after his state's last day of school, and not
+    // before summer enrollment (`hs_year::arrival_day`).
+    let (day, who) = match hs {
+        Some(h) if h.year_end.add(1) > y.summer_enrollment => (
+            h.year_end.add(1),
+            "Every other signed senior leaves your roster today, the day after your state's last day of school.",
+        ),
+        _ => (y.summer_enrollment, "Every other signed senior leaves your roster today."),
+    };
+    out.push(Hit::own(day, "Seniors enroll", K::Rec, who));
 }
 
 /// The eligibility-day sentence, with the rule of the season just played.
@@ -375,12 +392,16 @@ mod tests {
         let hs = Hs {
             first_game: Date::ymd(2026, 8, 28),
             class_day: hs_year::class_day(y.hs_school_start, Date::ymd(2026, 8, 20)),
+            year_end: hs_year_end(Some("GA"), 2026),
         };
         let hits = all(&y, &rules, Lv::High, Some(&hs));
         assert_eq!(hs.class_day, Date::ymd(2026, 8, 10).min(y.hs_school_start));
         assert!(on(&hits, Date::ymd(2026, 8, 27))[0].text.contains("age a year"));
         assert!(on(&hits, hs_year::transfer_day(2026))[0].text.contains("transfer between schools"));
-        assert!(on(&hits, y.hs_school_start).iter().any(|h| h.text.contains("grade moves up")));
+        // Georgia's last day: the Friday before Memorial Day.
+        assert_eq!(hs.year_end, Date::ymd(2026, 5, 22));
+        assert!(on(&hits, hs.year_end).iter().any(|h| h.text.contains("grade moves up")));
+        assert!(!on(&hits, y.hs_school_start).iter().any(|h| h.text.contains("grade moves up")));
         // Without a state there is no season-eve or class-day note, the rest stay.
         let bare = all(&y, &rules, Lv::High, None);
         assert!(bare.len() < hits.len());
