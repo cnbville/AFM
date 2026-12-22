@@ -199,20 +199,20 @@ pub const WEIGHT_RANGE: (f64, f64) = (120.0, 480.0);
 /// drafted men a spot weigh within 3 lb of the real mean. Proposed, not
 /// confirmed.
 pub const SIZE_FIT: [(f64, f64, f64, f64); POSITION_COUNT] = [
-    (0.7, 0.0, -4.0, 1.12), // QB
-    (-0.27, 1.29, 8.0, 1.6), // RB
+    (0.7, 0.0, -4.0, 1.12),     // QB
+    (-0.27, 1.29, 8.0, 1.6),    // RB
     (-0.39, 1.68, -11.0, 1.33), // WR
-    (0.14, 0.0, 15.0, 1.4), // TE
-    (0.16, 0.0, 0.0, 1.25), // OT
-    (0.0, 0.0, 1.0, 0.78), // IOL
-    (-0.05, 0.0, 11.0, 1.15), // EDGE
-    (0.0, 0.0, -10.0, 1.45), // DT
-    (-0.33, 1.13, 8.0, 1.75), // LB
-    (0.26, 0.97, -4.5, 0.95), // CB
-    (0.41, 1.25, -12.0, 0.8), // S
-    (0.0, 0.0, 0.0, 1.0), // K
-    (0.0, 0.0, 0.0, 1.0), // P
-    (0.0, 0.0, 0.0, 1.0), // LS
+    (0.14, 0.0, 15.0, 1.4),     // TE
+    (0.16, 0.0, 0.0, 1.25),     // OT
+    (0.0, 0.0, 1.0, 0.78),      // IOL
+    (-0.05, 0.0, 11.0, 1.15),   // EDGE
+    (0.0, 0.0, -10.0, 1.45),    // DT
+    (-0.33, 1.13, 8.0, 1.75),   // LB
+    (0.26, 0.97, -4.5, 0.95),   // CB
+    (0.41, 1.25, -12.0, 0.8),   // S
+    (0.0, 0.0, 0.0, 1.0),       // K
+    (0.0, 0.0, 0.0, 1.0),       // P
+    (0.0, 0.0, 0.0, 1.0),       // LS
 ];
 
 /// His grown height after his spot's size fit (`SIZE_FIT`), from his frame
@@ -617,26 +617,22 @@ static FRAME_SPEED: LazyLock<[(f64, f64); POSITION_COUNT]> = LazyLock::new(|| {
 });
 
 /// Speed-and-burst rating points (the forty's 0.75 speed + 0.25 burst mix)
-/// a man has for 10 lb of grown weight over his spot's typical frame at his
-/// talent (the forty by weight lane, 2026-12-20). Sized so the drafted men
-/// of 32 classes of 250,000 run what the real combine's heavier men run at
-/// the same draft slot (nflverse 2005-2025, `data/real-world/forty_weight.json`,
-/// read by `bench_check`). The forty already reads his mass on its own
-/// (0.033 s a 10 lb, `body::forty_weight`); where real heavier men run
-/// slower than that a heavier man is slower for his size, and at safety,
-/// where they run about as fast as lighter men, a little quicker. The sizes are larger than
-/// the slopes they give, because two things on the way to the draft pull
-/// them back: a spot's weight program carries only about half a frame's
-/// distance (`placed_weight`), and a better prospect is drawn both heavier
-/// (`talent_size`) and, where his spot reads speed, faster (`speed_lean`),
-/// most at linebacker and corner. Drafted men's forty per 10 lb at the same
-/// slot, engine (real, its 95% band): QB 0.051 (0.053, 0.034-0.072), RB
-/// 0.031 (0.031), WR 0.018 (0.018), TE 0.077 (0.069, 0.055-0.083), OT
-/// 0.057 (0.058), IOL 0.052 (0.055), EDGE 0.050 (0.051), DT 0.054 (0.060,
-/// 0.053-0.068), LB 0.034 (0.044, 0.035-0.053), CB 0.019 (0.021), S 0.004
-/// (0.007); before, LB 0.010, DT 0.012, CB 0.009, S 0.023, TE 0.036, OT
-/// 0.027, IOL 0.023. No top or floor. Proposed, not confirmed. Order:
-/// `Position::ALL`.
+/// a man has for each 10 lb he plays at over his spot's typical frame (the
+/// forty by weight lane, 2026-12-20; sized again 2026-12-22, when talent at
+/// 14 stopped setting a boy's weight). Sized so the drafted men of 32
+/// classes of 250,000 run what the real combine's heavier men run
+/// (nflverse 2005-2025, `data/real-world/forty_weight.json`, read by
+/// `bench_check`). The forty already reads his mass on its own (0.033 s a
+/// 10 lb, `body::forty_weight`); where real heavier men run slower than
+/// that a heavier man is slower for his size, and at receiver and safety,
+/// where they run about as fast as lighter men, quicker. Drafted men's
+/// forty per 10 lb at the same slot, engine (real): QB 0.047 (0.053), RB
+/// 0.031 (0.031), WR 0.018 (0.018), TE 0.064 (0.069), OT 0.056 (0.058),
+/// IOL 0.043 (0.055), EDGE 0.053 (0.051), DT 0.070 (0.060), LB 0.050
+/// (0.044), CB 0.029 (0.021), S 0.015 (0.007). Until 2026-12-22 the sizes
+/// ran two to five times the slopes they gave (LB -9.0), because a better
+/// prospect was drawn both heavier and faster and the draft mixed the two.
+/// No top or floor. Proposed, not confirmed. Order: `Position::ALL`.
 pub const SPEED_FOR_SIZE: [f64; POSITION_COUNT] =
     [-0.4, 0.0, 1.0, -6.3, -1.8, -1.4, -2.2, -3.8, -2.0, 0.2, 4.6, 0.0, 0.0, 0.0];
 
@@ -646,8 +642,8 @@ pub const SPEED_FOR_SIZE: [f64; POSITION_COUNT] =
 /// linebacker or defensive tackle looked more like a lighter, faster spot's
 /// body: drafted linebackers ran 0.010 s slower per 10 lb at the same slot
 /// (real 0.044), defensive tackles 0.012 (real 0.060), safeties 0.023
-/// (real 0.007). Inside his spot his speed for his size now comes from his
-/// grown weight against his spot's typical frame at his talent
+/// (real 0.007). Inside his spot his speed for his size now comes from the
+/// weight his frame plays at against his spot's typical frame
 /// (`SPEED_FOR_SIZE`), about the spot's mean, so a spot's speed doesn't
 /// move with talent either. Kickers, punters and snappers keep theirs.
 fn speed_for_size(mix: f64, natural: Position, fw: f64) -> f64 {
@@ -988,25 +984,23 @@ fn body_lean(base: &mut Attributes, natural: Position, talent: f64, fw: f64, rol
     hold_overall(base, natural, talent);
 }
 
-/// Strength and lower-body rating points a man has for 10 lb over his
-/// spot's combine weight, at the same overall (the strength draw lane,
-/// 2026-12-20). Sized so the drafted men of 32 classes of 250,000 bench
-/// what the real combine's heavier men bench at the same draft slot
-/// (nflverse 2005-2025, `data/real-world/bench_weight.json`, read by
-/// `bench_check`): the bench reads his mass on its own (0.73 reps a 10 lb),
-/// so where real heavier men bench less than their mass gives (the line,
-/// tight ends, edges, quarterbacks) a heavier man is a little weaker for
-/// his size, and where they bench more (backs, receivers, corners,
-/// safeties) a little stronger. At the same overall, drafted men's reps per
-/// 10 lb, engine (real): QB 0.59 (raw 0.79, 18 men at the same slot), RB
-/// 0.89 (0.89), WR 1.15 (1.12), TE 0.47 (0.44), OT 0.37 (0.43), IOL 0.48
-/// (0.41), EDGE 0.63 (0.78), DT 0.50 (0.58), LB 1.00 (0.89), CB 0.98
-/// (1.05), S 1.60 (1.79); before, EDGE 1.87, TE 1.42, QB 1.74. The
-/// linebackers' and safeties' strength used to come from the body lean
-/// (`body_lean`), sized on run tackles; it comes from here now. Since the
-/// bend by size lane (`FEET_FOR_SIZE`, 2026-12-21): QB 0.52, RB 0.98, WR
-/// 1.14, TE 0.19, OT 0.50, IOL 0.53, EDGE 0.64, DT 0.49, LB 0.77, CB 0.91,
-/// S 1.36, each within about 2 of its noise (0.17) of real. No top or
+/// Strength and lower-body rating points a man has for each 10 lb he plays
+/// at over his spot's combine weight, at the same overall (the strength
+/// draw lane, 2026-12-20; sized again 2026-12-22, when talent at 14 stopped
+/// setting a boy's weight). Sized so the drafted men of 32 classes of
+/// 250,000 bench what the real combine's heavier men bench at the same
+/// draft slot (nflverse 2005-2025, `data/real-world/bench_weight.json`,
+/// read by `bench_check`): the bench reads his mass on its own (0.73 reps a
+/// 10 lb), so where real heavier men bench less than their mass gives (the
+/// line, tight ends, edges, quarterbacks) a heavier man is a little weaker
+/// for his size, and where they bench more (backs, receivers, corners,
+/// safeties) a little stronger. Drafted men's reps per 10 lb at the same
+/// slot, engine (real): QB 0.46 (raw 0.79, 18 men at the same slot), RB
+/// 0.90 (0.89), WR 1.03 (1.12), TE 0.58 (0.44), OT 0.60 (0.43), IOL 0.21
+/// (0.41), EDGE 0.63 (0.78), DT 0.64 (0.58), LB 0.95 (0.89), CB 1.17
+/// (1.05), S 1.46 (1.79), each within about 2 of its noise (0.17) of real.
+/// The linebackers' and safeties' strength used to come from the body lean
+/// (`body_lean`), sized on run tackles; it comes from here now. No top or
 /// floor: a freak's size and strength are his own. Proposed, not
 /// confirmed. Order: `Position::ALL`.
 pub const STRENGTH_FOR_SIZE: [f64; POSITION_COUNT] =
@@ -1025,9 +1019,9 @@ fn strength_for_size(base: &mut Attributes, natural: Position, talent: f64, fw: 
     hold_overall(base, natural, talent);
 }
 
-/// Agility points a man has for 10 lb over his spot's combine weight, at
-/// the same overall (the bend by size lane, 2026-12-21). Before it his
-/// frame's likeness to the next heavier spot's elite shape and the
+/// Agility points a man has for each 10 lb he plays at over his spot's
+/// combine weight, at the same overall (the bend by size lane, 2026-12-21).
+/// Before it his frame's likeness to the next heavier spot's elite shape and the
 /// make-up at his overall gave a heavier man at one spot about a point a
 /// 10 lb more Agility and Flexibility, so heavier linemen ran the 3-cone
 /// and the shuttle nearly as fast as light ones: drafted tackles 0.031 s
@@ -1039,24 +1033,25 @@ fn strength_for_size(base: &mut Attributes, natural: Position, talent: f64, fw: 
 /// 250,000 so the drafted men run the real combine's 3-cone and 20-yard
 /// shuttle a 10 lb at the same draft slot (nflverse 2005-2025,
 /// `data/real-world/agility_weight.json`, read by `agility_check`). At the
-/// same overall, drafted men's 3-cone and shuttle seconds a 10 lb, engine
-/// (real): QB 0.059 and 0.054 (0.062 and 0.050), RB 0.043 and 0.032 (0.042
-/// and 0.033), WR 0.029 and 0.011 (0.031 and 0.019), TE 0.079 and 0.051
-/// (0.079 and 0.052), OT 0.119 and 0.077 (0.114 and 0.074), IOL 0.106 and
-/// 0.075 (0.099 and 0.066), EDGE 0.070 and 0.042 (0.068 and 0.040), DT
-/// 0.113 and 0.067 (0.103 and 0.060), LB 0.039 and 0.020 (0.037 and
-/// 0.024), CB 0.026 and 0.019 (0.016 and 0.013), S 0.023 and 0.011 (0.026
+/// same slot, drafted men's 3-cone and shuttle seconds a 10 lb, engine
+/// (real), sized again 2026-12-22 when talent at 14 stopped setting a boy's
+/// weight: QB 0.079 and 0.057 (0.062 and 0.050), RB 0.039 and 0.031 (0.042
+/// and 0.033), WR 0.034 and 0.020 (0.031 and 0.019), TE 0.085 and 0.059
+/// (0.079 and 0.052), OT 0.124 and 0.084 (0.114 and 0.074), IOL 0.099 and
+/// 0.064 (0.099 and 0.066), EDGE 0.076 and 0.045 (0.068 and 0.040), DT
+/// 0.106 and 0.066 (0.103 and 0.060), LB 0.054 and 0.035 (0.037 and
+/// 0.024), CB 0.022 and 0.014 (0.016 and 0.013), S 0.047 and 0.029 (0.026
 /// and 0.020); each position's mean as before. No top or floor. Proposed,
 /// not confirmed. Order: `Position::ALL`.
 pub const FEET_FOR_SIZE: [f64; POSITION_COUNT] =
-    [-1.9, 0.4, 1.6, -2.8, -5.5, -2.1, 0.0, -2.0, 1.2, 1.7, 2.0, 0.0, 0.0, 0.0];
+    [-1.5, 0.4, 2.0, -2.0, -5.5, -2.1, 0.7, -2.0, 2.8, 3.0, 3.5, 0.0, 0.0, 0.0];
 
-/// Flexibility points a man has for 10 lb over his spot's combine weight,
-/// at the same overall: the 3-cone's bend once `FEET_FOR_SIZE` sets the
+/// Flexibility points a man has for each 10 lb he plays at over his spot's
+/// combine weight, at the same overall: the 3-cone's bend once `FEET_FOR_SIZE` sets the
 /// shuttle's feet (the bend by size lane). Proposed, not confirmed. Order:
 /// `Position::ALL`.
 pub const BEND_FOR_SIZE: [f64; POSITION_COUNT] =
-    [0.2, 1.8, 1.2, -1.5, -2.0, -2.0, -0.7, -2.3, 1.8, 2.6, 1.8, 0.0, 0.0, 0.0];
+    [0.6, 1.8, 1.4, -1.0, -2.0, -2.0, -0.3, -2.3, 2.5, 3.2, 3.0, 0.0, 0.0, 0.0];
 
 /// His feet and bend for his size at his spot (`FEET_FOR_SIZE`,
 /// `BEND_FOR_SIZE`), by the weight his spot's program puts him at, his

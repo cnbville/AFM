@@ -534,7 +534,8 @@ pub fn weight_room_room(position: crate::positions::Position, potential: f64, fr
 pub fn frame_from(position: crate::positions::Position, potential: f64, age: f64, adult: f64) -> f64 {
     let hs = clamp(age - 14.0, 0.0, 4.0);
     let past = clamp(age - 18.0, 0.0, 8.0);
-    let left = (1.0 - weight_room_pace(true, 10.0, 0.0)).powf(hs) * (1.0 - weight_room_pace(false, 10.0, 0.0)).powf(past);
+    let left =
+        (1.0 - weight_room_pace(true, 10.0, 0.0)).powf(hs) * (1.0 - weight_room_pace(false, 10.0, 0.0)).powf(past);
     crate::athlete::frame_behind(position, potential, left, adult)
 }
 
@@ -544,9 +545,7 @@ pub fn frame_from(position: crate::positions::Position, potential: f64, age: f64
 /// tackles 294 lb, linebackers 221, corners 177), faster with his work
 /// ethic and a strength staff (proposed, not confirmed).
 pub fn weight_room_pace(hs: bool, work_ethic: f64, physical: f64) -> f64 {
-    (if hs { 0.5 } else { 0.33 })
-        * clamp(0.7 + 0.03 * work_ethic, 0.7, 1.3)
-        * (1.0 + 0.15 * clamp(physical, -1.0, 1.0))
+    (if hs { 0.5 } else { 0.33 }) * clamp(0.7 + 0.03 * work_ethic, 0.7, 1.3) * (1.0 + 0.15 * clamp(physical, -1.0, 1.0))
 }
 
 /// Whether an attribute is past its decline onset this year, by the

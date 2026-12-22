@@ -192,8 +192,10 @@ fn kickers_and_punters_weigh_what_real_ones_do() {
         mean(&w)
     };
     let (k, p) = (weights(Position::K), weights(Position::P));
-    assert!(k > 170.0 && k < combine_size(Position::K).2, "kickers {k}");
-    assert!(p > 185.0 && p < combine_size(Position::P).2 && p > k + 5.0, "punters {p}");
+    for (pos, w) in [(Position::K, k), (Position::P, p)] {
+        assert!((w - combine_size(pos).2).abs() < 10.0, "{pos:?} {w}");
+    }
+    assert!(p > k + 5.0, "punters {p}, kickers {k}");
 }
 
 #[test]
