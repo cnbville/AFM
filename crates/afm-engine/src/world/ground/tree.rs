@@ -130,7 +130,9 @@ pub(crate) fn call(w: &mut World, prog: usize, you: usize, who: Who, h: usize, d
         Err(k) => w.ground.lists.insert(k, (who, d)),
     }
     let trusted = lv >= Level::Trusted;
-    let mut body = vec![opener(w, you, who, d)];
+    // While Ground is locked your coordinator takes the call (lane SS3).
+    let (man, locked) = standing::taker(w, prog, you, d);
+    let mut body = if locked { Vec::new() } else { vec![opener(w, you, who, d)] };
     let mut named: Vec<(u32, String)> = Vec::new();
     for (i, s) in picked {
         let id = w.people[i].player.id;
@@ -144,7 +146,7 @@ pub(crate) fn call(w: &mut World, prog: usize, you: usize, who: Who, h: usize, d
                 how: How::Tree,
                 from: Some(who),
                 tipper: None,
-                man: Some(you as u32),
+                man: Some(man as u32),
                 level: lv as u8,
                 said: said.clone(),
                 height: Some(nums.0),
@@ -163,16 +165,23 @@ pub(crate) fn call(w: &mut World, prog: usize, you: usize, who: Who, h: usize, d
             // before you ask (as his own coach's list, GR19).
             let v = w.scouting.dept.looks.entry(id).or_default();
             if !v.iter().any(|l| l.kind == Kind::Call && l.date == d) {
-                v.push(SeatLook { who: readers::COACH + you as u32, kind: Kind::Call, date: d });
+                v.push(SeatLook { who: readers::COACH + man as u32, kind: Kind::Call, date: d });
             }
-            if !w.scouting.dept.asks.iter().any(|a| a.0 == id && a.1 == Kind::HsFilm) {
-                w.scouting.dept.asks.push((id, Kind::HsFilm, d));
-            }
+        }
+        // A Trusted man sends the tape himself; your coordinator asks for it.
+        if (trusted || locked) && !w.scouting.dept.asks.iter().any(|a| a.0 == id && a.1 == Kind::HsFilm) {
+            w.scouting.dept.asks.push((id, Kind::HsFilm, d));
         }
         body.push(said);
         named.push((id, w.people[i].name.clone()));
     }
     let why = to_you(w, you, who, h);
+    if locked {
+        let ids: Vec<u32> = named.iter().map(|k| k.0).collect();
+        let what = standing::called_words(w, who);
+        standing::took(w, prog, d, what, why.first().map(String::as_str), &ids, " and I've asked for the tape");
+        return true;
+    }
     standing::post_tree_call(w, who, d, body, why, &named);
     true
 }
