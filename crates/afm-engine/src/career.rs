@@ -1334,8 +1334,17 @@ pub(crate) fn draft_order(teams: &[Team], rng: &mut Rng) -> Vec<usize> {
     v.into_iter().map(|(t, _)| t).collect()
 }
 
+/// The weakest starter a club is content with, at any position.
+pub const STARTER_LINE: f64 = 78.0;
+
 /// How much a team needs a position, in grade points.
 pub fn need(team: &Team, pos: Position) -> f64 {
+    need_at(team, pos, STARTER_LINE)
+}
+
+/// [`need`] against another line: the draft reads each position's own
+/// (`league::starter_lines`).
+pub fn need_at(team: &Team, pos: Position, line: f64) -> f64 {
     let Some((rating, age)) = team.weakest_starter(pos) else {
         return 0.0;
     };
@@ -1348,7 +1357,7 @@ pub fn need(team: &Team, pos: Position) -> f64 {
             return -8.0;
         }
     }
-    clamp((78.0 - rating) / 2.5, -1.5, 3.0) + if age >= 31 { 1.0 } else { 0.0 }
+    clamp((line - rating) / 2.5, -1.5, 3.0) + if age >= 31 { 1.0 } else { 0.0 }
 }
 
 /// A class player who signed with a pro team.
@@ -1395,13 +1404,15 @@ fn run_draft(
     }
     // Boards rank each prospect against others at his position first, since
     // positions mature at different ages (a 21-year-old quarterback rates lower
-    // than a back of the same promise); position value and need come on top.
+    // than a back of the same promise), at the depth the league's openings
+    // there reach; position value and need come on top.
     let grade_of = |records: &[CareerRecord], i: usize| records[i].draft_grade.unwrap_or(0.0);
     let mut pool: Vec<usize> =
         entrants.iter().copied().filter(|&i| !records[i].player.position.is_specialist()).collect();
-    let align = PositionAligner::new(
-        &pool.iter().map(|&i| (records[i].player.position, grade_of(records, i))).collect::<Vec<_>>(),
-    );
+    let samples: Vec<(Position, f64)> =
+        pool.iter().map(|&i| (records[i].player.position, grade_of(records, i))).collect();
+    let align = PositionAligner::by_demand(&samples, &crate::league::demand(teams), draft_slots as usize);
+    let lines = crate::league::starter_lines(teams);
     for &i in &pool {
         let r = &mut records[i];
         r.draft_grade = Some(align.align(r.player.position, r.draft_grade.unwrap_or(0.0)));
@@ -1461,7 +1472,7 @@ fn run_draft(
                 continue;
             }
             let pos = r.player.position;
-            let n = need(&teams[t], pos) * if round <= 2 { 0.5 } else { 1.0 };
+            let n = need_at(&teams[t], pos, lines[pos.index()]) * if round <= 2 { 0.5 } else { 1.0 };
             let pv = position_value(pos) * rf;
             let grade = grade_of(records, i);
             // A strong team with one hole reaches for a rare talent who fills it.

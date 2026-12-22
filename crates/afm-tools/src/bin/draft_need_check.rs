@@ -13,8 +13,15 @@
 //! of 2000-2025; how far clubs went past the public order; a club's second
 //! man at one position in rounds 1-3; examples; and that the world's own
 //! draft is the one with the calls heard.
+//! With `demand` it compares the boards' scale instead (2026-12-22): the
+//! same morning's draft on the places clubs have to fill (`league::demand`)
+//! against each position lined up on its own entrants, as boards read before,
+//! with the class's own mix, each position's share of the openings and the
+//! real drafts (`draft_demand.json`).
 //! Usage: draft_need_check [scale] [history_years] [seed] [drafts]
-//! (defaults 0.25, 1, 557, 6)
+//! (defaults 0.25, 1, 557, 6), or
+//! draft_need_check demand <world file> [drafts] (a full-size world, games on
+//! the stand-in; the Draft check workflow runs it on a published world)
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -39,6 +46,10 @@ fn band(round: u32) -> usize {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
+    if args.get(1).map(String::as_str) == Some("demand") {
+        let file = args.get(2).expect("a world file");
+        return demand(file, args.get(3).and_then(|s| s.parse().ok()).unwrap_or(4));
+    }
     let scale: f64 = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(0.25);
     let years: u32 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(1);
     let seed: u32 = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(557);
@@ -256,6 +267,89 @@ fn positions(all: &[(i32, DraftAb)]) {
             println!("  {:<4}  {:>5.1}  {:>10.1}  {:>4.1}", p.name(), pct(on[i], n), pct(off[i], n), r);
         }
     }
+}
+
+/// A published world played on, each draft morning's draft made on the old
+/// scale and the new.
+fn demand(file: &str, drafts: usize) {
+    let t0 = std::time::Instant::now();
+    let mut w = afm_engine::save::read_world(std::path::Path::new(file)).expect("read the world");
+    w.options.engine_from = Some(2100);
+    println!("{file}: read in {:.0} s, {}", t0.elapsed().as_secs_f64(), w.today);
+    let real = afm_tools::stats::real_draft_shares();
+    let share = |v: &[usize; POSITION_COUNT]| {
+        let n = v.iter().sum::<usize>().max(1) as f64;
+        v.map(|x| 100.0 * x as f64 / n)
+    };
+    let mut total = [[[0usize; POSITION_COUNT]; 3]; 2];
+    let (mut class, mut open) = ([0usize; POSITION_COUNT], [0.0f64; POSITION_COUNT]);
+    let mut years: Vec<[[f64; POSITION_COUNT]; 2]> = Vec::new();
+    while years.len() < drafts {
+        if w.draft_run.is_none() && w.today == w.dates.draft[0].date {
+            let need = afm_engine::league::demand(&w.nfl);
+            let arms = afm_engine::debug::draft_scales(&mut w);
+            for &(i, _) in &w.draft_run.as_ref().expect("the draft is set up").pool {
+                class[w.people[i].player.position.index()] += 1;
+            }
+            let mut year = [[0usize; POSITION_COUNT]; 2];
+            for (a, picks) in arms.iter().enumerate() {
+                for p in picks {
+                    total[a][band(p.round)][p.pos.index()] += 1;
+                    year[a][p.pos.index()] += 1;
+                }
+            }
+            for (o, n) in open.iter_mut().zip(need) {
+                *o += 100.0 * n / drafts as f64;
+            }
+            println!("{}: {} picks ({:.0} s in)", w.today, arms[1].len(), t0.elapsed().as_secs_f64());
+            for pos in Position::ALL.into_iter().filter(|p| !p.is_specialist()) {
+                let k = pos.index();
+                println!(
+                    "  {:<4} old {:>3}  new {:>3}  openings {:>4.1}%",
+                    pos.name(),
+                    year[0][k],
+                    year[1][k],
+                    100.0 * need[k]
+                );
+            }
+            years.push(year.map(|y| share(&y)));
+            w.advance_day();
+        }
+        w.advance_day();
+    }
+    println!("\n## All {} drafts (% of picks)", years.len());
+    println!("pos   class  openings |  old   new  real | old by round (1, 2-3, 4-7)  new by round");
+    let class = share(&class);
+    let sum = |a: usize| {
+        let mut v = [0usize; POSITION_COUNT];
+        total[a].iter().for_each(|b| v.iter_mut().zip(b).for_each(|(x, y)| *x += y));
+        share(&v)
+    };
+    let (old, new) = (sum(0), sum(1));
+    let mut gap = [0.0; 2];
+    for pos in Position::ALL.into_iter().filter(|p| !p.is_specialist()) {
+        let (k, r) = (pos.index(), 100.0 * real[pos.index()]);
+        gap[0] += (old[k] - r).abs();
+        gap[1] += (new[k] - r).abs();
+        let rounds = |a: usize| total[a].map(|b| format!("{:>5.1}", share(&b)[k])).join(" ");
+        println!(
+            "{:<4}  {:>5.1}  {:>8.1} | {:>4.1}  {:>4.1}  {:>4.1} | {}          {}",
+            pos.name(),
+            class[k],
+            open[k],
+            old[k],
+            new[k],
+            r,
+            rounds(0),
+            rounds(1)
+        );
+    }
+    println!(
+        "summed gap to real: old {:.1} points, new {:.1}; done in {:.0} s",
+        gap[0],
+        gap[1],
+        t0.elapsed().as_secs_f64()
+    );
 }
 
 /// How far each pick went past the public order: the man's place on it
