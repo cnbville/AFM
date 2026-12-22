@@ -6770,7 +6770,7 @@ impl<'a> Game<'a> {
             self.hold(p);
             return None;
         }
-        if let Some(Input::Call { defense: Some(dc), .. }) = dinput {
+        if let Some(Input::Call { defense: Some(mut dc), .. }) = dinput {
             let sheet = self.def_options(sit, call, &dcall, qb_watch);
             let on_sheet = (dcall.coverage == dc.coverage && dcall.pressure == dc.pressure)
                 || sheet.iter().any(|x| x.coverage == dc.coverage && x.pressure == dc.pressure)
@@ -6779,6 +6779,16 @@ impl<'a> Game<'a> {
             self.mark.2 |= !on_sheet;
             self.mark.3 = dcall.describe();
             self.def_script = false;
+            // Where the strong safety plays in your call is your staff's
+            // word, as its own call has it or on its own keyed draw.
+            dc.down = if dc.coverage == dcall.coverage {
+                dcall.down
+            } else {
+                let side = &self.sides[d];
+                let dctx = calling::DefCtx { hitter: side.safety_hitter(self.rules().level), ..Default::default() };
+                let p = calling::safety_down(&side.team.staff, &side.mem, sit, &call.formation, &dctx);
+                Rng::new((self.s.seed as u32) ^ self.n.wrapping_mul(0x9E37_79B1) ^ 0x05AF_E7D0).chance(p)
+            };
             return Some(dc);
         }
         Some(dcall)
@@ -8225,6 +8235,7 @@ impl<'a> Game<'a> {
             }
             if r.kind != PlayType::Run {
                 md.opp_pass += 1.0;
+                md.opp_pass_epa += epa_est;
                 if r.air_yards >= 15.0 {
                     md.opp_deep_epa += epa_est;
                 }
@@ -8233,7 +8244,10 @@ impl<'a> Game<'a> {
                 }
             } else {
                 md.opp_runs += 1.0;
-                md.opp_run_epa += epa_est;
+                if md.opp_run_log.len() >= super::answers::RECENT {
+                    md.opp_run_log.remove(0);
+                }
+                md.opp_run_log.push(r.yards as f32);
             }
         }
         // A try scores only as a try (its points are added by `pat`): the
@@ -8726,6 +8740,20 @@ impl<'a> Game<'a> {
                 } else {
                     " Taken all the way back, but a flag takes the score off the board."
                 });
+            }
+        }
+        // The extra man in the box, and what brought him there (`answers`).
+        if r.kind == PlayType::Run && dcall.loaded() && r.box_count > 0 {
+            let log = &self.sides[1 - r.offense].mem.opp_run_log;
+            let a_carry = log.iter().map(|&y| y as f64).sum::<f64>() / log.len().max(1) as f64;
+            if log.len() >= super::answers::RECENT && a_carry >= 6.0 {
+                w.push_str(&format!(
+                    " The safety had walked down, {} in the box: their last {} runs had gained {a_carry:.1} a carry.",
+                    r.box_count,
+                    log.len(),
+                ));
+            } else {
+                w.push_str(&format!(" The safety had walked down, {} in the box.", r.box_count));
             }
         }
         if !res.notes.busts.is_empty() {

@@ -3180,16 +3180,28 @@ fn deep_fit(sim: &Sim, i: usize, s: &Snap, cp: V2, me: V2, post: bool) -> (f64, 
     (wait, fill, share + FIT_DOWNHILL * downhill)
 }
 
+/// How far outside the ball the nickel back plays with no second receiver on
+/// his side: over the outside shoulder of the last man on the line, an
+/// overhang and not a man in the box. At 5.5 yards he stood in it every
+/// time, so two receivers always met seven in the box; real NFL defenses
+/// show six or fewer against two on 42% of first downs, and 6.31 men with a
+/// nickel back on against 6.81 without (nflverse participation, 2022-25,
+/// `run_answers.json`): the test league now 42%.
+const APEX: f64 = 8.0;
+
 /// The rotated-down strong safety's depth is the call's (scheme-fit item
 /// 20): 8.1 yards, where the level's typical strong safety stood (just
 /// outside the box count), and 0.9 either way snap to snap, whoever plays
 /// it. His staff's read of him (S-A) decides how often the call rotates him
 /// down (`calling`, `DefCtx::hitter`), and his skills how well he plays it.
 /// Before, his own read moved him a yard a point, so a better cover man
-/// played the run deeper.
+/// played the run deeper. A call that walks him down into the box
+/// (`answers::safety_down`) has him at linebacker depth.
+const SS_DOWN: f64 = 8.1;
+const SS_BOX: f64 = 5.4;
 fn ss_depth(s: &Snap, di: usize) -> f64 {
     let j = snap_jitter(s.los, di) * 2.0 - 1.0;
-    8.1 + 0.9 * j
+    (if s.dcall.loaded() { SS_BOX } else { SS_DOWN }) + 0.9 * j
 }
 
 /// The travelling corner (C1): against a deep threat he fears, the
@@ -3359,7 +3371,7 @@ fn align_defense(s: &Snap, agents: &[Agent], roles: &[Option<ORole>], travel: bo
                     let (list, side) = if st > 0.0 { (&left, 1.0) } else { (&right, -1.0) };
                     match list.get(1) {
                         Some(&p) => v2(los + 4.0, p.y - 0.8 * side),
-                        None => v2(los + 5.0, by + side * 5.5),
+                        None => v2(los + 5.0, by + side * APEX),
                     }
                 }
                 DSlot::DCB => {

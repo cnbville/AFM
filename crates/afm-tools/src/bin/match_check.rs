@@ -3070,6 +3070,14 @@ fn main() {
     if std::env::var("AFM_LATE").is_ok() {
         late_calls(&results, level);
     }
+    // AFM_GASH=file.csv: every scrimmage snap as a row, for how defenses
+    // answer a run that is working (`run_answers.py rows file.csv` beside the real
+    // slopes in `run_answers.json`).
+    if let Ok(path) = std::env::var("AFM_GASH") {
+        let sides: Vec<(usize, usize)> = (0..results.len()).map(&pair).collect();
+        let sharp: Vec<f64> = teams.iter().map(|t| t.staff.defense.adaptation).collect();
+        gash_rows(&results, &sides, &sharp, &path);
+    }
     // The NFL's clubs, how far apart and how lucky (logic lane L1, champions
     // who repeat): each club's strength in points a game from the margins
     // (`team_ratings`), the games' own luck about it, and how often the
@@ -11737,6 +11745,63 @@ fn doubles_read(
             .unwrap_or_default();
         println!("    real (ESPN): {}", marks.join("; "));
     }
+}
+
+/// The scrimmage snaps of the games as CSV rows for `run_answers.py` (AFM_GASH):
+/// the situation, the call, what came of it and how the defense lined up,
+/// with the columns the real NFL's rows have.
+fn gash_rows(results: &[afm_engine::game::GameResult], sides: &[(usize, usize)], sharp: &[f64], path: &str) {
+    use std::fmt::Write;
+    let mut out = String::from("g,off,de,sharp,q,down,togo,yl,sd,hl,run,epa,yds,wr,db,box,two,man,five,front,call\n");
+    for (g, r) in results.iter().enumerate() {
+        for p in &r.stats.plays {
+            let run = p.kind == PlayType::Run;
+            if p.nullified
+                || p.down == 0
+                || !matches!(p.kind, PlayType::Run | PlayType::Pass | PlayType::Sack | PlayType::Scramble)
+            {
+                continue;
+            }
+            let o = p.offense.min(1);
+            let ids = [sides[g].0, sides[g].1];
+            // The real rows' two-high is Cover 2, 4, 6 and 2-man; nothing
+            // on a run, where no coverage is charted.
+            let cov = p.defense_call.split(',').next().unwrap_or("").to_lowercase();
+            let two = ["cover 2", "tampa", "cover 4", "quarters", "cover 6", "2-man"].iter().any(|c| cov.contains(c));
+            let half = p.clock + if p.quarter % 2 == 1 { 900.0 } else { 0.0 };
+            let wr = match p.personnel.as_str() {
+                "10" => 4,
+                "11" => 3,
+                "12" | "21" => 2,
+                _ => 1,
+            };
+            let backs = p.roles[1].iter().filter(|&&s| (8..=13).contains(&s)).count();
+            let pass = |x: bool| if run { String::new() } else { (x as u8).to_string() };
+            let _ = writeln!(
+                out,
+                "{g},{},{},{:.1},{},{},{:.1},{:.1},{},{:.0},{},{:.3},{:.1},{wr},{backs},{},{},{},{},{},{}",
+                ids[o],
+                ids[1 - o],
+                sharp[ids[1 - o]],
+                p.quarter,
+                p.down,
+                p.togo,
+                p.yardline_100,
+                p.score[o] - p.score[1 - o],
+                half,
+                run as u8,
+                p.epa,
+                p.yards,
+                p.box_count,
+                pass(two),
+                pass(p.coverage_man),
+                pass(p.rushed.count_ones() >= 5),
+                p.defense_call.replace(',', "/"),
+                p.call.replace(',', "/"),
+            );
+        }
+    }
+    std::fs::write(path, out).expect("AFM_GASH file");
 }
 
 /// Calls by score and clock (late-game calling, realism audit item 11): on

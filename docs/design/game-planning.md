@@ -112,7 +112,7 @@ Today a defender who bites on a fake loses time, but not ground.
 
 - **Halftime is a checkpoint.** Real coordinators look at who got beaten and change a few things: a key, a coverage rule, a protection, a pressure. Today the engine adapts from today's EPA, without stopping.
 - **A change budget.** Each change costs busts, because the men have to play something new without a week of practice. How many changes a staff can make without busts depends on its coaches' teaching and on the men's Football IQ. Bigger changes mean more busts.
-- **AI defenses adjust.** They must answer a run that's gashing them (today they keep a two-high shell and a four-man rush, `GAPS.md`). Their changes are read from what beat them, through their own errors.
+- **AI defenses adjust.** They must answer a run that's gashing them (built 2026-12-22 at the real size: the safety in the box, the backs and the shells read today's game, `game/answers.rs`, `docs/match-engine.md`, "Defenses answer the run"; answers to a repeated pass concept wait). Their changes are read from what beat them, through their own errors.
 - **Your side.** Your halftime screen shows your staff's notes on what is beating you and what is working (game day topic 9). You pick the changes, or you let the staff do it.
 - **Real targets:** teams score about 1.2 fewer points a team in the second half (a weak source). A first-half lead shows no significant effect on second-half EPA. The halftime effect's size is contested, so it stays small.
 
