@@ -708,6 +708,11 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 - **Agreed (Cain, 2026-12-20, 20:01 UTC, "then continue"):** all 24 items in `docs/design/ear-purpose.md`: the ear reads each line's purpose (rally, dare, challenge with belief, a standard, honest gloom, own it, console, apologize, tease, joke, brush off outsiders, warn, inform, sell, ask) and the coach's style, on the team card and in the player's mind; each purpose lands by each man's makeup; the delivery fixes (effort fire isn't abuse, cursing about the work doesn't offend a room, a losing room wants change, your reputation from the first line); the room's own words; two bugs (a true point beside a sting, badge and words matching); game day reads the purpose; a check set run twice.
 - **Proposed, not confirmed:** every size. **Building:** lane EP1 (items 1-15, 20, 24); EP2 (16-19, 21-23) after it.
 
+## 57. A broken plan costs trust (thread "Make broken plans cost a player's trust", 2026-12-22)
+
+- Cain, on the coordinator's list ("agreed on all"): breaking a plan you agreed with a player costs you his trust. A plan counts as broken when you break it, not when something outside your control stops it, such as his injury.
+- Built 2026-12-22 (`world/folk/plans.rs`; `docs/reference/how-it-works/live-talks.md`, "Plans he counts on"). Claude's picks, proposed, not confirmed: a third of a broken promise's cost (`PLAN_SHARE` 0.35), half of that when you tell him to his face it has changed (`CHANGED_SHARE`), his own trust and mood only, nothing gained when a plan happens, a hope or a maybe never judged, a plan about something you don't decide only remembered.
+
 ## Superseded decisions
 
 | Old | Replaced by | When |

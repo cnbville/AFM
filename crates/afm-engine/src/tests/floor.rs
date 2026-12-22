@@ -87,7 +87,7 @@ fn team_meeting(w: &mut World) -> (u32, crate::world::folk::persona::room::Room)
 fn said(sid: u32, words: &str, reading: Reading) -> Conversation<'static> {
     Conversation {
         parts: Parts::today(),
-        said: Said { scene: sid, words: words.into(), reading, promises: Vec::new() },
+        said: Said { scene: sid, words: words.into(), reading, promises: Vec::new(), plans: Vec::new() },
     }
 }
 

@@ -61,6 +61,14 @@ function ppWordRow(p) {
     : "";
   return `<div class="item pp-word"><span class="when">${ppWordTag(p)}</span><span>${rich(p.who)}: ${esc(p.what)}${p.public ? ' <span class="tag key">In public</span>' : ""}${p.portal ? ' <span class="tag key" title="Still yours until he lands">In the portal</span>' : ""}${said}${p.why ? `<br><span class="small muted">${esc(p.why)}</span>` : ""}${p.test ? `<br><span class="small">${esc(p.test)}</span>` : ""}${plan}${tell}<br><span class="small muted">${esc(days)}</span></span></div>`;
 }
+// Plans you told a player: short of a promise, but he counts on them, and one
+// you don't do costs you some of his trust.
+function ppPlanRow(p, named) {
+  const what = p.what ? esc(named ? p.what : ppCap(p.what)) : `\u201c${esc(p.words)}\u201d`;
+  const said = p.what && p.words ? `<br><span class="small">You said: \u201c${esc(p.words)}\u201d</span>` : "";
+  const days = `Told him ${esc(p.made)}${p.due ? ` · ${p.state === "kept" || p.state === "broken" || p.state === "closed" ? "was due" : "due"} ${esc(p.due)}` : ""}`;
+  return `<div class="item pp-word"><span class="when">${ppWordTag(p)}</span><span>${named && p.who ? `${rich(p.who)}: ` : ""}${what}${said}<br><span class="small muted">${days}</span></span></div>`;
+}
 function ppMoodDot(v) {
   const c = v > 0.35 ? "var(--good)" : v > 0.1 ? "color-mix(in oklab, var(--good) 55%, var(--fg3))" : v > -0.15 ? "var(--fg3)" : v > -0.4 ? "color-mix(in oklab, var(--live) 55%, var(--fg3))" : "var(--live)";
   return `<i class="pp-dot" style="background:${c}"></i>`;
@@ -142,6 +150,7 @@ function ppAgenda(x) {
     <div class="col">
       <section class="panel"><h2>Your boss <small>${esc(x.boss.title)}</small></h2><p class="bigline">${rich(x.boss.link)}</p><p class="muted">${esc(x.boss.words)}</p>${goals}<div class="pp-acts"><button class="st-btn small glass" data-act="ppbossmeet">Ask for a meeting</button><a class="link small" data-act="pptabgo" data-t="Boss">The full file</a></div></section>
       <section class="panel"><h2>Promises <small>the ledger${x.promises.length ? ` · ${x.promises.length} open` : ""}</small></h2>${promises}</section>
+      ${(x.plans || []).length ? `<section class="panel"><h2>Plans they count on <small>what you told them you mean to do; not promises, but a broken one costs trust</small></h2><div class="items">${x.plans.map((p) => ppPlanRow(p, true)).join("")}</div></section>` : ""}
       <section class="panel"><h2>Coming up</h2>${due}</section>
       <section class="panel"><h2>What was said <small><a class="link" data-act="pptabgo" data-t="Log">All of it</a></small></h2>${log}</section>
     </div></div>`;
@@ -370,6 +379,7 @@ function ppSide(s, lead, pp, cast) {
       inner = `<div class="kv">${pp.trust ? `<dt>Trust</dt><dd>${esc(pp.trust.words)}</dd>` : ""}${pp.mentor ? `<dt>Mentor</dt><dd>${rich(pp.mentor)}</dd>` : ""}${pp.case ? `<dt>A case</dt><dd>${esc(pp.case)}</dd>` : ""}${pp.line ? `<dt>Your line</dt><dd>${esc(ppCap(pp.line))}</dd>` : ""}</div><p><a class="link" data-go="player" data-id="${lead.id}">His full page</a></p>`;
     } else if (t.t === "With you") {
       inner = pp.promises.length ? `<div class="items">${pp.promises.map((p) => `<div class="item"><span class="when">${esc(p.due)}</span><span>${esc(ppCap(p.what))} ${ppWordTag(p)}${p.why ? `<br><span class="small muted">${esc(p.why)}</span>` : ""}</span></div>`).join("")}</div>` : '<div class="muted small">No promises between you.</div>';
+      if ((pp.plans || []).length) inner += `<div class="st-label">Plans he counts on</div><div class="items">${pp.plans.map((p) => ppPlanRow(p)).join("")}</div>`;
     } else {
       inner = pp.ear.length ? `<div class="items">${pp.ear.map((e) => `<div class="item"><span class="when">${esc(e.sure)}</span><span>${rich(e.who)}<br><span class="muted small">${esc(e.what)}</span></span></div>`).join("")}</div>` : '<div class="muted small">Nobody your staff knows of.</div>';
     }
@@ -494,7 +504,7 @@ playerTab("People", {
       : stEmpty("", "No coach close to him yet.");
     const promises = x.promises.length ? `<div class="items">${x.promises.map((q) => `<div class="item"><span class="when">${esc(q.due)}</span><span>${esc(ppCap(q.what))} ${ppWordTag(q)}${q.why ? `<br><span class="small muted">${esc(q.why)}</span>` : ""}${q.test ? `<br><span class="small">${esc(q.test)}</span>` : ""}</span></div>`).join("")}</div>` : "";
     return `<div class="grid2"><div class="col"><section class="panel"><h2>How he is</h2><p class="pp-mood">${ppMoodDot(x.mood.value)} ${esc(x.mood.words)}${x.trust ? ` · <span class="muted">${esc(x.trust.words)}</span>` : ""}</p>${x.staffSays ? `<p class="small"><span class="st-label">Your staff thinks</span><br>${esc(x.staffSays)}</p>` : ""}${reasons}${x.out ? `<p><span class="tag due">Sitting</span> ${esc(x.out)}</p>` : ""}${x.life ? `<p><span class="st-label">At home</span><br>${esc(ppCap(x.life))}</p>` : ""}${x.case ? `<p><span class="st-label">A case</span><br>${esc(x.case)}</p>` : ""}</section>${mine}</div>
-      <div class="col"><section class="panel"><h2>His coaches</h2>${bonds}</section><section class="panel"><h2>In his ear</h2>${ear}</section><section class="panel"><h2>Close ties</h2>${x.mentor ? `<p class="small">Mentor: ${rich(x.mentor)}</p>` : ""}${ties}</section>${promises ? `<section class="panel"><h2>Promises to him</h2>${promises}</section>` : ""}</div></div>`;
+      <div class="col"><section class="panel"><h2>His coaches</h2>${bonds}</section><section class="panel"><h2>In his ear</h2>${ear}</section><section class="panel"><h2>Close ties</h2>${x.mentor ? `<p class="small">Mentor: ${rich(x.mentor)}</p>` : ""}${ties}</section>${promises ? `<section class="panel"><h2>Promises to him</h2>${promises}</section>` : ""}${(x.plans || []).length ? `<section class="panel"><h2>Plans he counts on <small>what you told him you mean to do; not promises, but a broken one costs trust</small></h2><div class="items">${x.plans.map((q) => ppPlanRow(q)).join("")}</div></section>` : ""}</div></div>`;
   },
 });
 

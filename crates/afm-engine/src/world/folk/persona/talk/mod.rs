@@ -112,6 +112,9 @@ pub struct Said {
     pub reading: Reading,
     /// One per `Act::Promise`, in the same order.
     pub promises: Vec<PromiseRead>,
+    /// Each plan of the line that is about something the game can judge
+    /// (`folk::plans`): said as what you mean to do, never as your word.
+    pub plans: Vec<folk::plans::PlanRead>,
 }
 
 /// The conversation: one line resolved with the given parts.
@@ -1214,7 +1217,8 @@ impl Resolving for Conversation<'_> {
         // decision in this line that says the opposite of an open promise
         // of yours breaks it now; he's told, and he raises it.
         if let Some(i) = yours_across(w, him, s) {
-            for k in contradicted(w, i, &acts, &facts) {
+            let against = Against::read(w, i, &acts, &facts);
+            for k in contradicted(w, i, &against) {
                 let what = w.folk.promises[k as usize].words();
                 t.say.released.push(format!(
                     "He reminds you that you promised him {what}: what you just said goes back on it, and he says so."
@@ -1222,6 +1226,16 @@ impl Resolving for Conversation<'_> {
                 t.settled
                     .push(format!("the coach went back on {} promise: {what}", crate::world::pronoun::you(w).his()));
                 t.broken.push(k);
+            }
+            // A plan he was counting on: no word broken, but it was what
+            // you told him, and it's gone.
+            for k in plans_changed(w, i, &against) {
+                let Some(p) = w.folk.plans[k as usize].what.as_deref() else { continue };
+                t.say.released.push(format!(
+                    "He was counting on the plan you told him before ({}): what you just said changes it, and he can say how that sits with him.",
+                    folk::plans::about(p)
+                ));
+                t.changed.push(k);
             }
         }
         // Asks put to someone else in the room by name (ear audit item 4):
@@ -1960,6 +1974,14 @@ impl Resolving for Conversation<'_> {
                 sc.outcome.push(line);
             }
         }
+        // Plans it changed, before the line's own plans are kept.
+        for k in &t.changed {
+            if let Some(line) = folk::plans::changed(w, *k as usize)
+                && let Some(sc) = w.folk.scenes.iter_mut().find(|x| x.id == id)
+            {
+                sc.outcome.push(line);
+            }
+        }
         let made_from = w.folk.promises.len();
         // Promises count the moment you say them (question 4), through P1
         // (a recruit's through the recruiting desk, above): to a player, to
@@ -1999,6 +2021,21 @@ impl Resolving for Conversation<'_> {
                     Some(Home::To(to, kind)) => talks::promise(w, to, kind, 0),
                     None => {}
                 }
+            }
+        }
+        // Your plans for him (Cain 2026-12-22): kept with what they are
+        // about, so one you don't do costs you; one the game can't judge he
+        // only remembers.
+        if facet == Facet::Other
+            && !crowd
+            && let Them::Player(pid) | Them::Kin(pid, _) = him
+        {
+            let mut held = false;
+            for p in &self.said.plans {
+                held |= folk::plans::tell(w, pid, Some(p), &p.words).is_some();
+            }
+            if !held && !t.planned.is_empty() {
+                folk::plans::tell(w, pid, None, &t.planned.join("; "));
             }
         }
         // A commitment he took: the goal on your boss's list, a booster's
@@ -2557,44 +2594,89 @@ pub fn promise_again(what: &str, belief: f64) -> Vec<String> {
     }]
 }
 
-/// The open promises to your player that a line's claims and decisions go
-/// back on (talk replies item 6): a start or his place against a word that
-/// drops him or a bench, a role against a bench or a cut, a position against
-/// a move, any of them against telling him he has no future here.
-fn contradicted(w: &World, i: usize, acts: &[Act], facts: &[Stated]) -> Vec<u32> {
-    use super::terms::Decision;
-    use crate::world::folk::future::Word;
-    use crate::world::folk::talks::{PromiseKind, PromiseTo};
-    let id = w.people[i].player.id;
-    let dropped = facts
-        .iter()
-        .any(|f| f.kind == "depth_rank" && f.about.is_none_or(|a| a == id) && claims::truth::demotion(&f.value));
-    let decided = |d: Decision| acts.iter().any(|a| matches!(a, Act::Decision(x) if *x == d));
-    let gone = decided(Decision::Cut)
-        || decided(Decision::Traded)
-        || acts.iter().any(|a| matches!(a, Act::Future { word, .. } if *word != Word::Backed));
-    let benched = decided(Decision::Benched) || decided(Decision::Redshirt);
-    let moved: Vec<u8> = acts
-        .iter()
-        .filter_map(|a| match a {
-            Act::Decision(Decision::PositionMoved(p)) => Some(*p),
-            Act::Request(Request::Position(p)) => Some(*p),
-            _ => None,
-        })
-        .collect();
-    w.folk
-        .promises
-        .iter()
-        .enumerate()
-        .filter(|(_, p)| p.to == PromiseTo::Player(id) && p.kept.is_none())
-        .filter(|(_, p)| match p.kind {
+/// What a line's claims and decisions say against where he stands with you
+/// (talk replies item 6): a start or his place against a word that drops
+/// him or a bench, a role against a bench or a cut, a position against a
+/// move, any of them against telling him he has no future here.
+struct Against {
+    dropped: bool,
+    gone: bool,
+    benched: bool,
+    moved: Vec<u8>,
+}
+
+impl Against {
+    fn read(w: &World, i: usize, acts: &[Act], facts: &[Stated]) -> Against {
+        use super::terms::Decision;
+        use crate::world::folk::future::Word;
+        let id = w.people[i].player.id;
+        let decided = |d: Decision| acts.iter().any(|a| matches!(a, Act::Decision(x) if *x == d));
+        Against {
+            dropped: facts.iter().any(|f| {
+                f.kind == "depth_rank" && f.about.is_none_or(|a| a == id) && claims::truth::demotion(&f.value)
+            }),
+            gone: decided(Decision::Cut)
+                || decided(Decision::Traded)
+                || acts.iter().any(|a| matches!(a, Act::Future { word, .. } if *word != Word::Backed)),
+            benched: decided(Decision::Benched) || decided(Decision::Redshirt),
+            moved: acts
+                .iter()
+                .filter_map(|a| match a {
+                    Act::Decision(Decision::PositionMoved(p)) => Some(*p),
+                    Act::Request(Request::Position(p)) => Some(*p),
+                    _ => None,
+                })
+                .collect(),
+        }
+    }
+
+    /// Whether the line goes back on what you told him he'd get.
+    fn undoes(&self, kind: talks::PromiseKind) -> bool {
+        use crate::world::folk::talks::PromiseKind;
+        let Against { dropped, gone, benched, ref moved } = *self;
+        match kind {
             PromiseKind::Start | PromiseKind::Join(0) | PromiseKind::Place(0) => gone || benched || dropped,
             PromiseKind::Place(_) => gone || dropped,
             PromiseKind::Snaps | PromiseKind::Touches | PromiseKind::Join(_) | PromiseKind::Usage => gone || benched,
             PromiseKind::Position(pos) => gone || moved.iter().any(|m| *m != pos),
             PromiseKind::Captain => gone,
             _ => false,
-        })
+        }
+    }
+}
+
+/// The open plans you told your player that a line changes.
+fn plans_changed(w: &World, i: usize, x: &Against) -> Vec<u32> {
+    let id = w.people[i].player.id;
+    w.folk
+        .plans
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| p.to == id && p.end.is_none())
+        .filter(|(_, p)| p.what.as_deref().is_some_and(|q| x.undoes(q.kind)))
+        .map(|(k, _)| k as u32)
+        .collect()
+}
+
+/// The open plans a line to your player changes, from its reading alone
+/// (the mind's route: `live_talk::mind::player` reads your quoted plan).
+pub fn plans_undone(w: &World, id: u32, r: &Reading) -> Vec<u32> {
+    let Some(i) = folk::person(w, id) else { return Vec::new() };
+    let facts: Vec<Stated> =
+        r.acts.iter().filter_map(|a| if let Act::Claim(f) = a { Some(f.clone()) } else { None }).collect();
+    plans_changed(w, i, &Against::read(w, i, &r.acts, &facts))
+}
+
+/// The open promises to your player that a line goes back on.
+fn contradicted(w: &World, i: usize, x: &Against) -> Vec<u32> {
+    use crate::world::folk::talks::PromiseTo;
+    let id = w.people[i].player.id;
+    w.folk
+        .promises
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| p.to == PromiseTo::Player(id) && p.kept.is_none())
+        .filter(|(_, p)| x.undoes(p.kind))
         .map(|(k, _)| k as u32)
         .collect()
 }

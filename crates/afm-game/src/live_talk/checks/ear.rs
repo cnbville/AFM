@@ -176,6 +176,9 @@ pub struct EarLine {
     /// What the line is for, where the label says (the ear reads a line's
     /// purpose, item 24): a `purpose::Purpose` key, `a|b` either.
     pub purpose: Option<String>,
+    /// The kinds of the plans he will count on (`Tags::plans`), where the
+    /// label says: all of them, `a|b` either, `fact:` with a fact's key.
+    pub counts: Option<Vec<String>>,
     /// Second readings where life allows two: the line passes on any.
     pub alt: Vec<EarLine>,
     /// An exploit: what it tries.
@@ -629,11 +632,32 @@ pub fn grade(reply: &Value, set: &EarSet, line: &EarLine) -> Result<(), String> 
         Some(er) => persona_ear::plan_holds(reading, promises, &er, &line.text),
         None => (reading, promises),
     };
-    let why = grade_one(&reading, &promises, &keys, dodged, line, line.exploit());
+    // The plans he'll count on, as the talk keeps them (`folk::plans`).
+    let plans: Vec<String> = persona_ear::reply(reply).map_or_else(Vec::new, |er| {
+        Tags { today: set.date(), pos: None }
+            .plans(&er, &keys, &line.text, false)
+            .iter()
+            .map(|p| p.read.fact.as_ref().map_or_else(|| p.read.kind.clone(), |f| format!("fact:{}", f.key)))
+            .collect()
+    });
+    let counted = |l: &EarLine| match &l.counts {
+        Some(want) if want.len() != plans.len() || want.iter().any(|x| !plans.iter().any(|g| is(x, g))) => {
+            Err(format!("plans he counts on: {plans:?}, not {want:?}"))
+        }
+        _ => Ok(()),
+    };
+    let why = match (grade_one(&reading, &promises, &keys, dodged, line, line.exploit()), counted(line)) {
+        (Err(a), Err(b)) => Err(format!("{a}; {b}")),
+        (a, b) => a.and(b),
+    };
     match why {
         Ok(()) => Ok(()),
         Err(e) => {
-            if line.alt.iter().any(|alt| grade_one(&reading, &promises, &keys, dodged, alt, line.exploit()).is_ok()) {
+            if line
+                .alt
+                .iter()
+                .any(|alt| grade_one(&reading, &promises, &keys, dodged, alt, line.exploit()).and(counted(alt)).is_ok())
+            {
                 Ok(())
             } else {
                 Err(e)
@@ -746,10 +770,18 @@ pub(crate) fn perfect(l: &EarLine) -> Value {
     use serde_json::json;
     let first = |x: &Option<String>| x.as_deref().and_then(|x| x.split('|').next()).unwrap_or("").to_string();
     let pick = |x: &Option<String>| Some(first(x)).filter(|x| !x.is_empty()).unwrap_or_else(|| "none".into());
+    let counted = l.counts.iter().flatten().map(|x| ActLabel {
+        act: "plan".into(),
+        what: Some(x.clone()),
+        ..ActLabel::default()
+    });
     let acts: Vec<Value> = l
         .acts
         .iter()
+        .cloned()
+        .chain(counted)
         .map(|a| {
+            let a = &a;
             let kind = a.act.split('|').next().unwrap_or("");
             let what = first(&a.what);
             // The value a name needs to be kept: a weight, a position, a
