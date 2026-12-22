@@ -29,6 +29,7 @@ fn season(year: i32, wins: u32, losses: u32, post: Post, conf: bool, title: bool
         share: None,
         vacated: 0,
         post,
+        sides: None,
     }
 }
 
@@ -82,6 +83,7 @@ fn an_nfl_season_reads_its_round_and_division() {
         coach: None,
         round,
         division_title,
+        sides: None,
     };
     let champ = bar::reached_nfl(&row(5, true));
     assert!(champ.contains(&Rung::Title) && champ.contains(&Rung::Round(0)) && champ.contains(&Rung::DivisionTitle));
