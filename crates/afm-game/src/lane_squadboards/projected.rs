@@ -33,7 +33,7 @@ use std::sync::{Arc, Mutex};
 
 use afm_engine::body::{self, DAY_SD, Drills, TRACK_SD};
 use afm_engine::calendar::Date;
-use afm_engine::development::{weight_room_pace, weight_room_room};
+use afm_engine::development::{frame_from, weight_room_pace, weight_room_room};
 use afm_engine::positions::Position;
 use afm_engine::rng::{Rng, clamp};
 use afm_engine::world::scouting::Kind;
@@ -272,8 +272,8 @@ fn walk(
     let mids = road::mids(w, j.now.0, d.ceiling, &st.seasons);
     let mut r = st.ratings;
     let fill0 = body::fill_with(st.pos, st.age, d.offset);
-    let frame = st.weight / fill0;
-    let mut adult = frame;
+    let mut adult = st.weight / fill0;
+    let frame = frame_from(st.pos, d.ceiling, st.age, adult);
     let mut path = Vec::with_capacity(st.years.len());
     for (k, y) in st.years.iter().enumerate() {
         // The gap to the ceiling read from the road's middle at the year's

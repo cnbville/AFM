@@ -576,6 +576,12 @@ pub(crate) fn hear(w: &mut World, n: usize) {
     }
 }
 
+/// What hiding a break is: at a college the NCAA's unethical conduct, at a
+/// high school a false report to its association (lane IF7).
+pub(super) fn hiding(at: Org) -> R {
+    if matches!(at, Org::School(_)) { R::HsFalseReport } else { R::UnethicalConduct }
+}
+
 /// A head coach sits on an act his office brought him (with no head coach,
 /// the athletic director, whom the world keeps by job only: no act of his).
 fn sit_on(w: &mut World, k: usize, hc: Option<usize>) {
@@ -596,11 +602,18 @@ fn sit_on(w: &mut World, k: usize, hc: Option<usize>) {
     if w.infractions.acts.iter().any(|x| x.covers == Some(k as u32) && x.by == me) {
         return;
     }
-    let mut c = Act::new(w, R::UnethicalConduct, at, me);
+    let mut c = Act::new(w, hiding(at), at, me);
     c.head = Some(hc);
     c.there.push(director);
     c.covers = Some(k as u32);
-    c.what.push("signed his yearly certification that he knew of no violation, over one his office brought him".into());
+    c.what.push(
+        if matches!(at, Org::School(_)) {
+            "kept a violation his athletic director brought him from the state association"
+        } else {
+            "signed his yearly certification that he knew of no violation, over one his office brought him"
+        }
+        .into(),
+    );
     super::act(w, c);
 }
 

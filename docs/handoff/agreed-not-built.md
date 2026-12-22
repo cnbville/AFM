@@ -90,12 +90,11 @@ Topics agreed 2026-11-27 (decisions section 35, `docs/design/game-planning.md`).
 
 ## 6. Infractions (IF, IS)
 
-Agreed 2026-12-09, one lane at a time (decisions section 44, `docs/design/infractions.md`). IF0 (#909), IF1 (#923), IF2 (#941), IF3 (#961), IF4 (#985), IF5 (#1026) and IF6 (#1092) are built.
+Agreed 2026-12-09, one lane at a time (decisions section 44, `docs/design/infractions.md`). IF0 (#909), IF1 (#923), IF2 (#941), IF3 (#961), IF4 (#985), IF5 (#1026), IF6 (#1092) and IF7 are built.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| IF7 | High school associations | Not started | IF6 (built) |
-| IF8 | The NFL league office | Not started | IF7 |
+| IF8 | The NFL league office | Not started | IF7 (built) |
 | IF9 | History and the world measure | Not started (cost yes given 2026-12-09, "when due") | IF8 |
 | IS2-IS3 | The screens (IS1, Compliance, built 2026-12-22 for the college seat) | Not started | The lanes they show |
 
