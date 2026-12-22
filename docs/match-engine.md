@@ -6174,6 +6174,32 @@ Against every zone the passer throws shorter, closer to real, and the NFL's yard
 
 **What is left: the Cover 2 deep ball is open on the field.** The fix takes only a seventh of Cover 2's extra deep throws, because those windows are open by more than the room: at the moment he decides on a deep ball his window against Cover 2 reads 1.54 yards on average (Cover 3 0.76, Cover 4 0.76), and three in four of those throws are his first read. So he is reading the field right, and the field leaves the deep ball open. At the catch the ball comes down 3.27 yards from the nearest man against Cover 2, 1.73 more than the passer's own read of his window at the decision (Cover 3 1.85, 1.09 more): after the throw the half safety closes less than a typical man's break and sprint would. Against Cover 2 the short reads look tight, 0.21 yards on average over his looks (Cover 3 1.93), set by the squat corner on 63% of them (on his closing 50%, in the throwing lane 13%). With PR 1345's three alignment tries, the deep ball's open window is in how the half safety plays it after the snap and after the throw, not in how the passer reads it.
 
+## The deep man keeps his area (the Cover 2 deep lane, 2026-12-22)
+
+**The cause.** Traced throw by throw on the NFL test league (4,000 games, seed 1, main 39626d7), on every ball 20+ yards in the air, from the deep zone man nearest the ball at the release to the catch. Against Cover 2 the ball came down 3.59 yards from the nearest man (Cover 3 1.94), and the half safety ended 6.4 yards from the ball's spot (Cover 3's deep man 3.8) from much the same start (17.3 yards against 15.8, the same top speed and a flight of 1.9 s). Three things in how a deep man in zone plays, each in `cover_inner`'s deep zone and `defend`'s break on the ball, made it:
+
+- **He lost a vertical he couldn't see.** A deep man kept a route in his area only in his eyes on the passer or within 10 yards, so a go route that got outside and behind those eyes 12 yards wide of a half safety was nobody's: he sat on his spot, and the ball came down 9.9 yards from anyone. That was 6.2% of Cover 2's deep throws and 11.3% of Tampa 2's (Cover 3 7.2% at 3.7 yards, since its deep thirds are narrower). A deep man reads the releases from the snap and keeps them in his eyes and over his shoulder, as he is taught, so every route in his area is his now.
+- **He kept up down the field and not across it.** He matched the deepest route's speed toward the end line and closed only the gap across the field, so against a go route drifting to the sideline or a corner route he trailed the spot he keeps by 1.9 yards across, and at the throw stood 5.8 yards inside the receiver (a deep third 2.9). He matches the speed of that spot both ways now, 0.9 of it as down the field, until it reaches the edge of his area.
+- **He broke only from 25 yards.** Every defender broke on the ball once its spot was within 25 yards, so a half safety farther from a deep ball to the sideline played on in his zone for its first ticks (0.28 s of the flight on average, a deep third 0.12). A deep man breaks on a ball thrown anywhere now: it comes down in his area or on its way to it, and nobody is behind him. The rest still break from 25 yards.
+
+**What it does** (`match_check` with `AFM_SHELL=1`, seed 1; NFL 4,000 games, FBS and high school 2,000; main 39626d7 > this lane):
+
+| | NFL | FBS | high school | real (NFL) |
+|---|---|---|---|---|
+| Cover 2: separation on 20+ throws | 3.53 > 2.29 | 3.65 > 2.53 | 3.69 > 2.97 | |
+| Cover 3: the same | 1.98 > 1.71 | 2.43 > 2.01 | 2.87 > 2.43 | |
+| Cover 4 / Cover 6: the same | 1.97 / 2.65 > 1.67 / 1.92 | 2.44 / 3.05 > 1.93 / 2.21 | 2.71 / 3.20 > 2.15 / 2.39 | |
+| Cover 2: EPA a dropback | +0.106 > +0.096 | +0.103 > +0.092 | -0.101 > -0.117 | +0.027 |
+| Cover 2: throws 20+ in the air | 14.4% > 14.4% | 12.9% > 13.2% | 10.1% > 10.0% | 9.2% |
+| Cover 2: air yards | 9.15 > 9.09 | 9.07 > 9.02 | 8.08 > 8.00 | 6.23 |
+| points a team game | 25.25 > 25.02 | 24.51 > 24.42 | 22.55 > 22.39 | 22.51 |
+| yards an attempt | 7.08 > 7.01 | 7.16 > 7.08 | 6.58 > 6.53 | 7.05 |
+| interceptions a team game | 0.691 > 0.664 | 0.644 > 0.621 | 0.445 > 0.444 | 0.756 |
+
+FBS's real points are 26.97 and yards an attempt 7.29 (cfbfastR 2021-25), so FBS moves a little further under real, as its passing already ran. The tape's tests and `tests/match_engine.rs`'s bands hold. Each piece alone on the NFL (Cover 2's separation): the eyes 2.68, across 3.18, the break from anywhere 2.94; a lone vertical played over the top from 2 yards inside as well (the try PR 1338 took out) moved it no further (2.40 with all four), so it stays out.
+
+**What is left.** Against Cover 2 the passer still throws 20+ yards in the air 14.4% of the time (real 9.2%) at 9.1 air yards (6.23): his read of the window at the decision sees the half safety where he stands and how he is moving, and that didn't change enough to change the throws, so the volume is the passer's (PR 1348's read, `GAPS.md`). Deep picks fell with the separation (30+ yard throws picked 5.35% > 4.93%, real 6.72%; 20-29 5.61% > 5.46%, real 6.06%) while their breakups rose (16.2 > 16.7 a 100, real 18.8): a deep man who breaks from farther comes to the ball running at it, his back to the passer, and has it in his eyes only once he has found it (`ball_in_eyes`), so more of his plays are breakups. The deep catch rate didn't move (30+ yards 34.9% > 35.5%, real 28.9%). Sizes proposed, not confirmed.
+
 ## Defenses answer the run (2026-12-22)
 
 **The problem.** AI defenses kept the same look against a run that kept gashing them. Opus's review of 40 engine games counted 132 failed adjustments, 56 of them serious.

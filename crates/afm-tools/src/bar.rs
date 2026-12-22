@@ -40,9 +40,16 @@ pub const REAL_HEAT: &str = include_str!("../../../data/real-world/coach_heat.js
 
 /// The real firings below the FBS (`scripts/coach_firings_lower.py`).
 pub const REAL_LOWER: &str = include_str!("../../../data/real-world/coach_firings_lower.json");
+pub const REAL_CHANGES: &str = include_str!("../../../data/real-world/coach_changes_lower.json");
 
 pub fn real_lower() -> J {
     serde_json::from_str(REAL_LOWER).expect("coach_firings_lower.json parses")
+}
+
+/// Every head coach change below the FBS by why and where each hire came
+/// from (`coach_changes_lower.json`).
+pub fn real_changes() -> J {
+    serde_json::from_str(REAL_CHANGES).expect("coach_changes_lower.json parses")
 }
 
 pub fn real_firings() -> J {
@@ -1054,6 +1061,8 @@ pub fn world_text(w: &World, post: Option<&Posts>) -> String {
     t += "\n";
     t += &forced_text(w);
     t += "\n";
+    t += &changes_text(w);
+    t += "\n";
     t += &nfl_text(w);
     t += "\n";
     t += &hs_text(w);
@@ -1487,6 +1496,173 @@ pub fn forced_text(w: &World) -> String {
             pct(k - i, n),
             real(&l[2..])
         );
+    }
+    t
+}
+
+/// Every head coach change a season by level and why, and where the men
+/// who left for another job went next (the small-college market lane):
+/// real all changes from Wikipedia's lists (`listed_share`).
+pub fn changes_text(w: &World) -> String {
+    let mut t = String::new();
+    let _ = writeln!(t, "## Head coach changes a season, by level\n");
+    let last = w.year - 1;
+    let first = last - 9;
+    let level = |e: Employer| -> Option<&'static str> {
+        Some(match e {
+            Employer::College(p) => match w.programs[p].division {
+                Division::FBS => "1 FBS",
+                Division::FCS => "2 FCS",
+                Division::D2 => "3 Division II",
+                Division::NAIA => "4 NAIA",
+                Division::D3 => "5 Division III",
+                Division::JUCO => "6 Junior colleges",
+            },
+            Employer::Nfl(_) => "7 NFL",
+            Employer::HighSchool(_) => "8 High school",
+            Employer::Other(_) => return None,
+        })
+    };
+    let role_name = |r: Role| match r {
+        Role::HeadCoach => "head coach",
+        Role::OffensiveCoordinator | Role::DefensiveCoordinator => "coordinator",
+        Role::PositionCoach(_) => "position coach",
+    };
+    // Level -> (seasons, [forced, left, retired, resigned, other]).
+    let mut count: BTreeMap<&'static str, (u32, [u32; 5])> = BTreeMap::new();
+    // Level -> where he went -> count.
+    let mut went: BTreeMap<&'static str, BTreeMap<String, u32>> = BTreeMap::new();
+    let mut others: BTreeMap<String, u32> = BTreeMap::new();
+    let mut came: BTreeMap<&'static str, BTreeMap<&'static str, u32>> = BTreeMap::new();
+    for c in &w.coaches {
+        let mut jobs: Vec<(Employer, Role, i32, Option<i32>, &str)> =
+            c.history.iter().map(|s| (s.employer, s.role, s.from, Some(s.to), s.ended)).collect();
+        jobs.extend(c.job.iter().map(|j| (j.employer, j.role, j.since, None, "")));
+        for (i, &(e, role, from, to, ended)) in jobs.iter().enumerate() {
+            let Some(l) = level(e).filter(|_| role == Role::HeadCoach) else { continue };
+            // Where a new head coach came from, as Wikipedia's Previous
+            // position reads (a season's hire in the window).
+            if from >= first && from <= last {
+                let prev = i.checked_sub(1).map(|k| jobs[k]);
+                let g = match prev {
+                    None => "new to coaching",
+                    Some(q) if q.0 == e => "same school",
+                    Some(q) => match q.0 {
+                        Employer::College(_) if q.1 == Role::HeadCoach => "college head coach",
+                        Employer::College(_) => "college assistant",
+                        Employer::HighSchool(_) => "high school",
+                        _ => "pro",
+                    },
+                };
+                *came.entry(l).or_default().entry(g).or_default() += 1;
+            }
+            let hi = to.unwrap_or(last).min(last);
+            let lo = (from + 1).max(first);
+            if hi >= lo {
+                count.entry(l).or_default().0 += (hi - lo + 1) as u32;
+            }
+            let Some(y) = to.filter(|&y| y <= last && y >= first) else { continue };
+            let Some(out) = out_of(ended) else { continue };
+            let k = match out {
+                Out::Forced => 0,
+                Out::Left => 1,
+                Out::Retired => 2,
+                Out::Resigned => 3,
+                Out::Other => 4,
+            };
+            count.entry(l).or_default().1[k] += 1;
+            if out == Out::Other {
+                *others.entry(format!("{} {}", &l[2..], ended)).or_default() += 1;
+            }
+            if out == Out::Left {
+                let next = jobs.get(i + 1).filter(|n| n.2 >= y);
+                let to = next.map_or("nothing kept".to_string(), |n| {
+                    format!("{} {}", level(n.0).map_or("another league", |x| &x[2..]), role_name(n.1))
+                });
+                *went.entry(l).or_default().entry(to).or_default() += 1;
+            }
+        }
+    }
+    let lower = real_changes();
+    let key = |l: &str| match l {
+        "FCS" => Some("fcs"),
+        "Division II" => Some("d2"),
+        "Division III" => Some("d3"),
+        "NAIA" => Some("naia"),
+        _ => None,
+    };
+    let real = |l: &str| -> (String, String) {
+        let Some(k) = key(l) else {
+            return if l == "FBS" { ("18.2%".into(), "6.3%".into()) } else { ("-".into(), "-".into()) };
+        };
+        let d = &lower["divisions"][k];
+        let pct = |x: Option<f64>| x.map_or("-".into(), |x| format!("{:.1}%", 100.0 * x));
+        (pct(d["change_share"].as_f64()), pct(d["why"]["hired elsewhere"]["share"].as_f64()))
+    };
+    let _ = writeln!(
+        t,
+        "Seasons {first}-{last}. Real: the FBS 2010-2025 (`coach_firings.json`), below it every change \
+         Wikipedia's season pages list against CFBD's team counts (`coach_changes_lower.json`: the FCS 2012-2025 \
+         but 2014 and 2020, Divisions II and III 2022-2025, the NAIA 2023-2025; interims left out). Real \
+         resignations below the FBS (2.5-8.3% a season) hold some moves the pages don't name.\n"
+    );
+    let _ = writeln!(
+        t,
+        "| Level | Seasons | All changes | Forced out | Left for another job | Retired | Resigned | Other | Real all | Real left |"
+    );
+    let _ = writeln!(t, "|---|---|---|---|---|---|---|---|---|---|");
+    let pct = |k: u32, n: u32| if n > 0 { 100.0 * f64::from(k) / f64::from(n) } else { 0.0 };
+    for (l, (n, k)) in &count {
+        let all: u32 = k.iter().sum();
+        let (ra, rl) = real(&l[2..]);
+        let _ = writeln!(
+            t,
+            "| {} | {n} | {:.1}% | {:.1}% | {:.1}% | {:.1}% | {:.1}% | {:.1}% | {ra} | {rl} |",
+            &l[2..],
+            pct(all, *n),
+            pct(k[0], *n),
+            pct(k[1], *n),
+            pct(k[2], *n),
+            pct(k[3], *n),
+            pct(k[4], *n),
+        );
+    }
+    let _ = writeln!(t, "\n### Where the men who left for another job went\n");
+    for (l, m) in &went {
+        let all: u32 = m.values().sum();
+        let mut v: Vec<_> = m.iter().collect();
+        v.sort_by(|a, b| b.1.cmp(a.1));
+        let cells: Vec<String> = v.iter().take(8).map(|(k, n)| format!("{k} {:.0}%", pct(**n, all))).collect();
+        let _ = writeln!(t, "- {} ({all}): {}", &l[2..], cells.join(", "));
+    }
+    let _ = writeln!(
+        t,
+        "\n### Where each new head coach came from\n\nReal below the FBS from the pages' Previous position \
+         (`coach_changes_lower.json`; the FCS's older pages name few), the FBS from `coach_moves.json` (2021-2025: \
+         head coaches 49%, assistants 37%, the same school 9%, the NFL 5%).\n"
+    );
+    for (l, m) in &came {
+        let all: u32 = m.values().sum();
+        let mut v: Vec<_> = m.iter().collect();
+        v.sort_by(|a, b| b.1.cmp(a.1));
+        let cells: Vec<String> = v.iter().map(|(k, n)| format!("{k} {:.0}%", pct(**n, all))).collect();
+        let _ = writeln!(t, "- {} ({all}): {}", &l[2..], cells.join(", "));
+        if let Some(k) = key(&l[2..])
+            && let Some(o) = lower["divisions"][k]["replacement_from"].as_object()
+        {
+            let mut r: Vec<(&String, f64)> =
+                o.iter().filter(|x| x.0 != "not given").map(|(k, v)| (k, v["n"].as_f64().unwrap_or(0.0))).collect();
+            let given: f64 = r.iter().map(|x| x.1).sum();
+            r.sort_by(|a, b| b.1.total_cmp(&a.1));
+            let cells: Vec<String> = r.iter().map(|(k, n)| format!("{k} {:.0}%", 100.0 * n / given.max(1.0))).collect();
+            let _ = writeln!(t, "  - real ({given:.0} named): {}", cells.join(", "));
+        }
+    }
+    if !others.is_empty() {
+        let mut v: Vec<_> = others.into_iter().collect();
+        v.sort_by_key(|x| std::cmp::Reverse(x.1));
+        let cells: Vec<String> = v.iter().take(10).map(|(k, n)| format!("{k} ({n})")).collect();
+        let _ = writeln!(t, "\nOther endings: {}", cells.join("; "));
     }
     t
 }

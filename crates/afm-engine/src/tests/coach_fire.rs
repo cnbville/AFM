@@ -63,20 +63,22 @@ fn a_first_half_sitter_comes_back_at_halftime() {
                     | PlayType::NoPlay
             )
     };
-    // The safety who plays most of them over eight ordinary games: the best
+    // The safety who plays most of them over sixteen ordinary games: the best
     // rating alone can name a backup on a roster whose flaws drew
     // differently, and one game's busiest man on the field, counting the
     // kicking units, can be a third safety who played the day his partner
     // was hurt early, whose share swings with the other side's personnel (on
-    // lane EG2's games it was).
+    // lane EG2's games it was). Eight games read a nickel safety's share
+    // 0.83 of his own once the deep man kept his area (0.99 to 1.03 on 16,
+    // 32 and 48): two games' personnel, not the sit.
     let plain: Vec<GameResult> =
-        (1..=8u64).map(|seed| crate::game::quick_game(&home, &teams[1], level, seed)).collect();
+        (1..=16u64).map(|seed| crate::game::quick_game(&home, &teams[1], level, seed)).collect();
     let snaps = |id: u32| {
         plain.iter().flat_map(|r| &r.stats.plays).filter(|p| defense(p) && p.on_field[1].contains(&id)).count()
     };
     let id =
         home.players.iter().filter(|p| p.position == Position::S).map(|p| p.id).max_by_key(|&id| snaps(id)).unwrap();
-    // In the same eight games with the sit he never plays a first-half
+    // In the same sixteen games with the sit he never plays a first-half
     // snap, and in the second half he is back at his usual share of them,
     // before he is hurt himself, against the games without the sit.
     let on = |p: &PlayRecord| p.on_field.iter().any(|f| f.contains(&id));
@@ -95,7 +97,7 @@ fn a_first_half_sitter_comes_back_at_halftime() {
     };
     let (open0, his0) = second_half(&plain, false);
     home.day.first_half = vec![id];
-    let sat: Vec<GameResult> = (1..=8u64).map(|seed| crate::game::quick_game(&home, &teams[1], level, seed)).collect();
+    let sat: Vec<GameResult> = (1..=16u64).map(|seed| crate::game::quick_game(&home, &teams[1], level, seed)).collect();
     let (open, his) = second_half(&sat, true);
     assert!(open >= 100 && his0 * 2 >= open0, "{open} snaps before a staff pulled its starters; {his0} of {open0} his");
     assert!(
