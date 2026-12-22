@@ -82,3 +82,26 @@ fn a_head_search_looks_at_the_schools_own_coordinators() {
         assert!(pool.contains(&c), "the school's own coordinator is on its list");
     }
 }
+
+#[test]
+fn the_naia_and_division_iii_sit_side_by_side_on_the_ladder() {
+    use crate::world::staff::ladder;
+    assert!(ladder(Division::FCS) < ladder(Division::D2) && ladder(Division::D2) < ladder(Division::NAIA));
+    assert_eq!(ladder(Division::NAIA), ladder(Division::D3), "neither is a step above the other");
+    assert!(ladder(Division::D3) < ladder(Division::JUCO));
+    let mut w = tiny();
+    let naia = by_prestige(&w, Division::NAIA)[0];
+    let d3 = by_prestige(&w, Division::D3)[0];
+    assert!((employer_prestige(&w, Employer::College(naia)) - 0.45 * w.programs[naia].prestige - 0.2).abs() < 1e-9);
+    assert!((employer_prestige(&w, Employer::College(d3)) - 0.45 * w.programs[d3].prestige - 0.2).abs() < 1e-9);
+    // An NAIA head search calls no Division III head coach: neither is the
+    // other's level below.
+    let e = Employer::College(naia);
+    let job = Opening { employer: e, role: Role::HeadCoach, prestige: employer_prestige(&w, e) };
+    let pool = candidate_pool(&mut w, job, &HashSet::new(), &[]);
+    let d3_heads: HashSet<usize> = (0..w.programs.len())
+        .filter(|&q| w.programs[q].division == Division::D3)
+        .filter_map(|q| w.programs[q].head_coach)
+        .collect();
+    assert!(pool.iter().all(|c| !d3_heads.contains(c)), "a Division III head coach on an NAIA head list");
+}
