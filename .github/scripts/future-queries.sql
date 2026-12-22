@@ -46,3 +46,7 @@ select sql from sqlite_master where name='log_games'
 select y.conference c, y.year, count(*) n, round(avg(y.strength),1) s, sum(y.national_title) t from programs__seasons y where y.division='FBS' and y.year in (1996,2005,2015,2025,2030,2035,2040,2045) group by 1,2
 -- G04 programs with no seasons in the last year that had one the year before
 select q.real_name, q.division, max(y.year) last from programs q join programs__seasons y on y._parent=q._row group by q._row having last<(select max(year) from programs__seasons)
+-- G05 today's pros: strength (3) and speed (0) of the blockers and the men they block, median
+with v as (select player__position pos, j.key k, j.value v, row_number() over (partition by player__position, j.key order by j.value desc) rn, count(*) over (partition by player__position, j.key) n from people, json_each(player__attributes) j where stage='Pro' and player__position in ('OT','IOL','DT','EDGE','LB','CB','S','WR') and j.key in (0,1,3,33,34,29,30,37)) select pos, k, n, round(max(v)) best, round(max(case when rn=n/20 then v end)) top5, round(max(case when rn=n/2 then v end)) med from v group by pos, k
+-- G06 overall of today's pros
+with v as (select player__position pos, overall v, row_number() over (partition by player__position order by overall desc) rn, count(*) over (partition by player__position) n from people where stage='Pro') select pos, n, round(max(v),1) best, round(max(case when rn=n/20 then v end),1) top5, round(max(case when rn=n/2 then v end),1) med from v group by pos
