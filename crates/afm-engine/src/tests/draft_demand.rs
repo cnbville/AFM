@@ -47,6 +47,24 @@ fn a_board_follows_the_places_clubs_have_to_fill() {
 }
 
 #[test]
+fn a_board_spreads_its_best_as_the_class_does() {
+    // Squeezed together, the best 32 would let a club's own opinion move men
+    // further than real clubs' do.
+    let class = class();
+    let board = PositionAligner::by_demand(&class, &shares(Position::LB, 2.0), 257);
+    let best = |mut v: Vec<f64>| {
+        v.sort_by(|a, b| b.total_cmp(a));
+        v
+    };
+    let own = best(class.iter().map(|c| c.1).collect());
+    let read = best(class.iter().map(|&(p, x)| board.align(p, x)).collect());
+    for rank in [1, 8, 32, 50, 128, 257] {
+        let (a, b) = (read[rank - 1], own[rank - 1]);
+        assert!((a - b).abs() < 0.4, "rank {rank}: {a:.1} on the board, {b:.1} in the class");
+    }
+}
+
+#[test]
 fn a_position_with_no_openings_on_file_keeps_its_own_line() {
     let class = class();
     let plain = PositionAligner::new(&class);

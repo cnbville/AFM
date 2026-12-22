@@ -21,7 +21,9 @@
 //! Usage: draft_need_check [scale] [history_years] [seed] [drafts]
 //! (defaults 0.25, 1, 557, 6), or
 //! draft_need_check demand <world file> [drafts] (a full-size world, games on
-//! the stand-in; the Draft check workflow runs it on a published world)
+//! the stand-in; the Draft check workflow runs it on a published world), or
+//! draft_need_check demand new [drafts] [scale] [history_years] [seed]
+//! (defaults 6, 0.25, 1, 709: a small world built first)
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -47,8 +49,20 @@ fn band(round: u32) -> usize {
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.get(1).map(String::as_str) == Some("demand") {
-        let file = args.get(2).expect("a world file");
-        return demand(file, args.get(3).and_then(|s| s.parse().ok()).unwrap_or(4));
+        let file = args.get(2).map_or("new", String::as_str);
+        let num = |k: usize, d: f64| args.get(k).and_then(|s| s.parse().ok()).unwrap_or(d);
+        let w = if file == "new" {
+            World::new(WorldOptions {
+                seed: num(6, 709.0) as u32,
+                scale: num(4, 0.25),
+                history_years: num(5, 1.0) as u32,
+                engine_from: Some(2100),
+                ..Default::default()
+            })
+        } else {
+            afm_engine::save::read_world(std::path::Path::new(file)).expect("read the world")
+        };
+        return demand(file, w, num(3, if file == "new" { 6.0 } else { 4.0 }) as usize);
     }
     let scale: f64 = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(0.25);
     let years: u32 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(1);
@@ -269,13 +283,12 @@ fn positions(all: &[(i32, DraftAb)]) {
     }
 }
 
-/// A published world played on, each draft morning's draft made on the old
+/// A world played on, each draft morning's draft made on the old
 /// scale and the new.
-fn demand(file: &str, drafts: usize) {
+fn demand(file: &str, mut w: World, drafts: usize) {
     let t0 = std::time::Instant::now();
-    let mut w = afm_engine::save::read_world(std::path::Path::new(file)).expect("read the world");
     w.options.engine_from = Some(2100);
-    println!("{file}: read in {:.0} s, {}", t0.elapsed().as_secs_f64(), w.today);
+    println!("{file}: {}", w.today);
     let real = afm_tools::stats::real_draft_shares();
     let share = |v: &[usize; POSITION_COUNT]| {
         let n = v.iter().sum::<usize>().max(1) as f64;

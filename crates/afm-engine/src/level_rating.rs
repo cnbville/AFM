@@ -238,6 +238,10 @@ pub struct PositionAligner {
     /// long snappers (`for_draft`); empty elsewhere.
     #[serde(default)]
     ladders: Vec<Ladder>,
+    /// (ladder grade, board grade), best first: a draft board spreads its men
+    /// as the class itself does (`by_demand`); empty elsewhere.
+    #[serde(default)]
+    spread: Vec<(f64, f64)>,
 }
 
 /// A position on a draft board: a man's grade read off his place in his
@@ -254,24 +258,25 @@ struct Ladder {
 }
 
 impl Ladder {
-    /// Between two rungs a read falls between their grades; past either
-    /// end it moves at the slope.
     fn read(&self, x: f64) -> f64 {
-        let r = &self.rungs;
-        let (first, last) = (r[0], r[r.len() - 1]);
-        let g = if x >= first.0 {
-            first.1 + (x - first.0) * self.slope
-        } else {
-            r.windows(2)
-                .find(|w| x >= w[1].0)
-                .map(|w| {
-                    let ((hi, ghi), (lo, glo)) = (w[0], w[1]);
-                    if hi - lo < 1e-9 { ghi } else { glo + (ghi - glo) * (x - lo) / (hi - lo) }
-                })
-                .unwrap_or(last.1 + (x - last.0) * self.slope)
-        };
-        g.min(self.cap)
+        climb(&self.rungs, self.slope, x).min(self.cap)
     }
+}
+
+/// A read of `x` on rungs from best to worst: between two rungs it falls
+/// between their grades; past either end it moves at the slope.
+fn climb(r: &[(f64, f64)], slope: f64, x: f64) -> f64 {
+    let (first, last) = (r[0], r[r.len() - 1]);
+    if x >= first.0 {
+        return first.1 + (x - first.0) * slope;
+    }
+    r.windows(2)
+        .find(|w| x >= w[1].0)
+        .map(|w| {
+            let ((hi, ghi), (lo, glo)) = (w[0], w[1]);
+            if hi - lo < 1e-9 { ghi } else { glo + (ghi - glo) * (x - lo) / (hi - lo) }
+        })
+        .unwrap_or(last.1 + (x - last.0) * slope)
 }
 
 impl PositionAligner {
@@ -293,7 +298,7 @@ impl PositionAligner {
             }
             maps[i] = Some((mid, (all_high - all_mid) / (high - mid)));
         }
-        PositionAligner { maps, all_mid, ladders: Vec::new() }
+        PositionAligner { maps, all_mid, ladders: Vec::new(), spread: Vec::new() }
     }
 
     /// A draft class on one scale, each position at the depth the league's
@@ -308,6 +313,10 @@ impl PositionAligner {
     /// the last man the `picks` reach, set at the whole class's grades at the
     /// same depths; a man past either end moves at the ladder's own slope. A
     /// position with too few men to reach that far keeps `new`'s line.
+    /// The ladders set the order; the board's best then stand as far apart as
+    /// the class's best (`spread`). The ladders' straight top left them
+    /// closer together, so a club's own opinion moved men further than real
+    /// clubs' do.
     pub fn by_demand(samples: &[(Position, f64)], demand: &[f64; POSITION_COUNT], picks: usize) -> Self {
         /// The rungs, as shares of the picks (proposed, not confirmed).
         const DEPTHS: [f64; 3] = [0.12, 0.35, 1.0];
@@ -345,6 +354,13 @@ impl PositionAligner {
             }
             let slope = (first.1 - last.1) / (first.0 - last.0);
             a.ladders.push(Ladder { position: pos, rungs, slope, cap: f64::MAX });
+        }
+        if !a.ladders.is_empty() {
+            let mut board: Vec<f64> =
+                samples.iter().filter(|s| !s.0.is_specialist()).map(|&(p, x)| a.align(p, x)).collect();
+            board.sort_unstable_by(|x, y| y.total_cmp(x));
+            let ranks = std::iter::successors(Some(1), |r| Some(r * 2)).take_while(|&r| r < picks).chain([picks]);
+            a.spread = ranks.map(|r| (at(&board, r as f64), at(&all, r as f64))).collect();
         }
         a
     }
@@ -389,13 +405,14 @@ impl PositionAligner {
 
     #[inline]
     pub fn align(&self, position: Position, overall: f64) -> f64 {
-        if let Some(l) = self.ladders.iter().find(|l| l.position == position) {
-            return l.read(overall);
-        }
-        match self.maps[position.index()] {
-            Some((mid, slope)) => self.all_mid + (overall - mid) * slope,
-            None => overall,
-        }
+        let g = match self.ladders.iter().find(|l| l.position == position) {
+            Some(l) => l.read(overall),
+            None => match self.maps[position.index()] {
+                Some((mid, slope)) => self.all_mid + (overall - mid) * slope,
+                None => overall,
+            },
+        };
+        if self.spread.is_empty() || position.is_specialist() { g } else { climb(&self.spread, 1.0, g) }
     }
 }
 
