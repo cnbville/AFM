@@ -8,6 +8,36 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1153 (22 Dec, shipped): say his one number on the hiring talks' summary (PR #1332), close up receivers against short zone (PR #1323), judge a prove-it year on the program's bar (PR #1334), and 4 more
+**TLDR:** 7 changes ship together. A coach's page now shows the same asking number he names in the talk, including what moving his family costs him. Zone defenses now cover the short game the way real ones do, so quick hitches and outs against Cover 3 and quarters are no longer free yards. Plus 5 more below.
+- Say his one number on the hiring talks' summary (PR #1332): A coach's page now shows the same asking number he names in the talk, including what moving his family costs him.
+- The hiring summary no longer shows a lower number than he says across the table. (PR #1332)
+- Once he has named a salary, the summary says he'd come for that. (PR #1332)
+- Close up receivers against short zone (PR #1323): Zone defenses now cover the short game the way real ones do, so quick hitches and outs against Cover 3 and quarters are no longer free yards.
+- The curl-flat defender lines up off the outside receiver instead of a fixed spot from the ball. (PR #1323)
+- Corners in deep zones read a quick drop and sit on the short throws in front of them. (PR #1323)
+- Short completions against zone come with a defender closer to the catch, as on real tape. (PR #1323)
+- Judge a prove-it year on the program's bar (PR #1334): A head coach on a prove-it year is now judged by what his program expects, not by his record alone.
+- A 7-5 can end a prove-it year at a program that expects the playoff, and clear one at a program used to losing. (PR #1334)
+- The same read decides whether an expiring deal is renewed. (PR #1334)
+- Game plan: show an empty coordinator seat as open, not as a call you made (PR #1329): The game plan page now shows an empty coordinator seat as an open seat, and says you call that side until you hire one, instead of claiming you chose to call both sides.
+- An empty offensive or defensive coordinator seat shows as its own entry on the game plan's identity page. (PR #1329)
+- The page no longer says "You call both sides" when you set your calls to none. (PR #1329)
+- Let a meeting set for a later day be moved up to today (PR #1301): When a player asks for a word later in the week, you can now call him in today instead of waiting for his morning.
+- A meeting set for a later day shows a "Call him in today" button. (PR #1301)
+- It is the same meeting: same man, same subject, same reason he or you asked. (PR #1301)
+- Each skill against your world's own typical starter (PR #1335): A player's worth screens now compare each skill to the real starters in your world, so his strengths and weaknesses read true.
+- "What sets him apart" on the Worth tab compares each skill with the typical starter at his job in your own world. (PR #1335)
+- The note at the top of the player page lists his weakest skills against those same starters. (PR #1335)
+- Skills your staff hasn't seen count as a typical starter's in your world. (PR #1335)
+- The Attributes tab's worth word now counts his body too. (PR #1335)
+- Count a coach's titles and goodwill here once in the vote of confidence (PR #1339): Long-time head coaches who built something at their school are judged fairly: their titles and goodwill protect them once, not twice.
+- A legend who has a bad year is still far safer than a newcomer, by what he built at that school. (PR #1339)
+- A vote of confidence now goes to coaches kept by their record at that school, and their next season is the one that decides. (PR #1339)
+- A record won somewhere else no longer shields a coach at his new school. (PR #1339)
+- Look at: a coach's page while you're in talks with him for an out-of-state job. (PR #1332) your quick game against a Cover 3 team, and the separation numbers in the Data section. (PR #1323) the coaching carousel after a season where a big program's coach was on a prove-it year. (PR #1334)
+- Docs and tooling merged too, no game change: GAPS: remove the value tables' anchor entry (PR #1333); GAPS.md: a head coach is judged on his program now (PR #1337).
+
 ## 0.2.1146 (22 Dec, shipped): read worth over the world's own men on both player tabs (PR #1328)
 **TLDR:** A player's worth now reads the same on the Attributes and Worth tabs, measured against the real starters and backups in your world.
 - The Attributes tab's worth is now over your level's own next man up, as the Worth tab is. (PR #1328)
