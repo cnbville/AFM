@@ -36,6 +36,7 @@ pub mod developer;
 pub(crate) mod early_entry;
 pub mod editor;
 pub mod eligibility;
+pub(crate) mod elsewhere;
 pub mod ethnicity;
 pub mod fame;
 pub mod finance;

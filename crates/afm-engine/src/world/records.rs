@@ -1571,6 +1571,7 @@ pub(crate) fn unit_buzz(w: &mut World, year: i32, results: &[super::season::Team
             }
         }
     }
+    // order-ok: a man's two shares of one side come from one program, in order.
     out.sort_by(|a, b| a.coach.cmp(&b.coach).then(a.program.cmp(&b.program)).then(b.offense.cmp(&a.offense)));
     for b in &out {
         w.coaches[b.coach].stat_buzz += b.gain;
