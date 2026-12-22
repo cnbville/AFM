@@ -1,7 +1,5 @@
 # Recruiting: how it works today
 
-The academies' classes filled: every applicant on the academy's admissions list, rated or not, and the class plan reading cadets by the academy's own leaving (2026-12-22, over main 71c765f, before it merged).
-
 A cadet's leaving in his first two years counted once: the portal's share comes out of the academy's own total (2026-12-22, over main e105be9, before it merged).
 
 Academic sits as rare as real: the university's probation and suspension, and a second ruling ends his time at his school (2026-12-21, over main 16cf2e6, before it merged).
