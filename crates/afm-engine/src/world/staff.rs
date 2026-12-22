@@ -28,7 +28,7 @@ pub(crate) use midseason::hs_fire;
 pub(crate) mod pay;
 pub mod place;
 pub(crate) mod review;
-pub(crate) mod side_read;
+pub mod side_read;
 
 /// The coaches the hiring searches walk (world speed lane): those not
 /// retired when the list was last taken, and every coach added since. A
@@ -2954,7 +2954,7 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
         && w.programs[p].fields_games(year)
         && !market::is_you(w, c)
     {
-        staff_review(w, p, c, last + 0.5 * before, read, openings);
+        staff_review(w, p, c, read, openings);
     }
     // A new contract: after a good year with two seasons or fewer left, or
     // when it runs out; and a hot name the market prices well over his pay
@@ -2982,48 +2982,24 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
     }
 }
 
-/// How often a head coach who keeps his job lets a position coach go after
-/// an ordinary season, FBS and FCS (minor bug 263; coordinators are judged
-/// on their own side since lane PB5, `side_read`). Real: 570 FBS on-field
-/// staff changes in the 2021-22 cycle (247Sports via FootballScoop) among
-/// some 1,470 posts, about 40% a year, against 15-17% when only new head
-/// coaches, retirements and moves up changed staffs. Sized with the chains
-/// it starts so FBS on-field turnover lands near the real 40% (proposed,
-/// not confirmed: the base and the season read; FCS takes the FBS rate, no data). The cap of four
-/// a year is gone (realism audit item 12, Cain 2026-11-15). In 30-year worlds at 0.1, FBS on-field hires a season in
-/// 2016-25: 357 (24%) at 0.09 (seed 69), 494 (34%) at 0.2 (seed 71, before
-/// playoff teams were left out), 519 (35%) at 0.3 (seed 73), against 529 in
-/// 247Sports' 2023-24 audit and 550 in CBS Sports' 2024-25 (all with the old
-/// cap of four a year). A bad season is already at the 60% per man.
-const STAFF_TURN: f64 = 0.3;
-
 /// A kept head coach's look at his staff after the season (minor bug 263).
-/// Each coordinator is judged on his own side of the ball (lane PB5,
-/// `staff::side_read`): his side's read against what its men should do over
-/// his last two seasons, seen through the head coach's eye, the head
-/// coach's heat on the program's bar falling on the weaker side, his hot
-/// seat, and who the man is to him. A position coach is read as before: a
-/// season under what was expected costs him, the weaker teachers first. A
-/// man in his first season stays.
-fn staff_review(w: &mut World, p: usize, head: usize, form: f64, heat: f64, openings: &mut Vec<Opening>) {
+/// Each coordinator is judged on his own side of the ball and each position
+/// coach on his own room (lane PB5, `staff::side_read`): his read against
+/// what his men should do over his last two seasons in the seat (a side's
+/// play against its men; a room's growth against the men its age, with its
+/// side's play), seen through the head coach's eye, the head coach's heat on
+/// the program's bar falling on the weaker ones, his hot seat, and who the
+/// man is to him. No flat chance, and no hidden rating read: what the head
+/// coach sees is the stats, the tape and his men's growth. A man in his
+/// first season stays.
+fn staff_review(w: &mut World, p: usize, head: usize, heat: f64, openings: &mut Vec<Opening>) {
     let year = w.year;
     let hot = hot_seat::on(w, head);
-    let quality = |w: &World, a: usize, role: Role| -> f64 {
-        let c = &w.coaches[a];
-        match role {
-            Role::OffensiveCoordinator => side_quality(c, true),
-            Role::DefensiveCoordinator => side_quality(c, false),
-            Role::PositionCoach(g) => c.ability().teaching[g as usize],
-            Role::HeadCoach => 10.0,
-        }
-    };
     let staff: Vec<(Role, usize)> =
         college_roles().skip(1).filter_map(|r| slot(&w.programs[p], r).map(|a| (r, a))).collect();
     if staff.is_empty() {
         return;
     }
-    let mean = staff.iter().map(|&(r, a)| quality(w, a, r)).sum::<f64>() / staff.len() as f64;
-    let season = clamp((-6.0 * form).exp(), 0.4, 3.0);
     let head_first = w.coaches[head].job.map_or(year, |j| j.first_season());
     let eye = side_read::eye_spread(w.coaches[head].evaluation());
     let loyalty = w.coaches[head].personality.loyalty;
@@ -3037,25 +3013,21 @@ fn staff_review(w: &mut World, p: usize, head: usize, form: f64, heat: f64, open
         }
         // Your August verdict at the assistant seat (Ground lane G10).
         let desk = super::ground::staff::desk::review_factor(w, a);
-        let (chance, order) = if let Some(side) = side_read::side_of(role) {
-            let first = job.first_season();
-            let reads: Vec<f64> = w.programs[p]
-                .seasons
-                .iter()
-                .filter(|x| x.year >= first && x.year <= year)
-                .filter_map(|x| x.sides.map(|v| f64::from(v[side])))
-                .collect();
-            let seen = side_read::two_seasons(&reads).map(|r| r + w.rng.normal(0.0, eye));
-            let ties =
-                side_read::Ties { holdover: first < head_first, his_tree: w.coaches[a].mentor == Some(head), loyalty };
-            let chance = side_read::let_go(seen, heat, hot, ties) * desk;
-            (chance, -seen.unwrap_or(0.0))
-        } else {
-            let weak = clamp((-0.15 * (quality(w, a, role) - mean)).exp(), 0.5, 2.0) * desk;
-            (STAFF_TURN * season * weak, weak)
+        let first = job.first_season();
+        let his = w.programs[p].seasons.iter().filter(|x| x.year >= first && x.year <= year);
+        let (reads, cut): (Vec<f64>, _) = match role {
+            Role::PositionCoach(g) => (his.filter_map(|x| side_read::room_read(x, g)).collect(), side_read::ROOM),
+            _ => {
+                let side = side_read::side_of(role).unwrap_or(0);
+                (his.filter_map(|x| x.sides.map(|v| f64::from(v[side]))).collect(), side_read::COORDINATOR)
+            }
         };
+        let seen = side_read::two_seasons(&reads).map(|r| r + w.rng.normal(0.0, eye));
+        let ties =
+            side_read::Ties { holdover: first < head_first, his_tree: w.coaches[a].mentor == Some(head), loyalty };
+        let chance = side_read::let_go_at(&cut, seen, heat, hot, ties) * desk;
         if w.rng.chance(clamp(chance, 0.0, 0.6)) {
-            marked.push((role, a, order));
+            marked.push((role, a, -seen.unwrap_or(0.0)));
         }
     }
     // However many are marked go (realism audit item 12, Cain 2026-11-15:

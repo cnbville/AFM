@@ -149,6 +149,7 @@ fn season(year: i32, wins: u32, losses: u32, share: Option<f64>) -> ProgramSeaso
         vacated: 0,
         post: Default::default(),
         sides: None,
+        rooms: None,
     }
 }
 

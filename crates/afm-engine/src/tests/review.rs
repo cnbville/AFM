@@ -104,6 +104,7 @@ fn season(w: &mut World, allowed: i32) {
         vacated: 0,
         post: Default::default(),
         sides: None,
+        rooms: None,
     });
 }
 

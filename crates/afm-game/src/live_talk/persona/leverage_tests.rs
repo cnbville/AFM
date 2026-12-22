@@ -71,6 +71,7 @@ pub(super) fn mcneil(g: &mut Game, last: (u32, u32), against: u32) -> Option<(us
             vacated: 0,
             post: Default::default(),
             sides: None,
+            rooms: None,
         });
     }
     // The last season's games in the world's tallies.
