@@ -23,6 +23,7 @@ use afm_engine::game::stats::PlayType;
 use afm_engine::game::synthetic::synthetic_league;
 use afm_engine::game::{Conditions, Venue, quick_game_in};
 use afm_engine::player::Level;
+use afm_engine::world::award_vote;
 use rayon::prelude::*;
 use serde_json::Value;
 
@@ -1121,37 +1122,25 @@ fn main() {
             count(&|_, v| v[4] >= 4000.0),
         );
         // The Heisman voters' read of each line alone (item 5; no team,
-        // hype or region): production as `world::college::production` reads
-        // it, each kind's against its own top ten, weighed as
-        // `heisman_kind` weighs it; the kinds of each year's top read and
-        // top five.
-        let kind = |p: P| match p {
-            P::QB => Some((0, 1.0)),
-            P::RB => Some((1, 0.84)),
-            P::WR | P::TE => Some((2, 0.78)),
-            P::K | P::P | P::LS => None,
-            _ => Some((3, 0.75)),
-        };
+        // hype or region), as `world::award_vote` reads it: the season over
+        // a typical starter's in the same points at every position. The
+        // kinds of each year's top read and top five.
         let (mut top, mut five) = ([0.0f64; 4], [0.0f64; 4]);
         for &y in &full {
-            let prods: Vec<(usize, f64, f64)> = lines(y)
+            let seasons: Vec<(P, f64)> = lines(y)
                 .filter_map(|(id, v)| {
-                    let (k, wt) = kind(*pos.get(id)?)?;
+                    let p = *pos.get(id)?;
+                    award_vote::pool(p)?;
                     let scrim = (v[0] + v[2]) / 10.0 + 6.0 * (v[7] + v[8]);
                     let pass = v[4] / 20.0 + 4.0 * v[5] - 3.0 * v[6];
-                    let def = v[9] + 6.0 * v[10] + 4.0 * v[11] + 10.0 * v[12];
-                    Some((k, wt, if k == 3 { 0.6 * def } else { pass + scrim }))
+                    let tackles = if matches!(p, P::CB | P::S) { 0.5 * v[9] } else { v[9] };
+                    let def = tackles + 6.0 * v[10] + 4.0 * v[11] + 10.0 * v[12];
+                    Some((p, if award_vote::pool(p) >= Some(3) { def } else { pass + scrim }))
                 })
                 .collect();
-            let bar: Vec<f64> = (0..4)
-                .map(|k| {
-                    let mut v: Vec<f64> = prods.iter().filter(|x| x.0 == k).map(|x| x.2).collect();
-                    v.sort_by(|a, b| b.total_cmp(a));
-                    let t = &v[..v.len().min(10)];
-                    (t.iter().sum::<f64>() / t.len().max(1) as f64).max(1.0)
-                })
-                .collect();
-            let mut reads: Vec<(usize, f64)> = prods.iter().map(|x| (x.0, x.1 * x.2 / bar[x.0])).collect();
+            let read = award_vote::heisman_reads(&seasons, teams.len());
+            let mut reads: Vec<(usize, f64)> =
+                seasons.iter().zip(read).filter_map(|(s, r)| Some((award_vote::pool(s.0)?.min(3), r))).collect();
             reads.sort_by(|a, b| b.1.total_cmp(&a.1));
             for (i, r) in reads.iter().take(5).enumerate() {
                 five[r.0] += 1.0 / (5.0 * ny);
@@ -1171,6 +1160,13 @@ fn main() {
             100.0 * five[2],
             100.0 * five[3],
         );
+    }
+    // AFM_AWARDS=17: the NFL's voters on seasons of that many games (audit
+    // item 5): the MVP and the players of the year as `world::award_vote`
+    // reads them, by position, with the MVPs' cases.
+    if let Some(len) = std::env::var("AFM_AWARDS").ok().and_then(|v| v.parse::<usize>().ok()) {
+        let pairs: Vec<(usize, usize)> = (0..results.len()).map(&pair).collect();
+        awards_read(&results, &teams, &pairs, len);
     }
     // AFM_DEFENDERS=13: the defenders' season lines in seasons of that many
     // games (audit item 3: the sack, tackle-for-loss and tackle leaders).
@@ -12231,5 +12227,89 @@ fn rpo_read(results: &[afm_engine::game::GameResult], level: Level) {
     let real = [(0.572, -0.038), (0.149, 0.189), (0.131, 0.268), (0.067, 0.407), (0.044, 0.377), (0.037, 0.234)];
     for (k, name) in ["air to 0", "air to 4", "air to 8", "air to 12", "air to 18", "air past 18"].iter().enumerate() {
         by_air[k].row(&format!("{name} ({:.2} {:+.2})", real[k].0, real[k].1), thrown.att);
+    }
+}
+
+/// The MVP and the players of the year on seasons of `len` games, a year
+/// being one season of every team.
+fn awards_read(results: &[GameResult], teams: &[GameTeam], pairs: &[(usize, usize)], len: usize) {
+    use afm_engine::game::stats::StatLine;
+    use afm_engine::positions::Position as P;
+    use std::collections::BTreeMap;
+    let pos: BTreeMap<u32, P> = teams.iter().flat_map(|t| t.players.iter().map(|p| (p.id, p.position))).collect();
+    // Each team's games and wins this season and its men's lines.
+    #[derive(Default)]
+    struct Year {
+        games: usize,
+        wins: f64,
+        lines: BTreeMap<u32, StatLine>,
+    }
+    let mut years: Vec<Vec<Year>> = (0..teams.len()).map(|_| vec![Year::default()]).collect();
+    for (r, &(h, a)) in results.iter().zip(pairs) {
+        for (k, ti) in [h, a].into_iter().enumerate() {
+            if years[ti].last().unwrap().games == len {
+                years[ti].push(Year::default());
+            }
+            let y = years[ti].last_mut().unwrap();
+            y.games += 1;
+            y.wins += match r.stats.score[k].cmp(&r.stats.score[1 - k]) {
+                std::cmp::Ordering::Greater => 1.0,
+                std::cmp::Ordering::Equal => 0.5,
+                std::cmp::Ordering::Less => 0.0,
+            };
+            for (id, l) in r.stats.players[k].iter() {
+                y.lines.entry(*id).or_default().add(l);
+            }
+        }
+    }
+    let full = years.iter().map(|y| y.iter().filter(|x| x.games == len).count()).min().unwrap_or(0);
+    let mut won: [BTreeMap<String, usize>; 3] = Default::default();
+    let mut cases = Vec::new();
+    for y in 0..full {
+        let mut men = Vec::new();
+        for t in &years {
+            for (id, l) in &t[y].lines {
+                if let Some(&p) = pos.get(id) {
+                    men.push((award_vote::Season::of(l, p, 0.0), t[y].wins / len as f64, l));
+                }
+            }
+        }
+        let reads = award_vote::read_seasons(&men.iter().map(|m| m.0).collect::<Vec<_>>(), teams.len());
+        let best = |kinds: &[P], case: &dyn Fn(usize) -> f64| {
+            (0..men.len()).filter(|&k| kinds.contains(&men[k].0.pos)).max_by(|&a, &b| case(a).total_cmp(&case(b)))
+        };
+        let offense = [P::QB, P::RB, P::WR, P::TE];
+        let defense = [P::EDGE, P::DT, P::LB, P::CB, P::S];
+        let all: Vec<P> = offense.iter().chain(&defense).copied().collect();
+        let mvp = |k: usize| reads[k].worth + award_vote::MVP_WINS * men[k].1;
+        let player = |k: usize| reads[k].points + award_vote::PLAYER_WINS * men[k].1;
+        for (w, k) in won.iter_mut().zip([best(&all, &mvp), best(&offense, &player), best(&defense, &player)]) {
+            if let Some(k) = k {
+                *w.entry(men[k].0.pos.to_string()).or_default() += 1;
+            }
+        }
+        if let Some(k) = best(&all, &mvp) {
+            let (s, win, l) = &men[k];
+            cases.push(format!(
+                "{} {:.0} wins, {:.0} pass, {:.0} rush, {:.0} receiving yards, {} touchdowns, {:.1} sacks",
+                s.pos,
+                win * len as f64,
+                l.pass_yds,
+                l.rush_yds,
+                l.rec_yds,
+                l.pass_td + l.rush_td + l.rec_td,
+                l.sacks
+            ));
+        }
+    }
+    let list = |m: &BTreeMap<String, usize>| m.iter().map(|(p, n)| format!("{p} {n}")).collect::<Vec<_>>().join(", ");
+    println!(
+        "awards on {full} seasons of {len} games: MVP {} (real 1999-2025: QB 23, RB 4) | OPOY {} (real RB 14, QB 9, WR 4) | DPOY {} (real EDGE 12, LB 5, DT 4, CB 3, S 3)",
+        list(&won[0]),
+        list(&won[1]),
+        list(&won[2])
+    );
+    for c in cases.iter().take(12) {
+        println!("  MVP: {c}");
     }
 }
