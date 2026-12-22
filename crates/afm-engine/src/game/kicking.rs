@@ -1993,6 +1993,8 @@ fn kick_sim<'a>(
         fake: None,
         read_key: None,
         read_sit: false,
+        rpo_key: None,
+        rpo_fit: false,
         read_at: 0.0,
         drill_seen: 0,
         stunt: None,
