@@ -486,7 +486,7 @@ fn record(w: &World, j: usize, head: bool) -> Value {
         "reports": r.reports,
         // A head coach is presumed responsible for his staff's breaks (from
         // August 2013) unless he shows he taught and watched.
-        "answers": (head && book::process(w.today).levels).then(|| match r.answers {
+        "answers": (head && book::process(w.today).levels).then_some(match r.answers {
             a if a >= 0.8 => "You would almost surely answer for it too",
             a if a >= 0.6 => "You would probably answer for it too",
             a if a >= 0.4 => "It could go either way for you",

@@ -1001,11 +1001,13 @@ fn decide(w: &mut World, c: u32) {
         .collect();
     let knew = acts.iter().any(|&k| head_part(w, &w.infractions.acts[k as usize]));
     let mut hc_charged = false;
-    if process.levels && hc.is_some() && (!staff_broke.is_empty() || knew) {
-        if knew || key_uniform(seed(w, 0x10), c as u64) >= rebuts(office) {
-            charges.push(R::HeadCoachResponsibility);
-            hc_charged = true;
-        }
+    if process.levels
+        && hc.is_some()
+        && (!staff_broke.is_empty() || knew)
+        && (knew || key_uniform(seed(w, 0x10), c as u64) >= rebuts(office))
+    {
+        charges.push(R::HeadCoachResponsibility);
+        hc_charged = true;
     }
     // Failure to monitor: several Level II breaks by the staff and an office
     // weaker than the typical one.
