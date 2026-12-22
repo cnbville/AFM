@@ -1,0 +1,187 @@
+{
+ "source": "cfbfastR play-by-play 2022-2025 (FBS against FBS) and nflverse 2023-2025, regular seasons",
+ "by": "scripts/fbs_depth.py",
+ "note": "picks are left out of the deep shares on both sides: a college pick's text gives no depth",
+ "fbs": {
+  "attempts_2022_24": {
+   "attempts": 138746,
+   "completion": 0.6062,
+   "yards_per_attempt": 7.292,
+   "yards_per_catch": 12.028,
+   "gains_10_plus": 0.2817,
+   "gains_20_plus": 0.1035,
+   "gains_30_plus": 0.0459,
+   "gains_40_plus": 0.0222,
+   "gains_50_plus": 0.0106
+  },
+  "first_and_10_2022_24": {
+   "attempts": 51059,
+   "completion": 0.6276,
+   "yards_per_attempt": 7.842,
+   "yards_per_catch": 12.495,
+   "gains_10_plus": 0.295,
+   "gains_20_plus": 0.1184,
+   "gains_30_plus": 0.0551,
+   "gains_40_plus": 0.0269,
+   "gains_50_plus": 0.0127
+  },
+  "attempts_2025": {
+   "attempts": 46849,
+   "completion": 0.6174,
+   "yards_per_attempt": 7.256,
+   "yards_per_catch": 11.752,
+   "gains_10_plus": 0.2764,
+   "gains_20_plus": 0.1012,
+   "gains_30_plus": 0.0456,
+   "gains_40_plus": 0.0222,
+   "gains_50_plus": 0.0108
+  },
+  "deep_2025": {
+   "throws": 20409,
+   "deep_share": 0.1365,
+   "deep_completion": 0.3594,
+   "short_completion": 0.6694,
+   "down_1_and_7_10": 0.1594,
+   "down_2_and_1_3": 0.1182,
+   "down_2_and_4_6": 0.1212,
+   "down_2_and_7_10": 0.1088,
+   "down_2_and_11_40": 0.1246,
+   "down_3_and_1_3": 0.083,
+   "down_3_and_4_6": 0.1149,
+   "down_3_and_7_10": 0.1361,
+   "down_3_and_11_40": 0.1728,
+   "to_goal_21_40": 0.1893,
+   "to_goal_41_60": 0.1578,
+   "to_goal_61_80": 0.1301,
+   "to_goal_81_99": 0.1315
+  },
+  "caught_2025": {
+   "catches": 11153,
+   "air": 6.02,
+   "after": 5.37,
+   "behind_or_at_line": {
+    "share_of_catches": 0.2885,
+    "yards_after": 8.17
+   },
+   "1_5": {
+    "share_of_catches": 0.3056,
+    "yards_after": 4.31
+   },
+   "6_10": {
+    "share_of_catches": 0.173,
+    "yards_after": 3.37
+   },
+   "11_15": {
+    "share_of_catches": 0.108,
+    "yards_after": 3.73
+   },
+   "16_20": {
+    "share_of_catches": 0.0581,
+    "yards_after": 5.29
+   },
+   "21_30": {
+    "share_of_catches": 0.041,
+    "yards_after": 5.37
+   },
+   "31_plus": {
+    "share_of_catches": 0.0258,
+    "yards_after": 7.03
+   }
+  }
+ },
+ "nfl": {
+  "attempts_2023_25": {
+   "attempts": 53623,
+   "completion": 0.6463,
+   "yards_per_attempt": 7.049,
+   "yards_per_catch": 10.907,
+   "gains_10_plus": 0.2778,
+   "gains_20_plus": 0.0893,
+   "gains_30_plus": 0.0331,
+   "gains_40_plus": 0.0137,
+   "gains_50_plus": 0.006
+  },
+  "deep_2023_25": {
+   "throws": 52148,
+   "deep_share": 0.1116,
+   "deep_completion": 0.3792,
+   "short_completion": 0.7004,
+   "down_1_and_7_10": 0.1193,
+   "down_2_and_1_3": 0.0959,
+   "down_2_and_4_6": 0.0878,
+   "down_2_and_7_10": 0.0923,
+   "down_2_and_11_40": 0.0949,
+   "down_3_and_1_3": 0.0933,
+   "down_3_and_4_6": 0.1159,
+   "down_3_and_7_10": 0.1467,
+   "down_3_and_11_40": 0.1423,
+   "to_goal_21_40": 0.142,
+   "to_goal_41_60": 0.1291,
+   "to_goal_61_80": 0.1194,
+   "to_goal_81_99": 0.1193
+  },
+  "caught_2023_25": {
+   "catches": 34654,
+   "air": 5.68,
+   "after": 5.22,
+   "behind_or_at_line": {
+    "share_of_catches": 0.2613,
+    "yards_after": 8.75
+   },
+   "1_5": {
+    "share_of_catches": 0.3478,
+    "yards_after": 4.1
+   },
+   "6_10": {
+    "share_of_catches": 0.1756,
+    "yards_after": 3.26
+   },
+   "11_15": {
+    "share_of_catches": 0.0978,
+    "yards_after": 3.47
+   },
+   "16_20": {
+    "share_of_catches": 0.0631,
+    "yards_after": 4.32
+   },
+   "21_30": {
+    "share_of_catches": 0.0371,
+    "yards_after": 5.7
+   },
+   "31_plus": {
+    "share_of_catches": 0.0174,
+    "yards_after": 6.48
+   }
+  },
+  "thrown_2023_25": {
+   "behind_or_at_line": {
+    "share_of_throws": 0.2166,
+    "completion": 0.8182
+   },
+   "1_5": {
+    "share_of_throws": 0.306,
+    "completion": 0.7708
+   },
+   "6_10": {
+    "share_of_throws": 0.1792,
+    "completion": 0.6643
+   },
+   "11_15": {
+    "share_of_throws": 0.1137,
+    "completion": 0.583
+   },
+   "16_20": {
+    "share_of_throws": 0.0805,
+    "completion": 0.5311
+   },
+   "21_30": {
+    "share_of_throws": 0.0641,
+    "completion": 0.3919
+   },
+   "31_plus": {
+    "share_of_throws": 0.0399,
+    "completion": 0.2955
+   }
+  }
+ }
+}

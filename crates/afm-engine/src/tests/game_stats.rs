@@ -187,7 +187,9 @@ fn a_sack_or_a_hit_is_a_pressure_on_his_line() {
     let teams = synthetic_league(Level::NFL, 32, 7);
     let mut late = 0;
     let mut free = 0;
-    for g in 0..12 {
+    // 12 games until the FBS passing lane: a screen's free rushers no longer
+    // count as hits, so the case comes up less often.
+    for g in 0..18 {
         let h = (g * 7) % 32;
         let a = (g * 13 + 5) % 32;
         let a = if a == h { (a + 1) % 32 } else { a };
@@ -229,8 +231,8 @@ fn a_sack_or_a_hit_is_a_pressure_on_his_line() {
         }
     }
     // The cases have to come up.
-    assert!(late >= 30, "only {late} hits or sacks by a man not first near the passer in 12 games");
-    assert!(free >= 30, "only {free} rushes nobody blocked in 12 games");
+    assert!(late >= 30, "only {late} hits or sacks by a man not first near the passer in 18 games");
+    assert!(free >= 30, "only {free} rushes nobody blocked in 18 games");
 }
 
 /// The unlock (developer's loop DL12): the block that sprang a long
