@@ -332,7 +332,7 @@ fn asked() -> Vec<String> {
     ] {
         v.push(format!("recruit.bg.{b}"));
     }
-    for k in ["choice", "coach", "grad", "money", "snaps", "up"] {
+    for k in ["choice", "coach", "grad", "money", "snaps", "stage", "up"] {
         v.push(format!("transfer.why.{k}"));
     }
     for k in ["starter", "backup"] {
