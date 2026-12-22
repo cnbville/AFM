@@ -59,12 +59,12 @@ pub(crate) struct StateSeason {
 
 /// A classification inside a state: its schools play each other.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
-struct Group {
+pub(crate) struct Group {
     state: usize,
     class: u32,
     schools: Vec<usize>,
     /// Each week's games: (home, away).
-    schedule: Vec<Vec<(usize, usize)>>,
+    pub(crate) schedule: Vec<Vec<(usize, usize)>>,
 }
 
 /// A high school player's counting stats, in the order `HsLine::s` keeps them.
@@ -242,7 +242,7 @@ struct HsPlayed {
 pub(crate) struct HsSeasonState {
     pub states: Vec<StateSeason>,
     pub results: Vec<TeamResult>,
-    groups: Vec<Group>,
+    pub(crate) groups: Vec<Group>,
     /// Strength lost each week (regular weeks then playoff rounds) to
     /// starters out for grades, by school.
     out: HashMap<usize, Vec<f64>>,
@@ -270,7 +270,7 @@ pub(crate) struct HsSeasonState {
     /// The regular season's results so far, (winner, loser), for the
     /// states' playoff ratings (U-d).
     #[serde(default)]
-    played: Vec<(u32, u32)>,
+    pub(crate) played: Vec<(u32, u32)>,
     /// The playoff brackets, by state as each state's field is set (U-d).
     #[serde(default)]
     pub(crate) brackets: Vec<super::hs_playoffs::Bracket>,
@@ -900,6 +900,9 @@ fn heat_days(w: &mut World, s: usize, start: Date) {
 /// scheduled for those who will miss games (A29).
 fn start_state(w: &mut World, s: usize) {
     let schools: Vec<usize> = w.states[s].schools.clone();
+    // Boys the association rules out into this season sit its share of it
+    // (infractions lane IF7).
+    super::infractions::association::season_sits(w, s);
     // The state's players, read from its schools' rosters (rebuilt on the
     // class day, before any state starts).
     let mut who = vec![false; w.people.len()];
@@ -1039,6 +1042,18 @@ fn start_state(w: &mut World, s: usize) {
     let hs = w.hs_season.as_mut().unwrap();
     for (h, r) in res {
         hs.results[h] = r;
+    }
+    // Head coaches suspended into the season, off the engine.
+    let days: Vec<Date> = st.weeks.iter().chain(&st.rounds).copied().collect();
+    for &h in &schools {
+        let head = w.high_schools[h].coach;
+        let v = days.iter().map(|&d| head.is_some_and(|c| w.infractions.held.coach_out(c, d)));
+        if v.clone().any(|x| x) {
+            let o = out.entry(h).or_insert_with(|| vec![0.0; n_weeks]);
+            for (x, gone) in o.iter_mut().zip(v) {
+                *x += if gone { super::infractions::association::HEAD_WORTH } else { 0.0 };
+            }
+        }
     }
     hs.out.extend(out);
     hs.grade_weeks.extend(grade_weeks);
@@ -1181,9 +1196,10 @@ fn play_week(w: &mut World, s: usize, k: usize, d: Date) {
             let pe = win_chance(hs.results[h].preseason, hs.results[a].preseason, HS_SPREAD, 0.8);
             hs.results[h].expected += pe;
             hs.results[a].expected += 1.0 - pe;
-            // A forfeit (A39): a short roster can't field a team, or an
-            // ineligible player is found; it counts as a loss.
-            let short = |r: u32| if r < 22 { 0.02 } else { 0.0015 };
+            // A forfeit (A39): a short roster can't field a team; it counts
+            // as a loss. An ineligible boy who played is found after the
+            // games he played (`association::found_ineligible`).
+            let short = |r: u32| if r < 22 { 0.02 } else { 0.0 };
             let fh = key_uniform(seed ^ 0x53, key) < short(hs.results[h].roster);
             let fa = !fh && key_uniform(seed ^ 0x54, key) < short(hs.results[a].roster);
             let home_wins = if fh || fa {
@@ -1225,6 +1241,7 @@ fn play_week(w: &mut World, s: usize, k: usize, d: Date) {
     for (&(h, a, _), home_wins) in engine.iter().zip(played) {
         all.push(if home_wins { (h, a) } else { (a, h) });
     }
+    let teams: Vec<usize> = all.iter().flat_map(|&(a, b)| [a, b]).collect();
     // The season so far, for the playoff ratings, and district records (U-d).
     for &(wn, l) in &all {
         hs.played.push((wn as u32, l as u32));
@@ -1238,6 +1255,124 @@ fn play_week(w: &mut World, s: usize, k: usize, d: Date) {
         for (wn, l) in outcomes {
             super::records::hs_result(w, wn, true);
             super::records::hs_result(w, l, false);
+        }
+    }
+    super::infractions::association::found_ineligible(w, &teams, k);
+}
+
+/// A school's regular-season wins this season from `from` on, taken back
+/// (infractions lane IF7): each game the ineligible boy played (all of them
+/// with no boy named; only the latest where the state takes back one)
+/// counts as a loss, and as a win for the school it beat, in the standings,
+/// the district and the playoff ratings. How many.
+pub(crate) fn forfeit(w: &mut World, h: usize, boy: Option<usize>, from: Date, last: bool) -> u32 {
+    let today = w.today;
+    let st = w.high_schools[h].state;
+    let Some(hs) = w.hs_season.as_mut() else { return 0 };
+    if hs.states.get(st).is_none_or(|x| x.done) {
+        return 0;
+    }
+    let weeks = hs.states[st].weeks.clone();
+    let Some(g) = hs.groups.iter().find(|g| g.state == st && g.schedule.iter().flatten().any(|x| x.0 == h || x.1 == h))
+    else {
+        return 0;
+    };
+    // The wins to take back: each against the school the week's schedule
+    // names, the first game with it in the results not yet read.
+    let sat = |k: usize| boy.is_some_and(|i| hs.grade_weeks.get(&i).is_some_and(|m| m >> k & 1 == 1));
+    let mut read: Vec<usize> = Vec::new();
+    let mut back: Vec<usize> = Vec::new();
+    for (k, week) in g.schedule.iter().enumerate() {
+        let Some(&day) = weeks.get(k) else { break };
+        if day >= today {
+            break;
+        }
+        let Some(o) = week.iter().find_map(|&(a, b)| if a == h { Some(b) } else { (b == h).then_some(a) }) else {
+            continue;
+        };
+        let is = |p: &(u32, u32)| *p == (h as u32, o as u32) || *p == (o as u32, h as u32);
+        let Some(at) = hs.played.iter().enumerate().find(|(n, p)| is(p) && !read.contains(n)).map(|x| x.0) else {
+            continue;
+        };
+        read.push(at);
+        if hs.played[at].0 == h as u32 && day >= from && !sat(k) {
+            back.push(at);
+        }
+    }
+    if last {
+        back = back.last().copied().into_iter().collect();
+    }
+    for &at in &back {
+        let o = hs.played[at].1 as usize;
+        hs.played[at] = (o as u32, h as u32);
+        let d = |x: usize| hs.district.get(x).copied().unwrap_or(super::hs_playoffs::NONE);
+        let same = d(h) != super::hs_playoffs::NONE && d(h) == d(o);
+        let r = &mut hs.results[h];
+        r.wins = r.wins.saturating_sub(1);
+        r.losses += 1;
+        if same {
+            r.conf_wins = r.conf_wins.saturating_sub(1);
+            r.conf_losses += 1;
+        }
+        let r = &mut hs.results[o];
+        r.wins += 1;
+        r.losses = r.losses.saturating_sub(1);
+        if same {
+            r.conf_wins += 1;
+            r.conf_losses = r.conf_losses.saturating_sub(1);
+        }
+    }
+    let n = back.len() as u32;
+    w.log.hs_forfeits += n;
+    if n > 0 && w.recording {
+        // A forfeit ends a winning streak.
+        super::records::hs_result(w, h, false);
+    }
+    n
+}
+
+/// A school's game days still to come this season: its state's regular
+/// weeks, then the playoff rounds while it can still play them. None once
+/// its state is done.
+pub(crate) fn days_left(w: &World, h: usize) -> Vec<Date> {
+    let today = w.today;
+    let Some(st) = w.hs_season.as_ref().and_then(|hs| hs.states.get(w.high_schools[h].state)) else {
+        return Vec::new();
+    };
+    if st.done {
+        return Vec::new();
+    }
+    let rounds = st.rounds.iter().filter(|_| today < st.rounds[0] || w.hs_alive(h));
+    st.weeks.iter().chain(rounds).copied().filter(|&d| d >= today).collect()
+}
+
+/// The high school season a ruling today lands on: this one until the
+/// state's finals, else the next.
+pub(crate) fn season_at(w: &World, h: usize) -> i32 {
+    let done = w.hs_season.as_ref().and_then(|hs| hs.states.get(w.high_schools[h].state)).is_none_or(|s| s.done);
+    if done { w.year + 1 } else { w.year }
+}
+
+/// The first Friday of a school's season `year`, in its state's calendar.
+pub(crate) fn opener(w: &World, h: usize, year: i32) -> Date {
+    let c = hs_calendar(&w.states[w.high_schools[h].state].code);
+    shifted(c.start.0, c.start.1, year, labor_day)
+}
+
+/// A starter out, or the head coach off the sideline, from `from` until
+/// `until`: what it costs the school in those games off the engine (`adj`),
+/// `by` points (less when a ruling is taken back). On the engine the game
+/// team is short of him itself. A season not started yet reads who is out
+/// when it starts (`start_state`).
+pub(crate) fn weaker(w: &mut World, h: usize, from: Date, until: Date, by: f64) {
+    let st = w.high_schools[h].state;
+    let Some(hs) = w.hs_season.as_mut() else { return };
+    let Some(s) = hs.states.get(st).filter(|s| s.developed && !s.done) else { return };
+    let days: Vec<Date> = s.weeks.iter().chain(&s.rounds).copied().collect();
+    let v = hs.out.entry(h).or_insert_with(|| vec![0.0; days.len()]);
+    for (k, x) in v.iter_mut().enumerate() {
+        if days.get(k).is_some_and(|&d| d >= from && d < until) {
+            *x += by;
         }
     }
 }
@@ -1421,9 +1556,10 @@ pub(crate) fn squad_team(
             g
         })
         .collect();
-    // A suspended coach (SK42) is off the sideline: his staff coaches. So
-    // does it while you're out on your doctor's orders (coach life CL1).
-    let coach = if super::scouting::pitch::sits(w, h) {
+    // A coach his association suspended is off the sideline: his staff
+    // coaches (infractions lane IF7). So does it while you're out on your
+    // doctor's orders (coach life CL1).
+    let coach = if super::infractions::association::head_out(w, h) {
         None
     } else {
         super::folk::you::head_for(w, super::coach::Employer::HighSchool(h), school.coach)
@@ -2070,24 +2206,37 @@ fn play_round(w: &mut World, s: usize, r: usize, d: Date) {
     }
     let code = w.states[s].code.clone();
     let wx = weather_at(w.options.seed as u64, s, &code, d, 19);
-    let engine: Vec<(usize, usize, u64)> = pairs.iter().map(|&(_, a, b, key)| (a, b, key)).collect();
+    // A school its association takes out of the playoffs forfeits its place
+    // to the other side (infractions lane IF7).
+    let year = w.year;
+    let out = |h: usize| w.infractions.held.banned(h, year);
+    let walkover: Vec<Option<bool>> = pairs
+        .iter()
+        .map(|&(_, a, b, _)| match (out(a), out(b)) {
+            (true, _) => Some(false),
+            (_, true) => Some(true),
+            _ => None,
+        })
+        .collect();
     let seat = w.seat_school();
-    let played: Vec<Option<bool>> = if hs.on_engine {
-        engine_games(w, s, week, &engine, (d, &wx), r == last, seed).into_iter().map(Some).collect()
-    } else if let Some(k) = seat.and_then(|x| engine.iter().position(|&(a, b, _)| a == x || b == x)) {
-        // Your school's playoff game runs on the engine even in a stand-in season.
-        let mut v = vec![None; pairs.len()];
-        v[k] = Some(engine_games(w, s, week, &engine[k..k + 1], (d, &wx), r == last, seed)[0]);
-        v
-    } else {
-        vec![None; pairs.len()]
-    };
+    let yours = |a: usize, b: usize| seat.is_some_and(|x| a == x || b == x);
+    // Your school's playoff game runs on the engine even in a stand-in season.
+    let on: Vec<usize> = (0..pairs.len())
+        .filter(|&k| walkover[k].is_none() && (hs.on_engine || yours(pairs[k].1, pairs[k].2)))
+        .collect();
+    let engine: Vec<(usize, usize, u64)> = on.iter().map(|&k| (pairs[k].1, pairs[k].2, pairs[k].3)).collect();
+    let mut played: Vec<Option<bool>> = vec![None; pairs.len()];
+    if !engine.is_empty() {
+        for (k, won) in on.iter().zip(engine_games(w, s, week, &engine, (d, &wx), r == last, seed)) {
+            played[*k] = Some(won);
+        }
+    }
     let off_engine: Vec<bool> = played.iter().map(|x| x.is_none()).collect();
     let hs = w.hs_season.as_mut().unwrap();
     let mut outcomes: Vec<(usize, usize)> = Vec::new();
     let mut by_bracket: HashMap<usize, Vec<(u32, u32)>> = HashMap::new();
     let mut kept: Vec<(u8, u32, u32, u32)> = Vec::new();
-    for (&(bi, a, b, key), on) in pairs.iter().zip(played) {
+    for ((&(bi, a, b, key), on), &gone) in pairs.iter().zip(played).zip(&walkover) {
         let a_wins = match on {
             Some(won) => won,
             None => {
@@ -2098,7 +2247,7 @@ fn play_round(w: &mut World, s: usize, r: usize, d: Date) {
                     HS_SPREAD,
                     home,
                 );
-                let won = key_uniform(seed, key) < p;
+                let won = gone.unwrap_or_else(|| key_uniform(seed, key) < p);
                 let (wn, l) = if won { (a, b) } else { (b, a) };
                 hs.results[wn].wins += 1;
                 hs.results[l].losses += 1;
@@ -2114,10 +2263,10 @@ fn play_round(w: &mut World, s: usize, r: usize, d: Date) {
     // The world reader's game log: the games the stand-in decided (the
     // engine's games are logged as they are played).
     if w.logging() {
-        for (&(_, a, b, wn), off) in kept.iter().zip(off_engine) {
+        for ((&(_, a, b, wn), off), gone) in kept.iter().zip(off_engine).zip(&walkover) {
             if off {
                 let head = hs_head(w, s, week, d, [a as usize, b as usize], r == last);
-                log_hs_standin(w, head, wn == a, false);
+                log_hs_standin(w, head, wn == a, gone.is_some());
             }
         }
     }
@@ -2247,6 +2396,7 @@ fn finish_state(w: &mut World, s: usize, d: Date) {
             playoffs: runs.contains_key(&h),
             reached: runs.get(&h).and_then(|r| r.2),
             district_title: district_champs.contains(&h),
+            vacated: 0,
         });
         if t.state_title {
             school.state_titles += 1;

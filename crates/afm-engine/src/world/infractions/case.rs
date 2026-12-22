@@ -30,6 +30,7 @@ use crate::calendar::{Date, Event, Kind, Level, Loudness};
 use crate::world::coach::Employer;
 use crate::world::data::Division;
 use crate::world::folk::Team;
+use crate::world::folk::claims::words::counted;
 use crate::world::people::Who;
 use crate::world::season::key_uniform;
 use crate::world::{Stage as Life, World};
@@ -205,10 +206,13 @@ pub struct Steps {
     /// staff, your interview, the path you picked, your men's interviews.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub yours: Option<Box<super::yours::Yours>>,
+    /// A high school's appeal to its association's board (lane IF7).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub appeal: Option<super::association::Appeal>,
 }
 
 impl Steps {
-    fn at(stage: Stage, next: Date) -> Steps {
+    pub(crate) fn at(stage: Stage, next: Date) -> Steps {
         Steps {
             stage,
             next,
@@ -220,6 +224,7 @@ impl Steps {
             charges: Vec::new(),
             probation: None,
             yours: None,
+            appeal: None,
         }
     }
 }
@@ -474,6 +479,8 @@ pub(crate) fn day(w: &mut World) {
     for c in due {
         step(w, c);
     }
+    // The state associations' desks read the same leads (lane IF7).
+    super::association::day(w);
 }
 
 /// Whether a lead's act is still one the body can charge: inside the
@@ -571,7 +578,10 @@ fn intake(w: &mut World, n: usize) {
 /// A lead the school reported after the desks had read it (your own
 /// report, lane IF6): the desks read it now.
 pub(crate) fn take_up(w: &mut World, n: usize) {
-    intake(w, n);
+    match w.infractions.acts[w.infractions.leads[n].act as usize].at {
+        Org::School(_) => super::association::intake(w, n),
+        _ => intake(w, n),
+    }
 }
 
 /// The open case at a place before its notice, at a body.
@@ -585,7 +595,11 @@ fn open_at(w: &World, at: Org, body: Body) -> Option<u32> {
 /// A case's step is due.
 fn step(w: &mut World, c: u32) {
     let Some(s) = w.infractions.cases[c as usize].steps.as_ref().map(|s| s.stage) else { return };
-    let commission = w.infractions.cases[c as usize].forum == Forum::Rules(Body::Commission);
+    let forum = w.infractions.cases[c as usize].forum;
+    if forum == Forum::Rules(Body::Association) {
+        return super::association::step(w, c);
+    }
+    let commission = forum == Forum::Rules(Body::Commission);
     match s {
         Stage::Investigation if commission => commission_finds(w, c),
         Stage::Investigation => investigated(w, c),
@@ -596,11 +610,11 @@ fn step(w: &mut World, c: u32) {
     }
 }
 
-fn steps_mut(w: &mut World, c: u32) -> &mut Steps {
+pub(crate) fn steps_mut(w: &mut World, c: u32) -> &mut Steps {
     w.infractions.cases[c as usize].steps.as_mut().expect("a desk's case has steps")
 }
 
-fn close_out(w: &mut World, c: u32) {
+pub(crate) fn close_out(w: &mut World, c: u32) {
     w.infractions.open.retain(|&x| x != c);
 }
 
@@ -674,7 +688,7 @@ fn on_record(w: &World, k: u32) -> f64 {
 /// longer charges (the NCAA stopped its NIL recruiting cases with the
 /// February 2024 injunction, open ones too): they stay out, in no case.
 /// What is left.
-fn keep_proven(w: &mut World, c: u32) -> Vec<u32> {
+pub(crate) fn keep_proven(w: &mut World, c: u32) -> Vec<u32> {
     let acts = w.infractions.cases[c as usize].acts.clone();
     let today = w.today;
     let (keep, drop): (Vec<u32>, Vec<u32>) = acts
@@ -701,7 +715,7 @@ fn drop_stopped(w: &mut World, c: u32) -> Vec<u32> {
 }
 
 /// Nothing proven: closed without allegations.
-fn closed(w: &mut World, c: u32) {
+pub(crate) fn closed(w: &mut World, c: u32) {
     let today = w.today;
     let s = steps_mut(w, c);
     s.stage = Stage::Closed;
@@ -1322,7 +1336,7 @@ fn sit_out(w: &mut World, j: usize, levels: &[(u32, Weight)]) -> Vec<Penalty> {
             crate::world::folk::rules::ai_sit(w, id, through, Team::College(j));
             w.people[i].note(format!(
                 "The NCAA ruled him ineligible for {} over {}.",
-                crate::world::folk::noun(games as i64, "game"),
+                counted(games as u32, "game"),
                 crate::text::lower(book::rule(w.infractions.acts[k as usize].rule).name)
             ));
             v.push(Penalty::Ineligible { player: id, games, through });
@@ -1615,31 +1629,28 @@ pub fn penalty_words(w: &World, case: &super::Case) -> Vec<String> {
         let t = match p {
             Penalty::Probation { until } => {
                 let years = case.decided.map_or(0, |d| ((d.days_to(*until) as f64) / 365.25).round() as i32);
-                format!("{} of probation", crate::world::folk::noun(years as i64, "year"))
+                format!("{} of probation", counted(years as u32, "year"))
             }
             Penalty::Fine { dollars, .. } => format!("a {} fine", crate::world::front_office::dollars(*dollars)),
             Penalty::Scholarships { total, .. } => format!("{total} scholarships"),
             Penalty::Postseason { years, .. } => {
-                format!("{} without a postseason", crate::world::folk::noun(*years as i64, "year"))
+                format!("{} without a postseason", counted(*years, "year"))
             }
             Penalty::Visits { cut, .. } => format!("official visits down {:.0}%", cut * 100.0),
             Penalty::Calls { from, until } => {
-                format!(
-                    "{} without recruiting calls",
-                    crate::world::folk::noun((from.days_to(*until) / 7) as i64, "week")
-                )
+                format!("{} without recruiting calls", counted((from.days_to(*until) / 7) as u32, "week"))
             }
             Penalty::ShowCause { coach, years, .. } => {
                 format!("a {}-year show-cause order for {}", years, w.coaches[*coach].name)
             }
             Penalty::Suspension { games, .. } => {
-                format!("the head coach out {}", crate::world::folk::noun(*games as i64, "game"))
+                format!("the head coach out {}", counted(*games as u32, "game"))
             }
             Penalty::Vacated { season, wins } => {
-                format!("{} vacated from {season}", crate::world::folk::noun(*wins as i64, "win"))
+                format!("{} vacated from {season}", counted(*wins, "win"))
             }
             Penalty::Ineligible { games, .. } => {
-                format!("a player out {}", crate::world::folk::noun(*games as i64, "game"))
+                format!("a player out {}", counted(*games as u32, "game"))
             }
             Penalty::Disassociation => "the booster cut off".to_string(),
             _ => continue,
