@@ -6,10 +6,10 @@
 
 use std::collections::HashSet;
 
-use crate::world::coach::{Employer, Role};
+use crate::world::coach::{Employer, Role, Stint};
 use crate::world::data::Division;
 use crate::world::folk::staffing::{Seat, SeatAt};
-use crate::world::staff::{Interest, Opening, candidate_pool, employer_prestige, interest, leave};
+use crate::world::staff::{self, Interest, Opening, candidate_pool, employer_prestige, interest, leave};
 use crate::world::{World, WorldOptions};
 
 fn tiny() -> World {
@@ -81,6 +81,101 @@ fn a_head_search_looks_at_the_schools_own_coordinators() {
         assert_ne!(interest(&w, c, job), Interest::No, "a head job at his own school is no step down");
         assert!(pool.contains(&c), "the school's own coordinator is on its list");
     }
+}
+
+#[test]
+fn a_head_search_looks_at_the_schools_own_position_coaches() {
+    let mut w = tiny();
+    let p = by_prestige(&w, Division::D3)[0];
+    let e = Employer::College(p);
+    let own: Vec<usize> = staff::college_roles().skip(3).filter_map(|r| staff::slot(&w.programs[p], r)).collect();
+    assert!(!own.is_empty(), "the school has position coaches");
+    let year = w.year;
+    for &c in &own {
+        w.coaches[c].job.as_mut().expect("his job").since = year - 3;
+    }
+    let job = Opening { employer: e, role: Role::HeadCoach, prestige: employer_prestige(&w, e) };
+    let pool = candidate_pool(&mut w, job, &HashSet::new(), &[]);
+    for &c in &own {
+        assert!(pool.contains(&c), "his own school's list has him");
+    }
+    // Another school's head search doesn't call him, and he counts for less
+    // at home than a coordinator, who has run a side.
+    let other = Employer::College(by_prestige(&w, Division::D3)[1]);
+    let theirs = Opening { employer: other, role: Role::HeadCoach, prestige: employer_prestige(&w, other) };
+    let pool = candidate_pool(&mut w, theirs, &HashSet::new(), &[]);
+    assert!(own.iter().all(|c| !pool.contains(c)), "a position coach elsewhere isn't a name for a head job");
+    let oc = w.programs[p].oc.expect("a coordinator");
+    assert!(staff::at_home(&w, oc, e, 0.0) > staff::at_home(&w, own[0], e, 0.0), "he has run a side");
+    assert_eq!(staff::at_home(&w, oc, other, 3.0), 0.0, "an outsider at any other school");
+}
+
+#[test]
+fn a_school_whose_head_coach_left_on_his_own_carries_on_with_its_own_man() {
+    let search = |division: Division, why: &'static str| {
+        let mut w = tiny();
+        let p = by_prestige(&w, division)[0];
+        let e = Employer::College(p);
+        let hc = settled_head(&mut w, p);
+        leave(&mut w, hc, why);
+        let job = Opening { employer: e, role: Role::HeadCoach, prestige: employer_prestige(&w, e) };
+        staff::carry_on(&w, job)
+    };
+    // Let go: a school wants a change, whoever his coordinators are.
+    for why in ["fired", "fired during the season", "fired for cause", "left under an NCAA show-cause order"] {
+        assert_eq!(search(Division::D3, why), 0.0, "{why}");
+    }
+    // Gone on his own: it wants to carry on, a small school more than one
+    // that can call the whole country.
+    for why in ["left for another job", "retired", "resigned", "stepped away, burned out", "retired for his health"] {
+        assert!(search(Division::D3, why) > search(Division::FBS, why), "{why}");
+        assert!(search(Division::FBS, why) > 0.0, "{why}");
+    }
+}
+
+#[test]
+fn a_promotion_at_home_is_no_move() {
+    let mut w = tiny();
+    let d3 = by_prestige(&w, Division::D3);
+    let (p, q) = (d3[0], d3[1]);
+    let year = w.year;
+    let oc = w.programs[p].oc.expect("a coordinator");
+    let job = w.coaches[oc].job.as_mut().expect("his job");
+    job.since = year - 9;
+    w.coaches[oc].age = 57;
+    w.coaches[oc].personality.ambition = 10.0;
+    w.coaches[oc].personality.loyalty = 16.0;
+    let mut yes = |e: Employer| {
+        let job = Opening { employer: e, role: Role::HeadCoach, prestige: 0.25 };
+        (0..300).filter(|_| staff::weigh_offer_at(&mut w, oc, job, 0).is_some()).count()
+    };
+    let (home, away) = (yes(Employer::College(p)), yes(Employer::College(q)));
+    // Loyal, long in his job and near sixty: he seldom packs up, and seldom
+    // turns down his own program.
+    assert!(home > 240, "{home} of 300 at home");
+    assert!(away < 150, "{away} of 300 elsewhere");
+}
+
+#[test]
+fn an_interims_spell_is_not_why_the_job_opened() {
+    let mut w = tiny();
+    let p = by_prestige(&w, Division::FCS)[0];
+    let e = Employer::College(p);
+    let hc = settled_head(&mut w, p);
+    leave(&mut w, hc, "left for another job");
+    let year = w.year;
+    let interim = w.programs[p].oc.expect("a coordinator");
+    w.coaches[interim].history.push(Stint {
+        employer: e,
+        role: Role::HeadCoach,
+        from: year,
+        to: year + 1,
+        wins: 2,
+        losses: 3,
+        titles: 0,
+        ended: "not kept on after his interim spell",
+    });
+    assert_eq!(staff::last_head(&w, e), Some("left for another job"));
 }
 
 #[test]
