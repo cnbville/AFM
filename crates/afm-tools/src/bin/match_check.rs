@@ -870,13 +870,13 @@ fn main() {
     // receivers, its rushing leader).
     if let Some(len) = std::env::var("AFM_SEASONS").ok().and_then(|v| v.parse::<usize>().ok()) {
         use afm_engine::positions::Position as P;
-        use std::collections::HashMap;
+        use std::collections::{BTreeMap, HashMap};
         let pos: HashMap<u32, P> = teams.iter().flat_map(|t| t.players.iter().map(|p| (p.id, p.position))).collect();
         // Each team's games this season, its seasons done and its lines:
         // [rushing yards, carries, receiving yards, catches, passing yards,
         // passing touchdowns, interceptions thrown, rushing and receiving
         // touchdowns, tackles, sacks, tackles for loss, interceptions].
-        type Lines = HashMap<u32, [f64; 15]>;
+        type Lines = BTreeMap<u32, [f64; 15]>;
         let mut cur: HashMap<usize, (usize, usize, Lines)> = HashMap::new();
         let mut done: Vec<(usize, Lines)> = Vec::new();
         for (g, r) in results.iter().enumerate() {
@@ -1235,7 +1235,7 @@ fn main() {
         let mut carry = [0.0f64; 2];
         let mut nt = 0.0;
         // Sacks and tackles for loss by player over all a team's games.
-        let mut rush: Vec<std::collections::HashMap<u32, (f64, f64)>> = vec![Default::default(); teams.len()];
+        let mut rush: Vec<std::collections::BTreeMap<u32, (f64, f64)>> = vec![Default::default(); teams.len()];
         for (g, r) in results.iter().enumerate() {
             let (h, a) = pair(g);
             for (k, ti) in [h, a].into_iter().enumerate() {
@@ -4516,11 +4516,11 @@ fn defenders_read(
     level: Level,
 ) {
     use afm_engine::positions::{Position as P, overall_for};
-    use std::collections::HashMap;
+    use std::collections::{BTreeMap, HashMap};
     let who: HashMap<u32, (usize, &afm_engine::game::GamePlayer)> =
         teams.iter().enumerate().flat_map(|(ti, t)| t.players.iter().map(move |p| (p.id, (ti, p)))).collect();
     // Each team's games this season, its seasons done and its lines.
-    type Lines = HashMap<u32, DefSeason>;
+    type Lines = BTreeMap<u32, DefSeason>;
     let mut cur: HashMap<usize, (usize, usize, Lines, u32)> = HashMap::new();
     // (year, team, lines, the team's defense snaps)
     let mut done: Vec<(usize, usize, Lines, u32)> = Vec::new();
@@ -4661,7 +4661,7 @@ fn defenders_read(
     );
     // Each man's seasons pooled (the same man every year): the top by sacks
     // and by tackles a season, with their rush lines.
-    let mut men: HashMap<u32, (usize, DefSeason, u32)> = HashMap::new();
+    let mut men: BTreeMap<u32, (usize, DefSeason, u32)> = BTreeMap::new();
     for d in done.iter().filter(|d| full.contains(&d.0)) {
         for (id, v) in d.2.iter() {
             let e = men.entry(*id).or_insert((d.1, DefSeason::default(), 0));
@@ -4840,10 +4840,10 @@ fn defenders_plays(
 ) {
     use afm_engine::game::stats::PlayType;
     use afm_engine::positions::{Position as P, overall_for};
-    use std::collections::HashMap;
+    use std::collections::{BTreeMap, HashMap};
     let who: Vec<HashMap<u32, &afm_engine::game::GamePlayer>> =
         teams.iter().map(|t| t.players.iter().map(|p| (p.id, p)).collect()).collect();
-    let mut men: HashMap<(usize, u32), DefPlays> = HashMap::new();
+    let mut men: BTreeMap<(usize, u32), DefPlays> = BTreeMap::new();
     let mut team_snaps = vec![0u32; teams.len()];
     let mut team_games = vec![0u32; teams.len()];
     // (dropbacks, rushers, five or more, runs)
@@ -6376,7 +6376,7 @@ fn qb_runs_read(
     }
     println!("{line}");
     let mut cs: Vec<(&&str, &[f64; 4])> = calls.iter().collect();
-    cs.sort_by(|a, b| b.1[0].total_cmp(&a.1[0]));
+    cs.sort_by(|a, b| b.1[0].total_cmp(&a.1[0]).then(a.0.cmp(b.0)));
     let mut line = String::from(
         "  the run calls a team game (the quarterback's share of the carries, his yards a carry; everyone's yards a carry)",
     );
@@ -6745,7 +6745,7 @@ fn blitz_read(
     }
     if !free_names.is_empty() {
         let mut v: Vec<(String, [u32; 3])> = free_names.into_iter().collect();
-        v.sort_by(|a, b| b.1[1].cmp(&a.1[1]));
+        v.sort_by(|a, b| b.1[1].cmp(&a.1[1]).then(a.0.cmp(&b.0)));
         println!(
             "  blitzers nobody had, by the rush call and the offense's call: blitzers | free | his sacks when free"
         );
@@ -6879,7 +6879,7 @@ fn blitz_read(
     );
     if !edge_names.is_empty() {
         let mut v: Vec<(&String, &u32)> = edge_names.iter().collect();
-        v.sort_by(|a, b| b.1.cmp(a.1));
+        v.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
         for (name, n) in v.iter().take(40) {
             println!("    {n:6} {name}");
         }
@@ -8690,7 +8690,7 @@ fn qb_press_read(results: &[afm_engine::game::GameResult], teams: &[afm_engine::
         hit: [[f64; 3]; 2],
         scr: f64,
     }
-    let mut by: std::collections::HashMap<u32, Q> = std::collections::HashMap::new();
+    let mut by: std::collections::BTreeMap<u32, Q> = std::collections::BTreeMap::new();
     for r in results {
         for p in &r.stats.plays {
             if p.nullified || !matches!(p.kind, PT::Pass | PT::Sack | PT::Scramble) {
@@ -11408,7 +11408,7 @@ fn rec_diag(results: &[afm_engine::game::GameResult], teams: &[afm_engine::game:
     // over the throws not picked (a pick keeps no separation) separation,
     // its square and the throws; then air yards and targets 20+ yards
     // downfield].
-    let mut by = std::collections::HashMap::<u32, [f64; 10]>::new();
+    let mut by = std::collections::BTreeMap::<u32, [f64; 10]>::new();
     for r in results {
         for p in &r.stats.plays {
             if p.nullified || p.kind != PlayType::Pass || p.throw_away {
@@ -11920,7 +11920,7 @@ fn doubles_read(
     for (w, key) in [(0usize, "edges"), (1, "interior")] {
         let mut v: Vec<(&(usize, u32), &Cell)> =
             men.iter().filter(|(k, c)| c.n >= min && who[k.0].get(&k.1).is_some_and(|x| x.0 == w)).collect();
-        v.sort_by(|a, b| (b.1.dbl / b.1.n).total_cmp(&(a.1.dbl / a.1.n)));
+        v.sort_by(|a, b| (b.1.dbl / b.1.n).total_cmp(&(a.1.dbl / a.1.n)).then(a.0.cmp(b.0)));
         println!("  {} ({} men)", GROUPS[w], v.len());
         for (i, (k, c)) in v.iter().take(8).enumerate() {
             println!(
