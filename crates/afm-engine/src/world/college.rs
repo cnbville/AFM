@@ -4577,6 +4577,13 @@ pub(crate) fn lean_checkpoint(w: &mut World, check: LeanCheck) {
                 let buried =
                     clamp(1.0 + 0.12 * (p.player.overall() - m), 0.6, if starter && power { 1.0 } else { 2.0 });
                 let comp = 1.0 + (p.player.personality.competitiveness - 10.0) * 0.04;
+                // A cadet in his first two years who leaves for football
+                // gives up his appointment, the commission and a free
+                // schooling with it, so football's reasons weigh on him a
+                // fraction as much (`ncaa::ACADEMY_LEAN`); the rest of his
+                // reasons to go are the academy's own (`season::academy_leave`).
+                let base =
+                    if super::ncaa::service_academy(&programs[c]) { base * super::ncaa::ACADEMY_LEAN } else { base };
                 p.cal.lean = base;
                 let why = match p.last_role {
                     Some(PlayingTime::Starter) => "a starter at fall camp",
