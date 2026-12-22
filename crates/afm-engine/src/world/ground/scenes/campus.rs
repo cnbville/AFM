@@ -10,6 +10,7 @@
 use super::Kind;
 use super::{LEAVE, State, eye, put_doc, put_state, state};
 use crate::calendar::Date;
+use crate::numbers::num;
 use crate::world::folk::scene::{Scene, Who as SWho};
 use crate::world::folk::{self as folk, Team};
 use crate::world::ground::people::{self, Who};
@@ -531,7 +532,7 @@ pub(super) fn open_camp(w: &mut World, prog: usize, s: &mut Scene) {
     let (coach, n) = brought(w, &st).unwrap_or((None, 0));
     s.narrate(format!(
         "Your camp. {} campers {}, the lasers at the 40, your coaches at the stations.{}",
-        camp::count(st.ids.len()),
+        num(st.ids.len() as i64),
         camp::from_words(w, prog, &st.ids),
         coach.map_or(String::new(), |c| format!(
             " {} brought {n} of his kids and is watching how you treat them.",
@@ -757,7 +758,7 @@ fn camp_finish(w: &mut World, prog: usize, s: &mut Scene, st: &mut State) {
     }
     let offered = st.stops.iter().filter(|x| x.0.starts_with("offer") && x.1.starts_with("Offered")).count();
     let new = st.leads.len();
-    let mut line = format!("Your camp: {} campers {}", camp::count(st.ids.len()), camp::from_words(w, prog, &st.ids));
+    let mut line = format!("Your camp: {} campers {}", num(st.ids.len() as i64), camp::from_words(w, prog, &st.ids));
     if new > 0 {
         line.push_str(&format!(", {new} {} you found yourself", if new == 1 { "name" } else { "names" }));
     }
@@ -779,7 +780,7 @@ pub(super) fn hand_camp(w: &mut World, prog: usize, s: &mut Scene) {
     }
     s.outcome = vec![format!(
         "Your camp: {} campers {}; your staff ran the stations.",
-        camp::count(st.ids.len()),
+        num(st.ids.len() as i64),
         camp::from_words(w, prog, &st.ids)
     )];
 }

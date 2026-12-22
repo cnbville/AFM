@@ -124,7 +124,11 @@ fn your_camp_measures_everyone_and_flags_a_few() {
         .collect();
     assert_eq!(mails.len(), 1);
     println!("{}\n{}", mails[0].subject, mails[0].body.join("\n"));
-    assert!(mails[0].body[0].contains(&format!("{} kids", camp::count(a.len()))), "{}", mails[0].body[0]);
+    assert!(
+        mails[0].body[0].contains(&format!("{} kids", crate::numbers::num(a.len() as i64))),
+        "{}",
+        mails[0].body[0]
+    );
     assert!(mails[0].body[0].contains(&format!("from {} states", states.len())), "{}", mails[0].body[0]);
     let mut said = mails[0].ids.clone();
     let mut kids_sorted = kids.clone();
@@ -163,5 +167,4 @@ fn a_kid_you_invite_comes_and_you_see_part_of_a_big_camp() {
     let g = Group::of(w.people[place(&w, ids[399]).unwrap()].player.position);
     let group = camp::your_group(&w, &ids, g);
     assert!(group.len() <= camp::GROUP_SEEN && group.contains(&ids[399]));
-    assert_eq!(camp::count(1140), "1,140");
 }

@@ -27,6 +27,7 @@ use super::dept::{self, Look};
 use super::readers::{self, COACH, PERSONNEL, Staff};
 use super::{Kind, reach};
 use crate::calendar::Date;
+use crate::numbers::num;
 use crate::world::coach::Group;
 use crate::world::desk::Head;
 use crate::world::folk::voice::Speaker;
@@ -397,11 +398,6 @@ pub fn from_words(w: &World, prog: usize, ids: &[u32]) -> String {
     format!("from {n} states")
 }
 
-/// A count as print writes it ("1,140").
-pub fn count(n: usize) -> String {
-    if n >= 1000 { format!("{},{:03}", n / 1000, n % 1000) } else { n.to_string() }
-}
-
 /// The kids at your camp you can take in yourself in the time you have:
 /// every one when the crowd is small enough; else a keyed part of it,
 /// the kids you already work first when you stand where your staff puts
@@ -455,7 +451,7 @@ fn letter(w: &mut World, prog: usize, d: Date, kids: &[usize], ours: usize, walk
     let n = kids.len();
     let mut open = format!(
         "{} {} came to camp today {}",
-        count(n),
+        num(n as i64),
         if n == 1 { "kid" } else { "kids" },
         from_words(w, prog, &ids)
     );
@@ -468,9 +464,9 @@ fn letter(w: &mut World, prog: usize, d: Date, kids: &[usize], ours: usize, walk
     if ours > 0 && walked > 0 {
         open.push_str(&format!(
             " {} {} on our board or our leads; {} signed up on {} own.",
-            count(ours),
+            num(ours as i64),
             if ours == 1 { "was" } else { "were" },
-            count(walked),
+            num(walked as i64),
             if walked == 1 { "his" } else { "their" }
         ));
     } else if walked == 0 {
@@ -543,19 +539,19 @@ fn letter(w: &mut World, prog: usize, d: Date, kids: &[usize], ours: usize, walk
             if walked > 0 {
                 body.push("Our coaches worked every group. Nobody who walked up stood out at our level.".into());
             }
-            format!("Camp: {} kids {}", count(n), from_words(w, prog, &ids))
+            format!("Camp: {} kids {}", num(n as i64), from_words(w, prog, &ids))
         }
         1 => {
             if on_leads {
                 body.push("He's on your leads.".into());
             }
-            format!("Camp: {} kids, and one to look at", count(n))
+            format!("Camp: {} kids, and one to look at", num(n as i64))
         }
         k => {
             if on_leads {
                 body.push("They're on your leads.".into());
             }
-            format!("Camp: {} kids, and {k} to look at", count(n))
+            format!("Camp: {} kids, and {k} to look at", num(n as i64))
         }
     };
     let mut m = crate::world::storylines::credit::mail(
