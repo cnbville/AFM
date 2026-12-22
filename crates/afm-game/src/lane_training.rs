@@ -1017,6 +1017,7 @@ fn practice(w: &World) -> Reply {
         "notes": notes,
         "log": log,
         "practice_days": days::this_week(w, monday),
+        "installed": days::installs(w, monday),
         "reports": reports,
         "hurt": hurt,
         "cases": cases,

@@ -526,7 +526,7 @@ function paintField(film, opts = {}) {
     g.lineWidth = 3;
     g.textAlign = "center";
     g.textBaseline = "middle";
-    const name = String(home.name).toUpperCase();
+    const name = String(home.field || home.name).toUpperCase();
     const size = Math.min(6.2, (FIELD_H * 0.86) / Math.max(6, name.length * 0.62)) * PX;
     g.font = `900 ${size}px Archivo, "Arial Black", sans-serif`;
     for (const [x, r] of [[5, -Math.PI / 2], [115, Math.PI / 2]]) {
@@ -607,7 +607,7 @@ function paintField(film, opts = {}) {
       g.drawImage(logo, X(60) - (h * r) / 2, Y(mid) - h / 2, h * r, h);
       g.restore();
     }
-    const ini = logo ? "" : monogram(home.name, ix.level);
+    const ini = logo ? "" : monogram(home.field || home.name, ix.level);
     if (ini) {
     g.save();
     g.translate(X(60), Y(mid));

@@ -99,7 +99,17 @@ pub struct WeekLog {
     /// practice ends. Empty in a week logged before it.
     #[serde(default)]
     pub days: Vec<DayLog>,
+    /// Everything that decided the week's charted snaps, packed
+    /// (`practice::PracticeFilm`, about 30 KB), so a period can be watched:
+    /// your last `FILM_WEEKS` weeks. Empty for an older week and one logged
+    /// before periods had film.
+    #[serde(default)]
+    pub film: Vec<u8>,
 }
+
+/// How many weeks of practice film your staff keeps (proposed, not
+/// confirmed: a month, about 120 KB in a save).
+pub const FILM_WEEKS: usize = 4;
 
 /// One practice's charted team snaps: the offense against the defense, the
 /// day's best and worst graders, its one-on-ones and its scrimmage. The
@@ -118,6 +128,46 @@ pub struct DayLog {
     pub worst: Vec<(u32, u8)>,
     /// The day's one-on-ones: (winner id, loser id, wins, losses).
     pub battles: Vec<(u32, u32, u8, u8)>,
+    /// Each period that ran team snaps, in the day's order. Empty in a day
+    /// logged before it.
+    #[serde(default)]
+    pub periods: Vec<PeriodLog>,
+}
+
+/// What one period gave back (training topic 8, "read its summary"): its
+/// charted snaps, who won his reps, the one-on-ones, the missed
+/// assignments and the concept families it put in.
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct PeriodLog {
+    /// The period's place in the day's plan (`DayPlan::periods`).
+    pub at: u8,
+    pub line: DayLine,
+    /// The period's best and worst graders: (id, grade as the staff see it).
+    pub best: Vec<(u32, u8)>,
+    pub worst: Vec<(u32, u8)>,
+    /// One-on-ones: (winner id, loser id, wins, losses).
+    pub battles: Vec<(u32, u32, u8, u8)>,
+    /// Who missed his assignment, and how often.
+    pub busts: Vec<(u32, u8)>,
+    pub families: Vec<FamilyReps>,
+    /// Which of the week's charted snaps these are (their place in the
+    /// order they ran), for its film.
+    pub plays: Vec<u16>,
+}
+
+/// One concept family's charted reps: an offensive family on its plays, the
+/// coverage on the passes it faced, the front on the runs, the pressures on
+/// every blitz.
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct FamilyReps {
+    /// `playbook::Family` as a number.
+    pub family: u8,
+    pub reps: u16,
+    /// Reps its own side won: the offense on schedule, the defense holding
+    /// it off.
+    pub won: u16,
+    /// Missed assignments on those reps by its own side.
+    pub busts: u16,
 }
 
 /// The offense against the defense on a set of practice snaps.
@@ -2008,6 +2058,7 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
         worst: Vec::new(),
         battles: Vec::new(),
         days: Vec::new(),
+        film: Vec::new(),
     };
     if !own_time {
         super::practice::seat_battles(w, &st, &pw, &roles, seed, &mut log);
@@ -2081,6 +2132,10 @@ pub(crate) fn week(w: &mut World, d: Date, frames: &Frames) -> Vec<usize> {
     w.training.log.push(log);
     if w.training.log.len() > 16 {
         w.training.log.remove(0);
+    }
+    let old = w.training.log.len().saturating_sub(FILM_WEEKS);
+    for l in &mut w.training.log[..old] {
+        l.film = Vec::new();
     }
     // End of a block: the department heads report.
     if st.frame.block(d.add(7)) != pw.block {

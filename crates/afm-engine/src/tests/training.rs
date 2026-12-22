@@ -708,3 +708,72 @@ fn each_practice_gets_its_own_snaps() {
     assert_eq!(count(12, 15, 2), 3);
     assert!(days.iter().all(|&d| d != u8::MAX));
 }
+
+/// Each practice's snaps go on to its periods: every charted snap lands in
+/// a period of its own kind on its own day, and two periods of one kind
+/// split their entry's snaps by their minutes.
+#[test]
+fn each_period_gets_its_own_snaps() {
+    use crate::training::practice::{Share, deal_days, deal_periods, snaps_by_day, snaps_by_period};
+    for slot in [Slot::Camp, Slot::Spring, Slot::Game] {
+        let wk = Week { days: neutral(Tier::College, slot) };
+        let (snaps, from) = snaps_by_period(&wk);
+        let tags: Vec<(u8, u16)> = (0..snaps.len() as u16).flat_map(|j| vec![(j as u8 % 2, j); 12]).collect();
+        let day_of = deal_days(&tags, &snaps_by_day(&wk).1);
+        let period_of = deal_periods(&tags, &day_of, &from);
+        for (k, &(_, j)) in tags.iter().enumerate() {
+            let p = &wk.days[day_of[k] as usize].periods[period_of[k] as usize];
+            assert_eq!(p.kind, snaps[j as usize].0, "{slot:?}");
+        }
+    }
+    // One entry in two periods on Tuesday, 20 and 10 reps: 9 snaps go 6 and 3.
+    let from = vec![vec![Share { day: 1, period: 2, snaps: 20.0 }, Share { day: 1, period: 5, snaps: 10.0 }]];
+    let got = deal_periods(&[(0, 0); 9], &[1; 9], &from);
+    assert_eq!(got, [2, 2, 2, 2, 2, 2, 5, 5, 5]);
+}
+
+/// Watching a period plays the week's charted snaps again: the film kept
+/// from a week gives the same plays, with frames, and each concept family's
+/// reps come off them.
+#[test]
+fn a_practice_plays_back_the_same() {
+    use crate::game::playbook::Family;
+    use crate::training::practice::{PracticeFilm, SEAT_CAP, family_reps, run, team_snaps};
+    let level = crate::player::Level::FBS;
+    let team = crate::game::synthetic::synthetic_league(level, 4, 17).remove(0);
+    let wk = Week { days: neutral(Tier::College, Slot::Game) };
+    // The first man at each spot starts.
+    let mut spots = std::collections::HashSet::new();
+    let starters: std::collections::HashSet<u32> =
+        team.players.iter().filter(|p| spots.insert(p.position)).map(|p| p.id).collect();
+    let none = std::collections::HashSet::new();
+    let b = run(&team, level, &team_snaps(&wk), SEAT_CAP, &starters, &none, true, false, 99);
+    let film = PracticeFilm {
+        cal: crate::calendar::Level::College,
+        of: 3,
+        team,
+        level,
+        starters: starters.iter().copied().collect(),
+        backups: Vec::new(),
+        seed: 99,
+    };
+    let kept = PracticeFilm::unpack(&film.pack()).expect("the film reads back");
+    let reel = kept.play(&wk, true);
+    assert_eq!(reel.plays.len(), b.plays.len());
+    assert_eq!(reel.frames.len(), b.plays.len());
+    assert!(reel.units.iter().zip(&b.tags).all(|(u, t)| *u == t.0));
+    for (x, y) in reel.plays.iter().zip(&b.plays) {
+        assert_eq!((x.kind, &x.call, &x.defense_call, &x.on_field), (y.kind, &y.call, &y.defense_call, &y.on_field));
+        assert_eq!((x.yards, x.turnover, x.epa, &x.busts), (y.yards, y.turnover, y.epa, &y.busts));
+    }
+    assert!(reel.frames.iter().filter(|f| f.is_some()).count() * 10 > reel.plays.len() * 9);
+    let reps = family_reps(&b.plays.iter().collect::<Vec<_>>());
+    let of = |offense: bool| -> u32 {
+        reps.iter()
+            .filter(|x| Family::ALL[x.family as usize].offense() == offense && x.family != Family::Pressure as u8)
+            .map(|x| x.reps as u32)
+            .sum()
+    };
+    assert_eq!(of(true), of(false), "every rep has a family on each side");
+    assert!(of(true) as usize * 10 > b.plays.len() * 8);
+}
