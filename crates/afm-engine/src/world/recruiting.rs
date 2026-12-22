@@ -2399,7 +2399,9 @@ pub(crate) fn line_to_sign(test: Option<u32>, sign_year: i32) -> f64 {
 /// How hard Division I pursues a recruit, 0-1, by how many of its schools
 /// have offered him or hold his word: each is another academic staff that
 /// reads his transcript with his counselor and keeps him on the way to
-/// qualifying (retaken courses, summer school, another test).
+/// qualifying (retaken courses, summer school, another test), and each
+/// works the harder the more he is worth to it, so it grows with the square:
+/// 0.03 at one school, 0.22 at three, 0.89 at nine.
 pub(crate) fn pursued(programs: &[Program], p: &Person) -> f64 {
     let c = &p.cal;
     let mut v: Vec<usize> =
@@ -2410,10 +2412,10 @@ pub(crate) fn pursued(programs: &[Program], p: &Person) -> f64 {
         .iter()
         .filter(|&&j| programs.get(j).is_some_and(|g| matches!(g.division, Division::FBS | Division::FCS)))
         .count();
-    1.0 - (-(n as f64) / PURSUED_SCHOOLS).exp()
+    1.0 - (-(n as f64 / PURSUED_SCHOOLS).powi(2)).exp()
 }
 /// The schools behind a recruit at which [`pursued`] reads 0.63.
-const PURSUED_SCHOOLS: f64 = 8.0;
+const PURSUED_SCHOOLS: f64 = 6.0;
 /// The chance a term's work lands for a recruit everyone pursues.
 const PURSUED_WORK: f64 = 0.8;
 
@@ -6382,11 +6384,11 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     // Senior year: a student short of an NCAA line gets pushed over it by
     // summer school and retaken courses (note 6). His own school does what
     // it can in the fall, once. The staffs that want him work at it every
-    // term, from the summer before his senior year to signing day, the
+    // term, from the end of his junior year to signing day, the
     // harder the more of them there are, so a man half the country has
     // offered rarely misses, as real five-stars rarely do (3 of 740
     // signees, 2009-24), while a boy with two offers often does.
-    let summer_term = services_day && matches!(stage, SignStage::Summer(3));
+    let summer_term = services_day && matches!(stage, SignStage::Summer(2 | 3));
     if rating || summer_term || stage == SignStage::Final {
         for &k in &seniors {
             let i = pool[k].person;
