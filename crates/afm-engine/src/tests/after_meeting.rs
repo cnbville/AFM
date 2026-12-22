@@ -147,6 +147,14 @@ fn everyone_who_held_back_comes_over_three_days_and_the_rest_go_to_their_coach()
         assert!(s.who.is_empty(), "the room fills only as it opens");
         assert_eq!(crate::world::folk::scene::across(&w, s), vec![crate::world::folk::scene::Who::Player(s.a as u32)]);
     }
+    // Cain 2026-12-21: call one in today. The same meeting, its reason and
+    // its title kept, its day moved.
+    let later = w.folk.scenes.iter().find(|s| s.kind == Kind::OneOnOne && !s.done && s.date > today).unwrap().clone();
+    assert!(crate::world::folk::scene::can_move_up(&w, &later));
+    crate::world::folk::scene::move_up(&mut w, later.id).unwrap();
+    let now = w.folk.scenes.iter().find(|s| s.id == later.id).unwrap();
+    assert_eq!((now.date, now.opened, now.a, now.b, &now.title), (today, false, later.a, later.b, &later.title));
+    assert!(crate::world::folk::scene::move_up(&mut w, later.id).is_err(), "it is today's now");
     let all = outcome(&w, sid);
     assert!(all.contains("want a word with you over the next few days"), "{all}");
     assert!(all.contains("2 more looked like they had something on their mind."), "{all}");
