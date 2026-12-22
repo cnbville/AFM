@@ -1265,6 +1265,58 @@ pub fn fo_sheet(w: &World, a: &Value) -> Option<Said> {
     )
 }
 
+/// A player's cut on a day of its own (summer start, lane SS4): what it
+/// will do and the day it lands. A plan the desk would refuse asks nothing
+/// (the command says why).
+pub fn plan_cut(w: &World, a: &Value) -> Option<Said> {
+    use afm_engine::world::front_office::planned::{self, Who};
+    let id = id(a)?;
+    let who = Who::Player(id);
+    let p = planned::preview(w, who, crate::lane_planned::when(a).ok()?).ok()?;
+    let name = name(w, Some(id));
+    let man = &w.people[folk::person(w, id)?];
+    let costs = fc::cut_costs(w, man, man.college?);
+    let myself = a.get("myself").and_then(Value::as_bool).unwrap_or(p.myself);
+    let teller = match planned::teller(w, id) {
+        _ if myself => "You tell him yourself that day".into(),
+        Some(t) => format!("{t}, his position coach, tells him that day"),
+        None => "Your staff tells him that day".into(),
+    };
+    said(
+        format!("Plan to cut {name}?"),
+        format!(
+            "He's cut {}, at 5 PM. Until then he isn't told; your staff knows. {teller}, and he's free to find a new school through the transfer portal.",
+            planned::day_words(w, &p)
+        ),
+        format!("{costs} Next fall's count leaves him out from today."),
+        "You can take it off any time before it lands. A line reminds you a week ahead and again that morning.",
+        if planned::of(w, who).is_some() { "Change the plan" } else { "Plan it" },
+    )
+}
+
+/// A coach's release on a day of its own (summer start, lane SS4).
+pub fn plan_release(w: &World, a: &Value) -> Option<Said> {
+    use afm_engine::world::front_office::planned::{self, Who};
+    let c = num(a, "coach")? as usize;
+    let who = Who::Coach(c);
+    let p = planned::preview(w, who, crate::lane_planned::when(a).ok()?).ok()?;
+    let owed = planned::owed_then(w, &p, c);
+    said(
+        format!("Plan to let {} go?", planned::name(w, who)),
+        format!(
+            "You let him go {}, at 5 PM. Until then he isn't told and he coaches on. The talk is on your calendar that morning; hold it or not, he's gone by five.",
+            planned::day_words(w, &p)
+        ),
+        if owed > 0.0 {
+            format!("About {} of his deal, owed on that day.", money(owed))
+        } else {
+            "You'll owe him nothing.".to_string()
+        },
+        "You can take it off any time before it lands. If another school hires him first, the plan is off and you owe him nothing.",
+        if planned::of(w, who).is_some() { "Change the plan" } else { "Plan it" },
+    )
+}
+
 /// The men a cutdown plan will cut (`fo_plan`'s `cut` of "release" or
 /// "squad"): yours, and for the practice squad only men who can go there,
 /// as each man's id and row. None when it cuts nobody. The question and the

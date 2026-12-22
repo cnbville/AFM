@@ -89,6 +89,7 @@ const NAV_SCREENS = [
   { go: "games", label: "Game pages", icon: "game", sec: "team", also: ["Games", "Results"] },
   { go: "people_staff", label: "Staff", icon: "staff", sec: "team", also: ["Your staff", "Hiring"] },
   { go: "people", label: "People", icon: "people", sec: "team", also: ["Meetings"] },
+  { go: "planned", label: "Planned moves", icon: "clip", sec: "team", seats: ["college", "nfl", "hs"], when: "head", also: ["Planned cuts", "Planned releases"] },
   { go: "money", label: "Finances", icon: "ledger", sec: "team", seats: ["college", "nfl", "hs"], also: ["Money", "Budget"] },
   // ---------- the office: the desks are the head coach's ----------
   { go: "fo_office", label: "Front office", icon: "office", sec: "office", seats: ["nfl"], when: "head" },
