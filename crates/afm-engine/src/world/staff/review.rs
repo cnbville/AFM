@@ -95,8 +95,14 @@ pub struct Read {
     pub bank: f64,
     /// The shortfall the bank didn't cover.
     pub heat: f64,
+    /// The shortfall the bank did cover: the heat his goodwill here took
+    /// off this season.
+    pub covered: f64,
     /// The heat after what he had, the boss's own reads and his error.
     pub read: f64,
+    /// Those reads beside the heat (what he had, the boss's other reads and
+    /// his error), in heat, before the read's floor at 0.
+    pub beside: f64,
     /// His season in the job (1 = the first).
     pub season_no: i32,
     /// His titles here, 0-1.
@@ -149,13 +155,28 @@ impl Read {
     /// expectation as a share of the season), the boss's other reads in
     /// shares, and the boss's error, in heat.
     fn settle(&mut self, roster: f64, push: f64, error: f64) {
-        self.read = (self.heat - ROSTER * roster + SHARE_HEAT * push + error).max(0.0);
+        self.beside = -ROSTER * roster + SHARE_HEAT * push + error;
+        self.read = (self.heat + self.beside).max(0.0);
+    }
+
+    /// The same season read as if he had built nothing here: no titles in
+    /// the legacy shield and an empty goodwill bank, so the whole shortfall
+    /// under the bar is heat. The gap between its chance and the real one
+    /// is what his record with this program bought him, counted once: the
+    /// vote of confidence reads it (`staff::college_review`).
+    pub fn without_goodwill(&self) -> Read {
+        let heat = self.heat + self.covered;
+        Read { legacy: 0.0, bank: 0.0, heat, covered: 0.0, read: (heat + self.beside).max(0.0), ..*self }
     }
 }
 
-/// The heat a season leaves at its bar and bank (none without a bar).
-fn heat_of(standing: bar::Standing, mark: f64) -> f64 {
-    standing.bar.map_or(0.0, |b| bar::judged(b, standing.bank, mark).0)
+/// The heat a season leaves at its bar and bank, and the shortfall the bank
+/// covered (none without a bar).
+fn heat_of(standing: bar::Standing, mark: f64) -> (f64, f64) {
+    standing.bar.map_or((0.0, 0.0), |b| {
+        let heat = bar::judged(b, standing.bank, mark).0;
+        (heat, bar::judged(b, 0.0, mark).0 - heat)
+    })
 }
 
 /// A title's weight in the legacy shield, `ago` seasons on.
@@ -197,14 +218,8 @@ pub(crate) fn college(w: &World, c: usize, p: usize, job: Job, push: f64, error:
     let worths = worths_before(w, level, year);
     let mark = bar::mark(&reached_college_so_far(s), &worths);
     let standing = w.bars.college.get(p).map_or(bar::Standing { bar: None, bank: 0.0 }, |b| b.standing(c, year));
-    let mut r = Read {
-        mark,
-        bar: standing.bar,
-        bank: standing.bank,
-        heat: heat_of(standing, mark),
-        season_no,
-        ..Read::default()
-    };
+    let (heat, covered) = heat_of(standing, mark);
+    let mut r = Read { mark, bar: standing.bar, bank: standing.bank, heat, covered, season_no, ..Read::default() };
     // Legacy: his national titles (2) and conference titles (1) here before
     // this season, each fading to half.
     let first = job.first_season();
@@ -312,14 +327,8 @@ pub(crate) fn nfl(w: &World, c: usize, t: usize, job: Job, push: f64) -> Read {
     }
     let mark = bar::mark(&reached, &worths_before(w, Level::Nfl, year));
     let standing = w.bars.nfl.get(t).map_or(bar::Standing { bar: None, bank: 0.0 }, |b| b.standing(c, year));
-    let mut r = Read {
-        mark,
-        bar: standing.bar,
-        bank: standing.bank,
-        heat: heat_of(standing, mark),
-        season_no,
-        ..Read::default()
-    };
+    let (heat, covered) = heat_of(standing, mark);
+    let mut r = Read { mark, bar: standing.bar, bank: standing.bank, heat, covered, season_no, ..Read::default() };
     // Legacy: his Super Bowl titles (2) and appearances (1) here.
     let first = job.first_season();
     let titles: f64 = w
@@ -358,14 +367,8 @@ pub(crate) fn hs(w: &World, c: usize, h: usize, job: Job, push: f64) -> Read {
         }
     };
     let standing = book.map_or(bar::Standing { bar: None, bank: 0.0 }, |b| b.standing(c, year));
-    let mut r = Read {
-        mark,
-        bar: standing.bar,
-        bank: standing.bank,
-        heat: heat_of(standing, mark),
-        season_no,
-        ..Read::default()
-    };
+    let (heat, covered) = heat_of(standing, mark);
+    let mut r = Read { mark, bar: standing.bar, bank: standing.bank, heat, covered, season_no, ..Read::default() };
     let first = job.first_season();
     let titles: f64 = school
         .seasons
