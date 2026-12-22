@@ -872,17 +872,9 @@ pub(crate) fn keep_offers(w: &mut World, label: i32) {
             continue;
         }
         let j = w.people[i].college.expect("a college player");
-        let prog = &w.programs[j];
-        let b = prog.collective.budget;
-        let s = if b > 0.0 { (super::ncaa::school_pot(prog, today) / b).clamp(0.0, 1.0) } else { 0.0 };
-        let role = w.people[i].last_role;
-        let top = range_top(w, j, &w.people[i], role, edge.max(-99.0));
-        let room = super::ncaa::share_room(prog, year);
-        let coll = keep * (1.0 - s);
-        let r = review(today, coll, top, room, free == Some(j));
+        let (amount, coll, r) = keep_pays(w, j, &w.people[i], keep, edge, free);
         count(w, coll, &r);
         w.programs[j].collective.moved += r.moved;
-        let amount = keep * s + r.cleared + r.moved;
         let p = &mut w.people[i];
         // A man under a multi-year deal (item 12) is kept by raising it, as
         // schools renegotiate: past his deal it pays the raise for the rest
@@ -899,6 +891,41 @@ pub(crate) fn keep_offers(w: &mut World, label: i32) {
         p.cal.nil_keep = Some((amount, rival));
         p.cal.nil_deal = Some(NilDeal { year, amount, kind: DealKind::Keep, through: 0 });
     }
+}
+
+/// What a keep-him offer of `keep` comes to at program `j` (`keep_offers`):
+/// the school's own part, the collective's as NIL Go clears it and what the
+/// school takes over, with the collective's review.
+fn keep_pays(w: &World, j: usize, p: &Person, keep: f64, edge: f64, free: Option<usize>) -> (f64, f64, Review) {
+    let (today, prog) = (w.today, &w.programs[j]);
+    let b = prog.collective.budget;
+    let s = if b > 0.0 { (super::ncaa::school_pot(prog, today) / b).clamp(0.0, 1.0) } else { 0.0 };
+    let top = range_top(w, j, p, p.last_role, edge.max(-99.0));
+    let room = super::ncaa::share_room(prog, deal_year(today));
+    let coll = keep * (1.0 - s);
+    let r = review(today, coll, top, room, free == Some(j));
+    (keep * s + r.cleared + r.moved, coll, r)
+}
+
+/// What each AI school would pay today to keep these starters of its own,
+/// by id: the offers it will make when the winter window opens
+/// (`keep_offers`), which its staff knows it will make when it plans its
+/// class before then. Nothing is offered or written.
+pub(crate) fn keeps_ahead(w: &World, men: &[usize]) -> std::collections::HashMap<u32, f64> {
+    if !super::ncaa::two_pots(w.dates.portal_open) {
+        return Default::default();
+    }
+    let yours = super::front_office::college::paying(w);
+    let market = Market::new(w);
+    let free = super::recruiting::nil_go_free(w);
+    men.par_iter()
+        .filter_map(|&i| {
+            let p = &w.people[i];
+            let c = p.college.filter(|&c| Some(c) != yours && w.programs[c].collective.budget > 0.0)?;
+            let (keep, _, edge) = market.bid_read(w, i, false)?;
+            Some((p.player.id, keep_pays(w, c, p, keep, edge, free).0))
+        })
+        .collect()
 }
 
 /// A world from before the new NIL scheme (`NIL_REV`): this money year's

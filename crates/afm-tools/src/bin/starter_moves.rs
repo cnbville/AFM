@@ -11,7 +11,10 @@
 //! `starter_moves <world file | new [scale] [years] [seed]> [run|off|probe] [out.csv]`:
 //! `run` as the game is, `off` without the pull (a before on the same
 //! build), `probe` stops the day before the winter window and writes each
-//! starter's best place elsewhere as he weighs it.
+//! starter's best place elsewhere as he weighs it. `plan` and `planoff`
+//! read the class plans instead (`world::who_leaves`; `planoff` with the
+//! starters staying, as before it): what each staff expected to lose on four
+//! days against who entered, and what it signed and has left in August.
 
 use std::collections::{BTreeMap, HashMap};
 use std::io::Write;
@@ -198,12 +201,19 @@ fn main() {
     let mode = args.get(at).map_or("run", String::as_str).to_string();
     let out = args.get(at + 1).cloned();
     afm_engine::debug::no_elsewhere(mode == "off");
+    afm_engine::debug::starters_stay(mode == "planoff");
     eprintln!("{:?}, season {}", w.today, w.year);
     // The season under way in December.
     let year = if w.today.month() >= 2 { w.today.year() } else { w.today.year() - 1 };
     let cycles: i32 = std::env::var("AFM_CYCLES").ok().and_then(|x| x.parse().ok()).unwrap_or(1);
     if mode == "probe" {
         probe(&mut w, year, out.as_deref());
+        return;
+    }
+    if mode.starts_with("plan") {
+        for y in year..year + cycles {
+            plans(&mut w, y, &mode);
+        }
         return;
     }
     for y in year..year + cycles {
@@ -219,6 +229,133 @@ fn main() {
 fn play_to(w: &mut World, day: Date) {
     while w.today < day {
         w.advance_day();
+    }
+}
+
+/// One man in a staff's forecast: his id, his program, its tier, his role
+/// and his chance to leave.
+type Expected = (u32, usize, usize, usize, f64);
+
+/// The class plans of one cycle: the forecast on four days against who
+/// entered, then each level's class and rosters in August.
+fn plans(w: &mut World, y: i32, mode: &str) {
+    const ROLES: [&str; 4] = ["starter", "rotation", "backup", "redshirt"];
+    let role = |p: &Person| match p.last_role {
+        Some(PlayingTime::Starter) => Some(0),
+        Some(PlayingTime::Rotation) => Some(1),
+        Some(PlayingTime::Backup) => Some(2),
+        Some(PlayingTime::Redshirt) => Some(3),
+        _ => None,
+    };
+    let mut seen: Vec<(Date, Vec<Expected>)> = Vec::new();
+    for d in [Date::ymd(y, 7, 1), Date::ymd(y, 9, 15), Date::ymd(y, 12, 1), Date::ymd(y + 1, 1, 1)] {
+        if d < w.today {
+            continue;
+        }
+        play_to(w, d);
+        let v = afm_engine::debug::portal_reads(w)
+            .into_iter()
+            .filter_map(|(i, x)| {
+                let p = &w.people[i];
+                Some((p.player.id, p.college?, tier(w, p.college?), role(p)?, x))
+            })
+            .collect();
+        seen.push((d, v));
+    }
+    let label = w.year;
+    play_to(w, Date::ymd(y + 1, 7, 28));
+    let in_portal: std::collections::HashSet<u32> =
+        w.recruiting_log.portal.iter().filter(|r| r.year == label).map(|r| r.id).collect();
+    println!("\n== {mode}: what each staff expected to lose in the {label} winter window, and who entered ==");
+    for (d, v) in &seen {
+        for (t, level) in TIERS.iter().enumerate() {
+            for (k, name) in ROLES.iter().enumerate() {
+                let m: Vec<_> = v.iter().filter(|x| x.2 == t && x.3 == k).collect();
+                let went = m.iter().filter(|x| in_portal.contains(&x.0)).count();
+                let mut line = format!(
+                    "{:?} {level} {name}: {} men, expected {:.1}%, entered {:.1}%",
+                    d.parts(),
+                    m.len(),
+                    100.0 * m.iter().map(|x| x.4).sum::<f64>() / m.len().max(1) as f64,
+                    pct(went, m.len())
+                );
+                if k == 0 {
+                    // Do the men it expects to lose leave more often?
+                    let mut s = m.clone();
+                    s.sort_by(|a, b| a.4.total_cmp(&b.4).then(a.0.cmp(&b.0)));
+                    let n = s.len();
+                    for q in 0..4 {
+                        let part = &s[q * n / 4..(q + 1) * n / 4];
+                        let x = 100.0 * part.iter().map(|x| x.4).sum::<f64>() / part.len().max(1) as f64;
+                        line += &format!(
+                            "; quarter {}: {x:.0}% and {:.0}%",
+                            q + 1,
+                            pct(part.iter().filter(|x| in_portal.contains(&x.0)).count(), part.len())
+                        );
+                    }
+                }
+                println!("{line}");
+            }
+        }
+    }
+    println!("== {mode}: the class of {} and the rosters on {:?} ==", y + 1, w.today.parts());
+    // Per program: signees out of high school, transfers in, starters who
+    // entered, places used, the limit and its best 22 men's level.
+    let fall = y + 1;
+    let mut rows: Vec<(usize, [f64; 6])> = Vec::new();
+    let lost: HashMap<usize, usize> =
+        seen.last().map(|x| &x.1).into_iter().flatten().filter(|x| x.3 == 0 && in_portal.contains(&x.0)).fold(
+            HashMap::new(),
+            |mut m, x| {
+                *m.entry(x.1).or_default() += 1;
+                m
+            },
+        );
+    let mut came: HashMap<usize, usize> = HashMap::new();
+    for r in w.recruiting_log.portal.iter().filter(|r| r.year == label && !r.returned) {
+        if let Some(j) = r.to_program {
+            *came.entry(j).or_default() += 1;
+        }
+    }
+    for (j, prog) in w.programs.iter().enumerate() {
+        let t = tier(w, j);
+        if t > 2 || !prog.plays(fall) {
+            continue;
+        }
+        let new = prog.roster.iter().filter(|&&i| w.people[i].class_of == fall && !w.people[i].walk_on).count();
+        let used = afm_engine::world::counts::places_used(w, j, fall);
+        let mut best: Vec<f64> = prog.roster.iter().map(|&i| w.people[i].player.overall()).collect();
+        best.sort_by(|a, b| b.total_cmp(a));
+        best.truncate(44);
+        rows.push((
+            t,
+            [
+                lost.get(&j).copied().unwrap_or(0) as f64,
+                new as f64,
+                came.get(&j).copied().unwrap_or(0) as f64,
+                used.used as f64,
+                used.limit as f64,
+                best.iter().sum::<f64>() / best.len().max(1) as f64,
+            ],
+        ));
+    }
+    for (t, level) in TIERS.iter().enumerate().take(3) {
+        let mut v: Vec<&[f64; 6]> = rows.iter().filter(|r| r.0 == t).map(|r| &r.1).collect();
+        v.sort_by(|a, b| a[0].total_cmp(&b[0]));
+        let half = v.len() / 2;
+        for (name, part) in [("all", &v[..]), ("lost fewest", &v[..half]), ("lost most", &v[half..])] {
+            let mean = |k: usize| part.iter().map(|r| r[k]).sum::<f64>() / part.len().max(1) as f64;
+            println!(
+                "{level}, {name}: {} programs; starters lost {:.1}, high school signees on aid {:.1}, transfers in {:.1}, places used {:.1} of {:.1}, two-deep {:.2}",
+                part.len(),
+                mean(0),
+                mean(1),
+                mean(2),
+                mean(3),
+                mean(4),
+                mean(5)
+            );
+        }
     }
 }
 

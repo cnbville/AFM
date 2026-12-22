@@ -296,6 +296,18 @@ pub fn no_elsewhere(on: bool) {
     crate::world::elsewhere::OFF.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// The class plans as they were before a staff expected to lose starters
+/// (`world::who_leaves`), for a before and after on one build.
+pub fn starters_stay(on: bool) {
+    crate::world::who_leaves::OFF.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Each college man's chance to enter the winter window ahead as his staff's
+/// class plan counts it today: (his index, the chance).
+pub fn portal_reads(w: &World) -> Vec<(usize, f64)> {
+    rec::portal_reads(w)
+}
+
 /// What waits elsewhere for one FBS starter on the winter window's day.
 pub struct Elsewhere {
     /// His index in `World::people`.

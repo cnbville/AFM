@@ -170,6 +170,11 @@ pub(crate) struct Ctx {
     /// deals (`front_office::college::next_year_pay`), by id. Empty when
     /// the desk doesn't pay a program of yours.
     next_deal: HashMap<u32, f64>,
+    /// What each AI school would offer today to keep a starter of its own,
+    /// by id, for a read made before the window (`starters`): it will make
+    /// that offer the day it opens (`nil_bid::keep_offers`). Empty in the
+    /// window's own read, which finds the offers made.
+    keeps: HashMap<u32, f64>,
     /// Level only this division (your staff's read of your own players,
     /// sanity check J1): its level is the same number, worked out without
     /// every other division's reads. None levels them all.
@@ -252,6 +257,7 @@ impl Ctx {
             level: HashMap::new(),
             ai,
             next_deal,
+            keeps: HashMap::new(),
             only,
             board: OnceLock::new(),
         };
@@ -519,6 +525,52 @@ pub(crate) fn elsewhere_rows(w: &World, label: i32) -> Vec<crate::debug::Elsewhe
         .collect()
 }
 
+/// Every college starter with a season left after `label` and his chance to
+/// enter its winter window, as that window would draw him from today
+/// (`recruiting::portal_open`): his lean and what waits elsewhere at FBS,
+/// his lean below it. Before fall camp nobody's lean is set yet, so a man is
+/// his role's own rate and what waits elsewhere. For his staff's class plan
+/// (`who_leaves`), which sees it only through its own eye. In roster order.
+pub(crate) fn starters(w: &World, label: i32) -> Vec<(usize, f64)> {
+    let men: Vec<usize> = (0..w.programs.len())
+        .flat_map(|j| w.programs[j].roster.iter().map(move |&i| (j, i)))
+        .filter(|&(j, i)| {
+            let (p, prog) = (&w.people[i], &w.programs[j]);
+            super::who_leaves::starter(p)
+                && p.college == Some(j)
+                && prog.division != Division::JUCO
+                && !super::ncaa::service_academy(prog)
+                && p.cal.portal.is_none()
+                && p.cut_here().is_none()
+                && p.cal.declare_plan != Some(true)
+                && !super::college::no_season_left(p, prog.division, label)
+        })
+        .map(|x| x.1)
+        .collect();
+    let fbs = |i: usize| w.people[i].college.is_some_and(|j| w.programs[j].division == Division::FBS);
+    let mut ctx = Ctx::of_division(w, label, Division::FBS);
+    let top: Vec<usize> = men.iter().copied().filter(|&i| fbs(i)).collect();
+    ctx.keeps = super::nil_bid::keeps_ahead(w, &top);
+    let camp = w.today >= w.dates.fall_camp;
+    let era = super::recruiting::era_factor(label, w.changes.rules(label).transfer);
+    men.into_par_iter()
+        .map(|i| {
+            let p = &w.people[i];
+            let chance = match (camp, fbs(i)) {
+                (true, true) => lean_if(w, &ctx, i, &What::NOW) * era,
+                (true, false) => p.cal.lean * era,
+                (false, true) => {
+                    let board = ctx.board.get_or_init(|| elsewhere::Board::new(w, label));
+                    let away = elsewhere::best(w, board, label, i, money_next(w, &ctx, i)).map_or(0.0, |b| b.chance());
+                    base(PlayingTime::Starter) * era + away
+                }
+                (false, false) => base(PlayingTime::Starter) * era,
+            };
+            (i, chance.clamp(0.0, 1.0))
+        })
+        .collect()
+}
+
 /// How far his days here move what waits elsewhere (proposed, not
 /// confirmed): never closed, never more than twice.
 const FELT_MIN: f64 = 0.2;
@@ -538,7 +590,7 @@ fn money_next(w: &World, ctx: &Ctx, i: usize) -> f64 {
         Some(&x) if p.college == ctx.mine => x,
         _ => p.nil_paid().max(p.cal.nil_deal.filter(|d| d.pays(year)).map_or(0.0, |d| d.amount)),
     };
-    let keep = p.cal.nil_keep.map_or(0.0, |k| k.0);
+    let keep = p.cal.nil_keep.map_or(0.0, |k| k.0).max(ctx.keeps.get(&p.player.id).copied().unwrap_or(0.0));
     base.max(keep).max(p.cal.nil_deal.filter(|d| d.contract()).map_or(0.0, |d| d.amount))
 }
 
