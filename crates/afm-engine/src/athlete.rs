@@ -711,7 +711,12 @@ pub(crate) fn create(rng: &mut Rng, talent: f64) -> (Attributes, Body, Position,
     // and the thin top, by every skill alike below.
     if speed_share < 1.0 {
         let t = &FRAME_TILT[natural.index()];
+        // The typical frame runs through the same speed for size as he
+        // does, so what he is slower by is his size's, not a gap between
+        // the spot's mean blend and the blend at its mean frame (a constant
+        // that made up every tackle's overall in technique).
         let (mix0, lead0) = speed_base(t.mean, natural);
+        let mix0 = speed_for_size(mix0, natural, talent, t.mean.1);
         let slower = weight(natural, Attr::Speed) * ((mix0 - mix) - 0.25 * (lead0 - lead))
             + weight(natural, Attr::Acceleration) * ((mix0 - mix) + 0.75 * (lead0 - lead));
         let (dh, dw) = (fh - t.mean.0, fw - t.mean.1);
