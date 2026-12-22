@@ -619,22 +619,26 @@ pub(crate) fn draft_reads(w: &mut World) {
     // scouts' own stat services show them in December.
     let feet = super::records::current_footprints(w);
     let mut rows: Vec<(usize, f64, f64)> = Vec::new();
-    for i in 0..w.people.len() {
-        let p = &w.people[i];
-        if p.stage != Stage::College {
-            continue;
-        }
-        let Some(c) = p.college else { continue };
-        let division = w.programs[c].division;
-        if division == Division::JUCO || draft_year - p.class_of < 3 {
-            continue;
-        }
-        let level = division_level(division);
-        // The league's tape leans the same way for everyone (SK2, SK4).
-        let tape_lean = {
-            let f = super::scouting::footage::footage(w, i);
+    let wr: &World = w;
+    let eligible: Vec<(usize, usize)> = wr
+        .people
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| p.stage == Stage::College && draft_year - p.class_of >= 3)
+        .filter_map(|(i, p)| p.college.filter(|&c| wr.programs[c].division != Division::JUCO).map(|c| (i, c)))
+        .collect();
+    // The league's tape leans the same way for everyone (SK2, SK4): every
+    // tape is read before any man is written to.
+    let leans: Vec<f64> = eligible
+        .par_iter()
+        .map(|&(i, _)| {
+            let f = super::scouting::footage::footage(wr, i);
             super::scouting::footage::scout_tilt(&f, 12.0, false, false)
-        };
+        })
+        .collect();
+    for (&(i, c), &tape_lean) in eligible.iter().zip(&leans) {
+        let division = w.programs[c].division;
+        let level = division_level(division);
         let p = &mut w.people[i];
         // Pro scouts list him where they see him playing on Sundays and
         // rate him there; he keeps playing his college position until he
