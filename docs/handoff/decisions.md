@@ -715,7 +715,7 @@ The question, from the comparison of the game with 20 years of real stats: shoul
 1. It changes his decision of 2026-11-13 (playtest bug 15, item 9: a Power 4 starter gets no push for being good, he starts already). That push stays gone: being good alone still moves nobody. What is new is what waits for him elsewhere, and only his own makeup and wants make it a reason to go.
 2. No flat rate and no push for every good starter. Greed sizes the money, ambition and ego the stage, loyalty what it takes to leave at all, on his own wants in a school. A starter whose makeup doesn't lift the best place past what holds him has no pull at all.
 3. It holds for every FBS starter; below FBS the standouts' own way up stays. The real rates are in the project's private notes.
-4. If makeup alone couldn't reach the real rate, the thread was to report it, not force it (the coordinator's brief).
+4. If makeup alone couldn't reach the real rate, the thread was to report it, not force it (the coordinator's brief). Measured on two played years: outside the Power 4 it reaches the real rate; at the Power 4 it doubles the rate (3-4% to 7-8% a year) and stays short of real, and it was not pushed further.
 
 Every size is Claude's: proposed, not confirmed. How it works: `docs/reference/how-it-works/recruiting.md`, "What waits for a starter elsewhere".
 
