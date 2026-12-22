@@ -38,3 +38,11 @@ select * from finance__projects where owner__Nfl is not null
 select q.division d, h._0 y, count(*) n, round(avg(h._1),3) m, round(max(h._1),3) hi, round(sqrt(avg(h._1*h._1)-avg(h._1)*avg(h._1)),4) sd from programs__prestige_history h join programs q on q._row=h._parent where h._0 in (1996,2005,2015,2025,2030,2035,2040,2045) group by 1,2
 -- F19 coaches' pay by year from the money lines: line numbers beyond 10 for the NFL
 select y.year, j.key line, round(avg(j.value)/1e6,2) m from finance__nfl__years y, json_each(y.l) j where y.year in (2024,2025,2028,2030,2035,2040,2045) group by y.year, j.key
+-- G01 today's pros: the best rating at each skill by position (index in Attr::ALL), the 20th best, the 100th
+with v as (select player__position pos, j.key k, j.value v, row_number() over (partition by player__position, j.key order by j.value desc) rn from people, json_each(player__attributes) j where stage='Pro' and player__position in ('QB','RB','WR','TE','EDGE','DT','CB','K')) select pos, k, round(max(v)) best, round(max(case when rn=20 then v end)) r20, round(max(case when rn=100 then v end)) r100, count(*) n from v group by pos, k having best>=88 order by pos, best desc
+-- G02 log_games columns
+select sql from sqlite_master where name='log_games'
+-- G03 FBS league strength by year
+select y.conference c, y.year, count(*) n, round(avg(y.strength),1) s, sum(y.national_title) t from programs__seasons y where y.division='FBS' and y.year in (1996,2005,2015,2025,2030,2035,2040,2045) group by 1,2
+-- G04 programs with no seasons in the last year that had one the year before
+select q.real_name, q.division, max(y.year) last from programs q join programs__seasons y on y._parent=q._row group by q._row having last<(select max(year) from programs__seasons)
