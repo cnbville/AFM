@@ -232,6 +232,7 @@ mod senior_enrollment;
 mod service_academies;
 mod side_read;
 mod speed_size;
+mod weight_frame;
 mod split_build;
 mod staff_knows_nil;
 mod staff_report;

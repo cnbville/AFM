@@ -1054,6 +1054,11 @@ pub struct World {
     /// both when it loads.
     #[serde(default)]
     pub(crate) mix_rev: u8,
+    /// The version of everyone's frame ([`FRAME_REV`]): a file from when
+    /// talent at 14 set a boy's pounds reads 0 and takes the talent out of
+    /// each frame when it loads.
+    #[serde(default)]
+    pub(crate) frame_rev: u8,
     /// The new NIL scheme's version of the money (`nil_bid::NIL_REV`): a
     /// file from before reads 0 and refits its budgets when it loads.
     #[serde(default)]
@@ -1909,6 +1914,7 @@ impl World {
             marks: Default::default(),
             tallies: tally::Tallies::new(),
             mix_rev: MIX_REV,
+            frame_rev: FRAME_REV,
             nil_rev: nil_bid::NIL_REV,
             nil_book: Default::default(),
             portal_landings: Default::default(),
@@ -2678,6 +2684,11 @@ pub(crate) fn overflow_by_state(programs: &[Program], year: i32) -> [f64; 51] {
 /// saved before minor bug 246 rebuilds both when it loads
 /// (`World::after_load`).
 pub(crate) const MIX_REV: u8 = 1;
+
+/// The version of everyone's frame: a file saved when talent at 14 set a
+/// boy's pounds takes the talent out of each frame when it loads
+/// (`World::after_load`, `athlete::frame_after_load`).
+pub(crate) const FRAME_REV: u8 = 1;
 
 /// Each state's talent beside what its recruiting-service signees say
 /// (minor bug 246): the shift that gives each state its real share of
