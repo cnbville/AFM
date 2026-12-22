@@ -8,6 +8,14 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1146 (22 Dec, shipped): read worth over the world's own men on both player tabs (PR #1328)
+**TLDR:** A player's worth now reads the same on the Attributes and Worth tabs, measured against the real starters and backups in your world.
+- The Attributes tab's worth is now over your level's own next man up, as the Worth tab is. (PR #1328)
+- "A typical starter" in the worth words means a typical starter in your world, not a test team. (PR #1328)
+- Each system in the Attributes tab's worth menu reads over that system's own next man up. (PR #1328)
+- Look at: a starter's Attributes and Worth tabs side by side with the truth switch on. (PR #1328)
+- Docs and tooling merged too, no game change: GAPS.md: a coach you're hiring has one number now (PR #1331); GAPS: a plan and a promise on the same words, built (PR #1330).
+
 ## 0.2.1145 (22 Dec, shipped): fix main's red full tests: the truth switch's flag and the game day test (PR #1325), tell a plan apart from a promise in talks (PR #1326), give a coach you're hiring one asking number (PR #1327), and 3 more
 **TLDR:** 6 changes ship together. Fix main's red full tests: the truth switch's flag and the game day test When you tell a player how you see his future, he now hears it as your plan, not a promise you'll be held to. Plus 4 more below.
 - Fix main's red full tests: the truth switch's flag and the game day test (PR #1325): no summary in the PR

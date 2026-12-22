@@ -3900,6 +3900,37 @@
   "title": "Give a coach you're hiring one asking number",
   "tldr": "A coach you're hiring now sticks to one number through the whole talk."
  },
+ "1328": {
+  "auto": false,
+  "bullets": [
+   "The Attributes tab's worth is now over your level's own next man up, as the Worth tab is.",
+   "\"A typical starter\" in the worth words means a typical starter in your world, not a test team.",
+   "Each system in the Attributes tab's worth menu reads over that system's own next man up."
+  ],
+  "h": "514d6ff7690d",
+  "look": "a starter's Attributes and Worth tabs side by side with the truth switch on.",
+  "players": true,
+  "title": "Read worth over the world's own men on both player tabs",
+  "tldr": "A player's worth now reads the same on the Attributes and Worth tabs, measured against the real starters and backups in your world."
+ },
+ "1330": {
+  "auto": true,
+  "bullets": [],
+  "h": "cf0495f29166",
+  "look": "",
+  "players": true,
+  "title": "GAPS: a plan and a promise on the same words, built",
+  "tldr": "Removes the GAPS.md entry \"A plan and a promise heard on the same words\", built in PR 1326."
+ },
+ "1331": {
+  "auto": true,
+  "bullets": [],
+  "h": "3b1a4a106006",
+  "look": "",
+  "players": true,
+  "title": "GAPS.md: a coach you're hiring has one number now",
+  "tldr": "Removes the GAPS.md entry \"A coach you're hiring names two different numbers\", built in #1327."
+ },
  "318": {
   "auto": true,
   "bullets": [],
