@@ -129,6 +129,44 @@ fn goodwill_here_counts_once_in_the_vote_of_confidence() {
 }
 
 #[test]
+fn a_last_chance_season_reads_the_fit_with_the_down_years_pressure() {
+    // Backed after a season under the bar that left heat 1, then another
+    // under it: a real risk, never a sure firing.
+    let bend = |h: f64| 1.0 - (-h / review::HEAT_SCALE).exp();
+    let plain = Read { season_no: 8, read: 1.0, ..Read::default() };
+    let last = Read { pressed: bend(1.0), ..plain };
+    assert!(last.chance(0.0) > 1.5 * plain.chance(0.0));
+    assert!(last.chance(0.0) > 0.3 && last.chance(0.0) < 0.5, "{}", last.chance(0.0));
+    // At or over the bar this time, the pressure all but goes with the heat.
+    let cleared = Read { read: 0.0, ..last };
+    assert_eq!(cleared.chance(0.0), Read { read: 0.0, ..plain }.chance(0.0));
+    // A down year his goodwill covered leaves little heat, so little pressure.
+    let covered = Read { pressed: bend(0.1), ..plain };
+    assert!(covered.chance(0.0) < last.chance(0.0));
+    // The read without goodwill carries it too: the vote's gap stays honest.
+    assert_eq!(last.without_goodwill().pressed, last.pressed);
+}
+
+#[test]
+fn the_book_keeps_the_heat_each_coach_left() {
+    use crate::world::bar::{Book, Marked};
+    let m = |year, coach, heat| Marked {
+        year,
+        mark: 1.0,
+        bar: Some(2.0),
+        means: None,
+        coach: Some(coach),
+        heat,
+        bank: 0.0,
+    };
+    let book = Book { bar: Some(2.0), seasons: vec![m(2030, 7, Some(1.0)), m(2031, 9, Some(0.4))] };
+    assert_eq!(book.heat_of(7, 2030), Some(1.0));
+    assert_eq!(book.heat_of(9, 2030), None);
+    assert_eq!(book.heat_of(9, 2031), Some(0.4f32 as f64));
+    assert_eq!(book.heat_of(9, 2032), None);
+}
+
+#[test]
 fn the_same_record_reads_by_the_program_it_is_played_at() {
     use crate::world::coach::{Employer, Job, Role};
     // A head coach is judged on his program, not his roster alone: the same

@@ -2717,8 +2717,11 @@ pub(crate) fn fire_share(buyout: f64, money: f64) -> f64 {
 /// - Nobody fires a coach whose team still plays for a title.
 /// - A coach who stayed (five seasons or more, rarely left a job) and whom
 ///   his titles and goodwill here kept, after a season under the bar
-///   without them, gets a vote of confidence and a prove-it year (note 1),
-///   ended by the next season under the bar. It comes out of the coaches
+///   without them, gets a vote of confidence and a prove-it year (note 1):
+///   the next review reads the down year's heat on top of the season's
+///   (`review::PROVE_IT`, fitted on real FBS coaches kept after a hot
+///   season), so a second season under the bar is a real risk, not a
+///   sure firing. It comes out of the coaches
 ///   the fit keeps, so his record here counts once. A coach near the end
 ///   of his contract after a good year gets a new one; an expiring
 ///   contract after a season under the bar is not renewed, unless he was
@@ -2779,7 +2782,14 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
     // goodwill bank doesn't cover, what he had, his season in the job, his
     // titles here, the big games and his progress, read as the real
     // athletic directors did (`staff/review.rs`).
-    let judged = review::college(w, c, p, job, push, error, direction);
+    let mut judged = review::college(w, c, p, job, push, error, direction);
+    // His prove-it year (note 1): the season he was backed after weighs on
+    // this one's read (`review::PROVE_IT`), through the same fit.
+    let proving_now = w.coaches[c].prove_it == Some(year - 1);
+    if proving_now {
+        let before = w.bars.college.get(p).and_then(|b| b.heat_of(c, year - 1)).unwrap_or(0.0);
+        judged.pressed = 1.0 - (-before.max(0.0) / review::HEAT_SCALE).exp();
+    }
     let read = judged.read;
     let bar = judged.bar.unwrap_or(0.0);
     let mut boss = review::level_share(division) * hot_seat::ad_hurry(w, p);
@@ -2794,11 +2804,12 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
     // program kept (the vote of confidence below).
     let bare = judged.without_goodwill();
     let p_bare = chance(&bare).max(p_fire);
-    // A "prove it" year: a third season under the program's bar (the same
-    // read that keeps an expiring deal from renewal) ends it; one at or
-    // over the bar clears it. The bar, not the record alone: 7-5 can end
-    // a prove-it year where the bar is a playoff and clear one where it
-    // is a bowl now and then.
+    // A "prove it" year ends at this review either way: the fit reads it
+    // with the down year's pressure on it, so a season under the bar is a
+    // real risk (real FBS: about one in four of the coaches kept after a
+    // hot season went after a second one) and one at or over it all but
+    // clears him. The bar, not the record alone: 7-5 can cost him where
+    // the bar is a playoff and save him where it is a bowl now and then.
     let mut fire = false;
     let mut why = "fired";
     // An outside review of how he treats his players (coach voice, AI
@@ -2808,17 +2819,7 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
         why = "fired for cause";
         w.coaches[c].contract = None;
     }
-    match w.coaches[c].prove_it {
-        Some(granted) if granted == year - 1 => {
-            if !contending && read >= review::UNDER_READ {
-                fire = true;
-                why = "fired after his prove-it year";
-            }
-            w.coaches[c].prove_it = None;
-        }
-        Some(_) => w.coaches[c].prove_it = None,
-        None => {}
-    }
+    w.coaches[c].prove_it = None;
     if !fire {
         // One draw: under the fit's chance he is fired. Between it and the
         // chance he would have had with nothing built here, it was his
@@ -2830,6 +2831,9 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
         let roll = w.rng.next();
         if roll < p_fire {
             fire = true;
+            if proving_now {
+                why = "fired after his prove-it year";
+            }
         } else if roll < p_bare && bare.read >= review::UNDER_READ && stayed(w, c, tenure) {
             w.coaches[c].prove_it = Some(year);
             let name = w.programs[p].name(w.options.names).to_string();

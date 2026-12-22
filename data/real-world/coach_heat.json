@@ -384,5 +384,47 @@
    "progress": 0.48
   },
   "predicted_forced": 85.0
+ },
+ "last_chance": {
+  "note": "the season after a coach five seasons or more in the job was kept through one under the bar; forced out after the regular season; the term is fitted on top of fit_after_the_season with its sizes held",
+  "term": {
+   "down_year_heat_times_this_heat": 0.977,
+   "standard_error": 0.605
+  },
+  "kept_after_heat_0.5+_then_heat_0.12+": {
+   "seasons": 26,
+   "forced": 6,
+   "rate": 0.231,
+   "shipped_fit": 0.119,
+   "with_the_term": 0.21
+  },
+  "kept_after_heat_0.5+_then_under_0.12": {
+   "seasons": 15,
+   "forced": 0,
+   "rate": 0.0,
+   "shipped_fit": 0.024,
+   "with_the_term": 0.025
+  },
+  "kept_after_heat_1+_then_heat_0.12+": {
+   "seasons": 11,
+   "forced": 2,
+   "rate": 0.182,
+   "shipped_fit": 0.106,
+   "with_the_term": 0.197
+  },
+  "short_0.5+_covered_by_goodwill_or_titles_then_heat_0.12+": {
+   "seasons": 48,
+   "forced": 4,
+   "rate": 0.083,
+   "shipped_fit": 0.117,
+   "with_the_term": 0.162
+  },
+  "three_seasons_in_kept_after_heat_0.5+_then_heat_0.12+": {
+   "seasons": 59,
+   "forced": 9,
+   "rate": 0.153,
+   "shipped_fit": 0.129,
+   "with_the_term": 0.169
+  }
  }
 }
