@@ -1,0 +1,672 @@
+######## ROUND 2 23:04
+
+=== S01 tables and columns
+
+>>> select tbl, rows, substr(cols,1,1500) c from catalog where tbl in ('programs','high_schools') or tbl glob 'high_schools__*' or tbl glob 'stats__books*' or tbl glob 'stats__h*' or tbl glob 'nfl_book*' or tbl glob 'finance__*' or tbl glob 'changes*' or tbl glob 'rules*' or tbl glob 'states*' or tbl in ('news','nfl_champions','nfl_seasons','nfl','clubs','realign','programs__seasons','programs__history','programs__season_records','programs__prestige_history')
+tbl | rows | c
+high_schools | 14078 | ["_row","id","state","town","county","area","name","fictional_name","real","private","enrollment","classification","resources","area_money","area_safety","prestige","national","coach","oc","dc","roster","state_titles","chain__start","chain__form","chain__made","chain__college","chain__power","chain__nfl","trainer__job","trainer__name","trainer__she","trainer__rating","trainer__born","trainer__since","trainer__pay","trainer__share","strength__job","strength__name","strength__she","strength__rating","strength__born","strength__since","strength__pay","strength__share"]
+programs | 1181 | ["_row","id","real_name","fictional_name","division","conference","city","state","enrollment","academic_tier","stadium","tradition","legacy","recent","facilities","campus__level","campus__since","campus__read","campus__typical","campus__typical_read","campus__temporary","campus__live","campus__set","campus__open_plots","fans","prestige","prestige_start","prestige_rel","base","grades","brand_lift","last_grades","collective__budget","collective__school","collective__base","collective__trend","collective__drying_years","collective__moved","collective__buyouts","footprint","pipeline","pipeline_last_impact","head_coach","ad__name","ad__judgement","ad__patience","ad__since","hc_changed","oc","dc","position_coaches","roster","titles","titles_before","conference_titles","admissions_bar","special_admits","era__cut","era__cut_until","era__ban_until","era__roster_before","installed__off","installed__front","installed__shell","installed__off_known","installed__def_known","installed__by","film__off_snaps","film__def_snaps","film__concepts","film__faked","film__runs","film__cov","film__blitz","film__fronts","support__strength__name","support__strength__she","support__strength__rating","support__strength__since","support__strength__born","support__strength__pay","support__strength__coach","support__medical__name","support__medical__she","support__medical__rating","support__medical__since","support__medical__born","support__medical__pay","support__analytics__name","support__analytics__she","
+high_schools__chain__years | 591276 | ["_row","_parent","_i","_0","_1"]
+high_schools__seasons | 422340 | ["_row","_parent","_i","year","wins","losses","state_title","coach","points","playoff_wins","semifinal","unit__games","unit__sacks","unit__sacks_allowed","unit__takeaways","unit__turnovers","unit__yards","unit__yards_allowed","sos","title","pass_share"]
+stats__books | 6567 | ["_row","_key","_0__value","_0__id","_0__name","_0__program","_0__year","_0__from","_0__live","_0__games","_0__pos","_0__era","_0__game__date","_0__game__opp","_0__game__home","_0__game__score","_1__value","_1__id","_1__name","_1__program","_1__year","_1__from","_1__live","_1__games","_1__pos","_1__era","_1__game__date","_1__game__opp","_1__game__home","_1__game__score","_2__value","_2__id","_2__name","_2__program","_2__year","_2__from","_2__live","_2__games","_2__pos","_2__era","_2__game__date","_2__game__opp","_2__game__home","_2__game__score","_3__value","_3__id","_3__name","_3__program","_3__year","_3__from","_3__live","_3__games","_3__pos","_3__era","_3__game__date","_3__game__opp","_3__game__home","_3__game__score","_4__value","_4__id","_4__name","_4__program","_4__year","_4__from","_4__live","_4__games","_4__pos","_4__era","_4__game__date","_4__game__opp","_4__game__home","_4__game__score","_5__value","_5__id","_5__name","_5__program","_5__year","_5__from","_5__live","_5__games","_5__pos","_5__era","_5__game__date","_5__game__opp","_5__game__home","_5__game__score","_6__value","_6__id","_6__name","_6__program","_6__year","_6__from","_6__live","_6__games","_6__pos","_6__era","_6__game__date","_6__game__opp","_6__game__home","_6__game__score","_7__value","_7__id","_7__name","_7__program","_7__year","_7__from","_7__live","_7__games","_7__pos","_7__era","_7__game__date","_7__game__opp","_7__game__home","_7__game__score","_8__value","_8__id","_8__name","_8__program","_8__ye
+stats__hall | 338 | ["_row","year","name","coach","division","programs","why","who"]
+stats__honors | 42056 | ["_row","_key","name","pos","all_conference","inducted"]
+stats__honors__all_america | 3750 | ["_row","_parent","_i","_0","_1"]
+stats__honors__awards | 261 | ["_row","_parent","_i","_0","_1"]
+stats__hs_streak | 14078 | ["_row","_0","_1"]
+nfl_book__all_pro | 1886 | ["_row","_0","_1","_2","_3","_4"]
+nfl_book__awards | 286 | ["_row","_0","_1","_2","_3","_4"]
+nfl_book__broken | 79 | ["_row","_0","_1","_2","_3"]
+nfl_book__candidates | 161 | ["_row","id","name","pos","retired","score","why"]
+nfl_book__careers | 29170 | ["_row","_key","games","snaps_off","snaps_def","snaps_st","att","cmp","pass_yds","pass_td","int","sacked","sack_yds","dropbacks","pressured","air_yds_att","ttt","pass_epa","pass_success","x_cmp","big_time","turnover_worthy","pa_att","pa_yds","blitz_att","blitz_yds","deep_att","deep_cmp","throw_aways","rush","rush_yds","rush_td","rush_long","ybc","yaco","forced_missed","explosive_runs","stuffs","rush_success","rush_first","rush_epa","scrambles","scramble_yds","scramble_epa","fumbles","fumbles_lost","targets","rec","rec_yds","rec_td","rec_long","drops","tgt_air","yac","sep_sum","routes","contested_tgt","contested_rec","rec_first","rec_epa","pb_snaps","pb_wins","pressures_allowed","sacks_allowed","rb_snaps","rb_wins","rush_snaps","rush_wins","sacks","qb_hits","hurries","pressures","speed_wins","power_wins","finesse_wins","ttp_sum","tackles","assists","tfl","stops","missed","forced_fumbles","fumble_rec","cov_snaps","tgt_allowed","cmp_allowed","yds_allowed","td_allowed","ints","pbus","sep_allowed","freelance","freelance_won","fg_att","fg_made","fg_long","clutch_att","clutch_made","xp_att","xp_made","punts","punt_yds","punt_net","punt_in20","punt_tb","hang_sum","kickoffs","ko_tb","kr","kr_yds","kr_td","pr","pr_yds","pr_td","st_tackles","penalties","penalty_yds","busts","grade_sum","graded","top_speed"]
+nfl_book__coach_awards | 52 | ["_row","_0","_1","_2","_3","_4"]
+nfl_book__hall | 133 | ["_row","_0","_1","_2","_3","_4"]
+nfl_book__hall_coaches | 9 | ["_row","_0","_1","_2","_3"]
+nfl_book__pro_bowls | 3280 | ["_row","_0","_1","_2"]
+nfl_book__records | 18 | ["_row","stat","career","value","holder","year","world"]
+finance__ats | 2137 | ["_row","_key","_0","_1","_2"]
+finance__cards | 96 | ["_row","year","team","grades","rank"]
+finance__college | 1181 | ["_row","budget__year","budget__l","now__year","now__l","months","price","season_tickets","renewal","priority","reserves","hoops","fee","level","joined","home_games","sellouts","attendance","asked"]
+finance__college__seasons | 49602 | ["_row","_parent","_i","year","home_games","attendance","sellouts","price","renewal","season_tickets","reserves"]
+finance__college__years | 49602 | ["_row","_parent","_i","year","l"]
+finance__form | 321 | ["_row","_key","year","sum","n"]
+finance__hs | 14078 | ["_row","budget__year","budget__l","now__year","now__l","last__year","last__l","fee","crowd"]
+finance__league | 41 | ["_row","_0","_1"]
+finance__nfl | 32 | ["_row","budget__year","budget__l","now__year","now__l","months","home__name","home__capacity","home__opened","home__renovated","home__public","home__cost","home__dome","votes_lost","owner_name","owner_since","owner_born","owner_she","owner_came","price","season_tickets","waitlist","renewal","facility","facility_year","amenities","family","value","heir__name","heir__she","heir__born","heir__spouse"]
+finance__nfl__gates | 297 | ["_row","_parent","_i","date","opp","attendance","sold_out","blackout","preseason","playoff"]
+finance__nfl__seasons | 1257 | ["_row","_parent","_i","year","home_games","attendance","sellouts","blackouts","price","renewal","waitlist","value","capacity"]
+finance__nfl__years | 1257 | ["_row","_parent","_i","year","l"]
+finance__projects | 1521 | ["_row","owner__College","kind","name","cost","public","pledged","started","opens","capacity","step","done","asked","owner__Nfl"]
+changes | 1 | ["_row","roster_delta","squad_delta","revenue_factor","cba_resolved"]
+rules | 1 | ["_row","season","nfl_games","nfl_weeks","nfl_playoff_teams","nfl_roster","nfl_actives","nfl_offseason","nfl_practice_squad","nfl_padded_practices","salary_cap","cfb_postseason","cfp_teams","fbs_games","fcs_playoff","d2_playoff","transfer","one_time_transfer","nil","revenue_sharing","early_signing","junior_officials","four_game_redshirt","five_in_five","test_scores","breakaway"]
+states | 51 | ["_row","code","transfer__sit_out","transfer__free_once","transfer__move_exempt","hs_nil","culture","class_share","schools"]
+clubs | 32 | ["_row","support__strength__name","support__strength__she","support__strength__rating","support__strength__since","support__strength__born","support__strength__pay","support__strength__coach","support__medical__name","support__medical__she","support__medical__rating","support__medical__since","support__medical__born","support__medical__pay","support__analytics__name","support__analytics__she","support__analytics__rating","support__analytics__since","support__analytics__born","support__analytics__pay","support__academic__name","support__academic__she","support__academic__rating","support__academic__since","support__academic__born","support__academic__pay","support__engagement__name","support__engagement__she","support__engagement__rating","support__engagement__since","support__engagement__born","support__engagement__pay","support__boss","support__seen","support__ops","support__staffed","team_mood","captains","roster","carryover","unused","installed__off","installed__front","installed__shell","installed__off_known","installed__def_known","installed__by","film__off_snaps","film__def_snaps","film__concepts","film__faked","film__runs","film__cov","film__blitz","film__fronts","ir_used","office__power","office__gm__name","office__gm__since","office__gm__skill","office__gm__film_lean","office__gm__sunk_cost","office__gm__impatience","office__gm__not_my_guy","office__gm__loyalty","office__gm__recency","office__gm__copycat","office__gm__overconfidence","office__gm__risk","office__gm__n
+news | 23803 | ["_row","date","at__date","at__minute","year","kind","channel","program","text","kind__NilWarning__level"]
+nfl | 32 | ["_row","id","name","draft_skill","owner","coaching","staff_years","head_coach","oc","dc","win_share"]
+nfl_champions | 41 | ["_row","_0","_1"]
+nfl_seasons | 1257 | ["_row","year","team","wins","losses","ties","coach","round"]
+programs__history | 804 | ["_row","_parent","_i","_0","_1","_2","_3"]
+programs__prestige_history | 35430 | ["_row","_parent","_i","_0","_1"]
+programs__season_records | 1140 | ["_row","_parent","_i","value","holder","year"]
+programs__seasons | 25946 | ["_row","_parent","_i","year","wins","losses","conference_title","national_title","coach","strength","totals__games","totals__points_for","totals__points_against","totals__plays","totals__yards","totals__pass_yards","totals__rush_yards","totals__yards_allowed","totals__att","totals__cmp","totals__carries","totals__turnovers","totals__takeaways","totals__sacks","totals__sacks_allowed","totals__epa","totals__epa_allowed","totals__plays_allowed","conference","division","points","share","conference_won"]
+
+=== N01 programs banned or cut in 2025 by division (era)
+
+>>> select division, count(*) n, sum(era__ban_until>=2025) banned, sum(era__cut_until>=2025 and era__cut>0) cut from programs group by division
+division | n | banned | cut
+D2 | 214 | 0 | 0
+D3 | 313 | 0 | 0
+FBS | 140 | 0 | 0
+FCS | 210 | 0 | 0
+JUCO | 150 | 0 | 0
+NAIA | 154 | 0 | 0
+
+=== N02 champions by home state and level
+
+>>> with ps as (select s.year y, coalesce(s.division,h._2,q.division) d, s.national_title nt, q.state st from programs__seasons s join programs q on q._row=s._parent left join programs__history h on h._parent=s._parent and s.year between h._0 and h._1) select d, group_concat(st||' '||n, ', ') from (select d, st, count(*) n from ps where nt and nt<>0 group by d,st order by d,n desc) group by d
+d | group_concat(st||' '||n, ', ')
+D2 | 43 9, 10 6, 44 2, 33 2, 25 2, 23 2, 16 2, 40 1, 38 1, 5 1, 3 1
+D3 | 13 6, 20 5, 47 3, 43 3, 33 2, 30 2, 19 2, 38 1, 35 1, 32 1, 22 1, 15 1, 10 1
+FBS | 9 15, 10 3, 43 2, 40 2, 35 2, 20 2, 4 2, 0 1
+FCS | 10 9, 40 4, 46 3, 43 3, 0 2, 44 1, 42 1, 33 1, 19 1, 8 1, 7 1, 4 1, 2 1
+JUCO | 4 15, 43 9, 10 4, 23 1
+NAIA | 9 17, 43 6, 42 3, 26 1, 18 1, 13 1
+
+=== N03 D3 and NAIA strength: win share held 10 years, best 20 programs by wins since 2000
+
+>>> with ps as (select s._parent p, s.year y, coalesce(s.division,h._2,q.division) d, s.wins w, s.losses l, s.national_title nt, s.conference_title ct, coalesce(q.real_name,q.fictional_name) n from programs__seasons s join programs q on q._row=s._parent left join programs__history h on h._parent=s._parent and s.year between h._0 and h._1 where s.year>=2000), t as (select d, n, sum(w) w, sum(l) l, sum(nt<>0) nt, sum(ct<>0) ct, row_number() over (partition by d order by sum(w)*1.0/sum(w+l) desc) r from ps group by d,p) select d, group_concat(n||' '||w||'-'||l||' ('||nt||' nat, '||ct||' conf)','; ') from (select * from t where r<=8 order by d,r) group by d
+d | group_concat(n||' '||w||'-'||l||' ('||nt||' nat, '||ct||' conf)','; ')
+D2 | West Texas A&M 308-51 (9 nat, 20 conf); Lindenwood 106-26 (2 nat, 6 conf); West Georgia 254-65 (4 nat, 11 conf); Morris Brown 9-3 (0 nat, 1 conf); Northern Colorado 29-10 (0 nat, 2 conf); Presbyterian 75-31 (1 nat, 3 conf); Shorter 216-97 (1 nat, 10 conf); Colorado Mesa 215-98 (1 nat, 5 conf)
+D3 | WPI 232-60 (0 nat, 17 conf); Puget Sound 246-67 (3 nat, 11 conf); Wooster 216-68 (0 nat, 10 conf); Bridgewater State 210-71 (0 nat, 10 conf); Augustana (IL) 206-77 (0 nat, 10 conf); Lakeland 199-75 (0 nat, 13 conf); Wartburg 203-79 (1 nat, 18 conf); Salisbury 211-84 (3 nat, 8 conf)
+FBS | Texas Tech 293-54 (2 nat, 18 conf); Florida State 291-54 (6 nat, 9 conf); USC 279-65 (2 nat, 9 conf); Notre Dame 263-64 (0 nat, 0 conf); South Carolina 268-75 (2 nat, 6 conf); Colorado 260-77 (0 nat, 3 conf); Miami (FL) 261-79 (7 nat, 7 conf); Minnesota 249-85 (0 nat, 10 conf)
+FCS | South Florida 11-2 (0 nat, 0 conf); Kennesaw State 93-29 (3 nat, 3 conf); Texas State 114-39 (2 nat, 4 conf); Georgia Southern 136-49 (6 nat, 5 conf); Fairfield 25-10 (0 nat, 2 conf); Colgate 225-92 (0 nat, 12 conf); William & Mary 227-97 (0 nat, 11 conf); Northern Arizona 215-96 (1 nat, 10 conf)
+JUCO | Georgia Military 202-34 (1 nat, 0 conf); San Diego Mesa 188-49 (0 nat, 18 conf); West LA 179-58 (3 nat, 10 conf); Shasta 172-66 (1 nat, 10 conf); Victor Valley 167-67 (1 nat, 7 conf); Hocking 166-69 (0 nat, 0 conf); Compton 165-72 (2 nat, 7 conf); San Joaquin Delta 163-74 (1 nat, 15 conf)
+NAIA | Southeastern (FL) 247-66 (4 nat, 11 conf); Wayland Baptist 242-72 (3 nat, 11 conf); Olivet Nazarene 227-71 (1 nat, 13 conf); Montana Tech 215-69 (1 nat, 10 conf); Lindenwood 96-33 (0 nat, 11 conf); Nelson 214-80 (2 nat, 7 conf); William Penn 195-81 (0 nat, 7 conf); Morningside 194-81 (0 nat, 8 conf)
+
+=== N04 conference titles: share won by the league's best program, by division, leagues with 15+ seasons
+
+>>> with ps as (select s._parent p, s.year y, coalesce(s.division,h._2,q.division) d, coalesce(s.conference,h._3,q.conference) c, s.conference_title ct from programs__seasons s join programs q on q._row=s._parent left join programs__history h on h._parent=s._parent and s.year between h._0 and h._1), k as (select d,c,p,sum(ct<>0) t from ps group by d,c,p), l as (select d,c,max(t) m,sum(t) s,count(*) n,sum(t>0) winners from k group by d,c having s>=15) select d, count(*) leagues, round(avg(m*1.0/s),3) best_share, round(avg(winners*1.0/n),2) members_with_a_title, max(m) from l group by d
+d | leagues | best_share | members_with_a_title | max(m)
+D2 | 18 | 0.315 | 0.71 | 23
+D3 | 29 | 0.345 | 0.81 | 21
+FBS | 11 | 0.339 | 0.44 | 18
+FCS | 13 | 0.315 | 0.57 | 12
+JUCO | 15 | 0.396 | 0.86 | 18
+NAIA | 10 | 0.42 | 0.69 | 15
+
+=== N05 longest losing and winning programs since 2005: share of programs under .200 and over .800 over 20 years
+
+>>> with ps as (select s._parent p, coalesce(s.division,q.division) d, sum(s.wins) w, sum(s.losses) l from programs__seasons s join programs q on q._row=s._parent where s.year>=2005 group by 1,2) select d, count(*) n, round(sqrt(avg(1.0*w/(w+l)*w/(w+l))-avg(1.0*w/(w+l))*avg(1.0*w/(w+l))),3) sd, round(max(1.0*w/(w+l)),3) hi, round(min(1.0*w/(w+l)),3) lo from ps where w+l>=150 group by d
+d | n | sd | hi | lo
+D2 | 157 | 0.099 | 0.878 | 0.256
+D3 | 246 | 0.112 | 0.783 | 0.2
+FBS | 128 | 0.141 | 0.874 | 0.161
+FCS | 118 | 0.119 | 0.718 | 0.208
+JUCO | 113 | 0.117 | 0.839 | 0.259
+NAIA | 96 | 0.128 | 0.792 | 0.262
+
+=== N06 high school state champions: repeat and dynasties
+
+>>> select count(*) seasons, sum(state_title<>0) titles from high_schools__seasons
+seasons | titles
+422340 | 10560
+
+=== N07 high school: titles by school, the most
+
+>>> with k as (select _parent p, sum(state_title<>0) t, count(*) n from high_schools__seasons group by _parent) select t titles, count(*) schools from k group by t order by t
+titles | schools
+0 | 8843
+1 | 3099
+2 | 1141
+3 | 451
+4 | 191
+5 | 104
+6 | 59
+7 | 44
+8 | 28
+9 | 15
+10 | 19
+11 | 15
+12 | 9
+13 | 14
+14 | 7
+15 | 6
+16 | 1
+17 | 3
+18 | 4
+19 | 7
+20 | 5
+21 | 1
+22 | 1
+23 | 3
+24 | 1
+25 | 2
+26 | 5
+
+=== N08 high school hold of win share, lags 1,2,5,10
+
+>>> with s as (select _parent p, year y, wins*1.0/(wins+losses) w from high_schools__seasons where wins+losses>=7), pr as (select a.w a,b.w b,b.y-a.y lag from s a join s b on a.p=b.p and b.y-a.y in (1,2,5,10)) select lag,count(*) n,round((avg(a*b)-avg(a)*avg(b))/sqrt((avg(a*a)-avg(a)*avg(a))*(avg(b*b)-avg(b)*avg(b))),3) r from pr group by lag
+lag | n | r
+1 | 407486 | 0.282
+2 | 393435 | 0.182
+5 | 351265 | 0.101
+10 | 281007 | 0.095
+
+=== N09 high school season win share by year: spread, unbeaten, winless
+
+>>> select year, count(*) n, round(sqrt(avg(1.0*wins/(wins+losses)*wins/(wins+losses))-0.25),3) sd, sum(losses=0) unbeaten, sum(wins=0) winless, round(avg(json_extract(points,'$[0]')*1.0/(wins+losses)),1) ppg from high_schools__seasons where wins+losses>0 group by year
+year | n | sd | unbeaten | winless | ppg
+1996 | 14078 | 0.136 | 19 | 78 | 0.0
+1997 | 14078 | 0.135 | 15 | 89 | 0.0
+1998 | 14078 | 0.134 | 19 | 83 | 0.0
+1999 | 14078 | 0.135 | 20 | 70 | 0.0
+2000 | 14078 | 0.135 | 13 | 78 | 0.0
+2001 | 14078 | 0.136 | 20 | 82 | 0.0
+2002 | 14078 | 0.136 | 11 | 86 | 0.0
+2003 | 14078 | 0.135 | 13 | 72 | 0.0
+2004 | 14078 | 0.135 | 18 | 88 | 0.0
+2005 | 14078 | 0.135 | 8 | 79 | 0.0
+2006 | 14078 | 0.136 | 13 | 95 | 0.0
+2007 | 14078 | 0.137 | 14 | 74 | 0.0
+2008 | 14078 | 0.136 | 16 | 74 | 0.0
+2009 | 14078 | 0.134 | 11 | 76 | 0.0
+2010 | 14078 | 0.135 | 19 | 78 | 0.0
+2011 | 14078 | 0.136 | 9 | 84 | 0.0
+2012 | 14078 | 0.134 | 22 | 79 | 0.0
+2013 | 14078 | 0.134 | 20 | 69 | 0.0
+2014 | 14078 | 0.171 | 53 | 273 | 23.7
+2015 | 14078 | 0.169 | 52 | 279 | 23.8
+2016 | 14078 | 0.168 | 68 | 255 | 23.9
+2017 | 14078 | 0.169 | 57 | 281 | 23.8
+2018 | 14078 | 0.169 | 58 | 302 | 24.1
+2019 | 14078 | 0.168 | 48 | 273 | 24.0
+2020 | 14078 | 0.168 | 61 | 287 | 24.1
+2021 | 14078 | 0.169 | 57 | 303 | 24.0
+2022 | 14078 | 0.167 | 54 | 275 | 24.1
+2023 | 14078 | 0.168 | 50 | 294 | 24.1
+2024 | 14078 | 0.169 | 56 | 271 | 24.1
+2025 | 14078 | 0.168 | 62 | 268 | 24.0
+
+=== N10 awards by name and position
+
+>>> select * from stats__honors__awards limit 5
+_row | _parent | _i | _0 | _1
+1 | 333 | 0 | 1996 | Butkus Award
+2 | 743 | 0 | 1996 | Lou Groza Award
+3 | 1296 | 0 | 1997 | John Mackey Award
+4 | 1601 | 0 | 1996 | John Mackey Award
+5 | 1840 | 0 | 1996 | Doak Walker Award
+
+=== N11 the hall
+
+>>> select * from stats__hall order by year desc limit 40
+_row | year | name | coach | division | programs | why | who
+320 | 2024 | Jalen Mumford III | 0 | FBS | [106] | 3 first-team All-America seasons, Jim Thorpe Award 2013, last played 2014 | 6868482
+321 | 2024 | David Fuqua | 0 | FBS | [5] | 2 first-team All-America seasons, last played 2012 | 6081957
+322 | 2024 | Alexander Freeman | 0 | FBS | [43] | 1 first-team All-America season, last played 2013 | 6668714
+323 | 2024 | Jonathan Perkins Jr. | 0 | FBS | [34] | 1 first-team All-America season, last played 2009 | 5094479
+324 | 2024 | Jordan Mitchell | 0 | FBS | [32,119] | 1 first-team All-America season, last played 2014 | 6661468
+325 | 2024 | Levar Francis | 0 | FBS | [59] | 1 first-team All-America season, last played 2000 | 3011646
+326 | 2024 | James Kaleo | 0 | FBS | [61] | 1 first-team All-America season, last played 2013 | 6365694
+327 | 2024 | Michael Campbell II | 0 | FBS | [132] | 1 first-team All-America season, Jim Thorpe Award 2010, last played 2011 | 6012882
+328 | 2024 | Anthony Roberson | 0 | FBS | [122] | 1 first-team All-America season, last played 2009 | 5112612
+329 | 2024 | Alexius Henry | 0 | FBS | [127] | 1 first-team All-America season, last played 2011 | 5680051
+330 | 2024 | Isaiah Theus | 0 | FBS | [128] | 2 first-team All-America seasons, Butkus Award 2014, last played 2014 | 6636339
+331 | 2024 | Michael Brower | 0 | FBS | [2] | 2 first-team All-America seasons, last played 2014 | 7048423
+332 | 2024 | Adrian Kinyua Jr. | 0 | NAIA | [713] | 3 first-team All-America seasons, last played 2013 | 6088873
+333 | 2024 | Joseph Gragg | 0 | FCS | [870,191] | 2 first-team All-America seasons, last played 2007 | 4880823
+334 | 2024 | Nicholas Tuiloma | 0 | D2 | [289] | 3 first-team All-America seasons, last played 2014 | 6014452
+335 | 2024 | Damion Harper | 0 | FCS | [34,202] | 2 first-team All-America seasons, last played 2003 | 3867700
+336 | 2024 | Gary Carden | 1 | NAIA | [637,736] | 200-99 as a college head coach, 10 titles | 2338
+337 | 2024 | Angelo Bond | 1 | FCS | [628,719,264,151,242] | 144-61 as a college head coach, 6 titles | 73528
+302 | 2023 | Jalen Stjean | 0 | FBS | [99] | 1 first-team All-America season, Davey O'Brien Award 2011, Heisman Trophy 2012, last played 2013 | 6757987
+303 | 2023 | Tyler Clark | 0 | FBS | [64] | 2 first-team All-America seasons, John Mackey Award 2011, John Mackey Award 2012, last played 2013 | 6541805
+304 | 2023 | Jared Murray | 0 | FBS | [74] | 3 first-team All-America seasons, last played 2013 | 6506972
+305 | 2023 | Michael Valent | 0 | FBS | [106] | 3 first-team All-America seasons, last played 2013 | 6415610
+306 | 2023 | Jordan Harreii | 0 | FBS | [105] | 1 first-team All-America season, last played 2013 | 6535977
+307 | 2023 | Adrian Green | 0 | FBS | [32] | 1 first-team All-America season, last played 2012 | 6328437
+308 | 2023 | Robert Smith | 0 | FBS | [37] | 1 first-team All-America season, last played 2010 | 5766070
+309 | 2023 | Clayton Flowers | 0 | FBS | [34] | 1 first-team All-America season, last played 2007 | 5183446
+310 | 2023 | Terran Polk | 0 | FBS | [70] | 2 first-team All-America seasons, last played 2013 | 6412932
+311 | 2023 | Ceasar Killings | 0 | FBS | [32] | 1 first-team All-America season, last played 2011 | 6116729
+312 | 2023 | Clayton Hickey | 0 | FBS | [32] | 1 first-team All-America season, Outland Trophy 2012, last played 2013 | 6567613
+313 | 2023 | Henry Driver | 0 | FBS | [26] | 2 first-team All-America seasons, last played 2013 | 6092192
+314 | 2023 | Keith Reukauf-Wilkerson | 0 | NAIA | [723] | 2 first-team All-America seasons, last played 2005 | 4094228
+315 | 2023 | Matthew Ehlen | 0 | D2 | [800,349] | 2 first-team All-America seasons, last played 2013 | 6197312
+316 | 2023 | Eric Miller | 0 | D2 | [401] | 2 first-team All-America seasons, last played 2000 | 3268900
+317 | 2023 | Jason Pryor | 0 | D3 | [430] | 2 first-team All-America seasons, last played 2009 | 5231535
+318 | 2023 | Richard Lewis | 1 | D3 | [631,473] | 139-66 as a college head coach, 10 titles | 58689
+319 | 2023 | Jimmy Haffner Jr. | 1 | FBS | [53,64] | 174-70 as a college head coach, 7 titles | 52697
+284 | 2022 | Daniel Traupman | 0 | FBS | [90] | 2 first-team All-America seasons, last played 2012 | 5837607
+285 | 2022 | Terrance Pugh | 0 | FBS | [99] | 2 first-team All-America seasons, last played 2012 | 5980619
+286 | 2022 | Robert Pellow Jr. | 0 | FBS | [17] | 1 first-team All-America season, last played 2006 | 5002775
+287 | 2022 | Reilly McGee | 0 | FBS | [74] | 2 first-team All-America seasons, last played 2012 | 6188752
+
+=== N12 the NFL hall by year and position
+
+>>> select * from nfl_book__hall limit 200
+_row | _0 | _1 | _2 | _3 | _4
+0 | 1998 | 526 | Bobbie Johnson | QB | 2 first-team All-Pro, 7 Pro Bowls, 1 MVP, 2 Super Bowl titles, 7 seasons as a starter
+1 | 1998 | 276 | Paul Taylor Jr. | LB | 4 first-team All-Pro, 5 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 6 seasons as a starter
+2 | 1999 | 462594 | Todd Schaeffer | EDGE | 5 first-team All-Pro, 5 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 5 seasons as a starter
+3 | 1999 | 850 | James Shew | OT | 4 first-team All-Pro, 7 Pro Bowls, 0 MVPs, 1 Super Bowl title, 8 seasons as a starter
+4 | 1999 | 605 | Harold Amoroso | RB | 3 first-team All-Pro, 4 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 5 seasons as a starter
+5 | 2000 | 1559 | Craig Moody | CB | 3 first-team All-Pro, 4 Pro Bowls, 0 MVPs, 1 Super Bowl title, 7 seasons as a starter
+6 | 2000 | 337 | Harmon Winborne | EDGE | 5 first-team All-Pro, 8 Pro Bowls, 0 MVPs, 1 Super Bowl title, 9 seasons as a starter
+7 | 2000 | 913 | William Branyon | WR | 3 first-team All-Pro, 4 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 7 seasons as a starter
+8 | 2001 | 1576 | John Duncan | QB | 1 first-team All-Pro, 7 Pro Bowls, 1 MVP, 1 Super Bowl title, 8 seasons as a starter
+9 | 2001 | 719 | Cornelius Bradley | DT | 5 first-team All-Pro, 8 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 9 seasons as a starter
+10 | 2001 | 256 | Edward Aliano | IOL | 3 first-team All-Pro, 5 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 8 seasons as a starter
+11 | 2001 | 734 | Perry Lee III | CB | 2 first-team All-Pro, 3 Pro Bowls, 2 MVPs, 0 Super Bowl titles, 5 seasons as a starter
+12 | 2002 | 1798 | Patrick Jackson | K | 3 first-team All-Pro, 3 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 13 seasons as a starter
+13 | 2002 | 826 | Thomas Elwood Jr. | QB | 5 first-team All-Pro, 12 Pro Bowls, 1 MVP, 1 Super Bowl title, 11 seasons as a starter
+14 | 2002 | 780 | Abraham Portell | IOL | 3 first-team All-Pro, 5 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 8 seasons as a starter
+15 | 2002 | 557 | Mark Kernan II | IOL | 2 first-team All-Pro, 6 Pro Bowls, 0 MVPs, 2 Super Bowl titles, 7 seasons as a starter
+16 | 2002 | 1326 | Carl Divine | LB | 1 first-team All-Pro, 6 Pro Bowls, 0 MVPs, 1 Super Bowl title, 7 seasons as a starter
+17 | 2003 | 60396 | TT Lawrence | EDGE | 2 first-team All-Pro, 6 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 9 seasons as a starter
+18 | 2003 | 1531 | Victor Schumacher Jr. | IOL | 1 first-team All-Pro, 9 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 13 seasons as a starter
+19 | 2003 | 97824 | Brian Spoto | K | 3 first-team All-Pro, 5 Pro Bowls, 0 MVPs, 2 Super Bowl titles, 6 seasons as a starter
+20 | 2003 | 1006 | TD Hight | IOL | 2 first-team All-Pro, 5 Pro Bowls, 0 MVPs, 2 Super Bowl titles, 8 seasons as a starter
+21 | 2003 | 1334 | Cornell Lafortune | CB | 2 first-team All-Pro, 3 Pro Bowls, 0 MVPs, 1 Super Bowl title, 6 seasons as a starter
+22 | 2004 | 607878 | Willie Lyles | CB | 2 first-team All-Pro, 4 Pro Bowls, 1 MVP, 0 Super Bowl titles, 8 seasons as a starter
+23 | 2004 | 194840 | Willie Oliver II | WR | 4 first-team All-Pro, 7 Pro Bowls, 0 MVPs, 2 Super Bowl titles, 10 seasons as a starter
+24 | 2004 | 674 | Timothy Reiner | P | 3 first-team All-Pro, 6 Pro Bowls, 0 MVPs, 1 Super Bowl title, 14 seasons as a starter
+25 | 2004 | 1463 | Mark Chabot | EDGE | 4 first-team All-Pro, 8 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 11 seasons as a starter
+26 | 2005 | 174365 | Edward Tharp | IOL | 2 first-team All-Pro, 10 Pro Bowls, 0 MVPs, 1 Super Bowl title, 11 seasons as a starter
+27 | 2005 | 762 | Willie Hayden | WR | 2 first-team All-Pro, 4 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 8 seasons as a starter
+28 | 2006 | 738873 | Brian Olson | TE | 2 first-team All-Pro, 9 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 9 seasons as a starter
+29 | 2006 | 418222 | Scott Singleton | IOL | 2 first-team All-Pro, 8 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 12 seasons as a starter
+30 | 2006 | 406392 | Thomas Hanson | OT | 2 first-team All-Pro, 8 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 11 seasons as a starter
+31 | 2006 | 377497 | Christopher Gallacher | IOL | 8 first-team All-Pro, 11 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 11 seasons as a starter
+32 | 2006 | 132616 | Curtis Hightower | DT | 7 first-team All-Pro, 10 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 11 seasons as a starter
+33 | 2007 | 1120343 | Kary Lawrence | CB | 2 first-team All-Pro, 4 Pro Bowls, 1 MVP, 0 Super Bowl titles, 10 seasons as a starter
+34 | 2007 | 749885 | Bobby Linzy | WR | 8 first-team All-Pro, 9 Pro Bowls, 0 MVPs, 1 Super Bowl title, 11 seasons as a starter
+35 | 2007 | 537916 | Brian Hunsaker | TE | 2 first-team All-Pro, 9 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 10 seasons as a starter
+36 | 2007 | 422437 | Michael Wander | IOL | 1 first-team All-Pro, 12 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 12 seasons as a starter
+37 | 2007 | 404492 | Richard Gordon | OT | 6 first-team All-Pro, 8 Pro Bowls, 0 MVPs, 2 Super Bowl titles, 11 seasons as a starter
+38 | 2008 | 1227109 | Derrick Kennerly | CB | 3 first-team All-Pro, 5 Pro Bowls, 1 MVP, 2 Super Bowl titles, 9 seasons as a starter
+39 | 2008 | 1143306 | Charles Botkin | LB | 3 first-team All-Pro, 5 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 9 seasons as a starter
+40 | 2008 | 144662 | Michael Davis | QB | 1 first-team All-Pro, 12 Pro Bowls, 2 MVPs, 0 Super Bowl titles, 12 seasons as a starter
+41 | 2008 | 837988 | Clyde Henderson III | EDGE | 1 first-team All-Pro, 7 Pro Bowls, 0 MVPs, 3 Super Bowl titles, 10 seasons as a starter
+42 | 2009 | 1355924 | Jermaine Browne | S | 4 first-team All-Pro, 5 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 10 seasons as a starter
+43 | 2009 | 1287961 | Gregory Murray | OT | 4 first-team All-Pro, 7 Pro Bowls, 0 MVPs, 2 Super Bowl titles, 10 seasons as a starter
+44 | 2009 | 1169417 | Eldrick Trueblood Jr. | RB | 4 first-team All-Pro, 5 Pro Bowls, 1 MVP, 0 Super Bowl titles, 9 seasons as a starter
+45 | 2009 | 1048738 | Delvin Morgan | IOL | 5 first-team All-Pro, 9 Pro Bowls, 0 MVPs, 1 Super Bowl title, 11 seasons as a starter
+46 | 2009 | 975085 | Eugene Brewington | IOL | 7 first-team All-Pro, 11 Pro Bowls, 0 MVPs, 2 Super Bowl titles, 13 seasons as a starter
+47 | 2010 | 1028573 | CD Darden | IOL | 1 first-team All-Pro, 9 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 12 seasons as a starter
+48 | 2010 | 1628761 | Larry Stroud | EDGE | 3 first-team All-Pro, 7 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 7 seasons as a starter
+49 | 2010 | 997732 | Thomas Mungin | IOL | 0 first-team All-Pro, 8 Pro Bowls, 0 MVPs, 1 Super Bowl title, 11 seasons as a starter
+50 | 2010 | 509085 | Martin Pickar | IOL | 1 first-team All-Pro, 8 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 10 seasons as a starter
+51 | 2011 | 1951039 | Travis Queen | LB | 5 first-team All-Pro, 6 Pro Bowls, 0 MVPs, 1 Super Bowl title, 10 seasons as a starter
+52 | 2011 | 1346793 | Matthew Newton III | EDGE | 3 first-team All-Pro, 8 Pro Bowls, 0 MVPs, 3 Super Bowl titles, 11 seasons as a starter
+53 | 2011 | 1184739 | Ryan Mitchell Jr. | DT | 2 first-team All-Pro, 10 Pro Bowls, 0 MVPs, 2 Super Bowl titles, 13 seasons as a starter
+54 | 2011 | 1108649 | De'Wayne Childs | DT | 4 first-team All-Pro, 8 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 9 seasons as a starter
+55 | 2011 | 720190 | Lionel Stampley | LB | 3 first-team All-Pro, 10 Pro Bowls, 0 MVPs, 1 Super Bowl title, 14 seasons as a starter
+56 | 2012 | 2514574 | David Tidd | IOL | 4 first-team All-Pro, 8 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 10 seasons as a starter
+57 | 2012 | 1274598 | Thomas Bendel | S | 5 first-team All-Pro, 10 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 9 seasons as a starter
+58 | 2012 | 1041338 | William Cabral | TE | 3 first-team All-Pro, 11 Pro Bowls, 1 MVP, 0 Super Bowl titles, 11 seasons as a starter
+59 | 2012 | 618889 | Vance Kibbe III | OT | 5 first-team All-Pro, 10 Pro Bowls, 0 MVPs, 4 Super Bowl titles, 12 seasons as a starter
+60 | 2012 | 529074 | Troy Atkinson | DT | 3 first-team All-Pro, 7 Pro Bowls, 0 MVPs, 4 Super Bowl titles, 14 seasons as a starter
+61 | 2012 | 1493 | RD Briggs | S | Senior: 3 first-team All-Pro, 3 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 3 seasons as a starter
+62 | 2013 | 2195201 | LC Johnson | EDGE | 3 first-team All-Pro, 8 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 11 seasons as a starter
+63 | 2013 | 1638700 | Willie Curry | CB | 4 first-team All-Pro, 6 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 11 seasons as a starter
+64 | 2013 | 1564122 | Clarence Harrigan | LB | 6 first-team All-Pro, 10 Pro Bowls, 0 MVPs, 2 Super Bowl titles, 9 seasons as a starter
+65 | 2013 | 2162066 | Shedrick Archie | EDGE | 2 first-team All-Pro, 8 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 10 seasons as a starter
+66 | 2013 | 1463912 | Thomas Stgermain Jr. | WR | 3 first-team All-Pro, 7 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 12 seasons as a starter
+67 | 2014 | 2688550 | Jonathan Brown | OT | 5 first-team All-Pro, 8 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 9 seasons as a starter
+68 | 2014 | 2622211 | Thomas Vowles | TE | 4 first-team All-Pro, 8 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 10 seasons as a starter
+69 | 2014 | 2589007 | Jean Johnson | RB | 2 first-team All-Pro, 7 Pro Bowls, 1 MVP, 0 Super Bowl titles, 8 seasons as a starter
+70 | 2014 | 2513817 | Welby Brown | OT | 5 first-team All-Pro, 7 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 12 seasons as a starter
+71 | 2014 | 2288296 | Tyrone Bethea | CB | 7 first-team All-Pro, 10 Pro Bowls, 4 MVPs, 0 Super Bowl titles, 11 seasons as a starter
+72 | 2015 | 2534473 | Stephen Moore | CB | 3 first-team All-Pro, 4 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 9 seasons as a starter
+73 | 2015 | 2166591 | Randall Gallant | IOL | 5 first-team All-Pro, 9 Pro Bowls, 0 MVPs, 2 Super Bowl titles, 13 seasons as a starter
+74 | 2015 | 2313817 | DeRick Wright | WR | 3 first-team All-Pro, 7 Pro Bowls, 0 MVPs, 1 Super Bowl title, 9 seasons as a starter
+75 | 2015 | 2265448 | Christopher Duran | RB | 2 first-team All-Pro, 10 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 10 seasons as a starter
+76 | 2015 | 685714 | James Lee | K | 2 first-team All-Pro, 6 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 14 seasons as a starter
+77 | 2015 | 1149 | Kevin Flores | OT | Senior: 3 first-team All-Pro, 3 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 5 seasons as a starter
+78 | 2016 | 3156374 | Gregory King | LB | 5 first-team All-Pro, 7 Pro Bowls, 0 MVPs, 3 Super Bowl titles, 10 seasons as a starter
+79 | 2016 | 3067190 | Robbie Manuel-Odoms | OT | 2 first-team All-Pro, 8 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 11 seasons as a starter
+80 | 2016 | 2955528 | Michael Hixson | OT | 2 first-team All-Pro, 8 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 10 seasons as a starter
+81 | 2016 | 2371221 | Edmund Nguyen II | DT | 11 first-team All-Pro, 12 Pro Bowls, 2 MVPs, 2 Super Bowl titles, 13 seasons as a starter
+82 | 2016 | 2009913 | Brian Ainscough | K | 3 first-team All-Pro, 8 Pro Bowls, 0 MVPs, 1 Super Bowl title, 14 seasons as a starter
+83 | 2016 | 1423 | James Huff | K | Senior: 2 first-team All-Pro, 3 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 7 seasons as a starter
+84 | 2017 | 3864883 | Scott Mitchell | RB | 4 first-team All-Pro, 8 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 9 seasons as a starter
+85 | 2017 | 3383239 | Michael Randle | WR | 7 first-team All-Pro, 11 Pro Bowls, 0 MVPs, 3 Super Bowl titles, 11 seasons as a starter
+86 | 2017 | 2891450 | Samuel Stonehouse | WR | 4 first-team All-Pro, 7 Pro Bowls, 0 MVPs, 1 Super Bowl title, 12 seasons as a starter
+87 | 2017 | 2641341 | Graham Veach | P | 3 first-team All-Pro, 6 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 11 seasons as a starter
+88 | 2017 | 2112725 | Richard Jones | DT | 2 first-team All-Pro, 8 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 11 seasons as a starter
+89 | 2018 | 3157204 | Howard Richardson | WR | 1 first-team All-Pro, 9 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 11 seasons as a starter
+90 | 2018 | 2846226 | Robert Brown | QB | 6 first-team All-Pro, 13 Pro Bowls, 2 MVPs, 1 Super Bowl title, 13 seasons as a starter
+91 | 2018 | 3149070 | Richard Anderson | IOL | 5 first-team All-Pro, 8 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 11 seasons as a starter
+92 | 2018 | 2470050 | Brian Beaty | CB | 2 first-team All-Pro, 6 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 10 seasons as a starter
+93 | 2018 | 929894 | John Palmer | QB | 2 first-team All-Pro, 7 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 13 seasons as a starter
+94 | 2019 | 3741829 | William Rand-Berthet | OT | 3 first-team All-Pro, 4 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 11 seasons as a starter
+95 | 2019 | 3642707 | Joseph Urrutia | IOL | 7 first-team All-Pro, 11 Pro Bowls, 0 MVPs, 2 Super Bowl titles, 12 seasons as a starter
+96 | 2019 | 3745780 | Phillip Myres | EDGE | 4 first-team All-Pro, 5 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 7 seasons as a starter
+97 | 2019 | 3071496 | Michael Hunt Jr. | S | 3 first-team All-Pro, 5 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 11 seasons as a starter
+98 | 2019 | 3580055 | Hamed Stansbury Jr. | S | 3 first-team All-Pro, 4 Pro Bowls, 0 MVPs, 1 Super Bowl title, 8 seasons as a starter
+99 | 2019 | 283 | Earl Taylor Jr. | CB | Senior: 2 first-team All-Pro, 4 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 5 seasons as a starter
+100 | 2020 | 4042089 | Shawn Wortham Jr. | LB | 3 first-team All-Pro, 7 Pro Bowls, 0 MVPs, 1 Super Bowl title, 8 seasons as a starter
+101 | 2020 | 3949088 | Jordan Winters | IOL | 4 first-team All-Pro, 6 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 11 seasons as a starter
+102 | 2020 | 3767265 | Glen Murdaugh | IOL | 1 first-team All-Pro, 8 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 11 seasons as a starter
+103 | 2020 | 3484619 | Thomas Larson | TE | 6 first-team All-Pro, 14 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 14 seasons as a starter
+104 | 2020 | 3123719 | Terence Wright | WR | 1 first-team All-Pro, 7 Pro Bowls, 0 MVPs, 1 Super Bowl title, 11 seasons as a starter
+105 | 2020 | 921 | David Martin | TE | Senior: 2 first-team All-Pro, 4 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 4 seasons as a starter
+106 | 2021 | 4365555 | Devin Wilson | CB | 4 first-team All-Pro, 7 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 10 seasons as a starter
+107 | 2021 | 4195385 | Winford Moore | CB | 6 first-team All-Pro, 6 Pro Bowls, 4 MVPs, 1 Super Bowl title, 9 seasons as a starter
+108 | 2021 | 4141948 | Ronnie Harris | EDGE | 9 first-team All-Pro, 11 Pro Bowls, 0 MVPs, 1 Super Bowl title, 11 seasons as a starter
+109 | 2021 | 3911854 | Jeremy Smith | IOL | 7 first-team All-Pro, 9 Pro Bowls, 0 MVPs, 1 Super Bowl title, 11 seasons as a starter
+110 | 2021 | 3543872 | Billyjoe Yoder | DT | 3 first-team All-Pro, 7 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 10 seasons as a starter
+111 | 2021 | 1491 | Jonathan Church | CB | Senior: 2 first-team All-Pro, 5 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 7 seasons as a starter
+112 | 2022 | 4868008 | Tyrone Walker | EDGE | 3 first-team All-Pro, 8 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 9 seasons as a starter
+113 | 2022 | 4603956 | Chad Ferguson Jr. | WR | 2 first-team All-Pro, 6 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 7 seasons as a starter
+114 | 2022 | 4242197 | Jonathan Brooks | S | 2 first-team All-Pro, 5 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 11 seasons as a starter
+115 | 2022 | 3479758 | Jeremy Sailor | QB | 1 first-team All-Pro, 10 Pro Bowls, 1 MVP, 1 Super Bowl title, 15 seasons as a starter
+116 | 2022 | 1939943 | Calvin Morrow | IOL | 0 first-team All-Pro, 8 Pro Bowls, 0 MVPs, 2 Super Bowl titles, 12 seasons as a starter
+117 | 2022 | 706 | Eric West | IOL | Senior: 2 first-team All-Pro, 5 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 7 seasons as a starter
+118 | 2023 | 4436206 | Thomas Roberts | WR | 3 first-team All-Pro, 7 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 9 seasons as a starter
+119 | 2023 | 4321771 | Wanda Young | DT | 4 first-team All-Pro, 8 Pro Bowls, 0 MVPs, 1 Super Bowl title, 12 seasons as a starter
+120 | 2023 | 3798220 | RR Winston | OT | 6 first-team All-Pro, 11 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 12 seasons as a starter
+121 | 2023 | 2565185 | Percy Marro | K | 2 first-team All-Pro, 6 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 20 seasons as a starter
+122 | 2023 | 4739100 | Chad Gooden | EDGE | 2 first-team All-Pro, 7 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 8 seasons as a starter
+123 | 2023 | 387494 | Don Johnson | LB | Senior: 3 first-team All-Pro, 4 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 6 seasons as a starter
+124 | 2023 | 1848 | Patricia Bright | DT | Senior: 2 first-team All-Pro, 3 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 8 seasons as a starter
+125 | 2023 | 1184 | Reginald Minix Jr. | CB | Senior: 1 first-team All-Pro, 5 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 8 seasons as a starter
+126 | 2024 | 5371439 | Robert Washington | S | 6 first-team All-Pro, 8 Pro Bowls, 0 MVPs, 2 Super Bowl titles, 10 seasons as a starter
+127 | 2024 | 5016352 | Darrin Nightingale | LB | 3 first-team All-Pro, 5 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 10 seasons as a starter
+128 | 2024 | 3901199 | Cordell Parker | IOL | 5 first-team All-Pro, 8 Pro Bowls, 0 MVPs, 3 Super Bowl titles, 11 seasons as a starter
+129 | 2024 | 4958960 | Dedrick Robinson | OT | 2 first-team All-Pro, 9 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 10 seasons as a starter
+130 | 2024 | 3800846 | Steven Johns | EDGE | 2 first-team All-Pro, 6 Pro Bowls, 0 MVPs, 1 Super Bowl title, 13 seasons as a starter
+131 | 2024 | 463 | Robert Dechert | WR | Senior: 2 first-team All-Pro, 5 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 8 seasons as a starter
+132 | 2024 | 2056 | William Cross | IOL | Senior: 2 first-team All-Pro, 4 Pro Bowls, 0 MVPs, 0 Super Bowl titles, 8 seasons as a starter
+
+=== N13 NFL records
+
+>>> select * from nfl_book__records
+_row | stat | career | value | holder | year | world
+0 | passing yards | 0 | 6259.68270822763 | Jacob Allen | 2021 | 1
+1 | passing touchdowns | 0 | 60.0 | Thomas Elwood Jr. | 1986 | 1
+2 | rushing yards | 0 | 2179.98199017498 | Jason Duffy | 1991 | 1
+3 | rushing touchdowns | 0 | 24.0 | John Riggins | 1983 | 0
+4 | receptions | 0 | 155.0 | Bobby Linzy | 1997 | 1
+5 | receiving yards | 0 | 2573.98357026141 | Bobby Linzy | 1992 | 1
+6 | receiving touchdowns | 0 | 29.0 | Bobby Linzy | 1991 | 1
+7 | sacks | 0 | 56.0 | Patricia Bright | 1987 | 1
+8 | interceptions | 0 | 14.0 | Night Train Lane | 1952 | 0
+9 | passing yards | 1 | 61555.3947920771 | Michael Davis | 2002 | 1
+10 | passing touchdowns | 1 | 545.0 | Michael Davis | 2002 | 1
+11 | rushing yards | 1 | 16284.5192245545 | Clinton Murphy | 2010 | 1
+12 | rushing touchdowns | 1 | 106.0 | Jim Brown | 1965 | 0
+13 | receptions | 1 | 1502.0 | Thomas Larson | 2014 | 1
+14 | receiving yards | 1 | 21178.4413742243 | Bobby Linzy | 2001 | 1
+15 | receiving touchdowns | 1 | 188.0 | Bobby Linzy | 2001 | 1
+16 | interceptions | 1 | 81.0 | Paul Krause | 1979 | 0
+17 | field goals | 0 | 50.0 | James Huff | 1987 | 1
+
+=== N14 NFL awards
+
+>>> select _1 a, _0 y, _3 who from nfl_book__awards where _1 in ('MVP','Defensive Player of the Year','Offensive Player of the Year') order by _1,_0
+a | y | who
+Defensive Player of the Year | 1984 | Perry Lee III
+Defensive Player of the Year | 1985 | Cornell Lafortune
+Defensive Player of the Year | 1986 | Reginald Minix Jr.
+Defensive Player of the Year | 1987 | Patricia Bright
+Defensive Player of the Year | 1988 | Perry Lee III
+Defensive Player of the Year | 1989 | Richard Mohammed
+Defensive Player of the Year | 1990 | Todd Schaeffer
+Defensive Player of the Year | 1991 | Willie Lyles
+Defensive Player of the Year | 1992 | Derrick Kennerly
+Defensive Player of the Year | 1993 | Derrick Kennerly
+Defensive Player of the Year | 1994 | Kary Lawrence
+Defensive Player of the Year | 1995 | Derrick Kennerly
+Defensive Player of the Year | 1996 | Kary Lawrence
+Defensive Player of the Year | 1997 | Clarence Harrigan
+Defensive Player of the Year | 1998 | Matthew Newton III
+Defensive Player of the Year | 1999 | Willie Curry
+Defensive Player of the Year | 2000 | Edmund Nguyen II
+Defensive Player of the Year | 2001 | Tyrone Bethea
+Defensive Player of the Year | 2002 | Tyrone Bethea
+Defensive Player of the Year | 2003 | Tyrone Bethea
+Defensive Player of the Year | 2004 | Tyrone Bethea
+Defensive Player of the Year | 2005 | Tyrone Bethea
+Defensive Player of the Year | 2006 | Stephen Moore
+Defensive Player of the Year | 2007 | Tyrone Bethea
+Defensive Player of the Year | 2008 | Edmund Nguyen II
+Defensive Player of the Year | 2009 | Winford Moore
+Defensive Player of the Year | 2010 | Winford Moore
+Defensive Player of the Year | 2011 | Winford Moore
+Defensive Player of the Year | 2012 | Raymond Allen
+Defensive Player of the Year | 2013 | Winford Moore
+Defensive Player of the Year | 2014 | Jason Evans
+Defensive Player of the Year | 2015 | Isaiah Stribling
+Defensive Player of the Year | 2016 | Travis McCall
+Defensive Player of the Year | 2017 | Trey Godwin
+Defensive Player of the Year | 2018 | Travis McCall
+Defensive Player of the Year | 2019 | Travis McCall
+Defensive Player of the Year | 2020 | Trey Godwin
+Defensive Player of the Year | 2021 | Dijon Robinson
+Defensive Player of the Year | 2022 | Trey Godwin
+Defensive Player of the Year | 2023 | Dijon Robinson
+Defensive Player of the Year | 2024 | Dijon Robinson
+MVP | 1984 | Perry Lee III
+MVP | 1985 | Jeffery Carmouche Jr.
+MVP | 1986 | Thomas Elwood Jr.
+MVP | 1987 | Jimmy Keating
+MVP | 1988 | Perry Lee III
+MVP | 1989 | Bobbie Johnson
+MVP | 1990 | Dwayne Kirkland
+MVP | 1991 | Willie Lyles
+MVP | 1992 | John Duncan
+MVP | 1993 | Eldrick Trueblood Jr.
+MVP | 1994 | William Cabral
+MVP | 1995 | Derrick Kennerly
+MVP | 1996 | Kary Lawrence
+MVP | 1997 | Michael Davis
+MVP | 1998 | Michael Davis
+MVP | 1999 | Jean Johnson
+MVP | 2000 | Edmund Nguyen II
+MVP | 2001 | Tyrone Bethea
+MVP | 2002 | Robert Brown
+MVP | 2003 | Edmund Nguyen II
+MVP | 2004 | Tyrone Bethea
+MVP | 2005 | Tyrone Bethea
+MVP | 2006 | Jeremy Sailor
+MVP | 2007 | Tyrone Bethea
+MVP | 2008 | Robert Brown
+MVP | 2009 | Winford Moore
+MVP | 2010 | Winford Moore
+MVP | 2011 | Winford Moore
+MVP | 2012 | Lorenzo Benkovic
+MVP | 2013 | Winford Moore
+MVP | 2014 | Jason Evans
+MVP | 2015 | Russell Steele
+MVP | 2016 | Travis McCall
+MVP | 2017 | Trey Godwin
+MVP | 2018 | Travis McCall
+MVP | 2019 | Travis McCall
+MVP | 2020 | Michael Elling
+MVP | 2021 | Zachery Self
+MVP | 2022 | Brandon Adams
+MVP | 2023 | Dijon Robinson
+MVP | 2024 | Dijon Robinson
+Offensive Player of the Year | 1984 | Harold Amoroso
+Offensive Player of the Year | 1985 | Jeffery Carmouche Jr.
+Offensive Player of the Year | 1986 | PJ Hubbart
+Offensive Player of the Year | 1987 | Harold Amoroso
+Offensive Player of the Year | 1988 | David Martin
+Offensive Player of the Year | 1989 | David McDaniel
+Offensive Player of the Year | 1990 | Brian Hunsaker
+Offensive Player of the Year | 1991 | Bobby Linzy
+Offensive Player of the Year | 1992 | Bobby Linzy
+Offensive Player of the Year | 1993 | Eldrick Trueblood Jr.
+Offensive Player of the Year | 1994 | William Cabral
+Offensive Player of the Year | 1995 | Chance Green
+Offensive Player of the Year | 1996 | Brian Hunsaker
+Offensive Player of the Year | 1997 | Bobby Linzy
+Offensive Player of the Year | 1998 | Bobby Linzy
+Offensive Player of the Year | 1999 | Jean Johnson
+Offensive Player of the Year | 2000 | Thomas Vowles
+Offensive Player of the Year | 2001 | Thomas Vowles
+Offensive Player of the Year | 2002 | Thomas Vowles
+Offensive Player of the Year | 2003 | Thomas Larson
+Offensive Player of the Year | 2004 | Thomas Vowles
+Offensive Player of the Year | 2005 | Michael Randle
+Offensive Player of the Year | 2006 | Thomas Larson
+Offensive Player of the Year | 2007 | Christopher Goff
+Offensive Player of the Year | 2008 | Thomas Larson
+Offensive Player of the Year | 2009 | Kerry Carter
+Offensive Player of the Year | 2010 | Nicholas Nelson
+Offensive Player of the Year | 2011 | Thomas Larson
+Offensive Player of the Year | 2012 | Thomas Roberts
+Offensive Player of the Year | 2013 | Will Merrell
+Offensive Player of the Year | 2014 | Nicholas Nelson
+Offensive Player of the Year | 2015 | Sasha Colbert
+Offensive Player of the Year | 2016 | Kasey Cooley
+Offensive Player of the Year | 2017 | Sasha Colbert
+Offensive Player of the Year | 2018 | Johnathon Sutton
+Offensive Player of the Year | 2019 | Anthony Glover
+Offensive Player of the Year | 2020 | Kasey Cooley
+Offensive Player of the Year | 2021 | Kasey Cooley
+Offensive Player of the Year | 2022 | Johnathon Sutton
+Offensive Player of the Year | 2023 | Kasey Cooley
+Offensive Player of the Year | 2024 | Ashton Gansen
+
+=== N15 books
+
+>>> select * from stats__books limit 5
+_row | _key | _0__value | _0__id | _0__name | _0__program | _0__year | _0__from | _0__live | _0__games | _0__pos | _0__era | _0__game__date | _0__game__opp | _0__game__home | _0__game__score | _1__value | _1__id | _1__name | _1__program | _1__year | _1__from | _1__live | _1__games | _1__pos | _1__era | _1__game__date | _1__game__opp | _1__game__home | _1__game__score | _2__value | _2__id | _2__name | _2__program | _2__year | _2__from | _2__live | _2__games | _2__pos | _2__era | _2__game__date | _2__game__opp | _2__game__home | _2__game__score | _3__value | _3__id | _3__name | _3__program | _3__year | _3__from | _3__live | _3__games | _3__pos | _3__era | _3__game__date | _3__game__opp | _3__game__home | _3__game__score | _4__value | _4__id | _4__name | _4__program | _4__year | _4__from | _4__live | _4__games | _4__pos | _4__era | _4__game__date | _4__game__opp | _4__game__home | _4__game__score | _5__value | _5__id | _5__name | _5__program | _5__year | _5__from | _5__live | _5__games | _5__pos | _5__era | _5__game__date | _5__game__opp | _5__game__home | _5__game__score | _6__value | _6__id | _6__name | _6__program | _6__year | _6__from | _6__live | _6__games | _6__pos | _6__era | _6__game__date | _6__game__opp | _6__game__home | _6__game__score | _7__value | _7__id | _7__name | _7__program | _7__year | _7__from | _7__live | _7__games | _7__pos | _7__era | _7__game__date | _7__game__opp | _7__game__home | _7__game__score | _8__value | _8__id | _8__name | _8__program | _8__year | _8__from | _8__live | _8__games | _8__pos | _8__era | _8__game__date | _8__game__opp | _8__game__home | _8__game__score | _9__value | _9__id | _9__name | _9__program | _9__year | _9__from | _9__live | _9__games | _9__pos | _9__era | _9__game__date | _9__game__opp | _9__game__home | _9__game__score | _10__value | _10__id | _10__name | _10__program | _10__year | _10__from | _10__live | _10__games | _10__pos | _10__era | _10__game__date | _10__game__opp | _10__game__home | _10__game__score | _11__value | _11__id | _11__name | _11__program | _11__year | _11__from | _11__live | _11__games | _11__pos | _11__era | _11__game__date | _11__game__opp | _11__game__home | _11__game__score | _12__value | _12__id | _12__name | _12__program | _12__year | _12__from | _12__live | _12__games | _12__pos | _12__era | _12__game__date | _12__game__opp | _12__game__home | _12__game__score | _13__value | _13__id | _13__name | _13__program | _13__year | _13__from | _13__live | _13__games | _13__pos | _13__era | _13__game__date | _13__game__opp | _13__game__home | _13__game__score | _14__value | _14__id | _14__name | _14__program | _14__year | _14__from | _14__live | _14__games | _14__pos | _14__era | _14__game__date | _14__game__opp | _14__game__home | _14__game__score | _15__value | _15__id | _15__name | _15__program | _15__year | _15__from | _15__live | _15__games | _15__pos | _15__era | _15__game__date | _15__game__opp | _15__game__home | _15__game__score | _16__value | _16__id | _16__name | _16__program | _16__year | _16__from | _16__live | _16__games | _16__pos | _16__era | _16__game__date | _16__game__opp | _16__game__home | _16__game__score | _17__value | _17__id | _17__name | _17__program | _17__year | _17__from | _17__live | _17__games | _17__pos | _17__era | _17__game__date | _17__game__opp | _17__game__home | _17__game__score | _18__value | _18__id | _18__name | _18__program | _18__year | _18__from | _18__live | _18__games | _18__pos | _18__era | _18__game__date | _18__game__opp | _18__game__home | _18__game__score | _19__value | _19__id | _19__name | _19__program | _19__year | _19__from | _19__live | _19__games | _19__pos | _19__era | _19__game__date | _19__game__opp | _19__game__home | _19__game__score | _20__value | _20__id | _20__name | _20__program | _20__year | _20__from | _20__live | _20__games | _20__pos | _20__era | _20__game__date | _20__game__opp | _20__game__home | _20__game__score | _21__value | _21__id | _21__name | _21__program | _21__year | _21__from | _21__live | _21__games | _21__pos | _21__era | _21__game__date | _21__game__opp | _21__game__home | _21__game__score | _22__value | _22__id | _22__name | _22__program | _22__year | _22__from | _22__live | _22__games | _22__pos | _22__era | _22__game__date | _22__game__opp | _22__game__home | _22__game__score | _23__value | _23__id | _23__name | _23__program | _23__year | _23__from | _23__live | _23__games | _23__pos | _23__era | _23__game__date | _23__game__opp | _23__game__home | _23__game__score | _24__value | _24__id | _24__name | _24__program | _24__year | _24__from | _24__live | _24__games | _24__pos | _24__era | _24__game__date | _24__game__opp | _24__game__home | _24__game__score
+1 | [{"State":14},{"Game":10}] | 10.0 | 10884154 | Michael Perez | 4065 | 2024 | 2024 | 0 | 1 | DT | 0.0 | 20014 | 4185 | 0 | [25,26] | 10.0 | 10171803 | Terrell Averill | 4045 | 2024 | 2024 | 0 | 1 | EDGE | 0.0 | 20042 | 4172 | 1 | [33,12] | 9.5 | 9755214 | Daniel Gualtieri Jr. | 4078 | 2020 | 2020 | 0 | 1 | DT | 0.0 | 18558 | 4300 | 1 | [34,22] | 8.0 | 8754964 | Braeden Stonerock | 4188 | 2015 | 2015 | 0 | 1 | QB | 0.0 | 16724 | 4042 | 0 | [22,7] | 8.0 | 9044105 | David Gregory | 4156 | 2017 | 2017 | 0 | 1 | QB | 0.0 | 17438 | 4122 | 1 | [35,7] | 8.0 | 9174460 | Max Kennedy | 4078 | 2020 | 2020 | 0 | 1 | QB | 0.0 | 18509 | 4212 | 0 | [28,10] | 8.0 | 10275150 | Brett Johnson | 4110 | 2023 | 2023 | 0 | 1 | RB | 0.0 | 19650 | 4140 | 0 | [20,28] | 7.0 | 8167887 | Oscar Dedeaux | 4039 | 2014 | 2014 | 0 | 1 | DT | 0.0 | 16339 | 4315 | 0 | [31,7] | 7.0 | 9755214 | Daniel Gualtieri Jr. | 4078 | 2020 | 2020 | 0 | 1 | DT | 0.0 | 18565 | 4096 | 1 | [29,16] | 7.0 | 9484516 | Masyn Bodenbach | 4216 | 2021 | 2021 | 0 | 1 | TE | 0.0 | 18929 | 4250 | 0 | [27,21] | 7.0 | 10910855 | Romeo Hirschey | 4183 | 2025 | 2025 | 0 | 1 | DT | 0.0 | 20378 | 4080 | 1 | [36,21] | 6.5 | 8657888 | Kory Bruno | 4086 | 2018 | 2018 | 0 | 1 | DT | 0.0 | 17767 | 4119 | 0 | [9,12] | 6.5 | 9333842 | Trey Tait | 4312 | 2018 | 2018 | 0 | 1 | DT | 0.0 | 17802 | 4283 | 1 | [27,8] | 6.5 | 9207687 | Benjamin Colburn | 4098 | 2020 | 2020 | 0 | 1 | EDGE | 0.0 | 18551 | 4117 | 1 | [27,22] | 6.5 | 9750291 | Tristian Basnight | 4309 | 2022 | 2022 | 0 | 1 | WR | 0.0 | 19244 | 4071 | 0 | [31,27] | 6.5 | 10472827 | Andrew Boyd | 4349 | 2024 | 2024 | 0 | 1 | QB | 0.0 | 19972 | 4291 | 0 | [20,24] | 6.0 | 7706783 | Jacob Nilsen | 4144 | 2014 | 2014 | 0 | 1 | WR | 0.0 | 16339 | 4142 | 1 | [24,27] | 6.0 | 8022601 | Zachary Blankenship Jr. | 4105 | 2014 | 2014 | 0 | 1 | EDGE | 0.0 | 16353 | 4123 | 0 | [29,18] | 6.0 | 8218940 | Cody Lewis | 4041 | 2015 | 2015 | 0 | 1 | EDGE | 0.0 | 16710 | 4042 | 0 | [8,23] | 6.0 | 8727981 | Andrew O'Keefe II | 4280 | 2016 | 2016 | 0 | 1 | EDGE | 0.0 | 17081 | 4339 | 0 | [37,13] | 6.0 | 8381576 | Sean Stanley Jr. | 4306 | 2017 | 2017 | 0 | 1 | IOL | 0.0 | 17445 | 4196 | 0 | [50,54] | 6.0 | 8415502 | Jaron Shipp | 4223 | 2017 | 2017 | 0 | 1 | WR | 0.0 | 17452 | 4268 | 0 | [29,25] | 6.0 | 8890944 | Matthew Meisel | 4172 | 2018 | 2018 | 0 | 1 | TE | 0.0 | 17823 | 4087 | 1 | [19,13] | 6.0 | 9688167 | Levi Belo | 4088 | 2019 | 2019 | 0 | 1 | DT | 0.0 | 18180 | 4319 | 1 | [11,17] | 6.0 | 10379864 | Brantley Sammartino | 4092 | 2023 | 2023 | 0 | 1 | IOL | 0.0 | 19601 | 4149 | 0 | [27,19]
+2 | [{"State":35},{"Game":8}] | 11.0 | 8640627 | Brayden Kadlec | 9515 | 2018 | 2018 | 0 | 1 | QB | 0.0 | 17781 | 9475 | 0 | [37,7] | 9.5 | 7920422 | Jacob Roelofs | 9320 | 2014 | 2014 | 0 | 1 | OT | 0.0 | 16311 | 9538 | 0 | [23,15] | 8.5 | 8116798 | Abed Bruneau | 9471 | 2015 | 2015 | 0 | 1 | WR | 0.0 | 16675 | 9263 | 1 | [29,11] | 8.0 | 8070370 | Isiah Barnes | 9780 | 2015 | 2015 | 0 | 1 | QB | 0.0 | 16738 | 9322 | 1 | [17,8] | 8.0 | 9617092 | Justin Dipaolo | 9748 | 2019 | 2019 | 0 | 1 | QB | 0.0 | 18152 | 9819 | 1 | [14,7] | 8.0 | 8925588 | Branden Kohrt | 9849 | 2019 | 2019 | 0 | 1 | QB | 0.0 | 18194 | 9272 | 0 | [35,25] | 8.0 | 10178504 | Patrick Brown Jr. | 9334 | 2024 | 2024 | 0 | 1 | QB | 0.0 | 19951 | 9696 | 0 | [27,30] | 7.5 | 10765656 | Andrew Fisher Jr. | 9252 | 2024 | 2024 | 0 | 1 | EDGE | 0.0 | 19993 | 9281 | 1 | [15,9] | 7.0 | 8058481 | Skyler Canchola | 9221 | 2015 | 2015 | 0 | 1 | OT | 0.0 | 16703 | 9410 | 0 | [36,19] | 7.0 | 9110390 | Vincent Cox | 9672 | 2016 | 2016 | 0 | 1 | DT | 0.0 | 17032 | 9890 | 1 | [27,9] | 7.0 | 8304439 | Justin Oliver | 9482 | 2016 | 2016 | 0 | 1 | TE | 0.0 | 17081 | 9718 | 1 | [32,9] | 7.0 | 8374631 | Ofa Kealoha | 9305 | 2017 | 2017 | 0 | 1 | TE | 0.0 | 17480 | 9197 | 0 | [25,23] | 7.0 | 8724019 | Ashtin Svare | 9474 | 2018 | 2018 | 0 | 1 | WR | 0.0 | 17802 | 9200 | 0 | [13,9] | 7.0 | 9215055 | Daniel Cohen | 9212 | 2019 | 2019 | 0 | 1 | WR | 0.0 | 18173 | 9482 | 0 | [28,20] | 7.0 | 9935243 | Tyler Kovach | 9658 | 2020 | 2020 | 0 | 1 | WR | 0.0 | 18537 | 9494 | 1 | [25,20] | 7.0 | 9607475 | Edgerrin Hebert | 9269 | 2021 | 2021 | 0 | 1 | EDGE | 0.0 | 18922 | 9454 | 0 | [24,9] | 7.0 | 10242510 | Ramell Jones | 9571 | 2023 | 2023 | 0 | 1 | WR | 0.0 | 19587 | 9602 | 1 | [34,24] | 7.0 | 10074587 | Trevon Hickson | 9638 | 2023 | 2023 | 0 | 1 | RB | 0.0 | 19650 | 9226 | 0 | [24,21] | 7.0 | 10840063 | Khalil Thornhill II | 9310 | 2024 | 2024 | 0 | 1 | EDGE | 0.0 | 20000 | 9486 | 1 | [17,12] | 7.0 | 10428420 | Cameron Patrick | 9652 | 2025 | 2025 | 0 | 1 | EDGE | 0.0 | 20322 | 9478 | 0 | [9,0] | 6.5 | 7678351 | Keegan Watters | 9471 | 2014 | 2014 | 0 | 1 | EDGE | 0.0 | 16318 | 9860 | 1 | [28,11] | 6.5 | 7913042 | Piotr Smith II | 9641 | 2015 | 2015 | 0 | 1 | QB | 0.0 | 16682 | 9361 | 1 | [23,21] | 6.5 | 8334734 | John Jenkins | 9482 | 2015 | 2015 | 0 | 1 | WR | 0.0 | 16696 | 9665 | 0 | [22,12] | 6.5 | 8252226 | Theodore Wahl | 9834 | 2015 | 2015 | 0 | 1 | OT | 0.0 | 16717 | 9677 | 1 | [28,23] | 6.5 | 7884689 | Evan Shoaf | 9196 | 2015 | 2015 | 0 | 1 | EDGE | 0.0 | 16731 | 9719 | 0 | [27,9]
+3 | [{"Conference":["FBS","Independent"]},{"Game":2}] | 240.704711914063 | 5945745 | Kavan Charles | 68 | 2008 | 2008 | 0 | 1 | RB | 0.0 | 14177 | 92 | 0 | [78,75] | 231.249984741211 | 2445688 | Eric Phillips | 52 | 1996 | 1996 | 0 | 1 | RB | 0.0 | 9788 | 119 | 1 | [35,24] | 229.205718994141 | 5952497 | Angel Wolber | 8 | 2012 | 2012 | 0 | 1 | QB | 0.0 | 15584 | 92 | 1 | [49,35] | 228.368347167969 | 2401757 | Reginald Brown | 79 | 1996 | 1996 | 0 | 1 | RB | 0.0 | 9816 | 77 | 1 | [41,13] | 223.583389282227 | 4991892 | Dany Davis | 68 | 2006 | 2006 | 0 | 1 | RB | 0.0 | 13421 | 191 | 1 | [23,44] | 218.007019042969 | 7621601 | Justin Howard | 16 | 2019 | 2019 | 0 | 1 | RB | 0.0 | 18230 | 123 | 1 | [35,19] | 216.146850585938 | 1981580 | Preston Williams | 7 | 1996 | 1996 | 0 | 1 | RB | 0.0 | 9760 | 77 | 0 | [55,15] | 214.36149597168 | 2445688 | Eric Phillips | 52 | 1996 | 1996 | 0 | 1 | RB | 0.0 | 9739 | 73 | 1 | [55,45] | 212.408889770508 | 5945745 | Kavan Charles | 68 | 2008 | 2008 | 0 | 1 | RB | 0.0 | 14121 | 80 | 1 | [52,10] | 208.198394775391 | 7621601 | Justin Howard | 16 | 2017 | 2017 | 0 | 1 | RB | 0.0 | 17495 | 123 | 1 | [44,49] |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 
+4 | [{"Conference":["FBS","Big 12"]},{"Season":7}] | 199.0 | 8027847 | Tyren McNeil | 104 | 2021 | 2021 | 0 | 14 | LB | 241.31433 |  |  |  |  | 198.0 | 8440673 | Matthews Celestine Jr. | 107 | 2020 | 2020 | 0 | 13 | S | 288.48697 |  |  |  |  | 195.0 | 5954503 | Leopold Franklin | 70 | 2010 | 2010 | 0 | 13 | LB | 244.42105 |  |  |  |  | 186.0 | 4373284 | Matthew Bell | 47 | 2006 | 2006 | 0 | 13 | LB | 241.4979 |  |  |  |  | 173.0 | 2592057 | Carlton Stewart | 110 | 1996 | 1996 | 0 | 13 | LB | 217.28793 |  |  |  |  | 171.0 | 2272769 | John Roberson Jr. | 46 | 1997 | 1997 | 0 | 11 | LB | 254.44286 |  |  |  |  | 164.0 | 6930811 | Bryce Walker | 11 | 2015 | 2015 | 0 | 12 | S | 261.99808 |  |  |  |  | 163.0 | 5159709 | Darryll Jackson | 110 | 2006 | 2006 | 0 | 12 | LB | 229.27151 |  |  |  |  | 163.0 | 5496205 | Elton Scott | 46 | 2008 | 2008 | 0 | 12 | S | 258.91382 |  |  |  |  | 163.0 | 7166625 | Ulysses Brown | 107 | 2016 | 2016 | 0 | 11 | LB | 247.65094 |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 
+5 | [{"Conference":["JUCO","SWJCFC"]},{"Game":3}] | 6.0 | 7418778 | Dillon Payne | 788 | 2018 | 2018 | 0 | 1 | RB | 0.0 | 17810 | 789 | 1 | [61,46] | 5.0 | 3969236 | Anthony Collins | 786 | 2001 | 2001 | 0 | 1 | RB | 0.0 | 11608 | 795 | 0 | [48,7] | 5.0 | 5380501 | Chad McGregor | 789 | 2007 | 2007 | 0 | 1 | RB | 0.0 | 13771 | 797 | 0 | [51,38] | 5.0 | 6350675 | Logan Daniels | 790 | 2010 | 2010 | 0 | 1 | RB | 0.0 | 14856 | 791 | 1 | [56,43] | 5.0 | 6181052 | Tyrin Isom II | 791 | 2011 | 2011 | 0 | 1 | QB | 0.0 | 15290 | 792 | 1 | [71,34] | 5.0 | 7107407 | Jd Lebeck | 790 | 2014 | 2014 | 0 | 1 | QB | 0.0 | 16354 | 786 | 1 | [45,42] | 5.0 | 7439280 | Trevaun Cofield | 789 | 2015 | 2015 | 0 | 1 | RB | 0.0 | 16732 | 787 | 0 | [50,37] | 4.0 | 2716733 | MJ Williams | 786 | 1996 | 1996 | 0 | 1 | RB | 0.0 | 9753 | 788 | 1 | [32,20] | 4.0 | 3525287 | Curtis Thurman | 789 | 1998 | 1998 | 0 | 1 | RB | 0.0 | 10474 | 772 | 0 | [38,19] | 4.0 | 3688657 | Asa Alexander | 786 | 2000 | 2000 | 0 | 1 | QB | 0.0 | 11195 | 783 | 1 | [63,15] |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | 
+
+=== N16 bowls and playoffs
+
+>>> panels 12 %bowl%
+--- panel C12.appearances
+# Panel C12.appearances
+
+## Bowl and playoff appearances by program (game log) (C12.appearances, table)
+not in this book: needs the game log
+--- panel C12.bowls
+# Panel C12.bowls
+
+## FBS bowl and playoff games each season (game log) (C12.bowls, line)
+not in this book: needs the game log
+--- panel G26.all_pro
+# Panel G26.all_pro
+
+## All-Pro and Pro Bowl counts by position (G26.all_pro, bars)
+--- panel G4.champions
+# Panel G4.champions
+
+## Super Bowl champions, the world against real (G4.champions, table)
+--- panel G5.postseason
+# Panel G5.postseason
+
+## Bowls, playoffs and title games each season (G5.postseason, table)
+not in this book: needs the game log
+--- panel N19.pro_bowls_wins
+# Panel N19.pro_bowls_wins
+
+## Pro Bowl picks by club against wins (N19.pro_bowls_wins, table)
+--- panel N2.champions
+# Panel N2.champions
+
+## Super Bowl champions by year (N2.champions, table)
+--- panel P12.spring
+# Panel P12.spring
+
+## Spring breakouts, fizzles and bowl practice by year (P12.spring, line)
+
+>>> panels 12 %record%
+--- panel C22.records
+# Panel C22.records
+
+## School single-season records (C22.records, table)
+--- panel C35.by_month
+# Panel C35.by_month
+
+## Visits by month (seniors on record) (C35.by_month, bars)
+--- panel G20.books
+# Panel G20.books
+
+## Record books: the top of each book against the real record (G20.books, table)
+6567 record books: 317 by division, 3804 by conference, 2397 by state.
+--- panel G21.by_year
+# Panel G21.by_year
+
+## Records broken each year (G21.by_year, line)
+--- panel G21.list
+# Panel G21.list
+
+## Every record broken (G21.list, table)
+--- panel G25.leaders
+# Panel G25.leaders
+
+## NFL season leaders from the pros' records (G25.leaders, table)
+The NFL passing leader averages 5075 yards (real 4963) and the sack leader 22...
+--- panel G26.records
+# Panel G26.records
+
+## The NFL record book and records broken (G26.records, table)
+--- panel G27.state_books
+# Panel G27.state_books
+
+## State record books (G27.state_books, table)
+--- panel G6.series
+# Panel G6.series
+
+## The 78 rivalries: the world's record against real (G6.series, table)
+--- panel G7.records
+# Panel G7.records
+
+## Season records a year (G7.records, line)
+--- panel N15.clubs
+# Panel N15.clubs
+
+## Team mood by club, with last season's record (N15.clubs, table)
+no data: no such table: log_people
+--- panel N2.standings
+# Panel N2.standings
+
+## Every NFL team-season: record, coach and how far it went (N2.standings, table)
+SQL error: no such column: g.home in SELECT s.year, COALESCE((SELECT CASE WHE...
+
+>>> panels 8 %conference title%
+--- panel C6.most_15y
+# Panel C6.most_15y
+
+## Most conference titles by one school in 15 years (C6.most_15y, line)
+--- panel C6.title_games
+# Panel C6.title_games
+
+## Conference title games by conference (game log) (C6.title_games, table)
+not in this book: needs the game log
+
+>>> panels 8 %dynast%
+
+>>> panels 8 %hall of fame%
+--- panel G23.classes
+# Panel G23.classes
+
+## College Football Hall of Fame classes (G23.classes, table)
+338 inductees over 19 classes (17.8 a class; real NFF classes run about 15-25...
+--- panel G23.mix
+# Panel G23.mix
+
+## Hall of Fame mix by division (G23.mix, bars)
+--- panel G26.hall
+# Panel G26.hall
+
+## Pro Football Hall of Fame: classes and position mix (G26.hall, bars)
+--- panel G26.hall_list
+# Panel G26.hall_list
+
+## Hall of Fame inductees and candidates (G26.hall_list, table)
+--- panel S28.hall
+# Panel S28.hall
+
+## Coaches in the Hall of Fame (S28.hall, table)
+######## END ROUND 2
