@@ -1,0 +1,588 @@
+######## ROUND 3 23:05
+
+=== R01 NFL records broken, every one
+
+>>> select _0 y,_1 what,_2 who,round(_3,0) v from nfl_book__broken order by _1,_0
+y | what | who | v
+1993 | career passing touchdowns | Thomas Elwood Jr. | 360.0
+1994 | career passing touchdowns | Thomas Elwood Jr. | 411.0
+1995 | career passing touchdowns | Thomas Elwood Jr. | 444.0
+1996 | career passing touchdowns | Thomas Elwood Jr. | 488.0
+2001 | career passing touchdowns | Michael Davis | 511.0
+2002 | career passing touchdowns | Michael Davis | 545.0
+1995 | career passing yards | Thomas Elwood Jr. | 50157.0
+1996 | career passing yards | Thomas Elwood Jr. | 55293.0
+2001 | career passing yards | Michael Davis | 57472.0
+2002 | career passing yards | Michael Davis | 61555.0
+1991 | career receiving touchdowns | Oscar Parker | 101.0
+1992 | career receiving touchdowns | Oscar Parker | 112.0
+1996 | career receiving touchdowns | Willie Oliver II | 119.0
+1997 | career receiving touchdowns | Willie Oliver II | 130.0
+1998 | career receiving touchdowns | Willie Oliver II | 140.0
+1998 | career receiving touchdowns | Bobby Linzy | 146.0
+1999 | career receiving touchdowns | Bobby Linzy | 170.0
+2000 | career receiving touchdowns | Bobby Linzy | 187.0
+2001 | career receiving touchdowns | Bobby Linzy | 188.0
+1994 | career receiving yards | Willie Hayden | 12476.0
+1996 | career receiving yards | Willie Oliver II | 13069.0
+1997 | career receiving yards | Willie Oliver II | 14273.0
+1998 | career receiving yards | Willie Oliver II | 15694.0
+1998 | career receiving yards | Bobby Linzy | 16366.0
+1999 | career receiving yards | Bobby Linzy | 18643.0
+2000 | career receiving yards | Bobby Linzy | 20694.0
+2001 | career receiving yards | Bobby Linzy | 21178.0
+1993 | career receptions | Willie Hayden | 668.0
+1993 | career receptions | William Branyon | 670.0
+1994 | career receptions | Willie Hayden | 718.0
+1996 | career receptions | Willie Oliver II | 730.0
+1996 | career receptions | Brian Hunsaker | 747.0
+1997 | career receptions | Willie Oliver II | 817.0
+1997 | career receptions | Bobby Linzy | 824.0
+1998 | career receptions | Willie Oliver II | 910.0
+1998 | career receptions | Bobby Linzy | 961.0
+1999 | career receptions | Bobby Linzy | 1088.0
+2000 | career receptions | Bobby Linzy | 1206.0
+2001 | career receptions | Bobby Linzy | 1248.0
+2012 | career receptions | Thomas Larson | 1343.0
+2013 | career receptions | Thomas Larson | 1425.0
+2014 | career receptions | Thomas Larson | 1502.0
+2003 | career rushing yards | Eldrick Trueblood Jr. | 12317.0
+2004 | career rushing yards | Christopher Duran | 12969.0
+2005 | career rushing yards | Christopher Duran | 14177.0
+2006 | career rushing yards | Christopher Duran | 15283.0
+2007 | career rushing yards | Christopher Duran | 16116.0
+2010 | career rushing yards | Clinton Murphy | 16285.0
+1985 | single-season field goals | James Huff | 39.0
+1987 | single-season field goals | James Huff | 50.0
+1984 | single-season passing touchdowns | NJ Weymouth | 41.0
+1985 | single-season passing touchdowns | Thomas Elwood Jr. | 44.0
+1986 | single-season passing touchdowns | Bobbie Johnson | 53.0
+1986 | single-season passing touchdowns | Thomas Elwood Jr. | 60.0
+1985 | single-season passing yards | Thomas Elwood Jr. | 5331.0
+1986 | single-season passing yards | Thomas Elwood Jr. | 5453.0
+1991 | single-season passing yards | Michael Davis | 5605.0
+2000 | single-season passing yards | Jeffery Maniscalco | 5910.0
+2017 | single-season passing yards | Christopher Brock | 5910.0
+2021 | single-season passing yards | Jacob Allen | 6260.0
+1985 | single-season receiving touchdowns | James Watson | 18.0
+1986 | single-season receiving touchdowns | Oscar Parker | 25.0
+1986 | single-season receiving touchdowns | Johnnie Cockrell | 26.0
+1991 | single-season receiving touchdowns | Bobby Linzy | 29.0
+1985 | single-season receiving yards | James Watson | 1788.0
+1986 | single-season receiving yards | Louis Mathis | 1851.0
+1986 | single-season receiving yards | Johnnie Cockrell | 2470.0
+1991 | single-season receiving yards | Bobby Linzy | 2510.0
+1992 | single-season receiving yards | Bobby Linzy | 2574.0
+1985 | single-season receptions | James Watson | 104.0
+1985 | single-season receptions | Jerome Lewis | 115.0
+1986 | single-season receptions | Johnnie Cockrell | 134.0
+1991 | single-season receptions | Bobby Linzy | 141.0
+1997 | single-season receptions | Bobby Linzy | 155.0
+1985 | single-season rushing yards | Jeffery Carmouche Jr. | 2084.0
+1991 | single-season rushing yards | Jason Duffy | 2180.0
+1984 | single-season sacks | Marty Willie | 21.0
+1984 | single-season sacks | Brian McGowan | 30.0
+1987 | single-season sacks | Patricia Bright | 56.0
+
+=== R02 tables that hold pro seasons
+
+>>> select tbl, rows, substr(cols,1,900) c from catalog where tbl glob '*pro*seasons*' or tbl glob 'alumni*' or tbl glob '*retired*' or tbl glob 'stats__careers*' or tbl glob 'stats__*lines*'
+tbl | rows | c
+alumni | 27954 | ["_row","x_potential","name","ethnicity","home_state","high_school","colleges","stars","camp_stars","year","position","overall","potential","juco","left_football","class_of","born","visibility","steered","background_summary","notes","gpa_at_signing","player__id","player__position","player__age","player__attributes","player__ceilings","player__original_potential","player__bloom","player__longevity","player__injury_proneness","player__wear","player__personality__work_ethic","player__personality__coachability","player__personality__competitiveness","player__personality__love_of_game","player__personality__traits__ambition","player__personality__traits__loyalty","player__personality__traits__greed","player__personality__traits__temper","player__personality__traits__ego","player__personality__traits__leadership","player__personality__traits__professionalism","player__personality__traits__adap
+alumni__college_staff | 126273 | ["_row","_parent","_i","_0","_1","_2","_3"]
+alumni__player__craft__items | 160224 | ["_row","_parent","_i","code","sev","prac","was","wk"]
+alumni__player__history | 299898 | ["_row","_parent","_i","age","level","position","playing_time","overall_start","overall","potential","performance","level_rating","level_rating_end","coaching","events","games_missed","adjustment","results","spring_gain","spring_open","team","depth"]
+alumni__player__position_history | 29203 | ["_row","_parent","_i","_0","_1"]
+alumni__pro__grudges | 3996 | ["_row","_parent","_i","_0","_1"]
+alumni__pro__other | 3390 | ["_row","_parent","_i","year","league","team","games","starts","cmp","att","pass_yds","pass_td","int","rush","rush_yds","rush_td","rec","rec_yds","rec_td","tackles","sacks","ints","fg","fg_att","pay"]
+alumni__pro__seasons | 73562 | ["_row","_parent","_i","year","team","games","starts","snaps","opp","ps_weeks","ir_weeks","full_pay_weeks","pay","pro_bowl","all_pro","elevations","stats__games","stats__snaps_off","stats__snaps_def","stats__snaps_st","stats__att","stats__cmp","stats__pass_yds","stats__pass_td","stats__int","stats__sacked","stats__sack_yds","stats__dropbacks","stats__pressured","stats__air_yds_att","stats__ttt","stats__pass_epa","stats__pass_success","stats__x_cmp","stats__big_time","stats__turnover_worthy","stats__pa_att","stats__pa_yds","stats__blitz_att","stats__blitz_yds","stats__deep_att","stats__deep_cmp","stats__throw_aways","stats__rush","stats__rush_yds","stats__rush_td","stats__rush_long","stats__ybc","stats__yaco","stats__forced_missed","stats__explosive_runs","stats__stuffs","stats__rush_success","stats__rush_first","stats__rush_epa","stats__scrambles","stats__scramble_yds","stats__scramble_e
+people__pro__seasons | 17129 | ["_row","_parent","_i","year","team","games","starts","snaps","opp","ps_weeks","ir_weeks","full_pay_weeks","pay","pro_bowl","all_pro","elevations","stats__games","stats__snaps_off","stats__snaps_def","stats__snaps_st","stats__att","stats__cmp","stats__pass_yds","stats__pass_td","stats__int","stats__sacked","stats__sack_yds","stats__dropbacks","stats__pressured","stats__air_yds_att","stats__ttt","stats__pass_epa","stats__pass_success","stats__x_cmp","stats__big_time","stats__turnover_worthy","stats__pa_att","stats__pa_yds","stats__blitz_att","stats__blitz_yds","stats__deep_att","stats__deep_cmp","stats__throw_aways","stats__rush","stats__rush_yds","stats__rush_td","stats__rush_long","stats__ybc","stats__yaco","stats__forced_missed","stats__explosive_runs","stats__stuffs","stats__rush_success","stats__rush_first","stats__rush_epa","stats__scrambles","stats__scramble_yds","stats__scramble_e
+programs__seasons | 25946 | ["_row","_parent","_i","year","wins","losses","conference_title","national_title","coach","strength","totals__games","totals__points_for","totals__points_against","totals__plays","totals__yards","totals__pass_yards","totals__rush_yards","totals__yards_allowed","totals__att","totals__cmp","totals__carries","totals__turnovers","totals__takeaways","totals__sacks","totals__sacks_allowed","totals__epa","totals__epa_allowed","totals__plays_allowed","conference","division","points","share","conference_won"]
+real_retired_numbers_policy | 61 | ["_row","team","level","policy","count_retired_numbers_approx","ring_of_honor_since","notes","source"]
+
+=== R03 every stats table
+
+>>> select tbl, rows, substr(cols,1,300) c from catalog where tbl glob 'stats__*'
+tbl | rows | c
+stats__books | 6567 | ["_row","_key","_0__value","_0__id","_0__name","_0__program","_0__year","_0__from","_0__live","_0__games","_0__pos","_0__era","_0__game__date","_0__game__opp","_0__game__home","_0__game__score","_1__value","_1__id","_1__name","_1__program","_1__year","_1__from","_1__live","_1__games","_1__pos","_1__
+stats__broken | 1766 | ["_row","_0","_1","_2__Season","_3","_4","_2__Career"]
+stats__buzz | 37885 | ["_row","year","coach","program","offense","pct","gain","why"]
+stats__by_player | 662147 | ["_row","_key","_0","_1","_2","_3","_4","_5","_6"]
+stats__ended | 2773 | ["_row","_0","_1","_2","_3","_4","_5","_6"]
+stats__hall | 338 | ["_row","year","name","coach","division","programs","why","who"]
+stats__honors | 42056 | ["_row","_key","name","pos","all_conference","inducted"]
+stats__honors__all_america | 3750 | ["_row","_parent","_i","_0","_1"]
+stats__honors__awards | 261 | ["_row","_parent","_i","_0","_1"]
+stats__hs_streak | 14078 | ["_row","_0","_1"]
+stats__norms | 2100 | ["_row","_0","_1"]
+stats__seasons | 1830877 | ["_row","id","year","division","pos","program","games","footprint","sos","s"]
+stats__streak_from | 35898 | ["_row","_key","_0","_1","_2"]
+stats__streaks | 35898 | ["_row","_key","_0","_1","_2"]
+stats__win_streak | 1181 | ["_row","_0","_1"]
+stats__year_index | 29 | ["_row","_0","_1"]
+
+=== R04 college book keys by scope, FBS season marks
+
+>>> select _key, _0__value v, _0__name who, _0__year y, _0__games g, _1__value v2, _1__year y2, _2__value v3, _2__year y3 from stats__books where _key like '%Season%' and (_key like '%"Division":"FBS"%' or _key like '%National%' or _key like '%"Division":["FBS%') limit 60
+_key | v | who | y | g | v2 | y2 | v3 | y3
+[{"Conference":["JUCO","SCFA National Central"]},{"RateSeason":4}] | 100.0 | Raymond Lubinski | 1997 | 9 | 100.0 | 2007 | 100.0 | 2019
+[{"Conference":["JUCO","SCFA National Southern"]},{"Season":0}] | 3985.75268554688 | Tyler Kee | 2013 | 9 | 3844.83276367188 | 2005 | 3718.81372070313 | 2014
+[{"Conference":["JUCO","SCFA National Central"]},{"Season":8}] | 19.0 | Colin Linton | 2014 | 9 | 18.5 | 2000 | 14.5 | 2005
+[{"Conference":["JUCO","SCFA National Northern"]},{"Season":10}] | 25.5 | Nathan Essington | 2006 | 9 | 19.0 | 2003 | 17.0 | 2003
+[{"Conference":["JUCO","SCFA National Central"]},{"Season":11}] | 15.0 | Mark Morrison | 2001 | 9 | 15.0 | 2004 | 15.0 | 2024
+[{"Conference":["JUCO","SCFA National Southern"]},{"RateSeason":1}] | 71.9858156028369 | Matthew Choy | 2008 | 9 | 70.9821428571429 | 2014 | 69.9421965317919 | 2000
+[{"Conference":["JUCO","SCFA National Northern"]},{"Season":0}] | 4089.55419921875 | Mark Sargent | 1997 | 9 | 3493.47729492188 | 2012 | 3366.48266601563 | 2007
+[{"Conference":["JUCO","SCFA National Northern"]},{"Season":12}] | 2.0 | Nicholas Walsh | 2007 | 9 | 2.0 | 2009 | 2.0 | 2010
+[{"Conference":["JUCO","SCFA National Southern"]},{"Season":2}] | 1514.68737792969 | Travis Lewis | 2017 | 9 | 1505.05834960938 | 2011 | 1501.58142089844 | 2005
+[{"Division":"FBS"},{"Season":10}] | 53.5 | Christopher Garlington | 2006 | 13 | 47.5 | 2008 | 42.0 | 2017
+[{"Conference":["JUCO","SCFA National Northern"]},{"RateSeason":4}] | 100.0 | Shannon Collette Jr. | 2007 | 7 | 100.0 | 2007 | 100.0 | 2009
+[{"Division":"FBS"},{"Season":1}] | 66.0 | Dylan Shoemaker | 2013 | 14 | 62.0 | 2024 | 61.0 | 2019
+[{"Conference":["JUCO","SCFA National Northern"]},{"Season":1}] | 40.0 | Cole King | 2007 | 9 | 39.0 | 2009 | 37.0 | 1996
+[{"Conference":["JUCO","SCFA National Central"]},{"Season":0}] | 3620.48095703125 | Justin Alexander | 2023 | 9 | 3516.41845703125 | 2015 | 3489.4208984375 | 2002
+[{"Division":"FBS"},{"Season":3}] | 25.0 | Ronald Wheeler | 2015 | 13 | 24.0 | 2015 | 23.0 | 2000
+[{"Conference":["JUCO","SCFA National Southern"]},{"Season":9}] | 5.0 | Nathaniel Brewer | 2012 | 9 | 5.0 | 2014 | 5.0 | 2023
+[{"Division":"FBS"},{"Season":2}] | 2319.62158203125 | Ernest Wilson | 2011 | 12 | 2307.70654296875 | 2019 | 2270.09985351563 | 2024
+[{"Division":"FBS"},{"Season":9}] | 10.0 | Dontay North | 2018 | 14 | 9.0 | 1999 | 8.0 | 2011
+[{"Conference":["JUCO","SCFA National Southern"]},{"Season":1}] | 44.0 | Adam Raleigh | 2005 | 9 | 44.0 | 2013 | 41.0 | 2014
+[{"Division":"FBS"},{"RateSeason":4}] | 100.0 | Gregory Hendrix | 1996 | 12 | 100.0 | 1997 | 100.0 | 1998
+[{"Conference":["JUCO","SCFA National Northern"]},{"Season":7}] | 147.0 | Timothy Fonoti | 2006 | 9 | 145.0 | 2010 | 144.0 | 2013
+[{"Division":"FBS"},{"Season":6}] | 30.0 | Malachi Ford | 2017 | 14 | 30.0 | 2024 | 28.0 | 2011
+[{"Conference":["JUCO","SCFA National Central"]},{"Season":4}] | 72.0 | Scott Stewart | 1996 | 9 | 70.0 | 2022 | 64.0 | 2005
+[{"Conference":["JUCO","SCFA National Central"]},{"Season":7}] | 148.0 | Michael Rivers | 2013 | 9 | 137.0 | 1997 | 135.0 | 2019
+[{"Division":"FBS"},{"RateSeason":0}] | 246.898003261529 | Jeremy Sailor | 2000 | 12 | 244.243175982981 | 1996 | 237.793332919628 | 2008
+[{"Conference":["JUCO","SCFA National Northern"]},{"Season":4}] | 69.0 | Larry Harris | 1996 | 9 | 65.0 | 2013 | 64.0 | 1997
+[{"Conference":["JUCO","SCFA National Central"]},{"Season":3}] | 23.0 | Ja'Colby Sumrall | 2015 | 9 | 20.0 | 2013 | 18.0 | 2007
+[{"Conference":["JUCO","SCFA National Central"]},{"Season":2}] | 1851.81884765625 | Ja'Colby Sumrall | 2015 | 9 | 1540.14685058594 | 2002 | 1491.65112304688 | 2023
+[{"Conference":["JUCO","SCFA National Southern"]},{"Season":6}] | 14.0 | Isaiah Leroy | 2024 | 11 | 13.0 | 2005 | 13.0 | 2014
+[{"Conference":["JUCO","SCFA National Southern"]},{"Season":4}] | 73.0 | Michael McGregor | 2005 | 9 | 61.0 | 2000 | 56.0 | 2005
+[{"Division":"FBS"},{"Season":8}] | 32.0 | Ryan Stewart | 2008 | 12 | 29.0 | 2006 | 29.0 | 2022
+[{"Conference":["JUCO","SCFA National Southern"]},{"Season":12}] | 2.0 | Kenrick Nixon | 2002 | 9 | 2.0 | 2012 | 2.0 | 2017
+[{"Division":"FBS"},{"Season":0}] | 5644.04345703125 | Kyle Crabtree Jr. | 2018 | 14 | 5243.5224609375 | 2024 | 5237.85791015625 | 2011
+[{"Conference":["JUCO","SCFA National Southern"]},{"RateSeason":4}] | 100.0 | Jed Seferian | 1996 | 9 | 100.0 | 2003 | 100.0 | 2024
+[{"Conference":["JUCO","SCFA National Central"]},{"RateSeason":3}] | 28.8302307128906 | Wade Walker | 2016 | 6 | 26.943219353171 | 2007 | 25.2771498736213 | 2009
+[{"Conference":["JUCO","SCFA National Central"]},{"RateSeason":0}] | 205.767996547285 | Charles Mayfield | 2017 | 9 | 201.624925153969 | 2008 | 201.018240106301 | 2019
+[{"Division":"FBS"},{"RateSeason":3}] | 28.7460734049479 | Shawn Williams | 2001 | 12 | 28.6424560546875 | 1998 | 27.8796251085069 | 1996
+[{"Conference":["JUCO","SCFA National Northern"]},{"Season":3}] | 23.0 | Jorge Combs | 2010 | 9 | 16.0 | 1998 | 16.0 | 2009
+[{"Conference":["JUCO","SCFA National Central"]},{"Season":1}] | 42.0 | Adam Snider | 2008 | 9 | 42.0 | 2017 | 35.0 | 2023
+[{"Conference":["JUCO","SCFA National Northern"]},{"RateSeason":3}] | 27.7272683848505 | Trenton Tigner | 2024 | 9 | 27.5496967022236 | 2021 | 26.9417724609375 | 2022
+[{"Conference":["JUCO","SCFA National Southern"]},{"Season":3}] | 25.0 | Rynell McFarlin | 2005 | 9 | 21.0 | 2015 | 19.0 | 2005
+[{"Division":"FBS"},{"Season":5}] | 2703.84765625 | Isaac Fifita | 2011 | 13 | 2471.97314453125 | 2011 | 2369.25390625 | 2017
+[{"Conference":["JUCO","SCFA National Northern"]},{"Season":6}] | 23.0 | Larry Harris | 1996 | 9 | 15.0 | 2012 | 14.0 | 2007
+[{"Division":"FBS"},{"Season":12}] | 6.0 | Caleb Smith Jr. | 2012 | 13 | 4.0 | 1999 | 4.0 | 2001
+[{"Conference":["JUCO","SCFA National Northern"]},{"Season":5}] | 1415.69665527344 | Larry Harris | 1996 | 9 | 1400.58142089844 | 1997 | 1319.28552246094 | 2021
+[{"Division":"FBS"},{"Season":7}] | 233.0 | Gianni Green | 2015 | 12 | 214.0 | 2023 | 213.0 | 2017
+[{"Conference":["JUCO","SCFA National Northern"]},{"Season":11}] | 16.0 | Dallas Lavelle | 2009 | 9 | 16.0 | 2018 | 15.0 | 1998
+[{"Conference":["JUCO","SCFA National Northern"]},{"Season":2}] | 1485.36389160156 | Rahmel Kimble | 2002 | 9 | 1440.30200195313 | 2007 | 1399.98803710938 | 2000
+[{"Division":"FBS"},{"RateSeason":2}] | 10.1603688207166 | Antonio Thompson | 2012 | 11 | 9.79535008990575 | 2022 | 9.30225308736165 | 2022
+[{"Conference":["JUCO","SCFA National Southern"]},{"Season":7}] | 153.0 | Joshua Britton | 2022 | 9 | 140.0 | 1996 | 135.0 | 2013
+[{"Conference":["JUCO","SCFA National Central"]},{"RateSeason":2}] | 10.0980890447443 | Keaton Satterly | 2022 | 9 | 10.0574196555398 | 2015 | 9.90941162109375 | 2000
+[{"Conference":["JUCO","SCFA National Northern"]},{"RateSeason":1}] | 74.375 | Eric Brackett | 2012 | 9 | 70.4545454545455 | 2003 | 69.2307692307692 | 2019
+[{"Conference":["JUCO","SCFA National Central"]},{"Season":12}] | 2.0 | Justin Morgan III | 2006 | 9 | 2.0 | 2010 | 1.0 | 1996
+[{"Division":"FBS"},{"Season":11}] | 36.0 | Justin Hammann | 2022 | 14 | 33.0 | 2006 | 32.0 | 2014
+[{"Conference":["JUCO","SCFA National Southern"]},{"Season":10}] | 23.5 | Mark Williams | 2002 | 9 | 19.5 | 2019 | 19.0 | 2015
+[{"Conference":["JUCO","SCFA National Southern"]},{"RateSeason":3}] | 26.9083041487069 | Willie Cousins | 2002 | 7 | 26.0666542053223 | 2016 | 24.9847444233141 | 2012
+[{"Conference":["JUCO","SCFA National Southern"]},{"RateSeason":0}] | 209.234382964871 | Matthew Choy | 2008 | 9 | 206.821426269531 | 2020 | 205.575714111328 | 2014
+[{"Division":"FBS"},{"Season":4}] | 155.0 | Tyler Clark | 2012 | 14 | 147.0 | 2024 | 144.0 | 2013
+[{"Conference":["JUCO","SCFA National Northern"]},{"Season":9}] | 5.0 | Corey Blackmon | 2016 | 9 | 5.0 | 2024 | 4.0 | 2002
+[{"Conference":["JUCO","SCFA National Southern"]},{"Season":8}] | 17.5 | Trent Leggett | 2019 | 9 | 13.5 | 2002 | 12.5 | 1998
+
+=== R05 kinds of keys
+
+>>> select substr(_key,1,24) k, count(*) n from stats__books group by k order by n desc limit 60
+k | n
+[{"Conference":["JUCO"," | 496
+[{"Conference":["NAIA"," | 432
+[{"Conference":["FBS","B | 124
+[{"Conference":["FCS","S | 93
+[{"Conference":["FCS","M | 93
+[{"Conference":["FCS","P | 62
+[{"Conference":["FCS","O | 62
+[{"Conference":["FCS","I | 62
+[{"Conference":["FCS","G | 62
+[{"Conference":["FCS","B | 62
+[{"Conference":["FCS","A | 62
+[{"Conference":["FBS","S | 62
+[{"Conference":["FBS","P | 62
+[{"Conference":["FBS","M | 62
+[{"Conference":["FBS","A | 62
+[{"Conference":["D3","SC | 62
+[{"Conference":["D3","NE | 62
+[{"Conference":["D3","Mi | 62
+[{"Conference":["D2","GL | 62
+[{"Conference":["D2","MI | 60
+[{"Conference":["FCS","Y | 31
+[{"Conference":["FCS","W | 31
+[{"Conference":["FCS","U | 31
+[{"Conference":["FCS","N | 31
+[{"Conference":["FCS","C | 31
+[{"Conference":["FBS","W | 31
+[{"Conference":["FBS","I | 31
+[{"Conference":["FBS","C | 31
+[{"Conference":["D3","WI | 31
+[{"Conference":["D3","US | 31
+[{"Conference":["D3","UM | 31
+[{"Conference":["D3","SA | 31
+[{"Conference":["D3","PA | 31
+[{"Conference":["D3","OD | 31
+[{"Conference":["D3","OA | 31
+[{"Conference":["D3","NW | 31
+[{"Conference":["D3","NJ | 31
+[{"Conference":["D3","NC | 31
+[{"Conference":["D3","NA | 31
+[{"Conference":["D3","MW | 31
+[{"Conference":["D3","MI | 31
+[{"Conference":["D3","MA | 31
+[{"Conference":["D3","Li | 31
+[{"Conference":["D3","La | 31
+[{"Conference":["D3","In | 31
+[{"Conference":["D3","HC | 31
+[{"Conference":["D3","Em | 31
+[{"Conference":["D3","Ce | 31
+[{"Conference":["D3","CN | 31
+[{"Conference":["D3","CC | 31
+[{"Conference":["D3","AS | 31
+[{"Conference":["D3","AR | 31
+[{"Conference":["D2","WV | 31
+[{"Conference":["D2","SI | 31
+[{"Conference":["D2","SA | 31
+[{"Conference":["D2","RM | 31
+[{"Conference":["D2","PS | 31
+[{"Conference":["D2","NS | 31
+[{"Conference":["D2","NE | 31
+[{"Conference":["D2","NC | 31
+
+=== R06 when the state high school season records were set (engine years only would be 2014 on)
+
+>>> select _0__year y, count(*) n from stats__books where _key like '%State%' group by y order by y
+y | n
+1996 | 1
+1997 | 1
+1998 | 1
+1999 | 1
+2000 | 4
+2003 | 1
+2004 | 4
+2006 | 2
+2007 | 1
+2008 | 2
+2009 | 2
+2011 | 4
+2012 | 1
+2013 | 1
+2014 | 214
+2015 | 241
+2016 | 189
+2017 | 237
+2018 | 196
+2019 | 186
+2020 | 208
+2021 | 185
+2022 | 193
+2023 | 169
+2024 | 200
+2025 | 184
+
+=== R07 when the college records were set, division and conference books, season marks
+
+>>> select _0__year y, count(*) n, sum(_key like '%"Season"%') season, sum(_key like '%"Game"%') game from stats__books where _key not like '%State%' group by y order by y
+y | n | season | game
+1996 | 359 | 127 | 177
+1997 | 207 | 78 | 101
+1998 | 198 | 74 | 87
+1999 | 157 | 60 | 75
+2000 | 167 | 66 | 63
+2001 | 141 | 44 | 67
+2002 | 146 | 54 | 65
+2003 | 112 | 44 | 54
+2004 | 125 | 43 | 57
+2005 | 137 | 52 | 68
+2006 | 143 | 57 | 60
+2007 | 158 | 74 | 57
+2008 | 147 | 67 | 54
+2009 | 141 | 65 | 54
+2010 | 115 | 45 | 52
+2011 | 144 | 77 | 45
+2012 | 136 | 73 | 38
+2013 | 133 | 56 | 46
+2014 | 120 | 58 | 44
+2015 | 118 | 56 | 42
+2016 | 129 | 52 | 52
+2017 | 117 | 50 | 36
+2018 | 104 | 44 | 41
+2019 | 98 | 43 | 38
+2020 | 77 | 25 | 30
+2021 | 145 | 52 | 56
+2022 | 149 | 63 | 45
+2023 | 98 | 40 | 24
+2024 | 99 | 34 | 26
+2025 | 19 | 0 | 19
+
+=== R08 pro hall by position
+
+>>> select _3 pos, count(*) n from nfl_book__hall group by pos order by n desc
+pos | n
+IOL | 25
+CB | 15
+EDGE | 14
+WR | 13
+OT | 13
+LB | 10
+DT | 10
+S | 7
+QB | 7
+TE | 6
+K | 6
+RB | 5
+P | 2
+
+=== R09 awards by year count and position (college)
+
+>>> select a._1 award, h.pos, count(*) n from stats__honors__awards a join stats__honors h on h._row=a._parent group by 1,2 order by 1,3 desc
+award | pos | n
+Biletnikoff Award | WR | 29
+Butkus Award | LB | 29
+Davey O'Brien Award | QB | 29
+Doak Walker Award | RB | 28
+Doak Walker Award | WR | 1
+Heisman Trophy | QB | 21
+Heisman Trophy | WR | 3
+Heisman Trophy | EDGE | 3
+Heisman Trophy | RB | 2
+Jim Thorpe Award | CB | 18
+Jim Thorpe Award | S | 11
+John Mackey Award | TE | 29
+Lou Groza Award | K | 29
+Outland Trophy | DT | 14
+Outland Trophy | IOL | 10
+Outland Trophy | OT | 5
+
+=== R10 high school hold on the engine years only
+
+>>> with s as (select _parent p, year y, wins*1.0/(wins+losses) w from high_schools__seasons where wins+losses>=7 and year>=2014), pr as (select a.w a,b.w b,b.y-a.y lag from s a join s b on a.p=b.p and b.y-a.y in (1,2,3,5,10)) select lag,count(*) n,round((avg(a*b)-avg(a)*avg(b))/sqrt((avg(a*a)-avg(a)*avg(a))*(avg(b*b)-avg(b)*avg(b))),3) r from pr group by lag
+lag | n | r
+1 | 154582 | 0.392
+2 | 140522 | 0.255
+3 | 126480 | 0.172
+5 | 98362 | 0.139
+10 | 28099 | 0.134
+
+=== R11 high school prestige and enrollment against title count on engine years
+
+>>> with k as (select _parent p, sum(state_title<>0) t from high_schools__seasons where year>=2014 group by _parent) select t, count(*) n, round(avg(h.enrollment)) enroll, round(avg(h.prestige),1) prestige, round(avg(h.private),2) private, round(avg(h.area_money),1) money from k join high_schools h on h._row=k.p group by t order by t
+t | n | enroll | prestige | private | money
+0 | 11494 | 1012.0 | 0.3 | 0.11 | 0.5
+1 | 1790 | 826.0 | 0.3 | 0.17 | 0.5
+2 | 468 | 859.0 | 0.3 | 0.2 | 0.5
+3 | 158 | 1022.0 | 0.4 | 0.28 | 0.5
+4 | 59 | 1419.0 | 0.6 | 0.34 | 0.5
+5 | 31 | 1683.0 | 0.7 | 0.32 | 0.5
+6 | 21 | 1676.0 | 0.9 | 0.43 | 0.6
+7 | 18 | 1906.0 | 1.0 | 0.39 | 0.6
+8 | 11 | 1811.0 | 0.9 | 0.36 | 0.6
+9 | 6 | 2009.0 | 1.0 | 0.17 | 0.6
+10 | 8 | 1868.0 | 1.0 | 0.38 | 0.6
+11 | 9 | 2007.0 | 1.0 | 0.56 | 0.6
+12 | 5 | 1825.0 | 1.0 | 0.2 | 0.5
+
+=== R12 high school classifications per state and schools per class
+
+>>> select state, count(*) n, count(distinct classification) classes from high_schools group by state order by n desc
+state | n | classes
+43 | 1219 | 15
+4 | 1038 | 14
+35 | 716 | 7
+32 | 578 | 7
+38 | 564 | 6
+9 | 557 | 6
+13 | 529 | 8
+22 | 507 | 10
+10 | 464 | 7
+33 | 419 | 8
+0 | 419 | 8
+46 | 356 | 8
+42 | 354 | 9
+49 | 350 | 8
+30 | 339 | 5
+14 | 323 | 6
+25 | 317 | 7
+18 | 316 | 4
+23 | 302 | 7
+21 | 285 | 8
+47 | 281 | 6
+15 | 278 | 7
+24 | 275 | 10
+36 | 262 | 12
+40 | 254 | 9
+2 | 238 | 6
+16 | 230 | 8
+17 | 224 | 6
+20 | 212 | 8
+5 | 203 | 7
+3 | 188 | 7
+6 | 157 | 6
+37 | 153 | 6
+27 | 132 | 7
+48 | 112 | 4
+44 | 106 | 7
+31 | 88 | 7
+12 | 88 | 6
+28 | 79 | 5
+26 | 69 | 5
+34 | 64 | 4
+29 | 64 | 4
+19 | 56 | 6
+41 | 55 | 7
+11 | 50 | 2
+7 | 48 | 3
+39 | 44 | 4
+50 | 38 | 5
+45 | 30 | 3
+8 | 25 | 2
+1 | 23 | 3
+
+=== R13 NFL money by year: average income, costs, profit, value
+
+>>> with y as (select _parent t, year, l from finance__nfl__years), s as (select t, year, (select sum(value) from json_each(l) where key<10) inc, (select sum(value) from json_each(l) where key>=10) cost from y) select year, round(avg(inc)/1e6,1) income, round(avg(cost)/1e6,1) cost, round(avg(inc-cost)/1e6,1) profit, sum(inc<cost) losers from s where year>=1996 group by year
+year | income | cost | profit | losers
+1996 | 92.9 | 106.3 | -13.5 | 20
+1997 | 103.1 | 110.3 | -7.3 | 18
+1998 | 117.7 | 127.8 | -10.2 | 21
+1999 | 121.9 | 126.1 | -4.2 | 16
+2000 | 135.2 | 143.3 | -8.1 | 17
+2001 | 152.1 | 151.8 | 0.3 | 14
+2002 | 154.6 | 160.6 | -5.9 | 14
+2003 | 178.8 | 174.3 | 4.5 | 12
+2004 | 185.2 | 184.6 | 0.7 | 15
+2005 | 197.9 | 185.2 | 12.7 | 6
+2006 | 213.5 | 211.8 | 1.6 | 12
+2007 | 229.2 | 221.5 | 7.6 | 11
+2008 | 246.7 | 236.8 | 9.9 | 11
+2009 | 266.6 | 255.9 | 10.7 | 13
+2010 | 287.3 | 263.1 | 24.3 | 9
+2011 | 306.0 | 255.1 | 51.0 | 2
+2012 | 325.2 | 262.4 | 62.8 | 0
+2013 | 341.9 | 275.3 | 66.7 | 1
+2014 | 361.4 | 291.3 | 70.1 | 0
+2015 | 387.7 | 313.6 | 74.1 | 1
+2016 | 419.2 | 337.1 | 82.1 | 1
+2017 | 442.5 | 357.2 | 85.3 | 0
+2018 | 466.6 | 379.7 | 86.9 | 0
+2019 | 485.9 | 398.2 | 87.8 | 0
+2020 | 322.3 | 426.3 | -103.9 | 32
+2021 | 554.6 | 439.9 | 114.7 | 2
+2022 | 603.7 | 474.3 | 129.4 | 2
+2023 | 650.8 | 501.5 | 149.3 | 2
+2024 | 730.1 | 541.7 | 188.5 | 2
+
+=== R14 college money by year and division
+
+>>> with s as (select q.division d, y.year, (select sum(value) from json_each(y.l) where key<11) inc, (select sum(value) from json_each(y.l) where key>=11) cost from finance__college__years y join finance__college c on c._row=y._parent join programs q on q._row=c._row where y.year in (1996,2005,2015,2019,2024,2025)) select d, year, round(avg(inc)/1e6,2) income, round(avg(cost)/1e6,2) cost, sum(inc<cost) losers, count(*) n from s group by d,year
+d | year | income | cost | losers | n
+D2 | 1996 | 3.72 | 3.73 | 134 | 214
+D2 | 2005 | 5.35 | 5.36 | 140 | 214
+D2 | 2015 | 7.47 | 7.48 | 147 | 214
+D2 | 2019 | 8.27 | 8.29 | 150 | 214
+D2 | 2024 | 9.19 | 9.22 | 149 | 214
+D3 | 1996 | 0.63 | 0.63 | 173 | 313
+D3 | 2005 | 1.02 | 1.03 | 194 | 313
+D3 | 2015 | 1.64 | 1.66 | 201 | 313
+D3 | 2019 | 1.92 | 1.93 | 218 | 313
+D3 | 2024 | 2.18 | 2.2 | 216 | 313
+FBS | 1996 | 22.64 | 22.6 | 54 | 140
+FBS | 2005 | 38.55 | 38.66 | 66 | 140
+FBS | 2015 | 72.37 | 72.64 | 54 | 140
+FBS | 2019 | 88.49 | 88.7 | 52 | 140
+FBS | 2024 | 100.54 | 100.47 | 53 | 140
+FCS | 1996 | 7.2 | 7.15 | 103 | 210
+FCS | 2005 | 10.81 | 10.72 | 85 | 210
+FCS | 2015 | 15.71 | 15.57 | 63 | 210
+FCS | 2019 | 17.62 | 17.47 | 74 | 210
+FCS | 2024 | 20.04 | 19.84 | 54 | 210
+JUCO | 1996 | 7.06 | 7.18 | 122 | 150
+JUCO | 2005 | 9.43 | 9.58 | 119 | 150
+JUCO | 2015 | 12.14 | 12.31 | 121 | 150
+JUCO | 2019 | 13.13 | 13.3 | 120 | 150
+JUCO | 2024 | 14.32 | 14.5 | 116 | 150
+NAIA | 1996 | 2.44 | 2.45 | 125 | 154
+NAIA | 2005 | 3.43 | 3.44 | 97 | 154
+NAIA | 2015 | 4.74 | 4.75 | 125 | 154
+NAIA | 2019 | 5.25 | 5.27 | 82 | 154
+NAIA | 2024 | 5.82 | 5.84 | 111 | 154
+
+=== R15 attendance against capacity by division (stadium cols)
+
+>>> select q.division d, s.year, round(avg(s.attendance*1.0/max(s.home_games,1))) crowd, round(avg(s.sellouts*1.0/max(s.home_games,1)),3) sellout, round(avg(s.price),1) price, round(avg(s.reserves)/1e6,2) reserves from finance__college__seasons s join finance__college c on c._row=s._parent join programs q on q._row=c._row where s.year in (1996,2005,2015,2024,2025) group by 1,2
+d | year | crowd | sellout | price | reserves
+D2 | 1996 | 1310.0 | 0.0 | 2.1 | -0.03
+D2 | 2005 | 1374.0 | 0.0 | 3.6 | -0.05
+D2 | 2015 | 1437.0 | 0.0 | 6.0 | -0.09
+D2 | 2024 | 1520.0 | 0.0 | 8.0 | -0.16
+D3 | 1996 | 939.0 | 0.0 | 1.4 | 0.01
+D3 | 2005 | 963.0 | 0.0 | 2.3 | -0.02
+D3 | 2015 | 981.0 | 0.0 | 3.8 | -0.08
+D3 | 2024 | 978.0 | 0.0 | 5.0 | -0.13
+FBS | 1996 | 35933.0 | 0.117 | 10.7 | -0.98
+FBS | 2005 | 38320.0 | 0.12 | 18.1 | -0.64
+FBS | 2015 | 39534.0 | 0.148 | 31.7 | -1.64
+FBS | 2024 | 38266.0 | 0.148 | 43.6 | -1.56
+FCS | 1996 | 3321.0 | 0.0 | 3.2 | 0.25
+FCS | 2005 | 3433.0 | 0.0 | 5.4 | 0.5
+FCS | 2015 | 3611.0 | 0.0 | 9.2 | 0.92
+FCS | 2024 | 3709.0 | 0.0 | 12.5 | 1.33
+JUCO | 1996 | 909.0 | 0.0 | 1.4 | -0.81
+JUCO | 2005 | 917.0 | 0.0 | 2.3 | -1.15
+JUCO | 2015 | 930.0 | 0.0 | 3.8 | -1.45
+JUCO | 2024 | 963.0 | 0.0 | 5.0 | -1.69
+NAIA | 1996 | 810.0 | 0.0 | 1.6 | -0.03
+NAIA | 2005 | 813.0 | 0.0 | 2.7 | -0.06
+NAIA | 2015 | 820.0 | 0.0 | 4.5 | -0.1
+NAIA | 2024 | 841.0 | 0.0 | 6.0 | -0.16
+
+=== R16 finance projects by kind and owner
+
+>>> select kind, case when owner__College is null then 'NFL' else 'college' end o, count(*) n, sum(capacity>0) with_seats, min(opens), max(opens), sum(done) from finance__projects group by 1,2
+kind | o | n | with_seats | min(opens) | max(opens) | sum(done)
+Facility | NFL | 4 | 0 | 2025 | 2025 | 4
+Facility | college | 1517 | 0 | 1996 | 2028 | 1424
+
+=== R17 programs with seasons before their first real year
+
+>>> with f as (select _parent p, min(year) y from programs__seasons where wins+losses>0 group by _parent), h as (select _parent p, min(_0) y from programs__history group by _parent) select q.division d, count(*) n, sum(h.y is null) no_history, sum(f.y<=1996) from_start, sum(f.y>1996) later from programs q join f on f.p=q._row left join h on h.p=q._row group by d
+d | n | no_history | from_start | later
+D2 | 161 | 86 | 143 | 18
+D3 | 243 | 243 | 243 | 0
+FBS | 136 | 36 | 126 | 10
+FCS | 145 | 29 | 133 | 12
+JUCO | 113 | 113 | 113 | 0
+NAIA | 96 | 96 | 96 | 0
+
+>>> page panel G26.records
+# Panel G26.records
+
+## The NFL record book and records broken (G26.records, table)
+
+>>> page panel G7.records
+# Panel G7.records
+
+## Season records a year (G7.records, line)
+
+>>> page panel G27.state_books
+# Panel G27.state_books
+
+## State record books (G27.state_books, table)
+
+>>> page panel G6.series
+# Panel G6.series
+
+## The 78 rivalries: the world's record against real (G6.series, table)
+
+>>> page panel G23.mix
+# Panel G23.mix
+
+## Hall of Fame mix by division (G23.mix, bars)
+
+>>> page panel S28.hall
+# Panel S28.hall
+
+## Coaches in the Hall of Fame (S28.hall, table)
+######## END ROUND 3
