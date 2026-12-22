@@ -1,0 +1,198 @@
+######## ROUND 8 23:56
+
+=== H00 programs columns
+
+>>> select cols from catalog where tbl='programs'
+cols
+["_row","id","real_name","fictional_name","division","conference","city","state","enrollment","academic_tier","stadium","tradition","legacy","recent","facilities","campus__level","campus__since","campus__read","campus__typical","campus__typical_read","campus__temporary","campus__live","campus__set","campus__open_plots","fans","prestige","prestige_start","prestige_rel","base","grades","brand_lift","last_grades","collective__budget","collective__school","collective__base","collective__trend","collective__drying_years","collective__moved","collective__buyouts","footprint","pipeline","pipeline_last_impact","head_coach","ad__name","ad__judgement","ad__patience","ad__since","hc_changed","oc","dc","position_coaches","roster","titles","titles_before","conference_titles","admissions_bar","special_admits","era__cut","era__cut_until","era__ban_until","era__roster_before","installed__off","installed__front","installed__shell","installed__off_known","installed__def_known","installed__by","film__off_snaps","film__def_snaps","film__concepts","film__faked","film__runs","film__cov","film__blitz","film__fronts","support__strength__name","support__strength__she","support__strength__rating","support__strength__since","support__strength__born","support__strength__pay","support__strength__coach","support__medical__name","support__medical__she","support__medical__rating","support__medical__since","support__medical__born","support__medical__pay","support__analytics__name","support__analytics__she","support__analytics__rating","support__analytics__since","support__analytics__born","support__analytics__pay","support__academic__name","support__academic__she","support__academic__rating","support__academic__since","support__academic__born","support__academic__pay","support__engagement__name","support__engagement__she","support__engagement__rating","support__engagement__since","support__engagement__born","support__engagement__pay","support__boss","support__seen","support__ops","support__staffed","team_mood","captains","story_push","pro_day","developer","collective__big_booster","sideline","era__rogue__since","era__rogue__pot","era__rogue__donor","season_records"]
+
+=== H01 every FBS program's pull parts
+
+>>> select q.real_name n, q.conference c, q.state st, s.code, round(q.fans,3) f, round(q.prestige,3) p, round(q.tradition,3) t, q.enrollment e from programs q left join states s on s._row=q.state where q.division='FBS' order by c, n
+n | c | st | code | f | p | t | e
+Boston College | ACC | 21 | MA | 0.642 | 0.697 | 0.596 | 15046
+California | ACC | 4 | CA | 0.836 | 0.81 | 0.753 | 45435
+Clemson | ACC | 40 | SC | 0.894 | 0.796 | 0.707 | 27341
+Duke | ACC | 33 | NC | 0.738 | 0.707 | 0.64 | 17620
+Florida State | ACC | 9 | FL | 0.942 | 0.867 | 0.917 | 45130
+Georgia Tech | ACC | 10 | GA | 0.825 | 0.795 | 0.797 | 43844
+Louisville | ACC | 17 | KY | 0.546 | 0.614 | 0.457 | 22140
+Miami (FL) | ACC | 9 | FL | 0.978 | 0.889 | 0.973 | 19096
+NC State | ACC | 33 | NC | 0.688 | 0.686 | 0.628 | 36831
+North Carolina | ACC | 33 | NC | 0.78 | 0.733 | 0.684 | 31733
+Pittsburgh | ACC | 38 | PA | 0.883 | 0.771 | 0.827 | 29238
+SMU | ACC | 43 | TX | 0.618 | 0.582 | 0.599 | 12385
+Stanford | ACC | 4 | CA | 0.743 | 0.655 | 0.678 | 17680
+Syracuse | ACC | 32 | NY | 0.84 | 0.754 | 0.706 | 21772
+Virginia | ACC | 46 | VA | 0.862 | 0.811 | 0.707 | 26026
+Virginia Tech | ACC | 46 | VA | 0.835 | 0.781 | 0.7 | 37279
+Wake Forest | ACC | 33 | NC | 0.703 | 0.767 | 0.641 | 8947
+Army | American | 32 | NY | 0.676 | 0.617 | 0.575 | 4594
+Charlotte | American | 33 | NC | 0.359 | 0.417 | 0.243 | 30448
+East Carolina | American | 33 | NC | 0.576 | 0.524 | 0.381 | 28021
+Florida Atlantic | American | 9 | FL | 0.458 | 0.495 | 0.318 | 30155
+Memphis | American | 42 | TN | 0.514 | 0.463 | 0.335 | 21622
+Navy | American | 20 | MD | 0.63 | 0.59 | 0.505 | 4528
+North Texas | American | 43 | TX | 0.431 | 0.485 | 0.328 | 46940
+Rice | American | 43 | TX | 0.696 | 0.607 | 0.55 | 8285
+South Florida | American | 9 | FL | 0.615 | 0.64 | 0.454 | 44322
+Temple | American | 38 | PA | 0.766 | 0.58 | 0.544 | 35626
+Tulane | American | 18 | LA | 0.587 | 0.548 | 0.457 | 13127
+Tulsa | American | 36 | OK | 0.462 | 0.455 | 0.355 | 3832
+UAB | American | 0 | AL | 0.499 | 0.518 | 0.338 | 22289
+UTSA | American | 43 | TX | 0.41 | 0.467 | 0.241 | 34734
+Arizona | Big 12 | 2 | AZ | 0.757 | 0.746 | 0.636 | 49471
+Arizona State | Big 12 | 2 | AZ | 0.907 | 0.826 | 0.782 | 77881
+BYU | Big 12 | 44 | UT | 0.619 | 0.582 | 0.408 | 34802
+Baylor | Big 12 | 43 | TX | 0.686 | 0.714 | 0.597 | 20626
+Cincinnati | Big 12 | 35 | OH | 0.505 | 0.53 | 0.365 | 50921
+Colorado | Big 12 | 5 | CO | 0.856 | 0.813 | 0.711 | 37956
+Houston | Big 12 | 43 | TX | 0.669 | 0.609 | 0.541 | 47031
+Iowa State | Big 12 | 15 | IA | 0.662 | 0.675 | 0.564 | 30708
+Kansas | Big 12 | 16 | KS | 0.65 | 0.683 | 0.61 | 26780
+Kansas State | Big 12 | 16 | KS | 0.663 | 0.678 | 0.564 | 20229
+Oklahoma State | Big 12 | 36 | OK | 0.656 | 0.688 | 0.611 | 24660
+TCU | Big 12 | 43 | TX | 0.821 | 0.82 | 0.753 | 11938
+Texas Tech | Big 12 | 43 | TX | 0.93 | 0.838 | 0.807 | 40542
+UCF | Big 12 | 9 | FL | 0.483 | 0.522 | 0.335 | 70406
+Utah | Big 12 | 44 | UT | 0.605 | 0.675 | 0.502 | 34464
+West Virginia | Big 12 | 48 | WV | 0.748 | 0.696 | 0.588 | 25474
+Illinois | Big Ten | 13 | IL | 0.776 | 0.752 | 0.752 | 56607
+Indiana | Big Ten | 14 | IN | 0.771 | 0.737 | 0.648 | 45328
+Iowa | Big Ten | 15 | IA | 0.791 | 0.737 | 0.744 | 29909
+Maryland | Big Ten | 20 | MD | 0.747 | 0.796 | 0.752 | 41272
+Michigan | Big Ten | 22 | MI | 0.956 | 0.785 | 0.84 | 50278
+Michigan State | Big Ten | 22 | MI | 0.793 | 0.783 | 0.78 | 49659
+Minnesota | Big Ten | 23 | MN | 0.887 | 0.86 | 0.872 | 52376
+Nebraska | Big Ten | 27 | NE | 0.825 | 0.754 | 0.717 | 24431
+Northwestern | Big Ten | 13 | IL | 0.695 | 0.722 | 0.593 | 22933
+Ohio State | Big Ten | 35 | OH | 0.951 | 0.877 | 0.903 | 61677
+Oregon | Big Ten | 37 | OR | 0.743 | 0.74 | 0.585 | 22257
+Penn State | Big Ten | 38 | PA | 0.925 | 0.885 | 0.791 | 47560
+Purdue | Big Ten | 14 | IN | 0.779 | 0.785 | 0.665 | 49639
+Rutgers | Big Ten | 30 | NJ | 0.771 | 0.766 | 0.715 | 50804
+UCLA | Big Ten | 4 | CA | 0.839 | 0.778 | 0.66 | 47516
+USC | Big Ten | 4 | CA | 1.0 | 0.954 | 0.985 | 49318
+Washington | Big Ten | 47 | WA | 0.808 | 0.77 | 0.703 | 52439
+Wisconsin | Big Ten | 49 | WI | 0.781 | 0.701 | 0.665 | 47932
+Long Beach State | Big West | 4 | CA | 0.492 | 0.448 | 0.341 | 8000
+Pacific | Big West | 4 | CA | 0.446 | 0.417 | 0.226 | 8000
+Delaware | CUSA | 7 | DE | 0.625 | 0.334 | 0.264 | 24221
+FIU | CUSA | 9 | FL | 0.457 | 0.538 | 0.401 | 56732
+Jacksonville State | CUSA | 0 | AL | 0.555 | 0.429 | 0.297 | 9540
+Kennesaw State | CUSA | 10 | GA | 0.497 | 0.421 | 0.313 | 45152
+Liberty | CUSA | 46 | VA | 0.431 | 0.454 | 0.284 | 95148
+Louisiana Tech | CUSA | 18 | LA | 0.469 | 0.497 | 0.362 | 11037
+Middle Tennessee | CUSA | 42 | TN | 0.371 | 0.375 | 0.23 | 20857
+Missouri State | CUSA | 25 | MO | 0.432 | 0.273 | 0.241 | 23418
+New Mexico State | CUSA | 31 | NM | 0.49 | 0.485 | 0.372 | 13904
+Sam Houston | CUSA | 43 | TX | 0.543 | 0.437 | 0.311 | 21679
+UTEP | CUSA | 43 | TX | 0.609 | 0.534 | 0.432 | 24003
+Western Kentucky | CUSA | 17 | KY | 0.393 | 0.438 | 0.31 | 16750
+Cal State Fullerton | Independent | 4 | CA | 0.489 | 0.471 | 0.336 | 8000
+Notre Dame | Independent | 14 | IN | 0.9 | 0.783 | 0.828 | 13139
+UConn | Independent | 6 | CT | 0.507 | 0.567 | 0.399 | 32146
+Wichita State | Independent | 16 | KS | 0.475 | 0.45 | 0.298 | 8000
+Akron | MAC | 35 | OH | 0.428 | 0.433 | 0.303 | 14516
+Ball State | MAC | 14 | IN | 0.396 | 0.437 | 0.324 | 19337
+Bowling Green | MAC | 35 | OH | 0.533 | 0.501 | 0.431 | 17645
+Buffalo | MAC | 32 | NY | 0.292 | 0.353 | 0.222 | 32332
+Central Michigan | MAC | 22 | MI | 0.467 | 0.498 | 0.392 | 15465
+Eastern Michigan | MAC | 22 | MI | 0.482 | 0.459 | 0.38 | 15370
+Kent State | MAC | 35 | OH | 0.455 | 0.421 | 0.375 | 26597
+Miami (OH) | MAC | 35 | OH | 0.451 | 0.485 | 0.363 | 19216
+Northern Illinois | MAC | 13 | IL | 0.411 | 0.433 | 0.338 | 16234
+Ohio | MAC | 35 | OH | 0.474 | 0.495 | 0.387 | 24429
+Toledo | MAC | 35 | OH | 0.382 | 0.45 | 0.354 | 17045
+UMass | MAC | 21 | MA | 0.4 | 0.427 | 0.274 | 32045
+Western Michigan | MAC | 22 | MI | 0.47 | 0.463 | 0.379 | 19038
+Air Force | Mountain West | 5 | CO | 0.621 | 0.563 | 0.455 | 4181
+Boise State | Mountain West | 12 | ID | 0.454 | 0.463 | 0.328 | 25830
+Colorado State | Mountain West | 5 | CO | 0.437 | 0.485 | 0.354 | 32777
+Fresno State | Mountain West | 4 | CA | 0.522 | 0.471 | 0.404 | 24585
+Hawaii | Mountain West | 11 | HI | 0.563 | 0.505 | 0.393 | 19097
+Nevada | Mountain West | 28 | NV | 0.349 | 0.418 | 0.276 | 21034
+New Mexico | Mountain West | 31 | NM | 0.441 | 0.42 | 0.315 | 21738
+San Diego State | Mountain West | 4 | CA | 0.586 | 0.553 | 0.421 | 35732
+San Jose State | Mountain West | 4 | CA | 0.446 | 0.449 | 0.367 | 37133
+UNLV | Mountain West | 28 | NV | 0.518 | 0.478 | 0.376 | 30679
+Utah State | Mountain West | 44 | UT | 0.476 | 0.472 | 0.395 | 27426
+Wyoming | Mountain West | 50 | WY | 0.406 | 0.4 | 0.335 | 11479
+Oregon State | Pac-12 | 37 | OR | 0.603 | 0.619 | 0.567 | 33193
+Washington State | Pac-12 | 47 | WA | 0.685 | 0.72 | 0.597 | 29843
+Alabama | SEC | 0 | AL | 0.909 | 0.855 | 0.887 | 38316
+Arkansas | SEC | 3 | AR | 0.679 | 0.723 | 0.669 | 29068
+Auburn | SEC | 0 | AL | 0.933 | 0.874 | 0.779 | 31526
+Florida | SEC | 9 | FL | 0.849 | 0.806 | 0.702 | 55781
+Georgia | SEC | 10 | GA | 0.911 | 0.817 | 0.864 | 40118
+Kentucky | SEC | 17 | KY | 0.741 | 0.729 | 0.655 | 30390
+LSU | SEC | 18 | LA | 0.949 | 0.835 | 0.787 | 35912
+Mississippi State | SEC | 24 | MS | 0.7 | 0.713 | 0.643 | 23086
+Missouri | SEC | 25 | MO | 0.874 | 0.836 | 0.738 | 31412
+Oklahoma | SEC | 36 | OK | 0.896 | 0.845 | 0.815 | 28042
+Ole Miss | SEC | 24 | MS | 0.804 | 0.743 | 0.735 | 21203
+South Carolina | SEC | 40 | SC | 0.924 | 0.85 | 0.758 | 35471
+Tennessee | SEC | 42 | TN | 0.987 | 0.878 | 0.853 | 31701
+Texas | SEC | 43 | TX | 0.908 | 0.81 | 0.793 | 51991
+Texas A&M | SEC | 43 | TX | 0.966 | 0.865 | 0.768 | 72530
+Vanderbilt | SEC | 42 | TN | 0.826 | 0.754 | 0.782 | 13796
+Appalachian State | Sun Belt | 33 | NC | 0.482 | 0.449 | 0.307 | 21798
+Arkansas State | Sun Belt | 3 | AR | 0.42 | 0.504 | 0.315 | 12863
+Coastal Carolina | Sun Belt | 40 | SC | 0.376 | 0.397 | 0.321 | 10473
+Georgia Southern | Sun Belt | 10 | GA | 0.583 | 0.507 | 0.441 | 27091
+Georgia State | Sun Belt | 10 | GA | 0.496 | 0.565 | 0.39 | 55466
+James Madison | Sun Belt | 46 | VA | 0.532 | 0.426 | 0.249 | 22224
+Louisiana | Sun Belt | 18 | LA | 0.562 | 0.512 | 0.421 | 16225
+Marshall | Sun Belt | 48 | WV | 0.336 | 0.389 | 0.24 | 11125
+Old Dominion | Sun Belt | 46 | VA | 0.415 | 0.447 | 0.26 | 23494
+South Alabama | Sun Belt | 0 | AL | 0.423 | 0.437 | 0.293 | 13992
+Southern Miss | Sun Belt | 24 | MS | 0.459 | 0.455 | 0.353 | 14146
+Texas State | Sun Belt | 43 | TX | 0.579 | 0.507 | 0.401 | 37864
+Troy | Sun Belt | 0 | AL | 0.356 | 0.434 | 0.265 | 14901
+ULM | Sun Belt | 18 | LA | 0.363 | 0.402 | 0.257 | 8565
+
+=== H02 clubs that move: every event
+
+>>> select event__when__date d, event__text t from log_events where event__text like '%relocat%' or event__text like '%move to San Diego%' or event__text like '%move to Oakland%' or event__text like '%moves to Oakland%' or event__text like '%moves to San Diego%' or event__text like '%owners approve%' limit 60
+Error: in prepare, no such table: log_events
+
+=== H03 media deals and leagues' moves
+
+>>> select event__when__date d, event__text t from log_events where event__text like '%media deal%' or event__text like '%joins the%' or event__text like '%leaves the%' or event__text like '%leave the%' limit 120
+Error: in prepare, no such table: log_events
+
+=== H04 stored deals
+
+>>> select * from finance__deals
+
+=== H05 college title share by league, 2026 on
+
+>>> select conference c, sum(national_title) t, count(*) n from programs__seasons where division='FBS' and year>=2026 group by 1
+
+=== H06 the movers' records before and after
+
+>>> select q.real_name n, y.year, y.conference c, y.wins w, y.losses l, round(y.strength,1) s from programs__seasons y join programs q on q._row=y._parent where q.real_name in ('Rice','UTEP','Air Force','Army','South Florida','East Carolina','San Diego State','Temple') and y.year>=2024 order by 1,2
+n | year | c | w | l | s
+Air Force | 2024 | Mountain West | 8 | 5 | 59.2
+Air Force | 2025 | Mountain West | 4 | 8 | 59.4
+Army | 2024 | American | 9 | 4 | 62.2
+Army | 2025 | American | 11 | 0 | 61.5
+East Carolina | 2024 | American | 9 | 4 | 62.5
+East Carolina | 2025 | American | 6 | 6 | 62.1
+Rice | 2024 | American | 7 | 6 | 59.7
+Rice | 2025 | American | 3 | 9 | 59.1
+San Diego State | 2024 | Mountain West | 9 | 5 | 58.9
+San Diego State | 2025 | Mountain West | 8 | 4 | 59.1
+South Florida | 2024 | American | 12 | 2 | 61.9
+South Florida | 2025 | American | 4 | 8 | 60.5
+Temple | 2024 | American | 3 | 9 | 59.7
+Temple | 2025 | American | 7 | 5 | 59.9
+UTEP | 2024 | CUSA | 7 | 6 | 59.9
+UTEP | 2025 | CUSA | 9 | 3 | 60.9
+
+=== H07 strength of schedule rivalry: how many different opponents a school meets over six seasons of league play
+
+>>> select 1
+1
+1
+######## END ROUND 8
