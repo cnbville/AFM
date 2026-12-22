@@ -737,6 +737,48 @@ fn spring_releases_hear_the_coaches() {
 }
 
 #[test]
+fn a_spring_restructure_leaves_next_spring_its_room() {
+    // A club that must find room before the league year pushes money into
+    // next year only as far as next year's books can take it beside what
+    // that spring will need: its own spring room, the season's reserve and
+    // a minimum deal for each place still open. A GM with the Saints' habit
+    // fills the year instead. Without it every club opened each spring
+    // short, and one couldn't get under the cap on opening day.
+    let run = |habit: f64| {
+        let (mut w, you) = nfl_world();
+        let (year, d) = (w.year, w.today);
+        let extra = money::price_cap(year) * 0.25;
+        let (mut pushed, mut over) = (0.0, 0);
+        for t in 0..w.clubs.len() {
+            if t == you || !crate::world::franchise::active_in(&w, t, year) {
+                continue;
+            }
+            w.clubs[t].office.gm.restructures = habit;
+            let limit = pro::market::next_books_limit(&w, t);
+            let cap = money::price_cap(year + 1);
+            if habit >= 1.0 {
+                assert!((limit - cap).abs() < 1.0, "the habit leaves nothing free");
+            } else {
+                assert!(limit <= cap * 0.875 + 1.0, "club {t}: {:.3} of next year's cap", limit / cap);
+            }
+            let before = pro::payroll(&w, t, year + 1);
+            // Only restructures: a cut's June 1 half lands next year too.
+            pro::market::clear_room(&mut w, t, d, true, extra, false, None);
+            let after = pro::payroll(&w, t, year + 1);
+            assert!(after <= limit.max(before) + 1.0, "club {t}: {:.3} of next year's cap", after / cap);
+            pushed += after - before;
+            over += usize::from(after > before + 1.0);
+        }
+        (pushed / money::price_cap(year), over)
+    };
+    let (careful, some) = run(0.0);
+    let (saints, more) = run(1.0);
+    eprintln!("pushed into next year: {careful:.2} caps by {some} careful clubs, {saints:.2} by {more} with the habit");
+    assert!(some > 0, "no careful club borrowed at all");
+    assert!(saints > careful, "the habit pushes no more");
+}
+
+#[test]
 fn the_draft_hears_the_coaches_calls() {
     // Staff urgency spec 5 (logic lane L4): a club's draft needs read its
     // coaches' calls. Each starter's job they would sign or draft a man over,

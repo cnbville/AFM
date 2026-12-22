@@ -2594,6 +2594,33 @@ fn next_year_charge(k: &money::Contract, y: i32) -> f64 {
     }
 }
 
+/// The room a club wants free before a league year opens, as a share of
+/// that year's cap: for its draft class (about 4.5%) and the market, a
+/// contender more (proposed, not confirmed: 3% and 6% on top).
+fn spring_room(mode: Mode) -> f64 {
+    0.075 + if mode == Mode::Contend { 0.03 } else { 0.0 }
+}
+
+/// The most next year's books may hold once a spring restructure has
+/// pushed money into them. A club knows what next spring will ask of it:
+/// the same room before the league year (`spring_room`), the season's
+/// reserve and at least a minimum deal for every place among its 51 not
+/// yet under contract. A GM who never borrows leaves all of it free; the
+/// more he has the Saints' habit (`Gm::restructures`), the less he leaves,
+/// down to none, when he fills next year's cap to the brim (sizes
+/// proposed, not confirmed). Before, every GM filled it, so each spring
+/// opened short, the same men were restructured again, and a club ended
+/// with half its cap or more in dead money: one in a test world had to
+/// get under on opening day 2021 and couldn't.
+pub(crate) fn next_books_limit(w: &World, t: usize) -> f64 {
+    let next = w.year + 1;
+    let cap = money::price_cap(next);
+    let o = &w.clubs[t].office;
+    let open = super::open_places(w, t, next) as f64 * money::minimum(next, 0);
+    let needs = cap * spring_room(o.mode) + super::season_reserve(w, next) + open;
+    cap - needs * (1.0 - o.gm.restructures.clamp(0.0, 1.0))
+}
+
 /// One team's cap moves (see `cap_moves`), clearing `extra` on top of its
 /// usual target: the price of a tag it means to place (trial 7 finding 6)
 /// or of a player it must sign. Without `cuts` it only restructures.
@@ -2620,11 +2647,7 @@ pub(crate) fn clear_room(
     let year = w.year;
     let cap = money::price_cap(year);
     let o = &w.clubs[t].office;
-    // Before the league year a team clears room for its draft class
-    // (about 4.5% of the cap) and the market, a contender more (proposed,
-    // not confirmed: 3% and 6% on top).
-    let target =
-        if before_league_year { cap * (0.075 + if o.mode == Mode::Contend { 0.03 } else { 0.0 }) } else { 0.0 };
+    let target = if before_league_year { cap * spring_room(o.mode) } else { 0.0 };
     let habit = if before_league_year { o.gm.restructures } else { 0.0 };
     let mut short = target + extra - space(w, t, year);
     // Void years (from 2016) let even a deal in its last year spread a
@@ -2648,6 +2671,24 @@ pub(crate) fn clear_room(
     if before_league_year && cuts && !mine {
         for (i, save) in plan_cuts(w, t, d, &word, split) {
             short -= let_go(w, t, i, d, save, split, &mut june1, Cut::Plans, mine, &mut told);
+        }
+    }
+    // Then the money he no longer earns: before the league year a GM cuts
+    // the men worth little more than their hit for his share of what is
+    // missing, and borrows only the rest from later years. A GM who never
+    // restructures finds all of it that way first, one with the Saints'
+    // habit none (proposed, not confirmed). Before, every GM borrowed all
+    // he could and cut last, so the same men were restructured spring after
+    // spring until their dead money was a third of the cap or more.
+    if before_league_year && cuts && short > 0.0 {
+        let borrows = short * habit;
+        for (i, save, thin) in casualties(w, t, d, true, &word, split, &[]) {
+            if short <= borrows {
+                break;
+            }
+            if thin {
+                short -= let_go(w, t, i, d, save, split, &mut june1, Cut::Cap, mine, &mut told);
+            }
         }
     }
     // Restructures, biggest base salaries of the core first. Before the
@@ -2675,7 +2716,8 @@ pub(crate) fn clear_room(
     // Next year's books: its contracts, the void years that land then and
     // its dead money.
     let next = year + 1;
-    let mut books_next = if before_league_year { payroll(w, t, next) } else { 0.0 };
+    let (mut books_next, most_next) =
+        if before_league_year { (payroll(w, t, next), next_books_limit(w, t)) } else { (0.0, 0.0) };
     for (i, _) in core {
         if short <= 0.0 && !(habit > 0.7 && done < 2) {
             break;
@@ -2684,8 +2726,9 @@ pub(crate) fn clear_room(
         // Before the league year a club converts only what its later books
         // can carry: no later year's hit past `money::CAP_HIT_MAX` of that
         // year's cap (trial 9 finding 6: restructures stacked hits to 37%),
-        // and no more pushed into next year than next year's cap leaves
-        // room for. A club already over next year's cap cuts instead (real:
+        // and no more pushed into next year than its books can take beside
+        // what that spring will need (`next_books_limit`). A club already
+        // past that cuts instead (real:
         // a team in cap trouble eats dead money now rather than push more
         // forward). Without it a club restructured into void years every
         // February until they landed at once: $206M of dead money, 74% of
@@ -2699,8 +2742,20 @@ pub(crate) fn clear_room(
             {
                 continue;
             }
+            // A man under contract next year must still be worth the hit it
+            // leaves him then, a year older: a club doesn't borrow against
+            // a deal it will want out of (the more habit, the less it asks).
+            if k.last_year() >= next {
+                let (_, walk) = worth_heard(w, t, i, 0.0);
+                let p = &w.people[i].player;
+                let later =
+                    walk * decline(p.position, p.age + 1) / decline(p.position, p.age) * money::price_cap(next) / cap;
+                if trial.cap_hit(next) * (1.0 - habit) > later {
+                    continue;
+                }
+            }
             let pushed = next_year_charge(&trial, next) - next_year_charge(k, next);
-            if pushed > 0.0 && books_next + pushed > money::price_cap(next) {
+            if pushed > 0.0 && books_next + pushed > most_next {
                 continue;
             }
             books_next += pushed;
@@ -2739,11 +2794,37 @@ pub(crate) fn clear_room(
         tell_cap_moves(w, d, before_league_year, &told);
         return short;
     }
-    // Cap casualties: the most cap saved for the least lost, each man
-    // weighed as the club hears its coaches. A team over the cap itself
-    // must get under by the new league year (real), so then any player
-    // can go.
-    // A player just restructured stays: the team kept him on purpose.
+    // Cap casualties for whatever is still missing. A player just
+    // restructured stays: the team kept him on purpose.
+    for (i, save, thin) in casualties(w, t, d, before_league_year, &word, split, &kept) {
+        if short <= 0.0 {
+            break;
+        }
+        // A player worth his deal goes only while the team is over the cap.
+        if before_league_year && !thin && short <= target {
+            continue;
+        }
+        short -= let_go(w, t, i, d, save, split, &mut june1, Cut::Cap, mine, &mut told);
+    }
+    tell_cap_moves(w, d, before_league_year, &told);
+    short
+}
+
+/// The men a club could cut for room, the most cap saved for the least
+/// lost first, each weighed as the club hears its coaches: who he is, what
+/// his release saves and whether he is worth little more than his hit
+/// (`thin`). A team over the cap itself must get under by the new league
+/// year (real), so then any player can go. `kept` are the men it won't cut.
+fn casualties(
+    w: &World,
+    t: usize,
+    d: Date,
+    before_league_year: bool,
+    word: &std::collections::HashMap<usize, f64>,
+    split: bool,
+    kept: &[usize],
+) -> Vec<(usize, f64, bool)> {
+    let year = w.year;
     let over = space(w, t, year) < 0.0;
     let next = super::next_in(w, t, year);
     let mut cuts: Vec<(usize, f64, f64, f64, bool)> = w.clubs[t]
@@ -2779,18 +2860,7 @@ pub(crate) fn clear_room(
         })
         .collect();
     cuts.sort_by(|a, b| (a.3 - a.2).total_cmp(&(b.3 - b.2)));
-    for (i, save, _, _, thin) in cuts {
-        if short <= 0.0 {
-            break;
-        }
-        // A player worth his deal goes only while the team is over the cap.
-        if before_league_year && !thin && short <= target {
-            continue;
-        }
-        short -= let_go(w, t, i, d, save, split, &mut june1, Cut::Cap, mine, &mut told);
-    }
-    tell_cap_moves(w, d, before_league_year, &told);
-    short
+    cuts.into_iter().map(|c| (c.0, c.1, c.4)).collect()
 }
 
 /// A man worth little more than his hit to the club (his walk-away price
