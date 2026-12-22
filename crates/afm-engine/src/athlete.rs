@@ -1228,6 +1228,77 @@ fn roster_need(pos: Position) -> f64 {
     pos.profile().share
 }
 
+/// What a room's places do to a spot, as a share of a player's fit, for
+/// `open` places still open there in boys of one class (negative when the
+/// room is over): an open spot pulls a little, by how open it is, to half
+/// a boy's pull at most; an overfilled one pushes harder. The head coach's
+/// placement of a class weighs it, and so does every later fresh look
+/// (`better_position_in`), so a staff doesn't undo its own placement.
+pub fn room_pull(open: f64) -> f64 {
+    if open > 0.0 { 0.08 * open.min(1.0) } else { 0.12 * open }
+}
+
+/// Each spot's open places in boys of one class, for a room holding
+/// `filled` men at each position across `classes` classes of `class` boys:
+/// what one class should bring there (its share of the roster) less what
+/// the room has, per class. Counts must leave the player himself out.
+pub fn open_places(filled: &[f64; POSITION_COUNT], class: f64, classes: f64) -> [f64; POSITION_COUNT] {
+    open_against(filled, class, classes, &Position::ALL.map(roster_need))
+}
+
+/// `open_places` against a room's own places by position (`shares` need
+/// not add to one).
+fn open_against(
+    filled: &[f64; POSITION_COUNT],
+    class: f64,
+    classes: f64,
+    shares: &[f64; POSITION_COUNT],
+) -> [f64; POSITION_COUNT] {
+    let total: f64 = shares.iter().sum();
+    let classes = classes.max(1.0);
+    Position::ALL.map(|q| shares[q.index()] / total * class - filled[q.index()] / classes)
+}
+
+/// `open_places` for a pool that stands in for many teams' rooms (a level's
+/// signees in the class sim): each spot's share of the pool read as one
+/// class of `class` boys, leaving the man himself out at `here`.
+pub fn pool_open(filled: &[f64; POSITION_COUNT], here: Option<Position>, class: f64) -> [f64; POSITION_COUNT] {
+    pool_against(filled, here, class, &Position::ALL.map(roster_need))
+}
+
+fn pool_against(
+    filled: &[f64; POSITION_COUNT],
+    here: Option<Position>,
+    class: f64,
+    shares: &[f64; POSITION_COUNT],
+) -> [f64; POSITION_COUNT] {
+    let mut f = *filled;
+    if let Some(q) = here {
+        f[q.index()] -= 1.0;
+    }
+    let n: f64 = f.iter().sum();
+    open_against(&f, class, n / class, shares)
+}
+
+/// The room pro scouts list a draft's men against: a club's 53, each
+/// position's places on its roster (`league::depth_slots`), with the men
+/// they have listed read as one class of `class` (leaving the man himself
+/// out at `here`). Pro scouts list a man where he would play on Sundays,
+/// and a club's room is not a college's: about as many edge rushers,
+/// defensive tackles and linebackers as guards and centers.
+pub fn pro_open(filled: &[f64; POSITION_COUNT], here: Option<Position>, class: f64) -> [f64; POSITION_COUNT] {
+    let places = Position::ALL.map(|q| crate::league::depth_slots(q).roster as f64);
+    pool_against(filled, here, class, &places)
+}
+
+/// Boys in a college class: the FBS limit of 25 signees a year. A pool
+/// read as one class (`pool_open`, `pro_open`) uses it (proposed, not
+/// confirmed).
+pub const COLLEGE_CLASS: f64 = 25.0;
+
+/// A room with nobody missing or over: a look that weighs fit alone.
+pub const NO_ROOM: [f64; POSITION_COUNT] = [0.0; POSITION_COUNT];
+
 /// A head coach places one incoming class on his roster: his best athletes
 /// first, each where he fits best, weighed against what the roster still needs
 /// and what each spot is worth.
@@ -1275,8 +1346,7 @@ pub fn place_class(players: &mut [&mut Player], eye: Eye) {
                     // two a class (11-12% of freshmen against a real 8.5%)
                     // and left guards and centers at two of 2.2 (proposed,
                     // not confirmed).
-                    let need = if open > 0.0 { 0.08 * open.min(1.0) } else { 0.12 * open };
-                    fit[i][k] / scale + need + premium(pos)
+                    fit[i][k] / scale + room_pull(open) + premium(pos)
                 };
                 score(a).total_cmp(&score(b))
             })
@@ -1294,7 +1364,13 @@ pub fn place_class(players: &mut [&mut Player], eye: Eye) {
 /// current fit (switching costs a staff something, so they need to be sure).
 /// Returns the position he moved from.
 pub fn reconsider(p: &mut Player, eye: Eye, margin: f64) -> Option<Position> {
-    let to = better_position(p, eye, margin)?;
+    reconsider_in(p, eye, margin, &NO_ROOM)
+}
+
+/// `reconsider` on a team: each spot also weighs the room's open places
+/// (`open_places`, leaving him out), as the class's placement did.
+pub fn reconsider_in(p: &mut Player, eye: Eye, margin: f64, open: &[f64; POSITION_COUNT]) -> Option<Position> {
+    let to = better_position_in(p, eye, margin, open)?;
     let from = p.position;
     set_position(p, to);
     Some(from)
@@ -1303,14 +1379,28 @@ pub fn reconsider(p: &mut Player, eye: Eye, margin: f64) -> Option<Position> {
 /// Where a staff would move a player on a fresh look, without moving him
 /// (see `reconsider`).
 pub fn better_position(p: &Player, eye: Eye, margin: f64) -> Option<Position> {
+    better_position_in(p, eye, margin, &NO_ROOM)
+}
+
+/// `better_position` for a man on a team: each spot weighs the room's open
+/// places too (`room_pull`), the way the head coach placed his class. A
+/// fresh look that weighed fit alone undid the placement's balance at the
+/// first spring: the best fit of most big boys is tackle or edge, so a
+/// guard or tackle placed for the room moved out the next year, and the
+/// class sim's 15-year-olds went from 11.5% tackles to 13.8% (real
+/// rosters 8.5%), guards and centers from 10.9% to 8.8% (12.3%) and
+/// defensive tackles from 7.3% to 5.8% (7.5%), which the draft then took
+/// in the same shares.
+pub fn better_position_in(p: &Player, eye: Eye, margin: f64, open: &[f64; POSITION_COUNT]) -> Option<Position> {
     // Kickers and snappers are found, not converted: nobody moves a regular there late.
     if p.position.is_specialist() {
         return None;
     }
     let raw = fits(p, eye);
     let scale = PLACED.iter().map(|q| raw[q.index()]).fold(1.0, f64::max);
-    // Spots are weighed the way the head coach placed him: fit, plus what the spot is worth.
-    let fit = Position::ALL.map(|q| raw[q.index()] / scale + premium(q));
+    // Spots are weighed the way the head coach placed him: fit, what the spot
+    // is worth and the room's open places.
+    let fit = Position::ALL.map(|q| raw[q.index()] / scale + premium(q) + room_pull(open[q.index()]));
     let now = fit[p.position.index()];
     let (pos, best) =
         PLACED.iter().map(|&q| (q, fit[q.index()])).max_by(|a, b| a.1.total_cmp(&b.1)).expect("positions");
