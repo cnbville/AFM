@@ -17,6 +17,7 @@ use crate::calendar::short_text;
 use crate::rng::clamp;
 use crate::world::coach::{Employer, Role};
 use crate::world::folk::coach_key;
+use crate::world::front_office::planned;
 use crate::world::ground::people::{self, Holder, Who};
 use crate::world::ground::standing::{self, Level};
 use crate::world::ground::{Memory, word};
@@ -142,6 +143,8 @@ pub(crate) fn courting(w: &mut World, c: usize, e: Employer, r: Role, prestige: 
         r.name(),
         short_text(until)
     )];
+    // You meant to let him go: he can leave for nothing (gap 11).
+    body.extend(planned::courted_words(w, c));
     if let Some(es) = w.dates.early_signing
         && es > d
         && d.days_to(es) <= 30

@@ -64,6 +64,10 @@ pub struct HsSeason {
     pub reached: Option<u8>,
     #[serde(default)]
     pub district_title: bool,
+    /// Wins its association took back after the season for an ineligible
+    /// boy (infractions lane IF7): the wins above are without them.
+    #[serde(default)]
+    pub vacated: u32,
 }
 
 /// A high school season's unit totals (C42), compact: engine games only.

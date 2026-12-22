@@ -631,7 +631,7 @@ fn main() {
             "| level | band | player-seasons | practice trials a man | practice's centre | game trials a man | games' centre |\n|---|---|---|---|---|---|---|"
         );
         let mut bands: Vec<_> = shed_band.iter().filter(|(k, x)| k.0 == i && fbs_nfl(k.1) && x[0] >= 20.0).collect();
-        bands.sort_by_key(|x| (std::cmp::Reverse(x.0.1 == Level::FBS as usize), x.0.2));
+        bands.sort_by_key(|x| (std::cmp::Reverse(x.0.1 == Level::FBS as usize), x.0.1, x.0.2));
         for (k, x) in bands {
             println!(
                 "| {} | {}-{} | {:.0} | {:.0} | {:+.2} | {:.0} | {:+.2} |",
@@ -660,7 +660,7 @@ fn main() {
         );
         let mut halves: Vec<_> =
             shed_half.iter().filter(|(k, x)| k.0 == i && fbs_nfl(k.1) && x[0] >= 10.0 && x[3] >= 10.0).collect();
-        halves.sort_by_key(|x| (std::cmp::Reverse(x.0.1 == Level::FBS as usize), x.0.2));
+        halves.sort_by_key(|x| (std::cmp::Reverse(x.0.1 == Level::FBS as usize), x.0.1, x.0.2));
         // (level, weight sum, weighted difference, weighted variance) pooled.
         let mut pooled: Vec<(usize, f64, f64, f64)> = Vec::new();
         for (k, x) in halves {

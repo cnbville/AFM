@@ -178,6 +178,7 @@ fn packs(home: &Path) -> Vec<(String, Pack)> {
         })
         .filter(|(_, _, p)| p.done)
         .collect();
+    // order-ok: the number is the pack's own.
     out.sort_by_key(|x| x.0);
     out.into_iter().map(|(_, id, p)| (id, p)).collect()
 }
@@ -710,6 +711,7 @@ fn match_files(args: &Value) -> Value {
             let rel = file.replace('\\', "/").to_lowercase();
             // The mapping file names a picture by its path in the pack or
             // its name alone.
+            // order-ok: two endings of one path and one length are the same.
             let mapped = mapping
                 .iter()
                 .filter(|(k, _)| rel == **k || rel.ends_with(&format!("/{k}")))
