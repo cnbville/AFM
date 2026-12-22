@@ -132,7 +132,7 @@ const DT_WAVE_STAY: f64 = 2.0;
 /// snaps on every down alike: the clubs of two built worlds had one at
 /// tackle on 33% of early nickel dropbacks (real 8%) and no more often on
 /// third and 7 or more (real 36%).
-const EDGE_INSIDE: [[f64; 4]; 2] = [[0.069, 0.083, 0.229, 0.317], [0.291, 0.318, 0.355, 0.371]];
+const EDGE_INSIDE: [[f64; 4]; 2] = [[0.069, 0.083, 0.229, 0.317], [0.291, 0.32, 0.355, 0.371]];
 /// How far the staff's own men move it on the log odds, a point of
 /// `inside_rush` between the spare edge and the tackle he would replace.
 /// Proposed, not confirmed.
