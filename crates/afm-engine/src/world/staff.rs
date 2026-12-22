@@ -86,6 +86,27 @@ pub(crate) fn tier_of(d: Division) -> CoachTier {
     }
 }
 
+/// Where a division sits on the coaching ladder, top first (the
+/// small-college market lane): the FBS, the FCS, Division II, then the NAIA
+/// and Division III side by side, then the junior colleges. A head job's
+/// list calls head coaches from its own rung's division and the rung
+/// below, and a coordinator's head coaches from the rung below. Real moves
+/// run so: Division II hires sitting head coaches from Division II, the
+/// NAIA, Division III and junior colleges; Division III hires them from
+/// Division III, the NAIA and junior colleges; the NAIA almost never hires
+/// one (2 of 48 named hires in 2023-2025; `coach_changes_lower.json`). The
+/// enum's order stacked the NAIA over Division III, so 86-91% of the
+/// world's Division III head coaches who left went to NAIA head jobs.
+pub(crate) fn ladder(d: Division) -> u8 {
+    match d {
+        Division::FBS => 0,
+        Division::FCS => 1,
+        Division::D2 => 2,
+        Division::NAIA | Division::D3 => 3,
+        Division::JUCO => 4,
+    }
+}
+
 /// The level an employer's coaches work at as the trade reads it: the
 /// other leagues as FCS (coach standing reads the résumé; proposed, not
 /// confirmed).
@@ -779,8 +800,11 @@ pub(crate) fn employer_prestige(w: &World, e: Employer) -> f64 {
                 Division::FBS => 0.55,
                 Division::FCS => 0.35,
                 Division::D2 => 0.25,
-                Division::NAIA => 0.22,
-                Division::D3 => 0.18,
+                // Side by side on the ladder (`ladder`): their pay is
+                // alike and real head coaches move between them both ways
+                // (Roosevelt to Illinois Wesleyan, 2024).
+                Division::NAIA => 0.2,
+                Division::D3 => 0.2,
                 Division::JUCO => 0.2,
             };
             base + 0.45 * w.programs[p].prestige
@@ -1267,7 +1291,22 @@ fn pull_parts(w: &World, c: usize, o: Opening, job: Job, offer: f64, eye: Eye) -
     };
     parts.push((gain, label));
     if first_head {
-        parts.push((0.12 * (1.0 + 0.5 * a), say("his first head job")));
+        parts.push((FIRST_HEAD * (1.0 + 0.5 * a), say("his first head job")));
+    }
+    // The chair he'd give up (the small-college market lane): a head coach
+    // weighs his own program as a coordinator weighs getting one, so taking
+    // an assistant's job costs him what a first head job is worth to the
+    // man who gets it. Real head coaches seldom step back to coordinator
+    // while their seat is safe: of the FCS head coaches hired elsewhere in
+    // 2012-2025 about one in a season in seventy went to an assistant's job,
+    // a Division II one about one in fifty-five (`coach_changes_lower.json`
+    // and the season pages' reasons); the world sent four to six times as
+    // many on the old 0.05 between the rungs alone. A high school head
+    // coach's move to a college staff is the usual road up and has no
+    // first head job to weigh against it, so it isn't read here.
+    let in_chair = job.role == Role::HeadCoach && !matches!(job.employer, Employer::HighSchool(_));
+    if in_chair && o.role != Role::HeadCoach {
+        parts.push((-FIRST_HEAD * (1.0 + 0.5 * a), String::new()));
     }
     // The money (realism audit item 6): the search's offer against what he
     // makes now, his own deal, raised by the market and his results.
@@ -1359,6 +1398,11 @@ fn pull_parts(w: &World, c: usize, o: Opening, job: Job, offer: f64, eye: Eye) -
     }
     (parts, money_part)
 }
+
+/// What a first head job is worth to the man who gets it, in the prestige
+/// points an offer is weighed in, before his ambition (11.13; proposed, not
+/// confirmed): and what giving one up costs the man who has it.
+const FIRST_HEAD: f64 = 0.12;
 
 /// A clear step down, as a search reads it (searches that read interest):
 /// a move whose pull sits three spreads under the bar, where under 0.2% of
@@ -2246,6 +2290,22 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
             // high school (whose pool is its state already) don't.
             if let Some(st) = near_state {
                 s += NEAR_EDGE * knows_state(w, c, st);
+            }
+            // The program's own coordinator in a head search (the
+            // small-college market lane): the athletic director and the
+            // players have watched his work every day, and he knows the
+            // roster, the class just signed and the campus, as a promoted
+            // head coach values in a holdover (`KEEP_KNOWN`). Real small
+            // colleges fill 28-52% of their head jobs from their own staff
+            // (Divisions II and III 2022-2025, the NAIA 2023-2025; the FBS
+            // 9%; `coach_changes_lower.json`, `coach_moves.json`); the world
+            // gave them 3-5% when he counted only as any man who knows the
+            // state.
+            if o.role == Role::HeadCoach
+                && let Employer::College(p) = o.employer
+                && (w.programs[p].oc == Some(c) || w.programs[p].dc == Some(c))
+            {
+                s += KEEP_KNOWN;
             }
             // Head coaches hire from their own tree (note 2: how the gap travels).
             if hiring_hc.is_some() && w.coaches[c].mentor == hiring_hc {
@@ -3842,7 +3902,7 @@ fn out_of_work(w: &World, role: Role, div: Division, moved: &HashSet<usize>) -> 
     }
     let cy = cycle_year(w);
     let level = |e: Employer| match e {
-        Employer::College(q) => (w.programs[q].division as usize) <= div as usize,
+        Employer::College(q) => ladder(w.programs[q].division) <= ladder(div),
         Employer::Nfl(_) => true,
         _ => false,
     };
@@ -4015,7 +4075,7 @@ pub(crate) fn hotter_names(w: &World, c: usize) -> Option<(usize, Vec<usize>)> {
                     continue;
                 }
                 let same = prog.division == div;
-                let below = prog.division as usize == div as usize + 1;
+                let below = ladder(prog.division) == ladder(div) + 1;
                 if let Some(h) = prog.head_coach
                     && (same || below)
                 {
@@ -4122,8 +4182,8 @@ pub(crate) fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, 
                 let qd = w.programs[q].division;
                 let same = qd == div;
                 // One level down: FCS head coaches move up to FBS (Cignetti at JMU).
-                let below = (qd as usize) == div as usize + 1;
-                let above = (qd as usize) + 1 == div as usize;
+                let below = ladder(qd) == ladder(div) + 1;
+                let above = ladder(qd) + 1 == ladder(div);
                 if !(same || below || above) {
                     continue;
                 }
@@ -4267,7 +4327,7 @@ pub(crate) fn candidate_pool(w: &mut World, o: Opening, moved: &HashSet<usize>, 
                     sample(w, &hs_coords, k_co, &mut pool);
                 }
                 let near = |e: Employer| match e {
-                    Employer::College(q) => (w.programs[q].division as usize) <= div as usize + 1,
+                    Employer::College(q) => ladder(w.programs[q].division) <= ladder(div) + 1,
                     Employer::Nfl(_) => true,
                     _ => false,
                 };
