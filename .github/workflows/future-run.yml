@@ -1,73 +1,20 @@
 name: Future run
-# Plays a published world on for whole seasons with the world log on, then
-# builds its book (realism audit item 25, docs/trials/realism-audit-seed321.md;
-# Cain 2026-11-24 "agreed"): the world's NIL, House cap, rating and money
-# drift over future seasons, which the world's own history can't answer.
-#
-# Nothing of the world's code changes: `afm_future` is the game's own
-# play-on (`World::play_on_to`) with the log and the tallies attached. The
-# run is cut in two jobs (a job may run six hours, and ten full seasons with
-# every level on the engine and the log on run about four to five): the
-# first plays `first` seasons and hands the world, its tallies and its log
-# to the second as one artifact; the log carries on after its last segment
-# (`WorldLog::resume`). The book job then builds the book on a fresh machine,
-# prints its pages in the run's summary, and puts it on the worlds page in a
-# release of its own (tag future-...). No world file goes up, so the game's
-# library never lists it. Needs the WORLDS_TOKEN secret.
-#
-# The run also keeps the world file of each date it passes (1 January of the
-# start year, the middle and the end; `AFM_KEEP`, as artifacts) and the
-# `creep` jobs play each date's 32 NFL clubs on one engine with
-# `match_check` (`AFM_AB_WORLD`), with one unit at a time moved to the
-# league's typical starter (`AFM_TYPICAL`), so the scoring creep (audit item
-# 25 finding 2, `docs/trials/nfl-scoring-creep.md`) is told apart: the men,
-# or how the world feeds the engine. The same run is audit item 5's re-run.
+# Scratch version for the long-run gap research (2026-12-22): four legs, books after legs 2 and 4. Never merged.
+run-name: Future run ${{ inputs.name }}
 on:
   workflow_dispatch:
     inputs:
       tag:
         description: "The worlds page release to play on"
-        default: "world-2026-seed321-jan2026-094635f"
-      first:
-        description: "Seasons the first job plays"
+        required: true
+      name:
+        description: "Short name for the book's tag"
+        required: true
+      seasons:
+        description: "Seasons a leg"
         default: "5"
-      second:
-        description: "Seasons the second job plays"
-        default: "5"
-      start_year:
-        description: "The start world's year (its file ends -janYYYY)"
-        default: "2026"
-      middle_year:
-        description: "The year after the first job (start_year + first)"
-        default: "2031"
-      end_year:
-        description: "The year after the second job (middle_year + second)"
-        default: "2036"
-      creep_games:
-        description: "Games an arm in the creep jobs"
-        default: "1500"
 jobs:
-  tools:
-    runs-on: ubuntu-latest
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v4
-      - name: Make room
-        run: .github/scripts/make-room.sh
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      - name: Compile the play-on tool
-        env:
-          AFM_COMMIT: ${{ github.sha }}
-        run: |
-          cargo build --release --bin afm_future
-          mkdir -p tools && cp target/release/afm_future tools/
-      - uses: actions/upload-artifact@v4
-        with:
-          name: future-tools
-          path: tools/
-          retention-days: 3
-  first:
+  leg1:
     needs: tools
     runs-on: ubuntu-latest
     timeout-minutes: 360
@@ -93,19 +40,17 @@ jobs:
             for p in "$d".tar.[0-9][0-9][0-9]; do cat "$p" && rm "$p"; done | tar -xf -
           done
           ls -la && du -sh ./* && df -h / /mnt
-      - name: Play the first seasons
-        env:
-          AFM_KEEP: out/keep
+      - name: Play
         run: |
           f=$(realpath "$(ls out/*.afmworld | head -1)")
-          # The start world is the first date kept (a hard link: no more disk).
-          mkdir -p out/keep && ln "$f" out/keep/
-          tools/afm_future "$f" "${{ inputs.first }}" 2>&1 | tee future-first.txt
+          tools/afm_future "$f" "${{ inputs.seasons }}" 2>&1 | tee leg.txt
           ls -la out/ && du -sh out/* && df -h / /mnt
-          { echo '### First job'; echo '```'; cat future-first.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo '### Leg 1'; echo '```'; cat leg.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
+        id: up
+        continue-on-error: true
         with:
-          name: future-half
+          name: future-leg1
           path: |
             out/*.afmworld
             out/*.afmdata/
@@ -113,23 +58,19 @@ jobs:
           retention-days: 3
           compression-level: 0
           if-no-files-found: error
-      # One artifact a kept date (`-janYYYY` names), for the creep jobs.
       - uses: actions/upload-artifact@v4
+        if: steps.up.outcome == 'failure'
         with:
-          name: future-keep-start
-          path: out/keep/*-jan${{ inputs.start_year }}.afmworld
-          retention-days: 7
+          name: future-leg1
+          overwrite: true
+          path: |
+            out/*.afmworld
+            out/*.afmdata/
+            out/*.afmlog/
+          retention-days: 3
           compression-level: 0
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        with:
-          name: future-keep-middle
-          path: out/keep/*-jan${{ inputs.middle_year }}.afmworld
-          retention-days: 7
-          compression-level: 0
-          if-no-files-found: error
-  second:
-    needs: first
+  leg2:
+    needs: leg1
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
@@ -143,103 +84,131 @@ jobs:
       - run: chmod +x tools/*
       - uses: actions/download-artifact@v4
         with:
-          name: future-half
+          name: future-leg1
           path: out
-      - name: Play the rest
-        env:
-          AFM_KEEP: out/keep
+      - name: Play
         run: |
-          ls -la out/ && du -sh out/* && df -h / /mnt
           f=$(realpath "$(ls out/*.afmworld | head -1)")
-          tools/afm_future "$f" "${{ inputs.second }}" 2>&1 | tee future-second.txt
+          tools/afm_future "$f" "${{ inputs.seasons }}" 2>&1 | tee leg.txt
           ls -la out/ && du -sh out/* && df -h / /mnt
-          { echo '### Second job'; echo '```'; cat future-second.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          { echo '### Leg 2'; echo '```'; cat leg.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
+        id: up
+        continue-on-error: true
         with:
-          name: future-keep-end
-          path: out/keep/*-jan${{ inputs.end_year }}.afmworld
-          retention-days: 7
-          compression-level: 0
-          if-no-files-found: error
-      # The book needs the world and the log only (as the published worlds'
-      # book job reads them); the tallies stay behind.
-      - uses: actions/upload-artifact@v4
-        with:
-          name: future-final
+          name: future-leg2
           path: |
             out/*.afmworld
+            out/*.afmdata/
             out/*.afmlog/
           retention-days: 3
           compression-level: 0
           if-no-files-found: error
-  creep:
-    # The scoring creep told apart (docs/trials/nfl-scoring-creep.md): each
-    # kept date's 32 NFL clubs on this commit's engine, same seed and games
-    # in every arm. Arms: the clubs as they are, every position at the
-    # league's typical starter (what the engine and the feed give alone), and
-    # one unit at a time moved to the typical starter.
-    needs: second
-    strategy:
-      fail-fast: false
-      matrix:
-        date: [start, middle, end]
+      - uses: actions/upload-artifact@v4
+        if: steps.up.outcome == 'failure'
+        with:
+          name: future-leg2
+          overwrite: true
+          path: |
+            out/*.afmworld
+            out/*.afmdata/
+            out/*.afmlog/
+          retention-days: 3
+          compression-level: 0
+  leg3:
+    needs: leg2
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
       - name: Make room
         run: .github/scripts/make-room.sh
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
       - uses: actions/download-artifact@v4
         with:
-          name: future-keep-${{ matrix.date }}
-          path: out
-      - name: Compile match_check
-        env:
-          AFM_COMMIT: ${{ github.sha }}
-          CARGO_PROFILE_RELEASE_LTO: "false"
-          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
-        run: cargo build --release -p afm-tools --bin match_check
-      - name: Play the clubs
-        env:
-          GAMES: ${{ inputs.creep_games }}
-        run: |
-          set -u
-          f=$(realpath "$(ls out/*.afmworld | head -1)")
-          echo "world: $f"
-          show() {
-            # The rows the creep is read from, with the unit moved.
-            grep -E '^ *(points|plays|pass attempts|carries|rush yards|yards per carry|yards per attempt|pass rate|explosive run rate|run EPA|EPA per play|sacks|sack rate|completion %|int rate|third down conv)( |$)' "$1" | cut -c1-110
-          }
-          run_arm() {
-            name="$1"; typical="$2"
-            if [ -n "$typical" ]; then export AFM_TYPICAL="$typical"; else unset AFM_TYPICAL; fi
-            AFM_AB_WORLD="$f" AFM_STARTERS=1.5 target/release/match_check nfl "$GAMES" 7 > "arm-$name.txt" 2>&1 || echo "arm $name failed"
-            { echo "=== ${{ matrix.date }} arm $name (typical: ${typical:-none})"; show "arm-$name.txt"; echo; } | tee -a creep.txt
-          }
-          run_arm plain ""
-          run_arm all "ALL"
-          run_arm ol "OT,IOL"
-          run_arm dl "EDGE,DT"
-          run_arm lb "LB"
-          run_arm db "CB,S"
-          run_arm rb "RB"
-          run_arm passers "QB,WR,TE"
-          # The starters against the typical man, once (the plain arm's list).
-          { echo '=== starters against the level (plain arm)'; grep '^starters' arm-plain.txt | cut -c1-400; } | tee -a creep.txt
-          { echo '### Creep: ${{ matrix.date }}'; echo '```'; cat creep.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        if: always()
+          name: future-tools
+          path: tools
+      - run: chmod +x tools/*
+      - uses: actions/download-artifact@v4
         with:
-          name: creep-${{ matrix.date }}
+          name: future-leg2
+          path: out
+      - name: Play
+        run: |
+          f=$(realpath "$(ls out/*.afmworld | head -1)")
+          tools/afm_future "$f" "${{ inputs.seasons }}" 2>&1 | tee leg.txt
+          ls -la out/ && du -sh out/* && df -h / /mnt
+          { echo '### Leg 3'; echo '```'; cat leg.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        id: up
+        continue-on-error: true
+        with:
+          name: future-leg3
           path: |
-            creep.txt
-            arm-*.txt
-          retention-days: 14
-          if-no-files-found: warn
-  book:
-    needs: second
+            out/*.afmworld
+            out/*.afmdata/
+            out/*.afmlog/
+          retention-days: 3
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: steps.up.outcome == 'failure'
+        with:
+          name: future-leg3
+          overwrite: true
+          path: |
+            out/*.afmworld
+            out/*.afmdata/
+            out/*.afmlog/
+          retention-days: 3
+          compression-level: 0
+  leg4:
+    needs: leg3
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make room
+        run: .github/scripts/make-room.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: future-tools
+          path: tools
+      - run: chmod +x tools/*
+      - uses: actions/download-artifact@v4
+        with:
+          name: future-leg3
+          path: out
+      - name: Play
+        run: |
+          f=$(realpath "$(ls out/*.afmworld | head -1)")
+          tools/afm_future "$f" "${{ inputs.seasons }}" 2>&1 | tee leg.txt
+          ls -la out/ && du -sh out/* && df -h / /mnt
+          { echo '### Leg 4'; echo '```'; cat leg.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        id: up
+        continue-on-error: true
+        with:
+          name: future-leg4
+          path: |
+            out/*.afmworld
+            out/*.afmdata/
+            out/*.afmlog/
+          retention-days: 3
+          compression-level: 0
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: steps.up.outcome == 'failure'
+        with:
+          name: future-leg4
+          overwrite: true
+          path: |
+            out/*.afmworld
+            out/*.afmdata/
+            out/*.afmlog/
+          retention-days: 3
+          compression-level: 0
+  book2:
+    needs: leg2
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
@@ -250,32 +219,66 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - uses: actions/download-artifact@v4
         with:
-          name: future-final
+          name: future-leg2
           path: out
       - name: Build the book
         env:
           AFM_COMMIT: ${{ github.sha }}
-          AFM_BOOK_PAGES: future-pages.txt
         run: |
+          rm -rf out/*.afmdata
           ls -la out/ && du -sh out/* && df -h / /mnt
           .github/scripts/build-book.sh
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: future-pages
-          path: future-pages.txt
-          if-no-files-found: warn
-          retention-days: 14
       - name: Publish the book
         env:
           GH_TOKEN: ${{ secrets.WORLDS_TOKEN }}
           SHA: ${{ github.sha }}
+          NAME: ${{ inputs.name }}
         run: |
           cd out
-          tag="future-seed321-$(date -u +%Y%m%d)-$(echo "$SHA" | cut -c1-7)"
+          tag="future-$NAME-leg2-$(echo "$SHA" | cut -c1-7)"
           gh release create "$tag" --repo cnbville/afm-worlds --prerelease \
-            --title "Future run: seed 321 played on (book only)" \
-            --notes "The world reader's book for the seed 321 world played on from 1 January 2026 (realism audit item 25), commit $SHA. Book only: no world file, so the game does not list it. Unzstd it, joining parts first."
+            --title "Future run: $NAME played on, leg 2 (book only)" \
+            --notes "The world reader's book for a published world played on, commit $SHA (long-run gap research, 2026-12-22). Book only: no world file, so the game does not list it. Unzstd it, joining parts first."
+          for b in *.afmbook.zst; do
+            [ -f "$b" ] || continue
+            if [ "$(stat -c %s "$b")" -gt 2000000000 ]; then
+              split -b 1900M -d -a 3 --numeric-suffixes=1 "$b" "$b."
+              rm "$b"
+            fi
+            gh release upload "$tag" ./"$b"* --repo cnbville/afm-worlds
+          done
+  book4:
+    needs: leg4
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - name: Make room
+        run: .github/scripts/make-room.sh
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/download-artifact@v4
+        with:
+          name: future-leg4
+          path: out
+      - name: Build the book
+        env:
+          AFM_COMMIT: ${{ github.sha }}
+        run: |
+          rm -rf out/*.afmdata
+          ls -la out/ && du -sh out/* && df -h / /mnt
+          .github/scripts/build-book.sh
+      - name: Publish the book
+        env:
+          GH_TOKEN: ${{ secrets.WORLDS_TOKEN }}
+          SHA: ${{ github.sha }}
+          NAME: ${{ inputs.name }}
+        run: |
+          cd out
+          tag="future-$NAME-leg4-$(echo "$SHA" | cut -c1-7)"
+          gh release create "$tag" --repo cnbville/afm-worlds --prerelease \
+            --title "Future run: $NAME played on, leg 4 (book only)" \
+            --notes "The world reader's book for a published world played on, commit $SHA (long-run gap research, 2026-12-22). Book only: no world file, so the game does not list it. Unzstd it, joining parts first."
           for b in *.afmbook.zst; do
             [ -f "$b" ] || continue
             if [ "$(stat -c %s "$b")" -gt 2000000000 ]; then
