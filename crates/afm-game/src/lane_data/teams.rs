@@ -920,7 +920,7 @@ pub(super) fn tendencies(w: &World, tier: Tier, team: usize, year: i32, me: &Sq,
         "dropbacks": db as u32,
     });
     // The defense's calls: the coverage named first ("Cover 3, four-man rush").
-    let mut cov: HashMap<String, f64> = HashMap::new();
+    let mut cov: BTreeMap<String, f64> = BTreeMap::new();
     for (k, v) in &t.cells {
         if let Some(rest) = k.strip_prefix("d|defense|")
             && let Some((call, kind)) = rest.rsplit_once('|')

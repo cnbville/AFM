@@ -15,7 +15,7 @@
 //! Never a hidden rating or a true potential: the staff's read is the
 //! range the scouting screens show.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::LazyLock;
 
 use afm_engine::calendar::Date;
@@ -96,13 +96,13 @@ const SHARE: [Stat; 7] =
 /// What a team made each season: the stat book's lines of every man on the
 /// program, summed (only the seasons asked for are read).
 /// College's season in progress by player, up to your staff's charting.
-fn now_lines(w: &World) -> HashMap<u32, NowLine> {
+fn now_lines(w: &World) -> BTreeMap<u32, NowLine> {
     super::analytics::college_now(w).into_iter().map(|l| (l.id, l)).collect()
 }
 
 /// His college seasons: the stat book's, then the season in progress (the
 /// stat book files it at the season's close).
-fn career_now(w: &World, id: u32, now: &HashMap<u32, NowLine>) -> Vec<SeasonRecord> {
+fn career_now(w: &World, id: u32, now: &BTreeMap<u32, NowLine>) -> Vec<SeasonRecord> {
     let mut v: Vec<SeasonRecord> = w.stats.career(id).into_iter().cloned().collect();
     let year = w.year;
     if let Some(l) = now.get(&id)
@@ -129,7 +129,7 @@ fn depth_at(w: &World, d: Division) -> u8 {
     super::charting(w, Tier::College, Some(d)).map_or(0, |c| c.depth)
 }
 
-fn team_totals(w: &World, keys: &HashSet<(u16, i16)>, now: &HashMap<u32, NowLine>) -> HashMap<(u16, i16), [f64; 7]> {
+fn team_totals(w: &World, keys: &HashSet<(u16, i16)>, now: &BTreeMap<u32, NowLine>) -> HashMap<(u16, i16), [f64; 7]> {
     let mut out: HashMap<(u16, i16), [f64; 7]> = HashMap::new();
     // The season in progress: every line so far.
     let year = w.year as i16;

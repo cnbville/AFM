@@ -84,7 +84,7 @@ fn main() {
     let engine_from = opts.engine_from;
     let t = Instant::now();
     // id -> his rows, one a season.
-    let mut seen: HashMap<u32, Vec<Row>> = HashMap::new();
+    let mut seen: BTreeMap<u32, Vec<Row>> = BTreeMap::new();
     let mut hs_years: HashSet<i32> = HashSet::new();
     // Per division: programs a season, and those whose players took no
     // snap (every game on the stand-in: a team short of 30 players).

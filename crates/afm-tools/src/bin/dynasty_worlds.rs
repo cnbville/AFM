@@ -8,7 +8,7 @@ use afm_engine::debug;
 use afm_engine::game::experiment;
 use afm_engine::world::data::Division;
 use afm_engine::world::{World, WorldOptions};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -22,7 +22,7 @@ fn main() {
 
     let fbs: Vec<usize> = w.programs.iter().filter(|p| p.division == Division::FBS).map(|p| p.id).collect();
     let mut champ: HashMap<i32, usize> = HashMap::new();
-    let mut best_margin: HashMap<i32, (f64, usize)> = HashMap::new();
+    let mut best_margin: BTreeMap<i32, (f64, usize)> = BTreeMap::new();
     for &p in &fbs {
         for s in &w.programs[p].seasons {
             if s.national_title {
