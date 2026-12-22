@@ -478,8 +478,7 @@ pub(crate) fn plan(w: &mut World) {
                 if rows[k].areas.len() > super::staff::beats::PER_MAN || rows[k].areas.contains(&a) {
                     continue;
                 }
-                let ties: f64 =
-                    w.coaches[m].ties.iter().filter(|(h, _)| schools.binary_search(h).is_ok()).map(|(_, t)| *t).sum();
+                let ties = w.coaches[m].ties_at(|h| schools.binary_search(&h).is_ok());
                 let s = ties - 0.4 * rows[k].areas.len() as f64 - if Some(m) == p.head_coach { 1.0 } else { 0.0 };
                 if best.is_none_or(|b| s > b.0) {
                     best = Some((s, k));

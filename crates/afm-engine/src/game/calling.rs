@@ -2858,7 +2858,7 @@ const PACKAGES: [[[f64; 3]; 4]; 4] = [
 ];
 
 /// The column of `PACKAGES` for this down and distance.
-fn package_down(sit: &Situation) -> usize {
+pub(super) fn package_down(sit: &Situation) -> usize {
     match (sit.down, sit.togo) {
         (0..=2, _) => 0,
         (_, t) if t <= 2.0 => 1,

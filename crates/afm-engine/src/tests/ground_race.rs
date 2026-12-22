@@ -288,3 +288,38 @@ fn the_ai_ground_saves_and_loads() {
     assert_eq!(back.ai.beats, w.ground.ai.beats);
     println!("{n} worked ties, the ground store {} bytes", b.len());
 }
+
+/// A seed always plans the same areas: men level on ties to an area (a
+/// coordinator and a position coach credited with the same players) keep
+/// them in hash maps, which walk in a new order every run, and the areas
+/// must not follow that order.
+#[test]
+fn men_level_on_ties_get_the_same_areas_on_every_run() {
+    let (mut w, prog) = seat();
+    // Every school in one area, so each man's ties there are many.
+    let st = w.programs[prog].state;
+    let area = w.high_schools.iter().find(|h| h.state == st).unwrap().ground_area;
+    for h in &mut w.high_schools {
+        h.ground_area = area;
+    }
+    let ties: Vec<(usize, f64)> = (0..w.high_schools.len().min(40)).map(|h| (h, 0.2 * 0.9f64.powi(h as i32))).collect();
+    let mut plans: Vec<Vec<(u32, u32, Vec<u16>)>> = Vec::new();
+    let mut as_walked = std::collections::BTreeSet::new();
+    let mut summed = std::collections::BTreeSet::new();
+    for _ in 0..12 {
+        for j in (0..w.programs.len()).filter(|&j| j != prog) {
+            for m in crate::world::ground::week::road::men(&w, j) {
+                // A map of its own each time: a new order to walk it in.
+                w.coaches[m].ties = ties.iter().copied().collect();
+                as_walked.insert(w.coaches[m].ties.values().sum::<f64>().to_bits());
+                summed.insert(w.coaches[m].ties_at(|_| true).to_bits());
+            }
+        }
+        ai::plan(&mut w);
+        plans.push(w.ground.ai.beats.iter().map(|b| (b.prog, b.man, b.areas.clone())).collect());
+    }
+    assert!(as_walked.len() > 1, "these ties add up differently in another order");
+    assert_eq!(summed.len(), 1, "his ties add up the same whatever the order");
+    assert!(plans[0].iter().any(|b| b.2.contains(&area)), "someone works the area");
+    assert!(plans.iter().all(|p| *p == plans[0]), "the same world plans the same areas");
+}
