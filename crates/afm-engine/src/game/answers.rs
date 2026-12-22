@@ -89,13 +89,13 @@ impl Today {
 /// The strong safety in the box, on the log odds, on a down as likely to be
 /// a run as the level's typical one, by the offense's receivers (one or
 /// none, two, three or more), in a call that brings him down.
-const DOWN_BASE: [f64; 3] = [-2.5, -1.2, -0.6];
+const DOWN_BASE: [f64; 3] = [-2.5, -1.35, -0.7];
 /// How far his guess on run or pass moves it (`guess::Guess::call`, by how
 /// hard he acts on it, `guess::acts`): the down, the distance, the score and
 /// the clock are all in the guess. Real boxes against three receivers move
 /// 0.53 a log odd by the situation and 0.59 by the look; the test league's,
-/// whose nickel is in the box on 9% of snaps whatever is called, 0.68 and
-/// 0.60 (proposed, not confirmed).
+/// whose nickel is in the box on 9% of snaps whatever is called, 0.71 and
+/// 0.63 (proposed, not confirmed).
 const DOWN_GUESS: f64 = 1.1;
 /// Third and fourth down with two or less to go on top: the yard matters
 /// more than the guess.
@@ -104,9 +104,9 @@ const DOWN_LATE_SHORT: f64 = 0.4;
 const DOWN_HITTER: f64 = 0.15;
 const DOWN_PLAN: f64 = 1.5;
 /// And today: how much they run, how well, and how well they throw.
-const DOWN_SHARE: f64 = 8.5;
-const DOWN_RUN: f64 = 0.28;
-const DOWN_PASS: f64 = 1.5;
+const DOWN_SHARE: f64 = 6.5;
+const DOWN_RUN: f64 = 0.22;
+const DOWN_PASS: f64 = 1.2;
 
 /// The chance the coordinator walks the strong safety down into the box, in
 /// a call that has him down (`DefCall::loaded`). Inside the 10 the short
