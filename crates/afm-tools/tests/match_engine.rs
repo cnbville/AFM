@@ -9,8 +9,8 @@
 //! real figure (see docs/match-engine.md), the band says so.
 
 use afm_engine::game::quick_game;
-use afm_engine::game::synthetic::synthetic_league;
 use afm_engine::player::Level;
+use afm_tools::league::test_league;
 use rayon::prelude::*;
 
 struct Totals {
@@ -31,7 +31,7 @@ struct Totals {
 }
 
 fn play(level: Level, games: usize, seed: u32) -> Totals {
-    let teams = synthetic_league(level, 32, seed);
+    let teams = test_league(level, 32, seed);
     let results: Vec<_> = (0..games)
         .into_par_iter()
         .map(|g| {

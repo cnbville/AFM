@@ -383,6 +383,22 @@ struct College {
 const CLASS_PER_SCHOOL: usize = 18;
 
 pub fn simulate_cohort(opts: CohortOptions) -> CohortResult {
+    watch_cohort(opts, &mut |_| {})
+}
+
+/// A player of the class as he goes into a season: where he plays, how many
+/// seasons he already has there and his role (trial tooling: the test
+/// league's men are drawn from these, `afm_tools::league`).
+pub struct Look<'a> {
+    pub player: &'a Player,
+    pub level: Level,
+    pub seasons: u32,
+    pub role: PlayingTime,
+}
+
+/// `simulate_cohort` with `see` shown every player before each of his
+/// seasons. It only looks: the class is the same.
+pub fn watch_cohort(opts: CohortOptions, see: &mut dyn FnMut(Look)) -> CohortResult {
     let size = opts.size;
     let mut rng = Rng::new(opts.seed);
     let share = size as f64 / PIPELINE.reference_class_size;
@@ -462,6 +478,9 @@ pub fn simulate_cohort(opts: CohortOptions) -> CohortResult {
         }
         let seen: Vec<(Position, f64)> = records.par_iter().map(|r| (r.player.position, r.player.overall())).collect();
         let roles = roles_by_rank(&seen, share_this_year, 0.2);
+        for (r, &role) in records.iter().zip(&roles) {
+            see(Look { player: &r.player, level: Level::HS, seasons: hs_year as u32, role });
+        }
         records.par_iter_mut().zip(prngs.par_iter_mut()).zip(roles.par_iter()).zip(hs_coaching.par_iter()).for_each(
             |(((r, prng), &role), &coaching)| {
                 // His staff's projects (the progression update, item 14).
@@ -740,6 +759,7 @@ pub fn simulate_cohort(opts: CohortOptions) -> CohortResult {
                 }
                 let dip = col.pending_dip[i].take().unwrap_or(0.0);
                 let r = &mut records[i];
+                see(Look { player: &r.player, level: level.level(), seasons: year as u32, role });
                 let ctx = SeasonContext {
                     trouble,
                     adjustment: dip,
@@ -988,7 +1008,7 @@ pub fn simulate_cohort(opts: CohortOptions) -> CohortResult {
     }
 
     // --- Pro careers ------------------------------------------------------------
-    simulate_league_years(&mut records, &mut prngs, pros, &mut teams, &mut rng);
+    simulate_league_years(&mut records, &mut prngs, pros, &mut teams, &mut rng, see);
 
     attach_level_ratings(&mut records, share);
     CohortResult { records, draft_slots, teams }
@@ -1623,6 +1643,7 @@ fn simulate_league_years(
     signed: Vec<Signing>,
     teams: &mut [Team],
     rng: &mut Rng,
+    see: &mut dyn FnMut(Look),
 ) {
     let mut states: Vec<ProState> = signed
         .into_iter()
@@ -1884,6 +1905,9 @@ fn simulate_league_years(
             }
             let payday = std::mem::take(&mut s.paid);
             let ctx = SeasonContext { adjustment, situation, payday, ..SeasonContext::new(Level::NFL, coaching, role) };
+            if team.is_some() {
+                see(Look { player: &r.player, level: Level::NFL, seasons: r.nfl_seasons, role });
+            }
             // His club's staff (an unsigned man's last staff no longer runs it).
             let staff = crate::progression::staff_code(crate::progression::StaffAt::Nfl, team.unwrap_or(0xFF_FFFE));
             crate::progression::ai_single(
