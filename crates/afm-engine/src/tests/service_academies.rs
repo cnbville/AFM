@@ -406,3 +406,63 @@ fn an_academys_class_plan_counts_the_cadets_who_resign() {
         read(junior)
     );
 }
+
+/// A cadet graduates in four years: his academy's clock ends with his
+/// fourth fall, so five years to play five (2026) gives an academy senior
+/// no fifth season, and a redshirt year under the old rules doesn't
+/// either. A scholarship player of the same class plays on; a cadet who
+/// left for another school plays on that school's clock; a file from
+/// before the field marks the academy's roster when it loads.
+#[test]
+fn a_cadet_graduates_after_four_years() {
+    use crate::world::eligibility as el;
+    let mut w = empty();
+    let army = find(&w, "Army");
+    let other = (0..w.programs.len())
+        .find(|&j| w.programs[j].division == Division::FBS && !ncaa::service_academy(&w.programs[j]))
+        .expect("a scholarship school");
+    let senior = |w: &mut World, prog: usize, class_of: i32| {
+        let i = cadet(w, prog);
+        let p = &mut w.people[i];
+        p.class_of = class_of;
+        p.roads = Default::default();
+        p.college_seasons = 3;
+        p.redshirt_used = false;
+        p.cal.count_pending = true;
+        i
+    };
+    // Five in five: his fourth fall at Army is his last.
+    let c = senior(&mut w, army, 2023);
+    // A file from before the field: unmarked until it loads.
+    assert!(!el::cadet(&w.people[c]));
+    assert_eq!(el::seasons_after(&w.people[c], Division::FBS, 2026), 1, "unmarked, the old read");
+    el::mark_cadets(&mut w);
+    let p = &w.people[c];
+    assert!(el::cadet(p));
+    assert_eq!(el::clock_last(p), 2026);
+    assert_eq!(el::seasons_left(p, Division::FBS, 2026), 1);
+    assert_eq!(el::seasons_after(p, Division::FBS, 2026), 0);
+    assert!(el::exhausted_after(p, Division::FBS, 2026));
+    // The same class at a scholarship school has his fifth season.
+    let s = senior(&mut w, other, 2023);
+    el::mark_cadets(&mut w);
+    assert!(!el::cadet(&w.people[s]));
+    assert_eq!(el::seasons_after(&w.people[s], Division::FBS, 2026), 1);
+    // Under the old rules a cadet's redshirt year doesn't keep him past
+    // his fourth year either, nor does the 2020 season's year.
+    let r = senior(&mut w, army, 2018);
+    w.people[r].college_seasons = 2;
+    w.people[r].redshirt_used = true;
+    w.people[r].roads.covid = true;
+    el::mark_cadets(&mut w);
+    let p = &w.people[r];
+    assert!(el::exhausted_after(p, Division::FBS, 2021));
+    assert!(!el::on_covid_year(p, Division::FBS, 2020));
+    // A plebe who left for another school before his obligation plays on
+    // that school's five-year clock.
+    let gone = senior(&mut w, army, 2025);
+    el::mark_cadets(&mut w);
+    w.people[gone].college = Some(other);
+    assert!(!el::cadet(&w.people[gone]));
+    assert_eq!(el::clock_last(&w.people[gone]), 2029);
+}
