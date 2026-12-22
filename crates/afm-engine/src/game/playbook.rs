@@ -1661,6 +1661,10 @@ pub struct DefCall {
     pub stunt: Stunt,
     /// A linebacker spies a running quarterback (topic 5.4).
     pub spy: bool,
+    /// The strong safety walks down into the box (`answers::box_chance`).
+    /// Only a call that brings him down has him to walk down: `loaded`.
+    #[serde(default)]
+    pub down: bool,
 }
 
 impl DefCall {
@@ -1673,7 +1677,13 @@ impl DefCall {
             front: FrontLook::Over,
             stunt: Stunt::None,
             spy: false,
+            down: false,
         }
+    }
+    /// An extra man in the box: the strong safety, in a one-high look the
+    /// defense shows as it is.
+    pub fn loaded(&self) -> bool {
+        self.down && self.coverage.high() < 2 && !self.disguise
     }
     pub fn describe(&self) -> String {
         let mut s = format!("{}, {}", self.coverage.name(), self.pressure.name());

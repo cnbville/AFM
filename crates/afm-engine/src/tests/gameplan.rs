@@ -7,7 +7,7 @@ use crate::game::playbook::{Backfield, DefPersonnel, Formation, Personnel};
 use crate::game::{OffScheme, Shell, Staff};
 use crate::rng::Rng;
 
-fn sit(down: u8, togo: f64, yl: f64) -> Situation {
+pub(super) fn sit(down: u8, togo: f64, yl: f64) -> Situation {
     Situation {
         down,
         togo,
