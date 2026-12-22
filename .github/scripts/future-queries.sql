@@ -32,9 +32,9 @@ select q.division d, s.year, round(avg(s.attendance*1.0/max(s.home_games,1))) cr
 select kind, case when owner__College is null then 'NFL' else 'college' end o, count(*) n, sum(capacity>0) with_seats, min(opens), max(opens), sum(done) from finance__projects group by 1,2
 -- R17 programs with seasons before their first real year
 with f as (select _parent p, min(year) y from programs__seasons where wins+losses>0 group by _parent), h as (select _parent p, min(_0) y from programs__history group by _parent) select q.division d, count(*) n, sum(h.y is null) no_history, sum(f.y<=1996) from_start, sum(f.y>1996) later from programs q join f on f.p=q._row left join h on h.p=q._row group by d
-panel G26.records
-panel G7.records
-panel G27.state_books
-panel G6.series
-panel G23.mix
-panel S28.hall
+page panel G26.records
+page panel G7.records
+page panel G27.state_books
+page panel G6.series
+page panel G23.mix
+page panel S28.hall
