@@ -14,7 +14,7 @@ use crate::world::{Stage, World};
 
 /// The tiny college seat with a class to recruit: pros made into high
 /// school seniors-to-be (the class of `class`) and juniors in your state.
-fn college(class: i32) -> (World, usize) {
+pub(super) fn college(class: i32) -> (World, usize) {
     let mut w = super::legacy::seat("college");
     let prog = w.seat.and_then(|s| s.program).unwrap();
     let st = w.programs[prog].state;
@@ -41,7 +41,7 @@ fn day(w: &mut World, d: Date) {
     campaign::day(w, d);
 }
 
-fn run(w: &mut World, from: Date, to: Date) {
+pub(super) fn run(w: &mut World, from: Date, to: Date) {
     let mut d = from;
     while d <= to {
         day(w, d);

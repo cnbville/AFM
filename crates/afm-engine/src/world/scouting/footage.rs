@@ -205,33 +205,48 @@ fn context(w: &World, i: usize, pos: Position) -> f64 {
     clamp(scheme + rel, -2.0, 2.0)
 }
 
-/// The day's stamp, and each (program, group, size)'s unit against its
-/// conference.
-type UnitCache = (u64, HashMap<(usize, usize, usize), f64>);
+/// The people list's stamp, and each (program, group, size)'s roster with
+/// its unit's mean.
+type UnitCache = ((u64, u64), HashMap<(usize, usize, usize), (Vec<usize>, Option<f64>)>);
 
 thread_local! {
-    /// Each program's unit against its conference, kept for the day (the
-    /// rosters don't move within it): every read of every player at the
-    /// program asks the same question.
+    /// Each program's unit, kept while nobody on the people list changes
+    /// (`People::stamp`) and its roster is the one it was read from: every
+    /// read of every player at the program asks the same question, and a
+    /// kept answer is always the fresh one. It was kept for the day until
+    /// 2026-12-22, but men can be hurt, move or leave within a day, so a
+    /// thread that had read a unit in the morning could give the old
+    /// answer and a thread that hadn't the new one, and the same seed
+    /// could build another world.
     static UNITS: std::cell::RefCell<UnitCache> = Default::default();
 }
 
-/// His unit (the line, the quarterback, the receivers) against the rest of
-/// his conference's, in fifths of a rating point's spread.
-fn unit_rel(w: &World, c: usize, g: crate::world::coach::Group, n: usize) -> f64 {
-    let stamp = (w.today.0 as u64) << 32 ^ (w.options.seed as u64) << 8 ^ (w.people.len() as u64).rotate_left(44);
-    let key = (c, g as usize, n);
-    if let Some(v) = UNITS.with(|u| {
+/// `unit_mean`, kept (`UNITS`).
+fn kept_unit_mean(w: &World, prog: usize, g: crate::world::coach::Group, n: usize) -> Option<f64> {
+    let stamp = w.people.stamp();
+    let roster = &w.programs[prog].roster;
+    UNITS.with(|u| {
         let mut u = u.borrow_mut();
         if u.0 != stamp {
             u.0 = stamp;
             u.1.clear();
         }
-        u.1.get(&key).copied()
-    }) {
-        return v;
-    }
-    let mine = unit_mean(w, c, g, n);
+        let key = (prog, g as usize, n);
+        if let Some((was, m)) = u.1.get(&key)
+            && was == roster
+        {
+            return *m;
+        }
+        let m = unit_mean(w, prog, g, n);
+        u.1.insert(key, (roster.clone(), m));
+        m
+    })
+}
+
+/// His unit (the line, the quarterback, the receivers) against the rest of
+/// his conference's, in fifths of a rating point's spread.
+pub(crate) fn unit_rel(w: &World, c: usize, g: crate::world::coach::Group, n: usize) -> f64 {
+    let mine = kept_unit_mean(w, c, g, n);
     let prog = &w.programs[c];
     let (mut s, mut k) = (0.0, 0.0);
     for (q, other) in w.programs.iter().enumerate() {
@@ -239,18 +254,16 @@ fn unit_rel(w: &World, c: usize, g: crate::world::coach::Group, n: usize) -> f64
             && other.conference == prog.conference
             && other.division == prog.division
             && other.plays(w.year)
-            && let Some(m) = unit_mean(w, q, g, n)
+            && let Some(m) = kept_unit_mean(w, q, g, n)
         {
             s += m;
             k += 1.0;
         }
     }
-    let rel = match (mine, k > 0.0) {
+    match (mine, k > 0.0) {
         (Some(m), true) => (m - s / k) / 5.0,
         _ => 0.0,
-    };
-    UNITS.with(|u| u.borrow_mut().1.insert(key, rel));
-    rel
+    }
 }
 
 /// The mean overall of a program's best `n` at a coaching group.
