@@ -1,0 +1,402 @@
+######## ROUND 2 23:56
+
+=== H00 programs columns
+
+>>> select cols from catalog where tbl='programs'
+cols
+["_row","id","real_name","fictional_name","division","conference","city","state","enrollment","academic_tier","stadium","tradition","legacy","recent","facilities","campus__level","campus__since","campus__read","campus__typical","campus__typical_read","campus__temporary","campus__live","campus__set","campus__open_plots","fans","prestige","prestige_start","prestige_rel","base","grades","brand_lift","last_grades","collective__budget","collective__school","collective__base","collective__trend","collective__drying_years","collective__moved","collective__buyouts","footprint","pipeline","pipeline_last_impact","head_coach","ad__name","ad__judgement","ad__patience","ad__since","hc_changed","oc","dc","position_coaches","roster","titles","titles_before","conference_titles","admissions_bar","special_admits","era__cut","era__cut_until","era__ban_until","era__roster_before","installed__off","installed__front","installed__shell","installed__off_known","installed__def_known","installed__by","film__off_snaps","film__def_snaps","film__concepts","film__faked","film__runs","film__cov","film__blitz","film__fronts","support__strength__name","support__strength__she","support__strength__rating","support__strength__since","support__strength__born","support__strength__pay","support__strength__coach","support__medical__name","support__medical__she","support__medical__rating","support__medical__since","support__medical__born","support__medical__pay","support__analytics__name","support__analytics__she","support__analytics__rating","support__analytics__since","support__analytics__born","support__analytics__pay","support__academic__name","support__academic__she","support__academic__rating","support__academic__since","support__academic__born","support__academic__pay","support__engagement__name","support__engagement__she","support__engagement__rating","support__engagement__since","support__engagement__born","support__engagement__pay","support__boss","support__seen","support__ops","support__staffed","team_mood","captains","story_push","pro_day","sideline","collective__big_booster","season_records","build_year"]
+
+=== H01 every FBS program's pull parts
+
+>>> select q.real_name n, q.conference c, q.state st, s.code, round(q.fans,3) f, round(q.prestige,3) p, round(q.tradition,3) t, q.enrollment e from programs q left join states s on s._row=q.state where q.division='FBS' order by c, n
+n | c | st | code | f | p | t | e
+Boston College | ACC | 21 | MA | 0.621 | 0.629 | 0.546 | 15046
+California | ACC | 4 | CA | 0.787 | 0.738 | 0.717 | 45435
+Clemson | ACC | 40 | SC | 0.854 | 0.799 | 0.704 | 27341
+Duke | ACC | 33 | NC | 0.565 | 0.564 | 0.554 | 17620
+Florida State | ACC | 9 | FL | 0.932 | 0.951 | 0.857 | 45130
+Georgia Tech | ACC | 10 | GA | 0.86 | 0.798 | 0.809 | 43844
+Louisville | ACC | 17 | KY | 0.494 | 0.535 | 0.371 | 22140
+Miami (FL) | ACC | 9 | FL | 0.938 | 0.858 | 0.89 | 19096
+NC State | ACC | 33 | NC | 0.609 | 0.601 | 0.528 | 36831
+North Carolina | ACC | 33 | NC | 0.71 | 0.669 | 0.6 | 31733
+Pittsburgh | ACC | 38 | PA | 0.992 | 0.873 | 0.922 | 29238
+SMU | ACC | 43 | TX | 0.608 | 0.606 | 0.607 | 12385
+Stanford | ACC | 4 | CA | 0.767 | 0.683 | 0.655 | 17680
+Syracuse | ACC | 32 | NY | 0.753 | 0.713 | 0.676 | 21772
+Virginia | ACC | 46 | VA | 0.665 | 0.685 | 0.548 | 26026
+Virginia Tech | ACC | 46 | VA | 0.734 | 0.668 | 0.603 | 37279
+Wake Forest | ACC | 33 | NC | 0.528 | 0.527 | 0.485 | 8947
+Charlotte | American | 33 | NC | 0.441 | 0.532 | 0.364 | 30448
+Florida Atlantic | American | 9 | FL | 0.554 | 0.527 | 0.42 | 30155
+Memphis | American | 42 | TN | 0.514 | 0.493 | 0.391 | 21622
+Navy | American | 20 | MD | 0.657 | 0.652 | 0.56 | 4528
+North Texas | American | 43 | TX | 0.488 | 0.542 | 0.402 | 46940
+Tulane | American | 18 | LA | 0.547 | 0.483 | 0.418 | 13127
+Tulsa | American | 36 | OK | 0.426 | 0.477 | 0.357 | 3832
+UAB | American | 0 | AL | 0.517 | 0.537 | 0.404 | 22289
+UTSA | American | 43 | TX | 0.497 | 0.493 | 0.363 | 34734
+Air Force | Big 12 | 5 | CO | 0.653 | 0.571 | 0.511 | 4181
+Arizona | Big 12 | 2 | AZ | 0.659 | 0.64 | 0.541 | 49471
+Arizona State | Big 12 | 2 | AZ | 0.894 | 0.817 | 0.776 | 77881
+BYU | Big 12 | 44 | UT | 0.609 | 0.611 | 0.471 | 34802
+Baylor | Big 12 | 43 | TX | 0.951 | 0.924 | 0.812 | 20626
+Cincinnati | Big 12 | 35 | OH | 0.565 | 0.571 | 0.465 | 50921
+Colorado | Big 12 | 5 | CO | 0.76 | 0.756 | 0.671 | 37956
+East Carolina | Big 12 | 33 | NC | 0.724 | 0.603 | 0.515 | 28021
+Houston | Big 12 | 43 | TX | 0.662 | 0.716 | 0.673 | 47031
+Iowa State | Big 12 | 15 | IA | 0.542 | 0.573 | 0.504 | 30708
+Kansas | Big 12 | 16 | KS | 0.622 | 0.689 | 0.6 | 26780
+Kansas State | Big 12 | 16 | KS | 0.472 | 0.551 | 0.455 | 20229
+Oklahoma State | Big 12 | 36 | OK | 0.592 | 0.646 | 0.511 | 24660
+South Florida | Big 12 | 9 | FL | 0.618 | 0.569 | 0.419 | 44322
+TCU | Big 12 | 43 | TX | 0.7 | 0.653 | 0.63 | 11938
+Texas Tech | Big 12 | 43 | TX | 0.818 | 0.854 | 0.709 | 40542
+UCF | Big 12 | 9 | FL | 0.494 | 0.57 | 0.389 | 70406
+UTEP | Big 12 | 43 | TX | 0.516 | 0.48 | 0.379 | 24003
+Utah | Big 12 | 44 | UT | 0.656 | 0.635 | 0.533 | 34464
+West Virginia | Big 12 | 48 | WV | 0.67 | 0.648 | 0.576 | 25474
+Army | Big Ten | 32 | NY | 0.685 | 0.601 | 0.597 | 4594
+Illinois | Big Ten | 13 | IL | 0.872 | 0.88 | 0.829 | 56607
+Indiana | Big Ten | 14 | IN | 0.617 | 0.601 | 0.498 | 45328
+Iowa | Big Ten | 15 | IA | 0.845 | 0.809 | 0.772 | 29909
+Maryland | Big Ten | 20 | MD | 0.864 | 0.779 | 0.8 | 41272
+Michigan | Big Ten | 22 | MI | 0.966 | 0.831 | 0.858 | 50278
+Michigan State | Big Ten | 22 | MI | 0.568 | 0.55 | 0.584 | 49659
+Minnesota | Big Ten | 23 | MN | 0.767 | 0.821 | 0.747 | 52376
+Nebraska | Big Ten | 27 | NE | 0.588 | 0.579 | 0.575 | 24431
+Northwestern | Big Ten | 13 | IL | 0.52 | 0.595 | 0.459 | 22933
+Ohio State | Big Ten | 35 | OH | 0.915 | 0.824 | 0.829 | 61677
+Oregon | Big Ten | 37 | OR | 0.5 | 0.556 | 0.483 | 22257
+Penn State | Big Ten | 38 | PA | 0.813 | 0.805 | 0.742 | 47560
+Purdue | Big Ten | 14 | IN | 0.658 | 0.656 | 0.585 | 49639
+Rice | Big Ten | 43 | TX | 0.54 | 0.521 | 0.476 | 8285
+Rutgers | Big Ten | 30 | NJ | 0.779 | 0.704 | 0.703 | 50804
+UCLA | Big Ten | 4 | CA | 0.868 | 0.786 | 0.701 | 47516
+USC | Big Ten | 4 | CA | 0.893 | 0.818 | 0.818 | 49318
+Washington | Big Ten | 47 | WA | 0.859 | 0.784 | 0.7 | 52439
+Wisconsin | Big Ten | 49 | WI | 0.775 | 0.762 | 0.71 | 47932
+Long Beach State | Big West | 4 | CA | 0.465 | 0.431 | 0.295 | 8000
+Delaware | CUSA | 7 | DE | 0.493 | 0.527 | 0.364 | 24221
+Jacksonville State | CUSA | 0 | AL | 0.515 | 0.58 | 0.437 | 9540
+Missouri State | CUSA | 25 | MO | 0.39 | 0.452 | 0.311 | 23418
+New Mexico State | CUSA | 31 | NM | 0.434 | 0.451 | 0.336 | 13904
+Sam Houston | CUSA | 43 | TX | 0.387 | 0.467 | 0.314 | 21679
+Temple | CUSA | 38 | PA | 0.758 | 0.678 | 0.631 | 35626
+Washington State | CUSA | 47 | WA | 0.683 | 0.615 | 0.632 | 29843
+Western Kentucky | CUSA | 17 | KY | 0.395 | 0.458 | 0.322 | 16750
+Cal State Fullerton | Independent | 4 | CA | 0.453 | 0.427 | 0.269 | 8000
+Notre Dame | Independent | 14 | IN | 0.894 | 0.735 | 0.808 | 13139
+UConn | Independent | 6 | CT | 0.512 | 0.524 | 0.376 | 32146
+Wichita State | Independent | 16 | KS | 0.51 | 0.456 | 0.411 | 8000
+Akron | MAC | 35 | OH | 0.481 | 0.568 | 0.426 | 14516
+Ball State | MAC | 14 | IN | 0.547 | 0.518 | 0.484 | 19337
+Bowling Green | MAC | 35 | OH | 0.533 | 0.565 | 0.491 | 17645
+Buffalo | MAC | 32 | NY | 0.375 | 0.462 | 0.329 | 32332
+Kent State | MAC | 35 | OH | 0.526 | 0.527 | 0.451 | 26597
+Ohio | MAC | 35 | OH | 0.529 | 0.51 | 0.42 | 24429
+UMass | MAC | 21 | MA | 0.409 | 0.451 | 0.304 | 32045
+Western Michigan | MAC | 22 | MI | 0.507 | 0.537 | 0.427 | 19038
+Hawaii | Mountain West | 11 | HI | 0.694 | 0.594 | 0.582 | 19097
+Nevada | Mountain West | 28 | NV | 0.415 | 0.511 | 0.365 | 21034
+New Mexico | Mountain West | 31 | NM | 0.551 | 0.504 | 0.445 | 21738
+North Dakota State | Mountain West | 34 | ND | 0.469 | 0.515 | 0.382 | 11952
+Northern Illinois | Mountain West | 13 | IL | 0.536 | 0.599 | 0.499 | 16234
+San Jose State | Mountain West | 4 | CA | 0.42 | 0.487 | 0.358 | 37133
+UNLV | Mountain West | 28 | NV | 0.576 | 0.522 | 0.442 | 30679
+Wyoming | Mountain West | 50 | WY | 0.449 | 0.444 | 0.357 | 11479
+Boise State | Pac-12 | 12 | ID | 0.568 | 0.502 | 0.427 | 25830
+Central Michigan | Pac-12 | 22 | MI | 0.535 | 0.542 | 0.483 | 15465
+Colorado State | Pac-12 | 5 | CO | 0.542 | 0.531 | 0.443 | 32777
+Eastern Michigan | Pac-12 | 22 | MI | 0.651 | 0.607 | 0.571 | 15370
+FIU | Pac-12 | 9 | FL | 0.475 | 0.514 | 0.401 | 56732
+Fresno State | Pac-12 | 4 | CA | 0.507 | 0.582 | 0.449 | 24585
+Georgia Southern | Pac-12 | 10 | GA | 0.584 | 0.617 | 0.51 | 27091
+Kennesaw State | Pac-12 | 10 | GA | 0.408 | 0.544 | 0.366 | 45152
+Liberty | Pac-12 | 46 | VA | 0.483 | 0.538 | 0.399 | 95148
+Louisiana | Pac-12 | 18 | LA | 0.642 | 0.567 | 0.518 | 16225
+Miami (OH) | Pac-12 | 35 | OH | 0.573 | 0.598 | 0.486 | 19216
+Middle Tennessee | Pac-12 | 42 | TN | 0.459 | 0.512 | 0.362 | 20857
+Oregon State | Pac-12 | 37 | OR | 0.556 | 0.563 | 0.491 | 33193
+Sacramento State | Pac-12 | 4 | CA | 0.426 | 0.48 | 0.323 | 31274
+Texas State | Pac-12 | 43 | TX | 0.487 | 0.461 | 0.371 | 37864
+Toledo | Pac-12 | 35 | OH | 0.544 | 0.545 | 0.476 | 17045
+Utah State | Pac-12 | 44 | UT | 0.476 | 0.52 | 0.407 | 27426
+Alabama | SEC | 0 | AL | 0.989 | 0.94 | 0.944 | 38316
+Arkansas | SEC | 3 | AR | 0.664 | 0.649 | 0.597 | 29068
+Auburn | SEC | 0 | AL | 0.728 | 0.694 | 0.632 | 31526
+Florida | SEC | 9 | FL | 0.842 | 0.777 | 0.713 | 55781
+Georgia | SEC | 10 | GA | 0.962 | 0.909 | 0.979 | 40118
+Kentucky | SEC | 17 | KY | 0.596 | 0.609 | 0.54 | 30390
+LSU | SEC | 18 | LA | 0.953 | 0.793 | 0.768 | 35912
+Mississippi State | SEC | 24 | MS | 0.568 | 0.568 | 0.5 | 23086
+Missouri | SEC | 25 | MO | 0.789 | 0.717 | 0.66 | 31412
+Oklahoma | SEC | 36 | OK | 0.796 | 0.752 | 0.756 | 28042
+Ole Miss | SEC | 24 | MS | 0.537 | 0.555 | 0.527 | 21203
+San Diego State | SEC | 4 | CA | 0.588 | 0.567 | 0.434 | 35732
+South Carolina | SEC | 40 | SC | 0.527 | 0.532 | 0.455 | 35471
+Tennessee | SEC | 42 | TN | 0.864 | 0.82 | 0.791 | 31701
+Texas | SEC | 43 | TX | 0.952 | 0.84 | 0.908 | 51991
+Texas A&M | SEC | 43 | TX | 0.884 | 0.812 | 0.783 | 72530
+Vanderbilt | SEC | 42 | TN | 0.615 | 0.6 | 0.59 | 13796
+Appalachian State | Sun Belt | 33 | NC | 0.422 | 0.488 | 0.344 | 21798
+Arkansas State | Sun Belt | 3 | AR | 0.545 | 0.596 | 0.476 | 12863
+Coastal Carolina | Sun Belt | 40 | SC | 0.439 | 0.472 | 0.35 | 10473
+Georgia State | Sun Belt | 10 | GA | 0.454 | 0.468 | 0.366 | 55466
+James Madison | Sun Belt | 46 | VA | 0.403 | 0.481 | 0.335 | 22224
+Louisiana Tech | Sun Belt | 18 | LA | 0.481 | 0.517 | 0.39 | 11037
+Marshall | Sun Belt | 48 | WV | 0.466 | 0.504 | 0.378 | 11125
+Old Dominion | Sun Belt | 46 | VA | 0.428 | 0.523 | 0.369 | 23494
+South Alabama | Sun Belt | 0 | AL | 0.538 | 0.538 | 0.466 | 13992
+Southern Miss | Sun Belt | 24 | MS | 0.526 | 0.509 | 0.43 | 14146
+Troy | Sun Belt | 0 | AL | 0.474 | 0.524 | 0.411 | 14901
+ULM | Sun Belt | 18 | LA | 0.4 | 0.412 | 0.283 | 8565
+
+=== H02 clubs that move: every event
+
+>>> select event__when__date d, event__text t from log_events where event__text like '%relocat%' or event__text like '%move to San Diego%' or event__text like '%move to Oakland%' or event__text like '%moves to Oakland%' or event__text like '%moves to San Diego%' or event__text like '%owners approve%' limit 60
+d | t
+21320 | The owners approve the sale of the Tampa Bay Buccaneers: John Davis buys the club from Charles Stevens for $6.04 billion.
+21634 | The owners vote to let the Cincinnati Bengals move to Oakland, CA, when the new stadium opens in 2032. The relocation fee is $1.55 billion.
+21998 | The owners vote to let the Denver Broncos move to San Diego, CA, when the new stadium opens in 2033. The relocation fee is $1.67 billion.
+22783 | The owners approve the sale of the Pittsburgh Steelers: David Herdrich buys the club from John Nash for $11.51 billion.
+23147 | The owners approve the sale of the Dallas Cowboys: Meade Lieske II buys the club from Edward Krabbe for $18.24 billion.
+23460 | Five years ago today: The owners vote to let the Cincinnati Bengals move to Oakland, CA, when the new stadium opens in 2032. The relocation fee is $1.55 billion.
+
+=== H03 media deals and leagues' moves
+
+>>> select event__when__date d, event__text t from log_events where event__text like '%media deal%' or event__text like '%joins the%' or event__text like '%leaves the%' or event__text like '%leave the%' limit 120
+d | t
+20270 | UMass officially joins the MAC today, ending its years as an independent.
+20270 | Richmond officially leaves the CAA for the Patriot today.
+20270 | Barton officially leaves the SAC for the Conference Carolinas today.
+20270 | Chowan officially leaves the GSC for the Conference Carolinas today.
+20270 | Erskine officially leaves the GSC for the Conference Carolinas today.
+20270 | UNC Pembroke officially leaves the MEC for the Conference Carolinas today.
+20270 | North Greenville officially leaves the GSC for the Conference Carolinas today.
+20270 | Shorter officially leaves the GSC for the Conference Carolinas today.
+20336 | Iowa State's tradition is to honor a jersey rather than retire it. Kendrick Lisanti's No. 27 joins the list. Kendrick Lisanti's grandchildren held his hands at midfield as Iowa State honored him at halftime against Iowa.
+20462 | Sean Phillips leaves The Citadel after 1 season.
+20469 | Sean Phillips leaves The Citadel after 1 season.
+20470 | Sean Phillips leaves The Citadel after 1 season.
+20472 | Sean Phillips leaves The Citadel after 1 season.
+20476 | Sean Phillips leaves The Citadel after 1 season.
+20477 | Sean Phillips leaves The Citadel after 1 season.
+20635 | Boise State officially leaves the Mountain West for the Pac-12 today.
+20635 | Colorado State officially leaves the Mountain West for the Pac-12 today.
+20635 | Fresno State officially leaves the Mountain West for the Pac-12 today.
+20635 | Louisiana Tech officially leaves the CUSA for the Sun Belt today.
+20635 | Northern Illinois officially leaves the MAC for the Mountain West today.
+20635 | San Diego State officially leaves the Mountain West for the Pac-12 today.
+20635 | Texas State officially leaves the Sun Belt for the Pac-12 today.
+20635 | Utah State officially leaves the Mountain West for the Pac-12 today.
+20635 | UTEP officially leaves the CUSA for the Mountain West today.
+20635 | Sacred Heart officially joins the CAA today, ending its years as an independent.
+20635 | Southern Utah officially leaves the UAC for the Big Sky today.
+20635 | Tennessee Tech officially leaves the OVC-Big South for the SoCon today.
+20635 | Utah Tech officially leaves the UAC for the Big Sky today.
+20635 | Villanova officially leaves the CAA for the Patriot today.
+20635 | William & Mary officially leaves the CAA for the Patriot today.
+20906 | Heather Manes of the Cincinnati Courier spent the week asking around. Nobody has settled it. Is this Ian Dunn's last season? "If I read everything they say about me, I'd never leave the house," Dunn said.
+21000 | Rice accepts an invitation to leave the American for the Big Ten, from next season.
+21000 | UTEP accepts an invitation to leave the Mountain West for the Big 12, from next season.
+21000 | Air Force accepts an invitation to leave the Mountain West for the Big 12, from next season.
+21066 | Tennessee's tradition is to honor a jersey rather than retire it. Mekhi Lewis' No. 3 joins the list. At halftime against Baylor, Tennessee honored Mekhi Lewis, and the visiting fans stood too.
+21366 | Rice officially leaves the American for the Big Ten today.
+21366 | UTEP officially leaves the Mountain West for the Big 12 today.
+21366 | Air Force officially leaves the Mountain West for the Big 12 today.
+21366 | The MAC signs a new media deal through 2035: $2.9 million a school a year, a raise.
+21366 | Army accepts an invitation to leave the American for the Big Ten, from next season.
+21366 | South Florida accepts an invitation to leave the American for the Big 12, from next season.
+21366 | East Carolina accepts an invitation to leave the American for the Big 12, from next season.
+21731 | Army officially leaves the American for the Big Ten today.
+21731 | South Florida officially leaves the American for the Big 12 today.
+21731 | East Carolina officially leaves the American for the Big 12 today.
+21731 | FIU accepts an invitation to leave the CUSA for the Pac-12, from next season.
+21731 | Liberty accepts an invitation to leave the CUSA for the Pac-12, from next season.
+21731 | San Diego State accepts an invitation to leave the Pac-12 for the Big West, from next season.
+21801 | Florida's tradition is to honor a jersey rather than retire it. Matthew Johnson's No. 18 joins the list. Matthew Johnson got the loudest cheer of the night at Florida's game against Kennesaw State, and he did not play a down.
+22096 | FIU officially leaves the CUSA for the Pac-12 today.
+22096 | Liberty officially leaves the CUSA for the Pac-12 today.
+22096 | San Diego State officially leaves the Pac-12 for the Big West today.
+22096 | Middle Tennessee accepts an invitation to leave the CUSA for the Pac-12, from next season.
+22096 | Kennesaw State accepts an invitation to leave the CUSA for the Pac-12, from next season.
+22096 | Temple accepts an invitation to leave the American for the Big West, from next season.
+22096 | San Diego State accepts an invitation to leave the Big West for the CUSA, from next season.
+22461 | Middle Tennessee officially leaves the CUSA for the Pac-12 today.
+22461 | Kennesaw State officially leaves the CUSA for the Pac-12 today.
+22461 | Temple officially leaves the American for the Big West today.
+22461 | San Diego State officially leaves the Big West for the CUSA today.
+22461 | The Big Ten signs a new media deal through 2038: $91.5 million a school a year, about the same.
+22461 | San Diego State accepts an invitation to leave the CUSA for the Pac-12, from next season.
+22461 | Louisiana accepts an invitation to leave the Sun Belt for the Pac-12, from next season.
+22461 | Temple accepts an invitation to leave the Big West for the CUSA, from next season.
+22529 | Gardner-Webb's tradition is to honor a jersey rather than retire it. Jason Viola's No. 10 joins the list. Old film of Jason Viola played on the scoreboard while he stood on the 50 at halftime against Mercyhurst. The crowd watched the screen, then him, then the screen again.
+22617 | The vote of confidence is a week old, and nobody has repeated it. "I leave the rumors to the people who get paid to write them," Cinelli said.
+22827 | San Diego State officially leaves the CUSA for the Pac-12 today.
+22827 | Louisiana officially leaves the Sun Belt for the Pac-12 today.
+22827 | Temple officially leaves the Big West for the CUSA today.
+22827 | The American signs a new media deal through 2039: $7.7 million a school a year, a cut.
+22827 | The Big 12 signs a new media deal through 2039: $60.9 million a school a year, a raise.
+22827 | The Big West signs a new media deal through 2039: $3.7 million a school a year, about the same.
+22827 | The CUSA signs a new media deal through 2039: $2.4 million a school a year, a raise.
+22827 | The Pac-12 signs a new media deal through 2039: $11.3 million a school a year, about the same.
+22827 | The Sun Belt signs a new media deal through 2039: $3.3 million a school a year, a raise.
+22827 | Eastern Michigan accepts an invitation to leave the MAC for the Pac-12, from next season.
+22827 | Central Michigan accepts an invitation to leave the MAC for the Pac-12, from next season.
+22914 | Texas A&M's tradition is to honor a jersey rather than retire it. Desi Taylor's No. 32 joins the list. The band spelled out Desi Taylor's number on the field at halftime of Texas A&M against Missouri.
+23192 | Eastern Michigan officially leaves the MAC for the Pac-12 today.
+23192 | Central Michigan officially leaves the MAC for the Pac-12 today.
+23192 | The Mountain West signs a new media deal through 2040: $5.5 million a school a year, a cut.
+23192 | San Diego State accepts an invitation to leave the Pac-12 for the SEC, from next season.
+23192 | Georgia Southern accepts an invitation to leave the Sun Belt for the Pac-12, from next season.
+23192 | Miami (OH) accepts an invitation to leave the MAC for the Pac-12, from next season.
+23192 | Washington State accepts an invitation to leave the Pac-12 for the CUSA, from next season.
+23557 | San Diego State officially leaves the Pac-12 for the SEC today.
+23557 | Georgia Southern officially leaves the Sun Belt for the Pac-12 today.
+23557 | Miami (OH) officially leaves the MAC for the Pac-12 today.
+23557 | Washington State officially leaves the Pac-12 for the CUSA today.
+23557 | Toledo accepts an invitation to leave the MAC for the Pac-12, from next season.
+23557 | Sacramento State accepts an invitation to leave the MAC for the Pac-12, from next season.
+23642 | Bryant's tradition is to honor a jersey rather than retire it. Kayden Jones' No. 30 joins the list. Bryant honored Kayden Jones at halftime against Albany, and the second half began with the home crowd still buzzing.
+
+=== H04 stored deals
+
+>>> select * from finance__deals
+_row | conference | per_school | until | k
+0 | ACC | 64860812.0 | 2036 | 58984990.0
+1 | American | 8576797.0 | 2039 | 13414189.0
+2 | Big 12 | 67480470.0 | 2039 | 76624610.0
+3 | Big Ten | 104960530.0 | 2038 | 97829490.0
+4 | Big West | 4156022.5 | 2039 | 5551303.0
+5 | CUSA | 2708831.5 | 2039 | 5247381.5
+6 | MAC | 3714230.8 | 2035 | 5772980.0
+7 | Mountain West | 5844027.5 | 2040 | 11704909.0
+8 | Pac-12 | 12556505.0 | 2039 | 19028486.0
+9 | SEC | 89273870.0 | 2042 | 87780660.0
+10 | Sun Belt | 3707913.8 | 2039 | 7439158.0
+
+=== H05 college title share by league, 2026 on
+
+>>> select conference c, sum(national_title) t, count(*) n from programs__seasons where division='FBS' and year>=2026 group by 1
+c | t | n
+ACC | 4 | 170
+American | 0 | 106
+Big 12 | 2 | 190
+Big Ten | 0 | 195
+Big West | 0 | 2
+CUSA | 0 | 85
+Independent | 0 | 20
+MAC | 0 | 120
+Mountain West | 0 | 84
+Pac-12 | 0 | 112
+SEC | 3 | 162
+Sun Belt | 0 | 134
+
+=== H06 the movers' records before and after
+
+>>> select q.real_name n, y.year, y.conference c, y.wins w, y.losses l, round(y.strength,1) s from programs__seasons y join programs q on q._row=y._parent where q.real_name in ('Rice','UTEP','Air Force','Army','South Florida','East Carolina','San Diego State','Temple') and y.year>=2024 order by 1,2
+n | year | c | w | l | s
+Air Force | 2024 | Mountain West | 4 | 8 | 60.6
+Air Force | 2025 | Mountain West | 3 | 9 | 61.4
+Air Force | 2026 | Mountain West | 7 | 7 | 58.5
+Air Force | 2027 | Mountain West | 9 | 5 | 59.2
+Air Force | 2028 | Big 12 | 1 | 11 | 58.7
+Air Force | 2029 | Big 12 | 1 | 11 | 59.0
+Air Force | 2030 | Big 12 | 7 | 6 | 60.0
+Air Force | 2031 | Big 12 | 4 | 8 | 59.9
+Air Force | 2032 | Big 12 | 4 | 8 | 59.5
+Air Force | 2033 | Big 12 | 2 | 10 | 60.2
+Air Force | 2034 | Big 12 | 9 | 4 | 63.0
+Air Force | 2035 | Big 12 | 5 | 7 | 60.6
+Army | 2024 | American | 10 | 3 | 61.3
+Army | 2025 | American | 9 | 4 | 61.0
+Army | 2026 | American | 9 | 4 | 61.2
+Army | 2027 | American | 9 | 5 | 64.1
+Army | 2028 | American | 10 | 4 | 62.8
+Army | 2029 | Big Ten | 6 | 6 | 61.4
+Army | 2030 | Big Ten | 2 | 10 | 60.1
+Army | 2031 | Big Ten | 1 | 11 | 62.4
+Army | 2032 | Big Ten | 4 | 8 | 64.1
+Army | 2033 | Big Ten | 5 | 7 | 65.8
+Army | 2034 | Big Ten | 2 | 10 | 62.4
+Army | 2035 | Big Ten | 2 | 9 | 63.0
+East Carolina | 2024 | American | 10 | 3 | 61.3
+East Carolina | 2025 | American | 11 | 3 | 60.4
+East Carolina | 2026 | American | 9 | 4 | 59.7
+East Carolina | 2027 | American | 13 | 1 | 62.9
+East Carolina | 2028 | American | 4 | 8 | 62.0
+East Carolina | 2029 | Big 12 | 2 | 10 | 59.5
+East Carolina | 2030 | Big 12 | 4 | 8 | 61.9
+East Carolina | 2031 | Big 12 | 5 | 8 | 62.6
+East Carolina | 2032 | Big 12 | 7 | 6 | 65.7
+East Carolina | 2033 | Big 12 | 8 | 5 | 63.5
+East Carolina | 2034 | Big 12 | 7 | 6 | 63.9
+East Carolina | 2035 | Big 12 | 6 | 6 | 65.3
+Rice | 2024 | American | 7 | 6 | 62.1
+Rice | 2025 | American | 4 | 8 | 58.7
+Rice | 2026 | American | 4 | 8 | 62.6
+Rice | 2027 | American | 2 | 10 | 60.7
+Rice | 2028 | Big Ten | 0 | 12 | 59.7
+Rice | 2029 | Big Ten | 3 | 9 | 62.4
+Rice | 2030 | Big Ten | 0 | 12 | 62.7
+Rice | 2031 | Big Ten | 3 | 9 | 62.0
+Rice | 2032 | Big Ten | 4 | 8 | 61.0
+Rice | 2033 | Big Ten | 3 | 9 | 60.5
+Rice | 2034 | Big Ten | 4 | 8 | 61.6
+Rice | 2035 | Big Ten | 2 | 10 | 61.1
+San Diego State | 2024 | Mountain West | 6 | 7 | 57.3
+San Diego State | 2025 | Mountain West | 5 | 7 | 60.0
+San Diego State | 2026 | Pac-12 | 9 | 4 | 59.1
+San Diego State | 2027 | Pac-12 | 3 | 9 | 56.8
+San Diego State | 2028 | Pac-12 | 2 | 10 | 57.8
+San Diego State | 2029 | Pac-12 | 4 | 8 | 60.5
+San Diego State | 2030 | Big West | 8 | 5 | 60.0
+San Diego State | 2031 | CUSA | 7 | 6 | 59.2
+San Diego State | 2032 | Pac-12 | 11 | 3 | 60.8
+San Diego State | 2033 | Pac-12 | 5 | 6 | 58.1
+San Diego State | 2034 | SEC | 0 | 12 | 57.3
+San Diego State | 2035 | SEC | 2 | 10 | 60.3
+South Florida | 2024 | American | 6 | 7 | 61.3
+South Florida | 2025 | American | 12 | 2 | 63.1
+South Florida | 2026 | American | 10 | 4 | 62.4
+South Florida | 2027 | American | 8 | 5 | 62.8
+South Florida | 2028 | American | 2 | 10 | 61.8
+South Florida | 2029 | Big 12 | 3 | 9 | 59.0
+South Florida | 2030 | Big 12 | 7 | 6 | 60.9
+South Florida | 2031 | Big 12 | 8 | 5 | 62.2
+South Florida | 2032 | Big 12 | 9 | 4 | 62.6
+South Florida | 2033 | Big 12 | 4 | 8 | 62.6
+South Florida | 2034 | Big 12 | 8 | 5 | 62.9
+South Florida | 2035 | Big 12 | 5 | 7 | 60.9
+Temple | 2024 | American | 4 | 8 | 61.4
+Temple | 2025 | American | 1 | 11 | 57.0
+Temple | 2026 | American | 5 | 8 | 55.8
+Temple | 2027 | American | 6 | 7 | 58.3
+Temple | 2028 | American | 8 | 5 | 62.1
+Temple | 2029 | American | 10 | 4 | 63.5
+Temple | 2030 | American | 7 | 6 | 60.2
+Temple | 2031 | Big West | 9 | 1 | 62.4
+Temple | 2032 | CUSA | 10 | 4 | 60.4
+Temple | 2033 | CUSA | 12 | 2 | 59.7
+Temple | 2034 | CUSA | 8 | 6 | 60.2
+Temple | 2035 | CUSA | 11 | 1 | 58.6
+UTEP | 2024 | CUSA | 8 | 5 | 61.9
+UTEP | 2025 | CUSA | 6 | 7 | 58.7
+UTEP | 2026 | Mountain West | 11 | 3 | 59.7
+UTEP | 2027 | Mountain West | 6 | 7 | 58.9
+UTEP | 2028 | Big 12 | 1 | 11 | 61.2
+UTEP | 2029 | Big 12 | 4 | 8 | 60.4
+UTEP | 2030 | Big 12 | 4 | 8 | 59.1
+UTEP | 2031 | Big 12 | 3 | 9 | 59.1
+UTEP | 2032 | Big 12 | 0 | 12 | 59.6
+UTEP | 2033 | Big 12 | 3 | 9 | 59.4
+UTEP | 2034 | Big 12 | 3 | 9 | 60.5
+UTEP | 2035 | Big 12 | 2 | 10 | 59.1
+
+=== H07 strength of schedule rivalry: how many different opponents a school meets over six seasons of league play
+
+>>> select 1
+1
+1
+######## END ROUND 2
