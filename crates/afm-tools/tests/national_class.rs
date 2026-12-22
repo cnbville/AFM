@@ -123,7 +123,12 @@ fn rarely_drafts_d2_players_and_never_before_day_3() {
         assert!(sm.d2_earliest_round.unwrap() >= 4);
     }
     assert!(sm.d2_udfa > sm.d2_drafted);
-    assert!(s().drafted_share_by_stars.from_fcs > 0.01 && s().drafted_share_by_stars.from_fcs < 0.12);
+    // Two to thirteen FCS men a class, so one class can't show the share: over
+    // the 32 it is 3.0% on the old boards and 2.9% on the boards' demand by
+    // position (2026-12-22).
+    let fcs = mean_of(|s| s.drafted_share_by_stars.from_fcs);
+    println!("drafted from the FCS: {:.1}%", 100.0 * fcs);
+    assert!((0.02..0.12).contains(&fcs), "drafted from the FCS: {:.1}%", 100.0 * fcs);
     // Standouts move up through the transfer portal instead.
     assert!(sm.players_moved_up > 100);
     assert!(sm.drafted_after_moving_up > 0);
