@@ -275,6 +275,9 @@ enum Last {
     Laterals,
     /// Fades to the end zone from inside `HAIL_FROM`.
     Shot,
+    /// The last down too far out for a Hail Mary: a deep ball that takes the
+    /// time left.
+    Heave,
 }
 /// Pre-snap fouls (engine gaps lane EG5; proposed, not confirmed). The
 /// snap count on third and fourth down lifts the line's false starts by
@@ -2366,7 +2369,9 @@ impl<'a> Game<'a> {
             return ClockRun::Normal;
         }
         let line = self.x + self.togo;
-        if self.kneels_out(self.game_left() - 6.0, self.rules().downs()) && line < goal() - 1.0 {
+        if self.kneels_out(self.game_left() - 6.0, self.rules().downs(), self.stops(), KNEEL_PLAY)
+            && line < goal() - 1.0
+        {
             ClockRun::Down(line)
         } else {
             ClockRun::Stay
@@ -2419,24 +2424,23 @@ impl<'a> Game<'a> {
 
     /// The seconds under which this side kneels out the half from here
     /// rather than try a play (engine gaps item 15): the second quarter at
-    /// any score, and the end of regulation when tied. Real NFL teams with
-    /// the ball in their own end and 40 seconds or less left in the second
-    /// quarter knelt on 1% of first snaps with 30-40 s left, 13% with
-    /// 20-30, 49% with 10-20 and 86% with 10 or less (nflverse 2021-2025);
-    /// the farther back, the sooner, and from midfield on hardly ever.
-    /// Tied at the end of regulation a side kneels sooner still, for a
-    /// turnover there loses the game. A bold coach waits longer; the
-    /// coach's own lean is drawn once a drive on its own key (proposed, not
-    /// confirmed: 15 s at his own 25, a second more or less a yard, four
-    /// seconds' spread, a second for each point of boldness).
+    /// any score, and the end of regulation when tied. Real NFL sides on
+    /// first down in their own half before halftime, where the kneels run
+    /// the half out, knelt half the time with 15 s left at their own 25 and
+    /// about 0.8 s sooner for each yard farther back, with a spread of 7.8 s
+    /// (nflverse 2021-2025, 1,258 snaps, `kneel_half.py`); the score didn't
+    /// matter, and tied at the end of regulation they do the same (28 of 98
+    /// knelt, 31 by that line), so a tied side no longer kneels 12 s sooner.
+    /// A bold coach waits longer, a second for each point of boldness; the
+    /// coach's own lean is drawn once a drive on its own key and fills the
+    /// rest of the spread (proposed, not confirmed).
     fn kneel_time(&self) -> f64 {
         let o = self.poss;
         let yl = goal() - self.x;
         let drive = (self.stats.team[0].drives + self.stats.team[1].drives) as u64;
-        let noise = 4.0 * crate::world::season::key_normal(self.s.seed ^ 0x4B4E_EE15, drive * 4 + self.quarter as u64);
+        let noise = 7.0 * crate::world::season::key_normal(self.s.seed ^ 0x4B4E_EE15, drive * 4 + self.quarter as u64);
         let agg = self.sides[o].team.staff.offense.aggressiveness;
-        let tied_late = self.quarter >= 4 && self.diff(o) == 0;
-        15.0 + (yl - 75.0) - (agg - 10.0) + noise + if tied_late { 12.0 } else { 0.0 }
+        15.0 + 0.77 * (yl - 75.0) - (agg - 10.0) + noise
     }
 
     /// Garbage time (`garbage`): at each new drive and each new quarter both
@@ -4612,9 +4616,9 @@ impl<'a> Game<'a> {
         // A throw to the end zone (fades from close in, a Hail Mary from
         // farther), or the laterals off a short cross from too far out (the
         // men cross close together, so a trailer is near for the pitch).
-        if let Some(l @ (Last::Hail | Last::Laterals | Last::Shot)) = last {
+        if let Some(l @ (Last::Hail | Last::Laterals | Last::Shot | Last::Heave)) = last {
             let concept = match l {
-                Last::Hail => "four verticals",
+                Last::Hail | Last::Heave => "four verticals",
                 Last::Shot => "fades",
                 _ => "shallow cross",
             };
@@ -4629,6 +4633,9 @@ impl<'a> Game<'a> {
             call.why = match l {
                 Last::Hail => "a Hail Mary: time for one throw to the end zone",
                 Last::Shot => "the last play: a throw to the end zone",
+                Last::Heave => {
+                    "the last down: a deep ball that takes the time left, since a kneel would hand them the ball"
+                }
                 _ => "the last play: catch and lateral",
             };
             if self.probe == Some(Ask::Snap) {
@@ -4638,6 +4645,9 @@ impl<'a> Game<'a> {
                     match l {
                         Last::Hail => "One play left: your staff calls the Hail Mary.",
                         Last::Shot => "One play left: your staff throws for the end zone.",
+                        Last::Heave => {
+                            "A kneel here gives them the ball: your staff throws it deep to use the time left."
+                        }
                         _ => "Too far for a Hail Mary: your staff calls the laterals.",
                     }
                     .into(),
@@ -5037,22 +5047,53 @@ impl<'a> Game<'a> {
         let lead = self.diff(o);
         if self.quarter == 4 && lead > 0 {
             let downs = self.rules().downs().saturating_sub(self.down) + 1;
-            return self.kneels_out(self.game_left(), downs);
+            return self.kneels_out(self.game_left(), downs, self.stops(), KNEEL_PLAY);
         }
         // The second quarter at any score, and the end of regulation tied
         // (engine gaps item 15): out of the kicker's range with too little
-        // time to get there, clock running or not.
+        // time to get there, clock running or not, and only when the kneels
+        // run the half out.
         let in_range = goal() - self.x + kick_add() <= self.kicker_range(o);
-        (self.quarter == 2 || self.quarter == 4 && lead == 0) && !in_range && self.half_left() <= self.kneel_time()
+        (self.quarter == 2 || self.quarter == 4 && lead == 0)
+            && !in_range
+            && self.half_left() <= self.kneel_time()
+            && self.kneels_half(self.stops())
     }
 
-    /// Whether the side ahead in the fourth quarter can kneel out the game
-    /// from a snap with `left` seconds to play and `downs` downs, the
-    /// clock's own way (engine gaps item 27): each kneel takes its second
-    /// (`KNEEL_PLAY`), then the clock runs to the next snap
-    /// (`RUN_DOWN`) unless the other side stops it with a timeout (a
-    /// beaten team that has given up doesn't) or the two-minute warning
-    /// does, and the game is out when the clock reaches zero. The last
+    /// The timeouts the other side has to stop the kneels with (a beaten
+    /// team that has given up calls none).
+    fn stops(&self) -> u8 {
+        let d = &self.sides[1 - self.poss];
+        if d.coach.read.concede { 0 } else { d.timeouts }
+    }
+
+    /// Whether a side that isn't ahead can kneel out the half from here
+    /// against `tos` timeouts: the leader's sum (`kneels_out`), but its last
+    /// down is a deep ball that takes the time left (`last_call`), so the
+    /// kneels only have to bring the clock down to `LAST_SNAP`. On the last
+    /// down itself a kneel must end the half. The call asked neither the
+    /// downs nor the timeouts, so a tied side knelt four times and handed
+    /// the ball over in one even game in 50, and one in 30 did before
+    /// halftime. Real NFL 2021-25 (nflverse, 1,424 games,
+    /// `kneel_half.py`): none of 519 kneels late in a half handed the ball
+    /// over; on first down in its own half before halftime a side kneels
+    /// 68% of the time with 10 s or less left, and 5% with more where the
+    /// other side's timeouts would get the ball back.
+    fn kneels_half(&self, tos: u8) -> bool {
+        let left = self.half_left();
+        let downs = self.rules().downs();
+        if self.down >= downs {
+            return self.kneels_out(left, 1, tos, KNEEL_PLAY);
+        }
+        self.kneels_out(left, downs - self.down + 1, tos, LAST_SNAP)
+    }
+
+    /// Whether a side can kneel out the half from a snap with `left`
+    /// seconds to play, `downs` downs and `tos` timeouts against it, its
+    /// last down taking `last` seconds, the clock's own way (engine gaps
+    /// item 27): each kneel takes its second (`KNEEL_PLAY`), then the clock
+    /// runs to the next snap (`RUN_DOWN`) unless the other side stops it
+    /// with a timeout or the two-minute warning does, and the game is out when the clock reaches zero. The last
     /// down's kneel runs it out only if no time is left after it: past
     /// that the ball goes over on downs. The sum counted every down's
     /// running clock, the last down's included, and never the warning, so
@@ -5061,15 +5102,13 @@ impl<'a> Game<'a> {
     /// warning (1 of 513 first kneels, nflverse 2022-24) or on fourth down
     /// (8 kneels in 854 games). Kneels that would back him into his own
     /// end zone aren't taken.
-    fn kneels_out(&self, left: f64, downs: u8) -> bool {
-        let o = self.poss;
-        let mut tos = if self.sides[1 - o].coach.read.concede { 0 } else { self.sides[1 - o].timeouts };
+    fn kneels_out(&self, left: f64, downs: u8, mut tos: u8, last: f64) -> bool {
         let warn_at = self.warning_at();
         let mut warning = self.rules().two_minute_warning && warn_at > 0.0 && !self.two_min_warned;
         let gap = if self.rules().code.american() { RUN_DOWN } else { RUN_DOWN.min(self.rules().play_clock - 1.0) };
         let mut t = left;
         for k in 1..=downs {
-            t -= KNEEL_PLAY;
+            t -= if k == downs { last } else { KNEEL_PLAY };
             if t <= 0.0 {
                 return self.x > k as f64 * KNEEL_LOSS;
             }
@@ -5108,7 +5147,8 @@ impl<'a> Game<'a> {
     /// side the clock says should kneel kneels (`kneel_time`). From inside
     /// `HAIL_FROM` a side throws fades to the end zone, from there to its
     /// passer's reach a Hail Mary; from farther the second quarter and a
-    /// tie kneel, and a side behind calls the laterals.
+    /// tie kneel, or on the last down, where a kneel would hand the ball
+    /// over, throw it deep, and a side behind calls the laterals.
     fn last_call(&self, o: usize, fg_dist: f64, range: f64) -> Option<Last> {
         if self.ot || !(self.quarter == 2 || self.quarter == 4) {
             return None;
@@ -5140,7 +5180,8 @@ impl<'a> Game<'a> {
         if kick {
             return Some(Last::Kick);
         }
-        if (self.quarter == 2 || lead == 0) && !in_range && left <= self.kneel_time() {
+        let kneels = (self.quarter == 2 || lead == 0) && self.kneels_half(self.stops());
+        if kneels && !in_range && left <= self.kneel_time() {
             return Some(Last::Kneel);
         }
         let out = goal() - self.x;
@@ -5155,7 +5196,21 @@ impl<'a> Game<'a> {
         if out <= reach {
             return Some(Last::Hail);
         }
-        Some(if self.quarter == 2 || lead == 0 { Last::Kneel } else { Last::Laterals })
+        if self.quarter == 4 && lead < 0 {
+            return Some(Last::Laterals);
+        }
+        // A kneel that would hand the ball over (the last down with more
+        // than its second left) or a safety isn't taken: on the last down
+        // the ball goes deep and the time goes with it (real NFL 2021-25,
+        // fourth down in the side's own half with 6 s or less, before
+        // halftime or tied: 30 dropbacks and a kneel at 0:01, no punt), before it the usual call.
+        if kneels {
+            Some(Last::Kneel)
+        } else if self.down >= self.rules().downs() {
+            Some(Last::Heave)
+        } else {
+            None
+        }
     }
 
     /// How far out a side throws its Hail Mary from (engine gaps item 15):
@@ -8607,7 +8662,15 @@ impl<'a> Game<'a> {
             let warning = self.rules().two_minute_warning;
             let base =
                 tables::real_defense_timeout(self.quarter, self.half_left(), self.diff(o), self.down, run, warning);
-            if base > 0.0 && self.sides[d].timeouts > 0 && !self.sides[d].coach.read.concede {
+            // A half being knelt out at any other score than a lead: a
+            // timeout is called only if it gets the ball back. Real NFL
+            // defenses stopped the clock after 2 of 264 second-quarter
+            // kneels with 4 to 45 s left and a timeout in hand (nflverse
+            // 2021-25); the table's rates are every play's.
+            let futile = r.kind == PlayType::Kneel
+                && (self.quarter == 2 || self.diff(o) <= 0)
+                && self.kneels_half(self.sides[d].timeouts.saturating_sub(1));
+            if base > 0.0 && self.sides[d].timeouts > 0 && !self.sides[d].coach.read.concede && !futile {
                 let gm = self.sides[d].team.staff.game_management - super::rules::coach_norm(self.rules().level);
                 if self.rng.chance(calling::lean_odds(base, TIMEOUT_GM * gm)) {
                     self.sides[d].timeouts -= 1;
@@ -10120,6 +10183,29 @@ pub fn trace_snap_at(
     g.down = down;
     g.togo = togo;
     g.run_scrimmage_call(call, Some(dcall))
+}
+
+/// Tests only: whether the staff calls a kneel on this snap, and whether
+/// the half's last snap is thrown deep instead (`Last::Heave`). `off` has
+/// the ball `los` yards from its own goal line, the score tied.
+#[cfg(test)]
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn kneel_call(
+    off: &GameTeam,
+    def: &GameTeam,
+    level: Level,
+    quarter: u8,
+    clock: f64,
+    down: u8,
+    los: f64,
+    tos: u8,
+) -> (bool, bool) {
+    let setup = GameSetup::new(off, def, level, 5);
+    let mut g = bare_game(&setup, off, def, los, 5);
+    (g.quarter, g.clock, g.down, g.two_min_warned) = (quarter, clock, down, true);
+    g.sides[1].timeouts = tos;
+    let last = g.last_call(0, goal() - los + kick_add(), g.kicker_range(0));
+    (last == Some(Last::Kneel) || last.is_none() && g.should_kneel(), last == Some(Last::Heave))
 }
 
 /// One kickoff by `off` to `def` with the level's rules, for the trace
