@@ -101,7 +101,7 @@ fn report(w: &World, men: &[Man], label: i32) {
     let moved = |m: &Man| now(m).and_then(|p| p.college).filter(|&j| j != m.from);
     println!("\n== FBS regulars of {label} a year later ==");
     for starter in [true, false] {
-        for t in 0..2 {
+        for (t, level) in TIERS.iter().enumerate().take(2) {
             let v: Vec<&Man> = men.iter().filter(|m| m.tier == t && m.starter == starter).collect();
             let back = v.iter().filter(|m| !m.last).count();
             let go: Vec<(&&Man, usize)> = v.iter().filter_map(|m| moved(m).map(|j| (m, j))).collect();
@@ -113,7 +113,7 @@ fn report(w: &World, men: &[Man], label: i32) {
             println!(
                 "{} at {}: {} men, {} with a season left; entered {} ({:.1}% of all, {:.1}% of those), at another school {} ({:.1}% of all): Power 4 {}, rest of FBS {}, FCS {}, below {}",
                 if starter { "starters" } else { "rotation" },
-                TIERS[t],
+                level,
                 v.len(),
                 back,
                 tried,
@@ -129,7 +129,7 @@ fn report(w: &World, men: &[Man], label: i32) {
         }
     }
     println!("\n== why the starters entered, and how they fared ==");
-    for t in 0..2 {
+    for (t, level) in TIERS.iter().enumerate().take(2) {
         let men: HashMap<u32, &Man> = men.iter().filter(|m| m.tier == t && m.starter).map(|m| (m.id, m)).collect();
         let mut by: BTreeMap<&str, [usize; 3]> = BTreeMap::new();
         for r in w.recruiting_log.portal.iter().filter(|r| r.year == label && men.contains_key(&r.id)) {
@@ -142,7 +142,7 @@ fn report(w: &World, men: &[Man], label: i32) {
                 2
             }] += 1;
         }
-        println!("{}: [landed, went back, no school] {by:?}", TIERS[t]);
+        println!("{}: [landed, went back, no school] {by:?}", level);
     }
     println!("\n== who goes, of the starters with a season left (entered) ==");
     for (name, f) in [
@@ -151,7 +151,7 @@ fn report(w: &World, men: &[Man], label: i32) {
         ("loyalty", |m| m.loyalty),
         ("play", |m| m.perf),
     ] {
-        for t in 0..2 {
+        for (t, level) in TIERS.iter().enumerate().take(2) {
             let mut v: Vec<&Man> = men.iter().filter(|m| m.tier == t && m.starter && !m.last).collect();
             v.sort_by(|a, b| f(a).total_cmp(&f(b)).then(a.id.cmp(&b.id)));
             let n = v.len();
@@ -161,7 +161,7 @@ fn report(w: &World, men: &[Man], label: i32) {
             };
             println!(
                 "{name} at {}: lowest quarter {:.1}%, {:.1}%, {:.1}%, highest {:.1}%",
-                TIERS[t],
+                level,
                 part(0),
                 part(1),
                 part(2),
