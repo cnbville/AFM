@@ -376,9 +376,9 @@ The first day of a transfer window is a live day for a college head coach, like 
 
 - Who: a college head coach cuts any player on his roster not already in the portal, at any time, from the player page's "Cut him" (`crates/afm-game/src/lane_frontoffice/college.rs`, `college_cut`; `world/front_office/college.rs`, `cut`, `cut_words`). Your roster meeting before fall camp under the House limit can trim you to the limit by the staff's list, the men furthest under their bar first (`world/folk/roster_call.rs`, `seat_trim`). An AI program over its limit on fall camp day trims to it the same way (`camp_trim`, from `clock`); a trimmed man is cut and enters the next window. Since staff urgency (2026-11-21) AI staffs also move on from men before the winter window (see "Who enters" below); before it they never moved on from anyone.
 - His aid (`world/ncaa.rs`, `aid_kept`): a walk-on has none. A scholarship player at a power conference FBS school from the 2015 season keeps it while he stays in school (the autonomy rule); anywhere else, and before, it is a one-year award that isn't renewed. Division III gives no athletic aid.
-- The limit (`takes_a_place`): a cut player never counts. He leaves at the next window, so his place goes to next year's class under either limit. (A guaranteed scholarship player who stayed in school without football would still count; the world has nobody who does: he transfers or leaves football.)
+- The limit (`takes_a_place`): a cut player never counts. He leaves at the window, so his place goes to next year's class under either limit. (A guaranteed scholarship player who stayed in school without football would still count; the world has nobody who does: he transfers or leaves football.)
 - That day: off the roster (`World::rebuild_rosters` skips him while `Person::cut_here` holds), out of the season's games ("cut from the team"), his NIL deal and your deal for him gone, a note on his page, news when he is a 4-star or a starter. His page reads "Cut by <school>, waiting for the transfer window".
-- The next window (`portal_open`): any winter, spring or graduate window takes him unless his eligibility is done. He enters that day, is never held for a playoff run, can land at his level or below (never up), and never returns; with no offer he leaves football. Once he lands elsewhere the cut no longer holds there.
+- The window (`portal_open`): any winter, spring or graduate window takes him unless his eligibility is done. Cut while one is open, or in the five days after his team's last postseason game, he enters the same day (`recruiting::window_open`, `cut_enters`; before 2026-12-22 a man cut after the window's first morning waited for the next one, a year out of football under the single January window). He enters that day, is never held for a playoff run, can land at his level or below (never up), and never returns; with no offer he leaves football. Once he lands elsewhere the cut no longer holds there.
 
 ## Academics and eligibility
 
@@ -604,6 +604,19 @@ Cain asked for it on 2026-12-19 (a backup quarterback on $2.5M: the money off th
 - Who else hears? His family and his agent the day he does, his teammates only from him, one hop, each by his makeup and their tie, one to three days later (`stores::pass_on`).
 - Can it leak? Your staff who know (his position coach, the NIL desk and the personnel director) keep it by their loyalty and trust in you (`stores::keep_odds`). Each Monday each can let it slip at `LEAK_WEEK` 0.015 × his odds of not keeping a secret, about one plan in five from August to December with three men who know. Then he and his family hear early, his answer fires, and he trusts you a little less (`LEAK_TRUST` 0.04), with a line in your inbox. No line about a plan stops Continue (planned moves, question 11).
 - What does it touch? The NIL desk and budget, the portal (through the stay read), his mood and trust, talks (his talking points, the grapevine) and saves (`CollegeDesk::quiet`, empty in older saves).
+
+## Planned cuts (summer start, lane SS4)
+
+Built 2026-12-22 over main 98a7518 (`world/front_office/planned.rs`; the screens in `app/ui/screens/planned.js`, the commands in `crates/afm-game/src/lane_planned.rs`). Sizes proposed, not confirmed. A coach's planned release is the same thing: [staff-and-coaches.md](staff-and-coaches.md), "Planned releases".
+
+- Where? A player's move list (right-click) or More on his page: "Plan his cut", then after the season or a date within a year (`FARTHEST`, 366 days). College head coaches only: an NFL club plans its cut to 53 (`fo_plan`), a high school has no cuts. The list is Your team, Planned moves (`planned`).
+- What does it do? It lands on its day at 5 PM through the cut itself (`college::cut`), unless you take it off. It asks once, when you file it, with the day, his aid and place, who tells him and any promise it breaks. Off, it stays on the list and lands nothing; on again it is checked as if filed today; an off plan whose day passes drops.
+- When is "after the season"? The day after your last game (`season_over`): a team under six wins has no bowl to wait for, one with six waits for selection day, one alive in a bracket or booked for a bowl for that game. He then enters the open window the same day (above). A man in his last season, and a season already over, are refused with why.
+- Does he know? No, and his mood, trust and portal lean don't move before the day. Your staff knows: its roster meeting leaves him out (`roster_call::meeting_calls`), and a trim to the limit takes him first (`seat_trim`).
+- Who tells him? His position coach, or you: the switch on the list puts a meeting with him on your calendar that morning (`set_myself`).
+- Reminders: a line in your inbox 7 days ahead (`AHEAD`) and one at 10 AM on the day, each with the promises it breaks. Neither stops Continue.
+- The places: he counts against your limit until it lands, and the Squad and NIL budget say "after 3 planned cuts" beside the count. From the day you file it he is out of next fall's count, the class plan and the portal's room, so you can recruit into his place (`leaving_before`; `recruiting::Sent`). See [counts.md](counts.md).
+- What ends it early? He enters the portal, declares or leaves (one line), you cut him yourself, or you take another job.
 
 ## A recruit's fact sheet (talk facts, lane L3)
 

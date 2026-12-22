@@ -1,0 +1,4 @@
+/* Planned moves (summer start, lane SS4). */
+.pmv { display: grid; gap: 16px; align-content: start; }
+.pmv-breaks { display: block; color: var(--gold); font-size: 12.5px; line-height: 1.45; }
+.pmv-note { margin-top: 4px; }

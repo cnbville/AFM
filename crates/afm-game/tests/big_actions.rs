@@ -176,6 +176,44 @@ fn a_college_coach_is_asked_first_and_his_lists_undo() {
     }
     assert!(!has(&mut g, a), "no Change NIL for a recruit");
 
+    // A cut and a release on a day of their own (summer start, lane SS4):
+    // each asks once, when filed, and its switches ask nothing.
+    let listed = |g: &mut Game, id: u32, t: &str| {
+        ok(g, "moves", json!({ "id": id })).as_array().unwrap().iter().any(|m| m["k"] == "plan_cut" && m["t"] == t)
+    };
+    assert!(listed(&mut g, paid, "Plan his cut"));
+    assert!(!listed(&mut g, a, "Plan his cut"), "no plan for a recruit");
+    let menu = ok(&mut g, "plan_menu", json!({ "id": paid }));
+    let day = g.world.as_ref().unwrap().today.add(30);
+    let words = afm_engine::calendar::date_text(day);
+    let c = asked(&mut g, "plan_cut", json!({ "id": paid, "when": "date", "date": day.to_string() }));
+    assert!(c["what"].as_str().unwrap().contains(&words), "{c}");
+    assert!(
+        g.call(
+            "plan_cut",
+            &json!({ "id": paid, "when": "date", "date": menu["from"].as_str().unwrap().replace("20", "19") })
+        )
+        .is_err()
+    );
+    ok(&mut g, "plan_cut", json!({ "id": paid, "when": "date", "date": day.to_string(), "confirmed": true }));
+    assert!(listed(&mut g, paid, "His planned cut"));
+    ok(&mut g, "plan_switch", json!({ "id": paid, "on": false }));
+    ok(&mut g, "plan_switch", json!({ "id": paid, "on": true }));
+    ok(&mut g, "plan_teller", json!({ "id": paid, "myself": true }));
+    let coach = ok(&mut g, "people_staff", json!({}))["rows"][0]["coach"].clone();
+    let c = asked(&mut g, "plan_release", json!({ "coach": coach, "when": "contract" }));
+    assert!(c["cost"].as_str().unwrap().contains("nothing"), "{c}");
+    ok(&mut g, "plan_release", json!({ "coach": coach, "when": "contract", "confirmed": true }));
+    let v = ok(&mut g, "planned", json!({}));
+    assert_eq!(v["players"][0]["day"].as_str(), Some(words.as_str()), "{v}");
+    assert_eq!((v["players"][0]["myself"].as_bool(), v["players"][0]["on"].as_bool()), (Some(true), Some(true)), "{v}");
+    assert_eq!(v["coaches"][0]["owed"].as_str(), Some("Nothing"), "{v}");
+    assert!(ok(&mut g, "profile", json!({ "id": paid }))["planned_cut"].is_object());
+    ok(&mut g, "plan_take_off", json!({ "id": paid }));
+    ok(&mut g, "plan_take_off", json!({ "coach": coach }));
+    let v = ok(&mut g, "planned", json!({}));
+    assert_eq!((v["players"].as_array().unwrap().len(), v["coaches"].as_array().unwrap().len()), (0, 0), "{v}");
+
     // The screens' reads and plans move nothing: the watch runs on each.
     for (cmd, args) in [
         ("status", json!({})),

@@ -181,6 +181,7 @@ mod personnel_fit;
 mod pipeline;
 mod placement;
 mod plan_back;
+mod planned;
 mod play_action_leftovers;
 mod playbook_years;
 mod playing_time_grade;

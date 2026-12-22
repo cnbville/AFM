@@ -29,6 +29,7 @@ use crate::player::{PlayingTime, Trait};
 use crate::world::World;
 use crate::world::coach::{Employer, Group, Role};
 use crate::world::data::Division;
+use crate::world::front_office::planned;
 
 /// An assistant's deal.
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
@@ -495,12 +496,30 @@ pub fn drawn_staff(w: &World, team: Team) -> Vec<Drawn> {
 /// the books (`fire`), the meeting's words and the question before it
 /// (sanity check lane A1).
 pub fn owed(w: &World, c: usize) -> f64 {
+    owed_in(w, c, w.year)
+}
+
+/// What letting coach `c` go in football year `year` would cost (`owed`
+/// today): a planned release that lands after the Super Bowl owes a season
+/// less (`front_office::planned`).
+pub fn owed_in(w: &World, c: usize, year: i32) -> f64 {
     if w.coaches[c].job.is_none() {
         return 0.0;
     }
     w.folk.staff.deal(c).map_or(0.0, |d| {
-        d.salary * (d.through - w.year + 1).max(0) as f64 * if d.buyout > 0.0 { d.buyout as f64 } else { 0.25 }
+        d.salary * (d.through - year + 1).max(0) as f64 * if d.buyout > 0.0 { d.buyout as f64 } else { 0.25 }
     })
+}
+
+/// Whether coach `c` works for you: one of your assistants or a junior man
+/// on your staff.
+pub fn on_your_staff(w: &World, c: usize) -> bool {
+    let Some(team) = Team::seat(w) else { return false };
+    w.coaches
+        .get(c)
+        .and_then(|x| x.job)
+        .is_some_and(|j| Team::from_employer(j.employer) == team && j.role != Role::HeadCoach)
+        || my_junior(w, c)
 }
 
 /// The line on what letting coach `c` go costs, as his meeting says it.
@@ -516,6 +535,8 @@ pub fn owed_words(w: &World, c: usize) -> String {
 /// Lets a coach go (takeover item 5, topic 11): his job ends, you owe the
 /// rest of his deal, and the room reacts by what it thought of him.
 pub fn fire(w: &mut World, c: usize, why: &'static str) -> String {
+    // A planned release of him is done with.
+    planned::forget(w, planned::Who::Coach(c));
     let Some(job) = w.coaches[c].job else { return fire_junior(w, c) };
     let year = w.year;
     let owed = owed(w, c);
@@ -1185,13 +1206,7 @@ fn raise_junior(w: &mut World, c: usize, share: f64) -> Result<String, String> {
 /// Opens the conversation when you let a coach go.
 pub fn start_firing(w: &mut World, c: usize) -> Result<u32, String> {
     let team = Team::seat(w).ok_or("You have no team.")?;
-    let on = w
-        .coaches
-        .get(c)
-        .and_then(|x| x.job)
-        .is_some_and(|j| Team::from_employer(j.employer) == team && j.role != Role::HeadCoach)
-        || my_junior(w, c);
-    if !on {
+    if !on_your_staff(w, c) {
         return Err("He isn't on your staff.".into());
     }
     let mut s = Scene::new(Kind::Firing, w.today, format!("Letting {} go", w.coaches[c].name));
@@ -1270,6 +1285,7 @@ fn firing_answer(w: &mut World, s: &mut Scene, code: u32) {
     let c = s.a as usize;
     if code == 73 {
         w.folk.mine.nudge(coach_key(c), -0.1);
+        planned::forget(w, planned::Who::Coach(c));
         s.outcome.push("You kept him. He knows how close it was.".into());
         s.end();
         return;
@@ -1522,6 +1538,7 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
         }
         Kind::Firing => {
             s.handed = Some("nobody".into());
+            planned::forget(w, planned::Who::Coach(s.a as usize));
             s.outcome.push("You let it drop. He stays.".into());
         }
         _ => {
