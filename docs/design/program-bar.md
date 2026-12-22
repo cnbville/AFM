@@ -334,7 +334,24 @@ How it works: `docs/reference/how-it-works/program-bar.md`, "The boss's goals", 
 - **New deals follow the bar** for AI coaches: a .600 record alone no longer earns one where the bar is higher, and a breakthrough is extended whatever is left (Indiana and Curt Cignetti, November 2024: a new eight-year deal in the first season of a six-year one).
 - **Not built:** a goal for players drafted in the first round (the draft is after the review, so nothing could judge it in time).
 
-PB3MEASURE
+**Measured** on one small world played twice from the same seed, without the lane and with it (scale 0.02, 30 years, seed 733, games on the stand-in; both `bar_check` reads in the project folder at `afm/program-bar/pb3/`). The lane changes who reads the bar, not the firing read, so firings should stay where PB2 and PB5 put them. They do:
+
+| | Before | With PB3 | Real |
+|---|---|---|---|
+| FBS head coaches forced out a season | 9.3% (3.6% in season, 5.7% after) | 8.9% (3.7%, 5.3%) | 9.4% (4.3%, 5.2%) |
+| FCS | 8.3% | 8.7% | 7.3% |
+| Division II | 5.7% | 4.8% | 4.6% |
+| NFL | 18.0% | 17.1% | - |
+| High school | 1.3% | 1.7% | - |
+| FBS head coaches who left for another job, 2016-25 | 6.5% | 7.0% | 6.3% |
+| FBS coordinator seats that change a season, 2016-25 | 41.5% | 40.2% | about 40% |
+| NFL coordinator seats that change a season, 2006-15 and 2016-25 | 28.1%, 30.7% | 36.1%, 33.7% | 56% in the 2026 cycle |
+| FBS position coach seats that change a season, 2016-25 | 32.5% | 32.5% | about 40% |
+
+- **NFL coordinators** move for other jobs more (9.2% to 14.1% and 9.7% to 12.2% of seats): men on a staff whose head coach is in heat now look around. The change is toward real, on about 640 seats a decade.
+- **Everything else** sits inside one world's noise (an FBS rate carries about 0.7 points of it).
+- **Who is talked about:** after 8.1% of FBS seasons (249 of 3,058) a coach past his first year stays on with a full mark of heat, before the ones a title here protects; the real FBS had 8.3% (166 of 1,992). That is about eleven names a year at 136 programs.
+- **Not measured:** the goals, the reward talks and your public words need your seat, so tests check them (`tests/bar_goals.rs`, `public_bar.rs`), not this world. New deals and the donors' warmth aren't counted by `bar_check`.
 
 ## PB5, coordinators on their own side (built 2026-12-22)
 
