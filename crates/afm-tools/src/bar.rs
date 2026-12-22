@@ -38,6 +38,13 @@ pub const REAL_BAR: &str = include_str!("../../../data/real-world/program_bar.js
 /// The real firings against the bar's heat (`scripts/coach_heat.py`).
 pub const REAL_HEAT: &str = include_str!("../../../data/real-world/coach_heat.json");
 
+/// The real firings below the FBS (`scripts/coach_firings_lower.py`).
+pub const REAL_LOWER: &str = include_str!("../../../data/real-world/coach_firings_lower.json");
+
+pub fn real_lower() -> J {
+    serde_json::from_str(REAL_LOWER).expect("coach_firings_lower.json parses")
+}
+
 pub fn real_firings() -> J {
     serde_json::from_str(REAL_FIRINGS).expect("coach_firings.json parses")
 }
@@ -1278,22 +1285,29 @@ pub fn heat_text(w: &World, rows: &[FireRow]) -> String {
 
 /// Head coaches forced out a season at every level: each head coach's
 /// seasons in the job and the stints that ended forced out (fired, not
-/// retained, not renewed), counted over the world's last 25 seasons.
+/// retained, not renewed), counted over the world's last 25 seasons, in
+/// season (fired during the season) and after it, beside real where the
+/// repo has it (`coach_firings.json` for the FBS, `coach_firings_lower.json`
+/// for the FCS and Divisions II and III).
 pub fn forced_text(w: &World) -> String {
     let mut t = String::new();
     let _ = writeln!(t, "## Head coaches forced out a season, by level\n");
     let last = w.year - 1;
     let first = last - 24;
-    let mut count: BTreeMap<&'static str, (u32, u32)> = BTreeMap::new();
+    // Seasons, forced out, of them in season.
+    let mut count: BTreeMap<&'static str, (u32, u32, u32)> = BTreeMap::new();
     let level = |e: Employer| -> Option<&'static str> {
         Some(match e {
             Employer::College(p) => match w.programs[p].division {
                 Division::FBS => "1 FBS",
                 Division::FCS => "2 FCS",
-                _ => "3 Smaller colleges",
+                Division::D2 => "3 Division II",
+                Division::NAIA => "4 NAIA",
+                Division::D3 => "5 Division III",
+                Division::JUCO => "6 Junior colleges",
             },
-            Employer::Nfl(_) => "4 NFL",
-            Employer::HighSchool(_) => "5 High school",
+            Employer::Nfl(_) => "7 NFL",
+            Employer::HighSchool(_) => "8 High school",
             Employer::Other(_) => return None,
         })
     };
@@ -1311,15 +1325,46 @@ pub fn forced_text(w: &World) -> String {
             x.0 += (hi - lo + 1) as u32;
             if to.is_some_and(|y| y <= last && y >= first) && out_of(ended) == Some(Out::Forced) {
                 x.1 += 1;
+                if ended.starts_with("fired during the season") {
+                    x.2 += 1;
+                }
             }
         }
     }
-    let _ = writeln!(t, "Seasons {first}-{last}. Real FBS 9.4% (`coach_firings.json`, in season included).\n");
-    let _ = writeln!(t, "| Level | Head coach seasons | Forced out | A season |");
-    let _ = writeln!(t, "|---|---|---|---|");
-    for (l, (n, k)) in count {
-        let share = if n > 0 { 100.0 * f64::from(k) / f64::from(n) } else { 0.0 };
-        let _ = writeln!(t, "| {} | {n} | {k} | {share:.1}% |", &l[2..]);
+    let lower = real_lower();
+    let real = |l: &str| -> String {
+        let key = match l {
+            "FBS" => return "9.4% (4.3% / 5.2%)".into(),
+            "FCS" => "fcs",
+            "Division II" => "d2",
+            "Division III" => "d3",
+            "NAIA" => "naia",
+            _ => return "-".into(),
+        };
+        let d = &lower["divisions"][key];
+        let pct = |k: &str| d[k].as_f64().map_or("-".into(), |x| format!("{:.1}%", 100.0 * x));
+        format!("{} ({} / {})", pct("forced_share"), pct("in_season_share"), pct("after_share"))
+    };
+    let _ = writeln!(
+        t,
+        "Seasons {first}-{last}. Real: the FBS 2010-2025 (`coach_firings.json`, `coach_heat.json`); the FCS 2012-2025, \
+         Divisions II and III 2022-2025 and the NAIA 2023-2025 (`coach_firings_lower.json`, Wikipedia's season pages \
+         against CFBD's team counts); in season / after it in brackets. No real table for junior colleges, the NFL or \
+         high schools.\n"
+    );
+    let _ = writeln!(t, "| Level | Head coach seasons | Forced out | A season | In season | After it | Real |");
+    let _ = writeln!(t, "|---|---|---|---|---|---|---|");
+    let pct = |k: u32, n: u32| if n > 0 { 100.0 * f64::from(k) / f64::from(n) } else { 0.0 };
+    for (l, (n, k, i)) in count {
+        let _ = writeln!(
+            t,
+            "| {} | {n} | {k} | {:.1}% | {:.1}% | {:.1}% | {} |",
+            &l[2..],
+            pct(k, n),
+            pct(i, n),
+            pct(k - i, n),
+            real(&l[2..])
+        );
     }
     t
 }
