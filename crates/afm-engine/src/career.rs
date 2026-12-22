@@ -23,7 +23,7 @@ use crate::level_rating::{
     LevelGroup, LevelScale, Pool, PositionAligner, build_level_scale, level_group, level_rating, sets_level_scale,
 };
 use crate::player::{DevelopmentEvent as Ev, Level, Player, PlayingTime, ProspectOptions, generate_prospect};
-use crate::positions::{Position, raw_weight};
+use crate::positions::{POSITION_COUNT, Position, raw_weight};
 use crate::rng::{Rng, Seed, clamp, round_half_up};
 use crate::scouting::{ScoutOptions, scout_player};
 
@@ -436,13 +436,29 @@ pub fn simulate_cohort(opts: CohortOptions) -> CohortResult {
     let hs_starter_share = [0.12, 0.3, 0.5, 0.6];
     for (hs_year, share_this_year) in hs_starter_share.into_iter().enumerate() {
         // He grows: his coach takes a fresh look before each season.
+        // His class's room is the school's (the boys placed together at 14),
+        // weighed as the placement weighed it.
         if hs_year > 0 {
-            records.par_iter_mut().zip(hs_coaching.par_iter()).for_each(|(r, &coaching)| {
-                if let Some(from) = athlete::reconsider(&mut r.player, Eye::coach(coaching).staff(1), 0.03) {
-                    let (age, to) = (r.player.age, r.player.position);
-                    r.note(format!("Moved from {from} to {to} by his high school coach at {age}."));
-                }
-            });
+            records.par_chunks_mut(CLASS_PER_SCHOOL).zip(hs_coaching.par_chunks(CLASS_PER_SCHOOL)).for_each(
+                |(class, coaching)| {
+                    let mut filled = [0.0; POSITION_COUNT];
+                    for r in class.iter() {
+                        filled[r.player.position.index()] += 1.0;
+                    }
+                    let n = class.len() as f64;
+                    for (r, &coaching) in class.iter_mut().zip(coaching) {
+                        let here = r.player.position.index();
+                        filled[here] -= 1.0;
+                        let open = athlete::open_places(&filled, n, 1.0);
+                        let moved = athlete::reconsider_in(&mut r.player, Eye::coach(coaching).staff(1), 0.03, &open);
+                        filled[r.player.position.index()] += 1.0;
+                        if let Some(from) = moved {
+                            let (age, to) = (r.player.age, r.player.position);
+                            r.note(format!("Moved from {from} to {to} by his high school coach at {age}."));
+                        }
+                    }
+                },
+            );
         }
         let seen: Vec<(Position, f64)> = records.par_iter().map(|r| (r.player.position, r.player.overall())).collect();
         let roles = roles_by_rank(&seen, share_this_year, 0.2);
@@ -562,6 +578,8 @@ pub fn simulate_cohort(opts: CohortOptions) -> CohortResult {
     });
     let mut cursor = 0usize;
     let mut col = College { coaching: vec![0.0; size], pending_dip: vec![None; size] };
+    // Each level's signees so far: the room his new staff weighs.
+    let mut signed = LevelRooms::default();
     for (level, level_share) in PIPELINE.college_shares {
         let n = round_half_up(level_share * size as f64) as usize;
         if level == CollegeLevel::FBS {
@@ -590,7 +608,10 @@ pub fn simulate_cohort(opts: CohortOptions) -> CohortResult {
             }
             col.coaching[i] = program_coaching(r, &mut rng);
             // His new staff decides where he plays: colleges sign athletes and move them.
-            if let Some(from) = athlete::reconsider(&mut r.player, Eye::coach(col.coaching[i]).staff(2), 0.015) {
+            let open = signed.open(level, None);
+            let moved = athlete::reconsider_in(&mut r.player, Eye::coach(col.coaching[i]).staff(2), 0.015, &open);
+            signed.add(level, r.player.position, 1.0);
+            if let Some(from) = moved {
                 let to = r.player.position;
                 r.note(format!(
                     "Signed as {}; his college staff moved him to {to}.",
@@ -626,6 +647,8 @@ pub fn simulate_cohort(opts: CohortOptions) -> CohortResult {
         active[i] = true;
     }
     let mut entrants: Vec<usize> = Vec::new();
+    // The men pro scouts have listed for the draft, by position.
+    let mut listed = [0.0; POSITION_COUNT];
     let mut seasons_played: Vec<Option<u32>> = vec![None; size];
     let mut redshirted = vec![false; size];
     let mut last_role: Vec<Option<PlayingTime>> = vec![None; size];
@@ -642,13 +665,28 @@ pub fn simulate_cohort(opts: CohortOptions) -> CohortResult {
         advance_league(&mut teams, &mut rng);
         // Spring ball: staffs move players whose bodies and skills now fit elsewhere.
         if year > 0 {
+            let mut rooms = LevelRooms::default();
+            for &i in &active_list {
+                if let Some(level) = records[i].college {
+                    rooms.add(level, records[i].player.position, 1.0);
+                }
+            }
             for &i in &active_list {
                 let r = &mut records[i];
-                if let Some(from) = athlete::reconsider(
+                let level = r.college;
+                let open = level.map_or(athlete::NO_ROOM, |l| rooms.open(l, Some(r.player.position)));
+                let from_here = r.player.position;
+                let moved = athlete::reconsider_in(
                     &mut r.player,
                     Eye::coach(col.coaching[i]).staff(2 + r.transfers.len() as u32),
                     0.08,
-                ) {
+                    &open,
+                );
+                if let Some(l) = level {
+                    rooms.add(l, from_here, -1.0);
+                    rooms.add(l, r.player.position, 1.0);
+                }
+                if let Some(from) = moved {
                     let (age, to) = (r.player.age, r.player.position);
                     r.note(format!("Moved from {from} to {to} in college at {age}."));
                 }
@@ -770,7 +808,11 @@ pub fn simulate_cohort(opts: CohortOptions) -> CohortResult {
                 active[i] = false;
                 // Pro scouts list him where they see him playing on Sundays.
                 let mut score = g.score;
-                if let Some(from) = athlete::reconsider(&mut records[i].player, Eye::NFL_SCOUTS, 0.005) {
+                // Against the class they list, as a staff against its room.
+                let open = athlete::pro_open(&listed, None, athlete::COLLEGE_CLASS);
+                let moved = athlete::reconsider_in(&mut records[i].player, Eye::NFL_SCOUTS, 0.005, &open);
+                listed[records[i].player.position.index()] += 1.0;
+                if let Some(from) = moved {
                     let r = &mut records[i];
                     let to = r.player.position;
                     r.note(format!("Played {from} in college; pro scouts project him at {to}."));
@@ -1155,6 +1197,30 @@ fn note_dip(r: &mut CareerRecord, adj: &Adjustment, where_: &str) {
         r.note(format!("A hard first year in {where_} (dip {:.2}): {}.", adj.dip, adj.reasons.join(", ")));
     } else if adj.dip <= 0.12 {
         r.note(format!("Ready at once in {where_} (dip {:.2}): {}.", adj.dip, adj.reasons.join(", ")));
+    }
+}
+
+/// A college program's class in the class sim, which names no programs: a
+/// level's men stand in for its programs' rooms (`athlete::pool_open`).
+#[derive(Default)]
+struct LevelRooms {
+    filled: [[f64; POSITION_COUNT]; 3],
+}
+
+impl LevelRooms {
+    fn at(level: CollegeLevel) -> usize {
+        match level {
+            CollegeLevel::FBS => 0,
+            CollegeLevel::FCS => 1,
+            CollegeLevel::SmallCollege => 2,
+        }
+    }
+    fn add(&mut self, level: CollegeLevel, pos: Position, n: f64) {
+        self.filled[Self::at(level)][pos.index()] += n;
+    }
+    /// The open places a man weighs, leaving himself out at `here`.
+    fn open(&self, level: CollegeLevel, here: Option<Position>) -> [f64; POSITION_COUNT] {
+        athlete::pool_open(&self.filled[Self::at(level)], here, athlete::COLLEGE_CLASS)
     }
 }
 

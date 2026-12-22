@@ -42,10 +42,14 @@ fn gives_four_and_five_stars_only_to_players_who_dominate_high_school() {
     // 100th senior on film can rate 85 among seniors (seen on this class).
     assert!(r.five_star_senior_min >= 85, "{r:?}");
     // Almost none of the top 500-odd seniors goes unranked or ends up below FCS,
-    // and few of the national top 100 miss out on four stars.
+    // and few of the national top 100 miss out on four stars: those 90+ among
+    // seniors below four stars read 4 to 15 a class over eleven classes on main
+    // of 2026-12-22 (mean 8.4; seed4 15, this class 11) and 4 to 15 with the
+    // rooms in the later position looks (mean 7.9; this class 15), so the bar
+    // sits past the classes' own spread.
     assert!(r.top_seniors_unranked <= 2);
     assert!((r.top_seniors_at_d2_or_none as f64) < r.top_seniors as f64 * 0.03);
-    assert!(r.top100_seniors_below_four_stars < 15);
+    assert!(r.top100_seniors_below_four_stars < 20, "{r:?}");
     assert_eq!(r.blue_chip_specialists, 0);
 }
 
@@ -311,15 +315,15 @@ fn places_athletes_in_real_position_shares() {
         if !pos.is_specialist() {
             let d = drafted.iter().filter(|r| r.player.position == pos).count() as f64 / drafted.len() as f64;
             let r = real[pos.index()];
-            // Known issue (2026-11-16): the class sim's draft takes too many
-            // tackles, 12.8% of picks over 8 classes on main and 13.0% with
-            // ratings past 99 (real 8.1%), one class drawing 11-15%. Its band
-            // stays wider until that draft is fixed (afm/minor-bugs/list.md).
-            // Quarterbacks too (2026-12-06): a class drafts only about a
-            // dozen, so one class's share swings with two or three of them;
-            // over 11 classes main drew 6.2% (4.3% to 8.2%) and the learning
-            // aptitude split 6.4% (4.7% to 9.3% on this class), real 5.0%.
-            let top = if matches!(pos, Position::OT | Position::QB) { 2.0 } else { 1.8 };
+            // Quarterbacks (2026-12-06): a class drafts only about a dozen,
+            // so one class's share swings with two or three of them; over 11
+            // classes main drew 6.2% (4.3% to 8.2%) and the learning aptitude
+            // split 6.4% (4.7% to 9.3% on this class), real 5.0%. Tackles had
+            // the wider band too until every position look weighed the room
+            // (2026-12-22): 14.9% of picks over 12 classes before, 10.8%
+            // after (8.6% to 12.5%), real 8.1%; guards and centers 11.4%
+            // (8.6% to 14.0%), real 8.2%.
+            let top = if pos == Position::QB { 2.0 } else { 1.8 };
             assert!(d > 0.45 * r && d < top * r, "{pos}: {d:.3} of picks, real {r:.3}");
         }
     }

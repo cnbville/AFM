@@ -232,7 +232,37 @@ pub(crate) fn depth_chart(
 /// Staffs take a fresh look before each season (topic 5.2): a boy who grew,
 /// a new college staff, an athlete signed without a set position.
 pub(crate) fn reconsider_positions(w: &mut World, who: &[bool]) {
+    // Each team's rooms as they stand, high schools after the colleges: a
+    // staff weighs his spot against its room's places, as the head coach
+    // placed his class (`athlete::better_position_in`).
+    let schools_from = w.programs.len();
+    let team = |p: &super::Person| match p.stage {
+        Stage::College => p.college,
+        Stage::HighSchool => Some(schools_from + p.hs),
+        _ => None,
+    };
+    let mut counted = vec![false; schools_from + w.high_schools.len()];
+    for (i, p) in w.people.iter().enumerate() {
+        if who[i]
+            && let Some(t) = team(p)
+        {
+            counted[t] = true;
+        }
+    }
+    let mut rooms = vec![[0u32; POSITION_COUNT]; counted.len()];
+    // Everyone on a counted team found on all cores, then counted (world
+    // speed lane: whole counts, so the order they come in never matters).
+    let hits: Vec<(usize, usize)> = w
+        .people
+        .par_iter()
+        .with_min_len(4096)
+        .filter_map(|p| team(p).filter(|&t| counted[t]).map(|t| (t, p.player.position.index())))
+        .collect();
+    for (t, k) in hits {
+        rooms[t][k] += 1;
+    }
     let r: &World = w;
+    let start = &rooms;
     let moves: Vec<(usize, Position)> = r
         .people
         .par_iter()
@@ -251,7 +281,12 @@ pub(crate) fn reconsider_positions(w: &mut World, who: &[bool]) {
                 }
                 _ => return None,
             };
-            crate::athlete::better_position(&p.player, eye, margin).map(|to| (i, to))
+            let room = &start[team(p)?];
+            let mut filled = room.map(f64::from);
+            filled[p.player.position.index()] -= 1.0;
+            let n: f64 = filled.iter().sum();
+            let open = crate::athlete::open_places(&filled, n / ROOM_CLASSES, ROOM_CLASSES);
+            crate::athlete::better_position_in(&p.player, eye, margin, &open).map(|to| (i, to))
         })
         .collect();
     if moves.is_empty() {
@@ -260,32 +295,7 @@ pub(crate) fn reconsider_positions(w: &mut World, who: &[bool]) {
     // A staff never empties a room to fill another (trial 7 finding 12: a
     // team whose quarterbacks were all moved to defense played one of them
     // at quarterback anyway, listed at linebacker): a player moves only
-    // while his old room keeps its two-deep. Each team's rooms as they
-    // stand, high schools after the colleges.
-    let schools_from = w.programs.len();
-    let team = |p: &super::Person| match p.stage {
-        Stage::College => p.college,
-        Stage::HighSchool => Some(schools_from + p.hs),
-        _ => None,
-    };
-    let mut counted = vec![false; schools_from + w.high_schools.len()];
-    for &(i, _) in &moves {
-        if let Some(t) = team(&w.people[i]) {
-            counted[t] = true;
-        }
-    }
-    let mut rooms = vec![[0u32; POSITION_COUNT]; counted.len()];
-    // Everyone on a counted team found on all cores, then counted (world
-    // speed lane: whole counts, so the order they come in never matters).
-    let hits: Vec<(usize, usize)> = w
-        .people
-        .par_iter()
-        .with_min_len(4096)
-        .filter_map(|p| team(p).filter(|&t| counted[t]).map(|t| (t, p.player.position.index())))
-        .collect();
-    for (t, k) in hits {
-        rooms[t][k] += 1;
-    }
+    // while his old room keeps its two-deep.
     let mut made: Vec<(usize, Position)> = Vec::with_capacity(moves.len());
     for (i, to) in moves {
         let from = w.people[i].player.position;
@@ -322,6 +332,10 @@ pub(crate) fn reconsider_positions(w: &mut World, who: &[bool]) {
         p.note(format!("Moved from {from} to {to} by {by} at {age}."));
     });
 }
+
+/// Classes on a high school or college roster, for the room a fresh look
+/// weighs: its places in boys of one class (proposed, not confirmed).
+const ROOM_CLASSES: f64 = 4.0;
 
 /// Depth charts at a set of high schools. A transfer sitting a whole year
 /// under his state's rule plays no varsity games; one whose state sits

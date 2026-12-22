@@ -6252,3 +6252,38 @@ FBS's real points are 26.97 and yards an attempt 7.29 (cfbfastR 2021-25), so FBS
 Every other coverage's deep share stays within 0.2 points at every level. The best receiver keeps his targets (NFL, 2,000 games: the top man's median share 23.7% > 22.9%, real 23.6%). FBS's real points are 26.97.
 
 **What is left.** The NFL still throws 2.7 points more of its Cover 2 throws 20+ yards than real. By route against real throws (nflverse with participation, 2022-25; shares of all Cover 2 throws that went 20+ in the air, read on the trial build): seams, goes and fades 5.2% (real 3.4%), corner routes 3.4% (1.6%), posts 2.4% (2.0%), digs 0.8% (0.7%), deep outs 0.2% (0.6%). The seams and corners are the plays' own first reads (four verticals, Texas, smash, snag), right against two-deep, but thrown sooner (the corner's ball decided at 2.2 s; real corner throws leave at 3.26 s) and to a deeper spot (65% of corner throws 20+, real 51%), and completed less (36% against 42%). One try was measured and left out: no room for a contested ball when a man in the lane sets the window and a deep man waits over the top (`help_over` read on the deep man then too). It took Cover 2 only to 11.4% and pulled Cover 3's deep share from 9.5% to 9.0% (real 10.8%). Sizes proposed, not confirmed.
+
+## RPO throws at real value (2026-12-22)
+
+**Real.** nflverse with FTN's charting, 2022-25 regular seasons (`data/real-world/rpo.json`, `scripts/rpo_real.py`; 6,701 RPOs): 32% are thrown. A throw is worth +0.065 EPA (0.022 either way), 79% caught, 6.25 yards an attempt, 57% of them at or behind the line. A handoff is worth -0.027, every other run -0.031. No open file charts college RPOs. `AFM_RPO=1 match_check` prints the engine beside them.
+
+**The cause.** The quarterback read the defender nearest the throw's receiver, whoever he was. On the glance and the slant that was the corner on the receiver, whose spot and first steps come from the coverage alone. So the coverage made the read: on fixed calls the glance was thrown on 95% of snaps against Cover 3 and 3% against Cover 1, always into the look it beats. A real RPO reads the man in conflict, who has a run fit and a piece of the throw, and real staffs teach him to slow-play it.
+
+**The fix:**
+- **The man in conflict** (`rpo_plan`, `rpo_pull`, `rpo_reads`): the nearest man to the throw off the rush, inside it, never the corner or the man on an outside receiver. He fits the run or stays under the throw by his Discipline, his Downhill lean and how well the quarterback sells the mesh (`RPO_FIT`), and the quarterback reads that, as well as he reads. The line leaves him alone until the handoff. On fixed calls the throw is now pulled on 28% to 31% of snaps against Cover 1, 2 and 3 alike (the bubble against Cover 1 on 3%: the man on the slot has it covered).
+- **The throws** (`rpo_throws`, `PASS_CONCEPTS`): the bubble 0.74, the slant 0.2, the glance 0.06 (they were 1, 0.8 and 1, so half the throws went 14 yards downfield). The glance breaks at 5 yards with the slots on bubbles, not running deep and taking the deep safety with them. The slant has the slot in the flat under it. The tight end blocks the run; he ran a 6-yard sit. The bubble stays behind the line longer before it turns up, on the plain bubble screen too.
+- **The down** (`rpo_down`): real staffs call one on third and 3 or more less than a third as often as on first down. They were called at the same rate, and a handoff on third and long is worth nothing.
+- **The held line:** a lineman held at the ineligible limit saw only men within 1.5 yards of it, so with the linebackers still off the line the center turned and ran back at the unblocked end. He looks ahead now.
+- **The corner over a route** (`rpo_corners`): a zone corner read the run at the snap though his receiver ran a route at him. Against Cover 2 he made the first hit on two glance and slant handoffs in three, at the line. He stays with a route until the ball is in the back's hands.
+
+**What it does** (`AFM_RPO=1 match_check <level> 2000 5`; FBS after 1,500 games; main 3e376b8 > this lane):
+
+| | NFL | real NFL | FBS |
+|---|---|---|---|
+| EPA a throw | +0.664 > +0.166 (0.036) | +0.065 (0.022) | +0.649 > +0.137 (0.022) |
+| thrown share | 46.9% > 28.3% | 31.8% | 45.9% > 35.7% |
+| completion | 72.6% > 79.3% | 79.0% | 66.2% > 69.7% |
+| yards an attempt | 11.49 > 6.73 | 6.25 | 11.05 > 6.76 |
+| air yards | 9.25 > 2.83 | 2.19 | 9.31 > 3.09 |
+| gains of 20+ | 14.8% > 6.1% | 4.9% | |
+| EPA a handoff | -0.432 > -0.184 | -0.027 | -0.319 > -0.101 |
+
+High school throws are worth +0.184 (800 games). Whole games: NFL points 25.81 > 25.44 (real 22.51), yards an attempt 7.20 > 7.06 (7.05), yards a carry 4.80 > 4.84 (4.50); FBS points 25.06 > 24.10 (real 26.97), yards an attempt 7.20 > 6.84 (7.29).
+
+**What is left.**
+- About half of the NFL throw's last 0.10 is sacks: 2.9% of real RPO dropbacks end in one, 0.3% here, since the passer throws at the mesh or hands off. The throws that got away alone are worth +0.17 against a real +0.09.
+- NFL handoffs still lose 0.18 a play. The held line costs them about 0.6 yards on fixed calls, and it is sized on ineligible-downfield flags, now 0.065 a team game (real 0.106).
+- FBS passing and scoring sit further under real: the RPO's free yards hid part of a shortage the dropbacks have.
+- NFL staffs call an RPO on 1.8% of plays (real 5.0%).
+
+Sizes proposed, not confirmed.
