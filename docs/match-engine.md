@@ -6345,20 +6345,19 @@ Sizes proposed, not confirmed.
 - **The coaches' table of what beats what** (`data/call_values.csv`) measured again. Its passing rows dated from 21 November and had moved 2 yards a cell since: play-action curl-flat -4.7, play-action boot -4.5, bubble screen -2.9, four verticals +4.9.
 - **The expected-completion model** (`stats::XCOMP`) refitted: its old weights read throws behind the line 3 to 5 points under what they complete.
 
-**What it does** (`match_check` seed 5: the lane's start on main 98a7518 at 2,000 games, the NFL's at 1,600, then the lane over main af803e1 at 1,600; the world is seed 661's FBS teams):
+**What it does** (`match_check` seed 5: the lane's start on main 98a7518 at 2,000 games, the NFL's at 1,600, then the lane at 1,600 over main 42f56b5, which has the Cover 2 lane above in it; the world is seed 661's FBS teams):
 
 | | world's FBS | test league FBS | real FBS | NFL | real NFL |
 |---|---|---|---|---|---|
-| yards an attempt | 7.01 > 7.23 | 6.77 > 6.90 | 7.29 | 6.90 > 7.04 | 7.05 |
-| completion | 57.3% > 57.9% | 60.1% > 60.4% | 60.6% | 64.5% > 65.8% | |
-| gains of 20+ | 8.7% > 9.3% | 7.8% > 8.0% | 10.4% | 7.6% > 7.8% | |
-| throws of 20+ yards | 12.3% > 13.9% | 10.1% > 11.1% | 13.6% | 9.9% > 10.1% | |
-| points a team game | 25.96 > 26.05 | 23.74 > 24.04 | 26.97 | 24.92 > 24.90 | 22.51 |
+| yards an attempt | 7.01 > 7.24 | 6.77 > 6.93 | 7.29 | 6.90 > 7.01 | 7.05 |
+| completion | 57.3% > 58.2% | 60.1% > 60.4% | 60.6% | 64.5% > 65.9% | |
+| throws of 20+ yards | 12.3% > 13.8% | 10.1% > 10.9% | 13.7% | 9.9% > 9.7% | 11.2% |
+| points a team game | 25.96 > 26.16 | 23.74 > 24.26 | 26.97 | 24.92 > 24.92 | 22.51 |
 
-A world's teams throw deep on 16.2% of first and 10 (real 15.9%; 12.0% before) and 12.1% of second and 7 to 10 (10.9%). High school goes from 6.34 yards an attempt to 6.44 (real 7.85) and 22.55 points to 22.85.
+A world's teams throw deep on 16.1% of first and 10 (real 15.9%; 12.0% before) and 12.3% of second and 7 to 10 (10.9%). High school goes from 6.34 yards an attempt to 6.50 (real 7.85) and 22.55 points to 22.79.
 
 **What is left.**
-- Points are still 3% under real in a world. Its drives are short of real's number (11.0 a team game, real 12.0): its runs succeed too often (5.8 yards a carry, real 5.12), so it punts too little, and it throws too few picks (0.59 a team game, real 0.80).
+- Points are still 3% under real in a world. Its drives are short of real's number (11.0 a team game, real 12.0): its runs succeed too often (5.8 yards a carry, real 5.12), so it punts too little, and it throws too few picks (0.60 a team game, real 0.80).
 - Too many catches 6 to 10 yards downfield (25% of them, real 17%), and long catches gain too little after the catch (5.2 yards past 30, real 7.0).
 - The test league throws and scores less than a world's teams at FBS, so size passing on both.
 
