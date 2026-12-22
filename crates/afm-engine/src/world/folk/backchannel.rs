@@ -1229,11 +1229,10 @@ fn c18_open(w: &mut World, s: &mut Scene) {
     s.pick(182, "\"I don't take kids that way.\"", "Refuse", "calm", "He'll take his kids elsewhere for a while.");
 }
 
-/// Your state association's undue influence rule: until each state's real
-/// rule is built, every state uses California's (CIF Bylaw 510), which
-/// reaches 7v7 and club teams and treats following such a coach as a
-/// violation on its face (proposed, not confirmed: ruled so two times in
-/// five; the kid sits a year and your standing drops).
+/// A trainer steers a boy to you: undue influence by your state's own rule
+/// (infractions lane IF7). He moves on the state's normal rule; whether it
+/// comes out is up to who knows of it, and what it costs is the
+/// association's ruling (`infractions::association`).
 fn c18_answer(w: &mut World, s: &mut Scene, code: u32) {
     let Some(Team::High(h)) = Team::seat(w) else { return s.end() };
     let id = s.a as u32;
@@ -1253,17 +1252,11 @@ fn c18_answer(w: &mut World, s: &mut Scene, code: u32) {
     let to_name = w.school_name(h).to_string();
     let state = w.high_schools[h].state;
     let rule = w.states[state].transfer;
-    let ruled = roll(w, 0x510, id as u64) < 0.4;
     let today = w.today;
+    let name = w.people[i].name.clone();
     {
         let p = &mut w.people[i];
-        p.sit_out = if ruled {
-            1.0
-        } else if rule.free_once && p.hs_transfers == 0 {
-            0.0
-        } else {
-            rule.sit_out
-        };
+        p.sit_out = if rule.free_once && p.hs_transfers == 0 { 0.0 } else { rule.sit_out };
         p.hs_transfers = p.hs_transfers.saturating_add(1);
         p.move_school(h, today);
         let age = p.player.age;
@@ -1276,36 +1269,18 @@ fn c18_answer(w: &mut World, s: &mut Scene, code: u32) {
     w.folk.backchannel.steered.push(Steered { player: id, by: Other::Former(f), date: w.today, checked: false });
     let mut a = infractions::Act::new(w, RuleId::UndueInfluence, Org::School(h), Party::You);
     a.other = Some(Party::Player(id));
+    a.against = Some(Org::School(from));
+    a.head = you(w);
+    a.gained = infractions::Gain::Moved;
     a.there.push(Party::Contact(Other::Former(f)));
-    let act = infractions::act(w, a);
+    a.what.push(format!("took {name} from his trainer, who steered him over for a promised start"));
+    infractions::act(w, a);
     if let Some(k) = k {
         let x = &mut w.folk.network.contacts[k];
         x.shift(-1);
         x.last = Some(w.today);
     }
-    let name = w.people[i].name.clone();
     s.outcome.push(format!("{name} transferred to {to_name}. You promised him the job and the ball."));
-    if ruled {
-        let mut penalties = vec![Penalty::SitOut { player: id }, Penalty::Sanction];
-        if let Some(c) = you(w) {
-            crate::world::staff::nudge_standing(w, c, -0.5);
-            penalties.push(Penalty::Standing { coach: Party::You, points: 0.5 });
-        }
-        let mut case = infractions::Case::new(w, Forum::Rules(Body::Association), Org::School(h), Channel::Enforcement)
-            .ruled(w, penalties);
-        case.yours = true;
-        infractions::open(w, case, &[act]);
-        news(
-            w,
-            Level::HighSchool,
-            format!(
-                "The state association rules {name}'s move to {to_name} undue influence: he sits a year and the school is sanctioned."
-            ),
-            None,
-        );
-        s.outcome
-            .push("The association ruled it undue influence: he sits a year, and the school is sanctioned.".into());
-    }
     s.end();
 }
 

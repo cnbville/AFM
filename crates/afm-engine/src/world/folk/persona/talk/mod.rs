@@ -536,6 +536,7 @@ impl Resolving for Conversation<'_> {
                     if topic == Topic::Life && super::home::too_deep(w, voice) && !knows_trouble(w, voice) {
                         // Too deep, too soon: he goes short.
                         t.say.released.push("He'd rather keep that to himself for now".into());
+                        pushed_hits.push(t.hits.len());
                         t.hits.push(Sized {
                             hit: super::ear::Hit { on: voice, item: Item::Life, how: super::ear::How::Stung },
                             trust: -super::home::too_deep_cost(w, voice),
@@ -557,6 +558,8 @@ impl Resolving for Conversation<'_> {
                     ) {
                         answered = true;
                     } else {
+                        // He told you already: what that cost is his last hit.
+                        pushed_hits.push(t.hits.len() - 1);
                         grind = true;
                     }
                 }

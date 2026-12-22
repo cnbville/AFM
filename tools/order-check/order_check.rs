@@ -1,4 +1,5 @@
-//! The order check: finds decimals added up in a random order.
+//! The order check: finds decimals added up in a random order, and ties a
+//! random order settles (`ties.rs`).
 //!
 //! A `HashMap` or `HashSet` walks in a new order on every run, and decimals
 //! added in another order can differ in the last bit. That bit once gave a
@@ -18,7 +19,7 @@
 //! - Each function gets a summary (`Facts`): whether it hands back something
 //!   in random order, which of its parameters it adds up, and which `&mut`
 //!   parameters it adds decimals to. So a sum behind a helper is found at the
-//!   call that hands it the random order.
+//!   call that hands it the random order, and so is a tie.
 #![feature(rustc_private)]
 
 extern crate rustc_ast;
@@ -39,6 +40,8 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::PathBuf;
 use std::process::ExitCode;
+
+mod ties;
 
 /// A hash map's order (or a set's, a channel's, a directory's).
 const HASH: u64 = 1;
@@ -84,6 +87,8 @@ struct Facts {
     adds_to: u64,
     /// Parameters it sorts (`param_bit`).
     sorts: u64,
+    /// Parameters whose order settles a tie in it (`param_bit`).
+    ties: u64,
 }
 
 /// The summaries of every function, ours and those of our crates below, by
@@ -106,7 +111,7 @@ impl Book {
         for (k, f) in &self.fns {
             if *f != Facts::default() {
                 let Order { own, inner } = f.ret;
-                s += &format!("fn {k} {own} {inner} {} {} {}\n", f.sums, f.adds_to, f.sorts);
+                s += &format!("fn {k} {own} {inner} {} {} {} {}\n", f.sums, f.adds_to, f.sorts, f.ties);
             }
         }
         for k in &self.random_fields {
@@ -124,7 +129,7 @@ impl Book {
             match w[0] {
                 "fn" => {
                     let ret = Order { own: n(2), inner: n(3) };
-                    self.fns.insert(w[1].into(), Facts { ret, sums: n(4), adds_to: n(5), sorts: n(6) });
+                    self.fns.insert(w[1].into(), Facts { ret, sums: n(4), adds_to: n(5), sorts: n(6), ties: n(7) });
                 }
                 "random" => drop(self.random_fields.insert(w[1].into())),
                 "sorted" => drop(self.sorted_fields.insert(w[1].into())),
@@ -140,6 +145,8 @@ struct Frame {
     /// The names bound to the map's own key. A total kept per key
     /// (`out[k] += v`) gets one add a key, so its order can't matter.
     keys: HashSet<HirId>,
+    /// The pattern that names the item (`ties.rs`).
+    item: Option<HirId>,
 }
 
 /// Where a value lives: the local at its root and the keys used on the way.
@@ -155,6 +162,8 @@ struct Place {
 
 struct Finding {
     span: Span,
+    /// `sum` or `tie`.
+    kind: &'static str,
     what: String,
 }
 
@@ -179,6 +188,17 @@ struct Walk<'a, 'tcx> {
     /// The running value of an open `fold` or `reduce`, with its frame.
     running: HashMap<HirId, usize>,
     frames: Vec<Frame>,
+    /// What a local is made of (`ties.rs`).
+    vals: HashMap<HirId, ties::Val>,
+    /// How the items of a list, and of a walk by its pattern, are told apart.
+    shapes: HashMap<HirId, ties::Shape>,
+    marks: HashMap<HirId, ties::Marks>,
+    /// The tests round this place, with how many frames were open and
+    /// whether they came out so.
+    tests: Vec<(&'tcx Expr<'tcx>, usize, bool)>,
+    /// How many frames were open where the innermost closure began: its
+    /// `return` leaves only those after them.
+    base: usize,
     facts: Facts,
     random_fields: BTreeSet<String>,
     sorted_fields: BTreeSet<String>,
@@ -572,6 +592,10 @@ impl<'a, 'tcx> Walk<'a, 'tcx> {
             | ExprKind::DropTemps(x)
             | ExprKind::Cast(x, _) => self.keys_in(x),
             ExprKind::Tup(xs) => xs.iter().flat_map(|x| self.keys_in(x)).collect(),
+            // The number inside `Id(u32)`.
+            ExprKind::Field(x, _) if matches!(self.ty(x).peel_refs().kind(), ty::Adt(d, _) if d.is_struct() && d.all_fields().count() == 1) => {
+                self.keys_in(x)
+            }
             ExprKind::MethodCall(s, x, [], _)
                 if matches!(
                     s.ident.as_str(),
@@ -696,7 +720,7 @@ impl<'a, 'tcx> Walk<'a, 'tcx> {
         self.facts.sums |= order & !REAL;
         if order & REAL != 0 {
             let why = if order & THREADS != 0 { "in the order threads finish" } else { "in a hash map's random order" };
-            self.found.push(Finding { span: span.source_callsite(), what: format!("{what} {why}") });
+            self.found.push(Finding { span: span.source_callsite(), kind: "sum", what: format!("{what} {why}") });
         }
     }
 
@@ -830,6 +854,13 @@ impl<'a, 'tcx> Walk<'a, 'tcx> {
         }
     }
 
+    /// A closure's body.
+    fn closure(&mut self, e: &'tcx Expr<'tcx>) {
+        let base = std::mem::replace(&mut self.base, self.frames.len());
+        self.visit(e);
+        self.base = base;
+    }
+
     fn visit_all(&mut self, es: &'tcx [Expr<'tcx>]) {
         for e in es {
             self.visit(e);
@@ -837,6 +868,7 @@ impl<'a, 'tcx> Walk<'a, 'tcx> {
     }
 
     fn block(&mut self, b: &'tcx hir::Block<'tcx>) {
+        let tests = self.tests.len();
         for s in b.stmts {
             match s.kind {
                 StmtKind::Let(l) => {
@@ -850,19 +882,31 @@ impl<'a, 'tcx> Walk<'a, 'tcx> {
                         self.block(b);
                     }
                 }
-                StmtKind::Expr(x) | StmtKind::Semi(x) => self.visit(x),
+                StmtKind::Expr(x) | StmtKind::Semi(x) => {
+                    self.visit(x);
+                    // `if c { continue; }`: what follows runs when `c` isn't so.
+                    if let ExprKind::If(c, a, None) = x.kind
+                        && self.ty(a).is_never()
+                    {
+                        self.tests.push((c, self.frames.len(), false));
+                    }
+                }
                 StmtKind::Item(_) => {}
             }
         }
         if let Some(x) = b.expr {
             self.visit(x);
         }
+        self.tests.truncate(tests);
     }
 
     fn let_(&mut self, p: &'tcx Pat<'tcx>, x: &'tcx Expr<'tcx>) {
         let o = self.order_of(x);
         self.bind(p, o);
         self.point(p, x);
+        let v = self.val(x);
+        self.name(p, v);
+        self.shape_let(p, x, o);
         if let PatKind::Binding(m, id, _, None) = p.kind {
             if self.whole(x) && m.1.is_not() {
                 self.exact.insert(id);
@@ -906,7 +950,8 @@ impl<'a, 'tcx> Walk<'a, 'tcx> {
                 o.own |= HASH;
             }
             let keys = self.key_names(self.ty(it), pat);
-            self.frames.push(Frame { order: o.own, keys });
+            self.item(pat, arg);
+            self.frames.push(Frame { order: o.own, keys, item: Some(pat.hir_id) });
             self.bind(pat, o.element());
             self.come_from(pat, arg);
             if o.own & REAL == 0 {
@@ -940,9 +985,15 @@ impl<'a, 'tcx> Walk<'a, 'tcx> {
                     let p = self.place(l);
                     self.add_to(&p, e.span, "decimals added up");
                 }
+                self.kept(l, r, e.span);
                 let o = self.order_of(r);
                 if let Some(id) = self.local(l) {
                     self.order.insert(id, o);
+                    self.shapes.remove(&id);
+                    if (o.own | o.inner) & REAL != 0 {
+                        let s = self.shape_of(r);
+                        self.shapes.insert(id, s);
+                    }
                 } else {
                     self.keep(l, o.inside().inner);
                     if o.own & REAL != 0
@@ -973,13 +1024,18 @@ impl<'a, 'tcx> Walk<'a, 'tcx> {
             ExprKind::Match(x, arms, _) => {
                 self.visit(x);
                 let o = self.order_of(x);
+                let v = self.val(x);
                 for a in arms {
                     self.bind(a.pat, o);
                     self.point(a.pat, x);
+                    self.name(a.pat, v.clone());
+                    let n = self.tests.len();
                     if let Some(g) = a.guard {
                         self.visit(g);
+                        self.tests.push((g, self.frames.len(), true));
                     }
                     self.visit(a.body);
+                    self.tests.truncate(n);
                 }
             }
             ExprKind::Let(l) => {
@@ -988,9 +1044,13 @@ impl<'a, 'tcx> Walk<'a, 'tcx> {
             }
             ExprKind::If(c, a, b) => {
                 self.visit(c);
+                self.tests.push((c, self.frames.len(), true));
                 self.visit(a);
+                self.tests.pop();
                 if let Some(b) = b {
+                    self.tests.push((c, self.frames.len(), false));
                     self.visit(b);
+                    self.tests.pop();
                 }
             }
             ExprKind::Loop(b, ..) | ExprKind::Block(b, _) => self.block(b),
@@ -999,7 +1059,7 @@ impl<'a, 'tcx> Walk<'a, 'tcx> {
                 for p in b.params {
                     self.bind(p.pat, Order::default());
                 }
-                self.visit(b.value);
+                self.closure(b.value);
             }
             ExprKind::Struct(_, fs, tail) => {
                 let v = match self.ty(e).kind() {
@@ -1022,6 +1082,10 @@ impl<'a, 'tcx> Walk<'a, 'tcx> {
             ExprKind::Ret(x) => {
                 if let Some(x) = x {
                     self.visit(x);
+                    // `x?` hands back only that there is nothing, or an error.
+                    if !matches!(x.kind, ExprKind::Call(..)) || !e.span.from_expansion() {
+                        self.handed(x, e.span);
+                    }
                     self.facts.ret = self.facts.ret.or(self.order_of(x));
                 }
             }
@@ -1143,9 +1207,11 @@ impl<'a, 'tcx> Walk<'a, 'tcx> {
                     self.bind(p.pat, if wrapped { walk } else { Order::default() });
                     if let (Some(r), true) = (recv, wrapped) {
                         self.point(p.pat, r);
+                        let v = self.val(r);
+                        self.name(p.pat, v);
                     }
                 }
-                self.visit(b.value);
+                self.closure(b.value);
                 continue;
             }
             let r = recv.unwrap();
@@ -1168,7 +1234,11 @@ impl<'a, 'tcx> Walk<'a, 'tcx> {
                 [k, _] if name == "retain" && Self::names_all(k.pat) => Self::bindings(k.pat).into_iter().collect(),
                 _ => HashSet::new(),
             };
-            self.frames.push(Frame { order: walk.own, keys });
+            for p in &b.params[run..] {
+                self.item(p.pat, r);
+            }
+            let item = b.params.get(run).map(|p| p.pat.hir_id);
+            self.frames.push(Frame { order: walk.own, keys, item });
             for p in &b.params[run..] {
                 self.bind(p.pat, walk.element());
                 self.come_from(p.pat, r);
@@ -1176,7 +1246,7 @@ impl<'a, 'tcx> Walk<'a, 'tcx> {
                     self.point(p.pat, r);
                 }
             }
-            self.visit(b.value);
+            self.closure(b.value);
             self.frames.pop();
         }
         if let Some(f) = known {
@@ -1191,6 +1261,16 @@ impl<'a, 'tcx> Walk<'a, 'tcx> {
                         );
                     }
                 }
+                if f.ties & param_bit(i) != 0 {
+                    let o = self.arg_order(id, i, a).own & !THREADS;
+                    if o != 0 {
+                        let what = format!(
+                            "`{}` lets the order of its list, a hash map's random one, settle a tie",
+                            self.short(id)
+                        );
+                        self.tie(o, e.span, what);
+                    }
+                }
                 if f.adds_to & param_bit(i) != 0 {
                     let p = self.place(a);
                     self.add_to(&p, e.span, &format!("decimals added up by `{}`", self.short(id)));
@@ -1199,9 +1279,30 @@ impl<'a, 'tcx> Walk<'a, 'tcx> {
                     self.sorted(a);
                 }
             }
+            for a in &args {
+                if self.is_dice(a) {
+                    self.dice(e, a);
+                }
+            }
             return;
         }
+        for a in &args {
+            if self.is_dice(a) {
+                self.dice(e, a);
+            }
+        }
         let Some(r) = recv else { return };
+        let ExprKind::MethodCall(_, _, rest, _) = e.kind else { return };
+        self.picks(e, &name, r, rest, walk.own);
+        if name == "insert"
+            && let [k, v] = rest
+            && !self.listy(self.ty(r))
+        {
+            self.overwrites(e, r, k, v);
+        }
+        if let ("or_insert" | "or_insert_with", [v]) = (name.as_str(), rest) {
+            self.first_in(e, r, v);
+        }
         match name.as_str() {
             "sum" | "product" | "sum1" | "product1" => {
                 if walk.own != 0 && self.decimal(self.ty(e)) && !self.whole_items(r) {
@@ -1245,6 +1346,9 @@ impl<'a, 'tcx> Walk<'a, 'tcx> {
                         self.keep(r, o.inner);
                     } else {
                         self.keep(r, o.own | o.inner);
+                    }
+                    if order & REAL != 0 {
+                        self.put(r, last, matches!(name.as_str(), "extend" | "append" | "extend_from_slice"));
                     }
                     self.fill(r, order);
                 } else {
@@ -1336,6 +1440,11 @@ fn check(tcx: TyCtxt<'_>) {
                 params: HashMap::new(),
                 running: HashMap::new(),
                 frames: Vec::new(),
+                vals: HashMap::new(),
+                shapes: HashMap::new(),
+                marks: HashMap::new(),
+                tests: Vec::new(),
+                base: 0,
                 facts: Facts::default(),
                 random_fields: BTreeSet::new(),
                 sorted_fields: BTreeSet::new(),
@@ -1371,7 +1480,7 @@ fn check(tcx: TyCtxt<'_>) {
     found.sort_by_key(|f| (f.span.lo(), f.span.hi()));
     for f in found {
         if seen.insert(f.span) && !excused(tcx, f.span) {
-            tcx.dcx().struct_span_warn(f.span, format!("random-order sum: {}", f.what)).emit();
+            tcx.dcx().struct_span_warn(f.span, format!("random-order {}: {}", f.kind, f.what)).emit();
         }
     }
 }
