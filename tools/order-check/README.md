@@ -22,7 +22,7 @@ Finds decimals added up in a random order, before they can make one seed build t
 
 ## What it can't see
 
-- Ties broken in a map's order without a sum (`max_by` over a map whose keys can be equal, a sort that leaves equal items as they came). All 210 such places were read by hand on 2026-12-22 (24 that pick a winner, 186 sorts) and the open ties closed; a new one isn't caught.
+- Ties broken in a map's order without a sum (`max_by` over a map whose keys can be equal, a sort that leaves equal items as they came). On 2026-12-22 there were 210 such places. The 24 that pick a winner were read in the code. Of the 186 sorts, a script passed those whose last line shows a second key, the other 90 or so were gone through as a list, and only those that looked open were opened. The open ties found were closed; one among the sorts could have been missed, and a new one isn't caught.
 - A sum behind a `dyn` iterator or a function pointer, or in a closure handed to one of our own functions.
 - A list filled through a helper's `&mut Vec` argument.
 - Rayon has no case in `cases.rs` (it is another crate). The first run found the two in `results_fit.rs`.
