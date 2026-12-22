@@ -1943,11 +1943,16 @@ impl World {
             self.mix_rev = super::MIX_REV;
         }
         // A file from when talent at 14 set a boy's pounds: his frame comes
-        // back to what it is without his talent in it. What he weighs today
-        // stays.
+        // back to what it is without his talent in it. A file from before
+        // a frame kept its own height: the same for his inches. What he
+        // weighs today and how tall he is stay.
         if self.frame_rev < super::FRAME_REV {
+            let pounds = self.frame_rev < 1;
             for p in self.people.iter_mut() {
-                crate::athlete::frame_after_load(&mut p.player);
+                if pounds {
+                    crate::athlete::frame_after_load(&mut p.player);
+                }
+                crate::athlete::frame_height_after_load(&mut p.player);
             }
             self.frame_rev = super::FRAME_REV;
         }
