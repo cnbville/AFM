@@ -17,7 +17,7 @@ use crate::game::sim::InjuryKind;
 use crate::positions::Position;
 use crate::rng::{Rng, clamp};
 use crate::world::{Stage, World};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 /// A player's plan beyond his focus (the focus stays in `seat_focus`).
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -1332,7 +1332,7 @@ fn record_groups(w: &mut World, st: &SeatTeam, roles: &HashMap<usize, Role>, d: 
 
 pub fn roles(w: &World, st: &SeatTeam) -> HashMap<usize, Role> {
     let mut out = HashMap::new();
-    let mut by_pos: HashMap<Position, Vec<usize>> = HashMap::new();
+    let mut by_pos: BTreeMap<Position, Vec<usize>> = BTreeMap::new();
     for &i in &st.roster {
         by_pos.entry(w.people[i].player.position).or_default().push(i);
     }
@@ -2325,6 +2325,11 @@ fn practice_case(w: &mut World, st: &SeatTeam, d: Date, pw: &PlannedWeek, hurt: 
     if what.is_empty() {
         return;
     }
+    // A high school's is an act on the store, with the boys and parents who
+    // know: they, or a rival, tell the association (infractions lane IF7).
+    if st.tier == Tier::High {
+        return hs_practice(w, d, what, hurt);
+    }
     let chance = super::offseason::found_out(st.tier, what.len(), hurt);
     let u = crate::world::season::key_uniform(seed ^ 0xCA5E, d.0 as u64);
     if u >= chance {
@@ -2341,8 +2346,6 @@ fn practice_case(w: &mut World, st: &SeatTeam, d: Date, pw: &PlannedWeek, hurt: 
         (Tier::Pro, 1) => "a video from practice reached the league office",
         (Tier::College, 0) => "a player's parent called the compliance office",
         (Tier::College, 1) => "a former graduate assistant told the NCAA",
-        (Tier::High, 0) => "a parent called the state association",
-        (Tier::High, 1) => "a rival coach saw the practice and reported it",
         _ => "an assistant who left took it to the league",
     };
     let next_block = match (st.tier, pw.block) {
@@ -2356,15 +2359,10 @@ fn practice_case(w: &mut World, st: &SeatTeam, d: Date, pw: &PlannedWeek, hurt: 
     {
         use crate::calendar::infractions::RuleId;
         use crate::world::infractions::{self as inf, Channel, Penalty};
-        let rule = match st.tier {
-            Tier::Pro => RuleId::NflPracticeLimits,
-            Tier::College => RuleId::CountableHours,
-            Tier::High => RuleId::HsPracticeDates,
-        };
+        let rule = if st.tier == Tier::Pro { RuleId::NflPracticeLimits } else { RuleId::CountableHours };
         let channel = match (st.tier, (u / chance * 3.0) as u32) {
             (Tier::Pro, 1) => Channel::Paper,
             (Tier::College, 0) => Channel::Office,
-            (Tier::High, 1) => Channel::Rival,
             _ => Channel::Knower,
         };
         let penalties = vec![Penalty::Practices { block: next_block, season, lost }];
@@ -2394,6 +2392,28 @@ fn practice_case(w: &mut World, st: &SeatTeam, d: Date, pw: &PlannedWeek, hurt: 
         ),
         refs: Vec::new(),
     });
+}
+
+/// Your high school's week past the association's rules, kept as an act: the
+/// boys who practised know, and the family of one who got hurt in it.
+pub(crate) fn hs_practice(w: &mut World, d: Date, what: Vec<String>, hurt: bool) {
+    use crate::world::infractions::{self as inf, Knower, Org, Part, Party};
+    w.training.note(d, 0, "coordinator", "We went past the rules this week. Nobody has said anything yet.".to_string());
+    let Some(h) = w.seat_school() else { return };
+    let mut a = inf::Act::new(w, crate::calendar::infractions::RuleId::HsPracticeDates, Org::School(h), Party::You);
+    a.date = Some(d);
+    a.head = w.career.as_ref().map(|c| c.coach);
+    a.what = what;
+    let k = inf::act(w, a);
+    if hurt {
+        let ids: Vec<u32> = w.training.hurt.iter().filter(|x| x.from >= d && x.from < d.add(7)).map(|x| x.id).collect();
+        for id in ids {
+            let knew = &mut w.infractions.acts[k as usize].knew;
+            if !knew.iter().any(|x| x.who == Party::Family(id)) {
+                knew.push(Knower { who: Party::Family(id), part: Part::There });
+            }
+        }
+    }
 }
 
 /// Camp as news (topic 8): at an NFL club or a big program the beat

@@ -710,6 +710,9 @@ pub(crate) fn build(
         .copied()
         .filter(|&h| results.get(h).is_some_and(|r| r.roster > 0 && r.games() > 0))
         .filter(|&h| !independent(&w.high_schools[h].name))
+        // A school its association bars from the postseason (infractions
+        // lane IF7) leaves its place to the next one.
+        .filter(|&h| !w.infractions.held.banned(h, w.year))
         .collect();
     let rating: std::collections::HashMap<usize, f64> =
         schools.iter().map(|&h| (h, rate(f.rating, h, opps, results))).collect();
