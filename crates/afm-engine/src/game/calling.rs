@@ -7,6 +7,7 @@
 //! creativity and adjustment (topic 6.2). A good call wins only through
 //! the battles it sets up on the field, never through a bonus.
 
+use super::answers;
 use super::playbook::*;
 use super::roster::{Caller, Front, NICKEL_RANGE, NICKEL_SPREAD, NICKEL_TYPICAL, OffScheme, Shell, Staff};
 use super::tables::{self, Clock};
@@ -271,9 +272,14 @@ pub struct Memory {
     pub opp_pass: f64,
     pub opp_plays: f64,
     pub opp_deep_epa: f64,
-    pub opp_run_epa: f64,
     pub opp_runs: f64,
     pub opp_quick: f64,
+    /// The yards of their last runs (`answers::RECENT`) and their EPA on
+    /// dropbacks in this game (`answers::Today`).
+    #[serde(default)]
+    pub opp_run_log: Vec<f32>,
+    #[serde(default)]
+    pub opp_pass_epa: f64,
     /// The other offense's plays in this game alone, without the prep
     /// snaps in `opp_plays` (update 3, F32-F33).
     #[serde(default)]
@@ -311,9 +317,10 @@ impl Default for Memory {
             opp_pass: 0.0,
             opp_plays: 0.0,
             opp_deep_epa: 0.0,
-            opp_run_epa: 0.0,
             opp_runs: 0.0,
             opp_quick: 0.0,
+            opp_run_log: Vec::new(),
+            opp_pass_epa: 0.0,
             opp_game_plays: 0.0,
             opp_concepts: [0.0; PASS_CONCEPTS.len()],
             opp_look: vec![[0.0; 2]; LOOK_COUNT],
@@ -2403,6 +2410,22 @@ pub struct DefCtx {
 const BLITZ_LB: f64 = 2.5;
 const BLITZ_DB: f64 = 3.5;
 
+/// How far this look leans the coordinator to a run (above 0) or a pass.
+fn look_lean(c: &Caller, mem: &Memory, off: &Formation, ctx: &DefCtx) -> f64 {
+    let read = (c.reading + c.adaptation) / 40.0;
+    // `belief` is already centred on their usual run share (update 3, F31).
+    let (p_run, sure) = mem.belief(off.look());
+    if ctx.tip != 0.0 { -0.5 * ctx.tip * read.max(0.6) } else { p_run * sure * read }
+}
+
+/// The chance the staff walks the strong safety down into the box on this
+/// snap (`answers::safety_down`), for a call you made yourself.
+pub fn safety_down(staff: &Staff, mem: &Memory, sit: &Situation, off: &Formation, ctx: &DefCtx) -> f64 {
+    let c = &staff.defense;
+    let today = answers::Today::read(mem, c, sit.college);
+    answers::safety_down(mem, sit, off.personnel.wide_receivers(), ctx, &today, look_lean(c, mem, off, ctx))
+}
+
 /// The defensive call.
 pub fn call_defense(
     staff: &Staff,
@@ -2431,6 +2454,7 @@ pub fn call_defense_memo(
     let wr = off.personnel.wide_receivers();
     let long = sit.togo >= 8.0 && sit.down >= 2;
     let short = sit.togo <= 2.0;
+    let today = answers::Today::read(mem, c, sit.college);
     let answer = answer_slot(off.personnel).map(|k| mem.plan.answers[k]).unwrap_or_default();
     let personnel = if sit.yardline_100 <= 3.0 && wr <= 2 {
         DefPersonnel::GoalLine
@@ -2461,7 +2485,7 @@ pub fn call_defense_memo(
         let runs = PACKAGE_RUNS[(wr.max(1) - 1).min(3)];
         let given = |k: usize| runs * f[k][0] as f64 + (1.0 - runs) * f[k][1] as f64;
         let fit = trust(c.creativity) * (given(0) - given(1));
-        let light = lean_odds(light, PACKAGE_HABIT * habit + front + fit);
+        let light = lean_odds(light, PACKAGE_HABIT * habit + front + fit + answers::backs_lean(&today));
         let dime = lean_odds(dime, PACKAGE_DIME_WITH * habit + PACKAGE_DIME_OWN * staff.dime);
         let u = rng.next();
         if u < dime.min(light) {
@@ -2475,10 +2499,8 @@ pub fn call_defense_memo(
     let sharp = c.adaptation / 20.0;
     // What the defense believes the offense will do from this look (topic
     // 7.2): a run tell brings the safety down, a pass tell keeps two high.
-    let (p_run, sure) = mem.belief(off.look());
     let read = (c.reading + c.adaptation) / 40.0;
-    // `belief` is already centred on their usual run share (update 3, F31).
-    let lean_run = if ctx.tip != 0.0 { -0.5 * ctx.tip * read.max(0.6) } else { p_run * sure * read };
+    let lean_run = look_lean(c, mem, off, ctx);
     // Garbage time: the leading defense keeps everything in front of it
     // (two-high, fewer man looks, no Cover 0) instead of hunting stops.
     let ease = sit.def_ease;
@@ -2493,7 +2515,6 @@ pub fn call_defense_memo(
         // results (update 3, F33).
         let deep_hurting =
             if mem.opp_game_plays > 6.0 { (mem.opp_deep_epa / mem.opp_game_plays).max(0.0) } else { 0.0 };
-        let run_hurting = if mem.opp_runs > 5.0 { (mem.opp_run_epa / mem.opp_runs).max(0.0) } else { 0.0 };
         // What each coverage gives up against the passes this coordinator
         // expects (topic 2): a sharp one leans away from the coverages they
         // beat.
@@ -2518,10 +2539,9 @@ pub fn call_defense_memo(
                     1.0
                 };
                 w *= 1.0 + sharp * (deep_hurting * 3.0 + (opp_pass - 0.55).max(0.0) * 1.5);
-                w *= 1.0 - (sharp * run_hurting * 2.0).min(0.5);
+                w *= answers::shell_lean(&today).exp();
                 w *= (1.0 - 2.0 * lean_run).max(0.2);
             } else {
-                w *= 1.0 + sharp * run_hurting * 2.5;
                 w *= (1.0 + 2.0 * lean_run).max(0.2);
             }
             // A hitter at safety rotates down into the box more, a rangy
@@ -2725,7 +2745,9 @@ pub fn call_defense_memo(
         && (long || sit.down >= 3)
         && !coverage.is_man()
         && rng.chance(0.25 + 0.02 * c.reading);
-    DefCall { personnel, coverage, pressure, disguise, front, stunt, spy }
+    // Another man in the box (`answers`): the strong safety walks down.
+    let down = rng.chance(answers::safety_down(mem, sit, wr, ctx, &today, lean_run));
+    DefCall { personnel, coverage, pressure, disguise, front, stunt, spy, down }
 }
 
 /// Third and fourth down as a passing down for the coordinator (realism
