@@ -22,6 +22,9 @@
 //!   may follow his old coach to his new school when it is within reach.
 //! - **Trouble.** A boy suspended last season may start over at another
 //!   school nearby.
+//! - **A ruling.** A boy the state association holds out at his new school
+//!   into the fall mostly goes back to the one he left
+//!   (`infractions::association`).
 //! - **A rough home.** A boy may go to live with family elsewhere in his
 //!   state (rare).
 //!
@@ -44,6 +47,7 @@ use super::recruiting::{SIT_WEIGHT, boarding, move_in_chance};
 use super::school_choice::{self, DRIVE_MILES, MIN_GAIN, MOVE_MILES, football_name, football_weight};
 use super::season::{key_normal, key_uniform};
 use super::{Stage, World};
+use crate::calendar::Date;
 use crate::player::PlayingTime;
 use crate::positions::Position;
 use crate::rng::clamp;
@@ -263,6 +267,9 @@ pub(crate) enum Why {
     Trouble,
     /// Away from a rough home, to family.
     Escape,
+    /// Ruled ineligible where he moved, home to his old school, where he can
+    /// play (infractions lane IF7).
+    Ruled,
 }
 
 /// One boy's move this summer: who, where, why, whether the family moves
@@ -276,6 +283,10 @@ pub(crate) struct Move {
     pub(crate) out_of_state: bool,
     seen: f64,
 }
+
+/// The share of boys held out at their new school who go home (proposed,
+/// not confirmed).
+const RULED_HOME: f64 = 0.65;
 
 /// A school a boy could reach, as `school_choice` weighs it: by a daily
 /// drive to a private school, inside his own town, or by a family move.
@@ -351,6 +362,8 @@ pub(crate) fn summer(
     taken: &HashSet<usize>,
 ) -> Vec<Move> {
     let year = w.year;
+    // Whom a ruling still holds out well into next season.
+    let fall = Date::ymd(year, 9, 15);
     let seed = w.options.seed as u64 ^ 0x4A53_5500 ^ ((year as u64) << 32);
     // What each state's schools offer a family, and its standings by age.
     let opts: Vec<Vec<school_choice::Choice>> =
@@ -431,6 +444,15 @@ pub(crate) fn summer(
             // A boarder's moves are the academy's and his homesickness.
             if boarding(school) {
                 return None;
+            }
+            // The association holds him out into the fall: he goes home,
+            // where he can play.
+            if let Some(b) = w.infractions.held.boy(p.player.id, cur, fall)
+                && let Some(home) = b.from
+                && w.high_schools[home].state == s
+                && draw(15) < RULED_HOME
+            {
+                return make(home, Why::Ruled, false, false);
             }
             // Trouble: a fresh start at a school nearby.
             if p.cal.trouble && draw(1) < TROUBLE_RATE * (1.0 - 0.3 * p.bg.home_stability) {
@@ -576,7 +598,7 @@ pub(crate) fn summer(
     let mut room: HashMap<usize, usize> = HashMap::new();
     let mut spots: HashSet<(usize, Position)> = HashSet::new();
     found.retain(|m| {
-        if matches!(m.why, Why::Trouble | Why::Escape) {
+        if matches!(m.why, Why::Trouble | Why::Escape | Why::Ruled) {
             return true;
         }
         if m.why == Why::Buried && !spots.insert((m.to, w.people[m.i].player.position)) {
@@ -606,7 +628,12 @@ pub(crate) fn apply(w: &mut World, moves: Vec<Move>) {
         let code = w.states[st].code.clone();
         let p = &w.people[i];
         let first = p.hs_transfers == 0;
-        let sit = if (m.family && rule.move_exempt) || (rule.free_once && first) { 0.0 } else { rule.sit_out };
+        // Back where he was eligible before the move the ruling undid.
+        let sit = if m.why == Why::Ruled || (m.family && rule.move_exempt) || (rule.free_once && first) {
+            0.0
+        } else {
+            rule.sit_out
+        };
         let age = p.player.age;
         let kind = if w.high_schools[m.to].is_powerhouse() { "powerhouse " } else { "" };
         let moved_in = m.family && !m.out_of_state;
@@ -629,6 +656,9 @@ pub(crate) fn apply(w: &mut World, moves: Vec<Move>) {
             Why::Escape => format!(
                 "At {age} he transferred from {from_name} to {to_name} to get away from a rough home situation{s}."
             ),
+            Why::Ruled => {
+                format!("At {age}, ruled ineligible at {from_name}, he went back to {to_name}, where he can play.")
+            }
             _ if moved_in => format!(
                 "At {age} he transferred from {from_name} to {kind}{to_name}, his family moving into its district so he could play at once."
             ),

@@ -946,7 +946,9 @@ fn practice(w: &World) -> Reply {
         .map(|h| json!({ "link": link_player(w, h.id), "id": h.id, "what": h.kind.map_or(h.how.clone(), |k| k.name().to_string()), "how": h.how, "from": date_text(h.from), "until": date_text(h.until), "football": h.kind.is_some() }))
         .collect();
     // Your practice cases, from the one store of infractions.
+    // A state association's shows once it has ruled.
     let cases: Vec<Value> = afm_engine::world::infractions::your_practice_cases(w)
+        .filter(|c| c.ruled)
         .collect::<Vec<_>>()
         .into_iter()
         .rev()

@@ -767,7 +767,7 @@ fn a_season_of_recruit_talks_counts_its_repeats() {
     ];
     let aspects = ["tradition", "facilities", "atmosphere", "brand", "conference", "campus", "prestige"];
     let drives = ["playing", "nil", "school", "distance", "family", "development", "winning"];
-    let whys = ["snaps", "coach", "money", "up", "choice", "grad"];
+    let whys = ["snaps", "coach", "money", "stage", "up", "choice", "grad"];
     let f = Facts::new()
         .with("name", "Jalen")
         .with("team", "Iowa State")

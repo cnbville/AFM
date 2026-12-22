@@ -177,26 +177,25 @@ fn height_grows_on_the_real_curve_by_the_date() {
 
 #[test]
 fn kickers_and_punters_weigh_what_real_ones_do() {
-    // A19: from the combine's 197 and 214 lb, lighter for the small frames
-    // most boys who kick have, never the lean frame's 220-plus.
+    // A19: grown on a draft prospect's program, from the combine's 197 and
+    // 214 lb, lighter for the small frames most boys who kick have, never
+    // the lean frame's 220-plus.
     let mut rng = Rng::new("kicker-weights");
     let all: Vec<Player> = (0..30_000).map(|_| generate_prospect(&mut rng, ProspectOptions::default())).collect();
     let weights = |pos: Position| {
         let w: Vec<f64> = all
             .iter()
             .filter(|p| p.position == pos)
-            .map(|p| {
-                let mut p = p.clone();
-                crate::athlete::set_position(&mut p, pos);
-                p.body.weight
-            })
+            .map(|p| crate::athlete::playing_weight(p.body.frame_weight, pos))
             .collect();
         assert!(w.len() > 100, "{pos:?} {}", w.len());
         mean(&w)
     };
     let (k, p) = (weights(Position::K), weights(Position::P));
-    assert!(k > 170.0 && k < combine_size(Position::K).2, "kickers {k}");
-    assert!(p > 185.0 && p < combine_size(Position::P).2 && p > k + 5.0, "punters {p}");
+    for (pos, w) in [(Position::K, k), (Position::P, p)] {
+        assert!((w - combine_size(pos).2).abs() < 10.0, "{pos:?} {w}");
+    }
+    assert!(p > k + 5.0, "punters {p}, kickers {k}");
 }
 
 #[test]

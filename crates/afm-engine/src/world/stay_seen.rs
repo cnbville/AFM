@@ -385,7 +385,15 @@ fn levers(
         }
         v.push((ROLE, -(after / lean).ln()));
     }
-    for (why, lever) in [(stay_read::DOUBTS, TRUST), (stay_read::UNHAPPY, MOOD), (stay_read::UNDERPAID, MONEY)] {
+    // His money is one lever, whether he is short of the going rate here or
+    // drawn by what another school would pay (`elsewhere`).
+    let money: f64 = parts
+        .iter()
+        .filter(|x| [stay_read::UNDERPAID, super::elsewhere::MORE_MONEY].contains(&x.0))
+        .map(|x| x.1.max(1.0).ln())
+        .sum();
+    v.push((MONEY, money));
+    for (why, lever) in [(stay_read::DOUBTS, TRUST), (stay_read::UNHAPPY, MOOD)] {
         if let Some(x) = parts.iter().find(|x| x.0 == why && x.1 > 1.0) {
             v.push((lever, x.1.ln()));
         }

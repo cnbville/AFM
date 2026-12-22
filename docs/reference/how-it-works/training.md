@@ -276,8 +276,8 @@ Set per player through `plans_set` / `set_plan` (`crates/afm-game/src/lane_train
 
 ## Breaking the rules
 
-- A pushed week is found out with chance base × (1 + 0.25 × (breaches − 1)) × 1.6 if someone got hurt, capped 0.9; base NFL 0.3, college 0.2, high school 0.15 (`training/offseason.rs`, `found_out`; `training/seat.rs`, `practice_case`).
-- Penalties: NFL a week of next year's OTAs and fines ($200k club, $100k coach; doubled again); NCAA Level III then Level II with practices cut; state warning then probation. Practices lost in the next block of that kind: NFL 3 (1 in season), college 3 then 6, high school 2 (`training/offseason.rs`, `penalty`).
+- A pushed week is found out with chance base × (1 + 0.25 × (breaches − 1)) × 1.6 if someone got hurt, capped 0.9; base NFL 0.3, college 0.2 (`training/offseason.rs`, `found_out`; `training/seat.rs`, `practice_case`). A high school's week has no roll since infractions lane IF7: it is an act the boys who practised know of, and the family of one who got hurt, and it comes out when one of them or a rival tells the state association (`hs_practice`).
+- Penalties: NFL a week of next year's OTAs and fines ($200k club, $100k coach; doubled again); NCAA Level III then Level II with practices cut; a state association's ruling (infractions.md). Practices lost in the next block of that kind: NFL 3 (1 in season), college 3 then 6, high school 2 (`training/offseason.rs`, `penalty`).
 - A case found out is kept in the one store of infractions: the week's breaches as one act under the level's practice rule (the NCAA's countable hours, the association's dates, the CBA's limits) and the case with how it came out and the ruling (`world/infractions.rs`, `keep_practice`). "Again" counts your practice cases in every seat you held (`your_practice_cases`).
 
 ## Code against the docs

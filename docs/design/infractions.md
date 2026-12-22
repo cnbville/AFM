@@ -240,6 +240,14 @@ Before 2013 cases were major or secondary. A repeat major case within five years
 - State associations by state: complaints from rivals and parents, rulings within weeks, penalties by state (forfeits, coach suspensions, fines, postseason bans, a boy ruled ineligible).
 - C18 and the high school practice cases move onto it.
 - The AI's high schools play by the same rules, so a powerhouse that pulls transfers through undue influence faces its association (replaces world topic 2; Cain agreed 2026-12-09).
+- **Built in IF7 (2026-12-22; every size proposed, not confirmed):** `world/infractions/association.rs` and `school_seat.rs`; how it works in `docs/reference/how-it-works/infractions.md`, "The state associations (lane IF7)". Picks taken in the build, his to change:
+  - Each state's penalties come from its handbook or a real ruling (`hs_states.csv`, 49 of 51 with a source; DC and Vermont use the usual range).
+  - A new rule in the book, a false report to the association (`HsFalseReport`), stands for a school's cover-up or a false answer.
+  - The boy is ruled out at the new school only, so he can go back and play at his old one.
+  - Forfeited games flip in this season's standings; last season's wins come off its record, and the coach's review still reads the season as it was played.
+  - A school's flat chance of a forfeit for an ineligible boy (calendar A39) became a boy found, a letter and the games he played.
+  - Your athletic director finds breaks and your principal brings them to you; the association asks for one written answer rather than sworn interviews.
+  - An appeal can cut only what is still ahead. Courts stay out (`GAPS.md`).
 
 ### IN11. The NFL
 - The league office by policy: tampering (C19 moves onto it), the cap and contracts, practice (built), the integrity of the game, injury reports, gambling and conduct.
@@ -297,7 +305,7 @@ Two era fixes come with IF5: a case decided after July 2025 turns a scholarship 
 | IF4 | the compliance office | yes |
 | IF5 | the case and penalties at college, with the Commission's desk | yes |
 | IF6 | your part: warnings, interviews as live talks, choices, your job | yes, your seat |
-| IF7 | high school associations | yes |
+| IF7 | high school associations | built 2026-12-22 |
 | IF8 | the NFL league office | yes |
 | IF9 | history and the world measure | built 2026-12-21 (the measure and the sizes; the history by era is the world's own) |
 | IS1-IS3 | the screens | no |
