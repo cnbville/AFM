@@ -41,7 +41,27 @@ The Codex review is `Codex review for claw.md` at the repo root (commit fb280cf)
 
 | Lane | Items | After | Measure |
 |---|---|---|---|
-| RR1 | 1, 2, 3, 4, 6: one public room read at his spot, used by the fact sheet, promises, honesty checks and AI promises | Nothing | Unit tests: the far-better 5-star in a full room reads open and believes a start |
+| RR1 (built) | 1, 2, 3, 4, 6: one public room read at his spot, used by the fact sheet, promises, honesty checks and AI promises | Nothing | Unit tests: the far-better 5-star in a full room reads open and believes a start |
 | RR2 | 5, 7, 8: the decision reads the same room (early race, race page, staff case, signing day, portal ranking), with competitiveness | RR1 | RW4's world run (results change) |
 | RR3 | 9, 10, 11: the three small fixes | Nothing | Tests |
 | RR4 | 12: Codex A4-A8 | RR1-RR3 | Tests |
+
+## RR1, built 2026-12-22
+
+One read of the room at his spot, `world/spot_room.rs`; how it works in `docs/reference/how-it-works/recruiting.md`, "The room at his spot, read against him". Items 1, 2, 3, 4 and 6.
+
+Cain's case now: a far better five-star in a room with 8 receivers staying has nobody ahead of him. The room reads open, a promised start is believed and holds up to the honesty check, and the point is never weak next to an emptier school (`tests/spot_room.rs`).
+
+**Claude's picks** (proposed, not confirmed):
+
+- **One scale for a boy and a man.** The spec names `nil_bid::market_read`, which reads only men who have played in college. A recruit has film, so his film gets the lift men of his stars added in their first college season. The world reads that from its own freshmen after each draft.
+- **A chance, not a yes or no.** Two public reads miss, so an even man counts half (`SHARP`, 3.8 points: how far a season strays from both reads on the first world).
+- **A start needs fewer men ahead than starting places; a real role fewer than the two-deep**, one at quarterback.
+- **A clear way is never a weak point.** Grades are ranks, so a far better kid could still have graded a full room under three empty ones. With at least 8 chances in 10 to start, the point is strong or better (`CLEAR`).
+- **Between clear and shut nobody can prove it.** "You won't start here as a freshman" is true when the room is shut to him and a lie when it is clear. With men about his level ahead it is your judgement, which he weighs by his trust (`pitch::place`). Before, one man fewer than the starting places made it a lie.
+- **A man in the portal counts as leaving**, as signing day already read him.
+- **Quarterbacks' rivals changed on signing day too**, not only on the fact sheet: item 6 names both, and two reads of one thing is the fault this lane fixes. So quarterbacks' signing results move a little in a world.
+
+MEASURE
+
+RR2 can start: the early race, the race page, the staff's case, signing day and the portal ranking still read the older two.

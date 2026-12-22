@@ -235,6 +235,7 @@ mod service_academies;
 mod side_read;
 mod speed_size;
 mod split_build;
+mod spot_room;
 mod staff_knows_nil;
 mod staff_report;
 mod stale_games;

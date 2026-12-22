@@ -148,13 +148,22 @@ pub(crate) fn yours_words(p: &Point, spot: &str) -> Option<String> {
         Kind::Room => {
             let (stay, leave) = (n("staying"), n("leaving"));
             let all = stay + leave;
-            let depth = match p.check("depth") {
-                Some("thin") => "thin, so room to play early",
-                Some("crowded") => "crowded, a long line ahead of him",
-                _ => "a normal room",
+            // Read against him, on what the public sees (`spot_room`).
+            let ahead = match (n("ahead"), stay) {
+                (_, 0) => "nobody stays".to_string(),
+                (0, _) => "nobody staying has shown more than he has".to_string(),
+                (a, 1) if a > 0 => "the one staying has shown more than he has".to_string(),
+                (a, s) => {
+                    format!("{a} of the {s} staying {} shown more than he has", if a == 1 { "has" } else { "have" })
+                }
+            };
+            let way = match p.check("way") {
+                Some("clear") => ", so the way to a start is clear",
+                Some("shut") => ", so he'd wait his turn",
+                _ => "",
             };
             let who = if all == 1 { spot.to_string() } else { plural(spot) };
-            format!("{all} {who} on your roster now, {leave} leaving after this season: {depth}")
+            format!("{all} {who} on your roster now, {leave} leaving after this season: {ahead}{way}")
         }
         Kind::Role => match p.check("role") {
             Some("starter") => format!("You plan him as your starting {spot}"),
@@ -163,11 +172,11 @@ pub(crate) fn yours_words(p: &Point, spot: &str) -> Option<String> {
         },
         Kind::QbRivals => {
             if n("rivals") == 0 {
-                "No blue-chip quarterback ahead of him".to_string()
+                "No quarterback in the room ahead of him or close to him".to_string()
             } else {
                 format!(
-                    "{} ahead of him, {} ({})",
-                    many(n("rivals"), "blue-chip quarterback", "blue-chip quarterbacks"),
+                    "{} ahead of him or close to him, first {} ({})",
+                    many(n("rivals"), "quarterback", "quarterbacks"),
                     t("rival"),
                     t("rival_class")
                 )
@@ -496,10 +505,21 @@ mod tests {
     fn your_school_says_its_facts_in_words() {
         assert_eq!(plural("safety"), "safeties");
         assert_eq!(plural("tackle"), "tackles");
-        let room = Point::new(Kind::Room).count("staying", 4).count("leaving", 2).state("depth", "crowded");
+        let room =
+            Point::new(Kind::Room).count("staying", 4).count("leaving", 2).count("ahead", 3).state("way", "shut");
         assert_eq!(
             yours_words(&room, "tackle").as_deref(),
-            Some("6 tackles on your roster now, 2 leaving after this season: crowded, a long line ahead of him")
+            Some(
+                "6 tackles on your roster now, 2 leaving after this season: 3 of the 4 staying have shown more than he has, so he'd wait his turn"
+            )
+        );
+        let open =
+            Point::new(Kind::Room).count("staying", 8).count("leaving", 1).count("ahead", 0).state("way", "clear");
+        assert_eq!(
+            yours_words(&open, "receiver").as_deref(),
+            Some(
+                "9 receivers on your roster now, 1 leaving after this season: nobody staying has shown more than he has, so the way to a start is clear"
+            )
         );
         let picks = Point::new(Kind::PicksAtPosition)
             .text("picks_words", "3 picks")

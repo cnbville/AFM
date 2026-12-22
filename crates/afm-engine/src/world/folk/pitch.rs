@@ -600,6 +600,9 @@ fn claim_words(pt: &Point, tier: Tier) -> String {
             Some("crowded") => {
                 format!("We have {} at {spot} coming back. You'd have to earn it, and you can.", n("staying"))
             }
+            Some("open") => {
+                format!("We have {} at {spot} coming back, and none of them keeps you off the field.", n("staying"))
+            }
             _ => format!("There's room at {spot}: {} coming back and {} moving on.", n("staying"), n("leaving")),
         },
         Kind::Role => match pt.check("role") {
@@ -609,7 +612,7 @@ fn claim_words(pt: &Point, tier: Tier) -> String {
         },
         Kind::QbRivals => match pt.get("rival") {
             Some(r) => format!("{r} is in the room. Beat him out and the job is yours."),
-            None => "No blue-chip quarterback stands between you and the job here.".into(),
+            None => "No quarterback here stands between you and the job.".into(),
         },
         Kind::Scheme => {
             if pt.is("new", "yes") {
@@ -2604,14 +2607,12 @@ fn recruit_promise(w: &mut World, s: &mut Scene, t: &Talk, st: St, k: u8, picked
         s.outcome.push("You've made him a promise already, or your offer isn't out.".into());
         return close(w, s, t, &st);
     }
-    let sheet = claims::recruit(w, t.i, t.j, t.ear);
-    let room = sheet.get(Kind::Room).and_then(|p| p.proof).map_or(0.5, |p| p.strength as f64);
     // How you'd use him: the term from your words.
     let term = s.heard.as_ref().and_then(|h| h.promise.as_ref()).and_then(|p| p.usage);
     let made = match (kind, term) {
         (pledge::Kind::Usage, Some(u)) => pledge::make_usage(w, t.i, t.j, u, t.ear),
         (pledge::Kind::Usage, None) => None,
-        _ => pledge::make(w, t.i, t.j, kind, t.ear, room),
+        _ => pledge::make(w, t.i, t.j, kind, t.ear),
     };
     let Some((_, belief)) = made else { return close(w, s, t, &st) };
     let key = if belief >= pledge::BELIEVES { "believes" } else { "doubts" };
@@ -2829,8 +2830,8 @@ pub fn straight_typed(w: &mut World, s: &mut Scene, g: Group, kind: Option<Kind>
 /// Whether being straight with him on group `g` is true (talk arguments
 /// item 8): your proof there is weak next to his list, or you have none
 /// (the chip's "be straight"); on his playing time also when the room at
-/// his spot isn't open to a newcomer (as many men staying as it has
-/// starting places), or when your staff plans no starting job for a
+/// his spot is shut to him (as many men ahead of him as it has starting
+/// places), or when your staff plans no starting job for a
 /// transfer.
 pub fn straight_backed(w: &World, s: &Scene, g: Group) -> bool {
     let Some(t) = talk(w, s) else { return false };
@@ -2847,18 +2848,29 @@ pub fn straight_backed(w: &World, s: &Scene, g: Group) -> bool {
 }
 
 /// Whether the place at his spot is shut to him as a newcomer, as he can
-/// see it (talk arguments item 8): the room has as many men staying as it
-/// has starting places, or your staff plans no starting job for a
-/// transfer.
-pub fn place_shut(w: &World, s: &Scene) -> bool {
-    let Some(t) = talk(w, s) else { return false };
+/// see it (talk arguments item 8): yes when as many of the men staying have
+/// shown more than he has as it has starting places
+/// (`spot_room::Room::shut`), or your staff plans no starting job for a
+/// transfer; no when nobody he can see keeps him from starting
+/// (`Room::clear`); None between, where nobody can prove it either way.
+pub fn place(w: &World, s: &Scene) -> Option<bool> {
+    let t = talk(w, s)?;
     if t.transfer {
-        return crate::world::recruiting::portal_place(w, t.i, t.j).is_some_and(|x| x.0 != PlayingTime::Starter);
+        return Some(crate::world::recruiting::portal_place(w, t.i, t.j).is_some_and(|x| x.0 != PlayingTime::Starter));
     }
-    claims::recruit(w, t.i, t.j, t.ear).get(Kind::Room).is_some_and(|p| {
-        let n = |k: &str| p.get(k).and_then(|v| v.parse::<i64>().ok());
-        matches!((n("staying"), n("starters")), (Some(a), Some(b)) if a >= b)
-    })
+    let r = crate::world::spot_room::room(w, t.i, t.j);
+    if r.shut() {
+        Some(true)
+    } else if r.clear() {
+        Some(false)
+    } else {
+        None
+    }
+}
+
+/// The place at his spot is shut to him (`place`).
+pub fn place_shut(w: &World, s: &Scene) -> bool {
+    place(w, s) == Some(true)
 }
 
 /// A promise of `kind` you won't make him (talk arguments item 8), in its
@@ -2987,9 +2999,7 @@ pub fn promise_belief(w: &World, s: &Scene, kind: &str) -> Option<f64> {
         return Some(dialogue::promise_pull(w, t.i, k, role, perf, bar).1);
     }
     let k = hs_kind(kind)?;
-    let sheet = claims::recruit(w, t.i, t.j, t.ear);
-    let room = sheet.get(Kind::Room).and_then(|p| p.proof).map_or(0.5, |p| p.strength as f64);
-    Some(pledge::belief(w, k, room, w.people[t.i].stars, t.i, t.j, t.ear))
+    Some(pledge::belief(w, k, t.i, t.j, t.ear))
 }
 
 /// The parts of a recruit's belief in a promise of `kind`, with the kind
@@ -3006,9 +3016,7 @@ pub fn promise_parts(w: &World, s: &Scene, kind: &str) -> Option<(pledge::Kind, 
         return Some((hs, dialogue::transfer_parts(w, t.i, k, perf, bar)));
     }
     let k = hs_kind(kind)?;
-    let sheet = claims::recruit(w, t.i, t.j, t.ear);
-    let room = sheet.get(Kind::Room).and_then(|p| p.proof).map_or(0.5, |p| p.strength as f64);
-    Some((k, pledge::parts(w, k, room, w.people[t.i].stars, t.i, t.j, t.ear)))
+    Some((k, pledge::parts(w, k, t.i, t.j, t.ear)))
 }
 
 fn hs_kind(kind: &str) -> Option<pledge::Kind> {
@@ -3058,9 +3066,7 @@ pub fn promise_typed(w: &mut World, s: &Scene, kind: &str, term: Option<super::u
         ("usage", Some(u)) => (pledge::Kind::Usage, pledge::make_usage(w, t.i, t.j, u, t.ear)),
         _ => {
             let k = hs_kind(kind)?;
-            let sheet = claims::recruit(w, t.i, t.j, t.ear);
-            let room = sheet.get(Kind::Room).and_then(|p| p.proof).map_or(0.5, |p| p.strength as f64);
-            (k, pledge::make(w, t.i, t.j, k, t.ear, room))
+            (k, pledge::make(w, t.i, t.j, k, t.ear))
         }
     };
     let (_, belief) = made?;
