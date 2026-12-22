@@ -547,6 +547,7 @@ pub fn battles<'a>(plays: impl IntoIterator<Item = &'a PlayRecord>) -> Vec<(u32,
             if a >= b { (x, y, a, b) } else { (y, x, b, a) }
         })
         .collect();
+    // order-ok: two men have one row, so the pair tells any two rows apart.
     v.sort_by(|a, b| (b.2 as u32 + b.3 as u32).cmp(&(a.2 as u32 + a.3 as u32)).then(a.0.cmp(&b.0)).then(a.1.cmp(&b.1)));
     v.truncate(16);
     v

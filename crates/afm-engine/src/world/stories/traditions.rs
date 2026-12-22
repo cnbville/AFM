@@ -215,7 +215,10 @@ pub fn college_rivalries(w: &World, p: usize) -> Vec<RivalryLine> {
             })
         })
         .collect();
-    out.sort_by(|x, y| y.trophy.is_some().cmp(&x.trophy.is_some()).then_with(|| x.game.cmp(&y.game)));
+    // order-ok: a rival is in one listed rivalry with them.
+    out.sort_by(|x, y| {
+        y.trophy.is_some().cmp(&x.trophy.is_some()).then_with(|| x.game.cmp(&y.game)).then(x.rival.cmp(&y.rival))
+    });
     out
 }
 

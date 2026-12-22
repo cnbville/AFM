@@ -109,7 +109,7 @@ impl ScaleHistory {
 }
 
 /// Group a season is rated in: high schoolers by age, every college player together, pros not at all.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 pub enum LevelGroup {
     HS(u32),
     College,

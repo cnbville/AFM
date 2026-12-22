@@ -80,6 +80,7 @@ impl Pool {
             }
         }
         for v in by_first.values_mut() {
+            // order-ok: two names of one length never both fit a place.
             v.sort_by_key(|e| std::cmp::Reverse(e.key.len()));
         }
         Pool { by_first }
