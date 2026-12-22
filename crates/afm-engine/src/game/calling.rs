@@ -1727,13 +1727,47 @@ fn rpo_chance(
         Level::HS => 0.8,
         _ => 1.0,
     };
-    Some(scheme * level * era(staff.year, 2010, 8.0) * (1.0 + ctx.lean.quick))
+    Some(scheme * level * rpo_down(sit) * era(staff.year, 2010, 8.0) * (1.0 + ctx.lean.quick))
 }
 
-/// The RPO throws (their concept numbers) and their weights.
+/// How often an RPO is called for the down and distance, against first down:
+/// the ball is handed off on two in three, so with a long way to go on third
+/// down, when the run doesn't reach the sticks, staffs call the throw alone.
+/// Real NFL RPOs a play (FTN, 2022-25, `data/real-world/rpo.json`): first and
+/// second down with 10 or less to go 0.059, second and 11 or more 0.037,
+/// third and 3 to 6 0.023, third and 7 or more 0.013, fourth and 3 or more
+/// 0.002. They were called at first down's rate on every down, off third
+/// down's passes, and their handoffs lost 0.3 points a play.
+fn rpo_down(sit: &Situation) -> f64 {
+    match (sit.down, sit.togo) {
+        (..=1, _) => 1.0,
+        (2, t) => {
+            if t > 10.5 {
+                0.63
+            } else {
+                1.0
+            }
+        }
+        (3, t) => {
+            if t > 6.5 {
+                0.22
+            } else {
+                0.39
+            }
+        }
+        _ => 0.03,
+    }
+}
+
+/// The RPO throws (their concept numbers) and their weights: mostly behind
+/// the line, as real ones go (57% of real NFL RPO throws land at or behind
+/// it, 8% more than 12 yards past it; FTN, 2022-25). The glance was as likely
+/// as the bubble, so half the throws went 14 yards downfield. Groups with
+/// no slots share it out between the glance and the slant. Proposed, not
+/// confirmed.
 fn rpo_throws() -> [(usize, f64); 3] {
     static THROWS: std::sync::OnceLock<[(usize, f64); 3]> = std::sync::OnceLock::new();
-    *THROWS.get_or_init(|| [(concept("RPO glance"), 1.0), (concept("RPO bubble"), 1.0), (concept("RPO slant"), 0.8)])
+    *THROWS.get_or_init(|| [(concept("RPO glance"), 0.06), (concept("RPO bubble"), 0.74), (concept("RPO slant"), 0.2)])
 }
 
 /// The throw tagged onto the call, if he tags one (`rpo_chance`): among the
@@ -2824,7 +2858,7 @@ const PACKAGES: [[[f64; 3]; 4]; 4] = [
 ];
 
 /// The column of `PACKAGES` for this down and distance.
-fn package_down(sit: &Situation) -> usize {
+pub(super) fn package_down(sit: &Situation) -> usize {
     match (sit.down, sit.togo) {
         (0..=2, _) => 0,
         (_, t) if t <= 2.0 => 1,

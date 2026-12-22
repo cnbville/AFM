@@ -1849,6 +1849,11 @@ pub struct Sim<'a> {
     pub read_key: Option<usize>,
     pub read_sit: bool,
     pub read_at: f64,
+    /// On an RPO: the defender in conflict the quarterback reads
+    /// (`scrimmage::rpo_plan`), whom the blocking leaves to the read, and
+    /// whether his plan is to fit the run rather than stay under the throw.
+    pub rpo_key: Option<usize>,
+    pub rpo_fit: bool,
     /// The receivers who have seen the passer break out of the pocket and
     /// work the scramble drill (lane D2), a bit an agent.
     pub drill_seen: u32,
@@ -2281,7 +2286,7 @@ const ARC_PAST: (f64, f64) = (3.0, 2.0);
 /// made the first step worth more, so 2.7 gave -0.38 and -0.16 (1.7 and 2.6
 /// times real). At 2.2: the pass rush weight lane's numbers in
 /// `docs/match-engine.md`. Proposed, not confirmed.
-const TWO_GAP: f64 = 2.2;
+pub(super) const TWO_GAP: f64 = 2.2;
 
 /// The chance a linebacker past the line of scrimmage slips a climbing
 /// blocker, added to the whiff (bug 305: linebackers made 21% of first
