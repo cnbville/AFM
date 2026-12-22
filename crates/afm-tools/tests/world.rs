@@ -286,8 +286,9 @@ fn people_live() {
     for t in active_teams(w.year) {
         let c = &w.clubs[t];
         assert!(c.support.strength.rating > 0 && c.support.medical.rating > 0, "the {} lack staff", w.nfl[t].name);
-        // Six voted; one who has left since the vote is off the list.
-        assert!((3..=6).contains(&c.captains.len()), "the {} have {} captains", w.nfl[t].name, c.captains.len());
+        // Six voted; one who has left since is off the list, and one lost
+        // for the season keeps his place beside the man who stepped in.
+        assert!((3..=10).contains(&c.captains.len()), "the {} have {} captains", w.nfl[t].name, c.captains.len());
         assert!(
             c.captains.iter().all(|&i| w.people[i].pro.is_some()),
             "the {} captains point at non-pros",
