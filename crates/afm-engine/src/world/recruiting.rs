@@ -8545,6 +8545,7 @@ pub(crate) fn enroll(w: &mut World, early: bool) -> u32 {
         }
         p.stage = Stage::College;
         p.college = Some(s.program);
+        super::eligibility::mark_cadet(p, &w.programs);
         w.kept.note_college(i, s.program);
         p.path.push(s.program);
         p.on_notice = false;

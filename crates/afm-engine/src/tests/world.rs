@@ -490,7 +490,11 @@ fn a_man_out_of_eligibility_reads_so_from_a_new_careers_first_morning() {
     use crate::world::{Stage, World, WorldOptions};
     let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, ..Default::default() });
     w.add_class_aged(18);
-    let prog = w.programs.iter().position(|p| p.division == Division::FBS).unwrap();
+    // A scholarship school: an academy graduates its men after their
+    // fourth year (`eligibility::clock_last`), and the first FBS program
+    // in the world is Air Force.
+    let prog =
+        w.programs.iter().position(|p| p.division == Division::FBS && !crate::world::ncaa::service_academy(p)).unwrap();
     let mut cs = crate::world::college::new_season(&w);
     let season = cs.year;
     let mut kids = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::HighSchool);

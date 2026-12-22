@@ -8,6 +8,41 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1160 (22 Dec, shipped): size the coverage families' mixes on real NFL calls (PR #1338), count a young cadet's leaving once (PR #1340), read a last-chance season through the real firing fit (PR #1342), and 4 more
+**TLDR:** 7 changes ship together. Defenses now mix their coverages the way real coordinators do, with fewer two-deep looks and more Cover 3. The service academies now lose their young cadets the way they really do, mostly to the academy life and only a few to the transfer portal. Plus 5 more below.
+- Size the coverage families' mixes on real NFL calls (PR #1338): Defenses now mix their coverages the way real coordinators do, with fewer two-deep looks and more Cover 3.
+- Two-deep safety shells come up about as often as in the real NFL, and less often on short yardage. (PR #1338)
+- Cover 2 and Tampa 2 are called less, Cover 3 more, and every coordinator keeps his own style. (PR #1338)
+- Defenses play a little less man coverage, closer to real. (PR #1338)
+- Count a young cadet's leaving once (PR #1340): The service academies now lose their young cadets the way they really do, mostly to the academy life and only a few to the transfer portal.
+- A coaching change at Army, Navy or Air Force no longer sends dozens of plebes and sophomores into the portal. (PR #1340)
+- Each class still thins out after plebe year and after the second year, as on real academy rosters. (PR #1340)
+- Cadets with a weaker call to serve are the ones most likely to go. (PR #1340)
+- Read a last-chance season through the real firing fit (PR #1342): A vote of confidence from your athletic director is a real second chance now: another season under the bar puts you at serious risk, but it no longer ends your job for sure.
+- A coach backed after a down year is judged on his next season the way real schools judged theirs. (PR #1342)
+- A second season under the bar weighs more than the first, so the risk is real. (PR #1342)
+- Clear the bar in that season and the pressure is gone. (PR #1342)
+- Other coaches around the country get the same second chance. (PR #1342)
+- NIL years' infraction cases: go-betweens leave no record (PR #1336): Rival programs' NCAA troubles in the NIL years now look like real life: tampering and NIL deals run through middlemen are hard to prove, so cases and postseason bans are rare again.
+- Tampering in the portal era mostly goes through agents, trainers and collectives, and leaves no paper trail at the school. (PR #1336)
+- A transfer's say-so that an agent called is no longer enough to sink a school. (PR #1336)
+- Postseason bans after 2023 are rare, as they really were. (PR #1336)
+- Read an expiring head coach's deal through the real firing fit (PR #1344): A head coach at the end of his deal after a down year is no longer let go for sure. His school now weighs it the way real schools weigh a firing.
+- A coach whose contract runs out after a season under the program's bar can be kept and renewed. (PR #1344)
+- Schools that let a deal run out do it on the same read as a firing. (PR #1344)
+- This applies to you as a college head coach too. (PR #1344)
+- Judge each coordinator on his own side, not a flat roll (lane PB5) (PR #1343): Coordinators around the country now keep or lose their jobs on how their own side of the ball played against the talent they had. A good unit is safe, and a head coach under pressure looks at his weaker side first.
+- An 8-4 team no longer loses a coordinator one season in three. (PR #1343)
+- A defense that played over its talent keeps its coordinator, even in a losing year. (PR #1343)
+- A head coach on the hot seat makes changes on the side that let him down. (PR #1343)
+- About as many coordinator jobs change each winter as in real college football. (PR #1343)
+- Extend a kept head coach by his standing, not a full new deal (PR #1346): A head coach his school keeps through a down year now gets a short extension, not a whole new contract. Schools reward standing, the way real ones do.
+- After a season under the program's bar, a deal that runs out is extended by a year or two at the same pay. (PR #1346)
+- The usual early extension and raise wait for a season that meets the bar. (PR #1346)
+- This applies to you as a college head coach too. (PR #1346)
+- Look at: a game's play-by-play, where the coverages called now look like a real Sunday. (PR #1338) an academy's roster by class after a season, and its portal entrants. (PR #1340) the news after the regular season, where backed coaches now sometimes survive a second hard year. (PR #1342)
+- Docs and tooling merged too, no game change: Read each coverage against real in match_check; Cover 2 deep ball traced (PR #1345).
+
 ## 0.2.1153 (22 Dec, shipped): say his one number on the hiring talks' summary (PR #1332), close up receivers against short zone (PR #1323), judge a prove-it year on the program's bar (PR #1334), and 4 more
 **TLDR:** 7 changes ship together. A coach's page now shows the same asking number he names in the talk, including what moving his family costs him. Zone defenses now cover the short game the way real ones do, so quick hitches and outs against Cover 3 and quarters are no longer free yards. Plus 5 more below.
 - Say his one number on the hiring talks' summary (PR #1332): A coach's page now shows the same asking number he names in the talk, including what moving his family costs him.
