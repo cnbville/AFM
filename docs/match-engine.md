@@ -6199,3 +6199,26 @@ Against every zone the passer throws shorter, closer to real, and the NFL's yard
 FBS's real points are 26.97 and yards an attempt 7.29 (cfbfastR 2021-25), so FBS moves a little further under real, as its passing already ran. The tape's tests and `tests/match_engine.rs`'s bands hold. Each piece alone on the NFL (Cover 2's separation): the eyes 2.68, across 3.18, the break from anywhere 2.94; a lone vertical played over the top from 2 yards inside as well (the try PR 1338 took out) moved it no further (2.40 with all four), so it stays out.
 
 **What is left.** Against Cover 2 the passer still throws 20+ yards in the air 14.4% of the time (real 9.2%) at 9.1 air yards (6.23): his read of the window at the decision sees the half safety where he stands and how he is moving, and that didn't change enough to change the throws, so the volume is the passer's (PR 1348's read, `GAPS.md`). Deep picks fell with the separation (30+ yard throws picked 5.35% > 4.93%, real 6.72%; 20-29 5.61% > 5.46%, real 6.06%) while their breakups rose (16.2 > 16.7 a 100, real 18.8): a deep man who breaks from farther comes to the ball running at it, his back to the passer, and has it in his eyes only once he has found it (`ball_in_eyes`), so more of his plays are breakups. The deep catch rate didn't move (30+ yards 34.9% > 35.5%, real 28.9%). Sizes proposed, not confirmed.
+
+## No matchup throw over a cloud corner (the two-deep read lane, 2026-12-22)
+
+**The cause.** Traced decision by decision on the NFL test league (4,000 games, seed 1, main 39626d7 with the lane above): 44% of the throws against Cover 2 came on plays whose first look had been moved, by the feed of the best receiver (`feed_chance`) or the look at the corner the staff attacks, and a third of all its deep throws were deep balls to that moved man. The move never asked what he runs or who covers him. So the third read on dagger or a clear-out on stick (a go up the sideline), or mesh's corner route, became the first look, and against Cover 2 that is no matchup: the corner sits in the flat and passes him off, and the ball goes to a half safety watching the passer. The passer then took it, since the window reads open at the decision (2.07 yards on go routes). Real passers work the matchup against man and the progression against a two-deep zone: go routes draw 13.1% of targets against Cover 1 and 5.6% against Cover 2 (`engine_targets.json`).
+
+**The fix** (`reads_cloud`; `KNOW_CLOUD`, `KNOW_CLOUD_READ`, `CLOUD_DEPTH`, `CLOUD_SIDE`): when the man to be moved up runs a route 15+ yards deep (`DEEP_ROUTE`) that finishes within 13 yards of a sideline, and the widest corner on that side has rolled up (5.75 yards or less; Cover 2's line up at 5) with a job in a short zone, the passer sees it and works the play's own order. His level's typical starter sees it 85% of the time, 10 points more or less for 10 points of field read (Decisions and Play Recognition), the sizes of his read of a free blitzer. A corner carrying the man deep (man, a deep third, quarters) is a matchup and is fed as before; Cover 6's cloud corner plays off like its other one, so the passer doesn't see that one coming. A promise you made on a man's shots still holds.
+
+**Results** (`AFM_SHELL=1 match_check`, seed 1; NFL 4,000 games, FBS and high school 2,000; the lane above > this lane; the real numbers are the NFL's):
+
+| | NFL | FBS | high school | real |
+|---|---|---|---|---|
+| Cover 2: throws 20+ in the air | 14.4% > 11.9% | 13.2% > 10.7% | 10.0% > 8.2% | 9.2% |
+| Cover 2: air yards | 9.09 > 8.32 | 9.02 > 8.27 | 8.00 > 7.40 | 6.23 |
+| Cover 2: catch rate | 63.6% > 64.7% | 60.9% > 61.9% | 57.7% > 59.3% | 71.3% |
+| Cover 2: 20+ gains a dropback | 8.0% > 7.4% | 7.8% > 7.4% | 5.9% > 5.7% | 7.1% |
+| Cover 2: EPA a dropback | +0.096 > +0.082 | +0.092 > +0.093 | -0.117 > -0.107 | +0.027 |
+| Two-high: throws 20+ in the air | 12.2% > 11.1% | 11.5% > 10.5% | 9.4% > 8.8% | 10.1% |
+| points a team game | 25.02 > 24.80 | 24.42 > 24.32 | 22.39 > 22.31 | 22.51 |
+| yards an attempt | 7.01 > 6.95 | 7.08 > 7.07 | 6.53 > 6.55 | 7.05 |
+
+Every other coverage's deep share stays within 0.2 points at every level. The best receiver keeps his targets (NFL, 2,000 games: the top man's median share 23.7% > 22.9%, real 23.6%). FBS's real points are 26.97.
+
+**What is left.** The NFL still throws 2.7 points more of its Cover 2 throws 20+ yards than real. By route against real throws (nflverse with participation, 2022-25; shares of all Cover 2 throws that went 20+ in the air, read on the trial build): seams, goes and fades 5.2% (real 3.4%), corner routes 3.4% (1.6%), posts 2.4% (2.0%), digs 0.8% (0.7%), deep outs 0.2% (0.6%). The seams and corners are the plays' own first reads (four verticals, Texas, smash, snag), right against two-deep, but thrown sooner (the corner's ball decided at 2.2 s; real corner throws leave at 3.26 s) and to a deeper spot (65% of corner throws 20+, real 51%), and completed less (36% against 42%). One try was measured and left out: no room for a contested ball when a man in the lane sets the window and a deep man waits over the top (`help_over` read on the deep man then too). It took Cover 2 only to 11.4% and pulled Cover 3's deep share from 9.5% to 9.0% (real 10.8%). Sizes proposed, not confirmed.

@@ -1,6 +1,7 @@
 //! Plays and tactics: the play designer's rules and the new plays running
 //! on the engine.
 
+use crate::attributes::Attr;
 use crate::game::OffScheme;
 use crate::game::designer::{Design, Issue, legal, practice, review, save};
 use crate::game::flow::trace_snap_opt;
@@ -8,6 +9,7 @@ use crate::game::playbook::*;
 use crate::game::roster::Caller;
 use crate::game::synthetic::synthetic_team;
 use crate::player::Level;
+use crate::positions::Position;
 use crate::rng::Rng;
 
 fn smash_like() -> Design {
@@ -89,4 +91,42 @@ fn new_plays_run() {
     let thrown =
         (0..80).filter(|&s| trace_snap_opt(&a, &b, Level::FBS, call, d, 35.0, 300 + s, false).air_yards != 0.0).count();
     assert!(thrown > 0 && thrown < 80, "RPO thrown {thrown} of 80");
+}
+
+/// The staff's best receiver isn't made the first look on a clear-out over
+/// a cloud corner (`reads_cloud`): on dagger, whose go route is its third
+/// read, passers throw the go against Cover 3, where a corner has him alone
+/// and he can beat him, more than into Cover 2's half safety. (Before the
+/// two-deep read lane they threw it about twice as often into Cover 2.)
+#[test]
+fn a_star_is_not_fed_into_a_half_safety() {
+    let b = synthetic_team("B", Level::NFL, 0.0, OffScheme::WestCoast, 22);
+    let call = OffCall::new(
+        Formation::plain(Personnel::P11, Backfield::Shotgun, 1.0),
+        PlayKind::Pass(concept("dagger")),
+        1.0,
+        false,
+    );
+    let goes = |cov: Coverage| {
+        let d = DefCall::new(DefPersonnel::Nickel, cov, Pressure::Four);
+        let mut n = 0;
+        for star in 0..3 {
+            let mut a = synthetic_team("A", Level::NFL, 0.0, OffScheme::WestCoast, 11);
+            let wr = a.players.iter().enumerate().filter(|(_, p)| p.position == Position::WR).map(|(i, _)| i);
+            let i = wr.collect::<Vec<_>>()[star];
+            for x in [Attr::Catching, Attr::RouteRunning, Attr::Release] {
+                let v = a.players[i].a(x);
+                a.players[i].attrs.set(x, (v + 15.0).min(99.0));
+            }
+            n += (0..200)
+                .filter(|&s| {
+                    let r = trace_snap_opt(&a, &b, Level::NFL, call, d, 35.0, 900 + s, false);
+                    r.route == "go" && r.target.is_some()
+                })
+                .count();
+        }
+        n
+    };
+    let (two, three) = (goes(Coverage::Cover2), goes(Coverage::Cover3));
+    assert!(two < three, "go routes thrown into Cover 2 {two}, Cover 3 {three} (600 snaps each)");
 }
