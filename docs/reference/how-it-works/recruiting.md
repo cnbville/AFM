@@ -544,7 +544,7 @@ Cain agreed to all ten items (`docs/design/recruit-negotiation.md`); sizes propo
 ## A high school coach recruiting to his school (update 3, lane 7)
 
 - At a high school seat you can pitch a kid in your state with a season left, four a season (`world/scouting/pitch.rs`, `pitch`). His family says yes at 0.2 + 0.8 × (your prestige − his school's), +0.15 for a backup, +0.05 rotation, −0.1 a starter; −0.05 across counties at a private school, −0.3 at a public one; 0.02-0.7 (`chance`).
-- June 15 the yeses move: an athletic transfer, sitting a year in Texas, else the state's rule (at least half a year) (`moves`). Found out 18% + 8% for each other kid that year (+15% in Texas from 2024 with three or more), between September 1 and November 15: every win so far forfeited if he played, he's ineligible to January 15, you're suspended a year (your school's games are coached without you; `world/hs_year.rs`) and lose a point of standing (`caught`, `sits`).
+- June 15 the yeses move: an athletic transfer, sitting a year in Texas, else the state's rule (at least half a year) (`moves`). Since infractions lane IF7 each pitch is an act of undue influence from the day you make it, known to the boy, his family and, up to half the time by how loud your hunt is, his coach (`influence`, `HEARD`). Whether it comes out is up to them, and the state association rules on it in weeks by its own penalties ([infractions.md](infractions.md), "The state associations"). A family backs out of a move the association is already asking about.
 
 ## A famous coach's name (coaching C8)
 

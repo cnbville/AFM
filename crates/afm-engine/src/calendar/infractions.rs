@@ -240,6 +240,7 @@ pub enum RuleId {
     ResidencyFraud,
     HsIneligiblePlayer,
     HsPracticeDates,
+    HsFalseReport,
     // --- NFL ---
     NflTampering,
     CapAndContracts,
@@ -730,8 +731,24 @@ pub const RULES: &[Rule] = &[
         until: None,
         unenforced_from: None,
         pending: &[],
-        costs: "Practices lost and a fine (built: `training::offseason::penalty`).",
+        costs: "Practices lost and a warning; probation for a repeat.",
         source: "State associations' practice rules",
+    },
+    Rule {
+        id: RuleId::HsFalseReport,
+        body: Body::Association,
+        name: "Hiding a violation from the association",
+        cite: "Each state's duty to report and false information rule (CIF Bylaw 202, UIL Section 27 and the rest)",
+        what: "A coach or school that knows of a violation and hides it, or tells the association something false.",
+        binds: SCHOOL | HEAD_COACH | STAFF | FAMILY,
+        weight: Weight::Serious,
+        up: &[Intent, CoverUp, Pattern],
+        from: ALWAYS,
+        until: None,
+        unenforced_from: None,
+        pending: &[],
+        costs: "Up to 24 months' ineligibility for false information in California; W.W. Samuell 2025: the coach suspended two years with probation over falsified forms.",
+        source: "CIF Bylaw 202; UIL ruling on W.W. Samuell (2025)",
     },
     // ------------------------------------------------------------ NFL
     Rule {

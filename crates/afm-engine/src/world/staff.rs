@@ -2740,6 +2740,9 @@ fn hs_review(w: &mut World, c: usize, s: usize, tenure: i32, openings: &mut Vec<
     if w.high_schools[s].seasons.last().is_some_and(|x| x.state_title && x.coach == Some(c)) {
         p = 0.0;
     }
+    // What the state association ruled on him this year (infractions lane
+    // IF7): a title doesn't answer for that.
+    p = (p + super::infractions::association::cause(w, c)).min(0.85);
     if !w.rng.chance(p) {
         // Kept: after a close call he starts the next season on the hot seat.
         hot_seat::carry(w, c, Employer::HighSchool(s), p, false);

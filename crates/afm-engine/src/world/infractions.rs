@@ -45,9 +45,11 @@
 //! its list.
 
 pub mod acts;
+pub mod association;
 pub mod case;
 pub mod knowers;
 pub mod office;
+pub mod school_seat;
 pub mod yours;
 
 use crate::calendar::Date;
@@ -109,6 +111,9 @@ pub enum Aide {
     Equipment,
     /// The strength staff.
     Strength,
+    /// An assistant coach on your high school staff (the world keeps those
+    /// by name only; lane IF7).
+    Assistant,
     /// A club's cap office (football administration).
     CapOffice,
 }
@@ -386,14 +391,22 @@ pub enum Penalty {
     Visits { cut: f32, cap: u32, from: Date, until: Date },
     /// No recruiting calls from `from` to `until` (`case::no_calls`).
     Calls { from: Date, until: Date },
-    /// Wins vacated from a season (`ProgramSeason::vacated`).
+    /// Wins vacated from a season (`ProgramSeason::vacated`; at a high
+    /// school `HsSeason::vacated`).
     Vacated { season: i32, wins: u32 },
-    /// A college player ruled ineligible for games (through a day).
+    /// A college or high school player ruled ineligible for games (through a
+    /// day).
     Ineligible { player: u32, games: u8, through: Date },
     /// The College Sports Commission's warning letter.
     Warning,
     /// The College Sports Commission referred it to NCAA enforcement.
     Referral,
+    /// A high school coach off the sideline through a day, wherever he
+    /// coaches (lane IF7); ten games are a season.
+    CoachOut { coach: Party, games: u8, until: Date },
+    /// Games of this season forfeited: wins that count as losses, and as
+    /// wins for the schools they beat (lane IF7).
+    Forfeits { season: i32, wins: u32 },
 }
 
 fn half_season() -> u8 {
@@ -510,9 +523,16 @@ pub struct Infractions {
     /// file, whose leads they leave as they were.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub read: Option<u32>,
-    /// The cases still on their way (lane IF5).
+    /// The cases still on their way (lanes IF5 and IF7).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub open: Vec<u32>,
+    /// The leads the state associations have read (lane IF7); none in an
+    /// older file, whose leads they leave as they were.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub heard: Option<u32>,
+    /// What the associations' rulings hold today: coaches off the
+    /// sideline, schools out of the playoffs, boys ineligible (lane IF7).
+    pub held: association::Held,
 }
 
 /// Whether a pending change was adopted and holds on a day.
@@ -624,6 +644,10 @@ pub(crate) fn ensure(w: &mut World) {
     // by the pieces of their day, so the desks start after them.
     if w.infractions.read.is_none() {
         w.infractions.read = Some(w.infractions.leads.len() as u32);
+    }
+    // And one from before the state associations' desk (lane IF7).
+    if w.infractions.heard.is_none() {
+        w.infractions.heard = Some(w.infractions.leads.len() as u32);
     }
     // The rogue boosters' payments not yet found, and their cases.
     for j in 0..w.programs.len() {

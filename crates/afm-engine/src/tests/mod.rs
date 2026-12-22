@@ -104,6 +104,7 @@ mod hs_transfer;
 mod hunt;
 mod infractions;
 mod infractions_acts;
+mod infractions_association;
 mod infractions_case;
 mod infractions_knowers;
 mod infractions_office;
