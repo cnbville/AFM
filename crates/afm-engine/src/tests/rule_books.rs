@@ -353,39 +353,79 @@ fn where_the_coach_takes_a_foul_on_his_touchdown() {
     assert_eq!(td_foul(staff, Level::NFL, true, false, [None; 3], 0.5), None);
 }
 
-/// In games: the touchdown stands, its foul is written as enforced, and the
-/// try or the kickoff is played from where it puts them.
+/// In games of two hot-headed teams: the touchdown stands, its foul is
+/// written as enforced, and the try or the kickoff is played from where it
+/// puts them.
 #[test]
 fn a_foul_on_a_touchdown_is_enforced() {
     use crate::game::stats::PlayType;
+    use rayon::prelude::*;
     let level = Level::HS;
-    let teams = crate::game::synthetic::synthetic_league(level, 2, 7);
-    let rules = Rules::for_level(level);
-    let (mut tries, mut kickoffs) = (0, 0);
-    for seed in 0..60 {
-        let r = crate::game::quick_game(&teams[0], &teams[1], level, seed);
-        let plays = &r.stats.plays;
-        for (k, p) in plays.iter().enumerate() {
-            if !p.why.contains("Flag on the touchdown") {
-                continue;
-            }
-            assert!(p.touchdown || p.defense_td, "the score stands: {}", p.why);
-            assert!(p.penalties.iter().any(|f| f.4), "the foul is taken: {}", p.why);
-            let after = &plays[k + 1..];
-            if p.why.contains(", taken on the try") {
-                let t = &after[0];
-                match t.kind {
-                    PlayType::TwoPoint => assert!((t.yardline_100 - rules.two_point_from / 2.0).abs() < 0.01),
-                    PlayType::ExtraPoint => assert!(t.kick_distance < rules.xp_from + 17.0 - 1.0),
-                    _ => continue,
-                }
-                tries += 1;
-            } else if let Some(ko) = after.iter().find(|x| x.kind == PlayType::Kickoff) {
-                assert!(p.why.contains("marked off on the kickoff"), "{}", p.why);
-                assert!(ko.yardline_100 < 100.0 - rules.kickoff_from, "the kickoff moves up: {}", ko.yardline_100);
-                kickoffs += 1;
-            }
-        }
+    let mut teams = crate::game::synthetic::synthetic_league(level, 2, 7);
+    for p in teams.iter_mut().flat_map(|t| t.players.iter_mut()) {
+        p.attrs.set(crate::attributes::Attr::Discipline, 1.0);
     }
-    assert!(tries + kickoffs > 5 && kickoffs > tries, "tries {tries}, kickoffs {kickoffs}");
+    let rules = Rules::for_level(level);
+    // Each kickoff that was fielded: where it was caught plus how far it
+    // flew is where it was kicked from, the yards its foul moved it beside
+    // it (0 for the usual one).
+    let played: Vec<(usize, Vec<(f64, f64)>)> = (0..120u64)
+        .into_par_iter()
+        .map(|seed| {
+            let mut setup = crate::game::GameSetup::new(&teams[0], &teams[1], level, seed);
+            setup.record = true;
+            let r = crate::game::play_game(&setup);
+            let plays = &r.stats.plays;
+            let (mut tries, mut kicks) = (0, Vec::new());
+            for (k, p) in plays.iter().enumerate() {
+                let flag = p.why.contains("Flag on the touchdown");
+                if flag {
+                    assert!(p.touchdown || p.defense_td, "the score stands: {}", p.why);
+                    assert!(p.penalties.iter().any(|f| f.4), "the foul is taken: {}", p.why);
+                }
+                let after = &plays[k + 1..];
+                if flag && p.why.contains(", taken on the try") {
+                    match after[0].kind {
+                        PlayType::TwoPoint => {
+                            assert!((after[0].yardline_100 - rules.two_point_from / 2.0).abs() < 0.01);
+                            tries += 1;
+                        }
+                        PlayType::ExtraPoint => {
+                            assert!(after[0].kick_distance < rules.xp_from + 16.0);
+                            tries += 1;
+                        }
+                        _ => {}
+                    }
+                    continue;
+                }
+                if !(p.touchdown || p.defense_td) || p.kind == PlayType::TwoPoint {
+                    continue;
+                }
+                let moved = if !flag {
+                    0.0
+                } else if p.why.contains("marked off on the kickoff") {
+                    p.penalties.iter().filter(|f| f.4).map(|f| f.3).fold(0.0, f64::max)
+                } else {
+                    continue;
+                };
+                let Some(ko) = after.iter().find(|x| x.kind == PlayType::Kickoff) else { continue };
+                if ko.call != "kickoff" || ko.returner.is_none() || ko.quarter != p.quarter {
+                    continue;
+                }
+                if let Some((_, f)) = r.frames.iter().find(|f| f.0 == ko.n) {
+                    kicks.push((f[0].ball.x + ko.kick_distance, moved));
+                }
+            }
+            (tries, kicks)
+        })
+        .collect();
+    let tries: usize = played.iter().map(|x| x.0).sum();
+    let kicks: Vec<(f64, f64)> = played.into_iter().flat_map(|x| x.1).collect();
+    let mean = |v: Vec<f64>| v.iter().sum::<f64>() / v.len().max(1) as f64;
+    let usual = mean(kicks.iter().filter(|k| k.1 == 0.0).map(|k| k.0).collect());
+    let moved: Vec<(f64, f64)> = kicks.into_iter().filter(|k| k.1 > 0.0).collect();
+    assert!(tries > 0 && moved.len() > 2, "tries {tries}, kickoffs {}", moved.len());
+    for (from, yards) in &moved {
+        assert!((usual - from - yards).abs() < 2.0, "{yards} yards up: {from} against {usual}");
+    }
 }

@@ -2,7 +2,7 @@
 //! plays exactly as the one-loop game; your calls and the officials work.
 
 use crate::game::OffScheme;
-use crate::game::live::{self, Ask, Input, LiveGame, Params, Settings, StopMode, TossChoice};
+use crate::game::live::{self, Ask, Input, LiveGame, Params, Settings, Situations, StopMode, TossChoice};
 use crate::game::synthetic::synthetic_team;
 use crate::game::{GameResult, GameSetup, play_game};
 use crate::player::Level;
@@ -106,7 +106,16 @@ fn your_calls_and_choices_change_the_game() {
 #[test]
 fn their_foul_on_your_touchdown_is_yours_to_place() {
     let level = Level::HS;
-    let settings = Settings { stop: StopMode::Situations, ..Settings::default() };
+    // Only the decisions stop: each answer plays the game again.
+    let situations = Situations {
+        third_down: false,
+        fourth_down: false,
+        red_zone: false,
+        goal_line: false,
+        two_minute: false,
+        decisions: true,
+    };
+    let settings = Settings { stop: StopMode::Situations, situations, ..Settings::default() };
     let (mut early, mut placed) = (false, 0);
     for seed in 0..60u64 {
         let (home, away) = teams(level, 5);
