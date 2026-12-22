@@ -87,7 +87,9 @@ const NAV_SCREENS = [
   { go: "capboard", label: { college: "NIL budget", _: "Cap" }, icon: "blocks", sec: "team", seats: ["nfl", "college"] },
   { go: "schedule", label: "Schedule", icon: "sched", sec: "team" },
   { go: "games", label: "Game pages", icon: "game", sec: "team", also: ["Games", "Results"] },
-  { go: "people_staff", label: "Staff", icon: "staff", sec: "team", also: ["Your staff", "Hiring"] },
+  { go: "people_staff", label: "Staff", icon: "staff", sec: "team", also: ["Your staff", "Hiring"],
+    // The men other schools want: here while Ground's own line is locked.
+    badge: () => (S.status?.ground_winter === "locked" && S.status.ground_courted) || 0 },
   { go: "people", label: "People", icon: "people", sec: "team", also: ["Meetings"] },
   { go: "money", label: "Finances", icon: "ledger", sec: "team", seats: ["college", "nfl", "hs"], also: ["Money", "Budget"] },
   // ---------- the office: the desks are the head coach's ----------

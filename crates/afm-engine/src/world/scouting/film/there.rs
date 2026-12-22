@@ -493,7 +493,7 @@ pub fn camp_day(w: &World) -> bool {
 }
 
 /// Opens your camp: the campers are the recruits your staff saw at it
-/// today, and the near kids who came on their own.
+/// today, your board's and the ones who signed up on their own (NR9).
 pub fn camp_open(w: &mut World) -> Result<String, String> {
     if !camp_day(w) {
         return Err("Your one-day camps are the second and third Saturdays in June.".into());
@@ -514,15 +514,15 @@ pub fn camp_open(w: &mut World) -> Result<String, String> {
         .map(|(&id, _)| id)
         .collect();
     // In the morning, before the day's looks are written, the campers are
-    // the ones who came (`dept::campers`, keyed, so the same).
+    // the ones who came (`camp::campers`, keyed, so the same).
     if campers.is_empty()
         && let Some(Staff::Program(p)) = readers::seat_staff(w)
     {
-        campers = crate::world::scouting::dept::campers(w, p, d).into_iter().map(|i| w.people[i].player.id).collect();
+        campers = crate::world::scouting::camp::campers(w, p, d).into_iter().map(|i| w.people[i].player.id).collect();
     }
     campers.sort_unstable();
     if campers.is_empty() {
-        return Err("Nobody on your board came to camp today.".into());
+        return Err("Nobody came to camp today.".into());
     }
     w.scouting.film.there.camp = Some(Camp {
         date: d,
@@ -546,11 +546,10 @@ pub fn camp_coach(w: &mut World, group: u8) -> Result<String, String> {
         return Err("You've coached your group today.".into());
     }
     c.group = Some(group);
-    let mine: Vec<(u32, usize)> = c
-        .campers
-        .iter()
-        .filter_map(|&id| super::super::place(w, id).map(|i| (id, i)))
-        .filter(|&(_, i)| Group::of(w.people[i].player.position) == g)
+    // A group holds so many kids: the ones you work first (NR9).
+    let mine: Vec<(u32, usize)> = super::super::camp::your_group(w, &c.campers, g)
+        .into_iter()
+        .filter_map(|id| super::super::place(w, id).map(|i| (id, i)))
         .collect();
     let e = your_eye(w);
     let mut scored: Vec<(f64, u32, String)> = Vec::new();

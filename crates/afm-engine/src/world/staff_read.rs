@@ -1461,7 +1461,8 @@ pub fn rests_on(w: &World, m: &Member, f: usize) -> String {
                     None => states.push((s, 1)),
                 }
             }
-            states.sort_by_key(|x| std::cmp::Reverse(x.1));
+            // States level on coaches by number, so the line reads the same each time.
+            states.sort_by_key(|x| (std::cmp::Reverse(x.1), x.0));
             let names: Vec<&str> =
                 states.iter().take(3).filter_map(|x| w.states.get(x.0).map(|s| s.code.as_str())).collect();
             format!("Close to {} high school coaches, most in {}", close.len(), names.join(", "))

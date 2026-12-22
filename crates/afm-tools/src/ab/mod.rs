@@ -13,7 +13,7 @@
 //!
 //! Same engine and code paths as the game; the game itself changes nothing.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use afm_engine::Rng;
 use afm_engine::attributes::{Attr, Attributes, MAX_RATING, MIN_RATING};
@@ -1407,7 +1407,7 @@ pub fn stats() -> Vec<Stat> {
             unit: Num,
             play: None,
             game: Some(|g, c| {
-                let mut m: HashMap<u32, (f64, f64)> = HashMap::new();
+                let mut m: BTreeMap<u32, (f64, f64)> = BTreeMap::new();
                 for r in g.stats.plays.iter().filter(|r| attempt(r) && c.fo(r.passer)) {
                     let e = m.entry(r.passer.unwrap()).or_default();
                     e.0 += 1.0;
@@ -1430,7 +1430,7 @@ pub fn stats() -> Vec<Stat> {
             unit: Num,
             play: None,
             game: Some(|g, c| {
-                let mut m: HashMap<u32, (f64, f64, f64)> = HashMap::new();
+                let mut m: BTreeMap<u32, (f64, f64, f64)> = BTreeMap::new();
                 for r in g.stats.plays.iter().filter(|r| dropback(r) && c.fo(qb_of(r))) {
                     let e = m.entry(qb_of(r).unwrap()).or_default();
                     e.0 += 1.0;
@@ -1457,7 +1457,7 @@ pub fn stats() -> Vec<Stat> {
             unit: Pct,
             play: None,
             game: Some(|g, c| {
-                let mut m: HashMap<u32, (f64, f64)> = HashMap::new();
+                let mut m: BTreeMap<u32, (f64, f64)> = BTreeMap::new();
                 for r in g.stats.plays.iter().filter(|r| attempt(r) && c.fo(r.passer)) {
                     let e = m.entry(r.passer.unwrap()).or_default();
                     e.0 += 1.0;
@@ -1562,7 +1562,7 @@ pub fn stats() -> Vec<Stat> {
             unit: Num,
             play: None,
             game: Some(|g, c| {
-                let mut m: HashMap<u32, (f64, f64)> = HashMap::new();
+                let mut m: BTreeMap<u32, (f64, f64)> = BTreeMap::new();
                 for r in g.stats.plays.iter().filter(|r| run(r) && c.fo(r.carrier) && c.is(r.carrier, P::RB)) {
                     let e = m.entry(r.carrier.unwrap()).or_default();
                     e.0 += 1.0;

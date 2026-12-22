@@ -710,8 +710,11 @@ fn match_files(args: &Value) -> Value {
             let rel = file.replace('\\', "/").to_lowercase();
             // The mapping file names a picture by its path in the pack or
             // its name alone.
-            let mapped =
-                mapping.iter().find(|(k, _)| rel == **k || rel.ends_with(&format!("/{k}"))).map(|(_, v)| v.clone());
+            let mapped = mapping
+                .iter()
+                .filter(|(k, _)| rel == **k || rel.ends_with(&format!("/{k}")))
+                .max_by_key(|(k, _)| k.len())
+                .map(|(_, v)| v.clone());
             let row = |status, key: Option<String>, options, how: &str, variant, rank| Row {
                 file: file.clone(),
                 size: *size,

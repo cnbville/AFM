@@ -452,7 +452,7 @@ impl Route {
             Route::Drag => (&[(2.5, 0.0), (3.5, -30.0)], false),
             Route::Sit(_) => (&[(0.0, 0.0)], true),
             Route::Swing => (&[(0.5, 4.0), (2.0, 8.0)], true),
-            Route::Bubble => (&[(-1.0, 3.0), (-0.5, 6.0), (10.0, 7.0)], false),
+            Route::Bubble => (&[(-1.2, 3.0), (-1.8, 6.0), (-1.6, 9.5), (10.0, 10.5)], false),
             Route::Tunnel => (&[(-1.5, -1.5), (-1.0, -5.0)], true),
             Route::Angle => (&[(1.0, 3.0), (2.0, 4.0), (5.0, 0.5), (6.5, -6.0)], false),
         }
@@ -851,7 +851,7 @@ pub const PASS_CONCEPTS: &[PassConcept] = &[
         drop: Drop::Bubble,
         protection: Protection::Standard,
         play_action: true,
-        routes: &[(X, Post(7.0)), (Z, Post(7.0)), (Slot, Go), (Slot2, Go)],
+        routes: &[(X, Post(5.0)), (Z, Post(5.0)), (Slot, Bubble), (Slot2, Bubble), (TE, Block)],
         reads: &[X, Z],
         depth: PassDepth::Quick,
     },
@@ -860,7 +860,7 @@ pub const PASS_CONCEPTS: &[PassConcept] = &[
         drop: Drop::Bubble,
         protection: Protection::Standard,
         play_action: true,
-        routes: &[(Slot, Bubble), (Z, Block), (X, Block), (Slot2, Bubble)],
+        routes: &[(Slot, Bubble), (Z, Block), (X, Block), (Slot2, Bubble), (TE, Block)],
         reads: &[Slot, Slot2],
         depth: PassDepth::Screen,
     },
@@ -869,8 +869,8 @@ pub const PASS_CONCEPTS: &[PassConcept] = &[
         drop: Drop::Bubble,
         protection: Protection::Standard,
         play_action: true,
-        routes: &[(X, Slant), (Z, Slant), (Slot, Go), (Slot2, Slant)],
-        reads: &[Z, X, Slot2],
+        routes: &[(X, Slant), (Z, Slant), (Slot, Flat), (Slot2, Slant), (TE, Block)],
+        reads: &[Z, Slot, X, Slot2],
         depth: PassDepth::Quick,
     },
 ];
@@ -1661,6 +1661,10 @@ pub struct DefCall {
     pub stunt: Stunt,
     /// A linebacker spies a running quarterback (topic 5.4).
     pub spy: bool,
+    /// The strong safety walks down into the box (`answers::box_chance`).
+    /// Only a call that brings him down has him to walk down: `loaded`.
+    #[serde(default)]
+    pub down: bool,
 }
 
 impl DefCall {
@@ -1673,7 +1677,13 @@ impl DefCall {
             front: FrontLook::Over,
             stunt: Stunt::None,
             spy: false,
+            down: false,
         }
+    }
+    /// An extra man in the box: the strong safety, in a one-high look the
+    /// defense shows as it is.
+    pub fn loaded(&self) -> bool {
+        self.down && self.coverage.high() < 2 && !self.disguise
     }
     pub fn describe(&self) -> String {
         let mut s = format!("{}, {}", self.coverage.name(), self.pressure.name());

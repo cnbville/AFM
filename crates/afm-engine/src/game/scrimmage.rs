@@ -793,6 +793,8 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
         fake: None,
         read_key: None,
         read_sit: false,
+        rpo_key: None,
+        rpo_fit: false,
         read_at: 0.0,
         drill_seen: 0,
         stunt: None,
@@ -1406,7 +1408,14 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                     .map(|(k, &r)| (k, receiving_read(&sim, r, s.tac.feed_ref)))
                     .collect();
                 by.sort_by(|a, b| b.1.total_cmp(&a.1));
-                if by.len() > 1 && by[0].0 > 0 && sim.rng.chance(feed_chance(by[0].1 - by[1].1)) {
+                // Not his deep route outside over a cloud corner: nobody
+                // there to beat, so the passer works the play's own
+                // progression (`reads_cloud`).
+                if by.len() > 1
+                    && by[0].0 > 0
+                    && !reads_cloud(&mut sim, off_n, qb, ps.reads[by[0].0], los)
+                    && sim.rng.chance(feed_chance(by[0].1 - by[1].1))
+                {
                     let r = ps.reads.remove(by[0].0);
                     ps.reads.insert(0, r);
                     fed = true;
@@ -1424,6 +1433,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 if let Some(k) = on.and_then(|r| ps.reads.iter().position(|&x| x == r))
                     && k > 0
                     && !fed
+                    && !reads_cloud(&mut sim, off_n, qb, ps.reads[k], los)
                     && sim.rng.chance(0.5)
                 {
                     let r = ps.reads.remove(k);
@@ -1548,6 +1558,14 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 let crash = clamp(READ_CRASH - READ_CRASH_LEGS * s.tac.qb_legs, 0.05, 0.95);
                 sim.read_sit = !sim.rng.chance(crash);
             }
+            // The RPO's read man and his plan (`rpo_plan`), before the line
+            // is given its men: it leaves him to the read.
+            if let PlayKind::Rpo(_, ci) = s.call.kind {
+                let reads = rpo_reads(&sim, pass_concept(ci), &role_of, by);
+                if let Some(&tgt) = reads.first() {
+                    rpo_plan(&mut sim, qb, tgt, off_n, &role_of, mesh_t);
+                }
+            }
             run_blocking(&mut sim, off_n, &role_of, rc, dir, pulls);
             if let Some(look) = s.fake_punt {
                 return_jobs(&mut sim, s, off_n, &slot_of, &role_of, look);
@@ -1582,6 +1600,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                         sim.agents[i].job = route_job(&sim.agents[i], route, los, by, false);
                     }
                 }
+                rpo_corners(&mut sim, qb, off_n, mesh_t);
                 // Each lineman's feel for the limit while he blocks the run
                 // (EG5, minor bug 406): he stops `RPO_MARGIN` inside it,
                 // give or take `RPO_FEEL`, and a point of Football IQ over
@@ -1929,11 +1948,8 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                         // run.
                         if let PlayKind::Rpo(_, ci) = s.call.kind {
                             let c = pass_concept(ci);
-                            let reads: Vec<usize> =
-                                c.reads.iter().filter_map(|r| role_of.iter().position(|x| *x == Some(*r))).collect();
-                            if let Some(&tgt) = reads.first()
-                                && rpo_pull(&mut sim, qb, tgt, off_n)
-                            {
+                            let reads = rpo_reads(&sim, c, &role_of, by);
+                            if !reads.is_empty() && rpo_pull(&mut sim, qb) {
                                 sim.agents[i].job = Job::RunBlock { target: None, pull: false };
                                 res.passer = Some(sim.agents[qb].id);
                                 sim.notes.rpo_pulled = true;
@@ -2311,12 +2327,21 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                                 let mut near = Nearest::default();
                                 for d in off_n..sim.agents.len() {
                                     let a = &sim.agents[d];
-                                    let inside = !(rpo_hold && is_line(sim.agents[i].label)) || a.pos.x < edge + 1.5;
+                                    // An RPO's lineman held at the limit looks
+                                    // ahead only: his linebacker, whom he takes
+                                    // the moment the ball is handed off. He
+                                    // used to look no further than 1.5 yards
+                                    // past the limit, so with the linebackers
+                                    // still off the line the nearest free man
+                                    // was the unblocked end behind him, and the
+                                    // center turned round and ran back at him.
+                                    let ahead = !(rpo_hold && is_line(sim.agents[i].label)) || a.pos.x > me.x;
                                     if a.up(t)
                                         && a.engaged.is_none()
                                         && a.pos.x > ballx - 1.0
-                                        && inside
+                                        && ahead
                                         && Some(d) != sim.read_key
+                                        && (handoff_done || Some(d) != sim.rpo_key)
                                     {
                                         let sq = a.pos.dist_sq(me);
                                         if sq_lt(sq, 6.0) {
@@ -3180,16 +3205,28 @@ fn deep_fit(sim: &Sim, i: usize, s: &Snap, cp: V2, me: V2, post: bool) -> (f64, 
     (wait, fill, share + FIT_DOWNHILL * downhill)
 }
 
+/// How far outside the ball the nickel back plays with no second receiver on
+/// his side: over the outside shoulder of the last man on the line, an
+/// overhang and not a man in the box. At 5.5 yards he stood in it every
+/// time, so two receivers always met seven in the box; real NFL defenses
+/// show six or fewer against two on 42% of first downs, and 6.31 men with a
+/// nickel back on against 6.81 without (nflverse participation, 2022-25,
+/// `run_answers.json`): the test league now 42%.
+const APEX: f64 = 8.0;
+
 /// The rotated-down strong safety's depth is the call's (scheme-fit item
 /// 20): 8.1 yards, where the level's typical strong safety stood (just
 /// outside the box count), and 0.9 either way snap to snap, whoever plays
 /// it. His staff's read of him (S-A) decides how often the call rotates him
 /// down (`calling`, `DefCtx::hitter`), and his skills how well he plays it.
 /// Before, his own read moved him a yard a point, so a better cover man
-/// played the run deeper.
+/// played the run deeper. A call that walks him down into the box
+/// (`answers::safety_down`) has him at linebacker depth.
+const SS_DOWN: f64 = 8.1;
+const SS_BOX: f64 = 5.4;
 fn ss_depth(s: &Snap, di: usize) -> f64 {
     let j = snap_jitter(s.los, di) * 2.0 - 1.0;
-    8.1 + 0.9 * j
+    (if s.dcall.loaded() { SS_BOX } else { SS_DOWN }) + 0.9 * j
 }
 
 /// The travelling corner (C1): against a deep threat he fears, the
@@ -3359,7 +3396,7 @@ fn align_defense(s: &Snap, agents: &[Agent], roles: &[Option<ORole>], travel: bo
                     let (list, side) = if st > 0.0 { (&left, 1.0) } else { (&right, -1.0) };
                     match list.get(1) {
                         Some(&p) => v2(los + 4.0, p.y - 0.8 * side),
-                        None => v2(los + 5.0, by + side * 5.5),
+                        None => v2(los + 5.0, by + side * APEX),
                     }
                 }
                 DSlot::DCB => {
@@ -4929,6 +4966,12 @@ const SHOW_PACE: f64 = 0.9;
 /// the NFL test league the same sacks, 1.0 a tenth more on play action).
 const SHOW_SET: f64 = 0.5;
 
+/// The man the quarterback reads, whom the blocking leaves alone: the zone
+/// read's end, or the RPO's man in conflict.
+fn read_man(sim: &Sim, i: usize) -> bool {
+    Some(i) == sim.read_key || Some(i) == sim.rpo_key
+}
+
 fn is_line(label: &str) -> bool {
     matches!(label, "LT" | "LG" | "C" | "RG" | "RT")
 }
@@ -4942,12 +4985,12 @@ fn run_blocking(sim: &mut Sim, off_n: usize, roles: &[Option<ORole>], rc: RunCon
         .collect();
     // Play side first.
     line.sort_by(|&a, &b| (sim.agents[b].pos.y * dir).total_cmp(&(sim.agents[a].pos.y * dir)));
-    let front: Vec<usize> =
-        (off_n..n).filter(|&i| sim.agents[i].pos.x < sim.los + 2.5 && Some(i) != sim.read_key).collect();
+    let front: Vec<usize> = (off_n..n).filter(|&i| sim.agents[i].pos.x < sim.los + 2.5 && !read_man(sim, i)).collect();
     let second: Vec<usize> = (off_n..n)
         .filter(|&i| {
             sim.agents[i].pos.x >= sim.los + 2.5
                 && sim.agents[i].pos.x < sim.los + 8.0
+                && Some(i) != sim.rpo_key
                 && (sim.agents[i].pos.y - sim.agents[0].pos.y).abs() < 9.0
         })
         .collect();
@@ -6056,28 +6099,120 @@ fn misdirection(s: &Snap) -> bool {
     )
 }
 
-/// The RPO read (topic 1): the defender in conflict over the throw's
-/// receiver. He comes up for the run, the quarterback pulls it and throws;
-/// he stays, he hands off. A sharp quarterback reads it right more often.
-fn rpo_pull(sim: &mut Sim, qb: usize, tgt: usize, off_n: usize) -> bool {
+/// The men an RPO's throw can go to: the first read, and the concept's
+/// others on his side of the ball, since the one defender the quarterback
+/// reads is on that side.
+fn rpo_reads(sim: &Sim, c: &PassConcept, roles: &[Option<ORole>], by: f64) -> Vec<usize> {
+    let mut reads: Vec<usize> = c.reads.iter().filter_map(|r| roles.iter().position(|x| *x == Some(*r))).collect();
+    if let Some(&first) = reads.first() {
+        let side = sim.agents[first].pos.y - by;
+        reads.retain(|&r| (sim.agents[r].pos.y - by) * side > 0.0);
+    }
+    reads
+}
+
+/// The defender in conflict on an RPO and his plan for the snap. He is the
+/// man inside the throw who has a run fit and a piece of the throw: the
+/// nearest to the target of the men off the rush, between the ball and the
+/// target, within nine yards of the line. The corner over an outside
+/// receiver and the man covering him one on one have no run fit to pull
+/// them, so they are nobody's read; a man on the slot leaves the bubble
+/// covered, and the ball is handed off. In conflict, he fits the run or
+/// stays under the throw, as real staffs teach the overhang to slow-play
+/// it: he fits more often the more he flies downhill and the less
+/// disciplined he is, and the better the quarterback rides the mesh.
+///
+/// The quarterback used to read the man nearest the target, whoever he was.
+/// On the glance that was the corner on the receiver, and where he stood
+/// and went came from the coverage alone, so the throw was the coverage's:
+/// against Cover 3 it was pulled on 95% of snaps and against Cover 1 on 3%,
+/// always into the look it beats.
+fn rpo_plan(sim: &mut Sim, qb: usize, tgt: usize, off_n: usize, roles: &[Option<ORole>], mesh_t: f64) {
     let rp = sim.agents[tgt].pos;
     let by = sim.agents[qb].pos.y;
-    let key = (off_n..sim.agents.len())
+    let wide = matches!(roles[tgt], Some(ORole::X | ORole::Z));
+    let on_him = |a: &Agent| matches!(a.job, Job::Man { target, .. } if target == tgt);
+    sim.rpo_key = (off_n..sim.agents.len())
         .filter(|&d| {
             let a = &sim.agents[d];
             !matches!(a.job, Job::Rush { .. })
                 && a.pos.x < sim.los + 9.0
+                && !(wide && (on_him(a) || a.label == "CB"))
                 && (a.pos.y - by) * (rp.y - by) > 0.0
                 && (a.pos.y - by).abs() <= (rp.y - by).abs() + 1.0
         })
         .min_by(|&a, &b| sim.agents[a].pos.dist(rp).total_cmp(&sim.agents[b].pos.dist(rp)));
-    let Some(k) = key else { return true };
-    let a = &sim.agents[k];
-    let plays_run = sim.t >= a.read_at && a.vel.x < -0.8 || a.pos.x < sim.los + 2.5;
-    let iq = 0.6 * sim.agents[qb].a(Attr::Decisions) + 0.4 * sim.agents[qb].a(Attr::PlayRecognition);
-    let right = sim.rng.chance(clamp(0.6 + 0.0045 * iq, 0.6, 0.97));
-    if right { plays_run } else { !plays_run }
+    let Some(k) = sim.rpo_key else { return };
+    if on_him(&sim.agents[k]) {
+        return;
+    }
+    let bite = clamp(1.5 - 0.05 * sim.trait20(k, Attr::Discipline), 0.5, 1.5);
+    let sell = mesh_sell(sim, qb);
+    let downhill = sim.lean(k, Tend::Downhill);
+    let fit = clamp(RPO_FIT * bite * (1.0 + 0.9 * downhill) * sell, 0.05, 0.9);
+    sim.rpo_fit = sim.rng.chance(fit);
+    let a = &mut sim.agents[k];
+    a.read_at = if sim.rpo_fit { a.read_at.min(mesh_t - RPO_COMMIT) } else { a.read_at.max(mesh_t + MESH_HOLD * sell) };
 }
+
+/// How well the quarterback sells the mesh, about his level's typical
+/// starter (Ball Handling).
+fn mesh_sell(sim: &Sim, qb: usize) -> f64 {
+    let typ = super::synthetic::typical_starter(sim.level, Position::QB, Attr::BallHandling);
+    (SELL_PER_POINT * (sim.agents[qb].a(Attr::BallHandling) - typ)).exp()
+}
+
+/// A corner in zone reads the receiver over him: one who blocks tells him
+/// run, one who runs a route holds him in his coverage until the ball is in
+/// the back's hands. On an RPO he used to read the run at the snap whatever
+/// his receiver did, so against Cover 2 the squat corner left the glance or
+/// the slant in front of him, crossed the field and made the first hit on
+/// two handoffs in three, half a yard behind the line.
+fn rpo_corners(sim: &mut Sim, qb: usize, off_n: usize, mesh_t: f64) {
+    let held = mesh_t + MESH_HOLD * mesh_sell(sim, qb);
+    for d in off_n..sim.agents.len() {
+        let a = &sim.agents[d];
+        if a.label != "CB" || !matches!(a.job, Job::Zone { .. }) {
+            continue;
+        }
+        let over = (0..off_n)
+            .filter(|&r| sim.agents[r].label == "WR")
+            .min_by(|&r, &q| (sim.agents[r].pos.y - a.pos.y).abs().total_cmp(&(sim.agents[q].pos.y - a.pos.y).abs()));
+        if over.is_some_and(|r| matches!(sim.agents[r].job, Job::Route { .. })) {
+            sim.agents[d].read_at = sim.agents[d].read_at.max(held);
+        }
+    }
+}
+
+/// The RPO read at the mesh: the man in conflict fits the run, the
+/// quarterback pulls it and throws behind him; he stays, he hands off.
+/// Nobody there, he throws. A sharp quarterback reads it right more often.
+/// The man who stayed and the corners still on their receivers know it is a
+/// pass the moment it is pulled.
+fn rpo_pull(sim: &mut Sim, qb: usize) -> bool {
+    let pull = match sim.rpo_key {
+        None => true,
+        Some(_) => {
+            let iq = 0.6 * sim.agents[qb].a(Attr::Decisions) + 0.4 * sim.agents[qb].a(Attr::PlayRecognition);
+            sim.rng.chance(clamp(0.6 + 0.0045 * iq, 0.6, 0.97)) == sim.rpo_fit
+        }
+    };
+    if pull {
+        for d in 0..sim.agents.len() {
+            if Some(d) == sim.rpo_key || sim.agents[d].label == "CB" {
+                sim.agents[d].read_at = sim.agents[d].read_at.min(sim.t);
+            }
+        }
+    }
+    pull
+}
+
+/// How often the typical man in conflict fits the run on an RPO, and how
+/// long before the mesh he has committed to it when he does (proposed, not
+/// confirmed). Real NFL quarterbacks throw 32% of their RPOs (FTN,
+/// `data/real-world/rpo.json`).
+const RPO_FIT: f64 = 0.3;
+const RPO_COMMIT: f64 = 0.35;
 
 /// The option pitch (topic 1): the quarterback pitches when the man on the
 /// edge takes him, keeps when that man widens to the pitch. Some(true)
@@ -8762,6 +8897,52 @@ const FEED_MAX: f64 = 0.75;
 /// `receiving_edge` better than the one it would otherwise look at first.
 pub(crate) fn feed_chance(gap: f64) -> f64 {
     clamp(FEED_BASE + FEED_PER_POINT * gap, 0.0, FEED_MAX)
+}
+
+/// The chance the level's typical starting passer reads a cloud corner
+/// before the snap (`reads_cloud`), and how much more a 10 points of his
+/// field read over that starter's: the sizes of his read of a free blitzer
+/// (`KNOW_HOT`, `KNOW_READ`). Proposed, not confirmed.
+const KNOW_CLOUD: f64 = 0.85;
+const KNOW_CLOUD_READ: f64 = 0.1;
+/// A corner rolled up no deeper than this many yards shows the flat (Cover
+/// 2's line up at 5; one who plays off lines up at 6.5).
+const CLOUD_DEPTH: f64 = 5.75;
+/// A route that finishes within this many yards of a sideline is the
+/// corner's side of the field, outside the numbers.
+const CLOUD_SIDE: f64 = 13.0;
+
+/// The passer sees that a man's deep route outside (`DEEP_ROUTE`) runs over
+/// a cloud corner: the widest corner on that side sits up in the flat, so
+/// the ball would go to a half safety over the top watching him, with no
+/// corner for his man to beat. A look at the best receiver or at the corner
+/// the staff wants to attack is a matchup, one on one, and here there is
+/// none, so he works the play's progression, as passers are taught against
+/// a two-deep zone (the two-deep read lane, 2026-12-22). Real NFL passers
+/// throw 13.1% of their targets on go routes against Cover 1 and 5.6%
+/// against Cover 2 (`data/real-world/engine_targets.json`). The feed moved
+/// a clear-out to his first look whatever the coverage: on the NFL test
+/// league 5% of the throws against Cover 2 were deep balls to a go or a
+/// corner route the play had as a late read or a decoy.
+fn reads_cloud(sim: &mut Sim, off_n: usize, qb: usize, r: usize, los: f64) -> bool {
+    let Job::Route { pts, .. } = &sim.agents[r].job else { return false };
+    let Some(end) = pts.last() else { return false };
+    if end.x - los < DEEP_ROUTE || end.y.min(width() - end.y) > CLOUD_SIDE {
+        return false;
+    }
+    let side = if end.y > mid() { 1.0 } else { -1.0 };
+    let wide = |d: usize| (sim.agents[d].pos.y - mid()) * side;
+    let cloud = (off_n..sim.agents.len())
+        .filter(|&d| sim.agents[d].label == "CB" && wide(d) > 0.0)
+        .max_by(|&a, &b| wide(a).total_cmp(&wide(b)))
+        .is_some_and(|d| {
+            matches!(sim.agents[d].job, Job::Zone { deep: false, .. }) && sim.agents[d].pos.x - los <= CLOUD_DEPTH
+        });
+    if !cloud {
+        return false;
+    }
+    let read = (field_read(&sim.agents[qb]) - typical_field_read(sim.level)) / 10.0;
+    sim.rng.chance(clamp(KNOW_CLOUD + KNOW_CLOUD_READ * read, 0.4, 0.98))
 }
 
 /// A man as a receiver on one scale, every rating about the level's

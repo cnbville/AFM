@@ -10,7 +10,7 @@
 //! against arm A, breakouts and slumps, and the share pulled down.
 //! `cargo run --release --bin results_ab -- 20000 [seed] [out.md]`
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
 
 use afm_engine::development::{SeasonContext, develop_season, season_games};
@@ -518,7 +518,7 @@ fn main() {
         let mut sl = format!("| {} | {} |", read.name(), rv["sd"].as_f64().map_or("-".into(), |x| format!("{x:.4}")));
         let mut any = false;
         for r in &runs {
-            let mut by: HashMap<(u32, u32), f64> = HashMap::new();
+            let mut by: BTreeMap<(u32, u32), f64> = BTreeMap::new();
             let mut all = Vec::new();
             for x in r.rows.iter().filter(|x| x.level == 2 && x.role == 0) {
                 if let Some(s) = x.stats.iter().find(|s| s.0 == read as u8)
