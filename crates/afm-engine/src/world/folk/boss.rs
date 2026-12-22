@@ -962,10 +962,8 @@ pub fn judge(w: &mut World, team: Team, season: i32) -> Vec<Verdict> {
             Verdict { met, ..*v }
         })
         .collect();
-    let mut k = 0;
-    for g in w.folk.goals.iter_mut().filter(|g| g.season == season) {
-        g.met = after[k].met;
-        k += 1;
+    for (g, v) in w.folk.goals.iter_mut().filter(|g| g.season == season).zip(&after) {
+        g.met = v.met;
     }
     let fresh = before.iter().zip(&after).any(|(a, b)| a.met.is_none() && b.met.is_some());
     // The young men's count he judged stays on the board after the review.

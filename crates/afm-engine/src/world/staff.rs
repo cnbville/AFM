@@ -4892,12 +4892,11 @@ pub(crate) fn update_programs(w: &mut World, results: &[super::season::TeamResul
         let win = if results[i].games() > 0 { results[i].win_pct() } else { 0.5 };
         let before = w.programs[i].collective.boosters();
         let mut rng: Rng = w.rng.fork();
-        let walk = super::folk::boss::booster_push(w, i);
         let athletic = program_earned(w, i);
         let heat = w.bars.college.get(i).and_then(|b| b.seasons.last()).filter(|m| m.year == year);
         let heat = heat.and_then(|m| m.heat).map_or(0.0, |h| hot_seat::bent(f64::from(h)));
-        let level =
-            program::update_collective(&mut w.programs[i], win, heat, year + 1, walk, fevers[i], athletic, &mut rng);
+        let walk = super::folk::boss::booster_push(w, i) + program::BOOSTER_HEAT * heat;
+        let level = program::update_collective(&mut w.programs[i], win, year + 1, walk, fevers[i], athletic, &mut rng);
         let p = &w.programs[i];
         // Collectives exist from July 2021 (11.5).
         if w.recording && level > 0 && p.division != Division::JUCO && super::ncaa::nil_era(year) {

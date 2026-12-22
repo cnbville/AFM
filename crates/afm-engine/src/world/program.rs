@@ -1207,12 +1207,13 @@ pub const COLLECTIVE_FEVER: f64 = 0.05;
 /// confirmed).
 pub const BOOSTER_HEAT: f64 = 0.06;
 
-/// The booster base's year: `fever` is the program's fever on the day
+/// The booster base's year: `walk` is what the season adds to the big
+/// booster's chance of walking away (his ties to the coach and the heat,
+/// `BOOSTER_HEAT`) and `fever` is the program's fever on the day
 /// (Capital lane C3; 0 before the drives live).
 pub fn update_collective(
     p: &mut Program,
     win_pct: f64,
-    heat: f64,
     next: i32,
     walk: f64,
     fever: f64,
@@ -1236,7 +1237,7 @@ pub fn update_collective(
     c.base += 0.08 * (target - c.base);
     let mut booster_left = false;
     if let Some(b) = c.big_booster {
-        let leave = (0.025 + BOOSTER_HEAT * heat + walk).max(0.0);
+        let leave = (0.025 + walk).max(0.0);
         if rng.chance(leave) {
             c.big_booster = None;
             booster_left = true;
