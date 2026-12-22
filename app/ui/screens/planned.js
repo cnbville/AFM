@@ -44,12 +44,12 @@ function pmvNote(p) {
   if (!p) return "";
   return `<div class="pjoin pmv-note"><b>${p.on ? "Planned cut" : "Planned cut, turned off"}</b>: ${esc(p.words)}. ${linkTo("planned", {}, "Planned moves ›")}</div>`;
 }
-// Beside a coach's name.
+// Under a coach's name, so the table keeps its width.
 function pmvTag(p) {
   if (!p) return "";
-  return ` <span class="tag ${p.on ? "due" : "soft"}" title="${esc(`You let him go ${p.words}. He doesn't know.`)}">${p.on ? "Leaving" : "Plan off"}</span>`;
+  return `<br><span class="tag ${p.on ? "due" : "soft"}" title="${esc(`You let him go ${p.words}. He doesn't know.`)}">${p.on ? "Leaving" : "Plan off"}</span>`;
 }
-const pmvBtn = (r) => `<button class="st-btn small glass" data-act="pmvmenu" data-coach="${r.coach}">${r.planned ? "His plan" : "Plan it"}</button>`;
+const pmvBtn = (r) => `<button class="st-btn small glass" data-act="pmvmenu" data-coach="${r.coach}">${r.planned ? "Plan" : "Plan it"}</button>`;
 // The places once the planned cuts land, beside a roster's count.
 const pmvPlaces = (t) => (t ? ` · ${linkTo("planned", {}, `${esc(t)} ›`)}` : "");
 
@@ -57,7 +57,7 @@ const pmvPlaces = (t) => (t ? ` · ${linkTo("planned", {}, `${esc(t)} ›`)}` : 
 const pmvDays = (n) => (n == null ? "" : n <= 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`);
 function pmvLands(r) {
   const day = r.today ? "Today at 5 PM" : r.day ? `${r.sure ? "" : "As early as "}${r.day}` : "Not on the calendar yet";
-  return `<b>${esc(day)}</b>${r.today || r.in == null ? "" : ` <small class="sub">${esc(pmvDays(r.in))}</small>`}<br><small class="sub">${esc(r.when_words)}</small>`;
+  return `<b>${esc(day)}</b>${r.today || r.in == null ? "" : ` <small class="sub">${esc(pmvDays(r.in))}</small>`}${r.when === "date" ? "" : `<br><small class="sub">${esc(r.when_words)}</small>`}`;
 }
 const pmvBreaks = (r) => (r.breaks || []).map((b) => `<span class="pmv-breaks">${esc(b)}</span>`).join("");
 const pmvSwitch = (r) => stToggle(`data-act="pmvon" ${pmvData(r)} data-on="${r.on ? 0 : 1}" aria-label="${esc(r.name)}'s plan"`, r.on, r.on ? "On" : "Off");
