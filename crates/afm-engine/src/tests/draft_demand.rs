@@ -1,0 +1,92 @@
+//! Draft boards read a man against the places clubs have to fill (thread
+//! "Make draft boards value positions like real", 2026-12-22), not against
+//! how many men his position sent into the draft.
+
+use crate::career::{need, need_at};
+use crate::league::{demand, depth_slots, leave_chance, make_league, starter_lines};
+use crate::level_rating::PositionAligner;
+use crate::positions::{POSITION_COUNT, Position};
+use crate::rng::Rng;
+
+/// Even shares over the eleven positions, one of them moved.
+fn shares(moved: Position, times: f64) -> [f64; POSITION_COUNT] {
+    let v = Position::ALL.map(|p| if p.is_specialist() { 0.0 } else { 1.0 } * if p == moved { times } else { 1.0 });
+    let all: f64 = v.iter().sum();
+    v.map(|x| x / all)
+}
+
+/// A class with the same number of men at every position, some positions
+/// graded higher and wider than others.
+fn class() -> Vec<(Position, f64)> {
+    let mut rng = Rng::new("draft-demand");
+    let mut out = Vec::new();
+    for (k, pos) in Position::ALL.into_iter().filter(|p| !p.is_specialist()).enumerate() {
+        out.extend((0..200).map(|_| (pos, rng.normal(50.0 + k as f64, 6.0 + 0.3 * k as f64))));
+    }
+    out
+}
+
+fn picked(a: &PositionAligner, class: &[(Position, f64)], picks: usize, pos: Position) -> usize {
+    let mut v: Vec<(f64, Position)> = class.iter().map(|&(p, x)| (a.align(p, x), p)).collect();
+    v.sort_by(|a, b| b.0.total_cmp(&a.0));
+    v.iter().take(picks).filter(|x| x.1 == pos).count()
+}
+
+#[test]
+fn a_board_follows_the_places_clubs_have_to_fill() {
+    let class = class();
+    let (pos, picks) = (Position::LB, 257);
+    let even = PositionAligner::by_demand(&class, &shares(pos, 1.0), picks);
+    let more = PositionAligner::by_demand(&class, &shares(pos, 2.0), picks);
+    let (n, m) = (picked(&even, &class, picks, pos), picked(&more, &class, picks, pos));
+    assert!((20..=27).contains(&n), "even openings: {n} linebackers of 257");
+    assert!((37..=48).contains(&m), "twice the openings: {m} linebackers of 257");
+    // The men keep their order, past the ladder's ends too.
+    let read: Vec<f64> = (0..200).map(|x| more.align(pos, 0.5 * x as f64)).collect();
+    assert!(read.windows(2).all(|w| w[1] >= w[0]));
+}
+
+#[test]
+fn a_position_with_no_openings_on_file_keeps_its_own_line() {
+    let class = class();
+    let plain = PositionAligner::new(&class);
+    let none = PositionAligner::by_demand(&class, &[0.0; POSITION_COUNT], 257);
+    for pos in Position::ALL.into_iter().filter(|p| !p.is_specialist()) {
+        assert_eq!(none.align(pos, 61.0), plain.align(pos, 61.0), "{pos}");
+    }
+}
+
+#[test]
+fn places_open_as_the_men_holding_them_age() {
+    // The real rosters' rates: about one in five, two in five past the age
+    // men at his position walk away.
+    assert!((leave_chance(Position::LB, 25.0) - 0.19).abs() < 0.01);
+    assert!(leave_chance(Position::LB, 33.0) > 0.38);
+    assert!(leave_chance(Position::RB, 29.0) > leave_chance(Position::OT, 29.0) + 0.1);
+    let mut league = make_league(&mut Rng::new("openings"));
+    let share = demand(&league);
+    assert!((share.iter().sum::<f64>() - 1.0).abs() < 1e-9);
+    assert!(share[Position::LB.index()] > share[Position::OT.index()]);
+    // An old room opens more places than a young one, and a place nobody
+    // holds is open.
+    let team = &mut league[0];
+    let room = |team: &mut crate::league::Team, age| {
+        team.depth[Position::LB.index()].iter_mut().for_each(|m| m.age = age);
+        team.openings(Position::LB)
+    };
+    let (young, old) = (room(team, 24), room(team, 32));
+    assert!(old > 1.7 * young, "{old} against {young}");
+    team.depth[Position::LB.index()].clear();
+    assert_eq!(team.openings(Position::LB), depth_slots(Position::LB).roster as f64);
+}
+
+#[test]
+fn the_weakest_of_three_is_not_a_hole_at_every_club() {
+    let league = make_league(&mut Rng::new("lines"));
+    let lines = starter_lines(&league);
+    let mean = |f: &dyn Fn(&crate::league::Team) -> f64| league.iter().map(f).sum::<f64>() / league.len() as f64;
+    let one_line = mean(&|t| need(t, Position::IOL)) - mean(&|t| need(t, Position::TE));
+    let own = |pos: Position| mean(&|t| need_at(t, pos, lines[pos.index()]));
+    assert!(one_line > 1.0, "on one line every club reads a hole inside: {one_line}");
+    assert!((own(Position::IOL) - own(Position::TE)).abs() < 0.7);
+}

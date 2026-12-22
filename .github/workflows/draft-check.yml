@@ -6,8 +6,6 @@ name: Draft check (world)
 # By hand only, about an hour on one runner. Nothing is published: the report
 # goes to the run's summary and an artifact.
 on:
-  push:
-    branches: [claude/project-thread-q3lj2o]
   workflow_dispatch:
     inputs:
       tag:
@@ -18,10 +16,6 @@ on:
         default: "4"
 jobs:
   run:
-    strategy:
-      fail-fast: false
-      matrix:
-        tag: [world-2026-seed421-jan2026-b745c35, world-2026-seed431-jan2026-b745c35, world-2026-seed451-jan2026-b745c35]
     runs-on: ubuntu-latest
     timeout-minutes: 300
     defaults:
@@ -34,11 +28,11 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Compile the tool
-        run: CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 cargo build --release -p afm-tools --bin draft_need_check
+        run: cargo build --release --bin draft_need_check
       - name: Download the world
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ matrix.tag }}
+          TAG: ${{ inputs.tag }}
         run: |
           cd out
           gh release download "$TAG" --repo cnbville/afm-worlds --pattern '*.afmworld*'
@@ -47,7 +41,7 @@ jobs:
           ls -la && df -h / /mnt
       - name: The drafts
         env:
-          DRAFTS: 4
+          DRAFTS: ${{ inputs.drafts }}
         run: |
           f=$(realpath "$(ls out/*.afmworld | head -1)")
           target/release/draft_need_check demand "$f" "$DRAFTS" 2>&1 | tee draft-check.txt
@@ -55,6 +49,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: draft-check-${{ matrix.tag }}
+          name: draft-check
           path: draft-check.txt
           retention-days: 30

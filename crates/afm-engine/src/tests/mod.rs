@@ -44,6 +44,7 @@ mod develop_goal;
 mod developer;
 mod development;
 mod discipline;
+mod draft_demand;
 mod draft_grades;
 mod editor;
 mod faces;
