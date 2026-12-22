@@ -1016,6 +1016,15 @@ fn discipline(w: &World, id: u32, out: &mut Vec<String>) {
             why.replace(" by you", "").replace("his ", "your ")
         ));
     }
+    if let Some((_, through, why)) =
+        w.folk.out.iter().find(|x| x.0 == id && x.1 >= w.today && x.2.starts_with("ruled ineligible"))
+    {
+        out.push(format!(
+            "You are out through {}, no call of the coach's: {}",
+            words::date_words(*through),
+            why.replace("his ", "your ")
+        ));
+    }
     if let Some(d) = w.folk.rushed.iter().rev().find(|x| x.0 == id).map(|x| x.1) {
         out.push(format!("{} the coach brought you back early from your injury", upper_first(&when(w, d))));
     }

@@ -233,8 +233,7 @@ fn high(y: &YearDates, hs: Option<&Hs>, out: &mut Vec<Hit>) {
             hs.first_game.add(-1),
             "Players age a year",
             K::World,
-            "Players age a year and take the yearly growth step. Players in trouble are suspended or dismissed for \
-             the season, and a few quit football.",
+            "Players age a year and take the yearly growth step, and a few quit football.",
         ));
     }
     out.push(Hit::own(

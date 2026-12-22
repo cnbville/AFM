@@ -17,7 +17,7 @@
 
 use super::scene::{self, Kind, Pick, Scene, Who};
 use super::talks::{self, Reason};
-use super::{Team, player_link};
+use super::{Team, offfield, player_link};
 use crate::calendar::{Date, Level, Loudness, Weekday};
 use crate::player::{PlayingTime, Trait};
 use crate::world::storylines::decided::{self, Why};
@@ -407,11 +407,10 @@ pub(crate) fn club_sit(w: &mut World, i: usize, team: Team, games: u32) {
     }
 }
 
-/// The day after the n-th next game of your team (for a suspension).
+/// The day of a team's n-th next game (for a suspension): on the
+/// schedule, or a guess at next season's before there is one.
 pub(crate) fn after_games(w: &World, team: Team, n: u8) -> Date {
-    let games = super::facts::team_games(w, team);
-    let today = w.today;
-    games.iter().map(|g| g.0).filter(|&d| d >= today).nth(n.max(1) as usize - 1).unwrap_or(today.add(7 * n as i32))
+    super::offfield::last_day(w, team, w.today, n)
 }
 
 /// How likely a player is to break a rule this week (topic 8):
@@ -502,12 +501,12 @@ fn ai_week(w: &mut World, d: Date) {
                     club_sit(w, i, t, n.min(4) as u32);
                     until = Some(after_games(w, t, n.min(4)));
                 } else {
-                    let back = after_games(w, t, n);
-                    until = Some(back);
-                    ai_sit(w, id, back, t);
+                    // His next games; a rule broken in the spring is
+                    // answered in the spring.
+                    until = offfield::near(w, t).then(|| offfield::sit(w, id, t, n, String::new()));
                 }
             }
-            Response::Dismiss => dismiss(w, i, t),
+            Response::Dismiss => dismiss(w, i, t, "a violation of team rules"),
             _ => {}
         }
         // His stories hear it as they hear yours (J3): the public sees a
@@ -635,6 +634,22 @@ fn stranded(w: &mut World, team: Team, d: Date) {
     }
 }
 
+/// A break your staff saw waits for your ruling, in your office.
+pub(crate) fn file_case(w: &mut World, team: Team, i: usize, kind: RuleKind, d: Date) {
+    let id = w.people[i].player.id;
+    let prior = w.folk.rules.rulings.iter().filter(|x| x.id == id).count().min(9) as u8;
+    let name = w.people[i].name.clone();
+    let mut s = Scene::new(Kind::Discipline, d, format!("{name} broke a team rule"));
+    s.a = id as u64;
+    s.b = RuleKind::ALL.iter().position(|x| *x == kind).unwrap_or(0) as u64;
+    s.c = prior as i64;
+    s.stops = false;
+    s.team = Some(team);
+    s.place = "Your office".into();
+    let sid = scene::add(w, s);
+    w.folk.cases.push(Violation { id, kind, date: d, scene: sid, prior });
+}
+
 /// Weekly: your players break your rules, and your staff sees some of them.
 fn your_week(w: &mut World, d: Date) {
     let Some(team) = Team::seat(w) else { return };
@@ -692,17 +707,7 @@ fn your_week(w: &mut World, d: Date) {
             super::persona::stores::record_unseen(w, i, kind, d);
             continue;
         }
-        let prior = w.folk.rules.rulings.iter().filter(|x| x.id == id).count().min(9) as u8;
-        let name = w.people[i].name.clone();
-        let mut s = Scene::new(Kind::Discipline, d, format!("{name} broke a team rule"));
-        s.a = id as u64;
-        s.b = RuleKind::ALL.iter().position(|x| *x == kind).unwrap_or(0) as u64;
-        s.c = prior as i64;
-        s.stops = false;
-        s.team = Some(team);
-        s.place = "Your office".into();
-        let sid = scene::add(w, s);
-        w.folk.cases.push(Violation { id, kind, date: d, scene: sid, prior });
+        file_case(w, team, i, kind, d);
         if w.folk.cases.len() >= 3 {
             break;
         }
@@ -1143,6 +1148,10 @@ pub(crate) fn carry_out(
         }
     }
     w.folk.mine.hard = (w.folk.mine.hard + 0.04 * (sev - 2) as f32).clamp(-1.0, 1.0);
+    // An arrest you sat him for is on his season, where scouts read it.
+    if matches!(over, Over::Arrest { .. }) && (3..6).contains(&sev) && level != Level::Nfl {
+        offfield::mark(w, i, crate::player::DevelopmentEvent::Suspended);
+    }
     let reason = match over {
         Over::Rule(kind, _) => crate::text::lower(kind.name()),
         Over::Arrest { charge, .. } => charge.clone(),
@@ -1192,16 +1201,16 @@ pub(crate) fn carry_out(
                     }
                 }
             } else if let Some(t) = team {
-                let back = after_games(w, t, left);
-                until = Some(back);
+                // His team's next games, whenever they are.
                 w.folk.out.retain(|x| x.0 != id);
-                sit(w, id, back, format!("{} for {reason}", resp.words(level)), Some(t));
+                until = Some(offfield::sit(w, id, t, left, format!("{} for {reason}", resp.words(level))));
             }
             talks::mood_event(w, id, Reason::Benched, -0.06 * left as f32);
         }
         Response::Indefinite => {
             // Out until you reinstate him, or the court day ends it
             // (`arrests::court_day`).
+            offfield::lift(w, id);
             w.folk.out.retain(|x| x.0 != id);
             let until = w.today.add(super::arrests::INDEFINITE_DAYS);
             sit(w, id, until, format!("suspended indefinitely for {reason}"), team);
@@ -1209,7 +1218,11 @@ pub(crate) fn carry_out(
         }
         Response::Dismiss => {
             if let Some(t) = team {
-                dismiss(w, i, t);
+                let what = match over {
+                    Over::Rule(..) => "a violation of team rules",
+                    Over::Arrest { charge, .. } => charge.as_str(),
+                };
+                dismiss(w, i, t, what);
             }
         }
         _ => {}
@@ -1314,8 +1327,15 @@ pub(crate) fn carry_out(
 const DISMISSED_DAYS: i32 = 200;
 
 /// Whether he is off his team for good this season (a dismissal, never the
-/// few weeks of a suspension).
+/// games of a suspension, however far off they are; a dismissal from before
+/// the games were counted reads by its length).
 fn dismissed(w: &World, id: u32, d: Date) -> bool {
+    if !w.folk.ai_out.contains_key(&id) {
+        return false;
+    }
+    if let Some(x) = offfield::owed(w, id) {
+        return x.off;
+    }
     w.folk.ai_out.get(&id).is_some_and(|&x| d.days_to(x) > DISMISSED_DAYS / 2)
 }
 
@@ -1328,12 +1348,16 @@ pub(crate) fn is_dismissed(w: &World, id: u32, d: Date) -> bool {
 /// takes him (that school's books end the sit, `leaving`); what is keyed
 /// to him there closes tonight (sanity check J4). An NFL club releases
 /// him.
-pub(crate) fn dismiss(w: &mut World, i: usize, team: Team) {
+/// `what` is the reason in words ("a DUI"). While transfers are looking for
+/// a school he joins them at once (`recruiting::dismissed_enters`).
+pub(crate) fn dismiss(w: &mut World, i: usize, team: Team, what: &str) {
     let d = w.today;
     let level = team.level();
     let id = w.people[i].player.id;
     if level != Level::Nfl {
-        ai_sit(w, id, d.add(DISMISSED_DAYS), team);
+        let until = d.add(DISMISSED_DAYS);
+        ai_sit(w, id, until, team);
+        offfield::dismissed(w, id, team, until);
         super::leaving::dismissed(w, id, team);
     }
     match level {
@@ -1346,7 +1370,9 @@ pub(crate) fn dismiss(w: &mut World, i: usize, team: Team) {
             p.cal.trouble = true;
             p.cal.lean = (p.cal.lean + 0.6).min(0.98);
             p.cal.lean_events.push((d, "dismissed from the team", 3.0));
-            p.note(format!("Dismissed from the team at {} for a violation of team rules.", p.player.age));
+            p.note(format!("Dismissed from the team at {} for {what}.", p.row_age()));
+            offfield::mark(w, i, crate::player::DevelopmentEvent::Dismissed);
+            crate::world::recruiting::dismissed_enters(w, i);
         }
         _ => {
             let p = &mut w.people[i];
@@ -2036,6 +2062,8 @@ fn league_week(w: &mut World, d: Date) {
 // ---------------------------------------------------------------------------
 
 pub(crate) fn day(w: &mut World, d: Date) {
+    // Yesterday's games come off what men owe before the rows run out.
+    offfield::day(w, d);
     w.folk.out.retain(|x| x.1 >= d);
     w.folk.benched.retain(|x| x.1 >= d);
     w.folk.ai_out.retain(|_, x| *x >= d);
@@ -2072,14 +2100,19 @@ pub(crate) fn day(w: &mut World, d: Date) {
 }
 
 /// How your rules change the off-field trouble risk of topic 7 for your
-/// players: firm, fair rules lower it, a loose book raises it (proposed,
+/// players, read by every night's roll (`offfield::rules_factor`): firm, fair rules lower it, a loose book raises it (proposed,
 /// not confirmed: up to 25% either way).
 pub fn trouble_factor(w: &World) -> f64 {
-    let load = w.folk.rules.load() as f64;
     let fair = {
         let n = w.folk.rules.rulings.len().max(1) as f64;
         let stars = w.folk.rules.rulings.iter().filter(|r| r.star && r.response.severity() >= 2).count() as f64;
         (stars / n).min(0.3)
     };
-    (1.15 - 0.02 * load.min(20.0) - 0.3 * fair).clamp(0.75, 1.25)
+    (book_factor(&w.folk.rules) - 0.3 * fair).clamp(0.75, 1.25)
+}
+
+/// What a rulebook's weight does to that risk, yours and every other head
+/// coach's (`offfield::rules_factor`).
+pub(crate) fn book_factor(b: &Rulebook) -> f64 {
+    1.15 - 0.02 * (b.load() as f64).min(20.0)
 }

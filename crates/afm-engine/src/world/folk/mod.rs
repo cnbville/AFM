@@ -56,6 +56,7 @@ pub mod life;
 pub mod life_events;
 pub mod lists;
 pub mod network;
+pub mod offfield;
 pub mod parts;
 pub mod persona;
 pub mod pitch;
@@ -554,6 +555,10 @@ pub struct Folk {
     /// dismissed today.
     #[serde(default, skip_serializing_if = "leaving::Book::is_empty")]
     pub leaving: leaving::Book,
+    /// College and high school trouble of the past year and the games men
+    /// still owe over it or your rulings (`offfield`).
+    #[serde(default, skip_serializing_if = "offfield::Book::is_empty")]
+    pub offfield: offfield::Book,
     /// Your standing order for a stay-or-go talk handed on without the
     /// sheet (sanity check J12, `aim`): keep him unless you set another.
     #[serde(default, skip_serializing_if = "aim::Aim::is_keep")]
@@ -582,6 +587,7 @@ pub fn ensure_base(w: &mut World) {
 
 pub fn after_load(w: &mut World) {
     ensure_base(w);
+    offfield::after_load(w);
     staffing::ensure(w);
     // A save from before minor bug 326 may owe past the limit.
     for x in &mut w.folk.network.contacts {
@@ -694,6 +700,8 @@ pub(crate) fn step(w: &mut World, d: Date, t: u16) {
         }
         hour::OVERNIGHT => {
             ensure_base(w);
+            // Before the courts: tonight's arrests on your team open there.
+            offfield::night(w, d);
             courts::opens(w);
             if w.seat.is_some() {
                 scene::overnight(w, d);

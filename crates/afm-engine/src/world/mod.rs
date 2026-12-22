@@ -344,7 +344,8 @@ pub struct Person {
     pub on_notice: bool,
     /// How his grades move each high school year (hidden), GPA points.
     pub(crate) gpa_trend: f64,
-    /// Off-field incidents this season (for the locker room).
+    /// In trouble off the field in the past year (`folk::offfield`; a pro:
+    /// before he turned pro).
     pub incident: bool,
     pub notes: Vec<String>,
     /// What the dated systems know about him this year (section 4).
@@ -684,7 +685,6 @@ impl PersonCal {
     /// A new season's start: last season's flags go.
     pub fn season_reset(&mut self) {
         self.academic_sit = false;
-        self.trouble = false;
         self.hs_grade_out = 0;
         self.spring_notice = false;
         self.may_graduate = false;

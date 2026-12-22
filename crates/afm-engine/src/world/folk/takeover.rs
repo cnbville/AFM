@@ -2901,8 +2901,10 @@ fn academic(w: &mut World, s: &mut Scene, team: Team) {
             what.push(line);
             behind = true;
         }
-        if p.cal.trouble {
-            what.push("suspended".into());
+        if let Some(line) = super::offfield::handover(w, p.player.id) {
+            what.push(line);
+        } else if let Some(line) = super::offfield::status(w, p.player.id) {
+            what.push(line.to_lowercase());
         } else if p.on_notice {
             what.push("on notice after an earlier incident".into());
         }
