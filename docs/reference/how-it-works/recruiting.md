@@ -1,6 +1,6 @@
 # Recruiting: how it works today
 
-Five-stars who are wanted get to the grade line, and a full staff calls the one left without a place (`term_of_work`, `calls`) built over main 9d1872e on 2026-12-22, before it merged.
+Five-stars who are wanted get to the grade line, and a full staff calls the one left without a place (`term_of_work`, `calls`, `place_given_up`) built over main 9d1872e on 2026-12-22, before it merged.
 
 What waits for a starter elsewhere, money or a bigger stage by his own makeup (`world/elsewhere.rs`): built over main 417dd99 on 2026-12-22, before it merged.
 
@@ -296,6 +296,7 @@ Utility of a school (`utility_fit`), each grade on 0-1 (`world/program.rs`, `Gra
 - Room at his position (`RosterView::fit`): he judges himself at overall + 6, against players with at most 2 college seasons played (they'll still be there) who'll be 2 points better. Room = 1 − 0.5 × ahead/starters, or negative when buried. Weight (0.06 + 0.2 × wants.playing_time) × early weight (1 + 0.08 per star over 2) (`room_weight`). Plus the supporting cast his position leans on (a QB's receivers and line), weight 0.04 + 0.15 × wants.development.
 - A quarterback also reads his path to the job (`recruit_fit`, `qb_rivals`; minor bug 130): the rivals in the room by pedigree (a five-star 1, a four-star 0.5, the starter at least 0.5), each times the share of the recruit's first three seasons he'll still be there, at most 2, gone if declared or in the portal; his fit falls by 1 × that × the room weight (`QB_PEDIGREE`, `QB_STARTER`, `QB_RIVALS_CAP`, `QB_PATH`, proposed, not confirmed). One quarterback plays: blue-chip quarterbacks had piled into rooms that already held young blue-chip quarterbacks (a stacking index of 1.24-1.36 at the 10 programs with the most blue chips, real 0.67; sportsdataverse cfb_recruits 2005-2025).
 - Ties on top: the relationship the staff built, his own feel for the school (SD 0.07, `FEEL_SD`), and the pull of a commitment (`fixed_at`, `pull`).
+- A junior college against a Division I scholarship he has: it costs him that scholarship, 1.4 × the level turned down (FBS 1.0, FCS 0.55), as a walk-on place does (`place_given_up`, 2026-12-22, proposed, not confirmed). Two years there are spent earning what he already holds, so a man who can sign in Division I goes there when no Division I school has a place for him. Before, a big junior college's name and a home nearby could win a five-star with FBS offers.
 - Walk-on places carry no money, cost tuition (0.8 × (1 − 0.6 × money), ×1.77 out of state; free where the league gives no athletic aid that season (`ncaa::aid`: the Pioneer League, MAAC football, the Ivy League, the Colonial and Patriot Leagues before their scholarships, Georgetown) and at a service academy, which pays every cadet's way; Division III walk-ons still pay it) and, against a real scholarship, 1.4 × level value of what he turns down (specialists exempt) (`walk_on_cost`, `scholarship_given_up`).
 - What it does not read: coach ratings directly (only through coach prestige grade, relationships and pipelines), the program's true roster strength beyond the units, his own true potential.
 

@@ -3558,6 +3558,27 @@ fn scholarship_given_up(pos: Position, scholarship_at: &Program) -> f64 {
 /// What turning down an FBS scholarship to walk on costs (see above).
 const WALK_ON_GIVE_UP: f64 = 1.4;
 
+/// What a recruit gives up by taking one place, (school, as a walk-on),
+/// over another he has: a scholarship for a walk-on place
+/// ([`scholarship_given_up`]), and a Division I scholarship for a junior
+/// college, the same by the level turned down. A junior college is two
+/// years spent earning what he already holds, so a man who can sign in
+/// Division I goes there when no Division I school has a place for him,
+/// not for a big junior college's name or a home nearby (2026-12-22: some
+/// 5-stars with the grades and 3 to 5 FBS offers took one). Proposed, not
+/// confirmed.
+fn place_given_up(pos: Position, takes: (&Program, bool), over: (&Program, bool)) -> f64 {
+    if over.1 {
+        0.0
+    } else if takes.1 {
+        scholarship_given_up(pos, over.0)
+    } else if takes.0.division == Division::JUCO && matches!(over.0.division, Division::FBS | Division::FCS) {
+        WALK_ON_GIVE_UP * level_value(over.0.division)
+    } else {
+        0.0
+    }
+}
+
 /// What a starter at his position earns at a major program, middle of the
 /// real range (CBS via SI, 2024; `data/real-world/rates.json`). Tight ends
 /// and specialists aren't in the data; long snappers take the specialists'
@@ -7614,9 +7635,10 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                             f
                         }
                     };
-                    // Against a scholarship here, the walk-on place he holds
-                    // costs him the scholarship he would turn down.
-                    h.base + f - if h.walk_on && !walk_on { scholarship_given_up(seat.pos, prog) } else { 0.0 }
+                    // Against a scholarship here, the walk-on place or the
+                    // junior college he holds costs him the scholarship he
+                    // would turn down.
+                    h.base + f - place_given_up(seat.pos, (&programs[h.program], h.walk_on), (prog, walk_on))
                 });
                 // The money that tops every other offer counts once more (F3):
                 // each of the two against the best money of the other schools
@@ -7677,11 +7699,10 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                         gross = best.3;
                     }
                 }
-                // A walk-on place set against the scholarship he holds costs him that scholarship.
-                let given_up = match held[k] {
-                    Some(h) if walk_on && !h.walk_on => scholarship_given_up(seat.pos, &programs[h.program]),
-                    _ => 0.0,
-                };
+                // A walk-on place or a junior college set against the
+                // scholarship he holds costs him that scholarship.
+                let given_up = held[k]
+                    .map_or(0.0, |h| place_given_up(seat.pos, (prog, walk_on), (&programs[h.program], h.walk_on)));
                 // His own school came to him with a scholarship (J16): from
                 // here, going elsewhere is his choice, a flip.
                 if !walk_on && w.people[who].cal.commit.is_some_and(|c| c.0 == j) {
@@ -7807,14 +7828,20 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                     - if walk_on { walk_on_cost(p, &programs[j], year + 1) } else { 0.0 };
                 options.push((u, j, walk_on, special));
             }
-            // A walk-on place costs him the best scholarship he turns down for it.
-            let scholarship = options.iter().filter(|o| !o.2).max_by(|a, b| a.0.total_cmp(&b.0)).map(|o| o.1);
+            // A walk-on place costs him the best scholarship he turns down
+            // for it, and a junior college the best from Division I.
+            let turned_down = |d1: bool| {
+                options
+                    .iter()
+                    .filter(|o| !o.2 && (!d1 || matches!(programs[o.1].division, Division::FBS | Division::FCS)))
+                    .max_by(|a, b| a.0.total_cmp(&b.0))
+                    .map(|o| o.1)
+            };
+            let over = [turned_down(false), turned_down(true)];
             let mut best: Option<(f64, f64, usize, bool, bool)> = None;
             for &(u, j, walk_on, special) in &options {
-                let given_up = match scholarship {
-                    Some(s) if walk_on => scholarship_given_up(pos, &programs[s]),
-                    _ => 0.0,
-                };
+                let given_up = over[!walk_on as usize]
+                    .map_or(0.0, |s| place_given_up(pos, (&programs[j], walk_on), (&programs[s], false)));
                 if best.is_none_or(|b| u - given_up > b.0) {
                     best = Some((u - given_up, u, j, walk_on, special));
                 }
@@ -14285,6 +14312,25 @@ mod tests {
         assert_eq!(service_stars(&specialist, &quotas), vec![4, 3, 3, 2, 2, 0, 0, 0]);
         let floors = [0, 0, 0, 0, 3, 0, 3, 0];
         assert_eq!(service_stars_floored(&specialist, &floors, &quotas), vec![4, 3, 2, 2, 3, 0, 0, 0]);
+    }
+
+    /// A junior college is what a man takes without a Division I
+    /// scholarship: it costs him one he holds, at a Power Four or an FCS
+    /// school, whichever comes first, as a walk-on place does.
+    #[test]
+    fn a_junior_college_costs_him_the_division_one_scholarship() {
+        let w = crate::tests::legacy::seat("scholarship");
+        let at = |d: Division| w.programs.iter().find(|p| p.division == d).expect("a school at each level");
+        let (fbs, fcs, d2, juco) = (at(Division::FBS), at(Division::FCS), at(Division::D2), at(Division::JUCO));
+        let cost = |takes, over| place_given_up(Position::EDGE, takes, over);
+        let (big, small) = (cost((juco, false), (fbs, false)), cost((juco, false), (fcs, false)));
+        assert!(big > small && small > 0.5, "{big} and {small}");
+        assert_eq!(big, cost((fcs, true), (fbs, false)), "the same as walking on");
+        // Nothing the other way round, over a walk-on place, or over a
+        // level a junior college often beats.
+        assert_eq!(cost((fbs, false), (juco, false)), 0.0);
+        assert_eq!(cost((juco, false), (fbs, true)), 0.0);
+        assert_eq!(cost((juco, false), (d2, false)), 0.0);
     }
 
     /// F17: a recruit whose commitment fell through on signing day can walk
