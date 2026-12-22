@@ -260,6 +260,18 @@ fn a_transfer_reached_before_he_entered_is_tampering_more_since_the_one_time_rul
     // The same keys in both eras: every man reached in 2016 is reached in
     // 2023, and more besides.
     assert!(by_era[0] > 0 && by_era[1] as f64 > 1.3 * by_era[0] as f64, "tampering by era: {by_era:?}");
+    // The word goes through a go-between now and then before NIL, nearly
+    // always after.
+    let through = |y: i32| {
+        let v: Vec<_> = w
+            .infractions
+            .acts
+            .iter()
+            .filter(|a| a.rule == RuleId::Tampering && a.date.is_some_and(|d| d.year() == y))
+            .collect();
+        v.iter().filter(|a| a.go_between).count() as f64 / v.len() as f64
+    };
+    assert!(through(2016) < 0.5 && through(2023) > 0.7, "go-betweens: {} then {}", through(2016), through(2023));
     for a in w.infractions.acts.iter().filter(|a| a.rule == RuleId::Tampering) {
         assert_eq!((a.at, a.against, a.gained), (Org::Program(j), Some(Org::Program(from)), Gain::Moved));
         assert!(matches!(a.by, Party::Coach(_)) && a.date.unwrap() < w.today);

@@ -350,8 +350,9 @@ pub fn teach(w: &World, who: Who) -> f64 {
 /// the man who owns up and the paper trail, about seven in ten inside a
 /// year); of what's meant, what its logs and forms show: a player played
 /// before he was certified, hours and staff roles on the forms, calls and
-/// visits on the logs, NIL deals it reviews (2021-25); cash, tampering, a
-/// scheme off campus or an agent's money seldom. At an NFL club the cap
+/// visits on the logs; cash, a coach's own early call to another school's
+/// player, a scheme off campus or an agent's money seldom; a staff member's
+/// NIL arrangement or tampering through a go-between never (2021-25). At an NFL club the cap
 /// office's own review catches a payroll error.
 pub const SLIP: f64 = 0.5;
 
@@ -362,10 +363,17 @@ fn base(a: &Act) -> f64 {
     if !a.willful {
         return SLIP;
     }
+    // What went off the books the office never sees: a collective's deal
+    // shows the collective, not the coach who set it up, and a go-between's
+    // calls are on no phone it logs. It hears of them only when someone in
+    // it tells.
+    if a.go_between {
+        return 0.0;
+    }
     match a.rule {
         R::IneligiblePlayer => 0.3,
         R::CountableHours | R::StaffLimits => 0.1,
-        R::NilInducement => 0.1,
+        R::NilInducement => 0.0,
         R::ImpermissibleContact => 0.08,
         R::UnclearedDeal | R::CapEvasion => 0.05,
         R::ExtraBenefit => 0.04,

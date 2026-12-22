@@ -97,4 +97,15 @@ fn squads(w: &World, academies: &[usize]) {
         }
         println!("  {:<10} squad {n:>3}  by year {by:?}", w.programs[j].real_name);
     }
+    // The cadets' weight to resign against the typical cadet's
+    // (`ncaa::leave_weight`, 1 at the typical call to serve).
+    let weights: Vec<f64> = w
+        .people
+        .iter()
+        .filter(|p| p.stage == Stage::College && p.college.is_some_and(|j| academies.contains(&j)))
+        .map(afm_engine::world::ncaa::leave_weight)
+        .collect();
+    if !weights.is_empty() {
+        println!("  cadets' mean weight to resign {:.3}", weights.iter().sum::<f64>() / weights.len() as f64);
+    }
 }

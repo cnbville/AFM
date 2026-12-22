@@ -52,6 +52,7 @@ fn coached(w: &mut World, seasons: &[(i32, u32, u32)]) {
             share: None,
             vacated: 0,
             post: Default::default(),
+            sides: None,
         });
     }
 }
@@ -320,6 +321,7 @@ fn the_chair_you_apply_for_is_named_with_its_last_season() {
         share: None,
         vacated: 0,
         post: Default::default(),
+        sides: None,
     });
     let on = w.today.add(10);
     dialogue::interview_set(&mut w, Employer::College(other), Role::HeadCoach, Some(on)).unwrap();
@@ -511,6 +513,7 @@ fn his_record_and_unit_reach_a_lines_facts() {
             share: None,
             vacated: 0,
             post: Default::default(),
+            sides: None,
         });
     }
     games(&mut w, 7);

@@ -230,6 +230,7 @@ mod scouting;
 mod search_interest;
 mod senior_enrollment;
 mod service_academies;
+mod side_read;
 mod speed_size;
 mod split_build;
 mod staff_knows_nil;

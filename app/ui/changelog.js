@@ -17,6 +17,15 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1146", date: "22 Dec", title: "Read worth over the world's own men on both player tabs",
+    notes: [
+      "A player's worth now reads the same on the Attributes and Worth tabs, measured against the real starters and backups in your world.",
+      "The Attributes tab's worth is now over your level's own next man up, as the Worth tab is.",
+      "\"A typical starter\" in the worth words means a typical starter in your world, not a test team.",
+      "Each system in the Attributes tab's worth menu reads over that system's own next man up.",
+    ],
+  },
+  {
     v: "0.2.1145", date: "22 Dec", title: "Read a defender's closing speed as a typical starter's in the passer's window and 4 more",
     notes: [
       "When you tell a player how you see his future, he now hears it as your plan, not a promise you'll be held to.",

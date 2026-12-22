@@ -64,6 +64,37 @@ pub fn service_owed(prog: &Program, p: &super::Person, season: i32) -> bool {
 /// The years at an academy before the obligation: the first and second.
 pub const FREE_YEARS: i32 = 2;
 
+/// How much more or less likely than the typical cadet a cadet is to
+/// resign in his first two years (`season::academy_leave`), by his call to
+/// serve (`recruiting::service_call`): plebe summer, the plebe year's
+/// regimen and the academic load send home most of those not drawn to the
+/// life. The weight is 1 at the typical cadet's call, `CADET_CALL`: only
+/// boys who apply become cadets (`recruiting::academy_applicant`), whose
+/// call averages 0.43, and more among those who pick an academy over their
+/// other offers (`recruiting::service_cost`).
+pub fn leave_weight(p: &super::Person) -> f64 {
+    let at = |call: f64| crate::rng::clamp(1.6 - 2.0 * call, 0.2, 1.6);
+    at(super::recruiting::service_call(p)) / at(CADET_CALL)
+}
+
+/// The typical cadet's call to serve ([`leave_weight`]): on a seed 701
+/// world the cadets' weight averaged 0.73 against a call of 0.45, so the
+/// typical cadet sits at 0.54. Proposed, not confirmed.
+pub const CADET_CALL: f64 = 0.54;
+
+/// How much of a scholarship player's lean toward the portal a cadet in his
+/// first two years carries (`college::lean_checkpoint`): leaving for
+/// playing time or a new coach costs him his appointment, the commission
+/// and a free schooling, so few go for football alone, and most who leave
+/// an academy resign for the life itself (`season::academy_leave`, whose
+/// total the portal's share comes out of). Real: the academies are the
+/// three least active FBS programs in the portal (Navy's 2024 cycle had
+/// four departures with new schools; Air Force's January 2026 window
+/// "minimal impact"), while about 28% of a class leaves after plebe year.
+/// Sized so the portal carries about a third of their leaving in the open
+/// portal era. Proposed, not confirmed.
+pub const ACADEMY_LEAN: f64 = 0.15;
+
 /// How much of the road to the pros an academy graduate good enough to
 /// play keeps, 0-1, for a recruit who would arrive in `season`. He decides
 /// on the rule he knows that winter: the draft's own rule (`service_wait`)
@@ -788,6 +819,7 @@ pub(crate) fn keep_payment(
             through: None,
             knew: Vec::new(),
             covers: None,
+            go_between: false,
         },
     )
 }

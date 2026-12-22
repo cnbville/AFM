@@ -103,6 +103,7 @@ fn season(w: &mut World, allowed: i32) {
         share: None,
         vacated: 0,
         post: Default::default(),
+        sides: None,
     });
 }
 

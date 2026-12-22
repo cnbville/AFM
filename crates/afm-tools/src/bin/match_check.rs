@@ -1393,6 +1393,11 @@ fn main() {
     // yards after catches, throws 20+ in the air, 20+ gains off a 20+ throw,
     // 20+ gains off a shorter one, scrambles, 20+ scrambles, interceptions].
     let mut shell_more = [[0.0f64; 11]; 2];
+    // With AFM_SHELL, by coverage as FTN charts it (Tampa 2 with Cover 2,
+    // Cover 3 match with Cover 3, Cover 1 robber with Cover 1):
+    // [dropbacks, throws, completions, air yards, throws 20+ in the air,
+    // 20+ gains, EPA, separation on 20+ throws].
+    let mut cov_more = std::collections::BTreeMap::<&'static str, [f64; 8]>::new();
     let mut cov_route = std::collections::BTreeMap::<(String, usize), [f64; 3]>::new();
     let mut by_box = [[0.0f64; 2]; 3];
     let mut pts = Vec::new();
@@ -1567,6 +1572,29 @@ fn main() {
                 if p.kind == PlayType::Scramble {
                     e[8] += 1.0;
                     e[9] += (p.yards >= 20.0) as u8 as f64;
+                }
+                let ftn = match cv.as_str() {
+                    "Cover 0" => Some("COVER_0"),
+                    "Cover 1" | "Cover 1 robber" => Some("COVER_1"),
+                    "Cover 2" | "Tampa 2" => Some("COVER_2"),
+                    "2-man" => Some("2_MAN"),
+                    "Cover 3" | "Cover 3 match" => Some("COVER_3"),
+                    "Cover 4" => Some("COVER_4"),
+                    "Cover 6" => Some("COVER_6"),
+                    _ => None,
+                };
+                if let Some(k) = ftn {
+                    let e = cov_more.entry(k).or_insert([0.0; 8]);
+                    e[0] += 1.0;
+                    e[5] += (p.yards >= 20.0) as u8 as f64;
+                    e[6] += p.epa;
+                    if p.kind == PlayType::Pass && !p.throw_away {
+                        e[1] += 1.0;
+                        e[2] += p.complete as u8 as f64;
+                        e[3] += p.air_yards;
+                        e[4] += (p.air_yards >= 20.0) as u8 as f64;
+                        e[7] += if p.air_yards >= 20.0 { p.separation } else { 0.0 };
+                    }
                 }
                 let e = cov_pass.entry(cv).or_insert([0.0; 6]);
                 e[0] += 1.0;
@@ -2864,6 +2892,36 @@ fn main() {
                 e[8] / e[0].max(1.0),
                 e[9] / e[0].max(1.0),
                 e[10] / th
+            );
+        }
+    }
+    if std::env::var("AFM_SHELL").is_ok() {
+        // Real by FTN's coverage (`shells.json`, `by_coverage`).
+        let sh: Value = serde_json::from_str(include_str!("../../../../data/real-world/shells.json")).unwrap();
+        let rc = &sh["by_coverage"];
+        println!(
+            "  by coverage: dropbacks, throws a dropback, catch, air, 20+ in the air, separation on those, 20+ gains a dropback, EPA (real after each)"
+        );
+        for (k, e) in &cov_more {
+            let r = &rc[*k];
+            let f = |n: &str| r[n].as_f64().unwrap_or(f64::NAN);
+            let th = e[1].max(1.0);
+            println!(
+                "  {k:<8} {:>6.0}  {:.3} {:.3}  {:.3} {:.3}  {:5.2} {:5.2}  {:.3} {:.3}  {:.2}  {:.3} {:.3}  {:+.3} {:+.3}",
+                e[0],
+                e[1] / e[0].max(1.0),
+                f("throws"),
+                e[2] / th,
+                f("catch"),
+                e[3] / th,
+                f("air_yards"),
+                e[4] / th,
+                f("throws_20_plus_air"),
+                e[7] / e[4].max(1.0),
+                e[5] / e[0].max(1.0),
+                f("gains_20_plus"),
+                e[6] / e[0].max(1.0),
+                f("epa")
             );
         }
     }

@@ -3614,6 +3614,7 @@ pub(crate) fn record_regular_season(w: &mut World) {
             share: None,
             vacated: 0,
             post: t.post,
+            sides: None,
         });
         let locker = clamp(t.incidents as f64 / t.roster.max(1) as f64 * 8.0, 0.0, 1.0);
         let staff = staff_of(prog, head);
@@ -3636,6 +3637,9 @@ pub(crate) fn record_regular_season(w: &mut World) {
             w.coaches[c].junior_reputation(results[p].vs_expectation(), seen);
         }
     }
+    // Each side read against its men, for the coordinators' reviews (lane
+    // PB5).
+    super::staff::side_read::college(w);
     // Coach buzz from the units' numbers (world item 5).
     super::records::unit_buzz(w, year, &results);
 }
@@ -4577,6 +4581,13 @@ pub(crate) fn lean_checkpoint(w: &mut World, check: LeanCheck) {
                 let buried =
                     clamp(1.0 + 0.12 * (p.player.overall() - m), 0.6, if starter && power { 1.0 } else { 2.0 });
                 let comp = 1.0 + (p.player.personality.competitiveness - 10.0) * 0.04;
+                // A cadet in his first two years who leaves for football
+                // gives up his appointment, the commission and a free
+                // schooling with it, so football's reasons weigh on him a
+                // fraction as much (`ncaa::ACADEMY_LEAN`); the rest of his
+                // reasons to go are the academy's own (`season::academy_leave`).
+                let base =
+                    if super::ncaa::service_academy(&programs[c]) { base * super::ncaa::ACADEMY_LEAN } else { base };
                 p.cal.lean = base;
                 let why = match p.last_role {
                     Some(PlayingTime::Starter) => "a starter at fall camp",
