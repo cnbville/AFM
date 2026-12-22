@@ -2560,6 +2560,12 @@ fn test_day(w: &mut World, d: Date) {
             Some(s) if s < 1000 => 0.25,
             Some(_) => 0.05,
         };
+        // Through the class of 2020 a score short of the NCAA's sliding scale
+        // keeps him out, so the staffs that want him have him sit again.
+        let short = p.class_of <= 2020
+            && p.cal.test_score.is_some()
+            && super::recruiting::eligibility_gpa(p.bg.gpa, p.cal.test_score, p.class_of) < p.bg.gpa;
+        let chance = if short { chance + (1.0 - chance) * super::recruiting::pursued(&w.programs, p) } else { chance };
         if key_uniform(seed, id) >= chance {
             continue;
         }

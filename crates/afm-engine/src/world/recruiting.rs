@@ -2385,6 +2385,54 @@ pub(crate) fn eligibility_gpa(gpa: f64, test: Option<u32>, sign_year: i32) -> f6
     }
 }
 
+/// The least core GPA that lets him sign in Division I at all with the test
+/// he has, as [`eligibility_gpa`] reads it: 2.0, and through the class of
+/// 2020 where his score meets the sliding scale, at most the 2.3 from which
+/// a short score still leaves him an academic redshirt.
+pub(crate) fn line_to_sign(test: Option<u32>, sign_year: i32) -> f64 {
+    match test {
+        Some(score) if sign_year <= 2020 => clamp(2.3 + (980.0 - score as f64) / 464.0, 2.0, 2.3),
+        _ => 2.0,
+    }
+}
+
+/// How hard Division I pursues a recruit, 0-1, by how many of its schools
+/// have offered him or hold his word: each is another academic staff that
+/// reads his transcript with his counselor and keeps him on the way to
+/// qualifying (retaken courses, summer school, another test).
+pub(crate) fn pursued(programs: &[Program], p: &Person) -> f64 {
+    let c = &p.cal;
+    let mut v: Vec<usize> =
+        c.offers.iter().copied().chain(c.early_offers.iter().map(|o| o.0)).chain(c.commit.map(|x| x.0)).collect();
+    v.sort_unstable();
+    v.dedup();
+    let n = v
+        .iter()
+        .filter(|&&j| programs.get(j).is_some_and(|g| matches!(g.division, Division::FBS | Division::FCS)))
+        .count();
+    1.0 - (-(n as f64) / PURSUED_SCHOOLS).exp()
+}
+/// The schools behind a recruit at which [`pursued`] reads 0.63.
+const PURSUED_SCHOOLS: f64 = 8.0;
+/// The chance a term's work lands for a recruit everyone pursues.
+const PURSUED_WORK: f64 = 0.8;
+
+/// The most a term of summer school and retaken courses lifts a core GPA.
+pub(crate) const TERM_LIFT: f64 = 0.15;
+
+/// A term's work on a senior short of an academic line: his core GPA after
+/// it, if it moved. `line` is what he needs to sign at all. Within a term's
+/// reach he gets over it, and further off he makes up part of the way; one
+/// who can sign but would sit his first year works at the 2.3.
+pub(crate) fn term_of_work(gpa: f64, line: f64, chance: f64, rng: &mut Rng) -> Option<f64> {
+    let goal = if gpa < line { line } else { 2.3 };
+    let short = goal - gpa;
+    if short <= 0.0 || (gpa >= line && short > TERM_LIFT) || !rng.chance(chance) {
+        return None;
+    }
+    Some(if short <= TERM_LIFT { goal + rng.range(0.0, 0.05) } else { gpa + TERM_LIFT * rng.range(0.5, 1.0) })
+}
+
 /// A school's academic support, 0-1: tutors, summer school, learning
 /// specialists: the academic center (Capital lane C2, CP19).
 fn academic_support(prog: &Program) -> f64 {
@@ -6282,35 +6330,43 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
         }
     });
 
-    // Senior year: borderline students with offers coming get pushed over an
-    // NCAA line by summer school and retaken courses (note 6). Big programs
-    // chase this hardest for blue-chips.
-    for &k in seniors.iter().filter(|_| rating) {
-        let i = pool[k].person;
-        let p = &mut w.people[i];
-        let stars = recruiting_stars(p);
-        if stars < 3 {
-            continue;
-        }
-        let gpa = p.bg.gpa;
-        let line = if (1.85..2.0).contains(&gpa) {
-            2.0
-        } else if (2.15..2.3).contains(&gpa) {
-            2.3
-        } else {
-            continue;
-        };
-        let chance = 0.3
-            + 0.03 * (p.player.personality.work_ethic - 10.0)
-            + if stars >= 4 { 0.15 } else { 0.0 }
-            + 0.15 * p.bg.school_resources;
-        if p.rng.chance(clamp(chance, 0.05, 0.85)) {
-            p.bg.gpa = line + p.rng.range(0.0, 0.05);
-            pool[k].gpa = p.bg.gpa;
+    // Senior year: a student short of an NCAA line gets pushed over it by
+    // summer school and retaken courses (note 6). His own school does what
+    // it can in the fall, once. The staffs that want him work at it every
+    // term, from the summer before his senior year to signing day, the
+    // harder the more of them there are, so a man half the country has
+    // offered rarely misses, as real five-stars rarely do (3 of 740
+    // signees, 2009-24), while a boy with two offers often does.
+    let summer_term = services_day && matches!(stage, SignStage::Summer(3));
+    if rating || summer_term || stage == SignStage::Final {
+        for &k in &seniors {
+            let i = pool[k].person;
+            let p = &w.people[i];
+            let stars = recruiting_stars(p);
+            let gpa = p.bg.gpa;
+            if stars < 3 || gpa >= 2.3 {
+                continue;
+            }
+            let wanted = PURSUED_WORK * pursued(&w.programs, p);
+            let own = if rating {
+                clamp(
+                    0.3 + 0.03 * (p.player.personality.work_ethic - 10.0)
+                        + if stars >= 4 { 0.15 } else { 0.0 }
+                        + 0.15 * p.bg.school_resources,
+                    0.05,
+                    0.85,
+                )
+            } else {
+                0.0
+            };
+            let line = line_to_sign(p.cal.test_score, sign_year);
+            let p = &mut w.people[i];
+            let Some(up) = term_of_work(gpa, line, 1.0 - (1.0 - own) * (1.0 - wanted), &mut p.rng) else { continue };
+            p.bg.gpa = up;
+            pool[k].gpa = up;
             let age = p.row_age();
             p.note(format!(
-                "At {age}, summer school and retaken courses lifted his core GPA from {gpa:.2} to {:.2}.",
-                p.bg.gpa
+                "At {age}, summer school and retaken courses lifted his core GPA from {gpa:.2} to {up:.2}."
             ));
         }
     }
@@ -7422,16 +7478,60 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     };
     let mut fixed: Vec<Vec<Vec<Fixed>>> = vec![vec![Vec::new(); POSITION_COUNT]; pn];
     let mut read_one_by_one = 0;
+    // The 5-stars left without a Division I scholarship once every staff is
+    // through its board: each staff that has one on it calls him, wherever
+    // he stands there, if it would go over its class for him (`OVER_CLASS`).
+    // A staff with a full class stops at the first man it has no place for,
+    // most often another school's commitment, and never came to the 5-star
+    // below him: on a seed 7 world some 5 of a class's qualified 5-stars
+    // (2014-15) went to a junior college on over 100 FBS boards. Your own
+    // board is yours. Read once a stage, as (staff, (position, rank)).
+    let mut calls: Vec<Vec<(usize, usize)>> = vec![Vec::new(); pn];
+    let mut called: std::collections::HashSet<(usize, usize)> = std::collections::HashSet::new();
+    let mut stranded_read = false;
     let mut active = true;
-    while active {
+    while active || !stranded_read {
+        if !active {
+            stranded_read = true;
+            for (j, by_pos) in boards.iter().enumerate().filter(|&(j, _)| Some(j) != mj) {
+                for (i, board) in by_pos.iter().enumerate() {
+                    for (r, &(k, ..)) in board.iter().enumerate().skip(cursor[j][i]) {
+                        if elite(j, k) && !held[k].is_some_and(|h| !h.walk_on && elite(h.program, k)) {
+                            calls[j].push((i, r));
+                        }
+                    }
+                }
+                // The best on its boards first (popped from the end).
+                calls[j].sort_by(|a, b| b.1.cmp(&a.1).then(b.0.cmp(&a.0)));
+            }
+        }
         active = false;
         for j in 0..pn {
-            while let Some((i, walk_on)) = next_offer(j, &cursor, &taken, &taken_walk_on, &taken_at) {
+            loop {
+                let (i, r, walk_on) = match next_offer(j, &cursor, &taken, &taken_walk_on, &taken_at) {
+                    Some((i, walk_on)) => {
+                        let r = cursor[j][i];
+                        cursor[j][i] += 1;
+                        if called.contains(&(j, boards[j][i][r].0)) {
+                            continue;
+                        }
+                        (i, r, walk_on)
+                    }
+                    None => {
+                        let Some((i, r)) = calls[j].pop() else { break };
+                        if r < cursor[j][i]
+                            || taken[j] >= plans[j].slots + OVER_CLASS
+                            || taken_at[j][i][0] >= plans[j].scholarship[i] + OVER_PLAN
+                        {
+                            continue;
+                        }
+                        called.insert((j, boards[j][i][r].0));
+                        (i, r, false)
+                    }
+                };
                 let board = &boards[j][i];
-                let r = cursor[j][i];
                 let (k, _, special) = board[r];
                 let rank = r as f64 / board.len().max(1) as f64;
-                cursor[j][i] += 1;
                 active = true;
                 if special && special_taken[j] >= programs[j].special_admits {
                     continue;
