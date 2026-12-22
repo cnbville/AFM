@@ -1554,10 +1554,11 @@ pub fn level_of(l: Level) -> crate::player::Level {
     }
 }
 
-/// Your team's play callers: the offensive and defensive (coach index).
-pub fn callers(w: &World) -> (Option<usize>, Option<usize>) {
-    let Some(s) = w.seat else { return (None, None) };
-    let (head, oc, dc) = match s.level {
+/// Your team's head coach and its two coordinators as the seat holds them
+/// (coach index each, `None` for an empty seat).
+fn seat_staff(w: &World) -> (Option<usize>, Option<usize>, Option<usize>) {
+    let Some(s) = w.seat else { return (None, None, None) };
+    match s.level {
         Level::College => s.program.map(|p| &w.programs[p]).map_or((None, None, None), |p| (p.head_coach, p.oc, p.dc)),
         Level::Nfl => s.nfl_team.map(|t| &w.nfl[t]).map_or((None, None, None), |t| (t.head_coach, t.oc, t.dc)),
         Level::HighSchool => {
@@ -1568,7 +1569,23 @@ pub fn callers(w: &World) -> (Option<usize>, Option<usize>) {
             s.other.and_then(|t| w.others.teams.get(t)).map_or((None, None, None), |t| (t.head_coach, t.oc, t.dc))
         }
         _ => (None, None, None),
-    };
+    }
+}
+
+/// Your team's offensive and defensive coordinators as the seat holds them
+/// (coach index), `None` where the seat is empty: a head coach in his first
+/// weeks may still be searching for one (and the men a team hired since its
+/// last season leave when you start, `staff::held_for_you`). A high school's
+/// head coach is his own coordinator.
+pub fn coordinators(w: &World) -> (Option<usize>, Option<usize>) {
+    let (_, oc, dc) = seat_staff(w);
+    (oc, dc)
+}
+
+/// Your team's play callers: the offensive and defensive (coach index).
+/// With a coordinator's seat empty the head coach calls that side.
+pub fn callers(w: &World) -> (Option<usize>, Option<usize>) {
+    let (head, oc, dc) = seat_staff(w);
     (super::season::play_caller(w, oc, head, true).or(head), super::season::play_caller(w, dc, head, false).or(head))
 }
 
