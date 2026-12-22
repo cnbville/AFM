@@ -60,8 +60,10 @@ fn still_lets_staffs_sign_unranked_players_they_like_on_film() {
 fn judges_each_player_against_his_own_position() {
     let r = &s().recruiting;
     // Quarterbacks mature late but are as likely as anyone to be among the best
-    // seniors. Only about seven are expected among the top 120, so the band is wide.
-    assert!(r.qb_top_senior_ratio > 0.4 && r.qb_top_senior_ratio < 2.5);
+    // seniors, read among the top 500 or so (some 30 quarterbacks a class): over
+    // eight classes 0.75 to 1.26 on main of 2026-12-22, where among the top 120
+    // (some 7) one class read 0.31 and another 1.69.
+    assert!(r.qb_top_senior_ratio > 0.6 && r.qb_top_senior_ratio < 1.6);
     assert!(r.blue_chip_qbs > 8);
     assert!(r.five_star_positions >= 6);
 }
