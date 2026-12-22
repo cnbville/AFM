@@ -39,7 +39,7 @@ fn id(w: &World, i: usize) -> u32 {
 
 /// The lines the plans have written for you.
 fn lines(w: &World) -> Vec<String> {
-    let all = w.calendar.events.values().flatten().filter(|e| &*e.rule == "Your front office");
+    let all = w.calendar.events.values().flatten().filter(|e| e.rule == "Your front office");
     all.map(|e| e.text.clone()).collect()
 }
 
@@ -156,11 +156,10 @@ fn after_the_season_waits_for_a_team_still_playing() {
 
     // Six wins: you wait for selection day.
     let cs = w.college.as_mut().unwrap();
-    let mut wins = 0;
-    for g in cs.games.iter_mut().filter(|g| g.involves(j) && g.kind == GameKind::Regular) {
-        let score = if (g.home == j) == (wins < 6) { [24, 10] } else { [10, 24] };
+    let mine = cs.games.iter_mut().filter(|g| g.involves(j) && g.kind == GameKind::Regular);
+    for (n, g) in mine.enumerate() {
+        let score = if (g.home == j) == (n < 6) { [24, 10] } else { [10, 24] };
         g.played = Some(Played { score, ..Default::default() });
-        wins += 1;
     }
     assert!(!planned::season_over(&w, team, last.add(1)));
     assert!(planned::season_over(&w, team, w.dates.selection_day.add(1)), "not picked");
