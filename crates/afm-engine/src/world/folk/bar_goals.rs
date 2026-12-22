@@ -232,17 +232,21 @@ pub fn conference_rank(w: &World, p: usize) -> Option<(usize, usize)> {
 }
 
 /// How many of the team's last five seasons did what a goal asks, and how
-/// many it has.
+/// many it has, as played: vacated wins still count.
 fn done(w: &World, team: Team, g: GoalKind) -> Option<(usize, usize)> {
     let year = boss::goal_season(w, team);
     let seasons: Vec<(u32, Vec<Rung>)> = match team {
-        Team::College(p) => {
-            w.programs[p].seasons.iter().map(|s| (s.year, s.wins, bar::reached_college(s))).collect::<Vec<_>>()
-        }
+        Team::College(p) => w.programs[p]
+            .seasons
+            .iter()
+            .map(|s| (s.year, s.wins + s.vacated, bar::reached_college(s)))
+            .collect::<Vec<_>>(),
         Team::Nfl(t) => {
             w.nfl_seasons.iter().filter(|s| s.team == t).map(|s| (s.year, s.wins, bar::reached_nfl(s))).collect()
         }
-        Team::High(h) => w.high_schools[h].seasons.iter().map(|s| (s.year, s.wins, bar::reached_hs(s))).collect(),
+        Team::High(h) => {
+            w.high_schools[h].seasons.iter().map(|s| (s.year, s.wins + s.vacated, bar::reached_hs(s))).collect()
+        }
         Team::Other(_) => return None,
     }
     .into_iter()

@@ -301,7 +301,7 @@ fn lived(w: &World, level: Level) -> Vec<(f64, f64)> {
         Level::Hs(st) => {
             for &h in w.states.get(usize::from(st)).map_or(&[][..], |x| &x.schools) {
                 for s in &w.high_schools[h].seasons {
-                    add(w.bars.hs.get(h), s.year, s.wins, s.losses);
+                    add(w.bars.hs.get(h), s.year, s.wins + s.vacated, s.losses);
                 }
             }
         }
@@ -565,7 +565,7 @@ pub fn reached_nfl(s: &super::nfl_year::NflTeamSeason) -> Vec<Rung> {
 /// What a high school season reached.
 pub fn reached_hs(s: &super::high_school::HsSeason) -> Vec<Rung> {
     let mut out = Vec::new();
-    if s.wins > s.losses {
+    if s.wins + s.vacated > s.losses {
         out.push(Rung::Winning);
     }
     if s.district_title {
