@@ -1970,6 +1970,9 @@ impl World {
             g.teams.iter().all(|&t| t < n)
         });
         super::scouting::after_load(self);
+        // A file from before the academies' own clock: every man on an
+        // academy's roster is its cadet (`eligibility::mark_cadets`).
+        super::eligibility::mark_cadets(self);
         // A file from before lane DL9 reads each program's developer record.
         super::developer::after_load(self);
         // A file from before lane RW1 reads each program's room.

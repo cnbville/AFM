@@ -188,6 +188,7 @@ pub(super) fn andreas(name: &str, fbs: bool) -> (Game, Arc<Fake>, u32, usize, us
             vacated: 0,
             post: Default::default(),
             sides: None,
+            rooms: None,
         });
     }
     for &k in kids.iter().filter(|&&k| k != i && k != other).take(2) {

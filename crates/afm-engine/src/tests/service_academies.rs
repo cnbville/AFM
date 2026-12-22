@@ -360,3 +360,109 @@ fn a_cadets_portal_draw_comes_out_of_the_academys_leaving() {
     w.people[i].class_of = year - 3;
     assert_eq!(academy_leave(&w.people[i], year, 0.0, 2.35), 0.0);
 }
+
+/// An academy's class plan reads its plebes and sophomores as leaving by
+/// the academy's own total, every road in (`season::academy_total`), so the
+/// class it signs refills what fall camp takes, and a man who owes his
+/// service reads as back. Before 2026-12-22 the plan read a cadet as a
+/// scholarship player's portal risk by role (a redshirt plebe as none).
+#[test]
+fn an_academys_class_plan_counts_the_cadets_who_resign() {
+    use crate::world::season::academy_total;
+    let mut w = crate::tests::legacy::seat("college");
+    let mine = w.seat.and_then(|s| s.program).unwrap();
+    assert!(ncaa::service_academy(&w.programs[mine]), "the college seat is an academy");
+    w.add_class_aged(19);
+    let sign_year = fo::college::next_class(&w);
+    // The first fall camp before the class's fall: today's while the
+    // season before it is still ahead.
+    let first = if w.today <= w.dates.fall_camp && sign_year > w.year { sign_year - 1 } else { sign_year };
+    let pool: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::HighSchool).take(3).collect();
+    // A plebe at that camp's eve, a sophomore and a junior who owes his
+    // service there.
+    for (&i, years_in) in pool.iter().zip([1, 2, 3]) {
+        let q = &mut w.people[i];
+        q.stage = Stage::College;
+        q.college = Some(mine);
+        q.walk_on = false;
+        q.class_of = first - years_in;
+        q.college_seasons = 0;
+        q.redshirt_used = false;
+        q.last_role = Some(crate::player::PlayingTime::Redshirt);
+        w.programs[mine].roster.push(i);
+    }
+    let back: std::collections::HashMap<u32, f64> =
+        crate::world::recruiting::class_chances(&w, mine).into_iter().collect();
+    let read = |i: usize| back[&w.people[i].player.id];
+    let (plebe, soph, junior) = (pool[0], pool[1], pool[2]);
+    let camps = |i: usize| (first..=sign_year).map(|s| 1.0 - academy_total(&w.people[i], s)).product::<f64>();
+    assert!(academy_total(&w.people[plebe], first) > 0.05, "a plebe may resign after his first year");
+    assert!((read(plebe) - camps(plebe)).abs() < 1e-9, "the plebe back {} against {}", read(plebe), camps(plebe));
+    assert!((read(soph) - camps(soph)).abs() < 1e-9, "the sophomore back {} against {}", read(soph), camps(soph));
+    assert!(read(plebe) < 0.95, "a redshirt plebe is not read as sure to be back");
+    assert!(
+        (read(junior) - 1.0).abs() < 1e-9,
+        "a junior owes his service and declares no early draft: back {}",
+        read(junior)
+    );
+}
+
+/// A cadet graduates in four years: his academy's clock ends with his
+/// fourth fall, so five years to play five (2026) gives an academy senior
+/// no fifth season, and a redshirt year under the old rules doesn't
+/// either. A scholarship player of the same class plays on; a cadet who
+/// left for another school plays on that school's clock; a file from
+/// before the field marks the academy's roster when it loads.
+#[test]
+fn a_cadet_graduates_after_four_years() {
+    use crate::world::eligibility as el;
+    let mut w = empty();
+    let army = find(&w, "Army");
+    let other = (0..w.programs.len())
+        .find(|&j| w.programs[j].division == Division::FBS && !ncaa::service_academy(&w.programs[j]))
+        .expect("a scholarship school");
+    let senior = |w: &mut World, prog: usize, class_of: i32| {
+        let i = cadet(w, prog);
+        let p = &mut w.people[i];
+        p.class_of = class_of;
+        p.roads = Default::default();
+        p.college_seasons = 3;
+        p.redshirt_used = false;
+        p.cal.count_pending = true;
+        i
+    };
+    // Five in five: his fourth fall at Army is his last.
+    let c = senior(&mut w, army, 2023);
+    // A file from before the field: unmarked until it loads.
+    assert!(!el::cadet(&w.people[c]));
+    assert_eq!(el::seasons_after(&w.people[c], Division::FBS, 2026), 1, "unmarked, the old read");
+    el::mark_cadets(&mut w);
+    let p = &w.people[c];
+    assert!(el::cadet(p));
+    assert_eq!(el::clock_last(p), 2026);
+    assert_eq!(el::seasons_left(p, Division::FBS, 2026), 1);
+    assert_eq!(el::seasons_after(p, Division::FBS, 2026), 0);
+    assert!(el::exhausted_after(p, Division::FBS, 2026));
+    // The same class at a scholarship school has his fifth season.
+    let s = senior(&mut w, other, 2023);
+    el::mark_cadets(&mut w);
+    assert!(!el::cadet(&w.people[s]));
+    assert_eq!(el::seasons_after(&w.people[s], Division::FBS, 2026), 1);
+    // Under the old rules a cadet's redshirt year doesn't keep him past
+    // his fourth year either, nor does the 2020 season's year.
+    let r = senior(&mut w, army, 2018);
+    w.people[r].college_seasons = 2;
+    w.people[r].redshirt_used = true;
+    w.people[r].roads.covid = true;
+    el::mark_cadets(&mut w);
+    let p = &w.people[r];
+    assert!(el::exhausted_after(p, Division::FBS, 2021));
+    assert!(!el::on_covid_year(p, Division::FBS, 2020));
+    // A plebe who left for another school before his obligation plays on
+    // that school's five-year clock.
+    let gone = senior(&mut w, army, 2025);
+    el::mark_cadets(&mut w);
+    w.people[gone].college = Some(other);
+    assert!(!el::cadet(&w.people[gone]));
+    assert_eq!(el::clock_last(&w.people[gone]), 2029);
+}

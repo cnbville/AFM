@@ -3615,6 +3615,7 @@ pub(crate) fn record_regular_season(w: &mut World) {
             vacated: 0,
             post: t.post,
             sides: None,
+            rooms: None,
         });
         let locker = clamp(t.incidents as f64 / t.roster.max(1) as f64 * 8.0, 0.0, 1.0);
         let staff = staff_of(prog, head);
@@ -4138,6 +4139,7 @@ pub(crate) fn settle_eligibility(w: &mut World) {
         if !matches!(p.stage, Stage::College | Stage::Declared) {
             continue;
         }
+        el::mark_cadet(p, programs);
         let played = games.get(&p.player.id).copied().unwrap_or(0);
         let team =
             prog_of.get(&p.player.id).copied().or(p.college).and_then(|c| team_games.get(c).copied()).unwrap_or(played);
@@ -4147,7 +4149,11 @@ pub(crate) fn settle_eligibility(w: &mut World) {
         if season == el::COVID_SEASON {
             p.cal.count_pending = false;
             el::settle_covid_year(p);
-            if !p.roads.covid {
+            // A cadet's 2020 didn't count either, but his academy still
+            // graduated him on its own four years (`eligibility::clock_last`).
+            if !p.roads.covid && el::cadet(p) {
+                p.roads.covid = true;
+            } else if !p.roads.covid {
                 p.roads.covid = true;
                 p.roads.clock_bonus = p.roads.clock_bonus.saturating_add(1);
                 let age = p.row_age();
@@ -4227,7 +4233,9 @@ pub(crate) fn settle_eligibility(w: &mut World) {
         }
         // A sixth year (Bylaw 12.8.1.7): his clock runs out with a season
         // still unplayed after two seasons lost to injury.
+        // Never at a service academy, which graduates its men in four years.
         if !p.roads.sixth
+            && !el::cadet(p)
             && p.roads.injury_seasons >= 2
             && season >= el::clock_last(p)
             && p.college_seasons < el::seasons_allowed(season, division)

@@ -76,6 +76,7 @@ fn room() -> (World, u32, u32) {
         post: Default::default(),
         share: None,
         sides: None,
+        rooms: None,
     });
     let today = w.today;
     w.training.hurt.push(Hurt {

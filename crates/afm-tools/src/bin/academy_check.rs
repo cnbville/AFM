@@ -41,6 +41,12 @@ fn main() {
     // compacts its people (`World::compact`), so an index can change.
     let mut here: Vec<(u32, i32)> = Vec::new();
     for _ in 0..days {
+        if w.today.day() == 1 || w.today.day() == 15 {
+            plans(&w, &academies);
+        }
+        if w.today.month() == 3 && w.today.day() == 1 {
+            applicants(&w, &academies);
+        }
         here.clear();
         for &j in &academies {
             for &i in &w.programs[j].roster {
@@ -81,6 +87,57 @@ fn main() {
     println!("  by year {by_year:?}, total {total} ({:.1} an academy)", total as f64 / academies.len() as f64);
     println!("left at fall camp before the obligation, by year at the academy: {left:?}");
     squads(&w, &academies);
+}
+
+/// Each academy's class plan as its staff reads it today
+/// (`front_office::college::outlook`): the places in the class, the room
+/// under its squad, the men it expects back, and the signees it has.
+fn plans(w: &World, academies: &[usize]) {
+    for &j in academies {
+        let o = afm_engine::world::front_office::college::outlook(w, j);
+        let signed = w
+            .people
+            .iter()
+            .filter(|p| p.cal.signed.is_some_and(|s| s.program == j && !s.walk_on) && p.college != Some(j))
+            .count();
+        let walk_ons = w
+            .people
+            .iter()
+            .filter(|p| p.cal.signed.is_some_and(|s| s.program == j && s.walk_on) && p.college != Some(j))
+            .count();
+        println!(
+            "  {:?} {:<10} class {} slots {:>3} room {:>3} back {:>6.1} signed {:>3} walk-ons {:>3}",
+            w.today, w.programs[j].real_name, o.sign_year, o.slots, o.room, o.back, signed, walk_ons
+        );
+    }
+}
+
+/// Where the class signing this year went, the boys who applied to the
+/// academies apart (`debug::academy_applicant`): by stars, signed at an
+/// academy, at another FBS school, at another level, or not signed.
+fn applicants(w: &World, academies: &[usize]) {
+    use afm_engine::world::data::Division;
+    let class = w.year;
+    // (applied, stars) -> [academy, other FBS, other level, none]
+    let mut at: BTreeMap<(bool, u8), [u32; 4]> = BTreeMap::new();
+    for p in &w.people {
+        let signed = p.cal.signed.map(|s| s.program).or(if p.stage == Stage::College { p.college } else { None });
+        let in_class = p.class_of == class && matches!(p.stage, Stage::HighSchool | Stage::College);
+        if !in_class {
+            continue;
+        }
+        let k = match signed {
+            Some(j) if academies.contains(&j) => 0,
+            Some(j) if w.programs[j].division == Division::FBS => 1,
+            Some(_) => 2,
+            None => 3,
+        };
+        at.entry((afm_engine::debug::academy_applicant(p), p.stars)).or_default()[k] += 1;
+    }
+    println!("\n{:?}: class {class} by applied and stars: [academy, other FBS, other level, unsigned]", w.today);
+    for ((applied, stars), n) in &at {
+        println!("  applied {applied:<5} {stars} stars {n:?}");
+    }
 }
 
 /// Each academy's squad by class (first-years to fifth-years).

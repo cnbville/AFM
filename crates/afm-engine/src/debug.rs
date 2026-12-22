@@ -609,3 +609,9 @@ fn cfp_season(w: &World, cs: &crate::world::college::CollegeSeason) -> String {
     let _ = writeln!(s, "Power 4 under the 10-game standard: {} of {p4}: {}", short.len(), short.join(", "));
     s
 }
+
+/// Whether a boy has applied to the service academies
+/// (`recruiting::academy_applicant`), for trial tools.
+pub fn academy_applicant(p: &crate::world::Person) -> bool {
+    crate::world::recruiting::academy_applicant(p)
+}

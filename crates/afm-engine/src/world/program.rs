@@ -234,6 +234,13 @@ pub struct ProgramSeason {
     /// with no fit that season, and in an older file.
     #[serde(default)]
     pub sides: Option<[f32; 2]>,
+    /// Each position room's growth this year against the men its age at
+    /// its level, in the division's spread among the same rooms (lane PB5,
+    /// `staff::side_read::rooms`), by `Group`: 0 a room that grew as its
+    /// men's age group did, -1 a spread under. None before the regular
+    /// season's book and in an older file; a room too small to read is NaN.
+    #[serde(default)]
+    pub rooms: Option<[f32; super::coach::GROUP_COUNT]>,
 }
 
 /// What a college season's postseason reached (the program's bar, lane

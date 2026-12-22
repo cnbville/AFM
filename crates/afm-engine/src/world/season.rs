@@ -978,17 +978,29 @@ pub(crate) fn project_notes(w: &mut World, news: Vec<(u32, crate::progression::N
 /// how he goes more than whether; only a portal draw past his whole total
 /// leaves nothing here.
 pub(crate) fn academy_leave(p: &super::Person, season: i32, cycle_lean: f64, era: f64) -> f64 {
-    // At this fall camp he starts his year `season - class_of + 1`; this
-    // camp, before his third year's classes, is the last day he may go
-    // owing nothing (`ncaa::service_owed`).
+    let total = academy_total(p, season);
+    if total == 0.0 {
+        return 0.0;
+    }
+    let portal = (cycle_lean.max(0.0) * era).min(1.0);
+    if portal >= total { 0.0 } else { (total - portal) / (1.0 - portal) }
+}
+
+/// A cadet's whole chance of leaving his academy over the year that ends
+/// at the fall camp of `season`, every road in (the portal's and the
+/// resignation's, [`academy_leave`]): his class's total by his call to
+/// serve. At that camp he starts his year `season - class_of + 1`; the
+/// camp before his third year's classes is the last day he may go owing
+/// nothing (`ncaa::service_owed`), so after it the total is 0. The class
+/// plan reads the same total for the places a class will open
+/// (`recruiting::gone`).
+pub(crate) fn academy_total(p: &super::Person, season: i32) -> f64 {
     let base = match season - p.class_of {
         1 => ACADEMY_LEAVE[0],
         y if y == super::ncaa::FREE_YEARS => ACADEMY_LEAVE[1],
         _ => return 0.0,
     };
-    let total = base * super::ncaa::leave_weight(p);
-    let portal = (cycle_lean.max(0.0) * era).min(1.0);
-    if portal >= total { 0.0 } else { (total - portal) / (1.0 - portal) }
+    base * super::ncaa::leave_weight(p)
 }
 
 /// [`academy_leave`]'s total for the typical cadet (`ncaa::leave_weight`
@@ -1468,6 +1480,9 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
             p.note(format!("Walked away from football at {age}."));
             p.stage = Stage::Done;
         }
+        // A cadet on his academy's clock (`eligibility::cadet`) from his
+        // first camp there, whatever road brought him onto the roster.
+        super::eligibility::mark_cadet(p, programs);
         // A cadet who finds the academy isn't for him goes before his
         // service obligation starts with his third year (`academy_leave`).
         if p.stage == Stage::College

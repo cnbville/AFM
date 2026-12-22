@@ -130,6 +130,11 @@ pub struct Roads {
     /// A mission or military term in progress.
     #[serde(default)]
     pub away: Option<Away>,
+    /// The service academy he entered as a cadet or midshipman (index into
+    /// the world's programs), kept by `mark_cadet`. While he is still there
+    /// (`cadet`) his clock is the academy's four years in school.
+    #[serde(default)]
+    pub cadet: Option<u16>,
 }
 
 /// Whether a season ran under the five-year model at a division.
@@ -200,8 +205,52 @@ pub fn out_of_eligibility(w: &super::World, p: &Person) -> bool {
 
 /// The last season his five-year clock allows: five seasons from the fall
 /// after his class, plus the years it stopped and the years added.
+///
+/// A cadet or midshipman's clock is his academy's, not the NCAA's: Army,
+/// Navy and Air Force graduate and commission their men at the end of
+/// their fourth year in school, so his last season is that fourth fall
+/// (`cadet`). Nothing the NCAA gives (five in five from 2026, a redshirt,
+/// the 2020 COVID year, a sixth year) keeps him on past it: he has a
+/// commission and his service waiting. Before 2026-12-22 every academy
+/// senior inside five years read as back for a fifth season.
 pub fn clock_last(p: &Person) -> i32 {
+    if cadet(p) {
+        return p.class_of + ACADEMY_YEARS - 1 + p.roads.away_years as i32;
+    }
     p.class_of + 4 + p.roads.away_years as i32 + p.roads.clock_bonus as i32
+}
+
+/// The years a service academy keeps its cadets and midshipmen: four, to
+/// graduation and a commission.
+pub const ACADEMY_YEARS: i32 = 4;
+
+/// Whether he is a cadet or midshipman at a service academy today: the
+/// academy he entered (`Roads::cadet`) is still his college. One who left
+/// for another school plays on that school's clock.
+pub fn cadet(p: &Person) -> bool {
+    p.roads.cadet.is_some() && p.roads.cadet.map(usize::from) == p.college
+}
+
+/// Notes a college man at a service academy as its cadet (`cadet`), so
+/// his clock reads the academy's four years. Called where a man joins an
+/// academy's roster (enrollment, a walk-on), at every fall camp and
+/// January count, and on load for a file from before the field.
+pub(crate) fn mark_cadet(p: &mut Person, programs: &[super::program::Program]) {
+    if p.stage == Stage::College
+        && let Some(c) = p.college
+        && super::ncaa::service_academy(&programs[c])
+    {
+        p.roads.cadet = Some(c as u16);
+    }
+}
+
+/// Every man on an academy's roster marked as its cadet (`mark_cadet`):
+/// for a file saved before the field, read when it loads.
+pub(crate) fn mark_cadets(w: &mut super::World) {
+    let programs = &w.programs;
+    for p in w.people.iter_mut() {
+        mark_cadet(p, programs);
+    }
 }
 
 /// His year in school in `season` (1 for a first-year player), not
@@ -370,7 +419,8 @@ pub fn division_of(p: &Person, programs: &[super::program::Program]) -> Division
 /// Whether the 2020 COVID year is the only thing keeping him eligible
 /// after `season`: without it, his seasons or his clock would be done.
 pub fn on_covid_year(p: &Person, division: Division, season: i32) -> bool {
-    if !p.roads.covid || exhausted_after(p, division, season) {
+    // A cadet graduates on his academy's clock: no year comes back to him.
+    if !p.roads.covid || cadet(p) || exhausted_after(p, division, season) {
         return false;
     }
     // Without the COVID year his 2020 season would have counted (if he
@@ -395,7 +445,10 @@ pub fn covid_return_chance(p: &Person) -> f64 {
 /// Whether he is a 2020 senior back for his COVID year in 2021, when the
 /// NCAA left such players out of the scholarship limits for that year.
 pub fn covid_senior(p: &Person, season: i32) -> bool {
-    season == COVID_SEASON + 1 && p.roads.covid && (p.college_seasons + 1 >= 4 || COVID_SEASON >= clock_last(p) - 1)
+    season == COVID_SEASON + 1
+        && p.roads.covid
+        && !cadet(p)
+        && (p.college_seasons + 1 >= 4 || COVID_SEASON >= clock_last(p) - 1)
 }
 
 /// Whether a season's injury took most of it: a major injury, or half the

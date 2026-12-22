@@ -67,3 +67,60 @@ fn the_fit_reads_a_side_against_its_men_and_its_opponents() {
     // Too few teams: no read.
     assert!(side_read::fit(&rows[..5]).is_none());
 }
+
+#[test]
+fn a_room_at_its_mens_level_is_seldom_changed() {
+    use side_read::{ROOM, let_go_at};
+    let p = let_go_at(&ROOM, Some(0.0), 0.0, false, own_hire());
+    assert!((0.04..0.09).contains(&p), "{p}");
+    assert!(let_go_at(&ROOM, Some(1.0), 0.0, false, own_hire()) < p);
+    let under = let_go_at(&ROOM, Some(-2.0), 0.0, false, own_hire());
+    assert!((0.3..0.5).contains(&under), "{under}");
+    // The head coach's heat falls on his coordinators before his rooms.
+    let room = let_go_at(&ROOM, Some(-1.0), 1.0, true, own_hire());
+    let side = side_read::let_go(Some(-1.0), 1.0, true, own_hire());
+    let calm = let_go_at(&ROOM, Some(-1.0), 0.0, false, own_hire());
+    assert!(room > calm && room < side, "{calm} {room} {side}");
+}
+
+#[test]
+fn a_room_reads_its_growth_and_its_sides_play() {
+    use crate::world::coach::{GROUP_COUNT, Group};
+    use crate::world::program::ProgramSeason;
+    let mut s = ProgramSeason {
+        year: 2030,
+        wins: 6,
+        losses: 6,
+        conference_title: false,
+        national_title: false,
+        coach: None,
+        strength: 0.0,
+        totals: Default::default(),
+        conference_won: None,
+        conference: None,
+        division: None,
+        points: [300, 300],
+        share: None,
+        vacated: 0,
+        post: Default::default(),
+        sides: None,
+        rooms: None,
+    };
+    assert_eq!(side_read::room_read(&s, Group::OL), None);
+    // The side alone reads alone; so does the growth alone.
+    s.sides = Some([-1.0, 0.5]);
+    assert_eq!(side_read::room_read(&s, Group::OL), Some(-1.0));
+    assert_eq!(side_read::room_read(&s, Group::DB), Some(0.5));
+    assert_eq!(side_read::room_read(&s, Group::Specialists), None);
+    let mut rooms = [f32::NAN; GROUP_COUNT];
+    rooms[Group::OL as usize] = 2.0;
+    rooms[Group::Specialists as usize] = -1.0;
+    s.rooms = Some(rooms);
+    // Grew two spreads over its age group on a side a spread under: the
+    // growth counts most.
+    let ol = side_read::room_read(&s, Group::OL).unwrap();
+    assert!(ol > 0.9 && ol < 2.0, "{ol}");
+    // A room too small to read falls back on its side.
+    assert_eq!(side_read::room_read(&s, Group::QB), Some(-1.0));
+    assert_eq!(side_read::room_read(&s, Group::Specialists), Some(-1.0));
+}
