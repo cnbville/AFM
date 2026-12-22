@@ -9600,8 +9600,14 @@ fn defend(sim: &mut Sim, i: usize, s: &Snap, qb: usize, pass: &Option<Pass>, tra
         // at the ball came in a yard or more short: wide receivers were
         // contested on 13% of their targets (real 17%) and the gap at the
         // ball ran 1.4 yards wider than the passer read it.
+        // A deep man in zone breaks on a ball thrown anywhere: it comes down
+        // in his area or on its way to it, and nobody is behind him. The
+        // rest break from the 25 yards a man breaks on a thrown ball from.
+        // A deep man used to wait as the rest did, so a half safety 25 yards
+        // and more from a deep ball to the sideline played on in his zone
+        // for its first ticks (the Cover 2 deep lane, 2026-12-22).
         let d = sim.agents[i].pos.dist(to);
-        if d < 25.0 {
+        if d < 25.0 || matches!(job, Job::Zone { deep: true, .. }) {
             let spot = feet_in(to);
             let me = sim.agents[i].pos;
             let gap = me.dist(spot);
@@ -10256,12 +10262,21 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
                     } else {
                         ap.x > s.los - 1.0 && ap.x < spot.x + 9.0
                     };
-                // A deep defender running with a man feels him over his shoulder.
-                // An underneath defender feels a route going behind him (he
-                // reads the release and hears the call) when it is close.
-                // The felt test goes first: both tests are pure, and it often
-                // spares the vision cone's arc cosine.
-                if in_zone && ((deep || a.pos.x > me.x) && a.pos.dist(me) < 10.0 || sim.sees(i, a.pos)) {
+                // A deep defender keeps every route in his area: he reads
+                // the releases from the snap and keeps them in his eyes and
+                // over his shoulder, as a deep man is taught, so a vertical
+                // that gets outside and behind his eyes on the passer is
+                // still his. It used to be his only within 10 yards or in
+                // his eyes, and a half safety lost a go route up the
+                // sideline 12 yards outside him: he sat on his spot and the
+                // ball came down 9.9 yards from anyone, on 6% of Cover 2's
+                // throws 20+ yards in the air and 11% of Tampa 2's (the
+                // Cover 2 deep lane, 2026-12-22). An underneath defender
+                // feels a route going behind him (he reads the release and
+                // hears the call) when it is close. The felt test goes first:
+                // both tests are pure, and it often spares the vision cone's
+                // arc cosine.
+                if in_zone && (deep || (a.pos.x > me.x && a.pos.dist(me) < 10.0) || sim.sees(i, a.pos)) {
                     if n_threats < threat_buf.len() {
                         threat_buf[n_threats] = r;
                         n_threats += 1;
@@ -10299,30 +10314,47 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
                     // of the list they went in put them; kept on the stack
                     // (world speed lane).
                     let mut verts: [Option<V2>; 2] = [None, None];
-                    for p in threats.iter().map(|&k| seen[k]).filter(|p| p.x > s.los + 8.0) {
+                    let mut verts_v = [V2::default(); 2];
+                    for k in threats.iter().copied().filter(|&k| seen[k].x > s.los + 8.0) {
+                        let (p, pv) = (seen[k], seen_v[k]);
                         let first = verts[0];
                         match first {
                             Some(a) if p.x.total_cmp(&a.x).is_le() => {
                                 if verts[1].is_none_or(|b| p.x.total_cmp(&b.x).is_gt()) {
                                     verts[1] = Some(p);
+                                    verts_v[1] = pv;
                                 }
                             }
-                            _ => verts = [Some(p), first],
+                            _ => {
+                                verts = [Some(p), first];
+                                verts_v = [pv, verts_v[0]];
+                            }
                         }
                     }
-                    let ty = if let [Some(a), Some(b)] = verts {
+                    // Where across the field he keeps himself, and how fast
+                    // that spot moves with the routes that set it.
+                    let (ty, ty_v) = if let [Some(a), Some(b)] = verts {
                         // The same sum over the same two, in the same order.
                         let mean = [a, b].iter().map(|p| p.y).sum::<f64>() / 2.0;
-                        0.6 * mean + 0.4 * rp.y
+                        (0.6 * mean + 0.4 * rp.y, 0.3 * (verts_v[0].y + verts_v[1].y) + 0.4 * rv.y)
                     } else {
-                        spot.y + (rp.y - spot.y) * 0.65
+                        (spot.y + (rp.y - spot.y) * 0.65, 0.65 * rv.y)
                     };
-                    target = v2((rp.x + cushion).max(floor_x), ty.clamp(spot.y - width / 2.0, spot.y + width / 2.0));
-                    // He matches the vertical's speed and lets the gap to
-                    // his cushion set how much faster or slower he goes, so
-                    // he never stops on his spot and has to restart.
+                    let (lo, hi) = (spot.y - width / 2.0, spot.y + width / 2.0);
+                    target = v2((rp.x + cushion).max(floor_x), ty.clamp(lo, hi));
+                    // He matches the speed of the spot he keeps, down the
+                    // field and across it, and lets the gap to it set how
+                    // much faster or slower he goes, so he never stops on it
+                    // and has to restart. He used to match only the
+                    // vertical's speed down the field, so against a go route
+                    // drifting to the sideline or a corner route a half
+                    // safety trailed the spot by 2 yards across and was 6
+                    // yards inside the receiver at the throw (a deep third
+                    // 3; the Cover 2 deep lane, 2026-12-22). At the edge of
+                    // his area the spot stops.
                     if rv.x > 3.0 {
-                        carry = v2(rv.x * 0.9, 0.0);
+                        let across = if ty <= lo || ty >= hi { 0.0 } else { ty_v };
+                        carry = v2(rv.x, across).scale(0.9);
                     }
                 } else {
                     target = v2(floor_x.max(me.x), spot.y);

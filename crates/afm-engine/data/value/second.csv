@@ -1,78 +1,73 @@
-# Value model tables (lanes VM1 and VM3, docs/design/value-model.md): FBS engine a0dfa6295d3c29afafafe121356479d5455a8f38, measured 2026-12-21, 1200000 games seed 151 (second tests seed 651); FCS engine a0dfa6295d3c29afafafe121356479d5455a8f38, measured 2026-12-21, 1000000 games seed 151 (second tests seed 651); NFL engine a0dfa6295d3c29afafafe121356479d5455a8f38, measured 2026-12-21, 1000000 games seed 161 (second tests seed 661); HS engine a0dfa6295d3c29afafafe121356479d5455a8f38, measured 2026-12-21, 640000 games seed 151 (second tests seed 651)
+# Value model tables (lanes VM1 and VM3, docs/design/value-model.md): FBS engine 66c78215eb0f05c7ffb05a9fa908423807e8ab77, measured 2026-12-22, 1200000 games seed 151 (second tests seed 651); FCS engine 66c78215eb0f05c7ffb05a9fa908423807e8ab77, measured 2026-12-22, 1000000 games seed 151 (second tests seed 651); NFL engine 66c78215eb0f05c7ffb05a9fa908423807e8ab77, measured 2026-12-22, 1000000 games seed 161 (second tests seed 661); HS engine 66c78215eb0f05c7ffb05a9fa908423807e8ab77, measured 2026-12-22, 640000 games seed 151 (second tests seed 651)
 level,what,side,first,first_noise,second,second_noise,games,holds
-FBS,"QB1 ArmStrength with QB1 DeepAccuracy",offense,0.00116949,0.00007571,0.00141521,0.00022555,12000,yes
-FBS,"QB1 ArmStrength with QB1 Consistency",offense,0.00185312,0.00025232,0.00156635,0.00036024,52000,yes
-FBS,"EDGE2 Flexibility with EDGE2 Height",defense,0.00360872,0.00051444,0.00600654,0.00071479,52000,yes
-FBS,"EDGE1 PowerRush with EDGE1 FinesseRush",defense,-0.00043997,0.00006447,-0.00030629,0.00008641,56000,yes
-FBS,"QB1 ArmStrength with QB1 MediumAccuracy",offense,0.00047589,0.00007561,0.00061559,0.00009425,68000,yes
-FBS,"QB1 Speed with QB1 ArmStrength",offense,-0.00046692,0.00007572,-0.00039549,0.00009261,72000,yes
-FBS,"the receivers' RouteRunning for QB1 ArmStrength",offense,0.00026849,0.00004368,0.00029375,0.00005254,24000,yes
-FBS,"EDGE1 Flexibility with EDGE1 Height",defense,0.00314117,0.00051506,0.00466029,0.00061743,68000,yes
-FBS,"EDGE2 Flexibility with EDGE2 FinesseRush",defense,0.00039195,0.00006443,0.00028931,0.00007764,72000,yes
-FBS,"EDGE1 Flexibility with EDGE1 FinesseRush",defense,0.00038609,0.00006450,0.00011563,0.00007718,72000,no
-FBS,"EDGE2 FinesseRush with EDGE2 LowerBody",defense,-0.00037927,0.00006435,-0.00007917,0.00007476,84000,no
-FBS,"QB1 PocketPresence with QB1 tend:Hold",offense,0.00147067,0.00025272,0.00113871,0.00028781,76000,yes
-FBS,"the linebackers' PowerRush for CB1 Acceleration",defense,0.00021416,0.00003717,0.00001892,0.00004165,24000,no
-FBS,"QB1 PocketPresence with QB1 tend:Scramble",offense,0.00144334,0.00025297,0.00078190,0.00028224,64000,no
-FBS,"QB1 ShortAccuracy with QB1 MediumAccuracy",offense,-0.00041827,0.00007573,-0.00039122,0.00008227,88000,yes
-FBS,"EDGE2 PowerRush with EDGE2 FinesseRush",defense,-0.00035427,0.00006442,-0.00046719,0.00006982,80000,yes
-FBS,"EDGE2 FinesseRush with EDGE2 tend:Upfield",defense,0.00117771,0.00021450,0.00094245,0.00023257,96000,yes
-FBS,"QB1 MediumAccuracy with QB1 Consistency",offense,-0.00135954,0.00025209,-0.00129203,0.00027100,92000,yes
-FBS,"NCB Tackling with NCB LowerBody",defense,0.00034652,0.00006438,0.00023870,0.00006870,92000,yes
-FBS,"QB1 ArmStrength with QB1 PocketPresence",offense,-0.00038272,0.00007568,-0.00038986,0.00007540,104000,yes
-FBS,"DT1 PowerRush with DT1 FinesseRush",defense,-0.00032390,0.00006430,-0.00021958,0.00006467,112000,yes
-FBS,"the receivers' tend:Hold for RB1 BallSecurity",offense,-0.00070508,0.00014584,0.00000000,0.00000000,4000,no
-FBS,"the edges' spread in tend:Upfield",defense,0.00234960,0.00071609,0.00086024,0.00059443,160000,no
-FCS,"QB1 ArmStrength with QB1 DeepAccuracy",offense,0.00125415,0.00008292,0.00105458,0.00022255,12000,yes
-FCS,"QB1 ArmStrength with QB1 MediumAccuracy",offense,0.00064457,0.00008277,0.00053361,0.00012807,36000,yes
-FCS,"QB1 PocketPresence with QB1 tend:Hold",offense,0.00197973,0.00027693,0.00183083,0.00039036,40000,yes
-FCS,"QB1 ArmStrength with QB1 Consistency",offense,0.00193312,0.00027636,0.00157405,0.00038565,44000,yes
-FCS,"EDGE2 Flexibility with EDGE2 Height",defense,0.00340967,0.00056636,0.00567533,0.00067039,60000,yes
-FCS,"QB1 ShortAccuracy with QB1 MediumAccuracy",offense,-0.00046794,0.00008289,-0.00040029,0.00009314,68000,yes
-FCS,"QB1 ArmStrength with QB1 PocketPresence",offense,-0.00046420,0.00008290,-0.00037521,0.00009060,72000,yes
-FCS,"EDGE2 Flexibility with EDGE2 FinesseRush",defense,0.00038740,0.00007090,0.00028625,0.00007539,76000,yes
-FCS,"QB1 ArmStrength with QB1 tend:Gunslinger",offense,0.00149516,0.00027621,0.00072892,0.00029836,68000,no
-FCS,"CB1 Tackling with CB1 LowerBody",defense,0.00038193,0.00007092,0.00005090,0.00007470,72000,no
-FCS,"QB1 Speed with QB1 ArmStrength",offense,-0.00043475,0.00008295,-0.00042060,0.00008516,84000,yes
-FCS,"QB1 PocketPresence with QB1 Decisions",offense,-0.00043198,0.00008311,-0.00045825,0.00008562,80000,yes
-FCS,"EDGE2 PowerRush with EDGE2 FinesseRush",defense,-0.00036350,0.00007099,-0.00041220,0.00007174,76000,yes
-FCS,"QB1 Competitiveness with RG tend:Strip",offense,-0.00141217,0.00027636,0.00000000,0.00000000,4000,no
-FCS,"QB1 tend:Scramble with QB1 tend:Gunslinger",offense,-0.00469116,0.00092302,-0.00204240,0.00091946,76000,no
-FCS,"the safeties' KickTrajectory for DT1 PowerRush",defense,0.00024457,0.00005013,0.00000000,0.00000000,4000,no
-FCS,"the safeties' spread in Tackling",defense,-0.00031732,0.00007092,-0.00008257,0.00006252,112000,no
-NFL,"QB1 ArmStrength with QB1 DeepAccuracy",offense,0.00087396,0.00008455,0.00091474,0.00017371,32000,yes
-NFL,"EDGE1 Flexibility with EDGE1 Height",defense,0.00483020,0.00055722,0.00380656,0.00093243,32000,yes
-NFL,"EDGE2 Flexibility with EDGE2 FinesseRush",defense,0.00059443,0.00007710,0.00019039,0.00011463,56000,no
-NFL,"QB1 PocketPresence with QB1 tend:Hold",offense,0.00197125,0.00026884,0.00240694,0.00038855,52000,yes
-NFL,"EDGE1 FinesseRush with EDGE1 Weight",defense,-0.00047614,0.00006710,-0.00026433,0.00009474,56000,no
-NFL,"EDGE2 Flexibility with EDGE2 Height",defense,0.00391167,0.00055812,0.00457251,0.00076456,48000,yes
-NFL,"the receivers' RouteRunning for QB1 ArmStrength",offense,0.00032624,0.00004838,0.00022206,0.00006209,28000,yes
-NFL,"DT1 PowerRush with DT1 FinesseRush",defense,-0.00045575,0.00006775,-0.00034234,0.00008866,60000,yes
-NFL,"EDGE2 FinesseRush with EDGE2 Weight",defense,-0.00044684,0.00006701,-0.00031047,0.00008935,64000,yes
-NFL,"QB1 DeepAccuracy with QB1 tend:Gunslinger",offense,0.00160887,0.00025501,0.00144102,0.00031427,68000,yes
-NFL,"EDGE1 Flexibility with EDGE1 FinesseRush",defense,0.00048043,0.00007707,0.00060678,0.00009410,80000,yes
-NFL,"EDGE2 PowerRush with EDGE2 FinesseRush",defense,-0.00048841,0.00007996,-0.00018116,0.00009542,88000,no
-NFL,"the receivers' spread in RouteRunning",offense,-0.00026563,0.00004567,-0.00023451,0.00005197,76000,yes
-NFL,"EDGE2 FinesseRush with EDGE2 tend:Upfield",defense,0.00141228,0.00024401,0.00158954,0.00027604,88000,yes
-NFL,"X RouteRunning with TE1 RouteRunning",offense,-0.00044517,0.00007772,-0.00057346,0.00008776,100000,yes
-NFL,"QB1 PocketPresence with QB1 Decisions",offense,-0.00052029,0.00009108,-0.00067681,0.00010275,112000,yes
-NFL,"the line's PassBlocking for QB1 DeepAccuracy",offense,0.00020528,0.00003637,0.00013031,0.00003792,24000,yes
-NFL,"X Catching with X RouteRunning",offense,0.00044035,0.00007837,0.00063213,0.00008712,92000,yes
-NFL,"Z Speed with Z RouteRunning",offense,0.00044213,0.00007963,0.00055294,0.00008840,108000,yes
-NFL,"DT1 FinesseRush with DT1 Weight",defense,-0.00029198,0.00005300,-0.00026026,0.00005801,76000,yes
-NFL,"CB1 ManCoverage with CB2 ManCoverage",defense,0.00042570,0.00007785,0.00037462,0.00008430,120000,yes
-NFL,"Z RouteRunning with Z Release",offense,0.00040364,0.00007700,0.00025625,0.00008069,112000,yes
-NFL,"LG Agility with LG PassBlocking",offense,-0.00038452,0.00007362,-0.00039755,0.00007649,92000,yes
-NFL,"Z Catching with Z RouteRunning",offense,0.00040365,0.00007848,0.00054027,0.00007946,108000,yes
-NFL,"the receivers' Speed for QB1 ArmStrength",offense,0.00024888,0.00004869,0.00015528,0.00004811,48000,yes
-NFL,"the receivers' ContestedCatch for QB1 tend:Gunslinger",offense,0.00070466,0.00014075,0.00036648,0.00013728,32000,no
-NFL,"the corners' spread in ManCoverage",defense,0.00016097,0.00004494,0.00015265,0.00003682,160000,yes
-HS,"QB1 ArmStrength with QB1 DeepAccuracy",offense,0.00100927,0.00008883,0.00106771,0.00019038,12000,yes
-HS,"MIKE Tackling with MIKE LowerBody",defense,0.00053555,0.00007225,0.00057982,0.00010305,28000,yes
-HS,"WILL Tackling with WILL LowerBody",defense,0.00046223,0.00007214,0.00042912,0.00008886,40000,yes
-HS,"QB1 Speed with QB1 ArmStrength",offense,-0.00054762,0.00008884,-0.00048194,0.00010721,40000,yes
-HS,"QB1 ArmStrength with QB1 MediumAccuracy",offense,0.00052205,0.00008873,0.00052824,0.00010168,44000,yes
-HS,"QB1 ArmStrength with QB1 Consistency",offense,0.00163586,0.00029564,0.00162949,0.00031393,52000,yes
-HS,"TE1 link:LowCenter with LG link:GetOff",offense,-1.29825431,0.23728916,-0.36140000,0.23452385,20000,no
-HS,"FB tool:LateHands with X Tackling",offense,0.02535207,0.00503112,0.00000000,0.00000000,4000,no
-HS,"the receivers' tend:Bounce for RT Pursuit",offense,-0.00084561,0.00017185,0.00000000,0.00000000,4000,no
+FBS,"QB1 ArmStrength with QB1 DeepAccuracy",offense,0.00103108,0.00007554,0.00111063,0.00019142,16000,yes
+FBS,"EDGE2 Flexibility with EDGE2 Height",defense,0.00420248,0.00051286,0.00615150,0.00081468,40000,yes
+FBS,"QB1 PocketPresence with QB1 tend:Hold",offense,0.00189805,0.00025215,0.00192292,0.00037351,44000,yes
+FBS,"EDGE1 PowerRush with EDGE1 FinesseRush",defense,-0.00043830,0.00006427,-0.00023437,0.00008486,56000,no
+FBS,"QB1 PocketPresence with QB1 Decisions",offense,-0.00049288,0.00007574,-0.00033559,0.00009557,64000,yes
+FBS,"QB1 ArmStrength with QB1 tend:Gunslinger",offense,0.00160121,0.00025170,0.00135378,0.00031194,64000,yes
+FBS,"the receivers' RouteRunning for QB1 ArmStrength",offense,0.00026669,0.00004358,0.00024997,0.00005286,24000,yes
+FBS,"EDGE2 Flexibility with EDGE2 FinesseRush",defense,0.00039048,0.00006423,0.00012222,0.00007719,72000,no
+FBS,"QB1 ArmStrength with QB1 Consistency",offense,0.00150410,0.00025175,0.00108761,0.00029432,76000,yes
+FBS,"QB1 ShortAccuracy with QB1 MediumAccuracy",offense,-0.00045011,0.00007555,-0.00044260,0.00008995,72000,yes
+FBS,"EDGE1 Flexibility with EDGE1 FinesseRush",defense,0.00037000,0.00006430,0.00014409,0.00007253,80000,no
+FBS,"QB1 ArmStrength with QB1 PocketPresence",offense,-0.00042010,0.00007551,-0.00025932,0.00008390,84000,yes
+FBS,"EDGE2 FinesseRush with EDGE2 tend:Upfield",defense,0.00116136,0.00021384,0.00120312,0.00023118,96000,yes
+FBS,"QB1 PocketPresence with QB1 tend:Scramble",offense,0.00135959,0.00025240,0.00095748,0.00027102,68000,yes
+FBS,"EDGE1 Flexibility with EDGE1 Height",defense,0.00274061,0.00051348,0.00475023,0.00054146,88000,yes
+FBS,"QB1 ArmStrength with QB1 MediumAccuracy",offense,0.00039824,0.00007544,0.00047518,0.00007860,96000,yes
+FBS,"DT1 PowerRush with DT1 FinesseRush",defense,-0.00033674,0.00006411,-0.00016868,0.00006640,104000,no
+FBS,"QB1 ArmStrength with Z RouteRunning",offense,0.00038865,0.00007549,0.00021127,0.00007624,104000,no
+FBS,"EDGE2 PowerRush with EDGE2 FinesseRush",defense,-0.00032752,0.00006423,-0.00024283,0.00006440,92000,yes
+FBS,"QB1 ArmStrength with Z Catching",offense,0.00038475,0.00007560,0.00006885,0.00007562,104000,no
+FBS,"the tackles' spread in Concentration",defense,-0.00024055,0.00006421,-0.00000375,0.00000375,4000,no
+FBS,"the receivers' spread in tend:Bounce",offense,0.00163734,0.00048520,-0.00001042,0.00001041,4000,no
+FBS,"the corners' spread in ManCoverage",defense,0.00011944,0.00003706,0.00006813,0.00002722,160000,no
+FCS,"QB1 ArmStrength with QB1 DeepAccuracy",offense,0.00092806,0.00008266,0.00076912,0.00017244,20000,yes
+FCS,"QB1 ArmStrength with QB1 MediumAccuracy",offense,0.00077242,0.00008251,0.00072813,0.00014560,28000,yes
+FCS,"QB1 PocketPresence with QB1 tend:Hold",offense,0.00204271,0.00027606,0.00100604,0.00039566,40000,no
+FCS,"EDGE2 Flexibility with EDGE2 Height",defense,0.00354126,0.00056367,0.00397786,0.00068856,56000,yes
+FCS,"QB1 ArmStrength with QB1 Consistency",offense,0.00165829,0.00027549,0.00099778,0.00033043,60000,yes
+FCS,"QB1 ArmStrength with QB1 PocketPresence",offense,-0.00049307,0.00008264,-0.00018029,0.00009780,60000,no
+FCS,"QB1 MediumAccuracy with QB1 Consistency",offense,-0.00157788,0.00027515,-0.00132365,0.00030922,68000,yes
+FCS,"EDGE1 Flexibility with EDGE1 Height",defense,0.00305215,0.00056432,0.00379333,0.00059838,72000,yes
+FCS,"QB1 PocketPresence with QB1 Decisions",offense,-0.00043071,0.00008285,-0.00011266,0.00008514,80000,no
+FCS,"TE1 flaw:CatchesPunch with C BallSecurity",offense,0.02429284,0.00468800,0.00000000,0.00000000,4000,no
+FCS,"RG Acceleration with RG RunBlocking",offense,-0.00042712,0.00008288,-0.00029223,0.00008409,84000,yes
+FCS,"the receivers' RouteRunning for QB1 ArmStrength",offense,0.00023259,0.00004769,0.00011083,0.00004613,32000,no
+FCS,"the safeties' spread in Tackling",defense,-0.00030855,0.00007058,-0.00004972,0.00006115,116000,no
+FCS,"the corners' spread in Balance",defense,-0.00015225,0.00004072,-0.00002551,0.00003032,120000,no
+NFL,"EDGE2 Flexibility with EDGE2 Height",defense,0.00531127,0.00055559,0.00314041,0.00101350,28000,yes
+NFL,"QB1 ArmStrength with QB1 DeepAccuracy",offense,0.00070898,0.00008432,0.00101758,0.00014032,48000,yes
+NFL,"EDGE1 Flexibility with EDGE1 FinesseRush",defense,0.00059254,0.00007672,0.00010706,0.00011775,52000,no
+NFL,"X Catching with X RouteRunning",offense,0.00060337,0.00007817,0.00090325,0.00011929,48000,yes
+NFL,"EDGE2 Flexibility with EDGE2 FinesseRush",defense,0.00057275,0.00007675,0.00032971,0.00011095,60000,no
+NFL,"EDGE1 Flexibility with EDGE1 Height",defense,0.00403990,0.00055469,0.00312362,0.00078820,44000,yes
+NFL,"QB1 PocketPresence with QB1 tend:Hold",offense,0.00181494,0.00026814,0.00174483,0.00036051,60000,yes
+NFL,"QB1 ArmStrength with QB1 PocketPresence",offense,-0.00056354,0.00008884,-0.00047964,0.00011180,88000,yes
+NFL,"QB1 DeepAccuracy with QB1 tend:Gunslinger",offense,0.00160891,0.00025434,0.00236609,0.00032033,64000,yes
+NFL,"EDGE1 FinesseRush with EDGE1 Weight",defense,-0.00041246,0.00006680,-0.00020633,0.00008075,76000,no
+NFL,"the receivers' spread in RouteRunning",offense,-0.00027590,0.00004555,-0.00023385,0.00005389,72000,yes
+NFL,"QB1 PocketPresence with QB1 Decisions",offense,-0.00054651,0.00009084,-0.00055020,0.00010924,96000,yes
+NFL,"EDGE2 FinesseRush with EDGE2 LowerBody",defense,-0.00041179,0.00007317,-0.00004128,0.00008195,96000,no
+NFL,"QB1 PlayRecognition with QB1 Decisions",offense,0.00048740,0.00008874,-0.00002166,0.00009731,116000,no
+NFL,"EDGE2 FinesseRush with EDGE2 tend:Upfield",defense,0.00132636,0.00024290,0.00124766,0.00026325,96000,yes
+NFL,"EDGE1 FinesseRush with EDGE1 LowerBody",defense,-0.00039911,0.00007322,-0.00010111,0.00007968,100000,no
+NFL,"QB1 PocketPresence with QB1 tend:Scramble",offense,0.00142846,0.00026803,0.00085670,0.00028552,76000,yes
+NFL,"EDGE2 PowerRush with EDGE2 FinesseRush",defense,-0.00042379,0.00007960,-0.00027073,0.00008391,112000,yes
+NFL,"DT2 Agility with DT2 FinesseRush",defense,0.00034970,0.00006579,0.00028493,0.00006827,76000,yes
+NFL,"FS ZoneCoverage with FS Anticipation",defense,0.00038256,0.00007345,0.00030352,0.00007599,112000,yes
+NFL,"MIKE flaw:Overruns with SS LegDrive",defense,0.01326561,0.00255032,0.00047500,0.00076919,4000,no
+NFL,"the linebackers' BlockShedding for NCB Touch",defense,0.00019763,0.00003803,0.00000000,0.00000000,4000,no
+NFL,"X RouteRunning with SLOT RouteRunning",offense,-0.00040660,0.00007882,-0.00040219,0.00008017,128000,yes
+NFL,"the receivers' RouteRunning for QB1 DeepAccuracy",offense,0.00023364,0.00004593,0.00016600,0.00004544,44000,yes
+NFL,"the line's tend:Gunslinger for SLOT ShotgunSnap",offense,-0.00054893,0.00010802,0.00000000,0.00000000,4000,no
+NFL,"DT2 PowerRush with DT2 FinesseRush",defense,-0.00034124,0.00006735,-0.00041997,0.00006700,104000,yes
+NFL,"EDGE2 FootballIq with EDGE2 link:LowCenter",defense,-0.01715489,0.00340083,-0.00022500,0.00183353,4000,no
+NFL,"X RouteRunning with X Release",offense,0.00038518,0.00007663,0.00029507,0.00007690,124000,yes
+NFL,"SAM Stamina with CB2 Acceleration",defense,-0.00034827,0.00006965,0.00004444,0.00006587,32000,no
+NFL,"the line's spread in PassBlocking",offense,0.00008330,0.00002597,0.00000745,0.00001645,84000,no
+HS,"MIKE Tackling with MIKE LowerBody",defense,0.00064919,0.00007291,0.00049550,0.00012196,20000,yes
+HS,"WILL Tackling with WILL LowerBody",defense,0.00056911,0.00007279,0.00055536,0.00010738,28000,yes
+HS,"QB1 ArmStrength with QB1 DeepAccuracy",offense,0.00054370,0.00008892,0.00050738,0.00010422,40000,yes
+HS,"X Traffic with LT ShotgunSnap",offense,-0.00044826,0.00008939,0.00000000,0.00000000,4000,no
