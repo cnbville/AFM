@@ -460,7 +460,7 @@ function sbSpotPanel(x, s, k) {
     const ready = i === 0 ? "Starter" : m.ready;
     const drag = s.controls ? ` data-drag="1" data-pid="${m.id}" data-pos="${esc(m.pos)}" data-name="${esc(m.name)}" title="Drag ${esc(m.name)} onto a spot"` : "";
     const cfOn = sbClass();
-    return `<div class="sb-dr ${i === 0 ? "first" : ""} ${s.controls ? "" : "sb-lock"} ${cfOn !== "ALL" ? (m.grp === cfOn ? "sb-cf-hit" : "sb-cf-dim") : ""}"${cellAt(i)}${drag}><span class="sb-di">${i + 1}</span><span class="sb-dn">${playerLink(m.id, m.name, "Development")}${sbStar(m)}${pmvMark(m.id)}${hurt}<small>${clsOf(m)} · <span class="${/Needs|Out|Redshirt/.test(ready) ? "sb-warn" : ""}">${esc(ready)}</span>${m.pos !== s.pos ? ` · plays ${esc(m.pos)}` : ""}</small></span>${range(m.read, null, { p: m.id, k: "ovr" })}${up}</div>`;
+    return `<div class="sb-dr ${i === 0 ? "first" : ""} ${s.controls ? "" : "sb-lock"} ${cfOn !== "ALL" ? (m.grp === cfOn ? "sb-cf-hit" : "sb-cf-dim") : ""}"${cellAt(i)}${drag}><span class="sb-di">${i + 1}</span><span class="sb-dn">${playerLink(m.id, m.name, "Development")}${sbStar(m)}${hurt}<small>${pmvMark(m.id)} ${clsOf(m)} · <span class="${/Needs|Out|Redshirt/.test(ready) ? "sb-warn" : ""}">${esc(ready)}</span>${m.pos !== s.pos ? ` · plays ${esc(m.pos)}` : ""}</small></span>${range(m.read, null, { p: m.id, k: "ovr" })}${up}</div>`;
   }).join("");
   const coach = d && d.coach ? `<div class="sb-coach"><span class="sb-ci">${esc(String(d.coach.name || "?").split(" ").map((w) => w[0]).slice(0, 2).join(""))}</span><div><div class="sb-cn">${d.coach.you ? "You" : coachLink(d.coach.id, d.coach.name || "")}, ${esc(d.coach.title)}</div><p>${esc(d.note)}</p></div></div>` : "";
   return `<span class="sb-bignum" aria-hidden="true">${p.num != null ? p.num : ""}</span>
@@ -664,7 +664,7 @@ function sbRosterRow(r, on, hits) {
   const m = r.money || {};
   return `<div class="sb-rr ${on ? "on" : ""}" data-act="sbrow" data-id="${r.id}" role="row">
     <span class="sb-num">${r.num != null ? r.num : ""}</span>
-    <span class="sb-who">${playerLink(r.id, r.name)}${pmvMark(r.id)}${hurt}<small>${hits || ""}${esc(r.pos)} · ${esc(r.ht)}, ${r.wt} · ${esc(r.home)}</small></span>
+    <span class="sb-who">${playerLink(r.id, r.name)}${hurt}<small>${pmvMark(r.id)} ${hits || ""}${esc(r.pos)} · ${esc(r.ht)}, ${r.wt} · ${esc(r.home)}</small></span>
     <span class="sb-yr">${sbPips(r.years)}</span>
     <span class="sb-rd"><b>${r.ovr ? sbMid(r.ovr) : "–"}</b>${range(r.ovr, null, { p: r.id, k: "ovr" })}</span>
     <span>${sbSpark(r.last6 || [])}</span>
