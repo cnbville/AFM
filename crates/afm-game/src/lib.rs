@@ -13,6 +13,7 @@ pub mod cards;
 pub mod career_save;
 pub mod colors;
 pub mod counts;
+pub mod dated;
 pub mod depth_plan;
 pub mod files;
 pub mod forecast;

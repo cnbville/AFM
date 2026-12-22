@@ -112,10 +112,10 @@ fn carousel(w: &mut World, d: Date, teams: &[TeamKey]) {
     for (t, old, now) in changes {
         if old[0] != now[0] {
             if old[0] != 0 {
-                head_left(w, t, old[0] as usize - 1, d);
+                head_left(w, t, old[0] as usize - 1, d, now[0] != 0);
             }
             if now[0] != 0 {
-                head_hired(w, t, now[0] as usize - 1);
+                head_hired(w, t, now[0] as usize - 1, old[0] != 0);
             }
         }
         for k in 1..3 {
@@ -136,7 +136,7 @@ fn carousel(w: &mut World, d: Date, teams: &[TeamKey]) {
 /// `decided::staff`): only a team the carousel already watches, so the
 /// first look of a new game still only records.
 pub(crate) fn look(w: &mut World, t: TeamKey) {
-    if !w.storylines.watch.heads.contains_key(&tcode(t)) {
+    if w.storylines.watch.held || !w.storylines.watch.heads.contains_key(&tcode(t)) {
         return;
     }
     let d = w.today;
@@ -148,7 +148,9 @@ fn last_stint(w: &World, c: usize, t: TeamKey) -> Option<crate::world::coach::St
     w.coaches[c].history.last().filter(|s| team_of_employer(s.employer) == t).cloned()
 }
 
-fn head_left(w: &mut World, t: TeamKey, c: usize, d: Date) {
+/// `filled`: his job went to the next man the same day (yours, when you take
+/// it), so no search opens.
+fn head_left(w: &mut World, t: TeamKey, c: usize, d: Date, filled: bool) {
     let year = w.year;
     let stint = last_stint(w, c, t);
     let why = stint.as_ref().map_or("", |s| s.ended);
@@ -190,6 +192,11 @@ fn head_left(w: &mut World, t: TeamKey, c: usize, d: Date) {
     if !on(w, t) {
         return;
     }
+    // Nobody searched: the news says who is out, and `head_hired` who is in.
+    if filled {
+        moved_news(w, t, c, format!("{} is out as {}'s head coach.", cname(w, c), tname(w, t)));
+        return;
+    }
     let due = search_due(w, t, d);
     let s = team_spot(w, K::CoachingSearch, t, s_season(t, year)).due(due).public();
     tell(w, s);
@@ -216,11 +223,40 @@ fn search_due(w: &World, t: TeamKey, d: Date) -> Date {
     }
 }
 
-fn head_hired(w: &mut World, t: TeamKey, c: usize) {
+/// A line on the wire about a head coach's move no story told.
+fn moved_news(w: &mut World, t: TeamKey, c: usize, text: String) {
+    use crate::calendar::{Event, Kind, Loudness};
+    let level = match t {
+        TeamKey::College(_) => Level::College,
+        TeamKey::Nfl(_) => Level::Nfl,
+        TeamKey::Hs(_) => Level::HighSchool,
+        TeamKey::Other(_) => Level::Other,
+    };
+    let team = crate::world::stories::short_name(w, t);
+    let e = Event::new(w.today, level, Kind::News, Loudness::Medium, crate::text::upper_first(&text))
+        .coach_link(c, &cname(w, c));
+    let e = match t {
+        TeamKey::College(p) => e.school_link(p as usize, &team).program(p as usize),
+        TeamKey::Nfl(n) => e.club_link(n as usize, &team).team(n as usize),
+        TeamKey::Hs(h) => e.hs_link(h as usize, &team),
+        TeamKey::Other(_) => e,
+    };
+    w.calendar.post(e);
+}
+
+/// `same_day`: he took the job the day the last man left it.
+fn head_hired(w: &mut World, t: TeamKey, c: usize, same_day: bool) {
     let year = w.year;
     let prev = w.coaches[c].history.last().cloned();
     let here_before = prev.as_ref().is_some_and(|s| team_of_employer(s.employer) == t && s.to >= year - 1);
-    let text = format!("{} names {} its head coach.", tname(w, t), cname(w, c));
+    let text = if crate::world::staff::interim::is_interim(w, c) {
+        format!("{} names {} interim head coach for the season.", tname(w, t), cname(w, c))
+    } else {
+        format!("{} names {} its head coach.", tname(w, t), cname(w, c))
+    };
+    if same_day && on(w, t) {
+        moved_news(w, t, c, text.clone());
+    }
     for id in about(w, K::CoachingSearch, t) {
         close(w, id, if here_before { "promoted" } else { "hired" }, Some(text.clone()));
     }

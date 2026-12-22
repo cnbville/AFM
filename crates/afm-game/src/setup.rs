@@ -610,9 +610,14 @@ pub(crate) fn hs_expectation(prestige: f64, titles: u32) -> &'static str {
 pub fn jobs(w: &World, level: &str) -> Value {
     use crate::views::{job_record, prestige_words, season_record, team_line};
     let d = &w.dates;
+    let shown = w.season_shown(match level {
+        "nfl" => afm_engine::calendar::Level::Nfl,
+        "hs" => afm_engine::calendar::Level::HighSchool,
+        _ => afm_engine::calendar::Level::College,
+    });
     let coach = |c: Option<usize>| {
         c.and_then(|c| w.coaches.get(c).map(|co| (c, co))).map(|(c, co)| {
-            let years = co.job.map_or(0, |j| (w.year - j.since).max(0));
+            let years = co.job.map_or(0, |j| j.seasons_coached(shown));
             json!({ "name": co.name, "age": co.age_on(w.today), "record": job_record(w, c), "seasons": years, "id": c })
         })
     };
