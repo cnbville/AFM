@@ -23,7 +23,7 @@ Ground's mechanics are national. Any man can work any of the 208 areas, and a fl
 | Your clinic | Coaches within 400 miles. | `ground/scenes/coaches.rs`, `CLINIC_MILES` |
 | The state convention | Your state's coaches only. | `ground/scenes/coaches.rs` |
 | Spring game suite | Coaches within 400 miles. | `ground/scenes/campus.rs` |
-| Your camp | Board recruits within 400 miles. | `times::your_camp` |
+| Your camp | Board recruits within 400 miles (before NR9, built 2026-12-22: anyone may sign up). | `scouting/camp.rs` |
 | Regional showcases | Rated kids, kids with offers or a fast track time. An unrated raw kid can't get in. | `times.rs`, `regional` |
 | Find recruits | Projection fields read "Not seen" without a file. No public sign of growth. | `lane_find/fields.rs`, `value` |
 | Assignments to a state or a group | Ranked by 2 × stars + 3 × footprint. | `scouting/dept.rs`, `recruits_where` |
@@ -113,6 +113,7 @@ Each stage of the loop has its own national channels:
 - **Real:** a big program's camp draws kids from 30 states; families pay to fly in.
 - **In the game:** your camp's draw reads your name, the kid's family money and his distance, open to any kid who signs up, not only your board within 400 miles (`times::your_camp`). Each camper is measured and timed that day.
 - **Example:** "June 14: 1,140 campers from 23 states. A 6-5 junior from Indiana with no offers ran a 4.6."
+- **Built 2026-12-22** (thread "Make your camp draw by your name"; `world/scouting/camp.rs`; how it works: `docs/reference/how-it-works/scouting.md`, "Your June camp by your name"). Any high school kid of the next three classes may sign up. He spreads the June camps the world already gives him (his name, offers, stars and family money) over every FBS and FCS school's camp and yours: each school's name (0.6 the program's prestige, 0.4 the head coach's own, as your clinic's in NR8), how near it is, further out for the bigger name, and the trip, a day's drive free, a flight only for families with money. A school that wants him (your board, their offer) weighs six times as much. He comes to one of your two Saturdays, and never when he is at another school's camp that day. Every camper is measured and timed and has a look by his position coach; each position coach stops for his best two walk-ups by his own eye, eight a camp at most, and only those become leads. One letter that evening says how many came, from how many states, and who they stopped for. At a big camp your own hours cover part of it: 150 kids at the stations, 60 at the pit, 24 in your group. NUMBERS2 Your seat only; the AI gets it with NR15. Sizes proposed, not confirmed.
 
 ### NR10: satellite camps
 

@@ -256,45 +256,13 @@ pub(crate) fn file_side(w: &mut World, id: u32, who: u32, date: Date) -> bool {
 /// program's (day one reads it, with the AI's worked ties, `standing::base`),
 /// so living it again counted it twice and filed every level it lifted as
 /// a letter dated the old day (minor bug 425).
-fn file(w: &mut World, id: u32, who: u32, kind: Kind, date: Date) -> bool {
+pub(crate) fn file(w: &mut World, id: u32, who: u32, kind: Kind, date: Date) -> bool {
     let v = w.scouting.dept.looks.entry(id).or_default();
     if v.iter().any(|l| l.who == who && l.kind == kind && l.date == date) {
         return false;
     }
     v.push(SeatLook { who, kind, date });
     true
-}
-
-/// Who comes to your one-day camp on a camp day (people indexes): the
-/// board's high school recruits within a day's drive whose families can
-/// pay (minor bug 22: a family with no money comes at 0.3 the rate), and
-/// every kid you invited to fill his blanks (Ground lane G4). Keyed, so
-/// the camp's scene in the morning (lane G5) sees the same campers the
-/// day's looks get that night.
-pub(crate) fn campers(w: &World, prog: usize, d: Date) -> Vec<usize> {
-    let mut board = watch(w, prog);
-    let home = w.programs[prog].state;
-    let invited: Vec<u32> = w.scouting.dept.asks.iter().filter(|a| a.1 == Kind::Camp).map(|a| a.0).collect();
-    for &id in &invited {
-        if let Some(i) = super::place(w, id)
-            && !board.contains(&i)
-        {
-            board.push(i);
-        }
-    }
-    board
-        .into_iter()
-        .filter(|&i| {
-            let q = &w.people[i];
-            if q.stage != Stage::HighSchool {
-                return false;
-            }
-            let near = crate::world::geo::miles(home, q.home_state) <= 400.0;
-            let can = 0.45 * (0.3 + 0.7 * q.bg.money);
-            invited.contains(&q.player.id)
-                || (near && readers::chance(Staff::Program(prog), 0xCA4B ^ d.0 as u64, q.player.id, can))
-        })
-        .collect()
 }
 
 /// Your college program's board: the recruits it looks at (topic 15): the
@@ -916,23 +884,10 @@ fn college_day(w: &mut World, prog: usize, d: Date) {
     // (`ground::week::road`), in place of the built pace of 14 every
     // spring Thursday and the fall's Thursdays and Fridays.
     crate::world::ground::week::road::day(w, prog, d);
-    // Camps: your one-day camps in June (laser times, a day of coaching),
-    // for the board's recruits within a day's drive whose families can pay
-    // (minor bug 22: as the world's camps, `times::camps_wanted`, a family
-    // with no money comes at 0.3 the rate). The times are stored that day
-    // (minor bug 23).
-    if d == Date::nth_weekday(season, 6, Weekday::Sat, 2) || d == Date::nth_weekday(season, 6, Weekday::Sat, 3) {
-        let hc = w.programs[prog].head_coach;
-        for i in campers(w, prog, d) {
-            let q = &w.people[i];
-            let who = evaluator_for(w, prog, i).or(hc).map_or(PERSONNEL, |c| COACH + c as u32);
-            let (id, kicker) = (q.player.id, q.player.position.is_specialist());
-            if !kicker {
-                crate::world::times::your_camp(w, i, prog, d);
-            }
-            add(w, id, who, Kind::Camp, d);
-            w.scouting.dept.asks.retain(|a| a.0 != id || a.1 != Kind::Camp);
-        }
+    // Your one-day camps in June: anyone may sign up, drawn by your name,
+    // his family's money and his distance (`camp`, national recruiting NR9).
+    if super::camp::days(season).contains(&d) {
+        super::camp::day(w, prog, d);
     }
     // Visits the recruits took with you become looks (junior days,
     // officials, unofficials, your home visits): the family, the kid on

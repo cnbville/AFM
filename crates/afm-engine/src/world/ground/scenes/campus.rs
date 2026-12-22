@@ -16,7 +16,7 @@ use crate::world::ground::people::{self, Who};
 use crate::world::ground::standing::{self, Contact};
 use crate::world::ground::week::Slot;
 use crate::world::ground::{leads, week};
-use crate::world::scouting::dept;
+use crate::world::scouting::{camp, dept};
 use crate::world::{Stage, Visit, World};
 
 /// Families you can sit with in a day (an hour you split: the spring game's
@@ -511,7 +511,7 @@ const PIT: u32 = 4;
 
 pub(super) fn setup_camp(w: &mut World, prog: usize, s: &mut Scene) -> bool {
     let d = s.date;
-    let kids = dept::campers(w, prog, d);
+    let kids = camp::campers(w, prog, d);
     if kids.is_empty() {
         return false;
     }
@@ -530,14 +530,14 @@ pub(super) fn open_camp(w: &mut World, prog: usize, s: &mut Scene) {
     }
     let (coach, n) = brought(w, &st).unwrap_or((None, 0));
     s.narrate(format!(
-        "Your camp. {} campers on the board's list, the lasers at the 40, your coaches at the stations.{}",
-        st.ids.len(),
+        "Your camp. {} campers {}, the lasers at the 40, your coaches at the stations.{}",
+        camp::count(st.ids.len()),
+        camp::from_words(w, prog, &st.ids),
         coach.map_or(String::new(), |c| format!(
             " {} brought {n} of his kids and is watching how you treat them.",
             people::name(w, c)
         ))
     ));
-    let _ = prog;
     camp_picks(w, s, &st);
 }
 
@@ -654,7 +654,7 @@ pub(super) fn answer_camp(w: &mut World, prog: usize, s: &mut Scene, code: u32) 
             st.stops.push((format!("offer{id}"), line));
         }
         _ => {
-            camp_finish(w, s, &mut st);
+            camp_finish(w, prog, s, &mut st);
             put_state(s, &st);
             return;
         }
@@ -669,7 +669,8 @@ pub(super) fn answer_camp(w: &mut World, prog: usize, s: &mut Scene, code: u32) 
 /// you found yourself.
 fn stations(w: &mut World, prog: usize, s: &Scene, st: &mut State, me: Option<usize>, eye: f64, tired: f64) -> String {
     let mut cand: Vec<(f64, usize)> = Vec::new();
-    for &id in &st.ids {
+    // At a big camp you see a part of the fields in your hour (NR9).
+    for id in camp::in_sight(w, &st.ids, camp::STATIONS_SEEN, 0xCA5E, false) {
         let Some(i) = folk::person(w, id) else { continue };
         if w.people[i].cal.offers.contains(&prog) || w.people[i].stars >= 4 {
             continue;
@@ -700,7 +701,8 @@ fn stations(w: &mut World, prog: usize, s: &Scene, st: &mut State, me: Option<us
 /// yours has becomes a lead you found yourself.
 fn pit(w: &mut World, prog: usize, s: &Scene, st: &mut State, me: Option<usize>, eye: f64, tired: f64) -> String {
     let mut cand: Vec<(f64, usize)> = Vec::new();
-    for &id in &st.ids {
+    // A period's reps at a big camp: the kids you work first (NR9).
+    for id in camp::in_sight(w, &st.ids, camp::PIT_SEEN, 0x1A1A, true) {
         let Some(i) = folk::person(w, id) else { continue };
         if w.people[i].cal.offers.contains(&prog) {
             continue;
@@ -733,12 +735,8 @@ fn pit(w: &mut World, prog: usize, s: &Scene, st: &mut State, me: Option<usize>,
 fn group_reads(w: &mut World, s: &Scene, st: &mut State, me: Option<usize>, eye: f64, tired: f64) -> Option<String> {
     let c = w.scouting.film.there.camp.as_ref()?;
     let g = crate::world::coach::Group::ALL.get(c.group? as usize).copied()?;
-    let mut kids: Vec<usize> = c
-        .campers
-        .iter()
-        .filter_map(|&id| folk::person(w, id))
-        .filter(|&i| crate::world::coach::Group::of(w.people[i].player.position) == g)
-        .collect();
+    let mut kids: Vec<usize> =
+        camp::your_group(w, &c.campers, g).into_iter().filter_map(|id| folk::person(w, id)).collect();
     kids.sort_unstable();
     let by = eye::Looker { man: me.map(|c| c as u32), yours: true, eye, tired };
     let seen = eye::scan(w, s, eye::Place::Group, &kids, by, Some("coaching his group at your camp"), 0x6C0A, 3);
@@ -753,13 +751,13 @@ fn group_reads(w: &mut World, s: &Scene, st: &mut State, me: Option<usize>, eye:
     (!seen.is_empty()).then(|| seen.iter().map(|x| x.1.clone()).collect::<Vec<_>>().join(" "))
 }
 
-fn camp_finish(w: &mut World, s: &mut Scene, st: &mut State) {
+fn camp_finish(w: &mut World, prog: usize, s: &mut Scene, st: &mut State) {
     if w.scouting.film.there.camp.as_ref().is_some_and(|c| c.date == w.today) {
         let _ = crate::world::scouting::film::there::camp_close(w);
     }
     let offered = st.stops.iter().filter(|x| x.0.starts_with("offer") && x.1.starts_with("Offered")).count();
     let new = st.leads.len();
-    let mut line = format!("Your camp: {} campers", st.ids.len());
+    let mut line = format!("Your camp: {} campers {}", camp::count(st.ids.len()), camp::from_words(w, prog, &st.ids));
     if new > 0 {
         line.push_str(&format!(", {new} {} you found yourself", if new == 1 { "name" } else { "names" }));
     }
@@ -774,12 +772,16 @@ fn camp_finish(w: &mut World, s: &mut Scene, st: &mut State) {
     s.end();
 }
 
-pub(super) fn hand_camp(w: &mut World, _prog: usize, s: &mut Scene) {
+pub(super) fn hand_camp(w: &mut World, prog: usize, s: &mut Scene) {
     let st = state(s);
     if w.scouting.film.there.camp.as_ref().is_some_and(|c| c.date == w.today) {
         let _ = crate::world::scouting::film::there::camp_close(w);
     }
-    s.outcome = vec![format!("Your camp: {} campers; your staff ran the stations.", st.ids.len())];
+    s.outcome = vec![format!(
+        "Your camp: {} campers {}; your staff ran the stations.",
+        camp::count(st.ids.len()),
+        camp::from_words(w, prog, &st.ids)
+    )];
 }
 
 // --- The announcement ---------------------------------------------------------------------------

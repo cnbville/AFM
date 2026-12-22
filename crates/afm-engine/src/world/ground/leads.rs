@@ -677,7 +677,7 @@ pub(crate) fn list_words(
 
 /// The man of yours who works a kid: the area man for his state, else his
 /// position coach.
-pub(super) fn man_for(w: &World, prog: usize, i: usize) -> Option<u32> {
+pub(crate) fn man_for(w: &World, prog: usize, i: usize) -> Option<u32> {
     crate::world::scouting::dept::recruiter_for(w, prog, i)
         .or_else(|| crate::world::scouting::dept::evaluator_for(w, prog, i))
         .map(|c| c as u32)
