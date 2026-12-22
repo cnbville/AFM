@@ -7,7 +7,8 @@ name: Infractions check
 # hours on one machine; a thread's container restarts too often to hold it.
 # It runs by hand (Actions, Infractions check, Run workflow), or on a push to
 # any branch but main that changes .github/infractions-check/run.txt (one
-# line: scale, years of history and seed, split by spaces). The read is in
+# line: scale, years of history and seed, split by spaces) so that it
+# differs from main's. The read is in
 # the run's summary and log; the rows (acts, leads, cases) in its artifact.
 on:
   workflow_dispatch:
@@ -25,7 +26,30 @@ on:
     branches-ignore: [main]
     paths: [".github/infractions-check/run.txt"]
 jobs:
+  # A push runs the world only when the branch's own run.txt differs from
+  # main's: merging main into a branch brings main's run.txt commit into
+  # the push too, and each such merge started a 3 to 4 hour world.
+  gate:
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.diff.outputs.go }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: diff
+        run: |
+          if [ "${{ github.event_name }}" != "push" ]; then
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          elif git diff --quiet origin/main -- .github/infractions-check/run.txt; then
+            echo "run.txt is main's: no world"
+            echo "go=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=true" >> "$GITHUB_OUTPUT"
+          fi
   world:
+    needs: gate
+    if: needs.gate.outputs.go == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:

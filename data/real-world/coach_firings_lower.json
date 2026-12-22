@@ -1,0 +1,562 @@
+{
+ "source": "Wikipedia's YEAR NCAA Division I FCS / Division II / Division III football season pages, Coaching changes, against CFBD team counts (sportsdataverse cfb_schedules); built by scripts/coach_firings_lower.py, read 2026-12-21",
+ "note": "Forced out as coach_firings.py reads the FBS (fired, mutual, not renewed, reassigned, bought out; 15 August to 31 January). In season: before 12 November. Only years whose page lists changes for 8% or more of the division's teams are read.",
+ "divisions": {
+  "fcs": {
+   "team_seasons": 1490,
+   "forced": 109,
+   "in_season": 19,
+   "forced_share": 0.0732,
+   "in_season_share": 0.0128,
+   "after_share": 0.0604,
+   "listed_share": 0.1832,
+   "years": [
+    {
+     "year": 2010,
+     "teams": 124,
+     "listed": 0,
+     "forced": 0,
+     "in_season": 0,
+     "read": false
+    },
+    {
+     "year": 2011,
+     "teams": 126,
+     "listed": 0,
+     "forced": 0,
+     "in_season": 0,
+     "read": false
+    },
+    {
+     "year": 2012,
+     "teams": 103,
+     "listed": 19,
+     "forced": 8,
+     "in_season": 3,
+     "read": true
+    },
+    {
+     "year": 2013,
+     "teams": 118,
+     "listed": 33,
+     "forced": 16,
+     "in_season": 4,
+     "read": true
+    },
+    {
+     "year": 2014,
+     "teams": 124,
+     "listed": 6,
+     "forced": 2,
+     "in_season": 1,
+     "read": false
+    },
+    {
+     "year": 2015,
+     "teams": 125,
+     "listed": 17,
+     "forced": 6,
+     "in_season": 1,
+     "read": true
+    },
+    {
+     "year": 2016,
+     "teams": 125,
+     "listed": 14,
+     "forced": 6,
+     "in_season": 1,
+     "read": true
+    },
+    {
+     "year": 2017,
+     "teams": 124,
+     "listed": 25,
+     "forced": 12,
+     "in_season": 2,
+     "read": true
+    },
+    {
+     "year": 2018,
+     "teams": 125,
+     "listed": 24,
+     "forced": 5,
+     "in_season": 1,
+     "read": true
+    },
+    {
+     "year": 2019,
+     "teams": 126,
+     "listed": 14,
+     "forced": 8,
+     "in_season": 0,
+     "read": true
+    },
+    {
+     "year": 2020,
+     "teams": 4,
+     "listed": 0,
+     "forced": 0,
+     "in_season": 0,
+     "read": false
+    },
+    {
+     "year": 2021,
+     "teams": 128,
+     "listed": 23,
+     "forced": 8,
+     "in_season": 2,
+     "read": true
+    },
+    {
+     "year": 2022,
+     "teams": 130,
+     "listed": 27,
+     "forced": 11,
+     "in_season": 2,
+     "read": true
+    },
+    {
+     "year": 2023,
+     "teams": 128,
+     "listed": 30,
+     "forced": 12,
+     "in_season": 0,
+     "read": true
+    },
+    {
+     "year": 2024,
+     "teams": 129,
+     "listed": 23,
+     "forced": 9,
+     "in_season": 0,
+     "read": true
+    },
+    {
+     "year": 2025,
+     "teams": 129,
+     "listed": 24,
+     "forced": 8,
+     "in_season": 3,
+     "read": true
+    }
+   ]
+  },
+  "d2": {
+   "team_seasons": 652,
+   "forced": 30,
+   "in_season": 5,
+   "forced_share": 0.046,
+   "in_season_share": 0.0077,
+   "after_share": 0.0383,
+   "listed_share": 0.1825,
+   "years": [
+    {
+     "year": 2010,
+     "teams": 0,
+     "listed": 0,
+     "forced": 0,
+     "in_season": 0,
+     "read": false
+    },
+    {
+     "year": 2011,
+     "teams": 0,
+     "listed": 0,
+     "forced": 0,
+     "in_season": 0,
+     "read": false
+    },
+    {
+     "year": 2012,
+     "teams": 0,
+     "listed": 0,
+     "forced": 0,
+     "in_season": 0,
+     "read": false
+    },
+    {
+     "year": 2013,
+     "teams": 0,
+     "listed": 0,
+     "forced": 0,
+     "in_season": 0,
+     "read": false
+    },
+    {
+     "year": 2014,
+     "teams": 0,
+     "listed": 0,
+     "forced": 0,
+     "in_season": 0,
+     "read": false
+    },
+    {
+     "year": 2015,
+     "teams": 0,
+     "listed": 0,
+     "forced": 0,
+     "in_season": 0,
+     "read": false
+    },
+    {
+     "year": 2016,
+     "teams": 0,
+     "listed": 0,
+     "forced": 0,
+     "in_season": 0,
+     "read": false
+    },
+    {
+     "year": 2017,
+     "teams": 0,
+     "listed": 0,
+     "forced": 0,
+     "in_season": 0,
+     "read": false
+    },
+    {
+     "year": 2018,
+     "teams": 0,
+     "listed": 0,
+     "forced": 0,
+     "in_season": 0,
+     "read": false
+    },
+    {
+     "year": 2019,
+     "teams": 0,
+     "listed": 0,
+     "forced": 0,
+     "in_season": 0,
+     "read": false
+    },
+    {
+     "year": 2020,
+     "teams": 0,
+     "listed": 0,
+     "forced": 0,
+     "in_season": 0,
+     "read": false
+    },
+    {
+     "year": 2021,
+     "teams": 165,
+     "listed": 0,
+     "forced": 0,
+     "in_season": 0,
+     "read": false
+    },
+    {
+     "year": 2022,
+     "teams": 164,
+     "listed": 34,
+     "forced": 6,
+     "in_season": 0,
+     "read": true
+    },
+    {
+     "year": 2023,
+     "teams": 163,
+     "listed": 25,
+     "forced": 5,
+     "in_season": 3,
+     "read": true
+    },
+    {
+     "year": 2024,
+     "teams": 163,
+     "listed": 31,
+     "forced": 8,
+     "in_season": 0,
+     "read": true
+    },
+    {
+     "year": 2025,
+     "teams": 162,
+     "listed": 29,
+     "forced": 11,
+     "in_season": 2,
+     "read": true
+    }
+   ]
+  },
+  "d3": {
+   "team_seasons": 956,
+   "forced": 18,
+   "in_season": 7,
+   "forced_share": 0.0188,
+   "in_season_share": 0.0073,
+   "after_share": 0.0115,
+   "listed_share": 0.1318,
+   "years": [
+    {
+     "year": 2010,
+     "teams": 0,
+     "listed": 0,
+     "forced": 0,
+     "in_season": 0,
+     "read": false
+    },
+    {
+     "year": 2011,
+     "teams": 0,
+     "listed": 0,
+     "forced": 0,
+     "in_season": 0,
+     "read": false
+    },
+    {
+     "year": 2012,
+     "teams": 0,
+     "listed": 0,
+     "forced": 0,
+     "in_season": 0,
+     "read": false
+    },
+    {
+     "year": 2013,
+     "teams": 0,
+     "listed": 0,
+     "forced": 0,
+     "in_season": 0,
+     "read": false
+    },
+    {
+     "year": 2014,
+     "teams": 0,
+     "listed": 0,
+     "forced": 0,
+     "in_season": 0,
+     "read": false
+    },
+    {
+     "year": 2015,
+     "teams": 0,
+     "listed": 0,
+     "forced": 0,
+     "in_season": 0,
+     "read": false
+    },
+    {
+     "year": 2016,
+     "teams": 0,
+     "listed": 0,
+     "forced": 0,
+     "in_season": 0,
+     "read": false
+    },
+    {
+     "year": 2017,
+     "teams": 0,
+     "listed": 0,
+     "forced": 0,
+     "in_season": 0,
+     "read": false
+    },
+    {
+     "year": 2018,
+     "teams": 0,
+     "listed": 0,
+     "forced": 0,
+     "in_season": 0,
+     "read": false
+    },
+    {
+     "year": 2019,
+     "teams": 0,
+     "listed": 0,
+     "forced": 0,
+     "in_season": 0,
+     "read": false
+    },
+    {
+     "year": 2020,
+     "teams": 0,
+     "listed": 0,
+     "forced": 0,
+     "in_season": 0,
+     "read": false
+    },
+    {
+     "year": 2021,
+     "teams": 0,
+     "listed": 30,
+     "forced": 5,
+     "in_season": 1,
+     "read": false
+    },
+    {
+     "year": 2022,
+     "teams": 240,
+     "listed": 28,
+     "forced": 3,
+     "in_season": 1,
+     "read": true
+    },
+    {
+     "year": 2023,
+     "teams": 239,
+     "listed": 26,
+     "forced": 1,
+     "in_season": 1,
+     "read": true
+    },
+    {
+     "year": 2024,
+     "teams": 239,
+     "listed": 39,
+     "forced": 6,
+     "in_season": 2,
+     "read": true
+    },
+    {
+     "year": 2025,
+     "teams": 238,
+     "listed": 33,
+     "forced": 8,
+     "in_season": 3,
+     "read": true
+    }
+   ]
+  },
+  "naia": {
+   "team_seasons": 288,
+   "forced": 7,
+   "in_season": 1,
+   "forced_share": 0.0243,
+   "in_season_share": 0.0035,
+   "after_share": 0.0208,
+   "listed_share": 0.1771,
+   "years": [
+    {
+     "year": 2010,
+     "teams": 0,
+     "listed": 0,
+     "forced": 0,
+     "in_season": 0,
+     "read": false
+    },
+    {
+     "year": 2011,
+     "teams": 0,
+     "listed": 0,
+     "forced": 0,
+     "in_season": 0,
+     "read": false
+    },
+    {
+     "year": 2012,
+     "teams": 0,
+     "listed": 0,
+     "forced": 0,
+     "in_season": 0,
+     "read": false
+    },
+    {
+     "year": 2013,
+     "teams": 0,
+     "listed": 0,
+     "forced": 0,
+     "in_season": 0,
+     "read": false
+    },
+    {
+     "year": 2014,
+     "teams": 0,
+     "listed": 0,
+     "forced": 0,
+     "in_season": 0,
+     "read": false
+    },
+    {
+     "year": 2015,
+     "teams": 0,
+     "listed": 0,
+     "forced": 0,
+     "in_season": 0,
+     "read": false
+    },
+    {
+     "year": 2016,
+     "teams": 0,
+     "listed": 0,
+     "forced": 0,
+     "in_season": 0,
+     "read": false
+    },
+    {
+     "year": 2017,
+     "teams": 0,
+     "listed": 0,
+     "forced": 0,
+     "in_season": 0,
+     "read": false
+    },
+    {
+     "year": 2018,
+     "teams": 0,
+     "listed": 0,
+     "forced": 0,
+     "in_season": 0,
+     "read": false
+    },
+    {
+     "year": 2019,
+     "teams": 0,
+     "listed": 0,
+     "forced": 0,
+     "in_season": 0,
+     "read": false
+    },
+    {
+     "year": 2020,
+     "teams": 0,
+     "listed": 0,
+     "forced": 0,
+     "in_season": 0,
+     "read": false
+    },
+    {
+     "year": 2021,
+     "teams": 0,
+     "listed": 0,
+     "forced": 0,
+     "in_season": 0,
+     "read": false
+    },
+    {
+     "year": 2022,
+     "teams": 96,
+     "listed": 0,
+     "forced": 0,
+     "in_season": 0,
+     "read": false
+    },
+    {
+     "year": 2023,
+     "teams": 96,
+     "listed": 11,
+     "forced": 1,
+     "in_season": 0,
+     "read": true
+    },
+    {
+     "year": 2024,
+     "teams": 96,
+     "listed": 20,
+     "forced": 3,
+     "in_season": 1,
+     "read": true
+    },
+    {
+     "year": 2025,
+     "teams": 96,
+     "listed": 20,
+     "forced": 3,
+     "in_season": 0,
+     "read": true
+    }
+   ]
+  }
+ }
+}

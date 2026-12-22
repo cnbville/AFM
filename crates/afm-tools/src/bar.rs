@@ -38,6 +38,13 @@ pub const REAL_BAR: &str = include_str!("../../../data/real-world/program_bar.js
 /// The real firings against the bar's heat (`scripts/coach_heat.py`).
 pub const REAL_HEAT: &str = include_str!("../../../data/real-world/coach_heat.json");
 
+/// The real firings below the FBS (`scripts/coach_firings_lower.py`).
+pub const REAL_LOWER: &str = include_str!("../../../data/real-world/coach_firings_lower.json");
+
+pub fn real_lower() -> J {
+    serde_json::from_str(REAL_LOWER).expect("coach_firings_lower.json parses")
+}
+
 pub fn real_firings() -> J {
     serde_json::from_str(REAL_FIRINGS).expect("coach_firings.json parses")
 }
@@ -1051,7 +1058,178 @@ pub fn world_text(w: &World, post: Option<&Posts>) -> String {
     t += "\n";
     t += &hs_text(w);
     t += "\n";
+    t += &coordinator_text(w);
+    t += "\n";
     t += &stored_text(w, &seasons);
+    t
+}
+
+/// Why a coordinator's job ended, as the turnover trace groups it.
+fn coord_why(ended: &str) -> &'static str {
+    match ended {
+        "let go by the head coach" => "let go by a kept head coach",
+        "fired" => "let go by a kept head coach",
+        "let go by the new staff" | "let go by the new head coach" | "let go to make room" => "let go by the new staff",
+        "fired during the season" => "fired during the season",
+        "left for another job" | "hired by a college" | "promoted" => "left for another job",
+        e if e.contains("retired") || e.contains("stepped away") || e.contains("health") => "retired",
+        _ => "other",
+    }
+}
+
+const COORD_WHYS: [&str; 6] = [
+    "let go by a kept head coach",
+    "left for another job",
+    "let go by the new staff",
+    "fired during the season",
+    "retired",
+    "other",
+];
+
+/// FBS and NFL coordinator jobs that ended, as a share of the seats a
+/// season, by why (lane PB5, beside `docs/trials/coordinator-turnover.md`),
+/// and the FBS men let go by a kept head coach by their side's read
+/// (`ProgramSeason::sides`) and the season's win share.
+pub fn coordinator_text(w: &World) -> String {
+    let mut t = String::new();
+    let _ = writeln!(t, "## Coordinators (lane PB5)\n");
+    let fbs_seats = |y: i32| -> f64 {
+        2.0 * w
+            .programs
+            .iter()
+            .filter(|p| p.seasons.iter().any(|s| s.year == y && s.division.unwrap_or(p.division) == Division::FBS))
+            .count() as f64
+    };
+    let nfl_seats = |y: i32| 2.0 * w.nfl_seasons.iter().filter(|s| s.year == y).count() as f64;
+    // (level, decade label) -> why -> count; seats by decade.
+    let mut ends: BTreeMap<(&str, &str), BTreeMap<&str, u32>> = BTreeMap::new();
+    let mut seats: BTreeMap<(&str, &str), f64> = BTreeMap::new();
+    let era = |y: i32| match y {
+        ..=2005 => None,
+        2006..=2015 => Some("2006-15"),
+        2016..=2025 => Some("2016-25"),
+        _ => Some("2026 on"),
+    };
+    let years: std::collections::BTreeSet<i32> =
+        w.programs.iter().flat_map(|p| p.seasons.iter().map(|s| s.year)).collect();
+    let last = years.iter().max().copied().unwrap_or(0);
+    for &y in years.iter().filter(|&&y| y < last) {
+        if let Some(e) = era(y) {
+            *seats.entry(("FBS", e)).or_default() += fbs_seats(y);
+            *seats.entry(("NFL", e)).or_default() += nfl_seats(y);
+        }
+    }
+    // Let go by a kept head coach, FBS: by side read band and win share.
+    let bands: [(f32, f32, &str); 5] = [
+        (-99.0, -1.5, "under -1.5"),
+        (-1.5, -0.5, "-1.5 to -0.5"),
+        (-0.5, 0.5, "-0.5 to 0.5"),
+        (0.5, 1.5, "0.5 to 1.5"),
+        (1.5, 99.0, "over 1.5"),
+    ];
+    let mut by_band: BTreeMap<&str, (u32, u32)> = BTreeMap::new();
+    let mut by_share: BTreeMap<u32, (u32, u32)> = BTreeMap::new();
+    for co in &w.coaches {
+        for s in &co.history {
+            if !matches!(s.role, Role::OffensiveCoordinator | Role::DefensiveCoordinator) {
+                continue;
+            }
+            let Some(e) = era(s.to).filter(|_| s.to < last) else { continue };
+            let level = match s.employer {
+                Employer::College(p)
+                    if w.programs[p]
+                        .seasons
+                        .iter()
+                        .any(|x| x.year == s.to && x.division.unwrap_or(w.programs[p].division) == Division::FBS) =>
+                {
+                    "FBS"
+                }
+                Employer::Nfl(_) => "NFL",
+                _ => continue,
+            };
+            *ends.entry((level, e)).or_default().entry(coord_why(s.ended)).or_default() += 1;
+        }
+    }
+    // Every FBS coordinator season, 2016 on, with its program's season: let
+    // go by a kept head coach or not.
+    for co in &w.coaches {
+        let spans = co.history.iter().map(|s| (s.employer, s.role, s.from, s.to, Some(s.ended.to_string())));
+        let now = co.job.map(|j| (j.employer, j.role, j.since, last, None));
+        for (emp, role, from, to, ended) in spans.chain(now) {
+            let side = match role {
+                Role::OffensiveCoordinator => 0,
+                Role::DefensiveCoordinator => 1,
+                _ => continue,
+            };
+            let Employer::College(p) = emp else { continue };
+            for y in (from + 1).max(2016)..=to.min(last - 1) {
+                let Some(ps) = w.programs[p].seasons.iter().find(|x| x.year == y) else { continue };
+                if ps.division.unwrap_or(w.programs[p].division) != Division::FBS {
+                    continue;
+                }
+                let cut = y == to && ended.as_deref() == Some("let go by the head coach");
+                let ended_here = y == to && ended.is_some();
+                // Seasons whose head coach was replaced end for other reasons.
+                if ended_here && !cut && ended.as_deref().is_some_and(|e| e.contains("new")) {
+                    continue;
+                }
+                let band = match ps.sides {
+                    Some(v) => bands.iter().find(|b| v[side] >= b.0 && v[side] < b.1).map_or("none", |b| b.2),
+                    None => "none",
+                };
+                let e = by_band.entry(band).or_default();
+                e.0 += 1;
+                e.1 += u32::from(cut);
+                let wp = ps.wins as f64 / f64::from((ps.wins + ps.losses).max(1));
+                let k = ((wp * 10.0).floor() as u32).clamp(2, 8);
+                let e = by_share.entry(k).or_default();
+                e.0 += 1;
+                e.1 += u32::from(cut);
+            }
+        }
+    }
+    for level in ["FBS", "NFL"] {
+        let _ = writeln!(t, "{level} coordinator jobs that ended, a share of the seats a season:\n");
+        let _ = writeln!(t, "| Why | 2006-15 | 2016-25 | 2026 on |\n|---|---|---|---|");
+        let mut total = [0.0f64; 3];
+        for why in COORD_WHYS {
+            let mut row = format!("| {why} |");
+            for (k, e) in ["2006-15", "2016-25", "2026 on"].iter().enumerate() {
+                let n = ends.get(&(level, *e)).and_then(|m| m.get(why)).copied().unwrap_or(0) as f64;
+                let d = seats.get(&(level, *e)).copied().unwrap_or(0.0);
+                total[k] += n;
+                row += &if d > 0.0 { format!(" {:.1}% |", 100.0 * n / d) } else { " - |".to_string() };
+            }
+            let _ = writeln!(t, "{row}");
+        }
+        let mut row = "| **All** |".to_string();
+        for (k, e) in ["2006-15", "2016-25", "2026 on"].iter().enumerate() {
+            let d = seats.get(&(level, *e)).copied().unwrap_or(0.0);
+            row += &if d > 0.0 { format!(" **{:.1}%** |", 100.0 * total[k] / d) } else { " - |".to_string() };
+        }
+        let _ = writeln!(t, "{row}\n");
+    }
+    let _ = writeln!(
+        t,
+        "Real: FBS about 40% of seats a season, about 10% let go by a head coach who stays (`docs/trials/coordinator-turnover.md`, an estimate); NFL 36 of 64 coordinator seats changed in the 2026 cycle with 10 new head coaches (CBS, Fox).\n"
+    );
+    let _ = writeln!(t, "FBS coordinator seasons from 2016, let go by a kept head coach, by his side's read:\n");
+    let _ = writeln!(t, "| Side read | Seasons | Let go |\n|---|---|---|");
+    for b in bands.iter().map(|b| b.2).chain(["none"]) {
+        if let Some(&(n, c)) = by_band.get(b) {
+            let _ = writeln!(t, "| {b} | {n} | {:.1}% |", 100.0 * f64::from(c) / f64::from(n.max(1)));
+        }
+    }
+    let _ = writeln!(t, "\nThe same by the season's win share:\n");
+    let _ = writeln!(t, "| Win share | Seasons | Let go |\n|---|---|---|");
+    for (k, (n, c)) in &by_share {
+        let label = match k {
+            2 => "0-29%".to_string(),
+            8 => "80%+".to_string(),
+            k => format!("{}-{}%", k * 10, k * 10 + 9),
+        };
+        let _ = writeln!(t, "| {label} | {n} | {:.1}% |", 100.0 * f64::from(*c) / f64::from((*n).max(1)));
+    }
     t
 }
 
@@ -1107,22 +1285,29 @@ pub fn heat_text(w: &World, rows: &[FireRow]) -> String {
 
 /// Head coaches forced out a season at every level: each head coach's
 /// seasons in the job and the stints that ended forced out (fired, not
-/// retained, not renewed), counted over the world's last 25 seasons.
+/// retained, not renewed), counted over the world's last 25 seasons, in
+/// season (fired during the season) and after it, beside real where the
+/// repo has it (`coach_firings.json` for the FBS, `coach_firings_lower.json`
+/// for the FCS and Divisions II and III).
 pub fn forced_text(w: &World) -> String {
     let mut t = String::new();
     let _ = writeln!(t, "## Head coaches forced out a season, by level\n");
     let last = w.year - 1;
     let first = last - 24;
-    let mut count: BTreeMap<&'static str, (u32, u32)> = BTreeMap::new();
+    // Seasons, forced out, of them in season.
+    let mut count: BTreeMap<&'static str, (u32, u32, u32)> = BTreeMap::new();
     let level = |e: Employer| -> Option<&'static str> {
         Some(match e {
             Employer::College(p) => match w.programs[p].division {
                 Division::FBS => "1 FBS",
                 Division::FCS => "2 FCS",
-                _ => "3 Smaller colleges",
+                Division::D2 => "3 Division II",
+                Division::NAIA => "4 NAIA",
+                Division::D3 => "5 Division III",
+                Division::JUCO => "6 Junior colleges",
             },
-            Employer::Nfl(_) => "4 NFL",
-            Employer::HighSchool(_) => "5 High school",
+            Employer::Nfl(_) => "7 NFL",
+            Employer::HighSchool(_) => "8 High school",
             Employer::Other(_) => return None,
         })
     };
@@ -1140,15 +1325,46 @@ pub fn forced_text(w: &World) -> String {
             x.0 += (hi - lo + 1) as u32;
             if to.is_some_and(|y| y <= last && y >= first) && out_of(ended) == Some(Out::Forced) {
                 x.1 += 1;
+                if ended.starts_with("fired during the season") {
+                    x.2 += 1;
+                }
             }
         }
     }
-    let _ = writeln!(t, "Seasons {first}-{last}. Real FBS 9.4% (`coach_firings.json`, in season included).\n");
-    let _ = writeln!(t, "| Level | Head coach seasons | Forced out | A season |");
-    let _ = writeln!(t, "|---|---|---|---|");
-    for (l, (n, k)) in count {
-        let share = if n > 0 { 100.0 * f64::from(k) / f64::from(n) } else { 0.0 };
-        let _ = writeln!(t, "| {} | {n} | {k} | {share:.1}% |", &l[2..]);
+    let lower = real_lower();
+    let real = |l: &str| -> String {
+        let key = match l {
+            "FBS" => return "9.4% (4.3% / 5.2%)".into(),
+            "FCS" => "fcs",
+            "Division II" => "d2",
+            "Division III" => "d3",
+            "NAIA" => "naia",
+            _ => return "-".into(),
+        };
+        let d = &lower["divisions"][key];
+        let pct = |k: &str| d[k].as_f64().map_or("-".into(), |x| format!("{:.1}%", 100.0 * x));
+        format!("{} ({} / {})", pct("forced_share"), pct("in_season_share"), pct("after_share"))
+    };
+    let _ = writeln!(
+        t,
+        "Seasons {first}-{last}. Real: the FBS 2010-2025 (`coach_firings.json`, `coach_heat.json`); the FCS 2012-2025, \
+         Divisions II and III 2022-2025 and the NAIA 2023-2025 (`coach_firings_lower.json`, Wikipedia's season pages \
+         against CFBD's team counts); in season / after it in brackets. No real table for junior colleges, the NFL or \
+         high schools.\n"
+    );
+    let _ = writeln!(t, "| Level | Head coach seasons | Forced out | A season | In season | After it | Real |");
+    let _ = writeln!(t, "|---|---|---|---|---|---|---|");
+    let pct = |k: u32, n: u32| if n > 0 { 100.0 * f64::from(k) / f64::from(n) } else { 0.0 };
+    for (l, (n, k, i)) in count {
+        let _ = writeln!(
+            t,
+            "| {} | {n} | {k} | {:.1}% | {:.1}% | {:.1}% | {} |",
+            &l[2..],
+            pct(k, n),
+            pct(i, n),
+            pct(k - i, n),
+            real(&l[2..])
+        );
     }
     t
 }

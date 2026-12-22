@@ -191,7 +191,7 @@ Agreed 2026-12-10 (Cain: "agreed" to items A-C; decisions section 49). Spec `doc
 | PB2 | Goodwill, heat and the firing read at every level; the roster read both ways; progress in years 1-3 | Not started | PB1 |
 | PB3 | The boss's preseason goals from the bar, the press, donors and recruits reading the heat, rewards on the bar | Not started | PB2 |
 | PB4 | The in-season hot seat reads the season's pace against the bar and the bank | Not started | PB2 |
-| PB5 | Coordinators on their own side's EPA against the roster, two seasons, no flat base; position coaches on their own room | Not started | PB2 (both rewrite the reviews; the offer bar merged 2026-12-10) |
+| PB5 | Coordinators on their own side's EPA against the roster, two seasons, no flat base; position coaches on their own room | Coordinators built 2026-12-22 (`staff/side_read.rs`); position coaches not started | PB2 (both rewrite the reviews; the offer bar merged 2026-12-10) |
 
 ## 11. Draft and recruiting items
 

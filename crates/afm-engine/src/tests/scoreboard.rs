@@ -42,6 +42,7 @@ fn season_row(w: &mut World, p: usize, year: i32, wins: u32, losses: u32) {
         share: None,
         vacated: 0,
         post: Default::default(),
+        sides: None,
     });
 }
 
