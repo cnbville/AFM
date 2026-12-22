@@ -277,20 +277,28 @@ pub(crate) fn call(w: &mut World, prog: usize, you: usize, who: Who, d: Date) ->
         Err(k) => w.ground.lists.insert(k, (who, d)),
     }
     let trusted = lv >= Level::Trusted;
-    let mut body = vec![opener(w, who, first, d)];
+    // While Ground is locked your coordinator takes the call (lane SS3).
+    let (man, locked) = standing::taker(w, prog, you, d);
+    let mut body = if locked { Vec::new() } else { vec![opener(w, who, first, d)] };
     let mut named: Vec<(u32, String)> = Vec::new();
     for (i, s) in picked {
         let id = w.people[i].player.id;
         let nums = leads::numbers(w, prog, who, i, salt);
         let said = leads::list_words(w, i, &s, nums, trusted, who, salt);
-        told(w, lead(id, d, How::Moving, who, you, lv, said.clone(), nums, &s));
-        if trusted {
-            tape(w, id, readers::COACH + you as u32, i, d);
+        told(w, lead(id, d, How::Moving, who, man, lv, said.clone(), nums, &s));
+        if trusted || locked {
+            tape(w, id, trusted.then_some(readers::COACH + man as u32), i, d);
         }
         body.push(said);
         named.push((id, w.people[i].name.clone()));
     }
     let why = to_you(w, prog, who, first);
+    if locked {
+        let ids: Vec<u32> = named.iter().map(|k| k.0).collect();
+        let what = standing::called_words(w, who);
+        standing::took(w, prog, d, what, why.last().map(String::as_str), &ids, " and I've asked for the tape");
+        return true;
+    }
     standing::post_tree_call(w, who, d, body, why, &named);
     true
 }
@@ -323,14 +331,14 @@ fn pick(w: &mut World, prog: usize, who: Who, kids: &[usize], raw_ok: bool, salt
 }
 
 #[allow(clippy::too_many_arguments)]
-fn lead(id: u32, d: Date, how: How, who: Who, you: usize, lv: Level, said: String, nums: (f32, f32), s: &Said) -> Lead {
+fn lead(id: u32, d: Date, how: How, who: Who, man: usize, lv: Level, said: String, nums: (f32, f32), s: &Said) -> Lead {
     Lead {
         kid: id,
         since: d,
         how,
         from: Some(who),
         tipper: None,
-        man: Some(you as u32),
+        man: Some(man as u32),
         level: lv as u8,
         said,
         height: Some(nums.0),
@@ -359,12 +367,15 @@ pub(crate) fn told(w: &mut World, l: Lead) {
 
 /// A Trusted man's tape before you ask: his college film for a junior
 /// college kid, his school's for a prep kid (GR19), and the truth as a read
-/// of his character.
-pub(crate) fn tape(w: &mut World, id: u32, reader: u32, i: usize, d: Date) {
+/// of his character by the man who heard it (`reader`); none for a man who
+/// doesn't trust you yet, whose tape your coordinator asked for.
+pub(crate) fn tape(w: &mut World, id: u32, reader: Option<u32>, i: usize, d: Date) {
     let film = if w.people[i].stage == Stage::College { Kind::CollegeFilm } else { Kind::HsFilm };
-    let v = w.scouting.dept.looks.entry(id).or_default();
-    if !v.iter().any(|l| l.kind == Kind::Call && l.date == d) {
-        v.push(SeatLook { who: reader, kind: Kind::Call, date: d });
+    if let Some(who) = reader {
+        let v = w.scouting.dept.looks.entry(id).or_default();
+        if !v.iter().any(|l| l.kind == Kind::Call && l.date == d) {
+            v.push(SeatLook { who, kind: Kind::Call, date: d });
+        }
     }
     if !w.scouting.dept.asks.iter().any(|a| a.0 == id && a.1 == film) {
         w.scouting.dept.asks.push((id, film, d));

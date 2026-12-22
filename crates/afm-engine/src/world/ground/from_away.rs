@@ -334,6 +334,16 @@ pub(crate) fn day(w: &mut World, prog: usize, d: Date) {
     if named.is_empty() {
         return;
     }
+    // While Ground is locked they tell your staff (lane SS3).
+    if super::staff_only(w, d) {
+        for (i, j, _) in &named {
+            let (p, kid) = (&w.people[*i], w.people[*j].player.id);
+            let spot = crate::world::folk::claims::words::spot(p.player.position);
+            let what = format!("{}, our {spot}, is {back} with a name from home:", p.name);
+            standing::took(w, prog, d, what, None, &[kid], "");
+        }
+        return;
+    }
     let mut body = vec![if named.len() == 1 {
         format!("Coach, {} is {back} with a name from home.", w.people[named[0].0].name)
     } else {

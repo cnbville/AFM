@@ -87,6 +87,7 @@ mod ground_scenes;
 mod ground_staff;
 mod ground_tree;
 mod ground_week;
+mod ground_winter;
 mod growth_reps;
 mod growth_signs;
 mod haggling;
