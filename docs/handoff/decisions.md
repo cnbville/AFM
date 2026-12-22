@@ -708,6 +708,17 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 - **Agreed (Cain, 2026-12-20, 20:01 UTC, "then continue"):** all 24 items in `docs/design/ear-purpose.md`: the ear reads each line's purpose (rally, dare, challenge with belief, a standard, honest gloom, own it, console, apologize, tease, joke, brush off outsiders, warn, inform, sell, ask) and the coach's style, on the team card and in the player's mind; each purpose lands by each man's makeup; the delivery fixes (effort fire isn't abuse, cursing about the work doesn't offend a room, a losing room wants change, your reputation from the first line); the room's own words; two bugs (a true point beside a sting, badge and words matching); game day reads the purpose; a check set run twice.
 - **Proposed, not confirmed:** every size. **Building:** lane EP1 (items 1-15, 20, 24); EP2 (16-19, 21-23) after it.
 
+## 57. Starters leave for money or a bigger stage when that is who they are (thread "Let good college starters transfer up", 2026-12-22)
+
+The question, from the comparison of the game with 20 years of real stats: should good Power 4 starters also transfer for money and a bigger stage? Cain, 2026-12-22: "yes if their personlitly inclues them so".
+
+1. It changes his decision of 2026-11-13 (playtest bug 15, item 9: a Power 4 starter gets no push for being good, he starts already). That push stays gone: being good alone still moves nobody. What is new is what waits for him elsewhere, and only his own makeup and wants make it a reason to go.
+2. No flat rate and no push for every good starter. Greed sizes the money, ambition and ego the stage, loyalty what it takes to leave at all, on his own wants in a school. A starter whose makeup doesn't lift the best place past what holds him has no pull at all.
+3. It holds for every FBS starter; below FBS the standouts' own way up stays. The real rates are in the project's private notes.
+4. If makeup alone couldn't reach the real rate, the thread was to report it, not force it (the coordinator's brief).
+
+Every size is Claude's: proposed, not confirmed. How it works: `docs/reference/how-it-works/recruiting.md`, "What waits for a starter elsewhere".
+
 ## Superseded decisions
 
 | Old | Replaced by | When |
@@ -748,6 +759,7 @@ Cain, 2026-11-22 21:02 UTC: "I want to massively improve the games understanding
 | Section 41: "vague words are a promise of care" (2026-12-06) | Section 54: a promise of care only on your clear word | 2026-12-17 |
 | "Heard as" reads every line you typed (live talks' core; shortened in section 32, 2026-11-19) | Section 54: it shows only what was booked | 2026-12-17 |
 | Sections 40, 45 and 48: the parts that size a line, set his stance or steer him (2026-12-06 to 2026-12-11) | Section 54: what they read stays as his picture; those parts go for each kind as its lane is built | 2026-12-17 |
+| Playtest bug 15, item 9: a good Power 4 starter has no reason of his own to leave (2026-11-13) | Section 57: he goes for real money or a bigger stage when his makeup inclines him so; being good alone still gives no push | 2026-12-22 |
 | Decided, not yet built: 13 positions, 25 attributes in code | About 20 positions and 35-40 attributes (decided 2026-10-10) | open |
 
 [T00]: transcripts/00-project-chat.md

@@ -27,13 +27,22 @@
 //! The read is a factor on his lean, held to [`READ_MIN`]-[`READ_MAX`]: a
 //! strong hold, never a lock. It replaces the previous day's read, so it
 //! counts once.
+//!
+//! An FBS starter then weighs what waits for him elsewhere (Cain
+//! 2026-12-22, `elsewhere`): real money or a bigger stage, by who he is.
+//! It is a reason of its own, so it is added on top of the read, outside
+//! the levelling and the limit.
 
 use std::collections::HashMap;
+use std::sync::OnceLock;
+
+use rayon::prelude::*;
 
 use crate::calendar::Date;
 use crate::player::PlayingTime;
 
 use super::data::Division;
+use super::elsewhere::{self, BIGGER_STAGE, MORE_MONEY};
 use super::folk::talks::{PromiseKind, PromiseTo};
 use super::{Stage, World};
 
@@ -69,7 +78,7 @@ pub(crate) const LIMIT: &str = "the day's read held at its limit";
 pub(crate) const LEVEL: &str = "against every player's read at his level";
 
 /// Every lean event the day's read writes.
-const READS: [&str; 19] = [
+const READS: [&str; 21] = [
     READ_UNDO,
     OLD_ROLE_HALF,
     YOUR_WORD,
@@ -89,6 +98,8 @@ const READS: [&str; 19] = [
     CONTRACT,
     LIMIT,
     LEVEL,
+    MORE_MONEY,
+    BIGGER_STAGE,
 ];
 
 /// Whether a lean event belongs to the day's read.
@@ -163,6 +174,9 @@ pub(crate) struct Ctx {
     /// sanity check J1): its level is the same number, worked out without
     /// every other division's reads. None levels them all.
     only: Option<Division>,
+    /// What waits for an FBS starter elsewhere (`elsewhere`), read the
+    /// first time one is read.
+    board: OnceLock<elsewhere::Board>,
 }
 
 /// The money level a program pays at: Power 4, the rest of FBS, FCS, below.
@@ -229,7 +243,18 @@ impl Ctx {
         let mine = super::front_office::program(w);
         let ai = super::folk::ai_promise::index(w);
         let next_deal = mine.map(|j| super::front_office::college::next_year_pay(w, j)).unwrap_or_default();
-        let mut ctx = Ctx { label, returning, nil_median, nil_era, mine, level: HashMap::new(), ai, next_deal, only };
+        let mut ctx = Ctx {
+            label,
+            returning,
+            nil_median,
+            nil_era,
+            mine,
+            level: HashMap::new(),
+            ai,
+            next_deal,
+            only,
+            board: OnceLock::new(),
+        };
         ctx.levels(w);
         ctx
     }
@@ -437,7 +462,84 @@ pub(crate) fn read_if(w: &World, ctx: &Ctx, i: usize, what: &What) -> Vec<(&'sta
     if (held - total).abs() > 1e-9 {
         parts.push((LIMIT, held / total));
     }
+    let away = pull(w, ctx, i, &parts, held);
+    parts.extend(away);
     parts
+}
+
+/// What waits for him elsewhere (`elsewhere`), on top of his read `parts`
+/// (their product `held`): the days here that move his lean move it too,
+/// his trust, his bonds, his mood, a promise broken, a talk with you.
+fn pull(w: &World, ctx: &Ctx, i: usize, parts: &[(&'static str, f64)], held: f64) -> Vec<(&'static str, f64)> {
+    let Some((best, felt, lean)) = weighed(w, ctx, i, parts) else { return Vec::new() };
+    let era = ctx.board.get().map_or(1.0, elsewhere::Board::era);
+    elsewhere::parts(&best, era, lean * held, felt)
+}
+
+/// His best place elsewhere, how far his days here move it, and his lean
+/// without the last read.
+fn weighed(w: &World, ctx: &Ctx, i: usize, parts: &[(&'static str, f64)]) -> Option<(elsewhere::Best, f64, f64)> {
+    const FELT: [&str; 9] = [PROMISE_OPEN, PROMISE_BROKEN, TRUSTS, DOUBTS, CLOSE, PASSED, HAPPY, UNHAPPY, CONTRACT];
+    let p = &w.people[i];
+    if w.programs[p.college?].division != Division::FBS || p.last_role != Some(PlayingTime::Starter) {
+        return None;
+    }
+    let board = ctx.board.get_or_init(|| elsewhere::Board::new(w, ctx.label));
+    let best = elsewhere::best(w, board, ctx.label, i, money_next(w, ctx, i))?;
+    let read: f64 = parts.iter().filter(|x| FELT.contains(&x.0)).map(|x| x.1).product();
+    let (mut lean, mut since) = (p.cal.lean, 1.0);
+    for e in &p.cal.lean_events {
+        if is_read(e.1) {
+            lean /= e.2;
+        } else if !super::college::CAMP_ROLES.contains(&e.1) && !elsewhere::NOT_FELT.contains(&e.1) {
+            since *= e.2;
+        }
+    }
+    Some((best, (read * since).clamp(FELT_MIN, FELT_MAX), lean))
+}
+
+/// Every FBS starter's best place elsewhere today (`debug::elsewhere`).
+#[cfg(feature = "debug")]
+pub(crate) fn elsewhere_rows(w: &World, label: i32) -> Vec<crate::debug::Elsewhere> {
+    let ctx = Ctx::new(w, label);
+    readable(w)
+        .filter_map(|i| {
+            let parts = raw(w, &ctx, i, &What::NOW);
+            let (b, felt, _) = weighed(w, &ctx, i, &parts).filter(|_| !parts.is_empty())?;
+            Some(crate::debug::Elsewhere {
+                person: i,
+                school: b.school,
+                money: b.money,
+                place: b.place,
+                hold: b.hold,
+                chance: b.chance(),
+                felt,
+            })
+        })
+        .collect()
+}
+
+/// How far his days here move what waits elsewhere (proposed, not
+/// confirmed): never closed, never more than twice.
+const FELT_MIN: f64 = 0.2;
+const FELT_MAX: f64 = 2.0;
+
+/// His money for next year where he is, the year he would leave for: at
+/// your program the deal your desk has him on for next July (a raise in the
+/// spring holds him in the spring window, a cut pushes him), elsewhere what
+/// his school and collective paid him (never his own brand deals, which go
+/// with him) or a deal he holds for next year (2026-11-18: before, last
+/// July's whole NIL income, brand money in). His school's keep-him offer
+/// (the new NIL scheme, item 9) and a multi-year deal (item 12) count too.
+fn money_next(w: &World, ctx: &Ctx, i: usize) -> f64 {
+    let p = &w.people[i];
+    let year = super::nil_bid::deal_year(w.today);
+    let base = match ctx.next_deal.get(&p.player.id) {
+        Some(&x) if p.college == ctx.mine => x,
+        _ => p.nil_paid().max(p.cal.nil_deal.filter(|d| d.pays(year)).map_or(0.0, |d| d.amount)),
+    };
+    let keep = p.cal.nil_keep.map_or(0.0, |k| k.0);
+    base.max(keep).max(p.cal.nil_deal.filter(|d| d.contract()).map_or(0.0, |d| d.amount))
 }
 
 /// The read's own parts, before levelling and the limit.
@@ -549,23 +651,11 @@ fn raw(w: &World, ctx: &Ctx, i: usize, what: &What) -> Vec<(&'static str, f64)> 
         // His school's keep-him offer is his money now (the new NIL scheme,
         // item 9); a richer school's top bid well past it pulls him out as
         // being underpaid does (proposed, not confirmed: past 1.5 times).
-        let (keep, rival) = p.cal.nil_keep.unwrap_or((0.0, 0.0));
+        let rival = p.cal.nil_keep.map_or(0.0, |k| k.1);
         // A multi-year deal is his money now; a school taking him pays its
         // buyout out of what it would give him (item 12).
-        let deal = p.cal.nil_deal.filter(|d| d.contract());
-        let buyout = deal.map_or(0.0, |d| d.buyout());
-        // His money is next year's, the year he would leave for: at your
-        // program the deal your desk has him on for next July (a raise in
-        // the spring holds him in the spring window, a cut pushes him),
-        // elsewhere what his school and collective paid him (never his own
-        // brand deals, which go with him) or a deal he holds for next year
-        // (2026-11-18: before, last July's whole NIL income, brand money in).
-        let year = super::nil_bid::deal_year(w.today);
-        let base = match ctx.next_deal.get(&p.player.id) {
-            Some(&x) if Some(c) == ctx.mine => x,
-            _ => p.nil_paid().max(p.cal.nil_deal.filter(|d| d.pays(year)).map_or(0.0, |d| d.amount)),
-        };
-        let money = base.max(keep).max(deal.map_or(0.0, |d| d.amount));
+        let buyout = p.cal.nil_deal.filter(|d| d.contract()).map_or(0.0, |d| d.buyout());
+        let money = money_next(w, ctx, i);
         if money < 0.5 * rate || rival - buyout > 1.5 * money.max(1.0) {
             parts.push((UNDERPAID, 1.0 + UNDERPAID_PUSH * m));
         } else if money >= rate && wants_out && m > 0.0 {
@@ -623,7 +713,9 @@ pub(crate) fn read_all(w: &mut World, label: i32) {
     let mut ctx = Ctx::new(w, label);
     ctx.ai_stays(w);
     let today = w.today;
-    let reads: Vec<(usize, Vec<(&'static str, f64)>)> = readable(w).map(|i| (i, read(w, &ctx, i))).collect();
+    let wr: &World = w;
+    let men: Vec<usize> = readable(wr).collect();
+    let reads: Vec<(usize, Vec<(&'static str, f64)>)> = men.into_par_iter().map(|i| (i, read(wr, &ctx, i))).collect();
     for (i, parts) in reads {
         apply(&mut w.people[i], today, &parts);
     }
