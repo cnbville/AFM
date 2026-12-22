@@ -293,7 +293,7 @@ fn main() {
         for r in recs.iter().filter(|r| all_boys || r.college.is_some()) {
             let h = &r.at_draft.as_deref().unwrap_or(&r.player).position_history;
             for (a, &age) in ages.iter().enumerate() {
-                if let Some(&(_, q)) = h.iter().rev().find(|e| e.0 as u32 <= age) {
+                if let Some(&(_, q)) = h.iter().rev().find(|e| e.0 <= age) {
                     by_age[a][q.index()] += 1;
                 }
             }
@@ -323,7 +323,7 @@ fn main() {
             }
         }
         let mut pv: Vec<_> = pro.into_iter().collect();
-        pv.sort_by(|a, b| b.1.cmp(&a.1));
+        pv.sort_by_key(|a| std::cmp::Reverse(a.1));
         let ent_n = recs.iter().filter(|r| r.draft_grade.is_some()).count().max(1) as f64;
         print!("pro scouts' moves (% of entrants):");
         for (k, c) in pv.iter().take(10) {
@@ -331,7 +331,7 @@ fn main() {
         }
         println!();
         let mut mv: Vec<_> = moves.into_iter().collect();
-        mv.sort_by(|a, b| b.1.cmp(&a.1));
+        mv.sort_by_key(|a| std::cmp::Reverse(a.1));
         let cn0 = col.iter().sum::<usize>().max(1) as f64;
         print!("moves (% of college men):");
         for ((f, t), c) in mv.iter().take(16) {
