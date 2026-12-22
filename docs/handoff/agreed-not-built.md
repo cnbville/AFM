@@ -232,8 +232,7 @@ Agreed 2026-12-19 (thread "Review Codex's recruit reasons audit", `docs/design/r
 |---|---|---|
 | RR1 | One public room read at his spot, against him: the fact sheet, promises, honesty checks, AI promises, quarterback rivals (items 1-4, 6) | Nothing |
 | RR2 | The decision reads the same room: early race, race page, staff case, signing day, portal ranking, with his competitiveness (items 5, 7, 8; measured in RW4's run) | RR1 |
-| RR3 | Portal usage promise keeps its doubt, the family-pressure check on real offers, the transfer's reason kept to decision day (items 9-11) | Nothing |
-| RR4 | Codex A4-A8: the staff file's evidence, the advice and the loss messages (item 12) | RR1-RR3 |
+| RR4 | Codex A4-A8: the staff file's evidence, the advice and the loss messages (item 12) | RR1, RR2 (RR3 built) |
 
 ## 12b. The summer start (SS1-SS5)
 
