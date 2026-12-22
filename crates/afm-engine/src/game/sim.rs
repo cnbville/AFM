@@ -1849,6 +1849,11 @@ pub struct Sim<'a> {
     pub read_key: Option<usize>,
     pub read_sit: bool,
     pub read_at: f64,
+    /// On an RPO: the defender in conflict the quarterback reads
+    /// (`scrimmage::rpo_plan`), whom the blocking leaves to the read, and
+    /// whether his plan is to fit the run rather than stay under the throw.
+    pub rpo_key: Option<usize>,
+    pub rpo_fit: bool,
     /// The receivers who have seen the passer break out of the pocket and
     /// work the scramble drill (lane D2), a bit an agent.
     pub drill_seen: u32,

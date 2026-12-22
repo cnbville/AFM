@@ -3065,6 +3065,10 @@ fn main() {
             );
         }
     }
+    // AFM_RPO=1: run-pass options, the throws and the handoffs, against FTN's.
+    if std::env::var("AFM_RPO").is_ok() {
+        rpo_read(&results, level);
+    }
     // AFM_LATE=1: calls by score and clock (late-game calling, realism audit
     // item 11) against `late_calls.json`.
     if std::env::var("AFM_LATE").is_ok() {
@@ -11807,5 +11811,144 @@ fn late_calls(results: &[afm_engine::game::GameResult], level: Level) {
                 100.0 * i / p.max(1.0)
             );
         }
+    }
+}
+
+/// `AFM_RPO=1`: run-pass options against the real NFL's (nflverse with FTN's
+/// charting, 2022-25 regular seasons, `data/real-world/rpo.json`): how often
+/// they are called and thrown, what the throws and the handoffs are worth,
+/// the throws by which one was tagged on and by how far the ball went.
+fn rpo_read(results: &[afm_engine::game::GameResult], level: Level) {
+    #[derive(Default, Clone)]
+    struct Cut {
+        n: f64,
+        epa: f64,
+        epa2: f64,
+        success: f64,
+        sacks: f64,
+        scrambles: f64,
+        att: f64,
+        comp: f64,
+        ints: f64,
+        air: f64,
+        yac: f64,
+        yards: f64,
+        twenty: f64,
+        td: f64,
+        sep: f64,
+        ttt: f64,
+    }
+    impl Cut {
+        fn add(&mut self, p: &afm_engine::game::stats::PlayRecord) {
+            self.n += 1.0;
+            self.epa += p.epa;
+            self.epa2 += p.epa * p.epa;
+            self.success += (p.epa > 0.0) as u8 as f64;
+            self.sacks += (p.kind == PlayType::Sack) as u8 as f64;
+            self.scrambles += (p.kind == PlayType::Scramble) as u8 as f64;
+            if p.kind == PlayType::Pass {
+                self.att += 1.0;
+                self.comp += p.complete as u8 as f64;
+                self.ints += p.interception as u8 as f64;
+                self.air += p.air_yards;
+                self.ttt += p.time_to_throw;
+                self.sep += p.separation;
+                self.td += (p.touchdown && !p.defense_td) as u8 as f64;
+                if p.complete {
+                    self.yac += p.yac;
+                    self.yards += p.yards;
+                    self.twenty += (p.yards >= 20.0) as u8 as f64;
+                }
+            }
+        }
+        fn row(&self, name: &str, all: f64) {
+            let (n, a, c) = (self.n.max(1.0), self.att.max(1.0), self.comp.max(1.0));
+            let m = self.epa / n;
+            println!(
+                "  {name:22} {:6.0} {:.3} | {m:+.3} ({:.3}) {:.3} | sack {:.3} scr {:.3} | {:.3} int {:.4} air {:5.2} yac {:5.2} ypa {:5.2} 20+ {:.3} td {:.3} | sep {:.2} ttt {:.2}",
+                self.n,
+                self.n / all.max(1.0),
+                ((self.epa2 / n - m * m) / n).max(0.0).sqrt(),
+                self.success / n,
+                self.sacks / n,
+                self.scrambles / n,
+                self.comp / a,
+                self.ints / a,
+                self.air / a,
+                self.yac / c,
+                self.yards / a,
+                self.twenty / a,
+                self.td / a,
+                self.sep / a,
+                self.ttt / a,
+            );
+        }
+    }
+    let mut plays = 0.0;
+    let (mut every, mut quick, mut thrown, mut handed, mut runs) =
+        (Cut::default(), Cut::default(), Cut::default(), Cut::default(), Cut::default());
+    let mut by_tag: std::collections::BTreeMap<String, [Cut; 2]> = Default::default();
+    let mut by_cov: std::collections::BTreeMap<String, Cut> = Default::default();
+    let mut by_air = vec![Cut::default(); 6];
+    for g in results {
+        for p in &g.stats.plays {
+            let dropback = matches!(p.kind, PlayType::Pass | PlayType::Sack | PlayType::Scramble);
+            if p.nullified || p.down == 0 || !(dropback || p.kind == PlayType::Run) {
+                continue;
+            }
+            plays += 1.0;
+            let Some(tag) = p.call.find("RPO ").map(|k| &p.call[k..]) else {
+                if dropback {
+                    every.add(p);
+                    if p.kind == PlayType::Pass && p.time_to_throw < 2.0 {
+                        quick.add(p);
+                    }
+                } else {
+                    runs.add(p);
+                }
+                continue;
+            };
+            by_tag.entry(tag.to_string()).or_default()[!dropback as usize].add(p);
+            if !dropback {
+                handed.add(p);
+                continue;
+            }
+            every.add(p);
+            thrown.add(p);
+            by_cov.entry(p.defense_call.split(", ").next().unwrap_or("").to_string()).or_default().add(p);
+            if p.kind == PlayType::Pass {
+                let k = [0.0, 4.0, 8.0, 12.0, 18.0].iter().position(|&x| p.air_yards <= x).unwrap_or(5);
+                by_air[k].add(p);
+            }
+        }
+    }
+    let rpos = thrown.n + handed.n;
+    println!(
+        "\n=== Run-pass options (AFM_RPO) === {:.4} of plays (real NFL 0.050), thrown {:.3} of them (0.318)",
+        rpos / f64::max(plays, 1.0),
+        thrown.n / rpos.max(1.0)
+    );
+    println!("  what, plays, share | expected points a play (its error), success | sacks, scrambles | completion ...");
+    if level == Level::NFL {
+        println!(
+            "  real throws: +0.065 (0.022) 0.502 | sack 0.029 scr 0.031 | 0.790 int 0.0090 air 2.19 yac 6.87 ypa 6.25 20+ 0.049 td 0.038"
+        );
+        println!("  real handoffs: -0.027 (0.010) 0.414; other runs -0.031 (0.004); every dropback +0.025 (0.005)");
+    }
+    thrown.row("throws", rpos);
+    handed.row("handoffs", rpos);
+    runs.row("other runs", plays);
+    every.row("every dropback", plays);
+    quick.row("no RPO, under 2.0 s", plays);
+    for (k, [t, h]) in &by_tag {
+        t.row(k, thrown.n);
+        h.row(&format!("{k}, handed"), handed.n);
+    }
+    for (k, c) in &by_cov {
+        c.row(k, thrown.n);
+    }
+    let real = [(0.572, -0.038), (0.149, 0.189), (0.131, 0.268), (0.067, 0.407), (0.044, 0.377), (0.037, 0.234)];
+    for (k, name) in ["air to 0", "air to 4", "air to 8", "air to 12", "air to 18", "air past 18"].iter().enumerate() {
+        by_air[k].row(&format!("{name} ({:.2} {:+.2})", real[k].0, real[k].1), thrown.att);
     }
 }

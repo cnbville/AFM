@@ -1,0 +1,253 @@
+{
+ "source": "nflverse play-by-play, FTN charting and participation, NFL regular seasons 2022-25",
+ "share_of_plays": 0.0501,
+ "share_of_plays_by_season": {
+  "2022": 0.0504,
+  "2023": 0.053,
+  "2024": 0.0357,
+  "2025": 0.0616
+ },
+ "share_by_down": {
+  "first": {
+   "plays": 58357,
+   "rpos": 0.0583
+  },
+  "second, 10 or less": {
+   "plays": 37876,
+   "rpos": 0.0602
+  },
+  "second, 11 or more": {
+   "plays": 6535,
+   "rpos": 0.0373
+  },
+  "third, 3 to 6": {
+   "plays": 9146,
+   "rpos": 0.0231
+  },
+  "third, 7 or more": {
+   "plays": 12806,
+   "rpos": 0.013
+  },
+  "fourth, 3 or more": {
+   "plays": 1431,
+   "rpos": 0.0021
+  },
+  "third and fourth, 2 or less": {
+   "plays": 7482,
+   "rpos": 0.0523
+  }
+ },
+ "thrown_share": 0.3185,
+ "thrown": {
+  "plays": 2134,
+  "epa": 0.0646,
+  "epa_se": 0.022,
+  "success": 0.5019,
+  "yards": 5.9203,
+  "sacks": 0.0286,
+  "scrambles": 0.0314,
+  "completion": 0.7901,
+  "interceptions": 0.009,
+  "air_yards": 2.1899,
+  "yac": 6.8681,
+  "yards_an_attempt": 6.2498,
+  "gains_20": 0.0489,
+  "touchdowns": 0.0379,
+  "time_to_throw": 1.8246
+ },
+ "thrown_screens": {
+  "plays": 902,
+  "epa": -0.0018,
+  "epa_se": 0.0248,
+  "success": 0.4512,
+  "yards": 4.888,
+  "sacks": 0.0,
+  "scrambles": 0.0011,
+  "completion": 0.9245,
+  "interceptions": 0.0011,
+  "air_yards": -2.485,
+  "yac": 7.7875,
+  "yards_an_attempt": 4.8901,
+  "gains_20": 0.0211,
+  "touchdowns": 0.0155,
+  "time_to_throw": 1.3198
+ },
+ "thrown_not_screens": {
+  "plays": 1232,
+  "epa": 0.1132,
+  "epa_se": 0.0334,
+  "success": 0.539,
+  "yards": 6.6761,
+  "sacks": 0.0495,
+  "scrambles": 0.0536,
+  "completion": 0.6805,
+  "interceptions": 0.0154,
+  "air_yards": 6.0018,
+  "yac": 5.8497,
+  "yards_an_attempt": 7.3584,
+  "gains_20": 0.0715,
+  "touchdowns": 0.0561,
+  "time_to_throw": 2.2363
+ },
+ "handed_off": {
+  "plays": 4567,
+  "epa": -0.0275,
+  "epa_se": 0.0104,
+  "success": 0.4143,
+  "yards": 4.4314
+ },
+ "other_runs": {
+  "plays": 47136,
+  "epa": -0.0309,
+  "epa_se": 0.0038,
+  "success": 0.4205,
+  "yards": 4.3491
+ },
+ "every_dropback": {
+  "plays": 80753,
+  "epa": 0.0247,
+  "epa_se": 0.0046,
+  "success": 0.457,
+  "yards": 6.1991,
+  "sacks": 0.0657,
+  "scrambles": 0.0507,
+  "completion": 0.6483,
+  "interceptions": 0.0226,
+  "air_yards": 7.749,
+  "yac": 5.1938,
+  "yards_an_attempt": 7.0776,
+  "gains_20": 0.0892,
+  "touchdowns": 0.0438,
+  "time_to_throw": 2.6841
+ },
+ "thrown_by_air_yards": {
+  "-99..0": {
+   "share": 0.5723,
+   "plays": 1148,
+   "epa": -0.0376,
+   "epa_se": 0.024,
+   "success": 0.4582,
+   "yards": 4.7195,
+   "sacks": 0.0,
+   "scrambles": 0.0,
+   "completion": 0.8859,
+   "interceptions": 0.0035,
+   "air_yards": -2.4077,
+   "yac": 7.7384,
+   "yards_an_attempt": 4.7195,
+   "gains_20": 0.0166,
+   "touchdowns": 0.0166,
+   "time_to_throw": 1.4474
+  },
+  "0..4": {
+   "share": 0.1486,
+   "plays": 298,
+   "epa": 0.1891,
+   "epa_se": 0.0493,
+   "success": 0.5537,
+   "yards": 5.4228,
+   "sacks": 0.0,
+   "scrambles": 0.0,
+   "completion": 0.7383,
+   "interceptions": 0.0034,
+   "air_yards": 2.4396,
+   "yac": 4.9045,
+   "yards_an_attempt": 5.4228,
+   "gains_20": 0.0369,
+   "touchdowns": 0.0805,
+   "time_to_throw": 2.1242
+  },
+  "4..8": {
+   "share": 0.1306,
+   "plays": 262,
+   "epa": 0.2677,
+   "epa_se": 0.0629,
+   "success": 0.6756,
+   "yards": 7.458,
+   "sacks": 0.0,
+   "scrambles": 0.0,
+   "completion": 0.6908,
+   "interceptions": 0.0115,
+   "air_yards": 6.1489,
+   "yac": 4.6188,
+   "yards_an_attempt": 7.458,
+   "gains_20": 0.042,
+   "touchdowns": 0.0534,
+   "time_to_throw": 1.9769
+  },
+  "8..12": {
+   "share": 0.0668,
+   "plays": 134,
+   "epa": 0.4075,
+   "epa_se": 0.1139,
+   "success": 0.6418,
+   "yards": 11.0075,
+   "sacks": 0.0,
+   "scrambles": 0.0,
+   "completion": 0.6567,
+   "interceptions": 0.0149,
+   "air_yards": 10.2612,
+   "yac": 6.4659,
+   "yards_an_attempt": 11.0075,
+   "gains_20": 0.0896,
+   "touchdowns": 0.0448,
+   "time_to_throw": 2.4401
+  },
+  "12..18": {
+   "share": 0.0444,
+   "plays": 89,
+   "epa": 0.3774,
+   "epa_se": 0.1649,
+   "success": 0.573,
+   "yards": 12.6517,
+   "sacks": 0.0,
+   "scrambles": 0.0,
+   "completion": 0.573,
+   "interceptions": 0.0449,
+   "air_yards": 15.1236,
+   "yac": 7.0196,
+   "yards_an_attempt": 12.6517,
+   "gains_20": 0.191,
+   "touchdowns": 0.0449,
+   "time_to_throw": 3.0777
+  },
+  "18..99": {
+   "share": 0.0374,
+   "plays": 75,
+   "epa": 0.2337,
+   "epa_se": 0.2231,
+   "success": 0.36,
+   "yards": 12.64,
+   "sacks": 0.0,
+   "scrambles": 0.0,
+   "completion": 0.3733,
+   "interceptions": 0.0533,
+   "air_yards": 27.9733,
+   "yac": 6.2143,
+   "yards_an_attempt": 12.64,
+   "gains_20": 0.3733,
+   "touchdowns": 0.12,
+   "time_to_throw": 3.2907
+  }
+ },
+ "routes": {
+  "SCREEN": 0.4566,
+  "QUICK OUT": 0.1046,
+  "SLANT": 0.095,
+  "FLAT": 0.0599,
+  "GO": 0.0442,
+  "HITCH/CURL": 0.0437,
+  "CROSS": 0.0427,
+  "HITCH": 0.0305,
+  "OUT": 0.0264,
+  "SWING": 0.0208,
+  "POST": 0.0198,
+  "SHALLOW CROSS/DRAG": 0.0147,
+  "IN": 0.0142,
+  "CORNER": 0.0102,
+  "IN/DIG": 0.0071,
+  "ANGLE": 0.0036,
+  "WHEEL": 0.003,
+  "DEEP OUT": 0.003
+ }
+}
