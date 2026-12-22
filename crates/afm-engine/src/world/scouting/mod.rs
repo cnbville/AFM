@@ -18,6 +18,7 @@
 //! Claude's, proposed, not confirmed (logged in `docs/world-model.md`).
 
 pub mod board;
+pub mod camp;
 pub mod dept;
 pub mod file;
 pub mod film;

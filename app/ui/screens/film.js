@@ -440,12 +440,12 @@ async function frCamp() {
   const groups = stSwitch('aria-label="Your group"', c.groups.map((g, k) => [k, esc(g)]), c.group, (k) => `data-act="frcampcoach" data-g="${k}"`);
   const campers = `${stTable('class="fm-tbl"', `<tr><th>Camper</th><th>School</th><th></th></tr>`, `${c.campers.map((p) => `<tr><td>${frWho(p.id, p.name)} <span class="fm-dim">${esc(p.pos)}</span></td><td class="fm-dim">${esc(p.meta)}</td><td>${p.offered || c.offered.includes(p.id) ? '<span class="fm-gold">Offered</span>' : frBtn("frcampoffer", { id: p.id }, "Offer on the spot")}</td></tr>`).join("")}`, { text: true })}`;
   return `<div class="pad sl fm">
-    <header class="fm-head"><div><div class="st-label">Film room · camp</div><h1 class="fm-h1">Your one-day camp</h1><p class="fm-sub">${c.campers.length} of your board's recruits came. Coach a group yourself and see them up close.</p></div></header>
+    <header class="fm-head"><div><div class="st-label">Film room · camp</div><h1 class="fm-h1">Your one-day camp</h1><p class="fm-sub">${numText(c.total)} ${c.total === 1 ? "camper" : "campers"} ${esc(c.from)}. ${c.ours ? `${c.ours} ${c.ours === 1 ? "is a kid" : "are kids"} you already work; the rest signed up on their own.` : "They signed up on their own."} Coach a group yourself and see them up close.</p></div></header>
     <div class="fm-cols"><div class="fm-main">
       ${frCard("Coach a group yourself", `${groups}${c.group == null ? '<p class="fm-dim">One group a day: the rest you see from a distance.</p>' : ""}`)}
       ${c.standouts.length ? frCard("Who stood out", c.standouts.map((s) => `<div class="fm-tile gold"><b>${frWho(s.id, s.name)}</b> ${esc(s.line)}</div>`).join("")) : ""}
       ${c.one_on_ones.length ? frCard("One-on-ones", c.one_on_ones.map((o) => `<div class="fm-tile">${esc(o.line)}</div>`).join("")) : ""}
-      ${frCard("The campers", campers)}
+      ${frCard("The campers", `${c.campers.length < c.total ? `<p class="fm-dim">${c.campers.length} of ${numText(c.total)}, the kids you work first. Your staff measures and times every one tonight.</p>` : ""}${campers}`)}
       <div class="fm-acts">${frBtn("frcampclose", {}, "Close camp")}</div>
     </div></div></div>`;
 }
