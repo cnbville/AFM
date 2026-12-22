@@ -326,6 +326,7 @@ pub fn keep(w: &mut World, id: u32) -> Result<String, String> {
         let p = &mut w.people[i];
         p.stage = Stage::College;
         p.college = Some(j);
+        crate::world::eligibility::mark_cadet(p, &w.programs);
         w.kept.note_college(i, j);
         p.path.push(j);
         p.walk_on = true;

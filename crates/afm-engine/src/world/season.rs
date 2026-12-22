@@ -1480,6 +1480,9 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
             p.note(format!("Walked away from football at {age}."));
             p.stage = Stage::Done;
         }
+        // A cadet on his academy's clock (`eligibility::cadet`) from his
+        // first camp there, whatever road brought him onto the roster.
+        super::eligibility::mark_cadet(p, programs);
         // A cadet who finds the academy isn't for him goes before his
         // service obligation starts with his third year (`academy_leave`).
         if p.stage == Stage::College
