@@ -356,10 +356,16 @@ pub(crate) fn incidents(w: &World, roster: &[usize]) -> u32 {
 
 // --- The roll ----------------------------------------------------------------------------
 
-/// The typical AI head coach's `rules::book_factor`, so the rates above
-/// stay the level's own: a stricter room than most is under them and a
-/// looser one over (measured on a small world, seed 739).
-const TYPICAL_RULES: f64 = 0.95;
+/// The typical head coach's `rules::book_factor` at a level, so the rates
+/// above stay the level's own: a stricter room than most is under them and a
+/// looser one over (the means of a small world, seed 739: `trouble_check`).
+const fn typical_rules(level: Level) -> f64 {
+    match level {
+        Level::HighSchool => 0.98,
+        Level::Nfl => 0.79,
+        _ => 0.89,
+    }
+}
 
 /// What a team's rules do to its men's risk: your book and how fairly you
 /// have used it (`rules::trouble_factor`), another head coach's book
@@ -374,7 +380,7 @@ pub fn rules_factor(w: &World, team: Option<Team>) -> f64 {
             None => rules::book_factor(&rules::standard(t.level())),
         }
     };
-    f / TYPICAL_RULES
+    f / typical_rules(t.level())
 }
 
 /// The team he is on and could be ruled by (none in the portal, cut, at a
@@ -420,7 +426,7 @@ fn risk(w: &World, i: usize, helped: &HashSet<u32>) -> f64 {
 
 /// The most `risk` can come to: the bound every night's draw is read
 /// against before the man is.
-const MOST: f64 = 3.0 * 2.2 * 1.2 * 1.15 * 1.25 / TYPICAL_RULES;
+const MOST: f64 = 3.0 * 2.2 * 1.2 * 1.15 * 1.25 / typical_rules(Level::College);
 
 /// Tonight's trouble among the world's college, high school and prep
 /// players, the dismissals due, and the year-old matters off the file.

@@ -1,6 +1,6 @@
 # The clock: how it works today
 
-College and high school trouble overnight (`folk/offfield.rs`) over main MAINSHA on 2026-12-22, before it merged.
+College and high school trouble overnight (`folk/offfield.rs`) over main 90cdd8c on 2026-12-22, before it merged.
 
 College games with a team short of men (2026-12-21, over main 58d2791, before it merged). High school grades moving up at each state's school year's end (2026-12-21, over main facb0bf, before it merged).
 

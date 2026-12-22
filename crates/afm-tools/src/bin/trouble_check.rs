@@ -3,7 +3,7 @@
 //! level's cases by month against the share real college arrests have in
 //! May to July, the cases by kind with the games they cost, the men sent
 //! off their team, the year's rate, and what the typical team's rules do
-//! to the risk at each level (`TYPICAL_RULES` is read from it).
+//! to the risk at each level (`offfield::typical_rules` is read from it).
 //! Usage: trouble_check [scale] [history_years] [seed] [days]
 
 use afm_engine::calendar::Date;

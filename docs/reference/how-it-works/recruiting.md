@@ -1,6 +1,6 @@
 # Recruiting: how it works today
 
-A dismissed player enters the portal the day he is sent off, and trouble means the past year (`world/folk/offfield.rs`): built over main MAINSHA on 2026-12-22, before it merged.
+A dismissed player enters the portal the day he is sent off, and trouble means the past year (`world/folk/offfield.rs`): built over main 90cdd8c on 2026-12-22, before it merged.
 
 What waits for a starter elsewhere, money or a bigger stage by his own makeup (`world/elsewhere.rs`): built over main 417dd99 on 2026-12-22, before it merged.
 
