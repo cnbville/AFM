@@ -891,6 +891,8 @@ fn deadline(w: &mut World, d: Date, y: &YearDates) {
 /// 5:00 PM: the Senior Bowl's and HBCU Legacy Bowl's finals (afternoon
 /// kickoffs).
 fn market(w: &mut World, d: Date, y: &YearDates) {
+    // Your planned cuts and releases due today are made.
+    super::front_office::planned::land(w, d);
     all_star(w, d, y.senior_bowl, "Senior Bowl", Level::College);
     all_star(w, d, y.hbcu_bowl, "HBCU Legacy Bowl", Level::College);
 }

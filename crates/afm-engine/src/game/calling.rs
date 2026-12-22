@@ -1985,6 +1985,25 @@ fn concept_share(
 /// its weight draws 19%.
 const BOOT_CALL: f64 = 3.5;
 
+/// The deep concepts' weight by down (the FBS passing lane, 2026-12-22):
+/// first down, second and 8 or more, third and fourth and 8 or more, and as
+/// much more again from the 40 to the 21, where a shot reaches the end zone.
+/// Real staffs take their shots on first and 10: 15.9% of FBS throws and
+/// 11.9% of the NFL's go 20 or more yards there, 10.9% and 9.2% on second
+/// and 7 to 10, 13.6% and 14.7% on third and 7 to 10; and 18.9% and 14.2%
+/// from the 40 to the 21 (`data/real-world/fbs_depth.json`). The sheet had
+/// it the wrong way round, 0.6 on first down and 1.1 on second and long.
+/// Sizes proposed, not confirmed.
+const SHOT_FIRST: f64 = 0.95;
+const SHOT_SECOND_LONG: f64 = 0.85;
+const SHOT_THIRD_LONG: f64 = 1.1;
+const SHOT_FIELD: f64 = 1.4;
+/// College staffs' lean to the shot on first down over the NFL's: they throw
+/// deep there a third more often, and about as often as the pros on third
+/// down. Every level called the pros' mix. High school has no real count of
+/// it, so its staffs keep the pros' (proposed, not confirmed).
+const COLLEGE_SHOT: f64 = 1.6;
+
 /// Each pass concept's weight on this snap, before `weigh` draws from them.
 /// It draws nothing and reads only the staff, memory, situation, context,
 /// the formation's backfield, set and (for designs, and on third and
@@ -2005,6 +2024,7 @@ fn concept_weights(
     let short = sit.togo <= 3.0;
     let red = sit.yardline_100 <= 20.0;
     let goal = sit.yardline_100 <= 8.0;
+    let college = matches!(ctx.level, Level::FBS | Level::FCS | Level::SmallCollege);
     let hurry = sit.hurry();
     // What the defense has been showing, as well as this coordinator can
     // read it, and what each concept is worth against that.
@@ -2051,12 +2071,17 @@ fn concept_weights(
                 }
                 PassDepth::Medium => w *= if long { 1.4 } else { 0.9 },
                 PassDepth::Deep => {
-                    w *= if long {
-                        1.1
+                    w *= if sit.down == 1 && !short {
+                        SHOT_FIRST * if college { COLLEGE_SHOT } else { 1.0 }
+                    } else if long {
+                        if sit.down == 2 { SHOT_SECOND_LONG } else { SHOT_THIRD_LONG }
                     } else if short {
                         0.4
                     } else {
                         0.6
+                    };
+                    if sit.yardline_100 > 20.0 && sit.yardline_100 <= 40.0 {
+                        w *= SHOT_FIELD;
                     }
                 }
             }

@@ -77,7 +77,7 @@ impl Guess {
         if let Some(&[v, more]) = mem.opp_tell.get(look) {
             let back = off.backfield as usize;
             let (mut vs, mut mores) = (0.0, 0.0);
-            for rows in mem.opp_tell.chunks_exact(3 * SET_COUNT) {
+            for rows in mem.opp_tell.as_chunks::<{ 3 * SET_COUNT }>().0 {
                 for x in &rows[back * SET_COUNT..(back + 1) * SET_COUNT] {
                     vs += x[0];
                     mores += x[1];
