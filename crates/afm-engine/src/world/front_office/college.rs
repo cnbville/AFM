@@ -665,7 +665,7 @@ pub fn deals_now(w: &World, j: usize) -> Option<(Deals, Deals)> {
 /// camp, when the engine starts counting the season in play
 /// (`cal.count_pending`), so in those six weeks every such senior still
 /// held next July's room: his deal stayed in the budget and on the split.
-fn payday_label(w: &World) -> i32 {
+pub(super) fn payday_label(w: &World) -> i32 {
     payday(w).date.year() - 1
 }
 
@@ -4193,6 +4193,17 @@ pub fn cut_words(w: &World, id: u32) -> Result<String, String> {
     if p.cal.portal.is_some() {
         return Err("He's in the portal already.".into());
     }
+    let out = if rec::window_open(w, j) {
+        "He's off the team today and enters the transfer portal, or leaves football if nobody takes him."
+    } else {
+        "He's off the team today and enters the next transfer window, or leaves football if nobody takes him."
+    };
+    Ok(format!("{out} {}", cut_costs(w, p, j)))
+}
+
+/// What a cut does to his scholarship and to your limit, as his question
+/// says it today and when it is planned (`planned`).
+pub fn cut_costs(w: &World, p: &crate::world::Person, j: usize) -> String {
     let prog = &w.programs[j];
     let season = w.dates.season;
     let limit = ncaa::roster_limits(prog, season).0;
@@ -4218,9 +4229,7 @@ pub fn cut_words(w: &World, id: u32) -> Result<String, String> {
     } else {
         format!(" His place under your {limit} goes to next year's class.")
     };
-    Ok(format!(
-        "He's off the team today and enters the next transfer window, or leaves football if nobody takes him. {aid}{place}"
-    ))
+    format!("{aid}{place}")
 }
 
 /// A player's deals end (his revenue share and his collective deal): when
@@ -4243,6 +4252,8 @@ pub fn cut(w: &mut World, id: u32) -> Result<String, String> {
     let j = super::program(w).ok_or("You have no college job.")?;
     let i = super::index_of(w, id).ok_or("No such player.")?;
     let today = w.today;
+    // A planned cut of him is done with.
+    super::planned::forget(w, super::planned::Who::Player(id));
     // Cut by you: the bond takes the blow (coach and player bonds).
     let me = w.career.as_ref().map(|k| k.coach);
     crate::world::folk::bonds::left_him(w, id, me, crate::world::folk::bonds::What::Cut);
@@ -4276,6 +4287,7 @@ pub fn cut(w: &mut World, id: u32) -> Result<String, String> {
         w.calendar
             .post(Event::new(today, Level::College, Kind::News, Loudness::Small, text).program(j).person(id, &name));
     }
+    rec::cut_enters(w, i);
     let text = format!("Cut {name}. {words}");
     note(w, text.clone(), Some(id));
     Ok(text)
@@ -4351,6 +4363,8 @@ pub struct ClassOutlook {
     pub signed_places: usize,
     pub held: usize,
     pub cap_left: usize,
+    /// The men with a place it leaves out because you planned their cuts.
+    pub planned: usize,
 }
 
 pub fn outlook(w: &World, j: usize) -> ClassOutlook {
