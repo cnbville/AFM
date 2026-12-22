@@ -167,7 +167,7 @@ fn stops(job: Job, level: Level, seed: u64) -> Vec<(Ask, bool)> {
     let setup = GameSetup::new(&home, &away, level, seed);
     let whole = play_game(&setup);
     let settings = Settings { stop: StopMode::EverySnap, ..Settings::default() };
-    let mut live = LiveGame::new(home, away, Params::of(&setup), 0, settings);
+    let mut live = LiveGame::new(home.clone(), away.clone(), Params::of(&setup), 0, settings);
     live.ctl.job = Some(job.clone());
     let mut out = Vec::new();
     let mut step = live.run();
