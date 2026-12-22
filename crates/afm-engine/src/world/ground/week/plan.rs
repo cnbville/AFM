@@ -112,7 +112,7 @@ fn area_need(
     w: &World,
     prog: usize,
     d: Date,
-) -> (Vec<f64>, std::collections::HashMap<usize, Vec<usize>>, road::Weights) {
+) -> (Vec<f64>, std::collections::BTreeMap<usize, Vec<usize>>, road::Weights) {
     let board = dept::watch(w, prog);
     let by_school = road::board_by_school(w, &board);
     let wt = road::weights(w, prog, &by_school);

@@ -678,6 +678,18 @@ pub fn generate_coach_as(
 }
 
 impl Coach {
+    /// His ties to the high schools `at` picks, summed in the schools'
+    /// order. A hash map walks its entries in a new order every run, and
+    /// decimals added in another order can differ in the last bit: two men
+    /// level on ties to an area (a coordinator and the position coach he
+    /// shared every player with) then swapped places from run to run, and
+    /// the same seed built another world.
+    pub(crate) fn ties_at(&self, at: impl Fn(usize) -> bool) -> f64 {
+        let mut ties: Vec<(usize, f64)> = self.ties.iter().map(|(&h, &t)| (h, t)).filter(|x| at(x.0)).collect();
+        ties.sort_unstable_by_key(|x| x.0);
+        ties.into_iter().map(|x| x.1).sum()
+    }
+
     /// A retired coach never comes back: his working part goes (memory
     /// diet item 9). Called at the year's cleanup and on load. One who
     /// still holds an off-field post (`junior_now`) keeps it while he does.
