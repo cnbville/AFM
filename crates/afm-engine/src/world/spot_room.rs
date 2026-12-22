@@ -8,7 +8,8 @@
 //!
 //! - **A man who has played in college** reads as his last season showed
 //!   (`nil_bid::season_read`, the read the portal and the NIL market use),
-//!   on one scale for every level (`recruiting::competition_discount`).
+//!   at his school's own level: a man who played it somewhere else moves
+//!   by the step between the two (`recruiting::competition_discount`).
 //! - **A recruit, or a man yet to play in college**, reads as his high
 //!   school film plus what men of his stars added to theirs in their first
 //!   college season ([`Lift`], read from the world's own freshmen the day
@@ -33,10 +34,12 @@
 
 use std::collections::HashMap;
 
+use super::data::Division;
 use super::folk::facts;
 use super::nil_bid::season_read;
 use super::recruiting::{competition_discount, film_raw, hs_played, recruiting_stars};
 use super::{Person, Stage, World};
+use crate::player::Level;
 use crate::positions::Position;
 
 /// How sharp two public reads are against each other, in rating points: a
@@ -60,7 +63,7 @@ pub const CLEAR: f64 = 0.8;
 /// Proposed, not confirmed.
 pub const RIVAL: f64 = 0.3;
 /// The fewest first-year men of a star group its lift is read from.
-const LIFT_MIN: usize = 5;
+const LIFT_MIN: usize = 20;
 
 /// What a first college season showed over the high school film before it,
 /// by stars (0 to 5), read from the world's own freshmen. All zero: none
@@ -69,26 +72,24 @@ pub type Lift = [f32; 6];
 
 /// The lift before the world's first read (a new world's first year, a
 /// small test world): what FBS men's first seasons showed over their film
-/// on seed 733, the five-stars at the four-stars' (nine men).
-const LIFT_START: Lift = [-1.2, -1.0, -0.9, -0.4, 0.8, 0.8];
+/// on seed 733, the few five-stars at the four-stars'.
+const LIFT_START: Lift = [-1.4, -1.0, -0.6, -0.5, 0.0, 0.0];
 
 /// The version of [`Lift`] (`World::first_lift_rev`): a file saved before
 /// lane RR1 reads 0 and reads it once when it loads.
 pub(crate) const LIFT_REV: u8 = 1;
 
 /// Reads the lift from the men whose first college season was the last one
-/// played: its play, at its level, over their last high school season's. A
+/// played: its play over their last high school season's. A
 /// star group with too few men steps up from the one below as that one did.
 pub(crate) fn refresh(w: &mut World) {
     let mut by: [Vec<f64>; 6] = Default::default();
     for p in w.people.iter().filter(|p| p.stage == Stage::College) {
-        let Some(c) = p.college else { continue };
         let Some([.., hs, first]) = p.player.history.get(..) else { continue };
         if hs.level.is_college() || !first.level.is_college() {
             continue;
         }
         if let (Some(film), Some(play)) = (hs.performance.get(), first.performance.get()) {
-            let play = play - competition_discount(w.programs[c].division);
             by[recruiting_stars(p).min(5) as usize].push(play - film);
         }
     }
@@ -140,15 +141,25 @@ fn standing(w: &World, p: &Person) -> f64 {
     s as f64 + 0.5 - (over + 0.5) / (over + under + 1.0)
 }
 
-/// The last season he showed in college, as the market reads it. None for a
-/// man yet to play there, though his high school season may still be the
-/// last on his file.
+/// The last season he showed in college, as the market reads it, at his
+/// school's own level. None for a man yet to play there, though his high
+/// school season may still be the last on his file.
 fn shown(w: &World, p: &Person) -> Option<f64> {
     let rows = &p.player.history;
-    match rows.last() {
-        Some(h) if h.level.is_college() && h.performance.get().is_some() => season_read(w, p),
-        _ => rows.iter().rev().filter(|h| h.level.is_college()).find_map(|h| h.performance.get()),
-    }
+    let (level, play) = match rows.last() {
+        Some(h) if h.level.is_college() && h.performance.get().is_some() => (h.level, season_read(w, p)?),
+        _ => rows.iter().rev().filter(|h| h.level.is_college()).find_map(|h| Some((h.level, h.performance.get()?)))?,
+    };
+    let here = w.programs[p.college?].division;
+    // The step from the level he played it at to his school's: the small
+    // colleges share one level on a man's file.
+    let from = match level {
+        Level::FBS => Division::FBS,
+        Level::FCS => Division::FCS,
+        _ if matches!(here, Division::FBS | Division::FCS) => Division::D2,
+        _ => here,
+    };
+    Some(play - competition_discount(from) + competition_discount(here))
 }
 
 /// His last high school season on film.
@@ -166,13 +177,12 @@ fn film(w: &World, p: &Person) -> f64 {
 }
 
 /// What the public expects of him next fall (a recruit: his first fall),
-/// on one scale for every level: a man in college from what he showed
-/// there, anyone else from his film and his stars.
+/// at his school's level: a man in college from what he showed there,
+/// anyone else from his film and his stars.
 pub fn read(w: &World, p: &Person) -> f64 {
     if p.stage == Stage::College {
-        let off = p.college.map_or(0.0, |c| competition_discount(w.programs[c].division));
         let year = if p.college_seasons <= 1 { FIRST_YEAR } else { MAN_YEAR };
-        return year + shown(w, p).map_or_else(|| film(w, p) + lift(w, recruiting_stars(p) as f64), |x| x - off);
+        return year + shown(w, p).unwrap_or_else(|| film(w, p) + lift(w, recruiting_stars(p) as f64));
     }
     let years = (p.class_of - w.dates.season - 1).clamp(0, 3) as f64;
     film(w, p) + lift(w, standing(w, p)) + BOY_YEAR * years

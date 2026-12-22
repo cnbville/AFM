@@ -197,13 +197,34 @@ fn a_freshman_yet_to_play_reads_on_his_film_and_the_lift() {
     assert!((gap - spot_room::FIRST_YEAR).abs() < 0.7, "{gap}");
     // Men who played a first season after their film set the lift.
     let before = read(&w, i);
-    men(&mut w, mine, Position::LB, &[70.0; 6]);
-    let six: Vec<usize> = w.programs[mine].roster[1..].to_vec();
-    for k in six {
+    men(&mut w, mine, Position::LB, &[70.0; 20]);
+    let class: Vec<usize> = w.programs[mine].roster[1..].to_vec();
+    assert_eq!(class.len(), 20);
+    for k in class {
         w.people[k].stars = 3;
         let row = season(&w, k, Level::HS, 60.0);
         w.people[k].player.history.insert(0, row);
     }
     spot_room::refresh(&mut w);
     assert!((read(&w, i) - 70.0).abs() < 0.7, "{before} then {}", read(&w, i));
+}
+
+#[test]
+fn a_man_reads_at_his_schools_level() {
+    let (mut w, mine, _, _) = recruit(Position::S, 3, 60.0);
+    men(&mut w, mine, Position::S, &[60.0]);
+    let k = w.programs[mine].roster[0];
+    let at = |w: &World| spot_room::read(w, &w.people[k]);
+    let here = at(&w);
+    // He played it in the FBS: a Division III room sees that season as a
+    // better one than its own men's.
+    w.programs[mine].division = Division::D3;
+    assert!((at(&w) - here - 7.0).abs() < 1e-6);
+    // A Division III man in a Division III room reads as the FBS man does
+    // in his own: what he showed, with no step.
+    w.people[k].player.history.last_mut().unwrap().level = Level::SmallCollege;
+    assert!((at(&w) - here).abs() < 1e-6);
+    // The step up to the FBS from the small colleges.
+    w.programs[mine].division = Division::FBS;
+    assert!((at(&w) - here + 5.0).abs() < 1e-6);
 }
