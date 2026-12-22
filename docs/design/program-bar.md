@@ -298,6 +298,7 @@ The picks taken in the build, all proposed, not confirmed:
 9. **The expired deal reads the fit** (2026-12-22, night proxy, a gap found by PR 1342). A deal that ran out after a season under the bar (a read of 0.12 or more, `UNDER_READ`) was never renewed, on top of the fit's own firings. The fit already counts deals not renewed as forced out (`scripts/coach_heat.py`), and real FBS schools extend the head coaches they keep: of 188 forced out after the season, 2010-2025, one was a deal not renewed (Doc Holliday, Marshall, after 2020; `coach_firings.json`). Now an expiring deal is the same draw as a firing, with nothing owed (the buyout is 0, so the boss's full chance); a coach it lets go is "not retained when his contract ran out", and a kept coach is renewed. Every college level (not measured on a world).
 10. **The vote of confidence counts goodwill once** (2026-12-22, night proxy, a gap found by PR 1334). The fit already lowers a coach's chance for his titles here, and his bank already takes off what it covers; a second roll then saved 60-95% of the loyal winners the fit fired, and read "winning" as a .700 career record at any school. Now the review draws once: under the fit's chance he is fired, and between it and the chance with nothing built here (no legacy, an empty bank) a coach five seasons or more in the job who rarely left one gets the vote of confidence and a prove-it year, if the season without that goodwill is under the bar (`review::Read::without_goodwill`, `staff::stayed`). His firings stay at the fit's rate; the vote only names which kept coaches were kept by their record here (proposed, not confirmed; not measured on a world).
 11. **The last-chance season reads the fit** (2026-12-22, night proxy, a gap found by PR 1339). Any season under the bar ended a prove-it year for sure; real FBS head coaches five seasons or more in the job, kept after heat of 0.5 or more and under the bar again, were forced out after the season 23% of the time (6 of 26), and 8% when goodwill or titles had covered the down year (4 of 48; `coach_heat.json`, `last_chance`, from `scripts/coach_heat.py`). Now the prove-it year's review is the fit's own draw with one term fitted on top of it: the down year's heat times this one's (`review::PROVE_IT`, 0.977 ± 0.6). The NFL's and high schools' reviews are unchanged (not measured on a world).
+12. **A kept coach's deal follows his standing** (2026-12-22, night proxy, a gap found by PR 1344). A coach kept at the end of his deal after a season under the bar got the program's full new term (4 to 6 years) at the same pay. Real schools add a year or two to a coach they keep through a down year (Mike Stoops at Arizona, Chuck Priore at Stony Brook) and withhold the customary extension with his pay kept (Luke Fickell at Wisconsin, 2025). Now, after a season under the bar, an expiring deal runs the coming season and one more, or two more when his read past his goodwill sits low on the fit's bend, at the same pay, and no early extension or raise comes from a good record (`staff::kept_term`; sizes proposed, not confirmed; not measured on a world).
 
 ### Measured on seed 677, scale 0.02, 30 years, stand-in games
 
@@ -319,6 +320,37 @@ FBS seasons from the third on, forced out by heat (world main / PB2 / real): no 
 - **In season it rose** to 7.5% (real 4.3%): a coach kept on a chance of 0.2 or more carries the hot seat into the next season (`hot_seat::SEAT_CARRY`), and the real fit keeps many more coaches with heat at a chance of 0.25 to 0.35 than the old read did, so more seats carry into a season whose in-season chance was sized on the old read. That is lane PB4's to read against the bar and the bank, and with it the low-heat bands (0-1), where most of the world's extra firings are in-season ones.
 - **The NFL** came out at 15.5% against main's 18.5% (124 against 148 forced out in 799 seasons; the first try, at a shift of 1.0, gave 21.2%). One small world, so the shift stays at 0.75 for the world measure.
 - **The FCS and the smaller colleges** fire less than before (10.3% against 15.3%, 4.5% against 7.7%), about in proportion to the FBS's own drop after the season (to two thirds), as sized.
+
+## PB5, coordinators on their own side (built 2026-12-22)
+
+A kept head coach judges each coordinator on his own side of the ball (`world/staff/side_read.rs`; how it works in `docs/reference/how-it-works/staff-and-coaches.md`, the staff review). The old review gave every coordinator past his first season a 42% chance after an ordinary season (`STAFF_TURN` 0.3 × 1.4 for a coordinator) and never under 17% after a good one, because it was sized (minor bug 263) to make all on-field turnover real by firings alone, before the offer bar freed the voluntary moves. Coordinators now leave that review; position coaches keep it.
+
+- **The side read.** When the regular season is booked, each team's offense and defense are read against their men: the side's production (expected points added a play on the engine, points a game on the stand-in) fitted on its starters' mean rating as they play and on the other side of the teams it played, one fit a division, side and kind of game, the residual in the fit's spread (`ProgramSeason::sides`). The NFL the same from its 32 clubs' points, only for a season played mostly on the engine (`NflTeamSeason::sides`).
+- **The cut.** His last two seasons in the seat (the last two thirds), seen through the head coach's eye (his evaluation), on a logistic: about 3% at his men's level, 1.6% a spread over, 12% a spread under, 35% two under; the head coach's own heat on the program's bar falls on the weaker side, more when his seat is hot in public; a holdover he found there goes more readily, a man of his tree and a loyal head coach's less. No flat chance.
+- **The NFL** reads its coordinators the same way on the club's bar, in place of the old (0.42 − the win share) × 1.5.
+
+The picks, all proposed, not confirmed: the intercept −3.4 (`BASE`), 1.4 a spread under and 0.7 over (`UNDER`, `OVER`), the heat 1.5 on the weaker side's share 0.5 − 0.5 × the read (`HEAT`), the hot seat 0.4 (`HOT`), a holdover +0.4 and his tree −0.5 (`HOLDOVER`, `HIS_TREE`), loyalty −0.04 a point (`LOYALTY`), the eye's error 0.5 spreads at evaluation 10 (`EYE`), ten teams a fit, 200 snaps for expected points. The stats and the head coach's own read of his men are what he sees; the hidden ceiling is never read.
+
+### Measured on seed 727, scale 0.02, 30 years, stand-in games
+
+Main (362a02d) and the branch, each built with `bar_check world new 0.02 30 727`; both read with the branch's `bar_check`, whose new "Coordinators (lane PB5)" part reads every coordinator stint. The full outputs are in the project folder at `afm/program-bar/pb5/`.
+
+FBS coordinator jobs that ended, a share of the seats a season, 2016-2025:
+
+| Why | Main | PB5 | Real (estimate) |
+|---|---|---|---|
+| Let go by a kept head coach | 29.3% | 9.4% | about 10% |
+| Left for another job | 19.0% | 17.3% | about 15% |
+| Let go by the new staff | 11.3% | 11.8% | about 13% |
+| Fired during the season | 1.7% | 2.3% | |
+| Retired | 1.7% | 1.8% | 1-2% |
+| **All** | **63.1%** | **42.8%** | **about 40%** |
+
+- **The cut follows the side**: let go 43% of seasons whose side read under −1.5, 21% at −1.5 to −0.5, 6.8% near his men's level, 1.8% at 0.5 to 1.5 and none over 1.5. By the season's win share 21.7% at under 30% wins down to 1.2% at 80% or more (main 44% to 5.9%, and 35.6% at 60-69%: an 8-4 team lost a coordinator one season in three).
+- **Head coaches** are forced out as before (FBS 9.8% a season against 9.5%, real 9.4%); the FCS's fell from 12.0% to 10.9%.
+- **The NFL** on the stand-in has no side read, so only its heat reads: let go by a kept head coach 1.0% to 4.7% of seats, all changes 26.9% to 30.4%. Real changed 36 of 64 seats in the 2026 cycle with 10 new head coaches (CBS, Fox), so the world's NFL coordinator market is still slow; it reads its sides on an engine world, not measured here.
+
+What is left of PB5: position coaches judged on their own room (the room's growth against its age group and its play) and sized on their own.
 
 ## The stand-in's game luck, sized on real records (2026-12-21)
 
@@ -344,7 +376,7 @@ Each in its own fresh thread, in this order:
 | PB2 | Built 2026-12-21. Goodwill, heat and the firing read at every level, the roster read both ways and progress in years 1-3; replaces the core of `college_review`, `nfl_firing` and `hs_review` |
 | PB3 | What you see and what it pays: the boss's preseason goals with their reason, the press and stories, donors and recruits reading the heat, rewards on the bar |
 | PB4 | In season: the hot seat reads the pace against the bar and the bank |
-| PB5 | Coordinators and position coaches judged on their own side (the offer bar lane it waited on merged 2026-12-10) |
+| PB5 | Coordinators and position coaches judged on their own side (the offer bar lane it waited on merged 2026-12-10). Coordinators built 2026-12-22; position coaches not built |
 
 Each lane measures with `bar_check` on a small world and runs the world measure only with Cain's yes on its cost.
 

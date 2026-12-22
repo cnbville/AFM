@@ -129,7 +129,7 @@ impl Team {
     }
 
     /// Ratings of the roster (not practice squad) at a position, best first.
-    fn roster_ratings(&self, pos: Position) -> Vec<(f64, u32)> {
+    pub(crate) fn roster_ratings(&self, pos: Position) -> Vec<(f64, u32)> {
         let mut v: Vec<(f64, u32)> =
             self.depth[pos.index()].iter().filter(|m| m.on_roster()).map(|m| (m.rating, m.age)).collect();
         v.sort_by(|a, b| b.0.total_cmp(&a.0));

@@ -60,13 +60,19 @@ fn both_ways(make: impl Fn() -> (World, usize), scope: Scope) {
     assert!(!k.no_fire && k.no_fire_since == since);
 }
 
+fn tiny_seeded(seed: u32) -> World {
+    World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, seed, ..Default::default() })
+}
+
 #[test]
 fn an_nfl_owner_would_fire_you_but_the_override_keeps_you() {
     // Four seasons in, a 2-15 season a club's bar of 3 above, two without a
-    // win, an impatient owner (this seed's roll fires).
-    both_ways(
-        || {
-            let mut w = tiny();
+    // win, an impatient owner. The owner's call is a roll (at most 0.9), so
+    // the test takes the first world seed whose roll fires, whatever else in
+    // the carousel draws from the world's stream before it.
+    let make = |seed: u32| {
+        move || {
+            let mut w = tiny_seeded(seed);
             let t = (0..w.clubs.len()).find(|&t| crate::world::franchise::active(t, w.year)).unwrap();
             let c = w.start_career(&you(), Job::Nfl(t), 7);
             let year = w.year;
@@ -85,13 +91,21 @@ fn an_nfl_owner_would_fire_you_but_the_override_keeps_you() {
                 coach: Some(c),
                 round: 0,
                 division_title: false,
+                sides: None,
             });
             bar_of(&mut w.bars.nfl, t);
             assert_eq!(w.coaches[c].job.unwrap().employer, Employer::Nfl(t));
             (w, c)
-        },
-        Scope::NflFirings,
-    );
+        }
+    };
+    let seed = (0..64)
+        .find(|&s| {
+            let (mut w, c) = make(s)();
+            carousel(&mut w, Scope::NflFirings);
+            w.coaches[c].job.is_none()
+        })
+        .expect("a seed whose owner fires");
+    both_ways(make(seed), Scope::NflFirings);
 }
 
 /// Six seasons in, a 2-10 season under the program's bar and a deal that
@@ -116,13 +130,16 @@ fn deal_runs_out(seed: u32) -> (World, usize) {
 }
 
 /// The review's end on one draw: the reason if the job ended (none if he
-/// was kept), his deal's last season and the season reviewed.
-fn deal_outcome(seed: u32) -> (Option<&'static str>, i32, i32) {
+/// was kept), his deal's last season, the season reviewed and his pay
+/// before and after.
+fn deal_outcome(seed: u32) -> (Option<&'static str>, i32, i32, (f64, f64)) {
     let (mut w, c) = deal_runs_out(seed);
     let year = w.year;
+    let pay = w.coaches[c].contract.map_or(0.0, |k| k.salary);
     carousel(&mut w, Scope::College);
     let why = w.coaches[c].job.is_none().then(|| w.coaches[c].history.last().map(|s| s.ended).unwrap());
-    (why, w.coaches[c].contract.map_or(0, |k| k.through), year)
+    let k = w.coaches[c].contract;
+    (why, k.map_or(0, |k| k.through), year, (pay, k.map_or(0.0, |k| k.salary)))
 }
 
 #[test]
@@ -144,15 +161,32 @@ fn a_deal_that_runs_out_after_a_down_year_is_the_fits_call() {
     let (mut gone, mut kept) = (0, 0);
     for s in 0..40 {
         match deal_outcome(s) {
-            (Some(why), _, _) => {
+            (Some(why), _, _, _) => {
                 assert_eq!(why, "not retained when his contract ran out", "seed {s}");
                 gone += 1;
             }
-            (None, through, year) => {
-                assert!(through > year, "seed {s}: kept with a deal through {through} in {year}");
+            (None, through, year, (before, after)) => {
+                // Kept through a down year: a year or two past the coming
+                // season, not a full new deal, at the same pay.
+                assert!(
+                    through == year + 2 || through == year + 3,
+                    "seed {s}: kept with a deal through {through} in {year}"
+                );
+                assert_eq!(before, after, "seed {s}: the pay is held");
                 kept += 1;
             }
         }
     }
     assert!(gone > 0 && kept > 0, "both ends happen: {gone} let go, {kept} renewed");
+}
+
+#[test]
+fn a_kept_coachs_new_term_follows_his_read() {
+    use crate::world::staff::kept_term;
+    // Just under the bar: two seasons added past the coming one.
+    assert_eq!(kept_term(0.12, 6), 3);
+    // Deep under it, kept anyway: one more past the coming season.
+    assert_eq!(kept_term(1.0, 6), 2);
+    // Never past the program's usual term (a junior college's two).
+    assert_eq!(kept_term(0.12, 2), 2);
 }

@@ -463,6 +463,7 @@ fn an_ai_coachs_fire_lifts_a_losing_room_as_yours_does() {
             share: None,
             vacated: 0,
             post: Default::default(),
+            sides: None,
         }];
         let t = crate::world::folk::Team::College(k);
         (manner::losing_team(&w, t, c), manner::ai_fit(&w, Some(c), i))
