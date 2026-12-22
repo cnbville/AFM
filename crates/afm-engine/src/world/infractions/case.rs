@@ -1634,7 +1634,7 @@ pub fn penalty_words(w: &World, case: &super::Case) -> Vec<String> {
             Penalty::Fine { dollars, .. } => format!("a {} fine", crate::world::front_office::dollars(*dollars)),
             Penalty::Scholarships { total, .. } => format!("{total} scholarships"),
             Penalty::Postseason { years, .. } => {
-                format!("{} without a postseason", counted(*years as u32, "year"))
+                format!("{} without a postseason", counted(*years, "year"))
             }
             Penalty::Visits { cut, .. } => format!("official visits down {:.0}%", cut * 100.0),
             Penalty::Calls { from, until } => {
@@ -1647,7 +1647,7 @@ pub fn penalty_words(w: &World, case: &super::Case) -> Vec<String> {
                 format!("the head coach out {}", counted(*games as u32, "game"))
             }
             Penalty::Vacated { season, wins } => {
-                format!("{} vacated from {season}", counted(*wins as u32, "win"))
+                format!("{} vacated from {season}", counted(*wins, "win"))
             }
             Penalty::Ineligible { games, .. } => {
                 format!("a player out {}", counted(*games as u32, "game"))
