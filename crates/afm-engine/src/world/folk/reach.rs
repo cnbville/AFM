@@ -267,6 +267,51 @@ pub fn urgent(w: &World, i: usize, j: usize) -> bool {
     (mine - best).abs() <= fc::hs_bar(w, i)
 }
 
+/// Whether the coach who left was close to this kid, so his family calls
+/// about it (Cain, 2026-12-22: every offered kid's family called on his
+/// first morning about a coach most had never dealt with): the head coach
+/// (he sells every kid on the board), the position coach for his group, or
+/// the man who recruits his state (his home state). A point that names no
+/// coach on the staff reads as close. Sizes proposed, not confirmed.
+pub(crate) fn close_to_leaver(w: &World, i: usize, j: usize, pt: &claims::Point) -> bool {
+    use crate::world::coach::{Employer, Role};
+    let Some(k) = pt.refs.iter().find_map(|r| match r {
+        claims::Ref::Coach(k) => Some(*k),
+        _ => None,
+    }) else {
+        return true;
+    };
+    let Some(c) = w.coaches.get(k) else { return true };
+    // His role at this school: the job he holds now, else the stint that
+    // just ended there.
+    let role = c
+        .job
+        .filter(|jb| jb.employer == Employer::College(j))
+        .map(|jb| jb.role)
+        .or_else(|| c.history.iter().rev().find(|s| s.employer == Employer::College(j)).map(|s| s.role));
+    let p = &w.people[i];
+    match role {
+        Some(Role::HeadCoach) | None => true,
+        Some(Role::PositionCoach(g)) if g == crate::world::coach::Group::of(p.player.position) => true,
+        _ => c.home_state == Some(p.home_state),
+    }
+}
+
+/// Whether money stays off a family's call card (Cain, 2026-12-22: families
+/// called about a coach leaving and the voice led with money from their
+/// stock wants): the call is about an event that doesn't touch money, and
+/// you've named no money to him. Money comes up when the call is about an
+/// offer, or your offer carries money. The family's wants stay as they are
+/// for every other talk and for "What he's after".
+pub fn money_off_the_call(w: &World, s: &Scene) -> bool {
+    let Some((ev, g)) = family_about(s) else { return false };
+    if g == Group::Money || ev == Point::NewOffer {
+        return false;
+    }
+    let Some(i) = super::person(w, s.a as u32) else { return false };
+    !crate::world::front_office::college::money_from(w, s.b as usize, i).is_some_and(|m| m > 0.0)
+}
+
 /// The event his family would call about today, with the group it
 /// touches: the freshest on his sheet they haven't talked through with you.
 pub(crate) fn family_reason(w: &World, i: usize, j: usize) -> Option<(Point, Group)> {
@@ -281,6 +326,7 @@ pub(crate) fn family_reason(w: &World, i: usize, j: usize) -> Option<(Point, Gro
         .filter(|pt| pt.known && pt.kind.family() == Family::Event)
         .filter(|pt| !talked_through(w, p.player.id, pt))
         .filter(|pt| pt.kind != Point::CoachLeft || pt.get("coach").is_some())
+        .filter(|pt| pt.kind != Point::CoachLeft || close_to_leaver(w, i, j, pt))
         .filter(|pt| {
             // Another offer matters from a school ahead of you on his list.
             pt.kind != Point::NewOffer

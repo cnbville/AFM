@@ -595,3 +595,34 @@ fn a_rival_offer_that_can_wait_costs_when_left_and_a_call_back_answers_it() {
     coming::day(&mut w);
     assert_eq!(makeup::trust(&w, him), trust, "your call answered him");
 }
+
+/// A coach leaving is a call for the families close to him (Cain,
+/// 2026-12-22: every offered kid's family called on his first morning about
+/// a coach most had never dealt with): the head coach's, his position
+/// coach's, and the families in the state he recruits.
+#[test]
+fn a_coach_leaving_is_a_call_for_the_families_close_to_him() {
+    let (w0, mine, kids) = class(60);
+    let mut w = w0;
+    let i = kids[0];
+    let pos = crate::world::coach::Group::of(w.people[i].player.position);
+    let state = w.people[i].home_state;
+    let left = |k: usize| claims::Point::new(Kind::CoachLeft).text("coach", "Coach X").refer(claims::Ref::Coach(k));
+    let staff = w.programs[mine].position_coaches;
+    // His position coach: close.
+    let pc = staff[pos as usize].expect("a position coach for his group");
+    assert!(reach::close_to_leaver(&w, i, mine, &left(pc)), "his own position coach");
+    // The head coach: close.
+    let hc = w.programs[mine].head_coach.unwrap();
+    assert!(reach::close_to_leaver(&w, i, mine, &left(hc)), "the head coach");
+    // Another group's coach from another state: not close.
+    let other = (0..staff.len())
+        .filter(|&g| g != pos as usize)
+        .filter_map(|g| staff[g])
+        .find(|&k| w.coaches[k].home_state != Some(state))
+        .expect("another group's coach from elsewhere");
+    assert!(!reach::close_to_leaver(&w, i, mine, &left(other)), "a stranger's family doesn't call");
+    // The same man recruiting his state: close.
+    w.coaches[other].home_state = Some(state);
+    assert!(reach::close_to_leaver(&w, i, mine, &left(other)), "the man who recruits his state");
+}
