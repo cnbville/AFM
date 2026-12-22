@@ -56,6 +56,32 @@ fn main() {
         resident(),
         w.today
     );
+    // Scratch (long-run gap read, never merged): the summer worlds of 19
+    // December hold penalties from the infraction rules before #1307 and
+    // #1336. Lifted once, at the first leg.
+    if std::env::var("AFM_LIFT_NCAA").is_ok_and(|v| v == "1") {
+        let year = w.year;
+        let mut by: std::collections::BTreeMap<&str, [u32; 4]> = Default::default();
+        for p in w.programs.iter_mut() {
+            let e = by.entry(p.division.name()).or_default();
+            e[0] += 1;
+            e[1] += u32::from(p.era.ban_until >= year);
+            e[2] += u32::from(p.era.cut_in(year) > 0);
+            e[3] += p.era.cut_in(year);
+            p.era.cut = 0;
+            p.era.cut_until = 0;
+            p.era.ban_until = 0;
+        }
+        let shown = w.coaches.iter().filter(|c| c.show_cause.is_some_and(|y| y >= year)).count();
+        for c in w.coaches.iter_mut() {
+            c.show_cause = None;
+        }
+        println!(
+            "penalties lifted in {year}: division -> [programs, banned, cut, scholarships cut] {by:?}; show-causes {shown}; open cases dropped {}",
+            w.infractions.open.len()
+        );
+        w.infractions.open.clear();
+    }
     let target = Date::ymd(w.today.year() + seasons, 1, 1);
     let stem = format!(
         "{}-jan{}",

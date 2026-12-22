@@ -63,7 +63,7 @@ jobs:
       - name: Play
         run: |
           f=$(realpath "$(ls out/*.afmworld | head -1)")
-          tools/afm_future "$f" "${{ inputs.seasons }}" 2>&1 | tee leg.txt
+          AFM_LIFT_NCAA=1 tools/afm_future "$f" "${{ inputs.seasons }}" 2>&1 | tee leg.txt
           ls -la out/ && du -sh out/* && df -h / /mnt
           { echo '### Leg 1'; echo '```'; cat leg.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
