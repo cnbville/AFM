@@ -2723,9 +2723,14 @@ pub(crate) fn fire_share(buyout: f64, money: f64) -> f64 {
 ///   season), so a second season under the bar is a real risk, not a
 ///   sure firing. It comes out of the coaches
 ///   the fit keeps, so his record here counts once. A coach near the end
-///   of his contract after a good year gets a new one; an expiring
-///   contract after a season under the bar is not renewed, unless he was
-///   just backed (it renews for his prove-it year).
+///   of his contract after a good year gets a new one.
+/// - A deal that runs out is the same call as a firing, read through the
+///   same fit with nothing owed (the buyout is 0, so the boss's full
+///   chance): the fit's firings include the real deals not renewed
+///   (`coach_heat.py` counts them as forced out), and a kept coach is
+///   renewed, as real schools extend the coaches they keep rather than
+///   carry a lame duck (FBS 2010-2025: one head coach of 188 forced out was
+///   a deal not renewed, Doc Holliday at Marshall after the 2020 season).
 fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Vec<Opening>) {
     // You as the interim head coach of a summer takeover: the athletic
     // director decides on the job from your season (summer start, item 2).
@@ -2833,6 +2838,10 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
             fire = true;
             if proving_now {
                 why = "fired after his prove-it year";
+            } else if expired {
+                // His deal ran out: the school's call not to renew it is the
+                // same call as a firing, with nothing owed.
+                why = "not retained when his contract ran out";
             }
         } else if roll < p_bare && bare.read >= review::UNDER_READ && stayed(w, c, tenure) {
             w.coaches[c].prove_it = Some(year);
@@ -2848,11 +2857,6 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
                 ),
             );
         }
-    }
-    // A deal that runs out after a season under the bar isn't renewed.
-    if !fire && expired && read >= review::UNDER_READ && !contending && w.coaches[c].prove_it != Some(year) {
-        fire = true;
-        why = "not retained when his contract ran out";
     }
     if w.logging() {
         let outcome = match () {

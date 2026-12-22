@@ -76,9 +76,9 @@ pub const LOWER_SHARE: f64 = 1.15;
 /// The athletic director's read error: heat per share of a season he
 /// misreads (his judgement's 0.02-0.1 of a season; proposed, not confirmed).
 pub const ERROR_HEAT: f64 = 2.0;
-/// A season under the bar, in the read: an expiring deal isn't renewed and
-/// a prove-it year ends from here (the old read's 0.03 of a season under,
-/// in heat; proposed, not confirmed).
+/// A season under the bar, in the read: a vote of confidence and a prove-it
+/// year are read from here (the old read's 0.03 of a season under, in heat;
+/// proposed, not confirmed).
 pub const UNDER_READ: f64 = 0.12;
 /// The last-chance season: a coach kept after a season under the bar is
 /// judged harder on the next one, on the heat that season left times this
