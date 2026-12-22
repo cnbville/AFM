@@ -8,7 +8,7 @@
 //! reads the stat book, and each row's role as the season left it.
 //! Usage: role_check [seed] [history_years] [scale]
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use afm_engine::game::roster::GamePlayer;
 use afm_engine::league::depth_slots;
@@ -95,7 +95,7 @@ fn main() {
     let mut w = World::new(opts);
     println!("history built in {:.0}s; year {}", t.elapsed().as_secs_f64(), w.year);
     let year = w.year;
-    let mut seen: HashMap<u32, Seen> = HashMap::new();
+    let mut seen: BTreeMap<u32, Seen> = BTreeMap::new();
     let mut camp_done = false;
     let mut last_week = 0;
     while w.year == year {

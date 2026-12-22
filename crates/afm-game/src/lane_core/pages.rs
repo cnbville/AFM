@@ -834,6 +834,11 @@ pub fn profile(w: &World, id: u32) -> Result<Value, String> {
     v["stage"] = json!(format!("{:?}", p.stage));
     v["listed"] = json!(desk::is_listed(w, id));
     // Your own college player: what a cut would do (minor bug 60).
+    // His planned cut, yours alone to see (summer start, lane SS4).
+    v["planned_cut"] = {
+        use afm_engine::world::front_office::planned;
+        json!(planned::of(w, planned::Who::Player(id)).map(|p| crate::lane_planned::row(w, p)))
+    };
     v["college_cut"] = json!(afm_engine::world::front_office::college::cut_words(w, id).ok());
     // Every move that fits him for your seat (minor bugs 62-63).
     v["moves"] = json!(super::moves::player(w, id));

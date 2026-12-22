@@ -17,7 +17,7 @@
 //! Refit after engine changes that move the reads:
 //! `cargo run --release --bin results_fit -- 2000 [seed] [csv]`
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write as _;
 
 use afm_engine::attributes::ATTRIBUTE_COUNT;
@@ -124,7 +124,7 @@ fn ols(rows: &[Row], vecs: &[[f32; NV]], ctx: bool) -> (f64, Vec<f64>, f64, Vec<
     let n = rows.len() as f64;
     m.iter_mut().for_each(|x| *x /= n);
     my /= n;
-    let (xtx, xty) = rows
+    let parts: Vec<(Vec<f64>, Vec<f64>)> = rows
         .par_chunks(4096)
         .map(|ch| {
             let mut xtx = vec![0.0; k * k];
@@ -147,25 +147,26 @@ fn ols(rows: &[Row], vecs: &[[f32; NV]], ctx: bool) -> (f64, Vec<f64>, f64, Vec<
             }
             (xtx, xty)
         })
-        .reduce(
-            || (vec![0.0; k * k], vec![0.0; k]),
-            |mut a, b| {
-                a.0.iter_mut().zip(&b.0).for_each(|(x, y)| *x += y);
-                a.1.iter_mut().zip(&b.1).for_each(|(x, y)| *x += y);
-                a
-            },
-        );
+        .collect();
+    // Added up in the rows' order, not the order the threads finish in, so
+    // the same rows always give the same fit.
+    let (mut xtx, mut xty) = (vec![0.0; k * k], vec![0.0; k]);
+    for (a, b) in &parts {
+        xtx.iter_mut().zip(a).for_each(|(x, y)| *x += y);
+        xty.iter_mut().zip(b).for_each(|(x, y)| *x += y);
+    }
     let inv = invert((0..k).map(|i| xtx[i * k..i * k + k].to_vec()).collect());
     let w: Vec<f64> = (0..k).map(|i| (0..k).map(|j| inv[i][j] * xty[j]).sum()).collect();
     let a = my - (0..k).map(|i| w[i] * m[i]).sum::<f64>();
-    let sse: f64 = rows
+    let misses: Vec<f64> = rows
         .par_iter()
         .map_init(Vec::new, |f, r| {
             feats(r, vecs, ctx, f);
             let p: f64 = a + (0..k).map(|i| w[i] * f[i]).sum::<f64>();
             (r.y as f64 - p).powi(2)
         })
-        .sum();
+        .collect();
+    let sse: f64 = misses.iter().sum();
     let s2 = sse / (n - k as f64 - 1.0).max(1.0);
     let se: Vec<f64> = (0..k).map(|i| (s2 * inv[i][i]).max(0.0).sqrt()).collect();
     (a, w, s2.sqrt(), se)
@@ -349,7 +350,7 @@ fn main() {
                 // team's snaps or more, times a starter's season (kickers
                 // and punters: trials per game they kicked in). Their
                 // skill as it stood, for its spread among regulars.
-                let mut by: HashMap<u32, usize> = HashMap::new();
+                let mut by: BTreeMap<u32, usize> = BTreeMap::new();
                 for r in rs {
                     *by.entry(r.id).or_default() += 1;
                 }
@@ -381,7 +382,7 @@ fn main() {
                 // What the model leaves in a man's mean result, beyond the
                 // trials' own noise, in each half; what follows him to
                 // another team is what his two halves share.
-                let mut res: HashMap<(u32, bool), (f64, f64)> = HashMap::new();
+                let mut res: BTreeMap<(u32, bool), (f64, f64)> = BTreeMap::new();
                 let mut f = Vec::new();
                 for r in rs {
                     feats(r, &vecs, ctx, &mut f);
