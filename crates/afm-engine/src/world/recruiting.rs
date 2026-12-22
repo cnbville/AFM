@@ -618,15 +618,21 @@ pub(crate) fn draft_reads(w: &mut World) {
     // The hidden-gem footprint (world item 9): this season's flags, as the
     // scouts' own stat services show them in December.
     let feet = super::records::current_footprints(w);
+    let read = |p: &super::Person| {
+        p.stage == Stage::College
+            && p.college.is_some_and(|c| w.programs[c].division != Division::JUCO)
+            && draft_year - p.class_of >= 3
+    };
+    // The men they read, by position: pro scouts list a man against them,
+    // as a staff weighs its room (`athlete::pro_open`).
+    let mut listed = [0.0; crate::positions::POSITION_COUNT];
+    for p in w.people.iter().filter(|p| read(p)) {
+        listed[p.player.position.index()] += 1.0;
+    }
     let mut rows: Vec<(usize, f64, f64)> = Vec::new();
     let wr: &World = w;
-    let eligible: Vec<(usize, usize)> = wr
-        .people
-        .iter()
-        .enumerate()
-        .filter(|(_, p)| p.stage == Stage::College && draft_year - p.class_of >= 3)
-        .filter_map(|(i, p)| p.college.filter(|&c| wr.programs[c].division != Division::JUCO).map(|c| (i, c)))
-        .collect();
+    let eligible: Vec<(usize, usize)> =
+        wr.people.iter().enumerate().filter(|(_, p)| read(p)).filter_map(|(i, p)| p.college.map(|c| (i, c))).collect();
     // The league's tape leans the same way for everyone (SK2, SK4): every
     // tape is read before any man is written to.
     let leans: Vec<f64> = eligible
@@ -644,7 +650,12 @@ pub(crate) fn draft_reads(w: &mut World) {
         // rate him there; he keeps playing his college position until he
         // leaves (trial 7 finding 12: a quarterback projected at end went
         // back to his team listed at end).
-        let to = crate::athlete::better_position(&p.player, crate::athlete::Eye::NFL_SCOUTS, 0.005);
+        let open = crate::athlete::pro_open(&listed, Some(p.player.position), crate::athlete::COLLEGE_CLASS);
+        let to = crate::athlete::better_position_in(&p.player, crate::athlete::Eye::NFL_SCOUTS, 0.005, &open);
+        if let Some(pos) = to {
+            listed[p.player.position.index()] -= 1.0;
+            listed[pos.index()] += 1.0;
+        }
         p.cal.pro_position = to;
         let projected = to.map(|pos| {
             let mut q = p.player.clone();
