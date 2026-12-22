@@ -957,7 +957,9 @@ pub fn judge(w: &mut World, team: Team, season: i32) -> Vec<Verdict> {
         .map(|v| {
             let met = v.met.or_else(|| {
                 let r = super::standing::of(w, team, v.kind, season);
-                r.decided.then_some(r.pass)
+                // The review is his verdict on everything but a playoff
+                // goal still being played for.
+                (r.decided || !super::standing::outlives_review(v.kind)).then_some(r.pass)
             });
             Verdict { met, ..*v }
         })

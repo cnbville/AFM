@@ -59,13 +59,17 @@ pub fn of(w: &World, team: Team, k: GoalKind, season: i32) -> Reading {
     // A playoff milestone still being played for stays open past the review
     // (an owner reviews on Black Monday, an AD in the first week of January):
     // the last game settles it (`boss::settle`).
-    if !matches!(k, GoalKind::Reach(_) | GoalKind::Unbeaten)
-        && review_day(w, team, season).is_some_and(|d| w.today >= d)
-    {
+    if !outlives_review(k) && review_day(w, team, season).is_some_and(|d| w.today >= d) {
         r.decided = true;
         r.started = true;
     }
     r
+}
+
+/// A goal the last game settles, not his review: a playoff milestone, or a
+/// season without a loss.
+pub fn outlives_review(k: GoalKind) -> bool {
+    matches!(k, GoalKind::Reach(_) | GoalKind::Unbeaten)
 }
 
 fn read(w: &World, team: Team, k: GoalKind, season: i32) -> Reading {

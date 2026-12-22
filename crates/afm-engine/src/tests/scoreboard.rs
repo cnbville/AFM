@@ -185,7 +185,7 @@ fn on_the_review_day_each_light_is_the_verdict() {
     for (g, l) in &before {
         let row = doc.rows.iter().find(|r| &r.cells[0] == g).unwrap_or_else(|| panic!("{g} on his sheet"));
         let ended = if *l == Light::Met { "Met" } else { "Missed" };
-        assert_eq!(row.cells[1], ended, "{g}: the board read {l:?}");
+        assert_eq!(row.cells[2], ended, "{g}: the board read {l:?}");
     }
     for g in w.folk.goals.iter().filter(|g| g.season == year) {
         assert_eq!(g.met, Some(standing::of(&w, team, g.kind, year).pass), "{:?}", g.kind);
