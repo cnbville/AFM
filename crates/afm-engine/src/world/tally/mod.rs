@@ -454,6 +454,7 @@ impl World {
                     }
                 }
             }
+            // order-ok: a team has one row.
             out.insert((Level::Hs as u8, s.team), v.to_vec());
         }
         out

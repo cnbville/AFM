@@ -393,6 +393,7 @@ pub fn rank(w: &World, team: Team, kind: u8, year: i32) -> Option<u32> {
     if k > 3 {
         return None;
     }
+    // order-ok: a team has one row a season.
     let mine = rows.iter().find(|r| r.0 == team)?.1[k];
     // Offense: more is better; defense (allowed): less is better.
     let better = |v: f64| if k.is_multiple_of(2) { v > mine + 1e-9 } else { v < mine - 1e-9 };

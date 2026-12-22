@@ -845,6 +845,7 @@ fn feats(args: &[String]) {
                         1 => Employer::Nfl(t as usize),
                         _ => Employer::HighSchool(t as usize),
                     };
+                    // order-ok: a team is in one pool, once.
                     place.insert((e, y), (off[&t], def[&t]));
                 }
             }
