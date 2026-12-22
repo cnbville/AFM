@@ -360,3 +360,49 @@ fn a_cadets_portal_draw_comes_out_of_the_academys_leaving() {
     w.people[i].class_of = year - 3;
     assert_eq!(academy_leave(&w.people[i], year, 0.0, 2.35), 0.0);
 }
+
+/// An academy's class plan reads its plebes and sophomores as leaving by
+/// the academy's own total, every road in (`season::academy_total`), so the
+/// class it signs refills what fall camp takes, and a man who owes his
+/// service reads as back. Before 2026-12-22 the plan read a cadet as a
+/// scholarship player's portal risk by role (a redshirt plebe as none).
+#[test]
+fn an_academys_class_plan_counts_the_cadets_who_resign() {
+    use crate::world::season::academy_total;
+    let mut w = crate::tests::legacy::seat("college");
+    let mine = w.seat.and_then(|s| s.program).unwrap();
+    assert!(ncaa::service_academy(&w.programs[mine]), "the college seat is an academy");
+    w.add_class_aged(19);
+    let sign_year = fo::college::next_class(&w);
+    // The first fall camp before the class's fall: today's while the
+    // season before it is still ahead.
+    let first = if w.today <= w.dates.fall_camp && sign_year > w.year { sign_year - 1 } else { sign_year };
+    let pool: Vec<usize> = (0..w.people.len()).filter(|&i| w.people[i].stage == Stage::HighSchool).take(3).collect();
+    // A plebe at that camp's eve, a sophomore and a junior who owes his
+    // service there.
+    for (&i, years_in) in pool.iter().zip([1, 2, 3]) {
+        let q = &mut w.people[i];
+        q.stage = Stage::College;
+        q.college = Some(mine);
+        q.walk_on = false;
+        q.class_of = first - years_in;
+        q.college_seasons = 0;
+        q.redshirt_used = false;
+        q.last_role = Some(crate::player::PlayingTime::Redshirt);
+        w.programs[mine].roster.push(i);
+    }
+    let back: std::collections::HashMap<u32, f64> =
+        crate::world::recruiting::class_chances(&w, mine).into_iter().collect();
+    let read = |i: usize| back[&w.people[i].player.id];
+    let (plebe, soph, junior) = (pool[0], pool[1], pool[2]);
+    let camps = |i: usize| (first..=sign_year).map(|s| 1.0 - academy_total(&w.people[i], s)).product::<f64>();
+    assert!(academy_total(&w.people[plebe], first) > 0.05, "a plebe may resign after his first year");
+    assert!((read(plebe) - camps(plebe)).abs() < 1e-9, "the plebe back {} against {}", read(plebe), camps(plebe));
+    assert!((read(soph) - camps(soph)).abs() < 1e-9, "the sophomore back {} against {}", read(soph), camps(soph));
+    assert!(read(plebe) < 0.95, "a redshirt plebe is not read as sure to be back");
+    assert!(
+        (read(junior) - 1.0).abs() < 1e-9,
+        "a junior owes his service and declares no early draft: back {}",
+        read(junior)
+    );
+}
