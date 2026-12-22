@@ -15,7 +15,7 @@
 //! Usage: growth_check [history_years] [seed] [scale]
 //! (`AFM_ENGINE_FROM` and `AFM_HS_YEARS` as in the other checks.)
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, HashSet};
 use std::time::Instant;
 
 use afm_engine::player::{Level, PlayingTime};
