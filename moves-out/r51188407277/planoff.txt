@@ -1,0 +1,156 @@
+Date(20454), season 2025
+PROFILE 2025: searches 36.49s, portal day 10.98s, signing day 8.74s, carousel hs 7.93s, college games 6.01s, nfl 5.07s, nfl people 4.38s, people 4.24s, training 4.04s, recruiting days 3.97s, storylines 3.70s, pro leagues 2.32s, early offers 1.87s, scouting 1.61s, ground ai 1.42s, pro trouble 1.13s, college finish 1.03s, pro claims 0.41s, hunt 0.10s, pro street 0.08s, pro unsigned 0.07s, pro heal 0.07s, pro poach 0.06s, pro squads 0.06s
+
+== planoff: what each staff expected to lose in the 2025 winter window, and who entered ==
+(2026, 1, 1) Power 4 starter: 1212 men, expected 0.0%, entered 17.1%; quarter 1: 0% and 15%; quarter 2: 0% and 18%; quarter 3: 0% and 17%; quarter 4: 0% and 19%
+(2026, 1, 1) Power 4 rotation: 660 men, expected 16.7%, entered 13.6%
+(2026, 1, 1) Power 4 backup: 2945 men, expected 42.8%, entered 21.5%
+(2026, 1, 1) Power 4 redshirt: 1720 men, expected 0.0%, entered 12.6%
+(2026, 1, 1) the rest of FBS starter: 1187 men, expected 0.0%, entered 42.0%; quarter 1: 0% and 43%; quarter 2: 0% and 42%; quarter 3: 0% and 44%; quarter 4: 0% and 39%
+(2026, 1, 1) the rest of FBS rotation: 672 men, expected 16.7%, entered 9.5%
+(2026, 1, 1) the rest of FBS backup: 2726 men, expected 42.8%, entered 16.0%
+(2026, 1, 1) the rest of FBS redshirt: 1636 men, expected 0.0%, entered 12.4%
+(2026, 1, 1) FCS starter: 2490 men, expected 0.0%, entered 8.8%; quarter 1: 0% and 9%; quarter 2: 0% and 10%; quarter 3: 0% and 7%; quarter 4: 0% and 8%
+(2026, 1, 1) FCS rotation: 1348 men, expected 16.7%, entered 9.6%
+(2026, 1, 1) FCS backup: 5075 men, expected 42.8%, entered 17.4%
+(2026, 1, 1) FCS redshirt: 3473 men, expected 0.0%, entered 13.6%
+(2026, 1, 1) below starter: 8660 men, expected 0.0%, entered 15.4%; quarter 1: 0% and 15%; quarter 2: 0% and 16%; quarter 3: 0% and 15%; quarter 4: 0% and 15%
+(2026, 1, 1) below rotation: 4906 men, expected 16.7%, entered 15.2%
+(2026, 1, 1) below backup: 20317 men, expected 42.8%, entered 21.1%
+(2026, 1, 1) below redshirt: 16718 men, expected 0.0%, entered 11.9%
+== planoff: the class of 2026 and the rosters on (2026, 7, 28) ==
+Power 4, all: 68 programs; starters lost 3.0, high school signees on aid 32.2, transfers in 11.7, places used 114.1 of 105.0, two-deep 61.56
+Power 4, lost fewest: 34 programs; starters lost 0.8, high school signees on aid 32.9, transfers in 5.0, places used 113.4 of 105.0, two-deep 61.60
+Power 4, lost most: 34 programs; starters lost 5.3, high school signees on aid 31.5, transfers in 18.5, places used 114.9 of 105.0, two-deep 61.52
+the rest of FBS, all: 70 programs; starters lost 7.2, high school signees on aid 35.6, transfers in 15.4, places used 120.8 of 108.6, two-deep 56.31
+the rest of FBS, lost fewest: 35 programs; starters lost 4.5, high school signees on aid 42.1, transfers in 9.2, places used 123.7 of 112.3, two-deep 55.85
+the rest of FBS, lost most: 35 programs; starters lost 9.8, high school signees on aid 29.0, transfers in 21.7, places used 117.9 of 105.0, two-deep 56.76
+FCS, all: 127 programs; starters lost 1.6, high school signees on aid 27.4, transfers in 4.4, places used 105.1 of 99.5, two-deep 53.56
+FCS, lost fewest: 63 programs; starters lost 0.4, high school signees on aid 27.6, transfers in 2.1, places used 104.3 of 99.0, two-deep 53.34
+FCS, lost most: 64 programs; starters lost 2.7, high school signees on aid 27.2, transfers in 6.7, places used 105.9 of 100.0, two-deep 53.79
+PROFILE 2026: sign summer 329.10s, training 81.22s, portal day 80.69s, recruiting days 68.42s, searches 66.21s, people 57.33s, nfl 43.24s, hs transfers 42.00s, nfl people 38.90s, hs 37.20s, storylines 35.46s, hs start 34.52s, training battles 28.81s, hs develop 28.20s, who leaves 26.92s, sign late 25.05s, scouting 15.47s, pro trouble 14.68s, ground ai 14.16s, early offers 11.31s, draft 11.02s, pro leagues 10.85s, sign early 10.13s, signing day 9.61s
+
+== planoff: what each staff expected to lose in the 2026 winter window, and who entered ==
+(2026, 9, 15) Power 4 starter: 1035 men, expected 0.0%, entered 9.6%; quarter 1: 0% and 11%; quarter 2: 0% and 11%; quarter 3: 0% and 8%; quarter 4: 0% and 9%
+(2026, 9, 15) Power 4 rotation: 716 men, expected 16.7%, entered 8.8%
+(2026, 9, 15) Power 4 backup: 3155 men, expected 42.8%, entered 18.5%
+(2026, 9, 15) Power 4 redshirt: 1772 men, expected 0.0%, entered 9.4%
+(2026, 9, 15) the rest of FBS starter: 1080 men, expected 0.0%, entered 29.0%; quarter 1: 0% and 33%; quarter 2: 0% and 36%; quarter 3: 0% and 26%; quarter 4: 0% and 21%
+(2026, 9, 15) the rest of FBS rotation: 727 men, expected 16.7%, entered 5.5%
+(2026, 9, 15) the rest of FBS backup: 3219 men, expected 42.8%, entered 13.7%
+(2026, 9, 15) the rest of FBS redshirt: 1624 men, expected 0.0%, entered 8.4%
+(2026, 9, 15) FCS starter: 2050 men, expected 0.0%, entered 8.0%; quarter 1: 0% and 11%; quarter 2: 0% and 11%; quarter 3: 0% and 7%; quarter 4: 0% and 3%
+(2026, 9, 15) FCS rotation: 1371 men, expected 16.7%, entered 5.7%
+(2026, 9, 15) FCS backup: 6020 men, expected 42.8%, entered 14.8%
+(2026, 9, 15) FCS redshirt: 3082 men, expected 0.0%, entered 10.9%
+(2026, 9, 15) below starter: 7350 men, expected 0.0%, entered 12.3%; quarter 1: 0% and 14%; quarter 2: 0% and 15%; quarter 3: 0% and 13%; quarter 4: 0% and 7%
+(2026, 9, 15) below rotation: 5026 men, expected 16.7%, entered 9.8%
+(2026, 9, 15) below backup: 27168 men, expected 42.8%, entered 20.5%
+(2026, 9, 15) below redshirt: 15457 men, expected 0.0%, entered 8.6%
+(2026, 12, 1) Power 4 starter: 1035 men, expected 0.0%, entered 9.6%; quarter 1: 0% and 11%; quarter 2: 0% and 11%; quarter 3: 0% and 8%; quarter 4: 0% and 9%
+(2026, 12, 1) Power 4 rotation: 716 men, expected 16.7%, entered 8.8%
+(2026, 12, 1) Power 4 backup: 3155 men, expected 42.8%, entered 18.5%
+(2026, 12, 1) Power 4 redshirt: 1772 men, expected 0.0%, entered 9.4%
+(2026, 12, 1) the rest of FBS starter: 1080 men, expected 0.0%, entered 29.0%; quarter 1: 0% and 33%; quarter 2: 0% and 36%; quarter 3: 0% and 26%; quarter 4: 0% and 21%
+(2026, 12, 1) the rest of FBS rotation: 727 men, expected 16.7%, entered 5.5%
+(2026, 12, 1) the rest of FBS backup: 3219 men, expected 42.8%, entered 13.7%
+(2026, 12, 1) the rest of FBS redshirt: 1624 men, expected 0.0%, entered 8.4%
+(2026, 12, 1) FCS starter: 2050 men, expected 0.0%, entered 8.0%; quarter 1: 0% and 11%; quarter 2: 0% and 11%; quarter 3: 0% and 7%; quarter 4: 0% and 3%
+(2026, 12, 1) FCS rotation: 1371 men, expected 16.7%, entered 5.7%
+(2026, 12, 1) FCS backup: 6020 men, expected 42.8%, entered 14.8%
+(2026, 12, 1) FCS redshirt: 3082 men, expected 0.0%, entered 10.9%
+(2026, 12, 1) below starter: 7350 men, expected 0.0%, entered 12.3%; quarter 1: 0% and 14%; quarter 2: 0% and 15%; quarter 3: 0% and 13%; quarter 4: 0% and 7%
+(2026, 12, 1) below rotation: 5026 men, expected 16.7%, entered 9.8%
+(2026, 12, 1) below backup: 27168 men, expected 42.8%, entered 20.5%
+(2026, 12, 1) below redshirt: 15457 men, expected 0.0%, entered 8.6%
+(2027, 1, 1) Power 4 starter: 1015 men, expected 0.0%, entered 9.8%; quarter 1: 0% and 11%; quarter 2: 0% and 11%; quarter 3: 0% and 8%; quarter 4: 0% and 9%
+(2027, 1, 1) Power 4 rotation: 716 men, expected 16.7%, entered 8.8%
+(2027, 1, 1) Power 4 backup: 3155 men, expected 42.8%, entered 18.5%
+(2027, 1, 1) Power 4 redshirt: 1772 men, expected 0.0%, entered 9.4%
+(2027, 1, 1) the rest of FBS starter: 1074 men, expected 0.0%, entered 29.1%; quarter 1: 0% and 33%; quarter 2: 0% and 35%; quarter 3: 0% and 27%; quarter 4: 0% and 21%
+(2027, 1, 1) the rest of FBS rotation: 726 men, expected 16.7%, entered 5.5%
+(2027, 1, 1) the rest of FBS backup: 3219 men, expected 42.8%, entered 13.7%
+(2027, 1, 1) the rest of FBS redshirt: 1624 men, expected 0.0%, entered 8.4%
+(2027, 1, 1) FCS starter: 2049 men, expected 0.0%, entered 8.0%; quarter 1: 0% and 11%; quarter 2: 0% and 11%; quarter 3: 0% and 7%; quarter 4: 0% and 3%
+(2027, 1, 1) FCS rotation: 1371 men, expected 16.7%, entered 5.7%
+(2027, 1, 1) FCS backup: 6020 men, expected 42.8%, entered 14.8%
+(2027, 1, 1) FCS redshirt: 3082 men, expected 0.0%, entered 10.9%
+(2027, 1, 1) below starter: 7350 men, expected 0.0%, entered 12.3%; quarter 1: 0% and 14%; quarter 2: 0% and 15%; quarter 3: 0% and 13%; quarter 4: 0% and 7%
+(2027, 1, 1) below rotation: 5026 men, expected 16.7%, entered 9.8%
+(2027, 1, 1) below backup: 27168 men, expected 42.8%, entered 20.5%
+(2027, 1, 1) below redshirt: 15457 men, expected 0.0%, entered 8.6%
+== planoff: the class of 2027 and the rosters on (2027, 7, 28) ==
+Power 4, all: 68 programs; starters lost 1.5, high school signees on aid 29.3, transfers in 7.4, places used 118.5 of 105.0, two-deep 62.23
+Power 4, lost fewest: 34 programs; starters lost 0.4, high school signees on aid 30.3, transfers in 4.0, places used 116.8 of 105.0, two-deep 62.18
+Power 4, lost most: 34 programs; starters lost 2.5, high school signees on aid 28.2, transfers in 10.8, places used 120.1 of 105.0, two-deep 62.28
+the rest of FBS, all: 70 programs; starters lost 4.5, high school signees on aid 31.4, transfers in 9.0, places used 127.6 of 108.6, two-deep 56.49
+the rest of FBS, lost fewest: 35 programs; starters lost 2.6, high school signees on aid 35.7, transfers in 2.3, places used 131.3 of 112.3, two-deep 55.78
+the rest of FBS, lost most: 35 programs; starters lost 6.4, high school signees on aid 27.0, transfers in 15.7, places used 123.8 of 105.0, two-deep 57.20
+FCS, all: 127 programs; starters lost 1.3, high school signees on aid 25.9, transfers in 1.1, places used 107.5 of 99.5, two-deep 53.54
+FCS, lost fewest: 63 programs; starters lost 0.4, high school signees on aid 26.5, transfers in 0.9, places used 109.3 of 100.6, two-deep 53.35
+FCS, lost most: 64 programs; starters lost 2.2, high school signees on aid 25.3, transfers in 1.4, places used 105.7 of 98.4, two-deep 53.73
+PROFILE 2027: sign summer 324.68s, recruiting days 142.86s, training 93.45s, portal day 82.80s, searches 68.70s, people 52.22s, nfl 40.04s, nfl people 36.38s, storylines 36.32s, training battles 34.70s, hs transfers 30.17s, hs 28.81s, hs start 26.22s, sign late 25.40s, hs develop 21.31s, who leaves 20.73s, ground ai 17.46s, scouting 14.13s, draft 13.42s, pro trouble 13.36s, early offers 11.96s, signing day 10.68s, pro leagues 10.63s, sign early 10.27s
+
+== planoff: what each staff expected to lose in the 2027 winter window, and who entered ==
+(2027, 9, 15) Power 4 starter: 986 men, expected 0.0%, entered 9.3%; quarter 1: 0% and 11%; quarter 2: 0% and 11%; quarter 3: 0% and 9%; quarter 4: 0% and 6%
+(2027, 9, 15) Power 4 rotation: 681 men, expected 16.7%, entered 6.9%
+(2027, 9, 15) Power 4 backup: 2405 men, expected 42.8%, entered 20.7%
+(2027, 9, 15) Power 4 redshirt: 2084 men, expected 0.0%, entered 9.8%
+(2027, 9, 15) the rest of FBS starter: 1080 men, expected 0.0%, entered 32.0%; quarter 1: 0% and 37%; quarter 2: 0% and 36%; quarter 3: 0% and 35%; quarter 4: 0% and 20%
+(2027, 9, 15) the rest of FBS rotation: 697 men, expected 16.7%, entered 4.6%
+(2027, 9, 15) the rest of FBS backup: 2419 men, expected 42.8%, entered 13.4%
+(2027, 9, 15) the rest of FBS redshirt: 1996 men, expected 0.0%, entered 9.7%
+(2027, 9, 15) FCS starter: 1969 men, expected 0.0%, entered 8.8%; quarter 1: 0% and 13%; quarter 2: 0% and 8%; quarter 3: 0% and 9%; quarter 4: 0% and 6%
+(2027, 9, 15) FCS rotation: 1356 men, expected 16.7%, entered 6.0%
+(2027, 9, 15) FCS backup: 4657 men, expected 42.8%, entered 19.8%
+(2027, 9, 15) FCS redshirt: 4223 men, expected 0.0%, entered 16.5%
+(2027, 9, 15) below starter: 6958 men, expected 0.0%, entered 11.0%; quarter 1: 0% and 13%; quarter 2: 0% and 12%; quarter 3: 0% and 12%; quarter 4: 0% and 7%
+(2027, 9, 15) below rotation: 4838 men, expected 16.7%, entered 10.3%
+(2027, 9, 15) below backup: 26418 men, expected 42.8%, entered 20.5%
+(2027, 9, 15) below redshirt: 15002 men, expected 0.0%, entered 11.9%
+(2027, 12, 1) Power 4 starter: 986 men, expected 0.0%, entered 9.3%; quarter 1: 0% and 11%; quarter 2: 0% and 11%; quarter 3: 0% and 9%; quarter 4: 0% and 6%
+(2027, 12, 1) Power 4 rotation: 681 men, expected 16.7%, entered 6.9%
+(2027, 12, 1) Power 4 backup: 2405 men, expected 42.8%, entered 20.7%
+(2027, 12, 1) Power 4 redshirt: 2084 men, expected 0.0%, entered 9.8%
+(2027, 12, 1) the rest of FBS starter: 1080 men, expected 0.0%, entered 32.0%; quarter 1: 0% and 37%; quarter 2: 0% and 36%; quarter 3: 0% and 35%; quarter 4: 0% and 20%
+(2027, 12, 1) the rest of FBS rotation: 697 men, expected 16.7%, entered 4.6%
+(2027, 12, 1) the rest of FBS backup: 2419 men, expected 42.8%, entered 13.4%
+(2027, 12, 1) the rest of FBS redshirt: 1996 men, expected 0.0%, entered 9.7%
+(2027, 12, 1) FCS starter: 1969 men, expected 0.0%, entered 8.8%; quarter 1: 0% and 13%; quarter 2: 0% and 8%; quarter 3: 0% and 9%; quarter 4: 0% and 6%
+(2027, 12, 1) FCS rotation: 1356 men, expected 16.7%, entered 6.0%
+(2027, 12, 1) FCS backup: 4657 men, expected 42.8%, entered 19.8%
+(2027, 12, 1) FCS redshirt: 4223 men, expected 0.0%, entered 16.5%
+(2027, 12, 1) below starter: 6958 men, expected 0.0%, entered 11.0%; quarter 1: 0% and 13%; quarter 2: 0% and 12%; quarter 3: 0% and 12%; quarter 4: 0% and 7%
+(2027, 12, 1) below rotation: 4838 men, expected 16.7%, entered 10.3%
+(2027, 12, 1) below backup: 26418 men, expected 42.8%, entered 20.5%
+(2027, 12, 1) below redshirt: 15002 men, expected 0.0%, entered 11.9%
+(2028, 1, 1) Power 4 starter: 975 men, expected 0.0%, entered 9.4%; quarter 1: 0% and 12%; quarter 2: 0% and 11%; quarter 3: 0% and 9%; quarter 4: 0% and 6%
+(2028, 1, 1) Power 4 rotation: 679 men, expected 16.7%, entered 6.9%
+(2028, 1, 1) Power 4 backup: 2404 men, expected 42.8%, entered 20.7%
+(2028, 1, 1) Power 4 redshirt: 2084 men, expected 0.0%, entered 9.8%
+(2028, 1, 1) the rest of FBS starter: 1077 men, expected 0.0%, entered 32.1%; quarter 1: 0% and 37%; quarter 2: 0% and 36%; quarter 3: 0% and 35%; quarter 4: 0% and 20%
+(2028, 1, 1) the rest of FBS rotation: 697 men, expected 16.7%, entered 4.6%
+(2028, 1, 1) the rest of FBS backup: 2419 men, expected 42.8%, entered 13.4%
+(2028, 1, 1) the rest of FBS redshirt: 1996 men, expected 0.0%, entered 9.7%
+(2028, 1, 1) FCS starter: 1968 men, expected 0.0%, entered 8.8%; quarter 1: 0% and 13%; quarter 2: 0% and 8%; quarter 3: 0% and 9%; quarter 4: 0% and 6%
+(2028, 1, 1) FCS rotation: 1356 men, expected 16.7%, entered 6.0%
+(2028, 1, 1) FCS backup: 4657 men, expected 42.8%, entered 19.8%
+(2028, 1, 1) FCS redshirt: 4223 men, expected 0.0%, entered 16.5%
+(2028, 1, 1) below starter: 6958 men, expected 0.0%, entered 11.0%; quarter 1: 0% and 13%; quarter 2: 0% and 12%; quarter 3: 0% and 12%; quarter 4: 0% and 7%
+(2028, 1, 1) below rotation: 4838 men, expected 16.7%, entered 10.3%
+(2028, 1, 1) below backup: 26418 men, expected 42.8%, entered 20.5%
+(2028, 1, 1) below redshirt: 15002 men, expected 0.0%, entered 11.9%
+== planoff: the class of 2028 and the rosters on (2028, 7, 28) ==
+Power 4, all: 70 programs; starters lost 1.3, high school signees on aid 30.6, transfers in 6.9, places used 117.0 of 106.2, two-deep 62.07
+Power 4, lost fewest: 35 programs; starters lost 0.2, high school signees on aid 31.2, transfers in 3.6, places used 117.6 of 107.4, two-deep 62.34
+Power 4, lost most: 35 programs; starters lost 2.5, high school signees on aid 30.0, transfers in 10.3, places used 116.5 of 105.0, two-deep 61.81
+the rest of FBS, all: 68 programs; starters lost 5.1, high school signees on aid 29.4, transfers in 11.8, places used 124.0 of 107.5, two-deep 56.46
+the rest of FBS, lost fewest: 34 programs; starters lost 2.9, high school signees on aid 32.1, transfers in 4.6, places used 124.4 of 110.0, two-deep 55.47
+the rest of FBS, lost most: 34 programs; starters lost 7.3, high school signees on aid 26.8, transfers in 19.1, places used 123.6 of 105.0, two-deep 57.45
+FCS, all: 129 programs; starters lost 1.3, high school signees on aid 24.8, transfers in 3.9, places used 103.1 of 99.6, two-deep 53.66
+FCS, lost fewest: 64 programs; starters lost 0.3, high school signees on aid 24.5, transfers in 2.9, places used 102.6 of 99.4, two-deep 53.47
+FCS, lost most: 65 programs; starters lost 2.4, high school signees on aid 25.2, transfers in 5.0, places used 103.7 of 99.8, two-deep 53.84
+
+real	48m55.712s
+user	84m12.010s
+sys	1m24.701s
