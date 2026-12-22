@@ -117,6 +117,12 @@ fn the_game_plan_from_the_identity_to_game_day() {
         assert!(r["name"].is_string() && r["firm_labels"].as_array().is_some_and(|f| f.len() == 3), "{r}");
     }
     assert_eq!(id["coords"].as_array().map(Vec::len), Some(2), "{}", id["coords"]);
+    // Calls were set to none: a coordinator calls his side, and a side with
+    // no coordinator in the seat shows as an open seat, never as a call you
+    // chose to make.
+    for c in id["coords"].as_array().unwrap() {
+        assert!(c["yours"] != true || c["open"] == true, "calls set to none, yet {c}");
+    }
     let id = ok(&mut g, "dp_guide", json!({ "key": "man", "to": 60, "firm": "firm" }));
     assert_eq!(row(&id, "man")["value"], json!(60.0));
     assert_eq!(row(&id, "man")["firm"], "firm");

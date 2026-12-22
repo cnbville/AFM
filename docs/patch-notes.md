@@ -8,6 +8,43 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1139 (21 Dec, shipped): let thin college programs play their games in small worlds (PR #1312)
+**TLDR:** Let thin college programs play their games in small worlds
+
+## 0.2.1138 (21 Dec, shipped): bring receiver separation from speed to real (PR #1315), stop a player's build tilting his skills inside his position (PR #1284), tape: a cover man's block after the catch shows his shed and body (PR #1319), and 4 more
+**TLDR:** 7 changes ship together. Fast receivers no longer get free room on every short route, so speed wins where it really does: deep, and against a defense that has to respect it. A player's size no longer quietly decides his technique. Heavy and light players at the same position now come out with the same kind of skills. Plus 5 more below.
+- Bring receiver separation from speed to real (PR #1315): Fast receivers no longer get free room on every short route, so speed wins where it really does: deep, and against a defense that has to respect it.
+- Corners no longer back off a known burner on every snap; defenses answer him with safeties, the shell and the travelling corner. (PR #1315)
+- A fast receiver's short routes against man come open about as often as anyone's. (PR #1315)
+- Separation on the stat pages now counts the yards to the defender nearest the receiver, as the NFL's tracking does. (PR #1315)
+- Completion and yards-after-catch expectations are fitted again to match. (PR #1315)
+- Stop a player's build tilting his skills inside his position (PR #1284): A player's size no longer quietly decides his technique. Heavy and light players at the same position now come out with the same kind of skills.
+- Heavier edge rushers are no longer drawn as worse anchors and better zone droppers than lighter ones. (PR #1284)
+- Heavier tight ends are no longer drawn as better receivers and worse blockers just for their weight. (PR #1284)
+- Taller and heavier players at every position get their skills from their own gifts, not from their build. (PR #1284)
+- Tape: a cover man's block after the catch shows his shed and body (PR #1319): Film now shows how a cover man takes on a block after the catch.
+- A corner or safety blocked after the catch shows his shed, his hands and his lower body on the tape. (PR #1319)
+- IF9: bring the world's NCAA football cases to real (PR #1307): College football's rule breaking now gets caught and punished about as often as it really does, so far fewer programs sit out bowl season under NCAA bans.
+- Far fewer NCAA investigations and major cases across college football each year. (PR #1307)
+- A player's own extra benefit is handled by sitting him and having him repay, not by a case against his school. (PR #1307)
+- Investigations ask about the people involved, not the whole athletic department. (PR #1307)
+- Old NIL recruiting cases end with the 2024 court ruling, as they really did. (PR #1307)
+- Put a heavier man's overall where his body plays (PR #1306): A heavier player now earns his rating where heavier players really win: power, the shed, the anchor and the tackle.
+- A heavy defensive end is a run stopper with a power rush, not a better cover man. (PR #1306)
+- A heavy tight end is a better blocker, not a better route runner. (PR #1306)
+- A lighter man at the same rating carries more of his game in quickness and range. (PR #1306)
+- Read years in school, not seasons played, for the captain vote and class labels (PR #1310): A redshirt sophomore can now be voted a team captain, and stories, tips and legacy lines call him a sophomore, not a freshman.
+- Captain votes bar only men in their first year in school. (PR #1310)
+- A man's standing in the room counts the years he has been there. (PR #1310)
+- Freshman and sophomore wording reads his year in school. (PR #1310)
+- Bring the academies' recruiting classes to real (PR #1273): Army, Navy and Air Force now recruit like real service academies: big classes of boys who chose to serve.
+- The academies carry squads of their own size, with no scholarship limits, since nobody there is on athletic aid. (PR #1273)
+- An academy can only offer a boy who has applied, with a nomination and a medical exam. (PR #1273)
+- Recruits weigh the academy years themselves (plebe summer, the regimen, the academic load), not just the service after. (PR #1273)
+- Some cadets leave after plebe year, as real ones do. (PR #1273)
+- Value tables measured again: FBS, FCS, NFL, HS on engine a0dfa62 [skip ci]
+- Look at: a burner's targets and separation by depth on his player page against a man-heavy defense. (PR #1315) a recruiting class's heavy and light edge rushers and tight ends, and their skills side by side. (PR #1284) the film of a corner on a screen or a catch in front of him. (PR #1319)
+
 ## 0.2.1131 (21 Dec, shipped): size the two-high lean against a burner on real charting (PR #1304), send safeties and corners on blitzes as real coordinators do (PR #1311), make high school passes reach real depth (PR #1318)
 **TLDR:** 3 changes ship together. Defenses respect a speedy receiver the way real ones do: a little more two-deep help, not a whole new game plan. Defensive coordinators now send safeties and nickel corners on blitzes as often as real NFL staffs, not only linebackers. Plus 1 more below.
 - Size the two-high lean against a burner on real charting (PR #1304): Defenses respect a speedy receiver the way real ones do: a little more two-deep help, not a whole new game plan.

@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1138", date: "21 Dec", title: "Bring the academies' recruiting classes to real and 6 more",
+    notes: [
+      "Fast receivers no longer get free room on every short route, so speed wins where it really does: deep, and against a defense that has to respect it.",
+      "Corners no longer back off a known burner on every snap; defenses answer him with safeties, the shell and the travelling corner.",
+      "A fast receiver's short routes against man come open about as often as anyone's.",
+      "Separation on the stat pages now counts the yards to the defender nearest the receiver, as the NFL's tracking does.",
+      "Completion and yards-after-catch expectations are fitted again to match.",
+      "A player's size no longer quietly decides his technique. Heavy and light players at the same position now come out with the same kind of skills.",
+    ],
+  },
+  {
     v: "0.2.1131", date: "21 Dec", title: "Make high school passes reach real depth and 2 more",
     notes: [
       "Defenses respect a speedy receiver the way real ones do: a little more two-deep help, not a whole new game plan.",

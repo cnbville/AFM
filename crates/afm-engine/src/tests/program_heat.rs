@@ -105,3 +105,45 @@ fn the_firing_read_follows_the_real_fit() {
     assert!(early.chance(0.0) < Read { season_no: 3, ..hot }.chance(0.0));
     assert_eq!(Read { gain: 0.3, seen: 1.0, ..hot }.chance(0.0), hot.chance(0.0));
 }
+
+#[test]
+fn the_same_record_reads_by_the_program_it_is_played_at() {
+    use crate::world::coach::{Employer, Job, Role};
+    // A head coach is judged on his program, not his roster alone: the same
+    // 7-5 is a season under the bar where the bar is 11 wins, and not where
+    // it is three. The read is what ends a prove-it year and keeps an
+    // expiring deal from renewal (`review::UNDER_READ`).
+    let mut w = World::empty(WorldOptions { scale: 0.004, ..Default::default() });
+    let fbs: Vec<usize> = (0..w.programs.len()).filter(|&p| w.programs[p].division == Division::FBS).collect();
+    assert!(w.coaches.len() >= 2 && fbs.len() >= 4);
+    let (high, low) = (fbs[0], fbs[1]);
+    let (a, b) = (0, 1);
+    for year in 2019..=2025 {
+        for (k, &q) in fbs.iter().enumerate() {
+            let s = match () {
+                _ if year == 2025 && (q == high || q == low) => {
+                    season(year, 7, 5, if q == high { a } else { b }, Post { bowl: true, ..Default::default() })
+                }
+                _ if q == high => season(year, 11, 1, 100, Post { bowl: true, ..Default::default() }),
+                _ if q == low => season(year, 3, 9, 101, Post::default()),
+                _ => {
+                    let wins = 4 + (k as u32 % 5);
+                    season(year, wins, 12 - wins, 200 + k, Post { bowl: wins >= 6, ..Default::default() })
+                }
+            };
+            w.programs[q].seasons.push(s);
+        }
+        if year < 2025 {
+            bar::book_college(&mut w, year);
+        }
+    }
+    w.year = 2025;
+    let job = |p| Job { employer: Employer::College(p), role: Role::HeadCoach, since: 2020, first: 2021 };
+    for c in [a, b] {
+        w.coaches[c].recent.clear();
+    }
+    let at_high = review::college(&w, a, high, job(high), 0.0, 0.0, 0.0);
+    let at_low = review::college(&w, b, low, job(low), 0.0, 0.0, 0.0);
+    assert!(at_high.read >= review::UNDER_READ, "7-5 under an 11-win bar: {at_high:?}");
+    assert!(at_low.read < review::UNDER_READ, "7-5 over a 3-win bar: {at_low:?}");
+}

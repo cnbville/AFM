@@ -3497,6 +3497,37 @@ fn route_job_to(a: &Agent, route: Route, los: f64, by: f64, hurry: bool, out: Op
     Job::Route { pts, next: 0, settle, name: route.name(), release_delay: delay }
 }
 
+/// The curl-flat defender's landmark (the short zone lane, 2026-12-21):
+/// `CURL_INSIDE` yards inside the widest receiver on his side, never
+/// tighter to the ball than `CURL_OFF` (where it always sat) nor nearer a
+/// sideline than `CURL_EDGE`. Proposed, not confirmed.
+const CURL_INSIDE: f64 = 3.0;
+const CURL_OFF: f64 = 10.0;
+const CURL_EDGE: f64 = 6.0;
+
+/// An outside deep man (a deep third or a quarters corner) reads a quick
+/// drop `QUICK_SEEN` seconds after he reads pass and stops bailing at
+/// `QUICK_SIT` yards past the line, as corners are coached to sit on the
+/// quick game (`quick_read`; the short zone lane). Proposed, not
+/// confirmed.
+const QUICK_SEEN: f64 = 0.3;
+const QUICK_SIT: f64 = 9.0;
+
+/// Whether a deep zone defender has read a quick drop and plays the short
+/// throws in front of him (`QUICK_SIT`): only an outside deep zone (a third
+/// or a quarter outside the hashes, the corners'), only before the throw.
+/// A vertical in his area is still carried with its cushion.
+fn quick_read(sim: &Sim, i: usize, pass: &Option<Pass>, spot: V2) -> bool {
+    (spot.y - mid()).abs() > QUICK_WIDE
+        && pass.as_ref().is_some_and(|p| p.concept.drop == Drop::Quick && p.thrown.is_none())
+        && sim.t >= sim.agents[i].read_at + QUICK_SEEN
+}
+
+/// How far from the middle of the field a deep zone's landmark sits for
+/// it to be an outside one (deep thirds and quarters out sit 17 to 18
+/// yards out, the deep halves and quarters in 9.5 and 4.5).
+const QUICK_WIDE: f64 = 12.0;
+
 fn assign_defense(
     sim: &mut Sim,
     s: &Snap,
@@ -3589,7 +3620,16 @@ fn assign_defense(
     let deep_half = |side: f64| zone(v2(los + 16.0, mid() + side * 9.5), true, 26.0);
     let quarter_out = |side: f64| zone(v2(los + 13.0, side_y(side, 9.0)), true, 13.0);
     let quarter_in = |side: f64| zone(v2(los + 13.0, mid() + side * 4.5), true, 13.0);
-    let curl_flat = |side: f64| zone(v2(los + 9.0, by + side * 10.0), false, 12.0);
+    // The curl to the flat is read off the widest receiver on his side, a
+    // few yards inside him (`CURL_INSIDE`), never tighter to the ball than
+    // `CURL_OFF`.
+    let wide_off =
+        |side: f64| recv.iter().map(|&r| (sim.agents[r].pos.y - by) * side).fold(f64::NEG_INFINITY, f64::max);
+    let curl_off = [wide_off(-1.0), wide_off(1.0)].map(|w| (w - CURL_INSIDE).max(CURL_OFF));
+    let curl_flat = |side: f64| {
+        let off = curl_off[usize::from(side > 0.0)];
+        zone(v2(los + 9.0, (by + side * off).clamp(CURL_EDGE, width() - CURL_EDGE)), false, 12.0)
+    };
     // The flat: from the sideline to about the numbers (it sat on the
     // numbers, right on top of the outside receiver's hitch).
     let flat = |side: f64| zone(v2(los + 4.0, side_y(side, 6.0)), false, 8.0);
@@ -8092,12 +8132,13 @@ fn window(sim: &Sim, qb: usize, r: usize) -> (f64, V2, f64) {
         // a top speed his slowest drift (-2) can't beat, as in every play: a
         // negative or NaN flight, a top speed under -2 and a NaN bound all
         // fail the test, and he is worked out.
-        let most = a.vmax * (flight - tau) + pace * (a.vmax * tau).max(0.0);
-        let far = flight - tau >= 0.0 && a.vmax >= -2.0 && dist - most > w.min(8.0);
+        let (vmax, sprint) = read_pace(sim, d);
+        let most = vmax * (flight - tau) + pace * (vmax * tau).max(0.0);
+        let far = flight - tau >= 0.0 && vmax >= -2.0 && dist - most > w.min(8.0);
         if !far {
-            let v0 = clamp(a.vel.dot((p - a.pos).norm()), -2.0, a.vmax);
+            let v0 = clamp(a.vel.dot((p - a.pos).norm()), -2.0, vmax);
             let drift = v0 * (flight - tau).max(0.0);
-            let close = drift + pace * (a.vmax * tau - (a.vmax - v0) * a.tau * (1.0 - (-tau / a.tau).exp())).max(0.0);
+            let close = drift + pace * (vmax * tau - (vmax - v0) * sprint * (1.0 - (-tau / sprint).exp())).max(0.0);
             let gap = dist - close;
             w = w.min(gap);
         }
@@ -8123,6 +8164,29 @@ fn window(sim: &Sim, qb: usize, r: usize) -> (f64, V2, f64) {
         w = w.min(-3.0);
     }
     (w.min(8.0), p, flight)
+}
+
+/// The top speed and sprint time a passer reads a defender at in his
+/// window (`window`): the typical starter's at his position and level, as
+/// tired as he is. He sees where the man is, his leverage and how he is
+/// moving now, not how fast this corner can still close once the ball is
+/// up, so a defender's own speed shows at the catch point (`catch_point`),
+/// not in the throws he takes away. Real passers throw at faster corners as
+/// often as at slower ones (+0.0025 targets a dropback a 0.1 s of forty
+/// faster, 95% -0.0019 to +0.0068; nflverse 2018-25 participation,
+/// `data/real-world/cb_speed.json`), deeper and with less after the catch;
+/// reading his true closing speed, the engine's passers threw 9% less at a
+/// corner 0.2 s faster and 22% less deep (the corner speed lane,
+/// 2026-12-21; proposed, not confirmed).
+fn read_pace(sim: &Sim, d: usize) -> (f64, f64) {
+    let a = &sim.agents[d];
+    let pos = sim.player(d).position;
+    let ts = |x: Attr| super::synthetic::typical_starter(sim.level, pos, x);
+    let weight = super::synthetic::typical_body(sim.level, pos).1;
+    let forty =
+        5.56 - 0.0124 * (0.75 * ts(Attr::Speed) + 0.25 * ts(Attr::Acceleration)) + crate::body::forty_weight(weight);
+    let tau = crate::body::sprint_tau(ts(Attr::Acceleration), weight, 0.0, forty);
+    (crate::body::top_speed(forty, tau) * (1.0 - 0.08 * a.tired), tau * (1.0 + 0.1 * a.tired))
 }
 
 /// His highest reach at the catch point, inches off the ground (D1): his
@@ -10062,6 +10126,9 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
             // A deep defender keeps a cushion that grows with the threat's
             // speed and runs with him (a speed turn) rather than waiting.
             let mut carry = V2::default();
+            // How deep he sinks at least: his landmark, or once an outside
+            // deep man has read a quick drop, his sit (`quick_read`).
+            let floor_x = if deep && quick_read(sim, i, pass, spot) { spot.x.min(s.los + QUICK_SIT) } else { spot.x };
             if deep {
                 if let Some(&r) = threats.iter().max_by(|&&a, &&b| seen[a].x.total_cmp(&seen[b].x)) {
                     let rp = seen[r];
@@ -10091,7 +10158,7 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
                     } else {
                         spot.y + (rp.y - spot.y) * 0.65
                     };
-                    target = v2((rp.x + cushion).max(spot.x), ty.clamp(spot.y - width / 2.0, spot.y + width / 2.0));
+                    target = v2((rp.x + cushion).max(floor_x), ty.clamp(spot.y - width / 2.0, spot.y + width / 2.0));
                     // He matches the vertical's speed and lets the gap to
                     // his cushion set how much faster or slower he goes, so
                     // he never stops on his spot and has to restart.
@@ -10099,7 +10166,7 @@ fn cover_inner(sim: &mut Sim, i: usize, job: &Job, s: &Snap, qb: usize, pass: &O
                         carry = v2(rv.x * 0.9, 0.0);
                     }
                 } else {
-                    target = v2(spot.x.max(me.x), spot.y);
+                    target = v2(floor_x.max(me.x), spot.y);
                 }
             } else if let Some(&r) = threats
                 .iter()

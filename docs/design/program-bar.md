@@ -295,7 +295,7 @@ The picks taken in the build, all proposed, not confirmed:
 6. **Legacy fades** 5% a year to half (`LEGACY_FADE`, `LEGACY_FLOOR`).
 7. **A new athletic director** in his first three seasons who didn't hire him fires 1.3 times as readily (`NEW_AD`).
 8. **The other levels** are sized on the world so each keeps its old rate: the NFL on the fit shifted +0.75 (`NFL_SHIFT`), high schools +1.0 (`HS_SHIFT`). The colleges below the FBS were sized the same way at first (the FCS at 0.79 of the FBS's chance, the rest at 1.15) and re-sized on real on 2026-12-22 ("Below the FBS, sized on real", below).
-9. **The expired deal** (a coach at the end of his deal) is not renewed once the read passes 0.12 (`EXPIRED_READ`).
+9. **The expired deal** (a coach at the end of his deal) is not renewed once the read passes 0.12 (`UNDER_READ`). Since 2026-12-21 a prove-it year ends on the same read, where it read a losing record or a record under the roster's before (GAPS.md, "A head coach is judged on his roster, not his program").
 
 ### Measured on seed 677, scale 0.02, 30 years, stand-in games
 

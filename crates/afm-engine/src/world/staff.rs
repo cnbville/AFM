@@ -2654,8 +2654,9 @@ fn could_bring(w: &World, p: usize, role: Role) -> f64 {
     *v
 }
 
-/// A high school's principal and boosters judge the coach on his record
-/// against expectation, with recency bias and three or four seasons' grace.
+/// A high school's principal and boosters judge the coach's season against
+/// the school's bar (lane PB2, `staff/review.rs`), with a state title never
+/// read as a failure.
 fn hs_review(w: &mut World, c: usize, s: usize, tenure: i32, openings: &mut Vec<Opening>) {
     // Your own school decides on the people you answer to: the principal's
     // and the athletic director's trust, built through the year.
@@ -2740,9 +2741,10 @@ pub(crate) fn fire_share(buyout: f64, money: f64) -> f64 {
 ///   school fires less readily when the buyout is a big share of its
 ///   athletic budget and boosters' money.
 /// - Nobody fires a coach whose team still plays for a title.
-/// - Loyal winners get a prove-it year (note 1); a coach near the end of his
-///   contract after a good year gets a new one; an expiring contract after a
-///   season under the bar is not renewed.
+/// - Loyal winners get a prove-it year (note 1), ended by the next season
+///   under the bar; a coach near the end of his contract after a good year
+///   gets a new one; an expiring contract after a season under the bar is
+///   not renewed.
 fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Vec<Opening>) {
     // You as the interim head coach of a summer takeover: the athletic
     // director decides on the job from your season (summer start, item 2).
@@ -2811,7 +2813,11 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
     if contending {
         p_fire = 0.0;
     }
-    // A "prove it" year: a third bad season ends it; a good one clears it.
+    // A "prove it" year: a third season under the program's bar (the same
+    // read that keeps an expiring deal from renewal) ends it; one at or
+    // over the bar clears it. The bar, not the record alone: 7-5 can end
+    // a prove-it year where the bar is a playoff and clear one where it
+    // is a bowl now and then.
     let mut fire = false;
     let mut why = "fired";
     // An outside review of how he treats his players (coach voice, AI
@@ -2823,7 +2829,7 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
     }
     match w.coaches[c].prove_it {
         Some(granted) if granted == year - 1 => {
-            if !contending && (wp_last < 0.5 || (last < -0.08 && wp_last < 0.65)) {
+            if !contending && read >= review::UNDER_READ {
                 fire = true;
                 why = "fired after his prove-it year";
             }
@@ -2854,7 +2860,7 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
     // A deal that runs out after a season under the bar isn't renewed, at
     // the level's readiness to let a coach go (the FBS's always).
     let share = review::level_share(division);
-    if !fire && expired && read >= review::EXPIRED_READ && !contending && (share >= 1.0 || w.rng.chance(share)) {
+    if !fire && expired && read >= review::UNDER_READ && !contending && (share >= 1.0 || w.rng.chance(share)) {
         fire = true;
         why = "not retained when his contract ran out";
     }

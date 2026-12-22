@@ -37,6 +37,14 @@ pub(crate) mod attrs;
 const COMMANDS: [&str; 8] =
     ["rr_card", "rr_staff", "staff_quality", "staff_member", "coach_ratings", "attr_view", "worth_view", "worth_low"];
 
+/// Every job at every level: the value tables' typical starter over their
+/// typical backup beside the world's own next man up and typical starter
+/// over the same backup, as CSV (the Attributes and Worth tabs read every
+/// number over the world's own men; `worth_anchor_check`).
+pub fn worth_anchors(w: &World) -> String {
+    attrs::worth_anchors(w)
+}
+
 pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
     if !COMMANDS.contains(&cmd) {
         return None;

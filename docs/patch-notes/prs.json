@@ -3259,6 +3259,20 @@
   "title": "Ear purpose EP2: delivery, the room's true point, game day by purpose",
   "tldr": "Your locker room speeches now land the way you mean them. A fired-up rally after a bad season fires the room up, harsh words about effort aren't taken as abuse, and pregame and halftime talks read what you were going for."
  },
+ "1273": {
+  "auto": false,
+  "bullets": [
+   "The academies carry squads of their own size, with no scholarship limits, since nobody there is on athletic aid.",
+   "An academy can only offer a boy who has applied, with a nomination and a medical exam.",
+   "Recruits weigh the academy years themselves (plebe summer, the regimen, the academic load), not just the service after.",
+   "Some cadets leave after plebe year, as real ones do."
+  ],
+  "h": "cd7c7627f0ad",
+  "look": "an academy's roster and its signing class.",
+  "players": true,
+  "title": "Bring the academies' recruiting classes to real",
+  "tldr": "Army, Navy and Air Force now recruit like real service academies: big classes of boys who chose to serve."
+ },
  "1274": {
   "auto": false,
   "bullets": [
@@ -3388,6 +3402,19 @@
   "players": true,
   "title": "Move high school grades up at each state's school year's end",
   "tldr": "High school grades now move up when school lets out for the summer, so a summer career sees next year's seniors as seniors from its first day."
+ },
+ "1284": {
+  "auto": false,
+  "bullets": [
+   "Heavier edge rushers are no longer drawn as worse anchors and better zone droppers than lighter ones.",
+   "Heavier tight ends are no longer drawn as better receivers and worse blockers just for their weight.",
+   "Taller and heavier players at every position get their skills from their own gifts, not from their build."
+  ],
+  "h": "746533ce1717",
+  "look": "a recruiting class's heavy and light edge rushers and tight ends, and their skills side by side.",
+  "players": true,
+  "title": "Stop a player's build tilting his skills inside his position",
+  "tldr": "A player's size no longer quietly decides his technique. Heavy and light players at the same position now come out with the same kind of skills."
  },
  "1285": {
   "auto": false,
@@ -3620,6 +3647,33 @@
   "title": "Give a new head coach build years in the boss's wins goal",
   "tldr": "Your boss now gives a new head coach time to build. Take over a losing team and his first-year win goal fits the team you inherited, not the program's better years before it."
  },
+ "1306": {
+  "auto": false,
+  "bullets": [
+   "A heavy defensive end is a run stopper with a power rush, not a better cover man.",
+   "A heavy tight end is a better blocker, not a better route runner.",
+   "A lighter man at the same rating carries more of his game in quickness and range."
+  ],
+  "h": "b2aa09f87393",
+  "look": "two defensive ends of the same overall, one heavy and one light, on their Attributes tabs.",
+  "players": true,
+  "title": "Put a heavier man's overall where his body plays",
+  "tldr": "A heavier player now earns his rating where heavier players really win: power, the shed, the anchor and the tackle."
+ },
+ "1307": {
+  "auto": false,
+  "bullets": [
+   "Far fewer NCAA investigations and major cases across college football each year.",
+   "A player's own extra benefit is handled by sitting him and having him repay, not by a case against his school.",
+   "Investigations ask about the people involved, not the whole athletic department.",
+   "Old NIL recruiting cases end with the 2024 court ruling, as they really did."
+  ],
+  "h": "91e4eb775e81",
+  "look": "the bowl lineups and the news of NCAA cases over a few seasons.",
+  "players": true,
+  "title": "IF9: bring the world's NCAA football cases to real",
+  "tldr": "College football's rule breaking now gets caught and punished about as often as it really does, so far fewer programs sit out bowl season under NCAA bans."
+ },
  "1308": {
   "auto": true,
   "bullets": [],
@@ -3642,6 +3696,19 @@
   "title": "Count late-arriving freshmen on campus the day they arrive",
   "tldr": "Seniors from states where school runs late now show up on your Calendar and tryout room on the day they really arrive."
  },
+ "1310": {
+  "auto": false,
+  "bullets": [
+   "Captain votes bar only men in their first year in school.",
+   "A man's standing in the room counts the years he has been there.",
+   "Freshman and sophomore wording reads his year in school."
+  ],
+  "h": "18e0fef94b0d",
+  "look": "a redshirt in his second year on a captain list.",
+  "players": true,
+  "title": "Read years in school, not seasons played, for the captain vote and class labels",
+  "tldr": "A redshirt sophomore can now be voted a team captain, and stories, tips and legacy lines call him a sophomore, not a freshman."
+ },
  "1311": {
   "auto": false,
   "bullets": [
@@ -3655,6 +3722,15 @@
   "players": true,
   "title": "Send safeties and corners on blitzes as real coordinators do",
   "tldr": "Defensive coordinators now send safeties and nickel corners on blitzes as often as real NFL staffs, not only linebackers."
+ },
+ "1312": {
+  "auto": false,
+  "bullets": [],
+  "h": "c11ca4dbcfe7",
+  "look": "",
+  "players": false,
+  "title": "Let thin college programs play their games in small worlds",
+  "tldr": ""
  },
  "1313": {
   "auto": false,
@@ -3678,6 +3754,20 @@
   "players": false,
   "title": "Trace the catch's read of a linebacker's change of direction",
   "tldr": ""
+ },
+ "1315": {
+  "auto": false,
+  "bullets": [
+   "Corners no longer back off a known burner on every snap; defenses answer him with safeties, the shell and the travelling corner.",
+   "A fast receiver's short routes against man come open about as often as anyone's.",
+   "Separation on the stat pages now counts the yards to the defender nearest the receiver, as the NFL's tracking does.",
+   "Completion and yards-after-catch expectations are fitted again to match."
+  ],
+  "h": "7aa77fba648e",
+  "look": "a burner's targets and separation by depth on his player page against a man-heavy defense.",
+  "players": true,
+  "title": "Bring receiver separation from speed to real",
+  "tldr": "Fast receivers no longer get free room on every short route, so speed wins where it really does: deep, and against a defense that has to respect it."
  },
  "1316": {
   "auto": false,
@@ -3715,6 +3805,17 @@
   "players": true,
   "title": "Make high school passes reach real depth",
   "tldr": "High school quarterbacks now take real shots down the field, and defenders read throws at their own level's speed."
+ },
+ "1319": {
+  "auto": false,
+  "bullets": [
+   "A corner or safety blocked after the catch shows his shed, his hands and his lower body on the tape."
+  ],
+  "h": "60b3c1f38dd8",
+  "look": "the film of a corner on a screen or a catch in front of him.",
+  "players": true,
+  "title": "Tape: a cover man's block after the catch shows his shed and body",
+  "tldr": "Film now shows how a cover man takes on a block after the catch."
  },
  "318": {
   "auto": true,

@@ -180,6 +180,11 @@ struct Ready {
     /// The level's own next man up at this job in the world, over the
     /// tables' typical backup (`ladder`): every number shown is over him.
     zero: f64,
+    /// The level's own typical starter at this job in the world, over its
+    /// next man up (`ladder`): what "a typical starter" means in the words.
+    /// The tables' typical starter over their backup where the level has
+    /// too few men to read.
+    start: f64,
     attrs: Vec<(Attr, super::In, f64)>,
     body: Vec<(usize, super::In)>,
 }
@@ -197,7 +202,8 @@ fn ready(t: &Tables, level: &'static str, role: &str, pick: &Pick, pos: Position
         })
         .collect();
     let body = ["Height", "Weight", "Arm"].iter().enumerate().filter_map(|(n, b)| Some((n, job.input(b)?))).collect();
-    Ready { role: role.to_string(), pos, typical: job.typical(), zero: 0.0, attrs, body }
+    let typical = job.typical();
+    Ready { role: role.to_string(), pos, typical, zero: 0.0, start: typical, attrs, body }
 }
 
 /// His body's numbers and their reaches, in the tables' order.
@@ -365,17 +371,21 @@ fn ladder_n(roles: &[String], role: &str) -> usize {
 }
 
 /// The level's starters at this job by their true ratings: each team's
-/// best men at his position (`ladder_n`), cut at `LADDER`, and the level's
-/// own next man up: the middle of each team's next men after them. The
-/// tables measure worth over a typical backup on a typical team, built at
-/// the level's typical ratings, and the world's men can sit well under it
-/// (an early world, a small one), so the marks and every number shown are
-/// over the world's own next man up. The marks never sit below him and
+/// best men at his position (`ladder_n`), cut at `LADDER`, the level's own
+/// next man up (the middle of each team's next men after them) and its own
+/// typical starter (the middle of the starters). The tables measure worth
+/// over a typical backup on a typical team, a rig built at the level's
+/// typical ratings, and a world's men sit where its own recruiting and
+/// growth put them (a small world's classes feed every college roster from
+/// a fraction of the boys), so the marks, the words and every number shown
+/// read the world's own men. The marks never sit below the next man up and
 /// always climb. Kept for the day.
 #[derive(Clone, Copy)]
 struct Ladder {
     marks: [f64; 4],
     zero: f64,
+    /// The middle starter, over the next man up.
+    start: f64,
 }
 
 fn ladder(w: &World, s: &Seat, r: &Ready, pick: &Pick, starters: usize) -> Option<Ladder> {
@@ -411,13 +421,14 @@ fn ladder(w: &World, s: &Seat, r: &Ready, pick: &Pick, starters: usize) -> Optio
         all.sort_by(|a, b| a.total_cmp(b));
         next.sort_by(|a, b| a.total_cmp(b));
         let zero = next[next.len() / 2];
+        let start = all[all.len() / 2] - zero;
         let mut marks = LADDER.map(|q| all[((all.len() - 1) as f64 * q).round() as usize] - zero);
         let mut floor = 0.0_f64;
         for x in marks.iter_mut() {
             *x = x.max(floor);
             floor = *x + 0.05;
         }
-        Ladder { marks, zero }
+        Ladder { marks, zero, start }
     });
     let mut g = CACHE.lock().unwrap_or_else(|e| e.into_inner());
     let m = g.get_or_insert_with(HashMap::new);
@@ -435,8 +446,47 @@ type Anchored = (Ready, Option<[f64; 4]>);
 fn anchored(w: &World, s: &Seat, t: &Tables, role: &str, pick: &Pick, pos: Position) -> Anchored {
     let mut r = ready(t, s.level, role, pick, pos);
     let l = ladder(w, s, &r, pick, ladder_n(&roles_at(t, s.level, pos), role));
-    r.zero = l.map_or(0.0, |l| l.zero);
+    if let Some(l) = l {
+        r.zero = l.zero;
+        r.start = l.start;
+    }
     (r, l.map(|l| l.marks))
+}
+
+/// The world's own next man up at a job and its typical starter over him
+/// (`ladder`), for the man at `k` read from your seat: the one anchor the
+/// Attributes tab and the Worth tab both read.
+pub(super) fn world_anchor(w: &World, k: usize, t: &Tables, role: &str, pick: &Pick, pos: Position) -> (f64, f64) {
+    let r = anchored(w, &seat(w, k), t, role, pick, pos).0;
+    (r.zero, r.start)
+}
+
+/// Every job at every level, every system pooled: the tables' typical
+/// starter over their typical backup, and the world's own next man up and
+/// typical starter over the same backup (`worth_anchor_check`).
+pub(crate) fn anchors_report(w: &World) -> String {
+    let t = tables();
+    let mut out = String::from("level,role,position,tables_starter,world_next,world_starter,world_starter_over_next\n");
+    for lvl in [Level::FBS, Level::FCS, Level::NFL, Level::HS] {
+        let s = Seat { lvl, level: level_name(lvl), inst: None, team: None };
+        for m in t.men.iter().filter(|m| m.level == s.level) {
+            let Some(pos) = Position::ALL.into_iter().find(|p| p.name() == m.position) else { continue };
+            let pick = yours_pick(None, offense(pos));
+            let (r, l) = anchored(w, &s, t, &m.role, &pick, pos);
+            let (next, start) = if l.is_some() { (r.zero, r.zero + r.start) } else { (f64::NAN, f64::NAN) };
+            out.push_str(&format!(
+                "{},{},{},{:.2},{:.2},{:.2},{:.2}\n",
+                s.level,
+                m.role,
+                m.position,
+                r.typical,
+                next,
+                start,
+                start - next
+            ));
+        }
+    }
+    out
 }
 
 fn ladder_word(v: f64, m: &[f64; 4], lvl: Level) -> String {
@@ -712,7 +762,7 @@ pub(crate) fn view(w: &World, args: &Value) -> Reply {
     let est = r.read(w, k);
     let truth_pts = truth.then(|| r2(r.truth(&p.player)));
     let marks = cx.marks(&role, pos);
-    let (typical, zero) = (cx.ready(&role, pos).typical, cx.ready(&role, pos).zero);
+    let (typical, zero, start) = (cx.ready(&role, pos).typical, cx.ready(&role, pos).zero, cx.ready(&role, pos).start);
 
     // The read box: whose, the range, the word, how sure.
     let seen = reads::seen(w, k);
@@ -723,7 +773,7 @@ pub(crate) fn view(w: &World, args: &Value) -> Reply {
             .map_or("Your staff's read".to_string(), |_| format!("Your {}'s read", Group::of(pos).coach_title())),
         _ => "Your staff's read".to_string(),
     };
-    let step = marks.map_or(typical * 0.4, |m| (m[1] - m[0]).max(0.1));
+    let step = marks.map_or(start * 0.4, |m| (m[1] - m[0]).max(0.1));
     let looks = seen.looks + seen.mine_looks;
     let sure = est.as_ref().map(|e| {
         let r = e.half / step;
@@ -744,7 +794,7 @@ pub(crate) fn view(w: &World, args: &Value) -> Reply {
     });
     let word = est.as_ref().map(|e| match &marks {
         Some(m) => ladder_word(e.mid, m, s.lvl),
-        None => super::man_word(e.mid, typical).to_string(),
+        None => super::man_word(e.mid, start).to_string(),
     });
     let truth_word = truth
         .then(|| marks.as_ref().map(|m| ladder_word(r2(r_truth(&mut cx, &role, pos, &p.player)), m, s.lvl)))
@@ -1191,7 +1241,7 @@ fn room_view(cx: &mut Ctx, pos: Position, k: usize, rm: &Room, him: Option<&Est>
         let marks = cx.marks(role, pos);
         let word = e.as_ref().map(|e| match &marks {
             Some(mk) => ladder_word(e.mid, mk, cx.s.lvl),
-            None => super::man_word(e.mid, cx.ready(role, pos).typical).to_string(),
+            None => super::man_word(e.mid, cx.ready(role, pos).start).to_string(),
         });
         let tr = truth.then(|| r2(cx.ready(role, pos).truth(&w.people[m].player)));
         let p = &w.people[m];
@@ -1217,7 +1267,7 @@ fn room_view(cx: &mut Ctx, pos: Position, k: usize, rm: &Room, him: Option<&Est>
     {
         let p = &w.people[k];
         let marks = cx.marks(his_role, pos);
-        let (typical, lvl) = (cx.ready(his_role, pos).typical, cx.s.lvl);
+        let (start, lvl) = (cx.ready(his_role, pos).start, cx.s.lvl);
         rows.push(json!({
             "id": p.player.id,
             "name": short_name(&p.name),
@@ -1231,7 +1281,7 @@ fn room_view(cx: &mut Ctx, pos: Position, k: usize, rm: &Room, him: Option<&Est>
             "range": range(e),
             "mid": r2(e.mid),
             "truth": truth.then(|| r2(cx.ready(his_role, pos).truth(&p.player))),
-            "word": marks.map_or_else(|| super::man_word(e.mid, typical).to_string(), |m| ladder_word(e.mid, &m, lvl)),
+            "word": marks.map_or_else(|| super::man_word(e.mid, start).to_string(), |m| ladder_word(e.mid, &m, lvl)),
         }));
     }
     // A note on what the overall misses: two men near in overall and far
