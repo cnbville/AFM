@@ -13,6 +13,10 @@
 //! of craft further apart than AFM_GAP (2 points by default), and how far
 //! apart the men are there. The last line sums it up: the mean gap over every
 //! watched rating of every starter, in points.
+//!
+//! `league_check table <level> <teams file...>`: a level's chart for
+//! `league_chart.rs`, measured on those worlds' teams: how each place on the
+//! depth chart is rated, the men a team carries, its staff and what it runs.
 
 use afm_engine::attributes::Attr;
 use afm_engine::game::GameTeam;
@@ -98,7 +102,9 @@ fn main() {
             };
             men(level, &world.0, &test);
         }
-        _ => eprintln!("league_check read <level> <world file> <teams file> | men <level> <teams file> [seed] [old]"),
+        _ => eprintln!(
+            "league_check read <level> <world file> <teams file> | men <level> <teams file> [seed] [old] | table <level> <teams file...>"
+        ),
     }
 }
 

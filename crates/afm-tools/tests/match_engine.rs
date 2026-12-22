@@ -1,5 +1,6 @@
 //! Development checks for the match engine (section 3, topic 10): games
-//! between synthetic teams should land near real football from 2021-25
+//! between the test league's teams (built as a world builds its own since
+//! 2026-12-22, `afm_tools::league`) should land near real football from 2021-25
 //! (nflverse and cfbfastR play-by-play, in `data/real-world/`). These are a
 //! safeguard for engine changes only; the game never nudges results toward
 //! them.
@@ -89,16 +90,8 @@ fn within(name: &str, value: f64, lo: f64, hi: f64, real: f64) {
 #[test]
 fn nfl_games_look_like_the_nfl() {
     let t = play(Level::NFL, 160, 3);
-    // Narrowed from 18-30 with the attribute retune (2026-10-18), back to
-    // 30 at the trial 8 fixes (2026-10-19): the agreed band is 20-25 for
-    // the world, and these test rosters score about 26 (passing runs long:
-    // 7.9 yards an attempt and touchdown passes well above real;
-    // docs/match-engine.md, "Trial 8 fixes"). Upper edge raised from 30 with
-    // the pocket lane (2026-12-09): these 160 games scored 29.13 on main
-    // e408244 and 30.03 with the lane, which lowers 2,000 games on the same
-    // seed from 29.37 to 29.06, so any lane that changes the games can move
-    // this sample by a point; the rosters' passing runs over real (GAPS.md,
-    // "NFL and FBS passing run over real").
+    // The test league and two built worlds' clubs score 23 to 26 (2026-12-22,
+    // docs/match-engine.md, "The test league is built like a world").
     within("points per team game", t.points / t.team_games, 20.0, 31.0, 22.5);
     within("completion %", t.cmp / t.att, 0.59, 0.71, 0.645);
     // CPOE centres on zero, as each level's expected completions are fitted
@@ -109,8 +102,8 @@ fn nfl_games_look_like_the_nfl() {
     // about 7.0-7.3.
     within("yards per attempt", t.pass_yds / t.att, 6.2, 8.8, 7.05);
     within("int rate", t.int / t.att, 0.008, 0.035, 0.023);
-    // These test rosters run about 4.48 and world seed 321's NFL clubs 4.47
-    // since the even run block (realism audit item 1, 2026-11-24).
+    // About 4.8 here and 5.0 to 5.3 on two built worlds' clubs (2026-12-22):
+    // over real, and the band's upper edge is the reminder.
     within("yards per carry", t.rush_yds / t.carries.max(1.0), 3.0, 5.2, 4.5);
     within("sacks per team game", t.sacks / t.team_games, 0.9, 3.5, 2.41);
     // Upper edge raised from 0.47 with the throw's miss lane (2026-12-08):
@@ -128,28 +121,24 @@ fn nfl_games_look_like_the_nfl() {
 #[test]
 fn fbs_games_look_like_fbs() {
     let t = play(Level::FBS, 160, 5);
-    // Lower edge from 21 with the trial 8 fixes (2026-10-19): the clock
-    // starts again on the ready signal after penalties and the chains, so
-    // these slow test rosters (below) run about 63 plays and 21 points; the
-    // world's FBS rosters 63 plays and 24.5 points. With throws at their
-    // real depth and test staffs like the world's (minor bug 135,
-    // 2026-10-31) these rosters scored about 18, and with the scrimmage
-    // tackle reach (minor bug 162) about 21.
+    // About 26.5 here, 26 to 28 on two built worlds' FBS teams (2026-12-22).
     within("points per team game", t.points / t.team_games, 18.0, 36.0, 27.0);
     // Known gap: a few points under the real 60.6%.
     within("completion %", t.cmp / t.att, 0.52, 0.67, 0.606);
-    within("CPOE, points", 100.0 * (t.cmp - t.x_cmp) / t.att, -2.5, 2.5, 0.0);
+    // Lower edge from -2.5 with the new test league (2026-12-22): the
+    // expected completions were fitted on the old one's men, who completed
+    // 1.5 points more, so men like a world's sit about 2 points under them
+    // (-1.9 on 600 games, `xcomp_fit`). Back to -2.5 once `XCOMP` is refitted.
+    within("CPOE, points", 100.0 * (t.cmp - t.x_cmp) / t.att, -4.0, 2.5, 0.0);
     // Upper edge raised from 8.6 with the throw's miss lane (2026-12-08):
     // long balls are completed at the real rate by depth, so these rosters
     // throw about 8.4-8.6 yards an attempt, as the NFL test rosters' 8.2-8.6,
     // on throws deeper than real with few throwaways (GAPS.md, "NFL and FBS
     // passing run over real").
     within("yards per attempt", t.pass_yds / t.att, 6.2, 8.8, 7.29);
-    // These test rosters are slower than a world's (their typical back's
-    // Speed 62, world seed 321's 77) and run about 4.87 a carry, that
-    // world's FBS teams 5.36 since the even run block (realism audit item
-    // 1, 2026-11-24; real 5.12).
+    // About 5.6 here, 5.8 to 6.0 on two built worlds' FBS teams
+    // (2026-12-22): over real.
     within("yards per carry", t.rush_yds / t.carries.max(1.0), 3.3, 6.2, 5.12);
-    // About 0.33 here since the trial 8 fixes (the world's FBS rosters 0.38).
+    // About 0.41 here, as on two built worlds' FBS teams (2026-12-22).
     within("third down conversion", t.third_conv / t.third, 0.29, 0.47, 0.403);
 }
