@@ -241,7 +241,6 @@ Agreed 2026-12-18 (thread "Design the summer-start rebrand", `docs/design/summer
 
 | Lane | What it does | After |
 |---|---|---|
-| SS4 | Planned moves: player cuts and coach releases, the list, the reminders, places after planned exits, the carousel's read of a planned release, and the planned NIL cut (spec section 9, agreed 2026-12-19) | Nothing |
 | SS5 | The summer test world in the screen tests' cache and its first-morning check | SS1 |
 
 ## 13. Leftovers inside designs marked built
