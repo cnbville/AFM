@@ -413,6 +413,34 @@ Try 1 had the FCS at 0.55, Division II at 0.33, the NAIA at 0.2 and Division III
 
 **What is left.** The in-season firings below the FBS are 1.0-2.4% a season against real 0.4-1.3% (the FCS about twice real). They are `in_season_firings`' own level sizes (0.4 and 0.2 of the FBS's), lane PB4's.
 
+## Below the FBS, the coaching market (2026-12-22)
+
+After the firing read was sized on real, the colleges below the FBS still changed head coaches far too often, nearly all of it "left for another job". This is the market, not the review, so it is its own lane (thread "Keep small-college coaches as long as real").
+
+**Real** (`data/real-world/coach_changes_lower.json`, `scripts/coach_changes_lower.py`): the same season pages and years as the firings, every change by why and where each replacement came from. Hired elsewhere a season: FCS 5.3%, Division II 6.9%, the NAIA 5.6%, Division III 3.6%; resigned 2.5%, 4.5%, 8.3%, 4.6% (some of those are moves the pages don't name). Replacements from the same school 21%, 28%, 52%, 39%; from a sitting college head coach 41%, 21%, 4%, 13%. A real head coach who moves goes mostly sideways in his own division or up to Division II, and seldom takes an assistant's job.
+
+**Cause.** The searches read the divisions in the enum's order as one stacked ladder: the FCS over Division II over the NAIA over Division III over the junior colleges, each job's "one level below" the next division down, and the NAIA's place in a job's prestige 0.04 over Division III's. So every NAIA head search called Division III's sitting head coaches, for whom it read as a step up, and each Division II search the NAIA's: on seed 709 (0.02, 30 years) 88% of the Division III head coaches who left took NAIA head jobs and 90% of the NAIA's took Division II ones, and 81% of NAIA hires were sitting head coaches (real 4%). Beside it, a head coach weighed taking an assistant's job a level up at the 0.05 between the rungs, while a first head job is worth 0.17 to the man who gets it, so FCS and Division II head coaches took coordinator jobs a level up four to six times as often as real.
+
+**Built** (two tries, on 12-year worlds of seed 709; sizes proposed, not confirmed):
+- The ladder (`staff::ladder`): the FBS, the FCS, Division II, then the NAIA and Division III side by side, then the junior colleges. A job's level below is the next rung; both the NAIA and Division III sit at 0.2 in a job's prestige (0.22 and 0.18 before).
+- The chair (`FIRST_HEAD`): a college, NFL or other-league head coach weighing an assistant's job counts the chair he'd give up at what a first head job is worth, 0.12 more if ambitious. A high school head coach's move to a college staff isn't read so.
+- His own coordinator (`KEEP_KNOWN`, 1.5): a head search weighs that the program's own coordinator knows the roster, the signed class and the campus.
+
+Try 1 was the chair and the coordinator alone: the Division II head coaches stopped taking FCS coordinator jobs (52% of those who left to 4%) and took FCS head jobs instead, so the totals barely moved. Try 2 added the ladder.
+
+| A season, 2016-2025 | Main all | Built all | Real all | Main left | Built left | Real left |
+|---|---|---|---|---|---|---|
+| FBS | 21.6% | 20.1% | 18.2% | 8.6% | 7.4% | 6.3% |
+| FCS | 25.1% | 22.4% | 18.3% | 13.4% | 11.4% | 5.3% |
+| Division II | 22.6% | 17.0% | 18.2% | 15.0% | 9.0% | 6.9% |
+| NAIA | 27.1% | 16.2% | 17.7% | 18.9% | 8.4% | 5.6% |
+| Division III | 16.1% | 13.6% | 13.2% | 8.7% | 7.3% | 3.6% |
+| Junior colleges | 8.3% | 9.2% | - | 0.2% | 1.4% | - |
+
+Forced out stays where PR 1341 put it (FCS 5.8%, Division II 3.2%, the NAIA 2.6%, Division III 1.3% over the 25 seasons). Division III's head coaches who leave now go to Division II head jobs (86%), the NAIA's too (88%), and junior college head coaches move up to NAIA and Division III head jobs (they never did, since no search read them as a level below).
+
+**What is left.** The FCS: 56% of its head coaches who leave still take FBS coordinator jobs, about 6% a season against real 1-2% (the level's gap in a job's prestige, 0.2, outweighs the chair). Hires from the program's own staff stay at 3-9% against real 21-52%, and Division II now fills 85% of its head jobs with sitting head coaches (real 21%), so the totals are near real below the FCS but the hires come from the wrong places. The world keeps almost no resignations (0.3-0.5% a season, real 2.5-8.3%). Outputs in the project folder at `afm/program-bar/market/`.
+
 ## Lanes (agreed 2026-12-20)
 
 Each in its own fresh thread, in this order:
