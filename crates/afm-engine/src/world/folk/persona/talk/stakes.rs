@@ -484,7 +484,11 @@ fn boss_talk(w: &World, s: &Scene) -> Vec<String> {
             .filter(|g| g.season == season)
             .map(|g| {
                 let words = folk::commit::goal_words(w, g.kind, level);
-                if g.talk && g.deal == 1 { format!("{words} (his own bar: he took it on)") } else { words }
+                if g.talk && g.deal == 1 {
+                    format!("{words} (his own bar: he took it on)")
+                } else {
+                    folk::bar_goals::said(g.tier, words, "you'd reward it, and you don't demand it")
+                }
             })
             .collect()
     };
