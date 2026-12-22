@@ -1289,6 +1289,17 @@
     "G7"
    ]
   },
+  "hs_weights.json": {
+   "source": "MaxPreps 2026 varsity football rosters (a seeded 110 teams, 98 with weights) and the ESPN 300, classes of 2023 to 2026, read 2026-12-22",
+   "years": "2023-2026",
+   "level": "high school",
+   "status": "sourced",
+   "holes": "listed weights, not weighed ones; many schools list none; no college divisions between the typical varsity boy and the ESPN 300",
+   "script": "scripts/hs_weights.py",
+   "areas": [
+    "G7"
+   ]
+  },
   "hs_games_rows.csv": {
    "source": "the same read as hs_games.json: one row per 11-player team line (no names)",
    "years": "2026",

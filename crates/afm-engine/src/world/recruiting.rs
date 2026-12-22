@@ -8684,7 +8684,10 @@ enum Why {
     Steered,
     MoveUp,
     Dismissed,
+    /// A starter who goes for real money elsewhere (`elsewhere`).
     Money,
+    /// A starter who goes for a bigger stage (`elsewhere`).
+    Stage,
     SpringDepth,
     Graduate,
     /// His school dropped football: free to play at once anywhere (NCAA waiver).
@@ -8705,6 +8708,7 @@ impl Why {
             Why::MoveUp => "move up",
             Why::Dismissed => "dismissed",
             Why::Money => "money",
+            Why::Stage => "bigger stage",
             Why::SpringDepth => "spring depth chart",
             Why::Graduate => "graduate transfer",
             Why::ProgramDropped => "program dropped",
@@ -8720,7 +8724,9 @@ impl Why {
             Why::MoveUp => Gone::LevelUp,
             Why::Dismissed | Why::Cut | Why::Told => Gone::Sent,
             Why::ProgramDropped => Gone::Dropped,
-            Why::PlayingTime | Why::CoachingChange | Why::Steered | Why::Money | Why::SpringDepth => Gone::Chose,
+            Why::PlayingTime | Why::CoachingChange | Why::Steered | Why::Money | Why::Stage | Why::SpringDepth => {
+                Gone::Chose
+            }
         }
     }
     fn phrase(self) -> &'static str {
@@ -8731,6 +8737,7 @@ impl Why {
             Why::MoveUp => "after standing out a level below",
             Why::Dismissed => "after his dismissal",
             Why::Money => "for a bigger NIL deal",
+            Why::Stage => "for a bigger stage",
             Why::SpringDepth => "after losing the spring depth chart battle",
             Why::Graduate => "as a graduate transfer",
             Why::ProgramDropped => "after his school dropped football",
@@ -8747,6 +8754,7 @@ impl Why {
             Why::Steered => "He wants to choose for himself",
             Why::MoveUp => "He wants to play a level up",
             Why::Money => "A bigger NIL deal",
+            Why::Stage => "He wants a bigger stage",
             Why::Graduate => "He wants his last year somewhere else",
             Why::Dismissed | Why::Cut | Why::ProgramDropped | Why::Told => "His own reasons",
         }
@@ -8758,6 +8766,7 @@ impl Why {
             "move up" => Why::MoveUp,
             "dismissed" => Why::Dismissed,
             "money" => Why::Money,
+            "bigger stage" => Why::Stage,
             "spring depth chart" => Why::SpringDepth,
             "graduate transfer" => Why::Graduate,
             "program dropped" => Why::ProgramDropped,
@@ -8766,6 +8775,13 @@ impl Why {
             _ => Why::PlayingTime,
         }
     }
+}
+
+/// Why a starter goes when what waits elsewhere is most of his lean
+/// (`elsewhere::draws`).
+fn drawn(p: &Person) -> Option<Why> {
+    let draw = super::elsewhere::draws(p)?;
+    Some(if draw == super::elsewhere::MORE_MONEY { Why::Money } else { Why::Stage })
 }
 
 /// The market a window opens: every program's room without this window's
@@ -8929,6 +8945,9 @@ pub(crate) fn intent_reason(w: &World, id: u32) -> Option<&'static str> {
         Why::Steered => "choice",
         Why::MoveUp => "up",
         Why::Money => "money",
+        // Outside the power conferences a bigger stage is a step up.
+        Why::Stage if w.programs[t.program].power_conference(w.year) => "stage",
+        Why::Stage => "up",
         Why::Graduate => "grad",
         Why::Dismissed | Why::Cut | Why::ProgramDropped | Why::Told => "other",
     })
@@ -9457,7 +9476,7 @@ pub(crate) fn landing_read(w: &World, label: i32) -> [Option<f64>; DIVISION_COUN
 /// (0.18) becomes the old 45% (proposed, not confirmed).
 pub(crate) const STEERED_PUSH: f64 = 2.5;
 pub(crate) const STEERED_LEAN: &str = "at a school his family chose for him";
-const STEERED_STAYS: &str = "decided to stay at the school chosen for him";
+pub(crate) const STEERED_STAYS: &str = "decided to stay at the school chosen for him";
 
 /// How close a player must be to a head coach to follow him to his new
 /// college head job: about a player he recruited with a season under him,
@@ -9881,7 +9900,10 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
             }
             continue;
         }
-        let k = flow[c];
+        // The told men's places come out of the lean draws, never out of what
+        // waits for a starter elsewhere (`elsewhere`).
+        let k =
+            if p.cal.lean > 0.0 { 1.0 - (1.0 - flow[c]) * super::elsewhere::without(p) / p.cal.lean } else { flow[c] };
         let (go, bar) = match late {
             Some(open) => {
                 let stayed = (lean_on(p, open) * era).min(1.0);
@@ -9901,6 +9923,8 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
                 i,
                 if steered {
                     Why::Steered
+                } else if let Some(why) = drawn(p) {
+                    why
                 } else if changed {
                     Why::CoachingChange
                 } else {
@@ -9912,15 +9936,6 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
         }
         if steered {
             steered_stays.push(i);
-        }
-        // A greedy starter at a poor program can be bought away.
-        if p.last_role == Some(PlayingTime::Starter)
-            && super::ncaa::nil_era(label)
-            && w.programs[c].collective.budget < 1.0e6
-            && div == Division::FBS
-            && u < 0.06 * p.family.own_wants.money * 4.0
-        {
-            entrants.push((i, Why::Money));
         }
     }
     w.log.moved_up_far += moved_up_far;
@@ -9949,7 +9964,7 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
             }
             let u = key_uniform(seed ^ 0x7EA, p.player.id as u64);
             if u < p.cal.lean * era * 1.15 {
-                entrants.push((i, Why::PlayingTime));
+                entrants.push((i, drawn(p).unwrap_or(Why::PlayingTime)));
                 bars.insert(i, u / (era * 1.15));
                 w.people[i].cal.lean_events.push((today, "a high school teammate left", 1.15));
             }
@@ -10587,12 +10602,15 @@ struct TransferMoney {
 
 impl TransferMoney {
     fn of(w: &World, mk: &PortalMarket, i: usize) -> TransferMoney {
-        let p = &w.people[i];
+        TransferMoney::at(w, &w.people[i], transfer_money(w, mk, i), portal_left(w, mk, i))
+    }
+
+    fn at(w: &World, p: &Person, more: f64, left: u32) -> TransferMoney {
         let crisis = p.bg.story.iter().rev().take(1).any(|s| s.contains("death") || s.contains("lost a job"));
         TransferMoney {
-            more: transfer_money(w, mk, i),
+            more,
             weight: money_weights(p, &p.family.own_wants, crisis).0,
-            left: portal_left(w, mk, i),
+            left,
             life: lifetime_money(p, w.year),
         }
     }
@@ -10620,6 +10638,34 @@ impl TransferMoney {
             r.1 += top_money(weight, r.2, field.other(r.0));
         }
     }
+}
+
+/// What a starter weighs money by before he enters (`elsewhere`), with the
+/// portal's own numbers: a transfer's money weight ([`transfer_more`]) and
+/// the clear top offer ([`top_money`]).
+pub(crate) struct Purse(TransferMoney);
+
+impl Purse {
+    /// `left`: the seasons he has after this one; `over`: his play over the
+    /// FBS starters at his spot.
+    pub(crate) fn new(w: &World, i: usize, left: u32, over: Option<f64>) -> Purse {
+        let p = &w.people[i];
+        let more = if before_f3() { 1.0 } else { transfer_more(left, over, true) };
+        Purse(TransferMoney::at(w, p, more, left))
+    }
+
+    /// What `there` is worth to him over `here`, a year's money each.
+    pub(crate) fn over(&self, there: f64, here: f64) -> f64 {
+        let t = &self.0;
+        let feel = |x: f64| t.more * t.weight * 1.5 * feel_against(t.life, x);
+        feel(there) - feel(here) + top_money(t.top_weight(), there, here)
+    }
+}
+
+/// What program `j` is worth to player `p` with the money aside, on his own
+/// wants ([`utility`]).
+pub(crate) fn place_appeal(w: &World, fits: &[f64; 11], p: &Person, j: usize) -> f64 {
+    utility_fit(fits, &w.high_schools, p, &p.family.own_wants, &w.programs[j], w.year, 0.0, 0.6, 1.0)
 }
 
 /// [`TRANSFER_MONEY`] for one entrant: his seasons left, his play read
@@ -12421,7 +12467,7 @@ fn nil_pool(
 /// the third party's part: (school, collective, the bid itself). A
 /// starting quarterback who played well draws seven figures at a big
 /// program; a backup lineman a few thousand.
-fn portal_nil(
+pub(crate) fn portal_nil(
     w: &World,
     j: usize,
     p: &Person,
