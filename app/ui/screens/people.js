@@ -436,7 +436,7 @@ screens.people_staff = async (a) => {
     const reads = await rrReads();
     const main = (r) => { const q = reads.get(r.coach); return q && q.reads[0] ? q.reads[0] : null; };
     const cols = [
-      { k: "link", t: "Coach", l: true, f: (r) => `${rich(r.link)}${r.climber ? ' <span class="tag key" title="Wants a bigger job">Climber</span>' : ""}${r.leave ? ` <span class="tag due" title="${esc(r.leave)}">On leave</span>` : ""}`, v: (r) => plainText(r.link) },
+      { k: "link", t: "Coach", l: true, f: (r) => `${rich(r.link)}${pmvTag(r.planned)}${r.climber ? ' <span class="tag key" title="Wants a bigger job">Climber</span>' : ""}${r.leave ? ` <span class="tag due" title="${esc(r.leave)}">On leave</span>` : ""}`, v: (r) => plainText(r.link) },
       { k: "role", t: "Role", l: true },
       { k: "age", t: "Age" },
       { k: "read", t: "Your read", l: true, tip: "Your read of his main job on the hidden 1 to 20 scale, from his work for you", f: (r) => { const q = main(r); return q && q.now ? `<span class="sl rr-inl">${rrBar(q, reads.get(r.coach).who)}<small class="sub">${esc(q.label)}</small></span>` : '<span class="sub">Not seen</span>'; }, v: (r) => { const q = main(r); return q && q.now ? q.now[0] + q.now[1] : -1; } },
@@ -447,12 +447,12 @@ screens.people_staff = async (a) => {
       { k: "owed", t: "Owed if fired", f: (r) => esc(r.owed || "—") },
       { k: "trust", t: "With you", l: true, f: (r) => esc(r.trust || "New") },
       { k: "family", t: "At home", l: true, wrap: true, hide: true },
-      { k: "act", t: "", f: (r) => `<button class="st-btn small glass" data-act="ppraise" data-id="${r.coach}">Raise</button> <button class="st-btn small glass" data-act="ppfire" data-id="${r.coach}" data-name="${esc(plainText(r.link))}">Let go</button>`, v: () => 0 },
+      { k: "act", t: "", f: (r) => `<button class="st-btn small glass" data-act="ppraise" data-id="${r.coach}">Raise</button> <button class="st-btn small glass" data-act="ppfire" data-id="${r.coach}" data-name="${esc(plainText(r.link))}">Let go</button> ${pmvBtn(r)}`, v: () => 0 },
     ];
     // Graduate assistants, analysts and quality control (C36): year to
     // year, so letting one go owes nothing and opens the post.
     const jcols = [
-      { k: "link", t: "Coach", l: true, f: (r) => rich(r.link), v: (r) => plainText(r.link) },
+      { k: "link", t: "Coach", l: true, f: (r) => `${rich(r.link)}${pmvTag(r.planned)}`, v: (r) => plainText(r.link) },
       { k: "post", t: "Post", l: true },
       { k: "room", t: "Room", l: true },
       { k: "age", t: "Age" },
@@ -461,7 +461,7 @@ screens.people_staff = async (a) => {
       { k: "salary", t: "Pay", f: (r) => esc(r.salary || "—") },
       { k: "potential", t: "Potential", l: true, wrap: true, hide: true },
       { k: "trust", t: "With you", l: true, f: (r) => esc(r.trust || "New") },
-      { k: "act", t: "", f: (r) => `<button class="st-btn small glass" data-act="ppraise" data-id="${r.coach}">Raise</button> <button class="st-btn small glass" data-act="ppfire" data-junior="1" data-id="${r.coach}" data-name="${esc(plainText(r.link))}">Let go</button>`, v: () => 0 },
+      { k: "act", t: "", f: (r) => `<button class="st-btn small glass" data-act="ppraise" data-id="${r.coach}">Raise</button> <button class="st-btn small glass" data-act="ppfire" data-junior="1" data-id="${r.coach}" data-name="${esc(plainText(r.link))}">Let go</button> ${pmvBtn(r)}`, v: () => 0 },
     ];
     const jopen = (x.juniorPosts || []).filter((p) => p.open > 0);
     const jhead = x.level === "nfl" ? "Quality control" : "Graduate assistants and analysts";
@@ -476,7 +476,7 @@ screens.people_staff = async (a) => {
   const act = `${linkTo("people", {}, "Meetings ›")}<button class="st-btn small primary" data-act="tab" data-key="pstab" data-t="Hiring">Find a coach</button>`;
   return `<div class="pad sl rr">${pageHead({ kicker: `${rich(x.team.link)}${S.status && S.status.today ? ` · ${esc(S.status.today)}` : ""}`, title: "Your staff", actions: act, goto: gotoFor("people_staff", a, x) })}${retention}${tabs("pstab", PS_TABS, tab)}<div class="tabbody">${body}</div></div>`;
 };
-GOTO.people_staff = () => [["People", "people"], ["Network", "people", { tab: "Network" }], ["Your profile", "you"]];
+GOTO.people_staff = () => [["People", "people"], ["Planned moves", "planned"], ["Network", "people", { tab: "Network" }], ["Your profile", "you"]];
 {
   const was = GOTO.staff;
   GOTO.staff = (a, d) => [...(was ? was(a, d) : []), ["Your staff", "people_staff"], ["People", "people"]];

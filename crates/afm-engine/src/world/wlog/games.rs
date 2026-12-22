@@ -438,11 +438,11 @@ impl WorldLog {
     ) {
         let t = &mut self.totals;
         let hs = level == "hs";
-        let mut national = Vec::new();
+        let mut national = BTreeMap::new();
         let m = t.league.entry((season, level, group.to_string())).or_default();
         for (k, v) in part.league {
             if hs && HS_NATIONAL.iter().any(|p| k.starts_with(p)) {
-                national.push((k, v));
+                national.insert(k, v);
             } else {
                 bump(m.entry(k).or_default(), &v);
             }

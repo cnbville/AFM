@@ -965,8 +965,8 @@ pub fn concepts(w: &World, args: &Value) -> Value {
         _ => lv.clone(),
     };
     // Coverages, most seen first; concepts, passes then runs, most run first.
-    let mut cov_n: HashMap<&str, f32> = HashMap::new();
-    let mut con_n: HashMap<&str, f32> = HashMap::new();
+    let mut cov_n: BTreeMap<&str, f32> = BTreeMap::new();
+    let mut con_n: BTreeMap<&str, f32> = BTreeMap::new();
     for ((c, v), s) in &shown {
         *cov_n.entry(v.as_str()).or_default() += s[0];
         *con_n.entry(c.as_str()).or_default() += s[0];
@@ -1109,7 +1109,7 @@ pub fn concepts(w: &World, args: &Value) -> Value {
         }
         let tot: f32 = by.values().sum::<f32>().max(1.0);
         let pre = "d|cov3|";
-        let third: HashMap<String, f32> = o
+        let third: BTreeMap<String, f32> = o
             .cells
             .range(pre.to_string()..)
             .take_while(|(k, _)| k.starts_with(pre))
