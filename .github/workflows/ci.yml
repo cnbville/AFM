@@ -166,7 +166,8 @@ jobs:
   # No decimals added up in a random order (a hash map's, or the order threads
   # finish in), in the engine, the game, the reader and the measuring tools:
   # the last bit of such a sum changes from run to run and can decide between
-  # two equal men, so one seed builds two worlds (PR #1356). The same-seed
+  # two equal men, so one seed builds two worlds (PR #1356). Nor a tie between
+  # two men that a hash map's order settles. The same-seed
   # test sees that only when a tie flips; this reads the code
   # (tools/order-check/README.md). On its own machine, beside "test".
   order:
