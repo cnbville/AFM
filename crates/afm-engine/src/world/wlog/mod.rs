@@ -439,6 +439,7 @@ fn writer(rx: Receiver<Job>) {
                 if error.is_none()
                     && let Err(e) = z.map_err(std::io::Error::other).and_then(|z| append_frame(&path, &z))
                 {
+                    // order-ok: the frames come in the order they were sent.
                     error = Some(e);
                 }
             }

@@ -17917,6 +17917,20 @@ Wasn't any hard feelings. The reps just went somewhere else, so I did too. ~ nor
 I put in the work in the offseason and the group chat was all about who's starting. It wasn't me. ~ modern
 Nothing wrong with where I was. I'm just not going to get on the field there, and I want to play. ~ quiet
 
+@key transfer.why.stage
+I was starting, Coach. I just want to play for a title before I'm done.
+Nobody pushed me out. I wanted a bigger stage, simple as that.
+I had my spot there. What I didn't have was January football.
+I liked it there. I just want to find out how good I am on the biggest stage.
+The scouts already knew my name. I want them to see me against the best, every week.
+I did what I came to do there. Now I want to do it where everybody's watching.
+I wasn't running from anything. I'm chasing something, and it's a championship.
+Good people over there. I just wanted more than we were ever going to play for.
+Playing wasn't the problem. I want the games that matter in December.
+I'd rather fight for my spot at a place like that than have it easy where I was. ~ competitor
+My people think I belong on a bigger stage, and so do I. ~ brash
+I thought about it a long time. It's a bigger stage, and I only get so many years. ~ calm
+
 @key transfer.why.up
 Getting beat by a better guy every day is how I get good. I want that room. ~ competitor
 I'd like to lead a team that plays the big games. That's what I'm looking for. ~ leader

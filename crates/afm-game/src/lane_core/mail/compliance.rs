@@ -50,18 +50,16 @@ pub(super) fn ncaa(pen: &mut Pen, d: Date, n: &NewsItem) {
 }
 
 /// A notice for each practice case dated in `from..=to`: how it came out
-/// and what it cost. Filed at 1 PM Eastern, since the desk keeps the date
+/// and what it cost, on the day it was ruled. Filed at 1 PM Eastern, since the desk keeps the date
 /// only.
 pub(super) fn practice_cases(pen: &mut Pen, from: Date, to: Date) {
     let w = pen.w;
     let cases: Vec<_> = afm_engine::world::infractions::your_practice_cases(w).collect();
     for (k, c) in cases.iter().enumerate().rev() {
-        let Some(date) = c.opened else { continue };
-        if date < from {
-            // Cases are kept in the order they came.
-            break;
-        }
-        if date > to {
+        // A state association rules weeks after it opens one; the others are
+        // ruled the day they came out.
+        let Some(date) = c.decided.or(c.opened).filter(|_| c.ruled) else { continue };
+        if !(from..=to).contains(&date) {
             continue;
         }
         let what: &[String] = c.acts.first().map_or(&[], |&a| &w.infractions.acts[a as usize].what);

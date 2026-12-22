@@ -1,22 +1,23 @@
 //! A high school coach recruiting to his school, at a risk (scouting
 //! update SK42). Most states ban it: recruiting a kid from another school
-//! for athletics is undue influence. In Texas a kid who transfers for
-//! athletic reasons sits out a year, from 2024 the UIL reviews schools with
-//! too many transfers, and a head coach was suspended for a year over a
-//! recruiting case. Private schools draw from wider areas. You can try:
-//! the kid and his family listen, decide by the June transfer season, and
-//! if it comes out your school forfeits the games he played and you are
-//! suspended for a year.
+//! for athletics is undue influence. Private schools draw from wider areas.
+//! You can try: the kid and his family listen, and decide by the June
+//! transfer season.
+//!
+//! Every pitch is an act of undue influence by your state's own rule from
+//! the day you make it (infractions lane IF7), kept with who knows of it:
+//! the boy, his family, and his coach when he hears of it, likelier the
+//! louder your hunt. Whether it comes out is up to them; the ruling is the
+//! association's (`infractions::association`), in weeks.
 //!
 //! Proposed, not confirmed: four pitches a season; a yes from about 20%
 //! (more for a backup at a weaker school, less for a starter, far less
-//! when a public school's family would have to move into your zone); found
-//! out 18% of the time, plus 8% for each other kid you landed that year,
-//! plus 15% in Texas from 2024 once three or more came to you in a year;
-//! the news breaks between September and mid-November. While suspended
-//! your school's games are coached without you.
+//! when a public school's family would have to move into your zone). While
+//! suspended your school's games are coached without you.
 
-use crate::calendar::{Date, Event, Kind, Level, Loudness};
+use crate::calendar::Date;
+use crate::calendar::infractions::RuleId;
+use crate::world::infractions::{self, Channel, Gain, Knower, Org, Part, Party};
 use crate::world::season::key_uniform;
 use crate::world::{Stage, World};
 
@@ -31,16 +32,20 @@ pub struct Pitch {
     pub yes: bool,
     /// He moved to your school.
     pub moved: bool,
-    /// The day it comes out, when it does.
+    /// The day it comes out, in a file from before lane IF7 only.
     pub caught: Option<Date>,
     pub done: bool,
+    /// Its act on the store of infractions (`World::infractions`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub act: Option<u32>,
 }
 
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct Pitches {
     pub list: Vec<Pitch>,
-    /// You are off the sideline until this day.
+    /// You are off the sideline until this day, by a case from before lane
+    /// IF7 (`infractions::association` holds today's).
     pub suspended: Option<Date>,
 }
 
@@ -49,7 +54,8 @@ fn yours(w: &World) -> Option<usize> {
     crate::world::front_office::school::your_school(w)
 }
 
-/// Whether your school's games go on without you today.
+/// Whether your school's games go on without you today, by a case from
+/// before lane IF7 (`association::head_out` reads both).
 pub fn sits(w: &World, h: usize) -> bool {
     yours(w) == Some(h) && w.scouting.pitches.suspended.is_some_and(|d| w.today < d)
 }
@@ -109,15 +115,39 @@ pub fn pitch(w: &mut World, id: u32) -> Result<String, String> {
     let c = chance(w, h, i);
     let yes = key_uniform(0x5C42 ^ (w.options.seed as u64) << 16 ^ w.today.0 as u64, id as u64) < c;
     let (from, name) = (p.hs, p.name.clone());
-    w.scouting.pitches.list.push(Pitch { id, date: w.today, from, yes, moved: false, caught: None, done: false });
+    let act = Some(influence(w, h, id, from));
+    w.scouting.pitches.list.push(Pitch { id, date: w.today, from, yes, moved: false, caught: None, done: false, act });
     let code = &w.states[w.high_schools[h].state].code;
     Ok(format!(
         "You talked to {name}'s family about coming to play for you. They'll decide by the June transfer season. {code}'s association bars recruiting: if it comes out, it costs you."
     ))
 }
 
-/// June 15: the families who said yes move; September to November: what
-/// comes out lands.
+/// The chance the boy's coach hears you are after him, past what he hears
+/// anyway: at your hunt's loudest (proposed, not confirmed).
+const HEARD: f64 = 0.5;
+
+/// Your talk with a family as an act: undue influence, with his coach
+/// hearing of it the likelier the more people know you want him (your hunt,
+/// SK67).
+fn influence(w: &mut World, h: usize, id: u32, from: usize) -> u32 {
+    let mut a = infractions::Act::new(w, RuleId::UndueInfluence, Org::School(h), Party::You);
+    a.other = Some(Party::Player(id));
+    a.against = Some(Org::School(from));
+    a.head = w.career.as_ref().map(|c| c.coach);
+    a.what.push("talked with his family about coming to play for you".into());
+    let k = infractions::act(w, a);
+    let heat = crate::world::hunt::yours(w).filter(|x| x.id == id).map_or(0.0, |x| crate::world::hunt::heat(w, x).0);
+    if let Some(c) = w.high_schools[from].coach
+        && !w.infractions.acts[k as usize].knew.iter().any(|x| x.who == Party::Coach(c))
+        && key_uniform(0xCA06 ^ (w.options.seed as u64) << 16, k as u64) < HEARD * heat
+    {
+        w.infractions.acts[k as usize].knew.push(Knower { who: Party::Coach(c), part: Part::Rival });
+    }
+    k
+}
+
+/// June 15: the families who said yes move.
 pub(crate) fn day(w: &mut World, d: Date) {
     let Some(h) = yours(w) else { return };
     if w.scouting.pitches.list.iter().all(|x| x.done) {
@@ -127,17 +157,22 @@ pub(crate) fn day(w: &mut World, d: Date) {
     if m == 6 && dd == 15 {
         moves(w, h, d);
     }
-    let due: Vec<usize> = w
-        .scouting
-        .pitches
-        .list
-        .iter()
-        .enumerate()
-        .filter(|(_, x)| !x.done && x.caught == Some(d))
-        .map(|(k, _)| k)
+    // A file from before lane IF7 that already knew the day it comes out:
+    // his old coach reports it to the association then.
+    let due: Vec<usize> = (0..w.scouting.pitches.list.len())
+        .filter(|&k| {
+            let x = &w.scouting.pitches.list[k];
+            !x.done && x.caught == Some(d)
+        })
         .collect();
     for k in due {
-        caught(w, h, k, d);
+        let x = w.scouting.pitches.list[k].clone();
+        w.scouting.pitches.list[k].done = true;
+        let act = influence(w, h, x.id, x.from);
+        w.infractions.acts[act as usize].gained = Gain::Moved;
+        w.scouting.pitches.list[k].act = Some(act);
+        let who = w.high_schools[x.from].coach.map(|c| (Party::Coach(c), Part::Rival));
+        infractions::knowers::lead(w, act, Channel::Rival, who);
     }
     // A pitch that came to nothing, or a move that never came out, closes
     // after a season.
@@ -149,12 +184,11 @@ pub(crate) fn day(w: &mut World, d: Date) {
 }
 
 fn moves(w: &mut World, h: usize, d: Date) {
-    let season = w.dates.season;
     let st = w.high_schools[h].state;
     let texas = w.states[st].code == "TX";
     let rule = w.states[st].transfer;
     let to_name = w.school_name(h).to_string();
-    let mut landed = 0usize;
+    let mut landed = false;
     let mut lines: Vec<String> = Vec::new();
     let ks: Vec<usize> = (0..w.scouting.pitches.list.len()).filter(|&k| !w.scouting.pitches.list[k].done).collect();
     for k in ks {
@@ -167,6 +201,13 @@ fn moves(w: &mut World, h: usize, d: Date) {
             w.scouting.pitches.list[k].done = true;
             let name = w.people[i].name.clone();
             lines.push(format!("{name}'s family decided to stay put."));
+            continue;
+        }
+        // The association already has it: they stay out of it.
+        if x.act.is_some_and(|k| w.infractions.acts[k as usize].case.is_some()) {
+            w.scouting.pitches.list[k].done = true;
+            let name = w.people[i].name.clone();
+            lines.push(format!("{name}'s family backed out once the association asked about it."));
             continue;
         }
         let from_name = w.school_name(x.from).to_string();
@@ -183,85 +224,16 @@ fn moves(w: &mut World, h: usize, d: Date) {
         w.note_talent(i);
         lines.push(format!("{name} transferred in from {from_name}."));
         w.scouting.pitches.list[k].moved = true;
-        landed += 1;
-    }
-    if landed > 0 {
-        w.rebuild_rosters();
-        let review = if texas && season >= 2024 && landed >= 3 { 0.15 } else { 0.0 };
-        let p_out = 0.18 + 0.08 * (landed - 1) as f64 + review;
-        // Your hunt (SK67): the more people knew you wanted him, the
-        // likelier it comes out.
-        let hunt = crate::world::hunt::yours(w).map(|x| (x.id, crate::world::hunt::heat(w, x).0));
-        for x in w.scouting.pitches.list.iter_mut().filter(|x| x.moved && x.caught.is_none() && !x.done) {
-            let p_out = match hunt {
-                Some((id, heat)) if id == x.id => p_out * (0.6 + 0.8 * heat),
-                _ => p_out,
-            };
-            let u = key_uniform(0xCA06 ^ (season as u64) << 8, x.id as u64);
-            if u < p_out {
-                let span = Date::ymd(season, 11, 15).0 - Date::ymd(season, 9, 1).0;
-                x.caught = Some(Date::ymd(season, 9, 1).add((u / p_out * span as f64) as i32));
-            } else {
-                x.done = true;
-            }
+        w.scouting.pitches.list[k].done = true;
+        if let Some(k) = x.act {
+            w.infractions.acts[k as usize].gained = Gain::Moved;
         }
+        landed = true;
+    }
+    if landed {
+        w.rebuild_rosters();
     }
     if !lines.is_empty() {
         crate::world::front_office::tell(w, d, lines.join(" "), false);
     }
-}
-
-fn caught(w: &mut World, h: usize, k: usize, d: Date) {
-    let x = w.scouting.pitches.list[k].clone();
-    w.scouting.pitches.list[k].done = true;
-    let name = super::place(w, x.id).map_or_else(|| "a transfer".to_string(), |i| w.people[i].name.clone());
-    let st = w.high_schools[h].state;
-    let code = w.states[st].code.clone();
-    let school = w.school_name(h).to_string();
-    // The games he played are forfeited: every win so far this season,
-    // unless he was sitting out his transfer.
-    let played = super::place(w, x.id).is_some_and(|i| w.people[i].sit_out < 1.0);
-    let mut lost = 0;
-    if played
-        && let Some(hs) = w.hs_season.as_mut()
-        && let Some(r) = hs.results.get_mut(h)
-    {
-        lost = r.wins;
-        r.losses += r.wins;
-        r.wins = 0;
-    }
-    if let Some(i) = super::place(w, x.id) {
-        // Ineligible at your school: his time there ending ends it
-        // (sanity check J4).
-        crate::world::folk::rules::sit(
-            w,
-            x.id,
-            Date::ymd(w.dates.season + 1, 1, 15),
-            "ruled ineligible: recruited to his school".into(),
-            Some(crate::world::folk::Team::High(h)),
-        );
-        let age = w.people[i].player.age;
-        w.people[i].note(format!("At {age} the state association ruled he had been recruited to {school}."));
-    }
-    w.scouting.pitches.suspended = Some(d.add(365));
-    if let Some(c) = w.career.as_ref().map(|c| c.coach) {
-        crate::world::staff::nudge_standing(w, c, -1.0);
-    }
-    let forfeits = if lost > 0 { format!(" {school} forfeits {lost} wins.") } else { String::new() };
-    crate::world::front_office::tell(
-        w,
-        d,
-        format!(
-            "It came out: {code}'s association found you recruited {name} to {school}. He is ineligible for the season, and you are suspended for a year: your staff coaches the games.{forfeits}"
-        ),
-        true,
-    );
-    let you = crate::world::folk::scene::your_name(w);
-    w.calendar.post(Event::new(
-        d,
-        Level::HighSchool,
-        Kind::News,
-        Loudness::Medium,
-        format!("{code} association suspends {school} coach {you} for a year over the recruiting of {name}.{forfeits}"),
-    ));
 }
