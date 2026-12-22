@@ -673,8 +673,8 @@ fn meeting_open(w: &mut World, s: &mut Scene) {
             );
             let mut doc = Doc {
                 title: format!("{}'s goals for {season}", b.first()),
-                note: "Set in this meeting. You can argue them down or take on more. Only what he expects can count against you; a good or a special year is rewarded.".into(),
-                cols: vec!["Goal".into(), "To him".into(), "Why he wants it".into()],
+                note: "Set in this meeting. You can argue them down or take on more. Only the expected ones can count against you; a good or a special year is rewarded.".into(),
+                cols: vec!["Goal".into(), "It would be".into(), "Why he wants it".into()],
                 rows: Vec::new(),
             };
             for g in &kept {
@@ -814,7 +814,7 @@ fn review_open(w: &mut World, s: &mut Scene, team: Team, b: &Cast, pen: &mut sup
     s.docs.push(Doc {
         title: format!("The {season} review"),
         note: "What he set, and how it ended.".into(),
-        cols: vec!["Goal".into(), "To him".into(), "How it ended".into()],
+        cols: vec!["Goal".into(), "It would be".into(), "How it ended".into()],
         rows: ended
             .iter()
             .map(|v| DocRow {

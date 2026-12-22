@@ -32,12 +32,22 @@ pub const EXPECTED: u8 = 0;
 pub const GOOD: u8 = 1;
 pub const SPECIAL: u8 = 2;
 
-/// A tier in his words.
+/// What a tier is called on the lists.
 pub fn tier_words(tier: u8) -> &'static str {
     match tier {
-        EXPECTED => "He expects it",
+        EXPECTED => "Expected",
         GOOD => "A good year",
         _ => "A special year",
+    }
+}
+
+/// A goal as it is written on a card he is played from: a good or a special
+/// year is named as one, with `free` saying nobody holds you to it.
+pub fn said(tier: u8, words: String, free: &str) -> String {
+    match tier {
+        EXPECTED => words,
+        GOOD => format!("{words} (a good year; {free})"),
+        _ => format!("{words} (a special year; {free})"),
     }
 }
 

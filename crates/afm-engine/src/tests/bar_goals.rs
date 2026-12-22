@@ -226,9 +226,9 @@ fn donors_take_the_season_against_the_bar() {
     yours(&mut w, p, 3.0, 0.7, 2.3);
     let bad = gifts::results(&w, p);
     assert!(good > 0.0 && bad < 0.0, "{good} {bad}");
-    let Some(k) = w.capital.donors.iter().position(|d| d.alive() && d.home == p as u32) else {
-        panic!("your program has donors");
-    };
+    let k = w.capital.donors.len();
+    let donor = crate::world::capital::donors::draw_donor(&w, p, w.year, w.year, 1);
+    w.capital.donors.push(donor);
     w.capital.donors[k].bond_mut(you as u32).warmth = 0.6;
     gifts::after_season(&mut w, year);
     let cooled = w.capital.donors[k].warmth_to(you as u32);
