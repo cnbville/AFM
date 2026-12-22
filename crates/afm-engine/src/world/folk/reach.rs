@@ -321,6 +321,21 @@ pub(crate) fn tied_to_left(w: &World, i: usize, j: usize, k: usize, day: Date) -
         || standing::points(w, family_of(w, i), Holder::Coach(k as u32)) >= Level::Trusted.floor()
 }
 
+/// Whether money stays off a family's call card (Cain, 2026-12-22: families
+/// called about a coach leaving and the voice led with money from their
+/// stock wants): the call is about an event that doesn't touch money, and
+/// you've named no money to him. Money comes up when the call is about an
+/// offer, or your offer carries money. The family's wants stay as they are
+/// for every other talk and for "What he's after".
+pub fn money_off_the_call(w: &World, s: &Scene) -> bool {
+    let Some((ev, g)) = family_about(s) else { return false };
+    if g == Group::Money || ev == Point::NewOffer {
+        return false;
+    }
+    let Some(i) = super::person(w, s.a as u32) else { return false };
+    !crate::world::front_office::college::money_from(w, s.b as usize, i).is_some_and(|m| m > 0.0)
+}
+
 /// The event his family would call about today, with the group it
 /// touches: the freshest on his sheet they haven't talked through with you.
 pub(crate) fn family_reason(w: &World, i: usize, j: usize) -> Option<(Point, Group)> {

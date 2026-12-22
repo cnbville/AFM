@@ -807,7 +807,12 @@ pub fn voice(w: &World, s: &Scene, room: &Room, parts: &Parts, t: &Turn, line: &
     // doesn't.
     let own = t.crowd.as_ref().is_some_and(|c| c.own);
     let group = matches!(room.channel, Channel::Group(_)) && !own;
-    let wants = if group { Vec::new() } else { parts.wanting.wants(w, me) };
+    let mut wants = if group { Vec::new() } else { parts.wanting.wants(w, me) };
+    // A family's call about a change at the school (a coach gone) stays on
+    // it: no money from their stock wants unless money is in play.
+    if afm_engine::world::folk::reach::money_off_the_call(w, s) {
+        wants.retain(|x| x.kind != afm_engine::world::folk::persona::wants::WantKind::Money);
+    }
     // His history with you stays on his card in front of the room (group
     // meetings GM3, item 5): a leader answering for the room keeps his own
     // story beside the room's (`between::words` holds the team's history
