@@ -88,6 +88,7 @@ mod ground_scenes;
 mod ground_staff;
 mod ground_tree;
 mod ground_week;
+mod ground_winter;
 mod growth_reps;
 mod growth_signs;
 mod haggling;
@@ -180,6 +181,7 @@ mod personnel_fit;
 mod pipeline;
 mod placement;
 mod plan_back;
+mod planned;
 mod play_action_leftovers;
 mod playbook_years;
 mod playing_time_grade;
@@ -321,3 +323,4 @@ pub fn prospects(n: usize, seed: &str, talent_z: f64) -> Vec<Player> {
         })
         .collect()
 }
+mod your_camp;

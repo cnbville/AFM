@@ -1228,6 +1228,11 @@ fn month(w: &mut World, prog: usize, d: Date) {
             m.warned = lv as u8 + 1;
         }
         let place = people::school(w, who).map_or_else(|| people::name(w, who), |h| w.high_schools[h].town.clone());
+        // Behind the lock the road is your staff's: a line in Monday's memo.
+        if super::staff_only(w, d) {
+            post_routine(w, d, text);
+            continue;
+        }
         let subject = format!("{place} is slipping");
         post(w, who, d, Head::Memo, subject, vec![text], 1);
     }
@@ -1243,8 +1248,9 @@ fn slipping(w: &World, who: Who, m: &Memory, riv: Option<&Vec<(usize, u16)>>, lv
         why.push(format!("{} was there {}", w.program_name(p), times(n)));
     }
     let to = Level::ALL[(lv as usize).saturating_sub(1)];
+    let hold = if super::staff_only(w, w.today) { "" } else { " A visit this month holds it." };
     format!(
-        "{place} is slipping: {}. {} ({}) drops to {} within the month. A visit this month holds it.",
+        "{place} is slipping: {}. {} ({}) drops to {} within the month.{hold}",
         why.join(", "),
         people::name(w, who),
         people::role(w, who),
@@ -1282,6 +1288,12 @@ pub(crate) fn announce(w: &mut World, prog: usize, who: Who, before: Level, d: D
     let (_, holder) = staff(w, prog, who);
     if let Some(m) = w.ground.get_mut(who, holder) {
         m.keep(Moment { date: d, words: line.clone(), good: true, big: after == Level::Home, holds_to: None });
+    }
+    // Behind the lock he says it to the man who works him, not to you.
+    if super::staff_only(w, d) {
+        let line = format!("{} ({}) is {} with us now.", people::name(w, who), people::role(w, who), after.name());
+        post_routine(w, d, line);
+        return;
     }
     let subject = match after {
         Level::Known => "Call me any time",
@@ -1379,10 +1391,19 @@ pub(crate) fn post(w: &mut World, who: Who, d: Date, head: Head, subject: String
 /// stays linked on his own page; the line says what changed.
 pub(crate) fn post_routine(w: &mut World, d: Date, line: String) {
     let day = crate::world::desk::digest_day(d);
-    let you = crate::world::folk::scene::your_name(w);
-    let id = key(&[0x6A0E, day.0 as u64]);
+    let blank =
+        digest(w, key(&[0x6A0E, day.0 as u64]), day, "Coach, the week's changes among the people on your ground:");
     let Some(c) = w.career.as_mut() else { return };
-    let blank = Mail {
+    c.desk.fold(blank, vec![line], &[], |n| {
+        format!("Your ground this week: {n} {}", crate::world::folk::noun(n as usize, "change"))
+    });
+}
+
+/// A weekly digest's letter from your recruiting office before its lines
+/// are folded in, stamped 8 AM on its Monday.
+fn digest(w: &World, id: u64, day: Date, open: &str) -> Mail {
+    let you = crate::world::folk::scene::your_name(w);
+    Mail {
         id,
         date: day,
         minute: crate::world::desk::DIGEST_MINUTE,
@@ -1393,7 +1414,7 @@ pub(crate) fn post_routine(w: &mut World, d: Date, line: String) {
         role: "Your staff".to_string(),
         to: format!("{you}, Head Coach"),
         subject: String::new(),
-        body: vec!["Coach, the week's changes among the people on your ground:".to_string()],
+        body: vec![open.to_string()],
         table: Vec::new(),
         attach: Vec::new(),
         sign: "Recruiting office".to_string(),
@@ -1412,10 +1433,74 @@ pub(crate) fn post_routine(w: &mut World, d: Date, line: String) {
         leads: 0,
         if_not: String::new(),
         job: None,
-    };
-    c.desk.fold(blank, vec![line], &[], |n| {
-        format!("Your ground this week: {n} {}", crate::world::folk::noun(n as usize, "change"))
-    });
+    }
+}
+
+/// Who hears a call meant for you on `d`: you, or your recruiting
+/// coordinator while Ground waits behind its lock (summer start lane SS3,
+/// `docs/design/summer-start.md`, gap 4). With him, whether it is locked.
+pub(crate) fn taker(w: &World, prog: usize, you: usize, d: Date) -> (usize, bool) {
+    if !super::staff_only(w, d) {
+        return (you, false);
+    }
+    (super::week::coordinator(w, prog).unwrap_or(you), true)
+}
+
+/// Kids as your staff's memo names them: "[link] (junior receiver, Lincoln
+/// High) and ...".
+fn kids_words(w: &World, kids: &[u32]) -> String {
+    let v: Vec<String> = kids
+        .iter()
+        .filter_map(|&id| crate::world::scouting::place(w, id))
+        .map(|i| {
+            let p = &w.people[i];
+            let year = super::movers::year_words(w, p)
+                .unwrap_or_else(|| super::leads::class_name(w, super::movers::rank_class(w, p)));
+            let spot = crate::world::folk::claims::words::spot(p.player.position);
+            let from = super::movers::coach_of(w, i)
+                .and_then(|c| people::org(w, c))
+                .unwrap_or_else(|| w.school_name(p.hs).to_string());
+            format!("{} ({year} {spot}, {from})", crate::world::folk::player_link(w, i))
+        })
+        .collect();
+    match v.as_slice() {
+        [] => String::new(),
+        [one] => one.clone(),
+        [rest @ .., last] => format!("{} and {last}", rest.join(", ")),
+    }
+}
+
+/// A call or a sheet your staff took for you while Ground is locked: one
+/// line of your recruiting coordinator's memo the Monday after, with who it
+/// was, why he called you (`why`), the kids he named and what was done with
+/// them (`done`). The leads wait on your map.
+pub(crate) fn took(w: &mut World, prog: usize, d: Date, what: String, why: Option<&str>, kids: &[u32], done: &str) {
+    let mut line = format!("{what} {}.", kids_words(w, kids));
+    if let Some(y) = why {
+        line.push_str(&format!(" {y}"));
+        if !y.ends_with(['.', '"', '!', '?']) {
+            line.push('.');
+        }
+    }
+    let on = if kids.len() == 1 { "He's on our leads" } else { "They're on our leads" };
+    line.push_str(&format!(" {on}{done}."));
+    let day = crate::world::desk::digest_day(d);
+    let from = super::week::coordinator(w, prog).map(|c| w.coaches[c].name.clone());
+    let role = if from.is_some() { "Recruiting coordinator" } else { "Your staff" };
+    let from = from.unwrap_or_else(|| "Recruiting office".to_string());
+    let mut m =
+        digest(w, key(&[0x6A10, day.0 as u64]), day, "Coach, what came in for you last week and what we did with it:");
+    m.role = role.to_string();
+    m.sign = from.clone();
+    m.from = from;
+    let Some(c) = w.career.as_mut() else { return };
+    c.desk.fold(m, vec![line], kids, |n| format!("What came in for you: {n}"));
+}
+
+/// What a caller is in a memo's words: "Marcus Bell (head coach, Lincoln
+/// High) called for you about".
+pub(crate) fn called_words(w: &World, who: Who) -> String {
+    format!("{} ({}) called for you about", people::name(w, who), people::role(w, who))
 }
 
 /// A man on your ground calls about a kid you didn't have (lane G4): one

@@ -7,6 +7,7 @@
 //! line, the numbers a dialog shows).
 
 use afm_engine::world::front_office::college::{self as fc, Standing};
+use afm_engine::world::front_office::planned::Who;
 use afm_engine::world::front_office::{Duty, Owner, nfl, redshirt, reserve, school, walk_ons};
 use afm_engine::world::pro::Status;
 use afm_engine::world::scouting::{predraft, public};
@@ -216,6 +217,8 @@ fn college_moves(w: &World, k: usize, j: usize, own: bool, out: &mut Vec<Value>)
             v["words"] = json!(words);
             out.push(v);
         }
+        // The same cut on a day of its own (summer start, lane SS4).
+        out.extend(crate::lane_planned::line(w, Who::Player(id)).map(|t| mv("plan_cut", t)));
         // A walk-on earns a scholarship (lane B of the Jan 1 start).
         if let Ok(words) = walk_ons::scholarship_words(w, id) {
             let mut v = mv("scholarship", "Put him on scholarship");

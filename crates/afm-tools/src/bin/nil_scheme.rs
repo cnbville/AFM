@@ -27,7 +27,7 @@ use afm_engine::player::PlayingTime;
 use afm_engine::positions::Position;
 use afm_engine::world::data::Division;
 use afm_engine::world::{Person, Stage, World};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 
 fn main() {
@@ -235,7 +235,7 @@ fn signees(w: &World) {
     let mut by: HashMap<(&'static str, u8), (usize, Vec<f64>)> = HashMap::new();
     // Paid signees per program (a school pays only recruits its July paid
     // set takes, Cain 2026-11-19).
-    let mut per: HashMap<usize, (usize, usize)> = HashMap::new();
+    let mut per: BTreeMap<usize, (usize, usize)> = BTreeMap::new();
     for p in w.people.iter() {
         let j = match (p.cal.signed, p.stage) {
             (Some(s), _) if !s.walk_on => s.program,

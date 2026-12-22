@@ -65,11 +65,10 @@ Agreed 2026-12-06 (decisions section 42, `docs/design/developer-loop.md`). Wave 
 
 ## 4. National recruiting (NR)
 
-Agreed 2026-12-06 (decisions section 42, `docs/design/national-recruiting.md`). NR1, NR2, NR3, NR4, NR5, NR6, NR7 and NR8 (2026-12-10), NR13 and NR14 are built.
+Agreed 2026-12-06 (decisions section 42, `docs/design/national-recruiting.md`). NR1, NR2, NR3, NR4, NR5, NR6, NR7 and NR8 (2026-12-10), NR9 (2026-12-22), NR13 and NR14 are built.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| NR9 | Your camp draws by your name | Not started | Nothing (NR wave 2 built) |
 | NR10 | Satellite camps | Not started | Nothing (NR wave 2 built) |
 | NR11 | The open combine circuit | Not started | Nothing (NR wave 2 built) |
 | NR12 | Track meets and basketball circuits | Not started | Nothing (NR wave 2 built) |
@@ -242,8 +241,6 @@ Agreed 2026-12-18 (thread "Design the summer-start rebrand", `docs/design/summer
 
 | Lane | What it does | After |
 |---|---|---|
-| SS2 | The summer takeover: the old coach's summer exit, your interim job and the November decision, held jobs only after the head job empties, the window by the rule of the day for everyone, the job's season label, the spread fortnight, AI summer exits | SS1's small test world |
-| SS3 | Ground waits: the lock page, your staff works your ground under it, Ground's calls to your coordinator, the carousel warning on the Staff screen; opens the day after signing day | SS2 |
 | SS4 | Planned moves: player cuts and coach releases, the list, the reminders, places after planned exits, the carousel's read of a planned release, and the planned NIL cut (spec section 9, agreed 2026-12-19) | Nothing |
 | SS5 | The summer test world in the screen tests' cache and its first-morning check | SS1 |
 

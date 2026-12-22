@@ -7,7 +7,7 @@ name: CI
 # rebuild (Cain 2026-10-29: merge on a quick check, one finishing test).
 # A pull request that only touches the screens (app/ui, reader/ui,
 # ui/showtime) or docs skips the engine (Cain 2026-11-06): "scope" reads the
-# files it changes, "test", "app" and "reader" are skipped, and "ui" checks
+# files it changes, "test", "order", "app" and "reader" are skipped, and "ui" checks
 # the screens in a few minutes. A skipped job counts as passed, so a required
 # check never waits on it. If "scope" can't tell, everything runs.
 on:
@@ -164,6 +164,20 @@ jobs:
           --skip lane_capital_seat::tests::the_seat_screen_reads_a_high_school_and_an_nfl_seat
           --skip lane_compliance::tests::the_compliance_page_shows_what_you_know_and_nothing_you_do_not
       - run: cargo test --workspace --doc $ENGINE_LEAN
+  # No decimals added up in a random order (a hash map's, or the order threads
+  # finish in), in the engine, the game, the reader and the measuring tools:
+  # the last bit of such a sum changes from run to run and can decide between
+  # two equal men, so one seed builds two worlds (PR #1356). The same-seed
+  # test sees that only when a tie flips; this reads the code
+  # (tools/order-check/README.md). On its own machine, beside "test".
+  order:
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.engine != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/order-check/run.py --workspace --lib --bins
   # Every screen script and data file must parse, every colour name the
   # screens use must exist, and every menu must be Showtime's, on every pull
   # request. On one that skips the engine and changes app/ui, the game's

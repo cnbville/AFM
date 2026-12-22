@@ -1,6 +1,6 @@
 # The summer start (the rebrand patch)
 
-Design only, 2026-12-18 with Cain (thread "Design the summer-start rebrand"). Cain agreed to all thirteen questions on 2026-12-18 (section 6). Sizes the build picks are proposed, not confirmed. SS1 built 2026-12-19 (section 7), the World step's Summer 2025 default the same day (section 8), and SS2 on 2026-12-19 and 20 (sections 10 and 11); the rest not built. Cain is still adding start changes, so this file may grow.
+Design only, 2026-12-18 with Cain (thread "Design the summer-start rebrand"). Cain agreed to all thirteen questions on 2026-12-18 (section 6). Sizes the build picks are proposed, not confirmed. SS1 built 2026-12-19 (section 7), the World step's Summer 2025 default the same day (section 8), SS2 on 2026-12-19 and 20 (sections 10 and 11), and SS3 and SS4 on 2026-12-22 (sections 15 and 16); SS5 not built. Cain is still adding start changes, so this file may grow.
 
 ## Cain's words
 
@@ -195,3 +195,31 @@ A gap from section 13, started by the coordinator under Cain's standing rule tha
 - **The fix.** `hs_fire` (the firing, from `hs_week`) credits the fired man with the season so far and marks the interim with the team's record that day (`HighSchool::fired_interim`); the season's end credits the interim with only his own games (`interim::own_games`). In the January review the principal decides on him first (`interim::hs_call`, `hs_read`, `hs_keep_chance`): the college in-season read on his own games, counted at games / (games + 3), through a read error of 0.06 of a season, the room, the booster club and the principal's trust at the middle (the world keeps them only for you), the school's prestige (a powerhouse reaches outside), a state title under him as a title chase, from a base of 0.2 (`HS_FIRED_BASE`) held to 0.03-0.9: about twice a college's 0.02 for the same run, since he teaches in the building and a small school's posting draws few men. A run of 3-2 where the team should have won 2 reads about 0.4 at a middle school; one who loses out stays near 0.03. Kept, he coaches next season as the head coach; passed over, he goes ("not kept on after his interim spell") and the job opens for the carousel.
 - **Other systems touched.** High school coaches' records, reputations and hiring buzz (the fired man's games now his, the interim's his own), the high school carousel (more openings after a fall firing), saves (the new field, empty in older files). Not touched: your own seat (you are never the interim), college and NFL interims.
 - **Tests.** `crates/afm-engine/src/tests/summer_takeover.rs`, `the_principal_decides_on_high_school_interims` and `a_high_school_interim_is_kept_more_often_than_a_colleges`.
+
+## 15. SS3 built (2026-12-22)
+
+Most of it was on main since 2026-12-19 (PR 1213): the lock page with the date and what your staff has built, the staff working your ground under the lock (gap 3), assistants and January starts left alone, the coaches other schools want on the Staff screen (gap 5). That PR also set the opening to 16 January in place of the day after signing day (item 6 above). The rest was built on 2026-12-22; the picks are Claude's, proposed, not confirmed.
+
+- **Calls that were for you (gap 4).** While Ground is locked your recruiting coordinator takes them: your coaching tree's calls (NR3), junior college and prep coaches' (NR4), 7v7 directors' and trainers' sheets and what your staff flags off them (NR6), your players' names from home (NR5) and a Home coach's call about a kid. One memo from him each Monday, "What came in for you", has a line for each: who it was, who he is to you, the kids (linked) and what was done with them. He is the man on the lead, he asks for the tape on every kid a caller names, and a Trusted man tells him, not you, about the kid's character.
+- **Moving up and slipping.** A person who reaches a new level, or a town about to drop one, is a line of the recruiting office's weekly digest, not a letter to you.
+- **What still reaches you directly:** a wavering commit, a rumor, the clock on a kid's choice, a coach another school wants, and the call from a person whose find bloomed.
+- **The leads wait.** A lead that came in that way doesn't go cold (60 days without work) before you can open the map: its clock starts on 16 January.
+- **The guide.** Your coordinator's "Our ground" memo and the first-offseason guide come on 16 January. Before, a July start got them in July, to a locked map, and never again.
+- **The Staff line** in the sidebar carries the count of your men other schools want while Ground is locked (it sat on Ground's own hidden line).
+- **Tests.** `crates/afm-engine/src/tests/ground_winter.rs`; the lock itself in `crates/afm-game/src/lane_ground_winter.rs`.
+
+## 16. SS4 built: planned cuts and planned releases (2026-12-22)
+
+Everything in 2d, gaps 10 and 11 and questions 9 to 11. The quiet NIL cut (section 9) was built before it and is untouched. How it works: `docs/reference/how-it-works/recruiting.md`, "Planned cuts", and `staff-and-coaches.md`, "Planned releases".
+
+Claude's picks (proposed, not confirmed):
+
+- The reminders come at 10 AM and the move is made at 5 PM, so you can still take it off that day.
+- A date is within a year. "After the season" is refused once your season is over, and for a man in his last season.
+- "When his contract ends" lands the day after the Super Bowl of its last season.
+- A coach's firing talk is set for that morning and doesn't stop Continue. Unheld, he is let go at 5 PM anyway; changing your mind in it takes the plan off.
+- Graduate assistants, analysts and quality-control coaches can be planned too.
+- A plan turned off drops when its day passes. Taking another job ends your plans.
+- The list is its own screen, Your team, Planned moves, with a switch for each plan.
+
+Fixed with it, at the root: a player cut while the transfer window was already open waited for the next window, a year away under the single January window. He now enters the day you cut him, or within five days of his team's last postseason game (`recruiting::cut_enters`).

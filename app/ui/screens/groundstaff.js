@@ -91,7 +91,7 @@ function gsWarning(x) {
   const line = `<section class="gs-pb gs-warn"><div class="gs-live">A warning · ${esc(shortText(c.made))}</div>
     <div class="gs-big">${gsFace(c.face, c.name, 180, "big")}<div class="gs-cap"><span class="gs-lab">${esc(gsCap(c.role))}</span><b>${esc(c.name)}</b></div></div>
     <h2>${esc(first)} may go</h2>
-    <p class="gs-body">${esc(c.to)} wants him as ${esc(c.job)}.${c.why ? ` ${esc(gsCap(c.why))}.` : ""}</p>
+    <p class="gs-body">${esc(c.to)} wants him as ${esc(c.job)}.${c.why ? ` ${esc(gsCap(c.why))}.` : ""}</p>${c.planned ? `<p class="gs-body">${esc(c.planned)}</p>` : ""}
     <div class="gs-cd">${step("now", "Offer", shortText(c.made))}${step("", "Your counter", `by ${shortText(c.until)}`)}${es ? step("end", "Early signing day", shortText(es)) : ""}</div></section>`;
 
   // what is pulling him each way, and your read of him

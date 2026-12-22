@@ -122,6 +122,7 @@ OWNERS = {
     "screens/pointerdrag.css": ["pd-"],
     "screens/rive.css": ["rvs", "rvs-"],
     "screens/portalday.css": ["pdy-"],
+    "screens/planned.css": ["pmv", "pmv-"],
     "screens/pulls.css": ["pl", "pl-"],
     "screens/quickfilter.css": ["qf", "qf-"],
     "screens/ratings.css": ["rr", "rr-"],

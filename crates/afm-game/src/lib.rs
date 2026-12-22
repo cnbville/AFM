@@ -60,6 +60,7 @@ pub mod lane_logos;
 pub mod lane_money;
 pub mod lane_paths;
 pub mod lane_people;
+pub mod lane_planned;
 pub mod lane_portalday;
 pub mod lane_race;
 pub mod lane_ratings;
@@ -602,6 +603,7 @@ impl Game {
                     lane_gameday::call,
                     lane_money::call,
                     lane_people::call,
+                    lane_planned::call,
                     lane_scouting::call,
                     lane_stories::call,
                     lane_storylines::call,

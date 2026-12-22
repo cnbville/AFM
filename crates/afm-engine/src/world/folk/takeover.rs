@@ -2439,7 +2439,7 @@ fn staff_report(w: &mut World, s: &mut Scene, team: Team) {
     s.docs.push(doc);
     // Each coordinator's and position coach's calls on his men (staff
     // urgency: "the first meetings").
-    let calls = super::roster_call::seat_calls(w);
+    let calls = super::roster_call::meeting_calls(w);
     let on = calls.iter().filter(|c| c.mv == super::roster_call::Move::MoveOn).count();
     if on > 0 {
         s.narrate(format!(
