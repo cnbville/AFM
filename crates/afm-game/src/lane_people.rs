@@ -30,13 +30,14 @@ use crate::{Game, Reply};
 #[cfg(test)]
 mod ledger_tests;
 
-const COMMANDS: [&str; 47] = [
+const COMMANDS: [&str; 48] = [
     "people_agenda",
     "people_call_family",
     "people_sitdown",
     "people_reference",
     "people_expect",
     "people_scene",
+    "people_move_up",
     "people_answer",
     "people_hand",
     "people_handoff",
@@ -133,6 +134,11 @@ pub fn call(game: &mut Game, cmd: &str, args: &Value) -> Option<Reply> {
             Ok(v)
         })(),
         "people_scene" => num(args, "id").and_then(|id| scene(w, id as u32)),
+        // Call a man in today for a meeting set for a later day.
+        "people_move_up" => num(args, "id").and_then(|id| {
+            folk::scene::move_up(w, id as u32)?;
+            scene(w, id as u32)
+        }),
         // Live talks v3, lane N5c: a sit-down with someone in your building
         // (`{coach}`, `{cast}` by link token, or `{compliance: true}`; an
         // `about` player id) and a reference call about a coach
@@ -633,6 +639,7 @@ fn scene(w: &mut World, id: u32) -> Reply {
     }
     let mut v = scene_brief(w, &s);
     v["future"] = json!(future);
+    v["canMoveUp"] = json!(future && folk::scene::can_move_up(w, &s));
     // The talk a story meeting's private answer opened (J9): the screen goes to it.
     v["opens"] = json!(afm_engine::world::storylines::private::opened_by(w, s.id));
     v["lines"] = if future {

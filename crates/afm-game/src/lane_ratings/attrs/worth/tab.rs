@@ -186,13 +186,19 @@ struct Ready {
     /// too few men to read.
     start: f64,
     attrs: Vec<(Attr, super::In, f64)>,
+    /// The level's own typical starter's rating in each of `attrs`, in its
+    /// order: the middle of the same starters the ladder reads. Every skill
+    /// shown "against a typical starter" reads against him, and a skill
+    /// nobody of yours has seen counts as his. The tables' typical starter
+    /// (the rig's) where the level has too few men to read.
+    at: Vec<f64>,
     body: Vec<(usize, super::In)>,
 }
 
 fn ready(t: &Tables, level: &'static str, role: &str, pick: &Pick, pos: Position) -> Ready {
     let job = Job { t, level, role: role.to_string(), pick };
     let m = more();
-    let attrs = Attr::ALL
+    let attrs: Vec<(Attr, super::In, f64)> = Attr::ALL
         .iter()
         .filter_map(|&a| {
             let name = format!("{a:?}");
@@ -203,7 +209,8 @@ fn ready(t: &Tables, level: &'static str, role: &str, pick: &Pick, pos: Position
         .collect();
     let body = ["Height", "Weight", "Arm"].iter().enumerate().filter_map(|(n, b)| Some((n, job.input(b)?))).collect();
     let typical = job.typical();
-    Ready { role: role.to_string(), pos, typical, zero: 0.0, start: typical, attrs, body }
+    let at = attrs.iter().map(|y| y.1.starter).collect();
+    Ready { role: role.to_string(), pos, typical, zero: 0.0, start: typical, attrs, at, body }
 }
 
 /// His body's numbers and their reaches, in the tables' order.
@@ -222,6 +229,19 @@ impl Ready {
         self.raw(p) - self.zero
     }
 
+    /// The level's own typical starter's rating in a skill the job counts.
+    fn start_at(&self, a: Attr) -> Option<f64> {
+        self.attrs.iter().position(|y| y.0 == a).map(|n| self.at[n])
+    }
+
+    /// A rating's worth at the job over the level's own typical starter's
+    /// rating in that skill.
+    fn over_start(&self, a: Attr, x: f64) -> Option<f64> {
+        let n = self.attrs.iter().position(|y| y.0 == a)?;
+        let i = self.attrs[n].1;
+        Some(curve(i, x, RATING_REACH) - curve(i, self.at[n], RATING_REACH))
+    }
+
     /// His true worth at the job over the tables' typical backup.
     fn raw(&self, p: &Player) -> f64 {
         let b = body_now(p);
@@ -237,7 +257,7 @@ impl Ready {
         let b = body_now(&w.people[k].player);
         let (mut mid, mut var, mut seen, mut mine) = (self.typical - self.zero, 0.0, 0usize, 0usize);
         let mut parts: Vec<(Attr, f64, f64)> = Vec::new();
-        for &(a, i, sd) in &self.attrs {
+        for (&(a, i, sd), &at) in self.attrs.iter().zip(&self.at) {
             let ix = a.index();
             let own = s.mine_attrs.get(ix).copied().flatten();
             let r = own.or(s.attrs.get(ix).copied().flatten());
@@ -251,11 +271,12 @@ impl Ready {
                     mid += c;
                     let e = (curve(i, x + h, RATING_REACH) - curve(i, x - h, RATING_REACH)) / 2.0;
                     var += e * e;
-                    parts.push((a, x, c));
+                    parts.push((a, x, c - curve(i, at, RATING_REACH)));
                 }
                 None => {
-                    // Not seen: a typical starter's number, as unsure as the
-                    // starters at his position are spread.
+                    // Not seen: the level's own typical starter's number, as
+                    // unsure as the starters at his position are spread.
+                    mid += curve(i, at, RATING_REACH);
                     let e = i.slope.abs() * sd;
                     var += e * e;
                 }
@@ -271,7 +292,8 @@ impl Ready {
 
 /// A read of a man's worth: its middle, how far it can be off, how many of
 /// the job's skills were seen (and whether most were your own reads), and
-/// each seen skill's read and worth over a typical starter.
+/// each seen skill's read and its worth over the level's own typical
+/// starter's rating in it (`Ready::at`).
 struct Est {
     mid: f64,
     half: f64,
@@ -373,19 +395,23 @@ fn ladder_n(roles: &[String], role: &str) -> usize {
 /// The level's starters at this job by their true ratings: each team's
 /// best men at his position (`ladder_n`), cut at `LADDER`, the level's own
 /// next man up (the middle of each team's next men after them) and its own
-/// typical starter (the middle of the starters). The tables measure worth
+/// typical starter (the middle of the starters, in worth and in each skill
+/// the job counts). The tables measure worth
 /// over a typical backup on a typical team, a rig built at the level's
 /// typical ratings, and a world's men sit where its own recruiting and
 /// growth put them (a small world's classes feed every college roster from
 /// a fraction of the boys), so the marks, the words and every number shown
 /// read the world's own men. The marks never sit below the next man up and
 /// always climb. Kept for the day.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct Ladder {
     marks: [f64; 4],
     zero: f64,
     /// The middle starter, over the next man up.
     start: f64,
+    /// The starters' middle rating in each skill the job counts, in the
+    /// order of `Ready::attrs`.
+    at: Vec<f64>,
 }
 
 fn ladder(w: &World, s: &Seat, r: &Ready, pick: &Pick, starters: usize) -> Option<Ladder> {
@@ -394,7 +420,7 @@ fn ladder(w: &World, s: &Seat, r: &Ready, pick: &Pick, starters: usize) -> Optio
     {
         let g = CACHE.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(v) = g.as_ref().and_then(|m| m.get(&key)) {
-            return *v;
+            return v.clone();
         }
     }
     let teams: Vec<TeamRef> = match s.lvl {
@@ -407,17 +433,31 @@ fn ladder(w: &World, s: &Seat, r: &Ready, pick: &Pick, starters: usize) -> Optio
     };
     let n = starters.max(1);
     let (mut all, mut next): (Vec<f64>, Vec<f64>) = (Vec::new(), Vec::new());
+    let mut skills: Vec<Vec<f64>> = vec![Vec::new(); r.attrs.len()];
     for t in teams {
-        let mut men: Vec<f64> = views::roster_people(w, t)
+        let mut men: Vec<(f64, usize)> = views::roster_people(w, t)
             .into_iter()
             .filter(|&k| w.people[k].player.position == r.pos)
-            .map(|k| r.raw(&w.people[k].player))
+            .map(|k| (r.raw(&w.people[k].player), k))
             .collect();
-        men.sort_by(|a, b| b.total_cmp(a));
-        next.extend(men.iter().skip(n).take(n).copied());
-        all.extend(men.into_iter().take(n));
+        men.sort_by(|a, b| b.0.total_cmp(&a.0));
+        next.extend(men.iter().skip(n).take(n).map(|x| x.0));
+        for &(v, k) in men.iter().take(n) {
+            all.push(v);
+            let a = &w.people[k].player.attributes;
+            for (col, y) in skills.iter_mut().zip(&r.attrs) {
+                col.push(a.get(y.0));
+            }
+        }
     }
     let out = (all.len() >= 20 && next.len() >= 10).then(|| {
+        let at = skills
+            .iter_mut()
+            .map(|col| {
+                col.sort_by(|a, b| a.total_cmp(b));
+                col[col.len() / 2]
+            })
+            .collect();
         all.sort_by(|a, b| a.total_cmp(b));
         next.sort_by(|a, b| a.total_cmp(b));
         let zero = next[next.len() / 2];
@@ -428,14 +468,14 @@ fn ladder(w: &World, s: &Seat, r: &Ready, pick: &Pick, starters: usize) -> Optio
             *x = x.max(floor);
             floor = *x + 0.05;
         }
-        Ladder { marks, zero, start }
+        Ladder { marks, zero, start, at }
     });
     let mut g = CACHE.lock().unwrap_or_else(|e| e.into_inner());
     let m = g.get_or_insert_with(HashMap::new);
     if m.len() > 256 {
         m.clear();
     }
-    m.insert(key, out);
+    m.insert(key, out.clone());
     out
 }
 
@@ -446,19 +486,30 @@ type Anchored = (Ready, Option<[f64; 4]>);
 fn anchored(w: &World, s: &Seat, t: &Tables, role: &str, pick: &Pick, pos: Position) -> Anchored {
     let mut r = ready(t, s.level, role, pick, pos);
     let l = ladder(w, s, &r, pick, ladder_n(&roles_at(t, s.level, pos), role));
+    let marks = l.as_ref().map(|l| l.marks);
     if let Some(l) = l {
         r.zero = l.zero;
         r.start = l.start;
+        r.at = l.at;
     }
-    (r, l.map(|l| l.marks))
+    (r, marks)
 }
 
 /// The world's own next man up at a job and its typical starter over him
-/// (`ladder`), for the man at `k` read from your seat: the one anchor the
-/// Attributes tab and the Worth tab both read.
-pub(super) fn world_anchor(w: &World, k: usize, t: &Tables, role: &str, pick: &Pick, pos: Position) -> (f64, f64) {
+/// (`ladder`), with that starter's rating in each skill the job counts,
+/// for the man at `k` read from your seat: the one anchor the Attributes
+/// tab and the Worth tab both read.
+pub(super) fn world_anchor(
+    w: &World,
+    k: usize,
+    t: &Tables,
+    role: &str,
+    pick: &Pick,
+    pos: Position,
+) -> (f64, f64, Vec<(Attr, f64)>) {
     let r = anchored(w, &seat(w, k), t, role, pick, pos).0;
-    (r.zero, r.start)
+    let at = r.attrs.iter().zip(&r.at).map(|(y, &x)| (y.0, x)).collect();
+    (r.zero, r.start, at)
 }
 
 /// Every job at every level, every system pooled: the tables' typical
@@ -667,10 +718,11 @@ const LOWEST: usize = 3;
 /// The note at the top of the player page (`worth_low`, Cain 2026-12-20:
 /// "a small pop-up at the top profile page that tells me the lowest
 /// attribute worths"): the skills in play at his job that are worth least
-/// against a typical starter there, by your staff's reads, the same numbers
-/// as the Worth tab's "What sets him apart". Under the truth switch it also
-/// sends the lowest by his true ratings, which can be other skills. Only
-/// the job's own tables are read, so it is quick enough for every page.
+/// against the level's own typical starter there (`Ready::at`), by your
+/// staff's reads, the same numbers as the Worth tab's "What sets him
+/// apart". Under the truth switch it also sends the lowest by his true
+/// ratings, which can be other skills. Only the job's own tables and the
+/// day's kept ladder are read, so it is quick enough for every page.
 pub(crate) fn low(w: &World, args: &Value) -> Reply {
     let id = args.get("id").and_then(Value::as_u64).ok_or("Missing id.")? as u32;
     let k = views::person_index(w, id).ok_or("That player is no longer in football.")?;
@@ -691,9 +743,9 @@ pub(crate) fn low(w: &World, args: &Value) -> Reply {
     let my_room = s.team.map(|_| room(w, t, s.level, pos, &depth_ids(w)));
     let role = role_for(w, args, &roles, k, my_room.as_ref());
     let (job, _, _) = job_words(&role);
-    let r = ready(t, s.level, &role, &pick, pos);
+    let r = anchored(w, &s, t, &role, &pick, pos).0;
     let play = in_play(pos);
-    let starter = |a: Attr| r.attrs.iter().find(|y| y.0 == a).map_or(0.0, |y| y.1.starter);
+    let starter = |a: Attr| r.start_at(a).unwrap_or(0.0);
     let row = |a: Attr, his: f64, c: f64| {
         json!({
             "key": a.key(),
@@ -714,9 +766,9 @@ pub(crate) fn low(w: &World, args: &Value) -> Reply {
             .attrs
             .iter()
             .filter(|x| play.contains(&x.0))
-            .map(|&(a, i, _)| {
+            .map(|&(a, _, _)| {
                 let x = p.player.attributes.get(a);
-                (a, x, curve(i, x, RATING_REACH))
+                (a, x, r.over_start(a, x).unwrap_or(0.0))
             })
             .collect();
         v.sort_by(|a, b| a.2.total_cmp(&b.2));
@@ -828,12 +880,9 @@ pub(crate) fn view(w: &World, args: &Value) -> Reply {
             let r = &cx.readies.get(&(role.clone(), pos)).expect("ready").0;
             up.chain(down)
                 .map(|&&(a, x, c)| {
-                    let starter = r.attrs.iter().find(|y| y.0 == a).map_or(0.0, |y| y.1.starter);
+                    let starter = r.start_at(a).unwrap_or(0.0);
                     let elite = pool.and_then(|pl| marks_cached(w, pl, pos, Rated::Attr(a))).map(|m| m.elite);
-                    let his = truth.then(|| {
-                        let i = r.attrs.iter().find(|y| y.0 == a).map(|y| y.1);
-                        i.map(|i| r2(curve(i, p.player.attributes.get(a), RATING_REACH)))
-                    });
+                    let his = truth.then(|| r.over_start(a, p.player.attributes.get(a)).map(r2));
                     json!({
                         "key": a.key(),
                         "label": a.label(),
@@ -883,9 +932,10 @@ pub(crate) fn view(w: &World, args: &Value) -> Reply {
                     if shift > 0.0 { "more" } else { "less" }
                 );
                 let mut top = shift.abs();
-                for &(a, x, c) in ey.parts.iter().filter(|x| play.contains(&x.0)) {
-                    if let Some(i) = ra.attrs.iter().find(|y| y.0 == a) {
-                        let d = curve(i.1, x, RATING_REACH) - c;
+                let here = &cx.ready(&role, pos).attrs;
+                for &(a, x, _) in ey.parts.iter().filter(|x| play.contains(&x.0)) {
+                    if let (Some(i), Some(h)) = (ra.attrs.iter().find(|y| y.0 == a), here.iter().find(|y| y.0 == a)) {
+                        let d = curve(i.1, x, RATING_REACH) - curve(h.1, x, RATING_REACH);
                         if d.abs() > top {
                             top = d.abs();
                             through = format!("through his {}", lower(a.label()));
