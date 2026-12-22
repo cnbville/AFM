@@ -223,8 +223,10 @@ fn a_plan_naming_nobody_changes_no_game() {
     for (a, b) in base.iter().zip(&same) {
         assert_eq!(shape(a), shape(b));
     }
-    // The quarterback's freedom is kept on every snap.
-    assert!(base[0].stats.plays.iter().filter(|p| p.kind == PlayType::Pass).all(|p| p.freedom > 0));
+    // The quarterback's freedom is kept on every snap. A fake punt or field
+    // goal is the kick unit's play, not his, and keeps none (`Game::run_scrimmage_call`).
+    let fake = |p: &&PlayRecord| matches!(p.personnel.as_str(), "punt" | "field goal");
+    assert!(base[0].stats.plays.iter().filter(|p| p.kind == PlayType::Pass && !fake(p)).all(|p| p.freedom > 0));
 }
 
 /// Four leagues: the gap-scheme setting's lift on the back's gap runs is a

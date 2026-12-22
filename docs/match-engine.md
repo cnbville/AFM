@@ -6148,3 +6148,28 @@ Two defender-side tries, each a real coaching rule, moved nothing and were taken
 - The half safety plays "as deep as the deepest, as wide as the widest": his width from the widest man still going deep, 2 yards inside him, not from the deepest route, which pulled him inside on a #2 who stems deep and breaks in. Deep throws 15.7%, separation 3.32. Both together 15.4%, 3.31.
 
 With the previous lane's lone-vertical try, three changes to where the deep and cloud defenders stand left the volume and the deep ball's separation where they were, so the cause is on the passer's side. Two leads, neither built: the engine's passer throws deeper against two-high than one-high (8.96 air yards against 7.72; real 7.07 against 8.20), so he doesn't take what a two-deep shell gives underneath; and a deep ball's separation stays at 3.3 yards whatever the defense does, which points at where he puts the ball (his lead on a sideline route, the aim clamped 1.5 yards from the sideline) more than at who covers it.
+
+## The contested ball's room is for a race (the two-deep lane, 2026-12-22)
+
+**The cause.** A passer gives a deep ball less room than a short one (`quarterback`: 0.05 a yard past 12 yards, at most 1.2, and his man's deep speed and his own arm past 15): a miss there costs a down, a catch is a chunk, so he gives his man a chance at a contested ball. That chance is a race his man can win, a corner on his hip or a deep man he has run even with. The room went to every deep ball, also one whose window is set by a man over the top watching the passer, where the ball comes down in front of that man and in his view. Against Cover 2 that man is a safety (or the nickel) on 74% of the deep looks (the share of the passer's looks at catch points 20+ yards deep whose window a safety or the nickel sets; against Cover 3 25%, its corners 64%), so the room fell to two-deep looks most. Real passers take the outside shot against single-high and not into a half safety.
+
+**The fix** (`window_by`, `help_over`, `HELP_OVER`): `window` now also names the defender whose closing sets the window. On a catch point past 12 yards, when that man sees the passer, the contested ball's room and the deep speed and arm term are taken × (1 - over), over = how much deeper than the receiver he stands over 3 yards, at most 1. A corner trailing his man keeps all of it; a half safety 6 yards over the top keeps none. Proposed, not confirmed.
+
+**Results** (`AFM_SHELL=1 AFM_COVROUTE=1 match_check nfl 4000 1`, main 7364335 > after; real after):
+
+| | main | after | real |
+|---|---|---|---|
+| points a team game | 25.48 | 25.25 | 22.51 |
+| yards an attempt | 7.15 | 7.08 | 7.05 |
+| completion | 64.5% | 64.8% | 64.5% |
+| picks a team game | 0.710 | 0.691 | 0.756 |
+| air yards, one-high / two-high | 7.67 / 8.95 | 7.49 / 8.64 | 8.20 / 7.07 |
+| throws 20+ in the air, one-high / two-high | 9.9% / 13.3% | 9.3% / 12.2% | 12.5% / 10.1% |
+| Cover 2: air, 20+ share | 9.41, 15.4% | 9.15, 14.4% | 6.23, 9.2% |
+| Cover 3: air, 20+ share | 8.88, 11.2% | 8.51, 9.8% | 7.54, 10.8% |
+| Cover 4: air, 20+ share | 9.03, 11.7% | 8.71, 10.6% | 7.50, 9.9% |
+| Cover 6: air, 20+ share | 8.83, 12.2% | 8.42, 10.7% | 7.87, 11.9% |
+
+Against every zone the passer throws shorter, closer to real, and the NFL's yards an attempt sit at real. FBS (2,000 games, seed 1): points 24.63 > 24.51 (real 26.97), yards an attempt 7.18 > 7.16 (7.29), completion 60.5% > 60.8% (60.6%); its two-high air 8.85 > 8.58. High school moves within its noise (points 22.56 > 22.55). `tests/match_engine.rs` holds its bands.
+
+**What is left: the Cover 2 deep ball is open on the field.** The fix takes only a seventh of Cover 2's extra deep throws, because those windows are open by more than the room: at the moment he decides on a deep ball his window against Cover 2 reads 1.54 yards on average (Cover 3 0.76, Cover 4 0.76), and three in four of those throws are his first read. So he is reading the field right, and the field leaves the deep ball open. At the catch the ball comes down 3.27 yards from the nearest man against Cover 2, 1.73 more than the passer's own read of his window at the decision (Cover 3 1.85, 1.09 more): after the throw the half safety closes less than a typical man's break and sprint would. Against Cover 2 the short reads look tight, 0.21 yards on average over his looks (Cover 3 1.93), set by the squat corner on 63% of them (on his closing 50%, in the throwing lane 13%). With PR 1345's three alignment tries, the deep ball's open window is in how the half safety plays it after the snap and after the throw, not in how the passer reads it.

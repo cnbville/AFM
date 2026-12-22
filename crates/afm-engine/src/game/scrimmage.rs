@@ -6843,6 +6843,12 @@ const BIG_TRUST: f64 = 1.0;
 /// where they were. FCS and small colleges take college's.
 const BIG_BASE: f64 = 0.35;
 const DEEP_BASE: f64 = 0.1;
+
+/// How much deeper than the receiver the man who closes a deep window
+/// stands, watching the passer, for the deep ball to get none of the
+/// contested ball's room (`help_over`; the two-deep lane, 2026-12-22;
+/// proposed, not confirmed).
+const HELP_OVER: f64 = 3.0;
 fn big_base(level: crate::player::Level) -> f64 {
     if level == crate::player::Level::HS { 0.0 } else { BIG_BASE }
 }
@@ -7514,7 +7520,7 @@ fn quarterback(
         {
             continue;
         }
-        let (w, p, flight) = window(sim, qb, r);
+        let (w, p, flight, by) = window_by(sim, qb, r);
         if let Some(slot) = wins.get_mut(k) {
             *slot = Some((w, p, flight));
         }
@@ -7525,7 +7531,21 @@ fn quarterback(
         // A deep ball needs less room: an incompletion there costs a down,
         // but a catch is worth a chunk, so real quarterbacks give their man
         // a chance at a contested ball far more readily than underneath.
+        // That chance is a race his man can win: a corner on his hip, a deep
+        // man he has run even with. With the man who closes his window over
+        // the top and watching him (`help_over`), the ball comes down in
+        // front of that man, so it is no contested catch and gets none of
+        // the room (the two-deep lane, 2026-12-22). Real passers take the
+        // outside shot against a single-high look and not into a half
+        // safety: against two-high they throw shorter (7.07 air yards,
+        // one-high 8.20) and deep less (10.1% of throws 20+ in the air,
+        // 12.5%; nflverse and FTN 2022-25, `data/real-world/shells.json`).
+        // Every deep ball got it, so against Cover 2, where a safety (or the
+        // nickel) sets 74% of the deep windows he looks at (Cover 3 25%, its
+        // corners 64%), the passer threw deep more than against any other
+        // look.
         let depth = (p.x - s.los) * sim.goal;
+        let contest = 1.0 - if depth > 12.0 { by.map_or(0.0, |d| help_over(sim, qb, r, d)) } else { 0.0 };
         let run_under = if depth > 15.0 {
             let wr = |a: Attr| super::synthetic::typical(sim.level, Position::WR, a);
             let deep_typ = 0.4 * wr(Attr::Acceleration) + 0.6 * wr(Attr::Speed);
@@ -7560,10 +7580,10 @@ fn quarterback(
         // field leaves no open grass to wait for (`END_ZONE_TRUST`,
         // `RED_ZONE_TRUST`).
         let need = thresh
-            - run_under
+            - contest * run_under
             - over_line
             - big
-            - (0.05 * (depth - 12.0).max(0.0)).min(1.2)
+            - contest * (0.05 * (depth - 12.0).max(0.0)).min(1.2)
             - if s.los + depth >= goal() { END_ZONE_TRUST } else { 0.0 }
             - RED_ZONE_TRUST * clamp((20.0 - (goal() - s.los)) / 20.0, 0.0, 1.0)
             - 1.0 * sling
@@ -8067,6 +8087,13 @@ fn ball_speed(arm: f64, dist: f64) -> f64 {
 /// nearest defender can't close in the time the ball is in the air, and
 /// any defender sitting in the throwing lane.
 fn window(sim: &Sim, qb: usize, r: usize) -> (f64, V2, f64) {
+    let (w, p, flight, _) = window_by(sim, qb, r);
+    (w, p, flight)
+}
+
+/// `window`, and the defender whose closing sets it (none when the man in
+/// the throwing lane or the passer's range does).
+fn window_by(sim: &Sim, qb: usize, r: usize) -> (f64, V2, f64, Option<usize>) {
     let q = sim.agents[qb].pos;
     let ra = &sim.agents[r];
     let power = sim.agents[qb].a(Attr::ArmStrength);
@@ -8082,6 +8109,7 @@ fn window(sim: &Sim, qb: usize, r: usize) -> (f64, V2, f64) {
     }
     PREDICT_SPOTS.set(ahead.spots);
     let mut w = f64::INFINITY;
+    let (mut by, mut by_gap) = (None, f64::INFINITY);
     // How far his read of the field trails his level's typical starter's,
     // in tens of points (minor bug 283): a poor reader doesn't see the man
     // sitting in his lane or the defender reading his eyes, so the window
@@ -8140,6 +8168,9 @@ fn window(sim: &Sim, qb: usize, r: usize) -> (f64, V2, f64) {
             let drift = v0 * (flight - tau).max(0.0);
             let close = drift + pace * (vmax * tau - (vmax - v0) * sprint * (1.0 - (-tau / sprint).exp())).max(0.0);
             let gap = dist - close;
+            if gap < by_gap {
+                (by, by_gap) = (Some(d), gap);
+            }
             w = w.min(gap);
         }
         // In the lane: a defender between the quarterback and the spot.
@@ -8163,7 +8194,20 @@ fn window(sim: &Sim, qb: usize, r: usize) -> (f64, V2, f64) {
     if q.dist(p) > 25.0 + 0.45 * power {
         w = w.min(-3.0);
     }
-    (w.min(8.0), p, flight)
+    (w.min(8.0), p, flight, if w < by_gap { None } else { by })
+}
+
+/// How far the defender who sets a deep window (`window_by`) is over the
+/// top of the receiver with his eyes on the passer, 0 to 1: nothing unless
+/// he sees the passer, all of it `HELP_OVER` yards deeper than the man he
+/// would close on, so the ball comes down in front of him, in his view.
+/// Such a man is help over the top (a half safety, a deep third sitting on
+/// the route), not a man in a race the receiver can win.
+fn help_over(sim: &Sim, qb: usize, r: usize, d: usize) -> f64 {
+    if !sim.sees(d, sim.agents[qb].pos) {
+        return 0.0;
+    }
+    clamp((sim.agents[d].pos.x - sim.agents[r].pos.x) * sim.goal / HELP_OVER, 0.0, 1.0)
 }
 
 /// The top speed and sprint time a passer reads a defender at in his
