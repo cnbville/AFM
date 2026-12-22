@@ -316,7 +316,7 @@ fn your_principal_brings_you_a_break_and_the_association_asks_for_your_answer() 
     let said = s.lines.iter().map(|l| l.text.as_str()).collect::<Vec<_>>().join(" ");
     assert!(said.contains("state association") && !said.contains("NCAA"), "{said}");
     let who = yours::across(&w, &s).expect("your principal across");
-    let known = yours::knows(&w, who, crate::world::folk::persona::Topic::Case);
+    let known = yours::knows(&w, who, crate::world::folk::persona::knows::Topic::Case);
     assert!(known.iter().any(|k| k.words.contains("the office found this")), "{known:?}");
     // Report it and sit him: a self-report is always taken up.
     scene::answer(&mut w, sid, 702).expect("an answer");
