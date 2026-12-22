@@ -86,50 +86,40 @@ impl Today {
     }
 }
 
-/// The strong safety in the box on first down, on the log odds, by the
-/// offense's receivers (one or none, two, three or more), in a call that
-/// brings him down and shows it.
-const DOWN_BASE: [f64; 3] = [-2.5, -0.3, 0.4];
-/// The same on later downs: two or less to go (and third or fourth down on
-/// top), three to six on third or fourth, and seven or more (and third or
-/// fourth on top). With `DOWN_BASE` the test league's boxes are a man
-/// heavier than the receivers ask about as often as real ones: against
-/// three on first down 20% (real 22%), third and short 27% (35%), second and
-/// long 13% (14%).
-const DOWN_SHORT: (f64, f64) = (0.4, 1.2);
-const DOWN_THIRD_MEDIUM: f64 = -0.5;
-const DOWN_LONG: (f64, f64) = (-0.9, -0.5);
-/// How far the read of their look (a run tell or a pass tell), the hitter
-/// read and your plan's line ("a safety down in the box") move it.
-const DOWN_LOOK: f64 = 15.0;
+/// The strong safety in the box, on the log odds, on a down as likely to be
+/// a run as the level's typical one, by the offense's receivers (one or
+/// none, two, three or more), in a call that brings him down.
+const DOWN_BASE: [f64; 3] = [-2.5, -1.2, -0.6];
+/// How far his guess on run or pass moves it (`guess::Guess::call`, by how
+/// hard he acts on it, `guess::acts`): the down, the distance, the score and
+/// the clock are all in the guess. Real boxes against three receivers move
+/// 0.53 a log odd by the situation and 0.59 by the look; the test league's,
+/// whose nickel is in the box on 9% of snaps whatever is called, 0.68 and
+/// 0.60 (proposed, not confirmed).
+const DOWN_GUESS: f64 = 1.1;
+/// Third and fourth down with two or less to go on top: the yard matters
+/// more than the guess.
+const DOWN_LATE_SHORT: f64 = 0.4;
+/// The hitter read and your plan's line ("a safety down in the box").
 const DOWN_HITTER: f64 = 0.15;
 const DOWN_PLAN: f64 = 1.5;
 /// And today: how much they run, how well, and how well they throw.
-const DOWN_SHARE: f64 = 12.0;
-const DOWN_RUN: f64 = 0.38;
-const DOWN_PASS: f64 = 2.2;
+const DOWN_SHARE: f64 = 8.5;
+const DOWN_RUN: f64 = 0.28;
+const DOWN_PASS: f64 = 1.5;
 
 /// The chance the coordinator walks the strong safety down into the box, in
 /// a call that has him down (`DefCall::loaded`). Inside the 10 the short
 /// field already holds the backs there.
-pub fn safety_down(mem: &Memory, sit: &Situation, receivers: usize, ctx: &DefCtx, today: &Today, lean_run: f64) -> f64 {
+pub fn safety_down(mem: &Memory, sit: &Situation, receivers: usize, ctx: &DefCtx, today: &Today, guess: f64) -> f64 {
     if sit.yardline_100 <= 10.0 {
         return 0.0;
     }
-    let late = sit.down >= 3;
-    let mut l = DOWN_BASE[receivers.clamp(1, 3) - 1];
-    if sit.down >= 2 {
-        l += if sit.togo <= 2.0 {
-            DOWN_SHORT.0 + if late { DOWN_SHORT.1 } else { 0.0 }
-        } else if sit.togo >= 7.0 {
-            DOWN_LONG.0 + if late { DOWN_LONG.1 } else { 0.0 }
-        } else if late {
-            DOWN_THIRD_MEDIUM
-        } else {
-            0.0
-        };
+    let mut l = DOWN_BASE[receivers.clamp(1, 3) - 1] + DOWN_GUESS * guess;
+    if sit.down >= 3 && sit.togo <= 2.0 {
+        l += DOWN_LATE_SHORT;
     }
-    l += DOWN_LOOK * lean_run + DOWN_HITTER * ctx.hitter;
+    l += DOWN_HITTER * ctx.hitter;
     l += DOWN_SHARE * today.share + DOWN_RUN * today.run - DOWN_PASS * today.pass;
     if mem.plan.box_up {
         l += DOWN_PLAN;
@@ -146,10 +136,10 @@ pub fn backs_lean(today: &Today) -> f64 {
 }
 
 /// How far today's runs move the two-high shells, on the log of their
-/// weight, from a constant that holds the league's two-high share where the
-/// old one-sided read had it (`shell_mix` was sized with it).
+/// weight, from a constant that holds the league's two-high share at real
+/// (42% of NFL dropbacks) beside `shell_mix`.
 const SHELL_RUN: f64 = -0.08;
-const SHELL_HOLD: f64 = -0.15;
+const SHELL_HOLD: f64 = -0.25;
 
 pub fn shell_lean(today: &Today) -> f64 {
     SHELL_HOLD + SHELL_RUN * today.run
