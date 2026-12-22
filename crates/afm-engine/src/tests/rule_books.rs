@@ -308,3 +308,84 @@ fn fouls_during_kicks_are_ruled_on() {
     let share = flagged as f64 / kicks.max(1) as f64;
     assert!((0.005..0.1).contains(&share), "fouls during a kick, a kick snap: {share:.4} ({flagged} of {kicks})");
 }
+
+/// The scored-on team's foul on a touchdown (`fouls::td_carry`,
+/// `td_choice`): the NFL and college carry their 15-yard fouls, the NFHS
+/// any; the NFL's scoring team has chosen the try or the kickoff since 2019.
+#[test]
+fn which_fouls_on_a_touchdown_carry() {
+    use FoulKind as K;
+    for k in [K::RoughingPasser, K::FaceMask, K::UnnecessaryRoughness, K::UnsportsmanlikeConduct] {
+        for b in [Fouls::Nfl, Fouls::Ncaa, Fouls::Nfhs] {
+            assert!(fouls::td_carry(b, k), "{k:?} carries in {b:?}");
+        }
+    }
+    for k in [K::Offside, K::DefensiveHolding, K::PassInterference] {
+        assert!(!fouls::td_carry(Fouls::Nfl, k) && !fouls::td_carry(Fouls::Ncaa, k), "{k:?} is declined");
+        assert!(fouls::td_carry(Fouls::Nfhs, k), "{k:?} carries in high school");
+    }
+    assert!(!fouls::td_choice(Fouls::Nfl, 2018) && fouls::td_choice(Fouls::Nfl, 2019));
+    assert!(fouls::td_choice(Fouls::Ncaa, 2010) && fouls::td_choice(Fouls::Nfhs, 2010));
+}
+
+/// Where a coach takes it (`calling::td_foul`): the real habit while the
+/// choices are close, the plainly better one when they aren't, and never
+/// one the rules don't give him.
+#[test]
+fn where_the_coach_takes_a_foul_on_his_touchdown() {
+    use crate::game::calling::{TdFoul, td_foul};
+    let teams = crate::game::synthetic::synthetic_league(Level::NFL, 2, 3);
+    let staff = &teams[0].staff;
+    let share = |nfl_kickoff: bool, two: bool, worth: [Option<f64>; 3], want: TdFoul| {
+        let n = 1000;
+        let hits = (0..n)
+            .filter(|&k| td_foul(staff, Level::NFL, nfl_kickoff, two, worth, (k as f64 + 0.5) / n as f64) == Some(want))
+            .count();
+        hits as f64 / n as f64
+    };
+    let even = [Some(0.5); 3];
+    assert!(share(false, false, even, TdFoul::Later) > 0.55, "the kickoff before 2024's kickoff");
+    assert!(share(true, false, even, TdFoul::Later) < 0.25, "the try since");
+    assert!(share(true, true, even, TdFoul::Two) > 0.7, "a coach going for two takes the yard");
+    let kick = [Some(0.40), Some(0.30), Some(0.50)];
+    assert_eq!(share(false, false, kick, TdFoul::Kick), 1.0, "plainly best");
+    assert_eq!(share(false, false, [None, Some(0.5), None], TdFoul::Two), 1.0, "nothing else to take");
+    assert_eq!(td_foul(staff, Level::NFL, true, false, [None; 3], 0.5), None);
+}
+
+/// In games: the touchdown stands, its foul is written as enforced, and the
+/// try or the kickoff is played from where it puts them.
+#[test]
+fn a_foul_on_a_touchdown_is_enforced() {
+    use crate::game::stats::PlayType;
+    let level = Level::HS;
+    let teams = crate::game::synthetic::synthetic_league(level, 2, 7);
+    let rules = Rules::for_level(level);
+    let (mut tries, mut kickoffs) = (0, 0);
+    for seed in 0..60 {
+        let r = crate::game::quick_game(&teams[0], &teams[1], level, seed);
+        let plays = &r.stats.plays;
+        for (k, p) in plays.iter().enumerate() {
+            if !p.why.contains("Flag on the touchdown") {
+                continue;
+            }
+            assert!(p.touchdown || p.defense_td, "the score stands: {}", p.why);
+            assert!(p.penalties.iter().any(|f| f.4), "the foul is taken: {}", p.why);
+            let after = &plays[k + 1..];
+            if p.why.contains(", taken on the try") {
+                let t = &after[0];
+                match t.kind {
+                    PlayType::TwoPoint => assert!((t.yardline_100 - rules.two_point_from / 2.0).abs() < 0.01),
+                    PlayType::ExtraPoint => assert!(t.kick_distance < rules.xp_from + 17.0 - 1.0),
+                    _ => continue,
+                }
+                tries += 1;
+            } else if let Some(ko) = after.iter().find(|x| x.kind == PlayType::Kickoff) {
+                assert!(p.why.contains("marked off on the kickoff"), "{}", p.why);
+                assert!(ko.yardline_100 < 100.0 - rules.kickoff_from, "the kickoff moves up: {}", ko.yardline_100);
+                kickoffs += 1;
+            }
+        }
+    }
+    assert!(tries + kickoffs > 5 && kickoffs > tries, "tries {tries}, kickoffs {kickoffs}");
+}

@@ -605,8 +605,14 @@
       body = `${advice}<div class="lv-choices"><button class="lv-choice ${!p.staff_onside ? "staff" : ""}" data-act="lv-onside" data-v="0"><kbd>1</kbd><b>Kick deep</b>${!p.staff_onside ? "<small>Your staff's choice</small>" : ""}</button><button class="lv-choice ${p.staff_onside ? "staff" : ""}" data-act="lv-onside" data-v="1"><kbd>2</kbd><b>Onside kick</b>${p.staff_onside ? "<small>Your staff's choice</small>" : ""}</button></div>`;
     } else if (p.ask === "pat") {
       const two = LV.two;
+      // Their foul on the touchdown: on the try, or on what comes after it.
+      const f = p.td_foul;
+      const onTry = f && (LV.onTry == null ? f.staff_try : LV.onTry);
+      const from = (y) => (onTry ? `<small>from the ${y}-yard line</small>` : "");
+      const foul = f ? `<div class="lv-advice">Flag on the touchdown: <b>${esc(f.text)}</b>. ${f.later === "series" ? `Move their overtime series back ${f.yards} yards, or take it on the try, half the distance closer.` : `Take the ${f.yards} yards on the kickoff, or on the try, half the distance closer.`} Your staff would take it on ${f.staff_try ? "the try" : f.later === "series" ? "their series" : "the kickoff"}.</div>
+        <div class="lv-row">${stSwitch('aria-label="Where to take the foul"', [[0, f.later === "series" ? "On their series" : "On the kickoff"], [1, "On the try"]], onTry ? 1 : 0, { act: "lv-tdfoul" })}</div>` : "";
       head = `<div class="lv-ask"><span class="st-label">After the touchdown · ${v.score[mine]}-${v.score[1 - mine]}</span><h2>Kick or go for two?</h2></div>`;
-      body = `${advice}<div class="lv-choices"><button class="lv-choice ${!p.staff_two ? "staff" : ""}" data-act="lv-pat" data-v="0"><kbd>K</kbd><b>Kick the extra point</b>${!p.staff_two ? "<small>Your staff's choice</small>" : ""}</button><button class="lv-choice ${p.staff_two ? "staff" : ""} ${two ? "on" : ""}" data-act="lv-pat" data-v="1"><kbd>G</kbd><b>Go for two</b>${p.staff_two ? "<small>Your staff's choice</small>" : ""}</button></div>
+      body = `${advice}${foul}<div class="lv-choices"><button class="lv-choice ${!p.staff_two ? "staff" : ""}" data-act="lv-pat" data-v="0"><kbd>K</kbd><b>Kick the extra point</b>${from(f && f.kick_from)}${!p.staff_two ? "<small>Your staff's choice</small>" : ""}</button><button class="lv-choice ${p.staff_two ? "staff" : ""} ${two ? "on" : ""}" data-act="lv-pat" data-v="1"><kbd>G</kbd><b>Go for two</b>${from(f && f.two_from)}${p.staff_two ? "<small>Your staff's choice</small>" : ""}</button></div>
         ${two ? `<div class="lv-calls">${p.offense.map((c, i) => callCard(c, i, "off")).join("")}<button class="lv-call sheet" data-act="lv-sheet"><kbd>F</kbd><span><b>The full sheet…</b><small>any formation and play</small></span></button></div>` : ""}`;
     } else if (p.ask === "defense") {
       head = `<div class="lv-ask"><span class="st-label">${esc(v.q)} ${esc(v.clock)} · your defense</span><h2>${esc(v.dd)} <small>at ${esc(rel(v.spot, false))}</small></h2>${p.their_personnel ? `<div class="lv-pers">They sent on <b>${esc(p.their_personnel)}</b> personnel</div>` : ""}</div>`;
@@ -745,6 +751,8 @@
     if (LV.busy) return;
     LV.busy = true;
     clearTimer();
+    // Where you take their foul on your touchdown goes with the try.
+    if (input.kind === "pat" && LV.onTry != null) input = { ...input, on_try: LV.onTry };
     try {
       LV.seen = (LV.state && LV.state.plays ? LV.state.plays.length : 0);
       const st = await api("live_answer", input);
@@ -752,6 +760,7 @@
       LV.fresh = true;
       LV.fourth = null;
       LV.two = null;
+      LV.onTry = null;
       if (!opts.keepSheet) LV.sheet = null;
       LV.busy = false;
       if (S.route.screen === "live") render();
@@ -836,6 +845,10 @@
       if (d.v === "0") return send({ kind: "pat", two: false });
       if (LV.two) return send({ kind: "pat", two: true, option: 0 });
       LV.two = true;
+      render($(".view").scrollTop);
+    },
+    "lv-tdfoul": (d) => {
+      LV.onTry = d.v === "1";
       render($(".view").scrollTop);
     },
     "lv-onside": (d) => send({ kind: "onside", onside: d.v === "1" }),

@@ -177,6 +177,20 @@ pub fn try_carry(book: Fouls, kind: FoulKind) -> bool {
     book != Fouls::Ncaa || kind.personal() || kind == FoulKind::UnsportsmanlikeConduct
 }
 
+/// Whether a foul by the team scored on during a touchdown's down goes with
+/// the score, onto the try or the kickoff (real rules): the NFL and college
+/// their 15-yard personal and unsportsmanlike fouls, the rest declined; the
+/// NFHS any foul.
+pub fn td_carry(book: Fouls, kind: FoulKind) -> bool {
+    book == Fouls::Nfhs || kind.personal() || kind == FoulKind::UnsportsmanlikeConduct
+}
+
+/// Whether the scoring team chooses between the try and the kickoff for it:
+/// college and the NFHS do; the NFL since 2019, always the kickoff before.
+pub fn td_choice(book: Fouls, year: i32) -> bool {
+    book != Fouls::Nfl || season(year) >= 2019
+}
+
 /// The receiving team's foul beyond the line during a punt, before the kick
 /// ended (item 21): marked off from where the kick ended (the
 /// post-scrimmage kick spot, every level), half the distance at most, and

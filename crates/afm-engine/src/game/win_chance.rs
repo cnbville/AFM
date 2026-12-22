@@ -642,6 +642,20 @@ fn try_value(p: &Params, s: &State, two: bool) -> f64 {
     }
 }
 
+/// The scoring side's chance with a foul of the other side's to take (its
+/// lead counts the touchdown): the try's points and chance (`pts`, `make`),
+/// and the yards it moves the other side back from where it starts next
+/// (`back`), after the kickoff or on its overtime series.
+pub fn after_try(p: &Params, s: &State, pts: f64, make: f64, back: f64) -> f64 {
+    let ot = p.ot_spot.filter(|_| s.quarter > 4);
+    let yl = ot.unwrap_or(p.start) + back;
+    let then = |lead: f64| match ot {
+        Some(_) if s.answering => settle(lead),
+        _ => 1.0 - chance(p, &other(s, lead, yl, ot.is_some())),
+    };
+    make * then(s.lead + pts) + (1.0 - make) * then(s.lead)
+}
+
 fn home_before_in(p: &Params, r: &PlayRecord, home_spread: f64, answering: bool) -> f64 {
     let s = state_of(r, home_spread, answering);
     let off = match r.kind {

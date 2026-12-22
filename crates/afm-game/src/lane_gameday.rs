@@ -1111,6 +1111,18 @@ fn pending_json(
         "view": view_json(&p.view, mine, rules_q, wp_home),
         "staff_fourth": p.staff_fourth.map(fourth_name),
         "staff_two": p.staff_two,
+        // Their foul on your touchdown, yours to take on the try or later.
+        "td_foul": p.td_foul.map(|f| json!({
+            "text": page::with_names(&format!("{} on #{}", f.kind.name(), f.player), names),
+            "yards": f.yards,
+            "later": match f.later {
+                live::TdFoulLater::Kickoff => "kickoff",
+                live::TdFoulLater::Series => "series",
+            },
+            "two_from": f.two_from,
+            "kick_from": f.kick_from,
+            "staff_try": f.staff_try,
+        })),
         "staff_onside": p.staff_onside,
         "staff_toss": p.staff_toss.map(toss_name),
         "staff_challenge": p.staff_challenge,
@@ -1470,7 +1482,8 @@ fn answer(w: &mut World, a: &Value) -> Reply {
         }
         "pat" => {
             let two = a.get("two").and_then(Value::as_bool).unwrap_or(false);
-            Input::Pat { two, offense: if two { offense(&p)? } else { None } }
+            let on_try = a.get("on_try").and_then(Value::as_bool);
+            Input::Pat { two, offense: if two { offense(&p)? } else { None }, on_try }
         }
         "onside" => Input::Onside(a.get("onside").and_then(Value::as_bool).unwrap_or(false)),
         "toss" => Input::Toss(match a.get("choice").and_then(Value::as_str).unwrap_or("defer") {

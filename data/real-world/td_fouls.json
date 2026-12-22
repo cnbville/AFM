@@ -1,0 +1,53 @@
+{
+ "nfl": {
+  "touchdowns": 10118,
+  "other_teams_personal_foul_enforced": 83,
+  "taken": {
+   "2019-2023": {
+    "kickoff": 36,
+    "neither": 1,
+    "try_two": 18,
+    "try_kick": 2
+   },
+   "2024-2025": {
+    "try_kick": 11,
+    "try_two": 14,
+    "kickoff": 1
+   }
+  },
+  "two_point_tries_from_1_and_2": [
+   [
+    112,
+    0.518
+   ],
+   [
+    810,
+    0.484
+   ]
+  ],
+  "extra_points_snapped_from_7_and_15": [
+   [
+    16,
+    1.0
+   ],
+   [
+    8956,
+    0.948
+   ]
+  ],
+  "next_start_after_a_kickoff": {
+   "from_35": [
+    17784,
+    26.44
+   ],
+   "from_50": [
+    89,
+    22.54
+   ]
+  }
+ },
+ "college": {
+  "next_kickoff_from_50": 75,
+  "next_kickoff_from_35": 33
+ }
+}

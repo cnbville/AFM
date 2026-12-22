@@ -722,6 +722,43 @@ pub mod facet {
     pub const SPECIAL: usize = 9;
 }
 
+/// The facet a penalty falls under: the job he had on the snap. The
+/// passer's passing, a blocker's blocking, a runner's running, a target's
+/// catching; on defense the rush, coverage or the run. A foul before the
+/// snap goes to blocking or the rush (most are linemen's); proposed, not
+/// confirmed.
+fn foul_facet(r: &PlayRecord, id: u32, team: usize) -> usize {
+    use facet::*;
+    let dropback = matches!(r.kind, PlayType::Pass | PlayType::Sack | PlayType::Scramble);
+    let kick = matches!(r.kind, PlayType::Punt | PlayType::Kickoff | PlayType::FieldGoal | PlayType::ExtraPoint)
+        || kick_no_play(r);
+    if kick {
+        SPECIAL
+    } else if team == r.offense {
+        if r.passer == Some(id) {
+            PASS
+        } else if let Some(b) = r.blocks.iter().find(|b| b.0 == id) {
+            if b.2 { PASS_BLOCK } else { RUN_BLOCK }
+        } else if r.carrier == Some(id) && r.kind == PlayType::Run {
+            RUSH
+        } else if dropback && r.target == Some(id) {
+            RECV
+        } else if dropback || r.kind == PlayType::NoPlay {
+            PASS_BLOCK
+        } else {
+            RUN_BLOCK
+        }
+    } else if r.kind == PlayType::NoPlay
+        || dropback && (r.pressures.contains(&id) || r.blocks.iter().any(|b| b.1 == id && b.2))
+    {
+        PASS_RUSH
+    } else if dropback {
+        COVERAGE
+    } else {
+        RUN_DEF
+    }
+}
+
 impl StatLine {
     pub fn add(&mut self, o: &StatLine) {
         macro_rules! add {
@@ -1147,6 +1184,27 @@ impl GameStats {
         self.players[team].entry(id).or_default()
     }
 
+    /// A foul on a touchdown, booked declined with the play, that the
+    /// scoring team then took on the try or the next kickoff: the play's
+    /// record (the last one with the flag), the man's line and his team's.
+    pub fn take_td_foul(&mut self, kind: FoulKind, team: usize, id: u32, yds: f64, why: &str) {
+        let Some(r) = self.plays.iter_mut().rev().find(|r| r.touchdown || r.defense_td) else { return };
+        let Some(p) = r.penalties.iter_mut().find(|p| p.0 == kind && p.1 == team && p.2 == id && !p.4) else { return };
+        (p.3, p.4) = (yds, true);
+        r.why = format!("{} {why}", r.why);
+        let f = foul_facet(r, id, team);
+        let l = self.line(team, id);
+        l.penalties += 1;
+        l.penalty_yds += yds;
+        l.grade_sum -= 0.8;
+        l.graded += 1;
+        let x = l.facets.get_or_insert_with(Default::default);
+        x[2 * f] -= 0.8;
+        x[2 * f + 1] += 1.0;
+        self.team[team].penalties += 1;
+        self.team[team].penalty_yds += yds;
+    }
+
     /// Book a play into the player lines and team totals. Every number
     /// here comes off the play record.
     pub fn book(&mut self, r: &PlayRecord) {
@@ -1168,41 +1226,8 @@ impl GameStats {
             x[2 * f] += g as f32;
             x[2 * f + 1] += 1.0;
         };
-        let dropback = matches!(r.kind, PlayType::Pass | PlayType::Sack | PlayType::Scramble);
         let kick = matches!(r.kind, PlayType::Punt | PlayType::Kickoff | PlayType::FieldGoal | PlayType::ExtraPoint)
             || kick_no_play(r);
-        // A penalty falls under the job he had on the snap: the passer's
-        // passing, a blocker's blocking, a runner's running, a target's
-        // catching; on defense the rush, coverage or the run. A foul before
-        // the snap goes to blocking or the rush (most are linemen's);
-        // proposed, not confirmed.
-        let foul_facet = |id: u32, team: usize| -> usize {
-            if kick {
-                SPECIAL
-            } else if team == o {
-                if r.passer == Some(id) {
-                    PASS
-                } else if let Some(b) = r.blocks.iter().find(|b| b.0 == id) {
-                    if b.2 { PASS_BLOCK } else { RUN_BLOCK }
-                } else if r.carrier == Some(id) && r.kind == PlayType::Run {
-                    RUSH
-                } else if dropback && r.target == Some(id) {
-                    RECV
-                } else if dropback || r.kind == PlayType::NoPlay {
-                    PASS_BLOCK
-                } else {
-                    RUN_BLOCK
-                }
-            } else if r.kind == PlayType::NoPlay
-                || dropback && (r.pressures.contains(&id) || r.blocks.iter().any(|b| b.1 == id && b.2))
-            {
-                PASS_RUSH
-            } else if dropback {
-                COVERAGE
-            } else {
-                RUN_DEF
-            }
-        };
         let scrimmage = matches!(r.kind, PlayType::Run | PlayType::Pass | PlayType::Sack | PlayType::Scramble);
         for &id in &r.on_field[0] {
             let l = self.line(o, id);
@@ -1225,7 +1250,7 @@ impl GameStats {
                 let l = self.line(team, id);
                 l.penalties += 1;
                 l.penalty_yds += yds;
-                let f = foul_facet(id, team);
+                let f = foul_facet(r, id, team);
                 let l = self.line(team, id);
                 grade(l, f, -0.8);
                 self.team[team].penalties += 1;

@@ -6362,3 +6362,28 @@ A world's teams throw deep on 16.1% of first and 10 (real 15.9%; 12.0% before) a
 - The test league throws and scores less than a world's teams at FBS, so size passing on both.
 
 Sizes proposed, not confirmed.
+
+## A defensive foul on a touchdown (2026-12-22)
+
+**The cause.** The engine knew two answers to a flag: take it or decline it. On a touchdown the score is worth more than any yards, so the foul was always declined and nothing carried it on. A quarterback hit late on his touchdown throw got nothing for it.
+
+**What changed.** The score stands and the foul goes where each book says: 15-yard personal and unsportsmanlike fouls in the NFL and college, any foul in high school, on the try (half the distance closer) or on the kickoff, as the scoring coach chooses. The NFL has had the choice since 2019 and always marked the kickoff before. After a half's last play it moves the second half's kickoff; in college and high school overtime the other team's series; with nothing left to play it can only go on the try. A celebration foul on a half's last touchdown moves the second half's kickoff now too (it was lost). How it works: `docs/reference/how-it-works/match-engine.md`, "Penalties".
+
+**Measured** on the test leagues (1,500 games each, 500 for 2016) against `data/real-world/td_fouls.json`:
+
+| | carried, share of touchdowns | on the kickoff | try for two | closer kick |
+|---|---|---|---|---|
+| NFL 2025 | 0.35% (31) | 3% | 45% | 52% |
+| real, 2024-25 | | 4% | 54% | 42% |
+| NFL 2021 | 0.40% (33) | 73% | 18% | 9% |
+| real, 2019-23 | 0.82% (2019-25) | 64% | 32% | 4% |
+| NFL 2016 | 0.38% (10) | all | | |
+| FBS | 0.42% (39) | 72% | 21% | 8% |
+| High school | 1.25% (99) | 67% | 32% | 1% |
+
+- The next drive starts 3.9 yards farther back after an NFL foul on the kickoff (24 kicks; real 3.9 on 89), 2.3 in college (28) and 9 in high school (65).
+- High school coaches go for two after 30% of touchdowns, so more of them take the foul on the try.
+
+**What is left.** The scored-on team fouls on a touchdown less than half as often as real. One real foul in six is the beaten side's unsportsmanlike conduct or taunting (14 of 83), which the engine never draws on a score; roughing the passer (30) and late hits (22) on a touchdown are rarer here too.
+
+Sizes proposed, not confirmed.

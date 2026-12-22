@@ -373,6 +373,19 @@ enum SnapFlag {
 /// back-up, 0.024 a team game, on 2,697 such kicks.
 const GAMBIT: f64 = 0.037;
 const GAMBIT_TOGO: f64 = 3.0;
+/// The field a coach counts on from 15 yards on the kickoff, in yards back
+/// from the receiving team's usual start (`Game::place_td_foul`): real NFL
+/// kickoffs from the 50 start 3.9 yards farther back than from the 35 (89
+/// and 17,784, nflverse 2019-25). In high school a kick from the other
+/// team's 45 is often a touchback at the 20 where the usual one comes back
+/// to the 27 (the engine's own games; no national count).
+const TD_FOUL_KICKOFF: f64 = 3.9;
+const TD_FOUL_KICKOFF_HS: f64 = 8.0;
+/// How much more often a two-point try works from half the distance: the
+/// real NFL makes 51.8% from the 1 (112 tries) against 48.4% from the 2
+/// (810), and scores on 56.6% of downs from the 1 against 45.8% from the 2
+/// (nflverse 2019-25). Proposed, not confirmed.
+const TWO_CLOSER: f64 = 1.15;
 /// Unsportsmanlike conduct after a play's big moment (`after_play_conduct`):
 /// the chance a moment for a man of typical temper and no showman streak
 /// (each book's base times `CONDUCT_ANY`), a showman's ego adding its share
@@ -1762,8 +1775,19 @@ struct Game<'a> {
     /// The coin toss and overtime toss draw here.
     toss_rng: Rng,
     /// Yards the next kickoff moves back: an excessive celebration after a
-    /// touchdown is enforced on it.
+    /// touchdown is enforced on it. Below 0: up the field, for the other
+    /// side's foul.
     kick_back: f64,
+    /// Yards the second half's kickoff moves for a foul on the first half's
+    /// last touchdown: (the team that scored, yards back for it).
+    half_back: Option<(usize, f64)>,
+    /// The scored-on team's foul on the touchdown whose try comes next
+    /// (`td_foul`): the kind, its man and its yards.
+    td_foul: Option<(FoulKind, u32, f64)>,
+    /// That foul, waiting for your choice (`Pending::td_foul`).
+    td_offer: Option<live::TdFoulOffer>,
+    /// Yards the next overtime series starts back for one.
+    series_back: f64,
     /// A try after a touchdown is being played: untimed, and it scores
     /// only as a try (one, two or three points), never as a touchdown.
     trying: bool,
@@ -2075,6 +2099,10 @@ pub fn play_game_ctl(setup: &GameSetup, ctl: Control) -> (GameResult, Control, V
         pace: 1.0,
         no_huddle: false,
         kick_back: 0.0,
+        half_back: None,
+        td_foul: None,
+        td_offer: None,
+        series_back: 0.0,
         ot: false,
         ot_round: 0,
         ot_poss: [0, 0],
@@ -3004,8 +3032,10 @@ impl<'a> Game<'a> {
                     }
                 }
                 self.stats.quarters.push([0, 0]);
-                let from = self.rules().kickoff_from;
-                self.next = Next::Kickoff { team: self.receive_first, from, onside: false };
+                let team = self.receive_first;
+                let back = self.half_back.take().map_or(0.0, |(t, y)| if t == team { y } else { -y });
+                let from = self.rules().kickoff_from - back;
+                self.next = Next::Kickoff { team, from, onside: false };
             }
             4 => {
                 self.stats.timeouts_left[1] = [self.sides[0].timeouts, self.sides[1].timeouts];
@@ -3097,9 +3127,13 @@ impl<'a> Game<'a> {
             Overtime::Cfl { .. } => 35.0,
             _ => 25.0,
         };
+        let hs_goal = from <= 10.0;
+        let from = from + std::mem::take(&mut self.series_back);
         self.x = goal() - from;
         self.down = 1;
-        self.togo = 10.0f64.min(from);
+        // Goal to go from the 10, and still from the 25 after a foul (real:
+        // Michigan's "1st and goal from the 25").
+        self.togo = if hs_goal { from } else { 10.0 };
         self.ball_y = mid();
         self.next = Next::Scrimmage;
         for s in self.sides.iter_mut() {
@@ -3430,6 +3464,7 @@ impl<'a> Game<'a> {
             r.turnover = true;
             r.why = "Fumbled in the end zone and recovered by the kicking team for a touchdown.".into();
             self.stats.book(&r);
+            self.flag_td(&r, team);
             self.stats.plays.push(r);
             self.add_points(team, 6);
             self.next = Next::Pat(team);
@@ -3450,6 +3485,7 @@ impl<'a> Game<'a> {
             r.offense = team;
             r.why = format!("Kick returned for a touchdown by #{}.", kr.returner.unwrap_or(0));
             self.stats.book(&r);
+            self.flag_td(&r, rec);
             self.stats.plays.push(r);
             self.add_points(rec, 6);
             self.next = Next::Pat(rec);
@@ -3574,8 +3610,99 @@ impl<'a> Game<'a> {
 
     // ------------------------------------------------------------ PAT
 
+    /// Keeps the scored-on team's foul on a touchdown for the try or the
+    /// kickoff after it (`fouls::td_carry`), the biggest when there are more:
+    /// the play stands, so it was booked declined, and `pat` says where it
+    /// goes. After the ball changed hands only a personal foul can come from
+    /// the team that lost it.
+    fn flag_td(&mut self, r: &PlayRecord, scorer: usize) {
+        let (book, year) = (self.s.rules.foul_book(), self.s.rules.year);
+        let yards = |kind| fouls::penalty(book, year, kind, 1, false).yards;
+        self.td_foul = r
+            .penalties
+            .iter()
+            .filter(|p| p.1 == 1 - scorer && !p.4 && fouls::td_carry(book, p.0) && (!r.turnover || p.0.personal()))
+            .map(|p| (p.0, p.2, yards(p.0)))
+            .filter(|f| f.2 > 0.0)
+            .max_by(|a, b| a.2.total_cmp(&b.2));
+    }
+
+    /// What the foul on a touchdown can be taken on besides the try: the
+    /// next kickoff (the second half's after a half's last play), or in an
+    /// overtime played in series the other team's series, when it still has
+    /// one in the round. None where nothing follows: the game's last play, a
+    /// touchdown that ends overtime.
+    fn td_foul_later(&self, team: usize) -> Option<live::TdFoulLater> {
+        if self.ot {
+            let answer = self.drive_start_poss == team && self.ot_poss[team] == self.ot_poss[1 - team];
+            let both = !matches!(self.rules().overtime, Overtime::SuddenDeath | Overtime::NflModified { .. });
+            return match self.ot_kickoffs() {
+                _ if !answer || !both => None,
+                true => Some(live::TdFoulLater::Kickoff),
+                false => Some(live::TdFoulLater::Series),
+            };
+        }
+        (self.rules().code.kickoffs && (self.quarter < 4 || self.clock > 0.0)).then_some(live::TdFoulLater::Kickoff)
+    }
+
+    /// Where the staff takes the foul on its touchdown: later (false) or on
+    /// the try (true), and whether it then goes for two. `two` is the call
+    /// it would make with no foul; `kick` its kicker's chance from the usual
+    /// spot and from the foul's (None: no kick in the book). On a keyed
+    /// draw, so a game with no such foul doesn't move.
+    fn place_td_foul(
+        &self,
+        team: usize,
+        later: Option<live::TdFoulLater>,
+        yards: f64,
+        two: bool,
+        only: Option<bool>,
+        kick: Option<(f64, f64)>,
+    ) -> (bool, bool) {
+        let level = self.s.rules.level;
+        let p = super::win_chance::Params::for_year(level, self.s.rules.year);
+        let series = later == Some(live::TdFoulLater::Series);
+        let s = super::win_chance::State {
+            quarter: self.quarter,
+            clock: if series { 0.0 } else { self.clock.max(0.0) },
+            lead: self.diff(team) as f64,
+            down: 1,
+            togo: 10.0,
+            yl: p.start,
+            timeouts: [self.sides[team].timeouts, self.sides[1 - team].timeouts],
+            spread: 0.0,
+            answering: self.ot && !self.ot_kickoffs() && later.is_none(),
+        };
+        let back = if series {
+            yards
+        } else if level == Level::HS {
+            TD_FOUL_KICKOFF_HS
+        } else {
+            TD_FOUL_KICKOFF
+        };
+        let worth = |pts: f64, make: f64, back: f64| super::win_chance::after_try(&p, &s, pts, make, back);
+        let make = calling::two_point_make(level);
+        let plain = match kick {
+            Some((far, _)) if !two => worth(1.0, far, back),
+            _ => worth(2.0, make, back),
+        };
+        let w = [
+            later.map(|_| plain),
+            (only != Some(false)).then(|| worth(2.0, make * TWO_CLOSER, 0.0)),
+            kick.filter(|_| only != Some(true)).map(|(_, near)| worth(1.0, near, 0.0)),
+        ];
+        let u = crate::world::season::key_uniform(self.s.seed ^ 0x7D_F0_01, (self.n as u64) << 8 | 11);
+        let staff = &self.sides[team].team.staff;
+        match calling::td_foul(staff, level, self.rules().nfl_kickoff, two, w, u) {
+            Some(calling::TdFoul::Two) => (true, true),
+            Some(calling::TdFoul::Kick) => (true, false),
+            _ => (false, two),
+        }
+    }
+
     fn pat(&mut self, team: usize) {
         self.poss = team;
+        let foul = self.td_foul.take();
         let code = self.rules().code;
         // XFL 2001 overtime: a touchdown is all a series can score.
         if self.ot && self.rules().overtime == Overtime::Xfl2001 {
@@ -3634,22 +3761,68 @@ impl<'a> Game<'a> {
                 live::TwoChart::Chart => two = !self.ot && self.quarter >= 4 && live::chart_says_two(diff),
             }
         }
-        // Your touchdown: kick or go for two (topic 6).
+        // Their foul on the touchdown: on the try, half the distance closer,
+        // or on the kickoff, as the book lets the scoring team choose.
+        let later = self.td_foul_later(team);
+        let choice = foul.is_some() && fouls::td_choice(self.s.rules.foul_book(), self.s.rules.year);
+        let half = |from: f64, y: f64| from - y.min(from / 2.0);
+        let yards = foul.map_or(0.0, |f| f.2);
+        let kick_half = half(self.rules().xp_from, yards);
+        let two_half = half(self.rules().two_point_from, yards);
+        let kicks = foul.filter(|_| kick_allowed).map(|_| {
+            let make = |from: f64| self.fg_make_estimate(team, from + kick_add());
+            (make(self.rules().xp_from), make(kick_half))
+        });
+        let mut on_try = false;
+        if choice {
+            if three {
+                on_try = later.is_none();
+            } else {
+                // A call the rules or your chart make stays: only where the
+                // foul goes is left to the staff.
+                let chart = self.ctl.as_ref().filter(|c| c.team == team).map(|c| c.prep.two);
+                let only = match chart {
+                    _ if forced_two || !kick_allowed => Some(true),
+                    Some(live::TwoChart::Kick | live::TwoChart::Chart) => Some(two),
+                    _ if easing => Some(false),
+                    _ => None,
+                };
+                (on_try, two) = self.place_td_foul(team, later, yards, two, only, kicks);
+            }
+        }
+        // Your touchdown: kick or go for two (topic 6), and where their foul
+        // on it goes.
         self.snap_input = None;
         self.mark = (false, false, false, String::new());
+        self.td_offer = match (foul, later) {
+            (Some((kind, player, yards)), Some(later)) if choice && self.user_is(team) => Some(live::TdFoulOffer {
+                kind,
+                player,
+                yards,
+                later,
+                two_from: two_half,
+                kick_from: kick_half,
+                staff_try: on_try,
+            }),
+            _ => None,
+        };
         if self.user_is(team) {
             match self.ask(Ask::Pat, false) {
-                Some(Input::Pat { two: t, offense }) => {
+                Some(Input::Pat { two: t, offense, on_try: at }) => {
                     two = t || forced_two;
-                    self.snap_input = Some(Input::Pat { two, offense });
+                    if self.td_offer.is_some() {
+                        on_try = at.unwrap_or(on_try);
+                    }
+                    self.snap_input = Some(Input::Pat { two, offense, on_try: at });
                 }
                 Some(_) => {}
                 None if self.probe == Some(Ask::Pat) && !two => {
                     // The staff kicks: the two-point call it would make,
                     // from the same box.
-                    self.x = goal() - self.rules().two_point_from;
+                    let from = if on_try { two_half } else { self.rules().two_point_from };
+                    self.x = goal() - from;
                     self.down = 1;
-                    self.togo = self.rules().two_point_from;
+                    self.togo = from;
                     self.trying = true;
                     let mut p = self.pending(Ask::Pat);
                     p.staff_two = false;
@@ -3661,6 +3834,34 @@ impl<'a> Game<'a> {
                 None => {}
             }
         }
+        if let Some((kind, id, yds)) = foul
+            && self.probe != Some(Ask::Pat)
+        {
+            let (moved, why) = if on_try {
+                let from =
+                    if two || three || !kick_allowed { self.rules().two_point_from } else { self.rules().xp_from };
+                let near = half(from, yds);
+                (from - near, format!("taken on the try, from the {near}-yard line."))
+            } else {
+                match later {
+                    Some(live::TdFoulLater::Series) => {
+                        self.series_back = yds;
+                        (yds, format!("the other team's series starts {yds:.0} yards back."))
+                    }
+                    Some(live::TdFoulLater::Kickoff) => {
+                        self.kick_back -= yds;
+                        (yds, "marked off on the kickoff.".to_string())
+                    }
+                    None => (0.0, String::new()),
+                }
+            };
+            if moved > 0.0 {
+                let why = format!("Flag on the touchdown: {} on #{id}, {why}", kind.name());
+                self.stats.take_td_foul(kind, 1 - team, id, moved, &why);
+                self.edge_hit(1 - team, id, -1.0);
+            }
+        }
+        let closer = |from: f64| if on_try { half(from, yards) } else { from };
         // The play for the try: three, two, or one where there is no kick.
         let play = if three {
             three_from.map(|f| (3, f))
@@ -3672,6 +3873,7 @@ impl<'a> Game<'a> {
             None
         };
         if let Some((pts, from)) = play {
+            let from = closer(from);
             self.x = goal() - from;
             self.down = 1;
             self.togo = from;
@@ -3695,7 +3897,7 @@ impl<'a> Game<'a> {
             r.why = format!("{what} {}. {}", if good { "good" } else { "failed" }, r.why);
             self.stats.plays.push(r);
         } else {
-            let mut dist = self.rules().xp_from + kick_add();
+            let mut dist = closer(self.rules().xp_from) + kick_add();
             // The fouls at the try's snap (EG5, item 21): before it, the
             // kicking side's put it 5 yards back, the other side's half the
             // distance closer, and the try is kicked again; a man offside
@@ -3751,7 +3953,12 @@ impl<'a> Game<'a> {
                 return;
             }
         }
-        let from = self.rules().kickoff_from - std::mem::take(&mut self.kick_back);
+        let back = std::mem::take(&mut self.kick_back);
+        if !self.ot && self.quarter == 2 && self.clock <= 0.0 {
+            // The half's last play: the second half's kickoff.
+            self.half_back = Some((team, back));
+        }
+        let from = self.rules().kickoff_from - back;
         self.next = Next::Kickoff { team, from, onside: false };
     }
 
@@ -4000,6 +4207,7 @@ impl<'a> Game<'a> {
                 );
                 r.epa = if s == 0 { 6.95 } else { -6.95 } - r.ep_before;
                 self.stats.book(&r);
+                self.flag_td(&r, scorer);
                 self.stats.plays.push(r);
                 self.add_points(scorer, 6);
                 self.poss = scorer;
@@ -5875,6 +6083,7 @@ impl<'a> Game<'a> {
             r.touchdown = true;
             r.epa = -6.95 - r.ep_before;
             self.stats.book(&r);
+            self.flag_td(&r, d);
             self.stats.plays.push(r);
             self.add_points(d, 6);
             self.poss = d;
@@ -5889,6 +6098,7 @@ impl<'a> Game<'a> {
             r.turnover = true;
             r.epa = 6.95 - r.ep_before;
             self.stats.book(&r);
+            self.flag_td(&r, o);
             self.stats.plays.push(r);
             self.add_points(o, 6);
             self.poss = o;
@@ -8428,6 +8638,7 @@ impl<'a> Game<'a> {
                 r.epa = -6.95 - r.ep_before;
                 self.add_points(d, 6);
                 self.stats.book(&r);
+                self.flag_td(&r, d);
                 self.poss = d;
                 self.drive_start_poss = o;
                 self.next = Next::Pat(d);
@@ -8436,6 +8647,7 @@ impl<'a> Game<'a> {
             }
             self.add_points(o, 6);
             self.stats.book(&r);
+            self.flag_td(&r, o);
             if self.ot && self.rules().overtime == Overtime::NflPeriod {
                 // Both teams still get a possession.
             }
@@ -8448,6 +8660,7 @@ impl<'a> Game<'a> {
             r.epa = -6.95 - r.ep_before;
             self.add_points(d, 6);
             self.stats.book(&r);
+            self.flag_td(&r, d);
             self.poss = d;
             self.next = Next::Pat(d);
             self.running = false;
@@ -8997,6 +9210,7 @@ impl<'a> Game<'a> {
             goal_to_go: yl <= 10.0 && self.togo >= yl - 0.01,
             trailing: self.ctl_team() < 2 && self.diff(self.ctl_team()) < 0,
             word: self.your_word_due().is_some(),
+            td_foul: self.td_offer.is_some(),
         }
     }
 
@@ -9077,6 +9291,7 @@ impl<'a> Game<'a> {
             staff_off: None,
             staff_def: None,
             staff_two: false,
+            td_foul: self.td_offer.filter(|_| ask == Ask::Pat),
             staff_onside: false,
             staff_toss: None,
             staff_challenge: false,
@@ -10027,6 +10242,10 @@ fn bare_game<'a>(setup: &'a GameSetup, off: &'a GameTeam, def: &'a GameTeam, los
         pace: 1.0,
         no_huddle: false,
         kick_back: 0.0,
+        half_back: None,
+        td_foul: None,
+        td_offer: None,
+        series_back: 0.0,
         ot: false,
         ot_round: 0,
         ot_poss: [0, 0],
