@@ -17,6 +17,7 @@
 
 use afm_engine::calendar::infractions::{self as book, Body, Pending, RuleId as R, Weight};
 use afm_engine::calendar::{Date, Period, YearDates, iso, recruiting_period, short_text_from, short_text_year};
+use afm_engine::text::upper_first;
 use afm_engine::world::World;
 use afm_engine::world::folk::persona::makeup;
 use afm_engine::world::folk::scene::Kind as Meet;
@@ -177,8 +178,7 @@ fn doing(w: &World, a: &inf::Act) -> String {
     let all = yours::act_words(w, a);
     let who = yours::party_words(w, a.by);
     let s = all.strip_prefix(&who).and_then(|s| s.strip_prefix(": ")).unwrap_or(&all);
-    let mut c = s.chars();
-    c.next().map_or_else(String::new, |f| f.to_uppercase().chain(c).collect())
+    upper_first(s)
 }
 
 /// Someone in an act, linked where he has a page.
@@ -203,15 +203,10 @@ fn outcome(w: &World, a: &inf::Act) -> (bool, String) {
         Some(Stage::Closed) => (false, "Closed, no penalty".into()),
         Some(Stage::Decided) | None if c.ruled => {
             let v = case::penalty_words(w, c);
-            (false, if v.is_empty() { "A letter, no penalty".into() } else { upper(&v.join(", ")) })
+            (false, if v.is_empty() { "A letter, no penalty".into() } else { upper_first(&v.join(", ")) })
         }
         _ => (true, "Sent. No answer yet".into()),
     }
-}
-
-fn upper(s: &str) -> String {
-    let mut c = s.chars();
-    c.next().map_or_else(String::new, |f| f.to_uppercase().chain(c).collect())
 }
 
 /// Every break the school's office reported itself, newest first: the small
@@ -236,7 +231,7 @@ fn reports(w: &World, j: usize) -> Vec<Value> {
             json!({
                 "day": iso(l.day),
                 "when": short_text_from(l.day, w.today),
-                "grade": upper(grade.name()),
+                "grade": upper_first(grade.name()),
                 "small": small,
                 "rule": r.name,
                 "who": party(w, a.by),
@@ -307,7 +302,7 @@ fn open_cases(w: &World, j: usize, head: bool) -> Vec<Value> {
             };
             Some(json!({
                 "forum": forum(c),
-                "into": upper(&yours::case_words(w, k)),
+                "into": upper_first(&yours::case_words(w, k)),
                 "opened": c.opened.map(short_text_year),
                 "stands": stands,
             }))
@@ -332,7 +327,7 @@ fn past(w: &World, j: usize) -> Vec<Value> {
                 json!({
                     "when": short_text_year(day),
                     "forum": forum(c),
-                    "into": upper(&yours::case_words(w, k)),
+                    "into": upper_first(&yours::case_words(w, k)),
                     "ruling": c.ruling,
                 }),
             )
@@ -375,11 +370,11 @@ fn known(w: &World) -> Vec<Value> {
                     "when": short_text_year(day),
                     "at": w.program_name(p),
                     "rule": r.name,
-                    "grade": upper(r.grade(w.today).name()),
+                    "grade": upper_first(r.grade(w.today).name()),
                     "yours": a.by == Party::You,
                     "who": party(w, a.by),
                     "what": doing(w, a),
-                    "knows": upper(&yours::knowers_words(w, a)),
+                    "knows": upper_first(&yours::knowers_words(w, a)),
                     "until": until,
                     "costs": r.costs,
                 }),
@@ -466,7 +461,7 @@ fn record(w: &World, j: usize, head: bool) -> Value {
         v.into_iter()
             .map(|f| match f {
                 case::Factor::Cooperation => "An office that can help an investigation in full".to_string(),
-                f => upper(f.words()),
+                f => upper_first(f.words()),
             })
             .collect::<Vec<_>>()
     };
@@ -568,7 +563,7 @@ fn rules(w: &World) -> Vec<Value> {
                 "cite": r.cite,
                 "group": match r.body {
                     Body::Commission => "The College Sports Commission".to_string(),
-                    _ => upper(r.grade(d).name()),
+                    _ => upper_first(r.grade(d).name()),
                 },
                 "what": r.what,
                 "costs": r.costs,
