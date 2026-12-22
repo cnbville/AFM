@@ -2,13 +2,13 @@
 //! real heavier men there run (the forty by weight lane, 2026-12-20): his
 //! frame chooses his spot but no longer carries the next spot's speed.
 
-use crate::athlete::{SPEED_FOR_SIZE, create};
+use crate::athlete::{SPEED_FOR_SIZE, create, playing_weight};
 use crate::attributes::Attr;
 use crate::positions::{Position, overall_for};
 use crate::rng::Rng;
 
-/// The forty's speed mix (0.75 speed + 0.25 burst) per 10 lb of his grown
-/// weight at the same overall, among a spot's new boys' ceilings.
+/// The forty's speed mix (0.75 speed + 0.25 burst) per 10 lb of the weight
+/// his frame plays at, at the same overall, among a spot's new boys' ceilings.
 fn slope(pos: Position) -> f64 {
     let mut rng = Rng::new("speed-size");
     let (mut w, mut s, mut o) = (Vec::new(), Vec::new(), Vec::new());
@@ -16,7 +16,7 @@ fn slope(pos: Position) -> f64 {
         let talent = 72.0 + 8.0 * rng.normal(0.0, 1.0);
         let (c, body, natural, _) = create(&mut rng, talent);
         if natural == pos {
-            w.push(body.weight);
+            w.push(playing_weight(body.frame_weight, pos));
             s.push(0.75 * c.get(Attr::Speed) + 0.25 * c.get(Attr::Acceleration));
             o.push(overall_for(pos, &c));
         }

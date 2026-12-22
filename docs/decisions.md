@@ -211,6 +211,12 @@ The second PR of the thread "Refit third-party NIL market" (the deals-in-later-y
 ### The NFL cap follows league revenue (2026-11-26)
 Cain, on the future run's item 1 ("how would you regulate that if teams have different revenue?", then "as long as it makes all teams follow the same rules it's good"). The cap after 2026 is the league year's revenue (the whole league's, as the CBA's "all revenue" counts it) times a fixed share, over 32: one cap for every club, as the real CBA sets it each March. It replaces the 8% rule with its media-deal jump (Cain 2026-10-16), which outgrew revenue by about 4% a year. The poorer clubs are covered by what the world already has: the equal national money (about 60% of revenue), the visiting gate pool and the cash floor (90% of four years' caps). Proposed, not confirmed: the share is 2026's (37.1% of the world's revenue), so there is no step at the handover; 2024's (35.5%) would give a 1.4% raise in 2027.
 
+### A boy's weight comes from his frame (2026-12-22)
+Cain, "go ahead" on both questions of the speed for size trace (`docs/trials/speed-for-size-trace.md`):
+- Talent at 14 stops setting a boy's weight inside his position. His weight comes from his frame.
+- The weight room aims at a man's potential as it stands each year, not his potential at 14, so the size gap between levels stays.
+Claude's picks, proposed, not confirmed: a typical 14-year-old is short of a draft prospect's weight by 14% (linemen 21%), put on by his programs; a program feeds him to all of it from potential 69 and to a boy's share at 45; half the gap a year in high school (an eighth before, when creation gave him the pounds at 14); a move of position keeps what his programs put on him; kickers and punters are on the weight room too; the sizes for speed, strength, feet, bend and fit by weight set again on drafted men. Height still reads talent at 14: not part of the yes. How it works: `docs/reference/how-it-works/body.md`.
+
 ## Assumed, not yet confirmed
 - The rest of `docs/design/season-calendar-and-pacing.md` (week-by-week calendar, tension tiers, climax budget) is a draft for section 4.
 

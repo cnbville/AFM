@@ -271,6 +271,7 @@ mod usage;
 mod usage_terms;
 mod views;
 mod waivers;
+mod weight_frame;
 mod wet_sheet;
 mod what_he_does;
 mod win_chance;

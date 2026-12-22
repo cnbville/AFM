@@ -7,8 +7,8 @@ use crate::game::calling::{CallMemo, Memory, OffCtx, Situation, call_offense, ca
 use crate::game::geom::width;
 use crate::game::guide::{Firm, Want};
 use crate::game::playbook::{
-    Backfield, Formation, LIBRARY_ALL, ORole, PASS_CONCEPTS, Personnel, PlayKind, Route, Set, align, concept,
-    pass_concept, readable, readable_library, reads_in, route_for, route_in, stand_in, takes_fake,
+    Backfield, Formation, LIBRARY_ALL, ORole, PASS_CONCEPTS, PassDepth, Personnel, PlayKind, Route, Set, align,
+    concept, pass_concept, readable, readable_library, reads_in, route_for, route_in, stand_in, takes_fake,
 };
 use crate::game::{OffScheme, Staff};
 use crate::player::Level;
@@ -706,4 +706,30 @@ fn an_rpo_throws_to_a_man_on_the_field() {
             assert_eq!(bubbles, 0, "{}", group.name());
         }
     }
+}
+
+/// Real staffs take their deep shots on first and 10, not on second and
+/// long, and college staffs a third more often than the pros (the FBS
+/// passing lane, `data/real-world/fbs_depth.json`).
+#[test]
+fn shots_come_on_first_down_and_most_in_college() {
+    let staff = Staff::average(OffScheme::WideZone);
+    let share = |level: Level, down: u8, yl: f64| {
+        let c = OffCtx { level, ..ctx() };
+        let mut rng = Rng::new(1222);
+        let (mut deep, mut n) = (0.0, 0.0);
+        for _ in 0..12_000 {
+            if let PlayKind::Pass(k) = call_offense(&staff, &Memory::default(), &sit(down, 10.0, yl), &c, &mut rng).kind
+            {
+                n += 1.0;
+                deep += (pass_concept(k).depth == PassDepth::Deep) as u8 as f64;
+            }
+        }
+        deep / n
+    };
+    let (pro, college) = (share(Level::NFL, 1, 65.0), share(Level::FBS, 1, 65.0));
+    let (long, near) = (share(Level::FBS, 2, 65.0), share(Level::FBS, 1, 35.0));
+    assert!(college > 1.15 * pro, "first down: college {college:.3}, the NFL {pro:.3}");
+    assert!(college > 1.15 * long, "college: first and 10 {college:.3}, second and 10 {long:.3}");
+    assert!(near > 1.1 * college, "college first down: from the 35 {near:.3}, from the 65 {college:.3}");
 }

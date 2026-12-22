@@ -105,6 +105,38 @@ fn asking_again_what_he_just_told_you_reads_as_not_listening() {
     assert!(trust(&g, him) <= before, "asking again buys nothing: {before} -> {}", trust(&g, him));
 }
 
+/// "Do you have any brothers?" asks about his brothers, not about what his
+/// dad does for work; "what does your dad do?" asks about the job.
+#[test]
+fn do_you_have_a_sister_asks_about_her_and_what_does_he_do_about_the_job() {
+    let (g, _, _) = game("personal-do", false);
+    let w = g.world.as_ref().unwrap();
+    let keys = |him: Them, q: &str| -> Vec<u16> {
+        home::answer(w, him, q, home::Asked::default()).new.iter().map(|x| x.0).collect()
+    };
+    let (mut sibs, mut jobs) = (0, 0);
+    for p in &w.people {
+        let him = Them::Player(p.player.id);
+        let bits = home::bits(w, him);
+        let has = |k: u16| bits.iter().any(|b| b.key == k);
+        if has(4) || has(5) {
+            sibs += 1;
+            for q in ["Do you have any brothers or sisters?", "So tell me, do you have a sister?"] {
+                let k = keys(him, q);
+                assert!(k.iter().all(|x| [4, 5, 23].contains(x)), "{q} {k:?} of {bits:?}");
+            }
+        }
+        if bits.iter().any(|b| b.key == 2 && b.tags.contains(&"job")) {
+            jobs += 1;
+            for q in ["What do they do back home?", "Tell me what he does.", "What does the man do for a living?"] {
+                assert_eq!(keys(him, q), [2], "{q} of {bits:?}");
+            }
+            assert!(!keys(him, "What do you do on your day off?").contains(&2), "his day off isn't a job");
+        }
+    }
+    assert!(sibs > 20 && jobs > 20, "{sibs} with brothers or sisters, {jobs} with a job at home");
+}
+
 #[test]
 fn you_opening_up_is_kept_and_a_personal_talk_counts_for_the_bond() {
     let (mut g, f, him) = game("personal-opens", true);
@@ -158,6 +190,14 @@ fn his_troubles_asked_too_soon_close_him() {
     assert!(trust(&g, him) < before, "prying costs: {before} -> {}", trust(&g, him));
     let w = g.world.as_ref().unwrap();
     assert!(store::open(w, id).is_some_and(|o| o.closed), "closed for the talk");
+    // What prying costs isn't the talk getting somewhere: asked again, he
+    // has less patience left, never more.
+    let patience = |g: &crate::Game| store::open(g.world.as_ref().unwrap(), id).unwrap().patience.0;
+    let left = patience(&g);
+    f.push(EAR, Ok(ear(vec![act("question", "", "Life", "")], vec![], false)));
+    f.push(VOICE, Ok(voice("I said I'd rather not.", "")));
+    say(&mut g, id, "Come on, what's going on with the money?");
+    assert!(patience(&g) < left, "prying again wears him: {left} -> {}", patience(&g));
     // Then a plain question gets one thing, the surface.
     f.push(EAR, Ok(ear(vec![act("question", "", "Home", "")], vec![], false)));
     f.push(VOICE, Ok(voice("It's fine.", "")));

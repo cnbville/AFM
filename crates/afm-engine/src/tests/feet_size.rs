@@ -3,13 +3,13 @@
 //! size lane, 2026-12-21): his frame chooses his spot but no longer carries
 //! the next heavier spot's agility and bend.
 
-use crate::athlete::{BEND_FOR_SIZE, FEET_FOR_SIZE, create};
+use crate::athlete::{BEND_FOR_SIZE, FEET_FOR_SIZE, create, playing_weight};
 use crate::attributes::Attr;
 use crate::positions::{Position, overall_for};
 use crate::rng::Rng;
 
-/// Agility and Flexibility points a 10 lb at the same overall, among a
-/// spot's new boys' ceilings.
+/// Agility and Flexibility points a 10 lb he plays at, at the same overall,
+/// among a spot's new boys' ceilings.
 fn slopes(pos: Position) -> (f64, f64) {
     let mut rng = Rng::new("feet-size");
     let (mut w, mut ag, mut fx, mut o) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
@@ -17,7 +17,7 @@ fn slopes(pos: Position) -> (f64, f64) {
         let talent = 72.0 + 8.0 * rng.normal(0.0, 1.0);
         let (c, body, natural, _) = create(&mut rng, talent);
         if natural == pos {
-            w.push(body.weight);
+            w.push(playing_weight(body.frame_weight, pos));
             ag.push(c.get(Attr::Agility));
             fx.push(c.get(Attr::Flexibility));
             o.push(overall_for(pos, &c));
