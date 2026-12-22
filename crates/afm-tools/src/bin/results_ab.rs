@@ -10,7 +10,7 @@
 //! against arm A, breakouts and slumps, and the share pulled down.
 //! `cargo run --release --bin results_ab -- 20000 [seed] [out.md]`
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use afm_engine::development::{SeasonContext, develop_season, season_games};
