@@ -1,0 +1,186 @@
+{
+ "source": "Wikipedia season pages' Coaching changes tables (Reason and Previous position), read 2026-12-22; team counts from coach_firings_lower.json",
+ "note": "Shares are of team seasons; replacement_from is of the replacements named (interims left out).",
+ "divisions": {
+  "fcs": {
+   "team_seasons": 1490,
+   "changes": 273,
+   "change_share": 0.1832,
+   "why": {
+    "forced": {
+     "n": 111,
+     "share": 0.0745
+    },
+    "hired elsewhere": {
+     "n": 79,
+     "share": 0.053
+    },
+    "other": {
+     "n": 12,
+     "share": 0.0081
+    },
+    "resigned": {
+     "n": 38,
+     "share": 0.0255
+    },
+    "retired": {
+     "n": 33,
+     "share": 0.0221
+    }
+   },
+   "replacement_from": {
+    "college assistant": {
+     "n": 35,
+     "of_hires": 0.146
+    },
+    "college head coach": {
+     "n": 38,
+     "of_hires": 0.158
+    },
+    "not given": {
+     "n": 148,
+     "of_hires": 0.617
+    },
+    "same school": {
+     "n": 19,
+     "of_hires": 0.079
+    }
+   }
+  },
+  "d2": {
+   "team_seasons": 652,
+   "changes": 119,
+   "change_share": 0.1825,
+   "why": {
+    "forced": {
+     "n": 31,
+     "share": 0.0475
+    },
+    "hired elsewhere": {
+     "n": 45,
+     "share": 0.069
+    },
+    "other": {
+     "n": 3,
+     "share": 0.0046
+    },
+    "resigned": {
+     "n": 29,
+     "share": 0.0445
+    },
+    "retired": {
+     "n": 11,
+     "share": 0.0169
+    }
+   },
+   "replacement_from": {
+    "college assistant": {
+     "n": 49,
+     "of_hires": 0.45
+    },
+    "college head coach": {
+     "n": 23,
+     "of_hires": 0.211
+    },
+    "high school": {
+     "n": 6,
+     "of_hires": 0.055
+    },
+    "same school": {
+     "n": 31,
+     "of_hires": 0.284
+    }
+   }
+  },
+  "d3": {
+   "team_seasons": 956,
+   "changes": 126,
+   "change_share": 0.1318,
+   "why": {
+    "forced": {
+     "n": 21,
+     "share": 0.022
+    },
+    "hired elsewhere": {
+     "n": 34,
+     "share": 0.0356
+    },
+    "other": {
+     "n": 4,
+     "share": 0.0042
+    },
+    "resigned": {
+     "n": 44,
+     "share": 0.046
+    },
+    "retired": {
+     "n": 23,
+     "share": 0.0241
+    }
+   },
+   "replacement_from": {
+    "college assistant": {
+     "n": 43,
+     "of_hires": 0.398
+    },
+    "college head coach": {
+     "n": 14,
+     "of_hires": 0.13
+    },
+    "high school": {
+     "n": 9,
+     "of_hires": 0.083
+    },
+    "same school": {
+     "n": 42,
+     "of_hires": 0.389
+    }
+   }
+  },
+  "naia": {
+   "team_seasons": 288,
+   "changes": 51,
+   "change_share": 0.1771,
+   "why": {
+    "forced": {
+     "n": 9,
+     "share": 0.0312
+    },
+    "hired elsewhere": {
+     "n": 16,
+     "share": 0.0556
+    },
+    "other": {
+     "n": 1,
+     "share": 0.0035
+    },
+    "resigned": {
+     "n": 24,
+     "share": 0.0833
+    },
+    "retired": {
+     "n": 1,
+     "share": 0.0035
+    }
+   },
+   "replacement_from": {
+    "college assistant": {
+     "n": 15,
+     "of_hires": 0.312
+    },
+    "college head coach": {
+     "n": 2,
+     "of_hires": 0.042
+    },
+    "high school": {
+     "n": 6,
+     "of_hires": 0.125
+    },
+    "same school": {
+     "n": 25,
+     "of_hires": 0.521
+    }
+   }
+  }
+ }
+}

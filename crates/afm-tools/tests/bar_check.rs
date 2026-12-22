@@ -168,3 +168,23 @@ fn the_real_firings_below_the_fbs_read_whole() {
     let text = bar::forced_text(&w);
     assert!(text.contains("| In season | After it | Real |"), "{text}");
 }
+
+#[test]
+fn the_real_changes_below_the_fbs_read_whole() {
+    let real = bar::real_changes();
+    for div in ["fcs", "d2", "naia", "d3"] {
+        let d = &real["divisions"][div];
+        let share = d["change_share"].as_f64().unwrap();
+        assert!((0.1..0.25).contains(&share), "{div}: {share}");
+        let whys: f64 = d["why"].as_object().unwrap().values().map(|v| v["share"].as_f64().unwrap()).sum();
+        assert!((whys - share).abs() < 0.002, "{div}: the whys add up");
+        let left = d["why"]["hired elsewhere"]["share"].as_f64().unwrap();
+        assert!((0.02..0.1).contains(&left), "{div}: {left}");
+    }
+    let w = World::empty(WorldOptions { seed: 677, scale: 0.02, history_years: 0, ..Default::default() });
+    let text = bar::changes_text(&w);
+    assert!(
+        text.contains("| Left for another job |") && text.contains("Where each new head coach came from"),
+        "{text}"
+    );
+}
