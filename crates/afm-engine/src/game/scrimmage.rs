@@ -1408,7 +1408,14 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                     .map(|(k, &r)| (k, receiving_read(&sim, r, s.tac.feed_ref)))
                     .collect();
                 by.sort_by(|a, b| b.1.total_cmp(&a.1));
-                if by.len() > 1 && by[0].0 > 0 && sim.rng.chance(feed_chance(by[0].1 - by[1].1)) {
+                // Not his deep route outside over a cloud corner: nobody
+                // there to beat, so the passer works the play's own
+                // progression (`reads_cloud`).
+                if by.len() > 1
+                    && by[0].0 > 0
+                    && !reads_cloud(&mut sim, off_n, qb, ps.reads[by[0].0], los)
+                    && sim.rng.chance(feed_chance(by[0].1 - by[1].1))
+                {
                     let r = ps.reads.remove(by[0].0);
                     ps.reads.insert(0, r);
                     fed = true;
@@ -1426,6 +1433,7 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                 if let Some(k) = on.and_then(|r| ps.reads.iter().position(|&x| x == r))
                     && k > 0
                     && !fed
+                    && !reads_cloud(&mut sim, off_n, qb, ps.reads[k], los)
                     && sim.rng.chance(0.5)
                 {
                     let r = ps.reads.remove(k);
@@ -3197,16 +3205,28 @@ fn deep_fit(sim: &Sim, i: usize, s: &Snap, cp: V2, me: V2, post: bool) -> (f64, 
     (wait, fill, share + FIT_DOWNHILL * downhill)
 }
 
+/// How far outside the ball the nickel back plays with no second receiver on
+/// his side: over the outside shoulder of the last man on the line, an
+/// overhang and not a man in the box. At 5.5 yards he stood in it every
+/// time, so two receivers always met seven in the box; real NFL defenses
+/// show six or fewer against two on 42% of first downs, and 6.31 men with a
+/// nickel back on against 6.81 without (nflverse participation, 2022-25,
+/// `run_answers.json`): the test league now 42%.
+const APEX: f64 = 8.0;
+
 /// The rotated-down strong safety's depth is the call's (scheme-fit item
 /// 20): 8.1 yards, where the level's typical strong safety stood (just
 /// outside the box count), and 0.9 either way snap to snap, whoever plays
 /// it. His staff's read of him (S-A) decides how often the call rotates him
 /// down (`calling`, `DefCtx::hitter`), and his skills how well he plays it.
 /// Before, his own read moved him a yard a point, so a better cover man
-/// played the run deeper.
+/// played the run deeper. A call that walks him down into the box
+/// (`answers::safety_down`) has him at linebacker depth.
+const SS_DOWN: f64 = 8.1;
+const SS_BOX: f64 = 5.4;
 fn ss_depth(s: &Snap, di: usize) -> f64 {
     let j = snap_jitter(s.los, di) * 2.0 - 1.0;
-    8.1 + 0.9 * j
+    (if s.dcall.loaded() { SS_BOX } else { SS_DOWN }) + 0.9 * j
 }
 
 /// The travelling corner (C1): against a deep threat he fears, the
@@ -3376,7 +3396,7 @@ fn align_defense(s: &Snap, agents: &[Agent], roles: &[Option<ORole>], travel: bo
                     let (list, side) = if st > 0.0 { (&left, 1.0) } else { (&right, -1.0) };
                     match list.get(1) {
                         Some(&p) => v2(los + 4.0, p.y - 0.8 * side),
-                        None => v2(los + 5.0, by + side * 5.5),
+                        None => v2(los + 5.0, by + side * APEX),
                     }
                 }
                 DSlot::DCB => {
@@ -8877,6 +8897,52 @@ const FEED_MAX: f64 = 0.75;
 /// `receiving_edge` better than the one it would otherwise look at first.
 pub(crate) fn feed_chance(gap: f64) -> f64 {
     clamp(FEED_BASE + FEED_PER_POINT * gap, 0.0, FEED_MAX)
+}
+
+/// The chance the level's typical starting passer reads a cloud corner
+/// before the snap (`reads_cloud`), and how much more a 10 points of his
+/// field read over that starter's: the sizes of his read of a free blitzer
+/// (`KNOW_HOT`, `KNOW_READ`). Proposed, not confirmed.
+const KNOW_CLOUD: f64 = 0.85;
+const KNOW_CLOUD_READ: f64 = 0.1;
+/// A corner rolled up no deeper than this many yards shows the flat (Cover
+/// 2's line up at 5; one who plays off lines up at 6.5).
+const CLOUD_DEPTH: f64 = 5.75;
+/// A route that finishes within this many yards of a sideline is the
+/// corner's side of the field, outside the numbers.
+const CLOUD_SIDE: f64 = 13.0;
+
+/// The passer sees that a man's deep route outside (`DEEP_ROUTE`) runs over
+/// a cloud corner: the widest corner on that side sits up in the flat, so
+/// the ball would go to a half safety over the top watching him, with no
+/// corner for his man to beat. A look at the best receiver or at the corner
+/// the staff wants to attack is a matchup, one on one, and here there is
+/// none, so he works the play's progression, as passers are taught against
+/// a two-deep zone (the two-deep read lane, 2026-12-22). Real NFL passers
+/// throw 13.1% of their targets on go routes against Cover 1 and 5.6%
+/// against Cover 2 (`data/real-world/engine_targets.json`). The feed moved
+/// a clear-out to his first look whatever the coverage: on the NFL test
+/// league 5% of the throws against Cover 2 were deep balls to a go or a
+/// corner route the play had as a late read or a decoy.
+fn reads_cloud(sim: &mut Sim, off_n: usize, qb: usize, r: usize, los: f64) -> bool {
+    let Job::Route { pts, .. } = &sim.agents[r].job else { return false };
+    let Some(end) = pts.last() else { return false };
+    if end.x - los < DEEP_ROUTE || end.y.min(width() - end.y) > CLOUD_SIDE {
+        return false;
+    }
+    let side = if end.y > mid() { 1.0 } else { -1.0 };
+    let wide = |d: usize| (sim.agents[d].pos.y - mid()) * side;
+    let cloud = (off_n..sim.agents.len())
+        .filter(|&d| sim.agents[d].label == "CB" && wide(d) > 0.0)
+        .max_by(|&a, &b| wide(a).total_cmp(&wide(b)))
+        .is_some_and(|d| {
+            matches!(sim.agents[d].job, Job::Zone { deep: false, .. }) && sim.agents[d].pos.x - los <= CLOUD_DEPTH
+        });
+    if !cloud {
+        return false;
+    }
+    let read = (field_read(&sim.agents[qb]) - typical_field_read(sim.level)) / 10.0;
+    sim.rng.chance(clamp(KNOW_CLOUD + KNOW_CLOUD_READ * read, 0.4, 0.98))
 }
 
 /// A man as a receiver on one scale, every rating about the level's

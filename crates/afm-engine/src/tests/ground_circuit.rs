@@ -19,7 +19,7 @@ fn idx(w: &World, id: u32) -> usize {
 
 /// A 7v7 director or trainer in another state than your campus, where
 /// the kids' school is too, who never played for you or your school.
-fn man(w: &mut World, prog: usize, h: usize, id: u32, life: Life) -> Who {
+pub(super) fn man(w: &mut World, prog: usize, h: usize, id: u32, life: Life) -> Who {
     let home = w.programs[prog].state;
     let far = (0..w.states.len()).find(|&s| s != home).unwrap();
     w.high_schools[h].state = far;
@@ -58,7 +58,7 @@ fn man(w: &mut World, prog: usize, h: usize, id: u32, life: Life) -> Who {
 }
 
 /// Your program's memory with him at a level's points, met long ago.
-fn stand(w: &mut World, prog: usize, who: Who, points: f32) {
+pub(super) fn stand(w: &mut World, prog: usize, who: Who, points: f32) {
     let d = w.today;
     let ph = Holder::Program(prog as u32);
     let m = w.ground.entry(who, ph, || Memory::new(who, ph, 0.0, d));
@@ -70,7 +70,7 @@ fn stand(w: &mut World, prog: usize, who: Who, points: f32) {
 
 /// The class tables: the kids' film above everyone (`film`) or below
 /// everyone, their ceilings the other way.
-fn tables(w: &mut World, kids: &[u32], film: bool) {
+pub(super) fn tables(w: &mut World, kids: &[u32], film: bool) {
     let season = w.dates.season;
     let (a, b) = if film { (-1.0e9, 1.0e9) } else { (1.0e9, -1.0e9) };
     let by: Vec<(i32, Vec<f64>)> = (1..=3).map(|k| (season + k, vec![a; 1000])).collect();

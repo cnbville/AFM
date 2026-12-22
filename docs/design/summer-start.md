@@ -1,6 +1,6 @@
 # The summer start (the rebrand patch)
 
-Design only, 2026-12-18 with Cain (thread "Design the summer-start rebrand"). Cain agreed to all thirteen questions on 2026-12-18 (section 6). Sizes the build picks are proposed, not confirmed. SS1 built 2026-12-19 (section 7), the World step's Summer 2025 default the same day (section 8), and SS2 on 2026-12-19 and 20 (sections 10 and 11); the rest not built. Cain is still adding start changes, so this file may grow.
+Design only, 2026-12-18 with Cain (thread "Design the summer-start rebrand"). Cain agreed to all thirteen questions on 2026-12-18 (section 6). Sizes the build picks are proposed, not confirmed. SS1 built 2026-12-19 (section 7), the World step's Summer 2025 default the same day (section 8), SS2 on 2026-12-19 and 20 (sections 10 and 11), and SS3 and SS4 on 2026-12-22 (sections 15 and 16); SS5 not built. Cain is still adding start changes, so this file may grow.
 
 ## Cain's words
 
@@ -196,7 +196,19 @@ A gap from section 13, started by the coordinator under Cain's standing rule tha
 - **Other systems touched.** High school coaches' records, reputations and hiring buzz (the fired man's games now his, the interim's his own), the high school carousel (more openings after a fall firing), saves (the new field, empty in older files). Not touched: your own seat (you are never the interim), college and NFL interims.
 - **Tests.** `crates/afm-engine/src/tests/summer_takeover.rs`, `the_principal_decides_on_high_school_interims` and `a_high_school_interim_is_kept_more_often_than_a_colleges`.
 
-## 15. SS4 built: planned cuts and planned releases (2026-12-22)
+## 15. SS3 built (2026-12-22)
+
+Most of it was on main since 2026-12-19 (PR 1213): the lock page with the date and what your staff has built, the staff working your ground under the lock (gap 3), assistants and January starts left alone, the coaches other schools want on the Staff screen (gap 5). That PR also set the opening to 16 January in place of the day after signing day (item 6 above). The rest was built on 2026-12-22; the picks are Claude's, proposed, not confirmed.
+
+- **Calls that were for you (gap 4).** While Ground is locked your recruiting coordinator takes them: your coaching tree's calls (NR3), junior college and prep coaches' (NR4), 7v7 directors' and trainers' sheets and what your staff flags off them (NR6), your players' names from home (NR5) and a Home coach's call about a kid. One memo from him each Monday, "What came in for you", has a line for each: who it was, who he is to you, the kids (linked) and what was done with them. He is the man on the lead, he asks for the tape on every kid a caller names, and a Trusted man tells him, not you, about the kid's character.
+- **Moving up and slipping.** A person who reaches a new level, or a town about to drop one, is a line of the recruiting office's weekly digest, not a letter to you.
+- **What still reaches you directly:** a wavering commit, a rumor, the clock on a kid's choice, a coach another school wants, and the call from a person whose find bloomed.
+- **The leads wait.** A lead that came in that way doesn't go cold (60 days without work) before you can open the map: its clock starts on 16 January.
+- **The guide.** Your coordinator's "Our ground" memo and the first-offseason guide come on 16 January. Before, a July start got them in July, to a locked map, and never again.
+- **The Staff line** in the sidebar carries the count of your men other schools want while Ground is locked (it sat on Ground's own hidden line).
+- **Tests.** `crates/afm-engine/src/tests/ground_winter.rs`; the lock itself in `crates/afm-game/src/lane_ground_winter.rs`.
+
+## 16. SS4 built: planned cuts and planned releases (2026-12-22)
 
 Everything in 2d, gaps 10 and 11 and questions 9 to 11. The quiet NIL cut (section 9) was built before it and is untouched. How it works: `docs/reference/how-it-works/recruiting.md`, "Planned cuts", and `staff-and-coaches.md`, "Planned releases".
 

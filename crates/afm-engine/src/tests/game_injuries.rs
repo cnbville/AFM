@@ -149,11 +149,14 @@ fn hurt_men_come_back_but_never_from_a_torn_ligament_or_a_concussion() {
     assert!(cleared >= 5, "only {cleared} men cleared by a concussion check came back");
 }
 
+/// 120 games: 18% of concussions go back in (188 of 1,035 over 40 sets of
+/// 60 games, 2026-12-22), about 5 a set of 60 and none in one of the 40, so
+/// 60 games fell to an engine change that reshuffled the draws.
 #[test]
 fn before_the_rule_a_concussed_man_could_go_back_in() {
     let mut old = Rules::for_level(Level::NFL);
     old.concussion = Concussion::for_year(Level::NFL, 2005);
-    let (res, _) = games(Level::NFL, 60, Some(old));
+    let (res, _) = games(Level::NFL, 120, Some(old));
     let heads: Vec<_> = res
         .iter()
         .flat_map(|r| r.injuries.iter().map(|(_, i)| i))

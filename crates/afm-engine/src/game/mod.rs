@@ -5,6 +5,7 @@
 //! calling plays, and a full play log from which every stat is computed.
 //! See `docs/design/match-engine.md` and `docs/match-engine.md`.
 
+pub mod answers;
 pub mod books;
 pub mod calling;
 pub mod chart;

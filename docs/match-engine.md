@@ -6204,6 +6204,29 @@ Against every zone the passer throws shorter, closer to real, and the NFL's yard
 
 **What is left: the Cover 2 deep ball is open on the field.** The fix takes only a seventh of Cover 2's extra deep throws, because those windows are open by more than the room: at the moment he decides on a deep ball his window against Cover 2 reads 1.54 yards on average (Cover 3 0.76, Cover 4 0.76), and three in four of those throws are his first read. So he is reading the field right, and the field leaves the deep ball open. At the catch the ball comes down 3.27 yards from the nearest man against Cover 2, 1.73 more than the passer's own read of his window at the decision (Cover 3 1.85, 1.09 more): after the throw the half safety closes less than a typical man's break and sprint would. Against Cover 2 the short reads look tight, 0.21 yards on average over his looks (Cover 3 1.93), set by the squat corner on 63% of them (on his closing 50%, in the throwing lane 13%). With PR 1345's three alignment tries, the deep ball's open window is in how the half safety plays it after the snap and after the throw, not in how the passer reads it.
 
+## No matchup throw over a cloud corner (the two-deep read lane, 2026-12-22)
+
+**The cause.** Traced decision by decision on the NFL test league (4,000 games, seed 1, main 39626d7 with the Cover 2 deep lane below): 44% of the throws against Cover 2 came on plays whose first look had been moved, by the feed of the best receiver (`feed_chance`) or the look at the corner the staff attacks, and a third of all its deep throws were deep balls to that moved man. The move never asked what he runs or who covers him. So the third read on dagger or a clear-out on stick (a go up the sideline), or mesh's corner route, became the first look, and against Cover 2 that is no matchup: the corner sits in the flat and passes him off, and the ball goes to a half safety watching the passer. The passer then took it, since the window reads open at the decision (2.07 yards on go routes). Real passers work the matchup against man and the progression against a two-deep zone: go routes draw 13.1% of targets against Cover 1 and 5.6% against Cover 2 (`engine_targets.json`).
+
+**The fix** (`reads_cloud`; `KNOW_CLOUD`, `KNOW_CLOUD_READ`, `CLOUD_DEPTH`, `CLOUD_SIDE`): when the man to be moved up runs a route 15+ yards deep (`DEEP_ROUTE`) that finishes within 13 yards of a sideline, and the widest corner on that side has rolled up (5.75 yards or less; Cover 2's line up at 5) with a job in a short zone, the passer sees it and works the play's own order. His level's typical starter sees it 85% of the time, 10 points more or less for 10 points of field read (Decisions and Play Recognition), the sizes of his read of a free blitzer. A corner carrying the man deep (man, a deep third, quarters) is a matchup and is fed as before; Cover 6's cloud corner plays off like its other one, so the passer doesn't see that one coming. A promise you made on a man's shots still holds.
+
+**Results** (`AFM_SHELL=1 match_check`, seed 1; NFL 4,000 games, FBS and high school 2,000; the Cover 2 deep lane > this lane; the real numbers are the NFL's):
+
+| | NFL | FBS | high school | real |
+|---|---|---|---|---|
+| Cover 2: throws 20+ in the air | 14.4% > 11.9% | 13.2% > 10.7% | 10.0% > 8.2% | 9.2% |
+| Cover 2: air yards | 9.09 > 8.32 | 9.02 > 8.27 | 8.00 > 7.40 | 6.23 |
+| Cover 2: catch rate | 63.6% > 64.7% | 60.9% > 61.9% | 57.7% > 59.3% | 71.3% |
+| Cover 2: 20+ gains a dropback | 8.0% > 7.4% | 7.8% > 7.4% | 5.9% > 5.7% | 7.1% |
+| Cover 2: EPA a dropback | +0.096 > +0.082 | +0.092 > +0.093 | -0.117 > -0.107 | +0.027 |
+| Two-high: throws 20+ in the air | 12.2% > 11.1% | 11.5% > 10.5% | 9.4% > 8.8% | 10.1% |
+| points a team game | 25.02 > 24.80 | 24.42 > 24.32 | 22.39 > 22.31 | 22.51 |
+| yards an attempt | 7.01 > 6.95 | 7.08 > 7.07 | 6.53 > 6.55 | 7.05 |
+
+Every other coverage's deep share stays within 0.2 points at every level. The best receiver keeps his targets (NFL, 2,000 games: the top man's median share 23.7% > 22.9%, real 23.6%). FBS's real points are 26.97.
+
+**What is left.** The NFL still throws 2.7 points more of its Cover 2 throws 20+ yards than real. By route against real throws (nflverse with participation, 2022-25; shares of all Cover 2 throws that went 20+ in the air, read on the trial build): seams, goes and fades 5.2% (real 3.4%), corner routes 3.4% (1.6%), posts 2.4% (2.0%), digs 0.8% (0.7%), deep outs 0.2% (0.6%). The seams and corners are the plays' own first reads (four verticals, Texas, smash, snag), right against two-deep, but thrown sooner (the corner's ball decided at 2.2 s; real corner throws leave at 3.26 s) and to a deeper spot (65% of corner throws 20+, real 51%), and completed less (36% against 42%). One try was measured and left out: no room for a contested ball when a man in the lane sets the window and a deep man waits over the top (`help_over` read on the deep man then too). It took Cover 2 only to 11.4% and pulled Cover 3's deep share from 9.5% to 9.0% (real 10.8%). Sizes proposed, not confirmed.
+
 ## The deep man keeps his area (the Cover 2 deep lane, 2026-12-22)
 
 **The cause.** Traced throw by throw on the NFL test league (4,000 games, seed 1, main 39626d7), on every ball 20+ yards in the air, from the deep zone man nearest the ball at the release to the catch. Against Cover 2 the ball came down 3.59 yards from the nearest man (Cover 3 1.94), and the half safety ended 6.4 yards from the ball's spot (Cover 3's deep man 3.8) from much the same start (17.3 yards against 15.8, the same top speed and a flight of 1.9 s). Three things in how a deep man in zone plays, each in `cover_inner`'s deep zone and `defend`'s break on the ball, made it:
@@ -6229,6 +6252,49 @@ Against every zone the passer throws shorter, closer to real, and the NFL's yard
 FBS's real points are 26.97 and yards an attempt 7.29 (cfbfastR 2021-25), so FBS moves a little further under real, as its passing already ran. The tape's tests and `tests/match_engine.rs`'s bands hold. Each piece alone on the NFL (Cover 2's separation): the eyes 2.68, across 3.18, the break from anywhere 2.94; a lone vertical played over the top from 2 yards inside as well (the try PR 1338 took out) moved it no further (2.40 with all four), so it stays out.
 
 **What is left.** Against Cover 2 the passer still throws 20+ yards in the air 14.4% of the time (real 9.2%) at 9.1 air yards (6.23): his read of the window at the decision sees the half safety where he stands and how he is moving, and that didn't change enough to change the throws, so the volume is the passer's (PR 1348's read, `GAPS.md`). Deep picks fell with the separation (30+ yard throws picked 5.35% > 4.93%, real 6.72%; 20-29 5.61% > 5.46%, real 6.06%) while their breakups rose (16.2 > 16.7 a 100, real 18.8): a deep man who breaks from farther comes to the ball running at it, his back to the passer, and has it in his eyes only once he has found it (`ball_in_eyes`), so more of his plays are breakups. The deep catch rate didn't move (30+ yards 34.9% > 35.5%, real 28.9%). Sizes proposed, not confirmed.
+
+## Defenses answer the run (2026-12-22)
+
+**The problem.** AI defenses kept the same look against a run that kept gashing them. Opus's review of 40 engine games counted 132 failed adjustments, 56 of them serious.
+
+**The cause.** No call could put another man in the box. The box came from the offense's receivers alone: always seven against two, six against three. The one answer to a run was fewer two-high shells, about ten times as hard as real by the weights and three times as hard on the field, and the safety it brought down stood 8.1 yards deep, just outside the box. The backs on the field never read today's game. So the look on paper changed and the men at the line didn't.
+
+**What real defenses do** (nflverse play-by-play with participation, 2022-25, 101,952 snaps, `data/real-world/run_answers.json`, `scripts/run_answers.py`; each team's season, the down, the distance, the score, the receivers and the box so far held). They answer being run on often more than being run on well, and the answer is small: 10 points more runs than usual brings 0.055 men into the box, a yard a carry more over the last eight runs 0.008. A pass that hurts takes men out. Coordinators' own slopes differ no more than chance would have them.
+
+**The fix** (`game/answers.rs`; every size proposed, not confirmed). The coordinator reads three things of today's game: how much more they run than the film said, their last eight runs, and what their dropbacks gain. How far he acts is his Adaptation. His Reading decides how much of one long run he believes. They move three things:
+
+- the strong safety walks down to linebacker depth (`safety_down`, `DefCall::loaded`), in a one-high look the defense shows as it is, so the grass behind him is there to throw into;
+- the fifth and sixth backs come off or on (`backs_lean`);
+- the two-high shells lean at the real size (`shell_lean`, in place of the old one).
+
+The nickel back with no second receiver on his side now stands 8 yards outside the ball, not 5.5 (`APEX`): he had stood in the box every time, so two receivers never met a light one (real 42% of first downs).
+
+The man in the box wins or loses his snap like anyone. In the sizing run a walked-down safety's runs were stuffed for no gain 14% of the time against 10%, 0.15 to 0.5 yards a run shorter, and runs of 15 or more came as often as before.
+
+**Results** (`AFM_GASH=file.csv match_check <level> <games> 7`, then `run_answers.py rows file.csv`; NFL 4,000 games, FBS and high school 1,500; main 3e376b8 > after):
+
+| | NFL main | NFL after | real NFL |
+|---|---|---|---|
+| men in the box, a yard a carry more over the last 8 runs | +0.001 | +0.012 | +0.008 |
+| men in the box, all runs against none | +0.060 | +0.657 | +0.546 |
+| men in the box, 1 EPA a dropback more | -0.009 | -0.097 | -0.088 |
+| defensive backs, all runs against none | -0.030 | -0.255 | -0.277 |
+| two-high share, a yard a carry more | -0.014 | -0.003 | -0.004 |
+| box against the situation after 8 runs at 2 yards or less | 0.000 | -0.055 | -0.057 |
+| the same after 8 runs at 8.5 or more | +0.007 | +0.076 | +0.071 |
+| first down, 3 receivers: 7 or more in the box | 8.6% | 20.5% | 22.1% |
+| first down, 2 receivers: 6 or fewer | 0.0% | 42.0% | 42.0% |
+| two-high share | 42.0% | 42.2% | 41.6% |
+| men in the box on runs | 6.71 | 6.60 | 6.67 |
+| points a team game | 25.73 | 25.67 | 22.51 |
+| yards a carry | 4.90 | 4.89 | 4.50 |
+| yards an attempt | 7.29 | 7.24 | 7.05 |
+
+By the coordinator (first down, three receivers): under 12 Adaptation the seven-man box goes from 15% after eight poor runs to 19% after eight at 7 or more; from 12 to 14.5, from 17% to 27%; above that, from 16% to 24%.
+
+FBS: points 25.40 > 25.73, yards a carry 5.21 > 5.19; the box's slopes +0.013, +0.389 and -0.068. High school: points 23.08 > 22.95, yards a carry 5.96 > 5.95; +0.011, +0.216 and -0.036. No college or high school participation data exists, so both are read beside the NFL's slopes.
+
+**Still different from real.** Real defenses set more of it before kickoff: the box so far today carries on at 0.84 of itself, here 0.10, because a real staff builds its boxes for this opponent during the week. Real defenses also guess run or pass from the look better: seven in the box on 31% of first-down runs and 16% of dropbacks against three receivers, here 21% and 20%. Third and long boxes are too heavy (6.0 men, real 5.5), and so are those against one receiver (8.0, real 7.0).
 
 ## RPO throws at real value (2026-12-22)
 
