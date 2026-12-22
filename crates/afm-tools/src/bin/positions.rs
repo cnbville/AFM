@@ -261,6 +261,98 @@ fn main() {
             wm
         );
     }
+    // Who reaches the draft and who goes: college men at their last position,
+    // entrants, the top of the board on grade alone, and the drafted.
+    {
+        let mut col = [0usize; POSITION_COUNT];
+        let mut ent = [0usize; POSITION_COUNT];
+        let mut graded: Vec<(f64, usize)> = Vec::new();
+        for r in recs {
+            let p = r.at_draft.as_deref().unwrap_or(&r.player);
+            if r.college.is_some() {
+                col[p.position.index()] += 1;
+            }
+            if let Some(g) = r.draft_grade
+                && !p.position.is_specialist()
+            {
+                ent[p.position.index()] += 1;
+                graded.push((g, p.position.index()));
+            }
+        }
+        graded.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let mut top = [0usize; POSITION_COUNT];
+        for &(_, k) in graded.iter().take(drafted_n) {
+            top[k] += 1;
+        }
+        let (cn, en) = (col.iter().sum::<usize>().max(1) as f64, ent.iter().sum::<usize>().max(1) as f64);
+        // Positions by age among the college men (from each card's history).
+        let ages = [14u32, 15, 16, 17, 18, 19, 20, 21, 22];
+        let mut by_age = vec![[0usize; POSITION_COUNT]; ages.len()];
+        let mut moves: std::collections::HashMap<(usize, usize), usize> = Default::default();
+        let all_boys = std::env::var("AFM_POS_ALL").is_ok();
+        for r in recs.iter().filter(|r| all_boys || r.college.is_some()) {
+            let h = &r.at_draft.as_deref().unwrap_or(&r.player).position_history;
+            for (a, &age) in ages.iter().enumerate() {
+                if let Some(&(_, q)) = h.iter().rev().find(|e| e.0 <= age) {
+                    by_age[a][q.index()] += 1;
+                }
+            }
+            for w in h.windows(2) {
+                *moves.entry((w[0].1.index(), w[1].1.index())).or_default() += 1;
+            }
+        }
+        print!("age  ");
+        for pos in Position::ALL.into_iter().filter(|p| !p.is_specialist()) {
+            print!("{:>6}", pos.name());
+        }
+        println!();
+        for (a, &age) in ages.iter().enumerate() {
+            let n = by_age[a].iter().sum::<usize>().max(1) as f64;
+            print!("{age:<4} ");
+            for pos in Position::ALL.into_iter().filter(|p| !p.is_specialist()) {
+                print!("{:6.1}", 100.0 * by_age[a][pos.index()] as f64 / n);
+            }
+            println!();
+        }
+        // The pro scouts' listing at the draft: "Played X in college; pro scouts project him at Y."
+        let mut pro: std::collections::HashMap<String, usize> = Default::default();
+        for r in recs {
+            for n in r.notes.iter().filter(|n| n.contains("pro scouts project him at")) {
+                let w: Vec<&str> = n.split_whitespace().collect();
+                *pro.entry(format!("{}>{}", w[1], w.last().unwrap().trim_end_matches('.'))).or_default() += 1;
+            }
+        }
+        let mut pv: Vec<_> = pro.into_iter().collect();
+        pv.sort_by_key(|a| std::cmp::Reverse(a.1));
+        let ent_n = recs.iter().filter(|r| r.draft_grade.is_some()).count().max(1) as f64;
+        print!("pro scouts' moves (% of entrants):");
+        for (k, c) in pv.iter().take(10) {
+            print!(" {k} {:.2}", 100.0 * *c as f64 / ent_n);
+        }
+        println!();
+        let mut mv: Vec<_> = moves.into_iter().collect();
+        mv.sort_by_key(|a| std::cmp::Reverse(a.1));
+        let cn0 = col.iter().sum::<usize>().max(1) as f64;
+        print!("moves (% of college men):");
+        for ((f, t), c) in mv.iter().take(16) {
+            print!(" {}>{} {:.2}", Position::ALL[*f].name(), Position::ALL[*t].name(), 100.0 * *c as f64 / cn0);
+        }
+        println!();
+        println!("pos   college%  entrants%  top-of-board%  drafted%  (real)  drafted/entrants");
+        for pos in Position::ALL.into_iter().filter(|p| !p.is_specialist()) {
+            let k = pos.index();
+            println!(
+                "{:<4} {:6.1}  {:8.1}  {:12.1}  {:7.1}  ({:4.1})  {:5.3}",
+                pos.name(),
+                100.0 * col[k] as f64 / cn,
+                100.0 * ent[k] as f64 / en,
+                100.0 * top[k] as f64 / drafted_n.max(1) as f64,
+                100.0 * drafted[k] as f64 / drafted_n.max(1) as f64,
+                100.0 * real[k],
+                drafted[k] as f64 / ent[k].max(1) as f64
+            );
+        }
+    }
     println!("pos   strength  arm   bench (real)");
     // No long snappers come out of a class (they sign as free agents).
     for pos in Position::ALL.into_iter().filter(|&p| p != Position::LS) {
