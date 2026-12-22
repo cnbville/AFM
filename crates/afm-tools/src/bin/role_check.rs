@@ -45,7 +45,7 @@ fn record_season(p: &afm_engine::world::Person, k: usize, year_now: i32) -> i32 
 fn game_day(w: &World) -> HashMap<u32, usize> {
     let mut rank = HashMap::new();
     for prog in &w.programs {
-        let mut by: HashMap<Position, Vec<(f64, u32)>> = HashMap::new();
+        let mut by: BTreeMap<Position, Vec<(f64, u32)>> = BTreeMap::new();
         for &i in &prog.roster {
             let p = &w.people[i];
             if p.stage != Stage::College {
