@@ -18,6 +18,7 @@ use rayon::prelude::*;
 use crate::athlete::{self, Eye};
 use crate::attributes::{Attr, AttributeGroup};
 use crate::development::{SeasonContext, SeasonReport, Trouble, develop_season};
+use crate::game::{Front, OffScheme};
 use crate::league::{DepthSlots, Member, Team, advance_league, depth_slots, make_league};
 use crate::level_rating::{
     LevelGroup, LevelScale, Pool, PositionAligner, build_level_scale, level_group, level_rating, sets_level_scale,
@@ -26,6 +27,7 @@ use crate::player::{DevelopmentEvent as Ev, Level, Player, PlayingTime, Prospect
 use crate::positions::{POSITION_COUNT, Position, raw_weight};
 use crate::rng::{Rng, Seed, clamp, round_half_up};
 use crate::scouting::{ScoutOptions, scout_player};
+use crate::tendencies::{Centres, Style};
 
 /// The tuning knobs of the class pipeline.
 #[derive(Debug)]
@@ -386,6 +388,47 @@ pub fn simulate_cohort(opts: CohortOptions) -> CohortResult {
     watch_cohort(opts, &mut |_| {})
 }
 
+/// Whose habits a man picks up at a level (tendencies topic 3.5): his staff's
+/// style and, past high school, the scheme it runs. The class sim names no
+/// staffs, so each man's comes from his own key, spread as a world's head
+/// coaches are (`Coach::style`), and no other draw moves.
+fn habit_staff(id: u32, level: Level) -> (Style, Option<(OffScheme, Front)>) {
+    use OffScheme::*;
+    let mut r = Rng::new(id.wrapping_mul(0x9E37_79B1) ^ 0x57A1 ^ ((level as u32) << 20));
+    let mut at = |mean: f64, sd: f64| clamp(r.normal(mean, sd), 1.0, 20.0);
+    let style = Style {
+        risk: at(10.7, 3.5),
+        freedom: at(10.0, 2.7),
+        physical: at(10.5, 2.9),
+        ball_hunting: at(10.5, 2.9),
+        mould: at(9.3, 2.6),
+    };
+    let off = *r.pick(&[AirRaid, PowerGap, SpreadOption, WestCoast, WideZone]);
+    let front = if r.chance(0.35) { Front::ThreeFour } else { Front::FourThree };
+    (style, (level != Level::HS).then_some((off, front)))
+}
+
+/// What the tools of the men playing somewhere support on average, which a
+/// man's own habits are read against (`Centres`), as a world reads them.
+fn habit_centres<'a>(men: impl Iterator<Item = (Level, &'a Player)>) -> Centres {
+    let mut c = Centres::new();
+    for (level, p) in men {
+        c.add(level, p.position, &p.attributes);
+    }
+    c
+}
+
+/// A season's context with his staff's hand on his habits.
+fn season_context(p: &Player, level: Level, coaching: f64, role: PlayingTime, centres: &Centres) -> SeasonContext {
+    let (style, scheme) = habit_staff(p.id, level);
+    SeasonContext {
+        style: Some(style),
+        scheme,
+        tend_centre: centres.get(level, p.position),
+        ..SeasonContext::new(level, coaching, role)
+    }
+}
+
 /// A player of the class as he goes into a season: where he plays, how many
 /// seasons he already has there and his role (trial tooling: the test
 /// league's men are drawn from these, `afm_tools::league`).
@@ -481,6 +524,7 @@ pub fn watch_cohort(opts: CohortOptions, see: &mut dyn FnMut(Look)) -> CohortRes
         for (r, &role) in records.iter().zip(&roles) {
             see(Look { player: &r.player, level: Level::HS, seasons: hs_year as u32, role });
         }
+        let centres = habit_centres(records.iter().map(|r| (Level::HS, &r.player)));
         records.par_iter_mut().zip(prngs.par_iter_mut()).zip(roles.par_iter()).zip(hs_coaching.par_iter()).for_each(
             |(((r, prng), &role), &coaching)| {
                 // His staff's projects (the progression update, item 14).
@@ -488,7 +532,8 @@ pub fn watch_cohort(opts: CohortOptions, see: &mut dyn FnMut(Look)) -> CohortRes
                 // One high school staff (the class sim names no schools).
                 let staff = crate::progression::staff_code(crate::progression::StaffAt::HighSchool, 0);
                 crate::progression::ai_single(&mut r.player, lean, coaching, true, coaching, staff);
-                develop_season(&mut r.player, &SeasonContext::new(Level::HS, coaching, role), prng);
+                let ctx = season_context(&r.player, Level::HS, coaching, role, &centres);
+                develop_season(&mut r.player, &ctx, prng);
                 track_peak(r);
             },
         );
@@ -735,6 +780,7 @@ pub fn watch_cohort(opts: CohortOptions, see: &mut dyn FnMut(Look)) -> CohortRes
                 })
                 .collect();
             let roles = roles_by_rank(&seen, college_starter_share[year], 0.25);
+            let centres = habit_centres(group.iter().map(|&i| (level.level(), &records[i].player)));
             for (g, &i) in group.iter().enumerate() {
                 let mut role = roles[g];
                 let ct = &PIPELINE.college_trouble;
@@ -763,7 +809,7 @@ pub fn watch_cohort(opts: CohortOptions, see: &mut dyn FnMut(Look)) -> CohortRes
                 let ctx = SeasonContext {
                     trouble,
                     adjustment: dip,
-                    ..SeasonContext::new(level.level(), col.coaching[i], role)
+                    ..season_context(&r.player, level.level(), col.coaching[i], role, &centres)
                 };
                 let lean = class_lean(&r.player);
                 // One college staff (the class sim names no programs).
@@ -1666,6 +1712,7 @@ fn simulate_league_years(
     for s in &states {
         records[s.rec].running_qb = is_running_qb(&records[s.rec].player);
     }
+    let mut centres = Centres::new();
     for year in 0..30 {
         if !states.iter().any(|s| !s.done) {
             break;
@@ -1835,6 +1882,11 @@ fn simulate_league_years(
             r.pro_teams.push(claim.team);
             r.note(format!("The {} claimed him before the season.", teams[claim.team].name));
         }
+        // Over every year so far: one class leaves a position thin late on.
+        for &k in live.iter().filter(|&&k| !states[k].free_agent) {
+            let p = &records[states[k].rec].player;
+            centres.add(Level::NFL, p.position, &p.attributes);
+        }
         for &k in &live {
             let s = &mut states[k];
             let i = s.rec;
@@ -1904,7 +1956,12 @@ fn simulate_league_years(
                     ));
             }
             let payday = std::mem::take(&mut s.paid);
-            let ctx = SeasonContext { adjustment, situation, payday, ..SeasonContext::new(Level::NFL, coaching, role) };
+            let ctx = SeasonContext {
+                adjustment,
+                situation,
+                payday,
+                ..season_context(&r.player, Level::NFL, coaching, role, &centres)
+            };
             if team.is_some() {
                 see(Look { player: &r.player, level: Level::NFL, seasons: r.nfl_seasons, role });
             }
