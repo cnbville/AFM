@@ -2945,11 +2945,20 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
     // is extended early, before someone comes calling (realism audit item
     // 6: Smart's 2022 and 2024 deals). The new pay is his market read, at
     // least 5% more, never past what the school can pay.
+    //
+    // His standing decides the deal: after a season under the program's
+    // bar (the read past what his goodwill here covered) a school extends
+    // only a deal that runs out, by a year or two at the same pay so he
+    // isn't a lame duck, and holds back the early extension a good record
+    // would have brought (`kept_term`).
     let Some(k) = w.coaches[c].contract else { return };
     let good = last > 0.03 || wp_last >= 0.6 || title;
-    if (k.through - year <= 2 && good) || expired || (good && pay::underpaid(w, c, k.salary)) {
-        let through = (year + contract_years(w, p)).max(k.through);
-        let salary = if good { pay::renewed(w, c, k.salary, 1.05) } else { k.salary };
+    let under = read >= review::UNDER_READ;
+    let early = good && !under && (k.through - year <= 2 || pay::underpaid(w, c, k.salary));
+    if early || expired {
+        let full = contract_years(w, p);
+        let through = if under { year + kept_term(read, full) } else { (year + full).max(k.through) };
+        let salary = if good && !under { pay::renewed(w, c, k.salary, 1.05) } else { k.salary };
         let raise = salary / k.salary.max(1.0);
         w.coaches[c].contract = Some(super::coach::Contract { through, salary, ..k });
         if division == Division::FBS && raise > 1.0 {
@@ -3539,6 +3548,27 @@ fn first_season(w: &World, e: Employer, since: i32) -> i32 {
 /// real contracts): six at the biggest FBS programs, five at most of the
 /// rest, four at the smallest and at FCS, three in Division II, two at a
 /// junior college.
+/// The seasons a kept college head coach's new deal runs after a season
+/// under the program's bar, from the read past his goodwill here: the
+/// coming season and one more, or two more when the read sits low on the
+/// fit's bend (under 0.5, a read of about 0.28 or less; proposed, not
+/// confirmed), never past the program's usual term. Real schools add a
+/// year or two to a coach they keep through a down year rather than carry
+/// a lame duck or hand him a full new deal: Arizona gave Mike Stoops two
+/// more years after a 6-16 start (2005-06), Stony Brook extended Chuck
+/// Priore at the end of his last contract year, the program's worst season
+/// (2022); and the customary one-year extension is withheld after a down
+/// year with the pay kept (Wisconsin, Luke Fickell after 4-8 in 2025).
+pub(crate) fn kept_term(read: f64, full: i32) -> i32 {
+    let hot = 1.0 - (-read.max(0.0) / review::HEAT_SCALE).exp();
+    let added = if hot < KEPT_HOT { 2 } else { 1 };
+    (1 + added).min(full.max(1))
+}
+
+/// Where a kept coach's read past his goodwill turns his new deal from two
+/// added seasons to one, on the fit's bend (proposed, not confirmed).
+const KEPT_HOT: f64 = 0.5;
+
 fn contract_years(w: &World, p: usize) -> i32 {
     let prog = &w.programs[p];
     match prog.division {

@@ -116,13 +116,16 @@ fn deal_runs_out(seed: u32) -> (World, usize) {
 }
 
 /// The review's end on one draw: the reason if the job ended (none if he
-/// was kept), his deal's last season and the season reviewed.
-fn deal_outcome(seed: u32) -> (Option<&'static str>, i32, i32) {
+/// was kept), his deal's last season, the season reviewed and his pay
+/// before and after.
+fn deal_outcome(seed: u32) -> (Option<&'static str>, i32, i32, (f64, f64)) {
     let (mut w, c) = deal_runs_out(seed);
     let year = w.year;
+    let pay = w.coaches[c].contract.map_or(0.0, |k| k.salary);
     carousel(&mut w, Scope::College);
     let why = w.coaches[c].job.is_none().then(|| w.coaches[c].history.last().map(|s| s.ended).unwrap());
-    (why, w.coaches[c].contract.map_or(0, |k| k.through), year)
+    let k = w.coaches[c].contract;
+    (why, k.map_or(0, |k| k.through), year, (pay, k.map_or(0.0, |k| k.salary)))
 }
 
 #[test]
@@ -144,15 +147,32 @@ fn a_deal_that_runs_out_after_a_down_year_is_the_fits_call() {
     let (mut gone, mut kept) = (0, 0);
     for s in 0..40 {
         match deal_outcome(s) {
-            (Some(why), _, _) => {
+            (Some(why), _, _, _) => {
                 assert_eq!(why, "not retained when his contract ran out", "seed {s}");
                 gone += 1;
             }
-            (None, through, year) => {
-                assert!(through > year, "seed {s}: kept with a deal through {through} in {year}");
+            (None, through, year, (before, after)) => {
+                // Kept through a down year: a year or two past the coming
+                // season, not a full new deal, at the same pay.
+                assert!(
+                    through == year + 2 || through == year + 3,
+                    "seed {s}: kept with a deal through {through} in {year}"
+                );
+                assert_eq!(before, after, "seed {s}: the pay is held");
                 kept += 1;
             }
         }
     }
     assert!(gone > 0 && kept > 0, "both ends happen: {gone} let go, {kept} renewed");
+}
+
+#[test]
+fn a_kept_coachs_new_term_follows_his_read() {
+    use crate::world::staff::kept_term;
+    // Just under the bar: two seasons added past the coming one.
+    assert_eq!(kept_term(0.12, 6), 3);
+    // Deep under it, kept anyway: one more past the coming season.
+    assert_eq!(kept_term(1.0, 6), 2);
+    // Never past the program's usual term (a junior college's two).
+    assert_eq!(kept_term(0.12, 2), 2);
 }
