@@ -192,7 +192,8 @@ Checked over main 98a7518 on 2026-12-22, before it merged. `world/infractions/as
   - A pitch to a family is an act the day you make it (`scouting::pitch`, `influence`), and the old flat odds of coming out are gone. So are C18's 40% ruling and the high school practice week's 15%: a practice week past the rules is known to the boys who were there and the family of one who got hurt, and costs two practices once ruled (`practices`).
 - **AI schools** run on the same desk with nobody's favor: a private power whose coach talks a boy into a move faces its state (`acts::hs_moved`). A ruling that sits a coach, takes the playoffs or three games is news in its state.
 - **Saves**: a file from before the lane leaves its old leads unread (`Infractions::heard`), and a pitch it already knew would come out is reported on that day.
-MEASURED
+- **On a small world**: being measured; the numbers land here before the merge.
+
 ## The world measure (lane IF9)
 
 Checked over main 616bd4c on 2026-12-21, before it merged. `crates/afm-tools/src/infractions.rs` (`years_of`, `write_rows`), `.github/workflows/infractions-check.yml`. Every size is proposed, not confirmed.
