@@ -2904,7 +2904,15 @@ fn transfer_out(p: &Person, portal: Option<f64>, told: bool) -> f64 {
 ///
 /// A cadet who will owe his service by a window (`ncaa::service_owed`)
 /// can't leave through it; the class plan counted academy juniors as
-/// transfer risks before 2026-12-21.
+/// transfer risks before 2026-12-21. A cadet in his first two years leaves
+/// by his academy's own total, the portal's road and the resignation's
+/// together (`season::academy_total`), read at every fall camp before the
+/// class's fall (`academy_gone`), not by a scholarship player's portal rate
+/// by role. Before 2026-12-22 the plan read him as a backup's 18% portal
+/// risk (a starter or redshirt as none), never counted the resignation and
+/// guessed at early draft entries no cadet can make, so about a fifth of
+/// the plebes and sophomores it read as back left at fall camp after the
+/// class was signed.
 fn gone(
     p: &Person,
     prog: &Program,
@@ -2914,8 +2922,11 @@ fn gone(
     told: bool,
 ) -> (f64, f64) {
     let d = prog.division;
+    let academy = super::ncaa::service_academy(prog);
     // The window before the fall of `sign_year` belongs to the season before.
-    let free = |sign: i32| !super::ncaa::service_owed(prog, p, sign - 1);
+    // A cadet's portal road is inside his academy's total (below).
+    let free = |sign: i32| !academy && !super::ncaa::service_owed(prog, p, sign - 1);
+    let told = told && !super::ncaa::service_owed(prog, p, sign_year - 1);
     let seasons = p.college_seasons + read.pending(p);
     // By February the entrants have left; those still here are staying.
     // (They used to keep a December read's 3% change of mind, about one
@@ -2929,9 +2940,15 @@ fn gone(
         sign_year,
         super::eligibility::seasons_allowed(sign_year, d),
         bars,
-        if settled { DraftRead::Settled } else { p.cal.declare_plan.map_or(DraftRead::Guess, DraftRead::Plan) },
+        // No cadet leaves early for the draft: only a graduate is
+        // commissioned (`Why::Service`).
+        if settled || academy {
+            DraftRead::Settled
+        } else {
+            p.cal.declare_plan.map_or(DraftRead::Guess, DraftRead::Plan)
+        },
         read.portal_ahead().filter(|_| free(sign_year)),
-        told && free(sign_year),
+        told,
     );
     let after = leaving(
         p,
@@ -2940,11 +2957,26 @@ fn gone(
         sign_year + 1,
         super::eligibility::seasons_allowed(sign_year + 1, d),
         bars,
-        DraftRead::Guess,
+        if academy { DraftRead::Settled } else { DraftRead::Guess },
         free(sign_year + 1).then_some(read.portal_era),
         false,
     );
+    let (next, after) = if academy {
+        // The fall camps from today's to the class's fall, then the next.
+        let first = if read.played == Played::Ahead { sign_year - 1 } else { sign_year };
+        let stay = 1.0 - academy_gone(p, first, sign_year);
+        let stay_after = 1.0 - academy_gone(p, sign_year + 1, sign_year + 1);
+        (1.0 - (1.0 - next) * stay, 1.0 - (1.0 - after) * stay_after)
+    } else {
+        (next, after)
+    };
     (next, 1.0 - (1.0 - next) * (1.0 - after))
+}
+
+/// A cadet's chance of leaving his academy at one of the fall camps of
+/// seasons `from` to `to` (`season::academy_total`).
+fn academy_gone(p: &Person, from: i32, to: i32) -> f64 {
+    1.0 - (from..=to).map(|s| 1.0 - super::season::academy_total(p, s)).product::<f64>()
 }
 
 /// How many to sign toward a target: this year's hole, or half the hole two
@@ -3035,7 +3067,10 @@ fn class_plan(
     let mut back = 0.0;
     // The January room: each man's play and chance of being back, and the
     // staff's read of who will enter the winter window, by position.
-    let window = read.portal_ahead().is_some() && prog.division != Division::JUCO;
+    // A service academy takes no transfers (`ncaa::takes_transfers`), so it
+    // keeps no places for the window: before 2026-12-22 it kept them for its
+    // own cadets' portal risk and passed on recruits it read below them.
+    let window = read.portal_ahead().is_some() && prog.division != Division::JUCO && super::ncaa::takes_transfers(prog);
     let mut men: Vec<Vec<(f64, f64)>> = vec![Vec::new(); POSITION_COUNT];
     let mut out = [0.0; POSITION_COUNT];
     for &i in &prog.roster {
@@ -6537,9 +6572,16 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 let home = c.state == prog.state && c.stars >= 2;
                 let services = c.stars >= 4 || home || (works_here && c.stars >= 3);
                 // An academic name or an academy reads the students it can
-                // admit wherever they live (minor bug 256).
+                // admit wherever they live (minor bug 256). An academy's
+                // admissions office sends its coaches every applicant who
+                // plays football, rated or not, as the real academies'
+                // offices refer each candidate with a file: before
+                // 2026-12-22 it read only the rated ones, so on a seed 701
+                // world some 3,900 of a class's 4,100 applicants who went to
+                // college (most unrated) went elsewhere, while the academies'
+                // classes stayed short of their plans.
                 let admits = c.gpa >= prog.admissions_bar && academic > 0.0;
-                let admitted = admits && c.stars >= 2 && key_uniform(pseed ^ 0xAD31, c.id) < academic;
+                let admitted = admits && (c.stars >= 2 || academy) && key_uniform(pseed ^ 0xAD31, c.id) < academic;
                 let sent = key_uniform(pseed, c.id)
                     < super::ground::ai::SENT_TAPE[super::ground::ai::class_of(prog.division)]
                         * c.vis
@@ -13627,7 +13669,7 @@ mod tests {
     /// rolls in February, the class after reads the season still to play.
     #[test]
     fn your_class_plan_counts_who_leaves_from_today() {
-        let mut w = crate::tests::legacy::seat("college");
+        let mut w = crate::tests::legacy::seat("scholarship");
         let mine = w.seat.and_then(|s| s.program).unwrap();
         w.add_class_aged(19);
         let year = w.year;
@@ -13722,7 +13764,7 @@ mod tests {
     /// is behind, nothing is kept.
     #[test]
     fn class_plans_keep_places_for_the_january_window() {
-        let mut w = crate::tests::legacy::seat("college");
+        let mut w = crate::tests::legacy::seat("scholarship");
         let mine = w.seat.and_then(|s| s.program).unwrap();
         w.add_class_aged(19);
         let year = w.year;
