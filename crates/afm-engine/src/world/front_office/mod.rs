@@ -21,6 +21,7 @@ pub mod market;
 pub mod nfl;
 pub mod offer_read;
 pub mod places;
+pub mod planned;
 pub mod portal;
 pub mod preview;
 pub mod quiet_cut;
@@ -251,6 +252,9 @@ pub struct FrontOffice {
     pub chain: chain::Chain,
     /// What your staff did in your name, with its reasons (sanity check J10).
     pub report: report::Report,
+    /// Your planned cuts and releases, each landing on its day (summer
+    /// start, lane SS4).
+    pub planned: Vec<planned::Plan>,
 }
 
 impl Default for FrontOffice {
@@ -268,6 +272,7 @@ impl Default for FrontOffice {
             race: Default::default(),
             chain: Default::default(),
             report: Default::default(),
+            planned: Vec::new(),
         }
     }
 }
@@ -449,6 +454,7 @@ pub(crate) fn day(w: &mut World, d: Date) {
     school::day(w, d);
     market::day(w, d);
     race::day(w, d);
+    planned::day(w, d);
 }
 
 /// Money in words: "$12.4M", "$850K".

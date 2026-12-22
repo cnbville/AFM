@@ -53,7 +53,51 @@ High school shows it too: among the top 5% at 17 by overall, a heavier boy is fa
 
 The cause is a design rule, not a size: a boy's talent at 14 sets his pounds inside his spot (`talent_size`, read at creation by `fitted_size` and in every placement and weight room through `position_weight`). Real football has a size gap between levels (draft prospects are bigger than lower-level players), and `talent_size` is how the generator gets it. Moving it to where it comes from in real life (the level he plays at, or his potential as it is each year) changes every new player's body, and the inside-a-spot draws sized on today's lens (`SPEED_FOR_SIZE` in PR 1287, `STRENGTH_FOR_SIZE` in PR 1263, `SIZE_FIT`) would be sized again on it. So it needs Cain's yes first; the proposal is in the thread reply. Proposed, not confirmed.
 
+## Built (2026-12-22, Cain "go ahead" on both)
+
+1. **Talent at 14 stops setting a boy's weight inside his position.** The frame he is drawn with sets it, whatever his talent (`athlete.rs`, `create`, `fitted_frame`). A typical 14-year-old is short of a draft prospect's weight by 14% (tackles, guards, centers and defensive tackles 21%, `boy_share`), and his programs put that on.
+2. **The weight room aims at his potential as it stands each year** (`program_weight`, `development::weight_room_room`): the whole of his frame's weight from potential 69, down to a boy's share at 45, half the gap a year in high school and a third after. So lower levels stay smaller, and among drafted men the better prospect isn't the heavier one.
+
+A man who changes position keeps what his programs put on him. Kickers and punters are on the weight room too. A world saved before takes the old talent pounds out of each frame when it loads; what each man weighs that day stays.
+
+What a high school boy weighs was checked on real rosters for the first time (`data/real-world/hs_weights.json`: 98 varsity teams from MaxPreps and the ESPN 300, 2023-2026).
+
+The sizes inside a position were set again on the new rule, on drafted men: `SPEED_FOR_SIZE`, `STRENGTH_FOR_SIZE`, `FEET_FOR_SIZE`, `BEND_FOR_SIZE`, `SIZE_FIT` and the linemen's heavy side (`heavy_side`). They are per 10 lb he plays at now, so they come out much closer to the slopes they give (linebackers' speed for size −9.0 before, −2.0 now). All proposed, not confirmed.
+
+Drafted men, 32 classes of 250,000 on today's main with the fix (before: 16 classes on main 2c348d0). Log of the pick a 10 lb (minus means heavier men go earlier; a class's noise is about ±0.05 a spot), the raw forty in seconds a 10 lb, and the mean weight:
+
+| Spot | Pick a 10 lb: before | now | real | Forty: before | now | real | Weight: now | real |
+|---|---|---|---|---|---|---|---|---|
+| QB | −0.22 | +0.04 | −0.22 (±0.22) | 0.044 | 0.047 | 0.041 | 223 | 223 |
+| RB | −0.12 | +0.03 | −0.07 | 0.031 | 0.031 | 0.031 | 218 | 218 |
+| WR | −0.26 | +0.01 | −0.07 | 0.019 | 0.018 | 0.018 | 200 | 201 |
+| TE | −0.18 | −0.01 | −0.02 | 0.045 | 0.064 | 0.073 | 252 | 253 |
+| OT | −0.21 | +0.02 | −0.04 | 0.048 | 0.056 | 0.047 | 318 | 316 |
+| IOL | −0.16 | +0.00 | −0.05 | 0.056 | 0.043 | 0.048 | 313 | 311 |
+| EDGE | −0.18 | +0.01 | −0.08 | 0.051 | 0.053 | 0.057 | 261 | 264 |
+| DT | −0.20 | −0.03 | −0.01 | 0.045 | 0.069 | 0.066 | 307 | 308 |
+| LB | −0.23 | +0.05 | −0.06 | 0.034 | 0.052 | 0.048 | 238 | 238 |
+| CB | −0.32 | +0.01 | 0.00 | 0.017 | 0.029 | 0.018 | 194 | 194 |
+| S | −0.17 | +0.01 | −0.05 | 0.006 | 0.015 | 0.005 | 207 | 207 |
+
+The bench, 3-cone and shuttle a 10 lb sit near real too (the numbers are on each constant in `athlete.rs`); the 3-cone is still a little steep at safety (0.047 s, real 0.026) and linebacker (0.054, real 0.037). High school seniors' weights by where they sign (Division III and below, FCS, FBS, the top 300): receivers 174, 177, 181, 185 lb (ESPN 300 186); linebackers 203, 206, 211, 217 (220); corners 168, 171, 174, 179 (177); tackles 269, 275, 284, 296 (295); defensive tackles 258, 264, 273, 289 (296). 0.37% of college men are listed at 350 lb or more (real 0.41%, 0.10% before).
+
 ## Not traced
 
-- Height: `talent_size` adds inches with talent the same way (+0.6 in at talent 78 and up, −2.8 in at 45), so a taller drafted man may also be picked earlier than real. Not measured.
+- Height still reads talent at 14 (`talent_inches`: +0.6 in at talent 78 and up, −2.5 in at 45). Measured 2026-12-22, not changed (it wasn't part of the yes): taller drafted men go earlier than real men do at tackle, guard and center, safety, corner, tight end and defensive tackle, the same before and after this lane. Log of the pick an inch (real with its 95% band, nflverse combine 2005-2025):
+
+| Spot | Pick an inch: before | now | real |
+|---|---|---|---|
+| QB | −0.12 | −0.14 | −0.06 (±0.14) |
+| RB | −0.04 | −0.03 | −0.06 (±0.05) |
+| WR | −0.06 | −0.04 | −0.05 (±0.03) |
+| TE | −0.07 | −0.13 | −0.06 (±0.06) |
+| OT | −0.17 | −0.18 | −0.01 (±0.11) |
+| IOL | −0.16 | −0.17 | −0.02 (±0.06) |
+| EDGE | −0.20 | −0.15 | −0.16 (±0.08) |
+| DT | −0.18 | −0.12 | −0.06 (±0.06) |
+| LB | −0.13 | −0.08 | −0.03 (±0.06) |
+| CB | −0.07 | −0.12 | −0.05 (±0.04) |
+| S | −0.16 | −0.14 | −0.01 (±0.06) |
+
 - The ab_check as-recruited lens reads boys at 14 at the same overall, where talent sits past 78 and weight is frame only, so it reads the frame's speed for size per pound carried (−18 to −25 at linebacker), not what a drafted man carries.

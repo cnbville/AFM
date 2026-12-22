@@ -21,6 +21,7 @@ use afm_engine::world::folk::rules::RuleKind;
 use afm_engine::world::folk::scene::{Kind, Scene, Who};
 use afm_engine::world::folk::talks::{self, Line, PromiseTo, Subject};
 use afm_engine::world::folk::{self as folk, Team, boss, facts, juniors, network, staffing, ties};
+use afm_engine::world::front_office::planned;
 use afm_engine::world::stay_seen::{self, Seer};
 use serde_json::{Value, json};
 
@@ -1410,6 +1411,7 @@ fn staff(w: &World) -> Value {
                 "trust": w.folk.mine.trust_of(folk::coach_key(c)).map(trust_words),
                 "leave": folk::life::on_leave(w, c),
                 "family": folk::life::family_words(w, c),
+                "planned": planned::of(w, planned::Who::Coach(c)).map(|p| crate::lane_planned::row(w, p)),
                 "climber": co.personality.ambition >= 14.0,
             })
         })
@@ -1436,6 +1438,7 @@ fn staff(w: &World) -> Value {
                 // A graduate assistant's two years (C36).
                 "ends": (j.post == afm_engine::world::coach::Post::GradAssistant).then_some(j.since + 1),
                 "salary": staffing::junior_salary(w, c).map(money),
+                "planned": planned::of(w, planned::Who::Coach(c)).map(|p| crate::lane_planned::row(w, p)),
                 "trust": w.folk.mine.trust_of(folk::coach_key(c)).map(trust_words),
                 "potential": afm_engine::world::folk::coach_look::potential_in(
                     w,
@@ -1480,6 +1483,12 @@ fn staff(w: &World) -> Value {
     })
 }
 
+/// Letting him go on a day of its own (summer start, lane SS4).
+fn plan_move(w: &World, c: usize) -> Option<Value> {
+    let t = crate::lane_planned::line(w, planned::Who::Coach(c))?;
+    Some(json!({ "k": "plan_release", "t": t, "coach": c }))
+}
+
 /// The moves that fit a coach for your seat (minor bug 62): a raise or
 /// letting him go for one of your assistants; an interview or the job for
 /// a coach outside your staff at one of your openings (the offer is
@@ -1490,10 +1499,12 @@ pub(crate) fn coach_moves(w: &World, c: usize) -> Vec<Value> {
         return Vec::new();
     }
     if let Some((_, r)) = facts::assistants(w, team).into_iter().find(|x| x.0 == c) {
-        return vec![
+        let mut out = vec![
             json!({ "k": "raise", "t": "Give him a raise", "coach": c, "role": role_key(r) }),
             json!({ "k": "fire", "t": "Let him go", "coach": c }),
         ];
+        out.extend(plan_move(w, c));
+        return out;
     }
     let Some(co) = w.coaches.get(c) else { return Vec::new() };
     if co.retired || co.age > 70 || co.show_cause.is_some_and(|y| y >= w.year) {
@@ -1505,6 +1516,7 @@ pub(crate) fn coach_moves(w: &World, c: usize) -> Vec<Value> {
     if staffing::my_junior(w, c) {
         out.push(json!({ "k": "raise", "t": "Give him a raise", "coach": c, "junior": true }));
         out.push(json!({ "k": "fire", "t": "Let him go", "coach": c, "junior": true }));
+        out.extend(plan_move(w, c));
     } else {
         // An open junior post he could take.
         for (p, _, open) in juniors::posts(w) {

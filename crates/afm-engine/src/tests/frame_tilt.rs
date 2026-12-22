@@ -7,21 +7,23 @@
 //! What his slower feet cost his overall is made up on what a heavier man
 //! wins with (the make-up lane, 2026-12-21).
 
-use crate::athlete::create;
+use crate::athlete::{create, playing_weight};
 use crate::attributes::Attr;
 use crate::positions::{Position, overall_for};
 use crate::rng::Rng;
 
-/// Points of `a` per 10 lb of body weight, and per inch of height, at the
+/// Points of `a` per 10 lb of the weight his frame plays at, and per inch of height, at the
 /// same overall among a spot's new boys' ceilings.
 fn slopes(pos: Position, attrs: &[Attr]) -> Vec<(Attr, f64, f64)> {
     let mut rng = Rng::new("frame-tilt");
     let (mut w, mut h, mut o, mut cs) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-    while w.len() < 3_000 {
+    // The weight his frame plays at runs narrower than the frame, so a
+    // point a 10 lb takes this many boys to read.
+    while w.len() < 9_000 {
         let talent = 72.0 + 8.0 * rng.normal(0.0, 1.0);
         let (c, body, natural, _) = create(&mut rng, talent);
         if natural == pos {
-            w.push(body.weight / 10.0);
+            w.push(playing_weight(body.frame_weight, pos) / 10.0);
             h.push(body.height);
             o.push(overall_for(pos, &c));
             cs.push(c);

@@ -17,7 +17,7 @@
 //! `centers14` print how far the drawn numbers sit from the middle.
 
 extern crate afm_tools;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::time::Instant;
 
 use afm_engine::attributes::Attr;
@@ -136,14 +136,14 @@ struct L {
     rb_runs: f64,
 }
 
-fn collect(teams: &[GameTeam], results: &[GameResult]) -> (HashMap<u32, P>, L) {
+fn collect(teams: &[GameTeam], results: &[GameResult]) -> (BTreeMap<u32, P>, L) {
     let mut pos: HashMap<u32, Position> = HashMap::new();
     for t in teams {
         for p in &t.players {
             pos.insert(p.id, p.position);
         }
     }
-    let mut ps: HashMap<u32, P> = HashMap::new();
+    let mut ps: BTreeMap<u32, P> = BTreeMap::new();
     let mut l = L::default();
     for r in results {
         l.team_games += 2.0;
@@ -180,7 +180,7 @@ fn collect(teams: &[GameTeam], results: &[GameResult]) -> (HashMap<u32, P>, L) {
     (ps, l)
 }
 
-fn one_play(r: &PlayRecord, pos: &HashMap<u32, Position>, ps: &mut HashMap<u32, P>, l: &mut L) {
+fn one_play(r: &PlayRecord, pos: &HashMap<u32, Position>, ps: &mut BTreeMap<u32, P>, l: &mut L) {
     for &(k, _, id, _, _) in &r.penalties {
         if k == FoulKind::Offside {
             l.offside += 1.0;
@@ -334,7 +334,7 @@ fn set_tend(t: Tend, v: f64) -> impl Fn(&mut GamePlayer) + Sync {
 
 struct Arm {
     l: L,
-    ps: HashMap<u32, P>,
+    ps: BTreeMap<u32, P>,
     secs: f64,
 }
 
@@ -551,7 +551,7 @@ fn main() {
                     .collect();
                 let mut l = L::default();
                 let pos: HashMap<u32, Position> = HashMap::new();
-                let mut scratch = HashMap::new();
+                let mut scratch = BTreeMap::new();
                 for (g, r) in res.iter().enumerate().filter(|(g, _)| {
                     let (h, a) = pair(*g);
                     h == ti || a == ti

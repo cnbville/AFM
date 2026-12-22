@@ -111,27 +111,10 @@ pub fn last_day(w: &World) -> Date {
     crate::calendar::anchors::january_window(w.dates.season).0.add(-BEFORE_WINDOW)
 }
 
-/// Whether program `j`'s season is over as of the morning of `d`: no game
-/// on or after it, the schedule this season's, and no postseason place
-/// still to come (the bowls and playoffs are set on selection day; a team
-/// under six wins can't be picked; proposed, not confirmed).
+/// Whether program `j`'s season is over as of the morning of `d`
+/// (`planned::season_over`, one read for every planned move).
 fn season_over(w: &World, j: usize, d: Date) -> bool {
-    if w.college_year() != Some(w.dates.season) {
-        return false;
-    }
-    let games = w.college_fixtures(Some(j));
-    if games.is_empty() || games.iter().any(|f| !f.cancelled && f.date >= d) {
-        return false;
-    }
-    if d > w.dates.title_game || d > w.dates.selection_day {
-        return true;
-    }
-    let wins = games
-        .iter()
-        .filter_map(|f| f.score.map(|s| if f.home == j { s[0] > s[1] } else { s[1] > s[0] }))
-        .filter(|&won| won)
-        .count();
-    wins < 6
+    super::planned::season_over(w, crate::world::folk::Team::College(j), d)
 }
 
 /// Whether he is told on day `d` (item 3).
@@ -343,7 +326,7 @@ fn teller_words(w: &World, i: usize, myself: bool) -> String {
 }
 
 /// "His position coach, Joe Smith," or "Your staff".
-fn coach_words(w: &World, i: usize) -> String {
+pub(super) fn coach_words(w: &World, i: usize) -> String {
     match crate::world::folk::talks::position_coach_now(w, i) {
         Some(c) => format!("His position coach, {},", w.coaches[c].name),
         None => "Your staff".into(),
