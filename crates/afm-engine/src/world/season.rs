@@ -965,7 +965,19 @@ pub(crate) fn project_notes(w: &mut World, news: Vec<(u32, crate::progression::N
 /// team, 48.5 sophomores, 39 juniors and 37.5 seniors, so about 28% of a
 /// class gone after its first year, 20% after its second and few later,
 /// every reason in. Sizes proposed, not confirmed.
-pub(crate) fn academy_leave(p: &super::Person, season: i32) -> f64 {
+///
+/// That total is one decision with two roads. The portal is the road for a
+/// cadet who wants to play on elsewhere, and its windows drew him this
+/// cycle at `lean x era` (`recruiting::portal_open`, the lean as it stood
+/// when the cycle closed, `cycle_lean`, at the cycle's `era`); a cadet
+/// still here at fall camp is one those draws passed over. So the chance
+/// here is what is left of his total once the portal had its share,
+/// `(total - portal) / (1 - portal)`, and his leaving counts once
+/// (before 2026-12-21 the portal drew on top of a total that already held
+/// every reason to go). A coaching change or a buried backup's lean moves
+/// how he goes more than whether; only a portal draw past his whole total
+/// leaves nothing here.
+pub(crate) fn academy_leave(p: &super::Person, season: i32, cycle_lean: f64, era: f64) -> f64 {
     // At this fall camp he starts his year `season - class_of + 1`; this
     // camp, before his third year's classes, is the last day he may go
     // owing nothing (`ncaa::service_owed`).
@@ -974,12 +986,18 @@ pub(crate) fn academy_leave(p: &super::Person, season: i32) -> f64 {
         y if y == super::ncaa::FREE_YEARS => ACADEMY_LEAVE[1],
         _ => return 0.0,
     };
-    base * crate::rng::clamp(1.6 - 2.0 * super::recruiting::service_call(p), 0.2, 1.6)
+    let total = base * super::ncaa::leave_weight(p);
+    let portal = (cycle_lean.max(0.0) * era).min(1.0);
+    if portal >= total { 0.0 } else { (total - portal) / (1.0 - portal) }
 }
 
-/// [`academy_leave`] at a call to serve of 0.3, after the first year and
-/// after the second.
-const ACADEMY_LEAVE: [f64; 2] = [0.3, 0.18];
+/// [`academy_leave`]'s total for the typical cadet (`ncaa::leave_weight`
+/// 1), after the first year and after the second: the real rosters' 28%
+/// and 20%. Until 2026-12-21 they were 0.3 and 0.18 at a call to serve of
+/// 0.3, but only boys who apply become cadets and the typical cadet's call
+/// is about 0.54, so a class lost about a quarter less than real once the
+/// portal no longer made up the rest.
+const ACADEMY_LEAVE: [f64; 2] = [0.28, 0.20];
 
 pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
     // Each college player gets this season's row in `college_staff` below:
@@ -1112,11 +1130,20 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
             .map(|i| if role_of[i].is_some() { super::folk::bonds::coachability_lift(world, i) } else { 0.0 })
             .collect()
     };
+    // The era of the portal cycle that closes at this fall camp, the one a
+    // cadet's portal draws ran at (`academy_leave`).
+    let academy_era = {
+        let label = year as i32 - 1;
+        super::recruiting::era_factor(label, w.changes.rules(label).transfer)
+    };
     let (people, schools, programs, coaches) = (&mut w.people, &w.high_schools, &w.programs, &w.coaches);
     let capital = &w.capital;
     people.par_iter_mut().zip(role_of.par_iter()).enumerate().for_each(|(i, (p, role))| {
         let Some(role) = *role else { return };
         p.incident = false;
+        // The cycle's lean, kept for a cadet's decision below (`academy_leave`)
+        // before the new season clears it.
+        let cycle_lean = p.cal.lean;
         p.cal.season_reset();
         // A college part left blank by a write of nothing goes (memory diet).
         p.later.tidy();
@@ -1447,7 +1474,7 @@ pub(crate) fn develop(w: &mut World, roles: &[(usize, PlayingTime)]) {
             && let Some(j) = p.college
             && super::ncaa::service_academy(&programs[j])
         {
-            let chance = academy_leave(p, year as i32);
+            let chance = academy_leave(p, year as i32, cycle_lean, academy_era);
             if chance > 0.0 && p.rng.chance(chance) {
                 let age = p.player.age - 1;
                 p.note(format!("Left {} at {age}, before his service obligation.", programs[j].real_name));
