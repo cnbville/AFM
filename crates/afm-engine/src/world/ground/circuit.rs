@@ -164,7 +164,9 @@ pub(crate) fn sheet(w: &mut World, prog: usize, who: Who, kids: &[usize], d: Dat
     raw.sort_by_key(|x| std::cmp::Reverse(x.1.claim));
     raw.truncate(if trusted { RAW } else { 0 });
     let pushed: Vec<(usize, Said)> = film.into_iter().chain(raw).collect();
-    let mut body = vec![opener(w, you, who, list.len(), salt ^ d.0 as u64)];
+    // While Ground is locked your coordinator reads his sheet (lane SS3).
+    let (man, locked) = standing::taker(w, prog, you, d);
+    let mut body = if locked { Vec::new() } else { vec![opener(w, you, who, list.len(), salt ^ d.0 as u64)] };
     for (i, s) in &pushed {
         let i = *i;
         let id = w.people[i].player.id;
@@ -200,7 +202,7 @@ pub(crate) fn sheet(w: &mut World, prog: usize, who: Who, kids: &[usize], d: Dat
             // The truth is a read of his character (GR19).
             let v = w.scouting.dept.looks.entry(id).or_default();
             if !v.iter().any(|l| l.kind == Kind::Call && l.date == d) {
-                v.push(SeatLook { who: readers::COACH + you as u32, kind: Kind::Call, date: d });
+                v.push(SeatLook { who: readers::COACH + man as u32, kind: Kind::Call, date: d });
             }
         }
         body.push(said);
@@ -217,6 +219,16 @@ pub(crate) fn sheet(w: &mut World, prog: usize, who: Who, kids: &[usize], d: Dat
     let flags = staff_read(w, prog, who, &rest, d);
     out.flagged = flags.iter().map(|f| f.kid).collect();
     if out.pushed.is_empty() && out.flagged.is_empty() {
+        return out;
+    }
+    if locked {
+        if !out.pushed.is_empty() {
+            let what = format!("{} ({}) sent his sheet and pushed", people::name(w, who), people::role(w, who));
+            standing::took(w, prog, d, what, None, &out.pushed, " and the staff has the tape");
+        }
+        if !flags.is_empty() {
+            memo(w, prog, who, list.len(), &flags, d);
+        }
         return out;
     }
     let others = list.len() - out.pushed.len();
@@ -371,13 +383,18 @@ fn memo(w: &mut World, prog: usize, who: Who, names: usize, flags: &[Flag], d: D
         };
         leads::add(w, lead);
     }
+    let ids: Vec<u32> = flags.iter().map(|f| f.kid).collect();
+    if super::staff_only(w, d) {
+        let what = format!("{name}, {job}, watched {teller}'s whole sheet and flagged");
+        standing::took(w, prog, d, what, None, &ids, " and the full tape is in the file");
+        return;
+    }
     body.push("Their full tape is in their files now, and they're on your leads.".into());
     let subject = if n == 1 {
         format!("Off {teller}'s sheet: a kid worth a look")
     } else {
         format!("Off {teller}'s sheet: {n} kids worth a look")
     };
-    let ids = flags.iter().map(|f| f.kid).collect();
     standing::post_memo_about(w, who, d, subject, body, ids);
 }
 
