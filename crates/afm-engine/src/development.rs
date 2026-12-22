@@ -517,25 +517,35 @@ impl GrowthCtx {
 }
 
 /// The weight the weight room pulls a grown frame toward (update 3, A4,
-/// A14): 60% of the way from his frame to his position's weight for his
-/// talent (`athlete::placed_weight`, the same share a move to a new
-/// position takes), never past the position's combine weight. Until the
-/// physical study (item 15, 2026-11-16) it took every frame under the
-/// position's weight all the way there, so the light half of a position
-/// vanished by the draft: drafted receivers ran 7.6 lb heavy and corners
-/// 3.5 (proposed, not confirmed).
-pub fn weight_room_room(position: crate::positions::Position, talent: f64, frame: f64) -> f64 {
-    let target = crate::athlete::position_weight_for(talent, position).min(crate::body::combine_size(position).2);
-    target.min(crate::athlete::placed_weight(frame, target))
+/// A14): what his frame plays at in his spot, 60% of the way from his frame
+/// to the position's combine weight (`athlete::playing_weight`, the same
+/// share a move to a new position takes), at the level of his `potential`
+/// as it stands (`athlete::program_weight`): a boy who turns out better
+/// than he looked is fed up, one who doesn't stays at his level's size.
+/// Until 2026-12-22 it read his talent at 14. Proposed, not confirmed.
+pub fn weight_room_room(position: crate::positions::Position, potential: f64, frame: f64) -> f64 {
+    crate::athlete::program_weight(position, potential, frame)
+}
+
+/// A frame read back from a man's grown weight today, for a projection
+/// that doesn't know it (projected test numbers): his spot's program has
+/// worked him since 15, from a typical boy's weight toward the level of
+/// `potential`.
+pub fn frame_from(position: crate::positions::Position, potential: f64, age: f64, adult: f64) -> f64 {
+    let hs = clamp(age - 14.0, 0.0, 4.0);
+    let past = clamp(age - 18.0, 0.0, 8.0);
+    let left =
+        (1.0 - weight_room_pace(true, 10.0, 0.0)).powf(hs) * (1.0 - weight_room_pace(false, 10.0, 0.0)).powf(past);
+    crate::athlete::frame_behind(position, potential, left, adult)
 }
 
 /// The share of the way to `weight_room_room` a year closes: a third in
-/// college and the pros, an eighth in high school, faster with his work
+/// college and the pros and half in high school, where the best boys are
+/// near their college weight by their senior year (ESPN 300, class of 2026:
+/// tackles 294 lb, linebackers 221, corners 177), faster with his work
 /// ethic and a strength staff (proposed, not confirmed).
 pub fn weight_room_pace(hs: bool, work_ethic: f64, physical: f64) -> f64 {
-    (if hs { 0.12 } else { 0.33 })
-        * clamp(0.7 + 0.03 * work_ethic, 0.7, 1.3)
-        * (1.0 + 0.15 * clamp(physical, -1.0, 1.0))
+    (if hs { 0.5 } else { 0.33 }) * clamp(0.7 + 0.03 * work_ethic, 0.7, 1.3) * (1.0 + 0.15 * clamp(physical, -1.0, 1.0))
 }
 
 /// Whether an attribute is past its decline onset this year, by the
@@ -1685,15 +1695,15 @@ pub fn develop_season(player: &mut Player, ctx: &SeasonContext, rng: &mut Rng) -
     }
 
     // --- The weight room (update 3, A4, A14) -------------------------------------
-    // Every player's strength program pulls him toward his position's weight,
-    // not only a player who changes position: up to about 30 lb past where
-    // his frame put him, never past the position's weight, and only up, so a
-    // naturally big receiver keeps his size. A strength staff, his work ethic
-    // and college or pro programs move him faster (proposed, not confirmed: a
-    // third of the way a year in college and the pros, an eighth in high
-    // school, from 15 to 25).
-    if (15.0..=25.0).contains(&age) && !position.is_specialist() {
-        let room = weight_room_room(position, player.original_potential, player.body.frame_weight);
+    // Every player's strength program pulls him toward the weight his frame
+    // plays at in his spot, at the level his potential is at this year
+    // (`weight_room_room`), not only a player who changes position, and only
+    // up, so a naturally big receiver keeps his size. A strength staff and
+    // his work ethic move him faster (proposed, not confirmed: a third of
+    // the way a year in college and the pros, half in high school, from 15
+    // to 25). A long snapper is at his weight already.
+    if (15.0..=25.0).contains(&age) && position != Position::LS {
+        let room = weight_room_room(position, player.potential(), player.body.frame_weight);
         // The dietitians move the plan faster (support departments, Q4).
         let pace =
             weight_room_pace(hs, personality.work_ethic, ctx.physical) * crate::world::departments::diet_pace(ctx.diet);

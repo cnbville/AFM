@@ -1,0 +1,235 @@
+{
+ "source": "MaxPreps 2026 varsity football rosters (www.maxpreps.com) and the ESPN 300 (www.espn.com), read 2026-12-22",
+ "note": "Listed weights in pounds, as schools and ESPN write them. A roster's first position counts; OL is a lineman listed with no spot. Spots as each source writes them for the ESPN 300.",
+ "teams_sampled": 110,
+ "teams_with_weights": 98,
+ "varsity": {
+  "QB": {
+   "juniors": {
+    "n": 48,
+    "mean": 171.6,
+    "sd": 20.2
+   },
+   "seniors": {
+    "n": 43,
+    "mean": 173.1,
+    "sd": 20.0
+   }
+  },
+  "RB": {
+   "juniors": {
+    "n": 87,
+    "mean": 174.0,
+    "sd": 23.9
+   },
+   "seniors": {
+    "n": 83,
+    "mean": 176.5,
+    "sd": 19.0
+   }
+  },
+  "WR": {
+   "juniors": {
+    "n": 164,
+    "mean": 156.8,
+    "sd": 17.5
+   },
+   "seniors": {
+    "n": 144,
+    "mean": 164.6,
+    "sd": 20.0
+   }
+  },
+  "TE": {
+   "juniors": {
+    "n": 33,
+    "mean": 196.0,
+    "sd": 24.5
+   },
+   "seniors": {
+    "n": 46,
+    "mean": 195.5,
+    "sd": 27.7
+   }
+  },
+  "OT": {
+   "juniors": {
+    "n": 30,
+    "mean": 234.8,
+    "sd": 35.8
+   },
+   "seniors": {
+    "n": 21,
+    "mean": 227.9,
+    "sd": 21.0
+   }
+  },
+  "IOL": {
+   "juniors": {
+    "n": 54,
+    "mean": 207.9,
+    "sd": 29.5
+   },
+   "seniors": {
+    "n": 66,
+    "mean": 228.7,
+    "sd": 35.2
+   }
+  },
+  "OL": {
+   "juniors": {
+    "n": 57,
+    "mean": 233.6,
+    "sd": 48.6
+   },
+   "seniors": {
+    "n": 59,
+    "mean": 236.9,
+    "sd": 40.3
+   }
+  },
+  "EDGE": {
+   "juniors": {
+    "n": 22,
+    "mean": 198.4,
+    "sd": 25.7
+   },
+   "seniors": {
+    "n": 41,
+    "mean": 208.8,
+    "sd": 17.0
+   }
+  },
+  "DT": {
+   "juniors": {
+    "n": 25,
+    "mean": 218.1,
+    "sd": 26.9
+   },
+   "seniors": {
+    "n": 28,
+    "mean": 228.7,
+    "sd": 36.4
+   }
+  },
+  "LB": {
+   "juniors": {
+    "n": 67,
+    "mean": 182.7,
+    "sd": 18.7
+   },
+   "seniors": {
+    "n": 84,
+    "mean": 194.1,
+    "sd": 19.2
+   }
+  },
+  "CB": {
+   "juniors": {
+    "n": 38,
+    "mean": 158.2,
+    "sd": 18.3
+   },
+   "seniors": {
+    "n": 39,
+    "mean": 161,
+    "sd": 12.4
+   }
+  },
+  "S": {
+   "juniors": {
+    "n": 29,
+    "mean": 160.7,
+    "sd": 15.1
+   },
+   "seniors": {
+    "n": 37,
+    "mean": 162.2,
+    "sd": 14.5
+   }
+  }
+ },
+ "espn_300_classes": [
+  2023,
+  2024,
+  2025,
+  2026
+ ],
+ "espn_300": {
+  "ATH": {
+   "n": 14,
+   "mean": 181.4,
+   "sd": 13.9
+  },
+  "CB": {
+   "n": 31,
+   "mean": 176.6,
+   "sd": 7.3
+  },
+  "DE": {
+   "n": 33,
+   "mean": 237.4,
+   "sd": 14.7
+  },
+  "DT": {
+   "n": 23,
+   "mean": 295.7,
+   "sd": 24.8
+  },
+  "ILB": {
+   "n": 6,
+   "mean": 222.5,
+   "sd": 11.1
+  },
+  "OG": {
+   "n": 13,
+   "mean": 313.8,
+   "sd": 21.3
+  },
+  "OLB": {
+   "n": 20,
+   "mean": 219.8,
+   "sd": 11.5
+  },
+  "OT": {
+   "n": 30,
+   "mean": 294.5,
+   "sd": 24.0
+  },
+  "QB-DT": {
+   "n": 9,
+   "mean": 193.9,
+   "sd": 12.4
+  },
+  "QB-PP": {
+   "n": 18,
+   "mean": 206.9,
+   "sd": 13.0
+  },
+  "RB": {
+   "n": 19,
+   "mean": 197.9,
+   "sd": 9.6
+  },
+  "S": {
+   "n": 23,
+   "mean": 191.1,
+   "sd": 10.7
+  },
+  "TE-H": {
+   "n": 9,
+   "mean": 222.2,
+   "sd": 10.3
+  },
+  "TE-Y": {
+   "n": 5,
+   "mean": 243,
+   "sd": 6.0
+  },
+  "WR": {
+   "n": 46,
+   "mean": 185.9,
+   "sd": 10.7
+  }
+ }
+}
