@@ -317,7 +317,7 @@ fn staff(p: Party) -> bool {
 // --- Words ------------------------------------------------------------------------------
 
 /// Someone in an act, in a few words.
-fn party_words(w: &World, p: Party) -> String {
+pub(super) fn party_words(w: &World, p: Party) -> String {
     match p {
         Party::You => "You".into(),
         Party::Coach(c) => w.coaches.get(c).map_or_else(|| "A coach".into(), |x| x.name.clone()),
@@ -349,6 +349,11 @@ fn party_words(w: &World, p: Party) -> String {
 /// An act in a line: who and what, by the rule's name when its own words
 /// are missing.
 pub(super) fn act_words(w: &World, a: &Act) -> String {
+    if matches!(a.at, Org::School(_))
+        && let Some(x) = super::school_seat::act_words(w, a)
+    {
+        return x;
+    }
     let r = book::rule(a.rule);
     let what =
         a.what.first().map_or_else(|| crate::text::lower(r.what).trim_end_matches('.').to_string(), |x| x.clone());

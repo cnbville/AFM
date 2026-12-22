@@ -192,7 +192,7 @@ Checked over main 98a7518 on 2026-12-22, before it merged. `world/infractions/as
   - A pitch to a family is an act the day you make it (`scouting::pitch`, `influence`), and the old flat odds of coming out are gone. So are C18's 40% ruling and the high school practice week's 15%: a practice week past the rules is known to the boys who were there and the family of one who got hurt, and costs two practices once ruled (`practices`).
 - **AI schools** run on the same desk with nobody's favor: a private power whose coach talks a boy into a move faces its state (`acts::hs_moved`). A ruling that sits a coach, takes the playoffs or three games is news in its state.
 - **Saves**: a file from before the lane leaves its old leads unread (`Infractions::heard`), and a pitch it already knew would come out is reported on that day.
-- **On a small world**: being measured; the numbers land here before the merge.
+- **On a small world** (`infractions_check world new 0.02 14 733`, 294 high schools, 2012-25, stand-in games; one world this size is noisy): 22 broken rules and 11 reports a year, 10 taken up in about 21 days each. 3.0 rulings a year on undue influence or a false address (real about 1.1 to 2.8 at that size) and 3.4 on an ineligible boy (real about 3.7). Two coaches and six boys sat a year, 9 games were forfeited, and four schools lost a postseason in 14 years. 14 rulings were appealed and 2 were cut. A little over half of the undue influence acts and four in ten false addresses came out. The real numbers are estimates from counts of news reports.
 
 ## The world measure (lane IF9)
 

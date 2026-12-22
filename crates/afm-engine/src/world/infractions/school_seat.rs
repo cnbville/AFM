@@ -104,6 +104,29 @@ fn hold(w: &mut World, id: u32, h: usize, until: Date) {
     crate::world::folk::rules::sit(w, id, until, why, Some(Team::High(h)));
 }
 
+/// A high school act as your principal says it, without the full stop.
+pub(crate) fn act_words(w: &World, a: &Act) -> Option<String> {
+    let who = yours::party_words(w, a.by);
+    let boy = match (a.other, a.by) {
+        (Some(p @ Party::Player(_)), _) => yours::party_words(w, p),
+        (_, Party::Family(id)) => yours::party_words(w, Party::Player(id)),
+        _ => "a boy".into(),
+    };
+    let own = a.what.first().map(|x| x.trim_end_matches('.'));
+    Some(match (a.rule, own) {
+        (R::UndueInfluence, Some(x)) => format!("{who} {}", x.replace("his family", &format!("{boy}'s family"))),
+        (R::UndueInfluence, None) => format!("{who} talked {boy} into transferring to play here"),
+        (R::ResidencyFraud, _) => format!("{boy}'s family gave an address in the district they don't live at"),
+        (R::HsIneligiblePlayer, Some(x)) => format!("{boy} played when he wasn't eligible: {x}"),
+        (R::HsIneligiblePlayer, None) => format!("{boy} played when he wasn't eligible"),
+        (R::HsPracticeDates, Some(x)) => format!("{who} ran {x}"),
+        (R::HsPracticeDates, None) => format!("{who} ran practice past the state's rules"),
+        (R::HsFalseReport, Some(x)) => format!("{who} {x}"),
+        (R::HsFalseReport, None) => format!("{who} kept a violation from the state association"),
+        _ => return None,
+    })
+}
+
 // --- A break at your school ------------------------------------------------------------------
 
 /// Your principal brings you the `n`th lead (`Verdict::Yours`): it waits a
@@ -137,7 +160,7 @@ fn open_bring(w: &mut World, s: &mut Scene) {
     let a = w.infractions.acts[k as usize].clone();
     let name = principal_name(w, Team::High(h));
     let r = book::rule(a.rule);
-    s.them(&name, format!("Coach, the athletic office brought me something. {}.", yours::act_words(w, &a)), None);
+    s.them(&name, format!("Coach, our athletic director brought me something. {}.", yours::act_words(w, &a)), None);
     s.them(
         &name,
         format!("That's {}, and the state association rules on it. What do we do?", crate::text::lower(r.name)),
@@ -394,8 +417,12 @@ fn open_ruling(w: &mut World, s: &mut Scene) {
     let c = s.a as u32;
     let Some(x) = w.infractions.cases.get(c as usize) else { return s.end() };
     let Org::School(h) = x.at else { return s.end() };
-    let ruling = x.ruling.clone();
     let me = crate::world::folk::persona::makeup::your_coach(w);
+    // It is read to you, so your own name in it is "you".
+    let ruling = match me {
+        Some(m) => x.ruling.replace(&format!("{} suspended", w.coaches[m].name), "you suspended"),
+        None => x.ruling.clone(),
+    };
     let out = x.penalties.iter().any(|p| matches!(p, Penalty::CoachOut { coach, .. } if coach_of(w, *coach) == me));
     let name = principal_name(w, Team::High(h));
     s.them(&name, format!("Coach, the association's ruling is in. {ruling}"), None);

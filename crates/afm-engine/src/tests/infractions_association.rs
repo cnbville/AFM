@@ -433,3 +433,25 @@ fn practice_past_the_state_s_rules_is_known_to_the_boys_who_were_there() {
         assert_eq!(inf::your_practice_cases(&w).filter(|c| c.ruled).count(), 1);
     }
 }
+
+/// The high school rules and acts read as words a player sees: no real
+/// school, file or label in them, and who did what to whom in a sentence.
+#[test]
+fn school_rules_and_acts_read_as_plain_words() {
+    use RuleId::{HsFalseReport, HsIneligiblePlayer, HsPracticeDates, ResidencyFraud, UndueInfluence};
+    let w = world();
+    let h = w.seat_school().expect("your school");
+    let (boy, name) = (w.people[0].player.id, w.people[0].name.clone());
+    for rule in [UndueInfluence, ResidencyFraud, HsIneligiblePlayer, HsPracticeDates, HsFalseReport] {
+        let r = crate::calendar::infractions::rule(rule);
+        for t in [r.what, r.cite, r.costs] {
+            assert!(!t.contains("2025") && !t.contains(".csv") && !t.contains("built"), "{t}");
+        }
+        let mut a = inf::Act::new(&w, rule, Org::School(h), Party::You);
+        a.other = Some(Party::Player(boy));
+        let t = seat_::act_words(&w, &a).expect("a school's rule");
+        assert!(!t.contains(": a ") && !t.ends_with('.'), "{t}");
+        assert_eq!(t.contains(&name), !matches!(rule, HsPracticeDates | HsFalseReport), "{t}");
+        assert!(!t.starts_with(char::is_lowercase), "{t}");
+    }
+}
