@@ -5,8 +5,9 @@
 //!
 //! - Each skill in play: what 10 more points would add at the job, in team
 //!   points a game, along his own rating's curve (the table's slope and bend
-//!   about the typical starter's number), and the coordinator's word for how
-//!   much the skill matters at the job (A lot, Some, Little).
+//!   about the tables' typical starter's number), and the coordinator's word for how
+//!   much the skill matters at the job (A lot, Some, Little), read at the
+//!   level's own typical starter's rating (`tab::world_anchor`).
 //! - Why: what the engine does with the skill at his position
 //!   (`lane_help::job_line`) and how often the engine read it and how often
 //!   10 more points changed something in how one of his snaps played out
@@ -379,8 +380,9 @@ fn body_of(w: &World, k: usize) -> [(&'static str, f64, f64); 3] {
     [("Height", b.height, HEIGHT_REACH), ("Weight", b.weight, WEIGHT_SHARE * b.weight), ("Arm", b.arm, ARM_REACH)]
 }
 
-/// His worth above the typical starter, input by input, from the ratings
-/// given (a missing one counts as the typical starter's) and his body.
+/// His worth above the tables' typical starter, input by input, from the
+/// ratings given (a missing one counts as the tables' typical starter's)
+/// and his body.
 fn over_typical(job: &Job, ratings: &dyn Fn(Attr) -> Option<f64>, body: Option<[(&str, f64, f64); 3]>) -> f64 {
     let mut s = 0.0;
     for a in Attr::ALL {
@@ -474,15 +476,19 @@ pub(super) fn view(
     // Over the world's own men (`tab::world_anchor`): the tables measure on
     // a rig built at the level's typical ratings, and every number and word
     // here reads over the level's own next man up, with its own typical
-    // starter for "a typical starter", as the Worth tab does.
+    // starter for "a typical starter", as the Worth tab does: his worth in
+    // each skill, and a skill nobody of yours has seen, read at that
+    // starter's own rating in it.
     let typical = job.typical();
-    let (zero, start) = tab::world_anchor(w, k, t, &role, &pick, pos);
+    let (zero, start, at) = tab::world_anchor(w, k, t, &role, &pick, pos);
+    let start_of = |a: Attr| at.iter().find(|x| x.0 == a).map(|x| x.1);
 
-    // The skills: the job's worth of 10 points at the typical starter, for
-    // the words; his own along his true rating, under the truth switch.
+    // The skills: the job's worth of 10 points at the level's own typical
+    // starter's rating, for the words; his own along his true rating, under
+    // the truth switch.
     let tens: Vec<Option<(f64, f64)>> = Attr::ALL
         .iter()
-        .map(|&a| job.input(&format!("{a:?}")).map(|i| (ten_at(i, i.starter), 10.0 * i.noise)))
+        .map(|&a| job.input(&format!("{a:?}")).map(|i| (ten_at(i, start_of(a).unwrap_or(i.starter)), 10.0 * i.noise)))
         .collect();
     let top = Attr::ALL
         .iter()
@@ -513,7 +519,8 @@ pub(super) fn view(
 
     // His whole worth: words from the read that judges his bars, the
     // number from his true ratings.
-    let by_read = typical - zero + over_typical(&job, &|a| mids.get(a.index()).copied().flatten(), None);
+    let by_read = typical - zero
+        + over_typical(&job, &|a| mids.get(a.index()).copied().flatten().or(start_of(a)), Some(body_of(w, k)));
     let true_worth =
         truth.then(|| typical - zero + over_typical(&job, &|a| Some(p.attributes.get(a)), Some(body_of(w, k))));
     let body: Vec<Value> = if truth {
@@ -552,7 +559,7 @@ pub(super) fn view(
                 let j = Job { t, level, role: role.clone(), pick: &alt };
                 let his = truth.then(|| {
                     // Each system over its own next man up, as on the Worth tab.
-                    let (z, _) = tab::world_anchor(w, k, t, &role, &alt, pos);
+                    let (z, _, _) = tab::world_anchor(w, k, t, &role, &alt, pos);
                     round2(j.typical() - z + over_typical(&j, &|a| Some(p.attributes.get(a)), Some(body_of(w, k))))
                 });
                 let label = if yours == Some(*key) { format!("{name} (yours)") } else { name.to_string() };
@@ -565,8 +572,13 @@ pub(super) fn view(
     // Compare: the second man at the first man's job, skill by skill.
     let compare = with.map(|(ok, wmids)| {
         let q = &w.people[ok].player;
-        let read_gap =
-            by_read - (typical - zero + over_typical(&job, &|a| wmids.get(a.index()).copied().flatten(), None));
+        let read_gap = by_read
+            - (typical - zero
+                + over_typical(
+                    &job,
+                    &|a| wmids.get(a.index()).copied().flatten().or(start_of(a)),
+                    Some(body_of(w, ok)),
+                ));
         let word = {
             let r = if start > 0.0 { read_gap.abs() / start } else { 0.0 };
             if r >= GAP_LOT {
