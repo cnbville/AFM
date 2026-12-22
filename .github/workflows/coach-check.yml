@@ -14,16 +14,12 @@ on:
     inputs:
       tag:
         description: "The worlds page release to read"
-        default: "world-2026-seed321-jan2026-094635f"
-      days:
-        description: "Days the played year runs"
-        default: "400"
-      games:
-        description: "Games an arm on game day (a multiple of 40)"
-        default: "2400"
+        default: "world-2026-seed421-jan2026-b745c35"
       parts:
-        description: "The parts to run (world, year, game)"
-        default: "world year game"
+        description: "The parts to run (probe, run, off)"
+        default: "probe run"
+permissions:
+  contents: write
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -38,7 +34,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - name: Compile the tool
-        run: cargo build --release --bin coach_check
+        run: cargo build --release --bin starter_moves
+        env:
+          CARGO_PROFILE_RELEASE_LTO: "off"
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
       - name: Download the world and its tallies
         env:
           GH_TOKEN: ${{ github.token }}
@@ -52,31 +51,27 @@ jobs:
             for p in "$d".tar.[0-9][0-9][0-9]; do cat "$p" && rm "$p"; done | tar -xf -
           done
           ls -la && du -sh ./* && df -h / /mnt
-      - name: The feats on the world's history
-        if: ${{ contains(inputs.parts, 'world') }}
-        run: |
-          f=$(realpath "$(ls out/*.afmworld | head -1)")
-          target/release/coach_check world "$f" 2>&1 | tee coach-world.txt
-          { echo '```'; cat coach-world.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      - name: A played year, twice
-        if: ${{ !cancelled() && contains(inputs.parts, 'year') }}
+      - name: Starters who move
         env:
-          DAYS: ${{ inputs.days }}
+          PARTS: ${{ inputs.parts }}
+          AFM_CYCLES: "2"
         run: |
           f=$(realpath "$(ls out/*.afmworld | head -1)")
-          target/release/coach_check year "$f" "days=$DAYS" 2>&1 | tee coach-year.txt
-          { echo '```'; cat coach-year.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      - name: Game day, both ways of playing
-        if: ${{ !cancelled() && contains(inputs.parts, 'game') }}
-        env:
-          GAMES: ${{ inputs.games }}
-        run: |
-          f=$(realpath "$(ls out/*.afmworld | head -1)")
-          target/release/coach_check game "$GAMES" 331 "$f" 2>&1 | tee coach-game.txt
-          { echo '```'; cat coach-game.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+          mkdir -p moves-out
+          for m in $PARTS; do
+            ( time target/release/starter_moves "$f" "$m" "moves-out/probe.csv" ) > "moves-out/$m.txt" 2>&1 &
+          done
+          wait
+          cat moves-out/*.txt
+          gzip -f moves-out/*.csv || true
+      - name: Push the read
         if: always()
-        with:
-          name: coach-check
-          path: coach-*.txt
-          retention-days: 30
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          d="moves-out/r${{ github.run_id }}"
+          mkdir -p "$d" && mv moves-out/*.* "$d"/ && echo "$TAG" > "$d/tag.txt"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f "$d" && git commit -m "Starter moves read [skip ci]"
+          for k in 1 2 3; do git pull --rebase origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME" && break; sleep 5; done
