@@ -19,7 +19,9 @@ Then each season with three or more seasons of bar before it is read by:
 - the big games: his record against teams ranked in the AP poll the week of
   the game, and the rival game (the opponent a program met last in its
   regular season most often, 2005-2025, six seasons or more);
-- legacy: a national title or two or more conference titles in his years here.
+- legacy: a national title or two or more conference titles in his years here;
+- the last chance: the season after a coach was kept through one under the
+  bar (`last_chance`).
 
 Forced out is read as in `coach_firings.py` (fired, mutual, parted ways,
 not renewed, reassigned, bought out, 15 August to 31 January).
@@ -224,6 +226,60 @@ def rate(rows):
     return {"seasons": n, "forced": k, "rate": round(k / n, 3) if n else None}
 
 
+def last_chance(rows, shipped):
+    """The season after a coach was kept through one under the bar (the
+    prove-it year): how often he went after it, and one term fitted on top
+    of the shipped fit (its sizes held) for coaches five seasons or more in
+    the job at the down year: the down year's heat times this one's, both
+    on the fit's bend. The review after the regular season, as
+    `fit_after_the_season` reads it."""
+    import math
+
+    at = {(r["team"], r["season"]): r for r in rows}
+    bend = lambda h: 1 - math.exp(-h / HEAT_SCALE)  # noqa: E731
+    pairs = []
+    for r in rows:
+        if r["tenure"] is None or r["in_season"]:
+            continue
+        p = at.get((r["team"], r["season"] - 1))
+        kept = p is not None and p["tenure"] is not None and r["tenure"] == p["tenure"] + 1 and not p["forced"]
+        z = shipped["intercept"] + sum(shipped["coefficients"][n] * v for n, v in zip(FEATURES, features(r)))
+        pairs.append((r, p if kept else None, z))
+
+    def term(r, p):
+        return bend(p["heat"]) * bend(r["heat"]) if p is not None and p["tenure"] >= 5 else 0.0
+
+    b, h = 0.0, 1.0
+    for _ in range(100):
+        g = h = 0.0
+        for r, p, z in pairs:
+            x = term(r, p)
+            q = 1 / (1 + math.exp(-(z + b * x)))
+            g += x * ((1.0 if r["forced"] else 0.0) - q)
+            h += x * x * q * (1 - q)
+        b += g / h
+
+    def cohort(keep):
+        part = [(r, p, z) for r, p, z in pairs if p is not None and keep(r, p)]
+        out = rate([r for r, _, _ in part])
+        if part:
+            out["shipped_fit"] = round(sum(1 / (1 + math.exp(-z)) for _, _, z in part) / len(part), 3)
+            out["with_the_term"] = round(sum(1 / (1 + math.exp(-(z + b * term(r, p)))) for r, p, z in part) / len(part), 3)
+        return out
+
+    return {
+        "note": "the season after a coach five seasons or more in the job was kept through one under the bar; forced out after the regular season; the term is fitted on top of fit_after_the_season with its sizes held",
+        "term": {"down_year_heat_times_this_heat": round(b, 3), "standard_error": round(1 / math.sqrt(h), 3)},
+        "kept_after_heat_0.5+_then_heat_0.12+": cohort(lambda r, p: p["tenure"] >= 5 and p["heat"] >= 0.5 and r["heat"] >= 0.12),
+        "kept_after_heat_0.5+_then_under_0.12": cohort(lambda r, p: p["tenure"] >= 5 and p["heat"] >= 0.5 and r["heat"] < 0.12),
+        "kept_after_heat_1+_then_heat_0.12+": cohort(lambda r, p: p["tenure"] >= 5 and p["heat"] >= 1.0 and r["heat"] >= 0.12),
+        "short_0.5+_covered_by_goodwill_or_titles_then_heat_0.12+": cohort(
+            lambda r, p: p["tenure"] >= 5 and p["bar"] - p["mark"] >= 0.5 and (p["bank"] > 0.1 or p["legacy"] > 0) and r["heat"] >= 0.12
+        ),
+        "three_seasons_in_kept_after_heat_0.5+_then_heat_0.12+": cohort(lambda r, p: p["tenure"] >= 3 and p["heat"] >= 0.5 and r["heat"] >= 0.12),
+    }
+
+
 def main():
     wiki, sched, out_path = sys.argv[1:4]
     rec = pb.seasons(sched)
@@ -337,6 +393,7 @@ def main():
     # Sunday, forced out at it or after.
     after = [dict(r, forced=r["forced"] and not r["in_season"]) for r in known if not r["in_season"]]
     table["fit_after_the_season"] = fit(after)
+    table["last_chance"] = last_chance(rows, table["fit_after_the_season"])
     json.dump(table, open(out_path, "w"), indent=1)
     print(json.dumps({k: v for k, v in table.items() if k != "source"}, indent=1))
 

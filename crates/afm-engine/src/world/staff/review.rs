@@ -88,6 +88,16 @@ pub const ERROR_HEAT: f64 = 2.0;
 /// a prove-it year ends from here (the old read's 0.03 of a season under,
 /// in heat; proposed, not confirmed).
 pub const UNDER_READ: f64 = 0.12;
+/// The last-chance season: a coach kept after a season under the bar is
+/// judged harder on the next one, on the heat that season left times this
+/// one's (both on the fit's bend). Fitted on top of the shipped fit, on real
+/// FBS head coaches five seasons or more in the job at the down year and
+/// kept after it, 2010-2025 (`coach_heat.json`, `last_chance`: 0.98 ± 0.6).
+/// Real: of those kept after heat of 0.5 or more, 23% were forced out after
+/// a second season under the bar (6 of 26), 0 of 15 after one at or over
+/// it; of those whose goodwill or titles here covered the down year, 8%
+/// (4 of 48). Read only in a prove-it year (the college vote of confidence).
+pub const PROVE_IT: f64 = 0.977;
 /// A new athletic director in his first three seasons who didn't hire the
 /// coach (proposed, not confirmed: the old read's 0.03 off the bar).
 pub const NEW_AD: f64 = 1.3;
@@ -125,6 +135,9 @@ pub struct Read {
     /// A new owner who didn't hire him, 0-1: he gives the coach he found no
     /// first-season grace (`pro::owners::not_his`).
     pub fresh: f64,
+    /// On a prove-it year, the heat the season he was backed after left, on
+    /// the fit's bend (1 - e^(-heat / 0.4)); 0 otherwise.
+    pub pressed: f64,
 }
 
 impl Read {
@@ -136,7 +149,8 @@ impl Read {
             3 => 1.0 / 3.0,
             _ => 0.0,
         };
-        let mut z = INTERCEPT + shift + HEAT * (1.0 - (-self.read.max(0.0) / HEAT_SCALE).exp());
+        let hot = 1.0 - (-self.read.max(0.0) / HEAT_SCALE).exp();
+        let mut z = INTERCEPT + shift + HEAT * hot + PROVE_IT * self.pressed * hot;
         z += (1.0 - self.fresh)
             * match self.season_no {
                 ..=1 => SEASON_1,

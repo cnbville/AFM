@@ -219,6 +219,17 @@ impl Book {
         let bank = before.filter(|m| m.coach == Some(coach as u32)).map_or(0.0, |m| f64::from(m.bank));
         Standing { bar, bank }
     }
+
+    /// The heat his season `year` here left (the shortfall his bank didn't
+    /// cover), if he coached it and it had a bar.
+    pub fn heat_of(&self, coach: usize, year: i32) -> Option<f64> {
+        self.seasons
+            .iter()
+            .rev()
+            .find(|m| m.year == year)
+            .filter(|m| m.coach == Some(coach as u32))
+            .and_then(|m| m.heat.map(f64::from))
+    }
 }
 
 /// A program's, club's or school's bar today and its seasons against it.

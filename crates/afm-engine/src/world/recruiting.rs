@@ -9202,7 +9202,7 @@ fn release_held(w: &mut World, market: &mut PortalMarket) {
 /// From the 2025 season the single January window takes the players who
 /// would have waited for spring (× 1.3), under the House limit's flow
 /// (1.83: FBS nearly 4,000 in January 2026, On3, reported; the world 4,132).
-fn era_factor(label: i32, rule: crate::calendar::rules::TransferRule) -> f64 {
+pub(crate) fn era_factor(label: i32, rule: crate::calendar::rules::TransferRule) -> f64 {
     use crate::calendar::rules::TransferRule;
     match rule {
         TransferRule::Permission => 0.5,

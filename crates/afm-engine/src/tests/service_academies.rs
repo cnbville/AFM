@@ -332,3 +332,31 @@ fn a_cadet_who_owes_his_service_stays_out_of_the_portal() {
     assert!(!going(&w, pool[1]), "a third-year owes his service");
     assert!(!going(&w, pool[2]), "so does a fourth-year");
 }
+
+/// A cadet's leaving in his first two years is one decision with two roads
+/// (`season::academy_leave`): what the portal's windows drew him at this
+/// cycle comes out of the academy's total, so the two together give the
+/// total once. Before 2026-12-21 the portal drew on top of a total sized on
+/// real rosters with every reason to go already in it.
+#[test]
+fn a_cadets_portal_draw_comes_out_of_the_academys_leaving() {
+    use crate::world::season::academy_leave;
+    let mut w = empty();
+    let army = find(&w, "Army");
+    let i = cadet(&mut w, army);
+    let year = w.year;
+    w.people[i].class_of = year - 1;
+    let p = &w.people[i];
+    let total = academy_leave(p, year, 0.0, 2.35);
+    assert!(total > 0.0 && total < 1.0, "a plebe year's total {total}");
+    for lean in [0.01, 0.03, 0.06] {
+        let portal = lean * 2.35;
+        let here = academy_leave(p, year, lean, 2.35);
+        let both = 1.0 - (1.0 - portal) * (1.0 - here);
+        assert!((both - total).abs() < 1e-9, "lean {lean}: the portal and fall camp give {both}, the total {total}");
+    }
+    assert_eq!(academy_leave(p, year, 1.0, 2.35), 0.0, "a portal draw past his total leaves nothing at camp");
+    // His third fall camp is his last free day; after it he owes his service.
+    w.people[i].class_of = year - 3;
+    assert_eq!(academy_leave(&w.people[i], year, 0.0, 2.35), 0.0);
+}

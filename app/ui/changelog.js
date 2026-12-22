@@ -17,6 +17,26 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1146", date: "22 Dec", title: "Read worth over the world's own men on both player tabs",
+    notes: [
+      "A player's worth now reads the same on the Attributes and Worth tabs, measured against the real starters and backups in your world.",
+      "The Attributes tab's worth is now over your level's own next man up, as the Worth tab is.",
+      "\"A typical starter\" in the worth words means a typical starter in your world, not a test team.",
+      "Each system in the Attributes tab's worth menu reads over that system's own next man up.",
+    ],
+  },
+  {
+    v: "0.2.1145", date: "22 Dec", title: "Read a defender's closing speed as a typical starter's in the passer's window and 4 more",
+    notes: [
+      "When you tell a player how you see his future, he now hears it as your plan, not a promise you'll be held to.",
+      "\"I see you as a starter next year if you progress\" is a plan he expects, not a promise on his file.",
+      "Words like \"considering\", \"the plan is\" or \"hopefully\" keep a line a plan.",
+      "Say it as settled (\"you'll start\") or give your word, and it's still a promise.",
+      "The whole plan stays with him for the rest of the talk.",
+      "A coach you're hiring now sticks to one number through the whole talk.",
+    ],
+  },
+  {
     v: "0.2.1138", date: "21 Dec", title: "Bring the academies' recruiting classes to real and 6 more",
     notes: [
       "Fast receivers no longer get free room on every short route, so speed wins where it really does: deep, and against a defense that has to respect it.",
