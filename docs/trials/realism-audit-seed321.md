@@ -376,9 +376,22 @@ Impact is for the player's seat: high (he sees it every season), medium (he sees
 
 **13. Too few undrafted players in the NFL.**
 - World: 27.9% of 53-man rosters went undrafted (real 40.8%, nflverse), 351 undrafted signings a year (about 550), 312 unrestricted free agents a year (about 550).
-- Likely cause: not traced. Drafted players last too long (round-one careers 11 years at the median, real 9), so fewer places open.
+- Likely cause (the guess of 2026-11-24): drafted players last too long (round-one careers 11 years at the median, real 9), so fewer places open.
 - Touches: the undrafted rush, free agency, pro scouting, careers.
-- Status: new.
+- Status: read again 2026-12-22, nothing to build. The 40.8% counted everyone a club listed at any point of 2025: the 53, the practice squad, the reserve list and men it cut. On the 53 alone, week 17 of 2025, real is **27.9%** (`nfl_careers.json`, `undrafted_by_status`), which is what the world reads. Like for like, on the three full worlds of seeds 421, 431 and 451 (1 January 2026):
+
+| | Seed 421 | Seed 431 | Seed 451 | Real, week 17 of 2025 |
+|---|---|---|---|---|
+| Undrafted on the 53 | 27.5% | 27.9% | 27.9% | 27.9% |
+| Undrafted on practice squads | 68.4% | 65.8% | 67.0% | 69.2% |
+| Undrafted rookies on the 53 | 101 | 97 | 92 | 93 |
+| Undrafted rookies on practice squads | 133 | 149 | 147 | 155 |
+| Undrafted second-year men on the 53 | 73 | 78 | 71 | 66 |
+| Undrafted signings in 2025 | 510 | 532 | 557 | at least 450 (rookies a club listed in season) |
+
+@@PLAY@@
+
+  The checks now read the 53 against the 53 (`N4.undrafted`) and practice squads against practice squads (`N4.undrafted_squad`); the average age check had the same fault and reads real 27.2 on 1 January (the worlds 27.4). What is still off beside it: the reserve list holds 4.6 to 5.7 men a club (real 12.7), which is item 15's injuries.
 
 **14. NIL is spread too evenly across a power roster.**
 - World: 24% of Power 4 players earn under $10,000 a year and 44% of SEC and Big Ten players earn $100,000 or more. A power program pays $27M to $31M in all; the Power 4 total of $1.94B sits beside Opendorse's $1.9B for 2025.
