@@ -29,6 +29,9 @@ use afm_tools::league::{STAFF, staff_rows};
 /// A column of the table: its name and how a man reads on it.
 type Read = (String, Box<dyn Fn(&GamePlayer) -> f64>);
 
+/// Something read off a team.
+type Of<'a, T> = &'a dyn Fn(&GameTeam) -> T;
+
 fn division(name: &str) -> (Level, &'static str) {
     match name {
         "fbs" => (Level::FBS, "FBS"),
@@ -49,7 +52,7 @@ fn mean_sd(v: &[f64]) -> (f64, f64) {
 }
 
 /// The men at each position's places on the depth charts.
-fn by_place<'a>(teams: &'a [GameTeam], level: Level, pos: Position) -> Vec<Vec<&'a GamePlayer>> {
+fn by_place(teams: &[GameTeam], level: Level, pos: Position) -> Vec<Vec<&GamePlayer>> {
     let margin = if level == Level::HS { 4.0 } else { 99.0 };
     let mut out: Vec<Vec<&GamePlayer>> = Vec::new();
     for t in teams {
@@ -179,7 +182,7 @@ fn men(level: Level, world: &[GameTeam], test: &[GameTeam]) {
         }
     }
     let staff = |t: &[GameTeam], f: &dyn Fn(&GameTeam) -> f64| mean_sd(&t.iter().map(f).collect::<Vec<_>>());
-    let rows: [(&str, &dyn Fn(&GameTeam) -> f64); 14] = [
+    let rows: [(&str, Of<f64>); 14] = [
         ("dressed", &|t| t.players.len() as f64),
         ("offense reads", &|t| t.staff.offense.reading),
         ("offense adapts", &|t| t.staff.offense.adaptation),
@@ -206,7 +209,7 @@ fn men(level: Level, world: &[GameTeam], test: &[GameTeam]) {
         }
         m.iter().map(|(k, v)| format!("{k} {v:.0}%")).collect::<Vec<_>>().join(", ")
     };
-    let kinds: [(&str, &dyn Fn(&GameTeam) -> String); 3] = [
+    let kinds: [(&str, Of<String>); 3] = [
         ("offense", &|t| format!("{:?}", t.staff.off_scheme)),
         ("front", &|t| format!("{:?}", t.staff.front)),
         ("shell", &|t| format!("{:?}", t.staff.shell)),
