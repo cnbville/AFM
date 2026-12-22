@@ -2467,6 +2467,9 @@ fn offer_at(w: &mut World, j: usize, id: u32, by: Source, why: Option<String>) -
     if w.people[i].stage == Stage::College {
         no_transfers(w, j)?;
     }
+    if !crate::world::recruiting::can_admit(&w.programs[j], &w.people[i]) {
+        return Err(NO_FILE.into());
+    }
     let p = &w.people[i];
     if p.cal.signed.is_some_and(|s| s.program != j) {
         return Err(format!(
@@ -4039,6 +4042,10 @@ pub(crate) fn no_transfers(w: &World, j: usize) -> Result<(), String> {
     }
     Err(NO_TRANSFERS.into())
 }
+
+/// Why an academy can't offer a boy who hasn't applied
+/// (`recruiting::can_admit`), in its own words.
+pub const NO_FILE: &str = "He hasn't applied to the academy: no nomination, no medical exam, no candidate file. The appointment is the academy's, so without a file there is nothing to offer him.";
 
 /// Why an academy can't work the portal, in its own words.
 pub const NO_TRANSFERS: &str = "The academy takes no transfers: every cadet starts here as a first-year, so a man who has played college football elsewhere would start over. Your roster comes from high school and the prep school.";

@@ -2267,56 +2267,67 @@ fn coverage_values(mem: &Memory, sharp: f64) -> [f64; COVERAGE_COUNT] {
 
 /// A defensive coordinator's family of coverages: how often he calls each.
 /// The robber and pattern-matched Cover 3 are the modern versions of each
-/// family's single-high calls (proposed, not confirmed shares).
+/// family's single-high calls. Sized on real calls (the two-high lane,
+/// 2026-12-21): the four families' guessed weights played the NFL test
+/// league in two-high on 47.1% of dropbacks, Cover 2 and Tampa 2 on 24.5%
+/// and Cover 3 on 18.2%, where real defenses play two-high on 41.5%, Cover 2
+/// (Tampa 2 charted with it) on 19.1% and Cover 3 on 24.6% of the dropbacks
+/// charted one-high or two-high (`data/real-world/shells.json`, nflverse
+/// with FTN's coverage, 2022-25). Each family's Cover 3 and Cover 3 match
+/// were scaled by 1.45, Cover 6 by 1.29, Cover 2, Tampa 2 and 2-man by 0.73,
+/// so every family keeps its own lean and the league's mix is real's: 40.2%
+/// two-high, Cover 2 and Tampa 2 18.4%, Cover 3 25.8%. Cover 0 stays above
+/// real (7.0% against 4.1%) for the red zone and short yardage leans sized
+/// on it. Proposed, not confirmed.
 pub fn shell_mix(shell: Shell) -> [(Coverage, f64); COVERAGE_COUNT] {
     match shell {
         Shell::Cover3 => [
-            (Coverage::Cover3, 26.0),
-            (Coverage::Cover3Match, 16.0),
+            (Coverage::Cover3, 38.0),
+            (Coverage::Cover3Match, 23.0),
             (Coverage::Cover1, 15.0),
             (Coverage::Cover1Robber, 5.0),
             (Coverage::Cover4, 10.0),
-            (Coverage::Cover2, 9.0),
-            (Coverage::Cover6, 6.0),
-            (Coverage::Cover2Man, 4.0),
+            (Coverage::Cover2, 7.0),
+            (Coverage::Cover6, 8.0),
+            (Coverage::Cover2Man, 3.0),
             (Coverage::Cover0, 4.0),
-            (Coverage::Tampa2, 5.0),
+            (Coverage::Tampa2, 4.0),
         ],
         Shell::Quarters => [
-            (Coverage::Cover3, 10.0),
-            (Coverage::Cover3Match, 8.0),
+            (Coverage::Cover3, 14.0),
+            (Coverage::Cover3Match, 12.0),
             (Coverage::Cover1, 10.0),
             (Coverage::Cover1Robber, 4.0),
             (Coverage::Cover4, 30.0),
-            (Coverage::Cover2, 12.0),
-            (Coverage::Cover6, 14.0),
-            (Coverage::Cover2Man, 5.0),
+            (Coverage::Cover2, 9.0),
+            (Coverage::Cover6, 18.0),
+            (Coverage::Cover2Man, 4.0),
             (Coverage::Cover0, 3.0),
-            (Coverage::Tampa2, 4.0),
+            (Coverage::Tampa2, 3.0),
         ],
         Shell::ManPressure => [
-            (Coverage::Cover3, 14.0),
-            (Coverage::Cover3Match, 8.0),
+            (Coverage::Cover3, 20.0),
+            (Coverage::Cover3Match, 12.0),
             (Coverage::Cover1, 26.0),
             (Coverage::Cover1Robber, 12.0),
             (Coverage::Cover4, 8.0),
-            (Coverage::Cover2, 6.0),
-            (Coverage::Cover6, 4.0),
-            (Coverage::Cover2Man, 10.0),
+            (Coverage::Cover2, 4.0),
+            (Coverage::Cover6, 5.0),
+            (Coverage::Cover2Man, 7.0),
             (Coverage::Cover0, 9.0),
-            (Coverage::Tampa2, 3.0),
+            (Coverage::Tampa2, 2.0),
         ],
         Shell::Cover2 => [
-            (Coverage::Cover3, 14.0),
-            (Coverage::Cover3Match, 6.0),
+            (Coverage::Cover3, 20.0),
+            (Coverage::Cover3Match, 9.0),
             (Coverage::Cover1, 9.0),
             (Coverage::Cover1Robber, 3.0),
             (Coverage::Cover4, 10.0),
-            (Coverage::Cover2, 28.0),
-            (Coverage::Cover6, 8.0),
-            (Coverage::Cover2Man, 6.0),
+            (Coverage::Cover2, 21.0),
+            (Coverage::Cover6, 10.0),
+            (Coverage::Cover2Man, 4.0),
             (Coverage::Cover0, 2.0),
-            (Coverage::Tampa2, 14.0),
+            (Coverage::Tampa2, 10.0),
         ],
     }
 }

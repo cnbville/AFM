@@ -8,6 +8,87 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1145 (22 Dec, shipped): fix main's red full tests: the truth switch's flag and the game day test (PR #1325), tell a plan apart from a promise in talks (PR #1326), give a coach you're hiring one asking number (PR #1327), and 3 more
+**TLDR:** 6 changes ship together. Fix main's red full tests: the truth switch's flag and the game day test When you tell a player how you see his future, he now hears it as your plan, not a promise you'll be held to. Plus 4 more below.
+- Fix main's red full tests: the truth switch's flag and the game day test (PR #1325): no summary in the PR
+- Tell a plan apart from a promise in talks (PR #1326): When you tell a player how you see his future, he now hears it as your plan, not a promise you'll be held to.
+- "I see you as a starter next year if you progress" is a plan he expects, not a promise on his file. (PR #1326)
+- Words like "considering", "the plan is" or "hopefully" keep a line a plan. (PR #1326)
+- Say it as settled ("you'll start") or give your word, and it's still a promise. (PR #1326)
+- The whole plan stays with him for the rest of the talk. (PR #1326)
+- Give a coach you're hiring one asking number (PR #1327): A coach you're hiring now sticks to one number through the whole talk.
+- Ask him for a ballpark after he counters and he gives you the number he just named, not a higher one. (PR #1327)
+- Saying yes to his counter shows the deal in its own terms on the confirm card. (PR #1327)
+- His first number already counts what moving his family costs him. (PR #1327)
+- Keep cadets who owe their service out of the portal (PR #1324): Cadets at Army, Navy and Air Force now stay once their service obligation starts, so academy squads keep their juniors and seniors.
+- From his third year a cadet owes his service, so he no longer enters the transfer portal. (PR #1324)
+- First- and second-year cadets can still leave or transfer, as real ones do. (PR #1324)
+- Academy staffs plan their classes knowing their upperclassmen are staying. (PR #1324)
+- Size the college stand-in's game luck on real FBS records (PR #1299): Pregame reads of college games now judge the favourite as the games really play out.
+- Pregame stories give a big college favourite odds closer to how he really wins. (PR #1299)
+- A team weighing whether to skip its conference title game now reads its chances the same way. (PR #1299)
+- Read a defender's closing speed as a typical starter's in the passer's window (PR #1321): Quarterbacks now challenge fast corners the way real ones do, so a corner's speed shows where it should: in the race for the ball.
+- Passers read the coverage they see, not a corner's forty time, so a fast corner gets tested as often as anyone. (PR #1321)
+- A fast corner wins his races at the catch: fewer yards after the catch and more tackles. (PR #1321)
+- A corner's speed is no longer overvalued against his coverage skills. (PR #1321)
+- Look at: a one-on-one where you tell a player where you see him next season. (PR #1326) an interview where you offer low, then ask for his ballpark. (PR #1327) an academy's roster by class. (PR #1324)
+- Docs and tooling merged too, no game change: CLAUDE.md: lane IF9 built (PR #1322).
+
+## 0.2.1139 (21 Dec, shipped): let thin college programs play their games in small worlds (PR #1312)
+**TLDR:** Let thin college programs play their games in small worlds
+
+## 0.2.1138 (21 Dec, shipped): bring receiver separation from speed to real (PR #1315), stop a player's build tilting his skills inside his position (PR #1284), tape: a cover man's block after the catch shows his shed and body (PR #1319), and 4 more
+**TLDR:** 7 changes ship together. Fast receivers no longer get free room on every short route, so speed wins where it really does: deep, and against a defense that has to respect it. A player's size no longer quietly decides his technique. Heavy and light players at the same position now come out with the same kind of skills. Plus 5 more below.
+- Bring receiver separation from speed to real (PR #1315): Fast receivers no longer get free room on every short route, so speed wins where it really does: deep, and against a defense that has to respect it.
+- Corners no longer back off a known burner on every snap; defenses answer him with safeties, the shell and the travelling corner. (PR #1315)
+- A fast receiver's short routes against man come open about as often as anyone's. (PR #1315)
+- Separation on the stat pages now counts the yards to the defender nearest the receiver, as the NFL's tracking does. (PR #1315)
+- Completion and yards-after-catch expectations are fitted again to match. (PR #1315)
+- Stop a player's build tilting his skills inside his position (PR #1284): A player's size no longer quietly decides his technique. Heavy and light players at the same position now come out with the same kind of skills.
+- Heavier edge rushers are no longer drawn as worse anchors and better zone droppers than lighter ones. (PR #1284)
+- Heavier tight ends are no longer drawn as better receivers and worse blockers just for their weight. (PR #1284)
+- Taller and heavier players at every position get their skills from their own gifts, not from their build. (PR #1284)
+- Tape: a cover man's block after the catch shows his shed and body (PR #1319): Film now shows how a cover man takes on a block after the catch.
+- A corner or safety blocked after the catch shows his shed, his hands and his lower body on the tape. (PR #1319)
+- IF9: bring the world's NCAA football cases to real (PR #1307): College football's rule breaking now gets caught and punished about as often as it really does, so far fewer programs sit out bowl season under NCAA bans.
+- Far fewer NCAA investigations and major cases across college football each year. (PR #1307)
+- A player's own extra benefit is handled by sitting him and having him repay, not by a case against his school. (PR #1307)
+- Investigations ask about the people involved, not the whole athletic department. (PR #1307)
+- Old NIL recruiting cases end with the 2024 court ruling, as they really did. (PR #1307)
+- Put a heavier man's overall where his body plays (PR #1306): A heavier player now earns his rating where heavier players really win: power, the shed, the anchor and the tackle.
+- A heavy defensive end is a run stopper with a power rush, not a better cover man. (PR #1306)
+- A heavy tight end is a better blocker, not a better route runner. (PR #1306)
+- A lighter man at the same rating carries more of his game in quickness and range. (PR #1306)
+- Read years in school, not seasons played, for the captain vote and class labels (PR #1310): A redshirt sophomore can now be voted a team captain, and stories, tips and legacy lines call him a sophomore, not a freshman.
+- Captain votes bar only men in their first year in school. (PR #1310)
+- A man's standing in the room counts the years he has been there. (PR #1310)
+- Freshman and sophomore wording reads his year in school. (PR #1310)
+- Bring the academies' recruiting classes to real (PR #1273): Army, Navy and Air Force now recruit like real service academies: big classes of boys who chose to serve.
+- The academies carry squads of their own size, with no scholarship limits, since nobody there is on athletic aid. (PR #1273)
+- An academy can only offer a boy who has applied, with a nomination and a medical exam. (PR #1273)
+- Recruits weigh the academy years themselves (plebe summer, the regimen, the academic load), not just the service after. (PR #1273)
+- Some cadets leave after plebe year, as real ones do. (PR #1273)
+- Value tables measured again: FBS, FCS, NFL, HS on engine a0dfa62 [skip ci]
+- Look at: a burner's targets and separation by depth on his player page against a man-heavy defense. (PR #1315) a recruiting class's heavy and light edge rushers and tight ends, and their skills side by side. (PR #1284) the film of a corner on a screen or a catch in front of him. (PR #1319)
+
+## 0.2.1131 (21 Dec, shipped): size the two-high lean against a burner on real charting (PR #1304), send safeties and corners on blitzes as real coordinators do (PR #1311), make high school passes reach real depth (PR #1318)
+**TLDR:** 3 changes ship together. Defenses respect a speedy receiver the way real ones do: a little more two-deep help, not a whole new game plan. Defensive coordinators now send safeties and nickel corners on blitzes as often as real NFL staffs, not only linebackers. Plus 1 more below.
+- Size the two-high lean against a burner on real charting (PR #1304): Defenses respect a speedy receiver the way real ones do: a little more two-deep help, not a whole new game plan.
+- A team with a burner no longer pushes every defense into two deep safeties snap after snap. (PR #1304)
+- Your own slow corners draw a small, real-sized lean to two-high, not a big one. (PR #1304)
+- Coverage mixes against fast receivers now match real charting. (PR #1304)
+- Send safeties and corners on blitzes as real coordinators do (PR #1311): Defensive coordinators now send safeties and nickel corners on blitzes as often as real NFL staffs, not only linebackers.
+- Safeties blitz about three times as often as before, at the real NFL rate. (PR #1311)
+- Simulated pressures sometimes send a back off the nickel or a safety instead of a linebacker. (PR #1311)
+- Linebackers blitz a little less, so the total number of blitzers stays the same. (PR #1311)
+- Safeties' and corners' sack and pressure lines look more like real ones. (PR #1311)
+- Make high school passes reach real depth (PR #1318): High school quarterbacks now take real shots down the field, and defenders read throws at their own level's speed.
+- High school defenders no longer break on the ball like NFL defenders, so passers see the windows that are really there. (PR #1318)
+- A deep throw always gets enough on it to reach the receiver. (PR #1318)
+- High school passing gains a little more a throw and completes a little less, closer to real varsity games. (PR #1318)
+- College and pro passing barely change. (PR #1318)
+- Look at: the coverage calls against your fastest receiver in a game's play log. (PR #1304) a strong safety's pressures and sacks over a season. (PR #1311) a high school game's deep shots and its passing line. (PR #1318)
+
 ## 0.2.1128 (21 Dec, shipped): fast slow screens: read the people through a small scan table (PR #1317)
 **TLDR:** Home, the recruiting desks, the cap board, Find and squad needs open much faster, most of all on Macs with 8 GB of memory.
 - These screens no longer read every person in the world to answer one question. (PR #1317)

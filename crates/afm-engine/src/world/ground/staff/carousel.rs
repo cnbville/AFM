@@ -668,7 +668,9 @@ fn settle_waver(w: &mut World, prog: usize, k: usize, d: Date) -> String {
         Employer::College(q) if q != prog => Some(q),
         _ => None,
     });
-    let near = follow_to(w, prog, new, stars);
+    // A service academy takes only a boy who has applied (`can_admit`).
+    let near =
+        follow_to(w, prog, new, stars).filter(|&q| crate::world::recruiting::can_admit(&w.programs[q], &w.people[i]));
     let follows = near.is_some() && crate::world::front_office::key(w, 0x3A7E_4001, x.id as u64) < FOLLOW;
     let age = w.people[i].row_age();
     let school = w.programs[prog].real_name.clone();

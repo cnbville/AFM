@@ -248,7 +248,7 @@ fn a_candidates_ground_reads_only_in_signs() {
 
 #[test]
 fn the_assistant_brings_two_kids_a_week_and_the_head_coach_decides() {
-    let mut w = super::legacy::seat("college");
+    let mut w = super::legacy::seat("scholarship");
     let prog = w.seat.and_then(|s| s.program).unwrap();
     // Start again as his defensive line coach under the AI head coach.
     let mut w2 = crate::world::World::empty(crate::world::WorldOptions {

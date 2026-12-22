@@ -24,7 +24,13 @@ fn entrant() -> (World, usize, usize) {
 /// One more player at another FBS program, in the portal from today and
 /// deciding in ten days (the window opened the first time).
 fn enter(w: &mut World, mine: usize, open: bool) -> usize {
-    let q = (0..w.programs.len()).find(|&q| q != mine && w.programs[q].division == Division::FBS).unwrap();
+    // Not at a service academy: a third-year cadet owes his service and no
+    // window takes him (`ncaa::service_owed`).
+    let q = (0..w.programs.len())
+        .find(|&q| {
+            q != mine && w.programs[q].division == Division::FBS && !crate::world::ncaa::service_academy(&w.programs[q])
+        })
+        .unwrap();
     let year = w.year;
     let i = (0..w.people.len()).find(|&i| w.people[i].stage == Stage::HighSchool).unwrap();
     let p = &mut w.people[i];

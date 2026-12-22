@@ -27,9 +27,10 @@ const GROUP: std::ops::Range<u32> = 7500..7507;
 const LEAVE: u32 = 719;
 const PROMISE_MENU: u32 = 7520;
 
-/// Your FBS program and `n` high school seniors of the class signing next.
+/// Your FBS program (one that gives scholarships: an academy offers only
+/// to boys who apply) and `n` high school seniors of the class signing next.
 fn class(n: usize) -> (World, usize, Vec<usize>) {
-    let mut w = seat("college");
+    let mut w = seat("scholarship");
     let mine = w.seat.and_then(|s| s.program).unwrap();
     w.add_class_aged(17);
     let next = recruiting::next_class(&w);

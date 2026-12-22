@@ -798,41 +798,15 @@ fn rung(role: Role) -> f64 {
     }
 }
 
-/// A loyal coach who won here (note 1): five or more seasons, no history of
-/// leaving for other jobs (or a loyal nature), and a title in his last eight
-/// seasons here or a long winning record.
-fn earned_patience(w: &World, c: usize, p: usize, tenure: i32) -> bool {
+/// A coach who has stayed (note 1): five or more seasons here and no
+/// history of leaving for other jobs (or a loyal nature). Whether he won
+/// here is not read on its own: his titles here and his goodwill bank are
+/// already in the firing read, and the vote of confidence reads what they
+/// bought him there (`review::Read::without_goodwill`).
+fn stayed(w: &World, c: usize, tenure: i32) -> bool {
     let coach = &w.coaches[c];
-    if tenure < 5 {
-        return false;
-    }
     let chased = coach.history.iter().filter(|s| s.ended == "left for another job").count();
-    let loyal = chased == 0 || (chased == 1 && coach.personality.loyalty >= 13.0);
-    let recent: Vec<_> = w.programs[p].seasons.iter().rev().take(8).filter(|s| s.coach == Some(c)).collect();
-    let title = recent.iter().any(|s| s.conference_title || s.national_title);
-    let games = coach.wins + coach.losses;
-    let winning = games >= 50 && coach.wins as f64 / games as f64 >= 0.7;
-    loyal && (title || winning)
-}
-
-/// How good the coach's excuse is for the bad stretch, 0-1: the roster lost
-/// many players to the draft, or the depth chart is young. (Injuries to a star
-/// quarterback count once section 3 models injuries.)
-fn excuse(w: &World, p: usize) -> f64 {
-    let year = w.year;
-    let picks = w.programs[p].draft_picks.iter().filter(|(y, _)| *y == year).count() as f64;
-    let (mut young, mut starters) = (0.0, 0.0);
-    for &i in &w.programs[p].roster {
-        let person = &w.people[i];
-        if person.last_role == Some(PlayingTime::Starter) {
-            starters += 1.0;
-            if person.college_seasons <= 2 {
-                young += 1.0;
-            }
-        }
-    }
-    let young_share = if starters > 0.0 { young / starters } else { 0.0 };
-    clamp(((picks - 3.0) / 5.0).max((young_share - 0.35) / 0.3), 0.0, 1.0)
+    tenure >= 5 && (chased == 0 || (chased == 1 && coach.personality.loyalty >= 13.0))
 }
 
 fn college_news(w: &mut World, p: usize, coaches: &[usize], kind: NewsKind, text: String) {
@@ -2654,8 +2628,9 @@ fn could_bring(w: &World, p: usize, role: Role) -> f64 {
     *v
 }
 
-/// A high school's principal and boosters judge the coach on his record
-/// against expectation, with recency bias and three or four seasons' grace.
+/// A high school's principal and boosters judge the coach's season against
+/// the school's bar (lane PB2, `staff/review.rs`), with a state title never
+/// read as a failure.
 fn hs_review(w: &mut World, c: usize, s: usize, tenure: i32, openings: &mut Vec<Opening>) {
     // Your own school decides on the people you answer to: the principal's
     // and the athletic director's trust, built through the year.
@@ -2740,9 +2715,14 @@ pub(crate) fn fire_share(buyout: f64, money: f64) -> f64 {
 ///   school fires less readily when the buyout is a big share of its
 ///   athletic budget and boosters' money.
 /// - Nobody fires a coach whose team still plays for a title.
-/// - Loyal winners get a prove-it year (note 1); a coach near the end of his
-///   contract after a good year gets a new one; an expiring contract after a
-///   season under the bar is not renewed.
+/// - A coach who stayed (five seasons or more, rarely left a job) and whom
+///   his titles and goodwill here kept, after a season under the bar
+///   without them, gets a vote of confidence and a prove-it year (note 1),
+///   ended by the next season under the bar. It comes out of the coaches
+///   the fit keeps, so his record here counts once. A coach near the end
+///   of his contract after a good year gets a new one; an expiring
+///   contract after a season under the bar is not renewed, unless he was
+///   just backed (it renews for his prove-it year).
 fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Vec<Opening>) {
     // You as the interim head coach of a summer takeover: the athletic
     // director decides on the job from your season (summer start, item 2).
@@ -2802,16 +2782,23 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
     let judged = review::college(w, c, p, job, push, error, direction);
     let read = judged.read;
     let bar = judged.bar.unwrap_or(0.0);
-    let mut p_fire = judged.chance(0.0) * review::level_share(division) * hot_seat::ad_hurry(w, p);
+    let mut boss = review::level_share(division) * hot_seat::ad_hurry(w, p);
     if ad_since > job.since && year - ad_since <= 3 {
-        p_fire *= review::NEW_AD;
+        boss *= review::NEW_AD;
     }
-    p_fire *= clamp(1.2 - fire_share(buyout, money), 0.15, 1.0);
-    p_fire = p_fire.min(0.85);
-    if contending {
-        p_fire = 0.0;
-    }
-    // A "prove it" year: a third bad season ends it; a good one clears it.
+    boss *= clamp(1.2 - fire_share(buyout, money), 0.15, 1.0);
+    let chance = |r: &review::Read| if contending { 0.0 } else { (r.chance(0.0) * boss).min(0.85) };
+    let p_fire = chance(&judged);
+    // The same season with nothing built here (no titles, an empty bank):
+    // the share between the two is the coaches his record with this
+    // program kept (the vote of confidence below).
+    let bare = judged.without_goodwill();
+    let p_bare = chance(&bare).max(p_fire);
+    // A "prove it" year: a third season under the program's bar (the same
+    // read that keeps an expiring deal from renewal) ends it; one at or
+    // over the bar clears it. The bar, not the record alone: 7-5 can end
+    // a prove-it year where the bar is a playoff and clear one where it
+    // is a bowl now and then.
     let mut fire = false;
     let mut why = "fired";
     // An outside review of how he treats his players (coach voice, AI
@@ -2823,7 +2810,7 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
     }
     match w.coaches[c].prove_it {
         Some(granted) if granted == year - 1 => {
-            if !contending && (wp_last < 0.5 || (last < -0.08 && wp_last < 0.65)) {
+            if !contending && read >= review::UNDER_READ {
                 fire = true;
                 why = "fired after his prove-it year";
             }
@@ -2832,11 +2819,18 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
         Some(_) => w.coaches[c].prove_it = None,
         None => {}
     }
-    if !fire && w.rng.chance(p_fire) {
-        fire = true;
-        if earned_patience(w, c, p, tenure) && w.rng.chance(0.6 + 0.35 * excuse(w, p)) {
-            // Loyal, proven coaches get an extension instead (note 1).
-            fire = false;
+    if !fire {
+        // One draw: under the fit's chance he is fired. Between it and the
+        // chance he would have had with nothing built here, it was his
+        // titles and goodwill with this program that kept him, so a coach
+        // who stayed gets an extension and a vote of confidence with a
+        // prove-it year (note 1). The vote comes out of the coaches the fit
+        // keeps, never out of those it fires, so his record here counts
+        // once; and only after a season under the bar without that record.
+        let roll = w.rng.next();
+        if roll < p_fire {
+            fire = true;
+        } else if roll < p_bare && bare.read >= review::UNDER_READ && stayed(w, c, tenure) {
             w.coaches[c].prove_it = Some(year);
             let name = w.programs[p].name(w.options.names).to_string();
             let coach_name = w.coaches[c].name.clone();
@@ -2846,13 +2840,13 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
                 &[c],
                 NewsKind::CoachExtended,
                 format!(
-                    "{name} gives head coach {coach_name} a contract extension and a vote of confidence after two tough seasons."
+                    "{name} backs head coach {coach_name} with a vote of confidence after a down year: next season is his to turn it around."
                 ),
             );
         }
     }
     // A deal that runs out after a season under the bar isn't renewed.
-    if !fire && expired && read >= review::EXPIRED_READ && !contending {
+    if !fire && expired && read >= review::UNDER_READ && !contending && w.coaches[c].prove_it != Some(year) {
         fire = true;
         why = "not retained when his contract ran out";
     }

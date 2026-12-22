@@ -322,7 +322,7 @@ screens.people_scene = async (a) => {
   let moves = "";
   if (s.future) {
     moves = `<aside class="pp-moves"><div class="st-label">On the calendar</div><p class="pp-quote">${esc(s.dateText)}${s.place ? ` · ${esc(s.place)}` : ""}</p><p class="muted small">It opens that morning, and Continue stops for it. Can't make it? Your staff will hold it the way they would and tell you how it went.</p>
-      <div class="pp-movefoot"><button class="st-btn small glass ${ppHandCls(s)}" data-act="pphand" data-id="${s.id}" title="See what you give up and what you get first">${esc(ppHandLabel(s))}</button></div></aside>`;
+      <div class="pp-movefoot">${s.canMoveUp ? `<button class="st-btn small primary" data-act="ppmoveup" data-id="${s.id}" title="Call him in today: same meeting, same reason, same man who asked">Call him in today</button>` : ""}<button class="st-btn small glass ${ppHandCls(s)}" data-act="pphand" data-id="${s.id}" title="See what you give up and what you get first">${esc(ppHandLabel(s))}</button></div></aside>`;
   } else if (!s.done) {
     const talk = s.kind === "OneOnOne";
     const chosen = st.pick != null ? s.picks.find((p) => p.code === st.pick) || s.picks.find((p) => talk && p.code >= 100 && p.code < 190 && Math.floor((p.code - 100) / 10) === Math.floor((st.pick - 100) / 10)) : null;
@@ -508,6 +508,13 @@ async function ppGoScene(p) {
 Object.assign(CORE_MORE, {
   ppopen: (el, ev) => { if (ev && ev.target.closest("[data-act]") !== el) return; go("people_scene", { id: Number(el.dataset.id) }); },
   pphand: (el, ev) => handOff(el, ev),
+  ppmoveup: async (el) => {
+    el.disabled = true;
+    try {
+      await api("people_move_up", { id: Number(el.dataset.id) });
+      go("people_scene", { id: Number(el.dataset.id) });
+    } catch (e) { el.disabled = false; toast(e.message); }
+  },
   pppick: (el) => { const st = keep("ppscene:" + el.dataset.id, {}); st.pick = Number(el.dataset.code); st.tone = el.dataset.tone; refresh(el); },
   ppunpick: (el) => { const st = keep("ppscene:" + el.dataset.id, {}); st.pick = null; st.tone = null; refresh(el); },
   pptone: (el) => { const st = keep("ppscene:" + el.dataset.id, {}); st.tone = el.dataset.v; refresh(el); },

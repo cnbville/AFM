@@ -97,11 +97,15 @@ fn a_college_seat_hears_the_carousel_the_ncaa_and_the_honors_in_its_inbox() {
             Vec::new(),
         );
         // One of my men is a Heisman finalist and a first-team All-American
-        // (the All-America line itself names nobody).
+        // (the All-America line itself names nobody). The memos go to the
+        // men on the roster when they are written, after the holiday, and a
+        // new staff's window is open: take the best man not in the portal,
+        // the one the window is least likely to take, not whoever is first.
         let own = w
             .people
             .iter()
-            .find(|p| p.stage == Stage::College && p.college == Some(pi))
+            .filter(|p| p.stage == Stage::College && p.college == Some(pi) && p.cal.more.portal.is_none())
+            .max_by(|a, b| a.player.overall().total_cmp(&b.player.overall()))
             .map(|p| (p.player.id, p.name.clone()))
             .expect("a player of ours");
         let finalists = format!("Heisman finalists: {} (QB, Home), Other Guy (RB, Away).", own.1);
@@ -126,6 +130,12 @@ fn a_college_seat_hears_the_carousel_the_ncaa_and_the_honors_in_its_inbox() {
         (today.days_to(monday.add(2)), own.0, own.1)
     };
     ok(&mut g, "holiday", json!({ "days": days }));
+    {
+        let w = g.world.as_ref().unwrap();
+        let mine = views::mine(w).expect("still in the job");
+        let here = views::roster_people(w, mine).iter().any(|&k| w.people[k].player.id == own_id);
+        assert!(here, "{own_name} is still on the roster after the holiday");
+    }
     let all = rows(&mut g);
 
     // The carousel: the Monday's memo has the firing in its table, the

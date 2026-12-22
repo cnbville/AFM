@@ -295,7 +295,8 @@ The picks taken in the build, all proposed, not confirmed:
 6. **Legacy fades** 5% a year to half (`LEGACY_FADE`, `LEGACY_FLOOR`).
 7. **A new athletic director** in his first three seasons who didn't hire him fires 1.3 times as readily (`NEW_AD`).
 8. **The other levels** are sized on the world so each keeps its old rate: the NFL on the fit shifted +0.75 (`NFL_SHIFT`), high schools +1.0 (`HS_SHIFT`), the FCS at 0.79 of the FBS's chance and smaller colleges at 1.15 (`FCS_SHARE`, `LOWER_SHARE`; their bars carry less heat). There is no real table for these levels in the repo.
-9. **The expired deal** (a coach at the end of his deal) is not renewed once the read passes 0.12 (`EXPIRED_READ`).
+9. **The expired deal** (a coach at the end of his deal) is not renewed once the read passes 0.12 (`UNDER_READ`). Since 2026-12-21 a prove-it year ends on the same read, where it read a losing record or a record under the roster's before (GAPS.md, "A head coach is judged on his roster, not his program").
+10. **The vote of confidence counts goodwill once** (2026-12-22, night proxy, a gap found by PR 1334). The fit already lowers a coach's chance for his titles here, and his bank already takes off what it covers; a second roll then saved 60-95% of the loyal winners the fit fired, and read "winning" as a .700 career record at any school. Now the review draws once: under the fit's chance he is fired, and between it and the chance with nothing built here (no legacy, an empty bank) a coach five seasons or more in the job who rarely left one gets the vote of confidence and a prove-it year, if the season without that goodwill is under the bar (`review::Read::without_goodwill`, `staff::stayed`). His firings stay at the fit's rate; the vote only names which kept coaches were kept by their record here (proposed, not confirmed; not measured on a world).
 
 ### Measured on seed 677, scale 0.02, 30 years, stand-in games
 
@@ -317,6 +318,19 @@ FBS seasons from the third on, forced out by heat (world main / PB2 / real): no 
 - **In season it rose** to 7.5% (real 4.3%): a coach kept on a chance of 0.2 or more carries the hot seat into the next season (`hot_seat::SEAT_CARRY`), and the real fit keeps many more coaches with heat at a chance of 0.25 to 0.35 than the old read did, so more seats carry into a season whose in-season chance was sized on the old read. That is lane PB4's to read against the bar and the bank, and with it the low-heat bands (0-1), where most of the world's extra firings are in-season ones.
 - **The NFL** came out at 15.5% against main's 18.5% (124 against 148 forced out in 799 seasons; the first try, at a shift of 1.0, gave 21.2%). One small world, so the shift stays at 0.75 for the world measure.
 - **The FCS and the smaller colleges** fire less than before (10.3% against 15.3%, 4.5% against 7.7%), about in proportion to the FBS's own drop after the season (to two thirds), as sized.
+
+## The stand-in's game luck, sized on real records (2026-12-21)
+
+PB1's read found the world's 10 and 11 win seasons rarer than real, so its top bars sat about a rung low. Traced:
+
+- **The game's own worlds are at real.** The three full engine worlds (seeds 421, 431 and 451, main b745c35) in 2014-2023: 10 wins or more in 18.6-19.4% of FBS seasons (real 20.3%, CFBD), 11 or more 11.5-11.8% (11.6%), teams' win shares 0.215-0.219 apart (0.214), 12.71 games a season (12.75).
+- **The narrow spread was the stand-in's.** `bar_check world new` plays its history on the stand-in, where a college game is a coin weighted by the starters' rating gap at `COLLEGE_SPREAD` (`world/season.rs`). At its old, never-sized 3.5 the luck was too wide for the world's FBS spread of team strength (5 rating points): win shares 0.196 apart, 10 wins 13.4%, 11 wins 6.9%. Replaying the world's own 2024-2025 games at each size put real's regular-season spread (0.222) at about 2.5.
+- **Built: 2.5.** A team 5 points better wins about 7 in 8 (4 in 5 before). The seed 677 world rebuilt on it, 2014-2023: win shares 0.214 apart (real 0.214), 9 wins 27.3% (29.4%), 10 wins 16.7% (20.3%), 11 wins 7.8% (11.6%); the ladder's 10 wins worth 2.58 (real 2.39), 11 wins 3.68 (3.21). Proposed, not confirmed. On engine worlds the same constant weighs a conference title game a team might decline and the pregame stories' read, so those now read a favourite as the engine plays him.
+- **What is left in a small stand-in world.** On the seed 677 rebuild, at scale 0.02, a program with under 22 men played no game (`college.rs`, the spin-up's empty-roster check), and a fifth of FBS teams lost a regular-season game that way each season, nearly always against a thin lower-division opponent they would beat: 12.49 games a season against real 12.75. Since PR 1312 (2026-12-21) only the spin-up before recorded history sits such a program; after it a thin program plays on the stand-in with its missing starters at its division's typical starter, so those games are played. A thin top (unbeaten seasons 0.2% against real 0.4%) may still keep 11 wins short; a rebuilt world would tell. The world's top bars are one draw: 4.14 after 2025 on the rebuilt world (4.52 before).
+
+PB2's measure above ran on the old 3.5, so its stand-in reads (the FCS's and smaller colleges' shares of the FBS's chance, sized to keep their old rates) read worlds whose college records now spread wider; the NFL's stand-in is its own and didn't change.
+
+Raw output, the replay tool and the real scripts are in the project folder at `afm/program-bar/win-spread/`.
 
 ## Lanes (agreed 2026-12-20)
 

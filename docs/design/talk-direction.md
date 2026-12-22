@@ -268,6 +268,14 @@ Claude's picks, proposed, not confirmed:
 
 Measured on the real ear (2026-12-11): every labelled set, twice on main's rules and twice on these, with six new lines (a plan to a player and to a coordinator, a plan with a sting, short replies after an ask and after a question). Labelled lines read right 132 and 134 of 164 before, 138 and 135 after; the coordinator's tempo plan reads as a plan in every run with the new rules (a remark on main's), the plan with a sting stings his pride every run and reassures nothing, and no short reply touched his pride. On the first draft of the rule a bare "Alright." after a question read as a yes, so the rule now says a reply to his question is no act; the ear still names an answer there but leaves its yes out, so the game reads none. Three question topics moved in both runs (`GAPS.md`).
 
+#### The game settles a plan from a promise (2026-12-21)
+
+The ear could hear a plan and a promise on the same words, and the game kept both, so "I saw you as my second running back this year and then a starter next year if you progress well" (Cain's 1 January talk with Anthony Cox) put a starting job on the man's file. The ear's rule says a plan is never also a promise, but nothing on the game's side settled it. Built in `ear::plan_holds` and `ear::intended` (how it works in `docs/reference/how-it-works/live-talks.md`, "Plans and short answers"). Claude's picks under the night's proxy, proposed, not confirmed:
+
+7. In a line with no promise words, a promise said as intention is a plan, with or without a plan beside it: its own words carry intention, or, with no settled "you'll", "you won't", "it'll" or "you're my" of its own, every sentence of the line it is drawn from does. The intention words (`INTENT`: "considering", "I see you as", "the plan is", "hopefully", "could", "might" and the rest) and the settled words (`SETTLED`) are lists in the code.
+8. What a plan holds for him joins the plan's words on the settled list ("second running back this year, then a starter next year if you progress well"): he expects it, and nothing is judged.
+9. A promise the game can't find in the line stays the ear's call. The ear's January set reads the Cox line as a plan now.
+
 ### TD5 built (2026-12-11)
 
 Items 9 and 10, in `home::answer` (what he could tell), `talk::home_turn` and `ear::Say::could` (his to pick from), the voice's card ("What you could share about your own life", `cards.rs`), the voice's JSON (`shared`, `asked_back`, `voice::picks`), `store::tell` (only what he said is kept) and `Open.asked_back` (his question back, on the ear's card for your next line); how it works in `docs/reference/how-it-works/live-talks.md`, "He chooses what to say, and asks you back". The cause: every bit of his life the game released went under "say all of it, add nothing" and was kept as told before he spoke, and nothing let him ask back.

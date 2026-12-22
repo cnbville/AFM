@@ -2901,7 +2901,21 @@ fn transfer_out(p: &Person, portal: Option<f64>, told: bool) -> f64 {
 ///
 /// `told`: his staff told him he isn't in the plans before the window
 /// (your roster meeting, `roster_call::told_ids`), so he is likely gone.
-fn gone(p: &Person, d: Division, sign_year: i32, bars: Option<(f64, f64)>, read: RosterRead, told: bool) -> (f64, f64) {
+///
+/// A cadet who will owe his service by a window (`ncaa::service_owed`)
+/// can't leave through it; the class plan counted academy juniors as
+/// transfer risks before 2026-12-21.
+fn gone(
+    p: &Person,
+    prog: &Program,
+    sign_year: i32,
+    bars: Option<(f64, f64)>,
+    read: RosterRead,
+    told: bool,
+) -> (f64, f64) {
+    let d = prog.division;
+    // The window before the fall of `sign_year` belongs to the season before.
+    let free = |sign: i32| !super::ncaa::service_owed(prog, p, sign - 1);
     let seasons = p.college_seasons + read.pending(p);
     // By February the entrants have left; those still here are staying.
     // (They used to keep a December read's 3% change of mind, about one
@@ -2916,8 +2930,8 @@ fn gone(p: &Person, d: Division, sign_year: i32, bars: Option<(f64, f64)>, read:
         super::eligibility::seasons_allowed(sign_year, d),
         bars,
         if settled { DraftRead::Settled } else { p.cal.declare_plan.map_or(DraftRead::Guess, DraftRead::Plan) },
-        read.portal_ahead(),
-        told,
+        read.portal_ahead().filter(|_| free(sign_year)),
+        told && free(sign_year),
     );
     let after = leaving(
         p,
@@ -2927,7 +2941,7 @@ fn gone(p: &Person, d: Division, sign_year: i32, bars: Option<(f64, f64)>, read:
         super::eligibility::seasons_allowed(sign_year + 1, d),
         bars,
         DraftRead::Guess,
-        Some(read.portal_era),
+        free(sign_year + 1).then_some(read.portal_era),
         false,
     );
     (next, 1.0 - (1.0 - next) * (1.0 - after))
@@ -2961,7 +2975,7 @@ pub(crate) fn signed_ahead(p: &Person) -> Option<super::Signed> {
 /// count him (`counted_rosters`).
 fn expected(
     p: &Person,
-    division: Division,
+    prog: &Program,
     sign_year: i32,
     bars: Option<(f64, f64)>,
     read: RosterRead,
@@ -2970,7 +2984,7 @@ fn expected(
     if p.stage != Stage::College || p.cal.portal.is_some() || signed_ahead(p).is_some() {
         return None;
     }
-    Some(gone(p, division, sign_year, bars, read, told.binary_search(&p.player.id).is_ok()))
+    Some(gone(p, prog, sign_year, bars, read, told.binary_search(&p.player.id).is_ok()))
 }
 
 /// Each man on program `j`'s roster the class plan counts as taking a place
@@ -2989,7 +3003,7 @@ pub(crate) fn class_chances(w: &World, j: usize) -> Vec<(u32, f64)> {
         .iter()
         .filter_map(|&i| {
             let p = &w.people[i];
-            let (next, _) = expected(p, prog.division, sign_year, w.draft_bars, read, &told)?;
+            let (next, _) = expected(p, prog, sign_year, w.draft_bars, read, &told)?;
             takes_a_place(p, whole_roster, sign_year).then_some((p.player.id, 1.0 - next))
         })
         .collect()
@@ -3026,7 +3040,7 @@ fn class_plan(
     let mut out = [0.0; POSITION_COUNT];
     for &i in &prog.roster {
         let p = &people[i];
-        let Some((next, two)) = expected(p, prog.division, sign_year, bars, read, told) else { continue };
+        let Some((next, two)) = expected(p, prog, sign_year, bars, read, told) else { continue };
         let (k, wo) = (p.player.position.index(), p.walk_on as usize);
         now[k][wo] += 1.0 - next;
         stay[k][wo] += 1.0 - two;
@@ -3889,7 +3903,8 @@ fn utility_fit(
 /// What the years of service after a service academy cost a recruit who
 /// would arrive in `season`, in appeal points (`ncaa::SERVICE_YEARS`): the
 /// years in uniform themselves, a cost to a boy who doesn't want that life
-/// and a pull to one called to it ([`service_call`]), and the road to the
+/// and a pull to one called to it ([`service_call`]), the academy years
+/// before them ([`ACADEMY_LIFE`]), and the road to the
 /// pros the service closes for a boy with a real chance at it, by his
 /// stars ([`PRO_HOPE`]), the rule of the day (`ncaa::pro_door`) and how much
 /// whoever decides weighs development and the pro path, as the level's
@@ -3899,8 +3914,21 @@ pub(crate) fn service_cost(p: &Person, wants: &super::background::Wants, path_w:
     let stars = if p.player.position.is_specialist() { p.camp_stars } else { p.stars };
     let hope = PRO_HOPE[(stars as usize).min(5)];
     let pro = SERVICE_PRO * hope * (1.0 - super::ncaa::pro_door(season)) * (0.5 + wants.development + path_w);
-    SERVICE_LIFE * (1.0 - 2.0 * service_call(p)) + pro
+    let call = service_call(p);
+    SERVICE_LIFE * (1.0 - 2.0 * call) + ACADEMY_LIFE * (1.0 - call) + pro
 }
+
+/// [`service_cost`]'s academy years themselves, before any service, at no
+/// call to serve: plebe summer and the plebe year's regimen, the
+/// military training and the full academic load beside football, a
+/// summer of training each year, no ordinary college life, and for many a
+/// year at the prep school first. A boy called to serve can serve from any
+/// school through ROTC, so the call only shrinks this cost, it never turns
+/// it into a pull. Measured on a seed 673 world (2026-12-21, `star_mix
+/// build 673 5 0.25`): at 0.5 the academies sign 1.35% of the country's
+/// three-stars (real about 1.4%, some 25 of 1,800 a year); at 0 2.9%, at
+/// 1.0 0.96% with smaller classes. Size proposed, not confirmed.
+const ACADEMY_LIFE: f64 = 0.5;
 
 /// How much a boy is drawn to serve, 0-1: his own (the military life, a
 /// parent or grandparent who served, the career an officer's commission
@@ -3913,6 +3941,39 @@ pub(crate) fn service_call(p: &Person) -> f64 {
     let grit = (p.bg.grit - 10.0) / 10.0;
     clamp(CALL_MEAN + CALL_SD * z + 0.05 * grit + 0.05 * (0.5 - p.bg.money), 0.0, 1.0)
 }
+
+/// Whether a boy has applied to the service academies: a nomination (from
+/// his member of Congress, a senator or the vice president), the medical
+/// exam and the fitness test, the file every appointee needs by his senior
+/// fall. A recruited athlete is pushed to apply, but a boy with no wish to
+/// serve doesn't start the file, and the medical exam stops some who do
+/// (asthma, eyesight, an old injury; waivers save most). Drawn once from
+/// his id by his call to serve ([`service_call`]): none below
+/// `APPLY_FROM`, every one past `APPLY_FULL`, `MEDICAL_PASS` of them
+/// through the exam. Sizes proposed, not confirmed.
+pub(crate) fn academy_applicant(p: &Person) -> bool {
+    let apply = clamp((service_call(p) - APPLY_FROM) / (APPLY_FULL - APPLY_FROM), 0.0, 1.0);
+    key_uniform(APPLY_KEY, p.player.id as u64) < apply * MEDICAL_PASS
+}
+
+/// Whether a program can admit a boy as a recruit: anyone at a school that
+/// gives athletic aid or none, and at a service academy only a boy who has
+/// applied ([`academy_applicant`]). An academy's coaches recruit him and
+/// push the file, but the appointment is the academy's: no file, no
+/// letter, whatever his talent (before 2026-12-20 an academy offered every
+/// boy it could read, so its national admissions list held every rated kid
+/// over its grade bar, and a three-star with no other FBS offer took it).
+pub(crate) fn can_admit(prog: &Program, p: &Person) -> bool {
+    !super::ncaa::service_academy(prog) || academy_applicant(p)
+}
+
+/// [`academy_applicant`]'s sizes: the call to serve where boys start to
+/// apply and where all of them do, and the share through the medical exam.
+const APPLY_FROM: f64 = 0.1;
+const APPLY_FULL: f64 = 0.5;
+const MEDICAL_PASS: f64 = 0.85;
+/// The key of [`academy_applicant`]'s draw.
+const APPLY_KEY: u64 = 0xA9_911C;
 
 /// The years in uniform's cost to a boy with no call at all, and their pull
 /// to one fully called ([`service_cost`]).
@@ -4502,7 +4563,7 @@ pub(crate) fn early_offers(w: &mut World, d: Date, class_of: i32, most: f64, sca
         let id = p.player.id as u64;
         let mut fits: Vec<(f64, usize)> = pct
             .iter()
-            .filter(|(j, _)| !p.cal.early_offers.iter().any(|o| o.0 == *j))
+            .filter(|(j, _)| !p.cal.early_offers.iter().any(|o| o.0 == *j) && can_admit(&w.programs[*j], p))
             .map(|&(j, pj)| {
                 let prog = &w.programs[j];
                 let close = closeness(home_miles(&w.high_schools, p, prog));
@@ -6293,6 +6354,8 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
         committed: Option<usize>,
         /// Someone has offered him (public news, lane G9).
         offered: bool,
+        /// He has applied to the service academies (`academy_applicant`).
+        applicant: bool,
         /// His fit to each system (S6).
         fit: [f64; 11],
         /// His S5 speed floor: 3 for the fastest 1 in 100 timed at his
@@ -6335,6 +6398,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 juco_mover: r.juco_mover,
                 committed: p.cal.commit.map(|x| x.0),
                 offered: !p.cal.early_offers.is_empty() || !p.cal.offers.is_empty() || p.cal.commit.is_some(),
+                applicant: academy_applicant(p),
                 fit: super::systems::fits(&p.player, p.player.position, &w.system_norms),
                 fast: floors.get(&r.person).copied().unwrap_or(0),
             }
@@ -6428,6 +6492,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             // Its own region, where it reads every recruit (minor bug 246).
             let region = super::program::region(prog);
             let academic = super::program::academic_reach(prog);
+            let academy = super::ncaa::service_academy(prog);
             let mut seen: Vec<(usize, f64, bool, Position)> = Vec::new();
             let mut worths = Worths::new();
             for c in &cands {
@@ -6438,6 +6503,11 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 }
                 // A staff always keeps its own commitments in view.
                 let ours = c.committed == Some(prog.id);
+                // A service academy can take only a boy who has applied
+                // (`can_admit`).
+                if academy && !c.applicant && !ours {
+                    continue;
+                }
                 // Staffs don't waste offers on blue-chips far above their level.
                 if !ours
                     && ((matches!(prog.division, Division::D2 | Division::NAIA | Division::D3) && c.stars >= 4)
@@ -6610,7 +6680,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             }
             let p = &w.people[o.person];
             let elig = eligibility_gpa(pool[k].gpa, p.cal.test_score, sign_year);
-            if ncaa_tier(programs[j].division, elig) == Eligibility::NonQualifier {
+            if ncaa_tier(programs[j].division, elig) == Eligibility::NonQualifier || !can_admit(&programs[j], p) {
                 continue;
             }
             let special = pool[k].gpa < programs[j].admissions_bar;
@@ -9472,6 +9542,7 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
             p.cal.portal.is_none()
                 && p.cut_here().is_none()
                 && div != Division::JUCO
+                && !super::ncaa::service_owed(&wr.programs[c], p, label)
                 && p.cal.declare_plan != Some(true)
                 && wr.programs[c].plays(label + 1)
                 && !super::college::no_season_left(p, div, label)
@@ -9517,6 +9588,14 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
             continue;
         }
         let Some(c) = p.college else { continue };
+        // A cadet in his third year or later owes his service: leaving now
+        // means enlisted service or paying back his schooling, so no window
+        // takes him, whatever his lean, his role or a cut from the team
+        // (`ncaa::service_owed`). Before 2026-12-21 the portal drew about 19
+        // cadets a year from each academy, juniors and seniors among them.
+        if super::ncaa::service_owed(&w.programs[c], p, label) {
+            continue;
+        }
         // Your own hire opens a window for your program alone (takeover
         // T-B): only that program's players, whatever the year's coach list
         // says.
@@ -9719,6 +9798,7 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
                 || p.cal.lean <= 0.0
                 || p.cal.declare_plan == Some(true)
                 || p.college.is_some_and(|c| super::college::no_season_left(p, w.programs[c].division, label))
+                || p.college.is_some_and(|c| super::ncaa::service_owed(&w.programs[c], p, label))
             {
                 continue;
             }
@@ -12548,7 +12628,7 @@ impl PaidLine {
             if p.stage != Stage::College || p.cal.portal.is_some() || signed_ahead(p).is_some() {
                 continue;
             }
-            let back = 1.0 - gone(p, prog.division, sign_year, bars, read, told.binary_search(&p.player.id).is_ok()).0;
+            let back = 1.0 - gone(p, prog, sign_year, bars, read, told.binary_search(&p.player.id).is_ok()).0;
             july += back;
             if !p.walk_on && back > 0.0 {
                 men.push(man(p, back));
@@ -13549,7 +13629,6 @@ mod tests {
     fn your_class_plan_counts_who_leaves_from_today() {
         let mut w = crate::tests::legacy::seat("college");
         let mine = w.seat.and_then(|s| s.program).unwrap();
-        let div = w.programs[mine].division;
         w.add_class_aged(19);
         let year = w.year;
         let pool: Vec<usize> =
@@ -13580,7 +13659,8 @@ mod tests {
         w.today = Date::ymd(year + 1, 1, 1);
         assert_eq!(next_class(&w), sign);
         let read = RosterRead::today(&w, sign);
-        let go = |w: &World, i: usize, told: bool| gone(&w.people[i], div, sign, w.draft_bars, read, told).0;
+        let go =
+            |w: &World, i: usize, told: bool| gone(&w.people[i], &w.programs[mine], sign, w.draft_bars, read, told).0;
         assert_eq!(go(&w, senior, false), 1.0, "his fifth season, just played, is his last");
         assert!(go(&w, declarer, false) > 0.89, "he means to declare by the January deadline");
         let base = go(&w, backup, false);
@@ -13626,7 +13706,11 @@ mod tests {
         q.cal.count_pending = false;
         let read = RosterRead::today(&w, next);
         assert_eq!(read.played, Played::Ahead);
-        assert_eq!(gone(&w.people[senior], div, next, w.draft_bars, read, false).0, 1.0, "his fifth season is to come");
+        assert_eq!(
+            gone(&w.people[senior], &w.programs[mine], next, w.draft_bars, read, false).0,
+            1.0,
+            "his fifth season is to come"
+        );
     }
 
     /// The January room (Cain 2026-12-10): before the winter window a class

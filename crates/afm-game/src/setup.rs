@@ -755,7 +755,8 @@ pub fn jobs(w: &World, level: &str) -> Value {
             w.programs
                 .iter()
                 // A program that plays this year, with enough players to dress
-                // a team: one that can't is cancelled every game day.
+                // a team: one that can't plays its games on the stand-in only
+                // (`college::sits_out`).
                 .filter(|p| {
                     (p.base.is_some() && p.division != afm_engine::world::data::Division::JUCO
                         || p.division == afm_engine::world::data::Division::JUCO)

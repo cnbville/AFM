@@ -3259,6 +3259,20 @@
   "title": "Ear purpose EP2: delivery, the room's true point, game day by purpose",
   "tldr": "Your locker room speeches now land the way you mean them. A fired-up rally after a bad season fires the room up, harsh words about effort aren't taken as abuse, and pregame and halftime talks read what you were going for."
  },
+ "1273": {
+  "auto": false,
+  "bullets": [
+   "The academies carry squads of their own size, with no scholarship limits, since nobody there is on athletic aid.",
+   "An academy can only offer a boy who has applied, with a nomination and a medical exam.",
+   "Recruits weigh the academy years themselves (plebe summer, the regimen, the academic load), not just the service after.",
+   "Some cadets leave after plebe year, as real ones do."
+  ],
+  "h": "cd7c7627f0ad",
+  "look": "an academy's roster and its signing class.",
+  "players": true,
+  "title": "Bring the academies' recruiting classes to real",
+  "tldr": "Army, Navy and Air Force now recruit like real service academies: big classes of boys who chose to serve."
+ },
  "1274": {
   "auto": false,
   "bullets": [
@@ -3388,6 +3402,19 @@
   "players": true,
   "title": "Move high school grades up at each state's school year's end",
   "tldr": "High school grades now move up when school lets out for the summer, so a summer career sees next year's seniors as seniors from its first day."
+ },
+ "1284": {
+  "auto": false,
+  "bullets": [
+   "Heavier edge rushers are no longer drawn as worse anchors and better zone droppers than lighter ones.",
+   "Heavier tight ends are no longer drawn as better receivers and worse blockers just for their weight.",
+   "Taller and heavier players at every position get their skills from their own gifts, not from their build."
+  ],
+  "h": "746533ce1717",
+  "look": "a recruiting class's heavy and light edge rushers and tight ends, and their skills side by side.",
+  "players": true,
+  "title": "Stop a player's build tilting his skills inside his position",
+  "tldr": "A player's size no longer quietly decides his technique. Heavy and light players at the same position now come out with the same kind of skills."
  },
  "1285": {
   "auto": false,
@@ -3559,6 +3586,18 @@
   "title": "Season history rows: a Division I redshirt row from 2026 reads Backup",
   "tldr": "A man's season history no longer calls his Division I years since 2026 \"Redshirt\" when he was just held off the travel squad."
  },
+ "1299": {
+  "auto": false,
+  "bullets": [
+   "Pregame stories give a big college favourite odds closer to how he really wins.",
+   "A team weighing whether to skip its conference title game now reads its chances the same way."
+  ],
+  "h": "0bccd84b07c8",
+  "look": "the pregame story of a top-10 team against an unranked one.",
+  "players": true,
+  "title": "Size the college stand-in's game luck on real FBS records",
+  "tldr": "Pregame reads of college games now judge the favourite as the games really play out."
+ },
  "1300": {
   "auto": true,
   "bullets": [],
@@ -3594,6 +3633,19 @@
   "title": "Give the losing-room lift only to a new coach",
   "tldr": "A room that just lost wants change. A new coach's fire about hating losing lifts it; the coach who went 2-10 gets less patience for the same speech."
  },
+ "1304": {
+  "auto": false,
+  "bullets": [
+   "A team with a burner no longer pushes every defense into two deep safeties snap after snap.",
+   "Your own slow corners draw a small, real-sized lean to two-high, not a big one.",
+   "Coverage mixes against fast receivers now match real charting."
+  ],
+  "h": "51d555efd6a0",
+  "look": "the coverage calls against your fastest receiver in a game's play log.",
+  "players": true,
+  "title": "Size the two-high lean against a burner on real charting",
+  "tldr": "Defenses respect a speedy receiver the way real ones do: a little more two-deep help, not a whole new game plan."
+ },
  "1305": {
   "auto": false,
   "bullets": [
@@ -3606,6 +3658,33 @@
   "players": true,
   "title": "Give a new head coach build years in the boss's wins goal",
   "tldr": "Your boss now gives a new head coach time to build. Take over a losing team and his first-year win goal fits the team you inherited, not the program's better years before it."
+ },
+ "1306": {
+  "auto": false,
+  "bullets": [
+   "A heavy defensive end is a run stopper with a power rush, not a better cover man.",
+   "A heavy tight end is a better blocker, not a better route runner.",
+   "A lighter man at the same rating carries more of his game in quickness and range."
+  ],
+  "h": "b2aa09f87393",
+  "look": "two defensive ends of the same overall, one heavy and one light, on their Attributes tabs.",
+  "players": true,
+  "title": "Put a heavier man's overall where his body plays",
+  "tldr": "A heavier player now earns his rating where heavier players really win: power, the shed, the anchor and the tackle."
+ },
+ "1307": {
+  "auto": false,
+  "bullets": [
+   "Far fewer NCAA investigations and major cases across college football each year.",
+   "A player's own extra benefit is handled by sitting him and having him repay, not by a case against his school.",
+   "Investigations ask about the people involved, not the whole athletic department.",
+   "Old NIL recruiting cases end with the 2024 court ruling, as they really did."
+  ],
+  "h": "91e4eb775e81",
+  "look": "the bowl lineups and the news of NCAA cases over a few seasons.",
+  "players": true,
+  "title": "IF9: bring the world's NCAA football cases to real",
+  "tldr": "College football's rule breaking now gets caught and punished about as often as it really does, so far fewer programs sit out bowl season under NCAA bans."
  },
  "1308": {
   "auto": true,
@@ -3628,6 +3707,42 @@
   "players": true,
   "title": "Count late-arriving freshmen on campus the day they arrive",
   "tldr": "Seniors from states where school runs late now show up on your Calendar and tryout room on the day they really arrive."
+ },
+ "1310": {
+  "auto": false,
+  "bullets": [
+   "Captain votes bar only men in their first year in school.",
+   "A man's standing in the room counts the years he has been there.",
+   "Freshman and sophomore wording reads his year in school."
+  ],
+  "h": "18e0fef94b0d",
+  "look": "a redshirt in his second year on a captain list.",
+  "players": true,
+  "title": "Read years in school, not seasons played, for the captain vote and class labels",
+  "tldr": "A redshirt sophomore can now be voted a team captain, and stories, tips and legacy lines call him a sophomore, not a freshman."
+ },
+ "1311": {
+  "auto": false,
+  "bullets": [
+   "Safeties blitz about three times as often as before, at the real NFL rate.",
+   "Simulated pressures sometimes send a back off the nickel or a safety instead of a linebacker.",
+   "Linebackers blitz a little less, so the total number of blitzers stays the same.",
+   "Safeties' and corners' sack and pressure lines look more like real ones."
+  ],
+  "h": "421b75144a14",
+  "look": "a strong safety's pressures and sacks over a season.",
+  "players": true,
+  "title": "Send safeties and corners on blitzes as real coordinators do",
+  "tldr": "Defensive coordinators now send safeties and nickel corners on blitzes as often as real NFL staffs, not only linebackers."
+ },
+ "1312": {
+  "auto": false,
+  "bullets": [],
+  "h": "c11ca4dbcfe7",
+  "look": "",
+  "players": false,
+  "title": "Let thin college programs play their games in small worlds",
+  "tldr": ""
  },
  "1313": {
   "auto": false,
@@ -3652,6 +3767,20 @@
   "title": "Trace the catch's read of a linebacker's change of direction",
   "tldr": ""
  },
+ "1315": {
+  "auto": false,
+  "bullets": [
+   "Corners no longer back off a known burner on every snap; defenses answer him with safeties, the shell and the travelling corner.",
+   "A fast receiver's short routes against man come open about as often as anyone's.",
+   "Separation on the stat pages now counts the yards to the defender nearest the receiver, as the NFL's tracking does.",
+   "Completion and yards-after-catch expectations are fitted again to match."
+  ],
+  "h": "7aa77fba648e",
+  "look": "a burner's targets and separation by depth on his player page against a man-heavy defense.",
+  "players": true,
+  "title": "Bring receiver separation from speed to real",
+  "tldr": "Fast receivers no longer get free room on every short route, so speed wins where it really does: deep, and against a defense that has to respect it."
+ },
  "1316": {
   "auto": false,
   "bullets": [],
@@ -3674,6 +3803,102 @@
   "players": true,
   "title": "Fast slow screens: read the people through a small scan table",
   "tldr": "Home, the recruiting desks, the cap board, Find and squad needs open much faster, most of all on Macs with 8 GB of memory."
+ },
+ "1318": {
+  "auto": false,
+  "bullets": [
+   "High school defenders no longer break on the ball like NFL defenders, so passers see the windows that are really there.",
+   "A deep throw always gets enough on it to reach the receiver.",
+   "High school passing gains a little more a throw and completes a little less, closer to real varsity games.",
+   "College and pro passing barely change."
+  ],
+  "h": "aee6a5f97fe2",
+  "look": "a high school game's deep shots and its passing line.",
+  "players": true,
+  "title": "Make high school passes reach real depth",
+  "tldr": "High school quarterbacks now take real shots down the field, and defenders read throws at their own level's speed."
+ },
+ "1319": {
+  "auto": false,
+  "bullets": [
+   "A corner or safety blocked after the catch shows his shed, his hands and his lower body on the tape."
+  ],
+  "h": "60b3c1f38dd8",
+  "look": "the film of a corner on a screen or a catch in front of him.",
+  "players": true,
+  "title": "Tape: a cover man's block after the catch shows his shed and body",
+  "tldr": "Film now shows how a cover man takes on a block after the catch."
+ },
+ "1321": {
+  "auto": false,
+  "bullets": [
+   "Passers read the coverage they see, not a corner's forty time, so a fast corner gets tested as often as anyone.",
+   "A fast corner wins his races at the catch: fewer yards after the catch and more tackles.",
+   "A corner's speed is no longer overvalued against his coverage skills."
+  ],
+  "h": "2705102009e1",
+  "look": "a fast corner's targets and yards allowed on the season stats.",
+  "players": true,
+  "title": "Read a defender's closing speed as a typical starter's in the passer's window",
+  "tldr": "Quarterbacks now challenge fast corners the way real ones do, so a corner's speed shows where it should: in the race for the ball."
+ },
+ "1322": {
+  "auto": false,
+  "bullets": [],
+  "h": "a749d994c7a8",
+  "look": "",
+  "players": false,
+  "title": "CLAUDE.md: lane IF9 built",
+  "tldr": "_Generated by Claude Code_"
+ },
+ "1324": {
+  "auto": false,
+  "bullets": [
+   "From his third year a cadet owes his service, so he no longer enters the transfer portal.",
+   "First- and second-year cadets can still leave or transfer, as real ones do.",
+   "Academy staffs plan their classes knowing their upperclassmen are staying."
+  ],
+  "h": "53f767c9e4a4",
+  "look": "an academy's roster by class.",
+  "players": true,
+  "title": "Keep cadets who owe their service out of the portal",
+  "tldr": "Cadets at Army, Navy and Air Force now stay once their service obligation starts, so academy squads keep their juniors and seniors."
+ },
+ "1325": {
+  "auto": false,
+  "bullets": [],
+  "h": "3b2a7b3beb90",
+  "look": "",
+  "players": false,
+  "title": "Fix main's red full tests: the truth switch's flag and the game day test",
+  "tldr": ""
+ },
+ "1326": {
+  "auto": false,
+  "bullets": [
+   "\"I see you as a starter next year if you progress\" is a plan he expects, not a promise on his file.",
+   "Words like \"considering\", \"the plan is\" or \"hopefully\" keep a line a plan.",
+   "Say it as settled (\"you'll start\") or give your word, and it's still a promise.",
+   "The whole plan stays with him for the rest of the talk."
+  ],
+  "h": "0218b1dffa76",
+  "look": "a one-on-one where you tell a player where you see him next season.",
+  "players": true,
+  "title": "Tell a plan apart from a promise in talks",
+  "tldr": "When you tell a player how you see his future, he now hears it as your plan, not a promise you'll be held to."
+ },
+ "1327": {
+  "auto": false,
+  "bullets": [
+   "Ask him for a ballpark after he counters and he gives you the number he just named, not a higher one.",
+   "Saying yes to his counter shows the deal in its own terms on the confirm card.",
+   "His first number already counts what moving his family costs him."
+  ],
+  "h": "6c26c8245c3d",
+  "look": "an interview where you offer low, then ask for his ballpark.",
+  "players": true,
+  "title": "Give a coach you're hiring one asking number",
+  "tldr": "A coach you're hiring now sticks to one number through the whole talk."
  },
  "318": {
   "auto": true,

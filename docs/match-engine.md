@@ -5880,6 +5880,76 @@ The separation rows before this lane are main's own read (the defender nearest t
 **What is left.** Wide receivers are still about 0.65 yards too open, almost all of it on short throws against zone (0-5 air yards about 5.3 yards, real about 3.3), where the underneath zone defender is about 5 yards from the receiver when the ball is thrown (`GAPS.md`, "Receivers are open by a yard too much on short throws"). The spread is too wide at both ends: on the new measure 21% of targets are under a yard (Next Gen Stats' tight windows, 15.2% of the league's), so `match_check`'s contested share, which counts throws under a yard, now reads wide receivers at 22.7% of targets (FTN's charted contested balls 17.0%); the catch itself doesn't read the record, so no game changed with it. A corner's speed is still worth about 6.5 times real: his targets fall with his speed (-0.31 a game for 0.2 s), likely the passer's window reading his true closing speed, not traced. Sizes proposed, not confirmed.
 
 **What else it touches.** The same engine runs at every level, so receivers' and corners' lines move a little, CPOE and YAC over expected read the refitted models (the Data section, the stat book, the tape's throw rows and growth from results' throw evidence, `expected_completion_at`), and the value tables measure again on the nightly run.
+## Short throws against zone (the short zone lane, 2026-12-21)
+
+After the separation-from-speed lane above, wide receivers were still about 0.6 yards more open at the catch than Next Gen Stats shows (3.48 against 2.88 on NFL seed 1), most of it on throws under 5 air yards against zone (5.35 yards; about 3.3 real, Next Gen Stats seasons split by each man's depths). A scratch trace of every target (where each defender stood when the ball left, his job, the call, the drop) found the defender who could make the play was simply too far away when the ball was thrown. He closed at a real pace once he broke on it (about 2.7 yards in the ball's 0.95 s), but he started 10 yards from the catch point on average, 12 to 15 on hitches and quick outs. Against Cover 2 and Tampa 2, where the corner owns the flat, short throws were already about real (3.4 and 3.5 yards); against Cover 3, Cover 3 match and Cover 4 they ran 6.3 to 6.6.
+
+- **The cause: two zone defenders ignored what the offense showed them.** The curl-flat defender's landmark sat 10 yards from the ball whatever the receivers did (`assign_defense`, `curl_flat`), so on the wide side of the field, or against a wide split, he stood 10 or more yards inside the outside receiver: 19 to 20 yards from the sideline against hitches caught 9 yards from it. His area (12 yards wide) stopped short of the outside man's hitch and quick out, so nobody underneath played them. And a deep-third or quarters corner ran to his landmark 16 yards deep on every dropback with no vertical in his area: on quick throws, made about 2 s after the snap, he was still bailing at 15 yards and 2 to 3 yards a second, where real corners are coached to read the quick drop and sit on the short throws in front of them.
+- **The fix** (`game/scrimmage.rs`). The curl-flat landmark is read off the widest receiver on his side, 3 yards inside him (`CURL_INSIDE`), never tighter to the ball than the old 10 yards (`CURL_OFF`) and never within 6 yards of the sideline (`CURL_EDGE`). An outside deep man (a deep third or a quarter outside the hashes, `QUICK_WIDE`) who reads a quick drop, 0.3 s after he reads pass (`QUICK_SEEN`), stops bailing at 9 yards past the line (`QUICK_SIT`, `quick_read`); a vertical in his area is still carried with its cushion. Sizes proposed, not confirmed.
+- Tried and dropped: a slower pedal for a deep man with no vertical in his area (0.6 and 0.75 of his top speed) moved nothing past the quick-drop read.
+
+**Results** (`AFM_RECDIAG=1 match_check <level> <games> <seed>`, main a9ea1d0 then the lane on the same games; separation and its splits from the lane's scratch trace; real NFL 2021-25 or Next Gen Stats 2018-25 unless marked):
+
+| | NFL seed 1, 2,000 games | NFL seed 2, 2,000 | real |
+|---|---|---|---|
+| wide receivers' separation | 3.48, 3.22 | 3.65, 3.40 | 2.88 |
+| tight ends' separation | 3.24, 3.30 | 3.36, 3.46 | 3.27 |
+| wide receivers against zone, under 5 air yards | 5.35, 4.62 | 5.56, 4.88 | about 3.3 (every coverage) |
+| the same, 5-9 air yards | 3.71, 3.20 | 3.87, 3.41 | about 3.0 (every coverage, 0-9) |
+| under 5 air yards by call: Cover 3, Cover 4, Cover 2 | 6.61, 6.26, 3.36 to 5.57, 5.27, 3.14 | | |
+| wide receivers' targets under a yard | 25.4%, 27.0% | 23.1%, 24.2% | 15.2% (tight windows) |
+| pass yards a team game | 225.3, 219.2 | 241.1, 239.0 | 218.6 |
+| completion | 64.7%, 64.3% | 65.4%, 65.2% | 64.5% |
+| yards an attempt | 7.29, 7.16 | 7.68, 7.60 | 7.05 |
+| interceptions a team game | 0.71, 0.72 | 0.66, 0.66 | 0.76 |
+| points a team game | 25.83, 25.31 | 27.52, 27.16 | 22.51 |
+
+FBS (2,000 games, seed 1): wide receivers 3.37 to 3.26 yards apart, pass yards a team game 211.4 to 205.1, completion 60.5% to 60.2% (cfbfastR 60.6%), points 25.06 to 24.83 (26.97). High school (1,000 games, seed 1): wide receivers 3.21 to 3.17, pass yards 118.4 to 117.2, points 22.40 to 22.26 (MaxPreps 25.9): high school barely moves. The match engine band test passes: NFL 26.17 points, 64.5%, CPOE +0.5, 7.53 a throw; FBS 26.24, 59.8%, CPOE -0.4, 7.44.
+
+**What is left.** Wide receivers are still about 0.35 yards too open (3.22 to 3.40 against 2.88), and short throws against Cover 3 and Cover 4 still run about 2 yards more open than against Cover 2. The corner reads the quick drop only once he has already bailed to 10 or 11 yards (11.7 deep at the release on quick outs), and the curl-flat still walls the deepest route in his area, so a sit or flat under him comes open. The spread stays too wide at the tight end too: more targets under a yard than real, while the mean is high. Tight ends gain 0.06 to 0.10 yards, since the curl-flat now plays wider of the seams and hooks they work.
+
+**What else it touches.** The same coverage plays at every level and in every league, so receivers', corners' and underneath defenders' lines move a little, CPOE and YAC over expected read the models fitted on the old separation, and the value tables measure again on their next nightly run.
+## The passer's window reads a typical defender's speed (a corner's speed, 2026-12-21)
+
+After the separation lane (above) a corner's Speed and Acceleration were still worth far more than real tracking allows, and his own targets fell with his speed, where real faster corners are thrown at as often (`data/real-world/cb_speed.json`: +0.0025 targets a dropback a 0.1 s of forty faster, 95% -0.0019 to +0.0068; deeper, +0.34 air yards a target, and 0.15 yards less after the catch).
+
+- **The cause.** The passer's window (`window`) worked out how much of the gap each defender could close in the ball's flight from that defender's own top speed and sprint. So he saw a fast corner's man as covered and a slow corner's man as open before the race was run, and threw away from the fast one: on twin games his targets fell 9% for 0.2 s of forty and his deep targets 22%, at the same separation, completion and yards a throw. Real passers read where a man is, his leverage and how he is moving, not his forty.
+- **The fix** (`game/scrimmage.rs`, `read_pace`). In the window each defender closes at the typical starter's top speed and sprint at his position and level, as tired as he is. His own speed still plays in full at the catch point (`catch_point`) and after it, so a fast corner wins his races there: in breakups, in the yards after the catch and in the tackle.
+
+**Results** (twins: the NFL typical team's first corner, Speed and Acceleration +8 against -8, about 0.2 s of forty, the same 20,000 games on seed 161; FBS 10,000 on seed 151; main a9ea1d0, then this lane; a game unless marked):
+
+| | before | this lane | real (for 0.2 s) |
+|---|---|---|---|
+| NFL points allowed | -0.81 (se 0.08) | -0.32 (0.08) | |
+| NFL dropbacks' EPA | -0.48 | -0.30 | |
+| NFL runs' EPA | -0.26 | -0.12 | |
+| NFL his targets | -0.29 of 3.2 | -0.05 | about none (+0.18, 95% -0.14 to +0.50) |
+| NFL his deep targets (20+ air yards) | -0.11 of 0.50 | -0.03 | |
+| NFL yards after the catch on his catches, a catch | -0.16 | -0.25 | -0.29 |
+| NFL yards a dropback he is on the field | -0.105 | -0.058 | +0.03 (-0.05 to +0.10) |
+| FBS points allowed | -0.44 (0.13) | -0.35 (0.13) | |
+| FBS his targets | -0.30 of 3.5 | -0.06 | |
+| FBS his air yards a target | -0.25 | +0.21 | deeper (+0.68 for the NFL) |
+
+So a corner 0.1 s faster is worth 0.16 points a game at the NFL (0.41 before; at most 0.04 counting yards a dropback in real play). In yards a dropback the engine now sits just past the edge of real's band (-0.058 against -0.047); the rest of the points are the extra sacks behind his coverage (+0.06 a game) and his run stops (his tackles +0.22 a game, runs' EPA -0.12), which real charting doesn't count.
+
+Leagues (`AFM_RECDIAG=1 match_check <level> <games> 1`, NFL 4,000, FBS 2,000, high school 1,000, before and after):
+
+| | before | this lane | real |
+|---|---|---|---|
+| NFL points a team game | 25.77 | 25.61 | 22.51 |
+| NFL pass yards | 223.9 | 222.1 | 218.6 |
+| NFL completion | 64.7% | 64.6% | 64.5% |
+| NFL interceptions | 0.711 | 0.714 | 0.756 |
+| NFL wide receivers' separation | 3.77 | 3.78 | 2.88 |
+| FBS points | 25.06 | 25.10 | 26.97 (cfbfastR) |
+| FBS pass yards | 211.4 | 209.0 | |
+| FBS interceptions | 0.657 | 0.682 | |
+| High school points | 22.40 | 22.61 | 25.9 (MaxPreps) |
+| High school pass yards | 118.4 | 119.1 | |
+
+**What is left.** The faster corner's defense still calls two-high less (-0.47 calls a game for 0.2 s, the shell lean at real's size, `SHELL_FEAR`), and in the engine its two-high shells give up more than its single-high ones, since the league plays too much two-high ("The two-high lean, sized on real" in `docs/trials/corner-speed-trace.md`). Sizes proposed, not confirmed.
+
 ## Getting out of the pocket (the escape lane, 2026-12-21)
 
 The ask: `GAPS.md`'s "Few passers get out of the pocket" (high), raised again by the throwaway lane: out of the pocket the NFL test league threw it away 0.09 times a team game (real 0.83), because few passers ever got there. Trace the cause and size the escapes, scrambles and rollouts against real. Measured with `match_check <level> <games> <seed>` and `AFM_GAPS=1` on main 616bd4c and on the lane, against nflverse's 2023-25 regular seasons with FTN's charting and Next Gen Stats' pressure (60,543 dropbacks). Every size is proposed, not confirmed.
@@ -6036,3 +6106,37 @@ Measured with `match_check` on 4,000 games a level, seed 7, over main d46b7f8 on
 Each fix alone in high school, over main 7214c78 (6.61 and 59.4% before): the break 6.69 yards a pass and 59.1%, the ball 6.70 and 58.8%. A ball 7 mph faster on every throw (a throwaway arm) gave 7.04 and 57.9%: the map's speed on the short and middle throws is the biggest part of what is left in the window, and it rests on the research's thin high school source.
 
 **What is left.** High school throws still come up 1.1 yards a pass short, and the short yards aren't only the passing: runs gain 4.98 a carry with sacks in (MaxPreps 5.99) and the game 0.45 points a play (0.58), while the winners score their margin by running 54 plays a game (real 46), not on 8.3 yards a play (engine 6.9). Not traced here (the stop rule): the long-play wall the college and pro runs share, a test league whose high school starters are drawn at 42 ± 4.5 overall when the player model's high school seniors run 32 to 49 and its five-stars 63, and high school defenses playing two-high zone on 51% of dropbacks (FBS 42%), since a high school coordinator reads too little to lean off his family's base mix.
+
+## Two-high shells sized on real calls (2026-12-21)
+
+The ask: the NFL test league played two-high on 47% of dropbacks (real about 41%), and its two-high shells gave up more than its single-high ones, where real two-high gives up a little less and far fewer explosives. Real numbers are in `data/real-world/shells.json` (`scripts/shells_real.py`: nflverse play-by-play with participation's FTN coverage, 2022-25 regular seasons, 75,618 dropbacks charted one-high or two-high). `match_check` prints the shells by situation against it, and `AFM_SHELL=1` the throws behind them.
+
+**The real shape.** Two-high (Cover 2, 4, 6, 2-man) on 41.5% of those dropbacks: 39.9% in the middle downs, 47.7% on second or later and 8 or more to go, 24.9% with 2 or less. A dropback against two-high gains 6.27 yards at 0.036 EPA, against one-high 6.49 at 0.056; 20+ gains 7.1% and 9.2%; sacks 5.0% each. Against two-high the passer throws shorter (7.07 air yards, one-high 8.20), deep less (10.1% of throws 20+ in the air, 12.5%) and completes more (68.2%, 62.4%).
+
+**Cause 1, the call** (`game/calling.rs`, `shell_mix`). The four coordinators' families were guessed weights (Cover 3, quarters, man pressure, Cover 2, each a quarter of the test league), and they called Cover 2 and Tampa 2 on 24.5% of dropbacks (real Cover 2, Tampa 2 charted with it, 19.1%) and Cover 3 and Cover 3 match on 18.2% (real 24.6%). The situation's leans are about real's size (second and 8+ against the middle downs: odds × 1.5, real 1.37; 2 or less × 0.55, real 0.50), so the base was the cause. Each family's Cover 3 and Cover 3 match are now × 1.45, Cover 6 × 1.29, Cover 2, Tampa 2 and 2-man × 0.73, so every family keeps its lean and the league's mix is real's. Cover 0 stays at 7.0% (real 4.1%): its red zone and short-yardage leans were sized on it.
+
+**Results** (`AFM_SHELL=1 match_check <level> <games> 1`, NFL 4,000, FBS 2,000, high school 1,000, main b5dabcb and after):
+
+| | main | this lane | real (NFL) |
+|---|---|---|---|
+| NFL two-high, all dropbacks | 47.1% | 40.2% | 41.5% |
+| NFL middle downs / 2nd and 8+ / 2 or less | 45.0 / 56.9 / 26.8% | 38.3 / 49.0 / 22.8% | 39.9 / 47.7 / 24.9% |
+| NFL man share | 41.9% | 39.3% | 36.2% |
+| NFL EPA a dropback, two-high / one-high | +0.098 / +0.085 | +0.108 / +0.102 | +0.036 / +0.056 |
+| NFL yards a dropback, two / one | 6.52 / 5.93 | 6.53 / 6.09 | 6.27 / 6.49 |
+| NFL 20+ gains a dropback, two / one | 7.9% / 7.3% | 7.7% / 7.3% | 7.1% / 9.2% |
+| NFL points a team game | 25.61 | 25.94 | 22.51 |
+| NFL pass yards | 222.1 | 225.0 | 218.6 |
+| NFL completion | 64.6% | 64.8% | 64.5% |
+| FBS two-high | 45.8% | 38.8% | |
+| FBS points | 25.10 | 25.26 | 26.97 (cfbfastR) |
+| High school two-high | 49.9% | 44.4% | |
+| High school points | 22.61 | 22.44 | 25.9 (MaxPreps) |
+
+The league's mix is real's, and per dropback the two shells are now about even (+0.006 EPA apart, real -0.020). The points rose 0.33 a game because the engine's Cover 3 is its leakiest coverage (+0.20 EPA a dropback, real +0.10), and it is called more.
+
+**Cause 2, how the shells play, traced and not fixed.** The explosives still run the wrong way, from two places:
+- **Against Cover 2 and Tampa 2 the passer throws deep 1.6 times real's share** (16% of throws 20+ in the air, real 9.2%; air 9.7 yards, real 6.2), and the deep ball is open: 3.6 yards from the nearest man at the catch, the most of any coverage (Cover 3 2.1, Cover 4 2.2). At the throw the nearest deep man is 9.6 yards to the side of the aim point (Cover 3 5.6). On deep balls toward the sideline (the aim 0 to 6 yards in) he stands 15 yards in from the sideline, 13.5 yards off: with two verticals in his half the half safety splits them (`0.6 × their mean + 0.4 × the deepest`), and the inside one is the deepest early. One try, a half safety playing a lone vertical over the top from the inside (2 yards, in place of 0.65 of the way from his spot), moved nothing (16.2% deep), since the open ball comes off two verticals, not one; taken out. Their catch rate on those balls is real's (39.7%, real 37.6%): it is the volume.
+- **Against man (Cover 1, 2-man) the passer rarely throws deep and lives in the flat**: go, fade and seam 6.0% of Cover 1's targets (real 13.1%) and the flat, quick out and swing 38.2% (22.7%) at 73% caught, so one-high's 20+ gains are 7.3% of dropbacks (real 9.2%) and Cover 1 completes 66% (real 58%).
+
+Sizes proposed, not confirmed.

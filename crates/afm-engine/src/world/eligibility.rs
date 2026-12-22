@@ -210,6 +210,16 @@ pub fn school_year(p: &Person, season: i32) -> i32 {
     season - p.class_of + 1 - p.roads.away_years as i32
 }
 
+/// The years in school he has behind him as of the season in play (or the
+/// one to come once it's counted): `school_year` less one, never below 0.
+/// It is the "freshman", "sophomore" and "senior" of every line, tip and
+/// storyline, so a redshirt or a man who sat for grades is read by the
+/// years he has been enrolled, not the seasons he has played
+/// (`college_seasons` is for eligibility only).
+pub fn years_done(w: &super::World, p: &Person) -> u32 {
+    (school_year(p, next_season(w)) - 1).max(0) as u32
+}
+
 /// The football years he has been on his team before `season`: on his
 /// college's roster (a year he practised and didn't play counts: a
 /// redshirt, a transfer's sit, a year out for grades), or seasons with his
