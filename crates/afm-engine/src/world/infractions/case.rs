@@ -285,11 +285,30 @@ const INTERVIEWS: f64 = 0.3;
 /// provable).
 const CIRCUMSTANTIAL: f64 = 0.5;
 
-fn circumstantial(w: &World, a: &Act, l: &Lead) -> bool {
-    matches!(a.rule, R::Tampering)
-        && !super::passed(w, Pending::ReasonablePerson, w.today)
-        && !matches!(l.channel, Channel::Office | Channel::Paper | Channel::Law | Channel::Enforcement)
-        && l.part != Some(Part::Did)
+/// How much of a lead's strength reaches the staff's part: all of it, but
+/// for tampering before the reasonable-person standard on anyone's word but
+/// the man who did it, a record or the school's own report. Through a
+/// go-between nobody the NCAA can ask (an agent, a trainer, a former
+/// teammate) the player's, a rival's or a story's word shows only that
+/// someone called, not who sent him, and proves nothing of the staff's part;
+/// through the collective, a booster the school answers for, it counts half
+/// (proposed, not confirmed; the NCAA proposed presuming the violation in
+/// 2026 because a go-between's tampering was so seldom provable).
+fn hearsay(w: &World, a: &Act, l: &Lead) -> f64 {
+    if !matches!(a.rule, R::Tampering)
+        || super::passed(w, Pending::ReasonablePerson, w.today)
+        || matches!(l.channel, Channel::Office | Channel::Paper | Channel::Law | Channel::Enforcement)
+        || l.part == Some(Part::Did)
+    {
+        return 1.0;
+    }
+    if unreached(a) && l.part != Some(Part::There) { 0.0 } else { CIRCUMSTANTIAL }
+}
+
+/// Tampering through a go-between the NCAA can't interview: an agent, a
+/// trainer or a former teammate, none of them bound by its rules.
+fn unreached(a: &Act) -> bool {
+    a.go_between && a.there.is_empty()
 }
 /// The reasonable-person standard (item 15): tampering charged on
 /// circumstantial evidence, half the doubt gone.
@@ -620,10 +639,16 @@ pub(crate) fn sure(w: &World, k: u32) -> f64 {
     match a.case.and_then(|c| super::yours::heard(w, c)) {
         Some(y) => e = super::yours::sure(w, y, k, e),
         // The men asked about tampering, other than the one who did it,
-        // can only say what they saw or heard: circumstantial too.
+        // can only say what they saw or heard: circumstantial too, and
+        // nothing of the staff's part when the go-between is out of reach.
         None if super::knowers::knowers(a).len() >= 2 => {
-            let half = matches!(a.rule, R::Tampering) && !super::passed(w, Pending::ReasonablePerson, w.today);
-            e += (1.0 - e) * INTERVIEWS * if half { CIRCUMSTANTIAL } else { 1.0 };
+            let doubt = matches!(a.rule, R::Tampering) && !super::passed(w, Pending::ReasonablePerson, w.today);
+            let weight = match () {
+                _ if !doubt => 1.0,
+                _ if unreached(a) => 0.0,
+                _ => CIRCUMSTANTIAL,
+            };
+            e += (1.0 - e) * INTERVIEWS * weight;
         }
         None => {}
     }
@@ -641,7 +666,7 @@ fn on_record(w: &World, k: u32) -> f64 {
         .leads
         .iter()
         .filter(|l| l.act == k)
-        .map(|l| strength(l) * if circumstantial(w, a, l) { CIRCUMSTANTIAL } else { 1.0 })
+        .map(|l| strength(l) * hearsay(w, a, l))
         .fold(0.0, |acc, s| 1.0 - (1.0 - acc) * (1.0 - s))
 }
 

@@ -615,6 +615,8 @@ pub fn channel(a: &Act, part: Part, tie: Tie, exposed: bool, u: f64) -> Channel 
 /// confirmed). The eligibility audit, a contract the league reviews, a
 /// betting monitor's alert, the Commission's audits, call logs, a post
 /// online; a ghost transfer from February 2026 is on the portal's record.
+/// What went off the books (a staff member's NIL arrangement, tampering
+/// through a go-between) leaves the school's paper trail nothing.
 pub fn eyes(w: &World, a: &Act, today: Date) -> [f64; 4] {
     let bets = super::acts::legal_bets(today);
     let big = a.dollars >= 50_000.0;
@@ -623,11 +625,17 @@ pub fn eyes(w: &World, a: &Act, today: Date) -> [f64; 4] {
     match a.rule {
         R::RecruitInducement => [0.0, if big && fbs { 0.02 } else { 0.005 }, if big { 0.003 } else { 0.0 }, 0.0],
         R::ExtraBenefit => [0.03, 0.005, 0.0, 0.0],
-        R::NilInducement => [0.05, 0.0, 0.0, 0.0],
+        // The deal's paperwork names the collective, not the coach who set
+        // it up: only someone in it shows his part (Florida State, 2024:
+        // the transfer he met with).
+        R::NilInducement => [0.0; 4],
         R::UnclearedDeal => [0.2, 0.02, 0.0, 0.0],
         R::CapEvasion => [0.2, 0.02, 0.0, 0.0],
         R::AgentBenefits => [0.02, 0.02, 0.005, 0.0],
         R::ImpermissibleContact => [if a.willful { 0.05 } else { 0.1 }, 0.0, 0.0, 0.0],
+        // A go-between's calls are on no log the school or the NCAA can
+        // read; only the story is left.
+        R::Tampering if a.go_between => [0.0, 0.01, 0.0, 0.0],
         R::Tampering => [0.02, 0.01, 0.0, 0.0],
         R::GhostTransfer if a.date.is_some_and(|d| book::rule(R::GhostTransfer).in_force(d)) => [1.0, 0.0, 0.0, 0.0],
         R::StaffLimits => [0.1, 0.0, 0.0, 0.0],
