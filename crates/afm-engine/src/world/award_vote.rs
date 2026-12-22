@@ -53,9 +53,9 @@ const POOL_SPREAD: [f64; POOLS] = [79.0, 57.0, 45.0, 45.0, 35.0, 28.0];
 pub const DEFENSE_POINT: f64 = 0.4;
 
 /// What a whole season of wins is worth to a player's case, in points: the
-/// MVP goes to the best teams (one win in 17 about 18 points), the other
+/// MVP goes to the best teams (one win in 17 about 17 points), the other
 /// awards lean on winning a third as much (the AP's winners 1999-2025).
-pub const MVP_WINS: f64 = 304.0;
+pub const MVP_WINS: f64 = 294.0;
 pub const PLAYER_WINS: f64 = 100.0;
 
 /// The Heisman voters' weights, on the ballots' own scale: a season's
@@ -128,8 +128,10 @@ pub struct Season {
     pub pos: Position,
     stats: f64,
     film: f64,
-    /// Expected points a passer, runner or receiver added.
-    epa: f64,
+    /// What it was worth to his team: his yards and touchdowns and the
+    /// expected points he added. A catch's expected points are shared with
+    /// the passer who threw it, and a catch alone counts nothing.
+    worth: f64,
     /// Played on the stand-in: no box score, so the voters go by how good
     /// he is.
     blank: bool,
@@ -143,7 +145,11 @@ impl Season {
             pos,
             stats: if blank { level } else { stats_value(l, pos) },
             film: if blank { level } else { l.grade_sum },
-            epa: if blank { 0.0 } else { l.pass_epa + l.rush_epa + l.rec_epa },
+            worth: match blank {
+                true => level,
+                false if is_defense(pos) => stats_value(l, pos),
+                false => stats_value(l, pos) - 0.5 * l.rec as f64 + l.pass_epa + l.rush_epa + 0.5 * l.rec_epa,
+            },
             blank,
         }
     }
@@ -170,7 +176,7 @@ pub fn read_seasons(seasons: &[Season], teams: usize) -> Vec<Read> {
         against_spot(&seasons.iter().map(|c| (c.pos, c.stats, c.film, film_weight(c.pos))).collect::<Vec<_>>(), teams);
     let over =
         |f: &dyn Fn(&Season) -> f64| above_typical(&seasons.iter().map(|c| (c.pos, f(c))).collect::<Vec<_>>(), teams);
-    let (stats, film, total) = (over(&|c| c.stats), over(&|c| c.film), over(&|c| c.stats + c.epa));
+    let (stats, film, total) = (over(&|c| c.stats), over(&|c| c.film), over(&|c| c.worth));
     // The stand-in's seasons carry no box score: his place among the
     // starters, in the points a real season would be apart.
     let sized = |c: &Season, (d, z): (f64, f64)| match pool(c.pos) {

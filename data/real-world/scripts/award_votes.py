@@ -155,7 +155,9 @@ def nfl_year(d, y, wins):
         [r.pos == "QB", r.pos.isin(["RB", "WR", "TE"]), r.pos == "LB", r.pos.isin(["CB", "S"])],
         [run + throw, run, tackles + stops + 3 * r.def_pass_defended, 0.5 * tackles + stops + 4 * r.def_pass_defended],
         0.6 * tackles + stops + 1.5 * r.def_qb_hits + 3 * r.def_pass_defended)
-    r["worth"] = r.points + r.passing_epa + r.rushing_epa + r.receiving_epa
+    # A catch's expected points are shared with the passer; a catch alone
+    # counts nothing.
+    r["worth"] = r.points - 0.5 * r.receptions + r.passing_epa + r.rushing_epa + 0.5 * r.receiving_epa
     r["group"] = r.pos.map(GROUP)
     n = {"QB": 32, "RB": 32, "R": 64, "L": 96, "LB": 64, "DB": 96}
     r["over"], r["old"] = over_typical(r, "points", "group", n)
