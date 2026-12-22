@@ -8,6 +8,32 @@ its changes land in the next one. Do not edit above the marker by hand: change t
 `## Patch note` section or `docs/patch-notes/curated.json` and run the workflow again.
 The app number is 0.2.<Mac app run>. Entries from 0.2.492 and older are hand-written.
 
+## 0.2.1145 (22 Dec, shipped): fix main's red full tests: the truth switch's flag and the game day test (PR #1325), tell a plan apart from a promise in talks (PR #1326), give a coach you're hiring one asking number (PR #1327), and 3 more
+**TLDR:** 6 changes ship together. Fix main's red full tests: the truth switch's flag and the game day test When you tell a player how you see his future, he now hears it as your plan, not a promise you'll be held to. Plus 4 more below.
+- Fix main's red full tests: the truth switch's flag and the game day test (PR #1325): no summary in the PR
+- Tell a plan apart from a promise in talks (PR #1326): When you tell a player how you see his future, he now hears it as your plan, not a promise you'll be held to.
+- "I see you as a starter next year if you progress" is a plan he expects, not a promise on his file. (PR #1326)
+- Words like "considering", "the plan is" or "hopefully" keep a line a plan. (PR #1326)
+- Say it as settled ("you'll start") or give your word, and it's still a promise. (PR #1326)
+- The whole plan stays with him for the rest of the talk. (PR #1326)
+- Give a coach you're hiring one asking number (PR #1327): A coach you're hiring now sticks to one number through the whole talk.
+- Ask him for a ballpark after he counters and he gives you the number he just named, not a higher one. (PR #1327)
+- Saying yes to his counter shows the deal in its own terms on the confirm card. (PR #1327)
+- His first number already counts what moving his family costs him. (PR #1327)
+- Keep cadets who owe their service out of the portal (PR #1324): Cadets at Army, Navy and Air Force now stay once their service obligation starts, so academy squads keep their juniors and seniors.
+- From his third year a cadet owes his service, so he no longer enters the transfer portal. (PR #1324)
+- First- and second-year cadets can still leave or transfer, as real ones do. (PR #1324)
+- Academy staffs plan their classes knowing their upperclassmen are staying. (PR #1324)
+- Size the college stand-in's game luck on real FBS records (PR #1299): Pregame reads of college games now judge the favourite as the games really play out.
+- Pregame stories give a big college favourite odds closer to how he really wins. (PR #1299)
+- A team weighing whether to skip its conference title game now reads its chances the same way. (PR #1299)
+- Read a defender's closing speed as a typical starter's in the passer's window (PR #1321): Quarterbacks now challenge fast corners the way real ones do, so a corner's speed shows where it should: in the race for the ball.
+- Passers read the coverage they see, not a corner's forty time, so a fast corner gets tested as often as anyone. (PR #1321)
+- A fast corner wins his races at the catch: fewer yards after the catch and more tackles. (PR #1321)
+- A corner's speed is no longer overvalued against his coverage skills. (PR #1321)
+- Look at: a one-on-one where you tell a player where you see him next season. (PR #1326) an interview where you offer low, then ask for his ballpark. (PR #1327) an academy's roster by class. (PR #1324)
+- Docs and tooling merged too, no game change: CLAUDE.md: lane IF9 built (PR #1322).
+
 ## 0.2.1139 (21 Dec, shipped): let thin college programs play their games in small worlds (PR #1312)
 **TLDR:** Let thin college programs play their games in small worlds
 
