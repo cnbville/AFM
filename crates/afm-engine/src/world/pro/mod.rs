@@ -505,7 +505,7 @@ pub(crate) fn rebuild(w: &mut World) {
 /// A team's view of a player (topic 7: each staff's own eyes): his overall
 /// with a keyed misread that shrinks with the GM's judgment and the film
 /// on him.
-pub(crate) fn grade(w: &World, t: usize, i: usize) -> f64 {
+pub fn grade(w: &World, t: usize, i: usize) -> f64 {
     let p = &w.people[i];
     // A kicker's kicks count with his rating (realism audit item 18).
     let ovr = kicks::seen(w, i);

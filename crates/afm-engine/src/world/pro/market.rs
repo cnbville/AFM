@@ -293,7 +293,7 @@ pub fn consensus(w: &World, i: usize) -> f64 {
 /// is the grade `money::market_share` turns into that share of the top
 /// five. Thresholds on this scale (a 90 is top-five money, an 80 the top
 /// third of the starters) hold whatever the league's talent drifts to.
-pub(crate) fn market_grade(w: &World, pos: Position, read: f64) -> f64 {
+pub fn market_grade(w: &World, pos: Position, read: f64) -> f64 {
     let list = &w.market.ladder[pos.index()];
     if list.is_empty() {
         return read;
@@ -417,7 +417,7 @@ pub(crate) fn set_ladders(w: &mut World) {
 
 /// What a veteran of this grade costs a year on the open market at his age
 /// (no record limit: realism audit item 4).
-pub(crate) fn market_price(w: &World, pos: Position, view: f64, credited: u32, age: u32) -> f64 {
+pub fn market_price(w: &World, pos: Position, view: f64, credited: u32, age: u32) -> f64 {
     let year = w.year;
     let price = money::price_cap(year) * money::market_share(top5(w, year, pos), view);
     (price * decline(pos, age)).max(money::minimum(year, credited))
@@ -531,7 +531,7 @@ fn prime_end(pos: Position) -> u32 {
 /// A recent off-field case lowers the price and never the read (live talks
 /// lane 8, `case_cut`): the read says how he plays, and the depth chart and
 /// the squad's cuts and signings run on it.
-pub(crate) fn worth(w: &World, t: usize, i: usize) -> (f64, f64) {
+pub fn worth(w: &World, t: usize, i: usize) -> (f64, f64) {
     worth_heard(w, t, i, 0.0)
 }
 
