@@ -17,6 +17,17 @@
 const CHANGELOG = [
   // auto:start (written by .github/scripts/patch_notes.py, do not edit by hand)
   {
+    v: "0.2.1160", date: "22 Dec", title: "Extend a kept head coach by his standing, not a full new deal and 6 more",
+    notes: [
+      "Defenses now mix their coverages the way real coordinators do, with fewer two-deep looks and more Cover 3.",
+      "Two-deep safety shells come up about as often as in the real NFL, and less often on short yardage.",
+      "Cover 2 and Tampa 2 are called less, Cover 3 more, and every coordinator keeps his own style.",
+      "Defenses play a little less man coverage, closer to real.",
+      "The service academies now lose their young cadets the way they really do, mostly to the academy life and only a few to the transfer portal.",
+      "A coaching change at Army, Navy or Air Force no longer sends dozens of plebes and sophomores into the portal.",
+    ],
+  },
+  {
     v: "0.2.1153", date: "22 Dec", title: "Count a coach's titles and goodwill here once in the vote of confidence and 6 more",
     notes: [
       "A coach's page now shows the same asking number he names in the talk, including what moving his family costs him.",
