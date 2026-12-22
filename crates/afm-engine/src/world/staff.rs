@@ -2042,19 +2042,12 @@ const KNOWN_HERE: f64 = 2.25;
 /// FBS were position coaches or associate head coaches.
 const SIDE_FIRST: f64 = 4.75;
 
-/// What a team whose head coach left on his own pays to carry on with the
-/// men who built it with him, times what its reach falls short of
-/// [`CARRY_REACH`]: a big program can call the whole country, a small one
-/// hands the program over. A team that let its head coach go wants a change.
-/// Real promotions after a firing against after a coach who left: the FBS 7%
-/// and 22%, the FCS 3% and 29%, Division II 9% and 35%, Division III 26% and
-/// 38%, the NFL 14% and 40%.
-const CARRY_ON: f64 = 4.2;
-const CARRY_REACH: f64 = 1.25;
-
-/// A high school search's reach as [`CARRY_ON`] reads it: its state's
-/// coaches are all within it. No real count of high school promotions exists.
-const HS_REACH: f64 = 0.8;
+/// What a team whose head coach left on his own puts on carrying on with the
+/// men who built it with him. A team that let its head coach go wants a
+/// change. Real promotions after a firing against after a coach who left:
+/// the FBS 7% and 22%, the FCS 3% and 29%, Division II 9% and 35%, Division
+/// III 26% and 38%, the NFL 14% and 40%.
+const CARRY_ON: f64 = 2.25;
 
 /// What a team's own man adds to his read in its head search: the work it
 /// has watched ([`KNOWN_HERE`]), the side he has never run ([`SIDE_FIRST`])
@@ -2068,15 +2061,8 @@ pub(crate) fn at_home(w: &World, c: usize, e: Employer, carry: f64) -> f64 {
 
 /// How much a head search wants to carry on with its own ([`CARRY_ON`]):
 /// nothing when the last head coach was let go.
-pub(crate) fn carry_on(w: &World, o: Opening) -> f64 {
-    if !last_head(w, o.employer).is_some_and(on_his_own) {
-        return 0.0;
-    }
-    let reach = match o.employer {
-        Employer::HighSchool(_) => HS_REACH,
-        _ => o.prestige,
-    };
-    CARRY_ON * (CARRY_REACH - reach)
+pub(crate) fn carry_on(w: &World, e: Employer) -> f64 {
+    if last_head(w, e).is_some_and(on_his_own) { CARRY_ON } else { 0.0 }
 }
 
 /// Why the last head coach here left, as his record says it. An interim's
@@ -2263,7 +2249,7 @@ fn fill_opening(w: &mut World, o: Opening, moved: &mut HashSet<usize>, buzz: &[u
     // Each man's standing and form as this search's level sees them (coach
     // standing reads the résumé).
     let reader = employer_seen(w, o.employer);
-    let carry = if o.role == Role::HeadCoach { carry_on(w, o) } else { 0.0 };
+    let carry = if o.role == Role::HeadCoach { carry_on(w, o.employer) } else { 0.0 };
     let buzzes: Vec<f64> = candidates.iter().map(|&c| buzz_by(w, c, needs.name, reader)).collect();
     let mut scored: Vec<(usize, f64)> = candidates
         .into_iter()

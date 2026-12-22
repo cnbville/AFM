@@ -112,24 +112,21 @@ fn a_head_search_looks_at_the_schools_own_position_coaches() {
 
 #[test]
 fn a_school_whose_head_coach_left_on_his_own_carries_on_with_its_own_man() {
-    let search = |division: Division, why: &'static str| {
-        let mut w = tiny();
-        let p = by_prestige(&w, division)[0];
-        let e = Employer::College(p);
+    let mut w = tiny();
+    let mut schools = by_prestige(&w, Division::D3).into_iter();
+    let mut search = |why: &'static str| {
+        let p = schools.next().expect("a school for each ending");
         let hc = settled_head(&mut w, p);
         leave(&mut w, hc, why);
-        let job = Opening { employer: e, role: Role::HeadCoach, prestige: employer_prestige(&w, e) };
-        staff::carry_on(&w, job)
+        staff::carry_on(&w, Employer::College(p))
     };
     // Let go: a school wants a change, whoever his coordinators are.
     for why in ["fired", "fired during the season", "fired for cause", "left under an NCAA show-cause order"] {
-        assert_eq!(search(Division::D3, why), 0.0, "{why}");
+        assert_eq!(search(why), 0.0, "{why}");
     }
-    // Gone on his own: it wants to carry on, a small school more than one
-    // that can call the whole country.
+    // Gone on his own: it wants to carry on.
     for why in ["left for another job", "retired", "resigned", "stepped away, burned out", "retired for his health"] {
-        assert!(search(Division::D3, why) > search(Division::FBS, why), "{why}");
-        assert!(search(Division::FBS, why) > 0.0, "{why}");
+        assert!(search(why) > 0.0, "{why}");
     }
 }
 
