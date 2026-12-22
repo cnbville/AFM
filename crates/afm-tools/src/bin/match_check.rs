@@ -16,7 +16,8 @@
 //! each team's season margin spread as MaxPreps' read counts it, and
 //! AFM_HS_SCHED=world the world's own regular season). AFM_DOUBLES=1 counts
 //! double teams on the pass rush as ESPN does, with the plan's star and his
-//! line mates.
+//! line mates. AFM_AWARDS=17 reads NFL games as seasons and prints who the
+//! voters choose for MVP and the players of the year (audit item 5).
 
 extern crate afm_tools;
 use afm_engine::game::stats::PlayType;
@@ -12232,7 +12233,12 @@ fn rpo_read(results: &[afm_engine::game::GameResult], level: Level) {
 
 /// The MVP and the players of the year on seasons of `len` games, a year
 /// being one season of every team.
-fn awards_read(results: &[GameResult], teams: &[GameTeam], pairs: &[(usize, usize)], len: usize) {
+fn awards_read(
+    results: &[afm_engine::game::GameResult],
+    teams: &[afm_engine::game::GameTeam],
+    pairs: &[(usize, usize)],
+    len: usize,
+) {
     use afm_engine::game::stats::StatLine;
     use afm_engine::positions::Position as P;
     use std::collections::BTreeMap;
