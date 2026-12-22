@@ -958,7 +958,7 @@ The world's former players (`world/former.rs`), what playing does for a coach, h
 - C16: the friend's pull ((0.08 + 0.08 × warmth) × 1, 0.7 or 0.5 by his job), a kid refusing under a 0.03 lean, the NFL swap (your latest pick for theirs a round higher from round 5, else the same round) in the ten days to cutdown, which his GM must take like any trade (minor bug 323).
 - C17: the AI hiring one five-star's coach in twenty-five on December 1, to coach his own group, letting the holder go; the relationship worth 0.05; your high school offer on November 15 at an even chance.
 - C18: every state on California's rule for now, ruled two times in five (a year out and half a point of standing), the call's window (March-June Thursdays, an eighth of the weeks, once a year), a broken promise costing 0.3 warmth.
-- C19: the ten days before the market, a fifth of weekdays, once a year; the ask shaded by 0.25 × (1 - honesty); a leak one time in ten, ruled on June 1; the first word worth 2% on his offer score.
+- C19: the ten days before the market, a fifth of weekdays, once a year; the ask shaded by 0.25 × (1 - honesty); since infractions lane IF8 an act of tampering the agent, his client and the old club can tell the league of; the first word worth 2% on his offer score.
 
 ### Lane 1: bodies and the speed core
 

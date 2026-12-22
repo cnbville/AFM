@@ -31,6 +31,7 @@
 //! - **Before** (`warning`): every pick that breaks a rule says which rule,
 //!   who rules on it and how, and who would know.
 //!
+//! At an NFL club they are `club_seat`'s (lane IF8), with your owner across.
 //! At a high school the same meetings are `school_seat`'s (lane IF7), with
 //! your principal across and your state association asking.
 //!
@@ -270,14 +271,14 @@ pub fn barred(w: &World) -> bool {
 }
 
 /// Whether a case runs with your part in it: an NCAA case at your program,
-/// or your association's at your high school (lane IF7), on the desks'
-/// steps while you are its head coach.
+/// your association's at your high school (lane IF7) or the league office's
+/// at your club (lane IF8), on the desks' steps while you are its head coach.
 pub fn plays(w: &World, c: u32) -> bool {
     let Some(x) = w.infractions.cases.get(c as usize) else { return false };
     let (body, head) = match x.at {
         Org::Program(j) => (Body::Ncaa, w.programs.get(j).and_then(|p| p.head_coach)),
         Org::School(h) => (Body::Association, w.high_schools.get(h).and_then(|s| s.coach)),
-        Org::Club(_) => return false,
+        Org::Club(t) => (Body::League, w.nfl.get(t).and_then(|x| x.head_coach)),
     };
     x.yours && x.forum == super::Forum::Rules(body) && x.steps.is_some() && head.is_some() && head == your_coach(w)
 }
@@ -303,10 +304,10 @@ pub(super) fn you_knew(a: &Act) -> bool {
     a.by == Party::You || a.knew.iter().any(|x| x.who == Party::You)
 }
 
-/// The men the NCAA's rules bind (Bylaw 10.1: staff and players), whose lie
-/// is its own act.
+/// The men a body's rules bind (the NCAA's Bylaw 10.1: staff and players;
+/// the league's, a club's general manager too), whose lie is its own act.
 fn bound(p: Party) -> bool {
-    matches!(p, Party::Coach(_) | Party::Aide(..) | Party::Player(_))
+    matches!(p, Party::Coach(_) | Party::Aide(..) | Party::Player(_) | Party::Gm(_))
 }
 
 /// A staff man, who can refuse to answer.
@@ -330,8 +331,11 @@ pub(super) fn party_words(w: &World, p: Party) -> String {
         Party::Family(id) => crate::world::folk::person(w, id)
             .map_or_else(|| "A player's family".into(), |i| format!("{}'s family", w.people[i].name)),
         Party::Agent(a) => w.market.agents.get(a).map_or_else(|| "An agent".into(), |x| x.name.clone()),
+        Party::Contact(super::Other::Agent(a)) => {
+            w.market.agents.get(a).map_or_else(|| "An agent".into(), |x| x.name.clone())
+        }
         Party::Contact(_) => "Someone at another school".into(),
-        Party::Gm(_) => "A general manager".into(),
+        Party::Gm(_) => "The general manager".into(),
         Party::Aide(at, x) => match x {
             Aide::Recruiting => "Someone in the recruiting office",
             Aide::Analyst => "An analyst",
@@ -348,9 +352,14 @@ pub(super) fn party_words(w: &World, p: Party) -> String {
 
 /// An act in a line: who and what, by the rule's name when its own words
 /// are missing.
-pub(super) fn act_words(w: &World, a: &Act) -> String {
+pub(crate) fn act_words(w: &World, a: &Act) -> String {
     if matches!(a.at, Org::School(_))
         && let Some(x) = super::school_seat::act_words(w, a)
+    {
+        return x;
+    }
+    if matches!(a.at, Org::Club(_))
+        && let Some(x) = super::club_seat::act_words(w, a)
     {
         return x;
     }
@@ -884,7 +893,7 @@ pub(crate) fn interviews(w: &mut World, c: u32) -> bool {
             for (p, part) in knowers::knowers(a) {
                 if p == Party::You
                     || matches!(p, Party::Coach(x) if Some(x) == me)
-                    || matches!(p, Party::Agent(_) | Party::Contact(_) | Party::Gm(_))
+                    || matches!(p, Party::Agent(_) | Party::Contact(_))
                 {
                     continue;
                 }
@@ -957,7 +966,7 @@ pub(crate) fn after_proof(w: &mut World, c: u32, mut acts: Vec<u32>) -> Vec<u32>
     let (head, asked) = match at {
         Org::Program(j) => (w.programs[j].head_coach, "NCAA investigators"),
         Org::School(h) => (w.high_schools[h].coach, "the state association"),
-        Org::Club(_) => return acts,
+        Org::Club(t) => (w.nfl[t].head_coach, "the league's investigators"),
     };
     let mut new: Vec<Act> = Vec::new();
     let lie = |w: &World, who: Party, k: u32| {
@@ -971,9 +980,14 @@ pub(crate) fn after_proof(w: &mut World, c: u32, mut acts: Vec<u32>) -> Vec<u32>
         a
     };
     let refusal = |w: &World, who: Party| {
-        let mut a = Act::new(w, R::FailureToCooperate, at, who);
+        // The league's own rules hold a refusal and a lie in one.
+        let rule = if matches!(at, Org::Club(_)) { R::NflFalseAnswer } else { R::FailureToCooperate };
+        let mut a = Act::new(w, rule, at, who);
         a.head = head;
-        a.what.push("refused to answer the NCAA's investigators".into());
+        a.what.push(format!(
+            "refused to answer {}",
+            if matches!(at, Org::Club(_)) { asked } else { "the NCAA's investigators" }
+        ));
         a
     };
     match y.said {
@@ -1555,6 +1569,9 @@ pub fn across(w: &World, s: &Scene) -> Option<Them> {
     if super::school_seat::mine(s.b) {
         return Some(super::school_seat::principal(w, team));
     }
+    if super::club_seat::mine(s.b) {
+        return Some(super::club_seat::owner(w, team));
+    }
     match s.b {
         INTERVIEW => Some(investigator(s.a as u32)),
         DECISION => Some(office_talk::cast_them(w, CastRef::new(team, cast::boss_role(team), 0))),
@@ -1565,12 +1582,15 @@ pub fn across(w: &World, s: &Scene) -> Option<Them> {
 /// The picks that can't be undone (a report, a word to the staff, your
 /// answers, the path, your offer): a typed line that reaches one is asked
 /// about first.
-const FINAL: [u32; 21] =
-    [601, 602, 603, 604, 612, 621, 622, 623, 631, 632, 641, 642, 701, 702, 703, 704, 711, 712, 713, 721, 722];
+const FINAL: [u32; 25] = [
+    601, 602, 603, 604, 612, 621, 622, 623, 631, 632, 641, 642, 701, 702, 703, 704, 711, 712, 713, 721, 722, 811, 812,
+    821, 822,
+];
 
 pub(crate) fn open(w: &mut World, s: &mut Scene) {
     match s.b {
         b if super::school_seat::mine(b) => super::school_seat::open(w, s),
+        b if super::club_seat::mine(b) => super::club_seat::open(w, s),
         BRING => open_bring(w, s),
         INQUIRY => open_inquiry(w, s),
         INTERVIEW => open_interview(w, s),
@@ -1587,6 +1607,7 @@ pub(crate) fn open(w: &mut World, s: &mut Scene) {
 pub(crate) fn answer(w: &mut World, s: &mut Scene, code: u32) {
     match s.b {
         b if super::school_seat::mine(b) => super::school_seat::answer(w, s, code),
+        b if super::club_seat::mine(b) => super::club_seat::answer(w, s, code),
         BRING => answer_bring(w, s, code),
         INQUIRY => answer_inquiry(w, s, code),
         INTERVIEW => answer_interview(w, s, code),
@@ -1604,6 +1625,7 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
     let c = s.a as u32;
     match s.b {
         b if super::school_seat::mine(b) => super::school_seat::hand(w, s),
+        b if super::club_seat::mine(b) => super::club_seat::hand(w, s),
         BRING => {
             let n = s.a as usize;
             if w.infractions.leads.get(n).is_some_and(|l| l.office == Some(Verdict::Yours)) {
@@ -1649,6 +1671,7 @@ pub(crate) fn hand(w: &mut World, s: &mut Scene) {
 pub fn hand_words(b: u64) -> [&'static str; 5] {
     match b {
         b if super::school_seat::mine(b) => super::school_seat::hand_words(b),
+        b if super::club_seat::mine(b) => super::club_seat::hand_words(b),
         BRING => [
             "Let your director take it to the AD",
             "Your director takes it to the athletic director, who reports it to the NCAA.",
@@ -1699,11 +1722,16 @@ pub fn knows(w: &World, him: Them, topic: Topic) -> Vec<Known> {
         _ => None,
     };
     let team = Team::seat(w);
-    let school = matches!(team, Some(Team::High(_)));
-    let body = if school { "the state association" } else { "the NCAA" };
-    // A high school's principal knows what its athletic office found.
+    let (body, place) = match team {
+        Some(Team::High(_)) => ("the state association", "program"),
+        Some(Team::Nfl(_)) => ("the league office", "club"),
+        _ => ("the NCAA", "program"),
+    };
+    // A high school's principal knows what its athletic office found, a
+    // club's owner what the league called about.
     let office = match team {
         Some(t @ Team::High(_)) => super::school_seat::principal(w, t) == him,
+        Some(t @ Team::Nfl(_)) => super::club_seat::owner(w, t) == him,
         t => rules::director(w, t.unwrap_or(Team::College(usize::MAX))) == Some(him),
     };
     let words = if let Some(c) = case_of(him) {
@@ -1712,7 +1740,7 @@ pub fn knows(w: &World, him: Them, topic: Topic) -> Vec<Known> {
         let at = super::your_org(w);
         let open = w.infractions.open.iter().copied().rev().find(|&c| Some(w.infractions.cases[c as usize].at) == at);
         match open {
-            Some(c) => Some(format!("{body} has a case open at the program: {}", case_words(w, c))),
+            Some(c) => Some(format!("{body} has a case open at the {place}: {}", case_words(w, c))),
             None => w
                 .infractions
                 .leads

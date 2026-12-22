@@ -806,7 +806,7 @@ Each stop's card shows where you are and what the people there noticed, and Next
 ## Off-field trouble
 
 - **NFL risk** (each night, for every pro on a club's books) = base x clamp(1 - 0.5 x professionalism z - 0.3 x (stability - 10)/10 + 0.3 x temper z, 0.25, 2.5) x clamp(1 - 0.04 x (age - 25), 0.6, 1.3) x (1 - 0.15 x room). Base is 0.03/365.25 before 2014 and 0.022/365.25 after (`world/people.rs`, `pro_arrests_day`).
-- **Kinds by era**: DUI 0.28 (0.20 from 2015), assault 0.17, domestic 0.13 (0.09), drugs 0.13 (0.06 from 2020), weapons 0.06, theft 0.04, PED 0.11, gambling 0.01 (0.05 from 2018). Gambling is scaled up by greed, and assault/domestic by temper (`kind_mix`).
+- **Kinds by era**: DUI 0.28 (0.20 from 2015), assault 0.17, domestic 0.13 (0.09), drugs 0.13 (0.06 from 2020), weapons 0.06, theft 0.04, PED 0.11, gambling 0.01 (0.05 from 2018). Gambling is scaled up by greed, and assault/domestic by temper (`kind_mix`). A gambling draw makes no case here since infractions lane IF8: a bet is an act in the infractions store, and the league office opens and rules its case (`league_opened`, `league_ruled`; `infractions.md`, "The league office").
 - **Guilty**: PED, gambling and DUI always; otherwise 45%. The ruling comes 3 weeks later (PED) or 6-19 weeks later. Domestic cases not yet proven go on the exempt list from 2015 (`pro_arrests_day`). Suspensions count down each Tuesday in season (`pro_trouble_week`).
 - **His record** (live talks lane 8): his last case stays on his career record (`world/pro/mod.rs`, `ProCareer::case`, a `PastCase`): its kind, the day it happened, the league's ruling in games (none while it is open, 0 when it ended without a suspension) and whether another case of his was still recent then. It is written the night of the case, at the ruling (before the early return for no games), and when an appeal cuts the games (`world/people.rs`, `pro_arrests_day`, `rule`, `record_ruling`, `record_appeal`; `world/folk/courts.rs`, the appeal step). A ruling on an older case leaves a newer one alone. It holds only what the public knows, never whether a court will find him guilty. The market prices a recent one (NFL page, "A team's own price"). Before it, a pro's case was gone at the ruling (`market.cases`), and the courts keep only the newest 120 closed cases and leave out PED and gambling.
 - **Suspensions** (`games_for`):
@@ -816,7 +816,7 @@ Each stop's card shows where you are and what the people there noticed, and Next
   - Drugs: 4 before 2020 (30%).
   - Weapons: 1-3.
   - PED: 4, 6 from 2020.
-  - Gambling: 17 (15%), else 2 from 2023, else 4.
+  - Gambling: the league office's (`infractions/league.rs`, `bet_games`): 17 for NFL games; other sports at the building 2, then 6, then 17 from 29 September 2023, before it 6, then 17. A case an older save left open: 17 (15%), else 2 from 2023, else 4.
   - The year's base is cut by games/17 and its guarantees voided. Clubs cut a fringe player (consensus < 64) after a violent case with odds 60% from 2015, 30% before (`rule`).
 - **Appeals**: 75% appeal. Upheld 96% for PED/drugs, 80% otherwise. A reduced suspension becomes max(games - 1, games/2) (`world/folk/courts.rs`, `suspension`, the appeal step). Courts mirror the arrest and charge dates (`mirror`).
 - **An arrest moves his mood** and **help lowers the risk**: see "One-on-ones on his talking points" above (`talk_points::arrest_mood`, `HELP_CUT`).
