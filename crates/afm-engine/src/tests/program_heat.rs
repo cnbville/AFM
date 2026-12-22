@@ -107,6 +107,28 @@ fn the_firing_read_follows_the_real_fit() {
 }
 
 #[test]
+fn goodwill_here_counts_once_in_the_vote_of_confidence() {
+    // A coach with titles here whose bank covered part of a season under
+    // the bar: the fit's chance already reads both. Read with nothing built
+    // here he is more exposed by exactly what they took off, and the vote of
+    // confidence is drawn only from that gap, so his firing chance stays the
+    // fit's.
+    let mut r = Read { season_no: 8, legacy: 0.75, heat: 0.3, covered: 0.6, ..Read::default() };
+    r.read = 0.3 + 0.1;
+    r.beside = 0.1;
+    let bare = r.without_goodwill();
+    assert_eq!((bare.legacy, bare.bank, bare.covered), (0.0, 0.0, 0.0));
+    assert!((bare.heat - 0.9).abs() < 1e-12 && (bare.read - 1.0).abs() < 1e-12);
+    assert!(bare.chance(0.0) > r.chance(0.0));
+    // Nothing built here: nothing to vote on.
+    let plain = Read { season_no: 8, heat: 0.5, read: 0.5, ..Read::default() };
+    assert_eq!(plain.without_goodwill().chance(0.0), plain.chance(0.0));
+    // The read's floor holds: what he had can't take the bare read under 0.
+    let thin = Read { season_no: 8, covered: 0.2, beside: -1.0, ..Read::default() };
+    assert_eq!(thin.without_goodwill().read, 0.0);
+}
+
+#[test]
 fn the_same_record_reads_by_the_program_it_is_played_at() {
     use crate::world::coach::{Employer, Job, Role};
     // A head coach is judged on his program, not his roster alone: the same
