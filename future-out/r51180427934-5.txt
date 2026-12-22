@@ -1,0 +1,369 @@
+######## ROUND 5 23:10
+
+=== F00 log tables' columns
+
+>>> select tbl, rows, substr(cols,1,700) c from catalog where tbl in ('log_games','log_programs','log_news','log_world','log_events','log_nfl','changes__applied','realign','log_exits','log_people') or tbl glob 'changes*' or tbl glob 'rivalr*' or tbl glob 'new_teams*'
+tbl | rows | c
+changes | 1 | ["_row","roster_delta","squad_delta","revenue_factor","cba_resolved"]
+
+=== F01 programs, leagues and independents by year and division
+
+>>> with ps as (select s.year y, coalesce(s.division,h._2,q.division) d, coalesce(s.conference,h._3,q.conference) c from programs__seasons s join programs q on q._row=s._parent left join programs__history h on h._parent=s._parent and s.year between h._0 and h._1 where s.wins+s.losses>0) select y,d,count(*) n,count(distinct c) leagues,sum(c='Independent') independents from ps where y in (2005,2015,2024,2025,2026,2028,2030,2032,2034,2035,2040,2044,2045) group by y,d
+y | d | n | leagues | independents
+2005 | D2 | 157 | 19 | 3
+2005 | D3 | 246 | 30 | 1
+2005 | FBS | 119 | 12 | 4
+2005 | FCS | 121 | 16 | 1
+2005 | JUCO | 113 | 16 | 9
+2005 | NAIA | 99 | 12 | 2
+2015 | D2 | 159 | 18 | 2
+2015 | D3 | 246 | 30 | 1
+2015 | FBS | 128 | 11 | 3
+2015 | FCS | 126 | 14 | 1
+2015 | JUCO | 113 | 16 | 9
+2015 | NAIA | 97 | 10 | 2
+2024 | D2 | 161 | 16 | 1
+2024 | D3 | 244 | 30 | 1
+2024 | FBS | 134 | 11 | 3
+2024 | FCS | 130 | 14 | 2
+2024 | JUCO | 113 | 16 | 9
+2024 | NAIA | 96 | 10 | 2
+2025 | D2 | 161 | 17 | 1
+2025 | D3 | 243 | 30 | 1
+2025 | FBS | 136 | 11 | 2
+2025 | FCS | 130 | 14 | 2
+2025 | JUCO | 113 | 16 | 9
+2025 | NAIA | 96 | 10 | 2
+
+=== F02 every applied change
+
+>>> select * from changes__applied
+
+=== F03 conference moves told in the calendar's rule changes
+
+>>> select substr(text,1,200) t, min(year) y from news where text like '%accepts an invitation%' or text like '%officially%' group by t order by y limit 80
+
+=== F04 size of each FBS league by year
+
+>>> with ps as (select s.year y, coalesce(s.conference,h._3,q.conference) c from programs__seasons s join programs q on q._row=s._parent left join programs__history h on h._parent=s._parent and s.year between h._0 and h._1 where coalesce(s.division,h._2,q.division)='FBS' and s.wins+s.losses>0) select c, sum(y=2025) y25, sum(y=2027) y27, sum(y=2030) y30, sum(y=2035) y35, sum(y=2040) y40, sum(y=2045) y45 from ps group by c
+c | y25 | y27 | y30 | y35 | y40 | y45
+ACC | 17 | 0 | 0 | 0 | 0 | 0
+American | 14 | 0 | 0 | 0 | 0 | 0
+Big 12 | 16 | 0 | 0 | 0 | 0 | 0
+Big East | 0 | 0 | 0 | 0 | 0 | 0
+Big Ten | 18 | 0 | 0 | 0 | 0 | 0
+Big West | 0 | 0 | 0 | 0 | 0 | 0
+CUSA | 12 | 0 | 0 | 0 | 0 | 0
+Independent | 2 | 0 | 0 | 0 | 0 | 0
+MAC | 13 | 0 | 0 | 0 | 0 | 0
+Mountain West | 12 | 0 | 0 | 0 | 0 | 0
+Pac-10 | 0 | 0 | 0 | 0 | 0 | 0
+Pac-12 | 2 | 0 | 0 | 0 | 0 | 0
+SEC | 16 | 0 | 0 | 0 | 0 | 0
+Sun Belt | 14 | 0 | 0 | 0 | 0 | 0
+WAC | 0 | 0 | 0 | 0 | 0 | 0
+
+=== F05 champions by division
+
+>>> with ps as (select s.year y, coalesce(s.division,h._2,q.division) d, s.national_title nt, coalesce(q.real_name,q.fictional_name) n, s.wins w, s.losses l from programs__seasons s join programs q on q._row=s._parent left join programs__history h on h._parent=s._parent and s.year between h._0 and h._1 where s.year>=2020) select d, group_concat(y||' '||n||' '||w||'-'||l,'; ') from (select * from ps where nt<>0 order by d,y) group by d
+d | group_concat(y||' '||n||' '||w||'-'||l,'; ')
+D2 | 2020 West Texas A&M 15-1; 2021 Lindenwood 14-2; 2022 West Texas A&M 15-0; 2023 West Texas A&M 14-2; 2024 Shorter 14-1
+D3 | 2020 Wheaton (IL) 15-0; 2021 Wheaton (IL) 15-0; 2022 Johns Hopkins 14-1; 2023 William Paterson 15-0; 2024 Wheaton (IL) 13-2
+FBS | 2020 Miami (FL) 15-0; 2021 USC 14-1; 2022 USC 14-1; 2023 Florida State 15-0; 2024 Florida State 16-0
+FCS | 2020 Kennesaw State 14-1; 2021 North Carolina A&T 14-1; 2022 Richmond 11-5; 2023 The Citadel 15-0; 2024 UC Davis 14-1
+JUCO | 2020 Tyler JC 10-0; 2021 Kilgore 10-1; 2022 Cerritos 11-0; 2023 Pasadena City 11-0; 2024 Cerritos 11-0
+NAIA | 2020 Florida Memorial 12-2; 2021 Wayland Baptist 13-1; 2022 Keiser 13-1; 2023 Cumberland (TN) 12-3; 2024 Warner 11-3
+
+=== F06 NFL money by year
+
+>>> with y as (select _parent t, year, l from finance__nfl__years), s as (select t, year, (select sum(value) from json_each(l) where key<10) inc, (select sum(value) from json_each(l) where key>=10) cost, json_extract(l,'$[10]') cash from y) select year, count(*) clubs, round(avg(inc)/1e6,1) income, round(avg(cost)/1e6,1) cost, round(avg(inc-cost)/1e6,1) profit, round(min(inc-cost)/1e6,1) worst, round(max(inc-cost)/1e6,1) best, round(avg(cash)/1e6,1) players from s where year>=2019 group by year
+year | clubs | income | cost | profit | worst | best | players
+2019 | 32 | 485.9 | 398.2 | 87.8 | 24.6 | 167.4 | 187.8
+2020 | 32 | 322.3 | 426.3 | -103.9 | -408.8 | -9.8 | 201.1
+2021 | 32 | 554.6 | 439.9 | 114.7 | -197.8 | 274.0 | 195.8
+2022 | 32 | 603.7 | 474.3 | 129.4 | -224.1 | 323.6 | 215.2
+2023 | 32 | 650.8 | 501.5 | 149.3 | -162.4 | 400.3 | 230.4
+2024 | 32 | 730.1 | 541.7 | 188.5 | -125.5 | 445.4 | 251.9
+
+=== F07 NFL value, price, crowd
+
+>>> select year, round(avg(value)/1e9,3) val, round(min(value)/1e9,2) lo, round(max(value)/1e9,2) hi, round(avg(price),1) price, round(avg(waitlist)) wait, round(avg(attendance*1.0/max(home_games,1))) crowd from finance__nfl__seasons where year>=2019 group by year
+year | val | lo | hi | price | wait | crowd
+2019 | 3.072 | 2.41 | 4.86 | 104.6 | 5176.0 | 69440.0
+2020 | 2.165 | 1.79 | 3.06 | 111.0 | 5505.0 | 5354.0
+2021 | 3.951 | 3.28 | 6.14 | 105.9 | 5440.0 | 70525.0
+2022 | 4.545 | 3.62 | 7.65 | 120.6 | 5700.0 | 69977.0
+2023 | 5.159 | 4.14 | 9.2 | 125.4 | 5447.0 | 69799.0
+2024 | 5.877 | 4.72 | 9.92 | 130.6 | 5553.0 | 69746.0
+
+=== F08 college money by year and division, line by line for FBS
+
+>>> with s as (select q.division d, y.year, (select sum(value) from json_each(y.l) where key<11) inc, (select sum(value) from json_each(y.l) where key>=11) cost from finance__college__years y join finance__college c on c._row=y._parent join programs q on q._row=c._row where y.year>=2019) select d, year, round(avg(inc)/1e6,2) income, round(avg(cost)/1e6,2) cost, sum(inc<cost) losers, count(*) n from s group by d,year
+d | year | income | cost | losers | n
+D2 | 2019 | 8.27 | 8.29 | 150 | 214
+D2 | 2020 | 7.77 | 7.79 | 175 | 214
+D2 | 2021 | 8.37 | 8.39 | 138 | 214
+D2 | 2022 | 8.64 | 8.66 | 134 | 214
+D2 | 2023 | 8.9 | 8.92 | 177 | 214
+D2 | 2024 | 9.19 | 9.22 | 149 | 214
+D3 | 2019 | 1.92 | 1.93 | 218 | 313
+D3 | 2020 | 1.61 | 1.63 | 206 | 313
+D3 | 2021 | 1.88 | 1.9 | 214 | 313
+D3 | 2022 | 1.98 | 2.0 | 205 | 313
+D3 | 2023 | 2.08 | 2.1 | 194 | 313
+D3 | 2024 | 2.18 | 2.2 | 216 | 313
+FBS | 2019 | 88.49 | 88.7 | 52 | 140
+FBS | 2020 | 77.36 | 77.43 | 63 | 140
+FBS | 2021 | 85.52 | 85.47 | 58 | 140
+FBS | 2022 | 89.84 | 89.97 | 48 | 140
+FBS | 2023 | 95.52 | 96.17 | 58 | 140
+FBS | 2024 | 100.54 | 100.47 | 53 | 140
+FCS | 2019 | 17.62 | 17.47 | 74 | 210
+FCS | 2020 | 16.45 | 16.3 | 54 | 210
+FCS | 2021 | 17.94 | 17.79 | 68 | 210
+FCS | 2022 | 18.69 | 18.53 | 80 | 210
+FCS | 2023 | 19.31 | 19.15 | 53 | 210
+FCS | 2024 | 20.04 | 19.84 | 54 | 210
+JUCO | 2019 | 13.13 | 13.3 | 120 | 150
+JUCO | 2020 | 13.16 | 13.36 | 115 | 150
+JUCO | 2021 | 13.53 | 13.72 | 114 | 150
+JUCO | 2022 | 13.79 | 13.98 | 111 | 150
+JUCO | 2023 | 14.05 | 14.24 | 116 | 150
+JUCO | 2024 | 14.32 | 14.5 | 116 | 150
+NAIA | 2019 | 5.25 | 5.27 | 82 | 154
+NAIA | 2020 | 4.98 | 4.99 | 95 | 154
+NAIA | 2021 | 5.32 | 5.34 | 112 | 154
+NAIA | 2022 | 5.49 | 5.52 | 131 | 154
+NAIA | 2023 | 5.66 | 5.68 | 82 | 154
+NAIA | 2024 | 5.82 | 5.84 | 111 | 154
+
+=== F09 FBS money lines
+
+>>> select y.year, j.key line, round(avg(j.value)/1e6,2) m from finance__college__years y join finance__college c on c._row=y._parent join programs q on q._row=c._row, json_each(y.l) j where q.division='FBS' and y.year in (2024,2025,2027,2030,2035,2040,2045) group by y.year, j.key
+year | line | m
+2024 | 0 | 25.96
+2024 | 1 | 1.27
+2024 | 2 | 11.91
+2024 | 3 | 7.85
+2024 | 4 | 6.19
+2024 | 5 | 2.7
+2024 | 6 | 17.53
+2024 | 7 | 0.54
+2024 | 8 | 13.62
+2024 | 9 | 7.07
+2024 | 10 | 5.89
+2024 | 11 | 3.6
+2024 | 12 | 0.75
+2024 | 13 | 11.45
+2024 | 14 | 2.31
+2024 | 15 | 13.01
+2024 | 16 | 0.0
+2024 | 17 | 0.0
+2024 | 18 | 7.97
+2024 | 19 | 3.54
+2024 | 20 | 0.79
+2024 | 21 | 1.36
+2024 | 22 | 40.1
+2024 | 23 | 15.59
+
+=== F10 reserves by division
+
+>>> select q.division d, s.year, round(avg(s.reserves)/1e6,2) res, round(min(s.reserves)/1e6,1) lo, round(max(s.reserves)/1e6,1) hi, sum(s.reserves<0) neg, count(*) n from finance__college__seasons s join finance__college c on c._row=s._parent join programs q on q._row=c._row where s.year in (2005,2015,2024,2026,2030,2035,2040,2045) group by 1,2
+d | year | res | lo | hi | neg | n
+D2 | 2005 | -0.05 | -0.3 | 0.2 | 151 | 214
+D2 | 2015 | -0.09 | -0.9 | 1.3 | 154 | 214
+D2 | 2024 | -0.16 | -1.4 | 1.2 | 165 | 214
+D3 | 2005 | -0.02 | -0.6 | 0.9 | 207 | 313
+D3 | 2015 | -0.08 | -1.3 | 0.7 | 220 | 313
+D3 | 2024 | -0.13 | -1.8 | 1.0 | 235 | 313
+FBS | 2005 | -0.64 | -15.2 | 8.0 | 56 | 140
+FBS | 2015 | -1.64 | -24.3 | 15.9 | 54 | 140
+FBS | 2024 | -1.56 | -52.9 | 21.9 | 53 | 140
+FCS | 2005 | 0.5 | -3.1 | 6.2 | 28 | 210
+FCS | 2015 | 0.92 | -1.9 | 8.7 | 18 | 210
+FCS | 2024 | 1.33 | -0.9 | 5.6 | 8 | 210
+JUCO | 2005 | -1.15 | -4.3 | 0.3 | 143 | 150
+JUCO | 2015 | -1.45 | -5.7 | 0.3 | 140 | 150
+JUCO | 2024 | -1.69 | -6.8 | 0.4 | 142 | 150
+NAIA | 2005 | -0.06 | -0.8 | 0.0 | 101 | 154
+NAIA | 2015 | -0.1 | -1.1 | 0.0 | 104 | 154
+NAIA | 2024 | -0.16 | -1.5 | 0.0 | 113 | 154
+
+=== F11 league opponents: how many years between meetings, 2027 on, FBS leagues
+
+>>> with g as (select season y, min(home,away) a, max(home,away) b from log_games where stream='college' and season between 2027 and 2035 and coalesce(kind,'regular')='regular'), m as (select distinct s.year y, s._parent p, coalesce(s.conference,q.conference) c from programs__seasons s join programs q on q._row=s._parent where s.year between 2027 and 2035 and coalesce(s.division,q.division)='FBS'), pr as (select x.c, x.p a, z.p b, count(*) yrs from m x join m z on x.y=z.y and x.c=z.c and x.p<z.p where x.c<>'Independent' group by 1,2,3), k as (select pr.*, (select count(distinct y) from g where (g.a=pr.a-1 and g.b=pr.b-1)) met from pr where yrs=9) select c, met, count(*) pairs from k group by c, met
+Error: in prepare, no such column: season
+  with g as (select season y, min(home,away) a, max(home,away) b from log_games 
+                    ^--- error here
+
+=== F12 awards by position from 2015
+
+>>> select _1 a, _0 y, _3 who from nfl_book__awards where _1 in ('MVP','Defensive Player of the Year') and _0>=2020 order by _1,_0
+a | y | who
+Defensive Player of the Year | 2020 | Trey Godwin
+Defensive Player of the Year | 2021 | Dijon Robinson
+Defensive Player of the Year | 2022 | Trey Godwin
+Defensive Player of the Year | 2023 | Dijon Robinson
+Defensive Player of the Year | 2024 | Dijon Robinson
+MVP | 2020 | Michael Elling
+MVP | 2021 | Zachery Self
+MVP | 2022 | Brandon Adams
+MVP | 2023 | Dijon Robinson
+MVP | 2024 | Dijon Robinson
+
+=== F13 NFL records with their years
+
+>>> select stat, career, round(value) v, holder, year from nfl_book__records
+stat | career | v | holder | year
+passing yards | 0 | 6260.0 | Jacob Allen | 2021
+passing touchdowns | 0 | 60.0 | Thomas Elwood Jr. | 1986
+rushing yards | 0 | 2180.0 | Jason Duffy | 1991
+rushing touchdowns | 0 | 24.0 | John Riggins | 1983
+receptions | 0 | 155.0 | Bobby Linzy | 1997
+receiving yards | 0 | 2574.0 | Bobby Linzy | 1992
+receiving touchdowns | 0 | 29.0 | Bobby Linzy | 1991
+sacks | 0 | 56.0 | Patricia Bright | 1987
+interceptions | 0 | 14.0 | Night Train Lane | 1952
+passing yards | 1 | 61555.0 | Michael Davis | 2002
+passing touchdowns | 1 | 545.0 | Michael Davis | 2002
+rushing yards | 1 | 16285.0 | Clinton Murphy | 2010
+rushing touchdowns | 1 | 106.0 | Jim Brown | 1965
+receptions | 1 | 1502.0 | Thomas Larson | 2014
+receiving yards | 1 | 21178.0 | Bobby Linzy | 2001
+receiving touchdowns | 1 | 188.0 | Bobby Linzy | 2001
+interceptions | 1 | 81.0 | Paul Krause | 1979
+field goals | 0 | 50.0 | James Huff | 1987
+
+=== F14 pro hall classes by year
+
+>>> select _0 y, count(*) n, group_concat(_3) from nfl_book__hall group by y
+y | n | group_concat(_3)
+1998 | 2 | QB,LB
+1999 | 3 | EDGE,OT,RB
+2000 | 3 | CB,EDGE,WR
+2001 | 4 | QB,DT,IOL,CB
+2002 | 5 | K,QB,IOL,IOL,LB
+2003 | 5 | EDGE,IOL,K,IOL,CB
+2004 | 4 | CB,WR,P,EDGE
+2005 | 2 | IOL,WR
+2006 | 5 | TE,IOL,OT,IOL,DT
+2007 | 5 | CB,WR,TE,IOL,OT
+2008 | 4 | CB,LB,QB,EDGE
+2009 | 5 | S,OT,RB,IOL,IOL
+2010 | 4 | IOL,EDGE,IOL,IOL
+2011 | 5 | LB,EDGE,DT,DT,LB
+2012 | 6 | IOL,S,TE,OT,DT,S
+2013 | 5 | EDGE,CB,LB,EDGE,WR
+2014 | 5 | OT,TE,RB,OT,CB
+2015 | 6 | CB,IOL,WR,RB,K,OT
+2016 | 6 | LB,OT,OT,DT,K,K
+2017 | 5 | RB,WR,WR,P,DT
+2018 | 5 | WR,QB,IOL,CB,QB
+2019 | 6 | OT,IOL,EDGE,S,S,CB
+2020 | 6 | LB,IOL,IOL,TE,WR,TE
+2021 | 6 | CB,CB,EDGE,IOL,DT,CB
+2022 | 6 | EDGE,WR,S,QB,IOL,IOL
+2023 | 8 | WR,DT,OT,K,EDGE,LB,DT,CB
+2024 | 7 | S,LB,IOL,OT,EDGE,WR,IOL
+
+=== F15 rule book
+
+>>> select * from rules
+_row | season | nfl_games | nfl_weeks | nfl_playoff_teams | nfl_roster | nfl_actives | nfl_offseason | nfl_practice_squad | nfl_padded_practices | salary_cap | cfb_postseason | cfp_teams | fbs_games | fcs_playoff | d2_playoff | transfer | one_time_transfer | nil | revenue_sharing | early_signing | junior_officials | four_game_redshirt | five_in_five | test_scores | breakaway
+0 | 2025 | 17 | 18 | 14 | 53 | 48 | 90 | 16 | 14 | 279200000.0 | TwelveTeam | 12 | 12 | 24 | 28 | January | 1 | 1 | 20500000.0 | 1 | 1 | 1 | 0 | 0 | 0
+
+=== F16 NFL clubs and names, cities
+
+>>> select n._row, n.name, c.home__name, c.home__capacity, c.home__opened, round(c.value/1e9,2) v, c.votes_lost from nfl n join finance__nfl c on c._row=n._row
+_row | name | home__name | home__capacity | home__opened | v | votes_lost
+0 | Arizona Cardinals | State Farm Stadium | 63400 | 2006 | 5.28 | 0
+1 | Atlanta Falcons | Mercedes-Benz Stadium | 71000 | 2017 | 6.29 | 0
+2 | Baltimore Ravens | M&T Bank Stadium | 71008 | 1998 | 5.19 | 0
+3 | Buffalo Bills | Highmark Stadium | 71608 | 1973 | 4.72 | 0
+4 | Carolina Panthers | Bank of America Stadium | 74867 | 1996 | 5.22 | 0
+5 | Chicago Bears | Soldier Field | 61500 | 2003 | 6.83 | 0
+6 | Cincinnati Bengals | Paycor Stadium | 65515 | 2000 | 4.74 | 0
+7 | Cleveland Browns | Huntington Bank Field | 67431 | 1999 | 5.17 | 0
+8 | Dallas Cowboys | AT&T Stadium | 80000 | 2009 | 9.92 | 0
+9 | Denver Broncos | Empower Field at Mile High | 76125 | 2001 | 5.47 | 0
+10 | Detroit Lions | Ford Field | 65000 | 2002 | 5.05 | 0
+11 | Green Bay Packers | Lambeau Field | 81441 | 2003 | 5.72 | 0
+12 | Houston Texans | NRG Stadium | 72220 | 2002 | 5.64 | 0
+13 | Indianapolis Colts | Lucas Oil Stadium | 63000 | 2008 | 5.11 | 0
+14 | Jacksonville Jaguars | EverBank Stadium | 67814 | 1995 | 4.72 | 0
+15 | Kansas City Chiefs | GEHA Field at Arrowhead Stadium | 76416 | 2010 | 5.67 | 0
+16 | Las Vegas Raiders | Allegiant Stadium | 65000 | 2020 | 6.24 | 0
+17 | Los Angeles Chargers | SoFi Stadium | 70240 | 2020 | 6.15 | 0
+18 | Los Angeles Rams | SoFi Stadium | 70240 | 2020 | 6.66 | 0
+19 | Miami Dolphins | Hard Rock Stadium | 64767 | 2016 | 6.16 | 0
+20 | Minnesota Vikings | U.S. Bank Stadium | 66655 | 2016 | 6.01 | 0
+21 | New England Patriots | Gillette Stadium | 65878 | 2002 | 5.71 | 0
+22 | New Orleans Saints | Caesars Superdome | 73208 | 2024 | 5.71 | 0
+23 | New York Giants | MetLife Stadium | 82500 | 2010 | 6.77 | 0
+24 | New York Jets | MetLife Stadium | 82500 | 2010 | 6.41 | 0
+25 | Philadelphia Eagles | Lincoln Financial Field | 69796 | 2003 | 6.59 | 0
+26 | Pittsburgh Steelers | Acrisure Stadium | 68400 | 2001 | 5.66 | 0
+27 | San Francisco 49ers | Levi's Stadium | 68500 | 2014 | 6.9 | 0
+28 | Seattle Seahawks | Lumen Field | 68740 | 2002 | 5.72 | 0
+29 | Tampa Bay Buccaneers | Raymond James Stadium | 65618 | 1998 | 5.32 | 0
+30 | Tennessee Titans | Nissan Stadium | 69143 | 1999 | 5.57 | 0
+31 | Washington Commanders | Northwest Stadium | 62000 | 1997 | 5.75 | 0
+
+=== F17 projects of the NFL
+
+>>> select * from finance__projects where owner__Nfl is not null
+_row | owner__College | kind | name | cost | public | pledged | started | opens | capacity | step | done | asked | owner__Nfl
+1378 |  | Facility | Training facility | 140521740.0 | 0.0 | 0.0 | 2023 | 2025 | 0 | 0.0 | 1 | 0 | 31
+1379 |  | Facility | Training facility | 140521740.0 | 0.0 | 0.0 | 2023 | 2025 | 0 | 0.0 | 1 | 0 | 7
+1380 |  | Facility | Training facility | 140521740.0 | 0.0 | 0.0 | 2023 | 2025 | 0 | 0.0 | 1 | 0 | 5
+1381 |  | Facility | Training facility | 140521740.0 | 0.0 | 0.0 | 2023 | 2025 | 0 | 0.0 | 1 | 0 | 25
+
+=== F18 prestige by division and year: mean, spread, top, moved
+
+>>> select q.division d, h._0 y, count(*) n, round(avg(h._1),3) m, round(max(h._1),3) hi, round(sqrt(avg(h._1*h._1)-avg(h._1)*avg(h._1)),4) sd from programs__prestige_history h join programs q on q._row=h._parent where h._0 in (1996,2005,2015,2025,2030,2035,2040,2045) group by 1,2
+d | y | n | m | hi | sd
+D2 | 1996 | 214 | 0.126 | 0.253 | 0.0179
+D2 | 2005 | 214 | 0.131 | 0.26 | 0.0223
+D2 | 2015 | 214 | 0.136 | 0.275 | 0.0244
+D3 | 1996 | 313 | 0.089 | 0.141 | 0.0122
+D3 | 2005 | 313 | 0.095 | 0.144 | 0.0161
+D3 | 2015 | 313 | 0.098 | 0.161 | 0.0177
+FBS | 1996 | 140 | 0.548 | 0.928 | 0.191
+FBS | 2005 | 140 | 0.574 | 0.921 | 0.1841
+FBS | 2015 | 140 | 0.604 | 0.941 | 0.1693
+FCS | 1996 | 210 | 0.203 | 0.309 | 0.0465
+FCS | 2005 | 210 | 0.22 | 0.403 | 0.0478
+FCS | 2015 | 210 | 0.227 | 0.395 | 0.0478
+JUCO | 1996 | 150 | 0.093 | 0.127 | 0.0129
+JUCO | 2005 | 150 | 0.099 | 0.148 | 0.0178
+JUCO | 2015 | 150 | 0.102 | 0.153 | 0.0185
+NAIA | 1996 | 154 | 0.107 | 0.166 | 0.0149
+NAIA | 2005 | 154 | 0.111 | 0.179 | 0.0197
+NAIA | 2015 | 154 | 0.112 | 0.176 | 0.0212
+
+=== F19 coaches' pay by year from the money lines: line numbers beyond 10 for the NFL
+
+>>> select y.year, j.key line, round(avg(j.value)/1e6,2) m from finance__nfl__years y, json_each(y.l) j where y.year in (2024,2025,2028,2030,2035,2040,2045) group by y.year, j.key
+year | line | m
+2024 | 0 | 438.44
+2024 | 1 | 91.96
+2024 | 2 | 62.81
+2024 | 3 | 28.27
+2024 | 4 | 64.92
+2024 | 5 | 15.46
+2024 | 6 | 15.46
+2024 | 7 | 7.53
+2024 | 8 | 0.0
+2024 | 9 | 5.31
+2024 | 10 | 251.86
+2024 | 11 | 51.08
+2024 | 12 | 38.21
+2024 | 13 | 9.45
+2024 | 14 | 10.5
+2024 | 15 | 8.53
+2024 | 16 | 8.42
+2024 | 17 | 35.81
+2024 | 18 | 10.22
+2024 | 19 | 72.08
+2024 | 20 | 45.54
+######## END ROUND 5
