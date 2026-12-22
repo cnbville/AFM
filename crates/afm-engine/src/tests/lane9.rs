@@ -1662,3 +1662,56 @@ fn your_own_player_never_pops_off_the_tape() {
     w.people[ki].college = Some(other);
     assert!(fm::finds::pop(&mut w, on, &[kid], session::CUT_SNAPS, 20.0, &gave).is_some(), "another team's is");
 }
+
+/// His unit's read is the fresh one whenever it is asked for (2026-12-22):
+/// it was kept for the day on each thread, so once a man left the roster or
+/// changed, a thread that had read the unit that morning gave the old
+/// answer and one that hadn't gave the new one, and a seed could build
+/// another world.
+#[test]
+fn a_units_read_is_the_same_on_every_thread() {
+    use crate::world::coach::Group;
+    use crate::world::scouting::footage::unit_rel;
+    let mut w = crate::tests::legacy::seat("college");
+    // Two schools of one conference, with two quarterbacks each.
+    let c = readers::seat_staff(&w).map(|s| if let readers::Staff::Program(c) = s { c } else { 0 }).unwrap();
+    let d = (0..w.programs.len())
+        .find(|&d| {
+            let (a, b) = (&w.programs[c], &w.programs[d]);
+            d != c && a.conference == b.conference && a.division == b.division && b.plays(w.year)
+        })
+        .expect("a school in his conference");
+    let men: Vec<usize> =
+        (0..w.people.len()).filter(|&i| Group::of(w.people[i].player.position) == Group::QB).take(4).collect();
+    assert_eq!(men.len(), 4, "four quarterbacks");
+    w.programs[c].roster = men[..2].to_vec();
+    w.programs[d].roster = men[2..].to_vec();
+    // The same question on this thread, which has read it, and a new one.
+    let both = |w: &World| {
+        let here = unit_rel(w, c, Group::QB, 1);
+        let there = std::thread::scope(|s| s.spawn(|| unit_rel(w, c, Group::QB, 1)).join().unwrap());
+        (here, there)
+    };
+    let (morning, there) = both(&w);
+    assert_eq!(morning.to_bits(), there.to_bits());
+    let best = |w: &World| {
+        let q = w.programs[c].roster.iter().copied();
+        q.max_by(|&a, &b| w.people[a].player.overall().total_cmp(&w.people[b].player.overall())).unwrap()
+    };
+    // The same day, both change, and nobody else does.
+    for &i in &men[..2] {
+        for a in crate::attributes::Attr::ALL {
+            let v = w.people[i].player.attributes.get(a);
+            w.people[i].player.attributes.set(a, (v - 10.0).max(1.0));
+        }
+    }
+    let (here, there) = both(&w);
+    assert_ne!(there.to_bits(), morning.to_bits(), "weaker quarterbacks move the read");
+    assert_eq!(here.to_bits(), there.to_bits(), "both threads read them as they are now");
+    // And the best one leaves the roster: no one on the people list changed.
+    let i = best(&w);
+    w.programs[c].roster.retain(|&k| k != i);
+    let (gone_here, gone_there) = both(&w);
+    assert_ne!(gone_there.to_bits(), there.to_bits(), "his leaving moves the read");
+    assert_eq!(gone_here.to_bits(), gone_there.to_bits(), "both threads read the roster as it is now");
+}

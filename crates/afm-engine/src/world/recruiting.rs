@@ -630,19 +630,21 @@ pub(crate) fn draft_reads(w: &mut World) {
         listed[p.player.position.index()] += 1.0;
     }
     let mut rows: Vec<(usize, f64, f64)> = Vec::new();
-    for i in 0..w.people.len() {
-        let p = &w.people[i];
-        if !read(p) {
-            continue;
-        }
-        let Some(c) = p.college else { continue };
+    let wr: &World = w;
+    let eligible: Vec<(usize, usize)> =
+        wr.people.iter().enumerate().filter(|(_, p)| read(p)).filter_map(|(i, p)| p.college.map(|c| (i, c))).collect();
+    // The league's tape leans the same way for everyone (SK2, SK4): every
+    // tape is read before any man is written to.
+    let leans: Vec<f64> = eligible
+        .par_iter()
+        .map(|&(i, _)| {
+            let f = super::scouting::footage::footage(wr, i);
+            super::scouting::footage::scout_tilt(&f, 12.0, false, false)
+        })
+        .collect();
+    for (&(i, c), &tape_lean) in eligible.iter().zip(&leans) {
         let division = w.programs[c].division;
         let level = division_level(division);
-        // The league's tape leans the same way for everyone (SK2, SK4).
-        let tape_lean = {
-            let f = super::scouting::footage::footage(w, i);
-            super::scouting::footage::scout_tilt(&f, 12.0, false, false)
-        };
         let p = &mut w.people[i];
         // Pro scouts list him where they see him playing on Sundays and
         // rate him there; he keeps playing his college position until he

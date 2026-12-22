@@ -6230,6 +6230,49 @@ FBS's real points are 26.97 and yards an attempt 7.29 (cfbfastR 2021-25), so FBS
 
 **What is left.** Against Cover 2 the passer still throws 20+ yards in the air 14.4% of the time (real 9.2%) at 9.1 air yards (6.23): his read of the window at the decision sees the half safety where he stands and how he is moving, and that didn't change enough to change the throws, so the volume is the passer's (PR 1348's read, `GAPS.md`). Deep picks fell with the separation (30+ yard throws picked 5.35% > 4.93%, real 6.72%; 20-29 5.61% > 5.46%, real 6.06%) while their breakups rose (16.2 > 16.7 a 100, real 18.8): a deep man who breaks from farther comes to the ball running at it, his back to the passer, and has it in his eyes only once he has found it (`ball_in_eyes`), so more of his plays are breakups. The deep catch rate didn't move (30+ yards 34.9% > 35.5%, real 28.9%). Sizes proposed, not confirmed.
 
+## Defenses answer the run (2026-12-22)
+
+**The problem.** AI defenses kept the same look against a run that kept gashing them. Opus's review of 40 engine games counted 132 failed adjustments, 56 of them serious.
+
+**The cause.** No call could put another man in the box. The box came from the offense's receivers alone: always seven against two, six against three. The one answer to a run was fewer two-high shells, about ten times as hard as real by the weights and three times as hard on the field, and the safety it brought down stood 8.1 yards deep, just outside the box. The backs on the field never read today's game. So the look on paper changed and the men at the line didn't.
+
+**What real defenses do** (nflverse play-by-play with participation, 2022-25, 101,952 snaps, `data/real-world/run_answers.json`, `scripts/run_answers.py`; each team's season, the down, the distance, the score, the receivers and the box so far held). They answer being run on often more than being run on well, and the answer is small: 10 points more runs than usual brings 0.055 men into the box, a yard a carry more over the last eight runs 0.008. A pass that hurts takes men out. Coordinators' own slopes differ no more than chance would have them.
+
+**The fix** (`game/answers.rs`; every size proposed, not confirmed). The coordinator reads three things of today's game: how much more they run than the film said, their last eight runs, and what their dropbacks gain. How far he acts is his Adaptation. His Reading decides how much of one long run he believes. They move three things:
+
+- the strong safety walks down to linebacker depth (`safety_down`, `DefCall::loaded`), in a one-high look the defense shows as it is, so the grass behind him is there to throw into;
+- the fifth and sixth backs come off or on (`backs_lean`);
+- the two-high shells lean at the real size (`shell_lean`, in place of the old one).
+
+The nickel back with no second receiver on his side now stands 8 yards outside the ball, not 5.5 (`APEX`): he had stood in the box every time, so two receivers never met a light one (real 42% of first downs).
+
+The man in the box wins or loses his snap like anyone. In the sizing run a walked-down safety's runs were stuffed for no gain 14% of the time against 10%, 0.15 to 0.5 yards a run shorter, and runs of 15 or more came as often as before.
+
+**Results** (`AFM_GASH=file.csv match_check <level> <games> 7`, then `run_answers.py rows file.csv`; NFL 4,000 games, FBS and high school 1,500; main 3e376b8 > after):
+
+| | NFL main | NFL after | real NFL |
+|---|---|---|---|
+| men in the box, a yard a carry more over the last 8 runs | +0.001 | +0.012 | +0.008 |
+| men in the box, all runs against none | +0.060 | +0.657 | +0.546 |
+| men in the box, 1 EPA a dropback more | -0.009 | -0.097 | -0.088 |
+| defensive backs, all runs against none | -0.030 | -0.255 | -0.277 |
+| two-high share, a yard a carry more | -0.014 | -0.003 | -0.004 |
+| box against the situation after 8 runs at 2 yards or less | 0.000 | -0.055 | -0.057 |
+| the same after 8 runs at 8.5 or more | +0.007 | +0.076 | +0.071 |
+| first down, 3 receivers: 7 or more in the box | 8.6% | 20.5% | 22.1% |
+| first down, 2 receivers: 6 or fewer | 0.0% | 42.0% | 42.0% |
+| two-high share | 42.0% | 42.2% | 41.6% |
+| men in the box on runs | 6.71 | 6.60 | 6.67 |
+| points a team game | 25.73 | 25.67 | 22.51 |
+| yards a carry | 4.90 | 4.89 | 4.50 |
+| yards an attempt | 7.29 | 7.24 | 7.05 |
+
+By the coordinator (first down, three receivers): under 12 Adaptation the seven-man box goes from 15% after eight poor runs to 19% after eight at 7 or more; from 12 to 14.5, from 17% to 27%; above that, from 16% to 24%.
+
+FBS: points 25.40 > 25.73, yards a carry 5.21 > 5.19; the box's slopes +0.013, +0.389 and -0.068. High school: points 23.08 > 22.95, yards a carry 5.96 > 5.95; +0.011, +0.216 and -0.036. No college or high school participation data exists, so both are read beside the NFL's slopes.
+
+**Still different from real.** Real defenses set more of it before kickoff: the box so far today carries on at 0.84 of itself, here 0.10, because a real staff builds its boxes for this opponent during the week. Real defenses also guess run or pass from the look better: seven in the box on 31% of first-down runs and 16% of dropbacks against three receivers, here 21% and 20%. Third and long boxes are too heavy (6.0 men, real 5.5), and so are those against one receiver (8.0, real 7.0).
+
 ## RPO throws at real value (2026-12-22)
 
 **Real.** nflverse with FTN's charting, 2022-25 regular seasons (`data/real-world/rpo.json`, `scripts/rpo_real.py`; 6,701 RPOs): 32% are thrown. A throw is worth +0.065 EPA (0.022 either way), 79% caught, 6.25 yards an attempt, 57% of them at or behind the line. A handoff is worth -0.027, every other run -0.031. No open file charts college RPOs. `AFM_RPO=1 match_check` prints the engine beside them.
