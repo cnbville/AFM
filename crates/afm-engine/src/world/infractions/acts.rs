@@ -902,6 +902,18 @@ pub(crate) fn refused_paid(
 /// trainer or a former teammate).
 const TAMPER: f64 = 0.3;
 
+/// How often the word reaches him through a go-between, off the school's
+/// phones and books (proposed, not confirmed): in the NIL era nearly
+/// always, the collective half the time and an agent, a trainer or a
+/// former teammate most of the rest (coaches and reporters, 2023-26: the
+/// agent or the collective calls, the staff waits for the portal); before
+/// it, a trainer or a former teammate now and then. A coach's own call or
+/// text is the rest.
+const GO_THROUGH_COLLECTIVE: f64 = 0.5;
+fn go_between(nil: bool) -> f64 {
+    if nil { 0.85 } else { 0.3 }
+}
+
 /// What the era made of tampering: contact without his school's
 /// permission before the portal, a sit-out year until the one-time
 /// transfer, then money (proposed, not confirmed: 0.3, 0.6, 1).
@@ -961,9 +973,15 @@ pub(crate) fn landed(w: &mut World, i: usize, from: usize, j: usize, bid: Option
         a.head = prog.head_coach;
         a.staff = Some(c);
         a.gained = Gain::Moved;
-        if today >= day(NIL_FROM) && key_uniform(s ^ 0x3, k) < 0.5 {
+        let go = key_uniform(s ^ 0x3, k);
+        let nil = today >= day(NIL_FROM);
+        if nil && go < GO_THROUGH_COLLECTIVE {
             a.there.push(Party::Collective(j));
+            a.go_between = true;
             a.what.push("word through the collective before he entered".into());
+        } else if go < go_between(nil) {
+            a.go_between = true;
+            a.what.push("word through an agent, a trainer or a former teammate before he entered".into());
         } else {
             a.what.push("contact before he entered the portal".into());
         }

@@ -819,6 +819,7 @@ pub(crate) fn keep_payment(
             through: None,
             knew: Vec::new(),
             covers: None,
+            go_between: false,
         },
     )
 }

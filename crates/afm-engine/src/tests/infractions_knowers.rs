@@ -535,3 +535,46 @@ fn a_tiny_world_s_serious_acts_come_out_by_their_knowers() {
     assert!(n >= 20 && (0.08..0.6).contains(&share), "{share:.2} of {n}");
     assert!(slips >= 100 && (0.2..0.8).contains(&owned), "{owned:.2} of {slips}");
 }
+
+/// What goes through a go-between stays off the school's books: no paper
+/// trail or compliance office of the school's finds tampering through an
+/// agent, a trainer or the collective, or a staff member's NIL arrangement;
+/// and before the reasonable-person standard the player's word that an
+/// agent or a trainer called proves nothing of the staff's part, since
+/// nobody the NCAA can ask links them (through the collective it counts
+/// half; the man who did it proves it).
+#[test]
+fn a_go_between_leaves_no_record_and_his_call_proves_nothing_of_the_staff() {
+    use crate::world::infractions::{case, office};
+    let mut w = world("college");
+    let j = others(&w, 1)[0];
+    let h = w.programs[j].head_coach.unwrap();
+    w.today = Date::ymd(2024, 1, 10);
+    let player = Party::Player(4_000_000_001);
+    let mut direct = inf::Act::new(&w, RuleId::Tampering, Org::Program(j), Party::Coach(h));
+    direct.other = Some(player);
+    let mut through = direct.clone();
+    through.go_between = true;
+    assert!(knowers::eyes(&w, &direct, w.today)[0] > 0.0, "a coach's own call is on the logs");
+    assert_eq!(knowers::eyes(&w, &through, w.today)[0], 0.0);
+    assert_eq!(office::sees(&w, &through), 0.0);
+    let mut nil = inf::Act::new(&w, RuleId::NilInducement, Org::Program(j), Party::Collective(j));
+    nil.staff = Some(h);
+    assert_eq!(knowers::eyes(&w, &nil, w.today), [0.0; 4]);
+    assert_eq!(office::sees(&w, &nil), 0.0);
+    // His word on a go-between the NCAA can't reach.
+    let k = inf::act(&mut w, through.clone());
+    knowers::lead(&mut w, k, Channel::Knower, Some((player, Part::Gained)));
+    assert_eq!(case::sure(&w, k), 0.0);
+    // Through the collective, a booster the school answers for: half.
+    let mut c = through.clone();
+    c.there = vec![Party::Collective(j)];
+    let k = inf::act(&mut w, c);
+    knowers::lead(&mut w, k, Channel::Knower, Some((player, Part::Gained)));
+    let half = case::sure(&w, k);
+    assert!(half > 0.3 && half < 0.6, "through the collective: {half}");
+    // The man who did it.
+    let k = inf::act(&mut w, through);
+    knowers::lead(&mut w, k, Channel::Knower, Some((Party::Coach(h), Part::Did)));
+    assert!(case::sure(&w, k) >= 0.75);
+}
