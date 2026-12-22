@@ -1,0 +1,55 @@
+Date(20454), season 2025
+
+off: Date(20662)
+
+== FBS regulars of 2025 a year later ==
+starters at Power 4: 1881 men, 1155 with a season left; entered 90 (4.8% of all, 7.8% of those), at another school 84 (4.5% of all): Power 4 44, rest of FBS 25, FCS 9, below 6
+starters at the rest of FBS: 1929 men, 1265 with a season left; entered 95 (4.9% of all, 7.5% of those), at another school 92 (4.8% of all): Power 4 51, rest of FBS 29, FCS 7, below 5
+rotation at Power 4: 910 men, 666 with a season left; entered 94 (10.3% of all, 14.1% of those), at another school 90 (9.9% of all): Power 4 35, rest of FBS 29, FCS 12, below 14
+rotation at the rest of FBS: 917 men, 723 with a season left; entered 83 (9.1% of all, 11.5% of those), at another school 79 (8.6% of all): Power 4 21, rest of FBS 21, FCS 15, below 22
+
+== why the starters entered, and how they fared ==
+Power 4: [landed, went back, no school] {"coaching change": [21, 0, 0], "cut": [1, 0, 0], "not in the plans": [2, 0, 0], "playing time": [63, 0, 0], "steered": [3, 0, 0]}
+the rest of FBS: [landed, went back, no school] {"coaching change": [35, 0, 0], "cut": [1, 0, 0], "playing time": [53, 0, 0], "steered": [6, 0, 0]}
+
+== who goes, of the starters with a season left (entered) ==
+greed at Power 4: lowest quarter 5.9%, 9.0%, 8.3%, highest 7.6%
+greed at the rest of FBS: lowest quarter 7.6%, 5.1%, 6.0%, highest 11.4%
+ambition at Power 4: lowest quarter 8.7%, 6.6%, 6.6%, highest 9.0%
+ambition at the rest of FBS: lowest quarter 8.2%, 8.5%, 6.6%, highest 6.6%
+loyalty at Power 4: lowest quarter 8.3%, 10.0%, 6.2%, highest 6.2%
+loyalty at the rest of FBS: lowest quarter 8.9%, 7.0%, 9.2%, highest 5.0%
+play at Power 4: lowest quarter 8.3%, 8.3%, 7.3%, highest 6.9%
+play at the rest of FBS: lowest quarter 6.6%, 9.5%, 8.2%, highest 5.7%
+
+== entrants of the cycle by level and role, and the roster places in August ==
+{"D2": 2558, "D3": 4909, "FBS": 2063, "FCS": 1786, "JUCO": 80, "NAIA": 1701}
+
+off: Date(21027)
+
+== FBS regulars of 2026 a year later ==
+starters at Power 4: 1571 men, 1021 with a season left; entered 52 (3.3% of all, 5.1% of those), at another school 52 (3.3% of all): Power 4 37, rest of FBS 7, FCS 2, below 6
+starters at the rest of FBS: 1611 men, 1073 with a season left; entered 46 (2.9% of all, 4.3% of those), at another school 46 (2.9% of all): Power 4 27, rest of FBS 12, FCS 1, below 6
+rotation at Power 4: 906 men, 706 with a season left; entered 63 (7.0% of all, 8.9% of those), at another school 62 (6.8% of all): Power 4 27, rest of FBS 13, FCS 6, below 16
+rotation at the rest of FBS: 909 men, 742 with a season left; entered 47 (5.2% of all, 6.3% of those), at another school 46 (5.1% of all): Power 4 8, rest of FBS 13, FCS 8, below 17
+
+== why the starters entered, and how they fared ==
+Power 4: [landed, went back, no school] {"coaching change": [21, 0, 0], "cut": [3, 0, 0], "not in the plans": [1, 0, 0], "playing time": [27, 0, 0]}
+the rest of FBS: [landed, went back, no school] {"coaching change": [20, 0, 0], "not in the plans": [2, 0, 0], "playing time": [23, 0, 0], "steered": [1, 0, 0]}
+
+== who goes, of the starters with a season left (entered) ==
+greed at Power 4: lowest quarter 5.1%, 5.5%, 3.9%, highest 5.9%
+greed at the rest of FBS: lowest quarter 3.0%, 4.1%, 5.2%, highest 4.8%
+ambition at Power 4: lowest quarter 3.1%, 6.3%, 5.1%, highest 5.9%
+ambition at the rest of FBS: lowest quarter 3.4%, 6.0%, 3.7%, highest 4.1%
+loyalty at Power 4: lowest quarter 7.5%, 3.5%, 4.3%, highest 5.1%
+loyalty at the rest of FBS: lowest quarter 6.0%, 4.5%, 3.7%, highest 3.0%
+play at Power 4: lowest quarter 4.3%, 4.3%, 7.5%, highest 4.3%
+play at the rest of FBS: lowest quarter 2.2%, 4.1%, 4.9%, highest 5.9%
+
+== entrants of the cycle by level and role, and the roster places in August ==
+{"D2": 2274, "D3": 3056, "FBS": 1885, "FCS": 1728, "JUCO": 36, "NAIA": 1504}
+
+real	26m16.284s
+user	43m40.656s
+sys	0m59.373s

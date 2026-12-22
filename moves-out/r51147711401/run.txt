@@ -1,0 +1,55 @@
+Date(20454), season 2025
+
+run: Date(20662)
+
+== FBS regulars of 2025 a year later ==
+starters at Power 4: 1881 men, 1155 with a season left; entered 147 (7.8% of all, 12.7% of those), at another school 139 (7.4% of all): Power 4 67, rest of FBS 56, FCS 4, below 12
+starters at the rest of FBS: 1929 men, 1265 with a season left; entered 526 (27.3% of all, 41.6% of those), at another school 480 (24.9% of all): Power 4 202, rest of FBS 228, FCS 18, below 32
+rotation at Power 4: 910 men, 666 with a season left; entered 95 (10.4% of all, 14.3% of those), at another school 91 (10.0% of all): Power 4 31, rest of FBS 39, FCS 9, below 12
+rotation at the rest of FBS: 917 men, 723 with a season left; entered 82 (8.9% of all, 11.3% of those), at another school 77 (8.4% of all): Power 4 18, rest of FBS 23, FCS 14, below 22
+
+== why the starters entered, and how they fared ==
+Power 4: [landed, went back, no school] {"bigger stage": [36, 0, 0], "coaching change": [21, 0, 0], "cut": [1, 0, 0], "money": [23, 0, 0], "not in the plans": [2, 0, 0], "playing time": [61, 0, 0], "steered": [3, 0, 0]}
+the rest of FBS: [landed, went back, no school] {"bigger stage": [171, 0, 0], "coaching change": [34, 0, 0], "cut": [1, 0, 0], "money": [289, 2, 0], "playing time": [20, 0, 0], "steered": [9, 0, 0]}
+
+== who goes, of the starters with a season left (entered) ==
+greed at Power 4: lowest quarter 9.0%, 12.5%, 14.9%, highest 14.2%
+greed at the rest of FBS: lowest quarter 24.4%, 38.9%, 43.7%, highest 58.7%
+ambition at Power 4: lowest quarter 12.5%, 9.3%, 10.7%, highest 18.0%
+ambition at the rest of FBS: lowest quarter 34.8%, 38.3%, 44.6%, highest 47.9%
+loyalty at Power 4: lowest quarter 17.4%, 15.9%, 9.7%, highest 7.6%
+loyalty at the rest of FBS: lowest quarter 50.6%, 45.9%, 39.2%, highest 30.0%
+play at Power 4: lowest quarter 12.2%, 16.3%, 12.8%, highest 9.3%
+play at the rest of FBS: lowest quarter 26.6%, 38.9%, 50.0%, highest 50.2%
+
+== entrants of the cycle by level and role, and the roster places in August ==
+{"D2": 2570, "D3": 4806, "FBS": 2606, "FCS": 1780, "JUCO": 82, "NAIA": 1717}
+
+run: Date(21027)
+
+== FBS regulars of 2026 a year later ==
+starters at Power 4: 1577 men, 1042 with a season left; entered 127 (8.1% of all, 12.2% of those), at another school 126 (8.0% of all): Power 4 65, rest of FBS 48, FCS 6, below 7
+starters at the rest of FBS: 1605 men, 1110 with a season left; entered 427 (26.6% of all, 38.5% of those), at another school 423 (26.4% of all): Power 4 129, rest of FBS 195, FCS 54, below 45
+rotation at Power 4: 896 men, 691 with a season left; entered 50 (5.6% of all, 7.2% of those), at another school 49 (5.5% of all): Power 4 19, rest of FBS 17, FCS 6, below 7
+rotation at the rest of FBS: 889 men, 724 with a season left; entered 54 (6.1% of all, 7.5% of those), at another school 53 (6.0% of all): Power 4 4, rest of FBS 17, FCS 16, below 16
+
+== why the starters entered, and how they fared ==
+Power 4: [landed, went back, no school] {"bigger stage": [39, 0, 0], "coaching change": [16, 0, 0], "cut": [2, 0, 0], "money": [44, 0, 0], "not in the plans": [2, 0, 0], "playing time": [23, 0, 0], "steered": [1, 0, 0]}
+the rest of FBS: [landed, went back, no school] {"bigger stage": [128, 0, 0], "coaching change": [5, 0, 0], "money": [286, 2, 0], "playing time": [5, 0, 0], "steered": [1, 0, 0]}
+
+== who goes, of the starters with a season left (entered) ==
+greed at Power 4: lowest quarter 8.5%, 11.5%, 11.5%, highest 17.2%
+greed at the rest of FBS: lowest quarter 23.5%, 40.6%, 39.4%, highest 50.4%
+ambition at Power 4: lowest quarter 9.2%, 10.7%, 13.8%, highest 14.9%
+ambition at the rest of FBS: lowest quarter 32.1%, 38.1%, 38.6%, highest 45.0%
+loyalty at Power 4: lowest quarter 20.4%, 11.1%, 9.6%, highest 7.7%
+loyalty at the rest of FBS: lowest quarter 52.0%, 41.0%, 34.3%, highest 26.6%
+play at Power 4: lowest quarter 8.5%, 16.5%, 15.4%, highest 8.4%
+play at the rest of FBS: lowest quarter 18.1%, 39.9%, 48.0%, highest 47.8%
+
+== entrants of the cycle by level and role, and the roster places in August ==
+{"D2": 2311, "D3": 3273, "FBS": 2247, "FCS": 1774, "JUCO": 30, "NAIA": 1518}
+
+real	26m13.657s
+user	43m38.954s
+sys	1m0.470s
