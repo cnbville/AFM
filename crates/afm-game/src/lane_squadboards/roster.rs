@@ -192,6 +192,11 @@ pub(crate) fn view(w: &World) -> Reply {
         // Everyone on the books counted, with its words (`counts`): the
         // same number as Home, the team page and the portal desk.
         "count": crate::counts::roster_of(w, t),
+        // The places under the limit once your planned cuts land.
+        "after_planned": match t {
+            TeamRef::College(j) => crate::lane_planned::places(w, j),
+            _ => None,
+        },
         // The quick filter's fields (`quick_filter.rs`).
         "qf": squad["qf"],
     }))

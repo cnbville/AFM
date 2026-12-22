@@ -14,7 +14,7 @@
 //! year-by-year SRS), the same way on both sides: FBS team seasons with 8 or
 //! more games, the last 25 seasons by default (`from=`, `to=` change it).
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use rusqlite::types::Value as S;
 use serde_json::Value as J;
@@ -262,7 +262,7 @@ pub fn top_ten(seasons: &[Season]) -> Option<Top> {
     if years.len() < 10 {
         return None;
     }
-    let mut rk: HashMap<(i64, i32), f64> = HashMap::new();
+    let mut rk: BTreeMap<(i64, i32), f64> = BTreeMap::new();
     for &y in &years {
         let vals: Vec<(i64, f64)> =
             seasons.iter().filter(|s| s.year == y).filter_map(|s| s.margin.map(|m| (s.pid, m))).collect();

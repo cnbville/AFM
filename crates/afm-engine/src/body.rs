@@ -206,7 +206,8 @@ pub fn adult_body(id: u32, pos: Position, potential: f64, strength_z: f64, speed
     let (arm, hand, wingspan) = limbs(pos, height, &mut rng);
     let left_handed = rng.chance(LEFT_HANDED);
     let left_footed = rng.chance(if left_handed { 0.6 } else { RIGHTY_LEFT_FOOTED });
-    Body { height, weight, arm, hand, wingspan, frame_weight: weight, left_handed, left_footed }
+    let frame_weight = crate::athlete::frame_behind(pos, potential, 0.0, weight);
+    Body { height, weight, arm, hand, wingspan, frame_weight, left_handed, left_footed }
 }
 
 /// How a position group fills out (update 3, A12; Cain 2026-10-25: "give

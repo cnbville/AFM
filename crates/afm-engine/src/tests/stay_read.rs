@@ -5,8 +5,9 @@
 //! once however often it is taken.
 
 use super::legacy::seat;
-use crate::player::PlayingTime;
+use crate::player::{PlayingTime, Trait};
 use crate::world::college::{self, COACH_GONE};
+use crate::world::elsewhere::{self, BIGGER_STAGE, MORE_MONEY};
 use crate::world::folk::talks::{self, PromiseKind, PromiseTo};
 use crate::world::stay_read::{self, Ctx, LEVEL, READ_MAX, READ_MIN};
 use crate::world::{Stage, World};
@@ -45,9 +46,14 @@ fn product(parts: &[(&'static str, f64)]) -> f64 {
     parts.iter().map(|x| x.1).product()
 }
 
-/// His own read, before it is levelled against everyone's.
+/// His own read, before it is levelled against everyone's and before what
+/// waits for a starter elsewhere is added on top (`world::elsewhere`).
 fn own(parts: &[(&'static str, f64)]) -> f64 {
-    parts.iter().filter(|x| x.0 != LEVEL).map(|x| x.1).product()
+    parts.iter().filter(|x| x.0 != LEVEL && !waits(x.0)).map(|x| x.1).product()
+}
+
+fn waits(why: &str) -> bool {
+    [MORE_MONEY, BIGGER_STAGE].contains(&why)
 }
 
 #[test]
@@ -80,7 +86,8 @@ fn the_read_decides_who_leaves_not_how_many() {
             continue;
         }
         let parts = stay_read::read(&w, &ctx, i);
-        let f: f64 = parts.iter().filter(|x| x.0 != "the day's read held at its limit").map(|x| x.1).product();
+        let f: f64 =
+            parts.iter().filter(|x| x.0 != "the day's read held at its limit" && !waits(x.0)).map(|x| x.1).product();
         let prev: f64 = p.cal.lean_events.iter().filter(|e| stay_read::is_read(e.1)).map(|e| e.2).product();
         let lean = p.cal.lean / prev;
         let s = by.entry(w.programs[c].division).or_default();
@@ -381,4 +388,47 @@ fn his_money_is_next_years_deal_and_never_his_own_brand() {
     let ctx = Ctx::new(&w, w.year);
     let parts = stay_read::read(&w, &ctx, i);
     assert!(!underpaid(&parts), "next year's deal: {parts:?}");
+}
+
+/// A starter of yours with this makeup, and how much more he leans out for
+/// what waits elsewhere: the read's parts for it.
+fn drawn(greed: f64, ambition: f64, loyalty: f64) -> (World, usize, Vec<(&'static str, f64)>) {
+    let (mut w, i) = yours(PlayingTime::Starter, 1);
+    let t = &mut w.people[i].player.personality.traits;
+    t.set(Trait::Greed, greed);
+    t.set(Trait::Ambition, ambition);
+    t.set(Trait::Loyalty, loyalty);
+    t.set(Trait::Ego, ambition);
+    t.set(Trait::Adaptability, 10.0);
+    let ctx = Ctx::new(&w, w.year);
+    let parts = stay_read::read(&w, &ctx, i).into_iter().filter(|x| waits(x.0)).collect();
+    (w, i, parts)
+}
+
+#[test]
+fn a_starter_leaves_for_more_only_when_he_is_that_kind_of_man() {
+    // The same starter at the same school: one lives for money and the big
+    // stage, the other is content and loyal (Cain 2026-12-22).
+    let (_, _, hungry) = drawn(20.0, 20.0, 1.0);
+    let (_, _, content) = drawn(1.0, 1.0, 20.0);
+    assert!(product(&hungry) > 2.0, "a greedy, ambitious man with no ties: {hungry:?}");
+    assert!(content.is_empty(), "a content, loyal starter is drawn by nothing: {content:?}");
+}
+
+#[test]
+fn a_starters_pull_is_read_afresh_and_names_his_reason() {
+    let (mut w, i, first) = drawn(20.0, 20.0, 1.0);
+    let base = w.people[i].cal.lean;
+    let year = w.year;
+    stay_read::read_all(&mut w, year);
+    let once = w.people[i].cal.lean;
+    assert!(once > base, "{base} then {once}: {first:?}");
+    assert!(elsewhere::draws(&w.people[i]).is_some(), "what waits elsewhere is most of his lean");
+    assert!(elsewhere::without(&w.people[i]) < once);
+    stay_read::read_all(&mut w, year);
+    assert!((w.people[i].cal.lean - once).abs() < 1e-9, "{once} then {}", w.people[i].cal.lean);
+    // A backup is never drawn this way: his reason is his place.
+    w.people[i].last_role = Some(PlayingTime::Backup);
+    stay_read::read_all(&mut w, year);
+    assert!(elsewhere::draws(&w.people[i]).is_none());
 }

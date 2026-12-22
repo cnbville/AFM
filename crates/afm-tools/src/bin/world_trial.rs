@@ -1437,13 +1437,13 @@ fn trial1_notes(w: &World, years: u32) {
             .iter()
             .map(|(&h, v)| (v.0, format!("{} ({})", w.high_schools[h].name, STATE_CENTERS[w.high_schools[h].state].0)))
             .collect();
-        hsl.sort_by(|a, b| b.0.total_cmp(&a.0));
+        hsl.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
         let mut ar: Vec<(f64, String)> = p
             .area_pipeline
             .iter()
             .map(|(&a, v)| (v.0, format!("{} area ({})", w.areas[a].1, STATE_CENTERS[w.areas[a].0].0)))
             .collect();
-        ar.sort_by(|a, b| b.0.total_cmp(&a.0));
+        ar.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
         println!(
             "- {name} (prestige {:.2} -> {:.2}): states {} | schools {} | areas {}",
             p.prestige_start,

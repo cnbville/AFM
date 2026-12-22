@@ -306,7 +306,7 @@ pub(crate) fn on_boards(w: &World, slots: &[(usize, u32)], boards: &mut [crate::
             b.dnd.insert(i);
         }
     }
-    let ids: std::collections::HashSet<u32> = pd.leaks.iter().map(|l| l.player).collect();
+    let ids: std::collections::BTreeSet<u32> = pd.leaks.iter().map(|l| l.player).collect();
     for (t, b) in boards.iter_mut().enumerate() {
         let Some(mine) = first(t) else { continue };
         for &id in &ids {

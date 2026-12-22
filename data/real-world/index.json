@@ -9,11 +9,11 @@
   "unconfirmed": "a proposal Raichel hasn't answered"
  },
  "counts": {
-  "files": 76,
-  "figures": 799,
+  "files": 77,
+  "figures": 829,
   "debug_lab_figures": 15,
   "in_code": 146,
-  "memory_notes": 336,
+  "memory_notes": 337,
   "memory_notes_checked": 13,
   "memory_checks_that_differ": 3,
   "figures_from_memory": 2,
@@ -327,7 +327,7 @@
     "S19",
     "T3"
    ],
-   "bytes": 6778
+   "bytes": 15821
   },
   "college_fourth_go.csv": {
    "source": "cfbfastR play-by-play",
@@ -611,7 +611,7 @@
     "S17",
     "T3"
    ],
-   "bytes": 6850
+   "bytes": 14632
   },
   "nfl_fourth_go.csv": {
    "source": "nflverse-data releases (https://github.com/nflverse/nflverse-data/releases) (pbp)",
@@ -1382,6 +1382,18 @@
    ],
    "bytes": 1633
   },
+  "hs_weights.json": {
+   "source": "MaxPreps 2026 varsity football rosters (a seeded 110 teams, 98 with weights) and the ESPN 300, classes of 2023 to 2026, read 2026-12-22",
+   "years": "2023-2026",
+   "level": "high school",
+   "status": "sourced",
+   "holes": "listed weights, not weighed ones; many schools list none; no college divisions between the typical varsity boy and the ESPN 300",
+   "script": "scripts/hs_weights.py",
+   "areas": [
+    "G7"
+   ],
+   "bytes": 3173
+  },
   "hs_games_rows.csv": {
    "source": "the same read as hs_games.json: one row per 11-player team line (no names)",
    "years": "2026",
@@ -1420,7 +1432,16 @@
  },
  "unlisted_files": [
   "ab_real.json",
+  "agility_weight.json",
+  "bench_weight.json",
   "blitz.json",
+  "cb_speed.json",
+  "checkdowns.json",
+  "coach_changes_lower.json",
+  "coach_firings.json",
+  "coach_firings_lower.json",
+  "coach_heat.json",
+  "coach_moves.json",
   "college_candidates.csv",
   "college_expected_points.csv",
   "college_two_point_habit.csv",
@@ -1428,16 +1449,24 @@
   "double_teams.json",
   "fbs_classes_real.csv",
   "fbs_transfers_real.csv",
+  "forty_weight.json",
+  "in_season_interims.json",
+  "late_calls.json",
+  "national_reach.json",
   "ncaa_contact_rules.csv",
   "nfl_play_action_rate.csv",
   "nfl_timeout_habit.csv",
   "nfl_top5_shares.csv",
   "nfl_two_point_habit.csv",
+  "program_bar.json",
   "program_persistence.json",
+  "qb_pressure.json",
   "receiver_shares.json",
   "results_real.json",
   "run_lengths.json",
   "sequencing.json",
+  "shells.json",
+  "team_abbreviations.csv",
   "value_real.json"
  ],
  "figures": [
@@ -3352,7 +3381,7 @@
     "rate",
     "n"
    ],
-   "rows": 261
+   "rows": 689
   },
   {
    "key": "college_fourth_go.csv",
@@ -7523,7 +7552,7 @@
     "rate",
     "n"
    ],
-   "rows": 265
+   "rows": 636
   },
   {
    "key": "nfl_fourth_go.csv",
@@ -10103,6 +10132,413 @@
    }
   },
   {
+   "key": "hs_weights.json:teams_sampled",
+   "file": "hs_weights.json",
+   "years": "2023-2026",
+   "status": "sourced",
+   "value": 110
+  },
+  {
+   "key": "hs_weights.json:teams_with_weights",
+   "file": "hs_weights.json",
+   "years": "2023-2026",
+   "status": "sourced",
+   "value": 98
+  },
+  {
+   "key": "hs_weights.json:varsity.QB",
+   "file": "hs_weights.json",
+   "years": "2023-2026",
+   "status": "sourced",
+   "value": {
+    "juniors": {
+     "n": 48,
+     "mean": 171.6,
+     "sd": 20.2
+    },
+    "seniors": {
+     "n": 43,
+     "mean": 173.1,
+     "sd": 20.0
+    }
+   }
+  },
+  {
+   "key": "hs_weights.json:varsity.RB",
+   "file": "hs_weights.json",
+   "years": "2023-2026",
+   "status": "sourced",
+   "value": {
+    "juniors": {
+     "n": 87,
+     "mean": 174.0,
+     "sd": 23.9
+    },
+    "seniors": {
+     "n": 83,
+     "mean": 176.5,
+     "sd": 19.0
+    }
+   }
+  },
+  {
+   "key": "hs_weights.json:varsity.WR",
+   "file": "hs_weights.json",
+   "years": "2023-2026",
+   "status": "sourced",
+   "value": {
+    "juniors": {
+     "n": 164,
+     "mean": 156.8,
+     "sd": 17.5
+    },
+    "seniors": {
+     "n": 144,
+     "mean": 164.6,
+     "sd": 20.0
+    }
+   }
+  },
+  {
+   "key": "hs_weights.json:varsity.TE",
+   "file": "hs_weights.json",
+   "years": "2023-2026",
+   "status": "sourced",
+   "value": {
+    "juniors": {
+     "n": 33,
+     "mean": 196.0,
+     "sd": 24.5
+    },
+    "seniors": {
+     "n": 46,
+     "mean": 195.5,
+     "sd": 27.7
+    }
+   }
+  },
+  {
+   "key": "hs_weights.json:varsity.OT",
+   "file": "hs_weights.json",
+   "years": "2023-2026",
+   "status": "sourced",
+   "value": {
+    "juniors": {
+     "n": 30,
+     "mean": 234.8,
+     "sd": 35.8
+    },
+    "seniors": {
+     "n": 21,
+     "mean": 227.9,
+     "sd": 21.0
+    }
+   }
+  },
+  {
+   "key": "hs_weights.json:varsity.IOL",
+   "file": "hs_weights.json",
+   "years": "2023-2026",
+   "status": "sourced",
+   "value": {
+    "juniors": {
+     "n": 54,
+     "mean": 207.9,
+     "sd": 29.5
+    },
+    "seniors": {
+     "n": 66,
+     "mean": 228.7,
+     "sd": 35.2
+    }
+   }
+  },
+  {
+   "key": "hs_weights.json:varsity.OL",
+   "file": "hs_weights.json",
+   "years": "2023-2026",
+   "status": "sourced",
+   "value": {
+    "juniors": {
+     "n": 57,
+     "mean": 233.6,
+     "sd": 48.6
+    },
+    "seniors": {
+     "n": 59,
+     "mean": 236.9,
+     "sd": 40.3
+    }
+   }
+  },
+  {
+   "key": "hs_weights.json:varsity.EDGE",
+   "file": "hs_weights.json",
+   "years": "2023-2026",
+   "status": "sourced",
+   "value": {
+    "juniors": {
+     "n": 22,
+     "mean": 198.4,
+     "sd": 25.7
+    },
+    "seniors": {
+     "n": 41,
+     "mean": 208.8,
+     "sd": 17.0
+    }
+   }
+  },
+  {
+   "key": "hs_weights.json:varsity.DT",
+   "file": "hs_weights.json",
+   "years": "2023-2026",
+   "status": "sourced",
+   "value": {
+    "juniors": {
+     "n": 25,
+     "mean": 218.1,
+     "sd": 26.9
+    },
+    "seniors": {
+     "n": 28,
+     "mean": 228.7,
+     "sd": 36.4
+    }
+   }
+  },
+  {
+   "key": "hs_weights.json:varsity.LB",
+   "file": "hs_weights.json",
+   "years": "2023-2026",
+   "status": "sourced",
+   "value": {
+    "juniors": {
+     "n": 67,
+     "mean": 182.7,
+     "sd": 18.7
+    },
+    "seniors": {
+     "n": 84,
+     "mean": 194.1,
+     "sd": 19.2
+    }
+   }
+  },
+  {
+   "key": "hs_weights.json:varsity.CB",
+   "file": "hs_weights.json",
+   "years": "2023-2026",
+   "status": "sourced",
+   "value": {
+    "juniors": {
+     "n": 38,
+     "mean": 158.2,
+     "sd": 18.3
+    },
+    "seniors": {
+     "n": 39,
+     "mean": 161,
+     "sd": 12.4
+    }
+   }
+  },
+  {
+   "key": "hs_weights.json:varsity.S",
+   "file": "hs_weights.json",
+   "years": "2023-2026",
+   "status": "sourced",
+   "value": {
+    "juniors": {
+     "n": 29,
+     "mean": 160.7,
+     "sd": 15.1
+    },
+    "seniors": {
+     "n": 37,
+     "mean": 162.2,
+     "sd": 14.5
+    }
+   }
+  },
+  {
+   "key": "hs_weights.json:espn_300_classes",
+   "file": "hs_weights.json",
+   "years": "2023-2026",
+   "status": "sourced",
+   "value": [
+    2023,
+    2024,
+    2025,
+    2026
+   ]
+  },
+  {
+   "key": "hs_weights.json:espn_300.ATH",
+   "file": "hs_weights.json",
+   "years": "2023-2026",
+   "status": "sourced",
+   "value": {
+    "n": 14,
+    "mean": 181.4,
+    "sd": 13.9
+   }
+  },
+  {
+   "key": "hs_weights.json:espn_300.CB",
+   "file": "hs_weights.json",
+   "years": "2023-2026",
+   "status": "sourced",
+   "value": {
+    "n": 31,
+    "mean": 176.6,
+    "sd": 7.3
+   }
+  },
+  {
+   "key": "hs_weights.json:espn_300.DE",
+   "file": "hs_weights.json",
+   "years": "2023-2026",
+   "status": "sourced",
+   "value": {
+    "n": 33,
+    "mean": 237.4,
+    "sd": 14.7
+   }
+  },
+  {
+   "key": "hs_weights.json:espn_300.DT",
+   "file": "hs_weights.json",
+   "years": "2023-2026",
+   "status": "sourced",
+   "value": {
+    "n": 23,
+    "mean": 295.7,
+    "sd": 24.8
+   }
+  },
+  {
+   "key": "hs_weights.json:espn_300.ILB",
+   "file": "hs_weights.json",
+   "years": "2023-2026",
+   "status": "sourced",
+   "value": {
+    "n": 6,
+    "mean": 222.5,
+    "sd": 11.1
+   }
+  },
+  {
+   "key": "hs_weights.json:espn_300.OG",
+   "file": "hs_weights.json",
+   "years": "2023-2026",
+   "status": "sourced",
+   "value": {
+    "n": 13,
+    "mean": 313.8,
+    "sd": 21.3
+   }
+  },
+  {
+   "key": "hs_weights.json:espn_300.OLB",
+   "file": "hs_weights.json",
+   "years": "2023-2026",
+   "status": "sourced",
+   "value": {
+    "n": 20,
+    "mean": 219.8,
+    "sd": 11.5
+   }
+  },
+  {
+   "key": "hs_weights.json:espn_300.OT",
+   "file": "hs_weights.json",
+   "years": "2023-2026",
+   "status": "sourced",
+   "value": {
+    "n": 30,
+    "mean": 294.5,
+    "sd": 24.0
+   }
+  },
+  {
+   "key": "hs_weights.json:espn_300.QB-DT",
+   "file": "hs_weights.json",
+   "years": "2023-2026",
+   "status": "sourced",
+   "value": {
+    "n": 9,
+    "mean": 193.9,
+    "sd": 12.4
+   }
+  },
+  {
+   "key": "hs_weights.json:espn_300.QB-PP",
+   "file": "hs_weights.json",
+   "years": "2023-2026",
+   "status": "sourced",
+   "value": {
+    "n": 18,
+    "mean": 206.9,
+    "sd": 13.0
+   }
+  },
+  {
+   "key": "hs_weights.json:espn_300.RB",
+   "file": "hs_weights.json",
+   "years": "2023-2026",
+   "status": "sourced",
+   "value": {
+    "n": 19,
+    "mean": 197.9,
+    "sd": 9.6
+   }
+  },
+  {
+   "key": "hs_weights.json:espn_300.S",
+   "file": "hs_weights.json",
+   "years": "2023-2026",
+   "status": "sourced",
+   "value": {
+    "n": 23,
+    "mean": 191.1,
+    "sd": 10.7
+   }
+  },
+  {
+   "key": "hs_weights.json:espn_300.TE-H",
+   "file": "hs_weights.json",
+   "years": "2023-2026",
+   "status": "sourced",
+   "value": {
+    "n": 9,
+    "mean": 222.2,
+    "sd": 10.3
+   }
+  },
+  {
+   "key": "hs_weights.json:espn_300.TE-Y",
+   "file": "hs_weights.json",
+   "years": "2023-2026",
+   "status": "sourced",
+   "value": {
+    "n": 5,
+    "mean": 243,
+    "sd": 6.0
+   }
+  },
+  {
+   "key": "hs_weights.json:espn_300.WR",
+   "file": "hs_weights.json",
+   "years": "2023-2026",
+   "status": "sourced",
+   "value": {
+    "n": 46,
+    "mean": 185.9,
+    "sd": 10.7
+   }
+  },
+  {
    "key": "hs_games_rows.csv",
    "file": "hs_games_rows.csv",
    "years": "2026",
@@ -12333,7 +12769,7 @@
   },
   {
    "file": "crates/afm-reader/src/defs_programs.rs",
-   "line": 3378,
+   "line": 3385,
    "text": "note: r#\"Coaches by the size of their tree: direct protégés (his mentor link), protégés who held a head job, protégés who are college head coaches now and grand-protégés. Real big trees (Saban's, Walsh's) run to a dozen ",
    "status": "from memory"
   },
@@ -12510,73 +12946,73 @@
   },
   {
    "file": "crates/afm-tools/src/bin/finance_check.rs",
-   "line": 61,
+   "line": 287,
    "text": "\"\\n== Coach pay by conference (real 2024 head coaches, USA Today, partly from memory: SEC 7.5, Big Ten 6.9, Big 12 5.0, ACC 5.0, American 2.3, Mountain West 1.6, Sun Belt 1.0, Conference USA 0.9, MAC 0.8 millions)\"",
    "status": "from memory"
   },
   {
    "file": "crates/afm-tools/src/bin/carousel_check.rs",
-   "line": 574,
+   "line": 579,
    "text": "/// counted by name (from memory, as in `afm/race-check/released-worlds.md`).",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/recruiting.rs",
-   "line": 1267,
+   "line": 1269,
    "text": "// snapper (from memory, to verify): two of each at most, however well",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/recruiting.rs",
-   "line": 1449,
+   "line": 1451,
    "text": "/// the last day (real recent drafts, from memory: round 1 about 6 minutes a",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/recruiting.rs",
-   "line": 2248,
+   "line": 2410,
    "text": "/// participation counts over teams, from memory, to verify).",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/college.rs",
-   "line": 2075,
+   "line": 2357,
    "text": "// The real fields (from memory, to verify): Division III 16 teams",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/college.rs",
-   "line": 2268,
+   "line": 2550,
    "text": "// The Stagg Bowl (from memory, to verify): Phenix City 1985-89,",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/college.rs",
-   "line": 2278,
+   "line": 2560,
    "text": "// The NAIA final (from memory, to verify): Rome, Georgia 2008-13,",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/college.rs",
-   "line": 2736,
+   "line": 3103,
    "text": "/// now and then and almost never to a defender (2000-2024, from memory, to",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/college.rs",
-   "line": 3951,
+   "line": 4335,
    "text": "/// Clemson 2018, and a few dozen a year since (from memory, to verify).",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/schedule.rs",
-   "line": 761,
+   "line": 792,
    "text": "/// `by_pair`), earlier years from memory, and from 2026 each pair keeps its",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/schedule.rs",
-   "line": 804,
+   "line": 835,
    "text": "/// from memory of the TV schedules: FBS Thursday nights from 1990 (one a",
    "status": "from memory",
    "checked_by": "college_history.json fbs_game_days",
@@ -12585,7 +13021,7 @@
   },
   {
    "file": "crates/afm-engine/src/world/nfl_year.rs",
-   "line": 1835,
+   "line": 1844,
    "text": "/// International games a season (the real counts to 2025, from memory, to",
    "status": "from memory",
    "checked_by": "nfl_history.json schedule_facts.games_abroad",
@@ -12594,19 +13030,19 @@
   },
   {
    "file": "crates/afm-engine/src/world/nfl_year.rs",
-   "line": 1964,
+   "line": 1973,
    "text": "// on the schedule as released (real cap, from memory, to verify).",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/nfl_year.rs",
-   "line": 2071,
+   "line": 2080,
    "text": "// 2020 (2022: 11 games on Dec 24, 3 on Dec 25; from memory, to verify).",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/world/nfl_year.rs",
-   "line": 2147,
+   "line": 2156,
    "text": "/// `schedule_facts`; earlier years from memory), three a year after 2025",
    "status": "from memory",
    "checked_by": "nfl_history.json schedule_facts.christmas_day",
@@ -12615,7 +13051,7 @@
   },
   {
    "file": "crates/afm-engine/src/world/nfl_year.rs",
-   "line": 2163,
+   "line": 2172,
    "text": "/// (weeks 13-17, 28 days ahead, two a season) flex too (from memory, to",
    "status": "from memory",
    "checked_by": null,
@@ -12651,7 +13087,7 @@
   },
   {
    "file": "crates/afm-engine/src/world/finance/college.rs",
-   "line": 373,
+   "line": 379,
    "text": "/// contributions run about $4-8M (Knight-Newhouse, from memory). Proposed,",
    "status": "from memory"
   },
@@ -12693,7 +13129,7 @@
   },
   {
    "file": "crates/afm-engine/src/world/pro/market.rs",
-   "line": 1672,
+   "line": 1718,
    "text": "// franchise and a transition tag before (from memory, to check).",
    "status": "from memory"
   },
@@ -12711,7 +13147,7 @@
   },
   {
    "file": "crates/afm-engine/src/calendar/anchors.rs",
-   "line": 260,
+   "line": 307,
    "text": "/// week 8 from 2012, week 9 from 2024 (from memory, to verify).",
    "status": "from memory",
    "checked_by": "memory_checks.json trade_deadline",
@@ -12720,7 +13156,7 @@
   },
   {
    "file": "crates/afm-engine/src/calendar/anchors.rs",
-   "line": 269,
+   "line": 316,
    "text": "/// The negotiating window before free agency (2013 on, from memory): three",
    "status": "from memory",
    "checked_by": "memory_checks.json trade_deadline",
@@ -12729,55 +13165,55 @@
   },
   {
    "file": "crates/afm-engine/src/calendar/anchors.rs",
-   "line": 280,
+   "line": 327,
    "text": "/// The Pro Bowl of a season, from its Super Bowl `sb` (from memory, to",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/calendar/anchors.rs",
-   "line": 289,
+   "line": 336,
    "text": "/// combine's workouts (medical checks only; from memory, to verify).",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/calendar/anchors.rs",
-   "line": 303,
+   "line": 350,
    "text": "/// from 2026 the second Wednesday of March. Days before 2012 from memory,",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/calendar/anchors.rs",
-   "line": 349,
+   "line": 396,
    "text": "/// January (January 11, 2025 and January 10, 2026; from memory, to verify).",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/calendar/anchors.rs",
-   "line": 358,
+   "line": 405,
    "text": "/// The first College Football Playoff ranking (part D 32; from memory, to",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/calendar/anchors.rs",
-   "line": 397,
+   "line": 444,
    "text": "/// The Senior Bowl of a season, from its Super Bowl `sb` (from memory, to",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/calendar/anchors.rs",
-   "line": 404,
+   "line": 451,
    "text": "/// The first day of the two-day drafts before 1995 (from memory, to",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/calendar/anchors.rs",
-   "line": 524,
+   "line": 601,
    "text": "// December (from memory, to verify).",
    "status": "from memory"
   },
   {
    "file": "crates/afm-engine/src/calendar/anchors.rs",
-   "line": 817,
+   "line": 930,
    "text": "/// The NFL's dated steps by era (from memory, to verify): the trade",
    "status": "from memory"
   },
@@ -13221,7 +13657,7 @@
   },
   {
    "file": "tools/reader-defs/r7/coaches.py",
-   "line": 282,
+   "line": 292,
    "text": "\"Coaches by the size of their tree: direct protégés (his mentor link), protégés who held a head job, protégés who are college head coaches now and grand-protégés. Real big trees (Saban's, Walsh's) run to a dozen or more ",
    "status": "from memory"
   },
@@ -13392,7 +13828,7 @@
   },
   {
    "file": "docs/patch-notes.md",
-   "line": 703,
+   "line": 2169,
    "text": "- A load no longer makes the Mac read your old world back from memory just to throw it away. (PR #780)",
    "status": "from memory"
   },
@@ -13430,6 +13866,12 @@
    "file": "docs/design/fix-list.md",
    "line": 37,
    "text": "- Also seen: a new deal can pay a lot up front. His 2037 Miami deal (a free agent signing, not an extension) paid 43% of that year's cap in its first season. Real first-year cash on the top quarterback deals is about a t",
+   "status": "from memory"
+  },
+  {
+   "file": "docs/reference/how-it-works/live-talks.md",
+   "line": 891,
+   "text": "- On the page (`app/ui/screens/convo.js`): while a v3 talk plays, the meeting's chips are hidden; once you have said a line, Wrap it up takes the hand-off button's place. A move waiting on your Do it is drawn above a goo",
    "status": "from memory"
   },
   {
@@ -14640,6 +15082,7 @@
    "hs_scores.json",
    "hs_games.json",
    "hs_top_recruits.json",
+   "hs_weights.json",
    "hs_games_rows.csv",
    "hs_special_teams.json",
    "in code: High school real figures from memory (points, sacks, receiving, interceptions, streak record)",
