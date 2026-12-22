@@ -1083,14 +1083,15 @@ const HS_FOLLOW: f64 = 0.25;
 const HS_UP: f64 = 0.15;
 const HS_FALSE_ADDRESS: f64 = 0.1;
 
+/// An assistant's share of a head coach's chance to talk a boy into a move,
+/// at your school (proposed, not confirmed).
+const HS_ASSISTANT: f64 = 0.4;
+
 pub(crate) fn hs_moved(w: &mut World, i: usize, from: usize, to: usize, why: HsWhy, family: bool, out_of_state: bool) {
     let mine = match Team::seat(w) {
         Some(Team::High(h)) => Some(h),
         _ => None,
     };
-    if mine == Some(to) {
-        return;
-    }
     let base = match why {
         HsWhy::Hunted => HS_HUNTED,
         HsWhy::National => HS_NATIONAL,
@@ -1105,6 +1106,26 @@ pub(crate) fn hs_moved(w: &mut World, i: usize, from: usize, to: usize, why: HsW
     let coach = w.high_schools[to].coach.filter(|&c| Some(c) != you);
     let today = w.today;
     let mut v: Vec<Act> = Vec::new();
+    // At your school you talk to a family yourself (`scouting::pitch`); an
+    // assistant now and then does it without you.
+    let staff = if mine == Some(to) { w.career.as_ref().map_or(&[][..], |c| &c.hs_staff[..]) } else { &[] };
+    if !staff.is_empty() && key_uniform(s ^ 0x1, k) < base * HS_ASSISTANT {
+        let who = &staff[((key_uniform(s ^ 0x4, k) * staff.len() as f64) as usize).min(staff.len() - 1)];
+        let what = format!("your assistant {} talked him into the move", who.name);
+        let mut a = new_act(
+            w,
+            RuleId::UndueInfluence,
+            Org::School(to),
+            Party::Aide(Org::School(to), Aide::Assistant),
+            today.add(-(10 + (key_uniform(s ^ 0x2, k) * 120.0) as i32)),
+        );
+        a.other = Some(Party::Player(id));
+        a.against = Some(Org::School(from));
+        a.head = you;
+        a.gained = Gain::Moved;
+        a.what.push(what);
+        v.push(a);
+    }
     if let Some(c) = coach
         && key_uniform(s ^ 0x1, k) < base * coach_lean(w, c)
     {
@@ -1128,7 +1149,7 @@ pub(crate) fn hs_moved(w: &mut World, i: usize, from: usize, to: usize, why: HsW
             let mut a = new_act(w, RuleId::ResidencyFraud, Org::School(to), Party::Family(id), today);
             a.other = Some(Party::Player(id));
             a.against = Some(Org::School(from));
-            a.head = coach;
+            a.head = coach.or(you.filter(|_| mine == Some(to)));
             a.gained = Gain::Moved;
             a.what.push("an address in the district the family doesn't live at".into());
             v.push(a);
