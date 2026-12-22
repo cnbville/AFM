@@ -3075,6 +3075,10 @@ fn main() {
     if std::env::var("AFM_RPO").is_ok() {
         rpo_read(&results, level);
     }
+    // AFM_DEPTH=1: how deep the throws go by down and field, and the screens.
+    if std::env::var("AFM_DEPTH").is_ok() {
+        depth_read(&results, level);
+    }
     // AFM_LATE=1: calls by score and clock (late-game calling, realism audit
     // item 11) against `late_calls.json`.
     if std::env::var("AFM_LATE").is_ok() {
@@ -12092,6 +12096,85 @@ fn late_calls(results: &[afm_engine::game::GameResult], level: Level) {
                 100.0 * i / p.max(1.0)
             );
         }
+    }
+}
+
+/// `AFM_DEPTH=1`: how often a throw goes 20 or more yards by down and field,
+/// how far the ball is in the air when it is caught and what comes after,
+/// and the screens, against the real league's (`data/real-world/fbs_depth.json`,
+/// college against FBS, the NFL against its own). Throwaways and picks are
+/// left out of the deep shares, as there.
+fn depth_read(results: &[afm_engine::game::GameResult], level: Level) {
+    let book: serde_json::Value =
+        serde_json::from_str(include_str!("../../../../data/real-world/fbs_depth.json")).unwrap();
+    let (deep, caught) = match level {
+        Level::NFL => (&book["nfl"]["deep_2023_25"], &book["nfl"]["caught_2023_25"]),
+        _ => (&book["fbs"]["deep_2025"], &book["fbs"]["caught_2025"]),
+    };
+    let real = |v: &serde_json::Value| v.as_f64().unwrap_or(f64::NAN);
+    let thrown: Vec<_> = results
+        .iter()
+        .flat_map(|g| &g.stats.plays)
+        .filter(|p| p.kind == PlayType::Pass && !p.nullified && !p.throw_away)
+        .collect();
+    let share = |of: &dyn Fn(&afm_engine::game::stats::PlayRecord) -> bool| {
+        let v: Vec<_> = thrown.iter().filter(|p| !p.interception && of(p)).collect();
+        v.iter().filter(|p| p.air_yards.round() >= 20.0).count() as f64 / v.len().max(1) as f64
+    };
+    println!(
+        "\n=== How deep they throw (AFM_DEPTH; real {}) ===",
+        if level == Level::NFL { "NFL 2023-25" } else { "FBS 2025" }
+    );
+    println!("  throws of 20+ yards: {:.3} (real {:.3})", share(&|_| true), real(&deep["deep_share"]));
+    for (down, lo, hi) in
+        [(1, 7, 10), (2, 1, 3), (2, 4, 6), (2, 7, 10), (2, 11, 40), (3, 1, 3), (3, 4, 6), (3, 7, 10), (3, 11, 40)]
+    {
+        let togo = |p: &afm_engine::game::stats::PlayRecord| {
+            p.down == down && (lo as f64..=hi as f64).contains(&p.togo.round())
+        };
+        println!(
+            "    down {down}, {lo} to {hi} to go: {:.3} (real {:.3})",
+            share(&togo),
+            real(&deep[format!("down_{down}_and_{lo}_{hi}")])
+        );
+    }
+    for (lo, hi) in [(21, 40), (41, 60), (61, 80), (81, 99)] {
+        println!(
+            "    {lo} to {hi} yards to the goal: {:.3} (real {:.3})",
+            share(&|p| (lo as f64..=hi as f64).contains(&p.yardline_100.round())),
+            real(&deep[format!("to_goal_{lo}_{hi}")])
+        );
+    }
+    let catches = thrown.iter().filter(|p| p.complete).count().max(1) as f64;
+    println!("  by air yards: share of throws, completion | share of catches, yards after");
+    for (lo, hi, key) in [
+        (-99.0, 0.0, "behind_or_at_line"),
+        (0.0, 5.0, "1_5"),
+        (5.0, 10.0, "6_10"),
+        (10.0, 15.0, "11_15"),
+        (15.0, 20.0, "16_20"),
+        (20.0, 30.0, "21_30"),
+        (30.0, 99.0, "31_plus"),
+    ] {
+        let v: Vec<_> = thrown.iter().filter(|p| p.air_yards.round() > lo && p.air_yards.round() <= hi).collect();
+        let c: Vec<_> = v.iter().filter(|p| p.complete).collect();
+        println!(
+            "    {key:18} {:.3} {:.3} | {:.3} (real {:.3}) {:.2} ({:.2})",
+            v.len() as f64 / thrown.len().max(1) as f64,
+            c.len() as f64 / v.len().max(1) as f64,
+            c.len() as f64 / catches,
+            real(&caught[key]["share_of_catches"]),
+            c.iter().map(|p| p.yac).sum::<f64>() / c.len().max(1) as f64,
+            real(&caught[key]["yards_after"])
+        );
+    }
+    for name in ["RB screen", "tunnel screen", "bubble screen"] {
+        let v: Vec<_> = thrown.iter().filter(|p| p.call.ends_with(name)).collect();
+        println!(
+            "  {name}: {:.2} a team game, completed {:.3}",
+            v.len() as f64 / (2.0 * results.len() as f64),
+            v.iter().filter(|p| p.complete).count() as f64 / v.len().max(1) as f64
+        );
     }
 }
 

@@ -6307,3 +6307,36 @@ High school throws are worth +0.184 (800 games). Whole games: NFL points 25.81 >
 - NFL staffs call an RPO on 1.8% of plays (real 5.0%).
 
 Sizes proposed, not confirmed.
+
+## Screens and deep shots at every level (2026-12-22)
+
+**Real.** FBS teams throw for 7.29 yards an attempt and score 27.0 points a team game, with 10.4% of throws gaining 20 or more. `data/real-world/fbs_depth.json` (`scripts/fbs_depth.py`, cfbfastR 2022-25 and nflverse 2023-25) has how deep they throw by down, distance and field beside the NFL's. `AFM_DEPTH=1 match_check` prints the engine beside it.
+
+**The causes.** Passing came up short in two places, at every level:
+- **Screens were spoiled by design.** On a screen to a back and a tunnel screen the line lets the rush go. The throw's check for a rusher arriving as the ball leaves looked 0.7 seconds ahead, as on a dropback, so the rushers let through on purpose counted as hitting the passer on 33% of FBS screens and 27% of the NFL's. Those throws were completed half the time, the rest three times in four. Real passers are hit on 5.7% of throws at or behind the line.
+- **The call sheet had its deep shots backwards.** A deep concept weighed 0.6 on first and 10 and 1.1 on second and long. Real staffs do the reverse: FBS teams throw 20 or more yards on 15.9% of first and 10 and 10.9% of second and 7 to 10, the NFL 11.9% and 9.2%. And every level called the pros' mix, though college staffs throw deep on first down a third more often.
+
+**The fix:**
+- **Screens** (`scrimmage.rs`, `SCREEN_HIT` 0.35 s, `HIT_WINDOW` 0.7 s for every other throw): a rusher has to be on the passer to spoil a screen. He is hit on 5.3% of FBS screens and 4.2% of the NFL's.
+- **Deep shots** (`calling.rs`, `concept_weights`): 0.95 on first down (`SHOT_FIRST`), 0.85 on second and long (`SHOT_SECOND_LONG`), 1.1 on third and long (`SHOT_THIRD_LONG`), and 1.4 times as much from the 40 to the 21 (`SHOT_FIELD`), where a shot reaches the end zone. College staffs call them 1.6 times as often on first down (`COLLEGE_SHOT`).
+- **The coaches' table of what beats what** (`data/call_values.csv`) measured again. Its passing rows dated from 21 November and had moved 2 yards a cell since: play-action curl-flat -4.7, play-action boot -4.5, bubble screen -2.9, four verticals +4.9.
+- **The expected-completion model** (`stats::XCOMP`) refitted: its old weights read throws behind the line 3 to 5 points under what they complete.
+
+**What it does** (`match_check` seed 5: the lane's start on main 98a7518 at 2,000 games, the NFL's at 1,600, then the lane over main af803e1 at 1,600; the world is seed 661's FBS teams):
+
+| | world's FBS | test league FBS | real FBS | NFL | real NFL |
+|---|---|---|---|---|---|
+| yards an attempt | 7.01 > 7.23 | 6.77 > 6.90 | 7.29 | 6.90 > 7.04 | 7.05 |
+| completion | 57.3% > 57.9% | 60.1% > 60.4% | 60.6% | 64.5% > 65.8% | |
+| gains of 20+ | 8.7% > 9.3% | 7.8% > 8.0% | 10.4% | 7.6% > 7.8% | |
+| throws of 20+ yards | 12.3% > 13.9% | 10.1% > 11.1% | 13.6% | 9.9% > 10.1% | |
+| points a team game | 25.96 > 26.05 | 23.74 > 24.04 | 26.97 | 24.92 > 24.90 | 22.51 |
+
+A world's teams throw deep on 16.2% of first and 10 (real 15.9%; 12.0% before) and 12.1% of second and 7 to 10 (10.9%). High school goes from 6.34 yards an attempt to 6.44 (real 7.85) and 22.55 points to 22.85.
+
+**What is left.**
+- Points are still 3% under real in a world. Its drives are short of real's number (11.0 a team game, real 12.0): its runs succeed too often (5.8 yards a carry, real 5.12), so it punts too little, and it throws too few picks (0.59 a team game, real 0.80).
+- Too many catches 6 to 10 yards downfield (25% of them, real 17%), and long catches gain too little after the catch (5.2 yards past 30, real 7.0).
+- The test league throws and scores less than a world's teams at FBS, so size passing on both.
+
+Sizes proposed, not confirmed.
