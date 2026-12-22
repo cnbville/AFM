@@ -370,21 +370,21 @@ PB2 sized the colleges below the FBS to keep their old rates, on a world where m
 
 **Real** (`data/real-world/coach_firings_lower.json`, `scripts/coach_firings_lower.py`): each division's Wikipedia season page's coaching changes, read as the FBS's are, against CFBD's team counts. The NAIA is read against its 96 programs in `colleges_lower.csv`. A year counts only where its page lists changes for 8% or more of the teams. Forced out a season (in season / after it): the FCS 7.3% (1.3% / 6.0%) over 1,490 team seasons; Division II 4.6% (0.8% / 3.8%) over 652; the NAIA 2.4% (0.4% / 2.1%) over 288, only 7 firings; Division III 1.9% (0.7% / 1.2%) over 956. The lower pages may miss a quiet parting, so these are floors. No junior college table exists.
 
-**Cause.** One share for every level below the FCS (1.15) set its review above the FBS's. The other cause was the door for an expiring deal. A deal that ran out after a season read at 0.12 or more was never renewed, at every level. The smaller colleges' deals are short and run out often, so that door alone let 4-12% of their coaches go a season (a junior college 12.3%). On the FBS it is 0.75%.
+**Cause.** One share for every level below the FCS (1.15) set its review above the FBS's. The other cause was the door for an expiring deal. A deal that ran out after a season read at 0.12 or more was never renewed, at every level. The smaller colleges' deals are short and run out often, so that door alone let 4-12% of their coaches go a season (a junior college 12.3%). On the FBS it is 0.75%. PR 1344 then made an expiring deal the same draw as a firing, so the share below covers both.
 
-**Built.** Each division has its own share of the FBS's readiness to let a coach go: the FCS 0.55, Division II 0.25, the NAIA 0.2, Division III 0.06, and junior colleges the NAIA's (`FCS_SHARE`, `D2_SHARE`, `NAIA_SHARE`, `D3_SHARE`, `JUCO_SHARE`). The expiring deal's door reads the same share, so a short deal no longer lets coaches go more often than the level's firings would (`staff.rs`, the college review). The FBS is unchanged. Proposed, not confirmed.
+**Built.** Each division has its own share of the FBS's readiness to let a coach go: the FCS 0.85, Division II 0.42, the NAIA 0.2, Division III 0.06, and junior colleges the NAIA's (`FCS_SHARE`, `D2_SHARE`, `NAIA_SHARE`, `D3_SHARE`, `JUCO_SHARE`). The draw on an expiring deal goes through it too, so a short deal doesn't let coaches go more often than the level's firings would. The FBS is unchanged. Proposed, not confirmed.
 
-| After the season | Main | Try 1 | Built (try 2) | Real |
-|---|---|---|---|---|
-| FCS | 9.1% | 6.1% | 6.0% | 6.0% |
-| Division II | 11.7% | 5.0% | 3.9% | 3.8% |
-| NAIA | 10.0% | 2.4% | 2.9% | 2.1% |
-| Division III | 12.9% | 1.5% | 0.8% | 1.2% |
-| Junior colleges | 19.4% | 5.8% | 4.7% | none |
+| After the season | Main | Try 1 | Try 2 | Over PR 1344 | Built | Real |
+|---|---|---|---|---|---|---|
+| FCS | 9.1% | 6.1% | 6.0% | 3.8% | 6.1% | 6.0% |
+| Division II | 11.7% | 5.0% | 3.9% | 2.2% | 3.6% | 3.8% |
+| NAIA | 10.0% | 2.4% | 2.9% | 1.8% | 1.8% | 2.1% |
+| Division III | 12.9% | 1.5% | 0.8% | 1.0% | 0.9% | 1.1% |
+| Junior colleges | 19.4% | 5.8% | 4.7% | 1.7% | 2.0% | none |
 
-Try 1 had the FCS at 0.55, Division II at 0.33, the NAIA at 0.2 and Division III at 0.07. Try 2 had Division II at 0.25 and Division III at 0.05. Division III's 0.06 sits between its two runs and was not run on its own. The NAIA moved 0.5 points between two runs at the same share: one small world's noise, about 0.35 points there. The `bar_check` level table now splits every division and shows in season and after it beside real. Outputs are in the project folder at `afm/program-bar/lower-levels/`.
+Try 1 had the FCS at 0.55, Division II at 0.33, the NAIA at 0.2 and Division III at 0.07, on the old door. Try 2 had Division II at 0.25 and Division III at 0.05. "Over PR 1344" is try 2's shares (Division III at 0.06) on main with the expiring deal read through the fit: with the door gone the FCS and Division II fell under real, so their shares went up in proportion (0.85 and 0.42), and the built row is that run. Each is a fresh seed 701 world. One small world's noise is about 0.35 points at the NAIA and 0.7 at the FBS (5.4% and 6.1% after the season on the same FBS code). The `bar_check` level table now splits every division and shows in season and after it beside real. Outputs are in the project folder at `afm/program-bar/lower-levels/`.
 
-**What is left.** The in-season firings below the FBS are still 1.2-2.4% a season against real 0.4-1.3% (the FCS about twice real). They are `in_season_firings`' own level sizes (0.4 and 0.2 of the FBS's), lane PB4's. The FBS after the season reads 6.2-6.5% on seed 701 against real 5.2%, where seed 677 on the old luck read 5.3%.
+**What is left.** The in-season firings below the FBS are 1.0-2.4% a season against real 0.4-1.3% (the FCS about twice real). They are `in_season_firings`' own level sizes (0.4 and 0.2 of the FBS's), lane PB4's.
 
 ## Lanes (agreed 2026-12-20)
 
