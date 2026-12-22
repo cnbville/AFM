@@ -730,10 +730,10 @@ function trDayReport(r) {
 function trPeriodRow(r, p) {
   const key = `${r.day}-${p.at}`;
   const meta = `${p.min} min${p.reps ? ` · ${esc(p.contact)} · about ${trPlural(p.reps, "rep")}` : ""}`;
-  if (!p.gave) return `<div class="tw-per"><span class="tw-per-name">${esc(p.label)}<small>${meta}</small></span><span class="muted">${p.reps ? "No snap charted" : "Drills and teaching, no team snaps"}</span></div>`;
+  if (!p.gave) return `<div class="tw-gper"><span class="tw-gper-name">${esc(p.label)}<small>${meta}</small></span><span class="muted">${p.reps ? "No snap charted" : "Drills and teaching, no team snaps"}</span></div>`;
   const g = p.gave;
   const open = !!(TR.gave && TR.gave.has(key));
-  return `<div class="tw-per ${open ? "open" : ""}"><button class="tw-per-name" data-act="tr-gave" data-k="${key}" aria-expanded="${open}">${esc(p.label)}<small>${meta}</small></button><span>${trPeriodLine(g.line)}</span>${trWatch(r, p)}</div>${open ? `<div class="tw-per-in">${trGave(g)}</div>` : ""}`;
+  return `<div class="tw-gper ${open ? "open" : ""}"><button class="tw-gper-name" data-act="tr-gave" data-k="${key}" aria-expanded="${open}">${esc(p.label)}<small>${meta}</small></button><span>${trPeriodLine(g.line)}</span>${trWatch(r, p)}</div>${open ? `<div class="tw-gper-in">${trGave(g)}</div>` : ""}`;
 }
 const trPeriodLine = (t) => `${trPlural(t.snaps, "snap")} charted · ${esc(t.verdict)} · offense on schedule ${t.pct}%`;
 const trWatch = (r, p) => (p.gave.film ? `<button class="st-btn small glass" data-act="tr-watch" data-d="${r.day}" data-i="${p.at}">Watch</button>` : "");
@@ -748,8 +748,8 @@ function trGave(g) {
     box("Stood out", graded(g.best)),
     box("Had a hard time", graded(g.worst)),
     box("One-on-ones", g.battles.map((b) => `<div class="item story"><span>${rich(b.a)} <b>${b.aw}-${b.bw}</b> ${rich(b.b)}</span></div>`).join("")),
-    box("Missed assignments", g.busts.map((b) => `<div class="item"><span class="when">${b.n}</span><span>${rich(b.link)}</span></div>`).join("")),
-    box("Put in", g.families.map((f) => `<div class="item"><span class="when">${trPlural(f.reps, "rep")}</span><span>${esc(f.name)} <span class="muted">· ${f.offense ? "offense" : "defense"} won ${f.won}${f.busts ? ` · ${trPlural(f.busts, "missed assignment")}` : ""}</span></span></div>`).join("")),
+    box("Missed assignments", g.busts.slice(0, 5).map((b) => `<div class="item"><span class="when">${b.n}</span><span>${rich(b.link)}</span></div>`).join("") + (g.busts.length > 5 ? `<div class="item"><span></span><span class="muted">and ${g.busts.length - 5} more</span></div>` : "")),
+    box("Put in", g.families.map((f) => `<div class="item"><span class="when">${trPlural(f.reps, "rep")}</span><span>${esc(trCap(f.name))} <span class="muted">· ${f.offense ? "offense" : "defense"} won ${f.won}${f.busts ? ` · ${trPlural(f.busts, "missed assignment")}` : ""}</span></span></div>`).join("")),
     box("The coaches", g.notes.map((n) => `<div class="item story"><span>${rich(n)}</span></div>`).join("")),
   ].join("");
   return `${score ? `<p class="muted">${score}</p>` : ""}<div class="tw-gave">${parts || stEmpty("", "Too few reps to grade anybody.")}</div>${g.full ? `<p class="muted tw-note">Your staff charts this period as eleven-on-eleven pass snaps, so the line's work counts too.</p>` : ""}`;
@@ -766,13 +766,14 @@ function trOver(x, meta, i, p) {
 function trInstalled(x) {
   const n = x.installed;
   if (!n) return "";
+  const sheet = n.rows.some((f) => f.sheet);
   const side = (off) => {
     const rows = n.rows.filter((f) => f.offense === off);
     if (!rows.length) return "";
-    return `<tr class="group"><td colspan="6">${off ? "Offense" : "Defense"}</td></tr>${rows.map((f) => `<tr><td>${esc(f.name)}</td><td>${f.reps || '<span class="amber">None yet</span>'}</td><td>${f.pct == null ? "" : f.pct + "%"}</td><td>${f.reps ? f.busts : ""}</td><td class="${f.ready === false ? "amber" : ""}">${f.now == null ? "" : `${f.now}%${f.ready ? "" : " · not ready"}`}</td><td class="muted">${f.sheet ? "Yes" : ""}</td></tr>`).join("")}`;
+    return `<tr class="group"><td colspan="${sheet ? 6 : 5}">${off ? "Offense" : "Defense"}</td></tr>${rows.map((f) => `<tr><td>${esc(trCap(f.name))}</td><td>${f.reps || '<span class="amber">None yet</span>'}</td><td>${f.pct == null ? "" : f.pct + "%"}</td><td>${f.reps ? f.busts : ""}</td><td class="${f.ready === false ? "amber" : ""}">${f.now == null ? "" : `${f.now}%${f.ready ? "" : " · not ready"}`}</td>${sheet ? `<td class="muted">${f.sheet ? "Yes" : ""}</td>` : ""}</tr>`).join("")}`;
   };
-  return `<div class="panel tw-panel">${twPh("Install progress", n.left ? `${trPlural(n.left, "practice")} still to come this week` : "the week's practices are over")}
-    ${stTable('class="tw-small plain"', `<tr><th>Concept</th><th>Reps charted</th><th>Won</th><th>Missed assignments</th><th>Your two-deep knows it</th><th>On this week's sheet</th></tr>`, side(true) + side(false))}
+  return `<div class="panel tw-panel tw-installed">${twPh("Install progress", n.left ? `${trPlural(n.left, "practice")} still to come this week` : "the week's practices are over")}
+    ${stTable('class="tw-small plain"', `<tr><th>Concept</th><th>Reps charted</th><th>Won</th><th>Missed assignments</th><th>Your two-deep knows it</th>${sheet ? "<th>On this week's sheet</th>" : ""}</tr>`, side(true) + side(false))}
     <div class="tw-mini">Reps are the ones your staff charted, for all units. Won is the concept's own side: a run or pass on schedule for the offense, a stop for the defense.${n.ready != null ? ` ${n.ready}% is ready for a game.` : ""} <a class="link" data-go="plans" data-tab="Installs">Installs</a> has each group.</div></div>`;
 }
 function playersTab(x) {
