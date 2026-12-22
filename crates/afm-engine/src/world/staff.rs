@@ -2036,7 +2036,7 @@ pub(crate) fn knows_state(w: &World, c: usize, state: usize) -> f64 {
     let co = &w.coaches[c];
     let at = co.job.map(|j| j.employer).or_else(|| co.history.last().map(|s| s.employer));
     let here = if at.and_then(|e| employer_state(w, e)) == Some(state) { 1.0 } else { 0.0 };
-    let ties: f64 = co.ties.iter().filter(|(h, _)| w.high_schools[**h].state == state).map(|(_, t)| *t).sum();
+    let ties = co.ties_at(|h| w.high_schools[h].state == state);
     let home = if co.home_state == Some(state) { 0.15 } else { 0.0 };
     (0.5 * here + 0.5 * (1.0 - (-ties / 1.5).exp()) + home).min(1.0)
 }

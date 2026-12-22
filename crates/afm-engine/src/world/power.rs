@@ -34,7 +34,7 @@
 //! read as (`STAND_IN`), the fallback weights, the committee's order in the
 //! odds (`resume`) and the rating spread the odds draw from.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use super::World;
 use super::data::Division;
@@ -732,7 +732,7 @@ pub fn odds(
                     let pct =
                         |k: usize| (wins[k] as f64 + 0.5) / ((wins[k] + loss[k]) as f64 + 1.0) * 1000.0 + r[k] / 100.0;
                     let mut winners: Vec<usize> = Vec::new();
-                    let mut by_div: HashMap<usize, usize> = HashMap::new();
+                    let mut by_div: BTreeMap<usize, usize> = BTreeMap::new();
                     for &k in &pool {
                         let d = div.get(&ids[k]).copied().unwrap_or(99);
                         let e = by_div.entry(d).or_insert(k);
