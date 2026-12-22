@@ -1942,6 +1942,15 @@ impl World {
             super::refit_cultures(&mut self.states);
             self.mix_rev = super::MIX_REV;
         }
+        // A file from when talent at 14 set a boy's pounds: his frame comes
+        // back to what it is without his talent in it. What he weighs today
+        // stays.
+        if self.frame_rev < super::FRAME_REV {
+            for p in self.people.iter_mut() {
+                crate::athlete::frame_after_load(&mut p.player);
+            }
+            self.frame_rev = super::FRAME_REV;
+        }
         // A file from before code oddity 29's fix: every pro's role from the
         // season he last played, not his college one.
         if self.pro_role_rev < super::pro::role::PRO_ROLE_REV {

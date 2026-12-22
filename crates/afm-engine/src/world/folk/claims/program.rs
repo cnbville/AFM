@@ -779,6 +779,7 @@ fn why_left(c: &Ctx, _j: usize) -> Option<(f32, Point)> {
         "move up" => "move_up",
         "dismissed" => "dismissed",
         "money" => "money",
+        "bigger stage" => "bigger_stage",
         "spring depth chart" => "depth_chart",
         "graduate transfer" => "graduate",
         "program dropped" => "program_dropped",

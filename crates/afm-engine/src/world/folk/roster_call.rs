@@ -42,7 +42,7 @@ use crate::world::data::Division;
 use crate::world::front_office::planned;
 use crate::world::norms::{self, Pool, Rated};
 use crate::world::season::{key_normal, key_uniform};
-use crate::world::{Stage, World, growth};
+use crate::world::{Stage, World, elsewhere, growth};
 
 /// The most patient coach keeps a man projected up to this far under the
 /// level's mark (Cain "sure", 2026-11-21; proposed, not confirmed).
@@ -1262,7 +1262,7 @@ pub(crate) fn within_flow(w: &World, cands: &[(usize, f64)], era: f64, eligible:
         let p = &w.people[i];
         let Some(c) = p.college.filter(|_| p.stage == Stage::College) else { continue };
         if eligible(i) {
-            flow[c] += (p.cal.lean * era).clamp(0.0, 1.0);
+            flow[c] += (elsewhere::without(p) * era).clamp(0.0, 1.0);
         }
     }
     let mut by: Vec<Vec<(usize, f64)>> = vec![Vec::new(); pn];
@@ -1323,7 +1323,8 @@ pub(crate) fn over_at(w: &World, j: usize, k: usize) -> usize {
 /// Each program's factor on the window's lean draws, so its expected
 /// entrants stay what they were: a told man's place in the flow replaces
 /// draws, never adds to them (spec 5: "part of the real flow ... not added
-/// on top"). `eligible` says who reaches the lean draw.
+/// on top"). `eligible` says who reaches the lean draw. A starter drawn
+/// elsewhere (`elsewhere`) is no part of that flow.
 pub(crate) fn flow_factors(w: &World, told: &HashSet<usize>, era: f64, eligible: &dyn Fn(usize) -> bool) -> Vec<f64> {
     let pn = w.programs.len();
     let mut rest = vec![0.0f64; pn];
@@ -1334,7 +1335,7 @@ pub(crate) fn flow_factors(w: &World, told: &HashSet<usize>, era: f64, eligible:
         if !eligible(i) {
             continue;
         }
-        let prob = (p.cal.lean * era).clamp(0.0, 1.0);
+        let prob = (elsewhere::without(p) * era).clamp(0.0, 1.0);
         if told.contains(&i) {
             extra[c] += TOLD_GO - prob;
         } else {

@@ -697,6 +697,7 @@ fn claim_words(pt: &Point, tier: Tier) -> String {
             Some("coaching_change") => "Your coach left. I'm not going anywhere.".into(),
             Some("money") => "You want to be paid what you're worth. Let's talk about that.".into(),
             Some("move_up") => "You want to play at a higher level. This is it.".into(),
+            Some("bigger_stage") => "You want a bigger stage. Come see ours.".into(),
             Some("graduate") => "You have your degree and a year to play. Make it count here.".into(),
             Some("playing_time") | Some("depth_chart") | Some("cut") => {
                 "You want to play. Here you'll get your shot.".into()
@@ -1698,6 +1699,7 @@ fn why_left(w: &mut World, s: &mut Scene, t: &Talk) {
         "coaching change" => (Some("coach"), Some(Group::People)),
         "move up" => (Some("up"), Some(Group::League)),
         "money" => (Some("money"), Some(Group::Money)),
+        "bigger stage" => (Some("stage"), Some(Group::League)),
         "graduate transfer" => (Some("grad"), None),
         "playing time" | "spring depth chart" => (Some("snaps"), Some(Group::PlayingTime)),
         "steered" => (Some("choice"), None),
