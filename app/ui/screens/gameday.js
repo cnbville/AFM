@@ -622,7 +622,7 @@
       if (fourth) {
         const w = p.fourth_wp;
         const opt = (k, key, t, extra) => `<button class="lv-choice ${staffF === k ? "staff" : ""} ${choose === k ? "on" : ""}" data-act="lv-fourth" data-v="${k}"><kbd>${key}</kbd><b>${t}</b>${extra}${staffF === k ? "<small>Your staff's call</small>" : ""}</button>`;
-        fourthRow = `<div class="lv-choices">${opt("go", "G", "Go for it", w ? `<span class="lv-wpn">${pct(w[0])}</span>` : "")}${opt("punt", "P", "Punt", w ? `<span class="lv-wpn">${pct(w[1])}</span>` : "")}${p.fg_make != null ? opt("fg", "K", "Field goal", `<span class="lv-wpn">${w && w[2] ? pct(w[2]) : ""}</span><small>make about ${pct(p.fg_make)}</small>`) : ""}</div>`;
+        fourthRow = `<div class="lv-choices">${opt("go", "G", "Go for it", w ? `<span class="lv-wpn">${pct(w[0])}</span>` : "")}${p.no_punt ? "" : opt("punt", "P", "Punt", w ? `<span class="lv-wpn">${pct(w[1])}</span>` : "")}${p.fg_make != null ? opt("fg", "K", "Field goal", `<span class="lv-wpn">${w && w[2] ? pct(w[2]) : ""}</span><small>make about ${pct(p.fg_make)}</small>`) : ""}</div>`;
       }
       const showCalls = !fourth || choose === "go";
       body = `${advice}${fourthRow}${showCalls && p.offense.length ? `<div class="lv-calls">${p.offense.map((c, i) => callCard(c, i, "off")).join("")}<button class="lv-call sheet" data-act="lv-sheet"><kbd>F</kbd><span><b>The full sheet…</b><small>any formation and play; off the week's sheet it's less practiced</small></span></button></div>` : ""}
@@ -977,7 +977,7 @@
       if (k === "f" && ["snap", "defense", "pat"].includes(p.ask)) return act(() => live["lv-sheet"]());
       if (p.ask === "snap" && (p.view.down === 4 || p.staff_fourth)) {
         const m = { g: "go", p: "punt", k: "fg" }[k];
-        if (m && (m !== "fg" || p.fg_make != null)) return act(() => live["lv-fourth"]({ v: m }));
+        if (m && (m !== "fg" || p.fg_make != null) && !(m === "punt" && p.no_punt)) return act(() => live["lv-fourth"]({ v: m }));
       }
       if (p.ask === "pat" && (k === "k" || k === "g")) return act(() => live["lv-pat"]({ v: k === "g" ? "1" : "0" }));
       const n = Number(k);

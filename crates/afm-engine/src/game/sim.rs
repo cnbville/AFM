@@ -1585,7 +1585,8 @@ pub struct FumbleSnap {
     /// Only the fumbler may advance his own team's fumble on this play
     /// (fourth down, a try, after the two-minute warning, by the book).
     pub fumbler_only: bool,
-    /// The defense's recovery ends the play (a high school try).
+    /// The play ends once the defense has the ball, on a recovery or an
+    /// interception (a high school try, and a high school overtime series).
     pub defense_ends: bool,
     /// The returner signaled for a fair catch: the receiving team may fall
     /// on its muff but not advance it, as no book lets it run once the

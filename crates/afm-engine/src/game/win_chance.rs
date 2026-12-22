@@ -198,8 +198,10 @@ pub struct State {
     /// What the offense was expected to win by before the game (the
     /// closing line's spread turned round; 0 with no line).
     pub spread: f64,
-    /// College and high school overtime: the other side has had its
-    /// possession in this round, so this one answers it.
+    /// Overtime: the other side has had its possession (in this round,
+    /// where series start from a spot), so this one answers it. In a timed
+    /// overtime only the game itself knows it (`overtime_fourth`); a log
+    /// leaves it false there.
     pub answering: bool,
 }
 
@@ -541,14 +543,21 @@ fn settle(m: f64) -> f64 {
 }
 
 /// Overtime: the NFL's timed period plays like the end of a game with a
-/// tie as half; college and high school go possession for possession from
-/// a spot, the side that answers knowing what it needs.
+/// tie as half, but a side behind there is on its last possession, and one
+/// level that answers wins with any score; college and high school go
+/// possession for possession from a spot, the side that answers knowing
+/// what it needs.
 fn overtime(p: &Params, s: &State) -> f64 {
-    let Some(spot) = p.ot_spot else {
-        let s2 = State { quarter: 4, clock: s.clock.min(600.0), ..*s };
-        return chance(p, &s2);
-    };
     let lead = s.lead.round();
+    let Some(spot) = p.ot_spot else {
+        let s2 = State { quarter: 4, clock: s.clock.min(900.0), ..*s };
+        if lead < 0.0 {
+            let d = drive(p, &s2, s2.clock, s2.clock, s2.yl, Pace::Usual);
+            let w = d.td * settle(lead + 6.0 + p.try_pts) + d.fg * settle(lead + 3.0);
+            return clamp(w, 0.001, 0.999);
+        }
+        return if s.answering { sudden_death(p, &s2) } else { chance(p, &s2) };
+    };
     let probe = State { quarter: 1, clock: 900.0, ..*s };
     let d = drive(p, &probe, 900.0, 3600.0, probe.yl, Pace::Usual);
     let outs = |d: &Drive| {
@@ -571,6 +580,59 @@ fn overtime(p: &Params, s: &State) -> f64 {
         let w: f64 = outs(&d).iter().map(|&(pts, pr)| pr * settle(lead + pts)).sum();
         clamp(w, 0.001, 0.999)
     }
+}
+
+/// Level in a timed overtime where any score wins: the drive scores, or
+/// the other side takes over with the same terms, or the clock runs out on
+/// a tie (half). From there on the two sides trade usual drives, so the one
+/// with the ball wins v = s + (1 - s)(1 - v) of the time, s its drive's
+/// chance to score.
+fn sudden_death(p: &Params, s: &State) -> f64 {
+    let scores = |x: &State| {
+        let d = drive(p, x, x.clock, x.clock, x.yl, Pace::Usual);
+        (d.td + d.fg, d.def_td, d.secs[2], d.opp_after)
+    };
+    let (win, lose, secs, opp_after) = scores(s);
+    let after = State { clock: (s.clock - secs).max(0.0), ..*s };
+    // The other side's start, read back from what it expects there.
+    let yl = (1..=99).map(f64::from).find(|&y| ep1(p, y) <= opp_after).unwrap_or(p.start);
+    let next = |x: &State, yl: f64| State { down: 1, togo: 10.0_f64.min(yl), yl, ..*x };
+    let (theirs, their_loss, _, _) = scores(&next(&after, yl));
+    let (usual, _, _, _) = scores(&next(&after, p.start));
+    let trade = 1.0 / (2.0 - usual);
+    let time = in_time(after.clock, 110.0);
+    let other = theirs + (1.0 - theirs - their_loss).max(0.0) * (1.0 - trade);
+    let none = (1.0 - win - lose).max(0.0);
+    clamp(win + none * (time * (1.0 - other) + (1.0 - time) * 0.5), 0.001, 0.999)
+}
+
+/// The win chance of going for it, punting and kicking on a fourth down in
+/// overtime, from the chance to convert, the chance the kick is good and
+/// where the other side takes over after a stop, a punt and a miss (yards
+/// from the goal it attacks; they only count in a timed overtime).
+pub fn overtime_fourth(p: &Params, s: &State, conv: f64, make: f64, over: [f64; 3]) -> [f64; 3] {
+    let last = s.answering || s.lead.round() < 0.0;
+    // The possession ends with these points.
+    let end = |pts: f64, yl: f64| {
+        let lead = s.lead + pts;
+        match p.ot_spot {
+            Some(_) if last => settle(lead),
+            Some(spot) => 1.0 - chance(p, &other(s, lead, spot, true)),
+            None if last && lead.abs() > 0.5 => settle(lead),
+            None => 1.0 - chance(p, &other(s, if last { 0.0 } else { lead }, yl, last)),
+        }
+    };
+    let made = if s.togo >= s.yl {
+        end(6.0 + p.try_pts, p.start)
+    } else {
+        let yl = s.yl - s.togo;
+        chance(p, &State { down: 1, togo: 10.0_f64.min(yl), yl, ..*s })
+    };
+    [
+        conv * made + (1.0 - conv) * end(0.0, over[0]),
+        end(0.0, over[1]),
+        make * end(3.0, p.start) + (1.0 - make) * end(0.0, over[2]),
+    ]
 }
 
 /// The home team's chance before a play in the log, with the home side's
@@ -636,6 +698,16 @@ fn try_value(p: &Params, s: &State, two: bool) -> f64 {
                 make * (1.0 - chance(p, &other(s, s.lead + pts, spot, true)))
                     + (1.0 - make) * (1.0 - chance(p, &other(s, s.lead, spot, true)))
             }
+        }
+        // A timed overtime's answering touchdown: the try wins it, ties it
+        // for sudden death or loses it.
+        None if s.quarter > 4 && s.lead <= 0.0 => {
+            let then = |lead: f64| match lead {
+                l if l > 0.5 => 1.0,
+                l if l < -0.5 => 0.0,
+                _ => 1.0 - chance(p, &other(s, 0.0, p.start, true)),
+            };
+            make * then(s.lead + pts) + (1.0 - make) * then(s.lead)
         }
         // The try's worth, then the kickoff.
         None => 1.0 - chance(p, &other(s, s.lead + pts * make, p.start, false)),

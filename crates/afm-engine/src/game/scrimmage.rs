@@ -2738,6 +2738,11 @@ pub fn run_snap(s: &Snap, rng: &mut Rng) -> SnapResult {
                         }
                         sim.agents[k].job = if sim.agents[k].side == 1 { Job::Escort } else { Job::Pursue };
                     }
+                    // Where the book ends the down once the defense has the
+                    // ball (`FumbleSnap::defense_ends`), there is no return.
+                    if sim.fumble_rule.defense_ends {
+                        sim.dead = true;
+                    }
                 }
             }
             let _ = release;

@@ -396,6 +396,9 @@ pub struct Pending {
     /// For a 4th down: (go, punt, field goal) win probability, when the
     /// staff has an analyst.
     pub fourth_wp: Option<[f64; 3]>,
+    /// Overtime from a spot: a punt would only end your series.
+    #[serde(default)]
+    pub no_punt: bool,
     /// The kicker's make chance from here.
     pub fg_make: Option<f64>,
     /// Your players waiting for a word after a costly mistake or a third

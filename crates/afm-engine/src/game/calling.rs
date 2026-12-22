@@ -502,11 +502,42 @@ pub struct FourthRead {
     pub conv: f64,
     pub punt: f64,
     pub miss_back: f64,
+    /// In overtime, what this possession has to do (`Overtime4th`); None in
+    /// regulation and on a timed overtime's first possession, which plays
+    /// like any other.
+    pub ot: Option<Overtime4th>,
+}
+
+/// What a possession in overtime needs, for the side with the ball. Overtime
+/// has no clock to read it from in college and high school, and in the NFL's
+/// a punt can end the game, so the game says it outright.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum OvertimeBall {
+    /// The first series of a round that starts from a spot (college and high
+    /// school): the other side answers.
+    First,
+    /// Level, and the other side has had its chance: any score wins.
+    AnyScoreWins,
+    /// Behind on its last possession: without the points it has lost.
+    MustScore,
+}
+
+/// A fourth down in overtime (`FourthRead::ot`).
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Overtime4th {
+    pub ball: OvertimeBall,
+    /// Series start from a spot, so a punt only ends this one.
+    pub untimed: bool,
+    /// The chance the field goal is good, 0 from past the kicker's range.
+    pub make: f64,
+    /// The win chance of going for it, punting and kicking
+    /// (`win_chance::overtime_fourth`).
+    pub win: [f64; 3],
 }
 
 impl Default for FourthRead {
     fn default() -> FourthRead {
-        FourthRead { conv: 0.0, punt: 41.0, miss_back: 7.0 }
+        FourthRead { conv: 0.0, punt: 41.0, miss_back: 7.0, ot: None }
     }
 }
 
@@ -3173,6 +3204,13 @@ pub enum FourthDown {
 pub fn fourth_down(staff: &Staff, sit: &Situation, level: Level, fg_make: f64, rng: &mut Rng) -> FourthDown {
     let y = sit.yardline_100;
     let togo = sit.togo;
+    // Overtime's own needs first.
+    if let Some(ot) = &sit.fourth.ot {
+        let agg = staff.offense.aggressiveness + 4.0 * staff.offense.nerve * sit.pressure();
+        if let Some(c) = overtime_fourth(ot, sit, level, staff.game_management, agg, rng) {
+            return c;
+        }
+    }
     // The values from the level's tables and the two teams (engine gaps
     // item 20: `FourthRead`).
     let (_, ev_go, ev_punt, ev_fg) = fourth_values(sit, fg_make);
@@ -3224,6 +3262,46 @@ pub fn fourth_down(staff: &Staff, sit: &Situation, level: Level, fg_make: f64, r
     } else {
         best_kick.0
     }
+}
+
+/// The shortest odds a coach sends his kicker out on when only this kick or
+/// the first down keeps the game going (the old overtime rule's own line).
+const OVERTIME_KICK: f64 = 0.35;
+
+/// Fourth down in overtime, where this possession has to do something. None
+/// leaves the usual call: level in a timed overtime from past the kicker's
+/// range, where a punt is still a play. A side behind on its last possession
+/// kicks only when three points at least tie, and otherwise goes for it;
+/// where series start from a spot nobody punts. In range the choice between
+/// the kick and the play is the real coaches' (`tables::overtime_go_habit`),
+/// moved toward the better win chance the way a sharp, bold coach moves off
+/// the habit on any fourth down; a kick worse than a coin flip follows the
+/// numbers at least half the time (proposed, not confirmed), as the real
+/// kickers were better than that.
+fn overtime_fourth(
+    ot: &Overtime4th,
+    sit: &Situation,
+    level: Level,
+    gm: f64,
+    agg: f64,
+    rng: &mut Rng,
+) -> Option<FourthDown> {
+    let enough = ot.ball != OvertimeBall::MustScore || sit.score_diff >= -3;
+    if !enough {
+        return Some(FourthDown::Go);
+    }
+    if ot.make < OVERTIME_KICK {
+        let punt = ot.ball == OvertimeBall::AnyScoreWins && !ot.untimed;
+        return if punt { None } else { Some(FourthDown::Go) };
+    }
+    let says = if ot.win[0] > ot.win[2] { 1.0 } else { 0.0 };
+    let mut habit = tables::overtime_go_habit(ot.ball, sit.togo, level);
+    if ot.make < 0.5 && says > 0.5 {
+        habit = habit.max(0.5);
+    }
+    let follow = follow_share(gm, agg) - follow_share(super::rules::coach_norm(level), 10.0);
+    let go = rng.chance(clamp(habit + follow * (says - habit), 0.0, 1.0));
+    Some(if go { FourthDown::Go } else { FourthDown::FieldGoal })
 }
 
 /// The numbers behind a fourth down, for the analytics staff (game day
@@ -3319,8 +3397,9 @@ pub fn go_for_two(
     }
     // What the numbers say: late, the chart of what each score needs;
     // before that, two points at the real rate (47.5% in the NFL) against
-    // the kick.
-    let late = quarter >= 4 && game_left < 900.0;
+    // the kick. Overtime is always late: where it has no clock the time
+    // left says nothing.
+    let late = quarter >= 5 || quarter >= 4 && game_left < 900.0;
     let chart = matches!(diff_after_td, -2 | -5 | -10 | -13 | 1 | 4 | 5 | 12 | -16 | 8 | -9);
     let says = if late { chart } else { 2.0 * two_point_make(level) > xp_make + 0.02 };
     // The coach moves off the habit toward the numbers the way he does on
@@ -3334,7 +3413,7 @@ pub fn go_for_two(
 /// The real two-point success rate the coaches weigh against the kick:
 /// the NFL's (2021-2025, 47.5%), and in college FBS's (2021-2025, 44.2%,
 /// `college_plays.json`; realism audit item 19).
-fn two_point_make(level: Level) -> f64 {
+pub(crate) fn two_point_make(level: Level) -> f64 {
     if level.is_college() { 0.442 } else { 0.475 }
 }
 

@@ -1120,6 +1120,7 @@ fn pending_json(
         "advice": p.advice.iter().map(|a| page::with_names(a, names)).collect::<Vec<_>>(),
         "ruling": p.ruling.as_ref().map(|r| page::with_names(r, names)),
         "fourth_wp": p.fourth_wp,
+        "no_punt": p.no_punt,
         "fg_make": p.fg_make,
         "toss": toss,
     })

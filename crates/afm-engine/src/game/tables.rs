@@ -328,6 +328,30 @@ pub fn real_fourth_go_habit(togo: f64, yardline_100: f64, score_diff: i32, colle
     real_fourth_go_rate(togo, yardline_100, score_diff, false)
 }
 
+/// How often real coaches go for it on fourth down in overtime with a field
+/// goal in range, by what the possession needs and the yards to go
+/// (`overtime_calls.json`, `overtime_calls.py`: FBS 2018-2025, 253 games,
+/// and the NFL 2012-2025). First in a round, with the other side still to
+/// answer, college coaches go on fourth and 1 four times in five (13 of 16)
+/// and past it one in nine (9 of 85). Level with any score winning, they
+/// kick: in college 2 of 6 go on fourth and 1 and 4 of 56 past it, in the
+/// NFL 1 of 11 and none of 40. Behind by a field goal at most, college
+/// coaches kick (1 of 27 go); NFL coaches go on fourth and 1 or 2 (5 of 7)
+/// and kick past it (none of 11). High school has no play by play on file
+/// and reads college's.
+pub fn overtime_go_habit(ball: super::calling::OvertimeBall, togo: f64, level: crate::player::Level) -> f64 {
+    use super::calling::OvertimeBall as B;
+    let nfl = level == crate::player::Level::NFL;
+    let by = |short: bool, rates: [f64; 2]| if short { rates[0] } else { rates[1] };
+    match ball {
+        B::First => by(togo <= 1.5, [0.81, 0.11]),
+        B::AnyScoreWins if nfl => by(togo <= 1.5, [0.09, 0.02]),
+        B::AnyScoreWins => by(togo <= 1.5, [0.33, 0.07]),
+        B::MustScore if nfl => by(togo <= 2.5, [0.71, 0.04]),
+        B::MustScore => 0.04,
+    }
+}
+
 static TWO: LazyLock<[HashMap<(i32, i32), f64>; 2]> = LazyLock::new(|| {
     [TWO_CSV, COLLEGE_TWO_CSV]
         .map(|csv| rows(csv).map(|r| ((r[0].parse().unwrap(), r[1].parse().unwrap()), r[2].parse().unwrap())).collect())

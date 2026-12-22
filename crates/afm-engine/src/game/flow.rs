@@ -2237,6 +2237,12 @@ impl<'a> Game<'a> {
         self.clock + (4 - self.quarter.min(4)) as f64 * self.rules().quarter
     }
 
+    /// The time left as the players feel it: `game_left`, and none in an
+    /// overtime that runs without a clock, where any series can end it.
+    fn crunch_left(&self) -> f64 {
+        if self.ot && !self.ot_timed() { 0.0 } else { self.game_left() }
+    }
+
     fn diff(&self, team: usize) -> i32 {
         self.stats.team[team].points - self.stats.team[1 - team].points
     }
@@ -2248,7 +2254,7 @@ impl<'a> Game<'a> {
     /// (sizes proposed, not confirmed).
     fn mood(&self, a: usize) -> Mood {
         let q = self.rules().quarter;
-        let left = self.game_left();
+        let left = self.crunch_left();
         let late = clamp((q - left) / (0.67 * q), 0.0, 1.0);
         let gamble = |t: usize| match self.diff(t) {
             d if d <= -9 => 2.5 * late,
@@ -2272,7 +2278,7 @@ impl<'a> Game<'a> {
     /// fourth quarter runs down.
     fn moment(&self) -> f64 {
         let q = self.rules().quarter;
-        let left = self.game_left();
+        let left = self.crunch_left();
         let late = clamp((q - left) / (0.67 * q), 0.0, 1.0);
         let close = self.diff(0).abs() <= 8 && left < 0.55 * q;
         if close { 0.4 * late } else { 0.0 }
@@ -2352,7 +2358,66 @@ impl<'a> Game<'a> {
             Level::HS => PUNT_GROSS[3],
         };
         let leg = 0.14 * (p.a(Attr::PuntPower) - super::synthetic::typical(level, Position::P, Attr::PuntPower));
-        calling::FourthRead { conv: edge, punt: gross - PUNT_COST + leg, miss_back: self.miss_back() }
+        let read =
+            calling::FourthRead { conv: edge, punt: gross - PUNT_COST + leg, miss_back: self.miss_back(), ot: None };
+        calling::FourthRead { ot: self.overtime_fourth(o, &read), ..read }
+    }
+
+    /// What the side with the ball needs from this possession in overtime
+    /// (`calling::OvertimeBall`). Behind, the other side has scored and this
+    /// is the answer. Level, any score wins once the other side has had its
+    /// chance (under the old sudden death from the first snap). None on a
+    /// timed overtime's first possession and in regulation.
+    fn overtime_ball(&self) -> Option<calling::OvertimeBall> {
+        use calling::OvertimeBall as B;
+        if !self.ot || self.trying {
+            return None;
+        }
+        let o = self.poss;
+        let (mine, theirs) = (self.ot_poss[o], self.ot_poss[1 - o]);
+        let timed = self.ot_timed();
+        let answers = if timed { theirs > 0 } else { theirs > mine };
+        match self.diff(o) {
+            d if d < 0 => Some(B::MustScore),
+            _ if answers || self.rules().overtime == Overtime::SuddenDeath => Some(B::AnyScoreWins),
+            _ if !timed => Some(B::First),
+            _ => None,
+        }
+    }
+
+    /// A fourth down in overtime: what the possession needs, the kick's
+    /// chance from here (0 from past the staff's range) and the win chance
+    /// of each choice.
+    fn overtime_fourth(&self, o: usize, read: &calling::FourthRead) -> Option<calling::Overtime4th> {
+        let ball = self.overtime_ball()?;
+        let yl = goal() - self.x;
+        let dist = yl + kick_add();
+        let make = if dist <= self.kicker_range(o) + 3.0 { self.fg_make_estimate(o, dist) } else { 0.0 };
+        let untimed = !self.ot_timed();
+        let p = super::win_chance::Params {
+            ot_spot: untimed.then(|| self.ot_from()),
+            ..super::win_chance::Params::for_year(self.rules().level, self.s.year)
+        };
+        let s = super::win_chance::State {
+            quarter: 5,
+            clock: self.clock.max(0.0),
+            lead: self.diff(o) as f64,
+            down: 4,
+            togo: self.togo,
+            yl,
+            timeouts: [self.sides[o].timeouts, self.sides[1 - o].timeouts],
+            spread: 0.0,
+            answering: ball != calling::OvertimeBall::First,
+        };
+        let (conv, ..) = calling::fourth_ev_read(yl, self.togo, make, self.below_nfl(), *read);
+        let back = |x: f64| x.clamp(1.0, 99.0);
+        let over = [
+            back(100.0 - yl),
+            back(calling::punt_start_net(yl, read.punt)),
+            back((100.0 - yl - read.miss_back).min(80.0)),
+        ];
+        let win = super::win_chance::overtime_fourth(&p, &s, conv, make, over);
+        Some(calling::Overtime4th { ball, untimed, make, win })
     }
 
     /// How the man with the ball plays the clock on this snap (engine gaps
@@ -2926,13 +2991,18 @@ impl<'a> Game<'a> {
             return;
         }
         if self.ot {
-            // A timed overtime period ends: a tie in the regular season,
-            // another period in the playoffs.
+            // A timed overtime period ends: the game with it in the regular
+            // season, whoever has had the ball; in the playoffs another
+            // period, and a side still answering a score plays on.
             if self.ot_timed() {
-                if self.diff(0) != 0 || !self.s.playoff {
+                if !self.s.playoff {
                     self.over = true;
                 } else {
                     self.clock = self.ot_period();
+                    self.ot_round += 1;
+                    if self.ot_round.is_multiple_of(2) {
+                        self.ot_timeouts();
+                    }
                 }
             }
             return;
@@ -3037,6 +3107,11 @@ impl<'a> Game<'a> {
         }
         self.ot_first = first;
         self.ot_poss = [0, 0];
+        // Level again: nobody plays a won or a lost game any more.
+        for s in self.sides.iter_mut() {
+            s.coach.read = garbage::Read::default();
+            s.benched.fill(false);
+        }
         match self.rules().overtime {
             Overtime::Shootout { rounds, from } => {
                 self.clock = 1.0e9;
@@ -3044,9 +3119,7 @@ impl<'a> Game<'a> {
             }
             _ if self.ot_timed() => {
                 self.clock = self.ot_period();
-                for s in self.sides.iter_mut() {
-                    s.timeouts = 2;
-                }
+                self.ot_timeouts();
                 let from = self.rules().kickoff_from;
                 self.next = Next::Kickoff { team: 1 - first, from, onside: false };
             }
@@ -3068,6 +3141,15 @@ impl<'a> Game<'a> {
         )
     }
 
+    /// A timed overtime's timeouts: two a side in its one period in the
+    /// regular season, three for each two periods in the playoffs.
+    fn ot_timeouts(&mut self) {
+        let n = if self.s.playoff { 3 } else { 2 };
+        for s in self.sides.iter_mut() {
+            s.timeouts = n;
+        }
+    }
+
     /// A timed overtime's possessions start with a kickoff.
     fn ot_kickoffs(&self) -> bool {
         self.ot_timed()
@@ -3085,18 +3167,23 @@ impl<'a> Game<'a> {
         }
     }
 
-    /// An overtime series from its spot: the opponent's 10 in high school
+    /// Where an overtime series starts: the opponent's 10 in high school
     /// and the AAF, its 25 in college, its 20 in the 2001 XFL, its 35 in
     /// the CFL.
-    fn ot_series(&mut self, team: usize) {
-        self.poss = team;
-        self.drive_start_poss = team;
-        let from = match self.rules().overtime {
+    fn ot_from(&self) -> f64 {
+        match self.rules().overtime {
             Overtime::HighSchool | Overtime::Aaf => 10.0,
             Overtime::Xfl2001 => 20.0,
             Overtime::Cfl { .. } => 35.0,
             _ => 25.0,
-        };
+        }
+    }
+
+    /// An overtime series from its spot (`ot_from`).
+    fn ot_series(&mut self, team: usize) {
+        self.poss = team;
+        self.drive_start_poss = team;
+        let from = self.ot_from();
         self.x = goal() - from;
         self.down = 1;
         self.togo = 10.0f64.min(from);
@@ -3159,35 +3246,74 @@ impl<'a> Game<'a> {
         self.over = true;
     }
 
-    /// A possession ended: in overtime decide what comes next.
-    fn possession_over(&mut self, scored: bool) {
+    /// The possessions each side has had in overtime once this one ends,
+    /// with `scorer` the side that scored on it. In a timed overtime a side
+    /// that scores on the other's possession has had the ball itself (an
+    /// interception or a kick taken back), and the side that kicked off
+    /// wins with a safety, so that counts as its chance too.
+    fn ot_had(&self, scorer: Option<usize>) -> [u32; 2] {
+        let mut had = self.ot_poss;
+        had[self.drive_start_poss] += 1;
+        if let Some(t) = scorer.filter(|&t| t != self.drive_start_poss && self.ot_timed()) {
+            had[t] += 1;
+        }
+        had
+    }
+
+    /// Whether a side that leads after this possession has won, by each
+    /// league's rule, with `had` the possessions each side has had
+    /// (`ot_had`). The NFL's since 2025 (2022 in the playoffs): once both
+    /// have had the ball. The old sudden death: any score. The rule between
+    /// them: any score but a field goal on the first possession. Series from
+    /// a spot: once both have had theirs in the round, or when the defense
+    /// scores.
+    fn ot_last_word(&self, had: [u32; 2], scorer: Option<usize>) -> bool {
+        let both = had[0] > 0 && had[1] > 0;
+        match self.rules().overtime {
+            Overtime::NflPeriod | Overtime::Arena => both,
+            Overtime::SuddenDeath => true,
+            Overtime::NflModified { .. } => both || self.diff(0).abs() != 3,
+            Overtime::Shootout { .. } => false,
+            _ => had[0] == had[1] || scorer.is_some_and(|t| t != self.drive_start_poss && self.diff(t) > 0),
+        }
+    }
+
+    /// Whether the game ends with this touchdown and its try unless they
+    /// leave it level: the last touchdown of regulation, or of overtime.
+    fn last_try(&self, team: usize) -> bool {
+        if self.ot {
+            let ends = self.ot_timed() && !self.s.playoff && self.clock <= 0.0;
+            return ends || self.ot_last_word(self.ot_had(Some(team)), Some(team));
+        }
+        self.quarter == 4 && self.clock <= 0.0
+    }
+
+    /// Whether the try is left out because it can't change who wins: the
+    /// scoring side leads, or trails by more than a try is worth. College
+    /// and high school have long had it so; the NFL only since 2018 in
+    /// regulation (its overtime always ended on the winning touchdown).
+    fn try_is_moot(&self, team: usize) -> bool {
+        let code = self.rules().code;
+        let most = if code.american() || code.try_plays[2].is_none() { 2 } else { 3 };
+        let played = self.rules().level == Level::NFL && !self.ot && (1..2018).contains(&self.s.year);
+        let lead = self.diff(team);
+        self.last_try(team) && !played && (lead > 0 || lead < -most)
+    }
+
+    /// A possession ended, with `scorer` the side that scored on it: in
+    /// overtime decide what comes next.
+    fn possession_over(&mut self, scorer: Option<usize>) {
         if !self.ot {
             return;
         }
         let team = self.drive_start_poss;
-        self.ot_poss[team] += 1;
+        self.ot_poss = self.ot_had(scorer);
+        if self.diff(0) != 0 && self.ot_last_word(self.ot_poss, scorer) {
+            self.over = true;
+            return;
+        }
         match self.rules().overtime {
-            Overtime::NflPeriod | Overtime::Arena => {
-                // Both teams get the ball, then sudden death.
-                if self.ot_poss[0] >= 1 && self.ot_poss[1] >= 1 && self.diff(0) != 0 {
-                    self.over = true;
-                }
-            }
-            Overtime::SuddenDeath => {
-                // The first score wins.
-                if scored && self.diff(0) != 0 {
-                    self.over = true;
-                }
-            }
-            Overtime::NflModified { .. } => {
-                // A first-possession field goal gives the other side the
-                // ball; any other score, or any score after that, wins.
-                let first = self.ot_poss[0] + self.ot_poss[1] == 1;
-                let diff = self.diff(0);
-                if diff != 0 && (!first || diff.abs() != 3) {
-                    self.over = true;
-                }
-            }
+            _ if self.ot_timed() => {}
             Overtime::Shootout { .. } => {}
             _ => {
                 // The CFL and the AAF end a regular-season game tied after
@@ -3206,10 +3332,6 @@ impl<'a> Game<'a> {
                     return;
                 }
                 if self.ot_poss[0] == self.ot_poss[1] {
-                    if self.diff(0) != 0 {
-                        self.over = true;
-                        return;
-                    }
                     self.ot_round += 1;
                     let first = if self.ot_round % 2 == 1 { self.ot_first } else { 1 - self.ot_first };
                     // College's two-point shootout by the era's rule (update
@@ -3433,7 +3555,8 @@ impl<'a> Game<'a> {
             self.stats.plays.push(r);
             self.add_points(team, 6);
             self.next = Next::Pat(team);
-            self.drive_start_poss = team;
+            // The other side's chance at the ball, lost on the kick.
+            self.drive_start_poss = if self.ot { rec } else { team };
             return;
         } else if kr.recovered_by_kicking {
             self.poss = team;
@@ -3513,6 +3636,22 @@ impl<'a> Game<'a> {
         self.stats.team[self.poss].start_sum += self.x;
         self.stats.book(&r);
         self.stats.plays.push(r);
+        if self.poss == team {
+            self.ot_lost_kick(rec);
+        }
+    }
+
+    /// The receiving side lost a kick to the kicking side in a timed
+    /// overtime: a kick is its chance at the ball, so it has had it, and a
+    /// kicking side already ahead has won.
+    fn ot_lost_kick(&mut self, rec: usize) {
+        if !self.ot || !self.ot_timed() {
+            return;
+        }
+        self.ot_poss[rec] += 1;
+        if self.diff(0) != 0 && self.ot_last_word(self.ot_poss, None) {
+            self.over = true;
+        }
     }
 
     /// A defensive call made legal under the book (X7): no more rushers
@@ -3579,7 +3718,15 @@ impl<'a> Game<'a> {
         let code = self.rules().code;
         // XFL 2001 overtime: a touchdown is all a series can score.
         if self.ot && self.rules().overtime == Overtime::Xfl2001 {
-            self.possession_over(true);
+            self.possession_over(Some(team));
+            return;
+        }
+        let from = self.rules().kickoff_from;
+        if self.try_is_moot(team) {
+            self.log(team, "No try: the touchdown settled it.".into());
+            self.possession_over(Some(team));
+            // Unless that ended it, the clock at 0:00 does.
+            self.next = Next::Kickoff { team, from, onside: false };
             return;
         }
         let staff = self.sides[team].team.staff;
@@ -3632,6 +3779,15 @@ impl<'a> Game<'a> {
                 live::TwoChart::Staff => {}
                 live::TwoChart::Kick => two = false,
                 live::TwoChart::Chart => two = !self.ot && self.quarter >= 4 && live::chart_says_two(diff),
+            }
+        }
+        // The last try, with nothing after it: down two only two points
+        // level it, and level one is as good as two, so the surer try.
+        if !forced_two && self.last_try(team) {
+            match diff {
+                -2 => two = true,
+                0 => two = calling::two_point_make(self.rules().level) > safe,
+                _ => {}
             }
         }
         // Your touchdown: kick or go for two (topic 6).
@@ -3746,12 +3902,12 @@ impl<'a> Game<'a> {
             }
         }
         if self.ot {
-            self.possession_over(true);
+            self.possession_over(Some(team));
             if self.over || !self.ot_kickoffs() {
                 return;
             }
         }
-        let from = self.rules().kickoff_from - std::mem::take(&mut self.kick_back);
+        let from = from - std::mem::take(&mut self.kick_back);
         self.next = Next::Kickoff { team, from, onside: false };
     }
 
@@ -3882,7 +4038,7 @@ impl<'a> Game<'a> {
                 men1.push((i, at));
             }
             let mood = self.return_mood(team, 1 - team, false);
-            let try_ends = xp && !self.defense_scores_try();
+            let try_ends = self.defense_ends_play(xp);
             let record = self.recording();
             let set = kicking::LiveSetup {
                 teams: [ps, &opp.team.players],
@@ -3903,13 +4059,23 @@ impl<'a> Game<'a> {
 
     /// Whether the defense scores two by taking a try the other way: the
     /// NCAA from 1988, the NFL from 2015, never in high school (where the
-    /// try ends when the defense has the ball).
+    /// try ends when the defense has the ball). A game with no year is
+    /// played by today's book.
     fn defense_scores_try(&self) -> bool {
+        let since = |from: i32| self.s.year == 0 || self.s.year >= from;
         match self.s.rules.level {
             Level::HS => false,
-            Level::NFL => self.s.year >= 2015,
-            _ => self.s.year >= 1988,
+            Level::NFL => since(2015),
+            _ => since(1988),
         }
+    }
+
+    /// Whether the down ends once the defense has the ball: on a try
+    /// (`trying`) where the defense can't score, and in high school's
+    /// overtime, where a side has only its own series to score on (NFHS
+    /// rule 5-1-1).
+    fn defense_ends_play(&self, trying: bool) -> bool {
+        trying && !self.defense_scores_try() || self.ot && self.rules().overtime == Overtime::HighSchool
     }
 
     /// A blocked try (engine gaps item 12): the defense's two when it takes
@@ -4558,7 +4724,8 @@ impl<'a> Game<'a> {
             _ => (None, None),
         };
         let own = yours_fourth.is_some() || yours_call.is_some();
-        if let Some(f) = yours_fourth.filter(|f| *f != FourthDown::Go) {
+        let no_punt = self.ot && !self.ot_timed();
+        if let Some(f) = yours_fourth.filter(|f| *f != FourthDown::Go && !(no_punt && *f == FourthDown::Punt)) {
             let yl = goal() - self.x;
             if f == FourthDown::Punt {
                 self.punt();
@@ -4670,12 +4837,9 @@ impl<'a> Game<'a> {
             return;
         }
         // Fourth down.
-        if self.down == self.rules().downs() && !(self.ot && self.rules().overtime != Overtime::NflPeriod && false) {
+        if self.down == self.rules().downs() {
             let make = self.fg_make_estimate(o, fg_dist);
             let mut choice = calling::fourth_down(&staff, &sit, self.rules().level, make, &mut self.rng);
-            if self.ot && !self.ot_timed() && choice == FourthDown::Punt {
-                choice = if make > 0.35 { FourthDown::FieldGoal } else { FourthDown::Go };
-            }
             if choice == FourthDown::FieldGoal && fg_dist > kicker_range + 3.0 {
                 choice = if yl < 40.0 { FourthDown::Go } else { FourthDown::Punt };
             }
@@ -4814,8 +4978,6 @@ impl<'a> Game<'a> {
         self.stats.plays.push(r);
     }
 
-    /// Your 4th-down chart on your own snaps (topic 2): from the true win
-    /// chance of each choice. None leaves the staff's judgment.
     /// The defense's plan keeping your promises on usage on this snap
     /// (`roster::Keep`): a four-man rush becomes a stunt with the man you
     /// promised to free up, or a blitz with the man you promised to send,
@@ -4943,13 +5105,11 @@ impl<'a> Game<'a> {
         }
     }
 
+    /// Your 4th-down chart on your own snaps (topic 2): from the true win
+    /// chance of each choice. None leaves the staff's judgment.
     fn chart_fourth(&self, o: usize, make: f64, in_range: bool) -> Option<FourthDown> {
         let prep = &self.ctl.as_ref().filter(|c| c.team == o)?.prep;
         let chart = prep.fourth;
-        // College and high school overtime has no punts: the staff decides.
-        if self.ot && !self.ot_timed() {
-            return None;
-        }
         // Your own cells on the chart (update 2, G4), outside the last five
         // minutes, where the game's numbers take over.
         let late = self.ot || (self.quarter >= 4 && self.game_left() <= 300.0);
@@ -4972,8 +5132,23 @@ impl<'a> Game<'a> {
             live::FourthChart::Aggressive => -0.02,
             live::FourthChart::Conservative => 0.04,
         };
+        let sit = self.situation();
+        // Overtime, where the possession has to do something: the win
+        // chances with what it needs, and no choice that can't win.
+        if let Some(ot) = sit.fourth.ot {
+            let [go, punt, fg] = ot.win;
+            let punts = ot.ball == calling::OvertimeBall::AnyScoreWins && !ot.untimed;
+            let kick = [(FourthDown::FieldGoal, fg, ot.make > 0.0), (FourthDown::Punt, punt, punts)]
+                .into_iter()
+                .filter(|k| k.2 && k.1 > 0.0)
+                .max_by(|a, b| a.1.total_cmp(&b.1));
+            return Some(match kick {
+                Some((c, w, _)) if go < w + edge => c,
+                _ => FourthDown::Go,
+            });
+        }
         let make = if in_range { make } else { 0.0 };
-        let (_, go, punt, fg) = calling::fourth_values(&self.situation(), make);
+        let (_, go, punt, fg) = calling::fourth_values(&sit, make);
         let len = 4.0 * self.rules().quarter;
         let left = if self.ot { 300.0 } else { self.game_left() };
         let lead = self.diff(o) as f64;
@@ -5323,7 +5498,7 @@ impl<'a> Game<'a> {
     fn end_drive_score(&mut self) {
         let o = self.poss;
         if self.ot {
-            self.possession_over(true);
+            self.possession_over(Some(o));
             if self.over || !self.ot_kickoffs() {
                 return;
             }
@@ -5343,8 +5518,8 @@ impl<'a> Game<'a> {
         self.next = Next::Scrimmage;
         if self.ot {
             self.drive_start_poss = old;
-            self.possession_over(false);
-            if !self.ot_kickoffs() {
+            self.possession_over(None);
+            if self.over || !self.ot_kickoffs() {
                 return;
             }
         }
@@ -5652,8 +5827,12 @@ impl<'a> Game<'a> {
         self.stats.plays.push(r);
         self.running = false;
         if self.ot {
-            self.drive_start_poss = ret;
-            self.possession_over(true);
+            // Where series start from a spot, the series is still the
+            // side's that had it.
+            if self.ot_timed() {
+                self.drive_start_poss = ret;
+            }
+            self.possession_over(Some(kick));
             if self.over || !self.ot_kickoffs() {
                 return;
             }
@@ -5893,6 +6072,7 @@ impl<'a> Game<'a> {
             self.add_points(o, 6);
             self.poss = o;
             self.drive_start_poss = o;
+            self.ot_lost_kick(d);
             self.next = Next::Pat(o);
             return;
         }
@@ -5904,6 +6084,7 @@ impl<'a> Game<'a> {
             self.down = 1;
             self.togo = 10.0f64.min(goal() - self.x);
             self.next = Next::Scrimmage;
+            self.ot_lost_kick(d);
             return;
         }
         let code = self.rules().code;
@@ -7316,7 +7497,7 @@ impl<'a> Game<'a> {
                 super::sim::FumbleSnap {
                     book,
                     fumbler_only: book.fourth_down && (self.down >= 4 || self.trying) || book.late && late,
-                    defense_ends: self.trying && !self.defense_scores_try(),
+                    defense_ends: self.defense_ends_play(self.trying),
                     signaled: false,
                 }
             },
@@ -8301,6 +8482,10 @@ impl<'a> Game<'a> {
         // return): a new series.
         if res.new_series && !r.nullified {
             auto_first = true;
+            // In a timed overtime the other side has had its chance.
+            if self.ot && self.ot_timed() {
+                self.ot_poss[d] += 1;
+            }
         }
         // Unsportsmanlike conduct after the play (EG5, item 28), on its own
         // keyed draw: marked once the down is settled, below.
@@ -8436,9 +8621,6 @@ impl<'a> Game<'a> {
             }
             self.add_points(o, 6);
             self.stats.book(&r);
-            if self.ot && self.rules().overtime == Overtime::NflPeriod {
-                // Both teams still get a possession.
-            }
             self.next = Next::Pat(o);
             self.running = false;
             return r;
@@ -8460,7 +8642,7 @@ impl<'a> Game<'a> {
             self.running = false;
             if self.ot {
                 self.drive_start_poss = o;
-                self.possession_over(true);
+                self.possession_over(Some(d));
                 if self.over || !self.ot_kickoffs() {
                     return r;
                 }
@@ -9086,6 +9268,7 @@ impl<'a> Game<'a> {
             advice: Vec::new(),
             ruling: None,
             fourth_wp: None,
+            no_punt: self.ot && !self.ot_timed(),
             fg_make: None,
             words: Vec::new(),
             talked: None,
@@ -9112,7 +9295,19 @@ impl<'a> Game<'a> {
             }
             if self.down == 4 {
                 let make = p.fg_make.unwrap_or(0.0);
-                let (conv, go, punt, fg) = calling::fourth_values(&self.situation(), make);
+                let sit = self.situation();
+                let (conv, go, punt, fg) = calling::fourth_values(&sit, make);
+                let ot = sit.fourth.ot;
+                if ot.is_some_and(|o| o.ball == calling::OvertimeBall::MustScore) {
+                    let down = -self.diff(o);
+                    p.advice.push(match down {
+                        1..=2 => {
+                            format!("Your last possession, down {down}: a field goal wins it, a stop ends the game.")
+                        }
+                        3 => "Your last possession, down 3: a field goal only ties it, a stop ends the game.".into(),
+                        _ => format!("Your last possession, down {down}: without a touchdown the game is over."),
+                    });
+                }
                 let togo =
                     if self.togo >= yl - 0.01 { "goal".to_string() } else { format!("{:.0}", self.togo.max(1.0)) };
                 if self.rules().level == Level::HS {
@@ -9132,13 +9327,19 @@ impl<'a> Game<'a> {
                     let sd = 0.025 * (1.3 - gm / 20.0);
                     let mut wp =
                         |ev: f64| clamp(live::win_prob(lead, ev, left, len) + nr.normal(0.0, sd), 0.001, 0.999);
-                    let w = [wp(go), wp(punt), if make > 0.05 { wp(fg) } else { 0.0 }];
+                    let mut w = [wp(go), wp(punt), if make > 0.05 { wp(fg) } else { 0.0 }];
+                    if let Some(ot) = ot {
+                        w = ot.win.map(|x| {
+                            // A choice that can't win needs no analyst.
+                            if x <= 0.0 { 0.0 } else { clamp(x + nr.normal(0.0, sd), 0.001, 0.999) }
+                        });
+                    }
                     p.fourth_wp = Some(w);
+                    let punt = if p.no_punt { String::new() } else { format!(", punt {:.0}%", 100.0 * w[1]) };
                     let kick = if make > 0.05 { format!(", kick {:.0}%", 100.0 * w[2]) } else { String::new() };
                     p.advice.push(format!(
-                        "Analytics, win chance: go {:.0}%, punt {:.0}%{kick}. Teams convert 4th and {togo} about {:.0}% of the time.",
+                        "Analytics, win chance: go {:.0}%{punt}{kick}. Teams convert 4th and {togo} about {:.0}% of the time.",
                         100.0 * w[0],
-                        100.0 * w[1],
                         100.0 * conv
                     ));
                 }
@@ -9312,7 +9513,12 @@ impl<'a> Game<'a> {
     /// The model's win chance of going, punting and kicking on this 4th
     /// down (no analyst's error), and the chance to convert.
     fn fourth_model(&self, o: usize, make: f64) -> [f32; 4] {
-        let (conv, go, punt, fg) = calling::fourth_values(&self.situation(), make);
+        let sit = self.situation();
+        let (conv, go, punt, fg) = calling::fourth_values(&sit, make);
+        if let Some(ot) = sit.fourth.ot {
+            let [go, punt, fg] = ot.win.map(|x| x as f32);
+            return [go, punt, fg, conv as f32];
+        }
         let len = 4.0 * self.rules().quarter;
         let left = if self.ot { 300.0 } else { self.game_left() };
         let lead = self.diff(o) as f64;

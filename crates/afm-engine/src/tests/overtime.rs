@@ -1,0 +1,165 @@
+//! Overtime by its real rules: a side behind plays for the points it needs,
+//! a score by the defense ends the game, and no try is taken that can't
+//! change who wins. Short quarters bring most games to overtime.
+
+use crate::game::rules::Overtime;
+use crate::game::stats::{PlayRecord, PlayType, kick_no_play};
+use crate::game::synthetic::synthetic_league;
+use crate::game::win_chance::{Params, State, overtime_fourth};
+use crate::game::{GameSetup, Rules, play_game};
+use crate::player::Level;
+use rayon::prelude::*;
+
+struct Played {
+    score: [i32; 2],
+    /// The overtime's plays, flagged ones left out.
+    plays: Vec<PlayRecord>,
+}
+
+/// Games that went to overtime out of `n` with 90-second quarters.
+fn overtimes(level: Level, year: i32, playoff: bool, n: usize) -> Vec<Played> {
+    let teams = synthetic_league(level, 8, 5);
+    let mut rules = Rules::for_year(level, year, playoff);
+    rules.quarter = 90.0;
+    (0..n)
+        .into_par_iter()
+        .filter_map(|g| {
+            // A side against itself: even games.
+            let t = &teams[g % 8];
+            let mut s = GameSetup::new(t, t, level, 7_000 + g as u64);
+            s.rules = rules;
+            s.playoff = playoff;
+            s.year = year;
+            let st = play_game(&s).stats;
+            let plays: Vec<PlayRecord> = st
+                .plays
+                .iter()
+                .filter(|r| r.quarter > 4 && !r.nullified && r.kind != PlayType::NoPlay && !kick_no_play(r))
+                .cloned()
+                .collect();
+            st.overtime.then_some(Played { score: st.score, plays })
+        })
+        .collect()
+}
+
+fn is_try(r: &PlayRecord) -> bool {
+    matches!(r.kind, PlayType::ExtraPoint | PlayType::TwoPoint)
+}
+
+fn lead(r: &PlayRecord) -> i32 {
+    let d = r.score[0] - r.score[1];
+    if r.offense == 0 { d } else { -d }
+}
+
+/// The other side scored on this side's play.
+fn taken_back(r: &PlayRecord) -> bool {
+    r.defense_td || r.safety || r.kind == PlayType::Punt && r.touchdown && !r.turnover
+}
+
+const BOOKS: [(Level, i32, bool); 7] = [
+    (Level::NFL, 2025, false),
+    (Level::NFL, 2025, true),
+    (Level::NFL, 2018, false),
+    (Level::NFL, 2005, false),
+    (Level::FBS, 2025, false),
+    (Level::FBS, 2016, false),
+    (Level::HS, 2025, false),
+];
+
+#[test]
+fn overtime_keeps_each_books_rules() {
+    let mut returned = 0;
+    for (level, year, playoff) in BOOKS {
+        let n = if level == Level::NFL { 400 } else { 300 };
+        let games = overtimes(level, year, playoff, n);
+        assert!(games.len() > 40, "{level:?} {year}: {} overtimes", games.len());
+        let untimed = level != Level::NFL;
+        for g in &games {
+            let at = |r: &PlayRecord| format!("{level:?} {year} {playoff}: {:?} play {} {:?}", g.score, r.n, r.kind);
+            for (i, r) in g.plays.iter().enumerate() {
+                let last = i + 1 == g.plays.len();
+                let behind = lead(r);
+                // Behind, nobody punts and nobody kicks for too few points.
+                if behind < 0 {
+                    assert!(r.kind != PlayType::Punt, "{}: punts behind", at(r));
+                    assert!(r.kind != PlayType::FieldGoal || behind >= -3, "{}: kicks down {behind}", at(r));
+                }
+                assert!(!untimed || r.kind != PlayType::Punt, "{}: a punt from the spot", at(r));
+                // A score on the other side's possession ends it. High
+                // school's defense can't score one but a safety.
+                if taken_back(r) && !is_try(r) {
+                    returned += 1;
+                    assert!(last, "{}: the game went on", at(r));
+                    assert!(level != Level::HS || r.safety, "{}: a return in high school", at(r));
+                }
+                // The last play is a try only when it could change it.
+                if is_try(r) && last {
+                    assert!((-2..=0).contains(&behind), "{}: a try with the game settled, lead {behind}", at(r));
+                    assert!(behind != -2 || r.kind == PlayType::TwoPoint, "{}: kicks for one down two", at(r));
+                }
+            }
+            assert!(playoff || !untimed || g.score[0] != g.score[1], "{level:?} {year}: a tie");
+        }
+        // The old sudden death: one score.
+        if Rules::for_year(level, year, playoff).overtime == Overtime::SuddenDeath {
+            assert!(games.iter().all(|g| !g.plays.iter().any(is_try)));
+        }
+    }
+    assert!(returned >= 5, "too few returns to tell: {returned}");
+}
+
+/// No try after a winning touchdown at 0:00 of the fourth quarter, and one
+/// the NFL still took until 2018.
+#[test]
+fn a_touchdown_at_the_gun_needs_no_try() {
+    let teams = synthetic_league(Level::NFL, 8, 5);
+    let tries = |year: i32| {
+        let mut rules = Rules::for_year(Level::NFL, year, false);
+        rules.quarter = 60.0;
+        (0..2000u64)
+            .into_par_iter()
+            .map(|g| {
+                let t = &teams[g as usize % 8];
+                let mut s = GameSetup::new(t, t, Level::NFL, 90_000 + g);
+                s.rules = rules;
+                s.year = year;
+                let st = play_game(&s).stats;
+                let last = st.plays.last().unwrap();
+                let settled = !(-2..=0).contains(&lead(last));
+                (last.quarter == 4 && is_try(last) && last.clock <= 0.0 && settled) as u32
+            })
+            .sum::<u32>()
+    };
+    assert_eq!(tries(2025), 0);
+    assert!(tries(2010) > 0);
+}
+
+/// The win chances behind an overtime fourth down.
+#[test]
+fn an_overtime_fourth_down_knows_what_it_needs() {
+    let st = |lead: f64, answering: bool| State {
+        quarter: 5,
+        clock: 400.0,
+        lead,
+        down: 4,
+        togo: 2.0,
+        yl: 4.0,
+        timeouts: [1, 1],
+        spread: 0.0,
+        answering,
+    };
+    for level in [Level::NFL, Level::FBS, Level::HS] {
+        let p = Params::for_level(level);
+        let at = |lead: f64, answering: bool| overtime_fourth(&p, &st(lead, answering), 0.6, 0.9, [90.0, 88.0, 80.0]);
+        // Down a touchdown: a kick or a punt has lost.
+        let [go, punt, fg] = at(-7.0, true);
+        assert!(go > 0.15 && go < 0.6 && punt == 0.0 && fg == 0.0, "{level:?} down 7: {go:.2} {punt:.2} {fg:.2}");
+        // Down three the kick ties; down two it wins.
+        let [_, punt, fg] = at(-3.0, true);
+        assert!(punt == 0.0 && (0.28..0.6).contains(&fg), "{level:?} down 3: {punt:.2} {fg:.2}");
+        assert!((at(-2.0, true)[2] - 0.9).abs() < 0.01, "{level:?} down 2");
+        // Level and answering, the kick all but wins it.
+        let [go, _, fg] = at(0.0, true);
+        assert!(fg > 0.9 && fg > go, "{level:?} level: {go:.2} {fg:.2}");
+    }
+}
