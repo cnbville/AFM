@@ -68,16 +68,17 @@ pub const NFL_SHIFT: f64 = 0.75;
 pub const HS_SHIFT: f64 = 1.0;
 /// A college level below the FBS on this share of the FBS's readiness to
 /// let a head coach go after the season, fired or not renewed at the end of
-/// his deal: less money rides on the season, fewer people watch it, and a
-/// Division III coach is often on the faculty. Sized on the seed 701 world
+/// his deal (an expiring deal is the same draw): less money rides on the
+/// season, fewer people watch it, and a Division III coach is often on the
+/// faculty. Sized on the seed 701 world
 /// (the stand-in's luck at 2.5, every program playing) so each level's
 /// after-the-season share meets real's (`coach_firings_lower.json`,
 /// Wikipedia's season pages against CFBD's team counts): the FCS 6.0% a
 /// season, Division II 3.8%, the NAIA 2.1%, Division III 1.2%. Junior
 /// colleges have no real table and take the NAIA's (proposed, not
 /// confirmed).
-pub const FCS_SHARE: f64 = 0.55;
-pub const D2_SHARE: f64 = 0.25;
+pub const FCS_SHARE: f64 = 0.85;
+pub const D2_SHARE: f64 = 0.42;
 pub const NAIA_SHARE: f64 = 0.2;
 pub const D3_SHARE: f64 = 0.06;
 pub const JUCO_SHARE: f64 = NAIA_SHARE;
