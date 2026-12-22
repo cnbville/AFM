@@ -350,7 +350,33 @@ FBS coordinator jobs that ended, a share of the seats a season, 2016-2025:
 - **Head coaches** are forced out as before (FBS 9.8% a season against 9.5%, real 9.4%); the FCS's fell from 12.0% to 10.9%.
 - **The NFL** on the stand-in has no side read, so only its heat reads: let go by a kept head coach 1.0% to 4.7% of seats, all changes 26.9% to 30.4%. Real changed 36 of 64 seats in the 2026 cycle with 10 new head coaches (CBS, Fox), so the world's NFL coordinator market is still slow; it reads its sides on an engine world, not measured here.
 
-What is left of PB5: position coaches judged on their own room (the room's growth against its age group and its play) and sized on their own.
+## PB5, position coaches on their own room (built 2026-12-22)
+
+A kept head coach judges each position coach on his own room (`world/staff/side_read.rs`, `rooms`, `room_read`, `ROOM`; how it works in `docs/reference/how-it-works/staff-and-coaches.md`, the staff review). The old review gave every position coach past his first season `STAFF_TURN` 0.3 times the head coach's season against expectation (0.4 to 3) times his hidden teaching rating against the staff's (0.5 to 2), the last of the flat rolls minor bug 263 sized to make all on-field turnover real by firings alone. Both reads are gone.
+
+- **The room read.** When the regular season is booked, each room's growth this year (the step that landed at fall camp) is read man by man against every college player his age at his level, as the teaching record reads it, and the room's mean against the same room at the division's other programs, in their spread (`ProgramSeason::rooms`). The world keeps no play read room by room, so a room's play is its side's read: the room's read is 0.7 of its growth and 0.3 of its side's read, put back in spreads (the kicking room reads its growth alone).
+- **The cut.** PB5's logistic on its own weights (`ROOM`): his last two seasons in the seat through the head coach's eye; about 7% at his men's level, 3.7% a spread over, 19% a spread under, 44% two under; the head coach's heat falls on a room at a little more than half its weight on a side (0.8 against 1.5; 0.25 against 0.4 on a hot seat), the same holdover, tree and loyalty terms.
+
+The picks, all proposed, not confirmed: the intercept −2.65, 1.2 a spread under and 0.6 over, the heat 0.8 and the hot seat 0.25, growth 0.7 and the side 0.3, two men for a room to be read, ten rooms a division.
+
+### Measured on seed 727, scale 0.02, 30 years, stand-in games
+
+Main (9df253b, with the coordinators) and the branch, each built with `bar_check world new 0.02 30 727`; both read with the branch's `bar_check`, whose new "Position coaches (lane PB5)" part reads every position coach stint. A first branch world at an intercept of −3.2 let 6.1% go, so it was raised once. The full outputs are in the project folder at `afm/program-bar/pb5-rooms/`.
+
+FBS position coach jobs that ended, a share of the seasons held, 2016-2025:
+
+| Why | Main | PB5 rooms | Real (estimate) |
+|---|---|---|---|
+| Let go by a kept head coach | 23.4% | 9.0% | about 10-12% |
+| Left for another job | 12.5% | 8.8% | |
+| Let go by the new staff | 12.2% | 11.8% | |
+| Fired during the season | 0.4% | 0.3% | |
+| Retired | 1.2% | 1.5% | |
+| **All** | **49.8%** | **31.5%** | **about 40%** |
+
+- **The cut follows the room**: let go 34.5% of seasons whose room read under −1.5, 18.0% at −1.5 to −0.5, 7.5% near his men's level, 3.8% at 0.5 to 1.5 and 1.5% over 1.5 (main 41% to 13%: the old roll barely read the room). By the season's win share 14.7% at under 30% wins down to 1.3% at 80% or more (main 39.9% to 5.9%, and 24.4% at 60-69%). Every room 9% to 12%.
+- **Coordinators and head coaches** move as before: FBS coordinators all changes 40.2% to 39.7%, head coaches forced out 8.7% to 8.8% a season.
+- **What is left.** All position coach changes sit at 31.5% against about 40% real, because position coaches leave for other jobs 8.8% of seasons (12.5% on main, where the old roll's openings pulled men along). Real staffs lose many position coaches to promotions and lateral moves; no count in the repo sizes that, so the voluntary market is its own lane, not more firings.
 
 ## The stand-in's game luck, sized on real records (2026-12-21)
 
@@ -398,7 +424,7 @@ Each in its own fresh thread, in this order:
 | PB2 | Built 2026-12-21. Goodwill, heat and the firing read at every level, the roster read both ways and progress in years 1-3; replaces the core of `college_review`, `nfl_firing` and `hs_review` |
 | PB3 | What you see and what it pays: the boss's preseason goals with their reason, the press and stories, donors and recruits reading the heat, rewards on the bar |
 | PB4 | In season: the hot seat reads the pace against the bar and the bank |
-| PB5 | Coordinators and position coaches judged on their own side (the offer bar lane it waited on merged 2026-12-10). Coordinators built 2026-12-22; position coaches not built |
+| PB5 | Coordinators and position coaches judged on their own side (the offer bar lane it waited on merged 2026-12-10). Coordinators built 2026-12-22; position coaches on their own room built 2026-12-22 |
 
 Each lane measures with `bar_check` on a small world and runs the world measure only with Cain's yes on its cost.
 

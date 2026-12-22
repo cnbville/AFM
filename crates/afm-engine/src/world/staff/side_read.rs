@@ -18,17 +18,75 @@
 //!   tree) and his loyalty. No flat chance: a side at its men's level is
 //!   seldom changed.
 //!
+//! - **Position coaches.** Each is judged the same way on his own room
+//!   (`rooms`): how his men grew this year against every college player
+//!   their age at their level, read against the same room at the
+//!   division's other programs, with his side's read as the room's play
+//!   (the world keeps no play read room by room), on the room's own cut
+//!   ([`ROOM`]).
+//!
 //! Sizes proposed, not confirmed: measured on a world against real FBS
 //! coordinator turnover (about 40% of seats a season, about 10% let go by a
 //! head coach who stays; `docs/trials/coordinator-turnover.md`).
 
 use super::super::World;
-use super::super::coach::{Group, Role};
+use super::super::coach::{GROUP_COUNT, Group, Role};
 use super::super::data::Division;
 use super::super::schedule::GameKind;
 use crate::player::PlayingTime;
 use crate::positions::Position;
 use crate::rng::clamp;
+
+/// How a kept head coach weighs one kind of assistant (a coordinator on
+/// his side, a position coach on his room) on the logistic `let_go_at`
+/// reads.
+#[derive(Clone, Copy, Debug)]
+pub struct Cut {
+    pub base: f64,
+    pub under: f64,
+    pub over: f64,
+    pub heat: f64,
+    pub hot: f64,
+    pub holdover: f64,
+    pub his_tree: f64,
+    pub loyalty: f64,
+}
+
+/// A coordinator on his side of the ball.
+pub const COORDINATOR: Cut = Cut {
+    base: BASE,
+    under: UNDER,
+    over: OVER,
+    heat: HEAT,
+    hot: HOT,
+    holdover: HOLDOVER,
+    his_tree: HIS_TREE,
+    loyalty: LOYALTY,
+};
+
+/// A position coach on his room: his room at its men's level, no heat,
+/// his own hire about 7% a season (a falling-out, a coordinator who wants
+/// his own man, a recruiter who stopped landing kids); a room's read moves him a little less than a side moves
+/// a coordinator (a room is a few men, and the head coach knows it), and
+/// the head coach's heat falls on his coordinators first, so on a room at
+/// a little more than half a side's. Proposed, not confirmed.
+pub const ROOM: Cut = Cut {
+    base: -2.65,
+    under: 1.2,
+    over: 0.6,
+    heat: 0.8,
+    hot: 0.25,
+    holdover: HOLDOVER,
+    his_tree: HIS_TREE,
+    loyalty: LOYALTY,
+};
+
+/// A room's read (`room_read`): its growth counts [`ROOM_GROWTH`] and its
+/// side's play [`ROOM_SIDE`], the sum put back in spreads.
+pub const ROOM_GROWTH: f64 = 0.7;
+pub const ROOM_SIDE: f64 = 0.3;
+/// The fewest men a room needs for its growth to be read.
+const MIN_ROOM: u32 = 2;
 
 /// The fit's intercept: a side at its men's level, no heat, his own hire
 /// (about 3% a season: a falling-out, a change of system).
@@ -175,12 +233,96 @@ pub(crate) fn college(w: &mut World) {
             }
         }
     }
+    let rooms = rooms(w);
     for (p, prog) in w.programs.iter_mut().enumerate() {
-        if let Some(s) = prog.seasons.last_mut().filter(|s| s.year == year)
-            && let [Some(a), Some(b)] = out[p]
-        {
-            s.sides = Some([a, b]);
+        if let Some(s) = prog.seasons.last_mut().filter(|s| s.year == year) {
+            if let [Some(a), Some(b)] = out[p] {
+                s.sides = Some([a, b]);
+            }
+            s.rooms = rooms[p];
         }
+    }
+}
+
+/// Each program's rooms this year (`ProgramSeason::rooms`): the growth its
+/// men's year landed at fall camp (`season::develop`), each man against
+/// every college player his age at his level (as the teaching record reads
+/// it, `staff::credit_teaching`), a room's mean against the same room at
+/// the division's other programs, in their spread. A room of fewer than
+/// [`MIN_ROOM`] men this year is NaN; a program in a division with fewer
+/// than ten such rooms, or none at all, reads none.
+fn rooms(w: &World) -> Vec<Option<[f32; GROUP_COUNT]>> {
+    use super::super::Stage;
+    use std::collections::HashMap;
+    fn year_step(p: &super::super::Person) -> Option<&crate::player::SeasonRecord> {
+        p.player.history.last().filter(|h| h.age + 1 == p.player.age && h.performance.is_some())
+    }
+    // The year's growth of every college player, by (level, age).
+    let mut norm: HashMap<(u8, u32), (f64, f64)> = HashMap::new();
+    for p in w.people.iter().filter(|p| p.stage == Stage::College) {
+        if let Some(h) = year_step(p) {
+            let e = norm.entry((h.level as u8, h.age)).or_default();
+            e.0 += h.overall - h.overall_start;
+            e.1 += 1.0;
+        }
+    }
+    let n = w.programs.len();
+    let mut mean = vec![[None::<f64>; GROUP_COUNT]; n];
+    for (j, prog) in w.programs.iter().enumerate() {
+        let mut sum = [(0.0, 0u32); GROUP_COUNT];
+        for &i in &prog.roster {
+            let p = &w.people[i];
+            let Some(h) = year_step(p).filter(|_| p.stage == Stage::College) else { continue };
+            let (s, k) = norm[&(h.level as u8, h.age)];
+            let g = Group::of(h.position) as usize;
+            sum[g].0 += h.overall - h.overall_start - s / k;
+            sum[g].1 += 1;
+        }
+        for (m, &(s, k)) in mean[j].iter_mut().zip(&sum) {
+            if k >= MIN_ROOM {
+                *m = Some(s / f64::from(k));
+            }
+        }
+    }
+    // Each room against the same room across its division.
+    let mut out: Vec<Option<[f32; GROUP_COUNT]>> = vec![None; n];
+    for d in Division::ALL {
+        let progs: Vec<usize> = (0..n).filter(|&j| w.programs[j].division == d).collect();
+        for g in 0..GROUP_COUNT {
+            let vals: Vec<f64> = progs.iter().filter_map(|&j| mean[j][g]).collect();
+            if vals.len() < MIN_TEAMS {
+                continue;
+            }
+            let m = vals.iter().sum::<f64>() / vals.len() as f64;
+            let sd = (vals.iter().map(|v| (v - m) * (v - m)).sum::<f64>() / (vals.len() as f64 - 1.0)).sqrt();
+            if sd < 1e-9 {
+                continue;
+            }
+            for &j in &progs {
+                let Some(v) = mean[j][g] else { continue };
+                let row = out[j].get_or_insert([f32::NAN; GROUP_COUNT]);
+                row[g] = ((v - m) / sd) as f32;
+            }
+        }
+    }
+    out
+}
+
+/// A room's read in one season: its growth ([`ROOM_GROWTH`]) and its side
+/// of the ball's play ([`ROOM_SIDE`]; the kicking room has none), in
+/// spreads. None when the season has neither; either alone reads alone.
+pub fn room_read(season: &super::super::program::ProgramSeason, g: Group) -> Option<f64> {
+    let grew = season.rooms.map(|r| f64::from(r[g as usize])).filter(|v| v.is_finite());
+    let side = match g {
+        Group::Specialists => None,
+        g => season.sides.map(|v| f64::from(v[usize::from(!g.offense())])),
+    };
+    match (grew, side) {
+        (Some(a), Some(b)) => {
+            let spread = (ROOM_GROWTH * ROOM_GROWTH + ROOM_SIDE * ROOM_SIDE).sqrt();
+            Some((ROOM_GROWTH * a + ROOM_SIDE * b) / spread)
+        }
+        (a, b) => a.or(b),
     }
 }
 
@@ -285,20 +427,26 @@ pub struct Ties {
 /// `seen` his side's read as the head coach sees it (none: no read, taken
 /// as at his men's level), `heat` the head coach's own read on the bar.
 pub fn let_go(seen: Option<f64>, heat: f64, hot: bool, ties: Ties) -> f64 {
+    let_go_at(&COORDINATOR, seen, heat, hot, ties)
+}
+
+/// The same for any assistant on his own read, on `cut`'s weights: a
+/// position coach on his room (`ROOM`, his room's read as `room_read`).
+pub fn let_go_at(cut: &Cut, seen: Option<f64>, heat: f64, hot: bool, ties: Ties) -> f64 {
     let s = seen.unwrap_or(0.0);
     let bend = 1.0 - (-heat.max(0.0) / super::review::HEAT_SCALE).exp();
     let weaker = clamp(0.5 - 0.5 * s, 0.0, 1.0);
-    let mut z = BASE + UNDER * (-s).max(0.0) - OVER * s.max(0.0) + HEAT * bend * weaker;
+    let mut z = cut.base + cut.under * (-s).max(0.0) - cut.over * s.max(0.0) + cut.heat * bend * weaker;
     if hot {
-        z += HOT * weaker;
+        z += cut.hot * weaker;
     }
     if ties.holdover {
-        z += HOLDOVER;
+        z += cut.holdover;
     }
     if ties.his_tree {
-        z += HIS_TREE;
+        z += cut.his_tree;
     }
-    z += LOYALTY * (ties.loyalty - 10.0);
+    z += cut.loyalty * (ties.loyalty - 10.0);
     1.0 / (1.0 + (-z).exp())
 }
 

@@ -30,6 +30,7 @@ fn season(year: i32, wins: u32, losses: u32, post: Post, conf: bool, title: bool
         vacated: 0,
         post,
         sides: None,
+        rooms: None,
     }
 }
 

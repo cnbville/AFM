@@ -97,6 +97,7 @@ fn last_season(w: &mut World, won: u32, lost: u32) {
         post: Default::default(),
         share: None,
         sides: None,
+        rooms: None,
     });
 }
 

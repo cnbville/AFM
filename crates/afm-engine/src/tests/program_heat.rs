@@ -24,6 +24,7 @@ pub(super) fn season(year: i32, wins: u32, losses: u32, coach: usize, post: Post
         vacated: 0,
         post,
         sides: None,
+        rooms: None,
     }
 }
 

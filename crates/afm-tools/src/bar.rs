@@ -27,7 +27,7 @@ use std::path::Path;
 
 use afm_engine::world::World;
 use afm_engine::world::bar::{Level as BarLevel, RUNG_COUNT, Rung};
-use afm_engine::world::coach::{Employer, Role};
+use afm_engine::world::coach::{Employer, Group, Role};
 use afm_engine::world::data::Division;
 use serde_json::{Map, Value as J, json};
 
@@ -1059,6 +1059,7 @@ pub fn world_text(w: &World, post: Option<&Posts>) -> String {
     t += &hs_text(w);
     t += "\n";
     t += &coordinator_text(w);
+    t += &rooms_text(w);
     t += "\n";
     t += &stored_text(w, &seasons);
     t
@@ -1229,6 +1230,127 @@ pub fn coordinator_text(w: &World) -> String {
             k => format!("{}-{}%", k * 10, k * 10 + 9),
         };
         let _ = writeln!(t, "| {label} | {n} | {:.1}% |", 100.0 * f64::from(*c) / f64::from((*n).max(1)));
+    }
+    t
+}
+
+/// FBS position coach jobs that ended, as a share of the position coach
+/// seasons, by why, and the men let go by a kept head coach by their room's
+/// read (`side_read::room_read`) and the season's win share (lane PB5,
+/// position coaches).
+pub fn rooms_text(w: &World) -> String {
+    use afm_engine::world::staff::side_read;
+    let mut t = String::new();
+    let _ = writeln!(t, "## Position coaches (lane PB5)\n");
+    let era = |y: i32| match y {
+        ..=2005 => None,
+        2006..=2015 => Some(0),
+        2016..=2025 => Some(1),
+        _ => Some(2),
+    };
+    let years: std::collections::BTreeSet<i32> =
+        w.programs.iter().flat_map(|p| p.seasons.iter().map(|s| s.year)).collect();
+    let last = years.iter().max().copied().unwrap_or(0);
+    let fbs = |p: usize, y: i32| {
+        w.programs[p]
+            .seasons
+            .iter()
+            .find(|x| x.year == y)
+            .filter(|x| x.division.unwrap_or(w.programs[p].division) == Division::FBS)
+    };
+    let bands: [(f64, f64, &str); 5] = [
+        (-99.0, -1.5, "under -1.5"),
+        (-1.5, -0.5, "-1.5 to -0.5"),
+        (-0.5, 0.5, "-0.5 to 0.5"),
+        (0.5, 1.5, "0.5 to 1.5"),
+        (1.5, 99.0, "over 1.5"),
+    ];
+    // Seasons held (every season of a stint at an FBS program before the
+    // last), ends by why, by era; cuts by band and win share from 2016.
+    let mut seats = [0u32; 3];
+    let mut ends: BTreeMap<&str, [u32; 3]> = BTreeMap::new();
+    let mut by_band: BTreeMap<&str, (u32, u32)> = BTreeMap::new();
+    let mut by_share: BTreeMap<u32, (u32, u32)> = BTreeMap::new();
+    let mut by_room: BTreeMap<usize, (u32, u32)> = BTreeMap::new();
+    for co in &w.coaches {
+        let spans = co.history.iter().map(|s| (s.employer, s.role, s.from, s.to, Some(s.ended.to_string())));
+        let now = co.job.map(|j| (j.employer, j.role, j.since, last, None));
+        for (emp, role, from, to, ended) in spans.chain(now) {
+            let Role::PositionCoach(g) = role else { continue };
+            let Employer::College(p) = emp else { continue };
+            for y in (from + 1)..=to.min(last - 1) {
+                let (Some(ps), Some(e)) = (fbs(p, y), era(y)) else { continue };
+                seats[e] += 1;
+                let ended_here = y == to && ended.is_some();
+                if ended_here {
+                    ends.entry(coord_why(ended.as_deref().unwrap_or(""))).or_default()[e] += 1;
+                }
+                if y < 2016 {
+                    continue;
+                }
+                let cut = ended_here && ended.as_deref() == Some("let go by the head coach");
+                if ended_here && !cut && ended.as_deref().is_some_and(|e| e.contains("new")) {
+                    continue;
+                }
+                let band = side_read::room_read(ps, g)
+                    .and_then(|v| bands.iter().find(|b| v >= b.0 && v < b.1).map(|b| b.2))
+                    .unwrap_or("none");
+                let x = by_band.entry(band).or_default();
+                x.0 += 1;
+                x.1 += u32::from(cut);
+                let wp = ps.wins as f64 / f64::from((ps.wins + ps.losses).max(1));
+                let x = by_share.entry(((wp * 10.0).floor() as u32).clamp(2, 8)).or_default();
+                x.0 += 1;
+                x.1 += u32::from(cut);
+                let x = by_room.entry(g as usize).or_default();
+                x.0 += 1;
+                x.1 += u32::from(cut);
+            }
+        }
+    }
+    let _ = writeln!(t, "FBS position coach jobs that ended, a share of the seasons held:\n");
+    let _ = writeln!(t, "| Why | 2006-15 | 2016-25 | 2026 on |\n|---|---|---|---|");
+    let mut total = [0u32; 3];
+    let pct = |n: u32, d: u32| if d > 0 { format!("{:.1}%", 100.0 * f64::from(n) / f64::from(d)) } else { "-".into() };
+    for why in COORD_WHYS {
+        let n = ends.get(why).copied().unwrap_or([0; 3]);
+        for (t, v) in total.iter_mut().zip(n) {
+            *t += v;
+        }
+        let _ = writeln!(t, "| {why} | {} | {} | {} |", pct(n[0], seats[0]), pct(n[1], seats[1]), pct(n[2], seats[2]));
+    }
+    let _ = writeln!(
+        t,
+        "| **All** | **{}** | **{}** | **{}** |\n",
+        pct(total[0], seats[0]),
+        pct(total[1], seats[1]),
+        pct(total[2], seats[2])
+    );
+    let _ = writeln!(
+        t,
+        "Real: about 40% of FBS on-field seats change a season (570 of some 1,440 in 2021-22, 247Sports via FootballScoop); no count splits out position coaches let go by a head coach who stays (an estimate: about 10-12%).\n"
+    );
+    let _ = writeln!(t, "FBS position coach seasons from 2016, let go by a kept head coach, by his room's read:\n");
+    let _ = writeln!(t, "| Room read | Seasons | Let go |\n|---|---|---|");
+    for b in bands.iter().map(|b| b.2).chain(["none"]) {
+        if let Some(&(n, c)) = by_band.get(b) {
+            let _ = writeln!(t, "| {b} | {n} | {} |", pct(c, n));
+        }
+    }
+    let _ = writeln!(t, "\nThe same by the season's win share:\n");
+    let _ = writeln!(t, "| Win share | Seasons | Let go |\n|---|---|---|");
+    for (k, (n, c)) in &by_share {
+        let label = match k {
+            2 => "0-29%".to_string(),
+            8 => "80%+".to_string(),
+            k => format!("{}-{}%", k * 10, k * 10 + 9),
+        };
+        let _ = writeln!(t, "| {label} | {n} | {} |", pct(*c, *n));
+    }
+    let _ = writeln!(t, "\nThe same by room:\n");
+    let _ = writeln!(t, "| Room | Seasons | Let go |\n|---|---|---|");
+    for (g, (n, c)) in &by_room {
+        let _ = writeln!(t, "| {} | {n} | {} |", Group::ALL[*g].coach_title(), pct(*c, *n));
     }
     t
 }
