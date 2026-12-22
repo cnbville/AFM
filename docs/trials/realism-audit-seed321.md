@@ -389,8 +389,6 @@ Impact is for the player's seat: high (he sees it every season), medium (he sees
 | Undrafted second-year men on the 53 | 73 | 78 | 71 | 66 |
 | Undrafted signings in 2025 | 510 | 532 | 557 | at least 450 (rookies a club listed in season) |
 
-@@PLAY@@
-
   The checks now read the 53 against the 53 (`N4.undrafted`) and practice squads against practice squads (`N4.undrafted_squad`); the average age check had the same fault and reads real 27.2 on 1 January (the worlds 27.4). What is still off beside it: the reserve list holds 4.6 to 5.7 men a club (real 12.7), which is item 15's injuries.
 
 **14. NIL is spread too evenly across a power roster.**
