@@ -165,9 +165,9 @@ fn ncaa(d: Division) -> bool {
     matches!(d, Division::FBS | Division::FCS | Division::D2 | Division::D3)
 }
 
-/// Your program, when you hold a college seat.
+/// Your program, when you run it: an assistant's staff acts like any other.
 fn your_program(w: &World) -> Option<usize> {
-    match Team::seat(w) {
+    match Team::run(w) {
         Some(Team::College(j)) => Some(j),
         _ => None,
     }
@@ -663,7 +663,7 @@ fn nfl_year(w: &World, v: &mut Vec<Act>) {
     let today = w.today;
     let s = seed(w, 0xF0);
     let you = makeup::your_coach(w);
-    let mine = match Team::seat(w) {
+    let mine = match Team::run(w) {
         Some(Team::Nfl(t)) => Some(t),
         _ => None,
     };
@@ -756,7 +756,7 @@ fn high_school_year(w: &World, v: &mut Vec<Act>) {
     let year = w.year;
     let s = seed(w, 0x45);
     let you = makeup::your_coach(w);
-    let mine = match Team::seat(w) {
+    let mine = match Team::run(w) {
         Some(Team::High(h)) => Some(h),
         _ => None,
     };
@@ -1088,7 +1088,7 @@ const HS_FALSE_ADDRESS: f64 = 0.1;
 const HS_ASSISTANT: f64 = 0.4;
 
 pub(crate) fn hs_moved(w: &mut World, i: usize, from: usize, to: usize, why: HsWhy, family: bool, out_of_state: bool) {
-    let mine = match Team::seat(w) {
+    let mine = match Team::run(w) {
         Some(Team::High(h)) => Some(h),
         _ => None,
     };

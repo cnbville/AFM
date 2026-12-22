@@ -1130,7 +1130,7 @@ type Covered = (Team, Vec<(Date, Team, bool)>);
 /// Your team and its games when the press follows it on day `d`: in
 /// season, from two weeks into the job (the NFL's from training camp).
 fn covered(w: &World, d: Date) -> Option<Covered> {
-    let team = Team::seat(w)?;
+    let team = Team::run(w)?;
     let since = w.folk.mine.since?;
     if since.days_to(d) < 14 {
         return None;

@@ -850,7 +850,7 @@ pub(crate) fn typical_strength(w: &World, d: Division) -> f64 {
 /// The AI staffs' project changes this checkpoint, by person (the
 /// progression update): each college program's and high school's rooms
 /// (`progression::Room`), by the head coach's lean and the position
-/// coach's eye. Your seat's team is left to you.
+/// coach's eye. The rooms your job covers are left to you.
 fn ai_projects(w: &World, role_of: &[Option<PlayingTime>]) -> HashMap<usize, Vec<crate::progression::Change>> {
     use crate::progression::{Lean, Room, StaffAt, ai_room, moved, staff_code};
     let mut rooms: HashMap<(bool, usize, Room), Vec<usize>> = HashMap::new();
@@ -869,7 +869,7 @@ fn ai_projects(w: &World, role_of: &[Option<PlayingTime>]) -> HashMap<usize, Vec
             _ => continue,
         };
         let yours = if key.0 { w.seat_program(key.1) } else { w.seat_school() == Some(key.1) };
-        if yours {
+        if yours && w.controls(p.player.position) {
             // Your rooms are yours to fill, but a project he brought from
             // his last staff ends here as on any staff.
             let staff = staff_code(if key.0 { StaffAt::College } else { StaffAt::HighSchool }, key.1);

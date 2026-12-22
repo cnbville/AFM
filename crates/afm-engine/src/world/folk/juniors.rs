@@ -41,7 +41,7 @@ pub fn post_from(k: &str) -> Option<Post> {
 
 /// Your junior posts: each post, how many there are and how many are open.
 pub fn posts(w: &World) -> Vec<(Post, usize, usize)> {
-    let Some(team) = Team::seat(w) else { return Vec::new() };
+    let Some(team) = Team::run(w) else { return Vec::new() };
     let e = team.employer();
     let open = crate::world::staff::junior_openings(w, e);
     crate::world::staff::junior_slots(w, e)
@@ -250,7 +250,7 @@ fn welcome(w: &mut World, c: usize, post: Post, g: Group, lead: String) -> Strin
 /// Hires a man into an open junior post on your staff (an hour of your
 /// week). `group` is the room he works with; his own by default.
 pub fn hire(w: &mut World, who: Applicant, post: Post, group: Option<Group>) -> Result<String, String> {
-    let team = Team::seat(w).ok_or("You have no team.")?;
+    let team = Team::to_run(w, "Filling a junior post")?;
     let e = team.employer();
     if !is_open(w, post) {
         return Err(format!("You have no open {} post. Let someone go first.", post.name()));
@@ -291,7 +291,7 @@ pub fn hire(w: &mut World, who: Applicant, post: Post, group: Option<Group>) -> 
 /// Lets the room's coach bring a young man he knows into an open junior
 /// post (how most graduate assistants are hired): no hour of yours.
 pub fn staff_pick(w: &mut World, post: Post, group: Group) -> Result<String, String> {
-    let team = Team::seat(w).ok_or("You have no team.")?;
+    let team = Team::to_run(w, "Filling a junior post")?;
     if !is_open(w, post) {
         return Err(format!("You have no open {} post. Let someone go first.", post.name()));
     }

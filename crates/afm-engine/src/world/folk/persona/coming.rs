@@ -71,6 +71,13 @@ pub const DEADLINE_DAYS: i32 = 3;
 /// The mood under which a player who lost his job comes to you.
 pub const SNAPS_MOOD: f32 = -0.15;
 
+/// What reaches an assistant: a man he coaches about his snaps or trouble at
+/// home, and a recruit at a spot he coaches. Contracts, trades, leaving and
+/// a family's complaint go to the head coach.
+fn brought_to_assistant(w: &World, a: &Approach) -> bool {
+    matches!(a.why, Come::Snaps | Come::FamilyCrisis | Come::RivalOffer) && w.may_plan(a.about)
+}
+
 /// Who wants a word today.
 pub fn comes(w: &World) -> Vec<Approach> {
     let mut out = Vec::new();
@@ -208,6 +215,9 @@ pub fn comes(w: &World) -> Vec<Approach> {
                 });
             }
         }
+    }
+    if Team::run(w).is_none() {
+        out.retain(|a| brought_to_assistant(w, a));
     }
     // One approach a man: the urgent one first.
     out.sort_by_key(|a| !a.urgent);

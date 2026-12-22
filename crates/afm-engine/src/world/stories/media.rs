@@ -744,7 +744,8 @@ fn team_code(t: TeamKey) -> u64 {
 /// league would order on gets no ask), the college streaming series for a
 /// program it picked.
 fn offer_doc(w: &mut World, year: i32) {
-    let Some(me) = super::seat_team(w) else { return };
+    // The club asks its head coach; under an assistant the boss decides.
+    let Some(me) = super::seat_team(w).filter(|_| w.your_role().is_none()) else { return };
     let show = match me {
         TeamKey::Nfl(t) => {
             let shown = w

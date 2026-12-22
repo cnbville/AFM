@@ -4755,7 +4755,7 @@ pub(crate) fn finish_talk(w: &mut World, s: &mut Scene, id: u32) {
 
 /// Opens a team talk you called (`team_talk` command): once a week.
 pub fn start_team_talk(w: &mut World) -> Result<u32, String> {
-    let team = Team::seat(w).ok_or("You have no team.")?;
+    let team = Team::to_run(w, "Talking to the whole team")?;
     if let Some(s) = w.folk.scenes.iter().find(|s| !s.done && s.kind == Kind::TeamTalk) {
         return Ok(s.id);
     }
@@ -5826,7 +5826,7 @@ pub(crate) fn asked_to_leave(w: &World, id: u32) -> bool {
 /// a punishment of yours, his money or a position move (talk facts lane
 /// L9, `claims::team_rooms::family`). Before the lane only his role.
 fn parent_calls(w: &mut World, d: Date) {
-    let Some(team) = Team::seat(w) else { return };
+    let Some(team) = Team::run(w) else { return };
     if team.level() == Level::Nfl {
         return;
     }
@@ -5876,6 +5876,8 @@ fn exit_meetings(w: &mut World, d: Date) {
         .iter()
         .copied()
         .filter(|&i| !super::facts::leaving(w, i) || w.people[i].stage == Stage::College)
+        // An assistant meets the men he coaches.
+        .filter(|&i| Team::run(w).is_some() || w.may_plan(w.people[i].player.id))
         .map(|i| {
             let p = &w.people[i];
             let draft = p.cal.draft_read.map_or(0.0, |r| if r.round <= 3 { 1.0 } else { 0.3 });
@@ -5949,7 +5951,7 @@ fn exit_note(w: &World, s: &Scene, i: usize, sheet: &Sheet) -> String {
 /// the player's mind, the move he reads as best (his relationships rating
 /// is how well he reads it) and the same landing (`talk_points::ai_talk`).
 fn ai_talks(w: &mut World, d: Date) {
-    let seat = Team::seat(w);
+    let seat = Team::run(w);
     let in_season = d >= w.dates.fall_camp && d <= w.dates.bowl_season.1;
     if !in_season && d.weekday() == Weekday::Mon && d.0 % 14 != 0 {
         return;
