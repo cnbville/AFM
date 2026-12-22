@@ -161,6 +161,7 @@ mod one_store;
 mod one_talk;
 mod outside_talks;
 mod paid_memo;
+mod passing_front;
 mod persona;
 mod persona_asks_of;
 mod persona_coaching;

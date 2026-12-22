@@ -1183,6 +1183,12 @@ fn main() {
         let pairs: Vec<(usize, usize)> = (0..results.len()).map(&pair).collect();
         blitz_read(&results, &teams, &pairs);
     }
+    // AFM_PACKAGE=1: sacks by the backs on the field and the down, and the
+    // front that rushes (the nickel and dime sacks lane).
+    if std::env::var("AFM_PACKAGE").is_ok() {
+        let pairs: Vec<(usize, usize)> = (0..results.len()).map(&pair).collect();
+        package_read(&results, &teams, &pairs, level);
+    }
     // AFM_RUSH=1: the four-man rush by the clock (lane D1).
     if std::env::var("AFM_RUSH").is_ok() {
         rush_clock_read(&results);
@@ -8833,6 +8839,216 @@ fn qb_press_read(results: &[afm_engine::game::GameResult], teams: &[afm_engine::
             "    {name}: a 10 points over his level's typical starter, a pressure a sack {b1:+.4} (r {r1:+.2}), pressured EPA {b2:+.4} (r {r2:+.2})"
         );
     }
+}
+
+/// AFM_PACKAGE=1 (the nickel and dime sacks lane, 2026-12-22): dropbacks by
+/// the backs the call put on the field and the down, beside real NFL regular
+/// seasons 2022-25 (`data/real-world/package_rush.json`, there by listed
+/// backs): sacked, hit, five or more rushing, time to throw, the interior
+/// men and edges on the field by the man's own position (PFF's position in
+/// the real rows) and who gets the sacks.
+fn package_read(
+    results: &[afm_engine::game::GameResult],
+    teams: &[afm_engine::game::GameTeam],
+    pairs: &[(usize, usize)],
+    level: Level,
+) {
+    use afm_engine::game::stats::PlayType as PT;
+    use afm_engine::positions::Position as P;
+    use std::collections::HashMap;
+    let who: Vec<HashMap<u32, P>> =
+        teams.iter().map(|t| t.players.iter().map(|p| (p.id, p.position)).collect()).collect();
+    let lb: Vec<HashMap<u32, f64>> =
+        teams.iter().map(|t| t.players.iter().map(|p| (p.id, p.weight)).collect()).collect();
+    #[derive(Default, Clone)]
+    struct Cell {
+        n: f64,
+        sack: f64,
+        hit: f64,
+        press: f64,
+        five: f64,
+        // The tackles on: how many and their pounds.
+        lb: [f64; 2],
+        pa: f64,
+        di: f64,
+        ed: f64,
+        one_di: f64,
+        three_ed: f64,
+        by: [f64; 5],
+        ttt: Vec<f64>,
+        // Four rushers, no fake, no screen: dropbacks, pressured, sacked.
+        four: [f64; 3],
+        four_ttt: Vec<f64>,
+    }
+    const SITS: [&str; 4] = ["early", "3rd_1_2", "3rd_3_6", "3rd_7_plus"];
+    const PKGS: [&str; 3] = ["four_backs", "five_backs", "six_backs"];
+    let mut cells = vec![vec![Cell::default(); 4]; 5];
+    // Line stunts on four-man straight rushes by down: dropbacks, pressured
+    // and sacked, without and with one.
+    let mut games = [[[0.0f64; 3]; 2]; 3];
+    for (r, &(h, a)) in results.iter().zip(pairs) {
+        let at = |id: &u32| who[h].get(id).or_else(|| who[a].get(id)).copied();
+        for p in &r.stats.plays {
+            if p.nullified || p.down < 1 || !matches!(p.kind, PT::Pass | PT::Sack | PT::Scramble) {
+                continue;
+            }
+            let sit = match (p.down, p.togo) {
+                (1 | 2, _) => 0,
+                (_, t) if t <= 2.0 => 1,
+                (_, t) if t <= 6.0 => 2,
+                _ => 3,
+            };
+            let backs = p.roles[1].iter().filter(|&&s| (8..=13).contains(&s)).count().clamp(4, 6) - 4;
+            let count = |want: P| p.on_field[1].iter().filter(|&id| at(id) == Some(want)).count() as f64;
+            let (di, ed) = (count(P::DT), count(P::EDGE));
+            let pounds: f64 = p.on_field[1]
+                .iter()
+                .filter(|&id| at(id) == Some(P::DT))
+                .filter_map(|id| lb[h].get(id).or_else(|| lb[a].get(id)))
+                .sum();
+            let sack = (p.kind == PT::Sack) as u8 as f64;
+            let mut by = [0.0; 5];
+            for id in p.sackers.iter().take(2) {
+                if let Some(k) = at(id).and_then(|q| [P::EDGE, P::DT, P::LB, P::CB, P::S].iter().position(|&x| x == q))
+                {
+                    by[k] += 1.0 / p.sackers.len().min(2) as f64;
+                }
+            }
+            let rushers = p.rushed.count_ones();
+            let four = rushers == 4 && !p.play_action && !p.call.contains("screen");
+            if four {
+                let ran = p.defense_call.contains("stunt") || p.defense_call.contains("twist");
+                let c = &mut games[if sit == 0 { p.down as usize - 1 } else { 2 }][ran as usize];
+                c[0] += 1.0;
+                c[1] += p.pressured as u8 as f64;
+                c[2] += sack;
+            }
+            for (s, b) in [(sit, backs), (sit, 3), (4, backs), (4, 3)] {
+                let c = &mut cells[s][b];
+                c.n += 1.0;
+                c.sack += sack;
+                c.hit += (sack > 0.0 || !p.hits.is_empty()) as u8 as f64;
+                c.press += p.pressured as u8 as f64;
+                c.five += (rushers >= 5) as u8 as f64;
+                c.pa += p.play_action as u8 as f64;
+                c.di += di;
+                c.ed += ed;
+                c.lb[0] += di;
+                c.lb[1] += pounds;
+                c.one_di += (di <= 1.0) as u8 as f64;
+                c.three_ed += (ed >= 3.0) as u8 as f64;
+                (0..5).for_each(|k| c.by[k] += by[k]);
+                if p.kind == PT::Pass {
+                    c.ttt.push(p.time_to_throw);
+                }
+                if four {
+                    c.four[0] += 1.0;
+                    c.four[1] += p.pressured as u8 as f64;
+                    c.four[2] += sack;
+                    if p.kind == PT::Pass {
+                        c.four_ttt.push(p.time_to_throw);
+                    }
+                }
+            }
+        }
+    }
+    let real: Value = serde_json::from_str(include_str!("../../../../data/real-world/package_rush.json")).unwrap();
+    let nfl = level == Level::NFL;
+    let mid = |v: &mut Vec<f64>| {
+        v.sort_by(f64::total_cmp);
+        v.get(v.len() / 2).copied().unwrap_or(0.0)
+    };
+    let all = cells[4][3].n.max(1.0);
+    println!(
+        "\n=== Sacks by the backs on the field and the down (AFM_PACKAGE), engine{} ===",
+        if nfl { ", real NFL 2022-25 below" } else { " (no real count at this level: the NFL's below)" }
+    );
+    println!(
+        "  {:<26} share  sacked  hit    press  five+  PA     ttt   DI    ED    1DI-   3ED+   sacks per 1000: ED DI LB CB S | four-man straight: share press sacked ttt",
+        ""
+    );
+    for s in [4, 0, 1, 2, 3] {
+        for b in [3, 0, 1, 2] {
+            let c = &mut cells[s][b];
+            let n = c.n.max(1.0);
+            let f = c.four[0].max(1.0);
+            let name = format!("{} {}", if s == 4 { "all downs" } else { SITS[s] }, if b == 3 { "" } else { PKGS[b] });
+            println!(
+                "  {name:<26} {:.3}  {:.4}  {:.3}  {:.3}  {:.3}  {:.3}  {:.2}  {:.2}  {:.2}  {:.3}  {:.3}  {:.1} {:.1} {:.1} {:.1} {:.1} | {:.3} {:.3} {:.4} {:.2}",
+                c.n / all,
+                c.sack / n,
+                c.hit / n,
+                c.press / n,
+                c.five / n,
+                c.pa / n,
+                mid(&mut c.ttt),
+                c.di / n,
+                c.ed / n,
+                c.one_di / n,
+                c.three_ed / n,
+                1000.0 * c.by[0] / n,
+                1000.0 * c.by[1] / n,
+                1000.0 * c.by[2] / n,
+                1000.0 * c.by[3] / n,
+                1000.0 * c.by[4] / n,
+                c.four[0] / n,
+                c.four[1] / f,
+                c.four[2] / f,
+                mid(&mut c.four_ttt),
+            );
+            let v = match (s, b) {
+                (4, 3) => continue,
+                (4, _) => &real["by_package"][PKGS[b]],
+                (_, 3) => &real["by_situation"][SITS[s]],
+                _ => &real["by_situation_and_package"][SITS[s]][PKGS[b]],
+            };
+            let g = |v: &Value| v.as_f64().unwrap_or(0.0);
+            let (k, q) = (&v["sacks_per_1000"], &v["four_man_straight"]);
+            println!(
+                "    {:<24} {:.3}  {:.4}  {:.3}  {:.3}  {:.3}  {:.3}  {:.2}  {:.2}  {:.2}  {:.3}  {:.3}  {:.1} {:.1} {:.1} {:.1} {:.1} | {:.3} {:.3} {:.4} {:.2}",
+                "real",
+                g(&v["dropbacks"]) / 80649.0,
+                g(&v["sacked"]),
+                g(&v["hit"]),
+                g(&v["pressured"]),
+                g(&v["five_or_more"]),
+                g(&v["play_action"]),
+                g(&v["time_to_throw"]),
+                g(&v["interior"]),
+                g(&v["edges"]),
+                g(&v["one_interior_or_none"]),
+                g(&v["three_or_more_edges"]),
+                g(&k["ED"]),
+                g(&k["DI"]),
+                g(&k["LB"]),
+                g(&k["CB"]),
+                g(&k["S"]),
+                g(&q["dropbacks"]) / g(&v["dropbacks"]).max(1.0),
+                g(&q["pressured"]),
+                g(&q["sacked"]),
+                g(&q["time_to_throw"]),
+            );
+        }
+    }
+    for (name, [no, ran]) in ["1st", "2nd", "3rd and 4th"].iter().zip(&games) {
+        println!(
+            "  stunts on a four-man straight rush, {name}: {:.3} of them | with one pressured {:.3} sacked {:.4} | without {:.3} {:.4}",
+            ran[0] / (ran[0] + no[0]).max(1.0),
+            ran[1] / ran[0].max(1.0),
+            ran[2] / ran[0].max(1.0),
+            no[1] / no[0].max(1.0),
+            no[2] / no[0].max(1.0),
+        );
+    }
+    println!(
+        "    real NFL 2017, third down (PFF): with one 0.418 0.0910 | without 0.358 0.0690; stunts on 25-29% of pass plays, more each down"
+    );
+    let mean = |s: usize| cells[s][3].lb[1] / cells[s][3].lb[0].max(1.0);
+    let of = |s: usize| {
+        let was = real["tackles_on"][SITS[s]]["pounds"].as_f64().unwrap_or(0.0);
+        format!("{} {:.1}{}", SITS[s], mean(s), if nfl { format!(" (real {was:.1})") } else { String::new() })
+    };
+    println!("  the tackles on, pounds: {}, {}, {}", of(0), of(2), of(3));
 }
 
 /// AFM_RUSH=1, lane D1 (the four-man rush wins late): four-man rushes by the

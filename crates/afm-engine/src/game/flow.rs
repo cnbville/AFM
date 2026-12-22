@@ -123,6 +123,57 @@ const EDGE_ALLOW: f64 = 600.0;
 const DT_WAVE_SPREAD: f64 = 40.0;
 const DT_WAVE_STAY: f64 = 2.0;
 
+/// The passing-down front (the nickel and dime sacks lane, 2026-12-22): how
+/// often a real NFL defense has a third edge on for its second tackle, by
+/// five or six backs and the down (`calling::package_down`: early, third
+/// and fourth with 1-2, 3-6 and 7 or more to go). nflverse participation
+/// 2023-25 by PFF position, `data/real-world/package_rush.json`
+/// (`edge_inside`). An edge listed behind the tackles used to share their
+/// snaps on every down alike: the clubs of two built worlds had one at
+/// tackle on 33% of early nickel dropbacks (real 8%) and no more often on
+/// third and 7 or more (real 36%).
+const EDGE_INSIDE: [[f64; 4]; 2] = [[0.069, 0.083, 0.229, 0.317], [0.291, 0.32, 0.355, 0.371]];
+/// How far the staff's own men move it on the log odds, a point of
+/// `inside_rush` between the spare edge and the tackle he would replace.
+/// Proposed, not confirmed.
+const EDGE_INSIDE_LEAN: f64 = 0.15;
+
+/// How fast a tackle's planned share falls with his gap as a pass rusher
+/// (`inside_rush`) to the room's best on a passing down (`line_waves`).
+/// Real tackles on the field on third and 7 or more had hit the passer 11%
+/// more often in their other games than the ones on for first and second
+/// down, and weigh 4 pounds less (nflverse 2023-25). Proposed, not
+/// confirmed.
+const PASS_WAVE_SPREAD: f64 = 12.0;
+
+/// What a man gives as a pass rusher from inside, as the engine pays it
+/// (`Sim::rush_power`, `Sim::engage`): his best move, and his first step
+/// off the ball at his weight, so a staff can set a tackle and an edge
+/// beside each other.
+fn inside_rush(level: crate::player::Level, p: &GamePlayer) -> f64 {
+    let speed = 0.4 * p.a(Attr::FinesseRush)
+        + 0.2 * p.a(Attr::Speed)
+        + 0.15 * p.a(Attr::Acceleration)
+        + 0.15 * p.a(Attr::Flexibility)
+        + 0.1 * p.a(Attr::HandUse);
+    let power = 0.4 * p.a(Attr::PowerRush)
+        + 0.15 * p.a(Attr::LowerBody)
+        + 0.1 * p.a(Attr::Strength)
+        + 0.15 * p.a(Attr::HandUse)
+        + 0.1 * p.a(Attr::Balance)
+        + 0.1 * p.a(Attr::BlockShedding)
+        + (p.weight - 280.0) * 0.08;
+    let finesse = 0.45 * p.a(Attr::FinesseRush)
+        + 0.25 * p.a(Attr::Agility)
+        + 0.2 * p.a(Attr::HandUse)
+        + 0.1 * p.a(Attr::BlockShedding);
+    let body = |pos| super::synthetic::typical_body(level, pos).1;
+    let over = p.weight - body(p.position);
+    let two_gap = if p.position == Position::DT { super::sim::TWO_GAP } else { 0.0 };
+    let heft = 0.64 * over + two_gap * over.max((body(Position::EDGE) - body(p.position)).min(0.0));
+    0.8 * speed.max(power).max(finesse) + 0.2 * (p.a(Attr::Acceleration) - heft)
+}
+
 /// What a kickoff coverage man is picked on: Speed, Tackling and Block
 /// Shedding (realism audit item 3). It was 0.4, 0.35 and 0.25 with a
 /// starter counted 10 points less, and Block Shedding is a lineman's
@@ -477,6 +528,15 @@ struct Side<'a> {
     /// The game's players and depth chart never change, so `pick` reads
     /// these instead of working each rating out again (world speed lane).
     rated: [Vec<f64>; crate::positions::POSITION_COUNT],
+    /// Each man as a pass rusher from inside (`inside_rush`), read once a
+    /// game.
+    inside: Vec<f64>,
+    /// The men of the tackles' room: the tackles, a man from the edge room
+    /// who works inside too (`GamePlayer::cross_cost`) and anyone your own
+    /// order lists there. An edge the staff's chart lists behind them comes
+    /// inside with the passing-down front (`EDGE_INSIDE`), not on every
+    /// down.
+    tackle: Vec<bool>,
     energy: Vec<f64>,
     /// On the field for the defense's last scrimmage snap (the inside
     /// line's waves, `line_waves`).
@@ -680,6 +740,14 @@ impl<'a> Side<'a> {
             team,
             depth,
             rated,
+            inside: vec![0.0; n],
+            tackle: (team.players.iter())
+                .map(|p| {
+                    p.position == Position::DT
+                        || p.cross_cost(Position::DT) <= 0.0
+                        || team.order.iter().any(|(pos, ids)| *pos == Position::DT && ids.contains(&p.id))
+                })
+                .collect(),
             energy: vec![team.prep.fresh.clamp(0.5, 1.0); n],
             last_on: vec![false; n],
             lungs: team.players.iter().map(|p| 1.0 + 0.1 * p.links.share(&lung)).collect(),
@@ -1394,10 +1462,29 @@ impl<'a> Side<'a> {
             list.sort_by_key(|x| !self.last_on[x.0]);
             return;
         }
-        let best = list.iter().map(|x| x.1).fold(f64::MIN, f64::max);
-        let w: Vec<f64> = list.iter().map(|x| (-(best - x.1) / DT_WAVE_SPREAD).exp()).collect();
+        // The room's tackles share the plan; an edge listed behind them
+        // fills in after them (the passing-down front, `edge_inside`, is
+        // where he comes inside).
+        let own = |x: &(usize, f64)| self.tackle[x.0];
+        list.sort_by_key(|x| !own(x));
+        let men = list.iter().filter(|x| own(x)).count();
+        let list = &mut list[..men];
+        if men < 2 {
+            return;
+        }
+        // On a passing down the staff wants its best pass rushers inside,
+        // whatever they give against the run; the snaps they play there
+        // count against their share, so the run stoppers play more of the
+        // early downs.
+        let (value, spread): (Vec<f64>, f64) = if self.passing {
+            (list.iter().map(|x| self.inside[x.0]).collect(), PASS_WAVE_SPREAD)
+        } else {
+            (list.iter().map(|x| x.1).collect(), DT_WAVE_SPREAD)
+        };
+        let best = value.iter().copied().fold(f64::MIN, f64::max);
+        let w: Vec<f64> = value.iter().map(|v| (-(best - v) / spread).exp()).collect();
         let sum: f64 = w.iter().sum();
-        let played: f64 = room.iter().map(|&i| self.snaps[i] as f64).sum();
+        let played: f64 = list.iter().map(|x| self.snaps[x.0] as f64).sum();
         let key: Vec<f64> = list
             .iter()
             .zip(&w)
@@ -1815,6 +1902,7 @@ pub fn play_game_ctl(setup: &GameSetup, ctl: Control) -> (GameResult, Control, V
     // it added 1.4 points of runs stuffed at or behind the line (a run is
     // stuffed by the one block that loses) and widened the score spread.
     for side in sides.iter_mut() {
+        side.inside = side.team.players.iter().map(|p| inside_rush(setup.rules.level, p)).collect();
         for (i, p) in side.team.players.iter().enumerate() {
             let mut r = Rng::new(((setup.seed >> 21) as u32) ^ (setup.seed as u32).rotate_left(9) ^ p.id ^ 0x0F0E_2870);
             let steady = clamp(1.0 + 0.6 * (10.0 - p.traits.consistency) / 10.0, 0.2, 2.0);
@@ -5949,6 +6037,55 @@ impl<'a> Game<'a> {
         }
     }
 
+    /// The spare edge a staff puts inside for its second tackle (the
+    /// passing-down front, `EDGE_INSIDE`): the best inside rusher of the
+    /// edges left on the bench who are fresh, as often as real staffs do it
+    /// with these backs on this down, more when he rushes better than the
+    /// tackle and less when he doesn't. Never over your own package, your
+    /// own rotation of the line or a defensive call you made yourself.
+    fn edge_inside(&self, d: &Side, pers: DefPersonnel, used: &[usize]) -> Option<usize> {
+        let (row, board) = match pers {
+            DefPersonnel::Nickel => (0, 0),
+            DefPersonnel::Dime => (1, 1),
+            _ => return None,
+        };
+        if !self.subs || self.mark.1 || self.rules().code.players != 11 {
+            return None;
+        }
+        let room = |pos: Position, tackle: bool| -> Vec<usize> {
+            d.depth.list(pos).iter().copied().filter(|&i| d.tackle[i] == tackle).collect()
+        };
+        let (tackles, edges) = (room(Position::DT, true), room(Position::EDGE, false));
+        // Against a no-huddle nobody can change: the third edge stays on.
+        if d.frozen {
+            let on = edges.iter().filter(|&&i| d.last_on[i]).count();
+            return edges.into_iter().find(|&i| on >= 3 && d.last_on[i] && !used.contains(&i) && d.can_go(i));
+        }
+        if d.team.prep.package(board).is_some() || tackles.iter().chain(&edges).any(|&i| d.rot[i] != 0) {
+            return None;
+        }
+        // Tired men count for less, by what a coach gives up to spell one
+        // (`Side::pick`); a spent edge isn't brought on.
+        let th = d.threshold(Position::DT);
+        let worth = |i: usize| d.inside[i] - 60.0 * (th - d.energy[i]).max(0.0);
+        let best = |list: &[usize]| {
+            let mut v: Vec<(usize, f64)> = list
+                .iter()
+                .copied()
+                .filter(|&i| d.can_go(i) && !d.held(i) && !used.contains(&i))
+                .map(|i| (i, worth(i)))
+                .collect();
+            v.sort_by(|a, b| b.1.total_cmp(&a.1));
+            v
+        };
+        let &(i, edge) = best(&edges).iter().find(|x| d.energy[x.0] >= th)?;
+        // The tackle he takes the snap from: the room's second rusher.
+        let tackle = best(&tackles).get(1).map_or(0.0, |x| x.1);
+        let share = EDGE_INSIDE[row][calling::package_down(&self.situation())];
+        let p = calling::lean_odds(share, EDGE_INSIDE_LEAN * (edge - tackle));
+        (crate::world::season::key_uniform(self.s.seed ^ 0xED6E_1D5E, self.n as u64) < p).then_some(i)
+    }
+
     fn lineup(&self, call: &OffCall, dcall: &DefCall) -> Lineup {
         let o = &self.sides[self.poss];
         let d = &self.sides[1 - self.poss];
@@ -6155,7 +6292,7 @@ impl<'a> Game<'a> {
         let mut dused = Vec::new();
         let mut def = Vec::new();
         for pos in [Position::EDGE, Position::DT, Position::LB, Position::CB, Position::S] {
-            let want: Vec<DSlot> = slots.iter().filter(|s| s.1 == pos).map(|s| s.0).collect();
+            let mut want: Vec<DSlot> = slots.iter().filter(|s| s.1 == pos).map(|s| s.0).collect();
             let board = match dcall.personnel {
                 DefPersonnel::Nickel => Some(0),
                 DefPersonnel::Dime => Some(1),
@@ -6169,6 +6306,21 @@ impl<'a> Game<'a> {
                     }
                 }
                 continue;
+            }
+            // The passing-down front: a third edge inside for a tackle. He
+            // is the three-technique, over a guard's outside shoulder: the
+            // strong side's tackle, the weak side's in an under front
+            // (`align_defense`).
+            if pos == Position::DT {
+                let left = (call.formation.strength > 0.0) != (dcall.front == super::playbook::FrontLook::Under);
+                let slot = if left { DSlot::DTL } else { DSlot::DTR };
+                if want.contains(&slot)
+                    && let Some(i) = self.edge_inside(d, dcall.personnel, &dused)
+                {
+                    want.retain(|&s| s != slot);
+                    dused.push(i);
+                    def.push((slot, i));
+                }
             }
             let got = d.pick_pref(pos, want.len(), &mut dused, board);
             let spots: Vec<Spot> = want.iter().map(|&s| dslot_spot(s)).collect();
