@@ -6,7 +6,10 @@ every 10 lb at every position (body.rs, forty_weight). The real weight slopes
 it is set against (ab_real.json, "held") keep the draft slot, not the speed:
 a real heavier corner at the same pick keeps more of his speed than that. To
 compare like for like, the engine's row needs the forty real heavier men at
-his position run at the same slot. This script measures it.
+his position run at the same slot. This script measures it. The generator's
+speed for size inside a position (athlete.rs, SPEED_FOR_SIZE) is sized on the
+same numbers, every group from quarterbacks to safeties (the forty by weight
+lane, 2026-12-20, added QB, OT and IOL).
 
 For each position group: the combine's forty regressed on its weight, with the
 draft slot held as ab_real.json holds it (log of the overall pick, undrafted =
@@ -40,7 +43,7 @@ os.makedirs(D, exist_ok=True)
 BASE = "https://github.com/nflverse/nflverse-data/releases/download"
 FIRST, LAST = 2005, 2025
 UNDRAFTED = 260
-GROUPS = ["RB", "WR", "TE", "CB", "S", "LB", "EDGE", "DT"]
+GROUPS = ["QB", "RB", "WR", "TE", "OT", "IOL", "CB", "S", "LB", "EDGE", "DT"]
 
 
 def fetch(tag, name):
@@ -102,7 +105,8 @@ out = {"source": f"nflverse combine release (combine.csv) and players.csv, combi
        "made_by": "scripts/forty_weight.py",
        "use": "the forty real heavier men run at the same draft slot, by position, so the value tables' weight "
               "row (ratings held) is set against real like for like (tools/value/vs_real.py, "
-              "docs/value-vs-real.md section 5)",
+              "docs/value-vs-real.md section 5), and the generator's speed for size inside a position is sized "
+              "on it (crates/afm-engine/src/athlete.rs, SPEED_FOR_SIZE, read by bench_check)",
        "unit": "seconds of forty per +10 lb",
        "held": "weight plus log(overall pick), undrafted = pick 260 with an undrafted dummy, plus combine-year "
                "dummies, as ab_real.json holds the slot",

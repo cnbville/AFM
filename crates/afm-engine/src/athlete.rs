@@ -529,6 +529,68 @@ fn speed_base(frame: (f64, f64), natural: Position) -> (f64, f64) {
     (mix / total, lead / total)
 }
 
+/// The mean of the frame's speed mix (`speed_base`) and of the frame's
+/// weight among the boys whose best spot is each position: the point his
+/// speed for his size turns about inside a spot, so each spot's mean speed
+/// stays as drawn at every talent.
+static FRAME_SPEED: LazyLock<[(f64, f64); POSITION_COUNT]> = LazyLock::new(|| {
+    let mut rng = Rng::new("athlete-frame-speed");
+    let (mut sum, mut n) = ([(0.0, 0.0); POSITION_COUNT], [0.0; POSITION_COUNT]);
+    for _ in 0..40_000 {
+        let (shape, frame, _, _, _) = draw_shape(&mut rng);
+        let k = best_fit(&shape, frame).0;
+        sum[k.index()].0 += speed_base(frame, k).0;
+        sum[k.index()].1 += frame.1;
+        n[k.index()] += 1.0;
+    }
+    std::array::from_fn(|k| if n[k] > 0.0 { (sum[k].0 / n[k], sum[k].1 / n[k]) } else { (SPEED_MIX[k], 0.0) })
+});
+
+/// Speed-and-burst rating points (the forty's 0.75 speed + 0.25 burst mix)
+/// a man has for 10 lb of grown weight over his spot's typical frame at his
+/// talent (the forty by weight lane, 2026-12-20). Sized so the drafted men
+/// of 32 classes of 250,000 run what the real combine's heavier men run at
+/// the same draft slot (nflverse 2005-2025, `data/real-world/forty_weight.json`,
+/// read by `bench_check`). The forty already reads his mass on its own
+/// (0.033 s a 10 lb, `body::forty_weight`); where real heavier men run
+/// slower than that a heavier man is slower for his size, and at safety,
+/// where they run about as fast as lighter men, a little quicker. The sizes are larger than
+/// the slopes they give, because two things on the way to the draft pull
+/// them back: a spot's weight program carries only about half a frame's
+/// distance (`placed_weight`), and a better prospect is drawn both heavier
+/// (`talent_size`) and, where his spot reads speed, faster (`speed_lean`),
+/// most at linebacker and corner. Drafted men's forty per 10 lb at the same
+/// slot, engine (real, its 95% band): QB 0.051 (0.053, 0.034-0.072), RB
+/// 0.031 (0.031), WR 0.018 (0.018), TE 0.077 (0.069, 0.055-0.083), OT
+/// 0.057 (0.058), IOL 0.052 (0.055), EDGE 0.050 (0.051), DT 0.054 (0.060,
+/// 0.053-0.068), LB 0.034 (0.044, 0.035-0.053), CB 0.019 (0.021), S 0.004
+/// (0.007); before, LB 0.010, DT 0.012, CB 0.009, S 0.023, TE 0.036, OT
+/// 0.027, IOL 0.023. No top or floor. Proposed, not confirmed. Order:
+/// `Position::ALL`.
+pub const SPEED_FOR_SIZE: [f64; POSITION_COUNT] =
+    [-2.9, -0.45, 0.25, -6.8, -3.5, -3.45, -1.7, -5.5, -9.0, -1.55, 1.0, 0.0, 0.0, 0.0];
+
+/// His speed for his size at his spot. The frame's blend of what bodies
+/// like his run (`speed_base`) rightly sets each spot's speed, but inside
+/// one spot it read his frame's likeness to the other spots, so a heavier
+/// linebacker or defensive tackle looked more like a lighter, faster spot's
+/// body: drafted linebackers ran 0.010 s slower per 10 lb at the same slot
+/// (real 0.044), defensive tackles 0.012 (real 0.060), safeties 0.023
+/// (real 0.007). Inside his spot his speed for his size now comes from his
+/// grown weight against his spot's typical frame at his talent
+/// (`SPEED_FOR_SIZE`), about the spot's mean, so a spot's speed doesn't
+/// move with talent either. Kickers, punters and snappers keep theirs.
+fn speed_for_size(mix: f64, natural: Position, talent: f64, fw: f64) -> f64 {
+    if matches!(natural, Position::K | Position::P | Position::LS) {
+        return mix;
+    }
+    let k = SPEED_FOR_SIZE[natural.index()];
+    let (mean_mix, mean_fw) = FRAME_SPEED[natural.index()];
+    let w = fitted_size(natural, 0.0, fw, talent).1;
+    let typical = fitted_size(natural, 0.0, mean_fw, talent).1;
+    mean_mix + k * (w - typical) / 10.0
+}
+
 /// The z-score behind a talent (`player::talent_from_z` inverted).
 fn talent_z(talent: f64) -> f64 {
     let knee = 45.0 + TALENT_SD * 1.6;
@@ -630,6 +692,7 @@ pub(crate) fn create(rng: &mut Rng, talent: f64) -> (Attributes, Body, Position,
     let lean = speed_lean(speed_share);
     let roll = thin_roll(lean * talent_z(talent) + (1.0 - lean * lean).sqrt() * explosive, lean);
     let (mix, lead) = speed_base((fh, fw), natural);
+    let mix = speed_for_size(mix, natural, talent, fw);
     let speed = mix - 0.25 * lead + SPEED_SD * roll;
     let accel = mix + 0.75 * lead + SPEED_SD * roll;
     let mut base = Attributes::default();
@@ -648,7 +711,12 @@ pub(crate) fn create(rng: &mut Rng, talent: f64) -> (Attributes, Body, Position,
     // and the thin top, by every skill alike below.
     if speed_share < 1.0 {
         let t = &FRAME_TILT[natural.index()];
+        // The typical frame runs through the same speed for size as he
+        // does, so what he is slower by is his size's, not a gap between
+        // the spot's mean blend and the blend at its mean frame (a constant
+        // that made up every tackle's overall in technique).
         let (mix0, lead0) = speed_base(t.mean, natural);
+        let mix0 = speed_for_size(mix0, natural, talent, t.mean.1);
         let slower = weight(natural, Attr::Speed) * ((mix0 - mix) - 0.25 * (lead0 - lead))
             + weight(natural, Attr::Acceleration) * ((mix0 - mix) + 0.75 * (lead0 - lead));
         let (dh, dw) = (fh - t.mean.0, fw - t.mean.1);

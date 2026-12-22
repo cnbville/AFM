@@ -490,8 +490,13 @@ pub fn summarize(result: &CohortResult) -> Summary {
         }
     }
     let level90 = |r: &CareerRecord| senior_level(r) >= 90;
-    // Recruiting looks at the position he played as a senior.
-    let qbs_top = records.iter().filter(|r| level90(r) && senior(r).position == Position::QB).count();
+    // Recruiting looks at the position he played as a senior. The
+    // quarterbacks' share is read among the top seniors (85 or better,
+    // about 500 a class, some 30 quarterbacks) rather than the 90s (about
+    // 120, some 7), where one quarterback more or less moved the ratio by
+    // 0.15 and any change to the class's draws could tip the test.
+    let qbs_top = top_seniors.iter().filter(|r| senior(r).position == Position::QB).count();
+    let qb_pool = top_seniors.len();
     let all_top = records.iter().filter(|r| level90(r)).count();
     let qbs = records.iter().filter(|r| senior(r).position == Position::QB).count();
     let level_of = |s: &SeasonRecord| s.level_rating.unwrap_or(0);
@@ -637,7 +642,7 @@ pub fn summarize(result: &CohortResult) -> Summary {
                 .iter()
                 .filter(|r| r.signed_with.is_none_or(|c| c == CollegeLevel::SmallCollege))
                 .count(),
-            qb_top_senior_ratio: round(share(qbs_top, all_top) / share(qbs, n), 2),
+            qb_top_senior_ratio: round(share(qbs_top, qb_pool) / share(qbs, n), 2),
             blue_chip_qbs: count_where(&|r| r.stars >= 4 && senior(r).position == Position::QB),
             five_star_positions: five.iter().map(|r| senior(r).position).collect::<HashSet<_>>().len(),
             top100_seniors_below_four_stars: count_where(&|r| {
