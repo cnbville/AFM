@@ -60,13 +60,19 @@ fn both_ways(make: impl Fn() -> (World, usize), scope: Scope) {
     assert!(!k.no_fire && k.no_fire_since == since);
 }
 
+fn tiny_seeded(seed: u32) -> World {
+    World::empty(WorldOptions { scale: 0.001, history_years: 0, start_year: 2037, seed, ..Default::default() })
+}
+
 #[test]
 fn an_nfl_owner_would_fire_you_but_the_override_keeps_you() {
     // Four seasons in, a 2-15 season a club's bar of 3 above, two without a
-    // win, an impatient owner (this seed's roll fires).
-    both_ways(
-        || {
-            let mut w = tiny();
+    // win, an impatient owner. The owner's call is a roll (at most 0.9), so
+    // the test takes the first world seed whose roll fires, whatever else in
+    // the carousel draws from the world's stream before it.
+    let make = |seed: u32| {
+        move || {
+            let mut w = tiny_seeded(seed);
             let t = (0..w.clubs.len()).find(|&t| crate::world::franchise::active(t, w.year)).unwrap();
             let c = w.start_career(&you(), Job::Nfl(t), 7);
             let year = w.year;
@@ -85,13 +91,21 @@ fn an_nfl_owner_would_fire_you_but_the_override_keeps_you() {
                 coach: Some(c),
                 round: 0,
                 division_title: false,
+                sides: None,
             });
             bar_of(&mut w.bars.nfl, t);
             assert_eq!(w.coaches[c].job.unwrap().employer, Employer::Nfl(t));
             (w, c)
-        },
-        Scope::NflFirings,
-    );
+        }
+    };
+    let seed = (0..64)
+        .find(|&s| {
+            let (mut w, c) = make(s)();
+            carousel(&mut w, Scope::NflFirings);
+            w.coaches[c].job.is_none()
+        })
+        .expect("a seed whose owner fires");
+    both_ways(make(seed), Scope::NflFirings);
 }
 
 /// Six seasons in, a 2-10 season under the program's bar and a deal that

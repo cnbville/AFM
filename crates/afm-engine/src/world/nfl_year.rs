@@ -127,6 +127,11 @@ pub struct NflTeamSeason {
     /// from before it.
     #[serde(default)]
     pub division_title: bool,
+    /// Its offense's and defense's reads against what their men should
+    /// produce (lane PB5, `staff::side_read`): none for a season mostly on
+    /// the stand-in and in an older file.
+    #[serde(default)]
+    pub sides: Option<[f32; 2]>,
 }
 
 /// A game's place on the calendar (T1.2, T2): the kickoff in Eastern time,
@@ -2735,8 +2740,11 @@ fn black_monday(w: &mut World, d: Date) {
             coach,
             round: 0,
             division_title: seeds.get(t).copied().flatten().is_some_and(|k| k <= per_conf[s.conf[t].min(1)]),
+            sides: None,
         });
     }
+    // Each side read against its men, for the coordinators' reviews.
+    super::staff::side_read::nfl(w);
     for t in (0..n).filter(|&t| s.active[t]) {
         let games = (s.wins[t] + s.losses[t] + s.ties[t]).max(1);
         let share = (s.wins[t] as f64 + 0.5 * s.ties[t] as f64) / games as f64;

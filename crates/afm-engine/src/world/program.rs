@@ -228,6 +228,12 @@ pub struct ProgramSeason {
     /// a file from before it, where only the log kept the games.
     #[serde(default)]
     pub post: Post,
+    /// Its offense's and defense's reads against what their men should
+    /// produce (lane PB5, `staff::side_read`): 0 at their men's level, -1 a
+    /// spread under. None before the regular season's book, for a program
+    /// with no fit that season, and in an older file.
+    #[serde(default)]
+    pub sides: Option<[f32; 2]>,
 }
 
 /// What a college season's postseason reached (the program's bar, lane
