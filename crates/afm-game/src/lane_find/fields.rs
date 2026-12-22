@@ -1553,8 +1553,8 @@ pub fn insider(ctx: &Ctx, i: usize) -> Option<services::Pick> {
         .copied()
 }
 
-/// Your camp (FR13): 2 came, 1 invited (on your board, near enough, the
-/// camp still ahead), 0 neither.
+/// Your camp (FR13): 2 came, 1 invited (on your board, the camp still
+/// ahead; anyone else may sign up on his own, NR9), 0 neither.
 pub fn camp(ctx: &Ctx, i: usize) -> usize {
     if ctx.read(i).is_some_and(|r| r.camp) {
         return 2;
@@ -1565,7 +1565,6 @@ pub fn camp(ctx: &Ctx, i: usize) -> usize {
     let day = Date::nth_weekday(season, 6, afm_engine::calendar::Weekday::Sat, 3);
     let invited = ctx.w.today <= day
         && p.stage == Stage::HighSchool
-        && ctx.miles(i) <= 400.0
         && (ctx.board.contains(&p.player.id) || ctx.read(i).is_some());
     usize::from(invited)
 }

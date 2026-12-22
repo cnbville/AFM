@@ -942,8 +942,21 @@ fn visit_view(w: &World) -> Value {
     })
 }
 
+/// The most campers the camp screen lists: the kids you work first.
+const CAMP_ROWS: usize = 150;
+
 fn camp_view(w: &World) -> Value {
+    use sc::camp;
     let c = w.scouting.film.there.camp.as_ref();
+    let mut rows: Vec<u32> = c.map(|c| c.campers.clone()).unwrap_or_default();
+    // The kids you work (a lead, your offer, three stars) on top.
+    rows.sort_by_cached_key(|&id| (!camp::matters(w, id), id));
+    let ours = rows.iter().filter(|&&id| camp::matters(w, id)).count();
+    rows.truncate(CAMP_ROWS);
+    let from = match (readers::seat_staff(w), c) {
+        (Some(readers::Staff::Program(p)), Some(c)) => camp::from_words(w, p, &c.campers),
+        _ => String::new(),
+    };
     let person = |id: u32| {
         sc::place(w, id).map(|i| {
             let p = &w.people[i];
@@ -954,7 +967,10 @@ fn camp_view(w: &World) -> Value {
     json!({
         "camp_day": there::camp_day(w),
         "open": c.is_some(),
-        "campers": c.map(|c| c.campers.iter().filter_map(|&id| person(id)).collect::<Vec<_>>()).unwrap_or_default(),
+        "total": c.map_or(0, |c| c.campers.len()),
+        "from": from,
+        "ours": ours,
+        "campers": rows.iter().filter_map(|&id| person(id)).collect::<Vec<_>>(),
         "group": c.and_then(|c| c.group),
         "groups": afm_engine::world::coach::Group::ALL.iter().map(|g| g.name()).collect::<Vec<_>>(),
         "standouts": c.map(|c| c.standouts.iter().map(|s| json!({ "id": s.0, "name": name_of(w, s.0), "line": s.1 })).collect::<Vec<_>>()).unwrap_or_default(),
