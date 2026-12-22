@@ -1922,6 +1922,619 @@
   "2024": 0.4286,
   "2025": 0.4082
  },
+ "undrafted_by_status": {
+  "years": "2002-2025, regular season weeks (nflverse weekly_rosters)",
+  "note": "the 53 is active and inactive; practice squad and reserve apart, from 2017; late is the last week but one; age at September 1",
+  "by_season": {
+   "2002": {
+    "week_1": {
+     "week": 1,
+     "53": {
+      "undrafted": 0.243,
+      "a_club": 46.0,
+      "age": 26.92
+     }
+    },
+    "late": {
+     "week": 16,
+     "53": {
+      "undrafted": 0.2775,
+      "a_club": 52.0,
+      "age": 26.79
+     }
+    }
+   },
+   "2003": {
+    "week_1": {
+     "week": 1,
+     "53": {
+      "undrafted": 0.243,
+      "a_club": 45.9,
+      "age": 27.01
+     }
+    },
+    "late": {
+     "week": 16,
+     "53": {
+      "undrafted": 0.271,
+      "a_club": 52.0,
+      "age": 26.93
+     }
+    }
+   },
+   "2004": {
+    "week_1": {
+     "week": 1,
+     "53": {
+      "undrafted": 0.2305,
+      "a_club": 45.7,
+      "age": 27.03
+     }
+    },
+    "late": {
+     "week": 16,
+     "53": {
+      "undrafted": 0.2662,
+      "a_club": 52.0,
+      "age": 26.91
+     }
+    }
+   },
+   "2005": {
+    "week_1": {
+     "week": 1,
+     "53": {
+      "undrafted": 0.2363,
+      "a_club": 45.5,
+      "age": 27.05
+     }
+    },
+    "late": {
+     "week": 16,
+     "53": {
+      "undrafted": 0.2693,
+      "a_club": 51.8,
+      "age": 26.93
+     }
+    }
+   },
+   "2006": {
+    "week_1": {
+     "week": 1,
+     "53": {
+      "undrafted": 0.223,
+      "a_club": 45.7,
+      "age": 27.1
+     }
+    },
+    "late": {
+     "week": 16,
+     "53": {
+      "undrafted": 0.2618,
+      "a_club": 51.7,
+      "age": 26.96
+     }
+    }
+   },
+   "2007": {
+    "week_1": {
+     "week": 1,
+     "53": {
+      "undrafted": 0.2244,
+      "a_club": 45.4,
+      "age": 27.03
+     }
+    },
+    "late": {
+     "week": 16,
+     "53": {
+      "undrafted": 0.2576,
+      "a_club": 51.6,
+      "age": 26.97
+     }
+    }
+   },
+   "2008": {
+    "week_1": {
+     "week": 1,
+     "53": {
+      "undrafted": 0.2107,
+      "a_club": 45.4,
+      "age": 27.17
+     }
+    },
+    "late": {
+     "week": 16,
+     "53": {
+      "undrafted": 0.2522,
+      "a_club": 52.2,
+      "age": 27.03
+     }
+    }
+   },
+   "2009": {
+    "week_1": {
+     "week": 1,
+     "53": {
+      "undrafted": 0.2235,
+      "a_club": 45.4,
+      "age": 27.01
+     }
+    },
+    "late": {
+     "week": 16,
+     "53": {
+      "undrafted": 0.2597,
+      "a_club": 51.8,
+      "age": 26.9
+     }
+    }
+   },
+   "2010": {
+    "week_1": {
+     "week": 1,
+     "53": {
+      "undrafted": 0.2278,
+      "a_club": 44.7,
+      "age": 26.95
+     }
+    },
+    "late": {
+     "week": 16,
+     "53": {
+      "undrafted": 0.2602,
+      "a_club": 51.9,
+      "age": 26.8
+     }
+    }
+   },
+   "2011": {
+    "week_1": {
+     "week": 1,
+     "53": {
+      "undrafted": 0.2453,
+      "a_club": 45.1,
+      "age": 26.86
+     }
+    },
+    "late": {
+     "week": 16,
+     "53": {
+      "undrafted": 0.2776,
+      "a_club": 51.8,
+      "age": 26.77
+     }
+    }
+   },
+   "2012": {
+    "week_1": {
+     "week": 1,
+     "53": {
+      "undrafted": 0.2469,
+      "a_club": 44.7,
+      "age": 26.73
+     }
+    },
+    "late": {
+     "week": 16,
+     "53": {
+      "undrafted": 0.2903,
+      "a_club": 51.6,
+      "age": 26.61
+     }
+    }
+   },
+   "2013": {
+    "week_1": {
+     "week": 1,
+     "53": {
+      "undrafted": 0.2637,
+      "a_club": 45.2,
+      "age": 26.6
+     }
+    },
+    "late": {
+     "week": 16,
+     "53": {
+      "undrafted": 0.3015,
+      "a_club": 51.7,
+      "age": 26.49
+     }
+    }
+   },
+   "2014": {
+    "week_1": {
+     "week": 1,
+     "53": {
+      "undrafted": 0.2753,
+      "a_club": 44.8,
+      "age": 26.61
+     }
+    },
+    "late": {
+     "week": 16,
+     "53": {
+      "undrafted": 0.3136,
+      "a_club": 51.8,
+      "age": 26.47
+     }
+    }
+   },
+   "2015": {
+    "week_1": {
+     "week": 1,
+     "53": {
+      "undrafted": 0.2891,
+      "a_club": 43.8,
+      "age": 26.62
+     }
+    },
+    "late": {
+     "week": 16,
+     "53": {
+      "undrafted": 0.3195,
+      "a_club": 51.2,
+      "age": 26.48
+     }
+    }
+   },
+   "2016": {
+    "week_1": {
+     "week": 1
+    },
+    "late": {
+     "week": 16,
+     "53": {
+      "undrafted": 0.3252,
+      "a_club": 53.8,
+      "age": 26.39
+     }
+    }
+   },
+   "2017": {
+    "week_1": {
+     "week": 1,
+     "53": {
+      "undrafted": 0.2852,
+      "a_club": 49.8,
+      "age": 26.49
+     },
+     "practice_squad": {
+      "undrafted": 0.8007,
+      "a_club": 9.2,
+      "age": 24.17
+     },
+     "reserve": {
+      "undrafted": 0.5323,
+      "a_club": 6.3,
+      "age": 25.46
+     }
+    },
+    "late": {
+     "week": 16,
+     "53": {
+      "undrafted": 0.3449,
+      "a_club": 53.9,
+      "age": 26.32
+     },
+     "practice_squad": {
+      "undrafted": 0.8121,
+      "a_club": 8.8,
+      "age": 24.27
+     },
+     "reserve": {
+      "undrafted": 0.3532,
+      "a_club": 12.0,
+      "age": 26.17
+     }
+    }
+   },
+   "2018": {
+    "week_1": {
+     "week": 1,
+     "53": {
+      "undrafted": 0.2866,
+      "a_club": 53.0,
+      "age": 26.53
+     },
+     "practice_squad": {
+      "undrafted": 0.7616,
+      "a_club": 10.1,
+      "age": 24.11
+     },
+     "reserve": {
+      "undrafted": 0.5685,
+      "a_club": 6.2,
+      "age": 25.26
+     }
+    },
+    "late": {
+     "week": 16,
+     "53": {
+      "undrafted": 0.3206,
+      "a_club": 53.1,
+      "age": 26.3
+     },
+     "practice_squad": {
+      "undrafted": 0.8073,
+      "a_club": 10.2,
+      "age": 24.29
+     },
+     "reserve": {
+      "undrafted": 0.3924,
+      "a_club": 11.5,
+      "age": 26.24
+     }
+    }
+   },
+   "2019": {
+    "week_1": {
+     "week": 1,
+     "53": {
+      "undrafted": 0.2717,
+      "a_club": 53.2,
+      "age": 26.47
+     },
+     "practice_squad": {
+      "undrafted": 0.7809,
+      "a_club": 10.1,
+      "age": 24.09
+     },
+     "reserve": {
+      "undrafted": 0.5926,
+      "a_club": 7.6,
+      "age": 25.49
+     }
+    },
+    "late": {
+     "week": 16,
+     "53": {
+      "undrafted": 0.3213,
+      "a_club": 53.0,
+      "age": 26.27
+     },
+     "practice_squad": {
+      "undrafted": 0.7917,
+      "a_club": 9.8,
+      "age": 24.15
+     },
+     "reserve": {
+      "undrafted": 0.3903,
+      "a_club": 12.2,
+      "age": 26.29
+     }
+    }
+   },
+   "2020": {
+    "week_1": {
+     "week": 1,
+     "53": {
+      "undrafted": 0.2602,
+      "a_club": 54.2,
+      "age": 26.47
+     },
+     "practice_squad": {
+      "undrafted": 0.7565,
+      "a_club": 14.4,
+      "age": 24.79
+     },
+     "reserve": {
+      "undrafted": 0.45,
+      "a_club": 3.8,
+      "age": 25.39
+     }
+    },
+    "late": {
+     "week": 16,
+     "53": {
+      "undrafted": 0.306,
+      "a_club": 54.1,
+      "age": 26.35
+     },
+     "practice_squad": {
+      "undrafted": 0.7458,
+      "a_club": 15.0,
+      "age": 25.15
+     },
+     "reserve": {
+      "undrafted": 0.347,
+      "a_club": 13.0,
+      "age": 26.49
+     }
+    }
+   },
+   "2021": {
+    "week_1": {
+     "week": 1,
+     "53": {
+      "undrafted": 0.259,
+      "a_club": 53.9,
+      "age": 26.52
+     },
+     "practice_squad": {
+      "undrafted": 0.7032,
+      "a_club": 16.8,
+      "age": 25.33
+     },
+     "reserve": {
+      "undrafted": 0.4167,
+      "a_club": 7.9,
+      "age": 25.73
+     }
+    },
+    "late": {
+     "week": 17,
+     "53": {
+      "undrafted": 0.3051,
+      "a_club": 53.9,
+      "age": 26.45
+     },
+     "practice_squad": {
+      "undrafted": 0.7076,
+      "a_club": 14.0,
+      "age": 25.49
+     },
+     "reserve": {
+      "undrafted": 0.3368,
+      "a_club": 14.8,
+      "age": 26.38
+     }
+    }
+   },
+   "2022": {
+    "week_1": {
+     "week": 1,
+     "53": {
+      "undrafted": 0.2476,
+      "a_club": 54.4,
+      "age": 26.49
+     },
+     "practice_squad": {
+      "undrafted": 0.6998,
+      "a_club": 16.0,
+      "age": 25.48
+     },
+     "reserve": {
+      "undrafted": 0.4545,
+      "a_club": 7.6,
+      "age": 25.94
+     }
+    },
+    "late": {
+     "week": 17,
+     "53": {
+      "undrafted": 0.2861,
+      "a_club": 54.5,
+      "age": 26.5
+     },
+     "practice_squad": {
+      "undrafted": 0.6923,
+      "a_club": 14.6,
+      "age": 25.63
+     },
+     "reserve": {
+      "undrafted": 0.2865,
+      "a_club": 11.1,
+      "age": 26.41
+     }
+    }
+   },
+   "2023": {
+    "week_1": {
+     "week": 1,
+     "53": {
+      "undrafted": 0.2458,
+      "a_club": 54.0,
+      "age": 26.54
+     },
+     "practice_squad": {
+      "undrafted": 0.6852,
+      "a_club": 15.2,
+      "age": 25.69
+     },
+     "reserve": {
+      "undrafted": 0.4,
+      "a_club": 7.8,
+      "age": 26.11
+     }
+    },
+    "late": {
+     "week": 17,
+     "53": {
+      "undrafted": 0.2705,
+      "a_club": 54.4,
+      "age": 26.57
+     },
+     "practice_squad": {
+      "undrafted": 0.6645,
+      "a_club": 14.7,
+      "age": 25.84
+     },
+     "reserve": {
+      "undrafted": 0.315,
+      "a_club": 10.2,
+      "age": 26.37
+     }
+    }
+   },
+   "2024": {
+    "week_1": {
+     "week": 1,
+     "53": {
+      "undrafted": 0.2412,
+      "a_club": 54.8,
+      "age": 26.69
+     },
+     "practice_squad": {
+      "undrafted": 0.6721,
+      "a_club": 15.4,
+      "age": 25.71
+     },
+     "reserve": {
+      "undrafted": 0.3932,
+      "a_club": 7.3,
+      "age": 26.32
+     }
+    },
+    "late": {
+     "week": 17,
+     "53": {
+      "undrafted": 0.2569,
+      "a_club": 54.2,
+      "age": 26.68
+     },
+     "practice_squad": {
+      "undrafted": 0.6701,
+      "a_club": 15.3,
+      "age": 25.86
+     },
+     "reserve": {
+      "undrafted": 0.3276,
+      "a_club": 11.0,
+      "age": 26.56
+     }
+    }
+   },
+   "2025": {
+    "week_1": {
+     "week": 1,
+     "53": {
+      "undrafted": 0.2282,
+      "a_club": 54.4,
+      "age": 26.84
+     },
+     "practice_squad": {
+      "undrafted": 0.694,
+      "a_club": 15.6,
+      "age": 25.75
+     },
+     "reserve": {
+      "undrafted": 0.3734,
+      "a_club": 7.3,
+      "age": 26.0
+     }
+    },
+    "late": {
+     "week": 17,
+     "53": {
+      "undrafted": 0.2789,
+      "a_club": 54.6,
+      "age": 26.86
+     },
+     "practice_squad": {
+      "undrafted": 0.692,
+      "a_club": 14.8,
+      "age": 25.8
+     },
+     "reserve": {
+      "undrafted": 0.2617,
+      "a_club": 12.7,
+      "age": 26.37
+     }
+    }
+   }
+  }
+ },
  "last_season_age": {
   "years": "players whose last roster season was 2000-2020 (age at September 1 of that season)",
   "by_group": {
