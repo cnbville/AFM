@@ -1,30 +1,40 @@
--- U01 NFL league leaders by year, men in both alumni and people read once
-with s as (select year, stats__sacks sk, stats__pass_td pt, stats__pass_yds py, stats__rec_yds ry, stats__rec_td rt, stats__rush_yds ru, stats__fg_made fg from alumni__pro__seasons union all select year, stats__sacks, stats__pass_td, stats__pass_yds, stats__rec_yds, stats__rec_td, stats__rush_yds, stats__fg_made from people__pro__seasons) select year, round(max(sk),1) sacks, max(pt) pass_td, round(max(py)) pass_yds, round(max(ry)) rec_yds, max(rt) rec_td, round(max(ru)) rush_yds from s group by year
--- U02 second best and fifth best by year
-with s as (select year, stats__sacks sk, stats__pass_td pt, stats__rec_yds ry, stats__rush_yds ru from alumni__pro__seasons union all select year, stats__sacks, stats__pass_td, stats__rec_yds, stats__rush_yds from people__pro__seasons), a as (select year, sk, row_number() over (partition by year order by sk desc) r from s), b as (select year, pt, row_number() over (partition by year order by pt desc) r from s), c as (select year, ry, row_number() over (partition by year order by ry desc) r from s) select a.year, max(case when a.r=2 then sk end) sk2, max(case when a.r=5 then sk end) sk5, max(case when a.r=20 then sk end) sk20, (select pt from b where b.year=a.year and b.r=5) td5, (select round(ry) from c where c.year=a.year and c.r=5) rec5 from a where a.r<=20 group by a.year
--- U03 the league's best men by year: the top overall and the 5th, 50th, 500th
-with h as (select _parent p, year from alumni__pro__seasons where games>=8) select 1
--- U04 who had 25 sacks or more in a season
-select a.name, a.player__position pos, s.year, s.games, s.stats__sacks sk, s.stats__snaps_def sn, s.team, a.player__original_potential op from alumni__pro__seasons s join alumni a on a._row=s._parent where s.stats__sacks>=24 order by s.stats__sacks desc limit 40
--- U05 their ratings by season
-select a.name, h.age, h.position, round(h.overall_start,1) o0, round(h.overall,1) o1, h.level from alumni__player__history h join alumni a on a._row=h._parent where a.name in ('Patricia Bright','Bobby Linzy','Thomas Elwood Jr.','Tyrone Bethea','Winford Moore') order by a.name,h.age
--- U06 overall of men in the pros by age-year from the yearly history, 1984 pool against later: top 32 by position
-select substr(cols,1,3000) c from catalog where tbl='alumni__pro__seasons'
--- U07 sacks a team game by year
-with s as (select year, stats__sacks sk from alumni__pro__seasons union all select year, stats__sacks from people__pro__seasons) select year, round(sum(sk),0) sacks from s group by year
--- U08 high school champions with the most titles: who they are
-with k as (select _parent p, sum(state_title<>0) t, sum(case when year>=2014 then state_title<>0 end) t2, sum(wins) w, sum(losses) l from high_schools__seasons group by _parent) select h.state, h.name, h.real, h.national, h.private, h.enrollment, h.classification, round(h.prestige,2) pr, k.t, k.t2, k.w, k.l, (select count(*) from high_schools x where x.state=h.state and x.classification=h.classification) in_class from k join high_schools h on h._row=k.p order by k.t desc limit 70
--- U09 high school prestige spread and national schools' titles
-select national, count(*) n, round(avg(prestige),3) pr, round(min(prestige),3) lo, round(max(prestige),3) hi from high_schools group by national
--- U10 share of titles won by schools by prestige band, engine years
-with k as (select _parent p, sum(state_title<>0) t from high_schools__seasons where year>=2014 group by _parent) select cast(h.prestige*10 as int) band, count(*) schools, sum(t) titles from k join high_schools h on h._row=k.p group by band
--- U11 how often last year's champion repeats, engine years
-with c as (select _parent p, year y from high_schools__seasons where state_title<>0) select a.y, count(*) champs, sum(exists(select 1 from c b where b.p=a.p and b.y=a.y-1)) repeat from c a where a.y>=1997 group by a.y
--- U12 lower division championship seasons by founding: Florida's Sun Conference schools
-select coalesce(real_name,fictional_name) n, division, conference, state, (select sum(national_title<>0) from programs__seasons s where s._parent=q._row) nat, round(prestige,3) pr, round(prestige_start,3) p0, enrollment, academic_tier from programs q where division in ('NAIA') order by nat desc limit 25
--- U13 talent by state for NAIA: average strength and prestige
-select q.state, count(*) n, round(avg(prestige),4) pr, round(avg((select avg(strength) from programs__seasons s where s._parent=q._row and s.year>=2015)),2) st from programs q where q.division='NAIA' group by q.state order by st desc
--- U14 JUCO the same
-select q.state, count(*) n, round(avg(prestige),4) pr, round(avg((select avg(strength) from programs__seasons s where s._parent=q._row and s.year>=2015)),2) st from programs q where q.division='JUCO' group by q.state order by st desc
--- U15 NFL club value and price by year
-select year, round(avg(value)/1e9,3) val, round(avg(price),1) price, round(avg(attendance*1.0/max(home_games,1))) crowd, round(avg(capacity)) cap from finance__nfl__seasons where year>=1996 group by year
+-- F00 log tables' columns
+select tbl, rows, substr(cols,1,700) c from catalog where tbl in ('log_games','log_programs','log_news','log_world','log_events','log_nfl','changes__applied','realign','log_exits','log_people') or tbl glob 'changes*' or tbl glob 'rivalr*' or tbl glob 'new_teams*'
+-- F01 programs, leagues and independents by year and division
+with ps as (select s.year y, coalesce(s.division,h._2,q.division) d, coalesce(s.conference,h._3,q.conference) c from programs__seasons s join programs q on q._row=s._parent left join programs__history h on h._parent=s._parent and s.year between h._0 and h._1 where s.wins+s.losses>0) select y,d,count(*) n,count(distinct c) leagues,sum(c='Independent') independents from ps where y in (2005,2015,2024,2025,2026,2028,2030,2032,2034,2035,2040,2044,2045) group by y,d
+-- F02 every applied change
+select * from changes__applied
+-- F03 conference moves told in the calendar's rule changes
+select substr(text,1,200) t, min(year) y from news where text like '%accepts an invitation%' or text like '%officially%' group by t order by y limit 80
+-- F04 size of each FBS league by year
+with ps as (select s.year y, coalesce(s.conference,h._3,q.conference) c from programs__seasons s join programs q on q._row=s._parent left join programs__history h on h._parent=s._parent and s.year between h._0 and h._1 where coalesce(s.division,h._2,q.division)='FBS' and s.wins+s.losses>0) select c, sum(y=2025) y25, sum(y=2027) y27, sum(y=2030) y30, sum(y=2035) y35, sum(y=2040) y40, sum(y=2045) y45 from ps group by c
+-- F05 champions by division
+with ps as (select s.year y, coalesce(s.division,h._2,q.division) d, s.national_title nt, coalesce(q.real_name,q.fictional_name) n, s.wins w, s.losses l from programs__seasons s join programs q on q._row=s._parent left join programs__history h on h._parent=s._parent and s.year between h._0 and h._1 where s.year>=2020) select d, group_concat(y||' '||n||' '||w||'-'||l,'; ') from (select * from ps where nt<>0 order by d,y) group by d
+-- F06 NFL money by year
+with y as (select _parent t, year, l from finance__nfl__years), s as (select t, year, (select sum(value) from json_each(l) where key<10) inc, (select sum(value) from json_each(l) where key>=10) cost, json_extract(l,'$[10]') cash from y) select year, count(*) clubs, round(avg(inc)/1e6,1) income, round(avg(cost)/1e6,1) cost, round(avg(inc-cost)/1e6,1) profit, round(min(inc-cost)/1e6,1) worst, round(max(inc-cost)/1e6,1) best, round(avg(cash)/1e6,1) players from s where year>=2019 group by year
+-- F07 NFL value, price, crowd
+select year, round(avg(value)/1e9,3) val, round(min(value)/1e9,2) lo, round(max(value)/1e9,2) hi, round(avg(price),1) price, round(avg(waitlist)) wait, round(avg(attendance*1.0/max(home_games,1))) crowd from finance__nfl__seasons where year>=2019 group by year
+-- F08 college money by year and division, line by line for FBS
+with s as (select q.division d, y.year, (select sum(value) from json_each(y.l) where key<11) inc, (select sum(value) from json_each(y.l) where key>=11) cost from finance__college__years y join finance__college c on c._row=y._parent join programs q on q._row=c._row where y.year>=2019) select d, year, round(avg(inc)/1e6,2) income, round(avg(cost)/1e6,2) cost, sum(inc<cost) losers, count(*) n from s group by d,year
+-- F09 FBS money lines
+select y.year, j.key line, round(avg(j.value)/1e6,2) m from finance__college__years y join finance__college c on c._row=y._parent join programs q on q._row=c._row, json_each(y.l) j where q.division='FBS' and y.year in (2024,2025,2027,2030,2035,2040,2045) group by y.year, j.key
+-- F10 reserves by division
+select q.division d, s.year, round(avg(s.reserves)/1e6,2) res, round(min(s.reserves)/1e6,1) lo, round(max(s.reserves)/1e6,1) hi, sum(s.reserves<0) neg, count(*) n from finance__college__seasons s join finance__college c on c._row=s._parent join programs q on q._row=c._row where s.year in (2005,2015,2024,2026,2030,2035,2040,2045) group by 1,2
+-- F11 league opponents: how many years between meetings, 2027 on, FBS leagues
+with g as (select season y, min(home,away) a, max(home,away) b from log_games where stream='college' and season between 2027 and 2035 and coalesce(kind,'regular')='regular'), m as (select distinct s.year y, s._parent p, coalesce(s.conference,q.conference) c from programs__seasons s join programs q on q._row=s._parent where s.year between 2027 and 2035 and coalesce(s.division,q.division)='FBS'), pr as (select x.c, x.p a, z.p b, count(*) yrs from m x join m z on x.y=z.y and x.c=z.c and x.p<z.p where x.c<>'Independent' group by 1,2,3), k as (select pr.*, (select count(distinct y) from g where (g.a=pr.a-1 and g.b=pr.b-1)) met from pr where yrs=9) select c, met, count(*) pairs from k group by c, met
+-- F12 awards by position from 2015
+select _1 a, _0 y, _3 who from nfl_book__awards where _1 in ('MVP','Defensive Player of the Year') and _0>=2020 order by _1,_0
+-- F13 NFL records with their years
+select stat, career, round(value) v, holder, year from nfl_book__records
+-- F14 pro hall classes by year
+select _0 y, count(*) n, group_concat(_3) from nfl_book__hall group by y
+-- F15 rule book
+select * from rules
+-- F16 NFL clubs and names, cities
+select n._row, n.name, c.home__name, c.home__capacity, c.home__opened, round(c.value/1e9,2) v, c.votes_lost from nfl n join finance__nfl c on c._row=n._row
+-- F17 projects of the NFL
+select * from finance__projects where owner__Nfl is not null
+-- F18 prestige by division and year: mean, spread, top, moved
+select q.division d, h._0 y, count(*) n, round(avg(h._1),3) m, round(max(h._1),3) hi, round(sqrt(avg(h._1*h._1)-avg(h._1)*avg(h._1)),4) sd from programs__prestige_history h join programs q on q._row=h._parent where h._0 in (1996,2005,2015,2025,2030,2035,2040,2045) group by 1,2
+-- F19 coaches' pay by year from the money lines: line numbers beyond 10 for the NFL
+select y.year, j.key line, round(avg(j.value)/1e6,2) m from finance__nfl__years y, json_each(y.l) j where y.year in (2024,2025,2028,2030,2035,2040,2045) group by y.year, j.key
