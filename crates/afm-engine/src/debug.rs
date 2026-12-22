@@ -290,6 +290,37 @@ pub fn before_f3(on: bool) {
     rec::BEFORE_F3.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// The game without what waits for a starter elsewhere (`world::elsewhere`),
+/// for a before and after on one build.
+pub fn no_elsewhere(on: bool) {
+    crate::world::elsewhere::OFF.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// What waits elsewhere for one FBS starter on the winter window's day.
+pub struct Elsewhere {
+    /// His index in `World::people`.
+    pub person: usize,
+    /// The program that draws him most.
+    pub school: usize,
+    /// The money's part and the place's, as he weighs them, and what holds
+    /// him, in appeal points.
+    pub money: f64,
+    pub place: f64,
+    pub hold: f64,
+    /// His yearly chance to go for it, and what his days here make of it.
+    pub chance: f64,
+    pub felt: f64,
+}
+
+/// Every FBS starter's best place elsewhere as the winter window would read
+/// it today, once his school's keep-him offers are out. For a trial's own
+/// copy of the world: the offers stay made.
+pub fn elsewhere(w: &mut World) -> Vec<Elsewhere> {
+    let label = w.year;
+    crate::world::nil_bid::keep_offers(w, label);
+    crate::world::stay_read::elsewhere_rows(w, label)
+}
+
 /// Multiplies the money of `programs` by `factor` for a trial: a school
 /// that offers double, measured through signing day and the portal.
 pub fn rich(programs: Vec<usize>, factor: f64) {

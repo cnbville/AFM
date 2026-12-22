@@ -58,6 +58,8 @@ pub fn places_json(p: &Places) -> Value {
         "whole": p.whole,
         "next": p.of == counts::PlacesFor::NextFall,
         "committed": p.committed,
+        "planned": p.planned,
+        "after_planned": p.after_planned(),
         "label": p.label(),
         "words": p.words(),
     })
@@ -98,6 +100,7 @@ pub fn left_json(l: &PlacesLeft) -> Value {
         "year": l.year,
         "label": l.label(),
         "words": l.words(),
+        "planned": l.planned,
         "by_pos": Position::ALL.iter().map(|p| json!({ "pos": p.name(), "n": l.at[p.index()] })).collect::<Vec<_>>(),
     })
 }

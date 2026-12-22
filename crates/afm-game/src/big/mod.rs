@@ -150,6 +150,8 @@ pub const TABLE: &[Big] = &[
     big("fo_sheet", Kind::Contract, said::fo_sheet),
     big("fo_plan", Kind::Roster, said::fo_plan),
     big("fo_protect", Kind::Roster, said::fo_protect),
+    big("plan_cut", Kind::Roster, said::plan_cut),
+    big("plan_release", Kind::Staff, said::plan_release),
     big("supp_bid", Kind::Roster, said::supp_bid),
     big("recruit_promise", Kind::Offer, said::recruit_promise),
     big("nil_set", Kind::Contract, said::nil_set),
@@ -249,11 +251,12 @@ pub fn word(w: &World, cmd: &str, args: &Value) -> Vec<String> {
     let num = |k: &str| args.get(k).and_then(|v| v.as_u64().or_else(|| v.as_str().and_then(|s| s.parse().ok())));
     let id = num("id").map(|x| x as u32);
     let acts: Vec<Act> = match cmd {
-        "college_cut" | "fo_release" => id.map(Act::Cut).into_iter().collect(),
+        "college_cut" | "fo_release" | "plan_cut" => id.map(Act::Cut).into_iter().collect(),
         // Plans that land later (UI lane L6) warn when you file them: a cut
         // at the cutdown, a waiver claim and a supplemental bid if they land.
         "fo_plan" => said::plan_cuts(w, args)
             .map_or(Vec::new(), |(_, men)| men.into_iter().map(|(id, _)| Act::Cut(id)).collect()),
+        "plan_release" => num("coach").map(|c| Act::Fire(c as usize)).into_iter().collect(),
         "fo_claim" if args.get("on").and_then(Value::as_bool) == Some(true) => id.map(Act::Sign).into_iter().collect(),
         "supp_bid" if num("round").is_some_and(|r| r > 0) => id.map(Act::Sign).into_iter().collect(),
         "tf_dump" | "tf_night" => id.map(Act::Trade).into_iter().collect(),

@@ -375,6 +375,8 @@ fn carousel_view(g: &Game, w: &World, man: Option<usize>) -> Reply {
             "to": men::employer_name(w, x.employer),
             "job": x.role.name(),
             "why": x.why,
+            // You meant to let him go anyway (summer start, lane SS4).
+            "planned": afm_engine::world::front_office::planned::courted_words(w, c),
             "made": x.made.to_string(),
             "until": x.until.to_string(),
             "days_to_early_signing": es.map(|e| today.days_to(e)),

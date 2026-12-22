@@ -89,7 +89,11 @@ const SCHOOL: &[&str] = &["school", "class", "classes", "major", "study", "study
 const DAY_OFF: &[&str] = &["off", "weekend", "weekends", "fun", "free", "hobby", "hobbies", "relax", "downtime"];
 const LOVE: &[&str] = &["girlfriend", "girl", "dating", "seeing"];
 const OWN: &[&str] = &["wife", "kids", "kid", "baby", "son", "daughter", "children", "married", "family"];
-const WORK: &[&str] = &["work", "job", "does", "do"];
+/// What someone does for a living; "do" and "you do" are the verb itself
+/// (`words_of`), never the helper of "do you have a sister?".
+const WORK: &[&str] = &["work", "job", "living", "do", "you do"];
+/// The same for his folks: "what do you do?" asks a player about himself.
+const FOLKS_WORK: &[&str] = &["work", "job", "living", "do"];
 const GAMES: &[&str] = &["games", "stands", "parents", "folks", "mom", "dad"];
 const MENTOR: &[&str] = &["mentor", "grew"];
 const FEEL: &[&str] = &["miss", "missing", "homesick", "far", "away"];
@@ -510,7 +514,12 @@ fn player(w: &World, i: usize, him: Them) -> Vec<Bit> {
     if let Some(who) = who {
         // A grandmother raising a teenager is often past working age.
         let work = if f.structure == F::Grandparents && r.chance(0.5) { "is retired" } else { job(bg.money, &mut r) };
-        out.push(bit(2, Surface, format!("{who} {work}"), if f.structure == F::Grandparents { GRAND } else { WORK }));
+        out.push(bit(
+            2,
+            Surface,
+            format!("{who} {work}"),
+            if f.structure == F::Grandparents { GRAND } else { FOLKS_WORK },
+        ));
     }
     // Who makes his big calls with him.
     let decides = match f.decider {
@@ -876,15 +885,41 @@ fn drawn_family(w: &World, him: Them, age: u32) -> Vec<Bit> {
     out
 }
 
-/// The words of a question, lower case.
-fn words_of(q: &str) -> Vec<String> {
-    q.to_lowercase()
+/// The words of a question, lower case. "Do" and "does" are there only
+/// where they say what someone does ("what does your dad do?"), as "do",
+/// or "you do" when it's what you do; a helper ("do you have a sister?")
+/// names nothing.
+pub(crate) fn words_of(q: &str) -> Vec<String> {
+    let ws: Vec<String> = q
+        .to_lowercase()
         .replace('\u{2019}', "'")
         .split(|c: char| !(c.is_alphanumeric() || c == '\''))
         .filter(|x| !x.is_empty())
         .map(|x| x.trim_end_matches("'s").to_string())
-        .collect()
+        .collect();
+    let verb = |k: usize| -> Option<&str> {
+        if !matches!(ws[k].as_str(), "do" | "does") {
+            return Some(&ws[k]);
+        }
+        let before = k.checked_sub(1).map_or("", |b| ws[b].as_str());
+        let after = ws.get(k + 1).map_or("", |x| x.as_str());
+        let helps = HELPS_AFTER.contains(&before) || HELPS_BEFORE.contains(&after);
+        match before {
+            _ if helps => None,
+            "you" => Some("you do"),
+            _ => Some("do"),
+        }
+    };
+    (0..ws.len()).filter_map(verb).map(str::to_string).collect()
 }
+
+/// A "do" or "does" right after one of these (or first in a line) helps
+/// another verb or isn't about anyone's job ("what do you want to do?").
+const HELPS_AFTER: &[&str] =
+    &["", "what", "how", "where", "when", "why", "who", "which", "and", "so", "but", "to", "i", "we", "can", "should"];
+/// Right before one of these it helps another verb.
+const HELPS_BEFORE: &[&str] =
+    &["you", "your", "he", "his", "she", "her", "they", "their", "it", "that", "the", "any", "anyone", "we", "i"];
 
 /// The bits a question asks for by its words.
 fn asked_for<'a>(bits: &'a [Bit], q: &str) -> Vec<&'a Bit> {

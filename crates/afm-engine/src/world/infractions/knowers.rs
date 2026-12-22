@@ -28,21 +28,20 @@
 //! A lead is not a case. A lead to a compliance office is heard there (lane
 //! IF4, `office::hear`): reported to the body, sat on, or at your place
 //! waiting for you; the office also finds some acts itself, as a fifth eye
-//! (`office::sees`). The college case (IF5), the associations (IF7) and the
-//! league office (IF8) take leads on. Until then only the NCAA's booster
-//! case reads them (`ncaa::enforcement`): a lead on
-//! a payment to a recruit that the NCAA takes up opens it, in place of the
-//! old yearly roll. A ghost
+//! (`office::sees`). The college case (IF5) and the state associations (IF7,
+//! `association`) take leads on; the league office does with IF8. A ghost
 //! transfer from February 2026 is on the portal's record, so it always comes
 //! out (`eyes`; your own in `folk::backchannel`). A press report of a
 //! serious break at an FBS program or an NFL club is news.
 //!
 //! Your own acts at a college (C15's tampering, ghost transfers and paid
 //! exits, your cover-ups and the rest) are on the knowers like anyone's
-//! since lane IF6; at a high school and a club they keep the built pieces'
-//! own discovery until IF7 and IF8, and your practice past the rules keeps
-//! its own weekly roll. Your coach is never drawn as a knower: you learn of
-//! a break through your office (IF6, `yours::bring`).
+//! since lane IF6, and at a high school (a boy you pitched or a trainer
+//! steered to you, practice past the state's rules) since lane IF7; at a
+//! club they keep the built pieces' own discovery until IF8, and a
+//! college's or club's practice past the rules its own weekly roll. Your
+//! coach is never drawn as a knower: you learn of a break through your
+//! office (`yours::bring`).
 //!
 //! Every draw is keyed, so nothing else in the world moves. Every size is
 //! proposed, not confirmed: IF9's world measure sets them against the share
@@ -542,6 +541,18 @@ fn reach(part: Part, willful: bool, tie: Tie, exposed: bool, dollars: f64, run: 
     x
 }
 
+/// A high school is a town: the coach who lost a boy signs his transfer
+/// papers and sees where he plays on Friday, and boys and parents talk
+/// (proposed, not confirmed: a rival four times as often, the other side
+/// and the men there three times).
+fn town(a: &Act, part: Part) -> f64 {
+    match (a.at, part) {
+        (Org::School(_), Part::Rival) => 4.0,
+        (Org::School(_), Part::Gained | Part::There) => 3.0,
+        _ => 1.0,
+    }
+}
+
 /// His makeup's share of it.
 fn lean(part: Part, willful: bool, m: &Makeup) -> f64 {
     let z = Makeup::z;
@@ -644,6 +655,10 @@ pub fn eyes(w: &World, a: &Act, today: Date) -> [f64; 4] {
         R::IneligiblePlayer => [0.35, 0.0, 0.0, 0.0],
         R::Betting => [0.3 * bets, 0.0, 0.02, 0.0],
         R::ResidencyFraud => [0.15, 0.0, 0.0, 0.0],
+        // Texas reviews every new boy's earlier school and coach on its own
+        // form, and from 2024 each school with many transfers; elsewhere an
+        // office notices now and then, and the local paper.
+        R::UndueInfluence => [if texas(w, a) { 0.12 } else { 0.03 }, 0.02, 0.0, 0.0],
         R::HsPracticeDates => [0.0, 0.0, 0.0, 0.05],
         R::NflTampering => [0.02, 0.03, 0.0, 0.0],
         R::CapAndContracts => [0.6, 0.0, 0.0, 0.0],
@@ -651,6 +666,11 @@ pub fn eyes(w: &World, a: &Act, today: Date) -> [f64; 4] {
         R::NflGambling => [0.35 * bets, 0.0, 0.02, 0.0],
         _ => [0.0; 4],
     }
+}
+
+/// Whether an act is at a Texas high school.
+fn texas(w: &World, a: &Act) -> bool {
+    matches!(a.at, Org::School(h) if w.high_schools.get(h).is_some_and(|s| w.states[s.state].code == "TX"))
 }
 
 const EYES: [Channel; 4] = [Channel::Paper, Channel::Press, Channel::Law, Channel::Rival];
@@ -699,13 +719,24 @@ pub fn holds(l: &Lead) -> f64 {
 /// Whether a body takes up the `n`th lead in the store: keyed to the lead,
 /// so it is the same each time it is looked at.
 pub fn taken_up(w: &World, n: usize, l: &Lead) -> bool {
-    key_uniform(seed(w, 0x30), n as u64) < holds(l)
+    let p = match w.infractions.acts[l.act as usize].at {
+        // A state association's own desk (lane IF7).
+        Org::School(_) => super::association::holds(l),
+        _ => holds(l),
+    };
+    key_uniform(seed(w, 0x30), n as u64) < p
 }
 
 /// How long an investigation asks people at a place (proposed, not
 /// confirmed: a year, the NCAA's six months of investigation and the months
 /// to agree on the allegations).
 const INQUIRY_DAYS: i32 = 365;
+/// A state association's, weeks (lane IF7, `association::inquiry_days`).
+const INQUIRY_DAYS_HS: i32 = 60;
+
+fn inquiry_days(o: Org) -> i32 {
+    if matches!(o, Org::School(_)) { INQUIRY_DAYS_HS } else { INQUIRY_DAYS }
+}
 
 /// The men an investigation is asking about today, by place: a lead on a
 /// Level I or II break a body took up (to the body, a rival, the press, a
@@ -728,13 +759,16 @@ fn investigated(w: &World, today: Date) -> HashMap<Org, Vec<Party>> {
             continue;
         }
         let e = start.entry(a.at).or_insert((l.day, Vec::new()));
-        if e.0.days_to(l.day) > INQUIRY_DAYS {
+        if e.0.days_to(l.day) > inquiry_days(a.at) {
             *e = (l.day, Vec::new());
         }
         asked(&mut e.1, a);
     }
-    let mut s: HashMap<Org, Vec<Party>> =
-        start.into_iter().filter(|(_, (d, _))| d.days_to(today) <= INQUIRY_DAYS).map(|(o, (_, v))| (o, v)).collect();
+    let mut s: HashMap<Org, Vec<Party>> = start
+        .into_iter()
+        .filter(|(o, (d, _))| d.days_to(today) <= inquiry_days(*o))
+        .map(|(o, (_, v))| (o, v))
+        .collect();
     for c in &w.infractions.cases {
         let on = c.steps.as_ref().map_or(!c.ruled, |x| {
             matches!(
@@ -792,17 +826,20 @@ fn cut_off(w: &World) -> HashSet<u32> {
         .collect()
 }
 
-/// Whether the monthly pass reads an act: hidden, not yours at a high
-/// school or a club (the built pieces find those until IF7 and IF8; your
-/// college acts are read since IF6), dated, inside the horizon and still
-/// something a body can take up.
-fn live(a: &Act, today: Date) -> bool {
+/// Whether the monthly pass reads an act: hidden, not yours at a club (the
+/// built pieces find those until IF8), dated, inside the horizon and still
+/// something a body can take up. A high school's is shorter: an association
+/// looks at this season and the last, and boys graduate.
+pub(crate) fn live(a: &Act, today: Date) -> bool {
     let d = when(a);
     a.case.is_none()
         && a.out.is_none()
-        && (a.by != Party::You || matches!(a.at, Org::Program(_)))
+        && (a.by != Party::You || !matches!(a.at, Org::Club(_)))
         && d <= today
-        && a.through.unwrap_or(d).year() + HORIZON >= today.year()
+        && match a.at {
+            Org::School(_) => d.add(365 * super::association::LIMIT_YEARS) >= today,
+            _ => a.through.unwrap_or(d).year() + HORIZON >= today.year(),
+        }
         && pursued(a, today)
 }
 
@@ -862,7 +899,7 @@ pub(crate) fn month(w: &mut World) {
                     continue;
                 }
                 let u = key_uniform(s ^ 0x2 ^ key_of(p), kk);
-                let r = reach(part, a.willful, t, exposed, a.dollars, run, rival_glass);
+                let r = reach(part, a.willful, t, exposed, a.dollars, run, rival_glass) * town(a, part);
                 if u >= (r * MAKEUP_MOST).min(MONTH_MOST) {
                     continue;
                 }
@@ -1004,7 +1041,11 @@ pub fn told(w: &World, l: &Lead) -> String {
         book::Body::League => "the league office",
     };
     let who = l.teller.map(|p| teller(a, p, l.part));
+    // A high school's compliance office is its athletic director.
+    let school = matches!(a.at, Org::School(_));
     match (l.channel, who) {
+        (Channel::Office, Some(x)) if school => format!("{x} told the athletic director and the school reported it"),
+        (Channel::Office, None) if school => "the athletic office found it and the school reported it".into(),
         (Channel::Office, Some(x)) => format!("{x} told the compliance office and the school reported it"),
         (Channel::Office, None) => "the compliance office found it and the school reported it".into(),
         (Channel::Knower, Some(x)) => format!("{x} told {body}"),
@@ -1047,6 +1088,7 @@ fn paper(rule: R) -> &'static str {
         R::IneligiblePlayer => "the eligibility check caught it",
         R::ImpermissibleContact | R::Tampering | R::NflTampering => "the call logs showed it",
         R::ResidencyFraud => "the residency check caught it",
+        R::UndueInfluence => "the review of his transfer papers caught it",
         R::InjuryReport => "the league's injury report review caught it",
         R::StaffLimits | R::CountableHours => "the staff's own logs showed it",
         _ => "a record showed it",

@@ -10,7 +10,7 @@
 //! against arm A, breakouts and slumps, and the share pulled down.
 //! `cargo run --release --bin results_ab -- 20000 [seed] [out.md]`
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use afm_engine::development::{SeasonContext, develop_season, season_games};
@@ -139,7 +139,7 @@ fn key(parts: &[u64]) -> u32 {
 /// Ranks the men still playing at each stage and gives each a role.
 fn roles(cs: &[Career], age: u32) -> Vec<Option<PlayingTime>> {
     let mut out = vec![None; cs.len()];
-    let mut groups: HashMap<(u8, bool, Position), Vec<usize>> = HashMap::new();
+    let mut groups: BTreeMap<(u8, bool, Position), Vec<usize>> = BTreeMap::new();
     for (i, c) in cs.iter().enumerate() {
         if c.stage < 3 {
             groups.entry((c.stage, c.top, c.p.position)).or_default().push(i);
@@ -169,7 +169,7 @@ fn roles(cs: &[Career], age: u32) -> Vec<Option<PlayingTime>> {
 /// of them at top programs) and 22 (the NFL: the top quarter), and cuts
 /// the NFL's bottom eighth each year from 24.
 fn advance(cs: &mut [Career], age: u32) {
-    let mut by: HashMap<Position, Vec<usize>> = HashMap::new();
+    let mut by: BTreeMap<Position, Vec<usize>> = BTreeMap::new();
     let from = match age {
         18 => 0,
         22 => 1,

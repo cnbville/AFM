@@ -1468,15 +1468,14 @@ pub fn signs_points(ctx: &Ctx, i: usize) -> Option<f64> {
 // --- Frame (FS17) ---------------------------------------------------------------------------
 
 /// Your staff's read of how much weight his frame can still carry: the
-/// frame he grew into and the years he has to fill it, read with the
+/// weight his frame plays at in his spot and the years he has to fill it, read with the
 /// judge's eye (a seen kid only).
 pub fn frame_read(ctx: &Ctx, i: usize) -> Option<f64> {
     let r = ctx.read(i)?;
     let p = ctx.p(i);
     let b = &p.player.body;
     let years = (21.0 - p.player.age as f64).max(0.0);
-    let size = afm_engine::body::combine_size(p.player.position);
-    let truth = b.frame_weight + 6.0 * years + 0.4 * (size.2 - b.frame_weight).clamp(-10.0, 30.0) - b.weight;
+    let truth = afm_engine::athlete::playing_weight(b.frame_weight, p.player.position) + 6.0 * years - b.weight;
     let sd = (12.0 - 0.45 * r.judge as f64).max(3.0);
     let read = truth + sd * key_normal(readers::staff_key(ctx.staff) ^ 0xF4A3, p.player.id as u64);
     if sd > ctx.sure.max_sd() * 1.5 {

@@ -2734,6 +2734,7 @@ pub(crate) fn counted_rosters(w: &World, season: i32) -> Vec<usize> {
     // are the counts module's, so a screen's count of next fall's places
     // (`counts::places_next`, the men back, the signees and the unsigned
     // commitments) is this number.
+    let cut = fo::planned::leaving_before(w, season);
     let mut n: Vec<usize> = w
         .programs
         .par_iter()
@@ -2743,6 +2744,7 @@ pub(crate) fn counted_rosters(w: &World, season: i32) -> Vec<usize> {
             prog.roster
                 .iter()
                 .filter(|&&i| super::counts::returns_to_a_place(&w.people[i], j, prog.division, whole, season))
+                .filter(|&&i| cut.binary_search(&w.people[i].player.id).is_err())
                 .count()
         })
         .collect();
@@ -3042,19 +3044,45 @@ pub(crate) fn signed_ahead(p: &Person) -> Option<super::Signed> {
 /// shopping after signing day (minor bug 337), his place is open to the
 /// class. So is a junior college player who signed with a four-year school:
 /// he counts at his new school (`signed_ahead`), as the portal's rooms
-/// count him (`counted_rosters`).
+/// count him (`counted_rosters`). So is a man whose cut you planned.
 fn expected(
     p: &Person,
     prog: &Program,
     sign_year: i32,
     bars: Option<(f64, f64)>,
     read: RosterRead,
-    told: &[u32],
+    sent: &Sent,
 ) -> Option<(f64, f64)> {
-    if p.stage != Stage::College || p.cal.portal.is_some() || signed_ahead(p).is_some() {
+    if p.stage != Stage::College || p.cal.portal.is_some() || signed_ahead(p).is_some() || sent.cut(p) {
         return None;
     }
-    Some(gone(p, prog, sign_year, bars, read, told.binary_search(&p.player.id).is_ok()))
+    Some(gone(p, prog, sign_year, bars, read, sent.told(p)))
+}
+
+/// The men a staff is sending away itself, as its class plan counts them
+/// (sorted ids).
+#[derive(Default)]
+pub(crate) struct Sent {
+    /// Told he isn't in the plans: he likely enters the window
+    /// (`roster_call::told_ids`).
+    told: Vec<u32>,
+    /// Your planned cuts that land before the class's fall: gone, unless
+    /// you take the plan off (`front_office::planned::leaving_before`).
+    cut: Vec<u32>,
+}
+
+impl Sent {
+    fn read(w: &World, sign_year: i32) -> Sent {
+        Sent { told: super::folk::roster_call::told_ids(w), cut: fo::planned::leaving_before(w, sign_year) }
+    }
+
+    fn told(&self, p: &Person) -> bool {
+        self.told.binary_search(&p.player.id).is_ok()
+    }
+
+    fn cut(&self, p: &Person) -> bool {
+        self.cut.binary_search(&p.player.id).is_ok()
+    }
 }
 
 /// Each man on program `j`'s roster the class plan counts as taking a place
@@ -3067,13 +3095,13 @@ pub(crate) fn class_chances(w: &World, j: usize) -> Vec<(u32, f64)> {
     if !prog.plays(sign_year) {
         return Vec::new();
     }
-    let told = super::folk::roster_call::told_ids(w);
+    let sent = Sent::read(w, sign_year);
     let whole_roster = super::ncaa::whole_roster_limit(prog, sign_year);
     prog.roster
         .iter()
         .filter_map(|&i| {
             let p = &w.people[i];
-            let (next, _) = expected(p, prog, sign_year, w.draft_bars, read, &told)?;
+            let (next, _) = expected(p, prog, sign_year, w.draft_bars, read, &sent)?;
             takes_a_place(p, whole_roster, sign_year).then_some((p.player.id, 1.0 - next))
         })
         .collect()
@@ -3088,7 +3116,7 @@ fn class_plan(
     seed: u64,
     bars: Option<(f64, f64)>,
     read: RosterRead,
-    told: &[u32],
+    sent: &Sent,
 ) -> ClassPlan {
     // A school without a team that fall signs no one and takes no walk-ons.
     if !prog.plays(sign_year) {
@@ -3113,13 +3141,13 @@ fn class_plan(
     let mut out = [0.0; POSITION_COUNT];
     for &i in &prog.roster {
         let p = &people[i];
-        let Some((next, two)) = expected(p, prog, sign_year, bars, read, told) else { continue };
+        let Some((next, two)) = expected(p, prog, sign_year, bars, read, sent) else { continue };
         let (k, wo) = (p.player.position.index(), p.walk_on as usize);
         now[k][wo] += 1.0 - next;
         stay[k][wo] += 1.0 - two;
         if window {
             men[k].push((p.player.overall(), 1.0 - next));
-            let t = transfer_out(p, read.portal_ahead(), told.binary_search(&p.player.id).is_ok());
+            let t = transfer_out(p, read.portal_ahead(), sent.told(p));
             out[k] += t.min(next);
         }
         if takes_a_place(p, whole_roster, sign_year) {
@@ -5929,7 +5957,7 @@ fn underclass_camps(w: &mut World, members: &[usize], seed: u64, short: f64) {
 /// periods (people indices) and its class plan.
 struct StagePlans {
     read: RosterRead,
-    told: Vec<u32>,
+    sent: Sent,
     signed_by: Vec<Vec<usize>>,
     plans: Vec<ClassPlan>,
 }
@@ -5941,7 +5969,7 @@ struct StagePlans {
 /// board shows the morning of a signing day are the places the day fills.
 fn stage_plans(w: &World, sign_year: i32) -> StagePlans {
     let read = RosterRead::today(w, sign_year);
-    let told = super::folk::roster_call::told_ids(w);
+    let sent = Sent::read(w, sign_year);
     let mut signed_by: Vec<Vec<usize>> = vec![Vec::new(); w.programs.len()];
     // Found on all cores, then listed in person order (world speed lane).
     let signees: Vec<(usize, usize)> = w
@@ -5959,9 +5987,9 @@ fn stage_plans(w: &World, sign_year: i32) -> StagePlans {
         .programs
         .par_iter()
         .zip(signed_by.par_iter())
-        .map(|(prog, signed)| class_plan(prog, &w.people, signed, sign_year, seed, bars, read, &told))
+        .map(|(prog, signed)| class_plan(prog, &w.people, signed, sign_year, seed, bars, read, &sent))
         .collect();
-    StagePlans { read, told, signed_by, plans }
+    StagePlans { read, sent, signed_by, plans }
 }
 
 /// A stage's places and the board's on its morning, for every FBS program
@@ -6500,7 +6528,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
     let own_mins = w.scouting.own.minimums.clone();
     // Each staff's class plan per position (fix list 1.1, 1.2, 1.6), on
     // the board's read of the roster (J15).
-    let StagePlans { read, told, signed_by, mut plans } = stage_plans(w, sign_year);
+    let StagePlans { read, sent, signed_by, mut plans } = stage_plans(w, sign_year);
     #[cfg(test)]
     record_stage_places(w, sign_year, &plans);
     // A board per position (fix list 1.1): each staff ranks the recruits it
@@ -7084,7 +7112,7 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
         .zip(signed_by.par_iter())
         .zip(plans.par_iter())
         .map(|((prog, signed), plan)| {
-            PaidLine::read(prog, &w.people, signed, sign_year, bars, read, plan, 0, &told, &share)
+            PaidLine::read(prog, &w.people, signed, sign_year, bars, read, plan, 0, &sent, &share)
         })
         .collect();
     // What his place in the set pays: None outside it, else the floor of
@@ -8679,7 +8707,10 @@ enum Why {
     Steered,
     MoveUp,
     Dismissed,
+    /// A starter who goes for real money elsewhere (`elsewhere`).
     Money,
+    /// A starter who goes for a bigger stage (`elsewhere`).
+    Stage,
     SpringDepth,
     Graduate,
     /// His school dropped football: free to play at once anywhere (NCAA waiver).
@@ -8700,6 +8731,7 @@ impl Why {
             Why::MoveUp => "move up",
             Why::Dismissed => "dismissed",
             Why::Money => "money",
+            Why::Stage => "bigger stage",
             Why::SpringDepth => "spring depth chart",
             Why::Graduate => "graduate transfer",
             Why::ProgramDropped => "program dropped",
@@ -8715,7 +8747,9 @@ impl Why {
             Why::MoveUp => Gone::LevelUp,
             Why::Dismissed | Why::Cut | Why::Told => Gone::Sent,
             Why::ProgramDropped => Gone::Dropped,
-            Why::PlayingTime | Why::CoachingChange | Why::Steered | Why::Money | Why::SpringDepth => Gone::Chose,
+            Why::PlayingTime | Why::CoachingChange | Why::Steered | Why::Money | Why::Stage | Why::SpringDepth => {
+                Gone::Chose
+            }
         }
     }
     fn phrase(self) -> &'static str {
@@ -8726,6 +8760,7 @@ impl Why {
             Why::MoveUp => "after standing out a level below",
             Why::Dismissed => "after his dismissal",
             Why::Money => "for a bigger NIL deal",
+            Why::Stage => "for a bigger stage",
             Why::SpringDepth => "after losing the spring depth chart battle",
             Why::Graduate => "as a graduate transfer",
             Why::ProgramDropped => "after his school dropped football",
@@ -8742,6 +8777,7 @@ impl Why {
             Why::Steered => "He wants to choose for himself",
             Why::MoveUp => "He wants to play a level up",
             Why::Money => "A bigger NIL deal",
+            Why::Stage => "He wants a bigger stage",
             Why::Graduate => "He wants his last year somewhere else",
             Why::Dismissed | Why::Cut | Why::ProgramDropped | Why::Told => "His own reasons",
         }
@@ -8753,6 +8789,7 @@ impl Why {
             "move up" => Why::MoveUp,
             "dismissed" => Why::Dismissed,
             "money" => Why::Money,
+            "bigger stage" => Why::Stage,
             "spring depth chart" => Why::SpringDepth,
             "graduate transfer" => Why::Graduate,
             "program dropped" => Why::ProgramDropped,
@@ -8761,6 +8798,13 @@ impl Why {
             _ => Why::PlayingTime,
         }
     }
+}
+
+/// Why a starter goes when what waits elsewhere is most of his lean
+/// (`elsewhere::draws`).
+fn drawn(p: &Person) -> Option<Why> {
+    let draw = super::elsewhere::draws(p)?;
+    Some(if draw == super::elsewhere::MORE_MONEY { Why::Money } else { Why::Stage })
 }
 
 /// The market a window opens: every program's room without this window's
@@ -8924,6 +8968,9 @@ pub(crate) fn intent_reason(w: &World, id: u32) -> Option<&'static str> {
         Why::Steered => "choice",
         Why::MoveUp => "up",
         Why::Money => "money",
+        // Outside the power conferences a bigger stage is a step up.
+        Why::Stage if w.programs[t.program].power_conference(w.year) => "stage",
+        Why::Stage => "up",
         Why::Graduate => "grad",
         Why::Dismissed | Why::Cut | Why::ProgramDropped | Why::Told => "other",
     })
@@ -9200,6 +9247,61 @@ fn enter_portal(
     )
 }
 
+/// Whether a man cut from program `j` today can enter the portal today:
+/// the season's transfer window is open and its opening day has run, or his
+/// team's postseason run ended inside the last five days (the same five
+/// days a playoff team's other entrants get, `release_held`).
+pub(crate) fn window_open(w: &World, j: usize) -> bool {
+    use super::clock::PortalWindow;
+    let Some(market) = w.portal_market.as_ref() else { return false };
+    let label = market.label;
+    let windows = super::clock::portal_windows(label, w.changes.rules(label).transfer);
+    if windows.iter().any(|&(open, close, _)| open <= w.today && w.today <= close) {
+        return true;
+    }
+    let Some(open) = windows.iter().find(|x| x.2 == PortalWindow::Winter).map(|x| x.0) else { return false };
+    let Some(cs) = w.college.as_ref().filter(|cs| cs.year == label) else { return false };
+    cs.games
+        .iter()
+        .filter(|g| g.involves(j) && g.played.is_some() && g.kind != super::schedule::GameKind::Regular)
+        .map(|g| g.date)
+        .max()
+        .is_some_and(|last| last >= open && w.today <= last.add(5))
+}
+
+/// A man you cut while the window is open enters the portal the same day
+/// (`window_open`). A window reads its entrants on its first morning, so
+/// before this a man cut on its second day waited for the next one: under
+/// the single January window, a whole year out of football. True when he
+/// entered.
+pub(crate) fn cut_enters(w: &mut World, i: usize) -> bool {
+    let p = &w.people[i];
+    let Some(c) = p.college.filter(|_| p.stage == Stage::College && p.cut_here().is_some()) else { return false };
+    if p.cal.portal.is_some() || !window_open(w, c) {
+        return false;
+    }
+    let Some(market) = w.portal_market.as_ref() else { return false };
+    let div = w.programs[c].division;
+    if super::college::no_season_left(p, div, market.label) {
+        return false;
+    }
+    // His days to decide, as the opening day draws them (`portal_open`).
+    let perf = p.last_performance.get().unwrap_or(p.player.overall());
+    let bar = market.medians[div as usize][p.player.position.index()];
+    let q = clamp((perf - bar) / 10.0 + 0.4 + 0.1 * p.stars as f64, 0.0, 1.0);
+    let seed = w.options.seed as u64 ^ ((market.label as u64) << 24) ^ 0xA5;
+    let decide_in = 3 + (22.0 * (1.0 - q) * key_uniform(seed ^ 0xD7, p.player.id as u64)).round() as i32;
+    let today = w.today;
+    if let Some(e) = enter_portal(w, i, c, today, today.add(decide_in), Why::Cut, None) {
+        w.calendar.post(e);
+    }
+    w.log.portal_entries += 1;
+    w.log.portal_by_division[div as usize] += 1;
+    bump_day(&mut w.log.portal_by_day, today);
+    w.portal_pending.push(i);
+    true
+}
+
 /// Adds one to a day's count (part B 20).
 fn bump_day(days: &mut Vec<(Date, u32)>, date: Date) {
     match days.iter_mut().find(|x| x.0 == date) {
@@ -9397,7 +9499,7 @@ pub(crate) fn landing_read(w: &World, label: i32) -> [Option<f64>; DIVISION_COUN
 /// (0.18) becomes the old 45% (proposed, not confirmed).
 pub(crate) const STEERED_PUSH: f64 = 2.5;
 pub(crate) const STEERED_LEAN: &str = "at a school his family chose for him";
-const STEERED_STAYS: &str = "decided to stay at the school chosen for him";
+pub(crate) const STEERED_STAYS: &str = "decided to stay at the school chosen for him";
 
 /// How close a player must be to a head coach to follow him to his new
 /// college head job: about a player he recruited with a season under him,
@@ -9821,7 +9923,10 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
             }
             continue;
         }
-        let k = flow[c];
+        // The told men's places come out of the lean draws, never out of what
+        // waits for a starter elsewhere (`elsewhere`).
+        let k =
+            if p.cal.lean > 0.0 { 1.0 - (1.0 - flow[c]) * super::elsewhere::without(p) / p.cal.lean } else { flow[c] };
         let (go, bar) = match late {
             Some(open) => {
                 let stayed = (lean_on(p, open) * era).min(1.0);
@@ -9841,6 +9946,8 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
                 i,
                 if steered {
                     Why::Steered
+                } else if let Some(why) = drawn(p) {
+                    why
                 } else if changed {
                     Why::CoachingChange
                 } else {
@@ -9852,15 +9959,6 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
         }
         if steered {
             steered_stays.push(i);
-        }
-        // A greedy starter at a poor program can be bought away.
-        if p.last_role == Some(PlayingTime::Starter)
-            && super::ncaa::nil_era(label)
-            && w.programs[c].collective.budget < 1.0e6
-            && div == Division::FBS
-            && u < 0.06 * p.family.own_wants.money * 4.0
-        {
-            entrants.push((i, Why::Money));
         }
     }
     w.log.moved_up_far += moved_up_far;
@@ -9889,7 +9987,7 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
             }
             let u = key_uniform(seed ^ 0x7EA, p.player.id as u64);
             if u < p.cal.lean * era * 1.15 {
-                entrants.push((i, Why::PlayingTime));
+                entrants.push((i, drawn(p).unwrap_or(Why::PlayingTime)));
                 bars.insert(i, u / (era * 1.15));
                 w.people[i].cal.lean_events.push((today, "a high school teammate left", 1.15));
             }
@@ -10527,12 +10625,15 @@ struct TransferMoney {
 
 impl TransferMoney {
     fn of(w: &World, mk: &PortalMarket, i: usize) -> TransferMoney {
-        let p = &w.people[i];
+        TransferMoney::at(w, &w.people[i], transfer_money(w, mk, i), portal_left(w, mk, i))
+    }
+
+    fn at(w: &World, p: &Person, more: f64, left: u32) -> TransferMoney {
         let crisis = p.bg.story.iter().rev().take(1).any(|s| s.contains("death") || s.contains("lost a job"));
         TransferMoney {
-            more: transfer_money(w, mk, i),
+            more,
             weight: money_weights(p, &p.family.own_wants, crisis).0,
-            left: portal_left(w, mk, i),
+            left,
             life: lifetime_money(p, w.year),
         }
     }
@@ -10560,6 +10661,34 @@ impl TransferMoney {
             r.1 += top_money(weight, r.2, field.other(r.0));
         }
     }
+}
+
+/// What a starter weighs money by before he enters (`elsewhere`), with the
+/// portal's own numbers: a transfer's money weight ([`transfer_more`]) and
+/// the clear top offer ([`top_money`]).
+pub(crate) struct Purse(TransferMoney);
+
+impl Purse {
+    /// `left`: the seasons he has after this one; `over`: his play over the
+    /// FBS starters at his spot.
+    pub(crate) fn new(w: &World, i: usize, left: u32, over: Option<f64>) -> Purse {
+        let p = &w.people[i];
+        let more = if before_f3() { 1.0 } else { transfer_more(left, over, true) };
+        Purse(TransferMoney::at(w, p, more, left))
+    }
+
+    /// What `there` is worth to him over `here`, a year's money each.
+    pub(crate) fn over(&self, there: f64, here: f64) -> f64 {
+        let t = &self.0;
+        let feel = |x: f64| t.more * t.weight * 1.5 * feel_against(t.life, x);
+        feel(there) - feel(here) + top_money(t.top_weight(), there, here)
+    }
+}
+
+/// What program `j` is worth to player `p` with the money aside, on his own
+/// wants ([`utility`]).
+pub(crate) fn place_appeal(w: &World, fits: &[f64; 11], p: &Person, j: usize) -> f64 {
+    utility_fit(fits, &w.high_schools, p, &p.family.own_wants, &w.programs[j], w.year, 0.0, 0.6, 1.0)
 }
 
 /// [`TRANSFER_MONEY`] for one entrant: his seasons left, his play read
@@ -12361,7 +12490,7 @@ fn nil_pool(
 /// the third party's part: (school, collective, the bid itself). A
 /// starting quarterback who played well draws seven figures at a big
 /// program; a backup lineman a few thousand.
-fn portal_nil(
+pub(crate) fn portal_nil(
     w: &World,
     j: usize,
     p: &Person,
@@ -12690,7 +12819,7 @@ impl PaidLine {
         read: RosterRead,
         plan: &ClassPlan,
         deals: usize,
-        told: &[u32],
+        sent: &Sent,
         share: &super::nil_bid::ShareBars,
     ) -> PaidLine {
         let gate = super::ncaa::two_pots(Date::ymd(sign_year, 7, 1));
@@ -12706,10 +12835,10 @@ impl PaidLine {
         let mut july = 0.0;
         for &i in &prog.roster {
             let p = &people[i];
-            if p.stage != Stage::College || p.cal.portal.is_some() || signed_ahead(p).is_some() {
+            if p.stage != Stage::College || p.cal.portal.is_some() || signed_ahead(p).is_some() || sent.cut(p) {
                 continue;
             }
-            let back = 1.0 - gone(p, prog, sign_year, bars, read, told.binary_search(&p.player.id).is_ok()).0;
+            let back = 1.0 - gone(p, prog, sign_year, bars, read, sent.told(p)).0;
             july += back;
             if !p.walk_on && back > 0.0 {
                 men.push(man(p, back));
@@ -12813,15 +12942,15 @@ impl PaidLine {
 pub(crate) fn paid_lines(w: &World) -> Vec<PaidLine> {
     let sign_year = next_class(w);
     let read = RosterRead::today(w, sign_year);
-    let told = super::folk::roster_call::told_ids(w);
+    let sent = Sent::read(w, sign_year);
     let share = super::nil_bid::share_bars(w);
     w.programs
         .par_iter()
         .enumerate()
         .map(|(j, prog)| {
-            let plan = class_plan(prog, &w.people, &[], sign_year, w.options.seed as u64, w.draft_bars, read, &told);
+            let plan = class_plan(prog, &w.people, &[], sign_year, w.options.seed as u64, w.draft_bars, read, &sent);
             let deals = w.nil_book.signed_paid.get(j).copied().unwrap_or(0) as usize;
-            PaidLine::read(prog, &w.people, &[], sign_year, w.draft_bars, read, &plan, deals, &told, &share)
+            PaidLine::read(prog, &w.people, &[], sign_year, w.draft_bars, read, &plan, deals, &sent, &share)
         })
         .collect()
 }
@@ -12857,11 +12986,11 @@ fn pays_fresh(w: &World, j: usize, i: usize) -> Option<f64> {
     }
     let prog = &w.programs[j];
     let read = RosterRead::today(w, sign_year);
-    let told = super::folk::roster_call::told_ids(w);
-    let plan = class_plan(prog, &w.people, &[], sign_year, w.options.seed as u64, w.draft_bars, read, &told);
+    let sent = Sent::read(w, sign_year);
+    let plan = class_plan(prog, &w.people, &[], sign_year, w.options.seed as u64, w.draft_bars, read, &sent);
     let deals = w.nil_book.signed_paid.get(j).copied().unwrap_or(0) as usize;
     let share = super::nil_bid::share_bars(w);
-    let line = PaidLine::read(prog, &w.people, &[], sign_year, w.draft_bars, read, &plan, deals, &told, &share);
+    let line = PaidLine::read(prog, &w.people, &[], sign_year, w.draft_bars, read, &plan, deals, &sent, &share);
     let p = &w.people[i];
     line.pays(line.standing(p, &share), p.player.overall(), p.player.position)
 }
@@ -12896,7 +13025,7 @@ pub(crate) struct PaidMemo {
 struct PaidReads {
     sign_year: i32,
     read: RosterRead,
-    told: Vec<u32>,
+    sent: Sent,
     /// The share bars, when the book holds none yet (`nil_bid::share_bars`).
     bars: std::sync::OnceLock<super::nil_bid::ShareBars>,
     kept: Box<[Kept]>,
@@ -12928,7 +13057,7 @@ impl<'a> PaidScope<'a> {
                 let r = std::sync::Arc::new(PaidReads {
                     sign_year,
                     read: RosterRead::today(w, sign_year),
-                    told: super::folk::roster_call::told_ids(w),
+                    sent: Sent::read(w, sign_year),
                     bars: std::sync::OnceLock::new(),
                     kept: (0..w.programs.len()).map(|_| Kept::default()).collect(),
                 });
@@ -12962,9 +13091,9 @@ impl<'a> PaidScope<'a> {
             let (w, r) = (self.w, &*self.reads);
             let prog = &w.programs[j];
             let plan =
-                class_plan(prog, &w.people, &[], r.sign_year, w.options.seed as u64, w.draft_bars, r.read, &r.told);
+                class_plan(prog, &w.people, &[], r.sign_year, w.options.seed as u64, w.draft_bars, r.read, &r.sent);
             let deals = w.nil_book.signed_paid.get(j).copied().unwrap_or(0) as usize;
-            PaidLine::read(prog, &w.people, &[], r.sign_year, w.draft_bars, r.read, &plan, deals, &r.told, self.share())
+            PaidLine::read(prog, &w.people, &[], r.sign_year, w.draft_bars, r.read, &plan, deals, &r.sent, self.share())
         })
     }
 
@@ -13647,8 +13776,8 @@ pub(crate) fn class_outlook(w: &World, j: usize) -> ClassOutlook {
         .filter(|(_, p)| signed_ahead(p).is_some_and(|s| s.program == j))
         .map(|(i, _)| i)
         .collect();
-    let told = super::folk::roster_call::told_ids(w);
-    let plan = class_plan(prog, &w.people, &signed, sign_year, w.options.seed as u64, w.draft_bars, read, &told);
+    let sent = Sent::read(w, sign_year);
+    let plan = class_plan(prog, &w.people, &signed, sign_year, w.options.seed as u64, w.draft_bars, read, &sent);
     let (limit, signees) = super::ncaa::roster_limits(prog, sign_year);
     ClassOutlook {
         sign_year,
@@ -13662,6 +13791,14 @@ pub(crate) fn class_outlook(w: &World, j: usize) -> ClassOutlook {
         signed_places: plan.signed_places,
         held: plan.held,
         cap_left: plan.cap_left,
+        planned: prog
+            .roster
+            .iter()
+            .map(|&i| &w.people[i])
+            .filter(|p| {
+                sent.cut(p) && super::counts::returns_to_a_place(p, j, prog.division, plan.whole_roster, sign_year)
+            })
+            .count(),
     }
 }
 
@@ -13828,7 +13965,16 @@ mod tests {
         w.today = Date::ymd(year + 1, 1, 1);
         let read = RosterRead::today(&w, sign);
         let plan = |w: &World, read: RosterRead| {
-            class_plan(&w.programs[mine], &w.people, &[], sign, w.options.seed as u64, w.draft_bars, read, &[])
+            class_plan(
+                &w.programs[mine],
+                &w.people,
+                &[],
+                sign,
+                w.options.seed as u64,
+                w.draft_bars,
+                read,
+                &Sent::default(),
+            )
         };
         let p = plan(&w, read);
         let k = Position::WR.index();

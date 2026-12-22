@@ -39,9 +39,10 @@ use crate::calendar::Date;
 use crate::player::Trait;
 use crate::positions::{POSITION_COUNT, Position, overall_for};
 use crate::world::data::Division;
+use crate::world::front_office::planned;
 use crate::world::norms::{self, Pool, Rated};
 use crate::world::season::{key_normal, key_uniform};
-use crate::world::{Stage, World, growth};
+use crate::world::{Stage, World, elsewhere, growth};
 
 /// The most patient coach keeps a man projected up to this far under the
 /// level's mark (Cain "sure", 2026-11-21; proposed, not confirmed).
@@ -722,6 +723,15 @@ pub fn seat_calls(w: &World) -> Vec<Call> {
     calls(w, team, &table, &|i, c| your_read(w, i, c).map(|r| r.0))
 }
 
+/// Your staff's calls as it brings them to a meeting: the men whose cuts
+/// you planned are left out, since your staff knows
+/// (`front_office::planned`, question 10).
+pub(crate) fn meeting_calls(w: &World) -> Vec<Call> {
+    let mut v = seat_calls(w);
+    v.retain(|c| !planned::is_on(w, planned::Who::Player(c.id)));
+    v
+}
+
 /// An NFL club's calls on its roster today, as its front office hears
 /// them (spec 5: "they read the coaches' moves as input"): your staff's
 /// calls at your club, the AI staff's own reads at every other.
@@ -1030,7 +1040,7 @@ pub(crate) fn list_doc(w: &World, team: Team, calls: &[Call]) -> Doc {
 /// The meeting opens: the list and the picks.
 pub(crate) fn open(w: &mut World, s: &mut Scene, team: Team) {
     let occ = Occasion::of(s.a);
-    let calls = seat_calls(w);
+    let calls = meeting_calls(w);
     let on = calls.iter().filter(|c| c.mv == Move::MoveOn).count();
     let over = calls.iter().filter(|c| c.mv == Move::Over).count();
     s.who.push(Who::Group("Your coordinators and position coaches".into()));
@@ -1085,7 +1095,7 @@ fn count_men(n: usize) -> String {
 pub(crate) fn answer(w: &mut World, s: &mut Scene, _team: Team, code: u32) {
     match code {
         42 => {
-            let calls = seat_calls(w);
+            let calls = meeting_calls(w);
             let today = w.today;
             let mut n = 0;
             for c in calls.iter().filter(|c| c.mv == Move::MoveOn) {
@@ -1143,7 +1153,16 @@ fn trim_order(w: &World, j: usize, calls: &[Call]) -> Vec<usize> {
 fn seat_trim(w: &mut World) -> usize {
     let Some(Team::College(j)) = Team::seat(w) else { return 0 };
     let n = over_limit(w, j);
-    let order = trim_order(w, j, &seat_calls(w));
+    // The men whose cuts you planned go first: you've made that call.
+    let whole = crate::world::ncaa::whole_roster_limit(&w.programs[j], w.year);
+    let mut order: Vec<usize> = w.programs[j]
+        .roster
+        .iter()
+        .copied()
+        .filter(|&i| planned::is_on(w, planned::Who::Player(w.people[i].player.id)))
+        .filter(|&i| crate::world::recruiting::takes_a_place(&w.people[i], whole, w.year))
+        .collect();
+    order.extend(trim_order(w, j, &meeting_calls(w)));
     let mut done = 0;
     for i in order.into_iter().take(n) {
         let id = w.people[i].player.id;
@@ -1243,7 +1262,7 @@ pub(crate) fn within_flow(w: &World, cands: &[(usize, f64)], era: f64, eligible:
         let p = &w.people[i];
         let Some(c) = p.college.filter(|_| p.stage == Stage::College) else { continue };
         if eligible(i) {
-            flow[c] += (p.cal.lean * era).clamp(0.0, 1.0);
+            flow[c] += (elsewhere::without(p) * era).clamp(0.0, 1.0);
         }
     }
     let mut by: Vec<Vec<(usize, f64)>> = vec![Vec::new(); pn];
@@ -1304,7 +1323,8 @@ pub(crate) fn over_at(w: &World, j: usize, k: usize) -> usize {
 /// Each program's factor on the window's lean draws, so its expected
 /// entrants stay what they were: a told man's place in the flow replaces
 /// draws, never adds to them (spec 5: "part of the real flow ... not added
-/// on top"). `eligible` says who reaches the lean draw.
+/// on top"). `eligible` says who reaches the lean draw. A starter drawn
+/// elsewhere (`elsewhere`) is no part of that flow.
 pub(crate) fn flow_factors(w: &World, told: &HashSet<usize>, era: f64, eligible: &dyn Fn(usize) -> bool) -> Vec<f64> {
     let pn = w.programs.len();
     let mut rest = vec![0.0f64; pn];
@@ -1315,7 +1335,7 @@ pub(crate) fn flow_factors(w: &World, told: &HashSet<usize>, era: f64, eligible:
         if !eligible(i) {
             continue;
         }
-        let prob = (p.cal.lean * era).clamp(0.0, 1.0);
+        let prob = (elsewhere::without(p) * era).clamp(0.0, 1.0);
         if told.contains(&i) {
             extra[c] += TOLD_GO - prob;
         } else {
