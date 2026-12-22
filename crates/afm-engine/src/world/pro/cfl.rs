@@ -25,7 +25,7 @@
 //! kickers and punters. Sizes, shares and weights here are Claude's,
 //! proposed, not confirmed.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use super::Status;
 use super::other::{self, CFL, Pick, U_SPORTS};
@@ -904,7 +904,8 @@ fn bureau(w: &mut World, d: Date, draft: i32, edition: u8) {
 
 fn bureau_order(w: &World, class: &[usize]) -> Vec<u32> {
     let ctx = scouts::Ctx::new(w, class);
-    let cl = clubs(w, w.year + 1).into_iter().chain(clubs(w, w.year)).collect::<HashSet<_>>();
+    // In the clubs' order, so their grades add up the same on every run.
+    let cl = clubs(w, w.year + 1).into_iter().chain(clubs(w, w.year)).collect::<BTreeSet<_>>();
     let boards: Vec<HashMap<usize, f64>> = cl.iter().map(|&fr| board(w, fr, class, &ctx)).collect();
     let mut v: Vec<(f64, u32)> = class
         .iter()

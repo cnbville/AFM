@@ -272,7 +272,7 @@ pub(crate) fn kid_weight(w: &World, prog: usize, i: usize) -> f64 {
 }
 
 /// Every board recruit's weight on the road, read once for a plan or a day.
-pub(crate) fn weights(w: &World, prog: usize, by_school: &std::collections::HashMap<usize, Vec<usize>>) -> Weights {
+pub(crate) fn weights(w: &World, prog: usize, by_school: &std::collections::BTreeMap<usize, Vec<usize>>) -> Weights {
     by_school.values().flatten().map(|&i| (i, kid_weight(w, prog, i))).collect()
 }
 
@@ -290,8 +290,8 @@ pub fn recruiting_year(d: Date) -> Date {
 }
 
 /// The board's high school recruits by school, for the day.
-pub(crate) fn board_by_school(w: &World, board: &[usize]) -> std::collections::HashMap<usize, Vec<usize>> {
-    let mut m: std::collections::HashMap<usize, Vec<usize>> = std::collections::HashMap::new();
+pub(crate) fn board_by_school(w: &World, board: &[usize]) -> std::collections::BTreeMap<usize, Vec<usize>> {
+    let mut m: std::collections::BTreeMap<usize, Vec<usize>> = std::collections::BTreeMap::new();
     for &i in board {
         let q = &w.people[i];
         if matches!(q.stage, Stage::HighSchool | Stage::PrepSchool) && q.hs < w.high_schools.len() {
@@ -470,7 +470,7 @@ fn pick_schools(
     n: usize,
     focus: &[u32],
     by_area: &[Vec<usize>],
-    by_school: &std::collections::HashMap<usize, Vec<usize>>,
+    by_school: &std::collections::BTreeMap<usize, Vec<usize>>,
     wt: &Weights,
     talent: &[f32],
     since: Date,

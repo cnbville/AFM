@@ -759,11 +759,13 @@ fn spot_rates(w: &World, team: Team, season: i32, pos: Position) -> Vec<(u32, f6
     let unit = if Group::of(pos).offense() { 0 } else { 1 };
     let Some((_, rows)) = peers(w, team, season) else { return Vec::new() };
     let ids: Vec<u32> = rows.iter().flat_map(|r| r.regulars(unit)).collect();
-    rows_of(w, level, season, &ids)
+    let mut rates: Vec<(u32, f64)> = rows_of(w, level, season, &ids)
         .into_values()
         .filter(|s| s.pos == Some(pos))
         .filter_map(|s| key_rate(&s.depth, pos).map(|r| (s.id, r.0)))
-        .collect()
+        .collect();
+    rates.sort_unstable_by_key(|x| x.0);
+    rates
 }
 
 /// A starter's telling number and its place among his spot's starters
