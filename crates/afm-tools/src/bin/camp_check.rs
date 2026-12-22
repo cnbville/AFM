@@ -6,7 +6,7 @@
 //! money, beside real camps: Clemson, 3 June 2025, over 500 from 32
 //! states; Buffalo, 6 June 2026, 559 from 18 states and Canada; Penn State,
 //! June camps of about 300 to 350; Florida A&M, June 2026, nearly 400 from
-//! Florida and its neighbours.
+//! Florida and its neighbours (read in search results).
 //! Usage: camp_check <world file | new [scale] [history_years] [seed] [out]> [program ...]
 //! (`new` defaults: 0.05, 3, 709; stand-in games, played on to the second
 //! Saturday of June and written to `out`)
