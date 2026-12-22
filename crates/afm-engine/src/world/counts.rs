@@ -33,6 +33,7 @@ use std::collections::HashSet;
 use super::folk::Team;
 use super::folk::persona::talk::standing::{Road, road};
 use super::front_office::college::ClassOutlook;
+use super::front_office::planned;
 use super::scan::Row;
 use super::{Person, Stage, World, ncaa};
 use crate::positions::{POSITION_COUNT, Position};
@@ -369,6 +370,10 @@ pub struct Places {
     /// Of `used`, the recruits committed and not yet signed whose places a
     /// staff holds (`commit_place`). Only next fall (`PlacesFor::NextFall`).
     pub committed: usize,
+    /// The men who take a place whose cut you planned
+    /// (`front_office::planned`): counted in `used` until it lands on the
+    /// roster today, already left out of next fall's.
+    pub planned: usize,
     /// The limit: the House era's roster limit, else the scholarship limit.
     pub limit: usize,
     /// The House era's whole-roster limit, where every body counts; else a
@@ -385,6 +390,21 @@ impl Places {
     /// Men over the limit.
     pub fn over(&self) -> usize {
         self.used.saturating_sub(self.limit)
+    }
+
+    /// The roster today once your planned cuts land: "96 after 3 planned
+    /// cuts, 9 open". None without a plan, and for next fall, whose count
+    /// leaves them out already (`words`).
+    pub fn after_planned(&self) -> Option<String> {
+        if self.planned == 0 || self.of == PlacesFor::NextFall {
+            return None;
+        }
+        let used = self.used - self.planned;
+        let open = match self.limit.checked_sub(used) {
+            Some(n) => format!("{n} open"),
+            None => format!("{} over", used - self.limit),
+        };
+        Some(format!("{used} after {}, {open}", planned_words(self.planned)))
     }
 
     /// What `used` counts, the season named.
@@ -405,8 +425,17 @@ impl Places {
             1 => ", 1 by a commitment not yet signed".to_string(),
             n => format!(", {n} by commitments not yet signed"),
         };
-        format!("{} of {} {}{held}", self.used, self.limit, self.label())
+        let out = match (self.of, self.planned) {
+            (PlacesFor::NextFall, n) if n > 0 => format!(", after {}", planned_words(n)),
+            _ => String::new(),
+        };
+        format!("{} of {} {}{held}{out}", self.used, self.limit, self.label())
     }
+}
+
+/// "1 planned cut", "3 planned cuts".
+pub fn planned_words(n: usize) -> String {
+    if n == 1 { "1 planned cut".into() } else { format!("{n} planned cuts") }
 }
 
 /// The places program `j`'s roster takes under its limit in `season`: the
@@ -416,14 +445,17 @@ impl Places {
 pub fn places_used(w: &World, j: usize, season: i32) -> Places {
     let prog = &w.programs[j];
     let whole = ncaa::whole_roster_limit(prog, season);
-    let (mut used, mut aid, mut men) = (0, 0, 0);
+    let (mut used, mut aid, mut men, mut planned) = (0, 0, 0, 0);
+    let cut = |p: &Person| planned::is_on(w, planned::Who::Player(p.player.id));
     for i in roster(w, Team::College(j)) {
         let p = &w.people[i];
         if p.stage != Stage::College || p.college != Some(j) {
             continue;
         }
         men += 1;
-        used += usize::from(takes_a_place(p, whole, season));
+        let takes = takes_a_place(p, whole, season);
+        used += usize::from(takes);
+        planned += usize::from(takes && cut(p));
         aid += usize::from(!p.walk_on);
     }
     Places {
@@ -433,6 +465,7 @@ pub fn places_used(w: &World, j: usize, season: i32) -> Places {
         aid,
         men,
         committed: 0,
+        planned,
         limit: ncaa::roster_limits(prog, season).0,
         whole,
     }
@@ -449,8 +482,13 @@ pub fn places_used(w: &World, j: usize, season: i32) -> Places {
 pub fn places_next(w: &World, j: usize, season: i32) -> Places {
     let prog = &w.programs[j];
     let whole = ncaa::whole_roster_limit(prog, season);
-    let back =
-        prog.roster.iter().filter(|&&i| returns_to_a_place(&w.people[i], j, prog.division, whole, season)).count();
+    let cut = planned::leaving_before(w, season);
+    let (planned, back): (Vec<usize>, Vec<usize>) = prog
+        .roster
+        .iter()
+        .copied()
+        .filter(|&i| returns_to_a_place(&w.people[i], j, prog.division, whole, season))
+        .partition(|&i| cut.binary_search(&w.people[i].player.id).is_ok());
     // The men who signed there (`kept_signees`), each asked again, not
     // everyone (speed lane SP4's leftover: 1.8 GB a cap board visit).
     let signed = w.kept_signees(j).into_iter().filter(|&i| signee_place(w, &w.people[i], season) == Some(j)).count();
@@ -465,8 +503,9 @@ pub fn places_next(w: &World, j: usize, season: i32) -> Places {
     Places {
         season,
         of: PlacesFor::NextFall,
-        used: back + signed + committed,
+        used: back.len() + signed + committed,
         committed,
+        planned: planned.len(),
         aid: 0,
         men: 0,
         limit: ncaa::roster_limits(prog, season).0,
@@ -755,6 +794,8 @@ pub struct PlacesLeft {
     pub open: usize,
     /// Open places at each position (index).
     pub at: [usize; POSITION_COUNT],
+    /// The men the count leaves out because you planned their cuts.
+    pub planned: usize,
 }
 
 impl PlacesLeft {
@@ -763,7 +804,10 @@ impl PlacesLeft {
     }
 
     pub fn words(&self) -> String {
-        format!("{} {}", self.open, self.label())
+        match self.planned {
+            0 => format!("{} {}", self.open, self.label()),
+            n => format!("{} {}, after {}", self.open, self.label(), planned_words(n)),
+        }
     }
 }
 
@@ -780,5 +824,5 @@ pub fn left_of(o: &ClassOutlook, c: &Class) -> PlacesLeft {
     for (k, n) in at.iter_mut().enumerate() {
         *n = o.need[k].saturating_sub(c.aid[k][0]);
     }
-    PlacesLeft { year: o.sign_year, open: o.slots.saturating_sub(c.aid_committed()), at }
+    PlacesLeft { year: o.sign_year, open: o.slots.saturating_sub(c.aid_committed()), at, planned: o.planned }
 }
