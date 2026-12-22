@@ -318,6 +318,37 @@ FBS seasons from the third on, forced out by heat (world main / PB2 / real): no 
 - **The NFL** came out at 15.5% against main's 18.5% (124 against 148 forced out in 799 seasons; the first try, at a shift of 1.0, gave 21.2%). One small world, so the shift stays at 0.75 for the world measure.
 - **The FCS and the smaller colleges** fire less than before (10.3% against 15.3%, 4.5% against 7.7%), about in proportion to the FBS's own drop after the season (to two thirds), as sized.
 
+## PB5, coordinators on their own side (built 2026-12-22)
+
+A kept head coach judges each coordinator on his own side of the ball (`world/staff/side_read.rs`; how it works in `docs/reference/how-it-works/staff-and-coaches.md`, the staff review). The old review gave every coordinator past his first season a 42% chance after an ordinary season (`STAFF_TURN` 0.3 × 1.4 for a coordinator) and never under 17% after a good one, because it was sized (minor bug 263) to make all on-field turnover real by firings alone, before the offer bar freed the voluntary moves. Coordinators now leave that review; position coaches keep it.
+
+- **The side read.** When the regular season is booked, each team's offense and defense are read against their men: the side's production (expected points added a play on the engine, points a game on the stand-in) fitted on its starters' mean rating as they play and on the other side of the teams it played, one fit a division, side and kind of game, the residual in the fit's spread (`ProgramSeason::sides`). The NFL the same from its 32 clubs' points, only for a season played mostly on the engine (`NflTeamSeason::sides`).
+- **The cut.** His last two seasons in the seat (the last two thirds), seen through the head coach's eye (his evaluation), on a logistic: about 3% at his men's level, 1.6% a spread over, 12% a spread under, 35% two under; the head coach's own heat on the program's bar falls on the weaker side, more when his seat is hot in public; a holdover he found there goes more readily, a man of his tree and a loyal head coach's less. No flat chance.
+- **The NFL** reads its coordinators the same way on the club's bar, in place of the old (0.42 − the win share) × 1.5.
+
+The picks, all proposed, not confirmed: the intercept −3.4 (`BASE`), 1.4 a spread under and 0.7 over (`UNDER`, `OVER`), the heat 1.5 on the weaker side's share 0.5 − 0.5 × the read (`HEAT`), the hot seat 0.4 (`HOT`), a holdover +0.4 and his tree −0.5 (`HOLDOVER`, `HIS_TREE`), loyalty −0.04 a point (`LOYALTY`), the eye's error 0.5 spreads at evaluation 10 (`EYE`), ten teams a fit, 200 snaps for expected points. The stats and the head coach's own read of his men are what he sees; the hidden ceiling is never read.
+
+### Measured on seed 727, scale 0.02, 30 years, stand-in games
+
+Main (362a02d) and the branch, each built with `bar_check world new 0.02 30 727`; both read with the branch's `bar_check`, whose new "Coordinators (lane PB5)" part reads every coordinator stint. The full outputs are in the project folder at `afm/program-bar/pb5/`.
+
+FBS coordinator jobs that ended, a share of the seats a season, 2016-2025:
+
+| Why | Main | PB5 | Real (estimate) |
+|---|---|---|---|
+| Let go by a kept head coach | 29.3% | 9.4% | about 10% |
+| Left for another job | 19.0% | 17.3% | about 15% |
+| Let go by the new staff | 11.3% | 11.8% | about 13% |
+| Fired during the season | 1.7% | 2.3% | |
+| Retired | 1.7% | 1.8% | 1-2% |
+| **All** | **63.1%** | **42.8%** | **about 40%** |
+
+- **The cut follows the side**: let go 43% of seasons whose side read under −1.5, 21% at −1.5 to −0.5, 6.8% near his men's level, 1.8% at 0.5 to 1.5 and none over 1.5. By the season's win share 21.7% at under 30% wins down to 1.2% at 80% or more (main 44% to 5.9%, and 35.6% at 60-69%: an 8-4 team lost a coordinator one season in three).
+- **Head coaches** are forced out as before (FBS 9.8% a season against 9.5%, real 9.4%); the FCS's fell from 12.0% to 10.9%.
+- **The NFL** on the stand-in has no side read, so only its heat reads: let go by a kept head coach 1.0% to 4.7% of seats, all changes 26.9% to 30.4%. Real changed 36 of 64 seats in the 2026 cycle with 10 new head coaches (CBS, Fox), so the world's NFL coordinator market is still slow; it reads its sides on an engine world, not measured here.
+
+What is left of PB5: position coaches judged on their own room (the room's growth against its age group and its play) and sized on their own.
+
 ## The stand-in's game luck, sized on real records (2026-12-21)
 
 PB1's read found the world's 10 and 11 win seasons rarer than real, so its top bars sat about a rung low. Traced:
@@ -342,7 +373,7 @@ Each in its own fresh thread, in this order:
 | PB2 | Built 2026-12-21. Goodwill, heat and the firing read at every level, the roster read both ways and progress in years 1-3; replaces the core of `college_review`, `nfl_firing` and `hs_review` |
 | PB3 | What you see and what it pays: the boss's preseason goals with their reason, the press and stories, donors and recruits reading the heat, rewards on the bar |
 | PB4 | In season: the hot seat reads the pace against the bar and the bank |
-| PB5 | Coordinators and position coaches judged on their own side (the offer bar lane it waited on merged 2026-12-10) |
+| PB5 | Coordinators and position coaches judged on their own side (the offer bar lane it waited on merged 2026-12-10). Coordinators built 2026-12-22; position coaches not built |
 
 Each lane measures with `bar_check` on a small world and runs the world measure only with Cain's yes on its cost.
 

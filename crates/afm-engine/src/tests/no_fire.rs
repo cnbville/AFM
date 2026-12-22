@@ -85,6 +85,7 @@ fn an_nfl_owner_would_fire_you_but_the_override_keeps_you() {
                 coach: Some(c),
                 round: 0,
                 division_title: false,
+                sides: None,
             });
             bar_of(&mut w.bars.nfl, t);
             assert_eq!(w.coaches[c].job.unwrap().employer, Employer::Nfl(t));

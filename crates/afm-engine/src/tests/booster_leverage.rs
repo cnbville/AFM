@@ -60,6 +60,7 @@ fn coached(w: &mut World, p: usize, you: usize, wins: u32, losses: u32) {
         share: None,
         vacated: 0,
         post: Default::default(),
+        sides: None,
     });
 }
 
