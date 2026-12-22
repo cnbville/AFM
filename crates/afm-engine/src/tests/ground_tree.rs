@@ -22,7 +22,7 @@ fn you(w: &World) -> usize {
 
 /// Your own memory with a man of your tree (an old player, or a man who
 /// learned under you), met long ago.
-fn tree_row(w: &mut World, who: Who, points: f32, player: bool) {
+pub(super) fn tree_row(w: &mut World, who: Who, points: f32, player: bool) {
     let d = w.today;
     let yh = Holder::Coach(you(w) as u32);
     let m = w.ground.entry(who, yh, || Memory::new(who, yh, 0.0, d));
@@ -39,7 +39,7 @@ fn tree_row(w: &mut World, who: Who, points: f32, player: bool) {
 
 /// A former player you coached at your program, a linebacker, who now
 /// coaches (`coach`) or trains kids.
-fn former(w: &mut World, id: u32, name: &str, coach: Option<u32>, life: Life) {
+pub(super) fn former(w: &mut World, id: u32, name: &str, coach: Option<u32>, life: Life) {
     let (you, prog, season) = (you(w), w.seat.and_then(|s| s.program).unwrap(), w.dates.season);
     let f = Former {
         id,
@@ -88,7 +88,7 @@ fn raw_classes(w: &mut World, kids: &[u32]) {
 
 /// Raw kids with a true reason to project (their fathers played in the
 /// league), none a kicker (a leg is found, not projected).
-fn raw_kids(w: &mut World, kids: &[u32]) {
+pub(super) fn raw_kids(w: &mut World, kids: &[u32]) {
     for &id in kids {
         let i = idx(w, id);
         w.people[i].family.bloodline = Bloodline::NflPlayer;
@@ -100,7 +100,7 @@ fn raw_kids(w: &mut World, kids: &[u32]) {
 }
 
 /// The school's head coach, his school moved to a state that isn't yours.
-fn far_coach(w: &mut World, prog: usize, h: usize) -> (Who, usize) {
+pub(super) fn far_coach(w: &mut World, prog: usize, h: usize) -> (Who, usize) {
     let home = w.programs[prog].state;
     let far = (0..w.states.len()).find(|&s| s != home).unwrap();
     w.high_schools[h].state = far;

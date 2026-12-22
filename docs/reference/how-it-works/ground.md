@@ -751,6 +751,18 @@ On June 15 every boy of 15 to 17 weighs his own reasons to move (lane HS3, `worl
 - Blue chips, classes 2020-2026, at today's powerhouses: 36.2% against main's 39.7%. FBS signees by home state match main to 0.3 points.
 - A world's talent per school is flat (the top tenth of schools hold 20% of the old players' score), so a free walk on production alone took the real powerhouses down (two earlier rules: real top-five schools to 0.79 and 0.75, powerhouses to 219 and 177). Prestige swings around the name for that reason.
 
+## Summer start SS3: Ground waits for your first winter
+
+Checked on 2026-12-22 over main 98a7518 (`docs/design/summer-start.md`, sections 6 and 15).
+
+- **When is Ground locked?** For a college head coach whose career started in July, until 16 January after it (`world/ground/mod.rs`, `first_winter`, `staff_only`). Assistants, other seats and January starts are never locked.
+- **What does the lock show?** The date, the people your staff met and the areas it worked, on a dimmed map (`crates/afm-game/src/lane_ground_winter.rs`, `report`; `app/ui/screens/groundwinter.js`). The `ground_*` commands are refused except your men's carousel moves (`guard`).
+- **Does my ground fade?** Not by the lock: your staff's week, road and calls run without you (`week/plan.rs`; `week/phone.rs`, `lapse`).
+- **Who takes the calls that were for me?** Your recruiting coordinator (`standing::taker`): tree calls, junior college and prep coaches, 7v7 and trainers' sheets, your staff's flags off them, your players' names from home and a Home coach's call about a kid. Each is a line of his Monday memo, "What came in for you" (`standing::took`). He asks for the tape on every kid a caller names, and he is the man on the lead.
+- **New levels and slipping towns?** Lines of the weekly digest "Your ground this week" (`announce`, `month`).
+- **Do those leads go cold?** Not before you can work them: the 60 days of a lead someone brought to you start on 16 January at the earliest (`leads.rs`, `ends`, `How::came_in`).
+- **When does the first-offseason guide come?** On 16 January (`campaign::first_offseason`).
+
 ## Lane G8: a following and famous names (GR42-GR46)
 
 **Famous men.** A world player is famous from his career and books: a Hall of Famer 1.0; an MVP, Offensive or Defensive Player of the Year, Super Bowl MVP or three first-team All-Pros 0.85; a first-team All-Pro, four Pro Bowls or a Heisman 0.65; a Pro Bowl 0.4; anyone else 0 (`world/following.rs`, `man_fame`). It reads his alumni record's pro career when he has retired, his live career when he still plays (`World::alumni`, `Alumnus::pro`), the Hall (`nfl_book.hall`) and the Heisman (`stats.honors`). Only men in the world's books count: the recorded years from 1996 on in a 2026 world, so the first famous sons arrive around 2012.
