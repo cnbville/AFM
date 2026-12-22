@@ -379,7 +379,8 @@ fn track(w: &mut World, prog: usize, d: Date) {
 // --- The first offseason (GR31) -----------------------------------------------------------------
 
 /// Your first offseason: the door after the January window closes (a Jan 1
-/// start), or day one for a later start, with his three schools.
+/// start), the day Ground opens (a summer start), or day one for a later
+/// start, with his three schools.
 fn first_offseason(w: &mut World, prog: usize, d: Date, s: &Spring) {
     let c = &w.ground.campaign;
     if c.year != 0 || c.guide.door.is_some() || c.guide.off {
@@ -389,7 +390,9 @@ fn first_offseason(w: &mut World, prog: usize, d: Date, s: &Spring) {
     if since.days_to(d) > 200 || d.month() > 8 {
         return;
     }
-    let door = if since < s.door { s.door } else { since };
+    // A summer start waits for the day Ground opens (lane SS3).
+    let opens = crate::world::ground::first_winter(w);
+    let door = opens.unwrap_or(if since < s.door { s.door } else { since });
     // A day's grace: the clock may first run his day after the start.
     if d < door || d > door.add(7) {
         return;
@@ -403,6 +406,9 @@ fn first_offseason(w: &mut World, prog: usize, d: Date, s: &Spring) {
     w.ground.campaign.guide.schools = schools.iter().map(|&h| h as u32).collect();
     let mut body = vec![if d > s.meeting {
         "Let me show you our ground before anything else.".to_string()
+    } else if opens.is_some() {
+        "You had a season to coach, so the staff worked our ground without you. It's yours now. Let me show you."
+            .to_string()
     } else if since < s.door {
         "Portal's done. Let me show you our ground.".to_string()
     } else {

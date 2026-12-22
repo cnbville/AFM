@@ -82,6 +82,12 @@ pub enum How {
 }
 
 impl How {
+    /// Someone brought him to you: a call, a sheet or a player's name from
+    /// home, which your coordinator takes while Ground is locked.
+    pub fn came_in(self) -> bool {
+        matches!(self, How::Called | How::Moving | How::Player | How::Tree | How::Sheet)
+    }
+
     pub fn key(self) -> &'static str {
         match self {
             How::List => "list",
@@ -1074,6 +1080,12 @@ pub(crate) fn from_news(w: &mut World, prog: usize, n: &News) {
         && n.you.level >= Level::Home as u8
         && let Some(who) = from
     {
+        // While Ground is locked he gets your coordinator (lane SS3).
+        if super::staff_only(w, n.you.day) {
+            let what = standing::called_words(w, who);
+            standing::took(w, prog, n.you.day, what, Some(&said), &[n.kid], "");
+            return;
+        }
         let name = w.people[i].name.clone();
         let body = vec![said, news::order_words(w, n)];
         standing::post_call_about(w, who, n.you.day, n.kid, &name, body);
@@ -1257,6 +1269,9 @@ fn ends(w: &mut World, prog: usize, d: Date) {
     let heard: HashMap<u64, Date> =
         w.ground.news.iter().filter(|n| n.delivered).map(|n| (n.key, n.you.day.min(d))).collect();
     let asked: HashSet<u32> = w.scouting.dept.asks.iter().map(|a| a.0).collect();
+    // A call your coordinator took while Ground was locked waits on your map
+    // for you, so its clock starts the day Ground opens (lane SS3).
+    let opens = super::first_winter(w);
     let mut cold = Vec::new();
     for k in 0..w.ground.leads.len() {
         let l = &w.ground.leads[k];
@@ -1276,6 +1291,10 @@ fn ends(w: &mut World, prog: usize, d: Date) {
                 let looked = w.scouting.dept.looks.get(&l.kid).and_then(|v| v.iter().map(|x| x.date).max());
                 let news = l.news.iter().filter_map(|n| heard.get(n).copied()).max();
                 let last = [Some(l.since), l.again, looked, news].into_iter().flatten().max().unwrap_or(l.since);
+                let last = match opens {
+                    Some(o) if l.how.came_in() && l.since < o => last.max(o),
+                    _ => last,
+                };
                 if last.days_to(d) > COLD_DAYS {
                     cold.push(k);
                 }

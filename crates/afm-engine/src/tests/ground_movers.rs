@@ -23,7 +23,7 @@ fn you(w: &World) -> usize {
 }
 
 /// A junior college with a head coach, in a state that isn't yours.
-fn juco(w: &mut World, prog: usize) -> (usize, Who) {
+pub(super) fn juco(w: &mut World, prog: usize) -> (usize, Who) {
     let j = (0..w.programs.len())
         .find(|&j| j != prog && w.programs[j].division == Division::JUCO && w.programs[j].head_coach.is_some())
         .or_else(|| (0..w.programs.len()).find(|&j| j != prog && w.programs[j].head_coach.is_some()))
@@ -38,7 +38,7 @@ fn juco(w: &mut World, prog: usize) -> (usize, Who) {
 
 /// The kids moved to junior college `j`, a season on their clocks, not
 /// signed: movers.
-fn to_juco(w: &mut World, j: usize, kids: &[u32]) {
+pub(super) fn to_juco(w: &mut World, j: usize, kids: &[u32]) {
     for &id in kids {
         let i = idx(w, id);
         let q = &mut w.people[i];
@@ -60,7 +60,7 @@ fn to_juco(w: &mut World, j: usize, kids: &[u32]) {
 /// above theirs and every ceiling below (worth naming only on what they'll
 /// be, with a true reason: their fathers played in the league); otherwise
 /// their film beats the class.
-fn class(w: &mut World, kids: &[u32], raw: bool) {
+pub(super) fn class(w: &mut World, kids: &[u32], raw: bool) {
     let season = w.dates.season;
     let (f, c) = if raw { (1.0e9, -1.0e9) } else { (-1.0e9, -1.0e9) };
     let by: Vec<(i32, Vec<f64>)> = (1..=3).map(|k| (season + k, vec![f; 1000])).collect();

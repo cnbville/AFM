@@ -20,7 +20,7 @@ fn idx(w: &World, id: u32) -> usize {
 
 /// A school with a head coach in another state than your campus, and
 /// another one in that state.
-fn away_schools(w: &World, prog: usize) -> (usize, usize) {
+pub(super) fn away_schools(w: &World, prog: usize) -> (usize, usize) {
     let home = w.programs[prog].state;
     let ha = (0..w.high_schools.len())
         .find(|&h| w.high_schools[h].coach.is_some() && w.high_schools[h].state != home)
@@ -31,7 +31,7 @@ fn away_schools(w: &World, prog: usize) -> (usize, usize) {
 }
 
 /// A man on your staff who isn't you: the one your players tell.
-fn staff_man(w: &World, prog: usize) -> usize {
+pub(super) fn staff_man(w: &World, prog: usize) -> usize {
     let you = w.career.as_ref().unwrap().coach;
     let p = &w.programs[prog];
     [p.oc, p.dc].into_iter().chain(p.position_coaches.iter().copied()).flatten().find(|&c| c != you).unwrap()
@@ -71,7 +71,7 @@ fn roster(w: &mut World, prog: usize, n: usize) -> Vec<usize> {
 
 /// `n` of your players from `hs`, a freshman class, each close to the man
 /// (the top of the bond: he'd go through a wall for you), happy.
-fn players_from(w: &mut World, prog: usize, hs: usize, n: usize, man: usize) -> Vec<u32> {
+pub(super) fn players_from(w: &mut World, prog: usize, hs: usize, n: usize, man: usize) -> Vec<u32> {
     let season = w.dates.season;
     let mut ids = Vec::new();
     for i in roster(w, prog, n) {
@@ -93,7 +93,7 @@ fn players_from(w: &mut World, prog: usize, hs: usize, n: usize, man: usize) -> 
 
 /// The kids raw today with the best ceilings in their class, each with a
 /// true reason (his father played in the league), at the schools given.
-fn raw_kids(w: &mut World, kids: &[(u32, usize)]) {
+pub(super) fn raw_kids(w: &mut World, kids: &[(u32, usize)]) {
     let season = w.dates.season;
     let by: Vec<(i32, Vec<f64>)> = (1..=3).map(|k| (season + k, vec![1.0e9; 1000])).collect();
     let ceil: Vec<(i32, Vec<f64>)> = (1..=3).map(|k| (season + k, vec![-1.0e9; 1000])).collect();
@@ -113,7 +113,7 @@ fn raw_kids(w: &mut World, kids: &[(u32, usize)]) {
     w.folk.ties = Default::default();
 }
 
-fn back(w: &World) -> Date {
+pub(super) fn back(w: &World) -> Date {
     w.dates.spring_semester
 }
 
