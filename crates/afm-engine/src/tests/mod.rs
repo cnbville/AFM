@@ -5,6 +5,7 @@ mod after_meeting;
 mod ai_promises;
 mod aptitude;
 mod assignments;
+mod bar_goals;
 mod board_fit;
 mod bodies;
 mod bond_store;

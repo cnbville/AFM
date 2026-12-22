@@ -6452,7 +6452,11 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
             }
         })
         .collect();
-    // Whose head coach is on the hot seat (`staff::hot_seat`).
+    // Whose head coach's job is in doubt, and how each head coach reads his
+    // own seat (`staff::hot_seat`, the heat on the program's bar).
+    let seats: Vec<f64> = (0..w.programs.len())
+        .map(|p| w.programs[p].head_coach.map_or(0.0, |c| super::staff::hot_seat::feel(w, c)))
+        .collect();
     let hot: Vec<bool> = (0..w.programs.len()).map(|p| super::staff::hot_seat::program_unsure(w, p)).collect();
     let programs = &w.programs;
     let schools = &w.high_schools;
@@ -6518,10 +6522,8 @@ fn run_signing_stage(w: &mut World, stage: SignStage, season: i32) {
                 .iter()
                 .map(|pc| pc.map(|c| (coaches[c].evaluation(), coaches[c].id as u64)))
                 .collect();
-            // A head coach on the hot seat: recent results under expectation.
-            let pressure = prog
-                .head_coach
-                .map_or(0.0, |c| clamp(-3.0 * coaches[c].recent.last().copied().unwrap_or(0.0), 0.0, 1.0));
+            // A head coach who feels his seat needs help now.
+            let pressure = seats[prog.id];
             let pseed = seed ^ (prog.id as u64).wrapping_mul(0x1000_0001);
             // S7a: how desperate the school is, by the signs it shows.
             let signs_at = |pos: Position| {

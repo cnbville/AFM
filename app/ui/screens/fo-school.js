@@ -40,8 +40,8 @@ screens.school = async () => {
   const goals = x.goals.length
     ? x.goals.map((g) => {
         const done = g.met != null;
-        const pill = done ? (g.met ? '<span class="st-pill good">Met</span>' : '<span class="st-pill fs-warn">Missed</span>') : g.on_track ? '<span class="st-pill good">On track</span>' : '<span class="st-pill gold">Not yet</span>';
-        const small = [g.by, g.deal, g.prog].filter(Boolean).map(esc).join(" · ");
+        const pill = done ? (g.met ? '<span class="st-pill good">Met</span>' : g.stretch ? '<span class="st-pill gold">Not this year</span>' : '<span class="st-pill fs-warn">Missed</span>') : g.on_track ? '<span class="st-pill good">On track</span>' : '<span class="st-pill gold">Not yet</span>';
+        const small = [g.by, g.stretch ? g.tier : "", g.deal, g.prog].filter(Boolean).map(esc).join(" · ");
         return `<div class="fs-goal"><div><b>${esc(g.text)}</b><small>${small}</small></div>${pill}</div>`;
       }).join("")
     : stEmpty("", "The principal sets the year's goals in the start-of-year meeting, before school starts; the athletic director adds the program's numbers the week it does.");

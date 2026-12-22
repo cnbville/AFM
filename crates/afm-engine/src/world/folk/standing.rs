@@ -20,6 +20,7 @@ use super::boss::{self, GoalKind, Pace};
 use super::facts;
 use crate::calendar::{Date, YearDates, day_text};
 use crate::world::World;
+use crate::world::bar::{self, Rung};
 use crate::world::scoreboard::{Reading, Scale};
 use crate::world::storylines::team_key;
 
@@ -55,7 +56,12 @@ fn window(w: &World, team: Team, season: i32) -> Option<(Date, Date)> {
 /// reading is final: it is what the review judged.
 pub fn of(w: &World, team: Team, k: GoalKind, season: i32) -> Reading {
     let mut r = read(w, team, k, season);
-    if review_day(w, team, season).is_some_and(|d| w.today >= d) {
+    // A playoff milestone still being played for stays open past the review
+    // (an owner reviews on Black Monday, an AD in the first week of January):
+    // the last game settles it (`boss::settle`).
+    if !matches!(k, GoalKind::Reach(_) | GoalKind::Unbeaten)
+        && review_day(w, team, season).is_some_and(|d| w.today >= d)
+    {
         r.decided = true;
         r.started = true;
     }
@@ -71,9 +77,15 @@ fn read(w: &World, team: Team, k: GoalKind, season: i32) -> Reading {
         GoalKind::Title if !ahead => title(w, team, season),
         GoalKind::BeatRival if !ahead => rival(w, team, season),
         GoalKind::Crowds if !ahead => crowds(w, team, season),
-        GoalKind::Wins(_) | GoalKind::Postseason | GoalKind::Title | GoalKind::BeatRival | GoalKind::Crowds => {
-            Reading { now: format!("The {season} season hasn't started"), ..Reading::default() }
-        }
+        GoalKind::Reach(x) if !ahead => reach(w, team, season, x),
+        GoalKind::Unbeaten if !ahead => unbeaten(w, team, season),
+        GoalKind::Wins(_)
+        | GoalKind::Postseason
+        | GoalKind::Title
+        | GoalKind::BeatRival
+        | GoalKind::Crowds
+        | GoalKind::Reach(_)
+        | GoalKind::Unbeaten => Reading { now: format!("The {season} season hasn't started"), ..Reading::default() },
         GoalKind::Recruiting(n) => recruiting(w, team, season, n as u32),
         GoalKind::Clean => clean(w, team, season),
         GoalKind::Grades => grades(w, team),
@@ -250,8 +262,8 @@ fn postseason(w: &World, team: Team, season: i32) -> Reading {
                 // brackets take (proposed, not confirmed).
                 set_pace(&mut r, boss::pace_to(w, team, None));
             } else {
-                // Someone else's school, or a past season: its record.
-                r.pass = wn >= 7;
+                // Someone else's school, or a past season: its own book.
+                r.pass = w.high_schools[h].seasons.iter().any(|s| s.year == season && s.playoffs);
                 r.decided = !live && season < w.year;
             }
         }
@@ -405,6 +417,7 @@ fn title(w: &World, team: Team, season: i32) -> Reading {
                 r.decided = desk.school == Some(h) && desk.year == season && desk.regular_wins.is_some();
                 r.now = format!("{wn}-{l} · {} the district", if leads { "leading" } else { "behind in" });
             } else {
+                r.pass = w.high_schools[h].seasons.iter().any(|s| s.year == season && s.district_title);
                 r.decided = season < w.year;
             }
         }
@@ -415,6 +428,137 @@ fn title(w: &World, team: Team, season: i32) -> Reading {
         }
     }
     r
+}
+
+/// The milestones a team's season has reached by today, and whether its
+/// last game is played (lane PB3): the season under way from its own
+/// results, a finished one from its book.
+pub fn reached(w: &World, team: Team, season: i32) -> (Vec<Rung>, bool) {
+    match team {
+        Team::College(p) => match college_of(w, season) {
+            Some(cs) => {
+                use crate::world::schedule::GameKind;
+                let r = &cs.results[p];
+                let mut out = bar::college_rungs(r.wins, r.losses, r.post, r.conference_title, r.national_title);
+                let post = |k: GameKind| matches!(k, GameKind::Playoff(_) | GameKind::Title);
+                let mine = || cs.games.iter().filter(|g| g.home == p || g.away == p);
+                // In the bracket is in the playoff, before its first game.
+                let picked = cs.brackets.iter().any(|b| b.seed.contains_key(&p));
+                if picked && !out.contains(&Rung::Playoffs) {
+                    out.push(Rung::Playoffs);
+                }
+                if cs.bowl_teams.contains(&p) && !out.contains(&Rung::Bowl) {
+                    out.push(Rung::Bowl);
+                }
+                let lost_out = mine()
+                    .filter(|g| post(g.kind))
+                    .any(|g| g.played.as_ref().is_some_and(|x| x.home_won != (g.home == p)));
+                let to_play = mine().any(|g| g.played.is_none());
+                let selected = w.today > on_dates(w, season, |y| y.selection_day);
+                let over = cs.finished || r.national_title || (selected && !to_play && (!picked || lost_out));
+                (out, over)
+            }
+            None => (
+                w.programs[p].seasons.iter().find(|s| s.year == season).map_or_else(Vec::new, bar::reached_college),
+                true,
+            ),
+        },
+        Team::Nfl(t) => {
+            let row = w.nfl_seasons.iter().rev().find(|x| x.year == season && x.team == t);
+            let Some(s) = w.nfl_season.as_ref().filter(|s| s.year == season && s.champion.is_none()) else {
+                return (row.map_or_else(Vec::new, bar::reached_nfl), row.is_some());
+            };
+            let mut out = Vec::new();
+            if s.wins[t] > s.losses[t] {
+                out.push(Rung::Winning);
+            }
+            let seed = s.seed.get(t).copied().flatten().filter(|_| s.booked);
+            if seed.is_some_and(|k| k <= 4) {
+                out.push(Rung::DivisionTitle);
+            }
+            let gone = s.out_round.get(t).copied().unwrap_or(0);
+            if seed.is_some() {
+                out.push(Rung::Playoffs);
+                // The round after the last one he won; a bye counts as
+                // reaching the round after it once he has played it.
+                let won = s
+                    .playoffs
+                    .iter()
+                    .filter(|g| (g.home == t && g.home_won) || (g.away == t && !g.home_won))
+                    .map(|g| g.round + 1)
+                    .max();
+                let deepest = if gone > 0 { gone } else { won.unwrap_or(1) };
+                for k in (4u32.saturating_sub(deepest.min(4)) as u8)..bar::ROUNDS {
+                    out.push(Rung::Round(k));
+                }
+            }
+            (out, gone > 0 || (s.booked && seed.is_none()))
+        }
+        Team::High(h) => match w.high_schools[h].seasons.iter().rev().find(|x| x.year == season) {
+            Some(s) => (bar::reached_hs(s), true),
+            None => {
+                // The run so far, from his state's bracket.
+                let mut out = Vec::new();
+                if let Some(hs) = w.hs_season.as_ref().filter(|_| season == w.year) {
+                    for b in &hs.brackets {
+                        let Some(k) = b.seeds.iter().position(|&x| x as usize == h) else { continue };
+                        out.push(Rung::Playoffs);
+                        if let Some(&d) = b.reach.get(k).filter(|&&d| d != u8::MAX) {
+                            out.extend((d..bar::ROUNDS).map(Rung::Round));
+                        }
+                        if b.champion as usize == h {
+                            out.push(Rung::Title);
+                        }
+                    }
+                }
+                (out, season < w.year)
+            }
+        },
+        Team::Other(_) => (Vec::new(), season < w.year),
+    }
+}
+
+/// A milestone of the ladder: met the day the season reaches it, open while
+/// there is a game left to reach it in, and until then on course when the
+/// record is on course for what seasons that reach it win at this level.
+fn reach(w: &World, team: Team, season: i32, x: Rung) -> Reading {
+    let (wn, l) = record(w, team, season);
+    let (got, over) = reached(w, team, season);
+    let mut r = Reading { pass: got.contains(&x), started: wn + l > 0, now: format!("{wn}-{l}"), ..Reading::default() };
+    // A crown is the season's last word: a team still playing has not lost it.
+    r.decided = r.pass || over;
+    if r.pass {
+        r.heading = true;
+        r.now = format!("{wn}-{l} · done");
+    } else if over {
+        r.now = format!("{wn}-{l} · it ended short");
+    } else if got.contains(&Rung::Playoffs) {
+        r.heading = true;
+        r.close = true;
+        r.now = format!("{wn}-{l} · still in the playoffs");
+    } else {
+        let wins = bar::at(w, team).and_then(|(level, _)| {
+            let worth = bar::ahead(w, level, season)[x.index()]?;
+            Some(bar::share_at(w, level, worth)? * schedule(w, team, season, wn + l))
+        });
+        set_pace(&mut r, boss::pace_to(w, team, wins));
+    }
+    r
+}
+
+/// An unbeaten season: gone with the first loss, met with the last game.
+fn unbeaten(w: &World, team: Team, season: i32) -> Reading {
+    let (wn, l) = record(w, team, season);
+    let (_, over) = reached(w, team, season);
+    Reading {
+        pass: over && l == 0 && wn > 0,
+        decided: over || l > 0,
+        heading: l == 0,
+        close: l == 0,
+        started: wn + l > 0,
+        now: format!("{wn}-{l}"),
+        ..Reading::default()
+    }
 }
 
 /// "a game", "1.5 games".

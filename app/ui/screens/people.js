@@ -113,6 +113,14 @@ screens.people = async (a) => {
 };
 GOTO.people = () => [["Your staff", "people_staff"], ["Squad", "roster"], ["Inbox", "inbox", { key: "Your people" }], ["Calendar", "calendar"], ["Your profile", "you"]];
 
+// How a goal stands: a good or a special year you didn't have is no miss
+// (lane PB3), so it never reads red.
+function ppGoalTag(g, open = "") {
+  if (g.met === true) return '<span class="tag gold">Met</span>';
+  if (g.met === false) return g.stretch ? '<span class="tag soft">Not this year</span>' : '<span class="tag due">Missed</span>';
+  return open ? `<span class="tag soft">${open}</span>` : "";
+}
+
 function ppAgenda(x) {
   const now = x.waiting.filter((s) => s.today || s.late);
   const ahead = x.waiting.filter((s) => !s.today && !s.late);
@@ -122,7 +130,7 @@ function ppAgenda(x) {
   const later = ahead.length ? `<section class="panel"><h2>On the calendar <small>${ahead.length} set</small></h2><div class="pp-cards slim">${ahead.map((s) => ppSceneCard(s)).join("")}</div></section>` : "";
   const recent = x.recent.length ? `<div class="pp-cards slim">${x.recent.map((s) => ppSceneCard(s, { noActs: true })).join("")}</div>` : stEmpty("", "No meetings yet.");
   const goals = x.goals.length
-    ? `<div class="items">${x.goals.map((g) => `<div class="item"><span class="when">${g.season}</span><span>${esc(g.words)} ${g.met === true ? '<span class="tag gold">Met</span>' : g.met === false ? '<span class="tag due">Missed</span>' : ""}</span></div>`).join("")}</div>`
+    ? `<div class="items">${x.goals.map((g) => `<div class="item"><span class="when">${g.season}</span><span>${esc(g.words)} ${ppGoalTag(g)}</span></div>`).join("")}</div>`
     : stEmpty("", "No goals set yet: your boss sets them before the season.");
   // The ledger (sanity check J5): every open promise with where it stands,
   // behind or owed first; the closed ones fold below.
@@ -221,7 +229,7 @@ async function ppBoss() {
   const b = await api("people_boss");
   if (b.none) return "";
   const goals = b.goals.length
-    ? b.goals.map((g) => `<h3 class="pp-h3">${g.season}</h3><div class="items">${g.rows.map((r) => `<div class="item"><span class="when">${r.deal > 0 ? "Raised" : r.deal < 0 ? "Asked down" : "As set"}</span><span>${esc(r.words)} ${r.met === true ? '<span class="tag gold">Met</span>' : r.met === false ? '<span class="tag due">Missed</span>' : r.now ? '<span class="tag soft">On track</span>' : '<span class="tag soft">Not yet</span>'}</span></div>`).join("")}</div>`).join("")
+    ? b.goals.map((g) => `<h3 class="pp-h3">${g.season}</h3><div class="items">${g.rows.map((r) => `<div class="item"><span class="when">${r.deal > 0 ? "Raised" : r.deal < 0 ? "Asked down" : "As set"}</span><span>${esc(r.words)} ${ppGoalTag(r, r.now ? "On track" : "Not yet")}${r.stretch ? `<br><span class="small muted">${esc(r.tier)}: a miss costs you nothing</span>` : ""}</span></div>`).join("")}</div>`).join("")
     : stEmpty("", "No goals yet.");
   const asks = b.asks.length ? `<div class="items">${b.asks.map((a) => `<div class="item"><span class="when">${esc(a.date)}</span><span><b>${esc(a.what)}</b> ${a.granted ? '<span class="tag gold">Yes</span>' : '<span class="tag due">No</span>'}<br><span class="muted">${rich(a.words)}</span></span></div>`).join("")}</div>` : stEmpty("", "You haven't asked for anything.");
   const meet = b.meetings.length ? `<div class="pp-cards slim">${b.meetings.map((s) => ppSceneCard(s, { noActs: s.done })).join("")}</div>` : stEmpty("", "No meetings yet.");

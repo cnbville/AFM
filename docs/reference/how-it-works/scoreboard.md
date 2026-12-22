@@ -1,6 +1,6 @@
 # The scoreboard: how it works today
 
-Checked over main c6ccd41 on 2026-12-03, before it merged (sanity check J14, "One scoreboard for the job"). The develop goal judged (logic lane L3) over main 501f201 on 2026-12-09, before it merged.
+Checked over main c6ccd41 on 2026-12-03, before it merged (sanity check J14, "One scoreboard for the job"). Goals from the program's bar and their tiers over main 98a7518 on 2026-12-22 (lane PB3), before it merged. The develop goal judged (logic lane L3) over main 501f201 on 2026-12-09, before it merged.
 
 Every goal you are judged by in one place: your boss's goals, your class goals, your ambitions, your level's five chases, and your family's and the fans'. The whole board is on top of Your legacy; Home shows only what needs you; each screen where you act on a goal shows that goal's row on top. Each goal has a light, its number against its mark, the day it is judged and a door to the screen where you act on it.
 
@@ -17,6 +17,7 @@ Paths are relative to `crates/afm-engine/src/` unless they start with `crates/` 
 - What does "make the playoffs" read in the NFL? The field: the seed Black Monday books (`NflSeason::seed`), and while the season runs the field as it would be seeded today (`world/nfl_year.rs`, `field`; `standing.rs`, `nfl_race`).
 - What does "win the conference" read? College: the conference title (an independent has none to win and gets no such goal, `boss::draft_goals`); NFL: the division, a top-four seed; high school: the district (`standing.rs`, `title`).
 - What does "beat the rival" read? This season's game with him: won is met, lost is missed. A season with no game with him is met (proposed, not confirmed). Last season's game doesn't count (`standing.rs`, `rival`). Before J14 it read the boosters' running want.
+- What are "a good year" and "a special year" on the board? Your boss's stretch goals (`Goal.tier`, lane PB3): a miss costs you nothing. A milestone goal (the title game, a playoff round, the title) reads the ladder's own reading of the season (`standing.rs`, `reached`, `reach`), and "go unbeaten" the losses so far (`unbeaten`).
 - What does "fill the stadium" read? The home crowds against the seats over the season's home games: 90% or more is met (`FULL_SHARE` = 0.9, proposed, not confirmed). Before J14 it read the record. Only colleges and NFL clubs get the goal, since only their gates are kept (`boss::draft_goals`).
 - Does my boss's patience show? No. His last word to you shows, with where and when he said it: the last line he said to you in a meeting you held or his last letter, whichever is newer (`scoreboard.rs`, `last_word`). Above a college AD, the president's; above a principal, the superintendent's (`above`).
 - What happens to a review I skip? He judges the season anyway, the same way, and his trust moves once for it; skipping costs its own 0.06 on top (`boss.rs`, `hand`, `judge`).

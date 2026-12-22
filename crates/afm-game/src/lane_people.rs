@@ -20,7 +20,7 @@ use afm_engine::world::folk::persona::{Them, office};
 use afm_engine::world::folk::rules::RuleKind;
 use afm_engine::world::folk::scene::{Kind, Scene, Who};
 use afm_engine::world::folk::talks::{self, Line, PromiseTo, Subject};
-use afm_engine::world::folk::{self as folk, Team, boss, facts, juniors, network, staffing, ties};
+use afm_engine::world::folk::{self as folk, Team, bar_goals, boss, facts, juniors, network, staffing, ties};
 use afm_engine::world::stay_seen::{self, Seer};
 use serde_json::{Value, json};
 
@@ -818,7 +818,7 @@ fn agenda(w: &World) -> Value {
         .goals
         .iter()
         .filter(|g| g.season >= season - 1)
-        .map(|g| json!({ "season": g.season, "words": upper_first(&g.kind.words(level)), "met": g.met }))
+        .map(|g| json!({ "season": g.season, "words": upper_first(&g.kind.words(level)), "met": g.met, "stretch": g.tier > 0, "tier": bar_goals::tier_words(g.tier) }))
         .collect();
     let (promises, closed) = ledger(w);
     let due: Vec<Value> =
@@ -1257,6 +1257,8 @@ fn boss_page(w: &World) -> Value {
                 "rows": w.folk.goals.iter().filter(|g| g.season == s).map(|g| json!({
                     "words": upper_first(&g.kind.words(level)),
                     "met": g.met,
+                    "stretch": g.tier > 0,
+                    "tier": bar_goals::tier_words(g.tier),
                     "now": if g.met.is_none() { Some(boss::goal_met(w, team, g.kind, s)) } else { None },
                     "deal": g.deal,
                 })).collect::<Vec<_>>(),

@@ -169,6 +169,8 @@ fn office(w: &World) -> Result<Value, String> {
             json!({
                 "text": text, "by": format!("{}, principal", d.principal.name),
                 "prog": prog, "on_track": ok, "met": g.met,
+                "stretch": g.tier > 0,
+                "tier": afm_engine::world::folk::bar_goals::tier_words(g.tier),
                 "deal": match g.deal { d if d < 0 => "you argued it down", 0 => "", _ => "you raised it" },
             })
         })

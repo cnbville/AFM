@@ -26,6 +26,7 @@ use super::super::data::Division;
 use super::super::program::ProgramSeason;
 use super::super::schedule::GameKind;
 use crate::rng::clamp;
+use crate::world::folk::Team;
 
 /// The heat's bend: the fit reads 1 - e^(-heat / 0.4), so heat past about
 /// one rung adds little (real FBS: 27% forced out at 0.5-1, 28% at 1.5-2).
@@ -54,7 +55,7 @@ pub const PROGRESS_SEEN: f64 = -0.6;
 /// share (`SHARE_HEAT`), so the roster counts at under half its size.
 pub const ROSTER: f64 = 1.5;
 /// A share of a season's wins in heat, for the reads kept in shares (the
-/// boss's trust, the public bar you set, the stories, a new owner): from
+/// boss's trust, the stories, a new owner): from
 /// .500 to .750 is about one mark (a winning season 0.87 to 9 wins 1.85).
 pub const SHARE_HEAT: f64 = 4.0;
 /// A title here fades 5% a year in the legacy shield, never under half
@@ -142,6 +143,12 @@ pub struct Read {
 }
 
 impl Read {
+    /// How far the season stands over (+) or under (-) the bar at the
+    /// review, in marks (none without a bar).
+    pub fn over(&self) -> Option<f64> {
+        self.bar.map(|b| self.mark - b)
+    }
+
     /// The fit's chance before the boss, the level and the buyout.
     pub fn chance(&self, shift: f64) -> f64 {
         let weight = match self.season_no {
@@ -207,6 +214,48 @@ fn faded(ago: i32) -> f64 {
     LEGACY_FADE.powi(ago.max(0)).max(LEGACY_FLOOR)
 }
 
+/// What coach `c`'s titles with `team` before season `year` are worth to him
+/// there, 0-1, each fading to half: a national title, a Super Bowl or a
+/// state title counts 2, a conference title or a Super Bowl lost 1, and 2
+/// is the most. 0 for a man without that job.
+pub(crate) fn legacy(w: &World, team: Team, c: usize, year: i32) -> f64 {
+    let Some(first) = w.coaches[c].job.filter(|j| Team::from_employer(j.employer) == team).map(|j| j.first_season())
+    else {
+        return 0.0;
+    };
+    let mine = |y: i32, coach: Option<usize>| y >= first && y < year && coach == Some(c);
+    let titles: f64 = match team {
+        Team::College(p) => w.programs[p]
+            .seasons
+            .iter()
+            .filter(|x| mine(x.year, x.coach))
+            .map(|x| match (x.national_title, x.conference_title) {
+                (true, _) => 2.0 * faded(year - x.year),
+                (_, true) => faded(year - x.year),
+                _ => 0.0,
+            })
+            .sum(),
+        Team::Nfl(t) => w
+            .nfl_seasons
+            .iter()
+            .filter(|x| x.team == t && mine(x.year, x.coach))
+            .map(|x| match x.round {
+                5.. => 2.0 * faded(year - x.year),
+                4 => faded(year - x.year),
+                _ => 0.0,
+            })
+            .sum(),
+        Team::High(h) => w.high_schools[h]
+            .seasons
+            .iter()
+            .filter(|x| x.state_title && mine(x.year, x.coach))
+            .map(|x| 2.0 * faded(year - x.year))
+            .sum(),
+        Team::Other(_) => 0.0,
+    };
+    titles.min(2.0) / 2.0
+}
+
 /// The level's ladder as it stood before season `year` (its latest booked
 /// season before it).
 fn worths_before(w: &World, level: Level, year: i32) -> [Option<f64>; bar::RUNG_COUNT] {
@@ -228,7 +277,7 @@ pub fn reached_college_so_far(s: &ProgramSeason) -> Vec<Rung> {
 
 /// The review of college head coach `c` at program `p` after the regular
 /// season. `push` is the boss's other reads in season shares (your boss's
-/// trust, the public bar you set, the stories) and `error` his read error,
+/// trust, the stories) and `error` his read error,
 /// in heat.
 pub(crate) fn college(w: &World, c: usize, p: usize, job: Job, push: f64, error: f64, direction: f64) -> Read {
     let year = w.year;
@@ -240,28 +289,10 @@ pub(crate) fn college(w: &World, c: usize, p: usize, job: Job, push: f64, error:
     let level = Level::College(s.division.unwrap_or(prog.division));
     let worths = worths_before(w, level, year);
     let mark = bar::mark(&reached_college_so_far(s), &worths);
-    let standing = w.bars.college.get(p).map_or(bar::Standing { bar: None, bank: 0.0 }, |b| b.standing(c, year));
+    let standing = bar::standing(w, Team::College(p), c, year);
     let (heat, covered) = heat_of(standing, mark);
     let mut r = Read { mark, bar: standing.bar, bank: standing.bank, heat, covered, season_no, ..Read::default() };
-    // Legacy: his national titles (2) and conference titles (1) here before
-    // this season, each fading to half.
-    let first = job.first_season();
-    let titles: f64 = prog
-        .seasons
-        .iter()
-        .filter(|x| x.year >= first && x.year < year && x.coach == Some(c))
-        .map(|x| {
-            let worth = if x.national_title {
-                2.0
-            } else if x.conference_title {
-                1.0
-            } else {
-                0.0
-            };
-            worth * faded(year - x.year)
-        })
-        .sum();
-    r.legacy = titles.min(2.0) / 2.0;
+    r.legacy = legacy(w, Team::College(p), c, year);
     // The big games: the regular season against teams in the AP poll the
     // week of the game, and the rivalry game (the last one played).
     if let Some(cs) = w.college.as_ref().filter(|cs| cs.year == year) {
@@ -340,8 +371,7 @@ pub(crate) fn level_share(d: Division) -> f64 {
 
 /// The owner's review of NFL head coach `c` of club `t` on Black Monday:
 /// the season so far (a winning season, the division, the playoffs) against
-/// the club's bar. `push` is in season shares (a new owner, the public bar
-/// you set).
+/// the club's bar. `push` is in season shares (a new owner).
 pub(crate) fn nfl(w: &World, c: usize, t: usize, job: Job, push: f64) -> Read {
     let Some(s) = w.nfl_seasons.iter().rev().find(|s| s.team == t) else { return Read::default() };
     let year = s.year;
@@ -352,22 +382,10 @@ pub(crate) fn nfl(w: &World, c: usize, t: usize, job: Job, push: f64) -> Read {
         reached.push(Rung::Playoffs);
     }
     let mark = bar::mark(&reached, &worths_before(w, Level::Nfl, year));
-    let standing = w.bars.nfl.get(t).map_or(bar::Standing { bar: None, bank: 0.0 }, |b| b.standing(c, year));
+    let standing = bar::standing(w, Team::Nfl(t), c, year);
     let (heat, covered) = heat_of(standing, mark);
     let mut r = Read { mark, bar: standing.bar, bank: standing.bank, heat, covered, season_no, ..Read::default() };
-    // Legacy: his Super Bowl titles (2) and appearances (1) here.
-    let first = job.first_season();
-    let titles: f64 = w
-        .nfl_seasons
-        .iter()
-        .filter(|x| x.team == t && x.coach == Some(c) && x.year >= first && x.year < year)
-        .map(|x| match x.round {
-            5.. => 2.0 * faded(year - x.year),
-            4 => faded(year - x.year),
-            _ => 0.0,
-        })
-        .sum();
-    r.legacy = titles.min(2.0) / 2.0;
+    r.legacy = legacy(w, Team::Nfl(t), c, year);
     let ws = &w.nfl[t].win_share;
     if ws.len() >= 2 {
         r.gain = ws[ws.len() - 1] - ws[ws.len() - 2];
@@ -392,17 +410,10 @@ pub(crate) fn hs(w: &World, c: usize, h: usize, job: Job, push: f64) -> Read {
             bar::mark(&bar::reached_hs(s), &worths_before(w, Level::Hs(state), year + 1))
         }
     };
-    let standing = book.map_or(bar::Standing { bar: None, bank: 0.0 }, |b| b.standing(c, year));
+    let standing = bar::standing(w, Team::High(h), c, year);
     let (heat, covered) = heat_of(standing, mark);
     let mut r = Read { mark, bar: standing.bar, bank: standing.bank, heat, covered, season_no, ..Read::default() };
-    let first = job.first_season();
-    let titles: f64 = school
-        .seasons
-        .iter()
-        .filter(|x| x.coach == Some(c) && x.state_title && x.year >= first && x.year < year)
-        .map(|x| 2.0 * faded(year - x.year))
-        .sum();
-    r.legacy = titles.min(2.0) / 2.0;
+    r.legacy = legacy(w, Team::High(h), c, year);
     let share = |x: &super::super::high_school::HsSeason| x.wins as f64 / f64::from((x.wins + x.losses).max(1));
     let n = school.seasons.len();
     if n >= 2 {

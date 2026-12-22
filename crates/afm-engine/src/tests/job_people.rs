@@ -34,7 +34,15 @@ fn fill(w: &mut World, team: Team, d: Date) -> u32 {
     let id = team.roster(w).first().map_or(1, |&i| w.people[i].player.id);
     let prog = if let Team::College(p) = team { p } else { 0 };
     let f = &mut w.folk;
-    f.goals.push(Goal { kind: GoalKind::Postseason, season: w.year, deal: 0, met: None, set_on: d, talk: false });
+    f.goals.push(Goal {
+        kind: GoalKind::Postseason,
+        season: w.year,
+        deal: 0,
+        met: None,
+        set_on: d,
+        talk: false,
+        tier: 0,
+    });
     f.asks.push(Ask { kind: AskKind::Facility, date: d, granted: true, words: "a facility project".into() });
     f.cases.push(Violation { id, kind: RuleKind::Curfew, date: d, scene: 0, prior: 0 });
     f.staff.recruit_bonus = 0.1;
@@ -130,7 +138,15 @@ fn a_new_job_leaves_the_old_jobs_people_behind() {
     assert!(!job::this_job(&w, d) && job::this_job(&w, d1), "the new room never saw the old one's rulings");
 
     // A promotion at the same team keeps everything.
-    w.folk.goals.push(Goal { kind: GoalKind::Title, season: w.year, deal: 0, met: None, set_on: d1, talk: false });
+    w.folk.goals.push(Goal {
+        kind: GoalKind::Title,
+        season: w.year,
+        deal: 0,
+        met: None,
+        set_on: d1,
+        talk: false,
+        tier: 0,
+    });
     let here = meeting(&mut w, Kind::BossMeeting, d1, None);
     crate::world::staff::leave(&mut w, you, "promoted");
     crate::world::staff::hire(&mut w, you, Employer::College(other), Role::HeadCoach);
@@ -206,7 +222,8 @@ fn an_old_save_past_a_job_change_hands_the_people_over() {
     w.folk.mine.since = Some(d.add(-30));
     fill(&mut w, Team::College(old), d);
     let stale = meeting(&mut w, Kind::BossMeeting, d, Some(Team::College(old)));
-    let new_goal = Goal { kind: GoalKind::Title, season: w.year, deal: 0, met: None, set_on: d1.add(5), talk: false };
+    let new_goal =
+        Goal { kind: GoalKind::Title, season: w.year, deal: 0, met: None, set_on: d1.add(5), talk: false, tier: 0 };
     w.folk.goals.push(new_goal.clone());
     let fresh = meeting(&mut w, Kind::BossMeeting, d1.add(5), Some(Team::College(other)));
     w.today = d1.add(9);

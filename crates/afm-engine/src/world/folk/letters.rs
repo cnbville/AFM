@@ -110,6 +110,7 @@ pub(crate) fn for_scene(w: &mut World, s: &Scene) {
                     match s.c {
                         1 => "we're at the midpoint and",
                         2 => "the season's over and",
+                        super::boss::REWARD => "what you did this season deserves more than a handshake and",
                         _ => "before the season gets away from us",
                     },
                     if s.place.is_empty() { "My office.".to_string() } else { format!("{}.", s.place) }

@@ -225,8 +225,10 @@ fn week_questions(w: &World, team: Team, occasion: i64) -> Vec<Q> {
     if in_trouble(w, team).is_some() {
         v.push(Q::Trouble);
     }
-    // Only a seat that is hot in public (`staff::hot_seat`).
-    if w.career.as_ref().is_some_and(|c| crate::world::staff::hot_seat::on(w, c.coach)) {
+    // Only a job people talk about: the boss's seat is hot in public, or
+    // your last season left you in heat (`staff::hot_seat`).
+    let in_question = |c: usize| crate::world::staff::hot_seat::on(w, c) || crate::world::staff::hot_seat::talked(w, c);
+    if w.career.as_ref().is_some_and(|c| in_question(c.coach)) {
         v.push(Q::HotSeat);
     }
     let next = facts::team_games(w, team).into_iter().find(|g| g.0 >= w.today);

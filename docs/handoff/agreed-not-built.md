@@ -183,14 +183,11 @@ Agreed 2026-12-10 (Cain: "agreed" to the five questions of `docs/trials/cl7-fami
 
 ## 10c. The program's bar and the hot seat (PB)
 
-Agreed 2026-12-10 (Cain: "agreed" to items A-C; decisions section 49). Spec `docs/design/program-bar.md`; its four questions agreed 2026-12-20 ("agreed"). One fresh thread each, in this order. PB5 replaces the "Coordinator turnover" fix in 10b (the trace is done, PR 988).
+Agreed 2026-12-10 (Cain: "agreed" to items A-C; decisions section 49). Spec `docs/design/program-bar.md`; its four questions agreed 2026-12-20 ("agreed"). One fresh thread each, in this order. PB0, PB1 (PR 1261), PB2 (PR 1295) and PB3 are built. PB5 replaces the "Coordinator turnover" fix in 10b (the trace is done, PR 988).
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| PB1 | The bar per program, club and school; the ladder by level and era; 40/20 moves; the drift toward the program's means; replayed through history | Not started | PB0 |
-| PB2 | Goodwill, heat and the firing read at every level; the roster read both ways; progress in years 1-3 | Not started | PB1 |
-| PB3 | The boss's preseason goals from the bar, the press, donors and recruits reading the heat, rewards on the bar | Not started | PB2 |
-| PB4 | The in-season hot seat reads the season's pace against the bar and the bank | Not started | PB2 |
+| PB4 | The in-season hot seat reads the season's pace against the bar and the bank | Not started | PB3 (merged 2026-12-22) |
 | PB5 | Coordinators on their own side's EPA against the roster, two seasons, no flat base; position coaches on their own room | Built 2026-12-22, coordinators and position coaches (`staff/side_read.rs`) | PB2 (both rewrite the reviews; the offer bar merged 2026-12-10) |
 
 ## 11. Draft and recruiting items
