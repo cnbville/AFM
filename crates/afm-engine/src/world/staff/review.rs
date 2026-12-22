@@ -66,13 +66,21 @@ pub const LEGACY_FLOOR: f64 = 0.5;
 /// before the bar (proposed, not confirmed).
 pub const NFL_SHIFT: f64 = 0.75;
 pub const HS_SHIFT: f64 = 1.0;
-/// A college level below the FBS on this share of the FBS's chance, sized
-/// on the seed 677 world so each keeps its old rate against the FBS's (the
-/// FBS's own after-the-season firings fell by about 0.7 to real): the
-/// smaller colleges' bars carry less heat, so their share is above one
-/// (proposed, not confirmed).
-pub const FCS_SHARE: f64 = 0.79;
-pub const LOWER_SHARE: f64 = 1.15;
+/// A college level below the FBS on this share of the FBS's readiness to
+/// let a head coach go after the season, fired or not renewed at the end of
+/// his deal: less money rides on the season, fewer people watch it, and a
+/// Division III coach is often on the faculty. Sized on the seed 701 world
+/// (the stand-in's luck at 2.5, every program playing) so each level's
+/// after-the-season share meets real's (`coach_firings_lower.json`,
+/// Wikipedia's season pages against CFBD's team counts): the FCS 6.0% a
+/// season, Division II 3.8%, the NAIA 2.1%, Division III 1.2%. Junior
+/// colleges have no real table and take the NAIA's (proposed, not
+/// confirmed).
+pub const FCS_SHARE: f64 = 0.55;
+pub const D2_SHARE: f64 = 0.25;
+pub const NAIA_SHARE: f64 = 0.2;
+pub const D3_SHARE: f64 = 0.06;
+pub const JUCO_SHARE: f64 = NAIA_SHARE;
 /// The athletic director's read error: heat per share of a season he
 /// misreads (his judgement's 0.02-0.1 of a season; proposed, not confirmed).
 pub const ERROR_HEAT: f64 = 2.0;
@@ -292,7 +300,10 @@ pub(crate) fn level_share(d: Division) -> f64 {
     match d {
         Division::FBS => 1.0,
         Division::FCS => FCS_SHARE,
-        _ => LOWER_SHARE,
+        Division::D2 => D2_SHARE,
+        Division::NAIA => NAIA_SHARE,
+        Division::D3 => D3_SHARE,
+        Division::JUCO => JUCO_SHARE,
     }
 }
 

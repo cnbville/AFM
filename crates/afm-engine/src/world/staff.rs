@@ -2851,8 +2851,10 @@ fn college_review(w: &mut World, c: usize, p: usize, job: Job, openings: &mut Ve
             );
         }
     }
-    // A deal that runs out after a season under the bar isn't renewed.
-    if !fire && expired && read >= review::EXPIRED_READ && !contending {
+    // A deal that runs out after a season under the bar isn't renewed, at
+    // the level's readiness to let a coach go (the FBS's always).
+    let share = review::level_share(division);
+    if !fire && expired && read >= review::EXPIRED_READ && !contending && (share >= 1.0 || w.rng.chance(share)) {
         fire = true;
         why = "not retained when his contract ran out";
     }

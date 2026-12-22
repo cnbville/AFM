@@ -294,7 +294,7 @@ The picks taken in the build, all proposed, not confirmed:
 5. **Progress a boss sees** besides the record (the margin a game, close losses against blowouts, his classes, the roster against the one he inherited) at -0.6 (`PROGRESS_SEEN`), beside the fit's own win-share gain.
 6. **Legacy fades** 5% a year to half (`LEGACY_FADE`, `LEGACY_FLOOR`).
 7. **A new athletic director** in his first three seasons who didn't hire him fires 1.3 times as readily (`NEW_AD`).
-8. **The other levels** are sized on the world so each keeps its old rate: the NFL on the fit shifted +0.75 (`NFL_SHIFT`), high schools +1.0 (`HS_SHIFT`), the FCS at 0.79 of the FBS's chance and smaller colleges at 1.15 (`FCS_SHARE`, `LOWER_SHARE`; their bars carry less heat). There is no real table for these levels in the repo.
+8. **The other levels** are sized on the world so each keeps its old rate: the NFL on the fit shifted +0.75 (`NFL_SHIFT`), high schools +1.0 (`HS_SHIFT`). The colleges below the FBS were sized the same way at first (the FCS at 0.79 of the FBS's chance, the rest at 1.15) and re-sized on real on 2026-12-22 ("Below the FBS, sized on real", below).
 9. **The expired deal** (a coach at the end of his deal) is not renewed once the read passes 0.12 (`EXPIRED_READ`).
 
 ### Measured on seed 677, scale 0.02, 30 years, stand-in games
@@ -327,9 +327,31 @@ PB1's read found the world's 10 and 11 win seasons rarer than real, so its top b
 - **Built: 2.5.** A team 5 points better wins about 7 in 8 (4 in 5 before). The seed 677 world rebuilt on it, 2014-2023: win shares 0.214 apart (real 0.214), 9 wins 27.3% (29.4%), 10 wins 16.7% (20.3%), 11 wins 7.8% (11.6%); the ladder's 10 wins worth 2.58 (real 2.39), 11 wins 3.68 (3.21). Proposed, not confirmed. On engine worlds the same constant weighs a conference title game a team might decline and the pregame stories' read, so those now read a favourite as the engine plays him.
 - **What is left in a small stand-in world.** On the seed 677 rebuild, at scale 0.02, a program with under 22 men played no game (`college.rs`, the spin-up's empty-roster check), and a fifth of FBS teams lost a regular-season game that way each season, nearly always against a thin lower-division opponent they would beat: 12.49 games a season against real 12.75. Since PR 1312 (2026-12-21) only the spin-up before recorded history sits such a program; after it a thin program plays on the stand-in with its missing starters at its division's typical starter, so those games are played. A thin top (unbeaten seasons 0.2% against real 0.4%) may still keep 11 wins short; a rebuilt world would tell. The world's top bars are one draw: 4.14 after 2025 on the rebuilt world (4.52 before).
 
-PB2's measure above ran on the old 3.5, so its stand-in reads (the FCS's and smaller colleges' shares of the FBS's chance, sized to keep their old rates) read worlds whose college records now spread wider; the NFL's stand-in is its own and didn't change.
+PB2's measure above ran on the old 3.5, so its stand-in reads (the FCS's and smaller colleges' shares of the FBS's chance, sized to keep their old rates) read worlds whose college records now spread wider; the NFL's stand-in is its own and didn't change. The colleges' shares were re-sized on real on 2026-12-22 (below).
 
 Raw output, the replay tool and the real scripts are in the project folder at `afm/program-bar/win-spread/`.
+
+## Below the FBS, sized on real (2026-12-22)
+
+PB2 sized the colleges below the FBS to keep their old rates, on a world where most of them barely played: before PR 1312 a program under 22 men played no game, so at scale 0.02 most smaller colleges had few seasons for a bar to read. On current code (seed 701, scale 0.02, 30 years, the stand-in at 2.5) they fired far more than real after the season.
+
+**Real** (`data/real-world/coach_firings_lower.json`, `scripts/coach_firings_lower.py`): each division's Wikipedia season page's coaching changes, read as the FBS's are, against CFBD's team counts. The NAIA is read against its 96 programs in `colleges_lower.csv`. A year counts only where its page lists changes for 8% or more of the teams. Forced out a season (in season / after it): the FCS 7.3% (1.3% / 6.0%) over 1,490 team seasons; Division II 4.6% (0.8% / 3.8%) over 652; the NAIA 2.4% (0.4% / 2.1%) over 288, only 7 firings; Division III 1.9% (0.7% / 1.2%) over 956. The lower pages may miss a quiet parting, so these are floors. No junior college table exists.
+
+**Cause.** One share for every level below the FCS (1.15) set its review above the FBS's. The other cause was the door for an expiring deal. A deal that ran out after a season read at 0.12 or more was never renewed, at every level. The smaller colleges' deals are short and run out often, so that door alone let 4-12% of their coaches go a season (a junior college 12.3%). On the FBS it is 0.75%.
+
+**Built.** Each division has its own share of the FBS's readiness to let a coach go: the FCS 0.55, Division II 0.25, the NAIA 0.2, Division III 0.06, and junior colleges the NAIA's (`FCS_SHARE`, `D2_SHARE`, `NAIA_SHARE`, `D3_SHARE`, `JUCO_SHARE`). The expiring deal's door reads the same share, so a short deal no longer lets coaches go more often than the level's firings would (`staff.rs`, the college review). The FBS is unchanged. Proposed, not confirmed.
+
+| After the season | Main | Try 1 | Built (try 2) | Real |
+|---|---|---|---|---|
+| FCS | 9.1% | 6.1% | 6.0% | 6.0% |
+| Division II | 11.7% | 5.0% | 3.9% | 3.8% |
+| NAIA | 10.0% | 2.4% | 2.9% | 2.1% |
+| Division III | 12.9% | 1.5% | 0.8% | 1.2% |
+| Junior colleges | 19.4% | 5.8% | 4.7% | none |
+
+Try 1 had the FCS at 0.55, Division II at 0.33, the NAIA at 0.2 and Division III at 0.07. Try 2 had Division II at 0.25 and Division III at 0.05. Division III's 0.06 sits between its two runs and was not run on its own. The NAIA moved 0.5 points between two runs at the same share: one small world's noise, about 0.35 points there. The `bar_check` level table now splits every division and shows in season and after it beside real. Outputs are in the project folder at `afm/program-bar/lower-levels/`.
+
+**What is left.** The in-season firings below the FBS are still 1.2-2.4% a season against real 0.4-1.3% (the FCS about twice real). They are `in_season_firings`' own level sizes (0.4 and 0.2 of the FBS's), lane PB4's. The FBS after the season reads 6.2-6.5% on seed 701 against real 5.2%, where seed 677 on the old luck read 5.3%.
 
 ## Lanes (agreed 2026-12-20)
 
