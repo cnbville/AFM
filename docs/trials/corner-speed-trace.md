@@ -93,7 +93,7 @@ Percentage points of dropbacks in brackets. The corner twin's points allowed for
 
 League, `match_check`, seed 1 (NFL 4,000 games, FBS 2,000): NFL points 24.85 to 24.59, pass yards 214.8 to 212.7, two-high 48.8% to 47.4% of dropbacks; FBS points 25.40 to 25.31, two-high 47.8% to 45.9%.
 
-**Left.** The league's two-high share sits above real at every lean: 47.4% of NFL dropbacks, where FTN charts 39.9% (2023-25) and the 2025 mix 43.1% (Cover 2 22.9%, Cover 4 10.1%, Cover 6 5.4%, 2-man 4.7%, `engine_targets.json`). That comes from the coordinators' own shell mixes and the situation's leans, not from the burner.
+**Left.** The league's two-high share sits above real at every lean: 47.4% of NFL dropbacks, where FTN charts 39.9% (2023-25) and the 2025 mix 43.1% (Cover 2 22.9%, Cover 4 10.1%, Cover 6 5.4%, 2-man 4.7%, `engine_targets.json`). That comes from the coordinators' own shell mixes and the situation's leans, not from the burner. Sized on real on 2026-12-21: the mixes now play 40.2% (`docs/match-engine.md`, "Two-high shells sized on real calls").
 
 ## The passer's window (2026-12-21)
 

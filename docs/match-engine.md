@@ -6106,3 +6106,37 @@ Measured with `match_check` on 4,000 games a level, seed 7, over main d46b7f8 on
 Each fix alone in high school, over main 7214c78 (6.61 and 59.4% before): the break 6.69 yards a pass and 59.1%, the ball 6.70 and 58.8%. A ball 7 mph faster on every throw (a throwaway arm) gave 7.04 and 57.9%: the map's speed on the short and middle throws is the biggest part of what is left in the window, and it rests on the research's thin high school source.
 
 **What is left.** High school throws still come up 1.1 yards a pass short, and the short yards aren't only the passing: runs gain 4.98 a carry with sacks in (MaxPreps 5.99) and the game 0.45 points a play (0.58), while the winners score their margin by running 54 plays a game (real 46), not on 8.3 yards a play (engine 6.9). Not traced here (the stop rule): the long-play wall the college and pro runs share, a test league whose high school starters are drawn at 42 ± 4.5 overall when the player model's high school seniors run 32 to 49 and its five-stars 63, and high school defenses playing two-high zone on 51% of dropbacks (FBS 42%), since a high school coordinator reads too little to lean off his family's base mix.
+
+## Two-high shells sized on real calls (2026-12-21)
+
+The ask: the NFL test league played two-high on 47% of dropbacks (real about 41%), and its two-high shells gave up more than its single-high ones, where real two-high gives up a little less and far fewer explosives. Real numbers are in `data/real-world/shells.json` (`scripts/shells_real.py`: nflverse play-by-play with participation's FTN coverage, 2022-25 regular seasons, 75,618 dropbacks charted one-high or two-high). `match_check` prints the shells by situation against it, and `AFM_SHELL=1` the throws behind them.
+
+**The real shape.** Two-high (Cover 2, 4, 6, 2-man) on 41.5% of those dropbacks: 39.9% in the middle downs, 47.7% on second or later and 8 or more to go, 24.9% with 2 or less. A dropback against two-high gains 6.27 yards at 0.036 EPA, against one-high 6.49 at 0.056; 20+ gains 7.1% and 9.2%; sacks 5.0% each. Against two-high the passer throws shorter (7.07 air yards, one-high 8.20), deep less (10.1% of throws 20+ in the air, 12.5%) and completes more (68.2%, 62.4%).
+
+**Cause 1, the call** (`game/calling.rs`, `shell_mix`). The four coordinators' families were guessed weights (Cover 3, quarters, man pressure, Cover 2, each a quarter of the test league), and they called Cover 2 and Tampa 2 on 24.5% of dropbacks (real Cover 2, Tampa 2 charted with it, 19.1%) and Cover 3 and Cover 3 match on 18.2% (real 24.6%). The situation's leans are about real's size (second and 8+ against the middle downs: odds × 1.5, real 1.37; 2 or less × 0.55, real 0.50), so the base was the cause. Each family's Cover 3 and Cover 3 match are now × 1.45, Cover 6 × 1.29, Cover 2, Tampa 2 and 2-man × 0.73, so every family keeps its lean and the league's mix is real's. Cover 0 stays at 7.0% (real 4.1%): its red zone and short-yardage leans were sized on it.
+
+**Results** (`AFM_SHELL=1 match_check <level> <games> 1`, NFL 4,000, FBS 2,000, high school 1,000, main b5dabcb and after):
+
+| | main | this lane | real (NFL) |
+|---|---|---|---|
+| NFL two-high, all dropbacks | 47.1% | 40.2% | 41.5% |
+| NFL middle downs / 2nd and 8+ / 2 or less | 45.0 / 56.9 / 26.8% | 38.3 / 49.0 / 22.8% | 39.9 / 47.7 / 24.9% |
+| NFL man share | 41.9% | 39.3% | 36.2% |
+| NFL EPA a dropback, two-high / one-high | +0.098 / +0.085 | +0.108 / +0.102 | +0.036 / +0.056 |
+| NFL yards a dropback, two / one | 6.52 / 5.93 | 6.53 / 6.09 | 6.27 / 6.49 |
+| NFL 20+ gains a dropback, two / one | 7.9% / 7.3% | 7.7% / 7.3% | 7.1% / 9.2% |
+| NFL points a team game | 25.61 | 25.94 | 22.51 |
+| NFL pass yards | 222.1 | 225.0 | 218.6 |
+| NFL completion | 64.6% | 64.8% | 64.5% |
+| FBS two-high | 45.8% | 38.8% | |
+| FBS points | 25.10 | 25.26 | 26.97 (cfbfastR) |
+| High school two-high | 49.9% | 44.4% | |
+| High school points | 22.61 | 22.44 | 25.9 (MaxPreps) |
+
+The league's mix is real's, and per dropback the two shells are now about even (+0.006 EPA apart, real -0.020). The points rose 0.33 a game because the engine's Cover 3 is its leakiest coverage (+0.20 EPA a dropback, real +0.10), and it is called more.
+
+**Cause 2, how the shells play, traced and not fixed.** The explosives still run the wrong way, from two places:
+- **Against Cover 2 and Tampa 2 the passer throws deep 1.6 times real's share** (16% of throws 20+ in the air, real 9.2%; air 9.7 yards, real 6.2), and the deep ball is open: 3.6 yards from the nearest man at the catch, the most of any coverage (Cover 3 2.1, Cover 4 2.2). At the throw the nearest deep man is 9.6 yards to the side of the aim point (Cover 3 5.6). On deep balls toward the sideline (the aim 0 to 6 yards in) he stands 15 yards in from the sideline, 13.5 yards off: with two verticals in his half the half safety splits them (`0.6 × their mean + 0.4 × the deepest`), and the inside one is the deepest early. One try, a half safety playing a lone vertical over the top from the inside (2 yards, in place of 0.65 of the way from his spot), moved nothing (16.2% deep), since the open ball comes off two verticals, not one; taken out. Their catch rate on those balls is real's (39.7%, real 37.6%): it is the volume.
+- **Against man (Cover 1, 2-man) the passer rarely throws deep and lives in the flat**: go, fade and seam 6.0% of Cover 1's targets (real 13.1%) and the flat, quick out and swing 38.2% (22.7%) at 73% caught, so one-high's 20+ gains are 7.3% of dropbacks (real 9.2%) and Cover 1 completes 66% (real 58%).
+
+Sizes proposed, not confirmed.
