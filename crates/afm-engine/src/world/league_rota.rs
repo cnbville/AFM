@@ -87,18 +87,14 @@ pub(crate) struct Form {
 /// (`league_schedules.csv`; after 2026 the last known format goes on), and
 /// each listed rivalry. A league that publishes its yearly games leaves the
 /// other rivalries inside it to the rotation, as the SEC does with Alabama
-/// and LSU from 2026; a rival who joined it since keeps his.
+/// and LSU from 2026; a rival who joined it since keeps his. Divisions go
+/// once a member has no game left for the others (the ACC with Notre Dame
+/// in 2020).
 pub(crate) fn form(w: &World, league: &str, members: &[usize], games: u32, season: i32) -> Form {
     let rows: Vec<&LeagueRow> = LEAGUE_FORMS.iter().filter(|r| r.league == league && r.holds(season)).collect();
     let id: HashMap<&str, usize> = members.iter().map(|&p| (w.programs[p].real_name.as_str(), p)).collect();
     let here = |r: &LeagueRow| -> Vec<usize> { r.schools.iter().filter_map(|s| id.get(s.as_str()).copied()).collect() };
     let mut yearly = BTreeSet::new();
-    let divisions: Vec<Vec<usize>> = rows.iter().filter(|r| r.kind == LeagueKind::Division).map(|r| here(r)).collect();
-    for d in split(divisions, members, games) {
-        for (k, &a) in d.iter().enumerate() {
-            yearly.extend(d[k + 1..].iter().map(|&b| pair(a, b)));
-        }
-    }
     for r in rows.iter().filter(|r| r.kind == LeagueKind::Annual) {
         if let [a, b] = here(r)[..] {
             yearly.insert(pair(a, b));
@@ -115,6 +111,21 @@ pub(crate) fn form(w: &World, league: &str, members: &[usize], games: u32, seaso
             yearly.insert(pair(a, b));
         }
     }
+    let divisions: Vec<Vec<usize>> = rows.iter().filter(|r| r.kind == LeagueKind::Division).map(|r| here(r)).collect();
+    let mut inside = yearly.clone();
+    for d in split(divisions, members) {
+        for (k, &a) in d.iter().enumerate() {
+            inside.extend(d[k + 1..].iter().map(|&b| pair(a, b)));
+        }
+    }
+    // Divisions that leave a member no game for the rest of the league go.
+    let stuck = |&p: &usize| {
+        let n = inside.iter().filter(|q| q.0 == p || q.1 == p).count();
+        n >= games as usize && n + 1 < members.len()
+    };
+    if !members.iter().any(stuck) {
+        yearly = inside;
+    }
     Form { yearly, single: rows.iter().any(|r| r.kind == LeagueKind::Single) }
 }
 
@@ -127,10 +138,9 @@ pub(crate) fn conference_games(division: Division, league: &str, members: usize,
 }
 
 /// The league's divisions with the members it has now: a school that joined
-/// since goes to the smallest. A league whose divisions no longer fit (one
-/// is three schools bigger, or has more games than the season) drops them,
-/// as the MAC and the Mountain West did.
-fn split(mut divisions: Vec<Vec<usize>>, members: &[usize], games: u32) -> Vec<Vec<usize>> {
+/// since goes to the smallest. A league whose divisions are three schools
+/// apart drops them, as the MAC and the Mountain West did.
+fn split(mut divisions: Vec<Vec<usize>>, members: &[usize]) -> Vec<Vec<usize>> {
     if divisions.len() < 2 {
         return Vec::new();
     }
@@ -142,7 +152,7 @@ fn split(mut divisions: Vec<Vec<usize>>, members: &[usize], games: u32) -> Vec<V
     }
     let size = |d: &Vec<usize>| d.len();
     let (most, least) = (divisions.iter().map(size).max().unwrap_or(0), divisions.iter().map(size).min().unwrap_or(0));
-    if most > least + 2 || most as u32 > games + 1 {
+    if most > least + 2 {
         return Vec::new();
     }
     divisions
@@ -150,7 +160,7 @@ fn split(mut divisions: Vec<Vec<usize>>, members: &[usize], games: u32) -> Vec<V
 
 /// Whether two league members' game is Army and Navy's, which is never a
 /// league game.
-fn army_navy(w: &World, a: usize, b: usize) -> bool {
+pub(crate) fn army_navy(w: &World, a: usize, b: usize) -> bool {
     let name = |p: usize| w.programs[p].real_name.as_str();
     matches!((name(a), name(b)), ("Army", "Navy") | ("Navy", "Army"))
 }

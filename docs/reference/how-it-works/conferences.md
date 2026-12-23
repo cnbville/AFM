@@ -1,6 +1,6 @@
 # Conferences: moves and league schedules, how it works today
 
-Checked over main 998a942 on 2026-12-23 (thread "Make big leagues invite the right schools"), before it merged; "League schedules" over main d60235e on 2026-12-23 (thread "Rotate league opponents like real").
+Checked over main 998a942 on 2026-12-23 (thread "Make big leagues invite the right schools"), before it merged; "League schedules" over main d3b3801 on 2026-12-23 (thread "Rotate league opponents like real").
 
 Who changes FBS conference after 2026, what the networks pay for a school, and what a league with no team left holds. The history before 2026 is the real one (`college_history.csv`). Every size here is proposed, not confirmed; the targets are the real moves of 2005-2025 (`data/real-world/realign_real.json`, from `data/real-world/scripts/realign_real.py`).
 
@@ -31,21 +31,23 @@ Every college league at every level sets its games when the season's schedule is
 - **Rivalries:** a league whose yearly games are all on file lets its other rivalries rotate, as the SEC does with Alabama and LSU from 2026. A rivalry with a school that joined later stays yearly.
 - **The rest rotate** (`worth`, `opponents`): the return of last season's first game comes first, then pairs that have never met, then the longest wait. Most leagues play an opponent two years running, home and away; the ones marked `single` change every rotating game each year (the SEC, Big Ten, Big 12 and ACC now).
 - **Where:** the school that hosted longest ago hosts (`hosts`). A site repeats only when home and road games can't come out even otherwise (one more or fewer in an odd count), and a pair that has repeated is the last to repeat again. A yearly rivalry keeps its real alternation (`data/real-world/rivalry_hosts.csv`, `rivalry_host`); a neutral site stays neutral. Rivalries outside a league use the same alternation.
-- **Members change:** the memory is by pair of schools, so a newcomer has met nobody and comes first; everyone else keeps their turn. A newcomer joins the smallest division. Divisions are dropped when one is three schools bigger or has more games than the season (`split`).
+- **Members change:** the memory is by pair of schools, so a newcomer has met nobody and comes first; everyone else keeps their turn. A newcomer joins the smallest division. Divisions are dropped when one is three schools bigger (`split`) or when they leave a member no game for the rest of the league, as in the ACC with Notre Dame in 2020 (`form`).
 - **Army and Navy** play eight league games each beside their own game, which is never a league game.
 - **Memory:** every pair's last meeting and when each last hosted, up to 30 years back, on the season (`CollegeSeason::met`). A file from before 2026-12-23 has none and starts from the seasons it holds.
 - **An odd count** (the ACC's 17 schools at nine games) leaves one school a game short.
 
-Longest wait between two members, over 40 seasons of one format (`tests/league_rota.rs`), against the real league's plan:
+Over 40 seasons of one format (`tests/league_rota.rs`, 146 real leagues since 1984 and plain ones of 4 to 24 schools): the longest wait between two members, and the longest until a school hosts the same opponent again.
 
-| League | Longest wait | Real |
-|---|---|---|
-| SEC from 2026 | 2 years, both sites in 4 | the same |
-| SEC 2012-23 | 6 | 6 |
-| Big Ten from 2024 | 3, both sites in up to 9 | everyone at least twice in five years |
-| Big 12 from 2024 | 2 | 2 |
-| ACC from 2024 (17 schools) | 3 | everyone home and away in seven years |
-| MAC, CUSA, 14 schools in divisions | 7 | 6 to 7 |
+| League | Longest wait | Hosts again within | Real plan |
+|---|---|---|---|
+| SEC from 2026 | 2 years | 4 | the same |
+| SEC 2014-23 | 6 | 12 | the same |
+| Big Ten from 2024 | 3 | 12 at worst | everyone home and away in five |
+| Big 12 from 2024 | 2 | 10 at worst | everyone home and away in four |
+| ACC from 2024 (17 schools) | 3 | 10 at worst | everyone home and away in seven |
+| MAC, CUSA, 14 schools in divisions | 7 | 8 | 6 to 7 |
+
+In a league whose opponents change every year, nine games in ten go to the other school and the tenth stays, to keep home and road games even; the real leagues plan their sites years ahead and do a little better.
 
 Real waits by league: `data/real-world/league_rotation.json`. Not in it yet: the published opponents of 2026 and after, and the ACC's ninth league game.
 

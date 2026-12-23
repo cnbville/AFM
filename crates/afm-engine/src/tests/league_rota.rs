@@ -7,22 +7,44 @@
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use crate::calendar::YearDates;
-use crate::world::data::{Division, LEAGUE_FORMS, LeagueKind};
-use crate::world::league_rota::{Form, Meetings, Pair, conference_games, form, pair, remember, season_games};
+use crate::calendar::data::RIVALRIES;
+use crate::world::data::{Division, LEAGUE_FORMS};
+use crate::world::deals;
+use crate::world::league_rota::{
+    Form, Meetings, Pair, army_navy, conference_games, form, pair, remember, season_games,
+};
 use crate::world::schedule::{self, GameKind};
 use crate::world::{World, WorldOptions};
 
+/// A world with the members of 2025.
 fn world() -> World {
-    World::empty(WorldOptions { scale: 0.001, history_years: 0, ..Default::default() })
+    let mut w = World::empty(WorldOptions { scale: 0.001, history_years: 0, ..Default::default() });
+    move_on(&mut w, 2025);
+    w
 }
 
 fn id(w: &World, name: &str) -> usize {
     w.programs.iter().position(|p| p.real_name == name).unwrap_or_else(|| panic!("no program {name}"))
 }
 
+/// Whether two schools' rivalry is played at a neutral site.
+fn neutral(w: &World, a: usize, b: usize) -> bool {
+    let (a, b) = (&w.programs[a].real_name, &w.programs[b].real_name);
+    RIVALRIES.iter().any(|r| r.neutral.is_some() && ((r.a == a && r.b == b) || (r.a == b && r.b == a)))
+}
+
 /// Forty seasons of a league in one format: each pair's seasons and hosts,
 /// with every season's opponents and home games checked.
-fn play(w: &World, members: &[usize], games: u32, form: &Form, what: &str) -> BTreeMap<Pair, Vec<(i32, usize)>> {
+/// `missing`: the yearly games that may give way, when uneven divisions
+/// can't fit them all.
+fn play(
+    w: &World,
+    members: &[usize],
+    games: u32,
+    form: &Form,
+    missing: usize,
+    what: &str,
+) -> BTreeMap<Pair, Vec<(i32, usize)>> {
     let mut met = Meetings::new();
     let mut seen: BTreeMap<Pair, Vec<(i32, usize)>> = BTreeMap::new();
     for season in 2100..2140 {
@@ -31,20 +53,22 @@ fn play(w: &World, members: &[usize], games: u32, form: &Form, what: &str) -> BT
         let mut pairs = BTreeSet::new();
         for &(h, a) in &legs {
             assert!(pairs.insert(pair(h, a)), "{what}: a pair plays once");
+            let site = if neutral(w, h, a) { 0 } else { 1 };
             let c = count.entry(h).or_default();
-            (c.0, c.1) = (c.0 + 1, c.1 + 1);
+            (c.0, c.1) = (c.0 + 1, c.1 + site);
             let c = count.entry(a).or_default();
-            (c.0, c.1) = (c.0 + 1, c.1 - 1);
+            (c.0, c.1) = (c.0 + 1, c.1 - site);
         }
         // Everyone plays the league's games; one plays one fewer when the
         // count can't come out even.
         let short: u32 = members.iter().map(|m| games - count.get(m).map_or(0, |c| c.0)).sum();
         assert_eq!(short, members.len() as u32 * games % 2, "{what} {season}: games short");
         assert!(count.values().all(|c| c.1.abs() <= 1), "{what} {season}: home and road games");
-        assert!(form.yearly.iter().all(|p| pairs.contains(p)), "{what} {season}: a yearly game missing");
+        let gone = form.yearly.iter().filter(|p| !pairs.contains(p)).count();
+        assert!(gone <= missing, "{what} {season}: {gone} yearly games missing");
         for (h, a) in legs {
             seen.entry(pair(h, a)).or_default().push((season, h));
-            remember(&mut met, season, (h, a), false);
+            remember(&mut met, season, (h, a), neutral(w, h, a));
         }
     }
     seen
@@ -52,10 +76,13 @@ fn play(w: &World, members: &[usize], games: u32, form: &Form, what: &str) -> BT
 
 /// The longest any pair waited between games (the first season to its
 /// first game included), and the longest until both had hosted.
-fn waits(members: &[usize], seen: &BTreeMap<Pair, Vec<(i32, usize)>>) -> (i32, i32) {
+fn waits(w: &World, members: &[usize], seen: &BTreeMap<Pair, Vec<(i32, usize)>>) -> (i32, i32) {
     let (mut wait, mut sites) = (0, 0);
     for (k, &a) in members.iter().enumerate() {
         for &b in &members[k + 1..] {
+            if army_navy(w, a, b) {
+                continue;
+            }
             let Some(games) = seen.get(&pair(a, b)) else { return (i32::MAX, i32::MAX) };
             wait = wait.max(games[0].0 - 2099);
             wait = games.windows(2).map(|g| g[1].0 - g[0].0).max().unwrap_or(0).max(wait);
@@ -84,42 +111,66 @@ fn needed(members: &[usize], games: u32, form: &Form) -> i32 {
     members.iter().map(need).max().unwrap_or(1)
 }
 
-/// Every real league whose members the file lists, in every stretch of its
-/// own format, and leagues of every size with no format on file.
+/// A world in 1983, and its real moves up to a season.
+fn past() -> World {
+    World::empty(WorldOptions { scale: 0.001, history_years: 42, ..Default::default() })
+}
+
+fn move_on(w: &mut World, year: i32) {
+    while w.year < year {
+        w.year += 1;
+        w.dates = YearDates::new(w.year);
+        crate::world::program::apply_history(w);
+    }
+}
+
+/// Every real league with a format on file, with its real members in each
+/// season its members or its format changed, and leagues of every size
+/// with no format.
 #[test]
 fn every_leagues_rotation_keeps_real_waits() {
-    let w = world();
-    let by_name: HashMap<&str, usize> = w.programs.iter().map(|p| (p.real_name.as_str(), p.id)).collect();
-    let starts: BTreeSet<(&str, i32)> = LEAGUE_FORMS.iter().map(|r| (r.league.as_str(), r.first)).collect();
-    let mut tried = 0;
-    for (league, season) in starts {
-        let rows = LEAGUE_FORMS.iter().filter(|r| r.league == league && r.holds(season));
-        let listed = rows.filter(|r| matches!(r.kind, LeagueKind::Division | LeagueKind::League));
-        let members: BTreeSet<usize> =
-            listed.flat_map(|r| &r.schools).filter_map(|s| by_name.get(s.as_str()).copied()).collect();
-        let members: Vec<usize> = members.into_iter().collect();
-        if members.len() < 8 {
-            continue;
+    let mut w = past();
+    let leagues: BTreeSet<&str> = LEAGUE_FORMS.iter().map(|r| r.league.as_str()).collect();
+    let mut last: HashMap<&str, (Vec<usize>, BTreeSet<Pair>, bool)> = HashMap::new();
+    let (mut tried, mut sizes) = (0, BTreeSet::new());
+    for season in 1984..=2026 {
+        move_on(&mut w, season);
+        for &league in &leagues {
+            let on = |p: &&crate::world::program::Program| p.conference == league && p.fields_games(season);
+            let members: Vec<usize> = w.programs.iter().filter(on).map(|p| p.id).collect();
+            if members.len() < 4 {
+                continue;
+            }
+            let division = w.programs[members[0]].division;
+            let games = conference_games(division, league, members.len(), season);
+            let form = form(&w, league, &members, games, season);
+            let now = (members.clone(), form.yearly.clone(), form.single);
+            if last.get(league) == Some(&now) {
+                continue;
+            }
+            last.insert(league, now);
+            // Divisions of different sizes have different numbers of games
+            // left for each other, so a few of the smaller one's give way.
+            let within = |m: &usize| form.yearly.iter().filter(|p| p.0 == *m || p.1 == *m).count();
+            let uneven = members.iter().map(within).max() != members.iter().map(within).min();
+            let what = format!("{league} {season} ({} schools, {games} games)", members.len());
+            let (wait, sites) = waits(&w, &members, &play(&w, &members, games, &form, 3 * uneven as usize, &what));
+            let need = needed(&members, games, &form);
+            println!("{what}, {} yearly: waits {wait} of {need}, home and away in {sites}", form.yearly.len());
+            assert!(wait <= need + if form.single { 1 } else { 2 }, "{what}: a pair waited {wait}, needed {need}");
+            sizes.insert(members.len());
+            tried += 1;
         }
-        let division = w.programs[members[0]].division;
-        let games = conference_games(division, league, members.len(), season);
-        let form = form(&w, league, &members, games, season);
-        let what = format!("{league} {season} ({} schools, {games} games)", members.len());
-        let (wait, sites) = waits(&members, &play(&w, &members, games, &form, &what));
-        let need = needed(&members, games, &form);
-        println!("{what}: waits {wait} of {need}, both sites in {sites}");
-        // An uneven league can take one more round trip.
-        assert!(wait <= need + if form.single { 1 } else { 2 }, "{what}: a pair waited {wait}, needed {need}");
-        tried += 1;
     }
-    assert!(tried >= 30, "{tried} real formats tried");
+    println!("{tried} real leagues of {sizes:?} schools");
+    assert!(tried >= 100, "{tried} real leagues tried");
     for n in 4..=24 {
         for single in [false, true] {
             let members: Vec<usize> = (0..n).collect();
             let games = (n as u32 - 1).min(if n > 16 { 9 } else { 8 });
             let form = Form { yearly: BTreeSet::new(), single };
             let what = format!("{n} schools, single {single}");
-            let (wait, _) = waits(&members, &play(&w, &members, games, &form, &what));
+            let (wait, _) = waits(&w, &members, &play(&w, &members, games, &form, 0, &what));
             assert!(wait <= needed(&members, games, &form) + 2, "{what}: a pair waited {wait}");
         }
     }
@@ -129,8 +180,8 @@ fn every_leagues_rotation_keeps_real_waits() {
 fn seasons(w: &mut World, years: i32) -> BTreeMap<Pair, Vec<(i32, usize)>> {
     let mut seen: BTreeMap<Pair, Vec<(i32, usize)>> = BTreeMap::new();
     for _ in 0..years {
-        w.year += 1;
-        w.dates = YearDates::new(w.year);
+        let next = w.year + 1;
+        move_on(w, next);
         w.college_prev = w.college.take();
         w.college = Some(crate::world::college::new_season(w));
         for g in w.college.as_ref().unwrap().games.iter().filter(|g| g.conference) {
@@ -171,7 +222,7 @@ fn the_world_rotates_its_leagues_season_by_season() {
     for c in cs {
         for p in w.programs.iter().filter(|p| p.fields_games(c.year)) {
             let n = c.games.iter().filter(|g| g.conference && g.involves(p.id)).count() as u32;
-            let want = crate::world::deals::conference_games(&w, p.id, c.year);
+            let want = deals::conference_games(&w, p.id, c.year);
             assert!(n + 1 >= want, "{} {}: {n} of {want} league games", p.real_name, c.year);
             if p.division == Division::FBS && p.conference != "ACC" {
                 assert_eq!(n, want, "{} {}", p.real_name, c.year);
@@ -219,9 +270,12 @@ fn a_league_rotates_on_when_its_members_change() {
 fn the_rotation_survives_a_save_and_a_load() {
     let mut w = world();
     seasons(&mut w, 3);
+    deals::top_up(&mut w);
     let (next, dates) = (w.year + 1, YearDates::new(w.year + 1));
     let league = |games: Vec<schedule::Game>| -> Vec<(usize, usize)> {
-        games.iter().filter(|g| g.conference).map(|g| (g.home, g.away)).collect()
+        let mut v: Vec<_> = games.iter().filter(|g| g.conference).map(|g| (g.home, g.away)).collect();
+        v.sort_unstable();
+        v
     };
     let want = league(schedule::build(&w, next, &dates));
     let known = w.college.as_ref().unwrap().met.len();
@@ -233,7 +287,11 @@ fn the_rotation_survives_a_save_and_a_load() {
         let _ = std::fs::remove_file(&f);
         r
     };
+    let dated = |w: &World| -> Vec<_> {
+        schedule::build(w, next, &dates).iter().map(|g| (g.date, g.home, g.away, g.conference)).collect()
+    };
     let r = saved(&w, "new");
+    assert_eq!(dated(&r), dated(&w));
     assert_eq!(r.college.as_ref().unwrap().met, w.college.as_ref().unwrap().met);
     assert_eq!(league(schedule::build(&r, next, &dates)), want);
 
