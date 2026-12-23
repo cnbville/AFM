@@ -435,6 +435,41 @@ fn specialist_draft_discount(pos: Position) -> f64 {
     }
 }
 
+impl PortalMarket {
+    /// The bar an entrant must clear for a program to call him at spot
+    /// `k` (before the notch-down slack): the weakest quarter of the
+    /// starters at its own level, inside FBS its tier's (a save from before
+    /// the tiers reads FBS's whole bar).
+    pub(crate) fn bar(&self, prog: &Program, k: usize) -> f64 {
+        let tiers = if WHOLE_FBS_BAR.load(std::sync::atomic::Ordering::Relaxed) { None } else { self.fbs_floors };
+        match (tiers, fbs_tier(prog, self.season)) {
+            (Some(f), Some(t)) => f[t][k],
+            _ => self.floors[prog.division as usize][k],
+        }
+    }
+}
+
+/// Trial tooling (`debug::whole_fbs_bar`): the portal's bar and notch read
+/// on all of FBS as one level, as before 2026-12-23, for a before and after
+/// on one build.
+pub(crate) static WHOLE_FBS_BAR: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// A program's tier inside FBS in a season: 0 for the power conferences,
+/// 1 for the Group of 5 (None outside FBS).
+pub(crate) fn fbs_tier(prog: &Program, season: i32) -> Option<usize> {
+    (prog.division == Division::FBS).then(|| if prog.power_conference(season) { 0 } else { 1 })
+}
+
+/// A program's level for a transfer, top first: the power conferences, the
+/// Group of 5, then each division below FBS in its order.
+pub(crate) fn level_rank(prog: &Program, season: i32) -> usize {
+    let tier = if WHOLE_FBS_BAR.load(std::sync::atomic::Ordering::Relaxed) { None } else { fbs_tier(prog, season) };
+    match tier {
+        Some(t) => t,
+        None => prog.division as usize + 1,
+    }
+}
+
 pub(crate) fn competition_discount(d: Division) -> f64 {
     match d {
         Division::FBS => 0.0,
@@ -8999,6 +9034,11 @@ pub(crate) struct PortalMarket {
     #[serde(default)]
     lifts: super::nil_bid::Lifts,
     floors: [[f64; POSITION_COUNT]; DIVISION_COUNT],
+    /// The same bar inside FBS by tier, the power conferences (0) and the
+    /// Group of 5 (1); a save from before it reads FBS's whole bar until
+    /// its window closes.
+    #[serde(default)]
+    fbs_floors: Option<[[f64; POSITION_COUNT]; 2]>,
     open: Vec<[usize; POSITION_COUNT]>,
     backups_best: Vec<[f64; POSITION_COUNT]>,
     depth: Vec<Vec<Vec<f64>>>,
@@ -9818,12 +9858,17 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
     w.rebuild_rosters();
     // Position medians of starters' play by division, the bar to move up.
     let mut starters: [[Vec<f64>; POSITION_COUNT]; DIVISION_COUNT] = Default::default();
+    // FBS starters by tier, the power conferences and the Group of 5 apart.
+    let mut fbs_starters: [[Vec<f64>; POSITION_COUNT]; 2] = Default::default();
     for p in w.people.iter() {
         if p.stage == Stage::College
             && p.last_role == Some(PlayingTime::Starter)
             && let (Some(c), Some(perf)) = (p.college, p.last_performance.get())
         {
             starters[w.programs[c].division as usize][p.player.position.index()].push(perf);
+            if let Some(t) = fbs_tier(&w.programs[c], label) {
+                fbs_starters[t][p.player.position.index()].push(perf);
+            }
         }
     }
     let mut medians = [[99.0; POSITION_COUNT]; DIVISION_COUNT];
@@ -9836,6 +9881,15 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
             if !v.is_empty() {
                 medians[d][k] = v[v.len() / 2];
                 floors[d][k] = v[v.len() / 4];
+            }
+        }
+    }
+    let mut fbs_floors = [[99.0; POSITION_COUNT]; 2];
+    for (t, list) in fbs_starters.iter_mut().enumerate() {
+        for (k, v) in list.iter_mut().enumerate() {
+            v.sort_by(|a, b| a.total_cmp(b));
+            if !v.is_empty() {
+                fbs_floors[t][k] = v[v.len() / 4];
             }
         }
     }
@@ -10333,6 +10387,7 @@ pub(crate) fn portal_open(w: &mut World, which: super::clock::PortalWindow, clos
         medians,
         lifts: bid_lifts(w),
         floors,
+        fbs_floors: Some(fbs_floors),
         open,
         backups_best,
         depth,
@@ -10530,9 +10585,10 @@ fn suitors(
     let pos = p0.player.position;
     let k = pos.index();
     let perf = super::nil_bid::market_read(w, p0, &mk.unproven);
-    let (medians, floors) = (mk.medians, mk.floors);
+    let medians = mk.medians;
     let median = |d: Division| medians[d as usize][k];
-    let floor = |d: Division| floors[d as usize][k];
+    let floor = |j: usize| mk.bar(&w.programs[j], k);
+    let from_rank = level_rank(&w.programs[c], mk.label);
     let slots = crate::league::depth_slots(pos).starters;
     let (counted, today_adds, bonds, pwant, norms, season) = (s.counted, s.adds, s.bonds, s.pwant, s.norms, s.season);
     // Sandbox mode (test switches): your offers land past your roster
@@ -10677,11 +10733,17 @@ fn suitors(
             // The bar is the weakest quarter of the level's starters, not
             // the middle (part B 10: real FBS entrants land at FBS about
             // half the time, mostly as depth at a program a notch down;
-            // the median bar sent four in five down a level). Your staff's
-            // board has its own bar, from its reads.
+            // the median bar sent four in five down a level). Inside FBS the
+            // level is the tier: a Group of 5 school's bar is the weakest
+            // quarter of Group of 5 starters, and a power school's man is a
+            // notch down there. Before 2026-12-23 every FBS school read the
+            // bar of all FBS starters, so a power backup who would start at
+            // a Group of 5 school met a bar it doesn't keep, and two power
+            // leavers in three went below FBS (real one in eight).
+            // Your staff's board has its own bar, from its reads.
             let floored = board.is_none()
                 && bond == 0.0
-                && perf + 2.0 < floor(d) - if d as usize > from as usize { 3.0 } else { 0.0 };
+                && perf + 2.0 < floor(j) - if level_rank(&wr.programs[j], mk.season) > from_rank { 3.0 } else { 0.0 };
             if !allowed || floored {
                 return None;
             }

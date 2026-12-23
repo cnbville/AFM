@@ -201,6 +201,7 @@ mod portal_landings;
 mod portal_recruiting;
 mod portal_talks;
 mod portal_tape;
+mod portal_tiers;
 mod praise;
 mod press_leverage;
 mod private_talk;

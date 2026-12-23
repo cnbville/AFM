@@ -296,6 +296,12 @@ pub fn no_elsewhere(on: bool) {
     crate::world::elsewhere::OFF.store(on, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// The portal's bar read on all of FBS as one level, as before 2026-12-23
+/// (`recruiting::WHOLE_FBS_BAR`), for a before and after on one build.
+pub fn whole_fbs_bar(on: bool) {
+    rec::WHOLE_FBS_BAR.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
 /// What waits elsewhere for one FBS starter on the winter window's day.
 pub struct Elsewhere {
     /// His index in `World::people`.
