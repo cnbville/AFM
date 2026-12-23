@@ -115,7 +115,7 @@ fn power(w: &mut World, year: i32, third: f64) -> usize {
             p.division == Division::FBS && p.power_four() && ncaa::shares_revenue(p, year)
         })
         .unwrap();
-    let share = ncaa::revenue_share(&w.programs[j], year, 0.0);
+    let share = ncaa::revenue_share(&w.programs[j], year, 0.0, &w.changes);
     let c = &mut w.programs[j].collective;
     (c.school, c.budget, c.retention) = (share, share + third, 0.0);
     j
@@ -144,7 +144,7 @@ fn the_fund_opens_when_signed_and_deals_count_from_2028() {
     w.today = Date::ymd(2028, 1, 1);
     sports_act::day(&mut w);
     let d = w.programs[j].collective.clone();
-    let cap = ncaa::FOOTBALL_SHARE * ncaa::revenue_cap(2028).unwrap();
+    let cap = ncaa::FOOTBALL_SHARE * ncaa::revenue_cap(&w.changes, 2028).unwrap();
     let limit = ncaa::FOOTBALL_SHARE * 22.5e6 * 1.04f64.powi(2);
     assert!((d.budget - d.retention - cap).abs() < 1.0, "{d:?}");
     assert!(d.retention > c.retention && d.retention <= limit + 1.0);

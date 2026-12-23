@@ -767,6 +767,7 @@ fn main() {
                 two_from: rules.two_point_from,
                 qb_run: 0.3,
                 qb_legs: 0.0,
+                kill: 0.0,
                 seed: seed ^ k as u32,
                 favs: Vec::new(),
                 tells: film_tells(&teams[h].film),
