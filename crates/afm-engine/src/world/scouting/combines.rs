@@ -226,6 +226,7 @@ pub fn numbers(m: &Mark, forty: Option<f64>) -> String {
 /// The night's letter: how many were tested, how the finds were made, then
 /// each one with his numbers from the day, a lead.
 fn letter(w: &mut World, prog: usize, stop: &Stop, tested: usize, ours: usize, who: u32, flags: &[Flag]) {
+    let kids = if tested == 1 { "1 kid".to_string() } else { format!("{} kids", num(tested as i64)) };
     let d = stop.date;
     let there = who >= COACH;
     if flags.is_empty() && ours == 0 && !there {
@@ -244,12 +245,12 @@ fn letter(w: &mut World, prog: usize, stop: &Stop, tested: usize, ours: usize, w
         Look::Projection => "by what they'll become",
     };
     let mut open = if there {
-        format!("I worked {} today: {} kids tested, and I watched them {sorted}.", stop.name(), num(tested as i64))
+        format!("I worked {} today: {} tested, and I watched them {sorted}.", stop.name(), kids)
     } else {
         format!(
-            "The results from {} are posted: {} kids tested. I read the whole sheet {sorted} and pulled the film on the ones it put first.",
+            "The results from {} are posted: {} tested. I read the whole sheet {sorted} and pulled the film on the ones it put first.",
             stop.name(),
-            num(tested as i64)
+            kids
         )
     };
     if !there && !combines::rule(w.programs[prog].division, d) {
