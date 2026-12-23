@@ -1393,6 +1393,14 @@ pub fn position_men(w: &World, team: Team, g: Pos) -> Vec<usize> {
 /// half an hour of your week, with the room's position coach at the front.
 pub fn start_position_room(w: &mut World, g: Pos) -> Result<u32, String> {
     let team = Team::seat(w).ok_or("You have no team.")?;
+    if !w.runs_room(g) {
+        return Err(format!(
+            "The {} room is {}'s to call together. Your job covers {}.",
+            g.name(),
+            folk::head_coach(w),
+            w.your_controls()
+        ));
+    }
     let code = g as u64;
     if let Some(s) = w.folk.scenes.iter().find(|s| !s.done && s.kind == Kind::PositionRoom && s.a == code) {
         return Ok(s.id);

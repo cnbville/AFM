@@ -766,12 +766,13 @@ pub fn real_draft_shares() -> [f64; afm_engine::positions::POSITION_COUNT] {
     let csv = include_str!("../../../data/real-world/draft_positions_2000_2025.csv");
     let header: Vec<&str> = csv.lines().next().unwrap_or_default().split(',').collect();
     let row: Vec<&str> = csv.lines().find(|l| l.starts_with("all,")).unwrap_or_default().split(',').collect();
+    let demand: serde_json::Value =
+        serde_json::from_str(include_str!("../../../data/real-world/draft_demand.json")).unwrap_or_default();
     let mut out = [0.0; afm_engine::positions::POSITION_COUNT];
     for pos in Position::ALL {
         let key = format!("pct_{}", pos.name());
-        if let Some(k) = header.iter().position(|h| *h == key) {
-            out[pos.index()] = row.get(k).and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0) / 100.0;
-        }
+        let listed = header.iter().position(|h| *h == key).and_then(|k| row.get(k)?.parse::<f64>().ok());
+        out[pos.index()] = demand["draft_share"][pos.name()].as_f64().or(listed).unwrap_or(0.0) / 100.0;
     }
     out
 }

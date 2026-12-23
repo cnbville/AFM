@@ -60,6 +60,30 @@ fn the_desk_files_answers_and_clears_its_mail() {
     // Saved mail survives the 30-day clearing; the rest goes.
     ok(&mut g, "mail_set", json!({ "id": id, "saved": true }));
     ok(&mut g, "holiday", json!({ "days": 45 }));
+    // Each ask says who he is and whether Continue holds for it, and its
+    // card what your staff knows and what happens if they take it; the
+    // small ones go to your position coaches in one press (screen gaps
+    // 12-22, gap 8).
+    let asking = ok(&mut g, "talk_asking", json!({}));
+    let items = asking["items"].as_array().unwrap();
+    for i in items {
+        assert!(i["who"].is_string() && i["tag"].is_string() && i["wait"].is_string(), "{i}");
+    }
+    let now = items.iter().filter(|i| i["tag"] == "Now").count();
+    let waiting = afm_engine::world::folk::scene::waiting(g.world.as_ref().unwrap()).len();
+    assert!(now <= waiting, "Now only where a meeting rings: {now} rows, {waiting} meetings");
+    if !items.is_empty() {
+        let know = asking["stops"]["know"].as_array().expect("its card");
+        assert!(know.iter().any(|k| k["head"] == "If your staff takes it"), "{know:?}");
+    }
+    if asking["hand"].is_object() {
+        let n = items.iter().filter(|i| i["small"] == true).count();
+        assert!(g.call("talk_asking_hand", &json!({})).is_err(), "it asks first");
+        let r = ok(&mut g, "talk_asking_hand", json!({ "confirmed": true }));
+        assert_eq!(r["done"], true, "{r}");
+        let after = ok(&mut g, "talk_asking", json!({}));
+        assert!(after["items"].as_array().unwrap().len() < items.len() || n == 0, "{after}");
+    }
     // Every page finds people by binary search on their id (`person_index`).
     let w = g.world.as_ref().unwrap();
     assert!(w.people.windows(2).all(|p| p[0].player.id < p[1].player.id), "people stay in id order");

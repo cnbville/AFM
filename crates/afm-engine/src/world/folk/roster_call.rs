@@ -426,11 +426,14 @@ pub(crate) fn years_left(w: &World, i: usize) -> Option<u32> {
         Stage::College => {
             // The season in play counts until January 2 settles it (the
             // portal's own check, `college::no_season_left`): on December 31
-            // a redshirt junior's season just played is already his.
+            // a redshirt junior's season just played is already his. His
+            // clock never counts it, so only his seasons used do.
             let div = w.programs.get(p.college?)?.division;
-            let el = crate::world::eligibility::seasons_left(p, div, next);
-            let pending = (p.cal.count_pending && next > w.year) as u32;
-            el.saturating_sub(pending)
+            if next > w.year {
+                crate::world::eligibility::seasons_after(p, div, next - 1)
+            } else {
+                crate::world::eligibility::seasons_left(p, div, next)
+            }
         }
         Stage::Pro => {
             let last = p.pro.as_ref()?.contract.as_ref().map_or(next - 1, |k| k.last_year());
@@ -645,13 +648,21 @@ pub fn calls_by(
         let coached: Vec<(usize, Option<usize>)> = men.iter().map(|&i| (i, coach_of(i))).collect();
         let reads: Vec<(usize, Option<usize>, f64)> =
             coached.iter().filter_map(|&(i, c)| read(i, c).map(|r| (i, c, r))).collect();
+        // The room he'd play in next fall: a college or high school senior
+        // on his way out is nobody's competition. A pro whose deal is up may
+        // be signed again, so he counts.
+        let back: Vec<(usize, f64)> = reads
+            .iter()
+            .filter(|x| matches!(pool, Pool::Nfl) || years_left(w, x.0).is_some())
+            .map(|x| (x.0, x.2))
+            .collect();
         let starters = crate::game::roster::starters(pos).max(1);
         let strong = reads.iter().filter(|x| x.2 >= backup).count() >= 2 * starters;
         let thin_room = men.len() <= 2 * starters;
         for &(i, coach, now) in &reads {
             let Some(years) = years_left(w, i) else { continue };
             let p = &w.people[i];
-            let place = 1 + reads.iter().filter(|x| x.0 != i && x.2 > now).count();
+            let place = 1 + back.iter().filter(|x| x.0 != i && x.1 > now).count();
             let job = if place <= starters { Job::Starter } else { Job::Depth };
             let line = match job {
                 Job::Starter => starter,
@@ -698,7 +709,7 @@ pub fn calls_by(
                 coach,
                 spot: pos,
                 job,
-                place: (place, reads.len()),
+                place: (place, back.len()),
                 now,
                 last,
                 good,
@@ -744,7 +755,7 @@ pub fn club_calls(w: &World, t: usize) -> Vec<Call> {
 pub fn club_calls_at(w: &World, t: usize, marks: Option<&LevelMarks>) -> Vec<Call> {
     let team = Team::Nfl(t);
     let table = growth::cached(w);
-    if Team::seat(w) == Some(team) {
+    if Team::run(w) == Some(team) {
         return calls_by(w, team, &table, &|i, c| your_read(w, i, c).map(|r| r.0), &|i| his_coach(w, i), marks);
     }
     calls_by(w, team, &table, &|i, _| Some(ai_read(w, i)), &|i| his_coach(w, i), marks)
@@ -990,7 +1001,7 @@ fn meeting_days(w: &World, team: Team) -> Vec<(Date, Occasion)> {
 /// Each day: your staff's roster meeting on its day (Cain: "whenever it
 /// makes sense, like the first meetings, before portals etc").
 pub(crate) fn day(w: &mut World, d: Date) {
-    let Some(team) = Team::seat(w) else { return };
+    let Some(team) = Team::run(w) else { return };
     for (day, occ) in meeting_days(w, team) {
         if day != d {
             continue;
@@ -1151,7 +1162,7 @@ fn trim_order(w: &World, j: usize, calls: &[Call]) -> Vec<usize> {
 
 /// Your trim to the limit: your cuts, by the staff's list.
 fn seat_trim(w: &mut World) -> usize {
-    let Some(Team::College(j)) = Team::seat(w) else { return 0 };
+    let Some(Team::College(j)) = Team::run(w) else { return 0 };
     let n = over_limit(w, j);
     // The men whose cuts you planned go first: you've made that call.
     let whole = crate::world::ncaa::whole_roster_limit(&w.programs[j], w.year);
@@ -1189,16 +1200,64 @@ fn acts(d: Division) -> bool {
     matches!(d, Division::FBS | Division::FCS | Division::D2)
 }
 
-/// A program's men told and the spots it wants a man over.
-type ProgramCalls = (usize, Vec<(usize, f64)>, Vec<(u8, u8)>);
+/// A program and its staff's calls on its men.
+pub(crate) type ProgramCalls = (usize, Vec<Call>);
+
+/// Every FBS staff's calls on its men today, for a trial's own reading
+/// (`debug::staff_calls`).
+#[cfg(feature = "debug")]
+pub(crate) fn fbs_calls(w: &World) -> Vec<Call> {
+    use rayon::prelude::*;
+    let table = growth::table(w);
+    let marks = LevelMarks::of(w);
+    (0..w.programs.len())
+        .into_par_iter()
+        .filter(|&j| w.programs[j].division == Division::FBS)
+        .flat_map_iter(|j| ai_calls(w, j, &table, &marks))
+        .collect()
+}
+
+/// Every AI staff's calls on its men the day the winter window opens, read
+/// once: its keep-him offers (`nil_bid::keep_offers`) and the men it tells
+/// (`told_for_window`) go by the same ones. Yours are your own.
+pub(crate) fn window_calls(w: &World) -> Vec<ProgramCalls> {
+    calls_at(w, &acts, true)
+}
+
+/// The FBS staffs' calls as they'd make them today, for the offers each
+/// staff knows it will make when the window opens (`nil_bid::keeps_ahead`).
+pub(crate) fn fbs_window_calls(w: &World) -> Vec<ProgramCalls> {
+    calls_at(w, &|d| d == Division::FBS, false)
+}
+
+/// `window`: the window's own day, the only one its trace is for.
+fn calls_at(w: &World, of: &dyn Fn(Division) -> bool, window: bool) -> Vec<ProgramCalls> {
+    if !ai_on() {
+        return Vec::new();
+    }
+    let seat = match Team::seat(w) {
+        Some(Team::College(j)) => Some(j),
+        _ => None,
+    };
+    let table = growth::table(w);
+    let marks = LevelMarks::of(w);
+    let progs: Vec<usize> = (0..w.programs.len())
+        .filter(|&j| Some(j) != seat && of(w.programs[j].division) && w.programs[j].plays(w.year + 1))
+        .collect();
+    if window && std::env::var("AFM_URGENCY_TRACE").is_ok() {
+        trace(w, &progs, &table, &marks);
+    }
+    use rayon::prelude::*;
+    progs.par_iter().map(|&j| (j, ai_calls(w, j, &table, &marks))).collect()
+}
 
 /// Before the winter window: the men each staff tells it is moving on
 /// from (the AI's own programs on their calls, and yours by your word in
 /// the roster meeting), and the spots its staff wants a man over the one
 /// it has (`Folk.over`, read by the portal market).
-pub(crate) fn told_for_window(w: &mut World) -> (HashSet<usize>, Vec<(usize, f64)>) {
+pub(crate) fn told_for_window(w: &mut World, calls: Vec<ProgramCalls>) -> (HashSet<usize>, Vec<(usize, f64)>) {
     let mut told = HashSet::new();
-    let seat = match Team::seat(w) {
+    let seat = match Team::run(w) {
         Some(Team::College(j)) => Some(j),
         _ => None,
     };
@@ -1214,38 +1273,11 @@ pub(crate) fn told_for_window(w: &mut World) -> (HashSet<usize>, Vec<(usize, f64
     }
     w.folk.told.clear();
     w.folk.over.clear();
-    if !ai_on() {
-        return (told, Vec::new());
-    }
-    let table = growth::table(w);
-    let marks = LevelMarks::of(w);
-    let progs: Vec<usize> = (0..w.programs.len())
-        .filter(|&j| Some(j) != seat && acts(w.programs[j].division) && w.programs[j].plays(w.year + 1))
-        .collect();
-    let wr: &World = w;
-    use rayon::prelude::*;
-    let found: Vec<ProgramCalls> = progs
-        .par_iter()
-        .map(|&j| {
-            let cs = ai_calls(wr, j, &table, &marks);
-            let on: Vec<(usize, f64)> =
-                cs.iter().filter(|c| c.mv == Move::MoveOn).map(|c| (c.i, c.last - c.bar)).collect();
-            let over: Vec<(u8, u8)> = cs
-                .iter()
-                .filter(|c| c.mv == Move::Over && c.job == Job::Starter)
-                .map(|c| (c.spot.index() as u8, 1))
-                .collect();
-            (j, on, over)
-        })
-        .collect();
-    if std::env::var("AFM_URGENCY_TRACE").is_ok() {
-        trace(wr, &progs, &table, &marks);
-    }
     let mut cands = Vec::new();
-    for (j, on, over) in found {
-        cands.extend(on);
-        for (k, n) in over {
-            *w.folk.over.entry((j as u16, k)).or_insert(0) += n;
+    for (j, cs) in calls {
+        cands.extend(cs.iter().filter(|c| c.mv == Move::MoveOn).map(|c| (c.i, c.last - c.bar)));
+        for c in cs.iter().filter(|c| c.mv == Move::Over && c.job == Job::Starter) {
+            *w.folk.over.entry((j as u16, c.spot.index() as u8)).or_insert(0) += 1;
         }
     }
     (told, cands)
@@ -1356,7 +1388,7 @@ pub(crate) fn camp_trim(w: &mut World) {
     if !ai_on() {
         return;
     }
-    let seat = match Team::seat(w) {
+    let seat = match Team::run(w) {
         Some(Team::College(j)) => Some(j),
         _ => None,
     };

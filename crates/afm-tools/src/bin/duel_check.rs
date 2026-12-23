@@ -34,9 +34,9 @@
 use std::fmt::Write as _;
 
 use afm_engine::game::roster::{Caller, GameTeam};
-use afm_engine::game::synthetic::{synthetic_league, synthetic_team};
 use afm_engine::game::{Conditions, Venue, quick_game_in};
 use afm_engine::player::Level;
+use afm_tools::league::{test_league, test_team};
 use rayon::prelude::*;
 
 /// The mechanisms later lanes add, in lane order (`docs/design/game-planning.md`,
@@ -114,8 +114,8 @@ fn margin(cfg: &Cfg, league: &[GameTeam], g: usize, d: usize, arm: Arm) -> f64 {
     let sb = league[(g / n + g + 1) % n].staff.off_scheme;
     let ra = cfg.seed.wrapping_add(g as u32 * 2 + 1);
     let rb = cfg.seed.wrapping_add(g as u32 * 2 + 2);
-    let mut a = synthetic_team("Sharp", cfg.level, 0.0, sa, ra);
-    let mut b = synthetic_team("Poor", cfg.level, cfg.deltas[d], sb, rb);
+    let mut a = test_team("Sharp", cfg.level, 0.0, sa, ra);
+    let mut b = test_team("Poor", cfg.level, cfg.deltas[d], sb, rb);
     if arm == Arm::Duel {
         for (t, r) in [(&mut a, cfg.sharp), (&mut b, cfg.poor)] {
             t.staff.offense = caller(r);
@@ -222,7 +222,7 @@ fn main() {
         deltas,
         head: std::env::var("AFM_DUEL_HEAD").is_ok_and(|v| v == "1"),
     };
-    let league = synthetic_league(level, 32, seed);
+    let league = test_league(level, 32, seed);
     let t0 = std::time::Instant::now();
 
     let control = phase(&cfg, &league, Arm::Control);

@@ -114,8 +114,8 @@
     let action = "";
     if (live && !live.over) action = `<button class="st-btn primary" data-go="live">Back to the game · ${esc(live.quarter)} ${esc(live.clock)}</button>`;
     else if (live && live.over) action = `<button class="st-btn primary" data-go="live">The final whistle</button>`;
-    else if (h.can_kick_off) action = `<button class="st-btn primary" data-go="talk" title="The locker room before kickoff: your talk, or a captain's">Pregame talk</button><button class="st-btn glass" data-act="gd-kick" title="Kick off now; without your talk, your staff reads the room for you">Kick off</button><button class="st-btn glass" data-act="gd-delegate" title="Your staff coaches the whole game with your plan and rules; you see the result">Let the staff coach it</button>`;
-    else if (h.today && h.kick) action = `<button class="st-btn primary" data-go="talk" title="The locker room before kickoff: your talk, or a captain's">Pregame talk</button><span class="muted">Game morning: kickoff at ${esc(h.kick)}, and Continue takes you there.</span>`;
+    else if (h.can_kick_off) action = `${h.job ? "" : `<button class="st-btn primary" data-go="talk" title="The locker room before kickoff: your talk, or a captain's">Pregame talk</button>`}<button class="st-btn ${h.job ? "primary" : "glass"}" data-act="gd-kick" title="${h.job ? "Kick off now" : "Kick off now; without your talk, your staff reads the room for you"}">Kick off</button><button class="st-btn glass" data-act="gd-delegate" title="Your staff coaches the whole game with your plan and rules; you see the result">Let the staff coach it</button>`;
+    else if (h.today && h.kick) action = `${h.job ? "" : `<button class="st-btn primary" data-go="talk" title="The locker room before kickoff: your talk, or a captain's">Pregame talk</button>`}<span class="muted">Game morning: kickoff at ${esc(h.kick)}, and Continue takes you there.</span>`;
     const wx = h.weather;
     const why = [h.name, ...(h.why || [])].filter(Boolean);
     const hero = `<div class="st-room gd-room"><i></i><i></i><i></i>
@@ -323,12 +323,13 @@
   function matchupsForm(h, block) {
     const p = h.plan;
     const o = p.options;
+    if (!mayOff(h) && !mayDef(h)) return `<p class="muted">The matchups are the head coach's and his coordinators'. Your job covers ${esc(h.job.covers)}.</p>`;
     return `<div class="gd-form">
-          <label>Throw at their corner<small>your play caller looks his way first</small></label>${pickSelect("target_cb", p.target_cb, o.corners, "Staff decides")}
-          <label>Bracket their receiver<small>two men on him, someone short elsewhere</small></label>${pickSelect("bracket", p.bracket, o.receivers, "Staff decides")}
-          <label>Spy their quarterback<small>a linebacker mirrors him instead of rushing or dropping</small></label>${triSeg("spy", p.spy, ["Spy him", "No spy"], block)}
-          <label>Kick away from their returner<small>shorter, safer kicks: field position for the return</small></label>${triSeg("kick_away", p.kick_away, ["Kick away", "Kick deep to him"], block)}
-          <label>Draws and screens<small>more of them against edge rushers who win upfield</small></label>${triSeg("draws", p.draws, ["More of them", "As usual"], block)}
+          ${mayOff(h) ? `<label>Throw at their corner<small>your play caller looks his way first</small></label>${pickSelect("target_cb", p.target_cb, o.corners, "Staff decides")}` : ""}
+          ${mayDef(h) ? `<label>Bracket their receiver<small>two men on him, someone short elsewhere</small></label>${pickSelect("bracket", p.bracket, o.receivers, "Staff decides")}` : ""}
+          ${mayDef(h) ? `<label>Spy their quarterback<small>a linebacker mirrors him instead of rushing or dropping</small></label>${triSeg("spy", p.spy, ["Spy him", "No spy"], block)}` : ""}
+          ${!h.job ? `<label>Kick away from their returner<small>shorter, safer kicks: field position for the return</small></label>${triSeg("kick_away", p.kick_away, ["Kick away", "Kick deep to him"], block)}` : ""}
+          ${mayOff(h) ? `<label>Draws and screens<small>more of them against edge rushers who win upfield</small></label>${triSeg("draws", p.draws, ["More of them", "As usual"], block)}` : ""}
         </div>
         <div class="sub">${p.hints ? `${p.hints} hint${p.hints === 1 ? "" : "s"} from your film study in the plan: your players key those habits from the snaps that show them. ` : ""}The plan holds whether you call the game or your staff does.</div>`;
   }
@@ -338,14 +339,14 @@
     const fourth = { staff: "Your staff decides each one by its own lean and the game.", numbers: "Go for it whenever the model says going wins more often than punting or kicking.", aggressive: "Go for it unless kicking is clearly better (two points of win chance).", conservative: "Kick unless going is clearly better (four points of win chance)." };
     const two = { staff: "Your staff decides by its chart and its trust in the kicker.", chart: "Dick Vermeil's chart in the 4th quarter: go for two when the margin after the touchdown says so (down 2, 5, 9, 10, 13, 17 or 18; up 1, 4, 5, 12, 15 or 19).", kick: "Always kick the extra point." };
     return `<div class="grid2"><div class="panel warm"><h2>Matchups <small>the week's plan against ${esc(h.opp.name)}</small></h2>${matchupsForm(h)}</div>
-      <div class="panel warm"><h2>Your game rules <small>they decide when no snap stops for you</small></h2>
+      ${h.job ? `<div class="panel warm"><h2>The game rules</h2><p class="muted">4th downs, tries, tempo and timeouts are the head coach's rules.</p></div></div>` : `<div class="panel warm"><h2>Your game rules <small>they decide when no snap stops for you</small></h2>
         <div class="gd-form stack">
           <label>4th downs<small>${esc(fourth[r.fourth])}</small></label>${seg("fourth", r.fourth, [["staff", "Staff"], ["numbers", "The numbers"], ["aggressive", "Aggressive"], ["conservative", "Conservative"]])}
           <label>Two-point tries<small>${esc(two[r.two])}</small></label>${seg("two", r.two, [["staff", "Staff"], ["chart", "The chart"], ["kick", "Always kick"]])}
           <label>Tempo<small>${r.tempo === "hurry" ? "No-huddle: more snaps, less time for their defense to substitute and disguise." : r.tempo === "milk" ? "Use the play clock: fewer snaps, the game shorter." : "Huddle and snap as the play caller likes."}</small></label>${seg("tempo", r.tempo, [["normal", "Normal"], ["hurry", "No-huddle"], ["milk", "Milk the clock"]])}
           <label>Timeouts<small>${r.timeouts === "keep_two" ? "Keep two for the end of each half." : r.timeouts === "keep_one" ? "Keep one for the end of each half." : r.timeouts === "free" ? "Use them when the snap needs it." : "Your staff spends them as the game goes."}</small></label>${seg("timeouts", r.timeouts, [["staff", "Staff"], ["keep_two", "Keep two"], ["keep_one", "Keep one"], ["free", "Freely"]])}
           <label>Four-minute plan<small>${r.four === "run" ? "Ahead by one score late: run it out." : r.four === "attack" ? "Keep attacking with the lead." : "Your staff decides with the lead and the clock."}</small></label>${seg("four", r.four, [["staff", "Staff"], ["run", "Run it out"], ["attack", "Keep attacking"]])}
-        </div>${r.changed ? `<div class="sub">Changed for this game only: the standing rules on the Playbook come back after it. <a class="link" data-act="gd-rulereset">Back to the standing rules</a></div>` : ""}</div></div>`;
+        </div>${r.changed ? `<div class="sub">Changed for this game only: the standing rules on the Playbook come back after it. <a class="link" data-act="gd-rulereset">Back to the standing rules</a></div>` : ""}</div></div>`}`;
   }
 
   function settingsPanel(s) {
@@ -443,6 +444,10 @@
   // ======================================================================
   // The live game.
   // ======================================================================
+  // An assistant's part of the game (st.job; none for a head coach): his
+  // side's snaps, his side's part of the plan, his own men.
+  const mayOff = (x) => !x.job || x.job.offense;
+  const mayDef = (x) => !x.job || x.job.defense;
   // The state of the screen: the last answer from the game, how many plays
   // the feed has shown, the sheet picker, the realism clock and watching.
   const LV = { state: null, seen: 0, sheet: null, timer: null, deadline: 0, watch: null, busy: false, fourth: null, two: null };
@@ -579,15 +584,17 @@
       const them = st.their_players || [];
       const opts = (pos) => them.filter((x) => pos.includes(x.pos)).map((x) => [x.id, `${x.name} (${x.pos})${x.today ? ` · ${x.today} today` : ""}`]);
       const ours = v.poss === mine;
-      return `<details class="lv-side"><summary>Sideline <small>timeouts ${v.timeouts[mine]} · tempo ${esc(v.tempo)} · a word to a coordinator</small></summary><div class="lv-side-body">
-        <div class="lv-row"><button class="st-btn small glass" data-act="lv-timeout" ${v.timeouts[mine] ? "" : "disabled"}><kbd>T</kbd> Timeout</button>
-        ${ours ? stSwitch('aria-label="Tempo"', [["normal", "Normal"], ["hurry", "No-huddle"], ["milk", "Milk the clock"]], v.tempo, { act: "lv-tempo" }) : ""}</div>
+      const off = mayOff(st), def = mayDef(st);
+      if (!off && !def) return "";
+      return `<details class="lv-side"><summary>Sideline <small>timeouts ${v.timeouts[mine]} · tempo ${esc(v.tempo)}${st.job ? "" : " · a word to a coordinator"}</small></summary><div class="lv-side-body">
+        <div class="lv-row">${st.job ? "" : `<button class="st-btn small glass" data-act="lv-timeout" ${v.timeouts[mine] ? "" : "disabled"}><kbd>T</kbd> Timeout</button>`}
+        ${ours && off ? stSwitch('aria-label="Tempo"', [["normal", "Normal"], ["hurry", "No-huddle"], ["milk", "Milk the clock"]], v.tempo, { act: "lv-tempo" }) : ""}</div>
         <div class="gd-form small">
-          <label>Throw at</label>${stMenu('data-act="lv-word" data-k="target_cb"', [["", "Your coordinator's choice"], ["none", "Nobody in particular"], ...opts(["CB"])])}
-          <label>Bracket</label>${stMenu('data-act="lv-word" data-k="bracket"', [["", "Your coordinator's choice"], ["none", "Nobody"], ...opts(["WR", "TE"])])}
-          <label>Their QB</label>${stSwitch('aria-label="Their QB"', [[1, "Spy him"], [0, "No spy"]], null, { act: "lv-wordb", k: "spy" })}
-          <label>Kicking</label>${stSwitch('aria-label="Kicking"', [[1, "Away from the returner"], [0, "Kick deep"]], null, { act: "lv-wordb", k: "kick_away" })}
-          <label>Their rush</label>${stSwitch('aria-label="Their rush"', [[1, "Draws and screens"], [0, "As usual"]], null, { act: "lv-wordb", k: "draws" })}
+          ${off ? `<label>Throw at</label>${stMenu('data-act="lv-word" data-k="target_cb"', [["", st.job ? "As the plan has it" : "Your coordinator's choice"], ["none", "Nobody in particular"], ...opts(["CB"])])}` : ""}
+          ${def ? `<label>Bracket</label>${stMenu('data-act="lv-word" data-k="bracket"', [["", st.job ? "As the plan has it" : "Your coordinator's choice"], ["none", "Nobody"], ...opts(["WR", "TE"])])}` : ""}
+          ${def ? `<label>Their QB</label>${stSwitch('aria-label="Their QB"', [[1, "Spy him"], [0, "No spy"]], null, { act: "lv-wordb", k: "spy" })}` : ""}
+          ${!st.job ? `<label>Kicking</label>${stSwitch('aria-label="Kicking"', [[1, "Away from the returner"], [0, "Kick deep"]], null, { act: "lv-wordb", k: "kick_away" })}` : ""}
+          ${off ? `<label>Their rush</label>${stSwitch('aria-label="Their rush"', [[1, "Draws and screens"], [0, "As usual"]], null, { act: "lv-wordb", k: "draws" })}` : ""}
         </div></div></details>`;
     };
     if (p.ask === "toss") {
@@ -610,15 +617,17 @@
         ${two ? `<div class="lv-calls">${p.offense.map((c, i) => callCard(c, i, "off")).join("")}<button class="lv-call sheet" data-act="lv-sheet"><kbd>F</kbd><span><b>The full sheet…</b><small>any formation and play</small></span></button></div>` : ""}`;
     } else if (p.ask === "defense") {
       head = `<div class="lv-ask"><span class="st-label">${esc(v.q)} ${esc(v.clock)} · your defense</span><h2>${esc(v.dd)} <small>at ${esc(rel(v.spot, false))}</small></h2>${p.their_personnel ? `<div class="lv-pers">They sent on <b>${esc(p.their_personnel)}</b> personnel</div>` : ""}</div>`;
-      body = `${advice}<div class="lv-calls">${p.defense.map((c, i) => callCard(c, i, "def")).join("")}<button class="lv-call sheet" data-act="lv-sheet"><kbd>F</kbd><span><b>The full sheet…</b><small>any package, coverage, pressure and front</small></span></button></div>`;
+      body = `${advice}${mayDef(st) ? `<div class="lv-calls">${p.defense.map((c, i) => callCard(c, i, "def")).join("")}<button class="lv-call sheet" data-act="lv-sheet"><kbd>F</kbd><span><b>The full sheet…</b><small>any package, coverage, pressure and front</small></span></button></div>` : ""}`;
       foot = sideline();
     } else {
       // Your offense's snap, and 4th downs.
+      // The kick or the try on 4th down is the head coach's: a coordinator
+      // is asked for a play once he goes for it.
       // After a fair catch the next snap may be a free kick at the posts.
       // With no time left it is that kick or the end of the half.
-      const free = !!p.free_kick;
+      const free = !st.job && !!p.free_kick;
       const last = free && !p.offense.length;
-      const fourth = v.down === 4 || p.staff_fourth || free;
+      const fourth = !st.job && (v.down === 4 || p.staff_fourth || free);
       const staffF = p.staff_fourth || "go";
       const choose = LV.fourth || (p.staff_fourth ? null : "go");
       head = `<div class="lv-ask"><span class="st-label">${esc(v.q)} ${esc(v.clock)} · your offense</span><h2>${esc(v.dd)} <small>at ${esc(rel(v.spot, true))}</small></h2></div>`;
@@ -629,7 +638,7 @@
         fourthRow = `<div class="lv-choices">${opt("go", "G", last ? "Let the half end" : free ? "Run a play" : "Go for it", w ? `<span class="lv-wpn">${pct(w[0])}</span>` : "")}${free ? "" : opt("punt", "P", "Punt", w ? `<span class="lv-wpn">${pct(w[1])}</span>` : "")}${p.fg_make != null ? opt("fg", "K", free ? "Free kick after the fair catch" : "Field goal", `<span class="lv-wpn">${w && w[2] ? pct(w[2]) : ""}</span><small>make about ${pct(p.fg_make)}</small>`) : ""}</div>`;
       }
       const showCalls = !fourth || choose === "go";
-      body = `${advice}${fourthRow}${showCalls && p.offense.length ? `<div class="lv-calls">${p.offense.map((c, i) => callCard(c, i, "off")).join("")}<button class="lv-call sheet" data-act="lv-sheet"><kbd>F</kbd><span><b>The full sheet…</b><small>any formation and play; off the week's sheet it's less practiced</small></span></button></div>` : ""}
+      body = `${advice}${fourthRow}${showCalls && p.offense.length && mayOff(st) ? `<div class="lv-calls">${p.offense.map((c, i) => callCard(c, i, "off")).join("")}<button class="lv-call sheet" data-act="lv-sheet"><kbd>F</kbd><span><b>The full sheet…</b><small>any formation and play; off the week's sheet it's less practiced</small></span></button></div>` : ""}
         ${fourth && choose && (choose !== "go" || last) ? `<div class="lv-row"><button class="st-btn primary" data-act="lv-fourth-go">${choose === "punt" ? "Send the punt team" : choose === "go" ? "Head for the locker room" : "Send the kicking team"} <kbd>↵</kbd></button></div>` : ""}`;
       foot = sideline();
     }
@@ -709,7 +718,8 @@
     return `<div class="st-room lv-room"><i></i><i></i><i></i>${scoreboard(st)}${fieldStrip(st)}</div>
       <div class="pad lv-pad">
         <div class="lv-bar"><span class="st-label">${esc(st.date)} · ${esc(st.weather.text)}</span><span class="lv-bar-r">${opts}
-          <button class="st-btn small glass" data-act="lv-take" title="The next snap stops for you whatever the situation" aria-pressed="${st.take_next}"><kbd>N</kbd> ${st.take_next ? "Next snap is yours" : "Take the next snap"}</button></span></div>
+          ${mayOff(st) || mayDef(st) ? `<button class="st-btn small glass" data-act="lv-take" title="${st.job ? `The next snap of ${esc(st.job.covers)} stops for you whatever the situation` : "The next snap stops for you whatever the situation"}" aria-pressed="${st.take_next}"><kbd>N</kbd> ${st.take_next ? "Next snap is yours" : "Take the next snap"}</button>` : ""}</span></div>
+        ${st.job ? `<p class="sub">Your job covers ${esc(st.job.covers)}: ${mayOff(st) || mayDef(st) ? "its snaps and a word with your men wait for you" : "a word with your men waits for you"}. The rest is the head coach's.</p>` : ""}
         ${watching}
         <div class="lv-grid">${p ? decision(st) : ""}
           <div class="lv-right"><div class="panel warm"><h2>The game <small>newest first · names link</small></h2>${feed(st)}</div>${standsPanel(st, false)}${teamLine(st)}</div></div>
@@ -976,10 +986,10 @@
       }
       if (k === "w") return act(() => live["lv-watch"]());
       if (k === "e") return act(() => live["lv-sim"]());
-      if (k === "n") return act(() => live["lv-take"]());
-      if (k === "t" && ["snap", "defense"].includes(p.ask)) return act(() => live["lv-timeout"]());
-      if (k === "f" && ["snap", "defense", "pat"].includes(p.ask)) return act(() => live["lv-sheet"]());
-      if (p.ask === "snap" && (p.view.down === 4 || p.staff_fourth || p.free_kick)) {
+      if (k === "n" && (mayOff(st) || mayDef(st))) return act(() => live["lv-take"]());
+      if (k === "t" && !st.job && ["snap", "defense"].includes(p.ask)) return act(() => live["lv-timeout"]());
+      if (k === "f" && ["snap", "defense", "pat"].includes(p.ask) && (p.ask === "defense" ? mayDef(st) : mayOff(st))) return act(() => live["lv-sheet"]());
+      if (!st.job && p.ask === "snap" && (p.view.down === 4 || p.staff_fourth || p.free_kick)) {
         const m = { g: "go", p: "punt", k: "fg" }[k];
         if (m && (m !== "fg" || p.fg_make != null) && !(m === "punt" && p.free_kick)) return act(() => live["lv-fourth"]({ v: m }));
       }
@@ -990,8 +1000,8 @@
         if (p.ask === "toss" && p.toss[i]) return act(() => send({ kind: "toss", choice: p.toss[i] }));
         if (p.ask === "challenge" && i < 2) return act(() => send({ kind: "challenge", throw: i === 0 }));
         if (p.ask === "onside" && i < 2) return act(() => send({ kind: "onside", onside: i === 1 }));
-        if (p.ask === "defense" && p.defense[i]) return act(() => live["lv-def"]({ i }));
-        if ((p.ask === "snap" || (p.ask === "pat" && LV.two)) && p.offense[i]) return act(() => live["lv-call"]({ i }));
+        if (p.ask === "defense" && mayDef(st) && p.defense[i]) return act(() => live["lv-def"]({ i }));
+        if (mayOff(st) && (p.ask === "snap" || (p.ask === "pat" && LV.two)) && p.offense[i]) return act(() => live["lv-call"]({ i }));
       }
     },
     true,

@@ -55,7 +55,10 @@ fn chart(w: &mut World, id: u32, start: bool) -> Vec<String> {
 
 fn suspend(w: &mut World, id: u32) -> Vec<String> {
     let Some(i) = folk::person(w, id) else { return vec!["He is no longer on the team.".into()] };
-    let Some(team) = Team::seat(w) else { return vec!["You have no team.".into()] };
+    let team = match Team::to_run(w, "Sitting a player for a game") {
+        Ok(t) => t,
+        Err(e) => return vec![e],
+    };
     let until = rules::after_games(w, team, 1);
     let name = w.people[i].name.clone();
     if rules::sitting(w, id, until) {

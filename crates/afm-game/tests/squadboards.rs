@@ -799,6 +799,54 @@ fn class_filter(g: &mut Game) {
     }
 }
 
+/// Gap 7 (screen gaps 12-22): the staff's chart never starts a man the game
+/// sits. The auto chart's quarterback made academically ineligible drops
+/// off the chart's first place, the flat chart and the game team, the
+/// squad says why, and the inbox tells you once; eligible again, he's back.
+fn ineligible_off_the_chart(g: &mut Game) {
+    use afm_engine::world::availability::{self, Bar};
+    let qb_first = |g: &mut Game| {
+        let off = ok(g, "sb_depth", json!({ "tab": "offense", "form": "offense" }));
+        let k = off["slots"].as_array().unwrap().iter().position(|s| s["slot"] == "QB").unwrap();
+        off["slots"][k]["picks"][0]["id"].as_u64().map(|x| x as u32)
+    };
+    let flat_first = |g: &mut Game| {
+        let order = ok(g, "depth", json!({}));
+        let qbs = order["positions"].as_array().unwrap().iter().find(|p| p["pos"] == "QB").unwrap().clone();
+        qbs["players"][0]["id"].as_u64().map(|x| x as u32)
+    };
+    assert!(g.world.as_ref().unwrap().seat_depth.iter().all(|x| x.0 != afm_engine::positions::Position::QB));
+    let id = qb_first(g).expect("a starting quarterback");
+    let i = g.world.as_ref().unwrap().people.binary_search_by_key(&id, |p| p.player.id).unwrap();
+    let set = |g: &mut Game, on: bool| g.world.as_mut().unwrap().people[i].cal.academic_sit = on;
+    set(g, true);
+    let w = g.world.as_ref().unwrap();
+    let out = availability::out(w, i).expect("he can't play");
+    assert_eq!(out.bar, Bar::Grades, "{out:?}");
+    assert!(
+        w.seat_game_team().unwrap().0.players.iter().all(|p| p.id != id),
+        "the game team the chart reads leaves him out"
+    );
+    assert_ne!(qb_first(g), Some(id), "the board starts the next man");
+    assert_ne!(flat_first(g), Some(id), "the flat chart starts the next man");
+    let squad = ok(g, "squad", json!({}));
+    let row = squad["rows"].as_array().unwrap().iter().find(|r| r["id"] == id).cloned().expect("on the squad");
+    assert_eq!(row["status"], "Academically ineligible", "{row}");
+    // The letter, once.
+    let ruled = |g: &Game| {
+        let c = g.world.as_ref().unwrap().career.as_ref().unwrap();
+        c.desk.mails.iter().filter(|m| m.subject.contains("ruled out") && m.ids.contains(&id)).count()
+    };
+    afm_game::lane_core::mail::after_days(g.world.as_mut().unwrap());
+    assert_eq!(ruled(g), 1, "a letter the day he is ruled out");
+    afm_game::lane_core::mail::after_days(g.world.as_mut().unwrap());
+    assert_eq!(ruled(g), 1, "told once");
+    set(g, false);
+    afm_game::lane_core::mail::after_days(g.world.as_mut().unwrap());
+    assert!(!g.world.as_ref().unwrap().career.as_ref().unwrap().desk.ruled_out.contains(&id), "cleared");
+    assert_eq!(qb_first(g), Some(id), "eligible again, he starts");
+}
+
 #[test]
 fn the_boards_at_every_seat() {
     let t = std::time::Instant::now();
@@ -881,6 +929,7 @@ fn the_boards_at_every_seat() {
     plan_ahead(&mut g, &rows);
     plan_by_position(&mut g);
     class_filter(&mut g);
+    ineligible_off_the_chart(&mut g);
 
     // The reads kept at a season's end: a career's first turn keeps none
     // (it starts mid-year), the next keeps every player the staff follows,

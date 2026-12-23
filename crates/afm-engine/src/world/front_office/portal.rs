@@ -248,7 +248,8 @@ pub(crate) fn case_with(w: &World, id: u32) -> Option<crate::world::folk::case::
     target(w, id).map(case_now)
 }
 
-/// Your promise of a role is on his file (0 a starting job, 1 a real role).
+/// Your promise of a role is on his file (0 a starting job, 1 a real role,
+/// 2 how you'd use him).
 pub(crate) fn promised(w: &World, id: u32) -> Option<(u8, Date)> {
     target(w, id).and_then(|t| t.promise)
 }
@@ -281,16 +282,16 @@ pub(crate) fn promise_usage(
     let i = index_of(w, id)?;
     let j = program(w)?;
     let (role, _, perf, bar) = rec::portal_place(w, i, j)?;
-    let (pull, belief) = dialogue::promise_pull(w, i, 1, role, perf, bar);
-    let likely = crate::world::folk::usage::likely(w, i, &u);
     let today = w.today;
     let t = target_mut(w, id)?;
-    t.promise = Some((2, today));
+    t.promise = Some((dialogue::USAGE, today));
     w.folk.usage_pledges.retain(|x| !(x.0 == id && x.1 == j));
     w.folk.usage_pledges.push((id, j, u));
+    // Read once the term is on his file: his race reads the same pull.
+    let (pull, belief) = dialogue::promise_pull(w, i, dialogue::USAGE, role, perf, bar);
     let name = w.people[i].name.clone();
     note(w, format!("Promised portal entrant {name} {}.", u.words()), Some(id));
-    Some((pull * likely, belief * likely, role))
+    Some((pull, belief, role))
 }
 
 /// After a talk: he may have heard enough.
