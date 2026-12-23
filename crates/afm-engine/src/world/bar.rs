@@ -393,7 +393,7 @@ pub fn reached_nfl(s: &super::nfl_year::NflTeamSeason) -> Vec<Rung> {
 /// What a high school season reached.
 pub fn reached_hs(s: &super::high_school::HsSeason) -> Vec<Rung> {
     let mut out = Vec::new();
-    if s.wins > s.losses {
+    if s.wins + s.vacated > s.losses {
         out.push(Rung::Winning);
     }
     if s.district_title {

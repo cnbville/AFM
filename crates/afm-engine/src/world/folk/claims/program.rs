@@ -25,7 +25,7 @@ use crate::world::coach::Group as Room;
 use crate::world::folk::{Team, facts};
 use crate::world::program::GradeCat;
 use crate::world::room_read::{self, Seat};
-use crate::world::{Person, Stage, World, recruiting as rec};
+use crate::world::{Person, Stage, World, recruiting as rec, spot_room};
 use std::sync::Arc;
 
 /// Who listens to your points: the recruit himself (a call, a message, a
@@ -224,7 +224,9 @@ pub(super) fn points(r: &Reader, i: usize, prog: usize, ear: Ear, out: &mut Vec<
             pt.proof(mine, Tier::of(mine), 0)
         } else {
             let theirs: Vec<f32> = rest.iter().map(|&o| fact(&c, o).map_or(0.0, |x| x.0)).collect();
-            pt.proof(mine, Tier::grade(mine, &theirs), theirs.len())
+            let tier = Tier::grade(mine, &theirs);
+            let tier = if clear_way(&pt) { tier.max(Tier::Strong) } else { tier };
+            pt.proof(mine, tier, theirs.len())
         };
         out.push(pt.care(g));
     }
@@ -256,37 +258,47 @@ fn unit(x: f64) -> f32 {
 
 // ----- Playing time.
 
-/// The room at his spot: who will still be there when he arrives, and how
-/// many of them leave after this season. Counts and classes only, never a
-/// rating.
+/// The room at his spot, read against him (`spot_room`): who will still be
+/// there when he arrives, how many of them have shown more than he has on
+/// what the public sees, and how many leave after this season. Counts and
+/// classes only: no line hears a read. `way` is what it means for him:
+/// clear (nobody he can see keeps him from starting), shut (as many men
+/// ahead of him as starting places) or open; `depth` picks the words, thin
+/// or crowded only when the heads and the way agree.
 fn room(c: &Ctx, j: usize) -> Option<(f32, Point)> {
-    let w = c.w;
-    let at: Vec<usize> = w.programs[j]
-        .roster
-        .iter()
-        .copied()
-        .filter(|&k| k != c.i && w.people[k].player.position == c.pos && w.people[k].stage == Stage::College)
-        .collect();
-    let leaving = at.iter().filter(|&&k| facts::leaving(w, k)).count();
-    let staying = at.len() - leaving;
-    let slots = crate::game::roster::starters(c.pos).max(1);
-    let strength = unit(1.0 - staying as f64 / (3.0 * slots as f64));
-    let depth = if staying <= slots {
-        "thin"
-    } else if staying <= 2 * slots {
-        "normal"
+    let r = spot_room::room(c.w, c.i, j);
+    let way = if r.shut() {
+        "shut"
+    } else if r.clear() {
+        "clear"
     } else {
-        "crowded"
+        "open"
+    };
+    let depth = match way {
+        "shut" if r.staying > r.starters => "crowded",
+        "shut" => "normal",
+        _ if r.staying <= r.starters => "thin",
+        "clear" => "open",
+        _ => "normal",
     };
     Some((
-        strength,
+        unit(r.size()),
         Point::new(Kind::Room)
             .text("spot", words::spot(c.pos))
-            .count("staying", staying as i64)
-            .count("leaving", leaving as i64)
-            .count("starters", slots as i64)
-            .state("depth", depth),
+            .count("staying", r.staying as i64)
+            .count("leaving", r.leaving as i64)
+            .count("starters", r.starters as i64)
+            .count("ahead", r.ahead() as i64)
+            .state("depth", depth)
+            .state("way", way),
     ))
+}
+
+/// Whether a fact about his place says nobody he can see keeps him from
+/// playing: no school's emptier room makes that a weak point (Cain
+/// 2026-12-18: a far better five-star "should feel no pressure").
+fn clear_way(p: &Point) -> bool {
+    p.is("way", "clear") || p.is("path", "open")
 }
 
 /// The role a staff plans for a transfer while he shops: starter, in the
@@ -308,36 +320,31 @@ fn role(c: &Ctx, j: usize) -> Option<(f32, Point)> {
     Some((strength, Point::new(Kind::Role).due(due).text("spot", words::spot(c.pos)).state("role", key)))
 }
 
-/// A quarterback's rivals: the blue-chip quarterbacks in the room who
-/// will still be there in his first seasons, as a family reads the depth
-/// chart it can see (their stars and their class).
+/// A quarterback's rivals: the men in the room who will still be there in
+/// his first seasons and whom the public has ahead of him or close to him
+/// (`spot_room::ahead`), as a family reads the depth chart it can see.
 fn qb_rivals(c: &Ctx, j: usize) -> Option<(f32, Point)> {
     if c.pos != Position::QB {
         return None;
     }
     let w = c.w;
+    let me = spot_room::read(w, c.p);
     let season = w.dates.season;
-    let mut rivals: Vec<(f64, usize)> = w.programs[j]
-        .roster
-        .iter()
-        .copied()
-        .filter(|&k| {
-            let q = &w.people[k];
-            k != c.i && q.player.position == Position::QB && q.stage == Stage::College && q.cal.portal.is_none()
-        })
-        .filter_map(|k| {
-            let q = &w.people[k];
-            let pedigree = match rec::recruiting_stars(q) {
-                5.. => 1.0,
-                4 => 0.5,
-                _ => return None,
-            };
-            let left = (5 - crate::world::eligibility::school_year(q, season)).clamp(0, 3) as f64 / 3.0;
-            (left > 0.0).then_some((pedigree * left, k))
-        })
-        .collect();
+    let mut load = 0.0;
+    let mut rivals: Vec<(f64, usize)> = Vec::new();
+    for &k in &w.programs[j].roster {
+        let q = &w.people[k];
+        if k == c.i || q.player.position != Position::QB || q.stage != Stage::College || q.cal.portal.is_some() {
+            continue;
+        }
+        let shared = spot_room::seasons_shared(q, season);
+        let ahead = spot_room::ahead(spot_room::read(w, q), me);
+        load += ahead * shared;
+        if shared > 0.0 && ahead >= spot_room::RIVAL {
+            rivals.push((ahead * shared, k));
+        }
+    }
     rivals.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-    let load: f64 = rivals.iter().map(|x| x.0).sum::<f64>().min(2.0);
     let mut pt = Point::new(Kind::QbRivals)
         .count("rivals", rivals.len() as i64)
         .state("path", if rivals.is_empty() { "open" } else { "blocked" });
@@ -347,7 +354,7 @@ fn qb_rivals(c: &Ctx, j: usize) -> Option<(f32, Point)> {
             .text("rival_class", facts::class_words(w, k))
             .refer(Ref::Player(w.people[k].player.id));
     }
-    Some((unit(1.0 - load / 2.0), pt))
+    Some((unit(1.0 - load.min(2.0) / 2.0), pt))
 }
 
 /// The scheme and his position in it: the system by name. How well it

@@ -149,6 +149,9 @@ pub struct Measure {
     pub referrals: usize,
     pub commission_rulings: usize,
     /// Lane IF9: Division I football (FBS and FCS) at the NCAA, year by year.
+    /// Lane IF7: the state associations, by calendar year.
+    pub schools: Vec<SchoolRow>,
+    pub high_schools: usize,
     pub years: Vec<YearRow>,
 }
 
@@ -315,8 +318,137 @@ pub fn measure(w: &World) -> Measure {
         acts_out: w.infractions.acts.iter().filter(|a| a.out.is_some()).count(),
         all_cases: w.infractions.cases.len(),
         years: years_of(w),
+        schools: schools_of(w),
+        high_schools: w.high_schools.len(),
         ..desks_of(w)
     }
+}
+
+/// A year at the state associations (lane IF7), every state together.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SchoolRow {
+    pub year: i32,
+    pub acts: usize,
+    /// Reports to an association, and those it took up.
+    pub leads: usize,
+    pub taken: usize,
+    /// Findings: recruiting and residency, ineligible boys, the rest.
+    pub moves: usize,
+    pub ineligible: usize,
+    pub other: usize,
+    /// Inquiries closed with nothing proven.
+    pub closed: usize,
+    pub coaches_out: usize,
+    pub bans: usize,
+    pub forfeits: usize,
+    pub boys: usize,
+    pub fines: f64,
+    pub appeals: usize,
+    pub cut: usize,
+    pub days: usize,
+}
+
+/// Lane IF7's rows: the state associations, year by year.
+fn schools_of(w: &World) -> Vec<SchoolRow> {
+    use afm_engine::calendar::infractions::RuleId as R;
+    use afm_engine::world::infractions::case::Stage;
+    use afm_engine::world::infractions::knowers;
+    let first = w.options.start_year - w.options.history_years as i32;
+    let mut rows: Vec<SchoolRow> = (first..=w.year).map(|year| SchoolRow { year, ..Default::default() }).collect();
+    let n = rows.len();
+    let row = |y: i32| usize::try_from(y - first).ok().filter(|&k| k < n);
+    for a in &w.infractions.acts {
+        if let inf::Org::School(_) = a.at
+            && let Some(k) = row(a.year)
+        {
+            rows[k].acts += 1;
+        }
+    }
+    for (m, l) in w.infractions.leads.iter().enumerate() {
+        if let inf::Org::School(_) = w.infractions.acts[l.act as usize].at
+            && l.to_body()
+            && let Some(k) = row(l.day.year())
+        {
+            rows[k].leads += 1;
+            rows[k].taken += knowers::taken_up(w, m, l) as usize;
+        }
+    }
+    for c in &w.infractions.cases {
+        if c.forum != inf::Forum::Rules(Body::Association) {
+            continue;
+        }
+        let Some(s) = c.steps.as_ref() else { continue };
+        let d = c.decided.unwrap_or(s.next);
+        let Some(r) = row(d.year()).map(|k| &mut rows[k]) else { continue };
+        if s.stage == Stage::Closed && !c.ruled {
+            r.closed += 1;
+            continue;
+        }
+        if !c.ruled {
+            continue;
+        }
+        match c.rule(w) {
+            Some(R::UndueInfluence | R::ResidencyFraud) => r.moves += 1,
+            Some(R::HsIneligiblePlayer) => r.ineligible += 1,
+            _ => r.other += 1,
+        }
+        r.days += c.opened.map_or(0, |o| o.days_to(d).max(0) as usize);
+        for p in &c.penalties {
+            match p {
+                inf::Penalty::CoachOut { .. } => r.coaches_out += 1,
+                inf::Penalty::Postseason { .. } => r.bans += 1,
+                inf::Penalty::Forfeits { wins, .. } => r.forfeits += *wins as usize,
+                inf::Penalty::Vacated { wins, .. } => r.forfeits += *wins as usize,
+                inf::Penalty::SitOut { .. } | inf::Penalty::Ineligible { .. } => r.boys += 1,
+                inf::Penalty::Fine { dollars, .. } => r.fines += dollars,
+                _ => {}
+            }
+        }
+        if let Some(a) = s.appeal {
+            r.appeals += 1;
+            r.cut += (a.cut == Some(true)) as usize;
+        }
+    }
+    rows
+}
+
+/// The state associations' table (lane IF7).
+fn schools_text(m: &Measure) -> String {
+    let mut s = String::from("\n## The state associations (lane IF7), every state together\n\n");
+    let _ = writeln!(
+        s,
+        "{} high schools. Real, scaled to them: about {:.1} to {:.1} recruiting and residency findings a year and {:.1} forfeits for an ineligible boy (estimates: news counts of 2023-25 rulings, about 16,000 schools).\n",
+        m.high_schools,
+        60.0 * m.high_schools as f64 / 16_000.0,
+        150.0 * m.high_schools as f64 / 16_000.0,
+        200.0 * m.high_schools as f64 / 16_000.0
+    );
+    s.push_str("| year | acts | reports | taken up | moves | ineligible | other | nothing proven | days | coaches out | playoff bans | games forfeited | boys out | fines | appeals | cut |\n");
+    s.push_str("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
+    for r in &m.schools {
+        let found = r.moves + r.ineligible + r.other;
+        let _ = writeln!(
+            s,
+            "| {} | {} | {} | {} | {} | {} | {} | {} | {:.0} | {} | {} | {} | {} | ${:.0} | {} | {} |",
+            r.year,
+            r.acts,
+            r.leads,
+            r.taken,
+            r.moves,
+            r.ineligible,
+            r.other,
+            r.closed,
+            r.days as f64 / found.max(1) as f64,
+            r.coaches_out,
+            r.bans,
+            r.forfeits,
+            r.boys,
+            r.fines,
+            r.appeals,
+            r.cut
+        );
+    }
+    s
 }
 
 /// Lane IF9's rows: Division I football at the NCAA, year by year.
@@ -412,6 +544,10 @@ fn desks_of(w: &World) -> Measure {
             if c.ruled && !c.penalties.iter().any(|p| matches!(p, inf::Penalty::Warning | inf::Penalty::Referral)) {
                 m.commission_rulings += 1;
             }
+            continue;
+        }
+        // The associations' cases are their own table (lane IF7).
+        if c.forum == inf::Forum::Rules(Body::Association) {
             continue;
         }
         let k = match (s.stage, s.grade) {
@@ -1045,6 +1181,7 @@ pub fn world_text(m: &Measure, r: &serde_json::Value) -> String {
         s,
         "\nWhy: every rule broken is an act from the people the world keeps (lane IF2), each comes out through the men who know of it or the paper trail, the press, the law and a rival (IF3) and a school's office (IF4), and the NCAA runs each lead it takes up as a case (IF5). Since IF9 a body takes up about one outside lead in five, as the NCAA does; an investigation asks only about the men in it; an act pulled in on the thread needs proof of its own, and what a cover-up hid comes out with it; a player's own benefit or bet that no staff member knew of goes to reinstatement, not a case; a head coach seldom reports a break that landed him a player; and the NCAA's NIL recruiting cases stop at the February 2024 injunction. What is left over real comes mostly from the NIL and portal years' tampering and NIL deals set up by staff."
     );
+    s.push_str(&schools_text(m));
     s
 }
 

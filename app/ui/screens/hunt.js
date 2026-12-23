@@ -160,7 +160,7 @@ if (typeof hbAdd === "function") {
       ["He has a say", "A recruit cuts schools from his list, a top prospect's camp can refuse a club, a family says no. Your boss watches a chase the world knows about, and three years on the look-back says if he was what the hints said."],
     ],
     lv: {
-      hs: "You chase a kid at another school in your state for the June transfer season. Most states bar it: if it comes out, your school forfeits the games he played and you sit a year. Private powers hunt your stars too.",
+      hs: "You chase a kid at another school in your state for the June transfer season. Most states bar it: if it comes out, the state association can sit him, take back the games he played and suspend you. Private powers hunt your stars too.",
       college: "You chase a recruit from his sophomore year to signing day. Your own time goes to him first, and the others on your board get a little less of it.",
       nfl: "You chase a college player to the draft. Clubs that hunt the same man trade up for him; a refused pick's rights go to the club that wants him most.",
     },

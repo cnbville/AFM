@@ -30,6 +30,7 @@ use crate::calendar::{Date, Event, Kind, Level, Loudness};
 use crate::world::coach::Employer;
 use crate::world::data::Division;
 use crate::world::folk::Team;
+use crate::world::folk::claims::words::counted;
 use crate::world::people::Who;
 use crate::world::season::key_uniform;
 use crate::world::{Stage as Life, World};
@@ -205,10 +206,13 @@ pub struct Steps {
     /// staff, your interview, the path you picked, your men's interviews.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub yours: Option<Box<super::yours::Yours>>,
+    /// A high school's appeal to its association's board (lane IF7).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub appeal: Option<super::association::Appeal>,
 }
 
 impl Steps {
-    fn at(stage: Stage, next: Date) -> Steps {
+    pub(crate) fn at(stage: Stage, next: Date) -> Steps {
         Steps {
             stage,
             next,
@@ -220,6 +224,7 @@ impl Steps {
             charges: Vec::new(),
             probation: None,
             yours: None,
+            appeal: None,
         }
     }
 }
@@ -474,11 +479,13 @@ pub(crate) fn day(w: &mut World) {
     for c in due {
         step(w, c);
     }
+    // The state associations' desks read the same leads (lane IF7).
+    super::association::day(w);
 }
 
 /// Whether a lead's act is still one the body can charge: inside the
 /// four-year limit, unless it was willful or went on.
-fn in_time(a: &Act, today: Date) -> bool {
+pub fn in_time(a: &Act, today: Date) -> bool {
     let last = a.through.or(a.date).map_or(a.year, |d| d.year());
     a.willful || a.goes_on || today.year() - last <= book::process(today).limit_years as i32
 }
@@ -571,7 +578,10 @@ fn intake(w: &mut World, n: usize) {
 /// A lead the school reported after the desks had read it (your own
 /// report, lane IF6): the desks read it now.
 pub(crate) fn take_up(w: &mut World, n: usize) {
-    intake(w, n);
+    match w.infractions.acts[w.infractions.leads[n].act as usize].at {
+        Org::School(_) => super::association::intake(w, n),
+        _ => intake(w, n),
+    }
 }
 
 /// The open case at a place before its notice, at a body.
@@ -585,7 +595,11 @@ fn open_at(w: &World, at: Org, body: Body) -> Option<u32> {
 /// A case's step is due.
 fn step(w: &mut World, c: u32) {
     let Some(s) = w.infractions.cases[c as usize].steps.as_ref().map(|s| s.stage) else { return };
-    let commission = w.infractions.cases[c as usize].forum == Forum::Rules(Body::Commission);
+    let forum = w.infractions.cases[c as usize].forum;
+    if forum == Forum::Rules(Body::Association) {
+        return super::association::step(w, c);
+    }
+    let commission = forum == Forum::Rules(Body::Commission);
     match s {
         Stage::Investigation if commission => commission_finds(w, c),
         Stage::Investigation => investigated(w, c),
@@ -596,11 +610,11 @@ fn step(w: &mut World, c: u32) {
     }
 }
 
-fn steps_mut(w: &mut World, c: u32) -> &mut Steps {
+pub(crate) fn steps_mut(w: &mut World, c: u32) -> &mut Steps {
     w.infractions.cases[c as usize].steps.as_mut().expect("a desk's case has steps")
 }
 
-fn close_out(w: &mut World, c: u32) {
+pub(crate) fn close_out(w: &mut World, c: u32) {
     w.infractions.open.retain(|&x| x != c);
 }
 
@@ -674,7 +688,7 @@ fn on_record(w: &World, k: u32) -> f64 {
 /// longer charges (the NCAA stopped its NIL recruiting cases with the
 /// February 2024 injunction, open ones too): they stay out, in no case.
 /// What is left.
-fn keep_proven(w: &mut World, c: u32) -> Vec<u32> {
+pub(crate) fn keep_proven(w: &mut World, c: u32) -> Vec<u32> {
     let acts = w.infractions.cases[c as usize].acts.clone();
     let today = w.today;
     let (keep, drop): (Vec<u32>, Vec<u32>) = acts
@@ -701,7 +715,7 @@ fn drop_stopped(w: &mut World, c: u32) -> Vec<u32> {
 }
 
 /// Nothing proven: closed without allegations.
-fn closed(w: &mut World, c: u32) {
+pub(crate) fn closed(w: &mut World, c: u32) {
     let today = w.today;
     let s = steps_mut(w, c);
     s.stage = Stage::Closed;
@@ -885,6 +899,62 @@ fn priors(w: &World, j: usize, before: u32) -> Vec<(Date, Option<Date>)> {
         .collect()
 }
 
+/// Whether an earlier decision makes a new case a repeat: one in the last
+/// five years, or probation still running.
+fn repeats(prior: &[(Date, Option<Date>)], today: Date) -> bool {
+    prior.iter().any(|(d, p)| d.days_to(today) <= 5 * 365 || p.is_some_and(|p| p >= today))
+}
+
+/// Whether the program has had no Level I, II or major decision in ten years.
+fn clean(prior: &[(Date, Option<Date>)], today: Date) -> bool {
+    !prior.iter().any(|(d, _)| d.days_to(today) <= 10 * 365)
+}
+
+/// An office's strength from which the school's cooperation reads as
+/// exemplary, and from which its watching counts as a working system.
+const COOPERATES: f64 = 0.0;
+const MONITORS: f64 = 0.5;
+/// The Level III reports in four years that make a history of reporting.
+const HISTORY: usize = 2;
+
+/// The chance a head coach who knew nothing shows he promoted compliance
+/// and watched his staff (Bylaw 11.1.1.1), by his office's strength.
+fn rebuts(office: f64) -> f64 {
+    (0.3 + 0.25 * office).clamp(0.05, 0.8)
+}
+
+/// What a school's own record would bring to a case that opened today,
+/// whatever the break (`decide` reads the same marks).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Record {
+    /// The factors its past and its office already hold.
+    pub factors: Vec<Factor>,
+    /// Its own Level III reports in the last four years.
+    pub reports: usize,
+    /// The chance its head coach answers for a staff member's break he
+    /// knew nothing of.
+    pub answers: f64,
+}
+
+pub fn record(w: &World, j: usize) -> Record {
+    let today = w.today;
+    let office = super::office::score(w, Who::Prog(j));
+    let prior = priors(w, j, u32::MAX);
+    let reports = own_reports(w, Org::Program(j), today);
+    let factors = [
+        (Factor::Repeat, repeats(&prior, today)),
+        (Factor::Cooperation, office >= COOPERATES),
+        (Factor::LevelThreeHistory, reports >= HISTORY),
+        (Factor::Monitoring, office >= MONITORS),
+        (Factor::NoPrior, clean(&prior, today)),
+    ];
+    Record {
+        factors: factors.into_iter().filter(|x| x.1).map(|x| x.0).collect(),
+        reports,
+        answers: 1.0 - rebuts(office),
+    }
+}
+
 /// The school's own Level III reports in the last four years.
 fn own_reports(w: &World, at: Org, today: Date) -> usize {
     w.infractions
@@ -945,12 +1015,13 @@ fn decide(w: &mut World, c: u32) {
         .collect();
     let knew = acts.iter().any(|&k| head_part(w, &w.infractions.acts[k as usize]));
     let mut hc_charged = false;
-    if process.levels && hc.is_some() && (!staff_broke.is_empty() || knew) {
-        let rebut = (0.3 + 0.25 * office).clamp(0.05, 0.8);
-        if knew || key_uniform(seed(w, 0x10), c as u64) >= rebut {
-            charges.push(R::HeadCoachResponsibility);
-            hc_charged = true;
-        }
+    if process.levels
+        && hc.is_some()
+        && (!staff_broke.is_empty() || knew)
+        && (knew || key_uniform(seed(w, 0x10), c as u64) >= rebuts(office))
+    {
+        charges.push(R::HeadCoachResponsibility);
+        hc_charged = true;
     }
     // Failure to monitor: several Level II breaks by the staff and an office
     // weaker than the typical one.
@@ -975,7 +1046,7 @@ fn decide(w: &mut World, c: u32) {
     // The factors.
     let prior = priors(w, j, c);
     let mut f = Vec::new();
-    if prior.iter().any(|(d, p)| d.days_to(today) <= 5 * 365 || p.is_some_and(|p| p >= today)) {
+    if repeats(&prior, today) {
         f.push(Factor::Repeat);
     }
     if serious >= 2 {
@@ -1024,17 +1095,17 @@ fn decide(w: &mut World, c: u32) {
         f.push(Factor::Corrective);
     }
     let covered = f.contains(&Factor::CoverUp);
-    let exemplary = !covered && (self_report || office >= 0.0);
+    let exemplary = !covered && (self_report || office >= COOPERATES);
     if exemplary {
         f.push(Factor::Cooperation);
     }
-    if own_reports(w, Org::Program(j), today) >= 2 {
+    if own_reports(w, Org::Program(j), today) >= HISTORY {
         f.push(Factor::LevelThreeHistory);
     }
-    if office >= 0.5 {
+    if office >= MONITORS {
         f.push(Factor::Monitoring);
     }
-    if !prior.iter().any(|(d, _)| d.days_to(today) <= 10 * 365) {
+    if clean(&prior, today) {
         f.push(Factor::NoPrior);
     }
     if acts.iter().all(|&k| !w.infractions.acts[k as usize].willful) {
@@ -1322,7 +1393,7 @@ fn sit_out(w: &mut World, j: usize, levels: &[(u32, Weight)]) -> Vec<Penalty> {
             crate::world::folk::rules::ai_sit(w, id, through, Team::College(j));
             w.people[i].note(format!(
                 "The NCAA ruled him ineligible for {} over {}.",
-                crate::world::folk::noun(games as i64, "game"),
+                counted(games as u32, "game"),
                 crate::text::lower(book::rule(w.infractions.acts[k as usize].rule).name)
             ));
             v.push(Penalty::Ineligible { player: id, games, through });
@@ -1615,31 +1686,28 @@ pub fn penalty_words(w: &World, case: &super::Case) -> Vec<String> {
         let t = match p {
             Penalty::Probation { until } => {
                 let years = case.decided.map_or(0, |d| ((d.days_to(*until) as f64) / 365.25).round() as i32);
-                format!("{} of probation", crate::world::folk::noun(years as i64, "year"))
+                format!("{} of probation", counted(years as u32, "year"))
             }
             Penalty::Fine { dollars, .. } => format!("a {} fine", crate::world::front_office::dollars(*dollars)),
             Penalty::Scholarships { total, .. } => format!("{total} scholarships"),
             Penalty::Postseason { years, .. } => {
-                format!("{} without a postseason", crate::world::folk::noun(*years as i64, "year"))
+                format!("{} without a postseason", counted(*years, "year"))
             }
             Penalty::Visits { cut, .. } => format!("official visits down {:.0}%", cut * 100.0),
             Penalty::Calls { from, until } => {
-                format!(
-                    "{} without recruiting calls",
-                    crate::world::folk::noun((from.days_to(*until) / 7) as i64, "week")
-                )
+                format!("{} without recruiting calls", counted((from.days_to(*until) / 7) as u32, "week"))
             }
             Penalty::ShowCause { coach, years, .. } => {
                 format!("a {}-year show-cause order for {}", years, w.coaches[*coach].name)
             }
             Penalty::Suspension { games, .. } => {
-                format!("the head coach out {}", crate::world::folk::noun(*games as i64, "game"))
+                format!("the head coach out {}", counted(*games as u32, "game"))
             }
             Penalty::Vacated { season, wins } => {
-                format!("{} vacated from {season}", crate::world::folk::noun(*wins as i64, "win"))
+                format!("{} vacated from {season}", counted(*wins, "win"))
             }
             Penalty::Ineligible { games, .. } => {
-                format!("a player out {}", crate::world::folk::noun(*games as i64, "game"))
+                format!("a player out {}", counted(*games as u32, "game"))
             }
             Penalty::Disassociation => "the booster cut off".to_string(),
             _ => continue,

@@ -90,14 +90,13 @@ Topics agreed 2026-11-27 (decisions section 35, `docs/design/game-planning.md`).
 
 ## 6. Infractions (IF, IS)
 
-Agreed 2026-12-09, one lane at a time (decisions section 44, `docs/design/infractions.md`). IF0 (#909), IF1 (#923), IF2 (#941), IF3 (#961), IF4 (#985), IF5 (#1026) and IF6 (#1092) are built.
+Agreed 2026-12-09, one lane at a time (decisions section 44, `docs/design/infractions.md`). IF0 (#909), IF1 (#923), IF2 (#941), IF3 (#961), IF4 (#985), IF5 (#1026), IF6 (#1092) and IF7 are built.
 
 | Lane | What it does | Status | After |
 |---|---|---|---|
-| IF7 | High school associations | Not started | IF6 (built) |
-| IF8 | The NFL league office | Not started | IF7 |
+| IF8 | The NFL league office | Not started | IF7 (built) |
 | IF9 | History and the world measure | Not started (cost yes given 2026-12-09, "when due") | IF8 |
-| IS1-IS3 | The screens | Not started | The lanes they show |
+| IS2-IS3 | The screens (IS1, Compliance, built 2026-12-22 for the college seat) | Not started | The lanes they show |
 
 ## 7. Logic and screen lanes L1-L8: entries left
 
@@ -224,16 +223,15 @@ Agreed 2026-12-17 (thread "Balance what recruits weigh besides money", `docs/des
 | RW4 | One full-size world on the National reach check (about 5 hours, cost agreed) and home refit to the real marks | RW1-RW3 |
 | RW6 | Home on the screen shows all of home, without crowding it | RW3 |
 
-## 12a2. The room at his spot, read against him (RR1-RR4)
+## 12a2. The room at his spot, read against him (RR2-RR4)
 
 Agreed 2026-12-19 (thread "Review Codex's recruit reasons audit", `docs/design/room-read.md`, "agree to all").
 
 | Lane | What it does | After |
 |---|---|---|
-| RR1 | One public room read at his spot, against him: the fact sheet, promises, honesty checks, AI promises, quarterback rivals (items 1-4, 6) | Nothing |
-| RR2 | The decision reads the same room: early race, race page, staff case, signing day, portal ranking, with his competitiveness (items 5, 7, 8; measured in RW4's run) | RR1 |
+| RR2 | The decision reads the same room: early race, race page, staff case, signing day, portal ranking, with his competitiveness (items 5, 7, 8; measured in RW4's run) | Nothing (RR1 is built) |
 | RR3 | Portal usage promise keeps its doubt, the family-pressure check on real offers, the transfer's reason kept to decision day (items 9-11) | Nothing |
-| RR4 | Codex A4-A8: the staff file's evidence, the advice and the loss messages (item 12) | RR1-RR3 |
+| RR4 | Codex A4-A8: the staff file's evidence, the advice and the loss messages (item 12) | RR2, RR3 |
 
 ## 12b. The summer start (SS1-SS5)
 

@@ -110,7 +110,7 @@ pub const LOYALTY: f64 = -0.04;
 pub const EYE: f64 = 0.5;
 /// A fit's rows by division, kind of game (engine or not) and side: the
 /// program and its own side, its opponents' other side and its production.
-type Groups = std::collections::HashMap<(Division, bool, usize), Vec<(usize, (f64, f64, f64))>>;
+type Groups = std::collections::BTreeMap<(Division, bool, usize), Vec<(usize, (f64, f64, f64))>>;
 
 /// The fewest teams a fit reads.
 const MIN_TEAMS: usize = 10;

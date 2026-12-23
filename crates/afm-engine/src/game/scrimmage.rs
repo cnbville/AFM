@@ -218,7 +218,9 @@ const LAT_SIDE: f64 = 2.0;
 #[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Tactics {
     /// What the defense believes this look means (topic 7.2): how much more
-    /// often the offense runs from it than overall, and how sure it is (0-1).
+    /// often it is a run than the situation says (`guess::Guess::belief`),
+    /// and how sure it is (always 1 since the guess weighs its own evidence;
+    /// kept so older replays play the same).
     pub belief_run: f64,
     pub sure: f64,
     /// The defense staff's film study, 1-20: how well its players were
@@ -8597,6 +8599,8 @@ fn throw(
     // within `HIT_REACH` of him, with a long-armed edge's stab (four-man
     // rush lane D1): only free men could, so a pocket closed by men on
     // their blocks never touched him.
+    // On a back screen the rushers come free by design (`SCREEN_HIT`).
+    let window = if ps.concept.drop == Drop::Screen { SCREEN_HIT } else { HIT_WINDOW };
     let late = (0..sim.agents.len())
         .filter(|&d| {
             let a = &sim.agents[d];
@@ -8610,7 +8614,7 @@ fn throw(
             }
             let closing = a.vel.dot(rel.norm());
             let contact = (rel.len() - 0.8) / closing.max(0.1);
-            (rel.len() < 4.5 && closing > 2.0 && contact < 0.7).then_some((d, contact))
+            (rel.len() < 4.5 && closing > 2.0 && contact < window).then_some((d, contact))
         })
         .min_by(|a, b| a.1.total_cmp(&b.1));
     let mut sd = aim_sd(acc, typical_accuracy(sim.level, air), air, dist);
@@ -9331,6 +9335,17 @@ fn edge_arm_reach(sim: &Sim, d: usize) -> f64 {
 /// throw is now completed 47% of the time and picked 4.3% (real 47% and
 /// 4.35% as lane D1 counts them). Sizes proposed, not confirmed.
 const HIT_REACH: f64 = 1.6;
+/// How soon a free rusher closing on the passer has to get there for it to
+/// be a hit as he throws, seconds, and on a screen to a back or a tunnel
+/// screen (the FBS passing lane, 2026-12-22). There the line lets the rush
+/// go and the passer draws it to him before he lofts the ball over it, so a
+/// rusher is always on his way. Read on the dropback's clock, he was hit on
+/// 33% of FBS screens and 27% of the NFL's and completed half of those,
+/// three in four of the rest. Real passers are hit on 5.7% of throws at or
+/// behind the line (completed 55%, 83% of the rest; nflverse 2023-25); at
+/// this size it is 5.3% and 4.2%. Proposed, not confirmed.
+const HIT_WINDOW: f64 = 0.7;
+const SCREEN_HIT: f64 = 0.35;
 const HIT_MISS: f64 = 1.6;
 const HIT_POISE: f64 = 0.6;
 const HIT_SHORT: f64 = 0.35;

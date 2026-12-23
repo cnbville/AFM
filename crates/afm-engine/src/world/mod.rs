@@ -77,6 +77,7 @@ pub(crate) mod nfl_year;
 pub mod nil_bid;
 pub mod norms;
 pub mod room_read;
+pub mod spot_room;
 pub use nfl_year::NflTeamSeason;
 pub use recruiting::{DraftRun, NilKept};
 pub use season::{key_normal, key_uniform, level_from_read, level_pool, season_group};
@@ -1104,6 +1105,14 @@ pub struct World {
     /// (lane RW1, `room_read::Norm`), read the day after each draft.
     #[serde(default)]
     pub(crate) room_norms: room_read::Norms,
+    /// What a first college season shows over the high school film before
+    /// it, by stars (lane RR1, `spot_room::Lift`), read the day after each
+    /// draft, and the version of that read (`spot_room::LIFT_REV`): a file
+    /// saved before the lane reads 0 and reads it once when it loads.
+    #[serde(default)]
+    pub(crate) first_lift: spot_room::Lift,
+    #[serde(default)]
+    pub(crate) first_lift_rev: u8,
     /// The version of the programs' pipeline and head coach reads
     /// (`dev_gap::DEV_GAP_REV`): a file saved before lane RW2 reads 0 and
     /// reads every program once when it loads.
@@ -1931,6 +1940,8 @@ impl World {
             developer_rev: developer::DEVELOPER_REV,
             room_rev: room_read::ROOM_REV,
             room_norms: Default::default(),
+            first_lift: Default::default(),
+            first_lift_rev: spot_room::LIFT_REV,
             dev_gap_rev: dev_gap::DEV_GAP_REV,
             system_norms: Default::default(),
             recruiting_log: RecruitingLog::default(),
