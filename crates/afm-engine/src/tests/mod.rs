@@ -251,6 +251,7 @@ mod scoreboard;
 mod scouting;
 mod search_interest;
 mod season_mood;
+mod second_long;
 mod senior_enrollment;
 mod service_academies;
 mod side_read;
