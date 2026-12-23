@@ -4683,7 +4683,7 @@ impl<'a> Game<'a> {
         let kicker_range = self.kicker_range(o);
         let last = if own { None } else { self.last_call(o, fg_dist, kicker_range) };
         if last == Some(Last::Kick) {
-            if self.probe == Some(Ask::Snap) {
+            if self.holds_kick() {
                 let mut p = self.pending(Ask::Snap);
                 p.staff_fourth = Some(FourthDown::FieldGoal);
                 p.advice.push(
@@ -4711,7 +4711,7 @@ impl<'a> Game<'a> {
                 1.0,
                 false,
             );
-            if self.probe == Some(Ask::Snap) {
+            if self.holds_kick() {
                 let mut p = self.pending(Ask::Snap);
                 p.staff_off = Some(call);
                 p.advice.push("Victory formation: the clock can be run out from here.".into());
@@ -4810,7 +4810,7 @@ impl<'a> Game<'a> {
                 choice = c;
             }
             self.fourth_note = Some(self.fourth_model(o, if fg_dist <= kicker_range + 3.0 { make } else { 0.0 }));
-            if self.probe == Some(Ask::Snap) && choice != FourthDown::Go {
+            if choice != FourthDown::Go && self.holds_kick() {
                 let mut p = self.pending(Ask::Snap);
                 p.staff_fourth = Some(choice);
                 // If you go for it instead: the plays your coordinator
@@ -9275,6 +9275,22 @@ impl<'a> Game<'a> {
         None
     }
 
+    /// Whether this snap stops for you when the staff kicks or kneels: that
+    /// is the head coach's call, so a coordinator's game plays on.
+    fn holds_kick(&mut self) -> bool {
+        if self.probe != Some(Ask::Snap) {
+            return false;
+        }
+        match self.ctl.as_mut() {
+            Some(c) if c.job.is_some() => {
+                c.pause_at = None;
+                self.probe = None;
+                false
+            }
+            _ => true,
+        }
+    }
+
     /// Stop the game here for you.
     fn hold(&mut self, p: Pending) {
         if let Some(c) = self.ctl.as_mut() {
@@ -11162,6 +11178,11 @@ impl<'a> Game<'a> {
         };
         let mut best: Option<(u32, f64)> = None;
         for w in self.words_ready(k) {
+            // An assistant has a word with his own men.
+            let his = self.sides[k].team.players.iter().find(|p| p.id == w.id).map(|p| p.position);
+            if !self.ctl.as_ref().is_some_and(|c| his.is_some_and(|p| c.coaches(p))) {
+                continue;
+            }
             let l = lost(w);
             if best.is_none_or(|b| l > b.1) {
                 best = Some((w.id, l));

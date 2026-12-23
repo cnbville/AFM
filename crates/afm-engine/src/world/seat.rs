@@ -791,6 +791,13 @@ impl World {
     pub(crate) fn seat_club(&self, t: usize) -> bool {
         self.seat.is_some_and(|s| s.nfl_team == Some(t) && s.level == crate::calendar::Level::Nfl)
     }
+
+    /// Whether a college program is yours to run: the head coach's
+    /// decisions. An assistant's program (`seat_program`) is run by its
+    /// head coach, on the same rules as every other program.
+    pub(crate) fn runs_program(&self, prog: usize) -> bool {
+        self.seat_program(prog) && self.your_role().is_none()
+    }
 }
 
 /// A college team's season so far, for the screens.
