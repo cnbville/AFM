@@ -781,7 +781,7 @@ fn penalties(w: &World, c: &Case) -> Vec<Value> {
                 )
             }
             Penalty::Scholarships { total, a_season, until } => add(
-                format!("{total} scholarships"),
+                noun(total as usize, "scholarship", "scholarships"),
                 format!("Off the roster's scholarship room: {a_season} a season."),
                 format!("Through the {until} season"),
                 season_state(w, first, until),

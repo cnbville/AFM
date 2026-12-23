@@ -261,18 +261,22 @@ const CMPL_SUBS = {
 
 screens.infractions = async (args) => {
   const K = keep("infractions", {});
-  if (args && args.level && args.level !== K.arg) { Object.assign(K, { arg: args.level, level: args.level, rule: null, penalty: null, year: null }); }
-  const x = await api("infractions_world", { level: K.level || undefined, division: K.division || undefined, state: K.state || undefined, year: K.year ? Number(K.year) : undefined, rule: K.rule || undefined, penalty: K.penalty || undefined, running: !!K.running });
+  if (args && args.level && args.level !== K.arg) { Object.assign(K, { arg: args.level, level: args.level, rule: null, penalty: null, year: null, show: "" }); }
+  const x = await api("infractions_world", { level: K.level || undefined, division: K.division || undefined, state: K.state || undefined, year: K.year ? Number(K.year) : undefined, rule: K.rule || undefined, penalty: K.penalty || undefined, running: K.show === "running" });
   title("Infractions", CMPL_LEVELS.find(([k]) => k === x.level)[1]);
   const pick = (k, list, cur, name) => stMenu(`data-act="cmplpick" data-k="${k}" aria-label="${name}"`, list, cur ?? "");
   const where = x.level === "college" ? pick("division", [["all", "All of college"], ...x.divisions.map((d) => [d, d])], x.division, "Division")
     : x.level === "hs" ? pick("state", [["all", "Every state"], ...x.states], x.state, "State") : "";
-  const more = x.any ? `${pick("rule", [["", "Any rule"], ...x.rules.map((r) => [r, r])], x.rule, "Rule broken")}${pick("penalty", [["", "Any penalty"], ...x.penalties], x.penalty, "Penalty")}${stSwitch('aria-label="Which penalties"', [["", "All"], ["1", "Still running"]], x.running ? "1" : "", { act: "cmplrun" })}` : "";
+  const college = x.level === "college";
+  // Only the colleges have a notice out before a ruling.
+  const onWay = college && K.show === "open";
+  const shows = [["", "Decided"], ["running", "Still running"], ...(college ? [["open", "On the way", { badge: String(x.open.length) }]] : [])];
+  const more = x.any ? `${stSwitch('aria-label="Which cases"', shows, onWay ? "open" : x.running ? "running" : "", { act: "cmplshow" })}${pick("rule", [["", "Any rule"], ...x.rules.map((r) => [r, r])], x.rule, "Rule broken")}${onWay ? "" : pick("penalty", [["", "Any penalty"], ...x.penalties], x.penalty, "Penalty")}` : "";
   const bar = `<div class="tbar">${stSwitch('aria-label="Level"', CMPL_LEVELS, x.level, { act: "cmpllevel" })}${where}${more}<span class="tspace"></span></div>`;
-  const open = x.level === "college" && x.open.length
-    ? `<section class="panel cmpl-p">${cmplHead("On the way to a decision", "The notice of allegations is out")}${cmplWorldOpen(x.open)}</section>` : "";
-  return `<div class="pad cmpl">${pageHead({ kicker: "Data", title: "Infractions", sub: CMPL_SUBS[x.level], goto: gotoFor("infractions", args, x) })}${bar}${cmplYears(x)}${open}
-    <section class="panel cmpl-p">${cmplHead(x.year ? `Decided in ${x.year}` : "Decided", x.rows.length < x.total ? `The newest ${x.rows.length}. Pick a year${x.level === "hs" ? " or a state" : ""} for the rest` : "")}${cmplWorldRows(x)}</section></div>`;
+  const page = onWay
+    ? `<section class="panel cmpl-p">${cmplHead("On the way to a decision", "The notice of allegations is out. A decision takes months")}${cmplWorldOpen(x)}</section>`
+    : `${cmplYears(x)}<section class="panel cmpl-p">${cmplHead(x.year ? `Decided in ${x.year}` : "Decided", x.rows.length < x.total ? `The newest ${x.rows.length}. Pick a year${x.level === "hs" ? " or a state" : ""} for the rest` : "")}${cmplWorldRows(x)}</section>`;
+  return `<div class="pad cmpl">${pageHead({ kicker: "Data", title: "Infractions", sub: CMPL_SUBS[x.level], goto: gotoFor("infractions", args, x) })}${bar}${page}</div>`;
 };
 
 // Decided cases by year, each bar a way to its year.
@@ -286,15 +290,17 @@ function cmplYears(x) {
 const cmplInto = (r) => (r.page ? linkTo("compliance_case", { id: r.id }, esc(r.into)) : esc(r.into));
 const cmplCharged = (r) => (r.charges.length ? `<br><small class="cmpl-dim">With ${esc(r.charges.join(", "))}</small>` : "");
 
-function cmplWorldOpen(rows) {
+const cmplClear = { label: "Clear the filters", act: "cmplclear" };
+function cmplWorldOpen(x) {
+  const rows = x.open;
+  if (!rows.length) return x.rule ? stEmpty("", "No case matches these filters.", "", cmplClear) : stEmpty("", "No school here has a notice of allegations out.", "A case shows here the day its notice goes public.");
   const body = rows.map((r) => `<tr${r.mine ? ' class="mine"' : ""}><td class="l" data-v="${esc(r.team.name)}">${teamChip(r.team, 18)}</td><td class="l wrap"><b>${cmplInto(r)}</b>${cmplCharged(r)}</td><td class="l" data-v="${esc(r.day)}"><span class="cmpl-nowrap">${esc(r.when)}</span></td><td class="l wrap">${esc(r.stands)}</td></tr>`).join("");
   return stTable('class="plain" data-key="cmplopen"', '<tr><th class="l">School</th><th class="l">What for</th><th class="l">Notice</th><th class="l">Where it stands</th></tr>', body, { text: true, noun: ["case", "cases"], cols: false, pin: 1 });
 }
 
 function cmplWorldRows(x) {
   if (!x.rows.length) {
-    const clear = { label: "Clear the filters", act: "cmplclear" };
-    if (x.year || x.rule || x.penalty || x.running) return stEmpty("", "No case matches these filters.", "", clear);
+    if (x.year || x.rule || x.penalty || x.running) return stEmpty("", "No case matches these filters.", "", cmplClear);
     return stEmpty("", x.level === "hs" ? "No association has ruled on a school here yet." : x.level === "nfl" ? "The league office has made no ruling yet." : "No case has been decided here yet.", "A case shows here the day it is ruled on.");
   }
   const college = x.level === "college", hs = x.level === "hs";
@@ -321,11 +327,11 @@ document.addEventListener("change", (ev) => {
 
 Object.assign(CORE_MORE, {
   // Another level has its own years, rules and penalties.
-  cmpllevel: (el) => { Object.assign(keep("infractions", {}), { level: el.dataset.v, year: null, rule: null, penalty: null, running: false }); refresh(el); },
-  cmplrun: (el) => { keep("infractions", {}).running = el.dataset.v === "1"; refresh(el); },
+  cmpllevel: (el) => { Object.assign(keep("infractions", {}), { level: el.dataset.v, year: null, rule: null, penalty: null, show: "" }); refresh(el); },
+  cmplshow: (el) => { keep("infractions", {}).show = el.dataset.v; refresh(el); },
   // The year picked again goes back to every year.
   cmplyear: (el) => { const K = keep("infractions", {}); K.year = String(K.year || "") === el.dataset.v ? null : el.dataset.v || null; refresh(el); },
-  cmplclear: (el) => { Object.assign(keep("infractions", {}), { year: null, rule: null, penalty: null, running: false }); refresh(el); },
+  cmplclear: (el) => { const K = keep("infractions", {}); Object.assign(K, { year: null, rule: null, penalty: null, show: K.show === "open" ? "open" : "" }); refresh(el); },
   cmpltab: (el) => { keep("compliance", {}).tab = el.dataset.v; refresh(el); },
   // Backing the office hires or lets people go today: api() asks first.
   cmplback: async (el) => {

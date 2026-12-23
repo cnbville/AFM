@@ -1762,7 +1762,7 @@ pub fn penalty_words(w: &World, case: &super::Case) -> Vec<String> {
                 format!("{} of probation", counted(years as u32, "year"))
             }
             Penalty::Fine { dollars, .. } => format!("a {} fine", crate::world::front_office::dollars(*dollars)),
-            Penalty::Scholarships { total, .. } => format!("{total} scholarships"),
+            Penalty::Scholarships { total, .. } => counted(*total, "scholarship"),
             Penalty::Postseason { years, .. } => {
                 format!("{} without a postseason", counted(*years, "year"))
             }

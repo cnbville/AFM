@@ -249,6 +249,37 @@ fn words(w: &World, c: &Case, p: &Penalty) -> Option<String> {
     Some(linked(w, p, t))
 }
 
+/// A row's penalties in words, each with whether it still runs. A
+/// school's fines come as parts (the flat one, the budget's share, the
+/// scholarships' cost): one sum here, each its own on the case page. An
+/// association's formal sanction is said only when nothing came with it.
+fn penalties_of(w: &World, c: &Case) -> Vec<Value> {
+    let fine = |p: &Penalty| match *p {
+        Penalty::Fine { dollars, who: None } => Some(dollars),
+        _ => None,
+    };
+    let fines: Vec<f64> = c.penalties.iter().filter_map(fine).collect();
+    let bare = c.penalties.iter().all(|p| matches!(p, Penalty::Sanction | Penalty::Standing { .. }));
+    let mut summed = false;
+    let mut v = Vec::new();
+    for p in &c.penalties {
+        if matches!(p, Penalty::Sanction) && !bare {
+            continue;
+        }
+        if fines.len() > 1 && fine(p).is_some() {
+            if !std::mem::replace(&mut summed, true) {
+                let sum = afm_engine::world::front_office::dollars(fines.iter().sum());
+                v.push(json!({ "text": format!("fines of {sum} in all"), "on": false }));
+            }
+            continue;
+        }
+        if let Some(text) = words(w, c, p) {
+            v.push(json!({ "text": text, "on": runs(w, p) }));
+        }
+    }
+    v
+}
+
 /// The man a penalty names, linked in its words.
 fn linked(w: &World, p: &Penalty, text: String) -> String {
     let (name, link) = match *p {
@@ -294,8 +325,7 @@ fn row(w: &World, k: u32, c: &Case, day: Date) -> Value {
         // An association's or the league's ruling has no level.
         Forum::Rules(Body::Association | Body::League) => None,
     };
-    let penalties: Vec<Value> =
-        c.penalties.iter().filter_map(|p| Some(json!({ "text": words(w, c, p)?, "on": runs(w, p) }))).collect();
+    let penalties = penalties_of(w, c);
     let appeal = s.and_then(|s| s.appeal).map(|a| match a.cut {
         Some(true) => "Cut on appeal",
         Some(false) => "Upheld on appeal",
